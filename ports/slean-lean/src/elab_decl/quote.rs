@@ -1,5 +1,5 @@
 //! Syntax built the way Lean's syntax quotations build it (`Lean/Elab/Quotation.lean`,
-//! `quoteSyntax` and `mkSyntaxQuotation`; Lean v4.34.1, Copyright (c) Microsoft Corporation and Lean
+//! `quoteSyntax` and `mkSyntaxQuotation`; Lean v4.33.1, Copyright (c) Microsoft Corporation and Lean
 //! FRO, Apache 2.0): every node and atom gets `info := SourceInfo.fromRef (← getRef)`, an identifier
 //! `x` becomes `Syntax.ident info "x".toRawSubstring' (addMacroScope quotCtx `x scp) preresolved`
 //! with the current macro scope `scp` and `quotCtx := MonadQuotation.getContext` (the Core
@@ -70,12 +70,6 @@ impl Q {
             self.scp.clone(),
         );
         Syntax::ident(self.info.clone(), raw_val, val, List::from_vec(preresolved))
-    }
-
-    /// An identifier naming the global constant `decl` (`Preresolved.decl decl []`).
-    pub fn global_ident(&self, raw: &str, decl: Name) -> Syntax {
-        let val = name_of_dotted(raw);
-        self.ident(raw, val, vec![Preresolved::decl(decl, List::nil())])
     }
 }
 

@@ -30,13 +30,13 @@ pub fn get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
         let msg = crate::data::vocab::message_format::string_to_message_data_port(LString::new(
             "could not find file name",
         ));
-        return crate::elab::log::term_throw_error(m, msg);
+        return crate::core::rt::monad_env::throw_error(m, msg);
     };
     let Some(decl_name) = m.ctx().decl_name_q().get().cloned() else {
         let msg = crate::data::vocab::message_format::string_to_message_data_port(LString::new(
             "could not find declaration name",
         ));
-        return crate::elab::log::term_throw_error(m, msg);
+        return crate::core::rt::monad_env::throw_error(m, msg);
     };
     // `getRefPos`: the reference's position, `0` without one.
     let r = m.inner().inner().ctx().r#ref().clone();

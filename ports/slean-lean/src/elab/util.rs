@@ -283,13 +283,7 @@ pub(crate) fn expand_macro_r<H: MacroLiftM>(
                             .get()
                             .as_str()
                     {
-                        lean_types::lean::exception::Exception::error(
-                            r#ref.clone(),
-                            text(
-                                slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
-                                    .get(),
-                            ),
-                        )
+                        crate::core::rt::core_m::max_rec_depth_error(r#ref.clone())
                     } else {
                         h.macro_error_at(r#ref.clone(), text(msg))
                     }
@@ -1337,6 +1331,18 @@ pub fn add_macro_stack_msg(
     MessageData::from_obj(m)
 }
 
+/// What `AddErrorMessageContext.add` does at `TermElabM` and `CommandElabM` after their
+/// `addMessageContext`: the macro stack's better reference, and the stack added to the message.
+pub fn add_macro_stack_to_error(
+    opts: &lean_types::lean::data::options::Options,
+    r: Syntax,
+    msg: lean_types::lean::message::MessageData,
+    stack: &List<MacroStackElem>,
+) -> (Syntax, lean_types::lean::message::MessageData) {
+    let msg = add_macro_stack_msg(opts, msg, stack);
+    (get_better_ref(&r, stack), msg)
+}
+
 /// `addMacroStack msgData macroStack` without its erased monad (its `_redArg`).
 #[lean_obj::lean_export("Lean.Elab.addMacroStack._redArg")]
 pub fn add_macro_stack_red_arg(
@@ -1951,8 +1957,7 @@ pub fn lift_macro_m_with<H: MacroLiftM>(
         ResultView::Error { a0: ex, .. } => Err(match ex.view() {
             ExceptionView::Error { a0: r#ref, a1: msg } => {
                 if msg.as_str() == slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get().as_str() {
-                    // throwMaxRecDepthAt ref
-                    lean_types::lean::exception::Exception::error(r#ref.clone(), text(slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get()))
+                    crate::core::rt::core_m::max_rec_depth_error(r#ref.clone())
                 } else {
                     h.macro_error_at(r#ref.clone(), text(msg))
                 }

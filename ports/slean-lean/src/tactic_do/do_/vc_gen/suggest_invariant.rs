@@ -1382,7 +1382,4 @@ pub mod exports {
     pub fn try_hoist_pure_go(e: Expr) -> LOption<Prod<Level, Expr>> {
         LOption::from_option(super::try_hoist_pure_go(&e).map(|(l, e)| Prod::new(l, e)))
     }
-
-    #[allow(dead_code)]
-    fn _unused(_: Name, _: List<Expr>) {}
 }

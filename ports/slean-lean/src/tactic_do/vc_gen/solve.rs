@@ -1157,13 +1157,15 @@ pub fn match_frame_q(
     let retired = entry.clone().with_retired(true);
     let idx = entry.src_idx().to_small().unwrap_or(usize::MAX);
     v.state().update(|st| {
-        let db = st.frame_db().clone();
-        let entries = if idx < db.entries().len() {
-            db.entries().clone().set(idx, retired)
-        } else {
-            db.entries().clone()
-        };
-        st.with_frame_db(db.with_entries(entries))
+        st.update_frame_db(|db| {
+            db.update_entries(|entries| {
+                if idx < entries.len() {
+                    entries.set(idx, retired)
+                } else {
+                    entries
+                }
+            })
+        })
     });
     let frame = elab_frame(v, resource_ty, &entry, &res)?;
     trace(v, TRACE_VCGEN_SOLVE.get(), || {
@@ -1420,7 +1422,7 @@ pub fn apply_frame_or_spec(
                 indent_expr_port(frame.clone())
             )
         })?;
-        crate::meta::imports::saved_state_restore(meta_v(v), saved)?;
+        crate::meta::basic_state::saved_state_restore(meta_v(v), &saved)?;
         let goals = apply_frame_rule(v, goal, info, &fp, &frame)?;
         Ok(SolveResult::goals(scope, goals))
     })

@@ -156,7 +156,6 @@ impl State {
 }
 
 /// `Info.init revDeps`: every parameter plausibly fixed, no edges yet.
-#[lean_obj::lean_export("Lean.Elab.FixedParams.Info.init")]
 pub fn info_init(rev_deps: LArray<LArray<LArray<Nat>>>) -> Info {
     let n = rev_deps.len();
     let graph: Graph = rev_deps
@@ -167,7 +166,6 @@ pub fn info_init(rev_deps: LArray<LArray<LArray<Nat>>>) -> Info {
 }
 
 /// `Info.addSelfCalls info`: each parameter related to itself.
-#[lean_obj::lean_export("Lean.Elab.FixedParams.Info.addSelfCalls")]
 pub fn info_add_self_calls(info: Info) -> Info {
     let mut s = State::of(&info);
     for (f, params) in s.graph.iter_mut().enumerate() {
@@ -183,13 +181,11 @@ pub fn info_add_self_calls(info: Info) -> Info {
 }
 
 /// `Info.mayBeFixed callerIdx paramIdx info`.
-#[lean_obj::lean_export("Lean.Elab.FixedParams.Info.mayBeFixed", boxed)]
 pub fn info_may_be_fixed(caller_idx: &Nat, param_idx: &Nat, info: &Info) -> bool {
     State::of(info).may_be_fixed(nat(caller_idx), nat(param_idx))
 }
 
 /// `Info.setVarying funIdx paramIdx info`: the parameter varying, propagated.
-#[lean_obj::lean_export("Lean.Elab.FixedParams.Info.setVarying", boxed)]
 pub fn info_set_varying(fun_idx: &Nat, param_idx: Nat, info: Info) -> Info {
     let mut s = State::of(&info);
     s.set_varying(nat(fun_idx), nat(&param_idx));
@@ -197,7 +193,6 @@ pub fn info_set_varying(fun_idx: &Nat, param_idx: Nat, info: Info) -> Info {
 }
 
 /// `Info.getCallerParam? calleeIdx argIdx callerIdx info`.
-#[lean_obj::lean_export("Lean.Elab.FixedParams.Info.getCallerParam?", boxed)]
 pub fn info_get_caller_param_q(
     callee_idx: &Nat,
     arg_idx: &Nat,
@@ -212,7 +207,6 @@ pub fn info_get_caller_param_q(
 }
 
 /// `Info.setCallerParam calleeIdx argIdx callerIdx paramIdx info`: an observed edge, propagated.
-#[lean_obj::lean_export("Lean.Elab.FixedParams.Info.setCallerParam", boxed)]
 pub fn info_set_caller_param(
     callee_idx: &Nat,
     arg_idx: Nat,
@@ -231,13 +225,11 @@ pub fn info_set_caller_param(
 }
 
 /// `FixedParamPerm.numFixed perm`.
-#[lean_obj::lean_export("Lean.Elab.FixedParamPerm.numFixed", boxed)]
 pub fn perm_num_fixed(perm: &LArray<LOption<Nat>>) -> Nat {
     Nat::from_u64(perm.iter().filter(|p| p.get().is_some()).count() as u64)
 }
 
 /// `FixedParamPerm.isFixed perm i`.
-#[lean_obj::lean_export("Lean.Elab.FixedParamPerm.isFixed", boxed)]
 pub fn perm_is_fixed(perm: &LArray<LOption<Nat>>, i: &Nat) -> bool {
     i.to_u64()
         .and_then(|i| perm.get(i as usize))
@@ -246,7 +238,6 @@ pub fn perm_is_fixed(perm: &LArray<LOption<Nat>>, i: &Nat) -> bool {
 
 /// `FixedParamPerm.pickVarying perm xs`: the arguments at varying positions (over- or
 /// under-application allowed).
-#[lean_obj::lean_export("Lean.Elab.FixedParamPerm.pickVarying", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn perm_pick_varying(perm: &LArray<LOption<Nat>>, xs: &LArray<Obj>) -> LArray<Obj> {
     LArray::from_vec(
         xs.iter()
@@ -339,7 +330,6 @@ pub fn perm_build_args(
 
 /// `FixedParamPerms.fixedArePrefix perms`: the fixed parameters are a non-reordered prefix of
 /// every function's.
-#[lean_obj::lean_export("Lean.Elab.FixedParamPerms.fixedArePrefix", boxed)]
 pub fn perms_fixed_are_prefix(
     perms: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
 ) -> bool {
@@ -514,7 +504,6 @@ pub fn perms_erase(
 // ------------------------------------------------------------------ the `MetaM` analysis
 
 /// `getParamRevDeps value`: for each parameter, the later parameters whose types depend on it.
-#[lean_obj::lean_export("Lean.Elab.getParamRevDeps", boxed)]
 pub fn get_param_rev_deps(
     m: &mut lean_types::monad::MetaM<'_>,
     value: lean_types::lean::expr::Expr,
@@ -534,7 +523,7 @@ pub fn get_param_rev_deps(
                     m,
                     xs.get(j).cloned().expect("in range"),
                 )?;
-                if crate::meta::expr_def_eq::expr_depends_on(m, &ty, &fvar_id)? {
+                if crate::meta::depends_on::expr_depends_on(m, &ty, &fvar_id)? {
                     deps.push(Nat::from_u64(j as u64));
                 }
             }
@@ -810,7 +799,6 @@ fn instantiate_lambda_go(
 
 /// `Info.format info`: one line per function, `• ` then each parameter's callers (`❌` when
 /// varying, `[#i ?..]` otherwise).
-#[lean_obj::lean_export("Lean.Elab.FixedParams.Info.format")]
 pub fn info_format(info: Info) -> lean_types::init::data::format::basic::Format {
     use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi};
     let text = |s: &str| Format::text(lean_obj::LString::new(s));
@@ -1229,22 +1217,6 @@ pub fn perm_instantiate_lambda_go(
     instantiate_lambda_go(m, &list_mask(&mask), value, &xs)
 }
 
-lean_obj::import! {
-    pap fn info_format_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_FixedParams_Info_format" / 1;
-}
-
-static INST_TO_FORMAT_INFO: lean_obj::LeanLazy<lean_obj::Obj> =
-    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(info_format_pap()));
-
-/// `instToFormatInfo`: `Info.format` as a closure.
-#[lean_obj::lean_export(
-    "Lean.Elab.FixedParams.instToFormatInfo",
-    module = "Lean.Elab.PreDefinition.FixedParams"
-)]
-pub fn inst_to_format_info() -> lean_obj::Obj {
-    INST_TO_FORMAT_INFO.get().clone()
-}
-
 // ------------------------------------------------------------------ the fixed-parameter telescope
 
 const GO_FORALL_TELESCOPE_IMPL: &str = "_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.forallTelescopeImpl.go";
@@ -1326,7 +1298,6 @@ fn forall_telescope_impl_go(
 
 /// `FixedParamPerm.forallTelescopeImpl perm type k`: the fixed parameters of `type` in scope (in
 /// the fixed parameters' order; the varying ones instantiated away), `k` run on them.
-#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.forallTelescopeImpl", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn perm_forall_telescope_impl(
     m: &mut lean_types::monad::MetaM<'_>,
     perm: LArray<LOption<Nat>>,
@@ -1343,7 +1314,6 @@ pub fn perm_forall_telescope_impl(
 /// `FixedParamPerm.forallTelescope perm type k` in any `[MonadControlT MetaM n] [Monad n]`:
 /// `map1MetaM (fun k => perm.forallTelescopeImpl type k) k`, the `MetaM` action capturing the
 /// permutation and the type (spec 003 FR13).
-#[lean_obj::lean_export("Lean.Elab.FixedParamPerm.forallTelescope", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn perm_forall_telescope_generic(
     inst_control: lean_types::init::control::basic::MonadControlT<Obj, Obj>,
     inst_monad: lean_types::init::prelude::Monad<Obj>,

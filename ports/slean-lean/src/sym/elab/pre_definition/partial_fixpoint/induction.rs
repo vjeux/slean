@@ -1018,30 +1018,6 @@ crate::name! {
     IH_NAME = "ih",
 }
 
-/// `mkConstWithLevelParams n` in `MetaM`.
-fn mk_const_with_level_params(m: &mut MetaM<'_>, n: &Name) -> Res<Expr> {
-    use crate::core::rt::core_m::CoreOps;
-    use lean_types::lean::declaration::ConstantValApi;
-    use lean_types::lean::expr::ExprApi;
-    use lean_types::lean::level::{Level, LevelApi};
-    let env = m.inner().env();
-    match crate::env::environment::find_q(env, n.clone(), false)
-        .get()
-        .cloned()
-    {
-        Some(info) => {
-            let cval = crate::data::vocab::declaration::to_constant_val(&info);
-            let us: Vec<Level> = cval
-                .level_params()
-                .iter()
-                .map(|u| Level::param(u.clone()))
-                .collect();
-            Ok(Expr::r#const(n.clone(), lean_types::List::from_vec(us)))
-        }
-        None => crate::core::rt::monad_env::throw_unknown_constant(m, n.clone()),
-    }
-}
-
 /// `lambdaTelescope value fun ys _ => mkLambdaFVars ys (mkAppN f ys)`: `f` eta-expanded over
 /// `value`'s binders.
 fn eta_expand_over(m: &mut MetaM<'_>, value: Expr, f: &Expr) -> Res<Expr> {
@@ -1262,7 +1238,7 @@ fn derive_induction_body(
         let f_insts = |m: &mut MetaM<'_>| -> Res<Vec<Expr>> {
             let mut out = Vec::with_capacity(n_infos);
             for (i, info) in infos.iter().enumerate() {
-                let f = mk_const_with_level_params(m, &info.name)?;
+                let f = crate::core::rt::monad_env::mk_const_with_level_params(m, &info.name)?;
                 let f_eta = eta_expand_over(m, info.value.clone(), &f)?;
                 let f_inst = crate::meta::fixed_params::perm_instantiate_lambda(
                     m,
@@ -1705,7 +1681,9 @@ fn derive_induction_body(
                         let mut concls = Vec::with_capacity(n_m);
                         for (i, motive) in motives.iter().enumerate() {
                             let info = &infos[i.min(n_infos.saturating_sub(1))];
-                            let f = mk_const_with_level_params(m, &info.name)?;
+                            let f = crate::core::rt::monad_env::mk_const_with_level_params(
+                                m, &info.name,
+                            )?;
                             let f_eta = eta_expand_over(m, info.value.clone(), &f)?;
                             let f_inst = crate::meta::fixed_params::perm_instantiate_lambda(
                                 m,

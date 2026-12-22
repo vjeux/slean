@@ -652,7 +652,7 @@ fn tree_shape(t: &Obj) -> String {
         None => ".".to_string(),
         Some(c) => format!(
             "({} {} {} {})",
-            c.field(0).unbox().expect("a size"),
+            lean_obj::Nat::cast_ref(c.field(0)),
             c.field(1).unbox().expect("a key"),
             tree_shape(c.field(3)),
             tree_shape(c.field(4))
@@ -693,4 +693,196 @@ fn tree_map_filter_links_as_lean() {
     assert_eq!(filter(|_| false), ".");
     // The map itself is shared, so unchanged.
     assert_eq!(raw::size(&m), 20);
+}
+
+/// spec 002 FR36: a tree made by hand, its sizes any numbers, is rebalanced as by Lean's `insert!`,
+/// `erase!` and `balanceL!`: a child kept whole keeps its size, sizes are compared and added as
+/// `Nat`s, and where Lean panics because the tree is not balanced, `leaf` is left. (The shapes are
+/// stock Lean v4.36.0's, by `#eval`. A lone child was given the size 1, and `native_decide` proved
+/// `False` with it.)
+#[test]
+fn a_tree_made_by_hand_is_rebalanced_as_lean_does() {
+    use lean_obj::Nat;
+    use slean_rt::containers::tree_map::raw;
+    let cmp = |a: &Obj, b: &Obj| a.unbox().cmp(&b.unbox());
+    let node = |size: &Nat, k: usize, l: Obj, r: Obj| {
+        let fields = [size.clone().into_obj(), Obj::boxed(k), Obj::boxed(k), l, r];
+        Obj::new_ctor(0, fields, 0).finish()
+    };
+    let n = |size: usize, k: usize, l: Obj, r: Obj| node(&Nat::small(size), k, l, r);
+    let one = |size: usize, k: usize| n(size, k, raw::empty(), raw::empty());
+    let big = Nat::small(2).pow(&Nat::small(64));
+    let huge = |k: usize| node(&big, k, raw::empty(), raw::empty());
+    let erase = |t: Obj, k: usize| tree_shape(&raw::erase(&cmp, t, &Obj::boxed(k)));
+    let insert = |t: Obj, k: usize| tree_shape(&raw::insert(&cmp, t, Obj::boxed(k), Obj::boxed(k)));
+    // a lone child of another size, on either side
+    let left = n(9, 10, n(5, 6, one(3, 5), one(1, 7)), one(1, 12));
+    assert_eq!(erase(left, 10), "(4 7 (2 6 (3 5 . .) .) (1 12 . .))");
+    let right = n(9, 10, one(1, 7), n(5, 14, one(1, 12), one(3, 15)));
+    assert_eq!(erase(right, 7), "(6 14 (2 10 . (1 12 . .)) (3 15 . .))");
+    assert_eq!(erase(n(3, 5, one(7, 3), one(1, 7)), 7), "(2 5 (7 3 . .) .)");
+    // sizes past a machine word
+    assert_eq!(
+        insert(node(&big, 5, huge(3), huge(7)), 9),
+        "(18446744073709551619 5 (18446744073709551616 3 . .) (2 7 . (1 9 . .)))"
+    );
+    let r = node(
+        &big.mul(&Nat::small(3)).add(&Nat::small(5)),
+        7,
+        node(&big.mul(&Nat::small(2)), 6, raw::empty(), raw::empty()),
+        huge(8),
+    );
+    assert_eq!(
+        insert(n(3, 5, huge(3), r), 1),
+        "(55340232221128654856 5 (2 3 (1 1 . .) .) \
+         (55340232221128654853 7 (36893488147419103232 6 . .) (18446744073709551616 8 . .)))"
+    );
+    // not balanced: a tree that says it is large and has one child (a key that is not there
+    // rebalances the path to its place too)
+    let large = |k: usize, l: Obj, r: Obj| node(&big, k, l, r);
+    let l = || large(3, raw::empty(), one(1, 4));
+    assert_eq!(erase(n(3, 5, l(), one(1, 8)), 9), ".");
+    assert_eq!(
+        erase(n(3, 5, l(), one(1, 8)), 8),
+        "(3 4 (1 3 . .) (1 5 . .))"
+    );
+    assert_eq!(
+        erase(n(3, 5, l(), n(2, 8, one(1, 7), raw::empty())), 7),
+        "."
+    );
+    let r = large(8, one(1, 7), raw::empty());
+    assert_eq!(erase(n(3, 5, n(2, 3, one(1, 2), raw::empty()), r), 2), ".");
+}
+
+/// spec 002 FR36: the size field of a hash map made by hand is any number: an entry more or less
+/// adds or takes one (0 stays 0), and the buckets double when it says there are too many.
+#[test]
+fn a_hash_map_s_size_field_is_any_number() {
+    use lean_obj::{LArray, Nat};
+    use slean_rt::containers::hash_map::raw;
+    use slean_rt::containers::key::KeyOps;
+    struct Numbers;
+    impl KeyOps for Numbers {
+        fn hash(&self, k: &Obj) -> u64 {
+            k.unbox().unwrap() as u64
+        }
+        fn eq(&self, a: &Obj, b: &Obj) -> bool {
+            a.unbox() == b.unbox()
+        }
+    }
+    let map = |size: &Nat| {
+        let entry = Obj::new_ctor(1, [Obj::boxed(0), Obj::boxed(7), Obj::boxed(0)], 0).finish();
+        let mut buckets = vec![Obj::boxed(0); 4];
+        buckets[0] = entry;
+        Obj::new_ctor(
+            0,
+            [
+                size.clone().into_obj(),
+                LArray::from_vec(buckets).into_obj(),
+            ],
+            0,
+        )
+        .finish()
+    };
+    let after = |m: Obj| {
+        let c = m.ctor().unwrap();
+        (Nat::cast_ref(c.field(0)).clone(), raw::num_buckets(&m))
+    };
+    let big = Nat::small(2).pow(&Nat::small(64));
+    let small = Nat::small;
+    for (size, erased, inserted, buckets) in [
+        (small(0), small(0), small(1), 4),
+        (small(1), small(0), small(2), 4),
+        (small(3), small(2), small(4), 8),
+        (big.clone(), big.sub(&small(1)), big.add(&small(1)), 8),
+    ] {
+        let k = Obj::boxed(0);
+        assert_eq!(after(raw::erase(&Numbers, map(&size), &k)), (erased, 4));
+        let m = raw::insert(&Numbers, map(&size), Obj::boxed(1), Obj::boxed(8), true);
+        assert_eq!(after(m), (inserted, buckets));
+    }
+}
+
+/// spec 002 FR36: a persistent array made by hand, its sizes any numbers, is changed as Lean changes
+/// it: a size of 0 stays 0 when an element goes (it wrapped around), sizes past a machine word are
+/// kept whole, and `set` leaves an index that is not there alone. (`#eval`s of stock Lean v4.36.0.)
+#[test]
+fn a_persistent_array_s_sizes_are_any_numbers() {
+    use lean_obj::{LArray, Nat};
+    use lean_types::lean::data::persistent_array::PersistentArray;
+    use slean_rt::containers::PersistentArrayExt;
+    type A = PersistentArray<Obj>;
+    let numbers = |xs: &[usize]| {
+        let xs = xs.iter().map(|&x| Obj::boxed(x)).collect();
+        LArray::<Obj>::from_vec(xs).into_obj()
+    };
+    let leaf = |xs: &[usize]| Obj::new_ctor(1, [numbers(xs)], 0).finish();
+    let node =
+        |cs: Vec<Obj>| Obj::new_ctor(0, [LArray::<Obj>::from_vec(cs).into_obj()], 0).finish();
+    let array = |root: Obj, tail: &[usize], size: &Nat, off: &Nat| {
+        let sizes = [size, off].map(|n| n.clone().into_obj());
+        let [size, off] = sizes;
+        let fields = [root, numbers(tail), size, off];
+        A::from_obj(Obj::new_ctor(0, fields, 8).usize(0, 5).finish())
+    };
+    fn list(a: &Obj) -> String {
+        let xs = LArray::<Obj>::cast_ref(a);
+        format!(
+            "{:?}",
+            xs.iter().map(|x| x.unbox().unwrap()).collect::<Vec<_>>()
+        )
+    }
+    fn trie(n: &Obj) -> String {
+        let c = n.ctor().unwrap();
+        if c.tag() == 1 {
+            return list(c.field(0));
+        }
+        let cs = LArray::<Obj>::cast_ref(c.field(0));
+        format!("<{}>", cs.iter().map(trie).collect::<Vec<_>>().join(" "))
+    }
+    let shown = |a: A| {
+        let o = a.into_obj();
+        let c = o.ctor().unwrap();
+        let [size, off] = [2, 3].map(|i| Nat::cast_ref(c.field(i)).to_string());
+        format!("{} {} {size} {off}", trie(c.field(0)), list(c.field(1)))
+    };
+    let small = Nat::small;
+    let big = small(2).pow(&small(64));
+    let empty = || node(vec![]);
+    let first: Vec<usize> = (0..31).collect();
+    let all: Vec<usize> = (0..32).collect();
+    assert_eq!(
+        shown(array(empty(), &[1, 2], &small(0), &small(0)).pop()),
+        "<> [1] 0 0"
+    );
+    let last_leaf = array(node(vec![leaf(&[4, 5, 6])]), &[], &small(1), &small(0));
+    assert_eq!(shown(last_leaf.pop()), "<> [4, 5] 0 0");
+    assert_eq!(
+        shown(array(empty(), &[1, 2], &big, &big).pop()),
+        "<> [1] 18446744073709551615 18446744073709551616"
+    );
+    assert_eq!(
+        shown(array(empty(), &[1, 2], &big, &big).push(Obj::boxed(3))),
+        "<> [1, 2, 3] 18446744073709551617 18446744073709551616"
+    );
+    assert_eq!(
+        shown(array(empty(), &first, &big, &small(0)).push(Obj::boxed(31))),
+        format!("<> {all:?} 18446744073709551617 0")
+    );
+    assert_eq!(
+        shown(array(empty(), &first, &small(3), &small(0)).push(Obj::boxed(31))),
+        format!("<{all:?}> [] 4 4")
+    );
+    let two = || node(vec![leaf(&[4, 5])]);
+    let nine = || Obj::boxed(9);
+    assert_eq!(
+        shown(array(two(), &[1, 2], &small(5), &big).set(1, nine())),
+        "<[4, 9]> [1, 2] 5 18446744073709551616"
+    );
+    assert_eq!(
+        shown(array(two(), &[1, 2], &small(5), &small(3)).set(4, nine())),
+        "<[4, 5]> [1, 9] 5 3"
+    );
+    let a = array(two(), &[1, 2], &small(5), &small(3));
+    assert_eq!(shown(a.set(2, nine())), "<[4, 5]> [1, 2] 5 3");
 }

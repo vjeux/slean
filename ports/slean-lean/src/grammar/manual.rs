@@ -223,9 +223,9 @@ pub fn command_verso_comment_body() -> Parser {
             .into_obj()
         });
         crate::parser::safe::basic::node_fn(
-            &name(&["Lean", "Parser", "Command", "versoCommentBody"]),
-            &body,
-            ParserContext::cast_ref(&args[0]),
+            name(&["Lean", "Parser", "Command", "versoCommentBody"]),
+            body,
+            ParserContext::from_obj(args[0].clone()),
             ParserState::from_obj(args[1].clone()),
         )
         .into_obj()

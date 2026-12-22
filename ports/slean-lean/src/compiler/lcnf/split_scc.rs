@@ -4,7 +4,7 @@
 
 use crate::compiler::lcnf::compiler_m::CompilerTrace;
 use crate::compiler::lcnf::toposort::{code_for_each, let_called_const};
-use lean_obj::{LArray, LString};
+use lean_obj::LString;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     Decl, DeclApi as _, DeclValueView, SignatureApi as _,
@@ -174,23 +174,4 @@ pub fn split_scc(m: &mut CompilerM<'_>, scc_decls: &[Decl]) -> Result<Vec<Vec<De
         .iter()
         .map(|scc| scc.iter().map(|n| decl_map[n].clone()).collect())
         .collect())
-}
-
-/// Port entries of `Lean.Compiler.LCNF.SplitSCC`.
-pub mod entries {
-    use super::*;
-
-    /// `splitScc`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.splitScc", boxed, repr(x0 = u8))]
-    pub fn split_scc(
-        m: &mut CompilerM<'_>,
-        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
-        scc: LArray<Decl>,
-    ) -> Result<LArray<LArray<Decl>>, Exception> {
-        let v: Vec<Decl> = scc.iter().cloned().collect();
-        let r = super::split_scc(m, &v)?;
-        Ok(LArray::from_vec(
-            r.into_iter().map(LArray::from_vec).collect(),
-        ))
-    }
 }

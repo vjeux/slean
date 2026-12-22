@@ -196,14 +196,6 @@ pub fn persistent_ext_modify_state<A: Value, B: Value, S: Value>(
     )
 }
 
-/// The option flags of `ctx.options` (the flags `Core.Context` caches in v4.36 are computed from
-/// the options here).
-#[inline]
-pub fn core_ctx_option_flags(ctx: &lean_types::lean::core_m::Context) -> u16 {
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    super::imports::option_flags_of_options(ctx.to_cold().options())
-}
-
 /// `ctx.options`.
 #[inline]
 pub fn core_ctx_checked_options(

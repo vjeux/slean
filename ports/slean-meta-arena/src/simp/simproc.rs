@@ -9,9 +9,8 @@
 //! Apache 2.0. Any other candidate, and any `decide` proof, is declined (Meta's answer stands).
 
 use super::*;
-use crate::simp_arith::{
-    consume_mdata, from_expr, gcd, int_ediv_emod, int_from_expr, int_to_expr, of_nat_value,
-};
+use crate::offset::consume_mdata;
+use crate::simp_arith::{from_expr, gcd, int_ediv_emod, int_from_expr, int_to_expr, of_nat_value};
 use num_bigint::{BigInt, BigUint};
 
 /// A simproc of the context's arrays that may run on a term (`getMatchWithExtra` on its
@@ -233,10 +232,9 @@ fn done(e: ExprId) -> Step {
     Step::Done(Res::of(e))
 }
 
-/// The simprocs [`run`] implements.
+/// The simprocs [`run`] implements: only Lean's built-in ones, whose names `simproc_decl` refuses to
+/// a package. Any other name may be a package's own.
 const IMPLEMENTED: &[&str] = &[
-    "ExistsAndEq.existsAndEq",
-    "cancelIso",
     "Lean.Meta.Grind.Arith.normFieldInv",
     "dreduceIte",
     "dreduceDIte",
@@ -351,76 +349,6 @@ const IMPLEMENTED: &[&str] = &[
     "List.reduceReplicate",
 ];
 
-/// Mathlib's `existsAndEq` (Mathlib/Tactic/Simproc/ExistsAndEq.lean) where it continues:
-/// `withAbstractMVars` on a term without metavariables, `existsAndEqCore`'s
-/// `lambdaBoundedTelescope p 1` (a variable `a` for the predicate's binder), and no equation
-/// `findEqPath` finds for `a`. Where it finds one (the rewrite's proof runs `substCore`), and on a
-/// term with metavariables (`abstractMVars`) or a `let` predicate, Lean's simproc runs, in the
-/// context `ctx`.
-fn exists_and_eq<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    e0: ExprId,
-    ctx: super::CallCtx,
-) -> R<Step> {
-    const N: &str = "ExistsAndEq.existsAndEq";
-    let e = crate::inst(chk, e0);
-    if chk.st.expr(e).has_mvar() {
-        return lean_or_decline(
-            chk,
-            N,
-            e0,
-            ctx,
-            "simp: existsAndEq on a term with metavariables",
-        );
-    }
-    // `let_expr f@Exists α p := e`
-    let e = crate::simp_arith::cleanup_annotations(chk, e);
-    let Some(args) = crate::simp_arith::match_app_pure(chk, e, "Exists", 2) else {
-        return Ok(Step::Continue(None));
-    };
-    let p = args[1];
-    let (n, d, b, bi) = match chk.st.expr_view(p) {
-        ExprView::Lam(n, d, b, bi) => (n, d, b, bi),
-        ExprView::Let(..) => return lean_or_decline(chk, N, e0, ctx, "simp: existsAndEq on a let"),
-        _ => return Ok(Step::Continue(None)),
-    };
-    let open = chk.ctx.mctx().open_locals.len();
-    let found = (|| -> R<bool> {
-        let a = super::open_binder(chk, n, d, bi)?;
-        let body = chk.instantiate_body(b, a);
-        Ok(find_eq_path(chk, a, body))
-    })();
-    chk.ctx.mctx_mut().open_locals.truncate(open);
-    if found? {
-        return lean_or_decline(chk, N, e0, ctx, "simp: existsAndEq rewrites");
-    }
-    Ok(Step::Continue(None))
-}
-
-/// Mathlib's `cancelIso` (Mathlib/Tactic/CategoryTheory/CancelIso.lean) on `f ≫ g` (`g`'s own
-/// `h ≫ k` taken apart): `tryCancelPair`'s first test, `withNewMCtxDepth (isDefEq z x)` on the
-/// objects, failing continues; where they match, Lean's simproc runs (its `push inv` normal
-/// forms, `Push.pushCore`).
-fn cancel_iso<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ctx: super::CallCtx) -> R<Step> {
-    // `let_expr CategoryStruct.comp C instCat x y t f g := e`
-    let Some(a) =
-        crate::simp_arith::match_app_pure(chk, e, "CategoryTheory.CategoryStruct.comp", 7)
-    else {
-        return Ok(Step::Continue(None));
-    };
-    let (x, t, g) = (a[2], a[4], a[6]);
-    // `match_expr g with | CategoryStruct.comp _ _ _ z _ g h => …`
-    let z = match crate::simp_arith::match_app_pure(chk, g, "CategoryTheory.CategoryStruct.comp", 7)
-    {
-        Some(b) => b[3],
-        None => t,
-    };
-    if !crate::with_new_mctx_depth(chk, |chk| crate::defeq::is_def_eq(chk, z, x))? {
-        return Ok(Step::Continue(None));
-    }
-    lean_or_decline(chk, "cancelIso", e, ctx, "simp: cancelIso's push inv")
-}
-
 /// The simproc `n` run by Lean in the context `ctx` where the engine's port stops short of Lean's
 /// work ([`SimpHost::simp_foreign_simproc`]), declining `why` where it cannot be.
 fn lean_or_decline<C: SimpHost>(
@@ -506,32 +434,6 @@ fn field_norm_num_applicable<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -
         .any(|leaf| m(chk, e, leaf, 3).is_some())
 }
 
-/// `findEqPath a P` found a path: an equation `a = a'` or `a' = a` with `a'` free of `a`
-/// (`eqDetermines`), through `∧`s and `∃`s (into the body of one whose type is free of `a`, else
-/// into its type), each node seen through `match_expr`'s `cleanupAnnotations`.
-fn find_eq_path<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, p: ExprId) -> bool {
-    let p = crate::simp_arith::cleanup_annotations(chk, p);
-    let determines = |chk: &Checker<'_, C>, x: ExprId, y: ExprId| {
-        x == a && !super::contextual::contains_fvar(chk, y, a)
-    };
-    if let Some(args) = crate::simp_arith::match_app_pure(chk, p, "Eq", 3) {
-        return determines(chk, args[1], args[2]) || determines(chk, args[2], args[1]);
-    }
-    if let Some(args) = crate::simp_arith::match_app_pure(chk, p, "And", 2) {
-        return find_eq_path(chk, a, args[0]) || find_eq_path(chk, a, args[1]);
-    }
-    if let Some(args) = crate::simp_arith::match_app_pure(chk, p, "Exists", 2) {
-        if !super::contextual::contains_fvar(chk, args[0], a) {
-            return match chk.st.expr_view(args[1]) {
-                ExprView::Lam(_, _, body, _) => find_eq_path(chk, a, body),
-                _ => false,
-            };
-        }
-        return find_eq_path(chk, a, args[0]);
-    }
-    false
-}
-
 /// The simproc `n` on `e`, if the engine implements it ([`IMPLEMENTED`]).
 fn run<C: SimpHost>(
     chk: &mut Checker<'_, C>,
@@ -540,14 +442,15 @@ fn run<C: SimpHost>(
     e: ExprId,
     in_dsimp: bool,
 ) -> R<Step> {
-    let n_str = chk.st.name_to_string(n);
+    // `inDSimp`: the call's context's too.
+    let in_dsimp = in_dsimp || s.in_dsimp_ctx;
+    // (`«Nat.reduceAdd»`, one component, is a user's simproc.)
+    let n_str = chk.st.lean_constant_text(n).unwrap_or_default();
     let r = match n_str.as_str() {
         "dreduceIte" if in_dsimp => dreduce_ite(chk, s, e, false)?,
         "dreduceDIte" if in_dsimp => dreduce_ite(chk, s, e, true)?,
         "reduceIte" => reduce_ite(chk, s, e, false)?,
         "reduceDIte" => reduce_ite(chk, s, e, true)?,
-        "ExistsAndEq.existsAndEq" => exists_and_eq(chk, e, s.call_ctx(false))?,
-        "cancelIso" => cancel_iso(chk, e, s.call_ctx(false))?,
         "Lean.Meta.Grind.Arith.normFieldInv" => norm_field_inv(chk, e, s.call_ctx(false))?,
         // `unless (← inDSimp) do return .continue`: `simp` is not `dsimp`.
         "dreduceIte" | "dreduceDIte" => Step::Continue(None),
@@ -575,7 +478,7 @@ fn run<C: SimpHost>(
         "Nat.reduceOr" => reduce_bin(chk, e, "HOr.hOr", 6, |a, b| Some(a | b))?,
         "Nat.reduceXor" => reduce_bin(chk, e, "HXor.hXor", 6, |a, b| Some(a ^ b))?,
         "Nat.reduceGcd" => reduce_bin(chk, e, "Nat.gcd", 2, |a, b| Some(gcd(a, b)))?,
-        "Nat.reducePow" => reduce_pow(chk, e)?,
+        "Nat.reducePow" => reduce_pow(chk, e, s.cfg.warn_exponents)?,
         "Nat.reduceBEq" => reduce_bool_pred(chk, e, "BEq.beq", from_expr, |a, b| a == b)?,
         "Nat.reduceBNe" => reduce_bool_pred(chk, e, "bne", from_expr, |a, b| a != b)?,
         "Nat.reduceLT" => reduce_bin_pred(chk, e, "LT.lt", 4, from_expr, |a, b| a < b)?,
@@ -593,7 +496,7 @@ fn run<C: SimpHost>(
         "Int.reduceSub" => int_reduce_bin(chk, e, "HSub.hSub", |a, b| a - b)?,
         "Int.reduceDiv" => int_reduce_bin(chk, e, "HDiv.hDiv", |a, b| int_ediv_emod(a, b).0)?,
         "Int.reduceMod" => int_reduce_bin(chk, e, "HMod.hMod", |a, b| int_ediv_emod(a, b).1)?,
-        "Int.reducePow" => int_reduce_pow(chk, e)?,
+        "Int.reducePow" => int_reduce_pow(chk, e, s.cfg.warn_exponents)?,
         "Int.reduceLT" => reduce_bin_pred(chk, e, "LT.lt", 4, int_from_expr, |a, b| a < b)?,
         "Int.reduceLE" => reduce_bin_pred(chk, e, "LE.le", 4, int_from_expr, |a, b| a <= b)?,
         "Int.reduceGT" => reduce_bin_pred(chk, e, "GT.gt", 4, int_from_expr, |a, b| a > b)?,
@@ -746,7 +649,7 @@ fn run<C: SimpHost>(
             if let Some(step) = C::simp_foreign_simproc(chk, n, e, ctx)? {
                 return Ok(step);
             }
-            return crate::decline_with(format!("simp: simproc {n_str}"));
+            return crate::decline_with(format!("simp: simproc {}", chk.st.name_to_string(n)));
         }
     };
     Ok(r)
@@ -855,24 +758,13 @@ fn reduce_ite<C: SimpHost>(
         let h = chk.st.mk_apps(of, &[c, pr]);
         let br = if truth { tb } else { eb };
         let app = chk.st.mk_app(br, h);
-        head_beta(chk, app)?
+        crate::assign::head_beta(chk, app)
     };
     Ok(Step::Visit(Res {
         expr,
         proof: Some(p),
         cache: true,
     }))
-}
-
-/// `Expr.headBeta` (`isHeadBetaTargetFn false`: a `fun`, or one under metadata, which is
-/// declined).
-fn head_beta<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
-    let (f, args) = spine(chk, e);
-    match chk.st.expr_view(f) {
-        ExprView::Lam(..) => Ok(beta(chk, f, &args)),
-        ExprView::MData(..) => decline("simp: headBeta of a function under metadata"),
-        _ => Ok(e),
-    }
 }
 
 /// `reduceCtorEq` (`withReducibleAndInstances`): an equation between applications of two
@@ -1125,8 +1017,9 @@ fn reduce_bin<C: SimpHost>(
     }
 }
 
-/// `Nat.reducePow`: `checkExponent` past `exponentiation.threshold` warns (declined).
-fn reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+/// `Nat.reducePow`: past `exponentiation.threshold`, `.continue`, and `checkExponent`'s warning
+/// under `warnExponents` (`warn`), which the host logs as Lean does.
+fn reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, warn: bool) -> R<Step> {
     let Some(a) = crate::simp_arith::match_app_meta(chk, e, "HPow.hPow", 6) else {
         return Ok(Step::Continue(None));
     };
@@ -1136,27 +1029,12 @@ fn reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let Some(m) = from_expr(chk, a[5])? else {
         return Ok(Step::Continue(None));
     };
-    let threshold = C::exponent_threshold(chk);
-    let Some(m) = checked_u32_exponent(&m, threshold) else {
-        return decline("simp: Nat.reducePow past exponentiation.threshold (Meta warns)");
-    };
-    if n > BigUint::from(1u32)
-        && m != 0
-        && (n.bits() as usize).div_ceil(8) > MAX_POW_BYTES / (m as usize)
-    {
+    if !C::check_exponent(chk, &m, warn) {
         return Ok(Step::Continue(None));
     }
-    let v = n.pow(m);
-    Ok(done(nat_lit(chk, &v)))
+    Ok(done(nat_lit(chk, &C::nat_pow(&n, &m))))
 }
 
-/// Cap on result byte size for simproc `Nat.pow` / `Int.pow` (256 MiB).
-const MAX_POW_BYTES: usize = 1 << 28;
-
-/// Pure exponent check: fits in `u32` and is `<= threshold` (never truncating `m` mod `2^32`).
-fn checked_u32_exponent(m: &BigUint, threshold: u64) -> Option<u32> {
-    u32::try_from(m).ok().filter(|&k| u64::from(k) <= threshold)
-}
 /// `reduceBoolPred declName 4 op` (Nat.lean, Int.lean, Fin.lean): `head` applied to four arguments
 /// whose last two `val` reads as literals, `op`'s `Bool` literal.
 fn reduce_bool_pred<C: SimpHost, T>(
@@ -2229,8 +2107,8 @@ fn int_reduce_bin<C: SimpHost>(
     Ok(done(int_to_expr(chk, &op(a, b))))
 }
 
-/// `Int.reducePow`: past `exponentiation.threshold` declined (Meta may warn).
-fn int_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+/// `Int.reducePow`: past `exponentiation.threshold`, `.continue` (warned as `Nat.reducePow`).
+fn int_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, warn: bool) -> R<Step> {
     let Some(a) = crate::simp_arith::match_app_meta(chk, e, "HPow.hPow", 6) else {
         return Ok(Step::Continue(None));
     };
@@ -2240,18 +2118,13 @@ fn int_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let Some(v2) = from_expr(chk, a[5])? else {
         return Ok(Step::Continue(None));
     };
-    let threshold = C::exponent_threshold(chk);
-    let Some(m) = checked_u32_exponent(&v2, threshold) else {
-        return decline("simp: Int.reducePow past exponentiation.threshold");
-    };
-    let mag = v1.magnitude();
-    if *mag > BigUint::from(1u32)
-        && m != 0
-        && (mag.bits() as usize).div_ceil(8) > MAX_POW_BYTES / (m as usize)
-    {
+    if !C::check_exponent(chk, &v2, warn) {
         return Ok(Step::Continue(None));
     }
-    Ok(done(int_to_expr(chk, &v1.pow(m))))
+    // `Int.pow`: the power of the absolute value, negated for a negative number and an odd exponent.
+    let r = BigInt::from(C::nat_pow(v1.magnitude(), &v2));
+    let neg = v1.sign() == num_bigint::Sign::Minus && v2.bit(0);
+    Ok(done(int_to_expr(chk, &if neg { -r } else { r })))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2743,15 +2616,15 @@ fn list_reduce_replicate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<
     let Some(n) = from_expr(chk, n)? else {
         return Ok(Step::Continue(None));
     };
-    let Some(count) = u64::try_from(&n).ok().filter(|&k| k <= 1 << 16) else {
-        return decline("simp: List.reduceReplicate of a long list");
+    // Past what the arena numbers, Lean's list does not fit in memory either.
+    let Ok(count) = u32::try_from(&n) else {
+        return decline("simp: List.reduceReplicate of a list past any memory");
     };
-    // `getDecLevel α`: the level of `α`'s sort, normalized, minus one.
-    let l = get_level(chk, alpha)?;
-    let l = crate::level::normalize(chk, l);
-    let LevelView::Succ(u) = chk.st.level_view(l) else {
-        return decline("simp: getDecLevel of a level without a successor");
-    };
+    let u = dec_level(
+        chk,
+        alpha,
+        "simp: getDecLevel of a level without a predecessor",
+    )?;
     let nil_c = mk_const(chk, "List.nil", &[u]);
     let mut list = chk.st.mk_app(nil_c, alpha);
     let cons_c = mk_const(chk, "List.cons", &[u]);
@@ -2765,21 +2638,20 @@ fn list_reduce_replicate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<
 // ---------------------------------------------------------------------------------------------
 // `grind`'s numeral casts (Grind/Arith/Simproc.lean): `normNatCastNum`, `normIntCastNum`.
 
-/// `Sym.synthInstanceMeta? type` (Lean/Meta/Sym/SynthInstance.lean) for a class outside its
-/// builtin table (`Grind.Semiring`, `Grind.Ring`, `Neg` of a type other than `Int`): the native
-/// resolution, `none` on a failure or a stuck search.
+/// `Sym.synthInstanceMeta? type` (Lean/Meta/Sym/SynthInstance.lean): core's instance where its table has
+/// one, whatever instance a user gave a higher priority, else the native resolution, `none` on a failure
+/// or a stuck search.
 fn synth_instance_meta<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
-    C::simp_synth_instance(chk, ty)
+    match C::simp_builtin_instance(chk, ty) {
+        Some(inst) => Ok(Some(inst)),
+        None => C::simp_synth_instance(chk, ty),
+    }
 }
 
 /// `mkNumeral type n` (Lean/Meta/AppBuilder.lean): `OfNat.ofNat` at `getDecLevel type` with the
 /// synthesized `OfNat` instance. Its errors (no predecessor level, no instance) decline.
 fn mk_numeral<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId, n: &BigUint) -> R<ExprId> {
-    let l = get_level(chk, ty)?;
-    let l = crate::level::normalize(chk, l);
-    let LevelView::Succ(u) = chk.st.level_view(l) else {
-        return decline("simp: mkNumeral's getDecLevel");
-    };
+    let u = dec_level(chk, ty, "simp: mkNumeral's getDecLevel")?;
     let lit = chk.st.mk_nat_lit(n);
     let ofnat = mk_const(chk, "OfNat", &[u]);
     let cls = chk.st.mk_apps(ofnat, &[ty, lit]);
@@ -2860,15 +2732,23 @@ fn norm_cast_num<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) ->
     }))
 }
 
-/// `getDecLevel? α`: the normalized level of `α`'s sort minus one; none at `0` or a parameter, the
-/// other levels (`max`, `imax`, a metavariable) declined.
+/// `getDecLevel? α` (Lean/Meta/DecLevel.lean): the level of `α`'s sort, normalized
+/// (`normalizeLevel`: its metavariables instantiated first), minus one (`decLevel?`: through a
+/// `max` or `imax` whose sides both decrement, and an unassigned metavariable `?u` assigned
+/// `?v + 1`); none at `0` or a parameter.
 fn dec_level_q<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<LevelId>> {
     let l = get_level(chk, ty)?;
+    let l = crate::inst_level(chk, l);
     let l = crate::level::normalize(chk, l);
-    match chk.st.level_view(l) {
-        LevelView::Succ(u) => Ok(Some(u)),
-        LevelView::Zero | LevelView::Param(_) => Ok(None),
-        _ => decline("simp: getDecLevel? of a max or a metavariable"),
+    crate::level::dec_level(chk, l)
+}
+
+/// `getDecLevel α`: [`dec_level_q`], whose `none` is Lean's error ("invalid universe level, … is
+/// not greater than 0"), declined with `why`.
+fn dec_level<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId, why: &'static str) -> R<LevelId> {
+    match dec_level_q(chk, ty)? {
+        Some(u) => Ok(u),
+        None => decline(why),
     }
 }
 
@@ -3257,31 +3137,4 @@ fn fin_reduce_cast<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, k: FinCast)
         }
     };
     Ok(done(fin_to_expr(chk, &n2, &v2)))
-}
-
-#[cfg(test)]
-mod exponent_tests {
-    use super::checked_u32_exponent;
-    use num_bigint::BigUint;
-
-    /// spec 027 FR27: simproc exponent checking must reject exponents past `u32::MAX` even when
-    /// `exponentiation.threshold` is raised above `2^32`, never truncating `2^32` to `0`.
-    #[test]
-    fn checked_exponent_rejects_exponents_past_u32() {
-        let hi_threshold = 5_000_000_000u64;
-        assert_eq!(
-            checked_u32_exponent(&BigUint::from(0u64), hi_threshold),
-            Some(0)
-        );
-        assert_eq!(checked_u32_exponent(&BigUint::from(256u64), 256), Some(256));
-        assert_eq!(checked_u32_exponent(&BigUint::from(257u64), 256), None);
-        assert_eq!(
-            checked_u32_exponent(&BigUint::from(1u64 << 32), hi_threshold),
-            None
-        );
-        assert_eq!(
-            checked_u32_exponent(&BigUint::from((1u64 << 32) + 3), hi_threshold),
-            None
-        );
-    }
 }

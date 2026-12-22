@@ -9,7 +9,7 @@ use slean_rt::containers::tree_map::raw;
 /// `Std.TreeMap.isEmpty t` (`Impl.isEmpty`: `true` for `leaf`).
 #[lean_obj::lean_export("Std.TreeMap.isEmpty", erased = [0, 1], boxed, red_arg(x3 borrowed), red_arg_boxed)]
 pub fn tree_map_is_empty(_cmp: &Obj, t: &TreeMap<Obj, Obj>) -> bool {
-    raw::size(t.as_obj()) == 0
+    raw::is_empty(t.as_obj())
 }
 
 /// `Std.TreeMap.toList t` (`Impl.Const.toList`, a `foldr` consing `(k, v)`): the bindings in key

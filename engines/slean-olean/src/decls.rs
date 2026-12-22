@@ -12,10 +12,9 @@ use crate::decode::{self, ConstantInfo as OCI, Decoder};
 use crate::error::{Result, corrupt};
 use crate::image::Ptr;
 use crate::term::TermsSink;
-use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::decl::{self, ExportDecl};
-use slean_term::{ExprId, ExprView, Frozen, NameId, Store, Terms};
+use slean_term::{ExprId, ExprView, Frozen, NameId, NameView, Store, Terms};
 
 type CI = OCI<NameId, ExprId>;
 
@@ -282,34 +281,36 @@ pub fn closure_infos_with(
         .sum();
     store.reserve_exprs(u32::try_from(bytes / 16).unwrap_or(u32::MAX));
     #[allow(clippy::type_complexity)]
-    let decoded: Vec<(Vec<CI>, Vec<(u32, Ptr)>)> = closure
-        .par_iter()
-        .enumerate()
-        .map_init(
-            || store.builder(),
-            |b, (mi, m)| -> Result<(Vec<CI>, Vec<(u32, Ptr)>)> {
-                let mut sink = TermsSink(b);
-                let mut dec = Decoder::new(&m.image, &mut sink);
-                let with_proofs = proofs(mi);
-                let mut cs = Vec::with_capacity(m.data.constants.len());
-                let mut left_out = Vec::new();
-                for (i, &c) in m.data.constants.iter().enumerate() {
-                    let (ci, proof) = dec
-                        .constant_opts(c, with_proofs)
-                        .map_err(|e| e.in_file(&m.path))?;
-                    if let Some(p) = proof {
-                        left_out.push((i as u32, p));
-                    }
-                    cs.push(ci);
+    // spec 010 FR58: on the threads the process's budget lends as the decoding gains from them.
+    let decoded: Vec<(Vec<CI>, Vec<(u32, Ptr)>)> = slean_base::concurrency::par_map_init_with_mem(
+        closure.len(),
+        0,
+        || store.builder(),
+        |b, mi| -> Result<(Vec<CI>, Vec<(u32, Ptr)>)> {
+            let m = &closure[mi];
+            let mut sink = TermsSink(b);
+            let mut dec = Decoder::new(&m.image, &mut sink);
+            let with_proofs = proofs(mi);
+            let mut cs = Vec::with_capacity(m.data.constants.len());
+            let mut left_out = Vec::new();
+            for (i, &c) in m.data.constants.iter().enumerate() {
+                let (ci, proof) = dec
+                    .constant_opts(c, with_proofs)
+                    .map_err(|e| e.in_file(&m.path))?;
+                if let Some(p) = proof {
+                    left_out.push((i as u32, p));
                 }
-                Ok((cs, left_out))
-            },
-        )
-        .collect::<Result<_>>()?;
+                cs.push(ci);
+            }
+            Ok((cs, left_out))
+        },
+    )
+    .into_iter()
+    .collect::<Result<_>>()?;
     let store = store.freeze();
-    let infos: Vec<Vec<decl::ConstantInfo>> = decoded
-        .par_iter()
-        .map(|(cs, left_out)| {
+    let infos: Vec<Vec<decl::ConstantInfo>> =
+        slean_base::concurrency::par_map(decoded.len(), |k| {
+            let (cs, left_out) = &decoded[k];
             let mut ks: Vec<decl::ConstantInfo> =
                 cs.iter().map(to_kernel).collect::<Result<_>>()?;
             for &(i, _) in left_out {
@@ -319,6 +320,7 @@ pub fn closure_infos_with(
             }
             Ok(ks)
         })
+        .into_iter()
         .collect::<Result<_>>()?;
     let proof_refs = vec![FxHashMap::default(); decoded.len()];
     let proofs = decoded.into_iter().map(|(_, p)| p).collect();
@@ -361,11 +363,14 @@ pub fn closure_infos_lazy_in(
     declared_elsewhere: &FxHashSet<NameId>,
 ) -> Result<ClosureInfos> {
     #[allow(clippy::type_complexity)]
-    let mut decoded: Vec<(Vec<CI>, Vec<(u32, Ptr)>)> = closure
-        .par_iter()
-        .map_init(
+    // spec 010 FR58: on the threads the process's budget lends as the decoding gains from them.
+    let mut decoded: Vec<(Vec<CI>, Vec<(u32, Ptr)>)> =
+        slean_base::concurrency::par_map_init_with_mem(
+            closure.len(),
+            0,
             || store.builder(),
-            |b, m| -> Result<(Vec<CI>, Vec<(u32, Ptr)>)> {
+            |b, mi| -> Result<(Vec<CI>, Vec<(u32, Ptr)>)> {
+                let m = &closure[mi];
                 let mut sink = TermsSink(b);
                 let mut dec = Decoder::new(&m.image, &mut sink);
                 let mut cs = Vec::with_capacity(m.data.constants.len());
@@ -382,6 +387,7 @@ pub fn closure_infos_lazy_in(
                 Ok((cs, left_out))
             },
         )
+        .into_iter()
         .collect::<Result<_>>()?;
     // The names more than one constant declares.
     let mut seen: FxHashMap<NameId, u32> = FxHashMap::default();
@@ -397,12 +403,20 @@ pub fn closure_infos_lazy_in(
         .collect();
     // The shared names' copies get their proofs; the other proofs, the constants they refer to
     // (for `order_decls`).
-    let proof_refs: Vec<FxHashMap<u32, Vec<NameId>>> = decoded
-        .par_iter_mut()
-        .zip(closure.par_iter())
-        .map_init(
+    let cells: Vec<slean_base::sync::Mutex<(Vec<CI>, Vec<(u32, Ptr)>)>> =
+        std::mem::take(&mut decoded)
+            .into_iter()
+            .map(slean_base::sync::Mutex::new)
+            .collect();
+    let proof_refs: Vec<FxHashMap<u32, Vec<NameId>>> =
+        slean_base::concurrency::par_map_init_with_mem(
+            closure.len(),
+            0,
             || store.builder(),
-            |b, ((cs, left_out), m)| -> Result<FxHashMap<u32, Vec<NameId>>> {
+            |b, k| -> Result<FxHashMap<u32, Vec<NameId>>> {
+                let m = &closure[k];
+                let mut cell = cells[k].lock().unwrap_or_else(|e| e.into_inner());
+                let (cs, left_out) = &mut *cell;
                 let mut sink = TermsSink(b);
                 let mut dec = Decoder::new(&m.image, &mut sink);
                 let mut kept = Vec::with_capacity(left_out.len());
@@ -430,11 +444,16 @@ pub fn closure_infos_lazy_in(
                 Ok(refs)
             },
         )
+        .into_iter()
         .collect::<Result<_>>()?;
+    let decoded: Vec<(Vec<CI>, Vec<(u32, Ptr)>)> = cells
+        .into_iter()
+        .map(|c| c.into_inner().unwrap_or_else(|e| e.into_inner()))
+        .collect();
     let store = store.freeze();
-    let infos: Vec<Vec<decl::ConstantInfo>> = decoded
-        .par_iter()
-        .map(|(cs, left_out)| {
+    let infos: Vec<Vec<decl::ConstantInfo>> =
+        slean_base::concurrency::par_map(decoded.len(), |k| {
+            let (cs, left_out) = &decoded[k];
             let mut ks: Vec<decl::ConstantInfo> =
                 cs.iter().map(to_kernel).collect::<Result<_>>()?;
             for &(i, _) in left_out {
@@ -444,6 +463,7 @@ pub fn closure_infos_lazy_in(
             }
             Ok(ks)
         })
+        .into_iter()
         .collect::<Result<_>>()?;
     let proofs = decoded.into_iter().map(|(_, p)| p).collect();
     Ok(ClosureInfos {
@@ -494,10 +514,9 @@ pub fn order_decls(
     }
 
     // Per module: records, then a depth-first order by same-module references.
-    let per_module: Vec<Vec<ExportDecl>> = infos
-        .par_iter()
-        .enumerate()
-        .map(|(mi, cs)| -> Result<Vec<ExportDecl>> {
+    let per_module: Vec<Vec<ExportDecl>> =
+        slean_base::concurrency::par_map(infos.len(), |mi| -> Result<Vec<ExportDecl>> {
+            let cs = &infos[mi];
             let mi = mi as u32;
             let kernel = cs;
             let local_index: FxHashMap<NameId, usize> = cs
@@ -614,17 +633,17 @@ pub fn order_decls(
                     .collect();
                 // `T.rec` in the order of `all`, then `rec_1`, `rec_2`, ... by number.
                 let rec_rank = |r: &decl::RecursorVal| -> (usize, u64) {
-                    let n = store.name_to_string(r.cval.name);
-                    for (i, t) in all.iter().enumerate() {
-                        if n == format!("{}.rec", store.name_to_string(*t)) {
-                            return (0, i as u64);
-                        }
+                    let NameView::Str(of, last) = store.name_view(r.cval.name) else {
+                        return (1, u64::MAX);
+                    };
+                    let last = store.str(last);
+                    if last == "rec"
+                        && let Some(i) = all.iter().position(|&t| t == of)
+                    {
+                        return (0, i as u64);
                     }
-                    let k = n
-                        .rsplit_once(".rec_")
-                        .and_then(|(_, k)| k.parse::<u64>().ok())
-                        .unwrap_or(u64::MAX);
-                    (1, k)
+                    let k = last.strip_prefix("rec_").and_then(|k| k.parse().ok());
+                    (1, k.unwrap_or(u64::MAX))
                 };
                 rs.sort_by_key(|r| rec_rank(r));
                 recs.extend(rs.into_iter().cloned());
@@ -723,6 +742,7 @@ pub fn order_decls(
                 .map(|u| units[u].take().expect("each unit once").decl)
                 .collect())
         })
+        .into_iter()
         .collect::<Result<_>>()?;
 
     let mut decls = Vec::new();

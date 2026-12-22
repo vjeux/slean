@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Elab/PreDefinition/TerminationHint.lean` (Copyright
+//! Port of Lean v4.33.1's `src/Lean/Elab/PreDefinition/TerminationHint.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0): termination hint queries, `ensureNone`, and the
 //! `[Monad m]`-generic `elabTerminationHints` as plain Rust in its callers' `TermElabM`, and
 //! `TerminationBy.checkVars`.
@@ -116,21 +116,16 @@ pub fn elab_termination_hints_t(
     m: &mut lean_types::monad::TermM<'_>,
     stx: lean_types::init::prelude::Syntax,
 ) -> Result<TerminationHints, lean_types::lean::exception::Exception> {
-    use crate::core::rt::CoreOps;
-    use crate::core::rt::trace::TraceM;
-    use lean_types::lean::exception::{Exception, ExceptionApi};
     let cell = std::cell::RefCell::new(m);
-    // `throwErrorAt ref msg`: the message's context added where it is thrown.
     let throw = |r: &lean_types::init::prelude::Syntax,
                  msg: lean_types::lean::message::MessageData|
-     -> Exception {
-        let mut guard = cell.borrow_mut();
-        let m: &mut lean_types::monad::TermM<'_> = &mut guard;
-        let r = slean_init::core_data::init::prelude::replace_ref(r, &m.trace_core().ref_());
-        match m.add_message_context(msg) {
-            Ok(msg) => Exception::error(r, msg),
-            Err(e) => e,
-        }
+     -> lean_types::lean::exception::Exception {
+        crate::core::rt::monad_env::throw_error_at::<_, std::convert::Infallible>(
+            *cell.borrow_mut(),
+            r,
+            msg,
+        )
+        .expect_err("throwErrorAt throws")
     };
     elab_termination_hints_core(stx, &throw)
 }

@@ -666,39 +666,6 @@ pub mod exports {
         lean_types::init::prelude::TSyntax::from_obj(lean_obj::Value::into_obj(s))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Deriving.Repr.mkReprHeader", boxed)]
-    pub fn mk_repr_header(t: &mut TermM<'_>, ind_val: InductiveVal) -> MetaResult<Header> {
-        crate::tactic::init_ports();
-        super::mk_repr_header(meta(t), &ind_val)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.Repr.mkBodyForStruct", boxed)]
-    pub fn mk_body_for_struct(
-        t: &mut TermM<'_>,
-        header: &Header,
-        ind_val: InductiveVal,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_body_for_struct(meta(t), header, &ind_val)?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.Repr.mkBodyForInduct", boxed)]
-    pub fn mk_body_for_induct(
-        t: &mut TermM<'_>,
-        header: Header,
-        ind_val: InductiveVal,
-        aux_fun_name: Name,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_body_for_induct(
-            meta(t),
-            &header,
-            &ind_val,
-            &aux_fun_name,
-        )?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.Repr.mkBody", boxed)]
     pub fn mk_body(
         t: &mut TermM<'_>,
         header: Header,
@@ -711,33 +678,6 @@ pub mod exports {
             &header,
             &ind_val,
             &aux_fun_name,
-        )?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.Repr.mkAuxFunction", boxed)]
-    pub fn mk_aux_function(
-        t: &mut TermM<'_>,
-        ctx: &Context,
-        i: &Nat,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_aux_function(meta(t), ctx, nat(i))?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.Repr.mkMutualBlock", boxed)]
-    pub fn mk_mutual_block(t: &mut TermM<'_>, ctx: &Context) -> MetaResult<Syntax> {
-        crate::tactic::init_ports();
-        super::mk_mutual_block(meta(t), ctx)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Repr.0.Lean.Elab.Deriving.Repr.mkReprInstanceCmd",
-        boxed
-    )]
-    pub fn mk_repr_instance_cmd(t: &mut TermM<'_>, decl_name: Name) -> MetaResult<LArray<Syntax>> {
-        crate::tactic::init_ports();
-        Ok(LArray::from_vec(super::mk_repr_instance_cmd(
-            t, &decl_name,
         )?))
     }
 }

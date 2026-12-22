@@ -232,11 +232,10 @@ fn eval_expr_ind(m: &mut MetaM<'_>, ind: &'static ConfigInd, e: &Expr) -> R<Obj>
         };
         // `guard (args.size == n)`: a failure is `MetaM`'s `failure`, `throwError "failed"`.
         if args.len() != c.fields.len() {
-            return super::basic::imports::throw_error_meta(
+            return crate::core::rt::monad_env::throw_error(
                 m,
                 crate::core::rt::message::of_str("failed"),
-            )
-            .map(|_| unreachable!("throwError returned"));
+            );
         }
         let mut vs = Vec::new();
         for (t, a) in c.fields.iter().zip(args.iter()) {

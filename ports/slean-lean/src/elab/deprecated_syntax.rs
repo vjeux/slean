@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Elab/DeprecatedSyntax.lean` (Copyright (c) 2026 Lean FRO,
+//! Port of Lean v4.33.1's `src/Lean/Elab/DeprecatedSyntax.lean` (Copyright (c) 2026 Lean FRO,
 //! LLC, Apache 2.0): the extension recording the syntax kinds marked `deprecated_syntax`, with its
 //! startup code (the `linter.deprecated.syntax` option and the extension's registration), and
 //! `checkDeprecatedSyntax`'s decision (which message, at which syntax), over the caller's

@@ -159,7 +159,7 @@ fn unpack_lock(path: &Path, cache: Option<&Path>) -> Option<std::fs::File> {
             .write(true)
             .open(dir.join(format!(".{name}.lock")))
             .ok()?;
-        f.lock().ok()?;
+        slean_base::sync::lock_file(&f, false).ok()?;
         Some(f)
     };
     path.parent().and_then(take).or_else(|| {
@@ -220,14 +220,18 @@ mod tests {
 
     fn sample() -> Vec<u8> {
         let mut v = ValueTable::default();
-        let a = v.intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Scalar(2)], &[]);
+        let a = v
+            .intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Scalar(2)], &[])
+            .unwrap();
         v.intern(
             value_kind::ARRAY,
             0,
             &[Ref::Value(a), Ref::Value(a)],
             &[3; 9],
-        );
-        let sections: Vec<write::Section> = write::value_sections(&v).into_iter().collect();
+        )
+        .unwrap();
+        let sections: Vec<write::Section> =
+            write::value_sections(&v).unwrap().into_iter().collect();
         write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0
     }
 
@@ -306,7 +310,7 @@ mod tests {
         let raw = sample();
         let file = d.join("core.slean");
         std::fs::write(&file, compact_of(&raw)).unwrap();
-        let got: Vec<PathBuf> = std::thread::scope(|s| {
+        let got: Vec<PathBuf> = slean_base::sync::scope(|s| {
             let hs: Vec<_> = (0..8)
                 .map(|_| s.spawn(|| raw_path_in(&file, None).unwrap()))
                 .collect();

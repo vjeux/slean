@@ -165,45 +165,4 @@ pub mod exports {
         crate::tactic::init_ports();
         super::eval_unfold(t, stx)
     }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.unfoldLocalDecl", boxed, red_arg(x0, x1, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    pub fn unfold_local_decl(
-        t: &mut TacticM<'_>,
-        decl_name: Name,
-        fvar_id: FVarId,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::unfold_local_decl(t, &decl_name, &fvar_id)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.unfoldTarget", boxed, red_arg(x0, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-    pub fn unfold_target(t: &mut TacticM<'_>, decl_name: Name) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::unfold_target(t, &decl_name)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.zetaDeltaLocalDecl", boxed, red_arg(x0, x1, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    pub fn zeta_delta_local_decl(
-        t: &mut TacticM<'_>,
-        decl_fvar_id: FVarId,
-        fvar_id: FVarId,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::zeta_delta_local_decl(t, &decl_fvar_id, &fvar_id)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.zetaDeltaTarget", boxed, red_arg(x0, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-    pub fn zeta_delta_target(t: &mut TacticM<'_>, decl_fvar_id: FVarId) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::zeta_delta_target(t, &decl_fvar_id)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Unfold.0.Lean.Elab.Tactic.evalUnfold.go",
-        boxed
-    )]
-    pub fn eval_unfold_go(t: &mut TacticM<'_>, id: Syntax, loc: Location) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::unfold_go(t, &id, &loc)
-    }
 }

@@ -122,23 +122,3 @@ pub fn init_fn_trace_classes() -> Result<Obj, IoError> {
     Ok(Obj::boxed(0))
 }
 
-/// `Lean.Meta.Instances`' `private def warnClassDefReducibility : Lean.Option Bool := { defValue :=
-/// true, name := `warn.classDefReducibility }` (own constant, spec 002 FR16; the option is
-/// registered in `Lean.Elab.MutualDef`).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Instances.0.Lean.Meta.warnClassDefReducibility",
-    module = "Lean.Meta.Instances"
-)]
-pub fn warn_class_def_reducibility()
--> lean_types::lean::data::options::Option<lean_types::Boxed<bool>> {
-    use lean_types::BoxedApi as _;
-    use lean_types::lean::data::options::{Option as LeanOption, OptionApi as _};
-    static O: lean_obj::LeanLazy<LeanOption<lean_types::Boxed<bool>>> =
-        lean_obj::LeanLazy::new(|| {
-            LeanOption::mk(
-                crate::core::rt::names::name(&["warn", "classDefReducibility"]),
-                lean_types::Boxed::new(true),
-            )
-        });
-    O.get().clone()
-}

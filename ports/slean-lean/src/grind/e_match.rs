@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the matching engine: the
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the matching engine: the
 //! choice operations (`assign?`, `matchArg?`, `matchArgs?`, `matchArgsPrefix?`), the candidate
 //! walks over equivalence classes (`processMatch`, `processOffset`, `processContinue`), the
 //! choice stack (`processChoices`), the entry points per pattern (`main`, `matchEqBwdPat`) and per
@@ -79,10 +79,6 @@ fn ctx<'a>(m: &EMatchM<'a>) -> &'a Context {
 
 /// `assign? c bidx e` (private): `e` for the pattern variable `bidx`, or a check that its value
 /// is equivalent to `e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assign?",
-    boxed
-)]
 pub fn assign_q(g: &mut GoalM<'_>, c: Choice, bidx: &Nat, e: Expr) -> Res<LOption<Choice>> {
     let i = bidx.to_u64().map_or(usize::MAX, |v| v as usize);
     let Some(v) = c.assignment().get(i).cloned() else {
@@ -112,10 +108,6 @@ pub fn assign_q(g: &mut GoalM<'_>, c: Choice, bidx: &Nat, e: Expr) -> Res<LOptio
 }
 
 /// `assignDelayedEqProof? c bidx` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assignDelayedEqProof?",
-    boxed
-)]
 pub fn assign_delayed_eq_proof_q(
     _g: &mut GoalM<'_>,
     c: Choice,
@@ -145,7 +137,6 @@ pub fn assign_delayed_eq_proof_q(
 }
 
 /// `saveSource c e` (private): with E-matching diagnostics on, the E-match source of `e`'s node.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.saveSource", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn save_source(g: &mut GoalM<'_>, c: Choice, e: &Expr) -> Res<Choice> {
     if !crate::grind::handles::grind_ctx(g).ematch_diag() {
         return Ok(c);
@@ -175,18 +166,15 @@ pub fn save_source(g: &mut GoalM<'_>, c: Choice, e: &Expr) -> Res<Choice> {
 }
 
 /// `unassign c bidx` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.unassign",
-    boxed
-)]
 pub fn unassign(c: Choice, bidx: &Nat) -> Choice {
     let i = bidx.to_u64().map_or(usize::MAX, |v| v as usize);
     if i >= c.assignment().len() {
         return c;
     }
-    let mut a = c.assignment().clone();
-    a.make_mut().set(i, unassigned());
-    c.with_assignment(a)
+    c.update_assignment(|mut a| {
+        a.make_mut().set(i, unassigned());
+        a
+    })
 }
 
 fn app_fn(e: &Expr) -> &Expr {
@@ -208,10 +196,6 @@ fn app_num_args(e: &Expr) -> usize {
 }
 
 /// `eqvFunctions pFn eFn` (private): the same free variable, or constants of the same name.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.eqvFunctions",
-    boxed
-)]
 pub fn eqv_functions(p_fn: &Expr, e_fn: &Expr) -> bool {
     match (p_fn.view(), e_fn.view()) {
         (ExprView::Fvar { .. }, _) => lean_glue::instances::lean_expr_eqv(p_fn.obj(), e_fn.obj()),
@@ -221,7 +205,6 @@ pub fn eqv_functions(p_fn: &Expr, e_fn: &Expr) -> bool {
 }
 
 /// `GenPatternInfo.assign? genInfo c x`.
-#[lean_obj::lean_export("Lean.Meta.Grind.GenPatternInfo.assign?", boxed)]
 pub fn gen_pattern_info_assign_q(
     g: &mut GoalM<'_>,
     gen_info: &GenPatternInfo,
@@ -241,10 +224,6 @@ pub fn gen_pattern_info_assign_q(
 /// `isDefEq` runs even on two distinct interpreted values (upstream's lean4#16989 skips it after
 /// v4.36.0): it draws fresh names on some (`1 =?= -6` draws three), and the names a proof draws
 /// shift the auxiliary names the compiler gives its definition (spec 001 FR3).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.matchGroundPattern",
-    boxed
-)]
 pub fn match_ground_pattern(g: &mut GoalM<'_>, p_arg: Expr, e_arg: Expr) -> Res<bool> {
     use crate::meta::basic::MetaOps;
     use lean_types::init::meta_types::TransparencyMode;
@@ -350,7 +329,6 @@ pub fn choice_update_gen(c: Choice, r#gen: &Nat) -> Choice {
 }
 
 /// `pushChoice c` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.pushChoice", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn push_choice(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
     m.inner_mut().state().update(|s| {
         let st = List::cons(c, s.choice_stack().clone());
@@ -439,7 +417,6 @@ pub fn assign_gen_info_q(
 
 /// `getMaxGeneration` (private): `gen` for a theorem of a declaration or of syntax, `genLocal`
 /// otherwise.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.getMaxGeneration", boxed, red_arg(x0 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn get_max_generation(m: &mut EMatchM<'_>) -> Res<Nat> {
     let cfg = crate::grind::handles::config(goal(m));
     match ctx(m).thm().origin().view() {
@@ -711,10 +688,6 @@ pub fn process_continue(m: &mut EMatchM<'_>, c: Choice, p: &Expr) -> Res<()> {
 
 /// `processChoices` (private): the choice stack drained, each choice's next constraint
 /// processed, a fully matched choice instantiated.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.processChoices",
-    boxed
-)]
 pub fn process_choices(m: &mut EMatchM<'_>) -> Res<()> {
     let max_generation = get_max_generation(m)?;
     loop {
@@ -980,7 +953,6 @@ pub fn instantiate_ground_theorem(m: &mut EMatchM<'_>, thm: &EMatchTheorem) -> R
 
 /// `ematchTheorem thm`: the theorem's patterns matched (a single pattern, a multi-pattern in
 /// order, or with `useMT` each pattern first in turn).
-#[lean_obj::lean_export("Lean.Meta.Grind.EMatch.ematchTheorem", boxed)]
 pub fn ematch_theorem(m: &mut EMatchM<'_>, thm: EMatchTheorem) -> Res<()> {
     if check_max_instances_exceeded(goal(m))? {
         return Ok(());
@@ -1040,9 +1012,6 @@ pub fn ematch_theorems(m: &mut EMatchM<'_>, thms: &lean_obj::Obj) -> Res<()> {
 
 /// `markTheoremInstanceProof proof uniqueId` (private): the proof under the instance's mark
 /// (`Expr.mdata (KVMap.empty.insert thmInstanceKey uniqueId) proof`).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.markTheoremInstanceProof"
-)]
 pub fn mark_theorem_instance_proof(proof: Expr, unique_id: Name) -> Expr {
     use lean_types::lean::data::kv_map::{DataValue, DataValueApi, KVMap, KVMapApi};
     let empty = KVMap::mk(lean_types::List::nil());
@@ -1055,7 +1024,6 @@ pub fn mark_theorem_instance_proof(proof: Expr, unique_id: Name) -> Expr {
 }
 
 /// `isTheoremInstanceProof? proof`: the instance's mark.
-#[lean_obj::lean_export("Lean.Meta.Grind.EMatch.isTheoremInstanceProof?", boxed)]
 pub fn is_theorem_instance_proof_q(proof: &Expr) -> LOption<Name> {
     let ExprView::Mdata { data_0: data, .. } = proof.view() else {
         return LOption::none();
@@ -1072,144 +1040,7 @@ pub fn is_theorem_instance_proof_q(proof: &Expr) -> LOption<Name> {
 #[allow(dead_code)]
 fn _assert_types(_: SearchState) {}
 
-/// `isCandidate`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.isCandidate",
-    boxed
-)]
-pub fn entry_is_candidate(n: &ENode, p_fn: &Expr, p_num_args: &Nat, max_generation: &Nat) -> bool {
-    is_candidate(
-        n,
-        p_fn,
-        p_num_args.to_u64().map_or(usize::MAX, |v| v as usize),
-        max_generation,
-    )
-}
-
 // C entry signatures (owned arguments where the compiled code passes them owned).
-
-/// `matchArg?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.matchArg?",
-    boxed
-)]
-pub fn entry_match_arg_q(
-    g: &mut GoalM<'_>,
-    c: Choice,
-    p_arg: Expr,
-    e_arg: Expr,
-) -> Res<LOption<Choice>> {
-    match_arg_q(g, c, &p_arg, &e_arg)
-}
-/// `Choice.updateGen`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.Choice.updateGen"
-)]
-pub fn entry_choice_update_gen(c: Choice, r#gen: Nat) -> Choice {
-    choice_update_gen(c, &r#gen)
-}
-/// `matchArgs?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.matchArgs?",
-    boxed
-)]
-pub fn entry_match_args_q(g: &mut GoalM<'_>, c: Choice, p: Expr, e: Expr) -> Res<LOption<Choice>> {
-    match_args_q(g, c, &p, &e)
-}
-/// `matchArgsPrefix?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.matchArgsPrefix?",
-    boxed
-)]
-pub fn entry_match_args_prefix_q(
-    g: &mut GoalM<'_>,
-    c: Choice,
-    p: Expr,
-    e: Expr,
-) -> Res<LOption<Choice>> {
-    match_args_prefix_q(g, c, &p, &e)
-}
-/// `assignGenInfo?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assignGenInfo?",
-    boxed
-)]
-pub fn entry_assign_gen_info_q(
-    g: &mut GoalM<'_>,
-    gen_info: &LOption<GenPatternInfo>,
-    c: Choice,
-    x: Expr,
-) -> Res<LOption<Choice>> {
-    assign_gen_info_q(g, gen_info, c, &x)
-}
-/// `processMatch`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.processMatch",
-    boxed
-)]
-pub fn entry_process_match(
-    m: &mut EMatchM<'_>,
-    c: Choice,
-    gen_info: &LOption<GenPatternInfo>,
-    p: Expr,
-    e: Expr,
-) -> Res<()> {
-    process_match(m, c, gen_info, &p, &e)
-}
-/// `processOffset`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.processOffset",
-    boxed
-)]
-pub fn entry_process_offset(
-    m: &mut EMatchM<'_>,
-    c: Choice,
-    gen_info: &LOption<GenPatternInfo>,
-    p_arg: Expr,
-    k: &Nat,
-    e: Expr,
-) -> Res<()> {
-    process_offset(m, c, gen_info, &p_arg, k, &e)
-}
-/// `getAppsOf`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.getAppsOf", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-pub fn entry_get_apps_of(g: &mut GoalM<'_>, p: Expr) -> Res<LOption<List<Expr>>> {
-    get_apps_of(g, &p)
-}
-/// `processContinue`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.processContinue",
-    boxed
-)]
-pub fn entry_process_continue(m: &mut EMatchM<'_>, c: Choice, p: Expr) -> Res<()> {
-    process_continue(m, c, &p)
-}
-/// `main`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.main",
-    boxed
-)]
-pub fn entry_main(m: &mut EMatchM<'_>, p: Expr, cnstrs: List<Cnstr>) -> Res<()> {
-    main(m, &p, cnstrs)
-}
-/// `matchEqBwdPat`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.matchEqBwdPat",
-    boxed
-)]
-pub fn entry_match_eq_bwd_pat(m: &mut EMatchM<'_>, p: Expr) -> Res<()> {
-    match_eq_bwd_pat(m, &p)
-}
-/// `instantiateGroundTheorem`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.EMatch.instantiateGroundTheorem", boxed)]
-pub fn entry_instantiate_ground_theorem(m: &mut EMatchM<'_>, thm: EMatchTheorem) -> Res<()> {
-    instantiate_ground_theorem(m, &thm)
-}
-/// `ematchTheorems`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.EMatch.ematchTheorems", boxed)]
-pub fn entry_ematch_theorems(m: &mut EMatchM<'_>, thms: lean_obj::Obj) -> Res<()> {
-    ematch_theorems(m, &thms)
-}
 
 /// `assignmentToMessageData assignment` (private): the assignment last-first, `_` for the
 /// unassigned slots.
@@ -1230,30 +1061,10 @@ pub fn assignment_to_message_data(
         .collect()
 }
 
-/// `assignmentToMessageData`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assignmentToMessageData"
-)]
-pub fn entry_assignment_to_message_data(
-    assignment: LArray<Expr>,
-) -> LArray<lean_types::lean::message::MessageData> {
-    let assignment = &assignment;
-    LArray::from_vec(assignment_to_message_data(assignment))
-}
-
 static UNASSIGNED_EXPR: lean_obj::LeanLazy<Expr> =
     lean_obj::LeanLazy::new(|| Expr::r#const(UNASSIGNED_NAME.get().clone(), List::nil()));
 static DELAYED_EQ_PROOF_EXPR: lean_obj::LeanLazy<Expr> =
     lean_obj::LeanLazy::new(|| Expr::r#const(DELAYED_EQ_PROOF_NAME.get().clone(), List::nil()));
-
-/// `thmInstanceKey` (private, `EMatch.lean`): `` `_grind_thm_instance ``, for its global port.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.thmInstanceKey",
-    module = "Lean.Meta.Tactic.Grind.EMatch"
-)]
-pub fn thm_instance_key() -> lean_types::init::prelude::Name {
-    THM_INSTANCE_KEY.get().clone()
-}
 
 /// The `Hashable`/`BEq` instances of `EMatchDiagNode` (lean-types' derived ones), for the
 /// `sources` set of `saveSource`.

@@ -1,4 +1,4 @@
-//! Port of lean4 `src/LeanChecker.lean` (v4.34.1; Copyright (c) 2023 Kim Morrison, Apache 2.0):
+//! Port of lean4 `src/LeanChecker.lean` (v4.33.1; Copyright (c) 2023 Kim Morrison, Apache 2.0):
 //! `leanchecker`'s driver. It replays a module's constants through the kernel, either into the
 //! environment of the module's imports (`replayFromImports`, every target module in its own
 //! task) or, with `--fresh`, every constant the module sees into an empty environment
@@ -138,19 +138,14 @@ pub fn replay_from_imports(module: Name) -> Result<(), IoError> {
     let state = lean_types::externs::init::system::st::prim_mk_ref::<Obj, ImportState>(
         empty_import_state(),
     );
-    let imported = slean_lean::env::module_data::import_modules_core(
+    slean_lean::env::module_data::import_modules_core(
         &imports,
         lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_PRIVATE),
         empty_name_map(),
         false,
         false,
         &state,
-    );
-    // spec 017 FR54: the packs the import opened (their memo tables) go once it read them, as
-    // `importModules`' import releases them: replayed module after module, every module's import
-    // kept them all, on every replay thread.
-    slean_lean::env::pack_read::release_open();
-    imported?;
+    )?;
     let s = lean_types::externs::init::system::st::r_ref_get_(&state);
     let env = slean_lean::env::module_data::finalize_import(
         &s,
@@ -281,7 +276,7 @@ fn fast_path(sp: &List<FilePath>, targets: &[Name], fresh: bool) -> bool {
         }
         return false;
     };
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let threads = slean_base::concurrency::budget();
     match crate::leanchecker::fast::check(&search, &names, fresh, threads) {
         Ok(c) => {
             if stats {

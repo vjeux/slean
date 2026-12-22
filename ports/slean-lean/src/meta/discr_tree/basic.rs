@@ -419,11 +419,6 @@ pub fn key_format(k: &Key) -> lean_types::init::data::format::basic::Format {
 /// to `Obj`), for the generated exports (by its `#[lean_export]` attributes).
 pub mod exports {
 
-    /// `instInhabitedTrie`: `⟨.node #[] #[]⟩` (a one-field class, so the object is the value).
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.instInhabitedTrie", erased = [0])]
-    pub fn inst_inhabited_trie() -> lean_types::init::prelude::Inhabited<Trie<Obj>> {
-        Value::from_obj(Trie::<Obj>::mk(LArray::new(), LArray::new()).into_obj())
-    }
     /// `Trie.format t` with the values' `ToFormat` dictionary (a one-field class: the
     /// function itself).
     fn trie_format(tofmt: &Obj, t: &Trie<Obj>) -> lean_types::init::data::format::basic::Format {
@@ -463,7 +458,6 @@ pub mod exports {
     }
     /// `DiscrTree.format d`: each root entry `(k => t)`, in the root map's order, on its own
     /// line, the whole grouped.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.format", erased = [0], red_arg(x1, x2))]
     pub fn format_e(
         tofmt: lean_types::init::data::format::basic::ToFormat<Obj>,
         d: DiscrTree<Obj>,
@@ -485,7 +479,6 @@ pub mod exports {
     }
 
     /// `keysAsPattern keys`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.keysAsPattern", boxed)]
     pub fn keys_as_pattern(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
         keys: LArray<Key>,
@@ -508,7 +501,6 @@ pub mod exports {
     }
 
     /// `mkNoindexAnnotation e`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.mkNoindexAnnotation")]
     pub fn mk_noindex_annotation(e: Expr) -> Expr {
         super::mk_noindex_annotation(e)
     }
@@ -534,7 +526,6 @@ pub mod exports {
         super::create_nodes(keys, &v, i.to_u64().map_or(usize::MAX, |n| n as usize))
     }
     /// `insertAux keys v i t` with `[BEq α]`.
-    #[lean_obj::lean_export("_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.insertAux", erased = [0], red_arg(x1, x2, x3, x4, x5))]
     pub fn insert_aux(
         beq: lean_types::init::prelude::BEq<Obj>,
         keys: LArray<Key>,
@@ -551,17 +542,6 @@ pub mod exports {
             i.to_u64().map_or(usize::MAX, |n| n as usize),
             t,
         )
-    }
-    /// `insertVal vs v` with `[BEq α]`.
-    #[lean_obj::lean_export("_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.insertVal", erased = [0], red_arg(x1, x2, x3))]
-    pub fn insert_val(
-        beq: lean_types::init::prelude::BEq<Obj>,
-        vs: LArray<Obj>,
-        v: Obj,
-    ) -> LArray<Obj> {
-        let beq = lean_obj::closure::Closure::from_obj(beq.into_obj());
-        let eq = |a: &Obj, b: &Obj| beq.apply2(a.clone(), b.clone()).unbox() == Some(1);
-        super::insert_val(&eq, vs, v)
     }
     use super::*;
 

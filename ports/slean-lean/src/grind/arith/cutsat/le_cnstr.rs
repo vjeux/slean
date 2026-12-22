@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/LeCnstr.lean` (Copyright
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/LeCnstr.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's inequalities `p ≤ 0`: normalization,
 //! substitution of eliminated variables, equalities found from opposite bounds, refinement with
 //! disequalities, storage as bounds, and the inequalities the core propagates.

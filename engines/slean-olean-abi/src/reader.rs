@@ -9,11 +9,11 @@ use crate::RegionView;
 use crate::archive::FileId;
 use crate::libs::loaded_libs;
 use crate::validate::{Dep, Policy, Starts, object_starts, validate};
+use slean_base::sync::OnceLock;
 use slean_rt::lean::*;
 use std::ffi::CStr;
 #[cfg(unix)]
 use std::ffi::CString;
-use std::sync::OnceLock;
 
 /// `olean_header`'s size: slean-olean's.
 pub use slean_olean::header::HEADER_SIZE;
@@ -121,7 +121,8 @@ fn source_of(path: &str) -> Option<Source> {
 /// spec 044 FR22: how [`source_of`] asks a region file's identity, when set: an import's view of
 /// its directories (slean-lean's `fs_view::file_id`), which asks the file system once per
 /// directory, not once per region file and import. Otherwise `FileId::of_path`.
-static IDENTITY: std::sync::OnceLock<fn(&str) -> Option<FileId>> = std::sync::OnceLock::new();
+static IDENTITY: slean_base::sync::OnceLock<fn(&str) -> Option<FileId>> =
+    slean_base::sync::OnceLock::new();
 
 /// spec 044 FR22: [`source_of`]'s identities come from `identity` (set once; later calls change
 /// nothing).
@@ -157,8 +158,8 @@ struct SharedRegions {
 
 /// The shared regions, read by every read of an import's walk under a shared lock (a mutex,
 /// taken twice a read, was the walk's contended lock: perf-daemon's cold cone profile, Dec 19).
-fn shared() -> &'static std::sync::RwLock<SharedRegions> {
-    static S: OnceLock<std::sync::RwLock<SharedRegions>> = OnceLock::new();
+fn shared() -> &'static slean_base::sync::RwLock<SharedRegions> {
+    static S: OnceLock<slean_base::sync::RwLock<SharedRegions>> = OnceLock::new();
     S.get_or_init(Default::default)
 }
 
@@ -320,11 +321,38 @@ fn region_header(path: &str, header: &[u8]) -> Result<(u8, usize), String> {
     if header.len() < HEADER_SIZE || &header[..5] != b"olean" {
         return Err(format!("failed to read file '{path}', invalid header"));
     }
-    if !known_version(header[5]) || header[6] != crate::FLAGS {
+    // (spec 017 FR54: a snapshot's part referring to pack-built objects, [`Reader::fix`])
+    if !known_version(header[5])
+        || (header[6] != crate::FLAGS
+            && header[6] != crate::FLAGS | slean_olean::header::FLAG_PACK_REFS)
+    {
         return Err(format!("failed to read file '{path}', incompatible header"));
     }
     let base = u64::from_le_bytes(header[80..88].try_into().unwrap());
     Ok((header[5], base as usize))
+}
+
+/// spec 017 FR54: the object row `row` of table `table` of the `dep`-th pack the bound reader was
+/// given builds, by address (slean-lean's `pack_read`, during a snapshot's load): what a region
+/// word [`crate::live::pack_ref`] wrote stands for.
+static PACK_RESOLVE_HOOK: slean_base::sync::OnceLock<fn(u16, u8, u32) -> Result<usize, String>> =
+    slean_base::sync::OnceLock::new();
+
+/// Sets the hook a reader asks for the object a pack reference stands for ([`PACK_RESOLVE_HOOK`]).
+pub fn set_pack_resolve_hook(hook: fn(u16, u8, u32) -> Result<usize, String>) {
+    let _ = PACK_RESOLVE_HOOK.set(hook);
+}
+
+/// spec 017 FR54: given the data section of a region holding pack references before the reader
+/// fixes its pointers, so that the rows they refer to can be built ahead (on threads) rather than
+/// one by one as the fixup meets them.
+static PACK_PREBUILD_HOOK: slean_base::sync::OnceLock<fn(&[u8])> =
+    slean_base::sync::OnceLock::new();
+
+/// Sets the hook a reader gives a region's data before resolving its pack references
+/// ([`PACK_PREBUILD_HOOK`]).
+pub fn set_pack_prebuild_hook(hook: fn(&[u8])) {
+    let _ = PACK_PREBUILD_HOOK.set(hook);
 }
 
 /// Load the region file `path`, whose pointers may refer to the regions `deps`, under `policy`
@@ -542,7 +570,7 @@ pub unsafe fn read_bytes_with(
 
 /// The identities of the region files read so far (slean-olean's record, which an import's module
 /// summaries are keyed by too).
-fn identities() -> &'static std::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>> {
+fn identities() -> &'static slean_base::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>> {
     slean_olean::archive::read_identities()
 }
 
@@ -735,8 +763,8 @@ enum StartsOf {
 /// bytes are) and the views. Dropped when one of those regions is released ([`release`]).
 type DepCache = Option<(Vec<usize>, std::sync::Arc<Vec<Dep>>)>;
 
-fn dep_cache() -> &'static std::sync::Mutex<DepCache> {
-    static C: OnceLock<std::sync::Mutex<DepCache>> = OnceLock::new();
+fn dep_cache() -> &'static slean_base::sync::Mutex<DepCache> {
+    static C: OnceLock<slean_base::sync::Mutex<DepCache>> = OnceLock::new();
     C.get_or_init(Default::default)
 }
 
@@ -811,8 +839,9 @@ fn starts_of(key: usize, r: &Validated) -> Result<Option<std::sync::Arc<Starts>>
 
 /// The validated regions, by where their bytes are (`RegionView::begin`); an entry goes with its
 /// region ([`release`]).
-fn validated() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<usize, Validated>> {
-    static V: OnceLock<std::sync::Mutex<rustc_hash::FxHashMap<usize, Validated>>> = OnceLock::new();
+fn validated() -> &'static slean_base::sync::Mutex<rustc_hash::FxHashMap<usize, Validated>> {
+    static V: OnceLock<slean_base::sync::Mutex<rustc_hash::FxHashMap<usize, Validated>>> =
+        OnceLock::new();
     V.get_or_init(Default::default)
 }
 
@@ -963,6 +992,12 @@ unsafe fn finish(
             lib_relocs.sort();
         }
     }
+    // spec 017 FR54: a snapshot's references to pack-built objects (only in a region this user's
+    // slean sealed: its writer's), refused in any other before it is walked.
+    let pack_refs = bytes[6] & slean_olean::header::FLAG_PACK_REFS != 0;
+    if pack_refs && !policy.allow_code {
+        return fail("pack row references in a region slean did not seal".into());
+    }
     // spec 017 FR22: the data's addresses, from the header's base address, are addresses (a base
     // the data's end would wrap past is no region's)
     let Some(data_base) = base_addr
@@ -1035,6 +1070,7 @@ unsafe fn finish(
         begin: unsafe { buffer.add(data_off) },
         base: data_base as usize,
         deps,
+        pack_refs,
         // The root slot, the data section's first word, as read from the file.
         root: head
             .filter(|_| data_off + 8 <= (HEADER_SIZE + 16).min(size) && data_sz >= 8)
@@ -1046,7 +1082,8 @@ unsafe fn finish(
     // Counted for `SLEAN_LOG=region-stats` ([`read_counts`]): whether it and its dependencies sit at
     // their base addresses (else the reader fixes its every pointer; a snapshot's closures moved
     // with their library are fixed through its offset table alone), and how it was vouched for.
-    let at_base = r.begin as usize == r.base && r.deps.iter().all(|d| d.begin == d.base_addr);
+    let at_base =
+        r.begin as usize == r.base && r.deps.iter().all(|d| d.begin == d.base_addr) && !r.pack_refs;
     note_read(at_base, matches!(starts, StartsOf::Walked(_)));
     // A region file walked here, mapped from its file at its base address with each dependency at
     // its own (the reader's fast path: nothing in it is written), gives back the pages the walk
@@ -1141,6 +1178,9 @@ struct Reader {
     begin: *mut u8,
     base: usize,
     deps: Vec<RegionView>,
+    /// spec 017 FR54: it refers to pack-built objects ([`PACK_RESOLVE_HOOK`]): every pointer is
+    /// fixed, whatever the addresses.
+    pack_refs: bool,
     /// The root slot's value, when it was read from the file (the fast path then reads nothing
     /// through the region's pages).
     root: Option<usize>,
@@ -1160,6 +1200,16 @@ impl Reader {
             && a < d.base_addr + d.size
         {
             return Ok((d.begin + (a - d.base_addr)) as *mut lean_object);
+        }
+        if self.pack_refs
+            && let Some((dep, table, row)) = crate::live::pack_ref_parts(a as u64)
+        {
+            let Some(resolve) = PACK_RESOLVE_HOOK.get() else {
+                return Err(format!(
+                    "pointer {a:#x} is a pack row reference, and no pack resolves it"
+                ));
+            };
+            return resolve(dep, table, row).map(|p| p as *mut lean_object);
         }
         Err(format!(
             "pointer {a:#x} is outside the region and its dependencies"
@@ -1212,8 +1262,12 @@ impl Reader {
                 }
             }
         }
-        // Fast path: the region and every dependency are at their base addresses.
-        if self.begin as usize == self.base && self.deps.iter().all(|d| d.begin == d.base_addr) {
+        // Fast path: the region and every dependency are at their base addresses (and no word of it
+        // refers to a pack-built object, spec 017 FR54).
+        if !self.pack_refs
+            && self.begin as usize == self.base
+            && self.deps.iter().all(|d| d.begin == d.base_addr)
+        {
             if let Some(root) = self.root {
                 return Ok(root as *mut lean_object);
             }
@@ -1221,6 +1275,12 @@ impl Reader {
             return Ok(unsafe { (self.begin as *const *mut lean_object).read() });
         }
         // Slow path: fix every pointer, object by object.
+        if self.pack_refs
+            && let Some(prebuild) = PACK_PREBUILD_HOOK.get()
+        {
+            // SAFETY: the data section's `size` bytes, read only here.
+            prebuild(unsafe { std::slice::from_raw_parts(self.begin, self.size) });
+        }
         self.deps.sort_by_key(|d| d.base_addr);
         for w in self.deps.windows(2) {
             if w[0].base_addr + w[0].size > w[1].base_addr {
@@ -1498,6 +1558,7 @@ mod tests {
             begin: data.as_mut_ptr(),
             base: 0x1000_0000,
             deps: vec![],
+            pack_refs: false,
             root: None,
         };
         let table = (usize::MAX as u64 - 3).to_le_bytes();
@@ -1540,6 +1601,7 @@ mod tests {
                 begin,
                 base: 0x1000_0000,
                 deps: vec![],
+                pack_refs: false,
                 root: None,
             };
             let e = r.read(&[], &[]).unwrap_err();

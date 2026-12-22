@@ -1,0 +1,49 @@
+an axiom of a taken name: alreadyDeclared Taken
+one whose type has an error too: alreadyDeclared Taken
+one with two levels of a name too: alreadyDeclared Taken
+a definition: alreadyDeclared Taken
+an unsafe one: alreadyDeclared Taken
+a partial one: alreadyDeclared Taken
+a theorem: alreadyDeclared Taken
+an opaque constant: alreadyDeclared Taken
+a mutual block, its second name taken: alreadyDeclared Taken
+one whose second type names the first: unknownConstant a
+one whose first type names the second: unknownConstant b
+one of a name twice: other: invalid mutual definition, duplicate declaration name 'a'
+one of two safeties: other: invalid mutual definition, declarations must have the same safety annotation
+an empty one: other: invalid empty mutual definition
+a type of a taken name: alreadyDeclared Taken
+a type whose recursor's name is taken: alreadyDeclared Rec.rec
+a constructor of a taken name: alreadyDeclared Taken.mk
+a constructor of the type's recursor's name: alreadyDeclared X.rec
+one not positive too: other: arg #1 of 'X.rec' has a non positive occurrence of the datatypes being declared
+a constructor of the type's name: alreadyDeclared X
+two constructors of a name: other: duplicate constructor name 'X.mk'
+two of a taken name: alreadyDeclared Taken.mk
+two types of a name: alreadyDeclared X
+two types' constructors of a name: alreadyDeclared c
+a type that is none before a taken name: typeExpected
+a constructor's type that is none before one of a taken name: funExpected
+a metavariable after a taken name: declHasMVars X.mk
+a nested type whose second recursor's name is taken: alreadyDeclared Nested.rec_1
+one whose constructor has its recursor's name: alreadyDeclared Nested.rec
+an unknown constant: unknownConstant nowhere
+one under a binder: unknownConstant nowhere
+one in a value: unknownConstant nowhere
+one in an unsafe value, which names itself too: unknownConstant nowhere
+the definition itself in a safe value: unknownConstant a
+one in a mutual block's value: unknownConstant nowhere
+one in a constructor's type: unknownConstant nowhere
+one as a projection's structure: invalidProj
+a metavariable: declHasMVars a
+a free variable: declHasFVars a
+two levels of a name: other: failed to add declaration to environment, duplicate universe level parameter: 'u'
+a type that is none: typeExpected
+a value of another type: declTypeMismatch
+a function that is none: funExpected
+an argument of another type: appTypeMismatch
+a `let` value of another type: letTypeMismatch v
+a projection of no structure: invalidProj
+a theorem of data: thmTypeIsNotProp a
+a level that is not declared: other: invalid reference to undefined universe level parameter 'u'
+the wrong number of levels: other: incorrect number of universe levels parameters for 'List', #1 expected, #2 provided

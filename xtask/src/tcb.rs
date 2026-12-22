@@ -1,0 +1,486 @@
+//! The trusted kernel's own checks (spec 004 FR66, FR68): its tests against a `lean` built from the
+//! same sources, the adversarial soundness corpus, and stock Lean's exports of its own libraries.
+//! Pre-push runs them on a change of the kernel, post-merge on every cycle.
+//!
+//! Each fails when it did not do its work. Dec 21: 31 of the kernel's tests passed without a
+//! toolchain, four kernel landings ran them against an older one, and 06036c912's kernel never
+//! finished `Nat.Internal.Linear.ExprCnstr.denote_toNormPoly` of Lean's core, which no test checked.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+/// The kernel's crates.
+pub(crate) const KERNEL_CRATES: &[&str] = &["slean-kernel", "slean-kernel-lean"];
+
+/// The time limits of one check of an export: `Init`'s and `Std`'s over ten times what `Std` takes on
+/// one thread (8 s, Dec 21), Mathlib's five times what it takes there (112 s).
+const CORE_LIMIT: Duration = Duration::from_secs(120);
+const MATHLIB_LIMIT: Duration = Duration::from_secs(600);
+
+/// The features some crates' tests link with (each crate's `Cargo.toml` says why).
+const TEST_FEATURES: &[(&str, &str)] = &[
+    ("lean-types", "lake"),
+    ("slean-driver", "slean-runtime"),
+    ("slean-frontend", "slean-runtime"),
+    ("slean-lean", "test-runtime"),
+    ("slean-record", "keyed"),
+    ("slean-rt", "abi"),
+];
+
+/// The features that turn some of a crate's tests on and others off: it is tested a second time with
+/// each (slean-rt-core's reports on freed memory, which its other tests' allocator does not make).
+pub(crate) const SECOND_FEATURES: &[(&str, &str)] = &[("slean-rt-core", "memcheck")];
+
+/// The crates that have no test: a run of any other's that finds none fails.
+const NO_TESTS: &[&str] = &["lean-glue", "slean-leanexport", "slean-rt-static"];
+
+/// The toolchain built from `root`'s sources, with stock Lean and Lean's own sources beside it (the
+/// tests compare with the one and read the other's test files): built now when `target/` holds
+/// another one, and an error when it still is not theirs.
+pub(crate) fn toolchain(root: &Path, any_library: bool) -> Result<PathBuf, String> {
+    let toolchain = root.join("target/slean-toolchain");
+    let fit = || {
+        crate::util::check_build_stamp(&toolchain, &crate::util::source_key(root)?)?;
+        match crate::dev_core::stood_in(&toolchain) {
+            Some(core) if !any_library => Err(format!(
+                "its library is another compiler's, {} (spec 004 FR81)",
+                core.display()
+            )),
+            _ => Ok(()),
+        }
+    };
+    if let Err(why) = fit() {
+        eprintln!("building the toolchain the checks run: {why}");
+        let any = any_library.then_some("--core-of-any-compiler");
+        let args: Vec<&str> = ["xtask", "slean"].into_iter().chain(any).collect();
+        cargo(root, &args)?;
+    }
+    fit()?;
+    crate::util::lean_sysroot()?;
+    lean_sources(root)?;
+    Ok(toolchain)
+}
+
+/// What the kernel's checks need of the machine and do not find: stock Lean, Lean's own sources, clippy.
+/// The lander asks before each round, so that a machine that lacks one never blames a branch (Dec 21).
+pub(crate) fn missing(root: &Path) -> Option<String> {
+    let clippy = || {
+        Command::new("cargo")
+            .args(["clippy", "--version"])
+            .current_dir(root)
+            .output()
+            .is_ok_and(|o| o.status.success())
+    };
+    crate::util::lean_sysroot()
+        .err()
+        .or_else(|| lean_sources(root).err())
+        .or_else(|| (!clippy()).then(|| "no `cargo clippy`".to_string()))
+}
+
+/// Lean's own sources at `target/lean4`: there already, or linked to the oracle's checkout.
+fn lean_sources(root: &Path) -> Result<(), String> {
+    let at = root.join("target/lean4");
+    if at.join("tests/elab").is_dir() {
+        return Ok(());
+    }
+    let checkout = crate::oracle::work_dir(None).join("src").join("lean4");
+    if !checkout.join("tests/elab").is_dir() {
+        return Err(format!(
+            "no Lean sources at {} or {}: run the oracle once, or link a checkout of the pinned tag",
+            at.display(),
+            checkout.display()
+        ));
+    }
+    let _ = std::fs::remove_file(&at);
+    slean_oracle::fetch::symlink_any(&checkout, &at)
+        .map_err(|e| format!("{} -> {}: {e}", at.display(), checkout.display()))
+}
+
+/// `cargo test` of `crates` in `limit` (after [`toolchain`]): how many tests passed, or why not: one
+/// that failed (one that does not find what it needs does, spec 004 FR71), or tests that did not build.
+pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64, String> {
+    tests_with(root, crates, None, limit)
+}
+
+/// [`tests`], with one more `feature` of the crates (`<crate>/<feature>`).
+pub(crate) fn tests_with(
+    root: &Path,
+    crates: &[&str],
+    feature: Option<&str>,
+    limit: Duration,
+) -> Result<u64, String> {
+    let mut args = vec!["test", "--no-fail-fast"];
+    for c in crates {
+        args.extend(["-p", c]);
+    }
+    let features: Vec<String> = TEST_FEATURES
+        .iter()
+        .filter(|(c, _)| crates.contains(c))
+        .map(|(c, f)| format!("{c}/{f}"))
+        .chain(feature.map(str::to_string))
+        .collect();
+    let features = features.join(",");
+    if !features.is_empty() {
+        args.extend(["--features", &features]);
+    }
+    args.extend(["--", "--nocapture"]);
+    eprintln!("cargo {}", args.join(" "));
+    let log = root.join("target/tcb-tests.log");
+    let open = |f: std::io::Result<std::fs::File>| f.map_err(|e| format!("{}: {e}", log.display()));
+    let out = open(std::fs::File::create(&log))?;
+    let err = open(out.try_clone())?;
+    let status = crate::lander::wait_with_budget(
+        cargo_command(root)
+            .args(&args)
+            .env("LEAN_SYSROOT", crate::util::lean_sysroot()?)
+            // A test that does not find what it needs fails (spec 004 FR71), whatever the caller
+            // exported.
+            .env_remove(slean_test_env::MAY_SKIP)
+            .stdout(out)
+            .stderr(err),
+        limit,
+    )
+    .map_err(|e| format!("the tests: {e}"))?;
+    let text = std::fs::read(&log).map_err(|e| format!("{}: {e}", log.display()))?;
+    let none = crates.iter().all(|c| NO_TESTS.contains(c));
+    verdict(&String::from_utf8_lossy(&text), status.success(), none)
+        .map_err(|e| format!("{e}\n  (the whole output: {})", log.display()))
+}
+
+/// What a run of [`tests`] says (`output` with `--nocapture`, `succeeded` cargo's status): how many
+/// tests passed, which must be some but for the crates that have none (`none`). A test program that
+/// ends before its last test says nothing of the rest, whatever its status.
+fn verdict(output: &str, succeeded: bool, none: bool) -> Result<u64, String> {
+    if !succeeded {
+        let mut failed: Vec<&str> = output
+            .lines()
+            .filter(|l| l.starts_with("test ") && l.ends_with("FAILED"))
+            .collect();
+        failed.sort_unstable();
+        return Err(if failed.is_empty() {
+            "the tests did not build or run".into()
+        } else {
+            format!("tests failed:\n  {}", failed.join("\n  "))
+        });
+    }
+    let count = |start: &str| output.lines().filter(|l| l.starts_with(start)).count();
+    let started = output
+        .lines()
+        .filter(|l| l.starts_with("running ") && (l.ends_with(" tests") || l.ends_with(" test")))
+        .count();
+    let ended = count("test result: ");
+    if ended != started {
+        return Err(format!(
+            "{started} test program(s) started and {ended} said how they ended: one stopped before its last test"
+        ));
+    }
+    let passed: u64 = output
+        .lines()
+        .filter_map(|l| l.strip_prefix("test result: ok. "))
+        .filter_map(|l| l.split_whitespace().next()?.parse::<u64>().ok())
+        .sum();
+    if passed == 0 && !none {
+        return Err("no test ran (NO_TESTS lists the crates that have none)".into());
+    }
+    Ok(passed)
+}
+
+/// The kernel of `root`'s sources on stock Lean's exports of `Init` and `Std` (of Mathlib too with
+/// `mathlib`), on one thread and on every processor: a worker keeps what its earlier checks learnt,
+/// so a declaration can pass on one count and never finish on another.
+pub(crate) fn exports(root: &Path, mathlib: bool) -> Result<String, String> {
+    cargo(
+        root,
+        &[
+            "build",
+            "--release",
+            "-p",
+            "slean-kernel",
+            "--bin",
+            "slean-kcheck",
+        ],
+    )?;
+    let target = std::env::var_os("CARGO_TARGET_DIR");
+    let kcheck = target
+        .map_or_else(|| root.join("target"), |t| root.join(t))
+        .join("release/slean-kcheck");
+    let many = std::thread::available_parallelism().map_or(16, |n| n.get());
+    let mut checked = Vec::new();
+    let libraries: &[(&str, Duration)] = &[
+        ("Init", CORE_LIMIT),
+        ("Std", CORE_LIMIT),
+        ("Mathlib", MATHLIB_LIMIT),
+    ];
+    for &(library, limit) in &libraries[..if mathlib { 3 } else { 2 }] {
+        let export = export(library)?;
+        let mut counts = Vec::new();
+        for threads in [1, many] {
+            let n = accepted(
+                Command::new(&kcheck)
+                    .arg(&export)
+                    .args(["-j", &threads.to_string()]),
+                limit,
+            )
+            .map_err(|e| format!("stock Lean's {library} on {threads} thread(s): {e}"))?;
+            counts.push(n);
+        }
+        if counts[0] != counts[1] {
+            return Err(format!(
+                "stock Lean's {library}: {} declarations checked on one thread, {} on {many}",
+                counts[0], counts[1]
+            ));
+        }
+        checked.push(format!("{library} ({} declarations)", counts[0]));
+    }
+    Ok(checked.join(", "))
+}
+
+/// The declarations a run of `slean-kcheck` accepted; an error when it fails, when it checked none,
+/// or when it still runs at `limit` (killed then).
+fn accepted(c: &mut Command, limit: Duration) -> Result<u64, String> {
+    let (out, in_time) = crate::lander::run_with_budget(c, limit).map_err(|e| e.to_string())?;
+    if !in_time {
+        return Err(format!(
+            "the kernel did not finish in {} s and was killed",
+            limit.as_secs()
+        ));
+    }
+    let text = [
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr),
+    ]
+    .concat();
+    if !out.status.success() {
+        return Err(format!(
+            "the kernel does not accept it ({}): {}",
+            out.status,
+            text.trim()
+        ));
+    }
+    // spec 014 FR31: its two checks of one declaration disagree, so one of them is wrong.
+    if let Some(l) = text
+        .lines()
+        .find(|l| l.contains("then accepted when it was checked again"))
+    {
+        return Err(l.to_string());
+    }
+    text.lines()
+        .find_map(|l| {
+            let n = l.strip_prefix("accepted ")?;
+            n.strip_suffix(" declarations")?.parse::<u64>().ok()
+        })
+        .filter(|&n| n > 0)
+        .ok_or_else(|| format!("the kernel checked no declaration: {}", text.trim()))
+}
+
+/// Stock Lean's export of `library` (`Init` or `Std` of its toolchain, or the oracle's Mathlib), made
+/// once per machine and version with its own `leanexport`.
+fn export(library: &str) -> Result<PathBuf, String> {
+    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
+    let dir = PathBuf::from(home)
+        .join(".cache/slean/kernel-exports")
+        .join(crate::lean_src::DEFAULT_LEAN_VERSION);
+    let (version, lean_path) = if library == "Mathlib" {
+        let (commit, path) = mathlib()?;
+        (format!("-{commit}"), Some(path))
+    } else {
+        (String::new(), None)
+    };
+    let at = dir.join(format!("{library}{version}.ndjson"));
+    if at.is_file() {
+        return Ok(at);
+    }
+    eprintln!("exporting stock Lean's {library} (once on this machine)");
+    let bin = crate::util::lean_sysroot()?.join("bin");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let part = dir.join(format!("{library}.{}.part", std::process::id()));
+    let file = std::fs::File::create(&part).map_err(|e| format!("{}: {e}", part.display()))?;
+    // `leanexport` runs the `lean` it finds in `PATH`.
+    let mut path = std::ffi::OsString::from(&bin);
+    path.push(":");
+    path.push(std::env::var_os("PATH").unwrap_or_default());
+    let mut leanexport = Command::new(bin.join("leanexport"));
+    leanexport.arg(library).env("PATH", path).stdout(file);
+    match lean_path {
+        Some(p) => leanexport.env("LEAN_PATH", p),
+        None => leanexport.env_remove("LEAN_PATH"),
+    };
+    let made = leanexport.status();
+    match made {
+        Ok(s) if s.success() => std::fs::rename(&part, &at)
+            .map(|()| at.clone())
+            .map_err(|e| format!("{}: {e}", at.display())),
+        other => {
+            let _ = std::fs::remove_file(&part);
+            Err(match other {
+                Ok(s) => format!("stock Lean's leanexport {library}: {s}"),
+                Err(e) => format!("stock Lean's leanexport {library}: {e}"),
+            })
+        }
+    }
+}
+
+/// The oracle's Mathlib, whose `.olean` files stock Lean compiled: its commit, and the search path of
+/// its files and its packages'.
+fn mathlib() -> Result<(String, std::ffi::OsString), String> {
+    let dir = crate::oracle::work_dir(None).join("src").join("mathlib4");
+    let head = Command::new("git")
+        .args(["rev-parse", "--short=12", "HEAD"])
+        .current_dir(&dir)
+        .output()
+        .map_err(|e| format!("{}: {e}", dir.display()))?;
+    let own = dir.join(".lake/build/lib/lean");
+    if !head.status.success() || !own.join("Mathlib.olean").is_file() {
+        return Err(format!(
+            "no built Mathlib at {}: run `cargo xtask oracle mathlib-modules` once",
+            dir.display()
+        ));
+    }
+    let mut paths = vec![own];
+    let packages = dir.join(".lake/packages");
+    for p in std::fs::read_dir(&packages).map_err(|e| format!("{}: {e}", packages.display()))? {
+        let lib = p
+            .map_err(|e| format!("{}: {e}", packages.display()))?
+            .path()
+            .join(".lake/build/lib/lean");
+        if lib.is_dir() {
+            paths.push(lib);
+        }
+    }
+    let path = std::env::join_paths(&paths).map_err(|e| e.to_string())?;
+    let commit = String::from_utf8_lossy(&head.stdout).trim().to_string();
+    Ok((commit, path))
+}
+
+fn cargo_command(root: &Path) -> Command {
+    let mut c = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
+    c.current_dir(root);
+    c
+}
+
+fn cargo(root: &Path, args: &[&str]) -> Result<(), String> {
+    let status = cargo_command(root)
+        .args(args)
+        .status()
+        .map_err(|e| format!("cargo {}: {e}", args.join(" ")))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("`cargo {}` failed", args.join(" ")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{NO_TESTS, accepted, verdict};
+    use std::process::Command;
+    use std::time::{Duration, Instant};
+
+    /// spec 004 FR66, FR74: a failed test stops the push, and so do tests that did not build, a test
+    /// program that ended before its last test with a status of 0, and a run of no test where the crate
+    /// has some; a run where every test did its work passes, with its count (positive controls).
+    #[test]
+    fn a_failed_kernel_test_stops_the_push() {
+        let first = "running 2 tests\ntest a ... ok\ntest b ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored\n";
+        let second = "running 40 tests\n\ntest result: ok. 40 passed; 0 failed; 0 ignored\n";
+        assert_eq!(
+            verdict(&format!("{first}{second}"), true, false).unwrap(),
+            42
+        );
+        let e = verdict(
+            "test a ... FAILED\ntest result: FAILED. 1 passed\n",
+            false,
+            false,
+        )
+        .unwrap_err();
+        assert!(e.contains("test a ... FAILED"), "{e}");
+        assert!(verdict("error: could not compile", false, false).is_err());
+        let ended = format!("{first}running 40 tests\ntest c ... ok\n");
+        assert!(
+            verdict(&ended, true, false)
+                .unwrap_err()
+                .contains("2 test program(s) started and 1")
+        );
+        let nothing = "running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored\n";
+        assert!(
+            verdict(nothing, true, false)
+                .unwrap_err()
+                .contains("no test ran")
+        );
+        assert_eq!(verdict(nothing, true, true).unwrap(), 0);
+        // The list holds crates of the workspace alone.
+        let root = crate::util::repo_root();
+        for c in NO_TESTS {
+            assert!(
+                ["crates", "engines", "ports"]
+                    .iter()
+                    .any(|d| root.join(d).join(c).is_dir()),
+                "{c}"
+            );
+        }
+    }
+
+    /// spec 004 FR71: no test skips itself: in every crate's sources, one that lacks what it needs
+    /// asks slean-test-env, which fails it (positive control: the ways tests did it are found).
+    #[test]
+    fn no_test_skips_itself() {
+        let skips = |text: &str| -> Vec<usize> {
+            text.lines()
+                .enumerate()
+                .filter(|(_, l)| {
+                    let l = l.trim_start();
+                    !l.starts_with("//")
+                        && l.contains("println!(")
+                        && ["\"skipped", ": skipped\"", "\"skipping test"]
+                            .iter()
+                            .any(|s| l.contains(s))
+                })
+                .map(|(i, _)| i + 1)
+                .collect()
+        };
+        let ways = "eprintln!(\"skipped: no Lean\");\n// eprintln!(\"skipped\");\n    eprintln!(\"LEAN_SYSROOT unset: skipped\");\nprintln!(\"ok\");";
+        assert_eq!(skips(ways), [1, 3]);
+        let root = crate::util::repo_root();
+        let mut files = Vec::new();
+        crate::util::walk_crates(&root, &mut files);
+        crate::util::walk(&root.join("xtask"), &mut files);
+        let mut found = Vec::new();
+        let mut read = 0;
+        for f in files
+            .iter()
+            .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+        {
+            let rel = f.strip_prefix(&root).unwrap();
+            if rel.starts_with("engines/slean-test-env") || rel.ends_with("xtask/src/tcb.rs") {
+                continue;
+            }
+            read += 1;
+            for line in skips(&std::fs::read_to_string(f).unwrap()) {
+                found.push(format!("{}:{line}", rel.display()));
+            }
+        }
+        assert!(read > 500, "{read} files read");
+        assert!(
+            found.is_empty(),
+            "these skip themselves (spec 004 FR71): {found:?}"
+        );
+    }
+
+    /// spec 004 FR66: a kernel that does not finish an export stops the push at the limit instead of
+    /// hanging it, and so do one that rejects it and one that checks nothing; an accepted export's
+    /// count is read (positive control).
+    #[test]
+    fn a_kernel_that_does_not_finish_an_export_stops_the_push() {
+        let start = Instant::now();
+        let hung = accepted(Command::new("sleep").arg("60"), Duration::from_secs(1)).unwrap_err();
+        assert!(hung.contains("did not finish in 1 s"), "{hung}");
+        assert!(start.elapsed() < Duration::from_secs(20));
+        let long = Duration::from_secs(20);
+        let echo = |s: &str| accepted(Command::new("echo").arg(s), long);
+        assert_eq!(echo("accepted 58547 declarations").unwrap(), 58547);
+        assert!(echo("accepted 0 declarations").is_err());
+        assert!(echo("nothing").is_err());
+        assert!(accepted(&mut Command::new("false"), long).is_err());
+    }
+}

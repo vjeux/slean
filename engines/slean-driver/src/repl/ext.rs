@@ -14,8 +14,8 @@ use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
 use lean_types::OptionApi as _;
 use lean_types::init::prelude::ExceptView;
 use lean_types::lean::data::json::basic::{Json, JsonApi, JsonView};
+use slean_base::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// The extension fields of a request (its `slean` object).
@@ -322,10 +322,7 @@ pub fn tactic_batch_results(
         started: Mutex::new(vec![None; n]),
         results: Mutex::new((0..n).map(|_| None).collect()),
     });
-    let workers = std::thread::available_parallelism()
-        .map(|p| p.get())
-        .unwrap_or(4)
-        .min(n.max(1));
+    let workers = slean_base::concurrency::capacity(n, 0);
     let mut tasks: Vec<lean_types::Task<Obj>> = vec![];
     let spawn = |b: Arc<Batch>| -> lean_types::Task<Obj> {
         let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
@@ -553,10 +550,7 @@ pub fn command_batch_results(
         results: Mutex::new((0..n).map(|_| None).collect()),
         cheat,
     });
-    let workers = std::thread::available_parallelism()
-        .map(|p| p.get())
-        .unwrap_or(4)
-        .min(n.max(1));
+    let workers = slean_base::concurrency::capacity(n, 0);
     let spawn = |w: Arc<CommandWork>| -> lean_types::Task<Obj> {
         let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
             w.drain();

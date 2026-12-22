@@ -470,64 +470,7 @@ pub fn add_custom_eliminator_entry(
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.getCustomEliminators", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
-    pub fn get_custom_eliminators(
-        c: &mut lean_types::monad::CoreM<'_>,
-    ) -> crate::meta::imports::MetaResult<
-        lean_types::lean::meta::tactic::elim_info::CustomEliminators,
-    > {
-        crate::tactic::init_ports();
-        Ok(super::get_custom_eliminators(c))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.addCustomEliminator", boxed, repr(x1 = u8))]
-    pub fn add_custom_eliminator(
-        m: &mut MetaM<'_>,
-        decl_name: Name,
-        attr_kind: lean_types::lean::attributes::AttributeKind,
-        induction: bool,
-    ) -> MetaResult<()> {
-        crate::tactic::init_ports();
-        super::add_custom_eliminator(m, &decl_name, attr_kind as u8, induction)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.getCustomEliminator?", boxed)]
-    pub fn get_custom_eliminator_q(
-        m: &mut MetaM<'_>,
-        targets: &LArray<Expr>,
-        induction: bool,
-    ) -> MetaResult<lean_types::Option<Name>> {
-        crate::tactic::init_ports();
-        let ts: Vec<Expr> = targets.iter().cloned().collect();
-        super::get_custom_eliminator_q(m, &ts, induction).map(lean_types::Option::from_option)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.addCustomEliminatorEntry")]
-    pub fn add_custom_eliminator_entry(
-        es: lean_types::lean::meta::tactic::elim_info::CustomEliminators,
-        e: lean_types::lean::meta::tactic::elim_info::CustomEliminator,
-    ) -> lean_types::lean::meta::tactic::elim_info::CustomEliminators {
-        crate::tactic::init_ports();
-        super::add_custom_eliminator_entry(&es, &e)
-    }
-    use lean_types::{Option as LOption, Prod};
-
-    #[lean_obj::lean_export("Lean.Meta.altArity", boxed)]
-    pub fn alt_arity(motive: &Expr, n: Nat, t: &Expr) -> Prod<Nat, lean_types::Boxed<bool>> {
-        crate::tactic::init_ports();
-        let (k, b) = super::alt_arity(motive, small(&n), t);
-        Prod::new(Nat::small(k), lean_types::Boxed::new(b))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.getElimExprInfo", boxed)]
-    pub fn get_elim_expr_info(
-        m: &mut MetaM<'_>,
-        elim_expr: Expr,
-        base_decl_name: LOption<Name>,
-    ) -> MetaResult<ElimInfo> {
-        crate::tactic::init_ports();
-        super::get_elim_expr_info(m, elim_expr, base_decl_name.get())
-    }
+    use lean_types::Option as LOption;
 
     #[lean_obj::lean_export("Lean.Meta.getElimInfo", boxed)]
     pub fn get_elim_info(
@@ -551,16 +494,6 @@ pub mod exports {
             m, &elim_info, &targets,
         )?))
     }
-
-    #[lean_obj::lean_export("Lean.Meta.mkCustomEliminator", boxed)]
-    pub fn mk_custom_eliminator(
-        m: &mut MetaM<'_>,
-        elim_name: Name,
-        induction: bool,
-    ) -> MetaResult<CustomEliminator> {
-        crate::tactic::init_ports();
-        super::mk_custom_eliminator(m, &elim_name, induction)
-    }
 }
 
 /// `customEliminatorExt.getState env`.
@@ -582,16 +515,6 @@ fn custom_eliminators_state(env: lean_obj::Obj) -> lean_obj::Obj {
         lean_types::lean::scoped_env_extension::ScopedEnvExtension::cast_ref(&ext),
         lean_types::lean::environment::LeanEnvironment::from_obj(env),
         lean_types::lean::environment::AsyncMode::cast_ref(&async_mode),
-    )
-}
-
-/// `getCustomEliminators`: the registered custom eliminators.
-pub fn get_custom_eliminators(
-    c: &mut lean_types::monad::CoreM<'_>,
-) -> lean_types::lean::meta::tactic::elim_info::CustomEliminators {
-    use crate::core::rt::core_m::CoreOps;
-    lean_types::lean::meta::tactic::elim_info::CustomEliminators::from_obj(
-        custom_eliminators_state(c.env().into_obj()),
     )
 }
 

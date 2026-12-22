@@ -32,8 +32,8 @@ use lean_types::lean::server::info_utils::GoalsAtResult;
 use lean_types::lean::server::server_task::ServerTask;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
+use slean_base::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// A captured proof state (spec 032 FR2): the monad stack a candidate tactic runs on.
@@ -134,11 +134,11 @@ fn max_heartbeats_of(
     thousands: Option<u64>,
 ) -> Nat {
     let k = match thousands {
-        Some(k) => Nat::small(k as usize),
-        None => crate::server::support::get_nat(
+        Some(k) => Nat::from_u64(k),
+        None => crate::core::rt::options::get_nat(
             opts,
             &crate::server::support::name(&["maxHeartbeats"]),
-            &Nat::small(200_000),
+            200_000,
         ),
     };
     k.mul(&Nat::small(1000))
@@ -779,7 +779,7 @@ fn replay_added(before: &LeanEnvironment, after: &LeanEnvironment) -> Result<(),
     use slean_rt::containers::hash_map::HashMapExt as _;
     let kbefore = crate::env::environment::to_kernel_env(before.clone());
     let kafter = crate::env::environment::to_kernel_env(after.clone());
-    let constants = kafter.constants();
+    let constants = kafter.constants_unrecorded();
     let mut added = 0usize;
     let new_constants = slean_rt::containers::phash_map::raw::foldl(
         constants.map2(),
@@ -854,7 +854,8 @@ pub fn run_candidate(
         candidate: candidate.to_string(),
         ..Default::default()
     };
-    let env = parent.core_state.get().env().clone();
+    // spec 032 FR3: no fact another candidate derived is seen, and none is left
+    let env = crate::env::environment::own_realizations(parent.core_state.get().env().clone());
     let parsed = match parse_tactic(&env, candidate) {
         Ok(s) => s,
         Err(e) => {
@@ -1010,7 +1011,7 @@ pub fn run_candidate(
     let r = crate::elab::term::term_elab_m::term_elab_m_to_io(
         x.into_obj(),
         run_ctx,
-        parent.core_state.get().clone(),
+        parent.core_state.get().clone().with_env(env),
         parent.meta_ctx.get(),
         parent.meta_state.get().clone(),
         parent.term_ctx.get().clone(),

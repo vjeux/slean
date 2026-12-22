@@ -17,7 +17,6 @@
 //! - calls of `Tactic` closures (the entries of `tacticElabAttribute`, Lean's or users').
 
 use crate::meta::basic::MetaOps;
-use lean_obj::closure::Closure;
 use lean_obj::except::try_catch;
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
@@ -89,9 +88,6 @@ pub trait TacticOps {
         &mut self,
         x: impl FnOnce(&mut Self) -> TacticResult<R>,
     ) -> TacticResult<Option<R>>;
-
-    /// Applies a `Tactic` closure (`Syntax → TacticM Unit`) to `stx` in this handle.
-    fn call_tactic(&mut self, f: &Closure, stx: Syntax) -> TacticResult<()>;
 
     /// `withReader (fun ctx => { ctx with ... })` on the `MetaM` context, seen from `TacticM`
     /// (`withTheReader Meta.Context`).
@@ -188,12 +184,6 @@ impl<'a> TacticOps for TacticM<'a> {
                 Ok(None)
             },
         )
-    }
-
-    fn call_tactic(&mut self, f: &Closure, stx: Syntax) -> TacticResult<()> {
-        f.call(self, vec![stx.into_obj()])
-            .map(drop)
-            .map_err(Exception::from_obj)
     }
 
     fn with_meta_ctx<R>(&mut self, ctx: &MetaContext, f: impl FnOnce(&mut TacticM<'_>) -> R) -> R {

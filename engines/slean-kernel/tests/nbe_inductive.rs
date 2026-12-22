@@ -60,7 +60,7 @@ fn nbe_rejects_a_constructor_type_naming_its_own_constructor() {
     }
 }
 
-/// spec 014 FR9, DEC-15: read as `slean check` reads (the deferred index, which holds only the
+/// spec 014 FR9, DEC-15: read as an export's check reads (the deferred index, which holds only the
 /// store's leaves), a block with a nested occurrence is accepted: the block checker finds its
 /// auxiliary types by comparing terms structurally, as Lean's `==` does, since an overlay's
 /// compound terms keep their own ids where the store has the same term.

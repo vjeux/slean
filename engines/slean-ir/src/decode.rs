@@ -685,9 +685,9 @@ fn body_max_indices(params: &[Param], body: &FnBody) -> (u32, u32) {
 /// objects are never freed, so an address names the same object until its region is released
 /// with its environment (`Environment.freeRegions`; then the map answers nothing: [`ByAddr`],
 /// spec 003 FR17), and each is decoded once instead of once per declaration that mentions it.
-fn persistent_names() -> &'static std::sync::RwLock<crate::code::ByAddr<Name>> {
-    static C: std::sync::OnceLock<std::sync::RwLock<crate::code::ByAddr<Name>>> =
-        std::sync::OnceLock::new();
+fn persistent_names() -> &'static slean_base::sync::RwLock<crate::code::ByAddr<Name>> {
+    static C: slean_base::sync::OnceLock<slean_base::sync::RwLock<crate::code::ByAddr<Name>>> =
+        slean_base::sync::OnceLock::new();
     C.get_or_init(|| {
         slean_base::mem::register_footprint("slean-ir's decoded names", || {
             let m = persistent_names().read().unwrap_or_else(|p| p.into_inner());
@@ -700,15 +700,16 @@ fn persistent_names() -> &'static std::sync::RwLock<crate::code::ByAddr<Name>> {
 /// The name decoded from the persistent `Name` object at `addr`, if one was (since regions were
 /// last released): from this thread's copy first (no lock), then the process's, which fills it.
 fn persistent_name(addr: usize) -> Option<Name> {
-    thread_local! {
+    use slean_base::session_cache::Fresh as _;
+    slean_base::session_cache! {
         static L1: std::cell::RefCell<crate::code::ByAddr<Name>> =
             std::cell::RefCell::new(crate::code::ByAddr::new());
     }
-    if let Some(n) = L1.with(|m| m.borrow().get(addr).cloned()) {
+    if let Some(n) = L1.with_fresh(|m| m.borrow().get(addr).cloned()) {
         return Some(n);
     }
     let n = persistent_names().read().unwrap().get(addr).cloned()?;
-    L1.with(|m| m.borrow_mut().insert(addr, n.clone()));
+    L1.with_fresh(|m| m.borrow_mut().insert(addr, n.clone()));
     Some(n)
 }
 

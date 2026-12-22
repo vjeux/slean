@@ -335,10 +335,8 @@ use lean_types::monad::LemmaM;
 
 /// `LemmaM.addLemma lemma`.
 pub fn lemma_add_lemma(m: &mut LemmaM<'_>, lemma: SatAtBVLogical) {
-    m.state().update(|s| {
-        let lemmas = s.lemmas().clone().push(lemma);
-        s.with_lemmas(lemmas)
-    });
+    m.state()
+        .update(|s| s.update_lemmas(|lemmas| lemmas.push(lemma)));
 }
 
 /// `LemmaM.addLemma lemma`.

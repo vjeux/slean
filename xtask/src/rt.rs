@@ -36,13 +36,13 @@ enum Outcome {
 }
 
 #[derive(Default, Debug)]
-struct Init {
-    env: BTreeMap<String, Option<String>>,
-    args: Vec<String>,
-    lean_args: Vec<String>,
-    leanc_args: Vec<String>,
-    exit: Option<String>,
-    max_stack: bool,
+pub(crate) struct Init {
+    pub(crate) env: BTreeMap<String, Option<String>>,
+    pub(crate) args: Vec<String>,
+    pub(crate) lean_args: Vec<String>,
+    pub(crate) leanc_args: Vec<String>,
+    pub(crate) exit: Option<String>,
+    pub(crate) max_stack: bool,
 }
 
 fn parse_words(s: &str) -> Result<Vec<String>, String> {
@@ -55,7 +55,7 @@ fn parse_words(s: &str) -> Result<Vec<String>, String> {
 }
 
 /// Parses the constructs Lean's test piles use in `.init.sh` files; anything else is an error.
-fn parse_init(path: &Path, bench: bool) -> Result<Init, String> {
+pub(crate) fn parse_init(path: &Path, bench: bool) -> Result<Init, String> {
     let mut init = Init::default();
     let Ok(text) = std::fs::read_to_string(path) else {
         return Ok(init);
@@ -104,14 +104,14 @@ fn parse_init(path: &Path, bench: bool) -> Result<Init, String> {
     Ok(init)
 }
 
-fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
+pub(crate) fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
     let mut s = p.as_os_str().to_owned();
     s.push(suffix);
     PathBuf::from(s)
 }
 
 /// `normalize_measurements`: `measurement: NAME VALUE [UNIT]` loses its value.
-fn normalize(out: &str) -> String {
+pub(crate) fn normalize(out: &str) -> String {
     let mut r = String::new();
     for line in out.split_inclusive('\n') {
         let body = line.trim_end_matches('\n');
@@ -149,7 +149,7 @@ unsafe extern "C" {
 const RLIMIT_STACK: i32 = 3;
 
 /// Runs `cmd` with stdout and stderr together, returns (exit code, output); kills it after `timeout`.
-fn run_capture(
+pub(crate) fn run_capture(
     mut cmd: Command,
     out: &Path,
     timeout: Duration,
@@ -376,7 +376,7 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
     Ok(Outcome::Pass)
 }
 
-fn toolchain_dir() -> Result<PathBuf, String> {
+pub(crate) fn toolchain_dir() -> Result<PathBuf, String> {
     if let Ok(p) = std::env::var("LEAN_SYSROOT") {
         return Ok(PathBuf::from(p));
     }
@@ -436,23 +436,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
     }
     let root = repo_root();
+    // spec 010 FR30: the archive the toolchain ships (initial-exec thread-local storage on Linux)
     if runtime_slean {
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
-        let st = Command::new(cargo)
-            .args([
-                "build",
-                "--release",
-                "-p",
-                "slean-rt-static",
-                "--features",
-                "abi",
-            ])
-            .current_dir(&root)
-            .status()
-            .map_err(|e| e.to_string())?;
-        if !st.success() {
-            return Err("building slean-rt-static failed".to_string());
-        }
+        crate::stdlib::build_rt_static(&cargo, &root)?;
     }
     let tmp = match args.value("keep") {
         Some(d) => PathBuf::from(d),
@@ -464,7 +451,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .unwrap_or_else(|| lean_src.join("tests").join(&pile)),
         toolchain: toolchain_dir()?,
         runtime_slean,
-        rt_lib: root.join("target/release/libslean_rt_static.a"),
+        rt_lib: crate::stdlib::rt_static_archive(&root),
         include: root.join("engines/slean-rt/include"),
         tmp: tmp.clone(),
         bench: args.has("bench"),
@@ -660,21 +647,8 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
         .unwrap_or(5);
     let root = repo_root();
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
-    let st = Command::new(cargo)
-        .args([
-            "build",
-            "--release",
-            "-p",
-            "slean-rt-static",
-            "--features",
-            "abi",
-        ])
-        .current_dir(&root)
-        .status()
-        .map_err(|e| e.to_string())?;
-    if !st.success() {
-        return Err("building slean-rt-static failed".to_string());
-    }
+    // spec 010 FR30: the archive the toolchain ships, as rt-tests
+    let rt_lib = crate::stdlib::build_rt_static(&cargo, &root)?;
     let keep = args.value("keep").map(PathBuf::from);
     let tmp = keep.clone().unwrap_or_else(|| {
         std::env::temp_dir().join(format!("slean-rt-bench-{}", std::process::id()))
@@ -683,7 +657,7 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
         pile: lean_src.join("tests").join(pile),
         toolchain: toolchain_dir()?,
         runtime_slean: true,
-        rt_lib: root.join("target/release/libslean_rt_static.a"),
+        rt_lib,
         include: root.join("engines/slean-rt/include"),
         tmp: tmp.clone(),
         bench: true,

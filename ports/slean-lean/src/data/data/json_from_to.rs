@@ -188,30 +188,24 @@ pub fn name_map_from_json_q(inst: FromJson<Obj>, j: Json) -> Ex<Obj> {
         return err(format!("expected a `NameMap`, got '{}'", shown(j)));
     };
     let kvs = TreeMap::<LString, Json>::cast_ref(kv_pairs.as_obj());
-    let mut out: Result<TreeMap<Name, Obj>, Ex<TreeMap<Name, Obj>>> = Ok(TreeMap::empty());
-    kvs.foldl((), |(), k, v| {
-        let Ok(m) = std::mem::replace(&mut out, Ok(TreeMap::empty())) else {
-            return;
-        };
+    // The first error ends the fold: later keys leave it as it is.
+    let read = kvs.foldl(Ok(TreeMap::empty()), |m, k, v| {
+        let m = m?;
         let n = if k.as_str() == "[anonymous]" {
             Name::anonymous()
         } else {
             let n = slean_init::core_data::init::meta::defs::string_to_name(k.clone());
             if is_anonymous(&n) {
-                out = Err(err(format!("expected a `Name`, got '{}'", k.as_str())));
-                return;
+                return Err(err(format!("expected a `Name`, got '{}'", k.as_str())));
             }
             n
         };
-        out = match from_json(inst, v.clone()) {
+        match from_json(inst, v.clone()) {
             Ok(x) => Ok(m.insert(quick_cmp, n, x)),
             Err(e) => Err(fail_with(e)),
-        };
+        }
     });
-    match out {
-        Ok(m) => Except::ok(m.into_obj()),
-        Err(e) => Except::from_obj(e.into_obj()),
-    }
+    read.map_or_else(|e| e, |m| Except::ok(m.into_obj()))
 }
 /// `NameMap.toJson m`: keys by `Name.toString`.
 #[lean_obj::lean_export("Lean.NameMap.toJson", erased = [0], red_arg(x1, x2))]

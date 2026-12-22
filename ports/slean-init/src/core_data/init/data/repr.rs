@@ -144,23 +144,9 @@ pub fn inst_repr_pos_raw_lam(n: lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_ob
 /// `instReprRaw_1` (`Substring.Raw`)'s `reprPrec s _` (`_lam_0`): `"<s>".toRawSubstring`.
 #[lean_obj::lean_export("instReprRaw_1._lam_0", boxed)]
 pub fn inst_repr_substring_raw_lam(ss: lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_obj::Obj {
-    use lean_types::init::prelude::{PosRawApi, SubstringRaw, SubstringRawApi};
-    let ss = SubstringRaw::from_obj(ss);
-    let bytes = ss.str().as_bytes();
-    let b = ss
-        .start_pos()
-        .byte_idx()
-        .to_small()
-        .unwrap_or(0)
-        .min(bytes.len());
-    let e = ss
-        .stop_pos()
-        .byte_idx()
-        .to_small()
-        .unwrap_or(0)
-        .clamp(b, bytes.len());
-    let s = LString::new(&String::from_utf8_lossy(&bytes[b..e]));
-    let q = string_quote(s);
+    use crate::core_data::init::meta::defs::substring_to_string;
+    use lean_types::init::prelude::SubstringRaw;
+    let q = string_quote(substring_to_string(&SubstringRaw::from_obj(ss)));
     text(LString::new(&format!("{}.toRawSubstring", q.as_str())))
 }
 

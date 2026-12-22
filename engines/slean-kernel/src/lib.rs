@@ -67,12 +67,41 @@ pub(crate) fn decl_name(d: &ExportDecl) -> Option<NameId> {
 
 /// The environment of an export: every constant, with the index of its declaration as
 /// its order.
-pub fn build_env(store: &Frozen, decls: &[ExportDecl]) -> Result<Env, CheckError> {
-    let mut env = Env::new();
+pub fn build_env<'d>(store: &Frozen, decls: &'d [ExportDecl]) -> Result<Env<'d>, CheckError> {
+    build_env_below(env::OWNED as usize, store, decls)
+}
+
+/// [`build_env`] of fewer than `most` declarations, whose index is their constants' order and place:
+/// an export of more is declined (spec 014 FR82).
+fn build_env_below<'d>(
+    most: usize,
+    store: &Frozen,
+    decls: &'d [ExportDecl],
+) -> Result<Env<'d>, CheckError> {
+    if let Some(d) = decls.get(most - 1) {
+        return Err(CheckError {
+            decl: most - 1,
+            name: decl_name(d).map_or_else(String::new, |n| store.name_to_string(n)),
+            error: KernelError {
+                failure: Failure::Decline,
+                msg: format!("an export of {most} declarations or more"),
+                detail: None,
+            },
+        });
+    }
+    let mut env = Env::of_decls(decls);
     for (k, d) in decls.iter().enumerate() {
-        let mut add = |info: ConstantInfo| -> Result<(), CheckError> {
-            let n = info.name();
-            if !env.add(info, k as u32) {
+        let mut add = |info: Option<ConstantInfo>| -> Result<(), CheckError> {
+            let (n, added) = match info {
+                // An inductive block's constants: the environment's own.
+                Some(info) => (info.name(), env.add(info, k as u32)),
+                // A constant: read in place from its declaration.
+                None => (
+                    crate::decl_name(d).unwrap_or(NameId::ANONYMOUS),
+                    env.add_decl(k, k as u32),
+                ),
+            };
+            if !added {
                 return Err(CheckError {
                     decl: k,
                     name: store.name_to_string(n),
@@ -89,16 +118,16 @@ pub fn build_env(store: &Frozen, decls: &[ExportDecl]) -> Result<Env, CheckError
             Ok(())
         };
         match d {
-            ExportDecl::Constant(c) => add(c.clone())?,
+            ExportDecl::Constant(_) => add(None)?,
             ExportDecl::Inductive { types, ctors, recs } => {
                 for t in types {
-                    add(ConstantInfo::Induct(t.clone()))?;
+                    add(Some(ConstantInfo::Induct(t.clone())))?;
                 }
                 for c in ctors {
-                    add(ConstantInfo::Ctor(c.clone()))?;
+                    add(Some(ConstantInfo::Ctor(c.clone())))?;
                 }
                 for r in recs {
-                    add(ConstantInfo::Rec(r.clone()))?;
+                    add(Some(ConstantInfo::Rec(r.clone())))?;
                 }
             }
         }
@@ -113,18 +142,18 @@ pub fn build_env(store: &Frozen, decls: &[ExportDecl]) -> Result<Env, CheckError
 /// else beside the package was declared before it (which then cannot be added) or after it
 /// (declared twice). Without the package (a `prelude` file that never initializes it) the
 /// names are free, as in Lean.
-fn check_quot_names(store: &Frozen, env: &Env) -> Result<(), CheckError> {
+fn check_quot_names(store: &Frozen, env: &Env<'_>) -> Result<(), CheckError> {
     if !env.iter().any(|e| matches!(e.info, ConstantInfo::Quot(_))) {
         return Ok(());
     }
     let mut l = slean_term::Local::new(store);
-    let names = names::Names::of_local(&mut l);
+    let names = names::Names::new(&mut l);
     for n in [names.quot, names.quot_mk, names.quot_lift, names.quot_ind] {
         let Some(e) = env.get(n) else {
             continue;
         };
         let want = builtins::quot_kind_of(&names, n);
-        if !matches!(&e.info, ConstantInfo::Quot(q) if Some(q.kind) == want) {
+        if !matches!(e.info, ConstantInfo::Quot(q) if Some(q.kind) == want) {
             return Err(CheckError {
                 decl: e.order as usize,
                 name: store.name_to_string(n),
@@ -163,9 +192,27 @@ pub struct CheckOptions {
     /// restart ([`nbe::session_values_within`], spec 014 FR17); `None`: its default budget. A
     /// check of many small declarations (an `.olean` closure's) is as fast with less.
     pub session_budget: Option<usize>,
+    /// Told each declaration's index once its check is done (spec 014 FR26: its proof's pages
+    /// can leave memory).
+    pub checked: Option<CheckedHook>,
+    /// The declarations name only constants before them, but an inductive block its own, as the
+    /// export's reader found (spec 014 FR57): the check makes no pass of its own over the store's
+    /// expressions to find it (one that reads every proof, which a store keeping them in a file
+    /// faults back into memory) and keeps no table of every expression's constants.
+    pub names_only_earlier: bool,
 }
 
-/// Theorem values kept outside the store the declarations' terms are in (`slean check --olean
+/// [`CheckOptions::checked`].
+#[derive(Clone)]
+pub struct CheckedHook(pub std::sync::Arc<dyn Fn(usize) + Send + Sync>);
+
+impl std::fmt::Debug for CheckedHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CheckedHook")
+    }
+}
+
+/// Theorem values kept outside the store the declarations' terms are in (`slean-kcheck --olean
 /// --cold-proofs` leaves them in the `.olean` files, spec 014 FR26): a theorem whose value is `ExprId::NONE` gets it from
 /// here, decoded into the overlay of the checker that needs it, which drops it with its
 /// session, so a check holds only the proofs of the declarations in flight (spec 014 FR12).
@@ -215,6 +262,8 @@ impl Default for CheckOptions {
             keep_going: false,
             theorem_values: None,
             session_budget: None,
+            checked: None,
+            names_only_earlier: false,
         }
     }
 }
@@ -236,7 +285,7 @@ pub struct CheckReport {
 
 /// Whether `SLEAN_DEBUG=trace-delta` asks for a trace of lazy delta steps (diagnostics).
 pub fn trace_delta() -> bool {
-    static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static T: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
     *T.get_or_init(|| slean_base::debug("trace-delta"))
 }
 
@@ -246,16 +295,33 @@ pub(crate) fn keep_slowest(v: &mut Vec<(f64, usize)>, n: usize) {
     v.truncate(n);
 }
 
-/// The index of the declaration (or inductive block member) named `name`.
+/// The index of the declaration (or inductive block member) named `name`, as Lean writes it: a component that
+/// holds a `.` between `«` and `»`, and a number (a private declaration's name has one) in its digits.
 pub fn find_decl(store: &Frozen, decls: &[ExportDecl], name: &str) -> Option<usize> {
+    let wanted = slean_base::modname::split(name);
+    let named = |n: NameId| {
+        let mut rest = n;
+        for part in wanted.iter().rev() {
+            let (prefix, is_it) = match store.name_view(rest) {
+                NameView::Str(p, s) => (p, store.str(s) == part.as_str()),
+                NameView::Num(p, k) => (p, k.to_string() == *part),
+                NameView::Anonymous => return false,
+            };
+            if !is_it {
+                return false;
+            }
+            rest = prefix;
+        }
+        matches!(store.name_view(rest), NameView::Anonymous)
+    };
     decls.iter().position(|d| match d {
-        ExportDecl::Constant(c) => store.name_to_string(c.name()) == name,
+        ExportDecl::Constant(c) => named(c.name()),
         ExportDecl::Inductive { types, ctors, recs } => types
             .iter()
             .map(|t| t.cval.name)
             .chain(ctors.iter().map(|c| c.cval.name))
             .chain(recs.iter().map(|r| r.cval.name))
-            .any(|n| store.name_to_string(n) == name),
+            .any(named),
     })
 }
 

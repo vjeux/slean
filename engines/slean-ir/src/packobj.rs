@@ -38,39 +38,46 @@ impl AsRef<[u8]> for Mapped {
 
 impl PackSrc {
     /// The pack at `path` (its raw copy when it is compact: a release's `core.slean`,
-    /// `slean_pack::install::raw_path`), mapped once a process while a module of it is read (by
-    /// its path and content id: a pack replaced since is mapped again).
+    /// `slean_pack::install::raw_path`), mapped and its parts read once a process while it is used,
+    /// the 8 packs used last kept (by its path and its file's identity: a pack replaced since is
+    /// mapped again), opened outside the lock of the packs (spec 015 FR55: a module loaded from a
+    /// pack opens it, and fifty Lake threads waited fifteen minutes behind its parts read again
+    /// under that lock, for every module of a Mathlib build).
     pub fn open(path: &Path) -> std::result::Result<Arc<PackSrc>, String> {
-        type Open = std::collections::HashMap<PathBuf, ([u8; 32], std::sync::Weak<PackSrc>)>;
-        static OPEN: std::sync::Mutex<Option<Open>> = std::sync::Mutex::new(None);
+        type Id = (u64, u64, u64, std::time::SystemTime);
+        static PACKS: crate::open_cache::OpenCache<PathBuf, Id, PackSrc> =
+            crate::open_cache::OpenCache::new(8);
         static KEYS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", path.display());
         let raw = slean_pack::install::raw_path(path).map_err(|x| e(&x))?;
-        let map = slean_olean::archive::map_readonly(&raw).ok_or_else(|| e(&"cannot be mapped"))?;
-        let bytes: slean_pack::raw::Backing = Arc::new(Mapped(map));
-        let id = slean_pack::raw::Pack::open(bytes.clone())
-            .map_err(|x| e(&x))?
-            .content_id;
-        let mut open = OPEN.lock().unwrap_or_else(|p| p.into_inner());
-        let open = open.get_or_insert_with(Default::default);
-        if let Some((held, w)) = open.get(path)
-            && *held == id
-            && let Some(p) = w.upgrade()
-        {
-            return Ok(p);
+        let open = || -> std::result::Result<PackSrc, String> {
+            let map =
+                slean_olean::archive::map_readonly(&raw).ok_or_else(|| e(&"cannot be mapped"))?;
+            let bytes: slean_pack::raw::Backing = Arc::new(Mapped(map));
+            let pack = Pack::open(bytes).map_err(|x| e(&x))?;
+            let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
+            Ok(PackSrc {
+                path: path.to_path_buf(),
+                pack,
+                parts,
+                key: KEYS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            })
+        };
+        match crate::fileenv::file_id(&raw) {
+            Some(id) => PACKS.get_or_open(path.to_path_buf(), id, open),
+            None => open().map(Arc::new),
         }
-        let pack = Pack::open(bytes).map_err(|x| e(&x))?;
-        let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
-        let key = KEYS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let p = Arc::new(PackSrc {
-            path: path.to_path_buf(),
-            pack,
-            parts,
-            key,
-        });
-        open.retain(|_, (_, w)| w.strong_count() > 0);
-        open.insert(path.to_path_buf(), (id, Arc::downgrade(&p)));
-        Ok(p)
+    }
+
+    /// What tells this pack's objects apart from every other source's (a pack opened again has
+    /// another).
+    pub fn key(&self) -> usize {
+        self.key
+    }
+
+    /// The content id of the pack mapped (`slean_pack::raw::Pack::content_id`).
+    pub fn content_id(&self) -> [u8; 32] {
+        self.pack.content_id
     }
 
     /// Its term tables and value table, for [`PackObj`]s.
@@ -98,6 +105,18 @@ impl PackSrc {
         })
     }
 
+    /// spec 015 FR74: the value row of the IR declaration `f` of a package pack, with its body,
+    /// whichever of the pack's modules declares it and whoever sees it (found through the pack's
+    /// IRINDEX by the name's hash).
+    pub fn ir_row(&self, f: &Name) -> Option<u32> {
+        let (tt, values) = self.views().ok()?;
+        let index = slean_pack::index::IrIndex::of(&self.pack).ok()?;
+        index.decls(f.lean_hash()).find(|&row| {
+            matches!(values.get(row).and_then(|d| d.field(0)),
+                Ok(Ref::Name(n)) if name_is(&tt, n, f).unwrap_or(false))
+        })
+    }
+
     /// The part of module `row` that holds its IR: its last IR part (a module of the module
     /// system's `.ir`), else its first data part (a module outside it keeps its IR in its
     /// `.olean`).
@@ -115,6 +134,46 @@ impl PackSrc {
             .iter()
             .filter(|p| p.module == row && p.level < 3)
             .min_by_key(|p| p.level)
+    }
+
+    /// The last data part of module `row`: with all its extensions' entries, those a module of the
+    /// module system does not export too.
+    pub fn whole_part(&self, row: u32) -> Option<&PartInfo> {
+        self.parts
+            .iter()
+            .filter(|p| p.module == row && p.level < 3)
+            .max_by_key(|p| p.level)
+    }
+
+    /// Whether module `row`'s `main` (a constant of its first data part) returns `IO UInt32`, as
+    /// `interp::type_returns_uint32` reads a `.olean`'s: its type, past one arrow, applied to
+    /// `UInt32`; `None` when it has no `main`.
+    pub fn main_returns_uint32(&self, row: u32) -> std::result::Result<Option<bool>, String> {
+        use slean_term::ExprView;
+        let Some(part) = self.olean_part(row) else {
+            return Ok(None);
+        };
+        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
+        let consts = self.pack.consts().map_err(|x| e(&x))?;
+        let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
+        let main = Name::from_dotted("main");
+        for i in part.consts.0..part.consts.1 {
+            let c = consts.get(i).map_err(|x| e(&x))?;
+            if !name_is(&tt, c.name, &main)? {
+                continue;
+            }
+            let mut ty = tt.expr(c.ty).map_err(|x| e(&x))?;
+            if let ExprView::Pi(_, _, body, _) = ty {
+                ty = tt.expr(body.0).map_err(|x| e(&x))?;
+            }
+            if let ExprView::App(_, arg) = ty
+                && let ExprView::Const(n, _) = tt.expr(arg.0).map_err(|x| e(&x))?
+            {
+                return name_is(&tt, n.0, &Name::from_dotted("UInt32")).map(Some);
+            }
+            return Ok(Some(false));
+        }
+        Ok(None)
     }
 }
 
@@ -142,6 +201,61 @@ fn name_is(tt: &TermTables<'_>, mut id: u32, m: &Name) -> std::result::Result<bo
         tt.name(id).map_err(|e| e.to_string())?.view(),
         NameView::Anonymous
     ))
+}
+
+/// spec 015 FR64: the code of the pack's IR declaration at value row `d`, named `name`: its
+/// signature decoded now and its body when it first runs, from the pack itself (no Lean object
+/// made; its origin [`crate::code::PACK_ORIGIN`]). `None` when the row is no declaration of that
+/// name: the row an import found need not hold it in a pack written at the path since. `scope`: whose
+/// functions the names in its body are ([`crate::code::Code::scope`]).
+pub fn pack_decl_code(
+    src: &Arc<PackSrc>,
+    d: u32,
+    name: Name,
+    scope: crate::code::Scope,
+) -> std::result::Result<Option<crate::code::Code>, String> {
+    let (tt, values) = src.views()?;
+    let named = matches!(values.get(d).and_then(|v| v.field(0)),
+        Ok(Ref::Name(n)) if name_is(&tt, n, &name)?);
+    if !named {
+        return Ok(None);
+    }
+    let o = PackObj {
+        src,
+        tt: &tt,
+        values: &values,
+        r: Ref::Value(d),
+    };
+    let sig = crate::decode::Decoder::new()
+        .decl_signature(o, Some(name))
+        .map_err(|e| e.to_string())?;
+    let held = src.clone();
+    let decl_name = sig.name.clone();
+    let source: crate::code::BodySource = Box::new(move || {
+        let (tt, values) = held.views()?;
+        let o = PackObj {
+            src: &held,
+            tt: &tt,
+            values: &values,
+            r: Ref::Value(d),
+        };
+        let decl = crate::decode::Decoder::new()
+            .decl(o, Some(decl_name.clone()))
+            .map_err(|e| e.to_string())?;
+        crate::code::compile_body(&decl, scope)
+    });
+    crate::code::Code::lazy(
+        sig.name,
+        &sig.params,
+        &sig.ty,
+        sig.sorry_dep,
+        sig.is_extern,
+        sig.body_is_unreachable,
+        crate::code::PACK_ORIGIN,
+        scope,
+        source,
+    )
+    .map(Some)
 }
 
 /// An object of a pack: a reference read from its rows ([`Ref`]), viewed as the Lean object it
@@ -301,6 +415,12 @@ impl View for PackObj<'_> {
     }
     fn str_eq(self, s: &str) -> bool {
         matches!(self.r, Ref::Str(id) if self.tt.str(id).is_ok_and(|x| x == s))
+    }
+    /// spec 015 FR64: a pack's object is named by its address while the process lives (its pack's
+    /// key is never reused), as a persistent object of the process is: its names are decoded once
+    /// for every declaration, not once in each.
+    fn persistent(self) -> bool {
+        true
     }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
         let Ref::Nat(id) = self.r else {

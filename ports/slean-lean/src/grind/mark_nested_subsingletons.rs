@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/MarkNestedSubsingletons.lean` (Copyright
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/MarkNestedSubsingletons.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0): nested proofs and `Decidable` instances wrapped in
 //! `Lean.Grind.nestedProof`/`nestedDecidable`, which the congruence closure treats specially.
 //!
@@ -18,11 +18,9 @@ use crate::sym::expr_match::safe::{app_of, spine};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{GrindM, MetaM};
 use lean_types::prelude::*;
-use slean_rt::containers::HashMapExt;
+use rustc_hash::FxHashMap;
 
 name! {
     NESTED_PROOF = "Lean.Grind.nestedProof",
@@ -30,7 +28,9 @@ name! {
     DECIDABLE = "Decidable",
 }
 
-type Cache = HashMap<ExprPtr, Expr>;
+/// Stack-local per-call memo storing `(kept_key, result)` by key address so key addresses stay
+/// valid across nested `preprocess` calls without Lean `Std.HashMap` / `ExprPtr` boxing.
+type Cache = FxHashMap<usize, (Expr, Expr)>;
 
 fn meta_of<'b, 'a>(g: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
     g.inner_mut().inner_mut().inner_mut()
@@ -86,8 +86,7 @@ fn is_decidable(m: &mut MetaM<'_>, e: Expr) -> Res<Option<Expr>> {
 }
 
 fn cache_insert(cache: &mut Cache, e: &Expr, v: &Expr) {
-    let c = std::mem::replace(cache, Cache::empty());
-    *cache = c.insert(ExprPtr::mk(e.clone()), v.clone());
+    cache.insert(e.obj().addr(), (e.clone(), v.clone()));
 }
 
 fn mark(c: &Name, a: Expr, e: Expr) -> Expr {
@@ -99,8 +98,7 @@ fn visit(m: &mut MetaM<'_>, cache: &mut Cache, e: &Expr) -> Res<Expr> {
     if is_marked_subsingleton_app(e) {
         return Ok(e.clone()); // `e` is already marked
     }
-    // check whether result is cached
-    if let Some(r) = cache.get(&ExprPtr::mk(e.clone())) {
+    if let Some((_, r)) = cache.get(&e.obj().addr()) {
         return Ok(r.clone());
     }
     // check whether `e` is a proposition or `Decidable`
@@ -192,7 +190,7 @@ fn preprocess(m: &mut MetaM<'_>, cache: &mut Cache, e: Expr) -> Res<Expr> {
 #[lean_obj::lean_export("Lean.Meta.Grind.markNestedSubsingletons", boxed)]
 pub fn mark_nested_subsingletons(g: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
     crate::grind::handles::profileit_grind(g, "grind mark subsingleton", move |g| {
-        let mut cache = Cache::empty();
+        let mut cache = Cache::default();
         visit(meta_of(g), &mut cache, &e)
     })
 }
@@ -205,7 +203,7 @@ pub fn mark_proof(g: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
         return Ok(e);
     }
     let m = meta_of(g);
-    let mut cache = Cache::empty();
+    let mut cache = Cache::default();
     let prop = infer_type(m, e.clone())?;
     let prop = preprocess(m, &mut cache, prop)?;
     Ok(mark(NESTED_PROOF.get(), prop, e))

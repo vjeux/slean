@@ -20,7 +20,6 @@ use lean_types::lean::declaration::{
     ConstantInfoView, ConstantVal, Declaration, DefinitionSafety, DefinitionVal, InductiveVal,
     ReducibilityHints, TheoremVal,
 };
-use lean_types::lean::meta::mk_iff_of_inductive_prop::Shape as LShape;
 use lean_types::lean::metavar_context::MetavarKind;
 
 type R<T> = MetaResult<T>;
@@ -275,7 +274,8 @@ fn apply_subst(subst: &[(Expr, Expr)], e: &Expr) -> Expr {
     })
 }
 
-/// `updateLambdaBinderInfoD! e`.
+/// `updateLambdaBinderInfoD! e`; anything but a lambda is the source's `panic!`, returning
+/// `default`.
 pub fn update_lambda_binder_info_d(e: &Expr) -> Expr {
     match e.view() {
         ExprView::Lam {
@@ -289,7 +289,14 @@ pub fn update_lambda_binder_info_d(e: &Expr) -> Expr {
             body.clone(),
             BinderInfo::Default,
         ),
-        _ => crate::meta::mk_iff::exports::update_lambda_binder_info_d_bang(e.clone()),
+        _ => crate::data::panic::panic_with_pos(
+            crate::data::vocab::expr_consts::inst_inhabited_expr(),
+            "Lean.Meta.MkIffOfInductiveProp",
+            "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.updateLambdaBinderInfoD!",
+            96,
+            19,
+            "lambda expected",
+        ),
     }
 }
 
@@ -424,25 +431,6 @@ pub fn constr_to_prop(
     })
 }
 
-fn shape_to_lean(s: &Shape) -> LShape {
-    LShape::mk(
-        List::from_vec(
-            s.variables_kept
-                .iter()
-                .map(|b| lean_types::Boxed::new(*b))
-                .collect(),
-        ),
-        lean_types::Option::from_option(s.neqs.map(Nat::small)),
-    )
-}
-
-fn shape_of_lean(s: &LShape) -> Shape {
-    Shape {
-        variables_kept: s.variables_kept().iter().map(|b| b.get()).collect(),
-        neqs: s.neqs().get().map(usize_of),
-    }
-}
-
 /// `toCases mvar shape`.
 pub fn to_cases(m: &mut MetaM<'_>, mvar: &MVarId, shape: &[Shape]) -> R<()> {
     let r = crate::meta::meta_tactic::intro::exports::intro1(m, mvar.clone())?;
@@ -481,7 +469,7 @@ pub fn to_cases(m: &mut MetaM<'_>, mvar: &MVarId, shape: &[Shape]) -> R<()> {
                 let v = vars
                     .get(sh.variables_kept.len().saturating_sub(1))
                     .cloned()
-                    .unwrap_or_else(|| crate::data::vocab::expr::mk_bvar(Nat::small(0)));
+                    .unwrap_or_else(crate::data::vocab::expr_consts::inst_inhabited_expr);
                 let mv = existsi(m, mvar3, &init(&si))?;
                 crate::meta::imports::mvar_id_assign(m, mv, v)?;
             }
@@ -684,7 +672,7 @@ pub fn to_inductive(
         };
         let gs_len = gs.len();
         m.with_mvar_context(&mvar2, |m| {
-            let fvar_ids: Vec<FVarId> = crate::meta::expr_def_eq::local_decls(&m.lctx())
+            let fvar_ids: Vec<FVarId> = crate::meta::depends_on::local_decls(&m.lctx())
                 .iter()
                 .map(|d| crate::data::vocab::local_context::fvar_id(d))
                 .collect();
@@ -706,7 +694,7 @@ pub fn to_inductive(
                     )?),
                 }
             }
-            let c = crate::meta::diagnostics::mk_const_with_level_params(m, constr_name)?;
+            let c = crate::core::rt::monad_env::mk_const_with_level_params(m, constr_name)?;
             let e = app_n(c, &args);
             let t = m.infer_type(e.clone())?;
             let mt = crate::meta::tactic_util::exports::get_type(m, mvar2.clone())?;
@@ -1023,216 +1011,18 @@ pub fn split_then_constructor(m: &mut MetaM<'_>, mvar: MVarId, n: usize) -> R<()
 /// The compiled entries.
 pub mod exports {
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.MVarId.existsi",
-        boxed
-    )]
-    pub fn existsi(m: &mut MetaM<'_>, mvar: MVarId, es: List<Expr>) -> R<MVarId> {
-        let es: Vec<Expr> = es.iter().cloned().collect();
-        super::existsi(m, mvar, &es)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.splitThenConstructor",
-        boxed
-    )]
-    pub fn split_then_constructor(m: &mut MetaM<'_>, mvar: MVarId, n: Nat) -> R<()> {
-        super::split_then_constructor(m, mvar, n.to_u64().unwrap_or(u64::MAX) as usize)
-    }
     use super::*;
-    use lean_types::Prod;
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.MVarId.nthConstructor",
-        boxed
-    )]
-    pub fn nth_constructor(
-        m: &mut MetaM<'_>,
-        name: Name,
-        idx: Nat,
-        expected: lean_types::Option<Nat>,
-        goal: MVarId,
-    ) -> R<List<MVarId>> {
-        let gs = super::nth_constructor(
-            m,
-            &name,
-            usize_of(&idx),
-            expected.get().map(usize_of),
-            &goal,
-        )?;
-        Ok(List::from_vec(gs))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.select", boxed)]
     pub fn select(m: &mut MetaM<'_>, i: Nat, n: Nat, goal: MVarId) -> R<MVarId> {
         super::select(m, usize_of(&i), usize_of(&n), &goal)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.compactRelation")]
-    pub fn compact_relation(
-        bs: List<Expr>,
-        as_ps: List<Prod<Expr, Expr>>,
-    ) -> Prod<List<lean_types::Option<Expr>>, Prod<List<Prod<Expr, Expr>>, Obj>> {
-        let (bs2, as_ps2, subst) = super::compact_relation(
-            bs.iter().cloned().collect(),
-            as_ps
-                .iter()
-                .map(|p| (p.fst().clone(), p.snd().clone()))
-                .collect(),
-        );
-        // The substitution is the closure's capture (spec 003 FR13).
-        let subst = LArray::from_vec(subst.into_iter().map(|(b, a)| Prod::new(b, a)).collect());
-        let f = Closure::from_fn_with(vec![subst.into_obj()], 1, |caps, args: Vec<Obj>| {
-            let subst: Vec<(Expr, Expr)> = LArray::<Prod<Expr, Expr>>::cast_ref(&caps[0])
-                .iter()
-                .map(|p| (p.fst().clone(), p.snd().clone()))
-                .collect();
-            let e = Expr::from_obj(args[0].clone());
-            apply_subst(&subst, &e).into_obj()
-        });
-        Prod::new(
-            List::from_vec(
-                bs2.into_iter()
-                    .map(lean_types::Option::from_option)
-                    .collect(),
-            ),
-            Prod::new(
-                List::from_vec(as_ps2.into_iter().map(|(a, b)| Prod::new(a, b)).collect()),
-                f.into_obj(),
-            ),
-        )
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.updateLambdaBinderInfoD!"
-    )]
     pub fn update_lambda_binder_info_d_bang(e: Expr) -> Expr {
         super::update_lambda_binder_info_d(&e)
     }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.mkExistsList",
-        boxed
-    )]
-    pub fn mk_exists_list(m: &mut MetaM<'_>, args: List<Expr>, inner: Expr) -> R<Expr> {
-        let args: Vec<Expr> = args.iter().cloned().collect();
-        super::mk_exists_list(m, &args, &inner)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.mkOpList", boxed)]
-    pub fn mk_op_list(op: Expr, empty: &Expr, es: List<Expr>) -> Expr {
-        let es: Vec<Expr> = es.iter().cloned().collect();
-        super::mk_op_list(&op, empty, &es)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.mkAndList")]
-    pub fn mk_and_list(es: List<Expr>) -> Expr {
-        let es: Vec<Expr> = es.iter().cloned().collect();
-        super::mk_and_list(&es)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.mkOrList")]
-    pub fn mk_or_list(es: List<Expr>) -> Expr {
-        let es: Vec<Expr> = es.iter().cloned().collect();
-        super::mk_or_list(&es)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.List.init", erased = [0], red_arg(x1))]
     pub fn init(l: List<Obj>) -> List<Obj> {
         let v: Vec<Obj> = l.iter().cloned().collect();
         List::from_vec(super::init(&v))
     }
-    /// `univs` is borrowed in v4.37's compiled signature and owned before.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.constrToProp",
-        boxed,
-        types(x0 = "lean_types::List<lean_types::lean::level::Level>")
-    )]
-    pub fn constr_to_prop(
-        m: &mut MetaM<'_>,
-        univs: impl std::borrow::Borrow<List<Level>>,
-        params: List<Expr>,
-        idxs: List<Expr>,
-        c: Name,
-    ) -> R<Prod<LShape, Expr>> {
-        let ps: Vec<Expr> = params.iter().cloned().collect();
-        let is: Vec<Expr> = idxs.iter().cloned().collect();
-        let (s, e) = super::constr_to_prop(m, univs.borrow(), &ps, &is, &c)?;
-        Ok(Prod::new(shape_to_lean(&s), e))
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.toCases",
-        boxed,
-        types(ret = "()")
-    )]
-    pub fn to_cases(m: &mut MetaM<'_>, mvar: MVarId, shape: List<LShape>) -> R<Obj> {
-        let s: Vec<Shape> = shape.iter().map(shape_of_lean).collect();
-        super::to_cases(m, &mvar, &s)?;
-        Ok(Obj::boxed(0))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.nCasesSum", boxed)]
-    pub fn n_cases_sum(
-        m: &mut MetaM<'_>,
-        n: &Nat,
-        mvar: MVarId,
-        h: FVarId,
-    ) -> R<List<Prod<FVarId, MVarId>>> {
-        let r = super::n_cases_sum(m, usize_of(n), &mvar, &h)?;
-        Ok(List::from_vec(
-            r.into_iter().map(|(a, b)| Prod::new(a, b)).collect(),
-        ))
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.nCasesProd",
-        boxed
-    )]
-    pub fn n_cases_prod(
-        m: &mut MetaM<'_>,
-        n: &Nat,
-        mvar: MVarId,
-        h: FVarId,
-    ) -> R<Prod<MVarId, List<FVarId>>> {
-        let (mv, fs) = super::n_cases_prod(m, usize_of(n), &mvar, &h)?;
-        Ok(Prod::new(mv, List::from_vec(fs)))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.listBoolMerge", erased = [0], red_arg(x1, x2))]
-    pub fn list_bool_merge(
-        bs: List<lean_types::Boxed<bool>>,
-        ys: List<Obj>,
-    ) -> List<lean_types::Option<Obj>> {
-        let bs: Vec<bool> = bs.iter().map(|b| b.get()).collect();
-        let ys: Vec<Obj> = ys.iter().cloned().collect();
-        List::from_vec(
-            super::list_bool_merge(&bs, &ys)
-                .into_iter()
-                .map(lean_types::Option::from_option)
-                .collect(),
-        )
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.toInductive",
-        boxed,
-        types(ret = "()")
-    )]
-    pub fn to_inductive(
-        m: &mut MetaM<'_>,
-        mvar: MVarId,
-        cs: List<Name>,
-        gs: List<Expr>,
-        s: List<LShape>,
-        h: FVarId,
-    ) -> R<Obj> {
-        let cs: Vec<Name> = cs.iter().cloned().collect();
-        let gs: Vec<Expr> = gs.iter().cloned().collect();
-        let s: Vec<Shape> = s.iter().map(shape_of_lean).collect();
-        super::to_inductive(m, &mvar, &cs, &gs, &s, &h)?;
-        Ok(Obj::boxed(0))
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.mkIffOfInductivePropImpl",
-        boxed,
-        types(ret = "()")
-    )]
-    pub fn mk_iff_of_inductive_prop_impl(
-        m: &mut MetaM<'_>,
-        induct_val: InductiveVal,
-        rel: Name,
-    ) -> R<Obj> {
-        super::mk_iff_of_inductive_prop_impl(m, &induct_val, &rel)?;
-        Ok(Obj::boxed(0))
-    }
-    #[lean_obj::lean_export("Lean.Meta.mkSumOfProducts", boxed, types(ret = "()"))]
     pub fn mk_sum_of_products(m: &mut MetaM<'_>, decl_name: Name) -> R<Obj> {
         super::mk_sum_of_products(m, &decl_name)?;
         Ok(Obj::boxed(0))

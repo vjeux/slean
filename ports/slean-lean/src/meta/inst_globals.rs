@@ -46,8 +46,6 @@ mod paps {
     lean_obj::import! {
         pub pap fn to_string_recursor_univ_level_pos() -> lean_obj::closure::Closure =
             "l_Lean_Meta_instToStringRecursorUnivLevelPos___lam__0" / 1;
-        pub pap fn transparency_mode_to_string() -> lean_obj::closure::Closure =
-            "l_Lean_Meta_TransparencyMode_toString___boxed" / 1;
         pub pap fn key_format() -> lean_obj::closure::Closure = "l_Lean_Meta_DiscrTree_Key_format" / 1;
         pub pap fn to_expr_key() -> lean_obj::closure::Closure = "l_Lean_Meta_DiscrTree_instToExprKey___lam__0" / 1;
         pub pap fn to_format_instance_entry() -> lean_obj::closure::Closure =
@@ -362,28 +360,10 @@ pub fn inst_to_string_recursor_univ_level_pos() -> Closure {
     paps::to_string_recursor_univ_level_pos()
 }
 
-/// `instance : ToString TransparencyMode := ⟨TransparencyMode.toString⟩`.
-#[lean_obj::lean_export(
-    "Lean.Meta.TransparencyMode.instToString_lean",
-    module = "Lean.Meta.TransparencyMode"
-)]
-pub fn transparency_mode_inst_to_string() -> Closure {
-    paps::transparency_mode_to_string()
-}
-
 /// `instance : LT Key`: its only field is a proposition, so the object is the erased `box 0`.
 #[lean_obj::lean_export("Lean.Meta.DiscrTree.instLTKey", module = "Lean.Meta.DiscrTree.Basic")]
 pub fn inst_lt_key() -> Obj {
     Obj::boxed(0)
-}
-
-/// `instance : ToFormat Key := ⟨Key.format⟩`.
-#[lean_obj::lean_export(
-    "Lean.Meta.DiscrTree.instToFormatKey",
-    module = "Lean.Meta.DiscrTree.Basic"
-)]
-pub fn inst_to_format_key() -> Closure {
-    paps::key_format()
 }
 
 /// `instance : ToExpr Key`: `toExpr` the lambda, `toTypeExpr := mkConst ``Key`.
@@ -648,22 +628,6 @@ pub fn monad_options_meta_m() -> lean_types::lean::data::options::MonadOptions<O
     let lift2 =
         lean_types::init::prelude::MonadLift::from_obj(meta_m_paps::reader_t_lift().into_obj());
     crate::data::data::options::inst_monad_options_of_monad_lift(lift2, mid)
-}
-
-/// MetaM's `MonadLog`, as `inferInstance` finds it: lifted twice (`instMonadLogOfMonadLift`)
-/// from CoreM's, through StateRefT's and ReaderT's `MonadLift`.
-pub fn monad_log_meta_m() -> lean_types::lean::log::MonadLog<Obj> {
-    let erased = || Obj::boxed(0);
-    let core = crate::lean_globals::lean::core_m::INST_MONAD_LOG_CORE_M
-        .get()
-        .clone();
-    let lift1 = lean_types::init::prelude::MonadLift::from_obj(
-        meta_m_paps::state_ref_t_lift(erased(), erased(), erased()).into_obj(),
-    );
-    let mid = crate::env::log::inst_monad_log_of_monad_lift(lift1, core);
-    let lift2 =
-        lean_types::init::prelude::MonadLift::from_obj(meta_m_paps::reader_t_lift().into_obj());
-    crate::env::log::inst_monad_log_of_monad_lift(lift2, mid)
 }
 
 /// `instance : AddMessageContext MetaM := ⟨addMessageContextFull⟩`: the generic

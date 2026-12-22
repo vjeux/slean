@@ -103,6 +103,39 @@ mod tests {
         assert_eq!(decide(None, false, None), None);
     }
 
+    /// spec 027 FR7: the long-lived processes, which save by default, are the language server's
+    /// processes (the session server that runs its file workers' elaboration on Linux among them),
+    /// `slean serve` and the REPL's server and workers; a command-line run, even one a session
+    /// server started with `--idle` runs, is not.
+    #[test]
+    fn the_language_servers_session_server_is_long_lived() {
+        let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(long_lived_args(&args(&[
+            "lean",
+            "--slean-session-server",
+            "/run/s.sock"
+        ])));
+        assert!(long_lived_args(&args(&["lean", "--worker", "f.lean"])));
+        assert!(long_lived_args(&args(&["lean", "--server"])));
+        assert!(long_lived_args(&args(&["slean", "serve"])));
+        assert!(long_lived_args(&args(&[
+            "slean",
+            "repl",
+            "--serve",
+            "/run/r.sock"
+        ])));
+        assert!(long_lived_args(&args(&["slean", "repl", "--worker"])));
+        assert!(!long_lived_args(&args(&[
+            "lean",
+            "--slean-session-server",
+            "/run/s.sock",
+            "--idle",
+            "1800",
+        ])));
+        assert!(!long_lived_args(&args(&["lean", "f.lean"])));
+        assert!(!long_lived_args(&args(&["lake", "build"])));
+    }
+
     /// spec 027 FR7: saving an index removes the other indexes of its import set, and only them.
     #[test]
     fn saving_an_index_removes_its_sets_older_ones() {

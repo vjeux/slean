@@ -412,9 +412,9 @@ pub fn eq_spec_to_wp_q(
     let saved = crate::meta::imports::save_state(m)?;
     match calls::is_def_eq_guarded(m, lhs.clone(), super::wp_app::prog(info)) {
         Ok(true) => {}
-        Ok(false) => crate::meta::imports::saved_state_restore(m, saved)?,
+        Ok(false) => crate::meta::basic_state::saved_state_restore(m, &saved)?,
         Err(e) => {
-            crate::meta::imports::saved_state_restore(m, saved)?;
+            crate::meta::basic_state::saved_state_restore(m, &saved)?;
             return Err(e);
         }
     }
@@ -438,7 +438,7 @@ pub fn eq_spec_to_wp_q(
             },
             |m, _| {
                 // `try … catch _ => pure ()`
-                crate::meta::imports::saved_state_restore(m, saved)
+                crate::meta::basic_state::saved_state_restore(m, &saved)
             },
         )?;
     }

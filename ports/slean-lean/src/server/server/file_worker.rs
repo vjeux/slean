@@ -31,7 +31,6 @@ use lean_types::{Option as LOption, Prod};
 use slean_rt::containers::tree_map::TreeMapExt;
 
 /// `Lean.Server.FileWorker.OutputMessage.ofLspResponse id r`.
-#[lean_obj::lean_export("Lean.Server.FileWorker.OutputMessage.ofLspResponse")]
 pub fn output_message_of_lsp_response(id: RequestID, r: SerializedLspResponse) -> OutputMessage {
     let msg = r
         .response_q()
@@ -43,7 +42,6 @@ pub fn output_message_of_lsp_response(id: RequestID, r: SerializedLspResponse) -
 }
 
 /// `Lean.Server.FileWorker.OutputMessage.ofMsg msg`.
-#[lean_obj::lean_export("Lean.Server.FileWorker.OutputMessage.ofMsg")]
 pub fn output_message_of_msg(msg: Message) -> OutputMessage {
     let to_json = crate::lean_globals::lean::data::json_rpc::INST_TO_JSON_MESSAGE
         .get()
@@ -58,80 +56,6 @@ fn partial_handlers_ref(ctx: &WorkerContext) -> LeanRef<PartialHandlers> {
     LeanRef::new(ctx.partial_handlers_ref().clone()).expect("partialHandlersRef is an IO.Ref")
 }
 
-/// `Lean.Server.FileWorker.WorkerContext.modifyGetPartialHandler ctx method f` (BaseIO): `f` on
-/// the method's handler info (`get!`), its first result returned.
-#[lean_obj::lean_export("Lean.Server.FileWorker.WorkerContext.modifyGetPartialHandler", erased = [0], world, boxed, red_arg(x1 borrowed, x2, x3, void), red_arg_boxed)]
-pub fn worker_context_modify_get_partial_handler(
-    ctx: &WorkerContext,
-    method: LString,
-    f: Obj,
-) -> Obj {
-    let mut out = None;
-    partial_handlers_ref(ctx).modify(|hs| {
-        let h = match hs.get(cmp_str, &method) {
-            Some(h) => h.clone(),
-            None => {
-                let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-                    &LString::new("Std.Data.DTreeMap.Internal.Queries"),
-                    &LString::new("Std.DTreeMap.Internal.Impl.Const.get!"),
-                    Nat::small(227),
-                    Nat::small(13),
-                    &LString::new("Key is not present in map"),
-                );
-                lean_types::externs::init::prelude::panic_core::<PartialHandlerInfo>(
-                    &lean_types::init::prelude::Inhabited::from_obj(
-                        crate::lean_globals::lean::server::file_worker::INST_INHABITED_PARTIAL_HANDLER_INFO
-                            .get()
-                            .clone()
-                            .into_obj(),
-                    ),
-                    msg,
-                )
-            }
-        };
-        let pr =
-            Prod::<Obj, PartialHandlerInfo>::from_obj(Closure::from_obj(f).apply1(h.into_obj()));
-        let (r, h) = pr.view();
-        out = Some(r.clone());
-        hs.insert(cmp_str, method, h.clone())
-    });
-    out.expect("set by modify")
-}
-
-/// `Lean.Server.FileWorker.WorkerContext.modifyPartialHandler ctx method f` (BaseIO).
-#[lean_obj::lean_export(
-    "Lean.Server.FileWorker.WorkerContext.modifyPartialHandler",
-    world,
-    boxed
-)]
-pub fn worker_context_modify_partial_handler(ctx: &WorkerContext, method: LString, f: Obj) {
-    partial_handlers_ref(ctx).modify(|hs| match hs.get(cmp_str, &method).cloned() {
-        None => hs,
-        Some(h) => {
-            let h = PartialHandlerInfo::from_obj(Closure::from_obj(f).apply1(h.into_obj()));
-            hs.insert(cmp_str, method, h)
-        }
-    })
-}
-
-/// `Lean.Server.FileWorker.WorkerContext.updateRequestsInFlight ctx method f` (BaseIO).
-#[lean_obj::lean_export(
-    "Lean.Server.FileWorker.WorkerContext.updateRequestsInFlight",
-    world,
-    boxed
-)]
-pub fn worker_context_update_requests_in_flight(ctx: &WorkerContext, method: LString, f: Obj) {
-    partial_handlers_ref(ctx).modify(|hs| match hs.get(cmp_str, &method).cloned() {
-        None => hs,
-        Some(h) => {
-            let n = Nat::from_obj(
-                Closure::from_obj(f).apply1(h.requests_in_flight().clone().into_obj()),
-            );
-            hs.insert(cmp_str, method, h.with_requests_in_flight(n))
-        }
-    })
-}
-
 type PendingServerRequests =
     TreeMap<RequestID, lean_types::init::system::promise::Promise<ServerRequestResponse<Json>>>;
 
@@ -142,7 +66,6 @@ fn pending_server_requests_ref(ctx: &WorkerContext) -> LeanRef<PendingServerRequ
 
 /// `Lean.Server.FileWorker.WorkerContext.initPendingServerRequest responseType ctx id` (BaseIO):
 /// a task of the client's response to the request `id`, parsed.
-#[lean_obj::lean_export("Lean.Server.FileWorker.WorkerContext.initPendingServerRequest", erased = [0], world, boxed, red_arg(x1, x3 borrowed, x4, void), red_arg_boxed)]
 pub fn worker_context_init_pending_server_request(
     from_json: FromJson<Obj>,
     _inhabited: &lean_types::init::prelude::Inhabited<Obj>,
@@ -190,11 +113,6 @@ pub fn worker_context_init_pending_server_request(
 }
 
 /// `Lean.Server.FileWorker.WorkerContext.resolveServerRequestResponse ctx id response` (BaseIO).
-#[lean_obj::lean_export(
-    "Lean.Server.FileWorker.WorkerContext.resolveServerRequestResponse",
-    world,
-    boxed
-)]
 pub fn worker_context_resolve_server_request_response(
     ctx: &WorkerContext,
     id: RequestID,
@@ -226,24 +144,8 @@ fn session_cmp(a: &lean_types::Boxed<u64>, b: &lean_types::Boxed<u64>) -> std::c
     a.get().cmp(&b.get())
 }
 
-/// `Lean.Server.FileWorker.updatePendingRequests map` (WorkerM).
-#[lean_obj::lean_export("Lean.Server.FileWorker.updatePendingRequests", io, boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
-pub fn update_pending_requests(
-    map: Obj,
-    _ctx: &WorkerContext,
-    st: &StRef<Obj, WorkerState>,
-) -> Result<Obj, IoError> {
-    state_ref(st).modify(|s| {
-        let p = s.pending_requests().clone();
-        let p = Value::from_obj(Closure::from_obj(map).apply1(p.into_obj()));
-        s.with_pending_requests(p)
-    });
-    Ok(Obj::boxed(0))
-}
-
 /// `Lean.Server.FileWorker.handleCancelRequest p` (WorkerM): the request's token cancelled and
 /// the request forgotten.
-#[lean_obj::lean_export("Lean.Server.FileWorker.handleCancelRequest", io, boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn handle_cancel_request(
     p: lean_types::lean::data::lsp::cancel_params::CancelParams,
     _ctx: &WorkerContext,
@@ -263,7 +165,6 @@ pub fn handle_cancel_request(
 }
 
 /// `Lean.Server.FileWorker.handleRpcKeepAlive p` (WorkerM).
-#[lean_obj::lean_export("Lean.Server.FileWorker.handleRpcKeepAlive", io, boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn handle_rpc_keep_alive(
     p: &lean_types::lean::data::lsp::extra::RpcKeepAliveParams,
     _ctx: &WorkerContext,
@@ -285,7 +186,6 @@ pub fn handle_rpc_keep_alive(
 }
 
 /// `Lean.Server.FileWorker.handleRpcConnect _` (WorkerM): a new RPC session.
-#[lean_obj::lean_export("Lean.Server.FileWorker.handleRpcConnect", io, boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn handle_rpc_connect(
     _p: &lean_types::lean::data::lsp::extra::RpcConnectParams,
     ctx: &WorkerContext,
@@ -306,40 +206,19 @@ pub fn handle_rpc_connect(
     Ok(new_id.get())
 }
 
-/// `Lean.Server.FileWorker.parseParams paramType params` (WorkerM).
-#[lean_obj::lean_export("Lean.Server.FileWorker.parseParams", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
-pub fn parse_params(
-    inst: FromJson<Obj>,
-    params: Json,
-    _ctx: &WorkerContext,
-    _st: &StRef<Obj, WorkerState>,
-) -> Result<Obj, IoError> {
-    crate::server::server::watchdog::parse_params(inst, params)
-}
-
 /// `Lean.Server.FileWorker.queueRequest id r` (WorkerM).
-#[lean_obj::lean_export("Lean.Server.FileWorker.queueRequest", io, boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn queue_request(
     id: RequestID,
     r: PendingRequest,
     _ctx: &WorkerContext,
     st: &StRef<Obj, WorkerState>,
 ) -> Result<Obj, IoError> {
-    state_ref(st).modify(|s| {
-        let p = s.pending_requests().clone().insert(cmp_id, id, r);
-        s.with_pending_requests(p)
-    });
+    state_ref(st).modify(|s| s.update_pending_requests(|p| p.insert(cmp_id, id, r)));
     Ok(Obj::boxed(0))
 }
 
 /// `Lean.Server.FileWorker.handleRpcRelease p` (WorkerM): the session's references released
 /// (a malformed one logged).
-#[lean_obj::lean_export(
-    "Lean.Server.FileWorker.handleRpcRelease",
-    io,
-    boxed,
-    types(ret = "()")
-)]
 pub fn handle_rpc_release(
     p: &lean_types::lean::data::lsp::extra::RpcReleaseParams,
     ctx: &WorkerContext,
@@ -407,7 +286,6 @@ pub fn handle_rpc_release(
 
 /// `Lean.Server.FileWorker.updateDocument meta` (WorkerM): the new version elaborated and
 /// reported, the old report aborted.
-#[lean_obj::lean_export("Lean.Server.FileWorker.updateDocument", io, boxed, types(ret = "()"))]
 pub fn update_document(
     meta: lean_types::lean::server::utils::DocumentMeta,
     ctx: &WorkerContext,
@@ -415,8 +293,8 @@ pub fn update_document(
 ) -> Result<Obj, IoError> {
     let r = state_ref(st);
     let _ = slean_init::system::init::system::cancel_token::set(r.get().reporter_cancel_tk());
-    // spec 031 FR99: recording starts with the first change, before the processor elaborates it.
-    fast_report::begin();
+    // spec 043 FR12: the later commands taken from the kept version when they read no change.
+    fast_report::arm_splice(meta.text(), meta.version().to_u64().unwrap_or(0));
     let input = crate::server::server::utils::document_meta_mk_input_context(meta.clone());
     let init_snap = lean_types::lean::language::lean::types::HeaderParsedSnapshot::from_obj(
         crate::server::support::run_base_io(ctx.processor(), vec![input.into_obj()]),
@@ -464,7 +342,6 @@ fn server_request_emitter(ctx: &WorkerContext) -> Obj {
 
 /// `Lean.Server.FileWorker.handleDidChange p` (WorkerM): the stateful handlers told, then the
 /// document updated and its pending requests cancelled.
-#[lean_obj::lean_export("Lean.Server.FileWorker.handleDidChange", io, boxed, types(ret = "()"))]
 pub fn handle_did_change(
     p: lean_types::lean::data::lsp::text_sync::DidChangeTextDocumentParams,
     ctx: &WorkerContext,
@@ -514,7 +391,6 @@ pub fn handle_did_change(
 
 /// `Lean.Server.FileWorker.handleStaleDependency _` (WorkerM): a sticky diagnostic asking for the
 /// file to be restarted.
-#[lean_obj::lean_export("Lean.Server.FileWorker.handleStaleDependency", io, boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn handle_stale_dependency(
     _p: &lean_types::lean::data::lsp::internal::LeanStaleDependencyParams,
     ctx: &WorkerContext,
@@ -555,12 +431,6 @@ pub fn handle_stale_dependency(
 }
 
 /// `Lean.Server.FileWorker.handleNotification method params` (WorkerM).
-#[lean_obj::lean_export(
-    "Lean.Server.FileWorker.handleNotification",
-    io,
-    boxed,
-    types(ret = "()")
-)]
 pub fn handle_notification(
     method: &LString,
     params: Json,
@@ -624,7 +494,6 @@ pub fn handle_notification(
 }
 
 /// `Lean.Server.FileWorker.handleResponse id response` (WorkerM).
-#[lean_obj::lean_export("Lean.Server.FileWorker.handleResponse", io, boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn handle_response(
     id: RequestID,
     response: Json,
@@ -640,7 +509,6 @@ pub fn handle_response(
 }
 
 /// `Lean.Server.FileWorker.handleResponseError id code message` (WorkerM).
-#[lean_obj::lean_export("Lean.Server.FileWorker.handleResponseError", io, boxed, red_arg(x0, x1, x2, x3 borrowed, void), red_arg_boxed, repr(x1 = u8), types(ret = "()"))]
 pub fn handle_response_error(
     id: RequestID,
     code: ErrorCode,
@@ -658,7 +526,6 @@ pub fn handle_response_error(
 
 /// `Lean.Server.FileWorker.mainLoop hIn` (WorkerM): handles the watchdog's messages until
 /// `exit`, forgetting finished requests (a failed one is an error) and expired RPC sessions.
-#[lean_obj::lean_export("Lean.Server.FileWorker.mainLoop", io, boxed, types(ret = "()"))]
 pub fn main_loop(
     h_in: lean_types::init::system::io::Stream,
     ctx: &WorkerContext,
@@ -775,11 +642,6 @@ use lean_types::lean::server::utils::DocumentMeta;
 
 /// `Lean.Server.FileWorker.mkIleanInfoNotification method m trees` (BaseIO): the references
 /// and declarations of the info trees.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkIleanInfoNotification",
-    world,
-    boxed
-)]
 pub fn mk_ilean_info_notification(
     method: LString,
     m: DocumentMeta,
@@ -794,10 +656,6 @@ pub fn mk_ilean_info_notification(
 }
 
 /// `Lean.Server.FileWorker.mkIleanHeaderSetupInfoNotification m directImports isSetupFailure`.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkIleanHeaderSetupInfoNotification",
-    boxed
-)]
 pub fn mk_ilean_header_setup_info_notification(
     m: &DocumentMeta,
     direct_imports: lean_obj::LArray<ImportInfo>,
@@ -810,11 +668,6 @@ pub fn mk_ilean_header_setup_info_notification(
 }
 
 /// `Lean.Server.FileWorker.mkIleanInfoUpdateNotification` (BaseIO).
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkIleanInfoUpdateNotification",
-    world,
-    boxed
-)]
 pub fn mk_ilean_info_update_notification(
     m: DocumentMeta,
     trees: &lean_obj::LArray<InfoTree>,
@@ -823,11 +676,6 @@ pub fn mk_ilean_info_update_notification(
 }
 
 /// `Lean.Server.FileWorker.mkIleanInfoFinalNotification` (BaseIO).
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkIleanInfoFinalNotification",
-    world,
-    boxed
-)]
 pub fn mk_ilean_info_final_notification(
     m: DocumentMeta,
     trees: &lean_obj::LArray<InfoTree>,
@@ -836,9 +684,6 @@ pub fn mk_ilean_info_final_notification(
 }
 
 /// `Lean.Server.FileWorker.mkImportClosureNotification importClosure`.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkImportClosureNotification"
-)]
 pub fn mk_import_closure_notification(
     import_closure: lean_obj::LArray<LString>,
 ) -> Notification<LeanImportClosureParams> {
@@ -889,11 +734,6 @@ fn structured_q(j: Json) -> LOption<lean_types::lean::data::json::basic::Structu
 
 /// `Lean.Server.FileWorker.publishDiagnostics ctx doc` (BaseIO): the document's diagnostics
 /// sent to the client.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.publishDiagnostics",
-    world,
-    boxed
-)]
 pub fn publish_diagnostics(
     ctx: WorkerContext,
     doc: lean_types::lean::server::file_worker::utils::EditableDocumentCore,
@@ -925,7 +765,6 @@ pub fn publish_diagnostics(
 
 /// `Lean.Server.FileWorker.sendServerRequest paramType responseType ctx method param` (BaseIO):
 /// a request to the client under a fresh id, and the task of its response.
-#[lean_obj::lean_export("Lean.Server.FileWorker.sendServerRequest", erased = [0, 2], world, boxed, red_arg(x1, x3, x5, x6, x7, void), red_arg_boxed)]
 pub fn send_server_request(
     to_json: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
     from_json: FromJson<Obj>,
@@ -955,7 +794,6 @@ pub fn send_server_request(
 }
 
 /// `Lean.Server.FileWorker.sendUntypedServerRequest ctx method param` (BaseIO).
-#[lean_obj::lean_export("Lean.Server.FileWorker.sendUntypedServerRequest", world, boxed)]
 pub fn send_untyped_server_request(
     ctx: WorkerContext,
     method: LString,
@@ -981,12 +819,6 @@ pub fn send_untyped_server_request(
 
 /// `emitRequestResponse.emitResponse method ctx m isComplete` (IO): the response sent, the
 /// method's request counted out and its refresh state updated.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.emitRequestResponse.emitResponse",
-    io,
-    boxed,
-    types(ret = "()")
-)]
 pub fn emit_request_response_emit_response(
     method: LString,
     ctx: WorkerContext,
@@ -1020,7 +852,6 @@ pub fn emit_request_response_emit_response(
 
 /// `Lean.Server.FileWorker.emitRequestResponse requestTask? cancelTk id method` (WorkerM): the
 /// request's response (or error) written when its task finishes.
-#[lean_obj::lean_export("Lean.Server.FileWorker.emitRequestResponse", io, boxed, red_arg(x0, x1, x2, x3, x4 borrowed, void), red_arg_boxed)]
 pub fn emit_request_response(
     request_task_q: Except<lean_types::lean::server::requests::RequestError, Obj>,
     cancel_tk: lean_types::lean::server::request_cancellation::RequestCancellationToken,
@@ -1102,7 +933,6 @@ pub fn emit_request_response(
 use lean_types::lean::language::basic::{
     ReportingRange, ReportingRangeView, SnapshotTask, SnapshotTree,
 };
-use lean_types::lean::server::file_worker::ReportSnapshotsState;
 use lean_types::lean::server::file_worker::utils::EditableDocumentCore;
 
 /// `ReportSnapshotsState` as Rust state.
@@ -1110,35 +940,24 @@ struct Rs {
     has_blocked: bool,
     all_info_trees: Vec<InfoTree>,
     new_info_trees: Vec<InfoTree>,
+    /// Whether the fast report sent the version's references (spec 031 FR99): the reporter then
+    /// sends none until its final ones.
+    refs_sent: bool,
+    /// Where each task the reporter has seen sits in the text, for the fast report's wait (spec
+    /// 031 FR99): its range's start, else its parent's (a task reported without a range, such as a
+    /// command's linters, is part of its command), by the task's address.
+    order: std::collections::HashMap<usize, Option<usize>>,
     has_fatal: bool,
     /// The version's fast report (spec 031 FR99), when its decision was started.
     fast: Option<fast_report::Reporting>,
 }
 
 impl Rs {
-    fn of(s: &ReportSnapshotsState) -> Self {
-        Rs {
-            has_blocked: s.has_blocked(),
-            all_info_trees: s.all_info_trees().iter().cloned().collect(),
-            new_info_trees: s.new_info_trees().iter().cloned().collect(),
-            has_fatal: s.has_fatal(),
-            fast: None,
-        }
-    }
     /// Whether the fast report went out (the reporter then stays quiet until the full run ends).
     fn quiet(&self) -> bool {
         self.fast
             .as_ref()
             .is_some_and(fast_report::Reporting::quiet)
-    }
-
-    fn to_lean(self) -> ReportSnapshotsState {
-        ReportSnapshotsState::mk(
-            self.has_blocked,
-            lean_obj::LArray::from_vec(self.all_info_trees),
-            lean_obj::LArray::from_vec(self.new_info_trees),
-            self.has_fatal,
-        )
     }
 }
 
@@ -1157,7 +976,9 @@ fn report_handle_tasks(
 ) {
     let mut ts = ts;
     loop {
-        if slean_init::system::init::system::cancel_token::is_set(cancel_tk) {
+        if slean_init::system::init::system::cancel_token::is_set(cancel_tk)
+            || slean_rt::session::interrupted()
+        {
             return;
         }
         let mut next = Vec::new();
@@ -1168,15 +989,28 @@ fn report_handle_tasks(
         if let Some(f) = st.fast.as_mut() {
             let starts: Vec<Option<usize>> = ts
                 .iter()
-                .map(|t| match t.reporting_range().view() {
-                    ReportingRangeView::Some { range } => range.start().byte_idx().to_small(),
-                    _ => None,
+                .map(|t| {
+                    range_start(t).or_else(|| st.order.get(&t.as_obj().addr()).copied().flatten())
                 })
                 .collect();
-            f.poll(ctx, doc, cancel_tk, &starts);
+            if f.poll(ctx, doc, cancel_tk, &starts, &st.all_info_trees) {
+                st.refs_sent = true;
+                st.new_info_trees.clear();
+            }
         }
-        // All of `ts` are (likely) in progress: report them.
+        // All of `ts` are (likely) in progress: report them. When none of them has a range, the
+        // client takes the file for processed: the references of the commands reported so far go
+        // out first, so that a go-to request then is not bent to the last version's references
+        // by the watchdog (the reporter sends them only after it waited once, and a run whose
+        // commands were spliced, spec 043 FR12, may wait only for tasks without a range).
         if !st.quiet() {
+            if !st.refs_sent
+                && ts
+                    .iter()
+                    .all(|t| !matches!(t.reporting_range().view(), ReportingRangeView::Some { .. }))
+            {
+                report_flush_info_trees(ctx, doc, st);
+            }
             report_send_file_progress(ctx, doc, &ts);
         }
         // Check again before committing to waiting.
@@ -1203,6 +1037,14 @@ fn report_handle_tasks(
             tasks.push(t);
         }
         let _ = lean_types::externs::init::system::io::wait_any(&lean_types::List::from_vec(tasks));
+    }
+}
+
+/// Where a task's reporting range starts, if it has one.
+fn range_start(t: &SnapshotTask<SnapshotTree>) -> Option<usize> {
+    match t.reporting_range().view() {
+        ReportingRangeView::Some { range } => range.start().byte_idx().to_small(),
+        _ => None,
     }
 }
 
@@ -1238,12 +1080,16 @@ fn report_handle_finished(
     ));
     report_handle_node(ctx, doc, &node, st);
     // Children's reported ranges limited to the parent's; `inherit` children take the parent's.
+    // `t` is reported: its place goes with it (a later task may take its address).
+    let at = range_start(t).or_else(|| st.order.remove(&t.as_obj().addr()).flatten());
     let children: Vec<SnapshotTask<SnapshotTree>> = node
         .children()
         .iter()
         .map(|c| {
             let range = merge_reporting_range(t.reporting_range(), c.reporting_range());
-            c.clone().with_reporting_range(range)
+            let c = c.clone().with_reporting_range(range);
+            st.order.insert(c.as_obj().addr(), range_start(&c).or(at));
+            c
         })
         .collect();
     let mut out = Vec::new();
@@ -1334,7 +1180,7 @@ fn report_handle_node(
     if let Some(itree) = element.info_tree_q().get() {
         let mut new_info_trees = st.new_info_trees.clone();
         new_info_trees.push(itree.clone());
-        if st.has_blocked {
+        if st.has_blocked && !st.refs_sent {
             let n = mk_ilean_info_update_notification(
                 doc.meta().clone(),
                 &lean_obj::LArray::from_vec(new_info_trees.clone()),
@@ -1352,6 +1198,26 @@ fn report_handle_node(
         st.new_info_trees = new_info_trees;
         st.all_info_trees.push(itree.clone());
     }
+}
+
+/// The references of the info trees reported since the last update, as an update to the
+/// watchdog's (`$/lean/ileanInfoUpdate`).
+fn report_flush_info_trees(ctx: &WorkerContext, doc: &EditableDocumentCore, st: &mut Rs) {
+    if st.new_info_trees.is_empty() {
+        return;
+    }
+    let n = mk_ilean_info_update_notification(
+        doc.meta().clone(),
+        &lean_obj::LArray::from_vec(std::mem::take(&mut st.new_info_trees)),
+    );
+    let msg = notification_msg(
+        &n,
+        crate::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    send_out(ctx, output_message_of_msg(msg));
 }
 
 fn report_send_file_progress(
@@ -1417,11 +1283,6 @@ fn report_send_file_progress(
 
 /// `Lean.Server.FileWorker.reportSnapshots ctx doc cancelTk` (BaseIO): a task reporting the
 /// snapshot tree's progress, diagnostics and .ilean data as it is elaborated (debounced).
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots",
-    world,
-    boxed
-)]
 pub fn report_snapshots(
     ctx: WorkerContext,
     doc: EditableDocumentCore,
@@ -1439,7 +1300,7 @@ pub(crate) fn report_snapshots_fast(
     fast: Option<fast_report::Pending>,
 ) -> ServerTask<Obj> {
     let (ctx, doc, cancel_tk) = (Shared::new(ctx), Shared::new(doc), Shared::new(cancel_tk));
-    let fast = std::sync::Mutex::new(fast);
+    let fast = crate::sync::Mutex::new(fast);
     let act = crate::server::support::closure_fn(1, move |_| {
         let (ctx, doc, cancel_tk) = (ctx.get(), doc.get(), cancel_tk.get());
         let fast = fast
@@ -1448,12 +1309,13 @@ pub(crate) fn report_snapshots_fast(
             .take()
             .map(fast_report::Reporting::new);
         // "Debouncing 1."
-        let delay = crate::server::support::get_nat(
+        let delay = crate::core::rt::options::get_nat(
             ctx.cmdline_opts(),
             &crate::server::support::name(&["server", "reportDelayMs"]),
-            &Nat::small(200),
+            200,
         );
-        let delay = (delay.to_small().unwrap_or(0) as u64 & 0xffff_ffff) as u32;
+        // `Nat.toUInt32`: modulo 2^32
+        let delay = crate::compiler::lcnf::constant_fold::nat_to_u64_wrapping(&delay) as u32;
         let _ = slean_init::system::init::system::io::sleep(delay);
         // `toSnapshotTree doc.initSnap`: the instance gives a `ToSnapshotTreeM` action, run with the
         // identity transformation.
@@ -1472,11 +1334,18 @@ pub(crate) fn report_snapshots_fast(
             has_blocked: false,
             all_info_trees: Vec::new(),
             new_info_trees: Vec::new(),
+            refs_sent: false,
+            order: std::collections::HashMap::new(),
             has_fatal: false,
             fast,
         };
         report_handle_tasks(ctx, doc, cancel_tk, vec![root], &mut st);
-        if slean_init::system::init::system::cancel_token::is_set(cancel_tk) {
+        // spec 044 FR9: a session whose client went away was interrupted, its elaboration with
+        // it: its report would publish nothing anyone reads, and would keep for the next version
+        // (and check the fast report against) a run that stopped midway.
+        if slean_init::system::init::system::cancel_token::is_set(cancel_tk)
+            || slean_rt::session::interrupted()
+        {
             return Obj::boxed(0);
         }
         let (n, inst) = if st.has_fatal {
@@ -1513,13 +1382,20 @@ pub(crate) fn report_snapshots_fast(
             publish_diagnostics(ctx.clone(), doc.clone());
         }
         if !st.has_fatal {
-            fast_report::keep(doc.meta().text().source().as_str(), doc.init_snap());
+            fast_report::keep(
+                doc.meta().text(),
+                doc.init_snap(),
+                doc.meta().version().to_u64().unwrap_or(0),
+            );
         }
         // Overwrites the .ilean data, in case the incremental updates went wrong.
         let n = mk_ilean_info_final_notification(
             doc.meta().clone(),
             &lean_obj::LArray::from_vec(st.all_info_trees),
         );
+        if !st.has_fatal {
+            fast_report::keep_refs(doc.init_snap(), n.param());
+        }
         let msg = notification_msg(
             &n,
             crate::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS
@@ -1536,76 +1412,6 @@ pub(crate) fn report_snapshots_fast(
     ServerTask::from_obj(
         crate::server::server::server_task::base_io_as_task(act.into_obj()).into_obj(),
     )
-}
-
-/// `reportSnapshots.handleTasks ts` (`StateT ReportSnapshotsState BaseIO`).
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots.handleTasks",
-    world,
-    boxed
-)]
-pub fn report_snapshots_handle_tasks(
-    ctx: WorkerContext,
-    doc: EditableDocumentCore,
-    cancel_tk: &lean_types::init::system::cancel_token::CancelToken,
-    ts: lean_obj::LArray<SnapshotTask<SnapshotTree>>,
-    s: ReportSnapshotsState,
-) -> Prod<Obj, ReportSnapshotsState> {
-    let mut st = Rs::of(&s);
-    report_handle_tasks(&ctx, &doc, cancel_tk, ts.iter().cloned().collect(), &mut st);
-    Prod::new(Obj::boxed(0), st.to_lean())
-}
-
-/// `reportSnapshots.handleFinished t` (`StateT ReportSnapshotsState BaseIO`).
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots.handleFinished",
-    world,
-    boxed
-)]
-pub fn report_snapshots_handle_finished(
-    ctx: WorkerContext,
-    doc: EditableDocumentCore,
-    t: SnapshotTask<SnapshotTree>,
-    s: ReportSnapshotsState,
-) -> Prod<lean_obj::LArray<SnapshotTask<SnapshotTree>>, ReportSnapshotsState> {
-    let mut st = Rs::of(&s);
-    let ts = report_handle_finished(&ctx, &doc, &t, &mut st);
-    Prod::new(lean_obj::LArray::from_vec(ts), st.to_lean())
-}
-
-/// `reportSnapshots.handleNode node` (`StateT ReportSnapshotsState BaseIO`).
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots.handleNode",
-    world,
-    boxed
-)]
-pub fn report_snapshots_handle_node(
-    ctx: WorkerContext,
-    doc: EditableDocumentCore,
-    node: SnapshotTree,
-    s: ReportSnapshotsState,
-) -> Prod<Obj, ReportSnapshotsState> {
-    let mut st = Rs::of(&s);
-    report_handle_node(&ctx, &doc, &node, &mut st);
-    Prod::new(Obj::boxed(0), st.to_lean())
-}
-
-/// `reportSnapshots.sendFileProgress tasks` (`StateT ReportSnapshotsState BaseIO`): the tasks'
-/// ranges, merged, as a progress notification.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots.sendFileProgress",
-    world,
-    boxed
-)]
-pub fn report_snapshots_send_file_progress(
-    ctx: WorkerContext,
-    doc: EditableDocumentCore,
-    tasks: &lean_obj::LArray<SnapshotTask<SnapshotTree>>,
-    s: ReportSnapshotsState,
-) -> Prod<Obj, ReportSnapshotsState> {
-    let ts: Vec<_> = tasks.iter().cloned().collect();
-    report_send_file_progress(&ctx, &doc, &ts);
-    Prod::new(Obj::boxed(0), s)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1654,7 +1460,6 @@ fn import_completions(
 
 /// `Lean.Server.FileWorker.handleImportCompletionRequest id params` (WorkerM): import
 /// completions in their own task, the available imports cached for 10 s.
-#[lean_obj::lean_export("Lean.Server.FileWorker.handleImportCompletionRequest", io, boxed)]
 pub fn handle_import_completion_request(
     id: RequestID,
     params: lean_types::lean::data::lsp::language_features::CompletionParams,
@@ -1719,11 +1524,6 @@ pub fn handle_import_completion_request(
 
 /// `Lean.Server.FileWorker.handleStatefulPreRequestSpecialCases id method params` (WorkerM):
 /// RPC connections and import completions, answered here (`true` when handled).
-#[lean_obj::lean_export(
-    "Lean.Server.FileWorker.handleStatefulPreRequestSpecialCases",
-    io,
-    boxed
-)]
 pub fn handle_stateful_pre_request_special_cases(
     id: RequestID,
     method: &LString,
@@ -1796,7 +1596,6 @@ pub fn handle_stateful_pre_request_special_cases(
 
 /// `Lean.Server.FileWorker.handleGetInteractiveDiagnosticsRequest doc params` (RequestM): the
 /// current diagnostics on the requested lines.
-#[lean_obj::lean_export("Lean.Server.FileWorker.handleGetInteractiveDiagnosticsRequest", io, boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn handle_get_interactive_diagnostics_request(
     doc: lean_types::lean::server::file_worker::utils::EditableDocument,
     params: &lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
@@ -1868,7 +1667,6 @@ fn code_action_json(a: &CodeAction) -> Json {
 /// `Lean.Server.FileWorker.handlePreRequestSpecialCases? st id method params` (RequestM):
 /// interactive diagnostics RPC calls and the unknown-identifier code action resolution,
 /// answered here.
-#[lean_obj::lean_export("Lean.Server.FileWorker.handlePreRequestSpecialCases?", io, boxed)]
 pub fn handle_pre_request_special_cases_q(
     st: WorkerState,
     id: RequestID,
@@ -2016,7 +1814,6 @@ pub fn handle_pre_request_special_cases_q(
 
 /// `Lean.Server.FileWorker.handlePostRequestSpecialCases id method params task` (RequestM):
 /// code actions extended with the unknown-identifier imports.
-#[lean_obj::lean_export("Lean.Server.FileWorker.handlePostRequestSpecialCases", io, boxed)]
 pub fn handle_post_request_special_cases(
     id: RequestID,
     method: &LString,
@@ -2132,7 +1929,6 @@ pub fn handle_post_request_special_cases(
 
 /// `Lean.Server.FileWorker.handleRequest id method params` (WorkerM): the request handled (its
 /// special cases first) in a task whose response is emitted when done.
-#[lean_obj::lean_export("Lean.Server.FileWorker.handleRequest", io, boxed, types(ret = "()"))]
 pub fn handle_request(
     id: RequestID,
     method: LString,
@@ -2203,11 +1999,6 @@ pub fn handle_request(
 // Refresh tasks and the worker's entry points.
 
 /// `runRefreshTasks.sleepWithCancellation ms` (BaseIO): naps of 200 ms; `true` when cancelled.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.runRefreshTasks.sleepWithCancellation",
-    world,
-    boxed
-)]
 pub fn run_refresh_tasks_sleep_with_cancellation(ms: u32) -> bool {
     if lean_types::externs::init::system::io::check_canceled() {
         return true;
@@ -2247,7 +2038,6 @@ fn nat_to_u32(n: &Nat) -> u32 {
 /// `Lean.Server.FileWorker.runRefreshTasks` (WorkerM): per partial request handler, a task
 /// asking the client to refresh while the handler's results are incomplete (at most 10 times
 /// in a row).
-#[lean_obj::lean_export("Lean.Server.FileWorker.runRefreshTasks", io, boxed)]
 pub fn run_refresh_tasks(
     ctx: &WorkerContext,
     _st: &StRef<Obj, WorkerState>,
@@ -2371,12 +2161,6 @@ pub fn run_refresh_tasks(
 }
 
 /// `initAndRunWorker.writeErrorDiag o doc err` (IO): the error as the document's only diagnostic.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initAndRunWorker.writeErrorDiag",
-    io,
-    boxed,
-    types(ret = "()")
-)]
 pub fn init_and_run_worker_write_error_diag(
     o: lean_types::init::system::io::Stream,
     doc: DocumentMeta,
@@ -2420,12 +2204,6 @@ pub fn init_and_run_worker_write_error_diag(
 
 /// `Lean.Server.FileWorker.initAndRunWorker i o e opts` (IO): the worker for the opened
 /// document, its errors also reported as a diagnostic.
-#[lean_obj::lean_export(
-    "Lean.Server.FileWorker.initAndRunWorker",
-    io,
-    boxed,
-    types(ret = "()")
-)]
 pub fn init_and_run_worker(
     i: lean_types::init::system::io::Stream,
     o: lean_types::init::system::io::Stream,
@@ -2524,7 +2302,6 @@ pub fn init_and_run_worker(
 
 /// `Lean.Server.FileWorker.workerMain opts` (IO): the worker on stdin/stdout, the process exiting
 /// at the end (1 after an error, printed to stderr).
-#[lean_obj::lean_export("Lean.Server.FileWorker.workerMain", io, boxed)]
 pub fn worker_main(opts: lean_types::lean::data::options::Options) -> Result<u32, IoError> {
     let i = lean_types::externs::init::system::io::get_stdin();
     let o = lean_types::externs::init::system::io::get_stdout();
@@ -2647,11 +2424,6 @@ fn notification_version(msg: &LOption<Message>) -> Option<lean_obj::Int> {
 
 /// `initializeWorker.mkLspOutputChannel o maxDocVersion` (IO): the output channel, whose reader
 /// writes its messages to `o`, dropping notifications for outdated versions.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initializeWorker.mkLspOutputChannel",
-    io,
-    boxed
-)]
 pub fn initialize_worker_mk_lsp_output_channel(
     o: lean_types::init::system::io::Stream,
     max_doc_version: Obj,
@@ -2686,9 +2458,6 @@ pub fn initialize_worker_mk_lsp_output_channel(
 }
 
 /// `initializeWorker.getImportClosure? snap`: the modules the header imports, once processed.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initializeWorker.getImportClosure?"
-)]
 pub fn initialize_worker_get_import_closure_q(
     snap: lean_types::lean::language::lean::types::HeaderParsedSnapshot,
 ) -> lean_obj::LArray<lean_types::init::prelude::Name> {
@@ -2708,7 +2477,6 @@ pub fn initialize_worker_get_import_closure_q(
 
 /// `Lean.Server.FileWorker.initializeWorker doc o e initParams opts` (IO): the worker's context
 /// and state, its document processed and reported, its import closure sent.
-#[lean_obj::lean_export("Lean.Server.FileWorker.initializeWorker", io, boxed)]
 pub fn initialize_worker(
     doc: DocumentMeta,
     o: lean_types::init::system::io::Stream,
@@ -2718,6 +2486,9 @@ pub fn initialize_worker(
 ) -> Result<Prod<WorkerContext, WorkerState>, IoError> {
     use lean_types::lean::server::file_worker::utils::{DiagnosticsState, EditableDocument};
     use slean_rt::containers::persistent_array::PersistentArrayExt;
+    // spec 031 FR99: recording starts when the worker opens its file, before the processor
+    // elaborates it, so that the version it opens with is kept for the first change.
+    fast_report::begin();
     let client_has_widgets = init_params
         .initialization_options_q()
         .get()

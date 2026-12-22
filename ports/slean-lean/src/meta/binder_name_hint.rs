@@ -228,7 +228,6 @@ pub mod exports {
     pub fn has_binder_name_hint(e: &Expr) -> bool {
         super::has_binder_name_hint(e)
     }
-    #[lean_obj::lean_export("Lean.Expr.resolveBinderNameHint", boxed)]
     pub fn resolve_binder_name_hint(m: &mut CoreM<'_>, e: Expr) -> CoreResult<Expr> {
         super::resolve_binder_name_hint(m, &e)
     }

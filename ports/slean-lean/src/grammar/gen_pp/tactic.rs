@@ -125,7 +125,6 @@ macro_rules! pp_strs {
 
 pp_fns! {
 /// `Lean.Parser.Tactic.nestedTactic.parenthesizer`
-#[lean_obj::lean_export("Lean.Parser.Tactic.nestedTactic.parenthesizer", boxed)]
 pub fn tactic_nested_tactic_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_bracketed_parenthesizer(m).map(drop) }
 
@@ -165,12 +164,10 @@ pub fn tactic_match_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         PP_C17.get().clone()).map(drop) }
 
 /// `Lean.Parser.Tactic.matchAlts.formatter`
-#[lean_obj::lean_export("Lean.Parser.Tactic.matchAlts.formatter", boxed)]
 pub fn tactic_match_alts_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::term::term_match_alts_formatter(m, PP_C18.get().clone()).map(drop) }
 
 /// `Lean.Parser.Tactic.matchAlts.parenthesizer`
-#[lean_obj::lean_export("Lean.Parser.Tactic.matchAlts.parenthesizer", boxed)]
 pub fn tactic_match_alts_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::term::term_match_alts_parenthesizer(m, PP_C19.get().clone()).map(drop) }
 

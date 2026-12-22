@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Main.lean`, the driver: `main` (the
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/Main.lean`, the driver: `main` (the
 //! `grind` run on a goal, under the profiler's `grind` category), `GrindM.runAtGoal`,
 //! `checkUnusedActivations`, `collectUsedOrigins`, `mkResult`, `traceEMatchDiagsCompact` and
 //! `GrindM.run` (the context of the parameters and the empty state, run in `SymM`; its `{}`
@@ -41,11 +41,11 @@ fn grind_core<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut CoreM<'a> {
 }
 
 /// `grind.unusedLemmaThreshold`.
-fn unused_lemma_threshold(opts: &lean_types::lean::data::options::Options) -> usize {
-    let (name, default) = crate::core::rt::imports::nat_option(
+fn unused_lemma_threshold(opts: &lean_types::lean::data::options::Options) -> Nat {
+    crate::core::rt::options::nat_of(
+        opts,
         crate::lean_globals::lean::meta::tactic::grind::types::UNUSED_LEMMA_THRESHOLD.get(),
-    );
-    crate::core::rt::options::get_nat(opts, &name, default)
+    )
 }
 
 /// `collectUsedOrigins e map` (private): the origins (by key, as `Origin`'s `BEq`) of the theorem
@@ -103,7 +103,6 @@ fn collect_used_origins(e: &Expr, map: &LeanHashMap<Name, EMatchTheorem>) -> Vec
 
 /// `checkUnusedActivations mvarId counters`: with `grind.unusedLemmaThreshold` set, a warning
 /// listing the global E-matching theorems activated that often but unused by the proof.
-#[lean_obj::lean_export("Lean.Meta.Grind.checkUnusedActivations", boxed)]
 pub fn check_unused_activations(
     m: &mut GrindM<'_>,
     mvar_id: MVarId,
@@ -111,13 +110,12 @@ pub fn check_unused_activations(
 ) -> Res<()> {
     let opts = grind_core(m).ctx().to_cold().options().clone();
     let threshold = unused_lemma_threshold(&opts);
-    if threshold == 0 {
+    if threshold.is_zero() {
         return Ok(());
     }
     let proof = crate::grind::handles::instantiate_mvars(grind_meta(m), Expr::mvar(mvar_id));
     let map = m.inner().with_state(|s| s.instance_map().clone());
     let used = collect_used_origins(&proof, &map);
-    let threshold = Nat::small(threshold);
     let entries: Vec<(Origin, Nat)> =
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Origin, Nat>::cast_ref(
             counters.thm(),
@@ -195,7 +193,6 @@ fn run_at_goal_body(
 }
 
 /// `GrindM.runAtGoal mvarId params k evalTactic?`.
-#[lean_obj::lean_export("Lean.Meta.Grind.GrindM.runAtGoal", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn run_at_goal(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -214,10 +211,9 @@ pub fn run_at_goal(
 
 /// `main mvarId params`: `grind` on the goal (theorem instances marked under
 /// `grind.unusedLemmaThreshold`), its result, and the unused-activations warning on success.
-#[lean_obj::lean_export("Lean.Meta.Grind.main", boxed)]
 pub fn main(m: &mut MetaM<'_>, mvar_id: MVarId, params: Params) -> Res<GrindResult> {
     let opts = m.inner().ctx().to_cold().options().clone();
-    let params = if unused_lemma_threshold(&opts) > 0 {
+    let params = if !unused_lemma_threshold(&opts).is_zero() {
         let config = params.config().clone().with_mark_instances(true);
         params.with_config(config)
     } else {
@@ -252,7 +248,6 @@ crate::name! {
 
 /// `traceEMatchDiagsCompact diag`: with `trace.grind.ematch.diagnostics.compact`, the global
 /// theorems instantiated, each with the global theorems whose instances produced its terms.
-#[lean_obj::lean_export("Lean.Meta.Grind.traceEMatchDiagsCompact", boxed)]
 pub fn trace_ematch_diags_compact(m: &mut GrindM<'_>, diag: &Obj) -> Res<()> {
     use lean_types::lean::data::persistent_array::PersistentArray;
     use lean_types::lean::meta::tactic::grind::types::{EMatchDiagInfo, EMatchDiagNodeApi};
@@ -313,9 +308,8 @@ pub fn trace_ematch_diags_compact(m: &mut GrindM<'_>, diag: &Obj) -> Res<()> {
     )
 }
 
-/// `mkResult params failure?`: the run's issues, counters and diagnostics (the diagnostics logged
-/// on success when `diagnostics` is on).
-#[lean_obj::lean_export("Lean.Meta.Grind.mkResult", boxed)]
+/// `mkResult params failure?`: the run's issues, counters, diagnostics and ring records (the
+/// diagnostics logged on success when `diagnostics` is on).
 pub fn mk_result(
     m: &mut GrindM<'_>,
     params: &Params,
@@ -358,7 +352,6 @@ pub fn mk_result(
 /// `Config.clean`), every `GoalState` field its default but the theorem sets of the extensions,
 /// the clean state and the solvers' initial states; `False`, `True`, `true`, `false`, `0` and
 /// `Ordering.eq` internalized.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkGoalCore", boxed)]
 pub fn mk_goal_core(m: &mut GrindM<'_>, mvar_id: MVarId) -> Res<Goal> {
     use lean_types::List;
     use lean_types::init::data::queue::{Queue, QueueApi};

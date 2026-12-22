@@ -197,7 +197,7 @@ pub mod entries {
         lean_obj::Nat::small(200000)
     }
 
-    use lean_obj::{LArray, LString, Nat};
+    use lean_obj::{LArray, LString};
 
     fn strings(a: &LArray<LString>) -> Vec<String> {
         a.iter().map(|s| s.as_str().to_owned()).collect()
@@ -207,11 +207,6 @@ pub mod entries {
         LArray::from_vec(v.iter().map(|s| LString::new(s)).collect())
     }
 
-    /// `trimEndSpaces`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.trimEndSpaces")]
-    pub fn trim_end_spaces(s: LString) -> LString {
-        LString::new(&super::trim_end_spaces(s.as_str()))
-    }
     /// `prefixLines`.
     #[lean_obj::lean_export("Lean.Doc.prefixLines")]
     pub fn prefix_lines(p: LString, lines: LArray<LString>) -> LArray<LString> {
@@ -236,14 +231,6 @@ pub mod entries {
         let v: Vec<Vec<String>> = blocks.iter().map(strings).collect();
         larray(super::join_blocks(&v))
     }
-    /// `glueInlineBoundary`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Markdown.0.Lean.Doc.glueInlineBoundary",
-        boxed
-    )]
-    pub fn glue_inline_boundary(l: LString, r: &LString) -> LString {
-        LString::new(&super::glue_inline_boundary(l.as_str(), r.as_str()))
-    }
     /// `joinInlines`.
     #[lean_obj::lean_export("Lean.Doc.joinInlines", boxed)]
     pub fn join_inlines(parts: &LArray<LArray<LString>>) -> LArray<LString> {
@@ -255,31 +242,10 @@ pub mod entries {
     pub fn escape(s: &LString) -> LString {
         LString::new(&super::escape(s.as_str()))
     }
-    /// `longestBacktickRun`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Markdown.0.Lean.Doc.longestBacktickRun",
-        boxed
-    )]
-    pub fn longest_backtick_run(s: &LString) -> Nat {
-        Nat::small(super::longest_backtick_run(s.as_str()))
-    }
-    /// `fenceFor`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.fenceFor", boxed)]
-    pub fn fence_for(at_least: Nat, s: &LString) -> LString {
-        LString::new(&super::fence_for(
-            at_least.to_small().unwrap_or(usize::MAX),
-            s.as_str(),
-        ))
-    }
     /// `quoteCode`.
     #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.quoteCode")]
     pub fn quote_code(s: LString) -> LString {
         LString::new(&super::quote_code(s.as_str()))
-    }
-    /// `splitNewlines`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.splitNewlines")]
-    pub fn split_newlines(s: LString) -> LArray<LString> {
-        larray(super::split_newlines(s.as_str()))
     }
     /// `codeBlockLines`.
     #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.codeBlockLines")]
@@ -456,31 +422,6 @@ pub mod entries2 {
         use lean_types::BoxedApi;
         o.get().and_then(|b| char::from_u32(b.get()))
     }
-    /// `trimLeft.go`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.trimLeft.go", erased = [0], red_arg(x1))]
-    pub fn trim_left_go(items: lean_types::List<Inl>) -> Prod<LString, Inl> {
-        let v: Vec<Inl> = items.iter().cloned().collect();
-        let (s, i) = super::trim_left_go(&v);
-        Prod::new(LString::new(&s), i)
-    }
-    /// `trimLeft`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.trimLeft", erased = [0], red_arg(x1))]
-    pub fn trim_left(inline: Inl) -> Prod<LString, Inl> {
-        let (s, i) = super::trim_left(inline);
-        Prod::new(LString::new(&s), i)
-    }
-    /// `trimRight.go`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.trimRight.go", erased = [0], red_arg(x1))]
-    pub fn trim_right_go(xs: LArray<Inl>) -> Prod<Inl, LString> {
-        let (i, s) = super::trim_right_go(xs.iter().cloned().collect());
-        Prod::new(i, LString::new(&s))
-    }
-    /// `trimRight`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.trimRight", erased = [0], red_arg(x1))]
-    pub fn trim_right(inline: Inl) -> Prod<Inl, LString> {
-        let (i, s) = super::trim_right(inline);
-        Prod::new(i, LString::new(&s))
-    }
     /// `trim`.
     #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.trim", erased = [0], red_arg(x1))]
     pub fn trim(inline: Inl) -> Prod<LString, Prod<Inl, LString>> {
@@ -489,7 +430,6 @@ pub mod entries2 {
         Prod::new(LString::new(&pre), Prod::new(mid, LString::new(&post)))
     }
     /// `foldEntries`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.foldEntries", boxed)]
     pub fn fold_entries(init: Obj, es: &LArray<LArray<Prod<Name, Name>>>) -> Obj {
         super::fold_entries(TreeMap::from_obj(init), es).into_obj()
     }
@@ -619,7 +559,6 @@ pub mod render {
     /// `runMarkdown env act options currNamespace openDecls cancelTk?`: the `CoreM` action `act`
     /// run against `env` under a minimal context (`fileName := "<docstring>"`, `fileMap :=
     /// default`) through `CoreM.toIO'`.
-    #[lean_obj::lean_export("Lean.Doc.runMarkdown", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, x5, x6, void), red_arg_boxed)]
     pub fn run_markdown(
         env: LeanEnvironment,
         act: Obj,
@@ -962,15 +901,8 @@ pub mod render {
         run_action(&mut md, x, Vec::new())
     }
 
-    /// The export of `withMdRendererBudget`.
-    #[lean_obj::lean_export("Lean.Doc.withMdRendererBudget", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
-    pub fn entry_with_md_renderer_budget(m: &mut MarkdownM<'_>, x: Obj) -> Res<Obj> {
-        with_md_renderer_budget(m, &x)
-    }
-
     /// `withRendererFallback fallback act`: `act` under the budget; when it fails (an error or a
     /// runtime limit, not an interrupt) the state is restored and `fallback` renders instead.
-    #[lean_obj::lean_export("Lean.Doc.withRendererFallback", boxed)]
     pub fn with_renderer_fallback(m: &mut MarkdownM<'_>, fallback: Obj, act: Obj) -> Res<Lines> {
         let saved = m.get_state();
         match with_md_renderer_budget(m, &act) {
@@ -997,42 +929,8 @@ pub mod render {
     }
 
     /// `instToMarkdownInlineOfMarkdownInline`: `toMarkdown := inlineMarkdown {}`.
-    #[lean_obj::lean_export("Lean.Doc.instToMarkdownInlineOfMarkdownInline", erased = [0], red_arg(x1))]
     pub fn inst_to_markdown_inline(inst: MarkdownInline<Obj>) -> ToMarkdown<Inl> {
         ToMarkdown::from_obj(inline_go(&inst, &InlineCtx::mk(false, false, false)))
-    }
-
-    /// `instToMarkdownBlockOfMarkdownInlineOfMarkdownBlock`: `toMarkdown := blockMarkdown`.
-    #[lean_obj::lean_export("Lean.Doc.instToMarkdownBlockOfMarkdownInlineOfMarkdownBlock", erased = [0, 1], red_arg(x2, x3))]
-    pub fn inst_to_markdown_block(
-        inst_i: MarkdownInline<Obj>,
-        inst_b: MarkdownBlock<Obj, Obj>,
-    ) -> ToMarkdown<Blk> {
-        ToMarkdown::from_obj(block_go(&inst_i, &inst_b))
-    }
-
-    /// `instToMarkdownPartOfMarkdownInlineOfMarkdownBlock`: `toMarkdown part := partMarkdown 0
-    /// part`.
-    #[lean_obj::lean_export("Lean.Doc.instToMarkdownPartOfMarkdownInlineOfMarkdownBlock", erased = [0, 1, 2], red_arg(x3, x4))]
-    pub fn inst_to_markdown_part(
-        inst_i: MarkdownInline<Obj>,
-        inst_b: MarkdownBlock<Obj, Obj>,
-    ) -> ToMarkdown<Part<Obj, Obj, Obj>> {
-        ToMarkdown::from_obj(
-            Closure::from_monadic_fn_with::<MarkdownFamily>(
-                vec![inst_i.into_obj(), inst_b.into_obj()],
-                1,
-                |m, caps, mut args| {
-                    let inst_i = MarkdownInline::<Obj>::cast_ref(&caps[0]);
-                    let inst_b = MarkdownBlock::<Obj, Obj>::cast_ref(&caps[1]);
-                    let part = Part::<Obj, Obj, Obj>::from_obj(args.remove(0));
-                    part_markdown(m, inst_i, inst_b, &Nat::small(0), &part)
-                        .map(|r| r.into_obj())
-                        .map_err(|e| e.into_obj())
-                },
-            )
-            .into_obj(),
-        )
     }
 
     /// The renderer registered for `ty` in `ext` (the current module's, else an imported one's),
@@ -1111,41 +1009,6 @@ pub mod render {
             crate::lean_globals::lean::doc_string::markdown::BUILTIN_BLOCK_MD_RENDERERS.get(),
             ty,
         )
-    }
-
-    /// `builtins.modify (·.insert type r)`.
-    fn add_builtin(builtins: &Obj, ty: Name, r: Obj) {
-        use lean_types::lean_std::data::tree_map::basic::TreeMap;
-        use slean_rt::containers::TreeMapExt as _;
-        lean_obj::monad::LeanRef::<Obj>::new(builtins.clone())
-            .expect("a builtin renderer table")
-            .modify(|t| {
-                TreeMap::<Name, Obj>::from_obj(t)
-                    .insert(slean_rt::containers::name::quick_cmp, ty, r)
-                    .into_obj()
-            });
-    }
-
-    /// `addBuiltinInlineMdRenderer type r`.
-    #[lean_obj::lean_export("Lean.Doc.addBuiltinInlineMdRenderer", io, boxed, types(ret = "()"))]
-    pub fn add_builtin_inline_md_renderer(ty: Name, r: Obj) -> Result<Obj, IoError> {
-        add_builtin(
-            crate::lean_globals::lean::doc_string::markdown::BUILTIN_INLINE_MD_RENDERERS.get(),
-            ty,
-            r,
-        );
-        Ok(Obj::boxed(0))
-    }
-
-    /// `addBuiltinBlockMdRenderer type r`.
-    #[lean_obj::lean_export("Lean.Doc.addBuiltinBlockMdRenderer", io, boxed, types(ret = "()"))]
-    pub fn add_builtin_block_md_renderer(ty: Name, r: Obj) -> Result<Obj, IoError> {
-        add_builtin(
-            crate::lean_globals::lean::doc_string::markdown::BUILTIN_BLOCK_MD_RENDERERS.get(),
-            ty,
-            r,
-        );
-        Ok(Obj::boxed(0))
     }
 
     /// `findSimpleDocString? env declName includeBuiltin options currNamespace openDecls

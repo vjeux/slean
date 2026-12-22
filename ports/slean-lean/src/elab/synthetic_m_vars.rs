@@ -204,7 +204,7 @@ pub(crate) mod typed {
 
     /// `occursCheck mvarId e`.
     pub(super) fn occurs_check(m: &mut TermM<'_>, id: &MVarId, e: &Expr) -> bool {
-        crate::meta::expr_def_eq::occurs_check(m.inner(), id, e)
+        crate::meta::depends_on::occurs_check(m.inner(), id, e)
     }
 
     /// `getDelayedMVarRoot mvarId`: through the delayed assignments' pending metavariables.
@@ -1551,7 +1551,7 @@ pub fn throw_stuck_at_universe_cnstr(m: &mut TermM<'_>) -> TermResult<()> {
         m.inner_mut(),
         first.clone(),
     )?;
-    crate::elab::log::term_throw_error_at::<lean_obj::Obj>(m, first.r#ref(), msg)?;
+    crate::elab::log::throw_error_at::<_, lean_obj::Obj>(m, first.r#ref(), msg)?;
     unreachable!("throwErrorAt returns no value")
 }
 

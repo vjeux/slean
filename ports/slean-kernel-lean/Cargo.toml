@@ -11,7 +11,7 @@ rustc-hash = { workspace = true }
 smallvec = { workspace = true }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../../engines/slean-rt" }
-# The speculative checks (spec 014 FR41): `addDecl`'s kernel check hook and the handles it passes.
+# Lean's objects and their types.
 lean-obj = { path = "../../engines/lean-obj" }
 lean-types = { path = "../lean-types" }
 # slean-kernel on `addDecl` and the kernel queries (spec 014 FR15), its logs (`SLEAN_LOG`).
@@ -20,9 +20,14 @@ slean-kernel = { path = "../../engines/slean-kernel" }
 # The reducer `Checker` Meta's native whnf and isDefEq run on (`nbe_bridge::with_meta_checker`).
 slean-meta-arena = { path = "../slean-meta-arena" }
 slean-term = { path = "../../engines/slean-term" }
+# `exported_env`: an export read by the parallel reader `leanchecker --from-export` uses.
+slean-olean = { path = "../../engines/slean-olean" }
 num-bigint = { workspace = true }
+# spec 043 FR13: the constants a check loads, recorded as reads of the imports' state.
+slean-record = { path = "../../engines/slean-record", features = ["keyed"] }
 
 [dev-dependencies]
+slean-test-env = { path = "../../engines/slean-test-env" }
 libc = { workspace = true }
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
 slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }

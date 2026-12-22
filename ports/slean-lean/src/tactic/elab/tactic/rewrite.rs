@@ -265,17 +265,16 @@ fn native_elab_rewrite(
         arena_elab::restore_macro_scope(t.inner_mut(), scope);
         return Ok(None);
     };
-    let native = crate::meta::whnf_shadow::rewrite_rule(
+    let native = crate::meta::arena::rewrite_rule(
         meta(t),
         lowered.fvar_objs(),
         |st, intern_name, fvars| lowered.build(st, intern_name, fvars),
         lowered.info_enabled(),
-        arena_elab::is_app_kind(&kind),
         &Expr::mvar(mvar_id.clone()),
         e,
         symm,
         config,
-        lowered.aux_full_names(),
+        lowered.scope(),
     )?;
     let Some(rr) = native else {
         arena_elab::restore_macro_scope(t.inner_mut(), scope);
@@ -638,25 +637,6 @@ pub mod exports {
                 .map(drop)
                 .map_err(Exception::from_obj)
         })
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.elabRewrite", boxed)]
-    pub fn elab_rewrite(
-        t: &mut TacticM<'_>,
-        mvar_id: MVarId,
-        e: Expr,
-        stx: Syntax,
-        symm: bool,
-        config: RewriteConfig,
-    ) -> TacticResult<RewriteResult> {
-        crate::tactic::init_ports();
-        super::elab_rewrite(t, &mvar_id, &e, &stx, symm, &config)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.finishElabRewrite", boxed)]
-    pub fn finish_elab_rewrite(m: &mut MetaM<'_>, r: RewriteResult) -> MetaResult<RewriteResult> {
-        crate::tactic::init_ports();
-        super::finish_elab_rewrite(m, r)
     }
 
     #[lean_obj::builtin_tactic(

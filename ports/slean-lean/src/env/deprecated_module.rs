@@ -9,7 +9,6 @@ use lean_types::prelude::*;
 
 /// `formatDeprecatedModuleWarning env idx modName entry`: the entry's message, then the module's
 /// imports other than `Init` as the replacement.
-#[lean_obj::lean_export("Lean.formatDeprecatedModuleWarning", boxed)]
 pub fn format_deprecated_module_warning(
     env: &LeanEnvironment,
     idx: &Nat,
@@ -55,7 +54,6 @@ pub fn format_deprecated_module_warning(
 
 /// `Environment.getDeprecatedModuleByIdx? env idx`: the deprecation entry module `idx` exported
 /// (`deprecatedModuleExt.getStateByIdx? env idx |>.join`).
-#[lean_obj::lean_export("Lean.Environment.getDeprecatedModuleByIdx?", boxed)]
 pub fn get_deprecated_module_by_idx_q(
     env: &LeanEnvironment,
     idx: &Nat,

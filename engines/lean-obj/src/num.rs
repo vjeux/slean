@@ -10,6 +10,7 @@ pub use crate::containers::Nat;
 
 macro_rules! binop {
     ($ty:ident: $($name:ident => $f:ident),* $(,)?) => {$(
+        #[inline]
         pub fn $name(&self, other: &$ty) -> $ty {
             // SAFETY: the runtime function borrows both numbers and returns an owned one.
             $ty::from_obj(unsafe { Obj::from_raw($f(self.as_obj().as_raw(), other.as_obj().as_raw())) })
@@ -18,12 +19,14 @@ macro_rules! binop {
 }
 
 impl Nat {
+    #[inline]
     pub fn from_u64(n: u64) -> Nat {
         // SAFETY: returns an owned number (boxed when small).
         Nat::from_obj(unsafe { Obj::from_raw(lean_uint64_to_nat(n)) })
     }
 
     /// The value when it fits a `u64`.
+    #[inline]
     pub fn to_u64(&self) -> Option<u64> {
         if let Some(n) = self.as_obj().unbox() {
             return Some(n as u64);
@@ -34,12 +37,21 @@ impl Nat {
         })
     }
 
+    /// The number, or the largest `usize` for one that does not fit: a limit no count of Rust's reaches.
+    #[inline]
+    pub fn saturating_usize(&self) -> usize {
+        let n = self.to_u64().and_then(|n| usize::try_from(n).ok());
+        n.unwrap_or(usize::MAX)
+    }
+
     binop!(Nat: add => lean_nat_add, sub => lean_nat_sub, mul => lean_nat_mul, div => lean_nat_div, modulo => lean_nat_mod, gcd => lean_nat_gcd, land => lean_nat_land, lor => lean_nat_lor, lxor => lean_nat_lxor, shiftl => lean_nat_shiftl, shiftr => lean_nat_shiftr, pow => lean_nat_pow);
 
+    #[inline]
     pub fn is_zero(&self) -> bool {
         self.as_obj().unbox() == Some(0)
     }
 
+    #[inline]
     pub fn to_int(&self) -> Int {
         // SAFETY: lean_nat_to_int consumes its argument (`lean_obj_arg`; a big number comes back
         // as the same object), so it gets an owned reference of its own; returns an owned integer.
@@ -100,17 +112,20 @@ impl Value for Int {
 }
 
 impl Int {
+    #[inline]
     pub fn from_i64(n: i64) -> Int {
         // SAFETY: returns an owned integer (boxed when small).
         Int::from_obj(unsafe { Obj::from_raw(lean_int64_to_int(n)) })
     }
 
+    #[inline]
     pub fn of_nat(n: &Nat) -> Int {
         n.to_int()
     }
 
     /// The value of a small (boxed) integer, `None` for a big one. It calls no arithmetic, so the
     /// runtime's big-integer entries (slean-rt-std) can use it.
+    #[inline]
     pub fn to_small(&self) -> Option<i64> {
         self.obj.is_scalar().then(|| {
             // SAFETY: a small integer, read from its boxed form.
@@ -137,6 +152,7 @@ impl Int {
         i64::try_from(v).ok()
     }
 
+    #[inline]
     pub fn neg(&self) -> Int {
         // SAFETY: borrows the integer, returns an owned one.
         Int::from_obj(unsafe { Obj::from_raw(lean_int_neg(self.obj.as_raw())) })
@@ -145,12 +161,14 @@ impl Int {
     binop!(Int: add => lean_int_add, sub => lean_int_sub, mul => lean_int_mul, div => lean_int_div, modulo => lean_int_mod, ediv => lean_int_ediv, emod => lean_int_emod);
 
     /// `Int.natAbs`.
+    #[inline]
     pub fn nat_abs(&self) -> Nat {
         // SAFETY: borrows the integer, returns an owned natural number.
         Nat::from_obj(unsafe { Obj::from_raw(lean_nat_abs(self.obj.as_raw())) })
     }
 
     /// `Int.toNat` (0 for negative integers).
+    #[inline]
     pub fn to_nat(&self) -> Nat {
         if self.cmp(&Int::from_i64(0)) == Ordering::Less {
             return Nat::small(0);
@@ -162,6 +180,7 @@ impl Int {
     }
 
     /// `Int.gcd` (a natural number).
+    #[inline]
     pub fn gcd(&self, other: &Int) -> Nat {
         self.nat_abs().gcd(&other.nat_abs())
     }
@@ -228,10 +247,10 @@ impl std::fmt::Display for Nat {
         let mut limbs = Vec::new();
         let mut n = self.clone();
         while n.to_u64().is_none() {
-            limbs.push(n.modulo(&base).to_u64().unwrap_or_default());
+            limbs.push(n.modulo(&base).to_u64().expect("below 10^18"));
             n = n.div(&base);
         }
-        write!(f, "{}", n.to_u64().unwrap_or_default())?;
+        write!(f, "{}", n.to_u64().expect("below 2^64 (the loop's test)"))?;
         for l in limbs.iter().rev() {
             write!(f, "{l:018}")?;
         }
@@ -312,6 +331,7 @@ fn alloc_mpz(neg: bool, mag: &[u64]) -> Obj {
     // struct's, as Lean's GMP-backed objects report), and size `±n` (the sign in the size).
     unsafe {
         let o = if sz <= LEAN_MAX_SMALL_OBJECT_SIZE {
+            // fits: a small object's size
             lean_alloc_small_object(sz as u32)
         } else {
             slean_rt::alloc::lean_inc_heartbeat();

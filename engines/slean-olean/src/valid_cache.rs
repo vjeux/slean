@@ -27,11 +27,11 @@
 
 use crate::archive::FileId;
 use rustc_hash::FxHashMap;
+use slean_base::sync::{Mutex, OnceLock};
 use std::io::Write;
 #[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
 
 fn private_mode(opts: &mut std::fs::OpenOptions) -> &mut std::fs::OpenOptions {
     #[cfg(unix)]

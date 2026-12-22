@@ -181,7 +181,7 @@ fn find_common(a: &[Name], b: &[Name]) -> Name {
     }
 }
 
-fn components(n: &Name) -> Vec<Name> {
+pub(crate) fn components(n: &Name) -> Vec<Name> {
     crate::data::data::name::components(n.clone())
         .iter()
         .cloned()
@@ -557,7 +557,7 @@ fn elab_axiom_main(
         lean_types::init::prelude::ExceptView::Error { a0 } => {
             use lean_types::init::data::format::basic::{Format, FormatApi};
             let msg = crate::data::vocab::message::message_of_format(Format::text(a0.clone()));
-            crate::elab::log::term_throw_error_at::<lean_obj::Obj>(m, &ax.stx, msg)?;
+            crate::elab::log::throw_error_at::<_, lean_obj::Obj>(m, &ax.stx, msg)?;
             return Ok(());
         }
         lean_types::init::prelude::ExceptView::Ok { a0 } => a0.clone(),
@@ -609,7 +609,7 @@ fn elab_axiom_main(
         move |m, _args| {
             let (decl_id, dn) = (decl_id.get(), dn.get());
             (|| -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
-                let c = crate::elab::log::term_mk_const_with_level_params(m, &dn)?;
+                let c = crate::core::rt::monad_env::mk_const_with_level_params(m, &dn)?;
                 crate::elab::term::term_elab_m::add_term_info_prime(
                     m,
                     decl_id.clone(),
@@ -682,7 +682,7 @@ pub fn elab_mutual(
                     let msg = crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
                         "invalid mutual block: either all elements of the block must be inductive/structure declarations, or they must all be definitions/theorems/abbrevs",
                     ));
-                    crate::elab::log::throw_error::<lean_obj::Obj>(m, msg)
+                    crate::elab::log::throw_error::<_, lean_obj::Obj>(m, msg)
                 }
             })()
             .map_err(|e| e.into_obj())
@@ -1205,13 +1205,12 @@ fn elab_declaration_body(
             crate::elab_decl::mutual_inductive::elab_inductive(m, modifiers.clone(), decl.clone())
                 .map(drop)
         } else {
-            crate::elab::command::throw_error_spec(
+            crate::core::rt::monad_env::throw_error(
                 m,
                 crate::data::vocab::message_format::string_to_message_data_port(
                     lean_obj::LString::new("unexpected declaration"),
                 ),
             )
-            .map(drop)
         };
         r.map(|_| lean_obj::Obj::boxed(0)).map_err(|e| e.into_obj())
     });
@@ -1330,7 +1329,7 @@ fn elab_attr_ident(
             {
                 lean_types::List::from_vec(vec![name])
             } else {
-                return crate::elab::term_ops::throw_unknown_constant_at(t, ident.clone(), name);
+                return crate::core::rt::monad_env::throw_unknown_constant_at(t, ident, name);
             }
         }
         Err(ex) => return Err(ex),
@@ -1677,7 +1676,7 @@ fn invalid_init_modifiers<T>(
     let msg = crate::data::vocab::message_format::string_to_message_data_port(
         lean_obj::LString::new("invalid initialization command, unexpected modifiers"),
     );
-    crate::elab::syntax::throw_error_at_cmd(m, decl_modifiers, msg)
+    crate::elab::log::throw_error_at(m, decl_modifiers, msg)
 }
 
 /// `initialize id : type ← doSeq`.

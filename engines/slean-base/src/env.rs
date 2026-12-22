@@ -1,6 +1,6 @@
 //! spec 007 FR3–FR8: the environment variables slean reads, all of them listed here.
 //!
-//! A user sets one of [`USER_VARS`]: seven knobs, and four lists that hold everything else:
+//! A user sets one of [`USER_VARS`]: six knobs, and four lists that hold everything else:
 //!
 //! - `SLEAN_LOG=<area>[=<file>][,…]` ([`log`]): diagnostics of an area ([`LOG_AREAS`]), on
 //!   stderr or appended to a file; `all` is every area.
@@ -35,15 +35,11 @@ const fn e(name: &'static str, doc: &'static str) -> Entry {
 pub const USER_VARS: &[Entry] = &[
     e(
         "SLEAN_PROOF_CACHE",
-        "The proof-term cache of batch elaboration: `0` keeps none, a directory moves it.",
+        "The proof-term cache of batch elaboration, off unless asked for: `1` keeps it in slean's cache directory, a directory keeps it there.",
     ),
     e(
         "SLEAN_CDN",
         "Prebuilt dependencies from slean's CDN: a channel, or `0` for none.",
-    ),
-    e(
-        "SLEAN_LAKE_SHARE",
-        "Lake's sharing of the modules it builds with a package's other checkouts (spec 031 FR105): `0` saves and restores none.",
     ),
     e(
         "SLEAN_PACK",
@@ -52,6 +48,10 @@ pub const USER_VARS: &[Entry] = &[
     e(
         "SLEAN_JIT",
         "`0`: interpreted code is never compiled to native code just in time.",
+    ),
+    e(
+        "SLEAN_AOT",
+        "`1`: Lake compiles a workspace's packages ahead of time, in the background, and the Lean code that runs there uses that library; unset, neither (spec 015 FR4).",
     ),
     e(
         "SLEAN_REPL_SERVER",
@@ -78,16 +78,20 @@ pub const USER_VARS: &[Entry] = &[
 /// spec 007 FR7: what slean passes to its own processes and tests (not knobs).
 pub const INTERNAL_VARS: &[Entry] = &[
     e(
-        "SLEAN_INTERNAL_INCR_PUBLISH",
-        "`<file>:<slot>`: set by Lake on its background `--incr-save` (spec 043 FR8): once the snapshot is saved, `lean` writes `<slot>` to `<file>` (through a renamed temporary file), naming it the module's current snapshot.",
-    ),
-    e(
         "SLEAN_INTERNAL_SESSION_SERVER",
         "The session server's socket, which the language server gives the workers it spawns: such a `lean --worker` runs as a session of the server (spec 044 FR23).",
     ),
     e(
-        "SLEAN_INTERNAL_OBSERVE",
-        "The workspace's directory, which Lake gives a module's `lean` for the run to record what it observes of it and leave the record under the workspace's build directory (spec 031 FR105).",
+        "SLEAN_INTERNAL_RUNS",
+        "`<process>:<descriptor>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there (spec 044 FR41).",
+    ),
+    e(
+        "SLEAN_INTERNAL_IMPORT_READS",
+        "Set, a module's `lean` leaves in the module's cache directory what it read of its imports' state and the digest of what its importers can read of it (spec 043 FR13).",
+    ),
+    e(
+        "SLEAN_INTERNAL_C_IN_SLEAN",
+        "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).",
     ),
     e(
         "SLEAN_INTERNAL_NO_SESSION_SERVER",
@@ -106,8 +110,12 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "Marks the child process of slean-compiler-ir's LLVM natives test.",
     ),
     e(
-        "SLEAN_INTERNAL_PANIC_EXPORT_CHILD",
-        "Marks the child process of slean-panic's test of a panic in an export (spec 003 FR9).",
+        "SLEAN_INTERNAL_TEST_ALONE",
+        "Marks the process of its own in which a test of slean-base runs that is about what a process shares: the panic hook, the waiting threads (spec 003 FR9, spec 044 FR38).",
+    ),
+    e(
+        "SLEAN_INTERNAL_NATIVE_OBJECT_CHILD",
+        "Marks the child process of slean-ir's test of the symbols of an opened object (spec 015 FR65).",
     ),
     e(
         "SLEAN_INTERNAL_MEMCHECK_CHILD",
@@ -134,6 +142,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
 pub const LOG_AREAS: &[Entry] = &[
     e(
+        "deferred-entries",
+        "Each time a pack-held module's deferred entries of an extension (spec 017 FR59) are built whole, not one entry alone: how many, and their row of the pack.",
+    ),
+    e(
         "incr",
         "A run with `--incr-load`: the edit's commands, whether the commands after them were spliced from the snapshot or why not, and how each extension the edited commands changed was written in either run (spec 043 FR1).",
     ),
@@ -154,12 +166,24 @@ pub const LOG_AREAS: &[Entry] = &[
         "When an import finishes: the resident memory by kind of mapping (module regions, stores, code, heap) and the heap bytes the environment reaches, by constant map, extension state and header; when a module's elaboration finishes (before its files are written): the heap its results reach (the environment, info trees, messages, traces, the rest of the snapshot tree) and the heap they do not.",
     ),
     e(
+        "heap-survivors",
+        "With each census of the object allocator's heaps (`import-census`'s): for each other thread's heap whose live blocks are under a quarter of its resident memory, its live blocks by object kind and block size, and the first of its strings (spec 010 FR34).",
+    ),
+    e(
+        "ir-dump",
+        "Each function slean-ir compiles, on one line: its final IR, the annotations its lowering follows and its callees' signatures, for the ownership checker (spec 048 FR1); then a line with what slean's own checker says of it (FR4).",
+    ),
+    e(
+        "ir-damage",
+        "Each function of an executable that writes new objects into cells it frees, before and after, and copies of it damaged on purpose, with what slean's checks say of each, for the proved ones to say the same (spec 048 FR4).",
+    ),
+    e(
         "jit",
         "Each batch slean-ir compiles just in time: its name, time, size and functions, or why it failed.",
     ),
     e(
         "interp-env",
-        "When compiled code's call back or a stub closure finds no environment holding the declaration it runs and raises `unknown declaration` (spec 044 FR33): the site, the declaration, the bound session, the thread's active interpreter's and the session's recorded environment (whether each holds it), and how many recorded and registered environments there were and how many held it.",
+        "When compiled code's call back or a stub closure finds no environment holding the declaration it runs and raises `unknown declaration` (spec 044 FR33): the site, the declaration, the bound session, the thread's active interpreter's and the session's recorded environment (whether each holds it), and how many recorded, stub-closure and registered environments there were and how many held it.",
     ),
     e(
         "aot",
@@ -258,10 +282,6 @@ pub const LOG_AREAS: &[Entry] = &[
         "A line for every declaration slean-kernel decides (its verdict, times and what it loaded), and the census of what it could not decide as Lean does (spec 014 FR15).",
     ),
     e(
-        "par-kernel",
-        "Each kernel check's speculative check (spec 014 FR41): used, or why not.",
-    ),
-    e(
         "env-loader",
         "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `extend <base modules> <modules> memory` (a kept import of its first modules, extended), or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend.",
     ),
@@ -270,8 +290,8 @@ pub const LOG_AREAS: &[Entry] = &[
         "How `lean --lake-worker` took each request (spec 031 FR66): `run <module file>` in place, `restart <module file> <module>` (its imports lack that module, whose initializers an earlier run ran: spec 011 FR32's covering rule; `?` when its imports are unknown), or `decline <module file> <why>`.",
     ),
     e(
-        "lake-share",
-        "Why `lake build` saves each module it built in Lake's artifact cache for the package's other checkouts, or keeps it (spec 031 FR105): `share <source>` or `keep <source> (<why>)`; and in a lake worker's runs, what each observed of the workspace: `currentDir`, `<variable or realPath> <value>`, `read <file>`, `spawn <command>`. A run's own standard error is its module's, so send this area to a file (`SLEAN_LOG=lake-share=<file>`).",
+        "own-process",
+        "Each module `lake build` runs in a `lean` of its own instead of its own process, and what for (spec 044 FR48): `<module file>: <what>`. A build of modules that load nothing and ask nothing of their process logs no line.",
     ),
     e(
         "region-stats",
@@ -284,6 +304,10 @@ pub const OFF_FEATURES: &[Entry] = &[];
 
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.
 pub const TUNE_KEYS: &[Entry] = &[
+    e(
+        "reuse-cells",
+        "`1`: in an executable, a function writes a new object into a cell it has just emptied (spec 048 FR5). Unset (the default) while every cycle compares its checks with the proved ones; the change that turns it on removes this key.",
+    ),
     e(
         "omega-fresh-big-literals",
         "`1`: an omega proof holding a natural number literal past the boxed range is built afresh at each use, as Lean's omega builds it, so that a module's `.olean` holds Lean's copies of its big numbers and is byte-identical to Lean's (spec 017 FR1: the core library built from source keeps the release's bytes); unset (the default): such proofs are shared like any other (spec 001 DEC-8: an equivalent file, much faster on omega proofs over big numbers).",
@@ -311,10 +335,6 @@ pub const TUNE_KEYS: &[Entry] = &[
     e(
         "session-base-min-modules",
         "The fewest modules an import needs to be kept as such a base (default 500; spec 044 FR17).",
-    ),
-    e(
-        "incr-max-bytes",
-        "The size the elaboration snapshots' directory (`incr/`, the workspace modules' snapshots Lake keeps) is kept under (default: its share of the caches' budget, 2 GiB of 25; spec 043 FR8).",
     ),
     e(
         "memcheck-quarantine-mib",
@@ -353,28 +373,16 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The worker size in MiB from which `SLEAN_LOG=nbe-heavy` reports a declaration (default 256).",
     ),
     e(
-        "nbe-region-min",
-        "The values a fast-kernel region must have made to be rolled back when it ends (spec 014 FR30; default 8).",
-    ),
-    e(
-        "nbe-region-from",
-        "The values a fast-kernel session holds before the weak head normal forms of closed values are regions, rolled back when they end (spec 014 FR30; by default none; 0: every one, as the tests that check rollbacks run).",
-    ),
-    e(
         "nbe-heavy-budget-mib",
         "The MiB a fast-kernel run's heavy workers (128 MiB or more each) hold together before the next one's declaration is deferred (spec 014 FR28; default three quarters of the memory available to the process when the run starts).",
     ),
     e(
-        "kcheck-cold-proofs",
-        "`on`: `slean-kcheck` runs as with `--cold-proofs` (spec 014 FR26): the term store leaves out the expressions only theorems' values use, decoded for the checks that need them.",
-    ),
-    e(
         "check-order",
-        "`file`: `slean check` checks declarations in file order rather than by dependencies.",
+        "`file`: an export's check (`leanchecker --from-export`, slean-kcheck) checks declarations in file order rather than by dependencies.",
     ),
     e(
         "check-show",
-        "The failures `slean check --olean` lists (default 50).",
+        "The failures `slean-kcheck --olean` lists (default 50).",
     ),
     e(
         "lake-worker-rss-mib",
@@ -426,7 +434,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "cache-max-gb",
-        "The caches' total budget in GiB (default 11.25), shared as slean-config's lru::SHARES say (spec 007 FR9).",
+        "The caches' total budget in GiB (default 9.25), shared as slean-config's lru::SHARES say (spec 007 FR9).",
     ),
     e(
         "cdn-max-bytes",
@@ -441,10 +449,6 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The module summaries' cache budget (default: its share, 0.25 GiB; spec 007 FR9).",
     ),
     e(
-        "par-kernel-workers",
-        "The most threads that run speculative kernel checks (spec 014 FR41; default: half the CPUs, at most 8; 0: none).",
-    ),
-    e(
         "region-archives",
         "`build`: builds archive their directories' regions even where copies share no blocks (spec 017 FR49).",
     ),
@@ -457,14 +461,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "`lake` loads its workspace both natively (spec 031 FR113) and with Lake's own load, returns Lake's, and prints one line on standard error: `slean lake-catalog-check: matched: <n> packages, <m> modules`, `differs: …` (the first line of the two catalogs that differs, or the two logs) or `fell back (<kind>): <why>` (spec 031 FR114).",
     ),
     e(
-        "whnf-core-shadow",
-        "Step 3 Phase 3.1.a: each outermost `whnfCore` of a term without metavariables is redone on the reference checker's reductions under Meta's context and compared, the real result returned (spec 027 FR15); counts and times on standard error.",
-    ),
-    e(
-        "whnf-shadow-samples",
-        "The `whnfCore` and `whnf` shadows' reports add a few differing terms per head (spec 027 FR15).",
-    ),
-    e(
         "defeq-native-stats",
         "Counts and times of the native `isDefEq`'s answers on standard error (spec 027 FR20).",
     ),
@@ -473,20 +469,12 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "Counts and times of the native type class resolution's answers on standard error (spec 023 FR83).",
     ),
     e(
-        "simp-shadow",
-        "Step 4a: Meta answers each outermost `Simp.main` call the native simp engine would, and the engine's answer is compared with it; counts, times and differing calls on standard error (spec 027 FR27).",
-    ),
-    e(
-        "simp-shadow-calls",
-        "The `simp-shadow` report names each call with its outcome (spec 027 FR27).",
+        "drop-native-caches",
+        "Every native question starts on a fresh overlay, its kept caches dropped, as after another thread's kernel check thawed the store: the test of spec 027 FR43.",
     ),
     e(
         "simp-native-stats",
         "Counts of the native simp engine's answers, declines and their reasons on standard error (spec 027 FR27).",
-    ),
-    e(
-        "whnf-shadow",
-        "Step 3 Phase 3.1.a: each outermost `whnf` of a term without metavariables is redone on the reference checker's reductions under Meta's context and compared, the real result returned (spec 027 FR15); counts and times on standard error.",
     ),
     e(
         "omega-check",
@@ -507,6 +495,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "decl",
         "The fast kernel prints each declaration's type and value.",
+    ),
+    e(
+        "recheck",
+        "Each declaration the kernel decides on `addDecl` (its caches and its stores in play) is checked again on a store, buffers and session of its own, closed values off, and a different verdict panics (spec 014 FR81).",
     ),
     e(
         "unfold",
@@ -730,6 +722,12 @@ pub fn retain_items(value: &std::ffi::OsStr, keep: impl Fn(&str) -> bool) -> Opt
     (!kept.is_empty()).then(|| kept.join(","))
 }
 
+/// spec 015 FR4, DEC-6: whether Lake builds a workspace's ahead-of-time library and anything loads
+/// it: only when asked for, with `SLEAN_AOT=1`.
+pub fn aot_asked_for() -> bool {
+    std::env::var_os("SLEAN_AOT").is_some_and(|v| v == "1")
+}
+
 /// spec 007 FR6: whether `SLEAN_DEBUG` sets `flag` (one of [`DEBUG_FLAGS`]).
 pub fn debug(flag: &str) -> bool {
     debug_assert!(
@@ -871,7 +869,6 @@ pub const RETIRED: &[&str] = &[
     "SLEAN_PAR_KERNEL",
     "SLEAN_PAR_KERNEL_LOG",
     "SLEAN_SPEC_FREEZE",
-    "SLEAN_AOT",
     "SLEAN_AOT_CHARGE",
     "SLEAN_AOT_LOG",
     "SLEAN_AOT_VERBOSE",

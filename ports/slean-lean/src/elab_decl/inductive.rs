@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Elab/Inductive.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.33.1's `src/Lean/Elab/Inductive.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): the `inductive` command's helpers on the safe API (inductive families, binder names,
 //! constructor argument reordering).
 //! The `@[builtin_inductive_elab]` descriptors are built here (spec 002 FR16) from `import!` paps
@@ -220,11 +220,12 @@ fn elab_ctor(
 ) -> R<lean_types::lean::declaration::Constructor> {
     use lean_types::ProdApi;
     use lean_types::lean::elab::mutual_inductive::CtorViewApi;
-    let p = crate::elab_decl::mutual_inductive::elab_param_info_updates_obj(
+    let p = crate::elab_decl::mutual_inductive::elab_param_info_updates(
         m,
-        params.clone(),
-        args(ctor_view.binders()),
+        params,
+        &args(ctor_view.binders()),
         &|_, _| Ok(true),
+        |m, r, msg| throw_error_at(m, r, msg),
     )?;
     let (binders, overrides) = (p.fst().clone(), p.snd().clone());
     let (cv, ps, fvs, fv) = (
@@ -647,7 +648,7 @@ fn inductive_ctor_view(
     let ctor_name = slean_init::core_data::init::prelude::name_append(decl_name.clone(), ctor_name);
     let cm = ctor_modifiers.clone();
     let ctor_name = term::with_ref(m, &arg(&ctor, 3), move |m| {
-        crate::elab::decl_checks::apply_visibility(m.inner_mut(), &cm, ctor_name)
+        crate::elab::decl_checks::apply_visibility(m, &cm, ctor_name)
     })?;
     let p = crate::elab::decl_util::expand_opt_decl_sig(&arg(&ctor, 4));
     let (binders, type_q) = (p.fst().clone(), p.snd().clone());

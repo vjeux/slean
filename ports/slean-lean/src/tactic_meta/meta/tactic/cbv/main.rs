@@ -57,16 +57,14 @@ fn rfl() -> SResult {
 }
 
 /// `cbv.maxSteps.get (← getOptions)`.
-fn max_steps(m: &MetaM<'_>) -> usize {
-    use lean_types::lean::data::options::OptionApi;
+fn max_steps(m: &MetaM<'_>) -> Nat {
     let opt = crate::lean_globals::lean::meta::tactic::cbv::main::MAX_STEPS.get();
-    let default = opt.def_value().to_small().unwrap_or(usize::MAX);
-    crate::core::rt::options::get_nat(m.options(), opt.name(), default)
+    crate::core::rt::options::nat_of(m.options(), opt)
 }
 
 /// `{ maxSteps := n }` for `Sym.Simp.Config` (`maxDischargeDepth := 2`).
-fn simp_config(max_steps: usize) -> SimpConfig {
-    SimpConfig::mk(Nat::small(max_steps), Nat::small(2))
+fn simp_config(max_steps: Nat) -> SimpConfig {
+    SimpConfig::mk(max_steps, Nat::small(2))
 }
 
 /// `Sym.SymM.run x`, `x` a Rust function in `SymM`.
@@ -923,7 +921,7 @@ pub fn cbv_decide_goal(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<()> {
                 let g = crate::sym::util::preprocess_mvar(s, g.clone())?;
                 let ty = crate::tactic::meta::tactic::util::get_type(s.inner_mut(), &g)?;
                 let Some((_, lhs, _)) = crate::tactic::calls::eq_q(&ty) else {
-                    return crate::tactic_meta::helpers::throw_error_meta(
+                    return crate::core::rt::monad_env::throw_error(
                         s.inner_mut(),
                         m!(
                             "`decide_cbv`: expected goal of the form `decide _ = true`, got: ",
@@ -955,12 +953,12 @@ pub fn cbv_decide_goal(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<()> {
                     }
                     Ok(Obj::boxed(0))
                 } else if crate::sym::sym_m::is_bool_false_expr(s, &e2)? {
-                    crate::tactic_meta::helpers::throw_error_meta(
+                    crate::core::rt::monad_env::throw_error(
                         s.inner_mut(),
                         m!("`decide_cbv` failed: the proposition evaluates to `false`"),
                     )
                 } else {
-                    crate::tactic_meta::helpers::throw_error_meta(
+                    crate::core::rt::monad_env::throw_error(
                         s.inner_mut(),
                         m!(
                             "`decide_cbv` failed: could not reduce the expression to a boolean value; got stuck at: ",
@@ -1047,48 +1045,6 @@ pub mod exports {
         cbv_pre_step
     );
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.cbvPre",
-        boxed
-    )]
-    pub fn cbv_pre(d: &mut SimpM<'_>, simprocs: &CbvSimprocs, e: Expr) -> Res<SResult> {
-        crate::tactic_meta::init_ports();
-        super::cbv_pre(d, simprocs, &e)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.cbvPost",
-        boxed
-    )]
-    pub fn cbv_post(d: &mut SimpM<'_>, simprocs: &CbvSimprocs, e: Expr) -> Res<SResult> {
-        crate::tactic_meta::init_ports();
-        super::cbv_post(d, simprocs, &e)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.mkCbvMethods"
-    )]
-    pub fn mk_cbv_methods(simprocs: CbvSimprocs) -> Methods {
-        crate::tactic_meta::init_ports();
-        super::mk_cbv_methods(&simprocs)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.cbvCore",
-        boxed
-    )]
-    pub fn cbv_core(s: &mut SymM<'_>, e: Expr, config: SimpConfig) -> Res<SResult> {
-        crate::tactic_meta::init_ports();
-        super::cbv_core(s, &e, config)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbvEntry", boxed)]
-    pub fn cbv_entry(m: &mut MetaM<'_>, e: Expr) -> MetaResult<SResult> {
-        crate::tactic_meta::init_ports();
-        super::cbv_entry(m, &e)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbvGoalCore", boxed)]
     pub fn cbv_goal_core(
         s: &mut SymM<'_>,
         mvar_id: MVarId,
@@ -1100,7 +1056,6 @@ pub mod exports {
         super::cbv_goal_core(s, &mvar_id, simplify_target, &ids).map(LOption::from_option)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbvGoal", boxed)]
     pub fn cbv_goal(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1112,7 +1067,6 @@ pub mod exports {
         super::cbv_goal(m, &mvar_id, simplify_target, &ids).map(LOption::from_option)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbvDecideGoal", boxed, types(ret = "()"))]
     pub fn cbv_decide_goal(m: &mut MetaM<'_>, goal: MVarId) -> MetaResult<Obj> {
         crate::tactic_meta::init_ports();
         super::cbv_decide_goal(m, &goal).map(|()| Obj::boxed(0))

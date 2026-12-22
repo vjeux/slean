@@ -1,4 +1,4 @@
-//! Ports of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Model.lean` and
+//! Ports of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Model.lean` and
 //! `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/MBTC.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0), in part: the values cutsat assigns to terms (`getAssignment?` and its
 //! helpers, `getCutsatAssignment?` reading the solver state from the goal, the `ToInt` terms'

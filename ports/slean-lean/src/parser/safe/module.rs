@@ -273,11 +273,6 @@ pub fn parse_command(
     })
 }
 
-/// The kind name of a module node, for callers outside.
-pub fn module_kind() -> Name {
-    b::name(&["Lean", "Parser", "Module", "module"])
-}
-
 /// `mkError ref msg` of `parseHeader`: an error spanning `ref`.
 fn header_error(
     c: &InputContext,
@@ -420,7 +415,6 @@ pub fn parse_header(
 /// `testParseModuleAux env inputCtx s msgs stxs` (src/Lean/Parser/Module.lean): the commands up to
 /// and including the terminal one, under `{ env, options := {} }`; with unreported messages at
 /// the end, each printed and `failed to parse file` thrown.
-#[lean_obj::lean_export("Lean.Parser.testParseModuleAux", io, boxed)]
 pub fn test_parse_module_aux(
     env: lean_types::lean::environment::LeanEnvironment,
     c: InputContext,

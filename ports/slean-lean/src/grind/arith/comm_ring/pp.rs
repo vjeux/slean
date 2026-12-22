@@ -11,7 +11,6 @@ use super::arith_insts::{RingOps, no_instance};
 use crate::grind::handles::Res;
 use crate::m;
 use lean_obj::{LArray, Value};
-use lean_types::init::grind::config::{Config, ConfigApi};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::exception::{Exception, ExceptionApi};
@@ -30,7 +29,6 @@ crate::name! {
     BASIS = "basis",
     DISEQS = "diseqs",
     RING = "ring",
-    LIMIT = "limit",
     TRACE_ELEM = "_",
 }
 
@@ -130,7 +128,6 @@ fn get_state_core(m: &mut MetaM<'_>, goal: &Goal) -> Res<State> {
 }
 
 /// `pp? goal`: the ring solver state of `goal`, one node per ring with something to show.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.pp?", boxed)]
 pub fn pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<lean_types::Option<MessageData>> {
     let mut msgs = Vec::new();
     let s = get_state_core(m, goal)?;
@@ -150,52 +147,6 @@ pub fn pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<lean_types::Option<MessageDat
             LArray::from_vec(msgs),
         )),
     })
-}
-
-/// `addThresholdMessage goal c msgs`: the note that the ring step limit was reached.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.addThresholdMessage", io, boxed)]
-pub fn add_threshold_message(
-    goal: &Goal,
-    c: Config,
-    msgs: LArray<MessageData>,
-) -> Result<LArray<MessageData>, lean_types::init::system::io_error::Error> {
-    let ext = crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
-        .get()
-        .clone();
-    let s: State = ::lean_obj::retype(
-        crate::grind::solver_ext::entry_solver_extension_get_state_core(
-            ::lean_obj::retype_ref(&ext),
-            goal,
-        )?,
-    );
-    if s.steps() >= c.ring_steps() {
-        let msg = m!(
-            "maximum number of ring steps has been reached, threshold: `(ringSteps := ",
-            crate::core::rt::message::of_text(&c.ring_steps().to_string()),
-            ")`"
-        );
-        Ok(msgs.push(MessageData::trace(
-            trace_data(LIMIT.get()),
-            msg,
-            LArray::new(),
-        )))
-    } else {
-        Ok(msgs)
-    }
-}
-
-/// The export of `push`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.push"
-)]
-pub fn entry_push(
-    msgs: LArray<MessageData>,
-    msg: lean_types::Option<MessageData>,
-) -> LArray<MessageData> {
-    match msg.get().cloned() {
-        Some(m) => msgs.push(m),
-        None => msgs,
-    }
 }
 
 /// `toTraceElem e cls` (`Lean/Message.lean`): `.trace { cls } (toMessageData e) #[]`.

@@ -1,5 +1,5 @@
 //! Port of `isWfParam?`, `mkWfParam`, `anyLetValueIsWfParam`, `numLetsWithValueNotIsWfParam`
-//! and `processParamLet` from Lean v4.34.1's `src/Lean/Elab/PreDefinition/WF/Preprocess.lean`
+//! and `processParamLet` from Lean v4.33.1's `src/Lean/Elab/PreDefinition/WF/Preprocess.lean`
 //! (Copyright (c) 2025 Lean FRO, LLC, Apache 2.0): the `wfParam` markers of well-founded
 //! preprocessing, and `preprocess`. The simprocs' registrations and `nonPropHaveToLet` stay
 //! compiled.

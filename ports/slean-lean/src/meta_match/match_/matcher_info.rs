@@ -10,8 +10,8 @@ use lean_types::lean::data::s_map::SMap;
 use lean_types::lean::environment::LeanEnvironment as Environment;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::r#match::matcher_info::{
-    AltParamInfoApi, DiscrInfo, DiscrInfoApi, Entry, EntryApi, MatcherInfo, MatcherInfoApi,
-    Overlaps, OverlapsApi, State, StateApi,
+    AltParamInfo, AltParamInfoApi, DiscrInfo, DiscrInfoApi, Entry, EntryApi, MatcherInfo,
+    MatcherInfoApi, Overlaps, OverlapsApi, State, StateApi,
 };
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
@@ -59,6 +59,10 @@ pub fn overlaps_empty() -> Overlaps {
 }
 
 // ----- MatcherInfo -----
+//
+// Nothing keeps the numbers of a `MatcherInfo` small: a program may make one of any numbers. The
+// compiled entries ([`exports`]) compute with them as they are; the functions here give a count or a
+// position among a term's arguments, past them all when the number is ([`small`]).
 
 /// `info.numAlts`.
 pub fn num_alts(info: &MatcherInfo) -> usize {
@@ -67,17 +71,17 @@ pub fn num_alts(info: &MatcherInfo) -> usize {
 
 /// `info.arity`.
 pub fn arity(info: &MatcherInfo) -> usize {
-    small(info.num_params()) + 1 + small(info.num_discrs()) + num_alts(info)
+    small(&exports::arity(info))
 }
 
 /// `info.getFirstDiscrPos`.
 pub fn get_first_discr_pos(info: &MatcherInfo) -> usize {
-    small(info.num_params()) + 1
+    small(&exports::get_first_discr_pos(info))
 }
 
 /// `info.getFirstAltPos`.
 pub fn get_first_alt_pos(info: &MatcherInfo) -> usize {
-    small(info.num_params()) + 1 + small(info.num_discrs())
+    small(&exports::get_first_alt_pos(info))
 }
 
 /// `info.getMotivePos`.
@@ -100,15 +104,9 @@ pub fn get_num_discr_eqs(info: &MatcherInfo) -> usize {
 
 /// `info.altNumParams`.
 pub fn alt_num_params(info: &MatcherInfo) -> Vec<usize> {
-    let eqs = get_num_discr_eqs(info);
-    info.alt_infos()
+    exports::alt_num_params(info.clone())
         .iter()
-        .map(|a| {
-            small(a.num_fields())
-                + small(a.num_overlaps())
-                + if a.has_unit_thunk() { 1 } else { 0 }
-                + eqs
-        })
+        .map(small)
         .collect()
 }
 
@@ -261,22 +259,22 @@ pub mod exports {
 
     #[lean_obj::lean_export("Lean.Meta.Match.MatcherInfo.arity", boxed)]
     pub fn arity(info: &MatcherInfo) -> Nat {
-        nat(super::arity(info))
+        get_first_alt_pos(info).add(&num_alts(info))
     }
 
     #[lean_obj::lean_export("Lean.Meta.Match.MatcherInfo.getFirstDiscrPos", boxed)]
     pub fn get_first_discr_pos(info: &MatcherInfo) -> Nat {
-        nat(super::get_first_discr_pos(info))
+        info.num_params().add(&nat(1))
     }
 
     #[lean_obj::lean_export("Lean.Meta.Match.MatcherInfo.getFirstAltPos", boxed)]
     pub fn get_first_alt_pos(info: &MatcherInfo) -> Nat {
-        nat(super::get_first_alt_pos(info))
+        get_first_discr_pos(info).add(info.num_discrs())
     }
 
     #[lean_obj::lean_export("Lean.Meta.Match.MatcherInfo.getMotivePos", boxed)]
     pub fn get_motive_pos(info: &MatcherInfo) -> Nat {
-        nat(super::get_motive_pos(info))
+        info.num_params().clone()
     }
 
     #[lean_obj::lean_export("Lean.Meta.Match.getNumEqsFromDiscrInfos", boxed)]
@@ -291,7 +289,12 @@ pub mod exports {
 
     #[lean_obj::lean_export("Lean.Meta.Match.MatcherInfo.altNumParams")]
     pub fn alt_num_params(info: MatcherInfo) -> LArray<Nat> {
-        LArray::from_vec(super::alt_num_params(&info).into_iter().map(nat).collect())
+        let eqs = get_num_discr_eqs(&info);
+        let params = |a: &AltParamInfo| {
+            let thunk = nat(a.has_unit_thunk().into());
+            a.num_fields().add(a.num_overlaps()).add(&thunk).add(&eqs)
+        };
+        LArray::from_vec(info.alt_infos().iter().map(params).collect())
     }
 
     #[lean_obj::lean_export("Lean.Meta.Match.Extension.State.addEntry")]
@@ -449,15 +452,16 @@ pub mod ranges {
     /// `info.getDiscrRange`: `getFirstDiscrPos...(getFirstDiscrPos + numDiscrs)`.
     #[lean_obj::lean_export("Lean.Meta.Match.MatcherInfo.getDiscrRange", boxed)]
     pub fn get_discr_range(info: &MatcherInfo) -> Rco<Nat> {
-        let lo = get_first_discr_pos(info);
-        Rco::mk(nat(lo), nat(lo + small(info.num_discrs())))
+        Rco::mk(
+            exports::get_first_discr_pos(info),
+            exports::get_first_alt_pos(info),
+        )
     }
 
     /// `info.getAltRange`: `getFirstAltPos...(getFirstAltPos + numAlts)`.
     #[lean_obj::lean_export("Lean.Meta.Match.MatcherInfo.getAltRange", boxed)]
     pub fn get_alt_range(info: &MatcherInfo) -> Rco<Nat> {
-        let lo = get_first_alt_pos(info);
-        Rco::mk(nat(lo), nat(lo + num_alts(info)))
+        Rco::mk(exports::get_first_alt_pos(info), exports::arity(info))
     }
 }
 

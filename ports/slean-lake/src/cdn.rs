@@ -89,21 +89,7 @@ fn prefetch_installs() -> Option<Vec<String>> {
         d = DECIDED_CV.wait(d).unwrap_or_else(|e| e.into_inner());
     }
     match &*d {
-        Decision::Packages(names, _) => Some(names.clone()),
-        _ => None,
-    }
-}
-
-/// spec 031 FR123: the packages the build's CDN install puts its object into and the content id
-/// of its package pack, once the prefetch decided (it read the channel's index); `None` when no
-/// install runs behind the build.
-pub fn installing() -> Option<(Vec<String>, String)> {
-    let mut d = DECIDED.lock().unwrap_or_else(|e| e.into_inner());
-    while matches!(*d, Decision::Pending) {
-        d = DECIDED_CV.wait(d).unwrap_or_else(|e| e.into_inner());
-    }
-    match &*d {
-        Decision::Packages(names, id) => Some((names.clone(), id.clone())),
+        Decision::Packages(names) => Some(names.clone()),
         _ => None,
     }
 }
@@ -114,11 +100,11 @@ enum Decision {
     None,
     /// The prefetch runs and has not read the channel's index yet.
     Pending,
-    /// The packages its object goes into, and the content id of its package pack.
-    Packages(Vec<String>, String),
+    /// The packages its object goes into.
+    Packages(Vec<String>),
 }
 
-static DECIDED: std::sync::Mutex<Decision> = std::sync::Mutex::new(Decision::None);
+static DECIDED: slean_base::sync::Mutex<Decision> = slean_base::sync::Mutex::new(Decision::None);
 static DECIDED_CV: std::sync::Condvar = std::sync::Condvar::new();
 
 /// The prefetch's decision given ([`prefetch_installs`]).
@@ -265,14 +251,14 @@ fn record_check(ws: &Path, toolchain: &str, reached: bool) {
 static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The prefetch [`prefetch`] started, until [`join_prefetch`] waits for it.
-static PREFETCH: std::sync::Mutex<Option<std::thread::JoinHandle<()>>> =
-    std::sync::Mutex::new(None);
+static PREFETCH: slean_base::sync::Mutex<Option<std::thread::JoinHandle<()>>> =
+    slean_base::sync::Mutex::new(None);
 
 /// spec 035 FR21: the install the prefetch prepared (the entry's object digest, and what it
 /// staged), until [`fill_from`] commits it or the build ends without it (dropped: its staging
 /// removed).
-static STAGED: std::sync::Mutex<Option<(String, slean_pack::cdn::install::Staged)>> =
-    std::sync::Mutex::new(None);
+static STAGED: slean_base::sync::Mutex<Option<(String, slean_pack::cdn::install::Staged)>> =
+    slean_base::sync::Mutex::new(None);
 
 /// spec 035 FR21: from the start of a `lake build` in `dir`, the channel's assets for the revisions
 /// its manifest pins are fetched in the background, verified into the cache, and their install
@@ -378,7 +364,6 @@ fn prefetch_from(base: &str, ws: &Path, toolchain: &Toolchain) -> Result<(), Str
     };
     decide(Decision::Packages(
         entry.packages.iter().map(|p| p.name.clone()).collect(),
-        entry.content_id.clone(),
     ));
     notice_fetch(base, &fetcher, &entry, mode_of(toolchain));
     let packages = slean_pack::cdn::install::packages(ws)?;

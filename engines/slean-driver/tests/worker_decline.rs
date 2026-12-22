@@ -42,6 +42,22 @@ fn setup_files_loading_plugins_or_dynlibs_are_declined() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 043 FR8: the session server declines a run that loads or saves a snapshot (it loads no
+/// AOT library to relocate the snapshot's closures against); a lake worker's sessions take it
+/// (`xtask incr-check`'s sessions pass loads snapshots in one worker at once).
+#[test]
+fn snapshot_runs_are_declined_by_the_session_server() {
+    let dir = std::env::temp_dir();
+    for a in ["--incr-load=/s/A.snap", "--incr-save=/s/A.snap"] {
+        let argv = vec!["A.lean".to_string(), a.to_string()];
+        assert!(
+            worker_decline::served(&argv, &dir).is_err_and(|w| w.contains("AOT library")),
+            "{a}"
+        );
+        assert_eq!(declined(&argv, &dir), None, "{a}");
+    }
+}
+
 /// spec 044 FR23: the session server serves a language server's worker (`--worker`) and a run
 /// loading no native code, and declines a run loading plugins or dynamic libraries (on its command
 /// line or through its setup file), an option that changes the process otherwise and a setup file

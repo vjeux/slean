@@ -27,20 +27,17 @@ name! {
 }
 
 /// `getNumTheoremInstances`.
-#[lean_obj::lean_export("Lean.Meta.Grind.getNumTheoremInstances", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_num_theorem_instances(g: &mut GoalM<'_>) -> Res<Nat> {
     Ok(g.with_state(|goal| goal.to_goal_state().ematch().num_instances().clone()))
 }
 
 /// `checkMaxInstancesExceeded`.
-#[lean_obj::lean_export("Lean.Meta.Grind.checkMaxInstancesExceeded", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn check_max_instances_exceeded(g: &mut GoalM<'_>) -> Res<bool> {
     let n = get_num_theorem_instances(g)?;
     Ok(n >= *config(g).instances())
 }
 
 /// `checkMaxCaseSplit`.
-#[lean_obj::lean_export("Lean.Meta.Grind.checkMaxCaseSplit", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn check_max_case_split(g: &mut GoalM<'_>) -> Res<bool> {
     // spec 036 FR4: v4.37 counts case splits differently (its Split.State has no `num`): its compiled original.
 
@@ -53,7 +50,6 @@ fn check_max_case_split_v436(g: &mut GoalM<'_>) -> Res<bool> {
 }
 
 /// `checkMaxEmatchExceeded`.
-#[lean_obj::lean_export("Lean.Meta.Grind.checkMaxEmatchExceeded", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn check_max_ematch_exceeded(g: &mut GoalM<'_>) -> Res<bool> {
     let n = g.with_state(|goal| goal.to_goal_state().ematch().num().clone());
     Ok(n >= *config(g).ematch())
@@ -66,16 +62,7 @@ fn lctx_size(m: &mut MetaM<'_>, goal: &Goal) -> Res<Nat> {
     )))
 }
 
-/// `Goal.setNextDeclToEnd g`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Goal.setNextDeclToEnd", boxed)]
-pub fn goal_set_next_decl_to_end(m: &mut MetaM<'_>, g: Goal) -> Res<Goal> {
-    let n = lctx_size(m, &g)?;
-    let gs = g.to_goal_state().clone().with_next_decl_idx(n);
-    Ok(g.with_to_goal_state(gs))
-}
-
 /// `setNextDeclToEnd`.
-#[lean_obj::lean_export("Lean.Meta.Grind.setNextDeclToEnd", boxed, red_arg(x0 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn set_next_decl_to_end(g: &mut GoalM<'_>) -> Res<()> {
     let goal = crate::grind::handles::get_goal(g);
     let n = lctx_size(meta(g), &goal)?;
@@ -88,14 +75,7 @@ pub fn set_next_decl_to_end(g: &mut GoalM<'_>) -> Res<()> {
     Ok(())
 }
 
-/// `Goal.hasPendingLocalDecls g`.
-pub fn goal_has_pending_local_decls(m: &mut MetaM<'_>, g: &Goal) -> Res<bool> {
-    let n = lctx_size(m, g)?;
-    Ok(*g.to_goal_state().next_decl_idx() < n)
-}
-
 /// `updateLastTag`: a `working on goal` trace when the goal being worked on changes.
-#[lean_obj::lean_export("Lean.Meta.Grind.updateLastTag", boxed)]
 pub fn update_last_tag(g: &mut GoalM<'_>) -> Res<()> {
     if !crate::grind::handles::is_tracing_enabled(g, CLS_GRIND.get()) {
         return Ok(());
@@ -126,7 +106,6 @@ pub fn update_last_tag(g: &mut GoalM<'_>) -> Res<()> {
 
 /// `addNewRawFact proof prop generation splitSource ematchDiagSource`: the fact queued (its type
 /// checked in debug mode).
-#[lean_obj::lean_export("Lean.Meta.Grind.addNewRawFact", boxed)]
 pub fn add_new_raw_fact(
     g: &mut GoalM<'_>,
     proof: Expr,
@@ -175,10 +154,4 @@ pub fn add_new_raw_fact(
         )
     });
     Ok(())
-}
-
-/// `Goal.hasPendingLocalDecls`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Goal.hasPendingLocalDecls", boxed)]
-pub fn entry_goal_has_pending_local_decls(m: &mut MetaM<'_>, g: Goal) -> Res<bool> {
-    goal_has_pending_local_decls(m, &g)
 }

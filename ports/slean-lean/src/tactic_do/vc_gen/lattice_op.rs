@@ -181,7 +181,7 @@ pub fn saturate_lattice_op(
                 }
             }
         }
-        crate::meta::imports::saved_state_restore(m, saved)?;
+        crate::meta::basic_state::saved_state_restore(m, &saved)?;
     }
     Ok((e, None))
 }
@@ -433,66 +433,6 @@ pub fn mk_lattice_op_table(
 /// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp.0.Lean.Elab.Tactic.Do.Internal.VCGen.mkLatticeTerminals",
-        boxed
-    )]
-    pub fn mk_lattice_terminals(
-        m: &mut MetaM<'_>,
-        names: &lean_obj::LArray<Name>,
-    ) -> MetaResult<
-        lean_types::lean_std::data::hash_map::basic::HashMap<
-            Name,
-            lean_types::Prod<Name, lean_obj::Nat>,
-        >,
-    > {
-        use lean_types::ProdApi;
-        use slean_rt::containers::hash_map::HashMapExt;
-        crate::tactic_do::util::init();
-        let names: Vec<Name> = names.iter().cloned().collect();
-        let entries = super::mk_lattice_terminals(m, &names)?;
-        let mut out = lean_types::lean_std::data::hash_map::basic::HashMap::empty();
-        for (h, (n, c)) in entries {
-            out = out.insert(h, lean_types::Prod::new(n, lean_obj::Nat::small(c)));
-        }
-        Ok(out)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp.0.Lean.Elab.Tactic.Do.Internal.VCGen.saturateLatticeOp",
-        boxed
-    )]
-    pub fn saturate_lattice_op(
-        m: &mut MetaM<'_>,
-        rewrites: &lean_obj::LArray<Name>,
-        e: Expr,
-        fuel: &lean_obj::Nat,
-    ) -> MetaResult<lean_types::Prod<Expr, lean_types::Option<Expr>>> {
-        use lean_types::ProdApi;
-        crate::tactic_do::util::init();
-        let rewrites: Vec<Name> = rewrites.iter().cloned().collect();
-        let fuel = fuel.to_small().unwrap_or(usize::MAX);
-        let (r, p) = super::saturate_lattice_op(m, &rewrites, e, fuel)?;
-        Ok(lean_types::Prod::new(r, lean_types::Option::from_option(p)))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.mkLatticeOpRule", boxed)]
-    pub fn mk_lattice_op_rule(
-        m: &mut MetaM<'_>,
-        rhs: Expr,
-        op: lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::LatticeOp,
-    ) -> MetaResult<lean_types::lean::meta::sym::apply::BackwardRule> {
-        crate::tactic_do::util::init();
-        super::mk_lattice_op_rule(m, &rhs, &op)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.mkLatticeOpTable")]
-    pub fn mk_lattice_op_table(
-        frame_splits: lean_types::lean_std::data::hash_map::basic::HashMap<Name, LOp>,
-    ) -> lean_types::lean_std::data::hash_map::basic::HashMap<Name, LOp> {
-        super::mk_lattice_op_table(frame_splits)
-    }
 
     #[lean_obj::lean_export(
         "_private.Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp.0.Lean.Elab.Tactic.Do.Internal.VCGen.mkPointFrameApply",

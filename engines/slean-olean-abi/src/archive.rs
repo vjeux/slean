@@ -3,10 +3,10 @@
 //! [`slean_olean::archive`]).
 
 use rustc_hash::FxHashMap;
+use slean_base::sync::{Arc, OnceLock, RwLock};
 pub use slean_olean::archive::{
     Archive, BuildStats, Entry, FILE_NAME, FileId, Policy, build, refresh, written_since,
 };
-use std::sync::{Arc, OnceLock, RwLock};
 
 /// For each directory a looked-up file is in, the archive serving it (the innermost directory up
 /// from it that has one, with the length of that directory's path) or `None`, so a file's

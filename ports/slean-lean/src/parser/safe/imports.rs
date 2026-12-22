@@ -24,14 +24,12 @@ lean_obj::import! {
     pub pap fn check_ws_before_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_checkWsBeforeFn___boxed" / 3;
     pub pap fn ch_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_chFn___boxed" / 4;
     pub pap fn ch_fn_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_chFn___lam__0___boxed" / 2;
-    pub pap fn dbg_trace_state_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_dbgTraceStateFn" / 4;
     pub pap fn eoi_fn_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_eoiFn___boxed" / 2;
     pub pap fn error_at_saved_pos_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_errorAtSavedPosFn___boxed" / 4;
     pub pap fn error_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_errorFn___boxed" / 3;
     pub pap fn field_idx_fn_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_fieldIdxFn" / 2;
     pub pap fn hexnum_fn_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_hexnumFn" / 2;
     pub pap fn hygiene_info_fn_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_hygieneInfoFn___boxed" / 2;
-    pub pap fn ident_eq_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_identEqFn" / 3;
     pub pap fn ident_fn_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_identFn" / 2;
     pub pap fn leading_parser_aux_pap(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_leadingParserAux___boxed" / 5;
     pub pap fn lookahead_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_lookaheadFn" / 3;

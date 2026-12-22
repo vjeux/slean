@@ -128,13 +128,14 @@ pub fn error_merge(e1: &Error, e2: &Error) -> Error {
     } else {
         e2.unexpected().clone()
     };
-    let expected = List::from_vec(
-        e1.expected()
-            .iter()
-            .chain(e2.expected().iter())
-            .cloned()
-            .collect(),
-    );
+    // `e₁.expected ++ e₂.expected` (`List.appendTR`, `reverseAux e₁.reverse e₂`): `e₁`'s cells
+    // copied onto `e₂`'s list, which is shared, not copied (spec 023 FR88). Compiled Lean makes as
+    // many cells: `reverse` copies `e₁`, and `reverseAux` reuses those (they are its own).
+    let first: Vec<&LString> = e1.expected().iter().collect();
+    let mut expected = e2.expected().clone();
+    for x in first.iter().rev() {
+        expected = List::cons((*x).clone(), expected);
+    }
     Error::mk(e2.unexpected_tk().clone(), unexpected, expected)
 }
 
@@ -575,16 +576,6 @@ pub fn first_tokens_to_str(a: &FirstTokens) -> String {
 // ---------------------------------------------------------------------------------------------
 // The parser cache
 
-/// `hash (k.pos, k.parserName)`: String.Pos.Raw's Hashable is derived, `mixHash 0 (hash byteIdx)`.
-pub fn cache_key_hash(k: &ParserCacheKey) -> u64 {
-    let byte_idx = match k.pos().byte_idx().to_small() {
-        Some(n) => n as u64,
-        None => slean_rt::nat::uint64_of_big_nat(k.pos().byte_idx()),
-    };
-    let hpos = slean_rt::hash::lean_uint64_mix_hash(0, byte_idx);
-    slean_rt::hash::lean_uint64_mix_hash(hpos, k.parser_name().hash())
-}
-
 // ---------------------------------------------------------------------------------------------
 // Running parser functions
 
@@ -603,6 +594,12 @@ pub fn run(p: &lean_obj::closure::Closure, c: &ParserContext, s: ParserState) ->
     ParserState::from_obj(p.apply2(c.clone().into_obj(), s.into_obj()))
 }
 
+/// spec 023 FR91: `p c s`, `p` and `c` handed on (no reference count changes around the call).
+#[inline]
+pub fn run_owned(p: lean_obj::closure::Closure, c: ParserContext, s: ParserState) -> ParserState {
+    ParserState::from_obj(p.into_apply2(c.into_obj(), s.into_obj()))
+}
+
 /// `{ c with toCacheableParserContext := cc }`.
 pub fn with_cacheable(c: &ParserContext, cc: CacheableParserContext) -> ParserContext {
     let core = c.to_parser_context_core().clone();
@@ -613,15 +610,16 @@ pub fn with_cacheable(c: &ParserContext, cc: CacheableParserContext) -> ParserCo
 /// `lean_apply_1` consumes it: `withPosition`'s `f` captures the state (for its position), and
 /// alive during `p` it would share the state, so that each push and parser-cache insert of `p`
 /// copied the whole syntax stack and cache (a list of n structure instances parsed in O(n²)).
+#[lean_obj::lean_export("Lean.Parser.adaptCacheableContextFn")]
 pub fn adapt_cacheable_context_fn(
     f: lean_obj::closure::Closure,
-    p: &lean_obj::closure::Closure,
-    c: &ParserContext,
+    p: lean_obj::closure::Closure,
+    c: ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let cc = CacheableParserContext::from_obj(f.apply1(cacheable_of(c).clone().into_obj()));
+    let cc = CacheableParserContext::from_obj(f.apply1(cacheable_of(&c).clone().into_obj()));
     drop(f);
-    run(p, &with_cacheable(c, cc), s)
+    run_owned(p, with_cacheable(&c, cc), s)
 }
 
 /// `{ s with stxStack.drop := d }`.
@@ -629,29 +627,15 @@ fn with_drop(s: ParserState, d: usize) -> ParserState {
     modify_stack(s, |st| st.with_drop(Nat::small(d)))
 }
 
-/// `withStackDrop drop p c s`.
+/// `withStackDrop drop p c s`, `p` applied to `c` by the caller's closure.
 pub fn with_stack_drop(
     drop: usize,
-    p: impl FnOnce(&ParserContext, ParserState) -> ParserState,
-    c: &ParserContext,
+    p: impl FnOnce(ParserState) -> ParserState,
     s: ParserState,
 ) -> ParserState {
     let init_drop = drop_of(s.stx_stack());
-    let s = p(c, with_drop(s, drop));
+    let s = p(with_drop(s, drop));
     with_drop(s, init_drop)
-}
-
-/// `withStackDrop drop p c s` with Lean's `Nat` drop, from compiled code: the stack's own drop
-/// object is put back afterwards, whatever its size.
-pub fn with_stack_drop_nat(
-    drop: Nat,
-    p: impl FnOnce(&ParserContext, ParserState) -> ParserState,
-    c: &ParserContext,
-    s: ParserState,
-) -> ParserState {
-    let init_drop = s.stx_stack().drop().clone();
-    let s = p(c, modify_stack(s, |st| st.with_drop(drop)));
-    modify_stack(s, |st| st.with_drop(init_drop))
 }
 
 /// `withResetCacheFn p c s`.
@@ -662,7 +646,7 @@ pub fn with_reset_cache_fn(
 ) -> ParserState {
     with_stack_drop(
         0,
-        |c, s| {
+        |s| {
             let mut saved = None;
             let s = modify_cache(s, |cm| {
                 saved = Some(cm.take(PARSER_CACHE_FIELD));
@@ -676,7 +660,6 @@ pub fn with_reset_cache_fn(
                 cm.set(PARSER_CACHE_FIELD, saved.expect("the saved parser cache"))
             })
         },
-        c,
         s,
     )
 }
@@ -705,15 +688,16 @@ pub fn adapt_uncacheable_context_fn(
     )
 }
 
-/// `withCacheFn parserName p c s`.
+/// `withCacheFn parserName p c s`, `p` and `c` handed on as compiled Lean hands them on.
+#[lean_obj::lean_export("Lean.Parser.withCacheFn")]
 pub fn with_cache_fn(
     parser_name: Name,
-    p: impl FnOnce(&ParserContext, ParserState) -> ParserState,
-    c: &ParserContext,
+    p: lean_obj::closure::Closure,
+    c: ParserContext,
     s: ParserState,
 ) -> ParserState {
     use slean_rt::containers::hash_map::HashMapExt;
-    let key = ParserCacheKey::mk(cacheable_of(c).clone(), parser_name, s.pos().clone());
+    let key = ParserCacheKey::mk(cacheable_of(&c).clone(), parser_name, s.pos().clone());
     if let Some(r) = s.cache().parser_cache().get(&key) {
         let r = r.clone();
         return update(s, |m| {
@@ -729,7 +713,7 @@ pub fn with_cache_fn(
         m.set(LHS_PREC_FIELD, Nat::small(0).into_obj());
         m.set(ERROR_MSG_FIELD, LOption::<Error>::none().into_obj());
     });
-    let s = with_stack_drop(init_stack_sz, p, c, s);
+    let s = with_stack_drop(init_stack_sz, |s| run_owned(p, c, s), s);
     assert_eq!(
         s.stx_stack().raw().len(),
         init_stack_sz + 1,

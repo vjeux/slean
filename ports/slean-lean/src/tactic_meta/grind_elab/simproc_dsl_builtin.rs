@@ -7,8 +7,8 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::m;
-use crate::tactic::syntax::{arg, args, get_id};
-use crate::tactic_meta::grind_elab::runtime::{Res, stx_is_none, stx_is_of_kind};
+use crate::tactic::syntax::{arg, args, get_id, match_optional};
+use crate::tactic_meta::grind_elab::runtime::{Res, stx_is_of_kind};
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Syntax;
@@ -78,12 +78,11 @@ fn unsupported<T>() -> Res<T> {
     crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax()
 }
 
-/// `$[with $d?]?`: the discharger syntax of a `with` clause.
-fn with_clause(opt: &Syntax) -> Option<Syntax> {
-    if stx_is_none(opt) {
-        None
-    } else {
-        Some(arg(opt, 1))
+/// The discharger of `$[with $d?]?`; the pattern fails when the group is partial.
+fn with_clause(opt: &Syntax) -> Res<Option<Syntax>> {
+    match match_optional(opt, 2) {
+        Some(g) => Ok(g.map(|g| arg(&g, 1))),
+        None => unsupported(),
     }
 }
 
@@ -209,6 +208,7 @@ pub fn elab_simproc_rewrite_set(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Ob
     if !stx_is_of_kind(stx, K_REWRITE_SET.get()) || !crate::tactic::syntax::is_ident(&set_name) {
         return unsupported();
     }
+    let d = with_clause(&arg(stx, 2))?;
     let name = get_id(&set_name);
     let ext = crate::sym::simp::theorems::entry_get_sym_simp_extension_q(
         crate::tactic_meta::grind_elab::runtime::core(t),
@@ -229,7 +229,7 @@ pub fn elab_simproc_rewrite_set(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Ob
         crate::tactic_meta::grind_elab::runtime::core(t),
         &ext,
     )?;
-    let d = elab_opt_discharger(t, with_clause(&arg(stx, 2)))?;
+    let d = elab_opt_discharger(t, d)?;
     Ok(theorems_rewrite_pap(thms.into_obj(), d).into_obj())
 }
 
@@ -253,6 +253,7 @@ pub fn elab_simproc_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res
     if !names.iter().all(crate::tactic::syntax::is_ident) {
         return unsupported();
     }
+    let d = with_clause(&arg(stx, 4))?;
     let mut thms = lean_types::lean::meta::sym::simp::theorems::Theorems::from_obj(
         crate::lean_globals::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS
             .get()
@@ -270,7 +271,7 @@ pub fn elab_simproc_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res
         )?;
         thms = crate::sym::simp::theorems::theorems_insert(thms, thm);
     }
-    let d = elab_opt_discharger(t, with_clause(&arg(stx, 4)))?;
+    let d = elab_opt_discharger(t, d)?;
     Ok(theorems_rewrite_pap(thms.into_obj(), d).into_obj())
 }
 
@@ -382,19 +383,3 @@ pub fn elab_disch_paren(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     crate::tactic_meta::grind_elab::simproc_dsl::elab_sym_discharger(t, arg(stx, 1))
 }
 
-/// The export of `elabOptDischarger`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabOptDischarger",
-    boxed
-)]
-pub fn entry_elab_opt_discharger(
-    t: &mut GrindTacticM<'_>,
-    discharger: lean_types::Option<lean_types::init::prelude::TSyntax>,
-) -> Res<Obj> {
-    elab_opt_discharger(
-        t,
-        discharger
-            .get()
-            .map(|s| Syntax::from_obj(s.clone().into_obj())),
-    )
-}

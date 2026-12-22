@@ -285,10 +285,12 @@ impl<T: Value> Global<T> {
     /// (a compiled initializer calling a port that reads it: spec 002 FR5) is computed then,
     /// by the forcer its module registered.
     pub fn get(&'static self) -> &'static T {
-        if (self.read)().is_null()
-            && let Some(force) = forcer_of((self.read)())
-        {
-            force();
+        if (self.read)().is_null() {
+            match forcer_of((self.read)()) {
+                Some(force) => force(),
+                // spec 031 FR85: a module a program deferred, whose initializers then run.
+                None => run_unset_hook(),
+            }
         }
         let slot = (self.read)();
         assert!(
@@ -301,11 +303,28 @@ impl<T: Value> Global<T> {
     }
 }
 
+/// spec 031 FR85: what a program that deferred some modules' initializers runs when a global of
+/// one of them is read before they ran (the initializers of the deferred modules).
+static UNSET_HOOK: slean_base::sync::OnceLock<fn()> = slean_base::sync::OnceLock::new();
+
+/// spec 031 FR85: registers what runs the deferred modules' initializers when a global they set
+/// is read unset ([`Global::get`], [`crate::statics::LeanStatic::get`]).
+pub fn set_unset_hook(hook: fn()) {
+    let _ = UNSET_HOOK.set(hook);
+}
+
+/// Runs the hook [`set_unset_hook`] registered, if any.
+pub(crate) fn run_unset_hook() {
+    if let Some(hook) = UNSET_HOOK.get() {
+        hook();
+    }
+}
+
 /// The forcers of the globals defined in Rust, by their slot's address (spec 002 FR5): a map, as
 /// every `global` port registers one at start-up (thousands since lean-derive's instance objects:
 /// a list scanned on each registration made start-up quadratic, 26 M instructions).
-static FORCERS: std::sync::Mutex<std::collections::BTreeMap<usize, fn()>> =
-    std::sync::Mutex::new(std::collections::BTreeMap::new());
+static FORCERS: slean_base::sync::Mutex<std::collections::BTreeMap<usize, fn()>> =
+    slean_base::sync::Mutex::new(std::collections::BTreeMap::new());
 
 /// Registers `force`, which computes and stores the Rust-defined global at `slot`, for a
 /// [`Global::get`] that finds the slot still null: `export!` registers each `global` port's

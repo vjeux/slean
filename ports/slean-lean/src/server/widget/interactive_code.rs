@@ -57,11 +57,6 @@ pub fn tag_code_infos(
 
 /// `Lean.Widget.tagCodeInfos.go` (BaseIO): `tt.rewriteM` in `BaseIO`, a tag's reference made
 /// before its subtree is visited.
-#[lean_obj::lean_export(
-    "_private.Lean.Widget.InteractiveCode.0.Lean.Widget.tagCodeInfos.go",
-    world,
-    boxed
-)]
 pub fn tag_code_infos_go(
     ctx: ContextInfo,
     infos: Obj,

@@ -131,7 +131,7 @@ fn visit_dep_expr<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) {
                     && let (ExprView::FVar(f), Some(t)) =
                         (chk.st.expr_view(fv), &mut chk.zeta_track)
                 {
-                    t.insert(f.0);
+                    t.insert(f);
                 }
                 work.push(d.ty);
             }
@@ -172,16 +172,10 @@ fn check_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, m: &M, mv: ExprId, args: &[
         return Ok(());
     };
     if fvars.len() > args.len() {
-        let lets: Vec<u32> = m
-            .let_fvars
-            .iter()
-            .filter_map(|&x| match chk.st.expr_view(x) {
-                ExprView::FVar(f) => Some(f.0),
-                _ => None,
-            })
-            .collect();
-        if let Some(t) = &mut chk.zeta_track {
-            t.extend(lets);
+        for &x in &m.let_fvars {
+            if let (ExprView::FVar(f), Some(t)) = (chk.st.expr_view(x), &mut chk.zeta_track) {
+                t.insert(f);
+            }
         }
         return Ok(());
     }
@@ -428,7 +422,7 @@ fn finalize<C: SimpHost>(
                     let ExprView::FVar(f) = chk.st.expr_view(fvars[i]) else {
                         unreachable!("a variable")
                     };
-                    let unfolded = chk.zeta_track.as_ref().is_some_and(|z| z.contains(&f.0));
+                    let unfolded = chk.zeta_track.as_ref().is_some_and(|z| z.contains(f));
                     if !unfolded {
                         m.count += 1;
                     }
@@ -546,7 +540,7 @@ pub(super) fn let_to_have<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::All;
     let cfg = crate::defeq::infer_type_config(cfg);
-    let saved = chk.zeta_track.replace(FxHashSet::default());
+    let saved = chk.zeta_track.replace(Default::default());
     let r = with_cfg(chk, cfg, |chk| {
         let mut m = M {
             count: 0,

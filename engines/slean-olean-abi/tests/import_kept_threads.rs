@@ -1,10 +1,10 @@
-//! spec 044 FR28: once a process keeps its import threads (`import::keep_threads`, a lake worker
-//! running sessions), an import builds the same maps on them as on threads of its own, and the
-//! threads it uses are the kept ones: the process's threads are the same before and after.
+//! spec 044 FR28, spec 010 FR58: an import builds the same maps on the helpers the process's thread
+//! budget lends as on its own thread, and an import in a process whose sessions take its whole
+//! budget starts or ends no thread: the process's threads are the same before and after.
 
 use slean_olean::closure::{SearchPath, mod_name, open_closure};
 use slean_olean_abi::externs::lean_compacted_region_read;
-use slean_olean_abi::import::{build_maps, keep_threads};
+use slean_olean_abi::import::build_maps;
 // Lean's Init ports: what the runtime takes from Init.
 use slean_init as _;
 use slean_rt::lean::*;
@@ -79,11 +79,21 @@ fn threads() -> Vec<(String, String)> {
     v
 }
 
+/// `f` with the process's whole thread budget held, as sessions hold it (`occupying`).
+fn budget_taken<R>(n: usize, f: impl FnOnce() -> R) -> R {
+    if n == 0 {
+        f()
+    } else {
+        slean_base::concurrency::occupying(|| budget_taken(n - 1, f))
+    }
+}
+
 /// spec 044 FR28: the maps of `Lean`'s import closure (enough constants for several threads),
-/// built on the kept threads, are the maps built on threads of the import's own: the same keys in
-/// the same order, the same sizes; and building them leaves the process's threads as they were.
+/// built on the helpers the budget lends, are the maps built on the import's thread alone: the
+/// same keys in the same order, the same sizes; and building them while sessions take the whole
+/// budget leaves the process's threads as they were.
 #[test]
-fn kept_threads_build_the_same_maps() {
+fn imports_build_the_same_maps_and_start_no_thread_in_a_taken_budget() {
     // SAFETY: initializes the runtime once for this test process.
     unsafe { lean_initialize_runtime_module() };
     let search = SearchPath::new(vec![lib_lean()]);
@@ -99,22 +109,19 @@ fn kept_threads_build_the_same_maps() {
             .map(|&(k, _)| k as usize)
             .collect()
     };
-    // SAFETY: as above.
+    // SAFETY: as above. On the helpers the budget lends.
     let own = unsafe { build_maps(&data, &[], None, false) }.unwrap();
-    keep_threads();
-    // SAFETY: as above. A first build on the kept threads, which then all run under their names.
-    let warm = unsafe { build_maps(&data, &[], None, false) }.unwrap();
-    let before = threads();
-    assert!(
-        before.iter().any(|(_, n)| n.starts_with("slean-kept-")),
-        "the kept threads run: {before:?}"
-    );
     // SAFETY: as above.
-    let kept = unsafe { build_maps(&data, &[], None, false) }.unwrap();
+    let warm = unsafe { build_maps(&data, &[], None, false) }.unwrap();
+    let (kept, before, after) = budget_taken(slean_base::concurrency::budget(), || {
+        let before = threads();
+        // SAFETY: as above. No place left: on this thread alone.
+        let kept = unsafe { build_maps(&data, &[], None, false) }.unwrap();
+        (kept, before, threads())
+    });
     assert_eq!(
-        threads(),
-        before,
-        "an import on kept threads starts or ends none"
+        after, before,
+        "an import in a taken budget starts or ends no thread"
     );
     let (a, b) = (keys(&own), keys(&kept));
     assert!(a.len() > 100_000, "{} constants", a.len());

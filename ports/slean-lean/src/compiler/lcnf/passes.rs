@@ -343,9 +343,9 @@ lean_obj::global! {
 /// which reads the local context through `lctx_store`. Once an installer has run
 /// ([`installers_applied`]), any other pass may be compiled or interpreted Lean, run under
 /// `lctx_store::suspend` (spec 023 FR73).
-pub fn is_builtin_pass(pass: &lean_types::lean::compiler::lcnf::pass_manager::Pass) -> bool {
-    use lean_types::lean::compiler::lcnf::pass_manager::PassManagerApi as _;
-    static BUILTIN: std::sync::OnceLock<rustc_hash::FxHashSet<usize>> = std::sync::OnceLock::new();
+pub fn is_builtin_pass(pass: &Pass) -> bool {
+    static BUILTIN: crate::sync::OnceLock<rustc_hash::FxHashSet<usize>> =
+        crate::sync::OnceLock::new();
     BUILTIN
         .get_or_init(|| {
             let pm = PassManager::from_obj(BUILTIN_PASS_MANAGER_VALUE.get().clone());

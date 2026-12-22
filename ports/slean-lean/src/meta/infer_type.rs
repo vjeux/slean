@@ -2,11 +2,8 @@
 //! 2.0) on SAFETY.md's safe API: `inferType` (`@[export lean_infer_type]`), its cache, `getLevel`,
 //! the quick and full `isProp`, `isProof`, `isType`, and `Expr.instantiateBetaRevRange`.
 
-use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode, expr_array};
+use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::{self as lean, MetaResult};
-
-// `checkInferTypeCache`'s (held on v4.37).
-use slean_rt::containers::PersistentHashMapExt;
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::views::*;
@@ -35,19 +32,7 @@ impl std::hash::Hasher for KeyHasher {
     }
 }
 
-/// `LBool`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum LBool {
-    False,
-    True,
-    Undef,
-}
-
-impl LBool {
-    fn of_bool(b: bool) -> LBool {
-        if b { LBool::True } else { LBool::False }
-    }
-}
+pub use lean_types::lean::data::l_bool::LBool;
 
 // ---------------------------------------------------------------------------------------------
 // `Expr.instantiateBetaRevRange`.
@@ -225,40 +210,6 @@ pub fn throw_function_expected<T>(m: &mut MetaM<'_>, f: &Expr) -> MetaResult<T> 
     throw(m, m!("function expected", indent_expr(f)))
 }
 
-/// `inferAppType f args`.
-fn infer_app_type(m: &mut MetaM<'_>, f: &Expr, args: &LArray<Expr>) -> MetaResult<Expr> {
-    let mut f_type = m.infer_type(f.clone())?;
-    let mut j = 0;
-    for i in 0..args.len() {
-        match f_type.view() {
-            ExprView::ForallE { body, .. } => {
-                let b = body.clone();
-                f_type = b;
-            }
-            _ => {
-                let t = instantiate_beta_rev_range(&f_type, j, i, args);
-                let t = m.whnf(t)?;
-                match t.view() {
-                    ExprView::ForallE { body, .. } => {
-                        j = i;
-                        f_type = body.clone();
-                    }
-                    _ => {
-                        let app = crate::data::vocab::expr::mk_app_range(
-                            f.clone(),
-                            Nat::small(0),
-                            &Nat::small(i + 1),
-                            args,
-                        );
-                        return throw_function_expected(m, &app);
-                    }
-                }
-            }
-        }
-    }
-    Ok(instantiate_beta_rev_range(&f_type, j, args.len(), args))
-}
-
 /// `throwIncorrectNumberOfLevels constName us`.
 fn throw_incorrect_number_of_levels<T>(
     m: &mut MetaM<'_>,
@@ -297,65 +248,6 @@ pub fn infer_const_type(m: &mut MetaM<'_>, c: &Name, us: &List<Level>) -> MetaRe
     }
 }
 
-/// `inferProjType structName idx e`. The index is any natural number: one past the
-/// constructor's fields (a machine word or not) is the "invalid projection" error.
-fn infer_proj_type(m: &mut MetaM<'_>, struct_name: &Name, idx: &Nat, e: &Expr) -> MetaResult<Expr> {
-    let struct_type = m.infer_type(e.clone())?;
-    let struct_type = m.whnf(struct_type)?;
-    let failed = |m: &mut MetaM<'_>| -> MetaResult<Expr> {
-        let p = Expr::proj(struct_name.clone(), idx.clone(), e.clone());
-        throw(
-            m,
-            m!(
-                "invalid projection",
-                indent_expr(&p),
-                "\nfrom type",
-                indent_expr(&struct_type)
-            ),
-        )
-    };
-    let Some((struct_val, struct_lvls, ctor_val)) =
-        lean::match_const_structure(m, struct_type.get_app_fn())?
-    else {
-        return failed(m);
-    };
-    if struct_val.to_constant_val().name() != struct_name {
-        return failed(m);
-    }
-    let args = struct_type.get_app_args();
-    let num_params = struct_val.num_params().to_small().unwrap_or(usize::MAX);
-    let num_indices = struct_val.num_indices().to_small().unwrap_or(usize::MAX);
-    if num_params + num_indices != args.len() {
-        return failed(m);
-    }
-    let ctor = Expr::r#const(ctor_val.to_constant_val().name().clone(), struct_lvls);
-    let mut ctor_type = infer_app_type(m, &ctor, &LArray::from_vec(args[..num_params].to_vec()))?;
-    // An index past the fields stops at the first type that is no `∀`.
-    for i in 0..idx.to_small().unwrap_or(usize::MAX) {
-        ctor_type = m.whnf(ctor_type)?;
-        match ctor_type.view() {
-            ExprView::ForallE { body, .. } => {
-                ctor_type = if body.loose_bvar_range() > 0 {
-                    slean_leanobj::instantiate::instantiate1(
-                        body,
-                        &Expr::proj(struct_name.clone(), Nat::small(i), e.clone()),
-                    )
-                } else {
-                    body.clone()
-                };
-            }
-            _ => return failed(m),
-        }
-    }
-    ctor_type = m.whnf(ctor_type)?;
-    match ctor_type.view() {
-        ExprView::ForallE { binder_type, .. } => Ok(
-            crate::data::vocab::expr2::consume_type_annotations(binder_type.clone()),
-        ),
-        _ => failed(m),
-    }
-}
-
 /// `throwTypeExpected type`.
 pub fn throw_type_expected<T>(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<T> {
     throw(m, m!("type expected", indent_expr(ty)))
@@ -363,122 +255,7 @@ pub fn throw_type_expected<T>(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<T> {
 
 /// `getLevel type`: `u` when `type : Sort u`; an assignable metavariable type becomes `Sort ?u`.
 pub fn get_level(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Level> {
-    let type_type = m.infer_type(ty.clone())?;
-    let type_type = m.whnf_d(type_type)?;
-    match type_type.view() {
-        ExprView::Sort { u } => Ok(u.clone()),
-        ExprView::Mvar { mvar_id } => {
-            if crate::meta::meta_basic::exports::mvar_id_is_read_only_or_synthetic_opaque(
-                m,
-                mvar_id.clone(),
-            )? {
-                throw_type_expected(m, ty)
-            } else {
-                let lvl = m.mk_fresh_level_mvar()?;
-                lean::mvar_id_assign(m, mvar_id.clone(), Expr::sort(lvl.clone()))?;
-                Ok(lvl)
-            }
-        }
-        _ => throw_type_expected(m, ty),
-    }
-}
-
-/// `inferForallType e`.
-fn infer_forall_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
-    m.forall_telescope(e.clone(), false, |m, xs, body| {
-        let mut lvl = get_level(m, &body)?;
-        for x in xs.iter().rev() {
-            let x_type = m.infer_type(x.clone())?;
-            let x_type_lvl = get_level(m, &x_type)?;
-            lvl = crate::data::vocab::level::mk_level_imax_prime(x_type_lvl, lvl);
-        }
-        Ok(Expr::sort(crate::data::vocab::level::normalize(&lvl)))
-    })
-}
-
-/// `inferLambdaType e`: for lambdas and lets.
-fn infer_lambda_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
-    lean::lambda_let_telescope(m, e.clone(), |m, xs, body| {
-        let ty = m.infer_type(body)?;
-        lean::mk_forall_fvars(
-            m,
-            &expr_array(xs),
-            ty,
-            false,
-            true,
-            false,
-            BinderInfo::Implicit,
-        )
-    })
-}
-
-/// `throwUnknownMVar mvarId`.
-fn throw_unknown_mvar<T>(m: &mut MetaM<'_>, id: &MVarId) -> MetaResult<T> {
-    throw(m, m!("unknown metavariable '?", id.name().clone(), "'"))
-}
-
-/// `inferMVarType mvarId`.
-fn infer_mvar_type(m: &mut MetaM<'_>, id: &MVarId) -> MetaResult<Expr> {
-    match lean::metavar_context_find_decl_q(&m.mctx(), id) {
-        Some(d) => Ok(d.r#type().clone()),
-        None => throw_unknown_mvar(m, id),
-    }
-}
-
-/// `inferFVarType fvarId`.
-fn infer_fvar_type(m: &mut MetaM<'_>, id: &FVarId) -> MetaResult<Expr> {
-    match crate::meta::meta_basic::lctx_find(m.lctx(), id) {
-        Some(d) => Ok(d.type_().clone()),
-        None => lean::fvar_id_throw_unknown(m, id.clone()),
-    }
-}
-
-/// `checkInferTypeCache e inferType`.
-fn check_infer_type_cache(
-    m: &mut MetaM<'_>,
-    e: &Expr,
-    infer: impl FnOnce(&mut MetaM<'_>) -> MetaResult<Expr>,
-) -> MetaResult<Expr> {
-    // v4.37's cache is a `BudgetedCache` (lookups by hash, verified by a budgeted comparison) this
-    // port does not read: `inferTypeImp` and `inferTypeImp.infer` are held there (ports-compat.txt),
-    // so this runs only up to v4.36.
-
-    check_infer_type_cache_v436(m, e, infer)
-}
-
-/// `checkInferTypeCache e inferType` up to v4.36 (a `PersistentHashMap` keyed by expression and
-/// configuration).
-fn check_infer_type_cache_v436(
-    m: &mut MetaM<'_>,
-    e: &Expr,
-    infer: impl FnOnce(&mut MetaM<'_>) -> MetaResult<Expr>,
-) -> MetaResult<Expr> {
-    if !m.context().cache_infer_type() || e.has_mvar() {
-        lean::core_check_interrupted(m.inner_mut())?;
-        return infer(m);
-    }
-    let key = lean_types::lean::meta::basic::ExprConfigCacheKey::mk(
-        e.clone(),
-        m.context().keyed_config().key(),
-    );
-    let found = m.with_state(|s| s.cache().infer_type().find(&key).cloned());
-    if let Some(t) = found {
-        return Ok(t);
-    }
-    lean::core_check_interrupted(m.inner_mut())?;
-    let ty = infer(m)?;
-    if !ty.has_mvar() {
-        let t = ty.clone();
-        lean::modify_meta_cache_field(
-            m,
-            lean::CACHE_INFER_TYPE,
-            |c: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
-                lean_types::lean::meta::basic::ExprConfigCacheKey,
-                Expr,
-            >| c.insert(key, t),
-        );
-    }
-    Ok(ty)
+    crate::meta::arena::get_level_native(m, ty)
 }
 
 /// `withInferTypeConfig x`.
@@ -535,47 +312,41 @@ pub fn infer_type_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     // Held on v4.37 (its inference cache changed, see `check_infer_type_cache`): Rust callers reach
     // the compiled original there.
 
-    m.with_inc_rec_depth(|m| with_infer_type_config(m, |m| infer(m, &e)))
-}
-
-/// `inferTypeImp.infer e`.
-fn infer(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
-    match e.view() {
-        ExprView::Const { decl_name, us } if us.is_nil() => infer_const_type(m, decl_name, us),
-        ExprView::Const { decl_name, us } => {
-            let (c, us) = (decl_name.clone(), us.clone());
-            check_infer_type_cache(m, e, |m| infer_const_type(m, &c, &us))
-        }
-        ExprView::Proj {
-            type_name,
-            idx,
-            r#struct,
-        } => {
-            let (n, i, s) = (type_name.clone(), idx.clone(), r#struct.clone());
-            check_infer_type_cache(m, e, |m| infer_proj_type(m, &n, &i, &s))
-        }
-        ExprView::App { .. } => check_infer_type_cache(m, e, |m| {
-            infer_app_type(m, e.get_app_fn(), &LArray::from_vec(e.get_app_args()))
-        }),
-        ExprView::Mvar { mvar_id } => infer_mvar_type(m, mvar_id),
-        ExprView::Fvar { fvar_id } => infer_fvar_type(m, fvar_id),
-        ExprView::Bvar { de_bruijn_index } => {
-            let b = Expr::bvar(de_bruijn_index.clone());
-            throw(m, m!("unexpected bound variable ", b))
-        }
-        ExprView::Mdata { expr, .. } => infer(m, expr),
-        ExprView::Lit { a0 } => Ok(crate::data::vocab::expr::literal_type(a0)),
-        ExprView::Sort { u } => Ok(Expr::sort(Level::succ(u.clone()))),
-        ExprView::ForallE { .. } => check_infer_type_cache(m, e, |m| infer_forall_type(m, e)),
-        ExprView::Lam { .. } | ExprView::LetE { .. } => {
-            check_infer_type_cache(m, e, |m| infer_lambda_type(m, e))
-        }
-        _ => unreachable!("Expr: a constructor"),
-    }
+    m.with_inc_rec_depth(|m| crate::meta::arena::infer_type_native(m, &e))
 }
 
 // ---------------------------------------------------------------------------------------------
 // `isProp`, `isProof`, `isType`.
+
+// ---------------------------------------------------------------------------------------------
+// The quick approximations (Lean v4.36.0 `src/Lean/Meta/InferType.lean`): `isPropQuick`,
+// `isProofQuick` and `isTypeQuick` answer from a head's declared type, without inference; `isProp`,
+// `isProof` and `isType` ask the native engine only where they are `undef` (spec 027 FR41).
+
+/// The declared type of a constant at its levels (`inferConstType`), a free variable
+/// (`inferFVarType`) or a metavariable (`inferMVarType`); `None` for any other term.
+fn head_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+    Ok(Some(match e.view() {
+        ExprView::Const { decl_name, us } => infer_const_type(m, decl_name, us)?,
+        ExprView::Fvar { fvar_id } => match crate::meta::meta_basic::lctx_find(m.lctx(), fvar_id) {
+            Some(d) => {
+                use crate::meta::basic::LocalDeclExt as _;
+                d.type_().clone()
+            }
+            None => return lean::fvar_id_throw_unknown::<Expr>(m, fvar_id.clone()).map(Some),
+        },
+        ExprView::Mvar { mvar_id } => match lean::metavar_context_find_decl_q(&m.mctx(), mvar_id) {
+            Some(d) => d.r#type().clone(),
+            None => {
+                return throw(
+                    m,
+                    m!("unknown metavariable '?", mvar_id.name().clone(), "'"),
+                );
+            }
+        },
+        _ => return Ok(None),
+    }))
+}
 
 /// `isAlwaysZero u`.
 fn is_always_zero(u: &Level) -> bool {
@@ -587,16 +358,15 @@ fn is_always_zero(u: &Level) -> bool {
     }
 }
 
-fn instantiate_level_mvars(m: &mut MetaM<'_>, u: &Level) -> Level {
-    lean::instantiate_level_mvars(m, u.clone())
-}
-
 /// `isArrowProp type n`.
 fn is_arrow_prop(m: &mut MetaM<'_>, e: &Expr, n: usize) -> MetaResult<LBool> {
     match (e.view(), n) {
-        (ExprView::Sort { u }, 0) => Ok(LBool::of_bool(is_always_zero(&instantiate_level_mvars(
-            m, u,
-        )))),
+        (ExprView::Sort { u }, 0) => Ok(
+            match is_always_zero(&lean::instantiate_level_mvars(m, u.clone())) {
+                true => LBool::True,
+                false => LBool::False,
+            },
+        ),
         (ExprView::ForallE { .. }, 0) => Ok(LBool::False),
         (ExprView::ForallE { body, .. }, n) => is_arrow_prop(m, body, n - 1),
         (ExprView::LetE { body, .. }, n) => is_arrow_prop(m, body, n),
@@ -607,68 +377,16 @@ fn is_arrow_prop(m: &mut MetaM<'_>, e: &Expr, n: usize) -> MetaResult<LBool> {
 
 /// `isPropQuickApp f n`.
 fn is_prop_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<LBool> {
+    if let Some(t) = head_type(m, e)? {
+        return is_arrow_prop(m, &t, arity);
+    }
     match e.view() {
-        ExprView::Const { decl_name, us } => {
-            let t = infer_const_type(m, decl_name, us)?;
-            is_arrow_prop(m, &t, arity)
-        }
-        ExprView::Fvar { fvar_id } => {
-            let t = infer_fvar_type(m, fvar_id)?;
-            is_arrow_prop(m, &t, arity)
-        }
-        ExprView::Mvar { mvar_id } => {
-            let t = infer_mvar_type(m, mvar_id)?;
-            is_arrow_prop(m, &t, arity)
-        }
         ExprView::App { r#fn, .. } => is_prop_quick_app(m, r#fn, arity + 1),
         ExprView::Mdata { expr, .. } => is_prop_quick_app(m, expr, arity),
         ExprView::LetE { body, .. } => is_prop_quick_app(m, body, arity),
         ExprView::Lam { .. } if arity == 0 => Ok(LBool::False),
         ExprView::Lam { body, .. } => is_prop_quick_app(m, body, arity - 1),
         _ => Ok(LBool::Undef),
-    }
-}
-
-/// `isPropQuick e`.
-pub fn is_prop_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    {
-        match e.view() {
-            ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
-            ExprView::Lit { .. } | ExprView::Sort { .. } | ExprView::Lam { .. } => Ok(LBool::False),
-            ExprView::LetE { body, .. } | ExprView::ForallE { body, .. } => is_prop_quick(m, body),
-            ExprView::Mdata { expr, .. } => is_prop_quick(m, expr),
-            ExprView::Const { decl_name, us } => {
-                let t = infer_const_type(m, decl_name, us)?;
-                is_arrow_prop(m, &t, 0)
-            }
-            ExprView::Fvar { fvar_id } => {
-                let t = infer_fvar_type(m, fvar_id)?;
-                is_arrow_prop(m, &t, 0)
-            }
-            ExprView::Mvar { mvar_id } => {
-                let t = infer_mvar_type(m, mvar_id)?;
-                is_arrow_prop(m, &t, 0)
-            }
-            ExprView::App { r#fn, .. } => is_prop_quick_app(m, r#fn, 1),
-            _ => unreachable!("Expr: a constructor"),
-        }
-    }
-}
-
-/// `isProp e`.
-pub fn is_prop(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
-    match is_prop_quick(m, e)? {
-        LBool::True => Ok(true),
-        LBool::False => Ok(false),
-        LBool::Undef => {
-            let t = m.infer_type(e.clone())?;
-            let t = m.whnf_d(t)?;
-            match t.view() {
-                ExprView::Sort { u } => Ok(is_always_zero(&instantiate_level_mvars(m, u))),
-                _ => Ok(false),
-            }
-        }
     }
 }
 
@@ -698,6 +416,10 @@ impl ArrowProp {
     }
 }
 
+crate::static_name! {
+    N_OUT_PARAM = "outParam";
+}
+
 /// `isArrowProposition'.checkProp e`: `.true` for `Prop`, `.false` for `Type _`.
 fn check_prop(e: &Expr) -> ArrowProp {
     match e.view() {
@@ -715,10 +437,6 @@ fn check_prop(e: &Expr) -> ArrowProp {
         }
         _ => ArrowProp::Undef,
     }
-}
-
-crate::static_name! {
-    N_OUT_PARAM = "outParam";
 }
 
 /// `isArrowProposition'.processResult r binderType`.
@@ -761,19 +479,10 @@ fn is_arrow_proposition(m: &mut MetaM<'_>, e: &Expr, n: usize) -> MetaResult<LBo
 
 /// `isProofQuickApp f n`.
 fn is_proof_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<LBool> {
+    if let Some(t) = head_type(m, e)? {
+        return is_arrow_proposition(m, &t, arity);
+    }
     match e.view() {
-        ExprView::Const { decl_name, us } => {
-            let t = infer_const_type(m, decl_name, us)?;
-            is_arrow_proposition(m, &t, arity)
-        }
-        ExprView::Fvar { fvar_id } => {
-            let t = infer_fvar_type(m, fvar_id)?;
-            is_arrow_proposition(m, &t, arity)
-        }
-        ExprView::Mvar { mvar_id } => {
-            let t = infer_mvar_type(m, mvar_id)?;
-            is_arrow_proposition(m, &t, arity)
-        }
         ExprView::App { r#fn, .. } => is_proof_quick_app(m, r#fn, arity + 1),
         ExprView::Mdata { expr, .. } => is_proof_quick_app(m, expr, arity),
         ExprView::LetE { body, .. } => is_proof_quick_app(m, body, arity),
@@ -783,31 +492,41 @@ fn is_proof_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<L
     }
 }
 
+/// `isPropQuick e`.
+pub fn is_prop_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
+    match e.view() {
+        ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
+        ExprView::Lit { .. } | ExprView::Sort { .. } | ExprView::Lam { .. } => Ok(LBool::False),
+        ExprView::LetE { body, .. } | ExprView::ForallE { body, .. } => is_prop_quick(m, body),
+        ExprView::Mdata { expr, .. } => is_prop_quick(m, expr),
+        ExprView::App { r#fn, .. } => is_prop_quick_app(m, r#fn, 1),
+        _ => {
+            let t = head_type(m, e)?.expect("a constant, a free variable or a metavariable");
+            is_arrow_prop(m, &t, 0)
+        }
+    }
+}
+
+/// `isProp e`.
+pub fn is_prop(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
+    match is_prop_quick(m, e)? {
+        LBool::True => Ok(true),
+        LBool::False => Ok(false),
+        LBool::Undef => crate::meta::arena::is_prop_native(m, e),
+    }
+}
+
 /// `isProofQuick e`.
 pub fn is_proof_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    {
-        match e.view() {
-            ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
-            ExprView::Lit { .. } | ExprView::Sort { .. } | ExprView::ForallE { .. } => {
-                Ok(LBool::False)
-            }
-            ExprView::Lam { body, .. } | ExprView::LetE { body, .. } => is_proof_quick(m, body),
-            ExprView::Mdata { expr, .. } => is_proof_quick(m, expr),
-            ExprView::Const { decl_name, us } => {
-                let t = infer_const_type(m, decl_name, us)?;
-                is_arrow_proposition(m, &t, 0)
-            }
-            ExprView::Fvar { fvar_id } => {
-                let t = infer_fvar_type(m, fvar_id)?;
-                is_arrow_proposition(m, &t, 0)
-            }
-            ExprView::Mvar { mvar_id } => {
-                let t = infer_mvar_type(m, mvar_id)?;
-                is_arrow_proposition(m, &t, 0)
-            }
-            ExprView::App { r#fn, .. } => is_proof_quick_app(m, r#fn, 1),
-            _ => unreachable!("Expr: a constructor"),
+    match e.view() {
+        ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
+        ExprView::Lit { .. } | ExprView::Sort { .. } | ExprView::ForallE { .. } => Ok(LBool::False),
+        ExprView::Lam { body, .. } | ExprView::LetE { body, .. } => is_proof_quick(m, body),
+        ExprView::Mdata { expr, .. } => is_proof_quick(m, expr),
+        ExprView::App { r#fn, .. } => is_proof_quick_app(m, r#fn, 1),
+        _ => {
+            let t = head_type(m, e)?.expect("a constant, a free variable or a metavariable");
+            is_arrow_proposition(m, &t, 0)
         }
     }
 }
@@ -817,40 +536,28 @@ pub fn is_proof(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     match is_proof_quick(m, e)? {
         LBool::True => Ok(true),
         LBool::False => Ok(false),
-        LBool::Undef => {
-            let t = m.infer_type(e.clone())?;
-            is_prop(m, &t)
-        }
+        LBool::Undef => crate::meta::arena::is_proof_native(m, e),
     }
 }
 
 /// `isArrowType type n`.
 fn is_arrow_type(e: &Expr, n: usize) -> LBool {
-    match e.view() {
-        ExprView::Sort { .. } if n == 0 => LBool::True,
-        ExprView::ForallE { .. } if n == 0 => LBool::False,
-        ExprView::ForallE { body, .. } => is_arrow_type(body, n - 1),
-        ExprView::LetE { body, .. } => is_arrow_type(body, n),
-        ExprView::Mdata { expr, .. } => is_arrow_type(expr, n),
+    match (e.view(), n) {
+        (ExprView::Sort { .. }, 0) => LBool::True,
+        (ExprView::ForallE { .. }, 0) => LBool::False,
+        (ExprView::ForallE { body, .. }, n) => is_arrow_type(body, n - 1),
+        (ExprView::LetE { body, .. }, n) => is_arrow_type(body, n),
+        (ExprView::Mdata { expr, .. }, n) => is_arrow_type(expr, n),
         _ => LBool::Undef,
     }
 }
 
 /// `isTypeQuickApp f n`.
 fn is_type_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<LBool> {
+    if let Some(t) = head_type(m, e)? {
+        return Ok(is_arrow_type(&t, arity));
+    }
     match e.view() {
-        ExprView::Const { decl_name, us } => {
-            let t = infer_const_type(m, decl_name, us)?;
-            Ok(is_arrow_type(&t, arity))
-        }
-        ExprView::Fvar { fvar_id } => {
-            let t = infer_fvar_type(m, fvar_id)?;
-            Ok(is_arrow_type(&t, arity))
-        }
-        ExprView::Mvar { mvar_id } => {
-            let t = infer_mvar_type(m, mvar_id)?;
-            Ok(is_arrow_type(&t, arity))
-        }
         ExprView::App { r#fn, .. } => is_type_quick_app(m, r#fn, arity + 1),
         ExprView::Mdata { expr, .. } => is_type_quick_app(m, expr, arity),
         ExprView::LetE { body, .. } => is_type_quick_app(m, body, arity),
@@ -861,29 +568,17 @@ fn is_type_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<LB
 }
 
 /// `isTypeQuick e`.
-pub fn is_type_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    {
-        match e.view() {
-            ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
-            ExprView::Lit { .. } | ExprView::Lam { .. } => Ok(LBool::False),
-            ExprView::Sort { .. } | ExprView::ForallE { .. } => Ok(LBool::True),
-            ExprView::LetE { body, .. } => is_type_quick(m, body),
-            ExprView::Mdata { expr, .. } => is_type_quick(m, expr),
-            ExprView::Const { decl_name, us } => {
-                let t = infer_const_type(m, decl_name, us)?;
-                Ok(is_arrow_type(&t, 0))
-            }
-            ExprView::Fvar { fvar_id } => {
-                let t = infer_fvar_type(m, fvar_id)?;
-                Ok(is_arrow_type(&t, 0))
-            }
-            ExprView::Mvar { mvar_id } => {
-                let t = infer_mvar_type(m, mvar_id)?;
-                Ok(is_arrow_type(&t, 0))
-            }
-            ExprView::App { r#fn, .. } => is_type_quick_app(m, r#fn, 1),
-            _ => unreachable!("Expr: a constructor"),
+fn is_type_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
+    match e.view() {
+        ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
+        ExprView::Lit { .. } | ExprView::Lam { .. } => Ok(LBool::False),
+        ExprView::Sort { .. } | ExprView::ForallE { .. } => Ok(LBool::True),
+        ExprView::LetE { body, .. } => is_type_quick(m, body),
+        ExprView::Mdata { expr, .. } => is_type_quick(m, expr),
+        ExprView::App { r#fn, .. } => is_type_quick_app(m, r#fn, 1),
+        _ => {
+            let t = head_type(m, e)?.expect("a constant, a free variable or a metavariable");
+            Ok(is_arrow_type(&t, 0))
         }
     }
 }
@@ -893,83 +588,26 @@ pub fn is_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     match is_type_quick(m, e)? {
         LBool::True => Ok(true),
         LBool::False => Ok(false),
-        LBool::Undef => {
-            let t = m.infer_type(e.clone())?;
-            let t = m.whnf_d(t)?;
-            Ok(matches!(t.view(), ExprView::Sort { .. }))
-        }
+        LBool::Undef => crate::meta::arena::is_type_native(m, e),
     }
 }
 
 /// `typeFormerTypeLevelQuick type`.
-pub fn type_former_type_level_quick(ty: &Expr) -> Option<Level> {
-    let mut t = ty;
+fn type_former_type_level_quick(mut ty: &Expr) -> Option<&Level> {
     loop {
-        match t.view() {
-            ExprView::ForallE { body, .. } => t = body,
-            ExprView::Sort { u } => return Some(u.clone()),
+        match ty.view() {
+            ExprView::ForallE { body, .. } => ty = body,
+            ExprView::Sort { u } => return Some(u),
             _ => return None,
         }
     }
 }
 
-/// `savingCache x`: `x` with the cache put back afterwards, whatever happens.
-fn saving_cache<R>(
-    m: &mut MetaM<'_>,
-    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
-) -> MetaResult<R> {
-    let saved = m.with_state(|s| s.cache().clone());
-    let r = k(m);
-    m.state().update(|s| s.with_cache(saved));
-    r
-}
-
 /// `typeFormerTypeLevel type`: `u` when `type` is `Sort u` or `As → Sort u`.
 pub fn type_former_type_level(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Option<Level>> {
-    if let Some(l) = type_former_type_level_quick(ty) {
-        return Ok(Some(l));
-    }
-    saving_cache(m, |m| tftl_go(m, ty.clone(), Vec::new()))
-}
-
-fn tftl_go(m: &mut MetaM<'_>, ty: Expr, xs: Vec<Expr>) -> MetaResult<Option<Level>> {
-    match ty.view() {
-        ExprView::Sort { u } => Ok(Some(u.clone())),
-        ExprView::ForallE {
-            binder_name,
-            binder_type,
-            body,
-            binder_info,
-        } => {
-            let d = slean_leanobj::instantiate::instantiate_rev(
-                binder_type,
-                &LArray::from_vec(xs.clone()),
-            );
-            let id = m.mk_fresh_fvar_id();
-            let lctx = lean::local_context_mk_local_decl(
-                m.lctx().clone(),
-                id.clone(),
-                binder_name.clone(),
-                d,
-                binder_info,
-                0,
-            );
-            let b = body.clone();
-            m.with_lctx(lctx, |m| {
-                let mut xs = xs;
-                xs.push(Expr::fvar(id));
-                tftl_go(m, b, xs)
-            })
-        }
-        _ => {
-            let t = slean_leanobj::instantiate::instantiate_rev(&ty, &LArray::from_vec(xs));
-            let t = m.whnf_d(t)?;
-            match t.view() {
-                ExprView::Sort { u } => Ok(Some(u.clone())),
-                ExprView::ForallE { .. } => tftl_go(m, t.clone(), Vec::new()),
-                _ => Ok(None),
-            }
-        }
+    match type_former_type_level_quick(ty) {
+        Some(u) => Ok(Some(u.clone())),
+        None => crate::meta::arena::type_former_type_level_native(m, ty),
     }
 }
 
@@ -986,8 +624,7 @@ pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
 
 /// `isTypeFormer e`.
 pub fn is_type_former(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
-    let t = m.infer_type(e.clone())?;
-    is_type_former_type(m, &t)
+    crate::meta::arena::is_type_former_native(m, e)
 }
 
 /// Whether `t` mentions one of the free variables `xs`.
@@ -1071,53 +708,9 @@ pub mod exports {
 
     // The helpers' own entries (the module's sweep).
 
-    use lean_types::lean::data::l_bool::LBool as LeanLBool;
-    use lean_types::lean::meta::infer_type::{ArrowPropResult, ArrowPropResultView};
-
-    fn lean_lbool(b: LBool) -> LeanLBool {
-        match b {
-            LBool::False => LeanLBool::False,
-            LBool::True => LeanLBool::True,
-            LBool::Undef => LeanLBool::Undef,
-        }
-    }
-    fn rust_lbool(b: LeanLBool) -> LBool {
-        match b {
-            LeanLBool::False => LBool::False,
-            LeanLBool::True => LBool::True,
-            LeanLBool::Undef => LBool::Undef,
-        }
-    }
-    fn usize_of(n: &Nat) -> usize {
-        n.to_u64().map_or(usize::MAX, |n| n as usize)
-    }
-    fn to_lean_arrow(r: ArrowProp) -> ArrowPropResult {
-        match r {
-            ArrowProp::False => ArrowPropResult::r#false(),
-            ArrowProp::True => ArrowPropResult::r#true(),
-            ArrowProp::Undef => ArrowPropResult::undef(),
-            ArrowProp::Bvar(i) => ArrowPropResult::bvar(Nat::from_u64(i as u64)),
-        }
-    }
-    fn of_lean_arrow(r: &ArrowPropResult) -> ArrowProp {
-        match r.view() {
-            ArrowPropResultView::False => ArrowProp::False,
-            ArrowPropResultView::True => ArrowProp::True,
-            ArrowPropResultView::Undef => ArrowProp::Undef,
-            ArrowPropResultView::Bvar { idx } => ArrowProp::Bvar(usize_of(idx)),
-            _ => unreachable!(),
-        }
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.throwFunctionExpected", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn throw_function_expected_obj(m: &mut MetaM<'_>, f: Expr) -> MetaResult<lean_obj::Obj> {
         super::throw_function_expected(m, &f)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferAppType", boxed)]
-    pub fn infer_app_type(m: &mut MetaM<'_>, f: Expr, args: &LArray<Expr>) -> MetaResult<Expr> {
-        super::infer_app_type(m, &f, args)
-    }
-    #[lean_obj::lean_export("Lean.Meta.throwIncorrectNumberOfLevels", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn throw_incorrect_number_of_levels_obj(
         m: &mut MetaM<'_>,
         c: Name,
@@ -1125,164 +718,20 @@ pub mod exports {
     ) -> MetaResult<lean_obj::Obj> {
         super::throw_incorrect_number_of_levels(m, &c, &us)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferConstType", boxed)]
-    pub fn infer_const_type(m: &mut MetaM<'_>, c: Name, us: List<Level>) -> MetaResult<Expr> {
-        super::infer_const_type(m, &c, &us)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferProjType", boxed)]
-    pub fn infer_proj_type(
-        m: &mut MetaM<'_>,
-        struct_name: Name,
-        idx: Nat,
-        e: Expr,
-    ) -> MetaResult<Expr> {
-        super::infer_proj_type(m, &struct_name, &idx, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.throwTypeExpected", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn throw_type_expected_obj(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<lean_obj::Obj> {
         super::throw_type_expected(m, &ty)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferForallType", boxed)]
-    pub fn infer_forall_type(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        super::infer_forall_type(m, &e)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferLambdaType", boxed)]
-    pub fn infer_lambda_type(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        super::infer_lambda_type(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.throwUnknownMVar", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn throw_unknown_mvar_obj(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<lean_obj::Obj> {
-        super::throw_unknown_mvar(m, &id)
+        throw(m, m!("unknown metavariable '?", id.name().clone(), "'"))
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferMVarType", boxed)]
-    pub fn infer_mvar_type(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<Expr> {
-        super::infer_mvar_type(m, &id)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferFVarType", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
-    pub fn infer_fvar_type(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<Expr> {
-        super::infer_fvar_type(m, &id)
-    }
-    /// `checkInferTypeCache e inferType` (the inferring action a `MetaM Expr`).
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.checkInferTypeCache", boxed)]
-    pub fn check_infer_type_cache(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        infer: lean_obj::Obj,
-    ) -> MetaResult<Expr> {
-        let c = lean_obj::closure::Closure::from_obj(infer);
-        super::check_infer_type_cache(m, &e, |m| {
-            c.call(m, vec![])
-                .map(Expr::from_obj)
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-    /// `withInferTypeConfig x` (`x` a `MetaM α`).
-    #[lean_obj::lean_export("Lean.Meta.withInferTypeConfig", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
-    pub fn with_infer_type_config_obj(
-        m: &mut MetaM<'_>,
-        x: lean_obj::Obj,
-    ) -> MetaResult<lean_obj::Obj> {
-        let c = lean_obj::closure::Closure::from_obj(x);
-        super::with_infer_type_config(m, |m| {
-            c.call(m, vec![])
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferTypeImp.infer", boxed)]
-    pub fn infer(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        super::infer(m, &e)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isAlwaysZero", boxed)]
-    pub fn is_always_zero(u: &Level) -> bool {
-        super::is_always_zero(u)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProp", boxed, ret_repr = u8)]
-    pub fn is_arrow_prop(m: &mut MetaM<'_>, e: Expr, n: Nat) -> MetaResult<LeanLBool> {
-        super::is_arrow_prop(m, &e, usize_of(&n)).map(lean_lbool)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isPropQuickApp", boxed, ret_repr = u8)]
-    pub fn is_prop_quick_app(m: &mut MetaM<'_>, e: Expr, arity: Nat) -> MetaResult<LeanLBool> {
-        super::is_prop_quick_app(m, &e, usize_of(&arity)).map(lean_lbool)
-    }
-    #[lean_obj::lean_export("Lean.Meta.isPropQuick", boxed, ret_repr = u8)]
-    pub fn is_prop_quick_l(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LeanLBool> {
-        super::is_prop_quick(m, &e).map(lean_lbool)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.toArrowPropResult", boxed, repr(x0 = u8))]
-    pub fn to_arrow_prop_result(b: LeanLBool) -> ArrowPropResult {
-        to_lean_arrow(ArrowProp::of_lbool(rust_lbool(b)))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.ArrowPropResult.toLBool", boxed, ret_repr = u8)]
-    pub fn arrow_prop_result_to_lbool(r: &ArrowPropResult) -> LeanLBool {
-        lean_lbool(of_lean_arrow(r).to_lbool())
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'", boxed)]
-    pub fn is_arrow_proposition_prime(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        n: &Nat,
-    ) -> MetaResult<ArrowPropResult> {
-        super::is_arrow_proposition_prime(m, &e, usize_of(n)).map(to_lean_arrow)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'.checkProp",
-        boxed
-    )]
-    pub fn check_prop(e: &Expr) -> ArrowPropResult {
-        to_lean_arrow(super::check_prop(e))
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'.processResult",
-        boxed
-    )]
-    pub fn process_result(r: ArrowPropResult, binder_type: &Expr) -> ArrowPropResult {
-        to_lean_arrow(super::process_result(of_lean_arrow(&r), binder_type))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition", boxed, ret_repr = u8)]
-    pub fn is_arrow_proposition(m: &mut MetaM<'_>, e: Expr, n: &Nat) -> MetaResult<LeanLBool> {
-        super::is_arrow_proposition(m, &e, usize_of(n)).map(lean_lbool)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isProofQuickApp", boxed, ret_repr = u8)]
-    pub fn is_proof_quick_app(m: &mut MetaM<'_>, e: Expr, arity: Nat) -> MetaResult<LeanLBool> {
-        super::is_proof_quick_app(m, &e, usize_of(&arity)).map(lean_lbool)
+    pub fn is_prop_quick_l(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LBool> {
+        super::is_prop_quick(m, &e)
     }
     #[lean_obj::lean_export("Lean.Meta.isProofQuick", boxed, ret_repr = u8)]
-    pub fn is_proof_quick_l(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LeanLBool> {
-        super::is_proof_quick(m, &e).map(lean_lbool)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isArrowType", boxed, red_arg(x0 borrowed, x1, void), red_arg_boxed, ret_repr = u8)]
-    pub fn is_arrow_type(_m: &mut MetaM<'_>, e: &Expr, n: Nat) -> MetaResult<LeanLBool> {
-        Ok(lean_lbool(super::is_arrow_type(e, usize_of(&n))))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isTypeQuickApp", boxed, ret_repr = u8)]
-    pub fn is_type_quick_app(m: &mut MetaM<'_>, e: Expr, arity: Nat) -> MetaResult<LeanLBool> {
-        super::is_type_quick_app(m, &e, usize_of(&arity)).map(lean_lbool)
-    }
-    #[lean_obj::lean_export("Lean.Meta.isTypeQuick", boxed, ret_repr = u8)]
-    pub fn is_type_quick_l(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LeanLBool> {
-        super::is_type_quick(m, &e).map(lean_lbool)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.InferType.0.Lean.Meta.typeFormerTypeLevel.go",
-        boxed
-    )]
-    pub fn type_former_type_level_go(
-        m: &mut MetaM<'_>,
-        ty: Expr,
-        xs: LArray<Expr>,
-    ) -> MetaResult<lean_types::Option<Level>> {
-        let xs: Vec<Expr> = xs.iter().cloned().collect();
-        Ok(lean_types::Option::from_option(super::tftl_go(m, ty, xs)?))
+    pub fn is_proof_quick_l(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LBool> {
+        super::is_proof_quick(m, &e)
     }
     use super::*;
-
-    fn lbool(b: LBool) -> u8 {
-        match b {
-            LBool::False => 0,
-            LBool::True => 1,
-            LBool::Undef => 2,
-        }
-    }
 
     /// `inferTypeImp e` (`@[export lean_infer_type]`).
     #[lean_obj::lean_export("Lean.Meta.inferTypeImp", symbol = "lean_infer_type", owned_slots = [0, 1, 2, 3], boxed, slot)]
@@ -1308,21 +757,6 @@ pub mod exports {
         super::is_type(m, &e)
     }
 
-    /// `isPropQuick e`.
-    pub fn is_prop_quick(m: &mut MetaM<'_>, e: Expr) -> MetaResult<u8> {
-        super::is_prop_quick(m, &e).map(lbool)
-    }
-
-    /// `isProofQuick e`.
-    pub fn is_proof_quick(m: &mut MetaM<'_>, e: Expr) -> MetaResult<u8> {
-        super::is_proof_quick(m, &e).map(lbool)
-    }
-
-    /// `isTypeQuick e`.
-    pub fn is_type_quick(m: &mut MetaM<'_>, e: Expr) -> MetaResult<u8> {
-        super::is_type_quick(m, &e).map(lbool)
-    }
-
     /// `getLevel type`.
     #[lean_obj::lean_export("Lean.Meta.getLevel", boxed)]
     pub fn get_level(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Level> {
@@ -1330,7 +764,6 @@ pub mod exports {
     }
 
     /// `typeFormerTypeLevel type`.
-    #[lean_obj::lean_export("Lean.Meta.typeFormerTypeLevel", boxed)]
     pub fn type_former_type_level(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -1339,13 +772,11 @@ pub mod exports {
     }
 
     /// `isTypeFormerType type`.
-    #[lean_obj::lean_export("Lean.Meta.isTypeFormerType", boxed)]
     pub fn is_type_former_type(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<bool> {
         super::is_type_former_type(m, &ty)
     }
 
     /// `isPropFormerType type`.
-    #[lean_obj::lean_export("Lean.Meta.isPropFormerType", boxed)]
     pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<bool> {
         super::is_prop_former_type(m, &ty)
     }
@@ -1356,20 +787,12 @@ pub mod exports {
         super::is_type_former(m, &e)
     }
 
-    /// `typeFormerTypeLevelQuick type`.
-    #[lean_obj::lean_export("Lean.Meta.typeFormerTypeLevelQuick", boxed)]
-    pub fn type_former_type_level_quick(ty: &Expr) -> lean_types::Option<Level> {
-        lean_types::Option::from_option(super::type_former_type_level_quick(ty))
-    }
-
     /// `arrowDomainsN n type`.
-    #[lean_obj::lean_export("Lean.Meta.arrowDomainsN", boxed)]
     pub fn arrow_domains_n(m: &mut MetaM<'_>, n: Nat, ty: Expr) -> MetaResult<LArray<Expr>> {
         super::arrow_domains_n(m, n.to_small().unwrap_or(usize::MAX), &ty)
     }
 
     /// `inferArgumentTypesN n e`.
-    #[lean_obj::lean_export("Lean.Meta.inferArgumentTypesN", boxed)]
     pub fn infer_argument_types_n(m: &mut MetaM<'_>, n: Nat, e: Expr) -> MetaResult<LArray<Expr>> {
         super::infer_argument_types_n(m, n.to_small().unwrap_or(usize::MAX), &e)
     }

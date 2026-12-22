@@ -6,8 +6,8 @@
 //! are precomputed (objects are made persistent so compiled code can be shared by threads), and
 //! self tail calls are marked as the C++ interpreter detects them.
 
+use slean_base::sync::{OnceLock, RwLock};
 use std::collections::HashMap;
-use std::sync::{OnceLock, RwLock};
 
 use crate::abi;
 use crate::name::Name;
@@ -91,7 +91,8 @@ pub fn regions_generation() -> u64 {
 
 /// The count of released regions of the process's Lean environments (slean-ir-capi's, over
 /// lean-containers: spec 004 FR36, slean-ir depends on neither).
-static REGIONS_GENERATION: std::sync::OnceLock<fn() -> u64> = std::sync::OnceLock::new();
+static REGIONS_GENERATION: slean_base::sync::OnceLock<fn() -> u64> =
+    slean_base::sync::OnceLock::new();
 
 /// Registers [`REGIONS_GENERATION`] (slean-ir-capi's `install`, before any Lean code runs).
 pub fn set_regions_generation(generation: fn() -> u64) {
@@ -111,7 +112,7 @@ pub(crate) fn note_regions_released() {
 /// process, would empty the maps it reads.
 #[cfg(test)]
 pub(crate) fn regions_test_lock() -> std::sync::MutexGuard<'static, ()> {
-    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    static LOCK: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
     LOCK.lock().unwrap_or_else(|p| p.into_inner())
 }
 
@@ -223,6 +224,11 @@ impl<H, V: Clone> ByImports<H, V> {
             .and_then(|(_, answers)| answers.get(&(f, boxed)).cloned())
     }
 
+    /// What the imports at `key` hold, once recorded.
+    pub fn held(&self, key: usize) -> Option<&H> {
+        self.sets.get(key).map(|(h, _)| h)
+    }
+
     /// Records `v` for `f` (or its boxed version) in the imports at `key`, holding `hold()` for
     /// imports not yet recorded.
     pub fn insert(&mut self, key: usize, hold: impl FnOnce() -> H, f: FnId, boxed: bool, v: V) {
@@ -234,6 +240,358 @@ impl<H, V: Clone> ByImports<H, V> {
             .or_insert_with(|| (hold(), FxMap::default()))
             .1
             .insert((f, boxed), v);
+    }
+}
+
+/// spec 015 FR73: which versions of its module and of what that imports a function's code was
+/// compiled from ([`worlds`]). An imported declaration's code is kept by the declaration and its
+/// module's world: what is compiled from it (its callees' addresses, their inlined bodies, what
+/// their types say) is its module's and those of the modules it imports, so two environments share
+/// it only where all of these are the same.
+pub type World = u32;
+
+/// spec 015 FR73: the world of an imported declaration's code that is not compiled from the
+/// environment asking for it (a body read from its module's file now, spec 015 FR60): never
+/// compiled just in time.
+pub const ALONE: World = 0;
+
+/// spec 015 FR73: the world of the declarations of the module being elaborated: each is an object
+/// of that elaboration alone.
+pub const HERE: World = 1;
+
+/// An imported module as an environment lists it, for [`worlds`].
+pub struct SeenModule {
+    pub name: FnId,
+    /// What tells this version of the module from every other: where the environment read its data
+    /// and its IR declarations from, by the content of a pack or by the address of a persistent
+    /// object. `None` when either is neither (an address could then be another object's later).
+    pub version: Option<(usize, usize)>,
+    /// The modules it imports, as its own data lists them.
+    pub imports: std::sync::Arc<[FnId]>,
+    /// Its names that are another module's in the environment ([`Taken`]).
+    pub taken: Vec<Taken>,
+    /// spec 015 FR78: whether stock Lean loads its native code: its bodies' names are its own then
+    /// ([`Scope::Module`]).
+    pub native: bool,
+    /// spec 044 FR45: whether the environment's code runs this module's compiled code, which this process
+    /// hides from other code ([`crate::abi::shows_only_here`]).
+    pub shown: bool,
+}
+
+/// spec 015 FR73: a name of an imported module that the environment gives to another one, imported
+/// before it, so that code naming it runs that module's declaration.
+#[derive(Clone, Copy, Debug)]
+pub struct Taken {
+    /// Which of the module's names it is, the same in every environment that has the module in this
+    /// version (below 2^63).
+    pub name: u64,
+    /// The other module, by its place among those the environment imports.
+    pub by: usize,
+}
+
+/// The worlds given in this process.
+struct MetWorlds {
+    /// [`regions_generation`] when they were given: a released region's addresses are others'
+    /// later, so none given before is given again.
+    generation: u64,
+    /// A module's world, by its name, its version and what it imports ([`worlds`]).
+    given: FxMap<Box<[u64]>, World>,
+    /// The last world given: no number stands for two.
+    last: World,
+}
+
+impl MetWorlds {
+    fn fresh(&mut self) -> World {
+        self.last = self
+            .last
+            .checked_add(1)
+            .expect("fewer than 2^32 worlds in a process");
+        self.last
+    }
+
+    fn of(&mut self, key: &[u64]) -> World {
+        if let Some(&w) = self.given.get(key) {
+            return w;
+        }
+        let w = self.fresh();
+        self.given.insert(key.into(), w);
+        w
+    }
+}
+
+/// spec 015 FR73: the world of each of the modules `modules` an environment imports, in the
+/// environment's order. Two environments give a module the same world only when it and every module
+/// it imports, transitively, are in the same versions in both, and run the same way: a world stands
+/// for the module's name, its version, whether stock Lean loads its native code, whether the process
+/// shows its own compiled code of it to the environment's code, and its imports' worlds, compared
+/// whole. An import the environment does not have (a private one of a module it
+/// reads the public part of) counts as such: the code compiled there does not depend on it. A name of
+/// its own that is another module's in the environment counts with that module's world: the code naming
+/// it, its own or that of a module importing it, runs that module's declaration there. A module whose
+/// version is not known has a world no other environment has, and so does each module importing it.
+pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
+    static MET: OnceLock<slean_base::sync::Mutex<MetWorlds>> = OnceLock::new();
+    let start = std::time::Instant::now();
+    let met = MET.get_or_init(|| {
+        slean_base::sync::Mutex::new(MetWorlds {
+            generation: regions_generation(),
+            given: FxMap::default(),
+            last: HERE,
+        })
+    });
+    let mut met = met.lock().unwrap_or_else(|e| e.into_inner());
+    let generation = regions_generation();
+    if met.generation != generation {
+        met.generation = generation;
+        met.given.clear();
+    }
+    let first_new = met.last;
+    let place: FxMap<FnId, usize> = modules
+        .iter()
+        .enumerate()
+        .map(|(i, m)| (m.name, i))
+        .collect();
+    // Each module's world once it has one, and whether another environment may have it.
+    let mut given: Vec<Option<(World, bool)>> = vec![None; modules.len()];
+    let mut on_path = vec![false; modules.len()];
+    let mut path = Vec::new();
+    let mut key: Vec<u64> = Vec::new();
+    for i in 0..modules.len() {
+        path.push(i);
+        while let Some(&k) = path.last() {
+            if given[k].is_some() {
+                path.pop();
+                continue;
+            }
+            on_path[k] = true;
+            let m = &modules[k];
+            key.clear();
+            let mut shared = m.version.is_some();
+            if let Some((a, b)) = m.version {
+                let runs = u64::from(m.native) << 32 | u64::from(m.shown) << 33;
+                let name = u64::from(m.name) | runs;
+                key.extend([name, a as u64, b as u64]);
+            }
+            // An import listed after this module, whose world comes first.
+            let mut before = None;
+            for import in m.imports.iter() {
+                match place.get(import) {
+                    None => key.push(1 << 32 | u64::from(*import)),
+                    Some(&j) => match given[j] {
+                        Some((w, of_all)) => {
+                            shared &= of_all;
+                            key.push(u64::from(w));
+                        }
+                        // (modules that import each other: files of no one build)
+                        None if on_path[j] => shared = false,
+                        None => before = Some(j),
+                    },
+                }
+            }
+            for t in &m.taken {
+                match given[t.by] {
+                    Some((w, of_all)) => {
+                        shared &= of_all;
+                        key.extend([1 << 63 | t.name, u64::from(w)]);
+                    }
+                    None if on_path[t.by] => shared = false,
+                    None => before = Some(t.by),
+                }
+            }
+            if let Some(j) = before {
+                path.push(j);
+                continue;
+            }
+            let w = if shared { met.of(&key) } else { met.fresh() };
+            given[k] = Some((w, shared));
+            on_path[k] = false;
+            path.pop();
+        }
+    }
+    let new = met.last - first_new;
+    drop(met);
+    if let Some(t) = slean_base::log("jit") {
+        let unknown: Vec<String> = modules
+            .iter()
+            .filter(|m| m.version.is_none())
+            .map(|m| name_of(m.name).to_string())
+            .collect();
+        t.write(&format!(
+            "slean-ir jit: worlds of {} imported modules: {} new, {} no other import's ({:.2} ms){}{}\n",
+            modules.len(),
+            new,
+            given.iter().flatten().filter(|(_, shared)| !shared).count(),
+            start.elapsed().as_secs_f64() * 1e3,
+            if unknown.is_empty() { "" } else { ", of unknown versions: " },
+            unknown.join(" "),
+        ));
+    }
+    given
+        .into_iter()
+        .map(|g| g.expect("every module got its world").0)
+        .collect()
+}
+
+#[cfg(test)]
+mod worlds_tests {
+    use super::*;
+
+    fn id(s: &str) -> FnId {
+        intern(&Name::from_dotted(&format!("WorldsTests.{s}")))
+    }
+
+    fn module(name: &str, version: usize, imports: &[&str]) -> SeenModule {
+        SeenModule {
+            name: id(name),
+            version: Some((version, version + 1)),
+            imports: imports.iter().map(|i| id(i)).collect(),
+            taken: Vec::new(),
+            native: false,
+            shown: false,
+        }
+    }
+
+    /// spec 015 FR73: a module with a name that is another module's in the environment has a world of
+    /// its own, and so does each module importing it, the same one wherever the same module took the
+    /// same name; the module that took it keeps its own.
+    #[test]
+    fn a_module_whose_name_another_one_took_has_another_world() {
+        let _regions = regions_test_lock();
+        let at = |x: usize, taken: &[u64]| {
+            let mut p = module("TP", 20, &[]);
+            p.taken = taken.iter().map(|&name| Taken { name, by: 0 }).collect();
+            worlds(&[
+                module("TX", x, &[]),
+                p,
+                module("TM", 24, &["TP"]),
+                module("TO", 26, &[]),
+            ])
+        };
+        let (free, taken) = (at(30, &[]), at(30, &[7]));
+        assert_eq!((free[0], free[3]), (taken[0], taken[3]));
+        assert_ne!(free[1], taken[1], "the module whose name it is");
+        assert_ne!(free[2], taken[2], "a module importing it");
+        assert_eq!(at(30, &[7]), taken);
+        assert_eq!(at(30, &[]), free);
+        for other in [at(32, &[7]), at(30, &[8]), at(30, &[7, 8])] {
+            assert_ne!(other[1], taken[1], "another version, name, or one more");
+            assert_ne!(other[2], taken[2]);
+        }
+    }
+
+    /// spec 015 FR78, spec 044 FR45: a module run as its native code, a library's that stock Lean loads or
+    /// the process's own, has another world than the same one interpreted, and so has a module
+    /// importing it.
+    #[test]
+    fn a_module_run_as_native_code_has_a_world_of_its_own() {
+        let _regions = regions_test_lock();
+        let modules = |(native, shown)| {
+            let mut m = module("Native.A", 1, &[]);
+            (m.native, m.shown) = (native, shown);
+            worlds(&[m, module("Native.B", 2, &["Native.A"])])
+        };
+        let all = || [(false, false), (true, false), (false, true)].map(modules);
+        let [plain, native, shown] = all();
+        assert_eq!(all(), [plain.clone(), native.clone(), shown.clone()]);
+        for k in 0..2 {
+            assert!(plain[k] != native[k] && plain[k] != shown[k] && native[k] != shown[k]);
+        }
+    }
+
+    /// spec 015 FR73: a module keeps its world in another environment while it and what it
+    /// imports are the same, whatever other modules that environment has and in whatever order,
+    /// and changes it when one it imports, directly or through another module, changes version;
+    /// the version coming back (an edit undone) has the first one's world.
+    #[test]
+    fn a_world_is_a_modules_and_its_imports_versions() {
+        let _regions = regions_test_lock();
+        let at = |m: usize, x: usize, y: usize| {
+            worlds(&[
+                module("O", 8, &[]),
+                module("M", m, &["O"]),
+                module("X", x, &["M"]),
+                module("Y", y, &["X"]),
+            ])
+        };
+        let first = at(16, 32, 64);
+        assert_eq!(first, at(16, 32, 64), "the same imports");
+        assert!(first.iter().all(|&w| w != ALONE && w != HERE));
+        // X's and Y's own data unchanged, M's not
+        let edited = at(18, 32, 64);
+        assert_eq!(edited[0], first[0], "O imports nothing that changed");
+        assert!(edited[1..].iter().all(|w| !first.contains(w)));
+        assert_eq!(edited, at(18, 32, 64), "the same edited imports");
+        let again = at(20, 32, 64);
+        assert!(
+            again[1..]
+                .iter()
+                .all(|w| !edited.contains(w) && !first.contains(w))
+        );
+        assert_eq!(at(16, 32, 64), first, "the edit undone");
+        // Other modules around them, and another order, change nothing.
+        let more = worlds(&[
+            module("X", 32, &["M"]),
+            module("N", 40, &["O"]),
+            module("M", 16, &["O"]),
+            module("O", 8, &[]),
+        ]);
+        assert_eq!([more[3], more[2], more[0]], [first[0], first[1], first[2]]);
+    }
+
+    /// spec 015 FR73: an import the environment does not have is part of the world as such: the
+    /// same in every environment without it, another where it is there, whatever its version.
+    #[test]
+    fn an_import_that_is_not_there_is_part_of_the_world() {
+        let _regions = regions_test_lock();
+        let without =
+            |x: usize| worlds(&[module("AM", 72, &["APrivate"]), module("AX", x, &["AM"])]);
+        let a = without(80);
+        assert_eq!(a, without(80));
+        assert_eq!(a[0], without(88)[0]);
+        let with = |p: usize| {
+            worlds(&[
+                module("AM", 72, &["APrivate"]),
+                module("AX", 80, &["AM"]),
+                module("APrivate", p, &[]),
+            ])
+        };
+        let b = with(96);
+        assert!(b.iter().all(|w| !a.contains(w)));
+        assert!(with(104).iter().all(|w| !a.contains(w) && !b.contains(w)));
+        assert_eq!(b, with(96));
+    }
+
+    /// spec 015 FR73: nothing is shared where a version is not known: a module whose objects are
+    /// not persistent, modules importing each other, and every module importing either, have
+    /// worlds no other environment has, the same imports again included; so has every module once
+    /// regions are released.
+    #[test]
+    fn a_module_of_an_unknown_version_shares_its_world_with_none() {
+        let _regions = regions_test_lock();
+        let list = || {
+            let mut unknown = module("U", 0, &[]);
+            unknown.version = None;
+            vec![
+                module("P", 8, &[]),
+                unknown,
+                module("UI", 16, &["P", "U"]),
+                module("UII", 24, &["UI"]),
+                module("C1", 40, &["C2"]),
+                module("C2", 48, &["C1"]),
+                module("Q", 56, &["P"]),
+            ]
+        };
+        let (a, b) = (worlds(&list()), worlds(&list()));
+        for k in 1..6 {
+            assert!(!b.contains(&a[k]), "module {k}");
+            assert_eq!(a.iter().filter(|&&w| w == a[k]).count(), 1, "module {k}");
+        }
+        for k in [0, 6] {
+            assert_eq!(a[k], b[k], "module {k}");
+        }
+        note_regions_released();
+        let c = worlds(&list());
+        assert!(c.iter().all(|w| !a.contains(w) && !b.contains(w)));
     }
 }
 
@@ -306,6 +664,25 @@ struct Interner {
     /// again as the same allocation (the decoder shares one per persistent name object) is found
     /// without hashing its components.
     by_addr: FxMap<usize, FnId>,
+    /// spec 015 FR74, FR78: the id of each name as the bodies of a scope use it ([`intern_in`]), by
+    /// the name's own id, and back.
+    scoped: FxMap<(Scope, FnId), FnId>,
+    own: FxMap<FnId, (Scope, FnId)>,
+}
+
+/// Whose functions the names in a body are: stock Lean looks up the names in the bodies it
+/// interprets, and runs the native code of the others, whose calls were bound when it was linked.
+/// Nothing reserves a name the compiler gives a helper (`f._closed_4`, `f._lam_0`): another module
+/// may declare it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Scope {
+    /// Those the environment running the body gives.
+    Env,
+    /// spec 015 FR74: those Lean's own library declares (`Init`, `Std`, `Lean`).
+    Library,
+    /// spec 015 FR78: those the module of this name declares, then those the modules it imports do:
+    /// a precompiled library's, whose native code stock Lean loads.
+    Module(FnId),
 }
 
 fn interner() -> &'static RwLock<Interner> {
@@ -316,6 +693,8 @@ fn interner() -> &'static RwLock<Interner> {
             ids: hashbrown::HashTable::new(),
             names: Vec::new(),
             by_addr: FxMap::default(),
+            scoped: FxMap::default(),
+            own: FxMap::default(),
         })
     })
 }
@@ -334,6 +713,14 @@ fn interner_footprint() -> usize {
     table(i.ids.capacity(), std::mem::size_of::<(u64, FnId)>())
         + i.names.capacity() * std::mem::size_of::<Name>()
         + table(i.by_addr.capacity(), std::mem::size_of::<(usize, FnId)>())
+        + table(
+            i.scoped.capacity(),
+            std::mem::size_of::<((Scope, FnId), FnId)>(),
+        )
+        + table(
+            i.own.capacity(),
+            std::mem::size_of::<(FnId, (Scope, FnId))>(),
+        )
         + i.names.iter().map(Name::heap_bytes).sum::<usize>()
 }
 
@@ -397,6 +784,7 @@ pub fn intern(n: &Name) -> FnId {
         ids,
         names,
         by_addr,
+        ..
     } = &mut *i;
     let eq = |&(h, id): &(u64, FnId)| h == hash && names[id as usize] == *n;
     match ids.entry(hash, eq, |&(h, _)| h) {
@@ -418,6 +806,41 @@ impl Interner {
             .find(hash, |&(h, id)| h == hash && self.names[id as usize] == *n)
             .map(|&(_, id)| id)
     }
+}
+
+/// spec 015 FR74, FR78: the id of `n` as a body of `scope` uses it: the function `scope` gives the
+/// name. `n`'s own id ([`intern`]) is the function an environment gives it, which can be another
+/// module's: nothing keeps one from declaring `Std.Http.Status.reasonPhrase._closed_4`, a name the
+/// compiler gave a constant of the library's. Both ids have the name `n` ([`name_of`]).
+pub fn intern_in(scope: Scope, n: &Name) -> FnId {
+    let own = intern(n);
+    if scope == Scope::Env {
+        return own;
+    }
+    if let Some(&id) = interner().read().unwrap().scoped.get(&(scope, own)) {
+        return id;
+    }
+    let mut i = interner().write().unwrap();
+    if let Some(&id) = i.scoped.get(&(scope, own)) {
+        return id;
+    }
+    let id = i.names.len() as FnId;
+    let name = i.names[own as usize].clone();
+    i.names.push(name);
+    i.scoped.insert((scope, own), id);
+    i.own.insert(id, (scope, own));
+    id
+}
+
+/// spec 015 FR74, FR78: the scope whose use of a name `f` is, and the name's own id
+/// ([`intern_in`]); `None` for a name's own id.
+pub fn scoped(f: FnId) -> Option<(Scope, FnId)> {
+    interner().read().unwrap().own.get(&f).copied()
+}
+
+/// The id of `n` used where `f` is: in the same scope.
+pub fn intern_beside(f: FnId, n: &Name) -> FnId {
+    intern_in(scoped(f).map_or(Scope::Env, |(scope, _)| scope), n)
 }
 
 /// The id of a function name interned before, without interning it.
@@ -591,6 +1014,13 @@ pub struct Body {
 pub struct Code {
     pub name: Name,
     pub id: FnId,
+    /// spec 015 FR75: a number no other code has or ever will: what is kept about a declaration past
+    /// its code is known by it, never by its name, which another declaration has once this one is
+    /// taken back (each `#eval`'s `_eval`), nor by the code's address, which another code gets once
+    /// this one is dropped.
+    pub number: u64,
+    /// spec 015 FR73: the world of its module, [`HERE`] for the module being elaborated.
+    pub world: World,
     pub params: Box<[ParamInfo]>,
     pub ret: Ty,
     pub sorry_dep: Option<Name>,
@@ -598,27 +1028,60 @@ pub struct Code {
     pub is_extern: bool,
     /// The body is `⊥` (`mkDummyExternDecl`).
     pub body_is_unreachable: bool,
-    /// The address of the Lean `Decl` object this code was compiled from (kept alive by the code), or
-    /// 0 for code from IR files.
+    /// The address of the Lean `Decl` object this code was compiled from (kept alive by the code),
+    /// [`PACK_ORIGIN`] for an imported declaration's code decoded from its pack row (spec 015 FR64),
+    /// or 0 for code from IR files.
     pub origin: usize,
+    /// spec 015 FR74, FR78: whose functions the names in its body are, whatever the environment
+    /// running it gives those names ([`intern_in`]). It says whose the declaration is too: a module's
+    /// of Lean's own library, or the module's named.
+    pub scope: Scope,
+    /// What the lookup of its native symbol found (the interpreter's, `g_native_symbol_cache`),
+    /// read without a lock: 0 for none yet, 1 for nothing, else the address shifted left once and
+    /// whether it is the boxed version's (a symbol is never at address 0). The code's, not its
+    /// name's (spec 015 FR73): a package's function may have the name of one of a module it does
+    /// not import.
+    pub(crate) native: std::sync::atomic::AtomicU64,
     /// Native code compiled for this declaration just in time (unless `SLEAN_JIT=0`), once it
     /// ran often enough in the interpreter (`calls`).
-    pub jit: std::sync::OnceLock<Option<JitCode>>,
+    pub jit: slean_base::sync::OnceLock<Option<JitCode>>,
     pub calls: std::sync::atomic::AtomicU32,
     /// The same code compiled again with the thorough register allocator once its quickly compiled
     /// version ran often (spec 015 FR12), which callers use from then on ([`Code::jit_code`]).
-    pub tier2: std::sync::OnceLock<JitCode>,
-    body: std::sync::OnceLock<Body>,
+    pub tier2: slean_base::sync::OnceLock<JitCode>,
+    body: slean_base::sync::OnceLock<Body>,
     source: Option<BodySource>,
 }
 
+/// A number not given before ([`Code::number`]).
+pub(crate) fn new_number() -> u64 {
+    static GIVEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    GIVEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
+}
+
 impl Code {
-    /// Whether this code was compiled from a persistent `Decl` object: an imported declaration's
-    /// (read from its module's file), not one of the module being elaborated.
+    /// spec 015 FR75: whether `other` is the same declaration's code: this one, or one made again:
+    /// an imported declaration's of the same name in the same world (from its `Decl` object, or
+    /// from its pack row), or, for the module being elaborated, whose codes are dropped when there
+    /// are many, one from the `Decl` object this one keeps alive.
+    pub fn is(&self, other: &Code) -> bool {
+        self.number == other.number
+            || self.world == other.world
+                && match self.world {
+                    ALONE => false,
+                    HERE => self.origin > PACK_ORIGIN && self.origin == other.origin,
+                    _ => self.id == other.id,
+                }
+    }
+
+    /// Whether this code is an imported declaration's (read from its module's file), not one of the
+    /// module being elaborated: compiled from a persistent `Decl` object, or decoded from its
+    /// module's pack row ([`PACK_ORIGIN`]).
     pub fn is_imported(&self) -> bool {
-        // SAFETY: the code keeps its `Decl` object alive (`origin`).
-        self.origin != 0
-            && unsafe { crate::abi::lean_is_persistent(self.origin as crate::abi::Obj) }
+        // SAFETY: any other `origin` but 0 is the `Decl` object the code keeps alive.
+        self.origin == PACK_ORIGIN
+            || self.origin != 0
+                && unsafe { crate::abi::lean_is_persistent(self.origin as crate::abi::Obj) }
     }
 
     /// The native code callers should use: the thoroughly compiled version once there is one, else
@@ -641,6 +1104,10 @@ pub struct JitCode {
 
 /// Compiles a body on demand.
 pub type BodySource = Box<dyn Fn() -> Result<Body, String> + Send + Sync>;
+
+/// spec 015 FR64: the [`Code::origin`] of an imported declaration's code decoded from its module's
+/// pack row, which has no `Decl` object (odd: no object's address).
+pub const PACK_ORIGIN: usize = 1;
 
 impl std::fmt::Debug for Code {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -678,6 +1145,7 @@ impl Code {
         is_extern: bool,
         body_is_unreachable: bool,
         origin: usize,
+        scope: Scope,
         source: BodySource,
     ) -> Result<Code, String> {
         Ok(Code {
@@ -689,10 +1157,14 @@ impl Code {
             is_extern,
             body_is_unreachable,
             origin,
-            jit: std::sync::OnceLock::new(),
-            tier2: std::sync::OnceLock::new(),
+            number: new_number(),
+            world: HERE,
+            scope,
+            native: Default::default(),
+            jit: slean_base::sync::OnceLock::new(),
+            tier2: slean_base::sync::OnceLock::new(),
             calls: std::sync::atomic::AtomicU32::new(0),
-            body: std::sync::OnceLock::new(),
+            body: slean_base::sync::OnceLock::new(),
             source: Some(source),
         })
     }
@@ -718,6 +1190,8 @@ fn param_infos(ps: &[Param]) -> Result<Box<[ParamInfo]>, String> {
 
 struct Compiler<'a> {
     self_id: FnId,
+    /// Whose functions the body's names are.
+    names: Scope,
     frame: u32,
     jps: Vec<Option<JoinPoint>>,
     scope: FxMap<JoinPointId, u32>,
@@ -832,12 +1306,12 @@ impl Compiler<'_> {
             }
             Expr::Fap(c, ys) => {
                 if ys.is_empty() {
-                    Ex::Const(intern(c))
+                    Ex::Const(intern_in(self.names, c))
                 } else {
-                    Ex::Fap(intern(c), self.args(ys)?)
+                    Ex::Fap(intern_in(self.names, c), self.args(ys)?)
                 }
             }
-            Expr::Pap(c, ys) => Ex::Pap(intern(c), self.args(ys)?),
+            Expr::Pap(c, ys) => Ex::Pap(intern_in(self.names, c), self.args(ys)?),
             Expr::Ap(x, ys) => Ex::Ap(self.slot(*x)?, self.args(ys)?),
             Expr::Box(bt, x) => Ex::Box(ty(bt)?, self.slot(*x)?),
             Expr::Unbox(x) => Ex::Unbox(self.slot(*x)?),
@@ -864,7 +1338,7 @@ impl Compiler<'_> {
                         && k + 1 == b.instrs.len()
                         && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == *x)
                         && !ys.is_empty()
-                        && intern(c) == self.self_id
+                        && intern_in(self.names, c) == self.self_id
                     {
                         let args = self.args(ys)?;
                         for (n, v) in saved.into_iter().rev() {
@@ -994,15 +1468,19 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
             is_extern: true,
             body_is_unreachable: false,
             origin: 0,
-            jit: std::sync::OnceLock::new(),
-            tier2: std::sync::OnceLock::new(),
+            number: new_number(),
+            world: HERE,
+            scope: Scope::Env,
+            native: Default::default(),
+            jit: slean_base::sync::OnceLock::new(),
+            tier2: slean_base::sync::OnceLock::new(),
             calls: std::sync::atomic::AtomicU32::new(0),
-            body: std::sync::OnceLock::new(),
+            body: slean_base::sync::OnceLock::new(),
             source: None,
         }),
         Decl::Fdecl { body, info, .. } => {
             let unreachable = body.instrs.is_empty() && matches!(body.term, Terminal::Unreachable);
-            let compiled = compile_body(d)?;
+            let compiled = compile_body(d, Scope::Env)?;
             Ok(Code {
                 name,
                 id,
@@ -1012,18 +1490,22 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
                 is_extern: false,
                 body_is_unreachable: unreachable,
                 origin: 0,
-                jit: std::sync::OnceLock::new(),
-                tier2: std::sync::OnceLock::new(),
+                number: new_number(),
+                world: HERE,
+                scope: Scope::Env,
+                native: Default::default(),
+                jit: slean_base::sync::OnceLock::new(),
+                tier2: slean_base::sync::OnceLock::new(),
                 calls: std::sync::atomic::AtomicU32::new(0),
-                body: std::sync::OnceLock::from(compiled),
+                body: slean_base::sync::OnceLock::from(compiled),
                 source: None,
             })
         }
     }
 }
 
-/// Compiles the body of a function declaration.
-pub fn compile_body(d: &Decl) -> Result<Body, String> {
+/// Compiles the body of a function declaration, whose names are the functions of `scope`.
+pub fn compile_body(d: &Decl, scope: Scope) -> Result<Body, String> {
     let Decl::Fdecl {
         name,
         params: ps,
@@ -1034,10 +1516,11 @@ pub fn compile_body(d: &Decl) -> Result<Body, String> {
     else {
         return Err(format!("{} is an extern declaration", d.name()));
     };
-    let id = intern(name);
+    let id = intern_in(scope, name);
     let frame = info.max_var.max(ps.iter().map(|p| p.x).max().unwrap_or(0));
     let mut c = Compiler {
         self_id: id,
+        names: scope,
         frame,
         jps: Vec::new(),
         scope: FxMap::default(),
@@ -1081,6 +1564,36 @@ mod intern_tests {
         let b = Name::from_dotted("Slean.Test.intern.b");
         assert_ne!(intern(&b), id);
         assert_eq!(intern(&apart), id);
+    }
+
+    /// spec 015 FR74, FR78: a name as the bodies of a scope use it has an id of its own, one for the
+    /// name and the scope, with the same name; a name interned beside it is of that scope too, and one
+    /// beside an own id is not.
+    #[test]
+    fn a_name_has_an_id_of_its_own_in_each_scope() {
+        use super::{Scope, intern_beside, intern_in, scoped};
+        let n = Name::from_dotted("Slean.Test.scope.f");
+        let own = intern(&n);
+        let module = |m: &str| Scope::Module(intern(&Name::from_dotted(m)));
+        let scopes = [
+            Scope::Library,
+            module("Slean.Test.A"),
+            module("Slean.Test.B"),
+        ];
+        let used = scopes.map(|s| intern_in(s, &n));
+        let mut ids: Vec<_> = used.into_iter().chain([own]).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), 4, "one id for each");
+        assert_eq!(intern_in(Scope::Env, &n), own);
+        assert_eq!((intern(&n), scoped(own)), (own, None));
+        let boxed = n.str("_boxed");
+        assert_eq!(intern_beside(own, &boxed), intern(&boxed));
+        for (s, f) in scopes.into_iter().zip(used) {
+            assert_eq!(intern_in(s, &n.clone()), f);
+            assert_eq!((name_of(f), scoped(f)), (n.clone(), Some((s, own))));
+            assert_eq!(intern_beside(f, &boxed), intern_in(s, &boxed));
+        }
     }
 }
 

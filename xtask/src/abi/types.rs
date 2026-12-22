@@ -345,6 +345,9 @@ pub struct TypeDb {
     /// (View path, class) of the types with more than one instance of the class (set by
     /// [`TypeDb::find_derived`]).
     pub ambiguous_inst: FxHashSet<(String, &'static str)>,
+    /// Definition that is a type -> the classes it has an instance of its own of (set by
+    /// [`TypeDb::find_derived`]).
+    pub own_insts: FxHashMap<String, FxHashSet<&'static str>>,
     /// (Type name, class) -> its derived function's declaration, when not `<instance>.<method>` (a
     /// private type's `.default` keeps the public name).
     pub derived_decl: FxHashMap<(String, &'static str), String>,
@@ -659,6 +662,7 @@ impl TypeDb {
             rpc_types: FxHashSet::default(),
             derived_inst: FxHashMap::default(),
             ambiguous_inst: Default::default(),
+            own_insts: Default::default(),
             derived_decl: FxHashMap::default(),
             structures: FxHashSet::default(),
             struct_search: Vec::new(),

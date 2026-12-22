@@ -161,7 +161,7 @@ pub(crate) fn build_project(
     out: &Path,
 ) -> Result<(PathBuf, PathBuf), String> {
     let t = std::time::Instant::now();
-    let st = std::process::Command::new(toolchain.join("bin/lake"))
+    let st = slean_oracle::toolchain::users_command(toolchain.join("bin/lake"))
         .arg("build")
         .current_dir(ws)
         .env("SLEAN_PACK", "0")

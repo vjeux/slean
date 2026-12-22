@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Elab/MutualInductive.lean` (Copyright Lean FRO, LLC, Apache
+//! Port of Lean v4.33.1's `src/Lean/Elab/MutualInductive.lean` (Copyright Lean FRO, LLC, Apache
 //! 2.0): the framework that elaborates (mutually recursive) inductive types: headers, their local
 //! declarations, index promotion, universe inference, and the declaration's finalization.
 //! The monad-generic helpers (`isInductiveCommand`, `checkValidInductiveModifier`,
@@ -236,20 +236,24 @@ pub fn check_params_and_result_type(
     num_params: &Nat,
 ) -> R<()> {
     let r = (|| -> R<()> {
-        let mm = m.inner_mut();
-        let (ctx, _, ty, first_type) =
-            term::forall_telescope_compatible_ctx(mm, ty, first_type, nat_usize(num_params))?;
-        mm.with_ctx(&ctx, |mm| -> R<()> {
-            let (ctx, _, ty) = term::forall_telescope_reducing_ctx(mm, ty, false, false)?;
-            mm.with_ctx(&ctx, |mm| -> R<()> {
+        let (ctx, _, ty, first_type) = term::forall_telescope_compatible_ctx(
+            m.inner_mut(),
+            ty,
+            first_type,
+            nat_usize(num_params),
+        )?;
+        term::with_meta_ctx(m, &ctx, |m| -> R<()> {
+            let (ctx, _, ty) =
+                term::forall_telescope_reducing_ctx(m.inner_mut(), ty, false, false)?;
+            term::with_meta_ctx(m, &ctx, |m| -> R<()> {
                 let (ctx, _, first_type) =
-                    term::forall_telescope_reducing_ctx(mm, first_type, false, false)?;
-                mm.with_ctx(&ctx, |mm| -> R<()> {
-                    let ty = crate::meta::meta_basic::exports::whnf_d(mm, ty)?;
+                    term::forall_telescope_reducing_ctx(m.inner_mut(), first_type, false, false)?;
+                term::with_meta_ctx(m, &ctx, |m| -> R<()> {
+                    let ty = crate::meta::meta_basic::exports::whnf_d(m.inner_mut(), ty)?;
                     match ty.view() {
                         ExprView::Sort { .. } => {
                             if !crate::meta::meta_basic::exports::is_expr_def_eq(
-                                mm,
+                                m.inner_mut(),
                                 first_type.clone(),
                                 ty.clone(),
                             )? {
@@ -270,7 +274,7 @@ pub fn check_params_and_result_type(
                                         ),
                                     )),
                                 );
-                                return throw_error(mm, msg);
+                                return throw_error(m, msg);
                             }
                             Ok(())
                         }
@@ -278,11 +282,11 @@ pub fn check_params_and_result_type(
                             let msg = cat(
                                 cat(
                                     text("The specified resulting type"),
-                                    crate::data::vocab::message_inline::inline_expr(ty, nat(30)),
+                                    crate::data::vocab::message_inline::inline_expr(ty),
                                 ),
                                 text("is not a type"),
                             );
-                            throw_error(mm, msg)
+                            throw_error(m, msg)
                         }
                     }
                 })
@@ -551,11 +555,14 @@ pub fn get_resulting_universe(m: &mut TermM<'_>, ind_types: LList<InductiveType>
     let Some(ind_type) = ind_types.iter().next().cloned() else {
         return throw_error(m, text("Unexpected empty inductive declaration"));
     };
-    let mm = m.inner_mut();
-    let (ctx, _, r) =
-        term::forall_telescope_reducing_ctx(mm, ind_type.r#type().clone(), false, false)?;
-    mm.with_ctx(&ctx, |mm| {
-        let r = crate::meta::meta_basic::exports::whnf_d(mm, r)?;
+    let (ctx, _, r) = term::forall_telescope_reducing_ctx(
+        m.inner_mut(),
+        ind_type.r#type().clone(),
+        false,
+        false,
+    )?;
+    term::with_meta_ctx(m, &ctx, |m| {
+        let r = crate::meta::meta_basic::exports::whnf_d(m.inner_mut(), r)?;
         match r.view() {
             ExprView::Sort { u } => Ok(u.clone()),
             _ => {
@@ -563,7 +570,7 @@ pub fn get_resulting_universe(m: &mut TermM<'_>, ind_types: LList<InductiveType>
                     text("Unexpected inductive type resulting type"),
                     crate::data::vocab::message_format::indent_expr_port(r),
                 );
-                throw_error(mm, msg)
+                throw_error(m, msg)
             }
         }
     })
@@ -887,30 +894,8 @@ pub fn acc_level_state_push(acc: AccLevelState, u: Level, offset: lean_obj::Int)
     use slean_rt::containers::hash_map::HashMapExt;
     let levels = LHashMap::<Level, lean_obj::Int>::from_obj(acc.levels().clone());
     let prev = levels.get(&u).cloned().unwrap_or_else(|| offset.clone());
-    let offset = int_min(&prev, &offset);
+    let offset = prev.min(offset);
     AccLevelState::mk(levels.insert(u, offset).into_obj())
-}
-
-/// An `Int` of a level offset as an `i64` (offsets are small; larger ones saturate).
-fn int_i64(a: &lean_obj::Int) -> i64 {
-    a.to_i64()
-        .unwrap_or(if a.parts().map(|p| p.0).unwrap_or(false) {
-            i64::MIN
-        } else {
-            i64::MAX
-        })
-}
-
-fn int_min(a: &lean_obj::Int, b: &lean_obj::Int) -> lean_obj::Int {
-    if int_i64(a) <= int_i64(b) {
-        a.clone()
-    } else {
-        b.clone()
-    }
-}
-
-fn int_sub(a: &lean_obj::Int, b: &lean_obj::Int) -> lean_obj::Int {
-    lean_obj::Int::from_i64(int_i64(a).saturating_sub(int_i64(b)))
 }
 
 /// `isPropCandidate numParams indTypes indFVars`: whether the block is obviously meant to be an
@@ -1070,8 +1055,8 @@ pub fn infer_resulting_universe(
     let r_constraints: Vec<(Level, lean_obj::Int)> = {
         let mut parts: Vec<(Level, lean_obj::Int)> = Vec::new();
         levels.fold((), |(), l, k| {
-            let diff = int_sub(&r_off_i, k);
-            let added = crate::data::vocab::level::add_offset(l.clone(), int_to_nat(&diff));
+            let diff = r_off_i.sub(k);
+            let added = crate::data::vocab::level::add_offset(l.clone(), diff.to_nat());
             if !crate::data::vocab::level::geq(&u, &added) {
                 parts.push((l.clone(), k.clone()));
             }
@@ -1111,21 +1096,21 @@ pub fn infer_resulting_universe(
         |acc_u, (level, k)| {
             crate::data::vocab::level::mk_level_max_prime(
                 acc_u,
-                crate::data::vocab::level::add_offset(level.clone(), int_to_nat(&k.neg())),
+                crate::data::vocab::level::add_offset(level.clone(), k.neg().to_nat()),
             )
         },
     ));
     let u_inferred = crate::data::vocab::level::normalize(&level_replace_eq(&u, &r, &r_inferred));
-    let int_pos = |k: &lean_obj::Int| int_i64(k) > 0;
+    let int_pos = |k: &lean_obj::Int| *k > lean_obj::Int::from_i64(0);
     if r_constraints.iter().any(|(_, k)| int_pos(k)) {
         let u_at_zero = level_replace_eq(&u, &r, &Level::zero());
         let u_ideal = crate::data::vocab::level::normalize(&r_constraints.iter().fold(
             u_at_zero,
             |acc_u, (level, k)| {
-                let diff = int_sub(&r_off_i, k);
+                let diff = r_off_i.sub(k);
                 crate::data::vocab::level::mk_level_max_prime(
                     acc_u,
-                    crate::data::vocab::level::add_offset(level.clone(), int_to_nat(&diff)),
+                    crate::data::vocab::level::add_offset(level.clone(), diff.to_nat()),
                 )
             },
         ));
@@ -1140,7 +1125,7 @@ pub fn infer_resulting_universe(
                         bad.push(crate::data::vocab::message::indent_d(crate::m!(
                             level.clone(),
                             " ≤ ",
-                            crate::data::vocab::level::add_offset(r0.clone(), int_to_nat(k))
+                            crate::data::vocab::level::add_offset(r0.clone(), k.to_nat())
                         )));
                     }
                 }
@@ -1187,22 +1172,10 @@ pub fn infer_resulting_universe(
     ))
 }
 
-/// `Int.toNat`: negative integers are `0`.
-fn int_to_nat(i: &lean_obj::Int) -> Nat {
-    let v = int_i64(i);
-    if v <= 0 {
-        Nat::from_u64(0)
-    } else {
-        Nat::from_u64(v as u64)
-    }
-}
-
 /// `toMessageData (k : Int)` (`ofFormat (format k)`).
 fn int_msg(k: &lean_obj::Int) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(
-        &int_i64(k).to_string(),
-    )))
+    crate::data::vocab::message::message_of_format(Format::text(LString::new(&k.to_string())))
 }
 
 fn of_format_line() -> MessageData {
@@ -1334,7 +1307,7 @@ pub fn propagate_universes_to_constructors(
             term::assign_level_mvar(
                 m.inner_mut(),
                 id,
-                crate::data::vocab::level::add_offset(r.clone(), int_to_nat(&k2)),
+                crate::data::vocab::level::add_offset(r.clone(), k2.to_nat()),
             );
         }
     }
@@ -1363,7 +1336,7 @@ fn extract_constraints(
         LevelView::Zero | LevelView::Param { .. } => {}
         LevelView::Succ { .. } => {
             let off = lean_obj::Int::of_nat(&crate::data::vocab::level::get_offset(v));
-            let k2 = int_sub(&k, &off);
+            let k2 = k.sub(&off);
             extract_constraints(
                 acc,
                 los,
@@ -2883,7 +2856,7 @@ pub fn add_term_info_views(m: &mut TermM<'_>, views: LArray<InductiveView>) -> R
             (|| -> R<()> {
                 use lean_types::lean::elab::mutual_inductive::CtorViewApi;
                 for view in views.iter() {
-                    let c = mk_const_with_level_params(m.inner_mut(), view.decl_name().clone())?;
+                    let c = mk_const_with_level_params(m.inner_mut(), view.decl_name())?;
                     crate::elab::term::term_elab_m::add_term_info_prime(
                         m,
                         view.decl_id().clone(),
@@ -2902,10 +2875,7 @@ pub fn add_term_info_views(m: &mut TermM<'_>, views: LArray<InductiveView>) -> R
                         .get()
                         .is_some()
                         {
-                            let c = mk_const_with_level_params(
-                                m.inner_mut(),
-                                ctor.decl_name().clone(),
-                            )?;
+                            let c = mk_const_with_level_params(m.inner_mut(), ctor.decl_name())?;
                             crate::elab::term::term_elab_m::add_term_info_prime(
                                 m,
                                 ctor.decl_id().clone(),
@@ -3617,32 +3587,23 @@ fn typeless_binder(stx: &Syntax) -> Option<(LArray<Syntax>, lean_types::lean::ex
     None
 }
 
-/// `elabParamInfoUpdates params binders maybeParam` in `TermElabM`: the leading typeless binders
-/// that only name header parameters become binder-kind overrides; the rest of the binders are
-/// returned.
+/// `elabParamInfoUpdates params binders maybeParam` in `TermElabM` or a layer above it, whose
+/// `throwErrorAt` is `throw_at`: the leading typeless binders that only name header parameters
+/// become binder-kind overrides; the rest of the binders are returned, with the overrides' map.
 pub(crate) fn elab_param_info_updates(
     m: &mut TermM<'_>,
     params: &LArray<Expr>,
     binders: &LArray<Syntax>,
     maybe_param: &dyn Fn(&mut TermM<'_>, lean_types::lean::expr::FVarId) -> R<bool>,
-) -> R<(
-    LArray<Syntax>,
-    lean_types::lean_std::data::hash_map::basic::HashMap<
-        Expr,
-        Prod<Syntax, lean_types::Boxed<lean_types::lean::expr::BinderInfo>>,
-    >,
-)> {
+    throw_at: fn(&mut TermM<'_>, &Syntax, MessageData) -> R<()>,
+) -> R<Prod<LArray<Syntax>, Obj>> {
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
     use slean_rt::containers::hash_map::HashMapExt;
-    type Overrides = lean_types::lean_std::data::hash_map::basic::HashMap<
-        Expr,
-        Prod<Syntax, lean_types::Boxed<lean_types::lean::expr::BinderInfo>>,
-    >;
-    let mut overrides = Overrides::empty();
+    let mut overrides = ParamOverrides::empty();
     let rest = |i: usize| LArray::from_vec(binders.iter().skip(i).cloned().collect());
     for i in 0..binders.len() {
         let Some((ids, bi)) = typeless_binder(&binders.get(i).cloned().expect("in bounds")) else {
-            return Ok((rest(i), overrides));
+            return Ok(Prod::new(rest(i), overrides.into_obj()));
         };
         let lctx = m.inner().ctx().lctx().clone();
         let decls: Vec<lean_types::lean::local_context::LocalDecl> = ids
@@ -3660,7 +3621,7 @@ pub(crate) fn elab_param_info_updates(
             }
         }
         if kept.len() != ids.len() {
-            return Ok((rest(i), overrides));
+            return Ok(Prod::new(rest(i), overrides.into_obj()));
         }
         for (decl, id) in kept.iter().zip(ids.iter()) {
             let e = crate::data::vocab::local_context::to_expr(decl.clone());
@@ -3689,24 +3650,12 @@ pub(crate) fn elab_param_info_updates(
                         ))),
                     ),
                 );
-                return throw_error_at(m, id, msg);
+                throw_at(m, id, msg)?;
             }
             overrides = overrides.insert(e, Prod::new(id.clone(), lean_types::Boxed::new(bi)));
         }
     }
-    Ok((LArray::new(), overrides))
-}
-
-/// `elabParamInfoUpdates` with the overrides map as an object (`(binders, overrides)`), the shape
-/// the callers pass on.
-pub(crate) fn elab_param_info_updates_obj(
-    m: &mut TermM<'_>,
-    params: LArray<Expr>,
-    binders: LArray<Syntax>,
-    maybe_param: &dyn Fn(&mut TermM<'_>, lean_types::lean::expr::FVarId) -> R<bool>,
-) -> R<Prod<LArray<Syntax>, Obj>> {
-    let (b, o) = elab_param_info_updates(m, &params, &binders, maybe_param)?;
-    Ok(Prod::new(b, o.into_obj()))
+    Ok(Prod::new(LArray::new(), overrides.into_obj()))
 }
 
 /// The overrides map of `elabParamInfoUpdates`.
@@ -3947,7 +3896,7 @@ pub fn elab_param_info_updates_entry(
 }
 
 /// `accLevel u r rOffset typeLMVarIds`: the constraints of `u ≤ ?r + rOffset` on the state, or the
-/// message of an inconsistent one (offsets are small: they fit an `i64`).
+/// message of an inconsistent one.
 fn acc_level(
     u: &Level,
     r: &Level,
@@ -3958,14 +3907,15 @@ fn acc_level(
     use lean_types::lean::level::LevelView;
     fn go(
         u: &Level,
-        r_offset: i64,
+        r_offset: &lean_obj::Int,
         r: &Level,
         ids: &LArray<lean_types::lean::level::LevelMVarId>,
         acc: &mut AccLevelState,
     ) -> Result<(), MessageData> {
         let push = |acc: &mut AccLevelState, l: Level| {
-            *acc = acc_level_state_push(acc.clone(), l, lean_obj::Int::from_i64(r_offset));
+            *acc = acc_level_state_push(acc.clone(), l, r_offset.clone());
         };
+        let negative = *r_offset < lean_obj::Int::from_i64(0);
         match u.view() {
             LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } => {
                 let (a, b) = (a0.clone(), a1.clone());
@@ -3978,18 +3928,18 @@ fn acc_level(
             }
             LevelView::Succ { a0 } => {
                 let a = a0.clone();
-                go(&a, r_offset - 1, r, ids, acc)
+                go(&a, &r_offset.sub(&lean_obj::Int::from_i64(1)), r, ids, acc)
             }
             LevelView::Zero => {
-                if r_offset < 0 {
+                if negative {
                     push(acc, u.clone());
                 }
                 Ok(())
             }
             LevelView::Mvar { a0 } => {
                 if slean_leanobj::level::level_eq(u, r) {
-                    if r_offset < 0 {
-                        let n = Nat::from_u64(r_offset.unsigned_abs());
+                    if negative {
+                        let n = r_offset.nat_abs();
                         return Err(crate::m!(
                             "Level inequality `",
                             crate::data::vocab::message_format::of_level(
@@ -4002,7 +3952,7 @@ fn acc_level(
                     }
                 } else if ids.iter().any(|id| level_mvar_id_eq(id, a0)) {
                     push(acc, u.clone());
-                } else if r_offset < 0 {
+                } else if negative {
                     push(
                         acc,
                         crate::lean_globals::lean::level::LEVEL_ZERO.get().clone(),
@@ -4014,13 +3964,7 @@ fn acc_level(
         }
     }
     let n = crate::data::vocab::level::normalize(u);
-    go(
-        &n,
-        r_offset.to_u64().map_or(i64::MAX, |v| v as i64),
-        r,
-        type_lmvar_ids,
-        acc,
-    )
+    go(&n, &lean_obj::Int::of_nat(r_offset), r, type_lmvar_ids, acc)
 }
 
 fn level_mvar_id_eq(
@@ -4058,7 +4002,7 @@ pub fn acc_level_at_ctor(
                 "`: ",
                 msg
             );
-            throw_error(m, msg)
+            throw_error(m.inner_mut(), msg)
         }
     }
 }
@@ -4445,7 +4389,7 @@ pub fn check_no_inductive_name_conflicts(
             lean_types::lean::message::MessageSeverity::Error,
             false,
         )?;
-        crate::elab::syntax::throw_error_at_cmd::<()>(m, cur, msg)?;
+        crate::elab::log::throw_error_at::<_, ()>(m, cur, msg)?;
         Ok(())
     };
     // `uniqueNames : Std.HashMap Name (Bool × Syntax)`, only looked up and inserted into.
@@ -4681,7 +4625,7 @@ pub fn elab_mutual_inductive(
         let msg = text(
             "A mix of `meta` and non-`meta` declarations in the same `mutual` block is not supported",
         );
-        crate::elab::syntax::throw_error_cmd::<()>(m, msg)?;
+        crate::elab::log::throw_error::<_, ()>(m, msg)?;
     }
     crate::elab_decl::mutual_inductive::elab_inductives(m, LArray::from_vec(inductives))?;
     Ok(())
@@ -4721,11 +4665,12 @@ pub fn add_aux_recs(m: &mut TermM<'_>, ind_types: &LList<InductiveType>) -> R<()
                 Nat::from_u64(i),
             );
             let env = m.inner().inner().env();
-            let kenv = crate::env::environment::to_kernel_env(env.clone());
-            let Some(c) = crate::env::environment::kernel_find_q(kenv, aux_rec_name.clone())
-                .get()
-                .cloned()
-            else {
+            let Some(c) = crate::env::environment::kernel_find(
+                env.checked().get(),
+                &aux_rec_name,
+                slean_record::ConstPart::Body,
+            )
+            .cloned() else {
                 break;
             };
             let kind = lean_types::lean::environment::ConstantKind::Recursor;
@@ -4825,7 +4770,7 @@ pub fn simplify_resulting_universe(u: Level, param_const: bool) -> Level {
             }
             LevelView::Succ { .. } => {
                 let base = crate::data::vocab::level::get_level_offset(u);
-                let off = nat_add(&offset, &crate::data::vocab::level::get_offset(u));
+                let off = offset.add(&crate::data::vocab::level::get_offset(u));
                 simp(&base, off, acc, simp_acc, germ_max)
             }
             LevelView::Max { a0, a1 } => {
@@ -4860,9 +4805,7 @@ pub fn simplify_resulting_universe(u: Level, param_const: bool) -> Level {
                         }
                     });
                     if all {
-                        accb.fold(acc, |acc, l, n| {
-                            acc_insert(acc, l.clone(), nat_add(n, &offset))
-                        })
+                        accb.fold(acc, |acc, l, n| acc_insert(acc, l.clone(), n.add(&offset)))
                     } else {
                         let imax = crate::data::vocab::level::mk_level_imax(
                             germ_max(acca),
@@ -4883,13 +4826,6 @@ pub fn simplify_resulting_universe(u: Level, param_const: bool) -> Level {
         &germ_max,
     );
     germ_max(acc)
-}
-
-/// `a + b` on level offsets (small: they fit a `u64`).
-fn nat_add(a: &Nat, b: &Nat) -> Nat {
-    let x = a.to_u64().unwrap_or(u64::MAX);
-    let y = b.to_u64().unwrap_or(u64::MAX);
-    Nat::from_u64(x.saturating_add(y))
 }
 
 /// `collectUsed indTypes` (`StateRefT CollectFVars.State MetaM`, state `r`): the free variables of
@@ -5306,13 +5242,13 @@ fn check_valid_inductive_modifier(
     modifiers: &lean_types::lean::elab::decl_modifiers::Modifiers,
 ) -> R<()> {
     if crate::elab::decl_modifiers::modifiers_is_noncomputable(modifiers) {
-        return term::command_throw_error(
+        return throw_error(
             m,
             text("Invalid modifier: Inductive declarations cannot be marked as `noncomputable`"),
         );
     }
     if crate::elab::decl_modifiers::modifiers_is_partial(modifiers) {
-        return term::command_throw_error(
+        return throw_error(
             m,
             text("Invalid modifier: Inductive declarations cannot be marked as `partial`"),
         );

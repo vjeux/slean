@@ -9,9 +9,10 @@
 //! helpers) that slean's Rust ports never define: those come from the program's shim, compiled from
 //! the toolchain's IR as a plugin's is (spec 015 FR18), which the executable needs beside it.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use crate::code::{FxMap, FxSet};
+use slean_base::sync::{Arc, Mutex};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
 
 /// The argument that marks slean's static linker flags (`slean_leanc::LEANC_STATIC_LINKER_FLAGS`).
 const STATIC_MARK: &str = "-lslean_rt_static";
@@ -56,9 +57,9 @@ fn shared_link_flags(dir: &str, windows: bool) -> Vec<String> {
 
 /// The symbols slean's DLLs export, together (spec 035 FR10 on Windows), from the toolchain's
 /// `bin` beside `lib_dir` (its `lib/lean`).
-fn windows_library_symbols(lib_dir: &Path) -> Result<HashSet<String>, String> {
+fn windows_library_symbols(lib_dir: &Path) -> Result<FxSet<String>, String> {
     let bin = lib_dir.join("..").join("..").join("bin");
-    let mut all = HashSet::new();
+    let mut all = FxSet::default();
     for (dll, _) in WINDOWS_DLLS {
         let path = bin.join(dll);
         if path.is_file() {
@@ -89,13 +90,13 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         return Ok(args.to_vec());
     }
     let inputs = inputs(args);
-    let (undefined, defined) = object_symbols(&inputs)?;
+    let (undefined, defined, own) = object_symbols(&inputs)?;
     let needed: Vec<String> = undefined
         .iter()
         .filter(|s| !defined.contains(*s))
         .cloned()
         .collect();
-    let lib: Arc<HashSet<String>> = if cfg!(windows) {
+    let lib: Arc<FxSet<String>> = if cfg!(windows) {
         Arc::new(windows_library_symbols(&lib_dir)?)
     } else {
         library_symbols(&shared)?
@@ -110,6 +111,23 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
     });
     if static_flags && !imports_lean {
         return Ok(args.to_vec());
+    }
+    let modules =
+        crate::jit::shim::defined_twice(&needed, defined.iter(), std::slice::from_ref(&lib_dir))?;
+    let modules = modules
+        .into_iter()
+        .map(|(s, m)| (s, format!("{m}, which it imports")));
+    // The runtime's functions, and what the library exports: a program that imports Lean links them all.
+    let runtime = own
+        .iter()
+        .filter(|s| s.starts_with("lean_") || s.starts_with("slean_"));
+    let runtime = (runtime.filter(|s| lib.contains(*s))).map(|s| (s.clone(), "Lean".to_string()));
+    let twice: BTreeSet<(String, String)> = modules.chain(runtime).collect();
+    if !twice.is_empty() {
+        let each = twice.iter().map(|(s, whose)| {
+            format!("multiple definition of `{s}': the program's, and that of {whose}")
+        });
+        return Err(each.collect::<Vec<_>>().join("\n"));
     }
     let mut out: Vec<String> = if static_flags {
         let mut v: Vec<String> = args
@@ -161,12 +179,7 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
             crate::jit::shim::build_exe_shim(&needed, &what, &search, &cache, &has, &key, &link)?;
         if let Some((shim, name)) = built {
             let file = format!("{name}{}", std::env::consts::DLL_SUFFIX);
-            std::fs::create_dir_all(&exe_dir).map_err(|e| format!("{}: {e}", exe_dir.display()))?;
-            let dst = exe_dir.join(&file);
-            let tmp = exe_dir.join(format!("{file}.tmp.{}", crate::jit::aot::unique_tag()));
-            std::fs::copy(&shim, &tmp)
-                .map_err(|e| format!("{} -> {}: {e}", shim.display(), tmp.display()))?;
-            std::fs::rename(&tmp, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
+            let dst = place_shim(&shim, &exe_dir)?;
             if cfg!(target_vendor = "apple") {
                 // ld64 names a library by its install name (`@rpath/<file>`), found beside the
                 // executable (spec 035 FR7).
@@ -193,6 +206,100 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         }
     }
     Ok(out)
+}
+
+/// Puts the shim `shim` in `dir`, for the programs there that need it beside them: whole or not at
+/// all, as another link may be putting the same one there.
+fn place_shim(shim: &Path, dir: &Path) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let file = shim.file_name().unwrap_or_default().to_string_lossy();
+    let dst = dir.join(&*file);
+    let tmp = dir.join(format!("{file}.tmp.{}", crate::jit::aot::unique_tag()));
+    slean_base::observe::mutate("write", &dst);
+    std::fs::copy(shim, &tmp)
+        .map_err(|e| format!("{} -> {}: {e}", shim.display(), tmp.display()))?;
+    std::fs::rename(&tmp, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
+    Ok(dst)
+}
+
+/// What the system's loader reads of `program`: the file names of the libraries it needs, and the
+/// directories of its run path, its own (`$ORIGIN`, `@loader_path`) written out. Nothing of a file
+/// that is no program (a script).
+fn loads(program: &Path) -> (Vec<String>, Vec<PathBuf>) {
+    let own = program.parent().unwrap_or(Path::new("")).to_string_lossy();
+    let read = || {
+        let file = slean_base::observe::open(program).ok()?;
+        let cache = object::read::ReadCache::new(file);
+        let f = object::File::parse(&cache).ok()?;
+        let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+        let libs = object::Object::import_libraries(&f)
+            .ok()?
+            .filter_map(|l| Some(text(l.ok()?.name())))
+            .map(|l| l.rsplit('/').next().unwrap_or(&l).to_string())
+            .collect();
+        let mut dirs = Vec::new();
+        match &f {
+            object::File::Elf64(elf) => {
+                let table = elf.elf_dynamic_table().ok()?;
+                for d in &table {
+                    if d.tag == object::elf::DT_RPATH || d.tag == object::elf::DT_RUNPATH {
+                        let all = text(table.string(d).ok()?);
+                        dirs.extend(all.split(':').map(String::from));
+                    }
+                }
+            }
+            object::File::MachO64(macho) => {
+                use object::read::macho::LoadCommandVariant;
+                let mut commands = macho.macho_load_commands().ok()?;
+                while let Some(c) = commands.next().ok()? {
+                    if let Ok(LoadCommandVariant::Rpath(r)) = c.variant() {
+                        dirs.push(text(c.string(macho.endian(), r.path).ok()?));
+                    }
+                }
+            }
+            _ => {}
+        }
+        let resolved = |d: &String| {
+            let d = ["${ORIGIN}", "$ORIGIN", "@loader_path", "@executable_path"]
+                .iter()
+                .fold(d.clone(), |d, name| d.replace(name, &own));
+            PathBuf::from(d)
+        };
+        Some((libs, dirs.iter().map(resolved).collect()))
+    };
+    read().unwrap_or_default()
+}
+
+/// spec 031 FR126: the library of slean's that `program` needs to start and does not find, `None`
+/// when it finds them all: its shim, beside it, or `libleanshared`, once the toolchain that linked
+/// it ([`plan`]) is no longer where the program's run path names it.
+pub fn lacks(program: &Path) -> Option<PathBuf> {
+    let (libs, run_path) = loads(program);
+    let there = |lib: &Path| slean_base::observe::is_file(lib);
+    libs.iter().find_map(|lib| {
+        let expected = if lib.starts_with(crate::jit::shim::EXE_SHIM) {
+            program.with_file_name(lib)
+        } else if lib == SHARED {
+            run_path.iter().find(|d| d.ends_with("lib/lean"))?.join(lib)
+        } else {
+            return None;
+        };
+        let found = there(&expected) || run_path.iter().any(|d| there(&d.join(lib)));
+        (!found).then_some(expected)
+    })
+}
+
+/// spec 031 FR126: puts the shims `program` needs, which are beside it, in `dir` too, where a copy
+/// of the program is.
+pub fn copy_shims(program: &Path, dir: &Path) -> Result<(), String> {
+    for lib in loads(program).0 {
+        if lib.starts_with(crate::jit::shim::EXE_SHIM)
+            && !slean_base::observe::is_file(dir.join(&lib))
+        {
+            place_shim(&program.with_file_name(&lib), dir)?;
+        }
+    }
+    Ok(())
 }
 
 /// leanc's [`plan`] (`cc` its C compiler): a command that compiles C sources and links them in one
@@ -322,14 +429,18 @@ fn inputs(args: &[String]) -> Vec<PathBuf> {
 }
 
 /// The global symbols the inputs need (undefined) and define, by name: object files' and archive
-/// members' symbol tables, shared libraries' dynamic ones (definitions only).
-fn object_symbols(inputs: &[PathBuf]) -> Result<(BTreeSet<String>, HashSet<String>), String> {
+/// members' symbol tables, shared libraries' dynamic ones (definitions only); and those of them that
+/// the object files define, which are in the program whatever it uses.
+fn object_symbols(
+    inputs: &[PathBuf],
+) -> Result<(BTreeSet<String>, FxSet<String>, BTreeSet<String>), String> {
     use cranelift_object::object::BinaryFormat;
     use cranelift_object::object::read::{Object, ObjectSymbol};
     use object::read::archive::ArchiveFile;
     let mut undefined = BTreeSet::new();
-    let mut defined = HashSet::new();
-    let mut add = |data: &[u8], file: &Path| -> Result<(), String> {
+    let mut defined = FxSet::default();
+    let mut own = BTreeSet::new();
+    let mut add = |data: &[u8], file: &Path, archived: bool| -> Result<(), String> {
         let f = cranelift_object::object::File::parse(data)
             .map_err(|e| format!("{}: {e}", file.display()))?;
         // A Mach-O file has no table of dynamic symbols (its symbol table holds its imports and
@@ -355,6 +466,9 @@ fn object_symbols(inputs: &[PathBuf]) -> Result<(BTreeSet<String>, HashSet<Strin
                     undefined.insert(name.to_string());
                 }
             } else {
+                if !shared && !archived && !s.is_weak() {
+                    own.insert(name.to_string());
+                }
                 defined.insert(name.to_string());
             }
         }
@@ -371,21 +485,21 @@ fn object_symbols(inputs: &[PathBuf]) -> Result<(BTreeSet<String>, HashSet<Strin
                         .map_err(|e| format!("{}: {e}", p.display()))?;
                     // An archive's index and string table are members without an object.
                     if cranelift_object::object::File::parse(bytes).is_ok() {
-                        add(bytes, p)?;
+                        add(bytes, p, true)?;
                     }
                 }
             }
-            Err(_) => add(&data, p)?,
+            Err(_) => add(&data, p, false)?,
         }
     }
-    Ok((undefined, defined))
+    Ok((undefined, defined, own))
 }
 
 /// The symbols the shared library `path` defines and exports, read once per process (Lake links
 /// many executables in one).
-pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
+pub fn library_symbols(path: &Path) -> Result<Arc<FxSet<String>>, String> {
     use cranelift_object::object::read::{Object, ObjectSymbol};
-    static CACHE: Mutex<Option<HashMap<PathBuf, Arc<HashSet<String>>>>> = Mutex::new(None);
+    static CACHE: Mutex<Option<FxMap<PathBuf, Arc<FxSet<String>>>>> = Mutex::new(None);
     if let Some(s) = CACHE
         .lock()
         .unwrap()
@@ -403,7 +517,7 @@ pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
         let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let cache = object::read::ReadCache::new(file);
         let f = object::File::parse(&cache).map_err(|e| format!("{}: {e}", path.display()))?;
-        let syms: HashSet<String> = f
+        let syms: FxSet<String> = f
             .exports()
             .map_err(|e| format!("{}: {e}", path.display()))?
             .filter_map(Result::ok)
@@ -418,7 +532,7 @@ pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
         CACHE
             .lock()
             .unwrap()
-            .get_or_insert_with(HashMap::new)
+            .get_or_insert_with(FxMap::default)
             .insert(path.to_path_buf(), syms.clone());
         return Ok(syms);
     }
@@ -428,7 +542,7 @@ pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
         .map_err(|e| format!("{}: {e}", path.display()))?;
     // A Mach-O library's exports are its symbol table's global definitions, named with a leading
     // underscore (spec 035 FR7).
-    let syms: HashSet<String> = if f.format() == cranelift_object::object::BinaryFormat::MachO {
+    let syms: FxSet<String> = if f.format() == cranelift_object::object::BinaryFormat::MachO {
         f.symbols()
             .filter(|s| s.is_definition() && s.is_global())
             .filter_map(|s| s.name().ok())
@@ -444,7 +558,7 @@ pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
     CACHE
         .lock()
         .unwrap()
-        .get_or_insert_with(HashMap::new)
+        .get_or_insert_with(FxMap::default)
         .insert(path.to_path_buf(), syms.clone());
     Ok(syms)
 }
@@ -538,7 +652,7 @@ mod tests {
         // `helper` follows `-o`: the output, not an input.
         assert_eq!(inputs(&args), vec![main.clone()]);
         let both = vec![main.clone(), helper.clone()];
-        let (undefined, defined) = object_symbols(&both).unwrap();
+        let (undefined, defined, own) = object_symbols(&both).unwrap();
         let needed: Vec<&String> = undefined.iter().filter(|s| !defined.contains(*s)).collect();
         assert_eq!(
             needed,
@@ -548,6 +662,8 @@ mod tests {
                 "lean_dec_ref_cold"
             ]
         );
+        let names = ["initialize_Helper", "initialize_Main", "l_Helper_f", "main"];
+        assert_eq!(own.iter().collect::<Vec<_>>(), names);
         std::fs::remove_dir_all(&d).unwrap();
     }
 
@@ -596,6 +712,95 @@ mod tests {
             lean_lib_dir(&strs(&["-L", "/t/lib/lean", "-L/t/lib"])),
             Some(PathBuf::from("/t/lib/lean"))
         );
+    }
+
+    /// spec 031 FR126: a program lacks what the loader will not find for it: its shim, once it is not
+    /// beside it, and `libleanshared`, once the toolchain its run path names is gone; copied with
+    /// its shims it lacks nothing. A program that needs neither, a script and a missing file lack
+    /// nothing, and one that finds `libleanshared` by other means than such a run path is left alone.
+    #[cfg(unix)]
+    #[test]
+    fn a_program_lacks_the_libraries_it_does_not_find() {
+        let d = std::env::temp_dir().join(format!("slean-exe-lacks-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (bin, lib) = (d.join("bin"), d.join("tc/lib/lean"));
+        for dir in [&bin, &lib, &d.join("copy")] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        let cc = |args: &[&str]| {
+            let st = std::process::Command::new("cc")
+                .args(args)
+                .current_dir(&d)
+                .status();
+            assert!(st.unwrap().success(), "cc {args:?}");
+        };
+        std::fs::write(d.join("lib.c"), "int f(void) { return 0; }\n").unwrap();
+        std::fs::write(d.join("shim.c"), "int g(void) { return 0; }\n").unwrap();
+        std::fs::write(
+            d.join("main.c"),
+            "int f(void); int g(void);\nint main(void) { return f() + g(); }\n",
+        )
+        .unwrap();
+        std::fs::write(d.join("plain.c"), "int main(void) { return 0; }\n").unwrap();
+        std::fs::write(
+            d.join("own.c"),
+            "int f(void);\nint main(void) { return f(); }\n",
+        )
+        .unwrap();
+        let shim = format!("SleanExeShim_ab{}", std::env::consts::DLL_SUFFIX);
+        let (named, own_dir) = if cfg!(target_vendor = "apple") {
+            ("-Wl,-install_name,@rpath/", "-Wl,-rpath,@loader_path")
+        } else {
+            ("-Wl,-soname,", "-Wl,-rpath,$ORIGIN")
+        };
+        let (shared, beside) = (format!("tc/lib/lean/{SHARED}"), format!("bin/{shim}"));
+        cc(&[
+            "-shared",
+            "-fPIC",
+            "lib.c",
+            "-o",
+            &shared,
+            &format!("{named}{SHARED}"),
+        ]);
+        cc(&[
+            "-shared",
+            "-fPIC",
+            "shim.c",
+            "-o",
+            &beside,
+            &format!("{named}{shim}"),
+        ]);
+        let toolchain = format!("-Wl,-rpath,{}", lib.display());
+        cc(&[
+            "main.c", "-o", "bin/w", &shared, &beside, &toolchain, own_dir,
+        ]);
+        cc(&["plain.c", "-o", "bin/plain"]);
+        cc(&["own.c", "-o", "bin/own", &shared]);
+        std::fs::write(bin.join("script"), "#!/bin/sh\n").unwrap();
+
+        let program = bin.join("w");
+        assert_eq!(lacks(&program), None);
+        for other in ["plain", "own", "script", "missing"] {
+            assert_eq!(lacks(&bin.join(other)), None, "{other}");
+        }
+        // Copied alone, and with its shims.
+        let copy = d.join("copy/w");
+        std::fs::copy(&program, &copy).unwrap();
+        assert_eq!(lacks(&copy), Some(d.join("copy").join(&shim)));
+        copy_shims(&program, &d.join("copy")).unwrap();
+        assert_eq!(lacks(&copy), None);
+        assert!(
+            std::process::Command::new(&copy)
+                .status()
+                .unwrap()
+                .success()
+        );
+        // Its shim gone from beside it, then its toolchain.
+        std::fs::remove_file(bin.join(&shim)).unwrap();
+        assert_eq!(lacks(&program), Some(bin.join(&shim)));
+        std::fs::rename(d.join("tc"), d.join("moved")).unwrap();
+        assert_eq!(lacks(&copy), Some(lib.join(SHARED)));
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// spec 035 FR10: the static libraries' group, emptied, goes with them.

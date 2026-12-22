@@ -52,18 +52,12 @@ pub trait ExprExt {
 
 /// `Expr`'s constructor tags (Lean/Expr.lean).
 pub mod expr_tag {
-    pub const BVAR: u8 = 0;
     pub const FVAR: u8 = 1;
     pub const MVAR: u8 = 2;
-    pub const SORT: u8 = 3;
     pub const CONST: u8 = 4;
     pub const APP: u8 = 5;
-    pub const LAM: u8 = 6;
     pub const FORALL_E: u8 = 7;
-    pub const LET_E: u8 = 8;
-    pub const LIT: u8 = 9;
     pub const MDATA: u8 = 10;
-    pub const PROJ: u8 = 11;
 }
 
 /// The constructor tag of `e`, without building a view.

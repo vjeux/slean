@@ -95,3 +95,68 @@ fn a_dag_and_its_tree_share_to_the_same_shape() {
         }
     }
 }
+
+/// spec 010 FR74: an object a million levels deep, twice in its parent, is shared on a thread with a
+/// stack of 64 KiB; an array between two levels, a big array and an empty one keep their elements in
+/// order.
+#[test]
+fn a_deep_object_is_shared_on_a_small_stack() {
+    fn deep(levels: usize) -> *mut lean_object {
+        // SAFETY: fresh objects, each owned by the next.
+        unsafe {
+            let mut o = lean_box(0);
+            for i in 0..levels {
+                o = ctor(1, &[lean_box(i % 3), o], &[]);
+                if i % 1000 == 0 {
+                    let a = lean_mk_empty_array();
+                    o = lean_array_push(lean_array_push(a, lean_box(i)), o);
+                }
+            }
+            o
+        }
+    }
+    let run = || {
+        // SAFETY: as above; the argument is borrowed.
+        unsafe {
+            let mut big = lean_mk_empty_array();
+            for i in 0..10_000 {
+                big = lean_array_push(big, ctor(2, &[lean_box(i / 2)], &[]));
+            }
+            let empty = lean_mk_empty_array();
+            let root = ctor(
+                0,
+                &[deep(1_000_000), deep(1_000_000), big, empty],
+                &[1, 2, 3],
+            );
+            let r = lean_sharecommon_quick(root);
+            assert_eq!(field(r, 0), field(r, 1));
+            let mut levels = 0;
+            let mut o = field(r, 0);
+            while !lean_is_scalar(o) {
+                if lean_ptr_tag(o) == LeanArray {
+                    assert_eq!(lean_array_size(o), 2);
+                    assert_eq!(lean_array_get_core(o, 0), lean_box(999_999 - levels));
+                    o = lean_array_get_core(o, 1);
+                } else {
+                    assert_eq!(field(o, 0), lean_box((999_999 - levels) % 3));
+                    o = field(o, 1);
+                    levels += 1;
+                }
+            }
+            assert_eq!(levels, 1_000_000);
+            let big = field(r, 2);
+            assert_eq!(lean_array_size(big), 10_000);
+            for i in 0..10_000 {
+                let e = lean_array_get_core(big, i);
+                assert_eq!(e, lean_array_get_core(big, i / 2 * 2));
+                assert_eq!(field(e, 0), lean_box(i / 2));
+            }
+            assert_eq!(lean_array_size(field(r, 3)), 0);
+            assert_eq!(*(r as *const u8).add(8 + 8 * 4 + 2), 3);
+            lean_dec(r);
+            lean_dec(root);
+        }
+    };
+    let small = std::thread::Builder::new().stack_size(64 * 1024);
+    small.spawn(run).unwrap().join().unwrap();
+}

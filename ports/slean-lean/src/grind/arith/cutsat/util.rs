@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Util.lean` (Copyright
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Util.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's state access, variables and
 //! occurrences, the partial model's evaluation, and the constraints' printing, denotation and
 //! triviality tests.

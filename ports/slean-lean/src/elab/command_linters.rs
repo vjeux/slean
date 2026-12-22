@@ -20,6 +20,7 @@ use lean_types::lean::elab::command::{Linter, LinterApi, ModuleLinter, ModuleLin
 
 use crate::core::rt::log::LogM as _;
 use crate::core::rt::trace::TraceResultKind;
+use crate::elab::port_util::text;
 use lean_types::lean::elab::info_tree::types::InfoState;
 use lean_types::lean::exception::{Exception, ExceptionApi, ExceptionView};
 use lean_types::lean::message::{MessageData, MessageDataApi, TraceData, TraceDataApi};
@@ -37,12 +38,6 @@ static ELAB_LINT: LeanLazy<Name> = LeanLazy::new(|| name(&["Elab", "lint"]));
 static TRACE_PROFILER: LeanLazy<Name> = LeanLazy::new(|| name(&["trace", "profiler"]));
 static TRACE_PROFILER_USE_HEARTBEATS: LeanLazy<Name> =
     LeanLazy::new(|| name(&["trace", "profiler", "useHeartbeats"]));
-static TRACE_PROFILER_THRESHOLD: LeanLazy<Name> =
-    LeanLazy::new(|| name(&["trace", "profiler", "threshold"]));
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
 
 fn compose(a: MessageData, b: MessageData) -> MessageData {
     MessageData::compose(a, b)
@@ -109,15 +104,6 @@ fn now(opts: &Options) -> f64 {
     }
 }
 
-fn threshold(opts: &Options) -> f64 {
-    let t = crate::core::rt::options::get_nat(opts, TRACE_PROFILER_THRESHOLD.get(), 10) as f64;
-    if get_bool(opts, TRACE_PROFILER_USE_HEARTBEATS.get(), false) {
-        t
-    } else {
-        t / 1000.0
-    }
-}
-
 /// `addMessageContext msg` (`addMessageContextPartial`).
 fn add_message_context(m: &mut CommandM<'_>, msg: MessageData) -> R<MessageData> {
     m.log_add_message_context(msg)
@@ -152,7 +138,8 @@ pub fn with_trace_node<T>(
     let start = now(&opts);
     let res = k(m);
     let stop = now(&opts);
-    let above = profiler && stop - start > threshold(&opts);
+    let above = profiler
+        && stop - start > crate::data::util::trace::profiler_threshold_unit_adjusted(&opts);
     if !(cls_enabled || above) {
         modify_traces(m, |t| crate::data::data::persistent_array::append(old, &t));
         return res;
@@ -440,20 +427,6 @@ fn elab_async(m: &mut CommandM<'_>) -> R<bool> {
     Ok(get_bool(&options(m)?, ELAB_ASYNC.get(), false))
 }
 
-/// `withoutModifyingEnv x`: `withEnv (← getEnv).unlockAsync x`, the environment put back whatever
-/// `x` does (`try … finally`).
-fn without_modifying_env<T>(
-    m: &mut CommandM<'_>,
-    x: impl FnOnce(&mut CommandM<'_>) -> R<T>,
-) -> R<T> {
-    let saved = m.with_state(|s| s.env().clone());
-    let unlocked = crate::env::environment::unlock_async(saved.clone());
-    m.state().update(|s| s.with_env(unlocked));
-    let r = x(m);
-    m.state().update(|s| s.with_env(saved));
-    r
-}
-
 type SnapshotTask = lean_types::lean::language::basic::SnapshotTask<SnapshotTree>;
 use lean_types::lean::language::basic::SnapshotTree;
 
@@ -546,7 +519,7 @@ fn install_tree_messages(m: &mut CommandM<'_>, tree: &SnapshotTree, info_st: Inf
 pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray<Syntax>) -> R<()> {
     const DESC: &str = "Lean.Elab.Command.runLintersAsync";
     if !elab_async(m)? {
-        without_modifying_env(m, |m| {
+        crate::env::monad_env::without_modifying_env(m, |m| {
             run_linters(m, stx.clone())?;
             if crate::parser::safe::entries2::is_terminal_command(stx.clone()) {
                 run_module_linters(m, cmds.clone())?;

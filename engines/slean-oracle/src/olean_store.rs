@@ -125,7 +125,7 @@ pub fn compare_modules(
 /// spec 001 DEC-9: two modules' IR declarations, decoded from their `.olean` (`Lean.IR.declMapExt`,
 /// where a module without the module system keeps them), the same up to the renumbering
 /// (`crate::ir_equiv`).
-fn ir_same(a: &slean_olean::image::Image, b: &slean_olean::image::Image) -> bool {
+pub fn ir_same(a: &slean_olean::image::Image, b: &slean_olean::image::Image) -> bool {
     match (
         slean_ir::load::decode_module(a),
         slean_ir::load::decode_module(b),
@@ -226,6 +226,17 @@ mod tests {
         assert!(
             d.iter().all(|l| l.ends_with(crate::corpus::NOT_COMPARED)),
             "{d:?}"
+        );
+        // An `.ir` whose copy was not kept asks for another run too; its `.ir.sig` is bytes alone.
+        let ir = |h: &str| map(&[("lib/A.ir", h), ("lib/A.ir.sig", "aa01")]);
+        let d =
+            crate::corpus::artifact_differences_with(&ir("fffe"), &ir("aa02"), Some(&st), &same);
+        assert_eq!(
+            d,
+            [format!(
+                "lib/A.ir: bytes differ {}",
+                crate::corpus::NOT_COMPARED
+            )]
         );
         assert!(
             crate::corpus::artifact_differences_with(&reference, &reference, Some(&st), &other)

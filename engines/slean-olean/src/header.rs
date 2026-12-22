@@ -27,6 +27,11 @@ pub const HEADER_SIZE: usize = 88;
 /// Bit 0 of `flags`: persisted bignums use GMP's `__mpz_struct` layout (64-bit limbs).
 pub const FLAG_GMP: u8 = 1;
 
+/// Bit 1 of `flags` (slean's, spec 017 FR54): the region holds references to objects a pack's rows
+/// build (a snapshot of an environment imported from module packs), which only a reader given the
+/// packs resolves; never in a Lean file.
+pub const FLAG_PACK_REFS: u8 = 2;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Header {
     pub version: u8,
@@ -58,7 +63,7 @@ impl Header {
             ));
         }
         let flags = bytes[6];
-        if flags & !FLAG_GMP != 0 {
+        if flags & !(FLAG_GMP | FLAG_PACK_REFS) != 0 {
             return Err(Error::Unsupported(
                 path.to_path_buf(),
                 format!("olean flags {flags:#x}"),

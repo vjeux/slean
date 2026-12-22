@@ -116,21 +116,14 @@ fn fvar_index<C: SimpHost>(chk: &mut Checker<'_, C>, x: FVarId) -> R<(u8, u64)> 
 
 /// `ACLt.main a b .reduceSimpleOnly`
 pub(super) fn ac_lt<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bool> {
-    LPO_STEPS.with(|n| n.set(0));
     lt(chk, a, b)
 }
 
-thread_local! {
-    /// The `lpo` steps of the running `acLt`.
-    static LPO_STEPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
-
-/// spec 027 FR27: the `lpo` steps an `acLt` may take before the engine declines. Lean's `lpo` checks the
-/// heartbeat budget at every step (`checkSystem "Lean.Meta.acLt"`), which the engine does not
-/// count: an exponential comparison Lean times out on (tests/elab/acLt_timeout.lean: 52 million
-/// steps and more) is Meta's to answer, and to time out on, while one that small terms make takes a
-/// few thousand.
-const ACLT_LPO_STEPS: u64 = 1_000_000;
+/// spec 027 FR27: the heartbeats an `lpo` step charges. Lean's `lpo` checks the heartbeat budget at
+/// every step (`checkSystem "Lean.Meta.acLt"`): at 12 a step, the exponential comparison of
+/// tests/elab/acLt_timeout.lean runs out of Lean's default 200,000 in about the time stock Lean
+/// takes to (16 million steps).
+const LPO_STEP_HEARTBEATS: u64 = 12;
 
 /// `reduce e`: `DiscrTree.reduce` at `{ transparency := .reducible, iota := false, proj := .no }`
 /// (`withConfigWithKey`: the other fields at their defaults); a term with loose bound variables
@@ -297,15 +290,7 @@ fn all_children_lt<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) 
 }
 
 fn lpo<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bool> {
-    let steps = LPO_STEPS.with(|n| {
-        n.set(n.get() + 1);
-        n.get()
-    });
-    if steps > ACLT_LPO_STEPS {
-        return decline("simp: acLt past the engine's step budget (Lean's heartbeats)");
-    }
-    // A comparison allocates little: one heartbeat.
-    C::simp_check_system(chk, 1)?;
+    C::simp_check_system(chk, LPO_STEP_HEARTBEATS, "Lean.Meta.acLt")?;
     // Case 1: `a < b` if some child of `b` is `≥ a` (`someChildGe b a`).
     if !all_children_lt(chk, b, a)? {
         return Ok(true);

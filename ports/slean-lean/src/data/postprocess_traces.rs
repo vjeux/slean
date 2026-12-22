@@ -766,18 +766,12 @@ pub fn eval_postprocessor(
     post: lean_types::init::prelude::TSyntax,
 ) -> CoreResult<Obj> {
     let post = Syntax::from_obj(post.into_obj());
-    use lean_types::lean::core_m::StateApi as _;
     let stx = postprocessor_syntax(m, post);
     let ty: Expr = crate::data::vocab::expr::mk_const(
         name_of(&["Lean", "PostprocessTraces", "TracePostprocessor"]),
         lean_types::List::nil(),
     );
-    // `withoutModifyingEnv`: `withEnv (← getEnv).unlockAsync`, TermElabM's `setEnv` (MetaM's
-    // `modifyEnv`) before and after.
-    let saved = m.inner().inner().with_state(|s| s.env().clone());
-    let unlocked = crate::env::environment::unlock_async(saved.clone());
-    meta_set_env(m, unlocked);
-    let r = (|| -> CoreResult<Obj> {
+    crate::env::monad_env::without_modifying_env(m, |m| {
         let e = crate::elab::term::term_elab_m::elab_term_ensuring_type(
             m,
             stx,
@@ -818,27 +812,7 @@ pub fn eval_postprocessor(
             lean_types::lean::declaration::DefinitionSafety::from_repr(1),
             true,
         )
-    })();
-    meta_set_env(m, saved);
-    r
-}
-
-/// `setEnv env` in TermElabM: MetaM's `modifyEnv fun _ => env`, which resets the core and meta
-/// caches too.
-fn meta_set_env(m: &mut TermM<'_>, env: lean_types::lean::environment::LeanEnvironment) {
-    use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::meta::basic::StateApi as _;
-    let core_cache = crate::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
-        .get()
-        .clone();
-    m.inner_mut()
-        .inner_mut()
-        .state()
-        .update(|s| s.with_env(env).with_cache(core_cache));
-    let meta_cache = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
-        .get()
-        .clone();
-    m.inner_mut().state().update(|s| s.with_cache(meta_cache));
+    })
 }
 
 /// `evalPostprocessorTopLevel post`: the postprocessor evaluated by `runTermElabM`, the trace

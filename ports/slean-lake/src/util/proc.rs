@@ -8,6 +8,7 @@
 use crate::util::elog::{self, Failed, INFO, Log, TRACE, trim_ascii};
 use lean_obj::{LString, Obj, Value};
 use lean_types::Option as LOption;
+use lean_types::Prod;
 use lean_types::containers::{OptionApi, ProdApi};
 use lean_types::init::system::file_path::FilePathApi;
 use lean_types::init::system::io::{
@@ -18,6 +19,10 @@ pub(crate) fn cmd_log(args: &SpawnArgs) -> String {
     let mut env = String::new();
     for kv in args.env().iter() {
         let k = kv.fst().as_str();
+        // spec 031 FR46: what slean tells its own `lean` runs is no part of Lake's log.
+        if slean_base::env::INTERNAL_VARS.iter().any(|v| v.name == k) {
+            continue;
+        }
         if k == "PATH" {
             env.push_str("PATH ");
         } else {
@@ -63,15 +68,56 @@ fn exited(args: &SpawnArgs, out: &Output) -> String {
     )
 }
 
+/// `args`, a module's `lean`, told where to note the run's effects (spec 044 FR41): slean's own.
+/// Another program's can't be known.
+fn note_effects(args: &SpawnArgs) -> Option<(SpawnArgs, slean_rt::runs::Run)> {
+    use crate::build::lake_workers::{is_own_binary, module_file};
+    let argv = args.args().iter().map(|a| a.as_str().to_string());
+    let run = slean_rt::runs::run(module_file(&argv.collect::<Vec<_>>()))?;
+    if !is_own_binary(args.cmd().as_str()) {
+        run.is_unknown();
+        return Some((args.clone(), run));
+    }
+    let (name, value) = run.variable();
+    let value = LOption::some(LString::new(&value));
+    let env = args
+        .env()
+        .clone()
+        .push(Prod::new(LString::new(name), value));
+    let args = SpawnArgs::mk(
+        args.to_stdio_config().clone(),
+        args.cmd().clone(),
+        args.args().clone(),
+        args.cwd().clone(),
+        env,
+        args.inherit_env(),
+        args.setsid(),
+    );
+    Some((args, run))
+}
+
+/// An `IO.Process.Child`'s process id: its scalar, after its three handles.
+fn child_pid(child: &Obj) -> u32 {
+    child.ctor().expect("a Child").u32(0)
+}
+
 /// `IO.Process.output args input`, in one of the build's process slots of its kind (spec 031
 /// FR66).
 fn io_output(
     args: SpawnArgs,
     input: &LOption<LString>,
 ) -> Result<Output, lean_types::init::system::io_error::Error> {
-    let kind = crate::build::lake_workers::Kind::of(args.cmd().as_str());
-    crate::build::lake_workers::with_slot(kind, || {
-        slean_init::system::init::system::io::output(args, input)
+    use crate::build::lake_workers::{Kind, ModuleProcess, with_slot};
+    use slean_init::system::init::system::io::{output_of, spawn_for_output};
+    let kind = Kind::of(args.cmd().as_str());
+    with_slot(kind, || {
+        // spec 044 FR41: what a module's own process changes outside is noted too
+        let noted = (kind == Kind::Lean).then(|| note_effects(&args)).flatten();
+        let args = noted.as_ref().map_or(args, |(args, _)| args.clone());
+        let child = spawn_for_output(args, input)?;
+        // spec 031 FR125: a module's `lean` ends with the build a signal ends.
+        let _running = (kind == Kind::Lean).then(|| ModuleProcess::new(child_pid(child.as_obj())));
+        output_of(child)
     })
 }
 
@@ -298,4 +344,22 @@ pub fn log_output_lam_0(stderr: Obj, log: Obj, monad: Obj, _u: Obj) -> Obj {
 #[lean_obj::lean_export("Lake.logOutput._redArg._lam_1")]
 pub fn log_output_lam_1(k: Obj, u: Obj) -> Obj {
     lo_app(&k, vec![u])
+}
+
+#[cfg(test)]
+mod tests {
+    /// spec 031 FR46: a verbose build's command lines are stock Lake's: they leave out the variables
+    /// slean gives its own `lean` runs.
+    #[test]
+    fn a_logged_command_names_no_internal_variable() {
+        let args = crate::build::actions::spawn(
+            "lean",
+            vec!["A.lean".into()],
+            vec![
+                ("LEAN_PATH", "/lib".into()),
+                ("SLEAN_INTERNAL_IMPORT_READS", "1".into()),
+            ],
+        );
+        assert_eq!(super::cmd_log(&args), ".> LEAN_PATH=/lib lean A.lean");
+    }
 }

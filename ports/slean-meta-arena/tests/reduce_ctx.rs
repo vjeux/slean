@@ -69,11 +69,10 @@ struct Meta {
     /// reduction of a term with metavariables is kept), and how many values were read.
     generation: Option<u64>,
     values_read: std::cell::Cell<u32>,
-    /// The thread's heartbeats and the replays among them, the heartbeats the context's delta
-    /// step charges for a term, and applications it reduces to another term's `whnf` (a matcher's
-    /// application reduced through `whnfMatcher`), charging a heartbeat count of its own.
+    /// The thread's heartbeats, the heartbeats the context's delta step charges for a term, and
+    /// applications it reduces to another term's `whnf` (a matcher's application reduced through
+    /// `whnfMatcher`), charging a heartbeat count of its own.
     beats: std::cell::Cell<u64>,
-    replayed: std::cell::Cell<u64>,
     charge: HashMap<ExprId, u64>,
     reduce_by_whnf: HashMap<ExprId, (ExprId, u64)>,
 }
@@ -141,11 +140,6 @@ impl ReduceCtx for Meta {
 
     fn replay_heartbeats(&self, n: u64) {
         self.beats.set(self.beats.get() + n);
-        self.replayed.set(self.replayed.get() + n);
-    }
-
-    fn replayed_heartbeats(&self) -> u64 {
-        self.replayed.get()
     }
 
     fn delta(chk: &mut Checker<'_, Self>, e: ExprId) -> slean_kernel::R<Delta> {
@@ -184,7 +178,6 @@ fn meta() -> Meta {
         generation: None,
         values_read: std::cell::Cell::new(0),
         beats: std::cell::Cell::new(0),
-        replayed: std::cell::Cell::new(0),
         charge: HashMap::new(),
         reduce_by_whnf: HashMap::new(),
     }
@@ -311,10 +304,12 @@ fn whnf_of_a_term_with_metavariables_is_kept_for_one_state() {
 }
 
 /// spec 001 FR5: a hit of `whnf` of a term with free variables, which Meta does not cache,
-/// charges what a run of it counts: not the closed terms' `whnf` inside it, which Meta's cache
-/// answers, nor the replays of other hits inside it. Positive control: recording them, each level
-/// of a recursion through `reduceMatcher?` (whose alternatives are free variables) charged the
-/// last level's count again, and Physlib's `decide` proofs ran out of 200000 heartbeats.
+/// charges what Lean's run of it counts: not the closed terms' `whnf` inside it, which Meta's
+/// cache answers, but the hits inside it of other terms Meta does not cache, which Lean computes
+/// again. Positive control: recording the closed terms' too, each level of a recursion through
+/// `reduceMatcher?` (whose alternatives are free variables) charged the last level's count again,
+/// and Physlib's `decide` proofs ran out of 200000 heartbeats; leaving out the hits inside, a
+/// search Lean stops at 400 heartbeats ran on (tests/elab/isDefEqProjIssue.lean).
 #[test]
 fn a_whnf_hit_charges_what_a_run_counts() {
     with_env(|store, env| {
@@ -363,8 +358,8 @@ fn a_whnf_hit_charges_what_a_run_counts() {
         );
         assert_eq!(
             spent(&mut m, fy),
-            5,
-            "a hit: not the replay of `f x` inside it"
+            15,
+            "a hit: `f x` inside it, which Lean computes again"
         );
     });
 }

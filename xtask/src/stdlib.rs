@@ -90,19 +90,26 @@ pub const USAGE: &str =
       all (spec 002 FR28/FR29: no libInit.a, libStd.a or `.ir`; the initializers pure Rust needs
       none of resolve to a no-op). Lean v4.36.0 only (spec 036 FR9). Then a toolchain directory,
       target/slean-toolchain, with nothing of a stock Lean release (spec 035 DEC-9): bin/lean =
-      slean; bin/lake, bin/leanc, bin/leanexport, bin/leanchecker, bin/leanir and bin/kcheck
-      symbolic links to it; include/lean, src/lean, share/lean/lean.mk and bin/leanmake from the
+      slean; bin/lake, bin/leanc, bin/leanexport, bin/leanchecker and bin/leanir symbolic links
+      to it; include/lean, src/lean, share/lean/lean.mk and bin/leanmake from the
       vendored sources (`stdlib/`); slean's libleanshared and static runtime; and Lean's core,
       lib/lean/core.slean with no module file beside it (spec 004 FR31): built from the vendored
-      sources by the toolchain just linked once, kept in the user's cache under a key of the
-      sources, the library build and the pack format, and linked from there by every later build
-      (a change of Rust code alone builds no module). For `elan toolchain link slean
+      sources by the toolchain just linked once, kept in the user's cache under a key of those
+      sources, the library build, the pack format and slean's own sources but Lake's and the
+      tools' (spec 004 FR81: a compiler that changed builds it again, about 4 min), and linked
+      from there by every later build. For `elan toolchain link slean
       target/slean-toolchain`. bin/cadical is one of its links too (CaDiCaL's command-line App,
       spec 028 DEC-3). --library-from-source builds Lean's library (Init, Std, Lean, LeanExport,
       Lake, LakeMain, LeanChecker, LeanIR, Leanc) again with the toolchain just linked, in
       target/slean-library/<minor>, and installs each module's `.slean` and `.ilean` file in its
       lib/lean (`xtask release build` packs them into the release's core); --library-src DIR
       builds it from a release's `src` directory at hand instead (a toolchain's `src/lean`).
+      --core-of-any-compiler (spec 004 FR53, the lander's Lake smoke check; a quick look while
+      working) takes, when this compiler's core is not cached, the newest cached core of the same
+      sources, headers and pack format that another compiler built (else one of an
+      earlier core layout: a layout bump changes what a core holds, not whether it reads),
+      instead of building the library; the smoke check builds the exact core when it fails with
+      one.
       --no-core installs no core at all: the gate build a non-PIC build (thin LTO, PGO) takes its
       libleanshared from, removed once that library is copied out (spec 035 FR10). --library-from
       TOOLCHAIN installs the library another toolchain of the same sources built from source (its
@@ -180,6 +187,7 @@ const SLEAN_SWITCHES: &[&str] = &[
     "prune-pgo-gen",
     "debuginfo",
     "library-from-source",
+    "core-of-any-compiler",
     "no-core",
 ];
 
@@ -560,29 +568,18 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         })
         .collect();
     for (name, a, b) in &steps {
-        let mut tries = 0;
-        loop {
-            let (ok, err) = build(a, b)?;
-            if ok {
-                break;
-            }
-            let new = if traps {
-                gate_add_unresolved(&link_file, &err)?
-            } else {
-                0
-            };
-            tries += 1;
-            if new == 0 || tries > 4 {
-                return Err(format!("cargo build of {name} ({}) failed", profile));
-            }
-            eprintln!(
-                "slean: the gate link of {name} left {new} more symbol(s) unresolved: PROVIDEd as traps, relinking"
-            );
+        let (ok, err) = build(a, b)?;
+        if !ok {
             if traps {
-                gate_link_files(&cc_for_trap(&args), &base_link)?;
+                let _ = gate_add_unresolved(&link_file, &err)?;
+                check_gate_unresolved(&out)?;
             }
+            return Err(format!("cargo build of {name} ({}) failed", profile));
         }
     }
+    // spec 006 FR15: hard-fail if gate-unresolved.txt holds any unresolved symbols (even stale
+    // entries from an earlier run) so missing Rust exports can never silently link as traps.
+    check_gate_unresolved(&out)?;
     let built: Vec<(PathBuf, &str)> = binaries
         .iter()
         .map(|(bin, name)| {
@@ -673,12 +670,18 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
-    // Symbolic links to it: slean-rt's `IO.appPath` names the tool started.
-    link_tools(
-        &toolchain.join("bin"),
-        MULTICALL_TOOLS,
-        if cfg!(windows) { "lean.exe" } else { "lean" },
-    )?;
+    let bad = crate::c_math::problems(&toolchain)?;
+    if !bad.is_empty() {
+        return Err(bad.join("\n"));
+    }
+    // Links to it: slean-rt's `IO.appPath` names the tool started. On Windows, copies of a program
+    // that starts it (spec 035 FR38).
+    let bin = toolchain.join("bin");
+    if cfg!(windows) {
+        place_starters(&bin, MULTICALL_TOOLS, &build_starter(&cargo, &root)?)?;
+    } else {
+        link_tools(&bin, MULTICALL_TOOLS, "lean")?;
+    }
     // spec 004 FR31: Lean's core. With --library-from-source, the library built again from its
     // sources by this toolchain, each module's `.slean` (a release's input); else the core as one
     // raw pack, from the user's cache, built once by this toolchain when the cache has none. With
@@ -710,13 +713,17 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             b.seconds
         );
     } else {
-        match crate::dev_core::install(&toolchain)? {
+        match crate::dev_core::install(&toolchain, args.has("core-of-any-compiler"))? {
             crate::dev_core::Got::Cached(entry) => {
                 eprintln!(
                     "library: Lean's core from {} (spec 004 FR31)",
                     entry.display()
                 )
             }
+            crate::dev_core::Got::StandIn(entry) => eprintln!(
+                "library: Lean's core from {}, standing in: the same sources, headers and pack format, built by another compiler: no check of what this one makes of a module (--core-of-any-compiler, spec 004 FR53)",
+                entry.display()
+            ),
             crate::dev_core::Got::Built {
                 entry,
                 modules,
@@ -1155,18 +1162,29 @@ fn pic_gate_args(lean_version: Option<&str>, jobs: Option<&str>) -> Vec<String> 
 /// compiled around it (three to four registers saved on every allocation and free). The flag is
 /// unstable, so this one build sets RUSTC_BOOTSTRAP, in a target directory of its own
 /// (`target/rt-static`) so that its flags never rebuild the tree's other release builds.
-fn build_rt_static(cargo: &str, root: &Path) -> Result<PathBuf, String> {
-    let (mut cmd, target) = rt_static_command(cargo, root);
+/// `xtask rt-tests` and `rt-bench` build and link this same archive (spec 010 FR30), so that they
+/// measure the runtime the toolchain ships.
+pub(crate) fn build_rt_static(cargo: &str, root: &Path) -> Result<PathBuf, String> {
+    let (mut cmd, _) = rt_static_command(cargo, root);
     let st = cmd.status().map_err(|e| format!("{cargo}: {e}"))?;
     if !st.success() {
         return Err("cargo build -p slean-rt-static failed".into());
     }
+    let archive = rt_static_archive(root);
+    // spec 010 FR67: the programs linked with it call the C library's math functions
+    crate::c_math::drop_from_archive(&archive)?;
+    Ok(archive)
+}
+
+/// [`build_rt_static`]'s archive in the tree at `root`.
+pub(crate) fn rt_static_archive(root: &Path) -> PathBuf {
+    let target = root.join("target").join("rt-static");
     let out_dir = if cfg!(windows) {
         target.join(HOST_TARGET).join("release")
     } else {
         target.join("release")
     };
-    Ok(out_dir.join(crate::shared_lib::RT_STATIC))
+    out_dir.join(crate::shared_lib::RT_STATIC)
 }
 
 /// [`build_rt_static`]'s cargo command and target directory.
@@ -1328,7 +1346,7 @@ fn assemble_standalone_toolchain(built: &[(PathBuf, &str)], dir: &Path) -> Resul
 }
 
 /// The toolchain's tools that the multi-call `lean` also is (spec 004 FR26), each a link to it in
-/// `bin` (slean-cli's `TOOLS`).
+/// `bin`, or on Windows a program that starts it (spec 035 FR38) (slean-cli's `TOOLS`).
 pub const MULTICALL_TOOLS: &[&str] = &[
     // CaDiCaL's command-line application, in place of the release's binary (spec 028 DEC-3).
     "cadical",
@@ -1337,7 +1355,6 @@ pub const MULTICALL_TOOLS: &[&str] = &[
     "leanexport",
     "leanchecker",
     "leanir",
-    "kcheck",
     // Lean's `leanmake` script, ported into the binary (spec 035 FR4): no shell script ships.
     "leanmake",
     // leanprover-community/repl's executable (spec 034 FR12): `lean repl`.
@@ -1349,18 +1366,49 @@ pub const MULTICALL_TOOLS: &[&str] = &[
 
 /// Makes each of `tools` in `bin` a link to `target` in the same directory (replacing whatever
 /// was there): a relative symbolic link, which keeps the executable's real path, where Lean finds
-/// its library, and which elan unpacks (only links that stay in their own directory), or with
-/// `hard` a hard link, whose own path `/proc/self/exe` gives.
+/// its library, and which elan unpacks (only links that stay in their own directory).
 pub fn link_tools(bin: &Path, tools: &[&str], target: &str) -> Result<(), String> {
     for tool in tools {
-        let name = format!("{tool}{}", std::env::consts::EXE_SUFFIX);
-        let link = bin.join(&name);
-        if !cfg!(windows) && std::fs::read_link(&link).ok().as_deref() == Some(Path::new(target)) {
+        let link = bin.join(tool);
+        if std::fs::read_link(&link).ok().as_deref() == Some(Path::new(target)) {
             continue;
         }
         let _ = std::fs::remove_file(&link);
         crate::util::symlink_any(Path::new(target), &link)
             .map_err(|e| format!("{}: {e}", link.display()))?;
+    }
+    Ok(())
+}
+
+/// spec 035 FR38: the program a Windows toolchain's tools are copies of (slean-start), built for
+/// release whatever the toolchain's own profile.
+fn build_starter(cargo: &str, root: &Path) -> Result<PathBuf, String> {
+    let target = root.join("target").join("slean-start");
+    let st = Command::new(cargo)
+        .current_dir(root)
+        .args(["build", "--release", "-p", "slean-start"])
+        .args(["--target", HOST_TARGET])
+        .env("CARGO_TARGET_DIR", &target)
+        .env_remove("RUSTFLAGS")
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
+        .status()
+        .map_err(|e| format!("{cargo}: {e}"))?;
+    if !st.success() {
+        return Err("cargo build -p slean-start failed".into());
+    }
+    Ok(target
+        .join(HOST_TARGET)
+        .join("release")
+        .join(format!("slean-start{}", std::env::consts::EXE_SUFFIX)))
+}
+
+/// spec 035 FR38: makes each of `tools` in `bin` a copy of `starter`. What was there goes first: an
+/// older build's link to `lean.exe` would be written through, over `lean.exe`.
+fn place_starters(bin: &Path, tools: &[&str], starter: &Path) -> Result<(), String> {
+    for tool in tools {
+        let to = bin.join(format!("{tool}{}", std::env::consts::EXE_SUFFIX));
+        let _ = std::fs::remove_file(&to);
+        std::fs::copy(starter, &to).map_err(|e| format!("{}: {e}", to.display()))?;
     }
     Ok(())
 }
@@ -1824,6 +1872,27 @@ mod tests {
         assert_eq!(panic_of("dev"), None);
     }
 
+    /// spec 010 FR30: `xtask rt-tests` and `rt-bench` link the archive the toolchain build writes
+    /// (the initial-exec build's, in its own target directory), never one of their own: they
+    /// built `cargo build --release -p slean-rt-static` into `target/release`, without the flag, and
+    /// so measured position-independent thread-local accesses the shipped runtime does not make.
+    #[test]
+    fn the_runtime_tests_link_the_archive_the_toolchain_ships() {
+        let root = std::path::Path::new("/tree");
+        let (cmd, target) = super::rt_static_command("cargo", root);
+        let dir = cmd
+            .get_envs()
+            .find(|(k, _)| *k == "CARGO_TARGET_DIR")
+            .and_then(|(_, v)| v)
+            .map(std::path::PathBuf::from);
+        assert_eq!(dir.as_deref(), Some(target.as_path()));
+        assert!(super::rt_static_archive(root).starts_with(&target));
+        assert!(
+            !include_str!("rt.rs").contains("\"slean-rt-static\""),
+            "xtask rt builds a runtime archive of its own"
+        );
+    }
+
     /// spec 010 FR30: on Linux the static runtime archive builds with initial-exec thread-local
     /// storage (the unstable flag with RUSTC_BOOTSTRAP for this build only, none of the binary's
     /// own flags), in a target directory of its own.
@@ -2013,6 +2082,31 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// spec 006 FR15: `check_gate_unresolved` accepts a missing or empty `gate-unresolved.txt`
+    /// and hard-fails whenever one or more unresolved symbols are recorded, naming each symbol.
+    #[test]
+    fn gate_unresolved_refuses_non_empty_list() {
+        let dir = std::env::temp_dir().join(format!(
+            "slean-gate-unresolved-check-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(super::check_gate_unresolved(&dir).is_ok());
+        std::fs::write(dir.join("gate-unresolved.txt"), "\n  \n").unwrap();
+        assert!(super::check_gate_unresolved(&dir).is_ok());
+        std::fs::write(
+            dir.join("gate-unresolved.txt"),
+            "lean_st_ref_set\nl_missing_sym\n",
+        )
+        .unwrap();
+        let err = super::check_gate_unresolved(&dir).unwrap_err();
+        assert!(err.contains("lean_st_ref_set"), "{err}");
+        assert!(err.contains("l_missing_sym"), "{err}");
+        assert!(err.contains("2 unresolved symbol(s)"), "{err}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// spec 004 FR25: the thin-LTO builds carry no debug info unless --debuginfo asks for line
     /// tables; the memcheck and asan builds keep them; `--debuginfo` alone is refused; and the
     /// workspace's `release` profile sets no `debug`, while `release-debug` inherits it with
@@ -2137,6 +2231,28 @@ mod tests {
             );
             assert_eq!(std::fs::read_to_string(&link).unwrap(), "binary");
         }
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// spec 035 FR38 (issue #29): a Windows toolchain's tools are files of their own, copies of the
+    /// starter, also where an older build left links to `lean.exe`, which stays as it was.
+    #[cfg(unix)]
+    #[test]
+    fn windows_tools_are_copies_of_the_starter() {
+        let tmp = std::env::temp_dir().join(format!("slean-starters-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(tmp.join("bin")).unwrap();
+        let (bin, starter) = (tmp.join("bin"), tmp.join("starter"));
+        std::fs::write(bin.join("lean"), "binary").unwrap();
+        std::fs::write(&starter, "starter").unwrap();
+        super::link_tools(&bin, super::MULTICALL_TOOLS, "lean").unwrap();
+        super::place_starters(&bin, super::MULTICALL_TOOLS, &starter).unwrap();
+        for tool in super::MULTICALL_TOOLS {
+            let p = bin.join(tool);
+            assert!(std::fs::symlink_metadata(&p).unwrap().is_file(), "{tool}");
+            assert_eq!(std::fs::read_to_string(&p).unwrap(), "starter", "{tool}");
+        }
+        assert_eq!(std::fs::read_to_string(bin.join("lean")).unwrap(), "binary");
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
@@ -2557,6 +2673,22 @@ fn gate_link_files(cc: &str, link_file: &Path) -> Result<PathBuf, String> {
         Ok(out)
     };
     gate_file(link_file)
+}
+
+/// spec 006 FR15: hard-fails if `dir/gate-unresolved.txt` holds any unresolved symbol so missing
+/// Rust exports (e.g. `lean_st_ref_set`) can never silently ship as gate traps.
+pub(crate) fn check_gate_unresolved(dir: &Path) -> Result<(), String> {
+    let list = gate_unresolved(dir);
+    if list.is_empty() {
+        return Ok(());
+    }
+    let names: Vec<String> = list.into_iter().collect();
+    Err(format!(
+        "spec 006 FR15: {} holds {} unresolved symbol(s): {} — export every missing symbol in Rust before building or pushing",
+        dir.join("gate-unresolved.txt").display(),
+        names.len(),
+        names.join(", ")
+    ))
 }
 
 /// The symbols recorded as unresolved by earlier gate links (`gate-unresolved.txt`).

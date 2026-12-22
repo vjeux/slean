@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Elab/Do/Legacy.lean` (Copyright (c) 2020 Microsoft
+//! Port of Lean v4.33.1's `src/Lean/Elab/Do/Legacy.lean` (Copyright (c) 2020 Microsoft
 //! Corporation, Apache 2.0; authors Leonardo de Moura, Sebastian Ullrich), the legacy `do`
 //! elaborator that `backward.do.legacy` selects: its syntax queries, the monad extraction, and
 //! the `Code` queries and constructors that build no syntax. Everything that builds syntax by
@@ -4399,8 +4399,8 @@ pub fn do_for_to_code(
         // Extract second element
         let decl = decls[1].clone();
         if !slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&decl, 0)) {
-            return term_throw_error_at(
-                m.inner_mut(),
+            return crate::core::rt::monad_env::throw_error_at(
+                m,
                 &arg(&decl, 0),
                 text("the proof annotation here has not been implemented yet"),
             );
@@ -4977,8 +4977,8 @@ fn expand_nested_action_aux(
                     .all(|(x, y)| slean_init::core_data::init::meta::defs::syntax_struct_eq(x, y))
         };
         if !alts.iter().all(|a| same(&a.1)) {
-            return term_throw_error_at(
-                m.inner_mut(),
+            return crate::core::rt::monad_env::throw_error_at(
+                m,
                 &stx,
                 text(
                     "cannot lift `(<- ...)` over inconsistent syntax variants, consider lifting out the binding manually",
@@ -5013,8 +5013,8 @@ fn expand_nested_action_aux(
     if dm::name_eq(&k, QK_NESTED_ACTION.get()) && !in_quot {
         return tcb_with_fresh_macro_scope(m, |m| {
             if in_binder {
-                return term_throw_error_at(
-                    m.inner_mut(),
+                return crate::core::rt::monad_env::throw_error_at(
+                    m,
                     &stx,
                     text(
                         "cannot lift `(<- ...)` over a binder, this error usually happens when you are trying to lift a method nested in a `fun`, `let`, or `match`-alternative, and it can often be fixed by adding a missing `do`",
@@ -5039,8 +5039,8 @@ fn expand_nested_action_aux(
             let term_arg = if crate::elab_decl::dm::name_eq(&kind(&a), QK_DO_EXPR.get()) {
                 arg(&a, 0)
             } else if is_do_elem {
-                return term_throw_error_at(
-                    m.inner_mut(),
+                return crate::core::rt::monad_env::throw_error_at(
+                    m,
                     &a,
                     text(
                         "the legacy `do` elaborator only supports a term after `←`; use `set_option backward.do.legacy false` to enable the new elaborator with full `doElem` support",

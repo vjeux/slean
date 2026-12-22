@@ -33,8 +33,8 @@ use lean_types::prelude::*;
 use proof_state::{BranchOptions, BranchOutcome, CaptureError, ProofState};
 use protocol::{BranchParams, ReleaseParams, ms};
 use serde_json::{Value as JsonValue, json};
+use slean_base::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use store::SnapshotStore;
 
@@ -90,9 +90,7 @@ fn store(s: &Snapshots) -> std::sync::MutexGuard<'_, SnapshotStore<Arc<ProofStat
 }
 
 fn available_threads() -> usize {
-    std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(1)
+    slean_base::concurrency::budget()
 }
 
 // ---------------------------------------------------------------------------------------------

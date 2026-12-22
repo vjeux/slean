@@ -365,7 +365,4 @@ pub mod exports {
         };
         Ok(Prod::new(r, database))
     }
-
-    #[allow(dead_code)]
-    fn _unused(_: Nat) {}
 }

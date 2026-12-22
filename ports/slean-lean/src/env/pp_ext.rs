@@ -48,7 +48,6 @@ pub fn pp_context_unrestricted(ctx: PPContext) -> PPContext {
     )
 }
 /// `formatRawTerm ctx stx`: `formatStx` with `pp.raw.maxDepth` and `pp.raw.showInfo`.
-#[lean_obj::lean_export("Lean.formatRawTerm", boxed)]
 pub fn format_raw_term(ctx: &PPContext, stx: TSyntax) -> Format {
     let o = opts_of(ctx);
     let depth = crate::data::data::options::get_nat(o, &opt("pp.raw.maxDepth"), 32);
@@ -63,7 +62,6 @@ fn expr_text(e: &Expr) -> Format {
     Format::text(slean_leanobj::print::dbg_to_string(e))
 }
 /// `formatRawGoal mvarId`: `goal ?m`.
-#[lean_obj::lean_export("Lean.formatRawGoal")]
 pub fn format_raw_goal(mvar_id: MVarId) -> Format {
     let e = crate::data::vocab::expr::mk_mvar(mvar_id);
     app(text("goal "), expr_text(&e))
@@ -114,7 +112,6 @@ fn fallback(ctx: &PPContext, what: &str, ex: IoError, raw: impl FnOnce() -> Form
     }
 }
 /// `ppExprWithInfos ctx e`.
-#[lean_obj::lean_export("Lean.ppExprWithInfos", world, boxed)]
 pub fn pp_expr_with_infos(ctx: PPContext, e: Expr) -> FormatWithInfos {
     let ctx = pp_context_unrestricted(ctx);
     if crate::data::data::options::get_bool(opts_of(&ctx), &opt("pp.raw"), false) {
@@ -131,7 +128,6 @@ pub fn pp_expr_with_infos(ctx: PPContext, e: Expr) -> FormatWithInfos {
     }
 }
 /// `ppConstNameWithInfos ctx n`.
-#[lean_obj::lean_export("Lean.ppConstNameWithInfos", world, boxed)]
 pub fn pp_const_name_with_infos(ctx: PPContext, n: Name) -> FormatWithInfos {
     let ctx = pp_context_unrestricted(ctx);
     let fns = pp_fns(&ctx);
@@ -145,7 +141,6 @@ pub fn pp_const_name_with_infos(ctx: PPContext, n: Name) -> FormatWithInfos {
     }
 }
 /// `ppTerm ctx stx`.
-#[lean_obj::lean_export("Lean.ppTerm", world, boxed)]
 pub fn pp_term(ctx: PPContext, stx: TSyntax) -> Format {
     let ctx = pp_context_unrestricted(ctx);
     if crate::data::data::options::get_bool(opts_of(&ctx), &opt("pp.raw"), false) {
@@ -158,7 +153,6 @@ pub fn pp_term(ctx: PPContext, stx: TSyntax) -> Format {
     }
 }
 /// `ppLevel ctx l`.
-#[lean_obj::lean_export("Lean.ppLevel", world, boxed)]
 pub fn pp_level(ctx: PPContext, l: Level) -> Format {
     let ctx = pp_context_unrestricted(ctx);
     let fns = pp_fns(&ctx);
@@ -180,7 +174,6 @@ pub fn pp_level(ctx: PPContext, l: Level) -> Format {
     }
 }
 /// `ppGoal ctx mvarId`.
-#[lean_obj::lean_export("Lean.ppGoal", world, boxed)]
 pub fn pp_goal(ctx: PPContext, mvar_id: MVarId) -> Format {
     let ctx = pp_context_unrestricted(ctx);
     let fns = pp_fns(&ctx);

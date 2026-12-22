@@ -52,9 +52,10 @@ pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     if is_extern(env.clone(), decl_name.clone()) {
         return Ok(true);
     }
-    let constants = crate::env::environment::constants(env.clone());
+    let kenv = env.checked().get();
     let Some(info) =
-        slean_rt::containers::const_map::ConstMapExt::find(&constants, decl_name).cloned()
+        crate::env::environment::kernel_find(kenv, decl_name, slean_record::ConstPart::Body)
+            .cloned()
     else {
         return Ok(false);
     };
@@ -130,22 +131,6 @@ pub fn is_valid_main_type(ty: &Expr) -> bool {
         }
         ExprView::App { .. } => io_result(ty),
         _ => false,
-    }
-}
-
-/// Port entries of `Lean.Compiler.LCNF.Main`.
-pub mod entries {
-    use super::*;
-
-    /// `shouldGenerateCode`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.shouldGenerateCode", boxed)]
-    pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
-        super::should_generate_code(m, &decl_name)
-    }
-    /// `isValidMainType`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.isValidMainType", boxed)]
-    pub fn is_valid_main_type(ty: &Expr) -> bool {
-        super::is_valid_main_type(ty)
     }
 }
 
@@ -236,7 +221,6 @@ pub mod driver_entries {
     use super::*;
 
     /// `PassManager.run`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassManager.run", boxed)]
     pub fn pass_manager_run(
         m: &mut lean_types::monad::CompilerM<'_>,
         decl_names: &lean_obj::LArray<Name>,
@@ -263,18 +247,6 @@ pub mod driver_entries {
         base_opts: lean_types::lean::data::options::Options,
     ) -> Res<()> {
         super::resume_compilation(m, decl_name, base_opts)
-    }
-
-    /// `checkpoint`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.checkpoint", boxed, repr(x0 = u8))]
-    pub fn checkpoint(
-        m: &mut lean_types::monad::CompilerM<'_>,
-        pu: lean_types::lean::compiler::lcnf::basic::Purity,
-        step_name: Name,
-        decls: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>,
-        should_check: bool,
-    ) -> Res<()> {
-        super::checkpoint(m, pu, step_name, decls, should_check)
     }
 }
 
@@ -349,20 +321,24 @@ pub fn resume_compilation(
             let f = lean_obj::closure::Closure::from_obj(st_ref_get_c(
                 crate::lean_globals::lean::core_m::COMPILE_DECLS_REF.get(),
             ));
-            match f.call(m, vec![decl_names.into_obj(), base_opts.into_obj()]) {
-                Ok(_) => Ok(()),
-                Err(e) => {
-                    let e = Exception::from_obj(e);
-                    if let ExceptionView::Error { r#ref, msg } = e.view() {
-                        let prefix = crate::m!("Failed to compile `", decl_name, "`");
-                        let msg =
-                            crate::m!(prefix, crate::core::rt::message::indent_d(msg.clone()));
-                        let msg = m.add_message_context(msg)?;
-                        return Err(Exception::error(r#ref.clone(), msg));
-                    }
-                    Err(e)
-                }
-            }
+            // `prependError`'s `catch` (`Core.tryCatch`): a limit's exception passes as it is.
+            lean_obj::except::try_catch(
+                m,
+                |m| {
+                    f.call(m, vec![decl_names.into_obj(), base_opts.into_obj()])
+                        .map(|_| ())
+                        .map_err(Exception::from_obj)
+                },
+                |m, e| {
+                    let ExceptionView::Error { r#ref, msg } = e.view() else {
+                        return Err(e);
+                    };
+                    let prefix = crate::m!("Failed to compile `", decl_name, "`");
+                    let msg = crate::m!(prefix, crate::core::rt::message::indent_d(msg.clone()));
+                    let msg = m.add_message_context(msg)?;
+                    Err(Exception::error(r#ref.clone(), msg))
+                },
+            )
         },
     )
 }
@@ -415,6 +391,8 @@ pub fn compiler_m_run<T>(
 /// LeanSearchClient). No free variable outlives the compilation: what it saves is renumbered
 /// (`normalizeFVarIds`, spec 001 DEC-9), and what it reads from other declarations is internalized
 /// with fresh ids.
+///
+/// spec 023 FR71: Six groups of Lean's own library start from another number ([`library_start`]).
 pub fn main(
     m: &mut CoreM<'_>,
     decl_names: lean_obj::LArray<Name>,
@@ -428,12 +406,58 @@ pub fn main(
             Name,
             Name::str(Name::anonymous(), lean_obj::LString::new("_lcnf"))
         ),
-        lean_obj::Nat::small(1),
+        lean_obj::Nat::from_u64(library_start(&decl_names).unwrap_or(1)),
     );
     m.state().update(|s| s.with_ngen(own));
     let r = main_core(m, decl_names, base_opts);
     m.state().update(|s| s.with_ngen(saved));
     r
+}
+
+/// spec 023 FR71: where [`main`]'s name generator starts for the declarations `decl_names` of Lean's own
+/// library: the least number that gives each of their compiled functions stock Lean's name and
+/// parameters. The passes order some variables by their names' hash (a join point's extended context,
+/// whose order a lifted function's parameters take; which of two equal functions is kept), and stock
+/// Lean names them from the elaborator's generator. Code compiled by stock Lean calls the library's
+/// functions with the parameters in its order: a lifted one's too, inlined with its caller under a
+/// raised `compiler.small`. `xtask oracle library` compares every function of the library with
+/// stock Lean's.
+fn library_start(decl_names: &lean_obj::LArray<Name>) -> Option<u64> {
+    use crate::data::data::options::private_name;
+    use crate::sync::OnceLock;
+    type Start = (lean_obj::Shared<Name>, u64);
+    static STARTS: OnceLock<[Start; 6]> = OnceLock::new();
+    let starts = STARTS.get_or_init(|| {
+        let public = |n: &str| crate::data::names::name_dotted(n);
+        [
+            (public("Lean.Meta.MatcherApp.addArg"), 16),
+            (public("Lean.Meta.MatcherApp.refineThrough"), 11),
+            (public("Lean.Firefox.Profile.serve"), 8),
+            (
+                private_name(
+                    "Lean.Elab.ConfigEval.DeriveEvalConfigItem",
+                    "Lean.Elab.ConfigEval.defEvalConfigItem.visitStruct._unsafe_rec",
+                ),
+                3,
+            ),
+            (
+                private_name(
+                    "Std.Http.Server.Connection",
+                    "Std.Http.Server.Connection.buildPollSources",
+                ),
+                68,
+            ),
+            (
+                private_name("Std.Http.Test.Helpers", "Std.Http.Internal.Test.sendRaw"),
+                28,
+            ),
+        ]
+        .map(|(n, start)| (lean_obj::Shared::new(n), start))
+    });
+    decl_names
+        .iter()
+        .find_map(|d| starts.iter().find(|(n, _)| n.get() == d))
+        .map(|(_, start)| *start)
 }
 
 /// [`main`]'s body, under the compilation's own name generator.

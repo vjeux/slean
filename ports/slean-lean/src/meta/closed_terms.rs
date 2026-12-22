@@ -70,33 +70,6 @@ pub fn unification_hint_config() -> ConfigWithKey {
     ))
 }
 
-/// `hcongrThmSuffixBase`.
-#[lean_obj::lean_export("Lean.Meta.hcongrThmSuffixBase", module = "Lean.Meta.CongrTheorems")]
-pub fn hcongr_thm_suffix_base() -> LString {
-    LString::new("hcongr")
-}
-
-/// `hcongrThmSuffixBasePrefix`: `hcongrThmSuffixBase ++ "_"`.
-#[lean_obj::lean_export(
-    "Lean.Meta.hcongrThmSuffixBasePrefix",
-    module = "Lean.Meta.CongrTheorems"
-)]
-pub fn hcongr_thm_suffix_base_prefix() -> LString {
-    LString::new("hcongr_")
-}
-
-/// `congrSimpSuffix`.
-#[lean_obj::lean_export("Lean.Meta.congrSimpSuffix", module = "Lean.Meta.CongrTheorems")]
-pub fn congr_simp_suffix() -> LString {
-    LString::new("congr_simp")
-}
-
-/// `eqnThmSuffixBase`.
-#[lean_obj::lean_export("Lean.Meta.eqnThmSuffixBase", module = "Lean.Meta.Eqns")]
-pub fn eqn_thm_suffix_base() -> LString {
-    LString::new("eq")
-}
-
 /// `eqnThmSuffixBasePrefix`: `eqnThmSuffixBase ++ "_"`.
 #[lean_obj::lean_export("Lean.Meta.eqnThmSuffixBasePrefix", module = "Lean.Meta.Eqns")]
 pub fn eqn_thm_suffix_base_prefix() -> LString {
@@ -119,12 +92,6 @@ pub fn unfold_thm_suffix() -> LString {
 #[lean_obj::lean_export("Lean.Meta.eqUnfoldThmSuffix", module = "Lean.Meta.Eqns")]
 pub fn eq_unfold_thm_suffix() -> LString {
     LString::new("eq_unfold")
-}
-
-/// `smartUnfoldingSuffix`.
-#[lean_obj::lean_export("Lean.Meta.smartUnfoldingSuffix", module = "Lean.Meta.WHNF")]
-pub fn smart_unfolding_suffix() -> LString {
-    LString::new("_sunfold")
 }
 
 /// `{ name := `_discr_tree_tmp }`, the placeholder metavariable of both discrimination trees.
@@ -155,15 +122,6 @@ pub fn discr_tree_tmp_star() -> Expr {
 )]
 pub fn discr_tree_init_capacity() -> Nat {
     Nat::small(8)
-}
-
-/// `LazyDiscrTree.MatchClone.tmpMVarId`.
-#[lean_obj::lean_export(
-    "Lean.Meta.LazyDiscrTree.MatchClone.tmpMVarId",
-    module = "Lean.Meta.LazyDiscrTree"
-)]
-pub fn lazy_discr_tree_tmp_mvar_id() -> MVarId {
-    discr_tree_tmp_mvar_id()
 }
 
 /// `LazyDiscrTree.MatchClone.tmpStar`: `mkMVar tmpMVarId`.

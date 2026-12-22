@@ -777,7 +777,6 @@ pub mod exports {
     }
 
     /// `Closure.mkBinding isLambda decls b`.
-    #[lean_obj::lean_export("Lean.Meta.Closure.mkBinding", boxed)]
     pub fn mk_binding_e(
         is_lambda: bool,
         decls: lean_obj::LArray<lean_types::lean::local_context::LocalDecl>,
@@ -795,7 +794,6 @@ pub mod exports {
         mk_binding_e(true, decls, b)
     }
     /// `Closure.mkForall decls b`.
-    #[lean_obj::lean_export("Lean.Meta.Closure.mkForall", boxed)]
     pub fn mk_forall_e(
         decls: lean_obj::LArray<lean_types::lean::local_context::LocalDecl>,
         b: &Expr,
@@ -805,7 +803,6 @@ pub mod exports {
     use super::*;
 
     /// `Lean.Meta.Closure.mkValueTypeClosure`.
-    #[lean_obj::lean_export("Lean.Meta.Closure.mkValueTypeClosure", boxed)]
     pub fn mk_value_type_closure(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -826,7 +823,6 @@ pub mod exports {
     }
 
     /// `Lean.Meta.mkAuxDefinition`.
-    #[lean_obj::lean_export("Lean.Meta.mkAuxDefinition", boxed)]
     pub fn mk_aux_definition(
         m: &mut MetaM<'_>,
         name: Name,

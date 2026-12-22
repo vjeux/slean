@@ -58,7 +58,6 @@ names! {
     LAZY_PROJ_DELTA = "backward.isDefEq.lazyProjDelta";
     LAZY_WHNF_CORE = "backward.isDefEq.lazyWhnfCore";
     SMART_UNFOLDING = "smartUnfolding";
-    THROW_ON_STUCK = "backward.isDefEq.throwOnStuckAfterApp";
 }
 /// The default of `maxHeartbeats` (`register_builtin_option maxHeartbeats : Nat := 200000`).
 const MAX_HEARTBEATS_DEFAULT: u64 = 200000;

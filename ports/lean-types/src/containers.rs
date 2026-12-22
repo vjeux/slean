@@ -2,7 +2,7 @@
 //! lean-obj's checked core (no `unsafe`). The generated views refer to them as `crate::List<T>`,
 //! `crate::Option<T>`, `crate::Prod<A, B>` and `crate::Boxed<T>`.
 
-use lean_obj::{Kind, Lean, Obj, Value};
+use lean_obj::{CtorMut, Kind, Lean, Obj, Value};
 use std::marker::PhantomData;
 
 /// The markers of the hand-written kinds.
@@ -53,6 +53,22 @@ pub trait ListApi<T: Value>: Sized {
     fn iter(&self) -> ListIter<'_, T>;
     fn len(&self) -> usize;
     fn from_vec(v: Vec<T>) -> Self;
+    /// `List.reverseAux self acc`: `self` turned round, before `acc`, in its own cells as far as no
+    /// one else holds them (Lean's compiled code uses such cells again).
+    fn reverse_onto(self, acc: Self) -> Self;
+    /// `self.filterMap f ++ tail`, `f` applied in order, in `self`'s own cells as far as no one
+    /// else holds them.
+    fn filter_map_onto<U: Value>(
+        self,
+        f: impl FnMut(T) -> std::option::Option<U>,
+        tail: List<U>,
+    ) -> List<U>;
+}
+
+/// The cell at `at`, which is no one else's.
+#[inline]
+fn own_cell(at: &mut Obj) -> CtorMut<'_> {
+    at.make_mut().expect("List: a cell")
 }
 
 impl<T: Value> ListApi<T> for List<T> {
@@ -75,6 +91,50 @@ impl<T: Value> ListApi<T> for List<T> {
         v.into_iter()
             .rev()
             .fold(Self::nil(), |l, x| Self::cons(x, l))
+    }
+    fn reverse_onto(self, acc: Self) -> Self {
+        let mut l = self.into_obj();
+        let mut acc = acc.into_obj();
+        while l.is_likely_unshared() {
+            let mut cell = own_cell(&mut l);
+            let tail = cell.take(1);
+            cell.set(1, acc);
+            acc = std::mem::replace(&mut l, tail);
+        }
+        List::<T>::cast_ref(&l)
+            .iter()
+            .fold(Lean::from_obj(acc), |acc, a| Self::cons(a.clone(), acc))
+    }
+    fn filter_map_onto<U: Value>(
+        self,
+        mut f: impl FnMut(T) -> std::option::Option<U>,
+        tail: List<U>,
+    ) -> List<U> {
+        let mut l = self.into_obj();
+        // where the next cell goes: the slot after the last one kept
+        let mut at = &mut l;
+        while at.is_likely_unshared() {
+            match f(T::from_obj(own_cell(at).take(0))) {
+                Some(b) => {
+                    let mut cell = own_cell(at);
+                    cell.set(0, b.into_obj());
+                    at = cell.field_mut(1);
+                }
+                None => {
+                    let rest = own_cell(at).take(1);
+                    *at = rest;
+                }
+            }
+        }
+        let shared = std::mem::replace(at, Obj::boxed(0));
+        for a in List::<T>::cast_ref(&shared).iter() {
+            if let Some(b) = f(a.clone()) {
+                *at = List::<U>::cons(b, List::nil()).into_obj();
+                at = own_cell(at).field_mut(1);
+            }
+        }
+        *at = tail.into_obj();
+        Lean::from_obj(l)
     }
 }
 

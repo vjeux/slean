@@ -24,6 +24,11 @@ fn size_for(n: usize) -> usize {
     (n.max(8) * 2).next_power_of_two()
 }
 
+/// The slots written of an empty table of `size` slots: recorded when 32 bits number them all.
+fn none_written(size: usize) -> Option<Vec<u32>> {
+    (size <= 1 << 32).then(Vec::new)
+}
+
 impl Default for IdTable {
     fn default() -> Self {
         IdTable::with_capacity(0)
@@ -31,13 +36,31 @@ impl Default for IdTable {
 }
 
 impl IdTable {
+    /// A table of no slots, left in a field moved out of a value about to be dropped
+    /// ([`crate::Local::into_parts`]): it is never probed, and making it allocates nothing, where
+    /// [`IdTable::default`]'s smallest table cost an allocation for each of the overlay's four
+    /// indexes on every question the native checker answers (spec 027 FR39).
+    pub(crate) fn spent() -> Self {
+        IdTable {
+            slots: Vec::new(),
+            len: 0,
+            written: None,
+        }
+    }
+
+    /// The slots the table holds room for (the heap it took).
+    #[cfg(test)]
+    pub(crate) fn slot_room(&self) -> usize {
+        self.slots.capacity()
+    }
+
     /// An empty table with room for `n` entries.
     pub fn with_capacity(n: usize) -> Self {
         let size = size_for(n);
         IdTable {
             slots: vec![[0, 0]; size],
             len: 0,
-            written: Some(Vec::new()),
+            written: none_written(size),
         }
     }
 
@@ -48,6 +71,7 @@ impl IdTable {
         if let Some(w) = &mut self.written {
             // Past an eighth of the table, emptying it whole is as cheap.
             if w.len() * 8 < self.slots.len() {
+                // (In 32 bits: `none_written`.)
                 w.push(i as u32);
             } else {
                 self.written = None;
@@ -110,47 +134,6 @@ impl IdTable {
         self.len += 1;
     }
 
-    /// Removes `id`, held with hash `h32` (spec 014 FR30: a region's values go when it is rolled
-    /// back): the entries after it in its run move back over the hole, so that every entry
-    /// stays reachable from its home slot.
-    pub fn remove(&mut self, h32: u32, id: u32) {
-        let mask = self.slots.len() - 1;
-        let mut i = Self::home(mask, h32);
-        loop {
-            let [id1, _] = self.slots[i];
-            if id1 == 0 {
-                debug_assert!(false, "id {id} is not in the table");
-                return;
-            }
-            if id1 == id + 1 {
-                break;
-            }
-            i = (i + 1) & mask;
-        }
-        let mut j = i;
-        loop {
-            j = (j + 1) & mask;
-            let s = self.slots[j];
-            if s[0] == 0 {
-                break;
-            }
-            let k = Self::home(mask, s[1]);
-            // The entry at `j` may fill the hole at `i` when its home is not cyclically in
-            // `(i, j]`.
-            let movable = if i <= j {
-                k <= i || k > j
-            } else {
-                k <= i && k > j
-            };
-            if movable {
-                self.write(i, s);
-                i = j;
-            }
-        }
-        self.slots[i] = [0, 0];
-        self.len -= 1;
-    }
-
     #[cold]
     #[inline(never)]
     fn grow(&mut self) {
@@ -195,7 +178,7 @@ impl IdTable {
             }
         }
         if self.written.is_none() {
-            self.written = Some(Vec::new());
+            self.written = none_written(self.slots.len());
         }
         self.len = 0;
     }
@@ -207,7 +190,7 @@ impl IdTable {
         if self.slots.len() > size {
             self.slots = vec![[0, 0]; size];
             self.len = 0;
-            self.written = Some(Vec::new());
+            self.written = none_written(size);
         }
     }
 
@@ -229,11 +212,6 @@ impl IdTable {
     /// The heap bytes of its slots.
     pub fn bytes(&self) -> usize {
         self.slots.capacity() * 8
-    }
-
-    /// The ids it holds (spec 014 FR30's check after a rollback).
-    pub fn ids(&self) -> impl Iterator<Item = u32> + '_ {
-        self.slots.iter().filter(|s| s[0] != 0).map(|s| s[0] - 1)
     }
 }
 
@@ -267,20 +245,18 @@ mod tests {
     }
 
     /// spec 014 FR1: a reset empties every slot whatever wrote it since the last one (a few
-    /// inserts, an insert past an eighth of the table, the moves of a removal, a growth), so
-    /// that nothing it held is found after it, and an empty table resets to empty.
+    /// inserts, an insert past an eighth of the table, a growth), so that nothing it held is found
+    /// after it, and an empty table resets to empty.
     #[test]
     fn a_reset_empties_whatever_was_written() {
         let mut t = IdTable::with_capacity(64);
         let empty = |t: &IdTable| t.slots.iter().all(|s| *s == [0, 0]);
         t.reset(64);
         assert!(empty(&t));
-        // A few entries, some removed (their runs' entries move back).
+        // A few entries, in runs.
         for id in 0..6u32 {
             t.insert(id % 2, id);
         }
-        t.remove(0, 0);
-        t.remove(1, 3);
         t.reset(64);
         assert!(empty(&t) && t.len() == 0);
         assert!(t.find_or_vacant(0, |_| true).is_err());
@@ -308,29 +284,5 @@ mod tests {
         t.shrink_to(8);
         t.reset(8);
         assert!(empty(&t) && t.len() == 0);
-    }
-
-    /// spec 014 FR30: entries removed from the id table, in any order and across a growth, are
-    /// gone, and every other entry is still found.
-    #[test]
-    fn the_id_table_finds_what_is_left_after_removals() {
-        let mut t = IdTable::with_capacity(4);
-        // Few distinct hashes: long runs, wrapping around the table.
-        let h = |id: u32| id.wrapping_mul(2_654_435_761) % 23;
-        for id in 0..3000u32 {
-            t.insert(h(id), id);
-        }
-        let gone = |id: u32| id % 3 == 1 || (1000..1400).contains(&id);
-        for id in (0..3000u32).rev().filter(|&id| gone(id) && id % 2 == 0) {
-            t.remove(h(id), id);
-        }
-        for id in (0..3000u32).filter(|&id| gone(id) && id % 2 == 1) {
-            t.remove(h(id), id);
-        }
-        for id in 0..3000u32 {
-            let found = t.find_or_vacant(h(id), |x| x == id).is_ok();
-            assert_eq!(found, !gone(id), "{id}");
-        }
-        assert_eq!(t.len(), (0..3000u32).filter(|&id| !gone(id)).count());
     }
 }

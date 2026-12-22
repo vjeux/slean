@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Elab/PatternVar.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.33.1's `src/Lean/Elab/PatternVar.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): collecting the pattern variables of `match` alternatives, and their errors (the
 //! constructor suggestions of `throwCtorExpected`, the parameter-name hints of
 //! `throwInvalidNamedArgs`). All of it is ported.
@@ -115,9 +115,9 @@ pub fn check_named_args(m: &mut M<'_>, ctx: Context) -> R<lean_obj::Obj> {
             .iter()
             .position(|na| name_eq(na.name(), &name));
         if let Some(idx) = idx {
-            let named_args = erase_idx(ctx.named_args().clone(), idx);
-            let used_names = ctx.used_names().clone().insert(name.clone());
-            ctx = ctx.with_named_args(named_args).with_used_names(used_names);
+            ctx = ctx
+                .update_named_args(|a| erase_idx(a, idx))
+                .update_used_names(|u| u.insert(name.clone()));
         }
     }
     if !ctx.named_args().is_empty() {
@@ -188,9 +188,8 @@ pub fn process_var(m: &mut M<'_>, id_stx: Syntax) -> R<Syntax> {
         return throw_error(m, msg);
     }
     m.state().update(|s| {
-        let vars = s.vars().clone().push(id_stx.clone());
-        let found = s.found().clone().insert(qc, id.clone());
-        s.with_vars(vars).with_found(found)
+        s.update_vars(|vars| vars.push(id_stx.clone()))
+            .update_found(|found| found.insert(qc, id.clone()))
     });
     Ok(id_stx)
 }
@@ -266,8 +265,7 @@ pub fn push_new_arg(m: &mut M<'_>, accessible: bool, ctx: Context, arg: Arg) -> 
             } else {
                 val.clone()
             };
-            let new_args = ctx.new_args().clone().push(TSyntax::mk(stx));
-            Ok(ctx.with_new_args(new_args))
+            Ok(ctx.update_new_args(|a| a.push(TSyntax::mk(stx))))
         }
         _ => {
             let msg = unreachable_msg(
@@ -303,9 +301,9 @@ pub fn process_ctor_app_context(m: &mut M<'_>, ctx: Context) -> R<Syntax> {
         match idx {
             Some(idx) => {
                 let arg = ctx.named_args().get(idx).expect("in bounds").clone();
-                let named_args = erase_idx(ctx.named_args().clone(), idx);
-                let used_names = ctx.used_names().clone().insert(arg.name().clone());
-                let c = ctx.with_named_args(named_args).with_used_names(used_names);
+                let c = ctx
+                    .update_named_args(|a| erase_idx(a, idx))
+                    .update_used_names(|u| u.insert(arg.name().clone()));
                 ctx = push_new_arg(m, accessible, c, arg.val().clone())?;
             }
             None => {
@@ -1098,7 +1096,8 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
             return throw_error(m, message());
         }
         let env = m.inner().inner().inner().with_state(|s| s.env().clone());
-        let consts = crate::env::environment::constants(env.clone());
+        let consts =
+            crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
         let mut candidates: Vec<Name> = Vec::new();
         let mut visit = |c: &Name| {
             if crate::core::private_name::is_private_name(c) {

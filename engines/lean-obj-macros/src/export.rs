@@ -1384,17 +1384,19 @@ pub(crate) fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Optio
             symbols.push(b.clone());
         }
     }
-    // The entry, with the port's slot (a hook has none): a binary keeps the entry, and with it the
-    // object defining the port's C entries, which the executable exports (spec 016: nothing
-    // lists them).
-    let fields = fields.unwrap_or_else(|| quote!(symbol: "", slot: &(),));
-    let reg = quote! {
-        ::lean_obj::lean_export::ExportEntry {
-            #fields
-            global: None,
+    // The entry, with the port's slot: none without one (spec 016 FR8). Nothing needs to list the
+    // C entries for a binary to keep them: rustc's link of an executable or a shared library refers
+    // to every `#[no_mangle]` symbol of the crates it links (its linked-symbols object), which
+    // brings in the objects defining them.
+    let reg = fields.map(|fields| {
+        quote! {
+            ::lean_obj::lean_export::ExportEntry {
+                #fields
+                global: None,
+            }
         }
-    };
-    Ok((out, symbols, Some(reg)))
+    });
+    Ok((out, symbols, reg))
 }
 
 fn expand_module(m: &Module) -> syn::Result<Tokens> {
