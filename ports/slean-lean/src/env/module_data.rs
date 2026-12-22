@@ -3067,6 +3067,7 @@ fn finalize_loop(
     loop {
         let descrs = persistent_env_extensions();
         if i >= descrs.len() {
+            crate::compiler_ir::compiler::init_attr::run_left_initializers(&env, &opts)?;
             return Ok(env);
         }
         if outside(i) {
