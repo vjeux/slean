@@ -256,7 +256,8 @@ unsafe fn run_shell_main(argc: c_int, argv: *mut *mut c_char, shell_opts: lean_o
             // spec 044 FR10: the error an exit ends a session's run with is no message (a process
             // prints nothing after its exit)
             if !crate::session::exited() {
-                crate::object::raw_stderr(format!("{msg}\n").as_bytes());
+                // the shell's `std::cerr`: after what the file printed (spec 010 FR15)
+                crate::object::cerr(format!("{msg}\n").as_bytes());
             }
             1
         }
