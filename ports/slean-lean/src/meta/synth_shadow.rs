@@ -742,8 +742,8 @@ pub(crate) fn native_main(
     let lean_tiers = LeanTiers::of(m, lean_key.clone());
     // spec 001 DEC-9: a search follows Meta's inference cache only for the types whose inference
     // takes names; under `diagnostics`, the caches whose misses count unfoldings (spec 027 FR43).
-    ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, false, ctx.diag_on));
     ctx.trace_events(arena_trace_flags(m));
+    ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, false, ctx.every_step()));
     let local_insts: Vec<(Name, Expr)> = m
         .local_instances()
         .iter()
@@ -914,17 +914,9 @@ pub(crate) fn native_main(
                     s.tree = Some(tree);
                 }
                 state(chk).terms = chk.st.num_local_exprs();
-                let prev_unfolds = if chk.ctx.diag_on {
-                    chk.unfolds.replace(Default::default())
-                } else {
-                    None
-                };
+                let prev = super::begin_native(chk);
                 let r = slean_meta_arena::synth::main(chk, tid, max_result_size);
-                let unfolds = if chk.ctx.diag_on {
-                    std::mem::replace(&mut chk.unfolds, prev_unfolds)
-                } else {
-                    None
-                };
+                let unfolds = super::end_unfolds(chk, prev);
                 native_ngen = Some(chk.ctx.arena.ngen.idx);
                 if let Err(e) = &r {
                     super::note_unknown_constant(chk, e);
@@ -2359,12 +2351,30 @@ fn class_name(class: Class) -> &'static Name {
     CLASSES.get().get(class as usize).expect("a class's name")
 }
 
-pub(super) fn arena_trace_flags(m: &MetaM<'_>) -> (bool, bool) {
+/// Which of the engine's traces are on.
+#[derive(Clone, Copy, Default)]
+pub(super) struct TraceFlags {
+    /// `Meta.synthInstance` and its subclasses.
+    pub(super) synth: bool,
+    /// The unifier's, and `Meta.check`.
+    pub(super) defeq: bool,
+    /// `Meta.whnf`.
+    pub(super) whnf: bool,
+}
+
+impl TraceFlags {
+    pub(super) fn any(self) -> bool {
+        self.synth || self.defeq || self.whnf
+    }
+}
+
+pub(super) fn arena_trace_flags(m: &MetaM<'_>) -> TraceFlags {
     if !m.inner().options().has_trace() {
-        return (false, false);
+        return TraceFlags::default();
     }
     let c = m.inner();
-    let synth_tr = [
+    let on = |cls: &Name| crate::core::rt::trace::is_tracing_enabled_for(c, cls);
+    let synth = [
         TR_SYNTH.get(),
         TR_INSTANCES.get(),
         TR_APPLY.get(),
@@ -2377,12 +2387,13 @@ pub(super) fn arena_trace_flags(m: &MetaM<'_>) -> (bool, bool) {
         crate::meta::synth_instance::C_SYNTH_PENDING.get(),
     ]
     .into_iter()
-    .any(|cls| crate::core::rt::trace::is_tracing_enabled_for(c, cls));
-    let defeq_tr = CLASSES
-        .get()
-        .iter()
-        .any(|cls| crate::core::rt::trace::is_tracing_enabled_for(c, cls));
-    (synth_tr, defeq_tr)
+    .any(on);
+    let defeq = |(k, cls)| k != Class::Whnf as usize && on(cls);
+    TraceFlags {
+        synth,
+        defeq: CLASSES.get().iter().enumerate().any(defeq),
+        whnf: on(class_name(Class::Whnf)),
+    }
 }
 
 pub(super) enum EncodedArenaTrace {

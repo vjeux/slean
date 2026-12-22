@@ -391,6 +391,10 @@ pub struct Checker<'a, C = Kernel> {
     /// of the run a question repeats under `diagnostics`, which Meta's cache would hold (spec 027
     /// FR43).
     pub repeats_run: bool,
+    /// Whether `trace.Meta.whnf` is on: `whnf` and `whnfCore` record what Lean's print. The caller
+    /// has [`Checker::unfolds`] set too, so that they do what Lean's do, and nothing answers from a
+    /// cache Lean does not have.
+    pub whnf_traced: bool,
     /// `zetaDeltaFVarIds`, while Meta tracks them (`trackZetaDelta`).
     pub zeta_track: Option<ZetaDeltaFVars>,
     /// Moves whenever a computation reads a metavariable other than its term's own expression
@@ -569,6 +573,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             max_ticks: 0,
             unfolds: None,
             repeats_run: false,
+            whnf_traced: false,
             zeta_track,
             mvar_reads: 0,
             eager_reduce: false,
@@ -1989,6 +1994,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// Weak head normal form without delta reduction (`whnf_core`).
     pub fn whnf_core(&mut self, e: ExprId, cheap_rec: bool, cheap_proj: bool) -> R<ExprId> {
         self.tick()?;
+        if self.whnf_traced
+            && let ExprView::Const(..) | ExprView::Let(..) | ExprView::App(..) | ExprView::Proj(..) =
+                self.view(e)
+        {
+            C::trace_whnf_step(self, e);
+        }
         self.whnf_core_entered(e, cheap_rec, cheap_proj)
     }
 
@@ -2344,6 +2355,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let unkeyed = self.ctx.unkeyed_reads();
         let lean_mark = (closed && !lean_cache && !reads_unkeyed).then(|| self.lean_mark());
         self.check_stack()?;
+        if self.whnf_traced {
+            C::trace_whnf_node(self, None);
+        }
         let (r, frames) = self.count_frames(|c| {
             let depth = c.rec_depth;
             c.rec_depth += 1;
@@ -2351,6 +2365,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             c.rec_depth = depth;
             r
         });
+        if self.whnf_traced {
+            C::trace_whnf_node(self, Some((e, r.is_ok())));
+        }
         if closed && frames != 0 {
             // As in [`Self::noting_depth`].
             self.ctx.note_unkeyed(UnkeyedReads::OPTION);

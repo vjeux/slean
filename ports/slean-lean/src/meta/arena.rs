@@ -776,6 +776,8 @@ struct MetaCtx<'a> {
     pub(crate) defeq_tracing: bool,
     /// Whether the question records the `synthInstance` and `synthPending` events.
     pub(crate) synth_tracing: bool,
+    /// Whether `trace.Meta.whnf` is on.
+    whnf_tracing: bool,
     /// Whether `diagnostics` is enabled for this question.
     pub(crate) diag_on: bool,
     /// Instances a type class search tried when `diag_on` is true (`recordInstance`).
@@ -2142,11 +2144,12 @@ impl MetaCtx<'_> {
 
     /// Records the question's trace events of the kinds asked for
     /// ([`synth_shadow::arena_trace_flags`]).
-    fn trace_events(&mut self, (synth, defeq): (bool, bool)) {
-        if synth || defeq {
+    fn trace_events(&mut self, on: synth_shadow::TraceFlags) {
+        if on.any() {
             self.defeq_trace = Some(Vec::new());
-            self.synth_tracing = synth;
-            self.defeq_tracing = defeq;
+            self.synth_tracing = on.synth;
+            self.defeq_tracing = on.defeq;
+            self.whnf_tracing = on.whnf;
         }
     }
 
@@ -2186,6 +2189,12 @@ impl MetaCtx<'_> {
             true => Declared::Let,
             false => Declared::Other,
         })
+    }
+
+    /// Whether the question does each reduction Lean's does, for `diagnostics` to count it or for
+    /// `trace.Meta.whnf` to print it.
+    pub(super) fn every_step(&self) -> bool {
+        self.diag_on || self.whnf_tracing
     }
 
     /// The index (`LocalDecl.index`) of free variable `k`'s declaration in the question's local
@@ -2272,6 +2281,14 @@ impl MetaCtx<'_> {
 }
 
 impl ReduceCtx for MetaCtx<'_> {
+    fn trace_whnf_step(chk: &mut slean_meta_arena::Checker<'_, Self>, e: ExprId) {
+        slean_meta_arena::trace::whnf_step(chk, e);
+    }
+
+    fn trace_whnf_node(chk: &mut slean_meta_arena::Checker<'_, Self>, end: Option<(ExprId, bool)>) {
+        slean_meta_arena::trace::whnf_node(chk, end);
+    }
+
     const FOREIGN_FVARS: bool = true;
     const KERNEL_RECURSORS: bool = false;
     const MVARS: bool = true;
@@ -4648,8 +4665,7 @@ pub fn is_def_eq_native(
     } else {
         Class::DefEq
     };
-    let (synth_tr, defeq_tr) = synth_shadow::arena_trace_flags(m);
-    let arena_tr = synth_tr || defeq_tr;
+    let arena_tr = synth_shadow::arena_trace_flags(m).any();
     if !arena_tr {
         // O(1) trivial fast paths: identical terms (`expr_eqv`), `Sort`, `Lit`, `BVar`.
         if t.as_obj().addr() == s.as_obj().addr() || slean_leanobj::expr_eq::expr_eqv(&t, &s) {
@@ -5715,9 +5731,21 @@ type Unfolds = Option<rustc_hash::FxHashMap<NameId, u64>>;
 
 /// Starts a native question: the unfoldings it counts are its own ([`finish_native`]).
 fn begin_native(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Unfolds {
-    let diag = chk.ctx.diag_on;
-    diag.then(|| chk.unfolds.replace(Default::default()))
+    chk.whnf_traced = chk.ctx.whnf_tracing;
+    let every_step = chk.ctx.every_step();
+    every_step
+        .then(|| chk.unfolds.replace(Default::default()))
         .flatten()
+}
+
+/// The unfoldings a question counted for `diagnostics`; its caller's go on (`prev`).
+fn end_unfolds(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, prev: Unfolds) -> Unfolds {
+    chk.whnf_traced = false;
+    let own = chk
+        .ctx
+        .every_step()
+        .then(|| std::mem::replace(&mut chk.unfolds, prev));
+    own.flatten().filter(|_| chk.ctx.diag_on)
 }
 
 /// Ends the native question that answered `res`: a constant Meta's environment lacks noted, the
@@ -5731,10 +5759,7 @@ fn finish_native<T>(
     if let Err(e) = res {
         note_unknown_constant(chk, e);
     }
-    let diag = chk.ctx.diag_on;
-    let unfolds = diag
-        .then(|| std::mem::replace(&mut chk.unfolds, prev))
-        .flatten();
+    let unfolds = end_unfolds(chk, prev);
     use slean_meta_arena::ArenaCtx as _;
     NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
     NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
@@ -6755,6 +6780,7 @@ fn new_meta_ctx<'a>(
         defeq_trace: None,
         defeq_tracing: false,
         synth_tracing: false,
+        whnf_tracing: false,
         diag_on: m.inner().is_diagnostics_enabled(),
         diag_instances: RefCell::new(Vec::new()),
         diag_synth_pending: RefCell::new(Vec::new()),
@@ -6859,14 +6885,9 @@ fn shadow_at(
         // `diagnostics`, every question follows the `funInfo` cache, whose hits count no unfolding
         // (spec 027 FR43).
         let infer = class.infer_family();
-        let fun_info = infer || m.inner().is_diagnostics_enabled();
+        ctx.trace_events(synth_shadow::arena_trace_flags(m));
+        let fun_info = infer || ctx.every_step();
         ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, infer, fun_info));
-        if matches!(
-            want,
-            Want::Native(_) | Want::Rewrite(..) | Want::KAbstract(..)
-        ) {
-            ctx.trace_events(synth_shadow::arena_trace_flags(m));
-        }
         {
             // The engine's cache keys are Meta's only if its configuration is Meta's.
             use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
@@ -7073,7 +7094,7 @@ fn take_kept_caches(
     let rerun = DIAGNOSTICS_RERUN.with(Cell::get);
     match kept {
         Some(k)
-            if (rerun || !chk.ctx.diag_on)
+            if (rerun || !chk.ctx.every_step())
                 && k.reader == slean_record::reader()
                 && (k.base.ptr_eq(chk.ctx.env.base().as_obj())
                     || rerun && same_kernel_reads(&k.base, &chk.ctx.env))
@@ -7086,7 +7107,7 @@ fn take_kept_caches(
         {
             chk.repeats_run = rerun;
             for (k2, mut c) in k.sets {
-                if chk.ctx.diag_on {
+                if chk.ctx.every_step() {
                     c.retain_closed_whnf(&chk.st);
                 }
                 if k2 == key {
@@ -7335,6 +7356,7 @@ fn in_realization<'c, T>(
         meta_tiers = None,
         defeq_trace = None,
         synth_tracing = false,
+        whnf_tracing = false,
         diag_on = false,
         track_zeta_delta = false,
         cache_infer_type = true,

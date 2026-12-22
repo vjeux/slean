@@ -51,6 +51,7 @@ classes! {
     Level = "Meta.isLevelDefEq";
     LevelStep = "Meta.isLevelDefEq.step";
     LevelStuck = "Meta.isLevelDefEq.stuck";
+    Whnf = "Meta.whnf";
 }
 
 /// A piece of a trace message.
@@ -174,6 +175,32 @@ pub(crate) fn message<C: ArenaCtx>(
         let msg = as_of_now(chk, msg());
         C::defeq_trace_push(chk, DefEqTraceEvent::Message { class, msg });
     }
+}
+
+/// `trace[Meta.whnf] e`, a step of `whnfCore` ([`crate::ctx::ReduceCtx::trace_whnf_step`]).
+pub fn whnf_step<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) {
+    let msg = as_of_now(chk, msg![e]);
+    let class = Class::Whnf;
+    C::defeq_trace_push(chk, DefEqTraceEvent::Message { class, msg });
+}
+
+/// ``withTraceNode `Meta.whnf (fun _ => return m!"Non-easy whnf: {e}")``, where `whnf` begins
+/// (`None`) and where it ends: its term, and whether it answered
+/// ([`crate::ctx::ReduceCtx::trace_whnf_node`]).
+pub fn whnf_node<C: ArenaCtx>(chk: &mut Checker<'_, C>, end: Option<(ExprId, bool)>) {
+    let class = Class::Whnf;
+    let ev = match end {
+        None => DefEqTraceEvent::Open { class, msg: None },
+        Some((e, ok)) => DefEqTraceEvent::Close {
+            outcome: if ok {
+                SynthTraceOutcome::Ok
+            } else {
+                SynthTraceOutcome::Stuck
+            },
+            msg: Some(as_of_now(chk, msg!["Non-easy whnf: ", e])),
+        },
+    };
+    C::defeq_trace_push(chk, ev);
 }
 
 /// How a traced body ended.

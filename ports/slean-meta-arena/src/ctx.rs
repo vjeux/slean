@@ -360,6 +360,21 @@ pub trait ReduceCtx: Sized {
     /// Drops what the question noted for Meta since `mark`.
     fn lean_forget_since(_chk: &mut Checker<'_, Self>, _mark: LeanMark) {}
 
+    /// Records `trace[Meta.whnf] e`, a step of `whnfCore` ([`Checker::whnf_traced`]).
+    fn trace_whnf_step(_chk: &mut Checker<'_, Self>, _e: ExprId)
+    where
+        Self: Sized,
+    {
+    }
+
+    /// Records the start of `whnf`'s ``withTraceNode `Meta.whnf`` (`None`), or its end: the term,
+    /// and whether it answered ([`Checker::whnf_traced`]).
+    fn trace_whnf_node(_chk: &mut Checker<'_, Self>, _end: Option<(ExprId, bool)>)
+    where
+        Self: Sized,
+    {
+    }
+
     /// Meta's `whnf` cache entry for `e` under the current configuration (`cached?`), as the
     /// question found the cache plus what the question filed in it since ([`Self::lean_whnf_insert`]);
     /// `None` when the context does not follow that cache. Asked for a term Meta's `useWHNFCache`
