@@ -72,14 +72,40 @@ fn extension(id: &Nat) -> SolverExtension<Obj> {
     extension_of(&extensions(), id)
 }
 
-fn call(g: &mut GoalM<'_>, f: &Obj, args: Vec<Obj>) -> Res<Obj> {
-    Closure::cast_ref(f)
-        .call(g, args)
-        .map_err(Exception::from_obj)
+/// Bitmask of the solver extensions slean's own solvers register
+/// ([`register_builtin_solver_extension`]). Compiled user code reads the E-graph through
+/// `GoalState.enodeMap`, which slean keeps in a form only its own code reads: [`call`] makes the map
+/// Lean's for the others.
+static BUILTIN_SOLVER_IDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+#[inline(always)]
+fn is_builtin_solver(id: &Nat) -> bool {
+    let Some(i) = id.to_u64() else {
+        return false;
+    };
+    i < 64 && (BUILTIN_SOLVER_IDS.load(std::sync::atomic::Ordering::Relaxed) & (1u64 << i)) != 0
 }
 
-fn call_bool(g: &mut GoalM<'_>, f: &Obj) -> Res<bool> {
-    Ok(call(g, f, Vec::new())?.unbox() == Some(1))
+/// The handler `f` of the solver `ext` on `args`.
+fn call(g: &mut GoalM<'_>, ext: &SolverExtension<Obj>, f: &Obj, args: Vec<Obj>) -> Res<Obj> {
+    let run = |g: &mut GoalM<'_>| {
+        Closure::cast_ref(f)
+            .call(g, args)
+            .map_err(Exception::from_obj)
+    };
+    if is_builtin_solver(ext.id()) {
+        return run(g);
+    }
+    let nested = crate::grind::egraph_store::enter_user_solver(g);
+    let r = run(g);
+    if !nested {
+        crate::grind::egraph_store::leave_user_solver(g);
+    }
+    r
+}
+
+fn call_bool(g: &mut GoalM<'_>, ext: &SolverExtension<Obj>, f: &Obj) -> Res<bool> {
+    Ok(call(g, ext, f, Vec::new())?.unbox() == Some(1))
 }
 
 /// `(← readThe Context).activeSolvers`.
@@ -99,6 +125,7 @@ pub fn solvers_internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) ->
         let ext = extension_of(&exts, &id);
         call(
             g,
+            &ext,
             ext.internalize(),
             vec![e.clone().into_obj(), parent.clone().into_obj()],
         )?;
@@ -112,7 +139,7 @@ pub fn solvers_check_invariants(g: &mut GoalM<'_>) -> Res<()> {
     let exts = extensions();
     for id in active_solvers(g) {
         let ext = extension_of(&exts, &id);
-        call(g, ext.check_inv(), Vec::new())?;
+        call(g, &ext, ext.check_inv(), Vec::new())?;
     }
     Ok(())
 }
@@ -127,7 +154,7 @@ pub fn solvers_check_q(g: &mut GoalM<'_>) -> Res<LOption<LArray<Nat>>> {
             return Ok(LOption::some(LArray::from_vec(result)));
         }
         let ext = extension_of(&exts, &id);
-        if call_bool(g, ext.check())? {
+        if call_bool(g, &ext, ext.check())? {
             result.push(id);
         }
     }
@@ -146,7 +173,7 @@ pub fn solvers_mbtc(g: &mut GoalM<'_>) -> Res<bool> {
     let mut result = false;
     for id in active_solvers(g) {
         let ext = extension_of(&exts, &id);
-        if call_bool(g, ext.mbtc())? {
+        if call_bool(g, &ext, ext.mbtc())? {
             result = true;
         }
     }
@@ -215,6 +242,7 @@ pub fn solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<
                     let ext = extension_of(&exts, &id);
                     call(
                         g,
+                        &ext,
                         ext.new_diseq(),
                         vec![lhs_term.into_obj(), rhs_term.into_obj()],
                     )?;
@@ -252,7 +280,7 @@ pub fn solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<
         };
         if id1 == id2 {
             let ext = extension_of(&exts, &id1);
-            call(g, ext.new_diseq(), vec![lt.into_obj(), rt.into_obj()])?;
+            call(g, &ext, ext.new_diseq(), vec![lt.into_obj(), rt.into_obj()])?;
             l = lrest;
             r = rrest;
         } else if id1 < id2 {
@@ -267,7 +295,7 @@ pub fn solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<
 pub fn propagate_diseq_of(g: &mut GoalM<'_>, id: &Nat, lhs: &Expr, rhs: &Expr) -> Res<()> {
     crate::grind::solver_ext::with_solver_terms_of(g, id, lhs, rhs, |g, a, b| {
         let ext = extension_of(&extensions(), id);
-        call(g, ext.new_diseq(), vec![a.into_obj(), b.into_obj()]).map(drop)
+        call(g, &ext, ext.new_diseq(), vec![a.into_obj(), b.into_obj()]).map(drop)
     })
 }
 
@@ -275,14 +303,20 @@ pub fn propagate_diseq_of(g: &mut GoalM<'_>, id: &Nat, lhs: &Expr, rhs: &Expr) -
 #[lean_obj::lean_export("Lean.Meta.Grind.Solvers.newEq", boxed)]
 pub fn solvers_new_eq(g: &mut GoalM<'_>, solver_id: &Nat, lhs: Expr, rhs: Expr) -> Res<()> {
     let ext = extension(solver_id);
-    call(g, ext.new_eq(), vec![lhs.into_obj(), rhs.into_obj()]).map(|_| ())
+    call(g, &ext, ext.new_eq(), vec![lhs.into_obj(), rhs.into_obj()]).map(|_| ())
 }
 
 /// `Solvers.newDiseq solverId lhs rhs`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Solvers.newDiseq", boxed)]
 pub fn solvers_new_diseq(g: &mut GoalM<'_>, solver_id: &Nat, lhs: Expr, rhs: Expr) -> Res<()> {
     let ext = extension(solver_id);
-    call(g, ext.new_diseq(), vec![lhs.into_obj(), rhs.into_obj()]).map(|_| ())
+    call(
+        g,
+        &ext,
+        ext.new_diseq(),
+        vec![lhs.into_obj(), rhs.into_obj()],
+    )
+    .map(|_| ())
 }
 
 /// `forEachDiseq parents k`: `k b c` for each parent `b = c` known false (stopping when `b` and `c`
@@ -539,7 +573,7 @@ pub fn pending_solver_propagations_propagate(
                 let (solver_id, lhs, rhs, rest) =
                     (solver_id.clone(), lhs.clone(), rhs.clone(), rest.clone());
                 let ext = extension_of(&exts, &solver_id);
-                call(g, ext.new_eq(), vec![lhs.into_obj(), rhs.into_obj()])?;
+                call(g, &ext, ext.new_eq(), vec![lhs.into_obj(), rhs.into_obj()])?;
                 d = rest;
             }
             PendingSolverPropagationsDataView::Diseqs {
@@ -632,10 +666,18 @@ pub fn mk_action_core() -> Result<Obj, lean_types::init::system::io_error::Error
             let goal = args.pop().expect("goal");
             let active: Vec<Nat> = m.inner().ctx().active_solvers().iter().cloned().collect();
             let mut action = not_applicable().into_obj();
+            let mut user = false;
             for id in &active {
                 let ext = extension_of(exts, id);
+                user |= !is_builtin_solver(ext.id());
                 action = and_also(action, ext.action().clone()).into_obj();
             }
+            let goal = if user {
+                let goal = lean_types::lean::meta::tactic::grind::types::Goal::from_obj(goal);
+                crate::grind::egraph_store::materialize_goal_for_user_solver(goal).into_obj()
+            } else {
+                goal
+            };
             Closure::cast_ref(&action).call(m, vec![goal, kna, kp])
         },
     );
@@ -832,8 +874,7 @@ pub fn solver_extension_set_methods(
     Ok(())
 }
 
-static BUILTIN_SOLVER_IDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
+/// [`register_solver_extension`] for one of slean's own solvers, noted in [`BUILTIN_SOLVER_IDS`].
 pub(crate) fn register_builtin_solver_extension(
     mk_initial: Obj,
 ) -> Result<SolverExtension<Obj>, lean_types::init::system::io_error::Error> {
