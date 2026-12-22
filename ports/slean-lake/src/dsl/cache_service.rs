@@ -20,7 +20,7 @@ use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::command::ContextApi;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
-use slean_lean::elab::syntax::throw_error_at_cmd;
+use slean_lean::core::rt::monad_env::throw_error_at;
 
 lean_obj::import! {
     /// `elabCommand cmd` as a `CommandElabM` action
@@ -56,7 +56,7 @@ const CACHE_SERVICE_OPEN: &[&str] = &[
 )]
 pub fn elab_cache_service_command(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
     let bad = |m: &mut CommandM<'_>| {
-        throw_error_at_cmd::<()>(m, &stx, msg("ill-formed cache_service declaration"))
+        throw_error_at::<_, ()>(m, &stx, msg("ill-formed cache_service declaration"))
     };
     // `(cacheServiceCommand|$(doc?)? $(attrs?)? cache_service%$kw $(nameStx?)? := $defn
     //   $[$wds?:whereDecls]?)`

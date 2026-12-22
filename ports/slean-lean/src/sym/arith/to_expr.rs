@@ -121,7 +121,6 @@ pub fn mk_int_lit_k(k: &Int) -> Expr {
     }
 }
 
-
 /// A coefficient: `mkIntLitK k`.
 fn coeff_expr(k: &Int) -> Expr {
     mk_int_lit_k(k)

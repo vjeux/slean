@@ -335,7 +335,9 @@ pub(crate) fn parse_header_again(
 ) -> Result<Syntax, lean_types::init::system::io_error::Error> {
     let tokens = super::extension::parser_extension_mk_initial()?;
     let tokens = lean_types::lean::parser::extension::StateApi::tokens(&tokens).clone();
-    Ok(header_by(c, super::types::pos(0), env, tokens)?.fst().clone())
+    Ok(header_by(c, super::types::pos(0), env, tokens)?
+        .fst()
+        .clone())
 }
 
 /// What [`parse_header`] gives, by the tokens `tokens` and the header's.

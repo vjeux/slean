@@ -117,7 +117,8 @@ fn io_output(
         let cmd = args.cmd().clone();
         let started = spawn_for_output(args, input)?;
         // spec 031 FR125: a module's `lean` ends with the build a signal ends.
-        let _running = (kind == Kind::Lean).then(|| ModuleProcess::new(child_pid(started.child.as_obj())));
+        let _running =
+            (kind == Kind::Lean).then(|| ModuleProcess::new(child_pid(started.child.as_obj())));
         output_of(&cmd, started)
     })
 }

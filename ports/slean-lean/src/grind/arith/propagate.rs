@@ -353,7 +353,6 @@ pub fn propagate_mul(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     Ok(())
 }
 
-
 /// `propagateNatBinOpM`'s C entry signature (`op` a Lean function `Nat → Nat → GoalM (Option
 /// Nat)`).
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateNatBinOpM", boxed)]

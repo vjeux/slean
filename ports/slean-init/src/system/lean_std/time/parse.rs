@@ -972,7 +972,6 @@ pub fn parse_builder(
     }
 }
 
-
 // ----- `Formats.iso8601.parse` (private `parser` and `DateBuilder.build`)
 
 /// `Formats.iso8601.parse input` (`format`: that format, `uuuu-MM-dd'T'HH:mm:ssXXX`), run: each
@@ -1123,7 +1122,6 @@ mod tests {
             Err((0, PErr::Other("condition not satisfied".into())))
         );
     }
-
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

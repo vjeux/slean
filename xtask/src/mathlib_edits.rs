@@ -354,7 +354,7 @@ impl Check {
                 .map(|p| (*p, stock.join(format!("{}{p}", path(m)))))
                 .filter(|(_, f)| f.is_file())
                 .collect();
-            slean_oracle::olean_store::equivalent_parts(&theirs, &self.own_parts(m)?)
+            slean_oracle::olean_store::equivalent_parts(&theirs, &self.own_parts(m)?).map(drop)
         };
         let threads = slean_base::concurrency::budget().min(modules.len()).max(1);
         let mut wrong: Vec<String> = std::thread::scope(|s| {

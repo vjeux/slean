@@ -364,8 +364,7 @@ pub fn equivalent_with(
             _ => None,
         };
         if let Some(how) = renamed {
-            if let Some((i, why)) =
-                uniq_mismatch(reference, slean, ex, ey, how, &cmp.certificates)?
+            if let Some((i, why)) = uniq_mismatch(reference, slean, ex, ey, how, &cmp.certificates)?
             {
                 let why = if why.is_empty() {
                     why
@@ -478,13 +477,7 @@ fn constant_val_part(
 /// Where two extensions' entries part, for a difference's message: the first entry not the same
 /// byte for byte (its position and the first name found in it, which names a compiled declaration
 /// or a rule), or both counts when they differ.
-fn first_unequal(
-    a: &Image,
-    b: &Image,
-    ex: Ptr,
-    ey: Ptr,
-    certificates: &Certificates,
-) -> String {
+fn first_unequal(a: &Image, b: &Image, ex: Ptr, ey: Ptr, certificates: &Certificates) -> String {
     let (Ok(xs), Ok(ys)) = (a.array(ex), b.array(ey)) else {
         return String::new();
     };
@@ -2692,8 +2685,8 @@ mod tests {
                 Renamed::Lcnf,
                 &Certificates::default(),
             )
-                .unwrap()
-                .is_none()
+            .unwrap()
+            .is_none()
         };
         assert!(same(
             &[p(11, "UInt8", "val.15"), p(10, "Nat", "_y.16")],

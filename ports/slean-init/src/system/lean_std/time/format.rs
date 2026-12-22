@@ -922,13 +922,7 @@ fn parse_dash(s: &str, at: usize) -> Result<usize, ParseError> {
 }
 
 /// `PlainDate.ofYearMonthDay?`, then `eof`: the end of `builderParser`.
-fn finish(
-    s: &str,
-    at: usize,
-    y: Exact,
-    m: i64,
-    d: i64,
-) -> Result<(Exact, i64, i64), ParseError> {
+fn finish(s: &str, at: usize, y: Exact, m: i64, d: i64) -> Result<(Exact, i64, i64), ParseError> {
     if d > days_in_month(is_leap(&y), m) {
         return err(at, "invalid date.");
     }

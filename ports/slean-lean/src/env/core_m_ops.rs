@@ -2033,7 +2033,6 @@ pub fn modify_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
     Ok(())
 }
 
-
 /// `Core.shouldCheckDeprecated ref`: whether deprecated constants and syntax are reported at `ref`
 /// (`Context.checkDeprecated`: always, only at syntax written by the user, or never).
 pub fn should_check_deprecated(m: &CoreM<'_>, r: &lean_types::init::prelude::Syntax) -> bool {

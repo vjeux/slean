@@ -252,7 +252,6 @@ fn add_ranges_rs(
     }
 }
 
-
 /// `handleFoldingRange.mapCmdSnapsFrom f acc cmdParsed`: `acc` with `f` on `cmdParsed` and on every
 /// later command's snapshot, waiting for each (`Task.bind (sync := true)`).
 fn map_cmd_snaps_from(

@@ -2242,7 +2242,6 @@ pub fn olean_entry_to_entry(
 pub mod olean_entries {
     use super::*;
 
-
     /// `mkParserOfConstantCore`.
     #[lean_obj::lean_export("Lean.Parser.mkParserOfConstantCore")]
     pub fn mk_parser_of_constant_core(

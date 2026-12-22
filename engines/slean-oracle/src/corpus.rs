@@ -2087,10 +2087,13 @@ fn check_script(
             diffs = if (&r2.exit, &s2.exit) == (&r.exit, &s.exit) {
                 artifact_differences_in(&r2.artifacts, &s2.artifacts, &store)
             } else {
-                vec![format!(
-                    "not compared: run again, the reference ended with {} ({} before) and slean with {} ({} before)",
-                    r2.exit, r.exit, s2.exit, s.exit
-                )]
+                Differences {
+                    differ: vec![format!(
+                        "not compared: run again, the reference ended with {} ({} before) and slean with {} ({} before)",
+                        r2.exit, r.exit, s2.exit, s.exit
+                    )],
+                    explained: vec![],
+                }
             };
         }
         let Differences {

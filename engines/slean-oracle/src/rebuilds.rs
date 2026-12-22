@@ -1613,7 +1613,7 @@ fn differences(
         for view in missing.filter(|v| form.shows_own_files() || !own_file(v)) {
             out.push(format!("{title}: slean has no {view}"));
         }
-        for d in crate::corpus::artifact_differences_in(&r.files, &s.files, store) {
+        for d in crate::corpus::artifact_differences_in(&r.files, &s.files, store).differ {
             out.push(format!("{title}: {d}"));
         }
     }
@@ -1674,6 +1674,7 @@ pub fn check(ctx: &Ctx, item: &Item, t: &RebuildTask) -> Result<ItemResult, Stri
         mode: Mode::Elab,
         status: Status::NotRun,
         detail: String::new(),
+        explained: None,
         decline_reason: None,
         reference_ok: Some(true),
         reference_detail: String::new(),

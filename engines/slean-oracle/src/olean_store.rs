@@ -138,11 +138,11 @@ pub fn ir_same(a: &slean_olean::image::Image, b: &slean_olean::image::Image) -> 
     }
 }
 
-/// Opens both sides' modules from their kept parts and checks them with `slean_olean::equiv`.
 /// How two modules compare: the same (`Ok(None)`), the same but for explained differences
 /// (`Ok(Some(why))`, spec 028 DEC-9), or not (`Err`, the first difference).
 pub type ModuleVerdict = Result<Option<String>, String>;
 
+/// Opens both sides' modules from their kept parts and checks them with `slean_olean::equiv`.
 pub fn equivalent_parts(reference: &[(&str, PathBuf)], slean: &[(&str, PathBuf)]) -> ModuleVerdict {
     let tmp = std::env::temp_dir().join(format!(
         "slean-oracle-equiv-{}-{:?}",

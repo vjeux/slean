@@ -16,9 +16,9 @@ use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::init::system::file_path::FilePathApi;
+use lean_types::lean::environment::OLeanLevel;
 use slean_base::made::By;
 use slean_base::sync::{Arc, Mutex};
-use lean_types::lean::environment::OLeanLevel;
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
@@ -3192,7 +3192,7 @@ fn build_lean_in(
             .clone();
             let log = jm.log.take();
             let r = crate::build::actions::compile_lean_module(
-                src,
+                src.clone(),
                 rel,
                 lean_types::lean::setup::ModuleSetup::from_obj(setup.clone()),
                 crate::config::module::setup_file(m.clone()),

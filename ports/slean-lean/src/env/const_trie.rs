@@ -333,7 +333,11 @@ pub fn taken_names(
         (roots.iter())
             .map(|r| {
                 let (module, ir) = side(r);
-                Side { module, ir, node: &r.2 }
+                Side {
+                    module,
+                    ir,
+                    node: &r.2,
+                }
             })
             .collect(),
     ];
@@ -342,7 +346,13 @@ pub fn taken_names(
         let named = |s: &&Side<'_>| trie_val(s.node).is_some();
         if sides.iter().filter(named).nth(1).is_some() {
             let name = Name::cast_ref(rt::trie_key(sides[0].node));
-            let first = |ir: bool| sides.iter().filter(named).filter(|s| s.ir == ir).min_by_key(|s| s.module);
+            let first = |ir: bool| {
+                sides
+                    .iter()
+                    .filter(named)
+                    .filter(|s| s.ir == ir)
+                    .min_by_key(|s| s.module)
+            };
             let by = if slean_rt::containers::const_map::looks_like_codegen_name(name) {
                 first(true).or(first(false))
             } else {

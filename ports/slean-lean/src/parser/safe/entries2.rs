@@ -92,7 +92,6 @@ pub fn get_parser_category(x0: LeanEnvironment, x1: &Name) -> LOption<ParserCate
     x::get_parser_category_env(&x0, x1)
 }
 
-
 /// `Lean.Parser.getSyntaxNodeKindCategories`.
 #[lean_obj::lean_export("Lean.Parser.getSyntaxNodeKindCategories")]
 pub fn get_syntax_node_kind_categories(x0: LeanEnvironment, x1: Name) -> lean_obj::LArray<Name> {
