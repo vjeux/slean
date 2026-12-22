@@ -338,8 +338,8 @@ pub fn main(args: &[String]) -> i32 {
         .collect();
     let t_check = t3.elapsed();
     failures.sort_by_key(|f| f.0);
-    let rejected = failures.iter().filter(|f| f.1 == Failure::Reject).count();
-    let declined = failures.len() - rejected;
+    let declined = failures.iter().filter(|f| f.1 == Failure::Decline).count();
+    let rejected = failures.len() - declined;
     let limit = slean_base::tune::<usize>("check-show").unwrap_or(50);
     for (k, f, msg) in failures.iter().take(limit) {
         let name = decls
@@ -348,10 +348,10 @@ pub fn main(args: &[String]) -> i32 {
         let module = module_of
             .get(*k)
             .map_or_else(String::new, |&m| module_names[m as usize].clone());
-        let what = if *f == Failure::Reject {
-            "rejected"
-        } else {
+        let what = if *f == Failure::Decline {
             "declined"
+        } else {
+            "rejected"
         };
         println!("{what}: declaration #{k} {name} (in {module}): {msg}");
     }

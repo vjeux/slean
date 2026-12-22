@@ -2453,8 +2453,9 @@ fn check_with<P: cache_access::CachePolicy>(
     match r {
         Ok(()) => Verdict::Accept,
         Err(e) => match e.failure {
-            slean_kernel::Failure::Reject => Verdict::Reject(e.msg.clone()),
             slean_kernel::Failure::Decline => Verdict::Decline(e.msg.clone()),
+            // (No declaration of the elaborator's is an export's block, which alone is malformed.)
+            _ => Verdict::Reject(e.msg.clone()),
         },
     }
 }
@@ -3939,7 +3940,7 @@ fn encode_rejection<T: Terms>(
         D::ThmTypeIsNotProp(n, ty) => {
             K::theorem_type_is_not_prop(&ex_env, enc.name(n).obj(), &o(enc.expr(ty)?))
         }
-        D::Other => crate::exception::other(&ex_env, msg),
+        D::Other | D::NotAsMade(_) => crate::exception::other(&ex_env, msg),
     })
 }
 

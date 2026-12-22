@@ -13,7 +13,7 @@ use slean_term::decl::*;
 use slean_term::*;
 
 use super::block::BlockTc;
-use crate::error::{R, reject};
+use crate::error::{Detail, R, malformed, reject, reject_as};
 use crate::expr::*;
 use crate::level::LevelOps;
 
@@ -204,7 +204,7 @@ pub(crate) fn check_name<const FLAT: bool, L: crate::loader::EnvLoader>(
             "constant has already been declared '{}'",
             tc.st().name_to_string(n)
         );
-        return Err(tc.rejection(msg, crate::error::Detail::AlreadyDeclared(n)));
+        return Err(tc.rejection(msg, Detail::AlreadyDeclared(n)));
     }
     Ok(())
 }
@@ -227,14 +227,14 @@ pub(crate) fn check_no_mvar_no_fvar<const FLAT: bool, L: crate::loader::EnvLoade
             "declaration has metavariables '{}'",
             tc.st().name_to_string(n)
         );
-        return Err(tc.rejection(msg, crate::error::Detail::DeclHasMVars(n, e)));
+        return Err(tc.rejection(msg, Detail::DeclHasMVars(n, e)));
     }
     if node.has_fvar() {
         let msg = format!(
             "declaration has free variables '{}'",
             tc.st().name_to_string(n)
         );
-        return Err(tc.rejection(msg, crate::error::Detail::DeclHasFVars(n, e)));
+        return Err(tc.rejection(msg, Detail::DeclHasFVars(n, e)));
     }
     Ok(())
 }
@@ -1930,7 +1930,7 @@ mod name_tests {
 
 /// Checks an inductive block as an export states it: the block's types and constructors are
 /// checked as Lean's kernel does, and every constant the kernel generates must equal (up to binder
-/// names and binder infos) the one the export states, with no extra constants.
+/// names and binder infos) the one the export states, with no extra constants ([`same_block`]).
 #[allow(clippy::indexing_slicing)] // a position found in the constructors, and their marks
 pub(crate) fn check_inductive_block<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1947,8 +1947,8 @@ pub(crate) fn check_inductive_block<const FLAT: bool, L: crate::loader::EnvLoade
         let mut ics = Vec::new();
         for &cn in &t.ctors {
             let Some(k) = ctors.iter().position(|c| c.cval.name == cn) else {
-                return reject(format!(
-                    "missing constructor '{}'",
+                return malformed(format!(
+                    "'{}' is missing from its inductive type",
                     tc.st().name_to_string(cn)
                 ));
             };
@@ -1976,30 +1976,49 @@ pub(crate) fn check_inductive_block<const FLAT: bool, L: crate::loader::EnvLoade
         types: itypes,
         is_unsafe: first.is_unsafe,
     };
-    let generated = add_inductive(tc, &decl)?;
-    let mut exported: Vec<ConstantInfo> = Vec::new();
-    exported.extend(types.iter().cloned().map(ConstantInfo::Induct));
-    exported.extend(ctors.iter().cloned().map(ConstantInfo::Ctor));
-    exported.extend(recs.iter().cloned().map(ConstantInfo::Rec));
-    if generated.len() != exported.len() {
-        return reject("the inductive block does not have the constants the kernel generates");
-    }
-    let st = tc.st();
-    for g in &generated {
-        let Some(e) = exported.iter().find(|e| e.name() == g.name()) else {
-            return reject(format!(
-                "the export lacks the generated constant '{}'",
-                st.name_to_string(g.name())
-            ));
+    let made = add_inductive(tc, &decl)?;
+    let exported = (types.iter().cloned().map(ConstantInfo::Induct))
+        .chain(ctors.iter().cloned().map(ConstantInfo::Ctor))
+        .chain(recs.iter().cloned().map(ConstantInfo::Rec));
+    same_block(&*tc.st(), &made, &exported.collect::<Vec<_>>())
+}
+
+/// Whether an export's constants of an inductive block are those the kernel made of it. Lean's replay
+/// (`checkPostponedConstructors` and `checkPostponedRecursors`, src/Lean/Replay.lean) compares the
+/// constructors, then the recursors, each in the order of a `NameSet`, and rejects the first that differs;
+/// the rest of what the block's types make it works out itself and does not compare. The checks of later
+/// declarations read that from the export's constants here, so an export that says otherwise is refused.
+fn same_block<T: Terms>(st: &T, made: &[ConstantInfo], exported: &[ConstantInfo]) -> R<()> {
+    let mut differ: Vec<(u8, &ConstantInfo)> = (exported.iter())
+        .filter(|e| !made.iter().any(|g| same_constant(st, g, e)))
+        .map(|e| match e {
+            ConstantInfo::Ctor(_) => (0, e),
+            ConstantInfo::Rec(_) => (1, e),
+            _ => (2, e),
+        })
+        .collect();
+    differ.sort_by_key(|&(kind, e)| (kind, st.name_hash(e.name())));
+    let name = |c: &ConstantInfo| st.name_to_string(c.name());
+    if let Some(&(kind, e)) = differ.first() {
+        let what = match kind {
+            0 => "constructor",
+            1 => "recursor",
+            _ => {
+                return malformed(format!(
+                    "inductive type '{}' is not described as its constructors make it",
+                    name(e)
+                ));
+            }
         };
-        if !same_constant(&*st, g, e) {
-            return reject(format!(
-                "the exported '{}' differs from the one the kernel generates",
-                st.name_to_string(g.name())
-            ));
-        }
+        let is_made = made.iter().any(|g| g.name() == e.name());
+        let why = if is_made { "Invalid" } else { "No such" };
+        let detail = Detail::NotAsMade(e.name());
+        return reject_as(format!("{why} {what} {}", name(e)), detail, false);
     }
-    Ok(())
+    match (made.iter()).find(|g| !exported.iter().any(|e| e.name() == g.name())) {
+        Some(g) => malformed(format!("'{}' is missing from its inductive type", name(g))),
+        None => Ok(()),
+    }
 }
 
 fn same_cval<T: Terms>(st: &T, a: &ConstantVal, b: &ConstantVal) -> bool {
