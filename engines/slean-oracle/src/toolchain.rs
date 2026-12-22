@@ -32,6 +32,28 @@ pub const LEAN_VARS: &[&str] = &[
     "ELAN_TOOLCHAIN",
 ];
 
+/// Whether `var` of the caller's environment would change what a Lean tool does (a name of
+/// [`LEAN_VARS`], any other `LEAN_*` or `LAKE_*`, a switch of slean's, or `CI`).
+pub fn steers_lean(var: &str) -> bool {
+    LEAN_VARS.contains(&var)
+        || var == "CI"
+        || ["LEAN_", "LAKE_", "SLEAN_"]
+            .iter()
+            .any(|p| var.starts_with(p))
+}
+
+/// `program`, a tool of a toolchain, as a user starts it: with this process's environment but for
+/// what steers Lean's tools ([`steers_lean`]).
+pub fn users_command(program: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
+    let mut c = std::process::Command::new(program);
+    for (k, _) in std::env::vars_os() {
+        if k.to_str().is_some_and(steers_lean) {
+            c.env_remove(k);
+        }
+    }
+    c
+}
+
 #[derive(Clone, Debug)]
 pub struct Reference {
     /// The toolchain directory (holding `bin/lean`, `lib/lean`, …).
@@ -174,7 +196,7 @@ pub fn clean_env(mut spec: Spec) -> Spec {
     // slean's switches reach slean only explicitly (`Slean::env`, part of its results' key),
     // and no LEAN_* or LAKE_* variable of the oracle's environment reaches any tool.
     for (k, _) in std::env::vars() {
-        if k.starts_with("SLEAN_") || k.starts_with("LEAN_") || k.starts_with("LAKE_") {
+        if steers_lean(&k) {
             spec = spec.env_remove(k);
         }
     }
@@ -201,6 +223,37 @@ pub fn clean_env(mut spec: Spec) -> Spec {
 #[cfg(test)]
 mod reference_tests {
     use super::{Reference, TOOLCHAIN};
+
+    /// spec 004 FR53: every variable that points Lean's tools at another toolchain, or sets one of
+    /// slean's switches, is kept from a tool run as a user's; the user's own are passed on
+    /// (positive controls).
+    #[test]
+    fn what_steers_lean_is_not_passed_on() {
+        for v in [
+            "LEAN_SYSROOT",
+            "LEAN_PATH",
+            "LAKE_HOME",
+            "LEAN_ANYTHING",
+            "SLEAN_PACK",
+            "CI",
+            "ELAN_TOOLCHAIN",
+        ] {
+            assert!(super::steers_lean(v), "{v}");
+        }
+        for v in ["PATH", "HOME", "XDG_CACHE_HOME", "https_proxy", "ELAN_HOME"] {
+            assert!(!super::steers_lean(v), "{v}");
+        }
+        // Cargo gives a test what it asks of slean's build; whatever is set, no tool gets it.
+        let kept = super::users_command("true");
+        let passed = |k: &std::ffi::OsStr| !kept.get_envs().any(|(n, v)| n == k && v.is_none());
+        for (k, _) in std::env::vars_os() {
+            assert_eq!(
+                passed(&k),
+                !k.to_str().is_some_and(super::steers_lean),
+                "{k:?}"
+            );
+        }
+    }
 
     fn reference(version: &str) -> Reference {
         Reference {
