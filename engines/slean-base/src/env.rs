@@ -171,7 +171,11 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "ir-dump",
-        "Each function slean-ir compiles, on one line: its final IR, the annotations its lowering follows and its callees' signatures, for the ownership checker (spec 048 FR1).",
+        "Each function slean-ir compiles, on one line: its final IR, the annotations its lowering follows and its callees' signatures, for the ownership checker (spec 048 FR1); then a line with what slean's own checker says of it (FR4).",
+    ),
+    e(
+        "ir-damage",
+        "Each function of an executable that writes new objects into cells it frees, before and after, and copies of it damaged on purpose, with what slean's checks say of each, for the proved ones to say the same (spec 048 FR4).",
     ),
     e(
         "jit",
@@ -304,6 +308,10 @@ pub const OFF_FEATURES: &[Entry] = &[];
 
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.
 pub const TUNE_KEYS: &[Entry] = &[
+    e(
+        "reuse-cells",
+        "`1`: in an executable, a function writes a new object into a cell it has just emptied (spec 048 FR5). Unset (the default) while every cycle compares its checks with the proved ones; the change that turns it on removes this key.",
+    ),
     e(
         "omega-fresh-big-literals",
         "`1`: an omega proof holding a natural number literal past the boxed range is built afresh at each use, as Lean's omega builds it, so that a module's `.olean` holds Lean's copies of its big numbers and is byte-identical to Lean's (spec 017 FR1: the core library built from source keeps the release's bytes); unset (the default): such proofs are shared like any other (spec 001 DEC-8: an equivalent file, much faster on omega proofs over big numbers).",

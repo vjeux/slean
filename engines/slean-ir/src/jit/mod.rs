@@ -30,9 +30,11 @@ use crate::abi::{self, Obj};
 use crate::code::{FnId, intern, name_of};
 use crate::interp::{self, Env, SharedEnv};
 use crate::name::{Name, mangled_boxed_name};
+use crate::opt::reuse::{Outcome, Reused};
 use crate::types::*;
 
 pub mod aot;
+mod damage;
 pub(crate) mod escape;
 mod inline;
 mod ir_dump;
@@ -1022,6 +1024,9 @@ pub struct Jit {
     /// spec 015 FR23: the placeholders of the constructors scalar replacement removed, where the
     /// allocation's heartbeat is still charged (as `lean_alloc_small` counts one per object).
     alloc_charges: crate::code::FxSet<VarId>,
+    /// The variables of the function in hand made in a cell it had emptied, where it allocated
+    /// (spec 048 FR5).
+    cells: crate::code::FxSet<VarId>,
 }
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
@@ -1364,6 +1369,7 @@ impl Jit {
             stack_ctors: Default::default(),
             stack_checks: Default::default(),
             alloc_charges: Default::default(),
+            cells: Default::default(),
         };
         jit.declare_runtime()?;
         Ok(jit)
@@ -2030,11 +2036,44 @@ impl Jit {
         } else {
             ir_dump::Path::Library
         };
-        ir_dump::line(d, path, &notes, &|f| self.env.body(f))
+        ir_dump::lines(d, path, &notes, &|f| self.env.body(f), &|f| self.called(f))
+    }
+
+    /// What the ownership checker knows of `f`, a function called: its signature.
+    fn called(&self, f: &Name) -> Option<crate::opt::own::Sig> {
+        crate::opt::own::sig(&self.env.signature(f)?)
+    }
+
+    /// `d` with new objects written into the cells it frees, in an executable, unless it has objects
+    /// in its frame or returns one in registers, which the checks do not cover.
+    fn reuse_cells(&mut self, d: &Decl) -> Option<Reused> {
+        self.cells.clear();
+        if !self.reuses_cells() || !self.stack_ctors.is_empty() || self.mv_returns.is_some() {
+            return None;
+        }
+        let sigs = |f: &Name| self.called(f);
+        match crate::opt::reuse::reuse_cells(d, &sigs) {
+            Outcome::Nothing => None,
+            Outcome::Written(new) => {
+                slean_base::logln!("jit", "reuse: {}: {} cells", d.name(), new.cells().len());
+                if let Some(log) = slean_base::log("ir-damage") {
+                    log.write(&ir_dump::damaged(d, &new, &|f| self.env.body(f), &sigs));
+                }
+                self.cells = new.cells().clone();
+                Some(new)
+            }
+            Outcome::Refused(why) => {
+                slean_base::logln!("jit", "reuse: {} refused: {why}", d.name());
+                None
+            }
+        }
     }
 
     /// Defines `func` (signature `sig`) with the body of `d`.
     fn define_as(&mut self, d: &Decl, func: FuncId, sig: ir::Signature) -> Result<(), String> {
+        // spec 048 FR5: the last change to a function's code: what the checks saw is what is lowered.
+        let reused = self.reuse_cells(d);
+        let d = reused.as_ref().map_or(d, Reused::decl);
         let Decl::Fdecl {
             name, params, body, ..
         } = d
@@ -2071,6 +2110,7 @@ impl Jit {
                 ranges,
                 versions,
                 hb: 0,
+                in_cell: false,
                 versioned: 0,
                 virt,
                 multi: FxMap::default(),
@@ -2082,7 +2122,7 @@ impl Jit {
             let Translator { mut b, jumps, .. } = t;
             r?;
             if let Some(log) = slean_base::log("ir-dump") {
-                log.write(&format!("{}\n", self.ir_dump(d, jumps)));
+                log.write(&self.ir_dump(d, jumps));
             }
             b.seal_all_blocks();
             b.finalize(target);
@@ -2383,6 +2423,8 @@ struct Translator<'a, 'b> {
     /// spec 015 FR2: the heartbeats counted in the current straight-line run and not charged yet
     /// ([`Translator::flush_heartbeats`]).
     hb: u64,
+    /// The object to be made next is one of [`Jit::cells`].
+    in_cell: bool,
     /// The instructions versioning duplicated in the function so far (spec 015 FR46), at most
     /// [`MAX_VERSIONED`].
     versioned: usize,
@@ -3129,6 +3171,7 @@ impl Translator<'_, '_> {
                         self.note_boxed(*x, v);
                         continue;
                     }
+                    self.in_cell = self.jit.cells.contains(x);
                     let v = self.expr(e, t)?;
                     self.set(*x, v);
                     self.note_boxed(*x, v);
@@ -4597,7 +4640,16 @@ impl Translator<'_, '_> {
                 let n = self.ctor(i, ys);
                 self.b.ins().jump(join, &[n.into()]);
                 self.b.switch_to_block(reuse);
-                if *upd {
+                if self.in_cell {
+                    // spec 048 FR5: the heartbeat the allocation it replaces charged (a program may ask
+                    // for them; a reuse of Lean's own compiler charges none, as in its C); and
+                    // `m_other`, the number of objects, with `m_tag`: what a release goes by. (The
+                    // count is 1, and `m_cs_sz` stays the cell's own, for the allocator.)
+                    self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
+                    let rest = constructor_header_rest(i.cidx, i.size, 0) >> 16;
+                    let rest = self.b.ins().iconst(types::I16, i64::from(rest));
+                    self.b.ins().store(NOTRAP, rest, o, 6);
+                } else if *upd {
                     let tv = self.b.ins().iconst(types::I8, i.cidx as i64);
                     self.b.ins().store(NOTRAP, tv, o, 7);
                 }
