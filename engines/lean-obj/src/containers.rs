@@ -664,7 +664,12 @@ impl Value for Nat {
 impl Nat {
     #[inline]
     pub fn small(n: usize) -> Nat {
-        Nat { obj: Obj::boxed(n) }
+        // (a boxed scalar has 63 bits)
+        if n >> 63 == 0 {
+            Nat { obj: Obj::boxed(n) }
+        } else {
+            Nat::from_u64(n as u64)
+        }
     }
 
     /// The value when it fits a boxed scalar.
