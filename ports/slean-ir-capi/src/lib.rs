@@ -1790,8 +1790,25 @@ pub fn install() {
     slean_ir::code::set_regions_generation(slean_rt::containers::regions::generation);
     // spec 010 FR24: an idle worker releases its cached interpreter and the environment it holds
     slean_rt::task::on_worker_idle(slean_ir::interp::release_thread_interpreter);
+    // spec 043 FR20: a process that records what commands read has the code it compiles tell of the
+    // fields it reads itself.
+    slean_lean::env::environment::raw_fields::set_watch(watch_environment_fields);
     // spec 044 FR19: a base's walk tells a stub closure's context from what its code receives
     slean_lean::env::session_base::set_stub_test(slean_ir::interp::is_stub_fn);
+}
+
+/// spec 043 FR20: has slean-ir tell slean-lean of the reads that `raw_fields` records. Code compiled
+/// before that reads such a field tells nothing: the process then counts as one with foreign code.
+fn watch_environment_fields() {
+    use slean_lean::env::environment::raw_fields;
+    let told = |o: Obj, i: u32| {
+        let p = o as RawLean;
+        // SAFETY: a live object, borrowed for the call (`field_reads`).
+        raw_fields::record(unsafe { lean_obj::ffi::borrow::<LObj>(&p) }, i);
+    };
+    if !slean_ir::field_reads::watch(raw_fields::OBJECT_FIELDS, raw_fields::FIELDS, told) {
+        slean_base::natives::note_foreign_code();
+    }
 }
 
 /// `with_interpreter` on a Lean environment: reuse this thread's interpreter if it runs on the

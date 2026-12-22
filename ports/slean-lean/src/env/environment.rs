@@ -1396,21 +1396,64 @@ pub(crate) fn record_info(n: &Name) {
 /// task's value, whichever code projected the task from its structure: a value of another shape is
 /// neither.
 fn record_task_value(v: &Obj) {
-    use lean_types::lean::data::s_map::kinds::SMap;
-    use lean_types::lean::environment::kinds::KernelEnvironment;
     if !slean_record::wants_reads() {
         return;
     }
-    let kenv = v.downcast::<KernelEnvironment>().is_some_and(|k| {
+    if is_kernel_env(v) {
+        slean_record::record_consts(ConstPart::Body);
+    } else if let Some(n) = info_name(v) {
+        record_info(n);
+    }
+}
+/// Whether the object `v` is a `Kernel.Environment`.
+fn is_kernel_env(v: &Obj) -> bool {
+    use lean_types::lean::data::s_map::kinds::SMap;
+    use lean_types::lean::environment::kinds::KernelEnvironment;
+    v.downcast::<KernelEnvironment>().is_some_and(|k| {
         k.constants_unrecorded()
             .as_obj()
             .downcast::<SMap<Obj, Obj>>()
             .is_some()
-    });
-    if kenv {
-        slean_record::record_consts(ConstPart::Body);
-    } else if let Some(n) = info_name(v) {
-        record_info(n);
+    })
+}
+/// spec 043 FR20: records what Lean code reads of a `Kernel.Environment` through its fields itself,
+/// no function of Lean's in between: every constant (`constants`), and through the array of the
+/// extensions' states whatever is in them, which no read of the recordings names.
+pub mod raw_fields {
+    use super::*;
+
+    /// The object fields told of, in the structure's order.
+    const CONSTANTS: u32 = 0;
+    const EXTENSIONS: u32 = 3;
+    /// The same, a bit each, and the structure's number of object fields: what [`record`] is told of.
+    pub const FIELDS: u32 = 1 << CONSTANTS | 1 << EXTENSIONS;
+    pub const OBJECT_FIELDS: u8 =
+        <lean_types::lean::environment::kinds::KernelEnvironment as lean_obj::Kind>::STRUCTURE_FIELDS;
+
+    /// Has the interpreter and just-in-time code tell [`record`]: slean-ir's `field_reads`, which this
+    /// crate does not depend on. Set by the interpreter's crate.
+    static WATCH: crate::sync::OnceLock<fn()> = crate::sync::OnceLock::new();
+
+    pub fn set_watch(f: fn()) {
+        let _ = WATCH.set(f);
+    }
+
+    /// Before a process records its first read, and before it compiles any code.
+    pub(crate) fn watch() {
+        if let Some(f) = WATCH.get() {
+            f();
+        }
+    }
+
+    /// Lean code reads the object field `i` of `o`, an object with as many as a `Kernel.Environment`.
+    pub fn record(o: &Obj, i: u32) {
+        if !slean_record::wants_reads() || !is_kernel_env(o) {
+            return;
+        }
+        match i {
+            CONSTANTS => slean_record::record_consts(ConstPart::Body),
+            _ => slean_record::record(slean_record::Read::Volatile, 0),
+        }
     }
 }
 /// The name of the constant whose `ConstantInfo` the object `v` is, `None` for any other object.

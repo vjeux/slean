@@ -819,6 +819,10 @@ mod rt {
             ("slean_ir_rt_incomplete_case", incomplete_case as *const u8),
             ("slean_ir_rt_throw", throw as *const u8),
             ("slean_ir_rt_tier_up", tier_up as *const u8),
+            (
+                "slean_ir_rt_field_read",
+                crate::field_reads::tell as *const u8,
+            ),
         ]
     }
 }
@@ -1412,6 +1416,7 @@ impl Jit {
             ("slean_ir_rt_incomplete_case", &[], &[]),
             ("slean_ir_rt_throw", &[I64, I64], &[]),
             ("slean_ir_rt_tier_up", &[I64, I32], &[I32]),
+            ("slean_ir_rt_field_read", &[I64, I32], &[]),
         ];
         for (name, ps, rs) in sigs {
             let mut s = self.m().make_signature();
@@ -3006,6 +3011,33 @@ impl Translator<'_, '_> {
             ok = self.b.ins().band(ok, lo);
         }
         ok
+    }
+
+    /// spec 043 FR20: tells of the read of field `i` of `o` ([`crate::field_reads`]) when `o` has the
+    /// shape asked for, in a process that asked for one: other just-in-time code, and all
+    /// ahead-of-time code, has no test.
+    fn tell_field_read(&mut self, o: ir::Value, i: u32) {
+        if self.jit.is_aot() {
+            return;
+        }
+        let Some(shape) = crate::field_reads::shape_to_test(i) else {
+            return;
+        };
+        // The number of fields and the tag, the header's last two bytes.
+        let head = self.b.ins().load(types::I16, NOTRAP, o, 6);
+        let is = self
+            .b
+            .ins()
+            .icmp_imm_u(IntCC::Equal, head, i64::from(shape));
+        let told = self.b.create_block();
+        let read = self.b.create_block();
+        self.b.set_cold_block(told);
+        self.b.ins().brif(is, told, &[], read, &[]);
+        self.b.switch_to_block(told);
+        let field = self.b.ins().iconst(types::I32, i64::from(i));
+        self.call_rt("slean_ir_rt_field_read", &[o, field]);
+        self.b.ins().jump(read, &[]);
+        self.b.switch_to_block(read);
     }
 
     /// spec 015 FR12: counts a run (a call, or a loop iteration: the header is where self tail
@@ -4690,6 +4722,9 @@ impl Translator<'_, '_> {
             }
             Expr::Proj(i, x) | Expr::UProj(i, x) => {
                 let o = self.get(*x);
+                if matches!(e, Expr::Proj(..)) {
+                    self.tell_field_read(o, *i);
+                }
                 self.b.ins().load(types::I64, NOTRAP, o, (8 + 8 * i) as i32)
             }
             Expr::SProj(n, off, x) => {
@@ -4965,6 +5000,7 @@ mod runtime_import_tests {
         "lean_uint8_",
         "lean_usize_",
         "slean_ir_rt_call",
+        "slean_ir_rt_field_read",
         "slean_ir_rt_incomplete_case",
         "slean_ir_rt_load",
         "slean_ir_rt_pap",

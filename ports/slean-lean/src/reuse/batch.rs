@@ -49,9 +49,9 @@ fn log(what: &str) {
 }
 
 /// The reads slean's ports do not make themselves, from now on: the files a run reads through I/O
-/// and the processes it spawns ([`record_effect`]), and what compiled code reads of the
-/// environment through its tasks (spec 031 FR88, spec 043 FR13: for a run that sinks its reads of
-/// its imports' state too).
+/// and the processes it spawns ([`record_effect`]), and what Lean code reads of global references,
+/// and of the environment through its tasks and its fields (spec 031 FR88, spec 043 FR19, FR20; FR13:
+/// for a run that sinks its reads of its imports' state too). Before the process compiles any code.
 pub fn install_read_hooks() {
     static ON: crate::sync::Once = crate::sync::Once::new();
     ON.call_once(|| {
@@ -62,6 +62,7 @@ pub fn install_read_hooks() {
             shared: slean_record::cells::shared,
         });
         crate::env::environment::record_task_reads();
+        crate::env::environment::raw_fields::watch();
     });
 }
 

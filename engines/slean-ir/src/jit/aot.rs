@@ -3482,6 +3482,9 @@ impl Lazy {
                 not.push((b.clone(), why));
                 loaded = Loaded::Neither;
             }
+            if !matches!(loaded, Loaded::Neither) {
+                slean_base::natives::note_foreign_code();
+            }
             l.loaded = Some(loaded);
             out.extend(l.files().into_iter().map(Ok));
             out.extend(

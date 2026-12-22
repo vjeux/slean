@@ -107,6 +107,9 @@ pub struct Changed {
     pub positional: HashSet<Fp>,
     /// Whether the later commands' recordings are another process's (a loaded snapshot's).
     pub loaded: bool,
+    /// Whether the process has loaded code that slean does not compile, or did not for it
+    /// ([`slean_base::natives::foreign_code`]): what that did is in no recording.
+    pub foreign: bool,
 }
 
 impl Changed {
@@ -189,6 +192,9 @@ pub fn conflicts(r: &Read, changed: &Changed) -> bool {
 /// compares what recordings do not cover (the command state's scopes, options and name generators,
 /// the line numbers) before it trusts this.
 pub fn conflict(rec: &Recording, changed: &Changed) -> Option<String> {
+    if changed.foreign {
+        return Some("ran in a process with a library's native code".into());
+    }
     if let Some(why) = slean_record::cells::moved(rec, changed.loaded) {
         return Some(why.into());
     }
