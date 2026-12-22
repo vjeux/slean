@@ -2791,7 +2791,8 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     }
     steps.extend(import_runs(
         cfg!(unix),
-        cfg!(target_os = "linux"),
+        // No session server runs a `lean` (spec 044 FR23).
+        false,
         bin_tool("lean"),
         &lean_path,
         elab.as_path(),
