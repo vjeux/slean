@@ -1,6 +1,5 @@
 //! spec 031 FR106, FR108: a plan's observations checked again, in parallel, before Lean's runtime
-//! starts: the first that no longer holds is why the plan is not taken, unless it is a root
-//! module's source and the plan keeps its jobs (spec 031 FR112): those are collected.
+//! starts: the first that no longer holds is why the plan is not taken.
 
 use super::{Command, FileObs, Plan, Stamp};
 use slean_base::plan_file::racy;
@@ -43,9 +42,8 @@ fn accessed(path: &Path, follow: bool) -> Option<(i64, i64)> {
     }
 }
 
-/// Whether every observation of `plan` still holds for `cmd` but changed root sources (spec 031
-/// FR112: only when the plan keeps its jobs), which it returns; else the first that does not.
-pub(super) fn holds(plan: &Plan, cmd: &Command) -> Result<Vec<Vec<u8>>, String> {
+/// Whether every observation of `plan` still holds for `cmd`; else the first that does not.
+pub(super) fn holds(plan: &Plan, cmd: &Command) -> Result<(), String> {
     if plan.args != cmd.args {
         return Err("other arguments".into());
     }
@@ -116,51 +114,31 @@ pub(super) fn holds(plan: &Plan, cmd: &Command) -> Result<Vec<Vec<u8>>, String> 
 
 /// Whether every file observation holds (`start`: when the recorded run started, FR108), checked
 /// on as many threads as the machine has cores (a Mathlib workspace's plan stats about 200 000
-/// files); the root sources that changed when the plan keeps its jobs.
-fn files_hold(plan: &Plan) -> Result<Vec<Vec<u8>>, String> {
+/// files).
+fn files_hold(plan: &Plan) -> Result<(), String> {
     let (files, start) = (&plan.files[..], plan.start);
     let failed = AtomicBool::new(false);
     let why: Mutex<Option<String>> = Mutex::new(None);
-    let sources: std::collections::HashSet<&[u8]> = if plan.jobs.is_some() {
-        plan.sources.iter().map(|s| s.as_slice()).collect()
-    } else {
-        Default::default()
-    };
-    let changed: Mutex<Vec<Vec<u8>>> = Mutex::new(Vec::new());
     // spec 010 FR58: a file an item, on the threads the process's budget lends.
     {
-        let (failed, why, sources, changed) = (&failed, &why, &sources, &changed);
+        let (failed, why) = (&failed, &why);
         slean_base::concurrency::par_for(files.len(), |k| {
             let f = &files[k];
             if failed.load(Ordering::Relaxed) {
                 return;
             }
-            let path = plan.path(f);
-            if let Err(e) = file_holds(path, f, start) {
-                if sources.contains(path) {
-                    changed
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .push(path.to_vec());
-                    return;
-                }
+            if let Err(e) = file_holds(plan.path(f), f, start) {
                 failed.store(true, Ordering::Relaxed);
                 let mut w = why.lock().unwrap_or_else(|e| e.into_inner());
                 if w.is_none() {
                     *w = Some(e);
                 }
-                return;
             }
         });
     }
     match why.into_inner().unwrap_or_else(|e| e.into_inner()) {
         Some(e) => Err(e),
-        None => {
-            let mut changed = changed.into_inner().unwrap_or_else(|e| e.into_inner());
-            changed.sort();
-            changed.dedup();
-            Ok(changed)
-        }
+        None => Ok(()),
     }
 }
 

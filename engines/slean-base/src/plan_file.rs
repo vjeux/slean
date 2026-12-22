@@ -19,7 +19,8 @@ pub struct FileObs {
     pub nofollow: Option<Option<Stamp>>,
 }
 
-/// A recorded `lake build`: what it was asked, what it observed, what it printed.
+/// A recorded `lake build` that changed nothing and built nothing (spec 031 FR106): what it was asked,
+/// what it observed, what it printed.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Plan {
     /// Its arguments after `lake`.
@@ -55,15 +56,6 @@ pub struct Plan {
     pub accessed: Vec<(Vec<u8>, bool, (i64, i64))>,
     /// What it printed, in order: standard output (1) or error (2), and the bytes.
     pub output: Vec<(u8, Vec<u8>)>,
-    /// Whether the run can be replayed (its output, exit code and ahead-of-time update): it
-    /// changed nothing and built nothing (spec 031 FR106).
-    pub replay: bool,
-    /// The root package's module sources a later build may find changed and still reuse the
-    /// run's jobs (spec 031 FR112), when their headers did not change.
-    pub sources: Vec<Vec<u8>>,
-    /// The run's jobs a later build reuses (spec 031 FR112): the length and checksum of the
-    /// plan's jobs file ([`jobs_path`], encoded by slean-lake), read only to reuse them.
-    pub jobs: Option<(u64, u64)>,
 }
 
 impl Plan {
@@ -117,7 +109,7 @@ pub fn racy(s: &Stamp, start: (i64, u32)) -> bool {
 
 const MAGIC: &[u8; 8] = b"SLEANPLN";
 /// The format's version: a plan of another version is not read (Lake runs and records again).
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 
 /// A checksum of `bytes`, eight at a time (a Mathlib workspace's plan is about 10 MB, checked on
 /// every `lake build`): a plan whose bytes do not match is not read.
@@ -145,24 +137,6 @@ pub fn write(path: &Path, plan: &Plan) -> std::io::Result<()> {
     out.extend_from_slice(&checksum(&body).to_le_bytes());
     out.extend_from_slice(&body);
     crate::replace::replace_file(path, &out)
-}
-
-/// spec 031 FR112: the jobs file beside the plan at `plan`.
-pub fn jobs_path(plan: &Path) -> std::path::PathBuf {
-    plan.with_extension("jobs")
-}
-
-/// spec 031 FR112: `bytes` written as the jobs file of the plan at `plan` (aside, then renamed);
-/// their length and checksum, which the plan keeps.
-pub fn write_jobs(plan: &Path, bytes: &[u8]) -> std::io::Result<(u64, u64)> {
-    crate::replace::replace_file(&jobs_path(plan), bytes)?;
-    Ok((bytes.len() as u64, checksum(bytes)))
-}
-
-/// spec 031 FR112: the jobs file of the plan at `plan`, when its length and checksum are `want`.
-pub fn read_jobs(plan: &Path, want: (u64, u64)) -> Option<Vec<u8>> {
-    let bytes = std::fs::read(jobs_path(plan)).ok()?;
-    (bytes.len() as u64 == want.0 && checksum(&bytes) == want.1).then_some(bytes)
 }
 
 /// The plan at `path`, or `None` when there is none, or it is of another version or damaged.
@@ -308,19 +282,6 @@ impl Writer {
             self.u8(*fd);
             self.bytes(bytes);
         }
-        self.u8(u8::from(p.replay));
-        self.len(p.sources.len());
-        for s in &p.sources {
-            self.bytes(s);
-        }
-        match p.jobs {
-            None => self.u8(0),
-            Some((len, sum)) => {
-                self.u8(1);
-                self.u64(len);
-                self.u64(sum);
-            }
-        }
     }
 }
 
@@ -457,19 +418,6 @@ impl<'a> Reader<'a> {
             let fd = self.u8()?;
             p.output.push((fd, self.bytes()?.to_vec()));
         }
-        p.replay = match self.u8()? {
-            0 => false,
-            1 => true,
-            _ => return None,
-        };
-        for _ in 0..self.len()? {
-            p.sources.push(self.bytes()?.to_vec());
-        }
-        p.jobs = match self.u8()? {
-            0 => None,
-            1 => Some((self.u64()?, self.u64()?)),
-            _ => return None,
-        };
         Some(p)
     }
 }
@@ -512,9 +460,6 @@ mod tests {
                 (1, b"Build completed successfully.\n".to_vec()),
                 (2, b"x".to_vec()),
             ],
-            replay: true,
-            sources: vec![b"/ws/A.lean".to_vec()],
-            jobs: Some((4, 0x1234)),
         };
         p.push_file(b"/ws/A.lean", Some(Some(s)), None);
         p.push_file(b"/ws/A.olean", Some(None), Some(Some(s)));

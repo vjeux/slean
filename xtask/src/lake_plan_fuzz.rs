@@ -192,7 +192,7 @@ fn change(model: &mut Model, rng: &mut Rng) -> Change {
     let live: Vec<usize> = (0..n).filter(|k| !model.deleted[*k]).collect();
     let pick = |rng: &mut Rng, v: &[usize]| v[rng.below(v.len())];
     // A broken workspace (a module failing or deleted) is mostly repaired next, so that most
-    // builds succeed and reuse their plans.
+    // builds succeed and replay their plans.
     if rng.below(5) < 3 {
         if let Some(k) = (0..n).find(|k| model.deleted[*k]) {
             model.deleted[k] = false;
