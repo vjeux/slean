@@ -8,13 +8,16 @@ use super::*;
 use lean_types::lean::expr::{BinderInfo as LBinderInfo, FVarId as LFVarId};
 use lean_types::lean::local_context::LocalContext;
 
-static KIND_FUN: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "fun"]));
-static KIND_FORALL: LeanLazy<Name> =
+pub(super) static KIND_FUN: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "fun"]));
+pub(super) static KIND_FORALL: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "forall"]));
-static KIND_DEP_ARROW: LeanLazy<Name> =
+pub(super) static KIND_DEP_ARROW: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "depArrow"]));
-static KIND_LET: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "let"]));
-static KIND_HAVE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "have"]));
+pub(super) static KIND_LET: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "let"]));
+pub(super) static KIND_HAVE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "have"]));
 static KIND_LET_CONFIG: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "letConfig"]));
 static KIND_LET_ID_DECL: LeanLazy<Name> =

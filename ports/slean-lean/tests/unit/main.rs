@@ -21,6 +21,7 @@ mod data_names;
 mod data_specializations;
 mod data_util_path;
 mod data_util_profiler_server;
+mod elab_arena_ported;
 mod elab_error_utils;
 mod elab_guard_msgs;
 mod elab_import;

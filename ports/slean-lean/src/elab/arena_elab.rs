@@ -37,6 +37,7 @@ type TermResult<T> = core::result::Result<T, lean_types::lean::exception::Except
 
 pub(crate) mod binders;
 pub(crate) mod lval;
+pub mod ported;
 
 static KIND_APP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "app"]));
 static KIND_EXPLICIT: LeanLazy<Name> =
@@ -550,6 +551,8 @@ pub(crate) struct ArenaInfo {
 
 struct LowerCtx {
     env: LeanEnvironment,
+    /// [`ported::runs`] of each kind asked for so far.
+    ported: [Option<bool>; ported::COUNT],
     info_enabled: bool,
     check_deprecated: bool,
     save_rec_app_syntax: bool,
@@ -680,13 +683,12 @@ impl LowerCtx {
         }
     }
 
-    #[inline]
-    fn has_no_custom_term_elab(&self, kind: &Name) -> bool {
-        let attr = crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get();
-        let entries = crate::env::keyed_decls_attribute::get_entries(attr, self.env.clone(), kind);
-        // Standard built-in syntax kinds have 0 or 1 registered elaborator; > 1 means a user
-        // `@[term_elab]` override is active and must run through `elab_using_elab_fns`.
-        entries.iter().nth(1).is_none()
+    /// Whether Lean would elaborate `kind` with the elaborator this one is the port of
+    /// ([`ported`]), asked of the environment once a term.
+    fn runs_ported_elab(&mut self, kind: &Name) -> bool {
+        let env = &self.env;
+        ported::index(kind)
+            .is_some_and(|i| *self.ported[i].get_or_insert_with(|| ported::runs(env, i)))
     }
 }
 
@@ -708,7 +710,6 @@ fn is_eligible_root_kind(kind: &Name) -> bool {
         || kind == KIND_EXPLICIT.get()
         || kind == KIND_EXPLICIT_UNIV.get()
         || kind == KIND_DOT_IDENT.get()
-        || kind == KIND_PAREN.get()
         || kind == KIND_ARROW.get()
         || kind == KIND_SORT.get()
         || kind == KIND_TYPE.get()
@@ -1253,6 +1254,7 @@ pub(crate) fn lower_term(
     };
     let mut lctx = LowerCtx {
         env,
+        ported: [None; ported::COUNT],
         info_enabled,
         check_deprecated: m.ctx().check_deprecated(),
         save_rec_app_syntax: m.ctx().save_rec_app_syntax(),
@@ -1384,7 +1386,7 @@ fn lower_syntax(
         ctx.pending_scope_bumps += 1;
     }
 
-    if !ctx.has_no_custom_term_elab(&cur_kind) {
+    if !ctx.runs_ported_elab(&cur_kind) {
         return Ok(None);
     }
     // `f.{u}` elaborated as a term of its own (the root, or a child `elabTerm` elaborates) has
@@ -1524,7 +1526,7 @@ fn lower_op_operand(
         // consume the exact same macro scopes as Lean.
         lower_syntax(m, ctx, &cur_stx, Some(&cur_kind), depth, true)?
     } else {
-        if !ctx.has_no_custom_term_elab(&cur_kind) {
+        if !ctx.runs_ported_elab(&cur_kind) {
             return Ok(None);
         }
         lower_syntax_expanded(m, ctx, cur_stx, cur_kind, depth)?
@@ -1619,18 +1621,6 @@ fn lower_syntax_expanded(
 ) -> TermResult<Option<LoweredTerm>> {
     ctx.node_count += 1;
 
-    if cur_kind == *KIND_PAREN.get() {
-        let inner_stx = arg_at(&cur_stx, 1);
-        let Some(inner) = lower_syntax(m, ctx, &inner_stx, None, depth + 1, true)? else {
-            return Ok(None);
-        };
-        let info_idx = ctx.info_slot(&cur_stx);
-        return Ok(Some(LoweredTerm::Paren {
-            inner: Box::new(inner),
-            info_idx,
-        }));
-    }
-
     if cur_kind == *KIND_EXPLICIT.get() {
         let inner = arg_at(&cur_stx, 1);
         let ik = get_kind(inner.clone());
@@ -1678,7 +1668,7 @@ fn lower_syntax_expanded(
         // `elab_term_aux` on a bare `ident` head.
         let fn_kind = get_kind(fn_stx.clone());
         let (explicit, f_lowered) = if fn_kind == *KIND_EXPLICIT.get()
-            && ctx.has_no_custom_term_elab(&fn_kind)
+            && ctx.runs_ported_elab(&fn_kind)
         {
             let inner = arg_at(&fn_stx, 1);
             let ik = get_kind(inner.clone());
