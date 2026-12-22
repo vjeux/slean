@@ -417,8 +417,8 @@ pub fn main(
 }
 
 /// spec 023 FR71: where [`main`]'s name generator starts for the declarations `decl_names` of Lean's own
-/// library: the least number that gives each of their compiled functions stock Lean's name and
-/// parameters. The passes order some variables by their names' hash (a join point's extended context,
+/// library: the least number that gives each of their compiled functions stock Lean's name, parameters
+/// and calls. The passes order some variables by their names' hash (a join point's extended context,
 /// whose order a lifted function's parameters take; which of two equal functions is kept), and stock
 /// Lean names them from the elaborator's generator. Code compiled by stock Lean calls the library's
 /// functions with the parameters in its order: a lifted one's too, inlined with its caller under a
@@ -440,7 +440,7 @@ fn library_start(decl_names: &lean_obj::LArray<Name>) -> Option<u64> {
                     "Lean.Elab.ConfigEval.DeriveEvalConfigItem",
                     "Lean.Elab.ConfigEval.defEvalConfigItem.visitStruct._unsafe_rec",
                 ),
-                3,
+                9,
             ),
             (
                 private_name(
