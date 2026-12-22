@@ -9,7 +9,7 @@ use std::process::Command;
 /// What runs a task.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Runs {
-    /// This file of xtask's, in every cycle or before every push.
+    /// This file of xtask's, in every cycle, before every push or before every release.
     In(&'static str),
     /// [`run_due`], every so many cycles, about so many minutes on 192 processors.
     Every(u64, u64),
@@ -62,6 +62,8 @@ pub(crate) const TABLE: Table = &[
     ("spec-check", PRE_PUSH),
     ("stage5-ratchet", PRE_PUSH),
     ("unsafe-report", PRE_PUSH),
+    // On a release's archive: the cycle's toolchain is of another profile.
+    ("errors-alone", In("release_gate.rs")),
     // The cycle's others, by [`run_due`].
     ("alloc-stress --sanitizer address", Every(1, 2)),
     ("compiler-diff --slean {lean} --sample 3000", Every(1, 2)),
