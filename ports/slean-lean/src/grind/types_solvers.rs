@@ -599,7 +599,7 @@ pub(crate) fn register_builtin_solver_extension(
 /// `registerSolverExtension mkInitial`: a new solver with Lean's default handlers, appended to the
 /// table (its index is its id).
 #[lean_obj::lean_export("Lean.Meta.Grind.registerSolverExtension", erased = [0], io, boxed, red_arg(x1, void), red_arg_boxed)]
-pub fn register_solver_extension(
+fn register_solver_extension(
     mk_initial: Obj,
 ) -> Result<SolverExtension<Obj>, lean_types::init::system::io_error::Error> {
     use lean_types::lean::meta::tactic::grind::types::SolverExtensionApi;
