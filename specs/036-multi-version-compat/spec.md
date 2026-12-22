@@ -38,6 +38,7 @@ The architecture is **100% pure branches — zero version parameters anywhere in
   2. Cut `lean-4.36.0` from that clean pure-Rust `main`.
   3. Bring up every required release branch (`lean-4.35.0`, `lean-4.34.1`, `lean-4.34.0`, `lean-4.33.1`, `lean-4.33.0`, and advance `main` to `v4.37.0`), editing `ports/` and vendored `stdlib/` cleanly in place for each exact release tag and verifying every branch against FR5.
 - **FR11 — The Meta engine's version-specific rules are in one file.** Where supported Lean releases have a rule of `isDefEq`, `whnf`, `inferType` or instance search differently, `slean-meta-arena` MUST have it in `src/rules.rs`. `main` and every version branch have that file, each with its own release's rules (no version conditionals: FR3, DEC-4), and call them from the same places. A merge of `main` then conflicts there instead of replacing a branch's rule unseen. Each rule MUST have a Lean test on which stock Lean's releases on the two sides of the change differ.
+- **FR12 — The kernel's version-specific rules have their answers for every release.** Every rule of Lean's kernel (`src/kernel`) that supported Lean releases have differently MUST have a Lean file in `ports/slean-kernel-lean/tests/data/kernel_rules/`, whose `.expected` file records what each supported release's stock Lean answers. `main` and every version branch MUST have the same files, and each branch's kernel MUST give its own release's answers: in a declaration's check and inside an inductive type's block. A release that has no answers yet fails the test; so its rules are looked at before its branch is used. (The merge of `main` for 1.7.0 put four of v4.36's rules back into v4.37's branch; three were found from outside: GitHub #22, #25, #33.) The rules, by the first release that has them so: native evaluation gone (v4.35.0); and, in v4.37.0, a recursor that eliminates only into `Prop` leaves its value, one that eliminates into every sort expands a proof of a structure, a proof is not reduced for its recursor, a constructor short of arguments is compared with a function, proof irrelevance comes before reducing, and a loose variable in an inductive declaration is refused first.
 
 ## Verification plan
 
@@ -53,6 +54,7 @@ The architecture is **100% pure branches — zero version parameters anywhere in
 | FR8 | `every_workspace_crate_is_classified`; `classifies_engine_only_port_only_and_mixed_commits`; `sync_engines_refuses_mixed_commits_and_propagates_engine_only`; `xtask sync-engines` | unit, integration |
 | FR9 | `zero_port_compat_files_overlays_or_version_macros` | unit, integration |
 | FR11 | `oracle slean-tests` (tests/lean/meta/: `def_eq_first_pass_transparency.lean`, `def_eq_stuck_after_app.lean`, `nested_instance_config.lean`, `instance_comparison_transparency.lean`, `def_eq_proof_irrel_applied_motive.lean`, `instance_search_at_matcher.lean`) | integration |
+| FR12 | `the_kernel_has_the_rules_of_its_lean_version`, `the_answers_recorded_are_stock_leans`, `every_rule_has_the_answers_of_every_release` (slean-kernel-lean tests/kernel_rules.rs) | integration |
 
 ## Decision log
 
