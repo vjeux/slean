@@ -19,7 +19,7 @@ use slean_base::sync::{Arc, OnceLock, RwLock};
 use slean_cadical as _;
 
 use lean_obj::ffi::{as_raw, into_raw};
-use lean_obj::{LString, Nat, Obj as LObj, Shared, Value};
+use lean_obj::{LArray, LString, Nat, Obj as LObj, Shared, Value};
 use lean_types::init::prelude::Name as LName;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::environment::LeanEnvironment;
@@ -2005,15 +2005,73 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
     }
 }
 
+/// spec 015 FR82: what the native code of the precompiled module `module` initializes, in its order, as an
+/// `IO` result: an `Array (Name × Name)` of each `[builtin_init]` and `[init]` declaration and its initializer,
+/// anonymous for an action; an error when nothing says the order
+/// ([`slean_ir::fileenv::FileEnv::initializers`]). `read` (`String`): the file the import read the module from.
+/// `dirs` (`Array String`): the search path. `package` (`Option String`): its package.
+///
+/// # Safety
+/// Called with valid borrowed objects.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn slean_module_initializers(
+    read: Obj,
+    dirs: Obj,
+    module: Obj,
+    package: Obj,
+) -> Obj {
+    init();
+    let (read, dirs, module, package) = (
+        read as RawLean,
+        dirs as RawLean,
+        module as RawLean,
+        package as RawLean,
+    );
+    // SAFETY: valid borrowed objects of these types (the caller's contract).
+    let (read, dirs, module, package) = unsafe {
+        (
+            lean_obj::ffi::borrow::<LString>(&read),
+            lean_obj::ffi::borrow::<LArray<LString>>(&dirs),
+            lean_obj::ffi::borrow::<LObj>(&module),
+            lean_obj::ffi::borrow::<lean_types::Option<LString>>(&package),
+        )
+    };
+    let module = name_of(name_id(module));
+    let read = std::path::Path::new(read.as_str());
+    let dirs: Vec<std::path::PathBuf> = dirs.iter().map(|d| d.as_str().into()).collect();
+    let package = package.get().map(|p| p.as_str());
+    let inits = slean_ir::fileenv::FileEnv::initializers(read, &dirs, &module, package);
+    // SAFETY: owned objects.
+    unsafe {
+        match inits {
+            Ok(inits) => {
+                let name = |n: &Name| lean_name_from(Value::from_obj(LObj::boxed(0)), n.comps());
+                let pair = |(decl, by): &(Name, Name)| lean_types::Prod::new(name(decl), name(by));
+                let inits = LArray::from_vec(inits.iter().map(pair).collect::<Vec<_>>());
+                abi::lean_io_result_mk_ok(into_raw(inits) as Obj)
+            }
+            Err(why) => {
+                let e = format!(
+                    "cannot initialize `{module}`, a module of a precompiled library: {why}. Build it \
+                     again: remove {} and run `lake build`",
+                    read.display()
+                );
+                abi::lean_io_result_mk_error(abi::lean_mk_io_user_error(abi::mk_string(&e)))
+            }
+        }
+    }
+}
+
 /// The addresses of the C entry points, for binaries that link Lean's C code statically: a
 /// reference from code the binary uses makes the linker keep them (they replace the C++
 /// definitions, which the link renames out of the way).
-pub fn entry_points() -> [*const (); 10] {
+pub fn entry_points() -> [*const (); 11] {
     [
         lean_eval_const as *const (),
         lean_eval_main as *const (),
         lean_run_init as *const (),
         lean_run_mod_init_core as *const (),
+        slean_module_initializers as *const (),
         // Called by object code (`--aot` libraries) only.
         slean_ir::interp::slean_ir_throw as *const (),
         slean_ir::jit::aot::slean_aot_resolve as *const (),
