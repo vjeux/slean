@@ -1818,6 +1818,53 @@ pub fn check_decl_change_log(env: LeanEnvironment, from_pos: &Nat, base_const_ge
             })
     }
 }
+/// Whether a type class resolution answers in `env` as it did in `from`: they have the same imports
+/// and view, `from`'s constants are among `env`'s (the same objects, others since), and so is the
+/// state of each extension a resolution reads, those that log their writes or count their
+/// generations (`Environment.isRecordingDeps` forbids it the others). The log itself does not
+/// tell two environments that went on from one apart: a write about a constant younger than the
+/// latest recording is not in it.
+pub(crate) fn resolves_alike(env: &LeanEnvironment, from: &LeanEnvironment) -> bool {
+    use lean_types::containers::ListView;
+    if env.as_obj().ptr_eq(from.as_obj()) {
+        return true;
+    }
+    let (new, old) = (
+        env.async_consts_map().private(),
+        from.async_consts_map().private(),
+    );
+    let mut consts = new.rev_list();
+    for _ in old.size().to_u64().unwrap_or(u64::MAX)..new.size().to_u64().unwrap_or(0) {
+        let ListView::Cons { tail, .. } = consts.view() else {
+            return false;
+        };
+        consts = tail;
+    }
+    let exts = |e: &LeanEnvironment| e.base().private().extensions().clone();
+    let (a, b) = (exts(env), exts(from));
+    env.is_exporting() == from.is_exporting()
+        && header_ref(env).as_obj().ptr_eq(header_ref(from).as_obj())
+        && consts.as_obj().ptr_eq(old.rev_list().as_obj())
+        && a.len() == b.len()
+        && (a.as_obj().ptr_eq(b.as_obj())
+            || std::iter::zip(a.iter(), b.iter())
+                .enumerate()
+                .all(|(i, (x, y))| x.ptr_eq(y) || !read_by_resolutions(i)))
+}
+
+/// Whether a type class resolution may read the extension at `idx` ([`resolves_alike`]).
+fn read_by_resolutions(idx: usize) -> bool {
+    let exts = lean_obj::monad::LeanRef::<LArray<EnvExtension<Obj>>>::new(
+        crate::lean_globals::lean::environment::ENV_EXTENSIONS_REF
+            .get()
+            .clone(),
+    )
+    .map(|r| r.get());
+    exts.as_ref()
+        .and_then(|e| e.get(idx))
+        .is_none_or(|e| e.log_writes() || e.gen_idx_q().get().is_some())
+}
+
 /// `Environment.markRecordingStart env`.
 pub fn mark_recording_start(env: LeanEnvironment) -> LeanEnvironment {
     {
