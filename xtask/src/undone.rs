@@ -6,10 +6,11 @@
 //! #40). [`push_branch`](crate::internal_names::push_branch) pushes no branch with such a place, unless [`LIST`]
 //! says why it is meant.
 //!
-//! A branch's own text is what it had beside its merge base with `main`, where `main`'s file never had it: what
-//! came early from `main` is not. It is undone where `main`'s file has, or had, what now stands in its place.
-//! Texts are compared without white space and comment lines. Two kinds are left out, since other checks find
-//! them: tests, which ask the branch's own stock Lean, and the names of exports (`abi-verify`, `byname-check`).
+//! A branch's own change is what it has otherwise than its merge base with `main`, a text of its own or one left
+//! out, but for what `main`'s file had since then: that came early from `main`. It is undone where nothing but
+//! `main`'s text stands in its place, and it isn't as often elsewhere, beyond `main`'s, as it was. Texts are
+//! compared without white space and comment lines. Two kinds are left out, since other checks find them: tests,
+//! which ask the branch's own stock Lean, and attributes (`abi-verify`, `byname-check`).
 
 use crate::push::git_out;
 use sha2::{Digest, Sha256};
@@ -37,7 +38,7 @@ const SAYS_ENOUGH: usize = 24;
 /// Files by path.
 type Files = HashMap<String, String>;
 
-/// A place where the branch had text of its own, and has `main`'s.
+/// A place where the branch had text of its own, or had left `main`'s out, and has `main`'s.
 #[derive(Debug)]
 struct Place {
     path: String,
@@ -46,14 +47,17 @@ struct Place {
     line: usize,
     had: String,
     has: String,
+    /// How many places before it have the same function and texts.
+    same: usize,
 }
 
 impl Place {
-    /// Names it in [`LIST`]: by its texts, so that a line cannot excuse another change there.
+    /// Names it in [`LIST`]: by its function and texts, so that a line cannot excuse another change there.
     fn id(&self) -> String {
         let bare = |t: &str| bare(&t.lines().collect::<Vec<_>>());
-        let text = format!("{}\0{}\0{}", self.path, bare(&self.had), bare(&self.has));
-        let digest = Sha256::digest(text.as_bytes());
+        let (had, has) = (bare(&self.had), bare(&self.has));
+        let (path, function, same) = (&self.path, &self.function, self.same);
+        let digest = Sha256::digest(format!("{path}\0{function}\0{had}\0{has}\0{same}"));
         digest[..6].iter().map(|b| format!("{b:02x}")).collect()
     }
 }
@@ -91,7 +95,7 @@ impl Wanted {
 }
 
 /// The lines of `a`'s and `b`'s files that `git diff` gives for each other, by path.
-fn hunks(dir: &Path, a: &str, b: &str) -> Result<BTreeMap<String, Vec<[Range<usize>; 2]>>, String> {
+fn hunks(dir: &Path, a: &str, b: &str) -> Result<Hunks, String> {
     let mut args = vec!["diff", "-U0", "--histogram", "--no-renames", "--no-color"];
     args.extend(["--no-ext-diff", a, b, "--"]);
     args.extend(DIRS);
@@ -213,17 +217,25 @@ fn lines<'a>(files: &'a Files, path: &str) -> Vec<&'a str> {
     files.get(path).map_or(vec![], |t| t.lines().collect())
 }
 
-/// Whether another check would find that the branch lost this: a test, or an export's attribute alone.
-fn found_elsewhere(path: &str, lines: &[&str], own: &Range<usize>) -> bool {
-    let test = |l: &&str| l.starts_with("#[cfg(test)]") || l.starts_with("#[cfg(all(test");
-    let attribute = |l: &str| {
+/// The lines that are a test item's (`#[cfg(test)]` to its end) or an attribute's.
+fn found_elsewhere(lines: &[&str]) -> Vec<bool> {
+    let mut found = vec![false; lines.len()];
+    let test = |l: &str| l.starts_with("#[cfg(test)]") || l.starts_with("#[cfg(all(test");
+    for i in (0..lines.len()).filter(|&i| test(lines[i])) {
+        let ends = |l: &&str| l.starts_with('}') || (l.ends_with(';') && !l.starts_with(' '));
+        let n = lines[i + 1..].iter().position(ends);
+        found[i..n.map_or(lines.len(), |n| i + n + 2)].fill(true);
+    }
+    let mut open = false;
+    for (l, found) in lines.iter().zip(&mut found) {
         let l = l.trim();
-        let words = ["#[", ")]", "\"", "boxed", "erased", "red_arg", "repr", "//"];
-        l.is_empty() || words.iter().any(|w| l.starts_with(w))
-    };
-    path.contains("/tests/")
-        || lines[..own.start].iter().any(test)
-        || !own.is_empty() && lines[own.clone()].iter().all(|l| attribute(l))
+        let starts = l.starts_with("#[");
+        if starts || open {
+            *found = true;
+            open = !(l.ends_with(")]") || starts && l.ends_with(']'));
+        }
+    }
+    found
 }
 
 /// Whether two ranges share a line, or touch where one is empty.
@@ -251,73 +263,123 @@ fn through(all: &[[Range<usize>; 2]], range: &Range<usize>) -> Range<usize> {
     start..end.max(start)
 }
 
-/// The places where the branch at `before` had text of its own, and `head` has `main`'s: what it had beside
-/// `base`, looked for in `main`, is there without a difference in `head`, or as `main` had it once.
+/// The branch and `main` where they parted, and each of them now: the branch before its merge and after.
+struct Merge {
+    base: Files,
+    before: Files,
+    main: Files,
+    head: Files,
+    /// By path, the lines of `base` and `before` that differ, of `base` and `main`, of `main` and `head`.
+    own: Hunks,
+    moved: Hunks,
+    kept: Hunks,
+    /// Every text of `main`'s files since `base`, [`bare`].
+    since: HashMap<String, Vec<String>>,
+}
+
+type Hunks = BTreeMap<String, Vec<[Range<usize>; 2]>>;
+
+/// How often `text` stands in `file` ([`bare`]).
+fn times(text: &str, file: &str) -> isize {
+    memchr::memmem::find_iter(file.as_bytes(), text.as_bytes()).count() as isize
+}
+
+/// The places of the file `path` where the branch had a change of its own, and has `main`'s text. `everywhere` says
+/// how often a text stands in all files of each of the four, in their order.
+fn places_in(m: &Merge, path: &str, everywhere: &dyn Fn(&str) -> [isize; 4]) -> Vec<Place> {
+    let four = [&m.base, &m.before, &m.main, &m.head];
+    let [old, mine, theirs, new] = four.map(|f| lines(f, path));
+    let whole = [&old, &mine, &theirs, &new].map(|l| bare(l));
+    let of = |hunks: &'_ Hunks| hunks.get(path).cloned().unwrap_or_default();
+    let (moved, kept) = (of(&m.moved), of(&m.kept));
+    let elsewhere = found_elsewhere(&mine);
+    let known: BTreeSet<String> = mine.iter().chain(&theirs).map(|l| bare(&[l])).collect();
+    let mut found: Vec<Place> = Vec::new();
+    for [was, own] in of(&m.own) {
+        let text = bare(&mine[own.clone()]);
+        if text == bare(&old[was.clone()]) || !own.is_empty() && own.clone().all(|i| elsewhere[i]) {
+            continue;
+        }
+        // What stands there now: `main`'s text, or the branch's.
+        let at = through(&moved, &was);
+        let differs = kept.iter().filter(|[r, _]| meets(r, &at)).map(|[_, h]| h);
+        let there = differs.cloned().reduce(|a, b| a.start..b.end);
+        let shown = match &there {
+            None if bare(&theirs[at.clone()]) == text => continue, // (`main` has it too)
+            None => &theirs[at],
+            Some(there) => {
+                let has = bare(&new[there.clone()]);
+                let written = |l: &&str| !known.contains(&bare(&[l]));
+                if has.contains(&text) && (!text.is_empty() || has.is_empty())
+                    || new[there.clone()].iter().any(written)
+                {
+                    continue; // (there still, or a third text, written for the merge)
+                }
+                &new[there.clone()]
+            }
+        };
+        // It came early from `main`, or stands elsewhere now, beyond `main`'s as often as before. (Of a text left
+        // out, the lines around it, which are neighbours then.)
+        let wanted = Wanted::new(&mine, &own);
+        let wanted = wanted.alone.as_ref().unwrap_or(&wanted.between);
+        let of_base = times(wanted, &whole[0]);
+        let early = |all: &Vec<String>| all.iter().any(|f| times(wanted, f) > of_base);
+        let beyond =
+            |[base, before, main, head]: [isize; 4]| before > base && head - main >= before - base;
+        if !wanted.is_empty()
+            && (m.since.get(path).is_some_and(early)
+                || beyond([0, 1, 2, 3].map(|i| times(wanted, &whole[i])))
+                || beyond(everywhere(wanted)))
+        {
+            continue;
+        }
+        let place = Place {
+            path: path.to_string(),
+            function: function(&mine, own.start),
+            line: own.start + 1,
+            had: mine[own].join("\n"),
+            has: shown.join("\n"),
+            same: 0,
+        };
+        let same =
+            |p: &&Place| [&p.function, &p.had, &p.has] == [&place.function, &place.had, &place.has];
+        let same = found.iter().filter(same).count();
+        found.push(Place { same, ..place });
+    }
+    found
+}
+
+/// The places where the branch at `before` had a change of its own, and `head`, after a merge of `main`, has
+/// `main`'s text.
 fn places(dir: &Path, before: &str, head: &str, main: &str) -> Result<Vec<Place>, String> {
     let base = git_out(dir, &["merge-base", before, main])?;
     let merged = git_out(dir, &["merge-base", head, main])?;
-    let (was, had) = (files(dir, &base)?, files(dir, before)?);
-    let (has, theirs) = (files(dir, head)?, files(dir, &merged)?);
-    let (moved, kept) = (hunks(dir, &base, &merged)?, hunks(dir, &merged, head)?);
-    let one = |t: &String| bare(&t.lines().collect::<Vec<_>>());
-    let now: HashMap<&String, String> = has.iter().map(|(p, t)| (p, one(t))).collect();
-    let none = Vec::new();
-    let mut found = Vec::new();
-    for (path, own) in hunks(dir, &base, before)? {
-        let [old, mine, theirs, new] = [&was, &had, &theirs, &has].map(|f| lines(f, &path));
-        let here = now.get(&path).map_or("", String::as_str);
-        for [base, own] in own {
-            if bare(&mine[own.clone()]) == bare(&old[base.clone()])
-                || found_elsewhere(&path, &mine, &own)
-            {
-                continue;
-            }
-            let text = Wanted::new(&mine, &own);
-            // (there still, or in another file)
-            let elsewhere = |t: &String| now.values().any(|f| f.contains(t));
-            if text.is_in(here) || text.alone.as_ref().is_some_and(elsewhere) {
-                continue;
-            }
-            let at = through(moved.get(&path).unwrap_or(&none), &base);
-            let differs = kept.get(&path).unwrap_or(&none).iter();
-            let differs: Vec<_> = differs.filter(|[r, _]| meets(r, &at)).collect();
-            let there = match &differs[..] {
-                [] => None,
-                [[_, first], ..] => {
-                    let there = first.start..differs[differs.len() - 1][1].end;
-                    if bare(&new[there.clone()]).is_empty() {
-                        continue; // left out, unlike `main`
-                    }
-                    Some(there)
-                }
-            };
-            let shown = there
-                .as_ref()
-                .map_or(&theirs[at], |r| &new[r.clone()])
-                .join("\n");
-            found.push((
-                text,
-                there.map(|r| Wanted::new(&new, &r)),
-                Place {
-                    path: path.clone(),
-                    function: function(&mine, own.start),
-                    line: own.start + 1,
-                    had: mine[own].join("\n"),
-                    has: shown,
-                },
-            ));
-        }
-    }
-    let paths = found.iter().map(|(_, _, p)| p.path.as_str()).collect();
-    let mains = ever(dir, main, &paths)?;
-    let in_main = |path: &str, t: &Wanted| {
-        let all = mains.get(path);
-        all.is_some_and(|all| all.iter().any(|f| t.is_in(f)))
+    let own = hunks(dir, &base, before)?;
+    let paths = own.keys().map(String::as_str).collect();
+    let since = ever(dir, &format!("{base}..{main}"), &paths)?;
+    let m = Merge {
+        base: files(dir, &base)?,
+        before: files(dir, before)?,
+        main: files(dir, &merged)?,
+        head: files(dir, head)?,
+        moved: hunks(dir, &base, &merged)?,
+        kept: hunks(dir, &merged, head)?,
+        since,
+        own,
     };
-    found.retain(|(own, there, p)| {
-        !in_main(&p.path, own) && there.as_ref().is_none_or(|t| in_main(&p.path, t))
-    });
-    Ok(found.into_iter().map(|(_, _, p)| p).collect())
+    let one = |f: &Files| -> Vec<String> {
+        let texts = f.values().map(|t| bare(&t.lines().collect::<Vec<_>>()));
+        texts.collect()
+    };
+    let all = std::cell::LazyCell::new(|| [&m.base, &m.before, &m.main, &m.head].map(one));
+    let everywhere = |text: &str| {
+        let in_all = |i: usize| all[i].iter().map(|f| times(text, f)).sum();
+        [0, 1, 2, 3].map(in_all)
+    };
+    let of_code = m.own.keys().filter(|p| !p.contains("/tests/"));
+    Ok(of_code
+        .flat_map(|path| places_in(&m, path, &everywhere))
+        .collect())
 }
 
 /// The reasons in `list` ([`LIST`]'s text) by [`Place::id`], when it is of the branch's commit `before`.
@@ -372,7 +434,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let reason = why.get(&id).map_or("?", String::as_str);
         rows.push_str(&format!("{}\t{}\t{id}\t{reason}\n", p.path, p.function));
         println!("== {}:{} {} [{id}] {reason}", p.path, p.line, p.function);
-        println!("the branch had:\n{}\nit has main's:\n{}\n", p.had, p.has);
+        println!("the branch had:\n{}\nit has main's:", p.had);
+        // (a whole file that the branch had left out may be back)
+        p.has.lines().take(200).for_each(|l| println!("{l}"));
+        println!();
     }
     if args.has("write") {
         let to = dir.join(LIST);
@@ -483,5 +548,62 @@ mod tests {
         row(&before, "main's rule is this release's too");
         assert_eq!(refused(), None);
         crate::internal_names::push_branch_of(&w, "lean-4.0.0").unwrap();
+    }
+
+    /// spec 036 FR14: a loss is seen where the text still stands elsewhere, a short one too; so is a line or a file
+    /// the branch had left out that is back; each of two alike has its own line in the list. A `#[cfg(test)]` further
+    /// up hides nothing. What the merge moves elsewhere is there still.
+    #[test]
+    fn a_loss_is_seen_beside_its_like() {
+        let r = Repo::new("undone-alike");
+        let w = r.dir();
+        let (file, gone) = ("ports/p/src/rules.rs", "ports/p/src/gone.rs");
+        let (main, own) = ("a_rule_of_mains_release(x)", "a_rule_of_this_release(x, 1)");
+        let text = |rules: [&str; 5], flag: &str, line: &str, last: &str| {
+            let [a, b, c, d, e] = rules;
+            format!(
+                "#[cfg(test)]\nmod tests;\n\nfn a(x: u32) {{\n    {a};\n}}\n\nfn b(x: u32) {{\n    {b};\n}}\n\nfn twice(x: u32) {{\n    {c};\n    between();\n    {d};\n}}\n\nfn flag() {{\n    set(\n        {flag},\n    );\n}}\n\nfn line() {{\n    first();\n{line}    second();\n}}\n\n{last}fn moved(x: u32) {{\n    {e};\n}}\n"
+            )
+        };
+        let line = "    a_step_of_mains_release();\n";
+        r.commit(file, &text([main; 5], "false", line, ""), "the port");
+        r.commit(gone, "fn of_mains_release_alone() {}\n", "one more file");
+        git(&w, &["push", "-q", "origin", "main"]);
+        git(&w, &["checkout", "-q", "-b", "version"]);
+        r.commit(file, &text([own; 5], "true", "", ""), "this release's");
+        git(&w, &["rm", "-q", gone]);
+        git(&w, &["commit", "-q", "-m", "this release has none of it"]);
+        let before = git(&w, &["rev-parse", "HEAD"]);
+        git(&w, &["checkout", "-q", "main"]);
+        r.commit("ports/p/src/other.rs", "fn other() {}\n", "main goes on");
+        git(&w, &["push", "-q", "origin", "main"]);
+        git(&w, &["fetch", "-q", "origin"]);
+        let lost = |files: &[(&str, &str)]| -> Vec<(String, String)> {
+            git(&w, &["checkout", "-q", "-B", "version", &before]);
+            git(&w, &["merge", "-q", "-m", "merge main", "main"]);
+            for (name, text) in files {
+                r.commit(name, text, "merged");
+            }
+            let all = places(&w, &before, "HEAD", "origin/main").unwrap();
+            all.iter().map(|p| (p.function.clone(), p.id())).collect()
+        };
+        let of = |files: &[(&str, &str)]| -> Vec<String> {
+            lost(files).into_iter().map(|(f, _)| f).collect()
+        };
+        let with = |rules, flag, line| of(&[(file, &text(rules, flag, line, ""))]);
+        assert_eq!(of(&[]), [""; 0]);
+        let moved = format!("fn new_home(x: u32) {{\n    {own};\n}}\n\n");
+        let moved = text([own, own, own, own, "new_home(x)"], "true", "", &moved);
+        assert_eq!(of(&[(file, &moved)]), [""; 0]);
+        assert_eq!(with([own, main, own, own, own], "true", ""), ["b"]);
+        assert_eq!(with([own; 5], "false", ""), ["flag"]);
+        assert_eq!(with([own; 5], "true", line), ["line"]);
+        assert_eq!(of(&[(gone, "fn of_mains_release_alone() {}\n")]), ["-"]);
+        let both = lost(&[(file, &text([own, own, main, main, own], "true", "", ""))]);
+        let [(a, one), (b, two)] = &both[..] else {
+            panic!("{both:?}")
+        };
+        assert_eq!((a.as_str(), b.as_str()), ("twice", "twice"));
+        assert_ne!(one, two);
     }
 }
