@@ -21,6 +21,7 @@ use lean_types::lean::local_context::LocalDeclView;
 use slean_kernel::error::LocalDecl;
 use slean_leanobj::fx::{FxHashMap, FxHashSet};
 use slean_meta_arena::ctx::{FOREIGN_FVAR, ReduceCtx};
+use slean_meta_arena::{Counted, Counts};
 use slean_rt::containers::PersistentHashMapExt as _;
 use slean_term::Terms as _;
 use slean_term::{
@@ -2655,10 +2656,8 @@ impl ReduceCtx for MetaCtx<'_> {
                 let rv = rv.clone();
                 let args = args(chk);
                 let r = reduce_rec(chk, c, e, &rv, &args)?;
-                if r.is_some()
-                    && let Some(u) = chk.unfolds.as_mut()
-                {
-                    *u.entry(c).or_insert(0) += 1;
+                if r.is_some() {
+                    chk.count(Counted::Unfold, c);
                 }
                 Ok(r)
             }
@@ -2666,10 +2665,8 @@ impl ReduceCtx for MetaCtx<'_> {
                 let kind = q.kind;
                 let args = args(chk);
                 let r = reduce_quot_rec(chk, kind, &args)?;
-                if r.is_some()
-                    && let Some(u) = chk.unfolds.as_mut()
-                {
-                    *u.entry(c).or_insert(0) += 1;
+                if r.is_some() {
+                    chk.count(Counted::Unfold, c);
                 }
                 Ok(r)
             }
@@ -2813,9 +2810,7 @@ impl ReduceCtx for MetaCtx<'_> {
         // (lean4#1081: a `match` may reduce while that argument does not).
         let cname = chk.ctx.name_obj(&chk.st, c);
         let Some(pos) = structural_rec_arg_pos(&chk.ctx.env, &cname) else {
-            if let Some(u) = chk.unfolds.as_mut() {
-                *u.entry(c).or_insert(0) += 1;
-            }
+            chk.count(Counted::Unfold, c);
             return Ok(Delta::To(r));
         };
         let Some(&rec_arg) = args.get(pos) else {
@@ -2827,9 +2822,7 @@ impl ReduceCtx for MetaCtx<'_> {
             || matches!(t, T::Reducible | T::Instances | T::Implicit);
         let w = MetaCtx::with_transparency(chk, t, at_matcher, |chk| chk.whnf(rec_arg))?;
         if is_constructor_app(chk, w)? {
-            if let Some(u) = chk.unfolds.as_mut() {
-                *u.entry(c).or_insert(0) += 1;
-            }
+            chk.count(Counted::Unfold, c);
             Ok(Delta::To(r))
         } else {
             Ok(Delta::Stop)
@@ -5586,7 +5579,7 @@ struct NativeEffects {
     /// The user names of metavariables the traces name (a rewrite's telescope).
     trace_mvar_names: Vec<(lean_types::lean::expr::MVarId, Name)>,
     trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
-    diag_unfolds: Vec<(Name, u64)>,
+    diag_counts: Vec<(Counted, Name, u64)>,
     diag_instances: Vec<Name>,
     unfold_axioms: Vec<Name>,
     zeta_delta_fvars: Vec<lean_types::lean::expr::FVarId>,
@@ -5644,11 +5637,7 @@ fn flush_native_effects(
             &eff.trace_mvar_names,
         )?;
     }
-    for (n, count) in eff.diag_unfolds {
-        for _ in 0..count {
-            crate::meta::basic_state::record_unfold(m, n.clone());
-        }
-    }
+    crate::meta::basic_state::record_counts(m, eff.diag_counts);
     for n in eff.diag_instances {
         crate::meta::imports::record_instance(m, n)?;
     }
@@ -5708,40 +5697,48 @@ pub(super) fn note_unknown_constant(
     }
 }
 
-/// The unfoldings a question counts by constant, when the diagnostics are on.
-type Unfolds = Option<rustc_hash::FxHashMap<NameId, u64>>;
+/// What a question counted, with Lean's names.
+fn counts_of(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    counts: Option<Counts>,
+) -> Vec<(Counted, Name, u64)> {
+    let counts = counts.into_iter().flatten();
+    counts
+        .map(|((what, n), count)| (what, chk.ctx.name_obj(&chk.st, n), count))
+        .collect()
+}
 
-/// Starts a native question: the unfoldings it counts are its own ([`finish_native`]).
-fn begin_native(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Unfolds {
+/// Starts a native question: what it counts is its own ([`finish_native`]).
+fn begin_native(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Option<Counts> {
     let diag = chk.ctx.diag_on;
-    diag.then(|| chk.unfolds.replace(Default::default()))
+    diag.then(|| chk.counts.replace(Default::default()))
         .flatten()
 }
 
 /// Ends the native question that answered `res`: a constant Meta's environment lacks noted, the
-/// unfoldings its caller's again (`prev`), and the options read, the names taken and the effects
+/// counts its caller's again (`prev`), and the options read, the names taken and the effects
 /// left for its caller.
 fn finish_native<T>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     res: &slean_kernel::R<T>,
-    prev: Unfolds,
+    prev: Option<Counts>,
 ) {
     if let Err(e) = res {
         note_unknown_constant(chk, e);
     }
     let diag = chk.ctx.diag_on;
-    let unfolds = diag
-        .then(|| std::mem::replace(&mut chk.unfolds, prev))
+    let counts = diag
+        .then(|| std::mem::replace(&mut chk.counts, prev))
         .flatten();
     use slean_meta_arena::ArenaCtx as _;
     NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
     NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
-    stash_native_effects(chk, unfolds);
+    stash_native_effects(chk, counts);
 }
 
 fn stash_native_effects(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    unfolds_map: Unfolds,
+    counts: Option<Counts>,
 ) {
     let defeq_stop = chk.ctx.defeq_stop.take();
     let custom_unfold_err = chk
@@ -5751,7 +5748,7 @@ fn stash_native_effects(
         .and_then(|cu| cu.error.borrow_mut().take());
     let has_trace = chk.ctx.defeq_trace.as_ref().is_some_and(|v| !v.is_empty());
     let has_diag = chk.ctx.diag_on
-        && (unfolds_map.as_ref().is_some_and(|m| !m.is_empty())
+        && (counts.as_ref().is_some_and(|m| !m.is_empty())
             || !chk.ctx.diag_instances.borrow().is_empty());
     let has_axioms = !chk.ctx.unfold_axioms.borrow().is_empty();
     let zeta_delta_fvars = take_zeta_delta_fvars(chk);
@@ -5793,13 +5790,7 @@ fn stash_native_effects(
                 })
                 .collect()
         };
-        let diag_unfolds = unfolds_map
-            .map(|map| {
-                map.into_iter()
-                    .map(|(n, c)| (chk.ctx.name_obj(&chk.st, n), c))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let diag_counts = counts_of(chk, counts);
         let diag_instances = chk
             .ctx
             .diag_instances
@@ -5821,7 +5812,7 @@ fn stash_native_effects(
                 trace_mvars,
                 trace_mvar_names: Vec::new(),
                 trace_lmvars,
-                diag_unfolds,
+                diag_counts,
                 diag_instances,
                 unfold_axioms,
                 zeta_delta_fvars,
