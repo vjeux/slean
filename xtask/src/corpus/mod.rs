@@ -188,7 +188,7 @@ struct CorpusArgs {
     /// results (exit status, failing targets, every module's messages), not output bytes.
     #[arg(long)]
     out_of_the_box: bool,
-    /// Fail on what takes too long, by name (FR103): a module or a package that takes slean more than twice
+    /// Fail on what takes too long, by name (FR104): a module or a package that takes slean more than twice
     /// stock Lean's time, or a package that takes slean a quarter more instructions than ever before on this
     /// machine (kept in the work directory). For a machine that does nothing else.
     #[arg(long)]
@@ -707,7 +707,7 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
     }
 }
 
-/// spec 040 FR103: an error for what takes slean too long, by name: against stock Lean's time
+/// spec 040 FR104: an error for what takes slean too long, by name: against stock Lean's time
 /// ([`PackageResult::too_slow`]), and against the fewest instructions each package took so far, which
 /// `lowest` keeps.
 fn in_time(packages: &[PackageResult], lowest: &Path) -> Result<(), String> {

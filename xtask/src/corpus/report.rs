@@ -56,7 +56,7 @@ pub struct PackageResult {
 pub const RSS_OUTLIER: f64 = 1.25;
 
 /// How many times stock Lean's time a module, or a package, may take, and the seconds from which that counts
-/// (FR103).
+/// (FR104).
 const TIMES: f64 = 2.0;
 const TIMES_FROM: f64 = 2.0;
 
@@ -83,7 +83,7 @@ impl PackageResult {
         }
     }
 
-    /// spec 040 FR103: what slean takes more than twice stock Lean's time for, each side's best round, and
+    /// spec 040 FR104: what slean takes more than twice stock Lean's time for, each side's best round, and
     /// two seconds at least: the package, and each target both built. The worst first.
     pub fn too_slow(&self) -> Vec<String> {
         let least = |runs: &[SideRun], of: &str| {
@@ -400,7 +400,7 @@ impl Report {
         let slow = self.packages.iter().map(|p| (p.label(), p.too_slow()));
         for (label, slow) in slow.filter(|(_, slow)| !slow.is_empty()) {
             s.push_str(&format!(
-                "\nMore than twice stock Lean's time (spec 040 FR103) in {label}: {}\n",
+                "\nMore than twice stock Lean's time (spec 040 FR104) in {label}: {}\n",
                 slow.join("; ")
             ));
         }
@@ -658,7 +658,7 @@ mod tests {
         }
     }
 
-    /// spec 040 FR103: a target, or the package, that takes more than twice stock Lean's time and two
+    /// spec 040 FR104: a target, or the package, that takes more than twice stock Lean's time and two
     /// seconds at least is named, each side's best round against the other's.
     #[test]
     fn what_takes_twice_as_long_is_named() {

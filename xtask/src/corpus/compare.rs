@@ -198,7 +198,7 @@ fn seconds_of(duration: &str) -> Option<f64> {
     })
 }
 
-/// spec 040 FR103: the seconds Lake says each target took that it built (`✔ [3/12] Built Foo (1.2s)`).
+/// spec 040 FR104: the seconds Lake says each target took that it built (`✔ [3/12] Built Foo (1.2s)`).
 pub fn seconds(log: &str) -> BTreeMap<String, f64> {
     let took = |l: &str| {
         let rest = l.strip_prefix(JOB_MARKS)?.trim_start();
@@ -904,7 +904,7 @@ mod tests {
         );
     }
 
-    /// spec 040 FR103: what each target took is read as Lake prints it.
+    /// spec 040 FR104: what each target took is read as Lake prints it.
     #[test]
     fn a_logs_times_are_read() {
         let log = "ℹ [2/9] Built A.B (75s)\ninfo: A.lean:1:0: Built X (3s)\n✔ [3/9] Built A.B:c.o (250ms)\n\

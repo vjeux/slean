@@ -484,7 +484,7 @@ pub struct SideRun {
     pub exit: Exit,
     pub usage: Usage,
     pub log: NormalizedLog,
-    /// The seconds each target took that the build made, as Lake says (FR103).
+    /// The seconds each target took that the build made, as Lake says (FR104).
     #[serde(default)]
     pub seconds: BTreeMap<String, f64>,
     /// Every file the build created, restamped or deleted, with its content hash.
