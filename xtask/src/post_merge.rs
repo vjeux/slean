@@ -34,9 +34,10 @@ pub const USAGE: &str =
       against Lean's (`aot-bench --runs 1`, spec 004 FR63), failing on a program that ran at the
       last check and does not now (`--no-executables` skips it), and runs the trusted crates'
       tests, the adversarial soundness corpus and the soundness fuzzers against stock Lean (`oracle
-      soundness-corpus`, `oracle soundness-fuzz`), the kernel on stock Lean's exports of `Init`,
-      `Std` and Mathlib, and the scenarios of commands reused after an edit (`incr-check`,
-      `lsp-replay`), failing on any red one (spec 004 FR68; `--no-soundness`
+      soundness-corpus`, `oracle soundness-fuzz`), the ownership checker on the IR slean lowers
+      (`oracle ir-ownership`, spec 048 FR3), the kernel on stock Lean's exports of `Init`, `Std` and
+      Mathlib, and the scenarios of commands reused after an edit (`incr-check`, `lsp-replay`),
+      failing on any red one (spec 004 FR68; `--no-soundness`
       skips them). Exits 1 on new
       failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
@@ -690,8 +691,9 @@ fn reuse_check(root: &Path) -> Result<String, String> {
 
 /// spec 004 FR68 (correctness first, spec 006 FR16): the cycle's soundness checks, with its toolchain:
 /// the trusted crates' tests, the adversarial soundness corpus, the differential soundness fuzzers
-/// against stock Lean, the kernel on stock Lean's exports of `Init`, `Std` and Mathlib, and the
-/// commands reused after an edit ([`reuse_runs`]); its line, failing on any red part.
+/// against stock Lean, the ownership checker on the IR slean lowers (spec 048 FR3), the kernel on
+/// stock Lean's exports of `Init`, `Std` and Mathlib, and the commands reused after an edit
+/// ([`reuse_runs`]); its line, failing on any red part.
 fn soundness_check(root: &Path, head: &str) -> Result<String, String> {
     let t = std::time::Instant::now();
     let oracle = |corpus: &str| match xtask(root, &["oracle", corpus]) {
@@ -706,6 +708,7 @@ fn soundness_check(root: &Path, head: &str) -> Result<String, String> {
         ("the trusted crates' tests", tests),
         ("soundness-corpus", oracle("soundness-corpus")),
         ("soundness-fuzz", oracle("soundness-fuzz")),
+        ("ir-ownership", oracle("ir-ownership")),
         ("stock Lean's exports", crate::tcb::exports(root, true)),
         ("the commands an edit reuses", reuse_check(root)),
     ];

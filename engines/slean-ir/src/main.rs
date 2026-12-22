@@ -413,6 +413,59 @@ fn aot(args: &[String]) -> Result<u32, String> {
     Ok(0)
 }
 
+/// `slean-ir lower exe|lib|jit ROOT`: compiles every module of the toolchain's library whose name
+/// starts with ROOT, on one path, and keeps nothing: what `SLEAN_LOG=ir-dump` writes meanwhile is the
+/// IR that path lowers (spec 048 FR1).
+fn lower(args: &[String]) -> Result<(), String> {
+    let [path, root] = args else {
+        return Err("usage: slean-ir lower exe|lib|jit ROOT_MODULE".into());
+    };
+    let dir = abi::toolchain_dir()?;
+    abi::load_toolchain(&dir)?;
+    // SAFETY: initialization of the loaded runtime.
+    unsafe { abi::lean_initialize_runtime_module() };
+    let name = slean_ir::name::Name::from_dotted(root);
+    let env = Arc::new(FileEnv::open_modules(
+        std::slice::from_ref(&name),
+        &[dir.join("lib").join("lean")],
+    )?);
+    let mods: Vec<_> = (env.module_infos()?.into_iter())
+        .filter(|m| name.is_prefix_of(&m.name))
+        .map(Arc::new)
+        .collect();
+    if path == "jit" {
+        let mut n = 0;
+        for m in &mods {
+            for batch in m.decls.chunks(40) {
+                let mut jit = slean_ir::jit::Jit::new(env.clone(), env.clone())?;
+                n += jit.compile_addresses_unregistered(batch)?.len();
+            }
+        }
+        println!("lowered {} modules, {n} functions", mods.len());
+        return Ok(());
+    }
+    let compile = match path.as_str() {
+        "exe" => slean_ir::jit::aot::compile_executable_module,
+        "lib" => slean_ir::jit::aot::compile_module,
+        _ => return Err(format!("unknown path {path}")),
+    };
+    let tmp = std::env::temp_dir().join(format!("slean-ir-lower-{}", std::process::id()));
+    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    let results = slean_base::concurrency::par_map(mods.len(), |i| {
+        let r = compile(env.clone(), mods[i].clone(), &tmp.join(format!("{i}.o")));
+        r.map(|s| s.functions)
+            .map_err(|e| format!("{}: {e}", mods[i].name))
+    });
+    let _ = std::fs::remove_dir_all(&tmp);
+    let done: usize = results.iter().flatten().sum();
+    let failed: Vec<String> = results.into_iter().filter_map(Result::err).collect();
+    if !failed.is_empty() {
+        return Err(failed.join("\n"));
+    }
+    println!("lowered {} modules, {} functions", mods.len(), done);
+    Ok(())
+}
+
 fn main() -> ExitCode {
     // Keep the symbols object code calls (exported by build.rs) in the binary.
     std::hint::black_box(slean_ir::interp::slean_ir_throw as *const ());
@@ -428,9 +481,10 @@ fn main() -> ExitCode {
         Some("run") => run(&args[1..]),
         Some("aot") => aot(&args[1..]),
         Some("shim") => shim(&args[1..]),
+        Some("lower") => lower(&args[1..]).map(|()| 0),
         Some("custom-externs") => custom_externs(&args[1..]).map(|()| 0),
         _ => Err(
-            "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] [--jit] FILE [ARGS...] | aot ... | custom-externs FILE..."
+            "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] [--jit] FILE [ARGS...] | aot ... | lower exe|lib|jit ROOT_MODULE | custom-externs FILE..."
                 .to_string(),
         ),
     };

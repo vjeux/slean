@@ -1810,6 +1810,7 @@ pub(super) fn define_with(
             versioned: 0,
             virt: Default::default(),
             multi: FxMap::default(),
+            jumps: Vec::new(),
             gvs: FxMap::default(),
             frefs: FxMap::default(),
         };
@@ -2066,6 +2067,7 @@ fn init_fn(
             versioned: 0,
             virt: Default::default(),
             multi: FxMap::default(),
+            jumps: Vec::new(),
             gvs: FxMap::default(),
             frefs: FxMap::default(),
         };
@@ -2251,6 +2253,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             versioned: 0,
             virt: Default::default(),
             multi: FxMap::default(),
+            jumps: Vec::new(),
             gvs: FxMap::default(),
             frefs: FxMap::default(),
         };
@@ -2327,6 +2330,7 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             versioned: 0,
             virt: Default::default(),
             multi: FxMap::default(),
+            jumps: Vec::new(),
             gvs: FxMap::default(),
             frefs: FxMap::default(),
         };

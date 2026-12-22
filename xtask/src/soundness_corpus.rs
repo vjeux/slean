@@ -423,6 +423,17 @@ fn resolve_pair(
     Ok((slean, stock, ver))
 }
 
+/// `oracle ir-ownership` ([`crate::ir_ownership`]) with the reference toolchain, given or elan's, which
+/// must be this branch's release of Lean.
+pub fn run_ir_ownership(stock: Option<&Path>, allow_other: bool) -> Result<(), String> {
+    let logs = std::env::temp_dir().join("slean-soundness-ref-logs");
+    let dir = slean_oracle::toolchain::Reference::locate(stock, allow_other, &logs)?.dir;
+    let dir = dir
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", dir.display()))?;
+    crate::ir_ownership::run(&dir)
+}
+
 fn matches_filters(name: &str, filters: &[String]) -> bool {
     filters.is_empty() || filters.iter().any(|f| name.contains(f.as_str()))
 }
