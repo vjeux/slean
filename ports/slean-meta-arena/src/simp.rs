@@ -511,7 +511,7 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// The trace message `ev`, of a class [`Simp::traces`] turns on.
     fn simp_trace(chk: &mut Checker<'_, Self>, ev: SimpTrace);
 
-    /// The binder name `n` of the telescope metavariable `m`, for the messages that print it.
+    /// `mkFreshExprMVar`'s user name `n` for `m` (its binder's), for the messages that print it.
     fn simp_trace_mvar_name(chk: &mut Checker<'_, Self>, m: ExprId, n: NameId);
 
     /// The Lean exception code of Lean's threw ([`crate::throw_lean`]) caught by a `try … catch`
@@ -1014,7 +1014,7 @@ fn mk_app_m<C: SimpHost>(chk: &mut Checker<'_, C>, c: &'static str, xs: &[ExprId
         let (mut i, mut j) = (0, 0);
         while i < xs.len() {
             match chk.st.expr_view(ty) {
-                ExprView::Pi(_, d, b, bi) => {
+                ExprView::Pi(n, d, b, bi) => {
                     let d = chk.instantiate_rev(d, &args[j..]);
                     match bi {
                         slean_term::BinderInfo::Default => {
@@ -1044,6 +1044,7 @@ fn mk_app_m<C: SimpHost>(chk: &mut Checker<'_, C>, c: &'static str, xs: &[ExprId
                                 scope,
                                 0,
                             );
+                            C::simp_trace_mvar_name(chk, m, n);
                             args.push(m);
                         }
                     }
@@ -2426,8 +2427,7 @@ fn try_simp_congr_theorem<C: SimpHost>(
         let thm_ty = crate::infer::infer_type(chk, thm)?;
         // `thmType.hasBinderNameHint`: each hypothesis's type is resolved before it is processed.
         let hint = has_binder_name_hint(chk, thm_ty);
-        let traced = s.traces.congr || s.traces.discharge;
-        let (xs, bis, ty) = forall_meta_telescope_reducing(chk, thm_ty, traced)?;
+        let (xs, bis, ty) = forall_meta_telescope_reducing(chk, thm_ty)?;
         if c.hypotheses_pos.iter().any(|&p| p as usize >= xs.len()) {
             return Ok(None);
         }
@@ -3919,11 +3919,10 @@ fn rewrite_no_index<C: SimpHost>(
         if rfl_only && !(thm.rfl || (use_backward && thm.backward_rfl)) {
             continue;
         }
-        let named = s.traces.rewrite || s.traces.unify || s.traces.discharge;
         let r = crate::with_new_mctx_depth(chk, |chk| {
             let val = thm_value(chk, &thm)?;
             let ty = crate::infer::infer_type(chk, val)?;
-            let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty, named)?;
+            let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty)?;
             let ty = inst(chk, ty);
             let ty = chk.whnf(ty)?;
             let Some((_, lhs, _)) = eq_q(chk, ty) else {
@@ -4008,7 +4007,6 @@ fn thm_value<C: SimpHost>(chk: &mut Checker<'_, C>, thm: &SimpThm) -> R<ExprId> 
 fn forall_meta_telescope_reducing<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
-    named: bool,
 ) -> R<(Vec<ExprId>, Vec<slean_term::BinderInfo>, ExprId)> {
     let mut xs = Vec::new();
     let mut bis = Vec::new();
@@ -4028,10 +4026,7 @@ fn forall_meta_telescope_reducing<C: SimpHost>(
                 .ctx
                 .mctx_mut()
                 .mk_fresh_expr_mvar_in(&mut chk.st, d, kind, scope, 0);
-            // `mkFreshExprMVar d k n`: a traced message names it by its binder.
-            if named {
-                C::simp_trace_mvar_name(chk, m, n);
-            }
+            C::simp_trace_mvar_name(chk, m, n);
             xs.push(m);
             bis.push(bi);
             t = b;
@@ -4058,8 +4053,7 @@ fn try_theorem_with_extra_args<C: SimpHost>(
 ) -> R<Option<Res>> {
     // `withNewMCtxDepth` (`incDepth`: universe metavariables of the outer depths read-only too).
     crate::with_new_mctx_depth(chk, |chk| {
-        let named = s.traces.rewrite || s.traces.unify || s.traces.discharge;
-        let t = instantiate_theorem(chk, thm, named)?;
+        let t = instantiate_theorem(chk, thm)?;
         try_theorem_core(chk, s, t.lhs, &t.xs, &t.bis, t.val, t.ty, e, thm, num_extra)
     })
 }
@@ -4074,8 +4068,7 @@ pub fn try_theorem<C: SimpHost>(
     thm: &SimpThm,
 ) -> R<Option<Res>> {
     crate::with_new_mctx_depth(chk, |chk| {
-        let named = s.traces.rewrite || s.traces.unify || s.traces.discharge;
-        let t = instantiate_theorem(chk, thm, named)?;
+        let t = instantiate_theorem(chk, thm)?;
         if let Some(r) = try_theorem_core(chk, s, t.lhs, &t.xs, &t.bis, t.val, t.ty, e, thm, 0)? {
             return Ok(Some(r));
         }
@@ -4110,16 +4103,11 @@ struct ThmInst {
     lhs: ExprId,
 }
 
-/// [`ThmInst`] of `thm`, at the current (new) depth; under `named`, its metavariables named by
-/// their binders for the trace messages.
-fn instantiate_theorem<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    thm: &SimpThm,
-    named: bool,
-) -> R<ThmInst> {
+/// [`ThmInst`] of `thm`, at the current (new) depth.
+fn instantiate_theorem<C: SimpHost>(chk: &mut Checker<'_, C>, thm: &SimpThm) -> R<ThmInst> {
     let val = thm_value(chk, thm)?;
     let ty = crate::infer::infer_type(chk, val)?;
-    let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty, named)?;
+    let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty)?;
     let ty = inst(chk, ty);
     let ty = chk.whnf(ty)?;
     let Some((_, lhs, _)) = eq_q(chk, ty) else {

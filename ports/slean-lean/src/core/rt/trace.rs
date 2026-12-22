@@ -88,6 +88,11 @@ fn modify_traces(
     });
 }
 
+/// `modifyTraces (· ++ more)`.
+pub fn append_traces(c: &mut CoreM<'_>, more: &PersistentArray<TraceElem>) {
+    modify_traces(c, |t| lean::persistent_array_append(t, more));
+}
+
 fn traces(c: &CoreM<'_>) -> PersistentArray<TraceElem> {
     c.with_state(|s| s.trace_state().traces().clone())
 }

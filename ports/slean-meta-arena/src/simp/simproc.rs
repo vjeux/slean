@@ -1177,7 +1177,7 @@ fn mk_decide_q<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<Option<Exp
             return Ok(None);
         }
         // `[h : Decidable p]`: `mkFreshExprMVar d .synthetic`
-        let ExprView::Pi(_, d2, _, _) = chk.st.expr_view(b) else {
+        let ExprView::Pi(n, d2, _, _) = chk.st.expr_view(b) else {
             return decline("mkDecide: Decidable.decide's type");
         };
         let d2 = chk.instantiate_rev(d2, &[p]);
@@ -1189,6 +1189,7 @@ fn mk_decide_q<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<Option<Exp
             scope,
             0,
         );
+        C::simp_trace_mvar_name(chk, m, n);
         let Some(v) = C::simp_synth_instance(chk, d2)? else {
             return Ok(None);
         };

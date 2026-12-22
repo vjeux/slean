@@ -803,14 +803,7 @@ impl SynthHost for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ev: slean_meta_arena::synth::SynthTraceEvent,
     ) -> usize {
-        let v = if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
-            dt
-        } else {
-            &mut state(chk).trace
-        };
-        let idx = v.len();
-        v.push(slean_meta_arena::trace::ArenaTraceEvent::Synth(ev));
-        idx
+        super::push_trace(chk, slean_meta_arena::trace::ArenaTraceEvent::Synth(ev))
     }
 
     fn trace_patch(
@@ -818,12 +811,8 @@ impl SynthHost for MetaCtx<'_> {
         idx: usize,
         f: impl FnOnce(&mut slean_meta_arena::synth::SynthTraceEvent),
     ) {
-        let v = if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
-            dt
-        } else {
-            &mut state(chk).trace
-        };
-        if let Some(slean_meta_arena::trace::ArenaTraceEvent::Synth(ev)) = v.get_mut(idx) {
+        let ev = super::trace_events(chk).and_then(|v| v.get_mut(idx));
+        if let Some(slean_meta_arena::trace::ArenaTraceEvent::Synth(ev)) = ev {
             f(ev);
         }
     }
@@ -1030,7 +1019,7 @@ pub(crate) fn native_main(
     let mut axiom_names: Vec<Name> = Vec::new();
     let mut trace_out: Vec<EncodedArenaTrace> = Vec::new();
     let mut trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)> = Vec::new();
-    let mut trace_lmvars: Vec<lean_types::lean::level::LevelMVarId> = Vec::new();
+    let mut trace_lmvars: Vec<(lean_types::lean::level::LevelMVarId, u64)> = Vec::new();
     let mut reads = 0u8;
     // What the native answer leaves in Meta's resolution cache, and the options its entries read.
     let mut lean_out: Option<Box<LeanTiers>> = None;
@@ -1241,20 +1230,9 @@ pub(crate) fn native_main(
                 }
             }
             if !trace_evs.is_empty() {
-                trace_out = encode_arena_trace(chk, &trace_evs);
+                trace_out = encode_arena_trace(chk, &trace_evs, &mut FxHashMap::default());
                 trace_mvars = encode_trace_mvars(chk);
-                trace_lmvars = chk
-                    .ctx
-                    .arena
-                    .all_lmvars()
-                    .iter()
-                    .filter_map(|d| match chk.st.level_view(d.level) {
-                        TLevelView::MVar(n) => Some(lean_types::lean::level::LevelMVarId::mk(
-                            chk.ctx.name_obj(&chk.st, n),
-                        )),
-                        _ => None,
-                    })
-                    .collect();
+                trace_lmvars = encode_trace_lmvars(chk);
             }
             if ran {
                 *session = Some(GlueSession::take(chk));
@@ -3102,234 +3080,183 @@ fn transparency_str(t: slean_meta_arena::Transparency) -> &'static str {
 pub(super) fn encode_arena_trace(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     evs: &[slean_meta_arena::trace::ArenaTraceEvent],
+    memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Vec<EncodedArenaTrace> {
+    use EncodedArenaTrace as T;
     use slean_meta_arena::level::LevelTraceEvent as L;
     use slean_meta_arena::synth::SynthTraceEvent as E;
     use slean_meta_arena::trace::{ArenaTraceEvent as A, DefEqTraceEvent as D};
-    let mut memo = FxHashMap::default();
-    evs.iter()
-        .map(|ev| match ev {
-            A::Synth(ev) => match ev {
-                E::Instances(vs) => EncodedArenaTrace::Instances(
-                    vs.iter()
-                        .map(|&e| encode_trace_expr(chk, e, &mut memo))
-                        .collect(),
-                ),
-                E::SubgoalEnter { key, has_instances } => EncodedArenaTrace::SubgoalEnter {
-                    key: encode_trace_expr(chk, *key, &mut memo),
-                    has_instances: *has_instances,
-                },
-                E::SubgoalExit => EncodedArenaTrace::SubgoalExit,
-                E::ApplyEnter { inst, ty } => EncodedArenaTrace::ApplyEnter {
-                    inst: encode_trace_expr(chk, *inst, &mut memo),
-                    ty: encode_trace_expr(chk, *ty, &mut memo),
-                },
-                E::ApplyExit { outcome } => EncodedArenaTrace::ApplyExit { outcome: *outcome },
-                E::TryResolveEnter {
-                    binders,
-                    mvar_ty,
-                    inst_ty,
-                } => EncodedArenaTrace::TryResolveEnter {
-                    binders: binders
-                        .iter()
-                        .map(|&(id, n, ty)| {
-                            (
-                                id,
-                                chk.ctx.name_obj(&chk.st, n),
-                                encode_trace_expr(chk, ty, &mut memo),
-                            )
-                        })
-                        .collect(),
-                    mvar_ty: encode_trace_expr(chk, *mvar_ty, &mut memo),
-                    inst_ty: encode_trace_expr(chk, *inst_ty, &mut memo),
-                },
-                E::TryResolveExit { outcome } => {
-                    EncodedArenaTrace::TryResolveExit { outcome: *outcome }
-                }
-                E::SkipMVarAnswer(e) => {
-                    EncodedArenaTrace::SkipMVarAnswer(encode_trace_expr(chk, *e, &mut memo))
-                }
-                E::AnswerTooBig { ty, size, max } => EncodedArenaTrace::AnswerTooBig {
-                    ty: encode_trace_expr(chk, *ty, &mut memo),
-                    size: *size,
-                    max: *max,
-                },
-                E::AnswerEnter { ty } => EncodedArenaTrace::AnswerEnter {
-                    ty: encode_trace_expr(chk, *ty, &mut memo),
-                },
-                E::AnswerExit => EncodedArenaTrace::AnswerExit,
-                E::NewAnswer { size, val } => EncodedArenaTrace::NewAnswer {
-                    size: *size,
-                    val: encode_trace_expr(chk, *val, &mut memo),
-                },
-                E::UnusedArgs {
-                    ty,
-                    reduced,
-                    transformer,
-                } => EncodedArenaTrace::UnusedArgs {
-                    ty: encode_trace_expr(chk, *ty, &mut memo),
-                    reduced: encode_trace_expr(chk, *reduced, &mut memo),
-                    transformer: encode_trace_expr(chk, *transformer, &mut memo),
-                },
-                E::ResumeEnter {
-                    answer_ty,
-                    subgoal_ty,
-                    goal_ty,
-                } => EncodedArenaTrace::ResumeEnter {
-                    answer_ty: encode_trace_expr(chk, *answer_ty, &mut memo),
-                    subgoal_ty: encode_trace_expr(chk, *subgoal_ty, &mut memo),
-                    goal_ty: encode_trace_expr(chk, *goal_ty, &mut memo),
-                },
-                E::ResumeSize { size } => EncodedArenaTrace::ResumeSize { size: *size },
-                E::NestedEnter { ty } => EncodedArenaTrace::NestedEnter {
-                    ty: encode_trace_expr(chk, *ty, &mut memo),
-                },
-                E::NestedResult { val, cached } => EncodedArenaTrace::NestedResult {
-                    val: val.map(|v| encode_trace_expr(chk, v, &mut memo)),
-                    cached: *cached,
-                },
-                E::NestedExit { outcome } => EncodedArenaTrace::NestedExit { outcome: *outcome },
-                E::ResumeExit => EncodedArenaTrace::ResumeExit,
+    let mut e = |x: &ExprId| encode_trace_expr(chk, *x, memo);
+    let l = |x: &LevelId| encode_level(chk, *x);
+    let name = |n: &NameId| chk.ctx.name_obj(&chk.st, *n);
+    let vars = |e: &mut dyn FnMut(&ExprId) -> Expr, xs: &[(u32, NameId, ExprId)]| {
+        xs.iter().map(|(i, n, ty)| (*i, name(n), e(ty))).collect()
+    };
+    let encode = |ev: &A| match ev {
+        A::Synth(ev) => match ev {
+            E::Instances(vs) => T::Instances(vs.iter().map(&mut e).collect()),
+            E::SubgoalEnter { key, has_instances } => T::SubgoalEnter {
+                key: e(key),
+                has_instances: *has_instances,
             },
-            A::DefEq(ev) => match ev {
-                D::Enter { t, s, transparency } => EncodedArenaTrace::DefEqEnter {
-                    t: encode_trace_expr(chk, *t, &mut memo),
-                    s: encode_trace_expr(chk, *s, &mut memo),
-                    transparency: *transparency,
-                },
-                D::Exit { outcome } => EncodedArenaTrace::DefEqExit { outcome: *outcome },
-                D::OnFailureEnter { t, s } => EncodedArenaTrace::OnFailureEnter {
-                    t: encode_trace_expr(chk, *t, &mut memo),
-                    s: encode_trace_expr(chk, *s, &mut memo),
-                },
-                D::OnFailureExit { outcome } => {
-                    EncodedArenaTrace::OnFailureExit { outcome: *outcome }
-                }
-                D::DeltaEnter { t, s } => EncodedArenaTrace::DeltaEnter {
-                    t: encode_trace_expr(chk, *t, &mut memo),
-                    s: encode_trace_expr(chk, *s, &mut memo),
-                },
-                D::DeltaExit { outcome } => EncodedArenaTrace::DeltaExit { outcome: *outcome },
-                D::DeltaUnfold { kind, name } => EncodedArenaTrace::DeltaUnfold {
-                    kind: *kind,
-                    name: chk.ctx.name_obj(&chk.st, *name),
-                },
-                D::AssignEnter { lhs, rhs } => EncodedArenaTrace::AssignEnter {
-                    lhs: encode_trace_expr(chk, *lhs, &mut memo),
-                    rhs: encode_trace_expr(chk, *rhs, &mut memo),
-                },
-                D::AssignExit { outcome } => EncodedArenaTrace::AssignExit { outcome: *outcome },
-                D::BeforeMkLambda { mvar, args, val } => EncodedArenaTrace::BeforeMkLambda {
-                    mvar: encode_trace_expr(chk, *mvar, &mut memo),
-                    args: args
-                        .iter()
-                        .map(|&a| encode_trace_expr(chk, a, &mut memo))
-                        .collect(),
-                    val: encode_trace_expr(chk, *val, &mut memo),
-                },
-                D::AssignTypeError { mvar, val } => EncodedArenaTrace::AssignTypeError {
-                    mvar: encode_trace_expr(chk, *mvar, &mut memo),
-                    val: encode_trace_expr(chk, *val, &mut memo),
-                },
-                D::CheckTypesEnter {
-                    mvar,
-                    mvar_ty,
-                    val,
-                    val_ty,
-                } => EncodedArenaTrace::CheckTypesEnter {
-                    mvar: encode_trace_expr(chk, *mvar, &mut memo),
-                    mvar_ty: encode_trace_expr(chk, *mvar_ty, &mut memo),
-                    val: encode_trace_expr(chk, *val, &mut memo),
-                    val_ty: encode_trace_expr(chk, *val_ty, &mut memo),
-                },
-                D::CheckTypesExit { outcome } => {
-                    EncodedArenaTrace::CheckTypesExit { outcome: *outcome }
-                }
-                D::TransparencyBump { from } => EncodedArenaTrace::TransparencyBump { from: *from },
-                D::MVarPair {
-                    t,
-                    t_assign,
-                    s,
-                    s_assign,
-                } => EncodedArenaTrace::MVarPair {
-                    t: encode_trace_expr(chk, *t, &mut memo),
-                    t_assign: *t_assign,
-                    s: encode_trace_expr(chk, *s, &mut memo),
-                    s_assign: *s_assign,
-                },
-                D::Stuck { t, s } => EncodedArenaTrace::DefEqStuck {
-                    t: encode_trace_expr(chk, *t, &mut memo),
-                    s: encode_trace_expr(chk, *s, &mut memo),
-                },
-                D::StuckMVar { mvar, ty } => EncodedArenaTrace::StuckMVar {
-                    mvar: encode_trace_expr(chk, *mvar, &mut memo),
-                    ty: encode_trace_expr(chk, *ty, &mut memo),
-                },
-                D::FoApprox { mvar, args, val } => EncodedArenaTrace::FoApprox {
-                    mvar: encode_trace_expr(chk, *mvar, &mut memo),
-                    args: args
-                        .iter()
-                        .map(|&a| encode_trace_expr(chk, a, &mut memo))
-                        .collect(),
-                    val: encode_trace_expr(chk, *val, &mut memo),
-                },
-                D::ConstApprox { mvar, args, val } => EncodedArenaTrace::ConstApprox {
-                    mvar: encode_trace_expr(chk, *mvar, &mut memo),
-                    args: args
-                        .iter()
-                        .map(|&a| encode_trace_expr(chk, a, &mut memo))
-                        .collect(),
-                    val: encode_trace_expr(chk, *val, &mut memo),
-                },
-                D::HintQuery { t, s } => EncodedArenaTrace::HintQuery {
-                    t: encode_trace_expr(chk, *t, &mut memo),
-                    s: encode_trace_expr(chk, *s, &mut memo),
-                },
-                D::HintCandEnter { name, t, s } => EncodedArenaTrace::HintCandEnter {
-                    name: chk.ctx.name_obj(&chk.st, *name),
-                    t: encode_trace_expr(chk, *t, &mut memo),
-                    s: encode_trace_expr(chk, *s, &mut memo),
-                },
-                D::HintSucceeded { name } => EncodedArenaTrace::HintSucceeded {
-                    name: chk.ctx.name_obj(&chk.st, *name),
-                },
-                D::HintCandExit { ok, t, s } => EncodedArenaTrace::HintCandExit {
-                    ok: *ok,
-                    t: encode_trace_expr(chk, *t, &mut memo),
-                    s: encode_trace_expr(chk, *s, &mut memo),
-                },
-                D::BindingEnter { binders } => EncodedArenaTrace::BindingEnter {
-                    binders: binders
-                        .iter()
-                        .map(|&(id, n, ty)| {
-                            (
-                                id,
-                                chk.ctx.name_obj(&chk.st, n),
-                                encode_trace_expr(chk, ty, &mut memo),
-                            )
-                        })
-                        .collect(),
-                },
-                D::BindingExit => EncodedArenaTrace::BindingExit,
+            E::SubgoalExit => T::SubgoalExit,
+            E::ApplyEnter { inst, ty } => T::ApplyEnter {
+                inst: e(inst),
+                ty: e(ty),
             },
-            A::Level(ev) => match ev {
-                L::Enter { lhs, rhs } => EncodedArenaTrace::LevelEnter {
-                    lhs: encode_level(chk, *lhs),
-                    rhs: encode_level(chk, *rhs),
-                },
-                L::Exit { ok } => EncodedArenaTrace::LevelExit { ok: *ok },
-                L::Step { prefix, lhs, rhs } => EncodedArenaTrace::LevelStep {
-                    prefix,
-                    lhs: encode_level(chk, *lhs),
-                    rhs: encode_level(chk, *rhs),
-                },
-                L::Stuck { lhs, rhs } => EncodedArenaTrace::LevelStuck {
-                    lhs: encode_level(chk, *lhs),
-                    rhs: encode_level(chk, *rhs),
-                },
+            E::ApplyExit { outcome } => T::ApplyExit { outcome: *outcome },
+            E::TryResolveEnter {
+                binders,
+                mvar_ty,
+                inst_ty,
+            } => T::TryResolveEnter {
+                binders: vars(&mut e, binders),
+                mvar_ty: e(mvar_ty),
+                inst_ty: e(inst_ty),
             },
-        })
-        .collect()
+            E::TryResolveExit { outcome } => T::TryResolveExit { outcome: *outcome },
+            E::SkipMVarAnswer(x) => T::SkipMVarAnswer(e(x)),
+            E::AnswerTooBig { ty, size, max } => T::AnswerTooBig {
+                ty: e(ty),
+                size: *size,
+                max: *max,
+            },
+            E::AnswerEnter { ty } => T::AnswerEnter { ty: e(ty) },
+            E::AnswerExit => T::AnswerExit,
+            E::NewAnswer { size, val } => T::NewAnswer {
+                size: *size,
+                val: e(val),
+            },
+            E::UnusedArgs {
+                ty,
+                reduced,
+                transformer,
+            } => T::UnusedArgs {
+                ty: e(ty),
+                reduced: e(reduced),
+                transformer: e(transformer),
+            },
+            E::ResumeEnter {
+                answer_ty,
+                subgoal_ty,
+                goal_ty,
+            } => T::ResumeEnter {
+                answer_ty: e(answer_ty),
+                subgoal_ty: e(subgoal_ty),
+                goal_ty: e(goal_ty),
+            },
+            E::ResumeSize { size } => T::ResumeSize { size: *size },
+            E::NestedEnter { ty } => T::NestedEnter { ty: e(ty) },
+            E::NestedResult { val, cached } => T::NestedResult {
+                val: val.as_ref().map(&mut e),
+                cached: *cached,
+            },
+            E::NestedExit { outcome } => T::NestedExit { outcome: *outcome },
+            E::ResumeExit => T::ResumeExit,
+        },
+        A::DefEq(ev) => match ev {
+            D::Enter { t, s, transparency } => T::DefEqEnter {
+                t: e(t),
+                s: e(s),
+                transparency: *transparency,
+            },
+            D::Exit { outcome } => T::DefEqExit { outcome: *outcome },
+            D::OnFailureEnter { t, s } => T::OnFailureEnter { t: e(t), s: e(s) },
+            D::OnFailureExit { outcome } => T::OnFailureExit { outcome: *outcome },
+            D::DeltaEnter { t, s } => T::DeltaEnter { t: e(t), s: e(s) },
+            D::DeltaExit { outcome } => T::DeltaExit { outcome: *outcome },
+            D::DeltaUnfold { kind, name: n } => T::DeltaUnfold {
+                kind: *kind,
+                name: name(n),
+            },
+            D::AssignEnter { lhs, rhs } => T::AssignEnter {
+                lhs: e(lhs),
+                rhs: e(rhs),
+            },
+            D::AssignExit { outcome } => T::AssignExit { outcome: *outcome },
+            D::BeforeMkLambda { mvar, args, val } => T::BeforeMkLambda {
+                mvar: e(mvar),
+                args: args.iter().map(&mut e).collect(),
+                val: e(val),
+            },
+            D::AssignTypeError { mvar, val } => T::AssignTypeError {
+                mvar: e(mvar),
+                val: e(val),
+            },
+            D::CheckTypesEnter {
+                mvar,
+                mvar_ty,
+                val,
+                val_ty,
+            } => T::CheckTypesEnter {
+                mvar: e(mvar),
+                mvar_ty: e(mvar_ty),
+                val: e(val),
+                val_ty: e(val_ty),
+            },
+            D::CheckTypesExit { outcome } => T::CheckTypesExit { outcome: *outcome },
+            D::TransparencyBump { from } => T::TransparencyBump { from: *from },
+            D::MVarPair {
+                t,
+                t_assign,
+                s,
+                s_assign,
+            } => T::MVarPair {
+                t: e(t),
+                t_assign: *t_assign,
+                s: e(s),
+                s_assign: *s_assign,
+            },
+            D::Stuck { t, s } => T::DefEqStuck { t: e(t), s: e(s) },
+            D::StuckMVar { mvar, ty } => T::StuckMVar {
+                mvar: e(mvar),
+                ty: e(ty),
+            },
+            D::FoApprox { mvar, args, val } => T::FoApprox {
+                mvar: e(mvar),
+                args: args.iter().map(&mut e).collect(),
+                val: e(val),
+            },
+            D::ConstApprox { mvar, args, val } => T::ConstApprox {
+                mvar: e(mvar),
+                args: args.iter().map(&mut e).collect(),
+                val: e(val),
+            },
+            D::HintQuery { t, s } => T::HintQuery { t: e(t), s: e(s) },
+            D::HintCandEnter { name: n, t, s } => T::HintCandEnter {
+                name: name(n),
+                t: e(t),
+                s: e(s),
+            },
+            D::HintSucceeded { name: n } => T::HintSucceeded { name: name(n) },
+            D::HintCandExit { ok, t, s } => T::HintCandExit {
+                ok: *ok,
+                t: e(t),
+                s: e(s),
+            },
+            D::BindingEnter { binders } => T::BindingEnter {
+                binders: vars(&mut e, binders),
+            },
+            D::BindingExit => T::BindingExit,
+        },
+        A::Level(ev) => match ev {
+            L::Enter { lhs, rhs } => T::LevelEnter {
+                lhs: l(lhs),
+                rhs: l(rhs),
+            },
+            L::Exit { ok } => T::LevelExit { ok: *ok },
+            L::Step { prefix, lhs, rhs } => T::LevelStep {
+                prefix,
+                lhs: l(lhs),
+                rhs: l(rhs),
+            },
+            L::Stuck { lhs, rhs } => T::LevelStuck {
+                lhs: l(lhs),
+                rhs: l(rhs),
+            },
+        },
+    };
+    evs.iter().map(encode).collect()
 }
 
 fn msg_exprs_list(es: &[Expr]) -> lean_types::lean::message::MessageData {
@@ -3366,11 +3293,28 @@ pub(super) fn encode_trace_mvars(
         .collect()
 }
 
+/// Every universe metavariable created during a traced arena call, each with its place among those
+/// Meta's context held then, after the question's (`?u.<n>`).
+pub(super) fn encode_trace_lmvars(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+) -> Vec<(lean_types::lean::level::LevelMVarId, u64)> {
+    let places = chk.ctx.arena.created_level_places().iter();
+    places
+        .filter_map(|&(l, place)| match chk.st.level_view(l) {
+            TLevelView::MVar(n) => Some((
+                lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n)),
+                place,
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
 pub(super) fn replay_arena_trace_with_mvars(
     m: &mut MetaM<'_>,
     evs: &[EncodedArenaTrace],
     trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
-    trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
+    trace_lmvars: Vec<(lean_types::lean::level::LevelMVarId, u64)>,
     user_names: &[(lean_types::lean::expr::MVarId, Name)],
 ) -> crate::meta::imports::MetaResult<()> {
     if evs.is_empty() {
@@ -3386,7 +3330,7 @@ pub(super) fn replay_arena_trace_with_mvars(
 pub(super) fn trace_mctx(
     m: &mut MetaM<'_>,
     trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
-    trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
+    trace_lmvars: Vec<(lean_types::lean::level::LevelMVarId, u64)>,
     user_names: &[(lean_types::lean::expr::MVarId, Name)],
 ) -> lean_types::lean::metavar_context::MetavarContext {
     let mut trace_mctx = m.mctx();
@@ -3415,11 +3359,13 @@ pub(super) fn trace_mctx(
             );
         }
     }
-    for id in trace_lmvars {
-        use crate::data::vocab::metavar_context::{add_level_mvar_decl, find_level_index_q};
-        if find_level_index_q(&trace_mctx, &id).get().is_none() {
-            trace_mctx = add_level_mvar_decl(trace_mctx, id);
-        }
+    let before = trace_mctx.lmvar_counter().clone();
+    for (id, place) in trace_lmvars {
+        let index = before.add(&lean_obj::Nat::from_u64(place));
+        trace_mctx = crate::data::vocab::metavar_context::add_level_mvar_decl(
+            trace_mctx.with_lmvar_counter(index),
+            id,
+        );
     }
     trace_mctx
 }

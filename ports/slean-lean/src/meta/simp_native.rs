@@ -132,9 +132,9 @@ pub(crate) struct SimpSeed {
     used: Vec<OriginRef>,
     /// Under `diagnostics`, what the call recorded for the counters (`modifyDiag`).
     diag: Option<SeedDiag>,
-    /// Under a `trace.Meta.Tactic.simp.*` class, the messages the call traced, in order, each
-    /// with where it was traced.
-    trace: Option<Vec<(slean_meta_arena::simp::SimpTrace, TraceAt)>>,
+    /// Under a `trace.Meta.Tactic.simp.*` class, or one of the engine's own steps', what the call
+    /// traced, in order, each with where it was traced.
+    trace: Option<Vec<(Traced, TraceAt)>>,
     /// The binder names of the telescope metavariables the messages may print.
     trace_names: Vec<(ExprId, NameId)>,
     congr_none: Vec<ExprId>,
@@ -976,18 +976,14 @@ impl SimpHost for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ev: slean_meta_arena::simp::SimpTrace,
     ) {
-        use slean_meta_arena::ArenaCtx as _;
-        let at = TraceAt {
-            locals: chk.ctx.mctx().open_locals().to_vec(),
-            mvars: chk.ctx.arena.created_mvar_indices().len(),
-        };
-        if let Some(t) = &mut seed(chk).trace {
-            t.push((ev, at));
-        }
+        push_traced(chk, Traced::Simp(ev));
     }
 
     fn simp_trace_mvar_name(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId, n: NameId) {
-        seed(chk).trace_names.push((m, n));
+        let s = seed(chk);
+        if s.trace.is_some() {
+            s.trace_names.push((m, n));
+        }
     }
 
     fn simp_thrown_caught(_chk: &mut slean_meta_arena::Checker<'_, Self>) {
@@ -1518,6 +1514,8 @@ struct Traces {
     /// The metavariables the run made, in order.
     mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
     names: Vec<(lean_types::lean::expr::MVarId, Name)>,
+    /// The universe metavariables the run made, each with its place.
+    levels: Vec<(lean_types::lean::level::LevelMVarId, u64)>,
     /// The engine's binders' variables the messages' contexts hold, by their numbers.
     locals: FxHashMap<u32, TraceLocal>,
 }
@@ -1529,6 +1527,37 @@ struct TraceLocal {
     ty: Expr,
     value: Option<Expr>,
     bi: lean_types::lean::expr::BinderInfo,
+}
+
+/// What a call traced: one of simp's own messages, the message or node of a step of the engine (a
+/// unification, a type class search) at its place in the question's events, or what the Lean code
+/// it ran traced ([`foreign`]).
+enum Traced {
+    Simp(slean_meta_arena::simp::SimpTrace),
+    Step(usize),
+    Lean(LeanTraces),
+}
+
+/// `Core.State.traceState.traces`
+type LeanTraces = lean_types::lean::data::persistent_array::PersistentArray<
+    lean_types::lean::util::trace::TraceElem,
+>;
+
+/// Notes where the engine's event `i`, outside any node, was traced in a `simp` call.
+pub(super) fn note_trace(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, i: usize) {
+    if chk.ctx.simp.is_some() {
+        push_traced(chk, Traced::Step(i));
+    }
+}
+
+fn push_traced(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, ev: Traced) {
+    let at = TraceAt {
+        locals: chk.ctx.arena.open_locals().to_vec(),
+        mvars: chk.ctx.arena.created_mvar_indices().len(),
+    };
+    if let Some(t) = &mut seed(chk).trace {
+        t.push((ev, at));
+    }
 }
 
 /// Where a message was traced: the engine's binders open (their variables' numbers, outermost
@@ -1552,6 +1581,10 @@ enum TraceNode {
         TraceAt,
         Vec<TraceNode>,
     ),
+    /// The events of an engine's step.
+    Step(Vec<synth_shadow::EncodedArenaTrace>, TraceAt),
+    /// [`Traced::Lean`]
+    Lean(LeanTraces),
 }
 
 /// What a promoted call under `diagnostics` adds to the counters (`modifyDiag`, `recordUnfold`,
@@ -2005,6 +2038,11 @@ fn run(
     let mut mctx_new = new_meta_ctx(m, pdec, spare_mctx);
     let diag_on = mctx_new.diag_on;
     let traces = simp_traces(m.inner());
+    let (synth_tracing, defeq_tracing) = synth_shadow::arena_trace_flags(m);
+    if synth_tracing || defeq_tracing {
+        mctx_new.defeq_trace = Some(Vec::new());
+        mctx_new.synth_tracing = synth_tracing;
+    }
     let base_cfg = mctx_new.acfg;
     let meta_cfg = arena_config(&ctx.meta_config().config(), base_cfg);
     let index_cfg = arena_config(&ctx.index_config().config(), base_cfg);
@@ -2036,7 +2074,7 @@ fn run(
         erased: FxHashMap::default(),
         used: Vec::new(),
         diag: diag_on.then(SeedDiag::default),
-        trace: traces_on(&traces).then(Vec::new),
+        trace: (traces_on(&traces) || mctx_new.defeq_trace.is_some()).then(Vec::new),
         trace_names: Vec::new(),
         congr_none: Vec::new(),
         rec_depth,
@@ -2739,7 +2777,7 @@ fn traces_on(t: &slean_meta_arena::simp::SimpTraces) -> bool {
 fn traced_messages(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     s: &slean_meta_arena::simp::Simp,
-    evs: &[(slean_meta_arena::simp::SimpTrace, TraceAt)],
+    evs: &[(Traced, TraceAt)],
 ) -> Result<Traces, &'static str> {
     use crate::core::rt::message::{indent_expr, of_expr, of_format, of_name, of_text_string};
     use crate::m;
@@ -2750,7 +2788,21 @@ fn traced_messages(
     };
     // The messages of each open `discharge?'` node, the outermost level first.
     let mut levels: Vec<Vec<TraceNode>> = vec![Vec::new()];
+    let steps = chk.ctx.defeq_trace.take().unwrap_or_default();
     for (ev, at) in evs {
+        let ev = match ev {
+            Traced::Simp(ev) => ev,
+            Traced::Step(i) => {
+                let node = traced_step(chk, &steps[*i..], at, &mut tr.roots);
+                levels.last_mut().expect("the outermost level").push(node);
+                continue;
+            }
+            Traced::Lean(t) => {
+                let level = levels.last_mut().expect("the outermost level");
+                level.push(TraceNode::Lean(t.clone()));
+                continue;
+            }
+        };
         for &i in &at.locals {
             let x = chk.st.mk_fvar(FVarId(i));
             tr.roots.push(x);
@@ -2996,8 +3048,39 @@ fn traced_messages(
         nodes,
         mvars: synth_shadow::encode_trace_mvars(chk),
         names,
+        levels: synth_shadow::encode_trace_lmvars(chk),
         locals,
     })
+}
+
+/// The message or node that begins `evs`, traced at `at`, whose context gets the engine's variables
+/// its terms name but those of its own binders. `roots` gets the terms.
+fn traced_step(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    evs: &[slean_meta_arena::trace::ArenaTraceEvent],
+    at: &TraceAt,
+    roots: &mut Vec<ExprId>,
+) -> TraceNode {
+    use slean_meta_arena::synth::SynthTraceEvent::TryResolveEnter;
+    use slean_meta_arena::trace::{ArenaTraceEvent as A, DefEqTraceEvent::BindingEnter};
+    let mut depth = 0;
+    let end = evs.iter().position(|ev| {
+        depth += ev.nesting();
+        depth == 0
+    });
+    let evs = &evs[..end.map_or(evs.len(), |i| i + 1)];
+    let mut memo = FxHashMap::default();
+    let node = synth_shadow::encode_arena_trace(chk, evs, &mut memo);
+    let start = roots.len();
+    roots.extend(at.locals.iter().map(|&i| chk.st.mk_fvar(FVarId(i))));
+    roots.extend(memo.into_keys());
+    let mut at = with_locals_of(chk, at, &roots[start..]);
+    for ev in evs {
+        if let A::DefEq(BindingEnter { binders }) | A::Synth(TryResolveEnter { binders, .. }) = ev {
+            at.locals.retain(|i| !binders.iter().any(|b| b.0 == *i));
+        }
+    }
+    TraceNode::Step(node, at)
 }
 
 /// The encoding of a traced call's messages: their terms as recorded (`encode_trace_expr`), and
@@ -3135,10 +3218,11 @@ fn replay_traces(m: &mut MetaM<'_>, t: Traces) -> crate::meta::imports::MetaResu
         nodes,
         mvars,
         names,
+        levels,
         locals,
     } = t;
     let ctx = std::cell::RefCell::new(ReplayCtx {
-        mctx: m.mctx(),
+        mctx: synth_shadow::trace_mctx(m, Vec::new(), levels, &[]),
         lctx: m.lctx().clone(),
         mvars: mvars.into_iter(),
         made: 0,
@@ -3221,6 +3305,13 @@ fn replay_nodes(
                 let (mctx, lctx) = ctx.borrow_mut().at(m, &at);
                 m.with_mctx(mctx, |m| m.with_lctx(lctx, |m| add_trace(m, &cls, msg)))?;
             }
+            TraceNode::Step(evs, at) => {
+                let (mctx, lctx) = ctx.borrow_mut().at(m, &at);
+                m.with_mctx(mctx, |m| {
+                    m.with_lctx(lctx, |m| synth_shadow::replay_arena_trace(m, &evs, &mut 0))
+                })?;
+            }
+            TraceNode::Lean(t) => crate::core::rt::trace::append_traces(m.inner_mut(), &t),
             TraceNode::Discharge(msg, at, children) => {
                 // The node's message is built after its children, in the contexts of then.
                 with_trace_node(

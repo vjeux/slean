@@ -874,6 +874,9 @@ pub struct MCtx {
     /// (append-only, for `trace.Meta.synthInstance` / `trace.Meta.isDefEq` pretty-printing as
     /// `?m.<index>` with its declared function arity even after rollback).
     created_indices: Vec<(ExprId, u64, ExprId)>,
+    /// Every universe metavariable the engine made, with its place among those Meta's context
+    /// would hold then after the question's ([`MCtx::created_level_places`]).
+    created_places: Vec<(LevelId, u64)>,
     /// When true, Meta's base `MetavarContext` may hold undecoded expression/delayed assignments
     /// or universe level assignments, so `nothing_assigned()` / `no_level_assigned()` stay false.
     pub has_lazy_expr_assigns: bool,
@@ -1270,6 +1273,7 @@ impl MCtx {
         clear_vec!(self.created);
         clear_vec!(self.created_levels);
         clear_vec!(self.created_indices);
+        clear_vec!(self.created_places);
         self.has_lazy_expr_assigns = false;
         self.has_lazy_level_assigns = false;
         clear_map!(self.base_evalue);
@@ -1376,6 +1380,13 @@ impl MCtx {
     /// `(term, mvarCounter, ty)` of every expression metavariable created on this `MCtx` (append-only).
     pub fn created_mvar_indices(&self) -> &[(ExprId, u64, ExprId)] {
         &self.created_indices
+    }
+
+    /// `(level, n)` of every universe metavariable created on this `MCtx` (append-only), `n` the
+    /// number of those the engine had made then and not taken back (`lmvarCounter`, less the
+    /// question's).
+    pub fn created_level_places(&self) -> &[(LevelId, u64)] {
+        &self.created_places
     }
 
     /// All universe metavariable declarations on this `MCtx` (append-only).
@@ -2038,6 +2049,8 @@ impl MCtx {
     ) -> LevelId {
         let n = st.mk_name_num(prefix, idx);
         let level = st.mk_level_mvar(n);
+        self.created_places
+            .push((level, self.created_levels.len() as u64));
         self.created_levels.push(self.lmvars.len() as u32);
         self.by_level.insert(level, self.lmvars.len());
         self.lmvars.push(LMVarDecl { level, depth });

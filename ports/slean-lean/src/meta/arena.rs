@@ -712,6 +712,8 @@ struct MetaCtx<'a> {
     pub(crate) defeq_trace: Option<Vec<slean_meta_arena::trace::ArenaTraceEvent>>,
     /// Whether `trace.Meta.synthInstance*` is also active during a traced `is_def_eq` call.
     pub(crate) synth_tracing: bool,
+    /// How many trace nodes are open ([`push_trace`]).
+    trace_depth: i32,
     /// Whether `diagnostics` is enabled for this question.
     pub(crate) diag_on: bool,
     /// Instances recorded by nested `synthPending` when `diag_on` is true.
@@ -1618,25 +1620,40 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ev: slean_meta_arena::trace::DefEqTraceEvent,
     ) {
-        if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
-            dt.push(slean_meta_arena::trace::ArenaTraceEvent::DefEq(ev));
-        } else if let Some(s) = chk.ctx.synth.as_mut() {
-            s.trace
-                .push(slean_meta_arena::trace::ArenaTraceEvent::DefEq(ev));
-        }
+        push_trace(chk, slean_meta_arena::trace::ArenaTraceEvent::DefEq(ev));
     }
 
     fn level_trace_push(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ev: slean_meta_arena::level::LevelTraceEvent,
     ) {
-        if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
-            dt.push(slean_meta_arena::trace::ArenaTraceEvent::Level(ev));
-        } else if let Some(s) = chk.ctx.synth.as_mut() {
-            s.trace
-                .push(slean_meta_arena::trace::ArenaTraceEvent::Level(ev));
-        }
+        push_trace(chk, slean_meta_arena::trace::ArenaTraceEvent::Level(ev));
     }
+}
+
+/// Records the trace event `ev`, giving its place in [`trace_events`]: a `simp` call also notes
+/// where an event outside any node was traced ([`simp_native::note_trace`]).
+fn push_trace(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    ev: slean_meta_arena::trace::ArenaTraceEvent,
+) -> usize {
+    let at = trace_events(chk).map_or(0, |v| v.len());
+    if chk.ctx.trace_depth == 0 {
+        simp_native::note_trace(chk, at);
+    }
+    chk.ctx.trace_depth += ev.nesting();
+    trace_events(chk)
+        .into_iter()
+        .for_each(|v| v.push(ev.clone()));
+    at
+}
+
+/// The events a traced question recorded: its own, or those of the type class search it is.
+fn trace_events<'c>(
+    chk: &'c mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+) -> Option<&'c mut Vec<slean_meta_arena::trace::ArenaTraceEvent>> {
+    let own = chk.ctx.defeq_trace.as_mut();
+    own.or(chk.ctx.synth.as_mut().map(|s| &mut s.trace))
 }
 
 /// The unification hints' tree, its root decoded once (per question), its nodes on request: the
@@ -5654,7 +5671,7 @@ struct NativeEffects {
     trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
     /// The user names of metavariables the traces name (a rewrite's telescope).
     trace_mvar_names: Vec<(lean_types::lean::expr::MVarId, Name)>,
-    trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
+    trace_lmvars: Vec<(lean_types::lean::level::LevelMVarId, u64)>,
     diag_unfolds: Vec<(Name, u64)>,
     diag_instances: Vec<Name>,
     unfold_axioms: Vec<Name>,
@@ -5823,7 +5840,7 @@ fn stash_native_effects(
         let trace = if trace_evs.is_empty() {
             Vec::new()
         } else {
-            synth_shadow::encode_arena_trace(chk, &trace_evs)
+            synth_shadow::encode_arena_trace(chk, &trace_evs, &mut FxHashMap::default())
         };
         let trace_mvars = if trace.is_empty() {
             Vec::new()
@@ -5833,17 +5850,7 @@ fn stash_native_effects(
         let trace_lmvars = if trace.is_empty() {
             Vec::new()
         } else {
-            chk.ctx
-                .arena
-                .all_lmvars()
-                .iter()
-                .filter_map(|d| match chk.st.level_view(d.level) {
-                    TLevelView::MVar(n) => Some(lean_types::lean::level::LevelMVarId::mk(
-                        chk.ctx.name_obj(&chk.st, n),
-                    )),
-                    _ => None,
-                })
-                .collect()
+            synth_shadow::encode_trace_lmvars(chk)
         };
         let diag_unfolds = unfolds_map
             .map(|map| {
@@ -6756,6 +6763,7 @@ fn new_meta_ctx<'a>(
         unfold_axioms: RefCell::new(Vec::new()),
         defeq_trace: None,
         synth_tracing: false,
+        trace_depth: 0,
         diag_on: m.inner().is_diagnostics_enabled(),
         diag_instances: RefCell::new(Vec::new()),
         track_zeta_delta: m.context().track_zeta_delta(),

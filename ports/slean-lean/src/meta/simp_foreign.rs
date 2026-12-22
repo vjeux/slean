@@ -251,6 +251,7 @@ pub(super) fn realize_here(
     };
     let journal = slean_rt::refs::journal_begin();
     re.advance_ngen(chk.ctx.arena.ngen.idx);
+    let traces = lean_traces_start(chk, &re);
     // spec 044 FR3: lowered when the realization returns or unwinds
     let running = (
         slean_base::scoped::raise(&IN_CLOSURE),
@@ -271,6 +272,7 @@ pub(super) fn realize_here(
         )
     });
     drop(running);
+    let traced = traces.map(|old| re.swap_traces(old));
     let mut interrupt = None;
     let done = match out {
         Ok(done) => done,
@@ -290,12 +292,34 @@ pub(super) fn realize_here(
         return false;
     }
     journal.commit();
+    push_lean_traces(chk, traced);
     let idx = re.ngen();
     if idx > chk.ctx.arena.ngen.idx {
         chk.ctx.arena.ngen.idx = idx;
     }
     take_env(chk, &re);
     true
+}
+
+/// Where the call traces: Lean's traces before the code it runs next, whose own start empty for
+/// [`push_lean_traces`] to record in the call's order.
+fn lean_traces_start(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    re: &Reentry,
+) -> Option<LeanTraces> {
+    let on = seed(chk).trace.is_some();
+    on.then(|| re.swap_traces(crate::core::rt::imports::persistent_array_empty()))
+}
+
+/// Records what the Lean code the call ran traced, where it did.
+fn push_lean_traces(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    traced: Option<LeanTraces>,
+) {
+    use slean_rt::containers::PersistentArrayExt as P;
+    if let Some(t) = traced.filter(|t| P::size(t) > 0) {
+        push_traced(chk, Traced::Lean(t));
+    }
 }
 
 /// The environment Lean's code the run called left: the engine's from here on, and where its
@@ -412,6 +436,17 @@ impl Reentry {
                 })
             })
         })
+    }
+
+    /// Lean's traces, `t` in their place.
+    fn swap_traces(&self, t: LeanTraces) -> LeanTraces {
+        use lean_types::lean::{core_m::StateApi as _, util::trace::TraceStateApi as _};
+        let old = self.core_st.get().trace_state().traces().clone();
+        self.core_st.modify(|s| {
+            let ts = s.trace_state().clone().with_traces(t);
+            s.with_trace_state(ts)
+        });
+        old
     }
 
     /// The name generator's index.
@@ -789,6 +824,7 @@ fn call_with<T>(
         re.simp_st
             .modify(|s| s.with_num_steps(lean_obj::Nat::from_u64(n)));
     }
+    let traces = lean_traces_start(chk, &re);
     let st_addr = re.simp_st.as_obj().addr();
     // spec 044 FR3: the frame, the closure count and the depth are put back when the closure
     // returns or unwinds: left raised, they made every later call on the thread, another
@@ -852,6 +888,7 @@ fn call_with<T>(
         r
     });
     drop(running);
+    let traced = traces.map(|old| re.swap_traces(old));
     let nested = frame.pop().map_or_else(Vec::new, |(_, kept)| kept);
     let (out, interrupt) = match out {
         Ok(o) => (o, None),
@@ -876,6 +913,7 @@ fn call_with<T>(
     match answer {
         Some((a, imported)) => {
             journal.commit();
+            push_lean_traces(chk, traced);
             if let Some(imp) = imported {
                 let s = seed(chk);
                 match &mut s.imported {
@@ -901,6 +939,7 @@ fn call_with<T>(
             match threw {
                 Some(ex) => {
                     use lean_obj::except::LeanException as _;
+                    push_lean_traces(chk, traced);
                     let runtime = ex.is_runtime();
                     THROWN.with(|t| *t.borrow_mut() = Some(ex));
                     slean_meta_arena::throw_lean(runtime)

@@ -210,3 +210,66 @@ pub enum ArenaTraceEvent {
     /// Universe level unification event (`trace.Meta.isLevelDefEq*`).
     Level(LevelTraceEvent),
 }
+
+impl ArenaTraceEvent {
+    /// How the event changes the depth of the trace: 1 for one that opens a node, -1 for one that
+    /// closes it, else 0.
+    pub fn nesting(&self) -> i32 {
+        use {DefEqTraceEvent as D, LevelTraceEvent as L, SynthTraceEvent as S};
+        match self {
+            ArenaTraceEvent::Synth(ev) => match ev {
+                S::SubgoalEnter { .. }
+                | S::ApplyEnter { .. }
+                | S::TryResolveEnter { .. }
+                | S::AnswerEnter { .. }
+                | S::ResumeEnter { .. }
+                | S::NestedEnter { .. } => 1,
+                S::SubgoalExit
+                | S::ApplyExit { .. }
+                | S::TryResolveExit { .. }
+                | S::AnswerExit
+                | S::ResumeExit
+                | S::NestedExit { .. } => -1,
+                S::Instances(_)
+                | S::SkipMVarAnswer(_)
+                | S::AnswerTooBig { .. }
+                | S::NewAnswer { .. }
+                | S::UnusedArgs { .. }
+                | S::ResumeSize { .. }
+                | S::NestedResult { .. } => 0,
+            },
+            ArenaTraceEvent::DefEq(ev) => match ev {
+                D::Enter { .. }
+                | D::OnFailureEnter { .. }
+                | D::DeltaEnter { .. }
+                | D::AssignEnter { .. }
+                | D::CheckTypesEnter { .. }
+                | D::HintCandEnter { .. }
+                | D::BindingEnter { .. } => 1,
+                D::Exit { .. }
+                | D::OnFailureExit { .. }
+                | D::DeltaExit { .. }
+                | D::AssignExit { .. }
+                | D::CheckTypesExit { .. }
+                | D::HintCandExit { .. }
+                | D::BindingExit => -1,
+                D::DeltaUnfold { .. }
+                | D::BeforeMkLambda { .. }
+                | D::AssignTypeError { .. }
+                | D::TransparencyBump { .. }
+                | D::MVarPair { .. }
+                | D::Stuck { .. }
+                | D::StuckMVar { .. }
+                | D::FoApprox { .. }
+                | D::ConstApprox { .. }
+                | D::HintQuery { .. }
+                | D::HintSucceeded { .. } => 0,
+            },
+            ArenaTraceEvent::Level(ev) => match ev {
+                L::Enter { .. } => 1,
+                L::Exit { .. } => -1,
+                L::Step { .. } | L::Stuck { .. } => 0,
+            },
+        }
+    }
+}
