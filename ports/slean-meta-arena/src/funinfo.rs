@@ -104,9 +104,6 @@ fn check_cache<C: ArenaCtx>(
         }
         let mut info = crate::lean_miss(chk, |chk| fun_info_at(chk, f, n, true))?;
         info.reads = chk.ctx.unkeyed_reads().since(unkeyed);
-        if info.reads != 0 {
-            chk.ctx.note_reads_unkeyed(f);
-        }
         let info = std::rc::Rc::new(info);
         C::lean_fun_info_insert(chk, f, n, &info);
         chk.keep_fun_info(f, n, info.clone());
@@ -128,25 +125,14 @@ fn check_cache<C: ArenaCtx>(
         chk.keep_fun_info(f, n, info.clone());
         return Ok(info);
     }
-    let mark = chk.lean_mark();
-    if !chk.ctx.reads_unkeyed(own) {
-        let info =
-            chk.noting_depth(|chk| crate::silently(chk, |chk| fun_info_at(chk, f, n, full)))?;
-        if chk.ctx.unkeyed_reads() == unkeyed {
-            let info = std::rc::Rc::new(info);
-            chk.keep_fun_info(f, n, info.clone());
-            return Ok(info);
-        }
-        chk.ctx.note_reads_unkeyed(own);
-    }
     let info = match C::lean_fun_info_cached(chk, own, n) {
         Some(info) => {
-            chk.forget_since(mark);
             chk.ctx.note_unkeyed(UnkeyedReads::ANY);
             info
         }
         None => {
-            let mut info = crate::silently(chk, |chk| fun_info_at(chk, own, n, true))?;
+            let mut info =
+                chk.noting_depth(|chk| crate::silently(chk, |chk| fun_info_at(chk, own, n, true)))?;
             info.reads = chk.ctx.unkeyed_reads().since(unkeyed);
             let info = std::rc::Rc::new(info);
             C::lean_fun_info_insert(chk, own, n, &info);

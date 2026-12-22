@@ -633,12 +633,8 @@ fn meta_cache<C: ArenaCtx>(
     let unkeyed = chk.ctx.unkeyed_reads();
     let r = chk.noting_depth(|chk| crate::lean_miss(chk, k))?;
     if !chk.st.expr(r).has_mvar() {
-        let reads = chk.ctx.unkeyed_reads().since(unkeyed);
-        if reads != 0 {
-            chk.ctx.note_reads_unkeyed(e);
-        }
         C::lean_infer_insert(chk, e, r);
-        chk.keep_meta_infer(e, r, reads);
+        chk.keep_meta_infer(e, r, chk.ctx.unkeyed_reads().since(unkeyed));
     }
     Ok(r)
 }
@@ -678,9 +674,10 @@ pub fn matcher_names<C: ArenaCtx>(chk: &mut Checker<'_, C>, aux: ExprId, num_alt
     crate::assign::forall_bounded_telescope(chk, ty, num_alts, |_, _, _| Ok(()))
 }
 
-/// The engine's own `inferType` cache, and Meta's for a type whose inference reads what no key
-/// holds ([`UnkeyedReads`]): Meta's keeps it whatever that is since (spec 027 FR43). One Meta takes
-/// names for, worked out here without them, is not filed there.
+/// The engine's own `inferType` cache, in front of Meta's, which is asked before a type is worked out
+/// and gets each that is: a type asked for once stays known there, whatever is declared or set since
+/// (spec 027 FR43) and in whatever local context the term is asked about (Meta's cache isn't tied to
+/// one, spec 027 FR55). One Meta takes names for, worked out here without them, is not filed there.
 fn engine_cache<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
@@ -689,44 +686,23 @@ fn engine_cache<C: ArenaCtx>(
     if let Some(ty) = chk.kept_meta_infer(e) {
         return Ok(ty);
     }
-    let filed = chk.ctx.cache_infer_type();
-    let reads_unkeyed = filed && chk.ctx.reads_unkeyed(e);
-    // Lean's cache isn't tied to a local context: a type asked for in the variables' scope is one after
-    // it, and one never asked for is an exception there (spec 027 FR55). So what it has of a term with
-    // variables is what Lean's would have.
-    let open = filed
-        && chk.st.expr(e).has_fvar()
-        && (chk.lctx.is_empty() || !crate::synth::mentions_checker_fvar(chk, e, &[]));
-    if open && let Some(ty) = C::lean_infer_cached(chk, e) {
-        chk.keep_meta_infer(e, ty, 0);
+    let open = chk.st.expr(e).has_fvar();
+    let filed = chk.ctx.cache_infer_type()
+        && (!open || chk.lctx.is_empty() || !crate::synth::mentions_checker_fvar(chk, e, &[]));
+    if filed && let Some(ty) = C::lean_infer_cached(chk, e) {
+        // (A term with variables is worked out anew by the next question whatever it read.)
+        let reads = if open { 0 } else { UnkeyedReads::ANY };
+        chk.ctx.note_unkeyed(reads);
+        chk.keep_meta_infer(e, ty, reads);
         return Ok(ty);
     }
-    if !open
-        && reads_unkeyed
-        && let Some(ty) = C::lean_infer_cached(chk, e)
-    {
-        chk.ctx.note_unkeyed(UnkeyedReads::ANY);
-        chk.keep_meta_infer(e, ty, UnkeyedReads::ANY);
-        return Ok(ty);
-    }
-    let (unkeyed, mark) = (chk.ctx.unkeyed_reads(), chk.lean_mark());
-    let r = chk.noting_depth(k);
-    let reads = chk.ctx.unkeyed_reads().since(unkeyed);
-    if reads != 0 && filed && !reads_unkeyed {
-        chk.ctx.note_reads_unkeyed(e);
-        if let Some(ty) = C::lean_infer_cached(chk, e) {
-            chk.forget_since(mark);
-            chk.ctx.note_unkeyed(UnkeyedReads::ANY);
-            chk.keep_meta_infer(e, ty, UnkeyedReads::ANY);
-            return Ok(ty);
-        }
-    }
-    let r = r?;
+    let unkeyed = chk.ctx.unkeyed_reads();
+    let r = chk.noting_depth(k)?;
     if !chk.st.expr(r).has_mvar() {
-        if filed && (reads != 0 || open) && !takes_names(chk, e) {
+        if filed && !takes_names(chk, e) {
             C::lean_infer_insert(chk, e, r);
         }
-        chk.keep_meta_infer(e, r, reads);
+        chk.keep_meta_infer(e, r, chk.ctx.unkeyed_reads().since(unkeyed));
     }
     Ok(r)
 }

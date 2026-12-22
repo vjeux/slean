@@ -725,6 +725,8 @@ struct MetaCtx<'a> {
     /// What reduction asks of a constant's environment entries, for the session
     /// ([`const_facts`]).
     facts: RefCell<FxHashMap<NameId, std::rc::Rc<ConstFacts>>>,
+    /// What this file can say of imported constants too, for the session ([`said`]).
+    said: RefCell<FxHashMap<NameId, std::rc::Rc<Said>>>,
     /// What was read of imported constants, kept with the arena ([`ImportedMemo`]).
     imported: RefCell<ImportedMemo>,
     /// Meta's `zetaDeltaSet`.
@@ -2534,29 +2536,6 @@ impl ReduceCtx for MetaCtx<'_> {
         }
     }
 
-    fn reads_unkeyed(&self, e: ExprId) -> bool {
-        self.imported.borrow().reads_unkeyed.contains(&e)
-    }
-
-    fn note_reads_unkeyed(&self, e: ExprId) {
-        let mut memo = self.imported.borrow_mut();
-        if memo.reads_unkeyed.len() >= READS_UNKEYED_MAX {
-            memo.reads_unkeyed.clear();
-        }
-        memo.reads_unkeyed.insert(e);
-    }
-
-    fn lean_mark(chk: &slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::ctx::LeanMark {
-        meta_tiers::lean_mark(chk)
-    }
-
-    fn lean_forget_since(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        mark: slean_meta_arena::ctx::LeanMark,
-    ) {
-        meta_tiers::lean_forget_since(chk, mark);
-    }
-
     fn lean_whnf_cached(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
@@ -2760,9 +2739,12 @@ impl ReduceCtx for MetaCtx<'_> {
         let args = |chk: &slean_meta_arena::Checker<'_, Self>| {
             slean_meta_arena::app_spine_small(&chk.st, e).1
         };
-        if let Some(info) = facts.matcher(&chk.ctx.env) {
-            let args = args(chk);
-            return reduce_matcher(chk, f, &args, info);
+        if facts.named_matcher {
+            let said = said(chk, c);
+            if let Some(info) = said.matcher(&chk.ctx.env, &facts) {
+                let args = args(chk);
+                return reduce_matcher(chk, f, &args, info);
+            }
         }
         if facts.aux_recursor(&chk.ctx.env) {
             let r = delta_beta(chk, e)?;
@@ -2876,12 +2858,14 @@ impl ReduceCtx for MetaCtx<'_> {
         let facts = const_facts(chk, c);
         // The `smartUnfolding` option is read for a constant with a `_sunfold` body and for a
         // matcher: any other unfolds alike without it.
-        let Some((params, value)) = facts.sunfold(&chk.ctx.env) else {
+        let said = said(chk, c);
+        let Some(sunfold) = said.sunfold(&chk.ctx.env, &facts) else {
             // `unfoldDefinition?`: an application of a matcher is left to `whnfCore`; the
             // matcher alone (its `.const` case) unfolds like any definition (`cond.match_1 =?=
             // List.filter.match_1`, two matchers with the same value).
             if has_args
-                && facts.matcher(&chk.ctx.env).is_some()
+                && facts.named_matcher
+                && said.matcher(&chk.ctx.env, &facts).is_some()
                 && chk.ctx.opts.read().smart_unfolding
             {
                 return Ok(Delta::Stop);
@@ -2899,7 +2883,7 @@ impl ReduceCtx for MetaCtx<'_> {
         // `deltaBetaDefinition fAuxInfo fLvls e.getAppRevArgs (preserveMData := true)`: the
         // `_sunfold` body at these levels, decoded once for the session.
         let exporting = chk.ctx.env.is_exporting();
-        let known = if facts.imported {
+        let known = if sunfold.imported {
             chk.ctx
                 .imported
                 .borrow()
@@ -2913,13 +2897,14 @@ impl ReduceCtx for MetaCtx<'_> {
             Some(v) => v,
             None => {
                 let lvls: Vec<LevelId> = chk.st.levels(ls).to_vec();
-                if params.len() != lvls.len() {
+                if sunfold.params.len() != lvls.len() {
                     return Ok(Delta::Stop);
                 }
-                let lsubst: Vec<(Name, LevelId)> = params.iter().cloned().zip(lvls).collect();
+                let params = sunfold.params.iter().cloned();
+                let lsubst: Vec<(Name, LevelId)> = params.zip(lvls).collect();
                 let dec = &mut *chk.ctx.dec;
-                let v = dec.expr_with_lsubst(&mut chk.st, value.as_obj(), lsubst);
-                if facts.imported {
+                let v = dec.expr_with_lsubst(&mut chk.st, sunfold.value.as_obj(), lsubst);
+                if sunfold.imported {
                     chk.ctx
                         .imported
                         .borrow_mut()
@@ -3388,16 +3373,16 @@ impl Declared {
 }
 
 /// What reduction asks of a constant in Meta's environment (at one `env.is_exporting()` visibility):
-/// matcher info, auxiliary recursor, `_sunfold` body, projection info, and `findAsync?` visibility.
-/// Kept per `(NameId, is_exporting)` in [`ImportedMemo`] for imported constants so `is_exporting`
-/// flips never leak private facts into exporting views or vice versa.
+/// auxiliary recursor, projection info, and `findAsync?` visibility, none of which another file can
+/// change of an imported one (what it can: [`Said`]). Kept per `(NameId, is_exporting)` in
+/// [`ImportedMemo`] for imported constants so `is_exporting` flips never leak private facts into
+/// exporting views or vice versa.
 pub(crate) struct ConstFacts {
     name: Name,
     imported: bool,
-    matcher:
-        std::cell::OnceCell<Option<lean_types::lean::meta::r#match::matcher_info::MatcherInfo>>,
+    /// Whether the name is a matcher's ([`crate::meta::imports::may_be_matcher_name`]).
+    named_matcher: bool,
     aux_recursor: std::cell::OnceCell<bool>,
-    sunfold: std::cell::OnceCell<Option<(Vec<Name>, Expr)>>,
     projection: std::cell::OnceCell<Option<slean_meta_arena::ProjInfo>>,
     vis: std::cell::OnceCell<ConstVis>,
     /// A definition or a theorem whose value the view does not show, as the axiom it shows
@@ -3405,28 +3390,39 @@ pub(crate) struct ConstFacts {
     unexposed: std::cell::OnceCell<std::rc::Rc<slean_term::decl::ConstantInfo>>,
 }
 
-impl ConstFacts {
-    /// `getMatcherInfo?`
+/// What a file can say of any constant, an imported one too: that it is a matcher
+/// (`Match.Extension.addMatcherInfo`), and what its `_sunfold` body is (a constant of that name).
+/// Asked again in each environment.
+#[derive(Default)]
+pub(crate) struct Said {
+    matcher:
+        std::cell::OnceCell<Option<lean_types::lean::meta::r#match::matcher_info::MatcherInfo>>,
+    sunfold: std::cell::OnceCell<Option<Sunfold>>,
+}
+
+/// A constant's `_sunfold` body: its universe parameters and value, and whether it is an imported
+/// constant itself, which stays what it is.
+struct Sunfold {
+    params: Vec<Name>,
+    value: Expr,
+    imported: bool,
+}
+
+/// `c`'s [`Said`] in the session's environment.
+fn said(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, c: NameId) -> std::rc::Rc<Said> {
+    chk.ctx.said.borrow_mut().entry(c).or_default().clone()
+}
+
+impl Said {
+    /// `getMatcherInfo?`, of a constant whose name is a matcher's
     fn matcher(
         &self,
         env: &lean_types::lean::environment::LeanEnvironment,
+        facts: &ConstFacts,
     ) -> Option<&lean_types::lean::meta::r#match::matcher_info::MatcherInfo> {
         self.matcher
-            .get_or_init(|| {
-                if crate::meta::imports::may_be_matcher_name(&self.name) {
-                    crate::meta::imports::get_matcher_info_q(env, &self.name)
-                } else {
-                    None
-                }
-            })
+            .get_or_init(|| crate::meta::imports::get_matcher_info_q(env, &facts.name))
             .as_ref()
-    }
-
-    /// `isAuxRecursor`
-    fn aux_recursor(&self, env: &lean_types::lean::environment::LeanEnvironment) -> bool {
-        *self
-            .aux_recursor
-            .get_or_init(|| crate::meta::completion_name::is_aux_recursor(env, &self.name))
     }
 
     /// `unfoldDefinition?`: `env.find? (skipRealize := true) (mkSmartUnfoldingNameFor c)`; a
@@ -3435,24 +3431,30 @@ impl ConstFacts {
     fn sunfold(
         &self,
         env: &lean_types::lean::environment::LeanEnvironment,
-    ) -> Option<&(Vec<Name>, Expr)> {
+        facts: &ConstFacts,
+    ) -> Option<&Sunfold> {
         self.sunfold
             .get_or_init(|| {
-                let sname = Name::str(self.name.clone(), lean_obj::LString::new("_sunfold"));
+                let sname = Name::str(facts.name.clone(), lean_obj::LString::new("_sunfold"));
                 crate::env::environment::find(env, &sname, true).and_then(|ci| match ci.view() {
-                    ConstantInfoView::DefnInfo { val } => {
-                        let params: Vec<Name> = val
-                            .to_constant_val()
-                            .level_params()
-                            .iter()
-                            .cloned()
-                            .collect();
-                        Some((params, val.value().clone()))
-                    }
+                    ConstantInfoView::DefnInfo { val } => Some(Sunfold {
+                        params: val.to_constant_val().level_params().iter().cloned().collect(),
+                        value: val.value().clone(),
+                        imported: crate::env::environment::is_imported_const(env, &sname),
+                    }),
                     _ => None,
                 })
             })
             .as_ref()
+    }
+}
+
+impl ConstFacts {
+    /// `isAuxRecursor`
+    fn aux_recursor(&self, env: &lean_types::lean::environment::LeanEnvironment) -> bool {
+        *self
+            .aux_recursor
+            .get_or_init(|| crate::meta::completion_name::is_aux_recursor(env, &self.name))
     }
 
     /// `getProjectionFnInfo?`
@@ -3494,7 +3496,7 @@ impl ConstFacts {
 /// What reduction read of imported constants, kept with the arena across Meta's environments
 /// (an imported constant does not change while the imports stay, unlike this file's, whose
 /// names a later environment may give to other constants): their [`ConstFacts`], matchers'
-/// types and values and `_sunfold` bodies at universe levels (keyed by `env.is_exporting()` so
+/// types and values and imported `_sunfold` bodies at universe levels (keyed by `env.is_exporting()` so
 /// exporting/private scopes never share visibility-dependent answers); and the engine's own names
 /// ([`slean_meta_arena::ArenaCtx::static_name`]).
 #[derive(Default)]
@@ -3504,9 +3506,10 @@ pub(crate) struct ImportedMemo {
     struct_fields: FxHashMap<(NameId, bool), Option<(NameId, Vec<NameId>)>>,
     /// By the literal's address and length (a word's hash, not its text's).
     names: FxHashMap<(usize, usize), NameId>,
-    /// Matchers' values with their alternatives in place, by value ([`MatcherBody`]), the
-    /// placeholder variables made so far, and their declaration.
-    matcher_bodies: FxHashMap<ExprId, std::rc::Rc<MatcherBody>>,
+    /// Matchers' values with their alternatives in place ([`MatcherBody`]), by value and the numbers
+    /// of arguments before the alternatives and of these, the placeholder variables made so far, and
+    /// their declaration.
+    matcher_bodies: FxHashMap<(ExprId, usize, usize), std::rc::Rc<MatcherBody>>,
     placeholders: u32,
     placeholder_decl: Option<LocalDecl>,
     facts: FxHashMap<(NameId, bool), std::rc::Rc<ConstFacts>>,
@@ -3523,13 +3526,7 @@ pub(crate) struct ImportedMemo {
     /// What those answers were worked out with ([`in_realization`]), in the imports' environment
     /// and in this file's constants'.
     realizations: [Option<(GlueSession, KeptCaches)>; 2],
-    /// The terms whose type or argument information read what no key holds when they were
-    /// worked out ([`slean_meta_arena::ctx::ReduceCtx::reads_unkeyed`]).
-    reads_unkeyed: FxHashSet<ExprId>,
 }
-
-/// The most terms [`ImportedMemo::reads_unkeyed`] holds before it starts over.
-const READS_UNKEYED_MAX: usize = 1 << 16;
 
 /// Runs `op` on `c`'s [`ConstFacts`] borrowed in place (zero `Rc::clone`/`Rc::drop`), probing the
 /// local-file table first when `c.is_local()`.
@@ -3584,11 +3581,10 @@ fn const_facts(
     let name = chk.ctx.name_obj(&chk.st, c);
     let imported = crate::env::environment::is_imported_const(&chk.ctx.env, &name);
     let f = std::rc::Rc::new(ConstFacts {
+        named_matcher: crate::meta::imports::may_be_matcher_name(&name),
         name,
         imported,
-        matcher: Default::default(),
         aux_recursor: Default::default(),
-        sunfold: Default::default(),
         projection: Default::default(),
         vis: Default::default(),
         unexposed: Default::default(),
@@ -4364,7 +4360,8 @@ fn matcher_body(
     prefix: usize,
     num_alts: usize,
 ) -> Option<std::rc::Rc<MatcherBody>> {
-    if let Some(b) = chk.ctx.imported.borrow().matcher_bodies.get(&cval) {
+    let key = (cval, prefix, num_alts);
+    if let Some(b) = chk.ctx.imported.borrow().matcher_bodies.get(&key) {
         return Some(b.clone());
     }
     let mut binders = Vec::with_capacity(prefix);
@@ -4411,7 +4408,7 @@ fn matcher_body(
         .imported
         .borrow_mut()
         .matcher_bodies
-        .insert(cval, body.clone());
+        .insert(key, body.clone());
     Some(body)
 }
 
@@ -6726,6 +6723,7 @@ fn new_meta_ctx<'a>(
         matchers: RefCell::new(FxHashMap::default()),
         classes: RefCell::new(FxHashMap::default()),
         facts: RefCell::new(FxHashMap::default()),
+        said: RefCell::new(FxHashMap::default()),
         sunfold_values: RefCell::new(FxHashMap::default()),
         name_ids: RefCell::new(FxHashMap::default()),
         recorded_reads: std::cell::Cell::new(0),
@@ -7126,6 +7124,7 @@ struct GlueSession {
     classes: FxHashMap<NameId, bool>,
     unfold: FxHashMap<(u8, bool, NameId), UnfoldCached>,
     facts: FxHashMap<NameId, std::rc::Rc<ConstFacts>>,
+    said: FxHashMap<NameId, std::rc::Rc<Said>>,
     sunfold_values: FxHashMap<(NameId, slean_term::LevelsId), ExprId>,
     locals: FxHashMap<NameId, Obj>,
     name_ids: FxHashMap<usize, (Obj, NameId)>,
@@ -7161,6 +7160,7 @@ impl GlueSession {
             classes: std::mem::take(&mut *chk.ctx.classes.borrow_mut()),
             unfold: std::mem::take(&mut *chk.ctx.unfold.borrow_mut()),
             facts: std::mem::take(&mut *chk.ctx.facts.borrow_mut()),
+            said: std::mem::take(&mut *chk.ctx.said.borrow_mut()),
             sunfold_values: std::mem::take(&mut *chk.ctx.sunfold_values.borrow_mut()),
             locals: std::mem::take(&mut *chk.ctx.session_locals.borrow_mut()),
             name_ids: std::mem::take(&mut *chk.ctx.name_ids.borrow_mut()),
@@ -7233,6 +7233,7 @@ impl GlueSession {
         self.unfold.clear();
         self.classes.clear();
         self.facts.clear();
+        self.said.clear();
         self.sunfold_values.clear();
         self.matchers.clear();
         self.env = ctx.env.as_obj().clone();
@@ -7251,6 +7252,7 @@ impl GlueSession {
         *chk.ctx.classes.borrow_mut() = self.classes;
         *chk.ctx.unfold.borrow_mut() = self.unfold;
         *chk.ctx.facts.borrow_mut() = self.facts;
+        *chk.ctx.said.borrow_mut() = self.said;
         *chk.ctx.sunfold_values.borrow_mut() = self.sunfold_values;
         *chk.ctx.session_locals.borrow_mut() = self.locals;
         *chk.ctx.name_ids.borrow_mut() = self.name_ids;

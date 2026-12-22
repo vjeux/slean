@@ -22,9 +22,7 @@ use std::rc::Rc;
 /// engine finds both by its own key `E`, as its own answer `R`.
 struct Tier<K, V, E, R> {
     meta: PersistentHashMap<K, V>,
-    filed: Vec<(K, V, E)>,
-    /// How many entries Meta's cache got before `filed` ([`Tier::flush`]).
-    flushed: usize,
+    filed: Vec<(K, V)>,
     known: FxHashMap<E, R>,
 }
 
@@ -33,29 +31,13 @@ impl<K: Key, V: Value, E: Eq + std::hash::Hash + Copy, R: Clone> Tier<K, V, E, R
         Tier {
             meta,
             filed: Vec::new(),
-            flushed: 0,
             known: FxHashMap::default(),
         }
     }
 
-    /// How many entries the question added so far.
-    fn added(&self) -> u32 {
-        (self.flushed + self.filed.len()) as u32
-    }
-
     fn file(&mut self, k: K, v: V, e: E, r: R) {
-        self.filed.push((k, v, e));
+        self.filed.push((k, v));
         self.known.insert(e, r);
-    }
-
-    /// Forgets the entries added past the first `n` that Meta's cache does not have yet.
-    fn truncate(&mut self, n: u32) {
-        for (_, _, e) in self
-            .filed
-            .drain((n as usize).saturating_sub(self.flushed)..)
-        {
-            self.known.remove(&e);
-        }
     }
 
     /// Files the entries in Meta's cache, the field `field` of `Meta.Cache`: the question's
@@ -65,12 +47,11 @@ impl<K: Key, V: Value, E: Eq + std::hash::Hash + Copy, R: Clone> Tier<K, V, E, R
             return;
         }
         self.meta = PersistentHashMap::empty();
-        self.flushed += self.filed.len();
         let filed = std::mem::take(&mut self.filed);
         let ops = Filing::<K>(room, std::marker::PhantomData);
         crate::meta::imports::modify_meta_cache_field(m, field, |c: PersistentHashMap<K, V>| {
             let mut c = c.into_obj();
-            for (k, v, _) in filed {
+            for (k, v) in filed {
                 if room.get() == 0 {
                     break;
                 }
@@ -327,47 +308,6 @@ pub(super) fn lean_whnf_insert(
 ) {
     if !chk.ctx.custom_can_unfold() {
         file(chk, e, r, |t| &mut t.whnf);
-    }
-}
-
-/// Where what the question notes for Meta stands.
-pub(super) fn lean_mark(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-) -> slean_meta_arena::ctx::LeanMark {
-    let (names, misses, _) = chk.ctx.arena.name_counter();
-    slean_meta_arena::ctx::LeanMark {
-        filed: chk.ctx.meta_tiers.as_ref().map_or([0; 3], |t| {
-            [t.infer.added(), t.whnf.added(), t.fun_info.added()]
-        }),
-        noted: [
-            chk.ctx.exponent_warnings.borrow().len() as u32,
-            chk.ctx.unfold_axioms.borrow().len() as u32,
-        ],
-        names: [names, misses],
-        heartbeats: slean_leanobj::abi::heartbeats(),
-        // (The checker's.)
-        unkeyed: 0,
-    }
-}
-
-/// Drops what the question noted for Meta since `mark`, and a limit it ran into.
-pub(super) fn lean_forget_since(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    mark: slean_meta_arena::ctx::LeanMark,
-) {
-    if let Some(t) = &mut chk.ctx.meta_tiers {
-        t.infer.truncate(mark.filed[0]);
-        t.whnf.truncate(mark.filed[1]);
-        t.fun_info.truncate(mark.filed[2]);
-    }
-    let [warned, axioms] = mark.noted.map(|n| n as usize);
-    chk.ctx.exponent_warnings.borrow_mut().truncate(warned);
-    chk.ctx.unfold_axioms.borrow_mut().truncate(axioms);
-    chk.ctx.defeq_stop.set(None);
-    chk.ctx.arena.rewind_names(mark.names);
-    slean_leanobj::abi::set_heartbeats(mark.heartbeats);
-    for (_, c) in &mut chk.ctx.cache_sets {
-        c.forget_unkeyed(mark.unkeyed);
     }
 }
 

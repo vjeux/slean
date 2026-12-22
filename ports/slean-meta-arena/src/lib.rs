@@ -2092,12 +2092,6 @@ impl MCtx {
         )
     }
 
-    /// Gives back the names taken since the counts were `names` ([`MCtx::name_counter`]).
-    pub fn rewind_names(&mut self, [idx, misses]: [u64; 2]) {
-        self.ngen.idx = idx;
-        self.miss_names = misses;
-    }
-
     /// Takes `n` names again ([`MCtx::skip_name`] each): a cached reduction Meta recomputes.
     pub fn replay_names(&mut self, n: u32) {
         for _ in 0..n {
