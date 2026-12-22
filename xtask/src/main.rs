@@ -312,14 +312,13 @@ fn wrong_stock(task: &str, args: &[String], sysroot: Option<std::path::PathBuf>)
             given.extend(value.map(std::path::PathBuf::from));
         }
     }
-    // (a toolchain, or a program in its `bin`)
-    let toolchain = |p: std::path::PathBuf| match p.is_dir() {
-        true => p,
-        false => p
+    // (a toolchain, or a program in its `bin`, or a link to one)
+    let toolchain = |p: std::path::PathBuf| match p.canonicalize() {
+        Ok(f) if !f.is_dir() => f
             .parent()
             .and_then(std::path::Path::parent)
-            .map(std::path::Path::to_path_buf)
-            .unwrap_or(p),
+            .map_or(p, std::path::Path::to_path_buf),
+        _ => p,
     };
     let wrong = |p: std::path::PathBuf| slean_test_env::is_stock(&toolchain(p)).err();
     given.into_iter().find_map(wrong)
@@ -545,8 +544,10 @@ mod tests {
         let toolchain = |name: &str, version: &str| {
             let bin = dir.join(name).join("bin");
             std::fs::create_dir_all(&bin).unwrap();
-            let text =
-                format!("#!/bin/sh\n[ $1 = --version ] && echo \"Lean (version {version}, x)\"\n");
+            let commit = slean_base::lean_release::GITHASH;
+            let text = format!(
+                "#!/bin/sh\ncase $1 in --version) echo \"Lean (version {version}, x, commit {commit}, Release)\";; --print-prefix) dirname $(dirname $0);; *) echo \"unrecognized option '$1'\" >&2; exit 1;; esac\n"
+            );
             std::fs::write(bin.join("lean"), text).unwrap();
             let mode = std::fs::Permissions::from_mode(0o755);
             std::fs::set_permissions(bin.join("lean"), mode).unwrap();

@@ -440,12 +440,63 @@ pub fn stock_program(given: Option<&str>, name: &str) -> Result<PathBuf, String>
     }
 }
 
+/// `--stock`'s toolchain of the release `lean`, once it says that it is stock Lean's of that release (spec 004
+/// FR71): `None` without the option.
+pub fn stock_option(args: &Args, lean: &str) -> Result<Option<PathBuf>, String> {
+    let dir = args.value("stock").map(PathBuf::from);
+    if let Some(dir) = &dir {
+        slean_test_env::is_stock_of(dir, lean)?;
+    }
+    Ok(dir)
+}
+
 /// The stock toolchain that a check compares with: `given` (`--stock`), else [`lean_sysroot`]'s; refused as
 /// [`stock_program`] is.
 pub fn stock_dir(given: Option<&str>) -> Result<PathBuf, String> {
     match given {
         Some(dir) => slean_test_env::is_stock(Path::new(dir)).map(|()| PathBuf::from(dir)),
         None => lean_sysroot(),
+    }
+}
+
+#[cfg(all(test, unix))]
+mod stock_option_tests {
+    use super::{Args, stock_option};
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::path::Path;
+
+    /// spec 004 FR71: the release's `--stock` is asked too, for the release it is built for: a toolchain of
+    /// another version and slean's are refused, the right one is taken (positive control), and without the
+    /// option there is none.
+    #[test]
+    fn a_releases_stock_lean_is_asked_too() {
+        let dir = std::env::temp_dir().join(format!("slean-stock-option-{}", std::process::id()));
+        let toolchain = |name: &str, version: &str, unknown: &str| {
+            let bin = dir.join(name).join("bin");
+            std::fs::create_dir_all(&bin).unwrap();
+            let lean = bin.join("lean");
+            let text = format!(
+                "#!/bin/sh\ncase $1 in --version) echo 'Lean (version {version}, x, Release)';; --print-prefix) dirname $(dirname $0);; *) {unknown};; esac\n"
+            );
+            std::fs::write(&lean, text).unwrap();
+            std::fs::set_permissions(&lean, std::fs::Permissions::from_mode(0o755)).unwrap();
+            dir.join(name)
+        };
+        let no = "echo \"unrecognized option '$1'\" >&2; exit 1";
+        // (of a release that isn't this tree's, whose commit nothing here knows)
+        let asked = |stock: Option<&Path>| {
+            let given = stock.map(|d| format!("--stock={}", d.display()));
+            let args = Args::parse(given.into_iter(), &[]).unwrap();
+            stock_option(&args, "4.1.0")
+        };
+        let stock = toolchain("stock", "4.1.0", no);
+        assert_eq!(asked(Some(&stock)), Ok(Some(stock)));
+        assert_eq!(asked(None), Ok(None));
+        let other = asked(Some(&toolchain("other", "4.2.0", no))).unwrap_err();
+        assert!(other.contains("stock Lean 4.1.0's is wanted"), "{other}");
+        let slean = asked(Some(&toolchain("slean", "4.1.0", "echo slean 1.0"))).unwrap_err();
+        assert!(slean.contains("is slean's (slean 1.0)"), "{slean}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
 

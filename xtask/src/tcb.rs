@@ -482,17 +482,20 @@ mod tests {
         let ways = [
             "var(\"LEAN_SYSROOT\")",
             "var_os(\"LEAN_SYSROOT\")",
-            "PathBuf::from(args.value(\"reference\")",
-            "PathBuf::from(args.value(\"stock\")",
+            "args.value(\"reference\")",
+            "args.value(\"stock\")",
             "\"--print-prefix\"",
         ];
+        // (what asks slean-test-env with it, on the same line)
+        let asks = ["stock_program(", "stock_dir(", "stock_option("];
         let finds = |text: &str| -> Vec<usize> {
             let lines = text.lines().enumerate();
-            let found = lines.filter(|(_, l)| ways.iter().any(|w| l.contains(w)));
+            let has = |l: &str, any: &[&str]| any.iter().any(|w| l.contains(w));
+            let found = lines.filter(|(_, l)| has(l, &ways) && !has(l, &asks));
             found.map(|(i, _)| i + 1).collect()
         };
-        let sample = "let a = std::env::var(\"LEAN_SYSROOT\");\ncmd.env(\"LEAN_SYSROOT\", x);\nPathBuf::from(args.value(\"stock\").ok_or(U)?)";
-        assert_eq!(finds(sample), [1, 3]);
+        let sample = "let a = std::env::var(\"LEAN_SYSROOT\");\ncmd.env(\"LEAN_SYSROOT\", x);\nPathBuf::from(args.value(\"stock\").ok_or(U)?)\nlet d = args.value(\"stock\").map(PathBuf::from);\nlet r = stock_dir(args.value(\"stock\"))?;\nmatch args.value(\"reference\") {";
+        assert_eq!(finds(sample), [1, 3, 4, 6]);
         // slean's own search, and the runs of its Lake's tests that set the variable by hand.
         let own = [
             "engines/slean-test-env/src/lib.rs",
@@ -502,6 +505,8 @@ mod tests {
             // `Lean.findSysroot`
             "ports/slean-lean/src/data/util/path.rs",
             "xtask/src/tcb.rs",
+            // `stock_option`, which asks on its next lines
+            "xtask/src/util.rs",
         ];
         let root = crate::util::repo_root();
         let mut files = Vec::new();

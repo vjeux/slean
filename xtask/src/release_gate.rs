@@ -645,10 +645,11 @@ fn timed(name: &str, f: impl FnOnce() -> Result<String, String>) -> Check {
     check
 }
 
-/// Stock Lean v`lean` for the archive checks: `--stock DIR`, else elan's, installed when missing.
+/// Stock Lean v`lean` for the archive checks: `--stock DIR`, else elan's, installed when missing. Either is
+/// asked whether it is (spec 004 FR71): slean's own `leanchecker` on its own core would say nothing.
 fn stock_lean(args: &Args, lean: &str) -> Result<PathBuf, String> {
-    if let Some(d) = args.value("stock") {
-        return Ok(PathBuf::from(d));
+    if let Some(dir) = crate::util::stock_option(args, lean)? {
+        return Ok(dir);
     }
     let elan_home = std::env::var_os("ELAN_HOME")
         .map(PathBuf::from)
@@ -660,7 +661,7 @@ fn stock_lean(args: &Args, lean: &str) -> Result<PathBuf, String> {
         cmd.args(["toolchain", "install", &format!("leanprover/lean4:v{lean}")]);
         run_check(cmd)?;
     }
-    Ok(dir)
+    slean_test_env::is_stock_of(&dir, lean).map(|()| dir)
 }
 
 /// spec 035 FR34: stock Lean's `leanchecker` on the toolchain `tc`'s core: every module of its

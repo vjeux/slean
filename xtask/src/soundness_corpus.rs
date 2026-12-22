@@ -947,7 +947,7 @@ mod tests {
             let bin = dir.join(name).join("bin");
             std::fs::create_dir_all(&bin).unwrap();
             let text = format!(
-                "#!/bin/sh\n[ \"$1\" = --version ] && echo 'Lean (version {VERSION}, x86_64, commit {commit}, Release)'\n"
+                "#!/bin/sh\n[ \"$1\" = --version ] && echo 'Lean (version {VERSION}, x86_64, commit {commit}, Release)' && exit\necho \"unrecognized option '$1'\" >&2; exit 1\n"
             );
             for tool in ["lean", "leanchecker"] {
                 std::fs::write(bin.join(tool), &text).unwrap();
