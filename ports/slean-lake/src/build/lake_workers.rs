@@ -258,6 +258,10 @@ mod lean_runner {
             let _guard = RunnerGuard;
             super::wait_if_ending();
             (entry.job)();
+            // (not at the build's end: the process's end frees everything)
+            if let Some((_, after)) = super::IN_PROCESS.get() {
+                while !state().shutdown && after() {}
+            }
         }
     }
 
@@ -557,11 +561,14 @@ pub enum Here {
 pub type InProcessRunner =
     fn(&str, &[String], &[(String, String)], Option<&slean_rt::runs::Run>) -> Option<Here>;
 
-static IN_PROCESS: slean_base::sync::OnceLock<InProcessRunner> = slean_base::sync::OnceLock::new();
+static IN_PROCESS: slean_base::sync::OnceLock<(InProcessRunner, fn() -> bool)> =
+    slean_base::sync::OnceLock::new();
 
-/// Installs the in-process session runner for `lake` builds (spec 044 DEC-8).
-pub fn set_in_process_runner(f: InProcessRunner) {
-    let _ = IN_PROCESS.set(f);
+/// Installs the in-process session runner for `lake` builds (spec 044 DEC-8), and what its thread does
+/// `after` each module, for as long as that says there is more: when the modules that wait for this one can
+/// run, and before its slot is free (spec 044 FR47).
+pub fn set_in_process_runner(f: InProcessRunner, after: fn() -> bool) {
+    let _ = IN_PROCESS.set((f, after));
 }
 
 thread_local! {
@@ -615,7 +622,7 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
         let noted = slean_rt::runs::run(file);
         let noted = noted.as_ref();
         if !OUT_OF_PROCESS.with(|c| c.get())
-            && let Some(runner) = IN_PROCESS.get()
+            && let Some((runner, _)) = IN_PROCESS.get()
             // spec 010 FR58: the session's thread holds a place in the process's thread budget,
             // which the helpers of the sessions running beside it leave room for.
             && let Some(here) =

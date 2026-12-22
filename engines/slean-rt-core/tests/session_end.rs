@@ -8,7 +8,7 @@ use core::ffi::c_void;
 use core::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 use slean_rt_core::io::{lean_io_create_dir, lean_io_prim_handle_mk, lean_io_remove_file};
 use slean_rt_core::lean::*;
-use slean_rt_core::session::{self, Session};
+use slean_rt_core::session::{self, Session, SessionLocal};
 use slean_rt_core::task::{
     lean_init_task_manager_using, lean_io_promise_new, lean_io_promise_resolve, lean_task_map_core,
     lean_task_spawn_core,
@@ -473,4 +473,40 @@ fn waiting_for_a_session_s_tasks_leaves_out_those_that_wait() {
     assert_eq!(ran.load(Ordering::SeqCst), 3, "the tasks that run end");
     end(s);
     until("the tasks are freed", || refs(o) == 1);
+}
+
+/// spec 044 FR47: what a session leaves isn't freed where its last task ends, under the task manager's
+/// lock: there a promise that a local of the session kept took that lock again, and every task of the
+/// process waited for good.
+#[test]
+fn a_session_freed_by_its_last_task_frees_no_promise_there() {
+    let _turn = turn();
+    /// Keeps a promise, by its address.
+    #[derive(Default)]
+    struct Keeps(AtomicUsize);
+    impl Drop for Keeps {
+        fn drop(&mut self) {
+            // SAFETY: the reference it keeps, released once.
+            unsafe { lean_dec(*self.0.get_mut() as *mut lean_object) };
+        }
+    }
+    static LOCAL: SessionLocal<Keeps> = SessionLocal::new();
+    let (p, task) = promise();
+    let (open, wait) = gate();
+    let s = Session::new();
+    s.run(|| {
+        LOCAL.get().0.store(p as usize, Ordering::SeqCst);
+        spawn(0, lean_box(0), wait);
+    })
+    .unwrap();
+    // the task has the last reference to the session
+    drop(s);
+    assert_eq!(refs(task), 2);
+    open.send(()).unwrap();
+    until("the promise was freed", || refs(task) == 1);
+    let (ran, count) = counter();
+    spawn(0, lean_box(0), count);
+    until("another task ran", || ran.load(Ordering::SeqCst) == 1);
+    // SAFETY: the reference `promise` gave.
+    unsafe { lean_dec(task) };
 }
