@@ -975,7 +975,7 @@ pub(crate) fn native_main(
     let lean_tiers = LeanTiers::of(m, lean_key.clone());
     // spec 001 DEC-9: a search follows no inference cache of Meta's (only its names would differ);
     // under `diagnostics`, the caches whose misses count unfoldings (spec 027 FR43).
-    ctx.meta_tiers = diag_on.then(|| meta_tiers::MetaTiers::of(m, false, true));
+    ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, false, diag_on));
     let local_insts: Vec<(Name, Expr)> = m
         .local_instances()
         .iter()

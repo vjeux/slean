@@ -1168,7 +1168,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn follows_lean_fun_info(&self) -> bool {
-        self.meta_tiers.is_some()
+        self.meta_tiers.as_ref().is_some_and(|t| t.fun_info_follow)
     }
 
     fn cache_infer_type(&self) -> bool {
@@ -5276,9 +5276,9 @@ fn run_arena_term<U, T>(
             let c = m.inner().ctx().to_cold();
             (c.options().clone(), c.open_decls().clone(), scope)
         });
-        // spec 001 DEC-9: promoted runs skip MetaTiers (which only mirrors Obj inferType/funInfo
-        // caches to reproduce exact `Core.ngen` increments).
-        ctx.meta_tiers = None;
+        // spec 001 DEC-9: a term's elaboration follows no inference cache of Meta's (only its names
+        // would differ).
+        ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, false, false));
         ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
             mctx: mctx.clone(),
             opts: synth_shadow::synth_options(&m.inner().options()),
@@ -6751,12 +6751,11 @@ fn shadow_at(
         let mut ctx = new_meta_ctx(m, dec, spare_mctx);
         // Meta's `inferType` takes its telescopes' names on a miss of its own cache: an inference
         // question follows that cache, and files what Meta would have (spec 027 FR41). Under
-        // `diagnostics`, every question follows Meta's `whnf` cache, whose hits count no
-        // unfolding (spec 027 FR43).
-        let diag = m.inner().is_diagnostics_enabled();
-        if class.infer_family() || diag {
-            ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, class.infer_family(), diag));
-        }
+        // `diagnostics`, every question follows the `funInfo` cache, whose hits count no unfolding
+        // (spec 027 FR43).
+        let infer = class.infer_family();
+        let fun_info = infer || m.inner().is_diagnostics_enabled();
+        ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, infer, fun_info));
         if matches!(
             want,
             Want::Native(_) | Want::Rewrite(..) | Want::KAbstract(..)

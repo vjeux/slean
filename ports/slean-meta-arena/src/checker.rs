@@ -2140,14 +2140,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         let diag = self.unfolds.is_some();
         let cacheable = self.cacheable(e) && (!diag || !self.st.expr(e).has_fvar());
-        // spec 027 FR43: under `diagnostics`, Meta's own `whnf` cache answers a closed term, as
-        // `whnfImp`'s `cached?` does: reduced again its unfoldings would count again. The engine's
-        // do not: they also keep what Meta works out in caches apart (`realizeValue`'s) or has
-        // dropped since.
-        let lean_cache = diag && cacheable;
-        if lean_cache && let Some(r) = C::lean_whnf_cached(self, e) {
-            return Ok(r);
-        }
         if cacheable
             && (!diag || self.repeats_run)
             && let Some(&(r, names, beats)) = self.caches.whnf.get(&e.raw())
@@ -2167,12 +2159,21 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             return Ok(r);
         }
+        // spec 027 FR43: Meta's own `whnf` cache answers a closed term with universe metavariables,
+        // whose result it keeps whatever was assigned since (`whnfImp`'s `cached?`), and under
+        // `diagnostics` every closed term: reduced again its unfoldings would count again. There
+        // the engine's caches do not answer: they also keep what Meta works out in caches apart
+        // (`realizeValue`'s) or has dropped since.
+        let closed = cacheable && !self.st.expr(e).has_fvar();
+        let lean_cache = closed && (diag || self.st.expr(e).has_mvar());
+        if lean_cache && let Some(r) = C::lean_whnf_cached(self, e) {
+            return Ok(r);
+        }
         // spec 027 FR32: a term with metavariables, its own or its variables', which Meta reduces
         // again each time, reduces the same while the metavariables read the same: its result is
         // kept for that state, a hit taking again the names, steps and heartbeats it took
         // (`getStuckMVar?`'s and the projections' `whnf` of the same instance terms, pass after
         // pass of `isDefEqArgs`, were a fifth of FLT's `NumberField.AdeleRing`).
-        let closed = cacheable && !self.st.expr(e).has_fvar();
         let generation = if closed || diag || self.zeta_track.is_some() {
             None
         } else {

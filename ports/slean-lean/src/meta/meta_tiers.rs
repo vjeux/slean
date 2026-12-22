@@ -4,9 +4,10 @@
 //! `src/Lean/Meta/FunInfo.lean`). A telescope takes the generator's names (`mkFreshFVarId`) when
 //! Meta computes it, on a miss of those caches: the engine takes them exactly there, so that the
 //! names after a native answer are the ones Meta's would leave, and files what Meta would have
-//! filed. Under `diagnostics`, also `Meta.Cache.whnf` (`cached?` and `cache`, `whnfImp` in
-//! `src/Lean/Meta/WHNF.lean`): a result it holds is not reduced again, whose unfoldings would
-//! count again (spec 027 FR43).
+//! filed. Also `Meta.Cache.whnf` (`cached?` and `cache`, `whnfImp` in `src/Lean/Meta/WHNF.lean`),
+//! for a closed term with universe metavariables, whose result it keeps whatever was assigned
+//! since, and under `diagnostics` for every closed term, whose unfoldings would count again
+//! (spec 027 FR43).
 
 use super::*;
 use lean_types::lean::meta::basic::{ExprConfigCacheKey, FunInfo, InfoCacheKey};
@@ -23,11 +24,11 @@ pub(crate) struct MetaTiers {
     /// Whether the question follows the inference caches ([`ArenaCtx::follows_lean_caches`]):
     /// an inference question's telescopes take their names on those caches' misses.
     pub(crate) infer_follow: bool,
-    /// Under `diagnostics`, Meta's `whnf` cache as the question found it, with the entries the
-    /// question filed since; and those entries, in order.
-    whnf: Option<
-        lean_types::lean::data::persistent_hash_map::PersistentHashMap<ExprConfigCacheKey, Expr>,
-    >,
+    /// Whether it follows the `funInfo` cache ([`ArenaCtx::follows_lean_fun_info`]).
+    pub(crate) fun_info_follow: bool,
+    /// Meta's `whnf` cache as the question found it, with the entries the question filed since;
+    /// and those entries, in order.
+    whnf: lean_types::lean::data::persistent_hash_map::PersistentHashMap<ExprConfigCacheKey, Expr>,
     pending_whnf: Vec<(ExprConfigCacheKey, Expr)>,
     /// Lean's terms for the engine's ([`encode`]).
     memo: FxHashMap<ExprId, Expr>,
@@ -40,9 +41,9 @@ thread_local! {
 }
 
 impl MetaTiers {
-    /// Meta's caches as a question in `m` finds them: the inference caches, followed when
-    /// `infer_follow`; the `whnf` cache, followed when `whnf`.
-    pub(crate) fn of(m: &MetaM<'_>, infer_follow: bool, whnf: bool) -> Box<MetaTiers> {
+    /// Meta's caches as a question in `m` finds them, the inference caches followed when
+    /// `infer_follow`, the `funInfo` cache when `fun_info_follow`.
+    pub(crate) fn of(m: &MetaM<'_>, infer_follow: bool, fun_info_follow: bool) -> Box<MetaTiers> {
         use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
         Box::new(MetaTiers {
             infer: m.with_state(|s| s.cache().infer_type().clone()),
@@ -50,7 +51,8 @@ impl MetaTiers {
             fun_info: m.with_state(|s| s.cache().fun_info().clone()),
             pending_fun_info: Vec::new(),
             infer_follow,
-            whnf: whnf.then(|| m.with_state(|s| s.cache().whnf().clone())),
+            fun_info_follow,
+            whnf: m.with_state(|s| s.cache().whnf().clone()),
             pending_whnf: Vec::new(),
             memo: FxHashMap::default(),
         })
@@ -166,51 +168,48 @@ pub(super) fn lean_infer_insert(
 
 /// `cached? useCache e` (spec 027 FR43): Meta's `whnf` result for the closed term `e` in the
 /// current configuration, from its cache as the question found it plus the question's own
-/// entries, as the engine's term. `None` where no unfolding is counted (outside `diagnostics`, or
-/// in what `realizeValue` works out in a cache of its own), under a custom `canUnfold?`
-/// (`useWHNFCache` keeps nothing then), and for a result the decoder cannot express.
+/// entries, as the engine's term. `None` in what `realizeValue` works out in a cache of its own,
+/// under a custom `canUnfold?` (`useWHNFCache` keeps nothing then), and for a result the decoder
+/// cannot express.
 pub(super) fn lean_whnf_cached(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
 ) -> Option<ExprId> {
-    if chk.ctx.custom_can_unfold.is_some() || chk.unfolds.is_none() {
+    if chk.ctx.custom_can_unfold.is_some() {
         return None;
     }
     let mut t = chk.ctx.meta_tiers.take()?;
-    let found = match &t.whnf {
-        Some(cache) => lean_term(chk, e, &mut t.memo).and_then(|x| {
-            cache
-                .find(&ExprConfigCacheKey::mk(x, config_key(&chk.ctx)))
-                .cloned()
-        }),
-        None => None,
-    };
+    let found = lean_term(chk, e, &mut t.memo).and_then(|x| {
+        t.whnf
+            .find(&ExprConfigCacheKey::mk(x, config_key(&chk.ctx)))
+            .cloned()
+    });
     chk.ctx.meta_tiers = Some(t);
     let r = found?;
     chk.ctx.dec.expr(&mut chk.st, r.as_obj())
 }
 
 /// `cache useCache e r` (spec 027 FR43): Meta's `whnf` cache gets `e ↦ r` in the current
-/// configuration, filed with the question's answer.
+/// configuration, filed with the question's answer; not what the engine works out again for an
+/// answer Meta's caches hold.
 pub(super) fn lean_whnf_insert(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     r: ExprId,
 ) {
-    if chk.ctx.custom_can_unfold.is_some() || chk.unfolds.is_none() {
+    use slean_meta_arena::ArenaCtx as _;
+    if chk.ctx.custom_can_unfold.is_some() || chk.ctx.mctx().silent > 0 {
         return;
     }
     let Some(mut t) = chk.ctx.meta_tiers.take() else {
         return;
     };
-    if t.whnf.is_some()
-        && let (Some(x), Some(y)) = (
-            lean_term(chk, e, &mut t.memo),
-            lean_term(chk, r, &mut t.memo),
-        )
-    {
+    if let (Some(x), Some(y)) = (
+        lean_term(chk, e, &mut t.memo),
+        lean_term(chk, r, &mut t.memo),
+    ) {
         let key = ExprConfigCacheKey::mk(x, config_key(&chk.ctx));
-        t.whnf = t.whnf.take().map(|c| c.insert(key.clone(), y.clone()));
+        t.whnf = t.whnf.insert(key.clone(), y.clone());
         t.pending_whnf.push((key, y));
     }
     chk.ctx.meta_tiers = Some(t);
