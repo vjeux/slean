@@ -34,7 +34,6 @@ crate::static_name! {
     N_SUNFOLD_MATCH_ALT = "sunfoldMatchAlt";
     N_INACCESSIBLE = "_inaccessible";
     N_PAT_WITH_REF = "_patWithRef";
-    N_SLEAN_KV = "_sleanKV";
     N_ACC_REC = "Acc.rec";
     N_WF_REC = "WellFounded.rec";
     N_EXPONENT_THRESHOLD = "exponentiation.threshold";
@@ -368,10 +367,29 @@ fn infer_throw(
     Some((t, lctx))
 }
 
+/// The `FVarId` Lean's code and messages get for the engine's own variable `i`: the one Meta's
+/// `mkFreshFVarId` gave its binder (`fvar_ngen`), or, where the engine took none for it (a `dsimp`'s
+/// binder), one taken now: no other variable has it.
+pub(super) fn own_fvar_id(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    i: u32,
+) -> lean_types::lean::expr::FVarId {
+    use slean_meta_arena::ArenaCtx as _;
+    let known = chk.ctx.mctx().fvar_ngen.get(&i).copied();
+    let idx = known.unwrap_or_else(|| {
+        let idx = chk.ctx.mctx().ngen.idx;
+        chk.ctx.arena.fresh_name(&mut chk.st);
+        chk.ctx.mctx_mut().fvar_ngen.insert(i, idx);
+        idx
+    });
+    let prefix = chk.ctx.name_obj(&chk.st, chk.ctx.arena.ngen.prefix);
+    lean_types::lean::expr::FVarId::mk(Name::num(prefix, lean_obj::Nat::from_u64(idx)))
+}
+
 /// Declares in `lctx` the binders the engine opened that `e` mentions, so that [`encode`] names
 /// them and an exception shows them by their names, as Meta's telescopes' variables.
 fn declare_binders(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     lctx: &mut lean_types::lean::local_context::LocalContext,
 ) -> Option<()> {
@@ -400,10 +418,8 @@ fn declare_binders(
         if chk.ctx.native_locals.borrow().contains_key(&i) {
             continue;
         }
-        let d = &chk.lctx[i as usize];
-        let prefix = Name::str(Name::anonymous(), lean_obj::LString::new("_slean"));
-        let n = Name::num(prefix, lean_obj::Nat::from_u64(i as u64));
-        let id = lean_types::lean::expr::FVarId::mk(n);
+        let id = own_fvar_id(chk, i);
+        let d = chk.lctx[i as usize];
         let obj = id.clone().into_obj();
         chk.ctx.native_locals.borrow_mut().insert(i, obj);
         let mut memo = FxHashMap::default();
@@ -651,7 +667,7 @@ struct MetaCtx<'a> {
     /// The question's single decoder (owned by [`Persist`], borrowed exclusively for the duration
     /// of this checker call): single source of truth for `fvar_objs`, `fvar_decls`, `kv_objs`,
     /// `kv_slots`, `collected_fvars`, and `delayed` — eliminating `std::mem::take` lending dances
-    /// and making `_sleanKV` / `fvar_objs` desynchronization impossible by construction.
+    /// and making `kv_objs` / `fvar_objs` desynchronization impossible by construction.
     pub(super) dec: &'a mut Dec,
     /// `Core.Context`'s `initHeartbeats`, which a type class search counts anew from its start
     /// (`withCurrHeartbeats`), and `maxHeartbeats` (0: no limit).
@@ -6192,8 +6208,7 @@ fn write_back(
     })
 }
 
-/// Lean's `KVMap` for an arena `MData` id (`nbe_bridge` `KvTable` slot, `_sleanKV` slot, or
-/// explicit non-marker entries).
+/// Lean's `KVMap` for an arena `MData` id: the object its reader keeps (`DataValue::Kept`), or the entries.
 pub(super) fn encode_mdata(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     m: slean_term::MDataId,
@@ -6202,33 +6217,20 @@ pub(super) fn encode_mdata(
         DataValue as LDV, DataValueApi as _, KVMap as LKV, KVMapApi as _,
     };
     let kv = chk.st.mdata(m);
-    // Loaded constants from `slean_kernel_lean::nbe_bridge` carry `[(ANONYMOUS, Nat(slot))]`
-    // pointing into `nbe_bridge`'s `KvTable` (`LOCAL_KV` slots are never exposed here).
-    if let [(n, slean_term::DataValue::Nat(slean_term::NatValue::Small(slot)))] = kv.0.as_slice()
-        && *n == slean_term::NameId::ANONYMOUS
-    {
-        let o = slean_kernel_lean::nbe_bridge::meta_kv_obj(*slot)?;
-        return Some(<LKV as Value>::cast_ref(&o).clone());
-    }
-    for &(n, ref dv) in &kv.0 {
-        if let slean_term::DataValue::Nat(slean_term::NatValue::Small(slot)) = dv
-            && chk.ctx.name_obj(&chk.st, n) == *N_SLEAN_KV.get()
-        {
-            let o = chk.ctx.dec.kv_objs.get(*slot as usize)?;
-            return Some(<LKV as Value>::cast_ref(o).clone());
+    for (_, v) in &kv.0 {
+        if let slean_term::DataValue::Kept(by, k) = v {
+            let o = match by {
+                // (A check's own metadata, `LOCAL_KV`, is never in a term here.)
+                slean_term::Keeper::Declarations => slean_kernel_lean::nbe_bridge::meta_kv_obj(*k)?,
+                slean_term::Keeper::Question => {
+                    chk.ctx.dec.kv_objs.get(usize::try_from(*k).ok()?)?.clone()
+                }
+            };
+            return Some(<LKV as Value>::cast_ref(&o).clone());
         }
-    }
-    // The kernel loader's marker of a loaded constant's metadata (`[(anonymous, slot)]`, which
-    // only its own encoder maps back to the object) is no map of Lean's.
-    if kv.0.iter().any(|&(n, _)| n == NameId::ANONYMOUS) {
-        return None;
     }
     let mut entries = Vec::with_capacity(kv.0.len());
     for &(n, ref dv) in &kv.0 {
-        // Never emit an internal marker map with an anonymous key as a literal `KVMap`.
-        if n == slean_term::NameId::ANONYMOUS {
-            return None;
-        }
         let ldv = match dv {
             slean_term::DataValue::String(s) => {
                 LDV::of_string(lean_obj::LString::new(chk.st.str(*s)))
@@ -6242,7 +6244,9 @@ pub(super) fn encode_mdata(
                 let limbs = chk.st.nat(*id).to_u64_digits();
                 LDV::of_nat(lean_obj::Nat::from_limbs(&limbs))
             }
-            slean_term::DataValue::Int { .. } | slean_term::DataValue::Syntax(_) => return None,
+            slean_term::DataValue::Int { .. }
+            | slean_term::DataValue::Syntax(_)
+            | slean_term::DataValue::Kept(..) => return None,
         };
         entries.push(lean_types::Prod::new(chk.ctx.name_obj(&chk.st, n), ldv));
     }
@@ -9427,9 +9431,8 @@ impl Dec {
                     let n = self.name(st, N_PAT_WITH_REF.get().as_obj());
                     v.push((n, DataValue::Bool(true)));
                 }
-                let slot = self.kv_slot(data_0);
-                let n = self.name(st, N_SLEAN_KV.get().as_obj());
-                v.push((n, DataValue::Nat(slean_term::NatValue::Small(slot))));
+                let kept = DataValue::Kept(slean_term::Keeper::Question, self.kv_slot(data_0));
+                v.push((NameId::ANONYMOUS, kept));
                 KVMap(v)
             }
         };
@@ -9717,7 +9720,7 @@ impl Dec {
         }
     }
 
-    /// The number of the metadata map object `kv` ([`Dec::expr`]'s `_sleanKV` entries), the object
+    /// The number of the metadata map object `kv` (`DataValue::Kept`), the object
     /// kept: its address is its identity.
     fn kv_slot(&mut self, kv: &Obj) -> u64 {
         if let Some(&s) = self.kv_slots.get(&kv.addr())

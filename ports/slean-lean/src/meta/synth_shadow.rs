@@ -1433,21 +1433,6 @@ pub(crate) enum Native {
     InferFailed(super::InferFailed),
 }
 
-/// Whether `e` is Meta's `isDefEqStuck` exception.
-pub(crate) fn is_lean_stuck(e: &lean_types::lean::exception::Exception) -> bool {
-    use lean_types::lean::exception::ExceptionView;
-    use lean_types::lean::internal_exception_id::InternalExceptionIdApi as _;
-    match e.view() {
-        ExceptionView::Internal { id, .. } => {
-            id.idx()
-                == crate::lean_globals::lean::meta::basic::IS_DEF_EQ_STUCK_EXCEPTION_ID
-                    .get()
-                    .idx()
-        }
-        _ => false,
-    }
-}
-
 /// What a question other than a resolution keeps to run `synthPending` natively: Meta's
 /// metavariable context (a pending metavariable's local instances are its declaration's) and
 /// the options a resolution reads.
@@ -2222,19 +2207,14 @@ fn lean_cache_find(
         )
     });
     // `findCachedResult? rawKey`, then the normalized key's (a `.noMVars` query's).
-    // A search the cache keeps as stuck (spec 023 FR84) is the engine's to make again.
-    let not_stuck =
-        |e: &SynthInstanceCacheEntry| !e.result_q().get().is_some_and(cache::is_stuck_value);
     let raw_hit = raw_key
         .as_ref()
-        .and_then(|k| cache::find_entry(&l.transient, &env, &l.opts, k))
-        .filter(not_stuck);
+        .and_then(|k| cache::find_entry(&l.transient, &env, &l.opts, k));
     let (entry, normalized) = match raw_hit {
         Some(e) => (e, false),
         None => match cache_key
             .as_ref()
             .and_then(|k| cache::find_entry(&l.transient, &env, &l.opts, k))
-            .filter(not_stuck)
         {
             Some(e) => (e, true),
             None => {

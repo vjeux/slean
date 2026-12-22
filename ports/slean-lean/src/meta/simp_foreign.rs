@@ -470,17 +470,15 @@ pub(super) fn take_macro_scope(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'
     }
 }
 
-/// The simproc `n`'s `proc` run by Lean on `e` (`SimprocEntry.try` without extra arguments: a
+/// The simproc `proc` run by Lean on `e` (`SimprocEntry.try` without extra arguments: a
 /// `DSimproc`'s step as a `Step`, `DStep.toStep`), by [`call`] in the context `ctx`.
 pub(super) fn simproc(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    n: NameId,
+    proc: slean_meta_arena::simp::simproc::ProcRef,
     e: ExprId,
     ctx: slean_meta_arena::simp::CallCtx,
 ) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
-    let Some(proc) = seed(chk).procs.get(&n).cloned() else {
-        return Ok(None);
-    };
+    let proc = seed(chk).procs.get(proc);
     // `proc : Simproc ⊕ DSimproc`: `.inr` (tag 1) is a `DSimproc`.
     let dsimproc = proc.tag() == Some(1);
     let Some(f) = proc.ctor().map(|c| c.field(0).clone()) else {
@@ -945,9 +943,8 @@ fn import_state(
 }
 
 /// The binders the engine is under, handed over with a term: the Meta context with their
-/// declarations and instances added (each variable named as Meta's `mkFreshFVarId` names it,
-/// [`SimpHost::fvar_name`], or `_simp_local.i` where the engine did not follow Meta's names), the
-/// encodings of the variables, and the variables by those names.
+/// declarations and instances added ([`super::super::own_fvar_id`]), the encodings of the variables, and
+/// the variables by those names.
 struct Locals {
     meta_ctx: lean_types::lean::meta::basic::Context,
     memo: FxHashMap<ExprId, Expr>,
@@ -958,7 +955,7 @@ impl Locals {
     /// The engine's open binders' variables, in order, over `re`'s context; `None` where one's
     /// declaration cannot be encoded.
     fn of(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) -> Option<Locals> {
-        use lean_types::lean::expr::{BinderInfo as LBI, FVarId as LFVarId, FVarIdApi as _};
+        use lean_types::lean::expr::{BinderInfo as LBI, FVarIdApi as _};
         use lean_types::lean::meta::basic::ContextApi as _;
         use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi as _};
         use slean_meta_arena::ArenaCtx as _;
@@ -971,28 +968,13 @@ impl Locals {
             let i = c & !slean_meta_arena::LOCAL_FVAR;
             let x = chk.st.mk_fvar(FVarId(i));
             let d = chk.local_decl(x)?;
-            // A variable opened where the engine does not follow Meta's names (a `dsimp`'s
-            // binder) takes one of its own, which no name Meta makes can be.
-            let n = match <MetaCtx as slean_meta_arena::simp_arith::ArithHost>::fvar_name(
-                chk,
-                FVarId(i),
-            ) {
-                Some(n) => n,
-                None => {
-                    let own = Name::num(
-                        Name::str(Name::anonymous(), lean_obj::LString::new("_simp_local")),
-                        lean_obj::Nat::from_u64(u64::from(i)),
-                    );
-                    chk.ctx.name_id(&mut chk.st, &own)
-                }
-            };
-            vars.push((x, d, n));
+            let id = super::super::own_fvar_id(chk, i);
+            vars.push((x, d, id));
         }
         let mut memo = FxHashMap::default();
         let mut names = FxHashMap::default();
         let mut lctx = re.meta_ctx.lctx().clone();
-        for (x, d, n) in &vars {
-            let id = LFVarId::mk(chk.ctx.name_obj(&chk.st, *n));
+        for (x, d, id) in &vars {
             let user = chk.ctx.name_obj(&chk.st, d.name);
             let ty = encode(chk, d.ty, &mut memo)?;
             let kind = lean_types::lean::local_context::LocalDeclKind::Default;
@@ -1026,8 +1008,8 @@ impl Locals {
                     )
                 }
             };
-            memo.insert(*x, Expr::fvar(id));
-            names.insert(*n, *x);
+            names.insert(chk.ctx.name_id(&mut chk.st, id.name()), *x);
+            memo.insert(*x, Expr::fvar(id.clone()));
         }
         // The binders' instances the engine's telescopes kept aside (`withNewLocalInstances`).
         let mut insts = re.meta_ctx.local_instances().clone();

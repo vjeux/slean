@@ -749,7 +749,7 @@ const LOCAL_KV: u64 = 1 << 63;
 fn kv_marker(slot: u64) -> KVMap {
     KVMap(vec![(
         NameId::ANONYMOUS,
-        slean_term::DataValue::Nat(slean_term::NatValue::Small(slot)),
+        slean_term::DataValue::Kept(slean_term::Keeper::Declarations, slot),
     )])
 }
 
@@ -3033,9 +3033,7 @@ impl<'t, T: Terms> Enc<'t, T> {
                 ExprView::MData(m, x) => match self.t.mdata(m).0.as_slice() {
                     // An export's.
                     [] => Expr::mdata(LKVMap::mk(List::nil()), get(&self.exprs, x)?),
-                    [(n, slean_term::DataValue::Nat(slean_term::NatValue::Small(k)))]
-                        if *n == NameId::ANONYMOUS =>
-                    {
+                    [(_, slean_term::DataValue::Kept(slean_term::Keeper::Declarations, k))] => {
                         let (held, own) = self.kvs?;
                         let kv = if k & LOCAL_KV != 0 {
                             own.borrow().get(k & !LOCAL_KV)?
@@ -4378,7 +4376,7 @@ mod tests {
     }
 
     /// spec 027 FR20: `meta_kv_obj` resolves loaded-constant metadata markers
-    /// `[(NameId::ANONYMOUS, Nat(slot))]` from the active Meta store's `KvTable` and rejects
+    /// (`DataValue::Kept`) from the active Meta store's `KvTable` and rejects
     /// local-only or out-of-range slots.
     #[test]
     fn meta_kv_obj_resolves_loaded_constant_mdata_slots() {
@@ -4425,7 +4423,7 @@ impl Drop for MetaKvtGuard {
 }
 
 /// Looks up the original Lean `KVMap` object recorded in the active Meta store's [`KvTable`] for a
-/// loaded constant's `[(NameId::ANONYMOUS, Nat(slot))]` marker
+/// loaded constant's (`DataValue::Kept`) marker
 /// ([`with_persistent_meta_checker`]). Returns `None` outside a Meta checker call or for
 /// local/unknown slots.
 pub fn meta_kv_obj(slot: u64) -> Option<Obj> {
