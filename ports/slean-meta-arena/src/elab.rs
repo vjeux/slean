@@ -2162,6 +2162,7 @@ pub(crate) mod tests {
                 unification_hints: false,
                 offset_cnstrs: true,
                 config_univ_approx: true,
+                can_unfold_at_matcher: false,
                 in_type_class_resolution: false,
                 univ_approx: true,
                 synth_pending_depth: 0,

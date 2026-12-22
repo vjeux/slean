@@ -581,7 +581,6 @@ struct MetaCtx<'a> {
     /// (`canUnfoldDefault`, or `canUnfoldAtMatcher`).
     env: lean_types::lean::environment::LeanEnvironment,
     transparency: crate::meta::basic::TransparencyMode,
-    at_matcher: bool,
     /// How a projection's structure is reduced (Meta's `proj`).
     proj: ProjMode,
     /// The native metavariable context: the unassigned metavariables decoded and what the
@@ -821,22 +820,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         f: impl FnOnce(&mut slean_meta_arena::Checker<'_, Self>) -> T,
     ) -> T {
-        // No custom predicate (`customCanUnfoldPredicate?`), nor `canUnfoldAtMatcher`
-        // (`canUnfoldPredicateConfig` is a field of the default configuration).
+        // No custom predicate (`customCanUnfoldPredicate?`).
         let custom = chk.ctx.custom_can_unfold.take();
         let cfg = <MetaCtx as slean_meta_arena::ArenaCtx>::config(&chk.ctx).with_meta_defaults();
-        let r = if chk.ctx.at_matcher {
-            let ko = cache_key(&chk.ctx);
-            chk.ctx.at_matcher = false;
-            let kc = cache_key(&chk.ctx);
-            switch_caches(chk, ko, kc);
-            let r = Self::with_config(chk, cfg, f);
-            chk.ctx.at_matcher = true;
-            switch_caches(chk, kc, ko);
-            r
-        } else {
-            Self::with_config(chk, cfg, f)
-        };
+        let r = Self::with_config(chk, cfg, f);
         chk.ctx.custom_can_unfold = custom;
         r
     }
@@ -2022,18 +2009,18 @@ impl MetaCtx<'_> {
         at_matcher: bool,
         f: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> T,
     ) -> T {
-        let saved = (chk.ctx.transparency, chk.ctx.at_matcher);
+        let saved = (chk.ctx.transparency, chk.ctx.acfg.can_unfold_at_matcher);
         if saved == (t, at_matcher) {
             return f(chk);
         }
         let ko = cache_key(&chk.ctx);
         chk.ctx.transparency = t;
-        chk.ctx.at_matcher = at_matcher;
+        chk.ctx.acfg.can_unfold_at_matcher = at_matcher;
         let kc = cache_key(&chk.ctx);
         switch_caches(chk, ko, kc);
         let r = f(chk);
         chk.ctx.transparency = saved.0;
-        chk.ctx.at_matcher = saved.1;
+        chk.ctx.acfg.can_unfold_at_matcher = saved.1;
         switch_caches(chk, kc, ko);
         r
     }
@@ -2374,13 +2361,13 @@ impl ReduceCtx for MetaCtx<'_> {
         let n = c.name();
         let key = (
             (self.transparency as u8) | ((self.env.is_exporting() as u8) << 4),
-            self.at_matcher,
+            self.acfg.can_unfold_at_matcher,
             n,
         );
         // At a matcher (`whnfMatcher` at the reducible transparencies), `canUnfoldAtMatcher`
         // decides: `withCanUnfoldAtMatcherPred` drops a custom predicate
         // (`customCanUnfoldPredicate? := none`), which `fun_prop`'s `withCanUnfoldPred` sets.
-        let custom = if self.at_matcher {
+        let custom = if self.acfg.can_unfold_at_matcher {
             None
         } else {
             self.custom_can_unfold.as_ref()
@@ -2389,7 +2376,7 @@ impl ReduceCtx for MetaCtx<'_> {
             && let Some(&cached) = self.unfold.borrow().get(&key)
         {
             let b = cached == UnfoldCached::Yes;
-            synth_shadow::log_unfold(self.transparency, self.at_matcher, n, b);
+            synth_shadow::log_unfold(self.transparency, self.acfg.can_unfold_at_matcher, n, b);
             return b;
         }
         let name = self.name_obj(st, n);
@@ -2438,7 +2425,7 @@ impl ReduceCtx for MetaCtx<'_> {
         } else if crate::meta::get_unfoldable_const::can_unfold_name_env(
             &self.env,
             self.transparency,
-            self.at_matcher,
+            self.acfg.can_unfold_at_matcher,
             &name,
         ) {
             UnfoldCached::Yes
@@ -2449,7 +2436,7 @@ impl ReduceCtx for MetaCtx<'_> {
         if custom.is_none() {
             self.unfold.borrow_mut().insert(key, cached);
         }
-        synth_shadow::log_unfold(self.transparency, self.at_matcher, n, b);
+        synth_shadow::log_unfold(self.transparency, self.acfg.can_unfold_at_matcher, n, b);
         b
     }
 
@@ -2646,8 +2633,8 @@ impl ReduceCtx for MetaCtx<'_> {
         };
         use crate::meta::basic::TransparencyMode as T;
         let t = chk.ctx.transparency;
-        let at_matcher =
-            chk.ctx.at_matcher || matches!(t, T::Reducible | T::Instances | T::Implicit);
+        let at_matcher = chk.ctx.acfg.can_unfold_at_matcher
+            || matches!(t, T::Reducible | T::Instances | T::Implicit);
         let w = MetaCtx::with_transparency(chk, t, at_matcher, |chk| chk.whnf(rec_arg))?;
         if is_constructor_app(chk, w)? {
             if let Some(u) = chk.unfolds.as_mut() {
@@ -2732,7 +2719,7 @@ impl ReduceCtx for MetaCtx<'_> {
             ProjMode::WhnfCore => chk.whnf_core(x, false, false).map(Some),
             ProjMode::AtMostInstances => {
                 if matches!(chk.ctx.transparency, T::All | T::Default | T::Implicit) {
-                    let m = chk.ctx.at_matcher;
+                    let m = chk.ctx.acfg.can_unfold_at_matcher;
                     MetaCtx::with_transparency(chk, T::Instances, m, |chk| chk.whnf(x)).map(Some)
                 } else {
                     Ok(None)
@@ -2792,7 +2779,7 @@ fn reduce_rec(
     let rname = chk.ctx.name_obj(&chk.st, rec_name);
     let wf = rname == *N_ACC_REC.get() || rname == *N_WF_REC.get();
     let mut major = if wf && chk.ctx.transparency == T::Default {
-        let m = chk.ctx.at_matcher;
+        let m = chk.ctx.acfg.can_unfold_at_matcher;
         let x = args[major_idx];
         MetaCtx::with_transparency(chk, T::All, m, |chk| chk.whnf(x))?
     } else {
@@ -2900,7 +2887,7 @@ fn to_ctor_when_k(
         T::Default
     };
     // `withAtLeastTransparency .default <| withNewMCtxDepth <| isDefEq majorType newType`.
-    let m = chk.ctx.at_matcher;
+    let m = chk.ctx.acfg.can_unfold_at_matcher;
     let ok = MetaCtx::with_transparency(chk, t, m, |chk| {
         with_new_mctx_depth(chk, |chk| {
             slean_meta_arena::defeq::is_def_eq(chk, ty, new_ty)
@@ -3003,7 +2990,7 @@ fn matches_nat_instance(
     if i == inst {
         return Ok(true);
     }
-    let m = chk.ctx.at_matcher;
+    let m = chk.ctx.acfg.can_unfold_at_matcher;
     MetaCtx::with_transparency(chk, T::Instances, m, |chk| chk.is_def_eq(i, inst))
 }
 
@@ -3467,7 +3454,7 @@ fn unfold_default(
     let TExprView::Proj(_, i, x) = chk.st.expr_view(f) else {
         return Ok(Delta::To(e1));
     };
-    let m = chk.ctx.at_matcher;
+    let m = chk.ctx.acfg.can_unfold_at_matcher;
     let x = MetaCtx::with_transparency(chk, T::Instances, m, |chk| chk.whnf(x))?;
     let Some(r) = project_core(chk, x, i) else {
         return Ok(Delta::To(e1));
@@ -3499,7 +3486,7 @@ fn unfold_proj_inst(
     let Some(info) = chk.find_or_load_const(c) else {
         return Ok(None);
     };
-    let m = chk.ctx.at_matcher;
+    let m = chk.ctx.acfg.can_unfold_at_matcher;
     if !MetaCtx::with_transparency(chk, T::Default, m, |chk| chk.ctx.unfold_ok(&chk.st, &info)) {
         return Ok(None);
     }
@@ -3511,7 +3498,7 @@ fn unfold_proj_inst(
     let TExprView::Proj(_, i, x) = chk.st.expr_view(f) else {
         return Ok(None);
     };
-    let m = chk.ctx.at_matcher;
+    let m = chk.ctx.acfg.can_unfold_at_matcher;
     let x = MetaCtx::with_transparency(chk, T::Instances, m, |chk| chk.whnf(x))?;
     let Some(r) = project_core(chk, x, i) else {
         return Ok(None);
@@ -3780,7 +3767,8 @@ fn reduce_matcher_core(
         return Ok(Matched::Not);
     };
     let t = chk.ctx.transparency;
-    let at_matcher = chk.ctx.at_matcher || matches!(t, T::Reducible | T::Instances | T::Implicit);
+    let at_matcher = chk.ctx.acfg.can_unfold_at_matcher
+        || matches!(t, T::Reducible | T::Instances | T::Implicit);
     let need_dite = matches!(t, T::Reducible | T::Instances | T::Implicit);
     let exporting = chk.ctx.env.is_exporting();
     let imported = with_const_facts(chk, c, |f, _| f.imported);
@@ -6575,7 +6563,6 @@ fn option_values(m: &MetaM<'_>) -> OptionValues {
 struct ConfigValues {
     acfg: slean_meta_arena::Config,
     transparency: crate::meta::basic::TransparencyMode,
-    at_matcher: bool,
     proj: ProjMode,
 }
 
@@ -6599,7 +6586,6 @@ fn config_values(m: &MetaM<'_>) -> ConfigValues {
         let v = ConfigValues {
             acfg: arena_config_fields(&cfg),
             transparency: cfg.transparency(),
-            at_matcher: cfg.can_unfold_predicate_config(),
             proj: match proj {
                 PK::No => ProjMode::No,
                 PK::Yes => ProjMode::WhnfCore,
@@ -6648,6 +6634,7 @@ fn arena_config_fields(cfg: &lean_types::lean::meta::basic::Config) -> slean_met
         eta_struct: cfg.eta_struct() as u8,
         proof_irrelevance: cfg.proof_irrelevance(),
         assign_synthetic_opaque: cfg.assign_synthetic_opaque(),
+        can_unfold_at_matcher: cfg.can_unfold_predicate_config(),
         fo_approx: cfg.fo_approx(),
         ctx_approx: cfg.ctx_approx(),
         const_approx: cfg.const_approx(),
@@ -6707,7 +6694,6 @@ fn new_meta_ctx<'a>(
         zeta_delta: acfg.zeta_delta,
         env: m.with_env_ref(|e| e.clone()),
         transparency: cv.transparency,
-        at_matcher: cv.at_matcher,
         arena,
         mvar_ids: Vec::new(),
         mvar_lctxs: Vec::new(),
@@ -6912,8 +6898,7 @@ fn shadow_at(
             // The engine's cache keys are Meta's only if its configuration is Meta's.
             use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
             use slean_meta_arena::ArenaCtx as _;
-            // `canUnfoldPredicateConfig` (bit 23) is the context's `at_matcher`.
-            let native = ctx.config().lean_key() | (ctx.at_matcher as u64) << 23;
+            let native = ctx.config().lean_key();
             let lean = m.context().keyed_config().key();
             if native != lean && !quiet {
                 with_stats(|s| {
@@ -7096,13 +7081,10 @@ fn shadow_at(
 }
 
 /// The key of the checker's caches in the context's reduction settings: what its reductions
-/// depend on ([`slean_meta_arena::Config::reduction_key`], and whether a matcher is being
-/// reduced).
+/// depend on ([`slean_meta_arena::Config::reduction_key`]).
 fn cache_key(ctx: &MetaCtx) -> u32 {
     use slean_meta_arena::ArenaCtx as _;
-    ctx.config().reduction_key()
-        | (ctx.at_matcher as u32) << 24
-        | (ctx.env.is_exporting() as u32) << 25
+    ctx.config().reduction_key() | (ctx.env.is_exporting() as u32) << 25
 }
 
 /// The checker's caches for the settings keyed `from` parked, those for `to` taken out (empty

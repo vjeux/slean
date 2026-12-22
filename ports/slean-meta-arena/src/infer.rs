@@ -752,44 +752,23 @@ pub fn is_prop<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
 }
 
 /// `ArrowPropResult`
-enum ArrowProp {
+pub(crate) enum ArrowProp {
     No,
     Yes,
     Unknown,
-    /// The result type is bound variable `idx` applied to `num_args` arguments.
+    /// The result type is bound variable `idx` applied to `num_args` arguments
+    /// ([`crate::rules::arrow_result_var`]).
     BVar(u32, usize),
 }
 
 /// `Level.isNeverZero`
-fn is_never_zero<C: ArenaCtx>(chk: &Checker<'_, C>, u: LevelId) -> bool {
+pub(crate) fn is_never_zero<C: ArenaCtx>(chk: &Checker<'_, C>, u: LevelId) -> bool {
     use slean_term::LevelView as L;
     match chk.st.level_view(u) {
         L::Succ(_) => true,
         L::Max(a, b) => is_never_zero(chk, a) || is_never_zero(chk, b),
         L::IMax(_, b) => is_never_zero(chk, b),
         _ => false,
-    }
-}
-
-/// `isArrowProposition'.checkProp e numArgs`
-fn check_prop<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, n: usize) -> ArrowProp {
-    match chk.st.expr_view(e) {
-        ExprView::Sort(u) if n == 0 => {
-            if is_never_zero(chk, u) {
-                ArrowProp::No
-            } else if matches!(chk.st.level_view(u), slean_term::LevelView::Zero) {
-                ArrowProp::Yes
-            } else {
-                ArrowProp::Unknown
-            }
-        }
-        ExprView::Pi(_, _, b, _) if n > 0 => check_prop(chk, b, n - 1),
-        ExprView::MData(_, x) => check_prop(chk, x, n),
-        ExprView::App(f, a) => match chk.st.expr_view(f) {
-            ExprView::Const(c, _) if c == C::static_name(chk, "outParam") => check_prop(chk, a, n),
-            _ => ArrowProp::Unknown,
-        },
-        _ => ArrowProp::Unknown,
     }
 }
 
@@ -800,7 +779,7 @@ fn is_arrow_proposition_aux<C: ArenaCtx>(
     n: usize,
 ) -> R<ArrowProp> {
     let process = |chk: &mut Checker<'_, C>, r: ArrowProp, t: ExprId| match r {
-        ArrowProp::BVar(0, k) => check_prop(chk, t, k),
+        ArrowProp::BVar(0, k) => crate::rules::check_prop(chk, t, k),
         ArrowProp::BVar(i, k) => ArrowProp::BVar(i - 1, k),
         r => r,
     };
@@ -814,18 +793,14 @@ fn is_arrow_proposition_aux<C: ArenaCtx>(
             Ok(process(chk, r, t))
         }
         ExprView::MData(_, x) => is_arrow_proposition_aux(chk, x, n),
-        ExprView::BVar(i) if n == 0 => Ok(ArrowProp::BVar(i, 0)),
-        _ if n == 0 => {
-            let (f, nargs) = crate::app_head_arity(&chk.st, e);
-            if let ExprView::BVar(i) = chk.st.expr_view(f) {
-                return Ok(ArrowProp::BVar(i, nargs));
-            }
-            Ok(match is_prop_quick(chk, e)? {
+        _ if n == 0 => Ok(match crate::rules::arrow_result_var(chk, e) {
+            Some((i, nargs)) => ArrowProp::BVar(i, nargs),
+            None => match is_prop_quick(chk, e)? {
                 LB::True => ArrowProp::Yes,
                 LB::False => ArrowProp::No,
                 LB::Undef => ArrowProp::Unknown,
-            })
-        }
+            },
+        }),
         _ => Ok(ArrowProp::Unknown),
     }
 }

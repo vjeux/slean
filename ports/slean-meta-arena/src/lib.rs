@@ -36,6 +36,7 @@ pub mod infer;
 pub mod level;
 pub mod offset;
 pub mod rewrite;
+pub mod rules;
 pub mod simp;
 pub mod simp_arith;
 pub mod synth;
@@ -150,6 +151,9 @@ pub struct Config {
     /// `univApprox` (the configuration's: whether `processPostponed` may approximate; the
     /// context's own is [`Config::univ_approx`]).
     pub config_univ_approx: bool,
+    /// `canUnfoldPredicateConfig`: whether `canUnfoldAtMatcher` says what unfolds (`whnfMatcher`
+    /// reduces a `match`'s scrutinee), not `canUnfoldDefault`.
+    pub can_unfold_at_matcher: bool,
     /// The context's `inTypeClassResolution`.
     pub in_type_class_resolution: bool,
     /// The context's `univApprox`.
@@ -163,7 +167,7 @@ pub struct Config {
 
 impl Config {
     /// `Config.toKey` (`src/Lean/Meta/Basic.lean`): the key Meta's caches file results under
-    /// (`configKey`), outside a matcher's reduction (`canUnfoldPredicateConfig` off).
+    /// (`configKey`).
     pub fn lean_key(&self) -> u64 {
         // `TransparencyMode`'s constructors: all, default, reducible, instances, none, implicit.
         let transparency: u64 = match self.transparency {
@@ -194,6 +198,7 @@ impl Config {
             | (self.proj as u64) << 19
             | b(self.zeta_have) << 21
             | b(self.zeta_unused) << 22
+            | b(self.can_unfold_at_matcher) << 23
     }
 
     /// What `withConfigWithKey c` sees: it replaces the whole `Meta.Config`, so every field of it
@@ -220,14 +225,15 @@ impl Config {
             unification_hints: true,
             offset_cnstrs: true,
             config_univ_approx: true,
+            can_unfold_at_matcher: false,
             ..self
         }
     }
 
     /// The fields the checker's reduction and definitional equality caches depend on, packed:
     /// transparency, beta, iota, the zetas, proj, etaStruct, proofIrrelevance,
-    /// inTypeClassResolution, unificationHints, isDefEqStuckEx, offsetCnstrs and
-    /// assignSyntheticOpaque.
+    /// inTypeClassResolution, unificationHints, isDefEqStuckEx, offsetCnstrs,
+    /// assignSyntheticOpaque and canUnfoldPredicateConfig.
     pub fn reduction_key(&self) -> u32 {
         (self.transparency as u32)
             | (self.beta as u32) << 3
@@ -244,6 +250,7 @@ impl Config {
             | (self.is_def_eq_stuck_ex as u32) << 18
             | (self.offset_cnstrs as u32) << 19
             | (self.assign_synthetic_opaque as u32) << 20
+            | (self.can_unfold_at_matcher as u32) << 21
     }
 
     /// The context's `univApprox`.

@@ -18,7 +18,7 @@
 
 use crate::Checker;
 use crate::ctx::FOREIGN_FVAR;
-use crate::{ArenaCtx, Config, MCtx, MVarKind, Snap, Transparency, decline, eqv_key_of, inst};
+use crate::{ArenaCtx, MCtx, MVarKind, Snap, Transparency, decline, eqv_key_of, inst};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::R;
 use slean_term::{BinderInfo, ExprId, ExprView, FVarId, LevelId, LevelView, NameId, Terms as _};
@@ -2331,21 +2331,6 @@ fn synth_instance_inner<C: SynthHost>(
     Ok(out)
 }
 
-/// `synthPendingImp m`: a resolution of the metavariable's class type, assigned to it.
-/// `synthInstance?`'s configuration from `outer`: `synthInstanceConfig` (the whole configuration
-/// replaced) and `withInTypeClassResolution`.
-pub fn synth_instance_config(outer: Config) -> Config {
-    let mut cfg = outer.with_meta_defaults();
-    cfg.is_def_eq_stuck_ex = true;
-    cfg.transparency = Transparency::Instances;
-    cfg.fo_approx = true;
-    cfg.ctx_approx = true;
-    cfg.const_approx = false;
-    cfg.config_univ_approx = false;
-    cfg.in_type_class_resolution = true;
-    cfg
-}
-
 /// `synthPending m`: resolves the instance a synthetic metavariable `m` stands for, whether it
 /// was assigned.
 pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
@@ -2448,7 +2433,7 @@ fn try_synth_instance<C: SynthHost>(
     lctx: Option<std::rc::Rc<[u32]>>,
     inc_pending: bool,
 ) -> R<Option<Option<ExprId>>> {
-    let mut cfg = synth_instance_config(chk.ctx.config());
+    let mut cfg = crate::rules::synth_instance_config(chk.ctx.config());
     if inc_pending {
         cfg.synth_pending_depth += 1;
     }

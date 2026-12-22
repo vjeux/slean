@@ -113,8 +113,6 @@ pub struct SymArenaCache {
     pub norm_levels: FxHashMap<ExprId, ExprId>,
     /// Cached `hasSameType a b` verdicts keyed by `(env_lctx_epoch, alpha_a, alpha_b)`.
     pub has_same_type: FxHashMap<(u64, ExprId, ExprId), bool>,
-    /// Cached `Sym.isDefEqI a b` verdicts keyed by `(env_lctx_epoch, alpha_a, alpha_b)`.
-    pub def_eq_i: FxHashMap<(u64, ExprId, ExprId), bool>,
     /// Cached `Sym.inferType e` results keyed by `(env_lctx_epoch, alpha_e)`.
     pub infer_type: FxHashMap<(u64, ExprId), ExprId>,
     /// Cached `Sym.getLevel ty` results keyed by `(env_lctx_epoch, alpha_ty)`.
@@ -139,7 +137,6 @@ impl SymArenaCache {
         reset(&mut self.erased_mdata);
         reset(&mut self.norm_levels);
         reset(&mut self.has_same_type);
-        reset(&mut self.def_eq_i);
         reset(&mut self.infer_type);
         reset(&mut self.get_level);
     }
@@ -148,7 +145,6 @@ impl SymArenaCache {
     /// (`alpha_of`, `preprocess_flags`, `erased_mdata`, `norm_levels`).
     pub fn clear_context_caches(&mut self) {
         self.has_same_type.clear();
-        self.def_eq_i.clear();
         self.infer_type.clear();
         self.get_level.clear();
     }

@@ -423,30 +423,3 @@ pub fn has_same_type_cached<C: ArenaCtx>(
     cache.has_same_type.insert(pair, ans);
     Ok(ans)
 }
-
-/// Native `Lean.Meta.Sym.isDefEqI a b` (`isDefEq` at `Transparency::Instances`) on
-/// `slean-meta-arena`, cached in [`SymArenaCache`] under `(epoch, alpha_a, alpha_b)`.
-///
-/// Caller guarantees `a` and `b` carry no metavariables.
-pub fn is_def_eq_i_cached<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    cache: &mut SymArenaCache,
-    epoch: u64,
-    a: ExprId,
-    b: ExprId,
-) -> R<bool> {
-    let ka = alpha_key(&mut chk.st, &mut cache.alpha_of, a);
-    let kb = alpha_key(&mut chk.st, &mut cache.alpha_of, b);
-    if ka == kb {
-        return Ok(true);
-    }
-    let pair = (epoch, ka, kb);
-    if let Some(&ans) = cache.def_eq_i.get(&pair) {
-        return Ok(ans);
-    }
-    let mut cfg = chk.ctx.config();
-    cfg.transparency = Transparency::Instances;
-    let ans = C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, a, b))?;
-    cache.def_eq_i.insert(pair, ans);
-    Ok(ans)
-}

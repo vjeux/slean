@@ -114,7 +114,7 @@ impl MetaTiers {
 /// matcher's reduction marked by its `canUnfold` predicate).
 pub(super) fn config_key(ctx: &MetaCtx<'_>) -> u64 {
     use slean_meta_arena::ArenaCtx as _;
-    ctx.config().lean_key() | (ctx.at_matcher as u64) << 23
+    ctx.config().lean_key()
 }
 
 /// Lean's term for `e` (the question's decoder lent to the resolutions' tiers while the engine
