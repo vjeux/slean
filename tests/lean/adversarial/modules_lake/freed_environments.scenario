@@ -71,10 +71,12 @@ import Adv.Eval
 theorem Uses.text (n : Nat) : 0 + n = n := by simp
 --! file Uses/OnTasks.lean
 import Adv.Eval
+/-- (One after another: two at once end stock Lean with a segmentation fault, one time in four when the
+machine is busy.) -/
 unsafe def Uses.onTasks : IO (List Nat) := do
-  let tasks ← (List.range 8).mapM fun i =>
-    IO.asTask (Adv.evalIn (Nat → Nat → Nat) `Adv.countFrom fun f => f i 200000)
-  tasks.mapM fun t => IO.ofExcept t.get
+  (List.range 8).mapM fun i => do
+    let task ← IO.asTask (Adv.evalIn (Nat → Nat → Nat) `Adv.countFrom fun f => f i 200000)
+    IO.ofExcept task.get
 #eval Uses.onTasks
 --! file Uses/Checked.lean
 import Adv.Eval
