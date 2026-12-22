@@ -287,29 +287,28 @@ pub fn part_hashes_bytes(hashes: &[(&str, u64)]) -> Vec<u8> {
     b
 }
 
-/// [`Contents`] of the pack at `path` whose file has the identity `id` (as its reader read it: its
-/// size, modification time and inode), read once per identity (a pack is renamed into place, never
-/// changed in place); `None` for no pack, or a pack whose modules' records are not all there (a
-/// package pack merged from module packs some of which had none).
-pub fn contents(path: &Path, id: [u64; 5]) -> Option<Contents> {
-    type Memo = rustc_hash::FxHashMap<(PathBuf, [u64; 5]), Option<Contents>>;
+/// [`Contents`] of the pack of content id `id`, which its reader read at `path`, asked of the file once
+/// a content; `None` when the file there is another pack or none by now, or its modules' records are
+/// not all there (a package pack merged from module packs some of which had none).
+pub fn contents(path: &Path, id: [u8; 32]) -> Option<Contents> {
+    type Memo = rustc_hash::FxHashMap<[u8; 32], Option<Contents>>;
     static MEMO: slean_base::sync::OnceLock<slean_base::sync::Mutex<Memo>> =
         slean_base::sync::OnceLock::new();
     // An in-memory module pack (spec 017 DEC-13) is read where it is: it has no file to name.
     if crate::mem_store::is_enabled()
         && let Some((_, pack)) = crate::mem_store::global().get_by_path(path)
     {
-        return contents_in(&pack);
+        return (pack.content_id == id).then(|| contents_in(&pack))?;
     }
     let memo = MEMO.get_or_init(Default::default);
-    let key = (path.to_path_buf(), id);
-    if let Some(c) = memo.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+    if let Some(c) = memo.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
         return c.clone();
     }
-    let c = adapter::open_mapped(path).and_then(|pack| contents_in(&pack));
+    let pack = adapter::open_mapped(path).filter(|pack| pack.content_id == id)?;
+    let c = contents_in(&pack);
     memo.lock()
         .unwrap_or_else(|e| e.into_inner())
-        .insert(key, c.clone());
+        .insert(id, c.clone());
     c
 }
 

@@ -1035,12 +1035,12 @@ pub fn print_import_srcs(input: LString, file_name: LOption<LString>) -> Result<
 // ---------------------------------------------------------------------------------------------
 // spec 011 FR32 Tier 1: the imports a process made and kept.
 
-/// An import the process kept: its arguments' key, the environment, and its modules' files with
-/// their modification times then (a file changed since makes it stale).
+/// An import the process kept: its arguments' key, the environment, and what its modules' files were
+/// when it read them (one that is another now makes it stale).
 struct Frozen {
     key: u64,
     env: lean_obj::Shared<LeanEnvironment>,
-    files: Vec<Option<slean_olean::archive::FileId>>,
+    files: Vec<Option<ReadFrom>>,
 }
 
 /// The process's kept imports, newest last.
@@ -1145,50 +1145,88 @@ fn hash_value(o: &Obj, h: &mut impl std::hash::Hasher, depth: usize) {
     }
 }
 
-/// The identity each region file of `env` had when this process read it, in the order of the
-/// header's regions, whose paths [`stale_file`] reads again (not a copy of each path per kept
-/// import: 55,625 paths of an `import Mathlib` from its loose files).
-pub(crate) fn module_files(env: &LeanEnvironment) -> Vec<Option<slean_olean::archive::FileId>> {
-    use lean_types::lean::compacted_region::CompactedRegionApi as _;
-    use lean_types::lean::environment::EnvironmentHeaderApi as _;
-    // the identity each region's file had when this process read it (no `stat`: a one-shot
-    // process pays nothing for keeping its import)
-    let ids = slean_olean::archive::read_identities()
-        .read()
-        .unwrap_or_else(|e| e.into_inner());
-    crate::env::environment::header(env)
-        .regions()
-        .iter()
-        .map(|r| {
-            let p = r.file_path().to_string();
-            let p = p.as_str().as_bytes();
-            // A part built from a pack's rows (spec 017 FR54) has a region named after the pack,
-            // which no region read recorded: the pack's identity now, just after it was read.
-            ids.get(&slean_olean::archive::path_key(p))
-                .copied()
-                .or_else(|| file_identity(p))
-        })
-        .collect()
+/// spec 044 FR22: what a module's part was read from: a pack, by its content, whatever file holds it; any
+/// other file, by its identity when it was opened. Never by what its path leads to afterwards: a module's
+/// pack replaced while an import read it was kept for good, as the file that replaced it (Dec 22).
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum ReadFrom {
+    Pack([u8; 32]),
+    File(slean_olean::archive::FileId),
 }
 
-/// The first file of the kept import `env` that is not the one it read, and whether an identity was
-/// recorded for it ([`module_files`]'s, `ids`). (Read before anything else of the import: what it holds of
-/// an `.olean` file is that file's bytes, which one rewritten in place no longer has.)
-fn changed_file(
-    env: &LeanEnvironment,
-    ids: &[Option<slean_olean::archive::FileId>],
-) -> Option<(String, bool)> {
+/// What an import made now would read at one path after another: the last one's answer is kept, a package
+/// pack holding thousands of modules.
+#[derive(Default)]
+struct ReadNow(Option<(String, Option<ReadFrom>)>);
+
+impl ReadNow {
+    fn at(&mut self, path: &str) -> Option<ReadFrom> {
+        if let Some((last, read)) = &self.0
+            && last == path
+        {
+            return *read;
+        }
+        let file = std::path::Path::new(path);
+        // spec 044 FR22: within an import, asked of the file system once an import; a recorded build's
+        // (spec 031 FR106) from the file system, each an event
+        let recorded = slean_base::observe::on().then(|| {
+            let bytes = path.as_bytes();
+            slean_olean::archive::FileId::of_path(bytes)
+        });
+        let read = if file.extension().is_some_and(|x| x == "slean") {
+            crate::env::pack_read::pack_id(file).map(ReadFrom::Pack)
+        } else {
+            let id = recorded.unwrap_or_else(|| crate::env::fs_view::file_id(file));
+            id.map(ReadFrom::File)
+        };
+        self.0 = Some((path.to_owned(), read));
+        read
+    }
+}
+
+/// What each region of `env` was read from, in the order of the header's regions, whose paths
+/// [`stale_file`] reads again (not a copy of each path per kept import: 55,625 paths of an `import
+/// Mathlib` from its loose files); `None` when that isn't known (a part file made in memory from a
+/// pack that holds it, spec 017 FR57). No `stat`: a one-shot process pays nothing for keeping its import.
+pub(crate) fn module_files(env: &LeanEnvironment) -> Vec<Option<ReadFrom>> {
     use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     let header = crate::env::environment::header(env);
     let regions = header.regions();
-    if regions.len() != ids.len() {
+    // a part built from a pack's rows (spec 017 FR54)
+    let roots: Vec<&Obj> = regions.iter().map(|r| r.root().as_obj()).collect();
+    let packs = crate::env::pack_read::packs_read(&roots);
+    let ids = slean_olean::archive::read_identities()
+        .read()
+        .unwrap_or_else(|e| e.into_inner());
+    let file = |r: &lean_types::lean::compacted_region::CompactedRegion| {
+        let path = r.file_path().to_string();
+        let key = slean_olean::archive::path_key(path.as_str().as_bytes());
+        ids.get(&key).copied().map(ReadFrom::File)
+    };
+    regions
+        .iter()
+        .zip(packs)
+        .map(|(r, pack)| pack.map(ReadFrom::Pack).or_else(|| file(r)))
+        .collect()
+}
+
+/// The first file of the kept import `env` that is not the one it read, and whether that is known of it
+/// ([`module_files`]'s, `files`). (Read before anything else of the import: what it holds of
+/// an `.olean` file is that file's bytes, which one rewritten in place no longer has.)
+fn changed_file(env: &LeanEnvironment, files: &[Option<ReadFrom>]) -> Option<(String, bool)> {
+    use lean_types::lean::compacted_region::CompactedRegionApi as _;
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    let header = crate::env::environment::header(env);
+    let regions = header.regions();
+    if regions.len() != files.len() {
         return Some((String::new(), false));
     }
-    regions.iter().zip(ids).find_map(|(r, id)| {
+    let mut now = ReadNow::default();
+    regions.iter().zip(files).find_map(|(r, read)| {
         let p = r.file_path().to_string();
         let p = p.as_str();
-        (id.is_none() || file_identity(p.as_bytes()) != *id).then(|| (p.to_string(), id.is_some()))
+        (read.is_none() || now.at(p) != *read).then(|| (p.to_string(), read.is_some()))
     })
 }
 
@@ -1202,14 +1240,15 @@ fn changed_file(
 /// files of is read from those.
 pub(crate) fn stale_file(
     env: &LeanEnvironment,
-    ids: &[Option<slean_olean::archive::FileId>],
+    files: &[Option<ReadFrom>],
     arts: &Obj,
 ) -> Option<(String, bool)> {
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
-    if let Some(changed) = changed_file(env, ids) {
+    if let Some(changed) = changed_file(env, files) {
         return Some(changed);
     }
-    let read: rustc_hash::FxHashSet<_> = ids.iter().flatten().collect();
+    let read: rustc_hash::FxHashSet<_> = files.iter().flatten().collect();
+    let mut at = ReadNow::default();
     let header = crate::env::environment::header(env);
     header.module_names().iter().find_map(|m| {
         if crate::data::data::name_map::basic::name_map_find_q(arts, m)
@@ -1222,36 +1261,10 @@ pub(crate) fn stale_file(
             .ok()
             .and_then(|olean| {
                 let file = crate::env::native_slean::deps_file(m, &olean);
-                file_identity(file.to_string().as_str().as_bytes())
+                at.at(file.to_string().as_str())
             });
         let same = now.is_some_and(|now| read.contains(&now));
         (!same).then(|| (crate::env::module_data::name_string(m), true))
-    })
-}
-
-/// The identity of the file a region named `p` was read from: `p`'s, else, for a module's part
-/// that its own `.slean` holds (spec 017 FR45: native mode writes no `.olean`, `.ir` or `.ir.sig`
-/// file), that `.slean`'s.
-pub(crate) fn file_identity(p: &[u8]) -> Option<slean_olean::archive::FileId> {
-    // spec 044 FR22: within an import, asked of the file system once an import; a recorded build's
-    // (spec 031 FR106) from the file system, each an event
-    let one = |p: &[u8]| match std::str::from_utf8(p) {
-        Ok(path) if !slean_base::observe::on() => {
-            crate::env::fs_view::file_id(std::path::Path::new(path))
-        }
-        _ => slean_olean::archive::FileId::of_path(p),
-    };
-    one(p).or_else(|| {
-        let stem = [
-            &b".olean.private"[..],
-            b".olean.server",
-            b".olean",
-            b".ir.sig",
-            b".ir",
-        ]
-        .iter()
-        .find_map(|ext| p.strip_suffix(*ext))?;
-        one(&[stem, b".slean"].concat())
     })
 }
 
