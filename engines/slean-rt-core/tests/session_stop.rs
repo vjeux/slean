@@ -149,6 +149,10 @@ fn fail(how: &str) {
             unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 60)) };
         }
         "refused" => {
+            // (what frees the sessions that ended is another's: refused, it ends the process)
+            while slean_rt_core::session::to_free() > 0 {
+                std::thread::yield_now();
+            }
             no_more_memory();
             // SAFETY: 1 GiB, which the system refuses now.
             unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 30)) };

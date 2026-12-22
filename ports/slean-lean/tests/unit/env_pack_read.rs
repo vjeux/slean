@@ -831,6 +831,81 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR59: a lookup of a pack-held module's declaration by its name builds none of the pack's
+/// names: the thread holds as much after looking each IR declaration of `Init.Prelude` up as before,
+/// and once it let go of its packs. The names each module's initializers looked up, about 23,000,
+/// were built and stayed in Lake's process for the whole `lake build`.
+#[test]
+fn a_lookup_in_a_pack_builds_no_name() {
+    use lean_types::lean::environment::ModuleDataApi as _;
+    use slean_lean::env::pack_read::{deferred_entries, find_deferred, release_open};
+    let dir = std::env::temp_dir().join(format!("slean-pack-ir-names-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    // two packs of the same declarations: the names are read from the entries of one, built whole,
+    // and looked up in the other
+    let entries_of = |at: &str, with| {
+        let at = dir.join(at);
+        std::fs::create_dir_all(&at).unwrap();
+        prelude_pack(&at, with)?;
+        let ir = slean_lean::env::pack_read::read_package(&at, &name("Init.Prelude"), true, 2)
+            .expect("the pack holds it")
+            .expect("its IR parts");
+        let entries = ir.iter().last()?.fst().entries().clone();
+        entries
+            .iter()
+            .map(|e| e.snd().clone())
+            .find(|e| slean_lean::env::pack_read::is_deferred_marker(e))
+    };
+    let (Some(one), Some(other)) = (
+        entries_of("one", ("Init.Util", "Init/Util")),
+        entries_of("other", ("Init.Notation", "Init/Notation")),
+    ) else {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    };
+    let decls = deferred_entries(&one).expect("built");
+    let names: Vec<Name> = decls
+        .iter()
+        .map(|d| Name::from_obj(d.ctor().expect("a Decl").field(0).clone()))
+        .collect();
+    assert!(names.len() > 1000, "Init.Prelude's declarations");
+    // what this thread's heaps hold
+    let held = || {
+        let heaps = slean_rt::alloc::heap_stats().heaps;
+        let me = heaps.iter().find(|h| h.mine).expect("this thread's").tid;
+        let mine = heaps.iter().filter(|h| h.tid == me);
+        mine.map(|h| h.usage.live).sum::<usize>()
+    };
+    let before = held();
+    for n in &names {
+        assert!(
+            find_deferred(&other, n)
+                .expect("a deferred marker")
+                .is_some()
+        );
+    }
+    let grown = held().saturating_sub(before);
+    assert!(grown < 4096, "{grown} bytes for {} lookups", names.len());
+    release_open();
+    let kept = held().saturating_sub(before);
+    assert!(
+        kept < 4096,
+        "{kept} bytes kept after the packs were let go of"
+    );
+    // another name that has a declaration's hash is another name
+    for (n, last) in names.iter().step_by(20).flat_map(|n| [(n, ""), (n, "zz")]) {
+        let fields = [
+            lean_obj::Value::into_obj(Name::anonymous()),
+            lean_obj::Value::into_obj(LString::new(last)),
+        ];
+        let hash = slean_rt::containers::name::hash_of(n.obj());
+        let same_hash = lean_obj::Obj::new_ctor(1, fields, 8).u64(0, hash).finish();
+        let found = find_deferred(&other, &lean_obj::Value::from_obj(same_hash));
+        assert!(found.expect("a deferred marker").is_none());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Where `a` and `b` first differ as values (scalars, strings, and the constructors and arrays of
 /// them), `None` when they are the same value. `same` keeps the pairs of objects already found to be
 /// (a value's subterms are shared).
@@ -973,9 +1048,10 @@ fn a_pack_held_module_s_entry_is_built_alone_when_looked_up() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// spec 017 FR46: the REPL's `.slean` pickle (`pickleTo` a path not ending in `.olean`) is a module
-/// pack of the one region `saveModuleData` would write, read back as `readModuleData` reads the
-/// file: the same constants under the same names.
+/// spec 017 FR46: the REPL's `.slean` pickle (`pickleTo` a path not ending in `.olean`) is a module pack
+/// that holds any value, not only a module's data, and gives it back: here a tuple with a module's
+/// constants and their names. (Until Dec 22, 2026 this test saved a module's data, and no pickle, which
+/// is a tuple, could be written.)
 #[test]
 fn a_pickle_is_a_module_pack_read_back() {
     use lean_types::ProdApi as _;
@@ -991,17 +1067,35 @@ fn a_pickle_is_a_module_pack_read_back() {
         .expect("Init.Coe's data");
     let data = read.fst();
     let path = dir.join("state.slean");
-    slean_lean::env::native_slean::save_object(&path, &name("Init.Coe"), data).expect("saved");
+    let tuple = lean_types::Prod::new(
+        data.const_names().clone(),
+        lean_types::Prod::new(lean_obj::Nat::small(41), data.constants().clone()),
+    );
+    let value = tuple.into_obj();
+    slean_lean::env::native_slean::save_object(&path, &name("REPL.pickle"), value).expect("saved");
     let bytes = std::fs::read(&path).unwrap();
     assert!(slean_pack::raw::is_pack(&bytes), "a pack");
-    let back = slean_lean::env::native_slean::read_object(&path).expect("read back");
+    let (back, _region) = slean_lean::env::native_slean::read_object(&path).expect("read back");
+    type Names = lean_obj::LArray<Name>;
+    type Constants = lean_obj::LArray<lean_types::lean::declaration::ConstantInfo>;
+    let back =
+        lean_types::Prod::<Names, lean_types::Prod<lean_obj::Nat, Constants>>::from_obj(back);
     // The names by their hashes (Lean's `Name.hash`, of their components).
-    let names = |d: &lean_types::lean::environment::ModuleData| -> Vec<u64> {
-        d.const_names().iter().map(|n| n.hash()).collect()
+    let hashes = |names: &Names| names.iter().map(|n| n.hash()).collect::<Vec<u64>>();
+    assert_eq!(hashes(back.fst()), hashes(data.const_names()));
+    assert_eq!(back.snd().fst().to_small(), Some(41));
+    let values = |cs: &Constants| -> Vec<Vec<Name>> {
+        cs.iter()
+            .map(|c| {
+                let v = slean_lean::data::vocab::declaration::to_constant_val(c);
+                slean_lean::data::util::fold_consts::constants(
+                    lean_types::lean::declaration::ConstantValApi::r#type(&v),
+                )
+            })
+            .collect()
     };
-    assert_eq!(names(back.fst()), names(data));
-    assert_eq!(back.fst().constants().len(), data.constants().len());
-    assert!(!names(data).is_empty());
+    assert_eq!(values(back.snd().snd()), values(data.constants()));
+    assert!(!data.const_names().is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

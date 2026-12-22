@@ -896,6 +896,14 @@ unsafe fn drain_remote_pages(heap: *mut Heap) {
     }
 }
 
+/// Takes what the calling thread needs before its first small block: then such a block wants nothing of the
+/// system, as long as the thread doesn't hold many.
+#[cfg(feature = "runtime")]
+pub(crate) fn settle() {
+    // SAFETY: a block of this allocator, unused, freed once.
+    unsafe { free_block(alloc_block(16)) }
+}
+
 #[inline(never)]
 unsafe fn alloc_slow(bin: usize) -> *mut u8 {
     // SAFETY: I3: the thread's heap is a real one after `init_heap`; I2: the pages of its queues

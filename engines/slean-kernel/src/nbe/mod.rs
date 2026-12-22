@@ -53,6 +53,7 @@ mod locals;
 mod memomap;
 mod prelude;
 mod quot;
+mod rules;
 mod same;
 mod terms;
 mod value;
@@ -874,9 +875,6 @@ pub(crate) struct Vk<
     /// The inductive type of the major premise of a recursor of more than [`RECURSOR_SCAN`]
     /// binders before it, by the recursor's name ([`Vk::major_induct`]).
     rec_majors: FxHashMap<NameId, Option<NameId>>,
-    /// Whether a recursor with more than [`RECURSOR_SCAN`] parameters is its inductive's own
-    /// large-eliminating recursor ([`Vk::recursor_large_elim`]).
-    rec_large_elim: FxHashMap<NameId, bool>,
     /// The position of a constructor's rule among those of a recursor of more than
     /// [`RECURSOR_SCAN`] rules ([`Vk::rule_index`]).
     rec_rules: FxHashMap<(NameId, NameId), Option<u32>>,
@@ -1266,7 +1264,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             delta: FxHashMap::default(),
             rules: FxHashMap::default(),
             rec_majors: FxHashMap::default(),
-            rec_large_elim: FxHashMap::default(),
             rec_rules: FxHashMap::default(),
             sub_level: FxHashMap::default(),
             sub_levels: FxHashMap::default(),
@@ -1485,7 +1482,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.delta.clear();
         self.rules.clear();
         self.rec_majors.clear();
-        self.rec_large_elim.clear();
         self.rec_rules.clear();
         if !keep_levels {
             self.sub_level.clear();
@@ -1559,7 +1555,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         map(&mut self.delta, entries);
         map(&mut self.rules, entries);
         map(&mut self.rec_majors, entries);
-        map(&mut self.rec_large_elim, entries);
         map(&mut self.rec_rules, entries);
         map(&mut self.loaded, entries);
         map(&mut self.support_local, entries);

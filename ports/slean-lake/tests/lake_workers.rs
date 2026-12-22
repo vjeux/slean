@@ -412,7 +412,7 @@ fn session(
 #[test]
 fn a_c_only_run_is_never_a_session_of_this_process() {
     let _slots = SLOTS_TAKEN.lock().unwrap_or_else(|e| e.into_inner());
-    lake_workers::set_in_process_runner(session);
+    lake_workers::set_in_process_runner(session, || false);
     let missing = "/nonexistent/slean-test/lean";
     let args = vec!["M.lean".to_string(), "-c".to_string(), "M.c".to_string()];
     let asked = slots_asked(Kind::Lean);

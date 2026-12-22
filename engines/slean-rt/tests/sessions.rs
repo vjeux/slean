@@ -140,6 +140,11 @@ fn runtime_forget_in_a_session_is_released_when_it_ends() {
             .expect("the session's run");
         assert_eq!(lean_internal_get_rc(o.0), 2, "the session holds it");
         drop(s);
+        // (on the thread that frees ended sessions, spec 044 FR47)
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while lean_internal_get_rc(o.0) != 1 && std::time::Instant::now() < end {
+            std::thread::yield_now();
+        }
         assert_eq!(
             lean_internal_get_rc(o.0),
             1,

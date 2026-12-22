@@ -1,0 +1,14 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+the last one is missing: different, different
+the field is another: different, different
+both are missing: different, different
+one of two is missing: different, different
+the field is what the function takes: different, different
+none is missing: equal, equal
+# Lean 4.37.0
+the last one is missing: equal, equal
+the field is another: different, different
+both are missing: equal, equal
+one of two is missing: equal, equal
+the field is what the function takes: different, different
+none is missing: equal, equal
