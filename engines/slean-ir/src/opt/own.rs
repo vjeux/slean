@@ -9,6 +9,9 @@
 
 #![forbid(unsafe_code)]
 
+mod same_loops;
+pub(super) use same_loops::{Part, State, same_loops};
+
 use std::collections::{BTreeSet, VecDeque};
 use std::fmt::Write;
 
@@ -21,6 +24,10 @@ use crate::types::{
 
 /// The most ways into a function's join points that are followed (`Own.maxWays`).
 const MAX_WAYS: usize = 512;
+
+/// The most objects one of the states may have. A loop that makes a list longer in each round, and still knows every
+/// cell of it, has one more each time and never the same state twice.
+const MAX_OBJECTS: usize = 200;
 
 /// What a constructor's cell is: its index, and its layout as one number (0 for a tagged scalar).
 type Kind = (u32, u64);
@@ -1222,6 +1229,9 @@ pub fn certify(d: &Decl, sigs: &dyn Fn(&Name) -> Option<Sig>) -> Result<Certific
             &p,
             b.params.iter().map(|p| p.x).chain(frees[k].iter().copied()),
         );
+        if q.state().objs.len() > MAX_OBJECTS {
+            return Err("too many objects at a block".into());
+        }
         c.walk(q.state(), b.body, &mut |j, p| {
             ways.push((j, p));
             Ok(())

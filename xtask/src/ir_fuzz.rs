@@ -1914,8 +1914,359 @@ fn gen_many_parameters_case(rng: &mut Rng, idx: usize) -> String {
     )
 }
 
+/// The type of a part of the state in family 21.
+#[derive(Clone, PartialEq)]
+enum Part {
+    Nat,
+    Word,
+    Pair(Box<Part>, Box<Part>),
+    Rec,
+    Opt(Box<Part>),
+    List,
+    Tree,
+}
+
+const CELLS: &str = r#"set_option linter.unusedVariables false
+inductive Tree where
+  | leaf (n : Nat)
+  | one (n : UInt64) (a : Tree)
+  | two (a b : Tree)
+  deriving Inhabited
+structure Rec where
+  a : Nat
+  w : UInt64
+  t : Tree
+  p : Nat × Nat
+  deriving Inhabited
+def Tree.look : Nat → Tree → String
+  | 0, _ => "."
+  | _ + 1, .leaf n => s!"{n}"
+  | d + 1, .one n a => s!"{n}<{a.look d}>"
+  | d + 1, .two a b => s!"[{a.look d} {b.look d}]"
+@[noinline] def kept {α : Type} (a : α) : α := a
+"#;
+
+impl Part {
+    fn random(rng: &mut Rng, depth: usize) -> Part {
+        match rng.range(if depth == 0 { 3 } else { 9 }) {
+            0 => Part::Nat,
+            1 => Part::Word,
+            2 => Part::List,
+            3 => Part::Tree,
+            4 | 5 => Part::Rec,
+            6 => Part::Opt(Box::new(Part::random(rng, depth - 1))),
+            _ => {
+                let (a, b) = (Part::random(rng, depth - 1), Part::random(rng, depth - 1));
+                Part::Pair(Box::new(a), Box::new(b))
+            }
+        }
+    }
+
+    fn lean(&self) -> String {
+        match self {
+            Part::Nat => "Nat".into(),
+            Part::Word => "UInt64".into(),
+            Part::Pair(a, b) => format!("({} × {})", a.lean(), b.lean()),
+            Part::Rec => "Rec".into(),
+            Part::Opt(a) => format!("(Option {})", a.lean()),
+            Part::List => "(List Nat)".into(),
+            Part::Tree => "Tree".into(),
+        }
+    }
+
+    /// A `String` of what `x` holds, not all of it where that may be large.
+    fn show(&self, x: &str) -> String {
+        match self {
+            Part::Nat | Part::Word => format!("toString {x}"),
+            Part::Pair(a, b) => {
+                let (a, b) = (a.show(&format!("{x}.1")), b.show(&format!("{x}.2")));
+                format!("(\"(\" ++ {a} ++ \",\" ++ {b} ++ \")\")")
+            }
+            Part::Rec => format!(
+                "(toString {x}.a ++ \";\" ++ toString {x}.w ++ \";\" ++ {x}.t.look 4 ++ toString {x}.p)"
+            ),
+            Part::Opt(a) => format!(
+                "(match {x} with | none => \"-\" | some v => \"+\" ++ {})",
+                a.show("v")
+            ),
+            Part::List => format!("(toString {x}.length ++ toString ({x}.take 6))"),
+            Part::Tree => format!("{x}.look 6"),
+        }
+    }
+
+    /// `x`, which is of this type, and what can be read out of it, for `env`.
+    fn known(&self, x: &str, env: &mut Vec<(String, Part)>) {
+        env.push((x.to_string(), self.clone()));
+        match self {
+            Part::Pair(a, b) => {
+                a.known(&format!("{x}.1"), env);
+                b.known(&format!("{x}.2"), env);
+            }
+            Part::Rec => {
+                let both = Part::Pair(Box::new(Part::Nat), Box::new(Part::Nat));
+                for (f, t) in [
+                    ("a", Part::Nat),
+                    ("w", Part::Word),
+                    ("t", Part::Tree),
+                    ("p", both),
+                ] {
+                    t.known(&format!("{x}.{f}"), env);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A value of this type, of what `env` has.
+    fn value(&self, rng: &mut Rng, env: &[(String, Part)], depth: usize) -> String {
+        let have: Vec<&String> = env.iter().filter(|e| e.1 == *self).map(|e| &e.0).collect();
+        if !have.is_empty() && (depth == 0 || rng.range(5) < 2) {
+            return (*rng.pick(&have)).clone();
+        }
+        let less = depth.saturating_sub(1);
+        if depth > 1 && rng.range(9) == 0 {
+            let (c, a) = (condition(rng, env), self.value(rng, env, less));
+            return format!("(if {c} then {a} else {})", self.value(rng, env, less));
+        }
+        if depth > 0 && rng.range(20) == 0 {
+            return format!("(kept {})", self.value(rng, env, less));
+        }
+        let mut part = |t: &Part| t.value(rng, env, less);
+        match self {
+            Part::Nat => match part_number(depth) {
+                0 => "3".into(),
+                _ => {
+                    let (a, b) = (part(&Part::Nat), part(&Part::Nat));
+                    format!("(({a} + {b} * 3 + 1) % 1000003)")
+                }
+            },
+            Part::Word if depth == 0 => "5".into(),
+            Part::Word => format!(
+                "({} * 7 + {}.toUInt64)",
+                part(&Part::Word),
+                part(&Part::Nat)
+            ),
+            Part::Pair(a, b) => format!("({}, {})", part(a), part(b)),
+            Part::Rec => {
+                let both = Part::Pair(Box::new(Part::Nat), Box::new(Part::Nat));
+                let all = [
+                    ("a", part(&Part::Nat)),
+                    ("w", part(&Part::Word)),
+                    ("t", part(&Part::Tree)),
+                    ("p", part(&both)),
+                ];
+                if have.is_empty() || rng.coin() {
+                    let all = all.map(|(f, v)| format!("{f} := {v}"));
+                    return format!("({{ {} }} : Rec)", all.join(", "));
+                }
+                let new: Vec<String> = (all.iter().filter(|_| rng.coin()))
+                    .map(|(f, v)| format!("{f} := {v}"))
+                    .collect();
+                match new.is_empty() {
+                    true => (*rng.pick(&have)).clone(),
+                    false => format!("{{ {} with {} }}", rng.pick(&have), new.join(", ")),
+                }
+            }
+            Part::Opt(a) => {
+                let v = part(a);
+                match rng.range(4) {
+                    0 => format!("(none : {})", self.lean()),
+                    _ => format!("(some {v})"),
+                }
+            }
+            Part::List => match part_number(depth) {
+                0 => "([] : List Nat)".into(),
+                _ => format!("({} :: {})", part(&Part::Nat), part(&Part::List)),
+            },
+            Part::Tree => {
+                let (n, w) = (part(&Part::Nat), part(&Part::Word));
+                match (depth, rng.range(4)) {
+                    (0, _) | (_, 0) => format!("(Tree.leaf {n})"),
+                    (_, 1) => format!("(Tree.one {w} {})", self.value(rng, env, less)),
+                    _ => {
+                        let a = self.value(rng, env, less);
+                        format!("(Tree.two {a} {})", self.value(rng, env, less))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Whether a value may still be made of others.
+fn part_number(depth: usize) -> usize {
+    depth.min(1)
+}
+
+fn condition(rng: &mut Rng, env: &[(String, Part)]) -> String {
+    let (a, b) = (Part::Nat.value(rng, env, 1), Part::Nat.value(rng, env, 0));
+    match rng.range(3) {
+        0 => format!("{a} < {b}"),
+        1 => format!("n % {} == 0", 2 + rng.range(4)),
+        _ => format!("{a} % {} == {}", 2 + rng.range(3), rng.range(2)),
+    }
+}
+
+/// Family 21: loops whose state is cells in cells (spec 048 FR7): pairs, structures with numbers in them,
+/// options, lists and trees, taken apart, mixed, held twice, handed on whole, given to another function, and
+/// left and entered again on some ways. The states a loop was given are looked at again at the end.
+fn gen_state_in_cells_case(rng: &mut Rng, idx: usize) -> String {
+    /// One round of the loop `me`, whose state is of the types `state`.
+    fn round(
+        rng: &mut Rng,
+        me: &str,
+        state: &[Part],
+        env: &mut Vec<(String, Part)>,
+        depth: usize,
+        fresh: &mut usize,
+        pad: &str,
+    ) -> String {
+        let deeper = format!("{pad}  ");
+        let mut new = || {
+            *fresh += 1;
+            format!("v{fresh}")
+        };
+        let kind = if depth == 0 { 9 } else { rng.range(10) };
+        match kind {
+            0..2 => {
+                let t = rng.pick(state).clone();
+                let (v, x) = (t.value(rng, env, 2), new());
+                t.known(&x, env);
+                let rest = round(rng, me, state, env, depth - 1, fresh, pad);
+                format!("{pad}let {x} := {v}\n{rest}")
+            }
+            2..5 => {
+                let c = condition(rng, env);
+                let mut other = env.clone();
+                let a = round(rng, me, state, env, depth - 1, fresh, &deeper);
+                let b = round(rng, me, state, &mut other, depth - 1, fresh, &deeper);
+                format!("{pad}if {c} then\n{a}{pad}else\n{b}")
+            }
+            5..8 => {
+                let apart = |t: &Part| matches!(t, Part::Opt(_) | Part::List | Part::Tree);
+                let have: Vec<_> = env.iter().filter(|e| apart(&e.1)).cloned().collect();
+                if have.is_empty() {
+                    return round(rng, me, state, env, depth - 1, fresh, pad);
+                }
+                let (x, t) = rng.pick(&have).clone();
+                let (a, b) = (new(), new());
+                let ways: Vec<(String, Vec<(String, Part)>)> = match t {
+                    Part::Opt(t) => vec![
+                        ("none".into(), vec![]),
+                        (format!("some {a}"), vec![(a, *t)]),
+                    ],
+                    Part::List => {
+                        let of = vec![(a.clone(), Part::Nat), (b.clone(), Part::List)];
+                        vec![("[]".into(), vec![]), (format!("{a} :: {b}"), of)]
+                    }
+                    _ => vec![
+                        (format!(".leaf {a}"), vec![(a.clone(), Part::Nat)]),
+                        (
+                            format!(".one {a} {b}"),
+                            vec![(a.clone(), Part::Word), (b.clone(), Part::Tree)],
+                        ),
+                        (
+                            format!(".two {a} {b}"),
+                            vec![(a, Part::Tree), (b, Part::Tree)],
+                        ),
+                    ],
+                };
+                let mut text = format!("{pad}match {x} with\n");
+                for (way, of) in ways {
+                    let mut env = env.clone();
+                    of.iter().for_each(|(x, t)| t.known(x, &mut env));
+                    let rest = round(rng, me, state, &mut env, depth - 1, fresh, &deeper);
+                    text += &format!("{pad}| {way} =>\n{rest}");
+                }
+                text
+            }
+            _ => {
+                let next: Vec<String> = state.iter().map(|t| t.value(rng, env, 2)).collect();
+                match rng.range(14) {
+                    0 => format!("{pad}({})\n", next.join(", ")),
+                    1 => {
+                        let (all, first) = (next.join(" "), &next[0]);
+                        let rest = match state.len() {
+                            1 => first.clone(),
+                            _ => format!("({first}, r.2)"),
+                        };
+                        format!("{pad}let r := {me} (n - 1) {all}\n{pad}{rest}\n")
+                    }
+                    _ => format!("{pad}{me} (n - 1) {}\n", next.join(" ")),
+                }
+            }
+        }
+    }
+    let mut src = String::from(CELLS);
+    let mut main = String::new();
+    for f in 0..3 {
+        let mut state: Vec<Part> = (0..rng.range(2)).map(|_| Part::random(rng, 1)).collect();
+        let (a, b) = (Part::random(rng, 2), Part::random(rng, 1));
+        state.insert(0, Part::Pair(Box::new(a), Box::new(b)));
+        let all = |sep: &str, of: &dyn Fn(usize, &Part) -> String| {
+            let parts: Vec<String> = state.iter().enumerate().map(|(k, t)| of(k, t)).collect();
+            parts.join(sep)
+        };
+        let result = all(" × ", &|_, t| t.lean());
+        let mut env = vec![("n".to_string(), Part::Nat)];
+        for (k, t) in state.iter().enumerate() {
+            t.known(&format!("s{k}"), &mut env);
+        }
+        let depth = 1 + rng.range(5);
+        src += &format!(
+            "@[noinline] partial def go{f} (n : Nat) {} : {result} :=\n  if n == 0 then ({}) else\n{}\n",
+            all(" ", &|k, t| format!("(s{k} : {})", t.lean())),
+            all(", ", &|k, _| format!("s{k}")),
+            round(
+                rng,
+                &format!("go{f}"),
+                &state,
+                &mut env,
+                depth,
+                &mut 0,
+                "    "
+            ),
+        );
+        for (k, t) in state.iter().enumerate() {
+            let one = [("n".to_string(), Part::Nat)];
+            let made = t.value(rng, &one, 3);
+            src += &format!(
+                "@[noinline] def mk{f}_{k} (n : Nat) : {} := {made}\n",
+                t.lean()
+            );
+        }
+        // (`x`, of the loop's result type, shown)
+        let whole = |x: &str| match state.len() {
+            1 => state[0].show(x),
+            _ => format!(
+                "{} ++ \" \" ++ {}",
+                state[0].show(&format!("{x}.1")),
+                state[1].show(&format!("{x}.2"))
+            ),
+        };
+        let again = match state.len() {
+            1 => "r".to_string(),
+            _ => "r.1 r.2".into(),
+        };
+        main += &format!(
+            "  for n in [0, 1, 2, 3, 9, 26] do\n    {}\n    let r := go{f} n {}\n    \
+             IO.println (s!\"cells_{idx} go{f} {{n}}: \" ++ {})\n    \
+             let r := go{f} (n + 1) {again}\n    IO.println (\"  again: \" ++ {})\n    \
+             IO.println (\"  given: \" ++ {})\n",
+            all("; ", &|k, _| format!(
+                "let a{k} := mk{f}_{k} (n + args.length)"
+            )),
+            all(" ", &|k, _| format!("a{k}")),
+            whole("r"),
+            whole("r"),
+            all(" ++ \" \" ++ ", &|k, t| t.show(&format!("a{k}"))),
+        );
+    }
+    format!("{src}def main (args : List String) : IO Unit := do\n{main}")
+}
+
 /// The families, by number.
-const FAMILIES: [fn(&mut Rng, usize) -> String; 21] = [
+const FAMILIES: [fn(&mut Rng, usize) -> String; 22] = [
     gen_nat_facts_case,
     gen_int_uint_float_case,
     gen_array_flat_string_case,
@@ -1937,6 +2288,7 @@ const FAMILIES: [fn(&mut Rng, usize) -> String; 21] = [
     gen_freed_cells_case,
     gen_bounds_of_types_case,
     gen_many_parameters_case,
+    gen_state_in_cells_case,
 ];
 
 /// Program `idx` of a run: of the family `only`, else of each by turns; its shape from `rng`.
