@@ -279,60 +279,6 @@ pub fn get_instances(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Vec<Instance>> {
     })
 }
 
-/// Reports a heartbeat timeout or cancellation hit inside native `SynthInstance` with Lean's
-/// exact `"failed to synthesize"` runtime error wrapper (spec 023 FR39).
-fn throw_synth_stop(
-    m: &mut MetaM<'_>,
-    ty: &Expr,
-    stop: crate::meta::arena::synth_shadow::SynthStop,
-) -> MetaResult<Option<AbstractMVarsResult>> {
-    use crate::meta::arena::synth_shadow::SynthStop;
-    let res: MetaResult<()> = match stop {
-        SynthStop::Interrupted => m.inner_mut().check_interrupted(),
-        SynthStop::SynthHeartbeats => {
-            let max_hb = get_max_heartbeats(m.options());
-            let opt_name = lean::synth_instance_max_heartbeats_option().name().clone();
-            let hb = core_lean::get_num_heartbeats();
-            let init = Nat::from_u64(
-                hb.to_u64()
-                    .unwrap_or(0)
-                    .saturating_sub(max_hb.to_u64().unwrap_or(0).saturating_add(1)),
-            );
-            let ctx = m.inner().ctx();
-            let cold = crate::core::rt::core_m::copy_of(ctx.to_cold()).with_init_heartbeats(init);
-            let cctx = crate::core::rt::core_m::copy_of(&ctx).with_to_cold(cold);
-            m.with_inner(
-                |c| c.rebind(&cctx),
-                |m| {
-                    core_lean::core_check_max_heartbeats_core(
-                        m.inner_mut(),
-                        "typeclass",
-                        &opt_name,
-                        &max_hb,
-                    )
-                },
-            )
-        }
-        SynthStop::CoreHeartbeats => {
-            let core_max = m.inner().ctx().to_cold().max_heartbeats().clone();
-            let opt_name = Name::str(Name::anonymous(), lean_obj::LString::new("maxHeartbeats"));
-            core_lean::core_check_max_heartbeats_core(m.inner_mut(), "", &opt_name, &core_max)
-        }
-    };
-    match res {
-        Ok(()) => Ok(None),
-        Err(ex) if ex.is_runtime() => {
-            let diag = lean::use_diagnostic_msg();
-            let exm = core_lean::exception_to_message_data(ex);
-            throw_error(
-                m,
-                m!("failed to synthesize", indent_expr(ty), "\n", exm, diag),
-            )
-        }
-        Err(ex) => Err(ex),
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // The entry points: `synthInstanceCore?` (preprocessing, the cache with its recorded
 // dependencies, the search) and its wrappers. The cache helpers run Lean's compiled code.
@@ -514,20 +460,11 @@ fn synth_instance_search(
                 };
                 // Native type class resolution (spec 023 FR83, spec 006 FR11): the old Obj
                 // search engine is deleted; every resolution runs natively on slean-meta-arena.
-                use crate::meta::arena::synth_shadow::{Native, native_main};
                 let before = m.mctx();
                 let ngen = m.inner().with_state(|s| s.ngen().clone());
-                match native_main(m, &raw_key, &ty, &t, max_size, before, ngen)? {
-                    Native::Answer(res) => Ok(res),
-                    Native::Stuck => crate::meta::basic_misc::throw_is_def_eq_stuck(),
-                    Native::Stop(stop) => throw_synth_stop(m, &t, stop),
-                    // spec 023 FR34: Lean's own `getInstances` throws it, with its message.
-                    Native::NotAClass => get_instances(m, t.clone()).map(|_| None),
-                    // spec 023 FR34: `getUnfoldableConst?`'s exception, or `getFunInfo`'s, where
-                    // the search met the constant.
-                    Native::Thrown(t) => t.throw(m),
-                    Native::InferFailed(t) => crate::meta::arena::throw_infer_failed(m, t),
-                }
+                crate::meta::arena::synth_shadow::native_main(
+                    m, &raw_key, &ty, &t, max_size, before, ngen,
+                )
             })
         };
         let raw_entry = cache::find_cached_result_q(m, raw_key.clone())?;

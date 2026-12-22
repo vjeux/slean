@@ -605,9 +605,13 @@ struct MetaCtx<'a> {
     /// `kv_slots`, `collected_fvars`, and `delayed` — eliminating `std::mem::take` lending dances
     /// and making `_sleanKV` / `fvar_objs` desynchronization impossible by construction.
     pub(super) dec: &'a mut Dec,
-    /// The heartbeat count past which the question declines ([`ArenaCtx::check_heartbeats`]): the
-    /// elaboration's `initHeartbeats + maxHeartbeats` (`None`: no limit).
-    heartbeat_limit: Option<u64>,
+    /// `Core.Context.initHeartbeats`, which the limits count from: the elaboration's, or a type
+    /// class search's own while it runs (`withCurrHeartbeats`:
+    /// [`slean_meta_arena::synth::SynthHost::start_heartbeats`]).
+    init_heartbeats: u64,
+    /// `Core.Context.maxHeartbeats` (0: no limit): past it the question declines
+    /// ([`ArenaCtx::check_heartbeats`]).
+    max_heartbeats: u64,
     /// The elaboration's cancellation token (`Core.Context.cancelTk?`), read with the session's
     /// cancel ([`MetaCtx::interrupted`]).
     cancel_tk: Option<lean_types::init::system::cancel_token::CancelToken>,
@@ -733,15 +737,21 @@ struct MetaCtx<'a> {
     pub(crate) meta_tiers: Option<Box<meta_tiers::MetaTiers>>,
     /// Definitions whose body is hidden from this module (`recordUnfoldAxiom`).
     pub(crate) unfold_axioms: RefCell<Vec<NameId>>,
-    /// Chronological `trace.Meta.{isDefEq,isLevelDefEq,synthInstance}*` buffer when tracing is on
-    /// for a standalone native `is_def_eq` call (spec 023 FR79). `None` when tracing is off.
+    /// Chronological `trace.Meta.{isDefEq,isLevelDefEq,synthInstance,synthPending}*` buffer when
+    /// tracing is on (spec 023 FR36, FR79). `None` when tracing is off.
     pub(crate) defeq_trace: Option<Vec<slean_meta_arena::trace::ArenaTraceEvent>>,
-    /// Whether `trace.Meta.synthInstance*` is also active during a traced `is_def_eq` call.
+    /// Whether the question records the `isDefEq` and `isLevelDefEq` events.
+    pub(crate) defeq_tracing: bool,
+    /// Whether the question records the `synthInstance` and `synthPending` events.
     pub(crate) synth_tracing: bool,
     /// Whether `diagnostics` is enabled for this question.
     pub(crate) diag_on: bool,
-    /// Instances recorded by nested `synthPending` when `diag_on` is true.
+    /// Instances a type class search tried when `diag_on` is true (`recordInstance`).
     pub(crate) diag_instances: RefCell<Vec<NameId>>,
+    /// The `recordSynthPendingFailure` entries of `synthPending` when `diag_on` is true: the class
+    /// type as Lean's key, and for the message as the search's metavariable context instantiated it
+    /// then (Lean's keeps that context).
+    pub(crate) diag_synth_pending: RefCell<Vec<(Expr, synth_shadow::EngineTerm)>>,
     /// Whether `Meta.Context.trackZetaDelta` is enabled for this question.
     track_zeta_delta: bool,
     /// `Meta.Context.cacheInferType` for this question.
@@ -751,8 +761,11 @@ struct MetaCtx<'a> {
     /// What Meta throws where the question stopped at a constant (`getUnfoldableConst?` of one the
     /// environment does not have, `getFunInfo` of one it cannot realize for), after the question.
     thrown: Option<Thrown<NameId>>,
-    /// Runtime stop condition (`maxRecDepth` / `maxHeartbeats` / `interrupted`) hit during native `isDefEq`.
+    /// Runtime stop condition (`maxRecDepth` / `maxHeartbeats` / `interrupted`) hit during the
+    /// question, outside any type class search.
     defeq_stop: Cell<Option<slean_meta_arena::DefEqStop>>,
+    /// The exception a type class search of the question ended with.
+    pub(super) search_error: Option<Box<synth_shadow::SearchError>>,
     /// Exponents that exceeded `exponentiation.threshold` during native `reduce_nat` / `eval_nat`,
     /// flushed through `check_exponent` to emit Lean's warning.
     exponent_warnings: RefCell<Vec<Vec<u64>>>,
@@ -1238,6 +1251,11 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         slean_leanobj::abi::add_heartbeats(n);
     }
 
+    fn forget_exception(chk: &mut slean_meta_arena::Checker<'_, Self>) {
+        chk.ctx.search_error = None;
+        simp_native::forget_thrown();
+    }
+
     fn check_heartbeats(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
         // One per step, not per term the step made: what the overlay already holds from earlier
         // questions on the thread (which the scheduling decides) would decide the count.
@@ -1659,7 +1677,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn defeq_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
-        chk.ctx.defeq_trace.is_some() || chk.ctx.synth.as_ref().is_some_and(|s| s.defeq_tracing)
+        chk.ctx.defeq_tracing
     }
 
     fn defeq_trace_push(
@@ -1668,9 +1686,6 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     ) {
         if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
             dt.push(slean_meta_arena::trace::ArenaTraceEvent::DefEq(ev));
-        } else if let Some(s) = chk.ctx.synth.as_mut() {
-            s.trace
-                .push(slean_meta_arena::trace::ArenaTraceEvent::DefEq(ev));
         }
     }
 
@@ -1680,9 +1695,6 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     ) {
         if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
             dt.push(slean_meta_arena::trace::ArenaTraceEvent::Level(ev));
-        } else if let Some(s) = chk.ctx.synth.as_mut() {
-            s.trace
-                .push(slean_meta_arena::trace::ArenaTraceEvent::Level(ev));
         }
     }
 }
@@ -2038,11 +2050,25 @@ impl MetaCtx<'_> {
                 .is_some_and(slean_init::system::init::system::cancel_token::is_set)
     }
 
-    /// Whether the elaboration's heartbeats are past its `maxHeartbeats`
-    /// ([`MetaCtx::heartbeat_limit`]).
+    /// Whether the elaboration's heartbeats, or a type class search's own while it runs, are past
+    /// `maxHeartbeats` (`Core.checkMaxHeartbeats`).
     pub(crate) fn past_heartbeat_limit(&self) -> bool {
-        self.heartbeat_limit
-            .is_some_and(|l| slean_leanobj::abi::heartbeats() > l)
+        self.max_heartbeats != 0 && self.heartbeats_spent() > self.max_heartbeats
+    }
+
+    /// `IO.getNumHeartbeats - initHeartbeats`.
+    fn heartbeats_spent(&self) -> u64 {
+        slean_leanobj::abi::heartbeats().saturating_sub(self.init_heartbeats)
+    }
+
+    /// Records the question's trace events of the kinds asked for
+    /// ([`synth_shadow::arena_trace_flags`]).
+    fn trace_events(&mut self, (synth, defeq): (bool, bool)) {
+        if synth || defeq {
+            self.defeq_trace = Some(Vec::new());
+            self.synth_tracing = synth;
+            self.defeq_tracing = defeq;
+        }
     }
 
     /// The index (`LocalDecl.index`) of free variable `k`'s declaration in the question's local
@@ -5632,9 +5658,11 @@ struct NativeEffects {
     trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
     diag_unfolds: Vec<(Name, u64)>,
     diag_instances: Vec<Name>,
+    synth_pending_failures: Vec<(Expr, synth_shadow::EngineTerm)>,
     unfold_axioms: Vec<Name>,
     zeta_delta_fvars: Vec<lean_types::lean::expr::FVarId>,
     defeq_stop: Option<slean_meta_arena::DefEqStop>,
+    search_error: Option<Box<synth_shadow::SearchError>>,
     exponent_warnings: Vec<Vec<u64>>,
     custom_unfold_err: Option<lean_types::lean::exception::Exception>,
     thrown: Option<Thrown<Name>>,
@@ -5642,6 +5670,8 @@ struct NativeEffects {
     infer_throw: Option<InferFailed>,
 }
 
+/// Writes a question's effects into Meta's state, then throws the exception it met, if one: what
+/// Lean recorded before an exception (traces, diagnostics) stays in its state (spec 023 FR105).
 fn flush_native_effects(
     m: &mut MetaM<'_>,
     eff: Option<NativeEffects>,
@@ -5652,40 +5682,6 @@ fn flush_native_effects(
     for limbs in eff.exponent_warnings {
         let nat = lean_obj::Nat::from_limbs(&limbs);
         let _ = crate::env::safe_exponentiation::check_exponent(m.inner_mut(), nat, true)?;
-    }
-    if let Some(ex) = eff.custom_unfold_err {
-        return Err(ex);
-    }
-    if let Some(t) = eff.thrown {
-        return t.throw(m);
-    }
-    if let Some((t, lctx)) = eff.infer_throw {
-        return m.with_lctx(lctx, |m| throw_infer(m, t));
-    }
-    if let Some(stop) = eff.defeq_stop {
-        match stop {
-            slean_meta_arena::DefEqStop::MaxRecDepth => {
-                return Err(crate::core::rt::core_m::max_rec_depth_error(
-                    m.inner().ctx().r#ref().clone(),
-                ));
-            }
-            slean_meta_arena::DefEqStop::MaxHeartbeatsWhnf => {
-                crate::core::rt::imports::core_check_system(m.inner_mut(), "whnf")?;
-            }
-            slean_meta_arena::DefEqStop::MaxHeartbeats
-            | slean_meta_arena::DefEqStop::Interrupted => {
-                crate::core::rt::imports::core_check_system(
-                    m.inner_mut(),
-                    "definitional equality",
-                )?;
-            }
-            slean_meta_arena::DefEqStop::NatShiftLeftTooBig => {
-                let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(
-                    "Nat.shiftLeft exponent is too big",
-                ));
-                return crate::meta::imports::throw_error_meta(m, msg);
-            }
-        }
     }
     if !eff.trace.is_empty() {
         synth_shadow::replay_arena_trace_with_mvars(
@@ -5704,13 +5700,77 @@ fn flush_native_effects(
     for n in eff.diag_instances {
         crate::meta::imports::record_instance(m, n)?;
     }
+    for (ty, shown) in eff.synth_pending_failures {
+        shown.within(m, |m, shown| {
+            crate::meta::basic_state::record_synth_pending_failure(m, ty, &shown)
+        })?;
+    }
     for n in eff.unfold_axioms {
         crate::meta::basic_state::record_unfold_axiom(m, n);
     }
     for fv in eff.zeta_delta_fvars {
         crate::meta::basic_misc::add_zeta_delta_fvar_id(m, fv);
     }
-    Ok(())
+    if let Some(ex) = eff.custom_unfold_err {
+        return Err(ex);
+    }
+    if let Some(t) = eff.thrown {
+        return t.throw(m);
+    }
+    if let Some((t, lctx)) = eff.infer_throw {
+        return m.with_lctx(lctx, |m| throw_infer(m, t));
+    }
+    if let Some(e) = eff.search_error {
+        return e.throw(m);
+    }
+    match eff.defeq_stop {
+        Some(stop) => throw_stop(m, stop),
+        None => Ok(()),
+    }
+}
+
+/// Throws what Lean throws at the limit `stop` names (`checkSystem`, `withIncRecDepth`): nothing
+/// for an interruption that is no longer asked for.
+fn throw_stop(
+    m: &mut MetaM<'_>,
+    stop: slean_meta_arena::DefEqStop,
+) -> crate::meta::imports::MetaResult<()> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use slean_meta_arena::DefEqStop as S;
+    let (module, option, max) = match stop {
+        S::MaxRecDepth => {
+            return Err(crate::core::rt::core_m::max_rec_depth_error(
+                m.inner().ctx().r#ref().clone(),
+            ));
+        }
+        S::Interrupted => {
+            return crate::core::rt::imports::core_check_interrupted(m.inner_mut());
+        }
+        S::NatShiftLeftTooBig => {
+            let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(
+                "Nat.shiftLeft exponent is too big",
+            ));
+            return crate::meta::imports::throw_error_meta(m, msg);
+        }
+        S::MaxHeartbeatsTypeclass => (
+            "typeclass",
+            crate::meta::imports::synth_instance_max_heartbeats_option()
+                .name()
+                .clone(),
+            crate::meta::synth_instance::get_max_heartbeats(m.options()),
+        ),
+        S::MaxHeartbeats | S::MaxHeartbeatsWhnf => (
+            if stop == S::MaxHeartbeats {
+                "isDefEq"
+            } else {
+                "whnf"
+            },
+            Name::str(Name::anonymous(), lean_obj::LString::new("maxHeartbeats")),
+            m.inner().ctx().to_cold().max_heartbeats().clone(),
+        ),
+    };
+    let module = Name::str(Name::anonymous(), lean_obj::LString::new(module));
+    crate::env::core_m_ops::throw_max_heartbeat(m.inner_mut(), module, option, &max)
 }
 
 /// The question's `zetaDeltaFVarIds` ([`slean_meta_arena::Checker::zeta_track`]), taken: the
@@ -5784,6 +5844,7 @@ fn stash_native_effects(
     unfolds_map: Unfolds,
 ) {
     let defeq_stop = chk.ctx.defeq_stop.take();
+    let search_error = chk.ctx.search_error.take();
     let custom_unfold_err = chk
         .ctx
         .custom_can_unfold
@@ -5792,13 +5853,15 @@ fn stash_native_effects(
     let has_trace = chk.ctx.defeq_trace.as_ref().is_some_and(|v| !v.is_empty());
     let has_diag = chk.ctx.diag_on
         && (unfolds_map.as_ref().is_some_and(|m| !m.is_empty())
-            || !chk.ctx.diag_instances.borrow().is_empty());
+            || !chk.ctx.diag_instances.borrow().is_empty()
+            || !chk.ctx.diag_synth_pending.borrow().is_empty());
     let has_axioms = !chk.ctx.unfold_axioms.borrow().is_empty();
     let zeta_delta_fvars = take_zeta_delta_fvars(chk);
     let has_zd = !zeta_delta_fvars.is_empty();
     let has_exp_warn = !chk.ctx.exponent_warnings.borrow().is_empty();
     let thrown = take_thrown(chk);
     if defeq_stop.is_some()
+        || search_error.is_some()
         || custom_unfold_err.is_some()
         || thrown.is_some()
         || has_trace
@@ -5847,6 +5910,7 @@ fn stash_native_effects(
             .drain(..)
             .map(|n| chk.ctx.name_obj(&chk.st, n))
             .collect();
+        let synth_pending_failures = std::mem::take(&mut *chk.ctx.diag_synth_pending.borrow_mut());
         let unfold_axioms = chk
             .ctx
             .unfold_axioms
@@ -5863,9 +5927,11 @@ fn stash_native_effects(
                 trace_lmvars,
                 diag_unfolds,
                 diag_instances,
+                synth_pending_failures,
                 unfold_axioms,
                 zeta_delta_fvars,
                 defeq_stop,
+                search_error,
                 exponent_warnings,
                 custom_unfold_err,
                 thrown,
@@ -6691,16 +6757,13 @@ fn new_meta_ctx<'a>(
     acfg.univ_approx = m.context().univ_approx();
     acfg.synth_pending_depth = limit_u32(m.context().synth_pending_depth());
     acfg.max_synth_pending_depth = opts.max_synth_pending_depth;
-    let heartbeat_limit = {
+    let (init_heartbeats, max_heartbeats) = {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         let cold = m.inner().ctx().to_cold();
-        let max = cold.max_heartbeats().to_u64().unwrap_or(u64::MAX);
-        (max != 0).then(|| {
-            cold.init_heartbeats()
-                .to_u64()
-                .unwrap_or(u64::MAX)
-                .saturating_add(max)
-        })
+        (
+            cold.init_heartbeats().to_u64().unwrap_or(u64::MAX),
+            cold.max_heartbeats().to_u64().unwrap_or(u64::MAX),
+        )
     };
     let cancel_tk = {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
@@ -6708,7 +6771,8 @@ fn new_meta_ctx<'a>(
     };
     MetaCtx {
         dec,
-        heartbeat_limit,
+        init_heartbeats,
+        max_heartbeats,
         cancel_tk,
         steps_unchecked: std::cell::Cell::new(0),
         matcher_fvars: Vec::new(),
@@ -6761,9 +6825,11 @@ fn new_meta_ctx<'a>(
         meta_tiers: None,
         unfold_axioms: RefCell::new(Vec::new()),
         defeq_trace: None,
+        defeq_tracing: false,
         synth_tracing: false,
         diag_on: m.inner().is_diagnostics_enabled(),
         diag_instances: RefCell::new(Vec::new()),
+        diag_synth_pending: RefCell::new(Vec::new()),
         track_zeta_delta: m.context().track_zeta_delta(),
         cache_infer_type: m.context().cache_infer_type(),
         thrown: None,
@@ -6780,6 +6846,7 @@ fn new_meta_ctx<'a>(
                 error: RefCell::new(None),
             }),
         defeq_stop: Cell::new(None),
+        search_error: None,
         exponent_warnings: RefCell::new(Vec::new()),
         max_rec_depth: {
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
@@ -6897,11 +6964,7 @@ fn shadow_at(
             want,
             Want::Native(_) | Want::Rewrite(..) | Want::KAbstract(..)
         ) {
-            let (synth_tr, defeq_tr) = synth_shadow::arena_trace_flags(m);
-            if synth_tr || defeq_tr {
-                ctx.defeq_trace = Some(Vec::new());
-                ctx.synth_tracing = synth_tr;
-            }
+            ctx.trace_events(synth_shadow::arena_trace_flags(m));
         }
         {
             // The engine's cache keys are Meta's only if its configuration is Meta's.
@@ -7320,7 +7383,7 @@ fn in_realization<'c, T>(
         diag_on = false,
         track_zeta_delta = false,
         cache_infer_type = true,
-        heartbeat_limit = None,
+        max_heartbeats = 0,
         recorded_reads = Cell::new(0),
         cache_sets = Vec::new(),
         env = env,

@@ -494,13 +494,6 @@ pub fn is_stuck(e: &KernelError) -> bool {
     e.failure == Failure::Decline && e.msg == STUCK
 }
 
-/// Whether `e` stands for an exception of Meta's own that a `try … catch` of Meta's catches: an
-/// inference that failed (its record dropped), or a stuck `isDefEq`.
-pub(crate) fn caught<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &KernelError) -> bool {
-    let failure = &mut chk.ctx.mctx_mut().infer_failure;
-    failure.take_if(|(_, why)| *why == e.msg).is_some() || is_stuck(e)
-}
-
 /// The marker of a Lean exception that code of Lean's the engine ran (a closure) threw: its host
 /// keeps the exception. It unwinds the engine as a decline does, but Lean's `try … catch` points
 /// catch it, a runtime exception (`maxHeartbeats`, `maxRecDepth`) apart ([`thrown`]).
@@ -508,16 +501,16 @@ const THROWN: &str = "a Lean exception";
 const THROWN_RUNTIME: &str = "a Lean runtime exception";
 
 /// [`THROWN`]'s error, a runtime exception's under `runtime`.
-pub fn throw_lean<T>(runtime: bool) -> R<T> {
+pub fn lean_exception(runtime: bool) -> Box<KernelError> {
     trace(|| "THROWN".to_string());
-    Err(Box::new(KernelError {
+    Box::new(KernelError {
         failure: Failure::Decline,
         msg: if runtime { THROWN_RUNTIME } else { THROWN }.to_string(),
         detail: None,
-    }))
+    })
 }
 
-/// `Some(runtime)` where `e` is a Lean exception code of Lean's threw ([`throw_lean`]).
+/// `Some(runtime)` where `e` is a Lean exception its host keeps ([`lean_exception`]).
 pub fn thrown(e: &KernelError) -> Option<bool> {
     if e.failure != Failure::Decline {
         return None;
@@ -527,6 +520,18 @@ pub fn thrown(e: &KernelError) -> Option<bool> {
         THROWN_RUNTIME => Some(true),
         _ => None,
     }
+}
+
+/// Whether `try … catch _` catches `e`: a Lean exception that is no runtime one (the host forgets the
+/// one it kept), an inference that failed (its record dropped), or a stuck `isDefEq`. The engine's
+/// own declines are no exceptions of Lean's.
+pub fn caught<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &KernelError) -> bool {
+    if thrown(e) == Some(false) {
+        C::forget_exception(chk);
+        return true;
+    }
+    let failure = &mut chk.ctx.mctx_mut().infer_failure;
+    failure.take_if(|(_, why)| *why == e.msg).is_some() || is_stuck(e)
 }
 
 /// A traversal's record of the terms it visited, made only after its first visits: most
@@ -2208,15 +2213,18 @@ pub enum RecordedRead {
 
 /// A checker context with a native metavariable context and Meta's configuration: what the
 /// engine needs from whoever decoded the question.
-/// Runtime stop condition hit inside native `isDefEq` (throws Lean's exact runtime exception).
+/// Runtime stop condition hit inside a native question (throws Lean's exact runtime exception).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DefEqStop {
     /// `maxRecDepth` exceeded (`throwMaxRecDepthAt`).
     MaxRecDepth,
-    /// `maxHeartbeats` exceeded in `isDefEq` (`deterministic timeout at 'definitional equality'`).
+    /// `maxHeartbeats` exceeded in `isDefEq` (`(deterministic) timeout at 'isDefEq'`).
     MaxHeartbeats,
-    /// `maxHeartbeats` exceeded in `whnf` (`deterministic timeout at 'whnf'`).
+    /// `maxHeartbeats` exceeded in `whnf` (`(deterministic) timeout at 'whnf'`).
     MaxHeartbeatsWhnf,
+    /// `synthInstance.maxHeartbeats` exceeded in a type class search
+    /// (`(deterministic) timeout at 'typeclass'`).
+    MaxHeartbeatsTypeclass,
     /// `CancelToken` set (`interrupted`).
     Interrupted,
     /// `Nat.shiftLeft` on a nonzero base with shift past 32 bits or `MAX_META_NAT_BYTES`.
@@ -2444,6 +2452,10 @@ pub trait ArenaCtx: ReduceCtx {
     /// the elaboration's `maxHeartbeats` (Meta then answers, and meets the limit with Lean's own
     /// message), so that a runaway comparison stops as Lean's does.
     fn check_heartbeats(chk: &mut Checker<'_, Self>) -> R<()>;
+
+    /// A `try … catch _` of Lean's caught the Lean exception ([`lean_exception`]) the host keeps:
+    /// forget it.
+    fn forget_exception(_chk: &mut Checker<'_, Self>) {}
 
     /// Notes a read Lean records as a dependency of a type class resolution's cache entry
     /// (`getRecordedOption`, `getRecordedHints`), where Lean reads it: a host answering resolutions
