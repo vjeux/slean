@@ -230,27 +230,11 @@ impl Config {
         }
     }
 
-    /// The fields the checker's reduction and definitional equality caches depend on, packed:
-    /// transparency, beta, iota, the zetas, proj, etaStruct, proofIrrelevance,
-    /// inTypeClassResolution, unificationHints, isDefEqStuckEx, offsetCnstrs,
-    /// assignSyntheticOpaque and canUnfoldPredicateConfig.
+    /// What the checker's reduction and definitional equality caches depend on, packed: all of
+    /// Meta's `Config` ([`Config::lean_key`], 24 bits: a reduction asks `isDefEq`, which assigns a
+    /// unification hint's metavariables by the approximations) and `inTypeClassResolution`.
     pub fn reduction_key(&self) -> u32 {
-        (self.transparency as u32)
-            | (self.beta as u32) << 3
-            | (self.iota as u32) << 4
-            | (self.zeta as u32) << 5
-            | (self.zeta_have as u32) << 6
-            | (self.zeta_delta as u32) << 7
-            | (self.zeta_unused as u32) << 8
-            | (self.proj as u32) << 9
-            | (self.eta_struct as u32) << 12
-            | (self.proof_irrelevance as u32) << 15
-            | (self.in_type_class_resolution as u32) << 16
-            | (self.unification_hints as u32) << 17
-            | (self.is_def_eq_stuck_ex as u32) << 18
-            | (self.offset_cnstrs as u32) << 19
-            | (self.assign_synthetic_opaque as u32) << 20
-            | (self.can_unfold_at_matcher as u32) << 21
+        self.lean_key() as u32 | (self.in_type_class_resolution as u32) << 24
     }
 
     /// The context's `univApprox`.
