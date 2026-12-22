@@ -122,7 +122,6 @@ fn an_own_pack_serves_the_parts_its_module_has() {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let Some(core) = core_pack(&dir) else {
-            eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
             return;
         };
         let coe = |suffix: &str| dir.join(format!("Init/Coe{suffix}"));

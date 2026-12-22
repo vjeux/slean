@@ -32,11 +32,31 @@ pub(crate) fn refuse(dir: &Path, base: &str, tip: &str, who: &str) -> Result<(),
 
 /// spec 004 FR83: what is wrong with the files the commits `base..tip` add, when a build or a test's run
 /// left them: a module's outputs, a compiler's, or what a test wrote beside itself (`<test>_dir/`).
-/// The ones the readers of such files are tested with are the exception (a crate's `tests/`).
+/// A `.c` file is one when its module lies beside it. The ones the readers of such files are tested with
+/// are the exception (a crate's `tests/`).
 pub(crate) fn outputs(dir: &Path, base: &str, tip: &str) -> Result<Option<String>, String> {
     let range = format!("{base}..{tip}");
-    let added = crate::push::git_out(dir, &["diff", "--name-only", "--diff-filter=A", &range])?;
-    let left: Vec<&str> = added.lines().filter(|f| is_output(f)).collect();
+    // Each commit's: a file that a later one takes out is pushed too.
+    let git = |args: &[&str]| crate::push::git_out(dir, args);
+    let commits = "--no-merges";
+    let added = git(&[
+        "log",
+        commits,
+        "--name-only",
+        "--diff-filter=A",
+        "--format=",
+        &range,
+    ])?;
+    let tree = git(&["ls-tree", "-r", "--name-only", "-z", tip])?;
+    let tree: std::collections::HashSet<&str> = tree.split('\0').collect();
+    let compiled = |f: &str| {
+        f.strip_suffix(".c")
+            .is_some_and(|stem| tree.contains(format!("{stem}.lean").as_str()))
+    };
+    let left: Vec<&str> = added
+        .lines()
+        .filter(|f| is_output(f) || compiled(f))
+        .collect();
     Ok(match left[..] {
         [] => None,
         [first, ..] => Some(format!(
@@ -55,7 +75,6 @@ fn is_output(file: &str) -> bool {
         ".ir",
         ".ir.sig",
         ".slean",
-        ".c",
         ".o",
         ".so",
         ".a",
@@ -65,6 +84,7 @@ fn is_output(file: &str) -> bool {
         ".setup.json",
         ".seal",
         ".packs",
+        ".snapshot",
     ];
     let mut parts = file.split('/');
     let of_a_crate = matches!(parts.next(), Some("engines" | "ports" | "crates"))
@@ -231,7 +251,8 @@ mod tests {
         let gone = "0123456789012345678901234567890123456789";
         for (base, tip) in [(gone, "HEAD"), ("HEAD~1", gone)] {
             let e = refuse(&w, base, tip, "x").unwrap_err();
-            assert!(e.starts_with("git diff "), "{e}");
+            assert!(e.starts_with("x: git ") || e.starts_with("git "), "{e}");
+            assert!(e.contains("nvalid revision range"), "{e}");
         }
         std::fs::write(w.join("a.bin"), b"bytes\0\xff/srv/quiet/A.lean").unwrap();
         git(&w, &["add", "-A"]);
@@ -279,7 +300,8 @@ mod tests {
             "tests/lean/elab/A.olean.private",
             "tests/lean/elab/A.ir.sig",
             "tests/lean/meta/simp_steps_dir/Steps.lean",
-            "tests/lsp-edits/a.c",
+            "tests/lean/elab/A.snapshot",
+            "tests/lean/elab/ℕ.olean",
             "engines/slean-olean/src/A.olean",
         ] {
             assert!(adds(left).is_err(), "{left}");
@@ -288,9 +310,36 @@ mod tests {
             "tests/lean/elab/a.lean",
             "tests/lean/elab/a.lean.expected",
             "engines/slean-olean/tests/data/b.olean",
+            "tests/soundness/packages/p/native.c",
         ] {
             assert!(adds(kept).is_ok(), "{kept}");
         }
+        // A module's C, beside it.
+        std::fs::create_dir_all(w.join("tests/lsp-edits")).unwrap();
+        r.commit("tests/lsp-edits/a.lean", "x\n", "a module");
+        assert!(adds("tests/lsp-edits/a.c").is_err());
+    }
+
+    /// spec 004 FR72, FR83: every commit of a range is looked at, not its two ends: what one adds and a
+    /// later one takes out would be in the history all the same (positive control: with neither).
+    #[test]
+    fn what_a_later_commit_takes_out_is_refused_too() {
+        let r = Repo::new("history");
+        let w = r.dir();
+        r.commit("c.txt", "c\n", "one");
+        r.commit("d.txt", "d\n", "two");
+        assert!(refuse(&w, "HEAD~2", "HEAD", "x").is_ok());
+        r.commit("c.txt", &format!("on {TEST_TERM}\n"), "three");
+        r.commit("c.txt", "c\n", "four");
+        let e = refuse(&w, "HEAD~4", "HEAD", "x").unwrap_err();
+        assert!(e.contains("c.txt:1 in "), "{e}");
+        assert!(refuse(&w, "HEAD~4", "HEAD~2", "x").is_ok());
+        git(&w, &["reset", "-q", "--hard", "HEAD~2"]);
+        r.commit("A.olean", "x\n", "three");
+        git(&w, &["rm", "-q", "A.olean"]);
+        git(&w, &["commit", "-q", "-m", "four"]);
+        let e = refuse(&w, "HEAD~4", "HEAD", "x").unwrap_err();
+        assert!(e.contains("A.olean"), "{e}");
     }
 
     /// spec 004 FR72: push-branch only moves a branch forward: a HEAD without the branch's commits is

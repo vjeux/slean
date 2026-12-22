@@ -1886,12 +1886,14 @@ pub const LOCK_RENEW_SECS: u64 = 60;
 /// Git's empty tree, which every repository has.
 pub(crate) const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
-/// `args` for git, a `diff` naming a renamed file by both its names (spec 004 FR19): code moved to a
-/// documentation name is code taken out, and what a rule says of the old name still counts.
+/// `args` for git, a `diff` or `log` naming a renamed file by both its names (spec 004 FR19), code moved
+/// to a documentation name being code taken out, and each name as it is, not quoted: a letter beyond
+/// ASCII would hide how it ends.
 pub(crate) fn both_names<'a>(args: &[&'a str]) -> Vec<&'a str> {
     let mut args = args.to_vec();
-    if args.first() == Some(&"diff") {
+    if matches!(args.first(), Some(&"diff" | &"log")) {
         args.insert(1, "--no-renames");
+        args.splice(0..0, ["-c", "core.quotePath=false"]);
     }
     args
 }
