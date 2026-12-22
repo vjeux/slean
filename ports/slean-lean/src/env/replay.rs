@@ -22,7 +22,7 @@ type LOption<T> = lean_types::Option<T>;
 
 /// A `NameSet` element: ordered by `Name.quickCmp`, as the set iterates.
 #[derive(Clone)]
-struct QName(Name);
+pub(crate) struct QName(pub(crate) Name);
 impl PartialEq for QName {
     fn eq(&self, o: &Self) -> bool {
         self.cmp(o) == Ordering::Equal

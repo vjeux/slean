@@ -1,19 +1,13 @@
-//! `slean verify-batch`: many independent Lean files checked in one warm process (spec 033;
-//! perf/OPPORTUNITIES.md's import-header pooling row, after the Kimina Lean Server,
-//! arXiv:2504.21230).
+//! `slean verify-batch`: many independent Lean files checked at once, each as `lean <file>` checks
+//! it (spec 033).
 //!
-//! The files are grouped by their header (their imports), and one worker process checks the
-//! groups, one after another (spec 011 FR32), as long as each group's imports hold every module
-//! whose initializers ran in it (a group's header that lacks one starts a new worker, which goes on
-//! from that group): it imports each group's header once
-//! (`Lean.Elab.processHeaderCore`, through the environment loader, which keeps the process's
-//! imports and extends one when a header imports more modules after another's) and elaborates the
-//! group's files' commands on the imported environment (`Lean.Elab.process`, the command loop
-//! `lean` runs after the header) on tasks of Lean's thread pool, all of them sharing the
-//! environment by reference. Each environment sees what its own imports registered (environment
-//! extensions, spec 011 FR30; the registries initializers fill, FR32), as a process importing only
-//! that header does. A file's verdict is the one `lean <file>` gives: its errors, and whether a
-//! declaration uses `sorry`.
+//! Each file has a worker process of its own (`--worker`), so that nothing one file's code does
+//! reaches another's answer (FR2): it imports the file's header (`Lean.Elab.processHeaderCore`)
+//! and elaborates its commands on that environment (`Lean.Elab.process`, the command loop `lean` runs
+//! after the header) on a task of Lean's thread pool. A file's verdict is the one `lean <file>` gives:
+//! its errors, and whether a declaration uses `sorry`; `--strict` adds the axioms and the kernel's
+//! check of everything the file declared (slean-lean's `env::claims`, FR12). The worker takes a list of
+//! files, checked in turn by one process, for the parent's second run of a file that crashed it.
 
 use lean_obj::{LString, Nat, Obj, Shared, Value};
 use lean_types::Option as LOption;
@@ -23,33 +17,35 @@ use serde_json::{Value as Json, json};
 use slean_base::sync::{Arc, Mutex, OnceLock};
 use slean_snapshot::batch::header_key;
 use std::io::{BufRead, Write};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
 
 const USAGE: &str = "usage: slean verify-batch [IN.jsonl | -] [--out OUT.jsonl] [--jobs N] [--timeout-ms T]
                           [--forbid-axioms] [--kernel-replay] [--strict] [--memory-limit-mb M]
 
-Checks many independent Lean files in one warm process per header: each header (its imports) is
-imported once, and the files' commands are elaborated on it in parallel. Input: one JSON object
-per line, {\"id\": ..., \"code\": \"<a Lean file>\"} or {\"id\": ..., \"path\": \"<file>\"}. Output: one
+Checks many independent Lean files, each in a process of its own, so that its answer is the one it
+gets alone. Input: one JSON object per line, {\"id\": ..., \"code\": \"<a Lean file>\"} or {\"id\": ..., \"path\": \"<file>\"}. Output: one
 JSON line per input, in input order:
   {\"id\", \"ok\", \"errors\", \"sorry\", \"axioms\", \"messages\": [{\"severity\", \"line\", \"column\", \"text\"}], \"elapsedMs\"}
 where ok means no error and no declaration using `sorry`. A summary goes to stderr.
 
-  --jobs N        files elaborated at once (default: the machine's parallelism)
-  --timeout-ms T  fail a file still running after T ms (its elaboration is interrupted, its
-                  worker and the other files go on; a file that does not stop within the grace
-                  period after stops its worker, the others running again), on top of the
-                  `maxHeartbeats` limit
-  --forbid-axioms a file whose declarations use an axiom beyond propext, Classical.choice and
-                  Quot.sound (its `axioms`, always reported) is not ok
-  --kernel-replay check each file's constants again with the kernel, from the imported
-                  environment, whatever options or metaprograms added them (as leanchecker)
+  --jobs N        files checked at once (default: the machine's parallelism), fewer where their
+                  imports would not fit in memory
+  --timeout-ms T  fail a file still running after T ms, on top of the `maxHeartbeats` limit
+  --forbid-axioms a file that declares anything resting on an axiom beyond propext,
+                  Classical.choice and Quot.sound (its `axioms`, always reported) is not ok
+  --kernel-replay check everything the file declares again with the kernel, from the imported
+                  environment, whatever options or metaprograms added it: also an `example`, and a
+                  theorem that a later command takes out of the environment
   --strict        --forbid-axioms and --kernel-replay
-  --memory-limit-mb M  stop a worker whose private memory, beyond what its header's import
-                  took, goes over M MB; the file that took it there fails, the others run
-                  again (as for a crash)
-  --out F         write the results to F instead of stdout";
+  --memory-limit-mb M  fail a file whose process's own memory, beyond what its import took, goes
+                  over M MB
+  --out F         write the results to F instead of stdout
+
+--strict checks proofs. It does not say that a file proves what its text seems to say (a file can
+change what `theorem` means), and it does not contain a hostile program: a file's code runs as you
+(`#eval`, metaprograms) and can reach its checker's memory and your files. Check files you do not
+trust in a sandbox, and compare what they prove with `lake comparator`.";
 
 /// One input file.
 struct Snippet {
@@ -131,42 +127,6 @@ pub(crate) fn anon_kb(pid: u32) -> Option<u64> {
     slean_base::mem::anon_kib(&std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?)
 }
 
-/// The constants `after` added to the imported environment `imported`, replayed through the
-/// kernel into it: the kernel's error, if one is not accepted.
-fn replay_file(
-    imported: &lean_types::lean::environment::LeanEnvironment,
-    after: &lean_types::lean::environment::LeanEnvironment,
-) -> Result<(), String> {
-    use lean_types::lean::data::s_map::SMapApi as _;
-    use lean_types::lean::environment::KernelEnvironmentApi as _;
-    use slean_rt::containers::hash_map::HashMapExt as _;
-    let kenv = slean_lean::env::environment::to_kernel_env(after.clone());
-    let constants = kenv.constants_unrecorded();
-    let new_constants = slean_rt::containers::phash_map::raw::foldl(
-        constants.map2(),
-        lean_types::lean_std::data::hash_map::basic::HashMap::<
-            Name,
-            lean_types::lean::declaration::ConstantInfo,
-        >::empty(),
-        |m, n, c| {
-            m.insert(
-                Name::cast_ref(n).clone(),
-                lean_types::lean::declaration::ConstantInfo::cast_ref(c).clone(),
-            )
-        },
-    );
-    slean_lean::env::replay::kernel_replay(
-        &new_constants,
-        slean_lean::env::environment::to_kernel_env(imported.clone()),
-    )
-    .map(|_| ())
-    .map_err(|e| {
-        slean_init::system::init::system::io_error::to_string(e)
-            .as_str()
-            .to_string()
-    })
-}
-
 /// `slean verify-batch <args>`; returns the exit code.
 pub fn main(args: &[String]) -> i32 {
     match run(args) {
@@ -244,27 +204,7 @@ fn run(args: &[String]) -> Result<i32, String> {
         run_here(snippets, jobs)?;
         return Ok(0);
     } else {
-        // One worker process for the header groups (spec 011 FR32), the groups one after another
-        // (each uses every core): the files in group order, each group's header imported once. A
-        // group whose imports lack a module whose initializers ran in the worker stops it, and
-        // the files it did not start run in a new one (`run_worker_process`).
-        let mut results: Vec<Option<Json>> = (0..n).map(|_| None).collect();
-        let mut snippets: Vec<Option<Snippet>> = snippets.into_iter().map(Some).collect();
-        let order: Vec<usize> = groups
-            .iter()
-            .flat_map(|(_, idx)| idx.iter().copied())
-            .collect();
-        let files: Vec<Snippet> = order
-            .iter()
-            .map(|&i| snippets[i].take().expect("once"))
-            .collect();
-        for (i, r) in order.iter().zip(run_worker_process(&files, jobs, timeout)?) {
-            results[*i] = Some(r);
-        }
-        results
-            .into_iter()
-            .map(|r| r.unwrap_or(Json::Null))
-            .collect()
+        run_alone_each(&snippets, &keys, jobs, timeout)?
     };
     let mut text = String::new();
     for r in &results {
@@ -331,7 +271,128 @@ fn read_snippets(input: &str) -> Result<Vec<Snippet>, String> {
     Ok(out)
 }
 
-/// Runs the batch's files (its header groups in order) in child processes (`slean verify-batch
+/// spec 033 FR2: each file checked in a worker process of its own, `jobs` of them at a time and no
+/// more than the memory holds ([`Gate`]). Files that shared a process shared what Lean keeps in it: the
+/// facts derived from an imported constant (its equations), the tables of linters, attributes and
+/// elaborators. One file's code could so change another's verdict: a file that put a false equation in
+/// that table made the next one's wrong proof pass (Dec 22, 2026).
+fn run_alone_each(
+    files: &[Snippet],
+    headers: &[String],
+    jobs: usize,
+    timeout: Option<std::time::Duration>,
+) -> Result<Vec<Json>, String> {
+    let gate = Gate::new();
+    let next = AtomicUsize::new(0);
+    let results: Mutex<Vec<Option<Result<Json, String>>>> =
+        Mutex::new((0..files.len()).map(|_| None).collect());
+    std::thread::scope(|sc| {
+        for _ in 0..jobs.min(files.len()) {
+            sc.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(s) = files.get(i) else { return };
+                    let place = gate.enter(&headers[i]);
+                    let r = run_worker_process(std::slice::from_ref(s), 1, timeout, &place)
+                        .map(|r| r.into_iter().next().unwrap_or(Json::Null));
+                    results.lock().unwrap_or_else(|e| e.into_inner())[i] = Some(r);
+                }
+            });
+        }
+    });
+    results
+        .into_inner()
+        .unwrap_or_else(|e| e.into_inner())
+        .into_iter()
+        .map(|r| r.unwrap_or(Ok(Json::Null)))
+        .collect()
+}
+
+/// The memory the workers may take at once: a worker reserves what its header's import took when it
+/// was first measured, half of that again and [`FILE_KB`] for its file (or `--memory-limit-mb` in
+/// place of those two), out of what was free at the start. The first file of a header, whose
+/// import nobody measured yet (Mathlib's modules from a pack are about 4.5 GB), starts alone and
+/// holds everything until its import is done.
+struct Gate {
+    room_kb: u64,
+    state: Mutex<GateState>,
+    changed: slean_base::sync::Condvar,
+}
+
+#[derive(Default)]
+struct GateState {
+    running: usize,
+    reserved_kb: u64,
+    /// What a file of each header reserves.
+    known: std::collections::HashMap<String, u64>,
+}
+
+/// What a file's elaboration is taken to need beyond its import, in KiB.
+const FILE_KB: u64 = 512 * 1024;
+
+impl Gate {
+    fn new() -> Gate {
+        Gate {
+            room_kb: slean_base::mem::available().map_or(u64::MAX, |b| b / 1024),
+            state: Mutex::new(GateState::default()),
+            changed: slean_base::sync::Condvar::new(),
+        }
+    }
+
+    /// Waits until there is room for a file of this header.
+    fn enter(&self, header: &str) -> Place<'_> {
+        let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let kb = loop {
+            let kb = s.known.get(header).copied().unwrap_or(self.room_kb);
+            if s.running == 0 || s.reserved_kb.saturating_add(kb) <= self.room_kb {
+                break kb;
+            }
+            s = self.changed.wait(s).unwrap_or_else(|e| e.into_inner());
+        };
+        s.running += 1;
+        s.reserved_kb = s.reserved_kb.saturating_add(kb);
+        Place {
+            gate: self,
+            header: header.to_string(),
+            kb: AtomicU64::new(kb),
+        }
+    }
+}
+
+/// A running file's reservation, given back when it drops.
+struct Place<'a> {
+    gate: &'a Gate,
+    header: String,
+    kb: AtomicU64,
+}
+
+impl Place<'_> {
+    /// The file's worker imported its header, which took `imported_kb`.
+    fn imported(&self, imported_kb: u64) {
+        let need = match MEMORY_LIMIT_KB.load(Ordering::Relaxed) {
+            0 => imported_kb + imported_kb / 2 + FILE_KB,
+            limit => imported_kb + limit,
+        };
+        let mut s = self.gate.state.lock().unwrap_or_else(|e| e.into_inner());
+        let had = self.kb.swap(need, Ordering::Relaxed);
+        s.reserved_kb = s.reserved_kb.saturating_sub(had).saturating_add(need);
+        s.known.insert(self.header.clone(), need);
+        self.gate.changed.notify_all();
+    }
+}
+
+impl Drop for Place<'_> {
+    fn drop(&mut self) {
+        let mut s = self.gate.state.lock().unwrap_or_else(|e| e.into_inner());
+        s.running -= 1;
+        s.reserved_kb = s
+            .reserved_kb
+            .saturating_sub(self.kb.load(Ordering::Relaxed));
+        self.gate.changed.notify_all();
+    }
+}
+
+/// Runs files in child processes (`slean verify-batch
 /// --worker`), so that a file that
 /// brings its process down (a stack overflow, an abort) takes no other file with it: a worker
 /// reports each file as it starts and finishes; when it dies, the files it had not started run
@@ -343,13 +404,14 @@ fn run_worker_process(
     group: &[Snippet],
     jobs: usize,
     timeout: Option<std::time::Duration>,
+    place: &Place<'_>,
 ) -> Result<Vec<Json>, String> {
     let n = group.len();
     let mut results: Vec<Option<Json>> = (0..n).map(|_| None).collect();
     let mut pending: Vec<usize> = (0..n).collect();
     while !pending.is_empty() {
         let files: Vec<&Snippet> = pending.iter().map(|&i| &group[i]).collect();
-        let run = run_worker_once(&files, jobs, timeout)?;
+        let run = run_worker_once(&files, jobs, timeout, place)?;
         for (k, r) in &run.done {
             results[pending[*k]] = Some(r.clone());
         }
@@ -388,7 +450,7 @@ fn run_worker_process(
         let mut queue: Vec<usize> = suspects.iter().map(|&k| pending[k]).collect();
         while !queue.is_empty() {
             let files: Vec<&Snippet> = queue.iter().map(|&i| &group[i]).collect();
-            let one = run_worker_once(&files, 1, timeout)?;
+            let one = run_worker_once(&files, 1, timeout, place)?;
             for (q, r) in &one.done {
                 results[queue[*q]] = Some(r.clone());
             }
@@ -489,6 +551,7 @@ fn run_worker_once(
     files: &[&Snippet],
     jobs: usize,
     timeout: Option<std::time::Duration>,
+    place: &Place<'_>,
 ) -> Result<WorkerRun, String> {
     use std::io::Read;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -560,6 +623,7 @@ fn run_worker_once(
                     running.push((i as usize, Instant::now()));
                 } else if let Some(kb) = v.get("imported").and_then(Json::as_u64) {
                     imported_kb = kb;
+                    place.imported(kb);
                 } else if v.get("stop").is_some() {
                     // spec 033 FR7: a file interrupted past the limit whose tasks did not end
                     // within the grace period: the worker stops itself, its other files not
@@ -1003,6 +1067,8 @@ impl Work {
         };
         let line_offset = s.code[..split.body_start].matches('\n').count();
         let body = &s.code[split.body_start..];
+        // spec 033 FR12: what the file declares, also what its last environment lacks
+        let claims = slean_lean::env::claims::Recording::of_process();
         let r = slean_lean::elab::frontend::process(
             LString::new(body),
             self.env.get().clone(),
@@ -1017,12 +1083,16 @@ impl Work {
             }
         };
         let mut messages = messages_of(&msgs, line_offset);
-        // `--kernel-replay`: the file's constants checked again by the kernel, from the imported
+        // `--kernel-replay`: what the file declared checked again by the kernel, from the imported
         // environment (`Lean.Kernel.Environment.replay`, as `leanchecker` does), whatever options
-        // or metaprograms added them (`debug.skipKernelTC`, `addDecl` from `run_cmd`).
-        if KERNEL_REPLAY.load(Ordering::Relaxed)
-            && let Err(e) = replay_file(self.env.get(), &env_after)
-        {
+        // or metaprograms added it (`debug.skipKernelTC`, `addDecl` from `run_cmd`).
+        let judged = slean_lean::env::claims::judge(
+            self.env.get(),
+            &env_after,
+            &claims.finish(),
+            KERNEL_REPLAY.load(Ordering::Relaxed),
+        );
+        if let Some(e) = judged.kernel {
             messages.push(json!({
                 "severity": "error", "line": 1, "column": 0,
                 "text": format!("kernel replay: {e}"),
@@ -1035,7 +1105,7 @@ impl Work {
                     t.contains("declaration uses `sorry`") || t.contains("declaration uses 'sorry'")
                 })
         });
-        let (axioms, uses_sorry_ax) = file_axioms(&env_after);
+        let (axioms, uses_sorry_ax) = (judged.axioms, judged.sorry);
         // A declaration resting on `sorryAx` without the warning, in a file without errors: its
         // messages were dropped (`#guard_msgs (drop all) in` around a failed proof, which the
         // elaborator added with `sorry`), so `lean` reports nothing (spec 033 FR10).
@@ -1058,49 +1128,6 @@ impl Work {
             "elapsedMs": ms(started),
         })
     }
-}
-
-/// The axioms the file's declarations depend on beyond Lean's standard ones (`propext`,
-/// `Classical.choice`, `Quot.sound`; `sorryAx` is the `sorry` verdict): an `axiom` the file
-/// declares, the axiom `native_decide` adds for its result, and so on (`Lean.collectAxioms` over the
-/// constants the file added, imported ones read from their modules' precomputed entries).
-fn file_axioms(env: &lean_types::lean::environment::LeanEnvironment) -> (Vec<String>, bool) {
-    use lean_types::lean::data::s_map::SMapApi as _;
-    use lean_types::lean::environment::KernelEnvironmentApi as _;
-    const STANDARD: [&str; 4] = ["propext", "Classical.choice", "Quot.sound", "sorryAx"];
-    let kenv = slean_lean::env::environment::to_kernel_env(env.clone());
-    let constants = kenv.constants_unrecorded();
-    let names: Vec<Name> =
-        slean_rt::containers::phash_map::raw::foldl(constants.map2(), Vec::new(), |mut v, n, _| {
-            v.push(Name::cast_ref(n).clone());
-            v
-        });
-    // `pure` for `collectAxioms`' continuation: the axioms themselves.
-    let pure = lean_obj::closure::Closure::from_fn(2, |args| args[1].clone());
-    let mut out = std::collections::BTreeSet::new();
-    let mut sorry_ax = false;
-    for c in names {
-        let r = slean_lean::env::collect_axioms::generic::collect_lam_0(
-            slean_lean::env::collect_axioms::generic::INST_INHABITED_STATE
-                .get()
-                .clone(),
-            c.into_obj(),
-            pure.clone().into_obj(),
-            env.clone().into_obj(),
-        );
-        for a in lean_obj::LArray::<Name>::from_obj(r).iter() {
-            let s =
-                slean_init::core_data::init::data::to_string::name::name_to_string(a.clone(), true)
-                    .as_str()
-                    .to_string();
-            if s == "sorryAx" {
-                sorry_ax = true;
-            } else if !STANDARD.contains(&s.as_str()) {
-                out.insert(s);
-            }
-        }
-    }
-    (out.into_iter().collect(), sorry_ax)
 }
 
 fn failure(id: &Json, error: &str, elapsed_ms: f64) -> Json {

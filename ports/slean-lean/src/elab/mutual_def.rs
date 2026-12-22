@@ -2976,6 +2976,11 @@ pub fn elab_mutual_def_go(
         })?;
         expanded.push(r);
     }
+    // spec 033 FR12: what the command declares is a claim, an `example` too
+    crate::env::claims::declared(
+        &crate::core::rt::CoreOps::env(m.inner().inner()),
+        expanded.iter().map(|e| e.decl_name()),
+    );
     for (view, decl_id) in views.iter().zip(expanded.iter()) {
         let name = decl_id.decl_name().clone();
         match view.modifiers().compute_kind() {

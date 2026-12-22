@@ -2743,6 +2743,7 @@ pub fn add_decl_core(
         };
         env = add_sync_async_const(env, info);
     }
+    crate::env::claims::note(&env, decl);
     Except::ok(env)
 }
 
@@ -4601,6 +4602,15 @@ pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoEr
 /// reference nor any object other threads count.
 struct RealizeParts {
     parts: Box<[crate::sync::Mutex<RealizePart>]>,
+    /// The maps this command keeps in place of the ones its environment's own constants have
+    /// ([`own_local_map`]): by the address of the shared reference, which the entry holds.
+    locals: crate::sync::Mutex<std::collections::HashMap<usize, OwnMap>>,
+}
+
+/// A shared reference to a map of derived facts, and the command's own in its place.
+struct OwnMap {
+    _shared: lean_obj::Shared<Obj>,
+    own: lean_obj::Shared<Obj>,
 }
 
 /// One part: the keys (with their type's name) and their tasks, by hash, and the `BEq` and
@@ -4641,6 +4651,7 @@ impl RealizeParts {
             parts: (0..REALIZE_PARTS_COUNT)
                 .map(|_| crate::sync::Mutex::new(RealizePart::default()))
                 .collect(),
+            locals: crate::sync::Mutex::new(std::collections::HashMap::new()),
         }
     }
 
@@ -4862,6 +4873,61 @@ fn realize_slot(
         .flatten()
 }
 
+/// spec 034 FR15: whether each command keeps its own derived facts ([`set_own_realizations`]).
+static OWN_REALIZATIONS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// spec 034 FR15: from now on the process's commands keep their derived facts apart: every command
+/// starts from [`own_realizations`] of its environment, and what it derives for a constant that
+/// environment declares goes in the same table ([`own_local_map`]).
+pub fn set_own_realizations() {
+    OWN_REALIZATIONS.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// `env` with a table of derived facts of its own, empty: none that another command on the same
+/// environment left is seen. (Those this environment holds as constants stay.)
+pub fn own_realizations(env: LeanEnvironment) -> LeanEnvironment {
+    use lean_types::lean::environment::{RealizationContext, RealizationContextApi as _};
+    let Some(ctx) = env.import_realization_ctx_q().get().cloned() else {
+        return env;
+    };
+    let ctx = RealizationContext::mk(
+        ctx.env().clone(),
+        ctx.opts().clone(),
+        st_mk_ref_e(NameMapOf::<Obj>::empty().into_obj()),
+    );
+    env.with_import_realization_ctx_q(LOption::some(ctx))
+}
+
+/// The command's own map in place of the one `ctx`, the context of a constant its environment
+/// declares, shares with every command on that environment: kept beside the imports' facts, whose
+/// table is the command's own. `None` where commands share theirs, and in an environment without the
+/// imports' context.
+fn own_local_map(
+    env: &LeanEnvironment,
+    ctx: &lean_types::lean::environment::RealizationContext,
+) -> Option<Obj> {
+    use lean_types::lean::environment::RealizationContextApi as _;
+    if !OWN_REALIZATIONS.load(std::sync::atomic::Ordering::Relaxed) {
+        return None;
+    }
+    let imports = env.import_realization_ctx_q().get()?;
+    let r =
+        lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(imports.realize_map_ref().as_obj());
+    realize_parts_of(r)?;
+    let carrier = lean_types::externs::init::system::st::r_ref_get_(r);
+    let parts = realize_class().get(&carrier)?;
+    let shared = ctx.realize_map_ref().as_obj();
+    let mut locals = parts
+        .locals
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let own = locals.entry(shared.addr()).or_insert_with(|| OwnMap {
+        _shared: lean_obj::Shared::new(shared.clone()),
+        own: lean_obj::Shared::new(st_mk_ref_e(NameMapOf::<Obj>::empty().into_obj())),
+    });
+    Some(own.own.get().clone())
+}
+
 /// `realize realizeEnv ctx.opts` for `forConst`, its result resolving `prom`.
 fn run_realization(
     env: &LeanEnvironment,
@@ -4938,8 +5004,14 @@ pub fn realize_value(
                 None => return Err(no_import_realizations()),
             }
         };
-        let r =
-            lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(ctx.realize_map_ref().as_obj());
+        let own = if imported {
+            None
+        } else {
+            own_local_map(&env, &ctx)
+        };
+        let r = lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(
+            own.as_ref().unwrap_or(ctx.realize_map_ref().as_obj()),
+        );
         // The imported constants' context keeps its values in parts (`RealizeParts`), unless Lean's
         // code already filled its map. (Lean's `realizeValue` is the reference's only reader in the
         // source; the copies of its compiled code in other specializations ran only with a port
