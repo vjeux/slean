@@ -84,7 +84,28 @@ theorem Up.two : Adv.f 1 = 3 := by native_decide
 --! probe
 #eval (Adv.f 1, Adv.hidden 1, Adv.mid 1)
 --! step and again, the text as it was
---! edit Adv/Low.lean: n + 2 ==> n + 1
---! edit Adv/Mod.lean: n + 2 ==> n + 1
---! edit Adv/Deep.lean: n + 2 ==> n + 1
+--! file Adv/Low.lean
+import Lean
+def Adv.f (n : Nat) : Nat := n + 1
+@[noinline] def Adv.g (n : Nat) : Nat := Adv.f n * 10
+def Adv.list : List Nat := (List.range 4).map Adv.f
+/-- it says n + 1 -/
+theorem Adv.f_eq (n : Nat) : Adv.f n = n + 1 := rfl
+@[simp] theorem Adv.f_simp (n : Nat) : Adv.f n = n + 1 := rfl
+class Adv.C where val : Nat
+instance Adv.inst : Adv.C := ⟨Adv.f 0⟩
+elab "low_num" : term => return Lean.mkNatLit (Adv.f 0)
+--! file Adv/Mod.lean
+module
+
+public section
+def Adv.hidden (n : Nat) : Nat := n + 1
+@[expose] def Adv.shown (n : Nat) : Nat := n + 1
+theorem Adv.hidden_eq (n : Nat) : Adv.hidden n = n + 1 := by rw [Adv.hidden]
+--! file Adv/Deep.lean
+module
+
+public section
+def Adv.deep (n : Nat) : Nat := n + 1
+meta def Adv.deepMeta (n : Nat) : Nat := n + 1
 --! step nothing changed
