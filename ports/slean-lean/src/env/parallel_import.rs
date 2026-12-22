@@ -28,6 +28,7 @@ use lean_obj::{LArray, Obj, Shared, Value};
 use lean_types::init::system::io::{BufferApi, Stream, StreamApi};
 use slean_base::sync::{Mutex, OnceLock};
 use std::collections::{HashMap as FxHashMap, HashSet as FxHashSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// What `SLEAN_DEBUG=parallel-import-check` asks for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -83,6 +84,26 @@ pub fn is_pure(idx: usize) -> bool {
     with_pure_set(idx, |s| s.contains(&idx))
 }
 
+/// spec 044 FR3: the number of environment extensions when the pristine phase ended
+/// ([`keep_pristine`]); `usize::MAX` in a process that runs no sessions.
+static PRISTINE_EXTS: AtomicUsize = AtomicUsize::new(usize::MAX);
+
+/// spec 044 FR3: the end of the pristine phase: the marks of the extensions registered so far
+/// are every session's, the later ones each session's own (an extension index past them is the
+/// session's own, its registry being a global cell).
+pub fn keep_pristine() {
+    PRISTINE_EXTS.store(
+        crate::env::environment::env_extension_count(),
+        Ordering::Relaxed,
+    );
+}
+
+/// Whether the extension index `idx` is one a session registered: past the pristine phase's, a
+/// session being bound.
+fn session_index(idx: usize) -> bool {
+    idx >= PRISTINE_EXTS.load(Ordering::Relaxed) && lean_obj::session::bound()
+}
+
 /// spec 044 FR3: the pure extensions a session registered (indices past the pristine phase's:
 /// an extension index past them is each session's own).
 static SESSION_PURE: lean_obj::session::SessionLocal<Mutex<FxHashSet<usize>>> =
@@ -91,7 +112,7 @@ static SESSION_PURE: lean_obj::session::SessionLocal<Mutex<FxHashSet<usize>>> =
 /// `f` on the set the index `idx` is noted in: the bound session's for an extension it
 /// registered, else the process's ([`pure_exts`]).
 fn with_pure_set<R>(idx: usize, f: impl FnOnce(&mut FxHashSet<usize>) -> R) -> R {
-    if crate::env::lazy_import::session_index(idx) {
+    if session_index(idx) {
         let set = SESSION_PURE.get();
         let mut g = set.lock().unwrap_or_else(|e| e.into_inner());
         f(&mut g)
@@ -108,6 +129,8 @@ const MIN_ENTRIES: usize = 1000;
 struct Done {
     result: Shared<Obj>,
     ok: bool,
+    /// Whether it reached outside Lean, or made a task ([`crate::env::session_base::acting`]).
+    acted: bool,
     out: Vec<u8>,
     err: Vec<u8>,
 }
@@ -140,6 +163,23 @@ fn buffer_bytes(r: &Obj) -> Vec<u8> {
         .to_vec()
 }
 
+/// A persistent heap-allocated dummy `ImportM.Context` (tag-0 2-field constructor `{ env, opts }`):
+/// pure extensions' `addImportedFn`s never read its fields, but compiled Lean (such as v4.37's
+/// held `ScopedEnvExtension.addImportedFn`) emits `lean_inc_ref(ctx)` assuming a heap object
+/// rather than a scalar `Obj::boxed(0)` (spec 036 FR4).
+fn dummy_import_ctx() -> Obj {
+    static CTX: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+        use lean_types::ProdApi as _;
+        lean_types::Prod::new(Obj::boxed(0), Obj::boxed(0)).into_obj()
+    });
+    CTX.get().clone()
+}
+
+lean_obj::import! {
+    /// `Thunk.get t` (the boxed form, `t` owned): the runtime's forcing.
+    fn thunk_get_boxed(alpha: Obj, t: Obj) -> Obj = "l_Thunk_get___boxed";
+}
+
 /// Runs `f` (an `addImportedFn`, its `ImportM` context unread) on `entries` on this thread, with
 /// what it prints captured.
 fn run(f: &Obj, entries: Obj) -> Done {
@@ -150,11 +190,9 @@ fn run(f: &Obj, entries: Obj) -> Done {
     let old_err = lean_types::externs::init::system::io::set_stderr(
         slean_init::system::init::system::io::of_buffer(err_ref.clone()),
     );
-    let r = decode_est_out(Closure::cast_ref(f).apply3(
-        entries,
-        crate::env::lazy_import::dummy_import_ctx(),
-        Obj::boxed(0),
-    ));
+    let (r, acted) = crate::env::session_base::acting(|| {
+        decode_est_out(Closure::cast_ref(f).apply3(entries, dummy_import_ctx(), Obj::boxed(0)))
+    });
     lean_types::externs::init::system::io::set_stdout(old_out);
     lean_types::externs::init::system::io::set_stderr(old_err);
     // not a Lean exception: the import's `IO` error, handed back.
@@ -165,6 +203,7 @@ fn run(f: &Obj, entries: Obj) -> Done {
     Done {
         result: Shared::new(v),
         ok,
+        acted,
         out: buffer_bytes(&out_ref),
         err: buffer_bytes(&err_ref),
     }
@@ -305,11 +344,11 @@ pub(crate) fn graph_diff(a: &Obj, b: &Obj) -> Option<String> {
                     todo.push((p.field(i).clone(), q.field(i).clone(), depth + 1));
                 }
             }
-            // thunks by their values (a lazy imported state on each side: spec 017 FR23)
+            // thunks by their values
             (Some(251), Some(251)) => {
                 todo.push((
-                    crate::env::lazy_import::force_scoped(x.clone()),
-                    crate::env::lazy_import::force_scoped(y.clone()),
+                    thunk_get_boxed(Obj::boxed(0), x.clone()),
+                    thunk_get_boxed(Obj::boxed(0), y.clone()),
                     depth + 1,
                 ));
             }
@@ -317,6 +356,16 @@ pub(crate) fn graph_diff(a: &Obj, b: &Obj) -> Option<String> {
         }
     }
     None
+}
+
+impl Drop for Prefetch {
+    /// Ends the workers left, by an import that failed: they read its modules' files, which the program may
+    /// empty once the import returned.
+    fn drop(&mut self) {
+        for (_, job) in self.jobs.drain() {
+            let _ = job.join();
+        }
+    }
 }
 
 impl Prefetch {
@@ -333,6 +382,9 @@ impl Prefetch {
             Ok(d) => d,
             Err(p) => std::panic::resume_unwind(p),
         };
+        if done.acted {
+            crate::env::session_base::note_acted(|| format!("{name}'s addImportedFn"));
+        }
         put(
             lean_types::externs::init::system::io::get_stdout(),
             &done.out,
