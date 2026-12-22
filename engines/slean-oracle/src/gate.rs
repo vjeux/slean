@@ -5,14 +5,12 @@
 use crate::corpus::Status;
 
 /// The items of Lean's tests a landing gate with a complete toolchain declines (spec 004 FR2):
-/// tests/elab/3554.lean (a deferred heartbeat difference), rc_sticky, and the two Lake tests that
-/// build the negative natural number literal exploit, which slean's kernel refuses as
+/// tests/elab/3554.lean (a deferred heartbeat difference) and the two Lake tests that build the negative natural number literal exploit, which slean's kernel refuses as
 /// `slean: unsupported:` (DIFFERENCES.md, "Terms slean's kernel cannot hold"; perf-kernel,
 /// Dec 16, 29b85399). Any other decline means part of the corpus did not run (Dec 10: a gate on a
 /// slean binary without its `lake` declined 31 Lake tests as "slean was not run" and still passed).
 pub const STANDING_DECLINES: &[&str] = &[
     "tests/elab/3554.lean",
-    "tests/misc_dir/rc_sticky",
     "tests/lake/tests/challenge-olean-issue",
     "tests/lake/tests/check-audit-reject",
 ];
@@ -72,9 +70,7 @@ mod tests {
     /// ones (3554.lean, rc_sticky, the two negative-literal Lake tests) is named and fails the gate.
     #[test]
     fn declines_beyond_the_standing_ones_fail_the_gate() {
-        assert!(
-            unexpected_declines(["tests/elab/3554.lean", "tests/misc_dir/rc_sticky"]).is_empty()
-        );
+        assert!(unexpected_declines(["tests/elab/3554.lean"]).is_empty());
         assert!(
             unexpected_declines([
                 "tests/lake/tests/challenge-olean-issue",

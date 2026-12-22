@@ -20,14 +20,10 @@ fn output_only(detail: &str) -> bool {
     detail.starts_with("output differs")
 }
 
-/// Applies the list (parsed as [`crate::deferred::parse`] reads such lists) to a corpus's results;
-/// notes name listed items that pass.
-pub fn apply(
-    list: &BTreeMap<(String, String), String>,
-    corpus: &str,
-    results: &mut [ItemResult],
-    notes: &mut Vec<String>,
-) {
+/// Applies the list (parsed as [`crate::deferred::parse`] reads such lists) to a corpus's results: a listed
+/// item whose output differs is declined, and one that passes fails, since its entry would hide the next
+/// difference.
+pub fn apply(list: &BTreeMap<(String, String), String>, corpus: &str, results: &mut [ItemResult]) {
     let corpus = crate::deferred::list_corpus(corpus);
     for r in results.iter_mut() {
         let Some(section) = list.get(&(corpus.to_string(), r.id.clone())) else {
@@ -41,10 +37,10 @@ pub fn apply(
             Status::Fail => r.detail.push_str(
                 "\n(listed in data/differences.txt, but this failure is not an output difference, so it fails)",
             ),
-            Status::Pass => notes.push(format!(
-                "{} is listed in data/differences.txt but passes: remove it from the list",
-                r.id
-            )),
+            Status::Pass => {
+                r.status = Status::Fail;
+                r.detail = "listed in data/differences.txt, and passes: take it out of the list".into();
+            }
             _ => {}
         }
     }
@@ -71,8 +67,8 @@ mod tests {
     }
 
     /// spec 040 FR88: a listed test whose output differs is declined with its DIFFERENCES.md
-    /// section; a listed test that crashes still fails; a listed test that passes is reported for
-    /// removal; an unlisted test failing the same way fails (positive control); every entry of the
+    /// section; a listed test that crashes still fails, and so does one that passes; an unlisted test
+    /// failing the same way fails, and one that passes passes (positive controls); every entry of the
     /// tracked list names its section.
     #[test]
     fn documented_differences_are_declined_with_their_section() {
@@ -94,9 +90,9 @@ mod tests {
             ),
             result("tests/elab/c.lean", Status::Pass, ""),
             result("tests/elab/d.lean", Status::Fail, diff),
+            result("tests/elab/e.lean", Status::Pass, ""),
         ];
-        let mut notes = vec![];
-        apply(&list, "lean-tests", &mut rs, &mut notes);
+        apply(&list, "lean-tests", &mut rs);
         assert_eq!(rs[0].status, Status::Declined);
         assert_eq!(
             rs[0].decline_reason.as_deref(),
@@ -104,8 +100,8 @@ mod tests {
         );
         assert_eq!(rs[1].status, Status::Fail);
         assert!(rs[1].detail.contains("not an output difference"));
-        assert_eq!(notes.len(), 1);
-        assert!(notes[0].contains("tests/elab/c.lean"));
-        assert_eq!(rs[3].status, Status::Fail);
+        assert_eq!(rs[2].status, Status::Fail);
+        assert!(rs[2].detail.contains("take it out of the list"));
+        assert_eq!((rs[3].status, rs[4].status), (Status::Fail, Status::Pass));
     }
 }
