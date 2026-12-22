@@ -583,12 +583,12 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `isIrreducible n`: whether `n`'s reducibility status is `@[irreducible]`.
     fn simp_is_irreducible(chk: &mut Checker<'_, Self>, n: NameId) -> bool;
 
-    /// The simproc `n`, one the engine does not implement, run by Lean on `e` (`SimprocEntry.try`
-    /// with its extra arguments removed) in the context `ctx`: its step, its effects left in
-    /// Lean's state. `None`: the term or the step cannot be handed over (the call declines).
+    /// The simproc `proc` run by Lean on `e` (`SimprocEntry.try` with its extra arguments removed) in the
+    /// context `ctx`: its step, its effects left in Lean's state. `None`: the term or the step cannot be
+    /// handed over (the call declines).
     fn simp_foreign_simproc(
         chk: &mut Checker<'_, Self>,
-        n: NameId,
+        proc: simproc::ProcRef,
         e: ExprId,
         ctx: CallCtx,
     ) -> R<Option<Step>>;

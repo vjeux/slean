@@ -44,11 +44,21 @@ struct CheckState {
     cache: FxHashSet<ExprId>,
 }
 
+/// Heartbeats charged per term visited (spec 001 FR5): Lean's `checkCache` allocates for each,
+/// this walk doesn't. Lean's check of a tower of `Nat.succ` uses 30 a node, and its search for
+/// `Inhabited (Fin (succⁿ ?x))`, which checks its answer, 52: with these 31, without them 15.
+const HEARTBEATS_PER_TERM: u64 = 16;
+
+/// Heartbeats charged per binder of a telescope (spec 001 FR5), for which this walk makes no Lean
+/// object either: Lean's check uses 23 a nested `fun`, 43 a `let`.
+const HEARTBEATS_PER_BINDER: u64 = 10;
+
 impl CheckState {
     fn visit<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
         if !self.cache.insert(e) {
             return Ok(true);
         }
+        chk.ctx.charge_heartbeats(HEARTBEATS_PER_TERM);
         match chk.st.expr_view(e) {
             ExprView::Pi(..) => self.check_forall(chk, e),
             ExprView::Lam(..) | ExprView::Let(..) => self.check_lambda_let(chk, e),
@@ -138,6 +148,8 @@ impl CheckState {
             xs.push(x);
             t = chk.instantiate_body(b, x);
         }
+        chk.ctx
+            .charge_heartbeats(HEARTBEATS_PER_BINDER * xs.len() as u64);
         let open = chk.ctx.mctx().open_locals.len();
         for &x in &xs {
             if let Some(c) = crate::assign::lctx_code(chk, x) {
@@ -191,6 +203,8 @@ impl CheckState {
                 _ => break,
             }
         }
+        chk.ctx
+            .charge_heartbeats(HEARTBEATS_PER_BINDER * xs.len() as u64);
         let open = chk.ctx.mctx().open_locals.len();
         for &x in &xs {
             if let Some(c) = crate::assign::lctx_code(chk, x) {
