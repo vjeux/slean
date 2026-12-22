@@ -815,7 +815,8 @@ pub(crate) struct Vk<
     /// The values a session holds before the next one starts ([`Buffers`]).
     session: usize,
     /// The pairs compared before: found equal, which Lean's kernel never forgets in a check
-    /// (`m_success`), or not, and the turn it was ([`Vk::remembered`]).
+    /// (`m_success`), under the smaller key first; or not, under the two as they were asked, and the
+    /// turn it was ([`Vk::remembered`]).
     deq_memo: MemoMap<(u32, u32), u32>,
     /// The lambdas found equal to the eta-expansion of another value, with that value and the domain
     /// it was expanded over: a pair found equal like any other ([`Vk::eta`]).

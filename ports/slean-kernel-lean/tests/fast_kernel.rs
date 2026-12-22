@@ -1282,7 +1282,14 @@ fn an_exception_on_the_checked_terms_prints_lean_s_terms() {
 
 /// The test files of spec 014 FR83, `conversion_<name>.lean`: each prints one line a declaration, its
 /// label and the kernel's verdict, and `<file>.expected` holds what stock Lean v4.36.0 prints.
-const CONVERSIONS: [&str; 5] = ["recursors", "projections", "closed", "lazy_delta", "shared"];
+const CONVERSIONS: [&str; 6] = [
+    "recursors",
+    "projections",
+    "closed",
+    "lazy_delta",
+    "shared",
+    "turned",
+];
 
 /// The verdict (`accept` or `reject`) `lean`'s kernel gives declaration `label` of `conversion_<name>.lean`.
 fn conversion_verdict(lean: &PathBuf, name: &str, label: &str) -> String {
@@ -1319,7 +1326,7 @@ fn conversion_verdicts_are_lean_s() {
             }
         }
     }
-    assert_eq!(seen, 277);
+    assert_eq!(seen, 282);
     assert_eq!(
         differs, "",
         "Lean's verdicts on the declarations that differ"
