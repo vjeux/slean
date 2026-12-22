@@ -3,7 +3,7 @@
 //! only its own thread may touch.
 
 use crate::obj::{Obj, Value};
-use slean_rt::lean::{lean_is_persistent, lean_mark_mt, lean_object};
+use slean_rt::lean::{lean_mark_mt, lean_object};
 use std::marker::PhantomData;
 
 /// A Lean value marked multi-threaded, so it can be sent to other threads and shared between
@@ -106,8 +106,9 @@ pub struct Persistent<T: Value> {
     _t: PhantomData<fn() -> T>,
 }
 
-// SAFETY: the object (or scalar) is immutable and lives until the process exits: its count is 0,
-// so neither retains nor releases touch it, and `make_mut` on it copies.
+// SAFETY: the object (or scalar) is immutable and lives until the process exits: its count is 0, or
+// the sticky one, which retains and releases never bring back to one that frees it, and `make_mut`
+// on it copies.
 unsafe impl<T: Value> Send for Persistent<T> {}
 // SAFETY: as for `Send`: only reads.
 unsafe impl<T: Value> Sync for Persistent<T> {}
@@ -121,11 +122,13 @@ impl<T: Value> Clone for Persistent<T> {
 impl<T: Value> Copy for Persistent<T> {}
 
 impl<T: Value> Persistent<T> {
-    /// `Some` when `v` is a scalar or a persistent object (count 0).
+    /// `Some` when `v` is a scalar or an object never freed: a persistent one (count 0), or one other
+    /// threads held when it was marked (the sticky count, spec 010 FR26). Ask it of the object this
+    /// thread marked: of a part of it, another thread's marking may be on its way there.
     pub fn of(v: &T) -> Option<Persistent<T>> {
         let o = v.as_obj();
         // SAFETY: `o` is a valid object (checked not scalar), whose header is readable.
-        let persistent = o.is_scalar() || unsafe { lean_is_persistent(o.as_raw()) };
+        let persistent = o.is_scalar() || unsafe { slean_rt::object::is_kept(o.as_raw()) };
         persistent.then(|| Persistent {
             ptr: o.as_raw(),
             _t: PhantomData,

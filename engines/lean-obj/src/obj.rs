@@ -55,17 +55,6 @@ impl Obj {
         lean_is_scalar(self.ptr).then(|| lean_unbox(self.ptr))
     }
 
-    /// spec 010 FR26: makes every object reachable from this value never counted and never freed,
-    /// so that no reference taken or dropped later writes to it (`slean_rt::object::freeze_persistent`):
-    /// before forking children that read it, or before threads share it. What it reaches is never
-    /// freed, by this process or its children.
-    pub fn freeze_persistent(&self) {
-        // SAFETY: `self` is a live reference (or a scalar); the single-threaded objects it reaches
-        // are this thread's (Lean's object model), and the multi-threaded ones take the sticky count
-        // with one compare-and-swap, safe while other threads hold references.
-        unsafe { slean_rt::object::freeze_persistent(self.as_raw()) }
-    }
-
     #[inline(always)]
     pub fn is_scalar(&self) -> bool {
         lean_is_scalar(self.ptr)
@@ -166,15 +155,17 @@ impl Obj {
         }
     }
 
-    /// Marks the object and everything it reaches persistent (`lean_mark_persistent`): its count
-    /// is never updated again and it is never freed, so any thread may share it as is (spec 017
-    /// DEC-9: a pack's objects, built once a process and kept). Objects already persistent end
-    /// the walk, so marking an object whose children are persistent visits it alone.
+    /// Marks the object and everything it reaches persistent (`lean_mark_persistent`, spec 010 FR26):
+    /// its count is never updated again and it is never freed, so any thread may share it as is
+    /// (spec 017 DEC-9: a pack's objects, built once a process and kept). Other threads may hold it,
+    /// or part of it, already: those objects get the sticky count, not 0. Objects already persistent
+    /// end the walk, so marking an object whose children are persistent visits it alone.
     #[inline]
     pub fn mark_persistent(&self) {
         // SAFETY: a live object `self` holds a reference to (or a scalar); a persistent object is
-        // only never counted nor freed, which every holder of a reference to it tolerates. A node
-        // over persistent fields is marked inline (spec 010 FR63), any other walked.
+        // only never counted nor freed, which every holder of a reference to it tolerates, and
+        // `lean_mark_persistent` is safe while other threads count theirs. A node over persistent
+        // fields is marked inline (spec 010 FR63), any other walked.
         unsafe {
             if !self.is_scalar() && !slean_rt::lean::lean_mark_persistent_node(self.ptr) {
                 slean_rt::lean::lean_mark_persistent(self.ptr)

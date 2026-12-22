@@ -130,15 +130,72 @@ fn build_persistent<T: Value>(init: impl FnOnce() -> T) -> Persistent<T> {
         fn lean_io_set_heartbeats(n: *mut lean_object) -> *mut lean_object;
     }
     // SAFETY: the heartbeat counter of this thread, read as a `Nat` before `init` runs and set
-    // back after (`IO.getNumHeartbeats`, `IO.setHeartbeats`, no world argument); marking the
-    // object we own persistent makes it immortal.
+    // back after (`IO.getNumHeartbeats`, `IO.setHeartbeats`, no world argument).
     let v = unsafe {
         let hb = lean_io_get_num_heartbeats();
         let v = init();
-        slean_rt::lean::lean_mark_persistent(v.as_obj().as_raw());
+        // Other threads may hold `v`, or part of it: `init` can return a value something else keeps
+        // (a name out of `names::name`'s cache, which a term given to a task holds too).
+        v.as_obj().mark_persistent();
         slean_rt::lean::lean_dec(lean_io_set_heartbeats(hb));
         v
     };
     // spec 003 FR21: the value crosses threads as a `Persistent`, not a raw object.
     Persistent::of(&v).expect("a value just marked persistent")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{LString, Shared};
+    use slean_base::sync::Mutex;
+    use std::sync::{Arc, Barrier};
+
+    /// A name something else holds too, as one out of `names::name`'s cache may be.
+    static CACHED: Mutex<Option<Shared<LString>>> = Mutex::new(None);
+
+    /// spec 010 FR26: a constant whose builder returns a value other threads hold is never freed,
+    /// however they take and drop their references while it is built. (Its count was set to 0 with a
+    /// plain store: a reference dropped at that moment left it at 1, "a value just marked persistent"
+    /// panicked, or the constant was freed while in use.)
+    #[test]
+    fn a_constant_over_a_value_other_threads_hold_is_never_freed() {
+        for i in 0..2000 {
+            let text = format!("name {i}");
+            let name = Shared::new(LString::new(&text));
+            *CACHED.lock().unwrap() = Some(name.clone());
+            let go = Arc::new(Barrier::new(2));
+            let other = {
+                let (name, go) = (name.clone(), go.clone());
+                std::thread::spawn(move || {
+                    go.wait();
+                    for _ in 0..200 {
+                        drop(name.clone());
+                    }
+                })
+            };
+            let constant: &'static LeanLazy<LString> = Box::leak(Box::new(LeanLazy::new(|| {
+                let name = CACHED.lock().unwrap().clone();
+                name.expect("the cached name").into_inner()
+            })));
+            go.wait();
+            let v = constant.get();
+            other.join().unwrap();
+            drop(name);
+            *CACHED.lock().unwrap() = None;
+            // Nothing else holds it now. Its count stays one that frees nothing, and its place is
+            // not another string's.
+            let others: Vec<LString> = (0..4).map(|_| LString::new("another")).collect();
+            for _ in 0..3 {
+                drop(v.clone());
+            }
+            assert!(
+                Persistent::of(v).is_some(),
+                "its count is {}",
+                v.as_obj().rc()
+            );
+            assert_eq!(v.as_str(), text);
+            drop(others);
+        }
+    }
 }

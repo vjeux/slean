@@ -491,6 +491,11 @@ unsafe fn fill(
                     if s.counted {
                         lean_inc(k);
                         lean_inc(v);
+                        // A marking stops at a persistent cell: what it holds is marked here.
+                        if persistent {
+                            lean_mark_persistent(k);
+                            lean_mark_persistent(v);
+                        }
                     }
                     lean_ctor_set(c, 0, k);
                     lean_ctor_set(c, 1, v);

@@ -270,7 +270,14 @@ fn constant_maps_count_the_constants_of_counted_module_data() {
         lean_dec(m.const2mod);
         lean_dec(m.public);
         assert!((0..n).all(|i| rc(i) == 1), "and drops it with the map");
-        lean_dec(md);
+        // spec 010 FR26: a leaked environment's maps are persistent, and so is what they hold: a
+        // later marking stops at their cells.
+        let m = build_maps(&[md], &[], None, true).unwrap();
+        assert!(lean_is_persistent(m.private));
+        assert!(
+            (0..n).all(|i| rc(i) == 0),
+            "a persistent map's constants are persistent"
+        );
     }
 }
 

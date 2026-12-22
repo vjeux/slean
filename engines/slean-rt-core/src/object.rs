@@ -674,17 +674,18 @@ unsafe extern "C-unwind" fn mark_persistent_fn(o: lean_obj_arg) -> lean_obj_res 
 /// spec 010 FR63: marks `o` persistent alone when it is a constructor whose object fields are all
 /// scalars or persistent (one built bottom-up from persistent parts, as a pack's terms are, each
 /// marked as it is stored), without [`lean_mark_persistent`]'s walk and its stack; whether it did
-/// (else `o` is a scalar, persistent already, or needs the walk). Inlined into its callers, so
-/// such a node costs a check of its fields and one store, not a call.
+/// (else `o` is a scalar, persistent already, one other threads may hold, or needs the walk).
+/// Inlined into its callers, so such a node costs a check of its fields and one store, not a call.
 ///
 /// # Safety
 /// `o` is a scalar or a live object the caller holds a reference to.
 #[inline(always)]
 pub unsafe fn lean_mark_persistent_node(o: *mut lean_object) -> bool {
     // SAFETY: O1: `o` is a scalar or live (the caller's), and so is each field of a live
-    // constructor; zeroing its count makes it persistent, which nothing frees afterwards.
+    // constructor; its count is single-threaded, so no other thread holds it, and zeroing it makes
+    // it persistent, which nothing frees afterwards.
     unsafe {
-        if lean_is_scalar(o) || !lean_has_rc(o) || lean_ptr_tag(o) > LeanMaxCtorTag {
+        if lean_is_scalar(o) || !lean_is_st(o) || lean_ptr_tag(o) > LeanMaxCtorTag {
             return false;
         }
         let it = lean_ctor_obj_cptr(o);
@@ -700,24 +701,156 @@ pub unsafe fn lean_mark_persistent_node(o: *mut lean_object) -> bool {
     }
 }
 
+/// spec 010 FR26: makes every object reached from `o` never freed, and its count never written
+/// again by a reference taken or dropped, while other threads may hold any of them:
+/// - a single-threaded object is this thread's alone (every object a shared one reaches is
+///   thread-shared): it gets the persistent count, 0;
+/// - a live multi-threaded one gets the sticky count, with one compare-and-swap as
+///   [`freeze_shared`] gives it. (Another thread that takes or drops a reference between a read and a
+///   store of 0 would leave the count at 1 or -1 on an object its holder no longer counts: freed
+///   while in use.)
+///
+/// Both are walked whole, as Lean walks them, what a task computes included: it waits for a task still
+/// running. The cells other threads may change are read as any thread reads them ([`shared_cell`]).
+/// Persistent and sticky objects are left as they are, and not walked. A process that forks after
+/// marking what its children read (a server's imported environment) keeps those pages shared: no
+/// child's reference dirties them.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_mark_persistent(o: *mut lean_object) {
-    // SAFETY: the caller's contract (a scalar or a live object it holds).
-    if unsafe { lean_mark_persistent_node(o) } {
-        return;
+    // SAFETY: the caller's contract: a scalar or a live object it holds a reference to.
+    unsafe {
+        if !lean_mark_persistent_node(o) {
+            mark_kept(o, SharedCells::Walked);
+        }
     }
-    let mut todo = Todo::new(o);
-    while let Some(o) = todo.pop() {
-        // SAFETY: O1, O3: every object reached from the live `o` is live; zeroing its count makes
-        // it persistent, which nothing frees afterwards.
-        unsafe {
-            if !lean_is_scalar(o) && lean_has_rc(o) {
+}
+
+unsafe extern "C-unwind" fn freeze_persistent_fn(o: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: an external object's child, live (its class's `foreach` contract).
+    unsafe { freeze_persistent(o) };
+    lean_box(0)
+}
+
+/// spec 010 FR36: [`lean_mark_persistent`] of a thunk's value, by the thread that forced it: the cells
+/// other threads hold are marked but not looked into, so it waits for no task (one could be waiting
+/// for this thunk).
+///
+/// # Safety
+/// `o` is a scalar or a live object the caller holds a reference to.
+unsafe fn freeze_persistent(o: *mut lean_object) {
+    // SAFETY: the caller's contract.
+    unsafe { mark_kept(o, SharedCells::Left) }
+}
+
+/// What [`mark_kept`] does with the contents of a task, promise, thunk, reference or external object
+/// that other threads may hold too.
+#[derive(Clone, Copy, PartialEq)]
+enum SharedCells {
+    Walked,
+    Left,
+}
+
+/// The walk of [`lean_mark_persistent`] and [`freeze_persistent`].
+///
+/// # Safety
+/// `o` is a scalar or a live object the caller holds a reference to, which keeps every object
+/// reached live. (Every single-threaded object is its creating thread's by Lean's object model, so
+/// the calling thread owns those it reaches.)
+unsafe fn mark_kept(o: *mut lean_object, cells: SharedCells) {
+    let on_external = match cells {
+        SharedCells::Walked => mark_persistent_fn,
+        SharedCells::Left => freeze_persistent_fn,
+    };
+    // SAFETY: the caller's contract. A single-threaded count is this thread's to write; a
+    // multi-threaded one is replaced as `freeze_shared` does, and never freed from then on, so what
+    // it holds for good stays live too. An external object is not changed once threads share it
+    // (`lean_obj`'s `make_mut` copies it), so its class's `foreach` reads it beside them.
+    unsafe {
+        let mut todo = Todo::new(o);
+        while let Some(o) = todo.pop() {
+            if lean_is_scalar(o) {
+                continue;
+            }
+            let visit = |c: *mut lean_object| !lean_is_scalar(c) && lean_has_rc(c);
+            if is_unshared(o) {
                 lean_internal_set_rc(o, 0);
-                let visit = |c: *mut lean_object| !lean_is_scalar(c) && lean_has_rc(c);
-                push_children(o, &mut todo, visit, mark_persistent_fn);
+                push_children(o, &mut todo, visit, on_external);
+            } else if freeze_count(lean_rc_atomic(o)) {
+                let tag = lean_ptr_tag(o);
+                if tag <= LeanMaxCtorTag || tag == LeanClosure || tag == LeanArray {
+                    push_children(o, &mut todo, visit, on_external);
+                } else if cells == SharedCells::Walked {
+                    match tag {
+                        LeanThunk | LeanRef => {
+                            if let Some(c) = shared_cell(o).filter(|&c| visit(c)) {
+                                todo.push(c);
+                            }
+                        }
+                        // A task's value and a promise's task never change once set.
+                        _ => push_children(o, &mut todo, visit, on_external),
+                    }
+                }
             }
         }
     }
+}
+
+/// What the thunk or reference `o`, which other threads may hold, holds now, with a reference of the
+/// caller's own: a thunk's closure while it has not run, else its value; a reference's value. `None`
+/// while another thread has it out (it runs the closure, or changes the reference).
+///
+/// # Safety
+/// `o` is a live multi-threaded thunk or reference.
+unsafe fn shared_cell(o: *mut lean_object) -> Option<*mut lean_object> {
+    // SAFETY: the caller's contract. The slot is emptied while the new reference is counted, so no
+    // other thread frees what it held meanwhile: the readers of a reference wait for its value to be
+    // back (`mt_take`), and a thunk's for its closure or its value (`lean_thunk_get_core`). It goes
+    // back at once, before the caller walks it (a task the walk waits for may read this cell), and
+    // only into the slot this read emptied (spec 010 FR61). A thunk's value, once stored, stays.
+    unsafe {
+        let slot = match lean_ptr_tag(o) {
+            LeanThunk => &(*lean_to_thunk(o)).m_closure,
+            _ => mt_ref_val(o),
+        };
+        let v = slot.swap(core::ptr::null_mut(), Ordering::SeqCst);
+        if v.is_null() {
+            if lean_ptr_tag(o) != LeanThunk {
+                return None;
+            }
+            let v = (*lean_to_thunk(o)).m_value.load(Ordering::Acquire);
+            if v.is_null() {
+                return None;
+            }
+            lean_inc(v);
+            return Some(v);
+        }
+        lean_inc(v);
+        if slot
+            .compare_exchange(core::ptr::null_mut(), v, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            lean_dec(v);
+        }
+        Some(v)
+    }
+}
+
+/// Whether the live object `o` is never freed, whatever any thread does with its references:
+/// persistent, or thread-shared with the sticky count, what [`lean_mark_persistent`] leaves. (A
+/// single-threaded object whose count overflowed is not one: only its thread may reach its fields.)
+///
+/// # Safety
+/// `o` is a live object, not a scalar.
+#[inline]
+pub unsafe fn is_kept(o: *mut lean_object) -> bool {
+    /// Out of line: nearly every object asked about has the count 0 (each term an import builds is).
+    #[cold]
+    fn is_sticky(rc: i32) -> bool {
+        rc > LEAN_RC_STUCK_ST && rc <= LEAN_RC_STICKY_DROP
+    }
+    // SAFETY: the caller's contract.
+    let rc = unsafe { lean_internal_get_rc(o) };
+    rc == 0 || is_sticky(rc)
 }
 
 unsafe extern "C-unwind" fn mark_mt_fn(o: lean_obj_arg) -> lean_obj_res {
@@ -761,46 +894,6 @@ pub unsafe fn freeze_shared(o: *mut lean_object) {
             if tag <= LeanMaxCtorTag || tag == LeanClosure || tag == LeanArray {
                 // (the external-object callback is never reached: externals are not traversed)
                 push_children(o, &mut todo, visit, mark_mt_fn);
-            }
-        }
-    }
-}
-
-unsafe extern "C-unwind" fn freeze_persistent_fn(o: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: an external object's child, live (its class's `foreach` contract).
-    unsafe { freeze_persistent(o) };
-    lean_box(0)
-}
-
-/// spec 010 FR26: makes every object reached from `o` never counted and never freed, so that no
-/// reference taken or dropped later writes to it: a single-threaded object (this thread's) gets the
-/// persistent count, 0, as `lean_mark_persistent` gives it, and is traversed whole (mutable cells
-/// and external objects included); a live multi-threaded one gets the sticky count, with one
-/// compare-and-swap as [`freeze_shared`] does, so references other threads take and drop meanwhile
-/// stay safe, and only its immutable fields are traversed. Persistent and sticky objects are left as
-/// they are, and not traversed. A process that forks after freezing what its children read (a
-/// server's imported environment) keeps those pages shared: no child's reference dirties them.
-///
-/// # Safety
-/// `o` is a scalar or a live object the caller holds a reference to. (Every single-threaded object
-/// is its creating thread's by Lean's object model, so the calling thread owns those it reaches.)
-pub unsafe fn freeze_persistent(o: *mut lean_object) {
-    // SAFETY: the caller's contract; a multi-threaded count is replaced as `freeze_shared` does.
-    unsafe {
-        let mut todo = Todo::new(o);
-        while let Some(o) = todo.pop() {
-            if lean_is_scalar(o) {
-                continue;
-            }
-            let visit = |c: *mut lean_object| !lean_is_scalar(c) && lean_has_rc(c);
-            if is_unshared(o) {
-                lean_internal_set_rc(o, 0);
-                push_children(o, &mut todo, visit, freeze_persistent_fn);
-            } else if freeze_count(lean_rc_atomic(o)) {
-                let tag = lean_ptr_tag(o);
-                if tag <= LeanMaxCtorTag || tag == LeanClosure || tag == LeanArray {
-                    push_children(o, &mut todo, visit, freeze_persistent_fn);
-                }
             }
         }
     }
