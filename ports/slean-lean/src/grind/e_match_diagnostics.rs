@@ -180,10 +180,8 @@ pub fn format_cost(cost: f64) -> String {
     format!("{}.{}", tenths / 10, tenths % 10)
 }
 
-fn opt_nat(m: &mut MetaM<'_>, o: &lean_types::lean::data::options::Option<Nat>) -> usize {
-    let (name, default) = crate::core::rt::imports::nat_option(o);
-    let opts = m.inner().ctx().to_cold().options();
-    crate::core::rt::options::get_nat(&opts, &name, default)
+fn opt_nat(m: &mut MetaM<'_>, o: &lean_types::lean::data::options::Option<Nat>) -> Nat {
+    crate::core::rt::options::nat_of(m.inner().ctx().to_cold().options(), o)
 }
 
 /// `addMessageContext msg` under `withLCtx' lctx`.
@@ -225,10 +223,10 @@ fn mk_cost_messages(
             }
         }
     }
-    let limit = opt_nat(
+    let limit = slean_init::core_data::init::data::of_scientific::float_of_nat(opt_nat(
         m,
         crate::lean_globals::lean::meta::tactic::grind::types::COST_THRESHOLD.get(),
-    ) as f64;
+    ));
     let nodes: Vec<(EMatchDiagNode, usize)> = g
         .to_list()
         .into_iter()
@@ -276,7 +274,8 @@ fn mk_branching_messages(m: &mut MetaM<'_>, g: &Graph, costs: &[f64]) -> Res<Opt
     let limit = opt_nat(
         m,
         crate::lean_globals::lean::meta::tactic::grind::types::BRANCH_THRESHOLD.get(),
-    );
+    )
+    .saturating_usize();
     let nodes: Vec<(EMatchDiagNode, usize)> = g
         .to_list()
         .into_iter()

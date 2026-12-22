@@ -5,14 +5,13 @@
 use super::core_m::{CoreM, CoreOps, CoreResult};
 use super::imports as lean;
 use super::message::{self, MessageData};
-use super::options::{get_bool, get_nat};
+use super::options::get_bool;
 use super::views::*;
 use lean_obj::except::LeanException;
 
 crate::static_name! {
     TRACE_PROFILER = "trace.profiler";
     TRACE_PROFILER_USE_HEARTBEATS = "trace.profiler.useHeartbeats";
-    TRACE_PROFILER_THRESHOLD = "trace.profiler.threshold";
 }
 
 /// What a traced monad adds to `CoreM`: its `addMessageContext`, and its `modifyEnv`.
@@ -197,15 +196,6 @@ pub fn now(opts: &Options) -> f64 {
     }
 }
 
-pub fn threshold(opts: &Options) -> f64 {
-    let t = get_nat(opts, TRACE_PROFILER_THRESHOLD.get(), 10) as f64;
-    if get_bool(opts, TRACE_PROFILER_USE_HEARTBEATS.get(), false) {
-        t
-    } else {
-        t / 1000.0
-    }
-}
-
 /// A traced `withTraceNode` (or `withTraceNodeBefore`) while its `k` runs: the traces before it
 /// (reset to none until `k` returns), its options, whether its class traces, whether the profiler
 /// is on, and when `k` started.
@@ -255,7 +245,8 @@ fn trace_node_stop(
     s: TraceNodeStart,
 ) -> Option<(PersistentArray<TraceElem>, (f64, f64))> {
     let stop = now(&s.opts);
-    let above = s.profiler && stop - s.start > threshold(&s.opts);
+    let above = s.profiler
+        && stop - s.start > crate::data::util::trace::profiler_threshold_unit_adjusted(&s.opts);
     if !(s.cls_enabled || above) {
         let old = s.old;
         modify_traces(c, |t| lean::persistent_array_append(old, &t));

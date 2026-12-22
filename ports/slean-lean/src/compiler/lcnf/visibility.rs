@@ -88,7 +88,7 @@ fn should_export_body(m: &mut CompilerM<'_>, pu: Purity, decl: &Decl) -> Res<boo
             .is_some_and(|c| c.kind() == lean_types::lean::environment::ConstantKind::Defn);
     let small =
         crate::core::rt::options::get_nat(m.inner().options(), &name(&["compiler", "small"]), 1);
-    Ok(is_defn && crate::compiler::lcnf::basic::size_le(pu, &code, &Nat::small(small)))
+    Ok(is_defn && crate::compiler::lcnf::basic::size_le(pu, &code, &small))
 }
 
 /// `markDeclPublicRec phase decl`.

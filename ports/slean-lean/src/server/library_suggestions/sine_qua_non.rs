@@ -10,6 +10,7 @@ use lean_types::lean::library_suggestions::basic::{Config, Suggestion};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
+use slean_init::core_data::init::data::of_scientific::float_of_nat;
 use slean_rt::containers::TreeSetExt as _;
 use slean_rt::containers::tree_map::raw;
 use std::cmp::Ordering;
@@ -51,7 +52,7 @@ fn triggers_of_with(
             if f.is_zero() {
                 None
             } else {
-                Some((n.clone(), nat_to_float(&f)))
+                Some((n.clone(), float_of_nat(f)))
             }
         })
         .collect();
@@ -72,14 +73,6 @@ fn triggers_of_with(
             }
         })
         .collect()
-}
-
-/// `Nat.toFloat`.
-fn nat_to_float(n: &Nat) -> f64 {
-    match n.to_u64() {
-        Some(v) => v as f64,
-        None => n.to_string().parse::<f64>().unwrap_or(f64::INFINITY),
-    }
 }
 
 fn pairs_array(v: Vec<(Name, f64)>) -> LArray<lean_types::Prod<Name, lean_types::Boxed<f64>>> {
@@ -225,7 +218,7 @@ pub fn sine_qua_non_theorems(
 pub fn frequency_score(m: &mut MetaM<'_>, n: &Name, frequency_weight: f64) -> R<f64> {
     use crate::meta::basic::MetaOps as _;
     let f = super::symbol_frequency::symbol_frequency(m.core_mut(), n)?;
-    Ok(1.0 + frequency_weight * nat_to_float(&f.add(&Nat::small(1))).log2())
+    Ok(1.0 + frequency_weight * float_of_nat(f.add(&Nat::small(1))).log2())
 }
 
 /// An element of `Std.TreeSet (Float × Name) compare` under the module's local `Ord (Float × Name)`:

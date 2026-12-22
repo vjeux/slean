@@ -631,12 +631,6 @@ fn nat_to_usize(n: &Nat) -> usize {
 }
 
 /// `opt.get opts` of a `Nat` option.
-fn get_nat_option(opt: &lean_types::lean::data::options::Option<Nat>, opts: &Options) -> Nat {
-    match opts_api::find_q(opts, opt.name()).get().map(|v| v.view()) {
-        Some(lean_types::lean::data::kv_map::DataValueView::OfNat { v }) => v.clone(),
-        _ => opt.def_value().clone(),
-    }
-}
 
 /// `{ fileName, fileMap := default } : Core.Context`, its other fields their defaults.
 fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
@@ -834,11 +828,11 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         println(lib.to_string().clone())?;
         return Ok(0);
     }
-    let max_memory = get_nat_option(sh::MAX_MEMORY.get(), opts.lean_opts());
+    let max_memory = opts_api::nat_of(opts.lean_opts(), sh::MAX_MEMORY.get());
     if max_memory != Nat::small(0) {
         sh::set_max_memory(nat_to_usize(&max_memory).wrapping_shl(20));
     }
-    let timeout = get_nat_option(sh::TIMEOUT.get(), opts.lean_opts());
+    let timeout = opts_api::nat_of(opts.lean_opts(), sh::TIMEOUT.get());
     if timeout != Nat::small(0) {
         sh::set_max_heartbeat(nat_to_usize(&timeout).wrapping_mul(1000));
     }

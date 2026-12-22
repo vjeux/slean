@@ -1704,12 +1704,7 @@ fn decode_hint_key(
         }
         KeyView::Lit { a0 } => match a0.view() {
             lean_types::lean::expr::LiteralView::NatVal { val } => {
-                let v = match val.to_u64() {
-                    Some(v) => slean_term::BigUint::from(v),
-                    None => slean_term::BigUint::parse_bytes(val.to_string().as_bytes(), 10)
-                        .unwrap_or_default(),
-                };
-                Key::Lit(LitKey::Nat(v))
+                Key::Lit(LitKey::Nat(big_uint(val)))
             }
             lean_types::lean::expr::LiteralView::StrVal { val } => {
                 Key::Lit(LitKey::Str(chk.st.intern_str(val.as_str())))
@@ -6481,6 +6476,31 @@ impl CountedOptions {
     }
 }
 
+/// The number `n` as the engine holds it.
+fn big_uint(n: &lean_obj::Nat) -> slean_term::BigUint {
+    match n.limbs() {
+        None => slean_term::BigUint::from(n.to_u64().expect("a small number")),
+        Some(limbs) => {
+            let halves = limbs.iter().flat_map(|l| [*l as u32, (l >> 32) as u32]);
+            slean_term::BigUint::new(halves.collect())
+        }
+    }
+}
+
+/// A priority as the engine holds it.
+pub(crate) fn priority(n: &lean_obj::Nat) -> slean_meta_arena::Priority {
+    use slean_meta_arena::Priority;
+    match n.to_u64() {
+        Some(p) => Priority::Word(p),
+        None => Priority::Big(Box::new(big_uint(n))),
+    }
+}
+
+/// A limit or a depth as the engine counts them: the largest `u32` for one past it.
+fn limit_u32(n: &lean_obj::Nat) -> u32 {
+    u32::try_from(n.saturating_usize()).unwrap_or(u32::MAX)
+}
+
 /// [`OptionValues`] of `opts`, read again only when the options object changes.
 fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionValues {
     use slean_base::session_cache::Fresh as _;
@@ -6494,9 +6514,11 @@ fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionVa
             return *v;
         }
         let b = crate::core::rt::imports::option_flags_of_options(opts);
-        let (name, def) = crate::meta::imports::max_synth_pending_depth_option();
         let v = OptionValues {
-            max_synth_pending_depth: crate::core::rt::options::get_nat(opts, &name, def) as u32,
+            max_synth_pending_depth: limit_u32(&crate::core::rt::options::nat_of(
+                opts,
+                crate::meta::imports::max_synth_pending_depth_option(),
+            )),
             flags: slean_meta_arena::Flags {
                 respect_transparency: b & 0x001 != 0,
                 respect_transparency_types: b & 0x002 != 0,
@@ -6508,11 +6530,12 @@ fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionVa
                 throw_on_stuck_after_app: b & 0x100 != 0,
             },
             smart_unfolding: b & 0x080 != 0,
-            exponent_threshold: crate::core::rt::options::get_nat(
+            exponent_threshold: crate::core::rt::options::nat_of(
                 opts,
-                N_EXPONENT_THRESHOLD.get(),
-                256,
-            ) as u64,
+                crate::lean_globals::lean::util::safe_exponentiation::THRESHOLD.get(),
+            )
+            .to_u64()
+            .unwrap_or(u64::MAX),
         };
         *l.borrow_mut() = Some((opts.as_obj().clone(), v));
         v
@@ -6624,12 +6647,7 @@ fn new_meta_ctx<'a>(
     let mut acfg = cv.acfg;
     acfg.in_type_class_resolution = m.context().in_type_class_resolution();
     acfg.univ_approx = m.context().univ_approx();
-    acfg.synth_pending_depth = m
-        .context()
-        .synth_pending_depth()
-        .to_u64()
-        .unwrap_or(u64::MAX)
-        .min(u32::MAX as u64) as u32;
+    acfg.synth_pending_depth = limit_u32(m.context().synth_pending_depth());
     acfg.max_synth_pending_depth = opts.max_synth_pending_depth;
     let heartbeat_limit = {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
@@ -6723,30 +6741,19 @@ fn new_meta_ctx<'a>(
         exponent_warnings: RefCell::new(Vec::new()),
         max_rec_depth: {
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-            let max = m
-                .inner()
-                .ctx()
-                .to_cold()
-                .max_rec_depth()
-                .to_u64()
-                .unwrap_or(512);
+            let max = limit_u32(m.inner().ctx().to_cold().max_rec_depth());
             // `maxRecDepth` itself (0: no limit): the engine's stack budget bounds it as the
             // thread's stack bounds Lean (`slean_meta_arena::checker::stack_budget`).
-            if max == 0 {
-                u32::MAX
-            } else {
-                max.max(512).min(u64::from(u32::MAX)) as u32
-            }
+            if max == 0 { u32::MAX } else { max.max(512) }
         },
         whnf_rec_budget: {
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
             let c = m.inner().ctx();
-            let max = c.to_cold().max_rec_depth().to_u64().unwrap_or(512) as u32;
+            let max = limit_u32(c.to_cold().max_rec_depth());
             if max == 0 {
                 u32::MAX
             } else {
-                let curr = c.curr_rec_depth().to_u64().unwrap_or(0) as u32;
-                max.saturating_sub(curr)
+                max.saturating_sub(limit_u32(c.curr_rec_depth()))
             }
         },
         synth_memo: None,
