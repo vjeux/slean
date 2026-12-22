@@ -14,7 +14,7 @@ use slean_rt_core::session::{self, Ended, Session};
 use slean_rt_core::stop::run_apart;
 use slean_rt_core::{io, uv};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -236,6 +236,56 @@ fn a_library_of_the_process_waits_for_the_runs_that_share_it() {
                 }
             }
             assert!(LOADED.load(Ordering::SeqCst) && session::share_process().is_none());
+        },
+    );
+}
+
+/// spec 044 FR7, FR9: the streams a task sets, and the heartbeats it counts, are those of its thread
+/// in its own session: the next session's tasks, on the same worker, find their session's streams and
+/// a count that starts over.
+#[test]
+fn what_a_task_sets_of_its_thread_stays_in_its_session() {
+    in_a_child(
+        "what_a_task_sets_of_its_thread_stays_in_its_session",
+        || {
+            static FIRST: AtomicU64 = AtomicU64::new(0);
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            static BEATS: AtomicU64 = AtomicU64::new(0);
+            fn output() -> u64 {
+                // SAFETY: an owned stream, released; its address is compared only.
+                unsafe {
+                    let o = io::lean_get_stdout();
+                    lean_dec(o);
+                    o as u64
+                }
+            }
+            let run = |f: fn()| run_apart(&sharing(false), f).unwrap().unwrap();
+            run(|| {
+                on_the_worker(|| {
+                    // SAFETY: a new object in place of a stream, which nothing writes to; what it
+                    // replaces is released.
+                    unsafe {
+                        let own = lean_alloc_ctor(0, 0, 0);
+                        lean_dec(io::lean_get_set_stdout(own));
+                    }
+                    FIRST.store(output(), Ordering::Relaxed);
+                    slean_rt_core::alloc::add_heartbeats(1 << 40);
+                });
+                // the same thread, the same session: as `lean` has it
+                on_the_worker(|| assert_eq!(output(), FIRST.load(Ordering::Relaxed)));
+            });
+            run(|| {
+                on_the_worker(|| {
+                    NEXT.store(output(), Ordering::Relaxed);
+                    BEATS.store(
+                        slean_rt_core::alloc::get_num_heartbeats(),
+                        Ordering::Relaxed,
+                    );
+                });
+            });
+            assert_ne!(FIRST.load(Ordering::Relaxed), NEXT.load(Ordering::Relaxed));
+            let beats = BEATS.load(Ordering::Relaxed);
+            assert!(beats < 1 << 30, "{beats}");
         },
     );
 }
