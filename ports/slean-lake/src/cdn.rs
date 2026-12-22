@@ -32,8 +32,8 @@ pub fn fill_root(root: &Path, toolchain: &Toolchain) -> Filling {
         .skip(1)
         .filter(|(_, build)| never_built(build))
         .count();
-    note_begun(root, &packages, toolchain);
     if unbuilt == 0 || checked_already(root, &toolchain_key(toolchain)) {
+        note_begun(root, &packages, toolchain);
         return Filling(None);
     }
     // Without a prefetch that found the channel's object for these revisions, the install runs
@@ -42,17 +42,18 @@ pub fn fill_root(root: &Path, toolchain: &Toolchain) -> Filling {
         fill_if(unbuilt, "dependency packages never built", root, toolchain);
         return Filling(None);
     };
-    // The build directories of the packages the object goes into, made empty now: the build sees
-    // the packages as having one (Lake fetches no other build cache for them), and waits for
-    // anything inside until the install is in place. Those still empty afterwards (a failed
-    // install) are removed before the gate opens.
+    // The build directories of the packages the object goes into: the build waits for anything inside
+    // until the install is in place, also in a package that an earlier build began to compile, whose
+    // other modules come now. One that isn't there is made empty: the build sees the package as having
+    // one (Lake fetches no other build cache for it). Those still empty afterwards (a failed install)
+    // are removed before the gate opens.
     let canonical = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
     let (mut made, mut dirs) = (Vec::new(), Vec::new());
     for (name, build) in packages.iter().skip(1) {
-        if !names.contains(name) || !never_built(build) {
+        if !names.contains(name) {
             continue;
         }
-        if std::fs::create_dir_all(build).is_ok() {
+        if never_built(build) && std::fs::create_dir_all(build).is_ok() {
             made.push(build.clone());
         }
         // As `packages` names it (from the canonical workspace directory) and as Lake does.
