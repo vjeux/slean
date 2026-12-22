@@ -1,0 +1,9 @@
+shared_1: accept
+shared_other_leaf_1: reject
+shared_4: accept
+shared_other_leaf_4: reject
+shared_40: accept
+shared_other_leaf_40: reject
+shared_400: accept
+shared_other_leaf_400: reject
+same_type_never_computed: accept

@@ -5,7 +5,7 @@
 #[lean_obj::lean_struct("Std.Time.PlainDate")]
 #[derive(LeanRepr)]
 #[lean(borrowed(Repr))]
-#[lean(reprfield = "year", get = year)]
+#[lean(reprfield = "year", get = year, inst = "Std.Time.Year.instReprOffset")]
 #[lean(reprfield = "month", get = month, inst = "Std.Time.Month.instReprOrdinal")]
 #[lean(reprfield = "day", get = day, inst = "Std.Time.Day.instReprOrdinal")]
 #[lean(reprfield = "valid")]

@@ -19,6 +19,7 @@
 //!   without one cannot be compacted, as any external.
 
 use crate::obj::Obj;
+use slean_base::sync::{Mutex, PoisonError};
 use slean_rt::lean::{
     LeanExternal, lean_alloc_external, lean_apply_1, lean_dec, lean_external_class,
     lean_get_external_class, lean_get_external_data, lean_inc, lean_is_scalar, lean_object,
@@ -27,7 +28,6 @@ use slean_rt::lean::{
 use std::any::TypeId;
 use std::ffi::c_void;
 use std::marker::PhantomData;
-use std::sync::{Mutex, PoisonError};
 
 /// A Rust value an external object can own (see the module documentation for the bounds).
 pub trait ExternalValue: Send + Sync + 'static {
@@ -186,8 +186,8 @@ pub fn compact_as(o: &Obj) -> Option<Obj> {
 /// Unlike [`ExternalValue`] (which requires `Send + Sync`, holds Lean values only as `Shared` or
 /// `Persistent`, and registers a no-op `foreach`), a `ManagedValue` exposes every Lean [`Obj`] it
 /// holds through [`ManagedValue::visit_objs`] so Lean's `m_foreach` marks the entire reachable
-/// graph multi-threaded (`lean_mark_mt`) or persistent (`lean_mark_persistent` /
-/// `freeze_persistent`) before the external object can cross threads.
+/// graph multi-threaded (`lean_mark_mt`) or persistent
+/// (`lean_mark_persistent`) before the external object can cross threads.
 ///
 /// Contract:
 /// - `visit_objs` MUST visit every Lean [`Obj`] stored anywhere inside `self`; missing one would
@@ -234,7 +234,7 @@ unsafe extern "C-unwind" fn finalize_managed<T: ManagedValue>(data: *mut c_void)
 ///
 /// # Safety
 /// `data` is a live `Box<T>` owned by the external object, and `f` is a borrowed 1-argument
-/// closure passed by `lean_mark_mt` / `lean_mark_persistent` / `freeze_persistent`.
+/// closure passed by `lean_mark_mt` / `lean_mark_persistent`.
 unsafe extern "C-unwind" fn foreach_managed<T: ManagedValue>(
     data: *mut c_void,
     f: *mut lean_object,

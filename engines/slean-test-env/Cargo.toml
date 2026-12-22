@@ -1,0 +1,11 @@
+[package]
+name = "slean-test-env"
+description = "What a test needs beside the tree (spec 004 FR71): slean's toolchain of these sources, stock Lean, Lean's own sources; a test that does not find it fails (a development dependency only)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde_json = { workspace = true }
+slean-base = { path = "../slean-base" }

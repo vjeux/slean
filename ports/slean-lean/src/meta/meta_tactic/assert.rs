@@ -335,19 +335,6 @@ pub mod exports {
             .map(super::assert_after_result_to_lean)
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.assertAfter'", boxed)]
-    pub fn assert_after_prime(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        fvar_id: FVarId,
-        user_name: Name,
-        ty: Expr,
-        val: Expr,
-    ) -> MetaResult<lean_types::lean::meta::tactic::assert::AssertAfterResult> {
-        super::assert_after_prime(m, &mvar_id, &fvar_id, user_name, ty, val)
-            .map(super::assert_after_result_to_lean)
-    }
-
     #[lean_obj::lean_export("Lean.MVarId.assertHypotheses", boxed)]
     pub fn assert_hypotheses(
         m: &mut MetaM<'_>,
@@ -403,7 +390,6 @@ pub mod exports {
         super::define(m, &mvar_id, name, ty, val)
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.assertExt", boxed)]
     pub fn assert_ext(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

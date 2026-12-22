@@ -21,7 +21,6 @@ type R<T> = Result<T, Exception>;
 
 /// `DeferredCheck.addBuiltinHandler key impl`: the handler registered for checks whose data has
 /// the type named `key`.
-#[lean_obj::lean_export("Lean.Doc.DeferredCheck.addBuiltinHandler", io, boxed)]
 pub fn add_builtin_handler(
     key: Name,
     r#impl: Obj,
@@ -62,12 +61,6 @@ pub fn with_scope(core: &mut CoreM<'_>, c: &DeferredCheck, act: Obj) -> R<Obj> {
         .map_err(Exception::from_obj)
 }
 
-/// `withScope`'s entry.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.withScope", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
-pub fn with_scope_entry(core: &mut CoreM<'_>, c: &DeferredCheck, act: Obj) -> R<Obj> {
-    with_scope(core, c, act)
-}
-
 /// `deferredCheckExt`.
 fn deferred_check_ext() -> &'static lean_types::lean::environment::PersistentEnvExtension<
     DeferredCheck,
@@ -85,9 +78,6 @@ fn in_package_of(in_package: &Obj, m: &Name) -> bool {
 
 /// `collect env inPackage`: the deferred checks of the imported modules and of the main module
 /// that satisfy `inPackage`, each with its module.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.collect"
-)]
 pub fn collect(env: LeanEnvironment, in_package: Obj) -> LArray<Prod<Name, DeferredCheck>> {
     use lean_types::init::prelude::Inhabited;
     let ext = deferred_check_ext();
@@ -246,10 +236,6 @@ pub fn run(
 /// `getHandlerUnsafe declName`: `evalConstCheck DeferredCheckHandler ``DeferredCheckHandler
 /// declName` in `CoreM` (an abort for a declaration with a compile error, else
 /// `Environment.evalConstCheck`'s value or its error thrown).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.getHandlerUnsafe",
-    boxed
-)]
 pub fn get_handler_unsafe(core: &mut lean_types::monad::CoreM<'_>, decl_name: Name) -> R<Obj> {
     use lean_types::init::prelude::{Except, ExceptView, NameApi as _};
     use lean_types::lean::core_m::StateApi as _;

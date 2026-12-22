@@ -9,8 +9,8 @@ use std::time::Instant;
 const USAGE: &str = "usage: slean build [<target>...] [options]
 
 Builds Lake targets (libraries `Lib`, `pkg/Lib`, packages `@pkg`, modules `+Mod`) with slean's
-`lake build`, then compiles the packages' modules to native code (the AOT library). Without
-targets, builds the root package's default targets.
+`lake build`, then, with `SLEAN_AOT=1`, compiles the packages' modules to native code (the AOT
+library). Without targets, builds the root package's default targets.
 
 options:
   -d, --dir <dir>   the workspace (default: the current directory)
@@ -19,20 +19,16 @@ options:
   --no-build        fail if anything is out of date
   --aot             compile the packages' modules to native code (slean-ir, Cranelift) into
                     `<root>/.lake/build/slean/lib<root>.slean.so` (`.dylib` on macOS) now, and wait for it; without
-                    it, the library is updated in the background after the build (its log:
-                    `aot.log` beside it). slean loads it while every imported module's IR is
-                    unchanged
+                    it, `SLEAN_AOT=1` has the library updated in the background after the build
+                    (its log: `aot.log` beside it). slean loads it with `SLEAN_AOT=1` alone, while
+                    every imported module's IR is unchanged
   -v, --verbose     Lake's verbose output
   -h, --help        this message";
 
-/// What `lake build` runs at once (spec 031 FR37: `LEAN_NUM_THREADS`, else the machine's
-/// parallelism).
+/// What `lake build` runs at once (spec 031 FR37, spec 010 FR58: the process's thread budget,
+/// `LEAN_NUM_THREADS`, else the machine's parallelism).
 pub(crate) fn default_jobs() -> usize {
-    std::env::var("LEAN_NUM_THREADS")
-        .ok()
-        .and_then(|v| v.trim().parse::<usize>().ok())
-        .filter(|n| *n > 0)
-        .unwrap_or_else(|| std::thread::available_parallelism().map_or(4, |n| n.get()))
+    slean_base::concurrency::budget()
 }
 
 /// How `lake` is given its workspace.
@@ -81,7 +77,8 @@ fn run_lake(
 }
 
 /// `slean build`: the targets built by slean's `lake build` (spec 031 FR84), then the AOT library
-/// brought up to date (spec 015 FR4, FR7: in the background unless `--aot`).
+/// brought up to date when asked for (spec 015 FR4, FR7: by `--aot` now, else by `SLEAN_AOT=1` in
+/// the background).
 pub fn main(args: &[String]) -> i32 {
     let mut dir = PathBuf::from(".");
     let mut targets = Vec::new();
@@ -103,7 +100,11 @@ pub fn main(args: &[String]) -> i32 {
                 None => return usage_error("missing argument to --dir"),
             },
             "-j" => match it.next().and_then(|n| n.parse().ok()) {
-                Some(n) => jobs = Some(n),
+                Some(n) => {
+                    // spec 010 FR58: the process's thread budget, its ahead-of-time builds' too.
+                    slean_base::concurrency::set_budget(n);
+                    jobs = Some(n);
+                }
                 None => return usage_error("-j expects a number"),
             },
             "-H" | "--rehash" => lake_args.push("-H".into()),
@@ -128,7 +129,7 @@ pub fn main(args: &[String]) -> i32 {
     let jobs_n = jobs.unwrap_or_else(default_jobs);
     if let Some(generation) = aot_update {
         return match AotWorkspace::scan(&dir, &toolchain.sysroot) {
-            Ok(ws) => run_update(&ws, jobs_n, generation),
+            Ok(ws) => run_update(&ws, generation),
             Err(e) => fail(&e),
         };
     }
@@ -136,7 +137,8 @@ pub fn main(args: &[String]) -> i32 {
     build.extend(lake_args);
     build.extend(targets.iter().cloned());
     let code = run_lake(&toolchain, &dir, Workspace::Cwd, &build, jobs);
-    if code != 0 || no_build {
+    let used = slean_base::env::aot_asked_for();
+    if code != 0 || no_build || !(aot_now || used) {
         return code;
     }
     let ws = match AotWorkspace::scan(&dir, &toolchain.sysroot) {
@@ -153,7 +155,7 @@ pub fn main(args: &[String]) -> i32 {
         return 0;
     }
     let t = Instant::now();
-    match crate::aot::build(&ws, jobs_n) {
+    match crate::aot::build(&ws) {
         Ok(r) => {
             eprintln!(
                 "aot: {} modules, {} compiled; {} {} ({:.1} s)",
@@ -163,6 +165,9 @@ pub fn main(args: &[String]) -> i32 {
                 if r.linked { "linked" } else { "up to date" },
                 t.elapsed().as_secs_f64()
             );
+            if !used {
+                eprintln!("aot: nothing loads this library without SLEAN_AOT=1");
+            }
             0
         }
         Err(e) => {
@@ -232,9 +237,9 @@ pub fn setup_file(args: &[String]) -> i32 {
 
 /// `slean build --aot-update <generation>`: the background library update
 /// [`crate::aot::spawn_update`] starts, reporting to its log.
-fn run_update(ws: &AotWorkspace, jobs: usize, generation: u64) -> i32 {
+fn run_update(ws: &AotWorkspace, generation: u64) -> i32 {
     let t = Instant::now();
-    match crate::aot::update(ws, jobs, generation) {
+    match crate::aot::update(ws, generation) {
         Ok(r) => {
             eprintln!(
                 "aot (generation {generation}): {} modules, {} compiled; {} {} ({:.1} s)",

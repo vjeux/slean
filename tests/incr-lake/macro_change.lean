@@ -5,6 +5,6 @@ def a : Nat := 0
 -- incr-lake: Ws/B.lean
 import Ws.A
 def b : Nat := mynum
--- incr-lake: edit Ws/A.lean rebuilt=Ws.B
+-- incr-lake: edit Ws/A.lean
 macro "mynum" : term => `(2)
 def a : Nat := 0

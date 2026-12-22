@@ -27,10 +27,10 @@ use lean_types::lean::meta::sym::sym_m::{SymState, SymStateApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap as LeanHashMap;
 use lean_types::monad::SymM;
 use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::sync::OnceLock;
 use slean_rt::containers::HashMapExt as _;
 use smallvec::SmallVec;
 use std::hash::{Hash, Hasher};
-use std::sync::OnceLock;
 
 /// Field index of `infer_type` in `SymState` (`ports/lean-types/src/lean/meta/sym/sym_m.rs`;
 /// slot 3 on Lean v4.35.0, which has no `proof_inst_info_f_var` field).

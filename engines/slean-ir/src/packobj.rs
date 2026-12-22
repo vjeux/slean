@@ -25,9 +25,6 @@ pub struct PackSrc {
     parts: Vec<PartInfo>,
     /// What tells its objects apart from every other source's in a decoder's caches by address.
     key: usize,
-    /// spec 047 FR1: the constant rows by their names' hashes, for a pack without an INDEX (a
-    /// module pack), made once a declaration's facts are asked for.
-    const_hashes: std::sync::OnceLock<std::collections::HashMap<u64, Vec<u32>>>,
 }
 
 /// A mapped pack file, as the pack's bytes.
@@ -41,40 +38,46 @@ impl AsRef<[u8]> for Mapped {
 
 impl PackSrc {
     /// The pack at `path` (its raw copy when it is compact: a release's `core.slean`,
-    /// `slean_pack::install::raw_path`), mapped once a process while a module of it is read (by
-    /// its path and content id: a pack replaced since is mapped again).
+    /// `slean_pack::install::raw_path`), mapped and its parts read once a process while it is used,
+    /// the 8 packs used last kept (by its path and its file's identity: a pack replaced since is
+    /// mapped again), opened outside the lock of the packs (spec 015 FR55: a module loaded from a
+    /// pack opens it, and fifty Lake threads waited fifteen minutes behind its parts read again
+    /// under that lock, for every module of a Mathlib build).
     pub fn open(path: &Path) -> std::result::Result<Arc<PackSrc>, String> {
-        type Open = std::collections::HashMap<PathBuf, ([u8; 32], std::sync::Weak<PackSrc>)>;
-        static OPEN: std::sync::Mutex<Option<Open>> = std::sync::Mutex::new(None);
+        type Id = (u64, u64, u64, std::time::SystemTime);
+        static PACKS: crate::open_cache::OpenCache<PathBuf, Id, PackSrc> =
+            crate::open_cache::OpenCache::new(8);
         static KEYS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", path.display());
         let raw = slean_pack::install::raw_path(path).map_err(|x| e(&x))?;
-        let map = slean_olean::archive::map_readonly(&raw).ok_or_else(|| e(&"cannot be mapped"))?;
-        let bytes: slean_pack::raw::Backing = Arc::new(Mapped(map));
-        let id = slean_pack::raw::Pack::open(bytes.clone())
-            .map_err(|x| e(&x))?
-            .content_id;
-        let mut open = OPEN.lock().unwrap_or_else(|p| p.into_inner());
-        let open = open.get_or_insert_with(Default::default);
-        if let Some((held, w)) = open.get(path)
-            && *held == id
-            && let Some(p) = w.upgrade()
-        {
-            return Ok(p);
+        let open = || -> std::result::Result<PackSrc, String> {
+            let map =
+                slean_olean::archive::map_readonly(&raw).ok_or_else(|| e(&"cannot be mapped"))?;
+            let bytes: slean_pack::raw::Backing = Arc::new(Mapped(map));
+            let pack = Pack::open(bytes).map_err(|x| e(&x))?;
+            let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
+            Ok(PackSrc {
+                path: path.to_path_buf(),
+                pack,
+                parts,
+                key: KEYS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            })
+        };
+        match crate::fileenv::file_id(&raw) {
+            Some(id) => PACKS.get_or_open(path.to_path_buf(), id, open),
+            None => open().map(Arc::new),
         }
-        let pack = Pack::open(bytes).map_err(|x| e(&x))?;
-        let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
-        let key = KEYS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let p = Arc::new(PackSrc {
-            path: path.to_path_buf(),
-            pack,
-            parts,
-            key,
-            const_hashes: Default::default(),
-        });
-        open.retain(|_, (_, w)| w.strong_count() > 0);
-        open.insert(path.to_path_buf(), (id, Arc::downgrade(&p)));
-        Ok(p)
+    }
+
+    /// What tells this pack's objects apart from every other source's (a pack opened again has
+    /// another).
+    pub fn key(&self) -> usize {
+        self.key
+    }
+
+    /// The content id of the pack mapped (`slean_pack::raw::Pack::content_id`).
+    pub fn content_id(&self) -> [u8; 32] {
+        self.pack.content_id
     }
 
     /// Its term tables and value table, for [`PackObj`]s.
@@ -102,6 +105,18 @@ impl PackSrc {
         })
     }
 
+    /// spec 015 FR74: the value row of the IR declaration `f` of a package pack, with its body,
+    /// whichever of the pack's modules declares it and whoever sees it (found through the pack's
+    /// IRINDEX by the name's hash).
+    pub fn ir_row(&self, f: &Name) -> Option<u32> {
+        let (tt, values) = self.views().ok()?;
+        let index = slean_pack::index::IrIndex::of(&self.pack).ok()?;
+        index.decls(f.lean_hash()).find(|&row| {
+            matches!(values.get(row).and_then(|d| d.field(0)),
+                Ok(Ref::Name(n)) if name_is(&tt, n, f).unwrap_or(false))
+        })
+    }
+
     /// The part of module `row` that holds its IR: its last IR part (a module of the module
     /// system's `.ir`), else its first data part (a module outside it keeps its IR in its
     /// `.olean`).
@@ -113,92 +128,21 @@ impl PackSrc {
             .or_else(|| mine().filter(|p| p.level < 3).min_by_key(|p| p.level))
     }
 
-    /// spec 047 FR1: the facts the kernel type of the pack's constant `f` gives its IR declaration
-    /// of `arity` parameters (found through the pack's INDEX by its name's hash).
-    pub fn kernel_facts(
-        &self,
-        f: &Name,
-        arity: usize,
-    ) -> std::result::Result<Option<crate::facts::DeclFacts>, String> {
-        let r = self.with_constant(f, |tt, c| {
-            crate::facts::decl_facts(&mut PackExprs(tt), c.ty, arity)
-        })?;
-        Ok(r.flatten())
-    }
-
-    /// spec 047 FR10: whether the pack's constant `f` is a safe definition (a definition row whose
-    /// flags say `safe`).
-    pub fn safe_def(&self, f: &Name) -> std::result::Result<bool, String> {
-        let r = self.with_constant(f, |_, c| {
-            Ok(c.kind == slean_pack::format::const_kind::DEFN && c.flags == 1)
-        })?;
-        Ok(r.unwrap_or(false))
-    }
-
-    /// spec 047 FR10: which of the pack's constant `f`'s first `arity` binders are types or type
-    /// formers.
-    pub fn type_binders(
-        &self,
-        f: &Name,
-        arity: usize,
-    ) -> std::result::Result<Option<Vec<bool>>, String> {
-        self.with_constant(f, |tt, c| {
-            crate::facts::type_binders(&mut PackExprs(tt), c.ty, arity)
-        })
-    }
-
-    /// `k` of the pack's constant row `f`; `None` without one.
-    fn with_constant<T>(
-        &self,
-        f: &Name,
-        k: impl FnOnce(&TermTables<'_>, &slean_pack::format::ConstRow) -> Result<T>,
-    ) -> std::result::Result<Option<T>, String> {
-        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
-        let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
-        let consts = self.pack.consts().map_err(|x| e(&x))?;
-        for row in self.const_rows(f, &tt, &consts) {
-            let c = consts.get(row).map_err(|x| e(&x))?;
-            if name_is(&tt, c.name, f)? {
-                return k(&tt, &c).map(Some).map_err(|x| e(&x.0));
-            }
-        }
-        Ok(None)
-    }
-
-    /// The constant rows whose names have `f`'s hash: through a package pack's INDEX, else a
-    /// module pack's rows indexed by their names' hashes once.
-    fn const_rows(
-        &self,
-        f: &Name,
-        tt: &TermTables<'_>,
-        consts: &slean_pack::raw::Consts<'_>,
-    ) -> Vec<u32> {
-        let h = f.lean_hash();
-        match slean_pack::index::Index::of(&self.pack) {
-            Ok(index) => index.consts(h).collect(),
-            Err(_) => {
-                let by_hash = self.const_hashes.get_or_init(|| {
-                    let mut m: std::collections::HashMap<u64, Vec<u32>> = Default::default();
-                    for row in 0..consts.len() {
-                        if let Ok(c) = consts.get(row)
-                            && let Ok(n) = tt.name(c.name)
-                        {
-                            m.entry(n.hash()).or_default().push(row);
-                        }
-                    }
-                    m
-                });
-                by_hash.get(&h).cloned().unwrap_or_default()
-            }
-        }
-    }
-
     /// The first data part of module `row`: its `.olean`'s, where its attributes are.
     pub fn olean_part(&self, row: u32) -> Option<&PartInfo> {
         self.parts
             .iter()
             .filter(|p| p.module == row && p.level < 3)
             .min_by_key(|p| p.level)
+    }
+
+    /// The last data part of module `row`: with all its extensions' entries, those a module of the
+    /// module system does not export too.
+    pub fn whole_part(&self, row: u32) -> Option<&PartInfo> {
+        self.parts
+            .iter()
+            .filter(|p| p.module == row && p.level < 3)
+            .max_by_key(|p| p.level)
     }
 
     /// Whether module `row`'s `main` (a constant of its first data part) returns `IO UInt32`, as
@@ -233,67 +177,6 @@ impl PackSrc {
     }
 }
 
-/// spec 047 FR1: a pack's kernel expressions, by their rows in its term table.
-struct PackExprs<'a, 'b>(&'b TermTables<'a>);
-
-impl PackExprs<'_, '_> {
-    /// The dotted name of the pack's name `id`.
-    fn dotted(&self, mut id: u32) -> Result<String> {
-        let mut comps = Vec::new();
-        loop {
-            match self
-                .0
-                .name(id)
-                .map_err(|x| DecodeError(x.to_string()))?
-                .view()
-            {
-                NameView::Anonymous => break,
-                NameView::Str(p, s) => {
-                    comps.push(
-                        self.0
-                            .str(s.0)
-                            .map_err(|x| DecodeError(x.to_string()))?
-                            .to_string(),
-                    );
-                    id = p.0;
-                }
-                NameView::Num(p, k) => {
-                    comps.push(k.to_string());
-                    id = p.0;
-                }
-            }
-        }
-        comps.reverse();
-        Ok(comps.join("."))
-    }
-}
-
-impl crate::facts::Exprs for PackExprs<'_, '_> {
-    type E = u32;
-    fn node(&mut self, e: u32) -> Result<crate::facts::Node<u32>> {
-        use crate::facts::Node;
-        use slean_term::ExprView;
-        let v = self.0.expr(e).map_err(|x| DecodeError(x.to_string()))?;
-        Ok(match v {
-            ExprView::BVar(i) => Node::BVar(i as u64),
-            ExprView::Const(n, _) => Node::Const(self.dotted(n.0)?),
-            ExprView::App(f, a) => Node::App(f.0, a.0),
-            ExprView::Lam(_, ty, b, _) => Node::Lam(ty.0, b.0),
-            ExprView::Pi(_, ty, b, bi) => {
-                Node::Pi(ty.0, b.0, bi == slean_term::BinderInfo::InstImplicit)
-            }
-            ExprView::NatSmall(n) => Node::Nat(Some(n as u128)),
-            ExprView::NatBig(k) => {
-                let n = self.0.nat(k.0).map_err(|x| DecodeError(x.to_string()))?;
-                Node::Nat(u128::try_from(n).ok())
-            }
-            ExprView::MData(_, b) => Node::MData(b.0),
-            ExprView::Sort(_) => Node::Sort,
-            _ => Node::Other,
-        })
-    }
-}
-
 /// Whether the pack's name `id` is `m`, compared component by component from the last.
 fn name_is(tt: &TermTables<'_>, mut id: u32, m: &Name) -> std::result::Result<bool, String> {
     use crate::name::Comp;
@@ -318,6 +201,61 @@ fn name_is(tt: &TermTables<'_>, mut id: u32, m: &Name) -> std::result::Result<bo
         tt.name(id).map_err(|e| e.to_string())?.view(),
         NameView::Anonymous
     ))
+}
+
+/// spec 015 FR64: the code of the pack's IR declaration at value row `d`, named `name`: its
+/// signature decoded now and its body when it first runs, from the pack itself (no Lean object
+/// made; its origin [`crate::code::PACK_ORIGIN`]). `None` when the row is no declaration of that
+/// name: the row an import found need not hold it in a pack written at the path since. `scope`: whose
+/// functions the names in its body are ([`crate::code::Code::scope`]).
+pub fn pack_decl_code(
+    src: &Arc<PackSrc>,
+    d: u32,
+    name: Name,
+    scope: crate::code::Scope,
+) -> std::result::Result<Option<crate::code::Code>, String> {
+    let (tt, values) = src.views()?;
+    let named = matches!(values.get(d).and_then(|v| v.field(0)),
+        Ok(Ref::Name(n)) if name_is(&tt, n, &name)?);
+    if !named {
+        return Ok(None);
+    }
+    let o = PackObj {
+        src,
+        tt: &tt,
+        values: &values,
+        r: Ref::Value(d),
+    };
+    let sig = crate::decode::Decoder::new()
+        .decl_signature(o, Some(name))
+        .map_err(|e| e.to_string())?;
+    let held = src.clone();
+    let decl_name = sig.name.clone();
+    let source: crate::code::BodySource = Box::new(move || {
+        let (tt, values) = held.views()?;
+        let o = PackObj {
+            src: &held,
+            tt: &tt,
+            values: &values,
+            r: Ref::Value(d),
+        };
+        let decl = crate::decode::Decoder::new()
+            .decl(o, Some(decl_name.clone()))
+            .map_err(|e| e.to_string())?;
+        crate::code::compile_body(&decl, scope)
+    });
+    crate::code::Code::lazy(
+        sig.name,
+        &sig.params,
+        &sig.ty,
+        sig.sorry_dep,
+        sig.is_extern,
+        sig.body_is_unreachable,
+        crate::code::PACK_ORIGIN,
+        scope,
+        source,
+    )
+    .map(Some)
 }
 
 /// An object of a pack: a reference read from its rows ([`Ref`]), viewed as the Lean object it
@@ -477,6 +415,12 @@ impl View for PackObj<'_> {
     }
     fn str_eq(self, s: &str) -> bool {
         matches!(self.r, Ref::Str(id) if self.tt.str(id).is_ok_and(|x| x == s))
+    }
+    /// spec 015 FR64: a pack's object is named by its address while the process lives (its pack's
+    /// key is never reused), as a persistent object of the process is: its names are decoded once
+    /// for every declaration, not once in each.
+    fn persistent(self) -> bool {
+        true
     }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
         let Ref::Nat(id) = self.r else {

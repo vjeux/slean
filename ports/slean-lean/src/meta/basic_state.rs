@@ -15,10 +15,8 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::basic::{
-    Cache, CacheApi as _, ConfigWithKeyApi as _, ContextApi as _, DefEqCacheKey,
-    DefEqCacheKeyApi as _, Diagnostics, DiagnosticsApi as _, ExprConfigCacheKey,
-    ExprConfigCacheKeyApi as _, InfoCacheKey, InfoCacheKeyApi as _, PostponedEntry, State,
-    StateApi as _,
+    Cache, CacheApi as _, ConfigWithKeyApi as _, ContextApi as _, Diagnostics, DiagnosticsApi as _,
+    InfoCacheKey, InfoCacheKeyApi as _, PostponedEntry, State, StateApi as _,
 };
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt as _;
@@ -30,29 +28,9 @@ fn config_key(m: &MetaM<'_>) -> u64 {
     m.ctx().keyed_config().key()
 }
 
-/// `{}` at any `PersistentHashMap` (the empty map does not depend on its key type).
-fn empty_phash_map() -> Obj {
-    Counter::empty().into_obj()
-}
-
 /// `modifyCache f`.
 pub fn modify_cache(m: &mut MetaM<'_>, f: impl FnOnce(Cache) -> Cache) {
     m.state().update(|s: State| s.update_cache(f));
-}
-
-/// `resetCache`: `modifyCache fun _ => {}`.
-pub fn reset_cache(m: &mut MetaM<'_>) {
-    let empty = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
-        .get()
-        .clone();
-    modify_cache(m, |_| empty);
-}
-
-/// `modifyDefEqPermCache fun _ => {}` (`resetDefEqPermCaches`).
-pub fn reset_def_eq_perm_caches(m: &mut MetaM<'_>) {
-    modify_cache(m, |c| {
-        c.with_def_eq_perm(Value::from_obj(empty_phash_map()))
-    });
 }
 
 /// `resetSynthInstanceCache`: `modifyCache fun c => {c with synthInstance := {}}`.
@@ -98,21 +76,6 @@ pub fn record_unfold_axiom(m: &mut MetaM<'_>, decl_name: Name) {
     });
 }
 
-/// `resetUnfoldAxiom`.
-pub fn reset_unfold_axiom(m: &mut MetaM<'_>) {
-    modify_diag(m, |d| {
-        d.with_unfold_axiom_counter(Counter::empty().into_obj())
-    });
-}
-
-/// `recordDefEqHeuristic declName`.
-pub fn record_def_eq_heuristic(m: &mut MetaM<'_>, decl_name: Name) {
-    modify_diag(m, |d| {
-        let c = bump(d.heuristic_counter(), decl_name);
-        d.with_heuristic_counter(c)
-    });
-}
-
 /// `recordSynthPendingFailure type`: with diagnostics on, the type's message (with its full
 /// context, since type class resolution changes metavariable and local contexts) recorded once.
 pub fn record_synth_pending_failure(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<()> {
@@ -148,29 +111,9 @@ pub fn record_instance(m: &mut MetaM<'_>, decl_name: Name) {
     });
 }
 
-/// `getPostponed`.
-pub fn get_postponed(m: &MetaM<'_>) -> PersistentArray<PostponedEntry> {
-    m.with_state(|s: &State| s.postponed().clone())
-}
-
 /// `setPostponed postponed`.
 pub fn set_postponed(m: &mut MetaM<'_>, postponed: PersistentArray<PostponedEntry>) {
     m.state().update(|s: State| s.with_postponed(postponed));
-}
-
-/// `mkExprConfigCacheKey expr`.
-pub fn mk_expr_config_cache_key(m: &MetaM<'_>, expr: Expr) -> ExprConfigCacheKey {
-    ExprConfigCacheKey::mk(expr, config_key(m))
-}
-
-/// `mkDefEqCacheKey lhs rhs`: the pair ordered by `Expr.quickLt`.
-pub fn mk_def_eq_cache_key(m: &MetaM<'_>, lhs: Expr, rhs: Expr) -> DefEqCacheKey {
-    let key = config_key(m);
-    if slean_leanobj::expr_lt::lt_entry(&lhs, &rhs, true) {
-        DefEqCacheKey::mk(lhs, rhs, key)
-    } else {
-        DefEqCacheKey::mk(rhs, lhs, key)
-    }
 }
 
 /// `mkInfoCacheKey expr nargs?`.
@@ -210,8 +153,8 @@ pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> 
 // ---------------------------------------------------------------------------------------------
 // Configuration keys
 
-use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
-use lean_types::lean::meta::basic::{Config, ConfigWithKey, ProjReductionKind};
+use lean_types::init::meta_types::TransparencyMode;
+use lean_types::lean::meta::basic::{Config, ConfigWithKey};
 
 /// `Config.toKey c`: the configuration's flags packed into a `UInt64`.
 pub fn config_to_key(c: &Config) -> u64 {
@@ -251,67 +194,9 @@ pub fn config_with_key_set_transparency(
     )
 }
 
-/// `Meta.withRestoreOrSaveFull reusableResult? act`: a reusable result restores its Meta state,
-/// then (`Core.withRestoreOrSaveFull`) its Core state and heartbeats and returns its value;
-/// otherwise `act` runs and its value comes back with the Core state, the heartbeats it took and
-/// the Meta state.
-pub fn with_restore_or_save_full(
-    m: &mut MetaM<'_>,
-    reusable: Option<(Obj, lean_types::lean::meta::basic::SavedState)>,
-    act: Obj,
-) -> MetaResult<(Obj, lean_types::lean::meta::basic::SavedState)> {
-    use lean_types::lean::core_m::SavedStateApi as CoreSavedStateApi;
-    use lean_types::lean::meta::basic::SavedStateApi as _;
-    if let Some((_, state)) = &reusable {
-        let meta = state.meta().clone();
-        m.state().update(|_| meta);
-    }
-    let (a, core) = match reusable {
-        Some((val, state)) => {
-            let core = state.core().clone();
-            let to_state = core.to_state().clone();
-            m.inner_mut().state().update(|_| to_state);
-            let _ = slean_init::system::init::system::io::add_heartbeats(core.passed_heartbeats());
-            (val, core)
-        }
-        None => {
-            let start = lean_types::externs::init::system::io::get_num_heartbeats();
-            let a = Closure::from_obj(act)
-                .call(m, Vec::new())
-                .map_err(lean_types::lean::exception::Exception::from_obj)?;
-            let s = m
-                .inner()
-                .with_state(|s: &lean_types::lean::core_m::State| s.clone());
-            let stop = lean_types::externs::init::system::io::get_num_heartbeats();
-            let core = <lean_types::lean::core_m::SavedState as CoreSavedStateApi>::mk(
-                s,
-                stop.sub(&start),
-            );
-            (a, core)
-        }
-    };
-    let meta = m.with_state(|s: &lean_types::lean::meta::basic::State| s.clone());
-    Ok((a, lean_types::lean::meta::basic::SavedState::mk(core, meta)))
-}
-
 /// The compiled entries.
 pub mod exports {
 
-    /// `Meta.withRestoreOrSaveFull reusableResult? act`.
-    #[lean_obj::lean_export("Lean.Meta.withRestoreOrSaveFull", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
-    pub fn with_restore_or_save_full(
-        m: &mut MetaM<'_>,
-        reusable: lean_types::Option<
-            lean_types::Prod<Obj, lean_types::lean::meta::basic::SavedState>,
-        >,
-        act: Obj,
-    ) -> MetaResult<lean_types::Prod<Obj, lean_types::lean::meta::basic::SavedState>> {
-        let reusable = reusable.get().map(|p| (p.fst().clone(), p.snd().clone()));
-        let (a, s) = super::with_restore_or_save_full(m, reusable, act)?;
-        Ok(lean_types::Prod::new(a, s))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.recordSynthPendingFailure", boxed)]
     pub fn record_synth_pending_failure(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<()> {
         super::record_synth_pending_failure(m, ty)
     }
@@ -325,18 +210,6 @@ pub mod exports {
         super::saved_state_restore(m, b)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.TransparencyMode.toUInt64", boxed, repr(x0 = u8))]
-    pub fn transparency_mode_to_u64(t: TransparencyMode) -> u64 {
-        t as u64
-    }
-    #[lean_obj::lean_export("Lean.Meta.EtaStructMode.toUInt64", boxed, repr(x0 = u8))]
-    pub fn eta_struct_mode_to_u64(e: EtaStructMode) -> u64 {
-        e as u64
-    }
-    #[lean_obj::lean_export("Lean.Meta.ProjReductionKind.toUInt64", boxed, repr(x0 = u8))]
-    pub fn proj_reduction_kind_to_u64(p: ProjReductionKind) -> u64 {
-        p as u64
-    }
     #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.Config.toKey", boxed)]
     pub fn config_to_key(c: &Config) -> u64 {
         super::config_to_key(c)
@@ -346,10 +219,6 @@ pub mod exports {
     pub fn config_to_config_with_key(c: Config) -> ConfigWithKey {
         let k = super::config_to_key(&c);
         ConfigWithKey::mk(c, k)
-    }
-    #[lean_obj::lean_export("Lean.Meta.ConfigWithKey.withCanUnfoldAtMatcherPred")]
-    pub fn config_with_key_with_can_unfold_at_matcher_pred(c: ConfigWithKey) -> ConfigWithKey {
-        crate::meta::imports::config_with_key_with_can_unfold_at_matcher_pred(&c)
     }
     #[lean_obj::lean_export("Lean.Meta.ConfigWithKey.setTransparency", boxed, repr(x0 = u8))]
     pub fn config_with_key_set_transparency(
@@ -362,19 +231,6 @@ pub mod exports {
     pub fn context_config(c: &lean_types::lean::meta::basic::Context) -> Config {
         c.keyed_config().config().clone()
     }
-    #[lean_obj::lean_export("Lean.Meta.Context.configKey", boxed)]
-    pub fn context_config_key(c: &lean_types::lean::meta::basic::Context) -> u64 {
-        c.keyed_config().key()
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.Context.setTransparency", boxed, repr(x1 = u8))]
-    pub fn context_set_transparency(
-        c: lean_types::lean::meta::basic::Context,
-        transparency: TransparencyMode,
-    ) -> lean_types::lean::meta::basic::Context {
-        let kc = super::config_with_key_set_transparency(transparency, c.keyed_config());
-        c.with_keyed_config(kc)
-    }
-    #[lean_obj::lean_export("Lean.Meta.ParamInfo.isImplicit", boxed)]
     pub fn param_info_is_implicit(p: &lean_types::lean::meta::basic::ParamInfo) -> bool {
         use lean_types::lean::meta::basic::ParamInfoApi as _;
         p.binder_info() == lean_types::lean::expr::BinderInfo::Implicit
@@ -383,11 +239,6 @@ pub mod exports {
     pub fn param_info_is_inst_implicit(p: &lean_types::lean::meta::basic::ParamInfo) -> bool {
         use lean_types::lean::meta::basic::ParamInfoApi as _;
         p.binder_info() == lean_types::lean::expr::BinderInfo::InstImplicit
-    }
-    #[lean_obj::lean_export("Lean.Meta.ParamInfo.isStrictImplicit", boxed)]
-    pub fn param_info_is_strict_implicit(p: &lean_types::lean::meta::basic::ParamInfo) -> bool {
-        use lean_types::lean::meta::basic::ParamInfoApi as _;
-        p.binder_info() == lean_types::lean::expr::BinderInfo::StrictImplicit
     }
     #[lean_obj::lean_export("Lean.Meta.ParamInfo.isExplicit", boxed)]
     pub fn param_info_is_explicit(p: &lean_types::lean::meta::basic::ParamInfo) -> bool {
@@ -401,56 +252,14 @@ pub mod exports {
         use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
         Nat::from_u64(r.mvars().len() as u64)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.fvarsSizeLtMaxFVars", boxed)]
-    pub fn fvars_size_lt_max_fvars(
-        fvars: &lean_obj::LArray<Expr>,
-        max_fvars_q: &lean_types::Option<Nat>,
-    ) -> bool {
-        match max_fvars_q.get() {
-            Some(n) => Nat::from_u64(fvars.len() as u64) < *n,
-            None => true,
-        }
-    }
     use super::*;
 
     fn apply(f: &Obj, x: Obj) -> Obj {
         Closure::from_obj(f.clone()).apply(vec![x])
     }
 
-    #[lean_obj::lean_export("Lean.Meta.modifyCache", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn modify_cache(m: &mut MetaM<'_>, f: Obj) -> MetaResult<()> {
         super::modify_cache(m, |c| Cache::from_obj(apply(&f, c.into_obj())));
-        Ok(())
-    }
-    #[lean_obj::lean_export("Lean.Meta.resetCache", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
-    pub fn reset_cache(m: &mut MetaM<'_>) -> MetaResult<()> {
-        super::reset_cache(m);
-        Ok(())
-    }
-    #[lean_obj::lean_export("Lean.Meta.modifyInferTypeCache", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn modify_infer_type_cache(m: &mut MetaM<'_>, f: Obj) -> MetaResult<()> {
-        super::modify_cache(m, |c| {
-            c.update_infer_type(|ic| Value::from_obj(apply(&f, ic.into_obj())))
-        });
-        Ok(())
-    }
-    #[lean_obj::lean_export("Lean.Meta.modifyDefEqTransientCache", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn modify_def_eq_transient_cache(m: &mut MetaM<'_>, f: Obj) -> MetaResult<()> {
-        super::modify_cache(m, |c| {
-            c.update_def_eq_trans(|t| Value::from_obj(apply(&f, t.into_obj())))
-        });
-        Ok(())
-    }
-    #[lean_obj::lean_export("Lean.Meta.modifyDefEqPermCache", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn modify_def_eq_perm_cache(m: &mut MetaM<'_>, f: Obj) -> MetaResult<()> {
-        super::modify_cache(m, |c| {
-            c.update_def_eq_perm(|p| Value::from_obj(apply(&f, p.into_obj())))
-        });
-        Ok(())
-    }
-    #[lean_obj::lean_export("Lean.Meta.resetDefEqPermCaches", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
-    pub fn reset_def_eq_perm_caches(m: &mut MetaM<'_>) -> MetaResult<()> {
-        super::reset_def_eq_perm_caches(m);
         Ok(())
     }
     #[lean_obj::lean_export("Lean.Meta.resetSynthInstanceCache", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
@@ -458,75 +267,19 @@ pub mod exports {
         super::reset_synth_instance_cache(m);
         Ok(())
     }
-    #[lean_obj::lean_export("Lean.Meta.modifyDiag", boxed, red_arg(x0, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
-    pub fn modify_diag(m: &mut MetaM<'_>, f: Obj) -> MetaResult<()> {
-        super::modify_diag(m, |d| Diagnostics::from_obj(apply(&f, d.into_obj())));
-        Ok(())
-    }
-    #[lean_obj::lean_export("Lean.Meta.recordUnfold", boxed, red_arg(x0, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn record_unfold(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
         super::record_unfold(m, decl_name);
         Ok(())
     }
-    #[lean_obj::lean_export("Lean.Meta.recordUnfoldAxiom", boxed, red_arg(x0, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
-    pub fn record_unfold_axiom(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
-        super::record_unfold_axiom(m, decl_name);
-        Ok(())
-    }
-    #[lean_obj::lean_export("Lean.Meta.resetUnfoldAxiom", boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-    pub fn reset_unfold_axiom(m: &mut MetaM<'_>) -> MetaResult<()> {
-        super::reset_unfold_axiom(m);
-        Ok(())
-    }
-    #[lean_obj::lean_export("Lean.Meta.recordDefEqHeuristic", boxed, red_arg(x0, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
-    pub fn record_def_eq_heuristic(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
-        super::record_def_eq_heuristic(m, decl_name);
-        Ok(())
-    }
-    #[lean_obj::lean_export("Lean.Meta.recordInstance", boxed, red_arg(x0, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn record_instance(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
         super::record_instance(m, decl_name);
         Ok(())
     }
-    #[lean_obj::lean_export("Lean.Meta.getPostponed", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
-    pub fn get_postponed(m: &mut MetaM<'_>) -> MetaResult<PersistentArray<PostponedEntry>> {
-        Ok(super::get_postponed(m))
-    }
-    #[lean_obj::lean_export("Lean.Meta.setPostponed", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn set_postponed(
         m: &mut MetaM<'_>,
         postponed: PersistentArray<PostponedEntry>,
     ) -> MetaResult<()> {
         super::set_postponed(m, postponed);
         Ok(())
-    }
-    #[lean_obj::lean_export("Lean.Meta.modifyPostponed", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn modify_postponed(m: &mut MetaM<'_>, f: Obj) -> MetaResult<()> {
-        let p = super::get_postponed(m);
-        super::set_postponed(m, Value::from_obj(apply(&f, p.into_obj())));
-        Ok(())
-    }
-    #[lean_obj::lean_export("Lean.Meta.mkExprConfigCacheKey", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-    pub fn mk_expr_config_cache_key(
-        m: &mut MetaM<'_>,
-        expr: Expr,
-    ) -> MetaResult<ExprConfigCacheKey> {
-        Ok(super::mk_expr_config_cache_key(m, expr))
-    }
-    #[lean_obj::lean_export("Lean.Meta.mkDefEqCacheKey", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
-    pub fn mk_def_eq_cache_key(
-        m: &mut MetaM<'_>,
-        lhs: Expr,
-        rhs: Expr,
-    ) -> MetaResult<DefEqCacheKey> {
-        Ok(super::mk_def_eq_cache_key(m, lhs, rhs))
-    }
-    #[lean_obj::lean_export("Lean.Meta.mkInfoCacheKey", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
-    pub fn mk_info_cache_key(
-        m: &mut MetaM<'_>,
-        expr: Expr,
-        nargs_q: lean_types::Option<Nat>,
-    ) -> MetaResult<InfoCacheKey> {
-        Ok(super::mk_info_cache_key(m, expr, nargs_q))
     }
 }

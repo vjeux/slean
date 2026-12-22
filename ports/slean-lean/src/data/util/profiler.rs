@@ -75,8 +75,8 @@ struct Builder {
     s_cpu: Vec<f64>,
     st_frame: Vec<u64>,
     st_prefix: Vec<Option<u64>>,
-    st_category: Vec<u64>,
-    st_subcategory: Vec<u64>,
+    st_category: Vec<Nat>,
+    st_subcategory: Vec<Nat>,
     ft_func: Vec<u64>,
     ft_category: Vec<Option<u64>>,
     ft_subcategory: Vec<Option<u64>>,
@@ -128,12 +128,12 @@ impl Builder {
         self.func_map.insert(str_idx, i);
         i
     }
+    /// The stack's index; a new one is added with the category and subcategory `kind` gives.
     fn stack_idx(
         &mut self,
         frame: u64,
         parent: Option<u64>,
-        category: u64,
-        subcategory: u64,
+        kind: impl FnOnce() -> (Nat, Nat),
     ) -> u64 {
         if let Some(&i) = self.stack_map.get(&(frame, parent)) {
             return i;
@@ -141,6 +141,7 @@ impl Builder {
         let i = self.stack_map.len() as u64;
         self.st_frame.push(frame);
         self.st_prefix.push(parent);
+        let (category, subcategory) = kind();
         self.st_category.push(category);
         self.st_subcategory.push(subcategory);
         self.stack_map.insert((frame, parent), i);
@@ -200,7 +201,9 @@ impl Builder {
                     })
                     .unwrap_or(0) as u64;
                 let frame_idx = self.func_idx(str_idx, Some(category));
-                let stack_idx = self.stack_idx(frame_idx, parent, category, 0);
+                let stack_idx = self.stack_idx(frame_idx, parent, || {
+                    (Nat::from_u64(category), Nat::small(0))
+                });
                 self.last_time = data.start_time();
                 for c in children.iter() {
                     if let Some(next) = get_first_start(c) {
@@ -261,8 +264,8 @@ impl Builder {
         );
         let stack_table = StackTable::mk(
             nats(&self.st_frame),
-            nats(&self.st_category),
-            nats(&self.st_subcategory),
+            LArray::from_vec(self.st_category),
+            LArray::from_vec(self.st_subcategory),
             opt_nats(&self.st_prefix),
             Nat::from_u64(self.st_frame.len() as u64),
         );
@@ -316,21 +319,20 @@ pub fn thread_new(name: LString) -> Thread {
 #[lean_obj::lean_export("Lean.Firefox.FrameTable.push")]
 pub fn frame_table_push(t: FrameTable, e: lean_types::lean::util::profiler::Entry) -> FrameTable {
     use lean_types::lean::util::profiler::EntryApi;
-    FrameTable::mk(
-        t.address().clone().push(e.address().clone()),
-        t.inline_depth().clone().push(e.inline_depth().clone()),
-        t.category().clone().push(e.category().clone()),
-        t.subcategory().clone().push(e.subcategory().clone()),
-        t.func().clone().push(e.func().clone()),
-        t.native_symbol().clone().push(e.native_symbol().clone()),
-        t.inner_window_id()
-            .clone()
-            .push(e.inner_window_id().clone()),
-        t.implementation().clone().push(e.implementation().clone()),
-        t.line().clone().push(e.line().clone()),
-        t.column().clone().push(e.column().clone()),
-        t.length().add(&Nat::small(1)),
-    )
+    // Each column taken out of `t` and pushed in place, as Lean's `{ t with … }` on an
+    // exclusive table.
+    let length = t.length().add(&Nat::small(1));
+    t.update_address(|c| c.push(e.address().clone()))
+        .update_inline_depth(|c| c.push(e.inline_depth().clone()))
+        .update_category(|c| c.push(e.category().clone()))
+        .update_subcategory(|c| c.push(e.subcategory().clone()))
+        .update_func(|c| c.push(e.func().clone()))
+        .update_native_symbol(|c| c.push(e.native_symbol().clone()))
+        .update_inner_window_id(|c| c.push(e.inner_window_id().clone()))
+        .update_implementation(|c| c.push(e.implementation().clone()))
+        .update_line(|c| c.push(e.line().clone()))
+        .update_column(|c| c.push(e.column().clone()))
+        .with_length(length)
 }
 
 /// `Profile.export name startTime traceStates opts`: one thread per thread id (the main thread
@@ -426,44 +428,48 @@ pub fn profile_export(
     Ok(Profile::mk(meta, LArray::new(), LArray::from_vec(threads)))
 }
 
+/// `a[i]!`, `default` past the end.
+fn at<T: Value>(a: &LArray<T>, i: &Nat, default: impl FnOnce() -> T) -> T {
+    lean_obj::import! {
+        fn lean_array_get_panic(def_val: Obj) -> Obj = "lean_array_get_panic";
+    }
+    match i.to_u64().and_then(|i| a.get(i as usize)) {
+        Some(x) => x.clone(),
+        None => T::from_obj(lean_array_get_panic(default().into_obj())),
+    }
+}
+
 impl Builder {
     /// `collideThreads.collideStacks add oldStackIdx`.
-    fn collide_stacks(&mut self, add: &Thread, old: usize) -> u64 {
+    fn collide_stacks(&mut self, add: &Thread, old: &Nat) -> u64 {
         let st = add.stack_table();
-        let parent = st
-            .prefix()
-            .get(old)
-            .and_then(|p| p.get())
-            .and_then(|p| p.to_u64());
-        let parent = parent.map(|p| self.collide_stacks(add, p as usize));
-        let at = |a: &LArray<Nat>, i: usize| a.get(i).and_then(|n| n.to_u64()).unwrap_or(0);
-        let old_frame = at(st.frame(), old) as usize;
-        let old_func = at(add.frame_table().func(), old_frame) as usize;
-        let old_str = at(add.func_table().name(), old_func) as usize;
-        let s = add
-            .string_array()
-            .get(old_str)
-            .map(|s| s.as_str().to_owned())
-            .unwrap_or_default();
-        let str_idx = self.str_idx(s);
+        let parent = at(st.prefix(), old, LOption::none);
+        let parent = parent.get().map(|p| self.collide_stacks(add, p));
+        let zero = || Nat::small(0);
+        let old_frame = at(st.frame(), old, zero);
+        let old_func = at(add.frame_table().func(), &old_frame, zero);
+        let old_str = at(add.func_table().name(), &old_func, zero);
+        let s = at(add.string_array(), &old_str, || LString::new(""));
+        let str_idx = self.str_idx(s.as_str().to_owned());
         let frame_idx = self.func_idx(str_idx, None);
-        let category = at(st.category(), old);
-        let subcategory = at(st.subcategory(), old);
-        self.stack_idx(frame_idx, parent, category, subcategory)
+        self.stack_idx(frame_idx, parent, || {
+            (
+                at(st.category(), old, zero),
+                at(st.subcategory(), old, zero),
+            )
+        })
     }
     /// `collideThreads thread add`: `add`'s samples, a repeated stack adding to the weight of the
     /// first sample with it.
     fn collide(&mut self, add: &Thread) {
         let samples = add.samples();
-        let n = samples.length().to_u64().unwrap_or(0) as usize;
-        for old in 0..n {
-            let old_stack = samples
-                .stack()
-                .get(old)
-                .and_then(|x| x.to_u64())
-                .unwrap_or(0) as usize;
-            let stack_idx = self.collide_stacks(add, old_stack);
-            let w = samples.weight().get(old).map(|x| x.get()).unwrap_or(0.0);
+        let mut next = Nat::small(0);
+        while &next < samples.length() {
+            let old = next;
+            next = old.add(&Nat::small(1));
+            let old_stack = at(samples.stack(), &old, || Nat::small(0));
+            let stack_idx = self.collide_stacks(add, &old_stack);
+            let w = at(samples.weight(), &old, || Boxed::new(0.0)).get();
             if let Some(&idx) = self.sample_map.get(&stack_idx) {
                 self.s_weight[idx as usize] += w;
             } else {

@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 
 pub const USAGE: &str =
     "  release build --tag v4.36.0-slean.X.Y.Z [--profile pgo|release] [--toolchain DIR] [--stock DIR]
-                [--out DIR] [--jobs N]
+                [--pgo-profile FILE | --pgo-profile-url URL] [--out DIR] [--jobs N]
       Packages slean for elan (spec 035), taking nothing of a stock release (DEC-9): slean's lean,
       lake, leanc, leanchecker, leanexport and leanir (symbol tables stripped), Lean's sources,
       licenses and headers from the vendored stdlib/, Lean's core built from its sources by slean
@@ -32,8 +32,11 @@ pub const USAGE: &str =
       The binaries come from --toolchain (a release-profile toolchain built with
       --library-from-source), else from a build run here (`xtask slean --pgo`, or `--lto` for
       --profile release, with --library-from-source) with the build machine's paths remapped out of
-      them. --stock DIR names a stock release the core is compared with byte for byte (the
-      manifest's core_compared_with). Never runs gh.
+      them. --pgo-profile FILE builds the PGO binaries with that merged profile (`xtask slean
+      --pgo-use FILE`), skipping the instrumented build and its training (FR29: another
+      platform's build reuses one profile); --pgo-profile-url URL downloads it first (the release
+      workflow's `pgo_profile_url`). --stock DIR names a stock release the core is compared
+      with byte for byte (the manifest's core_compared_with). Never runs gh.
   release verify ARCHIVE [--keep] [--no-hide]
       Checks ARCHIVE the way elan 4.5.0 installs it: its .sha256 file, its name against elan's
       asset matcher, zstd windows within elan's decoder limit, one top-level directory, no hard
@@ -43,15 +46,21 @@ pub const USAGE: &str =
       build of a library and an executable, the executable, leanchecker, leanc) with the build
       machine's home and checkout hidden (a private mount namespace; --no-hide: a clean
       environment only). Writes ARCHIVE.verified.json, which publish --attach requires.
-  release publish --tag TAG [--repo OWNER/NAME] (--draft [--commit REV] | --attach ARCHIVE |
-                  --finalize [--platforms linux,darwin_aarch64] |
-                  --attach-late ARCHIVE,BOOTSTRAPPER) [--dry-run]
+  release publish --tag TAG [--repo OWNER/NAME] (--draft [--commit REV] [--notes FILE] |
+                  --attach ARCHIVE | --finalize [--platforms linux,darwin_aarch64] |
+                  --attach-late ARCHIVE,BOOTSTRAPPER | --notes FILE) [--dry-run]
       Drives TAG's GitHub release through gh, refusing whatever would change a published release
       or replace an asset: --draft creates the draft at REV (default HEAD, on origin/main, or
-      on origin/lean-<version> for another Lean version's tag);
+      on origin/lean-<version> for another Lean version's tag), with FILE's release notes
+      (Markdown: what changed since the previous release, written from `git log --oneline
+      <previous tag>..REV`) under \"What's new\"; --notes FILE alone puts them in an existing
+      release's notes, in place of the ones it has (FR31);
       --attach uploads a verified, clean archive of the draft's commit for a platform it lacks and
       records its SHA-256 in the notes; --finalize uploads SHA256SUMS and publishes the draft as
-      the latest release once every platform is attached. --attach-late gives a published release
+      the latest release once every platform is attached, refusing a draft with no release notes,
+      or whose commit has not passed the release gate (release-gate.yml, FR34), lacks one of
+      main's soundness fixes (FR35) or has no green ci.yml run (FR37). --draft and --notes refuse
+      notes naming an issue the release's commit does not fix (FR36). --attach-late gives a published release
       a platform it lacks (an archive of its commit, verified and clean, with its bootstrapper):
       it uploads them, adds their lines to the notes' checksums and replaces SHA256SUMS with a
       superset of its lines, then checks GitHub's digests. --dry-run prints the writes instead.
@@ -142,6 +151,94 @@ const BUILT_FROM_LEANS_SOURCES: [&str; 1] = ["lib/lean/libleanmanifest.a"];
 /// `windows` (a Windows one builds [`BUILT_FROM_LEANS_SOURCES`] itself).
 fn is_stock_lib(rel: &str, windows: bool) -> bool {
     !(windows && BUILT_FROM_LEANS_SOURCES.contains(&rel))
+}
+
+/// spec 035 FR28: the newest glibc a Linux archive's programs and libraries may need: Ubuntu
+/// 22.04's (glibc 2.35), the oldest distribution the release supports, which its Linux builds run
+/// on (an archive built on Ubuntu 24.04 needed `GLIBC_2.39`, and its installer warned on 22.04).
+pub const GLIBC_PORTABLE: [u32; 3] = [2, 35, 0];
+
+/// A glibc symbol version's number (`2.2.5`, `2.34`), padded to three parts; `None` for another
+/// name (`GLIBC_PRIVATE`'s `PRIVATE`).
+fn glibc_version(v: &str) -> Option<[u32; 3]> {
+    let mut out = [0u32; 3];
+    let mut parts = v.split('.');
+    for slot in &mut out {
+        match parts.next() {
+            Some(p) => *slot = p.parse().ok()?,
+            None => break,
+        }
+    }
+    parts.next().is_none().then_some(out)
+}
+
+/// spec 035 FR28: the newest `GLIBC_` symbol version the ELF file `bytes` needs (its
+/// `SHT_GNU_VERNEED` entries); `None` for a file that is no 64-bit ELF or needs none.
+pub fn glibc_needed(bytes: &[u8]) -> Result<Option<[u32; 3]>, String> {
+    use object::read::elf::ElfFile64;
+    let Ok(file) = ElfFile64::<object::Endianness>::parse(bytes) else {
+        return Ok(None);
+    };
+    let endian = file.endian();
+    let sections = file.elf_section_table();
+    let err = |e: object::read::Error| e.to_string();
+    let Some((mut needs, link)) = sections.gnu_verneed(endian, bytes).map_err(err)? else {
+        return Ok(None);
+    };
+    let strings = sections.strings(endian, bytes, link).map_err(err)?;
+    let mut newest = None;
+    while let Some((_, mut auxs)) = needs.next().map_err(err)? {
+        while let Some(aux) = auxs.next().map_err(err)? {
+            let name = aux.name(endian, strings).map_err(err)?;
+            let v = std::str::from_utf8(name)
+                .ok()
+                .and_then(|n| n.strip_prefix("GLIBC_"))
+                .and_then(glibc_version);
+            newest = newest.max(v);
+        }
+    }
+    Ok(newest)
+}
+
+/// spec 035 FR28: that no ELF file of the unpacked Linux toolchain `dir` needs a glibc newer than
+/// [`GLIBC_PORTABLE`]: the files that do, each with the version it needs.
+fn glibc_is_portable(dir: &Path) -> Result<(), String> {
+    let mut newer = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in sorted_entries(&d).map_err(|e| format!("{}: {e}", d.display()))? {
+            let p = e.path();
+            let Ok(meta) = std::fs::symlink_metadata(&p) else {
+                continue;
+            };
+            if meta.is_dir() {
+                stack.push(p);
+                continue;
+            }
+            if !meta.is_file() {
+                continue;
+            }
+            let bytes = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+            if !bytes.starts_with(b"\x7fELF") {
+                continue;
+            }
+            if let Some(v) = glibc_needed(&bytes).map_err(|e| format!("{}: {e}", p.display()))?
+                && v > GLIBC_PORTABLE
+            {
+                let rel = p.strip_prefix(dir).unwrap_or(&p).display().to_string();
+                newer.push(format!("{rel} needs GLIBC_{}.{}.{}", v[0], v[1], v[2]));
+            }
+        }
+    }
+    if newer.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "spec 035 FR28: needs a glibc newer than {}.{}: {}",
+        GLIBC_PORTABLE[0],
+        GLIBC_PORTABLE[1],
+        newer.join(", ")
+    ))
 }
 
 /// spec 035 FR10 (Windows): that the unpacked toolchain `dir` holds none of stock Lean's static libraries
@@ -243,6 +340,8 @@ pub const SUMS: &str = "SHA256SUMS";
 pub const ELAN_MAX_WINDOW: u64 = 1 << 27;
 const SUMS_BEGIN: &str = "<!-- slean-release-sha256 -->";
 const SUMS_END: &str = "<!-- /slean-release-sha256 -->";
+const NOTES_BEGIN: &str = "<!-- slean-release-notes -->";
+const NOTES_END: &str = "<!-- /slean-release-notes -->";
 /// Libraries a toolchain binary may take from the system: glibc's and the C/C++ runtimes.
 const SYSTEM_LIBS: [&str; 11] = [
     "libc.so.6",
@@ -761,7 +860,34 @@ fn build(args: &Args) -> Result<(), String> {
     let toolchain = match args.value("toolchain") {
         Some(d) => PathBuf::from(d),
         // spec 035 DEC-9: built over no stock release, its library built from the sources.
-        None => build_toolchain(&root, profile, &tag.lean, args.value("jobs"))?,
+        None => {
+            let pgo_profile = match (args.value("pgo-profile"), args.value("pgo-profile-url")) {
+                (Some(_), Some(_)) => {
+                    return Err(
+                        "release build: --pgo-profile or --pgo-profile-url, not both".into(),
+                    );
+                }
+                (None, Some(url)) => {
+                    // Refused before the download with --profile release.
+                    pgo_profile_arg(profile, None)?;
+                    if profile != "pgo" {
+                        return Err(format!(
+                            "release build: --pgo-profile-url needs --profile pgo, not {profile}"
+                        ));
+                    }
+                    let file = fetch_pgo_profile(&root, &profile_url_for(url, platform))?;
+                    pgo_profile_arg(profile, file.to_str())?
+                }
+                (file, None) => pgo_profile_arg(profile, file)?,
+            };
+            build_toolchain(
+                &root,
+                profile,
+                &tag.lean,
+                args.value("jobs"),
+                pgo_profile.as_deref(),
+            )?
+        }
     };
     let stamp = check_toolchain(&toolchain)?;
     let Assembly { bundled_cc } = assembly(&toolchain, platform)?;
@@ -950,7 +1076,7 @@ fn build(args: &Args) -> Result<(), String> {
         "core_pack": core,
     });
     std::fs::write(stage.join(MANIFEST), format!("{manifest:#}\n")).map_err(|e| e.to_string())?;
-    check_tree(&stage, bundled_cc)?;
+    check_tree(&stage, platform, bundled_cc)?;
     let archive = out.join(tag.archive(platform));
     let mtime = git(&root, &["show", "-s", "--format=%ct", &commit])?
         .parse()
@@ -1012,6 +1138,7 @@ fn build_toolchain(
     profile: &str,
     lean: &str,
     jobs: Option<&str>,
+    pgo_profile: Option<&Path>,
 ) -> Result<PathBuf, String> {
     let maps: Vec<(PathBuf, &str)> = cargo_home()
         .map(|c| (c, "/cargo"))
@@ -1025,10 +1152,11 @@ fn build_toolchain(
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     // spec 036 FR2, FR6: another Lean version than the default is `xtask slean --lean-version`'s.
     let mut cmd = Command::new(exe);
-    cmd.args(["slean", if profile == "pgo" { "--pgo" } else { "--lto" }]);
-    if profile == "pgo" && std::env::var_os("GITHUB_ACTIONS").is_some() {
-        cmd.arg("--prune-pgo-gen");
-    }
+    cmd.args(slean_build_args(
+        profile,
+        pgo_profile,
+        std::env::var_os("GITHUB_ACTIONS").is_some(),
+    ));
     if lean != LEAN_VERSION {
         cmd.args(["--lean-version", lean]);
     }
@@ -1065,6 +1193,96 @@ fn build_toolchain(
     } else {
         root.join(format!("{dir}-{}", lean_minor(lean)))
     })
+}
+
+/// spec 035 FR29: `--pgo-profile FILE`, a merged PGO profile for a `--profile pgo` build: the file,
+/// which must exist; none without the flag. Refused with `--profile release`, which takes none.
+fn pgo_profile_arg(profile: &str, file: Option<&str>) -> Result<Option<PathBuf>, String> {
+    let Some(f) = file else {
+        return Ok(None);
+    };
+    if profile != "pgo" {
+        return Err(format!(
+            "release build: --pgo-profile needs --profile pgo, not {profile}"
+        ));
+    }
+    let p = PathBuf::from(f);
+    if !p.is_file() {
+        return Err(format!("release build: --pgo-profile {f}: no such file"));
+    }
+    Ok(Some(p))
+}
+
+/// An indexed LLVM profile (`llvm-profdata merge`'s output) starts with these bytes.
+const PROFDATA_MAGIC: [u8; 8] = [0xff, b'l', b'p', b'r', b'o', b'f', b'i', 0x81];
+
+/// spec 035 FR29: whether `bytes` are an indexed LLVM profile (an error page a server sent for the
+/// profile is not one).
+fn is_profdata(bytes: &[u8]) -> bool {
+    bytes.starts_with(&PROFDATA_MAGIC)
+}
+
+/// spec 035 FR29: a profile URL for `platform`'s build: `{platform}` in `url` names it (each
+/// platform's own profile, `slean-pgo-profile-<tag>-<platform>`), else one profile for all.
+fn profile_url_for(url: &str, platform: Platform) -> String {
+    url.replace("{platform}", platform.informal())
+}
+
+/// spec 035 FR29: `--pgo-profile-url URL`, downloaded to `target/pgo/given.profdata` and checked
+/// to be an indexed LLVM profile.
+fn fetch_pgo_profile(root: &Path, url: &str) -> Result<PathBuf, String> {
+    let dir = root.join("target/pgo");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let file = dir.join("given.profdata");
+    let _ = std::fs::remove_file(&file);
+    let fetched = Command::new("curl")
+        .args(["-fsSL", "--retry", "3", "-o"])
+        .arg(&file)
+        .arg(url)
+        .status()
+        .map_err(|e| format!("curl: {e}"))?;
+    if !fetched.success() {
+        return Err(format!(
+            "release build: --pgo-profile-url {url}: curl {fetched}"
+        ));
+    }
+    let mut head = [0u8; 8];
+    let n = std::fs::File::open(&file)
+        .and_then(|mut f| f.read(&mut head))
+        .map_err(|e| format!("{}: {e}", file.display()))?;
+    if !is_profdata(&head[..n]) {
+        return Err(format!(
+            "release build: --pgo-profile-url {url}: not an indexed LLVM profile"
+        ));
+    }
+    eprintln!("release: PGO profile from {url} (spec 035 FR29)");
+    Ok(file)
+}
+
+/// How `release build` asks `xtask slean` for its binaries: `--pgo` (the instrumented build, its
+/// training and the optimized build; the instrumented build's directories pruned on CI, DEC-7),
+/// or with a profile at hand `--pgo-use FILE` alone (spec 035 FR29), or `--lto` for `--profile
+/// release`.
+fn slean_build_args(
+    profile: &str,
+    pgo_profile: Option<&Path>,
+    on_ci: bool,
+) -> Vec<std::ffi::OsString> {
+    let mut a: Vec<std::ffi::OsString> = vec!["slean".into()];
+    match (profile, pgo_profile) {
+        ("pgo", Some(p)) => {
+            a.push("--pgo-use".into());
+            a.push(p.into());
+        }
+        ("pgo", None) => {
+            a.push("--pgo".into());
+            if on_ci {
+                a.push("--prune-pgo-gen".into());
+            }
+        }
+        _ => a.push("--lto".into()),
+    }
+    a
 }
 
 /// The C and C++ compilers' spelling of `maps` (FR4): `-ffile-prefix-map`, which GCC and clang apply
@@ -1303,7 +1521,7 @@ fn walk_all(dir: &Path, rel: &Path, out: &mut Vec<PathBuf>) -> Result<(), String
 }
 
 /// spec 035 FR3, FR4: a toolchain directory as an archive carries it.
-fn check_tree(dir: &Path, bundled_cc: bool) -> Result<(), String> {
+fn check_tree(dir: &Path, platform: Platform, bundled_cc: bool) -> Result<(), String> {
     let mut all = Vec::new();
     walk_all(dir, Path::new(""), &mut all)?;
     for rel in &all {
@@ -1311,14 +1529,22 @@ fn check_tree(dir: &Path, bundled_cc: bool) -> Result<(), String> {
             return Err(format!("{}: a name elan refuses", rel.display()));
         }
         let p = dir.join(rel);
-        if let Ok(t) = std::fs::read_link(&p)
-            && !symlink_is_contained(&t)
-        {
-            return Err(format!(
-                "{}: a symlink to {} leaves its directory (spec 035 FR3)",
-                rel.display(),
-                t.display()
-            ));
+        if let Ok(t) = std::fs::read_link(&p) {
+            if platform == Platform::Windows {
+                return Err(format!(
+                    "{}: a symlink to {} in a Windows archive, which a standard user can neither \
+                     install with elan nor unpack (os error 1314; spec 035 FR38)",
+                    rel.display(),
+                    t.display()
+                ));
+            }
+            if !symlink_is_contained(&t) {
+                return Err(format!(
+                    "{}: a symlink to {} leaves its directory (spec 035 FR3)",
+                    rel.display(),
+                    t.display()
+                ));
+            }
         }
     }
     let exe_ok = |m: &std::fs::Metadata| {
@@ -1589,8 +1815,11 @@ fn native_modules(lib: &Path) -> Result<Vec<PathBuf>, String> {
 /// resolves two levels of pending instances answers first); 9 since the native elaborator solves
 /// the postponed universe constraints at each `universeConstraintsCheckpoint` Lean's elaborator
 /// runs (an application's end, `∀`, a `let` before its body), which orders some universes'
-/// `max` as Lean does (`max v u` where a core built before held `max u v`).
-pub(crate) const CORE_PACK_LAYOUT: u32 = 9;
+/// `max` as Lean does (`max v u` where a core built before held `max u v`); 10 since an
+/// application's instance argument its end cannot synthesize stays pending for Lean, as Lean leaves
+/// it (`Std.Data.Internal.Cut`'s `instIsStrictCutCompare`, which a core built before named
+/// `instIsStrictCutCompareOfTransOrd`).
+pub(crate) const CORE_PACK_LAYOUT: u32 = 10;
 
 /// spec 017 FR62, spec 035 FR8: the `.ilean` files of the core in `lib` (a toolchain's `lib/lean`),
 /// keyed by their paths there (`Init/Prelude.ilean`): each one there as a file of its own (a stock
@@ -1855,16 +2084,25 @@ fn held_string(data: &[u8], at: usize) -> &[u8] {
     &data[at..end]
 }
 
-/// Whether `s` is one of the stock toolchain's paths (`lean_paths`), allowing a trailing non-path
-/// message jammed directly against a stock path in `.rodata` (aarch64 Linux packed
-/// `.../src/library/llvm.cpp'unreachable' code was reached` without a separating NUL).
+/// Whether `s` is one of the stock toolchain's paths (`lean_paths`), allowing other bytes packed
+/// directly against a stock path in `.rodata`, where literals have no separating NUL: a non-path
+/// message (aarch64 Linux packed `.../src/library/llvm.cpp'unreachable' code was reached`), or a
+/// run of path characters that no path continues, ended by a byte no path holds (x86_64 Linux on
+/// Ubuntu 22.04 packed `.../src/library/llvm.cppV\xef\xbf..\x01`, Dec 21). A longer path, a run
+/// holding `/`, is not the stock one.
 fn is_stock_path(s: &[u8], lean_paths: &BTreeSet<Vec<u8>>) -> bool {
+    let path_char = |b: &u8| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'_' | b'-' | b'.');
     lean_paths.contains(s)
         || lean_paths.iter().any(|p| {
-            s.starts_with(p)
-                && s.get(p.len()).is_some_and(|b| {
-                    !b.is_ascii_alphanumeric() && !matches!(b, b'/' | b'_' | b'-' | b'.')
-                })
+            let Some(rest) = s.strip_prefix(p.as_slice()) else {
+                return false;
+            };
+            let run = rest.iter().take_while(|b| path_char(b)).count();
+            match rest.get(run) {
+                _ if run == 0 => !rest.is_empty(),
+                Some(b) => !rest[..run].contains(&b'/') && !(0x20..0x7f).contains(b),
+                None => false,
+            }
         })
 }
 
@@ -1962,6 +2200,7 @@ fn check_unpacked_with(
     // field: as its Lean version and platform did then).
     check_tree(
         dir,
+        platform,
         m["bundled_cc"]
             .as_bool()
             .unwrap_or_else(|| bundles_c_compiler(&tag.lean, platform)),
@@ -1970,6 +2209,10 @@ fn check_unpacked_with(
     // static libraries, and a DLL of slean's in `bin`.
     if platform == Platform::Windows {
         windows_libs_are_sleans(dir)?;
+    }
+    // spec 035 FR28: a Linux archive runs on Ubuntu 22.04's glibc.
+    if matches!(platform, Platform::Linux | Platform::LinuxAarch64) {
+        glibc_is_portable(dir)?;
     }
     if m["tag"] != tag.name()
         || m["platform"] != platform.informal()
@@ -2109,47 +2352,37 @@ def smokeTasks : IO Unit := do
 #eval smokeTasks
 "#;
 
-const SMOKE_COMPACT_LAKEFILE: &str = r#"name = "projc"
-defaultTargets = ["SmokeCompact"]
+/// The modules of [`write_many_modules`]'s package but its root: one more than an earlier slean kept
+/// as files of their own (64).
+const MANY_LEAVES: usize = 65;
 
-[[lean_lib]]
-name = "SmokeCompact"
-"#;
-
-/// Populates a compact-threshold test workspace (`> COMPACT_THRESHOLD` modules: 64 zero-import
-/// `prelude` leaves + 1 value module + 1 root importing all 65) so cold `lake build` triggers live
-/// post-build DEC-13 compaction (`projc.package.slean`) in ~1-2 s on every platform.
-fn write_dec13_workspace(projc: &Path) -> Result<(), String> {
-    let sub = projc.join("SmokeCompact");
+/// A package of 66 modules in `projc`: 64 `prelude` ones, one with a value and a root importing
+/// them all, and `ReadMany.lean`, which prints the value: `lake build` takes 1 to 2 s.
+fn write_many_modules(projc: &Path) -> Result<(), String> {
+    let sub = projc.join("SmokeMany");
     std::fs::create_dir_all(&sub).map_err(|e| format!("{}: {e}", sub.display()))?;
     let w =
         |p: PathBuf, s: &str| std::fs::write(&p, s).map_err(|e| format!("{}: {e}", p.display()));
-    w(projc.join("lakefile.toml"), SMOKE_COMPACT_LAKEFILE)?;
-    let n_leaves = slean_pack::local_pack::COMPACT_THRESHOLD; // 64
+    w(
+        projc.join("lakefile.toml"),
+        "name = \"projc\"\ndefaultTargets = [\"SmokeMany\"]\n\n[[lean_lib]]\nname = \"SmokeMany\"\n",
+    )?;
     let mut root = String::new();
-    for i in 1..=n_leaves {
-        w(
-            sub.join(format!("M{i:02}.lean")),
-            &format!("prelude\ntheorem SmokeCompact.M{i:02} (p : Prop) (h : p) : p := h\n"),
-        )?;
-        root.push_str(&format!("import SmokeCompact.M{i:02}\n"));
+    for i in 1..=MANY_LEAVES {
+        let text = if i < MANY_LEAVES {
+            format!("prelude\ntheorem SmokeMany.M{i:02} (p : Prop) (h : p) : p := h\n")
+        } else {
+            "def SmokeMany.val : Nat := 65\n".to_string()
+        };
+        w(sub.join(format!("M{i:02}.lean")), &text)?;
+        root.push_str(&format!("import SmokeMany.M{i:02}\n"));
     }
-    let val_idx = n_leaves + 1;
+    root.push_str("theorem SmokeMany.check : True := SmokeMany.M01 True trivial\n");
+    w(projc.join("SmokeMany.lean"), &root)?;
     w(
-        sub.join(format!("M{val_idx:02}.lean")),
-        "def SmokeCompact.val : Nat := 65\n",
-    )?;
-    root.push_str(&format!("import SmokeCompact.M{val_idx:02}\n"));
-    root.push_str(
-        "theorem SmokeCompact.check : True := SmokeCompact.M01 True trivial\n\
-         def SmokeCompact.answer : Nat := SmokeCompact.val + 1\n",
-    );
-    w(projc.join("SmokeCompact.lean"), &root)?;
-    w(
-        projc.join("ReadCompact.lean"),
-        "import SmokeCompact\n#eval IO.println s!\"slean smoke compact: {SmokeCompact.answer}\"\n",
-    )?;
-    Ok(())
+        projc.join("ReadMany.lean"),
+        "import SmokeMany\n#eval IO.println s!\"slean smoke many: {SmokeMany.val}\"\n",
+    )
 }
 
 /// A smoke step: its label, program, arguments, directory, expected output (on stdout or stderr),
@@ -2530,7 +2763,8 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     }
     steps.extend(import_runs(
         cfg!(unix),
-        cfg!(target_os = "linux"),
+        // No session server runs a `lean` (spec 044 FR23).
+        false,
         bin_tool("lean"),
         &lean_path,
         elab.as_path(),
@@ -2786,150 +3020,61 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         for step in steps {
             run_step(step, &mut out)?;
         }
-        // spec 017 FR61, DEC-13 + spec 035 FR5: live post-build `.slean` compaction (`> 64`
-        // modules -> `projc.package.slean`), active mapped reader held across an edit +
-        // incremental rebuild (`Own > Package` overlay + Windows `\` path trace keys), and
-        // re-compaction after in-process `adapter::DIR_PACKS_CACHE` population (catching Windows
-        // open-file `MapViewOfFile` rename locking).
+        // spec 017 FR61 + spec 035 FR5: a package of many modules (more than an earlier slean merged
+        // into one pack after a build) keeps one file a module, and an edit's rebuild is read, by a
+        // program that holds the module's file before the edit mapped (Windows renames over none).
         let projc = work.join("projc");
-        write_dec13_workspace(&projc)?;
+        write_many_modules(&projc)?;
         let projc_lib = projc.join(".lake").join("build").join("lib").join("lean");
         let projc_lib_s = projc_lib.display().to_string();
-        run_step(
+        let build = |label: &'static str| {
             (
-                "lake build (DEC-13 live post-build compaction, 66 modules)",
+                label,
                 bin_tool("lake"),
                 vec!["build"],
                 projc.as_path(),
                 vec![],
                 vec![],
                 None,
-            ),
-            &mut out,
-        )?;
-        let pkg_pack = slean_pack::local_pack::package_pack_path(&projc_lib, "projc");
-        if !pkg_pack.is_file() {
-            return Err(format!(
-                "DEC-13 smoke: cold 66-module `lake build` did not create {}",
-                pkg_pack.display()
-            ));
-        }
-        let leftover = slean_pack::local_pack::list_loose_overlays(&projc_lib);
-        if !leftover.is_empty() {
-            return Err(format!(
-                "DEC-13 smoke: {} loose overlay(s) left after post-build compaction (e.g. {})",
-                leftover.len(),
-                leftover[0].display()
-            ));
-        }
-        if projc_lib.join("SmokeCompact").exists() {
-            return Err(format!(
-                "DEC-13 smoke: empty subdir {} was not pruned after compaction",
-                projc_lib.join("SmokeCompact").display()
-            ));
-        }
-        // Hold a live mapped reader (`MapViewOfFile` on Windows, `mmap` on Unix) on
-        // `projc.package.slean` across an edit + incremental rebuild + no-op rebuild.
-        let active_reader = slean_pack::adapter::open_mapped(&pkg_pack)
-            .ok_or_else(|| format!("DEC-13 smoke: could not map {}", pkg_pack.display()))?;
-        run_step(
+            )
+        };
+        let read = |label: &'static str, answer: &str| {
             (
-                "lean ReadCompact.lean (from compacted projc.package.slean)",
+                label,
                 bin_tool("lean"),
-                vec!["ReadCompact.lean"],
+                vec!["ReadMany.lean"],
                 projc.as_path(),
-                vec!["slean smoke compact: 66".into()],
+                vec![format!("slean smoke many: {answer}")],
                 vec![("LEAN_PATH", projc_lib_s.as_str()), (SERVER_OFF, "1")],
                 None,
-            ),
-            &mut out,
-        )?;
-        let val_idx = slean_pack::local_pack::COMPACT_THRESHOLD + 1;
-        let val_file = projc
-            .join("SmokeCompact")
-            .join(format!("M{val_idx:02}.lean"));
-        std::fs::write(&val_file, "def SmokeCompact.val : Nat := 650\n")
-            .map_err(|e| format!("{}: {e}", val_file.display()))?;
-        run_step(
-            (
-                "lake build (DEC-13 incremental rebuild with active reader)",
-                bin_tool("lake"),
-                vec!["build"],
-                projc.as_path(),
-                vec![],
-                vec![],
-                None,
-            ),
-            &mut out,
-        )?;
-        let val_overlay = projc_lib
-            .join("SmokeCompact")
-            .join(format!("M{val_idx:02}.slean"));
-        if !val_overlay.is_file() {
+            )
+        };
+        run_step(build("lake build (66 modules)"), &mut out)?;
+        let merged = slean_pack::local_pack::package_pack_path(&projc_lib, "projc");
+        let val = projc_lib
+            .join("SmokeMany")
+            .join(format!("M{MANY_LEAVES}.slean"));
+        if merged.exists() || !val.is_file() {
             return Err(format!(
-                "DEC-13 smoke: incremental edit did not write overlay {}",
-                val_overlay.display()
+                "smoke: `lake build` of 66 modules left {} ({}) or no {}",
+                merged.display(),
+                merged.exists(),
+                val.display()
             ));
         }
+        let mapped = slean_pack::adapter::open_mapped(&val)
+            .ok_or_else(|| format!("smoke: could not map {}", val.display()))?;
+        run_step(read("lean ReadMany.lean (66 modules)", "65"), &mut out)?;
+        let source = projc.join("SmokeMany").join(format!("M{MANY_LEAVES}.lean"));
+        std::fs::write(&source, "def SmokeMany.val : Nat := 650\n")
+            .map_err(|e| format!("{}: {e}", source.display()))?;
+        run_step(build("lake build (one of 66 modules edited)"), &mut out)?;
         run_step(
-            (
-                "lean ReadCompact.lean (overlay over actively mapped package pack)",
-                bin_tool("lean"),
-                vec!["ReadCompact.lean"],
-                projc.as_path(),
-                vec!["slean smoke compact: 651".into()],
-                vec![("LEAN_PATH", projc_lib_s.as_str()), (SERVER_OFF, "1")],
-                None,
-            ),
+            read("lean ReadMany.lean (the edited module read)", "650"),
             &mut out,
         )?;
-        run_step(
-            (
-                "lake build (DEC-13 no-op trace check with active reader)",
-                bin_tool("lake"),
-                vec!["build"],
-                projc.as_path(),
-                vec![],
-                vec![],
-                None,
-            ),
-            &mut out,
-        )?;
-        drop(active_reader);
-        // Populate `adapter::DIR_PACKS_CACHE` in-process and re-compact overlays back into
-        // `projc.package.slean`, verifying cached mapped handles are evicted before Windows rename.
-        if slean_pack::adapter::held_part_identity(
-            &projc_lib.join("SmokeCompact").join("M01.olean"),
-        )
-        .is_none()
-        {
-            return Err("DEC-13 smoke: adapter::held_part_identity missed SmokeCompact.M01".into());
-        }
-        let stats = slean_pack::local_pack::compact_package(
-            &projc_lib,
-            "projc",
-            &[],
-            &slean_pack::lake_traces::Records::new(),
-        )?;
-        if stats.overlays_compacted < 2
-            || !slean_pack::local_pack::list_loose_overlays(&projc_lib).is_empty()
-        {
-            return Err(format!(
-                "DEC-13 smoke: re-compaction expected >=2 overlays compacted and 0 remaining, got {stats:?}"
-            ));
-        }
-        run_step(
-            (
-                "lean ReadCompact.lean (after re-compaction)",
-                bin_tool("lean"),
-                vec!["ReadCompact.lean"],
-                projc.as_path(),
-                vec!["slean smoke compact: 651".into()],
-                vec![("LEAN_PATH", projc_lib_s.as_str()), (SERVER_OFF, "1")],
-                None,
-            ),
-            &mut out,
-        )?;
+        run_step(build("lake build (66 modules, nothing to do)"), &mut out)?;
+        drop(mapped);
         Ok(())
     })();
     if let Err(e) = ran {
@@ -3473,11 +3618,53 @@ fn with_sums(body: &str, sums: &[(String, String)]) -> String {
     format!("{before}\n\n{SUMS_BEGIN}\n```text\n{lines}```\n{SUMS_END}\n")
 }
 
+/// spec 035 FR31: the release notes a release's notes hold (what changed, under "What's new"),
+/// if any.
+pub fn release_notes(body: &str) -> Option<&str> {
+    let (_, rest) = body.split_once(NOTES_BEGIN)?;
+    let (notes, _) = rest.split_once(NOTES_END)?;
+    let notes = notes.trim();
+    let notes = notes.strip_prefix("## What's new").unwrap_or(notes).trim();
+    (!notes.is_empty()).then_some(notes)
+}
+
+/// spec 035 FR31: `body` with the release notes `notes` under "What's new", after its first line
+/// (the release's name and commit) and before its install instructions, in place of the ones it
+/// has. Notes with nothing in them are refused.
+pub fn with_notes(body: &str, notes: &str) -> Result<String, String> {
+    let notes = notes.trim();
+    if notes.is_empty() {
+        return Err("the release notes are empty: write what changed (spec 035 FR31)".into());
+    }
+    let section = format!("{NOTES_BEGIN}\n## What's new\n\n{notes}\n{NOTES_END}");
+    if let Some((before, rest)) = body.split_once(NOTES_BEGIN)
+        && let Some((_, after)) = rest.split_once(NOTES_END)
+    {
+        return Ok(format!("{before}{section}{after}"));
+    }
+    Ok(match body.split_once("\n\n") {
+        Some((first, rest)) => format!("{first}\n\n{section}\n\n{rest}"),
+        None => format!("{body}\n\n{section}"),
+    })
+}
+
+/// spec 035 FR31: `--notes FILE` alone: the release's notes (a draft's or a published release's:
+/// notes are not assets) with FILE's release notes in place of the ones they have.
+pub fn plan_notes(remote: &Remote, tag: &Tag, notes: &str) -> Result<Vec<Action>, String> {
+    let r = remote
+        .release(tag)
+        .ok_or_else(|| format!("{} has no release: run --draft first", tag.name()))?;
+    Ok(vec![Action::SetNotes {
+        notes: with_notes(&r.body, notes)?,
+    }])
+}
+
 pub fn plan_draft(
     remote: &Remote,
     tag: &Tag,
     repo: &str,
     commit: &str,
+    notes: Option<&str>,
 ) -> Result<Vec<Action>, String> {
     if let Some(r) = remote.release(tag) {
         return Err(if r.draft {
@@ -3498,14 +3685,16 @@ pub fn plan_draft(
             tag.name()
         ));
     }
-    let notes = with_sums(
-        &format!(
-            "slean {t}: Lean v{l} with slean, at {commit}.\n\nInstall with elan: `elan toolchain install {repo}:{t}`.\n\nOr with the bootstrapper: download `slean-install-<platform>` from this release and run it (`--tag {t}`). It checks the archive against `SHA256SUMS` and installs it where elan keeps its toolchains.",
-            t = tag.name(),
-            l = tag.lean
-        ),
-        &[],
+    let body = format!(
+        "slean {t}: Lean v{l} with slean, at {commit}.\n\nInstall with elan: `elan toolchain install {repo}:{t}`.\n\nOr with the bootstrapper: download `slean-install-<platform>` from this release and run it (`--tag {t}`). It checks the archive against `SHA256SUMS` and installs it where elan keeps its toolchains.",
+        t = tag.name(),
+        l = tag.lean
     );
+    let body = match notes {
+        Some(n) => with_notes(&body, n)?,
+        None => body,
+    };
+    let notes = with_sums(&body, &[]);
     Ok(vec![Action::CreateDraft {
         target: commit.to_string(),
         title: format!("slean {}", tag.name()),
@@ -3698,6 +3887,16 @@ pub fn plan_finalize(
     sums_file: &Path,
 ) -> Result<(Vec<Action>, String), String> {
     let r = draft(remote, tag)?;
+    if release_notes(&r.body).is_none() {
+        return Err(format!(
+            "{} has no release notes: write what changed since the previous release (`git log \
+             --oneline <previous tag>..{}`) and add them with `release publish --tag {} --notes \
+             FILE` (spec 035 FR31)",
+            tag.name(),
+            r.target,
+            tag.name()
+        ));
+    }
     let names: Vec<String> = r.assets.iter().map(|a| a.name.clone()).collect();
     check_asset_names(tag, &names)?;
     let sums = body_sums(&r.body);
@@ -3881,23 +4080,41 @@ fn publish(args: &Args) -> Result<(), String> {
             .ok_or("release publish: --tag is required")?,
     )?;
     let repo = args.value("repo").unwrap_or(DEFAULT_REPO);
+    // spec 035 FR31: the release notes, Markdown, for --draft or alone.
+    let notes = args
+        .value("notes")
+        .map(|f| std::fs::read_to_string(f).map_err(|e| format!("--notes {f}: {e}")))
+        .transpose()?;
     let modes = [
         args.has("draft"),
         args.has("attach"),
         args.has("attach-late"),
         args.has("finalize"),
     ];
-    if modes.iter().filter(|m| **m).count() != 1 {
+    let notes_only = notes.is_some() && !modes.iter().any(|m| *m);
+    if modes.iter().filter(|m| **m).count() != 1 && !notes_only {
         return Err(
-            "release publish: one of --draft, --attach ARCHIVE, --attach-late FILES, --finalize"
+            "release publish: one of --draft, --attach ARCHIVE, --attach-late FILES, --finalize, \
+             --notes FILE"
                 .into(),
         );
+    }
+    if notes.is_some() && !notes_only && !args.has("draft") {
+        return Err("release publish: --notes goes with --draft, or alone".into());
     }
     let remote = read_remote(repo, &tag)?;
     let sums_dir = fresh_dir()?;
     // --attach-late: the assets GitHub must then hold, by name and SHA-256.
     let mut expect: Vec<(String, String)> = Vec::new();
-    let actions = if args.has("draft") {
+    let actions = if notes_only {
+        let notes = notes.as_deref().unwrap_or_default();
+        // spec 035 FR36: the notes name only what the release's commit fixes.
+        if let Some(r) = remote.release(&tag) {
+            let root = util::repo_root();
+            crate::release_gate::notes_backed(&root, "origin/main", &tag.name(), &r.target, notes)?;
+        }
+        plan_notes(&remote, &tag, notes)?
+    } else if args.has("draft") {
         let root = util::repo_root();
         let commit = git(
             &root,
@@ -3919,7 +4136,13 @@ fn publish(args: &Args) -> Result<(), String> {
                 homes.join(" or ")
             ));
         }
-        plan_draft(&remote, &tag, repo, &commit)?
+        // spec 035 FR35, FR36: main's soundness fixes are on the commit, and the notes name only
+        // what it fixes.
+        crate::release_gate::soundness_covered(&root, "origin/main", &tag.name(), &commit)?;
+        if let Some(n) = notes.as_deref() {
+            crate::release_gate::notes_backed(&root, "origin/main", &tag.name(), &commit, n)?;
+        }
+        plan_draft(&remote, &tag, repo, &commit, notes.as_deref())?
     } else if args.has("attach") {
         let a = Attachment::load(Path::new(args.value("attach").ok_or("--attach ARCHIVE")?))?;
         plan_attach(&remote, &tag, &a)?
@@ -3961,6 +4184,21 @@ fn publish(args: &Args) -> Result<(), String> {
         };
         let file = sums_dir.join(SUMS);
         let (actions, content) = plan_finalize(&remote, &tag, &platforms, &file)?;
+        // spec 035 DEC-19: a release is published only from a gated commit (FR34), holding main's
+        // soundness fixes (FR35), with notes naming only what it fixes (FR36), and green
+        // post-merge CI (FR37).
+        let r = draft(&remote, &tag)?;
+        let root = util::repo_root();
+        crate::release_gate::soundness_covered(&root, "origin/main", &tag.name(), &r.target)?;
+        crate::release_gate::notes_backed(
+            &root,
+            "origin/main",
+            &tag.name(),
+            &r.target,
+            release_notes(&r.body).unwrap_or_default(),
+        )?;
+        crate::release_gate::gated(repo, &tag.name(), &r.target)?;
+        crate::release_gate::post_merge_green(repo, &r.target)?;
         std::fs::write(&file, content).map_err(|e| e.to_string())?;
         actions
     };
@@ -4077,9 +4315,12 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
 }
 
 /// The flags of `release`'s subcommands that take a value.
-const FLAGS: [&str; 17] = [
+const FLAGS: [&str; 25] = [
     "tag",
     "profile",
+    "pgo-profile",
+    "pgo-profile-url",
+    "pgo-profiles-from",
     "toolchain",
     "stock",
     "out",
@@ -4095,6 +4336,11 @@ const FLAGS: [&str; 17] = [
     "leans",
     "local",
     "local-platforms",
+    "notes",
+    "checks",
+    "shard",
+    "merge",
+    "published",
 ];
 
 /// `release publish` with the arguments `argv` (spec 035 FR26: `release ship` publishes through
@@ -4113,10 +4359,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     match sub.as_str() {
         "build" => known(&[]).and_then(|_| build(&args)),
         "verify" => known(&["keep", "no-hide"]).and_then(|_| verify(&args)),
+        "user-check" => known(&[]).and_then(|_| crate::release_user::run(&args)),
         "publish" => known(&["draft", "finalize", "dry-run"]).and_then(|_| publish(&args)),
         "cut" => known(&["no-watch", "dry-run"]).and_then(|_| crate::release_cut::cut(&args)),
         "ship" => known(&["dry-run"]).and_then(|_| crate::release_cut::ship(&args)),
         "smoke" => known(&[]).and_then(|_| smoke_inner(&args)),
+        "gate" => known(&["tests"]).and_then(|_| crate::release_gate::gate(&args)),
         "llvm" => known(&[]).and_then(|_| llvm(&args)),
         "llvm-mingw" => known(&[]).and_then(|_| {
             let out = PathBuf::from(args.value("out").ok_or("release llvm-mingw: --out DIR")?);
@@ -4124,7 +4372,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             println!("{}", bin.display());
             Ok(())
         }),
-        _ => Err(format!("usage:\n{USAGE}{}", crate::release_cut::USAGE)),
+        _ => Err(format!(
+            "usage:\n{USAGE}{}{}{}",
+            crate::release_cut::USAGE,
+            crate::release_gate::USAGE,
+            crate::release_user::USAGE
+        )),
     }
 }
 
@@ -4157,6 +4410,10 @@ mod tests {
         // Adjacent non-NUL message packed in .rodata after a stock path (aarch64 Linux llvm.cpp):
         let jammed = b"\x7fELF\0/u/runner/work/lean4/lean4/src/library/llvm.cpp'unreachable'\0";
         assert_eq!(machine_path(jammed, &needles, &paths), None);
+        // Path characters packed after it, ended by a byte no path holds (x86_64 Linux built on
+        // Ubuntu 22.04, Dec 21: `llvm.cppV\xef\xbf\xbd\x01`): still Lean's path.
+        let packed = b"\x7fELF\0/u/runner/work/lean4/lean4/src/library/llvm.cppV\xef\xbf\xbd\x01\0";
+        assert_eq!(machine_path(packed, &needles, &paths), None);
         // Positive control: a longer path extending a stock path is still rejected.
         let extended = b"\x7fELF\0/u/runner/work/lean4/lean4/src/library/llvm.cpp/extra\0";
         assert!(machine_path(extended, &needles, &paths).is_some());
@@ -4173,6 +4430,7 @@ mod tests {
         let release = leans_release_paths(&needles);
         assert_eq!(machine_path(&held, &needles, &release), None);
         assert_eq!(machine_path(jammed, &needles, &release), None);
+        assert_eq!(machine_path(packed, &needles, &release), None);
         assert!(machine_path(extended, &needles, &release).is_some());
         assert!(machine_path(&ours, &needles, &release).is_some());
         // ir_interpreter.cpp's banner, held whole (the v4.35.0 Linux release of Dec 18 refused
@@ -4206,6 +4464,94 @@ mod tests {
         );
         assert!(llvm_release_name("23.1.5", "macos", "x86_64").is_err());
         assert!(llvm_release_name("23.1.5", "linux", "riscv64").is_err());
+    }
+
+    /// spec 035 FR28: a Linux archive needs no glibc newer than Ubuntu 22.04's (2.35): the newest
+    /// `GLIBC_` version an ELF file needs is read from its version needs, and a tree holding a file
+    /// that needs a newer one is refused (this test's own binary: refused exactly when it needs one).
+    #[test]
+    fn a_linux_archive_needs_no_glibc_newer_than_ubuntu_22_04_s() {
+        assert_eq!(glibc_version("2.2.5"), Some([2, 2, 5]));
+        assert_eq!(glibc_version("2.34"), Some([2, 34, 0]));
+        assert_eq!(glibc_version("PRIVATE"), None);
+        assert!([2, 39, 0] > GLIBC_PORTABLE && [2, 2, 5] < GLIBC_PORTABLE);
+        assert_eq!(glibc_needed(b"not an ELF file").unwrap(), None);
+        #[cfg(target_os = "linux")]
+        {
+            let exe = std::env::current_exe().unwrap();
+            let needs = glibc_needed(&std::fs::read(&exe).unwrap())
+                .unwrap()
+                .expect("a program linked with glibc needs some GLIBC_ version");
+            assert!(needs >= [2, 2, 5]);
+            let dir = std::env::temp_dir().join(format!("slean-glibc-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(dir.join("bin")).unwrap();
+            std::fs::copy(&exe, dir.join("bin/lean")).unwrap();
+            std::fs::write(dir.join("bin/README"), "not an ELF file").unwrap();
+            let checked = glibc_is_portable(&dir);
+            assert_eq!(checked.is_err(), needs > GLIBC_PORTABLE, "{checked:?}");
+            if let Err(e) = checked {
+                assert!(e.contains("bin/lean needs GLIBC_"), "{e}");
+            }
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    /// spec 035 FR29: a release build with a merged PGO profile at hand builds its binaries with it
+    /// alone (`xtask slean --pgo-use FILE`), skipping the instrumented build and its training;
+    /// without one, the whole PGO build (pruned on CI), and `--lto` for `--profile release`, which
+    /// refuses a profile.
+    #[test]
+    fn a_release_build_takes_a_pgo_profile_for_its_second_pass() {
+        let os = |v: &[&str]| -> Vec<std::ffi::OsString> { v.iter().map(|s| s.into()).collect() };
+        let p = Path::new("/inputs/slean.profdata");
+        assert_eq!(
+            slean_build_args("pgo", Some(p), true),
+            os(&["slean", "--pgo-use", "/inputs/slean.profdata"])
+        );
+        assert_eq!(
+            slean_build_args("pgo", None, true),
+            os(&["slean", "--pgo", "--prune-pgo-gen"])
+        );
+        assert_eq!(
+            slean_build_args("pgo", None, false),
+            os(&["slean", "--pgo"])
+        );
+        assert_eq!(
+            slean_build_args("release", None, true),
+            os(&["slean", "--lto"])
+        );
+        assert!(pgo_profile_arg("pgo", None).unwrap().is_none());
+        assert!(
+            pgo_profile_arg("release", Some("/x"))
+                .unwrap_err()
+                .contains("needs --profile pgo")
+        );
+        assert!(
+            pgo_profile_arg("pgo", Some("/no/such/profile"))
+                .unwrap_err()
+                .contains("no such file")
+        );
+        let f = std::env::temp_dir().join(format!("slean-pgo-{}.profdata", std::process::id()));
+        std::fs::write(&f, b"profile").unwrap();
+        assert_eq!(
+            pgo_profile_arg("pgo", f.to_str()).unwrap().as_deref(),
+            Some(f.as_path())
+        );
+        let _ = std::fs::remove_file(&f);
+        assert!(is_profdata(&[
+            0xff, b'l', b'p', b'r', b'o', b'f', b'i', 0x81, 0, 0
+        ]));
+        assert!(!is_profdata(b"<!DOCTYPE html>"));
+        assert!(!is_profdata(b""));
+        assert_eq!(
+            profile_url_for("https://h/p/{platform}.profdata", Platform::DarwinAarch64),
+            "https://h/p/darwin_aarch64.profdata"
+        );
+        assert_eq!(
+            profile_url_for("https://h/p/linux.profdata", Platform::LinuxAarch64),
+            "https://h/p/linux.profdata"
+        );
     }
 
     /// spec 035 FR4: the C and C++ build scripts compile get the same prefix maps as Rust's
@@ -4494,52 +4840,12 @@ mod tests {
         assert!(SMOKE_RUNTIME_LEAN.contains("t.get"));
     }
 
-    /// spec 035 FR5, spec 017 FR61: `write_dec13_workspace` creates more than `COMPACT_THRESHOLD`
-    /// modules (64 zero-import `prelude` leaves + 1 value module + 1 root importing all 65) so cold
-    /// `lake build` triggers live post-build DEC-13 compaction into `projc.package.slean`.
-    #[test]
-    fn smoke_dec13_workspace_exceeds_compact_threshold() {
-        let dir = std::env::temp_dir().join(format!("slean-dec13-smoke-ws-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        write_dec13_workspace(&dir).unwrap();
-        let n_leaves = slean_pack::local_pack::COMPACT_THRESHOLD;
-        assert!(dir.join("lakefile.toml").is_file());
-        assert!(dir.join("SmokeCompact.lean").is_file());
-        assert!(dir.join("ReadCompact.lean").is_file());
-        for i in 1..=n_leaves {
-            let p = dir.join("SmokeCompact").join(format!("M{i:02}.lean"));
-            assert!(p.is_file(), "missing {}", p.display());
-            assert!(
-                std::fs::read_to_string(&p)
-                    .unwrap()
-                    .starts_with("prelude\n")
-            );
-        }
-        let val_mod = dir
-            .join("SmokeCompact")
-            .join(format!("M{:02}.lean", n_leaves + 1));
-        assert!(val_mod.is_file());
-        let root = std::fs::read_to_string(dir.join("SmokeCompact.lean")).unwrap();
-        assert_eq!(
-            root.lines().filter(|l| l.starts_with("import ")).count(),
-            n_leaves + 1
-        );
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
     /// spec 035 FR4: a stock toolchain whose lib/lean holds one of slean's Lean-core files (a core
     /// pack, a store, a first run's marker or lock) is refused, since staging it would ship them as the release's
     /// own (perf-sat, Dec 13).
     #[test]
     fn stock_toolchains_hold_no_slean_core_files() {
-        // Stock Lean as the build finds it: `LEAN_SYSROOT`, else elan's. The landing gate's unit
-        // tests may run with neither (olean/db, Dec 13): the check is then skipped, said so.
-        let Some(sysroot) = std::env::var_os("LEAN_SYSROOT")
-            .map(PathBuf::from)
-            .filter(|p| p.join("bin/lean").exists())
-            .or_else(|| official_toolchain(LEAN_VERSION))
-        else {
-            eprintln!("skipped: no stock Lean v{LEAN_VERSION} (LEAN_SYSROOT, elan)");
+        let Some(sysroot) = slean_test_env::stock_lean() else {
             return;
         };
         let dir = std::env::temp_dir().join(format!("slean-stock-{}", std::process::id()));
@@ -4669,8 +4975,8 @@ mod tests {
         }
     }
 
-    /// spec 035 FR1, FR7, FR11, DEC-7: the unified release workflow routes all five platforms
-    /// (linux on ubuntu-24.04 PGO, linux_aarch64 on ubuntu-24.04-arm PGO, darwin_aarch64 on
+    /// spec 035 FR1, FR7, FR11, FR28, DEC-7: the unified release workflow routes all five platforms
+    /// (linux on ubuntu-22.04 PGO, linux_aarch64 on ubuntu-22.04-arm PGO, darwin_aarch64 on
     /// macos-15 PGO, Intel darwin on macos-15-intel thin LTO, and windows on windows-latest thin
     /// LTO with x86_64-pc-windows-gnullvm), exports macOS `SDKROOT`, keeps its default opt-in to
     /// `["linux", "darwin_aarch64"]`, removes the duplicate `release-windows.yml`, and stays
@@ -4681,8 +4987,20 @@ mod tests {
         assert!(yml.contains(
             "default: '[\"linux\", \"linux_aarch64\", \"darwin_aarch64\", \"windows\"]'"
         ));
-        assert!(yml.contains("ubuntu-24.04-arm"));
-        assert!(yml.contains("ubuntu-24.04"));
+        assert!(yml.contains("'ubuntu-22.04-arm'"));
+        assert!(yml.contains("'ubuntu-22.04'"));
+        // spec 035 FR28: the Cargo cache is the runner image's: an ubuntu-24.04 cache's C/C++
+        // objects need a newer glibc than ubuntu-22.04's (`__isoc23_fscanf`, Dec 20).
+        let key = yml
+            .lines()
+            .find(|l| l.trim_start().starts_with("shared-key:"))
+            .expect("a Cargo cache key");
+        assert!(
+            key.contains("'ubuntu-22.04'") && key.contains("'ubuntu-22.04-arm'"),
+            "{key}"
+        );
+        // FR28: never a newer Ubuntu's glibc (a runner label of 24.04 is gone).
+        assert!(!yml.contains("'ubuntu-24.04"));
         assert!(yml.contains("macos-15-intel"));
         assert!(yml.contains("macos-15"));
         assert!(yml.contains("windows-latest"));
@@ -4740,7 +5058,7 @@ mod tests {
             "{step}"
         );
         assert!(yml.contains(
-            "      - if: runner.os != 'Windows' && matrix.platform != 'linux'\n        run: cargo xtask release build --tag \"$TAG\" --profile \"$PROFILE\" --jobs 3\n"
+            "      - if: runner.os != 'Windows' && matrix.platform != 'linux'\n        run: cargo xtask release build --tag \"$TAG\" --profile \"$PROFILE\" --jobs 3 "
         ));
     }
 
@@ -5141,29 +5459,53 @@ mod tests {
         ] {
             std::fs::write(stage.join(f), "x").unwrap();
         }
-        check_tree(&stage, true).unwrap();
+        check_tree(&stage, Platform::Linux, true).unwrap();
         // spec 035 FR4, DEC-9: a release that bundles no C compiler needs only leantar and leanmake.
-        check_tree(&stage, false).unwrap();
+        check_tree(&stage, Platform::Linux, false).unwrap();
         std::fs::remove_file(stage.join("bin/clang")).unwrap();
-        check_tree(&stage, false).unwrap();
-        assert!(check_tree(&stage, true).is_err(), "no bundled clang");
+        check_tree(&stage, Platform::Linux, false).unwrap();
+        assert!(
+            check_tree(&stage, Platform::Linux, true).is_err(),
+            "no bundled clang"
+        );
         exec(stage.join("bin/clang"));
         let relink = |to: &str| {
             std::fs::remove_file(stage.join("bin/lake")).unwrap();
             std::os::unix::fs::symlink(to, stage.join("bin/lake")).unwrap();
         };
         relink("../lean");
-        assert!(check_tree(&stage, true).is_err(), "a link leaving bin");
+        assert!(
+            check_tree(&stage, Platform::Linux, true).is_err(),
+            "a link leaving bin"
+        );
         relink("missing");
-        assert!(check_tree(&stage, true).is_err(), "a dangling link");
+        assert!(
+            check_tree(&stage, Platform::Linux, true).is_err(),
+            "a dangling link"
+        );
         std::fs::write(stage.join("bin/plain"), "x").unwrap();
         relink("plain");
         assert!(
-            check_tree(&stage, true).is_err(),
+            check_tree(&stage, Platform::Linux, true).is_err(),
             "a link to a file that is not executable"
         );
         relink("lean");
-        check_tree(&stage, true).unwrap();
+        check_tree(&stage, Platform::Linux, true).unwrap();
+        // spec 035 FR38 (issue #29): links are for Linux and macOS. A Windows archive's tools are
+        // files, and no other link passes either.
+        let refused = |what: &str| {
+            let e = check_tree(&stage, Platform::Windows, true).unwrap_err();
+            assert!(e.contains(what) && e.contains("os error 1314"), "{e}");
+        };
+        refused("a symlink to lean in a Windows archive");
+        for t in SLEAN_BINARIES.iter().filter(|t| **t != "lean") {
+            std::fs::remove_file(stage.join("bin").join(t)).unwrap();
+            exec(stage.join("bin").join(t));
+        }
+        check_tree(&stage, Platform::Windows, true).unwrap();
+        std::os::unix::fs::symlink("Init.olean", stage.join("lib/lean/Other.olean")).unwrap();
+        refused("lib/lean/Other.olean: a symlink to Init.olean");
+        check_tree(&stage, Platform::Linux, true).unwrap();
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -5236,7 +5578,7 @@ mod tests {
         assert_eq!(parse_bootstrapper_name("slean-install-nowhere"), None);
         let (t, c) = (tag1(), "c".repeat(40));
         let mut remote = Remote::default();
-        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c).unwrap();
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c, Some("- a change")).unwrap();
         apply(&mut remote, &t, &acts, "");
         let (a, b) = (
             attachment(Platform::Linux, &c),
@@ -5264,6 +5606,60 @@ mod tests {
         let acts = plan_attach(&remote, &t, &m).unwrap();
         apply(&mut remote, &t, &acts, &m.sha256);
         assert!(plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).is_err());
+    }
+
+    /// spec 035 FR31: a release says what changed: the draft carries its release notes under
+    /// "What's new", between its first line and its install instructions; `--notes` alone puts
+    /// new ones in place of them (a published release's too: notes are not assets); empty notes
+    /// are refused; and a draft without notes is not published.
+    #[test]
+    fn a_release_is_published_only_with_its_release_notes() {
+        let (t, c) = (tag1(), "c".repeat(40));
+        let sums_file = PathBuf::from("/tmp/x/SHA256SUMS");
+        // Without notes: a draft, but no publication until they are added.
+        let mut remote = Remote::default();
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c, None).unwrap();
+        apply(&mut remote, &t, &acts, "");
+        let a = attachment(Platform::Linux, &c);
+        let acts = plan_attach(&remote, &t, &a).unwrap();
+        apply(&mut remote, &t, &acts, &a.sha256);
+        let e = plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).unwrap_err();
+        assert!(
+            e.contains("no release notes") && e.contains("git log --oneline"),
+            "{e}"
+        );
+        assert!(plan_notes(&remote, &t, " \n").is_err(), "empty notes");
+        let acts = plan_notes(&remote, &t, "- The CDN install needs half the memory.").unwrap();
+        apply(&mut remote, &t, &acts, "");
+        let body = remote.releases[0].body.clone();
+        assert_eq!(
+            release_notes(&body),
+            Some("- The CDN install needs half the memory.")
+        );
+        let (first, rest) = body.split_once("\n\n").unwrap();
+        assert!(first.starts_with(&format!("slean {}", t.name())), "{first}");
+        assert!(
+            rest.starts_with(NOTES_BEGIN),
+            "the notes come right after the first line"
+        );
+        let install = body.find("Install with elan").unwrap();
+        assert!(body.find("## What's new").unwrap() < install);
+        // The checksums are kept, and notes added again replace the ones there.
+        assert_eq!(body_sums(&body), vec![(a.sha256.clone(), a.name.clone())]);
+        let acts = plan_notes(&remote, &t, "- Fixed.").unwrap();
+        apply(&mut remote, &t, &acts, "");
+        let body = remote.releases[0].body.clone();
+        assert_eq!(release_notes(&body), Some("- Fixed."));
+        assert_eq!(body.matches(NOTES_BEGIN).count(), 1);
+        assert!(plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).is_ok());
+        // With notes from the start: they are there, and an empty file is refused.
+        let fresh = Remote::default();
+        assert!(plan_draft(&fresh, &t, DEFAULT_REPO, &c, Some("")).is_err());
+        let acts = plan_draft(&fresh, &t, DEFAULT_REPO, &c, Some("- New.")).unwrap();
+        let Action::CreateDraft { notes, .. } = &acts[0] else {
+            panic!("a draft")
+        };
+        assert_eq!(release_notes(notes), Some("- New."));
     }
 
     /// Applies planned actions to a simulated GitHub (uploads get GitHub's digest of `sha`).
@@ -5327,7 +5723,7 @@ mod tests {
     fn a_release_assembles_from_two_machines() {
         let (t, c) = (tag1(), "a".repeat(40));
         let mut remote = Remote::default();
-        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c).unwrap();
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c, Some("- a change")).unwrap();
         assert!(
             matches!(&acts[..], [Action::CreateDraft { notes, .. }] if notes.contains(&format!("{DEFAULT_REPO}:v4.36.0-slean.1.0.0")) && !notes.contains(":stable"))
         );
@@ -5390,10 +5786,10 @@ mod tests {
     fn published_releases_are_never_overwritten() {
         let (t, c) = (tag1(), "b".repeat(40));
         let mut remote = Remote::default();
-        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c).unwrap();
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c, Some("- a change")).unwrap();
         apply(&mut remote, &t, &acts, "");
         assert!(
-            plan_draft(&remote, &t, DEFAULT_REPO, &c).is_err(),
+            plan_draft(&remote, &t, DEFAULT_REPO, &c, Some("- a change")).is_err(),
             "a second draft"
         );
         let a = attachment(Platform::Linux, &c);
@@ -5433,13 +5829,13 @@ mod tests {
         assert!(
             plan_finalize(&remote, &t, &[Platform::Linux], Path::new("/x/SHA256SUMS")).is_err()
         );
-        assert!(plan_draft(&remote, &t, DEFAULT_REPO, &c).is_err());
+        assert!(plan_draft(&remote, &t, DEFAULT_REPO, &c, Some("- a change")).is_err());
         let only_tag = Remote {
             releases: vec![],
             tags: vec![t.name()],
         };
         assert!(
-            plan_draft(&only_tag, &t, DEFAULT_REPO, &c).is_err(),
+            plan_draft(&only_tag, &t, DEFAULT_REPO, &c, Some("- a change")).is_err(),
             "a bare tag"
         );
     }
@@ -5453,7 +5849,7 @@ mod tests {
     fn a_published_release_gains_only_a_platform_it_lacks() {
         let (t, c) = (tag1(), "d".repeat(40));
         let mut remote = Remote::default();
-        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c).unwrap();
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c, Some("- a change")).unwrap();
         apply(&mut remote, &t, &acts, "");
         for a in [
             attachment(Platform::Linux, &c),

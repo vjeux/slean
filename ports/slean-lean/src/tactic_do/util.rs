@@ -60,11 +60,6 @@ pub fn mk_const2(c: &Name, u: &Level, v: &Level) -> Expr {
     )
 }
 
-/// `mkConst c us`.
-pub fn mk_const_levels(c: &Name, us: &List<Level>) -> Expr {
-    Expr::r#const(c.clone(), us.clone())
-}
-
 /// `mkAppN f args`.
 pub fn mk_app_n(f: Expr, args: &[Expr]) -> Expr {
     args.iter().cloned().fold(f, Expr::app)
@@ -291,19 +286,7 @@ pub fn args(stx: &Syntax) -> LArray<Syntax> {
     crate::tactic::syntax::args(stx)
 }
 
-/// `Syntax.matchesNull stx n`: a null node with `n` arguments.
-pub fn matches_null(stx: &Syntax, n: usize) -> bool {
-    crate::tactic::syntax::is_node_of(stx, crate::tactic::syntax::null_kind(), n)
-}
-
-/// `$[...]?` on an optional node of `k` arguments: its argument `i` when present.
-pub fn optional_arg(stx: &Syntax, i: usize) -> Option<Syntax> {
-    if crate::tactic::syntax::num_args(stx) == 0 {
-        None
-    } else {
-        Some(arg(stx, i))
-    }
-}
+pub use crate::tactic::syntax::matches_null;
 
 /// Builds the closed terms of the slean-tactic helpers these ports call (`init_ports`, once):
 /// every generated entry runs it first.

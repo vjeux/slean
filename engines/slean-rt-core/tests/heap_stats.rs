@@ -1,6 +1,8 @@
 //! The allocator's census (spec 010 FR34): this binary allocates from slean-rt-core's heap
 //! explicitly (its global allocator is the C library's), so the census sees only what it does. A
 //! binary of its own: it counts the whole process's heaps.
+//! Not in a `memcheck` build, whose quarantine keeps freed blocks off their pages.
+#![cfg(not(feature = "memcheck"))]
 
 use slean_rt_core::alloc::{
     HeapStats, HeapUse, alloc_small, free_small, heap_stats, segment_count,

@@ -1,8 +1,5 @@
-//! `slean serve`: the reference Lean language server, with `slean setup-file` building the
-//! imports of opened files. Drives a short LSP session (initialize, open a file that imports a
-//! workspace module, wait for its diagnostics) and checks that the file worker called slean.
-//!
-//! Needs the reference Lean v4.36.0 toolchain: `LEAN_SYSROOT`, or `lean` on `PATH`.
+//! `slean serve` on slean's own toolchain: a short LSP session (initialize, open a file whose import
+//! is not built, wait for its diagnostics) in which slean's `lake setup-file` builds the import.
 
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
@@ -41,8 +38,14 @@ fn recv(out: &mut impl BufRead) -> Option<Value> {
     serde_json::from_slice(&body).ok()
 }
 
+/// spec 031 FR84: `slean serve` runs the toolchain's own `lake`, whose server has `lake setup-file`
+/// build what an opened file imports, as `.slean` module files, and then checks the file. (Until Dec
+/// 21 the test named stock Lean's toolchain, and so tested stock Lean's server.)
 #[test]
-fn serve_uses_slean_setup_file() {
+fn serve_builds_the_imports_of_an_opened_file() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
     let slean = env!("CARGO_BIN_EXE_slean");
     let root = std::env::temp_dir().join(format!("slean-serve-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -62,6 +65,7 @@ fn serve_uses_slean_setup_file() {
     let mut child = Command::new(slean)
         .arg("serve")
         .current_dir(&root)
+        .env("LEAN_SYSROOT", &toolchain)
         .env("SLEAN_INTERNAL_TRACE", &trace)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -123,12 +127,15 @@ fn serve_uses_slean_setup_file() {
     let errors: Vec<&Value> = diagnostics.iter().filter(|d| d["severity"] == 1).collect();
     assert!(errors.is_empty(), "errors: {errors:?}");
     let calls = std::fs::read_to_string(&trace).unwrap_or_default();
+    let lake = toolchain.join("bin/lake");
+    let setup = format!("{} setup-file ", lake.display());
     assert!(
         calls
             .lines()
-            .any(|l| l.contains(" setup-file ") && l.contains("Use.lean")),
-        "slean setup-file was not called; slean invocations:\n{calls}"
+            .any(|l| l.starts_with(&setup) && l.contains("Use.lean")),
+        "{setup}was not called; slean's invocations:\n{calls}"
     );
-    assert!(root.join(".lake/build/lib/lean/Ws/Basic.olean").exists());
+    let built = root.join(".lake/build/lib/lean/Ws/Basic.slean");
+    assert!(built.exists(), "{}", built.display());
     let _ = std::fs::remove_dir_all(&root);
 }

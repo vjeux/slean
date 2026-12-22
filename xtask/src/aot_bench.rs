@@ -9,6 +9,7 @@
 //! Each build's output at the test size MUST be the expected one, the two builds' outputs at the
 //! benchmark size MUST be equal, and both run interleaved, their median wall times compared.
 
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -87,13 +88,11 @@ fn build_exe(b: &Build, exe: &str) -> Result<PathBuf, String> {
         b.toolchain.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let out = Command::new(b.toolchain.join("bin").join("lake"))
+    let out = users_command(b.toolchain.join("bin").join("lake"))
         .args(["build", "-v", exe])
         .current_dir(&b.dir)
         .env("PATH", path)
         .env("XDG_CACHE_HOME", b.dir.join(".xdg"))
-        .env_remove("LEAN_SYSROOT")
-        .env_remove("LEAN_PATH")
         .output()
         .map_err(|e| format!("{}: lake: {e}", b.name))?;
     let log = format!(

@@ -29,12 +29,12 @@
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use serde_json::{Value as Json, json};
+use slean_base::sync::{Arc, Mutex};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::fd::AsFd;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// `lean --slean-session-server <socket> [--idle <seconds>]`.
@@ -354,7 +354,6 @@ fn warm_up(file: &Path, counted: Counted) {
     if captured {
         let file = file.to_path_buf();
         let _ = crate::lake_worker::run_session(&session, move || {
-            slean_lean::env::session_base::walk_at_offer();
             let text = std::fs::read_to_string(&file).ok()?;
             let n = slean_lean::elab::parse_imports_fast::header_len(&text)?;
             std::fs::write(&copy, &text[..n]).ok()?;
@@ -481,6 +480,8 @@ fn run(
         return json!({"code": 1});
     };
     let session = slean_rt::session::Session::new();
+    // spec 044 FR43: a library one run loads is not another's
+    session.shares_process(false);
     let dup = |s: &UnixStream| s.try_clone().map(std::os::fd::OwnedFd::from);
     for (i, s) in [(0, &io), (1, &io), (2, &err)] {
         if dup(s).and_then(|fd| session.capture(i, fd)).is_err() {
@@ -544,6 +545,9 @@ fn run(
     ended.store(true, Ordering::Release);
     let code = match ran {
         Ok(Ok(code)) | Ok(Err(slean_rt::session::Ended::Exit(code))) => code,
+        // its message is written already
+        Ok(Err(slean_rt::session::Ended::Stopped(how))) => how.code(),
+        Ok(Err(slean_rt::session::Ended::Left)) => unreachable!("its client can't run it"),
         Ok(Err(slean_rt::session::Ended::Panic(msg))) | Err(msg) => {
             let _ = writeln!(&err, "{msg}");
             1
@@ -578,36 +582,16 @@ fn usage() -> (i64, i64, i64) {
     }
 }
 
-/// The anonymous memory the server holds, in MiB (`RssAnon` of /proc/self/status).
+/// The anonymous memory the server holds, resident or swapped out, in MiB (spec 044 FR35).
 fn anon_rss_mib() -> Option<u64> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    let kib: u64 = status
-        .lines()
-        .find_map(|l| l.strip_prefix("RssAnon:"))?
-        .trim()
-        .trim_end_matches("kB")
-        .trim()
-        .parse()
-        .ok()?;
-    Some(kib / 1024)
+    slean_base::mem::process_anon_mib(None)
 }
 
 /// The anonymous memory (MiB) past which the server takes no more runs: a quarter of the
-/// machine's memory, at least 4 GiB.
+/// machine's memory (its cgroup's limit when less, spec 044 FR35), at least 4 GiB.
 fn budget_mib() -> u64 {
-    let total = std::fs::read_to_string("/proc/meminfo")
-        .ok()
-        .and_then(|m| {
-            m.lines()
-                .find_map(|l| l.strip_prefix("MemTotal:"))?
-                .trim()
-                .trim_end_matches("kB")
-                .trim()
-                .parse::<u64>()
-                .ok()
-        })
-        .unwrap_or(16 << 20);
-    (total / 1024 / 4).max(4096)
+    let total = slean_base::mem::total().map_or(16 << 10, |b| b >> 20);
+    (total / 4).max(4096)
 }
 
 // ----- the clients -----

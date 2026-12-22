@@ -12,6 +12,7 @@
 //! do not depend on the order), numbers them consecutively from the first id, and deletes each
 //! clause right after its last use. Any other proof gets `None`, and the caller runs Lean's code.
 
+use super::dimacs::Atom;
 use super::parse::Sink;
 use super::problem::{Int, Nat, Unsupported};
 
@@ -40,8 +41,8 @@ fn id32(n: Nat) -> Result<u32, Unsupported> {
 }
 
 #[inline]
-fn lit32(i: Int) -> Result<u32, Unsupported> {
-    match i {
+fn lit32(i: &Int) -> Result<u32, Unsupported> {
+    match *i {
         Int::Small(v) if i32::try_from(v).is_ok() => Ok(v as i32 as u32),
         _ => Err(Unsupported("a literal beyond 32 bits")),
     }
@@ -84,7 +85,7 @@ impl IdProof {
 
     fn push_lits(&mut self, lits: &[Int]) -> Result<(), Unsupported> {
         self.w.push(lits.len() as u32);
-        for &l in lits {
+        for l in lits {
             self.w.push(lit32(l)?);
         }
         Ok(())
@@ -117,7 +118,7 @@ impl Sink for IdProof {
         &mut self,
         id: Nat,
         clause: &[Int],
-        _pivot: (Nat, bool),
+        _pivot: (Atom<'_>, bool),
         rup_hints: &[Nat],
         rat_hints: &[(Nat, Vec<Nat>)],
     ) -> Result<(), Unsupported> {

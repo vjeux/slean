@@ -1,0 +1,53 @@
+Two checkouts of one package share the cache of built modules, each at its own version: a module file
+whose unexposed body differs, a plain file whose body differs, and one the same in both. Each builds,
+then builds from nothing again, then takes the other's text.
+
+--! root one
+--! file one/Adv/F.lean
+module
+
+public section
+def Adv.f (n : Nat) : Nat := n + 10
+--! file one/Adv/Plain.lean
+def Adv.p (n : Nat) : Nat := n * 10
+--! file one/Adv/Same.lean
+import Adv.F
+import Adv.Plain
+def Adv.same : Nat := Adv.f 1 + Adv.p 1
+--! file one/Main.lean
+import Adv.Same
+def main : IO Unit := IO.println s!"{Adv.f 1} {Adv.p 1} {Adv.same}"
+--! file two/Adv/F.lean
+module
+
+public section
+def Adv.f (n : Nat) : Nat := n + 20
+--! file two/Adv/Plain.lean
+def Adv.p (n : Nat) : Nat := n * 20
+--! file two/Adv/Same.lean
+import Adv.F
+import Adv.Plain
+def Adv.same : Nat := Adv.f 1 + Adv.p 1
+--! file two/Main.lean
+import Adv.Same
+def main : IO Unit := IO.println s!"{Adv.f 1} {Adv.p 1} {Adv.same}"
+--! probe
+#eval (Adv.f 1, Adv.p 1, Adv.same)
+#print Adv.f
+#print Adv.p
+--! step the second checkout
+--! root two
+--! step the second checkout from nothing
+--! clean
+--! step the first checkout from nothing
+--! root one
+--! clean
+--! step the first takes the second's texts
+--! edit one/Adv/F.lean: n + 10 ==> n + 20
+--! edit one/Adv/Plain.lean: n * 10 ==> n * 20
+--! step the second takes the first's
+--! root two
+--! edit two/Adv/F.lean: n + 20 ==> n + 10
+--! edit two/Adv/Plain.lean: n * 20 ==> n * 10
+--! step the second from nothing
+--! clean

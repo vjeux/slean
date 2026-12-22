@@ -18,10 +18,10 @@
 
 use crate::lean_export::ExportEntry;
 use crate::obj::{Obj, Value};
+use slean_base::sync::{Mutex, OnceLock};
 use std::any::Any;
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
-use std::sync::{Mutex, OnceLock};
 
 /// rustc's FxHash, 8 bytes a step: the index's keys are symbol names of 40 to 80 bytes, which std's
 /// SipHash-1-3 hashed slowly (runtime's profile, Dec 12). Only the index's construction and an

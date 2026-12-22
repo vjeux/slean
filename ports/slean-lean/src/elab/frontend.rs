@@ -441,6 +441,81 @@ pub fn read_module_artifact_regions(
     Ok(LArray::from_vec(all))
 }
 
+/// spec 017 FR54: the packs a snapshot of `env` may refer to the rows of: those its modules were read
+/// from, each once, in order, by its path and its content id as the import read it (one replaced since
+/// is another: a load of the snapshot is refused, [`read_snapshot_packs`]).
+fn snapshot_pack_list(
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> Vec<(std::path::PathBuf, [u8; 32])> {
+    let mut seen = rustc_hash::FxHashSet::default();
+    let regions = crate::env::environment::header(env).regions().clone();
+    let read = crate::elab::import::module_files(env);
+    let pack = |(r, read): (&lean_types::lean::compacted_region::CompactedRegion, _)| match read {
+        Some(crate::elab::import::ReadFrom::Pack(id)) => {
+            let path = r.file_path().to_string();
+            Some((std::path::PathBuf::from(path.as_str()), id))
+        }
+        _ => None,
+    };
+    let packs = regions.iter().zip(read).filter_map(pack);
+    packs.filter(|p| seen.insert(p.clone())).collect()
+}
+
+/// The file naming a snapshot's packs: `<snapshot>.packs`.
+fn snapshot_packs_file(snapshot: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("{snapshot}.packs"))
+}
+
+/// spec 017 FR54: writes the packs a snapshot refers to the rows of beside it, a line each: the
+/// pack's content id in hexadecimal, a space, its path.
+fn write_snapshot_packs(
+    snapshot: &FilePath,
+    packs: &[(std::path::PathBuf, [u8; 32])],
+) -> Result<(), IoError> {
+    let mut text = String::new();
+    for (p, id) in packs {
+        for b in id {
+            text.push_str(&format!("{b:02x}"));
+        }
+        text.push(' ');
+        text.push_str(&p.to_string_lossy());
+        text.push('\n');
+    }
+    let path = snapshot_packs_file(snapshot.to_string().as_str());
+    std::fs::write(&path, text)
+        .map_err(|e| IoError::user_error(LString::new(&format!("{}: {e}", path.display()))))
+}
+
+/// spec 017 FR54: the packs the snapshot at `snapshot` refers to the rows of, in its order, each
+/// checked to be the pack it was saved over (its content id): a pack changed since is no snapshot.
+/// A snapshot without the file refers to no pack.
+fn read_snapshot_packs(
+    snapshot: &FilePath,
+) -> Result<Vec<(std::path::PathBuf, [u8; 32])>, IoError> {
+    let path = snapshot_packs_file(snapshot.to_string().as_str());
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return Ok(Vec::new());
+    };
+    let err = |m: String| IoError::user_error(LString::new(&m));
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let Some((hex, p)) = line.split_once(' ') else {
+            return Err(err(format!("{}: not a pack line: {line}", path.display())));
+        };
+        let p = std::path::PathBuf::from(p);
+        let now = crate::env::fs_view::pack_header(&p).and_then(|h| h.id);
+        let is = |id: &[u8; 32]| id.iter().map(|b| format!("{b:02x}")).collect::<String>() == hex;
+        let Some(id) = now.filter(is) else {
+            return Err(err(format!(
+                "the pack {} changed since the snapshot was saved",
+                p.display()
+            )));
+        };
+        out.push((p, id));
+    }
+    Ok(out)
+}
+
 /// `loadIncrSnapshot fname` (private, unsafe in Lean): a snapshot saved by `--incr-save` (or
 /// `--incr-header-save`) mapped back in, after the dependency regions its `.deps` file names
 /// (read by striped worker tasks).
@@ -546,12 +621,29 @@ pub fn load_incr_snapshot(
             lean_types::init::prelude::ExceptView::_Phantom(n, _) => match n {},
         }
     }
-    // The snapshot region itself references every loaded dep region.
+    // The snapshot region itself references every loaded dep region, and the rows of the packs
+    // its `.packs` names (spec 017 FR54), each still the pack it was saved over.
+    let packs = read_snapshot_packs(&fname)?;
+    let _packs = crate::env::pack_read::snapshot_packs(&packs);
     let r = region_imports::compacted_region_read(&fname, &LArray::from_vec(dep_regions))?;
     // spec 043 FR4: a slean snapshot's root also holds its commands' recordings.
-    Ok(Value::from_obj(crate::reuse::batch::unwrap_root(
-        r.fst().clone(),
-    )))
+    let incr: lean_types::lean::elab::frontend::IncrSnapshot =
+        Value::from_obj(crate::reuse::batch::unwrap_root(r.fst().clone()));
+    // Its environment's modules were read from those packs: a snapshot saved after it names them.
+    if let Some(env) = header_env(incr.snap()) {
+        let header = crate::env::environment::header(&env);
+        crate::env::pack_read::note_packs_read(header.regions(), &packs);
+    }
+    Ok(incr)
+}
+
+/// The environment `snap`'s header made, when it was read without an error.
+fn header_env(
+    snap: &HeaderParsedSnapshot,
+) -> Option<lean_types::lean::environment::LeanEnvironment> {
+    let parsed = snap.result_q().get()?;
+    let processed = parsed.processed_snap().task().get();
+    Some(processed.result_q().get()?.cmd_state().env().clone())
 }
 
 /// `runFrontend`'s `unsafe loadIncrSnapshot incrFile` (its `_unsafe_1`).
@@ -637,12 +729,12 @@ fn bool_option(
 /// the name of their declaration (stock Lean's `--incr-load` too). The command's whole info tree,
 /// which holds those trees with their context, is the one a run without the snapshot reports: the
 /// elaborator's own snapshots are left out, as that run, which makes none, leaves them. The trees
-/// come in two parts: those of the commands before `split` (all of them, without one) and those of
-/// the commands from it on.
+/// come in two parts: those of the commands but `spliced` (the first of a run of commands, and how
+/// many), and theirs.
 #[allow(clippy::type_complexity)]
 fn ilean_info_trees(
     snap: &HeaderParsedSnapshot,
-    split: Option<&CommandParsedSnapshot>,
+    spliced: Option<(&CommandParsedSnapshot, usize)>,
 ) -> (
     Vec<lean_types::lean::elab::info_tree::types::InfoTree>,
     Vec<lean_types::lean::elab::info_tree::types::InfoTree>,
@@ -650,28 +742,33 @@ fn ilean_info_trees(
     use lean_types::lean::language::basic::{
         SnapshotApi as _, SnapshotLeafApi as _, SnapshotTaskApi as _,
     };
-    let (mut before, mut after) = (Vec::new(), Vec::new());
+    let (mut own, mut given) = (Vec::new(), Vec::new());
     let push = |out: &mut Vec<_>, s: &lean_types::lean::language::basic::Snapshot| {
         if let Some(t) = s.info_tree_q().get() {
             out.push(t.clone());
         }
     };
-    push(&mut before, snap.to_snapshot());
+    push(&mut own, snap.to_snapshot());
     let Some(parsed) = snap.result_q().get() else {
-        return (before, after);
+        return (own, given);
     };
     let processed = parsed.processed_snap().task().get().clone();
-    push(&mut before, processed.to_snapshot());
+    push(&mut own, processed.to_snapshot());
     let Some(hps) = processed.result_q().get() else {
-        return (before, after);
+        return (own, given);
     };
     let mut cmd = hps.first_cmd_snap().task().get().clone();
-    // The commands from the first spliced one on (by identity: the commands this run elaborated
-    // keep no position when their snapshots are minimal).
-    let mut spliced = false;
+    // The spliced commands left, from the first of them on (by identity: the commands this run
+    // elaborated keep no position when their snapshots are minimal).
+    let mut left = 0;
     loop {
-        spliced |= split.is_some_and(|first| first.as_obj().ptr_eq(cmd.as_obj()));
-        let out = if spliced { &mut after } else { &mut before };
+        if let Some((first, count)) = spliced
+            && first.as_obj().ptr_eq(cmd.as_obj())
+        {
+            left = count;
+        }
+        let out = if left > 0 { &mut given } else { &mut own };
+        left = left.saturating_sub(1);
         push(out, cmd.to_snapshot());
         let e = cmd.elab_snap();
         push(out, e.to_snapshot());
@@ -687,7 +784,7 @@ fn ilean_info_trees(
             None => break,
         }
     }
-    (before, after)
+    (own, given)
 }
 
 /// spec 043 FR2: `findModuleRefs` over the info trees of the commands before the spliced ones
@@ -842,6 +939,32 @@ fn run_frontend_setup(
     )
 }
 
+/// spec 011 FR32: an error unless the environment that `snap`, the processed file, was given for its header is
+/// one of the imports that the text `input` names, read from it again (or of those that the setup `setup_q`
+/// gives instead). What the file's own code made of that environment is its own.
+fn check_imports(
+    snap: &HeaderParsedSnapshot,
+    input: &InputContext,
+    setup_q: &LOption<lean_types::lean::setup::ModuleSetup>,
+) -> Result<(), IoError> {
+    use lean_types::lean::setup::ModuleSetupApi as _;
+    let given = setup_q.get().and_then(|s| s.imports_q().get().cloned());
+    let asked = match given {
+        Some(imports) => imports,
+        None => {
+            let header = crate::parser::safe::module::parse_header(input.clone())?;
+            let header = lean_types::init::prelude::TSyntax::mk(header.fst().clone());
+            crate::elab::import::header_to_imports(header, true)
+        }
+    };
+    let result =
+        crate::elab::language::lean::types::header_parsed_snapshot_processed_result(snap.clone());
+    match task_get(&result).get() {
+        Some(r) => crate::elab::import::check_is_of(r.cmd_state().env(), &asked),
+        None => Ok(()),
+    }
+}
+
 /// `runFrontend input opts fileName mainModuleName …`: the `lean` executable's driver — the
 /// file processed by the Lean language processor (from a loaded incremental snapshot when
 /// given), its messages reported, the snapshots saved when asked, and the `.olean`, `.ilean`
@@ -865,12 +988,60 @@ pub fn run_frontend(
     incr_load_file_name_q: LOption<FilePath>,
     incr_header_save_file_name_q: LOption<FilePath>,
 ) -> Result<LOption<lean_types::lean::environment::LeanEnvironment>, IoError> {
+    run_frontend_with_c(
+        input,
+        opts,
+        file_name,
+        main_module_name,
+        trust_level,
+        olean_file_name_q,
+        ilean_file_name_q,
+        json_output,
+        error_on_kinds,
+        plugins,
+        print_stats,
+        setup_q,
+        incr_save_file_name_q,
+        incr_load_file_name_q,
+        incr_header_save_file_name_q,
+        false,
+    )
+}
+
+/// [`run_frontend`]; with `keep_c` (Lake's `lean -o M.slean -c M.c`, spec 017 FR69) the module's C
+/// goes into its `.slean`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn run_frontend_with_c(
+    input: LString,
+    opts: lean_types::lean::data::options::Options,
+    file_name: LString,
+    main_module_name: Name,
+    trust_level: u32,
+    olean_file_name_q: LOption<FilePath>,
+    ilean_file_name_q: &LOption<FilePath>,
+    json_output: bool,
+    error_on_kinds: &LArray<Name>,
+    plugins: LArray<lean_types::lean::setup::Plugin>,
+    print_stats: bool,
+    setup_q: LOption<lean_types::lean::setup::ModuleSetup>,
+    incr_save_file_name_q: LOption<FilePath>,
+    incr_load_file_name_q: LOption<FilePath>,
+    incr_header_save_file_name_q: LOption<FilePath>,
+    keep_c: bool,
+) -> Result<LOption<lean_types::lean::environment::LeanEnvironment>, IoError> {
     use slean_rt::containers::TreeMapExt;
     // spec 044 FR26: env-loader's lines about this session's import name its module
     crate::env::session_base::set_importer(crate::env::module_data::name_string(&main_module_name));
+    crate::env::module_data::leave_lakes_process_as(&main_module_name)?;
     // spec 017 FR48: the proof-term cache hands its entries to the module's `.slean` only when the
     // module's file is written.
     crate::elab::proof_cache::set_writes_module(olean_file_name_q.get().is_some());
+    // spec 017 FR54: a run that saves a snapshot keeps the memos of the packs it imports from,
+    // before it imports, so that the snapshot refers to the rows its objects were built from
+    // instead of copying them.
+    if incr_save_file_name_q.get().is_some() || incr_header_save_file_name_q.get().is_some() {
+        crate::env::pack_read::keep_memos(true);
+    }
     // spec 023 FR8: enable safe non-LSP batch InfoTree elision (off when saving incremental
     // snapshots).
     let _batch_info_guard = crate::elab::info_tree::batch::enter_batch(
@@ -889,7 +1060,10 @@ pub fn run_frontend(
     };
     let end_pos = PosRaw::mk(Nat::small(input.as_str().len()));
     let input_ctx = crate::parser::safe::extension::ext_entries3::mk_input_context(
-        input, file_name, true, end_pos,
+        input,
+        file_name.clone(),
+        true,
+        end_pos,
     );
     let bool_value = || {
         crate::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
@@ -935,7 +1109,7 @@ pub fn run_frontend(
     let ctx = lean_types::lean::language::basic::ProcessingContext::mk(input_ctx.clone());
     let setup = lean_obj::closure::Closure::from_fn_with(
         vec![
-            setup_q.into_obj(),
+            setup_q.clone().into_obj(),
             Obj::boxed(trust_level as usize),
             plugins.into_obj(),
             opts.clone().into_obj(),
@@ -952,20 +1126,7 @@ pub fn run_frontend(
     let loaded = incr_load_file_name_q
         .get()
         .and_then(|f| match run_frontend_unsafe_1(f.clone()) {
-            // spec 043 FR3: a snapshot one of whose commands read a file or spawned a process gives
-            // no command back: the file may have changed since (an `input_file` Lake rebuilt the
-            // module for).
-            Ok(incr) => match crate::reuse::batch::external_read() {
-                Some(why) => {
-                    slean_base::logln!(
-                        "incr",
-                        "slean incr: the snapshot was not used ({why}): no reuse"
-                    );
-                    crate::reuse::batch::forget_loaded();
-                    None
-                }
-                None => Some(incr),
-            },
+            Ok(incr) => Some(incr),
             Err(e) => {
                 slean_base::logln!(
                     "incr",
@@ -1049,16 +1210,9 @@ pub fn run_frontend(
         return Ok(LOption::none());
     };
     let mut env = cmd_state.env().clone();
-    let final_opts = ::lean_obj::retype::<_, lean_types::lean::elab::command::scope::Scope>(
-        slean_init::core_data::init::data::list::basic_aux::list_head_bang(
-            ::lean_obj::retype_ref(
-                crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
-            ),
-            ::lean_obj::retype_ref(cmd_state.scopes()),
-        ),
-    )
-    .opts()
-    .clone();
+    let final_opts = crate::elab::language::lean::main::scope_head(&cmd_state)
+        .opts()
+        .clone();
     // `for task in cmdState.codeQualityEntryTasks do`
     let tasks: LArray<Obj> = {
         let mut acc = LArray::<Obj>::new();
@@ -1100,9 +1254,16 @@ pub fn run_frontend(
         );
         // spec 043 FR4: the commands' recordings in the region, beside the snapshot.
         let root = crate::reuse::batch::wrap_root(to_save.into_obj(), recordings);
-        let compactor = run_frontend_unsafe_12(&env, incr_file, &root)?;
         let module_arts =
             regions_to_module_artifacts(crate::env::environment::header(&env).regions());
+        // spec 017 FR54: the objects built from the imports' packs are referred to by their rows,
+        // the packs named beside the snapshot with their content ids.
+        let packs = snapshot_pack_list(&env);
+        let compactor = {
+            let _packs = crate::env::pack_read::snapshot_packs(&packs);
+            run_frontend_unsafe_12(&env, incr_file, &root)?
+        };
+        write_snapshot_packs(incr_file, &packs)?;
         let json = crate::data::data::json_from_to::array_to_json(
             ::lean_obj::retype(
                 crate::lean_globals::lean::setup::INST_TO_JSON_MODULE_ARTIFACTS
@@ -1135,17 +1296,6 @@ pub fn run_frontend(
         ));
         let recordings = crate::reuse::batch::encode(&input_text, &snap);
         save_snap(incr_file, snap.clone(), recordings)?;
-        // spec 043 FR8: Lake's background save names the snapshot it wrote as the current one
-        // (`SLEAN_INTERNAL_INCR_PUBLISH=<pointer file>:<slot>`), now that it is whole.
-        if let Some(v) = std::env::var_os("SLEAN_INTERNAL_INCR_PUBLISH") {
-            let v = v.to_string_lossy();
-            if let Some((pointer, slot)) = v.rsplit_once(':') {
-                let tmp = format!("{pointer}.tmp.{}", std::process::id());
-                if std::fs::write(&tmp, slot).is_ok() {
-                    let _ = std::fs::rename(&tmp, pointer);
-                }
-            }
-        }
     }
     // save header-only snapshot (skips elaborated command bodies)
     if let Some(incr_file) = incr_header_save_file_name_q.get() {
@@ -1162,6 +1312,11 @@ pub fn run_frontend(
     if has_errors {
         return Ok(LOption::none());
     }
+    // spec 044 FR48: a run that starts over in a process of its own writes none of the module's files
+    if !slean_rt::session::writes_result() {
+        return Ok(LOption::none());
+    }
+    check_imports(&snap, &input_ctx, &setup_q)?;
     let ilean_json = if let Some(ilean_file_name) = ilean_file_name_q.get() {
         // spec 043 FR2: the info trees a run without the snapshot reports (`ilean_info_trees`);
         // those of the commands a cut-off spliced hold the loaded text's positions, which the
@@ -1170,7 +1325,7 @@ pub fn run_frontend(
         let (trees, later_trees) = if plain_minimal
             && (incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some())
         {
-            ilean_info_trees(&snap, shift.as_ref().map(|s| &s.0))
+            ilean_info_trees(&snap, shift.as_ref().map(|s| (&s.head, s.count)))
         } else {
             let all = crate::elab::language::basic::get_all(snaps.clone())
                 .iter()
@@ -1179,13 +1334,13 @@ pub fn run_frontend(
             (all, Vec::new())
         };
         let references = match &shift {
-            Some((_, old_text, dl, _, cut_line)) => find_module_refs_moved(
+            Some(s) => find_module_refs_moved(
                 input_ctx.file_map().clone(),
                 trees,
-                crate::data::data::position::of_string(LString::new(old_text)),
+                crate::data::data::position::of_string(LString::new(&s.old_text)),
                 later_trees,
-                *cut_line,
-                *dl,
+                s.cut_line,
+                s.dl,
             ),
             None => crate::server::server::references::find_module_refs(
                 input_ctx.file_map().clone(),
@@ -1198,7 +1353,7 @@ pub fn run_frontend(
             ::lean_obj::retype(references),
         );
         let decls = match &shift {
-            Some((_, _, dl, later_decls, _)) => shift_decls(refs.snd().clone(), later_decls, *dl),
+            Some(s) => shift_decls(refs.snd().clone(), &s.decls, s.dl),
             None => refs.snd().clone(),
         };
         let ilean = lean_types::lean::server::references::Ilean::mk(
@@ -1223,19 +1378,35 @@ pub fn run_frontend(
     };
     // spec 017 FR62: a module written as a `.slean` (not under `SLEAN_PACK=0`) keeps its
     // `.ilean` there, not in a file of its own.
-    let ilean_in_pack = ilean_json.is_some()
-        && olean_file_name_q.get().is_some_and(|f| {
-            f.to_string().as_str().ends_with(".slean") && !crate::env::module_data::olean_forced()
+    let slean_stem = olean_file_name_q
+        .get()
+        .filter(|f| crate::env::module_data::writes_slean(f))
+        .map(|f| {
+            std::path::Path::new(f.to_string().as_str())
+                .with_extension("")
+                .to_string_lossy()
+                .into_owned()
         });
-    if ilean_in_pack
-        && let Some((_, text)) = &ilean_json
-        && let Some(olean_file_name) = olean_file_name_q.get()
-    {
-        let stem = std::path::Path::new(olean_file_name.to_string().as_str())
-            .with_extension("")
-            .to_string_lossy()
-            .into_owned();
-        crate::env::native_slean::put_ilean(&stem, text.as_str().as_bytes().to_vec());
+    let ilean_in_pack = ilean_json.is_some() && slean_stem.is_some();
+    // spec 017 FR69: and its C. One that cannot be emitted fails the run where `lean -c` emits it,
+    // once the module's file is written.
+    let mut c_error = None;
+    if let Some(stem) = &slean_stem {
+        use crate::env::native_slean::{ModuleText, put_text};
+        if let Some((_, text)) = &ilean_json {
+            put_text(stem, ModuleText::Ilean, text.as_str().as_bytes().to_vec());
+        }
+        if keep_c {
+            match crate::meta_match::shell::c_of(
+                env.clone(),
+                main_module_name.clone(),
+                file_name.clone(),
+                &opts,
+            ) {
+                Ok(text) => put_text(stem, ModuleText::C, text.as_str().as_bytes().to_vec()),
+                Err(e) => c_error = Some(e),
+            }
+        }
     }
     if let Some(olean_file_name) = olean_file_name_q.get() {
         // spec 043 FR2: a run with a snapshot collects its lints as a run with minimal
@@ -1339,7 +1510,10 @@ pub fn run_frontend(
     }
     // no point in freeing the snapshot graph and all referenced data this close to process exit
     lean_types::externs::init::system::io::forget(snaps);
-    Ok(LOption::some(env))
+    match c_error {
+        Some(e) => Err(e),
+        None => Ok(LOption::some(env)),
+    }
 }
 
 mod code_quality {
@@ -1486,51 +1660,12 @@ pub fn frontend_get_input_context(m: &mut FrontendM<'_>) -> Result<InputContext,
 #[lean_obj::lean_export("Lean.Elab.Frontend.processCommand", boxed)]
 pub fn frontend_process_command(m: &mut FrontendM<'_>) -> Result<bool, IoError> {
     use lean_types::lean::elab::command::StateApi as _;
-    use lean_types::lean::elab::command::scope::ScopeApi as _;
-    use lean_types::lean::parser::types::ParserModuleContextApi as _;
     frontend_update_cmd_pos(m)?;
     let cmd_state = frontend_get_command_state(m)?;
     let ictx = frontend_get_input_context(m)?;
     let pstate = frontend_get_parser_state(m)?;
-    let scope = ::lean_obj::retype::<_, lean_types::lean::elab::command::scope::Scope>(
-        slean_init::core_data::init::data::list::basic_aux::list_head_bang(
-            ::lean_obj::retype_ref(
-                crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
-            ),
-            ::lean_obj::retype_ref(cmd_state.scopes()),
-        ),
-    );
-    let pmctx = lean_types::lean::parser::types::ParserModuleContext::mk(
-        cmd_state.env().clone(),
-        scope.opts().clone(),
-        scope.curr_namespace().clone(),
-        scope.open_decls().clone(),
-    );
-    let parse = lean_obj::closure::Closure::from_fn_with(
-        vec![
-            ictx.into_obj(),
-            pmctx.into_obj(),
-            pstate.into_obj(),
-            cmd_state.messages().clone().into_obj(),
-        ],
-        1,
-        |caps, _| {
-            crate::parser::safe::entries2::parse_command(
-                Value::from_obj(caps[0].clone()),
-                Value::from_obj(caps[1].clone()),
-                Value::from_obj(caps[2].clone()),
-                Value::from_obj(caps[3].clone()),
-            )
-            .into_obj()
-        },
-    );
-    let r: Prod<Syntax, Prod<ModuleParserState, MessageLog>> =
-        lean_types::externs::lean::util::profile::profileit(
-            &LString::new("parsing"),
-            scope.opts(),
-            parse.into_obj(),
-            Name::anonymous(),
-        );
+    let log = cmd_state.messages().clone();
+    let r = crate::parser::ahead::parse(&ictx, &pstate, &cmd_state, log);
     let (cmd, ps, messages) = (
         r.fst().clone(),
         r.snd().fst().clone(),

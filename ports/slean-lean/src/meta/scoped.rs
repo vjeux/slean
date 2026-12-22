@@ -87,52 +87,6 @@ pub fn with_new_binder_infos_imp<R>(
     m.with_lctx(lctx, k)
 }
 
-/// `withInstImplicitAsImplicit xs k`.
-pub fn with_inst_implicit_as_implicit<R>(
-    m: &mut MetaM<'_>,
-    xs: &[Expr],
-    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
-) -> MetaResult<R> {
-    use crate::meta::basic::LocalDeclExt as _;
-    let mut bs = Vec::new();
-    for x in xs {
-        let id = crate::data::vocab::expr::fvar_id_bang(x);
-        let decl = crate::meta::imports::fvar_id_get_decl(m, id.clone())?;
-        if decl.binder_info() == BinderInfo::InstImplicit {
-            bs.push((id, BinderInfo::Implicit));
-        }
-    }
-    with_new_binder_infos_imp(m, &bs, k)
-}
-
-/// `withPrimedNamesImp xs k`: the user names of `xs`' declarations get a `'`.
-pub fn with_primed_names_imp<R>(
-    m: &mut MetaM<'_>,
-    xs: LArray<Expr>,
-    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
-) -> MetaResult<R> {
-    use crate::meta::basic::LocalDeclExt as _;
-    use lean_types::lean::local_context::LocalDecl;
-    let xs = lean_obj::Shared::new(xs);
-    let f = Closure::from_fn(1, move |mut args| {
-        let decl = LocalDecl::from_obj(args.remove(0));
-        let fv = Expr::fvar(decl.fvar_id().clone());
-        if xs.get().iter().any(|x| *x == fv) {
-            let user_name = crate::data::vocab::local_context::user_name(&decl);
-            let n = slean_init::core_data::init::meta::defs::name_append_after(
-                user_name,
-                lean_obj::LString::new("'"),
-            );
-            crate::data::vocab::local_context::set_user_name(decl, n).into_obj()
-        } else {
-            decl.into_obj()
-        }
-    });
-    let lctx =
-        crate::data::vocab::local_context::modify_local_decls_entry(m.lctx().clone(), f.into_obj());
-    m.with_lctx(lctx, k)
-}
-
 /// `withMCtxImp mctx x`: `x` under `mctx`, the metavariable context restored after (`finally`).
 pub fn with_mctx_imp<R>(
     m: &mut MetaM<'_>,
@@ -173,7 +127,6 @@ pub mod exports {
     /// `forallTelescopeImp type k cleanupAnnotations whnfType` (private, Basic.lean:1763):
     /// `forallTelescopeReducingAuxAux (reducing := false) (maxFVars? := none) type k
     /// cleanupAnnotations whnfType`.
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeImp", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn forall_telescope_imp(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -186,7 +139,6 @@ pub mod exports {
     }
     /// `forallBoundedTelescopeImp type maxFVars? k cleanupAnnotations whnfType` (private,
     /// Basic.lean:1807): `forallTelescopeReducingAux type maxFVars? k cleanupAnnotations whnfType`.
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.forallBoundedTelescopeImp", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn forall_bounded_telescope_imp(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -206,7 +158,6 @@ pub mod exports {
     }
     /// `fullApproxDefEqImp x` (private, Basic.lean:2306): `x` with `foApprox`, `ctxApprox`,
     /// `quasiPatternApprox` and `constApprox` set.
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.fullApproxDefEqImp", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn full_approx_def_eq_imp(m: &mut MetaM<'_>, x: Obj) -> MetaResult<Obj> {
         use lean_types::lean::meta::basic::ConfigApi as _;
         let c = Closure::from_obj(x);
@@ -236,7 +187,6 @@ pub mod exports {
     /// `withAuxDeclImp shortDeclName type declName k`: an auxiliary declaration for `declName`
     /// in a fresh local context entry, then `withNewFVar` (a local instance when `type` is a
     /// class).
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.withAuxDeclImp", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_aux_decl_imp(
         m: &mut MetaM<'_>,
         short_decl_name: lean_types::init::prelude::Name,
@@ -276,21 +226,6 @@ pub mod exports {
             .map(|p| (p.fst().clone(), p.snd().get()))
             .collect();
         super::with_new_binder_infos_imp(m, &bs, |m| call(m, &c, vec![]))
-    }
-    #[lean_obj::lean_export("Lean.Meta.withInstImplicitAsImplicit", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
-    pub fn with_inst_implicit_as_implicit(
-        m: &mut MetaM<'_>,
-        xs: &LArray<Expr>,
-        k: Obj,
-    ) -> MetaResult<Obj> {
-        let c = Closure::from_obj(k);
-        let xs: Vec<Expr> = xs.iter().cloned().collect();
-        super::with_inst_implicit_as_implicit(m, &xs, |m| call(m, &c, vec![]))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.withPrimedNamesImp", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
-    pub fn with_primed_names_imp(m: &mut MetaM<'_>, xs: LArray<Expr>, k: Obj) -> MetaResult<Obj> {
-        let c = Closure::from_obj(k);
-        super::with_primed_names_imp(m, xs, |m| call(m, &c, vec![]))
     }
     #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.withMCtxImp", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn with_mctx_imp(
@@ -442,16 +377,6 @@ pub mod exports {
         m.with_let_decl(n, ty, val, nondep, kind as u8, |m, x| {
             call(m, &c, vec![x.into_obj()])
         })
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.withNewFVar", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn with_new_fvar(
-        m: &mut MetaM<'_>,
-        fvar: Expr,
-        fvar_type: Expr,
-        k: Obj,
-    ) -> MetaResult<Obj> {
-        let c = Closure::from_obj(k);
-        super::with_new_fvar(m, fvar, fvar_type, |m, x| call(m, &c, vec![x.into_obj()]))
     }
     #[lean_obj::lean_export("Lean.Meta.instantiateMVarsIfMVarApp", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn instantiate_mvars_if_mvar_app(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {

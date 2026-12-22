@@ -23,6 +23,17 @@ pub enum Atom<'a> {
     Big(&'a [u64]),
 }
 
+impl Atom<'_> {
+    /// The same number, by its limbs only where it takes more than one.
+    pub(super) fn normal(self) -> Self {
+        match self {
+            Atom::Big([]) => Atom::Small(0),
+            Atom::Big(&[a]) => Atom::Small(a),
+            a => a,
+        }
+    }
+}
+
 impl DimacsWriter {
     pub fn new() -> DimacsWriter {
         DimacsWriter::default()
@@ -102,7 +113,7 @@ fn limbs_lt(a: &[u64], b: &[u64]) -> bool {
     a.len() < b.len() || (a.len() == b.len() && a.iter().rev().lt(b.iter().rev()))
 }
 
-/// Appends the number with little-endian limbs `limbs`, plus one, in decimal.
+/// Appends the number with little-endian limbs `limbs`, plus one, in decimal ([`super::limbs`] reads it).
 fn push_succ_limbs(s: &mut Vec<u8>, limbs: &[u64]) {
     let mut n = limbs.to_vec();
     let mut carry = true;

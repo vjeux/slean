@@ -3,7 +3,7 @@
 //! is safe Rust over `crate::frame` (`#[abi(frame)]`, spec 003 FR19).
 
 use super::sys;
-use super::{UV_E2BIG, UV_ENOENT};
+use super::{UV_E2BIG, UV_EINVAL, UV_ENOENT};
 use crate::abi;
 use crate::frame::{Borrowed, Owned};
 
@@ -33,14 +33,26 @@ fn ok_unit(r: Result<(), i32>) -> Owned {
 /// `Std.Internal.UV.System.getProcessTitle : IO String`
 #[abi(frame)]
 pub fn lean_uv_get_process_title() -> Owned {
-    ok_string(sys::get_process_title())
+    crate::observe::outside();
+    ok_string(has_title().and_then(|()| sys::get_process_title()))
+}
+
+/// spec 044 FR8: whether this process's title is the caller's: a session that stands for a process of its own has
+/// libuv's error for one that never told it its arguments, as stock Lean's `lean`, whatever program runs the
+/// session. (On Windows a title is the console's.)
+fn has_title() -> Result<(), i32> {
+    if cfg!(unix) && crate::session::has_own_process() {
+        return Err(UV_ENOBUFS);
+    }
+    Ok(())
 }
 
 /// `Std.Internal.UV.System.setProcessTitle : @& String → IO Unit`
 #[abi(frame)]
 pub fn lean_uv_set_process_title(title: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     match title.c_str() {
-        Some(t) => ok_unit(sys::set_process_title(t)),
+        Some(t) => ok_unit(has_title().and_then(|()| sys::set_process_title(t))),
         None => Owned::io_embedded_nul(title),
     }
 }
@@ -48,6 +60,7 @@ pub fn lean_uv_set_process_title(title: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.System.uptime : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_uptime() -> Owned {
+    crate::observe::outside();
     match sys::uptime() {
         Ok(u) => ok_u64(u as u64),
         Err(e) => Owned::io_uv_error(e, None),
@@ -57,18 +70,21 @@ pub fn lean_uv_uptime() -> Owned {
 /// `Std.Internal.UV.System.osGetPid : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_os_getpid() -> Owned {
+    crate::observe::outside();
     ok_u64(u64::from(std::process::id()))
 }
 
 /// `Std.Internal.UV.System.osGetPpid : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_os_getppid() -> Owned {
+    crate::observe::outside();
     ok_u64(sys::getppid())
 }
 
 /// `Std.Internal.UV.System.cpuInfo : IO (Array CPUInfo)`
 #[abi(frame)]
 pub fn lean_uv_cpu_info() -> Owned {
+    crate::observe::outside();
     let infos = match sys::cpu_info() {
         Ok(i) => i,
         Err(e) => return Owned::io_uv_error(e, None),
@@ -97,6 +113,7 @@ pub fn lean_uv_cpu_info() -> Owned {
 /// audit row 104).
 #[abi(frame)]
 pub fn lean_uv_cwd() -> Owned {
+    crate::observe::outside();
     match sys::cwd() {
         Ok(s) if s.len() >= 4096 => Owned::io_uv_error(UV_ENOBUFS, None),
         res => ok_string(res),
@@ -106,6 +123,7 @@ pub fn lean_uv_cwd() -> Owned {
 /// `Std.Internal.UV.System.chdir : @& String → IO Unit`
 #[abi(frame)]
 pub fn lean_uv_chdir(path: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     let Some(p) = path.c_str() else {
         return Owned::io_embedded_nul(path);
     };
@@ -119,6 +137,7 @@ pub fn lean_uv_chdir(path: Borrowed<'_>) -> Owned {
 /// audit row 104).
 #[abi(frame)]
 pub fn lean_uv_os_homedir() -> Owned {
+    crate::observe::outside();
     match sys::homedir() {
         Ok(s) if s.len() >= 4096 => Owned::io_uv_error(UV_ENOBUFS, None),
         res => ok_string(res),
@@ -129,6 +148,7 @@ pub fn lean_uv_os_homedir() -> Owned {
 /// audit row 104).
 #[abi(frame)]
 pub fn lean_uv_os_tmpdir() -> Owned {
+    crate::observe::outside();
     let s = sys::tmpdir();
     if s.len() >= 4096 {
         Owned::io_uv_error(UV_ENOBUFS, None)
@@ -140,6 +160,7 @@ pub fn lean_uv_os_tmpdir() -> Owned {
 /// `Std.Internal.UV.System.osGetPasswd : IO PasswdInfo`
 #[abi(frame)]
 pub fn lean_uv_os_get_passwd() -> Owned {
+    crate::observe::outside();
     let p = match sys::get_passwd() {
         Ok(p) => p,
         Err(e) => return Owned::io_uv_error(e, None),
@@ -186,12 +207,14 @@ fn get_group(gid: sys::Gid) -> Owned {
 /// `Std.Internal.UV.System.osGetGroup : UInt64 → IO (Option GroupInfo)`
 #[abi(frame)]
 pub fn lean_uv_os_get_group(gid: u64) -> Owned {
+    crate::observe::outside();
     get_group(gid as sys::Gid)
 }
 
 /// `Std.Internal.UV.System.osEnviron : IO (Array (String × String))`
 #[abi(frame)]
 pub fn lean_uv_os_environ() -> Owned {
+    crate::observe::outside();
     let pairs = session_environ(sys::environ_items())
         .into_iter()
         .map(|(k, v)| Owned::ctor(0, vec![Owned::string(&k), Owned::string(&v)], &[]))
@@ -215,17 +238,10 @@ fn session_environ(mut items: Vec<(Vec<u8>, Vec<u8>)>) -> Vec<(Vec<u8>, Vec<u8>)
 /// `Std.Internal.UV.System.osGetenv : @& String → IO (Option String)`
 #[abi(frame)]
 pub fn lean_uv_os_getenv(name: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     let Some(n) = name.c_str() else {
         return Owned::io_ok(Owned::none());
     };
-    if let Ok(s) = n.to_str()
-        && let Some(ov) = crate::session::env_var(s)
-    {
-        return match ov {
-            Some(v) => Owned::io_ok(Owned::some(Owned::string(v.as_bytes()))),
-            None => Owned::io_ok(Owned::none()),
-        };
-    }
     match sys::getenv(n) {
         Ok(v) => Owned::io_ok(Owned::some(Owned::string(&v))),
         Err(e) if e == UV_ENOENT => Owned::io_ok(Owned::none()),
@@ -236,6 +252,7 @@ pub fn lean_uv_os_getenv(name: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.System.osSetenv : @& String → @& String → IO Unit`
 #[abi(frame)]
 pub fn lean_uv_os_setenv(name: Borrowed<'_>, value: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     let Some(n) = name.c_str() else {
         return Owned::io_embedded_nul(name);
     };
@@ -253,6 +270,7 @@ pub fn lean_uv_os_setenv(name: Borrowed<'_>, value: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.System.osUnsetenv : @& String → IO Unit`
 #[abi(frame)]
 pub fn lean_uv_os_unsetenv(name: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     match name.c_str() {
         Some(n) => {
             if let Ok(ns) = n.to_str()
@@ -269,13 +287,15 @@ pub fn lean_uv_os_unsetenv(name: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.System.osGetHostname : IO String`
 #[abi(frame)]
 pub fn lean_uv_os_gethostname() -> Owned {
+    crate::observe::outside();
     ok_string(sys::gethostname())
 }
 
 /// `Std.Internal.UV.System.osGetPriority : UInt64 → IO Int64`
 #[abi(frame)]
 pub fn lean_uv_os_getpriority(pid: u64) -> Owned {
-    match sys::getpriority(pid as i32) {
+    crate::observe::outside();
+    match priority_of(pid) {
         Ok(p) => ok_u64(p as i64 as u64),
         Err(e) => Owned::io_uv_error(e, None),
     }
@@ -285,12 +305,58 @@ pub fn lean_uv_os_getpriority(pid: u64) -> Owned {
 /// to `c_int`; audit row 105).
 #[abi(frame)]
 pub fn lean_uv_os_setpriority(pid: u64, priority: i64) -> Owned {
-    ok_unit(sys::setpriority(pid as i32, priority as i32))
+    crate::observe::outside();
+    if let Some(e) = crate::io::refused() {
+        return e;
+    }
+    ok_unit(set_priority_of(pid, priority as i32))
+}
+
+/// What `pid` names of this process, if anything: the process, by its id, and with 0 the calling thread on
+/// Linux (where a priority is a thread's, and the process's its main thread's), elsewhere the process too.
+fn of_this_process(pid: u64) -> Option<u64> {
+    let process = u64::from(std::process::id());
+    match pid {
+        0 if cfg!(target_os = "linux") => Some(crate::io::thread_id()),
+        0 => Some(process),
+        _ => (pid == process).then_some(process),
+    }
+}
+
+/// The priority of the process `pid`: the one the bound session gave it (spec 044 FR8), when it is its own.
+fn priority_of(pid: u64) -> Result<i32, i32> {
+    match of_this_process(pid).and_then(crate::session::priority) {
+        Some(p) => Ok(p),
+        None => sys::getpriority(pid as i32),
+    }
+}
+
+/// Gives the process `pid` the priority `priority`.
+fn set_priority_of(pid: u64, priority: i32) -> Result<(), i32> {
+    let own = of_this_process(pid).filter(|_| crate::session::has_own_process());
+    let Some(id) = own else {
+        crate::runs::effect();
+        return sys::setpriority(pid as i32, priority);
+    };
+    // spec 044 FR8: the session's process is this one, whose other sessions keep theirs: the system is asked
+    // on a thread that ends here (a thread's priority is its own on Linux), and the session keeps the answer
+    let own = crate::session::priority(id);
+    std::thread::spawn(move || {
+        if let Some(p) = own {
+            sys::setpriority(0, p)?;
+        }
+        sys::setpriority(0, priority)
+    })
+    .join()
+    .unwrap_or(Err(UV_EINVAL))?;
+    crate::session::set_priority(id, priority);
+    Ok(())
 }
 
 /// `Std.Internal.UV.System.osUname : IO UnameInfo`
 #[abi(frame)]
 pub fn lean_uv_os_uname() -> Owned {
+    crate::observe::outside();
     let u = match sys::uname() {
         Ok(u) => u,
         Err(e) => return Owned::io_uv_error(e, None),
@@ -305,6 +371,7 @@ pub fn lean_uv_os_uname() -> Owned {
 /// `Std.Internal.UV.System.hrtime : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_hrtime() -> Owned {
+    crate::observe::outside();
     ok_u64(sys::hrtime())
 }
 
@@ -312,6 +379,7 @@ pub fn lean_uv_hrtime() -> Owned {
 /// bytes are produced right away (libuv produces them on its thread pool).
 #[abi(frame)]
 pub fn lean_uv_random(size: u64) -> Owned {
+    crate::observe::outside();
     // libuv rejects larger requests with `UV_E2BIG`
     if size > 0x7FFF_FFFF {
         return Owned::io_uv_error(UV_E2BIG, None);
@@ -329,6 +397,7 @@ pub fn lean_uv_random(size: u64) -> Owned {
 /// `Std.Internal.UV.System.getrusage : IO RUsage`
 #[abi(frame)]
 pub fn lean_uv_getrusage() -> Owned {
+    crate::observe::outside();
     let fields = match sys::getrusage() {
         Ok(u) => u,
         Err(e) => return Owned::io_uv_error(e, None),
@@ -341,36 +410,96 @@ pub fn lean_uv_getrusage() -> Owned {
 /// `Std.Internal.UV.System.exePath : IO String`
 #[abi(frame)]
 pub fn lean_uv_exepath() -> Owned {
-    ok_string(sys::exepath())
+    let seen = crate::observe::outside();
+    let path = sys::exepath();
+    if let Ok(path) = &path {
+        seen.is(|| slean_base::observe::Event::AppPath { path: Some(path) });
+    }
+    ok_string(path)
 }
 
 /// `Std.Internal.UV.System.freeMemory : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_get_free_memory() -> Owned {
+    crate::observe::outside();
     ok_u64(sys::get_free_memory())
 }
 
 /// `Std.Internal.UV.System.totalMemory : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_get_total_memory() -> Owned {
+    crate::observe::outside();
     ok_u64(sys::get_total_memory())
 }
 
 /// `Std.Internal.UV.System.constrainedMemory : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_get_constrained_memory() -> Owned {
+    crate::observe::outside();
     ok_u64(sys::get_constrained_memory())
 }
 
 /// `Std.Internal.UV.System.availableMemory : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_get_available_memory() -> Owned {
+    crate::observe::outside();
     ok_u64(sys::get_available_memory())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 044 FR8: a session's process has no title, as stock Lean's `lean`, and a priority of its own: one that a
+    /// module gave itself was the next modules' too.
+    #[cfg(unix)]
+    #[test]
+    fn a_session_has_no_title_and_a_priority_of_its_own() {
+        let pid = u64::from(std::process::id());
+        let before = priority_of(0).unwrap();
+        let run = |f: &dyn Fn()| crate::session::Session::new().run(f).unwrap();
+        run(&|| {
+            assert_eq!(has_title(), Err(UV_ENOBUFS));
+            assert_eq!(priority_of(pid), Ok(before));
+            assert_eq!(set_priority_of(pid, before + 3), Ok(()));
+            assert_eq!(priority_of(pid), Ok(before + 3));
+            // out of range: refused, and nothing changes
+            assert_eq!(set_priority_of(pid, 40), Err(UV_EINVAL));
+            assert_eq!(priority_of(pid), Ok(before + 3));
+            // 0: the calling thread on Linux, which is not the process's main one here
+            #[cfg(target_os = "linux")]
+            {
+                assert_eq!(priority_of(0), Ok(before));
+                assert_eq!(set_priority_of(0, before + 5), Ok(()));
+                assert_eq!(priority_of(0), Ok(before + 5));
+                assert_eq!(priority_of(pid), Ok(before + 3));
+            }
+        });
+        run(&|| assert_eq!(priority_of(pid), Ok(before)));
+        assert_eq!((priority_of(0), priority_of(pid)), (Ok(before), Ok(before)));
+        assert_eq!(has_title(), Ok(()));
+    }
+
+    /// spec 044 FR8: `osHomedir` and `osTmpdir` read the bound session's environment, what it unset
+    /// included, as `osGetenv` does (they once read the process's).
+    #[test]
+    fn a_session_s_directories_are_those_it_set() {
+        let s = crate::session::Session::new();
+        s.set_env([("TMPDIR".to_string(), "/of the session/".to_string())]);
+        s.set_env([("TMP".to_string(), "/tmp of the session".to_string())]);
+        #[cfg(unix)]
+        {
+            s.set_env([("HOME".to_string(), "/home of the session".to_string())]);
+            let ask = || (sys::homedir().unwrap(), sys::tmpdir());
+            let (home, tmp) = s.run(ask).unwrap();
+            assert_eq!(home, b"/home of the session");
+            assert_eq!(tmp, b"/of the session");
+            s.unset_env("TMPDIR");
+            assert_eq!(s.run(ask).unwrap().1, b"/tmp of the session");
+        }
+        let get = |k: &core::ffi::CStr| s.run(|| sys::getenv(k)).unwrap();
+        assert_eq!(get(c"TMP"), Ok(b"/tmp of the session".to_vec()));
+    }
 
     /// spec 044 FR8: `osEnviron` lists the bound session's environment: its overrides set in
     /// place of the process's values, its unset variables left out; the process's without a

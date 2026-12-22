@@ -33,11 +33,11 @@ use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::sync::OnceLock;
 use slean_meta_arena::grind::NodeId;
 use slean_meta_arena::grind::egraph::{CongrArg, CongrKind, EGraphCore, ENodeData, node_flag};
 use smallvec::SmallVec;
 use std::hash::{Hash, Hasher};
-use std::sync::OnceLock;
 
 /// `HeadIndex` wrapper hashed with Lean's `HeadIndex.hash` and compared with `HeadIndex.beq`.
 #[derive(Clone)]
@@ -878,17 +878,6 @@ pub(crate) fn goal_exprs_vec(goal: &Goal) -> Option<Vec<Expr>> {
 #[inline]
 pub(crate) fn goal_contains_expr(goal: &Goal, e: &Expr) -> Option<bool> {
     with_egraph_ref(goal, |eg| eg.core.find(e.as_obj().addr()).is_some())
-}
-
-/// Cold-path helper: returns all `Expr`s currently in `congr_table`.
-pub(crate) fn goal_congr_table_exprs(g: &mut GoalM<'_>) -> Option<Vec<Expr>> {
-    with_goal_egraph_ref(g, |eg| {
-        let mut ids = Vec::new();
-        eg.core.congr_table_entries(&mut ids);
-        ids.into_iter()
-            .map(|id| eg.exprs[id.0 as usize].clone())
-            .collect()
-    })
 }
 
 /// Cold-path helper: returns `ParentSet` for `e` on a borrowed `Goal`.

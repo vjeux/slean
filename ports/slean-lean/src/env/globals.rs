@@ -19,10 +19,8 @@ lean_obj::import! {
         "l_Lean_instMonadLiftImportMAttrM___lam__0___boxed" / 5;
     pap fn to_string_attribute_kind_pap() -> Closure =
         "l_Lean_instToStringAttributeKind___lam__0___boxed" / 1;
-    pap fn lift_io_core_pap() -> Closure = "l_Lean_Core_liftIOCore___boxed" / 5;
     pap fn with_options_core_m_pap(value_bool: Obj, value_nat: Obj) -> Closure =
         "l_Lean_Core_instMonadWithOptionsCoreM___lam__0___boxed" / 8;
-    pap fn try_catch_runtime_ex_pap() -> Closure = "l_Lean_Core_tryCatchRuntimeEx___boxed" / 6;
 }
 
 /// `instance : MonadLift ImportM AttrM where monadLift x := do liftM (m := IO) (x { env := ← getEnv,
@@ -49,12 +47,6 @@ pub fn attribute_kind_to_string(k: u8) -> LString {
     })
 }
 
-/// `instance : MonadLift IO CoreM where monadLift := liftIOCore` (src/Lean/CoreM.lean).
-#[lean_obj::lean_export("Lean.Core.instMonadLiftIOCoreM", module = "Lean.CoreM")]
-pub fn core_inst_monad_lift_io_core_m() -> Obj {
-    lift_io_core_pap().into_obj()
-}
-
 /// `instance : MonadWithOptions CoreM where withOptions f x := …` (src/Lean/CoreM.lean).
 #[lean_obj::lean_export("Lean.Core.instMonadWithOptionsCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_with_options_core_m() -> Obj {
@@ -66,26 +58,12 @@ pub fn core_inst_monad_with_options_core_m() -> Obj {
     .into_obj()
 }
 
-/// `instance : MonadRuntimeException CoreM where tryCatchRuntimeEx := Core.tryCatchRuntimeEx`
-/// (src/Lean/CoreM.lean).
-#[lean_obj::lean_export("Lean.instMonadRuntimeExceptionCoreM", module = "Lean.CoreM")]
-pub fn inst_monad_runtime_exception_core_m() -> Obj {
-    try_catch_runtime_ex_pap().into_obj()
-}
-
 // ----- Written-out values (src/Lean/Environment.lean, src/Lean/EnvExtension.lean) -----
 
 /// `opaque EnvExtensionEntrySpec : NonemptyType.{0}`: a type, erased.
 #[lean_obj::lean_export("Lean.EnvExtensionEntrySpec", module = "Lean.Environment")]
 pub fn env_extension_entry_spec() -> Obj {
     Obj::boxed(0)
-}
-
-/// `opaque EnvExtensionStateSpec : (α : Type) × Inhabited α := ⟨Unit, ⟨()⟩⟩`: the type erased,
-/// `Inhabited Unit` its default `()`.
-#[lean_obj::lean_export("Lean.EnvExtensionStateSpec", module = "Lean.Environment")]
-pub fn env_extension_state_spec() -> Obj {
-    G_ENV_EXTENSION_STATE_SPEC.get().clone()
 }
 
 static G_ENV_EXTENSION_STATE_SPEC: lean_obj::LeanLazy<Obj> =

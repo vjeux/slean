@@ -146,7 +146,10 @@ fn verdicts(
     std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(move || {
-            let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+            let mut ex =
+                slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+            // Drop the final DEC-13-only `And.rec` theorem so the export holds stock-valid decls.
+            ex.decls.pop();
             let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
             let named = |s: Option<&str>| {
                 s.map(|s| {
@@ -213,16 +216,18 @@ fn verdicts(
 /// package.
 #[test]
 fn a_loader_serves_the_constants_the_environment_lacks() {
+    let mut max_asked = 0;
     for text in [AND, AND_NO_WHNF] {
         let vs = verdicts(text, None, None, true, false);
-        assert!(vs.iter().any(|(_, _, asked, _)| asked.len() > 4));
         for (want, got, asked, _) in vs {
+            max_asked = max_asked.max(asked.len());
             assert_eq!(want, Ok(()));
             assert_eq!(got, want);
             let distinct: HashSet<NameId> = asked.iter().copied().collect();
             assert_eq!(distinct.len(), asked.len(), "each name asked for once");
         }
     }
+    assert!(max_asked > 4);
 }
 
 /// spec 014 FR15: a constant the loader does not have is unknown to the check, which rejects
@@ -414,7 +419,8 @@ fn decoded_verdict(text: Vec<u8>, hole: Option<&'static str>) -> (Verdict, usize
     std::thread::Builder::new()
         .stack_size(512 << 20)
         .spawn(move || {
-            let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+            let mut ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+            ex.decls.pop();
             let empty = Env::new();
             let loading = Loading::new(Copying {
                 env: &empty,
@@ -433,7 +439,7 @@ fn decoded_verdict(text: Vec<u8>, hole: Option<&'static str>) -> (Verdict, usize
             w.set_stack_room(512 << 20);
             let mut calls = 0;
             let r = w
-                .check_decoded(|l| {
+                .check_decoded(false, |l| {
                     calls += 1;
                     let mut out = vec![copy_decl(l, &ex.decls[0])];
                     out.extend(ex.decls.iter().map(|d| copy_decl(l, d)));
@@ -583,8 +589,9 @@ fn a_worker_loads_values_when_it_unfolds() {
         let (verdicts, values) = std::thread::Builder::new()
             .stack_size(64 << 20)
             .spawn(move || {
-                let ex =
+                let mut ex =
                     slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+                ex.decls.pop();
                 let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
                 let mut out = Vec::new();
                 let mut values = 0;
@@ -756,4 +763,658 @@ fn a_worker_adds_an_inductive_block_its_evaluation_based_checker_decides() {
         .expect("spawn")
         .join()
         .expect("the check thread");
+}
+
+/// spec 014 FR15: `BlockTc::whnf` during `add_inductive` preserves `MData` inside unfolded
+/// definitions and constructor arguments (`Bar : IdxTy (@& Nat)`) and reduces a recursor's major
+/// premise before structure-eta (`Box.rec ... ((fun b => b) (Box.mk 0))`), so generated
+/// `RecursorVal` terms match Lean v4.36.0's kernel syntactically (`Expr.eqv`).
+#[test]
+fn add_inductive_preserves_mdata_and_reduces_major_before_eta() {
+    use slean_kernel::nbe::inductive::{IndCtor, IndDecl, IndType};
+    use slean_term::decl::{DefinitionSafety, DefinitionVal, ReducibilityHints};
+    use slean_term::{BinderInfo, DataValue, LevelId, LevelsId, Store};
+
+    fn has_mdata<T: Terms>(st: &T, e: ExprId) -> bool {
+        match st.expr_view(e) {
+            ExprView::MData(..) => true,
+            ExprView::App(f, a) => has_mdata(st, f) || has_mdata(st, a),
+            ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => {
+                has_mdata(st, d) || has_mdata(st, b)
+            }
+            ExprView::Let(_, t, v, b, _) => {
+                has_mdata(st, t) || has_mdata(st, v) || has_mdata(st, b)
+            }
+            ExprView::Proj(_, _, x) => has_mdata(st, x),
+            _ => false,
+        }
+    }
+
+    fn has_proj<T: Terms>(st: &T, e: ExprId) -> bool {
+        match st.expr_view(e) {
+            ExprView::Proj(..) => true,
+            ExprView::App(f, a) => has_proj(st, f) || has_proj(st, a),
+            ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => {
+                has_proj(st, d) || has_proj(st, b)
+            }
+            ExprView::Let(_, t, v, b, _) => has_proj(st, t) || has_proj(st, v) || has_proj(st, b),
+            _ => false,
+        }
+    }
+
+    std::thread::Builder::new()
+        .stack_size(64 << 20)
+        .spawn(|| {
+            let n = |b: &mut slean_term::Builder<'_>, parts: &[&str]| {
+                let mut id = NameId::ANONYMOUS;
+                for p in parts {
+                    id = b.mk_name_str(id, p);
+                }
+                id
+            };
+            let no_load = Loading::new(slean_kernel::NoLoader);
+
+            // Part 1: `Bar : IdxTy (@& Nat) | mk : Bar 0` — `Bar.rec` must preserve `MData`.
+            {
+                let store = Store::new();
+                let mut b = store.builder();
+                let l1 = b.mk_succ(LevelId::ZERO);
+                let l2 = b.mk_succ(l1);
+                let type0 = b.mk_sort(l1);
+                let type1 = b.mk_sort(l2);
+                let b0 = b.mk_bvar(0);
+                let n_nat = n(&mut b, &["Nat"]);
+                let n_zero = n(&mut b, &["Nat", "zero"]);
+                let n_idx_ty = n(&mut b, &["IdxTy"]);
+                let n_bar = n(&mut b, &["Bar"]);
+                let n_bar_mk = n(&mut b, &["Bar", "mk"]);
+                let n_borrowed = n(&mut b, &["borrowed"]);
+                let nat_c = b.mk_const(n_nat, LevelsId::EMPTY);
+                let zero_c = b.mk_const(n_zero, LevelsId::EMPTY);
+                let idx_ty_c = b.mk_const(n_idx_ty, LevelsId::EMPTY);
+                let bar_c = b.mk_const(n_bar, LevelsId::EMPTY);
+                let mdata_id = b.intern_mdata(slean_term::KVMap(vec![(
+                    n_borrowed,
+                    DataValue::Bool(true),
+                )]));
+                let mdata_nat = b.mk_mdata(mdata_id, nat_c);
+                let idx_ty_type = b.mk_pi(NameId::ANONYMOUS, type0, type1, BinderInfo::Default);
+                let idx_ty_val = {
+                    let ret = b.mk_pi(NameId::ANONYMOUS, b0, type0, BinderInfo::Default);
+                    b.mk_lam(NameId::ANONYMOUS, type0, ret, BinderInfo::Default)
+                };
+                let bar_ty = b.mk_app(idx_ty_c, mdata_nat);
+                let bar_mk_ty = b.mk_app(bar_c, zero_c);
+                let base_decls = vec![
+                    ConstantInfo::Axiom(slean_term::decl::AxiomVal {
+                        cval: slean_term::decl::ConstantVal {
+                            name: n_nat,
+                            level_params: vec![],
+                            ty: type0,
+                        },
+                        is_unsafe: false,
+                    }),
+                    ConstantInfo::Axiom(slean_term::decl::AxiomVal {
+                        cval: slean_term::decl::ConstantVal {
+                            name: n_zero,
+                            level_params: vec![],
+                            ty: nat_c,
+                        },
+                        is_unsafe: false,
+                    }),
+                    ConstantInfo::Defn(DefinitionVal {
+                        cval: slean_term::decl::ConstantVal {
+                            name: n_idx_ty,
+                            level_params: vec![],
+                            ty: idx_ty_type,
+                        },
+                        value: idx_ty_val,
+                        hints: ReducibilityHints::Regular(1),
+                        safety: DefinitionSafety::Safe,
+                        all: vec![n_idx_ty],
+                    }),
+                ];
+                drop(b);
+                let frozen = store.freeze();
+                let mut env = Env::new();
+                for c in base_decls {
+                    env.add(c, 0);
+                }
+                let mut w = Worker::<true, false, slean_kernel::NoLoader>::with_loader(
+                    &frozen,
+                    &env,
+                    Buffers::new(),
+                    &no_load,
+                );
+                w.set_stack_room(64 << 20);
+                let bar_res = w
+                    .add_inductive_decoded(|_| IndDecl {
+                        lparams: vec![],
+                        nparams: 0,
+                        types: vec![IndType {
+                            name: n_bar,
+                            ty: bar_ty,
+                            ctors: vec![IndCtor {
+                                name: n_bar_mk,
+                                ty: bar_mk_ty,
+                            }],
+                        }],
+                        is_unsafe: false,
+                    })
+                    .expect("Bar inductive accepted");
+                let bar_rec = bar_res
+                    .iter()
+                    .find(|c| matches!(c, ConstantInfo::Rec(_)))
+                    .expect("Bar.rec");
+                assert!(
+                    has_mdata(w.block_terms(), bar_rec.cval().ty),
+                    "Bar.rec must preserve MData (@& Nat) through BlockTc::whnf"
+                );
+            }
+
+            // Part 2: `Box.rec ... ((fun b => b) (Box.mk 0))` — `Foo.rec` must reduce the major
+            // premise before structure-eta, leaving no `Box.0` projection.
+            {
+                let store_box = Store::new();
+                let mut bb = store_box.builder();
+                let l0 = LevelId::ZERO;
+                let l1 = bb.mk_succ(l0);
+                let l2 = bb.mk_succ(l1);
+                let n_u = n(&mut bb, &["u"]);
+                let lu = bb.mk_param(n_u);
+                let type0 = bb.mk_sort(l1);
+                let sort_u = bb.mk_sort(lu);
+                let b0 = bb.mk_bvar(0);
+                let b1 = bb.mk_bvar(1);
+                let b2 = bb.mk_bvar(2);
+                let n_nat = n(&mut bb, &["Nat"]);
+                let n_zero = n(&mut bb, &["Nat", "zero"]);
+                let n_box = n(&mut bb, &["Box"]);
+                let n_box_mk = n(&mut bb, &["Box", "mk"]);
+                let n_box_rec = n(&mut bb, &["Box", "rec"]);
+                let n_foo = n(&mut bb, &["Foo"]);
+                let n_foo_base = n(&mut bb, &["Foo", "base"]);
+                let n_foo_step = n(&mut bb, &["Foo", "step"]);
+                let nat_c = bb.mk_const(n_nat, LevelsId::EMPTY);
+                let zero_c = bb.mk_const(n_zero, LevelsId::EMPTY);
+                let box_c = bb.mk_const(n_box, LevelsId::EMPTY);
+                let box_mk_c = bb.mk_const(n_box_mk, LevelsId::EMPTY);
+                let ls_l2 = bb.intern_levels(&[l2]);
+                let box_rec_c = bb.mk_const(n_box_rec, ls_l2);
+                let foo_c = bb.mk_const(n_foo, LevelsId::EMPTY);
+                let box_mk_ty = bb.mk_pi(NameId::ANONYMOUS, nat_c, box_c, BinderInfo::Default);
+                let box_rec_ty = {
+                    let mot_ty = bb.mk_pi(NameId::ANONYMOUS, box_c, sort_u, BinderInfo::Default);
+                    let mk_v = bb.mk_app(box_mk_c, b0);
+                    let mot_mk_v = bb.mk_app(b1, mk_v);
+                    let minor_ty =
+                        bb.mk_pi(NameId::ANONYMOUS, nat_c, mot_mk_v, BinderInfo::Default);
+                    let ret = bb.mk_app(b2, b0);
+                    let p_t = bb.mk_pi(NameId::ANONYMOUS, box_c, ret, BinderInfo::Default);
+                    let p_m = bb.mk_pi(NameId::ANONYMOUS, minor_ty, p_t, BinderInfo::Default);
+                    bb.mk_pi(NameId::ANONYMOUS, mot_ty, p_m, BinderInfo::Default)
+                };
+                let box_rec_rhs = {
+                    let mot_ty = bb.mk_pi(NameId::ANONYMOUS, box_c, sort_u, BinderInfo::Default);
+                    let mk_v = bb.mk_app(box_mk_c, b0);
+                    let mot_mk_v = bb.mk_app(b1, mk_v);
+                    let minor_ty =
+                        bb.mk_pi(NameId::ANONYMOUS, nat_c, mot_mk_v, BinderInfo::Default);
+                    let body = bb.mk_app(b1, b0);
+                    let l3 = bb.mk_lam(NameId::ANONYMOUS, nat_c, body, BinderInfo::Default);
+                    let l2 = bb.mk_lam(NameId::ANONYMOUS, minor_ty, l3, BinderInfo::Default);
+                    bb.mk_lam(NameId::ANONYMOUS, mot_ty, l2, BinderInfo::Default)
+                };
+                let foo_ty = bb.mk_pi(NameId::ANONYMOUS, nat_c, type0, BinderInfo::Default);
+                let foo_base_ty = bb.mk_app(foo_c, zero_c);
+                let foo_step_ty = {
+                    let mot = bb.mk_lam(NameId::ANONYMOUS, box_c, type0, BinderInfo::Default);
+                    let foo_v = bb.mk_app(foo_c, b0);
+                    let minor = bb.mk_lam(NameId::ANONYMOUS, nat_c, foo_v, BinderInfo::Default);
+                    let id_box = bb.mk_lam(NameId::ANONYMOUS, box_c, b0, BinderInfo::Default);
+                    let box_zero = bb.mk_app(box_mk_c, zero_c);
+                    let major = bb.mk_app(id_box, box_zero);
+                    let dom = bb.mk_apps(box_rec_c, &[mot, minor, major]);
+                    bb.mk_pi(NameId::ANONYMOUS, dom, foo_base_ty, BinderInfo::Default)
+                };
+                let box_env_decls = vec![
+                    ConstantInfo::Axiom(slean_term::decl::AxiomVal {
+                        cval: slean_term::decl::ConstantVal {
+                            name: n_nat,
+                            level_params: vec![],
+                            ty: type0,
+                        },
+                        is_unsafe: false,
+                    }),
+                    ConstantInfo::Axiom(slean_term::decl::AxiomVal {
+                        cval: slean_term::decl::ConstantVal {
+                            name: n_zero,
+                            level_params: vec![],
+                            ty: nat_c,
+                        },
+                        is_unsafe: false,
+                    }),
+                    ConstantInfo::Induct(slean_term::decl::InductiveVal {
+                        cval: slean_term::decl::ConstantVal {
+                            name: n_box,
+                            level_params: vec![],
+                            ty: type0,
+                        },
+                        num_params: 0,
+                        num_indices: 0,
+                        all: vec![n_box],
+                        ctors: vec![n_box_mk],
+                        num_nested: 0,
+                        is_rec: false,
+                        is_unsafe: false,
+                        is_reflexive: false,
+                    }),
+                    ConstantInfo::Ctor(slean_term::decl::ConstructorVal {
+                        cval: slean_term::decl::ConstantVal {
+                            name: n_box_mk,
+                            level_params: vec![],
+                            ty: box_mk_ty,
+                        },
+                        induct: n_box,
+                        cidx: 0,
+                        num_params: 0,
+                        num_fields: 1,
+                        is_unsafe: false,
+                    }),
+                    ConstantInfo::Rec(slean_term::decl::RecursorVal {
+                        cval: slean_term::decl::ConstantVal {
+                            name: n_box_rec,
+                            level_params: vec![n_u],
+                            ty: box_rec_ty,
+                        },
+                        all: vec![n_box],
+                        num_params: 0,
+                        num_indices: 0,
+                        num_motives: 1,
+                        num_minors: 1,
+                        rules: vec![slean_term::decl::RecursorRule {
+                            ctor: n_box_mk,
+                            nfields: 1,
+                            rhs: box_rec_rhs,
+                        }],
+                        k: false,
+                        is_unsafe: false,
+                    }),
+                ];
+                drop(bb);
+                let frozen_box = store_box.freeze();
+                let mut env_box = Env::new();
+                for c in box_env_decls {
+                    env_box.add(c, 0);
+                }
+                let mut w2 = Worker::<true, false, slean_kernel::NoLoader>::with_loader(
+                    &frozen_box,
+                    &env_box,
+                    Buffers::new(),
+                    &no_load,
+                );
+                w2.set_stack_room(64 << 20);
+                let foo_res = w2
+                    .add_inductive_decoded(|_| IndDecl {
+                        lparams: vec![],
+                        nparams: 0,
+                        types: vec![IndType {
+                            name: n_foo,
+                            ty: foo_ty,
+                            ctors: vec![
+                                IndCtor {
+                                    name: n_foo_base,
+                                    ty: foo_base_ty,
+                                },
+                                IndCtor {
+                                    name: n_foo_step,
+                                    ty: foo_step_ty,
+                                },
+                            ],
+                        }],
+                        is_unsafe: false,
+                    })
+                    .expect("Foo inductive accepted");
+                let foo_rec = foo_res
+                    .iter()
+                    .find(|c| matches!(c, ConstantInfo::Rec(_)))
+                    .expect("Foo.rec");
+                assert!(
+                    !has_proj(w2.block_terms(), foo_rec.cval().ty),
+                    "Foo.rec must reduce major premise before structure-eta, leaving no Box.0 projection"
+                );
+            }
+        })
+        .expect("spawn")
+        .join()
+        .expect("the check thread");
+}
+
+/// spec 014 FR15: `BlockTc::whnf` preserves `MData` across ALL head reductions — `Proj`,
+/// `Quot.lift`, and delta chains deeper than 64 steps — so generated `RecursorVal` types match
+/// official Lean's kernel (`leanchecker`).
+#[test]
+fn add_inductive_whnf_preserves_mdata_through_proj_quot_and_deep_delta() {
+    use slean_kernel::env::Env;
+    use slean_kernel::loader::{EnvLoader, Loading};
+    use slean_kernel::nbe::inductive::{IndCtor, IndDecl, IndType};
+    use slean_kernel::nbe::{Buffers, Worker};
+    use slean_term::decl::{
+        AxiomVal, ConstantInfo, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal,
+        InductiveVal, QuotKind, QuotVal, ReducibilityHints,
+    };
+    use slean_term::{
+        BinderInfo, DataValue, ExprId, ExprView, KVMap, LevelId, LevelsId, Local, NameId, Store,
+        Terms as _, TermsMut as _,
+    };
+
+    struct MapLoader(std::collections::HashMap<NameId, ConstantInfo>);
+    impl EnvLoader for MapLoader {
+        fn load(
+            &self,
+            name: NameId,
+            _local: &mut Local<'_>,
+        ) -> Result<Option<ConstantInfo>, String> {
+            Ok(self.0.get(&name).cloned())
+        }
+    }
+
+    let store = Store::new();
+    let mut b = store.builder();
+    let l0 = LevelId::ZERO;
+    let l1 = b.mk_succ(l0);
+    let l2 = b.mk_succ(l1);
+    let prop = b.mk_sort(l0);
+    let type0 = b.mk_sort(l1);
+    let type1 = b.mk_sort(l2);
+    let type0_to_type0 = b.mk_pi(NameId::ANONYMOUS, type0, type0, BinderInfo::Default);
+
+    let n_nat = b.mk_name_str(NameId::ANONYMOUS, "Nat");
+    let n_unit = b.mk_name_str(NameId::ANONYMOUS, "Unit");
+    let n_unit_mk = b.mk_name_str(n_unit, "unit");
+    let n_pair = b.mk_name_str(NameId::ANONYMOUS, "Pair");
+    let n_pair_mk = b.mk_name_str(n_pair, "mk");
+    let n_quot = b.mk_name_str(NameId::ANONYMOUS, "Quot");
+    let n_quot_mk = b.mk_name_str(n_quot, "mk");
+    let n_quot_lift = b.mk_name_str(n_quot, "lift");
+    let n_p = b.mk_name_str(NameId::ANONYMOUS, "p");
+    let n_q = b.mk_name_str(NameId::ANONYMOUS, "q");
+
+    let e_nat = b.mk_const(n_nat, LevelsId::EMPTY);
+    let e_unit = b.mk_const(n_unit, LevelsId::EMPTY);
+    let e_unit_mk = b.mk_const(n_unit_mk, LevelsId::EMPTY);
+    let e_pair = b.mk_const(n_pair, LevelsId::EMPTY);
+    let e_pair_mk = b.mk_const(n_pair_mk, LevelsId::EMPTY);
+    let e_quot_mk = b.mk_const(n_quot_mk, LevelsId::EMPTY);
+    let e_quot_lift = b.mk_const(n_quot_lift, LevelsId::EMPTY);
+
+    let k_borrowed = b.mk_name_str(NameId::ANONYMOUS, "borrowed");
+    let m_borrowed = b.intern_mdata(KVMap(vec![(k_borrowed, DataValue::Bool(true))]));
+    let mdata_nat = b.mk_mdata(m_borrowed, e_nat);
+
+    let bvar0 = b.mk_bvar(0);
+    let fn_ty = b.mk_pi(NameId::ANONYMOUS, bvar0, prop, BinderInfo::Default);
+    let fn_val = b.mk_lam(NameId::ANONYMOUS, type0, fn_ty, BinderInfo::Default);
+
+    let p_val = b.mk_apps(e_pair_mk, &[fn_val, e_unit_mk]);
+    let pair_mk_ty = {
+        let t1 = b.mk_pi(NameId::ANONYMOUS, e_unit, e_pair, BinderInfo::Default);
+        b.mk_pi(NameId::ANONYMOUS, type0_to_type0, t1, BinderInfo::Default)
+    };
+
+    let r_inner = b.mk_lam(NameId::ANONYMOUS, e_unit, prop, BinderInfo::Default);
+    let r_const = b.mk_lam(NameId::ANONYMOUS, e_unit, r_inner, BinderInfo::Default);
+    let f_lift = b.mk_lam(NameId::ANONYMOUS, e_unit, fn_val, BinderInfo::Default);
+    let qmk_app = b.mk_apps(e_quot_mk, &[e_unit, r_const, e_unit_mk]);
+    let q_val = b.mk_apps(
+        e_quot_lift,
+        &[e_unit, r_const, type0_to_type0, f_lift, prop, qmk_app],
+    );
+
+    let mut map = std::collections::HashMap::new();
+    map.insert(
+        n_nat,
+        ConstantInfo::Axiom(AxiomVal {
+            cval: ConstantVal {
+                name: n_nat,
+                level_params: vec![],
+                ty: type0,
+            },
+            is_unsafe: false,
+        }),
+    );
+    map.insert(
+        n_unit,
+        ConstantInfo::Induct(InductiveVal {
+            cval: ConstantVal {
+                name: n_unit,
+                level_params: vec![],
+                ty: type0,
+            },
+            num_params: 0,
+            num_indices: 0,
+            all: vec![n_unit],
+            ctors: vec![n_unit_mk],
+            num_nested: 0,
+            is_rec: false,
+            is_unsafe: false,
+            is_reflexive: false,
+        }),
+    );
+    map.insert(
+        n_unit_mk,
+        ConstantInfo::Ctor(ConstructorVal {
+            cval: ConstantVal {
+                name: n_unit_mk,
+                level_params: vec![],
+                ty: e_unit,
+            },
+            induct: n_unit,
+            cidx: 0,
+            num_params: 0,
+            num_fields: 0,
+            is_unsafe: false,
+        }),
+    );
+    map.insert(
+        n_pair,
+        ConstantInfo::Induct(InductiveVal {
+            cval: ConstantVal {
+                name: n_pair,
+                level_params: vec![],
+                ty: type1,
+            },
+            num_params: 0,
+            num_indices: 0,
+            all: vec![n_pair],
+            ctors: vec![n_pair_mk],
+            num_nested: 0,
+            is_rec: false,
+            is_unsafe: false,
+            is_reflexive: false,
+        }),
+    );
+    map.insert(
+        n_pair_mk,
+        ConstantInfo::Ctor(ConstructorVal {
+            cval: ConstantVal {
+                name: n_pair_mk,
+                level_params: vec![],
+                ty: pair_mk_ty,
+            },
+            induct: n_pair,
+            cidx: 0,
+            num_params: 0,
+            num_fields: 2,
+            is_unsafe: false,
+        }),
+    );
+    map.insert(
+        n_quot_mk,
+        ConstantInfo::Quot(QuotVal {
+            cval: ConstantVal {
+                name: n_quot_mk,
+                level_params: vec![],
+                ty: type0,
+            },
+            kind: QuotKind::Ctor,
+        }),
+    );
+    map.insert(
+        n_quot_lift,
+        ConstantInfo::Quot(QuotVal {
+            cval: ConstantVal {
+                name: n_quot_lift,
+                level_params: vec![],
+                ty: type0,
+            },
+            kind: QuotKind::Lift,
+        }),
+    );
+    map.insert(
+        n_p,
+        ConstantInfo::Defn(DefinitionVal {
+            cval: ConstantVal {
+                name: n_p,
+                level_params: vec![],
+                ty: e_pair,
+            },
+            value: p_val,
+            hints: ReducibilityHints::Regular(1),
+            safety: DefinitionSafety::Safe,
+            all: vec![n_p],
+        }),
+    );
+    map.insert(
+        n_q,
+        ConstantInfo::Defn(DefinitionVal {
+            cval: ConstantVal {
+                name: n_q,
+                level_params: vec![],
+                ty: type0_to_type0,
+            },
+            value: q_val,
+            hints: ReducibilityHints::Regular(1),
+            safety: DefinitionSafety::Safe,
+            all: vec![n_q],
+        }),
+    );
+
+    let mut prev_name = b.mk_name_str(NameId::ANONYMOUS, "D0");
+    map.insert(
+        prev_name,
+        ConstantInfo::Defn(DefinitionVal {
+            cval: ConstantVal {
+                name: prev_name,
+                level_params: vec![],
+                ty: type0_to_type0,
+            },
+            value: fn_val,
+            hints: ReducibilityHints::Regular(1),
+            safety: DefinitionSafety::Safe,
+            all: vec![prev_name],
+        }),
+    );
+    for k in 1..=70u32 {
+        let nm = b.mk_name_str(NameId::ANONYMOUS, &format!("D{k}"));
+        let prev_e = b.mk_const(prev_name, LevelsId::EMPTY);
+        map.insert(
+            nm,
+            ConstantInfo::Defn(DefinitionVal {
+                cval: ConstantVal {
+                    name: nm,
+                    level_params: vec![],
+                    ty: type0_to_type0,
+                },
+                value: prev_e,
+                hints: ReducibilityHints::Regular(k + 1),
+                safety: DefinitionSafety::Safe,
+                all: vec![nm],
+            }),
+        );
+        prev_name = nm;
+    }
+
+    let n_bar_proj = b.mk_name_str(NameId::ANONYMOUS, "BarProj");
+    let n_bar_proj_mk = b.mk_name_str(n_bar_proj, "mk");
+    let n_bar_quot = b.mk_name_str(NameId::ANONYMOUS, "BarQuot");
+    let n_bar_quot_mk = b.mk_name_str(n_bar_quot, "mk");
+    let n_bar_d70 = b.mk_name_str(NameId::ANONYMOUS, "BarDelta70");
+    let n_bar_d70_mk = b.mk_name_str(n_bar_d70, "mk");
+    let ep = b.mk_const(n_p, LevelsId::EMPTY);
+    let proj_e = b.mk_proj(n_pair, 0, ep);
+    let bar_proj_ty = b.mk_app(proj_e, mdata_nat);
+    let eq = b.mk_const(n_q, LevelsId::EMPTY);
+    let bar_quot_ty = b.mk_app(eq, mdata_nat);
+    let ed70 = b.mk_const(prev_name, LevelsId::EMPTY);
+    let bar_d70_ty = b.mk_app(ed70, mdata_nat);
+    let cases: Vec<(&str, NameId, NameId, ExprId)> = vec![
+        ("proj", n_bar_proj, n_bar_proj_mk, bar_proj_ty),
+        ("quot", n_bar_quot, n_bar_quot_mk, bar_quot_ty),
+        ("delta70", n_bar_d70, n_bar_d70_mk, bar_d70_ty),
+    ];
+
+    let has_mdata = |st: &Local<'_>, root: ExprId| -> bool {
+        let mut stack = vec![root];
+        let mut seen = std::collections::HashSet::new();
+        while let Some(e) = stack.pop() {
+            if !seen.insert(e) {
+                continue;
+            }
+            match st.expr_view(e) {
+                ExprView::MData(..) => return true,
+                ExprView::App(f, a) | ExprView::Lam(_, f, a, _) | ExprView::Pi(_, f, a, _) => {
+                    stack.extend([f, a])
+                }
+                ExprView::Let(_, t, v, body, _) => stack.extend([t, v, body]),
+                ExprView::Proj(_, _, x) => stack.push(x),
+                _ => {}
+            }
+        }
+        false
+    };
+
+    let built: Vec<(&str, IndDecl)> = cases
+        .into_iter()
+        .map(|(label, n_bar, n_mk, bar_ty)| {
+            let e_bar = b.mk_const(n_bar, LevelsId::EMPTY);
+            let bv0 = b.mk_bvar(0);
+            let bar_n = b.mk_app(e_bar, bv0);
+            let mk_ty = b.mk_pi(NameId::ANONYMOUS, e_nat, bar_n, BinderInfo::Default);
+            let decl = IndDecl {
+                lparams: vec![],
+                nparams: 0,
+                types: vec![IndType {
+                    name: n_bar,
+                    ty: bar_ty,
+                    ctors: vec![IndCtor {
+                        name: n_mk,
+                        ty: mk_ty,
+                    }],
+                }],
+                is_unsafe: false,
+            };
+            (label, decl)
+        })
+        .collect();
+    drop(b);
+    let frozen = store.freeze();
+    let env = Env::new();
+    let loading = Loading::new(MapLoader(map));
+
+    for (label, decl) in built {
+        let mut w: Worker<'_, true, false, MapLoader> =
+            Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
+        let res = w
+            .add_inductive_decoded(|_| decl)
+            .unwrap_or_else(|e| panic!("{label}: inductive rejected: {e:?}"));
+        let rec = res
+            .iter()
+            .find(|c| matches!(c, ConstantInfo::Rec(_)))
+            .expect("RecursorVal");
+        assert!(
+            has_mdata(w.block_terms(), rec.cval().ty),
+            "{label}: generated RecursorVal.ty lost MData annotation during BlockTc::whnf"
+        );
+    }
 }

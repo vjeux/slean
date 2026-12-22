@@ -13,10 +13,6 @@ use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
 
 lean_obj::import! {
-    fn lean_elab_environment_to_kernel_env(env: Obj) -> Obj = "lean_elab_environment_to_kernel_env";
-}
-
-lean_obj::import! {
     /// `updateBaseAfterKernelAdd env kenv decl` (slean-lean's port).
     fn lean_elab_environment_update_base_after_kernel_add(
         env: Obj,
@@ -53,32 +49,22 @@ fn cancel_tk(opt: &Obj) -> Option<&Obj> {
     lean_types::Option::<Obj>::cast_ref(opt).get()
 }
 
-/// `elab_environment::to_kernel_env`.
+/// `elab_environment::to_kernel_env` (`env.checked.get`): what a check or a query reads of it is
+/// recorded constant by constant ([`crate::nbe_bridge`]'s loader).
 fn to_kernel_env(elab_env: &Obj) -> Environment {
-    Environment::from_obj(lean_elab_environment_to_kernel_env(elab_env.clone()))
+    use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
+    let kenv = LeanEnvironment::cast_ref(elab_env).checked().get().clone();
+    Environment::from_obj(kenv.into_obj())
 }
 
-/// `elab_environment::add`. A checked addition may be stood in for by a valid speculative check
-/// of `d` (spec 014 FR41), given the entry point's limits and cancellation token.
-fn elab_add(
-    elab_env: &Obj,
-    d: &Obj,
-    check: bool,
-    max_heartbeat: usize,
-    max_rec_depth: usize,
-    cancel_tk: Option<&Obj>,
-) -> R<Obj> {
-    let kenv = {
-        let k = to_kernel_env(elab_env);
-        if check {
-            // slean-kernel's checked addition: a valid speculative check, or the check itself (spec
-            // 014 FR15).
-            crate::nbe_bridge::add_checked(&k, Declaration::cast_ref(d), || {
-                crate::spec::consume(&k, d, max_heartbeat, max_rec_depth, cancel_tk)
-            })?
-        } else {
-            crate::nbe_bridge::add_unchecked(&k, Declaration::cast_ref(d))?
-        }
+/// `elab_environment::add`: slean-kernel's checked addition (spec 014 FR15), or one without a check.
+fn elab_add(elab_env: &Obj, d: &Obj, check: bool) -> R<Obj> {
+    let k = to_kernel_env(elab_env);
+    let d = Declaration::cast_ref(d);
+    let kenv = if check {
+        crate::nbe_bridge::add_checked(&k, d)?
+    } else {
+        crate::nbe_bridge::add_unchecked(&k, d)?
     };
     Ok(lean_elab_environment_update_base_after_kernel_add(
         elab_env.clone(),
@@ -101,7 +87,7 @@ fn add_decl(
         let e = Environment::from_obj(env);
         let d = Declaration::cast_ref(decl).clone();
         let r = if check {
-            crate::nbe_bridge::add_checked(&e, &d, || None)
+            crate::nbe_bridge::add_checked(&e, &d)
         } else {
             crate::nbe_bridge::add_unchecked(&e, &d)
         }
@@ -128,14 +114,7 @@ fn elab_add_decl(
     let r = {
         let e = env;
         let d = decl.clone();
-        let r = elab_add(
-            &e,
-            &d,
-            check,
-            max_heartbeat,
-            max_rec_depth,
-            cancel_tk(opt_cancel_tk),
-        );
+        let r = elab_add(&e, &d, check);
         drop(d);
         drop(e);
         r

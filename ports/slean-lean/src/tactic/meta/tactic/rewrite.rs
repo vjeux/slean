@@ -11,7 +11,7 @@ use crate::tactic::calls;
 use crate::tactic::meta::tactic::apply::{append_parent_tag, postprocess_app_mvars};
 use crate::tactic::meta::tactic::util::{check_not_assigned, throw_error, throw_tactic_ex};
 use crate::tactic::names;
-use lean_obj::{LeanStatic, Nat};
+use lean_obj::LeanStatic;
 use lean_types::List;
 use lean_types::init::meta::defs::{Config as RewriteConfig, ConfigApi as RewriteConfigApi};
 use lean_types::init::prelude::Name;
@@ -78,7 +78,7 @@ pub fn rewrite(
     // there, so Rust callers reach its compiled original.
     m.with_mvar_context(mvar_id, |m| {
         check_not_assigned(m, mvar_id, NAME_REWRITE.get())?;
-        match crate::meta::whnf_shadow::rewrite(m, &heq, &e, symm, config)? {
+        match crate::meta::arena::rewrite(m, &heq, &e, symm, config)? {
             Ok(r) => finish_native(m, mvar_id, config, heq, r),
             Err(why) => throw_declined(m, mvar_id, why),
         }
@@ -92,7 +92,7 @@ fn throw_declined<T>(m: &mut MetaM<'_>, mvar_id: &MVarId, why: String) -> MetaRe
     throw_tactic_ex(m, NAME_REWRITE.get(), mvar_id, Some(&msg))
 }
 
-/// `MVarId.rewrite`'s end after a native rewrite ([`crate::meta::whnf_shadow::Rewritten`]) by
+/// `MVarId.rewrite`'s end after a native rewrite ([`crate::meta::arena::Rewritten`]) by
 /// the rule `heq` in the goal `mvar_id`'s context: Meta's error for a rewrite it fails, else the
 /// binder name hints resolved, the instance arguments resolved (`postprocessAppMVars`) and the
 /// new goals.
@@ -101,9 +101,9 @@ pub(crate) fn finish_native(
     mvar_id: &MVarId,
     config: &RewriteConfig,
     heq: Expr,
-    r: crate::meta::whnf_shadow::Rewritten,
+    r: crate::meta::arena::Rewritten,
 ) -> MetaResult<RewriteResult> {
-    use crate::meta::whnf_shadow::RewriteOutcome as O;
+    use crate::meta::arena::RewriteOutcome as O;
     let (e_new, eq_prf, hint) = match r.result {
         O::Done(e_new, eq_prf, hint) => (e_new, eq_prf, hint),
         O::NoInstance(lhs, e) => return throw_no_instance(m, mvar_id, config, &e, &lhs),
@@ -150,7 +150,7 @@ fn throw_not_eq<T>(m: &mut MetaM<'_>, heq: &Expr, heq_type: &Expr) -> MetaResult
     };
     let msg = m!(
         "Invalid rewrite argument: Expected an equality or iff proof or definition name, but",
-        crate::data::vocab::message_inline::inline_expr(heq.clone(), Nat::small(30)),
+        crate::data::vocab::message_inline::inline_expr(heq.clone()),
         "is ",
         value_descr,
         indent_expr(heq_type)

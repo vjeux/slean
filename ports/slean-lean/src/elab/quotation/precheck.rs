@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::names::name;
+use crate::elab::print::cat;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::exception::Exception;
@@ -24,12 +25,6 @@ type R<T> = Result<T, Exception>;
 
 fn s(text: &str) -> MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
-}
-
-fn cat(parts: Vec<MessageData>) -> MessageData {
-    let mut it = parts.into_iter();
-    let first = it.next().unwrap_or_else(|| s(""));
-    it.fold(first, MessageData::compose)
 }
 
 lean_obj::import! {

@@ -341,10 +341,8 @@ use lean_types::monad::LemmaM;
 
 /// `LemmaM.addLemma lemma`.
 pub fn lemma_add_lemma(m: &mut LemmaM<'_>, lemma: SatAtBVLogical) {
-    m.state().update(|s| {
-        let lemmas = s.lemmas().clone().push(lemma);
-        s.with_lemmas(lemmas)
-    });
+    m.state()
+        .update(|s| s.update_lemmas(|lemmas| lemmas.push(lemma)));
 }
 
 /// `LemmaM.addLemma lemma`.
@@ -854,18 +852,9 @@ pub(crate) fn with_bv_logical_cache(
     Ok(res)
 }
 
-/// `M.getHyps`: the hypotheses being reflected.
-pub fn get_hyps(
-    m: &mut ReifyM<'_>,
-) -> LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp> {
-    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::ContextApi;
-    m.ctx().hypotheses().clone()
-}
-
 /// `M.simplifyBinaryProof' mkFRefl fst fproof mkSRefl snd sproof`, its export: both proofs when
 /// either is present, the missing one `mkFRefl fst` or `mkSRefl snd`; none when both are
 /// missing.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.M.simplifyBinaryProof'")]
 pub fn entry_simplify_binary_proof_prime(
     mk_f_refl: lean_obj::Obj,
     fst: Expr,

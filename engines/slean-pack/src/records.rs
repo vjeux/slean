@@ -107,6 +107,8 @@ pub fn parse_part_hashes_record(b: &[u8]) -> Result<Vec<(&'static str, u64)>, St
 pub fn proof_cache_record(mut entries: Vec<([u8; 32], Vec<u8>)>) -> Vec<u8> {
     entries.sort_by_key(|a| a.0);
     entries.dedup_by(|b, a| a.0 == b.0);
+    // (spec 017 FR71: the count is 32 bits; a cache may hold fewer entries, never others)
+    entries.truncate(u32::MAX as usize);
     let mut out = (entries.len() as u32).to_le_bytes().to_vec();
     let mut off = (4 + 48 * entries.len()) as u64;
     for (k, blob) in &entries {

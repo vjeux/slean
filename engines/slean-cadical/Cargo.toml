@@ -10,6 +10,7 @@ repository.workspace = true
 # The solver object is a Lean external object owning the `CaDiCaL::Solver` (Lean's binding,
 # `lean_cadical_solver_new`, ported in `binding`), adopted through lean-obj's FFI door.
 lean-obj = { path = "../lean-obj" }
+slean-base = { path = "../slean-base" }
 slean-rt = { package = "slean-rt-core", path = "../slean-rt-core" }
 cxx = "1"
 
@@ -30,6 +31,7 @@ cxx-build = "1"
 sha2 = { workspace = true }
 
 [dev-dependencies]
+slean-test-env = { path = "../slean-test-env" }
 # The runtime's C entries (`lean_register_external_class`, ...), which the binary gets from
 # slean-rt's `abi` feature.
 slean-rt = { package = "slean-rt-core", path = "../slean-rt-core", features = ["abi"] }

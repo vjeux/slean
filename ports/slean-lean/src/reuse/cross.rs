@@ -1,34 +1,32 @@
-//! spec 043 phase 3 (FR13–FR17): `lake build`'s cut-off across files. A module whose build trace
-//! changed only through its imports keeps its outputs, without being elaborated again, when none
-//! of what its last build read of its imports' state (FR13, slean-record's import reads) is
+//! spec 043 FR13–FR15: what a cut-off across files would decide with. A module whose build trace
+//! changed only through its imports could keep its outputs, without being elaborated again, when
+//! none of what its last build read of its imports' state (FR13, slean-record's import reads) is
 //! what their rebuild changed (FR14, the import delta: the difference between an import's exports
-//! before and after).
+//! before and after). `lake build` does not: these records miss some of what a run depends on
+//! (FR16, DEC-8).
 //!
-//! A `lean` run Lake gives a directory ([`VAR`]) sinks the reads (begun by [`begin`] before the
+//! A `lean` run asked for them ([`VAR`]) sinks the reads (begun by [`begin`] before the
 //! header is processed: the import itself evaluates declarations) and leaves two files there when
 //! it succeeds ([`finish`]): `reads`, what the run read of its imports' state with the text it
 //! elaborated, and `exports`, the digest of what its importers can read of it ([`ExportDigest`]:
 //! each constant's kind, interface and whole value, each extension's entries, its imports).
-//! Lake (slean-lake's `build::cutoff`) diffs an import's exports before and after its rebuild
-//! ([`delta`]) and decides with [`conflict`].
+//! [`delta`] diffs an import's exports before and after its rebuild, and [`conflict`] decides.
 
 use crate::reuse::fast::Changed;
 use lean_obj::{Obj, Value};
 use lean_types::ProdApi as _;
-use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstantInfo;
 use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::sync::Mutex;
 use slean_record::import_reads::{ImportReads, ReadsList};
 use slean_record::{ConstPart, Fp, Read, keyed};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
-/// Set (to `1`) by Lake for a module's `lean`: the run leaves its reads and exports in the
-/// module's directory ([`module_dir`]). A flag, not the directory: Lake's trace logs the command
-/// with its variables, the same in every build of the module whatever the cache's home.
+/// Set (to `1`) for a module's `lean`: the run leaves its reads and exports in the module's
+/// directory ([`module_dir`]).
 pub const VAR: &str = "SLEAN_INTERNAL_IMPORT_READS";
 
-/// Whether Lake asked the bound session's run for its reads and exports (spec 044 FR8: a
+/// Whether the bound session's run was asked for its reads and exports (spec 044 FR8: a
 /// session's own variable first, as a Lake worker runs several modules' `lean` in one process).
 fn requested() -> bool {
     if let Some(v) = slean_rt::session::env_var(VAR) {
@@ -38,8 +36,7 @@ fn requested() -> bool {
 }
 
 /// The cache directory of the module whose source is `lean_file`: `$XDG_CACHE_HOME/slean/xfile/`
-/// and the fingerprint of the file's canonical path (Lake's `build::cutoff` keeps its own files
-/// for the module there too).
+/// and the fingerprint of the file's canonical path.
 pub fn module_dir(lean_file: &str) -> Option<PathBuf> {
     let canonical = std::fs::canonicalize(lean_file).ok()?;
     let fp = text_fp(canonical.to_string_lossy().as_bytes());
@@ -71,7 +68,7 @@ pub fn begin(lean_file: &str) {
         return;
     };
     *DIR.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(d);
-    crate::reuse::batch::install_effect_hook();
+    crate::reuse::batch::install_read_hooks();
     slean_record::import_reads::start();
 }
 
@@ -131,7 +128,7 @@ pub const READS_FILE: &str = "reads";
 /// The exports file's name in the run's directory.
 pub const EXPORTS_FILE: &str = "exports";
 
-const READS_MAGIC: &[u8; 8] = b"SLNXRD01";
+const READS_MAGIC: &[u8; 8] = b"SLNXRD02";
 const EXPORTS_MAGIC: &[u8; 8] = b"SLNXEX03";
 
 /// A `reads` file: the fingerprint of the text elaborated, and the reads.
@@ -246,7 +243,12 @@ impl ExportDigest {
             let mut es: Vec<(Fp, Fp)> = lean_obj::LArray::<Obj>::cast_ref(e.snd().as_obj())
                 .iter()
                 .map(|entry| {
-                    let k = if keyed { entry_key(entry) } else { 0 };
+                    let decl = decl_entry_key(key, entry);
+                    let k = if keyed {
+                        decl.unwrap_or_else(|| keyed::entry_key(entry))
+                    } else {
+                        0
+                    };
                     (k, fp(entry))
                 })
                 .collect();
@@ -382,51 +384,22 @@ fn ext_record_keys() -> FxHashMap<Fp, Fp> {
     m
 }
 
-/// The key a keyed read of an entry looks up: a declaration name (the entry, or its first field),
-/// else the structural digest of its first field (`closedTermCacheExt`, `auxLemmasExt`: keyed by
-/// objects, slean-record's `keyed::obj_key_fp`); `0` for none.
-fn entry_key(entry: &Obj) -> Fp {
-    if is_name(entry) {
-        return keyed::name_fp(Name::cast_ref(entry));
-    }
-    let Some(c) = entry.ctor() else { return 0 };
-    if c.num_objs() == 0 {
-        return 0;
-    }
-    let f = c.field(0);
-    if is_name(f) {
-        return keyed::name_fp(Name::cast_ref(f));
-    }
-    keyed::obj_key_fp(f).unwrap_or(0)
-}
-
-/// Whether `o` is a `Name` (`anonymous`, the scalar 0; `str p s`, `num p n`: two fields and the
-/// hash, down to `anonymous`).
-fn is_name(o: &Obj) -> bool {
-    let mut o = o;
-    loop {
-        if o.is_scalar() {
-            return o.unbox() == Some(0);
-        }
-        let Some(c) = o.ctor() else { return false };
-        if c.num_objs() != 2 || c.scalar_size() < 8 {
-            return false;
-        }
-        let last = c.field(1);
-        let ok = match c.tag() {
-            1 => last.is_string(),
-            2 => last.is_scalar() || last.tag() == Some(slean_rt::lean::LeanMPZ),
-            _ => false,
-        };
-        if !ok {
-            return false;
-        }
-        o = c.field(0);
-    }
+/// The key a read of an entry of the extension recorded as `ext` looks up when it is
+/// `Lean.Compiler.LCNF.baseExt` or `monoExt`: their `Decl`s are read by the declaration's name
+/// (compiler::lcnf::phase_ext's `record_key`), and start with its signature.
+fn decl_entry_key(ext: Fp, entry: &Obj) -> Option<Fp> {
+    use crate::lean_globals::lean::compiler::lcnf::phase_ext::{BASE_EXT, MONO_EXT};
+    use lean_types::lean::compiler::lcnf::basic::{Decl, DeclApi as _, SignatureApi as _};
+    use lean_types::lean::environment::{PersistentEnvExtensionApi as _, kinds};
+    [BASE_EXT.get(), MONO_EXT.get()]
+        .into_iter()
+        .filter_map(|e| e.downcast::<kinds::PersistentEnvExtension<Obj, Obj, Obj>>())
+        .any(|e| keyed::ext_fp(&lean_types::compat::env_ext_name(e.to_env_extension())) == ext)
+        .then(|| keyed::name_fp(Decl::cast_ref(entry).to_signature().name()))
 }
 
 /// Saves the exports digest of the module being written (its private level's data) for
-/// [`finish`], when Lake asked for one.
+/// [`finish`], when the run was asked for one.
 pub fn note_exports(data: &lean_types::lean::environment::ModuleData) {
     if dir().is_none() {
         return;
@@ -518,22 +491,17 @@ pub fn file_changed(reads: &ReadsList) -> Option<&str> {
 
 pub fn conflict(reads: &ReadsList, changed: &Changed) -> Option<Read> {
     if reads.poisoned.is_some() {
-        return reads
-            .reads
-            .iter()
-            .copied()
-            .find(|r| slean_record::import_reads::poison_reason(r).is_some());
+        return Some(Read::Volatile);
     }
-    reads.reads.iter().copied().find(|r| {
-        !matches!(
-            r,
-            Read::Source
-                | Read::Position
-                | Read::Option { .. }
-                | Read::FreshIdBase
-                | Read::TcCache { .. }
-                // Kept by what the run saw of each file ([`file_changed`]).
-                | Read::IoFile { .. }
-        ) && crate::reuse::fast::conflicts(r, changed)
-    })
+    reads.conflict(
+        changed.consts.iter().map(|(&n, &p)| (n, p)),
+        changed.const_set,
+        |e| {
+            changed
+                .exts
+                .get(&e)
+                .map(|k| k.as_ref().map(|k| k.iter().copied().collect()))
+        },
+        |e| changed.positional.contains(&e),
+    )
 }

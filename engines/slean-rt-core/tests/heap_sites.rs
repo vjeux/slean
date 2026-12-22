@@ -27,7 +27,8 @@ fn mib_of(report: &str, f: &str) -> Option<f64> {
 
 /// spec 010 FR56: 8 MiB held by vectors one function allocated is reported at that function, at
 /// about 8 MiB (sampling: within a factor of 1.5), and no longer once they are freed; the census's
-/// tables live outside the heap, so the report itself changes nothing it counts.
+/// tables live outside the heap, so the report itself changes nothing it counts; its header says
+/// that no sample was dropped or went past the sites table.
 #[test]
 fn live_allocations_are_reported_at_their_site_until_freed() {
     let log = std::env::temp_dir().join(format!("slean-heap-sites-{}.log", std::process::id()));
@@ -39,6 +40,10 @@ fn live_allocations_are_reported_at_their_site_until_freed() {
     let held = hold_eight_mebibytes();
     slean_rt_core::heap_sites::report("held");
     let first = std::fs::read_to_string(&log).unwrap_or_default();
+    assert!(
+        first.contains("0 samples dropped, 0 past the sites table"),
+        "every sample has a site and a slot:\n{first}"
+    );
     let mib = mib_of(&first, "hold_eight_mebibytes")
         .unwrap_or_else(|| panic!("no line for the site:\n{first}"));
     assert!(

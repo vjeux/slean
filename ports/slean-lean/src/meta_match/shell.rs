@@ -633,12 +633,6 @@ fn nat_to_usize(n: &Nat) -> usize {
 }
 
 /// `opt.get opts` of a `Nat` option.
-fn get_nat_option(opt: &lean_types::lean::data::options::Option<Nat>, opts: &Options) -> Nat {
-    match opts_api::find_q(opts, opt.name()).get().map(|v| v.view()) {
-        Some(lean_types::lean::data::kv_map::DataValueView::OfNat { v }) => v.clone(),
-        _ => opt.def_value().clone(),
-    }
-}
 
 /// `{ fileName, fileMap := default } : Core.Context`, its other fields their defaults.
 fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
@@ -727,6 +721,39 @@ fn core_state(
     )
 }
 
+/// The C of the module `main_module_name` elaborated from `file_name`, whose environment is `env`
+/// (`shellMain`'s `Compiler.LCNF.emitC`, timed as `C code generation`).
+pub(crate) fn c_of(
+    env: lean_types::lean::environment::LeanEnvironment,
+    main_module_name: Name,
+    file_name: LString,
+    lean_opts: &lean_types::lean::data::options::Options,
+) -> IoResult<LString> {
+    // Run now by `profileitIOUnsafe`, on this thread (spec 003 FR13).
+    let act = Closure::from_fn_local(1, move |_world| {
+        let ctx = core_context(file_name.clone());
+        let s = core_state(env.clone());
+        let x = Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(0, {
+            let main_module_name = main_module_name.clone();
+            move |m, _| {
+                crate::compiler::lcnf::impure::emit_c::emit_c(m, main_module_name.clone())
+                    .map(|s| s.into_obj())
+                    .map_err(|e| e.into_obj())
+            }
+        });
+        let r: IoResult<LString> = ::lean_obj::retype_result(
+            crate::env::core_m_ops::core_m_to_io_prime(x.into_obj(), ctx, s),
+        );
+        lean_obj::closure::est_out(r.map(|s| s.into_obj()).map_err(|e| e.into_obj()))
+    });
+    ::lean_obj::retype_result(crate::data::util::profile::profileit_io_unsafe(
+        &LString::new("C code generation"),
+        lean_opts,
+        act.into_obj(),
+        Name::anonymous(),
+    ))
+}
+
 /// `shellMain.writeFileAtomically name f`: `f` writes a temporary file next to `name`, renamed to
 /// it once flushed; on an error the temporary is removed.
 pub fn write_file_atomically(
@@ -791,11 +818,11 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         println(lib.to_string().clone())?;
         return Ok(0);
     }
-    let max_memory = get_nat_option(sh::MAX_MEMORY.get(), opts.lean_opts());
+    let max_memory = opts_api::nat_of(opts.lean_opts(), sh::MAX_MEMORY.get());
     if max_memory != Nat::small(0) {
         sh::set_max_memory(nat_to_usize(&max_memory).wrapping_shl(20));
     }
-    let timeout = get_nat_option(sh::TIMEOUT.get(), opts.lean_opts());
+    let timeout = opts_api::nat_of(opts.lean_opts(), sh::TIMEOUT.get());
     if timeout != Nat::small(0) {
         sh::set_max_heartbeat(nat_to_usize(&timeout).wrapping_mul(1000));
     }
@@ -900,10 +927,10 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         },
         (None, None) => Name::str(Name::anonymous(), LString::new("_stdin")),
     };
-    // spec 043 FR13: Lake's cut-off across files reads what the run reads of its imports from
-    // the header on (the import evaluates declarations).
+    // spec 043 FR13: what the run reads of its imports, when it is asked for, from the header on
+    // (the import evaluates declarations).
     crate::reuse::cross::begin(file_name.as_str());
-    // spec 043 FR16: the commands a loaded snapshot gives back are not elaborated, so their reads
+    // spec 043 FR13: the commands a loaded snapshot gives back are not elaborated, so their reads
     // are not this run's: its reads cannot be relied on.
     if opts.incr_load_file_name_q().get().is_some() {
         slean_record::import_reads::poison("took commands from a snapshot");
@@ -913,7 +940,14 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
             .as_slice()
             .to_vec()
     });
-    let env_q = crate::elab::frontend::run_frontend(
+    // spec 017 FR69: in Lake's run of a module written as a `.slean`, its C goes into it.
+    let c_in_slean = opts.c_file_name_q().get().is_some()
+        && crate::env::native_slean::c_in_slean()
+        && opts
+            .olean_file_name_q()
+            .get()
+            .is_some_and(crate::env::module_data::writes_slean);
+    let env_q = crate::elab::frontend::run_frontend_with_c(
         contents,
         opts.lean_opts().clone(),
         file_name.clone(),
@@ -929,51 +963,26 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         opts.incr_save_file_name_q().clone(),
         opts.incr_load_file_name_q().clone(),
         opts.incr_header_save_file_name_q().clone(),
+        c_in_slean,
     )?;
     if let Some(env) = env_q.get() {
         if opts.run() {
             return Ok(sh::run_main(env, opts.lean_opts(), &args));
         }
-        if let Some(c) = opts.c_file_name_q().get() {
-            let (env, main_module_name, file_name) =
-                (env.clone(), main_module_name.clone(), file_name.clone());
-            let lean_opts = opts.lean_opts().clone();
-            write_file_atomically(c.clone(), move |out| {
-                let out = out.clone();
-                // Run now by `profileitIOUnsafe`, on this thread (spec 003 FR13).
-                let act = Closure::from_fn_local(1, move |_world| {
-                    let ctx = core_context(file_name.clone());
-                    let s = core_state(env.clone());
-                    let x = Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(0, {
-                        let main_module_name = main_module_name.clone();
-                        move |m, _| {
-                            crate::compiler::lcnf::impure::emit_c::emit_c(
-                                m,
-                                main_module_name.clone(),
-                            )
-                            .map(|s| s.into_obj())
-                            .map_err(|e| e.into_obj())
-                        }
-                    });
-                    let r: IoResult<LString> = ::lean_obj::retype_result(
-                        crate::env::core_m_ops::core_m_to_io_prime(x.into_obj(), ctx, s),
-                    );
-                    let r = r.and_then(|data| {
-                        lean_types::externs::init::system::io::write(
-                            &out,
-                            ::lean_obj::retype_ref(
-                                &lean_types::externs::init::prelude::string_to_byte_array(data),
-                            ),
-                        )
-                    });
-                    lean_obj::closure::est_out(r.map_err(|e| e.into_obj()))
-                });
-                ::lean_obj::retype_result(crate::data::util::profile::profileit_io_unsafe(
-                    &LString::new("C code generation"),
-                    &lean_opts,
-                    act.into_obj(),
-                    Name::anonymous(),
-                ))
+        if let Some(c) = opts.c_file_name_q().get().filter(|_| !c_in_slean) {
+            write_file_atomically(c.clone(), |out| {
+                let data = c_of(
+                    env.clone(),
+                    main_module_name.clone(),
+                    file_name.clone(),
+                    opts.lean_opts(),
+                )?;
+                lean_types::externs::init::system::io::write(
+                    out,
+                    ::lean_obj::retype_ref(
+                        &lean_types::externs::init::prelude::string_to_byte_array(data),
+                    ),
+                )
             })?;
         }
         if let Some(bc) = opts.bc_file_name_q().get() {

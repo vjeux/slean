@@ -68,6 +68,27 @@ pub(crate) fn decl_name(d: &ExportDecl) -> Option<NameId> {
 /// The environment of an export: every constant, with the index of its declaration as
 /// its order.
 pub fn build_env<'d>(store: &Frozen, decls: &'d [ExportDecl]) -> Result<Env<'d>, CheckError> {
+    build_env_below(env::OWNED as usize, store, decls)
+}
+
+/// [`build_env`] of fewer than `most` declarations, whose index is their constants' order and place:
+/// an export of more is declined (spec 014 FR82).
+fn build_env_below<'d>(
+    most: usize,
+    store: &Frozen,
+    decls: &'d [ExportDecl],
+) -> Result<Env<'d>, CheckError> {
+    if let Some(d) = decls.get(most - 1) {
+        return Err(CheckError {
+            decl: most - 1,
+            name: decl_name(d).map_or_else(String::new, |n| store.name_to_string(n)),
+            error: KernelError {
+                failure: Failure::Decline,
+                msg: format!("an export of {most} declarations or more"),
+                detail: None,
+            },
+        });
+    }
     let mut env = Env::of_decls(decls);
     for (k, d) in decls.iter().enumerate() {
         let mut add = |info: Option<ConstantInfo>| -> Result<(), CheckError> {
@@ -126,7 +147,7 @@ fn check_quot_names(store: &Frozen, env: &Env<'_>) -> Result<(), CheckError> {
         return Ok(());
     }
     let mut l = slean_term::Local::new(store);
-    let names = names::Names::of_local(&mut l);
+    let names = names::Names::new(&mut l);
     for n in [names.quot, names.quot_mk, names.quot_lift, names.quot_ind] {
         let Some(e) = env.get(n) else {
             continue;
@@ -264,7 +285,7 @@ pub struct CheckReport {
 
 /// Whether `SLEAN_DEBUG=trace-delta` asks for a trace of lazy delta steps (diagnostics).
 pub fn trace_delta() -> bool {
-    static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static T: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
     *T.get_or_init(|| slean_base::debug("trace-delta"))
 }
 
@@ -274,16 +295,33 @@ pub(crate) fn keep_slowest(v: &mut Vec<(f64, usize)>, n: usize) {
     v.truncate(n);
 }
 
-/// The index of the declaration (or inductive block member) named `name`.
+/// The index of the declaration (or inductive block member) named `name`, as Lean writes it: a component that
+/// holds a `.` between `«` and `»`, and a number (a private declaration's name has one) in its digits.
 pub fn find_decl(store: &Frozen, decls: &[ExportDecl], name: &str) -> Option<usize> {
+    let wanted = slean_base::modname::split(name);
+    let named = |n: NameId| {
+        let mut rest = n;
+        for part in wanted.iter().rev() {
+            let (prefix, is_it) = match store.name_view(rest) {
+                NameView::Str(p, s) => (p, store.str(s) == part.as_str()),
+                NameView::Num(p, k) => (p, k.to_string() == *part),
+                NameView::Anonymous => return false,
+            };
+            if !is_it {
+                return false;
+            }
+            rest = prefix;
+        }
+        matches!(store.name_view(rest), NameView::Anonymous)
+    };
     decls.iter().position(|d| match d {
-        ExportDecl::Constant(c) => store.name_to_string(c.name()) == name,
+        ExportDecl::Constant(c) => named(c.name()),
         ExportDecl::Inductive { types, ctors, recs } => types
             .iter()
             .map(|t| t.cval.name)
             .chain(ctors.iter().map(|c| c.cval.name))
             .chain(recs.iter().map(|r| r.cval.name))
-            .any(|n| store.name_to_string(n) == name),
+            .any(named),
     })
 }
 
@@ -297,7 +335,7 @@ pub const TOO_DEEP: &str = "a term of the declaration is nested under 65,535 bin
 pub(crate) fn decline_if_too_deep<T: slean_term::Terms>(st: &T, d: &ExportDecl) -> R<()> {
     if nbe::decl_terms(d)
         .iter()
-        .any(|&e| st.expr(e).loose_bvar_range() == u32::MAX)
+        .any(|&e| e != slean_term::ExprId::NONE && st.expr(e).loose_bvar_range() == u32::MAX)
     {
         return error::decline(TOO_DEEP);
     }

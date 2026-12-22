@@ -8,9 +8,9 @@
 //! - `slean lean <lean arguments…>`: behaves like Lean v4.36.0's `lean` with the same
 //!   arguments: the same messages on stdout and stderr, the same exit code, the same files
 //!   written (`-o`, `-i`, `--c`, …).
-//! - `slean export <modules…> [-- <constants…>]`: like the toolchain's `leanexport` (the
-//!   modules are found through `LEAN_PATH`), the lean4export NDJSON of those constants and
-//!   their dependencies, read from the `.olean` files.
+//! - `leanexport <modules…> [-- <constants…>]`: like stock Lean's (the modules are found through
+//!   `LEAN_PATH`), the lean4export NDJSON of those constants and their dependencies, read from the
+//!   `.olean` files.
 //!
 //! Any command may decline an input it cannot handle yet: it prints a line
 //! `slean: unsupported: <reason>` on stderr and exits with code 2. The oracle reports such
@@ -57,6 +57,9 @@ pub fn inherited_slean_vars() -> Vec<(String, String)> {
     v
 }
 
+/// The core library of a toolchain of slean's, as a path from its directory.
+const CORE_PACK: &str = "lib/lean/core.slean";
+
 impl Slean {
     pub fn new(bin: &Path) -> Result<Slean, String> {
         Slean::with_env(bin, vec![])
@@ -82,22 +85,25 @@ impl Slean {
             }
         }
         env.sort();
-        let bin_hash = hash::file(&bin)?;
-        let lake_hash = match &lake {
-            Some(l) => Some(hash::file(l)?),
-            None => None,
+        let mut parts = vec![("lean", hash::file(&bin)?)];
+        if let Some(l) = &lake {
+            parts.push(("lake", hash::file(l)?));
+        }
+        // Its library too: the same `lean` without one fails every test (Dec 22, a toolchain built with
+        // `--no-core`), and with it those failures were given back.
+        let library = bin.ancestors().nth(2).map(|tc| tc.join(CORE_PACK));
+        if let Some(l) = library.filter(|p| p.is_file()) {
+            parts.push(("library", hash::file(&l)?));
+        }
+        let of = |what: &str| {
+            let mut k = hash::KeyBuilder::new(what);
+            for (part, h) in &parts {
+                k.str(part).hash(*h);
+            }
+            k
         };
-        let mut b = hash::KeyBuilder::new("slean-binary");
-        b.hash(bin_hash);
-        if let Some(h) = lake_hash {
-            b.str("lake").hash(h);
-        }
-        let bin_id = b.finish();
-        let mut k = hash::KeyBuilder::new("slean");
-        k.hash(bin_hash);
-        if let Some(h) = lake_hash {
-            k.str("lake").hash(h);
-        }
+        let bin_id = of("slean-binary").finish();
+        let mut k = of("slean");
         for (key, v) in &env {
             k.str(key).str(v);
         }
@@ -191,18 +197,12 @@ impl Slean {
 pub const ENV_SLOTS: usize = 24;
 
 /// spec 040 FR54: the variables every slean run of the oracle gets unless `--slean-env` (or the
-/// shell) sets them: the proof-term cache off (`SLEAN_PROOF_CACHE=0`; spec 017 DEC-8 turns it on
-/// by default in batch builds), so that every parity run elaborates from scratch and a cached
-/// proof never stands in for one the run would build; and the CDN off (`SLEAN_CDN=0`; spec 006
-/// FR9, spec 035 DEC-15 turn it on by default), so that no run fetches objects over the network
-/// and every run builds what it checks (the coordinator, Dec 13); and Lake's sharing of modules
-/// across checkouts off (`SLEAN_LAKE_SHARE=0`; spec 031 FR105 turns it on by default), so that a
-/// test's build restores no module another test's built, and prints what stock Lake prints.
-pub const PARITY_DEFAULTS: &[(&str, &str)] = &[
-    ("SLEAN_CDN", "0"),
-    ("SLEAN_PROOF_CACHE", "0"),
-    ("SLEAN_LAKE_SHARE", "0"),
-];
+/// shell) sets them: the CDN off (`SLEAN_CDN=0`; spec 006 FR9, spec 035 DEC-15 turn it on by
+/// default), so that no run fetches objects over the network and every run builds what it checks
+/// (the coordinator, Dec 13). Every other setting is a user's default: with the proof cache and Lake's
+/// sharing off here while they were on for users, no comparison saw either give a stale result
+/// (Dec 21).
+pub const PARITY_DEFAULTS: &[(&str, &str)] = &[("SLEAN_CDN", "0")];
 
 /// The padding variables a side with `own` variables of its own gets (at least 0).
 pub fn padding_slots(own: usize) -> usize {
@@ -283,27 +283,25 @@ mod truncate_tests {
 mod tests {
     use super::*;
 
-    /// spec 040 FR54: every slean run keeps the proof-term cache and the CDN off unless asked
-    /// otherwise (positive control: an explicit `--slean-env SLEAN_PROOF_CACHE=1` stays).
+    /// spec 040 FR54: a slean run is offline unless asked otherwise, and has no other setting that a
+    /// user does not (positive control: an explicit `--slean-env SLEAN_CDN=1` stays).
     #[test]
-    fn parity_runs_keep_the_proof_cache_off() {
+    fn a_parity_run_is_offline_and_otherwise_a_users() {
         let dir = std::env::temp_dir().join(format!("slean-oracle-pc-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let bin = dir.join("lean");
         std::fs::copy("/bin/true", &bin).unwrap();
-        let sl = Slean::with_env(&bin, vec![]).unwrap();
-        assert!(
-            sl.env
-                .contains(&("SLEAN_PROOF_CACHE".to_string(), "0".to_string()))
-        );
-        let on = vec![("SLEAN_PROOF_CACHE".to_string(), "1".to_string())];
-        let sl = Slean::with_env(&bin, on).unwrap();
-        let pc: Vec<_> = sl
-            .env
-            .iter()
-            .filter(|(k, _)| k == "SLEAN_PROOF_CACHE")
-            .collect();
-        assert_eq!(pc, [&("SLEAN_PROOF_CACHE".to_string(), "1".to_string())]);
+        let settings = |asked: &[(&str, &str)]| {
+            let own = |(k, v): &(&str, &str)| (k.to_string(), v.to_string());
+            let sl = Slean::with_env(&bin, asked.iter().map(own).collect()).unwrap();
+            let shell = |k: &str| std::env::var_os(k).is_some();
+            let mut set = sl.env;
+            set.retain(|(k, _)| k.starts_with("SLEAN_") && !shell(k));
+            set
+        };
+        let of = |v: &str| vec![("SLEAN_CDN".to_string(), v.to_string())];
+        assert_eq!(settings(&[]), of("0"));
+        assert_eq!(settings(&[("SLEAN_CDN", "1")]), of("1"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

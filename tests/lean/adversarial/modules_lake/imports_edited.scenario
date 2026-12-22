@@ -1,0 +1,65 @@
+Only import lines change: one becomes public, private, `all` or `meta`, moves, appears twice, goes away
+while another module still brings the same names, or a file turns into a `module` and back. What a
+module two imports above can see changes with it, so some of these builds fail, always in a module
+whose text did not change.
+
+--! file Adv/A.lean
+module
+
+public section
+namespace Adv
+def a (n : Nat) : Nat := n + 1
+@[expose] def aExposed (n : Nat) : Nat := n + 2
+private def aPrivate : Nat := 3
+instance aInst : Inhabited (Nat → Nat) := ⟨a⟩
+end Adv
+--! file Adv/B.lean
+module
+
+public import Adv.A
+public section
+def Adv.b : Nat := Adv.a 1 + Adv.aExposed 1
+--! file Adv/C.lean
+module
+
+public import Adv.B
+public section
+def Adv.c : Nat := Adv.a Adv.b
+private theorem Adv.c_eq : Adv.aExposed 1 = 3 := rfl
+--! file Main.lean
+import Adv.C
+def main : IO Unit := IO.println s!"{Adv.c} {Adv.a 5}"
+--! probe
+#eval (Adv.c, Adv.b)
+--! step private, so the module above loses it
+--! fails
+--! edit Adv/B.lean: public import Adv.A ==> import Adv.A
+--! step the module above imports it itself
+--! edit Adv/C.lean: public import Adv.B ==> public import Adv.B\npublic import Adv.A
+--! step the import twice, in the other order
+--! edit Adv/C.lean: public import Adv.B\npublic import Adv.A ==> public import Adv.A\npublic import Adv.B\nimport Adv.A
+--! step only privately
+--! edit Adv/C.lean: public import Adv.A\npublic import Adv.B\nimport Adv.A ==> import Adv.A\npublic import Adv.B
+--! step everything of it
+--! edit Adv/C.lean: import Adv.A\npublic ==> import all Adv.A\npublic
+--! edit Adv/C.lean: Adv.a Adv.b ==> Adv.a Adv.b + Adv.aPrivate
+--! step no longer everything
+--! fails
+--! edit Adv/C.lean: import all Adv.A ==> import Adv.A
+--! step without the private definition
+--! edit Adv/C.lean: + Adv.aPrivate ==> + 4
+--! step only at compile time
+--! fails
+--! edit Adv/C.lean: import Adv.A\npublic ==> meta import Adv.A\npublic
+--! step public again below
+--! edit Adv/B.lean: import Adv.A ==> public import Adv.A
+--! step the lowest file no module
+--! fails
+--! edit Adv/A.lean: module\n\npublic section\n ==> \n
+--! step no file a module
+--! edit Adv/B.lean: module\n\npublic import Adv.A\npublic section ==> import Adv.A
+--! edit Adv/C.lean: module\n\nmeta import Adv.A\npublic import Adv.B\npublic section ==> import Adv.A\nimport Adv.B
+--! step the lowest one a module again
+--! edit Adv/A.lean: \nnamespace Adv ==> module\npublic section\nnamespace Adv
+--! step an import that brings nothing goes away
+--! edit Adv/C.lean: import Adv.A\nimport Adv.B ==> import Adv.B

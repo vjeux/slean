@@ -2,9 +2,7 @@
 //! induction and cases principles, and the information recorded about them.
 
 use crate::meta::imports::MetaResult;
-use crate::tactic::calls;
 use crate::tactic::names;
-use lean_obj::Obj;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo;
@@ -180,61 +178,26 @@ pub fn set_fun_ind_info(c: &mut CoreM<'_>, info: FunIndInfo) -> MetaResult<()> {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.setFunIndInfo", boxed)]
     pub fn set_fun_ind_info(c: &mut CoreM<'_>, info: FunIndInfo) -> MetaResult<()> {
         crate::tactic::init_ports();
         super::set_fun_ind_info(c, info)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.getFunInductName", boxed)]
     pub fn get_fun_induct_name(decl_name: Name, unfolding: bool) -> Name {
         crate::tactic::init_ports();
         super::get_fun_induct_name(&decl_name, unfolding)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.getFunCasesName", boxed)]
     pub fn get_fun_cases_name(decl_name: Name, unfolding: bool) -> Name {
         crate::tactic::init_ports();
         super::get_fun_cases_name(&decl_name, unfolding)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.getMutualInductName", boxed)]
     pub fn get_mutual_induct_name(decl_name: Name, unfolding: bool) -> Name {
         crate::tactic::init_ports();
         super::get_mutual_induct_name(&decl_name, unfolding)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.getFunInduct?", boxed)]
-    pub fn get_fun_induct_q(
-        c: &mut CoreM<'_>,
-        unfolding: bool,
-        cases: bool,
-        decl_name: Name,
-    ) -> MetaResult<lean_types::Option<Name>> {
-        crate::tactic::init_ports();
-        Ok(
-            match super::get_fun_induct_q(c, unfolding, cases, &decl_name)? {
-                Some(n) => lean_types::Option::some(n),
-                None => lean_types::Option::none(),
-            },
-        )
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.getFunIndInfoForInduct?", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn get_fun_ind_info_for_induct_q(
-        c: &mut CoreM<'_>,
-        induct_name: Name,
-    ) -> MetaResult<lean_types::Option<FunIndInfo>> {
-        crate::tactic::init_ports();
-        Ok(
-            match super::get_fun_ind_info_for_induct_q(c, &induct_name)? {
-                Some(i) => lean_types::Option::some(i),
-                None => lean_types::Option::none(),
-            },
-        )
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.getFunIndInfo?", boxed)]
     pub fn get_fun_ind_info_q(
         c: &mut CoreM<'_>,
         cases: bool,
@@ -248,11 +211,5 @@ pub mod exports {
                 None => lean_types::Option::none(),
             },
         )
-    }
-
-    #[allow(dead_code)]
-    fn _unused(o: Obj) -> Obj {
-        let _ = calls::nat_to_usize;
-        o
     }
 }

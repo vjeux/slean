@@ -1,6 +1,8 @@
 //! Idle heaps give their free pages' memory back to the system (spec 010 FR18): this binary
 //! allocates from slean-rt-core's heap explicitly (its global allocator is the C library's) and
 //! reads the process's resident set. A binary of its own: it measures the whole process.
+//! Not in a `memcheck` build, whose quarantine keeps freed blocks off their pages.
+#![cfg(all(target_os = "linux", not(feature = "memcheck")))]
 
 use slean_rt_core::alloc::{FRAGMENT_DELAYS, alloc_small, collect, free_small, purge_delay_ms};
 use slean_rt_core::lean::lean_object;
@@ -42,7 +44,6 @@ fn after_the_fragment_delay() {
 /// back only after `FRAGMENT_DELAYS` purge delays (not after one), then the whole empty segments
 /// once those go too. The positive control, `collect` without purging: the resident set
 /// stayed at its peak.
-#[cfg(target_os = "linux")]
 #[test]
 fn idle_heaps_give_free_pages_back() {
     short_purge_delay();

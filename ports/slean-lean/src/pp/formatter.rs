@@ -1252,7 +1252,7 @@ pub fn format(
                     &name_of(&["format", "width"]),
                     120,
                 );
-                f = crate::pp::formatter::one_line_pretty(f, &Nat::small(width));
+                f = crate::pp::formatter::one_line_pretty(f, &width);
             }
             Ok(slean_init::core_data::init::data::format::basic::fill(f))
         },

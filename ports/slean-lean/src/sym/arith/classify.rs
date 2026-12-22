@@ -173,10 +173,7 @@ fn try_comm_ring_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
         lopt(no_zero_div_inst),
         lopt(field_inst),
     );
-    modify_arith_state(s, |st| {
-        let rings = st.rings().clone().push(ring);
-        st.with_rings(rings)
-    });
+    modify_arith_state(s, |st| st.update_rings(|rings| rings.push(ring)));
     Ok(Some(id))
 }
 
@@ -198,10 +195,7 @@ fn try_non_comm_ring_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
         semiring_inst,
         char_inst,
     );
-    modify_arith_state(s, |st| {
-        let v = st.nc_rings().clone().push(r);
-        st.with_nc_rings(v)
-    });
+    modify_arith_state(s, |st| st.update_nc_rings(|v| v.push(r)));
     Ok(Some(id))
 }
 
@@ -282,10 +276,7 @@ fn try_comm_semiring_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
         LOption::none(),
         LOption::none(),
     );
-    modify_arith_state(s, |st| {
-        let v = st.semirings().clone().push(sr);
-        st.with_semirings(v)
-    });
+    modify_arith_state(s, |st| st.update_semirings(|v| v.push(sr)));
     // Link the envelope ring back to this semiring.
     let rid = ring_id.to_u64().map_or(usize::MAX, |v| v as usize);
     let sid = id.clone();
@@ -317,10 +308,7 @@ fn try_non_comm_semiring_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
         LOption::none(),
         LOption::none(),
     );
-    modify_arith_state(s, |st| {
-        let v = st.nc_semirings().clone().push(sr);
-        st.with_nc_semirings(v)
-    });
+    modify_arith_state(s, |st| st.update_nc_semirings(|v| v.push(sr)));
     Ok(Some(id))
 }
 

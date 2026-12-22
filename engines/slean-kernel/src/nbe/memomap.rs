@@ -19,6 +19,13 @@ impl Key for (u32, u32, u32) {
     }
 }
 
+impl Key for u32 {
+    #[inline(always)]
+    fn hash32(&self) -> u32 {
+        ((mix2(u64::from(*self), 0) >> 32) as u32) | 1
+    }
+}
+
 impl Key for (u32, u32) {
     #[inline(always)]
     fn hash32(&self) -> u32 {
@@ -43,6 +50,9 @@ pub(crate) struct MemoMap<K, V> {
     /// the slots): emptying a map a small session used clears those alone (spec 014 FR60).
     filled: Vec<u32>,
     tracked: bool,
+    /// The most slots it grows to ([`MAX_SLOTS`]; `usize::MAX` for a map whose entries are no
+    /// cache's, [`MemoMap::unbounded`]).
+    most: usize,
 }
 
 /// The most slots a map grows to: one that would grow past them empties instead (its entries
@@ -53,6 +63,11 @@ pub(crate) struct MemoMap<K, V> {
 const MAX_SLOTS: usize = 1 << 24;
 #[cfg(test)]
 const MAX_SLOTS: usize = 1 << 13;
+
+/// Whether an empty map of `size` slots records those it fills: when 32 bits number them all.
+fn tracks(size: usize) -> bool {
+    size <= 1 << 32
+}
 
 /// Slots for `n` entries: twice as many, a power of two.
 fn size_for(n: usize) -> usize {
@@ -68,7 +83,17 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
             mask: size - 1,
             len: 0,
             filled: Vec::new(),
-            tracked: true,
+            tracked: tracks(size),
+            most: MAX_SLOTS,
+        }
+    }
+
+    /// An empty map with room for `n` entries that never forgets one: an answer that could be another
+    /// one if it was looked for again (spec 014 FR85).
+    pub(crate) fn unbounded(n: usize) -> Self {
+        MemoMap {
+            most: usize::MAX,
+            ..MemoMap::with_capacity(n)
         }
     }
 
@@ -80,6 +105,7 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
 
     /// The value of `k`.
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     pub(crate) fn get(&self, k: &K) -> Option<&V> {
         let h = k.hash32();
         let mut i = self.home(h);
@@ -103,9 +129,10 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
 
     /// Sets the value of `k`.
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     pub(crate) fn insert(&mut self, k: K, v: V) {
         if (self.len + 1) * 2 > self.slots.len() {
-            if self.slots.len() >= MAX_SLOTS {
+            if self.slots.len() >= self.most {
                 self.empty();
             } else {
                 self.grow();
@@ -131,49 +158,12 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
         }
     }
 
-    /// Removes `k`'s entry, if any (spec 014 FR30: a region's entries go when it is rolled
-    /// back): the entries after it in its run move back over the hole, so that every entry
-    /// stays reachable from its home slot.
-    pub(crate) fn remove(&mut self, k: &K) {
-        let h = k.hash32();
-        let mut i = self.home(h);
-        loop {
-            let s = &self.slots[i];
-            if s.0 == 0 {
-                return;
-            }
-            if s.0 == h && s.1 == *k {
-                break;
-            }
-            i = (i + 1) & self.mask;
-        }
-        let mut j = i;
-        loop {
-            j = (j + 1) & self.mask;
-            let s = self.slots[j];
-            if s.0 == 0 {
-                break;
-            }
-            let home = self.home(s.0);
-            let movable = if i <= j {
-                home <= i || home > j
-            } else {
-                home <= i && home > j
-            };
-            if movable {
-                self.slots[i] = s;
-                i = j;
-            }
-        }
-        self.slots[i] = (0, K::default(), V::default());
-        self.len -= 1;
-    }
-
     /// Records that slot `i` was filled, or stops recording once that is more than an eighth of
     /// the slots (emptying then fills them all).
     #[inline(always)]
     fn note_filled(&mut self, i: usize) {
         if self.filled.len() < self.slots.len() / 8 {
+            // (In 32 bits: `tracks`.)
             self.filled.push(i as u32);
         } else {
             self.tracked = false;
@@ -182,6 +172,7 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
 
     /// Drops every entry, keeping the slots: those filled since the last time, if known, else
     /// all of them.
+    #[allow(clippy::indexing_slicing)] // the dirty list holds slots of this table
     fn clear_slots(&mut self) {
         if self.tracked {
             for &i in &self.filled {
@@ -191,11 +182,11 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
             self.slots.fill((0, K::default(), V::default()));
         }
         self.filled.clear();
-        self.tracked = true;
+        self.tracked = tracks(self.slots.len());
         self.len = 0;
     }
 
-    /// Drops every entry, keeping the slots: a map at [`MAX_SLOTS`] that would grow.
+    /// Drops every entry, keeping the slots: a map at its bound that would grow.
     #[cold]
     #[inline(never)]
     fn empty(&mut self) {
@@ -204,6 +195,7 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
 
     #[cold]
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     fn grow(&mut self) {
         let old = std::mem::take(&mut self.slots);
         let size = old.len() * 2;
@@ -231,7 +223,7 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
             self.slots = vec![(0, K::default(), V::default()); size];
             self.mask = size - 1;
             self.filled.clear();
-            self.tracked = true;
+            self.tracked = tracks(size);
         } else if self.len > 0 || !self.tracked {
             self.clear_slots();
         }
@@ -242,12 +234,6 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
     #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
         self.len
-    }
-
-    /// Its entries (spec 014 FR30's check after a rollback).
-    #[cfg(debug_assertions)]
-    pub(crate) fn entries(&self) -> impl Iterator<Item = (&K, &V)> {
-        self.slots.iter().filter(|s| s.0 != 0).map(|s| (&s.1, &s.2))
     }
 
     /// The heap bytes of its slots.
@@ -287,7 +273,7 @@ mod tests {
     }
 
     /// spec 014 FR60: emptying a map clears every slot its entries filled, whether it recorded
-    /// them (few entries, some removed) or not (more than an eighth of its slots, or grown), and
+    /// them (few entries) or not (more than an eighth of its slots, or grown), and
     /// a map emptied that way keeps its slots.
     #[test]
     fn emptying_a_memo_map_clears_the_slots_it_filled() {
@@ -297,8 +283,6 @@ mod tests {
         for i in 0..40u32 {
             m.insert((i, 1), i);
         }
-        m.remove(&(3, 1));
-        m.remove(&(17, 1));
         assert!(m.tracked && m.filled.len() == 40);
         m.reset(1 << 10);
         assert!(empty(&m) && m.len() == 0 && m.filled.is_empty());
@@ -324,27 +308,26 @@ mod tests {
         assert_eq!(m.get(&(4, 3)), None);
     }
 
-    /// spec 014 FR30: entries removed from a memo map, in any order and across growths, are gone,
-    /// and every other entry still has its value.
+    /// spec 014 FR85: a map that must not forget grows past the bound of a cache's and keeps every entry.
     #[test]
-    fn a_memo_map_keeps_what_is_left_after_removals() {
-        let mut m: MemoMap<(u32, u32), u32> = MemoMap::with_capacity(4);
-        for i in 0..3000u32 {
-            m.insert((i % 7, i), i);
+    fn an_unbounded_map_keeps_every_entry() {
+        let mut m: MemoMap<(u32, u32), u32> = MemoMap::unbounded(4);
+        let n = 4 * super::MAX_SLOTS as u32;
+        for i in 0..n {
+            m.insert((i, i + 1), i);
         }
-        let gone = |i: u32| i % 5 == 2 || (2000..2600).contains(&i);
-        for i in (0..3000u32).rev().filter(|&i| gone(i) && i % 2 == 0) {
-            m.remove(&(i % 7, i));
+        assert!(m.slots.len() > super::MAX_SLOTS);
+        assert!((0..n).all(|i| m.get(&(i, i + 1)) == Some(&i)));
+        m.reset(4);
+        assert_eq!(
+            (m.len(), m.get(&(0, 1))),
+            (0, None),
+            "a new session's is empty"
+        );
+        for i in 0..n {
+            m.insert((i, i + 1), i);
         }
-        for i in (0..3000u32).filter(|&i| gone(i) && i % 2 == 1) {
-            m.remove(&(i % 7, i));
-        }
-        // Removing what is not there changes nothing.
-        m.remove(&(9, 9));
-        for i in 0..3000u32 {
-            assert_eq!(m.get(&(i % 7, i)).copied(), (!gone(i)).then_some(i), "{i}");
-        }
-        assert_eq!(m.len(), (0..3000u32).filter(|&i| !gone(i)).count());
+        assert_eq!(m.len(), n as usize, "and as unbounded");
     }
 
     /// spec 014 FR17: a map stops growing at its bound and empties instead, its entries a cache's:

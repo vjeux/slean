@@ -77,10 +77,6 @@ fn arg_kinds_vec(m: &mut MetaM<'_>, f: Expr, n: Option<usize>) -> R<Vec<ArgKind>
 }
 
 /// `Lean.Expr.FoldRelevantConstantsImpl.argKinds fn n`.
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.argKinds",
-    boxed
-)]
 pub fn arg_kinds(m: &mut MetaM<'_>, f: Expr, n: Nat) -> R<LArray<Boxed<ArgKind>>> {
     let n = Some(n.to_u64().map_or(usize::MAX, |v| v as usize));
     let ks = arg_kinds_vec(m, f, n)?;
@@ -277,28 +273,10 @@ fn visit(
     }
 }
 
-/// `Lean.Expr.FoldRelevantConstantsImpl.foldUnsafe e init f`: `(fold f e init).run' {}` (the
-/// implementation of `foldRelevantConstants`).
-#[lean_obj::lean_export("_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.foldUnsafe", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-pub fn fold_unsafe(m: &mut MetaM<'_>, e: Expr, init: Obj, f: Obj) -> R<Obj> {
-    let f = Closure::from_obj(f);
-    let mut st = State::default();
-    let mut cb = |m: &mut MetaM<'_>, n: Name, acc: Obj| -> R<Obj> {
-        f.clone()
-            .call(m, vec![n.into_obj(), acc])
-            .map_err(Exception::from_obj)
-    };
-    fold(m, &mut st, &mut cb, e, init)
-}
-
 /// `Lean.Expr.FoldRelevantConstantsImpl.relevantConstantsOfEachUnsafe es cancelTk?`: the relevant
 /// constants of each expression, the heads' argument kinds shared; a traversal that throws gives
 /// `#[]` (interrupts and runtime exceptions still propagate); the cancel token is checked every 64
 /// expressions.
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.relevantConstantsOfEachUnsafe",
-    boxed
-)]
 pub fn relevant_constants_of_each_unsafe(
     m: &mut MetaM<'_>,
     es: &LArray<Expr>,
@@ -351,7 +329,6 @@ pub fn relevant_constants_of_each_unsafe(
 
 /// `Lean.Expr.relevantConstants e`: the constants of `e`, once each, instance arguments and proofs
 /// skipped.
-#[lean_obj::lean_export("Lean.Expr.relevantConstants", boxed)]
 pub fn relevant_constants(m: &mut MetaM<'_>, e: Expr) -> R<LArray<Name>> {
     let mut st = State::default();
     let mut out: Vec<Name> = Vec::new();
@@ -364,7 +341,6 @@ pub fn relevant_constants(m: &mut MetaM<'_>, e: Expr) -> R<LArray<Name>> {
 }
 
 /// `Lean.Expr.relevantConstantsAsSet e`: the same, as a `NameSet`.
-#[lean_obj::lean_export("Lean.Expr.relevantConstantsAsSet", boxed)]
 pub fn relevant_constants_as_set(m: &mut MetaM<'_>, e: Expr) -> R<TreeSet<Name>> {
     let mut st = State::default();
     let mut set = TreeSet::<Name>::empty();
@@ -388,30 +364,6 @@ fn local_hyps(m: &mut MetaM<'_>) -> Vec<Expr> {
             v.push(Expr::fvar(d.fvar_id().clone()));
         }
         v
-    })
-}
-
-/// `Lean.MVarId.getConstants g`: the constants of the goal and its hypotheses' types, metavariables
-/// instantiated.
-#[lean_obj::lean_export("Lean.MVarId.getConstants", boxed)]
-pub fn mvar_id_get_constants(
-    m: &mut MetaM<'_>,
-    g: lean_types::lean::expr::MVarId,
-) -> R<TreeSet<Name>> {
-    m.with_mvar_context(&g.clone(), |m| {
-        use lean_types::lean::metavar_context::MetavarDeclApi as _;
-        let ty = m.get_mvar_decl(&g)?.r#type().clone();
-        let ty = m.instantiate_mvars(ty);
-        let mut c = crate::data::util::fold_consts::get_used_constants_as_set(ty);
-        for t in local_hyps(m) {
-            let ty = m.infer_type(t)?;
-            let ty = m.instantiate_mvars(ty);
-            c = crate::data::data::name_map::basic::name_set_append(
-                c,
-                crate::data::util::fold_consts::get_used_constants_as_set(ty),
-            );
-        }
-        Ok(c)
     })
 }
 
@@ -466,144 +418,12 @@ fn max_count(c: &Config) -> usize {
         .map_or(usize::MAX, |v| v as usize)
 }
 
-/// `Lean.LibrarySuggestions.ppSelector selector g c`: `selector` on the pretty-printed goal.
-#[lean_obj::lean_export("Lean.LibrarySuggestions.ppSelector", boxed)]
-pub fn pp_selector(
-    m: &mut MetaM<'_>,
-    selector: Obj,
-    g: &lean_types::lean::expr::MVarId,
-    c: Config,
-) -> R<LArray<Suggestion>> {
-    let fmt = crate::meta::pp_goal::exports::pp_goal(m, g)?;
-    // `toString` of a `Format`: `Format.pretty f defWidth`.
-    let s = slean_init::core_data::init::data::format::basic::pretty(
-        fmt,
-        &Nat::small(120),
-        Nat::small(0),
-        Nat::small(0),
-    );
-    let r = Closure::from_obj(selector)
-        .call(m, vec![s.into_obj(), c.into_obj()])
-        .map_err(Exception::from_obj)?;
-    Ok(LArray::from_obj(r))
-}
-
 /// `fun _ => pure true` (MetaM).
 fn always_true() -> Obj {
     crate::server::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(1, |_, _| {
         Ok(Obj::boxed(1))
     })
     .into_obj()
-}
-
-/// `Lean.LibrarySuggestions.Selector.postFilter selector g c`: `c.filter` applied after `selector`
-/// (run without it).
-#[lean_obj::lean_export("Lean.LibrarySuggestions.Selector.postFilter", boxed)]
-pub fn selector_post_filter(
-    m: &mut MetaM<'_>,
-    selector: Obj,
-    g: lean_types::lean::expr::MVarId,
-    c: Config,
-) -> R<LArray<Suggestion>> {
-    let unfiltered = c.clone().with_filter(always_true());
-    let suggestions = run_selector(m, &selector, &g, &unfiltered)?;
-    let filter = Closure::from_obj(c.filter().clone());
-    let mut out = Vec::with_capacity(suggestions.len());
-    for s in suggestions {
-        let keep = filter
-            .clone()
-            .call(m, vec![s.name().clone().into_obj()])
-            .map_err(Exception::from_obj)?;
-        if keep.unbox() == Some(1) {
-            out.push(s);
-        }
-    }
-    Ok(to_array(out))
-}
-
-/// `Lean.LibrarySuggestions.Selector.maxSuggestions selector g c`: at most `c.maxSuggestions`.
-#[lean_obj::lean_export("Lean.LibrarySuggestions.Selector.maxSuggestions", boxed)]
-pub fn selector_max_suggestions(
-    m: &mut MetaM<'_>,
-    selector: Obj,
-    g: lean_types::lean::expr::MVarId,
-    c: Config,
-) -> R<LArray<Suggestion>> {
-    let mut suggestions = run_selector(m, &selector, &g, &c)?;
-    suggestions.truncate(max_count(&c));
-    Ok(to_array(suggestions))
-}
-
-/// `Std.HashMap (Name × Option String) Suggestion`'s key operations (`Hashable`/`BEq` of the pair).
-struct SuggestionKey;
-impl slean_rt::containers::key::KeyOps for SuggestionKey {
-    fn hash(&self, k: &Obj) -> u64 {
-        use lean_types::derive::Hashable as _;
-        let p = lean_types::Prod::<Name, lean_types::Option<LString>>::cast_ref(k);
-        let h2 = match p.snd().get() {
-            None => 11,
-            Some(s) => lean_types::hash_eq::mix_hash(s.hash(), 13),
-        };
-        lean_types::hash_eq::mix_hash(name_hash(p.fst()), h2)
-    }
-    fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        let (a, b) = (
-            lean_types::Prod::<Name, lean_types::Option<LString>>::cast_ref(a),
-            lean_types::Prod::<Name, lean_types::Option<LString>>::cast_ref(b),
-        );
-        name_beq(a.fst(), b.fst())
-            && match (a.snd().get(), b.snd().get()) {
-                (None, None) => true,
-                (Some(x), Some(y)) => x.as_str() == y.as_str(),
-                _ => false,
-            }
-    }
-}
-
-/// `Lean.LibrarySuggestions.Selector.combine selector₁ selector₂ g c`: both selectors' suggestions,
-/// the best score kept for each name and flag, best first, at most `c.maxSuggestions`.
-#[lean_obj::lean_export("Lean.LibrarySuggestions.Selector.combine", boxed)]
-pub fn selector_combine(
-    m: &mut MetaM<'_>,
-    selector1: Obj,
-    selector2: Obj,
-    g: lean_types::lean::expr::MVarId,
-    c: Config,
-) -> R<LArray<Suggestion>> {
-    use slean_rt::containers::hash_map::raw;
-    let s1 = run_selector(m, &selector1, &g, &c)?;
-    let s2 = run_selector(m, &selector2, &g, &c)?;
-    let ops = SuggestionKey;
-    let mut dedup = raw::empty(8);
-    for s in s1.into_iter().chain(s2) {
-        let key = lean_types::Prod::<Name, lean_types::Option<LString>>::new(
-            s.name().clone(),
-            s.flag().clone(),
-        )
-        .into_obj();
-        // `alter key fun | none => some s | some s' => if s.score > s'.score then some s else some s'`.
-        let v = match raw::find_entry(&ops, &dedup, &key) {
-            None => s.into_obj(),
-            Some((_, old)) => {
-                let old = Suggestion::cast_ref(old);
-                if s.score() > old.score() {
-                    s.into_obj()
-                } else {
-                    old.clone().into_obj()
-                }
-            }
-        };
-        dedup = raw::insert(&ops, dedup, key, v, true);
-    }
-    let mut deduped: Vec<Suggestion> = raw::fold(&dedup, Vec::new(), |mut acc, _, v| {
-        acc.push(Suggestion::cast_ref(v).clone());
-        acc
-    });
-    crate::server::support::qsort(&mut deduped, &mut |a: &Suggestion, b: &Suggestion| {
-        a.score() > b.score()
-    });
-    deduped.truncate(max_count(&c));
-    Ok(to_array(deduped))
 }
 
 /// `Lean.LibrarySuggestions.Selector.filterGrindAnnotated selector g c`: for `grind`, the
@@ -735,7 +555,6 @@ fn string_list(o: Obj) -> Vec<LString> {
 
 /// `Lean.LibrarySuggestions.isDeniedModule env moduleName`: some component of the module name is on
 /// the module deny list.
-#[lean_obj::lean_export("Lean.LibrarySuggestions.isDeniedModule", boxed)]
 pub fn is_denied_module(
     env: lean_types::lean::environment::LeanEnvironment,
     module_name: Name,
@@ -752,7 +571,6 @@ pub fn is_denied_module(
 /// `Lean.LibrarySuggestions.isDeniedPremise env name allowPrivate`: `sorryAx`, internal details
 /// (private names allowed with `allowPrivate`), instance-reducible and deprecated declarations,
 /// names and modules on the deny lists, unknown names and types headed by a denied prefix.
-#[lean_obj::lean_export("Lean.LibrarySuggestions.isDeniedPremise", boxed)]
 pub fn is_denied_premise(
     env: lean_types::lean::environment::LeanEnvironment,
     name: Name,
@@ -824,7 +642,6 @@ pub fn is_denied_premise(
 // ## The built-in selectors and the registered one
 
 /// `Lean.LibrarySuggestions.empty`: no suggestions.
-#[lean_obj::lean_export("Lean.LibrarySuggestions.empty", boxed, red_arg(void), red_arg_boxed)]
 pub fn empty(
     _m: &mut MetaM<'_>,
     _g: &lean_types::lean::expr::MVarId,
@@ -902,7 +719,7 @@ pub fn current_file(
     use lean_types::lean::data::s_map::SMapApi as _;
     let env = m.env();
     let max = max_count(&cfg);
-    let constants = crate::env::environment::constants(env.clone());
+    let constants = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
     let mut names: Vec<Name> = Vec::new();
     // `for (name, _) in env.constants.map₂`, in the map's order.
     slean_rt::containers::phash_map::raw::foldl(constants.map2(), (), |(), k, _| {
@@ -952,7 +769,6 @@ pub fn get_selector_impl(m: &mut MetaM<'_>) -> R<lean_types::Option<Closure>> {
 }
 
 /// `Lean.LibrarySuggestions.select g c`: the registered selector's suggestions for `g`.
-#[lean_obj::lean_export("Lean.LibrarySuggestions.select", boxed)]
 pub fn select(
     m: &mut MetaM<'_>,
     g: lean_types::lean::expr::MVarId,

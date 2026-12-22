@@ -114,6 +114,98 @@ fn array_insert_out_of_bounds_panics() {
     a.make_mut().insert(4, Nat::small(0));
 }
 
+/// spec 003 FR4: `CtorMut::field_mut` gives the field's own slot: a chain of cells is gone down and
+/// changed in place, each reference held once.
+#[test]
+fn a_field_is_updated_in_its_slot() {
+    let s = LString::new("x");
+    let cell = |tail: Obj| Obj::new_ctor(1, [s.clone().into_obj(), tail], 0).finish();
+    let mut l = cell(cell(cell(Obj::boxed(0))));
+    let last = {
+        let mut at = &mut l;
+        while !at.is_scalar() {
+            at = at.make_mut().unwrap().field_mut(1);
+        }
+        *at = Obj::boxed(9);
+        at.unbox()
+    };
+    assert_eq!(last, Some(9));
+    let tail = |o: &Obj| o.ctor().unwrap().field(1).clone();
+    assert_eq!(tail(&tail(&tail(&l))).unbox(), Some(9));
+    assert_eq!(s.as_obj().rc(), 4);
+    drop(l);
+    assert_eq!(s.as_obj().rc(), 1);
+}
+
+#[test]
+#[should_panic(expected = "field 2 of a constructor with 2 fields")]
+fn an_out_of_range_slot_panics() {
+    let mut o = Obj::new_ctor(0, [Obj::boxed(1), Obj::boxed(2)], 0).finish();
+    let _ = o.make_mut().unwrap().field_mut(2);
+}
+
+/// spec 010 FR11: `String`'s set and extract, over every character of a string by one of every width,
+/// in place when the string is exclusive and the widths agree, else in another string: text, length and
+/// linear mark as Lean's, another holder's string as it was.
+#[test]
+fn a_character_is_set_and_a_part_taken() {
+    let text = "aé€𝔸z";
+    for (i, old) in text.char_indices() {
+        for c in ['b', 'ö', '₤', '𝔹'] {
+            let want = format!("{}{c}{}", &text[..i], &text[i + old.len_utf8()..]);
+            for (shared, linear) in [(false, false), (true, false), (false, true)] {
+                let s = LString::new(text);
+                let s = if linear { s.mark_linear() } else { s };
+                let held = shared.then(|| s.clone());
+                let at = s.as_obj().addr();
+                let r = s.set_char(i, c);
+                assert_eq!((r.as_str(), r.utf8_len()), (want.as_str(), 5));
+                assert_eq!(r.is_marked_linear(), linear);
+                if !shared && c.len_utf8() == old.len_utf8() {
+                    assert_eq!(r.as_obj().addr(), at, "in place");
+                }
+                assert!(held.is_none_or(|h| h.as_str() == text && h.as_obj().rc() == 1));
+            }
+        }
+    }
+    for text in ["", "abc", text] {
+        let s = LString::new(text);
+        let ends: Vec<usize> = (0..=text.len())
+            .filter(|&i| text.is_char_boundary(i))
+            .collect();
+        for &b in &ends {
+            for &e in ends.iter().filter(|&&e| e >= b) {
+                let p = s.part(b, e);
+                assert_eq!(
+                    (p.as_str(), p.utf8_len()),
+                    (&text[b..e], text[b..e].chars().count())
+                );
+            }
+        }
+        // appended to a string with room, without, and to one another holds
+        for start in ["", "é", "0123456789"] {
+            for room in [0, 100] {
+                let a = LString::new(start).reserve(room);
+                let held = a.clone();
+                for a in [
+                    a.append_string(&s),
+                    LString::new(start).reserve(room).append_string(&s),
+                ] {
+                    assert_eq!(a.as_str(), format!("{start}{text}"));
+                    assert_eq!(a.utf8_len(), a.as_str().chars().count());
+                }
+                assert_eq!(held.as_str(), start);
+            }
+        }
+    }
+}
+
+#[test]
+#[should_panic(expected = "a character")]
+fn no_character_starts_at_the_end() {
+    let _ = LString::new("ab").set_char(2, 'c');
+}
+
 #[test]
 fn arrays_push_and_iterate() {
     let a: LArray<LString> = LArray::from_vec(vec![LString::new("p"), LString::new("q")]);

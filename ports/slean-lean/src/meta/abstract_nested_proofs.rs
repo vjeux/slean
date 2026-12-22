@@ -360,10 +360,4 @@ pub mod exports {
     pub fn abstract_nested_proofs(m: &mut MetaM<'_>, e: Expr, cache: bool) -> MetaResult<Expr> {
         super::abstract_nested_proofs(m, &e, cache)
     }
-
-    /// `Lean.Meta.AbstractNestedProofs.isNonTrivialProof`.
-    #[lean_obj::lean_export("Lean.Meta.AbstractNestedProofs.isNonTrivialProof", boxed)]
-    pub fn is_non_trivial_proof(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
-        super::is_non_trivial_proof(m, &e)
-    }
 }

@@ -3,7 +3,7 @@
 //! only its own thread may touch.
 
 use crate::obj::{Obj, Value};
-use slean_rt::lean::{lean_is_persistent, lean_mark_mt, lean_object};
+use slean_rt::lean::{lean_mark_mt, lean_object};
 use std::marker::PhantomData;
 
 /// A Lean value marked multi-threaded, so it can be sent to other threads and shared between
@@ -62,19 +62,6 @@ impl<T: Value> Shared<T> {
         &self.v
     }
 
-    /// spec 010 FR17: makes the value's immutable object graph sticky (`freeze_shared`): those
-    /// objects are never freed, and taking or dropping a reference to one touches no count, so
-    /// threads that share a large graph stop bouncing its counts' cache lines between cores. Use
-    /// it for values that live as long as the process anyway (a batch elaboration's
-    /// declarations): the memory of a frozen object is never given back.
-    pub fn freeze(&self) {
-        let o = self.v.as_obj();
-        // SAFETY: `o` is a valid object (or scalar) this handle holds a reference to, and its
-        // graph is thread-shared (`Shared::new` marked it multi-threaded), as `freeze_shared`
-        // requires; freezing only changes how the counts are represented.
-        unsafe { slean_rt::object::freeze_shared(o.as_raw()) }
-    }
-
     /// The value, owned by the thread that holds this handle.
     pub fn into_inner(self) -> T {
         self.v
@@ -106,8 +93,9 @@ pub struct Persistent<T: Value> {
     _t: PhantomData<fn() -> T>,
 }
 
-// SAFETY: the object (or scalar) is immutable and lives until the process exits: its count is 0,
-// so neither retains nor releases touch it, and `make_mut` on it copies.
+// SAFETY: the object (or scalar) is immutable and lives until the process exits: its count is 0, or
+// the sticky one, which retains and releases never bring back to one that frees it, and `make_mut`
+// on it copies.
 unsafe impl<T: Value> Send for Persistent<T> {}
 // SAFETY: as for `Send`: only reads.
 unsafe impl<T: Value> Sync for Persistent<T> {}
@@ -121,11 +109,13 @@ impl<T: Value> Clone for Persistent<T> {
 impl<T: Value> Copy for Persistent<T> {}
 
 impl<T: Value> Persistent<T> {
-    /// `Some` when `v` is a scalar or a persistent object (count 0).
+    /// `Some` when `v` is a scalar or an object never freed: a persistent one (count 0), or one other
+    /// threads held when it was marked (the sticky count, spec 010 FR26). Ask it of the object this
+    /// thread marked: of a part of it, another thread's marking may be on its way there.
     pub fn of(v: &T) -> Option<Persistent<T>> {
         let o = v.as_obj();
         // SAFETY: `o` is a valid object (checked not scalar), whose header is readable.
-        let persistent = o.is_scalar() || unsafe { lean_is_persistent(o.as_raw()) };
+        let persistent = o.is_scalar() || unsafe { slean_rt::object::is_kept(o.as_raw()) };
         persistent.then(|| Persistent {
             ptr: o.as_raw(),
             _t: PhantomData,
@@ -195,6 +185,113 @@ impl<T: Value> PersistentCell<T> {
     }
 }
 
+/// The cells of a page of a [`PersistentTable`]: 4 KiB of them.
+pub const CELLS_PER_PAGE: usize = 512;
+
+/// A table of [`PersistentCell`]s that threads share (spec 017 FR58), allocated zeroed (pages no
+/// cell of which is stored stay out of the resident set, spec 010 FR23), its cells laid out a page
+/// at a time, with a flag a page set once a cell of it is stored. A page's cells are read only once
+/// its flag is set, so a page is first touched by the write storing into it: read first, it would
+/// map the zero page, which that write then copies, flushing the TLB of every CPU running a thread
+/// of the process (`lake exe graph` importing 520 modules spent 59% of its samples sending and
+/// taking those flushes, 3% after).
+pub struct PersistentTable<T: Value> {
+    /// A page of cells more than the table's, its cells from `at` on, the first at a page (an
+    /// allocation is aligned to less than a page).
+    cells: Box<[PersistentCell<T>]>,
+    at: usize,
+    len: usize,
+    stored: Box<[std::sync::atomic::AtomicBool]>,
+}
+
+impl<T: Value> PersistentTable<T> {
+    /// `len` empty cells.
+    pub fn new(len: usize) -> PersistentTable<T> {
+        let pages = len.div_ceil(CELLS_PER_PAGE);
+        // SAFETY: an empty cell is its null pointer, all zero bits (its `PhantomData` has none), so
+        // zeroed memory is initialized empty cells.
+        let cells: Box<[PersistentCell<T>]> = unsafe {
+            Box::new_zeroed_slice(pages * CELLS_PER_PAGE + CELLS_PER_PAGE - 1).assume_init()
+        };
+        let size = std::mem::size_of::<PersistentCell<T>>();
+        let page = CELLS_PER_PAGE * size;
+        let at = (page - cells.as_ptr() as usize % page) % page / size;
+        let stored = (0..pages).map(|_| Default::default()).collect();
+        PersistentTable {
+            cells,
+            at,
+            len,
+            stored,
+        }
+    }
+
+    /// How many cells it has.
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    /// Whether it has none.
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// How many pages its cells take.
+    pub fn pages(&self) -> usize {
+        self.stored.len()
+    }
+
+    /// The value cell `i` holds, if one was stored (no cell of a page not stored into is read).
+    #[inline(always)]
+    pub fn get(&self, i: usize) -> Option<Persistent<T>> {
+        let page = self.stored.get(i / CELLS_PER_PAGE)?;
+        if !page.load(std::sync::atomic::Ordering::Acquire) {
+            return None;
+        }
+        self.cell(i).get()
+    }
+
+    /// Cell `i`, below the pages' cells.
+    #[inline(always)]
+    fn cell(&self, i: usize) -> &PersistentCell<T> {
+        debug_assert!(i < self.pages() * CELLS_PER_PAGE);
+        // SAFETY: `at + i` is below `at` plus the pages' cells, and `at` below a page: within
+        // `cells`, which holds a page of cells more than the pages'.
+        unsafe { self.cells.get_unchecked(self.at + i) }
+    }
+
+    /// Stores `v` into cell `i` unless it holds a value, and returns the value it holds now
+    /// (another thread's when it stored first); `None` for a cell past the table.
+    pub fn set(&self, i: usize, v: Persistent<T>) -> Option<Persistent<T>> {
+        use std::sync::atomic::Ordering::{Relaxed, Release};
+        let page = self
+            .stored
+            .get(i / CELLS_PER_PAGE)
+            .filter(|_| i < self.len)?;
+        let stored = self.cell(i).set(v);
+        // Then its page's flag, so that a lookup seeing it reads a page written.
+        if !page.load(Relaxed) {
+            page.store(true, Release);
+        }
+        Some(stored)
+    }
+
+    /// `f(i, value)` for each value the cells of pages `pages` hold.
+    pub fn for_each_stored(
+        &self,
+        pages: std::ops::Range<usize>,
+        mut f: impl FnMut(usize, Persistent<T>),
+    ) {
+        use std::sync::atomic::Ordering::Acquire;
+        for page in pages.filter(|&p| self.stored.get(p).is_some_and(|s| s.load(Acquire))) {
+            for i in page * CELLS_PER_PAGE..((page + 1) * CELLS_PER_PAGE).min(self.len) {
+                if let Some(v) = self.cell(i).get() {
+                    f(i, v);
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -231,6 +328,80 @@ mod tests {
             .as_str()
             .to_string();
         assert!(got.iter().all(|g| *g == kept), "{got:?} all {kept}");
+    }
+
+    /// spec 017 FR58, spec 010 FR23: a table's cell gives the first value stored into it, by
+    /// whichever of eight threads storing at once; a cell no value was stored into gives none, and
+    /// no cell of a page none of whose cells was stored is read; each value stored is listed by
+    /// its page once.
+    #[test]
+    fn a_persistent_table_reads_only_pages_stored_into() {
+        let n = 3 * CELLS_PER_PAGE + 5;
+        let table = std::sync::Arc::new(PersistentTable::<LString>::new(n));
+        assert_eq!((table.len(), table.pages()), (n, 4));
+        let rows = [0, 1, 2 * CELLS_PER_PAGE + 7, n - 1];
+        let threads: Vec<_> = (0..8)
+            .map(|t| {
+                let table = table.clone();
+                std::thread::spawn(move || {
+                    rows.map(|i| {
+                        let v = LString::new(&format!("{i} from {t}"));
+                        v.as_obj().mark_persistent();
+                        let p = Persistent::of(&v).expect("a persistent value");
+                        table
+                            .set(i, p)
+                            .expect("a cell of the table")
+                            .get()
+                            .as_str()
+                            .to_string()
+                    })
+                })
+            })
+            .collect();
+        let got: Vec<[String; 4]> = threads.into_iter().map(|t| t.join().unwrap()).collect();
+        for (k, &i) in rows.iter().enumerate() {
+            let kept = table
+                .get(i)
+                .expect("a value stored")
+                .get()
+                .as_str()
+                .to_string();
+            assert!(got.iter().all(|g| g[k] == kept), "row {i}: {kept}");
+        }
+        assert!(table.get(2).is_none() && table.get(CELLS_PER_PAGE).is_none());
+        // Its cells start at a page, and a cell of a page not stored into is not read: a value put
+        // in one behind the flag stays unseen until a cell of its page is stored.
+        assert_eq!(table.cell(0) as *const _ as usize % 4096, 0);
+        let hidden = CELLS_PER_PAGE + 3;
+        let v = LString::new("hidden");
+        v.as_obj().mark_persistent();
+        table
+            .cell(hidden)
+            .set(Persistent::of(&v).expect("persistent"));
+        assert!(table.get(hidden).is_none());
+        let mut listed = Vec::new();
+        table.for_each_stored(1..2, |i, _| listed.push(i));
+        assert!(listed.is_empty(), "{listed:?}");
+        table
+            .set(hidden + 1, Persistent::of(&v).expect("persistent"))
+            .expect("a cell");
+        assert_eq!(
+            table.get(hidden).map(|p| p.get().as_str().to_string()),
+            Some("hidden".into())
+        );
+        let past = LString::new("past");
+        past.as_obj().mark_persistent();
+        assert!(
+            table
+                .set(n, Persistent::of(&past).expect("persistent"))
+                .is_none()
+        );
+        let mut listed = Vec::new();
+        table.for_each_stored(0..table.pages(), |i, _| listed.push(i));
+        assert_eq!(
+            listed,
+            [0, 1, hidden, hidden + 1, 2 * CELLS_PER_PAGE + 7, n - 1]
+        );
     }
 
     /// spec 003 FR8: a shared value crosses threads with balanced counts: a thousand clones

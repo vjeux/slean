@@ -1,0 +1,53 @@
+Only the lakefile changes: an option of every module, a weak option, an argument of `lean`, the default
+targets, the program's root and name, a library's globs, a build type, and an error in the file itself.
+The modules' texts stay, and each option shows in what they elaborate to.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv", "main"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_exe]]
+name = "main"
+root = "Main"
+--! file Adv/A.lean
+def Adv.auto (xs : List Nat) : Nat := xs.length
+theorem Adv.long (p q : Prop) (hp : p) (hq : q) : p ∧ q := ⟨hp, hq⟩
+--! file Adv/B.lean
+import Adv.A
+set_option linter.unusedVariables true in
+def Adv.b (unused : Nat) : Nat := Adv.auto [1, 2]
+#check fun (x : Nat) => x + 1
+--! file Main.lean
+import Adv.B
+def main : IO Unit := IO.println s!"main {Adv.b 0}"
+--! file Other.lean
+import Adv.A
+def main : IO Unit := IO.println s!"other {Adv.auto [1]}"
+--! probe
+#eval Adv.b 0
+--! step an option for every module
+--! fails
+--! edit lakefile.toml: name = "adversarial"\n ==> name = "adversarial"\nleanOptions = { pp.explicit = true, warningAsError = true }\n
+--! step that option gone
+--! edit lakefile.toml: = true, warningAsError = true } ==> = true }
+--! step the library's own option instead
+--! edit lakefile.toml: leanOptions = { pp.explicit = true }\n ==> \n
+--! edit lakefile.toml: globs = ["Adv.+"] ==> globs = ["Adv.+"]\nleanOptions = { pp.funBinderTypes = true }
+--! step the program's root
+--! edit lakefile.toml: root = "Main" ==> root = "Other"
+--! step and back, unoptimized
+--! edit lakefile.toml: root = "Other" ==> root = "Main"\nbuildType = "debug"
+--! step only one module in the library, and no program
+--! edit lakefile.toml: globs = ["Adv.+"] ==> globs = ["Adv.A"]
+--! edit lakefile.toml: defaultTargets = ["Adv", "main"] ==> defaultTargets = ["Adv"]
+--! step an error in the lakefile
+--! fails
+--! edit lakefile.toml: root = "Main" ==> root = Main
+--! step repaired, with everything back
+--! edit lakefile.toml: root = Main ==> root = "Main"
+--! edit lakefile.toml: globs = ["Adv.A"] ==> globs = ["Adv.+"]
+--! edit lakefile.toml: defaultTargets = ["Adv"] ==> defaultTargets = ["Adv", "main"]

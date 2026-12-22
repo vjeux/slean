@@ -1026,55 +1026,53 @@ impl ASimp {
 
     // --- DefaultAlt.lean
 
-    fn alt_no_used_params(&self, alt: &AltN) -> bool {
-        match alt {
-            AltN::Alt(_, ps, _) => self.a.params_of(*ps).iter().all(|&p| !self.is_used(p)),
-            AltN::Default(_) => true,
+    /// `getMaxOccs`: the first alternative whose code the most alternatives have, and how many.
+    fn max_occs(&self, alts: &[AltN]) -> (usize, usize) {
+        let occs = |i: usize| {
+            let code = alt_code(&alts[i]);
+            let later = alts[i + 1..].iter();
+            1 + later
+                .filter(|a| self.a.alpha_eqv(alt_code(a), code))
+                .count()
+        };
+        let (mut at, mut max) = (0, occs(0));
+        for i in 1..alts.len() {
+            let n = occs(i);
+            if n > max {
+                (at, max) = (i, n);
+            }
         }
+        (at, max)
     }
 
     /// `addDefaultAlt`.
     pub(super) fn add_default_alt(&mut self, alts: Vec<AltN>) -> Vec<AltN> {
-        if alts.len() <= 1 {
+        if alts.len() <= 1 || alts.iter().any(|a| matches!(a, AltN::Default(_))) {
             return alts;
         }
-        let default_idx = alts.iter().position(|a| matches!(a, AltN::Default(_)));
-        let unused_idx = match default_idx {
-            Some(_) => None,
-            None => alts.iter().position(|a| self.alt_no_used_params(a)),
-        };
-        let Some(root_idx) = default_idx.or(unused_idx) else {
-            return alts;
-        };
-        let root = alts[root_idx].clone();
-        let root_code = alt_code(&root);
-        let mut different = Vec::new();
-        let mut eqv = Vec::new();
-        for (idx, alt) in alts.iter().enumerate() {
-            if idx == root_idx {
-                continue;
-            }
-            if self.alt_no_used_params(alt) && self.a.alpha_eqv(alt_code(alt), root_code) {
-                eqv.push(alt.clone());
-            } else {
-                different.push(alt.clone());
-            }
-        }
-        if eqv.is_empty() {
+        let (at, occs) = self.max_occs(&alts);
+        if occs == 1 {
             return alts;
         }
         self.mark_simplified();
-        if let AltN::Alt(_, ps, _) = root {
-            self.a.erase_params(ps);
-        }
-        for alt in &eqv {
-            if let AltN::Alt(_, ps, _) = alt {
-                self.a.erase_params(*ps);
+        let max = alt_code(&alts[at]);
+        let mut rest = Vec::new();
+        let mut first = true;
+        for alt in alts {
+            if !self.a.alpha_eqv(alt_code(&alt), max) {
+                rest.push(alt);
+                continue;
             }
-            self.a.erase_code(alt_code(alt));
+            if let AltN::Alt(_, ps, k) = alt {
+                self.a.erase_params(ps);
+                if !first {
+                    self.a.erase_code(k);
+                }
+                first = false;
+            }
         }
-        different.push(AltN::Default(root_code));
-        different
+        rest.push(AltN::Default(max));
+        rest
     }
 
     // --- Main.lean

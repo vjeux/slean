@@ -185,7 +185,7 @@ fn m_name(m: &Obj) -> &Name {
     Name::cast_ref(field(m, 1))
 }
 
-fn m_pkg(m: &Obj) -> &Obj {
+pub(crate) fn m_pkg(m: &Obj) -> &Obj {
     field(m_lib(m), 0)
 }
 

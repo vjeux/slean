@@ -244,6 +244,8 @@ fn std_gen_ref() -> lean_obj::monad::LeanRef<Obj> {
 /// `IO.setRandSeed n` (Random.lean:131): `IO.stdGenRef.set (mkStdGen n)`.
 #[lean_obj::lean_export("IO.setRandSeed", world, boxed)]
 pub fn io_set_rand_seed(n: &Nat) {
+    // what `IO.rand` draws next, in whichever command
+    slean_rt::observe::outside();
     std_gen_ref().set(mk_std_gen(n).into_obj());
 }
 
@@ -251,11 +253,8 @@ pub fn io_set_rand_seed(n: &Nat) {
 /// advances.
 #[lean_obj::lean_export("IO.rand", world, boxed)]
 pub fn io_rand(lo: &Nat, hi: &Nat) -> Nat {
-    // spec 031 FR106: the generator's seed is random (`IO.stdGenRef`'s initializer): a number
-    // drawn from it is an input no plan observes.
-    if slean_base::observe::on() {
-        slean_base::observe::emit(&slean_base::observe::Event::Volatile { what: "randomness" });
-    }
+    // the generator's seed is random (`IO.stdGenRef`'s initializer)
+    slean_rt::observe::outside();
     let r = std_gen_ref();
     let state = StdGen::from_obj(r.get());
     let (v, state) = rand_nat_std(state, lo, hi);

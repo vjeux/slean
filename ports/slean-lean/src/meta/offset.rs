@@ -573,9 +573,7 @@ pub fn is_def_eq_offset(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> MetaResult<u8>
      -> MetaResult<u8> {
         let ty = m.infer_type(s.clone())?;
         let nat = Expr::r#const(N_NAT.get().clone(), List::nil());
-        if m.with_new_mctx_depth(false, |m| {
-            crate::meta::expr_def_eq::is_expr_def_eq_aux_impl(m, ty, nat)
-        })? {
+        if m.with_new_mctx_depth(false, |m| crate::meta::arena::is_def_eq_native(m, ty, nat))? {
             x(m)
         } else {
             Ok(LUNDEF)
@@ -584,7 +582,7 @@ pub fn is_def_eq_offset(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> MetaResult<u8>
     let is_def_eq = |m: &mut MetaM<'_>, a: Expr, b: Expr| -> MetaResult<u8> {
         if_nat_expr(m, &mut |m| {
             Ok(
-                if crate::meta::expr_def_eq::is_expr_def_eq_aux_impl(m, a.clone(), b.clone())? {
+                if crate::meta::arena::is_def_eq_native(m, a.clone(), b.clone())? {
                     LTRUE
                 } else {
                     LFALSE
@@ -653,7 +651,6 @@ pub mod exports {
     pub fn matches_instance(m: &mut MetaM<'_>, e: Expr, inst: Expr) -> MetaResult<bool> {
         super::matches_instance(m, &e, &inst)
     }
-    #[lean_obj::lean_export("Lean.Meta.isOffset?", boxed)]
     pub fn is_offset_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -662,11 +659,9 @@ pub mod exports {
             super::is_offset_q(m, &e)?.map(|(a, b)| lean_types::Prod::new(a, b)),
         ))
     }
-    #[lean_obj::lean_export("Lean.Meta.mkOffset", boxed)]
     pub fn mk_offset(m: &mut MetaM<'_>, e: Expr, k: Nat) -> MetaResult<Expr> {
         super::mk_offset(m, e, k)
     }
-    #[lean_obj::lean_export("Lean.Meta.isDefEqOffset", boxed, ret_repr = u8)]
     pub fn is_def_eq_offset(
         m: &mut MetaM<'_>,
         s: Expr,

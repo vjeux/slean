@@ -15,7 +15,7 @@ use lean_types::init::prelude::{Name, Syntax, SyntaxApi, TSyntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::CommandM;
-use slean_lean::elab::syntax::throw_error_at_cmd;
+use slean_lean::core::rt::monad_env::throw_error_at;
 
 type R<T> = Result<T, Exception>;
 
@@ -213,7 +213,7 @@ pub(crate) fn mk_config_fields_s(
     let mut fields = NameMap::empty();
     for x in fs.iter() {
         if !quote::is_of_kind(x, &name("Lake.DSL.declField")) {
-            throw_error_at_cmd::<()>(m, x, msg("ill-formed field declaration syntax"))?;
+            throw_error_at::<_, ()>(m, x, msg("ill-formed field declaration syntax"))?;
             continue;
         }
         let id = quote::arg(x, 0);
@@ -345,7 +345,7 @@ pub(crate) fn elab_config_s(
     config: Syntax,
 ) -> R<Obj> {
     let bad = |m: &mut CommandM<'_>, config: &Syntax| -> R<Obj> {
-        throw_error_at_cmd(m, config, msg("ill-formed configuration syntax"))
+        throw_error_at(m, config, msg("ill-formed configuration syntax"))
     };
     if !quote::is_of_kind(&config, &name("Lake.DSL.optConfig")) {
         return bad(m, &config);

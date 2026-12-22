@@ -53,10 +53,10 @@ pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<(bool, String), String> {
         return Ok((ok, out + &err));
     }
     let o = Command::new("git")
-        .args(args)
+        .args(both_names(args))
         .current_dir(dir)
         .output()
-        .map_err(|e| format!("git {}: {e}", args.join(" ")))?;
+        .map_err(|e| format!("git {}: {e}", crate::relay::shown(args)))?;
     Ok((
         o.status.success(),
         String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr),
@@ -468,7 +468,8 @@ fn rebase(dir: &Path, remote: &str) -> Result<String, String> {
 
 /// Runs the rebase `start` (`git pull --rebase …`, `git rebase <upstream>`) in `dir`. A
 /// Cargo.lock conflict takes the upstream's lock and re-resolves the workspace's own entries
-/// (spec 004 FR13); any other conflict aborts the rebase: `Err` with git's output (no file is
+/// (spec 004 FR13), and a Markdown file where both sides only added lines at one place keeps both
+/// (spec 004 FR77); any other conflict aborts the rebase: `Err` with git's output (no file is
 /// generated: each is its owner's to resolve).
 pub fn rebase_with(dir: &Path, start: &[&str]) -> Result<(), String> {
     rebase_collect(dir, start).map(|_| ())
@@ -482,39 +483,20 @@ pub fn rebase_collect(dir: &Path, start: &[&str]) -> Result<Vec<String>, String>
     while !ok && rounds < 100 {
         rounds += 1;
         let names = git(dir, &["diff", "--name-only", "--diff-filter=U"])?.1;
-        let conflicted: Vec<(String, String)> = names
-            .lines()
-            .filter(|l| !l.trim().is_empty())
-            .map(|p| {
-                let ours = git(dir, &["show", &format!(":2:{p}")])
-                    .map(|(_, s)| s.lines().take(3).collect::<Vec<_>>().join("\n"))
-                    .unwrap_or_default();
-                (p.to_string(), ours)
-            })
-            .collect();
-        // spec 004 FR13: a Cargo.lock conflict takes main's lock and re-resolves the workspace's
-        // own entries offline (seconds; the coordinator, Dec 10).
-        if !conflicted.iter().any(|(p, _)| p == "Cargo.lock") {
+        let conflicted: Vec<&str> = names.lines().filter(|l| !l.trim().is_empty()).collect();
+        if conflicted.is_empty() {
             break;
         }
-        git(dir, &["checkout", "--ours", "--", "Cargo.lock"])?;
-        let o = Command::new("cargo")
-            .args(["update", "--workspace", "--offline"])
-            .current_dir(dir)
-            .output()
-            .map_err(|e| format!("cargo update: {e}"))?;
-        if !o.status.success() {
-            let _ = git(dir, &["rebase", "--abort"]);
-            return Err(format!(
-                "push: resolving the Cargo.lock conflict (`cargo update --workspace --offline`) failed:\n{}",
-                String::from_utf8_lossy(&o.stderr)
-            ));
-        }
-        git(dir, &["add", "--", "Cargo.lock"])?;
-        println!("push: rebase conflict in Cargo.lock: main's lock, workspace entries re-resolved");
-        all_files.push("Cargo.lock".to_string());
-        if conflicted.iter().any(|(p, _)| p != "Cargo.lock") {
-            break;
+        for p in &conflicted {
+            let resolved = match *p {
+                "Cargo.lock" => resolve_lock(dir)?,
+                p => p.ends_with(".md") && keep_both_additions(dir, p)?,
+            };
+            if !resolved {
+                let _ = git(dir, &["rebase", "--abort"]);
+                return Err(out);
+            }
+            all_files.push(p.to_string());
         }
         (ok, out) = git(dir, &["-c", "core.editor=true", "rebase", "--continue"])?;
     }
@@ -523,6 +505,79 @@ pub fn rebase_collect(dir: &Path, start: &[&str]) -> Result<Vec<String>, String>
         return Err(out);
     }
     Ok(all_files)
+}
+
+/// spec 004 FR13: a Cargo.lock conflict takes main's lock and re-resolves the workspace's own entries
+/// offline (seconds; the coordinator, Dec 10). An error, the rebase aborted, when that fails.
+fn resolve_lock(dir: &Path) -> Result<bool, String> {
+    git(dir, &["checkout", "--ours", "--", "Cargo.lock"])?;
+    let o = Command::new("cargo")
+        .args(["update", "--workspace", "--offline"])
+        .current_dir(dir)
+        .output()
+        .map_err(|e| format!("cargo update: {e}"))?;
+    if !o.status.success() {
+        let _ = git(dir, &["rebase", "--abort"]);
+        return Err(format!(
+            "push: resolving the Cargo.lock conflict (`cargo update --workspace --offline`) failed:\n{}",
+            String::from_utf8_lossy(&o.stderr)
+        ));
+    }
+    git(dir, &["add", "--", "Cargo.lock"])?;
+    println!("push: rebase conflict in Cargo.lock: main's lock, workspace entries re-resolved");
+    Ok(true)
+}
+
+/// spec 004 FR77: resolves the conflicts of the Markdown file `path` when in each of them both sides
+/// only added lines (a requirement, a row of a table): main's, then the branch's. Whether it did; a
+/// line either side changed is left to the branch's owner.
+fn keep_both_additions(dir: &Path, path: &str) -> Result<bool, String> {
+    git(dir, &["checkout", "--conflict=diff3", "--", path])?;
+    let file = dir.join(path);
+    let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let Some(both) = both_additions(&text) else {
+        return Ok(false);
+    };
+    std::fs::write(&file, both).map_err(|e| format!("{}: {e}", file.display()))?;
+    git(dir, &["add", "--", path])?;
+    println!("push: rebase conflict in {path}: both sides only added lines, both kept");
+    Ok(true)
+}
+
+/// The text of a file with diff3 conflict markers, each conflict replaced by its two sides; `None`
+/// when one of them changes or deletes a line of the common text.
+fn both_additions(text: &str) -> Option<String> {
+    let mut out = String::new();
+    let mut lines = text.split_inclusive('\n');
+    while let Some(l) = lines.next() {
+        if !l.starts_with("<<<<<<< ") {
+            out.push_str(l);
+            continue;
+        }
+        let mut ours = vec![];
+        loop {
+            let l = lines.next()?;
+            if l.starts_with("||||||| ") {
+                break;
+            }
+            ours.push(l);
+            out.push_str(l);
+        }
+        if lines.next()?.trim_end() != "=======" {
+            return None;
+        }
+        loop {
+            let l = lines.next()?;
+            if l.starts_with(">>>>>>> ") {
+                break;
+            }
+            // (A line both sides added is one addition.)
+            if l.trim().is_empty() || !ours.contains(&l) {
+                out.push_str(l);
+            }
+        }
+    }
+    Some(out)
 }
 
 /// Pushes HEAD of the repository at `dir` to `remote`'s main until it lands or `tries` run out.
@@ -539,6 +594,11 @@ pub fn push_until_landed(
 ) -> Result<String, String> {
     // The full checks, outside the lock.
     let mut checked_on = rebase(dir, remote)?;
+    // spec 004 FR72: an agent's commits and the lander's unions alike.
+    crate::internal_names::refuse(dir, &checked_on, "HEAD", "push")?;
+    if let Some(why) = crate::lander::unapproved(dir, &checked_on, "HEAD") {
+        return Err(format!("push: {why}"));
+    }
     set_check_base(&checked_on);
     check(None)?;
     // The push lock, for the final step only.
@@ -919,6 +979,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // After the lock is released: the shared record of every push's wait and hold.
     if let Some((holder, waited, held)) = LAST_TIMES.lock().ok().and_then(|mut t| t.take()) {
         log_push_remote(&root, "origin", &auth, &holder, waited, held, &head);
+    }
+    if let Ok(left) = std::fs::read_to_string(root.join(crate::prepush::NOT_RUN)) {
+        println!("push: NOT RUN before it landed: {left}");
     }
     Ok(())
 }
@@ -1380,6 +1443,86 @@ mod tests {
     }
 
     /// spec 004 FR13: only a push whose own diff changes generator code or tables, or a global
+    /// A scratch repository whose `main` and `feature` each changed `spec.md` (from `base`) their own
+    /// way, on `feature`.
+    fn two_versions(name: &str, base: &str, main: &str, feature: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("slean-push-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let run = |args: &[&str]| {
+            let (ok, out) = git(&dir, args).unwrap();
+            assert!(ok, "git {args:?}: {out}");
+        };
+        run(&["init", "-q", "-b", "main"]);
+        run(&["config", "user.email", "t@example.com"]);
+        run(&["config", "user.name", "t"]);
+        for (branch, text) in [("main", base), ("feature", feature), ("main", main)] {
+            if branch == "feature" {
+                run(&["checkout", "-q", "-b", "feature"]);
+            } else if text == main {
+                run(&["checkout", "-q", "main"]);
+            }
+            std::fs::write(dir.join("spec.md"), text).unwrap();
+            run(&["add", "-A"]);
+            run(&["commit", "-q", "-m", branch]);
+        }
+        run(&["checkout", "-q", "feature"]);
+        dir
+    }
+
+    /// spec 004 FR77: main and a branch that each added a requirement and its row at one place of a
+    /// spec both land, main's first, in both places.
+    #[test]
+    fn two_additions_to_a_document_both_land() {
+        let of = |r: &str, t: &str| format!("- FR1\n{r}\n| FR1 | a |\n{t}\nend\n");
+        let dir = two_versions(
+            "additions",
+            &of("", ""),
+            &of("- FR2\n- FR3\n", "| FR2 | b |\n"),
+            &of("- FR4\n", "| FR4 | d |\n"),
+        );
+        let resolved = super::rebase_collect(&dir, &["rebase", "main"]).unwrap();
+        assert_eq!(resolved, ["spec.md"]);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("spec.md")).unwrap(),
+            of("- FR2\n- FR3\n- FR4\n", "| FR2 | b |\n| FR4 | d |\n")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 004 FR77: a line both sides changed, or one side changed beside the other's addition,
+    /// stops the rebase, the branch as it was.
+    #[test]
+    fn a_changed_line_stays_a_conflict() {
+        for (name, main, feature) in [
+            ("changed", "a\nmain\nc\n", "a\nfeature\nc\n"),
+            ("beside", "a\nb\nadded\nc\n", "a\nchanged\nc\n"),
+        ] {
+            let dir = two_versions(name, "a\nb\nc\n", main, feature);
+            assert!(
+                super::rebase_collect(&dir, &["rebase", "main"]).is_err(),
+                "{name}"
+            );
+            assert_eq!(
+                std::fs::read_to_string(dir.join("spec.md")).unwrap(),
+                feature
+            );
+            let (_, status) = git(&dir, &["status", "--porcelain=v1", "--branch"]).unwrap();
+            assert_eq!(status.trim(), "## feature", "{name}");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+        let conflict = "<<<<<<< main\nx\n||||||| base\n=======\ny\n>>>>>>> branch\n";
+        assert_eq!(super::both_additions(conflict).as_deref(), Some("x\ny\n"));
+        assert_eq!(
+            super::both_additions(&conflict.replace("base\n", "base\nold\n")),
+            None
+        );
+        assert_eq!(
+            super::both_additions("no conflict\n").as_deref(),
+            Some("no conflict\n")
+        );
+    }
+
     /// spec 004 FR13: a Cargo.lock conflict in a rebase takes main's lock and re-resolves the
     /// workspace's entries offline; both sides' new crates are in the result.
     #[test]
@@ -1746,23 +1889,35 @@ pub const LOCK_RENEW_SECS: u64 = 60;
 /// Git's empty tree, which every repository has.
 pub(crate) const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
+/// `args` for git, a `diff` or `log` naming a renamed file by both its names (spec 004 FR19), code moved
+/// to a documentation name being code taken out, and each name as it is, not quoted: a letter beyond
+/// ASCII would hide how it ends.
+pub(crate) fn both_names<'a>(args: &[&'a str]) -> Vec<&'a str> {
+    let mut args = args.to_vec();
+    if matches!(args.first(), Some(&"diff" | &"log")) {
+        args.insert(1, "--no-renames");
+        args.splice(0..0, ["-c", "core.quotePath=false"]);
+    }
+    args
+}
+
 pub(crate) fn git_out(dir: &Path, args: &[&str]) -> Result<String, String> {
     if let Some(r) = crate::relay::intercept(dir, args) {
         let (ok, out, err) = r?;
         if !ok {
-            return Err(format!("git {}: {}", args.join(" "), err.trim()));
+            return Err(format!("git {}: {}", crate::relay::shown(args), err.trim()));
         }
         return Ok(out.trim().to_string());
     }
     let o = Command::new("git")
-        .args(args)
+        .args(both_names(args))
         .current_dir(dir)
         .output()
-        .map_err(|e| format!("git {}: {e}", args.join(" ")))?;
+        .map_err(|e| format!("git {}: {e}", crate::relay::shown(args)))?;
     if !o.status.success() {
         return Err(format!(
             "git {}: {}",
-            args.join(" "),
+            crate::relay::shown(args),
             String::from_utf8_lossy(&o.stderr).trim()
         ));
     }
@@ -2311,15 +2466,15 @@ mod union_tests {
     /// honours deletions (crate::merge_lines' tests cover its semantics).
     #[test]
     fn append_only_files_use_the_line_keyed_merge() {
+        use crate::merge_lines::{DRIVER, ROWS};
         let attrs = include_str!("../../.gitattributes");
-        for f in [
-            "xtask/src/abi/updates.txt",
-            "engines/slean-oracle/data/mathlib-canary.txt",
+        for (f, driver) in [
+            ("xtask/src/abi/updates.txt", DRIVER),
+            ("engines/slean-oracle/data/mathlib-canary.txt", DRIVER),
+            ("specs/**/*.md", ROWS),
+            ("DIFFERENCES.md", ROWS),
         ] {
-            assert!(
-                attrs.contains(&format!("{f} merge={}", crate::merge_lines::DRIVER)),
-                "{f}"
-            );
+            assert!(attrs.contains(&format!("{f} merge={driver}\n")), "{f}");
         }
         assert!(!attrs.contains("merge=union"));
     }

@@ -34,21 +34,6 @@ pub fn mk_node(vs: LArray<Obj>, cs: Children) -> T {
     T::mk(vs, cs)
 }
 
-/// `Trie.asNode t`.
-pub fn as_node(t: &T) -> Prod<LArray<Obj>, Children> {
-    Prod::new(t.vs().clone(), t.children().clone())
-}
-
-/// `Trie.nodeValues t`.
-pub fn node_values(t: &T) -> LArray<Obj> {
-    t.vs().clone()
-}
-
-/// `Trie.nodeChildren t`.
-pub fn node_children(t: &T) -> Children {
-    t.children().clone()
-}
-
 /// `Trie.isEmptyNode t`.
 pub fn is_empty_node(t: &T) -> bool {
     t.vs().is_empty() && t.children().is_empty()
@@ -122,10 +107,6 @@ fn call3(f: &Obj, a: Obj, b: Obj, c: Obj) -> Obj {
     Closure::cast_ref(f).apply3(a, b, c)
 }
 
-fn call2(f: &Obj, a: Obj, b: Obj) -> Obj {
-    Closure::cast_ref(f).apply2(a, b)
-}
-
 /// The compiled entries.
 pub mod exports {
     use super::*;
@@ -134,27 +115,12 @@ pub mod exports {
     pub fn trie_size(t: &T) -> Nat {
         super::trie_size(t)
     }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.mkNode", erased = [0], red_arg(x1, x2))]
     pub fn mk_node(vs: LArray<Obj>, cs: Children) -> T {
         super::mk_node(vs, cs)
     }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.asNode", erased = [0], red_arg(x1))]
-    pub fn as_node(t: T) -> Prod<LArray<Obj>, Children> {
-        super::as_node(&t)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.nodeValues", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
-    pub fn node_values(t: &T) -> LArray<Obj> {
-        super::node_values(t)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.nodeChildren", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
-    pub fn node_children(t: &T) -> Children {
-        super::node_children(t)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.isEmptyNode", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
     pub fn is_empty_node(t: &T) -> bool {
         super::is_empty_node(t)
     }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.fold", erased = [0, 1], red_arg(x2, x3, x4, x5))]
     pub fn trie_fold(keys: LArray<Key>, f: Obj, init: Obj, t: T) -> Obj {
         super::trie_fold(
             &keys,
@@ -163,11 +129,6 @@ pub mod exports {
             &t,
         )
     }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.foldValues", erased = [0, 1], red_arg(x2, x3, x4))]
-    pub fn trie_fold_values(f: Obj, init: Obj, t: T) -> Obj {
-        super::trie_fold_values(&|s, a| call2(&f, s, a.clone()), init, &t)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.fold", erased = [0, 1], red_arg(x2, x3, x4))]
     pub fn fold(f: Obj, init: Obj, d: DiscrTree<Obj>) -> Obj {
         super::fold(
             &|s, k, a| call3(&f, s, k.clone().into_obj(), a.clone()),
@@ -175,32 +136,12 @@ pub mod exports {
             &d,
         )
     }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.foldValues", erased = [0, 1], red_arg(x2, x3, x4))]
-    pub fn fold_values(f: Obj, init: Obj, d: DiscrTree<Obj>) -> Obj {
-        super::fold_values(&|s, a| call2(&f, s, a.clone()), init, &d)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.containsValueP", erased = [0], boxed, red_arg(x1, x2))]
-    pub fn contains_value_p(d: DiscrTree<Obj>, f: Obj) -> bool {
-        let r = super::fold_values(
-            &|r, a| {
-                let r = r.unbox() == Some(1);
-                let b = r || Closure::cast_ref(&f).apply1(a.clone()).unbox() == Some(1);
-                Obj::boxed(b as usize)
-            },
-            Obj::boxed(0),
-            &d,
-        );
-        r.unbox() == Some(1)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.values", erased = [0], red_arg(x1))]
     pub fn values(d: DiscrTree<Obj>) -> LArray<Obj> {
         super::values(&d)
     }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.toArray", erased = [0], red_arg(x1))]
     pub fn to_array(d: DiscrTree<Obj>) -> LArray<Prod<LArray<Key>, Obj>> {
         super::to_array(&d)
     }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.size", erased = [0], red_arg(x1))]
     pub fn size(d: DiscrTree<Obj>) -> Nat {
         super::size(&d)
     }

@@ -8,7 +8,7 @@ instance : Size Nat := ⟨1⟩
 import Ws.A
 def b : Nat := Size.size Nat
 theorem b_eq : b = 1 := rfl
--- incr-lake: edit Ws/A.lean rebuilt=Ws.B
+-- incr-lake: edit Ws/A.lean
 class Size (α : Type) where
   size : Nat
 instance : Size Nat := ⟨1⟩

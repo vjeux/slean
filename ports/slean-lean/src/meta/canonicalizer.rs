@@ -308,13 +308,6 @@ pub mod exports {
     }
     use super::*;
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Canonicalizer.0.Lean.Meta.Canonicalizer.mkKey",
-        boxed
-    )]
-    pub fn mk_key(m: &mut MetaCanonM<'_>, e: Expr) -> R<u64> {
-        super::mk_key(m, &e)
-    }
     #[lean_obj::lean_export("Lean.Meta.Canonicalizer.canon", boxed)]
     pub fn canon(m: &mut MetaCanonM<'_>, e: Expr) -> R<Expr> {
         super::canon(m, &e)

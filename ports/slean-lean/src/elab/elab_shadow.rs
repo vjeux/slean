@@ -2,10 +2,11 @@
 //! term the native arena elaborator answers ([`arena_elab::try_elab_term`]) is elaborated again by
 //! the ported elaborator (`elabUsingElabFns`) from the same saved state, and what each leaves is
 //! compared: the term (its metavariables instantiated) or the exception, the metavariables FR28
-//! registers that are still unassigned (synthetic ones with their kinds and syntax, pending ones,
-//! their error contexts), the postponed universe constraints, the auto-bound universe names, the
-//! `let rec`s to lift, the macro scope, the auxiliary declaration name generator, the new messages
-//! and the new info trees. Generated metavariable, universe metavariable, unique and free variable
+//! registers that are still unassigned (synthetic ones with their types, their syntax and what their
+//! kinds hold, an instance's extra message among it; the pending ones in order; their error contexts
+//! and argument names), the universe metavariables' error contexts, the postponed universe
+//! constraints, the auto-bound universe names, the `let rec`s to lift, the macro scope, the auxiliary
+//! declaration name generator, the new messages and the new info trees. Generated metavariable, universe metavariable, unique and free variable
 //! ids (`_uniq.N`, `?m.N`, `?u.N`, `_fvar.N`) are compared up to one consistent renaming per term
 //! (spec 001 DEC-9), as is a cached hash that only a renamed name below it explains; the name
 //! generator's counter, the metavariable context's internal declarations and the caches are not
@@ -21,14 +22,20 @@
 use lean_obj::graph::{Node, node};
 use lean_obj::{Obj, Value as _};
 use lean_types::Option as LOption;
-use lean_types::init::prelude::{Name, Syntax};
+use lean_types::init::prelude::{Name, PosRaw, Syntax};
 use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
 use lean_types::lean::elab::term::term_elab_m::{
-    TermSavedState, TermSavedStateApi as _, TermStateApi as _,
+    LevelMVarErrorInfo, LevelMVarErrorInfoApi as _, MVarErrorInfo, MVarErrorInfoApi as _,
+    MVarErrorKind, MVarErrorKindView, SyntheticMVarDecl, SyntheticMVarDeclApi as _,
+    SyntheticMVarKind, SyntheticMVarKindView, TermSavedState, TermSavedStateApi as _,
+    TermStateApi as _,
 };
 use lean_types::lean::expr::{Expr, MVarId};
-use lean_types::lean::meta::basic::{SavedStateApi as _, StateApi as _};
-use lean_types::lean::metavar_context::MetavarContextApi as _;
+use lean_types::lean::message::MessageData;
+use lean_types::lean::meta::basic::{PostponedEntryApi as _, SavedStateApi as _, StateApi as _};
+use lean_types::lean::metavar_context::{
+    MetavarContext, MetavarContextApi as _, MetavarDeclApi as _,
+};
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt as _;
@@ -292,21 +299,28 @@ fn where_differs(cmp: &Cmp, a: &Obj, b: &Obj, depth: usize) -> String {
     )
 }
 
-/// `text` with generated ids numbered by first appearance, each kind on its own (DEC-9).
+/// `text` with generated ids numbered by first appearance, each kind on its own (DEC-9); a child
+/// generator's id is its whole path (`_uniq.7.12`, a proof elaborated on its own thread).
 fn normalize_ids(text: &str) -> String {
-    const KINDS: [&str; 4] = ["?m.", "?u.", "_uniq.", "_fvar."];
-    let mut maps: [HashMap<String, usize>; 4] = Default::default();
+    const KINDS: [&str; 5] = ["?m.", "?u.", "_uniq.", "_fvar.", "_mvar."];
+    let mut maps: [HashMap<String, usize>; 5] = Default::default();
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     'outer: while !rest.is_empty() {
         for (k, kind) in KINDS.iter().enumerate() {
             if let Some(after) = rest.strip_prefix(kind) {
-                let digits: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
-                if !digits.is_empty() {
+                let number = |s: &str| s.bytes().take_while(u8::is_ascii_digit).count();
+                let mut len = number(after);
+                if len > 0 {
+                    while let Some(child) = after[len..].strip_prefix('.')
+                        && number(child) > 0
+                    {
+                        len += 1 + number(child);
+                    }
                     let n = maps[k].len();
-                    let id = *maps[k].entry(digits.clone()).or_insert(n);
+                    let id = *maps[k].entry(after[..len].to_owned()).or_insert(n);
                     let _ = std::fmt::Write::write_fmt(&mut out, format_args!("{kind}#{id}"));
-                    rest = &after[digits.len()..];
+                    rest = &after[len..];
                     continue 'outer;
                 }
             }
@@ -375,47 +389,153 @@ fn list_elems(o: &Obj) -> Vec<Obj> {
 
 /// `file:line:col` of `stx`'s start.
 fn pos_text(m: &TermM<'_>, stx: &Syntax) -> String {
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    let cold = m.inner().inner().ctx().to_cold();
     match slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false).get() {
-        Some(p) => {
-            let pos = crate::data::data::position::to_position(cold.file_map().clone(), p);
-            use lean_types::lean::data::position::PositionApi as _;
-            format!(
-                "{}:{}",
-                pos.line().to_small().unwrap_or(0),
-                pos.column().to_small().unwrap_or(0)
-            )
-        }
+        Some(p) => line_column(m, p),
         None => "?".into(),
     }
 }
 
-fn kind_text(o: &Obj) -> String {
-    match node(o) {
-        Node::Scalar(raw) => format!("{}", raw >> 1),
-        Node::Ctor { tag, .. } => format!("{tag}"),
-        _ => "?".into(),
-    }
+/// `line:column` of the place `p` in the file.
+fn line_column(m: &TermM<'_>, p: &PosRaw) -> String {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let cold = m.inner().inner().ctx().to_cold();
+    position_text(&crate::data::data::position::to_position(
+        cold.file_map().clone(),
+        p,
+    ))
+}
+
+fn position_text(pos: &lean_types::lean::data::position::Position) -> String {
+    use lean_types::lean::data::position::PositionApi as _;
+    format!(
+        "{}:{}",
+        pos.line().to_small().unwrap_or(0),
+        pos.column().to_small().unwrap_or(0)
+    )
+}
+
+/// A name's text.
+fn name_text(n: &Obj) -> String {
+    slean_init::core_data::init::data::to_string::name::name_to_string(
+        Name::cast_ref(n).clone(),
+        true,
+    )
+    .as_str()
+    .to_owned()
+}
+
+/// `stx`'s range, `line:column` to `line:column`.
+fn range_text(m: &TermM<'_>, stx: &Syntax) -> String {
+    let end = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false);
+    format!(
+        "{}-{}",
+        pos_text(m, stx),
+        end.get().map_or("?".into(), |p| line_column(m, p))
+    )
+}
+
+/// `e`'s text, its metavariables instantiated in `mctx`, the generated ids as they are.
+fn expr_text(e: &Expr, mctx: &MetavarContext) -> String {
+    use lean_types::ProdApi as _;
+    let e = crate::meta::imports::instantiate_mvars_core(mctx.clone(), e.clone())
+        .fst()
+        .clone();
+    crate::core::rt::imports::message_data_to_string(
+        crate::data::vocab::message_format::of_expr_port(e),
+    )
+    .as_str()
+    .to_owned()
+}
+
+/// A message's text in `m`'s contexts, `none` when there is none.
+fn extra_text(m: &mut TermM<'_>, msg: &LOption<MessageData>) -> TermResult<String> {
+    use crate::core::rt::trace::TraceM as _;
+    let Some(msg) = msg.get() else {
+        return Ok("none".into());
+    };
+    let msg = m.inner_mut().add_message_context(msg.clone())?;
+    let text = crate::core::rt::imports::message_data_to_string(msg);
+    Ok(format!("{:?}", text.as_str()))
+}
+
+/// What a synthetic metavariable's kind holds, the contexts it saved aside.
+fn synthetic_kind_text(
+    m: &mut TermM<'_>,
+    kind: &SyntheticMVarKind,
+    mctx: &MetavarContext,
+) -> TermResult<String> {
+    Ok(match kind.view() {
+        SyntheticMVarKindView::TypeClass { extra_error_msg_q } => {
+            format!(
+                "instance (extra message {})",
+                extra_text(m, extra_error_msg_q)?
+            )
+        }
+        SyntheticMVarKindView::Coe {
+            header_q,
+            expected_type,
+            e,
+            f_q,
+            mk_error_msg_q,
+        } => format!(
+            "coercion (header {:?}) of {} to {} in {:?}, own message {}",
+            header_q.get().map(|h| h.as_str()),
+            expr_text(e, mctx),
+            expr_text(expected_type, mctx),
+            f_q.get().map(|f| expr_text(f, mctx)),
+            mk_error_msg_q.get().is_some()
+        ),
+        SyntheticMVarKindView::Tactic {
+            tactic_code,
+            delay_on_m_vars,
+            ..
+        } => format!(
+            "tactic block {} (delayed on metavariables: {delay_on_m_vars})",
+            range_text(m, tactic_code)
+        ),
+        SyntheticMVarKindView::Postponed { .. } => "postponed term".into(),
+    })
+}
+
+/// What a metavariable's error context says.
+fn error_kind_text(
+    m: &mut TermM<'_>,
+    kind: &MVarErrorKind,
+    mctx: &MetavarContext,
+) -> TermResult<String> {
+    Ok(match kind.view() {
+        MVarErrorKindView::ImplicitArg { ctx, .. } => {
+            format!("implicit argument of {}", expr_text(ctx, mctx))
+        }
+        MVarErrorKindView::Hole => "hole".into(),
+        MVarErrorKindView::Custom { msg_data } => extra_text(m, &LOption::some(msg_data.clone()))?,
+        _ => unreachable!("MVarErrorKind has three constructors"),
+    })
 }
 
 /// What a native or a ported elaboration left, as the comparison reads it.
 struct Snapshot {
     /// The term, its metavariables instantiated, or the exception's text.
     outcome: Result<Expr, String>,
-    /// FR28's registrations of metavariables still unassigned: synthetic ones (`position kind`),
-    /// pending ones and error contexts (`position kind`), sorted.
+    /// FR28's registrations of metavariables still unassigned: the synthetic ones (their syntax,
+    /// type and kind), sorted; the pending ones among them, in order; the error contexts, in order,
+    /// each with its metavariable's argument name; the argument names, sorted.
     synthetic: Vec<String>,
-    pending: usize,
+    pending: Vec<String>,
     error_infos: Vec<String>,
-    level_error_infos: usize,
-    postponed: usize,
+    arg_names: Vec<String>,
+    /// The universe metavariables' error contexts, in order.
+    level_error_infos: Vec<String>,
+    /// The postponed universe constraints, `lhs =?= rhs` each, in order.
+    postponed: Vec<String>,
     level_names: Obj,
     let_recs: usize,
     macro_scope: Obj,
     aux_ngen: Obj,
     messages: Vec<String>,
     infos: Vec<String>,
+    /// The new trees' `TermInfo.expectedType?`s, which `InfoTree.format` leaves out.
+    expected_types: Vec<String>,
     /// The module's `extraModUses` so far.
     extra_mod_uses: Vec<String>,
 }
@@ -469,39 +589,66 @@ impl Snapshot {
             let id = MVarId::cast_ref(id);
             mctx.e_assignment().find(id).is_none() && mctx.d_assignment().find(id).is_none()
         };
+        let same_mvar = |a: &Obj, b: &Obj| MVarId::cast_ref(a) == MVarId::cast_ref(b);
+        let mut arg_names_map: Vec<(Obj, Obj)> = Vec::new();
+        tree_entries(el.mvar_arg_names(), &mut arg_names_map);
+        let arg_name = |id: &Obj| -> Option<String> {
+            let name = arg_names_map.iter().find(|(k, _)| same_mvar(k, id))?;
+            Some(name_text(&name.1))
+        };
         let mut synth: Vec<(Obj, Obj)> = Vec::new();
         tree_entries(el.synthetic_m_vars(), &mut synth);
-        let mut synthetic: Vec<String> = synth
-            .iter()
-            .filter(|(k, _)| unassigned(k))
-            .map(|(_, d)| match node(d) {
-                Node::Ctor {
-                    fields: [stx, kind],
-                    ..
-                } => format!("{} {}", pos_text(m, Syntax::cast_ref(stx)), kind_text(kind)),
-                _ => "?".into(),
+        let synth: Vec<(Obj, String)> = synth
+            .into_iter()
+            .filter(|(id, _)| unassigned(id))
+            .map(|(id, d)| {
+                let d = SyntheticMVarDecl::cast_ref(&d);
+                let ty = mctx
+                    .decls()
+                    .find(MVarId::cast_ref(&id))
+                    .map_or("?".into(), |d| expr_text(d.r#type(), &mctx));
+                let kind = synthetic_kind_text(m, d.kind(), &mctx)?;
+                let text = format!("{} {kind} : {ty}", range_text(m, d.stx()));
+                Ok((id, normalize_ids(&text)))
             })
-            .collect();
-        synthetic.sort();
+            .collect::<TermResult<_>>()?;
         let pending = list_elems(el.pending_m_vars().as_obj())
             .iter()
             .filter(|id| unassigned(id))
-            .count();
-        let mut error_infos: Vec<String> = list_elems(el.mvar_error_infos().as_obj())
-            .iter()
-            .filter_map(|info| match node(info) {
-                Node::Ctor {
-                    fields: [id, r#ref, kind],
-                    ..
-                } if unassigned(id) => Some(format!(
-                    "{} {}",
-                    pos_text(m, Syntax::cast_ref(r#ref)),
-                    kind_text(kind)
-                )),
-                _ => None,
+            .map(|id| {
+                let d = synth.iter().find(|(k, _)| same_mvar(k, id));
+                d.map_or("not registered".into(), |(_, text)| text.clone())
             })
             .collect();
-        error_infos.sort();
+        let mut synthetic: Vec<String> = synth.into_iter().map(|(_, text)| text).collect();
+        synthetic.sort();
+        let error_infos: Vec<String> = list_elems(el.mvar_error_infos().as_obj())
+            .iter()
+            .map(MVarErrorInfo::cast_ref)
+            .filter(|info| unassigned(info.mvar_id().as_obj()))
+            .map(|info| {
+                let kind = error_kind_text(m, info.kind(), &mctx)?;
+                let name = arg_name(info.mvar_id().as_obj());
+                let at = range_text(m, info.r#ref());
+                Ok(normalize_ids(&format!("{at} {kind} (argument {name:?})")))
+            })
+            .collect::<TermResult<_>>()?;
+        let mut arg_names: Vec<String> = arg_names_map
+            .iter()
+            .filter(|(id, _)| unassigned(id))
+            .map(|(_, name)| name_text(name))
+            .collect();
+        arg_names.sort();
+        let level_error_infos = list_elems(el.level_m_var_error_infos().as_obj())
+            .iter()
+            .map(LevelMVarErrorInfo::cast_ref)
+            .map(|info| {
+                let extra = extra_text(m, info.msg_data_q())?;
+                let at = range_text(m, info.r#ref());
+                let e = expr_text(info.expr(), &mctx);
+                Ok(normalize_ids(&format!("{at} {e} {extra}")))
+            })
+            .collect::<TermResult<_>>()?;
         let messages: Vec<String> = parray_elems(core.messages().unreported().as_obj())
             .iter()
             .skip(base.messages)
@@ -511,12 +658,11 @@ impl Snapshot {
                     lean_types::lean::message::MessageData,
                 >::cast_ref(msg);
                 let text = crate::core::rt::imports::message_data_to_string(msg.data().clone());
-                use lean_types::lean::data::position::PositionApi as _;
                 normalize_ids(&format!(
-                    "{:?} {}:{} {}",
+                    "{:?} {}-{:?} {}",
                     msg.severity(),
-                    msg.pos().line().to_small().unwrap_or(0),
-                    msg.pos().column().to_small().unwrap_or(0),
+                    position_text(msg.pos()),
+                    msg.end_pos().get().map(position_text),
                     text.as_str()
                 ))
             })
@@ -529,19 +675,31 @@ impl Snapshot {
                 lean_obj::LArray::new(),
             )
         };
+        let mut expected_types = Vec::new();
+        for t in parray_elems(core.info_state().trees().as_obj())
+            .iter()
+            .skip(base.infos)
+        {
+            term_expected_types(
+                lean_types::lean::elab::info_tree::types::InfoTree::cast_ref(t),
+                &mctx,
+                &mut expected_types,
+            );
+        }
         let infos: Vec<String> = parray_elems(core.info_state().trees().as_obj())
             .iter()
             .skip(base.infos)
             .map(|t| {
                 let tree = lean_types::lean::elab::info_tree::types::InfoTree::cast_ref(t);
                 match crate::elab::info_tree::main::info_tree_format(
-                    tree.clone(),
+                    instantiate_completions(tree, &mctx),
                     LOption::some(ctx.clone()),
                 ) {
+                    // As wide as it needs: the numbers of two runs' ids may have other widths.
                     Ok(f) => normalize_ids(
                         slean_init::core_data::init::data::format::basic::pretty(
                             f,
-                            &lean_obj::Nat::from_u64(120),
+                            &lean_obj::Nat::from_u64(1 << 30),
                             lean_obj::Nat::from_u64(0),
                             lean_obj::Nat::from_u64(0),
                         )
@@ -556,14 +714,31 @@ impl Snapshot {
             synthetic,
             pending,
             error_infos,
-            level_error_infos: list_elems(el.level_m_var_error_infos().as_obj()).len(),
-            postponed: parray_elems(ms.postponed().as_obj()).len(),
+            arg_names,
+            level_error_infos,
+            postponed: parray_elems(ms.postponed().as_obj())
+                .iter()
+                .map(|p| {
+                    let p = lean_types::lean::meta::basic::PostponedEntry::cast_ref(p);
+                    let level = |l: &lean_types::lean::level::Level| {
+                        crate::core::rt::imports::message_data_to_string(
+                            crate::data::vocab::message_format::of_level(l.clone()),
+                        )
+                    };
+                    format!(
+                        "{} =?= {}",
+                        level(p.lhs()).as_str(),
+                        level(p.rhs()).as_str()
+                    )
+                })
+                .collect(),
             level_names: el.level_names().as_obj().clone(),
             let_recs: list_elems(el.let_recs_to_lift().as_obj()).len(),
             macro_scope: core.next_macro_scope().as_obj().clone(),
             aux_ngen: core.aux_decl_n_gen().as_obj().clone(),
             messages,
             infos,
+            expected_types,
             extra_mod_uses: crate::env::extra_mod_uses::local_uses(core.env()),
         };
         let outcome = match outcome {
@@ -594,11 +769,93 @@ fn locate(m: &TermM<'_>, stx: &Syntax) -> (String, String) {
     (at, text.chars().take(160).collect())
 }
 
+/// `t` with its completions' expected types instantiated in `mctx`. `InfoTree.format` prints them
+/// raw: the native elaborator records an assigned metavariable as its value, Lean as itself, which
+/// a reader instantiates by the same context.
+fn instantiate_completions(
+    t: &lean_types::lean::elab::info_tree::types::InfoTree,
+    mctx: &MetavarContext,
+) -> lean_types::lean::elab::info_tree::types::InfoTree {
+    use lean_types::lean::elab::info_tree::types::{
+        CompletionInfo, CompletionInfoApi as _, CompletionInfoView, Info, InfoApi as _, InfoTree,
+        InfoTreeApi as _, InfoTreeView, InfoView,
+    };
+    match t.view() {
+        InfoTreeView::Context { i, t } => {
+            InfoTree::context(i.clone(), instantiate_completions(t, mctx))
+        }
+        InfoTreeView::Node { i, children } => {
+            let info = match i.view() {
+                InfoView::OfCompletionInfo { i: completion } => match completion.view() {
+                    CompletionInfoView::Id {
+                        stx,
+                        id,
+                        dangling_dot,
+                        lctx,
+                        expected_type_q,
+                    } => Info::of_completion_info(CompletionInfo::id(
+                        stx.clone(),
+                        id.clone(),
+                        dangling_dot,
+                        lctx.clone(),
+                        instantiated(expected_type_q, mctx),
+                    )),
+                    _ => i.clone(),
+                },
+                _ => i.clone(),
+            };
+            let mut pa = crate::data::data::persistent_array::empty();
+            for c in crate::data::data::persistent_array::to_array(children).iter() {
+                let c = instantiate_completions(c, mctx);
+                pa = crate::data::data::persistent_array::push(pa, c.into_obj());
+            }
+            InfoTree::node(info, lean_obj::retype(pa))
+        }
+        InfoTreeView::Hole { .. } => t.clone(),
+    }
+}
+
+/// `instantiateMVars` in `mctx` of an optional expected type.
+fn instantiated(e: &LOption<Expr>, mctx: &MetavarContext) -> LOption<Expr> {
+    use lean_types::ProdApi as _;
+    LOption::from_option(e.get().map(|e| {
+        crate::meta::imports::instantiate_mvars_core(mctx.clone(), e.clone())
+            .fst()
+            .clone()
+    }))
+}
+
+/// The `expectedType?` of every `TermInfo` in `t`, in preorder (`none` when it has none),
+/// instantiated in `mctx` (an assignment the other elaborator did not make shows), its remaining
+/// metavariables named as in the state (the comparison renames them all together).
+fn term_expected_types(
+    t: &lean_types::lean::elab::info_tree::types::InfoTree,
+    mctx: &MetavarContext,
+    out: &mut Vec<String>,
+) {
+    use lean_types::lean::elab::info_tree::types::{InfoTreeView, InfoView, TermInfoApi as _};
+    match t.view() {
+        InfoTreeView::Context { t, .. } => term_expected_types(t, mctx, out),
+        InfoTreeView::Node { i, children } => {
+            if let InfoView::OfTermInfo { i } = i.view() {
+                out.push(match i.expected_type_q().get() {
+                    Some(e) => expr_text(e, mctx),
+                    None => "none".into(),
+                });
+            }
+            for c in crate::data::data::persistent_array::to_array(children).iter() {
+                term_expected_types(c, mctx, out);
+            }
+        }
+        InfoTreeView::Hole { .. } => {}
+    }
+}
+
 fn report(m: &TermM<'_>, stx: &Syntax, kind: &Name, part: &str, detail: &str) {
     let (at, text) = locate(m, stx);
     let kind =
         slean_init::core_data::init::data::to_string::name::name_to_string(kind.clone(), true);
-    eprintln!(
+    slean_base::eprintln!(
         "elab-shadow: MISMATCH {part} at {at} [{}] {text}: {detail}",
         kind.as_str()
     );
@@ -622,10 +879,16 @@ pub(crate) fn shadow_elab_term(
             catch_ex_postpone,
         )
     };
+    // Both runs record every info leaf. A batch run elides the completions no linter reads, by a
+    // flag of the command the main thread is at: a proof elaborated on its own thread saw it
+    // change between its two runs.
+    let _full_info = crate::elab::info_tree::batch::enter_full_info();
     let s0 = crate::elab::term::term_elab_m::save_state(m)?;
     let trace0 = m.inner().inner().with_state(|st| st.trace_state().clone());
     let b = base(&s0);
     let scope0 = s0.meta().core().to_state().next_macro_scope().clone();
+    // The ported elaborator's heartbeats count from where the native run's started.
+    let heartbeats0 = slean_leanobj::abi::heartbeats();
     let native = crate::elab::arena_elab::try_elab_term(m, stx, kind, expected_type_q);
     if let Ok(None) = native {
         // A decline leaves the state as it found it (the generator's counter aside, DEC-9).
@@ -643,6 +906,7 @@ pub(crate) fn shadow_elab_term(
                 );
             }
         }
+        slean_leanobj::abi::set_heartbeats(heartbeats0);
         return reference(m);
     }
     let native_out = match native {
@@ -651,13 +915,29 @@ pub(crate) fn shadow_elab_term(
         Ok(None) => unreachable!("handled above"),
     };
     let native_snap = Snapshot::take(m, native_out, &b)?;
+    // `SavedState.restore` keeps Meta's caches (backtracking keeps what it learned), and the native
+    // run's answers there hold only with its own assignments: a type class answer the ported
+    // elaborator finds cached skips the `check result` its own resolution runs, which assigns the
+    // outer universe metavariables the answer implies (`synthInstance?`'s
+    // `allowLevelAssignments`). Std/Internal/ForIn/Lemmas.lean's `[IteratorLoop α Id Id]` kept
+    // `Id.{?u}`, generalized to `u_1`: "failed to synthesize ForIn Id (Iter γ) γ" and a kernel
+    // type mismatch. The ported elaborator starts from the caches the native one started from.
+    let cache0 = {
+        use lean_types::lean::meta::basic::StateApi as _;
+        s0.meta().meta().cache().clone()
+    };
     crate::elab::term::term_elab_m::saved_state_restore(m, s0, true)?;
+    {
+        use lean_types::lean::meta::basic::StateApi as _;
+        m.inner_mut().state().update(|st| st.with_cache(cache0));
+    }
     // `SavedState.restore` never takes the macro scope back (backtracking must not reuse one):
     // the ported elaborator starts from the scope the native one started from.
     m.inner_mut().inner_mut().state().update(|st| {
         st.with_trace_state(trace0)
             .with_next_macro_scope(scope0.clone())
     });
+    slean_leanobj::abi::set_heartbeats(heartbeats0);
     let r = reference(m);
     let ref_out = match &r {
         Ok(e) => Ok(e.clone()),
@@ -732,8 +1012,8 @@ fn compare(m: &TermM<'_>, stx: &Syntax, kind: &Name, a: &Snapshot, b: &Snapshot)
     );
     check(
         "unassigned pending mvars",
-        a.pending.to_string(),
-        b.pending.to_string(),
+        format!("{:?}", a.pending),
+        format!("{:?}", b.pending),
     );
     check(
         "unassigned mvar error infos",
@@ -741,14 +1021,19 @@ fn compare(m: &TermM<'_>, stx: &Syntax, kind: &Name, a: &Snapshot, b: &Snapshot)
         format!("{:?}", b.error_infos),
     );
     check(
+        "unassigned mvar argument names",
+        format!("{:?}", a.arg_names),
+        format!("{:?}", b.arg_names),
+    );
+    check(
         "level mvar error infos",
-        a.level_error_infos.to_string(),
-        b.level_error_infos.to_string(),
+        format!("{:?}", a.level_error_infos),
+        format!("{:?}", b.level_error_infos),
     );
     check(
         "postponed universe constraints",
-        a.postponed.to_string(),
-        b.postponed.to_string(),
+        normalize_ids(&a.postponed.join("\n")),
+        normalize_ids(&b.postponed.join("\n")),
     );
     check(
         "let recs to lift",
@@ -761,6 +1046,11 @@ fn compare(m: &TermM<'_>, stx: &Syntax, kind: &Name, a: &Snapshot, b: &Snapshot)
         format!("{:?}", b.messages),
     );
     check("info trees", a.infos.join("\n"), b.infos.join("\n"));
+    check(
+        "info expected types",
+        normalize_ids(&a.expected_types.join("\n")),
+        normalize_ids(&b.expected_types.join("\n")),
+    );
     check(
         "extraModUses",
         format!("{:?}", a.extra_mod_uses),

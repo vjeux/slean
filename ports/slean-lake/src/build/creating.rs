@@ -2,9 +2,9 @@
 //! `fetchOrCreate` in fetch.rs). Std and slean-rt's task manager only, so its test includes it
 //! on its own.
 
+use slean_base::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::collections::HashMap;
 use std::hash::Hash;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 /// The keys being created, each with the end of its creation (spec 031 FR121: a waiter waits for
 /// its key's creation only, and a key is looked up in constant time, however many are being

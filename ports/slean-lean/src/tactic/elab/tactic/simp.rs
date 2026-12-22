@@ -96,25 +96,6 @@ pub fn set_simp_params(stx: &Syntax, params: &[Syntax]) -> Syntax {
     syntax::set_arg(stx.clone(), SIMP_PARAMS_POS, node)
 }
 
-/// ``(simpArgs| [$args,*])`` and ``(dsimpArgs| [$args,*])``: the arguments.
-fn bracket_args(stx: &Syntax, kind: &LeanStatic<Name>) -> Option<Vec<Syntax>> {
-    if syntax::is_of_kind(stx, kind.get()) && syntax::num_args(stx) == 3 {
-        Some(syntax::sep_args(&syntax::arg(stx, 1)))
-    } else {
-        None
-    }
-}
-
-/// `Lean.Parser.Tactic.getSimpArgs? stx`.
-pub fn get_simp_args_q(stx: &Syntax) -> Option<Vec<Syntax>> {
-    bracket_args(stx, &K_SIMP_ARGS)
-}
-
-/// `Lean.Parser.Tactic.getDSimpArgs? stx`.
-pub fn get_dsimp_args_q(stx: &Syntax) -> Option<Vec<Syntax>> {
-    bracket_args(stx, &K_DSIMP_ARGS)
-}
-
 /// `ElabSimpArgResult.simpTheorems r`: the theorems an argument added.
 pub fn elab_simp_arg_result_simp_theorems(
     r: &ElabSimpArgResult,
@@ -1036,23 +1017,7 @@ fn elab_simp_arg(
                 if crate::simp::simproc::exports::is_builtin_simproc(meta(t).inner_mut(), &name)? {
                     return Ok(ElabSimpArgResult::erase_simproc(name));
                 }
-                // `throwUnknownConstantAt id name`: `withRef id (throwUnknownConstant name)`.
-                return crate::tactic::elab::tactic::basic::with_ref(t, &id, |t| {
-                    // TermElabM's `AddErrorMessageContext`: `getBetterRef` over the macro stack, the
-                    // message in its context, `addMacroStack`.
-                    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
-                    use crate::core::rt::trace::TraceM as _;
-                    let stack = t.inner().ctx().macro_stack().clone();
-                    let opts = crate::env::core_m_ops::checked_options(meta(t).inner().ctx());
-                    let mut add = |m: &mut MetaM<'_>,
-                                   r: lean_types::init::prelude::Syntax,
-                                   msg: lean_types::lean::message::MessageData| {
-                        let r = crate::elab::util::get_better_ref(&r, &stack);
-                        let msg = m.add_message_context(msg)?;
-                        Ok((r, crate::tactic::elab::tactic::basic::add_macro_stack(&opts, msg, &stack)))
-                    };
-                    crate::core::rt::monad_env::throw_unknown_constant_with(meta(t), name, &mut add)
-                });
+                return crate::core::rt::monad_env::throw_unknown_constant_at(t, &id, name);
             }
             if k == *K_SIMP_LEMMA.get() {
                 let post = if syntax::is_none(&syntax::arg(&arg, 0)) {
@@ -1336,7 +1301,10 @@ pub fn elab_simp_locals(
     use lean_types::lean::data::s_map::SMapApi as _;
     use lean_types::lean::declaration::ConstantInfoView;
     let env = m.inner().env().clone();
-    let map2 = crate::env::environment::constants(env).map2().clone();
+    // Its names and kinds: a definition's value is read where it is unfolded.
+    let map2 = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Kind)
+        .map2()
+        .clone();
     let mut thms = thms;
     // `map₂.toList`: `foldl (fun ps k v => (k, v) :: ps) []`, so the fold's order reversed.
     let mut entries: Vec<(Name, lean_types::lean::declaration::ConstantInfo)> = {
@@ -1962,7 +1930,6 @@ pub mod exports {
     }
 
     /// `elabSimpConfigCtxCore` (`make_elab_simp_config elabSimpConfigCtxCore Simp.ConfigCtx`).
-    #[lean_obj::lean_export("Lean.Elab.Tactic.elabSimpConfigCtxCore", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn elab_simp_config_ctx_core(
         t: &mut TacticM<'_>,
         opt_config: Syntax,
@@ -1975,7 +1942,6 @@ pub mod exports {
 
     /// `elabDSimpConfigCore` (`private declare_config_elab elabDSimpConfigCore
     /// DSimp.ConfigWithOptions`).
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabDSimpConfigCore", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn elab_d_simp_config_core(
         t: &mut TacticM<'_>,
         cfg: Syntax,
@@ -1986,15 +1952,6 @@ pub mod exports {
         super::elab_d_simp_config_core(t, cfg, init, log)
     }
 
-    fn args_vec(
-        a: &LArray<lean_types::Prod<Syntax, ElabSimpArgResult>>,
-    ) -> Vec<(Syntax, ElabSimpArgResult)> {
-        use lean_types::ProdApi as _;
-        a.iter()
-            .map(|p| (p.fst().clone(), p.snd().clone()))
-            .collect()
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.tacticToDischarge", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn tactic_to_discharge(
         t: &mut TacticM<'_>,
@@ -2003,7 +1960,6 @@ pub mod exports {
         super::tactic_to_discharge(t, &tactic_code).map(|(r, d)| lean_types::Prod::new(r, d))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.elabSimpConfig", boxed, red_arg(x0, x1, x2 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed, repr(x1 = u8))]
     pub fn elab_simp_config(
         t: &mut TacticM<'_>,
         opt_config: Syntax,
@@ -2012,7 +1968,6 @@ pub mod exports {
         super::elab_simp_config(t, &opt_config, kind)
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.mkDischargeWrapper", boxed, red_arg(x0 borrowed, x3 borrowed, x4 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn mk_discharge_wrapper(
         t: &mut TacticM<'_>,
         opt_discharge_syntax: &Syntax,
@@ -2020,10 +1975,6 @@ pub mod exports {
         super::mk_discharge_wrapper(t, opt_discharge_syntax)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.resolveSimpIdTheorem?",
-        boxed
-    )]
     pub fn resolve_simp_id_theorem_q(
         m: &mut lean_types::monad::TermM<'_>,
         simp_arg_term: lean_types::init::prelude::TSyntax,
@@ -2034,16 +1985,7 @@ pub mod exports {
         }
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.resolveSimpIdTheorem?.isSimproc?", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
-    pub fn resolve_simp_id_theorem_q_is_simproc_q(
-        m: &mut MetaM<'_>,
-        e: lean_types::lean::expr::Expr,
-    ) -> MetaResult<lean_types::Option<Name>> {
-        super::is_simproc_q(m, &e).map(lean_types::Option::from_option)
-    }
-
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabDeclToUnfoldOrTheorem", boxed, repr(x5 = u8))]
     pub fn elab_decl_to_unfold_or_theorem(
         m: &mut MetaM<'_>,
         config: lean_types::lean::meta::basic::ConfigWithKey,
@@ -2056,10 +1998,6 @@ pub mod exports {
         super::elab_decl_to_unfold_or_theorem(m, &config, &id, &e, post, inv, kind)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpTheorem",
-        boxed
-    )]
     pub fn elab_simp_theorem(
         m: &mut lean_types::monad::TermM<'_>,
         config: lean_types::lean::meta::basic::ConfigWithKey,
@@ -2071,7 +2009,6 @@ pub mod exports {
         super::elab_simp_theorem(m, &config, &id, &stx, post, inv)
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpArg", boxed, repr(x2 = u8))]
     pub fn elab_simp_arg(
         t: &mut TacticM<'_>,
         index_config: lean_types::lean::meta::basic::ConfigWithKey,
@@ -2110,25 +2047,12 @@ pub mod exports {
         )
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpArgs.toZetaDeltaSet",
-        boxed
-    )]
     pub fn elab_simp_args_to_zeta_delta_set(
         t: &mut TacticM<'_>,
         stx: &Syntax,
         ctx: &SimpContext,
     ) -> TacticResult<lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>> {
         super::elab_simp_args_to_zeta_delta_set(t, stx, ctx)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.elabSimpLocals", boxed, repr(x1 = u8))]
-    pub fn elab_simp_locals(
-        m: &mut MetaM<'_>,
-        thms: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
-        kind: SimpKind,
-    ) -> MetaResult<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> {
-        super::elab_simp_locals(m, thms, kind)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.mkSimpContext", boxed, repr(x2 = u8))]
@@ -2153,7 +2077,6 @@ pub mod exports {
         super::mk_simp_only(m, &stx, used_simps)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.traceSimpCall", boxed)]
     pub fn trace_simp_call(
         m: &mut MetaM<'_>,
         stx: Syntax,
@@ -2162,16 +2085,6 @@ pub mod exports {
         super::trace_simp_call(m, &stx, used_simps)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.warnUnusedSimpArgs", boxed)]
-    pub fn warn_unused_simp_args(
-        m: &mut MetaM<'_>,
-        simp_args: &LArray<lean_types::Prod<Syntax, ElabSimpArgResult>>,
-        used_simps: &lean_types::lean::meta::tactic::simp::types::UsedSimps,
-    ) -> MetaResult<()> {
-        super::warn_unused_simp_args(m, &args_vec(simp_args), used_simps)
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.warnUnusedSimpArgs.usedThmIdOfSimpTheorem", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
     pub fn warn_unused_simp_args_used_thm_id_of_simp_theorem(
         m: &mut MetaM<'_>,
         thm: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem,
@@ -2203,13 +2116,11 @@ pub mod exports {
         super::eval_simp_all(t, &stx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.isSimpOnly", boxed)]
     pub fn is_simp_only(stx: lean_types::init::prelude::TSyntax) -> bool {
         crate::tactic::init_ports();
         super::is_simp_only(&Syntax::from_obj(stx.into_obj()))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.getSimpParams", boxed)]
     pub fn get_simp_params(stx: &lean_types::init::prelude::TSyntax) -> LArray<Syntax> {
         crate::tactic::init_ports();
         LArray::from_vec(super::get_simp_params(&Syntax::from_obj(
@@ -2217,7 +2128,6 @@ pub mod exports {
         )))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.setSimpParams", boxed)]
     pub fn set_simp_params(
         stx: lean_types::init::prelude::TSyntax,
         params: &LArray<Syntax>,
@@ -2228,19 +2138,6 @@ pub mod exports {
         lean_types::init::prelude::TSyntax::from_obj(r.into_obj())
     }
 
-    #[lean_obj::lean_export("Lean.Parser.Tactic.getSimpArgs?")]
-    pub fn get_simp_args_q(stx: Syntax) -> lean_types::Option<LArray<Syntax>> {
-        crate::tactic::init_ports();
-        lean_types::Option::from_option(super::get_simp_args_q(&stx).map(LArray::from_vec))
-    }
-
-    #[lean_obj::lean_export("Lean.Parser.Tactic.getDSimpArgs?")]
-    pub fn get_dsimp_args_q(stx: Syntax) -> lean_types::Option<LArray<Syntax>> {
-        crate::tactic::init_ports();
-        lean_types::Option::from_option(super::get_dsimp_args_q(&stx).map(LArray::from_vec))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.ElabSimpArgResult.simpTheorems", boxed)]
     pub fn simp_theorems(
         r: &ElabSimpArgResult,
     ) -> LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem> {
@@ -2262,7 +2159,6 @@ pub mod exports {
         })
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.withSimpDiagnostics", boxed)]
     pub fn with_simp_diagnostics(t: &mut TacticM<'_>, x: Obj) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::with_simp_diagnostics(t, |t| {
@@ -2283,64 +2179,6 @@ pub mod exports {
     ) -> TacticResult<Stats> {
         crate::tactic::init_ports();
         super::simp_location(t, &ctx, &simprocs, discharge.get().cloned(), &loc)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.simpLocation.go",
-        boxed
-    )]
-    pub fn simp_location_go(
-        t: &mut TacticM<'_>,
-        ctx: SimpContext,
-        simprocs: LArray<Simprocs>,
-        discharge: lean_types::Option<Obj>,
-        fvar_ids: LArray<FVarId>,
-        simplify_target: bool,
-    ) -> TacticResult<Stats> {
-        crate::tactic::init_ports();
-        super::simp_location_go(
-            t,
-            &ctx,
-            &simprocs,
-            discharge.get().cloned(),
-            &fvar_ids,
-            simplify_target,
-        )
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.dsimpLocation", boxed)]
-    pub fn dsimp_location(
-        t: &mut TacticM<'_>,
-        ctx: SimpContext,
-        simprocs: LArray<Simprocs>,
-        loc: Location,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::dsimp_location(t, &ctx, &simprocs, &loc)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.dsimpLocation.go",
-        boxed
-    )]
-    pub fn dsimp_location_go(
-        t: &mut TacticM<'_>,
-        ctx: SimpContext,
-        simprocs: LArray<Simprocs>,
-        fvar_ids: LArray<FVarId>,
-        simplify_target: bool,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::dsimp_location_go(t, &ctx, &simprocs, &fvar_ids, simplify_target)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.applyStarArg",
-        boxed
-    )]
-    pub fn apply_star_arg(m: &mut MetaM<'_>, ctx: SimpContext) -> MetaResult<SimpContext> {
-        crate::tactic::init_ports();
-        super::apply_star_arg(m, ctx)
     }
 
     #[lean_obj::builtin_tactic(
@@ -2490,32 +2328,6 @@ thread_local! {
     /// last): config_eval's handlers are `Send + Sync`, so the handler reads the Lean closure here.
     static EVAL_CONFIG_CLOSURES: std::cell::RefCell<Vec<Obj>> =
         const { std::cell::RefCell::new(Vec::new()) };
-}
-
-/// The innermost exported `elabSimpConfigAux` call's `evalConfig item.value`.
-fn eval_config_closure(m: &mut lean_types::monad::TermM<'_>, stx: &Syntax) -> TacticResult<Obj> {
-    let f = EVAL_CONFIG_CLOSURES
-        .with(|s| s.borrow().last().cloned())
-        .expect("an exported elabSimpConfigAux call's evalConfig");
-    lean_obj::closure::Closure::from_obj(f)
-        .call(m, vec![stx.clone().into_obj()])
-        .map_err(lean_types::lean::exception::Exception::from_obj)
-}
-
-/// The export of `elabSimpConfigAux evalConfig optConfig init logExceptions` (private): the
-/// shared elaborator with `evalConfig` the caller's `Term → TermElabM Simp.Config` closure.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpConfigAux", boxed, red_arg(x0, x1, x2, x3, x4 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_elab_simp_config_aux(
-    t: &mut TacticM<'_>,
-    eval_config: Obj,
-    opt_config: Syntax,
-    init: lean_types::lean::elab::tactic::simp::SimpConfigWithOptions,
-    log_exceptions: bool,
-) -> TacticResult<lean_types::lean::elab::tactic::simp::SimpConfigWithOptions> {
-    EVAL_CONFIG_CLOSURES.with(|s| s.borrow_mut().push(eval_config));
-    let r = elab_simp_config_aux_log(t, opt_config, init, eval_config_closure, log_exceptions);
-    EVAL_CONFIG_CLOSURES.with(|s| s.borrow_mut().pop());
-    r
 }
 
 /// `evalExprWithElab c : TermElabM Simp.Config` through its derived `EvalExpr` instance

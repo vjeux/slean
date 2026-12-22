@@ -2,11 +2,22 @@
 //! registers the option and returns it; `ref := decl_name%`, the option's constant in its
 //! namespace). Ported by compiler-ir for the modules' owners (the coordinator's startup work).
 
-// src/Lean/Elab/Tactic/Do/VCGen/Basic.lean
-crate::builtin_options! {
-    namespace "Lean.Elab.Tactic.Do";
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.initFn._@.Lean.Elab.Tactic.Do.VCGen.Basic.848192991._hygCtx._hyg.4", io, boxed)] init_fn_mvcgen_warning = "mvcgen.warning": Bool = true,
-        "this option has no effect; `mvcgen` reports a deprecation warning controlled by `linter.deprecated.syntax`";
+/// `register_builtin_option mvcgen.warning : Bool` (src/Lean/Elab/Tactic/Do/VCGen/Basic.lean): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.initFn._@.Lean.Elab.Tactic.Do.VCGen.Basic.848192991._hygCtx._hyg.4",
+    io,
+    boxed
+)]
+pub fn init_fn_mvcgen_warning() -> Result<
+    lean_types::lean::data::options::Option<lean_obj::Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    crate::data::data::options::register_builtin_bool_option(
+        crate::data::data::options::name("mvcgen.warning"),
+        true,
+        "this option has no effect; `mvcgen` reports a deprecation warning controlled by `linter.deprecated.syntax`",
+        crate::data::data::options::name("Lean.Elab.Tactic.Do.mvcgen.warning"),
+    )
 }
 
 // src/Lean/Elab/Tactic/VCGen/Frontend.lean

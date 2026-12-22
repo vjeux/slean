@@ -229,18 +229,6 @@ pub mod exports {
         super::eval_extract_lets(t, &stx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.extractLetsAddVarInfo", boxed)]
-    pub fn extract_lets_add_var_info(
-        t: &mut TacticM<'_>,
-        ids: lean_obj::LArray<Syntax>,
-        fvars: lean_obj::LArray<lean_types::lean::expr::FVarId>,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        let ids: Vec<Syntax> = ids.iter().cloned().collect();
-        let fvars: Vec<lean_types::lean::expr::FVarId> = fvars.iter().cloned().collect();
-        super::extract_lets_add_var_info(t, &ids, &fvars)
-    }
-
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.letToHave",
         decl = "Lean.Elab.Tactic.evalLetToHave",

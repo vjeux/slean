@@ -1,0 +1,29 @@
+A package of 64 modules (the module below them all, 62 that import it, the program): the most slean keeps
+in files of their own. One module changes, then the one all others import, and back.
+
+--! file Adv/Base.lean
+def Adv.base : Nat := 10
+@[inline] def Adv.inl (n : Nat) : Nat := n + 10
+--! files 62 Adv/M#.lean
+import Adv.Base
+def Adv.m# : Nat := Adv.base * 100 + Adv.inl #
+--! file Main.lean
+import Adv.M00
+import Adv.M61
+def main : IO Unit := IO.println s!"{Adv.m00} {Adv.m61} {Adv.base}"
+--! probe
+#eval (Adv.base, Adv.m00, Adv.m07, Adv.m61)
+#print Adv.m07
+--! refused
+example : Adv.m07 = Adv.base * 100 + Adv.inl 7 := by decide
+--! step one module of many
+--! edit Adv/M07.lean: * 100 ==> * 1000
+--! step the module below them all
+--! edit Adv/Base.lean: base : Nat := 10 ==> base : Nat := 20
+--! step only the program
+--! edit Main.lean: {Adv.base} ==> {Adv.base + 1}
+--! step one module back
+--! edit Adv/M07.lean: * 1000 ==> * 100
+--! step the module below them all back
+--! edit Adv/Base.lean: base : Nat := 20 ==> base : Nat := 10
+--! step nothing changed

@@ -198,7 +198,7 @@ const EXTENSIONS: [&str; 5] = [
 ];
 
 /// A file's identity: what changes when the file is rewritten or replaced.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub struct FileId {
     pub size: u64,
     pub mtime: i64,
@@ -307,7 +307,7 @@ pub struct Archive {
     regions_end: u64,
     /// The hash index of a large archive's names ([`Self::find`]): a name's hash to its record, or
     /// [`COLLIDED`] for a hash two names share.
-    index: std::sync::OnceLock<rustc_hash::FxHashMap<u64, u32>>,
+    index: slean_base::sync::OnceLock<rustc_hash::FxHashMap<u64, u32>>,
 }
 
 /// An archive's record and name tables: mapped, or read (an empty archive's).
@@ -373,7 +373,7 @@ impl Archive {
             records: 0,
             names: rec_len as usize,
             regions_end: rec_off,
-            index: std::sync::OnceLock::new(),
+            index: slean_base::sync::OnceLock::new(),
         })
     }
 
@@ -767,6 +767,12 @@ impl std::ops::Deref for ReadOnlyMap {
     }
 }
 
+impl AsRef<[u8]> for ReadOnlyMap {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
 /// The file at `path` mapped read-only, whole (`None` when it cannot be opened or mapped, or is
 /// empty), for a file its writers replace only by renaming a new one into place: spec 017 FR22's
 /// validated-record index, read by every process, binary-searched over a few of its pages.
@@ -780,6 +786,62 @@ pub fn map_readonly(path: &Path) -> Option<ReadOnlyMap> {
     // truncated under readers (a mapping keeps the replaced file's pages).
     let map = unsafe { memmap2::MmapOptions::new().map_copy_read_only(&file) }.ok()?;
     Some(ReadOnlyMap(map))
+}
+
+/// A whole file mapped shared and writable ([`map_writable`]): its bytes, written through to the
+/// file.
+pub struct WritableMap(memmap2::MmapMut);
+
+impl std::ops::Deref for WritableMap {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for WritableMap {
+    fn deref_mut(&mut self) -> &mut [u8] {
+        &mut self.0
+    }
+}
+
+impl AsRef<[u8]> for WritableMap {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl AsMut<[u8]> for WritableMap {
+    fn as_mut(&mut self) -> &mut [u8] {
+        &mut self.0
+    }
+}
+
+impl WritableMap {
+    /// Writes the mapping's changed pages back to its file and waits for them.
+    pub fn flush(&self) -> std::io::Result<()> {
+        self.0.flush()
+    }
+}
+
+/// `file` mapped shared and writable, whole: a file this process created under a name of its own,
+/// opened to read and write and already of the length mapped, renamed into place only once the
+/// mapping is dropped (spec 017 FR67: a compact pack decoded into the file it is unpacked to, its
+/// raw bytes the page cache's to write back rather than the process's memory).
+pub fn map_writable(file: &std::fs::File) -> std::io::Result<WritableMap> {
+    // SAFETY: a shared writable mapping (MAP_SHARED, PROT_READ | PROT_WRITE) of the whole file. Its
+    // callers create the file new under a name no other process uses and rename it into place
+    // only after dropping the mapping, so nothing else writes or truncates it while it is mapped:
+    // the bytes read through the mapping are the ones written through it.
+    let map = unsafe { memmap2::MmapOptions::new().map_mut(file) }?;
+    // Its pages made writable at once, on this thread (Linux 5.14's MADV_POPULATE_WRITE; an older
+    // kernel declines, and each page then faults on its first write): a decode writing the mapping
+    // on many threads otherwise takes each page's first write as a fault of its own, all of them
+    // contending for the file's locks (spec 017 FR67: a 2.6 GB pack on 176 threads spent 236 s of
+    // system time in them, 1.7 s of wall time; 5 s and 0.2 s once populated).
+    #[cfg(target_os = "linux")]
+    let _ = map.advise(memmap2::Advice::PopulateWrite);
+    Ok(WritableMap(map))
 }
 
 /// Writes `<dir>/.slean-regions` with every region file under `dir` (a temporary file renamed
@@ -963,8 +1025,9 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
 
 type SharedMemo = rustc_hash::FxHashMap<Vec<u8>, Option<std::sync::Arc<Archive>>>;
 
-fn shared_memo() -> &'static std::sync::Mutex<SharedMemo> {
-    static BY_DIR: std::sync::OnceLock<std::sync::Mutex<SharedMemo>> = std::sync::OnceLock::new();
+fn shared_memo() -> &'static slean_base::sync::Mutex<SharedMemo> {
+    static BY_DIR: slean_base::sync::OnceLock<slean_base::sync::Mutex<SharedMemo>> =
+        slean_base::sync::OnceLock::new();
     BY_DIR.get_or_init(Default::default)
 }
 
@@ -1408,9 +1471,10 @@ mod damaged_tests {
 /// which a heap image's key and an import's module summaries (spec 017 FR27) record. Keyed by the
 /// path's bytes (an import key looks up every region file of the import: 55,625 for Mathlib);
 /// slean-olean-abi's reader fills it.
-pub fn read_identities() -> &'static std::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>> {
-    static I: std::sync::OnceLock<std::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>>> =
-        std::sync::OnceLock::new();
+pub fn read_identities() -> &'static slean_base::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>> {
+    static I: slean_base::sync::OnceLock<
+        slean_base::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>>,
+    > = slean_base::sync::OnceLock::new();
     I.get_or_init(Default::default)
 }
 
@@ -1445,7 +1509,7 @@ pub fn path_key(path: &[u8]) -> u128 {
 /// under a seed drawn when the process starts using it, so that no file can be named, sized or
 /// dated to collide with another in it.
 pub fn key_of(bytes: &[u8]) -> u128 {
-    static SEED: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    static SEED: slean_base::sync::OnceLock<u64> = slean_base::sync::OnceLock::new();
     let seed = *SEED.get_or_init(|| {
         use std::hash::{BuildHasher as _, Hasher as _};
         let mut h = std::collections::hash_map::RandomState::new().build_hasher();
@@ -1481,8 +1545,9 @@ struct IrRegions {
     paths: Vec<u8>,
 }
 
-fn ir_regions() -> &'static std::sync::Mutex<IrRegions> {
-    static R: std::sync::OnceLock<std::sync::Mutex<IrRegions>> = std::sync::OnceLock::new();
+fn ir_regions() -> &'static slean_base::sync::Mutex<IrRegions> {
+    static R: slean_base::sync::OnceLock<slean_base::sync::Mutex<IrRegions>> =
+        slean_base::sync::OnceLock::new();
     R.get_or_init(Default::default)
 }
 

@@ -1,13 +1,12 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Inv.lean` (Copyright Microsoft
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Inv.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): the E-graph's invariant checks run under `grind.debug`
 //! (`checkEqc`, `checkParents`, `checkPtrEqImpliesStructEq`, `checkProofs`,
-//! `checkCongrTable`, `checkInvariants`).
+//! `checkInvariants`).
 //!
 //! A failed `assert!` prints Lean's panic message and goes on, as the compiled code does.
 //!
 //! Safe code over lean-types handles; entries from export!.
 
-use crate::core::rt::message::indent_expr;
 use crate::grind::goal_types::{
     get_congr_root, get_next, get_parents, get_root, get_root_q, has_same_type, is_congr_root,
     is_root, use_fun_cc,
@@ -298,36 +297,14 @@ pub fn check_proofs(g: &mut GoalM<'_>) -> Res<()> {
     Ok(())
 }
 
-/// `checkCongrTable`: every entry of the congruence table is a congruence root found by a
-/// lookup with its own key.
-pub fn check_congr_table(g: &mut GoalM<'_>) -> Res<()> {
-    const D: &str = "Lean.Meta.Grind.checkCongrTable";
-    let keys: Vec<Expr> = crate::grind::egraph_store::goal_congr_table_exprs(g).unwrap_or_default();
-    for e in keys {
-        let c = is_congr_root(g, &e)?;
-        check(c, D, 131, 4, "(← isCongrRoot e)\n    ");
-        let Some(e2) = crate::grind::core::congr_table_find(g, &e) else {
-            return throw_error(
-                g,
-                m!(
-                    "`grind` internal error, stale congruence table entry",
-                    indent_expr(&e)
-                ),
-            );
-        };
-        check(e.ptr_eq(&e2), D, 134, 4, "isSameExpr e e'\n\n");
-    }
-    Ok(())
-}
-
-/// `checkInvariants expensive`: with `grind.debug`, the congruence table, every term's parents,
-/// interpreted terms' numerals and every class (all pairs of terms distinct and the solvers'
-/// invariants when `expensive`); with `grind.debug.proofs` too, the class proofs.
+/// `checkInvariants expensive`: with `grind.debug`, every term's parents, interpreted terms'
+/// numerals and every class (all pairs of terms distinct and the solvers' invariants when
+/// `expensive`); with `grind.debug.proofs` too, the class proofs. (v4.36.0 checks the congruence
+/// table too, whose stale entries v4.35.0 has.)
 pub fn check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
     const D: &str = "Lean.Meta.Grind.checkInvariants";
     use slean_rt::containers::PersistentArrayExt;
     if crate::grind::types_misc::is_debug_enabled(g.inner_mut())? {
-        check_congr_table(g)?;
         let exprs: Vec<Expr> =
             crate::grind::goal_types::get_exprs(g)?.foldl(Vec::new(), |mut v, e| {
                 v.push(e.clone());
@@ -368,80 +345,4 @@ pub fn check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
 #[lean_obj::lean_export("Lean.Meta.Grind.checkInvariants", boxed)]
 pub fn entry_check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
     check_invariants(g, expensive)
-}
-
-/// `Goal.checkInvariants goal expensive`: `checkInvariants` on `goal` (its updated state
-/// discarded).
-pub fn goal_check_invariants(
-    m: &mut lean_types::monad::GrindM<'_>,
-    goal: lean_types::lean::meta::tactic::grind::types::Goal,
-    expensive: bool,
-) -> Res<()> {
-    crate::grind::action::goal_m_run(m, goal, |g| check_invariants(g, expensive)).map(|_| ())
-}
-
-/// `checkEqc`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkEqc",
-    boxed
-)]
-pub fn entry_check_eqc(g: &mut GoalM<'_>, root: ENode) -> Res<()> {
-    // v4.37's change is gated in `check_eqc` (`if_else_ge_4_37!`).
-    let root = &root;
-    check_eqc(g, root)
-}
-
-/// `checkChild`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkChild", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-pub fn entry_check_child(g: &mut GoalM<'_>, e: &Expr, child: &Expr) -> Res<bool> {
-    check_child(g, e, child)
-}
-
-/// `checkMatchCondParent`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkMatchCondParent",
-    boxed
-)]
-pub fn entry_check_match_cond_parent(g: &mut GoalM<'_>, e: &Expr, parent: Expr) -> Res<bool> {
-    // v4.37's change is gated in `check_match_cond_parent` (`if_ge_4_37!`).
-    let parent = &parent;
-    check_match_cond_parent(g, e, parent)
-}
-
-/// `checkParents`' C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkParents",
-    boxed
-)]
-pub fn entry_check_parents(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    let e = &e;
-    check_parents(g, e)
-}
-
-/// `checkPtrEqImpliesStructEq`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkPtrEqImpliesStructEq",
-    boxed
-)]
-pub fn entry_check_ptr_eq_implies_struct_eq(g: &mut GoalM<'_>) -> Res<()> {
-    check_ptr_eq_implies_struct_eq(g)
-}
-
-/// `checkProofs`' C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkProofs",
-    boxed
-)]
-pub fn entry_check_proofs(g: &mut GoalM<'_>) -> Res<()> {
-    check_proofs(g)
-}
-
-/// `Goal.checkInvariants`' C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Goal.checkInvariants", boxed)]
-pub fn entry_goal_check_invariants(
-    m: &mut lean_types::monad::GrindM<'_>,
-    goal: lean_types::lean::meta::tactic::grind::types::Goal,
-    expensive: bool,
-) -> Res<()> {
-    goal_check_invariants(m, goal, expensive)
 }

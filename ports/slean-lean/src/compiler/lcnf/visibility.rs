@@ -88,7 +88,7 @@ fn should_export_body(m: &mut CompilerM<'_>, pu: Purity, decl: &Decl) -> Res<boo
             .is_some_and(|c| c.kind() == lean_types::lean::environment::ConstantKind::Defn);
     let small =
         crate::core::rt::options::get_nat(m.inner().options(), &name(&["compiler", "small"]), 1);
-    Ok(is_defn && crate::compiler::lcnf::basic::size_le(pu, &code, &Nat::small(small)))
+    Ok(is_defn && crate::compiler::lcnf::basic::size_le(pu, &code, &small))
 }
 
 /// `markDeclPublicRec phase decl`.
@@ -378,35 +378,6 @@ pub fn infer_visibility_run(
     Ok(decls)
 }
 
-/// Port entries of `Lean.Compiler.LCNF.Visibility`.
-pub mod entries {
-    use super::*;
-
-    /// `markDeclPublicRec`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.markDeclPublicRec", boxed, repr(x0 = u8, x1 = u8))]
-    pub fn mark_decl_public_rec(
-        m: &mut CompilerM<'_>,
-        pu: Purity,
-        phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
-        decl: Decl,
-    ) -> Res<()> {
-        super::mark_decl_public_rec(m, pu, phase as u8, &decl)
-    }
-    /// `checkMeta`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.checkMeta", boxed, repr(x0 = u8))]
-    pub fn check_meta(m: &mut CompilerM<'_>, pu: Purity, orig_decl: Decl) -> Res<()> {
-        super::check_meta(m, pu, &orig_decl)
-    }
-    /// `inferVisibility`'s pass function.
-    pub fn infer_visibility_lam_0(
-        m: &mut CompilerM<'_>,
-        phase: u8,
-        decls: LArray<Decl>,
-    ) -> Res<LArray<Decl>> {
-        super::infer_visibility_run(m, phase, decls)
-    }
-}
-
 lean_obj::import! {
     pap fn infer_visibility_run_pap(phase: lean_obj::Obj) -> lean_obj::closure::Closure =
         "l_Lean_Compiler_LCNF_inferVisibility___lam__0___boxed" / 7;
@@ -575,40 +546,6 @@ pub fn check_template_visibility_lam_entry(
 ) -> Res<lean_obj::Obj> {
     use lean_obj::Value as _;
     check_template_visibility_run(m, LArray::from_obj(decls)).map(|d| d.into_obj())
-}
-
-/// `collectUsedDecls code s` (Lean/Compiler/LCNF/Visibility.lean), as compiled code calls it:
-/// `s` with each constant `code` references inserted, in Lean's traversal order (a `let`'s
-/// value before its continuation, a join point's or local function's continuation before its
-/// body, the alternatives in order).
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.collectUsedDecls", boxed, repr(x0 = u8))]
-pub fn collect_used_decls_export(
-    _pu: Purity,
-    code: Code,
-    s: lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
-) -> lean_types::lean_std::data::tree_set::basic::TreeSet<Name> {
-    type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
-    fn go(code: &Code, s: NameSet) -> NameSet {
-        match code.view() {
-            CodeView::Let { decl, k } => {
-                let s = match decl.value().view() {
-                    LetValueView::Const { decl_name, .. }
-                    | LetValueView::Fap {
-                        r#fn: decl_name, ..
-                    }
-                    | LetValueView::Pap {
-                        r#fn: decl_name, ..
-                    } => crate::data::data::name_map::basic::name_set_insert(s, decl_name.clone()),
-                    _ => s,
-                };
-                go(k, s)
-            }
-            CodeView::Jp { decl, k } | CodeView::Fun { decl, k, .. } => go(decl.value(), go(k, s)),
-            CodeView::Cases { cases } => cases.alts().iter().fold(s, |s, alt| go(alt_code(alt), s)),
-            _ => s,
-        }
-    }
-    go(&code, s)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

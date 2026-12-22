@@ -1,0 +1,81 @@
+A module whose build fails after an edit is no module: stock Lean's Lake has removed its files, and whatever
+imports it, or something above it, is refused. Its old version beside its imports' new ones would prove
+`False`: a theorem that says 10 below a definition that says 20. The same for a module that is deleted or
+renamed, or whose import fails; and the program of the last good build stays.
+
+--! file Adv/Ten.lean
+def Adv.ten : Nat := 10
+--! file Adv/Says.lean
+import Adv.Ten
+theorem Adv.says : Adv.ten = 10 := rfl
+def Adv.shown : String := s!"{Adv.ten} is ten"
+--! file Adv/Above.lean
+import Adv.Says
+theorem Adv.above : Adv.ten + 1 = 11 := by rw [Adv.says]
+--! file Adv/Beside.lean
+import Adv.Ten
+def Adv.beside : Nat := Adv.ten * 2
+--! file Main.lean
+import Adv.Above
+import Adv.Beside
+def main : IO Unit := IO.println s!"{Adv.shown} {Adv.beside}"
+--! probe
+#eval Adv.ten
+--! refused
+theorem two_versions : False := by have h := Adv.says; exact absurd h (by decide)
+#print axioms two_versions
+#eval Adv.beside
+#eval Adv.shown
+--! step ten is twenty, so one module above it fails
+--! fails
+--! edit Adv/Ten.lean: Nat := 10 ==> Nat := 20
+--! step the same, built again
+--! fails
+--! step the module that failed says something else that is wrong
+--! fails
+--! edit Adv/Says.lean: = 10 := rfl ==> = 30 := rfl
+--! step ten is ten again, and the module still wrong
+--! fails
+--! edit Adv/Ten.lean: Nat := 20 ==> Nat := 10
+--! step all as it was
+--! edit Adv/Says.lean: = 30 := rfl ==> = 10 := rfl
+--! step the module below them all fails
+--! fails
+--! edit Adv/Ten.lean: Nat := 10 ==> Nat := "10"
+--! step and is twenty, with what is above it right for that
+--! edit Adv/Ten.lean: Nat := "10" ==> Nat := 20
+--! edit Adv/Says.lean: = 10 := rfl ==> = 20 := rfl
+--! edit Adv/Above.lean: + 1 = 11 ==> + 1 = 21
+--! step a module nobody imports any more is deleted
+--! edit Main.lean: import Adv.Above\n ==> import Adv.Says\n
+--! delete Adv/Above.lean
+--! step and what it imported changes, so that its files on disk are of no version
+--! edit Adv/Ten.lean: Nat := 20 ==> Nat := 10
+--! edit Adv/Says.lean: = 20 := rfl ==> = 10 := rfl
+--! step a module is renamed, with whom it is imported by
+--! edit Main.lean: import Adv.Beside ==> import Adv.Next
+--! delete Adv/Beside.lean
+--! file Adv/Next.lean
+import Adv.Ten
+def Adv.beside : Nat := Adv.ten * 3
+--! step renamed, and its importer still names the old module
+--! fails
+--! edit Main.lean: import Adv.Says ==> import Adv.Saying
+--! step a module's import is not there
+--! fails
+--! edit Main.lean: import Adv.Saying ==> import Adv.Says
+--! edit Adv/Next.lean: import Adv.Ten ==> import Adv.Eleven
+--! step a module by the deleted one's name, with another text
+--! edit Adv/Next.lean: import Adv.Eleven ==> import Adv.Ten
+--! file Adv/Above.lean
+import Adv.Next
+theorem Adv.above : Adv.beside = 30 := rfl
+--! step an error in a header
+--! fails
+--! edit Adv/Above.lean: import Adv.Next ==> import Adv.Next import
+--! step an error after the module's last declaration
+--! fails
+--! edit Adv/Above.lean: import Adv.Next import ==> import Adv.Next
+--! edit Adv/Says.lean: is ten" ==> is ten"\n#eval (throw (IO.userError "at the end") : IO Unit)
+--! step all right again
+--! edit Adv/Says.lean: \n#eval (throw (IO.userError "at the end") : IO Unit) ==> \n

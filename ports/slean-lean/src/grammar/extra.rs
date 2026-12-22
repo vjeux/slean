@@ -135,7 +135,6 @@ pub fn pp_hard_line_unless_ungrouped() -> Parser {
 }
 
 /// `Lean.Parser.sepBy1Indent`
-#[lean_obj::lean_export("Lean.Parser.sepBy1Indent", boxed)]
 pub fn sep_by1_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep: bool) -> Parser {
     crate::parser::safe::entries::with_position(crate::parser::safe::entries::sep_by1(
         crate::parser::safe::entries::andthen(crate::parser::safe::entries::check_col_ge(LString::new("irrelevant")),
@@ -256,7 +255,6 @@ pub fn pp_dedent_entry(p0: &Parser) -> Parser {
 }
 
 /// `Lean.Parser.notSymbol`
-#[lean_obj::lean_export("Lean.Parser.notSymbol")]
 pub fn not_symbol(s: LString) -> Parser {
     crate::parser::safe::entries::not_followed_by(crate::parser::safe::entries::symbol(s.clone()), s.clone())
 }
@@ -490,7 +488,6 @@ pub fn raw_ident() -> Parser {
 }
 
 /// `Lean.Parser.sepByIndent`
-#[lean_obj::lean_export("Lean.Parser.sepByIndent", boxed)]
 pub fn sep_by_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep: bool) -> Parser {
     crate::parser::safe::entries::with_position(crate::parser::safe::entries::sep_by(
         crate::parser::safe::entries::andthen(crate::parser::safe::entries::check_col_ge(LString::new("irrelevant")),

@@ -494,8 +494,10 @@ fn check_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, m: ExprI
     if chk.ctx.mctx().decl(m).is_none() {
         C::decode_mvar(chk, m);
     }
+    // `mvarId.findDecl?`, else `throwUnknownMVar mvarId`.
     let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
-        return decline("checkAssignment: a metavariable the question did not decode");
+        let why = "checkAssignment: an unknown metavariable";
+        return crate::infer::fail(chk, crate::InferFailure::UnknownMVar(m), why);
     };
     if cc.has_ctx_locals {
         return Ok(Err(CheckFail::Failure));
@@ -1031,7 +1033,7 @@ fn subst_expr_mvars<C: ArenaCtx>(
 }
 
 /// `e.headBeta`
-pub(crate) fn head_beta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+pub fn head_beta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     if chk.st.expr(e).kind() != slean_term::ExprKind::App
         || !is_head_beta_target_fn(chk, chk.st.app_head(e))
     {
@@ -1042,7 +1044,7 @@ pub(crate) fn head_beta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Exp
 }
 
 /// `isHeadBetaTargetFn false f`
-fn is_head_beta_target_fn<C: ArenaCtx>(chk: &Checker<'_, C>, f: ExprId) -> bool {
+pub(crate) fn is_head_beta_target_fn<C: ArenaCtx>(chk: &Checker<'_, C>, f: ExprId) -> bool {
     match chk.st.expr_view(f) {
         ExprView::Lam(..) => true,
         ExprView::MData(_, b) => is_head_beta_target_fn(chk, b),
@@ -1224,8 +1226,7 @@ fn check_types_for_instance_typed<C: ArenaCtx>(
     let mut ty = mty;
     let mut xs = Vec::new();
     while let ExprView::Pi(n, dom, body, bi) = chk.st.expr_view(ty) {
-        chk.ctx.mctx_mut().skip_name();
-        let x = chk.mk_local_decl(n, dom, bi);
+        let x = crate::fresh_local(chk, n, dom, bi, None);
         xs.push(x);
         ty = chk.instantiate_body(body, x);
     }
@@ -1342,9 +1343,8 @@ pub(crate) fn forall_bounded_telescope_body<C: ArenaCtx>(
             if xs.len() < n
                 && let ExprView::Pi(name, d, b, bi) = chk.st.expr_view(t)
             {
-                chk.ctx.mctx_mut().skip_name();
                 let d = chk.instantiate_rev(d, &xs[j..]);
-                let x = chk.mk_local_decl(name, d, bi);
+                let x = crate::fresh_local(chk, name, d, bi, None);
                 xs.push(x);
                 t = b;
                 continue;
@@ -1382,6 +1382,26 @@ fn instantiate_forall<C: ArenaCtx>(
         t = chk.instantiate_body(b, p);
     }
     Ok(Some(t))
+}
+
+/// `MVarId.checkedAssign mvar v` (Lean v4.36.0 `src/Lean/Meta/ExprDefEq.lean`,
+/// `checkedAssignImpl`): `v`, as `checkAssignment` fixes it, assigned to the unassigned `mvar`
+/// when the check succeeds.
+pub fn checked_assign<C: ArenaCtx>(chk: &mut Checker<'_, C>, mvar: ExprId, v: ExprId) -> R<bool> {
+    crate::ensure_mvar(chk, mvar);
+    let Some(idx) = chk.ctx.mctx().decl_index(mvar) else {
+        return decline("checkedAssign: a metavariable the question did not decode");
+    };
+    if chk.ctx.mctx().value(mvar).is_some() {
+        return decline("checkedAssign: an assigned metavariable");
+    }
+    match check_assignment(chk, idx, mvar, &[], v)? {
+        Checked::Ok(v) => {
+            chk.ctx.mctx_mut().assign(mvar, v);
+            Ok(true)
+        }
+        Checked::Fail => Ok(false),
+    }
 }
 
 /// `assignConst mvar numArgs v`: `mvar := fun xs => v` for its type's first `numArgs` binders,

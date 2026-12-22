@@ -6,7 +6,7 @@ use num_bigint::BigUint;
 /// Upper bound on the bytes of numerals the kernel computes: Lean's `LEAN_NAT_MAX_SIZE`, read once
 /// ([`read_nat_size`]).
 pub fn nat_max_size() -> usize {
-    static N: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    static N: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
     *N.get_or_init(|| read_nat_size(std::env::var_os("LEAN_NAT_MAX_SIZE").as_deref()))
 }
 

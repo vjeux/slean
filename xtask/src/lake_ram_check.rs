@@ -122,7 +122,7 @@ fn build(lake: &Path, pkg: &Path, scratch: &Path, jobs: usize) -> Result<u64, St
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
     ))
     .map_err(|e| format!("lake-ram-check: PATH: {e}"))?;
-    let mut spec = Spec::new(lake, pkg);
+    let mut spec = slean_oracle::toolchain::clean_env(Spec::new(lake, pkg));
     spec.args = vec!["build".into()];
     spec.tree = true;
     spec.timeout = Duration::from_secs(900);

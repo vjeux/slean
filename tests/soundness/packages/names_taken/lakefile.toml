@@ -1,0 +1,22 @@
+# Nothing reserves the names the compiler gives a function's helpers. `Takes` declares those of `word`, and
+# stock Lean runs `word` with the constants of `Takes` where it is imported before `Word`. The same
+# function of the same module is then another one there than where `Takes` is imported later or not at
+# all: code compiled in one environment must not run in the other. The two `Runs` modules are built
+# side by side, and the checks run after one another in one process.
+name = "names_taken"
+defaultTargets = ["Counts", "Takes", "Runs"]
+
+[[lean_lib]]
+name = "Counts"
+roots = ["Word", "Counts", "Adds"]
+
+[[lean_lib]]
+name = "Takes"
+
+[[lean_lib]]
+name = "Runs"
+roots = ["RunsAlone", "RunsTaken"]
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckAlone", "CheckTaken", "CheckTakenLater", "CheckTypes"]

@@ -36,8 +36,6 @@ lean_obj::import! {
     fn name_eq(a: &Obj, b: &Obj) -> u8 = "lean_name_eq";
     /// `Lean.enableInitializersExecution` (`@[export lean_enable_initializer_execution]`)
     fn enable_initializers_execution() -> Obj = "lean_enable_initializer_execution";
-    /// `Lean.importModules`
-    fn import_modules(imports: Obj, opts: Obj, trust: u32, plugins: Obj, leak_env: u8, load_exts: u8, level: u8, arts: Obj) -> Result<Obj, IoError> = "l_Lean_importModules";
     /// `System.FilePath.fileName`
     fn file_name(p: FilePath) -> Obj = "l_System_FilePath_fileName";
     /// `System.FilePath.withExtension`
@@ -98,8 +96,6 @@ lean_obj::import! {
     fn log_entry_of_message(msg: Obj) -> Obj = "l_Lake_LogEntry_ofMessage";
     /// `Lean.MessageLog.hasErrors`
     fn message_log_has_errors(log: &Obj) -> u8 = "l_Lean_MessageLog_hasErrors";
-    /// `Lean.readModuleData` (the data and its compacted region)
-    fn read_module_data(path: &FilePath) -> Result<Obj, IoError> = "l_Lean_readModuleData";
     /// `Lake.addToEnv`
     fn add_to_env(env: Obj, info: Obj) -> Obj = "lake_environment_add";
     /// `Lean.NameSet.contains`
@@ -193,7 +189,7 @@ fn elab_config_file(
     lake_opts: Obj,
     lean_opts: Obj,
     config_file: &FilePath,
-) -> Result<(Obj, Vec<(u8, String)>), Failed> {
+) -> Result<Obj, Failed> {
     let input = log.io(read_file(config_file))?;
     let end_pos = Nat::from_u64(input.as_str().len() as u64).into_obj();
     let file_name = config_file.to_string().clone();
@@ -226,16 +222,9 @@ fn elab_config_file(
     let cs = field(&s, 0);
     let messages = field(cs, 1);
     // `messages.forM (logMessage ·)`: the unreported messages, the silent ones skipped.
-    let mut logged = Vec::new();
-    let file = path_str(config_file);
     for msg in persistent_array_to_array(Obj::boxed(0), field(messages, 1)).iter() {
         if msg.ctor().expect("a Message").u8(2) == 0 {
-            let entry = log_entry_of_message(msg.clone());
-            if let Some(e) = entry.ctor() {
-                let text = LString::cast_ref(e.field(0)).as_str();
-                logged.push((e.u8(0), text.replace(&file, shared::FILE)));
-            }
-            log.push_entry(entry);
+            log.push_entry(log_entry_of_message(msg.clone()));
         }
     }
     if message_log_has_errors(messages) != 0 {
@@ -244,13 +233,13 @@ fn elab_config_file(
             path_str(config_file)
         )));
     }
-    Ok((field(cs, 0).clone(), logged))
+    Ok(field(cs, 0).clone())
 }
 
 /// `Lake.importConfigFileCore olean leanOpts`: the configuration's imports (through the cache)
 /// with the `.olean`'s constants and its entries of Lake's extensions added on top.
 fn import_config_file_core(olean: &FilePath, lean_opts: Obj) -> Result<Obj, IoError> {
-    let r = read_module_data(olean)?;
+    let r = slean_lean::env::module_data::read_module_data_own(olean)?.into_obj();
     let module = field(&r, 0).clone();
     let m = module.ctor().expect("a ModuleData");
     let imports = m.field(0).clone();
@@ -397,14 +386,14 @@ struct Paths {
 /// file; `h` (holding a shared lock) is unlocked either way.
 fn acquire_trace(p: &Paths, h: &Obj) -> Result<Obj, IoError> {
     let h_lock = lean_types::externs::init::system::io::mk(&p.lock_file, WRITE)?;
-    if lean_types::externs::init::system::io::try_lock(&h_lock, true)? {
-        lean_types::externs::init::system::io::unlock(h)?;
+    if crate::util::lock::try_lock(&h_lock, true)? {
+        crate::util::lock::unlock(h)?;
         let h = lean_types::externs::init::system::io::mk(&p.trace_file, READ_WRITE)?;
-        lean_types::externs::init::system::io::lock(&h, true)?;
-        lean_types::externs::init::system::io::unlock(&h_lock)?;
+        crate::util::lock::lock(&h, true)?;
+        crate::util::lock::unlock(&h_lock)?;
         Ok(h)
     } else {
-        lean_types::externs::init::system::io::unlock(h)?;
+        crate::util::lock::unlock(h)?;
         Err(IoError::user_error(LString::new(
             "could not acquire an exclusive configuration lock; another process may already be reconfiguring the package",
         )))
@@ -454,7 +443,7 @@ fn import_config_file_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
     log.io(create_dir_all(lake_dir(cfg.clone())))?;
     match lean_types::externs::init::system::io::mk(&p.trace_file, WRITE_NEW) {
         Ok(h) => {
-            log.io(lean_types::externs::init::system::io::lock(&h, true))?;
+            log.io(crate::util::lock::lock(&h, true))?;
             elab_config(cfg, &p, &config_hash, &h, lake_opts, log)
         }
         Err(e) if e.as_obj().ctor().is_some_and(|c| c.tag() == 0) => {
@@ -490,7 +479,7 @@ fn elab_config(
             let ini = log.pos();
             let msg = slean_init::system::init::system::io_error::to_string(e);
             log.push(crate::util::elog::ERROR, msg.as_str());
-            log.io(lean_types::externs::init::system::io::unlock(h))?;
+            log.io(crate::util::lock::unlock(h))?;
             log.io(lean_types::externs::init::system::io::remove_file(
                 &p.trace_file,
             ))?;
@@ -512,26 +501,12 @@ fn elab_config(
     .u64(0, hash)
     .finish();
     let text = json_pretty(trace_to_json(trace), &Obj::boxed(80));
-    // spec 031 FR120: the configuration as another workspace elaborated it with this trace.
-    let shared = shared::place(text.as_str(), c.field(6), FilePath::cast_ref(c.field(8)));
     log.io(slean_init::system::init::system::io::handle_put_str_ln(
         h, text,
     ))?;
     log.io(lean_types::externs::init::system::io::flush(h))?;
     log.io(lean_types::externs::init::system::io::truncate(h))?;
-    let reconfigure = c.u8(0) != 0;
-    if let Some(s) = shared.as_ref().filter(|_| !reconfigure)
-        && let Some(logged) = s.take(std::path::Path::new(&path_str(&p.olean)))
-    {
-        let file = path_str(FilePath::cast_ref(c.field(8)));
-        for (level, message) in &logged {
-            log.push(*level, &message.replace(shared::FILE, &file));
-        }
-        let env = log.io(import_config_file_core(&p.olean, c.field(13).clone()))?;
-        log.io(lean_types::externs::init::system::io::unlock(h))?;
-        return Ok(env);
-    }
-    let (env, logged) = elab_config_file(
+    let env = elab_config_file(
         log,
         c.field(3).clone(),
         c.field(4).clone(),
@@ -541,103 +516,8 @@ fn elab_config(
         FilePath::cast_ref(c.field(8)),
     )?;
     log.io(write_module(env.clone(), p.olean.clone(), 1))?;
-    if let Some(s) = shared {
-        s.keep(std::path::Path::new(&path_str(&p.olean)), &logged);
-    }
-    log.io(lean_types::externs::init::system::io::unlock(h))?;
+    log.io(crate::util::lock::unlock(h))?;
     Ok(env)
-}
-
-/// spec 031 FR120: package configurations elaborated once for every workspace: the `.olean` a
-/// configuration file elaborated into and the messages its elaboration logged, kept in slean's
-/// cache `lake-config` under the configuration's trace (`Lake.importConfigFile`'s: the file's
-/// hash, the package's index and name, the platform, Lean's hash, the Lake options), the slean
-/// build (its executable's size, modification time and inode), and, for a file that names
-/// `__dir__`, the package's directory: what Lake's own `.olean` beside a workspace assumes, for
-/// every workspace.
-mod shared {
-    use lean_obj::{LString, Obj, Value};
-    use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
-    use std::path::{Path, PathBuf};
-
-    /// The configuration file's path in the messages kept, which name the file they are about.
-    pub(super) const FILE: &str = "\u{0}configuration file\u{0}";
-
-    /// A configuration's place in the cache: its `.olean` and its messages.
-    pub(super) struct Place {
-        olean: PathBuf,
-        log: PathBuf,
-    }
-
-    /// The place of the configuration `config_file` (of the package in `pkg_dir`) elaborated with
-    /// the trace `trace`; `None` without a cache or an executable.
-    pub(super) fn place(trace: &str, pkg_dir: &Obj, config_file: &FilePath) -> Option<Place> {
-        let dir = slean_base::cache_dir("lake-config")?;
-        let exe = std::fs::metadata(std::env::current_exe().ok()?).ok()?;
-        let mut h = blake3::Hasher::new();
-        h.update(b"slean lake configuration 1\n");
-        h.update(trace.as_bytes());
-        h.update(&exe.len().to_le_bytes());
-        if let Ok(m) = exe.modified()
-            && let Ok(d) = m.duration_since(std::time::UNIX_EPOCH)
-        {
-            h.update(&d.as_nanos().to_le_bytes());
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::MetadataExt as _;
-            h.update(&exe.ino().to_le_bytes());
-        }
-        let text = std::fs::read_to_string(config_file.to_string().as_str()).ok()?;
-        if text.contains("__dir__") {
-            h.update(b"\0");
-            h.update(LString::cast_ref(pkg_dir).as_str().as_bytes());
-        }
-        let key: String = h.finalize().as_bytes()[..16]
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
-        Some(Place {
-            olean: dir.join(format!("{key}.olean")),
-            log: dir.join(format!("{key}.log.json")),
-        })
-    }
-
-    impl Place {
-        /// The kept `.olean` linked (else copied) to `olean`, and the messages its elaboration
-        /// logged; `None` when none is kept (or it cannot be put there).
-        pub(super) fn take(&self, olean: &Path) -> Option<Vec<(u8, String)>> {
-            let logged: Vec<(u8, String)> =
-                serde_json::from_slice(&std::fs::read(&self.log).ok()?).ok()?;
-            let _ = std::fs::remove_file(olean);
-            (std::fs::hard_link(&self.olean, olean).is_ok()
-                || std::fs::copy(&self.olean, olean).is_ok())
-            .then_some(logged)
-        }
-
-        /// Keeps `olean`, just written, and the messages `logged`: the `.olean` first, each under
-        /// a temporary name renamed into place, so that a configuration is taken only whole.
-        pub(super) fn keep(&self, olean: &Path, logged: &[(u8, String)]) {
-            let Some(dir) = self.olean.parent() else {
-                return;
-            };
-            if std::fs::create_dir_all(dir).is_err() {
-                return;
-            }
-            let part = |p: &Path| p.with_extension(format!("{}.part", std::process::id()));
-            let (o, l) = (part(&self.olean), part(&self.log));
-            let kept = (std::fs::hard_link(olean, &o).is_ok() || std::fs::copy(olean, &o).is_ok())
-                && std::fs::rename(&o, &self.olean).is_ok()
-                && serde_json::to_vec(logged)
-                    .ok()
-                    .is_some_and(|b| std::fs::write(&l, b).is_ok())
-                && std::fs::rename(&l, &self.log).is_ok();
-            if !kept {
-                let _ = std::fs::remove_file(&o);
-                let _ = std::fs::remove_file(&l);
-            }
-        }
-    }
 }
 
 /// The `validateTrace h` of `importConfigFile`: the `.olean` imported when the trace matches the
@@ -660,7 +540,7 @@ fn validate_trace(
     if reconfigure {
         return elab_with(log, lake_opts);
     }
-    log.io(lean_types::externs::init::system::io::lock(&h, false))?;
+    log.io(crate::util::lock::lock(&h, false))?;
     let contents = log.io(slean_init::system::init::system::io::handle_read_to_end(&h))?;
     let parsed = json_parse(contents);
     let pc = parsed.ctor().expect("an Except");
@@ -682,7 +562,7 @@ fn validate_trace(
             && LString::cast_ref(t.field(3)).as_str() == lean_githash(c.field(0)).as_str();
         if up_to_date {
             let env = log.io(import_config_file_core(&p.olean, c.field(13).clone()))?;
-            log.io(lean_types::externs::init::system::io::unlock(&h))?;
+            log.io(crate::util::lock::unlock(&h))?;
             return Ok(env);
         }
         return elab_with(log, t.field(4).clone());
@@ -741,8 +621,7 @@ pub fn elab_config_file_port(
         lake_opts,
         lean_opts.into_obj(),
         &config_file,
-    )
-    .map(|(env, _)| env);
+    );
     log.finish(r)
 }
 

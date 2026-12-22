@@ -155,7 +155,9 @@ pub mod exports {
 
     #[lean_obj::lean_export("Lean.Meta.MatcherApp.altNumParams")]
     pub fn alt_num_params(ma: MatcherApp) -> LArray<Nat> {
-        LArray::from_vec(super::alt_num_params(&ma).into_iter().map(nat).collect())
+        crate::meta_match::match_::matcher_info::exports::alt_num_params(
+            ma.to_matcher_info().clone(),
+        )
     }
 
     #[lean_obj::lean_export("Lean.Meta.MatcherApp.toExpr")]

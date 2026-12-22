@@ -120,7 +120,6 @@ pub fn has_tag(attr: &TagAttribute, env: LeanEnvironment, decl: Name) -> bool {
     }
 }
 /// `ParametricAttribute.getParamFromExt? ext preserveOrder env decl`.
-#[lean_obj::lean_export("Lean.ParametricAttribute.getParamFromExt?", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5), red_arg_boxed)]
 pub fn get_param_from_ext_q(
     inst: Inhabited<Obj>,
     ext: &PersistentEnvExtension<
@@ -222,8 +221,23 @@ pub fn get_param_ref<T: Value>(
     let attr = ParametricAttribute::<Obj>::cast_ref(attr.as_obj());
     param_from_ext_ref(ext_obj(attr.ext()), attr.preserve_order(), env, decl).map(T::from_obj)
 }
+/// The declarations of the imported module `m` that have the attribute, with its parameter for each.
+pub fn params_in<T: Value>(
+    attr: &ParametricAttribute<T>,
+    env: &LeanEnvironment,
+    m: &lean_types::Nat,
+) -> Vec<(Name, T)> {
+    let attr = ParametricAttribute::<Obj>::cast_ref(attr.as_obj());
+    let state = Inhabited::mk(TreeMap::<Name, Obj>::empty().into_obj());
+    let level = lean_types::lean::environment::OLeanLevel::Exported;
+    let entries = get_module_entries(state, ext_obj(attr.ext()), env, m, level);
+    let entry = |o: &Obj| {
+        let entry = Prod::<Name, Obj>::cast_ref(o);
+        (entry.fst().clone(), T::from_obj(entry.snd().clone()))
+    };
+    entries.iter().map(entry).collect()
+}
 /// `EnumAttributes.getValue attr env decl`.
-#[lean_obj::lean_export("Lean.EnumAttributes.getValue", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn get_value(
     inst: Inhabited<Obj>,
     attr: EnumAttributes<Obj>,
@@ -281,13 +295,11 @@ fn attribute_map(env: &LeanEnvironment) -> AttrMap {
     AttributeExtensionState::cast_ref(&s).map().clone()
 }
 /// `isAttribute env attrName`.
-#[lean_obj::lean_export("Lean.isAttribute", boxed)]
 pub fn is_attribute(env: LeanEnvironment, attr_name: &Name) -> bool {
     use slean_rt::containers::HashMapExt;
     attribute_map(&env).contains(attr_name)
 }
 /// `getAttributeNames env`: the table's keys, consed in its fold order.
-#[lean_obj::lean_export("Lean.getAttributeNames")]
 pub fn get_attribute_names(env: LeanEnvironment) -> lean_types::List<Name> {
     use slean_rt::containers::HashMapExt;
     attribute_map(&env).fold(lean_types::List::nil(), |r, n, _| {
@@ -357,7 +369,6 @@ pub fn attribute_add(
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
 /// `Attribute.erase declName attrName`: the attribute's own `erase`.
-#[lean_obj::lean_export("Lean.Attribute.erase", boxed, types(ret = "()"))]
 pub fn attribute_erase(
     m: &mut lean_types::monad::CoreM<'_>,
     decl_name: Name,
@@ -396,7 +407,6 @@ fn name_of(s: &str) -> Name {
 }
 
 /// `Attribute.Builtin.ensureNoArgs stx`.
-#[lean_obj::lean_export("Lean.Attribute.Builtin.ensureNoArgs", boxed)]
 pub fn ensure_no_args(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -429,7 +439,6 @@ pub fn ensure_no_args(
 
 /// `Attribute.Builtin.getIdent? stx`: the identifier argument of a `simple`, `macro` or `export`
 /// attribute.
-#[lean_obj::lean_export("Lean.Attribute.Builtin.getIdent?", boxed)]
 pub fn get_ident_q(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -462,7 +471,6 @@ pub fn get_ident_q(
 }
 
 /// `Attribute.Builtin.getIdent stx`: `getIdent?`'s identifier.
-#[lean_obj::lean_export("Lean.Attribute.Builtin.getIdent", boxed)]
 pub fn get_ident(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -481,7 +489,6 @@ pub fn get_ident(
 }
 
 /// `Attribute.Builtin.getId stx`: the name of `getIdent`'s identifier.
-#[lean_obj::lean_export("Lean.Attribute.Builtin.getId", boxed)]
 pub fn get_id(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -491,7 +498,6 @@ pub fn get_id(
 }
 
 /// `Attribute.Builtin.getPrio stx`: the optional priority of a `simple` attribute.
-#[lean_obj::lean_export("Lean.Attribute.Builtin.getPrio", boxed)]
 pub fn get_prio(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -630,7 +636,6 @@ fn name_str(n: &Name) -> String {
 }
 
 /// `mkAttributeImplOfEntry e`: the registered builder of `e.builderId` applied to the entry.
-#[lean_obj::lean_export("Lean.mkAttributeImplOfEntry", io, boxed)]
 pub fn mk_attribute_impl_of_entry(
     e: lean_types::lean::attributes::AttributeExtensionOLeanEntry,
 ) -> Result<lean_types::lean::attributes::AttributeImpl, lean_types::init::system::io_error::Error>
@@ -665,7 +670,6 @@ pub fn mk_attribute_impl_of_entry(
 
 /// `EnumAttributes.setValue attrs env decl val`: the entry, added for the declaration's async
 /// branch.
-#[lean_obj::lean_export("Lean.EnumAttributes.setValue", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn enum_set_value(
     attrs: EnumAttributes<Obj>,
     env: LeanEnvironment,
@@ -729,7 +733,6 @@ type ParamExt =
     PersistentEnvExtension<Prod<Name, Obj>, Prod<Name, Obj>, Prod<lean_types::List<Name>, Obj>>;
 
 /// `ParametricAttribute.setParamFromExt ext attr env decl param`.
-#[lean_obj::lean_export("Lean.ParametricAttribute.setParamFromExt", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn set_param_from_ext(
     ext: ParamExt,
     attr: lean_types::lean::attributes::AttributeImpl,
@@ -765,7 +768,6 @@ pub fn set_param_from_ext(
 }
 
 /// `ParametricAttribute.setParam attr env decl param`.
-#[lean_obj::lean_export("Lean.ParametricAttribute.setParam", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn set_param(
     attr: ParametricAttribute<Obj>,
     env: LeanEnvironment,
@@ -812,7 +814,6 @@ pub fn register_builtin_attribute(
 
 /// `registerAttributeImplBuilder builderId builder`: into `attributeImplBuilderTableRef`, once
 /// per id.
-#[lean_obj::lean_export("Lean.registerAttributeImplBuilder", io, boxed, types(ret = "()"))]
 pub fn register_attribute_impl_builder(
     builder_id: Name,
     builder: Obj,
@@ -1789,7 +1790,6 @@ static REA_ASYNC_MAIN_ENV: lean_obj::LeanLazy<Obj> =
     lean_obj::LeanLazy::new(|| Obj::new_ctor(3, [], 1).u8(0, 0).finish());
 
 /// `getBuiltinAttributeImpl attrName`: the builtin attribute registered under `attrName`.
-#[lean_obj::lean_export("Lean.getBuiltinAttributeImpl", io, boxed)]
 pub fn get_builtin_attribute_impl(
     attr_name: Name,
 ) -> Result<lean_types::lean::attributes::AttributeImpl, lean_types::init::system::io_error::Error>
@@ -1824,7 +1824,6 @@ md_lazy!(M_MUST_BE_PUBLIC, "` must be public");
 /// `ensureAttrDeclIsPublic attrName declName attrKind`: outside the module system, or for a local
 /// attribute, nothing to check; otherwise, under `withExporting`, `checkPrivateInPublic declName`
 /// and the declaration must be visible.
-#[lean_obj::lean_export("Lean.ensureAttrDeclIsPublic", boxed, repr(x2 = u8), types(ret = "()"))]
 pub fn ensure_attr_decl_is_public(
     m: &mut lean_types::monad::CoreM<'_>,
     attr_name: Name,
@@ -1894,7 +1893,6 @@ pub fn ensure_attr_decl_is_meta(
 /// `registerAttributeOfBuilder env builderId ref args` (Lean source: src/Lean/Attributes.lean):
 /// the attribute built from its builder entry, added to `attributeExtension` unless its name is
 /// taken.
-#[lean_obj::lean_export("Lean.registerAttributeOfBuilder", io, boxed)]
 pub fn register_attribute_of_builder(
     env: LeanEnvironment,
     builder_id: Name,
@@ -1949,18 +1947,8 @@ pub mod rest_entries {
         let first = it.next().expect("a message part");
         it.fold(first, MessageData::compose)
     }
-    fn attr_map() -> AttrMap {
-        let r = lean_obj::monad::LeanRef::new(
-            crate::lean_globals::lean::attributes::ATTRIBUTE_MAP_REF
-                .get()
-                .clone(),
-        )
-        .expect("attributeMapRef: an IO.Ref");
-        AttrMap::from_obj(r.get())
-    }
 
     /// `throwAttrMustBeGlobal name kind`.
-    #[lean_obj::lean_export("Lean.throwAttrMustBeGlobal", erased = [0, 3], boxed, red_arg(x1, x2, x4, x5), red_arg_boxed, repr(x5 = u8))]
     pub fn throw_attr_must_be_global(
         monad: lean_types::init::prelude::Monad<Obj>,
         merr: lean_types::lean::exception::MonadError<Obj>,
@@ -1985,7 +1973,6 @@ pub mod rest_entries {
     }
 
     /// `throwAttrDeclInImportedModule attrName declName`.
-    #[lean_obj::lean_export("Lean.throwAttrDeclInImportedModule", erased = [0, 3], red_arg(x1, x2, x4, x5))]
     pub fn throw_attr_decl_in_imported_module(
         monad: lean_types::init::prelude::Monad<Obj>,
         merr: lean_types::lean::exception::MonadError<Obj>,
@@ -2003,7 +1990,6 @@ pub mod rest_entries {
     }
 
     /// `throwAttrNotInAsyncCtx attrName declName asyncPrefix?`.
-    #[lean_obj::lean_export("Lean.throwAttrNotInAsyncCtx", erased = [0, 3], red_arg(x1, x2, x4, x5, x6))]
     pub fn throw_attr_not_in_async_ctx(
         monad: lean_types::init::prelude::Monad<Obj>,
         merr: lean_types::lean::exception::MonadError<Obj>,
@@ -2031,20 +2017,6 @@ pub mod rest_entries {
         crate::env::exception::throw_error(monad, merr, msg)
     }
 
-    /// `throwAttrDeclNotOfExpectedType attrName declName givenType expectedType`.
-    #[lean_obj::lean_export("Lean.throwAttrDeclNotOfExpectedType", erased = [0, 3], red_arg(x1, x2, x4, x5, x6, x7))]
-    pub fn throw_attr_decl_not_of_expected_type(
-        monad: lean_types::init::prelude::Monad<Obj>,
-        merr: lean_types::lean::exception::MonadError<Obj>,
-        attr_name: Name,
-        decl_name: Name,
-        given: lean_types::lean::expr::Expr,
-        expected: lean_types::lean::expr::Expr,
-    ) -> Obj {
-        let msg = attr_decl_not_of_expected_type_msg(attr_name, decl_name, given, expected);
-        crate::env::exception::throw_error(monad, merr, msg)
-    }
-
     /// `throwAttrDeclNotOfExpectedType`'s message.
     pub(crate) fn attr_decl_not_of_expected_type_msg(
         attr_name: Name,
@@ -2064,42 +2036,6 @@ pub mod rest_entries {
             s("]` can only be added to declarations of type"),
             crate::data::vocab::message_format::indent_expr_port(expected),
         ])
-    }
-
-    /// `isBuiltinAttribute n`: `attributeMapRef` contains `n`.
-    #[lean_obj::lean_export("Lean.isBuiltinAttribute", io, boxed)]
-    pub fn is_builtin_attribute(
-        n: &Name,
-    ) -> Result<bool, lean_types::init::system::io_error::Error> {
-        use slean_rt::containers::HashMapExt;
-        Ok(attr_map().contains(n))
-    }
-
-    /// `getBuiltinAttributeNames`: `(← attributeMapRef.get).fold (init := []) fun r n _ =>
-    /// n::r`.
-    #[lean_obj::lean_export("Lean.getBuiltinAttributeNames", io, boxed)]
-    pub fn get_builtin_attribute_names()
-    -> Result<lean_types::List<Name>, lean_types::init::system::io_error::Error> {
-        use slean_rt::containers::HashMapExt;
-        let m = attr_map();
-        Ok(m.fold(lean_types::List::<Name>::nil(), |r, n, _| {
-            lean_types::List::cons(n.clone(), r)
-        }))
-    }
-
-    /// `Attribute.Builtin.getId? stx`: `Syntax.getId <$> (← getIdent? stx)`.
-    #[lean_obj::lean_export("Lean.Attribute.Builtin.getId?", boxed)]
-    pub fn get_id_q(
-        m: &mut lean_types::monad::CoreM<'_>,
-        stx: lean_types::init::prelude::Syntax,
-    ) -> Result<lean_types::Option<Name>, lean_types::lean::exception::Exception> {
-        let ident = crate::env::attributes::get_ident_q(m, stx)?;
-        Ok(match ident.get() {
-            Some(i) => {
-                lean_types::Option::some(slean_init::core_data::init::prelude::syntax_get_id(i))
-            }
-            None => lean_types::Option::none(),
-        })
     }
 }
 
@@ -2206,14 +2142,12 @@ pub fn add_attr_entry(
     >,
 ) -> lean_types::lean::attributes::AttributeExtensionState {
     use lean_types::lean::attributes::{
-        AttributeExtensionState, AttributeExtensionStateApi as _, AttributeImplApi as _,
-        AttributeImplCoreApi as _,
+        AttributeExtensionStateApi as _, AttributeImplApi as _, AttributeImplCoreApi as _,
     };
     use slean_rt::containers::HashMapExt;
     let name = e.snd().to_attribute_impl_core().name().clone();
-    let map = s.map().clone().insert(name, e.snd().clone());
-    let new_entries = lean_types::List::cons(e.fst().clone(), s.new_entries().clone());
-    AttributeExtensionState::mk(new_entries, map)
+    s.update_map(|map| map.insert(name, e.snd().clone()))
+        .update_new_entries(|new_entries| lean_types::List::cons(e.fst().clone(), new_entries))
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

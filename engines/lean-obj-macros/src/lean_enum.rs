@@ -31,11 +31,14 @@ use quote::{format_ident, quote};
 use syn::parse::{Parse, ParseStream};
 use syn::{Attribute, Fields, Ident, ItemEnum, LitStr, Token, Type};
 
-/// A variant's own `#[lean(..)]`: its Lean constructor name and constructor function.
+/// A variant's own `#[lean(..)]`: its Lean constructor name, its constructor function, and how many
+/// proof fields the constructor has after the stored ones (`proofs = 1`), which a derived
+/// `Hashable` mixes in.
 #[derive(Default)]
 struct VariantOpts {
     lean: Option<String>,
     func: Option<Ident>,
+    proofs: usize,
 }
 
 impl Parse for VariantOpts {
@@ -44,6 +47,13 @@ impl Parse for VariantOpts {
         while !input.is_empty() {
             if input.peek(LitStr) {
                 o.lean = Some(input.parse::<LitStr>()?.value());
+            } else if input.peek(Ident) {
+                let k: Ident = input.parse()?;
+                if k != "proofs" {
+                    return Err(syn::Error::new(k.span(), "expected `proofs` or `fn`"));
+                }
+                input.parse::<Token![=]>()?;
+                o.proofs = input.parse::<syn::LitInt>()?.base10_parse()?;
             } else {
                 input.parse::<Token![fn]>()?;
                 input.parse::<Token![=]>()?;
@@ -98,6 +108,8 @@ pub(crate) struct Ctor {
     pub(crate) fields: Option<(Vec<Field>, lean_abi::layout::Layout)>,
     /// Whether its fields were a tuple's (`a0`, `a1`, …: macro-scoped binders).
     pub(crate) tuple: bool,
+    /// Its proof fields, after the stored ones.
+    pub(crate) proofs: usize,
     pub(crate) docs: Vec<Attribute>,
 }
 
@@ -109,6 +121,7 @@ fn take_variant_opts(attrs: &mut Vec<Attribute>) -> syn::Result<(VariantOpts, Ve
             let o: VariantOpts = a.parse_args()?;
             opts.lean = o.lean.or(opts.lean);
             opts.func = o.func.or(opts.func);
+            opts.proofs += o.proofs;
         } else if a.path().is_ident("doc") {
             docs.push(a);
         } else {
@@ -363,6 +376,7 @@ fn inductive(
             tag: i as u8,
             fields,
             tuple,
+            proofs: vo.proofs,
             docs: vdocs,
         });
     }
@@ -441,6 +455,7 @@ fn inductive(
             &[],
             false,
             &k.func,
+            None,
         )?
     } else {
         crate::lean_derive::inductive_carrier(&derives, &name, &api, &gs, &lean, &ctors)?

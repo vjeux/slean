@@ -2100,7 +2100,6 @@ fn main_returns_uint32(env: &LeanEnvironment) -> bool {
 }
 
 /// `Lean.Compiler.LCNF.emitCForDecls`: the C code of `decls` and what they use.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.emitCForDecls", boxed)]
 pub fn emit_c_for_decls(m: &mut CoreM<'_>, mod_name: Name, decls: &LArray<Name>) -> Res<LString> {
     let names: Vec<Name> = decls.iter().cloned().collect();
     let (local_decls, other_module_decls) = collect_used_decls_rs(m, &names)?;
@@ -2161,7 +2160,6 @@ pub fn emit_c_for_decls(m: &mut CoreM<'_>, mod_name: Name, decls: &LArray<Name>)
 }
 
 /// `Lean.Compiler.LCNF.emitC`: the C code of the current module.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.emitC", boxed)]
 pub fn emit_c(m: &mut CoreM<'_>, mod_name: Name) -> Res<LString> {
     let decls = crate::compiler::lcnf::phase_ext::get_local_impure_decls(m)?;
     emit_c_for_decls(m, mod_name, &decls)

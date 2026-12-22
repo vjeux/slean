@@ -473,7 +473,7 @@ impl ExprNode {
 
     /// A natural number literal of at least 2^64, a `nonDep` `let`.
     #[inline(always)]
-    fn extra(&self) -> bool {
+    pub(crate) fn extra(&self) -> bool {
         self.bits & BITS_EXTRA != 0
     }
 
@@ -645,6 +645,21 @@ impl ExprNode {
             ^ u64::from(self.kind as u8)
             ^ (u64::from(self.extra()) << 7);
         hash::fmix64(k.wrapping_mul(0x9e37_79b9_7f4a_7c15))
+    }
+
+    /// [`ExprNode::hash`] with the one child a node keeps cold, a `let`'s body (its type and
+    /// value are the node's fields): without it, `let`s that differ only in their bodies share
+    /// a hash, and a store that holds many (a telescope instantiated binder by binder rebuilds
+    /// the `let`s below it each time) probes them all on every intern (spec 014 FR76). The
+    /// store's tables find and grow by this hash.
+    #[inline(always)]
+    pub(crate) fn hash_cold(&self, cold: impl FnOnce() -> Cold) -> u64 {
+        let h = self.hash();
+        if self.kind == ExprKind::Let {
+            hash::fmix64(h ^ u64::from(cold().y).wrapping_mul(0x9e37_79b9_7f4a_7c15))
+        } else {
+            h
+        }
     }
 
     /// Whether the term is closed (no loose bound variable).
@@ -982,6 +997,101 @@ mod tests {
         assert_eq!(std::mem::size_of::<LevelNode>(), 24);
         assert_eq!(std::mem::size_of::<NameNode>(), 24);
     }
+
+    /// spec 017 FR54, DEC-11: a row's ids are checked by the table each refers to as the row is
+    /// decoded, in its fields' order, and a row no expression has is malformed.
+    #[test]
+    fn a_row_s_ids_are_checked_as_it_is_decoded() {
+        struct Below(u32);
+        type R = Result<(), &'static str>;
+        impl RowCheck for Below {
+            type Error = &'static str;
+            fn malformed(&self) -> &'static str {
+                "malformed"
+            }
+            fn expr(&self, x: u32) -> R {
+                if x < self.0 { Ok(()) } else { Err("expr") }
+            }
+            fn name(&self, x: u32) -> R {
+                if x < self.0 { Ok(()) } else { Err("name") }
+            }
+            fn level(&self, x: u32) -> R {
+                if x < self.0 { Ok(()) } else { Err("level") }
+            }
+            fn levels(&self, x: u32) -> R {
+                if x < self.0 { Ok(()) } else { Err("levels") }
+            }
+            fn nat(&self, x: u32) -> R {
+                if x < self.0 { Ok(()) } else { Err("nat") }
+            }
+            fn str(&self, x: u32) -> R {
+                if x < self.0 { Ok(()) } else { Err("str") }
+            }
+            fn mdata(&self, x: u32) -> R {
+                if x < self.0 { Ok(()) } else { Err("mdata") }
+            }
+        }
+        let row = |kind: u8, bits: u8, x: u32, y: u32| {
+            let mut r = [0u8; 16];
+            (r[0], r[1]) = (kind, bits);
+            r[4..8].copy_from_slice(&x.to_le_bytes());
+            r[8..12].copy_from_slice(&y.to_le_bytes());
+            r
+        };
+        let c = Below(10);
+        let check = |k, bits, x, y, cold| ExprNode::view_row_checked(&row(k, bits, x, y), cold, &c);
+        assert_eq!(
+            check(6, 0, 3, 4, None),
+            Ok(ExprView::App(ExprId(3), ExprId(4)))
+        );
+        assert_eq!(check(6, 0, 3, 40, None), Err("expr"));
+        assert_eq!(check(5, 0, 40, 4, None), Err("name"));
+        assert_eq!(check(5, 0, 4, 40, None), Err("levels"));
+        assert_eq!(check(7, 0, 30, 40, Some([40, 0])), Err("name"));
+        assert_eq!(check(9, 0, 3, 4, Some([1, 40])), Err("expr"));
+        assert_eq!(check(10, BITS_EXTRA, 40, 0, None), Err("nat"));
+        assert_eq!(check(10, 0, 40, 0, None), Ok(ExprView::NatSmall(40)));
+        assert_eq!(check(11, 0, 40, 0, None), Err("str"));
+        assert_eq!(check(12, 0, 40, 1, None), Err("mdata"));
+        assert_eq!(check(4, 0, 40, 0, None), Err("level"));
+        assert_eq!(
+            check(13, 0, 40, 4, Some([2, 0])),
+            Ok(ExprView::Proj(NameId(2), 40, ExprId(4)))
+        );
+        assert_eq!(check(6, 0, 3, 4, Some([1, 2])), Err("malformed"));
+        assert_eq!(check(14, 0, 3, 4, None), Err("malformed"));
+        assert_eq!(check(6, 0x20, 3, 4, None), Err("malformed"));
+    }
+
+    /// spec 017 FR54, DEC-11: `view_row` is `from_le_bytes`, then `view` with the cold fields
+    /// exactly when the kind has them, for every kind byte, flag bits and cold entry or none.
+    #[test]
+    fn a_row_s_view_is_its_node_s_view() {
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for kind in 0..=16u8 {
+            for bits in [0, 0x5, 0xF, BITS_EXTRA, BITS_EXTRA | 0xA, 0x20, 0x80] {
+                for cold in [None, Some([next() as u32, next() as u32])] {
+                    let mut r = [0u8; 16];
+                    r[..8].copy_from_slice(&next().to_le_bytes());
+                    r[8..].copy_from_slice(&next().to_le_bytes());
+                    (r[0], r[1]) = (kind, bits);
+                    let by_node =
+                        ExprNode::from_le_bytes(&r).and_then(|n| match (n.has_cold(), cold) {
+                            (true, Some([x, y])) => Some(n.view(Cold { x, y })),
+                            (false, None) => Some(n.view(Cold::default())),
+                            _ => None,
+                        });
+                    assert_eq!(ExprNode::view_row(&r, cold), by_node, "{r:?} {cold:?}");
+                }
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1104,5 +1214,155 @@ impl ExprNode {
             b: w(8),
             sup: w(12),
         })
+    }
+
+    /// The view of the row [`ExprNode::from_le_bytes`] reads with the cold fields `cold`
+    /// (exactly when its kind has them), as that node's [`ExprNode::view`] gives it; `None` for
+    /// what `from_le_bytes` refuses or a cold entry where the kind has none, or none where it has.
+    #[inline]
+    pub fn view_row(b: &[u8; 16], cold: Option<[u32; 2]>) -> Option<ExprView> {
+        Self::view_row_checked(b, cold, &Unchecked).ok()
+    }
+
+    /// [`ExprNode::view_row`] with each id the row holds checked by `c` as it is read: one match
+    /// on the kind byte, the fields read in place and checked in it (a pack's import decodes and
+    /// checks every row it builds this way, spec 017 FR54, spec 003 FR14).
+    #[inline(always)]
+    pub fn view_row_checked<C: RowCheck>(
+        b: &[u8; 16],
+        cold: Option<[u32; 2]>,
+        c: &C,
+    ) -> Result<ExprView, C::Error> {
+        if b[1] & !(0xF | BITS_EXTRA) != 0 {
+            return Err(c.malformed());
+        }
+        let w = |o: usize| u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]);
+        let (x, y, extra) = (w(4), w(8), b[1] & BITS_EXTRA != 0);
+        let bi = |c: u32| BinderInfo::from_bits(c as u8);
+        Ok(match (b[0], cold) {
+            (1, None) => ExprView::BVar(x),
+            (2, None) => {
+                c.name(x)?;
+                ExprView::FVar(FVarId(x))
+            }
+            (3, None) => {
+                c.name(x)?;
+                ExprView::MVar(NameId(x))
+            }
+            (4, None) => {
+                c.level(x)?;
+                ExprView::Sort(LevelId(x))
+            }
+            (5, None) => {
+                c.name(x)?;
+                c.levels(y)?;
+                ExprView::Const(NameId(x), LevelsId(y))
+            }
+            (6, None) => {
+                c.expr(x)?;
+                c.expr(y)?;
+                ExprView::App(ExprId(x), ExprId(y))
+            }
+            (7, Some([n, i])) => {
+                c.name(n)?;
+                c.expr(x)?;
+                c.expr(y)?;
+                ExprView::Lam(NameId(n), ExprId(x), ExprId(y), bi(i))
+            }
+            (8, Some([n, i])) => {
+                c.name(n)?;
+                c.expr(x)?;
+                c.expr(y)?;
+                ExprView::Pi(NameId(n), ExprId(x), ExprId(y), bi(i))
+            }
+            (9, Some([n, body])) => {
+                c.name(n)?;
+                c.expr(x)?;
+                c.expr(y)?;
+                c.expr(body)?;
+                ExprView::Let(NameId(n), ExprId(x), ExprId(y), ExprId(body), extra)
+            }
+            (10, None) if extra => {
+                c.nat(x)?;
+                ExprView::NatBig(NatId(x))
+            }
+            (10, None) => ExprView::NatSmall(u64::from(x) | (u64::from(y) << 32)),
+            (11, None) => {
+                c.str(x)?;
+                ExprView::Str(StrId(x))
+            }
+            (12, None) => {
+                c.mdata(x)?;
+                c.expr(y)?;
+                ExprView::MData(MDataId(x), ExprId(y))
+            }
+            (13, Some([n, _])) => {
+                c.name(n)?;
+                c.expr(y)?;
+                ExprView::Proj(NameId(n), x, ExprId(y))
+            }
+            _ => return Err(c.malformed()),
+        })
+    }
+}
+
+/// The ids an expression row holds, each checked by the table it refers to as the row is decoded
+/// ([`ExprNode::view_row_checked`]); an error stops the decoding.
+pub trait RowCheck {
+    /// What checking reports.
+    type Error;
+    /// The error of a row no expression has: an unknown kind, flag bits past the node's, cold
+    /// fields where its kind has none or none where it has, or no row at all.
+    fn malformed(&self) -> Self::Error;
+    /// A subterm.
+    fn expr(&self, x: u32) -> Result<(), Self::Error>;
+    /// A name (a free or meta variable's, a constant's, a binder's, a projection's structure).
+    fn name(&self, x: u32) -> Result<(), Self::Error>;
+    /// A sort's level.
+    fn level(&self, x: u32) -> Result<(), Self::Error>;
+    /// A constant's level list.
+    fn levels(&self, x: u32) -> Result<(), Self::Error>;
+    /// A big natural number literal's value.
+    fn nat(&self, x: u32) -> Result<(), Self::Error>;
+    /// A string literal's value.
+    fn str(&self, x: u32) -> Result<(), Self::Error>;
+    /// A metadata node's map.
+    fn mdata(&self, x: u32) -> Result<(), Self::Error>;
+}
+
+/// No check ([`ExprNode::view_row`]).
+pub(crate) struct Unchecked;
+
+impl RowCheck for Unchecked {
+    type Error = ();
+    #[inline(always)]
+    fn malformed(&self) {}
+    #[inline(always)]
+    fn expr(&self, _: u32) -> Result<(), ()> {
+        Ok(())
+    }
+    #[inline(always)]
+    fn name(&self, _: u32) -> Result<(), ()> {
+        Ok(())
+    }
+    #[inline(always)]
+    fn level(&self, _: u32) -> Result<(), ()> {
+        Ok(())
+    }
+    #[inline(always)]
+    fn levels(&self, _: u32) -> Result<(), ()> {
+        Ok(())
+    }
+    #[inline(always)]
+    fn nat(&self, _: u32) -> Result<(), ()> {
+        Ok(())
+    }
+    #[inline(always)]
+    fn str(&self, _: u32) -> Result<(), ()> {
+        Ok(())
+    }
+    #[inline(always)]
+    fn mdata(&self, _: u32) -> Result<(), ()> {
+        Ok(())
     }
 }

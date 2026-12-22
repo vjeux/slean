@@ -22,10 +22,10 @@
 //! and uses after a block left the quarantine.
 
 use crate::lean::lean_object;
+use slean_base::sync::{Mutex, OnceLock};
 use std::cell::Cell;
 use std::collections::{HashMap, VecDeque};
 use std::ffi::{CStr, c_char};
-use std::sync::{Mutex, OnceLock};
 
 /// What a freed block is filled with.
 pub const POISON_BYTE: u8 = 0xDB;
@@ -394,6 +394,7 @@ fn backtrace() -> Site {
     let n = unsafe {
         windows_sys::Win32::System::Diagnostics::Debug::RtlCaptureStackBackTrace(
             3,
+            // fits: an array of a few entries
             ips.len() as u32,
             ips.as_mut_ptr(),
             std::ptr::null_mut(),
@@ -460,8 +461,8 @@ fn describe_site(out: &mut String, site: &Site) {
 fn abort_with(mut out: String) -> ! {
     let _ = BUSY.try_with(|b| b.set(true));
     out.push_str("  this operation:\n");
-    out.push_str(&format!("{}", std::backtrace::Backtrace::force_capture()));
-    eprintln!("{out}");
+    out.push_str(&format!("{}", slean_base::panic::backtrace()));
+    slean_base::eprintln!("{out}");
     std::process::abort()
 }
 

@@ -171,7 +171,6 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
                         .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
                         .env("SLEAN_PROOF_CACHE", "0")
                         .env("SLEAN_CDN", "0")
-                        .env("SLEAN_LAKE_SHARE", "0")
                         .env("SLEAN_LOG", "elab-shadow");
                     let exit = match run_split(&spec, &out, &err) {
                         Ok(o) => match o.exit {

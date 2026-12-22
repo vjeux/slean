@@ -89,7 +89,7 @@ fn larray<T: Value + Clone>(xs: &[T]) -> LArray<T> {
 }
 
 fn throw<T>(m: &mut MetaM<'_>, msg: MessageData) -> MetaResult<T> {
-    crate::tactic_meta::helpers::throw_error_meta(m, msg)
+    crate::core::rt::monad_env::throw_error(m, msg)
 }
 
 fn panic_at<T>(m: &mut MetaM<'_>, decl: &str, line: usize, col: usize, msg: &str) -> MetaResult<T> {
@@ -1161,7 +1161,7 @@ pub fn rw_let_with(m: &mut MetaM<'_>, h: &Expr, e: &Expr) -> MetaResult<SimpResu
         let v = crate::data::vocab::expr::let_value_bang(e);
         m!(
             "rwLetWith failed:",
-            crate::data::vocab::message_inline::inline_expr(e.clone(), Nat::small(30)),
+            crate::data::vocab::message_inline::inline_expr(e.clone()),
             "not a let expression or `",
             h,
             "` is not definitionally equal to `",
@@ -1753,69 +1753,24 @@ pub fn abstract_independent_mvars(
 }
 
 use lean_types::lean::declaration::{
-    ConstantInfo, ConstantInfoView, ConstantValApi, Declaration, DeclarationApi, DefinitionVal,
-    DefinitionValApi, InductiveVal, RecursorVal, TheoremValApi,
+    ConstantValApi, Declaration, DeclarationApi, DefinitionVal, DefinitionValApi, TheoremValApi,
 };
 use lean_types::lean::elab::pre_definition::fixed_params::{FixedParamPerms, FixedParamPermsApi};
 use lean_types::lean::meta::tactic::fun_ind_info::{FunIndInfo, FunIndInfoApi, FunIndParamKind};
 
-/// `getConstInfo n` in `MetaM`.
-fn get_const_info(m: &mut MetaM<'_>, n: &Name) -> MetaResult<ConstantInfo> {
-    crate::core::rt::monad_env::get_const_info(m, n.clone())
-}
-
-/// `(← getEnv).find? n`.
-fn env_find(m: &MetaM<'_>, n: &Name) -> Option<ConstantInfo> {
-    crate::env::environment::find_q(m.env(), n.clone(), false)
-        .get()
-        .cloned()
-}
+use crate::core::rt::monad_env::mk_const_with_level_params;
+use crate::core::rt::monad_env::{
+    get_const_info, get_const_info_defn, get_const_info_induct, get_const_info_rec,
+};
 
 fn of_const_name(n: &Name) -> MessageData {
     crate::data::vocab::message_format::of_const_name_port(n.clone(), false)
-}
-
-/// `getConstInfoDefn n`.
-fn get_const_info_defn(m: &mut MetaM<'_>, n: &Name) -> MetaResult<DefinitionVal> {
-    if let Some(ci) = env_find(m, n) {
-        if let ConstantInfoView::DefnInfo { val } = ci.view() {
-            return Ok(val.clone());
-        }
-    }
-    throw(m, m!("`", of_const_name(n), "` is not a definition"))
-}
-
-/// `getConstInfoInduct n`.
-fn get_const_info_induct(m: &mut MetaM<'_>, n: &Name) -> MetaResult<InductiveVal> {
-    if let Some(ci) = env_find(m, n) {
-        if let ConstantInfoView::InductInfo { val } = ci.view() {
-            return Ok(val.clone());
-        }
-    }
-    throw(m, m!("`", of_const_name(n), "` is not an inductive type"))
-}
-
-/// `getConstInfoRec n`.
-fn get_const_info_rec(m: &mut MetaM<'_>, n: &Name) -> MetaResult<RecursorVal> {
-    if let Some(ci) = env_find(m, n) {
-        if let ConstantInfoView::RecInfo { val } = ci.view() {
-            return Ok(val.clone());
-        }
-    }
-    throw(m, m!("`", of_const_name(n), "` is not a recursor"))
 }
 
 /// `mkConst n (lps.map mkLevelParam)`.
 fn mk_const_level_params(n: &Name, lps: &List<Name>) -> Expr {
     let us: Vec<Level> = lps.iter().map(|p| Level::param(p.clone())).collect();
     Expr::r#const(n.clone(), List::from_vec(us))
-}
-
-/// `mkConstWithLevelParams n`.
-fn mk_const_with_level_params(m: &mut MetaM<'_>, n: &Name) -> MetaResult<Expr> {
-    let ci = get_const_info(m, n)?;
-    let lps = crate::data::vocab::declaration::level_params(&ci);
-    Ok(mk_const_level_params(n, &lps))
 }
 
 /// `realizeConst forConst constName realize`, `realize` a Rust function.
@@ -1933,7 +1888,7 @@ fn derive_unary_induction_do_realize(
     name: &Name,
     induct_name: &Name,
 ) -> MetaResult<()> {
-    let info = get_const_info_defn(m, name)?;
+    let info = get_const_info_defn(m, name.clone())?;
     let info_type = info.to_constant_val().r#type().clone();
     let var_names = forall_telescope(m, info_type.clone(), |m, xs, _| {
         xs.iter()
@@ -2233,7 +2188,7 @@ pub fn project_mutual_induct(
         );
         realize_const(m, &names[0], &induct_name, move |m| {
             let mutual = mi(m)?;
-            let ci = get_const_info(m, &mutual)?;
+            let ci = get_const_info(m, mutual.clone())?;
             let level_params = crate::data::vocab::declaration::level_params(&ci);
             let ci_name = crate::data::vocab::declaration::ci_name(&ci);
             let ci_type = crate::data::vocab::declaration::ci_type(&ci);
@@ -2518,7 +2473,7 @@ fn unpack_mutual_induction_do_realize(
         " (please report this issue)"
     );
     prepend_error(m, msg, |m| {
-        let ci = get_const_info(m, &unary_induct_name)?;
+        let ci = get_const_info(m, unary_induct_name.clone())?;
         let us = crate::data::vocab::declaration::level_params(&ci);
         let ci_name = crate::data::vocab::declaration::ci_name(&ci);
         let ci_type = crate::data::vocab::declaration::ci_type(&ci);
@@ -2786,7 +2741,7 @@ fn derive_induction_structural_do_realize(
 ) -> MetaResult<()> {
     let infos = names
         .iter()
-        .map(|n| get_const_info_defn(m, n))
+        .map(|n| get_const_info_defn(m, n.clone()))
         .collect::<MetaResult<Vec<DefinitionVal>>>()?;
     if infos.is_empty() {
         let _: MetaResult<()> = panic_at(
@@ -2901,12 +2856,12 @@ fn derive_induction_structural_body(
                 );
             }
         };
-        let ind_info = get_const_info_induct(m, &ind_name)?;
+        let ind_info = get_const_info_induct(m, ind_name.clone())?;
         // A `.brecOn` application: the length of the fixed prefix, from the `.rec`'s info (`.brecOn`
         // has a similar structure).
         let rec_info = get_const_info_rec(
             m,
-            &crate::data::vocab::declaration::mk_rec_name(ind_name.clone()),
+            crate::data::vocab::declaration::mk_rec_name(ind_name.clone()),
         )?;
         let np = crate::tactic::calls::nat_to_usize(rec_info.num_params());
         let nm = crate::tactic::calls::nat_to_usize(rec_info.num_motives());
@@ -3611,7 +3566,7 @@ fn derive_cases_do_realize(
     name: &Name,
     cases_name: &Name,
 ) -> MetaResult<()> {
-    let info = get_const_info(m, name)?;
+    let info = get_const_info(m, name.clone())?;
     let info_type = crate::data::vocab::declaration::ci_type(&info);
     let info_lps = crate::data::vocab::declaration::level_params(&info);
     let Some(unfold_eqn_name) =
@@ -3625,7 +3580,7 @@ fn derive_cases_do_realize(
         );
     };
     let value = {
-        let eq_info = get_const_info(m, &unfold_eqn_name)?;
+        let eq_info = get_const_info(m, unfold_eqn_name.clone())?;
         let ty = crate::data::vocab::declaration::ci_type(&eq_info);
         forall_telescope(m, ty, |m, xs, body| {
             let Some((_, _, rhs)) = crate::tactic::calls::eq_q(&body) else {
@@ -3635,10 +3590,7 @@ fn derive_cases_do_realize(
                         "Type of `",
                         &unfold_eqn_name,
                         "` not an equality:",
-                        crate::data::vocab::message_inline::inline_expr_trailing(
-                            body.clone(),
-                            Nat::small(30)
-                        )
+                        crate::data::vocab::message_inline::inline_expr_trailing(body.clone())
                     ),
                 );
             };
@@ -3973,26 +3925,6 @@ pub fn is_fun_cases_name(
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.deriveInduction",
-        boxed,
-        types(ret = "()")
-    )]
-    pub fn derive_induction(m: &mut MetaM<'_>, unfolding: bool, name: Name) -> MetaResult<Obj> {
-        crate::tactic_meta::init_ports();
-        super::derive_induction(m, unfolding, &name).map(|()| Obj::boxed(0))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.deriveCases",
-        boxed,
-        types(ret = "()")
-    )]
-    pub fn derive_cases(m: &mut MetaM<'_>, unfolding: bool, name: Name) -> MetaResult<Obj> {
-        crate::tactic_meta::init_ports();
-        super::derive_cases(m, unfolding, &name).map(|()| Obj::boxed(0))
-    }
-
     #[lean_obj::lean_export("Lean.Tactic.FunInd.isFunInductName", boxed)]
     pub fn is_fun_induct_name(
         env: lean_types::lean::environment::LeanEnvironment,
@@ -4012,187 +3944,6 @@ pub mod exports {
     ) -> bool {
         crate::tactic_meta::init_ports();
         super::is_fun_cases_name(&env, &name)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.deriveUnaryInduction",
-        boxed
-    )]
-    pub fn derive_unary_induction(
-        m: &mut MetaM<'_>,
-        unfolding: bool,
-        name: Name,
-    ) -> MetaResult<Name> {
-        crate::tactic_meta::init_ports();
-        super::derive_unary_induction(m, unfolding, &name)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.refinedArguments",
-        boxed
-    )]
-    pub fn refined_arguments(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> MetaResult<LArray<lean_types::Boxed<bool>>> {
-        crate::tactic_meta::init_ports();
-        super::refined_arguments(m, &e)
-            .map(|v| LArray::from_vec(v.into_iter().map(lean_types::Boxed::new).collect()))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.elimTypeAnnotations",
-        boxed
-    )]
-    pub fn elim_type_annotations(
-        c: &mut lean_types::monad::CoreM<'_>,
-        ty: Expr,
-    ) -> crate::core::rt::core_m::CoreResult<Expr> {
-        crate::tactic_meta::init_ports();
-        super::elim_type_annotations(c, &ty)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.deduplicateIHs",
-        boxed
-    )]
-    pub fn deduplicate_ihs(m: &mut MetaM<'_>, vals: &LArray<Expr>) -> MetaResult<LArray<Expr>> {
-        crate::tactic_meta::init_ports();
-        let v: Vec<Expr> = vals.iter().cloned().collect();
-        super::deduplicate_ihs(m, &v).map(LArray::from_vec)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.assertIHs",
-        boxed
-    )]
-    pub fn assert_ihs(m: &mut MetaM<'_>, vals: LArray<Expr>, mvarid: MVarId) -> MetaResult<MVarId> {
-        crate::tactic_meta::init_ports();
-        let v: Vec<Expr> = vals.iter().cloned().collect();
-        super::assert_ihs(m, &v, &mvarid)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.cleanupAfter",
-        boxed
-    )]
-    pub fn cleanup_after(m: &mut MetaM<'_>, mvar_id: MVarId, index: Nat) -> MetaResult<MVarId> {
-        crate::tactic_meta::init_ports();
-        super::cleanup_after(m, &mvar_id, crate::tactic::calls::nat_to_usize(&index))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.abstractIndependentMVars",
-        boxed
-    )]
-    pub fn abstract_independent_mvars(
-        m: &mut MetaM<'_>,
-        mvars: LArray<MVarId>,
-        index: Nat,
-        e: Expr,
-    ) -> MetaResult<Expr> {
-        crate::tactic_meta::init_ports();
-        let v: Vec<MVarId> = mvars.iter().cloned().collect();
-        super::abstract_independent_mvars(m, &v, crate::tactic::calls::nat_to_usize(&index), &e)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.mkLambdaFVarsMasked",
-        boxed
-    )]
-    pub fn mk_lambda_fvars_masked(
-        m: &mut MetaM<'_>,
-        xs: LArray<Expr>,
-        e: Expr,
-    ) -> MetaResult<Prod<LArray<lean_types::Boxed<bool>>, Expr>> {
-        crate::tactic_meta::init_ports();
-        let v: Vec<Expr> = xs.iter().cloned().collect();
-        super::mk_lambda_fvars_masked(m, &v, &e).map(|(mask, e)| {
-            Prod::new(
-                LArray::from_vec(mask.into_iter().map(lean_types::Boxed::new).collect()),
-                e,
-            )
-        })
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.rwLetWith",
-        boxed
-    )]
-    pub fn rw_let_with(m: &mut MetaM<'_>, h: Expr, e: Expr) -> MetaResult<SimpResult> {
-        crate::tactic_meta::init_ports();
-        super::rw_let_with(m, &h, &e)
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.rwMData", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
-    pub fn rw_m_data(_m: &mut MetaM<'_>, e: &Expr) -> MetaResult<SimpResult> {
-        crate::tactic_meta::init_ports();
-        Ok(super::rw_m_data(e))
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.rwFun", boxed)]
-    pub fn rw_fun(m: &mut MetaM<'_>, names: &LArray<Name>, e: Expr) -> MetaResult<SimpResult> {
-        crate::tactic_meta::init_ports();
-        let v: Vec<Name> = names.iter().cloned().collect();
-        super::rw_fun(m, &v, &e)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.cleanPackedArgs",
-        boxed
-    )]
-    pub fn clean_packed_args(
-        m: &mut MetaM<'_>,
-        eqn_info: WfEqnInfo,
-        value: Expr,
-    ) -> MetaResult<Expr> {
-        crate::tactic_meta::init_ports();
-        super::clean_packed_args(m, &eqn_info, &value)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.unpackMutualInduction",
-        boxed
-    )]
-    pub fn unpack_mutual_induction(
-        m: &mut MetaM<'_>,
-        unfolding: bool,
-        eqn_info: WfEqnInfo,
-    ) -> MetaResult<Name> {
-        crate::tactic_meta::init_ports();
-        super::unpack_mutual_induction(m, unfolding, &eqn_info)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.deriveInductionStructural",
-        boxed
-    )]
-    pub fn derive_induction_structural(
-        m: &mut MetaM<'_>,
-        unfolding: bool,
-        names: LArray<Name>,
-        fixed_param_perms: FixedParamPerms,
-    ) -> MetaResult<Name> {
-        crate::tactic_meta::init_ports();
-        let v: Vec<Name> = names.iter().cloned().collect();
-        super::derive_induction_structural(m, unfolding, &v, &fixed_param_perms)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.setNaryFunIndInfo",
-        boxed,
-        types(ret = "()")
-    )]
-    pub fn set_nary_fun_ind_info(
-        m: &mut MetaM<'_>,
-        unfolding: bool,
-        fixed_param_perms: &FixedParamPerms,
-        fun_name: Name,
-        unary_induct: Name,
-    ) -> MetaResult<Obj> {
-        crate::tactic_meta::init_ports();
-        super::set_nary_fun_ind_info(m, unfolding, fixed_param_perms, &fun_name, &unary_induct)
-            .map(|()| Obj::boxed(0))
     }
 }
 

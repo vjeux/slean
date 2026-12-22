@@ -112,7 +112,7 @@ pub fn archives(modules: &Path, lib: &Path, scratch: &Path) -> Result<Vec<Vec<u8
 }
 
 /// `.slean` module packs of the compiled modules, as slean's writer makes them
-/// (`slean_pack::adapter::module_pack`), each with its module's `.ilean` section.
+/// (`slean_pack::adapter::module_pack`), each with its module's `.ilean` section and a C one.
 pub fn packs(modules: &Path) -> Result<Vec<Vec<u8>>, String> {
     use slean_olean::image::{Image, Part};
     ["FuzzTiny", "FuzzBig"]
@@ -123,7 +123,10 @@ pub fn packs(modules: &Path) -> Result<Vec<Vec<u8>>, String> {
             let part = Part::from_vec(format!("{m}.olean").into(), olean)
                 .map_err(|e| format!("{m}.olean: {e}"))?;
             let img = Image::from_parts(vec![part]).map_err(|e| format!("{m}.olean: {e}"))?;
-            let extra = vec![slean_pack::ilean::module_section(m, &ilean)];
+            let extra = vec![
+                slean_pack::ilean::module_section(m, &ilean),
+                slean_pack::c_text::section(b"#include <lean/lean.h>\n")?,
+            ];
             slean_pack::adapter::module_pack(m, &img, None, extra).map_err(|e| format!("{m}: {e}"))
         })
         .collect()

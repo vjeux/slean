@@ -48,33 +48,6 @@ pub fn store_digest(store: &slean_term::Frozen) -> u64 {
     u64::from_le_bytes(*d.as_bytes().first_chunk::<8>().expect("32 bytes"))
 }
 
-/// spec 014 FR22: Lean's kernel compares `Eq`'s and `Eq.refl`'s types with the expected ones
-/// structurally, `mdata` included, when it adds the quotient (`check_eq_type` of `quot.cpp`), so
-/// it refuses `init_quot` when the file writes either type with an `mdata` node, which the reader
-/// dropped: the quotient declaration (its first record, `Quot`) and stock's message, or `None`.
-pub fn quot_refused_for_mdata(export: &slean_olean::ndjson::Export) -> Option<(usize, String)> {
-    use slean_olean::ndjson::ExportDecl;
-    use slean_term::Terms;
-    use slean_term::decl::{ConstantInfo, QuotKind};
-    let k = export.decls.iter().position(
-        |d| matches!(d, ExportDecl::Constant(ConstantInfo::Quot(q)) if q.kind == QuotKind::Type),
-    )?;
-    let named = |s: &str| {
-        export
-            .mdata_types
-            .iter()
-            .any(|&n| export.store.name_to_string(n) == s)
-    };
-    let msg = if named("Eq") {
-        "failed to initialize quot module, 'Eq' has an expected type"
-    } else if named("Eq.refl") {
-        "failed to initialize quot module, unexpected type for 'Eq' type constructor"
-    } else {
-        return None;
-    };
-    Some((k, msg.to_string()))
-}
-
 /// How an export file is read and checked ([`read_export`], [`check_export`]).
 #[derive(Clone, Debug, Default)]
 pub struct Run {
@@ -148,21 +121,6 @@ pub fn check_export(
     only: Option<Vec<usize>>,
 ) -> Result<usize, crate::CheckError> {
     use slean_term::Terms as _;
-    if let Some((k, msg)) = quot_refused_for_mdata(&export) {
-        let name = match &export.decls[k] {
-            slean_olean::ndjson::ExportDecl::Constant(c) => export.store.name_to_string(c.name()),
-            _ => String::new(),
-        };
-        return Err(crate::CheckError {
-            decl: k,
-            name,
-            error: crate::KernelError {
-                failure: crate::Failure::Reject,
-                msg,
-                detail: None,
-            },
-        });
-    }
     let threads = run.threads.max(1);
     let slean_olean::ndjson::Export {
         store,
@@ -205,12 +163,12 @@ pub fn check_export(
         checked,
         names_only_earlier,
     };
-    // The store's expression index is built beside the workers: a lookup before it is done
-    // waits for it.
-    let report = std::thread::scope(|s| {
-        s.spawn(|| store.build_deferred_index());
-        crate::nbe::check_export_nbe(&*store, &decls, &opts)
-    });
+    // The store's expression index is built beside the workers, on a helper the process's thread
+    // budget lends (spec 010 FR58), else first: a lookup before it is done waits for it.
+    let ((), report) = slean_base::concurrency::join(
+        || store.build_deferred_index(),
+        || crate::nbe::check_export_nbe(&*store, &decls, &opts),
+    );
     if run.stats {
         eprintln!(
             "checked in {:.2?} on {} of {threads} workers",
@@ -272,6 +230,8 @@ fn run() {
                     .next()
                     .and_then(|v| v.parse().ok())
                     .unwrap_or_else(|| usage("-j needs a thread count"));
+                // spec 010 FR58: the process's thread budget.
+                slean_base::concurrency::set_budget(threads);
             }
             "--stats" => stats = true,
             "--cold-proofs" => cold_proofs = true,

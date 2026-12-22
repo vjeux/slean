@@ -20,8 +20,9 @@ slean-rt = { path = "../slean-rt" }
 slean-kernel = { path = "../slean-kernel" }
 
 [dev-dependencies]
-# tests/serve.rs (the binary's `--server`).
+# tests/serve.rs (`slean serve` on slean's toolchain).
 serde_json = { workspace = true }
+slean-test-env = { path = "../slean-test-env" }
 
 [features]
 # spec 002 FR28/FR29: slean-rt is the runtime by default, so a bare `cargo build --release -p

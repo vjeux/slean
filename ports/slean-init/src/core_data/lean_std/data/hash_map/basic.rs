@@ -8,12 +8,11 @@
 //! first, `expand`'s reinsertion order, `AssocList.filter`'s reversal), so maps built on either
 //! side iterate the same way.
 
+use crate::core_data::init::data::array::basic::array_for_m;
+use crate::core_data::lean_std::data::d_hash_map::internal::assoc_list::basic::assoc_list_foldl_m;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{
-    ApplicativeApi, BEq, BEqApi, BindApi, Hashable, HashableApi, Inhabited, Monad, MonadApi,
-    PureApi,
-};
+use lean_types::init::prelude::{BEq, BEqApi, Hashable, HashableApi, Inhabited, Monad};
 use lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::{
     AssocList, AssocListApi, AssocListView,
 };
@@ -72,6 +71,24 @@ fn entries(l: &Al) -> Vec<(Obj, Obj)> {
     out
 }
 
+/// The entries of a bucket, newest first, taken out of it: the cells of an exclusive bucket are
+/// released as they are read, so its keys and values are exclusive in turn
+/// (`AssocList.Const.alter`'s compiled code reuses the cell it alters, so its function updates the
+/// value in place: `Array.groupByKey`'s pushes).
+fn take_entries(l: Al) -> Vec<(Obj, Obj)> {
+    let mut out = Vec::new();
+    let mut l = l.into_obj();
+    while !l.is_scalar() {
+        let (key, value, tail) = {
+            let mut c = l.make_mut().expect("an `AssocList.cons` cell");
+            (c.take(0), c.take(1), c.take(2))
+        };
+        out.push((key, value));
+        l = tail;
+    }
+    out
+}
+
 /// A bucket of `entries`, the first one at its head.
 fn of_entries(entries: impl DoubleEndedIterator<Item = (Obj, Obj)>) -> Al {
     entries
@@ -89,28 +106,6 @@ pub(crate) fn al_contains(beq: &BEq<Obj>, a: &Obj, l: &Al) -> bool {
         l = tail;
     }
     false
-}
-
-/// `AssocList.replace a b l`: the first entry whose key equals `a` becomes `(a, b)`.
-fn al_replace(inst: &Inst, a: Obj, b: Obj, l: &Al) -> Al {
-    let es = entries(l);
-    match es.iter().position(|(k, _)| inst.eq(k, &a)) {
-        None => l.clone(),
-        Some(i) => {
-            let mut rest = l;
-            for _ in 0..=i {
-                if let AssocListView::Cons { tail, .. } = rest.view() {
-                    rest = tail;
-                }
-            }
-            es[..i]
-                .iter()
-                .rev()
-                .fold(Al::cons(a, b, rest.clone()), |tail, (k, v)| {
-                    Al::cons(k.clone(), v.clone(), tail)
-                })
-        }
-    }
 }
 
 /// `AssocList.get? a l` (`AssocList.getKey?` with `key`).
@@ -140,70 +135,56 @@ fn al_filter(l: &Al, mut keep: impl FnMut(&Obj, &Obj) -> bool) -> (Al, usize) {
     (acc, n)
 }
 
-/// `Nat.nextPowerOfTwo n`: the least power of two at least `n` (1 for 0).
-fn next_power_of_two(n: usize) -> usize {
-    let mut p = 1usize;
-    while p < n {
-        p = p.saturating_mul(2);
-    }
-    p
-}
-
-fn size_of(m: &R) -> usize {
-    m.size().to_small().unwrap_or(usize::MAX)
-}
-
-/// `Raw₀.emptyWithCapacity capacity`.
+/// `Raw₀.emptyWithCapacity capacity`: `(capacity * 4 / 3).nextPowerOfTwo` buckets, more than memory
+/// holds ending the process out of memory, as in Lean.
 pub(crate) fn empty_with_capacity(capacity: &Nat) -> R {
-    let cap = capacity.to_small().unwrap_or(usize::MAX / 4);
-    let nb = next_power_of_two(cap.saturating_mul(4) / 3);
-    R::mk(Nat::small(0), LArray::from_vec(vec![Al::nil(); nb]))
+    let n = capacity.mul(&Nat::small(4)).div(&Nat::small(3));
+    let n = crate::arith::init::data::nat::power2::basic::next_power_of_two(&n);
+    let buckets = slean_rt::array::mk_array(&n, Al::nil().into_obj());
+    R::mk(Nat::small(0), LArray::from_obj(buckets.into_obj()))
 }
 
-/// `expandIfNecessary`: twice the buckets once the size passes three quarters of them, each old
-/// bucket's entries reinserted head first (`expand`, `reinsertAux`).
-fn expand_if_necessary(inst: &Inst, size: usize, buckets: LArray<Al>) -> R {
-    let nb = buckets.len();
-    if size.saturating_mul(4) / 3 <= nb {
-        return R::mk(Nat::small(size), buckets);
+/// The map's instances as slean-rt's [`slean_rt::containers::key::Instances`].
+fn ops<'a>(inst: &'a Inst<'_>) -> slean_rt::containers::key::Instances<'a> {
+    slean_rt::containers::key::Instances {
+        beq: inst.beq.beq(),
+        hash: inst.hash.hash(),
     }
-    let mut target = vec![Al::nil(); nb * 2];
-    for bucket in buckets.iter() {
-        for (k, v) in entries(bucket) {
-            let i = mk_idx(target.len(), inst.hash(&k));
-            let tail = std::mem::replace(&mut target[i], Al::nil());
-            target[i] = Al::cons(k, v, tail);
-        }
-    }
-    R::mk(Nat::small(size), LArray::from_vec(target))
 }
 
-/// `Raw₀.insert m a b`.
+/// `m`'s size and buckets, taken out of it (Lean's `let ⟨⟨size, buckets⟩, _⟩ := m`, whose
+/// compiled code reuses an exclusive map's buckets): `m` is released before its buckets are
+/// updated, so they are exclusive when `m` was and a `set` on them copies nothing.
+fn take_parts(m: R) -> (Nat, LArray<Al>) {
+    let size = m.size().clone();
+    let buckets = m.buckets().clone();
+    drop(m);
+    (size, buckets)
+}
+
+/// `Raw₀.insert m a b`: slean-rt's (`slean_rt::containers::hash_map::raw::insert`), which
+/// updates an exclusive map's buckets and cells in place, as Lean's compiled code does. (This
+/// crate's own copy updated a clone of the buckets while the map still held them: a copy of the
+/// whole array per insert, which made filling a map quadratic in its size.)
 pub(crate) fn insert(inst: &Inst, m: R, a: Obj, b: Obj) -> R {
-    let size = size_of(&m);
-    let buckets = m.buckets().clone();
-    let i = mk_idx(buckets.len(), inst.hash(&a));
-    let bkt = buckets.as_slice()[i].clone();
-    if al_contains(inst.beq, &a, &bkt) {
-        let bkt = al_replace(inst, a, b, &bkt);
-        R::mk(Nat::small(size), buckets.set(i, bkt))
-    } else {
-        let buckets = buckets.set(i, Al::cons(a, b, bkt));
-        expand_if_necessary(inst, size + 1, buckets)
-    }
+    R::from_obj(slean_rt::containers::hash_map::raw::insert(
+        &ops(inst),
+        m.into_obj(),
+        a,
+        b,
+        true,
+    ))
 }
 
-/// `Raw₀.insertIfNew m a b`: `m` itself when it has `a`.
+/// `Raw₀.insertIfNew m a b`: `m` itself when it has `a` (slean-rt's, as [`insert`]).
 pub(crate) fn insert_if_new(inst: &Inst, m: R, a: Obj, b: Obj) -> R {
-    let buckets = m.buckets().clone();
-    let i = mk_idx(buckets.len(), inst.hash(&a));
-    let bkt = buckets.as_slice()[i].clone();
-    if al_contains(inst.beq, &a, &bkt) {
-        return m;
-    }
-    let size = size_of(&m);
-    let buckets = buckets.set(i, Al::cons(a, b, bkt));
-    expand_if_necessary(inst, size + 1, buckets)
+    R::from_obj(slean_rt::containers::hash_map::raw::insert(
+        &ops(inst),
+        m.into_obj(),
+        a,
+        b,
+        false,
+    ))
 }
 
 /// The entry of `a`: `Raw₀.Const.get?` (its value) and `Raw₀.getKey?` (its key).
@@ -243,36 +224,36 @@ pub(crate) fn fold_entries(m: &R) -> Vec<(Obj, Obj)> {
 
 /// `Raw₀.Const.alter m a f` with `f` over Rust options.
 fn alter(inst: &Inst, m: R, a: Obj, f: impl FnOnce(Option<Obj>) -> Option<Obj>) -> R {
-    let size = size_of(&m);
-    let buckets = m.buckets().clone();
-    let i = mk_idx(buckets.len(), inst.hash(&a));
-    let bkt = buckets.as_slice()[i].clone();
-    if al_contains(inst.beq, &a, &bkt) {
-        // `AssocList.Const.alter`: the first entry whose key equals `a`
-        let es = entries(&bkt);
-        let j = es
-            .iter()
-            .position(|(k, _)| inst.eq(k, &a))
-            .expect("the bucket has the key");
-        let replaced = f(Some(es[j].1.clone()));
-        let removed = replaced.is_none();
-        let mut new: Vec<(Obj, Obj)> = es[..j].to_vec();
-        if let Some(v) = replaced {
-            new.push((a, v));
-        }
-        new.extend(es[j + 1..].iter().cloned());
-        let bkt = of_entries(new.into_iter());
-        let size = if removed { size - 1 } else { size };
-        R::mk(Nat::small(size), buckets.set(i, bkt))
-    } else {
-        match f(None) {
-            None => R::mk(Nat::small(size), buckets),
-            Some(b) => {
-                let buckets = buckets.set(i, Al::cons(a, b, bkt));
-                expand_if_necessary(inst, size + 1, buckets)
-            }
-        }
+    let i = mk_idx(m.buckets().len(), inst.hash(&a));
+    if !al_contains(inst.beq, &a, &m.buckets().as_slice()[i]) {
+        // `match f none`: `none` leaves the map as it is, `some b` adds the entry (as `insert`).
+        return match f(None) {
+            None => m,
+            Some(b) => insert(inst, m, a, b),
+        };
     }
+    let (size, mut buckets) = take_parts(m);
+    // The bucket taken out of the buckets (`buckets.uset i .nil`), exclusive when the map was
+    // ([`take_entries`]); `AssocList.Const.alter`: the first entry whose key equals `a`.
+    let bkt = buckets.make_mut().take(i);
+    let mut es = take_entries(bkt);
+    let j = es
+        .iter()
+        .position(|(k, _)| inst.eq(k, &a))
+        .expect("the bucket has the key");
+    let (_, old) = es.remove(j);
+    if let Some(v) = f(Some(old)) {
+        es.insert(j, (a.clone(), v));
+    }
+    let bkt = of_entries(es.into_iter());
+    // `if bkt'.contains a then size else size - 1`: an equality is any function, and a map's bucket
+    // may hold two entries of one key (spec 002 FR36).
+    let size = if al_contains(inst.beq, &a, &bkt) {
+        size
+    } else {
+        size.sub(&Nat::small(1))
+    };
+    R::mk(size, buckets.set(i, bkt))
 }
 
 fn raw(m: HashMap<Obj, Obj>) -> R {
@@ -465,32 +446,8 @@ pub fn array_group_by_key(
     HashMap::from_obj(m.into_obj())
 }
 
-/// `forM`'s step `i`: `f k v` for the `i`th entry (a pair of `entries`), bound to the rest.
-fn for_m_from(inst: Obj, f: Obj, entries: Obj, i: usize) -> Obj {
-    let m = Monad::<Obj>::cast_ref(&inst);
-    let es = LArray::<Obj>::cast_ref(&entries);
-    if i >= es.len() {
-        let pure = m.to_applicative().to_pure().pure();
-        return Closure::cast_ref(pure).apply2(Obj::boxed(0), Obj::boxed(0));
-    }
-    let p = Prod::<Obj, Obj>::cast_ref(&es.as_slice()[i]);
-    let x = Closure::cast_ref(&f).apply2(p.fst().clone(), p.snd().clone());
-    let bind = m.to_bind().bind().clone();
-    let caps = vec![
-        inst.clone(),
-        f,
-        entries.clone(),
-        Nat::small(i + 1).into_obj(),
-    ];
-    let next = Closure::from_fn_with(caps, 1, |c, _| {
-        let i = Nat::cast_ref(&c[3]).to_small().unwrap_or(usize::MAX);
-        for_m_from(c[0].clone(), c[1].clone(), c[2].clone(), i)
-    });
-    Closure::cast_ref(&bind).apply4(Obj::boxed(0), Obj::boxed(0), x, next.into_obj())
-}
-
-/// `Std.HashMap.forM f m`: `f k v` for each entry in `fold`'s order, through the instance's
-/// `bind`.
+/// `Std.HashMap.forM f m`: `buckets.forM (AssocList.forM f)`, each of which is a `foldlM` of `fun _
+/// => f`: one `bind` for each bucket and one for each entry, which a `Monad` that keeps no law sees.
 #[lean_obj::lean_export("Std.HashMap.forM", erased = [0, 1, 4], boxed, red_arg(x5, x6, x7))]
 pub fn hash_map_for_m(
     _beq: &BEq<Obj>,
@@ -499,11 +456,21 @@ pub fn hash_map_for_m(
     f: Obj,
     m: HashMap<Obj, Obj>,
 ) -> Obj {
-    let entries: Vec<Obj> = fold_entries(raw_ref(&m))
-        .into_iter()
-        .map(|(k, v)| Prod::new(k, v).into_obj())
-        .collect();
-    for_m_from(inst.into_obj(), f, LArray::from_vec(entries).into_obj(), 0)
+    let buckets = raw_ref(&m).buckets();
+    let entry = Closure::from_fn_with(vec![f], 3, |c, a| {
+        Closure::cast_ref(&c[0]).apply2(a[1].clone(), a[2].clone())
+    });
+    let bucket = Closure::from_fn_with(
+        vec![inst.clone().into_obj(), entry.into_obj()],
+        1,
+        |c, mut a| {
+            let (inst, entry) = (Monad::from_obj(c[0].clone()), c[1].clone());
+            assoc_list_foldl_m(inst, entry, Obj::boxed(0), Al::from_obj(a.remove(0)))
+        },
+    );
+    let n = Nat::small(buckets.len());
+    let buckets = buckets.as_objs().clone();
+    array_for_m(inst, bucket.into_obj(), buckets, &Nat::small(0), &n)
 }
 
 /// `Std.HashMap.toArray`'s step (`_redArg._lam_0 acc k v`, untyped): `acc.push (k, v)`.

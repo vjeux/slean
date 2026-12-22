@@ -246,19 +246,25 @@ fn substr_eq_loop(s1: &LString, s2: &LString, o1: Nat, o2: Nat, stop: &Nat) -> b
     true
 }
 
-/// `Substring.Raw.beq ss1 ss2` (`lean_substring_beq` through `beqImpl`): the repaired regions hold
-/// the same characters.
+/// `ss1 == ss2`: the regions of the repaired substrings hold the same characters, read as bytes
+/// (repaired, the ends of a region are character boundaries; one that stops before it starts is
+/// empty).
+pub fn same_text(ss1: &SubstringRaw, ss2: &SubstringRaw) -> bool {
+    fn region(ss: &SubstringRaw) -> &str {
+        let s = ss.str().as_str();
+        let at = |p: &PosRaw| {
+            let p = p.byte_idx().to_small().filter(|&p| s.is_char_boundary(p));
+            p.unwrap_or(s.len())
+        };
+        s.get(at(ss.start_pos())..at(ss.stop_pos())).unwrap_or("")
+    }
+    region(ss1) == region(ss2)
+}
+
+/// `Substring.Raw.beq ss1 ss2` (`lean_substring_beq` through `beqImpl`).
 #[lean_obj::lean_export("Substring.Raw.beq", boxed)]
 pub fn substring_beq(ss1: SubstringRaw, ss2: SubstringRaw) -> bool {
-    let (a, b) = (substring_repair(ss1), substring_repair(ss2));
-    bsize(&a) == bsize(&b)
-        && string_pos_raw_substr_eq(
-            a.str(),
-            a.start_pos().clone(),
-            b.str(),
-            b.start_pos().clone(),
-            &bsize(&a),
-        )
+    same_text(&ss1, &ss2)
 }
 
 /// `Substring.Raw.Internal.beqImpl ss1 ss2`.

@@ -12,11 +12,8 @@ use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::name;
 use crate::sym::sym_m::entry_unfold_reducible as sym_unfold_reducible;
-use lean_obj::closure::Closure;
-use lean_obj::{Nat, Value};
-use lean_types::expr_data::ExprDataApi;
+use lean_obj::Nat;
 use lean_types::init::prelude::Name;
-use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
@@ -51,22 +48,6 @@ fn assign(m: &mut MetaM<'_>, id: &MVarId, val: Expr) {
     m.modify_mctx(|mctx| crate::data::vocab::metavar_context::assign_exp(mctx, id, val));
 }
 
-/// `mvarId.ensureNoMVar`: the tactic error "goal contains metavariables" when the target has some.
-#[lean_obj::lean_export("Lean.MVarId.ensureNoMVar", boxed)]
-pub fn mvar_id_ensure_no_mvar(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<()> {
-    let ty = crate::meta::tactic_util::exports::get_type(m, mvar_id.clone())?;
-    let ty = m.instantiate_mvars(ty);
-    if ty.has_expr_mvar() {
-        crate::meta::tactic_util::exports::throw_tactic_ex(
-            m,
-            GRIND.get().clone(),
-            mvar_id,
-            LOption::some(m!("goal contains metavariables")),
-        )?;
-    }
-    Ok(())
-}
-
 /// `mvarId.transformTarget f` with a Rust `f`.
 fn transform_target_with(
     m: &mut MetaM<'_>,
@@ -90,29 +71,12 @@ fn transform_target_with(
     })
 }
 
-/// `mvarId.transformTarget f`.
-#[lean_obj::lean_export("Lean.MVarId.transformTarget", boxed)]
-pub fn mvar_id_transform_target(
-    m: &mut MetaM<'_>,
-    mvar_id: MVarId,
-    f: lean_obj::Obj,
-) -> Res<MVarId> {
-    transform_target_with(m, mvar_id, |m, ty| {
-        Closure::cast_ref(&f)
-            .call(m, vec![ty.into_obj()])
-            .map(Expr::from_obj)
-            .map_err(Exception::from_obj)
-    })
-}
-
 /// `mvarId.unfoldReducible`.
-#[lean_obj::lean_export("Lean.MVarId.unfoldReducible", boxed)]
 pub fn mvar_id_unfold_reducible(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
     transform_target_with(m, mvar_id, sym_unfold_reducible)
 }
 
 /// `mvarId.betaReduce`.
-#[lean_obj::lean_export("Lean.MVarId.betaReduce", boxed)]
 pub fn mvar_id_beta_reduce(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
     transform_target_with(m, mvar_id, |m, ty| {
         crate::meta::transform::exports::beta_reduce(m.inner_mut(), ty)
@@ -121,7 +85,6 @@ pub fn mvar_id_beta_reduce(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
 
 /// `mvarId.byContra?`: the goal `¬target → False` by `Classical.byContradiction`, unless the
 /// target is `False`.
-#[lean_obj::lean_export("Lean.MVarId.byContra?", boxed)]
 pub fn mvar_id_by_contra_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<LOption<MVarId>> {
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
@@ -154,7 +117,6 @@ pub fn mvar_id_by_contra_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<LOption<MV
 
 /// `mvarId.clearImplDetails`: the implementation-detail hypotheses cleared (an auxiliary
 /// declaration the goal still mentions is an error).
-#[lean_obj::lean_export("Lean.MVarId.clearImplDetails", boxed)]
 pub fn mvar_id_clear_impl_details(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
@@ -201,7 +163,6 @@ pub fn mvar_id_clear_impl_details(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVa
 }
 
 /// `foldProjs e` (`Sym.foldProjs`).
-#[lean_obj::lean_export("Lean.Meta.Grind.foldProjs", boxed)]
 pub fn fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     crate::sym::sym_m::entry_fold_projs(m, e)
 }
@@ -229,43 +190,36 @@ fn is_app_of_at_least(e: &Expr, n: &Name, k: usize) -> bool {
 }
 
 /// `markAsMatchCond e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.markAsMatchCond")]
 pub fn mark_as_match_cond(e: Expr) -> Expr {
     Expr::app(konst(MATCH_COND.get()), e)
 }
 
 /// `isMatchCond e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.isMatchCond", boxed)]
 pub fn is_match_cond(e: &Expr) -> bool {
     is_app_of_arity(e, MATCH_COND.get(), 1)
 }
 
 /// `markAsPreMatchCond e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.markAsPreMatchCond")]
 pub fn mark_as_pre_match_cond(e: Expr) -> Expr {
     Expr::app(konst(PRE_MATCH_COND.get()), e)
 }
 
 /// `isPreMatchCond e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.isPreMatchCond", boxed)]
 pub fn is_pre_match_cond(e: &Expr) -> bool {
     is_app_of_arity(e, PRE_MATCH_COND.get(), 1)
 }
 
 /// `isIte e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.isIte", boxed)]
 pub fn is_ite(e: &Expr) -> bool {
     is_app_of_at_least(e, ITE.get(), 5)
 }
 
 /// `isDIte e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.isDIte", boxed)]
 pub fn is_dite(e: &Expr) -> bool {
     is_app_of_at_least(e, DITE.get(), 5)
 }
 
 /// `getBinOp e`: `f` of `f a b`.
-#[lean_obj::lean_export("Lean.Meta.Grind.getBinOp", boxed)]
 pub fn get_bin_op(e: &Expr) -> LOption<Expr> {
     let ExprView::App { r#fn: f, .. } = e.view() else {
         return LOption::none();
@@ -346,7 +300,6 @@ pub fn erase_irrelevant_mdata(m: &mut lean_types::monad::CoreM<'_>, e: Expr) -> 
 }
 
 /// `eraseIrrelevantMData`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.eraseIrrelevantMData", boxed)]
 pub fn entry_erase_irrelevant_mdata(m: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Expr> {
     erase_irrelevant_mdata(m, e)
 }
@@ -408,17 +361,7 @@ pub fn entry_reduce_pre_match_cond(
     reduce_pre_match_cond(m, e)
 }
 
-/// `replacePreMatchCond`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.replacePreMatchCond", boxed)]
-pub fn entry_replace_pre_match_cond(
-    m: &mut lean_types::monad::MetaM<'_>,
-    e: Expr,
-) -> Res<lean_types::lean::meta::tactic::simp::types::Result> {
-    replace_pre_match_cond(m, e)
-}
-
 /// `addPreMatchCondSimproc s`: `reducePreMatchCond` added as a pre simproc.
-#[lean_obj::lean_export("Lean.Meta.Grind.addPreMatchCondSimproc", boxed)]
 pub fn add_pre_match_cond_simproc(
     m: &mut lean_types::monad::CoreM<'_>,
     s: lean_types::lean::meta::tactic::simp::types::Simprocs,
@@ -433,7 +376,6 @@ pub fn add_pre_match_cond_simproc(
 
 /// `mvarId.instantiateGoalMVars` (tactic-meta track): the goal with the metavariables of its
 /// target and hypotheses instantiated, as a fresh synthetic-opaque goal.
-#[lean_obj::lean_export("Lean.MVarId.instantiateGoalMVars", boxed)]
 pub fn mvar_id_instantiate_goal_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
     crate::meta::tactic_util::exports::check_not_assigned(m, mvar_id.clone(), GRIND.get().clone())?;
@@ -451,53 +393,6 @@ pub fn mvar_id_instantiate_goal_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res
     )?;
     assign(m, &mvar_id, mvar_new.clone());
     Ok(new_mvar_id(&mvar_new))
-}
-
-/// `mvarId.abstractMVars` (tactic-meta track): the goal with the metavariables of its target
-/// abstracted as universally quantified variables.
-#[lean_obj::lean_export("Lean.MVarId.abstractMVars", boxed)]
-pub fn mvar_id_abstract_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
-    use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
-    crate::meta::tactic_util::exports::check_not_assigned(m, mvar_id.clone(), GRIND.get().clone())?;
-    let ty = crate::meta::tactic_util::exports::get_type(m, mvar_id.clone())?;
-    let ty = m.instantiate_mvars(ty);
-    if !ty.has_expr_mvar() {
-        return Ok(mvar_id);
-    }
-    let id = mvar_id.clone();
-    m.with_mvar_context(&id, |m| {
-        let r = crate::meta::abstract_mvars::exports::abstract_mvars(m, ty, false)?;
-        let ty_new = crate::meta::imports::lambda_telescope_imp(
-            m,
-            r.expr().clone(),
-            true,
-            false,
-            true,
-            false,
-            None,
-            false,
-            |m, xs, body| {
-                crate::meta::binding::exports::mk_forall_fvars(
-                    m,
-                    &lean_obj::LArray::from_vec(xs.to_vec()),
-                    body,
-                    false,
-                    true,
-                    true,
-                    lean_types::lean::expr::BinderInfo::from_repr(1), // `.implicit`
-                )
-            },
-        )?;
-        let tag = crate::meta::tactic_util::exports::get_tag(m, mvar_id.clone())?;
-        let mvar_new =
-            crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(m, ty_new, tag)?;
-        let val = r
-            .mvars()
-            .iter()
-            .fold(mvar_new.clone(), |f, a| Expr::app(f, a.clone()));
-        assign(m, &mvar_id, val);
-        Ok(new_mvar_id(&mvar_new))
-    })
 }
 
 /// `instantiateLCtxMVars lctx` (`Lean/MetavarContext.lean`) at `MetaM`: the local context rebuilt

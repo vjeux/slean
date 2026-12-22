@@ -200,41 +200,101 @@ fn the_quotient_package_may_come_references_first() {
     assert!(!check(&["Quot", "Quot.lift", "Quot.ind", "Quot.mk"]));
 }
 
-/// spec 014 FR22: Lean's kernel refuses `init_quot` when the file writes `Eq`'s or `Eq.refl`'s
-/// type with an `mdata` node (`check_eq_type` compares them structurally), with its messages,
-/// though the reader drops the node; an export without one initializes the quotient.
-/// (`data/quot-package.ndjson` with an `mdata` record wrapped around `Eq`'s type, id 6, or
-/// `Eq.refl`'s, id 12.)
+/// spec 014 FR22: an `mdata` node of the file counts as in Lean's kernel. Around `Eq`'s or `Eq.refl`'s
+/// type it makes `Eq`'s block one of the wrong number of parameters, and around a binder's type in either
+/// it leaves the block as good and the quotient without the `Eq` it needs (`check_eq_type` compares the
+/// types structurally): the declaration and the message stock `leanchecker --from-export` gives of each.
+/// (`data/quot-package.ndjson`: `Eq`'s type is its expression 6, `Eq.refl`'s 12, their first binder's
+/// type 0; `Eq.rec`'s type and rule begin with `Eq`'s binder.)
 #[test]
 fn the_quotient_refuses_an_eq_written_with_annotations() {
     let text = include_str!("data/quot-package.ndjson");
     let refused = |text: &str| {
         let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
-        slean_kernel::kcheck::quot_refused_for_mdata(&ex).map(|(_, m)| m)
+        let r = check_export_nbe(&ex.store, &ex.decls, &Default::default()).result;
+        r.err().map(|e| (e.name, e.error.msg))
     };
     assert_eq!(refused(text), None);
-    let wrap = |of: u64, field: &str| {
-        let mdata = format!(
-            "{{\"ie\":200,\"mdata\":{{\"data\":{{\"k\":{{\"bool\":true}}}},\"expr\":{of}}}}}\n"
-        );
-        let decl = text.find("{\"inductive\"").expect("Eq's block");
-        let mut t = format!("{}{mdata}{}", &text[..decl], &text[decl..]);
-        let old = format!("{field},\"type\":{of}}}");
-        assert!(t.contains(&old), "{old}");
-        t = t.replacen(&old, &format!("{field},\"type\":200}}"), 1);
-        t
+    // Metadata around expression `of` where the first lines holding `ats` have it as their type.
+    let wrap = |of: u64, ats: &[&str]| {
+        let mut text = text.to_string();
+        let (old, new) = (format!("\"type\":{of}}}"), "\"type\":200}");
+        for (i, at) in ats.iter().enumerate() {
+            let at = text.find(at).unwrap_or_else(|| panic!("{at}"));
+            let ty = at + text[at..].find(&old).expect("its type");
+            text.replace_range(ty..ty + old.len(), new);
+            if i == 0 {
+                let line = text[..at].rfind('\n').map_or(0, |n| n + 1);
+                let data = "{\"data\":{\"k\":{\"bool\":true}},\"expr\":";
+                text.insert_str(line, &format!("{{\"ie\":200,\"mdata\":{data}{of}}}}}\n"));
+            }
+        }
+        text
     };
-    let eq = wrap(
-        6,
-        "\"name\":1,\"numIndices\":1,\"numNested\":0,\"numParams\":2",
-    );
-    assert_eq!(
-        refused(&eq).as_deref(),
-        Some("failed to initialize quot module, 'Eq' has an expected type")
-    );
-    let refl = wrap(12, "\"name\":9,\"numFields\":0,\"numParams\":2");
-    assert_eq!(
-        refused(&refl).as_deref(),
-        Some("failed to initialize quot module, unexpected type for 'Eq' type constructor")
-    );
+    let parameters = "invalid inductive datatype declaration, incorrect number of parameters";
+    let quotient = "failed to initialize quot module";
+    for (of, ats, name, msg) in [
+        (
+            6,
+            &["\"name\":1,\"numIndices\":1"][..],
+            "Eq",
+            parameters.to_string(),
+        ),
+        (
+            12,
+            &["\"name\":9,\"numFields\":0"],
+            "Eq",
+            parameters.to_string(),
+        ),
+        (
+            0,
+            &["\"body\":5,", "\"body\":36,", "\"body\":40,"],
+            "Quot",
+            format!("{quotient}, 'Eq' has an expected type"),
+        ),
+        (
+            0,
+            &["\"body\":11,"],
+            "Quot",
+            format!("{quotient}, unexpected type for 'Eq' type constructor"),
+        ),
+    ] {
+        let text = wrap(of, ats);
+        assert_eq!(refused(&text), Some((name.to_string(), msg)), "{ats:?}");
+    }
+}
+
+/// spec 014 FR82: a quotient constant declared without the universe parameter its type needs
+/// (`Quot` with none, `Quot.lift` with one) is refused, never read past
+/// (`data/quot-package.ndjson` with the records' level parameters cut).
+#[test]
+fn a_quotient_constant_without_its_universe_parameters_is_refused() {
+    let text = include_str!("data/quot-package.ndjson");
+    let check = |text: &str| {
+        let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+        let opts = CheckOptions {
+            threads: 1,
+            ..CheckOptions::default()
+        };
+        check_export_nbe(&ex.store, &ex.decls, &opts).result
+    };
+    assert!(check(text).is_ok());
+    for (old, new) in [
+        (
+            "{\"quot\":{\"kind\":\"type\",\"levelParams\":[2],",
+            "{\"quot\":{\"kind\":\"type\",\"levelParams\":[],",
+        ),
+        (
+            "{\"quot\":{\"kind\":\"lift\",\"levelParams\":[2,20],",
+            "{\"quot\":{\"kind\":\"lift\",\"levelParams\":[2],",
+        ),
+    ] {
+        assert!(text.contains(old), "{old}");
+        let r = check(&text.replacen(old, new, 1));
+        assert!(
+            r.as_ref()
+                .is_err_and(|e| e.error.failure == slean_kernel::Failure::Reject),
+            "{new}: {r:?}"
+        );
+    }
 }

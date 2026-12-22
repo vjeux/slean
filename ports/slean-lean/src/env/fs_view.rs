@@ -1,72 +1,108 @@
 //! spec 044 FR22: what an import knows of the files it reads: the names in the directories of its
 //! modules (whether a module's loose parts or its own pack exist), the identities and headers of
 //! the module and package packs, the package packs of a search-path directory. An import asks the
-//! file system once and shares the answer with its other threads and, while the file or directory
-//! is unchanged, with the imports after it in the process. Before this, every session of a lake
-//! worker read the headers, listings and metadata of its whole import closure again, on each
-//! thread its import ran on: about 16,000 `statx` and 7,700 `open`s for a Mathlib module
-//! (Dec 19), and with many sessions in one process the file system's locks turned them into its
-//! system time.
+//! file system once and shares the answer with its other threads, and with the imports of other
+//! sessions that began before it was asked. Before this, every session of a lake worker read the
+//! headers, listings and metadata of its whole import closure again, on each thread its import
+//! ran on: about 16,000 `statx` and 7,700 `open`s for a Mathlib module (Dec 19), and with many
+//! sessions in one process the file system's locks turned them into its system time.
 //!
 //! An import reads files that are complete when it starts (Lake builds a module after the modules
-//! it imports), so what it saw holds while it runs, and the next import checks again: a module
-//! rebuilt, a file written or a package pack installed between two imports is seen by the second.
-//! Each directory an import reads is checked once (its identity: a file renamed into it or out of
-//! it changes it), not each file: a pack is written under another name and renamed into place, or
-//! grown in place by `fill_pack`/`fill_slot` (sections past the content id), which a read beyond
-//! the mapping catches (`Truncated`: re-stat and remap). Under a search-path directory, a directory
-//! its parent lacks is not asked
-//! of the file system at all: one listing of an installed package's `lib/lean`, holding only its
-//! package pack, answers for every module of it. A thread outside any import asks every time.
+//! it imports), so what it saw holds while it runs. The next import asks again, everything: each
+//! directory listed, each file's identity taken. (A directory's identity once answered for its
+//! listing and for its files' identities, for every later import of the process. A file rewritten in
+//! place changes no directory, and one renamed in within the tick of the clock the listing was made
+//! in leaves its time as it was: a process went on with the modules there before, Dec 21.) What a
+//! file holds, its header and its mapping, is kept while its identity is the same. Under a
+//! search-path directory, a directory its parent lacks is not asked of the file system at all: one
+//! listing of an installed package's `lib/lean`, holding only its package pack, answers for every
+//! module of it. A thread outside any import asks every time.
 
 use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::sync::{Arc, Mutex, RwLock};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
 
-/// What tells a file replaced since it was read: its device, inode, size and modification time
-/// on Unix, its size and modification time elsewhere.
+/// What tells a file replaced or rewritten since it was read: its device, inode, size and the time
+/// of its last change on Unix (`st_ctime`: a copy that keeps modification times sets an old one),
+/// its size and modification time elsewhere.
 pub type FileIdentity = (u64, u64, u64, Option<std::time::SystemTime>);
 
 /// The [`FileIdentity`] in `meta`.
 pub fn identity_of(meta: &std::fs::Metadata) -> FileIdentity {
     #[cfg(unix)]
-    let (dev, ino) = {
+    {
         use std::os::unix::fs::MetadataExt as _;
-        (meta.dev(), meta.ino())
-    };
+        let since = u64::try_from(meta.ctime())
+            .ok()
+            .map(|s| std::time::Duration::new(s, meta.ctime_nsec() as u32));
+        let changed = since.and_then(|d| std::time::UNIX_EPOCH.checked_add(d));
+        (meta.dev(), meta.ino(), meta.len(), changed)
+    }
     #[cfg(not(unix))]
-    let (dev, ino) = (0, 0);
-    (dev, ino, meta.len(), meta.modified().ok())
+    (0, 0, meta.len(), meta.modified().ok())
 }
 
-/// The import a fact was checked in: the session (0 for none) and the session's (or the
-/// process's) count of imports begun.
+/// Monotonic process-wide import clock bumped whenever any session begins an import
+/// ([`begin_import_in`]) or requests a recheck ([`recheck`]). What was asked of the file system at
+/// clock `checked_at` answers every import whose
+/// `since <= checked_at`: concurrent in-process sessions share it without
+/// invalidating each other or taking write locks.
+static IMPORT_CLOCK: AtomicU64 = AtomicU64::new(0);
+
+/// The number of directories [`dir`] listed, for the tests.
+static DIR_READS: AtomicU64 = AtomicU64::new(0);
+
+/// The number of directories the process's imports listed.
+pub fn dir_read_count() -> u64 {
+    DIR_READS.load(Ordering::Relaxed)
+}
+
+/// The import clock a session's current import started at (`since > 0`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct Epoch {
-    session: u64,
-    import: u64,
+    since: u64,
 }
 
-/// A session's (or the process's) imports: how many began, and the search-path directories of the
-/// last one (by its number).
+/// A session's (or the process's) imports: the [`IMPORT_CLOCK`] value of its current import, and
+/// that import's search-path directories.
 #[derive(Default)]
 struct Imports {
-    begun: AtomicU64,
+    since: AtomicU64,
     roots: Mutex<(u64, Arc<Vec<PathBuf>>)>,
 }
 
 static IMPORTS: lean_obj::session::SessionLocal<Imports> = lean_obj::session::SessionLocal::new();
 
-/// An import begins on the calling thread, finding its modules in the search-path directories
-/// `roots`: the facts its session (or its process) saw before are checked again when it asks.
+/// spec 044 FR8: resolves relative paths against the session cwd and maps `""` to `"."`.
+pub(crate) fn resolve_path<'a>(p: &'a Path) -> std::borrow::Cow<'a, Path> {
+    let p = if p.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        p
+    };
+    if !p.is_absolute()
+        && let Some(r) = slean_rt::session::resolve(p)
+    {
+        return std::borrow::Cow::Owned(r);
+    }
+    std::borrow::Cow::Borrowed(p)
+}
+
+/// An import begins on the calling thread, finding its modules in `roots`.
 pub fn begin_import_in(roots: Vec<PathBuf>) {
-    static READER: std::sync::Once = std::sync::Once::new();
+    static READER: crate::sync::Once = crate::sync::Once::new();
     READER.call_once(|| slean_olean_abi::reader::set_identity(reader_identity));
+    let roots = roots
+        .into_iter()
+        .filter(|r| !r.as_os_str().is_empty())
+        .map(|r| resolve_path(&r).into_owned())
+        .collect();
+    let n = IMPORT_CLOCK.fetch_add(1, Ordering::AcqRel) + 1;
     IMPORTS.with(|i| {
         let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
-        let n = i.begun.fetch_add(1, Ordering::Relaxed) + 1;
+        i.since.store(n, Ordering::Release);
         *r = (n, Arc::new(roots));
     });
 }
@@ -77,11 +113,13 @@ pub fn begin_import_in(roots: Vec<PathBuf>) {
 /// pack renamed into place, then the module pack deleted). Nothing to do outside an import.
 pub fn recheck() {
     IMPORTS.with(|i| {
-        let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
-        if i.begun.load(Ordering::Relaxed) == 0 {
+        if i.since.load(Ordering::Acquire) == 0 {
             return;
         }
-        r.0 = i.begun.fetch_add(1, Ordering::Relaxed) + 1;
+        let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
+        let n = IMPORT_CLOCK.fetch_add(1, Ordering::AcqRel) + 1;
+        i.since.store(n, Ordering::Release);
+        r.0 = n;
     });
 }
 
@@ -93,18 +131,20 @@ pub fn begin_import() {
 
 /// The import the calling thread works for, `None` before its session's (or process's) first.
 fn epoch() -> Option<Epoch> {
-    let import = IMPORTS.with(|i| i.begun.load(Ordering::Relaxed));
-    (import != 0).then(|| Epoch {
-        session: lean_obj::session::bound_session_id(),
-        import,
-    })
+    let since = IMPORTS.with(|i| i.since.load(Ordering::Acquire));
+    (since != 0).then_some(Epoch { since })
+}
+
+/// The calling thread's current import clock, if inside an import.
+pub(crate) fn current_epoch() -> Option<u64> {
+    epoch().map(|e| e.since)
 }
 
 /// The search-path directories of import `e` (none once another began).
 fn roots(e: Epoch) -> Arc<Vec<PathBuf>> {
     IMPORTS.with(|i| {
         let r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
-        if r.0 == e.import {
+        if r.0 == e.since {
             r.1.clone()
         } else {
             Arc::default()
@@ -160,57 +200,68 @@ impl<V: Clone> Facts<V> {
     }
 }
 
-/// A directory as an import saw it: its identity and its names (`None`: no such directory).
-#[derive(Clone)]
+/// A directory's names as listed at the [`IMPORT_CLOCK`] `checked_at` (`None`: it cannot be, or
+/// there is no such directory), and whether there is one.
 struct Dir {
-    checked: Epoch,
-    identity: Option<FileIdentity>,
-    names: Option<Arc<FxHashSet<u128>>>,
+    checked_at: u64,
+    there: bool,
+    names: Option<FxHashSet<u128>>,
 }
 
-static DIRS: Facts<Dir> = Facts::new();
+static DIRS: Facts<Arc<Dir>> = Facts::new();
 
-/// The directory `d` as import `e` sees it: listed again only when its identity changed.
-fn dir(d: &Path, e: Epoch) -> Dir {
-    let held = DIRS.get(d);
-    if let Some(h) = &held
-        && h.checked == e
+/// The directory `d` as import `e` sees it: listed once an import.
+fn dir(d: &Path, e: Epoch) -> Arc<Dir> {
+    let d = resolve_path(d);
+    let d = d.as_ref();
+    if let Some(h) = DIRS.get(d)
+        && h.checked_at >= e.since
     {
-        return h.clone();
+        return h;
     }
+    let mut checked_at = IMPORT_CLOCK.load(Ordering::Acquire);
+    let mut absent = false;
     // under a search-path directory, a directory its parent lacks is not there
     if let (Some(parent), Some(name)) = (d.parent(), d.file_name())
-        && roots(e).iter().any(|r| parent.starts_with(r))
-        && !dir(parent, e)
-            .names
-            .is_some_and(|n| n.contains(&name_key(name)))
+        && !parent.as_os_str().is_empty()
+        && roots(e)
+            .iter()
+            .any(|r| !r.as_os_str().is_empty() && parent.starts_with(r))
     {
-        let none = Dir {
-            checked: e,
-            identity: None,
-            names: None,
-        };
-        DIRS.put(d, none.clone());
-        return none;
+        let p = dir(parent, e);
+        if !p
+            .names
+            .as_ref()
+            .is_some_and(|n| n.contains(&name_key(name)))
+        {
+            checked_at = p.checked_at;
+            absent = true;
+        }
     }
-    let identity = std::fs::metadata(d)
-        .ok()
-        .filter(|m| m.is_dir())
-        .map(|m| identity_of(&m));
-    let names = match (&held, identity) {
-        (_, None) => None,
-        (Some(h), Some(i)) if h.identity == Some(i) => h.names.clone(),
-        (_, Some(_)) => std::fs::read_dir(d)
+    let names: Option<FxHashSet<u128>> = if absent {
+        None
+    } else {
+        DIR_READS.fetch_add(1, Ordering::Relaxed);
+        std::fs::read_dir(d)
             .ok()
-            .map(|rd| Arc::new(rd.flatten().map(|e| name_key(&e.file_name())).collect())),
+            .map(|rd| rd.flatten().map(|e| name_key(&e.file_name())).collect())
     };
-    let seen = Dir {
-        checked: e,
-        identity,
+    let seen = Arc::new(Dir {
+        checked_at,
+        there: names.is_some() || !absent && d.is_dir(),
         names,
-    };
+    });
     DIRS.put(d, seen.clone());
     seen
+}
+
+/// Whether `path` is a directory (following symbolic links): from [`DIRS`] within an import.
+pub fn is_dir(path: &Path) -> bool {
+    let path = resolve_path(path);
+    let Some(e) = epoch() else {
+        return path.is_dir();
+    };
+    dir(&path, e).there
 }
 
 /// Whether the file system (or the process-local in-memory build store, spec 017 DEC-13) has
@@ -219,17 +270,21 @@ pub fn exists(path: &Path) -> bool {
     if slean_pack::mem_store::is_enabled() && slean_pack::mem_store::global().contains_path(path) {
         return true;
     }
+    let path = resolve_path(path);
     let Some(e) = epoch() else {
         return path.exists();
     };
     match (path.parent(), path.file_name()) {
-        (Some(d), Some(name)) => dir(d, e).names.is_some_and(|n| n.contains(&name_key(name))),
+        (Some(d), Some(name)) => dir(d, e)
+            .names
+            .as_ref()
+            .is_some_and(|n| n.contains(&name_key(name))),
         _ => path.exists(),
     }
 }
 
 /// The identity of the file at `path` (following symbolic links), or `None` when there is none:
-/// within an import, asked of the file system once while its directory is unchanged.
+/// asked of the file system once an import.
 pub fn stamp(path: &Path) -> Option<FileIdentity> {
     // spec 017 DEC-13: an in-memory compiled module pack carries a synthetic generation identity
     // (high bit set on `ino`, `dev = 0`) that bumps on every in-RAM recompile without touching disk.
@@ -243,21 +298,20 @@ pub fn stamp(path: &Path) -> Option<FileIdentity> {
             None,
         ));
     }
-    // (its directory's identity when it was asked, and its own)
     known(&STAMP_FILES, path, |path| {
         std::fs::metadata(path).ok().map(|m| identity_of(&m))
     })
 }
 
-/// Cached `(parent directory identity, file identity)` pairs for [`stamp`].
-static STAMP_FILES: Facts<(FileIdentity, FileIdentity)> = Facts::new();
+/// The files' identities for [`stamp`].
+static STAMP_FILES: Facts<(u64, FileIdentity)> = Facts::new();
 
-/// Cached `(parent directory identity, region identity)` pairs for [`file_id`].
-static FILE_IDS: Facts<(FileIdentity, slean_olean::archive::FileId)> = Facts::new();
+/// The region files' identities for [`file_id`].
+static FILE_IDS: Facts<(u64, slean_olean::archive::FileId)> = Facts::new();
 
 /// The identity of the file at `path` as a region read records one (`FileId`: size, times, device,
 /// inode; following symbolic links), or `None` when there is none: within an import, asked of the
-/// file system once while its directory is unchanged, as [`stamp`]. The region reader asks it of
+/// file system once an import, as [`stamp`]. The region reader asks it of
 /// each region file whose shared region a read would take (spec 011 FR32), an import base of each
 /// of its files (spec 044 FR17): a `statx` per file per import before, 6.3 a module for a library
 /// of loose parts (`.olean`, `.olean.server`, `.olean.private`, `.ir`, `.ir.sig`).
@@ -269,50 +323,51 @@ pub fn file_id(path: &Path) -> Option<slean_olean::archive::FileId> {
     })
 }
 
-/// What `ask` says of the file at `path`, kept in `facts` with its directory's identity: within an
-/// import, asked again only when its directory changed (a file renamed into or out of it).
+/// What `ask` says of the file at `path`, kept in `facts` with the import clock then: asked once an
+/// import. (Its directory's identity does not tell it for later ones: a file rewritten in place,
+/// by a copy over it, leaves its directory as it was, and a process kept its import of the file
+/// there before for as long as it lived.)
 fn known<T: Clone>(
-    facts: &Facts<(FileIdentity, T)>,
+    facts: &Facts<(u64, T)>,
     path: &Path,
     ask: impl Fn(&Path) -> Option<T>,
 ) -> Option<T> {
+    let path = resolve_path(path);
+    let path = path.as_ref();
     let Some(e) = epoch() else {
         return ask(path);
     };
     let (Some(d), Some(name)) = (path.parent(), path.file_name()) else {
         return ask(path);
     };
-    let seen = dir(d, e);
-    if !seen.names.is_some_and(|n| n.contains(&name_key(name))) {
+    if !dir(d, e)
+        .names
+        .as_ref()
+        .is_some_and(|n| n.contains(&name_key(name)))
+    {
         return None;
     }
-    let d_identity = seen.identity?;
-    if let Some((held_d, v)) = facts.get(path)
-        && held_d == d_identity
+    if let Some((at, v)) = facts.get(path)
+        && at >= e.since
     {
         return Some(v);
     }
+    let at = IMPORT_CLOCK.load(Ordering::Acquire);
     let v = ask(path)?;
-    facts.put(path, (d_identity, v.clone()));
+    facts.put(path, (at, v.clone()));
     Some(v)
 }
 
-/// Re-stats `path` directly and refreshes [`stamp`]'s and [`file_id`]'s cache entries. Used when an
-/// in-place slot write (such as `lake_traces::fill_pack`) grew a pack file without changing its
-/// parent directory's identity.
+/// Re-stats `path` directly and refreshes [`stamp`]'s and [`file_id`]'s answers for the current
+/// import. Used when an in-place slot write (such as `lake_traces::fill_pack`) grew a pack file.
 pub fn refresh_stamp(path: &Path) -> Option<FileIdentity> {
+    let path = resolve_path(path);
+    let path = path.as_ref();
+    let at = IMPORT_CLOCK.load(Ordering::Acquire);
     let meta = std::fs::metadata(path).ok()?;
     let id = identity_of(&meta);
-    if let Some(d) = path.parent()
-        && let Ok(dm) = std::fs::metadata(d)
-    {
-        let d_identity = identity_of(&dm);
-        STAMP_FILES.put(path, (d_identity, id));
-        FILE_IDS.put(
-            path,
-            (d_identity, slean_olean::archive::FileId::of_metadata(&meta)),
-        );
-    }
+    STAMP_FILES.put(path, (at, id));
+    FILE_IDS.put(path, (at, slean_olean::archive::FileId::of_metadata(&meta)));
     Some(id)
 }
 
@@ -346,6 +401,8 @@ pub fn pack_header(path: &Path) -> Option<PackHeader> {
             id: Some(pack.content_id),
         });
     }
+    let path = resolve_path(path);
+    let path = path.as_ref();
     static HEADERS: Facts<(FileIdentity, Option<PackHeader>)> = Facts::new();
     let identity = stamp(path)?;
     if let Some((held, h)) = HEADERS.get(path)
@@ -380,38 +437,28 @@ fn read_header(path: &Path) -> Option<PackHeader> {
     })
 }
 
-/// The facts [`of_dir`] keeps: by directory, the import that checked it (`None`: a thread outside
-/// any import), its identity then, and the value.
-pub(crate) type DirFacts<V> = Facts<(Option<Epoch>, Option<FileIdentity>, V)>;
-
-/// What `make` computes from the directory `d` (and whether to keep it: a passing failure is
-/// computed again next time), kept while the directory is unchanged: checked once an import, and
-/// kept for good by a thread outside any import (the listings a process kept before).
-pub(crate) fn of_dir<V: Clone>(
-    facts: &DirFacts<V>,
-    d: &Path,
+/// What `make` computes for `path` from what the calling thread's import sees of the file system
+/// (and whether to keep it: a passing failure is computed again next time): once an import, and
+/// every time for a thread outside any.
+pub(crate) fn once_an_import<V: Clone>(
+    facts: &Facts<(u64, V)>,
+    path: &Path,
     make: impl FnOnce() -> (V, bool),
 ) -> V {
-    let e = epoch();
-    let held = facts.get(d);
-    if let Some((checked, _, v)) = &held
-        && (e.is_none() || *checked == e)
-    {
-        return v.clone();
-    }
-    let identity = match e {
-        Some(e) => dir(d, e).identity,
-        None => std::fs::metadata(d).ok().map(|m| identity_of(&m)),
+    let path = resolve_path(path);
+    let path = path.as_ref();
+    let Some(e) = epoch() else {
+        return make().0;
     };
-    if let Some((_, held_identity, v)) = held
-        && held_identity == identity
+    if let Some((at, v)) = facts.get(path)
+        && at >= e.since
     {
-        facts.put(d, (e, identity, v.clone()));
         return v;
     }
     let (v, keep) = make();
     if keep {
-        facts.put(d, (e, identity, v.clone()));
+        // (as old as this import: what it was made from may be)
+        facts.put(path, (e.since, v.clone()));
     }
     v
 }

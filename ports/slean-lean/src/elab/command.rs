@@ -4,6 +4,7 @@
 
 pub mod with_weak_namespace;
 
+pub use crate::core::rt::monad_env::throw_error;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
@@ -1493,19 +1494,11 @@ fn with_inc_rec_depth_cmd<T>(
     m: &mut CommandM<'_>,
     k: impl FnOnce(&mut CommandM<'_>) -> CommandResult<T>,
 ) -> CommandResult<T> {
-    use lean_types::lean::exception::ExceptionApi as _;
     let curr = m.ctx().curr_rec_depth().clone();
     let max = m.with_state(|s| s.max_rec_depth().clone());
     // a maximum of `0` is no limit
     if !max.is_zero() && curr == max {
-        // `throwMaxRecDepthAt (← getRef)`
-        let r = get_ref(m)?;
-        let msg = crate::data::vocab::message::message_of_format(
-            <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
-                slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get().clone(),
-            ),
-        );
-        return Err(Exception::error(r, msg));
+        return Err(crate::core::rt::core_m::max_rec_depth_error(get_ref(m)?));
     }
     let ctx = m
         .ctx()
@@ -2338,7 +2331,8 @@ pub fn with_trace_node_cmd<T>(
     let start = crate::core::rt::trace::now(&opts);
     let res = k(m);
     let stop = crate::core::rt::trace::now(&opts);
-    let above = profiler && stop - start > crate::core::rt::trace::threshold(&opts);
+    let above = profiler
+        && stop - start > crate::data::util::trace::profiler_threshold_unit_adjusted(&opts);
     if !(cls_enabled || above) {
         let t = traces(m);
         set_traces(
@@ -2404,7 +2398,7 @@ pub fn wrap_async_as_snapshot_wrapped(
     let o = crate::lean_globals::lean::core_m::STDERR_AS_MESSAGES.get();
     let isolate = crate::core::rt::options::get_bool(&opts, o.name(), o.def_value().get());
     let (out, st) = crate::elab::isolated_streams::with_isolated_streams_with(m, isolate, |m| {
-        let tid = slean_rt::io::lean_io_get_tid();
+        let tid = slean_rt::io::thread_id();
         m.state().update(|s| {
             let msgs = crate::data::vocab::message::mark_all_reported(s.messages().clone());
             s.with_messages(msgs)
@@ -2748,7 +2742,7 @@ fn elab_command_top_level_profiled(
 fn elab_command_top_level_body(
     m: &mut CommandM<'_>,
     stx: &Syntax,
-    cmds: &lean_obj::LArray<Syntax>,
+    _cmds: &lean_obj::LArray<Syntax>,
 ) -> CommandResult<()> {
     use lean_types::OptionApi as _;
     use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
@@ -2816,36 +2810,6 @@ pub fn wrap_async_as_snapshot(
     wrap_async_as_snapshot_red_arg(m, act, cancel_tk_q.into_obj(), desc.into_obj())
 }
 
-/// `throwError msg` in `CommandElabM` (`Lean.throwError` through
-/// `instAddErrorMessageContextCommandElabM`): the reference improved by the macro stack
-/// (`getBetterRef`), the message given the partial context (`addMessageContextPartial`) and the
-/// macro stack (`addMacroStack`).
-pub fn throw_error<T>(
-    m: &mut CommandM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> CommandResult<T> {
-    use lean_types::init::prelude::InhabitedApi as _;
-    use lean_types::lean::exception::ExceptionApi as _;
-    use lean_types::lean::message::{
-        MessageData, MessageDataApi as _, MessageDataContext, MessageDataContextApi as _,
-    };
-    let ctx = m.ctx().clone();
-    let r = crate::elab::util::get_better_ref(ctx.r#ref(), ctx.macro_stack());
-    let opts = get_scope(m)?.opts().clone();
-    // The environment not recording dependencies (`addMessageContextPartial`: rendering only).
-    let env = crate::env::environment::set_recording_deps(m.with_state(|s| s.env().clone()), false);
-    let mctx = crate::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
-        .get()
-        .default()
-        .clone();
-    let lctx = crate::lean_globals::lean::local_context::EMPTY
-        .get()
-        .clone();
-    let msg = MessageData::with_context(MessageDataContext::mk(env, mctx, lctx, opts.clone()), msg);
-    let msg = crate::elab::util::add_macro_stack_msg(&opts, msg, ctx.macro_stack());
-    Err(Exception::error(r, msg))
-}
-
 /// `logException ex` in `CommandElabM` (Lean.Elab.Util): an error logged at its reference
 /// (`logErrorAt`), an internal exception logged by name unless it is an abort or an interrupt.
 pub fn log_exception(m: &mut CommandM<'_>, ex: Exception) -> CommandResult<()> {
@@ -2876,7 +2840,7 @@ pub fn is_incremental_elab(m: &mut CommandM<'_>, decl: &Name) -> CommandResult<b
     ))
 }
 
-/// `Lean.throwError` specialized at `elabCommandUsing` (`CommandElabM`): [`throw_error`].
+/// `Lean.throwError` specialized at `elabCommandUsing` (`CommandElabM`).
 /// Over any view of the message (spec 016: callers hold a `MessageData`, the glue an `Obj`).
 #[lean_obj::lean_export("Lean.throwError._at_._private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommandUsing.spec_0", erased = [0], via = "Lean.Elab.Command.CommandElabM", boxed, types(x1 = "lean_obj::Obj"))]
 pub fn throw_error_spec<M: lean_obj::Value>(m: &mut CommandM<'_>, msg: M) -> CommandResult<Obj> {
@@ -2971,7 +2935,9 @@ impl crate::elab::util::MacroLiftM for lean_types::monad::CommandM<'_> {
         // `withRef r (throwError msg)`
         let r = slean_init::core_data::init::prelude::replace_ref(&r, self.ctx().r#ref());
         let ctx = self.ctx().clone().with_ref(r);
-        match self.with_ctx(&ctx, |m| crate::elab::command::throw_error::<()>(m, msg)) {
+        match self.with_ctx(&ctx, |m| {
+            crate::core::rt::monad_env::throw_error::<_, ()>(m, msg)
+        }) {
             Err(e) => e,
             Ok(()) => unreachable!("throwError returns no value"),
         }

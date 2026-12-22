@@ -132,6 +132,7 @@ fn real_paths_resolve_and_missing_ones_are_errors() {
     let dir = std::env::temp_dir().join(format!("slean-io-frame-rp-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir(&dir).unwrap();
+    #[cfg(unix)]
     let real = std::fs::canonicalize(&dir).unwrap();
     #[cfg(unix)]
     std::os::unix::fs::symlink(&dir, dir.with_extension("link")).unwrap();
@@ -690,7 +691,7 @@ fn sharing_versions_and_integers_answer() {
         };
         assert_eq!(
             text(lean_get_githash(lean_box(0))),
-            "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+            "eb6cafb7290e8bd5f2937522d8d804f58f02bafc"
         );
         assert_eq!(text(lean_internal_get_build_type(lean_box(0))), "Release");
         assert_eq!(lean_libuv_version(lean_box(0)), lean_box(0x013000));
@@ -723,5 +724,125 @@ fn closures_apply_over_the_frame() {
         assert_eq!(lean_apply_1(g, lean_box(10)), lean_box(21));
         assert_eq!(lean_apply_1(g, lean_box(20)), lean_box(41));
         assert_eq!(lean_apply_2(f, lean_box(3), lean_box(4)), lean_box(11));
+    }
+}
+
+/// spec 003 FR19: the platform, version and limit entries over the frame answer as lean.h's
+/// constants; an `errno` or a libuv error decodes to its `IO.Error` kind, with the file name when
+/// the kind has one (a null name: none, or the empty name), its details libuv's text; an object's
+/// size is its layout's; two references are the same object or not; a panic with a borrowed
+/// default returns a new reference to it; and the Windows-only time-zone entries are errors.
+#[test]
+fn platform_version_and_io_error_entries_answer() {
+    use slean_rt_core::init::*;
+    use slean_rt_core::object::{
+        lean_object_byte_size, lean_object_data_byte_size, lean_panic_fn_borrowed,
+        lean_set_panic_messages, lean_st_mk_ref, lean_st_ref_ptr_eq,
+    };
+    let unit = lean_box(0);
+    // SAFETY: the entries' Lean signatures: owned units, scalars and strings, borrowed names,
+    // references and defaults, owned results.
+    unsafe {
+        assert_eq!(
+            lean_system_platform_nbits(unit),
+            lean_box(usize::BITS as usize)
+        );
+        assert_eq!(
+            lean_system_platform_linux(unit),
+            cfg!(target_os = "linux") as u8
+        );
+        assert_eq!(lean_system_platform_windows(unit), cfg!(windows) as u8);
+        assert_eq!(lean_internal_is_multi_thread(unit), 1);
+        assert_eq!(lean_internal_is_stage0(unit), 0);
+        assert_eq!(lean_version_get_major(unit), lean_box(LEAN_VERSION_MAJOR));
+        assert_eq!(lean_version_get_minor(unit), lean_box(LEAN_VERSION_MINOR));
+        assert_eq!(lean_version_get_is_release(unit), LEAN_VERSION_IS_RELEASE);
+        for (o, want) in [
+            (
+                lean_version_get_special_desc(unit),
+                LEAN_SPECIAL_VERSION_DESC,
+            ),
+            (lean_system_platform_target(unit), LEAN_PLATFORM_TARGET),
+            (lean_manual_get_root(unit), LEAN_MANUAL_ROOT),
+        ] {
+            assert_eq!(lean_string_bytes(o), want.as_bytes());
+            lean_dec(o);
+        }
+        assert_eq!(lean_internal_get_default_max_heartbeat(), lean_box(0));
+        assert_eq!(lean_internal_set_max_heartbeat(7), lean_box(0));
+        assert_eq!(lean_internal_set_thread_stack_size(8 << 20), lean_box(0));
+        let name = s("f.txt");
+        assert_eq!(lean_internal_enable_debug(name), lean_box(0));
+        // `IO.Error` kinds (the stand-in constructors' tags, frame_stubs), file names, details
+        let kind = |e: *mut lean_object, tag: u8, file: Option<&[u8]>, details: &str| {
+            assert_eq!(lean_ptr_tag(e), tag);
+            let mut i = 0;
+            if let Some(f) = file {
+                assert_eq!(lean_string_bytes(lean_ctor_get(e, 0)), f);
+                i = 1;
+            }
+            assert_eq!(lean_string_bytes(lean_ctor_get(e, i)), details.as_bytes());
+            lean_dec(e);
+        };
+        let null = core::ptr::null_mut();
+        kind(
+            lean_decode_io_error(libc::ENOENT, name),
+            20,
+            Some(b"f.txt"),
+            "no such file or directory",
+        );
+        kind(
+            lean_decode_io_error(libc::ENOENT, null),
+            20,
+            Some(b""),
+            "no such file or directory",
+        );
+        kind(
+            lean_decode_io_error(libc::EINVAL, name),
+            19,
+            Some(b"f.txt"),
+            "invalid argument",
+        );
+        kind(
+            lean_decode_io_error(libc::EINVAL, null),
+            5,
+            None,
+            "invalid argument",
+        );
+        kind(
+            lean_decode_uv_error(-libc::EEXIST, name),
+            16,
+            Some(b"f.txt"),
+            "file already exists",
+        );
+        kind(lean_decode_uv_error(-libc::EIO, name), 2, None, "i/o error");
+        // sizes by layout
+        assert_eq!(lean_object_byte_size(name), lean_string_byte_size(name));
+        assert_eq!(
+            lean_object_data_byte_size(name),
+            lean_string_data_byte_size(name)
+        );
+        let c = lean_alloc_ctor(0, 2, 0);
+        lean_ctor_set(c, 0, lean_box(1));
+        lean_ctor_set(c, 1, lean_box(2));
+        assert_eq!(lean_object_byte_size(c), (*c).m_cs_sz as usize);
+        let (r1, r2) = (lean_st_mk_ref(lean_box(1)), lean_st_mk_ref(lean_box(1)));
+        assert_eq!(lean_st_ref_ptr_eq(r1, r1), 1);
+        assert_eq!(lean_st_ref_ptr_eq(r1, r2), 0);
+        // a panic (its message not printed) returns the borrowed default with a new reference
+        lean_set_panic_messages(false);
+        assert_eq!(lean_panic_fn_borrowed(c, s("ignored")), c);
+        lean_set_panic_messages(true);
+        lean_dec(c);
+        for r in [
+            lean_get_windows_local_timezone_id_at(0),
+            lean_windows_get_next_transition(name, 0, 0),
+        ] {
+            assert!(!lean_io_result_is_ok(r));
+            lean_dec(r);
+        }
+        for o in [name, c, r1, r2] {
+            lean_dec(o);
+        }
     }
 }

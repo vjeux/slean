@@ -21,6 +21,7 @@ fn ntop6(src: &[u8; 16]) -> String {
     for (i, &w) in words.iter().enumerate() {
         if w == 0 {
             if cur_base == -1 {
+                // fits: one of eight words
                 cur_base = i as i32;
                 cur_len = 1;
             } else {

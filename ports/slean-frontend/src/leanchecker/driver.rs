@@ -280,7 +280,7 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
     // Opened as stock opens it, for its error on a file it cannot read.
     drop(handle_mk(&path(export_file), MODE_READ)?);
     let run = slean_kernel::kcheck::Run {
-        threads: std::thread::available_parallelism().map_or(1, |n| n.get()),
+        threads: slean_base::concurrency::budget(),
         ..Default::default()
     };
     let export = slean_kernel::kcheck::read_export(std::path::Path::new(export_file), &run)
@@ -343,7 +343,7 @@ fn fast_path(sp: &List<FilePath>, targets: &[Name], fresh: bool) -> bool {
         }
         return false;
     };
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let threads = slean_base::concurrency::budget();
     match crate::leanchecker::fast::check(&search, &names, fresh, threads) {
         Ok(c) => {
             if stats {
