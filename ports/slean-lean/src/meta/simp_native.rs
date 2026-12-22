@@ -2247,8 +2247,7 @@ fn native_stop(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     infer_throw: Option<super::InferFailed>,
 ) -> Option<Box<NativeEffects>> {
-    let defeq_stop = chk.ctx.defeq_stop.take();
-    let search_error = chk.ctx.search_error.take();
+    let (defeq_stop, search_error, assigned_until_then) = super::take_stop(chk);
     let thrown = super::take_thrown(chk);
     if defeq_stop.is_none() && search_error.is_none() && thrown.is_none() && infer_throw.is_none() {
         return None;
@@ -2265,6 +2264,7 @@ fn native_stop(
         zeta_delta_fvars: Vec::new(),
         defeq_stop,
         search_error,
+        assigned_until_then,
         exponent_warnings: Vec::new(),
         custom_unfold_err: None,
         thrown,

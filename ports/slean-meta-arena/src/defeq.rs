@@ -81,7 +81,8 @@ fn restore_state<C: ArenaCtx>(chk: &mut Checker<'_, C>, s: SavedState) {
 /// `checkpointDefEq x (mayPostpone := true)` (Lean/Meta/Basic.lean): clears `defEqTrans` and
 /// `postponed`, runs `f`, re-checks newly postponed level constraints via `processPostponed`,
 /// prepends the saved postponed list on `true`, and rolls back `MCtx` + `postponed` + `env` on
-/// `false` or `Err`.
+/// `false` or an error, but not where a limit or an interruption ended `f` ([`ArenaCtx::stopped`]): Lean's
+/// `catch` lets that exception pass, and what `f` had assigned stays.
 pub(crate) fn check_point<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: impl FnOnce(&mut Checker<'_, C>) -> R<bool>,
@@ -102,6 +103,11 @@ pub(crate) fn check_point<C: ArenaCtx>(
                 .mctx_mut()
                 .restore_prepend_postponed(saved_postponed);
             Ok(true)
+        }
+        Err(e) if chk.ctx.stopped() => {
+            // (what waited before `f` is gone)
+            chk.ctx.mctx_mut().waiting_lost = true;
+            Err(e)
         }
         // `catch ex => s.restore; throw ex`
         r => {

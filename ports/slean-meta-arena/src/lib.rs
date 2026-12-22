@@ -376,10 +376,10 @@ pub(crate) fn is_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) ->
 
 /// `withNewMCtxDepth k` (Lean/Meta/Basic.lean, `allowLevelAssignments := false`): `k` one depth
 /// deeper (`incDepth`: the outer depths' metavariables, universe ones too, read-only), then the
-/// metavariable context put back as it was saved (`finally` restores `mctx`): what `k` assigned
-/// or made is gone, even an outer metavariable `checkAssignment`'s `assignToConstFun` assigned;
-/// its answer, instantiated before, stays.
-pub(crate) fn with_new_mctx_depth<C: ArenaCtx, T>(
+/// metavariable context and the postponed constraints put back as they were saved (`finally` restores
+/// `mctx` and `postponed`): what `k` assigned or made is gone, even an outer metavariable
+/// `checkAssignment`'s `assignToConstFun` assigned; its answer, instantiated before, stays.
+pub fn with_new_mctx_depth<C: ArenaCtx, T>(
     chk: &mut Checker<'_, C>,
     k: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
 ) -> R<T> {
@@ -388,16 +388,18 @@ pub(crate) fn with_new_mctx_depth<C: ArenaCtx, T>(
         let m = chk.ctx.mctx();
         (m.depth, m.level_assign_depth)
     };
-    {
+    let postponed = {
         let m = chk.ctx.mctx_mut();
         m.depth = depth + 1;
         m.level_assign_depth = depth + 1;
-    }
+        (m.take_postponed(), m.waiting_lost)
+    };
     chk.ctx.enter_mctx_depth();
     let r = k(chk);
     chk.ctx.leave_mctx_depth();
     let m = chk.ctx.mctx_mut();
     m.rollback(cp);
+    (m.postponed, m.waiting_lost) = postponed;
     m.depth = depth;
     m.level_assign_depth = level_depth;
     r
@@ -1087,6 +1089,9 @@ pub struct MCtx {
     lvalue: FxHashMap<LevelId, LevelId>,
     /// Postponed universe level constraints (`Meta.State.postponed`) added by the engine, in order.
     postponed: Vec<Postponed>,
+    /// Whether those that waited in Meta's state before the question are gone: `checkpointDefEq` takes
+    /// them out (`getResetPostponed`), and the exception of a limit passes what puts them back.
+    pub waiting_lost: bool,
     /// The innermost `isDefEq`'s two sides (`Meta.Context.defEqCtx?`), `None` when it is the one
     /// the question was asked in.
     pub def_eq_ctx: Option<(ExprId, ExprId)>,
@@ -1387,6 +1392,7 @@ struct Layer {
     instance_typed: FxHashSet<ExprId>,
     itrail: Vec<ITrail>,
     postponed: Vec<Postponed>,
+    waiting_lost: bool,
     snap_head: Option<std::rc::Rc<SnapNode>>,
     snap_etrail: usize,
     snap_ltrail: usize,
@@ -1515,6 +1521,7 @@ impl MCtx {
         clear_map!(self.evalue);
         clear_map!(self.lvalue);
         clear_vec!(self.postponed);
+        self.waiting_lost = false;
         self.def_eq_ctx = None;
         clear_vec!(self.etrail);
         clear_vec!(self.eprev);
@@ -2104,6 +2111,7 @@ impl MCtx {
             instance_typed: std::mem::take(&mut self.instance_typed),
             itrail: std::mem::take(&mut self.itrail),
             postponed: std::mem::take(&mut self.postponed),
+            waiting_lost: std::mem::take(&mut self.waiting_lost),
             snap_head: self.snap_head.take(),
             snap_etrail: std::mem::take(&mut self.snap_etrail),
             snap_ltrail: std::mem::take(&mut self.snap_ltrail),
@@ -2142,6 +2150,7 @@ impl MCtx {
         self.instance_typed = layer.instance_typed;
         self.itrail = layer.itrail;
         self.postponed = layer.postponed;
+        self.waiting_lost = layer.waiting_lost;
         self.snap_head = layer.snap_head;
         self.snap_etrail = layer.snap_etrail;
         self.snap_ltrail = layer.snap_ltrail;
@@ -2790,9 +2799,7 @@ pub trait ArenaCtx: ReduceCtx {
     }
 
     /// `checkpointDefEq`'s `s.restore`: the message log back to `mark` messages (Lean restores
-    /// `Core.State.messages`, so a unification that fails takes its warnings with it), but after
-    /// an error its `catch` does not see (a [`DefEqStop`]: `Core.tryCatch` lets a runtime exception or an
-    /// interrupt through).
+    /// `Core.State.messages`, so a unification that fails takes its warnings with it).
     fn log_rollback(_chk: &mut Checker<'_, Self>, _mark: usize) {}
 
     /// `Meta.synthPending m` (`synthPendingImp`): instance synthesis for a stuck metavariable,
@@ -2846,6 +2853,17 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// Runtime stop condition hit inside native `isDefEq` (spec 023 FR39, spec 027 FR20).
     fn record_defeq_stop(_chk: &mut Checker<'_, Self>, _stop: DefEqStop) {}
+
+    /// Whether a stop is recorded: the exception passes Lean's `try … catch` (`Core.tryCatch` lets a
+    /// runtime exception and an interruption through).
+    fn stopped(&self) -> bool {
+        false
+    }
+
+    /// The stop recorded, taken.
+    fn take_defeq_stop(_chk: &mut Checker<'_, Self>) -> Option<DefEqStop> {
+        None
+    }
 
     /// Whether `let` declarations lie between the free variables `a` and `b` in the local
     /// context (`mkLambdaFVarsWithLetDeps.hasLetDeclsInBetween`).

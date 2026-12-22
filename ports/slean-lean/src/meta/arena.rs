@@ -649,6 +649,8 @@ struct WriteBack {
         lean_types::lean::level::Level,
         Option<(Expr, Expr)>,
     )>,
+    /// Whether the constraints Meta's state had before are gone ([`slean_meta_arena::MCtx::waiting_lost`]).
+    waiting_lost: bool,
     ngen: u64,
 }
 
@@ -1533,6 +1535,16 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         }
     }
 
+    fn stopped(&self) -> bool {
+        self.defeq_stop.get().is_some()
+    }
+
+    fn take_defeq_stop(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+    ) -> Option<slean_meta_arena::DefEqStop> {
+        chk.ctx.defeq_stop.take()
+    }
+
     fn note_recorded_read(&self, read: slean_meta_arena::RecordedRead) {
         self.recorded_reads
             .set(self.recorded_reads.get() | read as u8);
@@ -1602,9 +1614,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn log_rollback(chk: &mut slean_meta_arena::Checker<'_, Self>, mark: usize) {
-        if chk.ctx.defeq_stop.get().is_none() {
-            chk.ctx.exponent_warnings.borrow_mut().truncate(mark);
-        }
+        chk.ctx.exponent_warnings.borrow_mut().truncate(mark);
     }
 
     fn is_annotation(
@@ -3340,34 +3350,11 @@ fn to_ctor_when_k(
     // `withAtLeastTransparency .default <| withNewMCtxDepth <| isDefEq majorType newType`.
     let m = chk.ctx.acfg.can_unfold_at_matcher;
     let ok = MetaCtx::with_transparency(chk, t, m, |chk| {
-        with_new_mctx_depth(chk, |chk| {
+        slean_meta_arena::with_new_mctx_depth(chk, |chk| {
             slean_meta_arena::defeq::is_def_eq(chk, ty, new_ty)
         })
     })?;
     Ok(if ok { ctor_app } else { major })
-}
-
-/// `withNewMCtxDepth x` (`allowLevelAssignments := false`): the metavariables of the context
-/// read-only while `x` runs, and what `x` assigned forgotten after it.
-fn with_new_mctx_depth<T>(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    f: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> T,
-) -> T {
-    use slean_meta_arena::ArenaCtx as _;
-    let cp = chk.ctx.mctx().checkpoint();
-    let (depth, level_depth) = {
-        let m = chk.ctx.mctx_mut();
-        let saved = (m.depth, m.level_assign_depth);
-        m.depth += 1;
-        m.level_assign_depth = m.depth;
-        saved
-    };
-    let r = f(chk);
-    let m = chk.ctx.mctx_mut();
-    m.depth = depth;
-    m.level_assign_depth = level_depth;
-    m.rollback(cp);
-    r
 }
 
 /// The first constructor of the inductive type `d`.
@@ -5902,6 +5889,9 @@ struct NativeEffects {
     zeta_delta_fvars: Vec<lean_types::lean::expr::FVarId>,
     defeq_stop: Option<slean_meta_arena::DefEqStop>,
     search_error: Option<Box<synth_shadow::SearchError>>,
+    /// What the question had assigned when `defeq_stop` or `search_error` ended it, after the
+    /// rollbacks Lean itself makes for that exception (spec 023 FR102).
+    assigned_until_then: Option<Box<WriteBack>>,
     exponent_warnings: Vec<slean_term::BigUint>,
     custom_unfold_err: Option<lean_types::lean::exception::Exception>,
     thrown: Option<Thrown<Name>>,
@@ -5980,6 +5970,9 @@ fn flush_native_effects(
     }
     if let Some(f) = eff.infer_throw {
         return throw_infer_failed(m, f);
+    }
+    if let Some(wb) = eff.assigned_until_then {
+        apply_write_back(m, None, *wb);
     }
     if let Some(e) = eff.search_error {
         return e.throw(m);
@@ -6064,12 +6057,30 @@ fn finish_native<T>(
     stash_native_effects(chk, counts);
 }
 
+/// The limit, interruption or search error that ended the question, taken, and what the question
+/// had assigned until then; not where that can't be written (a value naming a variable of the
+/// engine's own binder). A search error is an ordinary exception, so any `checkpointDefEq` around
+/// it has already put its own comparison back: what remains is what Lean leaves assigned.
+fn take_stop(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+) -> (
+    Option<slean_meta_arena::DefEqStop>,
+    Option<Box<synth_shadow::SearchError>>,
+    Option<Box<WriteBack>>,
+) {
+    let stop = chk.ctx.defeq_stop.take();
+    let search_error = chk.ctx.search_error.take();
+    let wb = (stop.is_some() || search_error.is_some())
+        .then(|| write_back(chk, Some(&[])).ok())
+        .flatten();
+    (stop, search_error, wb.map(Box::new))
+}
+
 fn stash_native_effects(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     counts: Option<Counts>,
 ) {
-    let defeq_stop = chk.ctx.defeq_stop.take();
-    let search_error = chk.ctx.search_error.take();
+    let (defeq_stop, search_error, assigned_until_then) = take_stop(chk);
     let custom_unfold_err = chk
         .ctx
         .custom_can_unfold
@@ -6151,6 +6162,7 @@ fn stash_native_effects(
                 zeta_delta_fvars,
                 defeq_stop,
                 search_error,
+                assigned_until_then,
                 exponent_warnings,
                 custom_unfold_err,
                 thrown,
@@ -6237,7 +6249,7 @@ fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: 
     for (id, v) in wb.lassigned {
         crate::meta::imports::assign_level_mvar(m, id, v);
     }
-    if !wb.postponed.is_empty() {
+    if wb.waiting_lost || !wb.postponed.is_empty() {
         use crate::core::rt::core_m::CoreOps as _;
         use lean_types::lean::meta::basic::{
             DefEqContext, DefEqContextApi as _, PostponedEntry, PostponedEntryApi as _,
@@ -6254,7 +6266,11 @@ fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: 
             None => m.context().def_eq_ctx_q().clone(),
         };
         m.state().update(|s| {
-            let mut ps = s.postponed().clone();
+            let mut ps = if wb.waiting_lost {
+                slean_rt::containers::PersistentArrayExt::empty()
+            } else {
+                s.postponed().clone()
+            };
             let s = s.with_postponed(slean_rt::containers::PersistentArrayExt::empty());
             for (lhs, rhs, ctx) in wb.postponed {
                 let ctx = ctx.map_or_else(|| ctx_q.clone(), |(l, r)| def_eq_ctx(&l, &r));
@@ -6437,6 +6453,7 @@ fn write_back(
         lassigned,
         instance_typed,
         postponed,
+        waiting_lost: a.waiting_lost,
         ngen: a.ngen.idx,
     })
 }
