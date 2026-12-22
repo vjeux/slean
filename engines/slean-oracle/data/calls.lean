@@ -39,6 +39,63 @@ axiom env : Environment
 
 set_option linter.unusedVariables false
 
+/-- What the terms `parse` and `expr` stand for need: the environment, and the terms of `exprs` elaborated. -/
+structure Given where
+  env? : Option Environment := none
+  exprs : Std.HashMap String Expr := {}
+  deriving Inhabited
+
+initialize given : IO.Ref Given ← IO.mkRef {}
+
+unsafe def parseNow (cat : Name) (s : String) : Syntax :=
+  match unsafeIO given.get with
+  | .ok { env? := some env, .. } => (Parser.runParserCategory env cat s).toOption.getD .missing
+  | _ => .missing
+
+/-- The syntax `s` is. -/
+@[implemented_by parseNow, noinline] opaque parse (cat : Name) (s : String) : Syntax
+
+unsafe def exprNow (s : String) : Expr := match unsafeIO given.get with
+  | .ok g => g.exprs.getD s default
+  | _ => default
+
+/-- The term `s` of `exprs`, elaborated among `variables`. -/
+@[implemented_by exprNow, noinline] opaque expr (s : String) : Expr
+
+/-- The variables and hypotheses the actions run among. -/
+def variables : LocalContext := Id.run do
+  let nat := mkConst ``Nat
+  let mut l : LocalContext := {}
+  for (n, t) in [(`x, nat), (`y, nat), (`h, mkApp3 (mkConst ``Eq [1]) nat (.fvar ⟨`x⟩) (.fvar ⟨`y⟩)), (`p, .sort 0), (`hp, .fvar ⟨`p⟩),
+      (`f, .forallE `a nat nat .default), (`xs, .app (mkConst ``List [0]) nat)] do
+    l := l.mkLocalDecl ⟨n⟩ n t
+  return l.mkLetDecl ⟨`z⟩ `z nat (mkNatAdd (.fvar ⟨`x⟩) (mkNatLit 1))
+
+/-- The goals the actions run with, beside `m`, a natural number not known yet. -/
+def goals : List (Name × String) := [(`g, "y = x"), (`g2, "∀ n : Nat, n = x → x = n ∧ p"), (`g3, "x + 1 = y + 1 ∨ False"),
+  (`g4, "f x = f y"), (`g5, "x ≤ x + y"), (`g6, "xs ++ [] = xs")]
+
+/-- Terms among `variables`. -/
+def exprs : List String := goals.map (·.2) ++ ["x + 1", "fun a : Nat => a + x", "∀ a : Nat, a = x → x = a", "x ≤ y ∧ p", "List.map f xs", "(1, x)",
+  "(1, x).1", "@Nat.rec (fun _ => Nat) 0 (fun _ n => n + 1) (x + 1)", "@Nat.rec (fun _ => Nat) 0 (fun _ n => n + 1) 3", "if x = y then 1 else z",
+  "h.symm", "@rfl Nat x", "f (f x)", "fun (α : Type) (a : α) => a", "Nat", "Prop", "Type 1", "List Nat", "Fin 3", "(2 : Fin 3)", "#[1, 2]",
+  "\"a\" ++ \"b\"", "'a'", "x ^ 3 * 2 - y / 2 % 5", "¬ p ∨ False", "∃ a, a = x", "let w := x; w + 1", "match x with | 0 => 1 | n + 1 => n",
+  "@Eq.rec Nat x (fun _ _ => Nat) 3 y h", "decide (x = 1)", "x == 1", "And.intro h hp", "fun n : Nat => Nat.succ_pos n", "(x : Int) - 3", "2 ^ 100 % 7",
+  "BitVec.ofNat 8 x", "Nat.lt_irrefl 5", "z", "Sort 0 → Type", "fun q : Prop => q", "ST.Ref IO.RealWorld Nat"]
+
+/-- Text by syntax category. -/
+def syntaxes : List (Name × String) := ["x + 1", "fun a => a", "h.symm", "by simp", "⟨x, h⟩", "(x : Nat)", "[x, 2]", "f x", "if x = 1 then 2 else 3",
+    "match x with | 0 => 1 | n + 1 => n", "s!\"{x}\"", "_", "?_", "let y := 3; y + x", "@Nat.add 1", "x.succ", "∀ a : Nat, a = a", "{ fst := 1, snd := x }",
+    "Nat → Prop", "by exact h", "f (a := x)", "xs.map fun a => a + 1", "(· + 1)", "x = y", "do let a ← some x; return a", "Type u", "1.5", "nomatch h",
+    "show x = y from h", "x |>.succ", "#[1, x]", "¬p", "f ?m", "sorry"].map (`term, ·)
+  ++ ["simp", "simp only [h, Nat.add_comm] at *", "omega", "intro a", "cases h", "exact h", "constructor", "rw [h]", "first | assumption | rfl", "skip",
+    "induction x with | zero => rfl | succ n ih => exact ih", "refine ⟨?_, ?_⟩", "all_goals (try simp)", "have : x = x := rfl", "unfold f", "grind",
+    "exact?", "conv => lhs; rfl", "split", "subst h", "decide", "apply Or.inl", "rename_i a", "next => done", "contradiction"].map (`tactic, ·)
+  ++ ["def a := 1", "#check 1", "theorem t : 1 = 1 := rfl", "open Nat", "section", "end", "variable (n : Nat)", "set_option pp.all true",
+    "inductive T | a | b", "structure S where (x : Nat := 1)", "instance : Inhabited Nat := ⟨1⟩", "#eval 1 + 1", "namespace N", "example : 1 = 2 := by simp",
+    "attribute [simp] Nat.add_comm", "notation \"zz\" => 1", "#print Nat", "mutual end", "opaque o : Nat"].map (`command, ·)
+  ++ [(`level, "u + 1"), (`level, "max 1 u"), (`prio, "high"), (`doElem, "return 1"), (`attr, "simp"), (`stx, "term")]
+
 /-- Values by type, as terms: the ones where a machine number, an index or a decoder ends. -/
 def table : List (String × List String) := [
   ("Nat", ["0", "1", "2", "3", "7", "8", "31", "32", "33", "63", "64", "65", "255", "256", "65535", "65536",
@@ -72,7 +129,11 @@ def table : List (String × List String) := [
   ("FloatArray", ["⟨#[]⟩", "⟨#[1.5, -2.0, 0.1]⟩"]),
   ("String.Pos.Raw", ["⟨0⟩", "⟨1⟩", "⟨2⟩", "⟨3⟩", "⟨5⟩", "⟨100⟩", "⟨2147483648⟩", "⟨4294967296⟩", "⟨9223372036854775807⟩",
     "⟨9223372036854775808⟩", "⟨18446744073709551615⟩", "⟨18446744073709551616⟩", "⟨18446744073709551617⟩"]),
-  ("Lean.Name", ["Name.anonymous", "`a", "`a.b", "Name.num `a 5", "Name.num `a 18446744073709551616",
+  ("Lean.MVarId", ["⟨`g⟩", "⟨`g2⟩", "⟨`g3⟩", "⟨`g4⟩", "⟨`g5⟩", "⟨`g6⟩", "⟨`m⟩", "⟨`none⟩"]),
+  ("Lean.FVarId", ["⟨`h⟩", "⟨`x⟩", "⟨`xs⟩", "⟨`hp⟩", "⟨`z⟩", "⟨`none⟩"]),
+  ("Lean.LocalContext", ["Calls.variables", "{}"]),
+  ("Lean.Name", ["`Nat.add", "`Nat", "`List.map", "`Nat.rec", "`Eq", "`Nat.add_comm", "`Prod", "`instAddNat", "`propext", "`Nat.succ", "`x", "`simp",
+    "`Lean.Parser.Term.app", "`Acc", "`List.length_append", "`Nat.lt_irrefl", "`Monad", "Name.anonymous", "`a", "`a.b", "Name.num `a 5", "Name.num `a 18446744073709551616",
     "Name.str Name.anonymous \"\"", "Name.num Name.anonymous 4294967296", "Name.num (`a._hyg) 3", "mkPrivateNameCore `M `f", "`a.«b c»"]),
   ("Lean.Level", ["Level.zero", "Level.succ .zero", "Level.param `u", "Level.max (.param `u) (.param `v)",
     "Level.imax (.param `u) (.succ (.param `v))", "Level.mvar ⟨`m⟩", "Level.succ (.succ (.max (.succ .zero) (.param `u)))"]),
@@ -81,10 +142,12 @@ def table : List (String × List String) := [
     "Expr.app (.app (.const `Nat.add []) (.lit (.natVal 2))) (.lit (.natVal 3))",
     "Expr.lam `x (.const `Nat []) (.app (.bvar 0) (.bvar 1)) .default", "Expr.forallE `x (.const `Nat []) (.bvar 0) .implicit",
     "Expr.letE `x (.const `Nat []) (.lit (.natVal 3)) (.bvar 0) false", "Expr.lit (.natVal 18446744073709551616)",
-    "Expr.lit (.strVal \"a\")", "Expr.mdata {} (.bvar 2)", "Expr.proj `Prod 1 (.bvar 0)"]),
+    "Expr.lit (.strVal \"a\")", "Expr.mdata {} (.bvar 2)", "Expr.proj `Prod 1 (.bvar 0)", "Expr.app (.fvar ⟨`f⟩) (.mvar ⟨`m⟩)",
+    "Expr.fvar ⟨`h⟩", "Expr.fvar ⟨`xs⟩", "Expr.mvar ⟨`g⟩"] ++ exprs.map fun e => s!"Calls.expr {e.quote}"),
   ("Lean.Syntax", ["Syntax.missing", "Syntax.atom .none \"a\"", "(mkIdent `a.b : Syntax)", "Syntax.node .none `k #[.missing, .atom .none \"x\"]",
     "(Syntax.mkNumLit \"0x1F\" : Syntax)", "(Syntax.mkNumLit \"99999999999999999999\" : Syntax)", "(Syntax.mkStrLit \"a\\nb\" : Syntax)",
-    "(Syntax.mkScientificLit \"1.5e400\" : Syntax)", "(Syntax.mkCharLit 'x' : Syntax)", "(Syntax.mkNameLit \"`a.b\" : Syntax)"]),
+    "(Syntax.mkScientificLit \"1.5e400\" : Syntax)", "(Syntax.mkCharLit 'x' : Syntax)", "(Syntax.mkNameLit \"`a.b\" : Syntax)"]
+    ++ syntaxes.map fun (cat, s) => s!"Calls.parse `{cat} {s.quote}"),
   ("Lean.Json", ["Json.null", "Json.num 5", "Json.num ⟨15, 1⟩", "Json.num ⟨-3, 70⟩", "Json.str \"a\\n\"", "Json.arr #[.null, .bool true]",
     "Json.mkObj [(\"a\", .null), (\"b\", 1)]"]),
   ("Std.Format", ["Format.nest 18446744073709551616 (.nest (-18446744073709551614) (.text \"x\" ++ .line ++ .text \"y\"))",
@@ -230,6 +293,13 @@ def renumber (s : String) : String := Id.run do
     s := out
   return s
 
+/-- `act` among `variables`, with `goals`. -/
+def among {α : Type} (act : MetaM α) : MetaM α := do
+  let exprs := (← given.get).exprs
+  modifyMCtx fun m => goals.foldl (init := (m.addExprMVarDecl ⟨`m⟩ .anonymous variables #[] (mkConst ``Nat)).addLevelMVarDecl ⟨`m⟩)
+    fun m (n, t) => m.addExprMVarDecl ⟨n⟩ n variables #[] (exprs.getD t default) .syntheticOpaque
+  withLCtx variables #[] act
+
 /-- `value`, compiled and run. -/
 unsafe def eval (value : Expr) : M Any :=
   withOptions (fun o => (o.setBool `compiler.extract_closed false).setBool `linter.all false) do
@@ -354,7 +424,7 @@ unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any
       let core ← getThe Core.State
       let known ← getThe Meta.State
       set { core with messages := {} }
-      let said ← tryCatchRuntimeEx (do showIt a (← act) (fuel - 1)) fun e => return s!"throws {← e.toMessageData.toString}"
+      let said ← tryCatchRuntimeEx (do showIt a (← among act) (fuel - 1)) fun e => return s!"throws {← e.toMessageData.toString}"
       let logged ← (← getThe Core.State).messages.toList.mapM (·.toString)
       set core
       set known
@@ -371,9 +441,7 @@ unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any
     | ``CoreM, _ => return ← run (liftM (unsafeCast x : CoreM Any))
     | ``Term.TermElabM, _ => return ← run (Term.TermElabM.run' (unsafeCast x : Term.TermElabM Any))
     | ``Tactic.TacticM, _ => return ← run <| Term.TermElabM.run' do
-      let goal ← Term.elabTerm (← `(∀ n k : Nat, n = k → k = n ∧ (n = 0 ∨ True))) none
-      let g ← mkFreshExprMVar goal
-      let (v, _) ← (unsafeCast x : Tactic.TacticM Any) { elaborator := .anonymous } |>.run { goals := [g.mvarId!] }
+      let (v, _) ← (unsafeCast x : Tactic.TacticM Any) { elaborator := .anonymous } |>.run { goals := goals.map fun (n, _) => ⟨n⟩ }
       return v
     | ``Command.CommandElabM, _ => return ← run do
       let ctx : Command.Context := { fileName := "calls", fileMap := default, snap? := none, cancelTk? := none }
@@ -1013,6 +1081,14 @@ unsafe def run : Command.CommandElabM Unit := do
     let [i, c] := l.splitOn " " | continue
     skips := skips.insert i.toNat! ((skips.getD i.toNat! {}).insert c.toNat!)
   let go : Elab.TermElabM Unit := do
+    let env ← getEnv
+    let mut es := {}
+    for e in exprs do
+      let .ok stx := Parser.runParserCategory env `term e | throwError "{e}: no term"
+      let e' ← withLCtx variables #[] do instantiateMVars (← Term.elabTermAndSynthesize stx none)
+      if e'.hasSorry || e'.hasMVar then throwError "{e}: {e'}"
+      es := es.insert e e'
+    given.set { env? := some env, exprs := es }
     let table ← terms table
     let types := (← terms [("Type", param :: others)])[0]!.2
     let functors := (← terms [("Type → Type", functors)])[0]!.2
