@@ -2,11 +2,11 @@
 
 use crate::obj::{Obj, Value, sealed};
 use slean_rt::lean::{
-    lean_alloc_array, lean_alloc_string, lean_array_capacity, lean_array_cptr, lean_array_pop,
-    lean_array_push, lean_array_size, lean_box, lean_dec, lean_inc, lean_is_marked_linear_core,
-    lean_mark_linear_core, lean_string_capacity, lean_string_cstr, lean_string_is_marked_linear,
-    lean_string_len, lean_string_mark_linear_core, lean_string_size, lean_string_wcstr,
-    lean_to_string,
+    lean_alloc_array, lean_alloc_string, lean_array_cptr, lean_array_pop, lean_array_push,
+    lean_array_size, lean_box, lean_dec, lean_ensure_exclusive_array, lean_inc,
+    lean_is_marked_linear_core, lean_mark_linear_core, lean_string_capacity, lean_string_cstr,
+    lean_string_is_marked_linear, lean_string_len, lean_string_mark_linear_core, lean_string_size,
+    lean_string_wcstr, lean_to_string,
 };
 use std::marker::PhantomData;
 
@@ -171,25 +171,15 @@ impl<T: Value> LArray<T> {
     }
 
     /// The array for in-place update: `self` itself when exclusive, else a copy (elements
-    /// retained) that replaces `self`, as Lean's `Array.set!` does.
+    /// retained) that replaces `self`, as Lean's `Array.set!` does
+    /// (`lean_ensure_exclusive_array`: the copy keeps the linear mark, whose array may not be copied
+    /// under `LEAN_ABORT_ON_NONLINEAR`).
     pub fn make_mut(&mut self) -> ArrayMut<'_, T> {
         self.check();
         if !self.obj.is_exclusive() {
-            // SAFETY: an array object (checked); the copy is a fresh array of the same size and
-            // capacity holding one more reference to each element.
-            let copy = unsafe {
-                let p = self.obj.as_raw();
-                let n = lean_array_size(p);
-                let a = lean_alloc_array(n, lean_array_capacity(p));
-                let (src, dst) = (lean_array_cptr(p), lean_array_cptr(a));
-                for i in 0..n {
-                    let e = *src.add(i);
-                    lean_inc(e);
-                    *dst.add(i) = e;
-                }
-                Obj::from_raw(a)
-            };
-            self.obj = copy;
+            let a = std::mem::replace(&mut self.obj, Obj::boxed(0)).into_raw();
+            // SAFETY: an owned array object (checked), which the call takes; its result is owned.
+            self.obj = unsafe { Obj::from_raw(lean_ensure_exclusive_array(a)) };
         }
         ArrayMut { arr: self }
     }
@@ -446,7 +436,7 @@ impl LString {
             self
         } else {
             let (_, cap) = self.size_cap();
-            self.copy_nonlinear_unchecked(cap)
+            self.copy_nonlinear(cap)
         };
         mark_linear_exclusive(&s.obj);
         s
