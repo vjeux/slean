@@ -692,7 +692,26 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
         "corpus: report written to {}",
         out.join("report.md").display()
     );
-    Ok(())
+    verdicts(&rep.packages)
+}
+
+/// Whether every package was built on both sides and they agree; what a run ends with. (Until Dec 22 it
+/// ended with success whatever it found: one that could fetch no package did.)
+fn verdicts(packages: &[PackageResult]) -> Result<(), String> {
+    let wrong: Vec<String> = packages
+        .iter()
+        .filter(|p| !p.verdict.agrees() && p.verdict != Verdict::ReferenceOnly)
+        .map(|p| format!("{} {}", p.label(), p.verdict.as_str()))
+        .collect();
+    if wrong.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "corpus: {} of {} packages: {}",
+        wrong.len(),
+        packages.len(),
+        wrong.join("; ")
+    ))
 }
 
 fn write_report(rep: &Report, out: &Path) -> Result<(), String> {
@@ -1275,6 +1294,27 @@ pub fn judge(
         Verdict::Differs
     };
     (verdict, problems, notes)
+}
+
+#[cfg(test)]
+mod verdict_tests {
+    use super::{PackageResult, verdicts};
+
+    /// spec 040 FR94, spec 004 FR82: a run ends with an error when a package's builds do not agree, and
+    /// when one could not be fetched or built, naming it; and with success when they all agree.
+    #[test]
+    fn a_run_whose_packages_do_not_agree_fails() {
+        let package = |verdict: &str| -> PackageResult {
+            let json = serde_json::json!({"name": "a/b", "rev": "0", "verdict": verdict});
+            serde_json::from_value(json).unwrap()
+        };
+        let good = ["identical", "same-failure", "lean-match", "reference-only"];
+        assert_eq!(verdicts(&good.map(package)), Ok(()));
+        for bad in ["differs", "lean-differs", "timeout", "not-prepared"] {
+            let e = verdicts(&[package("identical"), package(bad)]).unwrap_err();
+            assert!(e.starts_with("corpus: 1 of 2 packages: a/b "), "{e}");
+        }
+    }
 }
 
 #[cfg(test)]

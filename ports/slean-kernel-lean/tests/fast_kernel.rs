@@ -1256,10 +1256,7 @@ fn verdicts_are_lean_s(name: &str) {
 
 /// What `lean` prints on the test's `file` is what Lean prints.
 fn output_is_lean_s(file: &str) {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     assert_eq!(run(&lean, file, &[]), expected(file), "{file}");
 }
 

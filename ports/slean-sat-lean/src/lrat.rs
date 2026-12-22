@@ -229,7 +229,7 @@ mod tests {
             assert!(!verify_cert(x.clone(), LString::new("not a proof")));
             assert!(!check(&LArray::from_vec(Vec::new()), x.clone()));
             assert!(check(&LArray::from_vec(vec![empty(&[1, 2])]), x), "{a}");
-            let y = cnf(&[&[(a, true)], &[(a - a % 2 + (a + 1) % 2, false)]]);
+            let y = cnf(&[&[(a, true)], &[(a ^ 1, false)]]);
             assert!(!check(&LArray::from_vec(vec![empty(&[1, 2])]), y), "{a}");
         }
     }
