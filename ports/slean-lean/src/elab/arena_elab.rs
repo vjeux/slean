@@ -944,7 +944,6 @@ impl Lowered {
             let mut roots: Vec<InfoTree> = Vec::new();
             let attr =
                 crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get();
-            let completions = !crate::elab::info_tree::batch::elide_lsp_only_leaves();
             let completion_id = |stx: &Syntax, scope: u32, expected: &Option<Expr>| {
                 use lean_types::lean::elab::info_tree::types::{
                     CompletionInfo, CompletionInfoApi as _,
@@ -979,7 +978,7 @@ impl Lowered {
                     siblings.extend(my_children);
                     // An operator (`resolveId?`): its completion leaf only.
                     let op = lctx.info_stxs.get(info_idx as usize);
-                    let op = op.filter(|_| info.head && completions);
+                    let op = op.filter(|_| info.head);
                     siblings.extend(op.map(|stx| completion_id(stx, info.scope, &None)));
                     continue;
                 }
@@ -1108,10 +1107,9 @@ impl Lowered {
                     None
                 };
                 // `resolveName`'s `CompletionInfo.id` (of the identifier as elaborated) before an
-                // identifier's own node, where the info tree keeps LSP-only leaves.
-                let completion = head_ident
-                    .filter(|_| completions)
-                    .map(|stx| completion_id(stx, info.scope, &info.expected));
+                // identifier's own node.
+                let completion =
+                    head_ident.map(|stx| completion_id(stx, info.scope, &info.expected));
                 if let Some(tree) = tree_opt {
                     let siblings = if parent != u32::MAX && (parent as usize) < i {
                         &mut children[parent as usize]

@@ -1021,7 +1021,7 @@ impl Work {
             let r = session
                 .run(|| {
                     // (the batch elaboration's flags are the session's own: spec 017 FR48's hits
-                    // and stores, spec 023 FR8's elided info trees, as in the worker's own)
+                    // and stores, spec 023 FR8's dropped info trees, as in the worker's own)
                     let _batch = slean_lean::elab::info_tree::batch::enter_batch(false, true);
                     slean_lean::session::ElabSession::run(|| self.check(i, s))
                 })
