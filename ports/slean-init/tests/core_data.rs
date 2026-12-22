@@ -771,22 +771,57 @@ fn pretty_m_str(f: &Format, w: usize, indent: usize, column: usize) -> String {
     pm::out(&r.ctor().expect("a pair").field(1).clone())
 }
 
+/// The same rendering through [`fmt::render`], whose state is Rust's own (`Format.pretty`'s and
+/// `TaggedText.prettyTagged`'s loop).
+fn render_str(f: &Format, w: usize, indent: usize, column: usize) -> String {
+    struct Marks(String, u64);
+    impl fmt::Output for Marks {
+        fn push_output(&mut self, s: &str) {
+            self.0.push_str(s);
+            self.1 += s.chars().count() as u64;
+        }
+        fn push_newline(&mut self, indent: usize) {
+            self.0 += &format!("\n{}", " ".repeat(indent));
+            self.1 = indent as u64;
+        }
+        fn column(&self) -> u64 {
+            self.1
+        }
+        fn start_tag(&mut self, tag: &Nat) {
+            self.0 += &format!("<{}|", tag.to_string());
+        }
+        fn end_tags(&mut self, count: usize) {
+            self.0 += &">".repeat(count);
+        }
+    }
+    let mut st = Marks(String::new(), column as u64);
+    fmt::render(f.clone(), &Nat::small(w), &Nat::small(indent), &mut st);
+    st.0
+}
+
 /// spec 002 FR29: `Format.prettyM` renders as Lean v4.36.0 does in a monad of the caller's: over
 /// a `StateM` whose `MonadPrettyFormat` writes tags out (`<t|`, `>`), the digests of 2,100
 /// renderings of random formats of depth 7 (widths 0 to 120, varied indentation and starting
 /// columns) and of 1,000 of depth 9 equal the ones Lean computes for the same renderings with the
 /// same instance (`mixHash` over `String.hash`), and a few renderings are spelled out: tags open
 /// and close around their items, and text, lines, aligns, nests, groups and fill groups break as
-/// `Format.pretty` breaks them.
+/// `Format.pretty` breaks them. Both the renderer over the monad's closures and the one over a state
+/// of Rust's own.
 #[test]
 fn format_pretty_m_matches_lean() {
-    let run = || {
+    for renderer in [pretty_m_str, render_str] {
+        matches_lean(renderer);
+    }
+}
+
+fn matches_lean(renderer: fn(&Format, usize, usize, usize) -> String) {
+    let run = move || {
         let mut h: u64 = 7;
         let mut seen = Vec::new();
         for seed in 0..300usize {
             let (f, _) = gen_format(7, seed as u64);
             for w in [0, 3, 8, 15, 30, 60, 120] {
-                let out = pretty_m_str(&f, w, seed % 3, seed % 5);
+                let out = renderer(&f, w, seed % 3, seed % 5);
                 h = slean_base::hash::mix_hash(h, slean_base::hash::string_hash(out.as_bytes()));
                 if seed % 97 == 5 && (w == 8 || w == 30) {
                     seen.push(out);
@@ -797,7 +832,7 @@ fn format_pretty_m_matches_lean() {
         for seed in 0..200usize {
             let (f, _) = gen_format(9, (seed * 7919 + 13) as u64);
             for w in [0, 10, 25, 50, 100] {
-                let out = pretty_m_str(&f, w, seed % 4, seed % 7);
+                let out = renderer(&f, w, seed % 4, seed % 7);
                 h2 = slean_base::hash::mix_hash(h2, slean_base::hash::string_hash(out.as_bytes()));
             }
         }

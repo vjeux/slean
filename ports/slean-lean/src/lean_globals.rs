@@ -3762,12 +3762,6 @@ pub mod lean {
                 pub static INST_RPC_ENCODABLE_MSG_EMBED: lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::widget::interactive_diagnostic::MsgEmbed> = "l_Lean_Widget_instRpcEncodableMsgEmbed";
             }
         }
-        pub mod tagged_text {
-            lean_obj::global! {
-                /// `_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState`
-                pub static INST_MONAD_PRETTY_FORMAT_STATE_M_TAGGED_STATE: lean_types::init::data::format::basic::MonadPrettyFormat<lean_obj::Obj> = "l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instMonadPrettyFormatStateMTaggedState";
-            }
-        }
         pub mod user_widget {
             lean_obj::global! {
                 /// `Lean.Widget.instToJsonGetWidgetSourceParams`
