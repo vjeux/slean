@@ -1,0 +1,14 @@
+# `realizeValue` keeps a value with an imported constant, under a key whose type is found by its name. The
+# modules here each have a `Key` and a `Val`, with other fields, for the same constant: a value of one, taken
+# for another's, is an object read as another type. They run in one process, in `lake build`, in the
+# language server and in the REPL, and each fails unless it gets its own.
+name = "realized_values"
+defaultTargets = ["Keys"]
+
+[[lean_lib]]
+name = "Keys"
+roots = ["KeysArray", "KeysFunction", "KeysPair", "KeysString"]
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckAgain", "CheckBool", "CheckImported"]
