@@ -144,14 +144,12 @@ pub(crate) fn same_natives(env: &lean_types::lean::environment::LeanEnvironment)
     modules.all(|m| native(&its, m) == native(&ours, m))
 }
 
-/// A key of the run's native imports, for the imports kept by what they were asked with
-/// ([`same_natives`]).
-pub(crate) fn native_imports_key() -> u64 {
-    use std::hash::{BuildHasher as _, BuildHasherDefault};
-    let one = BuildHasherDefault::<std::collections::hash_map::DefaultHasher>::default();
+/// The run's native imports in order, part of what an import is asked for ([`same_natives`]).
+pub(crate) fn sorted_native_imports() -> Vec<String> {
     let natives = native_imports();
-    let keys = natives.iter().flat_map(|n| n.iter());
-    keys.fold(0, |k, n| k ^ one.hash_one(n))
+    let mut natives: Vec<String> = natives.iter().flat_map(|n| n.iter().cloned()).collect();
+    natives.sort_unstable();
+    natives
 }
 
 /// The variable naming a run's native imports ([`is_native_import`]).

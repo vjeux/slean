@@ -6,6 +6,7 @@
 //! kept for its later ones, spec 011).
 
 use crate::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
+use crate::env::digest_of::{Digest, DigestOf};
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Inhabited, Name, NameView, PosRaw, Syntax, TSyntax};
@@ -56,7 +57,9 @@ pub(crate) fn import_modules_kept(
     let session_opts = lean_obj::session::current().map(|_| opts.clone());
     crate::env::session_base::begin_import();
     let tasks_before = lean_obj::session::acts().0;
+    let asked = imports.clone();
     let env = import_modules_kept_core(imports, opts, trust_level, plugins, leak_env, level, arts)?;
+    check_is_of(&env, &asked)?;
     // spec 044 FR5: a session runs its import's initializers itself, once each (its own record of
     // the modules whose initializers ran, `interpretedModInits`, is a global cell)
     if let Some(opts) = session_opts
@@ -1038,7 +1041,7 @@ pub fn print_import_srcs(input: LString, file_name: LOption<LString>) -> Result<
 /// An import the process kept: its arguments' key, the environment, and what its modules' files were
 /// when it read them (one that is another now makes it stale).
 struct Frozen {
-    key: u64,
+    key: Digest,
     env: lean_obj::Shared<LeanEnvironment>,
     files: Vec<Option<ReadFrom>>,
 }
@@ -1075,7 +1078,9 @@ pub fn release_packs() {
     }
 }
 
-/// A key of an import's arguments: equal arguments give equal keys (a hash of their values).
+/// spec 011 FR32: what an import was asked for: its arguments, the run's native imports and the search path its
+/// modules are looked up on. Two requests have one key only when they are the same.
+#[allow(clippy::too_many_arguments)]
 pub fn import_key(
     imports: &LArray<Import>,
     opts: &Options,
@@ -1085,64 +1090,47 @@ pub fn import_key(
     level: u8,
     arts: &Obj,
     search_path: &[String],
-) -> u64 {
-    use std::hash::Hasher as _;
-    let mut h = std::collections::hash_map::DefaultHasher::new();
+) -> Digest {
+    let mut d = DigestOf::default();
     for o in [imports.as_obj(), opts.as_obj(), plugins.as_obj(), arts] {
-        hash_value(o, &mut h, 0);
+        d.value(o);
     }
-    h.write_u32(trust_level);
-    h.write_u64(crate::compiler_ir::compiler::init_attr::native_imports_key());
-    h.write_u8(leak_env as u8);
-    h.write_u8(level);
-    // The modules are looked up on the search path: another one is another import.
-    for d in search_path {
-        h.write(d.as_bytes());
+    d.number(trust_level.into());
+    d.number(leak_env.into());
+    d.number(level.into());
+    let natives = crate::compiler_ir::compiler::init_attr::sorted_native_imports();
+    for texts in [&natives, search_path] {
+        d.number(texts.len() as u64);
+        texts.iter().for_each(|t| d.text(t));
     }
-    h.finish()
+    d.digest()
 }
 
-/// Hashes `o`'s value: scalars, constructors (their tag, fields and scalar bytes), strings,
-/// arrays and big numbers by what they hold; anything else (closures, references) by identity, so
-/// that two imports with them never look equal.
-fn hash_value(o: &Obj, h: &mut impl std::hash::Hasher, depth: usize) {
-    if let Some(n) = o.unbox() {
-        h.write_u8(0);
-        h.write_usize(n);
-        return;
+/// Whether two lists of imports are one: the same modules in the same order, each imported in the same way. (By
+/// what each says, Lean's `==`: not by how its objects are laid out, which an import kept or read from a file may
+/// do otherwise.)
+pub fn same_imports(a: &LArray<Import>, b: &LArray<Import>) -> bool {
+    use lean_types::externs::init::prelude::name_beq;
+    use lean_types::lean::setup::ImportApi as _;
+    let same = |x: &Import, y: &Import| {
+        name_beq(x.module(), y.module())
+            && (x.import_all(), x.is_exported(), x.is_meta())
+                == (y.import_all(), y.is_exported(), y.is_meta())
+    };
+    a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| same(x, y))
+}
+
+/// spec 011 FR32: an error unless `env` is an environment of the imports `asked`, as its header lists them,
+/// whichever way it came (kept, extended, a snapshot's): the module elaborated on it is written with that list
+/// as its own, and its importers read the modules it names.
+pub fn check_is_of(env: &LeanEnvironment, asked: &LArray<Import>) -> Result<(), IoError> {
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    if same_imports(crate::env::environment::header(env).imports(), asked) {
+        return Ok(());
     }
-    if depth > 64 {
-        h.write_usize(o.addr());
-        return;
-    }
-    if let Some(c) = o.ctor() {
-        h.write_u8(1);
-        h.write_u8(c.tag());
-        h.write_usize(c.num_objs());
-        for i in 0..c.num_objs() {
-            hash_value(c.field(i), h, depth + 1);
-        }
-        for off in 0..c.scalar_size() {
-            h.write_u8(c.u8(off));
-        }
-    } else if o.is_string() {
-        h.write_u8(2);
-        h.write(LString::cast_ref(o).as_str().as_bytes());
-    } else if o.is_array() {
-        h.write_u8(3);
-        let a = LArray::<Obj>::cast_ref(o);
-        h.write_usize(a.len());
-        for x in a.iter() {
-            hash_value(x, h, depth + 1);
-        }
-    } else if o.tag() == Some(250) {
-        // A big natural number.
-        h.write_u8(4);
-        h.write(Nat::cast_ref(o).to_string().as_bytes());
-    } else {
-        h.write_u8(5);
-        h.write_usize(o.addr());
-    }
+    Err(slean_init::system::init::system::io_error::user_error(
+        LString::new("import failed: the environment found for the module is one of other imports"),
+    ))
 }
 
 /// spec 044 FR22: what a module's part was read from: a pack, by its content, whatever file holds it; any
@@ -1270,7 +1258,7 @@ pub(crate) fn stale_file(
 
 /// The frozen import of these arguments, unless a module's file changed since (then dropped):
 /// with a fresh map of realized constants, the one mutable part an import makes.
-pub fn frozen_get(key: u64, arts: &Obj) -> Option<LeanEnvironment> {
+pub fn frozen_get(key: Digest, arts: &Obj) -> Option<LeanEnvironment> {
     let mut frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
     let k = frozen.iter().position(|f| f.key == key)?;
     // every region's file is the one the import read (a changed file is another)
@@ -1292,7 +1280,7 @@ fn modules_of(env: &LeanEnvironment) -> usize {
 /// later imports of the process: the same arguments (while no module's file changed) and the imports
 /// of more modules after its own ([`in_memory_base`]). Its objects are persistent (`leakEnv`): kept
 /// or not, they are never freed.
-fn frozen_put(key: u64, env: &LeanEnvironment) {
+fn frozen_put(key: Digest, env: &LeanEnvironment) {
     {
         let frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
         if frozen.iter().any(|f| f.key == key) {
