@@ -528,18 +528,21 @@ pub fn synth_instance_cached(
     let has_fvar = ty.has_fvar();
     let empty_li = local_insts.is_empty();
     let needs_ctx = has_fvar || !empty_li;
-    let (lctx_key, li_key, eassign_key, lassign_key, dassign_key) = if needs_ctx {
+    // What the answer is by, held until it is noted, then with it: the search may assign
+    // metavariables, and what the assignments were would be freed, and others' made there.
+    let key_objs: Option<[Obj; 5]> = needs_ctx.then(|| {
         let mctx = m.mctx();
-        (
-            m.lctx().as_obj().addr(),
-            local_insts.as_obj().addr(),
-            mctx.e_assignment().as_obj().addr(),
-            mctx.l_assignment().as_obj().addr(),
-            mctx.d_assignment().as_obj().addr(),
-        )
-    } else {
-        (0, 0, 0, 0, 0)
-    };
+        [
+            m.lctx().as_obj().clone(),
+            local_insts.as_obj().clone(),
+            mctx.e_assignment().as_obj().clone(),
+            mctx.l_assignment().as_obj().clone(),
+            mctx.d_assignment().as_obj().clone(),
+        ]
+    });
+    let [lctx_key, li_key, eassign_key, lassign_key, dassign_key] = key_objs
+        .as_ref()
+        .map_or([0; 5], |objs| objs.each_ref().map(|o| o.addr()));
     let ty_addr = ty.as_obj().addr();
 
     ensure_cleanup_registered();
@@ -654,9 +657,6 @@ pub fn synth_instance_cached(
         }?;
         Some((nkey, abs_res))
     });
-    let mctx_after = needs_ctx.then(|| m.mctx());
-    let lctx_obj = needs_ctx.then(|| m.lctx().as_obj().clone());
-    let li_obj = needs_ctx.then(|| m.local_instances().as_obj().clone());
     let env_after = m.inner().env();
     let opts_after = m.options().clone();
     let stale: Option<SymSynthCache> = SYNTH_CACHE
@@ -688,13 +688,7 @@ pub fn synth_instance_cached(
                 old = Some(std::mem::replace(cache, fresh));
             }
             cache.kept_objs.push(ty.as_obj().clone());
-            if let (Some(lc), Some(li), Some(mc)) = (lctx_obj, li_obj, mctx_after) {
-                cache.kept_objs.push(lc);
-                cache.kept_objs.push(li);
-                cache.kept_objs.push(mc.e_assignment().as_obj().clone());
-                cache.kept_objs.push(mc.l_assignment().as_obj().clone());
-                cache.kept_objs.push(mc.d_assignment().as_obj().clone());
-            }
+            cache.kept_objs.extend(key_objs.into_iter().flatten());
             cache.by_addr.insert(
                 (
                     lctx_key,
