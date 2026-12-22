@@ -9,6 +9,7 @@ slean-base	fsgate	CLOSED	atomic	process	the install's file gate (spec 035), the 
 slean-base	fsgate	DIRS	lock	process	the directories the install's file gate holds, the process's machinery
 slean-base	fsgate	OPENED	lock	process	signals the install's file gate opening
 slean-base	natives	GENERATION	atomic	process	how many times the process's native libraries changed, which caches follow, right for every session
+slean-base	natives	LIBRARIES	lock	process	what the file of each library this process loaded was when it loaded it (spec 043 FR10): the libraries are the process's, whichever run asked for them
 slean-base	observe	HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-base	observe	ON	atomic	process	whether `lake build` records what it sees for its plan (spec 031 FR106): lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-base	olean_only	O	once	immutable	a setting read once from the process environment or configuration, before any session
