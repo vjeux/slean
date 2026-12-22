@@ -413,7 +413,8 @@ fn run<C: SimpHost>(
 ) -> R<Step> {
     // `inDSimp`: the call's context's too.
     let in_dsimp = in_dsimp || s.in_dsimp_ctx;
-    let n_str = chk.st.name_to_string(n);
+    // (`«Nat.reduceAdd»`, one component, is a user's simproc.)
+    let n_str = chk.st.lean_constant_text(n).unwrap_or_default();
     let r = match n_str.as_str() {
         "dreduceIte" if in_dsimp => dreduce_ite(chk, s, e, false)?,
         "dreduceDIte" if in_dsimp => dreduce_ite(chk, s, e, true)?,
@@ -570,7 +571,7 @@ fn run<C: SimpHost>(
             if let Some(step) = C::simp_foreign_simproc(chk, n, e, ctx)? {
                 return Ok(step);
             }
-            return crate::decline_with(format!("simp: simproc {n_str}"));
+            return crate::decline_with(format!("simp: simproc {}", chk.st.name_to_string(n)));
         }
     };
     Ok(r)
