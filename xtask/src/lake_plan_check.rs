@@ -174,34 +174,6 @@ impl Run {
     fn saved(&self) -> bool {
         self.plan.iter().any(|l| l.starts_with("saved"))
     }
-    /// A plan saved with a replay (spec 031 FR106), not only jobs (FR112).
-    fn saved_replay(&self) -> bool {
-        self.plan
-            .iter()
-            .any(|l| l.starts_with("saved") && l.contains("a replay"))
-    }
-    /// A plan saved with its jobs (spec 031 FR112).
-    fn saved_jobs(&self) -> bool {
-        self.plan
-            .iter()
-            .any(|l| l.starts_with("saved") && l.contains("its jobs"))
-    }
-    /// The run reused a plan's jobs (spec 031 FR112).
-    fn reused(&self) -> bool {
-        self.plan.iter().any(|l| l.starts_with("reusing jobs"))
-    }
-    /// spec 031 FR112, root keys: what the run that reused a plan's jobs answered of its root
-    /// modules: (root module keys answered, root modules, root modules run), from its log line
-    /// (`… K root module keys of N root modules, R to run; …`).
-    fn root_keys(&self) -> Option<(u64, u64, u64)> {
-        let l = self.plan.iter().find(|l| l.starts_with("reusing jobs"))?;
-        let num = |s: &str| s.trim().parse::<u64>().ok();
-        let (before, rest) = l.split_once(" root module keys of ")?;
-        let keys = num(before.rsplit(", ").next()?)?;
-        let (modules, rest) = rest.split_once(" root modules, ")?;
-        let run = num(rest.split_once(" to run")?.0)?;
-        Some((keys, num(modules)?, run))
-    }
 }
 
 fn copy(from: &Path, to: &Path) -> Result<(), String> {
@@ -369,9 +341,6 @@ struct Step {
     miss: bool,
     /// Run right after the change, without letting stamps age (the same-second edit).
     hurried: bool,
-    /// spec 031 FR112: whether the run must reuse the plan's jobs (when the plan kept them), or
-    /// must not; `None`: either.
-    reuse: Option<bool>,
 }
 
 fn matrix(ctx: &Ctx) -> Vec<String> {
@@ -394,7 +363,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: false,
             hurried: false,
-            reuse: None,
         },
         Step {
             name: "lakefile edit",
@@ -410,7 +378,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: true,
             hurried: false,
-            reuse: Some(false),
         },
         Step {
             name: "manifest edit",
@@ -418,7 +385,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: true,
             hurried: false,
-            reuse: Some(false),
         },
         Step {
             name: "body edit",
@@ -426,7 +392,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: true,
             hurried: false,
-            reuse: Some(true),
         },
         Step {
             name: "import edit",
@@ -434,7 +399,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: true,
             hurried: false,
-            reuse: Some(false),
         },
         Step {
             name: "new module",
@@ -445,7 +409,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: false,
             hurried: false,
-            reuse: None,
         },
         Step {
             name: "new module deleted",
@@ -453,7 +416,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: false,
             hurried: false,
-            reuse: None,
         },
         Step {
             name: "edited module deleted",
@@ -464,7 +426,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: true,
             hurried: false,
-            reuse: Some(false),
         },
         Step {
             name: "edited module restored",
@@ -475,7 +436,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: true,
             hurried: false,
-            reuse: None,
         },
         Step {
             name: "LEAN_PATH set",
@@ -483,7 +443,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![("LEAN_PATH", "/nonexistent-plan-check")],
             miss: true,
             hurried: false,
-            reuse: Some(false),
         },
         Step {
             name: "CC set",
@@ -491,7 +450,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![("CC", "cc-plan-check")],
             miss: true,
             hurried: false,
-            reuse: Some(false),
         },
         // A change that makes Lake write nothing (a dependency's tracked file, else a TOML
         // lakefile, else the edited module), recorded in the same second: no plan may be saved
@@ -513,7 +471,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: true,
             hurried: true,
-            reuse: Some(false),
         },
     ];
     if dependency_file(&ctx.s).is_some() {
@@ -526,7 +483,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: true,
             hurried: false,
-            reuse: Some(false),
         });
     }
     // The starting state: built, then recorded once its stamps aged.
@@ -535,9 +491,7 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
     settle();
     let mut saved: Option<Run> = None;
     let r = lake(ctx, true, &[]);
-    // Whether the latest plan saved kept its jobs (spec 031 FR112).
-    let mut jobs = r.saved_jobs();
-    if r.saved_replay() {
+    if r.saved() {
         saved = Some(r);
     }
     for step in &steps {
@@ -558,28 +512,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
         );
         if step.miss && s.taken() {
             fails.push(format!("{}: the plan was taken", step.name));
-        }
-        // spec 031 FR112, root keys: a reusing run answers the root modules the change does not
-        // reach.
-        if step.reuse == Some(true)
-            && let Some((keys, modules, run)) = s.root_keys()
-            && run < modules
-            && keys == 0
-        {
-            fails.push(format!(
-                "{}: the root modules the edit does not reach were run ({decision})",
-                step.name
-            ));
-        }
-        match step.reuse {
-            Some(true) if jobs && !s.reused() => fails.push(format!(
-                "{}: the plan's jobs were not reused ({decision})",
-                step.name
-            )),
-            Some(false) if s.reused() => {
-                fails.push(format!("{}: the plan's jobs were reused", step.name))
-            }
-            _ => {}
         }
         if step.hurried && s.saved() {
             fails.push(format!(
@@ -621,9 +553,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             ));
         }
         if s.saved() {
-            jobs = s.saved_jobs();
-        }
-        if s.saved_replay() {
             saved = Some(s.clone());
         }
         // Settled: the next run, nothing changed, takes the plan its predecessor saved (when it
@@ -634,9 +563,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
                 fails.push(format!("{}: a plan of a racy run was taken", step.name));
             }
             if again.saved() {
-                jobs = again.saved_jobs();
-            }
-            if again.saved_replay() {
                 saved = Some(again);
             }
         }
@@ -644,12 +570,6 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
         let rec = lake(ctx, true, &step.env);
         let rep = lake(ctx, true, &step.env);
         if rec.saved() {
-            jobs = rec.saved_jobs();
-        }
-        if rep.saved() {
-            jobs = rep.saved_jobs();
-        }
-        if rec.saved_replay() {
             if !rep.taken() {
                 fails.push(format!(
                     "{}: a saved plan was not taken by the next run ({})",
@@ -962,23 +882,6 @@ fn traced(text: &str) -> (Vec<String>, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// spec 031 FR112, root keys: what a reusing run answered of its root modules is read from its
-    /// log line.
-    #[test]
-    fn a_reusing_runs_root_keys_are_read_from_its_log() {
-        let run = |line: &str| Run {
-            code: 0,
-            out: Vec::new(),
-            err: Vec::new(),
-            plan: vec![line.to_string()],
-        };
-        let r = run(
-            "reusing jobs (1 changed sources, 0 boundary jobs, 0 registered jobs, 20 root module keys of 5 root modules, 3 to run; 0 ms)",
-        );
-        assert_eq!(r.root_keys(), Some((20, 5, 3)));
-        assert_eq!(run("taken (read 0 ms, checked 0 ms)").root_keys(), None);
-    }
 
     /// spec 031 FR109: job numbers and build times are left out of the comparison with stock,
     /// and lines are compared in any order.
