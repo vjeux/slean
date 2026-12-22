@@ -1,0 +1,10 @@
+name = "crashpipe"
+defaultTargets = ["Slow", "Opens", "Fine", "Deep"]
+[[lean_lib]]
+name = "Slow"
+[[lean_lib]]
+name = "Opens"
+[[lean_lib]]
+name = "Fine"
+[[lean_lib]]
+name = "Deep"
