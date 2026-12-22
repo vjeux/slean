@@ -26,6 +26,8 @@ use lean_types::lean::language::lean::types::{
     CommandElaboratingSnapshot, CommandParsedSnapshot, CommandResultSnapshot, HeaderParsedSnapshot,
     HeaderParsedState, HeaderProcessedSnapshot, HeaderProcessedState,
 };
+use lean_types::lean::message::MessageLog;
+use lean_types::lean::parser::module::ModuleParserState;
 use lean_types::lean::parser::types::InputContext;
 use lean_types::lean::util::trace::TraceState;
 use lean_types::prelude::*;
@@ -503,6 +505,48 @@ pub(crate) fn scope_head(
     )
 }
 
+/// What `parseCommand` returns: the command, the parser state after it and its messages.
+type Parsed = Prod<Syntax, Prod<ModuleParserState, MessageLog>>;
+
+/// `profileitM "parsing"` of `parseCommand` at `ps` in the module context of `st`'s scope, after `log`. A
+/// parser of a program can read all of the environment and any state, so a command is parsed when the one
+/// before it has ended, never before (spec 045 FR12).
+pub(crate) fn parse(
+    ictx: &InputContext,
+    ps: &ModuleParserState,
+    st: &lean_types::lean::elab::command::State,
+    log: MessageLog,
+) -> Parsed {
+    let scope = scope_head(st);
+    let pmctx = lean_types::lean::parser::types::ParserModuleContext::mk(
+        st.env().clone(),
+        scope.opts().clone(),
+        scope.curr_namespace().clone(),
+        scope.open_decls().clone(),
+    );
+    let caps = vec![
+        ictx.clone().into_obj(),
+        pmctx.into_obj(),
+        ps.clone().into_obj(),
+        log.into_obj(),
+    ];
+    let parse = Closure::from_fn_with(caps, 1, |caps, _| {
+        crate::parser::safe::entries2::parse_command(
+            Value::from_obj(caps[0].clone()),
+            Value::from_obj(caps[1].clone()),
+            Value::from_obj(caps[2].clone()),
+            Value::from_obj(caps[3].clone()),
+        )
+        .into_obj()
+    });
+    lean_types::externs::lean::util::profile::profileit(
+        &LString::new("parsing"),
+        scope.opts(),
+        parse.into_obj(),
+        Name::anonymous(),
+    )
+}
+
 /// `opt.get opts` for a `Bool` option.
 fn bool_option(
     opts: &Options,
@@ -876,8 +920,6 @@ pub fn process_parse_cmd(
         );
         if let (Some(s), Some(next)) = (spliced, next) {
             resolve(&prom, s.head);
-            // the parse made ahead was the first spliced command's
-            crate::parser::ahead::NEXT.set(None);
             return process_parse_cmd(
                 LOption::none(),
                 s.parser_state,
@@ -891,8 +933,8 @@ pub fn process_parse_cmd(
         }
     }
     let begin_pos = parser_state.pos().clone();
-    // spec 045 FR12: the parse made while the command before elaborated, when it holds
-    let r = crate::parser::ahead::take(&ictx, &parser_state, &cmd_state);
+    let log = crate::lean_globals::lean::message::EMPTY.get().clone();
+    let r = parse(&ictx, &parser_state, &cmd_state, log);
     let stx = r.fst().clone();
     let parser_state = r.snd().fst().clone();
     let msg_log = r.snd().snd().clone();
@@ -1166,10 +1208,6 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
         )),
         None => LOption::none(),
     };
-    // spec 045 FR12: the next command parsed while this one elaborates
-    let ahead = (next_q.is_some() && a.old_q.is_none())
-        .then(|| crate::parser::ahead::start(&ictx, &a.parser_state, &a.cmd_state))
-        .flatten();
     let cmd_state = process_do_elab(
         a.stx.clone(),
         a.rev_cmds.clone(),
@@ -1339,7 +1377,6 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
         ),
     );
     if let Some(next) = next_q {
-        crate::parser::ahead::NEXT.set(ahead);
         // We're definitely off the fast-forwarding path now
         process_parse_cmd(
             LOption::none(),
@@ -1351,7 +1388,6 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
             List::cons(a.stx.clone(), a.rev_cmds.clone()),
             ctx,
         );
-        crate::parser::ahead::NEXT.set(None);
     }
 }
 

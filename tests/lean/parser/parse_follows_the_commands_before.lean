@@ -1,9 +1,7 @@
 /-!
-spec 045 FR12: slean parses a command while the command before it elaborates, and keeps that parse
-only when the command before left everything a parse reads as it was. Each command here changes
-what the next command's parse reads (a notation's tokens, a namespace's scoped notation, the open
-namespaces, a syntax extension, a new syntax category) and the next one uses it: a parse made ahead
-and kept regardless would fail where Lean's own parse succeeds.
+spec 045 FR12: a command is parsed after the one before it has ended. Each command here changes what the next
+one's parse reads (a notation's tokens, a namespace's scoped notation, the open namespaces, a syntax extension, a
+new syntax category), and the next one uses it.
 -/
 
 notation "⟪" x "⟫" => x + 1
