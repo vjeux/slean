@@ -2551,7 +2551,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     /// The inductive type of a recursor's major premise, read from its type.
-    fn major_induct(&self, r: &RecursorVal) -> Option<NameId> {
+    pub(crate) fn major_induct(&self, r: &RecursorVal) -> Option<NameId> {
         let n = r.num_params + r.num_motives + r.num_minors + r.num_indices;
         let mut t = r.cval.ty;
         for _ in 0..n {
