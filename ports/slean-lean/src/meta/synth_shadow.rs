@@ -83,20 +83,11 @@ pub(crate) struct SynthState {
     terms: usize,
     /// `synthInstance.maxSize`: a nested resolution's maximum answer size.
     max_size: usize,
-    /// The nested resolutions' answers whose keys have metavariables (this resolution's only).
-    nested_open: slean_meta_arena::FxHashMap<
-        slean_meta_arena::synth::NestedKey,
-        (Option<AbstractResult>, u8),
-    >,
-    /// The nested resolutions' answers whose keys mention the engine's own variables
-    /// ([`slean_meta_arena::synth::NestedTier::Telescope`]), from [`SynthSeed::nested_telescope`]
-    /// and back: kept across the question's resolutions.
-    nested_telescope: slean_meta_arena::FxHashMap<
-        slean_meta_arena::synth::NestedKey,
-        (Option<AbstractResult>, u8),
-    >,
-    /// The keys this question added to the kept nested answers ([`SynthHost::nested_insert`]).
-    nested_new: Vec<slean_meta_arena::synth::NestedKey>,
+    /// The nested resolutions' answers that are this resolution's only
+    /// ([`slean_meta_arena::synth::NestedTier::Resolution`]).
+    nested_of_resolution: NestedAnswers,
+    /// Those that are the question's, from [`SynthSeed::nested`] and back.
+    nested_of_question: NestedAnswers,
     /// Meta's resolution cache as the question found it, for its nested queries
     /// ([`SynthHost::lean_cache_find`]), and what it gets with the question's answer; `None` for a
     /// resolution inside another question ([`synth_pending_outside`]).
@@ -113,6 +104,44 @@ pub(crate) struct SynthState {
     pub(super) trace: Vec<slean_meta_arena::trace::ArenaTraceEvent>,
     /// The first type `getInstances` was asked for that is not a class ([`SynthHost::not_a_class`]).
     not_a_class: Option<ExprId>,
+}
+
+/// Nested resolutions' answers, each with the reads it rests on ([`SynthHost::nested_cache`]).
+type NestedAnswers =
+    slean_meta_arena::FxHashMap<slean_meta_arena::synth::NestedKey, (Option<AbstractResult>, u8)>;
+
+/// The nested answers of a question's earlier resolutions (spec 023 FR89), for its next one. No later
+/// question takes them: it asks Meta's cache ([`lean_cache_find`]), which may be another one's (an
+/// elaboration task's), or has lost them with the environment. What a thread still has of an earlier
+/// question also depends on what other threads do (they thaw the store its terms are in), so an answer
+/// taken from there made a file's generated names differ from run to run.
+#[derive(Default)]
+pub(crate) struct QuestionAnswers {
+    answers: NestedAnswers,
+    /// What they were found under: the environment's `trackedGen` and `declChangeLog` size (while they
+    /// stay, no environment dependency of an answer changed: `validEnvDeps`), and whether it is
+    /// exporting (which instances are visible, a key component of Lean's). The question's options stay.
+    under: Option<(u64, u64, bool)>,
+}
+
+impl QuestionAnswers {
+    /// The answers that hold in `env`: none after code of Lean's that the question ran changed what one
+    /// can depend on.
+    fn take_in(&mut self, env: &lean_types::lean::environment::LeanEnvironment) -> NestedAnswers {
+        use lean_types::lean::environment::DeclChangeLogApi as _;
+        let under = Some((
+            crate::env::environment::tracked_gen(env)
+                .to_u64()
+                .unwrap_or(u64::MAX),
+            env.decl_change_log().size().to_u64().unwrap_or(u64::MAX),
+            env.is_exporting(),
+        ));
+        let answers = std::mem::take(&mut self.answers);
+        match std::mem::replace(&mut self.under, under) == under {
+            true => answers,
+            false => NestedAnswers::default(),
+        }
+    }
 }
 
 /// Meta's resolution cache for a question's nested queries (`findCachedResult?`, `cacheResult`):
@@ -181,59 +210,15 @@ pub(crate) struct SynthMemo {
     /// its address is the answers' identity), with the erased set.
     exported_env: Option<Obj>,
     hidden_exported: FxHashMap<NameId, bool>,
-    /// The nested resolutions' answers ([`SynthHost::nested_cache`]) while `nested_stamp` and
-    /// `nested_options` hold: kept across questions, as Meta's resolution cache keeps them.
-    nested: slean_meta_arena::FxHashMap<
-        slean_meta_arena::synth::NestedKey,
-        (Option<AbstractResult>, u8),
-    >,
-    /// The environment's `trackedGen` and `declChangeLog` size (while they stay, no environment
-    /// dependency of an answer changed: `validEnvDeps`), and whether the environment is exporting
-    /// (which instances are visible, a key component of Lean's).
-    nested_stamp: Option<(u64, u64, bool)>,
-    /// The options object the nested answers were found under (kept alive: its address tells it).
-    /// Lean's keys hold the option flags and whether the search is traced, and its entries every
-    /// other option the search read (spec 023 FR97).
-    nested_options: Option<Obj>,
-    /// Meta's resolution cache key of the last question answered here, which Meta's cache holds
-    /// after it: a question whose Meta state does not hold it has another resolution cache (a new
-    /// command's, which starts empty, an elaboration task's, which has its own copy, or one
-    /// `Meta.modifyEnv` emptied), not the one these nested answers were kept with.
-    pub(super) marker: Option<lean_types::lean::meta::basic::SynthInstanceCacheKey>,
-    /// The question ([`SynthSeed::id`]) whose resolutions last used these nested answers: its Meta
-    /// state is the one they were kept with while it lasts, as Meta's cache keeps its answers
-    /// across the question's resolutions (simp's discharges, each a resolution of its own: spec 023
-    /// FR89).
-    pub(super) question: Option<u64>,
 }
 
 impl SynthMemo {
-    /// What holds for a question in `ctx` with the erased instances `erased`: hidden answers stay
-    /// while the erased set is the same, and nested answers while the environment and the options
-    /// object are and the question's Meta state is the one they were kept with (`same_meta`:
-    /// [`SynthMemo::marker`]).
-    fn refresh(&mut self, ctx: &MetaCtx<'_>, erased: &Obj, same_meta: bool) {
+    /// What holds with the erased instances `erased`: which instances are hidden, while they are the same.
+    fn refresh(&mut self, erased: &Obj) {
         if self.erased.as_ref().map(|e| e.addr()) != Some(erased.addr()) {
             self.hidden.clear();
             self.hidden_exported.clear();
             self.erased = Some(erased.clone());
-        }
-        let env = &ctx.env;
-        let stamp = (
-            crate::env::environment::tracked_gen(env)
-                .to_u64()
-                .unwrap_or(u64::MAX),
-            env.decl_change_log().size().to_u64().unwrap_or(u64::MAX),
-            env.is_exporting(),
-        );
-        let same_options = self
-            .nested_options
-            .as_ref()
-            .is_some_and(|o| o.ptr_eq(&ctx.options));
-        if !same_meta || !same_options || self.nested_stamp != Some(stamp) {
-            self.nested.clear();
-            self.nested_stamp = Some(stamp);
-            self.nested_options = Some(ctx.options.clone());
         }
     }
 }
@@ -627,41 +612,22 @@ impl SynthHost for MetaCtx<'_> {
     }
 
     fn nested_ready(_chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
-        // `global_instances` already handles re-entrant `get_unify` calls while `state(chk).tree`
-        // is temporarily taken out of `SynthState` (by querying a fresh `InstTree` handle over the
-        // same global discrimination tree), and `nested_cache` falls back to `nested_open`
+        // `global_instances` handles re-entrant `get_unify` calls while `state(chk).tree` is
+        // temporarily taken out of `SynthState`, by a new `InstTree` over the same global
+        // discrimination tree
         // (fixes `FLT.Mathlib.RepresentationTheory.Homological.ContCohomology.CupProduct:198`).
         true
-    }
-
-    fn nested_insert(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        tier: slean_meta_arena::synth::NestedTier,
-        key: slean_meta_arena::synth::NestedKey,
-        v: (Option<AbstractResult>, u8),
-    ) {
-        use slean_meta_arena::synth::NestedTier;
-        if tier == NestedTier::Closed && state(chk).tree.is_some() {
-            state(chk).nested_new.push(key.clone());
-        }
-        Self::nested_cache(chk, tier).insert(key, v);
     }
 
     fn nested_cache<'c>(
         chk: &'c mut slean_meta_arena::Checker<'_, Self>,
         tier: slean_meta_arena::synth::NestedTier,
-    ) -> &'c mut slean_meta_arena::FxHashMap<
-        slean_meta_arena::synth::NestedKey,
-        (Option<AbstractResult>, u8),
-    > {
+    ) -> &'c mut NestedAnswers {
         use slean_meta_arena::synth::NestedTier;
         let s = state(chk);
         match tier {
-            NestedTier::Closed if s.tree.is_some() => {
-                &mut s.tree.as_mut().expect("a tree").memo.nested
-            }
-            NestedTier::Telescope => &mut s.nested_telescope,
-            _ => &mut s.nested_open,
+            NestedTier::Question => &mut s.nested_of_question,
+            NestedTier::Resolution => &mut s.nested_of_resolution,
         }
     }
 
@@ -786,7 +752,6 @@ fn with_counts(f: impl FnOnce(&mut Counts)) {
 pub(crate) fn native_main(
     m: &mut MetaM<'_>,
     lean_key: &lean_types::lean::meta::basic::SynthInstanceCacheKey,
-    key_ty: &Expr,
     ty: &Expr,
     max_result_size: usize,
     before: lean_types::lean::metavar_context::MetavarContext,
@@ -796,11 +761,6 @@ pub(crate) fn native_main(
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
     use lean_types::lean::metavar_context::MetavarContextApi as _;
     let opts = synth_options(&m.inner().options());
-    let same_meta = {
-        use slean_rt::containers::PersistentHashMapExt as _;
-        let marker = super::top_synth_marker();
-        marker.is_some_and(|k| m.with_state(|s| s.cache().synth_instance().contains(&k)))
-    };
     let (synth_tracing, defeq_tracing) = {
         use crate::core::rt::trace::is_tracing_enabled_for;
         use lean_types::lean::data::options::OptionsApi as _;
@@ -890,9 +850,8 @@ pub(crate) fn native_main(
         max_heartbeats: opts.max_heartbeats.unwrap_or(0),
         terms: 0,
         max_size: opts.max_size,
-        nested_open: Default::default(),
-        nested_telescope: Default::default(),
-        nested_new: Vec::new(),
+        nested_of_resolution: Default::default(),
+        nested_of_question: Default::default(),
         lean: Some(lean_tiers),
         diag: diag_on,
         diag_instances: Vec::new(),
@@ -952,7 +911,6 @@ pub(crate) fn native_main(
             let out = (|| {
                 chk.ctx.dec.begin(lctx.clone(), Some(before.clone()));
                 let tid = chk.ctx.dec.expr(&mut chk.st, ty.as_obj());
-                let kid = chk.ctx.dec.expr(&mut chk.st, key_ty.as_obj());
                 let mut li = Vec::new();
                 for (c, fv) in &local_insts {
                     let fid = chk.ctx.dec.expr(&mut chk.st, fv.as_obj());
@@ -1036,7 +994,7 @@ pub(crate) fn native_main(
                 // What earlier questions on this exact arena overlay decoded of the instance tree.
                 let mut memo = synth_memo.take().filter(|_| kept).unwrap_or_default();
                 let erased = state(chk).erased.clone();
-                memo.refresh(&chk.ctx, &erased, same_meta);
+                memo.refresh(&erased);
                 let tree = InstTree::new(&globals, memo);
                 {
                     let s = state(chk);
@@ -1051,7 +1009,7 @@ pub(crate) fn native_main(
                 } else {
                     None
                 };
-                let r = slean_meta_arena::synth::main_cached(chk, kid, tid, max_result_size);
+                let r = slean_meta_arena::synth::main(chk, tid, max_result_size);
                 if diag_on {
                     let counts = std::mem::replace(&mut chk.counts, prev);
                     diag_counts = super::counts_of(chk, counts);
@@ -1139,21 +1097,9 @@ pub(crate) fn native_main(
             if ran {
                 *session = Some(GlueSession::take(chk));
             }
-            let answered = matches!(out, Out::Answered);
             lean_out = chk.ctx.synth.as_mut().and_then(|s| s.lean.take());
             meta_out = chk.ctx.meta_tiers.take();
-            if let Some(s) = chk.ctx.synth.as_mut() {
-                let new = std::mem::take(&mut s.nested_new);
-                if !answered && let Some(t) = s.tree.as_mut() {
-                    for k in &new {
-                        t.memo.nested.remove(k);
-                    }
-                }
-            }
-            if let Some(mut t) = chk.ctx.synth.as_mut().and_then(|s| s.tree.take()) {
-                if answered {
-                    t.memo.marker = Some(lean_key.clone());
-                }
+            if let Some(t) = chk.ctx.synth.as_mut().and_then(|s| s.tree.take()) {
                 *synth_memo = Some(t.memo);
             }
             too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
@@ -1496,22 +1442,8 @@ pub(crate) struct SynthSeed {
     pub(crate) lean: Option<Box<LeanTiers>>,
     /// Deferred [`LeanTiers`] seed materialized only if `resolution_in` is actually entered.
     pub(crate) lazy_lean: Option<LazyLeanTiers>,
-    /// The nested answers keyed by the engine's own variables ([`SynthState::nested_telescope`]),
-    /// across the question's resolutions.
-    pub(crate) nested_telescope: slean_meta_arena::FxHashMap<
-        slean_meta_arena::synth::NestedKey,
-        (Option<AbstractResult>, u8),
-    >,
-    /// The question's identity ([`SynthSeed::next_id`]): [`SynthMemo::question`].
-    pub(crate) id: u64,
-}
-
-impl SynthSeed {
-    /// A new question's identity.
-    pub(crate) fn next_id() -> u64 {
-        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-    }
+    /// The nested answers of the question's resolutions so far.
+    pub(crate) nested: QuestionAnswers,
 }
 
 impl LeanTiers {
@@ -1671,16 +1603,8 @@ pub(super) fn with_base_synth<R>(
         (s.discr_tree().clone(), s.erased().clone())
     };
     let mut memo = chk.ctx.synth_memo.take().unwrap_or_default();
-    // The nested answers this question's earlier resolutions kept hold too.
-    let same_meta = memo.question == Some(seed.id) || {
-        use slean_rt::containers::PersistentHashMapExt as _;
-        match (&memo.marker, seed.lean.as_ref()) {
-            (Some(k), Some(l)) => l.transient.contains(k),
-            _ => false,
-        }
-    };
-    memo.refresh(&chk.ctx, &erased, same_meta);
-    memo.question = Some(seed.id);
+    memo.refresh(&erased);
+    let nested_of_question = seed.nested.take_in(&env);
     let exporting = env.is_exporting();
     chk.ctx.synth = Some(Box::new(SynthState {
         local_insts,
@@ -1696,9 +1620,8 @@ pub(super) fn with_base_synth<R>(
         max_heartbeats: seed.opts.max_heartbeats.unwrap_or(0),
         terms: chk.st.num_local_exprs(),
         max_size: seed.opts.max_size,
-        nested_open: Default::default(),
-        nested_telescope: std::mem::take(&mut seed.nested_telescope),
-        nested_new: Vec::new(),
+        nested_of_resolution: Default::default(),
+        nested_of_question,
         lean: seed.lean.take(),
         diag: false,
         diag_instances: Vec::new(),
@@ -1709,16 +1632,9 @@ pub(super) fn with_base_synth<R>(
     }));
     let r = f(chk);
     if let Some(mut s) = chk.ctx.synth.take() {
-        let last_marker = s
-            .lean
-            .as_ref()
-            .and_then(|l| l.pending.last().map(|(k, _, _)| k.clone()));
         seed.lean = s.lean.take();
-        seed.nested_telescope = std::mem::take(&mut s.nested_telescope);
-        if let Some(mut t) = s.tree {
-            if let Some(k) = last_marker {
-                t.memo.marker = Some(k);
-            }
+        seed.nested.answers = std::mem::take(&mut s.nested_of_question);
+        if let Some(t) = s.tree {
             chk.ctx.synth_memo = Some(t.memo);
         }
     }
@@ -1957,18 +1873,8 @@ fn resolution_in<T>(
             (s.discr_tree().clone(), s.erased().clone())
         };
         let mut memo = chk.ctx.synth_memo.take().unwrap_or_default();
-        // The kept nested answers hold while the question's Meta cache is the one they were kept
-        // with ([`SynthMemo::marker`]).
-        // The nested answers this question's earlier resolutions kept hold too.
-        let same_meta = memo.question == Some(seed.id) || {
-            use slean_rt::containers::PersistentHashMapExt as _;
-            match (&memo.marker, seed.lean.as_ref()) {
-                (Some(k), Some(l)) => l.transient.contains(k),
-                _ => false,
-            }
-        };
-        memo.refresh(&chk.ctx, &erased, same_meta);
-        memo.question = Some(seed.id);
+        memo.refresh(&erased);
+        let nested_of_question = seed.nested.take_in(&env);
         let exporting = env.is_exporting();
         chk.ctx.synth = Some(Box::new(SynthState {
             local_insts,
@@ -1984,9 +1890,8 @@ fn resolution_in<T>(
             max_heartbeats: seed.opts.max_heartbeats.unwrap_or(0),
             terms: chk.st.num_local_exprs(),
             max_size: seed.opts.max_size,
-            nested_open: Default::default(),
-            nested_telescope: std::mem::take(&mut seed.nested_telescope),
-            nested_new: Vec::new(),
+            nested_of_resolution: Default::default(),
+            nested_of_question,
             // Meta's cache, its entries kept across the question's resolutions.
             lean: seed.lean.take(),
             diag: false,
@@ -1999,7 +1904,7 @@ fn resolution_in<T>(
         let r = k(chk);
         if let Some(mut s) = chk.ctx.synth.take() {
             seed.lean = s.lean.take();
-            seed.nested_telescope = std::mem::take(&mut s.nested_telescope);
+            seed.nested.answers = std::mem::take(&mut s.nested_of_question);
             if let Some(t) = s.tree {
                 chk.ctx.synth_memo = Some(t.memo);
             }
