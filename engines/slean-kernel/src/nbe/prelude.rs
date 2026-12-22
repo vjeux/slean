@@ -182,15 +182,17 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// The verdict of one check: whether the operation is Lean's. One that rejects, declines or runs out
-    /// of its steps would again: the operation is not native. `None` when it was cancelled or put off
-    /// for its memory: no verdict, which the next session may reach.
+    /// of its steps would again: the operation is not native. `None` when it was cancelled, stopped at
+    /// the process's memory limit or put off for its memory: no verdict, which the next session may
+    /// reach.
     fn verdict(&mut self, f: impl FnOnce(&mut Self) -> R<bool>) -> Option<bool> {
         let eager = self.eager;
         let r = self.probe(BUDGET, f);
         self.eager = eager;
         match r {
             Ok(Some(ok)) => Some(ok),
-            Err(e) if e.msg == super::CANCELLED || self.heavy_deferred.is_some() => None,
+            Err(e) if [super::CANCELLED, super::OUT_OF_MEMORY].contains(&&*e.msg) => None,
+            Err(_) if self.heavy_deferred.is_some() => None,
             Ok(None) | Err(_) => Some(false),
         }
     }
