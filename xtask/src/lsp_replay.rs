@@ -292,6 +292,13 @@ impl Lsp {
             })
     }
 
+    /// The peak resident memory of the largest of the server's children, in KiB: what the file that
+    /// takes most of it takes, whether each file has a process of its own or they share one.
+    pub(crate) fn largest_worker_peak(&self) -> u64 {
+        let workers = children_of(self.child.id());
+        workers.iter().map(|w| w.peak_kib).max().unwrap_or(0)
+    }
+
     /// The server and every process below it, each with its anonymous memory in KiB, a page
     /// shared among processes counted once (`Pss_Anon` of /proc's `smaps_rollup`), its resident
     /// memory and its command line's first arguments (empty where there is no /proc).
