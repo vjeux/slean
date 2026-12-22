@@ -6,7 +6,7 @@ use crate::core::rt::message::of_name;
 use crate::core::rt::options::get_bool;
 use crate::core::rt::trace::{default_trace_result, with_trace_node};
 use crate::meta::basic::LocalDeclExt;
-use lean_obj::{LArray, LString, Nat};
+use lean_obj::{LArray, LString};
 use lean_types::lean::aux_recursor::{NoConfusionInfo, NoConfusionInfoApi};
 use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi, InductiveValApi};
 use lean_types::lean::expr::{BinderInfo, ExprView};
@@ -724,7 +724,7 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
                                                         "mkNoConfusion: unexpected equality `",
                                                         eq,
                                                         "` as next argument to",
-                                                        crate::data::vocab::message_inline::inline_expr(et, Nat::small(30))
+                                                        crate::data::vocab::message_inline::inline_expr(et)
                                                     ),
                                                 );
                                             }

@@ -521,10 +521,7 @@ pub fn elab_anonymous_ctor(
     let not_inductive = |m: &mut TermM<'_>| -> TermResult<Expr> {
         let msg = cat(vec![
             text("Invalid `⟨...⟩` notation: The expected type"),
-            crate::data::vocab::message_inline::inline_expr(
-                expected_type.clone(),
-                Nat::from_u64(30),
-            ),
+            crate::data::vocab::message_inline::inline_expr(expected_type.clone()),
             text("is not an inductive type"),
         ]);
         throw(m, MessageData::compose(msg, usage_note.clone()))
@@ -552,10 +549,7 @@ pub fn elab_anonymous_ctor(
         };
         let msg = cat(vec![
             text("Invalid `⟨...⟩` notation: The expected type"),
-            crate::data::vocab::message_inline::inline_expr(
-                expected_type.clone(),
-                Nat::from_u64(30),
-            ),
+            crate::data::vocab::message_inline::inline_expr(expected_type.clone()),
             text(what),
         ]);
         return throw(

@@ -79,7 +79,7 @@ fn with_eq_lhs_rhs_core<T>(
                     of_str(
                         "Not a definitional equality: the conclusion should be an equality, but is",
                     ),
-                    crate::data::vocab::message_inline::inline_expr(ty, Nat::small(30)),
+                    crate::data::vocab::message_inline::inline_expr(ty),
                 );
                 return crate::meta::synth_instance::throw_error(m, msg);
             };

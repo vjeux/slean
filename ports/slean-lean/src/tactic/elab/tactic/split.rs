@@ -151,10 +151,7 @@ pub fn throw_could_not_split_hyp(
     let fvar_type = crate::meta::meta_basic::exports::fvar_id_get_type(m, fvar_id.clone())?;
     let text = cat(vec![
         msg("Could not split an `if` or `match` expression in the type"),
-        crate::data::vocab::message_inline::inline_expr(
-            fvar_type.clone(),
-            lean_obj::Nat::small(30),
-        ),
+        crate::data::vocab::message_inline::inline_expr(fvar_type.clone()),
         msg("of `"),
         crate::data::vocab::message_format::of_expr_port(Expr::fvar(fvar_id.clone())),
         msg("`"),

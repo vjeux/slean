@@ -214,7 +214,7 @@ pub fn apply_rfl(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<()> {
         }
         let hint = crate::data::vocab::message::message_hint_prime(m!(
             "Add the `[refl]` attribute to reflexivity lemmas for",
-            crate::data::vocab::message_inline::inline_expr(rel.clone(), lean_obj::Nat::small(30)),
+            crate::data::vocab::message_inline::inline_expr(rel.clone()),
             "to use this tactic"
         ));
         let msg = calls::message_append(
@@ -376,10 +376,7 @@ pub mod refl_attr {
                         str_msg(
                             "`[refl]` attribute only applies to lemmas of the form `x ∼ x`, but this declaration is not:",
                         ),
-                        crate::data::vocab::message_inline::inline_expr_trailing(
-                            decl_ty.clone(),
-                            lean_obj::Nat::small(30),
-                        ),
+                        crate::data::vocab::message_inline::inline_expr_trailing(decl_ty.clone()),
                     ),
                 )
             };
