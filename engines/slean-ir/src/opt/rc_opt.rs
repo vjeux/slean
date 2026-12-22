@@ -17,7 +17,7 @@ use crate::types::{
     Terminal, VarId,
 };
 
-use super::{alpha_rename_body, recompute_max_ids, subst_vars};
+use super::{alpha_rename_body, bind_args, recompute_max_ids, subst_vars};
 
 /// `decl` with fewer reference counts:
 /// 1. `isShared` folding to 1 after an `inc`, constant-`case` elimination and join-point threading
@@ -348,135 +348,6 @@ fn fold_flag_cases_in_body(b: FnBody, flag_var: VarId, val: u8) -> FnBody {
     }
 }
 
-fn alpha_rename_jp_body(
-    b: &FnBody,
-    vmap: &FxMap<VarId, VarId>,
-    jmap: &FxMap<JoinPointId, JoinPointId>,
-    next_var: &mut VarId,
-    next_jp: &mut JoinPointId,
-) -> FnBody {
-    let rv = |v: VarId, m: &FxMap<VarId, VarId>| m.get(&v).copied().unwrap_or(v);
-    let ra = |a: &Arg, m: &FxMap<VarId, VarId>| match a {
-        Arg::Var(v) => Arg::Var(rv(*v, m)),
-        Arg::Erased => Arg::Erased,
-    };
-    let mut lv = vmap.clone();
-    let mut lj = jmap.clone();
-    let mut instrs = Vec::with_capacity(b.instrs.len());
-    for i in &b.instrs {
-        match i {
-            Instr::Jdecl(j, ps, jb) => {
-                *next_jp += 1;
-                let nj = *next_jp;
-                lj.insert(*j, nj);
-                let mut jv = lv.clone();
-                let mut nps = Vec::with_capacity(ps.len());
-                for p in ps {
-                    *next_var += 1;
-                    let np = *next_var;
-                    jv.insert(p.x, np);
-                    nps.push(Param {
-                        x: np,
-                        borrow: p.borrow,
-                        ty: p.ty.clone(),
-                    });
-                }
-                let njb = alpha_rename_jp_body(jb, &jv, &lj, next_var, next_jp);
-                instrs.push(Instr::Jdecl(nj, nps, njb));
-            }
-            Instr::Vdecl(x, ty, e) => {
-                let ne = match e {
-                    Expr::Ctor(ci, args) => {
-                        Expr::Ctor(ci.clone(), args.iter().map(|a| ra(a, &lv)).collect())
-                    }
-                    Expr::Reset(n, v) => Expr::Reset(*n, rv(*v, &lv)),
-                    Expr::Reuse(v, ci, u, args) => Expr::Reuse(
-                        rv(*v, &lv),
-                        ci.clone(),
-                        *u,
-                        args.iter().map(|a| ra(a, &lv)).collect(),
-                    ),
-                    Expr::Proj(k, v) => Expr::Proj(*k, rv(*v, &lv)),
-                    Expr::UProj(k, v) => Expr::UProj(*k, rv(*v, &lv)),
-                    Expr::SProj(n, o, v) => Expr::SProj(*n, *o, rv(*v, &lv)),
-                    Expr::Fap(f, args) => {
-                        Expr::Fap(f.clone(), args.iter().map(|a| ra(a, &lv)).collect())
-                    }
-                    Expr::Pap(f, args) => {
-                        Expr::Pap(f.clone(), args.iter().map(|a| ra(a, &lv)).collect())
-                    }
-                    Expr::Ap(f, args) => {
-                        Expr::Ap(rv(*f, &lv), args.iter().map(|a| ra(a, &lv)).collect())
-                    }
-                    Expr::Box(t, v) => Expr::Box(t.clone(), rv(*v, &lv)),
-                    Expr::Unbox(v) => Expr::Unbox(rv(*v, &lv)),
-                    Expr::Lit(l, o) => Expr::Lit(l.clone(), *o),
-                    Expr::IsShared(v) => Expr::IsShared(rv(*v, &lv)),
-                };
-                *next_var += 1;
-                let nx = *next_var;
-                lv.insert(*x, nx);
-                instrs.push(Instr::Vdecl(nx, ty.clone(), ne));
-            }
-            Instr::Set(v, k, a) => instrs.push(Instr::Set(rv(*v, &lv), *k, ra(a, &lv))),
-            Instr::SetTag(v, c) => instrs.push(Instr::SetTag(rv(*v, &lv), *c)),
-            Instr::USet(v, k, w) => instrs.push(Instr::USet(rv(*v, &lv), *k, rv(*w, &lv))),
-            Instr::SSet(v, n, o, w, t) => {
-                instrs.push(Instr::SSet(rv(*v, &lv), *n, *o, rv(*w, &lv), t.clone()))
-            }
-            Instr::Inc {
-                x,
-                n,
-                check,
-                persistent,
-            } => instrs.push(Instr::Inc {
-                x: rv(*x, &lv),
-                n: *n,
-                check: *check,
-                persistent: *persistent,
-            }),
-            Instr::Dec {
-                x,
-                n,
-                check,
-                persistent,
-            } => instrs.push(Instr::Dec {
-                x: rv(*x, &lv),
-                n: *n,
-                check: *check,
-                persistent: *persistent,
-            }),
-            Instr::Del(v) => instrs.push(Instr::Del(rv(*v, &lv))),
-        }
-    }
-    let term = match &b.term {
-        Terminal::Ret(a) => Terminal::Ret(ra(a, &lv)),
-        Terminal::Jmp(j, args) => Terminal::Jmp(
-            lj.get(j).copied().unwrap_or(*j),
-            args.iter().map(|a| ra(a, &lv)).collect(),
-        ),
-        Terminal::Unreachable => Terminal::Unreachable,
-        Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
-            tid: tid.clone(),
-            x: rv(*x, &lv),
-            x_ty: x_ty.clone(),
-            alts: alts
-                .iter()
-                .map(|a| match a {
-                    Alt::Ctor(ci, ab) => Alt::Ctor(
-                        ci.clone(),
-                        alpha_rename_jp_body(ab, &lv, &lj, next_var, next_jp),
-                    ),
-                    Alt::Default(ab) => {
-                        Alt::Default(alpha_rename_jp_body(ab, &lv, &lj, next_var, next_jp))
-                    }
-                })
-                .collect(),
-        },
-    };
-    FnBody { instrs, term }
-}
-
 fn split_const_bool_jps_rec(
     mut b: FnBody,
     consts: &FxMap<VarId, u8>,
@@ -576,13 +447,7 @@ fn split_const_bool_jps_rec(
                                     ty: p.ty.clone(),
                                 });
                             }
-                            let jb1 = alpha_rename_jp_body(
-                                &jb1_raw,
-                                &vmap,
-                                &FxMap::default(),
-                                next_var,
-                                next_jp,
-                            );
+                            let jb1 = alpha_rename_body(&jb1_raw, vmap, next_var, next_jp);
                             b.instrs.insert(idx, Instr::Jdecl(jp1, ps1, jb1));
                             b.instrs.insert(idx, Instr::Jdecl(jp0, ps0, jb0));
                             continue;
@@ -984,66 +849,6 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv) -> (FnBody, bool) {
 
 // ----- Round B: Single-use join-point threading & dead join-point pruning
 
-fn body_mentions_var(b: &FnBody, target: VarId) -> bool {
-    let am = |a: &Arg| matches!(a, Arg::Var(v) if *v == target);
-    for i in &b.instrs {
-        match i {
-            Instr::Jdecl(_, ps, jb) => {
-                if !ps.iter().any(|p| p.x == target) && body_mentions_var(jb, target) {
-                    return true;
-                }
-            }
-            Instr::Vdecl(_, _, e) => {
-                let hit = match e {
-                    Expr::Ctor(_, args) | Expr::Fap(_, args) | Expr::Pap(_, args) => {
-                        args.iter().any(am)
-                    }
-                    Expr::Reuse(v, _, _, args) | Expr::Ap(v, args) => {
-                        *v == target || args.iter().any(am)
-                    }
-                    Expr::Reset(_, v)
-                    | Expr::Proj(_, v)
-                    | Expr::UProj(_, v)
-                    | Expr::SProj(_, _, v)
-                    | Expr::Box(_, v)
-                    | Expr::Unbox(v)
-                    | Expr::IsShared(v) => *v == target,
-                    Expr::Lit(..) => false,
-                };
-                if hit {
-                    return true;
-                }
-            }
-            Instr::Set(v, _, a) => {
-                if *v == target || am(a) {
-                    return true;
-                }
-            }
-            Instr::SetTag(v, _)
-            | Instr::Del(v)
-            | Instr::Inc { x: v, .. }
-            | Instr::Dec { x: v, .. } => {
-                if *v == target {
-                    return true;
-                }
-            }
-            Instr::USet(v, _, w) | Instr::SSet(v, _, _, w, _) => {
-                if *v == target || *w == target {
-                    return true;
-                }
-            }
-        }
-    }
-    match &b.term {
-        Terminal::Ret(a) => am(a),
-        Terminal::Jmp(_, args) => args.iter().any(am),
-        Terminal::Unreachable => false,
-        Terminal::Case { x, alts, .. } => {
-            *x == target || alts.iter().any(|a| body_mentions_var(a.body(), target))
-        }
-    }
-}
-
 fn count_jp_jumps(b: &FnBody, out: &mut FxMap<JoinPointId, usize>) {
     for i in &b.instrs {
         if let Instr::Jdecl(_, _, jb) = i {
@@ -1153,20 +958,16 @@ fn thread_jps_go(
                 moved.remove(&j)
             };
             match entry {
-                Some((ps, jb, dup))
-                    if ps.iter().zip(&args).all(|(p, a)| {
-                        !matches!(a, Arg::Erased) || !body_mentions_var(&jb, p.x)
-                    }) =>
-                {
+                Some((ps, jb, dup)) => {
                     *changed = true;
-                    let jb_use = if dup {
-                        alpha_rename_body(&jb, next_var, next_jp)
+                    let vars = bind_args(&ps, &args, next_var, &mut instrs);
+                    let jb = if dup {
+                        alpha_rename_body(&jb, vars, next_var, next_jp)
                     } else {
-                        jb
+                        subst_vars(&jb, &vars)
                     };
-                    let map: FxMap<VarId, Arg> = ps.iter().map(|p| p.x).zip(args).collect();
                     let jb2 = thread_jps_go(
-                        subst_vars(&jb_use, &map),
+                        jb,
                         counts,
                         dup_small_ctor_jps,
                         moved,
@@ -1177,20 +978,7 @@ fn thread_jps_go(
                     instrs.extend(jb2.instrs);
                     jb2.term
                 }
-                Some((ps, jb, false)) => {
-                    let jb = thread_jps_go(
-                        jb,
-                        counts,
-                        dup_small_ctor_jps,
-                        moved,
-                        next_var,
-                        next_jp,
-                        changed,
-                    );
-                    instrs.push(Instr::Jdecl(j, ps, jb));
-                    Terminal::Jmp(j, args)
-                }
-                _ => Terminal::Jmp(j, args),
+                None => Terminal::Jmp(j, args),
             }
         }
         Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
@@ -1687,7 +1475,7 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
 
 fn clean_rc_body(b: FnBody, ctx: &mut CleanCtx) -> FnBody {
     let mut out: Vec<Instr> = Vec::with_capacity(b.instrs.len());
-    let mut unbox_subst: FxMap<VarId, Arg> = FxMap::default();
+    let mut unbox_subst: FxMap<VarId, VarId> = FxMap::default();
 
     let mut it = b.instrs.into_iter();
     while let Some(instr) = it.next() {
@@ -1798,7 +1586,7 @@ fn clean_rc_body(b: FnBody, ctx: &mut CleanCtx) -> FnBody {
                             && *bt == ty
                         {
                             // Direct scalar forwarding: skip the `Unbox` load!
-                            unbox_subst.insert(x, Arg::Var(*src));
+                            unbox_subst.insert(x, *src);
                             continue;
                         }
                     }
@@ -2224,7 +2012,7 @@ fn emit_scalar_box_reuse_split(
     // in both arms without allocating a wrapper `Jdecl`!
     if tail.instrs.is_empty() && matches!(tail.term, Terminal::Jmp(..) | Terminal::Ret(..)) {
         let mut m0 = FxMap::default();
-        m0.insert(new_box, Arg::Var(old_box));
+        m0.insert(new_box, old_box);
         let t0 = subst_vars(&tail, &m0).term;
         let t1 = tail.term;
         out.push(Instr::Vdecl(sh_var, IrType::UInt8, Expr::IsShared(old_box)));
@@ -2267,7 +2055,7 @@ fn emit_scalar_box_reuse_split(
     *next_var += 1;
     let jp_param = *next_var;
     let mut m = FxMap::default();
-    m.insert(new_box, Arg::Var(jp_param));
+    m.insert(new_box, jp_param);
     let jp_body = subst_vars(&tail, &m);
     out.push(Instr::Jdecl(
         jp_id,
@@ -2962,5 +2750,73 @@ mod tests {
             !format!("{opt_nu:?}").contains("SSet("),
             "un-unboxed object parameter MUST NOT assume heap UInt64 box: {opt_nu:?}"
         );
+    }
+    /// spec 046 FR8: a small join point is copied to each of its jumps, one of which gives it an erased
+    /// value: a variable holding `box(0)` there, since the body counts it. (That jump was kept, and the
+    /// join point it jumped to was not.)
+    #[test]
+    fn a_join_point_copied_to_its_jumps_takes_an_erased_argument() {
+        let param = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::TObject,
+        };
+        let ctor = |cidx, size| CtorInfo {
+            name: Name::from_dotted("T.mk"),
+            cidx,
+            size,
+            usize: 0,
+            ssize: 0,
+        };
+        let jump = |a| FnBody {
+            instrs: Vec::new(),
+            term: Terminal::Jmp(1, vec![a]),
+        };
+        let body = FnBody {
+            instrs: vec![Instr::Jdecl(
+                1,
+                vec![param(2)],
+                FnBody {
+                    instrs: vec![
+                        Instr::Inc {
+                            x: 2,
+                            n: 1,
+                            check: true,
+                            persistent: false,
+                        },
+                        Instr::Vdecl(
+                            3,
+                            IrType::Object,
+                            Expr::Ctor(ctor(1, 2), vec![Arg::Var(2), Arg::Var(2)]),
+                        ),
+                    ],
+                    term: Terminal::Ret(Arg::Var(3)),
+                },
+            )],
+            term: Terminal::Case {
+                tid: Name::from_dotted("T"),
+                x: 1,
+                x_ty: IrType::TObject,
+                alts: vec![
+                    Alt::Ctor(ctor(0, 0), jump(Arg::Erased)),
+                    Alt::Ctor(ctor(1, 2), jump(Arg::Var(1))),
+                ],
+            },
+        };
+        let (out, changed) = thread_and_prune_jps(body, true, &mut 3, &mut 1);
+        assert!(changed);
+        assert_eq!(crate::opt::verify_vars_defined(&[param(1)], &out), Ok(()));
+        let Terminal::Case { alts, .. } = &out.term else {
+            panic!("{out:?}");
+        };
+        let [erased, given] = [alts[0].body(), alts[1].body()];
+        assert!(matches!(
+            erased.instrs[..],
+            [Instr::Vdecl(v, _, Expr::Lit(..)), Instr::Inc { x, .. }, Instr::Vdecl(..)] if v == x
+        ));
+        assert!(matches!(
+            given.instrs[..],
+            [Instr::Inc { x: 1, .. }, Instr::Vdecl(..)]
+        ));
     }
 }

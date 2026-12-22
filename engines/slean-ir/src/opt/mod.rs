@@ -15,7 +15,8 @@ use crate::interp::Env;
 use crate::jit::JitEnv;
 use crate::name::Name;
 use crate::types::{
-    Alt, Arg, Decl, Expr, FnBody, Instr, JoinPointId, Param, Signature, Terminal, VarId,
+    Alt, Arg, Decl, Expr, FnBody, Instr, JoinPointId, LitObj, LitVal, Nat, Param, Signature,
+    Terminal, VarId,
 };
 
 /// A `JitEnv` with the declarations the passes over a module made or rewrote (such as the copies
@@ -147,27 +148,40 @@ pub(crate) fn recompute_max_ids(params: &[Param], b: &FnBody) -> (VarId, JoinPoi
     (mv, mj)
 }
 
+/// The variable each of `params` is when they are given `args`. An erased argument is `box(0)` in a
+/// variable of its own, added to `out`, as Lean's C passes it: the parameter may be used where an
+/// instruction takes a variable (`inc`, `dec`, a projection), which an [`Arg::Erased`] is not.
+pub(crate) fn bind_args(
+    params: &[Param],
+    args: &[Arg],
+    next_var: &mut VarId,
+    out: &mut Vec<Instr>,
+) -> FxMap<VarId, VarId> {
+    let bound = params.iter().zip(args).map(|(p, a)| match a {
+        Arg::Var(v) => (p.x, *v),
+        Arg::Erased => {
+            *next_var += 1;
+            out.push(Instr::Vdecl(*next_var, p.ty.clone(), BOXED_ZERO));
+            (p.x, *next_var)
+        }
+    });
+    bound.collect()
+}
+
+/// What an erased value is in compiled code: `box(0)`.
+pub(crate) const BOXED_ZERO: Expr = Expr::Lit(LitVal::Num(Nat::Small(0)), LitObj(0));
+
 /// Substitutes variable occurrences in `b` according to `map` (binders unchanged).
-pub(crate) fn subst_vars(b: &FnBody, map: &FxMap<VarId, Arg>) -> FnBody {
+pub(crate) fn subst_vars(b: &FnBody, map: &FxMap<VarId, VarId>) -> FnBody {
     if map.is_empty() {
         return b.clone();
     }
     let mut cur_map = map.clone();
     let mut instrs = Vec::with_capacity(b.instrs.len());
     for i in &b.instrs {
-        let get_arg = |m: &FxMap<VarId, Arg>, a: &Arg| -> Arg {
-            match a {
-                Arg::Var(x) => m.get(x).copied().unwrap_or(Arg::Var(*x)),
-                Arg::Erased => Arg::Erased,
-            }
-        };
-        let get_var = |m: &FxMap<VarId, Arg>, x: VarId| -> VarId {
-            match m.get(&x) {
-                Some(Arg::Var(y)) => *y,
-                _ => x,
-            }
-        };
-        let get_args = |m: &FxMap<VarId, Arg>, args: &[Arg]| -> Vec<Arg> {
+        let get_var = |m: &FxMap<VarId, VarId>, x: VarId| rename_v(x, m);
+        let get_arg = |m: &FxMap<VarId, VarId>, a: &Arg| rename_arg(a, m);
+        let get_args = |m: &FxMap<VarId, VarId>, args: &[Arg]| -> Vec<Arg> {
             args.iter().map(|a| get_arg(m, a)).collect()
         };
         let ni = match i {
@@ -236,18 +250,8 @@ pub(crate) fn subst_vars(b: &FnBody, map: &FxMap<VarId, Arg>) -> FnBody {
         };
         instrs.push(ni);
     }
-    let get_arg_t = |a: &Arg| -> Arg {
-        match a {
-            Arg::Var(x) => cur_map.get(x).copied().unwrap_or(Arg::Var(*x)),
-            Arg::Erased => Arg::Erased,
-        }
-    };
-    let get_var_t = |x: VarId| -> VarId {
-        match cur_map.get(&x) {
-            Some(Arg::Var(y)) => *y,
-            _ => x,
-        }
-    };
+    let get_arg_t = |a: &Arg| rename_arg(a, &cur_map);
+    let get_var_t = |x: VarId| rename_v(x, &cur_map);
     let get_args_t = |args: &[Arg]| -> Vec<Arg> { args.iter().map(get_arg_t).collect() };
     let term = match &b.term {
         Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
@@ -269,12 +273,18 @@ pub(crate) fn subst_vars(b: &FnBody, map: &FxMap<VarId, Arg>) -> FnBody {
     FnBody { instrs, term }
 }
 
-/// Alpha-renames every `VarId` and `JoinPointId` locally bound inside `b` to fresh ids starting
-/// at `*next_var` / `*next_jp`. Free variables (outer bindings / parameters) are left untouched.
-pub fn alpha_rename_body(b: &FnBody, next_var: &mut u32, next_jp: &mut u32) -> FnBody {
-    let mut vmap: FxMap<VarId, VarId> = FxMap::default();
-    let mut jmap: FxMap<JoinPointId, JoinPointId> = FxMap::default();
-    alpha_rename_go(b, &mut vmap, &mut jmap, next_var, next_jp)
+/// A copy of `b` for another place: every variable and join point it binds under a fresh number (after
+/// `*next_var` and `*next_jp`), its free variables as `vars` says (its parameters, given their
+/// arguments), any other as it is. In one pass: a variable is looked up by the number it has in `b`,
+/// never by one it was just given, so that a fresh number that is also a parameter's is not taken for
+/// it (spec 046 FR8).
+pub(crate) fn alpha_rename_body(
+    b: &FnBody,
+    mut vars: FxMap<VarId, VarId>,
+    next_var: &mut u32,
+    next_jp: &mut u32,
+) -> FnBody {
+    alpha_rename_go(b, &mut vars, &mut FxMap::default(), next_var, next_jp)
 }
 
 fn rename_v(v: VarId, vmap: &FxMap<VarId, VarId>) -> VarId {
