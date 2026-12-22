@@ -356,20 +356,6 @@ fn write_module_parts(
     fname: FilePath,
     write_ir: bool,
 ) -> Result<Obj, IoError> {
-    // spec 043 FR13: what writing the module reads of its own state (every extension's exported
-    // entries) is no read of its imports.
-    if slean_record::import_reads::on() {
-        slean_record::unrecorded(|| write_module_parts_unrecorded(env, fname, write_ir))
-    } else {
-        write_module_parts_unrecorded(env, fname, write_ir)
-    }
-}
-
-fn write_module_parts_unrecorded(
-    env: LeanEnvironment,
-    fname: FilePath,
-    write_ir: bool,
-) -> Result<Obj, IoError> {
     let header = crate::env::environment::header_ref(&env);
     let main = header.main_module().clone();
     if header.is_module() {
@@ -381,9 +367,6 @@ fn write_module_parts_unrecorded(
             OLeanLevel::Private,
         ] {
             let data = mk_module_data(env.clone(), level, &ext_entries)?;
-            if level == OLeanLevel::Private {
-                crate::reuse::cross::note_exports(&data);
-            }
             parts = parts.push(Prod::new(adjust_file_name(fname.clone(), level), data));
         }
         save_module_data_parts_own(&main, &parts)?;
@@ -408,7 +391,6 @@ fn write_module_parts_unrecorded(
         Ok(Obj::boxed(0))
     } else {
         let data = mk_module_data(env, OLeanLevel::Private, &LOption::none())?;
-        crate::reuse::cross::note_exports(&data);
         save_module_data_own(&fname, &main, &data)
     }
 }
