@@ -282,7 +282,7 @@ pub fn check_params_and_result_type(
                             let msg = cat(
                                 cat(
                                     text("The specified resulting type"),
-                                    crate::data::vocab::message_inline::inline_expr(ty, nat(30)),
+                                    crate::data::vocab::message_inline::inline_expr(ty),
                                 ),
                                 text("is not a type"),
                             );

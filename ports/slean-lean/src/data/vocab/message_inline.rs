@@ -114,9 +114,22 @@ pub mod lambdas {
     }
 }
 
+/// `inlineExpr e maxInlineLength`'s default length, which Lean's own code never changes.
+const MAX_INLINE_LENGTH: usize = 30;
+
+/// `inlineExpr e`.
+pub fn inline_expr(e: Expr) -> MessageData {
+    inline_expr_within(e, Nat::small(MAX_INLINE_LENGTH))
+}
+
+/// `inlineExprTrailing e`.
+pub fn inline_expr_trailing(e: Expr) -> MessageData {
+    inline_expr_trailing_within(e, Nat::small(MAX_INLINE_LENGTH))
+}
+
 /// `inlineExpr e maxInlineLength`.
 #[lean_obj::lean_export("Lean.inlineExpr")]
-pub fn inline_expr(e: Expr, max: Nat) -> MessageData {
+pub fn inline_expr_within(e: Expr, max: Nat) -> MessageData {
     message_lazy(
         inline_lam_0_pap(e.clone().into_obj(), max.into_obj()).into_obj(),
         of_expr_lam_0_pap(e.clone().into_obj()).into_obj(),
@@ -126,7 +139,7 @@ pub fn inline_expr(e: Expr, max: Nat) -> MessageData {
 
 /// `inlineExprTrailing e maxInlineLength`.
 #[lean_obj::lean_export("Lean.inlineExprTrailing")]
-pub fn inline_expr_trailing(e: Expr, max: Nat) -> MessageData {
+pub fn inline_expr_trailing_within(e: Expr, max: Nat) -> MessageData {
     message_lazy(
         trailing_lam_0_pap(e.clone().into_obj(), max.into_obj()).into_obj(),
         of_expr_lam_0_pap(e.clone().into_obj()).into_obj(),

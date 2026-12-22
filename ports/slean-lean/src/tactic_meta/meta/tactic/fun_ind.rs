@@ -1161,7 +1161,7 @@ pub fn rw_let_with(m: &mut MetaM<'_>, h: &Expr, e: &Expr) -> MetaResult<SimpResu
         let v = crate::data::vocab::expr::let_value_bang(e);
         m!(
             "rwLetWith failed:",
-            crate::data::vocab::message_inline::inline_expr(e.clone(), Nat::small(30)),
+            crate::data::vocab::message_inline::inline_expr(e.clone()),
             "not a let expression or `",
             h,
             "` is not definitionally equal to `",
@@ -3590,10 +3590,7 @@ fn derive_cases_do_realize(
                         "Type of `",
                         &unfold_eqn_name,
                         "` not an equality:",
-                        crate::data::vocab::message_inline::inline_expr_trailing(
-                            body.clone(),
-                            Nat::small(30)
-                        )
+                        crate::data::vocab::message_inline::inline_expr_trailing(body.clone())
                     ),
                 );
             };
