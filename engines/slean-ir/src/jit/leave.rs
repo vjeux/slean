@@ -91,6 +91,7 @@ unsafe fn way_out(mut frame: usize) -> Option<(&'static Door, usize)> {
         // SAFETY: the frame of code compiled here (the caller's, then one that `code` knows), which keeps a frame pointer:
         // at it is its caller's, and then where it returns to.
         let [caller, returns] = unsafe { *(frame as *const [usize; 2]) };
+        let returns = unsigned(returns);
         let mut doors = DOORS.iter().filter_map(|d| d.get()?.as_ref());
         if let Some(door) = doors.find(|d| d.returns == returns) {
             return Some((door, caller));
@@ -101,6 +102,28 @@ unsafe fn way_out(mut frame: usize) -> Option<(&'static Door, usize)> {
         }
         frame = caller;
     }
+}
+
+/// `address`, where a function returns to, without the signature that code on Apple's processors puts into it.
+fn unsigned(address: usize) -> usize {
+    #[cfg(target_arch = "aarch64")]
+    {
+        let plain: usize;
+        // SAFETY: `xpaclri`, which takes the signature out of x30, or does nothing on a processor that has none.
+        unsafe {
+            core::arch::asm!(
+                "mov x30, {address}",
+                "hint #7",
+                "mov {address}, x30",
+                address = inout(reg) address => plain,
+                out("x30") _,
+                options(nomem, nostack, preserves_flags)
+            );
+        }
+        plain
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    address
 }
 
 /// Goes on at `to` with the stack and frame pointers `stack` and `frame`, and `error` as the first word of a
