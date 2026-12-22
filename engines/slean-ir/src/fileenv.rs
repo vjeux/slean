@@ -459,7 +459,7 @@ impl Module {
         let r = self.with_constant(f, |ci| {
             let mut dec = Decoder::new();
             crate::facts::constant_type(ci).and_then(|ty| {
-                crate::facts::decl_facts(&mut crate::facts::Objs::new(&mut dec), ty, arity)
+                crate::facts::decl_facts(&mut crate::facts::Objs::new(&mut dec), f, ty, arity)
             })
         })?;
         Ok(r.flatten())

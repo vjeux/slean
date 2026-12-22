@@ -16,7 +16,7 @@
 
 use crate::code::FxMap;
 use crate::decode::{Decoder, Result, View};
-use crate::name::Name;
+use crate::name::{Comp, Name};
 use crate::types::{
     Arg, Expr, FnBody, Instr, IrType, JoinPointId, LitVal, Nat, Param, Terminal, VarId,
 };
@@ -476,10 +476,30 @@ fn predicate<X: Exprs>(x: &mut X, body: X::E) -> Result<Option<Range>> {
     })
 }
 
-/// The facts of the IR declaration of `arity` parameters whose constant has kernel type `ty`
-/// (`ConstantVal.type`), read from `x`: `None` when the type has fewer than `arity` leading
-/// binders (the IR's parameters then do not match them one by one) or says nothing.
-pub fn decl_facts<X: Exprs>(x: &mut X, ty: X::E, arity: usize) -> Result<Option<DeclFacts>> {
+/// spec 047 FR1: whether `f` is a name the compiler makes for a helper: a component of it other than a
+/// leading `_private` starts with `_` (`_closed_0`, `_lam_0`, `_redArg`, `_boxed`,
+/// `List.foldl._at_.f.spec_0`). The kernel never has a helper: a constant of its name is one the user
+/// declared, which nothing forbids, and its type says nothing of the helper.
+fn is_a_helpers(f: &Name) -> bool {
+    f.comps().iter().enumerate().any(|(i, c)| match c {
+        Comp::Str(s) => s.starts_with('_') && !(i == 0 && &**s == "_private"),
+        Comp::Num(_) => false,
+    })
+}
+
+/// The facts of the IR declaration `f` of `arity` parameters, whose name a constant of kernel type
+/// `ty` (`ConstantVal.type`) has, read from `x`: `None` when the declaration is a helper of the
+/// compiler's ([`is_a_helpers`]), or the type has fewer than `arity` leading binders (the IR's
+/// parameters then do not match them one by one) or says nothing.
+pub fn decl_facts<X: Exprs>(
+    x: &mut X,
+    f: &Name,
+    ty: X::E,
+    arity: usize,
+) -> Result<Option<DeclFacts>> {
+    if is_a_helpers(f) {
+        return Ok(None);
+    }
     let mut params = Vec::with_capacity(arity);
     let mut lens = Vec::with_capacity(arity + 1);
     let mut insts = Vec::with_capacity(arity);
@@ -1425,7 +1445,33 @@ mod kernel_type_tests {
 
     fn facts(ty: &Fake, arity: usize) -> Option<DeclFacts> {
         let mut dec = Decoder::new();
-        decl_facts(&mut Objs::new(&mut dec), FakeRef(ty), arity).unwrap()
+        let f = Name::from_dotted("Facts.f");
+        decl_facts(&mut Objs::new(&mut dec), &f, FakeRef(ty), arity).unwrap()
+    }
+
+    /// spec 047 FR1: a constant that has a helper's name gives the helper no facts, wherever in the
+    /// name the compiler's part is; `_private` in front is no helper's.
+    #[test]
+    fn a_helpers_name_gives_no_facts() {
+        let ty = app(cnst("Fin"), vec![num(4)]);
+        let known = |f: &str| {
+            let mut dec = Decoder::new();
+            let f = Name::from_dotted(f);
+            let facts = decl_facts(&mut Objs::new(&mut dec), &f, FakeRef(&ty), 0);
+            facts.unwrap().is_some()
+        };
+        for f in ["f", "_private.M.0.f", "f_1", "f.spec_0"] {
+            assert!(known(f), "{f}");
+        }
+        for f in [
+            "f._closed_2",
+            "f._lam_0._boxed",
+            "List.foldl._at_.f.spec_0",
+            "_private.M.0.f._redArg",
+            "_eval",
+        ] {
+            assert!(!known(f), "{f}");
+        }
     }
 
     /// spec 047 FR1: `Fin n` bounds a value by a literal or by another parameter, `BitVec w` by

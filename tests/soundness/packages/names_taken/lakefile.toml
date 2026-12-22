@@ -8,7 +8,7 @@ defaultTargets = ["Counts", "Takes", "Runs"]
 
 [[lean_lib]]
 name = "Counts"
-roots = ["Word", "Counts"]
+roots = ["Word", "Counts", "Adds"]
 
 [[lean_lib]]
 name = "Takes"
@@ -19,4 +19,4 @@ roots = ["RunsAlone", "RunsTaken"]
 
 [[lean_lib]]
 name = "Checks"
-roots = ["CheckAlone", "CheckTaken", "CheckTakenLater"]
+roots = ["CheckAlone", "CheckTaken", "CheckTakenLater", "CheckTypes"]

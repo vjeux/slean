@@ -183,6 +183,8 @@ struct Imports {
     worlds: Vec<World>,
     /// spec 015 FR74: whether each is Lean's own library's ([`LeanEnv::library_modules`]).
     library: Vec<bool>,
+    /// spec 015 FR73: whether one has a name that is another's ([`slean_ir::code::Taken`]).
+    taken: bool,
 }
 
 impl Default for FoundByImports {
@@ -805,6 +807,7 @@ impl<O: Objects> LeanEnv<O> {
                 Arc::new(Imports {
                     worlds: slean_ir::code::worlds(&modules),
                     library: self.library_modules(&modules),
+                    taken: modules.iter().any(|m| !m.taken.is_empty()),
                 })
             })
         })
@@ -1241,6 +1244,24 @@ impl<O: Objects> LeanEnv<O> {
         )
     }
 
+    /// spec 047 FR1: whether the constant of the name `f` is of the module that the declaration `f`
+    /// is found in: a declaration without a constant (`match_1.splitter`, which the kernel gets where
+    /// it is first needed) can have the name of one that another module declares.
+    fn constant_is_the_declarations(&self, f: &Name) -> bool {
+        use lean_types::lean::environment::{EnvironmentHeaderApi as _, ModuleDataApi as _};
+        let Some((_, m)) = self.imported_module(f) else {
+            return true;
+        };
+        // (where two modules have one name, one of them took it from the other)
+        if !self.imports().taken {
+            return true;
+        }
+        let n = name_obj(intern(f));
+        let header = slean_lean::env::environment::header(self.env());
+        let data = header.module_data().get(m.idx as usize);
+        data.is_some_and(|d| d.const_names().iter().any(|c| c == &n))
+    }
+
     /// `env.checked.get.find? n`, which records no read: what a program computes does not depend on
     /// what its compiler reads of a constant's type.
     fn checked_constant(&self, n: &LName) -> Option<&lean_types::lean::declaration::ConstantInfo> {
@@ -1329,10 +1350,13 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
         // spec 047 FR1: from the type of `f`'s constant ([`LeanEnv::kernel_constant`]).
         use slean_ir::types::Callable as _;
         let arity = slean_ir::jit::JitEnv::signature(self, f)?.params().len();
+        if !self.constant_is_the_declarations(f) {
+            return None;
+        }
         let ci = self.kernel_constant(f)?;
         let ty = slean_ir::facts::constant_type(LiveObj(raw(&ci))).ok()?;
         let mut dec = Decoder::new();
-        slean_ir::facts::decl_facts(&mut slean_ir::facts::Objs::new(&mut dec), ty, arity)
+        slean_ir::facts::decl_facts(&mut slean_ir::facts::Objs::new(&mut dec), f, ty, arity)
             .ok()
             .flatten()
             .map(Arc::new)

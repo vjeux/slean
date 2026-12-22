@@ -128,7 +128,7 @@ impl PackSrc {
         arity: usize,
     ) -> std::result::Result<Option<crate::facts::DeclFacts>, String> {
         let r = self.with_constant(f, |tt, c| {
-            crate::facts::decl_facts(&mut PackExprs(tt), c.ty, arity)
+            crate::facts::decl_facts(&mut PackExprs(tt), f, c.ty, arity)
         })?;
         Ok(r.flatten())
     }
