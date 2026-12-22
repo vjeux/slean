@@ -107,7 +107,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         } else if !self.memo(v).whnf_core.is_value() {
             self.memo_mut(v).whnf_core = CHEAP;
             self.cheap_core.insert(v.0, (r, self.turn));
-            self.log(super::region::Undo::CheapCore(v.0));
         }
         Ok(r)
     }
@@ -236,37 +235,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         stat!(self.whnf_misses);
         self.guard()?;
-        // What a rollback forgot, asked for again: how much computing it again costs (spec 014 FR30).
-        // (Only where regions open: below, nothing is rolled back to forget.)
-        if self.vals.len() >= self.region_from && self.whnf_forgotten(&n) {
-            return self.whnf_again(v);
-        }
-        self.whnf_regions(v)
-    }
-
-    /// [`Vk::whnf_regions`] of a value a rollback forgot, measuring the steps it takes again.
-    #[cold]
-    #[inline(never)]
-    fn whnf_again(&mut self, v: V) -> R<V> {
-        let s0 = self.step_count();
-        let r = self.whnf_regions(v);
-        self.recomputed(s0);
-        r
-    }
-
-    /// A miss of [`Vk::whnf`], in a region once the session holds [`Vk::region_from`] values and
-    /// `v` is closed: its values go when it ends (spec 014 FR30).
-    #[inline(always)]
-    fn whnf_regions(&mut self, v: V) -> R<V> {
-        match self.region_open(v) {
-            None => self.whnf_miss(v),
-            Some(m) => {
-                let r = self.whnf_miss(v);
-                let r = self.region_close(m, r)?;
-                self.memo_mut(v).whnf = r;
-                Ok(r)
-            }
-        }
+        self.whnf_miss(v)
     }
 
     /// A miss of [`Vk::whnf`].
@@ -411,7 +380,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let sub = self.mk_sub(c, &d.cval().level_params, ls)?;
                 let f = self.eval(value, EnvId::EMPTY, sub)?;
                 self.delta.insert((c, ls), f);
-                self.log(super::region::Undo::Delta(c, ls));
                 f
             }
         };
@@ -574,7 +542,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let sub = self.mk_sub(r.cval.name, &r.cval.level_params, ls)?;
                 let f = self.eval(rule.rhs, EnvId::EMPTY, sub)?;
                 self.rules.insert((r.cval.name, ri as u32, ls), f);
-                self.log(super::region::Undo::Rule(r.cval.name, ri as u32, ls));
                 f
             }
         };

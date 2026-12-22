@@ -1424,7 +1424,7 @@ fn check_nbe_impl<
                                         .map_or_else(String::new, |n| store.name_to_string(n));
                                     slean_base::logln!(
                                         "nbe-heavy",
-                                        "nbe-heavy {name} (#{k}): its worker holds {} MiB: values {} MiB ({vals}), environments {} MiB, overlay {} MiB ({terms} terms), caches {} MiB ({}), block checker {} MiB, regions rolled back {} ({} values given back)",
+                                        "nbe-heavy {name} (#{k}): its worker holds {} MiB: values {} MiB ({vals}), environments {} MiB, overlay {} MiB ({terms} terms), caches {} MiB ({}), block checker {} MiB",
                                         (v + e + o + c + r) >> 20,
                                         v >> 20,
                                         e >> 20,
@@ -1432,8 +1432,6 @@ fn check_nbe_impl<
                                         c >> 20,
                                         w.vk.largest_caches(),
                                         r >> 20
-                                        , w.vk.region_rollbacks,
-                                        w.vk.region_freed
                                     );
                                     if slean_base::log("nbe-heavy-kinds").is_some() {
                                         slean_base::logln!(

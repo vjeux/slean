@@ -153,45 +153,6 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
         }
     }
 
-    /// Removes `k`'s entry, if any (spec 014 FR30: a region's entries go when it is rolled
-    /// back): the entries after it in its run move back over the hole, so that every entry
-    /// stays reachable from its home slot.
-    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
-    pub(crate) fn remove(&mut self, k: &K) {
-        let h = k.hash32();
-        let mut i = self.home(h);
-        loop {
-            let s = &self.slots[i];
-            if s.0 == 0 {
-                return;
-            }
-            if s.0 == h && s.1 == *k {
-                break;
-            }
-            i = (i + 1) & self.mask;
-        }
-        let mut j = i;
-        loop {
-            j = (j + 1) & self.mask;
-            let s = self.slots[j];
-            if s.0 == 0 {
-                break;
-            }
-            let home = self.home(s.0);
-            let movable = if i <= j {
-                home <= i || home > j
-            } else {
-                home <= i && home > j
-            };
-            if movable {
-                self.slots[i] = s;
-                i = j;
-            }
-        }
-        self.slots[i] = (0, K::default(), V::default());
-        self.len -= 1;
-    }
-
     /// Records that slot `i` was filled, or stops recording once that is more than an eighth of
     /// the slots (emptying then fills them all).
     #[inline(always)]
@@ -269,12 +230,6 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
         self.len
     }
 
-    /// Its entries (spec 014 FR30's check after a rollback).
-    #[cfg(debug_assertions)]
-    pub(crate) fn entries(&self) -> impl Iterator<Item = (&K, &V)> {
-        self.slots.iter().filter(|s| s.0 != 0).map(|s| (&s.1, &s.2))
-    }
-
     /// The heap bytes of its slots.
     pub(crate) fn bytes(&self) -> usize {
         self.slots.capacity() * std::mem::size_of::<(u32, K, V)>()
@@ -312,7 +267,7 @@ mod tests {
     }
 
     /// spec 014 FR60: emptying a map clears every slot its entries filled, whether it recorded
-    /// them (few entries, some removed) or not (more than an eighth of its slots, or grown), and
+    /// them (few entries) or not (more than an eighth of its slots, or grown), and
     /// a map emptied that way keeps its slots.
     #[test]
     fn emptying_a_memo_map_clears_the_slots_it_filled() {
@@ -322,8 +277,6 @@ mod tests {
         for i in 0..40u32 {
             m.insert((i, 1), i);
         }
-        m.remove(&(3, 1));
-        m.remove(&(17, 1));
         assert!(m.tracked && m.filled.len() == 40);
         m.reset(1 << 10);
         assert!(empty(&m) && m.len() == 0 && m.filled.is_empty());
@@ -347,29 +300,6 @@ mod tests {
         }
         assert_eq!(m.get(&(4, 4)), Some(&4));
         assert_eq!(m.get(&(4, 3)), None);
-    }
-
-    /// spec 014 FR30: entries removed from a memo map, in any order and across growths, are gone,
-    /// and every other entry still has its value.
-    #[test]
-    fn a_memo_map_keeps_what_is_left_after_removals() {
-        let mut m: MemoMap<(u32, u32), u32> = MemoMap::with_capacity(4);
-        for i in 0..3000u32 {
-            m.insert((i % 7, i), i);
-        }
-        let gone = |i: u32| i % 5 == 2 || (2000..2600).contains(&i);
-        for i in (0..3000u32).rev().filter(|&i| gone(i) && i % 2 == 0) {
-            m.remove(&(i % 7, i));
-        }
-        for i in (0..3000u32).filter(|&i| gone(i) && i % 2 == 1) {
-            m.remove(&(i % 7, i));
-        }
-        // Removing what is not there changes nothing.
-        m.remove(&(9, 9));
-        for i in 0..3000u32 {
-            assert_eq!(m.get(&(i % 7, i)).copied(), (!gone(i)).then_some(i), "{i}");
-        }
-        assert_eq!(m.len(), (0..3000u32).filter(|&i| !gone(i)).count());
     }
 
     /// spec 014 FR85: a map that must not forget grows past the bound of a cache's and keeps every entry.
