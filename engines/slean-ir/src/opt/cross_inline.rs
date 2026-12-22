@@ -1,6 +1,6 @@
 //! Whole-module & cross-module small-callee inlining and constant-argument monomorphic cloning.
 //!
-//! Runs BEFORE `opt::rc_opt` (and before `opt::flat_layout`) on executable AOT modules so that
+//! Runs BEFORE `opt::rc_opt` on executable AOT modules so that
 //! inlined callees, folded `ForInStep`/`Option` cases receive full RC
 //! elimination and branchless reuse optimization.
 
@@ -200,7 +200,7 @@ fn is_small_inlinable_callee(
         return None;
     }
     // Never inline `._boxed` wrappers, `_closed_*` globals, `main`, `Array.*` primitives
-    // (which Cranelift & `opt::flat_layout` lower directly), or self-recursive callees.
+    // (which Cranelift lowers directly), or self-recursive callees.
     if should_skip_caller(name)
         || name.last_str() == Some("main")
         || matches!(

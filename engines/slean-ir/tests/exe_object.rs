@@ -1109,3 +1109,140 @@ def main (args : List String) : IO Unit := do
     assert!(wrong.is_empty(), "{wrong:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The outcomes of the program whose modules are `Other` and, importing it, `Main`, as
+/// [`reference_and_ir_outcomes`] gives them; both modules are compiled from their IR.
+fn two_module_outcomes(
+    tag: &str,
+    other: &str,
+    main: &str,
+) -> [Option<(Option<i32>, String, String)>; 2] {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-two-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"twopkg\"\ndefaultTargets = [\"tmain\"]\n\n[[lean_lib]]\nname = \"Other\"\n\n[[lean_exe]]\nname = \"tmain\"\nroot = \"Main\"\n",
+    );
+    write("Other.lean", other);
+    write("Main.lean", main);
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let build = dir.join(".lake").join("build");
+    let search = vec![
+        build.join("lib").join("lean"),
+        sysroot.join("lib").join("lean"),
+    ];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let exe = dir.join("tmain");
+    let mut link = Command::new(sysroot.join("bin").join("leanc"));
+    link.arg("-o").arg(&exe).env("PATH", &path);
+    for m in ["Main", "Other"] {
+        let object = dir.join(format!("{m}.o"));
+        slean_ir::exe_object::module_object(
+            &slean_ir::name::Name::from_dotted(m),
+            &search,
+            &object,
+        )
+        .unwrap();
+        link.arg(&object);
+    }
+    run(&mut link);
+    let limit = std::time::Duration::from_secs(20);
+    let outcomes = [
+        outcome_within(&build.join("bin").join("tmain"), &[], limit),
+        outcome_within(&exe, &[], limit),
+    ];
+    let _ = std::fs::remove_dir_all(&dir);
+    outcomes
+}
+
+/// spec 015 FR69: an array of structures that another module made has Lean's layout, whatever
+/// default the module reading it names. (A pass that stored a structure's inner structure in place
+/// took the array's layout from that default, built here: both programs printed `false`.)
+#[test]
+fn an_array_of_nested_structures_from_another_module_has_leans_layout() {
+    let other = "structure V where\n  x : UInt64\n  y : UInt64\n\
+        structure H where\n  v : V\n  n : Nat\n\
+        def mkGo : Nat → Array H → Array H\n  | 0, a => a\n  | i+1, a => mkGo i (a.push ⟨⟨7, 8⟩, 10⟩)\n\
+        @[noinline] def mkHs (k : Nat) : Array H := mkGo k #[]\n";
+    let mut wrong = Vec::new();
+    for (tag, read, want) in [
+        ("fields", "(a[n]!).v.x == 7 && (a[n]!).v.y == 8", "true\n"),
+        ("count", "(a[n]!).v.x == 7 && (a[n]!).n == 10", "true\n"),
+    ] {
+        let main = format!(
+            "import Other\ninstance : Inhabited H := ⟨⟨⟨7, 8⟩, 10⟩⟩\n\
+             def all (k n : Nat) (acc : Bool) : Bool :=\n  match n with\n  | 0 => acc\n\
+             \x20 | n+1 => let a := mkHs k; all k n (acc && {read})\n\
+             def main (args : List String) : IO Unit := do\n\
+             \x20 let k := args.length + 3\n\x20 (← IO.getStdout).putStrLn (toString (all k k true))\n"
+        );
+        let [reference, got] = two_module_outcomes(tag, other, &main);
+        let want = Some((Some(0), want.to_owned(), String::new()));
+        assert_eq!(reference, want, "the reference: {tag}");
+        if got != want {
+            wrong.push((tag, got));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// spec 015 FR69: an array inside a value that another module made, a pair or a structure's first
+/// or third field, has Lean's layout when it goes to a function that also takes an array made
+/// here. (A pass that stored an array's structures in place took both for its own: the first three
+/// programs printed `false`.) An array the other module returns itself, or its closure does, too.
+#[test]
+fn an_array_inside_another_modules_value_has_leans_layout() {
+    let pick = |result: &str| branches(&|_| result.to_owned());
+    let other = format!(
+        "structure V where\n  x : UInt64\n  y : UInt64\n\
+         def mkGo : Nat → Array V → Array V\n  | 0, a => a\n  | i+1, a => mkGo i (a.push ⟨7, 8⟩)\n\
+         @[noinline] def mkVs (k : Nat) : Array V := mkGo k #[]\n\
+         structure First where\n  vs : Array V\n  n : Nat\n\
+         structure Third where\n  a : Nat\n  b : Nat\n  vs : Array V\n\
+         @[noinline] def mkPair (k : Nat) : Array V × Nat :=\n{}  (mkVs k, k)\n\
+         @[noinline] def mkFirst (k : Nat) : First :=\n{}  ⟨mkVs k, k⟩\n\
+         @[noinline] def mkThird (k : Nat) : Third :=\n{}  ⟨k, k, mkVs k⟩\n\
+         @[noinline] def mkFun (k : Nat) : Nat → Array V :=\n{}  mkVs\n",
+        pick("(mkVs (k + 1), 1)"),
+        pick("⟨mkVs (k + 1), 1⟩"),
+        pick("⟨1, 2, mkVs (k + 1)⟩"),
+        pick("fun n => mkVs (n + k)"),
+    );
+    let mut wrong = Vec::new();
+    for (tag, theirs) in [
+        ("pair", "(mkPair k).1"),
+        ("first", "(mkFirst k).vs"),
+        ("third", "(mkThird k).vs"),
+        ("itself", "(mkVs k)"),
+        ("closure", "(mkFun k k)"),
+    ] {
+        let main = format!(
+            "import Other\ninstance : Inhabited V := ⟨⟨7, 8⟩⟩\n\
+             def own : Nat → Array V → Array V\n  | 0, a => a\n  | i+1, a => own i (a.push ⟨7, 8⟩)\n\
+             def all (a : Array V) (n : Nat) (acc : Bool) : Bool :=\n  match n with\n  | 0 => acc\n\
+             \x20 | n+1 => all a n (acc && (a[n]!).x == 7 && (a[n]!).y == 8)\n\
+             def main (args : List String) : IO Unit := do\n  let k := args.length + 3\n\
+             \x20 let mine := all (own k #[]) 3 true\n  let theirs := all {theirs} 3 true\n\
+             \x20 (← IO.getStdout).putStrLn s!\"{{mine}} {{theirs}}\"\n"
+        );
+        let [reference, got] = two_module_outcomes(tag, &other, &main);
+        let want = Some((Some(0), "true true\n".to_owned(), String::new()));
+        assert_eq!(reference, want, "the reference: {tag}");
+        if got != want {
+            wrong.push((tag, got));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
