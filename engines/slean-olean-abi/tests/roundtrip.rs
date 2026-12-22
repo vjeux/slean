@@ -1143,3 +1143,59 @@ fn format_4_lays_out_format_3_with_one_trailer_reservation() {
         lean_dec(key);
     }
 }
+
+/// The closure of the test below that stands for another one, and that one.
+static STANDS_FOR: std::sync::Mutex<Option<(usize, usize)>> = std::sync::Mutex::new(None);
+
+fn test_closure(o: usize) -> Option<lean_obj::Obj> {
+    let (of, stands_for) = (*STANDS_FOR.lock().unwrap())?;
+    // SAFETY: the test's closure, alive for the test, with a reference for the caller.
+    (o == of).then(|| unsafe {
+        lean_inc(stands_for as *mut lean_object);
+        lean_obj::ffi::from_raw(stands_for as *mut lean_object)
+    })
+}
+
+/// spec 015 FR86: a closure over code that no loaded library has, as code compiled just in time, is
+/// refused: a file names a function by its library, and its address means nothing in another process. It
+/// was written as a function of the library that ends below it, and called there. One that stands
+/// for another closure is written as that one, wherever it is met.
+#[test]
+fn a_closure_over_code_of_no_library_is_not_written() {
+    init();
+    let dir = temp_dir("no-library");
+    // SAFETY: builds objects with slean-rt and passes them through the externs.
+    unsafe {
+        let code: &'static mut [u8] = Box::leak(vec![0; 64].into_boxed_slice());
+        let made = lean_alloc_closure(code.as_mut_ptr() as *mut c_void, 2, 1);
+        lean_closure_set(made, 0, mk_str("captured"));
+        let own = lean_alloc_closure(dummy_fn as *mut c_void, 2, 1);
+        lean_closure_set(own, 0, mk_str("captured"));
+        let (key, deps) = (mk_name("No.Library"), mk_array(&[]));
+        let save = |name: &str, o: lean_obj_arg| {
+            let fname = mk_str(dir.join(name).to_str().unwrap());
+            let saved = lean_compacted_region_save(fname, key, o, deps, lean_box(0), 1);
+            io_value(saved).map(|region| {
+                lean_dec(region);
+                let read = io_value(lean_compacted_region_read(fname, deps)).unwrap();
+                lean_ctor_get(read, 0)
+            })
+        };
+        let why = save("refused.olean", made).unwrap_err();
+        assert!(
+            why.contains("does not belong to any loaded library"),
+            "{why}"
+        );
+
+        *STANDS_FOR.lock().unwrap() = Some((made as usize, own as usize));
+        slean_olean_abi::live::set_closure_hook(test_closure);
+        lean_inc(made);
+        lean_inc(made);
+        let pair = mk_array(&[made, made]);
+        let runs_dummy = |c: *mut lean_object| lean_closure_fun(c) as usize == dummy_fn as usize;
+        assert!(runs_dummy(save("root.olean", made).unwrap()));
+        let pair = save("inside.olean", pair).unwrap();
+        let (a, b) = (lean_array_get_core(pair, 0), lean_array_get_core(pair, 1));
+        assert!(runs_dummy(a) && a == b, "one closure, as it was");
+    }
+}
