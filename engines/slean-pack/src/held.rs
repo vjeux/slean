@@ -70,13 +70,9 @@ pub(crate) fn own_of(olean: &Path) -> Own {
 }
 
 /// [`own_by`] as the file system is, what it asks observed (spec 031 FR106: what a recorded `lake
-/// build` looked for, absent files included), and with the modules held in RAM (spec 017 DEC-13's
-/// in-memory build mode).
+/// build` looked for, absent files included).
 pub(crate) fn own_observed(olean: &Path) -> Own {
-    let is_pack = |p: &Path| {
-        crate::mem_store::is_enabled() && crate::mem_store::global().contains_path(p)
-            || slean_base::observe::is_file(p) && starts_a_pack(p)
-    };
+    let is_pack = |p: &Path| slean_base::observe::is_file(p) && starts_a_pack(p);
     own_by(olean, |p| slean_base::observe::exists(p), is_pack)
 }
 
@@ -184,28 +180,14 @@ fn setup_file(olean: &Path) -> Option<PathBuf> {
 /// bytes)` per part, in chain order.
 pub fn module_files(held: &Held, name: &str) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
     let fail = |m: String| format!("{}: {m}", held.path().display());
-    let mem_pack = if crate::mem_store::is_enabled() {
-        crate::mem_store::global()
-            .get_by_path(held.path())
-            .map(|(_, p)| p)
-    } else {
-        None
-    };
-    let disk_pack;
-    let pack: &crate::raw::Pack = match &mem_pack {
-        Some(p) => p,
-        None => {
-            disk_pack = adapter::open_mapped(held.path())
-                .ok_or_else(|| fail("not a readable pack".into()))?;
-            &disk_pack
-        }
-    };
+    let pack = adapter::open_mapped(held.path());
+    let pack = pack.ok_or_else(|| fail("not a readable pack".into()))?;
     let files = match held {
-        Held::Own(_) => adapter::module_files(pack),
+        Held::Own(_) => adapter::module_files(&pack),
         Held::Package(_) => {
-            let row = adapter::module_row_in(pack, name)
+            let row = adapter::module_row_in(&pack, name)
                 .ok_or_else(|| fail(format!("the pack holds no module {name}")))?;
-            adapter::module_files_of(pack, row)
+            adapter::module_files_of(&pack, row)
         }
     }
     .map_err(|e| fail(e.to_string()))?;
@@ -224,11 +206,6 @@ pub fn module_files(held: &Held, name: &str) -> Result<Vec<(&'static str, Vec<u8
 pub fn module_id(held: &Held) -> Option<[u8; 16]> {
     match held {
         Held::Own(p) => {
-            if crate::mem_store::is_enabled()
-                && let Some((_, pack)) = crate::mem_store::global().get_by_path(p)
-            {
-                return adapter::module_identity(&pack).ok().map(|(_, id)| id);
-            }
             let pack = adapter::open_mapped(p)?;
             adapter::module_identity(&pack).ok().map(|(_, id)| id)
         }
@@ -243,11 +220,6 @@ pub fn part_hashes(held: &Held) -> Option<Vec<(&'static str, u64)>> {
     let Held::Own(p) = held else {
         return None;
     };
-    if crate::mem_store::is_enabled()
-        && let Some((_, pack)) = crate::mem_store::global().get_by_path(p)
-    {
-        return crate::records::parse_part_hashes_record(adapter::part_hashes(&pack)?).ok();
-    }
     let mut head = [0u8; 16];
     std::fs::File::open(p)
         .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
@@ -294,12 +266,6 @@ pub fn contents(path: &Path, id: [u8; 32]) -> Option<Contents> {
     type Memo = rustc_hash::FxHashMap<[u8; 32], Option<Contents>>;
     static MEMO: slean_base::sync::OnceLock<slean_base::sync::Mutex<Memo>> =
         slean_base::sync::OnceLock::new();
-    // An in-memory module pack (spec 017 DEC-13) is read where it is: it has no file to name.
-    if crate::mem_store::is_enabled()
-        && let Some((_, pack)) = crate::mem_store::global().get_by_path(path)
-    {
-        return (pack.content_id == id).then(|| contents_in(&pack))?;
-    }
     let memo = MEMO.get_or_init(Default::default);
     if let Some(c) = memo.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
         return c.clone();

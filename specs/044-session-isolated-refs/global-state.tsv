@@ -38,10 +38,7 @@ slean-lake	build::lake_workers::machine	MACHINE	once	immutable	the machine's lan
 slean-lake	build::lake_workers::muxed	POOL	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers::muxed	ROOM	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers::schedule	GRAPH	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::local_pack	FLUSHED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::local_pack	FLUSHING	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::local_pack	SIGNALS_INSTALLED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::local_pack	TOUCHED_PACKAGES	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	build::signals	SIGNALS_INSTALLED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	DECIDED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	DECIDED_CV	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	STAGED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
@@ -2553,9 +2550,6 @@ slean-pack	install::in_memory	KEPT	lock	immutable	raw packs in the process's mem
 slean-pack	install::write_into	WRITES	atomic	process	a counter naming each write's temporary file, which only needs to be unique
 slean-pack	lake_traces	PACKS	lock	immutable	packs' records by path, a package pack's by its file's identity: the same records whatever ran before
 slean-pack	local_pack	TMP_SEQ	atomic	process	a counter naming temporary files, which only needs to be unique
-slean-pack	mem_store	IN_MEMORY_MODE	atomic	process	whether lake's single-process build buffers its modules' packs in memory (spec 017 DEC-13, spec 044 DEC-8), set by lake before its sessions
-slean-pack	mem_store	NEXT_MEM_GEN	atomic	process	a counter making in-memory packs' generations unique
-slean-pack	mem_store::global	GLOBAL	once	process	lake's in-memory pack store (spec 017 DEC-13), each module's pack its own
 slean-pack	merge::MergeOptions::default	EMPTY	once	immutable	an empty record set, made once
 slean-record	cells	CELLS	static	session-scoped	a PerSession: how often each session's references that no command being recorded made were written (spec 043 FR19)
 slean-record	crate	COLLECTED	static	session-scoped	a PerSession: each session's own (FR3)

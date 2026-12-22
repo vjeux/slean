@@ -20,7 +20,6 @@ pub mod job_monad;
 pub mod key;
 pub mod lake_workers;
 pub mod library;
-pub mod local_pack;
 pub mod module_artifacts;
 pub mod module_hash;
 pub mod module_imports;
@@ -32,6 +31,8 @@ pub mod red_aliases;
 pub mod red_args;
 pub mod register;
 pub mod run;
+#[cfg(unix)]
+pub mod signals;
 pub mod store;
 pub mod target_basic;
 pub mod target_fetch;

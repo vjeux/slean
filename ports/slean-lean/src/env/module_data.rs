@@ -282,15 +282,6 @@ fn write_module_slean(
         .filter_map(|(p, b)| p.strip_prefix(&stem).map(|s| (s.to_owned(), b)))
         .collect();
     let bytes = pack_bytes(&main_name, &main, &stem, &parts, &at)?;
-    if slean_pack::mem_store::is_enabled()
-        && let Some((lib_dir, pkg_name)) = slean_pack::local_pack::package_of_slean(target)
-    {
-        let dotted = crate::env::native_slean::dotted(&main_name).unwrap_or_else(|| main.clone());
-        slean_pack::mem_store::global()
-            .put_module(&lib_dir, &pkg_name, &dotted, bytes)
-            .map_err(|e| at(&e))?;
-        return Ok(Obj::boxed(0));
-    }
     slean_pack::local_pack::atomic_write(target, &bytes).map_err(|e| at(&e))?;
     Ok(Obj::boxed(0))
 }

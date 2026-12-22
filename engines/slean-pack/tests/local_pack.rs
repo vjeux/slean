@@ -1,12 +1,10 @@
 //! spec 017 DEC-13: local package pack compaction, module-override deduplication, record
-//! preservation (`PartHashes`, `LakeTraces`; no `ProofCache`), which file of a module is the module,
-//! incremental tiny-overlay flushing, and memory-budget spilling.
+//! preservation (`PartHashes`, `LakeTraces`; no `ProofCache`), and which file of a module is the module.
 
 use slean_olean::image::{Image, Part};
 use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
 use slean_pack::lake_traces::{self, Record, Records};
 use slean_pack::local_pack;
-use slean_pack::mem_store::{FlushOutcome, MemPackStore};
 use slean_pack::raw::Pack;
 use slean_pack::{adapter, records};
 use std::path::PathBuf;
@@ -187,113 +185,6 @@ fn local_pack_compacts_overlays_with_override_dedup_and_preserves_records() {
         let files = adapter::module_files_of(&pkg2, row).unwrap();
         assert_eq!(files.len(), 1);
     }
-
-    let _ = std::fs::remove_dir_all(&lib);
-}
-
-/// spec 017 DEC-13 item 1 & 2: `MemPackStore` buffers cold builds in RAM (zero disk writes during
-/// build), flushes once into `<Pkg>.package.slean`, and on a small subsequent incremental edit
-/// writes only the tiny `<Mod>.slean` overlay file beside `<Pkg>.package.slean`.
-#[test]
-fn mem_store_cold_build_flushes_package_pack_and_small_edit_writes_overlay() {
-    let lib = tmp_dir("memstore");
-    let store = MemPackStore::with_budget(64 * 1024 * 1024);
-
-    // Cold build of 2 modules: nothing written to disk while buffered in RAM.
-    let (a_raw, a_hash) = make_module_pack("Demo.A", 1, None, None);
-    let (b_raw, b_hash) = make_module_pack("Demo.B", 2, None, None);
-    store.put_module(&lib, "Demo", "Demo.A", a_raw).unwrap();
-    store.put_module(&lib, "Demo", "Demo.B", b_raw).unwrap();
-    assert!(store.put_trace(
-        &lib,
-        "Demo.A",
-        "lib/lean/Demo/A.trace",
-        Record {
-            data: b"trace-a".to_vec(),
-            mtime: (1, 0),
-        }
-    ));
-    assert!(store.total_bytes() > 0);
-    assert!(
-        !local_pack::package_pack_path(&lib, "Demo").exists(),
-        "no disk write before flush"
-    );
-    assert!(
-        local_pack::list_loose_overlays(&lib).is_empty(),
-        "no loose files before flush"
-    );
-    // Downstream modules can read from RAM with zero disk I/O!
-    assert_eq!(
-        store.get_part_hashes(&lib, "Demo.A").unwrap(),
-        vec![(".olean", a_hash)]
-    );
-    assert_eq!(
-        store.get_part_hashes(&lib, "Demo.B").unwrap(),
-        vec![(".olean", b_hash)]
-    );
-    assert_eq!(
-        store
-            .get_trace(&lib, "Demo.A", "lib/lean/Demo/A.trace")
-            .unwrap()
-            .data,
-        b"trace-a"
-    );
-
-    // Single flush on exit -> Demo.package.slean.
-    let outcomes = store.flush_all().unwrap();
-    assert_eq!(store.total_bytes(), 0);
-    assert_eq!(outcomes.len(), 1);
-    assert!(matches!(outcomes[0], FlushOutcome::Compacted(_)));
-    let pkg_path = local_pack::package_pack_path(&lib, "Demo");
-    assert!(pkg_path.is_file());
-    let traces = lake_traces::read_pack(&pkg_path).unwrap();
-    assert_eq!(traces["Demo/lib/lean/Demo/A.trace"].data, b"trace-a");
-
-    // Small incremental edit (1 module) on top of existing Demo.package.slean -> writes tiny overlay.
-    let (a2_raw, _) = make_module_pack("Demo.A", 9, None, None);
-    store.put_module(&lib, "Demo", "Demo.A", a2_raw).unwrap();
-    assert!(store.put_trace(
-        &lib,
-        "Demo.A",
-        "lib/lean/Demo/A.trace",
-        Record {
-            data: b"trace-a2".to_vec(),
-            mtime: (2, 0),
-        }
-    ));
-    let outcomes2 = store.flush_all().unwrap();
-    assert!(matches!(
-        outcomes2[0],
-        FlushOutcome::WroteOverlays {
-            overlays_written: 1,
-            ..
-        }
-    ));
-    let overlay = lib.join("Demo/A.slean");
-    assert!(overlay.is_file());
-    assert_eq!(
-        lake_traces::read_pack(&overlay).unwrap()["lib/lean/Demo/A.trace"].data,
-        b"trace-a2"
-    );
-
-    let _ = std::fs::remove_dir_all(&lib);
-}
-
-/// spec 017 DEC-13 item 1: exceeding the memory cap spills the largest buffered package early to
-/// `<Pkg>.package.slean` and reclaims its RAM.
-#[test]
-fn mem_store_spills_largest_package_above_memory_cap() {
-    let lib = tmp_dir("spill");
-    let (raw, _) = make_module_pack("Big.M", 1, None, None);
-    let tiny_budget = raw.len().saturating_sub(1);
-    let store = MemPackStore::with_budget(tiny_budget);
-
-    store.put_module(&lib, "Big", "Big.M", raw).unwrap();
-    assert_eq!(store.total_bytes(), 0, "spilled immediately past budget");
-    assert!(
-        local_pack::package_pack_path(&lib, "Big").is_file(),
-        "spilled into Big.package.slean"
-    );
 
     let _ = std::fs::remove_dir_all(&lib);
 }
@@ -772,7 +663,7 @@ fn a_held_parts_hash_survives_compaction_into_its_package_pack() {
 
 /// spec 017 FR45: modules whose names have a component with a `.` (`Fc.Arxiv.«2607.27197»`) or
 /// of digits only (`Fc.ErdosProblems.«103»`) keep their names through module packs, their
-/// overlays' paths, sequential subset builds' flushes and the compaction that merges them: the
+/// overlays' paths and the compactions that merge them: the
 /// package pack holds every module built, each found by its key in either spelling (a key split
 /// at every `.` wrote `Fc/Arxiv/2607.slean` and found no `Fc.Arxiv.«2607.27197»`; a module pack
 /// stored `103` as a number, which no reader asking for the string found).
@@ -780,33 +671,29 @@ fn a_held_parts_hash_survives_compaction_into_its_package_pack() {
 fn modules_with_dots_and_digits_in_their_names_survive_packs_and_compaction() {
     use slean_base::modname;
     let lib = tmp_dir("guillemets");
-    let store = MemPackStore::with_budget(64 * 1024 * 1024);
     let dotted = modname::join(&["Fc", "Arxiv", "2607.27197"]);
     let digits = modname::join(&["Fc", "ErdosProblems", "103"]);
     assert_eq!(dotted, "Fc.Arxiv.«2607.27197»");
-    // A first subset build: `Fc.Base` and the module of digits, flushed as the package pack.
-    for (key, tag) in [("Fc.Base", 1u8), (digits.as_str(), 2)] {
+    // `Fc.Base` and the module of digits, merged into the package pack.
+    let write = |key: &str, tag: u8| {
+        let path = modname::path(&lib, key, "slean");
         let (raw, _) = make_module_pack(key, tag, None, None);
-        store.put_module(&lib, "fc", key, raw).unwrap();
-    }
-    store.flush_all().unwrap();
+        local_pack::atomic_write(&path, &raw).unwrap();
+        path
+    };
+    write("Fc.Base", 1);
+    write(&digits, 2);
+    local_pack::compact_package(&lib, "fc", &[], &Records::new()).unwrap();
     let pkg = local_pack::package_pack_path(&lib, "fc");
     assert!(pkg.is_file());
-    // A second subset build of the dotted module alone: a small edit, an overlay at its path.
-    let (raw, _) = make_module_pack(&dotted, 3, None, None);
-    store.put_module(&lib, "fc", &dotted, raw).unwrap();
-    store.flush_all().unwrap();
+    // The dotted module built alone after it: an overlay at its path.
     let overlay = lib.join("Fc").join("Arxiv").join("2607.27197.slean");
-    assert!(overlay.is_file(), "the overlay at the module's own path");
-    assert_eq!(
-        slean_pack::mem_store::module_slean_path(&lib, &dotted),
-        overlay
-    );
+    assert_eq!(write(&dotted, 3), overlay);
     assert!(matches!(
         slean_pack::held::find(&lib, &dotted),
         Some(slean_pack::held::Held::Own(p)) if p == overlay
     ));
-    // Compacted: every module of both builds, by its key and by Lean's spelling of its name.
+    // Compacted: every module, by its key and by Lean's spelling of its name.
     local_pack::compact_package(&lib, "fc", &[], &Records::new()).unwrap();
     assert!(!overlay.exists(), "merged and removed");
     let pack = adapter::open_mapped(&pkg).unwrap();
@@ -943,4 +830,15 @@ fn a_build_stock_lake_failed_is_told_by_its_setup_file() {
     assert!(!tried_since(&olean, &pack), "settled");
     assert_eq!(std::fs::read(&setup).unwrap(), b"{}");
     let _ = std::fs::remove_dir_all(&build);
+}
+
+/// spec 017 FR61: `package_of_slean` extracts `(lib_dir, pkg_name)` from `.lake/build/lib/lean/`.
+#[test]
+fn package_of_slean_extracts_lib_dir_and_pkg_name() {
+    let p = "/ws/.lake/packages/mathlib/.lake/build/lib/lean/Mathlib/Data/Nat.slean";
+    let (lib, pkg) = local_pack::package_of_slean(p.as_ref()).unwrap();
+    let lib_dir = "/ws/.lake/packages/mathlib/.lake/build/lib/lean";
+    assert_eq!(lib, PathBuf::from(lib_dir));
+    assert_eq!(pkg, "mathlib");
+    assert!(local_pack::package_of_slean("/tmp/plain/Foo.slean".as_ref()).is_none());
 }

@@ -278,10 +278,7 @@ fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
     let all_abs = sp
         .iter()
         .all(|p| std::path::Path::new(p.to_string().as_str()).is_absolute());
-    if all_abs
-        && !slean_pack::mem_store::is_enabled()
-        && let Some(e_since) = crate::env::fs_view::current_epoch()
-    {
+    if all_abs && let Some(e_since) = crate::env::fs_view::current_epoch() {
         let mut h = rustc_hash::FxHasher::default();
         (ext, &pkg).hash(&mut h);
         for p in sp.iter() {

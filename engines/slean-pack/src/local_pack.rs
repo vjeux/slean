@@ -2,8 +2,8 @@
 //! package's modules merged into one deduplicated `Profile::Package` pack carrying `PartHashes`,
 //! `ProofCache` and `LakeTraces` (always last, outside the content id).
 //!
-//! A build merges none (spec 017 FR61: each module it builds is a file of its own); [`crate::mem_store`]
-//! does, for modules buffered in memory, and a package merged by an earlier slean is still read.
+//! A build merges none (spec 017 FR61: each module it builds is a file of its own); a package merged by
+//! an earlier slean is still read.
 
 use crate::adapter;
 use crate::format::Profile;
@@ -12,14 +12,6 @@ use crate::merge::{self, MergeOptions};
 use crate::raw::{self, Pack};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-
-/// The modules built in memory above which [`crate::mem_store`] merges them into
-/// `<Pkg>.package.slean`, rather than writing each to its own file.
-pub const COMPACT_THRESHOLD: usize = 64;
-
-/// Default memory cap across all in-memory buffered packages before spilling the largest package
-/// to `<Pkg>.package.slean` (spec 017 DEC-13: 1 GiB).
-pub const DEFAULT_MEM_BUDGET_BYTES: usize = 1024 * 1024 * 1024;
 
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 

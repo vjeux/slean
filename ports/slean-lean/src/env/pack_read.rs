@@ -1020,12 +1020,6 @@ fn mapping_fresh(path: &Path) -> Result<slean_pack::raw::Backing, IoError> {
 }
 
 fn mapping_with(path: &Path, fresh: bool) -> Result<slean_pack::raw::Backing, IoError> {
-    // spec 017 DEC-13: serve an in-memory compiled module directly from RAM with zero syscalls.
-    if slean_pack::mem_store::is_enabled()
-        && let Some((_, pack)) = slean_pack::mem_store::global().get_by_path(path)
-    {
-        return Ok(pack.backing());
-    }
     use crate::env::fs_view::{Facts, FileIdentity};
     // (the file's identity when mapped, the mapping, and in a process running sessions, a
     // reference that keeps it)

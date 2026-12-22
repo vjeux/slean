@@ -89,8 +89,8 @@ fn without_paths(text: &str, paths: &[(&Path, &str)]) -> String {
 /// path written into a module file can be rewritten to the other side's.
 const STOCK: &str = "stock";
 
-/// How many modules [`Form::Many`] adds to the workspace: more than slean keeps in files of their own
-/// (`slean_pack::local_pack::COMPACT_THRESHOLD`, 64; spec 017 DEC-13).
+/// How many modules [`Form::Many`] adds to the workspace: more than the 64 past which slean merged a
+/// package's modules into one file once (spec 017 DEC-13).
 const MORE_MODULES: usize = 70;
 
 /// The most files a workspace may have for the editor to show them all.
