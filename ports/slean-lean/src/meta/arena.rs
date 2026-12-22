@@ -464,6 +464,10 @@ struct MetaCtx<'a> {
     /// `kv_slots`, `collected_fvars`, and `delayed` — eliminating `std::mem::take` lending dances
     /// and making `_sleanKV` / `fvar_objs` desynchronization impossible by construction.
     pub(super) dec: &'a mut Dec,
+    /// The last question's session ([`continue_session`]) and its facts about closed terms
+    /// ([`take_kept_caches`]).
+    session: &'a mut Option<GlueSession>,
+    kept_caches: &'a mut Option<KeptCaches>,
     /// The heartbeat count past which the question declines ([`ArenaCtx::check_heartbeats`]): the
     /// elaboration's `initHeartbeats + maxHeartbeats` (`None`: no limit).
     heartbeat_limit: Option<u64>,
@@ -528,7 +532,7 @@ struct MetaCtx<'a> {
     /// ([`const_facts`]).
     facts: RefCell<FxHashMap<NameId, std::rc::Rc<ConstFacts>>>,
     /// What was read of imported constants, kept with the arena ([`ImportedMemo`]).
-    imported: RefCell<ImportedMemo>,
+    imported: &'a RefCell<ImportedMemo>,
     /// Meta's `zetaDeltaSet`.
     zeta_delta_set:
         lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>,
@@ -588,7 +592,7 @@ struct MetaCtx<'a> {
     cache_sets: Vec<(u32, Box<slean_meta_arena::Caches>)>,
     /// Emptied cache sets of earlier questions, for the settings this one meets
     /// ([`recycle_caches`]).
-    spare_caches: Vec<Box<slean_meta_arena::Caches>>,
+    spare_caches: &'a mut Vec<Box<slean_meta_arena::Caches>>,
     /// LOCAL ONLY: type class resolution's question (synth_shadow).
     synth: Option<Box<synth_shadow::SynthState>>,
     /// The local instances of binders the engine opens outside a type class resolution (a
@@ -638,7 +642,17 @@ struct MetaCtx<'a> {
     /// `u32::MAX` when `maxRecDepth == 0`), matching `whnfImp`'s per-unfold `withIncRecDepth`.
     whnf_rec_budget: u32,
     /// Decoded instance-tree memo paired with the active [`Persist`] arena overlay.
-    pub(super) synth_memo: Option<synth_shadow::SynthMemo>,
+    pub(super) synth_memo: &'a mut Option<synth_shadow::SynthMemo>,
+}
+
+impl slean_kernel_lean::nbe_bridge::OverlayRecords for MetaCtx<'_> {
+    fn overlay_emptied(&mut self) {
+        self.dec.reset(self.lctx.clone());
+        *self.session = None;
+        *self.kept_caches = None;
+        self.imported.take();
+        *self.synth_memo = None;
+    }
 }
 
 struct CustomCanUnfold {
@@ -5298,17 +5312,6 @@ fn run_arena_term<U, T>(
         return Ok(None);
     }
 
-    let kenv = m.inner().with_state(|s| {
-        let base = s
-            .env()
-            .as_obj()
-            .ctor()
-            .expect("an environment")
-            .field(0)
-            .clone();
-        base.ctor().expect("a visibility map").field(0).clone()
-    });
-    let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
     let lctx = m.lctx().clone();
     let local_insts: Vec<Expr> = m
         .local_instances()
@@ -5319,33 +5322,16 @@ fn run_arena_term<U, T>(
     let ngen = current_ngen(m);
 
     meta_tiers::MetaTiers::drop_kept();
-    let mut too_big = false;
     let mut lean_out: Option<Box<synth_shadow::LeanTiers>> = None;
-    let mut meta_out: Option<Box<meta_tiers::MetaTiers>> = None;
     NATIVE_READS.with(|r| r.set(0));
 
-    let res: Option<(T, WriteBack)> = {
-        let mut persist = take_persist(&lctx);
-        let Persist {
-            arena,
-            dec,
-            session,
-            imported,
-            spare,
-            kept: kept_caches,
-            synth_memo,
-            meta_locals,
-            spare_mctx,
-        } = &mut *persist;
-        let mut ctx = new_meta_ctx(m, dec, spare_mctx);
+    let setup = |ctx: &mut MetaCtx<'_>| {
         ctx.lval_scope = Some({
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
             let c = m.inner().ctx().to_cold();
             (c.options().clone(), c.open_decls().clone(), aux_full_names)
         });
-        // spec 001 DEC-9: promoted runs skip MetaTiers (which only mirrors Obj inferType/funInfo
-        // caches to reproduce exact `Core.ngen` increments).
-        ctx.meta_tiers = None;
+        // spec 001 DEC-9: a native elaboration follows none of Meta's own caches (`meta_tiers`).
         ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
             mctx: mctx.clone(),
             opts: synth_shadow::synth_options(&m.inner().options()),
@@ -5358,207 +5344,158 @@ fn run_arena_term<U, T>(
             nested_telescope: Default::default(),
             id: synth_shadow::SynthSeed::next_id(),
         }));
-        let menv = ctx.env.clone();
-        let fallback = move |n: &Obj| -> Option<Obj> {
-            crate::env::environment::find_for_engine(&menv, <Name as Value>::cast_ref(n), false)
-                .map(|c| c.into_obj())
-        };
-        let _locals_guard = guard_persist_locals(meta_locals);
-        let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
-            &kenv,
-            &fallback,
-            arena,
-            ctx,
-            |chk, kept| {
-                if !kept {
-                    chk.ctx.dec.reset(lctx.clone());
-                    *session = None;
-                    *imported = ImportedMemo::default();
-                    *kept_caches = None;
-                    *synth_memo = None;
-                }
-                chk.ctx.synth_memo = synth_memo.take();
-                *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
-                chk.ctx.spare_caches = std::mem::take(spare);
-                take_kept_caches(
-                    chk,
-                    if kept && chk.ctx.custom_can_unfold.is_none() {
-                        kept_caches.take()
-                    } else {
-                        None
-                    },
-                );
-
-                let ans = (|| -> Option<(T, WriteBack)> {
-                    chk.ctx.dec.begin(lctx.clone(), Some(mctx.clone()));
-                    chk.ctx.dec.fresh_limit = Some(NATIVE_FRESH_MAX);
-                    let expected_id = match expected_ty {
-                        Some(et) => Some(chk.ctx.dec.expr(&mut chk.st, et.as_obj())?),
-                        None => None,
-                    };
-                    let mut fvar_ids = Vec::with_capacity(fvar_objs.len());
-                    for fv in fvar_objs {
-                        fvar_ids.push(chk.ctx.dec.expr(&mut chk.st, fv.as_obj())?);
-                    }
-                    chk.ctx.dec.fresh_limit = None;
-                    let mut extra_ids = Vec::with_capacity(extra.len());
-                    for x in extra {
-                        extra_ids.push(chk.ctx.dec.expr(&mut chk.st, x.as_obj())?);
-                    }
-
-                    let mut roots = Vec::with_capacity(
-                        fvar_ids.len()
-                            + extra_ids.len()
-                            + local_insts.len()
-                            + usize::from(expected_id.is_some()),
-                    );
-                    if let Some(eid) = expected_id {
-                        roots.push(eid);
-                    }
-                    roots.extend_from_slice(&fvar_ids);
-                    roots.extend_from_slice(&extra_ids);
-                    roots.extend(
-                        local_insts
-                            .iter()
-                            .filter_map(|li| chk.ctx.dec.expr(&mut chk.st, li.as_obj())),
-                    );
-                    chk.ctx.dec.lazy_fvars = true;
-                    chk.ctx.dec.collect(&mut chk.st, &roots)?;
-                    chk.ctx.dec.lazy_fvars = false;
-
-                    chk.ctx.hints = Some(chk.ctx.dec.hints_tree(&chk.ctx.env));
-                    let base_lctx = chk.ctx.dec.lctx_list(&mut chk.st, &lctx);
-                    let mut decls = Vec::with_capacity(chk.ctx.dec.mvars.len());
-                    let mut ids = Vec::with_capacity(chk.ctx.dec.mvars.len());
-                    let mut mvar_lctxs = Vec::new();
-                    for i in std::mem::take(&mut chk.ctx.dec.mvars) {
-                        let (lctx_i, scope) = chk.ctx.dec.lctx_scope(&mut chk.st, &i.lctx);
-                        if *lctx_i != *base_lctx
-                            && !mvar_lctxs
-                                .iter()
-                                .any(|(c, _): &(std::rc::Rc<[u32]>, _)| **c == *lctx_i)
-                        {
-                            mvar_lctxs.push((lctx_i.clone(), i.lctx));
-                        }
-                        decls.push(slean_meta_arena::MVarDecl {
-                            term: i.term,
-                            ty: i.ty,
-                            lctx: lctx_i,
-                            scope,
-                            kind: match i.kind {
-                                0 => slean_meta_arena::MVarKind::Natural,
-                                1 => slean_meta_arena::MVarKind::Synthetic,
-                                _ => slean_meta_arena::MVarKind::SyntheticOpaque,
-                            },
-                            depth: i.depth,
-                            num_scope_args: i.num_scope_args,
-                            instance_typed: i.instance_typed,
-                        });
-                        ids.push((i.term, i.id));
-                    }
-                    chk.ctx.dec.sync_fvar_decls_len();
-                    if continue_session(chk, session) {
-                        chk.ctx.session_kept = true;
-                    }
-                    let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars)
-                        .into_iter()
-                        .map(|i| slean_meta_arena::LMVarDecl {
-                            level: i.level,
-                            depth: i.depth,
-                        })
-                        .collect::<Vec<_>>();
-                    let (depth, level_assign_depth) = {
-                        use lean_types::lean::metavar_context::MetavarContextApi as _;
-                        (
-                            mctx.depth().to_u64().unwrap_or(0) as u32,
-                            mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
-                        )
-                    };
-                    let base = (
-                        std::mem::take(&mut chk.ctx.dec.eassigned),
-                        std::mem::take(&mut chk.ctx.dec.lassigned),
-                    );
-                    let arena_ngen = slean_meta_arena::NameGen {
-                        prefix: chk.ctx.dec.name_kept(&mut chk.st, ngen.0.as_obj()),
-                        idx: ngen.1,
-                    };
-                    let mut a = slean_meta_arena::MCtx::new(
-                        depth,
-                        level_assign_depth,
-                        decls,
-                        ldecls,
-                        base.0,
-                        base.1,
-                    );
-                    a.ngen = arena_ngen;
-                    a.base_lctx = base_lctx;
-                    // The delayed assignments the collection read (a local hypothesis's type
-                    // naming one, say): without them such a metavariable is one nothing assigned,
-                    // which no unification can match as Meta does (`expandDelayedAssigned?`).
-                    for (m, da) in std::mem::take(&mut chk.ctx.dec.delayed_assigns) {
-                        a.add_delayed(m, da);
-                    }
-                    *chk.ctx.arena = a;
-                    chk.ctx.mvar_ids = ids;
-                    chk.ctx.mvar_lctxs = mvar_lctxs;
-
-                    // Phase 1: intern the lowered surface term into `chk.st` through `chk.ctx.dec`.
-                    let term = {
-                        let dec = &mut *chk.ctx.dec;
-                        let mut intern_name = |st: &mut slean_term::Local<'_>, n: &Name| {
-                            dec.name_kept(st, n.as_obj())
-                        };
-                        build_term(&mut chk.st, &mut intern_name, &fvar_ids)
-                    };
-
-                    // Phase 2: keep one `SynthState` open across the entire `elab_term` call so
-                    // every `OfNat` / operator instance reuses `InstTree` + `SYNTH_MEMO` +
-                    // `LeanTiers` with zero per-mvar rebuild.
-                    let run_res = synth_shadow::with_base_synth(chk, |chk| {
-                        run(chk, &term, expected_id, &extra_ids)
-                    });
-                    // not a Lean exception: the native engine's.
-                    let run_out = run_res.ok()?;
-
-                    // Phase 3: encode the answer once and produce `WriteBack`.
-                    {
-                        use slean_meta_arena::ArenaCtx as _;
-                        NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
-                        NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
-                    }
-                    let answer = out(chk, run_out)?;
-                    let wb = write_back(chk, None).ok()?;
-                    Some((answer, wb))
-                })();
-
-                *session = Some(GlueSession::take(chk));
-                lean_out = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take());
-                meta_out = chk.ctx.meta_tiers.take();
-                *synth_memo = chk.ctx.synth_memo.take();
-                *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
-                if chk.ctx.custom_can_unfold.is_none() {
-                    *kept_caches = Some(keep_caches(chk));
-                }
-                *spare = std::mem::take(&mut chk.ctx.spare_caches);
-                too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
-                    || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
-                ans
-            },
-        );
-        drop(_locals_guard);
-        if !too_big {
-            put_persist(persist);
-        }
-        out
     };
+    let env = m.env();
+    let find = |n: &Name| crate::env::environment::find_for_engine(&env, n, false);
+    let res = on_arena(m, setup, &find, |chk, _| {
+        take_kept_caches(chk);
+        let ans = (|| -> Option<(T, WriteBack)> {
+            chk.ctx.dec.begin(lctx.clone(), Some(mctx.clone()));
+            chk.ctx.dec.fresh_limit = Some(NATIVE_FRESH_MAX);
+            let expected_id = match expected_ty {
+                Some(et) => Some(chk.ctx.dec.expr(&mut chk.st, et.as_obj())?),
+                None => None,
+            };
+            let mut fvar_ids = Vec::with_capacity(fvar_objs.len());
+            for fv in fvar_objs {
+                fvar_ids.push(chk.ctx.dec.expr(&mut chk.st, fv.as_obj())?);
+            }
+            chk.ctx.dec.fresh_limit = None;
+            let mut extra_ids = Vec::with_capacity(extra.len());
+            for x in extra {
+                extra_ids.push(chk.ctx.dec.expr(&mut chk.st, x.as_obj())?);
+            }
+
+            let mut roots = Vec::with_capacity(
+                fvar_ids.len()
+                    + extra_ids.len()
+                    + local_insts.len()
+                    + usize::from(expected_id.is_some()),
+            );
+            if let Some(eid) = expected_id {
+                roots.push(eid);
+            }
+            roots.extend_from_slice(&fvar_ids);
+            roots.extend_from_slice(&extra_ids);
+            roots.extend(
+                local_insts
+                    .iter()
+                    .filter_map(|li| chk.ctx.dec.expr(&mut chk.st, li.as_obj())),
+            );
+            chk.ctx.dec.lazy_fvars = true;
+            chk.ctx.dec.collect(&mut chk.st, &roots)?;
+            chk.ctx.dec.lazy_fvars = false;
+
+            chk.ctx.hints = Some(chk.ctx.dec.hints_tree(&chk.ctx.env));
+            let base_lctx = chk.ctx.dec.lctx_list(&mut chk.st, &lctx);
+            let mut decls = Vec::with_capacity(chk.ctx.dec.mvars.len());
+            let mut ids = Vec::with_capacity(chk.ctx.dec.mvars.len());
+            let mut mvar_lctxs = Vec::new();
+            for i in std::mem::take(&mut chk.ctx.dec.mvars) {
+                let (lctx_i, scope) = chk.ctx.dec.lctx_scope(&mut chk.st, &i.lctx);
+                if *lctx_i != *base_lctx
+                    && !mvar_lctxs
+                        .iter()
+                        .any(|(c, _): &(std::rc::Rc<[u32]>, _)| **c == *lctx_i)
+                {
+                    mvar_lctxs.push((lctx_i.clone(), i.lctx));
+                }
+                decls.push(slean_meta_arena::MVarDecl {
+                    term: i.term,
+                    ty: i.ty,
+                    lctx: lctx_i,
+                    scope,
+                    kind: match i.kind {
+                        0 => slean_meta_arena::MVarKind::Natural,
+                        1 => slean_meta_arena::MVarKind::Synthetic,
+                        _ => slean_meta_arena::MVarKind::SyntheticOpaque,
+                    },
+                    depth: i.depth,
+                    num_scope_args: i.num_scope_args,
+                    instance_typed: i.instance_typed,
+                });
+                ids.push((i.term, i.id));
+            }
+            chk.ctx.dec.sync_fvar_decls_len();
+            continue_session(chk);
+            let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars)
+                .into_iter()
+                .map(|i| slean_meta_arena::LMVarDecl {
+                    level: i.level,
+                    depth: i.depth,
+                })
+                .collect::<Vec<_>>();
+            let (depth, level_assign_depth) = {
+                use lean_types::lean::metavar_context::MetavarContextApi as _;
+                (
+                    mctx.depth().to_u64().unwrap_or(0) as u32,
+                    mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
+                )
+            };
+            let base = (
+                std::mem::take(&mut chk.ctx.dec.eassigned),
+                std::mem::take(&mut chk.ctx.dec.lassigned),
+            );
+            let arena_ngen = slean_meta_arena::NameGen {
+                prefix: chk.ctx.dec.name_kept(&mut chk.st, ngen.0.as_obj()),
+                idx: ngen.1,
+            };
+            let mut a = slean_meta_arena::MCtx::new(
+                depth,
+                level_assign_depth,
+                decls,
+                ldecls,
+                base.0,
+                base.1,
+            );
+            a.ngen = arena_ngen;
+            a.base_lctx = base_lctx;
+            // The delayed assignments the collection read (a local hypothesis's type
+            // naming one, say): without them such a metavariable is one nothing assigned,
+            // which no unification can match as Meta does (`expandDelayedAssigned?`).
+            for (m, da) in std::mem::take(&mut chk.ctx.dec.delayed_assigns) {
+                a.add_delayed(m, da);
+            }
+            *chk.ctx.arena = a;
+            chk.ctx.mvar_ids = ids;
+            chk.ctx.mvar_lctxs = mvar_lctxs;
+
+            // Phase 1: intern the lowered surface term into `chk.st` through `chk.ctx.dec`.
+            let term = {
+                let dec = &mut *chk.ctx.dec;
+                let mut intern_name =
+                    |st: &mut slean_term::Local<'_>, n: &Name| dec.name_kept(st, n.as_obj());
+                build_term(&mut chk.st, &mut intern_name, &fvar_ids)
+            };
+
+            // Phase 2: keep one `SynthState` open across the entire `elab_term` call so
+            // every `OfNat` / operator instance reuses `InstTree` + `SYNTH_MEMO` +
+            // `LeanTiers` with zero per-mvar rebuild.
+            let run_res =
+                synth_shadow::with_base_synth(chk, |chk| run(chk, &term, expected_id, &extra_ids));
+            // not a Lean exception: the native engine's.
+            let run_out = run_res.ok()?;
+
+            // Phase 3: encode the answer once and produce `WriteBack`.
+            {
+                use slean_meta_arena::ArenaCtx as _;
+                NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
+                NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
+            }
+            let answer = out(chk, run_out)?;
+            let wb = write_back(chk, None).ok()?;
+            Some((answer, wb))
+        })();
+
+        lean_out = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take());
+        keep_caches(chk);
+        ans
+    });
 
     let reads = NATIVE_READS.with(|r| r.replace(0));
     if let Some((out, wb)) = res {
         if let Some(l) = lean_out {
             l.keep();
-        }
-        if let Some(t) = meta_out {
-            t.keep();
         }
         synth_shadow::record_search_deps(m.inner_mut(), reads)?;
         synth_shadow::LeanTiers::flush_kept(m)?;
@@ -6568,11 +6505,7 @@ fn arena_config_fields(cfg: &lean_types::lean::meta::basic::Config) -> slean_met
     }
 }
 
-fn new_meta_ctx<'a>(
-    m: &MetaM<'_>,
-    dec: &'a mut Dec,
-    arena: &'a mut slean_meta_arena::MCtx,
-) -> MetaCtx<'a> {
+fn new_meta_ctx<'a>(m: &MetaM<'_>, slot: &'a mut CtxSlot) -> MetaCtx<'a> {
     use lean_types::lean::meta::basic::ContextApi as _;
     let ov = option_values(m);
     let cv = config_values(m);
@@ -6602,7 +6535,9 @@ fn new_meta_ctx<'a>(
         m.inner().ctx().to_cold().cancel_tk_q().get().cloned()
     };
     MetaCtx {
-        dec,
+        dec: &mut slot.dec,
+        session: &mut slot.session,
+        kept_caches: &mut slot.kept,
         heartbeat_limit,
         cancel_tk,
         steps_unchecked: std::cell::Cell::new(0),
@@ -6612,7 +6547,7 @@ fn new_meta_ctx<'a>(
         env: m.with_env_ref(|e| e.clone()),
         transparency: cv.transparency,
         at_matcher: cv.at_matcher,
-        arena,
+        arena: &mut slot.mctx,
         mvar_ids: Vec::new(),
         mvar_lctxs: Vec::new(),
         acfg,
@@ -6642,14 +6577,14 @@ fn new_meta_ctx<'a>(
         sunfold_values: RefCell::new(FxHashMap::default()),
         name_ids: RefCell::new(FxHashMap::default()),
         recorded_reads: std::cell::Cell::new(0),
-        imported: RefCell::new(ImportedMemo::default()),
+        imported: &slot.imported,
         zeta_delta_set: m.context().zeta_delta_set().clone(),
         zeta_fvars: RefCell::new(FxHashMap::default()),
         mvar_lets: Cell::new(false),
         session_locals: RefCell::new(FxHashMap::default()),
         simp_trees: RefCell::new(FxHashMap::default()),
         cache_sets: Vec::new(),
-        spare_caches: Vec::new(),
+        spare_caches: &mut slot.spare,
         synth: None,
         outside_local_insts: Vec::new(),
         synth_seed: None,
@@ -6707,7 +6642,7 @@ fn new_meta_ctx<'a>(
                 max.saturating_sub(curr)
             }
         },
-        synth_memo: None,
+        synth_memo: &mut slot.synth_memo,
     }
 }
 
@@ -6732,18 +6667,6 @@ fn shadow_at(
     if custom && matches!(want, Want::Check(_)) {
         return None;
     }
-    let kenv = m.inner().with_state(|s| {
-        // `Environment.base.private`: the kernel environment of everything this branch added.
-        let base = s
-            .env()
-            .as_obj()
-            .ctor()
-            .expect("an environment")
-            .field(0)
-            .clone();
-        base.ctor().expect("a visibility map").field(0).clone()
-    });
-    let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
     let lctx = m.lctx().clone();
     // Local instances are collected lazily inside `synth_pending_outside` for `Want::Native`
     // (avoiding O(|local_insts|) transitive FVar/MVar collection on the >99% of `isDefEq` calls
@@ -6767,7 +6690,6 @@ fn shadow_at(
         && !input.has_expr_mvar()
         && !input.has_level_mvar()
         && !input.has_fvar();
-    let mut too_big = false;
     let mut was_kept = false;
     let mut session_kept = false;
     // The arena's own costs: entering it (until the question starts) and leaving it (timed
@@ -6781,20 +6703,11 @@ fn shadow_at(
     let mut t_exit = None;
     // The arena and the decoder's records, kept between questions on one store, used in place
     // (a question never starts another on its thread: one that would is skipped).
-    let outcome = {
-        let mut persist = take_persist(&lctx);
-        let Persist {
-            arena,
-            dec,
-            session,
-            imported,
-            spare,
-            kept: kept_caches,
-            synth_memo,
-            meta_locals,
-            spare_mctx,
-        } = &mut *persist;
-        let mut ctx = new_meta_ctx(m, dec, spare_mctx);
+    let unifies = matches!(
+        want,
+        Want::Native(_) | Want::Rewrite(..) | Want::KAbstract(..)
+    );
+    let setup = |ctx: &mut MetaCtx<'_>| {
         // Meta's `inferType` takes its telescopes' names on a miss of its own cache: an inference
         // question follows that cache, and files what Meta would have (spec 027 FR41). Under
         // `diagnostics`, every question follows Meta's `whnf` cache, whose hits count no
@@ -6803,10 +6716,7 @@ fn shadow_at(
         if class.infer_family() || diag {
             ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, class.infer_family(), diag));
         }
-        if matches!(
-            want,
-            Want::Native(_) | Want::Rewrite(..) | Want::KAbstract(..)
-        ) {
+        if unifies {
             let (synth_tr, defeq_tr) = synth_shadow::arena_trace_flags(m);
             if synth_tr || defeq_tr {
                 ctx.defeq_trace = Some(Vec::new());
@@ -6846,77 +6756,30 @@ fn shadow_at(
                 id: synth_shadow::SynthSeed::next_id(),
             }));
         }
-        // A constant Meta's environment has that its kernel environment lacks (this file's, not
-        // checked yet) is decoded from Meta's.
-        let menv = crate::env::environment::set_recording_deps(ctx.env.clone(), false);
-        let fallback = move |n: &Obj| -> Option<Obj> {
-            crate::env::environment::find_for_engine(&menv, <Name as Value>::cast_ref(n), true)
-                .map(|c| c.into_obj())
-        };
-        let _locals_guard = guard_persist_locals(meta_locals);
-        let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
-            &kenv,
-            &fallback,
-            arena,
-            ctx,
-            |chk, kept| {
-                enter_ns = t_enter.map_or(0, |t| t.elapsed().as_nanos() as u64);
-                // `SLEAN_DEBUG=drop-native-caches`: every question starts on a fresh overlay, as
-                // one does after another thread's kernel check thawed the store (spec 027 FR43's
-                // test).
-                let kept = kept && !drop_native_caches();
-                was_kept = kept;
-                if !kept {
-                    chk.ctx.dec.reset(lctx.clone());
-                    *session = None;
-                    *imported = ImportedMemo::default();
-                    *kept_caches = None;
-                    *synth_memo = None;
-                }
-                chk.ctx.synth_memo = synth_memo.take();
-                *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
-                chk.ctx.spare_caches = std::mem::take(spare);
-                take_kept_caches(
-                    chk,
-                    if kept && chk.ctx.custom_can_unfold.is_none() {
-                        kept_caches.take()
-                    } else {
-                        None
-                    },
-                );
-                let out = shadow_question(
-                    chk,
-                    session,
-                    class,
-                    input,
-                    want,
-                    (&lctx, &local_insts),
-                    &mctx,
-                    ngen,
-                    timed,
-                );
-                *session = Some(GlueSession::take(chk));
-                lean_out = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take());
-                meta_out = chk.ctx.meta_tiers.take();
-                *synth_memo = chk.ctx.synth_memo.take();
-                *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
-                session_kept = chk.ctx.session_kept;
-                if chk.ctx.custom_can_unfold.is_none() {
-                    *kept_caches = Some(keep_caches(chk));
-                }
-                *spare = std::mem::take(&mut chk.ctx.spare_caches);
-                too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
-                    || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
-                t_exit = timed.then(std::time::Instant::now);
-                out
-            },
-        );
-        drop(_locals_guard);
-        if !too_big {
-            put_persist(persist);
-        }
-        out
     };
+    let env = crate::env::environment::set_recording_deps(m.env(), false);
+    let find = |n: &Name| crate::env::environment::find_for_engine(&env, n, true);
+    let outcome = on_arena(m, setup, &find, |chk, kept| {
+        enter_ns = t_enter.map_or(0, |t| t.elapsed().as_nanos() as u64);
+        was_kept = kept;
+        take_kept_caches(chk);
+        let out = shadow_question(
+            chk,
+            class,
+            input,
+            want,
+            (&lctx, &local_insts),
+            &mctx,
+            ngen,
+            timed,
+        );
+        lean_out = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take());
+        meta_out = chk.ctx.meta_tiers.take();
+        session_kept = chk.ctx.session_kept;
+        keep_caches(chk);
+        t_exit = timed.then(std::time::Instant::now);
+        out
+    });
     // The native answer stands for Meta's (or its search ends stuck, keeping what it cached): the
     // entries its resolutions' nested queries made go to Meta's cache, as Meta's own would.
     if let Some(l) = lean_out
@@ -7043,14 +6906,13 @@ const SPARE_ROOM: usize = 1 << 16;
 /// questions grew). Inside [`rerun_with_diagnostics`], an environment whose kernel environments
 /// read the same ([`same_kernel_reads`]) and options that differ only in `diagnostics` are the
 /// same.
-fn take_kept_caches(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    kept: Option<KeptCaches>,
-) {
+fn take_kept_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) {
     use lean_types::lean::environment::LeanEnvironmentApi as _;
     let key = cache_key(&chk.ctx);
     let rerun = DIAGNOSTICS_RERUN.with(Cell::get);
-    match kept {
+    // A custom `canUnfold?`'s facts are its own.
+    let own = chk.ctx.custom_can_unfold.is_some();
+    match chk.ctx.kept_caches.take_if(|_| !own) {
         Some(k)
             if (k.base.ptr_eq(chk.ctx.env.base().as_obj())
                 || rerun && same_kernel_reads(&k.base, &chk.ctx.env))
@@ -7090,7 +6952,10 @@ fn take_kept_caches(
 
 /// The question's cache sets, their facts about closed terms kept for the next questions
 /// ([`KeptCaches`]); a set past [`KEPT_ROOM`] is dropped.
-fn keep_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> KeptCaches {
+fn keep_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) {
+    if chk.ctx.custom_can_unfold.is_some() {
+        return;
+    }
     let key = cache_key(&chk.ctx);
     let mut current = chk.ctx.spare_caches.pop().unwrap_or_default();
     chk.swap_caches(&mut current);
@@ -7104,14 +6969,14 @@ fn keep_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> KeptCach
         true
     });
     use lean_types::lean::environment::LeanEnvironmentApi as _;
-    KeptCaches {
+    *chk.ctx.kept_caches = Some(KeptCaches {
         base: chk.ctx.env.base().as_obj().clone(),
         async_consts_map: chk.ctx.env.async_consts_map().as_obj().clone(),
         local_realization_ctx_map: chk.ctx.env.local_realization_ctx_map().as_obj().clone(),
         all_realizations: chk.ctx.env.all_realizations().as_obj().clone(),
         options: chk.ctx.options.clone(),
         sets,
-    }
+    });
 }
 
 /// What the checker and the context loaded in one question that the next one may keep while the
@@ -7189,11 +7054,8 @@ impl GlueSession {
 /// the same object there (a constant declared again, as after backtracking, is another): the
 /// decoded constants, values and facts about them carry over, attributes (reducibility, classes)
 /// are asked again.
-fn continue_session(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    session: &mut Option<GlueSession>,
-) -> bool {
-    let Some(mut prev) = session.take() else {
+fn continue_session(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> bool {
+    let Some(mut prev) = chk.ctx.session.take() else {
         slean_kernel_lean::nbe_bridge::take_meta_locals();
         return false;
     };
@@ -7277,22 +7139,29 @@ const ARENA_ROOTS_MAX: usize = 1 << 20;
 /// records of what it decoded there.
 pub struct Persist {
     arena: slean_kernel_lean::nbe_bridge::MetaArena,
-    dec: Dec,
-    session: Option<GlueSession>,
-    imported: ImportedMemo,
-    /// Emptied cache sets ([`recycle_caches`]).
-    spare: Vec<Box<slean_meta_arena::Caches>>,
-    /// The last question's facts about closed terms ([`KeptCaches`]).
-    kept: Option<KeptCaches>,
-    /// Decoded instance-tree memo tied strictly to this `Persist`'s `arena` overlay.
-    synth_memo: Option<synth_shadow::SynthMemo>,
     /// Overlay-local constants loaded into this `Persist`'s `arena` (`nbe_bridge::META_LOCALS`),
     /// swapped into the thread-local only while this `Persist` is active so nested overlays on
     /// the same thread never cross-contaminate `GlueSession.locals` `NameId`s.
     meta_locals: Vec<(NameId, Obj)>,
-    /// Reusable `MCtx` buffer kept warm across questions so `start`/`leaving` avoid allocating
-    /// and freeing 36 `Vec`/`FxHashMap` fields on every `isDefEq`/`whnf` call.
-    spare_mctx: slean_meta_arena::MCtx,
+    slot: CtxSlot,
+}
+
+/// What a [`Persist`] lends a question's context. All but the emptied sets and the metavariable
+/// context's buffer are about the overlay's terms, by their ids: they go when it is emptied
+/// (`MetaCtx`'s `overlay_emptied`).
+pub struct CtxSlot {
+    dec: Dec,
+    session: Option<GlueSession>,
+    imported: RefCell<ImportedMemo>,
+    /// Emptied cache sets ([`recycle_caches`]).
+    spare: Vec<Box<slean_meta_arena::Caches>>,
+    /// The last question's facts about closed terms ([`KeptCaches`]).
+    kept: Option<KeptCaches>,
+    /// The instance tree's nodes decoded on the overlay.
+    synth_memo: Option<synth_shadow::SynthMemo>,
+    /// The metavariable context's buffer, kept warm: a question neither allocates nor frees its
+    /// tables.
+    mctx: slean_meta_arena::MCtx,
 }
 
 /// RAII guard that swaps a [`Persist`] slot's `meta_locals` into `nbe_bridge`'s thread-local
@@ -7447,14 +7316,16 @@ pub fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box
         .unwrap_or_else(|| {
             Box::new(Persist {
                 arena: Default::default(),
-                dec: dec_seal::persist_new_dec(lctx.clone()),
-                session: None,
-                imported: ImportedMemo::default(),
-                spare: Vec::new(),
-                kept: None,
-                synth_memo: None,
+                slot: CtxSlot {
+                    dec: dec_seal::persist_new_dec(lctx.clone()),
+                    session: None,
+                    imported: Default::default(),
+                    spare: Vec::new(),
+                    kept: None,
+                    synth_memo: None,
+                    mctx: Default::default(),
+                },
                 meta_locals: Vec::new(),
-                spare_mctx: slean_meta_arena::MCtx::default(),
             })
         })
 }
@@ -7464,9 +7335,67 @@ pub(super) fn top_synth_marker() -> Option<lean_types::lean::meta::basic::SynthI
     PERSIST.with(|p| {
         p.fresh().try_borrow().ok().and_then(|g| {
             g.last()
-                .and_then(|s| s.synth_memo.as_ref().and_then(|m| m.marker.clone()))
+                .and_then(|s| s.slot.synth_memo.as_ref()?.marker.clone())
         })
     })
+}
+
+/// Runs `f` on a warm arena of this thread's ([`Persist`]) under Meta's environment, in the context
+/// `setup` completes; a constant the kernel environment lacks (this file's, not checked yet) is
+/// `find`'s. The context keeps what earlier questions left on the overlay and leaves its own there;
+/// an overlay past its bounds is dropped with all of it. `f` learns whether the overlay was kept.
+fn on_arena<T>(
+    m: &MetaM<'_>,
+    setup: impl FnOnce(&mut MetaCtx<'_>),
+    find: &dyn Fn(&Name) -> Option<lean_types::lean::declaration::ConstantInfo>,
+    f: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, bool) -> T,
+) -> T {
+    let kenv = m.inner().with_state(|s| {
+        // `Environment.base.private`: the kernel environment of everything this branch added.
+        let base = s
+            .env()
+            .as_obj()
+            .ctor()
+            .expect("an environment")
+            .field(0)
+            .clone();
+        base.ctor().expect("a visibility map").field(0).clone()
+    });
+    let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
+    let mut persist = take_persist(m.lctx());
+    let Persist {
+        arena,
+        slot,
+        meta_locals,
+    } = &mut *persist;
+    // `SLEAN_DEBUG=drop-native-caches`: every question starts on a fresh overlay, as one does
+    // after another thread's kernel check thawed the store (spec 027 FR43's test).
+    if drop_native_caches() {
+        arena.forget();
+    }
+    let mut ctx = new_meta_ctx(m, slot);
+    setup(&mut ctx);
+    let locals = guard_persist_locals(meta_locals);
+    let (out, too_big) = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
+        &kenv,
+        &|n| find(<Name as Value>::cast_ref(n)).map(|c| c.into_obj()),
+        arena,
+        ctx,
+        |chk, kept| {
+            let out = f(chk, kept);
+            if chk.ctx.session.is_none() {
+                *chk.ctx.session = Some(GlueSession::take(chk));
+            }
+            let too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
+                || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
+            (out, too_big)
+        },
+    );
+    drop(locals);
+    if !too_big {
+        put_persist(persist);
+    }
+    out
 }
 
 /// Returns a warm [`Persist`] slot to this thread's pool (at most 2 kept).
@@ -7491,7 +7420,6 @@ pub fn warm_persists() -> usize {
 #[allow(clippy::too_many_arguments)]
 fn shadow_question(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    session: &mut Option<GlueSession>,
     class: Class,
     input: &Expr,
     want: Want<'_>,
@@ -7639,9 +7567,7 @@ fn shadow_question(
     lap(4, &mut t);
     chk.ctx.dec.sync_fvar_decls_len();
     // The previous question's session continues ([`continue_session`]).
-    if continue_session(chk, session) {
-        chk.ctx.session_kept = true;
-    }
+    chk.ctx.session_kept = continue_session(chk);
     let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars)
         .into_iter()
         .map(|i| slean_meta_arena::LMVarDecl {

@@ -3305,19 +3305,26 @@ pub struct MetaArena {
 }
 
 impl MetaArena {
-    /// The store the overlay is on, and its thaws (0: none yet). A caller's record of overlay
-    /// ids holds while this stays the same.
-    pub fn store_id(&self) -> (u64, u64) {
-        self.store
+    /// The next call starts on an emptied overlay, as after another thread's check thawed the
+    /// store.
+    pub fn forget(&mut self) {
+        self.store = (0, 0);
     }
+}
+
+/// A context that keeps records of the overlay's terms by their ids.
+pub trait OverlayRecords {
+    /// The overlay was emptied: no id given out before names anything in it, and the next terms
+    /// take the same ids.
+    fn overlay_emptied(&mut self);
 }
 
 /// [`with_meta_checker`] on the overlay `arena` kept from earlier calls on the same store (a new
 /// one when the store is another, was reset, or was thawed since: interning finds an object in
 /// the store first, so an overlay must not hold what the store gained): what earlier calls
-/// interned stays, with its ids.
-/// `f` learns whether the overlay is the kept one (`false`: the caller's records of ids are void).
-pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
+/// interned stays, with its ids. `ctx` drops its records with the overlay's terms
+/// ([`OverlayRecords`]) before `f` runs; `f` learns whether the overlay is the kept one.
+pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx + OverlayRecords, R>(
     env: &Environment,
     fallback: &dyn Fn(&Obj) -> Option<Obj>,
     arena: &mut MetaArena,
@@ -3363,6 +3370,9 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
         };
         meta_locals_follow_overlay(kept);
         let mut chk = slean_meta_arena::Checker::with_ctx_on(st, &known.env, ctx, seed);
+        if !kept {
+            chk.ctx.overlay_emptied();
+        }
         chk.set_loader(&loading);
         let _kvt_guard = MetaKvtGuard::enter(known.kvt.clone());
         let r = f(&mut chk, kept);

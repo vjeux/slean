@@ -142,11 +142,8 @@ pub(super) fn take_interrupt() -> Option<lean_types::lean::exception::Exception>
 }
 
 /// The constant `n` of the environment the run's closures left ([`ADDED`]), if any.
-pub(super) fn added(n: &Name) -> Option<Obj> {
-    ADDED.with(|a| {
-        let a = a.fresh().borrow();
-        crate::env::environment::find(a.as_ref()?, n, false).map(|c| c.into_obj())
-    })
+pub(super) fn added(n: &Name) -> Option<lean_types::lean::declaration::ConstantInfo> {
+    ADDED.with(|a| crate::env::environment::find(a.fresh().borrow().as_ref()?, n, false))
 }
 
 /// Forgets the environment an earlier run's closures left (a new run's loader starts from its
