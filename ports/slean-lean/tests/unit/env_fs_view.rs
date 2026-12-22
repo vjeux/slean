@@ -375,7 +375,7 @@ fn concurrent_sessions_share_dir_and_root_lookups_without_epoch_thrash() {
 
     // Warm once so all 64 sessions start concurrently and hit the shared clock watermark.
     let mut handles = Vec::with_capacity(64);
-    let stats_before = slean_lean::env::fs_view::dir_stat_count();
+    let stats_before = slean_lean::env::fs_view::dir_read_count();
     for _ in 0..64 {
         let sp_paths = sp_paths.clone();
         let barrier = barrier.clone();
@@ -420,13 +420,13 @@ fn concurrent_sessions_share_dir_and_root_lookups_without_epoch_thrash() {
     for h in handles {
         h.join().unwrap();
     }
-    let stats_after = slean_lean::env::fs_view::dir_stat_count();
+    let stats_after = slean_lean::env::fs_view::dir_read_count();
     let delta = stats_after.saturating_sub(stats_before);
-    // 64 sessions * 200 iters * 61 dirs would trigger ~780,000+ stats under epoch thrashing;
-    // with `IMPORT_CLOCK` + `ROOT_CACHE`, every directory is stated at most ~1-2x per burst.
+    // 64 sessions * 200 iterations * 61 directories would list 780,000 and more if each import undid the others;
+    // with `IMPORT_CLOCK` and `ROOT_CACHE`, every directory is listed once or twice a burst.
     assert!(
         delta < 2_500,
-        "expected bounded dir stats across 64 concurrent sessions, got {delta}"
+        "the 64 concurrent sessions listed {delta} directories"
     );
 
     // Verify invalidation: adding a shadowing `TargetPkg` in entry 0 is seen by the next import.
@@ -551,4 +551,30 @@ fn relative_search_path_with_empty_entry_and_session_cwd_finds_root() {
     });
 
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 044 FR22: the next import sees what changed no directory's time: a file rewritten in place (a
+/// copy of another build over this one), and a file renamed in the tick of the clock its directory
+/// was listed in.
+#[test]
+fn what_changes_no_directory_s_time_is_seen_by_the_next_import() {
+    in_session(|| {
+        let d = scratch("ticks");
+        let (a, b) = (d.join("a.olean"), d.join("b.olean"));
+        put(&a, b"one");
+        begin_import_in(Vec::new());
+        let first = file_id(&a);
+        assert!(first.is_some());
+        std::fs::write(&a, b"another").unwrap();
+        begin_import_in(Vec::new());
+        assert_ne!(file_id(&a), first, "rewritten in place");
+        let listed = std::fs::metadata(&d).unwrap().modified().unwrap();
+        std::fs::rename(&a, &b).unwrap();
+        let dir = std::fs::File::open(&d).unwrap();
+        // (Windows sets no directory's time so)
+        let _ = dir.set_modified(listed);
+        begin_import_in(Vec::new());
+        assert!(exists(&b) && !exists(&a), "renamed");
+        let _ = std::fs::remove_dir_all(&d);
+    });
 }

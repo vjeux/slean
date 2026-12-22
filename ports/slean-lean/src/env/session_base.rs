@@ -210,7 +210,7 @@ pub(crate) fn start_for(
         matched
     };
     candidates.into_iter().find_map(|(_, env, files, start)| {
-        crate::elab::import::stale_file(&env, &files)
+        crate::elab::import::stale_file(&env, &files, start.arts.get())
             .is_none()
             .then_some(start)
     })
@@ -951,8 +951,9 @@ const MAKER_WAIT: std::time::Duration = std::time::Duration::from_secs(300);
 pub fn take(
     key: u64,
     opts: &lean_types::lean::data::options::Options,
+    arts: &Obj,
 ) -> Result<Result<LeanEnvironment, Making>, IoError> {
-    match take_base(key, opts)? {
+    match take_base(key, opts, arts)? {
         Took::Env(env) => return Ok(Ok(env)),
         Took::Declined => return Ok(Err(Making(None))),
         Took::NoBase => {}
@@ -990,7 +991,7 @@ pub fn take(
             .0;
     }
     drop(done);
-    Ok(match take_base(key, opts)? {
+    Ok(match take_base(key, opts, arts)? {
         Took::Env(env) => Ok(env),
         Took::NoBase | Took::Declined => Err(Making(None)),
     })
@@ -1013,7 +1014,11 @@ enum Took {
 /// context. [`Took::NoBase`] when no base holds the import (or a file changed since),
 /// [`Took::Declined`] when the registries differ (the import is then made cold, its initializers
 /// already run in the session).
-fn take_base(key: u64, opts: &lean_types::lean::data::options::Options) -> Result<Took, IoError> {
+fn take_base(
+    key: u64,
+    opts: &lean_types::lean::data::options::Options,
+    arts: &Obj,
+) -> Result<Took, IoError> {
     let (env, files, refresh, registry_then, reads) = {
         let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
         expire_pins(&mut bases);
@@ -1030,7 +1035,7 @@ fn take_base(key: u64, opts: &lean_types::lean::data::options::Options) -> Resul
         )
     };
     // Check `stale_file` outside `BASES` so concurrent sessions never serialize on file checks.
-    let stale = crate::elab::import::stale_file(&env, &files);
+    let stale = crate::elab::import::stale_file(&env, &files, arts);
     {
         let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((p, had_id)) = stale {

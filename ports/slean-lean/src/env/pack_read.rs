@@ -689,7 +689,7 @@ fn mapping(path: &Path) -> Result<slean_pack::raw::Backing, IoError> {
     mapping_with(path, false)
 }
 
-/// Like [`mapping`], but re-stats `path` directly (bypassing `fs_view`'s parent-directory cache)
+/// Like [`mapping`], but re-stats `path` directly (what `fs_view`'s import saw of it aside)
 /// and remaps if the file grew on disk (for instance after `lake_traces::fill_pack` appended a
 /// trailing section in place).
 fn mapping_fresh(path: &Path) -> Result<slean_pack::raw::Backing, IoError> {
@@ -995,12 +995,12 @@ fn name_is(tt: &TermTables<'_>, mut id: u32, m: &Name) -> Result<bool, Error> {
 }
 
 /// The package packs of a search-path directory: its `*.slean` files whose profile is a package
-/// pack's (`lib/lean/core.slean`, a package's `<name>.package.slean`), found once a process, or
-/// once an import while the directory is unchanged (spec 044 FR22).
+/// pack's (`lib/lean/core.slean`, a package's `<name>.package.slean`), found once an import
+/// (spec 044 FR22).
 pub fn package_packs(dir: &Path) -> Arc<Vec<PathBuf>> {
-    static FOUND: crate::env::fs_view::DirFacts<Arc<Vec<PathBuf>>> =
+    static FOUND: crate::env::fs_view::Facts<(u64, Arc<Vec<PathBuf>>)> =
         crate::env::fs_view::Facts::new();
-    crate::env::fs_view::of_dir(&FOUND, dir, || {
+    crate::env::fs_view::once_an_import(&FOUND, dir, || {
         let mut out = Vec::new();
         // A directory one of whose packs could not be made raw is listed again next time (a
         // long-lived process, a session worker or Lake, keeps no listing a passing failure made).
@@ -1132,64 +1132,20 @@ pub fn package_modules(dir: &Path) -> Vec<String> {
 /// `pkg` (`findOLean`'s root, `Init` of `Init.Data.List`), its roots read again only when its
 /// package packs change (spec 044 FR22: shared by a process's threads and sessions).
 pub fn package_holds_root(dir: &Path, pkg: &str) -> bool {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    type Packs = Vec<(PathBuf, Option<[u8; 32]>)>;
-    struct RootsEntry {
-        checked_at: AtomicU64,
-        packs: Packs,
-        roots: Arc<HashSet<String>>,
-    }
     // (the packs read, by path and content id, and the roots they hold)
-    static ROOTS: crate::env::fs_view::Facts<Arc<RootsEntry>> = crate::env::fs_view::Facts::new();
-
-    let e_since = crate::env::fs_view::current_epoch();
-    let held = ROOTS.get(dir);
-    if let (Some(e_since), Some(h)) = (e_since, &held)
-        && h.checked_at.load(Ordering::Acquire) >= e_since
-    {
-        return h.roots.contains(pkg);
-    }
-
-    let pack_paths = package_packs(dir);
-    if pack_paths.is_empty() {
-        if let Some(e_since) = e_since {
-            let checked_at = crate::env::fs_view::dir_identity(dir)
-                .map(|(at, _)| at)
-                .unwrap_or(e_since);
-            if let Some(h) = &held
-                && h.packs.is_empty()
-            {
-                h.checked_at.fetch_max(checked_at, Ordering::Release);
-            } else {
-                ROOTS.put(
-                    dir,
-                    Arc::new(RootsEntry {
-                        checked_at: AtomicU64::new(checked_at),
-                        packs: Vec::new(),
-                        roots: Arc::new(HashSet::default()),
-                    }),
-                );
-            }
-        }
+    type Roots = (Vec<(PathBuf, Option<[u8; 32]>)>, HashSet<String>);
+    static ROOTS: crate::env::fs_view::Facts<Arc<Roots>> = crate::env::fs_view::Facts::new();
+    let packs: Vec<_> = package_packs(dir)
+        .iter()
+        .map(|p| (p.clone(), pack_id(p)))
+        .collect();
+    if packs.is_empty() {
         return false;
     }
-    let packs: Packs = pack_paths
-        .iter()
-        .map(|p| {
-            let id = pack_id(p);
-            (p.clone(), id)
-        })
-        .collect();
-    let checked_at = e_since
-        .and_then(|_| crate::env::fs_view::dir_identity(dir).map(|(at, _)| at))
-        .unwrap_or(0);
-    if let Some(h) = &held
-        && h.packs == packs
+    if let Some(held) = ROOTS.get(dir)
+        && held.0 == packs
     {
-        if checked_at > 0 {
-            h.checked_at.fetch_max(checked_at, Ordering::Release);
-        }
-        return h.roots.contains(pkg);
+        return held.1.contains(pkg);
     }
     let mut roots = HashSet::default();
     for (path, _) in &packs {
@@ -1199,14 +1155,7 @@ pub fn package_holds_root(dir: &Path, pkg: &str) -> bool {
         let _ = pack.roots(&mut roots);
     }
     let holds = roots.contains(pkg);
-    ROOTS.put(
-        dir,
-        Arc::new(RootsEntry {
-            checked_at: AtomicU64::new(checked_at),
-            packs,
-            roots: Arc::new(roots),
-        }),
-    );
+    ROOTS.put(dir, Arc::new((packs, roots)));
     holds
 }
 

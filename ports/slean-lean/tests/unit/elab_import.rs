@@ -69,6 +69,6 @@ mod frozen_import_tests {
         assert_ne!(k, key("Mathlib", true, 0, 1, &[]));
         assert_ne!(k, key("Mathlib", true, 0, 2, &["/lib".to_string()]));
         // Nothing frozen in this process: no import is taken from the cache.
-        assert!(frozen_get(k).is_none());
+        assert!(frozen_get(k, &Obj::boxed(0)).is_none());
     }
 }
