@@ -95,42 +95,9 @@ pub fn close_with(m: &mut GrindM<'_>, mk: &Obj) -> Res<ActionResult> {
     }
 }
 
-<<<<<<< branch
-/// `concatTactic r mk`: `mk`'s tactic in front of a closed result's script when tracing.
-pub fn concat_tactic(m: &mut GrindM<'_>, r: ActionResult, mk: &Obj) -> Res<ActionResult> {
-    if tracing(m)? {
-        if let ActionResultView::Closed { seq } = r.view() {
-            let seq = seq.clone();
-            let tac = call_mk(m, mk)?;
-            return Ok(ActionResult::closed(List::cons(tac, seq)));
-        }
-    }
-    Ok(r)
-}
-
 /// `recordIfNeeded s? goal r mkTac`: when `r` closed the goal with `seq`, `mkTac` joins the script
 /// only if `seq` cannot close `goal` from the saved state `s?` without it (an unnecessary step may
 /// fail to replay once non-chronological backtracking prunes the `cases` step that enabled it).
-||||||| base
-/// `concatTactic r mk`: `mk`'s tactic in front of a closed result's script when tracing.
-pub fn concat_tactic(m: &mut GrindM<'_>, r: ActionResult, mk: &Obj) -> Res<ActionResult> {
-    if tracing(m)? {
-        if let ActionResultView::Closed { seq } = r.view() {
-            let seq = seq.clone();
-            let tac = call_mk(m, mk)?;
-            return Ok(ActionResult::closed(List::cons(tac, seq)));
-        }
-    }
-    Ok(r)
-}
-
-/// `recordIfNeeded s? goal r mkTac` (v4.37): when `r` closed the goal with `seq`, `mkTac` joins
-/// the script only if `seq` cannot close `goal` from the saved state `s?` without it.
-=======
-/// `recordIfNeeded s? goal r mkTac` (v4.37): when `r` closed the goal with `seq`, `mkTac` joins
-/// the script only if `seq` cannot close `goal` from the saved state `s?` without it.
-#[allow(dead_code)]
->>>>>>> main
 fn record_if_needed(
     m: &mut GrindM<'_>,
     saved: &Option<SavedState>,
@@ -162,14 +129,8 @@ pub fn terminal_action(
     kna: &Obj,
     kp: &Obj,
 ) -> Res<ActionResult> {
-<<<<<<< branch
     let saved = save_state_if_tracing(m)?;
-    let goal0 = goal.clone();
-||||||| base
-    let saved = None;
-    let goal0 = goal.clone();
-=======
->>>>>>> main
+    let saved_goal = saved.is_some().then(|| goal.clone());
     let (progress, goal2) = goal_m_run(m, goal, |g| {
         let r = Closure::cast_ref(check)
             .call(g, Vec::new())
@@ -179,16 +140,9 @@ pub fn terminal_action(
     if progress {
         if inconsistent(&goal2) {
             close_with(m, mk_tac)
-<<<<<<< branch
-        } else if tracing(m)? {
+        } else if let Some(orig_goal) = saved_goal {
             let r = call_k(m, kp, goal2)?;
-            record_if_needed(m, &saved, goal0, r, |m| call_mk(m, mk_tac))
-||||||| base
-        } else if false {
-            let r = call_k(m, kp, goal2)?;
-            record_if_needed(m, &saved, goal0, r, |m| call_mk(m, mk_tac))
-=======
->>>>>>> main
+            record_if_needed(m, &saved, orig_goal, r, |m| call_mk(m, mk_tac))
         } else {
             call_k(m, kp, goal2)
         }
@@ -275,64 +229,19 @@ pub fn solver_action(
         Ok(check_result_of(lean_types::Boxed::<u8>::cast_ref(&r).get()))
     })?;
     match result {
-<<<<<<< branch
-        CheckResult::None => call_k(m, kna, goal2),
-        CheckResult::Progress | CheckResult::Propagated => {
-||||||| base
-        CheckResult::None => call_k(m, kna, goal2),
-        CheckResult::Progress => call_k(m, kp, goal2),
-        CheckResult::Propagated => {
-=======
         CheckResult::None => {
             drop(saved_goal);
             call_k(m, kna, goal2)
         }
-        CheckResult::Progress => {
-            drop(saved_goal);
-            call_k(m, kp, goal2)
-        }
-        CheckResult::Propagated => {
->>>>>>> main
+        CheckResult::Progress | CheckResult::Propagated => {
             let ((), goal3) = goal_m_run(m, goal2, crate::grind::core::process_to_do)?;
             if inconsistent(&goal3) {
                 drop(saved_goal);
                 close_with(m, mk_tac)
-<<<<<<< branch
-            } else if tracing(m)? {
-                // The progress may be used by later steps even if no fact was propagated.
-||||||| base
-            } else if tracing(m)? {
-=======
             } else if let Some(orig_goal) = saved_goal {
->>>>>>> main
+                // The progress may be used by later steps even if no fact was propagated.
                 let r = call_k(m, kp, goal3)?;
-<<<<<<< branch
-                record_if_needed(m, &saved, goal, r, |m| call_mk(m, mk_tac))
-||||||| base
-                if let ActionResultView::Closed { seq } = r.view() {
-                    let seq = seq.clone();
-                    if check_seq_at(m, &saved, goal, seq.clone())? {
-                        Ok(ActionResult::closed(seq))
-                    } else {
-                        let tac = call_mk(m, mk_tac)?;
-                        Ok(ActionResult::closed(List::cons(tac, seq)))
-                    }
-                } else {
-                    Ok(r)
-                }
-=======
-                if let ActionResultView::Closed { seq } = r.view() {
-                    let seq = seq.clone();
-                    if check_seq_at(m, &saved, orig_goal, seq.clone())? {
-                        Ok(ActionResult::closed(seq))
-                    } else {
-                        let tac = call_mk(m, mk_tac)?;
-                        Ok(ActionResult::closed(List::cons(tac, seq)))
-                    }
-                } else {
-                    Ok(r)
-                }
->>>>>>> main
+                record_if_needed(m, &saved, orig_goal, r, |m| call_mk(m, mk_tac))
             } else {
                 call_k(m, kp, goal3)
             }
@@ -374,33 +283,7 @@ pub fn mbtc(m: &mut GrindM<'_>, goal: Goal, kna: &Obj, kp: &Obj) -> Res<ActionRe
         return call_k(m, kp, goal2);
     };
     let r = call_k(m, kp, goal2)?;
-<<<<<<< branch
-    record_if_needed(m, &saved, goal, r, |m| Ok(mbtc_syntax(m)))
-||||||| base
-    if let ActionResultView::Closed { seq } = r.view() {
-        let seq = seq.clone();
-        if check_seq_at(m, &saved, goal, seq.clone())? {
-            Ok(ActionResult::closed(seq))
-        } else {
-            let tac = mbtc_syntax(m);
-            Ok(ActionResult::closed(List::cons(tac, seq)))
-        }
-    } else {
-        Ok(r)
-    }
-=======
-    if let ActionResultView::Closed { seq } = r.view() {
-        let seq = seq.clone();
-        if check_seq_at(m, &saved, orig_goal, seq.clone())? {
-            Ok(ActionResult::closed(seq))
-        } else {
-            let tac = mbtc_syntax(m);
-            Ok(ActionResult::closed(List::cons(tac, seq)))
-        }
-    } else {
-        Ok(r)
-    }
->>>>>>> main
+    record_if_needed(m, &saved, orig_goal, r, |m| Ok(mbtc_syntax(m)))
 }
 
 // C entry signatures (the closures owned, as the compiled code passes them).

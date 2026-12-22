@@ -54,21 +54,7 @@ pub fn is_nat_num(e: &Expr) -> bool {
     app_of(&head, &args, INST_OF_NAT_NAT.get(), 1).is_some()
 }
 
-<<<<<<< branch
-/// `isNonnegIntNum e`: `e` is `@OfNat.ofNat _ _ (instOfNat _)`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNonnegIntNum", boxed)]
-pub fn is_nonneg_int_num(e: &Expr) -> bool {
-||||||| base
-/// `isNonnegIntNum e`: `e` is `@OfNat.ofNat _ _ (instOfNat _)`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNonnegIntNum", boxed)]
-pub fn is_nonneg_int_num(e: Expr) -> bool {
-    nonneg_int_num(&e)
-}
-
-fn nonneg_int_num(e: &Expr) -> bool {
-=======
-fn nonneg_int_num(e: &Expr) -> bool {
->>>>>>> main
+fn is_nonneg_int_num(e: &Expr) -> bool {
     let Some(inst) = of_nat_inst(e) else {
         return false;
     };
@@ -88,22 +74,6 @@ pub fn is_int_num(e: &Expr) -> bool {
     }
 }
 
-<<<<<<< branch
-/// `isNum e`: `isNatNum e || isIntNum e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNum", boxed)]
-pub fn is_num(e: &Expr) -> bool {
-    is_nat_num(e) || is_int_num(e)
-}
-
-||||||| base
-/// `isNum e`: `isNatNum e || isIntNum e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNum", boxed)]
-pub fn is_num(e: Expr) -> bool {
-    nat_num(&e) || int_num(&e)
-}
-
-=======
->>>>>>> main
 /// `isNatType e`: `e.isConstOf ``Nat`.
 pub fn is_nat_type(e: &Expr) -> bool {
     is_const_of(e, NAT.get())
@@ -114,70 +84,6 @@ pub fn is_int_type(e: &Expr) -> bool {
     is_const_of(e, INT.get())
 }
 
-<<<<<<< branch
-/// `isInstAddNat e`: `e` is `@instHAdd Nat instAddNat`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isInstAddNat", boxed)]
-pub fn is_inst_add_nat(e: &Expr) -> bool {
-    let (head, args) = spine(e);
-    match app_of(&head, &args, INST_HADD.get(), 2) {
-        Some([a, b]) => is_nat_type(a) && is_const_of(b, INST_ADD_NAT.get()),
-        _ => false,
-    }
-}
-||||||| base
-/// `isInstAddNat e`: `e` is `@instHAdd Nat instAddNat`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isInstAddNat", boxed)]
-pub fn is_inst_add_nat(e: Expr) -> bool {
-    inst_add_nat(&e)
-}
-=======
->>>>>>> main
-<<<<<<< branch
-
-/// `isNatAdd? e`: `some (a, b)` when `e` is `@HAdd.hAdd Nat Nat Nat (instHAdd Nat instAddNat) a b`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNatAdd?", boxed)]
-pub fn is_nat_add_q(e: &Expr) -> LOption<Prod<Expr, Expr>> {
-    let (head, args) = spine(e);
-    match app_of(&head, &args, HADD.get(), 6) {
-        Some([_, _, _, i, a, b]) if is_inst_add_nat(i) => {
-            LOption::some(Prod::new(a.clone(), b.clone()))
-        }
-        _ => LOption::none(),
-    }
-}
-||||||| base
-
-/// `isNatAdd? e`: `some (a, b)` when `e` is `@HAdd.hAdd Nat Nat Nat (instHAdd Nat instAddNat) a b`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNatAdd?")]
-pub fn is_nat_add_q(e: Expr) -> LOption<Prod<Expr, Expr>> {
-    let (head, args) = spine(&e);
-    match app_of(&head, &args, HADD.get(), 6) {
-        Some([_, _, _, i, a, b]) if inst_add_nat(i) => {
-            LOption::some(Prod::new(a.clone(), b.clone()))
-        }
-        _ => LOption::none(),
-    }
-}
-=======
->>>>>>> main
-<<<<<<< branch
-
-/// `isNatAdd e`: `e` is `@HAdd.hAdd _ _ _ (instHAdd Nat instAddNat) _ _`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNatAdd", boxed)]
-pub fn is_nat_add(e: &Expr) -> bool {
-    let (head, args) = spine(e);
-    matches!(app_of(&head, &args, HADD.get(), 6), Some([_, _, _, i, _, _]) if is_inst_add_nat(i))
-}
-||||||| base
-
-/// `isNatAdd e`: `e` is `@HAdd.hAdd _ _ _ (instHAdd Nat instAddNat) _ _`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNatAdd", boxed)]
-pub fn is_nat_add(e: Expr) -> bool {
-    let (head, args) = spine(&e);
-    matches!(app_of(&head, &args, HADD.get(), 6), Some([_, _, _, i, _, _]) if inst_add_nat(i))
-}
-=======
->>>>>>> main
 /// `isArithTerm e`: `e` is an application of an arithmetic operation, a numeral or a cast.
 pub fn is_arith_term(e: &Expr) -> bool {
     let (head, args) = spine(e);

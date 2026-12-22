@@ -156,26 +156,7 @@ pub fn is_forbidden_parent(parent: &LOption<Expr>) -> bool {
     match_app(parent, HDIV.get(), 6).is_some() || match_app(parent, HMOD.get(), 6).is_some()
 }
 
-<<<<<<< branch
 /// `isIneqParent parent?` (private): `a ≤ b` or `a < b`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.isIneqParent",
-    boxed
-)]
-||||||| base
-/// The export of `isForbiddenParent`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.isForbiddenParent",
-    boxed
-)]
-pub fn entry_is_forbidden_parent(parent: LOption<Expr>) -> bool {
-    is_forbidden_parent(&parent)
-}
-
-/// `isIneqParent parent?` (private): `a ≤ b` or `a < b`.
-=======
-/// `isIneqParent parent?` (private): `a ≤ b` or `a < b`.
->>>>>>> main
 pub fn is_ineq_parent(parent: &LOption<Expr>) -> bool {
     let Some(parent) = parent.get() else {
         return false;
@@ -363,20 +344,8 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
     for i in start.to_small().unwrap_or(size)..size {
         let x = vars.get(i).cloned().unwrap_or_else(|| {
             // not a Lean exception: `panic_m`'s default, after its message.
-<<<<<<< branch
             let _ = crate::grind::handles::panic_m::<()>("Error: index out of bounds");
-            Expr::bvar(Nat::small(0))
-||||||| base
-            let _ = crate::grind::handles::panic_m::<()>(
-                "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:178:41: index out of bounds",
-            );
-            Expr::bvar(Nat::small(0))
-=======
-            let _ = crate::grind::handles::panic_m::<()>(
-                "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:178:41: index out of bounds",
-            );
             crate::data::vocab::expr_consts::inst_inhabited_expr()
->>>>>>> main
         });
         let x2 = x.clone();
         let ps2 = ps.clone();

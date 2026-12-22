@@ -13,13 +13,7 @@
 //! `GoalM`. Entries from export!.
 
 use crate::grind::goal_types::{
-<<<<<<< branch
-    get_parents, get_root_enode, has_same_type_i, is_eq_false, is_eqv, is_inconsistent, set_enode,
-||||||| base
-    get_parents, get_root_enode, has_same_type, is_eq_false, is_eqv, is_inconsistent, set_enode,
-=======
-    get_parents, get_root_enode, has_same_type, is_eq_false, is_eqv, is_inconsistent,
->>>>>>> main
+    get_parents, get_root_enode, has_same_type_i, is_eq_false, is_eqv, is_inconsistent,
 };
 use crate::grind::handles::Res;
 use crate::name;

@@ -133,13 +133,7 @@ name! {
     LT_NORM_EXPR = "Lean.Grind.CommRing.lt_norm_expr",
     LE_NORM_EXPR_NC = "Lean.Grind.CommRing.le_norm_expr_nc",
     LT_NORM_EXPR_NC = "Lean.Grind.CommRing.lt_norm_expr_nc",
-<<<<<<< branch
-    EQ_NORM_EXPR_NC = "Lean.Grind.CommRing.eq_norm_expr_nc",
     EQ_OF_CHAR_ONE = "Lean.Grind.IsCharP.eq_of_charOne",
-||||||| base
-    EQ_NORM_EXPR_NC = "Lean.Grind.CommRing.eq_norm_expr_nc",
-=======
->>>>>>> main
     POLY = "Lean.Grind.CommRing.Poly",
     MON = "Lean.Grind.CommRing.Mon",
     EXPR = "Lean.Grind.CommRing.Expr",
