@@ -46,7 +46,7 @@ const MODULES: &[(&str, &str)] = &[
 /// The modules whose first run is refused the library.
 const AFTER: &str = "After";
 const REFUSED: &str =
-    "a module that loads one runs in a process of its own, and this one has already";
+    "a module that loads a library runs in a process of its own, and this one has already";
 
 const LOADER: &str = "import Lean.LoadDynlib
 def load (k : Nat) : IO Unit := Lean.loadDynlib s!\"@D/lib{k}.so\"

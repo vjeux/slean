@@ -72,6 +72,7 @@ pub fn main() -> i32 {
 pub(crate) fn set_up() -> Result<usize, String> {
     // spec 044 FR2: cells created from here to `freeze` are global ones
     slean_rt::session::enable();
+    slean_rt::own_pid::set_idle(idle_process);
     // spec 044 OQ2: the interpreter forgets a session's values and environment when it is freed
     slean_rt::session::on_session_end(slean_ir::interp::forget_session);
     // spec 044 FR5, FR27: before anything is interpreted or compiled, so that compiled code reads
@@ -436,6 +437,19 @@ fn status_kib(field: &str) -> Option<u64> {
         .ok()
 }
 
+/// spec 044 FR49: this program as a process that does nothing, whose id is a run's. Linux finds the
+/// program so even where its file was replaced since it started.
+fn idle_process() -> std::process::Command {
+    let program = if cfg!(target_os = "linux") {
+        "/proc/self/exe".into()
+    } else {
+        std::env::current_exe().unwrap_or_default()
+    };
+    let mut idle = std::process::Command::new(program);
+    idle.arg(slean_rt::own_pid::IDLE_FLAG);
+    idle
+}
+
 /// spec 044 FR17: the bases Lake's in-process modules keep, each an import two of them made
 /// (`session_base::offer_repeated_imports`).
 const LAKE_BASES: usize = 8;
@@ -444,6 +458,7 @@ const LAKE_BASES: usize = 8;
 /// builds directly as in-process sessions (called before builtin initialization).
 pub fn prepare_in_process_sessions() {
     slean_rt::session::enable();
+    slean_rt::own_pid::set_idle(idle_process);
     // spec 044 FR40: a module's run that breaks the process ends the build, by name
     slean_rt::runs::set_up(slean_lake::build::lake_workers::abandon);
     // spec 044 FR17: the imports two of the build's modules made are shared, as bases

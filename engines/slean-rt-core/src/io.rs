@@ -830,6 +830,12 @@ pub(crate) fn refused() -> Option<Owned> {
     crate::session::over().then(|| Owned::io_user_error("the run of this file is over"))
 }
 
+/// spec 044 FR49: [`refused`]'s error, for a run that needs what belongs to a whole process and leaves
+/// the one it shares ([`crate::session::leave`]).
+pub(crate) fn leaves(what: &'static str) -> Option<Owned> {
+    crate::session::leave(what).then(refused).flatten()
+}
+
 /// `Handle.mk (filename : @& String) (mode : FS.Mode) : IO Handle`
 #[abi(frame)]
 pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
@@ -2407,7 +2413,7 @@ pub fn lean_io_process_set_current_dir(path: Borrowed<'_>) -> Owned {
 #[abi(frame)]
 pub fn lean_io_process_get_pid() -> u32 {
     crate::observe::outside();
-    std::process::id()
+    crate::own_pid::id()
 }
 
 #[abi]
