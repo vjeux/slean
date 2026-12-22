@@ -1,7 +1,7 @@
 //! `cargo xtask aot-bench`: Lean's benchmark programs (`tests/compile_bench`) built as Lake
 //! executables twice and run against each other (spec 004 FR60).
 //!
-//! - Lean v4.36.0's build: each module compiled to C and by its bundled clang `-O3`, as Lean's users
+//! - stock Lean's build: each module compiled to C and by its bundled clang `-O3`, as Lean's users
 //!   get it.
 //! - slean's: each module's object compiled from its IR by Cranelift (spec 017 DEC-10), linked with
 //!   slean's static runtime.
@@ -18,8 +18,8 @@ use crate::rt::{Init, normalize, parse_init, run_capture, toolchain_dir, with_su
 use crate::util::{Args, repo_root};
 
 pub const USAGE: &str = "  aot-bench --lean-src <lean4 checkout> [--toolchain DIR] [--filter TEXT] [--runs N] [--keep DIR]
-      Build each benchmark program of Lean's tests/compile_bench as a Lake executable with Lean
-      v4.36.0 (its C, clang -O3) and with slean's toolchain (default target/slean-toolchain:
+      Build each benchmark program of Lean's tests/compile_bench as a Lake executable with stock
+      Lean (its C, clang -O3) and with slean's toolchain (default target/slean-toolchain:
       objects compiled from IR), check each build's output at the test size against the expected
       one and the builds' outputs at the benchmark size against each other, then run both
       interleaved N times (default 5): median wall times, their ratio and its geometric mean.
@@ -221,8 +221,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         std::fs::create_dir_all(&b.dir).map_err(|e| e.to_string())?;
         std::fs::write(b.dir.join("lakefile.toml"), lakefile(&programs))
             .map_err(|e| e.to_string())?;
-        std::fs::write(b.dir.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")
-            .map_err(|e| e.to_string())?;
+        let lean = format!("{}\n", slean_base::lean_release::TOOLCHAIN);
+        std::fs::write(b.dir.join("lean-toolchain"), lean).map_err(|e| e.to_string())?;
         for (p, _) in &programs {
             std::fs::copy(pile.join(&p.file), b.dir.join(format!("{}.lean", p.exe)))
                 .map_err(|e| format!("{}: {e}", p.file))?;
