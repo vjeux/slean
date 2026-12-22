@@ -1354,6 +1354,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if self.used {
             self.reset_session();
         }
+        self.verify_builtins_first();
         self.used = true;
     }
 
