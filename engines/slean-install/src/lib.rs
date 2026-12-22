@@ -426,14 +426,17 @@ mod tests {
             return;
         }
         let mut v = slean_pack::tables::ValueTable::default();
-        let a = v.intern(value_kind::CTOR, 0, &[Ref::Scalar(1)], &[]);
+        let a = v
+            .intern(value_kind::CTOR, 0, &[Ref::Scalar(1)], &[])
+            .unwrap();
         v.intern(
             value_kind::ARRAY,
             0,
             &[Ref::Value(a), Ref::Value(a)],
             &[7; 5],
-        );
-        let sections = slean_pack::write::value_sections(&v);
+        )
+        .unwrap();
+        let sections = slean_pack::write::value_sections(&v).unwrap();
         let raw = slean_pack::write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0;
         let pack = slean_pack::raw::Pack::open(std::sync::Arc::new(raw.clone())).unwrap();
         let compact = slean_pack::compact::encode(&pack, 3).unwrap();

@@ -1233,10 +1233,15 @@ mod tests {
     fn compact_object() -> (Vec<u8>, String) {
         use crate::format::{Profile, Ref, value_kind};
         let mut v = crate::tables::ValueTable::default();
-        let a = v.intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Scalar(2)], &[]);
-        v.intern(value_kind::ARRAY, 0, &[Ref::Value(a)], &[3; 9]);
-        let sections: Vec<crate::write::Section> =
-            crate::write::value_sections(&v).into_iter().collect();
+        let a = v
+            .intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Scalar(2)], &[])
+            .unwrap();
+        v.intern(value_kind::ARRAY, 0, &[Ref::Value(a)], &[3; 9])
+            .unwrap();
+        let sections: Vec<crate::write::Section> = crate::write::value_sections(&v)
+            .unwrap()
+            .into_iter()
+            .collect();
         let raw = crate::write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0;
         let id = hex(&raw[48..64]);
         let pack = crate::raw::Pack::open(std::sync::Arc::new(raw)).unwrap();

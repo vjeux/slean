@@ -6,6 +6,7 @@
 
 use crate::format::*;
 use crate::raw::{Error, Pack};
+use crate::tables::number;
 use crate::write::Section;
 use slean_term::NameNode;
 
@@ -36,7 +37,9 @@ pub fn index_bytes(names: &[u8], modules: &[u8], consts: &[u8]) -> Result<Vec<u8
         NameNode::from_le_bytes(r).map(|n| n.hash()).ok_or(bad)
     };
     let entries = |rows: &[u8], len: usize, table: SectionKind| -> Result<Vec<(u64, u32)>, Error> {
-        let mut v = Vec::with_capacity(rows.len() / len);
+        // (spec 017 FR69: the count, and so each row's index, is a 32-bit number)
+        let n = number(SectionKind::Index, rows.len() / len, u32::MAX)?;
+        let mut v = Vec::with_capacity(n as usize);
         for (i, r) in rows.chunks_exact(len).enumerate() {
             // A module row and a constant row both start with their name.
             v.push((hash(table, i, u32_at(r, 0))?, i as u32));
@@ -163,8 +166,9 @@ pub fn ir_index_bytes(
     }
     v.sort_unstable();
     v.dedup();
+    let n = number(SectionKind::IrIndex, v.len(), u32::MAX)?;
     let mut out = Vec::with_capacity(4 + v.len() * ENTRY);
-    out.extend_from_slice(&(v.len() as u32).to_le_bytes());
+    out.extend_from_slice(&n.to_le_bytes());
     for (h, r) in &v {
         out.extend_from_slice(&h.to_le_bytes());
         out.extend_from_slice(&r.to_le_bytes());

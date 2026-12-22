@@ -220,14 +220,18 @@ mod tests {
 
     fn sample() -> Vec<u8> {
         let mut v = ValueTable::default();
-        let a = v.intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Scalar(2)], &[]);
+        let a = v
+            .intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Scalar(2)], &[])
+            .unwrap();
         v.intern(
             value_kind::ARRAY,
             0,
             &[Ref::Value(a), Ref::Value(a)],
             &[3; 9],
-        );
-        let sections: Vec<write::Section> = write::value_sections(&v).into_iter().collect();
+        )
+        .unwrap();
+        let sections: Vec<write::Section> =
+            write::value_sections(&v).unwrap().into_iter().collect();
         write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0
     }
 

@@ -132,6 +132,10 @@ impl<'a> Reader<'a> {
         let mut v = 0u64;
         for shift in (0..64).step_by(7) {
             let c = self.byte()?;
+            // (the tenth byte holds the 64th bit alone)
+            if shift == 63 && c > 1 {
+                break;
+            }
             v |= u64::from(c & 0x7f) << shift;
             if c & 0x80 == 0 {
                 return Ok(v);
@@ -779,10 +783,11 @@ fn encode_exprs(b: &[u8], rows: u64) -> Result<Vec<Vec<u8>>> {
 /// u32 ids): the lengths and the data.
 fn encode_offsets(b: &[u8], rows: u64, unit: usize, what: &str) -> Result<Vec<Vec<u8>>> {
     let n = usize::try_from(rows).map_err(|_| corrupt(format!("{what}: rows")))?;
-    let off_len = (n + 1) * 4;
-    if off_len > b.len() {
-        return Err(Error::NotExact(format!("{what}: offsets past the section")));
-    }
+    let off_len = n
+        .checked_add(1)
+        .and_then(|k| k.checked_mul(4))
+        .filter(|&l| l <= b.len())
+        .ok_or_else(|| Error::NotExact(format!("{what}: offsets past the section")))?;
     let mut lens = Vec::with_capacity(n);
     if u32_at(b, 0) != 0 {
         return Err(Error::NotExact(format!("{what}: offsets starting past 0")));
@@ -821,10 +826,15 @@ fn value_counts(b: &[u8], rows: u64, refs: u64, scalars: u64) -> Result<Vec<(u32
         } else {
             (refs, scalars)
         };
-        if (i == 0 && (ra != 0 || sa != 0)) || rz < u64::from(ra) || sz < u64::from(sa) {
+        // (the last row's end is its section's, which spec 017 FR69 keeps to 32 bits)
+        let len = |z: u64, a: u32| z.checked_sub(a.into()).and_then(|l| u32::try_from(l).ok());
+        let (Some(r), Some(s)) = (len(rz, ra), len(sz, sa)) else {
+            return Err(Error::NotExact(format!("value {i}: ranges")));
+        };
+        if i == 0 && (ra != 0 || sa != 0) {
             return Err(Error::NotExact(format!("value {i}: ranges")));
         }
-        out.push(((rz - u64::from(ra)) as u32, (sz - u64::from(sa)) as u32));
+        out.push((r, s));
     }
     Ok(out)
 }
@@ -2446,7 +2456,7 @@ fn derive_rows_v2(
     exprs_out: &mut [u8],
 ) -> Result<()> {
     let exprs = ExprStreams::new(streams, rows)?;
-    let n = usize::try_from(rows).map_err(|_| corrupt("exprs: rows past memory"))?;
+    let n = u32::try_from(rows).map_err(|_| corrupt("exprs: rows past memory"))? as usize;
     if n.checked_mul(ROW) != Some(exprs_out.len()) {
         return Err(corrupt("exprs: rows are not the section's length"));
     }
@@ -2896,7 +2906,8 @@ mod tests {
         b.give_back();
         drop(b);
         let f = store.freeze();
-        let mut sections = crate::terms::sections(&f, f.counts());
+        let mut sections =
+            crate::terms::sections(&f, f.counts(), &crate::tables::Most::PACK).unwrap();
         if v2 {
             let e = sections
                 .iter_mut()
@@ -2905,28 +2916,36 @@ mod tests {
             e.bytes = slean_term::rows_v2::expr_rows(&f, e.rows as u32).concat();
         }
         let mut v = ValueTable::default();
-        let a = v.intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Name(c.0)], &[]);
-        let wide = v.intern(
-            value_kind::CTOR,
-            1,
-            &[Ref::Scalar(1 << 40), Ref::Expr(proj.0)],
-            &[9],
-        );
-        let arr = v.intern(
-            value_kind::ARRAY,
-            0,
-            &[Ref::Value(a), Ref::Value(wide)],
-            &[],
-        );
-        let _ = v.intern(
-            value_kind::CTOR,
-            3,
-            &[Ref::Value(arr), Ref::Level(su.0), Ref::Str(0)],
-            &[7, 0, 0, 0, 0, 0, 0, 0],
-        );
-        sections.extend(write::value_sections(&v));
+        let a = v
+            .intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Name(c.0)], &[])
+            .unwrap();
+        let wide = v
+            .intern(
+                value_kind::CTOR,
+                1,
+                &[Ref::Scalar(1 << 40), Ref::Expr(proj.0)],
+                &[9],
+            )
+            .unwrap();
+        let arr = v
+            .intern(
+                value_kind::ARRAY,
+                0,
+                &[Ref::Value(a), Ref::Value(wide)],
+                &[],
+            )
+            .unwrap();
+        let _ = v
+            .intern(
+                value_kind::CTOR,
+                3,
+                &[Ref::Value(arr), Ref::Level(su.0), Ref::Str(0)],
+                &[7, 0, 0, 0, 0, 0, 0, 0],
+            )
+            .unwrap();
+        sections.extend(write::value_sections(&v).unwrap());
         let mut l = ListTable::new();
-        l.intern(&[4, 5]);
+        l.intern(&[4, 5]).unwrap();
         sections.push(write::list_section(&l));
         let mut d = DeclTables::default();
         d.consts.push(ConstRow {
@@ -2975,7 +2994,7 @@ mod tests {
         b.give_back();
         drop(b);
         let f = store.freeze();
-        let sections = crate::terms::sections(&f, f.counts());
+        let sections = crate::terms::sections(&f, f.counts(), &crate::tables::Most::PACK).unwrap();
         let raw = write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0;
         let pack = Pack::open(Arc::new(raw.clone())).unwrap();
         let t = TermTables::of(&pack).unwrap();
@@ -3126,8 +3145,10 @@ mod tests {
             *b = x as u8;
         }
         scalars.extend(std::iter::repeat_n(7u8, CHUNK * 5 / 4));
-        v.intern(value_kind::CTOR, 0, &[Ref::Scalar(1)], &scalars);
-        let sections: Vec<write::Section> = write::value_sections(&v).into_iter().collect();
+        v.intern(value_kind::CTOR, 0, &[Ref::Scalar(1)], &scalars)
+            .unwrap();
+        let sections: Vec<write::Section> =
+            write::value_sections(&v).unwrap().into_iter().collect();
         let raw = write::to_bytes(Profile::Module, "test", &sections).0;
         let c = encode(&Pack::open(Arc::new(raw.clone())).unwrap(), 1).unwrap();
         let cp = Pack::open_compact(Arc::new(c.clone())).unwrap();
@@ -3176,5 +3197,23 @@ mod tests {
         for cut in [0, 13, HEADER_LEN, c.len() / 2, end - 1] {
             assert!(decode(&c[..cut]).is_err(), "cut at {cut}");
         }
+    }
+
+    /// spec 017 FR69: a last row whose references or scalars are more than a count holds is an
+    /// error, not a shorter row; and a varint past 64 bits is one.
+    #[test]
+    fn a_count_past_32_bits_is_an_error() {
+        let row = [0; VALUE_ROW];
+        let max = u64::from(u32::MAX);
+        let fits = value_counts(&row, 1, max, max).unwrap();
+        assert_eq!(fits, [(u32::MAX, u32::MAX)]);
+        assert!(value_counts(&row, 1, max + 2, 0).is_err());
+        assert!(value_counts(&row, 1, 0, max + 2).is_err());
+        assert!(encode_offsets(&[0; 4], u64::MAX, 1, "strings").is_err());
+        let mut long = vec![0xff; 9];
+        long.push(1);
+        assert_eq!(Reader::new(&long, "test").var().unwrap(), u64::MAX);
+        long[9] = 2;
+        assert!(Reader::new(&long, "test").var().is_err());
     }
 }
