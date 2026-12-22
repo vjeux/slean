@@ -587,16 +587,12 @@ pub(crate) struct Vk<
     keep: usize,
     /// The values a session holds before the next one starts ([`Buffers`]).
     session: usize,
-    /// The pairs compared before: found equal, which Lean's kernel never forgets in a check
-    /// (`m_success`), under the smaller key first; or not, under the two as they were asked, and the
-    /// turn it was ([`Vk::remembered`]).
-    deq_memo: MemoMap<(u32, u32), u32>,
+    /// The pairs found equal, which Lean's kernel never forgets in a check (`m_success`), the smaller key
+    /// first.
+    deq_memo: MemoMap<(u32, u32), ()>,
     /// The lambdas found equal to the eta-expansion of another value, with that value and the domain
     /// it was expanded over: a pair found equal like any other ([`Vk::eta`]).
     eta_equal: rustc_hash::FxHashSet<(V, V, V)>,
-    /// What [`Vk::whnf_core_cheap`] makes of a value a projection stops it on ([`CHEAP`]), by the
-    /// value, and the turn it was found in (spec 014 FR37, FR85).
-    cheap_core: MemoMap<u32, (V, u32)>,
     /// Whether a projection stopped the [`Vk::whnf_core_cheap`] under way.
     cheap_left: bool,
     /// The `whnf_core` that just ended is a K-like recursor's application left as it was because its
@@ -604,10 +600,6 @@ pub(crate) struct Vk<
     /// of no recursor's application, type_checker.cpp, v4.36.0, lines 520 to 532), as the two may be
     /// found equal later in the declaration, under `eagerReduce`.
     k_refused: bool,
-    /// Moves when a comparison made before may now find otherwise (spec 014 FR85): a value it met
-    /// stopped at a projection has been reduced in full since, or a pair has been found equal under
-    /// `eagerReduce`. What depends on neither is remembered with its turn, and answers in it alone.
-    turn: u32,
     /// The values made before the question under way of an inductive block's checker
     /// ([`Vk::forget_answers`]), 0 for any other check, and those of them it found something about.
     asked_vals: u32,
@@ -838,10 +830,9 @@ pub struct Buffers {
 /// A worker's memo maps ([`Buffers::memos`]).
 struct MemoMaps {
     eval: MemoMap<MemoKey, V>,
-    deq: MemoMap<(u32, u32), u32>,
+    deq: MemoMap<(u32, u32), ()>,
     deq_fail: MemoMap<(u32, u32), ()>,
     term_hashes: MemoMap<(u32, u32), u64>,
-    cheap_core: MemoMap<u32, (V, u32)>,
 }
 
 impl MemoMaps {
@@ -851,7 +842,6 @@ impl MemoMaps {
             deq: MemoMap::unbounded(1 << 10),
             deq_fail: MemoMap::unbounded(1 << 8),
             term_hashes: MemoMap::with_capacity(1 << 8),
-            cheap_core: MemoMap::with_capacity(1 << 8),
         }
     }
 }
@@ -1102,10 +1092,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             keep_levels: false,
             heavy: None,
             heavy_put_off: None,
-            cheap_core: b.memos.cheap_core,
             cheap_left: false,
             k_refused: false,
-            turn: 0,
             asked_vals: 0,
             asked: Vec::new(),
         };
@@ -1187,12 +1175,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.deq_memo.reset(self.keep / 2);
         self.eta_equal.clear();
         self.deq_fail.reset(self.keep / 4);
-        self.cheap_core.reset(self.keep / 4);
     }
 
     fn start_session(&mut self) {
         self.used = false;
-        self.turn = 0;
         self.cheap_left = false;
         self.k_refused = false;
         self.asked_vals = 0;
@@ -1230,7 +1216,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.term_hashes.reset(self.keep / 4);
         self.keys.clear();
         self.syntax_data.clear();
-        self.cheap_core.reset(self.keep / 4);
         self.loaded.clear();
         // The overlay's ids are handed out again from the first.
         self.support_local.clear();
@@ -1383,7 +1368,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 deq: self.deq_memo,
                 deq_fail: self.deq_fail,
                 term_hashes: self.term_hashes,
-                cheap_core: self.cheap_core,
             },
             verified: self.verified,
         }
@@ -1422,7 +1406,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + self.deq_memo.bytes()
             + self.deq_fail.bytes()
             + self.term_hashes.bytes()
-            + self.cheap_core.bytes()
             + map(&self.sub_index)
             + map(&self.support_memo)
             + map(&self.support_local)
@@ -1481,7 +1464,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             ("def-eq", self.deq_memo.bytes()),
             ("def-eq-fail", self.deq_fail.bytes()),
             ("term-hashes", self.term_hashes.bytes()),
-            ("whnf-core-cheap", self.cheap_core.bytes()),
             ("subst", map(&self.sub_index)),
             ("support", map(&self.support_memo)),
             ("support-local", map(&self.support_local)),
@@ -1550,11 +1532,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[inline(always)]
     fn number_of(&self, at: usize) -> u32 {
         number_below(at, self.most())
-    }
-
-    /// Starts a new [`Vk::turn`].
-    fn next_turn(&mut self) {
-        self.turn = self.number_of(self.turn as usize + 1);
     }
 
     /// One counted step: every `poll_every` of them, a poll of the budget and the `stop` callback.
@@ -3882,12 +3859,6 @@ mod buffers_tests {
         assert!(ends(|| w.open_local(V::NONE, V::NONE)));
         w.wide_sets.resize(w.most as usize, Box::new([]));
         assert!(ends(|| w.intern_wide(smallvec::smallvec![1, 1])));
-
-        // Turns: none is the mark of a pair found equal.
-        w.turn = w.most - 2;
-        w.next_turn();
-        assert_eq!(w.turn, w.most - 1);
-        assert!(ends(|| w.next_turn()));
 
         // The poll: seven eighths of the numbers are the most a check goes on with.
         let (mut w, _) = worker(&|w| w.vals.len().next_multiple_of(7) / 7 * 8);

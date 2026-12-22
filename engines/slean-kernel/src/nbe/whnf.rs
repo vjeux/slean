@@ -37,7 +37,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let k = self.key(v)?;
         let m = self.memo(k).whnf_core;
-        if m.is_value() {
+        if !m.is_none() {
             return Ok(if m == k { v } else { m });
         }
         self.whnf_core_fill(v)
@@ -57,16 +57,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Records `r`, the full `whnf_core` of `v`, for every value of its term (`k`, [`Vk::key`]): `k` itself
-    /// where nothing reduces, each value then its own form, with its binder names. A comparison that met
-    /// the term stopped at a projection ([`CHEAP`]) would now meet `r`: what it found is asked again
-    /// ([`Vk::turn`]).
+    /// where nothing reduces, each value then its own form, with its binder names.
     fn set_whnf_core(&mut self, v: V, k: V, r: V) {
-        let m = self.memo_mut(k);
-        let met = m.whnf_core == CHEAP;
-        m.whnf_core = if r == v { k } else { r };
-        if met && r != v {
-            self.next_turn();
-        }
+        self.memo_mut(k).whnf_core = if r == v { k } else { r };
     }
 
     /// Lean's `whnf_core` with `cheap_proj` (spec 014 FR37), as definitional equality reduces a side:
@@ -84,15 +77,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let k = self.key(v)?;
         let m = self.memo(k).whnf_core;
-        if m.is_value() {
+        if !m.is_none() {
             return Ok(if m == k { v } else { m });
-        }
-        if m == CHEAP
-            && let Some(&(r, turn)) = self.cheap_core.get(&k.0)
-            && turn == self.turn
-        {
-            self.cheap_left = true;
-            return Ok(r);
         }
         self.whnf_core_cheap_miss(v)
     }
@@ -113,9 +99,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             // No projection stopped it: the full result, but for the names of bound variables, which
             // Lean's cache takes from a term reduced in full.
             self.set_whnf_core(v, k, r);
-        } else if !self.memo(k).whnf_core.is_value() {
-            self.memo_mut(k).whnf_core = CHEAP;
-            self.cheap_core.insert(k.0, (r, self.turn));
         }
         Ok(r)
     }
