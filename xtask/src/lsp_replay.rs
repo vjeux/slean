@@ -997,6 +997,9 @@ pub fn open_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
     let uri = format!("file://{}", file.display());
     let mut plain_env = env.clone();
+    if !env.iter().any(|(k, _)| k == "SLEAN_PROOF_CACHE") {
+        env.push(("SLEAN_PROOF_CACHE".to_string(), "1".to_string()));
+    }
     plain_env.retain(|(k, _)| k != "SLEAN_PROOF_CACHE");
     plain_env.push(("SLEAN_PROOF_CACHE".to_string(), "0".to_string()));
     let mut times: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
