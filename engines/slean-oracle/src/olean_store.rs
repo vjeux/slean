@@ -243,7 +243,8 @@ mod tests {
         // An `.ir` whose copy was not kept asks for another run too; its `.ir.sig` is bytes alone.
         let ir = |h: &str| map(&[("lib/A.ir", h), ("lib/A.ir.sig", "aa01")]);
         let d =
-            crate::corpus::artifact_differences_with(&ir("fffe"), &ir("aa02"), Some(&st), &same);
+            crate::corpus::artifact_differences_with(&ir("fffe"), &ir("aa02"), Some(&st), &same)
+                .differ;
         assert_eq!(
             d,
             [format!(

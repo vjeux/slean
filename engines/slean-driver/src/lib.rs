@@ -118,7 +118,6 @@ pub fn library_setup() {
         slean_lean::env::native_slean::install_pack_hooks();
         slean_base::panic::install_hook();
         slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
-        slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
         lean_obj::states::set_stub_test(slean_ir::interp::is_stub_fn);
         slean_lean::grind::goal_fields::register_states();
         // Not in slean's own binary, which exports this setup too: its `lean`, `lake` and servers

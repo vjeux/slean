@@ -297,35 +297,6 @@ pub unsafe fn run_init(
     io_ok()
 }
 
-/// The evaluator of a nullary declaration's IR body (slean-ir's interpreter), which a binary
-/// registers before Lean's initializers run: an `init!` step computes with it a constant of a
-/// module whose ported constants the compiled initializer would register (spec 002 FR5).
-static CONSTANT_EVALUATOR: OnceLock<fn(&str, &str) -> Result<usize, String>> = OnceLock::new();
-
-/// Registers the constant evaluator (the first registration wins).
-pub fn set_constant_evaluator(f: fn(&str, &str) -> Result<usize, String>) {
-    let _ = CONSTANT_EVALUATOR.set(f);
-}
-
-/// The value (owned) of the nullary declaration `decl` of `module`, computed from its IR by the
-/// registered evaluator (`init!`).
-pub fn eval_constant(module: &str, decl: &str) -> *mut lean_object {
-    eval_constant_bits(module, decl) as usize as *mut lean_object
-}
-
-/// As [`eval_constant`], for a declaration of a scalar type: its value's bits.
-pub fn eval_constant_bits(module: &str, decl: &str) -> u64 {
-    let Some(f) = CONSTANT_EVALUATOR.get() else {
-        slean_base::panic::abort_with(&format!(
-            "slean: init! of {module} computes {decl} with the interpreter, which this binary did not register (port::set_constant_evaluator)"
-        ));
-    };
-    match f(module, decl) {
-        Ok(p) => p as u64,
-        Err(e) => slean_base::panic::abort_with(&format!("slean: init! of {module}: {decl}: {e}")),
-    }
-}
-
 /// Where an init step stores its value (spec 002 FR5): one of its module's globals, by address,
 /// in the global's C type.
 #[derive(Clone, Copy)]
@@ -378,8 +349,6 @@ pub enum Step {
         global: *mut *mut lean_object,
         value: Lit,
     },
-    /// An eager constant the interpreter computes from the declaration's IR.
-    Constant { decl: &'static str, store: Store },
 }
 
 // SAFETY: a step's pointers are its module's globals, which only the module's initializers write,
@@ -470,26 +439,6 @@ pub unsafe fn run_steps(
                     *global = v;
                 }
             }
-            // SAFETY: `store` is the constant's global, of its type (the caller's contract).
-            Step::Constant { decl, store } => unsafe {
-                if let Store::Obj(g) = store {
-                    let v = eval_constant(module, decl);
-                    lean_mark_persistent(v);
-                    *g = v;
-                    continue;
-                }
-                let bits = eval_constant_bits(module, decl);
-                match store {
-                    Store::None | Store::Obj(_) => {}
-                    Store::U8(g) => *g = bits as u8,
-                    Store::U16(g) => *g = bits as u16,
-                    Store::U32(g) => *g = bits as u32,
-                    Store::U64(g) => *g = bits,
-                    Store::Usize(g) => *g = bits as usize,
-                    Store::F32(g) => *g = f32::from_bits(bits as u32),
-                    Store::F64(g) => *g = f64::from_bits(bits),
-                }
-            },
         }
     }
     None

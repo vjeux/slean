@@ -283,7 +283,6 @@ slean-ir	interp	STACK_THRESHOLD	thread-local	thread	this thread's stack limit fo
 slean-ir	interp	NATIVE_ELSEWHERE	lock	process	the codes whose native symbol was found outside the executable, asked again when that file is unloaded (spec 015 FR73)
 slean-ir	interp::cxx::abi	ABI	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	interp::env_registry	R	lock	process	environments loaded from files, registered for the process's life: stub closures name them by index
-slean-ir	interp::eval_constant_for_init	INTERPS	thread-local	immutable	spec 003 FR22: interpreters over the toolchain's own .ir files for init!'s constants, made while the initializers run (the pristine phase): the same values whatever ran before
 slean-ir	interp::init_globals	C	lock	session-scoped	[init] values by the session that ran the initializer and declaration (spec 044 FR5), a session reading its own
 slean-ir	interp::jit_threshold	T	once	immutable	a tuning value read once from the process environment or configuration, before any session
 slean-ir	interp::session_consts	C	lock	session-scoped	compiled code's constants by session (spec 044 FR27), each held by its session and forgotten when it ends
@@ -2487,7 +2486,6 @@ slean-leanobj	for_each	VISITED	thread-local	thread	emptied tables this thread's 
 slean-leanobj	for_each	VISITED_OFFSET	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (the visited sets of forEachOffset traversals)
 slean-leanobj	instantiate_mvars	INSTANTIATED	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
 slean-leanobj	obj::zero_data	ZERO	once	immutable	constants computed once from the binary
-slean-leanobj	port	CONSTANT_EVALUATOR	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-leanobj	port	DEFERRAL	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-leanobj	port	DEFERRED	atomic	process	how many initializers were deferred, which an importer compares around its imports' initializers (the pristine phase's machinery)
 slean-leanobj	port	DEFERRING	atomic	process	whether module initializers are deferred, the start-up's machinery (begin_deferral)

@@ -647,7 +647,9 @@ fn logical_exprs() -> Vec<Obj> {
 #[test]
 fn bv_logical_exprs_hash_and_compare_as_lean() {
     use slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::bv_logical_expr_eq;
-    let Some(root) = sysroot() else { return };
+    let Some(root) = slean_test_env::stock_lean() else {
+        return;
+    };
     let dir = std::env::temp_dir().join(format!("slean-bv-logical-hash-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();

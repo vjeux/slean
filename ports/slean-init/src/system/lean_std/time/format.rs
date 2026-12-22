@@ -1103,7 +1103,10 @@ mod tests {
     /// parses.
     #[test]
     fn dates_parse_in_either_format() {
-        assert_eq!(parse_american("12-14-2026").ok(), Some((2026.into(), 12, 14)));
+        assert_eq!(
+            parse_american("12-14-2026").ok(),
+            Some((2026.into(), 12, 14))
+        );
         assert_eq!(parse_sql("2026-12-14").ok(), Some((2026.into(), 12, 14)));
         assert_eq!(parse_sql("-0044-03-15").ok(), Some(((-44).into(), 3, 15)));
         let e = parse_sql("2026-02-30").err().map(|e| (e.at, e.msg));

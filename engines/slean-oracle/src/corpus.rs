@@ -1023,11 +1023,6 @@ fn replace_bytes(bytes: &mut [u8], from: &[u8], to: &[u8]) {
     }
 }
 
-/// The differences between two sides' build outputs, one line per file (none: identical). An
-/// `.olean` part whose bytes differ is no difference when its module is the reference's (spec 001
-/// DEC-8, spec 040 FR58: `slean_olean::equiv`), nor an `.ir` whose module's IR is the reference's up to the
-/// renumbering of Lean's name generator (spec 001 DEC-9: `crate::ir_equiv`); `.ilean` and the rest
-/// compare byte for byte.
 /// The differences between two sides' build outputs ([`artifact_differences_with`]).
 #[derive(Debug, Default)]
 pub struct Differences {
@@ -1037,6 +1032,11 @@ pub struct Differences {
     pub explained: Vec<String>,
 }
 
+/// The differences between two sides' build outputs, one line per file (none: identical). An
+/// `.olean` part whose bytes differ is no difference when its module is the reference's (spec 001
+/// DEC-8, spec 040 FR58: `slean_olean::equiv`), nor an `.ir` whose module's IR is the reference's up to the
+/// renumbering of Lean's name generator (spec 001 DEC-9: `crate::ir_equiv`); `.ilean` and the rest
+/// compare byte for byte.
 pub fn artifact_differences(
     reference: &BTreeMap<String, String>,
     slean: &BTreeMap<String, String>,
