@@ -759,6 +759,9 @@ pub struct LeanEnv<O: Objects = Borrowed> {
     module_memo: slean_base::sync::Mutex<Option<(FnId, Option<ImportedModule>)>>,
     /// What the modules it imports are, once asked for ([`LeanEnv::imports`]).
     imports: OnceLock<Arc<Imports>>,
+    /// The names that the module being elaborated declares itself and an imported module too, once asked for
+    /// ([`LeanEnv::redeclared`]).
+    redeclared: OnceLock<FxSet<FnId>>,
 }
 
 /// spec 003 FR21's positive control, checked as this crate compiles: a shared environment crosses
@@ -795,11 +798,60 @@ impl<O: Objects> LeanEnv<O> {
             objs,
             module_memo: Default::default(),
             imports: Default::default(),
+            redeclared: Default::default(),
         }
     }
 
-    /// The imported module that declares `f`, if any.
+    /// The imported module that declares `f`, if any. Not for a name that the module being elaborated declares
+    /// itself (spec 015 FR88): the environment's index of modules can name an import's for it too, one that
+    /// the file doesn't see (behind a `meta import`), and the file's own definition is the one it declares.
     fn imported_module(&self, f: &Name) -> Option<ImportedModule> {
+        let module = self.module_with(f)?;
+        let here = || slean_lean::compiler_ir::compiler::ir::compiler_m::declares_here;
+        (!here()(self.env(), &name_obj(intern(f)))).then_some(module)
+    }
+
+    /// spec 015 FR88: the names that the module being elaborated declares itself and the environment's index of
+    /// modules gives an import too ([`LeanEnv::imported_module`]).
+    fn redeclared(&self) -> &FxSet<FnId> {
+        self.redeclared.get_or_init(|| {
+            use slean_lean::compiler_ir::compiler::ir::compiler_m::names_declared_here;
+            let names = names_declared_here(self.env());
+            let names = names.iter().map(|n| name_id(n.as_obj()));
+            names
+                .filter(|&f| self.module_with(&name_of(f)).is_some())
+                .collect()
+        })
+    }
+
+    /// spec 015 FR88: whether the imported function `f`'s code (or `f._boxed`'s), an `Env` scope's, calls a function
+    /// by a name that the module being elaborated declares itself ([`LeanEnv::redeclared`]): it meant the
+    /// import's, which it can't be given here, and it runs nowhere.
+    fn calls_the_files_name(&self, f: FnId, boxed: bool, m: u32) -> bool {
+        let redeclared = self.redeclared();
+        if redeclared.is_empty() || self.imports().scopes[m as usize] != Scope::Env {
+            return false;
+        }
+        let Some(d) = self.find_decl_at(f, boxed, Some(u64::from(m))) else {
+            return false;
+        };
+        let Some(d) = decoded_decl(d.as_obj()) else {
+            return true;
+        };
+        let slean_ir::types::Decl::Fdecl { body, .. } = &*d else {
+            return false;
+        };
+        let mut used = Vec::new();
+        body.callees(&mut used);
+        let base = |g: &Name| match g.last_str() {
+            Some("_boxed") => g.prefix(),
+            _ => g.clone(),
+        };
+        used.iter().any(|g| redeclared.contains(&intern(&base(g))))
+    }
+
+    /// The imported module that the environment's index of modules names for `f`, if any.
+    fn module_with(&self, f: &Name) -> Option<ImportedModule> {
         let id = intern(f);
         let mut memo = self.module_memo.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((g, m)) = &*memo
@@ -1312,7 +1364,7 @@ impl<O: Objects> LeanEnv<O> {
                 let name = name_of(f);
                 let here = || self.imported_module(&name).map(|m| m.idx as u32);
                 let found = match scoped(f) {
-                    None => match here() {
+                    None => match self.module_with(&name).map(|m| m.idx as u32) {
                         Some(m) => Found::Imported(self.code_in(m, f, boxed)),
                         None => Found::Local,
                     },
@@ -1353,6 +1405,17 @@ impl<O: Objects> LeanEnv<O> {
                 });
                 found
             }
+        };
+        // spec 015 FR88: the module being elaborated declares the name itself (whichever module the environment's
+        // index of modules names), or the imported code calls a function by such a name
+        let here = || self.imported_module(&name_of(f)).map(|m| m.idx as u32);
+        let found = match (found, scoped(f)) {
+            (Found::Imported(_), None) if here().is_none() => Found::Local,
+            (Found::Imported(code), None) => {
+                let calls = || here().is_some_and(|m| self.calls_the_files_name(f, boxed, m));
+                Found::Imported(code.filter(|_| !calls()))
+            }
+            (found, _) => found,
         };
         match found {
             Found::Imported(code) => code,

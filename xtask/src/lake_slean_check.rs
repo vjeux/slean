@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod after_an_edit;
+mod declared_here;
 mod left_tasks;
 mod names_of_lake;
 mod one_ends;
@@ -6100,6 +6101,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a library a module loads is that module's alone (spec 044 FR43)",
         own_wrong.is_empty(),
         own_wrong.join("\n"),
+    );
+    // 115. A module's own function, for a name an import's import declares too: see [`declared_here`].
+    let declared_wrong =
+        declared_here::wrong(&scratch.join("declared-here"), &lake, native_env[0])?;
+    step(
+        115,
+        "a module's own function runs for its own code (spec 015 FR88)",
+        declared_wrong.is_empty(),
+        declared_wrong.join("\n"),
     );
     // 111. An edit reaches every job it reaches in stock Lake's build (spec 031 FR112): see
     // [`after_an_edit`].

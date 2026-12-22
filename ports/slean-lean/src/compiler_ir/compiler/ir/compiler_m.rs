@@ -369,6 +369,21 @@ fn read_decl_key(decl_name: &Name) {
     }
 }
 
+/// spec 015 FR88: whether the module being elaborated has an IR declaration of `decl_name` itself.
+pub fn declares_here(env: &LeanEnvironment, decl_name: &Name) -> bool {
+    read_decl_key(decl_name);
+    slean_record::unrecorded(|| decl_map(env.clone())).contains(decl_name)
+}
+
+/// The names of the module being elaborated's own IR declarations.
+pub fn names_declared_here(env: &LeanEnvironment) -> Vec<Name> {
+    let map = slean_record::unrecorded(|| decl_map(env.clone()));
+    map.foldl(Vec::new(), |mut names, n, _| {
+        names.push(n.clone());
+        names
+    })
+}
+
 /// `Lean.IR.findEnvDecl`.
 #[lean_obj::lean_export("Lean.IR.findEnvDecl")]
 pub fn find_env_decl(env: LeanEnvironment, decl_name: Name) -> LOption<Decl> {
