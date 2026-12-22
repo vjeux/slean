@@ -3411,7 +3411,7 @@ pub(crate) struct ImportedMemo {
     /// What those answers were worked out with ([`in_realization`]), in the imports' environment
     /// and in this file's constants'.
     realizations: [Option<(GlueSession, KeptCaches)>; 2],
-    /// The terms whose `whnf`, type or argument information read what no key holds when they were
+    /// The terms whose type or argument information read what no key holds when they were
     /// worked out ([`slean_meta_arena::ctx::ReduceCtx::reads_unkeyed`]).
     reads_unkeyed: FxHashSet<ExprId>,
 }

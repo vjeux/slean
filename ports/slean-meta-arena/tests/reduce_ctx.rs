@@ -75,6 +75,8 @@ struct Meta {
     beats: std::cell::Cell<u64>,
     charge: HashMap<ExprId, u64>,
     reduce_by_whnf: HashMap<ExprId, (ExprId, u64)>,
+    /// `Meta.Cache.whnf` as the question finds it.
+    lean_whnf: HashMap<ExprId, ExprId>,
 }
 
 impl ReduceCtx for Meta {
@@ -153,6 +155,10 @@ impl ReduceCtx for Meta {
         })
     }
 
+    fn lean_whnf_cached(chk: &mut Checker<'_, Self>, e: ExprId) -> Option<ExprId> {
+        chk.ctx.lean_whnf.get(&e).copied()
+    }
+
     fn unfold(chk: &mut Checker<'_, Self>, c: ExprId) -> Option<ExprId> {
         match chk.st.expr_view(c) {
             ExprView::Const(n, _) => chk.ctx.bodies.get(&n).copied(),
@@ -180,6 +186,7 @@ fn meta() -> Meta {
         beats: std::cell::Cell::new(0),
         charge: HashMap::new(),
         reduce_by_whnf: HashMap::new(),
+        lean_whnf: HashMap::new(),
     }
 }
 
@@ -361,6 +368,45 @@ fn a_whnf_hit_charges_what_a_run_counts() {
             15,
             "a hit: `f x` inside it, which Lean computes again"
         );
+    });
+}
+
+/// spec 027 FR43: Meta's `whnf` cache is asked before a closed term is reduced (`whnfImp`'s `cached?`), so a
+/// checker without the caches of the one that filed the answer reduces nothing again: on a new overlay a
+/// long evaluation was worked out a second time and only then looked up. A term with a free variable is not
+/// Meta's cache's.
+#[test]
+fn metas_whnf_cache_is_asked_before_a_closed_term_is_reduced() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (ty, t, f, _) = terms(&mut m.st);
+        let name = m.st.mk_name_from_dotted("x");
+        m.ctx.fvars.insert(
+            FOREIGN_FVAR | 1,
+            LocalDecl {
+                name,
+                ty,
+                value: None,
+                bi: BinderInfo::Default,
+            },
+        );
+        let x = m.st.mk_fvar(FVarId(FOREIGN_FVAR | 1));
+        let (ft, fx) = (m.st.mk_app(f, t), m.st.mk_app(f, x));
+        let fft = m.st.mk_app(f, ft);
+        // Each reduction charges. Meta's cache has `f t`, with an answer of its own to tell it by.
+        for e in [ft, fx, fft] {
+            m.ctx.charge.insert(e, 100);
+        }
+        m.ctx.lean_whnf.insert(ft, ty);
+        m.ctx.lean_whnf.insert(fx, ty);
+        assert_eq!(m.whnf(ft).unwrap(), ty);
+        assert_eq!(m.ctx.beats.get(), 0, "nothing was reduced");
+        assert_eq!(m.whnf(fx).unwrap(), x);
+        assert_eq!(m.ctx.beats.get(), 100, "`f x` has a free variable");
+        // `f (f t)`, which it lacks, is reduced: to `f t`, and that by itself, as `whnfCore` asks no cache.
+        assert_eq!(m.whnf(fft).unwrap(), t);
+        assert_eq!(m.ctx.beats.get(), 300);
     });
 }
 

@@ -343,7 +343,7 @@ pub trait ReduceCtx: Sized {
         Some(c)
     }
 
-    /// Whether `e`'s `whnf`, type or argument information read something unkeyed when it was
+    /// Whether `e`'s type or argument information read something unkeyed when it was
     /// worked out before, so that Meta's cache is asked before it is worked out again. A hint:
     /// without it the cache is asked after ([`Self::lean_forget_since`]).
     #[inline(always)]

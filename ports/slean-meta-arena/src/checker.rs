@@ -2364,18 +2364,17 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             return Ok(r);
         }
-        // spec 027 FR43: Meta's own `whnf` cache answers a closed term with universe metavariables,
-        // whose result it keeps whatever was assigned since (`whnfImp`'s `cached?`), one whose
-        // reduction reads an option, whose result it keeps whatever the options are since, and
-        // under `diagnostics` every closed term: reduced again its unfoldings would count again.
-        // There the engine's caches do not answer: they also keep what Meta works out in caches
-        // apart (`realizeValue`'s) or has dropped since.
+        // spec 027 FR43: Meta's own `whnf` cache answers a closed term it has (`whnfImp`'s `cached?`),
+        // whatever was assigned and whatever the options are since. It is asked before anything is
+        // worked out: on a new overlay, where the engine's caches are gone, the parts of a long
+        // evaluation worked out again are as deep as those Meta's cache holds and other objects,
+        // each compared with its equal node by node. A term with universe metavariables is Meta's
+        // cache's alone, and under `diagnostics` every closed one: reduced again its unfoldings
+        // would count again. There the engine's caches do not answer: they also keep what Meta
+        // works out in caches apart (`realizeValue`'s) or has dropped since.
         let closed = cacheable && !self.st.expr(e).has_fvar();
         let lean_cache = closed && (diag || self.st.expr(e).has_mvar());
-        let reads_unkeyed = closed && !lean_cache && self.ctx.reads_unkeyed(e);
-        if (lean_cache || reads_unkeyed)
-            && let Some(r) = C::lean_whnf_cached(self, e)
-        {
+        if closed && let Some(r) = C::lean_whnf_cached(self, e) {
             self.ctx.note_unkeyed(UnkeyedReads::OPTION);
             return Ok(r);
         }
@@ -2411,7 +2410,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let before = self.ctx.name_counter();
         let (ticks0, mark, reads) = (self.ticks, self.beats_mark(), self.mvar_reads);
         let unkeyed = self.ctx.unkeyed_reads();
-        let lean_mark = (closed && !lean_cache && !reads_unkeyed).then(|| self.lean_mark());
         self.check_stack()?;
         let (r, frames) = self.count_frames(|c| {
             let depth = c.rec_depth;
@@ -2426,15 +2424,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         let unkeyed = self.ctx.unkeyed_reads().since(unkeyed);
         let read_option = unkeyed & UnkeyedReads::OPTION != 0;
-        if let Some(mark) = lean_mark
-            && read_option
-        {
-            self.ctx.note_reads_unkeyed(e);
-            if let Some(r) = C::lean_whnf_cached(self, e) {
-                self.forget_since(mark);
-                return Ok(r);
-            }
-        }
         let r = r?;
         if lean_cache || closed && read_option {
             // `cache useCache e r`.
