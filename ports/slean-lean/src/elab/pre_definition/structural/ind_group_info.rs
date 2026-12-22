@@ -146,11 +146,8 @@ pub fn ind_group_inst_nested_type_formers(
     igi: IndGroupInst,
 ) -> MetaResult<LArray<Expr>> {
     use crate::meta::basic::MetaOps;
-    use lean_types::OptionApi as _;
     use lean_types::init::prelude::NameApi as _;
-    use lean_types::lean::declaration::{
-        ConstantInfoView, ConstantValApi as _, RecursorValApi as _,
-    };
+    use lean_types::lean::declaration::{ConstantValApi as _, RecursorValApi as _};
     use lean_types::lean::elab::pre_definition::structural::ind_group_info::{
         IndGroupInfoApi as _, IndGroupInstApi as _,
     };
@@ -162,23 +159,7 @@ pub fn ind_group_inst_nested_type_formers(
     }
     let first = info.all().get(0).cloned().unwrap_or_else(Name::anonymous);
     let rec_name = Name::str(first, lean_obj::LString::new("rec"));
-    // `getConstInfoRec recName`
-    let env = {
-        use crate::core::rt::CoreOps;
-        m.inner().env()
-    };
-    let found = crate::env::environment::find_q(env, rec_name.clone(), false);
-    let rec_val = match found.get().map(|c| c.view()) {
-        Some(ConstantInfoView::RecInfo { val }) => val.clone(),
-        _ => {
-            let msg = crate::m!(
-                "`",
-                crate::data::vocab::message_format::of_const_name_port(rec_name, false),
-                "` is not a recursor"
-            );
-            return crate::elab::port_util::throw_error(m, msg);
-        }
-    };
+    let rec_val = crate::core::rt::monad_env::get_const_info_rec(m, rec_name.clone())?;
     if rec_val.num_motives() != &num_motives(info) {
         return crate::meta::imports::panic_meta(
             m,

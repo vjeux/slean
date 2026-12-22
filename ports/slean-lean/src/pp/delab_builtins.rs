@@ -4117,25 +4117,7 @@ fn instantiate_struct_default_value_fn_q(
         .iter()
         .count();
     if us.iter().count() != n_params {
-        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-            &LString::new("Lean.Meta.Structure"),
-            &LString::new("Lean.Meta.instantiateStructDefaultValueFn?"),
-            lean_obj::Nat::from_u64(202),
-            lean_obj::Nat::from_u64(2),
-            &LString::new("assertion violation: us.length == cinfo.levelParams.length\n  "),
-        );
-        // `assert!`'s `panic!` returns `DelabM`'s default: `throw default`
-        lean_types::externs::init::prelude::panic_core::<Obj>(
-            &lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
-            msg,
-        );
-        // `Inhabited` is a one-field structure: its default
-        return Err(Exception::from_obj(
-            crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-                .get()
-                .clone()
-                .into_obj(),
-        ));
+        return Ok(crate::meta::generic::default_value_levels_differ().into_obj());
     }
     let mut val = crate::env::core_m_ops::instantiate_value_level_params(
         m.inner_mut().inner_mut(),

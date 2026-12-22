@@ -116,6 +116,13 @@ impl ToMessageData for Syntax {
     }
 }
 
+impl ToMessageData for lean_obj::Nat {
+    /// Through `ToFormat Nat`: `Format.text (toString n)`.
+    fn to_message_data(&self) -> MessageData {
+        of_text(&self.to_string())
+    }
+}
+
 impl ToMessageData for usize {
     /// Through `ToFormat Nat`: `Format.text (toString n)`.
     fn to_message_data(&self) -> MessageData {

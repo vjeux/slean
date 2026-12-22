@@ -460,9 +460,8 @@ pub mod mutual {
     /// `t₁ ⊕' t₂ ⊕' t₃` as the right-nested chain of v4.36.
     pub fn pack_type(m: &mut MetaM<'_>, ds: &[Expr]) -> R<Expr> {
         {
-            let (last, rest) = ds.split_last().expect("Mutual.packType: an empty array");
-            let mut r = last.clone();
-            for d in rest.iter().rev() {
+            let mut r = crate::data::panic::back(ds, default_expr);
+            for d in ds[..ds.len().saturating_sub(1)].iter().rev() {
                 r = crate::meta::app_builder::mk_app_m(m, N_PSUM.get(), &[d.clone(), r])?;
             }
             Ok(r)

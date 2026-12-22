@@ -63,11 +63,13 @@ pub fn unfold_local_decl(
         )?;
         match res.get() {
             Some(p) => Ok(p.snd().clone()),
-            // Lean: `unreachable!`, whose default `MVarId` is anonymous.
-            None => {
-                calls::lean_panic("unreachable code has been reached");
-                Ok(MVarId::mk(crate::tactic::names::anonymous()))
-            }
+            None => crate::meta::imports::unreachable_meta(
+                m,
+                "Lean.Meta.unfoldLocalDecl",
+                "Lean.Meta.Tactic.Unfold",
+                43,
+                94,
+            ),
         }
     })
 }

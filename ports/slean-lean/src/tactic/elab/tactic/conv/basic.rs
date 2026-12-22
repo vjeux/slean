@@ -267,6 +267,9 @@ pub fn conv_clear(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> Meta
 
 /// `evalClear`: `clear h₁ ... hₙ` in `conv` mode.
 pub fn eval_clear(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_of_kind(stx, K_CONV_CLEAR.get()) {
+        return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
     let hs: Vec<Syntax> = syntax::args(&syntax::arg(stx, 1)).iter().cloned().collect();
     let fvar_ids = get_fvar_ids(t, &hs)?;
     let fvar_ids = with_main_context(t, |t| Ok(calls::sort_fvar_ids(meta(t), &fvar_ids)?))?;
@@ -406,6 +409,8 @@ static K_WITH_REDUCIBLE: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
 static K_TACTIC_RFL: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
     lean_obj::LeanStatic::new();
 static K_CONV: lean_obj::LeanStatic<lean_types::init::prelude::Name> = lean_obj::LeanStatic::new();
+static K_CONV_CLEAR: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
+    lean_obj::LeanStatic::new();
 static K_CONV_SEQ: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
     lean_obj::LeanStatic::new();
 static K_CONV_SEQ1_INDENTED: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
@@ -431,6 +436,7 @@ pub fn init() {
     K_WITH_REDUCIBLE.set(dotted("Lean.Parser.Tactic.withReducible"));
     K_TACTIC_RFL.set(dotted("Lean.Parser.Tactic.tacticRfl"));
     K_CONV.set(dotted("Lean.Parser.Tactic.Conv.conv"));
+    K_CONV_CLEAR.set(dotted("Lean.Parser.Tactic.Conv.clear"));
     K_CONV_SEQ.set(dotted("Lean.Parser.Tactic.Conv.convSeq"));
     K_CONV_SEQ1_INDENTED.set(dotted("Lean.Parser.Tactic.Conv.convSeq1Indented"));
     K_CONV_PATTERN.set(dotted("Lean.Parser.Tactic.Conv.pattern"));

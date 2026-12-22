@@ -9,6 +9,7 @@
 //! `CodeLiveness`'s `ToString`/`ToMessageData` instances and the `RefPointed` witnesses are built
 //! here (spec 002 FR16).
 
+pub(crate) use crate::data::vocab::expr::fvar_id_bang;
 use crate::elab_decl::dm::{self, DoElabM, R, do_fn, msg, name_of, text};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
@@ -58,11 +59,6 @@ pub(crate) fn decl_type(d: &LocalDecl) -> Expr {
 /// `decl.toExpr`.
 pub(crate) fn decl_to_expr(d: &LocalDecl) -> Expr {
     crate::data::vocab::local_context::to_expr(d.clone())
-}
-
-/// `e.fvarId!`.
-pub(crate) fn fvar_id_bang(e: &Expr) -> FVarId {
-    crate::data::vocab::expr::fvar_id_bang(e)
 }
 
 /// `mkFreshUserName n` (`Core.mkFreshUserName`, lifted).
@@ -2925,7 +2921,7 @@ pub fn mk_do_elem_elab_attribute_unsafe(
 
 /// `warnIntrinsicExperimental kw what` (src/Lean/Elab/Do/Basic.lean; runtime's, from elab-do):
 /// unless `experimental.intrinsic` is set, a warning at `kw` that `what` is experimental
-/// (monad-generic; `MonadOptions`' instance is its `getOptions`).
+/// (monad-generic).
 #[lean_obj::lean_export("Lean.Elab.Do.warnIntrinsicExperimental", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
 pub fn warn_intrinsic_experimental(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
@@ -2938,7 +2934,7 @@ pub fn warn_intrinsic_experimental(
     use lean_obj::Value as _;
     use lean_obj::closure::Closure;
     let bind = Closure::cast_ref(monad.to_bind().bind()).clone();
-    let get_options = opts.as_obj().clone();
+    let get_options = lean_types::lean::data::options::MonadOptionsApi::get_options(&opts).clone();
     let caps = vec![
         monad.into_obj(),
         mlog.into_obj(),

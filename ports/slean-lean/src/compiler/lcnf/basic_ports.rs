@@ -41,7 +41,7 @@ pub mod entries {
         )
     }
 
-    fn default_code(pu: Purity) -> Code {
+    pub fn default_code(pu: Purity) -> Code {
         inhabited(
             crate::compiler::lcnf::basic_ports::derived::lean_compiler_lcnf_inst_inhabited_code(
                 pu as u8,

@@ -750,14 +750,7 @@ pub fn find_module_of(m: &mut MetaM<'_>, decl: Name) -> Result<LOption<Name>, Ex
                 let names = crate::env::environment::all_imported_module_names(&env);
                 LOption::some(match idx.to_small().and_then(|i| names.get(i)) {
                     Some(n) => n.clone(),
-                    None => panic_at(
-                        "Init.GetElem",
-                        "outOfBounds",
-                        18,
-                        2,
-                        "index out of bounds",
-                        Name::anonymous(),
-                    ),
+                    None => crate::data::panic::out_of_bounds(Name::anonymous()),
                 })
             }
         },

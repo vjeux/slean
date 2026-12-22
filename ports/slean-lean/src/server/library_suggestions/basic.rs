@@ -753,18 +753,16 @@ pub fn get_selector_impl(m: &mut MetaM<'_>) -> R<lean_types::Option<Closure>> {
         return Ok(lean_types::Option::none());
     };
     // `try evalConstCheck Selector ``Selector declName catch _ => return none`.
-    let opts = m.options().clone();
-    let r = crate::env::environment::eval_const_check(
-        env,
-        &opts,
+    use lean_obj::except::LeanException as _;
+    let selector = crate::core::rt::monad_env::eval_const_check(
+        m,
         crate::data::vocab::closed::mk_name("Lean.LibrarySuggestions.Selector"),
-        decl_name,
+        &decl_name,
     );
-    match lean_types::init::prelude::Except::<LString, Obj>::from_obj(r).view() {
-        lean_types::init::prelude::ExceptView::Ok { a0 } => {
-            Ok(lean_types::Option::some(Closure::from_obj(a0.clone())))
-        }
-        _ => Ok(lean_types::Option::none()),
+    match selector {
+        Ok(f) => Ok(lean_types::Option::some(Closure::from_obj(f))),
+        Err(e) if e.is_interrupt() || e.is_runtime() => Err(e),
+        Err(_) => Ok(lean_types::Option::none()),
     }
 }
 

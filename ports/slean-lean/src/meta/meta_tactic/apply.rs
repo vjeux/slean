@@ -8,6 +8,7 @@
 //! originals, through [`crate::meta::meta_tactic::calls`].
 
 use crate::core::rt::message::indent_expr;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
@@ -71,13 +72,6 @@ pub fn init() {
     MSG_NOT_INDUCTIVE.set(calls::string_to_message_data(
         "target is not an inductive datatype",
     ));
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a metavariable"),
-    }
 }
 
 fn is_mvar(e: &Expr) -> bool {

@@ -7,6 +7,8 @@
 //! state, and every function of the monad takes it next to the `&mut MetaM` handle. No compiled
 //! code outside the module runs that monad. Calls into compiled Lean go through [`calls`].
 
+use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::tactic::calls;
 use crate::tactic::expr_util::{
     app_fn_args, is_atomic, mk_app_n, update_binder, update_let, update_mdata, update_proj,
@@ -114,20 +116,6 @@ fn has_macro_scopes(n: &Name) -> bool {
 
 fn is_anonymous(n: &Name) -> bool {
     matches!(n.view(), NameView::Anonymous)
-}
-
-fn fvar_id_of(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => unreachable!("`withLocalDecl`/`withLetDecl` pass a free variable"),
-    }
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a fresh metavariable"),
-    }
 }
 
 // ---------------------------------------------------------------------------------------------

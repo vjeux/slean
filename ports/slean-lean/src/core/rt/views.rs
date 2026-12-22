@@ -145,13 +145,22 @@ impl ExprExt for Expr {
     }
     #[inline]
     fn mvar_id(&self) -> &MVarId {
-        field0_if::<MVarId>(self, expr_tag::MVAR).expect("mvarId!: metavariable expected")
+        field0_if::<MVarId>(self, expr_tag::MVAR).unwrap_or_else(|| {
+            let _ = crate::data::vocab::expr::mvar_id_bang(self);
+            MVarId::cast_ref(NO_NAME.get().as_obj())
+        })
     }
     #[inline]
     fn fvar_id(&self) -> &FVarId {
-        field0_if::<FVarId>(self, expr_tag::FVAR).expect("fvarId!: free variable expected")
+        field0_if::<FVarId>(self, expr_tag::FVAR).unwrap_or_else(|| {
+            let _ = crate::data::vocab::expr::fvar_id_bang(self);
+            FVarId::cast_ref(NO_NAME.get().as_obj())
+        })
     }
 }
+
+/// The id that `fvarId!` and `mvarId!` give where Lean's panic (which they report).
+static NO_NAME: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(Name::anonymous);
 
 /// `Level.Data`'s flags (Lean/Level.lean).
 pub trait LevelExt {

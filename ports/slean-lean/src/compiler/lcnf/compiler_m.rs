@@ -4,7 +4,9 @@
 use crate::compiler::lcnf::basic::{
     alt_update_alt, alt_update_code, arg_update_type, code_update_cases, code_update_fun,
     code_update_jmp, code_update_let, code_update_return, code_update_unreach,
-    let_value_update_args, let_value_update_fvar, let_value_update_proj, map_mono_m,
+    let_value_update_args, let_value_update_box, let_value_update_fvar, let_value_update_is_shared,
+    let_value_update_proj, let_value_update_reset, let_value_update_reuse, let_value_update_unbox,
+    map_mono_m,
 };
 use crate::core::rt::trace::TraceM;
 use crate::core::rt::views::ExprUpdate;
@@ -168,26 +170,59 @@ pub(crate) fn norm_args_imp(s: &FVarSubst, args: &LArray<Arg>, translator: bool)
     }
 }
 
-/// `normLetValueImp` on a pure value.
+/// `normLetValueImp`.
 pub(crate) fn norm_let_value_imp(s: &FVarSubst, e: &LetValue, translator: bool) -> LetValue {
     match e.view() {
         LetValueView::Erased | LetValueView::Lit { .. } => e.clone(),
         LetValueView::Proj {
             r#struct: fvar_id, ..
-        } => match norm_fvar_imp(s, fvar_id, translator) {
+        }
+        | LetValueView::Sproj { var: fvar_id, .. }
+        | LetValueView::Uproj { var: fvar_id, .. }
+        | LetValueView::Oproj { var: fvar_id, .. } => match norm_fvar_imp(s, fvar_id, translator) {
             NormFVarResult::Fvar(f) => let_value_update_proj(e, f),
             NormFVarResult::Erased => LetValue::erased(),
         },
-        LetValueView::Const { args, .. } => {
+        LetValueView::Const { args, .. }
+        | LetValueView::Ctor { args, .. }
+        | LetValueView::Fap { args, .. }
+        | LetValueView::Pap { args, .. } => {
             let_value_update_args(e, norm_args_imp(s, args, translator))
         }
+        LetValueView::Reset { n, var } => match norm_fvar_imp(s, var, translator) {
+            NormFVarResult::Fvar(f) => let_value_update_reset(e, n.clone(), f),
+            NormFVarResult::Erased => LetValue::erased(),
+        },
+        LetValueView::Reuse {
+            var,
+            i,
+            update_header,
+            args,
+        } => match norm_fvar_imp(s, var, translator) {
+            NormFVarResult::Fvar(f) => {
+                let args = norm_args_imp(s, args, translator);
+                let_value_update_reuse(e, f, i.clone(), update_header, args)
+            }
+            NormFVarResult::Erased => LetValue::erased(),
+        },
+        LetValueView::Box { ty, fvar_id } => match norm_fvar_imp(s, fvar_id, translator) {
+            NormFVarResult::Fvar(f) => let_value_update_box(e, ty.clone(), f),
+            NormFVarResult::Erased => LetValue::erased(),
+        },
+        LetValueView::Unbox { fvar_id } => match norm_fvar_imp(s, fvar_id, translator) {
+            NormFVarResult::Fvar(f) => let_value_update_unbox(e, f),
+            NormFVarResult::Erased => LetValue::erased(),
+        },
+        LetValueView::IsShared { fvar_id } => match norm_fvar_imp(s, fvar_id, translator) {
+            NormFVarResult::Fvar(f) => let_value_update_is_shared(e, f),
+            NormFVarResult::Erased => LetValue::erased(),
+        },
         LetValueView::Fvar { fvar_id, args } => match norm_fvar_imp(s, fvar_id, translator) {
             NormFVarResult::Fvar(f) => {
                 let_value_update_fvar(e, f, norm_args_imp(s, args, translator))
             }
             NormFVarResult::Erased => LetValue::erased(),
         },
-        _ => unreachable!("normLetValueImp: an impure value in pure code"),
     }
 }
 

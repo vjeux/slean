@@ -5,6 +5,8 @@
 //!
 //! Safe code over the `GoalM` handle and lean-types views; entries from export!.
 
+use crate::data::vocab::expr::app_arg_bang as app_arg;
+use crate::data::vocab::expr::app_fn_bang as app_fn;
 use crate::grind::handles::{Res, meta};
 use crate::name;
 use lean_obj::{Int, Nat, Obj, Value};
@@ -62,14 +64,6 @@ fn one() -> Level {
 
 fn app_n(f: Expr, args: &[Expr]) -> Expr {
     args.iter().fold(f, |acc, a| Expr::app(acc, a.clone()))
-}
-
-fn app_fn(e: &Expr) -> Expr {
-    crate::data::vocab::expr::app_fn_bang(e)
-}
-
-fn app_arg(e: &Expr) -> Expr {
-    crate::data::vocab::expr::app_arg_bang(e)
 }
 
 /// `e.isAppOfArity n k`.

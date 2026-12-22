@@ -707,13 +707,13 @@ pub fn foldl_new_entries_unsafe(
 
 /// `mapMAux (m := Id) (pure ∘ f) n` (src/Lean/Data/PersistentHashMap.lean): the node with every
 /// value mapped, its shape kept (collision keys, entry keys, `null`s and child nodes in place).
-fn map_node(n: &Obj, f: &Closure) -> Obj {
+fn map_node(n: &Obj, f: &mut dyn FnMut(&Obj) -> Obj) -> Obj {
     let c = n.ctor().expect("a node");
     if c.tag() == 1 {
         // `collision keys vals _`: the proof is erased
         let vs: Vec<Obj> = LArray::<Obj>::cast_ref(c.field(1))
             .iter()
-            .map(|v| f.apply1(v.clone()))
+            .map(&mut *f)
             .collect();
         return Obj::new_ctor(1, [c.field(0).clone(), LArray::from_vec(vs).into_obj()], 0).finish();
     }
@@ -726,7 +726,7 @@ fn map_node(n: &Obj, f: &Closure) -> Obj {
             }
             let ec = e.ctor().expect("an entry");
             if ec.tag() == 0 {
-                let v = f.apply1(ec.field(1).clone());
+                let v = f(ec.field(1));
                 Obj::new_ctor(0, [ec.field(0).clone(), v], 0).finish()
             } else {
                 Obj::new_ctor(1, [map_node(ec.field(0), f)], 0).finish()
@@ -740,7 +740,17 @@ fn map_node(n: &Obj, f: &Closure) -> Obj {
 /// a one-field structure).
 #[lean_obj::lean_export("Lean.PersistentHashMap.map", erased = [0, 1, 2], boxed, red_arg(x5, x6))]
 pub fn map(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, pm: PMap, f: Obj) -> PMap {
-    PMap::from_obj(map_node(pm.as_obj(), Closure::cast_ref(&f)))
+    let f = Closure::cast_ref(&f);
+    PMap::from_obj(map_node(pm.as_obj(), &mut |v| f.apply1(v.clone())))
+}
+
+/// `pm.map f` for a Rust `f`: every entry stays where it is.
+pub fn map_values<K: Value, V: Value, W: Value>(
+    pm: &PersistentHashMap<K, V>,
+    mut f: impl FnMut(&V) -> W,
+) -> PersistentHashMap<K, W> {
+    let root = map_node(pm.as_obj(), &mut |v| f(V::cast_ref(v)).into_obj());
+    PersistentHashMap::from_obj(root)
 }
 
 /// The entries of a node in `foldl`'s order, as `(key, value)` pairs.

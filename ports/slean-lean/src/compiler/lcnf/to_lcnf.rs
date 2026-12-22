@@ -145,7 +145,7 @@ pub fn eta_if_under_applied(m: &mut ToLcnfM<'_>, e: Expr, arity: &Nat, k: Obj) -
 pub fn visit_app_default_const(m: &mut ToLcnfM<'_>, f: Expr, args: LArray<Expr>) -> Res<Arg> {
     let env = m.inner().inner().env();
     let ExprView::Const { decl_name, us } = f.view() else {
-        unreachable!("visitAppDefaultConst: not a constant");
+        return Ok(unreachable("visitAppDefaultConst", 658, 34));
     };
     let (decl_name, us) = (decl_name.clone(), us.clone());
     // `args.mapM`: the same (empty) array object when empty, else the visited arguments in place.
@@ -1193,9 +1193,20 @@ fn idx(n: &Nat) -> usize {
     n.to_u64().map_or(usize::MAX, |n| n as usize)
 }
 
-/// `xs[i]!`, in bounds by construction at every use.
-fn at<T: Value + Clone>(xs: &LArray<T>, i: usize) -> T {
-    xs.get(i).cloned().expect("ToLCNF: an index in bounds")
+/// `xs[i]!` of expressions.
+fn at(xs: &LArray<Expr>, i: usize) -> Expr {
+    crate::elab_decl::util::get_bang(xs, i, crate::meta::meta_tactic::calls::default_expr)
+}
+
+/// `unreachable!` in `toLCNF.<decl>`: its report, and `M`'s default there, the argument `erased`.
+fn unreachable(decl: &str, line: u32, col: u32) -> Arg {
+    crate::compiler::unreachable_unit(
+        &format!("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.{decl}"),
+        "Lean.Compiler.LCNF.ToLCNF",
+        line,
+        col,
+    );
+    Arg::erased()
 }
 
 /// `toLCNF.visitCases`: a `casesOn` application. Lean runs `isInductivePredicateVal` and the
@@ -1230,12 +1241,11 @@ pub fn visit_cases(
     let ty = infer_type(m, &app)?;
     let mut result_type = to_lcnf_type(m, ty)?;
     let type_name = cases_info.ind_name().clone();
-    let env = m.inner().inner().env();
-    let info = crate::env::environment::find_q(env.clone(), type_name.clone(), false);
-    let Some(lean_types::lean::declaration::ConstantInfoView::InductInfo { val: ind_val }) =
-        info.get().map(|c| c.view())
+    let core = m.inner_mut().inner_mut();
+    let info = crate::core::rt::monad_env::get_const_info(core, type_name.clone())?;
+    let lean_types::lean::declaration::ConstantInfoView::InductInfo { val: ind_val } = info.view()
     else {
-        unreachable!("visitCases: not an inductive type");
+        return Ok(unreachable("visitCases", 739, 55));
     };
     let ind_val = ind_val.clone();
     if cases_info.alt_num_params().is_empty() {
@@ -1249,22 +1259,21 @@ pub fn visit_cases(
     })?;
     if is_pred.get() {
         let num_params = idx(ind_val.num_params());
-        let ctor0 = ind_val
-            .ctors()
-            .iter()
-            .next()
-            .cloned()
-            .expect("visitCases: an inductive predicate with one constructor");
-        let ctor_info = crate::env::environment::find_q(env, ctor0, false);
-        let Some(lean_types::lean::declaration::ConstantInfoView::CtorInfo { val: ctor_val }) =
-            ctor_info.get().map(|c| c.view())
+        let ctors: Vec<Name> = ind_val.ctors().iter().cloned().collect();
+        let ctor0 = crate::data::panic::elem(&ctors, 0, Name::anonymous);
+        let ctor_info =
+            crate::core::rt::monad_env::get_const_info(m.inner_mut().inner_mut(), ctor0)?;
+        let lean_types::lean::declaration::ConstantInfoView::CtorInfo { val: ctor_val } =
+            ctor_info.view()
         else {
-            unreachable!("visitCases: not a constructor");
+            return Ok(unreachable("visitCases", 747, 64));
         };
         let ctor_type = ctor_val.to_constant_val().r#type().clone();
-        let alt0 = at(cases_info.alt_num_params(), 0);
-        let CasesAltInfoView::Ctor { num_fields, .. } = alt0.view() else {
-            unreachable!("visitCases: not a constructor alternative");
+        // (one alternative at least: checked above)
+        let Some(CasesAltInfoView::Ctor { num_fields, .. }) =
+            cases_info.alt_num_params().get(0).map(|a| a.view())
+        else {
+            return Ok(unreachable("visitCases", 748, 66));
         };
         let num_ctor_fields = idx(num_fields);
         let k = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
@@ -1286,14 +1295,9 @@ pub fn visit_cases(
                         {
                             Some(j) => at(outer, num_params + 1 + j),
                             None => {
-                                let ExprView::Fvar { fvar_id } = p.view() else {
-                                    unreachable!(
-                                        "visitCases: a telescope parameter is a free variable"
-                                    );
-                                };
+                                let fvar_id = crate::data::vocab::expr::fvar_id_bang(&p);
                                 let ty = crate::meta::meta_basic::exports::fvar_id_get_type(
-                                    meta,
-                                    fvar_id.clone(),
+                                    meta, fvar_id,
                                 )?;
                                 mk_lc_proof(ty)
                             }
@@ -1480,13 +1484,10 @@ pub fn visit_lc_unreachable(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
 pub fn visit_and_iff_rec_core(m: &mut ToLcnfM<'_>, e: Expr, minor_pos: &Nat) -> Res<Arg> {
     without_expected_type(m, |m| {
         eta_or(m, &e, 5, |m| {
-            let args = e.get_app_args();
-            let ha = mk_lc_proof(args[0].clone());
-            let hb = mk_lc_proof(args[1].clone());
-            let minor = args
-                .get(idx(minor_pos))
-                .cloned()
-                .expect("visitAndIffRecCore: the minor premise in bounds");
+            let args = LArray::from_vec(e.get_app_args());
+            let ha = mk_lc_proof(at(&args, 0));
+            let hb = mk_lc_proof(at(&args, 1));
+            let minor = at(&args, idx(minor_pos));
             let minor = crate::data::vocab::expr2::beta(minor, LArray::from_vec(vec![ha, hb]));
             let rest = LArray::from_vec(args.iter().skip(5).cloned().collect());
             crate::compiler::lcnf::to_lcnf::visit(
@@ -1510,17 +1511,17 @@ pub fn visit_quot_lift(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
             let r = crate::compiler::lcnf::to_lcnf::visit_app_arg(m, at(&args, 1))?;
             let f = crate::compiler::lcnf::to_lcnf::visit_app_arg(m, at(&args, 3))?;
             let q = crate::compiler::lcnf::to_lcnf::visit_app_arg(m, at(&args, 5))?;
-            let ExprView::Const { us, .. } = e.get_app_fn().view() else {
-                unreachable!("visitQuotLift: not a constant");
+            let us = match e.get_app_fn().view() {
+                ExprView::Const { us, .. } => us.iter().cloned().collect(),
+                _ => Vec::new(),
             };
-            let u = us
-                .iter()
-                .next()
-                .cloned()
-                .expect("visitQuotLift: Quot.lift's two universes");
+            let [u, _] = us.as_slice() else {
+                unreachable_quot_lift(818, 42);
+                return Ok(Arg::erased());
+            };
             let inv = LetValue::r#const(
                 crate::compiler::closed!(Name, n2("Quot", "lcInv")),
-                lean_types::List::from_vec(vec![u]),
+                lean_types::List::from_vec(vec![u.clone()]),
                 LArray::from_vec(vec![alpha, r, q]),
             );
             let invq = crate::compiler::lcnf::to_lcnf::mk_aux_let_decl(m, inv, x())?;
@@ -1532,10 +1533,23 @@ pub fn visit_quot_lift(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
                     mk_over_application(m, app, &args, Nat::small(6))
                 }
                 ArgView::Erased => Ok(Arg::erased()),
-                _ => unreachable!("visitQuotLift: a type as the lifted function"),
+                ArgView::Type { .. } => {
+                    unreachable_quot_lift(822, 19);
+                    Ok(Arg::erased())
+                }
             }
         })
     })
+}
+
+/// `visitQuotLift`'s `unreachable!`s, whose default is the argument `.erased`.
+fn unreachable_quot_lift(line: u32, col: u32) {
+    crate::compiler::unreachable_unit(
+        "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitQuotLift",
+        "Lean.Compiler.LCNF.ToLCNF",
+        line,
+        col,
+    );
 }
 
 /// `toLCNF.visitProjFn`: a runtime builtin structure's projection function stays a constant's
@@ -1566,7 +1580,7 @@ pub fn visit_proj_fn(
         );
     }
     let ExprView::Const { decl_name, us } = e.get_app_fn().view() else {
-        unreachable!("visitProjFn: not a constant");
+        return Ok(unreachable("visitProjFn", 933, 45));
     };
     let (decl_name, us) = (decl_name.clone(), us.clone());
     let env = m.inner().inner().env();
@@ -1601,7 +1615,7 @@ pub fn visit_ctor(m: &mut ToLcnfM<'_>, arity: &Nat, e: Expr) -> Res<Arg> {
             let args = LArray::from_vec(e.get_app_args());
             let env = m.inner().inner().env();
             let ExprView::Const { decl_name, us } = f.view() else {
-                unreachable!("visitCtor: not a constant");
+                return Ok(unreachable("visitCtor", 797, 36));
             };
             let (decl_name, us) = (decl_name.clone(), us.clone());
             let found = crate::env::environment::find_q(env.clone(), decl_name.clone(), false);
@@ -1758,7 +1772,8 @@ pub fn visit_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
                     Arg::fvar(fvar_id.clone())
                 }
             }
-            _ => unreachable!("visitCore: a binder type, metavariable, bound variable or sort"),
+            // A binder type, a metavariable, a bound variable or a sort.
+            _ => unreachable("visitCore", 615, 57),
         };
         let value = r.clone();
         m.state().update(|s| {
@@ -2525,7 +2540,7 @@ pub fn seq_to_code_go(
         .unwrap_or(usize::MAX)
         .min(seq.len());
     while i > 0 {
-        let el = at(&seq, i - 1);
+        let el = seq.get(i - 1).expect("in bounds").clone();
         c = match el.view() {
             ElementView::Jp { decl } => Code::jp(decl.clone(), c),
             ElementView::Fun { decl } => Code::r#fun(decl.clone(), c),
@@ -2755,7 +2770,7 @@ fn with_ptr_eq_unsafe() -> Name {
 pub fn visit_with_ptr_eq(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     eta_or(m, &e, 5, |m| {
         let ExprView::Const { us, .. } = e.get_app_fn().view() else {
-            unreachable!("visitWithPtrEq: not a constant");
+            return Ok(unreachable("visitWithPtrEq", 918, 38));
         };
         let us = us.clone();
         let args = LArray::from_vec(e.get_app_args());
@@ -2804,7 +2819,7 @@ pub fn visit_no_confusion(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     use lean_types::lean::aux_recursor::NoConfusionInfoView;
     use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi};
     let ExprView::Const { decl_name, .. } = e.get_app_fn().view() else {
-        unreachable!("visitNoConfusion: not a constant");
+        return Ok(unreachable("visitNoConfusion", 869, 42));
     };
     let decl_name = decl_name.clone();
     let env = m.inner().inner().env();

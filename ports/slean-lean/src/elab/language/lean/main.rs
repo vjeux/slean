@@ -216,17 +216,19 @@ pub fn set_option(
                 "invalid -D parameter, invalid configuration option '{v}' value, it must be true/false"
             ))),
         },
-        DataValueView::OfNat { .. } => match string_to_nat_q(val.as_str()) {
-            Some(n) => Ok(crate::data::data::options::insert(
-                opts,
-                name,
-                DataValue::of_nat(n),
-            )),
-            None => Err(user_error(format!(
-                "invalid -D parameter, invalid configuration option '{}' value, it must be a natural number",
-                val.as_str()
-            ))),
-        },
+        DataValueView::OfNat { .. } => {
+            match slean_init::core_data::init::data::string::slice::str_to_nat_q(val.as_str()) {
+                Some(n) => Ok(crate::data::data::options::insert(
+                    opts,
+                    name,
+                    DataValue::of_nat(n),
+                )),
+                None => Err(user_error(format!(
+                    "invalid -D parameter, invalid configuration option '{}' value, it must be a natural number",
+                    val.as_str()
+                ))),
+            }
+        }
         DataValueView::OfString { .. } => Ok(crate::data::data::options::insert(
             opts,
             name,
@@ -450,32 +452,6 @@ pub fn truncate_to_header(snap: HeaderParsedSnapshot) -> HeaderParsedSnapshot {
     snap.with_result_q(LOption::some(
         parsed.with_processed_snap(finished_typed(LOption::none(), new_processed)),
     ))
-}
-
-/// `String.toNat? s` (`s.toSlice.toNat?`): the decimal natural number `s` spells, with `_` as a
-/// digit separator (not leading, trailing or doubled), `none` for anything else.
-fn string_to_nat_q(s: &str) -> Option<Nat> {
-    // `Slice.isNat`
-    let mut last_was_digit = false;
-    for c in s.chars() {
-        if c == '_' {
-            if !last_was_digit {
-                return None;
-            }
-            last_was_digit = false;
-        } else if c.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return None;
-        }
-    }
-    if !last_was_digit {
-        return None;
-    }
-    let ten = Nat::small(10);
-    Some(s.chars().filter(|c| *c != '_').fold(Nat::small(0), |n, c| {
-        n.mul(&ten).add(&Nat::small(c as usize - '0' as usize))
-    }))
 }
 
 mod record_imports {
@@ -1232,7 +1208,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
                     lean_types::lean::elab::info_tree::types::InfoState::cast_ref(&args[0]);
                 let mut msg_log = crate::lean_globals::lean::message::EMPTY.get().clone();
                 let info_tree_q = {
-                    let info_tree = crate::data::data::persistent_array::get_bang(
+                    let info_tree = crate::data::data::persistent_array::get_elem_bang(
                         crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE
                             .get(),
                         info_st.trees(),
@@ -1774,7 +1750,7 @@ fn process_header_body(
         List::nil(),
         ctx,
     );
-    let first_tree = crate::data::data::persistent_array::get_bang(
+    let first_tree = crate::data::data::persistent_array::get_elem_bang(
         crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE.get(),
         cmd_state.info_state().trees(),
         &Nat::small(0),
@@ -2189,9 +2165,4 @@ pub fn inst_monad_lift_lean_processing_m_lean_processing_t_io_lam_0(act: Obj, ct
 pub fn inst_monad_lift_lean_processing_m_lean_processing_t_io()
 -> lean_types::init::prelude::MonadLift<Obj> {
     Value::from_obj(lift_io_paps::lam_0().into_obj())
-}
-
-/// [`string_to_nat_q`] for the frontend's `LEAN_IMPORT_WORKERS` (`String.toNat?`).
-pub(crate) fn string_to_nat_q_pub(s: &str) -> Option<Nat> {
-    string_to_nat_q(s)
 }

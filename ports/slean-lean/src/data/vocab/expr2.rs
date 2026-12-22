@@ -3,6 +3,7 @@
 //! abstraction are the runtime's (`lean_expr_instantiate*`, `lean_expr_abstract*`).
 
 use super::closed;
+use crate::data::vocab::expr::app_arg_bang as last_arg;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Nat, Obj, Value};
 use lean_types::expr_data::ExprDataApi;
@@ -407,12 +408,6 @@ pub fn eta_expanded_strict_q(e: Expr) -> LOption<Expr> {
         ExprView::Lam { body, .. } => eta_expanded_aux(body, 1),
         _ => None,
     })
-}
-fn last_arg(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { arg, .. } => arg.clone(),
-        _ => unreachable!(),
-    }
 }
 /// `Expr.getOptParamDefault? e`.
 #[lean_obj::lean_export("Lean.Expr.getOptParamDefault?", boxed)]

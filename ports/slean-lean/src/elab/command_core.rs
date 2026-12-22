@@ -52,14 +52,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
     let ctx = m.ctx().clone();
     let heartbeats = lean_types::externs::init::system::io::get_num_heartbeats();
     let env = crate::env::environment::kernel_reset_diag_env(s.env().clone());
-    let scope: Scope = s.scopes().iter().next().cloned().unwrap_or_else(|| {
-        Scope::from_obj(
-            crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE
-                .get()
-                .clone()
-                .into_obj(),
-        )
-    });
+    let scope: Scope = crate::elab::command::head_scope(s.scopes());
     // `MonadQuotation.getMainModule`: the context's quotation context, else the main module.
     let quot = match ctx.quot_context_q().get() {
         Some(n) => n.clone(),

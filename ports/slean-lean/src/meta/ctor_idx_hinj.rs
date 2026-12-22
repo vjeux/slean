@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
+use crate::data::vocab::expr::fvar_id_bang as fvar_id;
 use crate::meta::app_builder::{mk_eq, mk_eq_heq};
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -27,13 +28,6 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
 
 fn usize_of(n: &Nat) -> usize {
     n.to_u64().unwrap_or(u64::MAX) as usize
-}
-
-fn fvar_id(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => unreachable!("a telescope variable"),
-    }
 }
 
 /// `withImplicitBinderInfos xs k`.

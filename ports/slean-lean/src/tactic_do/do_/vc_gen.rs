@@ -1484,32 +1484,8 @@ fn nat_msg(n: usize) -> MessageData {
 }
 
 /// `s.dropPrefix? "inv" >>= String.Slice.toNat?`.
-fn inv_label_index(s: &str) -> Option<usize> {
-    let rest = s.strip_prefix("inv")?;
-    // `String.Slice.isNat`: digits with single `_` separators, not starting or ending with `_`.
-    let mut last_was_digit = false;
-    for c in rest.chars() {
-        if c == '_' {
-            if !last_was_digit {
-                return None;
-            }
-            last_was_digit = false;
-        } else if c.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return None;
-        }
-    }
-    if !last_was_digit {
-        return None;
-    }
-    let mut n: usize = 0;
-    for c in rest.chars() {
-        if c != '_' {
-            n = n.wrapping_mul(10).wrapping_add(c as usize - '0' as usize);
-        }
-    }
-    Some(n)
+fn inv_label_index(s: &str) -> Option<lean_obj::Nat> {
+    slean_init::core_data::init::data::string::slice::str_to_nat_q(s.strip_prefix("inv")?)
 }
 
 /// `elabInvariants stx invariants suggestInvariant`: the `invariants` clause of `mvcgen` run on
@@ -1619,7 +1595,7 @@ pub fn elab_invariants(
                     break;
                 }
                 dot_or_case = Some(false);
-                let n_q: Option<usize> =
+                let n_q: Option<Nat> =
                     if crate::tactic_do::util::is_of_kind(&tag, KIND_BINDER_IDENT.get())
                         && crate::tactic_do::util::is_of_kind(
                             &crate::tactic_do::util::arg(&tag, 0),
@@ -1635,10 +1611,11 @@ pub fn elab_invariants(
                         }
                     } else {
                         // fall back to ordinal
-                        Some(n)
+                        Some(Nat::small(n))
                     };
                 let Some(mv) = n_q
-                    .and_then(|k| invariants.get(k.saturating_sub(1)))
+                    .as_ref()
+                    .and_then(|k| invariants.get(k.sub(&Nat::small(1)).to_small()?))
                     .cloned()
                 else {
                     let repr = ::lean_types::init::prelude::lean_syntax_inst_repr_tsyntax_repr::<
@@ -1668,7 +1645,7 @@ pub fn elab_invariants(
                         alt,
                         m!(
                             "Invariant ",
-                            nat_msg(n_q.unwrap_or(0)),
+                            n_q.unwrap_or_else(|| Nat::small(0)),
                             " is already assigned."
                         ),
                     )?;

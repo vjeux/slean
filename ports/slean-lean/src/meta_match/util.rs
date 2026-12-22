@@ -3,6 +3,10 @@
 //! `Name` and the containers.
 
 use crate::core::rt::trace::TraceM;
+pub use crate::data::vocab::expr::app_arg_bang as app_arg;
+pub use crate::data::vocab::expr::app_fn_bang as app_fn;
+pub use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
+pub use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
@@ -77,22 +81,6 @@ pub fn mk_mvar(id: &MVarId) -> Expr {
     Expr::mvar(id.clone())
 }
 
-/// `e.fvarId!`.
-pub fn fvar_id_of(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => panic!("fvarId!: a free variable expected"),
-    }
-}
-
-/// `e.mvarId!`.
-pub fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => panic!("mvarId!: a metavariable expected"),
-    }
-}
-
 /// `e.isFVar`.
 pub fn is_fvar(e: &Expr) -> bool {
     matches!(e.view(), ExprView::Fvar { .. })
@@ -159,22 +147,6 @@ pub fn get_app_num_args(e: &Expr) -> usize {
         f = r#fn;
     }
     n
-}
-
-/// `e.appArg!`.
-pub fn app_arg(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { arg, .. } => arg.clone(),
-        _ => panic!("appArg!: an application expected"),
-    }
-}
-
-/// `e.appFn!`.
-pub fn app_fn(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { r#fn, .. } => r#fn.clone(),
-        _ => panic!("appFn!: an application expected"),
-    }
 }
 
 /// `e.getArg! i`.

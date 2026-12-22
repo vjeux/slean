@@ -1,6 +1,8 @@
 //! `Lean.Meta.Tactic.Intro` (`Lean/Meta/Tactic/Intro.lean`): introducing binders of a goal as
 //! hypotheses (`intro`, `introN`, `intros`, `intro1P`, ...).
 
+use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -38,20 +40,6 @@ pub fn init() {
     MSG_NO_BINDERS.set(m!(
         "There are no additional binders or `let` bindings in the goal to introduce"
     ));
-}
-
-fn fvar_id_of(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => unreachable!("introduced binders are free variables"),
-    }
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a fresh metavariable"),
-    }
 }
 
 fn is_anonymous(n: &Name) -> bool {

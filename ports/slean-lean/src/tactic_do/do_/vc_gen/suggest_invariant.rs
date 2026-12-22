@@ -6,6 +6,7 @@
 //! quotations), and `collectFVarsToRevert`, `revertFVarsInTypeExcept` and
 //! `collectInvariantHints` (over `CollectFVars.State`'s hash sets).
 
+use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
@@ -292,14 +293,6 @@ impl CollectFVars {
             ExprView::Fvar { fvar_id } => self.fvar_ids.push(fvar_id.clone()),
             _ => {}
         }
-    }
-}
-
-/// `e.fvarId!`.
-fn fvar_id_of(e: &Expr) -> lean_types::lean::expr::FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => lean_types::lean::expr::FVarId::mk(Name::anonymous()),
     }
 }
 

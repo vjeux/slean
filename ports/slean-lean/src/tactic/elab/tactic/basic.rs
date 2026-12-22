@@ -1404,7 +1404,11 @@ pub fn with_restore_or_save_full<R: Clone>(
             let (a, core_saved) = match &reusable {
                 Some((val, state)) => {
                     if lean_types::compat::core_ctx_is_recording_deps(core(t).ctx()) {
-                        calls::lean_panic("assertion violation: !(← read).isRecordingDeps");
+                        return crate::core::rt::monad_env::panic_throw_default(
+                            lean_obj::LString::new(
+                                "PANIC at Lean.Core.withRestoreOrSaveFull Lean.CoreM:559:4: assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 ).isRecordingDeps\n    ",
+                            ),
+                        );
                     }
                     let saved: CoreSavedState = state.term().meta().core().clone();
                     core(t).state().set(saved.to_state().clone());

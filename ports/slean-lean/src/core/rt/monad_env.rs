@@ -385,26 +385,64 @@ pub fn throw_abort_command<T>() -> CoreResult<T> {
 }
 
 /// `evalConst α constName checkMeta` (src/Lean/MonadEnv.lean) at a monad at or above `CoreM`: an
-/// aborted command when the constant's compilation already failed (`hasCompileError`), else
-/// `ofExcept` of the environment's value (its error message thrown).
+/// aborted command when the constant's compilation already failed, else `ofExcept` of the
+/// environment's value (its error message thrown).
 pub fn eval_const<'a, H: TraceM<'a>>(
     h: &mut H,
     const_name: &Name,
     check_meta: bool,
 ) -> CoreResult<lean_obj::Obj> {
-    use lean_types::init::prelude::ExceptView;
-    let env = h.log_env();
-    if crate::compiler_ir::compiler::ir::compiler_m::has_compile_error(
-        env.clone(),
-        const_name.clone(),
-    ) {
+    abort_on_compile_error(h, const_name)?;
+    let (env, opts) = env_and_options(h);
+    let r = crate::env::environment::eval_const(&env, &opts, const_name, check_meta);
+    of_except_string(h, r)
+}
+
+/// `evalConstCheck α typeName constName` (src/Lean/MonadEnv.lean): [`eval_const`] of a constant
+/// whose type is the constant `typeName`.
+pub fn eval_const_check<'a, H: TraceM<'a>>(
+    h: &mut H,
+    type_name: Name,
+    const_name: &Name,
+) -> CoreResult<lean_obj::Obj> {
+    abort_on_compile_error(h, const_name)?;
+    env_eval_const_check(h, type_name, const_name)
+}
+
+/// `ofExcept <| (← getEnv).evalConstCheck α (← getOptions) typeName constName`: as
+/// [`eval_const_check`], for a constant that failed to compile too.
+pub fn env_eval_const_check<'a, H: TraceM<'a>>(
+    h: &mut H,
+    type_name: Name,
+    const_name: &Name,
+) -> CoreResult<lean_obj::Obj> {
+    let (env, opts) = env_and_options(h);
+    let r = crate::env::environment::eval_const_check(env, &opts, type_name, const_name.clone());
+    of_except_string(h, lean_types::init::prelude::Except::from_obj(r))
+}
+
+/// `if hasCompileError (← getEnv) constName then Elab.throwAbortCommand`.
+fn abort_on_compile_error<'a, H: TraceM<'a>>(h: &H, const_name: &Name) -> CoreResult<()> {
+    use crate::compiler_ir::compiler::ir::compiler_m::has_compile_error;
+    if has_compile_error(h.log_env(), const_name.clone()) {
         return throw_abort_command();
     }
-    let opts = {
-        use super::core_m::CoreOps as _;
-        h.trace_core().options().clone()
-    };
-    let r = crate::env::environment::eval_const(&env, &opts, const_name, check_meta);
+    Ok(())
+}
+
+fn env_and_options<'a, H: TraceM<'a>>(
+    h: &mut H,
+) -> (LeanEnvironment, lean_types::lean::data::options::Options) {
+    use super::core_m::CoreOps as _;
+    (h.log_env(), h.trace_core().options().clone())
+}
+
+/// `ofExcept` of an `Except String α`.
+fn of_except_string<'a, H: TraceM<'a>>(
+    h: &mut H,
+    r: lean_types::init::prelude::Except<LString, lean_obj::Obj>,
+) -> CoreResult<lean_obj::Obj> {
+    use lean_types::init::prelude::ExceptView;
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => throw_error(
