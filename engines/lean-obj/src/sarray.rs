@@ -3,8 +3,10 @@
 
 use crate::obj::{Obj, Value, sealed};
 use slean_rt::lean::{
-    lean_alloc_sarray, lean_sarray_capacity, lean_sarray_cptr, lean_sarray_size, lean_to_sarray,
+    lean_alloc_sarray, lean_sarray_capacity, lean_sarray_cptr, lean_sarray_ensure_exclusive,
+    lean_sarray_size, lean_to_sarray,
 };
+use slean_rt::object::lean_sarray_ensure_capacity;
 use std::marker::PhantomData;
 
 /// An element type of a scalar array, with its size in bytes as the array header records it.
@@ -72,7 +74,13 @@ impl<E: ScalarElem> LScalarArray<E> {
     }
 
     pub fn from_slice(v: &[E]) -> Self {
-        let a = Self::copy_with_capacity(v, v.len());
+        let a = Self::with_capacity(v.len());
+        // SAFETY: the fresh array has capacity for `v.len()` elements; its size is set after.
+        unsafe {
+            let p = a.obj.as_raw();
+            std::ptr::copy_nonoverlapping(v.as_ptr(), lean_sarray_cptr(p) as *mut E, v.len());
+            (*lean_to_sarray(p)).m_size = v.len();
+        }
         a.check();
         a
     }
@@ -111,50 +119,48 @@ impl<E: ScalarElem> LScalarArray<E> {
     }
 
     /// The elements for in-place update: `self` itself when exclusive, else a copy that
-    /// replaces it.
+    /// replaces it (`lean_sarray_ensure_exclusive`: the same capacity, the linear mark kept, whose
+    /// array may not be copied under `LEAN_ABORT_ON_NONLINEAR`).
     pub fn make_mut(&mut self) -> &mut [E] {
         let n = self.len();
         if !self.obj.is_exclusive() {
-            *self = Self::copy_with_capacity(self.as_slice(), n);
+            let a = std::mem::replace(&mut self.obj, Obj::boxed(0)).into_raw();
+            // SAFETY: an owned scalar array (checked), which the call takes; its result is owned.
+            self.obj = unsafe { Obj::from_raw(lean_sarray_ensure_exclusive(a)) };
         }
         // SAFETY: the only reference to a scalar array of `E` holding `n` elements; the slice
         // borrows `self` mutably, so nothing else reads or resizes it meanwhile.
         unsafe { std::slice::from_raw_parts_mut(lean_sarray_cptr(self.obj.as_raw()) as *mut E, n) }
     }
 
-    fn copy_with_capacity(v: &[E], cap: usize) -> Self {
-        let a = Self::with_capacity(cap.max(v.len()));
-        // SAFETY: the fresh array has capacity for `v.len()` elements; its size is set after.
-        unsafe {
-            let p = a.obj.as_raw();
-            std::ptr::copy_nonoverlapping(v.as_ptr(), lean_sarray_cptr(p) as *mut E, v.len());
-            (*lean_to_sarray(p)).m_size = v.len();
-        }
-        a
-    }
-
     /// `a.push x`: in place when exclusive and the capacity allows, else a copy with the runtime's
     /// capacity (`lean_sarray_ensure_capacity`, as `lean_byte_array_push`): the same capacity when
     /// the array is only shared, twice the new size when it is full. Growing from the size keeps
     /// repeated pushes onto shared copies from doubling the capacity each time.
-    pub fn push(self, x: E) -> Self {
+    pub fn push(mut self, x: E) -> Self {
         let n = self.len();
         // SAFETY: a scalar array's header field.
         let cap = unsafe { lean_sarray_capacity(self.obj.as_raw()) };
-        let a = if self.obj.is_exclusive() && n < cap {
-            self
-        } else {
-            let new_cap = if n < cap { cap } else { (n + 1) * 2 };
-            Self::copy_with_capacity(self.as_slice(), new_cap)
-        };
+        if !self.obj.is_exclusive() || n == cap {
+            let a = std::mem::replace(&mut self.obj, Obj::boxed(0)).into_raw();
+            // SAFETY: an owned scalar array (checked), which the calls take in turn; the last
+            // result is owned.
+            self.obj = unsafe {
+                Obj::from_raw(lean_sarray_ensure_exclusive(lean_sarray_ensure_capacity(
+                    a,
+                    n + 1,
+                    false,
+                )))
+            };
+        }
         // SAFETY: the only reference, with capacity for one more element; the size is updated
         // after the element is written.
         unsafe {
-            let p = a.obj.as_raw();
+            let p = self.obj.as_raw();
             *(lean_sarray_cptr(p) as *mut E).add(n) = x;
             (*lean_to_sarray(p)).m_size = n + 1;
         }
-        a
+        self
     }
 }
 

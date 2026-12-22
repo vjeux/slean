@@ -397,7 +397,12 @@ pub fn utf8_set(s: LString, i: &Nat, c: u32) -> LString {
     out.extend_from_slice(&b[..i]);
     out.extend_from_slice(enc.as_bytes());
     out.extend_from_slice(&b[i + old..]);
-    from_valid(&out)
+    let r = from_valid(&out);
+    if s.is_marked_linear() {
+        r.mark_linear()
+    } else {
+        r
+    }
 }
 
 /// `String.memcmp`-style comparison of `len` bytes at `lstart` in `s1` and `rstart` in `s2`
