@@ -2619,7 +2619,7 @@ impl ReduceCtx for MetaCtx<'_> {
             return reduce_matcher(chk, f, &args, info);
         }
         if facts.aux_recursor(&chk.ctx.env) {
-            return Ok(unfold_head_beta(chk, e));
+            return delta_beta(chk, e);
         }
         // `| .axiomInfo val => recordUnfoldAxiom val.name; return e`
         if facts.vis(&chk.ctx.env) == ConstVis::Axiom {
@@ -2668,7 +2668,7 @@ impl ReduceCtx for MetaCtx<'_> {
         use slean_meta_arena::ctx::Delta;
         let f = chk.st.app_head(e);
         let TExprView::Const(c, ls) = chk.st.expr_view(f) else {
-            return Ok(Delta::Kernel);
+            return Ok(Delta::Stop);
         };
         let has_args = f != e;
         // `matchConstAux (ignoreTransparency := true)`: consume before any early exit so a failed
@@ -2682,6 +2682,7 @@ impl ReduceCtx for MetaCtx<'_> {
         // an unexposed `Defn` appears as `Axiom` and records via `recordUnfoldAxiom`.
         match with_const_facts(chk, c, |f, env| f.vis(env)) {
             ConstVis::Absent => {
+                // `env.find?` (`ignoreTransparency`) does not throw.
                 if has_args && !ignore {
                     return unknown_constant(chk, c);
                 }
@@ -2701,13 +2702,13 @@ impl ReduceCtx for MetaCtx<'_> {
             ConstVis::Defn => {}
         }
         let Some(info) = chk.find_or_load_const(c) else {
-            return Ok(Delta::Kernel);
+            return Ok(Delta::Stop);
         };
         if !matches!(
             &*info,
             slean_term::decl::ConstantInfo::Defn(_) | slean_term::decl::ConstantInfo::Thm(_)
         ) {
-            return Ok(Delta::Kernel);
+            return Ok(Delta::Stop);
         }
         if !ignore && !chk.ctx.unfold_ok(&chk.st, &info) {
             // `unfoldProjInstWhenInstances?`: a class projection at `instances` (or
@@ -2719,10 +2720,10 @@ impl ReduceCtx for MetaCtx<'_> {
                     None => Delta::Stop,
                 });
             }
-            return Ok(Delta::Kernel);
+            return Ok(Delta::Stop);
         }
         if chk.st.levels(ls).len() != info.cval().level_params.len() {
-            return Ok(Delta::Kernel);
+            return Ok(Delta::Stop);
         }
         let facts = const_facts(chk, c);
         // The `smartUnfolding` option is read for a constant with a `_sunfold` body and for a
@@ -2773,7 +2774,9 @@ impl ReduceCtx for MetaCtx<'_> {
                     .dec
                     .expr_with_lsubst(&mut chk.st, value.as_obj(), lsubst)
                 else {
-                    return Ok(Delta::Kernel);
+                    return slean_meta_arena::decline(
+                        "unfoldDefinition?: a smart unfolding body that does not decode",
+                    );
                 };
                 if facts.imported {
                     chk.ctx
@@ -2787,7 +2790,7 @@ impl ReduceCtx for MetaCtx<'_> {
                 v
             }
         };
-        let e1 = beta_with_mdata(chk, v, &args, true);
+        let e1 = slean_meta_arena::beta_rev(chk, v, &args, false, true);
         let Some(r) = smart_unfolding_reduce(chk, e1)? else {
             return Ok(Delta::Stop);
         };
@@ -3458,9 +3461,9 @@ fn record_unfold_axiom(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, c: Name
 }
 
 /// `unfoldDefault` on the checker: the value applied to the arguments and beta-reduced
-/// (`deltaBetaDefinition`), and at `reducible` with `backward.whnf.reducibleClassField` a class
-/// field unfolded goes on through its instance's projection, reduced at `instances`
-/// (`reduceProj?`), when it reduces.
+/// (`deltaBetaDefinition`; a constant alone, its value as it is), and at `reducible` with
+/// `backward.whnf.reducibleClassField` a class field unfolded goes on through its instance's
+/// projection, reduced at `instances` (`reduceProj?`), when it reduces.
 fn unfold_default(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
@@ -3469,23 +3472,16 @@ fn unfold_default(
 ) -> slean_kernel::R<slean_meta_arena::ctx::Delta> {
     use crate::meta::basic::TransparencyMode as T;
     use slean_meta_arena::ctx::Delta;
+    let Some(e1) = delta_beta(chk, e)? else {
+        return Ok(Delta::Stop);
+    };
     if !has_args
         || chk.ctx.transparency != T::Reducible
         || !facts.projection(chk).is_some_and(|p| p.from_class)
         || !chk.ctx.opts.read().flags.reducible_class_field
     {
-        // `deltaBetaDefinition`: the value applied to the arguments is beta-reduced (`betaRev`)
-        // whatever the configuration's `beta` (`outParam (α → Sort u)` unfolds to `α → Sort u`,
-        // where the kernel's delta leaves `(fun α => α) (α → Sort u)` to a `whnfCore` that a
-        // `beta := false` stops).
-        if has_args && let Some(r) = unfold_head_beta(chk, e) {
-            return Ok(Delta::To(r));
-        }
-        return Ok(Delta::Kernel);
+        return Ok(Delta::To(e1));
     }
-    let Some(e1) = unfold_head_beta(chk, e) else {
-        return Ok(Delta::Kernel);
-    };
     let mut rargs = Vec::new();
     let f = chk.st.app_spine(e1, &mut rargs);
     let TExprView::Proj(_, i, x) = chk.st.expr_view(f) else {
@@ -3497,7 +3493,7 @@ fn unfold_default(
         return Ok(Delta::To(e1));
     };
     let r = chk.st.mk_apps(r, &rargs);
-    Ok(Delta::To(head_beta(chk, r)))
+    Ok(Delta::To(slean_meta_arena::head_beta(chk, r)))
 }
 
 /// `unfoldProjInst? e` on the checker: `e` headed by the class projection `c`, unfolded at
@@ -3527,7 +3523,7 @@ fn unfold_proj_inst(
     if !MetaCtx::with_transparency(chk, T::Default, m, |chk| chk.ctx.unfold_ok(&chk.st, &info)) {
         return Ok(None);
     }
-    let Some(e1) = unfold_head_beta(chk, e) else {
+    let Some(e1) = delta_beta(chk, e)? else {
         return Ok(None);
     };
     let mut args = Vec::new();
@@ -3541,78 +3537,19 @@ fn unfold_proj_inst(
         return Ok(None);
     };
     let r = chk.st.mk_apps(r, &args);
-    Ok(Some(head_beta(chk, r)))
+    Ok(Some(slean_meta_arena::head_beta(chk, r)))
 }
 
-/// `f` applied to `args`, the leading `fun`s instantiated (`Expr.betaRev`, peeling `MData` when
-/// `!preserve_mdata`).
-fn beta_with_mdata(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    f: ExprId,
-    args: &[ExprId],
-    preserve_mdata: bool,
-) -> ExprId {
-    let mut v = f;
-    let mut i = 0;
-    while i < args.len() {
-        match chk.st.expr_view(v) {
-            TExprView::Lam(_, _, body, _) => {
-                v = body;
-                i += 1;
-            }
-            TExprView::MData(_, body) if !preserve_mdata => {
-                v = body;
-            }
-            _ => break,
-        }
-    }
-    if i == 0 {
-        return chk.st.mk_apps(v, args);
-    }
-    let v = chk.instantiate_rev(v, &args[..i]);
-    chk.st.mk_apps(v, &args[i..])
-}
-
-/// `f` applied to `args`, the leading `fun`s instantiated (`Expr.betaRev`, `preserveMData := false`).
-fn beta(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    f: ExprId,
-    args: &[ExprId],
-) -> ExprId {
-    beta_with_mdata(chk, f, args, false)
-}
-
-/// `head_beta` of the application [`Checker::unfold_head_definition`] unfolds `e` to
-/// (`deltaBetaDefinition`: the value beta-reduced at the arguments, `Expr.betaRev`), without
-/// building that application: its spine, which `head_beta` took apart again at once, cost an
-/// interned node for each argument at every unfolding.
-fn unfold_head_beta(
+/// `deltaBetaDefinition` of `e`'s head at `e`'s arguments: the definition's value at the head's
+/// universe levels, `betaRev` the arguments, whatever the transparency and the configuration's
+/// `beta`. `None`: no definition with a value at the head.
+fn delta_beta(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
-) -> Option<ExprId> {
+) -> slean_kernel::R<Option<ExprId>> {
     let mut args = Vec::new();
-    let f = chk.unfold_head_value(e, &mut args)?;
-    // the spine of `f` applied to `args`: `f`'s own arguments first
-    let mut spine = Vec::new();
-    let h = chk.st.app_spine(f, &mut spine);
-    if spine.is_empty() && args.is_empty() {
-        return Some(f);
-    }
-    if !matches!(chk.st.expr_view(h), TExprView::Lam(..)) {
-        return Some(chk.st.mk_apps(f, &args));
-    }
-    spine.extend_from_slice(&args);
-    Some(beta(chk, h, &spine))
-}
-
-/// `e.headBeta`.
-fn head_beta(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> ExprId {
-    let mut args = Vec::new();
-    let f = chk.st.app_spine(e, &mut args);
-    if args.is_empty() || !matches!(chk.st.expr_view(f), TExprView::Lam(..)) {
-        return e;
-    }
-    beta(chk, f, &args)
+    let value = chk.unfold_head_value(e, &mut args)?;
+    Ok(value.map(|v| slean_meta_arena::beta(chk, v, &args)))
 }
 
 /// `annotation? kind e`: `e`'s body when `e` is metadata holding exactly `kind := true`.
@@ -3702,16 +3639,7 @@ fn smart_unfolding_reduce_match(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
 ) -> slean_kernel::R<Option<ExprId>> {
-    let mut args = Vec::new();
-    let f = chk.st.app_spine(e, &mut args);
-    let TExprView::Const(c, _) = chk.st.expr_view(f) else {
-        return Ok(None);
-    };
-    let name = chk.ctx.name_obj(&chk.st, c);
-    let Some(info) = crate::meta::imports::get_matcher_info_q(&chk.ctx.env, &name) else {
-        return Ok(None);
-    };
-    let r = match reduce_matcher_core(chk, f, &args, &info, false)? {
+    let r = match reduce_matcher_at(chk, e, false)? {
         Matched::Reduced(r) => r,
         // `goMatch`'s `.stuck e'`: the pending instance problem it is stuck on resolved
         // (`synthPending`), the match is tried again.
@@ -3726,7 +3654,6 @@ fn smart_unfolding_reduce_match(
         }
         Matched::Not | Matched::Partial => return Ok(None),
     };
-    let r = head_beta(chk, r);
     if let Some(alt) = annotation(chk, N_SUNFOLD_MATCH_ALT.get(), r) {
         return Ok(Some(alt));
     }
@@ -3747,8 +3674,7 @@ enum Matched {
 /// matcher's value applied to its parameters, motive and discriminants, then to one free
 /// variable per alternative, is reduced by `whnfMatcher` (`whnf`, with `canUnfoldAtMatcher` at
 /// the reducible transparencies); a result headed by an alternative's variable selects it.
-/// `None`: a partial application, or stuck. Not mirrored yet: `unfoldNestedDIte` of the
-/// matcher's value at the reducible transparencies.
+/// `None`: a partial application, or stuck.
 fn reduce_matcher(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     f: ExprId,
@@ -3759,6 +3685,25 @@ fn reduce_matcher(
         Matched::Reduced(r) => Some(r),
         Matched::Stuck(_) | Matched::Not | Matched::Partial => None,
     })
+}
+
+/// `reduceMatcher? e` on the checker ([`reduce_matcher_core`]).
+fn reduce_matcher_at(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+    faithful: bool,
+) -> slean_kernel::R<Matched> {
+    let e = slean_meta_arena::consume_mdata(chk, e);
+    let mut args = Vec::new();
+    let f = chk.st.app_spine(e, &mut args);
+    let TExprView::Const(c, _) = chk.st.expr_view(f) else {
+        return Ok(Matched::Not);
+    };
+    let name = chk.ctx.name_obj(&chk.st, c);
+    match crate::meta::imports::get_matcher_info_q(&chk.ctx.env, &name) {
+        Some(info) => reduce_matcher_core(chk, f, &args, &info, faithful),
+        None => Ok(Matched::Not),
+    }
 }
 
 /// [`reduce_matcher`], telling a stuck matcher from one that does not apply. With `faithful`, a
@@ -3860,7 +3805,7 @@ fn reduce_matcher_core(
         if let Some(j) = body.alts.iter().position(|&h| h == rf) {
             let res = chk.st.mk_apps(args[prefix + j], &rargs);
             let res = chk.st.mk_apps(res, &args[prefix + num_alts..]);
-            return Ok(Matched::Reduced(head_beta(chk, res)));
+            return Ok(Matched::Reduced(slean_meta_arena::head_beta(chk, res)));
         }
         if faithful {
             return stuck_with_telescope(chk, aux, num_alts, t, at_matcher);
@@ -3920,7 +3865,7 @@ fn reduce_matcher_core(
         if rf == *h {
             let res = chk.st.mk_apps(args[prefix + j], &rargs);
             let res = chk.st.mk_apps(res, &args[prefix + num_alts..]);
-            return Ok(Matched::Reduced(head_beta(chk, res)));
+            return Ok(Matched::Reduced(slean_meta_arena::head_beta(chk, res)));
         }
     }
     if faithful {
@@ -4443,47 +4388,6 @@ pub fn type_former_type_level_native(
         },
         Err(_) => Ok(None),
     }
-}
-
-/// `reduceRecMatcher? e` (Lean v4.36.0 `src/Lean/Meta/WHNF.lean`) on the checker: a matcher
-/// application reduced (`reduceMatcher?`), else one step of a recursor's, `Quot`'s or an
-/// auxiliary definition's (`isAuxDef`) reduction at its head.
-fn reduce_rec_matcher(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-) -> slean_kernel::R<Option<ExprId>> {
-    use slean_meta_arena::ctx::ReduceCtx as _;
-    let mut x = e;
-    while let TExprView::MData(_, y) = chk.st.expr_view(x) {
-        x = y;
-    }
-    if !matches!(chk.st.expr_view(x), TExprView::App(..)) {
-        return Ok(None);
-    }
-    MetaCtx::reduce_app(chk, x)
-}
-
-/// `reduceMatcher? e` on the checker: the reduced alternative (tag 0) or the stuck term (tag 1),
-/// else not a matcher (0) or a partial application (1).
-fn reduce_matcher_question(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-) -> slean_kernel::R<Result<(u8, ExprId), u8>> {
-    let mut args = Vec::new();
-    let f = chk.st.app_spine(e, &mut args);
-    let TExprView::Const(c, _) = chk.st.expr_view(f) else {
-        return Ok(Err(0));
-    };
-    let name = chk.ctx.name_obj(&chk.st, c);
-    let Some(info) = crate::meta::imports::get_matcher_info_q(&chk.ctx.env, &name) else {
-        return Ok(Err(0));
-    };
-    Ok(match reduce_matcher_core(chk, f, &args, &info, true)? {
-        Matched::Reduced(r) => Ok((0, r)),
-        Matched::Stuck(r) => Ok((1, r)),
-        Matched::Not => Err(0),
-        Matched::Partial => Err(1),
-    })
 }
 
 /// `reduceProj? e` on the checker: a projection of a term that reduces (`whnf`) to a constructor
@@ -7878,8 +7782,15 @@ fn shadow_question(
                 chk.ctx.ignore_transparency = false;
                 r.map(some)
             }
-            Class::ReduceRecMatcher => reduce_rec_matcher(chk, id).map(some),
-            Class::ReduceMatcher => reduce_matcher_question(chk, id),
+            Class::ReduceRecMatcher => {
+                slean_meta_arena::defeq::reduce_rec_matcher(chk, id).map(some)
+            }
+            Class::ReduceMatcher => reduce_matcher_at(chk, id, true).map(|r| match r {
+                Matched::Reduced(r) => Ok((0, r)),
+                Matched::Stuck(r) => Ok((1, r)),
+                Matched::Not => Err(0),
+                Matched::Partial => Err(1),
+            }),
             Class::ReduceProj => reduce_proj_question(chk, id).map(some),
             Class::CheckedAssign => {
                 slean_meta_arena::checked_assign(chk, id, rid).map(|b| Err(b as u8))
