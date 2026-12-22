@@ -1,18 +1,7 @@
 //! Unit tests of `slean_lean::elab::info_tree::batch`, moved from `src/elab/info_tree/batch.rs` (the crate's library has no unit-test
 //! target: spec 004 FR34).
 
-#![allow(unused_imports)]
-
-use lean_obj::{LArray, LeanLazy, Value as _};
-use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::data::kv_map::DataValueView;
-use lean_types::lean::data::options::Options;
-use lean_types::lean::elab::command::{Linter, LinterApi as _};
-use lean_types::lean::elab::info_tree::types::{Info, InfoView};
-use lean_types::prelude::*;
 use slean_lean::elab::info_tree::batch::*;
-use std::cell::Cell;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 mod tests {
     use super::*;
@@ -21,44 +10,29 @@ mod tests {
     /// harness runs a binary's tests on parallel threads).
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-    /// spec 023 FR8: batch InfoTree elision is off outside `run_frontend`, re-enabled by
-    /// `FullInfoGuard`, and respects `-i` (`.ilean`) and per-command flags.
+    /// spec 023 FR8: a run for no editor is one inside `run_frontend` only, knows whether it writes an
+    /// `.ilean`, and code that reads info trees as it runs says so on every thread.
     #[test]
-    fn batch_guards_and_full_info_override() {
+    fn a_run_for_no_editor_is_one_of_the_frontend_s() {
         let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         assert!(!is_batch());
-        assert!(!elide_lsp_only_leaves());
-        assert!(!elide_tactic_before_state());
-
-        let _b = enter_batch(false, true);
-        assert!(is_batch());
-        assert!(!writes_ilean());
-
-        let policy = CommandPolicy {
-            needs_info_tree: true,
-            elide_lsp_leaves: true,
-            elide_tactic_before: true,
-        };
-        let _cp = apply_command_policy(policy, false);
-        assert!(elide_lsp_only_leaves());
-        assert!(elide_tactic_before_state());
-
         {
-            let _full = enter_full_info();
-            assert!(!elide_lsp_only_leaves());
-            assert!(!elide_tactic_before_state());
+            let _b = enter_batch(true, true);
+            assert!(is_batch() && writes_ilean() && !in_full_info());
+            {
+                let _full = enter_full_info();
+                assert!(std::thread::spawn(in_full_info).join().unwrap());
+            }
+            assert!(!in_full_info());
         }
-        assert!(elide_lsp_only_leaves());
-        assert!(elide_tactic_before_state());
+        assert!(!is_batch() && !writes_ilean());
     }
 
-    /// spec 023 FR8: `--save-incremental` (`allow_elision = false`) keeps batch elision inactive.
+    /// spec 023 FR8: a run that saves an incremental snapshot keeps every command's trees.
     #[test]
-    fn incremental_save_disables_batch_elision() {
+    fn a_run_that_saves_a_snapshot_keeps_the_trees() {
         let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         let _b = enter_batch(false, false);
         assert!(!is_batch());
-        assert!(!elide_lsp_only_leaves());
-        assert!(!elide_tactic_before_state());
     }
 }
