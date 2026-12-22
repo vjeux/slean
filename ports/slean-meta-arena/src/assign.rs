@@ -42,7 +42,7 @@ fn in_mvar_lctx<C: ArenaCtx>(chk: &Checker<'_, C>, idx: usize, e: ExprId) -> boo
 
 /// `simpAssignmentArg arg`: instantiated when its head has metavariables, then without metadata
 /// and with `let` variables replaced by their values.
-fn simp_assignment_arg<C: ArenaCtx>(chk: &mut Checker<'_, C>, arg: ExprId) -> ExprId {
+fn simp_assignment_arg<C: ArenaCtx>(chk: &mut Checker<'_, C>, arg: ExprId) -> R<ExprId> {
     let head = chk.st.app_head(arg);
     let mut e = if chk.st.expr(head).has_expr_mvar() {
         inst(chk, arg)
@@ -53,13 +53,15 @@ fn simp_assignment_arg<C: ArenaCtx>(chk: &mut Checker<'_, C>, arg: ExprId) -> Ex
         match chk.st.expr_view(e) {
             ExprView::MData(_, x) => e = x,
             // `FVarId.getValue?`: a `have` has none (`LocalDecl.value?`, `allowNondep := false`).
-            ExprView::FVar(_) if !C::is_nondep_let(chk, e) => {
+            ExprView::FVar(_) => {
+                C::declared_fvar(chk, e)?;
+                let nondep = C::is_nondep_let(chk, e);
                 match chk.local_decl(e).and_then(|d| d.value) {
-                    Some(v) => e = v,
-                    None => return e,
+                    Some(v) if !nondep => e = v,
+                    _ => return Ok(e),
                 }
             }
-            _ => return e,
+            _ => return Ok(e),
         }
     }
 }
@@ -410,7 +412,8 @@ fn check_fvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, x: ExprI
     if in_mvar_lctx(chk, cc.idx, x) {
         return Ok(Ok(x));
     }
-    if let Some(v) = chk.local_decl(x).and_then(|d| d.value)
+    if chk.is_let_fvar(x)
+        && let Some(v) = chk.local_decl(x).and_then(|d| d.value)
         && !C::is_nondep_let(chk, x)
     {
         return check(chk, cc, v);
@@ -1507,7 +1510,7 @@ fn process_assignment_inner<C: ArenaCtx>(
     let mut use_quasi = false;
     let mut i = 0;
     while i < args.len() {
-        let arg = simp_assignment_arg(chk, args[i]);
+        let arg = simp_assignment_arg(chk, args[i])?;
         args[i] = arg;
         match chk.st.expr_view(arg) {
             ExprView::FVar(_) => {

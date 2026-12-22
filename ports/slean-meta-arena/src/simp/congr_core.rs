@@ -61,9 +61,8 @@ fn mk<C: SimpHost>(
     f: ExprId,
     kinds: &[CongrKind],
 ) -> R<Option<AutoCongr>> {
-    let open = chk.ctx.mctx().open_locals.len();
     let mut implicit: Vec<(usize, BinderInfo)> = Vec::new();
-    let r: R<_> = (|| {
+    let r: R<_> = crate::synth::scoped(chk, |chk| {
         let info = crate::funinfo::full_fun_info(chk, f, usize::MAX)?;
         let fty = crate::infer::infer_type(chk, f)?;
         let lhss = bounded_telescope(chk, fty, kinds.len())?;
@@ -128,11 +127,10 @@ fn mk<C: SimpHost>(
             proof,
             kinds: kinds.to_vec(),
         }))
-    })();
+    });
     for (x, bi) in implicit.into_iter().rev() {
         chk.lctx[x].bi = bi;
     }
-    chk.ctx.mctx_mut().open_locals.truncate(open);
     match r {
         // `try … catch _ => return none`
         Err(e) if crate::caught(chk, &e) => Ok(None),
@@ -285,10 +283,9 @@ fn mk_cast<C: SimpHost>(
         .into_iter()
         .map(|c| crate::assign::of_lctx_code(chk, c))
         .collect();
-    let open = chk.ctx.mctx().open_locals.len();
-    let r = cast_steps(chk, x, ty, &steps, ctx, rustc_hash::FxHashMap::default());
-    chk.ctx.mctx_mut().open_locals.truncate(open);
-    r
+    crate::synth::scoped(chk, |chk| {
+        cast_steps(chk, x, ty, &steps, ctx, rustc_hash::FxHashMap::default())
+    })
 }
 
 /// The goal of type `goal` closed by the substitutions `steps` (`ctx`: its local context; `s`:
@@ -446,8 +443,7 @@ fn mk_proof<C: SimpHost>(
         };
         return mk_eq_refl(chk, lhs);
     }
-    let open = chk.ctx.mctx().open_locals.len();
-    let r = (|| {
+    crate::synth::scoped(chk, |chk| {
         let (lhs, ty1) = with_next(chk, ty)?;
         match kinds[i] {
             CongrKind::Fixed | CongrKind::Cast => {
@@ -485,9 +481,7 @@ fn mk_proof<C: SimpHost>(
                 super::mk_lambda_fvars(chk, &[lhs, rhs], p, false)
             }
         }
-    })();
-    chk.ctx.mctx_mut().open_locals.truncate(open);
-    r
+    })
 }
 
 /// `mkAppM ``Subsingleton.elim #[a, b]`: `@Subsingleton.elim α inst a b` at `a`'s type, its

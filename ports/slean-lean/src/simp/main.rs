@@ -166,7 +166,7 @@ pub fn with_new_lemmas<T>(
 /// native engine as `Simp.main`'s are (spec 027 FR27).
 pub fn simp_impl(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
     use crate::meta::arena::simp_native;
-    let p = simp_native::promote(m, &e)?;
+    let p = simp_native::promote(m, &e, true)?;
     simp_native::apply(m, p)
 }
 
@@ -456,11 +456,26 @@ pub fn main_core(
     SimpResult,
     lean_types::lean::meta::tactic::simp::types::State,
 )> {
+    simp_in(m, e, ctx, s, methods, true)
+}
+
+/// [`main_core`], the state's caches kept up for the caller, or (`keep` is false) left behind.
+fn simp_in(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    ctx: Context,
+    s: lean_types::lean::meta::tactic::simp::types::State,
+    methods: lean_types::lean::meta::tactic::simp::types::Methods,
+    keep: bool,
+) -> R<(
+    SimpResult,
+    lean_types::lean::meta::tactic::simp::types::State,
+)> {
     let (r, s) = st::simp_m_run_with(m, ctx, s, methods, |sm| {
         with_catching_runtime_ex(sm, |sm| {
             // The native engine answers (spec 027 FR27).
             use crate::meta::arena::simp_native;
-            let p = simp_native::promote(sm, &e)?;
+            let p = simp_native::promote(sm, &e, keep)?;
             simp_native::apply(sm, p)
         })
     })?;
@@ -479,7 +494,7 @@ pub fn main(
     SimpResult,
     lean_types::lean::meta::tactic::simp::types::Stats,
 )> {
-    let (r, s) = main_core(m, e, ctx, state_of_stats(&stats), methods)?;
+    let (r, s) = simp_in(m, e, ctx, state_of_stats(&stats), methods, false)?;
     Ok((r, stats_of_state(&s)))
 }
 
@@ -491,11 +506,23 @@ pub fn dsimp_main_core(
     s: lean_types::lean::meta::tactic::simp::types::State,
     methods: lean_types::lean::meta::tactic::simp::types::Methods,
 ) -> R<(Expr, lean_types::lean::meta::tactic::simp::types::State)> {
+    dsimp_in(m, e, ctx, s, methods, true)
+}
+
+/// [`dsimp_main_core`], the state's caches kept up for the caller, or (`keep` is false) left behind.
+fn dsimp_in(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    ctx: Context,
+    s: lean_types::lean::meta::tactic::simp::types::State,
+    methods: lean_types::lean::meta::tactic::simp::types::Methods,
+    keep: bool,
+) -> R<(Expr, lean_types::lean::meta::tactic::simp::types::State)> {
     let (r, s) = st::simp_m_run_with(m, ctx, s, methods, |sm| {
         with_catching_runtime_ex(sm, |sm| {
             // The native engine answers (spec 027 FR27).
             use crate::meta::arena::simp_native;
-            let p = simp_native::promote_dsimp(sm, &e)?;
+            let p = simp_native::promote_dsimp(sm, &e, keep)?;
             simp_native::apply_dsimp(sm, p)
         })
     })?;
@@ -511,7 +538,7 @@ pub fn dsimp_main(
     stats: lean_types::lean::meta::tactic::simp::types::Stats,
     methods: lean_types::lean::meta::tactic::simp::types::Methods,
 ) -> R<(Expr, lean_types::lean::meta::tactic::simp::types::Stats)> {
-    let (r, s) = dsimp_main_core(m, e, ctx, state_of_stats(&stats), methods)?;
+    let (r, s) = dsimp_in(m, e, ctx, state_of_stats(&stats), methods, false)?;
     Ok((r, stats_of_state(&s)))
 }
 

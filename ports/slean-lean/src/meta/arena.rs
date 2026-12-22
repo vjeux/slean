@@ -1951,6 +1951,24 @@ enum ProjMode {
 }
 
 impl MetaCtx<'_> {
+    /// The engine's metavariable context for a question asked where Meta's is `mctx`, nothing of it
+    /// read yet: declarations and values are decoded where the engine asks for them
+    /// ([`MetaCtx::decode_mvar_self`], [`MetaCtx::decode_level_mvar_self`]).
+    fn start_lazily(
+        &mut self,
+        mctx: &lean_types::lean::metavar_context::MetavarContext,
+        base_lctx: std::rc::Rc<[u32]>,
+        ngen: Option<slean_meta_arena::NameGen>,
+    ) {
+        use lean_types::lean::metavar_context::MetavarContextApi as _;
+        let depth = |n: &lean_obj::Nat| n.to_u64().unwrap_or(0) as u32;
+        let (at, levels) = (depth(mctx.depth()), depth(mctx.level_assign_depth()));
+        self.arena.reset_for_question(at, levels, base_lctx, ngen);
+        self.arena.mvar_counter = mctx.mvar_counter().to_u64().unwrap_or(0);
+        self.arena.has_lazy_expr_assigns = !self.dec.e_assign_empty.1 || !self.dec.d_assign_empty.1;
+        self.arena.has_lazy_level_assigns = !self.dec.l_assign_empty.1;
+    }
+
     /// Decodes a single expression metavariable `m` on demand from `self.dec.mctx` into
     /// `self.arena` without eagerly traversing its type or assignment (nested mvars/fvars stay
     /// lazy too).
@@ -2042,6 +2060,7 @@ impl MetaCtx<'_> {
                             depth,
                             num_scope_args,
                             instance_typed,
+                            user_name,
                         },
                         base_val,
                     );
@@ -2150,6 +2169,44 @@ impl MetaCtx<'_> {
             self.synth_tracing = synth;
             self.defeq_tracing = defeq;
         }
+    }
+
+    /// How the free variable `k` is declared where the engine works: in the question's local context
+    /// (looked up once), or in that of a metavariable whose instance is searched for.
+    fn declared_as(&mut self, k: u32) -> Declared {
+        if let Some(d) = self.dec.collected_fvars.declared_as(k) {
+            return d;
+        }
+        let Some(o) = self.dec.fvar_objs.get(k as usize) else {
+            return Declared::Nowhere;
+        };
+        let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(o);
+        if let Some(d) = self.lctx.fvar_id_to_decl().find(id) {
+            let d = Declared::of(d);
+            self.dec.collected_fvars.set_declared_as(k, d);
+            return d;
+        }
+        match &self.synth {
+            Some(s) if s.scope_has(k) => self.known_as(k).unwrap_or(Declared::Nowhere),
+            _ => Declared::Nowhere,
+        }
+    }
+
+    /// How a variable the question's local context lacks was declared where a question met it: in an
+    /// earlier one's local context, or in a metavariable's.
+    fn known_as(&self, k: u32) -> Option<Declared> {
+        if let Some(Some(d)) = self.dec.fvar_decls.get(k as usize) {
+            return Some(match d.value {
+                Some(_) => Declared::Let,
+                None => Declared::Other,
+            });
+        }
+        let ds = self.dec.outside_decls.get(&k)?;
+        let is_let = |o: &Obj| Declared::of(Value::cast_ref(o)) == Declared::Let;
+        Some(match ds.iter().any(is_let) {
+            true => Declared::Let,
+            false => Declared::Other,
+        })
     }
 
     /// The index (`LocalDecl.index`) of free variable `k`'s declaration in the question's local
@@ -2461,6 +2518,7 @@ impl ReduceCtx for MetaCtx<'_> {
                         depth: i.depth,
                         num_scope_args: i.num_scope_args,
                         instance_typed: i.instance_typed,
+                        user_name: i.user_name,
                     },
                     base_val,
                 );
@@ -2488,6 +2546,28 @@ impl ReduceCtx for MetaCtx<'_> {
             return None;
         }
         dec.fvar_decls.get(k as usize).copied().flatten()
+    }
+
+    fn declared_fvar(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        e: ExprId,
+    ) -> slean_kernel::R<()> {
+        let TExprView::FVar(FVarId(k)) = chk.st.expr_view(e) else {
+            return Ok(());
+        };
+        // The checker's own and the matchers' variables are declared. The type of a term without
+        // metavariables is in Meta's cache where it was asked for in the variable's scope: the
+        // engine, which does not file every type there, works it out from what it knew.
+        let own = k & FOREIGN_FVAR == 0;
+        let k = k & !FOREIGN_FVAR;
+        if own || k >= MATCHER_ALT_FVAR || chk.ctx.arena.inferring > 0 {
+            return Ok(());
+        }
+        if chk.ctx.declared_as(k) != Declared::Nowhere {
+            return Ok(());
+        }
+        let failure = slean_meta_arena::InferFailure::UnknownFVar(e);
+        slean_meta_arena::infer::fail(chk, failure, "getDecl: an unknown free variable")
     }
 
     fn const_in_view<'a>(
@@ -2531,42 +2611,13 @@ impl ReduceCtx for MetaCtx<'_> {
                 .get((k - MATCHER_ALT_FVAR) as usize)
                 .is_some_and(|d| d.value.is_some());
         }
-        if self.dec.collected_fvars.contains(k) {
-            return self
-                .dec
-                .fvar_decls
-                .get(k as usize)
-                .copied()
-                .flatten()
-                .is_some_and(|d| d.value.is_some());
-        }
-        if let Some(cached) = self.dec.collected_fvars.is_let_cached(k) {
-            return cached;
-        }
-        let Some(fv_obj) = self.dec.fvar_objs.get(k as usize) else {
-            return false;
-        };
-        let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(fv_obj);
-        let is_let = match self.lctx.fvar_id_to_decl().find(id) {
-            Some(d) => matches!(d.view(), LocalDeclView::Ldecl { .. }),
-            None => {
-                if let Some(Some(d)) = self.dec.fvar_decls.get(k as usize) {
-                    d.value.is_some()
-                } else {
-                    self.dec.outside_decls.get(&k).is_some_and(|vs| {
-                        vs.iter().any(|o| {
-                            matches!(
-                                <lean_types::lean::local_context::LocalDecl as Value>::cast_ref(o)
-                                    .view(),
-                                LocalDeclView::Ldecl { .. }
-                            )
-                        })
-                    })
-                }
+        match self.declared_as(k) {
+            // As in [`Self::declared_fvar`].
+            Declared::Nowhere => {
+                self.arena.inferring > 0 && self.known_as(k) == Some(Declared::Let)
             }
-        };
-        self.dec.collected_fvars.set_is_let(k, is_let);
-        is_let
+            d => d == Declared::Let,
+        }
     }
 
     fn unfold_ok(&self, st: &Local<'_>, c: &slean_term::decl::ConstantInfo) -> bool {
@@ -3282,6 +3333,24 @@ enum ConstVis {
     Other,
     /// Absent (`None`) in `env.findAsync?` (e.g. own private decl or private `import` under `is_exporting`).
     Absent,
+}
+
+/// How a free variable is declared.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Declared {
+    Other,
+    Let,
+    /// Not in the current local context.
+    Nowhere,
+}
+
+impl Declared {
+    fn of(d: &lean_types::lean::local_context::LocalDecl) -> Declared {
+        match d.view() {
+            LocalDeclView::Ldecl { .. } => Declared::Let,
+            LocalDeclView::Cdecl { .. } => Declared::Other,
+        }
+    }
 }
 
 /// What reduction asks of a constant in Meta's environment (at one `env.is_exporting()` visibility):
@@ -5414,6 +5483,7 @@ fn run_arena_term<U, T>(
                             depth: i.depth,
                             num_scope_args: i.num_scope_args,
                             instance_typed: i.instance_typed,
+                            user_name: i.user_name,
                         });
                         ids.push((i.term, i.id));
                     }
@@ -7683,6 +7753,7 @@ fn shadow_question(
             depth: i.depth,
             num_scope_args: i.num_scope_args,
             instance_typed: i.instance_typed,
+            user_name: i.user_name,
         });
         ids.push((i.term, i.id));
     }
@@ -7744,19 +7815,9 @@ fn shadow_question(
     };
     lap(5, &mut t);
     if lazy_all {
-        chk.ctx
-            .arena
-            .reset_for_question(depth, level_assign_depth, base_lctx, ngen);
-        chk.ctx.arena.has_lazy_expr_assigns =
-            !chk.ctx.dec.e_assign_empty.1 || !chk.ctx.dec.d_assign_empty.1;
-        chk.ctx.arena.has_lazy_level_assigns = !chk.ctx.dec.l_assign_empty.1;
+        chk.ctx.start_lazily(mctx, base_lctx, ngen);
     } else {
         *chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, delayed_assigns, base_lctx);
-        if lazy_all {
-            chk.ctx.arena.has_lazy_expr_assigns =
-                !chk.ctx.dec.e_assign_empty.1 || !chk.ctx.dec.d_assign_empty.1;
-            chk.ctx.arena.has_lazy_level_assigns = !chk.ctx.dec.l_assign_empty.1;
-        }
     }
     lap(6, &mut t);
     chk.ctx.mvar_ids = ids;
@@ -8047,6 +8108,7 @@ pub(super) fn ensure_local_insts_collected(
                     depth: i.depth,
                     num_scope_args: i.num_scope_args,
                     instance_typed: i.instance_typed,
+                    user_name: i.user_name,
                 },
                 base_val,
             );
@@ -8217,10 +8279,6 @@ struct Dec {
     /// (a `do` block's every `let` makes a new local context whose earlier declarations are the
     /// same objects).
     fvar_closures: Vec<Option<std::rc::Rc<FVarClosure>>>,
-    /// Whether every free variable of a term (a simp cache entry's key, result or proof) is in a
-    /// call's local context, by term, with that context's key (`simp_native::scope_key`): the
-    /// entries a call's cache shares with the previous call's are checked once.
-    pub(crate) scope_verdicts: FxHashMap<ExprId, (u128, bool)>,
     /// The local context ([`Dec::lctx_epoch`]) under which each closure was last computed or
     /// checked: the same context object has the same declarations.
     closure_checked: Vec<u32>,
@@ -8269,8 +8327,8 @@ struct Dec {
 pub(crate) struct CollectedFVars {
     epoch: u32,
     marks: Vec<u32>,
-    /// Per-question cache for `foreign_is_let`: `epoch << 1` = `cdecl`, `(epoch << 1) | 1` = `ldecl`.
-    let_marks: Vec<u32>,
+    /// Per question, whether a declared variable is a `let`: `epoch << 1` with it.
+    decl_marks: Vec<u32>,
 }
 
 impl CollectedFVars {
@@ -8279,7 +8337,7 @@ impl CollectedFVars {
         self.epoch = self.epoch.wrapping_add(1);
         if self.epoch == 0 || self.epoch >= (u32::MAX >> 1) {
             self.marks.fill(0);
-            self.let_marks.fill(0);
+            self.decl_marks.fill(0);
             self.epoch = 1;
         }
     }
@@ -8288,22 +8346,21 @@ impl CollectedFVars {
         self.marks.get(k as usize).copied() == Some(self.epoch)
     }
     #[inline]
-    pub(crate) fn is_let_cached(&self, k: u32) -> Option<bool> {
-        let v = self.let_marks.get(k as usize).copied().unwrap_or(0);
-        let tag = self.epoch << 1;
-        if (v & !1) == tag {
-            Some((v & 1) != 0)
+    fn declared_as(&self, k: u32) -> Option<Declared> {
+        let v = self.decl_marks.get(k as usize).copied().unwrap_or(0);
+        (v >> 1 == self.epoch).then_some(if v & 1 == 0 {
+            Declared::Other
         } else {
-            None
-        }
+            Declared::Let
+        })
     }
     #[inline]
-    pub(crate) fn set_is_let(&mut self, k: u32, is_let: bool) {
+    fn set_declared_as(&mut self, k: u32, d: Declared) {
         let i = k as usize;
-        if self.let_marks.len() <= i {
-            self.let_marks.resize(i + 1, 0);
+        if self.decl_marks.len() <= i {
+            self.decl_marks.resize(i + 1, 0);
         }
-        self.let_marks[i] = (self.epoch << 1) | u32::from(is_let);
+        self.decl_marks[i] = (self.epoch << 1) | u32::from(d == Declared::Let);
     }
     #[inline]
     pub(crate) fn insert_slice(&mut self, ks: &[u32]) {
@@ -8520,7 +8577,6 @@ impl Dec {
             collect_stack: Vec::new(),
             level_visits: 0,
             fvar_closures: Vec::new(),
-            scope_verdicts: FxHashMap::default(),
             closure_checked: Vec::new(),
             lctx_epoch: 1,
             closure_versions: 0,

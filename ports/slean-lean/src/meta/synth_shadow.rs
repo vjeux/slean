@@ -872,6 +872,7 @@ pub(crate) fn native_main(
                         depth: i.depth,
                         num_scope_args: i.num_scope_args,
                         instance_typed: i.instance_typed,
+                        user_name: i.user_name,
                     });
                     ids.push((i.term, i.id));
                 }
@@ -1563,6 +1564,13 @@ pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> 
     };
     LAST.with_fresh(|l| *l.borrow_mut() = Some((opts.as_obj().clone(), r)));
     r
+}
+
+impl SynthState {
+    /// Whether the local context the search runs in has the question's free variable `k`.
+    pub(super) fn scope_has(&self, k: u32) -> bool {
+        self.scope.contains(&k)
+    }
 }
 
 /// Runs `f` with a single `SynthState` open for `base_lctx` (`seed.base_local_instances`), so a

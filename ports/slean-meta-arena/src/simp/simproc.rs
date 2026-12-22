@@ -734,9 +734,7 @@ fn reduce_ctor_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 /// equation of two different constructors is `False`. The variable takes a name; `mkNoConfusion`
 /// runs at the simproc's transparency, `mkEqFalse'` (`mkAppM ``eq_false'`) at `default`.
 fn ctor_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = C::local_instances(chk).len();
-    let r = (|| {
+    let r = crate::synth::scoped(chk, |chk| {
         let hn = name(chk, "h");
         let h = super::fresh_local(chk, hn, e, slean_term::BinderInfo::Default, None);
         let c = crate::assign::lctx_code(chk, h).expect("a binder's variable");
@@ -748,9 +746,7 @@ fn ctor_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         let mut cfg = chk.ctx.config();
         cfg.transparency = Transparency::Default;
         with_cfg(chk, cfg, |chk| mk_app_m(chk, "eq_false'", &[lam]))
-    })();
-    C::local_instances(chk).truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
+    });
     let proof = r?;
     let f = mk_const(chk, "False", &[]);
     Ok(Step::Done(Res {
@@ -2239,18 +2235,14 @@ fn level_under<C: SimpHost>(
     alpha: ExprId,
     beta: ExprId,
 ) -> R<LevelId> {
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = C::local_instances(chk).len();
-    let r = (|| {
+    let r = crate::synth::scoped(chk, |chk| {
         let x = super::fresh_local(chk, n, alpha, slean_term::BinderInfo::Default, None);
         let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
         chk.ctx.mctx_mut().open_locals.push(c);
         crate::synth::with_new_local_instances(chk, &[x], 0)?;
         let b = chk.instantiate_body(beta, x);
         get_level(chk, b)
-    })();
-    C::local_instances(chk).truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
+    });
     r
 }
 

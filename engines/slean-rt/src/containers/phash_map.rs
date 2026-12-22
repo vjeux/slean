@@ -532,6 +532,29 @@ fn foldl_aux<K: Value, V: Value, A>(n: &Obj, mut acc: A, f: &mut impl FnMut(A, &
     acc
 }
 
+/// The entries of `new` it does not share with `old`, a map of the same keys' hashes: an entry `old`
+/// has too, at another place, may be among them.
+fn changed_aux<K: Value, V: Value>(old: &Obj, new: &Obj, f: &mut impl FnMut(&K, &V)) {
+    if old.ptr_eq(new) {
+        return;
+    }
+    if let (NodeRef::Entries(a), NodeRef::Entries(b)) = (node(old), node(new))
+        && a.len() == b.len()
+    {
+        for (x, y) in a.iter().zip(b.iter()) {
+            match (entry_ref_of(x), entry_ref_of(y)) {
+                (_, EntryRef::Null) => {}
+                (EntryRef::Entry(k, v), EntryRef::Entry(l, w)) if k.ptr_eq(l) && v.ptr_eq(w) => {}
+                (_, EntryRef::Entry(l, w)) => f(K::cast_ref(l), V::cast_ref(w)),
+                (EntryRef::Ref(m), EntryRef::Ref(n)) => changed_aux(m, n, f),
+                (_, EntryRef::Ref(n)) => foldl_aux(n, (), &mut |(), k, v| f(k, v)),
+            }
+        }
+        return;
+    }
+    foldl_aux(new, (), &mut |(), k, v| f(k, v));
+}
+
 /// `Node.isEmpty`.
 fn is_empty_node(n: &Obj) -> bool {
     match node(n) {
@@ -589,6 +612,9 @@ pub trait PersistentHashMapExt<K: Key, V: Value>: Sized {
     fn erase(self, k: &K) -> Self;
     /// `m.foldl f init`, in Lean's order.
     fn foldl<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A;
+    /// `f` on each entry `m` got or changed since it was `old`; it may be asked about others too.
+    /// Costs what the two do not share, not what they hold.
+    fn changed_since(&self, old: &Self, f: impl FnMut(&K, &V));
     /// `m.alter k f`: `f` gets the value of `k` (or `None`) and gives its new value (or `None` to
     /// remove it).
     fn alter(self, k: K, f: impl FnOnce(Option<V>) -> Option<V>) -> Self;
@@ -618,6 +644,9 @@ impl<K: Key, V: Value> PersistentHashMapExt<K, V> for PersistentHashMap<K, V> {
     }
     fn foldl<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A {
         foldl_obj(self.obj(), init, f)
+    }
+    fn changed_since(&self, old: &Self, mut f: impl FnMut(&K, &V)) {
+        changed_aux(old.obj(), self.obj(), &mut f);
     }
     fn alter(self, k: K, f: impl FnOnce(Option<V>) -> Option<V>) -> Self {
         Self::from_obj(alter_obj(self.into_obj(), k, |o: Option<Obj>| {
