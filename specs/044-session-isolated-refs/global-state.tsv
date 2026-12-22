@@ -43,7 +43,9 @@ slean-lake	build::local_pack	SIGNALS_INSTALLED	atomic	process	lake's own orchest
 slean-lake	build::local_pack	TOUCHED_PACKAGES	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	DECIDED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	DECIDED_CV	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	cdn	STAGED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	cdn	BEGUN	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	cdn	FETCHED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	cdn	MISSED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	config::config_target	FOUND	lock	process	lake's own orchestration, outside the module sessions it runs: the module lookups of the workspace last asked, kept with that workspace's object (spec 031 FR122, spec 044 DEC-8)
 slean-lake	lake_main	IN_PROCESS_ACTIVE	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	lake_main	IN_PROCESS_HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
@@ -553,6 +555,7 @@ slean-lake	build::target_fetch	DATA_KIND_MODULE	static	immutable	global! reader 
 slean-lake	build::target_fetch	DATA_KIND_PACKAGE	static	immutable	global! reader of l_Lake_instDataKindPackage: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::targets	DATA_KIND_DYNLIB_T	static	immutable	global! reader of l_Lake_instDataKindDynlib: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::targets	DATA_KIND_FILE_PATH_T	static	immutable	global! reader of l_Lake_instDataKindFilePath: a builtin global its module initializer stores once, in the pristine phase
+slean-lake	cdn	ANY_BEGUN	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	DISABLED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	PREFETCH	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cli::check	INST_TO_STRING_STRING	static	immutable	global! reader of l_instToStringString: a builtin global its module initializer stores once, in the pristine phase
