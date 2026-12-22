@@ -318,7 +318,7 @@ fn needs_whnf_core<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
         | slean_term::ExprKind::NatLit
         | slean_term::ExprKind::StrLit
         | slean_term::ExprKind::Hole => false,
-        slean_term::ExprKind::FVar => chk.is_let_fvar(e),
+        slean_term::ExprKind::FVar => chk.is_let_fvar(e) || C::declared_fvar(chk, e).is_err(),
         slean_term::ExprKind::MVar
         | slean_term::ExprKind::MData
         | slean_term::ExprKind::App
@@ -526,10 +526,11 @@ fn is_def_eq_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) 
                 return Ok(LB::True);
             }
             // `FVarId.isLetVar`: a `have` is not one (`LocalDecl.isLet`, `allowNondep := false`).
-            let is_let = |chk: &mut Checker<'_, C>, e: ExprId| {
-                chk.is_let_fvar(e) && !C::is_nondep_let(chk, e)
+            let is_let = |chk: &mut Checker<'_, C>, e: ExprId| -> R<bool> {
+                C::declared_fvar(chk, e)?;
+                Ok(chk.is_let_fvar(e) && !C::is_nondep_let(chk, e))
             };
-            if is_let(chk, t) || is_let(chk, s) {
+            if is_let(chk, t)? || is_let(chk, s)? {
                 return Ok(LB::Undef);
             }
             is_def_eq_proof_irrel(chk, t, s)

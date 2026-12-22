@@ -60,14 +60,17 @@ fn infer<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
             "inferType: a loose bound variable",
         ),
         // `inferFVarType`, `inferMVarType`: the declaration's type.
-        ExprView::FVar(_) => match chk.local_decl(e) {
-            Some(d) => Ok(d.ty),
-            None => fail(
-                chk,
-                InferFailure::UnknownFVar(e),
-                "inferType: an unknown free variable",
-            ),
-        },
+        ExprView::FVar(_) => {
+            C::declared_fvar(chk, e)?;
+            match chk.local_decl(e) {
+                Some(d) => Ok(d.ty),
+                None => fail(
+                    chk,
+                    InferFailure::UnknownFVar(e),
+                    "inferType: an unknown free variable",
+                ),
+            }
+        }
         ExprView::MVar(_) => match chk.ctx.mvar_type(&mut chk.st, e) {
             Some(t) => Ok(t),
             None => fail(
@@ -567,6 +570,18 @@ fn check_cache<C: ArenaCtx>(
     if chk.st.expr(e).has_mvar() {
         return k(chk);
     }
+    chk.ctx.mctx_mut().inferring += 1;
+    let r = check_cache_of(chk, e, k);
+    chk.ctx.mctx_mut().inferring -= 1;
+    r
+}
+
+/// [`check_cache`] of a term without metavariables.
+fn check_cache_of<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    k: impl FnOnce(&mut Checker<'_, C>) -> R<ExprId>,
+) -> R<ExprId> {
     // `cacheInferType := false`: Meta's cache is neither read nor filed, and every inference
     // takes its telescopes' names again (the engine's own memo replays them).
     if chk.ctx.follows_lean_caches() && !chk.ctx.cache_infer_type() {
