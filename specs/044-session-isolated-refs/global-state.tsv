@@ -362,17 +362,6 @@ slean-kernel-lean	nbe_bridge	UNFOLDS	thread-local	thread	the state of the call r
 slean-kernel-lean	nbe_bridge	UNSUPPORTED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (why the current check's own terms are not the fast kernel's)
 slean-kernel-lean	nbe_bridge	VALUES	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
 slean-kernel-lean	nbe_bridge::log_all	A	once	immutable	slean's own debug, log or tuning switch (slean_base::log("fast-kernel-all""): read once from the process environment
-slean-kernel-lean	spec	KERNEL_CHECK_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
-slean-kernel-lean	spec	RECORDER	thread-local	thread	the environment reads of the speculative check running on this thread, taken when it ends
-slean-kernel-lean	spec	RECORDING	thread-local	thread	a flag of this thread, set and cleared around its own work: a speculative check runs, its environment reads recorded
-slean-kernel-lean	spec::engine	E	once	process	the speculative checks' queue (spec 014 FR41): each check carries its own environment and declaration
-slean-kernel-lean	spec::idle_core	IDLE	atomic	process	whether a core is idle for speculative checks: the machine's load, which no session observes
-slean-kernel-lean	spec::idle_core	LAST_MS	atomic	process	when the idle-core test last ran: the machine's load, which no session observes
-slean-kernel-lean	spec::idle_core	START	once	immutable	the process's start instant, set once
-slean-kernel-lean	spec::log_target	LOG	once	immutable	slean's own debug, log or tuning switch (slean_base::log("par-kernel""): read once from the process environment
-slean-kernel-lean	spec::pool	P	once	process	the speculative checks' thread pool: the process's machinery, each check carrying its own work
-slean-kernel-lean	spec::slots	S	lock	process	the speculative checks' slots, each holding its own check's work: the process's machinery
-slean-kernel-lean	spec::workers	N	once	immutable	slean's own debug, log or tuning switch (slean_base::tune("par-kernel-workers""): read once from the process environment
 slean-lake	build::actions	POSTPONE_COMPILE	static	immutable	global! reader of l_Lean_Compiler_compiler_postponeCompile: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::common	DATA_KIND_DYNLIB_C	static	immutable	global! reader of l_Lake_instDataKindDynlib: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::common	DATA_KIND_FILE_PATH_C	static	immutable	global! reader of l_Lake_instDataKindFilePath: a builtin global its module initializer stores once, in the pristine phase
@@ -2631,7 +2620,6 @@ slean-rt-core	heap_sites	ENTRY_LOCKS	static	process	the live-heap census by allo
 slean-rt-core	heap_sites	ON	atomic	process	whether the live-heap census runs (read once from the process environment or configuration, before any session)
 slean-rt-core	heap_sites	SITE_LOCKS	static	process	the live-heap census by allocation site (SLEAN_LOG=heap-sites): the locks of its table of call stacks, read only for a log
 slean-rt-core	heap_sites	TABLES	atomic	process	the live-heap census by allocation site (SLEAN_LOG=heap-sites): its tables, mapped once at initialization, read only for a log
-slean-rt-core	init	BATCH_ELABORATION	atomic	process	whether the process is one batch elaboration, read only outside any session (batch_elaboration checks that no session is bound)
 slean-rt-core	init	INITIALIZED	atomic	immutable	set once when the runtime is initialized, before any session
 slean-rt-core	init	INTERRUPT_HEARTBEAT	thread-local	thread	this thread's heartbeat count, as Lean's C++ keeps it thread_local (the computation on the thread owns it, a task's included)
 slean-rt-core	init	KERNEL_RESET	once	immutable	registered once at start-up, before any session: the same whatever ran before

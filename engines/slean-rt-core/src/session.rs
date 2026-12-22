@@ -1283,18 +1283,6 @@ mod tests {
         drop(s);
     }
 
-    /// spec 044 OQ2: a session's run is no batch elaboration, even in a process whose `lean_main`
-    /// said it is one: what a batch elaboration freezes (the speculative checks' declarations,
-    /// spec 014 FR41) lives as long as the process, and every session of a worker froze its own.
-    #[test]
-    fn a_session_is_no_batch_elaboration() {
-        crate::init::set_batch_elaboration(true);
-        let in_session = Session::new().run(crate::init::batch_elaboration);
-        let outside = crate::init::batch_elaboration();
-        crate::init::set_batch_elaboration(false);
-        assert_eq!((in_session, outside), (Ok(false), true));
-    }
-
     /// spec 044 OQ2: the session end hook runs once for a session, when it is freed: not while a
     /// task still holds it (here a second reference, as a task's binding is) after its runner
     /// dropped its own, and then at once.

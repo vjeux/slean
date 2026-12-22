@@ -579,13 +579,10 @@ unsafe fn shell_run(argc: c_int, argv: *mut *mut c_char) -> c_int {
         static PARSING: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
         let parsing = PARSING.lock().unwrap_or_else(|e| e.into_inner());
         let mut shell_opts = lean_shell_options_mk(lean_box(0));
-        // the language server or one of its file workers: long-lived (`init::batch_elaboration`)
-        let mut server = false;
         #[cfg(unix)]
         let rest_args: (c_int, *mut *mut c_char) = {
             use crate::shell_args::Next;
             let parsed = crate::shell_args::each_option(argc, argv, |c, optarg| {
-                server |= c == b'S' as c_int || c == b'W' as c_int;
                 let arg = match optarg {
                     None => lean_box(0),
                     Some(s) => {
@@ -629,7 +626,6 @@ unsafe fn shell_run(argc: c_int, argv: *mut *mut c_char) -> c_int {
             }
             let mut parser = WinGetopt::new(raw_args);
             while let Some((c, opt_val)) = parser.next_opt() {
-                server |= c == b'S' as c_int || c == b'W' as c_int;
                 let arg = match opt_val {
                     None => lean_box(0),
                     Some(v) => {
@@ -670,9 +666,6 @@ unsafe fn shell_run(argc: c_int, argv: *mut *mut c_char) -> c_int {
         );
         drop(parsing);
         crate::io::lean_io_mark_end_initialization();
-        lean_inc(shell_opts);
-        let script = lean_shell_options_get_run(shell_opts) != 0;
-        crate::init::set_batch_elaboration(!server && !script);
         lean_inc(shell_opts);
         if lean_shell_options_get_profiler(shell_opts) != 0 {
             crate::time_task::PROFILING.with(|p| p.report_blocked.store(true, Ordering::Relaxed));

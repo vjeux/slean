@@ -282,10 +282,6 @@ pub const LOG_AREAS: &[Entry] = &[
         "A line for every declaration slean-kernel decides (its verdict, times and what it loaded), and the census of what it could not decide as Lean does (spec 014 FR15).",
     ),
     e(
-        "par-kernel",
-        "Each kernel check's speculative check (spec 014 FR41): used, or why not.",
-    ),
-    e(
         "env-loader",
         "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `extend <base modules> <modules> memory` (a kept import of its first modules, extended), or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend.",
     ),
@@ -449,10 +445,6 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The module summaries' cache budget (default: its share, 0.25 GiB; spec 007 FR9).",
     ),
     e(
-        "par-kernel-workers",
-        "The most threads that run speculative kernel checks (spec 014 FR41; default: half the CPUs, at most 8; 0: none).",
-    ),
-    e(
         "region-archives",
         "`build`: builds archive their directories' regions even where copies share no blocks (spec 017 FR49).",
     ),
@@ -502,7 +494,7 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     ),
     e(
         "recheck",
-        "Each declaration the kernel decides on `addDecl` (its caches, its stores and its speculative checks all in play) is checked again on a store, buffers and session of its own, closed values off, and a different verdict panics (spec 014 FR81).",
+        "Each declaration the kernel decides on `addDecl` (its caches and its stores in play) is checked again on a store, buffers and session of its own, closed values off, and a different verdict panics (spec 014 FR81).",
     ),
     e(
         "unfold",

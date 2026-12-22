@@ -33,6 +33,7 @@ const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
 const NAT_TINY: &str = "fast_kernel_nat_tiny.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
 const DEPTH_COUNT: &str = "fast_kernel_depth_count.lean";
+const WRONG_RECURSION: &str = "fast_kernel_wrong_recursion.lean";
 const SORRY: &str = "fast_kernel_sorry.lean";
 const INNER_EXCEPTIONS: &str = "fast_kernel_inner_exceptions.lean";
 
@@ -49,14 +50,10 @@ fn a_big_numeral_is_decoded_in_linear_time() {
     let out = run(
         &lean,
         BIG_NUMERAL,
-        &[
-            // Every check on this thread, none stood in for by a speculation (spec 014 FR41).
-            ("SLEAN_TUNE", "par-kernel-workers=0".into()),
-            (
-                "SLEAN_LOG",
-                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
-            ),
-        ],
+        &[(
+            "SLEAN_LOG",
+            format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+        )],
     );
     let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
     let _ = std::fs::remove_file(&log);
@@ -463,14 +460,10 @@ fn a_definition_value_is_decoded_when_a_check_unfolds_it() {
     let out = run(
         &lean,
         LAZY_VALUES,
-        &[
-            // Every check on this thread, none stood in for by a speculation (spec 014 FR41).
-            ("SLEAN_TUNE", "par-kernel-workers=0".into()),
-            (
-                "SLEAN_LOG",
-                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
-            ),
-        ],
+        &[(
+            "SLEAN_LOG",
+            format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+        )],
     );
     let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
     let _ = std::fs::remove_file(&log);
@@ -503,14 +496,10 @@ fn a_checks_own_terms_go_with_it() {
     let out = run(
         &lean,
         OWN_TERMS,
-        &[
-            // Every check on this thread, none stood in for by a speculation (spec 014 FR41).
-            ("SLEAN_TUNE", "par-kernel-workers=0".into()),
-            (
-                "SLEAN_LOG",
-                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
-            ),
-        ],
+        &[(
+            "SLEAN_LOG",
+            format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+        )],
     );
     let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
     let _ = std::fs::remove_file(&log);
@@ -670,9 +659,9 @@ fn a_block_that_declares_a_name_twice_is_the_references() {
 
 /// spec 014 FR15: with the fast kernel deciding, no declaration of Lean's tests that build
 /// structures over a file's own classes and projections is rejected where the reference accepts
-/// it, with speculative checks and without (post-merge cycle 105: an inductive block, closed over
-/// constants earlier checks had decoded one level deep, was rejected for an unknown `Quiver` and
-/// an unknown `RingHom.toFun`). Skipped when Lean's sources are not in `target/lean4`.
+/// it (post-merge cycle 105: an inductive block, closed over constants earlier checks had decoded one
+/// level deep, was rejected for an unknown `Quiver` and an unknown `RingHom.toFun`). Skipped when
+/// Lean's sources are not in `target/lean4`.
 #[test]
 fn structures_over_the_files_own_constants_are_not_rejected() {
     let Some(lean) = lean() else { return };
@@ -686,40 +675,24 @@ fn structures_over_the_files_own_constants_are_not_rejected() {
     ] {
         let path = tests.join(file);
         let reference = lean_test_expected(&path);
-        for par in ["1", "0"] {
-            let log = std::env::temp_dir().join(format!(
-                "slean-fast-kernel-structures-{}-{par}.log",
-                std::process::id()
-            ));
-            let _ = std::fs::remove_file(&log);
-            let out = run_path_with(
-                &lean,
-                &path,
-                LEAN_TEST_ARGS,
-                &[
-                    (
-                        "SLEAN_TUNE",
-                        if par == "0" {
-                            "par-kernel-workers=0"
-                        } else {
-                            ""
-                        }
-                        .into(),
-                    ),
-                    (
-                        "SLEAN_LOG",
-                        format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
-                    ),
-                ],
-            );
-            let text = std::fs::read_to_string(&log).unwrap_or_default();
-            let _ = std::fs::remove_file(&log);
-            assert!(
-                !text.contains("disagreement"),
-                "{file}, speculation {par}:\n{text}"
-            );
-            assert_eq!(out, reference, "{file}, speculation {par}");
-        }
+        let log = std::env::temp_dir().join(format!(
+            "slean-fast-kernel-structures-{}.log",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&log);
+        let out = run_path_with(
+            &lean,
+            &path,
+            LEAN_TEST_ARGS,
+            &[(
+                "SLEAN_LOG",
+                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+            )],
+        );
+        let text = std::fs::read_to_string(&log).unwrap_or_default();
+        let _ = std::fs::remove_file(&log);
+        assert!(!text.contains("disagreement"), "{file}:\n{text}");
+        assert_eq!(out, reference, "{file}");
     }
 }
 
@@ -792,14 +765,10 @@ fn a_check_loads_only_the_constants_it_needs() {
     let out = run(
         &lean,
         LAZY,
-        &[
-            // Every check on this thread, none stood in for by a speculation (spec 014 FR41).
-            ("SLEAN_TUNE", "par-kernel-workers=0".into()),
-            (
-                "SLEAN_LOG",
-                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
-            ),
-        ],
+        &[(
+            "SLEAN_LOG",
+            format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+        )],
     );
     let text = std::fs::read_to_string(&log).expect("the log");
     let _ = std::fs::remove_file(&log);
@@ -1130,6 +1099,19 @@ fn deep_recursion_is_counted_as_lean_counts_it() {
     );
 }
 
+/// spec 014 FR41: a theorem that computes with a definition its own check rejects gives Lean's two
+/// errors, in seconds and under 6 GiB: no check computes with the definition. (The theorem's was made
+/// ahead of time on another thread, against an environment that held the definition once it was
+/// submitted, while both waited behind a slow theorem: it took 20 GB, and the process ended.)
+#[test]
+fn a_check_never_computes_with_a_definition_no_check_accepted() {
+    let Some(lean) = lean() else { return };
+    assert_eq!(
+        run_within(&lean, WRONG_RECURSION, 60, 6),
+        expected(WRONG_RECURSION)
+    );
+}
+
 /// spec 014 FR31: a declaration that names a constant added with a `sorry` type (after its own
 /// rejection) is rejected with an exception that holds that `sorry`, as Lean's does, so the
 /// elaborator leaves the error out: Lean's output (Lean's tests/elab/issue14484), not the fast
@@ -1164,24 +1146,18 @@ fn a_rejection_after_an_earlier_errors_sorry_is_left_out() {
 }
 
 /// spec 014 FR31: the exceptions Lean's kernel throws on the terms it checks carry its terms and
-/// local context on `addDecl`, with speculative checks and without. This covers an argument of
-/// another type (closed, under a binder, under a `let`, a dependent function's type, a shadowed
-/// variable's `x✝`), an application of a non-function, a binder's and a `let`'s type that is not
-/// a type, a projection past the fields and a `let` value of another type. Each prints as stock
-/// Lean v4.36.0 prints it, and a program sees the exception's kind. Until this, those rejections
-/// printed only the header line (`(kernel) application type mismatch`).
+/// local context on `addDecl`. This covers an argument of another type (closed, under a binder, under
+/// a `let`, a dependent function's type, a shadowed variable's `x✝`), an application of a
+/// non-function, a binder's and a `let`'s type that is not a type, a projection past the fields and a
+/// `let` value of another type. Each prints as stock Lean v4.36.0 prints it, and a program sees the
+/// exception's kind. Until this, those rejections printed only the header line (`(kernel) application
+/// type mismatch`).
 #[test]
 fn an_exception_on_the_checked_terms_prints_lean_s_terms() {
     let Some(lean) = lean() else { return };
-    let expected = expected(INNER_EXCEPTIONS);
-    assert_eq!(run(&lean, INNER_EXCEPTIONS, &[]), expected);
     assert_eq!(
-        run(
-            &lean,
-            INNER_EXCEPTIONS,
-            &[("SLEAN_TUNE", "par-kernel-workers=0".into())]
-        ),
-        expected
+        run(&lean, INNER_EXCEPTIONS, &[]),
+        expected(INNER_EXCEPTIONS)
     );
 }
 

@@ -63,11 +63,6 @@ lean_obj::import! {
     fn lean_st_ref_get(r: &Obj) -> Obj = "lean_st_ref_get";
 }
 
-/// Whether the cancellation token `tk` (an `IO.CancelToken` object, or none) is set.
-pub(crate) fn token_is_set(tk: Option<&Obj>) -> bool {
-    tk.is_some_and(cancel_tk_is_set)
-}
-
 fn stack_pointer() -> usize {
     let marker = 0u8;
     std::hint::black_box(&marker) as *const u8 as usize
@@ -91,21 +86,13 @@ pub(crate) fn stack_available() -> usize {
     stack_pointer().saturating_sub(stack_threshold())
 }
 
-/// Raises this thread's stack-check threshold by `bytes`, so its checks raise `deepRecursion`
-/// that much earlier (spec 014 FR41: a speculation worker, whose accepted checks must also fit
-/// in the stack of the thread that uses them).
-pub(crate) fn set_stack_handicap(bytes: usize) {
-    let t = stack_threshold();
-    STACK_THRESHOLD.with(|s| s.set(t.saturating_add(bytes)));
-}
-
 /// The ticks counted on this thread since the last reset.
 pub(crate) fn ticks() -> usize {
     HEARTBEAT.with(|h| h.get())
 }
 
-/// Sets this thread's tick count, to where a check that a speculation stands in for would have
-/// left it (spec 014 FR41).
+/// Sets this thread's tick count: to where the scope of a check made on another thread stands
+/// ([`Scope::enter`]), or back to where it was before a check that is to count nothing.
 pub(crate) fn set_ticks(n: usize) {
     HEARTBEAT.with(|h| h.set(n));
 }
