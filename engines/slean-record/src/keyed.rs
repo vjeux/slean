@@ -96,7 +96,7 @@ fn same_name(a: &Name, b: &Name) -> bool {
 /// FR8): an extension's fingerprint hashes its name with blake3, too costly for every lookup of a
 /// plain run.
 pub fn read_lazy(ext: impl FnOnce() -> Fp, key: &Name) {
-    if crate::wants_reads() {
+    if crate::active() {
         read(ext(), key);
     }
 }
@@ -110,7 +110,7 @@ pub fn write_lazy(ext: impl FnOnce() -> Fp, key: &Name, entry: &lean_obj::Obj) {
 
 /// A read of extension `ext` at the declaration `key` only.
 pub fn read(ext: Fp, key: &Name) {
-    if crate::wants_reads() {
+    if crate::active() {
         crate::record_ext_key(ext, name_fp(key));
     }
 }
@@ -173,54 +173,10 @@ pub fn obj_key_fp(key: &lean_obj::Obj) -> Option<Fp> {
     entry_digest(key)
 }
 
-/// spec 043 FR14: the key a keyed read of an extension's entry looks up: a declaration name (the
-/// entry, or its first field), else the structural digest of its first field
-/// (`closedTermCacheExt`, `auxLemmasExt`: keyed by objects, [`obj_key_fp`]); `0` for none.
-pub fn entry_key(entry: &lean_obj::Obj) -> Fp {
-    use lean_obj::Value as _;
-    if is_name(entry) {
-        return name_fp(Name::cast_ref(entry));
-    }
-    let Some(c) = entry.ctor() else { return 0 };
-    if c.num_objs() == 0 {
-        return 0;
-    }
-    let f = c.field(0);
-    if is_name(f) {
-        return name_fp(Name::cast_ref(f));
-    }
-    obj_key_fp(f).unwrap_or(0)
-}
-
-/// Whether `o` is a `Name` (`anonymous`, the scalar 0; `str p s`, `num p n`: two fields and the
-/// hash, down to `anonymous`).
-fn is_name(o: &lean_obj::Obj) -> bool {
-    let mut o = o;
-    loop {
-        if o.is_scalar() {
-            return o.unbox() == Some(0);
-        }
-        let Some(c) = o.ctor() else { return false };
-        if c.num_objs() != 2 || c.scalar_size() < 8 {
-            return false;
-        }
-        let last = c.field(1);
-        let ok = match c.tag() {
-            1 => last.is_string(),
-            2 => last.is_scalar() || last.tag() == Some(slean_rt_core::lean::LeanMPZ),
-            _ => false,
-        };
-        if !ok {
-            return false;
-        }
-        o = c.field(0);
-    }
-}
-
 /// A read of extension `ext` at the object key `key` only ([`obj_key_fp`]): `false`, with nothing
 /// recorded, when the key is too large to fingerprint, for the caller to read the whole state.
 pub fn read_obj(ext: Fp, key: &lean_obj::Obj) -> bool {
-    if !crate::wants_reads() {
+    if !crate::active() {
         return true;
     }
     match obj_key_fp(key) {

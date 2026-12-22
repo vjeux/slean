@@ -356,7 +356,7 @@ mod tests {
             vec!["A.lean".into()],
             vec![
                 ("LEAN_PATH", "/lib".into()),
-                ("SLEAN_INTERNAL_IMPORT_READS", "1".into()),
+                ("SLEAN_INTERNAL_C_IN_SLEAN", "1".into()),
             ],
         );
         assert_eq!(super::cmd_log(&args), ".> LEAN_PATH=/lib lean A.lean");

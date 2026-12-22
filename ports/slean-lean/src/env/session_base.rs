@@ -54,9 +54,6 @@ struct Base {
     /// spec 044 FR26: where a stubbed base's import ended, for the import of the module it was
     /// made for to begin there ([`start_for`]).
     start: Option<Start>,
-    /// spec 043 FR13: what the maker's import read of the imports' state, when it sank its reads
-    /// (`None` otherwise): a session taking the base depends on it as on its own import.
-    reads: Option<std::sync::Arc<slean_record::import_reads::ImportReads>>,
 }
 
 /// spec 044 FR26: where a base's import ended: its walk's state (`ImportState`: for a stubbed
@@ -890,7 +887,6 @@ pub fn offer(key: Digest, env: LeanEnvironment) -> LeanEnvironment {
         pinned: pinned.then(std::time::Instant::now),
         stubbed,
         start: PIN.with(|p| p.start.lock().unwrap_or_else(|e| e.into_inner()).take()),
-        reads: slean_record::import_reads::snapshot().map(std::sync::Arc::new),
     });
     drop(bases);
     // FR19: the walk is done now, on the thread that made the import, before its session goes on
@@ -1045,7 +1041,7 @@ fn take_base(
     opts: &lean_types::lean::data::options::Options,
     arts: &Obj,
 ) -> Result<Took, IoError> {
-    let (env, files, refresh, registry_then, reads) = {
+    let (env, files, refresh, registry_then) = {
         let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
         expire_pins(&mut bases);
         let Some(k) = bases.iter().position(|b| b.key == key && !b.stubbed) else {
@@ -1057,7 +1053,6 @@ fn take_base(
             b.files.clone(),
             b.lazy.clone(),
             b.registry,
-            b.reads.clone(),
         )
     };
     // Check `stale_file` outside `BASES` so concurrent sessions never serialize on file checks.
@@ -1126,10 +1121,6 @@ fn take_base(
         importer()
     );
     USE.with(|u| u.took.store(true, std::sync::atomic::Ordering::Relaxed));
-    // spec 043 FR13: the base's import is the session's: so are its reads.
-    if slean_record::import_reads::on() {
-        slean_record::import_reads::merge(reads.as_deref());
-    }
     Ok(Took::Env(crate::elab::import::fresh_realizations(env)))
 }
 
