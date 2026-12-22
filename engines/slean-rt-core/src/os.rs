@@ -219,6 +219,20 @@ pub(crate) fn make_temp_file(template: &mut [u8]) -> Result<std::fs::File, c_int
     Ok(unsafe { <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fd) })
 }
 
+/// A new empty file, open for reading and writing, that no path names and that goes with its last
+/// descriptor: in memory on Linux (`memfd_create`), so that neither a full disk nor a temporary
+/// directory that cannot be written stops it.
+#[cfg(target_os = "linux")]
+pub(crate) fn unnamed_file() -> std::io::Result<std::fs::File> {
+    // SAFETY: a NUL-terminated literal, for the file's name in /proc; no other memory passes.
+    let fd = unsafe { libc::memfd_create(c"slean".as_ptr(), libc::MFD_CLOEXEC) };
+    if fd < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    // SAFETY: a fresh descriptor nothing else owns.
+    Ok(unsafe { <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fd) })
+}
+
 /// A new directory named after `template` (as [`make_temp_file`]'s; `mkdtemp`): the `errno` of a
 /// failure.
 #[cfg(unix)]

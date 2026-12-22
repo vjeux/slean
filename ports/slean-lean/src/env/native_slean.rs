@@ -28,21 +28,56 @@ type Parts = LArray<Prod<ModuleData, CompactedRegion>>;
 /// program linked against slean's `libleanshared`).
 pub fn install_pack_hooks() {
     slean_rt::io::set_virtual_file_hook(virtual_file);
+    slean_rt::io::set_virtual_bytes_hook(|path| Some(hash_file(path)?.0));
 }
 
 /// slean-rt's virtual file hook: `IO.FS.realPath` and `IO.FS.metadata` of a module part file the
-/// file system lacks that a package pack holds (`pack_read::part_holder`, spec 017 FR45, FR54): a
-/// regular file of size 0 (the pack keeps no part file's bytes) with the pack's modification time.
+/// file system lacks that a pack holds now, the module's own or a package's
+/// (`slean_pack::adapter::held_part_pack`, spec 017 FR45, FR54): a regular file of size 0 (the pack
+/// keeps no part file's bytes) with the pack's modification time. So too of the `.hash` files Lake
+/// leaves beside the parts ([`hash_file`]).
 fn virtual_file(path: &[u8], _need_size: bool) -> Option<slean_rt::io::VirtualFile> {
-    let path = Path::new(std::str::from_utf8(path).ok()?);
-    let pack = crate::env::pack_read::part_holder(path)?;
-    let mtime = std::fs::metadata(&pack).ok()?.modified().ok()?;
-    let d = mtime.duration_since(std::time::UNIX_EPOCH).ok()?;
+    let (size, (mtime_sec, mtime_nsec)) = match hash_file(path) {
+        Some((text, mtime)) => (text.len() as u64, mtime),
+        None => {
+            let pack = slean_pack::adapter::held_part_pack(&absolute(path)?)?;
+            (0, modified(&pack)?)
+        }
+    };
     Some(slean_rt::io::VirtualFile {
-        size: 0,
-        mtime_sec: d.as_secs() as i64,
-        mtime_nsec: d.subsec_nanos(),
+        size,
+        mtime_sec,
+        mtime_nsec,
     })
+}
+
+/// The path a program gives a file, in the session's directory when it is relative. (Lake's records
+/// are found by the build directory their path goes through.)
+fn absolute(path: &[u8]) -> Option<PathBuf> {
+    let path = Path::new(std::str::from_utf8(path).ok()?);
+    std::path::absolute(crate::env::fs_view::resolve_path(path)).ok()
+}
+
+/// The modification time of `file`.
+fn modified(file: &Path) -> Option<(i64, u32)> {
+    let mtime = std::fs::metadata(file).ok()?.modified().ok()?;
+    Some(slean_pack::lake_traces::mtime_of(mtime))
+}
+
+/// spec 017 FR45: the text and the time of the `.hash` file at `path` that stock Lake would have left
+/// beside an artifact of a module it built, when a pack holds the module: a part's hash is in the
+/// pack (`slean_pack::adapter::held_hash_file`), another artifact's (the `.ilean`'s, a `.c`'s) among
+/// Lake's records. TorchLean names the proofs it keeps by its imports' `.olean.hash` files and leaves
+/// out those it does not find: with only the parts to be found, an edit of an import would have kept
+/// the proofs from before it.
+fn hash_file(path: &[u8]) -> Option<(Vec<u8>, (i64, u32))> {
+    let path = absolute(path.ends_with(b".hash").then_some(path)?)?;
+    let artifact = Path::new(path.to_str()?.strip_suffix(".hash")?);
+    if let Some((pack, hash)) = slean_pack::adapter::held_hash_file(artifact) {
+        return Some((format!("{hash:016x}").into_bytes(), modified(&pack)?));
+    }
+    let record = slean_pack::lake_traces::get_now(&path)?;
+    Some((record.data, record.mtime))
 }
 
 /// spec 017 FR54: the parts of module `m`, whose `.olean` `findOLean` resolved to `m_file`, from a

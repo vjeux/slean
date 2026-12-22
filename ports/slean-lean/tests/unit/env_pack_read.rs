@@ -115,6 +115,48 @@ fn an_own_pack_overrides_the_package_pack() {
     });
 }
 
+/// spec 017 FR45: a module's own pack serves the part files the module has, each at its stock path
+/// (`pathExists`, `IO.FS.metadata`, `IO.FS.realPath`), as its package's pack does, and only those:
+/// TorchLean keeps its proofs of rounding errors when the `.olean` of a module of its own is there,
+/// and kept none of 3,303 (Dec 21). A module whose `.olean` is on disk, and one a `.slean` holding
+/// nothing hides (its last build failed), are served by none.
+#[test]
+fn an_own_pack_serves_the_parts_its_module_has() {
+    crate::env_fs_view::in_session(|| {
+        let dir = std::env::temp_dir().join(format!("slean-pack-serves-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let Some(core) = core_pack(&dir) else {
+            eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+            return;
+        };
+        let coe = |suffix: &str| dir.join(format!("Init/Coe{suffix}"));
+        // (as the packs are at each question, whatever an import saw before)
+        slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
+        let pack_of = |path: PathBuf| slean_pack::adapter::held_part_pack(&path);
+        let served = |suffix: &str| pack_of(coe(suffix));
+        assert_eq!(served(".ir"), Some(core.clone()), "the package's pack");
+        // (`own_pack` writes no IR parts, which the package's version of the module has)
+        let own = own_pack(&dir, "Init.Coe", "Init/Coe").expect("Init.Coe's own pack");
+        for suffix in [".olean", ".olean.server", ".olean.private"] {
+            assert_eq!(served(suffix), Some(own.clone()), "Init/Coe{suffix}");
+        }
+        for suffix in [".ir.sig", ".ir", ".ilean", ".trace", ".slean", ""] {
+            assert_eq!(served(suffix), None, "Init/Coe{suffix}");
+        }
+        assert_eq!(pack_of(dir.join("core.olean")), None, "no module");
+        assert_eq!(pack_of(dir.join("Init/Data.olean")), None);
+        std::fs::write(coe(".olean"), b"a build under SLEAN_PACK=0").unwrap();
+        assert_eq!(served(".olean.server"), None, "the module is its .olean");
+        std::fs::remove_file(coe(".olean")).unwrap();
+        std::fs::write(&own, b"").unwrap();
+        assert_eq!(served(".olean"), None, "the module has no outputs");
+        std::fs::remove_file(&own).unwrap();
+        assert_eq!(served(".olean"), Some(core), "the package's again");
+        let _ = std::fs::remove_dir_all(&dir);
+    });
+}
+
 /// spec 017 DEC-13: a module pack another process compacts into its directory's package pack while
 /// an import reads it (the package pack renamed into place, then the module pack deleted) is read
 /// from the package pack: the import's view of the directory still lists the module pack, whose

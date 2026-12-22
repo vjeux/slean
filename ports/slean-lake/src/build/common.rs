@@ -862,7 +862,7 @@ pub(crate) fn save_artifact_in(
     if !held {
         set_read_only(file, !text && exe)?;
     }
-    if !slean_init::system::init::system::io::path_exists(&cache_file) {
+    if !crate::util::io::on_disk(&cache_file) {
         create_parent_dirs(cache_file.clone())?;
         // not a Lean exception: the file's text (`Ok`) or its bytes.
         match &contents {
@@ -946,7 +946,7 @@ pub fn restore_artifact(file: FilePath, art: Obj, exe: bool, log: Obj) -> Obj {
     let mut log = Log::of(log);
     let r = (|| {
         let art_path = FilePath::cast_ref(field(&art, 1)).clone();
-        if !slean_init::system::init::system::io::path_exists(&needed_file(&file, exe)) {
+        if !crate::util::io::on_disk(&needed_file(&file, exe)) {
             log.push(
                 TRACE,
                 &format!("found artifact in cache: {}", path_string(&art_path)),
@@ -1476,7 +1476,7 @@ pub(crate) fn resolve_artifact_in(
 ) -> Result<Obj, Failed> {
     let art = resolve_file_in(m, descr, service_q, scope_q, exe)?;
     let needed = needed_file(FilePath::cast_ref(field(&art, 1)), exe);
-    if !slean_init::system::init::system::io::path_exists(&needed) {
+    if !crate::util::io::on_disk(&needed) {
         return Err(m.log.error(&format!(
             "artifact not found in cache:\n  {}",
             path_string(&needed)
@@ -1509,7 +1509,7 @@ fn resolve_file_in(
         )
         .finish()
     };
-    match trace::get_file_m_time(&p) {
+    match crate::config::cache::cached_m_time(&p) {
         Ok(mtime) => Ok(art(mtime.into_obj())),
         Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => {
             let ini = m.log.pos();

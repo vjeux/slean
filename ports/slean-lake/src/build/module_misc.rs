@@ -28,9 +28,7 @@ fn has_llvm() -> bool {
     lean_types::externs::init::meta::defs::has_llvm_backend(Obj::boxed(0))
 }
 
-fn exists(p: &FilePath) -> bool {
-    slean_init::system::init::system::io::path_exists(p)
-}
+use crate::util::io::on_disk as exists;
 
 /// `Lake.Module.checkArtifactsExist self isModule skipIR`: whether every artifact the build
 /// produces is on disk (the IR and C ones only unless `skipIR`).

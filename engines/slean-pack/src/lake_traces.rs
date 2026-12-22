@@ -650,6 +650,30 @@ pub fn get(path: &Path) -> Option<Record> {
     r
 }
 
+/// [`get`] as the packs are now. This process knows what it read or wrote, which is all of it in
+/// Lake; a `lean` that outlives a build (a session server) asks here.
+pub fn get_now(path: &Path) -> Option<Record> {
+    let (build, pkg, rel) = split(path)?;
+    for h in packs_of(&build, &pkg, module_of(&rel)?) {
+        match h {
+            Holder::Own(own) => match crate::held::own_of(&own.with_extension("olean")) {
+                Own::Pack(own) => return read_pack(&own)?.remove(&rel),
+                Own::Apart => return None,
+                Own::Unsaid => {}
+            },
+            Holder::Package(pack) => {
+                if let Some(cell) = records_of(&pack, true) {
+                    return match &*cell.lock().unwrap_or_else(|e| e.into_inner()) {
+                        State::Held(r) => r.get(&format!("{pkg}/{rel}")).cloned(),
+                        _ => None,
+                    };
+                }
+            }
+        }
+    }
+    None
+}
+
 /// Whether a pack with a slot holds the module of the record at `path`: its record is read there,
 /// never from a file of its own.
 pub fn held(path: &Path) -> bool {

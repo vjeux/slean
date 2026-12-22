@@ -1555,16 +1555,83 @@ fn part_stem(s: &str) -> Option<(&str, u8)> {
         .find_map(|(suffix, level)| Some((s.strip_suffix(suffix)?, level)))
 }
 
+/// spec 017 FR45: the pack's file, when a pack holds the module part file at `path` and the file
+/// system does not: what `pathExists`, a file's metadata and its real path answer for it. As the
+/// packs are now, found as [`held_part_file`] finds them: a program that builds a package and looks
+/// again sees the build, whatever its own import saw.
+pub fn held_part_pack(path: &std::path::Path) -> Option<std::path::PathBuf> {
+    let (file, pack, row, level) = part_file_held_at(path)?;
+    let has = if pack.profile == Profile::Module as u8 {
+        part_infos(&pack).ok()?.iter().any(|p| p.level == level)
+    } else {
+        package_parts(&pack)?.contains(&(row, level))
+    };
+    has.then_some(file)
+}
+
+/// The parts the modules of the package pack `pack` have, each its module's row and its level, by
+/// the pack's content id: a program may ask of each of a package's 9,000 modules.
+fn package_parts(pack: &Pack) -> Option<std::sync::Arc<PackageParts>> {
+    type Known = Option<FxHashMap<[u8; 32], std::sync::Arc<PackageParts>>>;
+    static KNOWN: slean_base::sync::Mutex<Known> = slean_base::sync::Mutex::new(None);
+    let known = || KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(parts) = known().as_ref().and_then(|k| k.get(&pack.content_id)) {
+        return Some(parts.clone());
+    }
+    let infos = part_infos(pack).ok()?;
+    let parts: PackageParts = infos.iter().map(|p| (p.module, p.level)).collect();
+    let parts = std::sync::Arc::new(parts);
+    known()
+        .get_or_insert_with(FxHashMap::default)
+        .insert(pack.content_id, parts.clone());
+    Some(parts)
+}
+
+type PackageParts = rustc_hash::FxHashSet<(u32, u8)>;
+
+/// spec 017 FR45: what the `.hash` file beside the module part file at `path` holds in stock Lake's
+/// build of the module, and the pack's file: [`held_part_hash`] of a module Lake built, whose pack
+/// has its trace. None for a module `lean -o M.slean` wrote by itself and for Lean's own library:
+/// stock Lean writes no `.hash`, nor does its release have one.
+pub fn held_hash_file(path: &std::path::Path) -> Option<(std::path::PathBuf, u64)> {
+    let (file, pack, row, level) = part_file_held_at(path)?;
+    let lakes = pack.profile != Profile::Module as u8
+        || crate::lake_traces::read_pack(&file)
+            .is_some_and(|records| records.keys().any(|k| k.ends_with(".trace")))
+        || file.with_extension("trace").exists();
+    if !lakes {
+        return None;
+    }
+    let suffix = PART_FILE_SUFFIXES[usize::from(level)];
+    let mut hashes = part_hashes_of(&pack, row)?.into_iter();
+    hashes.find_map(|(s, h)| (s == suffix).then_some((file.clone(), h)))
+}
+
 /// The pack holding the module part file at `path`, the module's row there and the part's level
 /// ([`held_part_file`]'s lookup, nothing decoded): the module's own module pack `X.slean`, else a
 /// package pack of a directory above it holding the module by its name there.
 fn part_holder(path: &std::path::Path) -> Option<(std::sync::Arc<Pack>, u32, u8)> {
+    part_held_at(path).map(|(_, pack, row, level)| (pack, row, level))
+}
+
+/// [`part_held_at`] of a file a build under `SLEAN_PACK=0` has: a module's `.slean` is none.
+fn part_file_held_at(
+    path: &std::path::Path,
+) -> Option<(std::path::PathBuf, std::sync::Arc<Pack>, u32, u8)> {
+    let file = path.extension().is_some_and(|x| x != "slean");
+    file.then(|| part_held_at(path))?
+}
+
+/// [`part_holder`], the pack's file first.
+fn part_held_at(
+    path: &std::path::Path,
+) -> Option<(std::path::PathBuf, std::sync::Arc<Pack>, u32, u8)> {
     let (stem, level) = part_stem(path.to_str()?)?;
     let olean = std::path::PathBuf::from(format!("{stem}.olean"));
     match crate::held::own_of(&olean) {
         crate::held::Own::Pack(own) => {
             let pack = open_mapped(&own).filter(|p| p.profile == Profile::Module as u8)?;
-            return Some((std::sync::Arc::new(pack), 0, level));
+            return Some((own, std::sync::Arc::new(pack), 0, level));
         }
         crate::held::Own::Apart => return None,
         crate::held::Own::Unsaid => {}
@@ -1577,9 +1644,9 @@ fn part_holder(path: &std::path::Path) -> Option<(std::sync::Arc<Pack>, u32, u8)
         let Some(dotted) = slean_base::modname::of_path(rel) else {
             continue;
         };
-        for (_, pack) in dir_packs(dir) {
+        for (file, pack) in dir_packs(dir) {
             if let Some(row) = module_row_in(&pack, &dotted) {
-                return Some((pack, row, level));
+                return Some((file, pack, row, level));
             }
         }
     }

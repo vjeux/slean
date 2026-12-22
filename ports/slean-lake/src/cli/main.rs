@@ -2951,7 +2951,7 @@ fn put_core(
             art_dir.clone(),
             crate::config::artifact::rel_path(d),
         );
-        if !slean_init::system::init::system::io::path_exists(&art) {
+        if !crate::util::io::on_disk(&art) {
             logger_log(
                 lg,
                 ERROR,
@@ -3107,7 +3107,7 @@ fn lake_cache_stage_cmd(c: &mut Cli) -> R<()> {
             let cache_path =
                 crate::util::file_path::join_relative_port(art_dir.clone(), rel.clone());
             let staging_path = crate::util::file_path::join_relative_port(staging_dir.clone(), rel);
-            if !(overwrite || !slean_init::system::init::system::io::path_exists(&staging_path)) {
+            if !overwrite && crate::util::io::on_disk(&staging_path) {
                 continue;
             }
             match crate::util::io::copy_file(&cache_path, &staging_path) {
@@ -3180,7 +3180,7 @@ fn lake_cache_unstage_cmd(c: &mut Cli) -> R<()> {
             let cache_path =
                 crate::util::file_path::join_relative_port(art_dir.clone(), rel.clone());
             let staging_path = crate::util::file_path::join_relative_port(staging_dir.clone(), rel);
-            if slean_init::system::init::system::io::path_exists(&cache_path) {
+            if crate::util::io::on_disk(&cache_path) {
                 if overwrite {
                     // Cache artifacts are read-only: the old artifact is deleted first.
                     io(lean_types::externs::init::system::io::remove_file(

@@ -263,7 +263,7 @@ pub fn is_dir(p: &FilePath) -> bool {
 
 /// `System.FilePath.pathExists p` (BaseIO): whether the path's metadata (through symlinks) can be
 /// read, asked without its size (slean-rt's `path_exists`: a module part slean serves from a
-/// `.slean`, spec 017 FR45, is not decoded for it).
+/// `.slean`, spec 017 FR45, is not decoded for it; `path_exists_on_disk` serves none).
 #[lean_obj::lean_export("System.FilePath.pathExists", world, boxed)]
 pub fn path_exists(p: &FilePath) -> bool {
     slean_rt_core::io::path_exists(p.to_string().as_bytes())

@@ -295,8 +295,23 @@ fn artifact_in(
     let rel = crate::config::artifact::rel_path(&descr);
     let dir = artifact_dir(cache);
     let p = path(join(dir.to_string().as_str(), rel.to_string().as_str()));
-    let m = crate::build::trace::get_file_m_time(&p);
+    let m = cached_m_time(&p);
     (p, m)
+}
+
+/// `getMTime` of the file `p` of the artifact cache: the error that there is none unless it is on
+/// disk ([`crate::util::io::on_disk`]).
+pub(crate) fn cached_m_time(
+    p: &FilePath,
+) -> Result<lean_types::init::system::io::SystemTime, IoError> {
+    use lean_types::init::system::io_error::ErrorApi as _;
+    let mtime = crate::build::trace::get_file_m_time(p)?;
+    if crate::util::io::on_disk(p) {
+        Ok(mtime)
+    } else {
+        let name = p.to_string().clone();
+        Err(IoError::no_file_or_directory(name, 0, LString::new("")))
+    }
 }
 
 fn artifact_of(descr: Obj, p: FilePath, mtime: Obj) -> Obj {
@@ -1566,7 +1581,7 @@ pub fn download_artifact(
     let hash = descr_hash(descr);
     let url = artifact_url(hash, service, scope.clone());
     let p = cached_artifact_path(&cache, descr);
-    if slean_init::system::init::system::io::path_exists(&p) && !force {
+    if crate::util::io::on_disk(&p) && !force {
         return Ok(Obj::boxed(0));
     }
     lg.info(&format!(
@@ -2421,7 +2436,7 @@ fn download_artifacts_in(
         d = if force {
             lg.io(crate::util::io::remove_file_if_exists(&p))?;
             transfer_dict_add(d, url, hash, p, true)
-        } else if slean_init::system::init::system::io::path_exists(&p) {
+        } else if crate::util::io::on_disk(&p) {
             transfer_dict_add(d, url, hash, p, false)
         } else {
             transfer_dict_add(d, url, hash, p, true)
@@ -2432,7 +2447,7 @@ fn download_artifacts_in(
     for info in all.iter() {
         let (_, _, p, extras) = info_parts(info);
         let keep = if extras.is_empty() {
-            !slean_init::system::init::system::io::path_exists(p)
+            !crate::util::io::on_disk(p)
         } else {
             match download_artifacts_create_extra_paths(p, extras) {
                 Ok(_) => false,

@@ -6398,6 +6398,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         entries_wrong.is_empty(),
         entries_wrong.join("\n"),
     );
+    // 101. Code that looks for a module's part files finds those stock Lean's build has (spec 017
+    // FR45), and Lake takes none it is only shown for one it built: see [`parts_are_seen`].
+    let seen_wrong = parts_are_seen(&scratch.join("parts-seen"), &lake, native_env[0])?;
+    step(
+        101,
+        "a module's part files are found where stock Lean's are (spec 017 FR45)",
+        seen_wrong.is_empty(),
+        seen_wrong.join("\n"),
+    );
     // 92. A program that imports Lean starts after every build of it (spec 031 FR126): see
     // [`programs_start`].
     let programs_wrong = programs_start(&scratch.join("programs"), &lake, native_env[0])?;
@@ -7252,6 +7261,243 @@ fn restored_versions(
                 }
             }
         }
+    }
+    Ok(wrong)
+}
+
+/// Step 101 (spec 017 FR45): what `pathExists`, `metadata` and `realPath` say of each part file, and
+/// what the `.hash` file beside it holds, of a core module, a module of the package, one of the
+/// module system, one whose rebuild failed, one that never was, one `lean -o` wrote by itself and a
+/// dependency's, against stock's, after each of eight builds. Asked by a module of the package while
+/// it is built (which keeps a file under the `.olean.hash` of another module when it finds that
+/// one's `.olean`, as TorchLean does its proofs of rounding errors), by `lean`, by a script of the
+/// `lakefile.lean`, and by one `lean` that builds a module three times and looks after each. Two of
+/// the builds are under `SLEAN_PACK=0`: the `.olean` files are then on disk, built or restored from
+/// the artifact cache, whatever `.slean` files the build before left there. One is stock Lake's, over
+/// slean's files. What differs or is wrong.
+///
+/// Red first: no part of a package's own module was found, so TorchLean kept none of 3,303 files.
+/// With the parts alone, `Look`'s file had one key before and after each edit of `Plain`. With the
+/// parts as the `lean`'s own import had seen them, a module it built after was not found.
+fn parts_are_seen(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    const LAKEFILE: &str = "import Lake\nopen Lake DSL\n\npackage w\n\nrequire dep from \"dep\"\n\n\
+        @[default_target]\nlean_lib W where\n  globs := #[.submodules `W]\n\n\
+        script seen do\n  let ws ← getWorkspace\n  \
+        for m in [`W.Plain, `W.Sys, `W.Broken, `Dep] do\n    \
+        let some m := ws.findModule? m | continue\n    \
+        for f in [m.oleanFile, m.oleanServerFile, m.oleanPrivateFile, m.irSigFile, m.irFile] do\n      \
+        IO.println s!\"{f.fileName}: {← f.pathExists} {← f.isDir}\"\n  return 0\n";
+    const LOOK: &str = "import Lean\nimport W.Plain\nopen Lean Elab Command\n\n\
+        run_cmd liftTermElabM do\n  for root in ← searchPathRef.get do\n    \
+        let olean := modToFilePath root `W.Plain \"olean\"\n    \
+        if ← olean.pathExists then\n      \
+        let hash : System.FilePath := s!\"{olean}.hash\"\n      \
+        let key ← if ← hash.pathExists then IO.FS.readFile hash else pure \"no hash\"\n      \
+        let build := (root.parent.bind (·.parent)).getD root\n      \
+        IO.FS.createDirAll (build / \"records\")\n      \
+        IO.FS.writeFile (build / \"records\" / \"look.txt\") key\n";
+    const SEEN: &str = "import Lean\nopen Lean\n\n#eval show IO Unit from do\n  \
+        for ext in [\"olean\", \"ilean\"] do\n    \
+        let hash : System.FilePath := s!\".lake/build/lib/lean/W/Plain.{ext}.hash\"\n    \
+        let text ← try IO.FS.readFile hash catch _ => pure \"none\"\n    \
+        IO.println s!\"{hash}: {← hash.pathExists}, {text}\"\n  \
+        for m in [`Init.Core, `W.Plain, `W.Sys, `W.Broken, `W.Missing, `Hand, `Dep] do\n    \
+        for ext in [\"olean\", \"olean.server\", \"olean.private\", \"ir.sig\", \"ir\", \"ilean\"] do\n      \
+        let file := (← findOLean m).withExtension ext\n      \
+        let hash : System.FilePath := s!\"{file}.hash\"\n      \
+        let text ← try IO.FS.readFile hash catch _ => pure \"none\"\n      \
+        let size ← try pure (← hash.metadata).byteSize catch _ => pure 0\n      \
+        IO.println s!\"{m}.{ext}.hash: {← hash.pathExists}, {size}, {text}\"\n      \
+        if ext == \"ilean\" then continue\n      \
+        let kind ← try pure s!\"{repr (← file.metadata).type}\" catch _ => pure \"no metadata\"\n      \
+        let real ← try pure (← IO.FS.realPath file).toString catch _ => pure \"no real path\"\n      \
+        let last := \"/\".intercalate (real.splitOn \"/\" |>.reverse.take 2 |>.reverse)\n      \
+        IO.println s!\"{m}.{ext}: {← file.pathExists}, {kind}, {last}\"\n";
+    const BUILDS: &str = "#eval show IO Unit from do\n  \
+        let olean : System.FilePath := \".lake/build/lib/lean/W/Plain.olean\"\n  \
+        let say (what : String) : IO Unit := do\n    \
+        let text ← try IO.FS.readFile s!\"{olean}.hash\" catch _ => pure \"no hash\"\n    \
+        IO.println s!\"{what}: {← olean.pathExists}, {text}\"\n  \
+        say \"at first\"\n  \
+        for value in [\"7\", \"true\", \"8\"] do\n    \
+        IO.FS.writeFile \"W/Plain.lean\" s!\"def plain : Nat := {value}\\n\"\n    \
+        let lake := (← IO.getEnv \"LAKE\").getD \"lake\"\n    \
+        let built ← IO.Process.output { cmd := lake, args := #[\"build\", \"W.Plain\"] }\n    \
+        say s!\"{value}, built: {built.exitCode == 0}\"\n";
+    let checkout = |d: &Path| -> Result<(), String> {
+        let _ = std::fs::remove_dir_all(d);
+        write(&d.join("Builds.lean"), BUILDS)?;
+        write(&d.join("lakefile.lean"), LAKEFILE)?;
+        write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        write(
+            &d.join("dep/lakefile.toml"),
+            "name = \"dep\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
+        )?;
+        write(&d.join("dep/Dep.lean"), "def dep : Nat := 3\n")?;
+        write(&d.join("W/Plain.lean"), "def plain := 0\n")?;
+        write(&d.join("Hand.lean"), "def hand : Nat := 4\n")?;
+        write(
+            &d.join("W/Sys.lean"),
+            "module\n\npublic def sys : Nat := 2\n",
+        )?;
+        write(&d.join("W/Uses.lean"), "import Dep\nimport W.Sys\n")?;
+        write(&d.join("W/Look.lean"), LOOK)?;
+        write(&d.join("Seen.lean"), SEEN)
+    };
+    let lib = |d: &Path| d.join(".lake/build/lib/lean");
+    let mut wrong = Vec::new();
+    let (ours, theirs) = (scratch.join("slean"), scratch.join("stock"));
+    checkout(&ours)?;
+    checkout(&theirs)?;
+    // The parts of the package's modules on disk under `SLEAN_PACK=0`, `why` it built them.
+    let on_disk = |d: &Path, why: &str| -> Option<String> {
+        let files = ["Plain.olean", "Sys.olean", "Sys.olean.server", "Sys.ir"];
+        let missing: Vec<_> = files
+            .iter()
+            .filter(|f| !lib(d).join("W").join(f).is_file())
+            .collect();
+        (!missing.is_empty()).then(|| format!("{why}: {missing:?} not on disk"))
+    };
+    let pack = Some(("SLEAN_PACK", "0"));
+    let own_cache = scratch.join("cache-0").to_string_lossy().into_owned();
+    // Each build: `Plain`'s value, what `Broken` states, whether stock Lake runs it in both
+    // checkouts, and the environment slean's is given.
+    for (plain, broken, stock, pack) in [
+        (1, "1 = 1", false, None),
+        (1, "1 = 2", false, None),
+        (2, "2 = 2", false, None),
+        (2, "2 = 2", false, pack),
+        (3, "3 = 4", false, pack),
+        (4, "4 = 4", false, None),
+        (5, "5 = 5", true, None),
+        (6, "6 = 6", false, None),
+    ] {
+        let mut said = Vec::new();
+        for (d, side) in [(&ours, sysroot), (&theirs, REFERENCE)] {
+            // (a cache of its own: what another build left in the user's is taken with no setting)
+            let mut env = vec![side, ("LAKE_CACHE_DIR", own_cache.as_str())];
+            env.extend(pack);
+            let value = format!("def plain : Nat := {plain}\n");
+            write(&d.join("W/Plain.lean"), &value)?;
+            let theorem = format!("theorem broken : {broken} := rfl\n");
+            write(&d.join("W/Broken.lean"), &theorem)?;
+            let mut build_env = env.clone();
+            if stock {
+                build_env[0] = REFERENCE;
+            }
+            let built = run_in(d, lake, &["build"], &build_env)?;
+            if (built.code == 0) != (broken != "1 = 2" && broken != "3 = 4") {
+                let by = if side == REFERENCE { "stock" } else { "slean" };
+                wrong.push(format!("{by}'s build of {plain}, {broken}:\n{}", built.out));
+            }
+            let built = built.code;
+            // (`lean` by itself writes no `.hash`)
+            let hand = if side == REFERENCE { "olean" } else { "slean" };
+            let hand = format!(".lake/build/lib/lean/Hand.{hand}");
+            let hand = ["env", "lean", "Hand.lean", "-o", &hand];
+            let by_hand = run_in(d, lake, &hand, &env[..1])?.code;
+            let read = run_in(d, lake, &["env", "lean", "Seen.lean"], &env)?;
+            let script = run_in(d, lake, &["script", "run", "seen"], &env)?;
+            let record = std::fs::read_to_string(d.join(".lake/build/records/look.txt"));
+            let _ = std::fs::remove_dir_all(d.join(".lake/build/records"));
+            // (`SLEAN_PACK=0` has `Look` built again, for its `.olean` file)
+            let record = record.ok().filter(|_| pack.is_none());
+            said.push(format!(
+                "build exit {built}, {by_hand}, kept under: {}\n{}{}{}{}",
+                record.unwrap_or_else(|| "nothing kept".to_string()),
+                read.out,
+                read.err,
+                script.out,
+                script.err
+            ));
+        }
+        let by = if stock { "stock Lake" } else { "slean" };
+        let build = format!("{by}, Plain {plain}, Broken {broken}, {pack:?}");
+        if said[0] != said[1] {
+            let differ: Vec<_> = said[0]
+                .lines()
+                .zip(said[1].lines())
+                .filter(|(a, b)| a != b)
+                .map(|(a, b)| format!("  slean: {a}\n  stock: {b}"))
+                .collect();
+            wrong.push(format!("{build}:\n{}", differ.join("\n")));
+        }
+        if pack.is_some() {
+            wrong.extend(on_disk(&ours, &build));
+        }
+    }
+    // One `lean`, over the last build: a build that fails between two that do not.
+    let _ = std::fs::remove_dir_all(ours.join(".lake/build/lib/lean/W"));
+    let _ = std::fs::remove_dir_all(theirs.join(".lake/build/lib/lean/W"));
+    let mut said = Vec::new();
+    for (d, side) in [(&ours, sysroot), (&theirs, REFERENCE)] {
+        let env = [side, ("LAKE_CACHE_DIR", own_cache.as_str())];
+        let ran = run_in(d, lake, &["env", "lean", "Builds.lean"], &env)?;
+        said.push(format!("{}{}", ran.out, ran.err));
+    }
+    let found = ["7", "8"].map(|value| format!("{value}, built: true: true, "));
+    if said[0] != said[1] || !found.iter().all(|line| said[1].contains(line)) {
+        wrong.push(format!(
+            "one `lean`, slean:\n{}one `lean`, stock:\n{}",
+            said[0], said[1]
+        ));
+    }
+    // The artifact cache under `SLEAN_PACK=0`, after a build that left `.slean` files of an edited
+    // `Plain`: the `.olean` files of the source are restored.
+    let cached = scratch.join("cached");
+    checkout(&cached)?;
+    let restoring = "package w where\n  restoreAllArtifacts := true\n";
+    let lakefile = LAKEFILE.replace("package w\n", restoring);
+    write(&cached.join("lakefile.lean"), &lakefile)?;
+    let build = |cache: &Path, pack: Option<(&str, &str)>, what: &str| {
+        let dir = cache.to_string_lossy().into_owned();
+        let mut env = vec![sysroot, ("LAKE_CACHE_DIR", dir.as_str())];
+        env.push(("LAKE_ARTIFACT_CACHE", "true"));
+        env.extend(pack);
+        let o = run_in(&cached, lake, &["build", "W"], &env)?;
+        let mut wrong = Vec::new();
+        if o.code != 0 {
+            wrong.push(format!("{what}: exit {}\n{}{}", o.code, o.out, o.err));
+        } else if pack.is_some() {
+            wrong.extend(on_disk(&cached, what));
+        }
+        Ok::<_, String>(wrong)
+    };
+    let shared = scratch.join("cache-1");
+    wrong.extend(build(
+        &shared,
+        pack,
+        "an `.olean` build into an empty cache",
+    )?);
+    let hash = std::fs::read_to_string(lib(&cached).join("W/Plain.olean.hash"))
+        .map_err(|e| format!("W/Plain.olean.hash: {e}"))?;
+    let _ = std::fs::remove_dir_all(cached.join(".lake"));
+    let source = |n: u32| write(&cached.join("W/Plain.lean"), &format!("def plain := {n}\n"));
+    source(7)?;
+    let apart = scratch.join("cache-2");
+    wrong.extend(build(
+        &apart,
+        None,
+        "a `.slean` build with a cache of its own",
+    )?);
+    if !lib(&cached).join("W/Plain.slean").is_file() {
+        wrong.push("no W/Plain.slean to restore an `.olean` beside".to_string());
+    }
+    source(0)?;
+    wrong.extend(build(
+        &shared,
+        pack,
+        "`.olean` files restored from the cache",
+    )?);
+    let now = std::fs::read_to_string(lib(&cached).join("W/Plain.olean.hash"));
+    if now.as_ref().ok() != Some(&hash) {
+        wrong.push(format!(
+            "restored `Plain`'s hash is {now:?}, its source's {hash}"
+        ));
     }
     Ok(wrong)
 }

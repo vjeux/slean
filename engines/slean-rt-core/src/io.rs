@@ -820,6 +820,11 @@ pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
         let md = opened.as_ref().ok().and_then(|f| f.metadata().ok());
         slean_base::observe::opened(name, mode, opened.is_ok(), md.as_ref());
     }
+    // spec 017 FR45: a file slean serves, the file system lacking it.
+    let opened = opened.or_else(|e| match e.kind() {
+        std::io::ErrorKind::NotFound if mode == 0 => virtual_open(name).unwrap_or(Err(e)),
+        _ => Err(e),
+    });
     let file = match opened {
         Ok(f) => f,
         Err(e) => return Owned::io_os_error(errno_of(&e), Some(&filename)),
@@ -1605,14 +1610,72 @@ fn virtual_file(path: &[u8], need_size: bool) -> Option<VirtualFile> {
     VIRTUAL_FILE_HOOK.get()?(path, need_size)
 }
 
+/// The bytes of a file slean serves ([`VirtualFile`]), when it can be read: `None` for one whose
+/// bytes are not kept.
+pub type VirtualBytesHook = fn(path: &[u8]) -> Option<Vec<u8>>;
+
+static VIRTUAL_BYTES_HOOK: slean_base::sync::OnceLock<VirtualBytesHook> =
+    slean_base::sync::OnceLock::new();
+
+/// Sets the hook `IO.FS.Handle.mk` asks about a path the file system lacks, opened for reading (set
+/// once at startup, as [`set_virtual_file_hook`]).
+pub fn set_virtual_bytes_hook(hook: VirtualBytesHook) {
+    let _ = VIRTUAL_BYTES_HOOK.set(hook);
+}
+
+/// A file slean serves, open at its start: a file of its bytes that no path names.
+fn virtual_open(path: &[u8]) -> Option<std::io::Result<std::fs::File>> {
+    use std::io::{Seek as _, Write as _};
+    let bytes = VIRTUAL_BYTES_HOOK.get()?(path)?;
+    note_virtual();
+    Some(unnamed_file().and_then(|mut file| {
+        file.write_all(&bytes)?;
+        file.rewind()?;
+        Ok(file)
+    }))
+}
+
+/// Tells a recorder that what a run saw of a file slean serves was no file's: no file's stamp or
+/// content says whether it is still so.
+fn note_virtual() {
+    crate::observe::outside();
+    if slean_base::observe::on() {
+        slean_base::observe::emit(&slean_base::observe::Event::Volatile {
+            what: "a file slean serves",
+        });
+    }
+}
+
 /// `System.FilePath.pathExists`'s answer for `path`: whether its `IO.FS.metadata` (following
 /// symbolic links) succeeds, the size a served file's metadata reports left out (spec 017 FR45: it
 /// decodes the module holding the part, in every process). The file system's answer, else whether
 /// slean serves the path ([`VirtualFile`]); a path holding a NUL byte has no metadata.
 pub fn path_exists(path: &[u8]) -> bool {
+    match stat_on_disk(path) {
+        Ok(()) => true,
+        Err(e) => {
+            e.kind() == std::io::ErrorKind::NotFound && {
+                let v = virtual_file(path, false).is_some();
+                if v {
+                    note_virtual();
+                }
+                v
+            }
+        }
+    }
+}
+
+/// [`path_exists`] of the file system alone, where a file slean serves is not: for a build asking
+/// whether what it writes is written.
+pub fn path_exists_on_disk(path: &[u8]) -> bool {
+    stat_on_disk(path).is_ok()
+}
+
+/// Whether the file system gives metadata for `path`, following symbolic links (observed).
+fn stat_on_disk(path: &[u8]) -> std::io::Result<()> {
     crate::observe::outside();
     if path.contains(&0) {
-        return false;
+        return Err(std::io::ErrorKind::InvalidInput.into());
     }
     // spec 035 FR21: a file under a build directory being installed waits for it.
     slean_base::fsgate::wait_bytes(path);
@@ -1624,20 +1687,7 @@ pub fn path_exists(path: &[u8]) -> bool {
             stamp: md.as_ref().ok().map(slean_base::observe::Stamp::of),
         });
     }
-    match md {
-        Ok(_) => true,
-        Err(e) => {
-            e.kind() == std::io::ErrorKind::NotFound && {
-                let v = virtual_file(path, false).is_some();
-                if v && slean_base::observe::on() {
-                    slean_base::observe::emit(&slean_base::observe::Event::Volatile {
-                        what: "a file slean serves",
-                    });
-                }
-                v
-            }
-        }
-    }
+    md.map(|_| ())
 }
 
 /// The real path of a file slean serves ([`VirtualFile`]): its nearest existing ancestor's real
@@ -1820,11 +1870,7 @@ fn stat_common(filename: Borrowed<'_>, follow: bool) -> Owned {
                 .flatten();
             match v {
                 Some(v) => {
-                    if slean_base::observe::on() {
-                        slean_base::observe::emit(&slean_base::observe::Event::Volatile {
-                            what: "a file slean serves",
-                        });
-                    }
+                    note_virtual();
                     let t = (v.mtime_sec, i64::from(v.mtime_nsec));
                     (t, t, v.size, 1, 1)
                 }
@@ -2045,6 +2091,33 @@ fn win_temp_candidate() -> std::path::PathBuf {
         .wrapping_add(n.wrapping_mul(1442695040888963407))
         ^ (std::process::id() as u64);
     std::env::temp_dir().join(format!("tmp.{:08x}", (hash >> 16) as u32))
+}
+
+#[cfg(target_os = "linux")]
+use crate::os::unnamed_file;
+
+/// A new empty file, open for reading and writing, that goes with its last handle: in the temporary
+/// directory, its name removed at once, or by Windows when it closes the file.
+#[cfg(all(unix, not(target_os = "linux")))]
+fn unnamed_file() -> std::io::Result<std::fs::File> {
+    use std::os::unix::ffi::OsStrExt as _;
+    let mut path = temp_template().map_err(|e| std::io::Error::from_raw_os_error(-e))?;
+    let file = crate::os::make_temp_file(&mut path).map_err(std::io::Error::from_raw_os_error)?;
+    std::fs::remove_file(std::ffi::OsStr::from_bytes(&path[..path.len() - 1]))?;
+    Ok(file)
+}
+
+/// As the other platforms'.
+#[cfg(windows)]
+fn unnamed_file() -> std::io::Result<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_DELETE_ON_CLOSE;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .custom_flags(FILE_FLAG_DELETE_ON_CLOSE)
+        .open(win_temp_candidate())
 }
 
 /// Whether `name` can name an environment variable (io.cpp's `is_env_var_name`, Lean v4.37): not
