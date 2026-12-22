@@ -403,7 +403,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
         format!("{rres:?}"),
     );
     // FR6: a file that writes to the worker's stdout without a final newline (around `#eval`'s
-    // isolation) does not swallow the worker's next report: one worker, no rerun.
+    // isolation) does not swallow the worker's next report: a worker a file, no rerun.
     let pdir = dir.join("partial");
     std::fs::create_dir_all(&pdir).map_err(|e| e.to_string())?;
     let partial = vec![
@@ -415,12 +415,12 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     ];
     let (pres, _, perr) = run_batch(&slean, &pdir, &partial, &["--jobs", "1"], None)?;
     check(
-        "output without a final newline on the worker's stdout costs no report (one worker)".into(),
-        pres.len() == 2 && pres.iter().all(|r| r["ok"] == true) && perr.contains("1 worker(s)"),
+        "output without a final newline on the worker's stdout costs no report (no worker again)"
+            .into(),
+        pres.len() == 2 && pres.iter().all(|r| r["ok"] == true) && perr.contains("2 worker(s)"),
         format!("{pres:?} {perr}"),
     );
-    // FR2 (spec 011 FR32): a header whose imports lack a module whose initializers ran in the worker
-    // (an earlier group's) is checked in a new worker. `use` imports only `Base`, whose `initialize`
+    // FR2: what a module's initializers did in one file's worker reaches no other file. `use` imports only `Base`, whose `initialize`
     // makes an `IO.Ref`; after the `import Decl` group (`Decl`'s `initialize` pushes to it) it still
     // finds it empty, as `lean` on the file alone does. Red first: "leaked: #[1]".
     let idir = dir.join("inits");
@@ -468,32 +468,9 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     ];
     let (ires, _, ierr) = run_batch(&slean, &idir, &inits, &[], Some(&pkg.to_string_lossy()))?;
     check(
-        "a header lacking an earlier group's initialized module is checked in a new worker".into(),
+        "a file finds nothing of the modules another file's header initialized".into(),
         ires.len() == 2 && ires.iter().all(|r| r["ok"] == true) && ierr.contains("2 worker(s)"),
         format!("{ires:?} {ierr}"),
-    );
-    // spec 011 FR32: a module whose initializers only fill a registry slean scopes per import
-    // closure (`Opt`'s `register_option`) leaves nothing a header without it sees: the next group
-    // stays in the worker.
-    let scoped = vec![
-        (
-            "opt".to_string(),
-            "import Opt\n#eval (1 : Nat)\n".to_string(),
-        ),
-        (
-            "base".to_string(),
-            "import Base\n#eval show IO Unit from do\n  let xs ← ref.get\n  \
-             unless xs.isEmpty do throw <| IO.userError s!\"leaked: {xs}\"\n"
-                .to_string(),
-        ),
-    ];
-    let sdir = idir.join("scoped");
-    std::fs::create_dir_all(&sdir).map_err(|e| e.to_string())?;
-    let (sres, _, serr) = run_batch(&slean, &sdir, &scoped, &[], Some(&pkg.to_string_lossy()))?;
-    check(
-        "a header lacking a module that only filled scoped registries stays in the worker".into(),
-        sres.len() == 2 && sres.iter().all(|r| r["ok"] == true) && serr.contains("1 worker(s)"),
-        format!("{sres:?} {serr}"),
     );
     // FR11: a worker over `--memory-limit-mb` is stopped; the file that took it there fails, the
     // others run again.
@@ -546,7 +523,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     )?;
     check(
         "--memory-limit-mb leaves out the header's import".into(),
-        bres.len() == 2 && bres.iter().all(|r| r["ok"] == true) && berr.contains("1 worker(s)"),
+        bres.len() == 2 && bres.iter().all(|r| r["ok"] == true) && berr.contains("2 worker(s)"),
         format!("{bres:?}: {berr}"),
     );
     // FR7: a wall-clock limit stops a file that runs past it, not the others.
@@ -577,8 +554,8 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
             && took < std::time::Duration::from_secs(30),
         format!("{tres:?} in {took:?}"),
     );
-    // FR7: a file past the limit whose elaboration checks for interrupts stops in place: the
-    // worker goes on with the files beside it and after it, one worker for the whole batch.
+    // FR7: a file past the limit whose elaboration checks for interrupts stops in place, no worker
+    // started again for it.
     let idir = dir.join("interrupt");
     std::fs::create_dir_all(&idir).map_err(|e| e.to_string())?;
     let spinning = vec![
@@ -605,7 +582,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     )?;
     let took = t0.elapsed();
     check(
-        "--timeout-ms interrupts the spinning file in place: one worker, the files after it ok"
+        "--timeout-ms interrupts the spinning file in place: no worker again, the files after it ok"
             .into(),
         ires.len() == 3
             && ires[0]["ok"] == false
@@ -614,7 +591,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
                 .is_some_and(|t| t.starts_with("timeout"))
             && ires[1]["ok"] == true
             && ires[2]["ok"] == true
-            && ierr.contains("1 worker(s)")
+            && ierr.contains("3 worker(s)")
             && took < std::time::Duration::from_secs(30),
         format!("{ires:?} in {took:?}: {ierr}"),
     );

@@ -22,7 +22,7 @@ type LOption<T> = lean_types::Option<T>;
 
 /// A `NameSet` element: ordered by `Name.quickCmp`, as the set iterates.
 #[derive(Clone)]
-struct QName(Name);
+pub(crate) struct QName(pub(crate) Name);
 impl PartialEq for QName {
     fn eq(&self, o: &Self) -> bool {
         self.cmp(o) == Ordering::Equal
@@ -39,7 +39,7 @@ impl Ord for QName {
         slean_rt::containers::name::quick_cmp(&self.0, &o.0)
     }
 }
-type NameSet = BTreeSet<QName>;
+pub(crate) type NameSet = BTreeSet<QName>;
 
 struct Replay<'a> {
     new_constants: &'a HashMap<Name, ConstantInfo>,
@@ -64,7 +64,7 @@ fn names_eq(a: &lean_types::List<Name>, b: &lean_types::List<Name>) -> bool {
 
 /// `ConstantInfo.getUsedConstantsAsSet c`: the constants of the type and value (or the
 /// constructors of an inductive, the constructor itself, a recursor's `all`).
-fn used_constants(c: &ConstantInfo) -> NameSet {
+pub(crate) fn used_constants(c: &ConstantInfo) -> NameSet {
     let cv = to_constant_val(c);
     let mut s: NameSet = crate::data::util::fold_consts::constants(cv.r#type())
         .into_iter()
