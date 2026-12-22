@@ -15,19 +15,17 @@
 use crate::core::rt::core_m::CoreOps as _;
 use crate::grind::handles::Res;
 use crate::meta::basic::MetaOps as _;
-use lean_obj::{HashEq, LArray, Nat, Obj, Value};
-use lean_types::ListApi as _;
+use lean_obj::{HashEq, LArray, Obj, Value};
 use lean_types::expr_data::ExprDataApi as _;
 use lean_types::init::prelude::Name;
 use lean_types::lean::core_m::ContextApi as CoreContextApi;
 use lean_types::lean::data::options::OptionsApi as _;
-use lean_types::lean::environment::{
-    DeclChangeLogApi as _, LeanEnvironment, LeanEnvironmentApi as _,
-};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::expr::{Expr, ExprApi as _, ExprView, FVarId};
 use lean_types::lean::local_context::{LocalContextApi as _, LocalDeclView};
 use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi as _};
 use lean_types::monad::MetaM;
+use lean_types::{ListApi as _, OptionApi as _};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_meta_arena::grind::preprocess::{
     FLAG_MDATA_OUTSIDE_BINDER, FLAG_PRE_MATCH_COND, FLAG_PROJ, FLAG_SIMP_MATCH_DISCRS,
@@ -134,22 +132,10 @@ struct NormQueryKey {
 }
 
 /// Per-thread `Sym.synthInstance?` fast cache (spec 027 FR26).
+#[derive(Default)]
 struct SymSynthCache {
-    session_id: u64,
-    /// Whose reads its answers were found with ([`slean_record::reader`]).
-    reader: u64,
-    header_addr: usize,
-    header_obj: Option<Obj>,
-    tracked_gen: u64,
-    base_change_log_pos: Nat,
-    base_const_gen: Nat,
-    last_env_addr: usize,
-    last_env_obj: Option<Obj>,
-    opts_addr: usize,
-    opts_obj: Option<Obj>,
-    config_key: u64,
-    is_exporting: bool,
-    synth_pending_depth: u64,
+    /// What the answers were found under (`None`: no answer).
+    under: Option<Under>,
     /// L1 by address: `(lctx_key, li_key, eassign_key, lassign_key, dassign_key, ty_addr)`.
     by_addr: FxHashMap<(usize, usize, usize, usize, usize, usize), Option<Expr>>,
     /// L2 by structural equality for closed types with empty `localInstances`.
@@ -160,106 +146,53 @@ struct SymSynthCache {
     kept_objs: Vec<Obj>,
 }
 
-impl Default for SymSynthCache {
-    fn default() -> Self {
-        Self {
-            session_id: 0,
-            reader: 0,
-            header_addr: 0,
-            header_obj: None,
-            tracked_gen: 0,
-            base_change_log_pos: Nat::small(0),
-            base_const_gen: Nat::small(0),
-            last_env_addr: 0,
-            last_env_obj: None,
-            opts_addr: 0,
-            opts_obj: None,
-            config_key: 0,
-            is_exporting: false,
-            synth_pending_depth: 0,
-            by_addr: FxHashMap::default(),
-            by_closed: FxHashMap::default(),
-            by_norm: FxHashMap::default(),
-            kept_objs: Vec::new(),
+/// What an answer of `Sym.synthInstance?` holds under, besides its key: the environment, the
+/// reader whose recording has its reads, the options and the context's configuration and depth. The
+/// objects are kept, so that no other has their addresses.
+struct Under {
+    /// The last environment the answers held in.
+    env: LeanEnvironment,
+    /// Whose reads they were found with ([`slean_record::reader`]).
+    reader: u64,
+    options: Obj,
+    config_key: u64,
+    synth_pending_depth: u64,
+}
+
+impl Under {
+    fn of(m: &MetaM<'_>) -> Under {
+        use lean_types::lean::meta::basic::{ConfigWithKeyApi as _, ContextApi as _};
+        Under {
+            env: m.inner().env(),
+            reader: slean_record::reader(),
+            options: m.options().as_obj().clone(),
+            config_key: m.ctx().keyed_config().key(),
+            synth_pending_depth: m.ctx().synth_pending_depth().to_u64().unwrap_or(u64::MAX),
         }
+    }
+
+    /// Whether what was found under `self` holds under `now`.
+    fn holds(&self, now: &Under) -> bool {
+        self.reader == now.reader
+            && self.options.ptr_eq(&now.options)
+            && self.config_key == now.config_key
+            && self.synth_pending_depth == now.synth_pending_depth
+            && crate::env::environment::resolves_alike(&now.env, &self.env)
     }
 }
 
 impl SymSynthCache {
-    fn reset_for(
-        &mut self,
-        env: &LeanEnvironment,
-        opts: &Obj,
-        config_key: u64,
-        is_exporting: bool,
-        synth_pending_depth: u64,
-    ) {
-        self.by_addr.clear();
-        self.by_closed.clear();
-        self.by_norm.clear();
-        self.kept_objs.clear();
-        self.session_id = slean_rt::session::bound_session_id();
-        self.reader = slean_record::reader();
-        let header = crate::env::environment::header(env).into_obj();
-        self.header_addr = header.addr();
-        self.header_obj = Some(header);
-        self.tracked_gen = crate::env::environment::tracked_gen(env)
-            .to_u64()
-            .unwrap_or(u64::MAX);
-        self.base_change_log_pos = env.decl_change_log().size().clone();
-        self.base_const_gen = env.const_gen().clone();
-        self.last_env_addr = env.as_obj().addr();
-        self.last_env_obj = Some(env.as_obj().clone());
-        self.opts_addr = opts.addr();
-        self.opts_obj = Some(opts.clone());
-        self.config_key = config_key;
-        self.is_exporting = is_exporting;
-        self.synth_pending_depth = synth_pending_depth;
-    }
-
-    fn validate_or_reset(
-        &mut self,
-        env: &LeanEnvironment,
-        opts: &Obj,
-        config_key: u64,
-        is_exporting: bool,
-        synth_pending_depth: u64,
-    ) {
-        let env_addr = env.as_obj().addr();
-        let opts_addr = opts.addr();
-        let sid = slean_rt::session::bound_session_id();
-        let same_reader = self.session_id == sid && self.reader == slean_record::reader();
-        if same_reader
-            && self.last_env_addr == env_addr
-            && self.opts_addr == opts_addr
-            && self.config_key == config_key
-            && self.is_exporting == is_exporting
-            && self.synth_pending_depth == synth_pending_depth
-        {
-            return;
-        }
-        let header_addr = crate::env::environment::header(env).as_obj().addr();
-        let tracked_gen = crate::env::environment::tracked_gen(env)
-            .to_u64()
-            .unwrap_or(u64::MAX);
-        let log_ok = same_reader
-            && self.header_addr == header_addr
-            && self.tracked_gen == tracked_gen
-            && self.opts_addr == opts_addr
-            && self.config_key == config_key
-            && self.is_exporting == is_exporting
-            && self.synth_pending_depth == synth_pending_depth
-            && (env.decl_change_log().size() == &self.base_change_log_pos
-                || crate::env::environment::check_decl_change_log(
-                    env.clone(),
-                    &self.base_change_log_pos,
-                    self.base_const_gen.clone(),
-                ));
-        if log_ok {
-            self.last_env_addr = env_addr;
-            self.last_env_obj = Some(env.as_obj().clone());
-        } else {
-            self.reset_for(env, opts, config_key, is_exporting, synth_pending_depth);
+    /// Goes on in `m`, without the answers that do not hold there.
+    fn enter(&mut self, m: &MetaM<'_>) {
+        let now = Under::of(m);
+        match &mut self.under {
+            Some(u) if u.holds(&now) => u.env = now.env,
+            _ => {
+                *self = SymSynthCache {
+                    under: Some(now),
+                    ..Default::default()
+                }
+            }
         }
     }
 }
@@ -520,207 +453,107 @@ pub fn synth_instance_cached(
         || m.inner().ctx().is_recording_deps()
         || m.inner().options().has_trace()
         || m.inner().is_diagnostics_enabled()
+        || m.context().custom_can_unfold_predicate_q().get().is_some()
     {
         return compute(m, ty);
     }
 
-    let env = m.inner().env();
-    let opts = m.options().clone();
-    let config_key = lean_types::lean::meta::basic::ConfigWithKeyApi::key(m.ctx().keyed_config());
-    let is_exporting = env.is_exporting();
-    let synth_pending_depth = m.ctx().synth_pending_depth().to_u64().unwrap_or(u64::MAX);
     let local_insts = m.local_instances();
-    let has_fvar = ty.has_fvar();
-    let empty_li = local_insts.is_empty();
-    let needs_ctx = has_fvar || !empty_li;
-    let (lctx_key, li_key, eassign_key, lassign_key, dassign_key) = if needs_ctx {
+    let needs_ctx = ty.has_fvar() || !local_insts.is_empty();
+    // The objects the answer's address key names, kept with it.
+    let mut key_objs = vec![ty.as_obj().clone()];
+    if needs_ctx {
         let mctx = m.mctx();
-        (
-            m.lctx().as_obj().addr(),
-            local_insts.as_obj().addr(),
-            mctx.e_assignment().as_obj().addr(),
-            mctx.l_assignment().as_obj().addr(),
-            mctx.d_assignment().as_obj().addr(),
-        )
-    } else {
-        (0, 0, 0, 0, 0)
-    };
-    let ty_addr = ty.as_obj().addr();
+        key_objs.extend([
+            m.lctx().as_obj().clone(),
+            local_insts.as_obj().clone(),
+            mctx.e_assignment().as_obj().clone(),
+            mctx.l_assignment().as_obj().clone(),
+            mctx.d_assignment().as_obj().clone(),
+        ]);
+    }
+    let at = |i: usize| key_objs.get(i).map_or(0, Obj::addr);
+    let addr_key = (at(1), at(2), at(3), at(4), at(5), at(0));
 
     ensure_cleanup_registered();
+    let with_cache = |f: &mut dyn FnMut(&mut SymSynthCache)| {
+        let _ = SYNTH_CACHE.try_with_fresh(|cell| {
+            if let Ok(mut k) = cell.try_borrow_mut() {
+                if k.get_mut().is_none() {
+                    let _ = k.replace(SymSynthCache::default());
+                }
+                f(k.get_mut().expect("just set"));
+            }
+        });
+    };
     // L1 (by address) and closed-empty-li L2 lookup.
-    let cached: Option<Option<Expr>> = SYNTH_CACHE
-        .try_with_fresh(|cell| {
-            let Ok(mut k) = cell.try_borrow_mut() else {
-                return None;
-            };
-            let cache = match k.get_mut() {
-                Some(c) => c,
-                None => {
-                    let mut c = SymSynthCache::default();
-                    c.reset_for(
-                        &env,
-                        opts.as_obj(),
-                        config_key,
-                        is_exporting,
-                        synth_pending_depth,
-                    );
-                    let _ = k.replace(c);
-                    k.get_mut().expect("just set")
-                }
-            };
-            cache.validate_or_reset(
-                &env,
-                opts.as_obj(),
-                config_key,
-                is_exporting,
-                synth_pending_depth,
-            );
-            if let Some(hit) = cache.by_addr.get(&(
-                lctx_key,
-                li_key,
-                eassign_key,
-                lassign_key,
-                dassign_key,
-                ty_addr,
-            )) {
-                return Some(hit.clone());
+    let mut cached: Option<Option<Expr>> = None;
+    with_cache(&mut |cache| {
+        cache.enter(m);
+        cached = cache.by_addr.get(&addr_key).cloned();
+        if cached.is_none() && !needs_ctx {
+            cached = cache.by_closed.get(&EqvExprKey::new(ty.clone())).cloned();
+            if let Some(hit) = &cached
+                && cache.by_addr.len() < MAX_SYNTH_ENTRIES
+            {
+                cache.kept_objs.push(ty.as_obj().clone());
+                cache.by_addr.insert(addr_key, hit.clone());
             }
-            if !needs_ctx {
-                let ckey = EqvExprKey::new(ty.clone());
-                if let Some(hit) = cache.by_closed.get(&ckey).cloned() {
-                    if cache.by_addr.len() < MAX_SYNTH_ENTRIES {
-                        cache.kept_objs.push(ty.as_obj().clone());
-                        cache.by_addr.insert((0, 0, 0, 0, 0, ty_addr), hit.clone());
-                    }
-                    return Some(hit);
-                }
-            }
-            None
-        })
-        .ok()
-        .flatten();
-
-    // L2 alpha-normalized `(ty, cdecl telescope, localInstances)` lookup whenever open or
-    // `localInstances` is non-empty.
-    let norm_info = if cached.is_none() && needs_ctx {
-        normalize_query_with_insts(m, &ty, local_insts)
-    } else {
-        None
-    };
-    let cached = if cached.is_some() {
-        cached
-    } else if let Some((ref nkey, ref fvars)) = norm_info {
-        let hit_abs: Option<Option<Expr>> = SYNTH_CACHE
-            .try_with_fresh(|cell| {
-                let Ok(mut k) = cell.try_borrow_mut() else {
-                    return None;
-                };
-                let cache = k.get_mut()?;
-                cache.by_norm.get(nkey).cloned()
-            })
-            .ok()
-            .flatten();
-        hit_abs.map(|opt| {
-            opt.map(|abs_inst| {
-                if fvars.is_empty() {
-                    abs_inst
-                } else {
-                    let arr = LArray::from_vec(fvars.clone());
-                    slean_leanobj::instantiate::instantiate_rev(&abs_inst, &arr)
-                }
-            })
-        })
-    } else {
-        None
-    };
-
+        }
+    });
     if let Some(hit) = cached {
         return Ok(hit);
     }
 
+    // L2 alpha-normalized `(ty, cdecl telescope, localInstances)` lookup whenever open or
+    // `localInstances` is non-empty.
+    let norm_info = needs_ctx
+        .then(|| normalize_query_with_insts(m, &ty, local_insts))
+        .flatten();
+    if let Some((nkey, fvars)) = &norm_info {
+        let mut hit: Option<Option<Expr>> = None;
+        with_cache(&mut |cache| hit = cache.by_norm.get(nkey).cloned());
+        if let Some(hit) = hit {
+            let arr = LArray::from_vec(fvars.clone());
+            return Ok(hit.map(|x| slean_leanobj::instantiate::instantiate_rev(&x, &arr)));
+        }
+    }
+
     let result = compute(m, ty.clone())?;
-    let norm_insert = norm_info.and_then(|(nkey, fvars)| {
+    let mut norm_insert = norm_info.and_then(|(nkey, fvars)| {
         let abs_res = match &result {
-            None => Some(None),
+            None => None,
             Some(inst) => {
-                if !inst.has_expr_mvar() && !inst.has_level_mvar() && only_fvars_in(inst, &fvars) {
-                    let abs_inst = if fvars.is_empty() {
-                        inst.clone()
-                    } else {
-                        let arr = LArray::from_vec(fvars);
-                        slean_leanobj::abstract_::abstract_(inst, &arr)
-                    };
-                    Some(Some(abs_inst))
-                } else {
-                    None
+                if inst.has_expr_mvar() || inst.has_level_mvar() || !only_fvars_in(inst, &fvars) {
+                    return None;
                 }
+                let arr = LArray::from_vec(fvars);
+                Some(slean_leanobj::abstract_::abstract_(inst, &arr))
             }
-        }?;
+        };
         Some((nkey, abs_res))
     });
-    let mctx_after = needs_ctx.then(|| m.mctx());
-    let lctx_obj = needs_ctx.then(|| m.lctx().as_obj().clone());
-    let li_obj = needs_ctx.then(|| m.local_instances().as_obj().clone());
-    let env_after = m.inner().env();
-    let opts_after = m.options().clone();
-    let stale: Option<SymSynthCache> = SYNTH_CACHE
-        .try_with_fresh(|cell| {
-            let Ok(mut k) = cell.try_borrow_mut() else {
-                return None;
-            };
-            let cache = k.get_mut()?;
-            cache.validate_or_reset(
-                &env_after,
-                opts_after.as_obj(),
-                config_key,
-                env_after.is_exporting(),
-                synth_pending_depth,
-            );
-            let mut old = None;
-            if cache.by_addr.len() >= MAX_SYNTH_ENTRIES
-                || cache.by_closed.len() >= MAX_SYNTH_ENTRIES
-                || cache.by_norm.len() >= MAX_SYNTH_ENTRIES
-            {
-                let mut fresh = SymSynthCache::default();
-                fresh.reset_for(
-                    &env_after,
-                    opts_after.as_obj(),
-                    config_key,
-                    env_after.is_exporting(),
-                    synth_pending_depth,
-                );
-                old = Some(std::mem::replace(cache, fresh));
-            }
-            cache.kept_objs.push(ty.as_obj().clone());
-            if let (Some(lc), Some(li), Some(mc)) = (lctx_obj, li_obj, mctx_after) {
-                cache.kept_objs.push(lc);
-                cache.kept_objs.push(li);
-                cache.kept_objs.push(mc.e_assignment().as_obj().clone());
-                cache.kept_objs.push(mc.l_assignment().as_obj().clone());
-                cache.kept_objs.push(mc.d_assignment().as_obj().clone());
-            }
-            cache.by_addr.insert(
-                (
-                    lctx_key,
-                    li_key,
-                    eassign_key,
-                    lassign_key,
-                    dassign_key,
-                    ty_addr,
-                ),
-                result.clone(),
-            );
-            if !needs_ctx {
-                cache.by_closed.insert(EqvExprKey::new(ty), result.clone());
-            }
-            if let Some((nkey, abs_res)) = norm_insert {
-                cache.by_norm.insert(nkey, abs_res);
-            }
-            old
-        })
-        .ok()
-        .flatten();
+    let mut stale = None;
+    with_cache(&mut |cache| {
+        cache.enter(m);
+        if cache.by_addr.len() >= MAX_SYNTH_ENTRIES
+            || cache.by_closed.len() >= MAX_SYNTH_ENTRIES
+            || cache.by_norm.len() >= MAX_SYNTH_ENTRIES
+        {
+            stale = Some(std::mem::take(cache));
+            cache.enter(m);
+        }
+        cache.kept_objs.append(&mut key_objs);
+        cache.by_addr.insert(addr_key, result.clone());
+        if !needs_ctx {
+            cache
+                .by_closed
+                .insert(EqvExprKey::new(ty.clone()), result.clone());
+        }
+        if let Some((nkey, abs_res)) = norm_insert.take() {
+            cache.by_norm.insert(nkey, abs_res);
+        }
+    });
     drop(stale);
     Ok(result)
 }
