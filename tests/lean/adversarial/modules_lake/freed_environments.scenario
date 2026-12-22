@@ -38,23 +38,27 @@ unsafe def Adv.evalIn (α : Type) (name : Name) (use : α → β) : IO β :=
     | .error e => throw <| IO.userError e
 
 /-- How many of the theorems `Adv.eight i = i + 8`, `i < n`, the kernel accepts in an environment of
-their own, freed after: each is checked on a task, waited for before the environment goes. -/
+their own, freed after: checked on a task, which has ended before the environment goes. (With `Elab.async`
+each has a task of its own, which is still letting go of the environment when what waits for it goes on:
+stock Lean then ends with a segmentation fault, one time in 80 when the machine is busy.) -/
 unsafe def Adv.adds (n : Nat) : IO Nat :=
   withImportModules #[{ module := `Adv.Read }] {} fun env => do
     let act : CoreM Nat := do
       for i in [0:n] do
-        addDecl <| .thmDecl {
+        try addDecl <| .thmDecl {
           name := .mkSimple s!"t{i}"
           levelParams := []
           type := mkApp3 (mkConst ``Eq [1]) (mkConst ``Nat) (mkApp (mkConst `Adv.eight) (mkRawNatLit i))
             (mkRawNatLit (i + 8))
           value := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Nat) (mkRawNatLit (i + 8)) }
+        catch _ => pure () -- (the kernel rejects it: all of them where `Adv.eight` adds 9)
       let checked := (← getEnv).toKernelEnv
-      -- (one it rejects is an axiom there)
       return (List.range n).countP fun i =>
         checked.find? (.mkSimple s!"t{i}") matches some (.thmInfo _)
-    let options := Elab.async.set {} true
-    return (← act.toIO { fileName := "", fileMap := default, options } { env }).1
+    let options := Elab.async.set {} false
+    let checks ← IO.asTask do
+      return (← act.toIO { fileName := "", fileMap := default, options } { env }).1
+    IO.ofExcept checks.get
 --! file Uses/Values.lean
 import Adv.Eval
 unsafe def Uses.values : IO (List Nat) := do
