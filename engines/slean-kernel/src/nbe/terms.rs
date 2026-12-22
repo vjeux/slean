@@ -23,17 +23,44 @@ pub enum Query {
     IsDefEq,
 }
 
+/// What a query's terms name that has no type (spec 014 FR29): Lean's kernel reduces around it, and
+/// refuses to infer the type of a term that needs one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stranger {
+    /// A free variable the context does not declare.
+    FreeVar,
+    /// A metavariable.
+    MetaVar,
+    /// A variable of no binder.
+    LooseVar,
+}
+
+impl Stranger {
+    /// What Lean's `infer_type_core` says of it (type_checker.cpp, v4.36.0).
+    pub(super) fn refusal(self) -> &'static str {
+        match self {
+            Stranger::FreeVar => "unknown free variable",
+            Stranger::MetaVar => "kernel type checker does not support meta variables",
+            Stranger::LooseVar => LOOSE_BVARS,
+        }
+    }
+}
+
+/// Lean's `infer_type_core`, of a term that holds a variable of no binder.
+pub(crate) const LOOSE_BVARS: &str = "type checker does not support loose bound variables, replace them with free variables before invoking it";
+
 /// The terms of a query, in a worker's overlay: the local context's declarations in order (each
 /// a free variable term, its type and, for a `let`, its value, over the declarations before it),
-/// the free variables its terms name that the context does not declare, and the query's terms
-/// over all of them.
+/// what its terms name that has no type, and the query's terms over all of them.
 #[derive(Default)]
 pub struct QueryTerms {
     /// `(the local's term, its type, its value)`.
     pub locals: Vec<(ExprId, ExprId, Option<ExprId>)>,
-    /// Free variable terms of no declaration: locals of unknown type, as Lean's kernel takes them
-    /// (reduced around, `unknown free variable` where their type is needed).
-    pub outside: Vec<ExprId>,
+    /// The free variable terms that stand for what has no type: free variables of no declaration and
+    /// metavariables.
+    pub outside: Vec<(ExprId, Stranger)>,
+    /// The free variable terms that stand for the variables of no binder, `#0`'s first.
+    pub loose: Vec<ExprId>,
     /// The terms the query is about.
     pub args: Vec<ExprId>,
 }
@@ -485,6 +512,71 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
+    /// The query `q` on `terms`, its locals opened for it.
+    pub(super) fn query_terms(&mut self, q: Query, terms: &QueryTerms) -> R<QueryAnswer> {
+        let mut opened: Vec<V> = Vec::with_capacity(terms.locals.len());
+        let r = self.query_open(q, terms, &mut opened);
+        for x in opened.into_iter().rev() {
+            self.close(x);
+        }
+        self.strangers.clear();
+        // The variables of no binder, back in their places.
+        let loose: Vec<ExprId> = terms.loose.iter().rev().copied().collect();
+        let mut back = |e: ExprId| crate::expr::abstract_fvars(&mut self.st, e, &loose);
+        match r {
+            Ok(QueryAnswer::Term(e)) => Ok(QueryAnswer::Term(back(e))),
+            Err(mut e) => {
+                if let Some(rej) = e.detail.as_mut() {
+                    rej.map_terms(&mut back);
+                }
+                Err(e)
+            }
+            r => r,
+        }
+    }
+
+    /// [`Vk::query_terms`], the locals it opens in `opened`.
+    fn query_open(&mut self, q: Query, terms: &QueryTerms, opened: &mut Vec<V>) -> R<QueryAnswer> {
+        let mut env = EnvId::EMPTY;
+        let mut fvars: Vec<ExprId> = Vec::with_capacity(terms.locals.len());
+        let mut locals: FxHashMap<u32, ExprId> = FxHashMap::default();
+        // What has no type first, the variables of no binder outermost.
+        let loose = terms.loose.iter().rev();
+        let loose = loose.map(|&fv| (fv, Stranger::LooseVar));
+        for (fv, kind) in loose.chain(terms.outside.iter().copied()) {
+            let x = self.open_local(V::NONE, V::NONE);
+            opened.push(x);
+            self.strangers.push((x, kind));
+            locals.insert(self.node(x).a, fv);
+            env = self.push(env, x)?;
+            fvars.push(fv);
+        }
+        // A term of the query over the variables opened by then, those of no binder past the others.
+        let over = |k: &mut Self, e: ExprId, fvars: &[ExprId]| {
+            let past = fvars.len() - terms.loose.len();
+            let e = crate::expr::lift_loose_bvars(&mut k.st, e, 0, past as u32);
+            crate::expr::abstract_fvars(&mut k.st, e, fvars)
+        };
+        for &(fv, ty, val) in &terms.locals {
+            let ty = over(self, ty, &fvars);
+            let ty = self.eval(ty, env, Sub::ID)?;
+            let val = match val {
+                Some(v) => {
+                    let v = over(self, v, &fvars);
+                    self.eval(v, env, Sub::ID)?
+                }
+                None => V::NONE,
+            };
+            let x = self.open_local(ty, val);
+            opened.push(x);
+            locals.insert(self.node(x).a, fv);
+            env = self.push(env, x)?;
+            fvars.push(fv);
+        }
+        let args: Vec<ExprId> = terms.args.iter().map(|&a| over(self, a, &fvars)).collect();
+        self.answer(q, &args, env, locals)
+    }
+
     /// `t` with the `let` variables it names bound around it, as Lean's kernel gives back the
     /// type of a `let` (`infer_let`'s `mk_pi(fvars, r, true)`, src/kernel/type_checker.cpp): the
     /// innermost first, each `let` kept only when what it binds names its variable, its type and

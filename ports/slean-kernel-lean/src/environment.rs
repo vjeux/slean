@@ -196,25 +196,3 @@ impl Environment {
         self.mark_quot_initialized()
     }
 }
-
-/// `names` equality (`operator!=` on `list_ref<name>`): element-wise, a shared tail equal.
-pub(crate) fn names_eq(a: &List<Name>, b: &List<Name>) -> bool {
-    use lean_types::containers::ListView;
-    let (mut a, mut b) = (a, b);
-    loop {
-        if a.ptr_eq(b) {
-            return true;
-        }
-        match (a.view(), b.view()) {
-            (ListView::Cons { head: x, tail: s }, ListView::Cons { head: y, tail: t }) => {
-                if x != y {
-                    return false;
-                }
-                a = s;
-                b = t;
-            }
-            (ListView::Nil, ListView::Nil) => return true,
-            _ => return false,
-        }
-    }
-}

@@ -4,8 +4,8 @@
 use slean_term::decl::*;
 use slean_term::*;
 
-use super::Vk;
 use super::value::*;
+use super::{Stranger, Vk};
 use crate::error::{R, reject};
 
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
@@ -145,6 +145,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             return Ok(m);
         }
         self.guard()?;
+        self.refuse_loose(v)?;
         let n = self.node(v);
         let t = match n.tag {
             Tag::Sort => {
@@ -169,9 +170,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                         Err(err) => k.type_expected_value(err, b),
                     }
                 };
-                let w = if n.tag == Tag::Pi || !V::of_field(n.b).is_none() {
+                let named = n.tag == Tag::Pi || !V::of_field(n.b).is_none();
+                let w = if named || self.holes_off {
                     self.with_binder_var(ExprId(n.a), d, sort_of)?
                 } else {
+                    self.holed = true;
                     sort_of(self, self.w.dummy)?
                 };
                 let l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, w);
@@ -181,14 +184,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Tag::Let => self.let_type(v, true)?,
             Tag::LetTyped => self.let_typed_type(v)?,
             Tag::Const => self.const_type(NameId(n.a), LevelsId(n.b))?,
-            Tag::FVar => {
-                let t = self.lctx[n.a as usize].ty;
-                // A query's variable its context does not declare (spec 014 FR29).
-                if t.is_none() {
-                    return reject("unknown free variable");
-                }
-                t
-            }
+            Tag::FVar => self.local_type(v)?,
             Tag::Proj => {
                 let xt = self.type_of(V::of_field(n.c))?;
                 self.proj_type(v, xt)?
@@ -316,6 +312,44 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             return self.invalid_proj(v);
         }
         Ok(d)
+    }
+
+    /// The type of the local `v`: Lean's `infer_fvar`, and its refusal of a metavariable (spec 014
+    /// FR29).
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
+    pub(super) fn local_type(&self, v: V) -> R<V> {
+        let t = self.lctx[self.node(v).a as usize].ty;
+        if t.is_none() {
+            let kind = self.stranger(v).unwrap_or(Stranger::FreeVar);
+            return reject(kind.refusal());
+        }
+        Ok(t)
+    }
+
+    /// What the local `v` is of a query's that have no type.
+    pub(super) fn stranger(&self, v: V) -> Option<Stranger> {
+        let mut found = self.strangers.iter();
+        found.find(|&&(x, _)| x == v).map(|&(_, kind)| kind)
+    }
+
+    /// Refuses `v` when its term holds a variable of no binder: the first thing Lean's
+    /// `infer_type_core` asks of a term.
+    #[inline(always)]
+    pub(super) fn refuse_loose(&mut self, v: V) -> R<()> {
+        if self.strangers.is_empty() {
+            return Ok(());
+        }
+        self.refuse_loose_in(v)
+    }
+
+    #[cold]
+    fn refuse_loose_in(&mut self, v: V) -> R<()> {
+        let loose = |&&(_, kind): &&(V, Stranger)| kind == Stranger::LooseVar;
+        let xs: Vec<V> = self.strangers.iter().filter(loose).map(|s| s.0).collect();
+        if !xs.is_empty() && self.names_any(v, &xs)? {
+            return reject(Stranger::LooseVar.refusal());
+        }
+        Ok(())
     }
 
     /// Lean's `invalidProj` of the projection `v`.

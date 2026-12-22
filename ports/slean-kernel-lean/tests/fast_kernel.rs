@@ -1280,6 +1280,15 @@ fn an_exception_on_the_checked_terms_prints_lean_s_terms() {
     );
 }
 
+/// spec 014 FR31, FR29: what a `Kernel.Exception` holds is Lean's: its kind (`unknownConstant` and
+/// `alreadyDeclared` for every declaration), its message, its environment and its local context, for
+/// declarations, blocks of definitions, inductive types and questions; and `Kernel.whnf`, `Kernel.check`
+/// and `Kernel.isDefEq` answer about metavariables and variables of no binder as Lean's.
+#[test]
+fn the_kernel_s_exceptions_hold_what_lean_s_hold() {
+    output_is_lean_s("kernel_exceptions.lean");
+}
+
 /// The test files of spec 014 FR83, `conversion_<name>.lean`: each prints one line a declaration, its
 /// label and the kernel's verdict, and `<file>.expected` holds what stock Lean v4.36.0 prints.
 const CONVERSIONS: [&str; 6] = [

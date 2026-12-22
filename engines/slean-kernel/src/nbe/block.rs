@@ -18,7 +18,7 @@ use slean_term::*;
 use super::terms::ReadBack;
 use super::value::{EnvId, Sub, V};
 use super::{R, Vk};
-use crate::error::{Detail, Failure, KernelError, LocalDecl, Rejection, reject};
+use crate::error::{Detail, Failure, KernelError, LocalDecl, Rejection, reject, reject_other};
 use crate::expr::abstract_fvars;
 
 /// The checker of one inductive block (or of the quotient package) on `vk`, whose overlay holds
@@ -158,8 +158,13 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
         while self.locals.len() < self.lctx.len() {
             let i = self.locals.len();
             let d = self.lctx[i];
-            let ty = self.abstract_own(d.ty, i);
-            let ty = self.vk.eval(ty, self.env, Sub::ID)?;
+            let ty = if self.vk.ex(d.ty).loose_bvar_range() > 0 {
+                // A field of a constructor not checked yet: no question names it.
+                V::NONE
+            } else {
+                let ty = self.abstract_own(d.ty, i);
+                self.vk.eval(ty, self.env, Sub::ID)?
+            };
             let x = self.vk.open_local(ty, V::NONE);
             self.locals.push(x);
             self.env = self.vk.push(self.env, x)?;
@@ -344,6 +349,9 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
     /// back as a term (every caller of the inductive module drops it; reading it back was half of
     /// these checks on Mathlib's first types).
     pub(crate) fn check(&mut self, e: ExprId, lparams: &[NameId]) -> R<()> {
+        if self.vk.ex(e).loose_bvar_range() > 0 {
+            return reject_other(super::terms::LOOSE_BVARS);
+        }
         self.run(|s| {
             let ab = s.abstract_own(e, s.fvars.len());
             s.begin(lparams);
@@ -413,6 +421,13 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(crate) fn local_decl(&self, fvar: ExprId) -> Option<LocalDecl> {
         self.fvar_index(fvar).map(|i| self.lctx[i])
+    }
+
+    /// Whether this check is to open every local Lean's opens, for the local context of an exception; a
+    /// check that is not has it made again when it rejects ([`Vk::holed`]).
+    pub(crate) fn whole_context(&mut self) -> bool {
+        self.vk.holed |= !self.vk.holes_off;
+        self.vk.holes_off
     }
 
     pub(crate) fn set_ambient(&mut self, fvars: &[ExprId]) {
