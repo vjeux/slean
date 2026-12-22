@@ -6,8 +6,8 @@
 use slean_term::decl::*;
 use slean_term::*;
 
-use super::Vk;
 use super::value::*;
+use super::{Stranger, Vk};
 use crate::error::{R, reject};
 
 enum Status {
@@ -66,6 +66,7 @@ impl Sides<'_> {
 
 /// What is left of a side of a comparison of binders ([`Vk::def_eq_binding_open`]), under the variables
 /// opened so far.
+#[derive(Clone)]
 enum Under {
     /// A closure's term, its environment and its universe substitution.
     Term(ExprId, EnvId, Sub),
@@ -162,6 +163,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             (Tag::Sort, Tag::Sort) => Some(self.level_equiv(LevelId(nt.a), LevelId(ns.a))),
             (a, b) if lit(a) && lit(b) => Some(false),
             (Tag::MData, Tag::MData) => Some(self.def_eq(V::of_field(nt.c), V::of_field(ns.c))?),
+            // Two metavariables: Lean's `quick_is_def_eq` has no answer.
+            (Tag::FVar, Tag::FVar)
+                if !self.strangers.is_empty()
+                    && [t, s].map(|x| self.stranger(x)) == [Some(Stranger::MetaVar); 2] =>
+            {
+                return reject("'unreachable' code was reached");
+            }
             _ => None,
         })
     }
@@ -201,8 +209,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             if dt != ds && !self.def_eq(dt, ds)? {
                 return Ok(false);
             }
-            let x = if self.under_reads(&t) || self.under_reads(&s) {
+            let x = if self.under_reads(&t, opened)? || self.under_reads(&s, opened)? {
                 let x = self.open_local(ds, V::NONE);
+                self.name_after(x, &s);
                 opened.push(x);
                 x
             } else {
@@ -241,12 +250,45 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// Whether what is under a side's binder may name its variable.
-    fn under_reads(&self, u: &Under) -> bool {
-        match u {
-            Under::Term(e, ..) => self.ex(self.ex(*e).binder_body()).loose_bvar_range() > 0,
+    /// Whether what is under a side's binder names its variable, or one of the variables `opened` for the
+    /// binders around it: what Lean's loop opens a local for.
+    ///
+    /// A term is only asked for its own variable and whether it names any other, which may be no
+    /// binder's of these: the check is made again when an exception's local context depends on it
+    /// ([`Vk::holed`]).
+    fn under_reads(&mut self, u: &Under, opened: &[V]) -> R<bool> {
+        let own = match u {
+            Under::Term(e, ..) => {
+                let b = self.ex(*e).binder_body();
+                let n = self.ex(b);
+                self.reads_binder(b, &n)
+            }
             Under::Type(p, _) => !V::of_field(self.node(*p).b).is_none(),
+        };
+        // A variable of no binder is one too (`has_loose_bvars`).
+        let mut names: smallvec::SmallVec<[V; 8]> = opened.into();
+        names.extend(self.loose_vars());
+        if own || names.is_empty() {
+            return Ok(own);
         }
+        if !self.holes_off {
+            self.holed = true;
+            return Ok(false);
+        }
+        let x = self.w.dummy;
+        let mut under = u.clone();
+        self.under_next(&mut under, x, ExprKind::Lam)?;
+        let v = self.under_value(under)?;
+        self.names_any(v, &names)
+    }
+
+    /// Gives the local `x` the name and the binder info of a side's binder.
+    fn name_after(&mut self, x: V, u: &Under) {
+        let binder = match u {
+            Under::Term(e, ..) => *e,
+            Under::Type(p, _) => ExprId(self.node(*p).a),
+        };
+        self.note_binder(x, binder);
     }
 
     /// Goes under a side's binder, whose variable is `x`: whether what is there is a binder of the
@@ -460,7 +502,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     fn proof_irrel(&mut self, t: V, s: V) -> R<Option<bool>> {
-        if self.statically_not_proof(t) {
+        // A query's terms are checked by none before it is asked: Lean's kernel can refuse one here.
+        if !self.query && self.statically_not_proof(t) {
             return Ok(None);
         }
         let tt = super::dbg_scope!(self, "proof-irrel", self.type_of(t))?;
@@ -753,7 +796,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if dt != d && !self.def_eq(dt, d)? {
             return Ok(false);
         }
+        let binder = ExprId(self.node(s_type).a);
         let equal = self.with_local(d, V::NONE, |k, x| {
+            k.note_binder(x, binder);
             let a = k.inst(t, x)?;
             let b = k.apply(s, &[x])?;
             k.def_eq(a, b)

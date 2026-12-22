@@ -236,12 +236,6 @@ pub(crate) fn check_no_mvar_no_fvar<const FLAT: bool, L: crate::loader::EnvLoade
         );
         return Err(tc.rejection(msg, crate::error::Detail::DeclHasFVars(n, e)));
     }
-    if node.loose_bvar_range() > 0 {
-        return crate::error::reject(format!(
-            "declaration '{}' contains loose bound variables",
-            tc.st().name_to_string(n)
-        ));
-    }
     Ok(())
 }
 
@@ -784,6 +778,7 @@ impl<'d> AddInductive<'d> {
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
     ) -> bool {
+        let whole = tc.whole_context();
         for it in &self.d.types {
             for c in &it.ctors {
                 // spec 014 FR54: on the type's own binders: whether a domain is a `Pi` and names
@@ -794,7 +789,12 @@ impl<'d> AddInductive<'d> {
                     if tc.st().expr(d).kind() == ExprKind::Pi && self.has_ind_occ(tc, d) {
                         return true;
                     }
-                    t = b;
+                    t = if whole {
+                        let l = self.mk_local_decl_for(tc, t);
+                        instantiate1(tc.st(), b, l)
+                    } else {
+                        b
+                    };
                 }
             }
         }
@@ -873,7 +873,7 @@ impl<'d> AddInductive<'d> {
         // their values cannot name its types either. Lean's `is_rec_argument` brings it to weak
         // head normal form first, as `check_positivity` did without failing, but for an `unsafe`
         // block, whose fields it does not check.
-        if !self.d.is_unsafe && !self.has_ind_occ(tc, t) {
+        if !self.d.is_unsafe && !self.has_ind_occ(tc, t) && !tc.whole_context() {
             return Ok(None);
         }
         let mut t = tc.whnf(t)?;

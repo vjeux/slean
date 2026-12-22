@@ -885,9 +885,11 @@ struct Dec<'s, B: TermsMut> {
     /// Decoding a query's terms ([`kernel_query`]): a free variable is one of its context's (in
     /// `m.fvars`, the checker's own variables).
     query: bool,
-    /// The free variables of a query's terms its context does not declare, by the checker's id
-    /// ([`OUTSIDE_FVARS`] on).
-    outside: Vec<(u32, Expr)>,
+    /// What a query's terms name that has no type, by the checker's id ([`OUTSIDE_FVARS`] on): free
+    /// variables its context does not declare, and metavariables.
+    outside: Vec<(u32, Expr, slean_kernel::nbe::Stranger)>,
+    /// The metavariables among them.
+    mvars: FxHashMap<NameId, u32>,
     /// The store's and the loaded constants' metadata objects ([`KvTable`]).
     kvt: &'s SharedKvTable,
     /// The check's own ([`OwnKvTable`]), and whether these are its terms or a constant's it loads.
@@ -919,6 +921,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             by_id: None,
             query: false,
             outside: Vec::new(),
+            mvars: FxHashMap::default(),
             kvt,
             own_kvs: None,
             anon_const: None,
@@ -1261,6 +1264,13 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         }
     }
 
+    /// The checker's variable for `e`, something a query's terms name that has no type.
+    fn stranger(&mut self, e: &Expr, kind: slean_kernel::nbe::Stranger) -> u32 {
+        let id = OUTSIDE_FVARS + self.next_fvar(self.outside.len());
+        self.outside.push((id, e.clone(), kind));
+        id
+    }
+
     /// A leaf expression's view: a variable, sort, constant or literal.
     fn leaf(&mut self, e: &Expr, view: LExprView<'_>) -> ExprView {
         match view {
@@ -1271,18 +1281,27 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     // A variable the query's context does not declare: one the checker knows
                     // nothing of, as Lean's kernel takes it (reduced around, reported when its
                     // type is needed).
-                    let id = OUTSIDE_FVARS + self.next_fvar(self.m.fvars.len());
-                    self.outside.push((id, e.clone()));
+                    let id = self.stranger(e, slean_kernel::nbe::Stranger::FreeVar);
                     self.m.fvars.insert(n, id);
                 }
                 let next = self.next_fvar(self.m.fvars.len());
                 ExprView::FVar(FVarId(*self.m.fvars.entry(n).or_insert(next)))
             }
             LExprView::Mvar { mvar_id } => {
-                if self.query {
-                    self.unsupported.get_or_insert(QUERY_MVAR);
+                let n = self.name(id_name(mvar_id));
+                if !self.query {
+                    return ExprView::MVar(n);
                 }
-                ExprView::MVar(self.name(id_name(mvar_id)))
+                // As a variable of no declaration.
+                let id = match self.mvars.get(&n) {
+                    Some(&id) => id,
+                    None => {
+                        let id = self.stranger(e, slean_kernel::nbe::Stranger::MetaVar);
+                        self.mvars.insert(n, id);
+                        id
+                    }
+                };
+                ExprView::FVar(FVarId(id))
             }
             LExprView::Sort { u } => ExprView::Sort(self.level(u)),
             LExprView::Const { decl_name, us } => {
@@ -2368,7 +2387,7 @@ fn check_with<P: cache_access::CachePolicy>(
                         w.count_unfolds();
                     }
                     let mut fvars: Vec<(u32, NameId)> = Vec::new();
-                    let r = w.check_decoded(|local| {
+                    let r = w.check_decoded(kind == DeclKind::MutualDefinition, |local| {
                         let mut dec = Dec::new(local, Memo::default(), theorems, &known.kvt);
                         dec.scratch = true;
                         dec.base = Some(&known.memo);
@@ -2664,8 +2683,6 @@ const NEGATIVE_LITERAL: &str = "a natural number literal holding a negative numb
 /// The checker's ids of the free variables a query's terms hold and its context does not declare
 /// ([`Dec::outside`]): past any variable the checker makes.
 const OUTSIDE_FVARS: u32 = 1 << 30;
-/// Why a query whose terms hold a metavariable is refused (DIFFERENCES.md).
-const QUERY_MVAR: &str = "a metavariable in a query";
 /// Why a check whose terms hold a name with a number past 2^64 is refused
 /// ([`Dec::unsupported`], DIFFERENCES.md).
 const BIG_NAME_NUMBER: &str = "a name with a number past 2^64";
@@ -2683,100 +2700,17 @@ const BIG_STRING: &str = "a string of 4 GiB or more";
 /// bijection between all Lean `Name`s and `slean-term` `NameId`s.
 const ANON_CONST_MARKER: &str = "\0";
 
-/// `add_mutual`'s own checks of a mutual block (`Declaration.mutualDefnDecl`), made by the bridge
-/// in Lean's order with Lean's messages (spec 014 FR31; `src/kernel/environment.cpp` of Lean
-/// v4.36.0): the block's emptiness and safety, then each member's safety, universe parameters,
-/// name and header. A header naming a member is one Lean's kernel rejects: `add_mutual` checks
-/// every member's type before any member is visible, where slean-kernel checks the members one
-/// after another, the ones before visible (its `check_decl`, spec 014 FR20). The rest of a header,
-/// and the values, are the fast kernel's.
-fn mutual_rejection(env: &Environment, defns: &List<LDefn>) -> Option<String> {
-    let members: Vec<&LDefn> = defns.iter().collect();
-    let Some(first) = members.first() else {
-        return Some("invalid empty mutual definition".into());
-    };
-    let safety = first.safety();
-    if safety == LSafety::Safe {
-        return Some(
-            "invalid mutual definition, declaration is not tagged as unsafe/partial".into(),
-        );
+/// What `add_mutual` refuses a mutual block for before it looks at any of its definitions, with Lean's
+/// messages (spec 014 FR31; `src/kernel/environment.cpp`, v4.36.0). The rest of its checks are the
+/// kernel's ([`slean_kernel::nbe::Worker::check_decoded`]).
+fn mutual_rejection(defns: &List<LDefn>) -> Option<&'static str> {
+    match defns.iter().next() {
+        None => Some("invalid empty mutual definition"),
+        Some(v) if v.safety() == LSafety::Safe => {
+            Some("invalid mutual definition, declaration is not tagged as unsafe/partial")
+        }
+        Some(_) => None,
     }
-    let names: Vec<&Name> = members.iter().map(|v| v.to_constant_val().name()).collect();
-    for (j, v) in members.iter().enumerate() {
-        let c = v.to_constant_val();
-        if v.safety() != safety {
-            return Some(
-                "invalid mutual definition, declarations must have the same safety annotation"
-                    .into(),
-            );
-        }
-        if !crate::environment::names_eq(c.level_params(), first.to_constant_val().level_params()) {
-            return Some(
-                "invalid mutual definition, declarations must have the same universe level parameters"
-                    .into(),
-            );
-        }
-        let n = c.name();
-        if names[..j].iter().any(|m| *m == n) {
-            return Some(format!(
-                "invalid mutual definition, duplicate declaration name '{}'",
-                crate::name::name_to_string(n)
-            ));
-        }
-        if env.find(n).is_some() {
-            return Some(already_declared(n));
-        }
-        if let Some(m) = named_member(c.r#type(), &names) {
-            return Some(format!(
-                "unknown constant '{}'",
-                crate::name::name_to_string(m)
-            ));
-        }
-    }
-    None
-}
-
-/// Lean's kernel's message for a declaration of a name the environment has (`alreadyDeclared`).
-fn already_declared(n: &Name) -> String {
-    format!(
-        "constant has already been declared '{}'",
-        crate::name::name_to_string(n)
-    )
-}
-
-/// The first of `names` `e` holds a constant of (each node visited once).
-fn named_member<'a>(e: &Expr, names: &[&'a Name]) -> Option<&'a Name> {
-    let mut seen: FxHashSet<usize> = FxHashSet::default();
-    let mut stack = vec![e];
-    while let Some(e) = stack.pop() {
-        if !seen.insert(e.obj().addr()) {
-            continue;
-        }
-        match e.view() {
-            LExprView::Const { decl_name, .. } => {
-                if let Some(m) = names.iter().find(|m| **m == decl_name) {
-                    return Some(m);
-                }
-            }
-            LExprView::App { r#fn, arg } => stack.extend([r#fn, arg]),
-            LExprView::Lam {
-                binder_type, body, ..
-            }
-            | LExprView::ForallE {
-                binder_type, body, ..
-            } => stack.extend([binder_type, body]),
-            LExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => stack.extend([r#type, value, body]),
-            LExprView::Mdata { expr, .. } => stack.push(expr),
-            LExprView::Proj { r#struct, .. } => stack.push(r#struct),
-            _ => {}
-        }
-    }
-    None
 }
 
 /// A declaration whose check by Lean's kernel goes past the scope's recursion depth
@@ -2790,23 +2724,19 @@ fn decode_with<B: TermsMut>(
     dec: &mut Dec<'_, B>,
     known: &mut Known,
 ) -> Result<FxHashSet<NameId>, Verdict> {
-    let own_names = own_names(d);
-    // spec 014 FR31: a mutual block's own checks, in Lean's order and with its messages.
     if let LDeclView::MutualDefnDecl { defns } = d.view()
-        && let Some(m) = mutual_rejection(env, defns)
+        && let Some(m) = mutual_rejection(defns)
     {
-        return Err(Verdict::Refused(m));
+        return Err(Verdict::Refused(m.into()));
     }
-    // A name the environment already has: Lean's kernel rejects the declaration, an inductive block
-    // where it reaches the name, the environment's constant what it stands for until then.
-    let (taken, new): (Vec<Name>, Vec<Name>) =
-        own_names.into_iter().partition(|n| env.find(n).is_some());
-    if !matches!(d.view(), LDeclView::InductDecl { .. })
-        && let Some(n) = taken.first()
-    {
-        return Err(Verdict::Refused(already_declared(n)));
+    // A name the environment already has: the kernel rejects the declaration where Lean's reaches the
+    // name, the environment's constant what it stands for until then.
+    let mut skip: FxHashSet<NameId> = FxHashSet::default();
+    for n in own_names(d) {
+        if env.find(&n).is_none() {
+            skip.insert(dec.const_name(&n));
+        }
     }
-    let skip: FxHashSet<NameId> = new.iter().map(|n| dec.const_name(n)).collect();
     // A constant decoded for an earlier declaration under one of these names (one the elaborator
     // added then took back) is out of reach.
     for &n in &skip {
@@ -2982,7 +2912,7 @@ impl<'t, T: Terms> Enc<'t, T> {
                 Level::imax(a, b)
             }
             LevelView::Param(n) => Level::param(self.name(n)),
-            LevelView::MVar(_) => return None,
+            LevelView::MVar(n) => Level::mvar(lean_obj::retype(self.name(n))),
         };
         self.levels.insert(l, o.clone());
         Some(o)
@@ -3094,6 +3024,7 @@ impl<'t, T: Terms> Enc<'t, T> {
                     )
                 }
                 ExprView::FVar(FVarId(i)) => self.fvars.get(&i)?.clone(),
+                ExprView::MVar(n) => Expr::mvar(lean_obj::retype(self.name(n))),
                 ExprView::MData(m, x) => match self.t.mdata(m).0.as_slice() {
                     // An export's.
                     [] => Expr::mdata(LKVMap::mk(List::nil()), get(&self.exprs, x)?),
@@ -3110,7 +3041,6 @@ impl<'t, T: Terms> Enc<'t, T> {
                     }
                     _ => return None,
                 },
-                _ => return None,
             };
             self.exprs.insert(e, o);
         }
@@ -3643,9 +3573,6 @@ pub(crate) fn kernel_query(
     q: Query,
     args: &[&Expr],
 ) -> Result<Result<Obj, Box<crate::exception::KernelError>>, String> {
-    if args.iter().any(|a| a.has_expr_mvar() || a.has_level_mvar()) {
-        return Err(QUERY_MVAR.into());
-    }
     let decls = query_decls(lctx, args).ok_or("a context index past 2^64")?;
     with_known_for(env, |known| {
         let store = thaw_for(known, env);
@@ -3725,9 +3652,20 @@ pub(crate) fn kernel_query(
                 }
                 terms.args = args.iter().map(|a| dec.expr(a)).collect();
                 unsupported = dec.unsupported;
-                for (i, e) in std::mem::take(&mut dec.outside) {
+                for (i, e, kind) in std::mem::take(&mut dec.outside) {
                     fvars.insert(i, e);
-                    terms.outside.push(dec.b.mk_fvar(slean_term::FVarId(i)));
+                    let x = dec.b.mk_fvar(slean_term::FVarId(i));
+                    terms.outside.push((x, kind));
+                }
+                // Variables of no binder: free variables of numbers no other has.
+                let locals = terms.locals.iter();
+                let held = locals.flat_map(|&(_, ty, value)| [Some(ty), value]).flatten();
+                let held = held.chain(terms.args.iter().copied());
+                let loose = held.map(|e| dec.b.expr(e).loose_bvar_range()).max();
+                for k in 0..loose.unwrap_or(0) as usize {
+                    let i = dec.next_fvar(dec.m.fvars.len() + k);
+                    let x = dec.b.mk_fvar(slean_term::FVarId(i));
+                    terms.loose.push(x);
                 }
                 by_id = dec.by_id.take().unwrap_or_default();
                 terms
@@ -3901,34 +3839,6 @@ fn stopped_at_limit(
         .flatten()
 }
 
-/// The first of `d`'s types and values, in the order Lean's kernel checks them for metavariables
-/// (`check_no_metavar_no_fvar`: a block's types, then its values), that holds one.
-fn own_term_with_mvar(d: &LDecl) -> Option<Expr> {
-    let has = |e: &Expr| e.has_expr_mvar() || e.has_level_mvar();
-    let pick = |ty: &Expr, value: Option<&Expr>| -> Option<Expr> {
-        if has(ty) {
-            Some(ty.clone())
-        } else {
-            value.filter(|v| has(v)).cloned()
-        }
-    };
-    match d.view() {
-        LDeclView::AxiomDecl { val } => pick(val.to_constant_val().r#type(), None),
-        LDeclView::DefnDecl { val } => pick(val.to_constant_val().r#type(), Some(val.value())),
-        LDeclView::ThmDecl { val } => pick(val.to_constant_val().r#type(), Some(val.value())),
-        LDeclView::OpaqueDecl { val } => pick(val.to_constant_val().r#type(), Some(val.value())),
-        LDeclView::MutualDefnDecl { defns } => defns
-            .iter()
-            .find_map(|v| pick(v.to_constant_val().r#type(), None))
-            .or_else(|| {
-                defns
-                    .iter()
-                    .find_map(|v| Some(v.value()).filter(|e| has(e)).cloned())
-            }),
-        _ => None,
-    }
-}
-
 /// Stack slean-kernel's port leaves below its recursion, for the calls into Lean its loader makes:
 /// like Lean's kernel, which checks its stack against a small buffer, it uses the rest of what the
 /// thread has, and past it reports `deepRecursion` ([`limit_exception`]; spec 014 FR31). The
@@ -4025,14 +3935,8 @@ fn encode_rejection<T: Terms>(
         D::UnknownConstant(n) => K::unknown_constant(&ex_env, enc.name(n).obj()),
         D::AlreadyDeclared(n) => K::already_declared(&ex_env, enc.name(n).obj()),
         D::DeclTypeMismatch(g) => K::definition_type_mismatch(&ex_env, d?.obj(), &o(enc.expr(g)?)),
-        // The encoder holds no metavariable: the term is the declaration's own type or value
-        // (`check_no_metavar_no_fvar`'s), the first of them in Lean's order with one.
         D::DeclHasMVars(n, e) => {
-            let ex = match enc.expr(e) {
-                Some(ex) => ex,
-                None => own_term_with_mvar(d?)?,
-            };
-            K::declaration_has_metavars(&ex_env, enc.name(n).obj(), &o(ex))
+            K::declaration_has_metavars(&ex_env, enc.name(n).obj(), &o(enc.expr(e)?))
         }
         D::DeclHasFVars(n, e) => {
             K::declaration_has_free_vars(&ex_env, enc.name(n).obj(), &o(enc.expr(e)?))

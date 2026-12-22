@@ -60,7 +60,7 @@ mod whnf;
 
 pub use self::Buffers as WorkerBuffers;
 pub use decl::{Worker, check_export_nbe, check_nbe_with_env, check_nbe_with_loader};
-pub use terms::{Query, QueryAnswer, QueryTerms};
+pub use terms::{Query, QueryAnswer, QueryTerms, Stranger};
 
 use hashbrown::HashTable;
 use rustc_hash::FxHashMap;
@@ -707,6 +707,8 @@ pub(crate) struct Vk<
     /// The declarations [`Worker::check_decoded`] decoded into this session's overlay, by name,
     /// with their order.
     own_consts: FxHashMap<NameId, (&'a ConstantInfo, u32)>,
+    /// Those of their names the environment has already ([`Vk::set_own`]).
+    own_taken: SmallVec<[NameId; 2]>,
     /// The built-ins the environment holds, found once a session (spec 014 FR20).
     builtins: Option<crate::builtins::Builtins>,
     /// The native operations' verdicts, kept across sessions and, with the buffers, across checks
@@ -900,6 +902,8 @@ pub(crate) struct Vk<
     holes_off: bool,
     /// A binder was checked under the placeholder since [`Vk::check_constant`] started.
     holed: bool,
+    /// The locals of a query that have no type ([`Vk::stranger`]).
+    strangers: Vec<(V, Stranger)>,
     /// Bumped when a check depends on the universe parameters in scope.
     scoped: u64,
     /// The levels [`Vk::check_level`] found to name only universe parameters of the list it
@@ -1275,6 +1279,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             exceptions: false,
             holes_off: false,
             holed: false,
+            strangers: Vec::new(),
             block_defs: smallvec::SmallVec::new(),
             safety: DefinitionSafety::Safe,
             mode_uses: 0,
@@ -1305,6 +1310,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             loaded_consts: FxHashMap::default(),
             related_done: Default::default(),
             own_consts: FxHashMap::default(),
+            own_taken: SmallVec::new(),
             builtins: None,
             verified: b.verified,
             verified_first: false,
@@ -2161,23 +2167,45 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Holds the declarations `1..` of `decls`, decoded into this session's overlay
     /// ([`Worker::check_decoded`]), as the check's own constants, each at its order.
-    pub(crate) fn set_own(&mut self, decls: &[ExportDecl], loading: &'a crate::loader::Loading<L>) {
-        self.own_consts.clear();
+    ///
+    /// One whose name the environment has is refused where Lean's `check_name` looks for it
+    /// ([`Vk::own_taken`]); until then the name means the environment's constant.
+    pub(crate) fn set_own(
+        &mut self,
+        decls: &[ExportDecl],
+        loading: &'a crate::loader::Loading<L>,
+    ) -> R<()> {
+        self.clear_own();
         for (k, d) in decls.iter().enumerate().skip(1) {
             for c in crate::loader::constants_of(d) {
                 let n = c.name();
                 // The anonymous name never resolves (spec 014 FR20, [`crate::Env::add`]).
-                if n != NameId::ANONYMOUS {
+                if n == NameId::ANONYMOUS {
+                    continue;
+                }
+                let held = self.env.get(n).is_some()
+                    || match loading.loader().load(n, &mut self.st) {
+                        Ok(c) => c.is_some(),
+                        Err(m) => {
+                            let n = self.name_str(n);
+                            return decline(format!("constant '{n}' could not be loaded: {m}"));
+                        }
+                    };
+                if held {
+                    self.own_taken.push(n);
+                } else {
                     let order = number_below(k, MOST);
                     self.own_consts.insert(n, (loading.hold(c), order));
                 }
             }
         }
+        Ok(())
     }
 
     /// Forgets the own constants of the last [`Vk::set_own`].
     pub(crate) fn clear_own(&mut self) {
         self.own_consts.clear();
+        self.own_taken.clear();
     }
 
     /// [`Vk::ensure_const`] of a name this session has not seen: a constant `env` holds brings
