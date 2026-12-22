@@ -47,13 +47,13 @@ fn make_module_pack(
     proof_key: Option<([u8; 32], Vec<u8>)>,
     trace_val: Option<&[u8]>,
 ) -> (Vec<u8>, u64) {
-    let githash = format!("{:040x}", tag as u64 + 1);
+    let version = format!("4.0.{}", tag);
     let bytes = Compactor::new(0x1000_0000)
         .write_part(
             &EmptyModule,
             Child::Obj(0),
-            slean_base::lean_release::VERSION,
-            &githash,
+            &version,
+            slean_base::lean_release::GITHASH,
             slean_olean::header::FLAG_GMP,
             2,
         )
@@ -333,13 +333,13 @@ fn compact_package_preserves_ilean_and_lake_traces_and_serves_both() {
 
     let write_mod_with_ilean_and_trace =
         |dotted: &str, tag: u8, ilean_json: &[u8], trace_bytes: &[u8]| {
-            let githash = format!("{:040x}", tag as u64 + 1);
+            let version = format!("4.0.{}", tag);
             let bytes = Compactor::new(0x1000_0000)
                 .write_part(
                     &EmptyModule,
                     Child::Obj(0),
-                    slean_base::lean_release::VERSION,
-                    &githash,
+                    &version,
+                    slean_base::lean_release::GITHASH,
                     slean_olean::header::FLAG_GMP,
                     2,
                 )
