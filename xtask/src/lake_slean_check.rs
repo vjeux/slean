@@ -6145,6 +6145,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         versions_wrong.is_empty(),
         versions_wrong.join("\n"),
     );
+    // 92. A program that imports Lean starts after every build of it (spec 031 FR126): see
+    // [`programs_start`].
+    let programs_wrong = programs_start(&scratch.join("programs"), &lake, native_env[0])?;
+    step(
+        92,
+        "a program that imports Lean starts, restored or up to date (FR126)",
+        programs_wrong.is_empty(),
+        programs_wrong.join("\n"),
+    );
     // 94. A build's program is its source's, whatever the artifact cache holds (spec 031 FR127): see
     // [`programs_of_their_sources`].
     let own_wrong = programs_of_their_sources(&scratch.join("sources"), &lake, native_env[0])?;
@@ -6561,6 +6570,212 @@ lean_lib P
 lean_lib Use where
   precompileModules := false
 "#;
+
+/// A toolchain at `to`: `from`'s, its programs at a path of their own (so that they run from `to`),
+/// all else links to `from`'s files.
+fn toolchain_at(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to.join("bin"))?;
+    for e in std::fs::read_dir(from)?.flatten() {
+        if e.file_name() != "bin" {
+            crate::util::symlink_any(&e.path(), &to.join(e.file_name()))?;
+        }
+    }
+    for e in std::fs::read_dir(from.join("bin"))?.flatten() {
+        let program = to.join("bin").join(e.file_name());
+        if e.file_type()?.is_symlink() {
+            crate::util::symlink_any(&std::fs::read_link(e.path())?, &program)?;
+        } else if std::fs::hard_link(e.path(), &program).is_err() {
+            std::fs::copy(e.path(), &program)?;
+        }
+    }
+    Ok(())
+}
+
+/// Step 92 (spec 031 FR126): the program of a package that imports Lean starts after every build of
+/// it, as stock Lake's does: it needs two libraries of slean's to start, its shim beside it and the
+/// toolchain's `libleanshared`, where stock Lean's needs none. Two checkouts share an artifact cache:
+/// with neither setting of it, restored by such a build from one saved with
+/// `LAKE_ARTIFACT_CACHE=true`, and in a package that turns the cache on itself; and what a program
+/// needs goes: its shim from the cache (as from an entry that never had it), its shim from beside
+/// it, the toolchain that linked it. What the program printed, or did not start for, and a build
+/// that linked it again when it had all it needs.
+///
+/// Red first: the cache held the program alone, and a program was up to date when it was there:
+/// "error while loading shared libraries: SleanExeShim_….so" (and "libleanshared.so") after a
+/// successful build.
+fn programs_start(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    enum Do {
+        /// `lake build` in a checkout with this `LAKE_ARTIFACT_CACHE`, and whether slean's links
+        /// the program.
+        Build(&'static str, Option<&'static str>, bool),
+        /// The checkout's `.lake` removed.
+        Clean(&'static str),
+        /// The shims removed from a directory.
+        LoseShims(&'static str),
+        /// The toolchain found at another path from now on.
+        MoveToolchain,
+    }
+    use Do::*;
+    const SET: Option<&str> = Some("true");
+    let cases: [(&str, &str, &[Do]); 6] = [
+        (
+            "neither setting",
+            "",
+            &[Build("one", None, true), Build("two", None, true)],
+        ),
+        (
+            "saved with the setting on, restored without it",
+            "",
+            &[Build("one", SET, true), Build("two", None, false)],
+        ),
+        (
+            "a package that turns the cache on",
+            "enableArtifactCache = true\n",
+            &[
+                Build("one", None, true),
+                Build("two", None, false),
+                Clean("one"),
+                Build("one", None, false),
+            ],
+        ),
+        (
+            "a cached program without its shim",
+            "",
+            &[
+                Build("one", SET, true),
+                LoseShims("lake-cache/artifacts"),
+                Build("two", SET, true),
+                Clean("one"),
+                Build("one", SET, false),
+            ],
+        ),
+        (
+            "the shim gone from beside the program",
+            "",
+            &[
+                Build("one", None, true),
+                Build("one", None, false),
+                LoseShims("one/.lake/build/bin"),
+                Build("one", None, true),
+            ],
+        ),
+        (
+            "the toolchain moved",
+            "",
+            &[
+                Build("one", None, true),
+                Build("one", None, false),
+                MoveToolchain,
+                Build("one", None, true),
+            ],
+        ),
+    ];
+    let shims = |dir: &Path| -> Vec<PathBuf> {
+        let files = std::fs::read_dir(dir).into_iter().flatten().flatten();
+        files
+            .filter(|f| f.file_name().to_string_lossy().starts_with("SleanExeShim_"))
+            .map(|f| f.path())
+            .collect()
+    };
+    let mut wrong = Vec::new();
+    for (what, setting, steps) in cases {
+        for side in ["slean", "stock"] {
+            let base = scratch.join(side);
+            let _ = std::fs::remove_dir_all(&base);
+            let lake_cache = base.join("lake-cache");
+            for d in ["one", "two"].map(|d| base.join(d)) {
+                write(
+                    &d.join("lakefile.toml"),
+                    &format!(
+                        "name = \"w\"\ndefaultTargets = [\"w\"]\n{setting}\n[[lean_lib]]\nname = \"Seen\"\n\n[[lean_exe]]\nname = \"w\"\nroot = \"Main\"\n"
+                    ),
+                )?;
+                write(
+                    &d.join("Seen.lean"),
+                    "import Lean\n\ndef base : Nat := 2\n\nopen Lean Meta Elab Term in\nelab \"value% \" t:term : term => do\n  let e ← elabTermEnsuringType t (mkConst ``Nat)\n  return mkNatLit (← unsafe evalExpr Nat (mkConst ``Nat) e)\n\ndef seen : Nat := value% base\n",
+                )?;
+                write(
+                    &d.join("Main.lean"),
+                    "import Seen\n\ndef main : IO Unit := IO.println s!\"seen {seen}\"\n",
+                )?;
+            }
+            let at = |n: usize| base.join(format!("toolchain-{n}"));
+            let mut moves = 0;
+            toolchain_at(Path::new(sysroot.1), &at(moves))
+                .map_err(|e| format!("{}: {e}", at(moves).display()))?;
+            for (i, step) in steps.iter().enumerate() {
+                let (checkout, cache, links) = match step {
+                    Build(checkout, cache, links) => (base.join(checkout), cache, *links),
+                    Clean(checkout) => {
+                        let _ = std::fs::remove_dir_all(base.join(checkout).join(".lake"));
+                        continue;
+                    }
+                    LoseShims(dir) => {
+                        let lost = shims(&base.join(dir));
+                        if side == "slean" && lost.is_empty() {
+                            wrong.push(format!("{what}: no shim in {dir}: nothing is tested"));
+                        }
+                        lost.iter().for_each(|f| drop(std::fs::remove_file(f)));
+                        continue;
+                    }
+                    MoveToolchain => {
+                        std::fs::rename(at(moves), at(moves + 1))
+                            .map_err(|e| format!("{}: {e}", at(moves).display()))?;
+                        moves += 1;
+                        continue;
+                    }
+                };
+                let tc = at(moves).to_string_lossy().into_owned();
+                let mut env = vec![
+                    (sysroot.0, tc.as_str()),
+                    ("LAKE_CACHE_DIR", lake_cache.to_str().unwrap_or_default()),
+                    ("SLEAN_LAKE_SHARE", "1"),
+                ];
+                env.extend(cache.map(|v| ("LAKE_ARTIFACT_CACHE", v)));
+                if side == "stock" {
+                    env.push(REFERENCE);
+                }
+                let lake = at(moves)
+                    .join("bin")
+                    .join(lake.file_name().unwrap_or_default());
+                let build = run_in(&checkout, &lake, &["build"], &env)?;
+                let bin = checkout.join(".lake/build/bin");
+                let program = bin.join(format!("w{}", std::env::consts::EXE_SUFFIX));
+                let ran = Command::new(&program)
+                    .env_remove("LD_LIBRARY_PATH")
+                    .output()
+                    .map_err(|e| format!("{}: {e}", program.display()));
+                let printed = ran.map_or_else(
+                    |e| e,
+                    |o| String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned(),
+                );
+                if build.code != 0 || printed != "seen 2\n" {
+                    wrong.push(format!(
+                        "{what}, step {}: {side}'s build exits {}, its program says {printed:?}",
+                        i + 1,
+                        build.code
+                    ));
+                } else if side == "slean" {
+                    let linked = build.out.contains("Built w:exe");
+                    if linked != links || shims(&bin).is_empty() {
+                        wrong.push(format!(
+                            "{what}, step {}: slean's build {} the program, {} shim(s) beside it:\n{}",
+                            i + 1,
+                            if linked { "linked" } else { "did not link" },
+                            shims(&bin).len(),
+                            build.out
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    Ok(wrong)
+}
 
 /// What `lean --lake-worker` answered one request (spec 031 FR66's protocol).
 enum WorkerAnswer {
