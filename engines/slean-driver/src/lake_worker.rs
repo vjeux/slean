@@ -559,6 +559,7 @@ pub fn run_in_process(
     if let Some(run) = noted {
         run.notes(&session);
     }
+    session.run_as("lean");
     let has_search_path_env = env
         .iter()
         .any(|(k, _)| k == "LEAN_PATH" || k == "LEAN_SYSROOT");
