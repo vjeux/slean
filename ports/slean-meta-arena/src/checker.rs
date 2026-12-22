@@ -911,7 +911,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// constructors and block, a constructor's inductive, a recursor's block and its rules'
     /// constructors).
     #[inline]
-    pub(crate) fn ensure(&mut self, n: NameId) -> R<()> {
+    pub fn ensure(&mut self, n: NameId) -> R<()> {
         if self.loader.is_none() || self.ensured.contains(n) {
             return Ok(());
         }
@@ -2976,34 +2976,26 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     /// Unfolds the definition at the head of `e` whatever [`ReduceCtx::unfold_ok`] answers: its
-    /// value at the head's universe levels, applied to `e`'s arguments (not beta-reduced).
-    /// Meta's `deltaBetaDefinition` of auxiliary recursors and matchers, which unfold at every
-    /// transparency (spec 027 FR22). `None`: no definition with a value at the head.
-    pub fn unfold_head_definition(&mut self, e: ExprId) -> Option<ExprId> {
-        let mut args = Vec::new();
-        let f = self.unfold_head_value(e, &mut args)?;
-        Some(self.st.mk_apps(f, &args))
-    }
-
-    /// [`Checker::unfold_head_definition`]'s value at the head's universe levels, `e`'s
-    /// arguments in `args`, without applying it to them (a caller that beta-reduces the
-    /// application builds no spine to take apart again).
-    pub fn unfold_head_value(&mut self, e: ExprId, args: &mut Vec<ExprId>) -> Option<ExprId> {
+    /// value at the head's universe levels, `e`'s arguments in `args`: the parts of Meta's
+    /// `deltaBetaDefinition`, which counts no unfolding either (`recordUnfold` is its callers').
+    /// `None`: no definition with a value at the head.
+    pub fn unfold_head_value(&mut self, e: ExprId, args: &mut Vec<ExprId>) -> R<Option<ExprId>> {
         let f0 = self.st.app_spine(e, args);
         let ExprView::Const(c, us) = self.view(f0) else {
-            return None;
+            return Ok(None);
         };
-        self.ensure_head(f0).ok()?;
-        let d = self.find_const(c)?;
-        if !matches!(&*d, ConstantInfo::Defn(_)) {
-            return None;
-        }
+        self.ensure_head(f0)?;
+        let Some(d) = self.find_const(c) else {
+            return Ok(None);
+        };
+        let ConstantInfo::Defn(v) = &*d else {
+            return Ok(None);
+        };
         let ls: Vec<LevelId> = self.st.levels(us).to_vec();
         if ls.len() != d.cval().level_params.len() {
-            return None;
+            return Ok(None);
         }
-        let value = self.def_value(d.name(), d.value()?).ok()?;
-        self.count(Counted::Unfold, d.name());
+        let value = self.def_value(d.name(), v.value)?;
         let f = if ls.is_empty() {
             value
         } else if let Some(&r) = self.unfold_cache.get(&f0.raw()) {
@@ -3014,7 +3006,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             self.unfold_cache.insert(f0.raw(), r);
             r
         };
-        Some(f)
+        Ok(Some(f))
     }
 
     /// The constant `n`, loaded when the environment has it and the checker has not decoded it

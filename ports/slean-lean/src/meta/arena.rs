@@ -2662,7 +2662,11 @@ impl ReduceCtx for MetaCtx<'_> {
             return reduce_matcher(chk, f, &args, info);
         }
         if facts.aux_recursor(&chk.ctx.env) {
-            return Ok(unfold_head_beta(chk, e));
+            let r = delta_beta(chk, e)?;
+            if r.is_some() {
+                chk.count(Counted::Unfold, c);
+            }
+            return Ok(r);
         }
         // `| .axiomInfo val => recordUnfoldAxiom val.name; return e`
         if facts.vis(&chk.ctx.env) == ConstVis::Axiom {
@@ -2707,7 +2711,7 @@ impl ReduceCtx for MetaCtx<'_> {
         use slean_meta_arena::ctx::Delta;
         let f = chk.st.app_head(e);
         let TExprView::Const(c, ls) = chk.st.expr_view(f) else {
-            return Ok(Delta::Kernel);
+            return Ok(Delta::Stop);
         };
         let has_args = f != e;
         // `matchConstAux (ignoreTransparency := true)`: consume before any early exit so a failed
@@ -2721,6 +2725,7 @@ impl ReduceCtx for MetaCtx<'_> {
         // an unexposed `Defn` appears as `Axiom` and records via `recordUnfoldAxiom`.
         match with_const_facts(chk, c, |f, env| f.vis(env)) {
             ConstVis::Absent => {
+                // (`env.find?`, under `ignoreTransparency`, does not throw.)
                 if has_args && !ignore {
                     return unknown_constant(chk, c);
                 }
@@ -2739,14 +2744,16 @@ impl ReduceCtx for MetaCtx<'_> {
             }
             ConstVis::Defn => {}
         }
-        let Some(info) = chk.find_or_load_const(c) else {
-            return Ok(Delta::Kernel);
+        // (The environment has it: one that cannot be read is an error, not a constant to leave alone.)
+        chk.ensure(c)?;
+        let Some(info) = chk.find_const(c) else {
+            return Ok(Delta::Stop);
         };
         if !matches!(
             &*info,
             slean_term::decl::ConstantInfo::Defn(_) | slean_term::decl::ConstantInfo::Thm(_)
         ) {
-            return Ok(Delta::Kernel);
+            return Ok(Delta::Stop);
         }
         if !ignore && !chk.ctx.unfold_ok(&chk.st, &info) {
             // `unfoldProjInstWhenInstances?`: a class projection at `instances` (or
@@ -2758,10 +2765,10 @@ impl ReduceCtx for MetaCtx<'_> {
                     None => Delta::Stop,
                 });
             }
-            return Ok(Delta::Kernel);
+            return Ok(Delta::Stop);
         }
         if chk.st.levels(ls).len() != info.cval().level_params.len() {
-            return Ok(Delta::Kernel);
+            return Ok(Delta::Stop);
         }
         let facts = const_facts(chk, c);
         // The `smartUnfolding` option is read for a constant with a `_sunfold` body and for a
@@ -2776,10 +2783,10 @@ impl ReduceCtx for MetaCtx<'_> {
             {
                 return Ok(Delta::Stop);
             }
-            return unfold_default(chk, e, &facts, has_args);
+            return unfold_default(chk, e, c, &facts, has_args);
         };
         if !chk.ctx.opts.read().smart_unfolding {
-            return unfold_default(chk, e, &facts, has_args);
+            return unfold_default(chk, e, c, &facts, has_args);
         }
         if !has_args {
             return Ok(Delta::Stop);
@@ -3500,35 +3507,30 @@ fn record_unfold_axiom(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, c: Name
     }
 }
 
-/// `unfoldDefault` on the checker: the value applied to the arguments and beta-reduced
-/// (`deltaBetaDefinition`), and at `reducible` with `backward.whnf.reducibleClassField` a class
-/// field unfolded goes on through its instance's projection, reduced at `instances`
-/// (`reduceProj?`), when it reduces.
+/// `unfoldDefault` on the checker, of `e` headed by `c`: the value applied to the arguments and beta-reduced
+/// (`deltaBetaDefinition`; a constant alone, its value as it is), and at `reducible` with
+/// `backward.whnf.reducibleClassField` a class field unfolded goes on through its instance's
+/// projection, reduced at `instances` (`reduceProj?`), when it reduces.
 fn unfold_default(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
+    c: NameId,
     facts: &ConstFacts,
     has_args: bool,
 ) -> slean_kernel::R<slean_meta_arena::ctx::Delta> {
     use crate::meta::basic::TransparencyMode as T;
     use slean_meta_arena::ctx::Delta;
+    let Some(e1) = delta_beta(chk, e)? else {
+        return Ok(Delta::Stop);
+    };
+    chk.count(Counted::Unfold, c);
     if !has_args
         || chk.ctx.transparency != T::Reducible
         || !facts.projection(chk).is_some_and(|p| p.from_class)
         || !chk.ctx.opts.read().flags.reducible_class_field
     {
-        // `deltaBetaDefinition`: the value applied to the arguments is beta-reduced (`betaRev`)
-        // whatever the configuration's `beta` (`outParam (α → Sort u)` unfolds to `α → Sort u`,
-        // where the kernel's delta leaves `(fun α => α) (α → Sort u)` to a `whnfCore` that a
-        // `beta := false` stops).
-        if has_args && let Some(r) = unfold_head_beta(chk, e) {
-            return Ok(Delta::To(r));
-        }
-        return Ok(Delta::Kernel);
+        return Ok(Delta::To(e1));
     }
-    let Some(e1) = unfold_head_beta(chk, e) else {
-        return Ok(Delta::Kernel);
-    };
     let mut rargs = Vec::new();
     let f = chk.st.app_spine(e1, &mut rargs);
     let TExprView::Proj(_, i, x) = chk.st.expr_view(f) else {
@@ -3570,7 +3572,7 @@ fn unfold_proj_inst(
     if !MetaCtx::with_transparency(chk, T::Default, m, |chk| chk.ctx.unfold_ok(&chk.st, &info)) {
         return Ok(None);
     }
-    let Some(e1) = unfold_head_beta(chk, e) else {
+    let Some(e1) = delta_beta(chk, e)? else {
         return Ok(None);
     };
     let mut args = Vec::new();
@@ -3583,6 +3585,8 @@ fn unfold_proj_inst(
     let Some(r) = chk.project_core(x, i)? else {
         return Ok(None);
     };
+    // `recordUnfold declName`: only here, not where the instance stays as it is.
+    chk.count(Counted::Unfold, c);
     let r = chk.st.mk_apps(r, &args);
     Ok(Some(slean_meta_arena::assign::head_beta(chk, r)))
 }
@@ -3625,15 +3629,17 @@ fn beta(
     beta_with_mdata(chk, f, args, false)
 }
 
-/// `e` with its head unfolded, the value beta-reduced at the arguments (`deltaBetaDefinition`: `val.betaRev
-/// revArgs`, which goes through the value's metadata and not into a value that is an application itself).
-fn unfold_head_beta(
+/// `deltaBetaDefinition` of `e`'s head at `e`'s arguments: the definition's value at the head's
+/// universe levels, `betaRev` the arguments (through the value's metadata, not into a value that is
+/// an application itself), whatever the transparency and the configuration's `beta`. `None`: no
+/// definition with a value at the head.
+fn delta_beta(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
-) -> Option<ExprId> {
+) -> slean_kernel::R<Option<ExprId>> {
     let mut args = Vec::new();
-    let f = chk.unfold_head_value(e, &mut args)?;
-    Some(beta(chk, f, &args))
+    let value = chk.unfold_head_value(e, &mut args)?;
+    Ok(value.map(|v| beta(chk, v, &args)))
 }
 
 /// `annotation? kind e`: `e`'s body when `e` is metadata holding exactly `kind := true`.

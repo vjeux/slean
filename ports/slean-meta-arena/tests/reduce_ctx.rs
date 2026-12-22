@@ -557,9 +557,9 @@ fn beta_and_iota_follow_the_context() {
     });
 }
 
-/// spec 027 FR22: `unfold_head_definition` unfolds the definition at an application's head
-/// whatever the context's transparency (Meta's auxiliary recursors and matchers), its
-/// arguments applied (or given apart, `unfold_head_value`), and leaves anything else.
+/// spec 027 FR22: `unfold_head_value` gives the value of the definition at an application's head
+/// and the arguments apart, whatever the context's transparency (Meta's auxiliary recursors and
+/// matchers), and nothing for another head.
 #[test]
 fn a_head_definition_unfolds_whatever_the_transparency() {
     with_env(|store, env| {
@@ -572,13 +572,10 @@ fn a_head_definition_unfolds_whatever_the_transparency() {
         let xn = m.st.mk_name_from_dotted("x");
         let b = m.st.mk_bvar(0);
         let id = m.st.mk_lam(xn, ty, b, BinderInfo::Default);
-        let unfolded = m.st.mk_app(id, t);
-        assert_eq!(m.unfold_head_definition(ft), Some(unfolded));
-        assert_eq!(m.unfold_head_definition(t), None);
-        // the value and the arguments apart, for a caller that beta-reduces them
         let mut args = Vec::new();
-        assert_eq!(m.unfold_head_value(ft, &mut args), Some(id));
+        assert_eq!(m.unfold_head_value(ft, &mut args).unwrap(), Some(id));
         assert_eq!(args, [t]);
+        assert_eq!(m.unfold_head_value(t, &mut Vec::new()).unwrap(), None);
         assert_eq!(m.instantiate_body(b, t), t);
     });
 }

@@ -3162,9 +3162,8 @@ fn reduce_proj_fn<C: SimpHost>(
         if !is_constructor_app(chk, args[pi.num_params as usize])? {
             return Ok(None);
         }
-        // `unfoldDefinitionAny? e`; with `backward.whnf.reducibleClassField` the unfolding already
-        // reduced the projection.
-        let e2 = C::with_ignore_transparency(chk, |chk| crate::defeq::unfold_definition(chk, e))?;
+        // With `backward.whnf.reducibleClassField` the unfolding already reduced the projection.
+        let e2 = unfold_definition_any(chk, e, c)?;
         if C::reducible_class_field(chk) {
             Ok(e2)
         } else {
@@ -3312,9 +3311,9 @@ fn unfold<C: SimpHost>(chk: &mut Checker<'_, C>, cfg: &SimpConfig, e: ExprId) ->
             return Ok(None);
         }
         let r = if C::simp_has_smart_unfolding_decl(chk, fname) {
-            unfold_definition_any(chk, e, fname, args.len())?
+            unfold_definition_any(chk, e, fname)?
         } else if is_match_def(chk, fname) {
-            let Some(v) = unfold_definition_any(chk, e, fname, args.len())? else {
+            let Some(v) = unfold_definition_any(chk, e, fname)? else {
                 return Ok(None);
             };
             handed(
@@ -3355,7 +3354,7 @@ fn unfold<C: SimpHost>(chk: &mut Checker<'_, C>, cfg: &SimpConfig, e: ExprId) ->
             return Ok(None);
         }
     }
-    let r = unfold_definition_any(chk, e, fname, args.len())?;
+    let r = unfold_definition_any(chk, e, fname)?;
     if r.is_some() {
         // `recordSimpTheorem (.decl fName)`
         C::simp_record_decl(chk, fname);
@@ -3381,37 +3380,18 @@ fn is_match_def<C: SimpHost>(chk: &mut Checker<'_, C>, fname: NameId) -> bool {
     matches!(chk.st.expr_view(chk.st.app_head(v)), ExprView::Const(c, _) if C::is_matcher(chk, c))
 }
 
-/// `unfoldDefinitionAny? e` (Simp/Main.lean) of `e`, the constant `fname` applied to `nargs`
-/// arguments: an irreducible definition is never unfolded, which Mathlib's `irreducible_def`
+/// `unfoldDefinitionAny? e` (Simp/Main.lean) of `e`, headed by the constant `fname`: whatever the
+/// transparency, but an irreducible definition is never unfolded, which Mathlib's `irreducible_def`
 /// relies on (its `foo_def` equation rewrites instead).
 fn unfold_definition_any<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     fname: NameId,
-    nargs: usize,
 ) -> R<Option<ExprId>> {
     if C::simp_is_irreducible(chk, fname) {
         return Ok(None);
     }
-    let r = if nargs == 0 {
-        // `unfoldDefinitionAny?` of a constant alone: none with a smart unfolding body, else its
-        // value at its universe levels (`deltaDefinition`).
-        if C::simp_smart_unfolding(chk, fname) {
-            None
-        } else if matches!(
-            chk.find_or_load_const(fname).as_deref(),
-            Some(slean_term::decl::ConstantInfo::Thm(_))
-        ) {
-            return decline("simp: unfolding a theorem");
-        } else {
-            chk.unfold_head_definition(e)
-        }
-    } else {
-        // `unfoldDefinitionAny? e`: the head unfolded whatever the transparency, smart
-        // unfolding's matcher reduced at the call's own (`withReducible` in `Simp.main`).
-        C::with_ignore_transparency(chk, |chk| crate::defeq::unfold_definition(chk, e))?
-    };
-    Ok(r)
+    C::with_ignore_transparency(chk, |chk| crate::defeq::unfold_definition(chk, e))
 }
 
 /// `Simp.mkCongr r₁ r₂` (Types.lean): `mkApp`, its proof `Meta.mkCongrFun`/`mkCongrArg`/
