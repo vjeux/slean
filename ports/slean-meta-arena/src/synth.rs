@@ -241,6 +241,10 @@ pub enum SynthTraceEvent {
 
 /// What type class resolution needs from whoever decoded the question, beyond [`ArenaCtx`].
 pub trait SynthHost: ArenaCtx {
+    /// `synthInstanceCore?` starts: `Environment.markRecordingStart`, from which Lean logs the
+    /// changes to declarations an answer may rest on (a definition made reducible, say).
+    fn query_starts(chk: &mut Checker<'_, Self>);
+
     /// `SynthInstance.checkSystem`: an interrupt, or the query's heartbeat budget
     /// (`synthInstance.maxHeartbeats`), its native steps counted deterministically.
     fn check_system(chk: &mut Checker<'_, Self>) -> R<()>;
@@ -2170,6 +2174,7 @@ fn synth_instance_inner<C: SynthHost>(
     ty: ExprId,
     tracing: bool,
 ) -> R<Option<ExprId>> {
+    C::query_starts(chk);
     let (ty, key, kind) = preprocess(chk, ty)?;
     // `getRecordedOption synthInstance.maxSize`, by the enclosing search.
     chk.ctx.note_recorded_read(crate::RecordedRead::MaxSize);

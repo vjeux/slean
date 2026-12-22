@@ -154,6 +154,8 @@ pub(crate) struct LeanTiers {
     )>,
     /// The options the entries the question used recorded, beyond the engine's reads.
     extra_reads: Vec<Name>,
+    /// Whether the question made a query ([`SynthHost::query_starts`]).
+    asked: bool,
 }
 
 /// The instance index's tree, its root decoded once per question, its nodes on request.
@@ -488,6 +490,12 @@ fn state<'c>(chk: &'c mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> &'c mut
 }
 
 impl SynthHost for MetaCtx<'_> {
+    fn query_starts(chk: &mut slean_meta_arena::Checker<'_, Self>) {
+        if let Some(l) = &mut state(chk).lean {
+            l.asked = true;
+        }
+    }
+
     fn check_system(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
         // `SynthInstance.checkSystem` (spec 023 FR39): charges heartbeats natively and records
         // timeout / interruption in `s.stop` so `native_main` reports Lean's exact runtime error.
@@ -1521,6 +1529,7 @@ impl LazyLeanTiers {
             missed: Missed(Vec::new()),
             pending: Vec::new(),
             extra_reads: Vec::new(),
+            asked: false,
         })
     }
 }
@@ -1574,11 +1583,18 @@ impl LeanTiers {
             missed: Missed(Vec::new()),
             pending: Vec::new(),
             extra_reads: Vec::new(),
+            asked: false,
         })
     }
 
     pub(crate) fn is_empty_output(&self) -> bool {
-        self.pending.is_empty() && self.extra_reads.is_empty()
+        self.pending.is_empty() && self.extra_reads.is_empty() && !self.marks()
+    }
+
+    /// Whether a query of the question's marks the environment (`markRecordingStart`): one was made,
+    /// and a constant was added since the last that did.
+    fn marks(&self) -> bool {
+        self.asked && self.env.const_gen() > self.env.recording_const_gen()
     }
 
     /// Keeps `self` for [`LeanTiers::flush_kept`], from where the question ends without a Meta
@@ -1595,9 +1611,15 @@ impl LeanTiers {
         }
     }
 
-    /// Applies to Meta's cache, in `m`, what the native searches left for it: their entries, and
-    /// the options the entries they used read.
+    /// Applies to Meta's state, in `m`, what the native searches left for it: the mark that they
+    /// started, their entries, and the options the entries they used read.
     pub(crate) fn flush(self, m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
+        if self.marks() {
+            m.inner_mut().state().update(|s| {
+                let env = crate::env::environment::mark_recording_start(s.env().clone());
+                s.with_env(env)
+            });
+        }
         for n in &self.extra_reads {
             crate::meta::synth_instance::get_recorded_option_raw(m.inner_mut(), n)?;
         }
