@@ -1,0 +1,21 @@
+false: refused
+false, after a ∀: refused
+false, after a ∀ in a ∀: refused
+false, after a function: refused
+false, after a `let` in a function: refused
+an inductive type with the ∀ for a field: refused
+an inductive type with the statement for a field: accepted
+Kernel.check of the ∀: refused
+Kernel.check of the function: forall (x : Nat), castT (Nat -> Nat) idFn (constFn x) (h x)
+Kernel.isDefEq of the two: false
+two variables of a type put in: accepted
+the second for both: refused
+the first for both: refused
+a type made before: accepted
+its variable for the argument: refused
+the argument for its variable: refused
+a `let` after a `let`: accepted
+a `∀` after a `∀`: accepted
+a function after a function: accepted
+an eta expansion after an eta expansion: accepted
+a `let` after the type of a type: accepted
