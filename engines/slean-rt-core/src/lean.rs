@@ -39,7 +39,7 @@ pub const LeanExternal: u8 = 254;
 pub const LeanReserved: u8 = 255;
 
 pub const LEAN_MAX_CTOR_NUM_OBJS: u32 = 255;
-pub const LEAN_MAX_CTOR_SCALARS_SIZE: u32 = 1023;
+pub const LEAN_MAX_CTOR_SCALARS_SIZE: u32 = 1024;
 pub const LEAN_LINEAR_MARK_MASK: u8 = 0x80;
 
 pub const LEAN_RC_STICKY: i32 = i32::MIN + 0x1000_0000;

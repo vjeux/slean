@@ -1,5 +1,6 @@
 /-! What stock Lean's string functions give, for slean-rt's tests/string_as_stock.rs: at every position, inside
-characters, past the end and at one too big for a word, and on every slice between characters. -/
+characters, past the end and at one too big for a word, and on every slice between characters. (Not `extract` at one
+too big: this version of Lean gives the string itself back then, and frees it while it is in use.) -/
 
 def strings : List String := ["", "a", "hello", "héllo", "λx, x", "a😀b", "日本語", "\x7f\u0080\u07ff\u0800\uffff𐀀"]
 def chars : List Char := ['z', 'é', '😀']
@@ -21,7 +22,7 @@ def main : IO Unit := do
     for (pi, i) in at_ do
       let c := match i.get? s with | some c => s!"Some({c.toNat})" | none => "None"
       IO.println s!"{dbg s} @{pi}: get {(i.get s).toNat} get? {c} next {(i.next s).byteIdx} prev {(i.prev s).byteIdx} valid {i.isValid s}"
-      for (pj, j) in at_ do
+      for (pj, j) in at_ do if i.byteIdx < 2 ^ 63 ∧ j.byteIdx < 2 ^ 63 then
         IO.println s!"{dbg s} extract {pi}..{pj}: {shown (i.extract s j)}"
       for c in chars do
         IO.println s!"{dbg s} set @{pi} '{c}': {shown (i.set s c)}"

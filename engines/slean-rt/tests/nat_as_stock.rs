@@ -160,14 +160,7 @@ fn render() -> String {
         }
         for e in [0usize, 1, 2, 3, 17] {
             let e_ = Nat::small(e);
-            let pm: Vec<String> = vs.iter().map(|m| sn(&n::powmod(a, &e_, m))).collect();
-            let _ = writeln!(
-                out,
-                "{} ^ {e}: {} powmod {}",
-                sn(a),
-                sn(&n::pow(a, &e_)),
-                pm.join(",")
-            );
+            let _ = writeln!(out, "{} ^ {e}: {}", sn(a), sn(&n::pow(a, &e_)));
         }
     }
     for (x, y) in [

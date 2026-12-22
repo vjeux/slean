@@ -1677,6 +1677,13 @@ impl Owned {
         }
     }
 
+    /// [`lean_copy_byte_array`]: a copy with the original's capacity.
+    pub(crate) fn copy_sarray_whole(self) -> Owned {
+        // SAFETY: a live scalar array, as `lean_copy_byte_array`'s Lean signature declares it.
+        let cap = unsafe { lean_sarray_capacity(self.borrow().obj()) };
+        self.copy_sarray(cap)
+    }
+
     /// [`lean_copy_sarray_nonlinear`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn copy_sarray_nonlinear(self, cap: usize) -> Owned {
@@ -1980,6 +1987,19 @@ pub fn lean_copy_sarray_nonlinear(a: Owned, cap: usize) -> Owned {
     a.copy_sarray_nonlinear(cap)
 }
 
+/// Lean v4.33's and v4.34's name for a byte array's copy: C that stock Lean's `lean.h` of those versions
+/// compiled calls it (slean's own `lean.h` calls [`lean_copy_sarray`]).
+#[abi(frame)]
+pub fn lean_copy_byte_array(a: Owned) -> Owned {
+    a.copy_sarray_whole()
+}
+
+/// [`lean_copy_byte_array`] of an array of floats.
+#[abi(frame)]
+pub fn lean_copy_float_array(a: Owned) -> Owned {
+    a.copy_sarray_whole()
+}
+
 #[abi(frame)]
 pub fn lean_sarray_ensure_capacity(a: Owned, min_cap: usize, exact: bool) -> Owned {
     a.sarray_ensure_capacity(min_cap, exact)
@@ -2081,6 +2101,15 @@ pub fn lean_st_ref_put(r: Borrowed<'_>, a: Owned) -> Owned {
     // SAFETY: a live reference cell (the function's Lean signature).
     unsafe { crate::cell_reads::written(r.obj(), false) };
     u
+}
+
+// spec 036 FR4: v4.33's and v4.34's `ST.Prim.Ref.set` is this extern (v4.35 defines `Ref.set` in
+// terms of `Ref.swap` and introduces `lean_st_ref_put` for `modifyUnsafe`'s put-back; v4.34's
+// `modifyUnsafe` calls `take` followed by `set`, so `lean_st_ref_set` must write into a taken
+// (null) cell just like `lean_st_ref_put`).
+#[abi(frame)]
+pub fn lean_st_ref_set(r: Borrowed<'_>, a: Owned) -> Owned {
+    r.st_ref_put(a)
 }
 
 #[abi(frame)]

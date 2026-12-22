@@ -330,11 +330,11 @@ fn crt_to_uv_err(err: c_int) -> c_int {
 }
 
 /// The `IO.Error` of the libuv error `code` (a negated `errno`) about the file `fname`, if any,
-/// with the `errno` `posix` (io.cpp's `decode_uv_error`).
-fn decode(code: c_int, posix: c_int, fname: Option<Borrowed<'_>>) -> Owned {
+/// with the number `number` and the words `details`.
+fn decode(code: c_int, number: c_int, details: &[u8], fname: Option<Borrowed<'_>>) -> Owned {
     use libc::*;
-    let details = OwnedString::new(uv_strerror(code).as_bytes());
-    let e = posix as u32;
+    let details = OwnedString::new(details);
+    let e = number as u32;
     // the file name, a `String` as the Lean signature declares it (any other object: none)
     let fname = fname.and_then(Borrowed::to_owned_string);
     let or_empty = |f: Option<OwnedString>| f.unwrap_or_else(|| OwnedString::new(b""));
@@ -382,14 +382,24 @@ fn decode(code: c_int, posix: c_int, fname: Option<Borrowed<'_>>) -> Owned {
     }
 }
 
-/// The `IO.Error` of the OS error `errnum` (an `errno`) about the file `fname`, if any.
+/// The `IO.Error` of the OS error `errnum` (an `errno`) about the file `fname`, if any: in the C library's
+/// words (v4.34 has libuv's).
 pub(crate) fn decode_io_error(errnum: c_int, fname: Option<Borrowed<'_>>) -> Owned {
-    decode(crt_to_uv_err(errnum), errnum, fname)
+    let code = match errnum {
+        // (a wrong type here, a protocol's error from v4.34 on)
+        libc::EBADMSG => -libc::EISDIR,
+        _ => crt_to_uv_err(errnum),
+    };
+    // SAFETY: the C library's text for the number, which nothing changes while it is copied (glibc, macOS
+    // and Windows keep one for each thread).
+    let words = unsafe { core::ffi::CStr::from_ptr(libc::strerror(errnum)) };
+    decode(code, errnum, words.to_bytes(), fname)
 }
 
-/// The `IO.Error` of the libuv error `errnum` (a negated `errno`) about the file `fname`, if any.
+/// The `IO.Error` of the libuv error `errnum` (a negated `errno`) about the file `fname`, if any, with that
+/// number as it is, 2^32 more (v4.34 has the `errno`).
 pub(crate) fn decode_uv_error(errnum: c_int, fname: Option<Borrowed<'_>>) -> Owned {
-    decode(errnum, -errnum, fname)
+    decode(errnum, errnum, uv_strerror(errnum).as_bytes(), fname)
 }
 
 /// `lean_decode_io_error(errnum, fname)`: the `IO.Error` of an `errno` (the file name may be

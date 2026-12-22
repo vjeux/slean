@@ -25,7 +25,6 @@ const PROCESSING: u32 = 1 << 3;
 pub const UV_UDP_PARTIAL: u32 = 2;
 pub const UV_EISCONN: c_int = -libc::EISCONN;
 pub const UV_EDESTADDRREQ: c_int = -libc::EDESTADDRREQ;
-pub const UV_EMSGSIZE: c_int = -libc::EMSGSIZE;
 
 pub type AllocCb = unsafe fn(*mut Udp, usize) -> (*mut u8, usize);
 /// `(handle, nread, peer address or null, flags)`
