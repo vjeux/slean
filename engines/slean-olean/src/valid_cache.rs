@@ -256,8 +256,15 @@ fn same(a: &[u8; 32], b: &[u8; 32]) -> bool {
     a.iter().zip(b).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
 }
 
+/// The record's file name in the cache directory: its format's version, and the number of what this slean
+/// writes (spec 017 FR73: what an older slean's checks let pass is checked again).
+pub fn record_name() -> String {
+    let number = &slean_base::made::hex()[..8];
+    format!("olean-validated-v{VERSION}-{number}")
+}
+
 fn record_path() -> Option<PathBuf> {
-    Some(slean_base::cache_root()?.join(format!("olean-validated-v{VERSION}")))
+    Some(slean_base::cache_root()?.join(record_name()))
 }
 
 struct Record {

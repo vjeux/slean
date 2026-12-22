@@ -860,8 +860,15 @@ pub fn read_module_data_parts_of_mod(
     Ok(read_parts_summarized(&m_file, usize::MAX)?.0)
 }
 
-/// Lean's error for a module `m` whose `.olean` path `m_file` names no file.
+/// Lean's error for a module `m` whose `.olean` path `m_file` names no file; or for the pack that may hold it,
+/// when a slean with another number made that (spec 017 FR73).
 fn no_object_file(m_file: &FilePath, m: &Name) -> IoError {
+    let olean = m_file.to_string();
+    if let Some(e) = crate::env::native_slean::search_dir(m, olean.as_str())
+        .and_then(|dir| crate::env::pack_read::in_another_s(std::path::Path::new(dir)))
+    {
+        return e;
+    }
     user_error(&format!(
         "object file '{}' of module {} does not exist",
         m_file.to_string().as_str(),

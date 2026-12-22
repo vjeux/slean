@@ -555,7 +555,9 @@ fn shard<'r>(r: &'r mut Record, library: &[u8]) -> &'r mut Shard {
                 .iter()
                 .map(|b| format!("{b:02x}"))
                 .collect();
-            d.join(format!("{name}.v{VERSION}.log"))
+            // (spec 017 FR73: what a slean with another number read is read again)
+            let number = &slean_base::made::hex()[..8];
+            d.join(format!("{name}.v{VERSION}.{number}.log"))
         });
         let opened = file.as_ref().and_then(|f| Log::open(f));
         if let (None, Some(f)) = (&opened, &file) {

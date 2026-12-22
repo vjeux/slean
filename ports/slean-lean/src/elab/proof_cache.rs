@@ -1539,6 +1539,8 @@ fn hash_syntax(h: &mut blake3::Hasher, root: &Syntax) {
 fn key(ty: &Expr, stx: &Syntax, scope: &[u8]) -> Option<Key> {
     let mut h = blake3::Hasher::new();
     h.update(MAGIC);
+    // (spec 017 FR73: what a slean with another number elaborated is no answer)
+    h.update(slean_base::made::number());
     h.update(&structural_digest(ty)?);
     hash_syntax(&mut h, stx);
     h.update(&(scope.len() as u64).to_le_bytes());

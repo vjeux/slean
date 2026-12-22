@@ -42,6 +42,13 @@ fn toolchain_root() -> Option<PathBuf> {
     .clone()
 }
 
+/// Whether the modules this process builds are slean's (spec 017 FR73): its toolchain's `lean` is slean's,
+/// whether it writes packs or, under `SLEAN_PACK=0`, `.olean` files.
+pub fn slean_s_lean() -> bool {
+    static E: OnceLock<bool> = OnceLock::new();
+    *E.get_or_init(|| toolchain_root().is_some_and(|r| slean_files::writes_slean(&r)))
+}
+
 /// The toolchain's library directory (where its core store, a delta's base, is).
 fn toolchain_lib_dir() -> Option<PathBuf> {
     Some(toolchain_root()?.join("lib").join("lean"))

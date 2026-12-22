@@ -101,7 +101,7 @@ pub fn read_package_held(
 
 /// The search-path directory of module `m` whose `.olean` path is `olean`: the path without the
 /// module's own `A/B/C.olean`.
-fn search_dir<'a>(m: &Name, olean: &'a str) -> Option<&'a str> {
+pub(crate) fn search_dir<'a>(m: &Name, olean: &'a str) -> Option<&'a str> {
     let rel = dotted(m)?.len() + ".olean".len();
     olean.get(..olean.len().checked_sub(rel + 1)?)
 }
@@ -160,7 +160,7 @@ pub fn deps_file(_m: &Name, m_file: &FilePath) -> FilePath {
     let olean = m_file.to_string();
     let olean = Path::new(olean.as_str());
     let pack = match crate::env::pack_read::own_files(olean) {
-        Own::Pack(own) => Some(own),
+        Own::Pack(own) | Own::Other(own) => Some(own),
         Own::Apart => None,
         // spec 017 FR54: a module a package pack holds is named by the pack (`lib/lean/core.slean`).
         Own::Unsaid => crate::env::pack_read::holder_of(olean),

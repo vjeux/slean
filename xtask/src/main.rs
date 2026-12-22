@@ -90,6 +90,7 @@ mod post_merge;
 mod prepush;
 mod proof_check;
 mod push;
+mod rebuilds;
 mod record_report;
 mod relay;
 mod release;

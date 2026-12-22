@@ -52,12 +52,22 @@ pub struct Channel {
     pub revision: u32,
     /// The pack revision of its objects ([`PACK`]).
     pub pack: u32,
+    /// The number of the slean that made its objects, in hexadecimal (spec 017 FR73): no other reads them.
+    /// (None in the channels from before there was one.)
+    #[serde(default)]
+    pub made: String,
 }
 
 impl Channel {
-    /// The channel's release tag on the CDN repository (FR3, DEC-7, FR22): `v4.36.0-pk2.2`.
+    /// The channel's release tag on the CDN repository (FR3, DEC-7, FR22): `v4.36.0-pk2.2.` and the
+    /// first 8 digits of its number.
     pub fn tag(&self) -> String {
-        format!("v{}-pk{}.{}", self.lean_version, self.pack, self.revision)
+        let made = self
+            .made
+            .get(..8)
+            .map_or_else(String::new, |n| format!(".{n}"));
+        let (version, pack, revision) = (&self.lean_version, self.pack, self.revision);
+        format!("v{version}-pk{pack}.{revision}{made}")
     }
 
     /// The channel of the Lean `lean_version` built as `lean_githash` that this slean reads and
@@ -68,6 +78,7 @@ impl Channel {
             lean_githash: lean_githash.to_string(),
             revision: REVISION,
             pack: PACK,
+            made: slean_base::made::hex(),
         }
     }
 }
@@ -183,7 +194,7 @@ impl Index {
             ));
         }
         let c = &index.channel;
-        if c.pack != PACK {
+        if c.pack != PACK || c.made != slean_base::made::hex() {
             return Err(format!(
                 "index.json: channel {} (pack revision {}) is not one this slean reads",
                 c.tag(),
@@ -748,26 +759,31 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// spec 035 FR15, DEC-16, FR22: a channel's tag names its pack revision and the CDN's
-    /// revision; the channel `v4.36.0-pk2.1` was published with the fields of a channel of value
-    /// stores (`format` and `layout`, 0), which a reader ignores.
+    /// spec 035 FR15, DEC-16, FR22, spec 017 FR73: a channel's tag names its pack revision, the CDN's
+    /// revision and the number of the slean that made its objects.
     #[test]
-    fn channel_tags_name_the_cdn_revision() {
+    fn channel_tags_name_the_cdn_revision_and_the_number() {
         let ch = channel();
-        assert_eq!(ch.tag(), format!("v4.36.0-pk{PACK}.{REVISION}"));
+        let number = slean_base::made::hex();
+        assert_eq!(
+            ch.tag(),
+            format!("v4.36.0-pk{PACK}.{REVISION}.{}", &number[..8])
+        );
         let json = serde_json::to_string(&ch).unwrap();
         assert!(json.contains(&format!("\"revision\":{REVISION}")), "{json}");
         assert!(json.contains(&format!("\"pack\":{PACK}")), "{json}");
-        let published: Channel = serde_json::from_str(
-            r#"{"lean_version": "4.36.0", "lean_githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9", "format": 0, "layout": 0, "revision": 1, "pack": 2}"#,
-        )
-        .unwrap();
-        assert_eq!(published.tag(), "v4.36.0-pk2.1");
-        let later = Channel {
-            revision: REVISION + 1,
-            ..channel()
-        };
-        assert_ne!(later.tag(), ch.tag());
+        assert!(json.contains(&format!("\"made\":\"{number}\"")), "{json}");
+        let others = [
+            Channel {
+                revision: REVISION + 1,
+                ..channel()
+            },
+            Channel {
+                made: "0".repeat(32),
+                ..channel()
+            },
+        ];
+        assert!(others.iter().all(|o| o.tag() != ch.tag()));
     }
 
     /// An object with these bytes, published in `dir`, and its entry.
@@ -1245,19 +1261,19 @@ mod tests {
         .unwrap();
         let f = fetcher(&release, &cache);
         assert_eq!(f.fetch_index().unwrap(), index);
-        let other = Index {
-            channel: Channel {
-                pack: PACK + 1,
-                ..channel()
-            },
-            ..index
-        };
-        std::fs::write(
-            release.join("index.json"),
-            serde_json::to_string(&other).unwrap(),
-        )
-        .unwrap();
-        assert!(f.fetch_index().is_err(), "another pack revision's channel");
+        let (pack, made) = (PACK + 1, "0".repeat(32));
+        for channel in [Channel { pack, ..channel() }, Channel { made, ..channel() }] {
+            let other = Index {
+                channel,
+                ..index.clone()
+            };
+            let json = serde_json::to_string(&other).unwrap();
+            std::fs::write(release.join("index.json"), json).unwrap();
+            assert!(
+                f.fetch_index().is_err(),
+                "a channel of another pack revision, or another slean's"
+            );
+        }
         let _ = std::fs::remove_dir_all(d);
     }
 

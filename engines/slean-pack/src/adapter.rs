@@ -1641,7 +1641,7 @@ fn part_held_at(
             let pack = open_mapped(&own).filter(|p| p.profile == Profile::Module as u8)?;
             return Some((own, std::sync::Arc::new(pack), 0, level));
         }
-        crate::held::Own::Apart => return None,
+        crate::held::Own::Apart | crate::held::Own::Other(_) => return None,
         crate::held::Own::Unsaid => {}
     }
     let stem = std::path::Path::new(stem);

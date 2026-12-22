@@ -16,6 +16,7 @@ use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::init::system::file_path::FilePathApi;
+use slean_base::made::By;
 use slean_base::sync::{Arc, Mutex};
 
 fn field(o: &Obj, i: usize) -> &Obj {
@@ -3098,6 +3099,7 @@ fn build_lean_in(
         &trace_file,
         &body,
         crate::build::job_m::BUILD,
+        crate::build::native_slean::slean_s_lean(),
     )
 }
 
@@ -3263,7 +3265,8 @@ fn restore_art(
 
 enum FetchState {
     Complete(Obj),
-    Incomplete(Obj, Option<Obj>),
+    /// With the saved trace and who wrote the module, and an archive.
+    Incomplete((Obj, By), Option<Obj>),
 }
 
 fn descrs_json(arts: &Obj) -> lean_types::lean::data::json::basic::Json {
@@ -3569,7 +3572,7 @@ fn fetch_from_cache(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     presetup: &Obj,
-    saved: Obj,
+    (saved, made): (Obj, By),
     restore_all: bool,
 ) -> Result<FetchState, crate::util::elog::Failed> {
     use crate::config::module as md;
@@ -3581,14 +3584,20 @@ fn fetch_from_cache(
         return Ok(st);
     }
     let inst = resolver(resolve_module_outputs);
+    let mut ours = made == By::Us;
     let got = match crate::build::common::get_artifacts_using_trace_in(
         jm, &inst, input_hash, &saved, &p,
     )? {
         Some(a) => Some(a),
-        None => crate::build::common::get_artifacts_using_cache_in(jm, &inst, input_hash, &p)?,
+        None => {
+            // (spec 031 FR128: an entry of this build's own, else one of stock Lake's)
+            let scope = crate::config::package::cache_scope(p.clone());
+            ours = crate::config::cache::last_entry(&jm.lake_cache(), &scope, input_hash).1;
+            crate::build::common::get_artifacts_using_cache_in(jm, &inst, input_hash, &p)?
+        }
     };
     let Some(outs) = got else {
-        return Ok(FetchState::Incomplete(saved, None));
+        return Ok(FetchState::Incomplete((saved, made), None));
     };
     let oc = outs.ctor().expect("a ModuleOutputs");
     let pc = presetup.ctor().expect("a ModulePreSetup");
@@ -3601,8 +3610,7 @@ fn fetch_from_cache(
         let ltar_path =
             lean_types::init::system::file_path::FilePath::cast_ref(field(&ltar, 1)).clone();
         unpack_ltar_in(jm, m, &ltar_path, input_hash)?;
-        let r = crate::build::common::read_trace_file(md::trace_file(m.clone()), jm.log.take());
-        let saved2 = crate::build::common::adopt_log(jm, r)?;
+        let (saved2, made) = module_trace(jm, m)?;
         let inst2 = resolver(resolve_module_output_artifacts);
         match crate::build::common::get_artifacts_using_trace_in(
             jm, &inst2, input_hash, &saved2, &p,
@@ -3627,7 +3635,7 @@ fn fetch_from_cache(
                 } else {
                     ltar
                 };
-                Ok(FetchState::Incomplete(saved2, Some(ltar)))
+                Ok(FetchState::Incomplete((saved2, made), Some(ltar)))
             }
         }
     } else {
@@ -3635,10 +3643,11 @@ fn fetch_from_cache(
         if !crate::build::common::replay_cached_in(jm, input_hash, &saved) {
             jm.log
                 .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
-            jm.log.io(crate::build::common::write_fetch_trace(
+            jm.log.io(crate::build::common::write_fetch_trace_by(
                 md::trace_file(m.clone()),
                 input_hash,
                 descrs_json(&arts),
+                ours && crate::build::native_slean::slean_s_lean(),
             ))?;
         }
         let arts = if restore_all {
@@ -3771,6 +3780,16 @@ fn with_ltar(arts: Obj, ltar: Option<&Obj>) -> Obj {
     arts
 }
 
+/// Module `m`'s saved trace, and who wrote the module (spec 017 FR73).
+fn module_trace(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    m: &Obj,
+) -> Result<(Obj, By), crate::util::elog::Failed> {
+    let file = crate::config::module::trace_file(m.clone());
+    let (r, made) = crate::build::common::read_trace(file, jm.log.take());
+    Ok((crate::build::common::adopt_log(jm, r)?, made))
+}
+
 /// `recBuildElabArts.fetchCore presetup` — fast phase (trace replay, cache lookup, `ltar` unpack).
 /// Returns [`ElabPlan::Compile`] whenever `build_lean_in` is required so the caller can hand off to
 /// `lake_workers::enqueue_lean_job` and free its `TaskManager` worker immediately (spec 044 DEC-8).
@@ -3786,8 +3805,7 @@ fn elab_fetch_prepare(
     let postpone = presetup_postpone_compile_m(presetup.clone()) != 0;
     let (ce, gm) = module_instances(m, is_module, postpone);
     let old = lean_types::init::system::io::SystemTime::cast_ref(pc.field(2)).clone();
-    let r = crate::build::common::read_trace_file(md::trace_file(m.clone()), jm.log.take());
-    let saved = crate::build::common::adopt_log(jm, r)?;
+    let (saved, made) = module_trace(jm, m)?;
     let p = field(field(m, 0), 0).clone();
     let dep_hash = crate::build::trace::fields(&dep_trace).3;
     let check_up_to_date = |jm: &mut crate::build::job_m::JobM<'_>,
@@ -3796,19 +3814,26 @@ fn elab_fetch_prepare(
         if !crate::build::module_misc::check_artifacts_exist(m.clone(), is_module, postpone) {
             if status == 2 {
                 unpack_ltar_in(jm, m, &md::module_ltar_file(m.clone()), dep_hash)?;
-            } else {
-                return Ok(false);
+                // (an archive of another slean's: spec 017 FR73)
+                return Ok(module_trace(jm, m)?.1 != By::Another);
             }
+            return Ok(false);
         }
         Ok(true)
     };
+    // spec 017 FR73: what a slean with another number wrote is out of date, with `--old` too, which asks
+    // for no trace.
+    let replay = |jm: &mut crate::build::job_m::JobM<'_>, (saved, made): &(Obj, By)| match made {
+        By::Another => 0,
+        _ => crate::build::common::replay_if_in(jm, &ce, &gm, m, &dep_trace, saved, &old),
+    };
+    let saved = (saved, made);
     if crate::build::common::artifact_cache_writable(jm, &p) {
         let restore = crate::build::common::restore_all_artifacts(jm, &p);
         match fetch_from_cache(jm, m, presetup, saved, restore)? {
             FetchState::Complete(arts) => Ok(ElabPlan::Ready(arts)),
             FetchState::Incomplete(saved, ltar) => {
-                let status =
-                    crate::build::common::replay_if_in(jm, &ce, &gm, m, &dep_trace, &saved, &old);
+                let status = replay(jm, &saved);
                 let ltar_s = ltar.as_ref().map(|o| lean_obj::Shared::new(o.clone()));
                 if crate::build::common::is_up_to_date(status) && check_up_to_date(jm, status)? {
                     if crate::build::common::is_cacheable(status) {
@@ -3832,7 +3857,7 @@ fn elab_fetch_prepare(
             }
         }
     } else {
-        let status = crate::build::common::replay_if_in(jm, &ce, &gm, m, &dep_trace, &saved, &old);
+        let status = replay(jm, &saved);
         if crate::build::common::is_up_to_date(status) {
             if check_up_to_date(jm, status)? {
                 Ok(ElabPlan::Ready(compute_artifacts_in(
@@ -3845,10 +3870,7 @@ fn elab_fetch_prepare(
             match fetch_from_cache(jm, m, presetup, saved, true)? {
                 FetchState::Complete(arts) => Ok(ElabPlan::Ready(arts)),
                 FetchState::Incomplete(saved, ltar) => {
-                    let s = crate::build::common::replay_if_in(
-                        jm, &ce, &gm, m, &dep_trace, &saved, &old,
-                    );
-                    if crate::build::common::is_up_to_date(s) {
+                    if crate::build::common::is_up_to_date(replay(jm, &saved)) {
                         let arts = compute_artifacts_in(jm, m, is_module, postpone)?;
                         Ok(ElabPlan::Ready(with_ltar(arts, ltar.as_ref())))
                     } else {
@@ -4443,6 +4465,7 @@ pub fn module_rec_build_ir_arts(
                 &build,
                 crate::build::job_m::BUILD,
                 &old,
+                crate::build::native_slean::slean_s_lean(),
             )?;
             let (f, st, sto) = jm.fetch_ctx();
             let pkg_q = jm.pkg_q();
