@@ -2300,9 +2300,18 @@ impl Interp {
         }
     }
 
-    /// Stack overflow protection (`check_system("interpreter")`): a `throwable`, which no
-    /// `catch` takes.
-    fn check_system(&self) -> IResult<()> {
+    /// The check of `lean -M`'s limit on the process's memory, for code stock Lean interprets: it runs
+    /// the native code of its own library, where nothing asks.
+    fn memory_check(code: &Code) -> Option<fn()> {
+        slean_base::mem::interpreter_check().filter(|_| code.scope != Scope::Library)
+    }
+
+    /// `check_system("interpreter")` as `code` starts or loops: stack overflow protection (a
+    /// `throwable`, which no `catch` takes), and the limit of `lean -M`.
+    fn check_system(&self, code: &Code) -> IResult<()> {
+        if let Some(check) = Self::memory_check(code) {
+            check();
+        }
         if approx_sp() < stack_threshold() {
             let mut msg = format!(
                 "deep recursion was detected at 'interpreter' (potential solution: increase elaboration stack size using the `lean --tstack` flag). This flag can be set in the `weakLeanArgs` field of the Lake configuration. Further details are available in the Lean reference manual at {MANUAL_ROOT}find/?domain=Verso.Genre.Manual.section&name=lake-config-toml\n"
@@ -2526,7 +2535,7 @@ impl Interp {
                 code.name.display_cpp()
             )));
         };
-        self.check_system()?;
+        self.check_system(code)?;
         let mut b: &Block = &body.entry;
         loop {
             for op in b.ops.iter() {
@@ -2579,7 +2588,7 @@ impl Interp {
                         }
                     }
                     b = &body.entry;
-                    self.check_system()?;
+                    self.check_system(code)?;
                 }
                 Term::Throw(msg) => return Err(fail(msg.to_string())),
             }
@@ -2976,7 +2985,9 @@ impl Interp {
     /// code it calls once it ran [`jit_threshold`] times (spec 015 FR12). A
     /// constant (no parameters) runs once per interpreter and is never compiled.
     fn note_run(&self, code: &Code) {
-        if !code.params.is_empty()
+        // Native code would run on past the limit of `lean -M`.
+        if Self::memory_check(code).is_none()
+            && !code.params.is_empty()
             && code.jit.get().is_none()
             && code
                 .calls
