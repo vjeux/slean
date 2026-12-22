@@ -310,7 +310,7 @@ mod tests {
         let raw = sample();
         let file = d.join("core.slean");
         std::fs::write(&file, compact_of(&raw)).unwrap();
-        let got: Vec<PathBuf> = std::thread::scope(|s| {
+        let got: Vec<PathBuf> = slean_base::sync::scope(|s| {
             let hs: Vec<_> = (0..8)
                 .map(|_| s.spawn(|| raw_path_in(&file, None).unwrap()))
                 .collect();

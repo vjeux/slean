@@ -286,7 +286,7 @@ mod tests {
     fn skipped_tests_are_listed_whole() {
         let dir = scratch("list");
         let file = dir.join("target/skipped-tests.txt");
-        std::thread::scope(|s| {
+        slean_base::sync::scope(|s| {
             for i in 0..16 {
                 let file = &file;
                 s.spawn(move || record(file, &format!("SKIPPED test_{i}: no x\n")).unwrap());

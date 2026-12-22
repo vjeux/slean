@@ -13,17 +13,51 @@ unsafe extern "C" {
 
 #[cfg(unix)]
 thread_local! {
-    /// The lowest address of this thread's stack ([`note_stack`]), 0 when not noted.
-    static STACK_LOW: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+    /// The lowest address of this thread's stack, and one near its first frame ([`note_stack`]); 0
+    /// when not noted.
+    static STACK: core::cell::Cell<(usize, usize)> = const { core::cell::Cell::new((0, 0)) };
 }
 
 /// Notes where the calling thread's stack ends, which the handler then reads instead of asking the
-/// C library, whose answer allocates: a stack can overflow in the allocator.
+/// C library, whose answer allocates: a stack can overflow in the allocator. Called as the thread
+/// starts.
 #[cfg(unix)]
 pub(crate) fn note_stack() {
+    let here = 0u8;
     // SAFETY: the calling thread's own stack.
     let low = unsafe { stack_low() }.unwrap_or(core::ptr::null_mut());
-    STACK_LOW.with(|s| s.set(low as usize));
+    STACK.with(|s| s.set((low as usize, (&raw const here).addr().max(s.get().1))));
+}
+
+/// How much of a stopped thread's stack stays beside what others may read: frames whose size is not
+/// known to the byte.
+#[cfg(target_os = "linux")]
+const KEPT: usize = 64 * 1024;
+
+/// spec 044 FR10: gives back the memory of the calling thread's stack, a runaway recursion's 1 GiB:
+/// the thread never runs again. What other threads may read stays: the frames from its innermost
+/// scope up ([`slean_base::sync::scope`]), and the thread's own data above its first frame. Usable
+/// in a signal handler.
+#[cfg(target_os = "linux")]
+pub(crate) fn give_back_stack() {
+    let (low, first) = STACK.try_with(core::cell::Cell::get).unwrap_or((0, 0));
+    if low == 0 {
+        return;
+    }
+    let here = 0u8;
+    let here = (&raw const here).addr();
+    // (a stack overflow's handler runs on a stack of its own)
+    let used = (low..first).contains(&here).then_some(here);
+    let kept_from = [Some(first), used, slean_base::sync::lent_above()];
+    let kept_from = kept_from.into_iter().flatten().min().unwrap_or(first);
+    // SAFETY: `sysconf` has no preconditions.
+    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
+    let end = kept_from.saturating_sub(KEPT) / page * page;
+    if end > low {
+        // SAFETY: whole pages of the calling thread's own stack, below every frame that is used
+        // again or read by another thread.
+        unsafe { libc::madvise(low as *mut c_void, end - low, libc::MADV_DONTNEED) };
+    }
 }
 
 /// The lowest address of the calling thread's stack.
@@ -60,8 +94,8 @@ unsafe fn stack_low() -> Option<*mut c_void> {
 
 #[cfg(unix)]
 fn is_within_stack_guard(addr: *mut c_void) -> bool {
-    let low = match STACK_LOW.try_with(core::cell::Cell::get) {
-        Ok(low) if low != 0 => low,
+    let low = match STACK.try_with(core::cell::Cell::get) {
+        Ok((low, _)) if low != 0 => low,
         // SAFETY: the calling thread's own stack.
         _ => match unsafe { stack_low() } {
             Some(low) => low as usize,

@@ -544,7 +544,7 @@ impl Recorder {
                 && (in_lake_cache(p)
                     || (self.in_root_build(p) && (written.contains(p) || written_dirs.contains(p))))
         };
-        let sorted: Vec<Result<Vec<(Vec<u8>, Seen)>, String>> = std::thread::scope(|s| {
+        let sorted: Vec<Result<Vec<(Vec<u8>, Seen)>, String>> = slean_base::sync::scope(|s| {
             let handles: Vec<_> = self
                 .files
                 .iter()

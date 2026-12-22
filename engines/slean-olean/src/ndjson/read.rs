@@ -992,7 +992,7 @@ fn read_fast_with(
     // chunks past the thread interning records, which wakes the waiting ones as it goes.
     let ahead = AHEAD * threads.max(1);
     let gate = (slean_base::sync::Mutex::new(()), std::sync::Condvar::new());
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         for _ in 0..threads {
             let (next, bail, store, maps, records_at, bulk, gate) =
                 (&next, &bail, &store, &maps, &records_at, &bulk, &gate);
@@ -1441,7 +1441,7 @@ fn read_slow(
     let next = AtomicUsize::new(0);
     let abort = AtomicBool::new(false);
     let mut result: Result<(), ExportError> = Ok(());
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         let (tx, rx) = mpsc::sync_channel::<(usize, Chunk)>(threads * 2);
         for _ in 0..threads {
             let tx = tx.clone();
