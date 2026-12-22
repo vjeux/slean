@@ -630,9 +630,13 @@ struct MetaCtx<'a> {
         std::rc::Rc<[u32]>,
         lean_types::lean::local_context::LocalContext,
     )>,
-    /// Meta's configuration and option flags as the native engine reads them.
+    /// Meta's configuration as the native engine reads it.
     acfg: slean_meta_arena::Config,
-    opts: OptionValues,
+    /// The options the engine reads.
+    opts: CountedOptions,
+    /// How often it was asked whether a constant unfolds
+    /// ([`slean_meta_arena::ctx::UnkeyedReads::unfolds`]).
+    unfolds_asked: Cell<u64>,
     /// The head constants unification hints start with, and whether one starts otherwise;
     /// Meta's `unificationHints` setting.
     /// The unification hints' tree (Lean's), and its root decoded on the first candidates'
@@ -678,7 +682,7 @@ struct MetaCtx<'a> {
     /// of the metavariables made under it ([`write_back`]'s [`LctxPlan::Under`]).
     native_scopes:
         std::cell::RefCell<Vec<(Vec<u32>, lean_types::lean::local_context::LocalContext)>>,
-    /// Meta's options (their identity keys [`KeptCaches`]).
+    /// Meta's options, for what a nested resolution reads of them.
     options: Obj,
     /// `_sunfold` bodies at universe levels, decoded ([`MetaCtx`]'s `delta`).
     sunfold_values: RefCell<FxHashMap<(NameId, slean_term::LevelsId), ExprId>>,
@@ -930,7 +934,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn flags(&self) -> slean_meta_arena::Flags {
-        self.opts.flags
+        self.opts.read().flags
     }
 
     fn is_reducible(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> bool {
@@ -1185,7 +1189,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         self.cache_infer_type
     }
 
-    fn lean_infer_cached(chk: &mut slean_meta_arena::Checker<'_, Self>, e: ExprId) -> bool {
+    fn lean_infer_cached(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        e: ExprId,
+    ) -> Option<ExprId> {
         meta_tiers::lean_infer_cached(chk, e)
     }
 
@@ -1206,7 +1213,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         f: ExprId,
         n: usize,
-    ) -> bool {
+    ) -> Option<std::rc::Rc<slean_meta_arena::funinfo::FunInfo>> {
         meta_tiers::lean_fun_info_cached(chk, f, n)
     }
 
@@ -1214,7 +1221,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         f: ExprId,
         n: usize,
-        info: &slean_meta_arena::funinfo::FunInfo,
+        info: &std::rc::Rc<slean_meta_arena::funinfo::FunInfo>,
     ) {
         meta_tiers::lean_fun_info_insert(chk, f, n, info)
     }
@@ -1289,7 +1296,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn exponent_threshold(chk: &mut slean_meta_arena::Checker<'_, Self>) -> u64 {
         chk.ctx
             .note_recorded_read(slean_meta_arena::RecordedRead::ExponentiationThreshold);
-        chk.ctx.opts.exponent_threshold
+        chk.ctx.opts.read().exponent_threshold
     }
 
     fn warn_exponent(chk: &mut slean_meta_arena::Checker<'_, Self>, exp_limbs: &[u64]) {
@@ -2243,6 +2250,46 @@ impl ReduceCtx for MetaCtx<'_> {
         }
     }
 
+    fn unkeyed_reads(&self) -> slean_meta_arena::ctx::UnkeyedReads {
+        slean_meta_arena::ctx::UnkeyedReads {
+            options: self.opts.reads.get(),
+            unfolds: self.unfolds_asked.get(),
+        }
+    }
+
+    fn note_unkeyed(&self, reads: u32) {
+        use slean_meta_arena::ctx::UnkeyedReads as U;
+        if reads & U::OPTION != 0 {
+            self.opts.read();
+        }
+        if reads & U::UNFOLD != 0 {
+            self.unfolds_asked.set(self.unfolds_asked.get() + 1);
+        }
+    }
+
+    fn reads_unkeyed(&self, e: ExprId) -> bool {
+        self.imported.borrow().reads_unkeyed.contains(&e)
+    }
+
+    fn note_reads_unkeyed(&self, e: ExprId) {
+        let mut memo = self.imported.borrow_mut();
+        if memo.reads_unkeyed.len() >= READS_UNKEYED_MAX {
+            memo.reads_unkeyed.clear();
+        }
+        memo.reads_unkeyed.insert(e);
+    }
+
+    fn lean_mark(chk: &slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::ctx::LeanMark {
+        meta_tiers::lean_mark(chk)
+    }
+
+    fn lean_forget_since(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        mark: slean_meta_arena::ctx::LeanMark,
+    ) {
+        meta_tiers::lean_forget_since(chk, mark);
+    }
+
     fn lean_whnf_cached(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
@@ -2387,6 +2434,7 @@ impl ReduceCtx for MetaCtx<'_> {
         if matches!(c, slean_term::decl::ConstantInfo::Thm(_)) {
             return false;
         }
+        self.unfolds_asked.set(self.unfolds_asked.get() + 1);
         let n = c.name();
         let key = (
             (self.transparency as u8) | ((self.env.is_exporting() as u8) << 4),
@@ -2582,18 +2630,23 @@ impl ReduceCtx for MetaCtx<'_> {
             return Ok(Delta::Kernel);
         }
         let facts = const_facts(chk, c);
-        if !chk.ctx.opts.smart_unfolding {
-            return unfold_default(chk, e, &facts, has_args);
-        }
+        // The `smartUnfolding` option is read for a constant with a `_sunfold` body and for a
+        // matcher: any other unfolds alike without it.
         let Some((params, value)) = facts.sunfold(&chk.ctx.env) else {
             // `unfoldDefinition?`: an application of a matcher is left to `whnfCore`; the
             // matcher alone (its `.const` case) unfolds like any definition (`cond.match_1 =?=
             // List.filter.match_1`, two matchers with the same value).
-            if has_args && facts.matcher(&chk.ctx.env).is_some() {
+            if has_args
+                && facts.matcher(&chk.ctx.env).is_some()
+                && chk.ctx.opts.read().smart_unfolding
+            {
                 return Ok(Delta::Stop);
             }
             return unfold_default(chk, e, &facts, has_args);
         };
+        if !chk.ctx.opts.read().smart_unfolding {
+            return unfold_default(chk, e, &facts, has_args);
+        }
         if !has_args {
             return Ok(Delta::Stop);
         }
@@ -3237,7 +3290,13 @@ pub(crate) struct ImportedMemo {
     /// What those answers were worked out with ([`in_realization`]), in the imports' environment
     /// and in this file's constants'.
     realizations: [Option<(GlueSession, KeptCaches)>; 2],
+    /// The terms whose `whnf`, type or argument information read what no key holds when they were
+    /// worked out ([`slean_meta_arena::ctx::ReduceCtx::reads_unkeyed`]).
+    reads_unkeyed: FxHashSet<ExprId>,
 }
+
+/// The most terms [`ImportedMemo::reads_unkeyed`] holds before it starts over.
+const READS_UNKEYED_MAX: usize = 1 << 16;
 
 /// Runs `op` on `c`'s [`ConstFacts`] borrowed in place (zero `Rc::clone`/`Rc::drop`), probing the
 /// local-file table first when `c.is_local()`.
@@ -3325,9 +3384,9 @@ fn unfold_default(
     use crate::meta::basic::TransparencyMode as T;
     use slean_meta_arena::ctx::Delta;
     if !has_args
-        || !chk.ctx.opts.flags.reducible_class_field
         || chk.ctx.transparency != T::Reducible
         || !facts.projection(chk).is_some_and(|p| p.from_class)
+        || !chk.ctx.opts.read().flags.reducible_class_field
     {
         // `deltaBetaDefinition`: the value applied to the arguments is beta-reduced (`betaRev`)
         // whatever the configuration's `beta` (`outParam (α → Sort u)` unfolds to `α → Sort u`,
@@ -6395,9 +6454,31 @@ fn current_ngen(m: &MetaM<'_>) -> (Name, u64) {
 struct OptionValues {
     max_synth_pending_depth: u32,
     flags: slean_meta_arena::Flags,
+    /// `smartUnfolding`
     smart_unfolding: bool,
     /// `exponentiation.threshold` ([`slean_meta_arena::ArenaCtx::exponent_threshold`]).
     exponent_threshold: u64,
+}
+
+/// [`OptionValues`], each read counted ([`slean_meta_arena::ctx::UnkeyedReads::options`]): Meta's
+/// caches are not keyed by them.
+struct CountedOptions {
+    values: OptionValues,
+    reads: Cell<u64>,
+}
+
+impl CountedOptions {
+    fn new(values: OptionValues) -> CountedOptions {
+        CountedOptions {
+            values,
+            reads: Cell::new(0),
+        }
+    }
+
+    fn read(&self) -> OptionValues {
+        self.reads.set(self.reads.get() + 1);
+        self.values
+    }
 }
 
 /// [`OptionValues`] of `opts`, read again only when the options object changes.
@@ -6583,7 +6664,8 @@ fn new_meta_ctx<'a>(
         mvar_ids: Vec::new(),
         mvar_lctxs: Vec::new(),
         acfg,
-        opts,
+        opts: CountedOptions::new(opts),
+        unfolds_asked: Cell::new(0),
         hints: None,
         hint_tree: None,
         proj: cv.proj,
@@ -6895,6 +6977,7 @@ fn shadow_at(
                     | Promotion::Stuck
                     | Promotion::Rewritten(_)
                     | Promotion::Term(_)
+                    | Promotion::Abstracted(_)
                     | Promotion::InferFailed(_)
                     | Promotion::Truth(..),
                 ..
@@ -6987,11 +7070,11 @@ const SPARE_CACHES: usize = 4;
 const SPARE_ROOM: usize = 1 << 16;
 
 /// The question's starting caches: the last question's [`KeptCaches`] when the overlay, Meta's
-/// environment and options are the same (the set for this question's settings in the checker,
-/// the others parked), else emptied sets ([`MetaCtx::spare_caches`], whose room the earlier
-/// questions grew). Inside [`rerun_with_diagnostics`], an environment whose kernel environments
-/// read the same ([`same_kernel_reads`]) and options that differ only in `diagnostics` are the
-/// same; elsewhere under `diagnostics` only Meta's caches outlive a question (spec 027 FR43).
+/// environment are the same (the set for this question's settings in the checker, the others
+/// parked), else emptied sets ([`MetaCtx::spare_caches`], whose room the earlier questions grew).
+/// Inside [`rerun_with_diagnostics`], an environment whose kernel environments read the same
+/// ([`same_kernel_reads`]) is the same; elsewhere under `diagnostics` only Meta's caches outlive a
+/// question (spec 027 FR43).
 fn take_kept_caches(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     kept: Option<KeptCaches>,
@@ -7010,9 +7093,7 @@ fn take_kept_caches(
                 && k.local_realization_ctx_map
                     .ptr_eq(chk.ctx.env.local_realization_ctx_map().as_obj())
                 && k.all_realizations
-                    .ptr_eq(chk.ctx.env.all_realizations().as_obj())
-                && (k.options.addr() == chk.ctx.options.addr()
-                    || rerun && same_options_but_diagnostics(&k.options, &chk.ctx.options)) =>
+                    .ptr_eq(chk.ctx.env.all_realizations().as_obj()) =>
         {
             chk.repeats_run = rerun;
             for (k2, mut c) in k.sets {
@@ -7062,7 +7143,6 @@ fn keep_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> KeptCach
         async_consts_map: chk.ctx.env.async_consts_map().as_obj().clone(),
         local_realization_ctx_map: chk.ctx.env.local_realization_ctx_map().as_obj().clone(),
         all_realizations: chk.ctx.env.all_realizations().as_obj().clone(),
-        options: chk.ctx.options.clone(),
         sets,
     }
 }
@@ -7180,7 +7260,8 @@ fn in_realization<'c, T>(
     }
     let r = aside! {
         options = rc.opts().as_obj().clone(),
-        opts = opts,
+        opts = CountedOptions::new(opts),
+        unfolds_asked = Cell::new(0),
         custom_can_unfold = None,
         hints = Some(crate::meta::unification_hint::recorded_hints_tree(&env)),
         hint_tree = None,
@@ -7345,9 +7426,10 @@ pub(super) fn guard_persist_locals(slot: &mut Vec<(NameId, Obj)>) -> PersistLoca
 
 /// The facts a question's caches hold about closed terms (no free variable, no metavariable:
 /// [`slean_meta_arena::Caches::retain_closed`]), by settings key, for the next questions on the same
-/// overlay while Meta's environment and options are the same objects: a closed term reduces the
-/// same way then, as Meta's own caches (whnf, inferType, `defEqPerm`) assume across its calls. For
-/// the same command's only, when its reads are recorded: they were found by reading constants.
+/// overlay while Meta's environment is the same object: a closed term reduces the same way then, as
+/// Meta's own caches (whnf, inferType, `defEqPerm`) assume across its calls, and none of them read
+/// an option. For the same command's only, when its reads are recorded: they were found by reading
+/// constants.
 struct KeptCaches {
     /// Whose reads they were found with ([`slean_record::reader`]).
     reader: u64,
@@ -7355,7 +7437,6 @@ struct KeptCaches {
     async_consts_map: Obj,
     local_realization_ctx_map: Obj,
     all_realizations: Obj,
-    options: Obj,
     sets: Vec<(u32, Box<slean_meta_arena::Caches>)>,
 }
 
@@ -7382,62 +7463,6 @@ pub fn rerun_with_diagnostics<T>(f: impl FnOnce() -> T) -> T {
     }
     let _reset = Reset(DIAGNOSTICS_RERUN.with(|c| c.replace(true)));
     f()
-}
-
-/// Whether the options `a` and `b` (`Lean.Options`) differ at most in `diagnostics`: the same
-/// `hasTrace`, and the same entries in key order, by identity, that one left out (setting an
-/// option shares every other entry's value).
-fn same_options_but_diagnostics(a: &Obj, b: &Obj) -> bool {
-    use lean_types::lean::data::options::{Options, OptionsApi as _};
-    if a.ptr_eq(b) {
-        return true;
-    }
-    let (a, b) = (Options::cast_ref(a), Options::cast_ref(b));
-    if a.has_trace() != b.has_trace() {
-        return false;
-    }
-    let diag = crate::meta::check::N_DIAGNOSTICS_OPT.get();
-    // An in-order walk of `Std.DTreeMap.Internal.Impl`: `inner size k v l r` (a constructor with
-    // five fields), `leaf` (a scalar).
-    let entries = |map: &Obj| -> Option<Vec<(Obj, Obj)>> {
-        let mut out = Vec::new();
-        let mut stack: Vec<(Obj, bool)> = vec![(map.clone(), false)];
-        while let Some((node, visit)) = stack.pop() {
-            if node.is_scalar() {
-                continue;
-            }
-            let c = node.ctor()?;
-            let [_, k, v, l, r] = c.fields() else {
-                return None;
-            };
-            if !visit {
-                stack.push((r.clone(), false));
-                stack.push((node.clone(), true));
-                stack.push((l.clone(), false));
-                continue;
-            }
-            if lean_types::externs::init::prelude::name_beq(
-                <lean_types::init::prelude::Name as Value>::cast_ref(k),
-                diag,
-            ) {
-                continue;
-            }
-            out.push((k.clone(), v.clone()));
-        }
-        Some(out)
-    };
-    let (Some(ea), Some(eb)) = (entries(a.map()), entries(b.map())) else {
-        return false;
-    };
-    ea.len() == eb.len()
-        && ea.iter().zip(&eb).all(|((ka, va), (kb, vb))| {
-            va.ptr_eq(vb)
-                && (ka.ptr_eq(kb)
-                    || lean_types::externs::init::prelude::name_beq(
-                        <lean_types::init::prelude::Name as Value>::cast_ref(ka),
-                        <lean_types::init::prelude::Name as Value>::cast_ref(kb),
-                    ))
-        })
 }
 
 /// Whether the kernel environments `base` (an `Environment.base`) and `env`'s read the same to a

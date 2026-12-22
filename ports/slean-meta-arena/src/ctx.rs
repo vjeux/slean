@@ -39,6 +39,49 @@ pub enum Delta {
 /// checker's own, opened under binders, are `FVarId(i)` for its local context's entry `i`.
 pub const FOREIGN_FVAR: u32 = 1 << 31;
 
+/// How often the rules read what decides a reduction and Meta's caches are not keyed by, so that
+/// they may hold an answer found under another. A result worked out without a read is the same
+/// whatever it is; one with a read is Meta's own cache's to give (spec 027 FR43).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct UnkeyedReads {
+    /// An option (`smartUnfolding`, `exponentiation.threshold`, …).
+    pub options: u64,
+    /// Whether a constant unfolds, which a custom `canUnfold?` predicate decides where there is
+    /// one. Meta's `whnf` cache is not used under a predicate; its `inferType` and `funInfo` caches
+    /// are.
+    pub unfolds: u64,
+}
+
+impl UnkeyedReads {
+    /// An option was read.
+    pub const OPTION: u32 = 1 << 31;
+    /// Whether something unfolds was asked.
+    pub const UNFOLD: u32 = 1 << 30;
+    /// Either.
+    pub const ANY: u32 = Self::OPTION | Self::UNFOLD;
+
+    /// What was read from `before` to `self`, of [`Self::ANY`].
+    #[inline(always)]
+    pub fn since(self, before: UnkeyedReads) -> u32 {
+        (((self.options != before.options) as u32) << 31)
+            | (((self.unfolds != before.unfolds) as u32) << 30)
+    }
+}
+
+/// Where a question's entries for Meta's caches, and what else it notes for Meta, stood
+/// ([`ReduceCtx::lean_mark`]).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LeanMark {
+    /// The entries filed so far, by cache.
+    pub filed: [u32; 3],
+    /// The exponents warned about, and the unexposed definitions met.
+    pub noted: [u32; 2],
+    /// The names taken, and those of them on misses of Meta's caches.
+    pub names: [u64; 2],
+    /// The thread's heartbeats.
+    pub heartbeats: u64,
+}
+
 /// The context of a [`Checker`]'s reductions. Every answer has the kernel's as its default.
 pub trait ReduceCtx: Sized {
     /// Terms may contain metavariables (expression or universe ones). Off, none occurs: every
@@ -257,14 +300,44 @@ pub trait ReduceCtx: Sized {
     #[inline(always)]
     fn lean_cached_names(&mut self, _n: u32) {}
 
+    /// How often the rules read what Meta's caches are not keyed by.
+    #[inline(always)]
+    fn unkeyed_reads(&self) -> UnkeyedReads {
+        UnkeyedReads::default()
+    }
+
+    /// Counts the reads of a kept result that is used ([`UnkeyedReads::since`]).
+    #[inline(always)]
+    fn note_unkeyed(&self, _reads: u32) {}
+
+    /// Whether `e`'s `whnf`, type or argument information read something unkeyed when it was
+    /// worked out before, so that Meta's cache is asked before it is worked out again. A hint:
+    /// without it the cache is asked after ([`Self::lean_forget_since`]).
+    #[inline(always)]
+    fn reads_unkeyed(&self, _e: ExprId) -> bool {
+        false
+    }
+
+    /// Records that working `e` out read something unkeyed ([`Self::reads_unkeyed`]).
+    fn note_reads_unkeyed(&self, _e: ExprId) {}
+
+    /// Where what the question notes for Meta stands ([`Self::lean_forget_since`]).
+    #[inline(always)]
+    fn lean_mark(_chk: &Checker<'_, Self>) -> LeanMark {
+        LeanMark::default()
+    }
+
+    /// Drops what the question noted for Meta since `mark`.
+    fn lean_forget_since(_chk: &mut Checker<'_, Self>, _mark: LeanMark) {}
+
     /// Meta's `whnf` cache entry for `e` under the current configuration (`cached?`), as the
     /// question found the cache plus what the question filed in it since ([`Self::lean_whnf_insert`]);
     /// `None` when the context does not follow that cache. Asked for a term Meta's `useWHNFCache`
     /// keeps (no free variable, no expression metavariable) with universe metavariables, which may
-    /// be assigned since, and under `diagnostics` for each such term: the engine's own caches can
-    /// be dropped between two questions of one declaration (the store thawed by a kernel check on
-    /// another thread), Meta's cannot, and a result reduced again counts its unfoldings again
-    /// (spec 027 FR43).
+    /// be assigned since, or whose reduction reads an option, which may have changed since; and
+    /// under `diagnostics` for each such term: the engine's own caches can be dropped between two
+    /// questions of one declaration (the store thawed by a kernel check on another thread), Meta's
+    /// cannot, and a result reduced again counts its unfoldings again (spec 027 FR43).
     fn lean_whnf_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> Option<ExprId> {
         None
     }

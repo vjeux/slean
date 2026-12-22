@@ -2343,6 +2343,7 @@ fn synth_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId, pending: bool) 
         // `getRecordedOption maxSynthPendingDepth`
         chk.ctx
             .note_recorded_read(crate::RecordedRead::MaxSynthPendingDepth);
+        chk.ctx.note_unkeyed(crate::ctx::UnkeyedReads::OPTION);
         let outer = chk.ctx.config();
         if outer.synth_pending_depth > outer.max_synth_pending_depth {
             // `recordSynthPendingFailure`: only an error message's detail.
