@@ -677,6 +677,29 @@ pub fn flush_std_streams() {
     }
 }
 
+/// Writes out what the C library's `stdout` buffers, on a path that may wait for no lock
+/// (`alloc::out_of_memory`): nothing when another thread holds the stream (one blocked writing to
+/// it, say).
+pub(crate) fn flush_stdout_without_waiting() {
+    // SAFETY: the C library's own `stdout`, open for the process; released only when taken here.
+    unsafe {
+        let out = stdio_out();
+        #[cfg(unix)]
+        {
+            unsafe extern "C" {
+                fn ftrylockfile(f: *mut libc::FILE) -> core::ffi::c_int;
+                fn funlockfile(f: *mut libc::FILE);
+            }
+            if ftrylockfile(out) == 0 {
+                libc::fflush(out);
+                funlockfile(out);
+            }
+        }
+        #[cfg(windows)]
+        libc::fflush(out);
+    }
+}
+
 pub(crate) unsafe fn initialize_io() {
     // SAFETY: IO1: once, at runtime initialization, before any reader: registers the handle class
     // and builds the three default streams (made persistent) from the C library's streams.
