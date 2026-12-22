@@ -586,6 +586,11 @@ impl TaskManager {
                 Self::task_ran(lock, session);
                 return;
             }
+            if session.as_ref().is_some_and(|s| s.stop().stuck()) {
+                // spec 044 FR10: its process would be gone: it never runs, nor what waits for it
+                Self::task_ran(lock, session);
+                return;
+            }
             crate::init::reset_heartbeat();
             let prev = CURRENT_TASK.with(|c| c.replace(t));
             let c = (*imp).m_closure;
@@ -1119,15 +1124,20 @@ pub extern "C-unwind" fn lean_finalize_task_manager() {
 /// holds.
 pub(crate) fn end_session(s: &std::sync::Arc<crate::session::Session>) {
     let Some(m) = tm() else {
-        s.set_ended();
-        s.release();
+        if s.set_ended().is_some() && !s.stop().stuck() {
+            s.release();
+        }
         return;
     };
     let mut lock = Lock::new(&m.mutex);
-    let (active, on_pool) = s.set_ended();
+    let Some((active, on_pool)) = s.set_ended() else {
+        return;
+    };
     if active == 0 {
         lock.unlock();
-        s.release();
+        if !s.stop().stuck() {
+            s.release();
+        }
         return;
     }
     // SAFETY: T1, T3: the queues and the workers' counts are read and written with the lock held; the queued
@@ -1149,12 +1159,19 @@ pub(crate) fn end_session(s: &std::sync::Arc<crate::session::Session>) {
         st.queues_size -= its.len() as u32;
         st.max_prio = st.queues.iter().rposition(|q| !q.is_empty()).unwrap_or(0) as u32;
         for t in its {
-            m.leave_over(t);
+            if s.stop().stuck() {
+                s.task_ran(); // it never runs
+            } else {
+                m.leave_over(t);
+            }
         }
         for _ in 0..on_pool {
             m.lend_worker(&mut lock);
         }
     }
+    lock.unlock();
+    // one that still runs may stop, holding what others wait for
+    crate::stop::watch();
 }
 
 /// spec 044 FR39: the unfinished tasks of the session `s`, which ended and has none queued or running:

@@ -36,7 +36,7 @@ fn should_abort_on_panic() -> bool {
 
 fn abort_on_panic() {
     if should_abort_on_panic() {
-        std::process::abort();
+        slean_base::panic::abort();
     }
 }
 
@@ -62,12 +62,24 @@ pub(crate) fn cerr(bytes: &[u8]) {
 
 /// `lean_internal_panic` as a Rust function (usable without the `abi` feature). Lean's runtime
 /// writes the message with `fprintf`, which flushes nothing: what `stdout` buffers comes after it,
-/// written as the process exits (spec 010 FR15).
+/// written as the process exits (spec 010 FR15). In a session it ends the session (spec 044 FR10).
 pub fn internal_panic(msg: &[u8]) -> ! {
-    raw_stderr(&[b"INTERNAL PANIC: ", msg, b"\n"].concat());
+    let message = [b"INTERNAL PANIC: ", msg, b"\n"].concat();
+    crate::stop::stop(internal_panic_end(), &message);
+    raw_stderr(&message);
     abort_on_panic();
-    crate::io::flush_std_streams();
-    std::process::exit(1);
+    crate::io::exit_after_message(1)
+}
+
+/// How Lean's process ends after an internal panic. (`getenv` reads the environment in place, and
+/// allocates nothing: this runs out of memory too.)
+pub(crate) fn internal_panic_end() -> crate::stop::Stop {
+    // SAFETY: a NUL-terminated name.
+    if unsafe { libc::getenv(c"LEAN_ABORT_ON_PANIC".as_ptr()) }.is_null() {
+        crate::stop::Stop::Exit(1)
+    } else {
+        crate::stop::ABORTED
+    }
 }
 
 /// `src/library/llvm.cpp` as `__FILE__` names it in Lean's release builds (their CI checkout).
@@ -100,13 +112,13 @@ pub fn llvm_unavailable(line: u32) -> ! {
     if SHELL_CATCHES.load(Ordering::Relaxed) && !crate::task::in_task() {
         // `std::cerr << ex.what() << "\n"`, then `lean_main` returns 1.
         cerr(b"'unreachable' code was reached\n");
-        crate::io::flush_std_streams();
-        std::process::exit(1)
+        crate::stop::stop(crate::stop::Stop::Exit(1), b"");
+        crate::io::exit_after_message(1)
     }
     raw_stderr(
         b"libc++abi: terminating due to uncaught exception of type lean::unreachable_reached: 'unreachable' code was reached\n",
     );
-    std::process::abort()
+    slean_base::panic::abort()
 }
 
 /// `lean_internal_panic` of `lean.h`: the C entry; Rust code calls `internal_panic`.
@@ -254,8 +266,8 @@ fn lean_panic_impl(msg: &[u8], force_stderr: bool) {
     }
     abort_on_panic();
     if EXIT_ON_PANIC.load(Ordering::Relaxed) {
-        crate::io::flush_std_streams();
-        std::process::exit(1);
+        crate::stop::stop(crate::stop::Stop::Exit(1), b"");
+        crate::io::exit_after_message(1)
     }
 }
 

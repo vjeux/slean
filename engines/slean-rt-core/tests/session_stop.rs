@@ -1,0 +1,656 @@
+//! What ends a process ends only its session, in a process that runs sessions (spec 044 FR10,
+//! FR42). Each case is a child process, which runs sessions that fail and others beside them.
+#![cfg(all(feature = "abi", target_os = "linux"))]
+
+// the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
+use slean_init as _;
+// slean-rt-std's C entries those ports call
+use slean_rt as _;
+
+use slean_rt_core::session::{Ended, Session};
+use slean_rt_core::stop::{Stop, run_apart};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+
+const ABORTED: Stop = Stop::Signal(6);
+
+/// Runs this test binary's test `test` as a child on `case`: its output, then how it ended.
+fn child(test: &str, case: &str) -> String {
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", test, "--nocapture", "--test-threads=1"])
+        .env("SLEAN_STOP_CASE", case)
+        .env("LEAN_BACKTRACE", "0")
+        .env_remove("LEAN_ABORT_ON_PANIC")
+        .output()
+        .unwrap();
+    format!(
+        "{}{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr),
+        out.status
+    )
+}
+
+/// The case this process is to run, when it is a child.
+fn case() -> Option<String> {
+    std::env::var("SLEAN_STOP_CASE").ok()
+}
+
+/// A session with its output and error captured in files of their own.
+struct Captured {
+    session: Arc<Session>,
+    out: std::fs::File,
+    err: std::fs::File,
+}
+
+fn captured() -> Captured {
+    let session = Session::new();
+    let file = |i: usize| {
+        let path = std::env::temp_dir().join(format!(
+            "slean-stop-{}-{}-{i}",
+            std::process::id(),
+            session.id()
+        ));
+        let f = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(&path)
+            .unwrap();
+        std::fs::remove_file(&path).unwrap();
+        session.capture(i, f.try_clone().unwrap().into()).unwrap();
+        f
+    };
+    let (out, err) = (file(1), file(2));
+    Captured { session, out, err }
+}
+
+fn text(f: &mut std::fs::File) -> String {
+    use std::io::{Read as _, Seek as _};
+    let mut s = String::new();
+    f.rewind().unwrap();
+    f.read_to_string(&mut s).unwrap();
+    s
+}
+
+/// Prints `s` on the bound session's standard output, as `IO.print` does.
+fn print(s: &str) {
+    let s = std::ffi::CString::new(s).unwrap();
+    // SAFETY: an owned `Handle` stream's `putStr` applied to a fresh string and the world.
+    unsafe {
+        use slean_rt_core::lean::*;
+        let out = slean_rt_core::io::lean_get_stdout();
+        let put = lean_ctor_get(out, 4);
+        lean_inc(put);
+        lean_dec(out);
+        lean_dec(slean_rt_core::apply::lean_apply_2(
+            put,
+            slean_rt_core::string::lean_mk_string(s.as_ptr()),
+            lean_box(0),
+        ));
+    }
+}
+
+/// As [`deep`], the C library's `snprintf` at every level: the stack ends in that library's code.
+#[inline(never)]
+fn deep_in_c(n: u64) -> i32 {
+    let mut buf = [0u8; 64];
+    // SAFETY: writes at most 64 bytes, a NUL among them.
+    let k = unsafe { libc::snprintf(buf.as_mut_ptr().cast(), 64, c"%.17g".as_ptr(), n as f64) };
+    if n == u64::MAX {
+        return k;
+    }
+    deep_in_c(n + 1) + i32::from(std::hint::black_box(&buf)[0])
+}
+
+#[inline(never)]
+fn deep(n: u64) -> u64 {
+    let mut a = [n; 32];
+    std::hint::black_box(&mut a);
+    if n == u64::MAX {
+        return a[3];
+    }
+    deep(n + 1) + a[(n % 32) as usize]
+}
+
+/// From now on the system refuses every block the process does not have already.
+fn no_more_memory() {
+    let limit = libc::rlimit {
+        rlim_cur: 1 << 20,
+        rlim_max: libc::RLIM_INFINITY,
+    };
+    // SAFETY: a limit of this process's own, below what it has: only further mappings are refused.
+    unsafe { libc::setrlimit(libc::RLIMIT_AS, &limit) };
+}
+
+/// Lifts what [`no_more_memory`] set.
+fn memory_again() {
+    let limit = libc::rlimit {
+        rlim_cur: libc::RLIM_INFINITY,
+        rlim_max: libc::RLIM_INFINITY,
+    };
+    // SAFETY: a limit of this process's own.
+    unsafe { libc::setrlimit(libc::RLIMIT_AS, &limit) };
+}
+
+/// Fails as `how` says, on the calling thread.
+fn fail(how: &str) {
+    match how {
+        "overflow" => {
+            std::hint::black_box(deep(0));
+        }
+        "internal" => slean_rt_core::object::internal_panic(b"boom"),
+        "size" => slean_rt_core::object::lean_internal_panic_out_of_memory(),
+        "memory" => {
+            // SAFETY: a size no system gives.
+            unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 60)) };
+        }
+        "refused" => {
+            no_more_memory();
+            // SAFETY: 1 GiB, which the system refuses now.
+            unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 30)) };
+        }
+        "abort" => slean_base::panic::abort(),
+        "abort-with" => slean_base::panic::abort_with("a check failed"),
+        "panic" => panic!("a Rust panic"),
+        how => unreachable!("{how}"),
+    }
+}
+
+fn start() {
+    slean_base::panic::install_hook();
+    slean_rt_core::stack_overflow::replace_rust_handler();
+    // SAFETY: once, before any Lean code runs in this process.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    slean_rt_core::session::enable();
+    slean_rt_core::session::freeze();
+    slean_rt_core::task::lean_init_task_manager_using(2);
+}
+
+/// Ends the child as a program ends: nothing waits for the threads the stopped sessions left. (Not
+/// through libtest, which waits to replace the panic hook that a thread stopped in it still reads.)
+fn end() -> ! {
+    println!("all well");
+    slean_rt_core::task::lean_finalize_task_manager();
+    slean_rt_core::io::process_exit(0)
+}
+
+/// spec 044 FR10: a stack overflow, an internal panic, a block no machine has, one of 1 GiB the system
+/// refuses, a number that is no size, a Rust panic and a failed check each end their session alone,
+/// as they would end its process: with status 1 and the output it had printed, or killed by SIGABRT
+/// and without what was not written yet, their message on its standard error. The process runs the next session, and a
+/// session beside them ends as ever; the exit of the process does not wait for the threads left
+/// behind.
+#[test]
+fn what_ends_a_process_ends_only_its_session() {
+    let Some(how) = case() else {
+        for how in [
+            "overflow",
+            "internal",
+            "memory",
+            "refused",
+            "size",
+            "abort",
+            "abort-with",
+            "panic",
+        ] {
+            let start = Instant::now();
+            let out = child("what_ends_a_process_ends_only_its_session", how);
+            assert!(
+                out.contains("all well") && out.ends_with("exit status: 0"),
+                "{how}: {out}"
+            );
+            assert!(start.elapsed() < Duration::from_secs(60), "{how}");
+        }
+        return;
+    };
+    start();
+    let beside = {
+        let s = Session::new();
+        std::thread::spawn(move || {
+            run_apart(&s, || {
+                std::thread::sleep(Duration::from_millis(300));
+                7
+            })
+            .unwrap()
+        })
+    };
+    for round in 0..3 {
+        let mut c = captured();
+        let h = how.clone();
+        let r = run_apart(&c.session, move || {
+            print("printed");
+            fail(&h);
+        })
+        .unwrap();
+        memory_again();
+        let (stop, message, kept) = match how.as_str() {
+            "overflow" => (ABORTED, "\nStack overflow detected. Aborting.\n", false),
+            "internal" => (Stop::Exit(1), "INTERNAL PANIC: boom\n", true),
+            "memory" | "refused" | "size" => {
+                (Stop::Exit(1), "INTERNAL PANIC: out of memory\n", true)
+            }
+            "abort" => (ABORTED, "", false),
+            "abort-with" => (ABORTED, "a check failed\n", false),
+            _ => (ABORTED, "a Rust panic", false),
+        };
+        assert_eq!(r, Err(Ended::Stopped(stop)), "{how} {round}");
+        let (out, err) = (text(&mut c.out), text(&mut c.err));
+        if how == "panic" {
+            assert!(err.contains(message), "{err}");
+        } else {
+            assert_eq!(err, message, "{how} {round}");
+        }
+        assert_eq!(out, if kept { "printed" } else { "" }, "{how} {round}");
+        // the next session, on a thread of its own as every one
+        let mut c = captured();
+        let r = run_apart(&c.session, || print("fine")).unwrap();
+        c.session.flush_streams();
+        assert_eq!((r, text(&mut c.out)), (Ok(()), "fine".to_string()));
+    }
+    assert_eq!(beside.join().unwrap(), Ok(7));
+    end();
+}
+
+/// spec 044 FR10: what says that memory may be wrong, or that a lock of the C library's may stay
+/// taken, still ends the process: a fatal signal, an abort nobody in slean asked for (the C
+/// library's, on a heap it finds corrupted), a stack that ends in that library's code, and a machine
+/// out of memory, whichever session it hits.
+#[test]
+fn what_may_have_broken_the_process_ends_it() {
+    let test = "what_may_have_broken_the_process_ends_it";
+    let Some(how) = case() else {
+        for (how, end, message) in [
+            ("signal", "signal: 11", ""),
+            ("c-abort", "signal: 6", ""),
+            (
+                "deep-in-c",
+                "signal: 6",
+                "Stack overflow detected. Aborting.",
+            ),
+            ("machine", "exit status: 1", "INTERNAL PANIC: out of memory"),
+        ] {
+            let out = child(test, how);
+            let status = out.rsplit('\n').next().unwrap();
+            assert!(status.starts_with(end), "{how}: {out}");
+            assert!(
+                out.contains(message) && !out.contains("all well"),
+                "{how}: {out}"
+            );
+        }
+        return;
+    };
+    start();
+    let r = run_apart(&Session::new(), move || match how.as_str() {
+        // SAFETY: none: the fault, the abort and the refusals are what the test is for.
+        "signal" => unsafe { std::ptr::null_mut::<u64>().add(64).write_volatile(1) },
+        "c-abort" => std::process::abort(),
+        "deep-in-c" => {
+            std::hint::black_box(deep_in_c(0));
+        }
+        "machine" => {
+            no_more_memory();
+            // SAFETY: a block of 1 MiB at a time, until the system refuses one.
+            loop {
+                unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 20)) };
+            }
+        }
+        how => unreachable!("{how}"),
+    });
+    println!("{r:?}");
+    end();
+}
+
+/// A closure that runs `f` once (its argument the unit value), for a task.
+fn closure(f: fn()) -> *mut slean_rt_core::lean::lean_object {
+    unsafe extern "C-unwind" fn run(
+        f: *mut slean_rt_core::lean::lean_object,
+        _: *mut slean_rt_core::lean::lean_object,
+    ) -> *mut slean_rt_core::lean::lean_object {
+        // SAFETY: the address of a `fn()`, boxed below.
+        let f: fn() = unsafe { std::mem::transmute(slean_rt_core::lean::lean_unbox(f)) };
+        f();
+        slean_rt_core::lean::lean_box(0)
+    }
+    // SAFETY: a closure of arity 2 with its first argument, a scalar.
+    unsafe {
+        use slean_rt_core::lean::*;
+        let c = lean_alloc_closure(run as *mut std::ffi::c_void, 2, 1);
+        lean_closure_set(c, 0, lean_box(f as usize));
+        c
+    }
+}
+
+/// spec 044 FR10: a session's task that fails ends its session, although the thread that runs the
+/// session waits for the task for ever. The task manager starts another worker in the place of the
+/// one that stopped: with 2 workers, 20 sessions each lose one, and the next session's tasks still
+/// run.
+#[test]
+fn a_task_that_fails_ends_its_session_and_costs_no_worker() {
+    if case().is_none() {
+        let out = child(
+            "a_task_that_fails_ends_its_session_and_costs_no_worker",
+            "tasks",
+        );
+        assert!(
+            out.contains("all well") && out.ends_with("exit status: 0"),
+            "{out}"
+        );
+        return;
+    }
+    start();
+    static RAN: AtomicU64 = AtomicU64::new(0);
+    let task = |f: fn()| {
+        // SAFETY: an owned closure at the default priority; the task's value is read once it is
+        // there, and the task released.
+        unsafe {
+            use slean_rt_core::lean::*;
+            let t = slean_rt_core::task::lean_task_spawn_core(closure(f), 0, false);
+            slean_rt_core::task::lean_task_get(t);
+            lean_dec(t);
+        }
+    };
+    for i in 0..20 {
+        let how: fn() = if i % 2 == 0 {
+            || fail("overflow")
+        } else {
+            || fail("internal")
+        };
+        let r = run_apart(&Session::new(), move || task(how)).unwrap();
+        let stop = if i % 2 == 0 { ABORTED } else { Stop::Exit(1) };
+        assert_eq!(r, Err(Ended::Stopped(stop)), "{i}");
+        let r = run_apart(&Session::new(), move || {
+            for _ in 0..4 {
+                task(|| {
+                    RAN.fetch_add(1, Ordering::Relaxed);
+                });
+            }
+        });
+        assert_eq!(r.unwrap(), Ok(()), "{i}");
+        assert_eq!(RAN.load(Ordering::Relaxed), 4 * (i + 1));
+    }
+    end();
+}
+
+/// spec 044 FR10, FR39: a run that is over ends as it did, whatever stops afterwards: `lean`'s
+/// process would be gone. A task it left running, on a standard worker or a thread of its own, that
+/// overflows its stack later says nothing and costs the other sessions no worker; a run that fails
+/// on its way out after `IO.Process.exit` ends with the code it exited with.
+#[test]
+fn what_stops_after_a_run_is_over_ends_nothing() {
+    if case().is_none() {
+        let out = child("what_stops_after_a_run_is_over_ends_nothing", "late");
+        assert!(
+            out.contains("all well") && out.ends_with("exit status: 0"),
+            "{out}"
+        );
+        return;
+    }
+    start();
+    static FAILED: AtomicU64 = AtomicU64::new(0);
+    static RAN: AtomicU64 = AtomicU64::new(0);
+    for i in 0..20 {
+        let mut c = captured();
+        let r = run_apart(&c.session, move || {
+            print("done");
+            // SAFETY: owned closures; the tasks are released at once, kept alive by the manager.
+            unsafe {
+                use slean_rt_core::lean::*;
+                let late = || {
+                    std::thread::sleep(Duration::from_millis(20));
+                    FAILED.fetch_add(1, Ordering::Relaxed);
+                    fail("overflow")
+                };
+                // a standard worker's, then one with a thread of its own
+                for priority in [0, 9] {
+                    lean_dec(slean_rt_core::task::lean_task_spawn_core(
+                        closure(late),
+                        priority,
+                        true,
+                    ));
+                }
+            }
+        });
+        assert_eq!(r.unwrap(), Ok(()), "{i}");
+        assert_eq!(
+            (text(&mut c.out), text(&mut c.err)),
+            ("done".into(), "".into())
+        );
+        let mut c = captured();
+        let r = run_apart(&c.session, || {
+            print("before");
+            assert!(slean_rt_core::session::end_by_exit(3));
+            fail("overflow")
+        });
+        assert_eq!(r.unwrap(), Err(Ended::Exit(3)), "{i}");
+        assert_eq!(
+            (text(&mut c.out), text(&mut c.err)),
+            ("before".into(), "".into())
+        );
+        let r = run_apart(&Session::new(), || {
+            for _ in 0..4 {
+                // SAFETY: an owned closure at the default priority; the task's value is read once it
+                // is there, and the task released.
+                unsafe {
+                    use slean_rt_core::lean::*;
+                    let ran = || {
+                        RAN.fetch_add(1, Ordering::Relaxed);
+                    };
+                    let t = slean_rt_core::task::lean_task_spawn_core(closure(ran), 0, false);
+                    slean_rt_core::task::lean_task_get(t);
+                    lean_dec(t);
+                }
+            }
+        });
+        assert_eq!(r.unwrap(), Ok(()), "{i}");
+        assert_eq!(RAN.load(Ordering::Relaxed), 4 * (i + 1));
+    }
+    let until = Instant::now() + Duration::from_secs(20);
+    while FAILED.load(Ordering::Relaxed) < 40 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(FAILED.load(Ordering::Relaxed), 40);
+    end();
+}
+
+/// Allocates and frees Lean objects and Rust blocks of many sizes until `stop`, some freed by
+/// another thread, checking that each holds what was written to it when it is freed.
+fn churn(seed: u64, stop: &AtomicBool) -> u64 {
+    let mut x = seed | 1;
+    let mut next = move || {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        x
+    };
+    let mut live: Vec<(Box<[u64]>, u64)> = Vec::new();
+    let mut n = 0u64;
+    while !stop.load(Ordering::Relaxed) {
+        let r = next();
+        let words = 1 + (r % if r.is_multiple_of(97) { 6000 } else { 60 }) as usize;
+        live.push((vec![r; words].into_boxed_slice(), r));
+        if live.len() > 400 {
+            let i = (next() % live.len() as u64) as usize;
+            let (b, tag) = live.swap_remove(i);
+            assert!(
+                b.iter().all(|w| *w == tag),
+                "a block another thread wrote to"
+            );
+            if tag.is_multiple_of(64) {
+                // freed by another thread, whose heap it is not
+                LENT.lock().unwrap().push((b, tag));
+            }
+            n += 1;
+        }
+        if n.is_multiple_of(50) {
+            for (b, tag) in std::mem::take(&mut *LENT.lock().unwrap()) {
+                assert!(
+                    b.iter().all(|w| *w == tag),
+                    "a block another thread wrote to"
+                );
+            }
+        }
+    }
+    for (b, tag) in live {
+        assert!(
+            b.iter().all(|w| *w == tag),
+            "a block another thread wrote to"
+        );
+    }
+    n
+}
+
+type Lent = Vec<(Box<[u64]>, u64)>;
+
+/// Blocks for another thread to free. (std's lock, each held for a push or a take: a session stopped
+/// inside it would hold it, which is [`a_wait_for_what_a_stopped_session_holds_ends_the_process`]'s
+/// case, so the sessions that are stopped lend none.)
+static LENT: std::sync::Mutex<Lent> = std::sync::Mutex::new(Vec::new());
+
+#[global_allocator]
+static GLOBAL: slean_rt_core::alloc::RustAlloc = slean_rt_core::alloc::RustAlloc;
+
+/// spec 044 FR10: a session stopped at any instruction leaves the others right. 300 sessions that do
+/// nothing but allocate and free are stopped by a signal at a random moment, most of them inside
+/// the allocator, while 8 others allocate, lend each other blocks to free and check every block they
+/// free; then a session allocates 1 GiB. Nobody adopts a heap a stopped thread left.
+#[test]
+fn a_session_stopped_at_any_instruction_leaves_the_others_right() {
+    if case().is_none() {
+        let out = child(
+            "a_session_stopped_at_any_instruction_leaves_the_others_right",
+            "anywhere",
+        );
+        assert!(
+            out.contains("all well") && out.ends_with("exit status: 0"),
+            "{out}"
+        );
+        return;
+    }
+    start();
+    // (inside one of the allocator's locks the process would end: a moment later, then)
+    extern "C" fn fails(_: i32) {
+        if !slean_rt_core::alloc::locked_here() {
+            slean_base::panic::abort()
+        }
+    }
+    // SAFETY: a handler that stops the session bound to the thread it runs on, which takes no lock
+    // and allocates nothing.
+    unsafe { libc::signal(libc::SIGUSR1, fails as *const () as usize) };
+    let stop = Arc::new(AtomicBool::new(false));
+    let others: Vec<_> = (0..8)
+        .map(|i| {
+            let stop = stop.clone();
+            std::thread::spawn(move || {
+                run_apart(&Session::new(), move || churn(0x9E37 + i, &stop)).unwrap()
+            })
+        })
+        .collect();
+    static VICTIM: AtomicU64 = AtomicU64::new(0);
+    let mut stopped = 0;
+    for i in 0..300u64 {
+        VICTIM.store(0, Ordering::SeqCst);
+        let aim = std::thread::spawn(move || {
+            let mut thread = 0;
+            while thread == 0 {
+                thread = VICTIM.load(Ordering::SeqCst);
+                std::hint::spin_loop();
+            }
+            // up to 200 µs into its work
+            let until = Instant::now() + Duration::from_nanos((i * 7919) % 200_000);
+            while Instant::now() < until {
+                std::hint::spin_loop();
+            }
+            while VICTIM.load(Ordering::SeqCst) != 0 {
+                // SAFETY: the victim's thread, which never ends: it allocates until it is stopped,
+                // and stays where it was then.
+                unsafe { libc::pthread_kill(thread as libc::pthread_t, libc::SIGUSR1) };
+                std::thread::sleep(Duration::from_micros(50));
+            }
+        });
+        let r = run_apart(&Session::new(), move || {
+            // SAFETY: the calling thread.
+            VICTIM.store(unsafe { libc::pthread_self() } as u64, Ordering::SeqCst);
+            let mut live: Vec<Vec<u64>> = Vec::new();
+            for k in i.. {
+                live.push(vec![k; 1 + (k % 90) as usize]);
+                if live.len() > 64 {
+                    live.swap_remove((k * 31 % 64) as usize);
+                }
+            }
+        });
+        assert_eq!(r.unwrap(), Err(Ended::Stopped(ABORTED)), "{i}");
+        VICTIM.store(0, Ordering::SeqCst);
+        stopped += 1;
+        aim.join().unwrap();
+    }
+    stop.store(true, Ordering::Relaxed);
+    let freed: Vec<_> = others.into_iter().map(|t| t.join().unwrap()).collect();
+    assert!(
+        freed.iter().all(|r| matches!(r, Ok(n) if *n > 1000)),
+        "{freed:?}"
+    );
+    let r = run_apart(&Session::new(), || {
+        let blocks: Vec<Vec<u64>> = (0..200_000u64).map(|i| vec![i; 650]).collect();
+        blocks
+            .iter()
+            .zip(0..)
+            .all(|(b, i)| b.iter().all(|w| *w == i))
+    });
+    assert_eq!(r.unwrap(), Ok(true));
+    assert_eq!(stopped, 300);
+    end();
+}
+
+/// spec 044 FR42: a session stopped while it holds a lock another needs would leave that one waiting
+/// for ever: the process ends, within seconds of the first wait of ten, saying why. A session that
+/// sleeps, waits for a program or computes for longer than that, holding nothing, ends nothing.
+#[test]
+fn a_wait_for_what_a_stopped_session_holds_ends_the_process() {
+    static LOCK: slean_base::sync::Mutex<u32> = slean_base::sync::Mutex::new(0);
+    let test = "a_wait_for_what_a_stopped_session_holds_ends_the_process";
+    let Some(how) = case() else {
+        let quiet = std::thread::spawn(move || child(test, "quiet"));
+        let out = child(test, "held");
+        assert!(out.contains("a thread has waited 10 seconds"), "{out}");
+        assert!(!out.contains("all well"), "{out}");
+        assert!(out.contains("\nsignal: 6"), "{out}");
+        let out = quiet.join().unwrap();
+        assert!(
+            out.contains("all well") && out.ends_with("exit status: 0"),
+            "{out}"
+        );
+        return;
+    };
+    start();
+    let held = how == "held";
+    let r = run_apart(&Session::new(), move || {
+        let _held = held.then(|| LOCK.lock().unwrap());
+        fail("abort")
+    });
+    assert_eq!(r.unwrap(), Err(Ended::Stopped(ABORTED)));
+    if held {
+        let _ = run_apart(&Session::new(), || *LOCK.lock().unwrap());
+    } else {
+        let run = |f: fn()| std::thread::spawn(move || run_apart(&Session::new(), f));
+        let threads = [
+            run(|| std::thread::sleep(Duration::from_secs(15))),
+            run(|| {
+                let s = std::process::Command::new("sleep").arg("15").status();
+                assert!(s.unwrap().success());
+            }),
+            run(|| {
+                let until = Instant::now() + Duration::from_secs(15);
+                while Instant::now() < until {
+                    drop(std::hint::black_box(LOCK.lock().unwrap()));
+                }
+            }),
+        ];
+        for t in threads {
+            assert_eq!(t.join().unwrap().unwrap(), Ok(()));
+        }
+    }
+    end();
+}

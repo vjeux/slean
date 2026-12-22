@@ -235,6 +235,8 @@ where
             builder = builder.name(name.to_owned());
         }
         let spawned = builder.spawn(move || {
+            #[cfg(unix)]
+            crate::stack_overflow::note_stack();
             LEAN_STACK.with(|c| c.set(true));
             let _bound = session.map(crate::session::bind);
             // a refused spawn never runs its closure, so the one that runs finds the function
