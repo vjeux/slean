@@ -291,7 +291,7 @@ fn get_state_impl_panic(inst: &Inhabited<Obj>) -> Obj {
         inst,
         lean_obj::LString::new(
             "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.getStateImpl \
-             Lean.Environment:1376:4: invalid environment extension has been accessed",
+             Lean.Environment:1375:4: invalid environment extension has been accessed",
         ),
     )
 }
@@ -500,7 +500,7 @@ fn modify_state_core_slow(
     match async_mode.view() {
         AsyncModeView::MainOnly => match env.async_ctx_q().get() {
             Some(ctx) => panic(
-                1670,
+                1414,
                 13,
                 &format!(
                     "environment extension is marked as `mainOnly` but used in {}",
@@ -517,7 +517,7 @@ fn modify_state_core_slow(
                     lean_types::init::prelude::NameView::Anonymous
                 ) {
                     return panic(
-                        1677,
+                        1421,
                         15,
                         "called on `async` extension, must set `asyncDecl` in that case",
                     );
@@ -526,7 +526,7 @@ fn modify_state_core_slow(
                     if !env_ext_async_may_modify(&ext, env.clone(), async_decl.clone(), async_mode)
                     {
                         return panic(
-                            1681,
+                            1425,
                             17,
                             &format!(
                                 "`asyncDecl` `{}` is outside current context {}",
@@ -541,7 +541,7 @@ fn modify_state_core_slow(
                 if let Some(ctx) = env.async_ctx_q().get() {
                     if let Some(n) = ctx.realizing_stack().iter().next() {
                         return panic(
-                            1685,
+                            1429,
                             15,
                             &format!(
                                 "environment extension must set `replay?` field to be used in \
@@ -2427,7 +2427,7 @@ pub fn mk_fallback_const_info(const_name: Name, kind: ConstantKind) -> ConstantI
             };
             let msg = format!(
                 "PANIC at _private.Lean.Environment.0.Lean.Environment.mkFallbackConstInfo \
-                 Lean.Environment:1003:11: unsupported constant kind Lean.ConstantKind.{ctor}"
+                 Lean.Environment:1002:11: unsupported constant kind Lean.ConstantKind.{ctor}"
             );
             lean_types::externs::init::prelude::panic_core(
                 &Inhabited::mk(ConstantInfo::from_obj(
@@ -3280,7 +3280,7 @@ pub fn promise_checked_result_commit_checked(
             &Inhabited::mk(Obj::boxed(0)),
             lean_obj::LString::new(
                 "PANIC at Lean.Environment.PromiseCheckedResult.commitChecked \
-                 Lean.Environment:947:2: assertion violation: env.asyncCtx?.isSome\n  ",
+                 Lean.Environment:946:2: assertion violation: env.asyncCtx?.isSome\n  ",
             ),
         );
         return Obj::boxed(0);
@@ -3444,7 +3444,7 @@ pub fn enable_realizations_for_const(
     };
     if !contains(set_exporting(env.clone(), false), c.clone(), false) {
         panic(
-            868,
+            867,
             4,
             format!("declaration {} not found in environment", name_str_of(&c)),
         );
@@ -3453,7 +3453,7 @@ pub fn enable_realizations_for_const(
     if let Some(ctx) = env.async_ctx_q().get() {
         if !async_context_may_contain(ctx, &c) {
             panic(
-                1022,
+                871,
                 6,
                 format!(
                     "{} is outside current context {}",
@@ -5395,7 +5395,7 @@ pub fn replay_kernel_port(
             _ => {
                 let msg = format!(
                     "PANIC at _private.Lean.Environment.0.Lean.Environment.replayConsts.replayKernel \
-                     Lean.Environment:2612:17: {} must be definition/theorem",
+                     Lean.Environment:2611:17: {} must be definition/theorem",
                     slean_init::core_data::init::data::to_string::name::name_to_string(name, true)
                         .as_str()
                 );
@@ -5719,7 +5719,7 @@ pub fn get_state_impl_port<S: Value>(
         Some(i) => crate::env::lazy_import::force(i, exts.get(i).expect("index checked").clone()),
         None => initial_state(ext).unwrap_or_else(|| {
             use lean_types::init::prelude::InhabitedApi;
-            invalid_ext_panic(inh.default().clone(), "getStateImpl", 1611)
+            invalid_ext_panic(inh.default().clone(), "getStateImpl", 1375)
         }),
     }
 }
@@ -5736,7 +5736,7 @@ pub fn modify_state_impl_port<S: Value>(
         Some(i) => (i, exts),
         None => match grown(ext, exts.clone()) {
             Some(g) => g,
-            None => return invalid_ext_panic(exts, "modifyStateImpl", 1605),
+            None => return invalid_ext_panic(exts, "modifyStateImpl", 1369),
         },
     };
     {

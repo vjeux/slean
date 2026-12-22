@@ -27,8 +27,7 @@ use std::cell::{Cell, RefCell};
 use std::hash::{Hash, Hasher};
 use std::mem::ManuallyDrop;
 
-crate::name! {
-}
+crate::name! {}
 
 /// Maximum cached entries per thread before [`SymSynthCache`] resets.
 const MAX_SYNTH_ENTRIES: usize = 16_384;

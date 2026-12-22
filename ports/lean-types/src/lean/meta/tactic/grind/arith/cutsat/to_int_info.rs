@@ -25,7 +25,7 @@ pub struct SymbolicBound {
 
 #[lean_obj::lean_enum("Lean.Meta.Grind.Arith.Cutsat.SymbolicIntInterval")]
 #[derive(LeanInhabited)]
-#[lean(default = <SymbolicIntInterval as SymbolicIntIntervalApi>::ii())]
+#[lean(default = <SymbolicIntInterval as SymbolicIntIntervalApi>::co(<SymbolicBound as crate::derive::Inhabited>::default_value(), <SymbolicBound as crate::derive::Inhabited>::default_value()))]
 pub enum SymbolicIntInterval {
     Co {
         lo: crate::lean::meta::tactic::grind::arith::cutsat::to_int_info::SymbolicBound,

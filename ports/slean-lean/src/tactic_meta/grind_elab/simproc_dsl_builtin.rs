@@ -382,4 +382,3 @@ pub fn elab_disch_paren(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     }
     crate::tactic_meta::grind_elab::simproc_dsl::elab_sym_discharger(t, arg(stx, 1))
 }
-

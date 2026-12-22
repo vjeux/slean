@@ -13,8 +13,7 @@ use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key as ObjKey, KeyVie
 use slean_meta_arena::discr::{Key, LitKey, TrieSource, TrieView};
 use slean_meta_arena::synth::{AbstractResult, InstanceEntry, SynthHost};
 
-crate::static_name! {
-}
+crate::static_name! {}
 
 /// Heartbeats charged per term the native search makes (spec 001 FR5's heuristic): Lean's search
 /// allocates about 9 heartbeats per term the native one makes (Mathlib's Order/Field/Basic: 6.1M

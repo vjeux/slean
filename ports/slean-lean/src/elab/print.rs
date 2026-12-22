@@ -13,9 +13,7 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::data::format::basic::{Format, FormatApi as _};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::declaration::{
-    ConstantInfoView, DefinitionSafety, RecursorVal,
-};
+use lean_types::lean::declaration::{ConstantInfoView, DefinitionSafety, RecursorVal};
 use lean_types::lean::elab::command::scope::ScopeApi as _;
 use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
 use lean_types::lean::environment::LeanEnvironment;

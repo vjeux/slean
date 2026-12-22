@@ -32,7 +32,6 @@ use slean_rt::containers::HashMapExt as _;
 use smallvec::SmallVec;
 use std::hash::{Hash, Hasher};
 
-
 // -----------------------------------------------------------------------------
 // AlphaShareCommon flat-arena store (ManagedClass, zero TLS pools: spec 003 FR22)
 // -----------------------------------------------------------------------------

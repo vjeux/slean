@@ -13,9 +13,7 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, SourceInfo, SubstringRaw, Syntax, SyntaxApi};
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::data::trie::Trie;
-use lean_types::lean::parser::basic::{
-    LeadingIdentBehavior, PrattParsingTables,
-};
+use lean_types::lean::parser::basic::{LeadingIdentBehavior, PrattParsingTables};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};

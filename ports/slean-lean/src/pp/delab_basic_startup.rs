@@ -167,16 +167,6 @@ pub fn delab_on_added_l(
     Ok(Obj::boxed(0))
 }
 
-/// `Name.isAtomic n`.
-fn is_atomic(n: &Name) -> bool {
-    match n.view() {
-        NameView::Anonymous => true,
-        NameView::Str { pre, .. } | NameView::Num { pre, .. } => {
-            matches!(pre.view(), NameView::Anonymous)
-        }
-    }
-}
-
 /// `Name.getRoot n`.
 fn get_root(n: &Name) -> Name {
     let mut c = n.clone();
@@ -195,8 +185,8 @@ fn get_root(n: &Name) -> Name {
 }
 
 /// `delabAttribute`'s `evalKey _ stx` (`_lam_1`, Basic.lean:118): the identifier's name; for an
-/// `app.c` key with info trees enabled, a completion info for `c` (the identifier without its `app`
-/// component) and, when `c` exists, its extra module use and a constant info.
+/// `app.c` key with info trees enabled whose `c` exists, `c`'s extra module use and a constant info
+/// on the identifier.
 #[lean_obj::lean_export(
     "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_1._@.Lean.PrettyPrinter.Delaborator.Basic.1489834770._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
@@ -204,42 +194,21 @@ fn get_root(n: &Name) -> Name {
 )]
 pub fn delab_eval_key_l(m: &mut CoreM<'_>, _builtin: u8, stx: Obj) -> CoreResult<Obj> {
     use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::elab::info_tree::types::{
-        CompletionInfo, CompletionInfoApi as _, Info, InfoApi as _, InfoStateApi as _,
-    };
+    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
     let stx = crate::env::attributes::get_ident(m, Syntax::from_obj(stx))?;
     let kind = slean_init::core_data::init::prelude::syntax_get_id(&stx);
     let app = name(&["app"]);
     let enabled = m.with_state(|s| s.info_state().enabled());
-    if enabled && !is_atomic(&kind) && get_root(&kind) == app {
+    if enabled && get_root(&kind) == app {
         let c = slean_init::core_data::init::meta::defs::name_replace_prefix(
             kind.clone(),
             &app,
             &Name::anonymous(),
         );
-        // `mkIdentFrom (mkNullNode (Syntax.identComponents stx).tail.toArray) c (canonical := true)`
-        let comps =
-            crate::data::vocab::syntax::ident_components(stx.clone(), &lean_types::Option::none());
-        let tail: Vec<Syntax> = comps.iter().skip(1).cloned().collect();
-        let null = slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(tail));
-        let stx2: Syntax =
-            slean_init::core_data::init::meta::defs::mk_ident_from(&null, c.clone(), true)
-                .raw()
-                .clone();
-        let info = CompletionInfo::id(
-            stx2.clone(),
-            c.clone(),
-            false,
-            crate::lean_globals::lean::local_context::EMPTY
-                .get()
-                .clone(),
-            lean_types::Option::none(),
-        );
-        crate::meta::info_core::push_info_leaf_core(m, Info::of_completion_info(info));
         let env = m.with_state(|s| s.env().clone());
         if crate::env::environment::contains(env, c.clone(), true) {
             crate::env::extra_mod_uses::record_extra_mod_use_from_decl(m, &c, false)?;
-            crate::meta::info_core::add_const_info_core(m, &stx2, &c, None)?;
+            crate::meta::info_core::add_const_info_core(m, &stx, &c, None)?;
         }
     }
     Ok(kind.into_obj())
