@@ -76,13 +76,12 @@ fn in_place_updates_on_request() {
         !code.contains("update_inst_level_value"),
         "instLevelValue not asked for"
     );
-    // Expanded path (`Lean.Core.Context`): emits `fn update_<field>(self, f: impl FnOnce(...)` with `.take(`.
+    // `Lean.Core.Context`, a macro structure too (v4.36.0's, with its `UInt16`, is expanded).
     assert!(
-        code.contains("fn update_curr_rec_depth(self, f: impl FnOnce("),
-        "currRecDepth's expanded update"
+        code.contains(" update update_curr_rec_depth 1;"),
+        "currRecDepth's macro update"
     );
-    assert!(code.contains(".take("), "the field is taken out");
-    assert!(!code.contains("fn update_ref("), "ref not asked for");
+    assert!(!code.contains("update_ref"), "ref not asked for");
     let emitted = tdb.updates_emitted.lock().unwrap();
     assert!(emitted.contains("Lean.Core.Cache.instLevelType"));
     assert!(emitted.contains("Lean.Core.Context.currRecDepth"));

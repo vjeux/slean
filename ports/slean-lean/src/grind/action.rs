@@ -947,7 +947,7 @@ mod inhabited_paps {
 
 /// `Action.checkTactic warnOnly goal _ kp`: a script that closes the goal is replayed from the
 /// saved state; one that fails is reported (a warning under `warnOnly`, else an error).
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.checkTactic", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.checkTactic", boxed, red_arg(x0, x1, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn check_tactic(
     m: &mut GrindM<'_>,
     warn_only: bool,

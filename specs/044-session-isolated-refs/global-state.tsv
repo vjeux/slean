@@ -2817,4 +2817,3 @@ slean-rt-core	session	ACTS	thread-local	thread	how many tasks this thread made f
 slean-rt-core	session	SHARING	lock	process	how many runs share Lake's process, and whether more may, for a native library that its own code loads (FR43)
 slean-rt-core	session	SHARING_LESS	lock	process	wakes who waits for the runs of SHARING to end (FR43)
 slean-lean	env::session_base	ACTED	thread-local	thread	whether a function of an extension acted in the import this thread makes (spec 044 FR17): a flag, cleared as each import begins
-slean-lean	env::core_m::option_flags_of_options	MEMO	thread-local	immutable	pure memo of immutable Options flags, cleared on region teardown via Kept (v4.35)

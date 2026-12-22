@@ -3819,8 +3819,30 @@ fn pack_ltar_in(
             }
         }
     }
+    // spec 031 FR117, FR118: leantar reads the module's trace and `.ilean` as files; those its pack
+    // holds are written for it beside the module's files, and removed after.
+    let lib = std::path::PathBuf::from(path_s(&md::module_lean_lib_dir(m.clone())));
+    let trace = lib.join(fname("trace"));
+    let ilean = lib.join(fname("ilean"));
+    let mut lent = Vec::new();
+    for (file, held) in [
+        (&trace, slean_pack::lake_traces::get(&trace).map(|r| r.data)),
+        (&ilean, slean_pack::ilean::get(&ilean)),
+    ] {
+        if let Some(bytes) = held.filter(|_| !file.exists()) {
+            crate::plan::obs::mutate("write", file);
+            if std::fs::write(file, bytes).is_ok() {
+                lent.push(file.clone());
+            }
+        }
+    }
     let cmd = leantar(jm);
-    run_proc(jm, cmd, args, None)?;
+    let packed = run_proc(jm, cmd, args, None);
+    for file in lent {
+        crate::plan::obs::mutate("remove", &file);
+        let _ = std::fs::remove_file(&file);
+    }
+    packed?;
     let p = field(field(m, 0), 0).clone();
     let ltar_file = md::module_ltar_file(m.clone());
     if crate::build::common::artifact_cache_writable(jm, &p) {

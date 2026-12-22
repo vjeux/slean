@@ -9,7 +9,8 @@ pub const VERSION: &str = "4.35.0";
 pub const TAG: &str = "v4.35.0";
 /// The release's commit in the lean4 repository: `lean --githash`, `Lean.githash`.
 pub const GITHASH: &str = "eb6cafb7290e8bd5f2937522d8d804f58f02bafc";
-/// The stock toolchain of the release, as elan and a project's `lean-toolchain` name it.
+/// The stock toolchain of the release, as elan and a project's `lean-toolchain` name it. (Not
+/// `Lean.toolchain`, which has no `v` in this version: `leanprover/lean4:4.35.0`.)
 pub const TOOLCHAIN: &str = "leanprover/lean4:v4.35.0";
 /// Mathlib's commit at its tag [`TAG`], whose `lean-toolchain` names [`TOOLCHAIN`].
 pub const MATHLIB: &str = "56a005855ea17e0b0958f73ec801ae140b0a1679";

@@ -714,9 +714,9 @@ pub fn cache_file_hash(file: FilePath, text: bool) -> Result<(), IoError> {
     write_file_hash(file, hash)
 }
 
-/// `Lake.cacheFileHashIfExists file text`: nothing for a missing file.
-#[lean_obj::lean_export("Lake.cacheFileHashIfExists", io, boxed)]
-pub fn cache_file_hash_if_exists(file: FilePath, text: bool) -> Result<(), IoError> {
+/// `Lake.cacheFileHash file text`, nothing for a missing file (v4.36.0's `cacheFileHashIfExists`;
+/// v4.35.0's Lake has no function of its own for it).
+fn cache_file_hash_if_exists(file: FilePath, text: bool) -> Result<(), IoError> {
     match trace::compute_file_hash(&file, text) {
         Ok(hash) => write_file_hash(file, hash),
         Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(()),

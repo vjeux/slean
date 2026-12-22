@@ -2344,7 +2344,8 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_toolchain_closed_5 "Lean.toolchain._closed_5" = {
         let x_1 = c_l_lean_versionstringcore();
-        let v5229_x_1 = s(":v");
+        // (v4.36.0 on: ":v")
+        let v5229_x_1 = s(":");
         let v5229_x_2 = c_l_lean_origin_closed_0();
         let x_2 = f_lean_string_append(v5229_x_2.clone(), &v5229_x_1);
         f_lean_string_append(x_2.clone(), &x_1)

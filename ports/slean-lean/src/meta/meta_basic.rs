@@ -657,7 +657,7 @@ pub fn mk_level_error_message(
 pub mod exports {
 
     /// `getLocalInstances`.
-    #[lean_obj::lean_export("Lean.Meta.getLocalInstances", boxed)]
+    #[lean_obj::lean_export("Lean.Meta.getLocalInstances", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn get_local_instances(m: &mut MetaM<'_>) -> MetaResult<LArray<LocalInstance>> {
         Ok(m.local_instances().clone())
     }
