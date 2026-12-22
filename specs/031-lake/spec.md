@@ -163,7 +163,7 @@ Lake's own suite (`tests/lake`) does not run `tests/pkg`, whose packages exercis
 
 ### DEC-3 — Pure-Lean `precompileModules` on Cranelift; C toolchain only for C/C++ FFI
 
-vjeux, Dec 13 & Dec 15, 2026: pure-Lean `precompileModules` libraries (no external C/C++ FFI) run on slean's built-in Cranelift JIT/AOT (spec 015 FR21) instead of invoking `clang` to build `.so` plugins, keeping the C compiler strictly for C/C++ FFI (`extern_lib`), standalone `lean_exe`, and native `static` libraries (`SLEAN_TUNE=precompile=clang` kept for opt-in `.so`/trace parity). Linux and macOS releases invoke the host C compiler (`spec 035 FR4`); Windows bundles pinned `llvm-mingw`. Dec 15, 2026.
+vjeux, Dec 13 & Dec 15, 2026: pure-Lean `precompileModules` libraries (no external C/C++ FFI) run on slean's built-in Cranelift JIT/AOT (spec 015 FR21) instead of invoking `clang` to build `.so` plugins, keeping the C compiler strictly for C/C++ FFI (`extern_lib`), standalone `lean_exe`, and native `static` libraries (`SLEAN_TUNE=precompile=clang` kept for opt-in `.so`/trace parity). Linux and macOS releases invoke the host C compiler (`spec 035 FR4`); Windows bundles pinned `llvm-mingw`. Dec 15, 2026. (Dec 22, 2026: until they are right in memory, these libraries are shared libraries linked by the host's C compiler, spec 015 DEC-7.)
 
 ### DEC-4 — Versions by content, not by writer
 
