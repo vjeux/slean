@@ -3000,49 +3000,41 @@ impl LibraryIndex {
 /// symbols interpose.
 pub const OVERLAY_FILE: &str = "library.overlay";
 
-/// The library an imported module belongs to ([`attribute`]).
+/// Whether an imported module's native code is the module as it is now, in what may load
+/// ([`versions`]): with the overlay before the base, and with the base alone; or why not.
 #[derive(Debug, PartialEq)]
-pub struct Member {
-    pub lib: PathBuf,
-    pub compiler: String,
-    /// Whether the module's object is current, or why not.
-    pub fresh: Result<(), String>,
-    pub overlay: bool,
+pub struct Versions {
+    /// Whether the overlay holds the module.
+    pub overlaid: bool,
+    pub pair: Result<(), String>,
+    pub alone: Result<(), String>,
 }
 
-/// spec 015 FR8: the library whose object of `module` matches its current IR hash: the
-/// overlay's when its entry matches, else the base's (current or not), else the overlay's
-/// (stale, when only the overlay has the module); `None` for a module of neither.
-pub fn attribute(
+/// spec 015 FR8: the versions of `module` (its current IR hash `current`) that run. With the
+/// overlay loaded before the base, the overlay's symbols interpose, so the overlay's version runs
+/// when it holds one, whatever version that is, and the base's otherwise; with the base alone,
+/// the base's (none when only the overlay has the module: it is interpreted then). `None` for a
+/// module of neither library.
+pub fn versions(
     module: &str,
     current: Option<&str>,
     base: Option<&LibraryIndex>,
     overlay: Option<&LibraryIndex>,
-) -> Option<Member> {
-    let member = |ix: &LibraryIndex, is_overlay: bool, built_from: &String| Member {
-        lib: ix.lib.clone(),
-        compiler: ix.compiler.clone(),
-        fresh: if current == Some(built_from.as_str()) {
+) -> Option<Versions> {
+    let held = |ix: Option<&LibraryIndex>| ix.and_then(|ix| ix.members.get(module)).cloned();
+    let (b, o) = (held(base), held(overlay));
+    let verdict = |h: &Option<String>| {
+        if h.is_none() || h.as_deref() == current {
             Ok(())
         } else {
             Err(format!("{module} changed since the library was built"))
-        },
-        overlay: is_overlay,
+        }
     };
-    if let Some(o) = overlay
-        && let Some(h) = o.members.get(module)
-        && current == Some(h.as_str())
-    {
-        return Some(member(o, true, h));
-    }
-    if let Some(b) = base
-        && let Some(h) = b.members.get(module)
-    {
-        return Some(member(b, false, h));
-    }
-    let o = overlay?;
-    let h = o.members.get(module)?;
-    Some(member(o, true, h))
+    (b.is_some() || o.is_some()).then(|| Versions {
+        overlaid: o.is_some(),
+        pair: verdict(if o.is_some() { &o } else { &b }),
+        alone: verdict(&b),
+    })
 }
 
 /// A Lean library directory with an ahead-of-time library.
@@ -3057,16 +3049,114 @@ struct LazyDir {
     overlay: Option<Option<LibraryIndex>>,
 }
 
-/// A library with an imported member.
+impl LazyDir {
+    /// The library directory `lib_dir`, when it has an ahead-of-time library.
+    fn of(lib_dir: &Path) -> Option<LazyDir> {
+        let m = manifest_for_lib_dir(lib_dir)?;
+        m.is_file().then(|| LazyDir {
+            lib_dir: lib_dir.to_path_buf(),
+            key: DirKey::new(lib_dir),
+            slean_dir: m.parent().unwrap().to_path_buf(),
+            index: None,
+            overlay: None,
+        })
+    }
+
+    /// Its library's index and its overlay's, each read once.
+    fn indexes(&mut self) -> (&Option<LibraryIndex>, &Option<LibraryIndex>) {
+        let read = |file: &str| LibraryIndex::read(&self.slean_dir.join(file));
+        (
+            self.index.get_or_insert_with(|| read(LIBRARY_FILE)),
+            self.overlay.get_or_insert_with(|| read(OVERLAY_FILE)),
+        )
+    }
+}
+
+/// A library file and the compiler that built it ([`compiler_key`]).
+type LibraryId = (PathBuf, String);
+
+/// spec 015 FR8: a workspace's library with an imported member, the base and the overlay decided
+/// together: the overlay is linked against the base, so loading it loads the base, and its
+/// symbols interpose on the base's. Checked apart, an overlay was loaded for a current module
+/// while it held another one's older version, or loaded a base that did, and that module's code
+/// before its last edit ran (Dec 21).
+#[derive(Default)]
 struct LazyLib {
-    lib: PathBuf,
-    compiler: String,
-    /// Whether every member imported so far is current, or why not.
-    fresh: Result<(), String>,
-    /// Once decided: whether it was loaded.
-    loaded: Option<bool>,
-    /// An overlay ([`OVERLAY_FILE`]): loaded before the base libraries.
-    overlay: bool,
+    base: Option<LibraryId>,
+    overlay: Option<LibraryId>,
+    /// Whether a module imported so far lets it load ([`note_import`]).
+    wanted: bool,
+    /// Some module imported so far is in the overlay.
+    overlaid: bool,
+    /// The first module imported so far whose code is not current in the pair, and in the base
+    /// alone ([`Versions`]).
+    pair: Option<String>,
+    alone: Option<String>,
+    /// Once decided: what was loaded.
+    loaded: Option<Loaded>,
+}
+
+/// What of a [`LazyLib`] was loaded.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Loaded {
+    Neither,
+    Base,
+    /// The overlay, then the base.
+    Pair,
+}
+
+impl LazyLib {
+    /// Notes the versions `v` of an imported module.
+    fn note(&mut self, v: Versions) {
+        self.overlaid |= v.overlaid;
+        self.pair = self.pair.take().or(v.pair.err());
+        self.alone = self.alone.take().or(v.alone.err());
+    }
+
+    /// The files loaded, in the order they were.
+    fn files(&self) -> Vec<PathBuf> {
+        let file = |l: &Option<LibraryId>| l.as_ref().map(|(f, _)| f.clone());
+        match self.loaded {
+            Some(Loaded::Pair) => file(&self.overlay)
+                .into_iter()
+                .chain(file(&self.base))
+                .collect(),
+            Some(Loaded::Base) => file(&self.base).into_iter().collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// What may load, given this slean's `compiler`: the pair when an imported module is in the
+    /// overlay, else (or when the pair may not) the base alone; with why each that may not does
+    /// not.
+    fn decide(&self, compiler: &str) -> (Loaded, Vec<(PathBuf, String)>) {
+        let refused = |lib: &Option<LibraryId>, stale: &Option<String>| match (lib, stale) {
+            (None, _) => Some("its base library is unknown".to_string()),
+            (_, Some(why)) => Some(why.clone()),
+            (Some((_, by)), None) if by != compiler => {
+                Some(format!("built by another slean ({by})"))
+            }
+            _ => None,
+        };
+        let mut not = Vec::new();
+        if self.overlaid
+            && let Some((overlay, _)) = &self.overlay
+        {
+            match refused(&self.overlay, &self.pair).or_else(|| refused(&self.base, &self.pair)) {
+                None => return (Loaded::Pair, not),
+                Some(why) => not.push((overlay.clone(), why)),
+            }
+        }
+        match refused(&self.base, &self.alone) {
+            None => (Loaded::Base, not),
+            Some(why) => {
+                if let Some((lib, _)) = &self.base {
+                    not.push((lib.clone(), why));
+                }
+                (Loaded::Neither, not)
+            }
+        }
+    }
 }
 
 /// Ahead-of-time libraries this process may load. Each is decided at the first use of native
@@ -3076,6 +3166,8 @@ struct LazyLib {
 struct Lazy {
     dirs: Vec<LazyDir>,
     libs: Vec<LazyLib>,
+    /// The members imported that no library loads for, not checked yet ([`note_import`]).
+    unchecked: crate::code::FxSet<(PathBuf, Option<String>)>,
 }
 
 static LAZY: std::sync::Mutex<Option<Lazy>> = std::sync::Mutex::new(None);
@@ -3098,25 +3190,13 @@ pub fn retired_a_library() -> bool {
 /// At startup: notes the Lean library directories of `search_path` that have an ahead-of-time
 /// library (one `stat` each). Nothing is read or loaded unless modules from them are imported.
 pub fn register(search_path: &[PathBuf]) {
-    let dirs: Vec<LazyDir> = search_path
-        .iter()
-        .filter_map(|d| {
-            let m = manifest_for_lib_dir(d)?;
-            m.is_file().then(|| LazyDir {
-                lib_dir: d.clone(),
-                key: DirKey::new(d),
-                slean_dir: m.parent().unwrap().to_path_buf(),
-                index: None,
-                overlay: None,
-            })
-        })
-        .collect();
+    let dirs: Vec<LazyDir> = search_path.iter().filter_map(|d| LazyDir::of(d)).collect();
     if dirs.is_empty() {
         return;
     }
     *LAZY.lock().unwrap() = Some(Lazy {
         dirs,
-        libs: Vec::new(),
+        ..Default::default()
     });
     REGISTERED.store(true, std::sync::atomic::Ordering::Release);
 }
@@ -3132,17 +3212,8 @@ pub fn note_search_path(search_path: &[PathBuf]) {
         if lazy.dirs.iter().any(|e| &e.lib_dir == d) {
             continue;
         }
-        let Some(m) = manifest_for_lib_dir(d) else {
-            continue;
-        };
-        if m.is_file() {
-            lazy.dirs.push(LazyDir {
-                lib_dir: d.clone(),
-                key: DirKey::new(d),
-                slean_dir: m.parent().unwrap().to_path_buf(),
-                index: None,
-                overlay: None,
-            });
+        if let Some(d) = LazyDir::of(d) {
+            lazy.dirs.push(d);
             REGISTERED.store(true, std::sync::atomic::Ordering::Release);
         }
     }
@@ -3232,133 +3303,148 @@ fn import_dir<'a, D>(
     }
 }
 
-/// Called with the path of each imported module's `.olean` as it is read, before any module
-/// initializer runs: if the module belongs to an ahead-of-time library, records whether its
-/// object is current (the IR hash it was compiled from against the module's current one).
-pub fn note_import(olean: &Path) {
-    if !REGISTERED.load(std::sync::atomic::Ordering::Acquire) {
-        return;
+/// Called with each module an import reads, for its data or for its IR alone, before any module
+/// initializer runs (`olean`: the path its `.olean` has or would have; `module`: its key, when the
+/// reader knows it, else the path under its library directory says it): if the module belongs to
+/// an ahead-of-time library, records whether its object is current (the IR hash it was compiled
+/// from against the hash of what was read).
+///
+/// Without `loads`, no library loads for the module (one a setup file names, or read for its IR
+/// alone), but one that loads for another must hold this one as it is now: it is checked when that
+/// library is decided, and at once when one is loaded. Not told of them, a build with one
+/// dependency in `.olean` files loaded the library for it and ran the workspace's own elaborators
+/// as they were before their last edits, and wrote what they gave (Dec 21).
+pub fn note_import(olean: &Path, module: Option<&str>, loads: bool) {
+    if REGISTERED.load(std::sync::atomic::Ordering::Acquire)
+        && let Some(lazy) = LAZY.lock().unwrap().as_mut()
+    {
+        lazy.note(olean, module, loads);
     }
-    let mut g = LAZY.lock().unwrap();
-    let Some(lazy) = g.as_mut() else {
+}
+
+impl Lazy {
+    /// [`note_import`].
+    fn note(&mut self, olean: &Path, module: Option<&str>, loads: bool) {
+        if loads || self.libs.iter().any(|l| !l.files().is_empty()) {
+            note_member(self, olean, module, loads);
+        } else if member_dir(self, olean, module).is_some() {
+            (self.unchecked).insert((olean.to_path_buf(), module.map(str::to_string)));
+        }
+    }
+}
+
+/// The library directory of [`note_import`]'s module and its key: the directory whose library
+/// holds the module of the key given (a file it was read from may be elsewhere, in Lake's artifact
+/// cache), else the one `olean` is under.
+fn member_dir(lazy: &mut Lazy, olean: &Path, module: Option<&str>) -> Option<(usize, String)> {
+    let Some(m) = module else {
+        let (i, rel) = import_dir(olean, &lazy.dirs, |d| (&d.lib_dir, &d.key))?;
+        return Some((i, slean_base::modname::of_path(&rel.with_extension(""))?));
+    };
+    let i = lazy.dirs.iter_mut().position(|d| {
+        let (index, overlay) = d.indexes();
+        let holds =
+            |ix: &Option<LibraryIndex>| ix.as_ref().is_some_and(|ix| ix.members.contains_key(m));
+        holds(index) || holds(overlay)
+    })?;
+    Some((i, m.to_string()))
+}
+
+/// [`note_import`] of the module of `olean`, checked now.
+fn note_member(lazy: &mut Lazy, olean: &Path, module: Option<&str>, loads: bool) {
+    let Some((i, module)) = member_dir(lazy, olean, module) else {
         return;
     };
-    let Some((i, rel)) = import_dir(olean, &lazy.dirs, |d| (&d.lib_dir, &d.key)) else {
-        return;
-    };
-    let dir = &mut lazy.dirs[i];
-    let Some(module) = slean_base::modname::of_path(&rel.with_extension("")) else {
-        return;
-    };
-    let index = dir
-        .index
-        .get_or_insert_with(|| LibraryIndex::read(&dir.slean_dir.join(LIBRARY_FILE)));
-    let overlay = dir
-        .overlay
-        .get_or_insert_with(|| LibraryIndex::read(&dir.slean_dir.join(OVERLAY_FILE)));
+    let (index, overlay) = lazy.dirs[i].indexes();
     // The module's current IR hash ([`ir_hash`] of what the build compiled): its `.ir.hash`,
     // else (not in the module system) its `.olean.hash`.
     let current = std::fs::read_to_string(olean.with_extension("ir.hash"))
         .map(|s| s.trim().to_string())
         .or_else(|_| ir_hash(olean));
-    // spec 015 FR4, spec 044 OQ1: in a process running sessions, a loaded library holding an older
-    // version of the module (its base, or its overlay, whose objects interpose on the base's), the
-    // module rebuilt since it was loaded, is retired, whichever library the module is now
-    // attributed to.
-    let stale: Vec<PathBuf> = if crate::abi::session_hooks().is_some() {
-        [index.as_ref(), overlay.as_ref()]
-            .into_iter()
-            .flatten()
-            .filter(|ix| {
-                ix.members
-                    .get(&module)
-                    .is_some_and(|h| current.as_deref().ok() != Some(h.as_str()))
-            })
-            .map(|ix| ix.lib.clone())
-            .collect()
-    } else {
-        Vec::new()
-    };
-    let attributed = attribute(
+    let Some(v) = versions(
         &module,
         current.as_deref().ok(),
         index.as_ref(),
         overlay.as_ref(),
-    );
-    for lib in stale {
-        if let Some(l) = lazy
-            .libs
-            .iter_mut()
-            .find(|l| l.lib == lib && l.loaded == Some(true))
-        {
-            retire(l, &format!("{module} changed since the library was built"));
-        }
-    }
-    let Some(Member {
-        lib,
-        compiler,
-        fresh,
-        overlay: is_overlay,
-    }) = attributed
-    else {
+    ) else {
         // Not a member: the libraries cannot refer to it.
         return;
     };
-    let entry = match lazy.libs.iter().position(|l| l.lib == lib) {
-        Some(i) => &mut lazy.libs[i],
+    let id =
+        |ix: &Option<LibraryIndex>| ix.as_ref().map(|ix| (ix.lib.clone(), ix.compiler.clone()));
+    let l = lazy_lib(&mut lazy.libs, id(index), id(overlay));
+    let stale = match l.loaded {
         None => {
-            lazy.libs.push(LazyLib {
-                lib,
-                compiler,
-                fresh: Ok(()),
-                loaded: None,
-                overlay: is_overlay,
-            });
-            lazy.libs.last_mut().unwrap()
+            l.note(v);
+            l.wanted |= loads;
+            if l.wanted {
+                PENDING.store(true, std::sync::atomic::Ordering::Release);
+            }
+            return;
         }
+        Some(Loaded::Neither) => return,
+        // Imported after the library was loaded (a later import in the same process, whose files
+        // may have changed since): the library cannot be unloaded.
+        Some(Loaded::Pair) => v.pair,
+        Some(Loaded::Base) => v.alone,
     };
-    match entry.loaded {
-        None => {
-            if entry.fresh.is_ok() {
-                entry.fresh = fresh;
-            }
-            PENDING.store(true, std::sync::atomic::Ordering::Release);
-        }
-        // Imported after its library was loaded (a later `importModules` in the same process):
-        // the library cannot be unloaded.
-        Some(true) => {
-            if let Err(why) = fresh {
-                if crate::abi::session_hooks().is_some() {
-                    retire(entry, &why);
-                } else if let Some(t) = slean_base::log("aot") {
-                    t.write(&format!(
-                        "slean: warning: {} was loaded before an import found that {why}\n",
-                        entry.lib.display()
-                    ));
-                }
-            }
-        }
-        Some(false) => {}
+    if let Err(why) = stale {
+        retire(l, &why);
     }
 }
 
-/// spec 015 FR4, spec 044 OQ1: in a process running sessions, the loaded library `l`, one of whose
-/// modules was rebuilt since it was loaded (by this `lake build`, or by one beside the session
-/// server, `why`): no later lookup takes its code, whose functions may call the module's old
-/// version ([`crate::abi::retire_native_object`], the interpreter's lookups of it forgotten); what
-/// found it before keeps it, current for its own imports.
-fn retire(l: &mut LazyLib, why: &str) {
-    l.loaded = Some(false);
-    RETIRED.store(true, std::sync::atomic::Ordering::Release);
-    if crate::abi::retire_native_object(&l.lib) {
-        let file = std::fs::canonicalize(&l.lib).unwrap_or_else(|_| l.lib.clone());
-        crate::interp::forget_natives_in(&file);
+/// The [`LazyLib`] of `libs` whose base is `base` or whose overlay is `overlay` (an index names
+/// each package's members of the workspace's one library, and may lack either), made when there
+/// is none.
+fn lazy_lib(
+    libs: &mut Vec<LazyLib>,
+    base: Option<LibraryId>,
+    overlay: Option<LibraryId>,
+) -> &mut LazyLib {
+    let same = |a: &Option<LibraryId>, b: &Option<LibraryId>| {
+        a.is_some() && a.as_ref().map(|x| &x.0) == b.as_ref().map(|x| &x.0)
+    };
+    let i = libs
+        .iter()
+        .position(|l| same(&l.base, &base) || same(&l.overlay, &overlay))
+        .unwrap_or_else(|| {
+            libs.push(LazyLib::default());
+            libs.len() - 1
+        });
+    let l = &mut libs[i];
+    // (what is loaded stays what it was loaded as)
+    if l.loaded.is_none() {
+        l.base = l.base.take().or(base);
+        l.overlay = l.overlay.take().or(overlay);
     }
-    if let Some(t) = slean_base::log("aot") {
-        t.write(&format!(
-            "slean: retired: {} was loaded before an import found that {why}\n",
-            l.lib.display()
-        ));
+    l
+}
+
+/// spec 015 FR4, spec 044 OQ1: the loaded library `l`, one of whose modules an import found changed
+/// since it was built (a process that imports more than once: one running sessions, the REPL, a
+/// program calling `importModules`), implements no declaration any more: its code is the module's
+/// older version, and its other members' code may call that. What found it before keeps it (an
+/// environment imported before, for which it is current), and what its initializers set.
+fn retire(l: &mut LazyLib, why: &str) {
+    let files = l.files();
+    l.loaded = Some(Loaded::Neither);
+    RETIRED.store(true, std::sync::atomic::Ordering::Release);
+    for lib in files {
+        withdraw(&lib);
+        if let Some(t) = slean_base::log("aot") {
+            t.write(&format!(
+                "slean: retired: {} was loaded before an import found that {why}\n",
+                lib.display()
+            ));
+        }
+    }
+}
+
+/// Takes the loaded library `lib` out of the objects whose functions implement declarations.
+fn withdraw(lib: &Path) {
+    if crate::abi::retire_native_object(lib) {
+        let file = std::fs::canonicalize(lib).unwrap_or_else(|_| lib.to_path_buf());
+        crate::interp::forget_natives_in(&file);
     }
 }
 
@@ -3370,35 +3456,34 @@ fn retire(l: &mut LazyLib, why: &str) {
 /// and seal: the table vouches that the imported modules are the files that process found
 /// current, and the snapshot's users key it by those modules (Lake's key: each import's trace).
 pub fn note_libraries(files: &[&Path]) {
-    if !REGISTERED.load(std::sync::atomic::Ordering::Acquire) {
-        return;
+    if REGISTERED.load(std::sync::atomic::Ordering::Acquire)
+        && let Some(lazy) = LAZY.lock().unwrap().as_mut()
+    {
+        lazy.note_libraries(files);
     }
-    let mut g = LAZY.lock().unwrap();
-    let Some(Lazy { dirs, libs }) = g.as_mut() else {
-        return;
-    };
-    for d in dirs.iter_mut() {
-        let index = d
-            .index
-            .get_or_insert_with(|| LibraryIndex::read(&d.slean_dir.join(LIBRARY_FILE)));
-        let overlay = d
-            .overlay
-            .get_or_insert_with(|| LibraryIndex::read(&d.slean_dir.join(OVERLAY_FILE)));
-        for (ix, overlay) in [(index.as_ref(), false), (overlay.as_ref(), true)] {
-            let Some(ix) = ix else {
-                continue;
-            };
-            if !files.contains(&ix.lib.as_path()) || libs.iter().any(|l| l.lib == ix.lib) {
+}
+
+impl Lazy {
+    /// [`note_libraries`].
+    fn note_libraries(&mut self, files: &[&Path]) {
+        for d in &mut self.dirs {
+            let (index, overlay) = d.indexes();
+            let id = |ix: &LibraryIndex| (ix.lib.clone(), ix.compiler.clone());
+            let saved = |ix: &&LibraryIndex| files.contains(&ix.lib.as_path());
+            let over = overlay.as_ref().filter(saved).map(id);
+            // The table names the libraries its closures are in: an overlay's base may not be
+            // among them, and loads with it (it is linked against it).
+            let overlaid = over.is_some();
+            let base = index.as_ref().filter(|ix| overlaid || saved(ix)).map(id);
+            if base.is_none() && over.is_none() {
                 continue;
             }
-            libs.push(LazyLib {
-                lib: ix.lib.clone(),
-                compiler: ix.compiler.clone(),
-                fresh: Ok(()),
-                loaded: None,
-                overlay,
-            });
-            PENDING.store(true, std::sync::atomic::Ordering::Release);
+            let l = lazy_lib(&mut self.libs, base, over);
+            if l.loaded.is_none() {
+                l.wanted = true;
+                l.overlaid |= overlaid;
+                PENDING.store(true, std::sync::atomic::Ordering::Release);
+            }
         }
     }
 }
@@ -3408,14 +3493,30 @@ pub fn note_libraries(files: &[&Path]) {
 /// libraries it calls that this slean lacks natively).
 fn load_library(lib: &Path) -> Result<(), String> {
     let key = crate::jit::seal::key()?;
+    crate::jit::seal::verify_with(&key, lib)?;
+    load_verified(&key, lib)
+}
+
+/// [`load_library`] for a library whose seal was verified.
+fn load_verified(key: &crate::jit::seal::Key, lib: &Path) -> Result<(), String> {
     if let Some(cache) = crate::jit::shim::cache_dir() {
         // What the library can bind: not the functions the JIT compiled and registered here, which
         // no symbol table holds (the shim compiles them again for it).
         let has = |s: &str| crate::abi::bindable(s);
         let search = crate::jit::shim::library_search_path();
-        crate::jit::shim::load_library_shim(lib, &search, &cache, &has, &key)?;
+        crate::jit::shim::load_library_shim(lib, &search, &cache, &has, key)?;
     }
-    crate::jit::seal::load_with(&key, lib)
+    crate::abi::load_library(lib)
+}
+
+/// spec 015 FR8: the overlay, whose loading loads the base it was linked against, then the base
+/// (for symbol lookups); both sealed (spec 003 FR14), checked before either is loaded.
+fn load_pair(overlay: &Path, base: &Path) -> Result<(), String> {
+    let key = crate::jit::seal::key()?;
+    crate::jit::seal::verify_with(&key, base)?;
+    crate::jit::seal::verify_with(&key, overlay)?;
+    load_verified(&key, overlay)?;
+    load_verified(&key, base).inspect_err(|_| withdraw(overlay))
 }
 
 /// At the first use of native code (a module initializer, or the interpreter looking up a native
@@ -3428,43 +3529,53 @@ pub fn ensure_loaded() -> Vec<Result<PathBuf, String>> {
         return Vec::new();
     }
     let mut g = LAZY.lock().unwrap();
-    let Some(lazy) = g.as_mut() else {
-        return Vec::new();
-    };
-    PENDING.store(false, std::sync::atomic::Ordering::Release);
-    let compiler = compiler_key();
-    let mut out = Vec::new();
-    // spec 015 FR8: overlays first, so that their symbols interpose on the base libraries'.
-    let mut order: Vec<usize> = (0..lazy.libs.len())
-        .filter(|&i| lazy.libs[i].loaded.is_none())
-        .collect();
-    order.sort_by_key(|&i| !lazy.libs[i].overlay);
-    for i in order {
-        let l = &mut lazy.libs[i];
-        let r = l
-            .fresh
-            .clone()
-            .and_then(|()| {
-                if l.compiler == compiler {
-                    Ok(())
-                } else {
-                    Err(format!("built by another slean ({})", l.compiler))
-                }
-            })
-            .map_err(|why| format!("{}: not loaded: {why}", l.lib.display()))
-            .and_then(|()| load_library(&l.lib));
-        l.loaded = Some(r.is_ok());
-        let line = match &r {
-            Ok(()) => format!("slean: loaded {}", l.lib.display()),
-            Err(e) => format!("slean: {e}"),
-        };
+    g.as_mut().map_or_else(Vec::new, Lazy::load)
+}
+
+impl Lazy {
+    /// [`ensure_loaded`].
+    fn load(&mut self) -> Vec<Result<PathBuf, String>> {
+        // Every member imported, those that load nothing too, before anything is decided.
+        for (olean, module) in std::mem::take(&mut self.unchecked) {
+            note_member(self, &olean, module.as_deref(), false);
+        }
+        PENDING.store(false, std::sync::atomic::Ordering::Release);
+        let compiler = compiler_key();
+        let mut out = Vec::new();
+        let undecided = |l: &&mut LazyLib| l.wanted && l.loaded.is_none();
+        for l in self.libs.iter_mut().filter(undecided) {
+            let (mut loaded, mut not) = l.decide(&compiler);
+            if let (Loaded::Pair, Some((o, _)), Some((b, _))) = (loaded, &l.overlay, &l.base)
+                && let Err(why) = load_pair(o, b)
+            {
+                // Neither: a module current only in the overlay is not in the base.
+                not.push((o.clone(), why));
+                loaded = Loaded::Neither;
+            }
+            if let (Loaded::Base, Some((b, _))) = (loaded, &l.base)
+                && let Err(why) = load_library(b)
+            {
+                not.push((b.clone(), why));
+                loaded = Loaded::Neither;
+            }
+            l.loaded = Some(loaded);
+            out.extend(l.files().into_iter().map(Ok));
+            out.extend(
+                not.into_iter()
+                    .map(|(lib, why)| Err(format!("{}: not loaded: {why}", lib.display()))),
+            );
+        }
         // A log outside the program's output, to check that the library was used.
         if let Some(t) = slean_base::log("aot") {
-            t.write(&format!("{line}\n"));
+            for r in &out {
+                match r {
+                    Ok(lib) => t.write(&format!("slean: loaded {}\n", lib.display())),
+                    Err(e) => t.write(&format!("slean: {e}\n")),
+                }
+            }
         }
-        out.push(r.map(|()| l.lib.clone()));
+        out
     }
-    out
 }
 
 /// Loads (`dlopen`, globally) the ahead-of-time libraries whose manifests sit next to the Lean
@@ -3763,12 +3874,13 @@ mod tests {
         }
     }
 
-    /// spec 015 FR8: an imported module belongs to the overlay when its current IR hash is the
-    /// overlay's entry, else to the base (current or stale), else to the overlay as stale.
+    /// spec 015 FR8: the overlay and the base load as one. Each case: the modules' current
+    /// hashes, and what loads. Before Dec 21 the libraries were checked apart: an overlay holding
+    /// a module's previous version loaded for another module's sake (the 2nd and 4th cases), and
+    /// one all current loaded the base it is linked against with an older module in it (the 3rd),
+    /// so the code before the last edit ran.
     #[test]
-    fn overlay_members_interpose_on_the_base() {
-        use super::{LibraryIndex, Member, attribute};
-        use std::path::PathBuf;
+    fn an_overlay_and_its_base_load_only_with_every_module_current() {
         let index = |lib: &str, members: &[(&str, &str)]| LibraryIndex {
             lib: PathBuf::from(lib),
             compiler: "k".into(),
@@ -3777,37 +3889,59 @@ mod tests {
                 .map(|(m, h)| (m.to_string(), h.to_string()))
                 .collect(),
         };
-        let base = index("base.so", &[("A", "a1"), ("B", "b1")]);
+        let base = index("base.so", &[("A", "a1"), ("B", "b1"), ("C", "c1")]);
         let overlay = index("overlay.so", &[("B", "b2"), ("C", "c2")]);
-        let attr = |m: &str, h: &str| attribute(m, Some(h), Some(&base), Some(&overlay));
-        let member = |lib: &str, fresh: bool, overlay: bool, m: &str| Member {
-            lib: PathBuf::from(lib),
-            compiler: "k".into(),
-            fresh: if fresh {
-                Ok(())
-            } else {
-                Err(format!("{m} changed since the library was built"))
-            },
-            overlay,
+        let loads = |compiler: &str, now: &[(&str, &str)]| {
+            let mut l = LazyLib {
+                base: Some((base.lib.clone(), "k".into())),
+                overlay: Some((overlay.lib.clone(), "k".into())),
+                ..Default::default()
+            };
+            for (m, h) in now {
+                if let Some(v) = versions(m, Some(h), Some(&base), Some(&overlay)) {
+                    l.note(v);
+                }
+            }
+            l.decide(compiler).0
         };
-        // Relinked into the overlay: the overlay's object.
-        assert_eq!(attr("B", "b2"), Some(member("overlay.so", true, true, "B")));
-        // Unchanged since the base: the base's object.
-        assert_eq!(attr("A", "a1"), Some(member("base.so", true, false, "A")));
-        // Changed again since the overlay: the base's, stale (the base is not loaded).
-        assert_eq!(attr("B", "b3"), Some(member("base.so", false, false, "B")));
-        // Only in the overlay, changed since: the overlay's, stale.
+        let cases: &[(&[(&str, &str)], Loaded)] = &[
+            // The overlay's modules as it holds them: the base's older versions are interposed on.
+            (&[("A", "a1"), ("B", "b2"), ("C", "c2")], Loaded::Pair),
+            // B edited since the overlay: its other module being current does not matter.
+            (&[("A", "a1"), ("B", "b3"), ("C", "c2")], Loaded::Neither),
+            // A, in the base alone, edited since: the overlay would load the base.
+            (&[("A", "a2"), ("C", "c2")], Loaded::Neither),
+            // B back to the base's version, the overlay's between them.
+            (&[("B", "b1"), ("C", "c2")], Loaded::Neither),
+            // Every module back to the base's: the base, without the overlay.
+            (&[("A", "a1"), ("B", "b1"), ("C", "c1")], Loaded::Base),
+            // No module of the overlay imported, and D in neither library.
+            (&[("A", "a1"), ("D", "d1")], Loaded::Base),
+        ];
+        for (now, want) in cases {
+            assert_eq!(loads("k", now), *want, "{now:?}");
+            // Whatever order the modules are read in.
+            let back: Vec<_> = now.iter().rev().copied().collect();
+            assert_eq!(loads("k", &back), *want, "{back:?}");
+        }
+        assert_eq!(loads("other", cases[0].0), Loaded::Neither);
+    }
+
+    /// spec 015 FR8, spec 044 OQ1: a package's index may lack the overlay, or the base, and names
+    /// the workspace's one library by the other.
+    #[test]
+    fn every_packages_index_names_the_one_library() {
+        let id = |f: &str| Some((PathBuf::from(f), "k".to_string()));
+        let mut libs = Vec::new();
+        lazy_lib(&mut libs, id("base.so"), None);
+        lazy_lib(&mut libs, id("base.so"), id("overlay.so"));
+        let l = lazy_lib(&mut libs, None, id("overlay.so"));
         assert_eq!(
-            attr("C", "c3"),
-            Some(member("overlay.so", false, true, "C"))
+            (l.base.clone(), l.overlay.clone()),
+            (id("base.so"), id("overlay.so"))
         );
-        // A module of neither library.
-        assert_eq!(attr("D", "d1"), None);
-        // Without an overlay, as before.
-        assert_eq!(
-            attribute("B", Some("b1"), Some(&base), None),
-            Some(member("base.so", true, false, "B"))
-        );
+        lazy_lib(&mut libs, id("other.so"), None);
+        assert_eq!(libs.len(), 2);
     }
     use super::*;
 
@@ -3906,10 +4040,15 @@ mod tests {
         std::fs::write(lib_dir.join("A").join("B.ir"), b"ir").unwrap();
         std::fs::write(lib_dir.join("A").join("B.ir.hash"), "0123456789abcdef").unwrap();
         let olean = lib_dir.join("A").join("B.olean");
+        // (a value of the test's own: the process's is every test's)
+        let lazy = || Lazy {
+            dirs: vec![LazyDir::of(&lib_dir).unwrap()],
+            ..Default::default()
+        };
         let decide = |path: &Path| {
-            register(std::slice::from_ref(&lib_dir));
-            note_import(path);
-            ensure_loaded()
+            let mut lazy = lazy();
+            lazy.note(path, None, true);
+            lazy.load()
         };
         // A current member: the library is loaded if its seal holds; this one has none, so it is
         // refused before any `dlopen` (spec 003 FR14), which shows it was attempted.
@@ -3931,6 +4070,41 @@ mod tests {
         // No member imported: nothing to decide.
         let r = decide(&lib_dir.join("A").join("Other.olean"));
         assert!(r.is_empty(), "{r:?}");
+        // A member read from the pack its setup file names (`lake build`): nothing loads for it.
+        let index = LibraryIndex {
+            lib: lib.clone(),
+            compiler: compiler_key(),
+            members: [("A.B", "0123456789abcdef"), ("A.C", "older")]
+                .into_iter()
+                .map(|(m, h)| (m.to_string(), h.to_string()))
+                .collect(),
+        };
+        index.write(&slean_dir.join(LIBRARY_FILE)).unwrap();
+        let mut two = lazy();
+        // (its file in Lake's artifact cache, as another build of it left it)
+        let cached = dir.join("0011223344556677.olean");
+        std::fs::write(cached.with_extension("ir.hash"), "newer").unwrap();
+        two.note(&cached, Some("A.C"), false);
+        assert!(two.load().is_empty());
+        // Nor for another member, current: this one was edited since the library was built.
+        two.note(&olean, None, true);
+        let r = two.load();
+        assert_eq!(r.len(), 1);
+        assert!(r[0].as_ref().unwrap_err().contains("A.C changed"), "{r:?}");
+        // A snapshot whose closures are all in the overlay names it alone: its base goes with it
+        // (neither is sealed here, which is what refuses them).
+        let over = dir.join("libpkg.overlay.slean.so");
+        let overlay = LibraryIndex {
+            lib: over.clone(),
+            compiler: compiler_key(),
+            members: Default::default(),
+        };
+        overlay.write(&slean_dir.join(OVERLAY_FILE)).unwrap();
+        let mut snapshot = lazy();
+        snapshot.note_libraries(&[&over]);
+        let r = snapshot.load();
+        assert_eq!(r.len(), 1);
+        assert!(r[0].as_ref().unwrap_err().contains("not sealed"), "{r:?}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

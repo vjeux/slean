@@ -174,9 +174,9 @@ pub fn load_from_env() {
     aot::register(&dirs);
 }
 
-/// The import hook: called with each imported module's `.olean` path as it is read.
-pub fn note_import(olean: &Path) {
-    aot::note_import(olean);
+/// The import hook: called with each module an import reads, as it is read.
+pub fn note_import(m: &slean_olean_abi::externs::ModuleRead<'_>) {
+    aot::note_import(m.olean, m.module, m.loads);
 }
 
 /// spec 015 FR4: the packages' native code as a process that runs Lean code takes it: the package
@@ -186,7 +186,7 @@ pub fn note_import(olean: &Path) {
 /// declarations itself and object code reads package constants through the session.
 pub fn set_up() {
     load_from_env();
-    slean_olean_abi::externs::set_olean_read_hook(note_import);
+    slean_olean_abi::externs::set_module_read_hook(note_import);
     slean_olean_abi::externs::set_region_library_hook(load_region_libraries);
 }
 

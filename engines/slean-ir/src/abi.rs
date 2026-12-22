@@ -383,12 +383,7 @@ pub fn run_initializer(sym: &str, builtin: bool) -> Option<bool> {
     if p.is_null() {
         return None;
     }
-    // spec 015 FR4, spec 044 OQ1: in a process running sessions, a package module's initializer
-    // in an ahead-of-time library would set its `[init]` values and its initialized flag in the
-    // library's variables, process-wide: every session runs the module's `[init]` declarations
-    // itself instead (the interpreter's path, which keeps each session's values), calling the
-    // library's code for them.
-    if session_hooks().is_some() && in_aot_library(p as usize) {
+    if !runs_initializer(p as usize) {
         return None;
     }
     // SAFETY: `p` is a module initializer, `lean_object *(uint8_t)` returning an owned `IO`
@@ -397,7 +392,9 @@ pub fn run_initializer(sym: &str, builtin: bool) -> Option<bool> {
         let f = std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn(u8) -> Obj>(p);
         let r = f(u8::from(builtin));
         let ok = lean_io_result_is_ok(r);
-        if !ok {
+        if ok {
+            note_initializer_run(p as usize);
+        } else {
             lean_io_result_show_error(r);
         }
         lean_dec(r);
@@ -628,14 +625,69 @@ pub fn allow_native_object(path: &Path) {
 }
 
 /// spec 015 FR4, spec 044 OQ1: takes the loaded ahead-of-time library `path` out of the objects
-/// whose functions implement declarations, for good: a process running sessions found one of its
-/// modules changed since it was built (rebuilt while the process ran), so no later lookup
-/// ([`lookup_native`]) returns its code, which may call the module's old version. Returns whether
-/// it was among them. The code stays mapped: what found it before keeps it (an older
-/// environment's interpreter and compiled code, for whose imports it is current).
+/// whose functions implement declarations, for good: an import found one of its modules changed
+/// since it was built (rebuilt while the process ran), so no later lookup ([`lookup_native`])
+/// returns its code, which may call the module's old version. Returns whether it was among them.
+/// The code stays mapped: what found it before keeps it (an older environment's compiled code,
+/// for whose imports it is current), and so do the values its initializers set
+/// ([`retired_variable`]).
 pub fn retire_native_object(path: &Path) -> bool {
     let p = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     native_objects().write().unwrap().remove(&p)
+}
+
+/// The ahead-of-time library `addr` is in, when it was retired ([`retire_native_object`]).
+fn in_retired_library(addr: usize) -> bool {
+    let file = || {
+        mapped_file(addr, false).or_else(|| {
+            let (file, _) = object_of(addr as *const c_void)?;
+            Some(std::fs::canonicalize(&file).unwrap_or(file))
+        })
+    };
+    in_aot_library(addr) && file().is_some_and(|f| !native_objects().read().unwrap().contains(&f))
+}
+
+/// spec 015 FR72: the variable `name` of a retired library ([`retire_native_object`]) whose
+/// module's initializer (`init`: `initialize_…`, or one of its phases') ran before, null when there
+/// is none. A module's `[init]` declarations run once in a process, whatever version of the module
+/// it imports later (Lean's `interpretedModInits`): their values stay where they were set.
+pub fn retired_variable(name: &str, init: &str) -> *mut c_void {
+    let ran = |phase: &&str| {
+        let p = lookup_symbol(&format!("{phase}{init}")) as usize;
+        p != 0 && INITIALIZERS_RUN.lock().unwrap().contains(&p)
+    };
+    let p = lookup_symbol(name);
+    if p.is_null() || !in_retired_library(p as usize) || !["", "runtime_", "meta_"].iter().any(ran)
+    {
+        return std::ptr::null_mut();
+    }
+    p
+}
+
+/// The module initializers of ahead-of-time libraries that ran in this process, by address.
+static INITIALIZERS_RUN: std::sync::Mutex<std::collections::BTreeSet<usize>> =
+    std::sync::Mutex::new(std::collections::BTreeSet::new());
+
+/// Whether the module initializer at `p` is this process's to run; else its module counts as
+/// having no native one, and its `[init]` declarations are interpreted.
+///
+/// spec 015 FR72, spec 044 OQ1: in a process running sessions, a package module's initializer in an
+/// ahead-of-time library would set its `[init]` values and its initialized flag in the library's
+/// variables, for every session: each runs the module's `[init]` declarations itself, which keeps
+/// each session's values, calling the library's code for them. A retired library's initializers
+/// are an older version's, but those that ran before it was retired: their modules are
+/// initialized (running one again does nothing).
+pub fn runs_initializer(p: usize) -> bool {
+    !in_aot_library(p)
+        || session_hooks().is_none()
+            && (INITIALIZERS_RUN.lock().unwrap().contains(&p) || !in_retired_library(p))
+}
+
+/// Notes that the module initializer at `p` ran ([`runs_initializer`]).
+pub fn note_initializer_run(p: usize) {
+    if in_aot_library(p) {
+        INITIALIZERS_RUN.lock().unwrap().insert(p);
+    }
 }
 
 /// The file (canonical path) of the object holding `addr`, from `/proc/self/maps` (`None`
