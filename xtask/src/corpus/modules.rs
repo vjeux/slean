@@ -333,6 +333,7 @@ mod tests {
                 pss_anon_kb: None,
             },
             log: normalize_log(log, &[]),
+            seconds: Default::default(),
             outputs: files(outputs),
             packs: Some(
                 packs
