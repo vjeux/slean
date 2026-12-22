@@ -1556,6 +1556,13 @@ pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> 
     r
 }
 
+impl SynthState {
+    /// Whether the local context the search runs in has the question's free variable `k`.
+    pub(super) fn scope_has(&self, k: u32) -> bool {
+        self.scope.contains(&k)
+    }
+}
+
 /// Runs `f` with a single `SynthState` open for `base_lctx` (`seed.base_local_instances`), so a
 /// multi-node Stage 4c `elab_term` tree resolves all its instance metavariables without rebuilding
 /// `local_insts` / `InstTree` / `SYNTH_MEMO` on every `synth_pending` call.
