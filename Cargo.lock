@@ -1370,6 +1370,7 @@ dependencies = [
  "slean-kernel",
  "slean-olean",
  "slean-term",
+ "slean-test-env",
  "smallvec",
 ]
 
