@@ -455,13 +455,16 @@ const MODULE_BYTES: u64 = 4 << 30;
 /// and its memory's room for [`MODULE_BYTES`] each allow (spec 010 FR58); its workers are
 /// `ceil(count / AT_ONCE)`.
 pub fn count() -> usize {
-    slean_base::concurrency::capacity(usize::MAX, MODULE_BYTES)
+    // LOCAL, never pushed: as many `lean`s as threads, as stock Lake
+    let each = if std::env::var_os("PD_SPAWN").is_some() { 1 << 29 } else { MODULE_BYTES };
+    slean_base::concurrency::capacity(usize::MAX, each)
 }
 
 /// spec 031 FR104: the machine's lanes, the same for every build on it: one per processor, and at
 /// most one per [`MODULE_BYTES`] of its memory (spec 010 FR58).
 pub fn machine_count() -> usize {
-    slean_base::concurrency::machine_capacity(MODULE_BYTES)
+    let each = if std::env::var_os("PD_SPAWN").is_some() { 1 << 29 } else { MODULE_BYTES };
+    slean_base::concurrency::machine_capacity(each)
 }
 
 /// spec 044 FR35: the build's memory budget (MiB): half the machine's memory (its cgroup's limit
@@ -537,6 +540,10 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
         .iter()
         .map(|(k, v)| (k.to_string(), v.clone()))
         .collect();
+    // LOCAL, never pushed: every module in a `lean` of its own
+    if std::env::var_os("PD_SPAWN").is_some() {
+        return None;
+    }
     with_slot(Kind::Lean, || {
         if !OUT_OF_PROCESS.with(|c| c.get())
             && let Some(runner) = IN_PROCESS.get()
