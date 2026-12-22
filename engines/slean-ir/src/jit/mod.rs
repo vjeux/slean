@@ -2087,9 +2087,11 @@ impl Jit {
     }
 
     /// spec 046 FR3: whether `d` can have an internal entry returning in registers: a function of
-    /// the `tail` convention ([`Jit::tail_compatible`]).
+    /// the `tail` convention ([`Jit::tail_compatible`]), but for a wrapper that takes its parameters as one
+    /// array ([`takes_array`]): a call would have to make the array first.
     pub(super) fn mv_eligible(&self, d: &Decl) -> bool {
-        self.signature(d, false).call_conv == CallConv::Tail
+        !takes_array(d.name(), d.params().len())
+            && self.signature(d, false).call_conv == CallConv::Tail
     }
 
     /// spec 046 FR3: declares the internal entries of the unit's functions `plans` gives a layout
