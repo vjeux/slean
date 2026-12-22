@@ -573,7 +573,7 @@ fn path(p: &str) -> FilePath {
 
 /// `System.FilePath.pathExists p`: whether its metadata can be read (symbolic links followed).
 fn path_exists(p: &FilePath) -> bool {
-    lean_types::externs::init::system::io::metadata(p).is_ok()
+    slean_rt_core::observe::own(|| lean_types::externs::init::system::io::metadata(p).is_ok())
 }
 
 fn join(base: &str, rel: &str) -> FilePath {

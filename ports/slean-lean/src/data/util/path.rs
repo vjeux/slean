@@ -715,6 +715,12 @@ fn search_path_eq(a: &List<FilePath>, b: &List<FilePath>) -> bool {
 #[lean_obj::lean_export("Lean.findOLean", io, boxed)]
 pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
     slean_rt::observe::outside();
+    find_olean_own(m)
+}
+
+/// [`find_olean`], for slean's own code: Lean code that asks reaches outside itself (spec 043 FR3), and
+/// an import reads the toolchain's files or tells of itself ([`crate::env::module_data::import_modules`]).
+pub(crate) fn find_olean_own(m: Name) -> Result<FilePath, IoError> {
     let sp = List::<FilePath>::from_obj(search_path_ref().get());
     let ext = LString::new("olean");
     // spec 017 FR44: a package whose root module is only a `.slean` file or in a store (with

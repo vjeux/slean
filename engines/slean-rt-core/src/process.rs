@@ -142,7 +142,8 @@ fn win_child_kill(pid: Pid) -> Result<(), c_int> {
 /// signal killed).
 #[abi(frame)]
 pub fn lean_io_process_child_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
+    // (how it ends is the process's own, whose start was told)
+    crate::observe::outside().known();
     #[cfg(unix)]
     let code =
         crate::os::wait_child(pid_of(child), true).and_then(|s| s.map(exit_code).ok_or(libc::EIO));
@@ -196,7 +197,7 @@ pub fn lean_io_process_child_pid(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> u32
 /// `takeStdin : Child cfg → IO (cfg.stdin.toHandleType × Child {cfg with stdin := .null})`
 #[abi(frame)]
 pub fn lean_io_process_child_take_stdin(_cfg: Borrowed<'_>, child: Owned) -> Owned {
-    crate::observe::outside();
+    crate::observe::outside().known();
     let c = child.borrow();
     // the same layout: three handles (the first none now), the pid, the `setsid` flag
     let mut scalars = c.ctor_u32(3 * 8).to_ne_bytes().to_vec();
@@ -578,7 +579,7 @@ unsafe fn posix_spawn_child(
 }
 
 #[cfg(unix)]
-fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
+fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
     let (modes, inherit_env, do_setsid) = (a.modes, a.inherit_env, a.setsid);
     let own = session_streams();
     let pipes = [
@@ -616,13 +617,13 @@ fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
             None => Some(cstring(given)),
         },
     };
-    if slean_base::observe::on() {
-        let argv_b: Vec<&[u8]> = argv_c.iter().map(|s| s.as_bytes()).collect();
-        slean_base::observe::emit(&slean_base::observe::Event::Spawn {
-            argv: &argv_b,
-            cwd: cwd_c.as_ref().map(|c| c.as_bytes()),
-        });
-    }
+    let argv_b: Vec<&[u8]> = argv_c.iter().map(|s| s.as_bytes()).collect();
+    seen.is(|| slean_base::observe::Event::Spawn {
+        argv: &argv_b,
+        cwd: cwd_c.as_ref().map(|c| c.as_bytes()),
+        same_env: inherit_env && env_c.is_empty(),
+        prints: modes[1] == INHERIT || modes[2] == INHERIT,
+    });
     // SAFETY: every C string and argv pointer is built (above) before `posix_spawnp` or `fork`;
     // a forked child only sets up its signals, environment, descriptors, directory and session,
     // then `execvp`s or `_exit`s. The parent closes its pipe ends and wraps the others in fresh
@@ -721,7 +722,9 @@ fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
 }
 
 #[cfg(windows)]
-fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
+fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
+    // (no plan is kept on Windows, spec 031 FR106)
+    drop(seen);
     use std::os::windows::io::IntoRawHandle;
     use std::os::windows::process::CommandExt;
     use std::process::{Command, Stdio};
@@ -849,9 +852,9 @@ pub fn lean_io_process_spawn(args: Owned) -> Owned {
         slean_base::fsgate::wait_bytes(cmd);
     }
     // spec 031 FR105: a process a lake worker's run spawned.
-    crate::observe::spawn(cmd.unwrap_or_default());
+    let seen = crate::observe::spawn(cmd.unwrap_or_default());
     crate::runs::effect();
-    match spawn(&a) {
+    match spawn(&a, seen) {
         Ok(r) => r,
         Err(e) => Owned::io_os_error(e, None),
     }

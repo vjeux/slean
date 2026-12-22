@@ -396,8 +396,12 @@ pub fn lean_uv_getrusage() -> Owned {
 /// `Std.Internal.UV.System.exePath : IO String`
 #[abi(frame)]
 pub fn lean_uv_exepath() -> Owned {
-    crate::observe::outside();
-    ok_string(sys::exepath())
+    let seen = crate::observe::outside();
+    let path = sys::exepath();
+    if let Ok(path) = &path {
+        seen.is(|| slean_base::observe::Event::AppPath { path: Some(path) });
+    }
+    ok_string(path)
 }
 
 /// `Std.Internal.UV.System.freeMemory : IO UInt64`

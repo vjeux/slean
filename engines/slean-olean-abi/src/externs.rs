@@ -263,7 +263,7 @@ pub unsafe extern "C" fn lean_compacted_region_save(
     prev: lean_obj_arg,
     allow_closures: u8,
 ) -> lean_obj_res {
-    slean_rt::observe::outside();
+    let seen = slean_rt::observe::outside();
     // SAFETY: the function's contract.
     unsafe {
         let allow = allow_closures != 0;
@@ -278,6 +278,11 @@ pub unsafe extern "C" fn lean_compacted_region_save(
         };
         let st = &mut *(lean_get_external_data(handle) as *mut SaveState);
         let path = str_of(fname);
+        seen.is(|| slean_base::observe::Event::Mutate {
+            what: "write",
+            path: path.as_bytes(),
+            changed: true,
+        });
         let result = save_part(st, data, allow)
             .map_err(|e| format!("failed to write '{path}': {e}"))
             .and_then(|bytes| {
@@ -453,18 +458,16 @@ pub unsafe extern "C" fn lean_compacted_region_read(
     fname: b_lean_obj_arg,
     deps: b_lean_obj_arg,
 ) -> lean_obj_res {
-    slean_rt::observe::outside();
+    let seen = slean_rt::observe::outside();
     // SAFETY: the function's contract.
     unsafe {
         let path = str_of(fname);
         // spec 031 FR106: a region file is what a recorded `lake build` read (its stamp, or its
         // absence: a part a store holds is observed through the store).
-        if slean_base::observe::on() {
-            slean_base::observe::emit(&slean_base::observe::Event::Read {
-                path: path.as_bytes(),
-                stamp: slean_base::observe::Stamp::at(std::path::Path::new(&path), true),
-            });
-        }
+        seen.is(|| slean_base::observe::Event::Read {
+            path: path.as_bytes(),
+            stamp: slean_base::observe::Stamp::at(std::path::Path::new(&path), true),
+        });
         let deps = dep_regions(deps);
         // A module's main `.olean`, or its IR's first file (read with no earlier parts).
         let ir = [".ir.sig", ".ir"].iter().any(|e| path.ends_with(e));

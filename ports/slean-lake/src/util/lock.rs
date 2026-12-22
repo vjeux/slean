@@ -10,6 +10,22 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io::Stream;
 use lean_types::init::system::io_error::{Error as IoError, ErrorView};
 
+/// `IO.FS.Handle.lock` of a lock of Lake's own. Who else holds it, and how long that took, is no input
+/// of a build (spec 031 FR106).
+pub(crate) fn lock(h: &Obj, exclusive: bool) -> Result<Obj, IoError> {
+    slean_rt::observe::own(|| lean_types::externs::init::system::io::lock(h, exclusive))
+}
+
+/// `IO.FS.Handle.tryLock` of a lock of Lake's own ([`lock`]).
+pub(crate) fn try_lock(h: &Obj, exclusive: bool) -> Result<bool, IoError> {
+    slean_rt::observe::own(|| lean_types::externs::init::system::io::try_lock(h, exclusive))
+}
+
+/// `IO.FS.Handle.unlock` of a lock of Lake's own ([`lock`]).
+pub(crate) fn unlock(h: &Obj) -> Result<Obj, IoError> {
+    slean_rt::observe::own(|| lean_types::externs::init::system::io::unlock(h))
+}
+
 /// `IO.FS.Mode.writeNew`.
 const MODE_WRITE_NEW: u8 = 2;
 

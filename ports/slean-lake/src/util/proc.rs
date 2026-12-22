@@ -96,9 +96,9 @@ fn note_effects(args: &SpawnArgs) -> Option<(SpawnArgs, slean_rt::runs::Run)> {
     Some((args, run))
 }
 
-lean_obj::import! {
-    /// `IO.Process.Child.pid`
-    fn child_pid(cfg: &Obj, child: &Obj) -> u32 = "lean_io_process_child_pid";
+/// An `IO.Process.Child`'s process id: its scalar, after its three handles.
+fn child_pid(child: &Obj) -> u32 {
+    child.ctor().expect("a Child").u32(0)
 }
 
 /// `IO.Process.output args input`, in one of the build's process slots of its kind (spec 031
@@ -116,8 +116,7 @@ fn io_output(
         let args = noted.as_ref().map_or(args, |(args, _)| args.clone());
         let child = spawn_for_output(args, input)?;
         // spec 031 FR125: a module's `lean` ends with the build a signal ends.
-        let _running = (kind == Kind::Lean)
-            .then(|| ModuleProcess::new(child_pid(&Obj::boxed(0), child.as_obj())));
+        let _running = (kind == Kind::Lean).then(|| ModuleProcess::new(child_pid(child.as_obj())));
         output_of(child)
     })
 }

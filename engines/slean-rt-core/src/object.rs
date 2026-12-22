@@ -1185,7 +1185,8 @@ pub fn lean_max_small_nat(_unit: Owned) -> Owned {
 
 #[abi(frame)]
 pub fn lean_dbg_trace(s: Owned, f: Owned) -> Owned {
-    crate::observe::outside();
+    // (the stream it prints to says what it printed)
+    crate::observe::outside().known();
     crate::io::eprintln(s);
     f.apply_unit()
 }

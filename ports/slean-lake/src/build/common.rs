@@ -1229,7 +1229,7 @@ pub(crate) fn build_action_in(
         }
         return Err(m.log.error("target is out-of-date and needs to be rebuilt"));
     }
-    let start = lean_types::externs::init::system::io::mono_ms_now();
+    let start = slean_rt::io::mono_ms();
     let r = (|| {
         let ini = m.log.pos();
         let a = m.run(build)?;
@@ -1243,9 +1243,7 @@ pub(crate) fn build_action_in(
             .io(crate::util::io::remove_file_if_exists(&no_build_file))?;
         Ok(a)
     })();
-    let end = lean_types::externs::init::system::io::mono_ms_now();
-    let elapsed = end.sub(&start).to_u64().unwrap_or(0);
-    m.add_build_time(elapsed);
+    m.add_build_time(slean_rt::io::mono_ms().saturating_sub(start));
     r
 }
 

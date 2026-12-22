@@ -2240,7 +2240,7 @@ pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, Io
         let walked = match known {
             Some(w) => w,
             None => {
-                let m_file = crate::data::util::path::find_olean(m.clone())?;
+                let m_file = crate::data::util::path::find_olean_own(m.clone())?;
                 let olean = PathBuf::from(m_file.to_string().as_str());
                 let Some((path, row)) = locate(&m, &olean) else {
                     // Not held by a pack (an `.olean`, a store): its worker reads it.

@@ -427,11 +427,7 @@ pub fn scan_jobs(
 
 /// The rest of the update period (`updateFrequency` since the last update), in milliseconds.
 fn rest_of_period(ctx: &Ctx, s: &State) -> u64 {
-    let now = lean_types::externs::init::system::io::mono_ms_now();
-    let elapsed = now
-        .to_u64()
-        .unwrap_or(u64::MAX)
-        .saturating_sub(s.last_update.to_u64().unwrap_or(0));
+    let elapsed = slean_rt::io::mono_ms().saturating_sub(s.last_update.to_u64().unwrap_or(0));
     ctx.update_frequency.saturating_sub(elapsed)
 }
 
@@ -440,9 +436,10 @@ fn sleep_core(ctx: &Ctx, s: &mut State) {
     slean_rt::alloc::collect_if_due();
     let sleep = rest_of_period(ctx, s);
     if sleep > 0 {
-        let _ = slean_init::system::init::system::io::sleep(sleep as u32);
+        let _ =
+            slean_rt::observe::own(|| slean_init::system::init::system::io::sleep(sleep as u32));
     }
-    s.last_update = lean_types::externs::init::system::io::mono_ms_now();
+    s.last_update = lean_obj::Nat::from_u64(slean_rt::io::mono_ms());
 }
 
 /// Whether every job of `jobs` is done (`IO.getTaskState` is `finished`).
@@ -464,7 +461,7 @@ fn sleep_until_done_core(ctx: &Ctx, s: &mut State, unfinished: &LArray<Obj>) {
     // lakefile's import left free pages) goes back, as an idle worker's does
     slean_rt::alloc::collect_if_due();
     sleep_until(rest_of_period(ctx, s), || all_finished(unfinished));
-    s.last_update = lean_types::externs::init::system::io::mono_ms_now();
+    s.last_update = lean_obj::Nat::from_u64(slean_rt::io::mono_ms());
 }
 
 /// Sleeps `ms` milliseconds, or until `done()` holds (checked every millisecond).
@@ -626,7 +623,7 @@ fn run_monitor(
         total_jobs: Nat::from_u64(0),
         failures,
         reset_ctrl,
-        last_update: lean_types::externs::init::system::io::mono_ms_now(),
+        last_update: lean_obj::Nat::from_u64(slean_rt::io::mono_ms()),
         spinner_idx: 0,
         wants_rebuild: false,
     };
