@@ -301,17 +301,14 @@ fn single_table() -> &'static crate::sync::Mutex<HashMap<(usize, u32), lean_obj:
     T.get_or_init(Default::default)
 }
 
-/// The pack's path, the pack and the entries' row of the deferred marker `entries`, unless its
-/// entries were built whole already.
-fn deferred_unbuilt(entries: &LArray<Obj>) -> Option<(Arc<Path>, Rc<PackMat>, u32)> {
+/// The pack of the deferred marker `entries` and the entries' row in it, unless they were built
+/// whole already.
+fn deferred_unbuilt(entries: &LArray<Obj>) -> Option<(DeferredPack, u32)> {
     if !entries.is_empty() {
         return None;
     }
     let (pack, row, built) = deferred_at(entries.as_obj().addr())?;
-    if built.is_some() {
-        return None;
-    }
-    Some((pack.0.clone(), deferred_pack(pack)?, row))
+    built.is_none().then_some((pack, row))
 }
 
 /// spec 015 FR74: the pack that holds the entries of the deferred marker `entries`, built or not:
@@ -321,16 +318,16 @@ pub fn deferred_source(entries: &LArray<Obj>) -> Option<(Arc<Path>, [u8; 32])> {
     Some((path, pack.content_id))
 }
 
-/// The value row of the entry named `name` among the deferred entries at row `row` of `b`'s pack (a
-/// module's entries sorted by `Name.quickCmp`): a binary search on the hashes the pack's name table
-/// keeps, building only the name whose hash is `name`'s (the entry's, which its build reads again).
+/// The value row of the entry named `name` among the deferred entries at row `row` of `pack` (a
+/// module's entries sorted by `Name.quickCmp`): a binary search on the names of the pack's table,
+/// by the hashes it keeps, building none of them.
 /// An entry's name is its first field (an IR declaration's, a signature's, a pair's), or that of the
 /// structure its first field is: an LCNF `Decl` extends its `Signature`, which holds the name.
-fn deferred_row(b: &mut Builder<'_>, row: u32, name: &Name) -> Result<Option<u32>, Error> {
-    use slean_rt::containers::name::{hash_of, quick_cmp, quick_cmp_aux};
+fn deferred_row(pack: &Pack, row: u32, name: &Name) -> Result<Option<u32>, Error> {
+    use slean_rt::containers::name::{hash_of, quick_cmp};
     use std::cmp::Ordering::{Equal, Greater, Less};
     let key = hash_of(name.as_obj());
-    let values = b.tables.0;
+    let (tt, values) = (TermTables::of(pack)?, pack.values()?);
     let arr = values.get(row)?;
     let (mut lo, mut hi) = (0usize, arr.len());
     while lo < hi {
@@ -343,8 +340,8 @@ fn deferred_row(b: &mut Builder<'_>, row: u32, name: &Name) -> Result<Option<u32
             field = values.get(parent)?.field(0)?;
         }
         let ord = match field {
-            Ref::Name(id) => match b.tt.name(id)?.hash().cmp(&key) {
-                Equal => quick_cmp_aux(&Name::from_obj(b.obj(field)?), name),
+            Ref::Name(id) => match tt.name(id)?.hash().cmp(&key) {
+                Equal => cmp_name(&tt, id, name)?,
                 o => o,
             },
             Ref::Scalar(0) => quick_cmp(&c::name_anonymous(), name),
@@ -369,37 +366,31 @@ pub fn find_deferred(
     entries: &LArray<Obj>,
     name: &Name,
 ) -> Option<Option<(Arc<Path>, [u8; 32], u32)>> {
-    let (path, held, row) = deferred_unbuilt(entries)?;
-    let found = outside_heartbeats(|| held.with(|b| deferred_row(b, row, name)));
-    Some(found.ok()?.map(|d| (path, held.pack.content_id, d)))
+    let ((path, pack), row) = deferred_unbuilt(entries)?;
+    let found = deferred_row(&pack, row, name).ok()?;
+    Some(found.map(|d| (path, pack.content_id, d)))
 }
 
 /// spec 017 FR59: the entry named `name` of the entries the deferred marker `entries` stands for
 /// ([`find_deferred`]), built alone: the interpreter's lookup of one declaration built every
 /// declaration of its module. `None` and `Some(None)` as [`find_deferred`].
 pub fn deferred_entry(entries: &LArray<Obj>, name: &Name) -> Option<Option<Obj>> {
-    let (_, held, row) = deferred_unbuilt(entries)?;
-    let key = entries.as_obj().addr();
-    let found = outside_heartbeats(|| {
-        held.with(|b| {
-            let Some(d) = deferred_row(b, row, name)? else {
-                return Ok(None);
-            };
-            let singles = single_table().lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(p) = singles.get(&(key, d)) {
-                return Ok(Some(p.to_owned()));
-            }
-            drop(singles);
-            let decl = b.value(d)?;
-            decl.mark_persistent();
-            if let Some(p) = lean_obj::Persistent::of(&decl) {
-                let mut singles = single_table().lock().unwrap_or_else(|e| e.into_inner());
-                singles.insert((key, d), p);
-            }
-            Ok(Some(decl))
-        })
-    });
-    found.ok()
+    let (pack, row) = deferred_unbuilt(entries)?;
+    let Some(d) = deferred_row(&pack.1, row, name).ok()? else {
+        return Some(None);
+    };
+    let at = (entries.as_obj().addr(), d);
+    let singles = || single_table().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(p) = singles().get(&at) {
+        return Some(Some(p.to_owned()));
+    }
+    let held = deferred_pack(pack)?;
+    let decl = outside_heartbeats(|| held.with(|b| b.value(d))).ok()?;
+    decl.mark_persistent();
+    if let Some(p) = lean_obj::Persistent::of(&decl) {
+        singles().insert(at, p);
+    }
+    Some(Some(decl))
 }
 
 /// spec 017 FR59: the entry named `name` of a module's `entries` as imported (sorted by
@@ -977,29 +968,33 @@ impl PackMat {
     }
 }
 
-/// Whether name row `id` of a pack is the name `m`, component by component.
-fn name_is(tt: &TermTables<'_>, mut id: u32, m: &Name) -> Result<bool, Error> {
-    use lean_types::init::prelude::NameView;
-    let mut n = m.clone();
+/// Whether name row `id` of a pack is the name `m`.
+fn name_is(tt: &TermTables<'_>, id: u32, m: &Name) -> Result<bool, Error> {
+    Ok(cmp_name(tt, id, m)?.is_eq())
+}
+
+/// `Name.quickCmpAux` of name row `id` of a pack and the name `m` (slean-rt's `quick_cmp_aux`):
+/// component by component from the last one, anonymous first, numbers before strings.
+fn cmp_name(tt: &TermTables<'_>, mut id: u32, m: &Name) -> Result<std::cmp::Ordering, Error> {
+    use lean_types::init::prelude::NameView as N;
+    use slean_term::NameView as V;
+    use std::cmp::Ordering::{Equal, Greater, Less};
+    let mut n = m;
     loop {
-        let row = tt.name(id)?.view();
-        let next = match (row, n.view()) {
-            (slean_term::NameView::Anonymous, NameView::Anonymous) => return Ok(true),
-            (slean_term::NameView::Str(p, s), NameView::Str { pre, str })
-                if tt.str(s.0)? == str.as_str() =>
-            {
-                id = p.0;
-                pre.clone()
+        let (order, prefix, pre) = match (tt.name(id)?.view(), n.view()) {
+            (V::Anonymous, N::Anonymous) => return Ok(Equal),
+            (V::Anonymous, _) | (V::Num(..), N::Str { .. }) => return Ok(Less),
+            (_, N::Anonymous) | (V::Str(..), N::Num { .. }) => return Ok(Greater),
+            (V::Str(p, s), N::Str { pre, str }) => {
+                (tt.str(s.0)?.as_bytes().cmp(str.as_bytes()), p, pre)
             }
-            (slean_term::NameView::Num(p, k), NameView::Num { pre, i })
-                if i.to_u64() == Some(k) =>
-            {
-                id = p.0;
-                pre.clone()
-            }
-            _ => return Ok(false),
+            // (a row's number is under 2^64)
+            (V::Num(p, k), N::Num { pre, i }) => (i.to_u64().map_or(Less, |i| k.cmp(&i)), p, pre),
         };
-        n = next;
+        if order != Equal {
+            return Ok(order);
+        }
+        (id, n) = (prefix.0, pre);
     }
 }
 
@@ -2966,12 +2961,7 @@ pub fn release_open() {
             }
         }
     });
-    DEFERRED_OPEN.with(|o| {
-        for (_, p) in o.borrow_mut().drain() {
-            if let Ok(p) = Rc::try_unwrap(p) {
-                p.memo.into_inner().forget();
-            }
-        }
-    });
+    // (released, not forgotten: a build that failed leaves rows that nothing holds)
+    DEFERRED_OPEN.with(|o| o.borrow_mut().clear());
     prune_shared_memos();
 }

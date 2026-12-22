@@ -797,6 +797,81 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR59: a lookup of a pack-held module's declaration by its name builds none of the pack's
+/// names: the thread holds as much after looking each IR declaration of `Init.Prelude` up as before,
+/// and once it let go of its packs. The names each module's initializers looked up, about 23,000,
+/// were built and stayed in Lake's process for the whole `lake build`.
+#[test]
+fn a_lookup_in_a_pack_builds_no_name() {
+    use lean_types::lean::environment::ModuleDataApi as _;
+    use slean_lean::env::pack_read::{deferred_entries, find_deferred, release_open};
+    let dir = std::env::temp_dir().join(format!("slean-pack-ir-names-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    // two packs of the same declarations: the names are read from the entries of one, built whole,
+    // and looked up in the other
+    let entries_of = |at: &str, with| {
+        let at = dir.join(at);
+        std::fs::create_dir_all(&at).unwrap();
+        prelude_pack(&at, with)?;
+        let ir = slean_lean::env::pack_read::read_package(&at, &name("Init.Prelude"), true, 2)
+            .expect("the pack holds it")
+            .expect("its IR parts");
+        let entries = ir.iter().last()?.fst().entries().clone();
+        entries
+            .iter()
+            .map(|e| e.snd().clone())
+            .find(|e| slean_lean::env::pack_read::is_deferred_marker(e))
+    };
+    let (Some(one), Some(other)) = (
+        entries_of("one", ("Init.Util", "Init/Util")),
+        entries_of("other", ("Init.Notation", "Init/Notation")),
+    ) else {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    };
+    let decls = deferred_entries(&one).expect("built");
+    let names: Vec<Name> = decls
+        .iter()
+        .map(|d| Name::from_obj(d.ctor().expect("a Decl").field(0).clone()))
+        .collect();
+    assert!(names.len() > 1000, "Init.Prelude's declarations");
+    // what this thread's heaps hold
+    let held = || {
+        let heaps = slean_rt::alloc::heap_stats().heaps;
+        let me = heaps.iter().find(|h| h.mine).expect("this thread's").tid;
+        let mine = heaps.iter().filter(|h| h.tid == me);
+        mine.map(|h| h.usage.live).sum::<usize>()
+    };
+    let before = held();
+    for n in &names {
+        assert!(
+            find_deferred(&other, n)
+                .expect("a deferred marker")
+                .is_some()
+        );
+    }
+    let grown = held().saturating_sub(before);
+    assert!(grown < 4096, "{grown} bytes for {} lookups", names.len());
+    release_open();
+    let kept = held().saturating_sub(before);
+    assert!(
+        kept < 4096,
+        "{kept} bytes kept after the packs were let go of"
+    );
+    // another name that has a declaration's hash is another name
+    for (n, last) in names.iter().step_by(20).flat_map(|n| [(n, ""), (n, "zz")]) {
+        let fields = [
+            lean_obj::Value::into_obj(Name::anonymous()),
+            lean_obj::Value::into_obj(LString::new(last)),
+        ];
+        let hash = slean_rt::containers::name::hash_of(n.obj());
+        let same_hash = lean_obj::Obj::new_ctor(1, fields, 8).u64(0, hash).finish();
+        let found = find_deferred(&other, &lean_obj::Value::from_obj(same_hash));
+        assert!(found.expect("a deferred marker").is_none());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Where `a` and `b` first differ as values (scalars, strings, and the constructors and arrays of
 /// them), `None` when they are the same value. `same` keeps the pairs of objects already found to be
 /// (a value's subterms are shared).
