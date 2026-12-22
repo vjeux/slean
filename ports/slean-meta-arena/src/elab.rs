@@ -1380,7 +1380,7 @@ pub(crate) fn cleanup_annotations<C: ArenaCtx>(
 ) -> ExprId {
     loop {
         let before = e;
-        e = consume_type_annotations(chk, names, crate::offset::consume_mdata(chk, e));
+        e = consume_type_annotations(chk, names, crate::consume_mdata(chk, e));
         if e == before {
             return e;
         }

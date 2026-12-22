@@ -4,25 +4,13 @@
 
 use crate::Checker;
 use crate::defeq::{LB, is_expr_def_eq_aux};
-use crate::{ArenaCtx, Transparency, inst};
+use crate::{ArenaCtx, Transparency, consume_mdata, inst};
 use num_bigint::BigUint;
 use slean_kernel::R;
 use slean_term::{ExprId, ExprView, LevelView, NameId, Terms as _, TermsMut as _};
 
 fn name<C: ArenaCtx>(chk: &mut Checker<'_, C>, dotted: &'static str) -> NameId {
     C::static_name(chk, dotted)
-}
-
-/// `e.consumeMData` (reads 16-byte `ExprNode` directly, zero cold-table access).
-#[inline]
-pub fn consume_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
-    loop {
-        let n = chk.st.expr(e);
-        if n.kind() != slean_term::ExprKind::MData {
-            return e;
-        }
-        e = ExprId(n.raw_b());
-    }
 }
 
 /// The head and arguments of `e` as `match_expr` sees them: `Expr.cleanupAnnotations` of the

@@ -665,7 +665,7 @@ fn mk_binding<C: ArenaCtx>(
             let _ = value;
             return decline("mkBinding: a let variable");
         }
-        let ty = crate::assign::head_beta(chk, decl.ty);
+        let ty = crate::head_beta(chk, decl.ty);
         let ty = elim_mvar_deps(chk, ty);
         let ty = chk.abstract_fvars(ty, &xs[..i]);
         r = if lambda {
@@ -1665,7 +1665,7 @@ impl Synth {
             for a in &answers {
                 let a2 = with_mctx(chk, &c.mctx, |chk| {
                     let e = inst(chk, a.result.expr);
-                    let tr = crate::beta_rev(chk, transformer, &[e], false);
+                    let tr = crate::beta(chk, transformer, &[e]);
                     let tr_type = crate::infer::infer_type(chk, tr)?;
                     // `{ a with result.expr := tr, resultType := trType }`.
                     Ok(Answer {

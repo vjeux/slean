@@ -9,7 +9,6 @@
 //! Apache 2.0. Any other candidate, and any `decide` proof, is declined (Meta's answer stands).
 
 use super::*;
-use crate::offset::consume_mdata;
 use crate::simp_arith::{from_expr, gcd, int_ediv_emod, int_from_expr, int_to_expr, of_nat_value};
 use num_bigint::{BigInt, BigUint};
 
@@ -635,7 +634,7 @@ fn dreduce_ite<C: SimpHost>(
     let id = mk_const(chk, "id", &[LevelId::ZERO]);
     let hint = chk.st.mk_apps(id, &[p, h]);
     let app = chk.st.mk_app(if branch { tb } else { eb }, hint);
-    Ok(Step::Visit(Res::of(crate::assign::head_beta(chk, app))))
+    Ok(Step::Visit(Res::of(crate::head_beta(chk, app))))
 }
 
 /// `reduceIte` / `reduceDIte`: the condition simplified to `True` or `False` picks a branch.
@@ -680,7 +679,7 @@ fn reduce_ite<C: SimpHost>(
         let h = chk.st.mk_apps(of, &[c, pr]);
         let br = if truth { tb } else { eb };
         let app = chk.st.mk_app(br, h);
-        crate::assign::head_beta(chk, app)
+        crate::head_beta(chk, app)
     };
     Ok(Step::Visit(Res {
         expr,
@@ -1217,7 +1216,7 @@ fn nat_offset<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, inc: u32) -> R<O
     let mut e = e;
     let mut total = BigUint::from(inc);
     loop {
-        e = consume_mdata(chk, e);
+        e = crate::consume_mdata(chk, e);
         match as_offset(chk, e)? {
             Some((b, o)) => {
                 total += o;

@@ -15,7 +15,7 @@
 
 use crate::Checker;
 use crate::synth::SynthHost;
-use crate::{ArenaCtx, Config, Transparency, decline, inst};
+use crate::{ArenaCtx, Config, Transparency, beta, decline, inst};
 use rustc_hash::FxHashMap;
 use slean_kernel::R;
 use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
@@ -1403,11 +1403,6 @@ fn is_refl<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<ExprId> {
     } else {
         None
     }
-}
-
-/// `Expr.beta f args`
-fn beta<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId, args: &[ExprId]) -> ExprId {
-    crate::beta_rev(chk, f, args, false)
 }
 
 /// `congrArg? e`: `@congrArg α β a b f h`'s `(α, f, h)`, or `congrFun`'s as one.
@@ -3162,9 +3157,8 @@ fn reduce_proj_fn<C: SimpHost>(
         if !is_constructor_app(chk, args[pi.num_params as usize])? {
             return Ok(None);
         }
-        // `unfoldDefinitionAny? e`; with `backward.whnf.reducibleClassField` the unfolding already
-        // reduced the projection.
-        let e2 = C::with_ignore_transparency(chk, |chk| crate::defeq::unfold_definition(chk, e))?;
+        // With `backward.whnf.reducibleClassField` the unfolding already reduced the projection.
+        let e2 = unfold_definition_any(chk, e, c)?;
         if C::reducible_class_field(chk) {
             Ok(e2)
         } else {
@@ -3186,10 +3180,9 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
     let meta_cfg = s.meta_cfg;
     let trace_unfold = s.traces.rewrite;
     with_cfg(chk, meta_cfg, |chk| {
-        if cfg.beta && crate::assign::is_head_beta_target_fn(chk, f) {
-            // `f.betaRev e.getAppRevArgs`.
+        if cfg.beta && crate::is_head_beta_target_fn(chk, f) {
             let (f, args) = spine(chk, e);
-            return Ok(crate::beta_rev(chk, f, &args, false));
+            return Ok(beta(chk, f, &args));
         }
         if cfg.proj {
             if let Some(r) = reduce_proj(chk, e)? {
@@ -3199,11 +3192,8 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
                 return Ok(r);
             }
         }
-        // `reduceRecMatcher? e`: a matcher's application, a recursor's or a quotient's on a
-        // constructor, an auxiliary recursor (`casesOn`, ...) or `noConfusion` unfolded: Meta's
-        // `whnfCore` reductions the kernel does not know.
         if cfg.iota
-            && let Some(r) = reduce_rec_matcher(chk, e)?
+            && let Some(r) = crate::defeq::reduce_rec_matcher(chk, e)?
         {
             return Ok(r);
         }
@@ -3229,16 +3219,6 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
             None => fold_raw_nat_lit(chk, e),
         }
     })
-}
-
-/// `reduceRecMatcher? e` (Lean/Meta/WHNF.lean): the metadata around `e` consumed, one step of an
-/// application headed by a matcher, a recursor, `Quot`'s or an auxiliary definition.
-pub fn reduce_rec_matcher<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
-    let e = crate::offset::consume_mdata(chk, e);
-    if !matches!(chk.st.expr_view(e), ExprView::App(..)) {
-        return Ok(None);
-    }
-    C::reduce_app(chk, e)
 }
 
 /// `expandLet e vs zetaHave` (Lean/Meta/WHNF.lean): the `let`s (and `have`s under `zetaHave`) at
@@ -3312,9 +3292,9 @@ fn unfold<C: SimpHost>(chk: &mut Checker<'_, C>, cfg: &SimpConfig, e: ExprId) ->
             return Ok(None);
         }
         let r = if C::simp_has_smart_unfolding_decl(chk, fname) {
-            unfold_definition_any(chk, e, fname, args.len())?
+            unfold_definition_any(chk, e, fname)?
         } else if is_match_def(chk, fname) {
-            let Some(v) = unfold_definition_any(chk, e, fname, args.len())? else {
+            let Some(v) = unfold_definition_any(chk, e, fname)? else {
                 return Ok(None);
             };
             handed(
@@ -3355,7 +3335,7 @@ fn unfold<C: SimpHost>(chk: &mut Checker<'_, C>, cfg: &SimpConfig, e: ExprId) ->
             return Ok(None);
         }
     }
-    let r = unfold_definition_any(chk, e, fname, args.len())?;
+    let r = unfold_definition_any(chk, e, fname)?;
     if r.is_some() {
         // `recordSimpTheorem (.decl fName)`
         C::simp_record_decl(chk, fname);
@@ -3381,37 +3361,18 @@ fn is_match_def<C: SimpHost>(chk: &mut Checker<'_, C>, fname: NameId) -> bool {
     matches!(chk.st.expr_view(chk.st.app_head(v)), ExprView::Const(c, _) if C::is_matcher(chk, c))
 }
 
-/// `unfoldDefinitionAny? e` (Simp/Main.lean) of `e`, the constant `fname` applied to `nargs`
-/// arguments: an irreducible definition is never unfolded, which Mathlib's `irreducible_def`
+/// `unfoldDefinitionAny? e` (Simp/Main.lean) of `e`, headed by the constant `fname`: whatever the
+/// transparency, but an irreducible definition is never unfolded, which Mathlib's `irreducible_def`
 /// relies on (its `foo_def` equation rewrites instead).
 fn unfold_definition_any<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     fname: NameId,
-    nargs: usize,
 ) -> R<Option<ExprId>> {
     if C::simp_is_irreducible(chk, fname) {
         return Ok(None);
     }
-    let r = if nargs == 0 {
-        // `unfoldDefinitionAny?` of a constant alone: none with a smart unfolding body, else its
-        // value at its universe levels (`deltaDefinition`).
-        if C::simp_smart_unfolding(chk, fname) {
-            None
-        } else if matches!(
-            chk.find_or_load_const(fname).as_deref(),
-            Some(slean_term::decl::ConstantInfo::Thm(_))
-        ) {
-            return decline("simp: unfolding a theorem");
-        } else {
-            chk.unfold_head_definition(e)
-        }
-    } else {
-        // `unfoldDefinitionAny? e`: the head unfolded whatever the transparency, smart
-        // unfolding's matcher reduced at the call's own (`withReducible` in `Simp.main`).
-        C::with_ignore_transparency(chk, |chk| crate::defeq::unfold_definition(chk, e))?
-    };
-    Ok(r)
+    C::with_ignore_transparency(chk, |chk| crate::defeq::unfold_definition(chk, e))
 }
 
 /// `Simp.mkCongr r₁ r₂` (Types.lean): `mkApp`, its proof `Meta.mkCongrFun`/`mkCongrArg`/
@@ -3485,7 +3446,9 @@ fn simp_match<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) ->
     if !s.cfg.iota {
         return Ok(None);
     }
-    if let Some(r) = with_cfg(chk, s.meta_cfg, |chk| reduce_rec_matcher(chk, e))? {
+    if let Some(r) = with_cfg(chk, s.meta_cfg, |chk| {
+        crate::defeq::reduce_rec_matcher(chk, e)
+    })? {
         return Ok(Some(Step::Visit(Res::of(r))));
     }
     let ExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(e)) else {
@@ -3731,7 +3694,7 @@ fn seval_ground<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) 
         return Ok(Step::Continue(None));
     }
     let body = crate::level::instantiate_level_params(chk, value, &lps, &us);
-    let e2 = crate::beta_rev(chk, body, &args, true);
+    let e2 = crate::beta_rev(chk, body, &args, true, false);
     if s.traces.ground {
         let (ei, e2i) = (inst(chk, e), inst(chk, e2));
         C::simp_trace(chk, SimpTrace::GroundDelta { e: ei, e2: e2i });
