@@ -933,6 +933,7 @@ fn is_expr_def_eq_expensive<C: ArenaCtx>(
     }
     when_undef!(crate::offset::is_def_eq_nat(chk, t, s)?);
     when_undef!(is_def_eq_offset(chk, t, s)?);
+    when_undef!(crate::rules::is_def_eq_float_lit(chk, t, s)?);
     when_undef!(is_def_eq_delta(chk, t, s)?);
     if is_def_eq_eta_struct(chk, t, s)? || is_def_eq_eta_struct(chk, s, t)? {
         return Ok(true);
