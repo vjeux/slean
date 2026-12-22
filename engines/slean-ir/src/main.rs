@@ -288,10 +288,7 @@ fn shim(args: &[String]) -> Result<u32, String> {
     let plugin = plugin.ok_or("usage: slean-ir shim PLUGIN [--lack SYMBOL]... [--out DIR]")?;
     let dir = abi::toolchain_dir()?;
     abi::load_toolchain(&dir)?;
-    let mut search: Vec<PathBuf> = std::env::var_os("LEAN_PATH")
-        .map(|p| std::env::split_paths(&p).collect())
-        .unwrap_or_default();
-    search.push(dir.join("lib").join("lean"));
+    let search = slean_ir::jit::shim::library_search_path();
     let has = |s: &str| {
         !lack.contains(s)
             && match &exports {
