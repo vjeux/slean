@@ -127,7 +127,6 @@ fn visit_dep_expr<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) {
                 };
                 // `isLetVar`: a `let`, not a `have`.
                 if d.value.is_some()
-                    && !C::is_nondep_let(chk, fv)
                     && let (ExprView::FVar(f), Some(t)) =
                         (chk.st.expr_view(fv), &mut chk.zeta_track)
                 {
@@ -180,7 +179,7 @@ fn check_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, m: &M, mv: ExprId, args: &[
         return Ok(());
     }
     for (&fv, &arg) in fvars.iter().zip(args) {
-        if chk.local_decl(fv).is_some_and(|d| d.value.is_some()) && !C::is_nondep_let(chk, fv) {
+        if chk.local_decl(fv).is_some_and(|d| d.value.is_some()) {
             visit_dep_expr(chk, arg);
         }
     }

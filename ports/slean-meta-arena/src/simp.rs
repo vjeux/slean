@@ -2307,12 +2307,7 @@ fn reduce_fvar<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         if !s.cfg.zeta_delta && to_unfold {
             C::simp_record_fvar(chk, e);
         }
-        // `LocalDecl.value? (allowNondep := false)` returns `none` for `have` bindings
-        // (`nondep = true`): the kernel does not unfold `have`s, so reducing one with `rfl`
-        // produces a kernel type mismatch.
-        if C::is_nondep_let(chk, e) {
-            return Ok(e);
-        }
+        // (`LocalDecl.value? (allowNondep := false)`: a `have` has none.)
         match decl.and_then(|d| d.value) {
             Some(v) => Ok(v),
             None => Ok(e),
@@ -3952,7 +3947,11 @@ fn thm_value<C: SimpHost>(chk: &mut Checker<'_, C>, thm: &SimpThm) -> R<ExprId> 
     {
         let n = match chk.find_or_load_const(c) {
             Some(info) => info.cval().level_params.len(),
-            None => return decline("simp: a simp theorem's constant"),
+            // `getConstVal` throws: the environment a simproc left has no such constant.
+            None => {
+                let unknown = crate::InferFailure::UnknownConstant(c);
+                return crate::infer::fail(chk, unknown, "simp: a simp theorem's constant");
+            }
         };
         if n == 0 {
             return Ok(proof);

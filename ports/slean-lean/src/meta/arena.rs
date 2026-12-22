@@ -1444,24 +1444,6 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         synth_shadow::env_rollback(chk, mark)
     }
 
-    fn is_nondep_let(chk: &mut slean_meta_arena::Checker<'_, Self>, x: ExprId) -> bool {
-        let TExprView::FVar(FVarId(k)) = chk.st.expr_view(x) else {
-            return false;
-        };
-        if k & FOREIGN_FVAR == 0 {
-            return false;
-        }
-        let Some(o) = chk.ctx.dec.fvar_objs.get((k & !FOREIGN_FVAR) as usize) else {
-            return false;
-        };
-        let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(o);
-        chk.ctx
-            .lctx
-            .fvar_id_to_decl()
-            .find(id)
-            .is_some_and(|d| matches!(d.view(), LocalDeclView::Ldecl { nondep: true, .. }))
-    }
-
     fn let_decls_between(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         a: ExprId,
@@ -3273,8 +3255,10 @@ enum Declared {
 impl Declared {
     fn of(d: &lean_types::lean::local_context::LocalDecl) -> Declared {
         match d.view() {
-            LocalDeclView::Ldecl { .. } => Declared::Let,
-            LocalDeclView::Cdecl { .. } => Declared::Other,
+            LocalDeclView::Ldecl { nondep: false, .. } => Declared::Let,
+            LocalDeclView::Ldecl { nondep: true, .. } | LocalDeclView::Cdecl { .. } => {
+                Declared::Other
+            }
         }
     }
 }
@@ -9864,15 +9848,21 @@ impl Dec {
                 value: None,
                 bi: binder_info_of(bi as u8),
             },
+            // A `have` has a value nothing in Meta sees (`LocalDecl.value?`, `whnfEasyCases`): it is
+            // a variable without one, as the engine's own are ([`Checker::mk_let_or_have_decl`]).
             LocalDeclView::Ldecl {
                 user_name,
                 r#type,
                 value,
+                nondep,
                 ..
             } => LocalDecl {
                 name: self.name(st, user_name.as_obj()),
                 ty: self.expr(st, r#type.as_obj()),
-                value: Some(self.expr(st, value.as_obj())),
+                value: match nondep {
+                    true => None,
+                    false => Some(self.expr(st, value.as_obj())),
+                },
                 bi: TBinderInfo::Default,
             },
         }

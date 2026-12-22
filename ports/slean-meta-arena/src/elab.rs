@@ -2006,9 +2006,6 @@ pub(crate) mod tests {
         fn is_pattern_annotation(_chk: &mut Checker<'_, Self>, _m: slean_term::MDataId) -> bool {
             false
         }
-        fn is_nondep_let(_chk: &mut Checker<'_, Self>, _x: ExprId) -> bool {
-            false
-        }
         fn let_decls_between(_chk: &mut Checker<'_, Self>, _a: ExprId, _b: ExprId) -> bool {
             false
         }

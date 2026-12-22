@@ -888,9 +888,6 @@ impl ArenaCtx for LevelOnlyCtx {
     fn is_pattern_annotation(_chk: &mut Checker<'_, Self>, _m: MDataId) -> bool {
         false
     }
-    fn is_nondep_let(_chk: &mut Checker<'_, Self>, _x: ExprId) -> bool {
-        false
-    }
     fn let_decls_between(_chk: &mut Checker<'_, Self>, _a: ExprId, _b: ExprId) -> bool {
         false
     }
@@ -1310,9 +1307,6 @@ mod tests {
             Ok(Vec::new())
         }
         fn is_pattern_annotation(_chk: &mut Checker<'_, Self>, _m: MDataId) -> bool {
-            false
-        }
-        fn is_nondep_let(_chk: &mut Checker<'_, Self>, _x: ExprId) -> bool {
             false
         }
         fn let_decls_between(_chk: &mut Checker<'_, Self>, _a: ExprId, _b: ExprId) -> bool {

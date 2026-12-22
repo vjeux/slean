@@ -55,10 +55,9 @@ fn simp_assignment_arg<C: ArenaCtx>(chk: &mut Checker<'_, C>, arg: ExprId) -> R<
             // `FVarId.getValue?`: a `have` has none (`LocalDecl.value?`, `allowNondep := false`).
             ExprView::FVar(_) => {
                 C::declared_fvar(chk, e)?;
-                let nondep = C::is_nondep_let(chk, e);
                 match chk.local_decl(e).and_then(|d| d.value) {
-                    Some(v) if !nondep => e = v,
-                    _ => return Ok(e),
+                    Some(v) => e = v,
+                    None => return Ok(e),
                 }
             }
             _ => return Ok(e),
@@ -284,7 +283,7 @@ fn check_assignment_quick_walk<C: ArenaCtx>(
                 if in_mvar_lctx(chk, idx, y) {
                     continue;
                 }
-                if chk.is_let_fvar(y) && !C::is_nondep_let(chk, y) {
+                if chk.is_let_fvar(y) {
                     return false;
                 }
                 if xs.contains(&y) {
@@ -414,7 +413,6 @@ fn check_fvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, x: ExprI
     }
     if chk.is_let_fvar(x)
         && let Some(v) = chk.local_decl(x).and_then(|d| d.value)
-        && !C::is_nondep_let(chk, x)
     {
         return check(chk, cc, v);
     }
@@ -430,14 +428,11 @@ fn local_decl_depends_on<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId, erase
     let Some(d) = chk.local_decl(x) else {
         return false;
     };
-    let mut stack: Vec<ExprId> = vec![d.ty];
     // `generalizeNondepLet := true`, the default both callers keep (`CheckAssignment.checkMVar`
-    // and `MkBinding.collectForwardDeps`): a nondependent `let`'s value is ignored, as the binder
-    // it becomes is a `fun`/`∀`. A `do` block's join point `__do_jp` is one, whose value (the
-    // continuation) mentions the block's earlier variables.
-    if !C::is_nondep_let(chk, x) {
-        stack.extend(d.value);
-    }
+    // and `MkBinding.collectForwardDeps`): a nondependent `let`'s value, which its declaration here
+    // doesn't have, is ignored, as the binder it becomes is a `fun`/`∀`. A `do` block's join point
+    // `__do_jp` is one, whose value (the continuation) mentions the block's earlier variables.
+    let mut stack: Vec<ExprId> = std::iter::once(d.ty).chain(d.value).collect();
     let mut seen = crate::LazySeen::new();
     while let Some(y) = stack.pop() {
         if (!chk.st.expr(y).has_expr_mvar() && !chk.st.expr(y).has_fvar()) || !seen.first(y) {
@@ -671,7 +666,6 @@ fn mk_lambda_fvars_with_let_deps<C: ArenaCtx>(
             let Some(d) = chk.local_decl(cur) else {
                 continue;
             };
-            let walk_val = d.value.filter(|_| !C::is_nondep_let(chk, cur));
             let mut walk = |root: ExprId| {
                 let root = inst(chk, root);
                 let mut seen = FxHashSet::default();
@@ -685,7 +679,6 @@ fn mk_lambda_fvars_with_let_deps<C: ArenaCtx>(
                             if let Some(&p) = pos_of.get(&e)
                                 && p > 0
                                 && chk.is_let_fvar(e)
-                                && !C::is_nondep_let(chk, e)
                             {
                                 s.insert(e);
                             }
@@ -709,7 +702,7 @@ fn mk_lambda_fvars_with_let_deps<C: ArenaCtx>(
                 }
             };
             walk(d.ty);
-            if let Some(val) = walk_val {
+            if let Some(val) = d.value {
                 walk(val);
             }
         }
@@ -739,9 +732,7 @@ fn mk_lambda_fvars_with_let_deps<C: ArenaCtx>(
         // `abstractRange ys i type` runs `elimMVarDeps` on the binder type too.
         let ty = elim_mvar_deps(chk, &ys[..i], ty)?;
         let ty = chk.abstract_fvars(ty, &ys[..i]);
-        if let Some(val) = d.value
-            && !C::is_nondep_let(chk, ys[i])
-        {
+        if let Some(val) = d.value {
             // `usedLetOnly := true` (dependent `let` only; `have` / `nondep` abstracts as `lam`):
             if !has_loose_bvar(chk, e, 0) {
                 e = lower_loose_bvars(chk, e);
@@ -840,8 +831,7 @@ pub(crate) fn elim_mvar_deps<C: ArenaCtx>(
         let mut app_args: Vec<ExprId> = Vec::new();
         for i in (0..revert_fvars.len()).rev() {
             let ld = &revert_decls[i];
-            let dep_let = ld.value.filter(|_| !C::is_nondep_let(chk, revert_fvars[i]));
-            match dep_let {
+            match ld.value {
                 Some(val) => {
                     if has_loose_bvar(chk, new_ty, 0) {
                         let ty = head_beta(chk, ld.ty);
@@ -879,7 +869,6 @@ pub(crate) fn elim_mvar_deps<C: ArenaCtx>(
         for (i, &x) in revert_fvars.iter().enumerate() {
             if new_kind == crate::MVarKind::SyntheticOpaque
                 || revert_decls[i].value.is_none()
-                || C::is_nondep_let(chk, x)
             {
                 app_args.push(x);
             }

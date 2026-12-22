@@ -2561,10 +2561,6 @@ pub trait ArenaCtx: ReduceCtx {
     /// `_inaccessible`, `_patWithRef`).
     fn is_pattern_annotation(chk: &mut Checker<'_, Self>, m: slean_term::MDataId) -> bool;
 
-    /// Whether the free variable `x` is a `have` (a non-dependent `let`, locally an assumption:
-    /// `checkAssignment` does not unfold it).
-    fn is_nondep_let(chk: &mut Checker<'_, Self>, x: ExprId) -> bool;
-
     /// A mark of Meta's environment as it is now, for [`ArenaCtx::env_rollback`]
     /// (`checkpointDefEq`'s `saveState`).
     fn env_mark(_chk: &mut Checker<'_, Self>) -> usize {
