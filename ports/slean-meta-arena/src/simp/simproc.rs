@@ -9,9 +9,8 @@
 //! Apache 2.0. Any other candidate, and any `decide` proof, is declined (Meta's answer stands).
 
 use super::*;
-use crate::simp_arith::{
-    consume_mdata, from_expr, gcd, int_ediv_emod, int_from_expr, int_to_expr, of_nat_value,
-};
+use crate::offset::consume_mdata;
+use crate::simp_arith::{from_expr, gcd, int_ediv_emod, int_from_expr, int_to_expr, of_nat_value};
 use num_bigint::{BigInt, BigUint};
 
 /// A simproc of the context's arrays that may run on a term (`getMatchWithExtra` on its
@@ -681,24 +680,13 @@ fn reduce_ite<C: SimpHost>(
         let h = chk.st.mk_apps(of, &[c, pr]);
         let br = if truth { tb } else { eb };
         let app = chk.st.mk_app(br, h);
-        head_beta(chk, app)?
+        crate::assign::head_beta(chk, app)
     };
     Ok(Step::Visit(Res {
         expr,
         proof: Some(p),
         cache: true,
     }))
-}
-
-/// `Expr.headBeta` (`isHeadBetaTargetFn false`: a `fun`, or one under metadata, which is
-/// declined).
-fn head_beta<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
-    let (f, args) = spine(chk, e);
-    match chk.st.expr_view(f) {
-        ExprView::Lam(..) => Ok(beta(chk, f, &args)),
-        ExprView::MData(..) => decline("simp: headBeta of a function under metadata"),
-        _ => Ok(e),
-    }
 }
 
 /// `reduceCtorEq` (`withReducibleAndInstances`): an equation between applications of two
@@ -2587,11 +2575,14 @@ fn list_reduce_replicate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<
 // ---------------------------------------------------------------------------------------------
 // `grind`'s numeral casts (Grind/Arith/Simproc.lean): `normNatCastNum`, `normIntCastNum`.
 
-/// `Sym.synthInstanceMeta? type` (Lean/Meta/Sym/SynthInstance.lean) for a class outside its
-/// builtin table (`Grind.Semiring`, `Grind.Ring`, `Neg` of a type other than `Int`): the native
-/// resolution, `none` on a failure or a stuck search.
+/// `Sym.synthInstanceMeta? type` (Lean/Meta/Sym/SynthInstance.lean): core's instance where its table has
+/// one, whatever instance a user gave a higher priority, else the native resolution, `none` on a failure
+/// or a stuck search.
 fn synth_instance_meta<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
-    C::simp_synth_instance(chk, ty)
+    match C::simp_builtin_instance(chk, ty) {
+        Some(inst) => Ok(Some(inst)),
+        None => C::simp_synth_instance(chk, ty),
+    }
 }
 
 /// `mkNumeral type n` (Lean/Meta/AppBuilder.lean): `OfNat.ofNat` at `getDecLevel type` with the

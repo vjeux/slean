@@ -193,7 +193,7 @@ fn resolve_lval<C: ArenaCtx>(
         match C::lval_target(chk, s, key) {
             LValLookup::Found(target) => return Ok((e1, target)),
             LValLookup::Decline => return decline("dot notation: outside the native subset"),
-            LValLookup::NotFound => match chk.unfold_definition_ctx(t1)? {
+            LValLookup::NotFound => match crate::defeq::unfold_definition(chk, t1)? {
                 Some(t2) => {
                     e = e1;
                     ty = t2;
@@ -396,7 +396,7 @@ fn type_matches_base_name<C: ArenaCtx>(
             if is_app_of(chk, t, base) {
                 return Ok(true);
             }
-            match chk.unfold_definition_ctx(t)? {
+            match crate::defeq::unfold_definition(chk, t)? {
                 Some(t2) => ty = t2,
                 None => return Ok(false),
             }
