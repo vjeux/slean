@@ -13,8 +13,8 @@ use std::time::Instant;
 
 /// Resolved binary paths for one side (`slean` or stock Lean).
 #[derive(Clone, Debug)]
-struct ToolchainBins {
-    lean: PathBuf,
+pub(crate) struct ToolchainBins {
+    pub(crate) lean: PathBuf,
     leanchecker: PathBuf,
     lib_dir: Option<PathBuf>,
 }
@@ -41,9 +41,9 @@ struct ConformanceEntry {
 }
 
 #[derive(Debug)]
-struct CaseFailure {
-    name: String,
-    reason: String,
+pub(crate) struct CaseFailure {
+    pub(crate) name: String,
+    pub(crate) reason: String,
 }
 
 /// Resolves a toolchain directory OR direct `lean` binary path into its `lean`, `leanchecker`,
@@ -151,7 +151,7 @@ fn parse_directives(src: &str) -> LeanDirectives {
 }
 
 /// Extracts `#print axioms` output lines for exact parity comparison against stock Lean.
-fn extract_axiom_lines(output: &str) -> Vec<String> {
+pub(crate) fn extract_axiom_lines(output: &str) -> Vec<String> {
     output
         .lines()
         .filter(|l| {
@@ -562,6 +562,26 @@ pub fn run_corpus(
         }
     }
 
+    // --- Phase 3: packages (spec 040 FR95) ---
+    let packages: Vec<PathBuf> = crate::soundness_packages::package_dirs(&corpus_dir)
+        .into_iter()
+        .filter(|p| {
+            matches_filters(
+                &p.strip_prefix(&corpus_dir)
+                    .unwrap_or(p)
+                    .display()
+                    .to_string(),
+                filters,
+            )
+        })
+        .collect();
+    let package_results: Vec<Result<(), CaseFailure>> = pool.install(|| {
+        packages
+            .par_iter()
+            .map(|p| crate::soundness_packages::verify_package(&slean, &stock, p, &tmp_root))
+            .collect()
+    });
+
     let ndjson_results: Vec<Result<(), CaseFailure>> = pool.install(|| {
         ndjson_cases
             .par_iter()
@@ -588,17 +608,24 @@ pub fn run_corpus(
             Err(f) => failures.push(f),
         }
     }
+    let mut packages_ok = 0usize;
+    for r in package_results {
+        match r {
+            Ok(()) => packages_ok += 1,
+            Err(f) => failures.push(f),
+        }
+    }
 
     let elapsed = t0.elapsed().as_secs_f64();
     if failures.is_empty() {
         println!(
-            "soundness-corpus: OK — {lean_ran} .lean (skipped {lean_skipped} for version {}.{}.{}), {ndjson_ok} .ndjson passed in {elapsed:.1}s",
+            "soundness-corpus: OK — {lean_ran} .lean (skipped {lean_skipped} for version {}.{}.{}), {ndjson_ok} .ndjson, {packages_ok} packages passed in {elapsed:.1}s",
             stock_ver.0, stock_ver.1, stock_ver.2
         );
         Ok(())
     } else {
         eprintln!(
-            "soundness-corpus: FAILED — {} failure(s) ({lean_ran} .lean ok, {ndjson_ok} .ndjson ok) in {elapsed:.1}s",
+            "soundness-corpus: FAILED — {} failure(s) ({lean_ran} .lean ok, {ndjson_ok} .ndjson ok, {packages_ok} packages ok) in {elapsed:.1}s",
             failures.len()
         );
         for f in &failures {
