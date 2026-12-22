@@ -113,7 +113,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.guard()?;
         stat!(self.key_misses);
         let n = self.node(v);
-        // An application's or a projection's: the same of its parts' keys.
+        // An application's, a projection's or metadata's: the same of its parts' keys.
         let k = match n.tag {
             Tag::App => {
                 let h = self.key(V::of_field(n.a))?;
@@ -134,6 +134,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 } else {
                     self.mk_proj(NameId(n.a), n.b, k)
                 }
+            }
+            Tag::MData => {
+                let k = self.key(V::of_field(n.c))?;
+                self.mk_mdata(MDataId(n.a), k)
             }
             _ => self.closure_key(v)?,
         };
@@ -165,6 +169,25 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(v)
     }
 
+    /// The metadata `m`, or the first met this session that is the same to Lean's `==`
+    /// ([`crate::expr::mdata_eqv`]): the store has one of each content already, but for syntax, whose
+    /// place in the source does not count.
+    pub(super) fn metadata(&mut self, m: MDataId) -> MDataId {
+        let syntax = |(_, v): &(NameId, DataValue)| matches!(v, DataValue::Syntax(_));
+        if !self.st.mdata(m).0.iter().any(syntax) {
+            return m;
+        }
+        if let Some(&(_, n)) = self.syntax_data.iter().find(|&&(k, _)| k == m) {
+            return n;
+        }
+        let mut met = self.syntax_data.iter().map(|&(_, n)| n);
+        let n = met
+            .find(|&n| crate::expr::mdata_eqv(&self.st, m, n))
+            .unwrap_or(m);
+        self.syntax_data.push((m, n));
+        n
+    }
+
     /// The hash of the term `v` stands for, under `depth` binders, those of `b` among them.
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn hash_value(&mut self, v: V, b: &mut Binders, depth: u32) -> R<u64> {
@@ -172,7 +195,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let (na, nb) = (u64::from(n.a), u64::from(n.b));
         match n.tag {
             Tag::Sort => return Ok(leaf(SORT, na, 0)),
-            Tag::Const => return Ok(leaf(CONST, leaf(CONST, na, nb), u64::from(n.c))),
+            Tag::Const => return Ok(leaf(CONST, na, nb)),
             Tag::Nat => return Ok(leaf(NAT, na | nb << 32, 0)),
             Tag::NatBig => {
                 let h = self.big_hashes.get(n.a as usize).copied().unwrap_or(0);
@@ -209,6 +232,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Tag::Proj => {
                 let x = self.hash_value(V::of_field(n.c), b, depth)?;
                 mix(PROJ, leaf(PROJ, na, nb), x)
+            }
+            Tag::MData => {
+                let x = self.hash_value(V::of_field(n.c), b, depth)?;
+                mix(DATA, leaf(DATA, na, 0), x)
             }
             Tag::Lam | Tag::Pi | Tag::Let => {
                 let mut w = Walk {
@@ -307,11 +334,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let s = leaf(PROJ, u64::from(s.0), u64::from(i));
                 mix(PROJ, s, self.hash_term(x, d, w, b)?)
             }
-            Shape::MData(k, x) => mix(
-                DATA,
-                leaf(DATA, u64::from(k.0), 0),
-                self.hash_term(x, d, w, b)?,
-            ),
+            Shape::MData(k, x) => {
+                let k = leaf(DATA, u64::from(self.metadata(k).0), 0);
+                mix(DATA, k, self.hash_term(x, d, w, b)?)
+            }
             _ => unreachable!("a leaf names no variable"),
         };
         if kept {
@@ -331,8 +357,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             Shape::Const(c, ls) => {
                 let ls = self.subst_levels(sub, ls);
-                let h = leaf(CONST, u64::from(c.0), u64::from(ls.0));
-                return Ok(leaf(CONST, h, 0));
+                return Ok(leaf(CONST, u64::from(c.0), u64::from(ls.0)));
             }
             Shape::NatSmall(v) => return Ok(leaf(NAT, v, 0)),
             _ => {}
@@ -367,11 +392,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let s = leaf(PROJ, u64::from(s.0), u64::from(i));
                 mix(PROJ, s, self.hash_fixed(x, sub)?)
             }
-            Shape::MData(k, x) => mix(
-                DATA,
-                leaf(DATA, u64::from(k.0), 0),
-                self.hash_fixed(x, sub)?,
-            ),
+            Shape::MData(k, x) => {
+                let k = leaf(DATA, u64::from(self.metadata(k).0), 0);
+                mix(DATA, k, self.hash_fixed(x, sub)?)
+            }
             _ => {
                 let v = self.eval(e, EnvId::EMPTY, sub)?;
                 self.hash_value(v, &mut Binders::default(), 0)?
@@ -430,7 +454,7 @@ enum Leaf {
     Bound(u32),
     FVar(u32),
     Sort(LevelId),
-    Const(NameId, LevelsId, u32),
+    Const(NameId, LevelsId),
     Nat(u64),
     NatBig(u32),
     Str(u32),
@@ -598,8 +622,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     }
                     Tag::Sort => return Ok(View::Leaf(Leaf::Sort(LevelId(n.a)))),
                     Tag::Const => {
-                        let c = Leaf::Const(NameId(n.a), LevelsId(n.b), n.c);
-                        return Ok(View::Leaf(c));
+                        return Ok(View::Leaf(Leaf::Const(NameId(n.a), LevelsId(n.b))));
                     }
                     Tag::FVar => return Ok(View::Leaf(Leaf::FVar(n.a))),
                     Tag::Nat => {
@@ -609,6 +632,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     Tag::NatBig => return Ok(View::Leaf(Leaf::NatBig(n.a))),
                     Tag::Str => return Ok(View::Leaf(Leaf::Str(n.a))),
                     Tag::Proj => return Ok(View::Proj(NameId(n.a), n.b, part(n.c))),
+                    Tag::MData => return Ok(View::Data(MDataId(n.a), part(n.c))),
                     Tag::PiTyped => {
                         return Ok(View::Binder(PI, part(n.d), part(n.c), V::of_field(n.b)));
                     }
@@ -638,8 +662,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 View::Let(part(t), part(v), under(b), V::NONE, dep)
             }
             Shape::Proj(k, x) => View::Proj(self.st.proj_struct(e), k, part(x)),
-            Shape::MData(k, x) => View::Data(k, part(x)),
-            Shape::Const(c, ls) => View::Leaf(Leaf::Const(c, self.subst_levels(sub, ls), 0)),
+            Shape::MData(k, x) => View::Data(self.metadata(k), part(x)),
+            Shape::Const(c, ls) => View::Leaf(Leaf::Const(c, self.subst_levels(sub, ls))),
             Shape::Sort(l) => View::Leaf(Leaf::Sort(self.subst_level(sub, l))),
             // A literal: its value's.
             _ => {
@@ -787,6 +811,80 @@ mod tests {
                 let written = w.eval(pi, EnvId::EMPTY, Sub::ID).expect("a value");
                 let keys = [written, first, second].map(|v| w.key(v).expect("a key"));
                 assert_eq!(keys, [written; 3]);
+            },
+        );
+    }
+
+    /// spec 014 FR84: metadata is told apart by its content, a piece of syntax by what it says and not by
+    /// where it stands: a term has one value under two maps that Lean's `==` finds equal, two under others.
+    #[test]
+    fn metadata_is_one_for_one_content() {
+        with(
+            |b| {
+                let [k, x, y] = ["k", "x", "y"].map(|s| b.mk_name_str(NameId::ANONYMOUS, s));
+                let sources = ["let x := y", "y + x"].map(|s| b.intern_str(s));
+                let mut said = |of: usize, start: u64, val: NameId, atom: bool| {
+                    let raw_val = Substring {
+                        str: sources[of],
+                        start,
+                        stop: start + 1,
+                    };
+                    let info = SourceInfo::Synthetic {
+                        pos: start,
+                        end_pos: start + 1,
+                        canonical: false,
+                    };
+                    let node = if atom {
+                        let val = b.intern_str(if val == x { "x" } else { "y" });
+                        SyntaxNode::Atom { info, val }
+                    } else {
+                        SyntaxNode::Ident {
+                            info,
+                            raw_val,
+                            val,
+                            preresolved: Vec::new(),
+                        }
+                    };
+                    let leaf = b.intern_syntax(node);
+                    let whole = b.intern_syntax(SyntaxNode::Node {
+                        info: SourceInfo::None,
+                        kind: k,
+                        args: vec![leaf],
+                    });
+                    b.intern_mdata(KVMap(vec![(k, DataValue::Syntax(whole))]))
+                };
+                // `x` in either source, `y` in either, a name that is not what the text says, and atoms.
+                let mut maps = vec![
+                    vec![said(0, 4, x, false), said(1, 4, x, false)],
+                    vec![said(0, 9, y, false), said(1, 0, y, false)],
+                    vec![said(0, 4, y, false)],
+                    vec![said(0, 4, x, true), said(1, 4, x, true)],
+                    vec![said(0, 9, y, true)],
+                ];
+                let mut plain = |v| b.intern_mdata(KVMap(vec![(k, v)]));
+                maps.push(vec![
+                    plain(DataValue::Bool(true)),
+                    plain(DataValue::Bool(true)),
+                ]);
+                maps.push(vec![plain(DataValue::Bool(false))]);
+                maps.push(vec![b.intern_mdata(KVMap(Vec::new()))]);
+                let prop = b.mk_sort(LevelId::ZERO);
+                let term = |b: &mut slean_term::Builder<'_>, m| b.mk_mdata(m, prop);
+                maps.into_iter()
+                    .map(|l| l.into_iter().map(|m| term(b, m)).collect::<Vec<_>>())
+                    .collect::<Vec<_>>()
+            },
+            |w, terms| {
+                let mut seen = Vec::new();
+                for same in terms {
+                    let v: Vec<V> = same
+                        .iter()
+                        .map(|&e| w.eval(e, EnvId::EMPTY, Sub::ID).expect("a value"))
+                        .collect();
+                    assert!(v.iter().all(|&x| x == v[0]));
+                    assert!(!seen.contains(&v[0]));
+                    seen.push(v[0]);
+                }
             },
         );
     }

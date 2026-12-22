@@ -31,13 +31,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// structure of a projection is brought to `whnf`.
     #[inline(always)]
     pub(super) fn whnf_core(&mut self, v: V) -> R<V> {
+        let v = self.bare(v);
         if !self.may_reduce_at_head(v) {
             return Ok(v);
         }
         let k = self.key(v)?;
         let m = self.memo(k).whnf_core;
         if m.is_value() {
-            return Ok(m);
+            return Ok(if m == k { v } else { m });
         }
         self.whnf_core_fill(v)
     }
@@ -50,17 +51,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let r = self.whnf_core_miss(v, false)?;
         if !std::mem::take(&mut self.k_refused) {
             let k = self.key(v)?;
-            self.set_whnf_core(k, r);
+            self.set_whnf_core(v, k, r);
         }
         Ok(r)
     }
 
-    /// Records `r`, the full `whnf_core` of `v`. A comparison that met `v` stopped at a projection
-    /// ([`CHEAP`]) would now meet `r`: what it found is asked again ([`Vk::turn`]).
-    fn set_whnf_core(&mut self, v: V, r: V) {
-        let m = self.memo_mut(v);
+    /// Records `r`, the full `whnf_core` of `v`, for every value of its term (`k`, [`Vk::key`]): `k` itself
+    /// where nothing reduces, each value then its own form, with its binder names. A comparison that met
+    /// the term stopped at a projection ([`CHEAP`]) would now meet `r`: what it found is asked again
+    /// ([`Vk::turn`]).
+    fn set_whnf_core(&mut self, v: V, k: V, r: V) {
+        let m = self.memo_mut(k);
         let met = m.whnf_core == CHEAP;
-        m.whnf_core = r;
+        m.whnf_core = if r == v { k } else { r };
         if met && r != v {
             self.next_turn();
         }
@@ -75,13 +78,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// one cache of `whnf_core`, which full reductions fill, answers in both modes.
     #[inline(always)]
     pub(super) fn whnf_core_cheap(&mut self, v: V) -> R<V> {
+        let v = self.bare(v);
         if !self.may_reduce_at_head(v) {
             return Ok(v);
         }
         let k = self.key(v)?;
         let m = self.memo(k).whnf_core;
         if m.is_value() {
-            return Ok(m);
+            return Ok(if m == k { v } else { m });
         }
         if m == CHEAP
             && let Some(&(r, turn)) = self.cheap_core.get(&k.0)
@@ -107,7 +111,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let k = self.key(v)?;
         if !left {
             // No projection stopped it: the full result.
-            self.set_whnf_core(k, r);
+            self.set_whnf_core(v, k, r);
         } else if !self.memo(k).whnf_core.is_value() {
             self.memo_mut(k).whnf_core = CHEAP;
             self.cheap_core.insert(k.0, (r, self.turn));
@@ -144,7 +148,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             // An application's head is reduced by itself, as in Lean, whose cache keeps its full
             // form for every application of it.
-            Tag::Let | Tag::LetTyped | Tag::FVar | Tag::Proj if k > 0 => {
+            Tag::Let | Tag::LetTyped | Tag::FVar | Tag::Proj | Tag::MData if k > 0 => {
                 let f = self.whnf_core_again(h, cheap)?;
                 if self.key(f)? == self.key(h)? {
                     return Ok(v);
@@ -216,12 +220,36 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let c = self.str_to_ctor(x)?;
             x = self.whnf(c)?;
         }
+        if let Some((c, _, _)) = self.const_head(x) {
+            self.get(c)?;
+        }
         Ok(self.proj_field(s, i, x))
+    }
+
+    /// Lean's `env().get`: the constant `c`, or its `unknownConstant`. A checked term holds none; a
+    /// question's may ([`super::terms::Query`]).
+    #[inline]
+    pub(super) fn get(&mut self, c: NameId) -> R<&'a ConstantInfo> {
+        match self.decl(c) {
+            Some(d) => Ok(d),
+            None => self.get_late(c),
+        }
+    }
+
+    #[cold]
+    fn get_late(&mut self, c: NameId) -> R<&'a ConstantInfo> {
+        self.ensure_const(c)?;
+        if let Some(d) = self.decl(c) {
+            return Ok(d);
+        }
+        let msg = format!("unknown constant '{}'", self.name_str(c));
+        self.query_reject(&msg, |_, _| Ok(crate::error::Detail::UnknownConstant(c)))
     }
 
     /// Weak head normal form.
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn whnf(&mut self, v: V) -> R<V> {
+        let v = self.bare(v);
         let n = self.node(v);
         match n.tag {
             Tag::Const | Tag::App | Tag::Proj | Tag::Let | Tag::LetTyped => {}

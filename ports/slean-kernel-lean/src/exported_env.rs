@@ -122,6 +122,28 @@ mod tests {
             panic!("th's value is a constant");
         };
         assert!(*decl_name == name("t"));
+        // Metadata, whatever its map in the file: an empty map, as `parseStream` makes it.
+        let noted = export(
+            "metadata",
+            r#"{"in":4,"str":{"pre":0,"str":"u"}}
+{"ie":3,"mdata":{"data":{"k":{"bool":true}},"expr":1}}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":4,"type":3}}
+"#,
+        );
+        let env = read(&noted);
+        let _ = std::fs::remove_file(&noted);
+        let env = env.expect("an export");
+        let u = env.const_map().get(&name("u")).expect("u is declared");
+        let ConstantInfoView::AxiomInfo { val } = u.view() else {
+            panic!("u is an axiom");
+        };
+        let ExprView::Mdata { data_0, expr } = val.to_constant_val().r#type().view() else {
+            panic!("u's type has metadata");
+        };
+        assert!(data_0.entries().is_nil());
+        assert!(
+            matches!(expr.view(), ExprView::Const { decl_name, .. } if *decl_name == name("T"))
+        );
         let dup = export(
             "dup",
             "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":2,\"type\":1}}\n",
