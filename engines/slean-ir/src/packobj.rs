@@ -309,11 +309,13 @@ fn name_is(tt: &TermTables<'_>, mut id: u32, m: &Name) -> std::result::Result<bo
 /// spec 015 FR64: the code of the pack's IR declaration at value row `d`, named `name`: its
 /// signature decoded now and its body when it first runs, from the pack itself (no Lean object
 /// made; its origin [`crate::code::PACK_ORIGIN`]). `None` when the row is no declaration of that
-/// name: the row an import found need not hold it in a pack written at the path since.
+/// name: the row an import found need not hold it in a pack written at the path since. `library`:
+/// its module is one of Lean's own library ([`crate::code::Code::library`]).
 pub fn pack_decl_code(
     src: &Arc<PackSrc>,
     d: u32,
     name: Name,
+    library: bool,
 ) -> std::result::Result<Option<crate::code::Code>, String> {
     let (tt, values) = src.views()?;
     let named = matches!(values.get(d).and_then(|v| v.field(0)),
@@ -343,7 +345,7 @@ pub fn pack_decl_code(
         let decl = crate::decode::Decoder::new()
             .decl(o, Some(decl_name.clone()))
             .map_err(|e| e.to_string())?;
-        crate::code::compile_body(&decl)
+        crate::code::compile_body(&decl, library)
     });
     crate::code::Code::lazy(
         sig.name,
@@ -353,6 +355,7 @@ pub fn pack_decl_code(
         sig.is_extern,
         sig.body_is_unreachable,
         crate::code::PACK_ORIGIN,
+        library,
         source,
     )
     .map(Some)

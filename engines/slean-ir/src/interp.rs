@@ -281,7 +281,7 @@ pub trait Env {
     fn code(&self, f: FnId) -> Option<Arc<Code>>;
     /// The code of `f._boxed`, if any (`findInterpDeclBoxed`).
     fn code_boxed(&self, f: FnId) -> Option<Arc<Code>> {
-        self.code(intern(&name_of(f).str("_boxed")))
+        self.code(intern_beside(f, &name_of(f).str("_boxed")))
     }
     /// spec 015 FR60: the body of `f` in its module's IR, when [`Env::code`] found an `extern`
     /// this process has no native code for: a module file's import loads its imports' `.olean`
@@ -406,8 +406,8 @@ pub type SharedEnv = dyn Env + Send + Sync;
 /// Whether module `m` is one of the libraries stock Lean's `lean` links natively (its
 /// libleanshared): Init, Std or Lean.
 pub fn stock_library_module(m: &Name) -> bool {
-    let s = m.to_string();
-    matches!(s.split('.').next(), Some("Init" | "Std" | "Lean"))
+    matches!(m.comps().first(),
+        Some(crate::name::Comp::Str(s)) if matches!(&**s, "Init" | "Std" | "Lean"))
 }
 
 /// Whether hot interpreted code is compiled to native code: unless `SLEAN_JIT=0` (spec 015
@@ -1221,13 +1221,21 @@ pub fn note_bound_session_env(env: &Arc<dyn Env>) {
     }
 }
 
+/// The error for a function `f` the environment does not have.
+fn unknown(f: FnId) -> Box<InterpError> {
+    fail(format!(
+        "(interpreter) unknown declaration '{}'",
+        name_of(f).display_cpp()
+    ))
+}
+
 /// The code of `f` when `f` is `g._boxed`, found through `g` in `env` ([`Interp::boxed_via_base`]).
 fn boxed_via_base(env: &dyn Env, f: FnId) -> Option<Arc<Code>> {
     let name = name_of(f);
     if name.last_str() != Some("_boxed") {
         return None;
     }
-    env.code_boxed(intern(&name.prefix()))
+    env.code_boxed(intern_beside(f, &name.prefix()))
 }
 
 /// spec 044 FR27: whether an interpreter on `env` finds `f`'s code, as its first call of `f` looks
@@ -1918,10 +1926,7 @@ impl Interp {
             return Ok((unsafe { &*Arc::as_ptr(&s.code) }, s.native));
         }
         let Some(code) = self.env.code(f).or_else(|| self.boxed_via_base(f)) else {
-            return Err(fail(format!(
-                "(interpreter) unknown declaration '{}'",
-                name_of(f).display_cpp()
-            )));
+            return Err(unknown(f));
         };
         let native = self
             .resolve_native(&code, self.st().frames.last().copied())
@@ -1944,6 +1949,17 @@ impl Interp {
         Ok((unsafe { &*ptr }, native))
     }
 
+    /// The symbol stem of `code` and, when `boxed`, its boxed version ([`Env::native_names`]): a
+    /// function of Lean's library has the library's (spec 015 FR74), of no package.
+    fn native_names(&self, code: &Code, boxed: bool) -> (String, Option<String>) {
+        if !code.library {
+            return self.env.native_names(&code.name, boxed);
+        }
+        let stem = code.name.mangle(&crate::name::package_symbol_prefix(None));
+        let boxed = boxed.then(|| mangled_boxed_name(&stem));
+        (stem, boxed)
+    }
+
     /// The native code of `code`, called by the function `caller` (none at an entry point), if
     /// this process has it.
     fn resolve_native(&self, code: &Arc<Code>, caller: Option<FnId>) -> Option<Native> {
@@ -1958,15 +1974,21 @@ impl Interp {
         let mut r = None;
         let wants_native =
             code.is_extern || self.prefer_native || self.env.has_init_attr(&code.name);
+        // spec 015 FR74: `g._boxed` of Lean's library is in `g`'s module, whichever module has the
+        // boxed name here.
+        let declared = match code.name.last_str() {
+            Some("_boxed") if code.library => code.name.prefix(),
+            _ => code.name.clone(),
+        };
         // The symbol a lookup missed (spec 015 FR17): empty when FR16 skipped the lookups.
         let mut missed = None;
         // An extern's implementation may live anywhere; any other declaration's native code is
         // its module's, compiled with the module's initializer.
-        if code.is_extern || (wants_native && self.env.module_has_native_code(&code.name)) {
+        if code.is_extern || (wants_native && self.env.module_has_native_code(&declared)) {
             // `ExplicitBoxing.requiresBoxedVersion`: a declaration without parameters has no
             // boxed version, so only its own symbol is looked up (spec 015 FR34: the lookup of a
             // symbol no process defines costs the dynamic linker a scan of every object).
-            let (mut mangled, boxed) = self.env.native_names(&code.name, !code.params.is_empty());
+            let (mut mangled, boxed) = self.native_names(code, !code.params.is_empty());
             let p = boxed
                 .as_deref()
                 .map_or(std::ptr::null_mut(), abi::lookup_native);
@@ -1977,7 +1999,9 @@ impl Interp {
                 });
             } else {
                 // `@[export]` affects only the unboxed symbol name.
-                if let Some(e) = self.env.export_name(&code.name) {
+                if declared == code.name
+                    && let Some(e) = self.env.export_name(&code.name)
+                {
                     mangled = e;
                 }
                 let p = abi::lookup_native(&mangled);
@@ -2411,7 +2435,7 @@ impl Interp {
         } else {
             if code.is_extern {
                 // The message names the boxed symbol as Lean's does, whatever the arity.
-                let (mangled, boxed) = self.env.native_names(&code.name, true);
+                let (mangled, boxed) = self.native_names(code, true);
                 let boxed = boxed.unwrap_or_default();
                 return Err(fail(format!(
                     "Could not find native implementation of external declaration '{}' (symbols '{}' or '{}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`.",
@@ -2546,6 +2570,21 @@ impl Interp {
         {
             return Ok(v);
         }
+        // spec 015 FR74: once found as Lean's library uses it, it is the function its own name
+        // gives here: one value for both.
+        if let Some(own) = library_use(f) {
+            self.slot(f)?;
+            let v = self.load(own, t)?;
+            if let Some(s) = self.st().slots.get_mut(f) {
+                if !s.code.ret.is_scalar() {
+                    // SAFETY: a value the other slot, or the library's variable, holds: this slot
+                    // holds a reference of its own, which dropping the interpreter releases.
+                    unsafe { abi::lean_inc(v as Obj) };
+                }
+                s.constant = Some(v);
+            }
+            return Ok(v);
+        }
         if let Some(o) = init_global(f) {
             // Persistent, so no `inc` needed.
             // SAFETY: a value stored by `run_init`.
@@ -2582,7 +2621,7 @@ impl Interp {
         if self.env.regular_init_fn_name(&code.name).is_some() {
             // spec 015 FR72: or of an imported one a library retired since initialized.
             if let Some(m) = self.env.native_module(&code.name) {
-                let (symbol, _) = self.env.native_names(&code.name, false);
+                let (symbol, _) = self.native_names(code, false);
                 let p = abi::retired_variable(&symbol, &m.init_symbol);
                 if !p.is_null() && (t != Ty::Obj || variable(p) != 0) {
                     return Ok(variable(p));
@@ -3128,7 +3167,7 @@ pub fn numbered_stub_code<E: Env + ?Sized>(env: &E, f: FnId) -> Arc<Code> {
         .or_else(|| {
             let name = name_of(f);
             (name.last_str() == Some("_boxed"))
-                .then(|| env.code_boxed(intern(&name.prefix())))
+                .then(|| env.code_boxed(intern_beside(f, &name.prefix())))
                 .flatten()
         })
         .unwrap_or_else(|| {
@@ -3750,6 +3789,147 @@ mod ir_body_tests {
         let i = Interp::new(Arc::new(Signature { body: false }));
         let (code, _) = i.slot(f).expect("M.f");
         assert!(code.is_extern, "no body: still an extern");
+    }
+}
+
+#[cfg(test)]
+mod library_names_tests {
+    use super::*;
+    use crate::types::{
+        Arg, CtorInfo, Decl, DeclInfo, Expr, FnBody, Instr, IrType, Param, Terminal,
+    };
+
+    /// An environment where a module of the user's declares `L.help` and `L.value`, names Lean's
+    /// library uses in the body of its own `L.f`; the library's are there too when `both`.
+    struct Taken {
+        both: bool,
+    }
+
+    fn name(s: &str) -> Name {
+        Name::from_dotted(s)
+    }
+
+    /// `n`, with one parameter unless it is a constant, whose body binds `x_2` to `e` and returns it.
+    fn code(n: &str, constant: bool, e: Expr, library: bool) -> Option<Arc<Code>> {
+        let params = match constant {
+            true => Vec::new(),
+            false => vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::Object,
+            }],
+        };
+        let d = Decl::Fdecl {
+            name: name(n),
+            params: params.clone(),
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: vec![Instr::Vdecl(2, IrType::Object, e)],
+                term: Terminal::Ret(Arg::Var(2)),
+            },
+            info: DeclInfo {
+                sorry_dep: None,
+                max_jp: 0,
+                max_var: 2,
+            },
+        };
+        let source: BodySource = Box::new(move || compile_body(&d, library));
+        let c = Code::lazy(
+            name(n),
+            &params,
+            &IrType::Object,
+            None,
+            false,
+            false,
+            0,
+            library,
+            source,
+        );
+        Some(Arc::new(c.unwrap()))
+    }
+
+    /// `box(k)`, which needs no runtime.
+    fn number(k: u32) -> Expr {
+        Expr::Ctor(
+            CtorInfo {
+                name: Name::anonymous(),
+                cidx: k,
+                size: 0,
+                usize: 0,
+                ssize: 0,
+            },
+            Vec::new(),
+        )
+    }
+
+    impl Env for Taken {
+        fn code(&self, f: FnId) -> Option<Arc<Code>> {
+            let used = library_use(f).is_some();
+            if used && !self.both && name_of(f) != name("L.f") {
+                return None;
+            }
+            match (name_of(f).to_string().as_str(), used) {
+                ("L.f", _) => code(
+                    "L.f",
+                    false,
+                    Expr::Fap(name("L.help"), vec![Arg::Var(1)]),
+                    true,
+                ),
+                ("L.g", _) => code("L.g", false, Expr::Fap(name("L.value"), Vec::new()), true),
+                ("L.help", false) => code("L.help", false, number(7), false),
+                ("L.help", true) => code("L.help", false, number(8), true),
+                ("L.value", _) => code("L.value", true, number(9), used),
+                _ => None,
+            }
+        }
+        fn symbol_stem(&self, f: &Name) -> String {
+            f.mangle("l_")
+        }
+        fn export_name(&self, _: &Name) -> Option<String> {
+            None
+        }
+        fn has_init_attr(&self, _: &Name) -> bool {
+            false
+        }
+        fn regular_init_fn_name(&self, _: &Name) -> Option<Name> {
+            None
+        }
+        fn sorry_dep(&self, _: &Name) -> Option<Name> {
+            None
+        }
+        fn main_returns_uint32(&self) -> bool {
+            false
+        }
+        fn identity(&self) -> (usize, usize) {
+            (
+                abi::lean_box(74 + self.both as usize) as usize,
+                abi::lean_box(0) as usize,
+            )
+        }
+        fn closure_ctx(&self) -> (Obj, Obj) {
+            let (a, b) = self.identity();
+            (a as Obj, b as Obj)
+        }
+    }
+
+    /// spec 015 FR74: a body of Lean's library calls the library's function under a name a module of
+    /// the user's has declared too, and none when the environment gives the name the user's: a
+    /// module's `Std.Http.Status.reasonPhrase._closed_4` ran in the library's `reasonPhrase`, and
+    /// `native_decide` proved what it then answered. The user's own calls of the name are the
+    /// user's.
+    #[test]
+    fn a_library_body_calls_the_librarys_functions() {
+        let x = abi::lean_box(41) as u64;
+        let answer =
+            |i: &Interp, f: &str| i.call_with(intern(&name(f)), 1, |_| x).map(|v| v as Obj);
+        let i = Interp::new(Arc::new(Taken { both: true }));
+        assert_eq!(answer(&i, "L.f").unwrap(), abi::lean_box(8));
+        assert_eq!(answer(&i, "L.help").unwrap(), abi::lean_box(7));
+        assert_eq!(answer(&i, "L.g").unwrap(), abi::lean_box(9), "a constant");
+        let i = Interp::new(Arc::new(Taken { both: false }));
+        let InterpError(msg, _) = *answer(&i, "L.f").unwrap_err();
+        assert_eq!(msg, "(interpreter) unknown declaration 'L.help'");
+        assert_eq!(answer(&i, "L.help").unwrap(), abi::lean_box(7));
     }
 }
 

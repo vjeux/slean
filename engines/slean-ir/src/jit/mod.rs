@@ -57,6 +57,21 @@ pub trait JitEnv: Env + Send + Sync {
         None
     }
 
+    /// spec 015 FR74: the id by which compiled code calls `f` back in the interpreter, whatever
+    /// environment it runs in then: for a function that is Lean's library's here, the library's
+    /// ([`crate::code::intern_library`]).
+    fn id(&self, f: &Name) -> FnId {
+        intern(f)
+    }
+
+    /// spec 015 FR74: whether each name in the body of `d` gives here the function its module means:
+    /// always, but for a declaration of Lean's library when a module of the user's has taken one of
+    /// those names.
+    fn compiles(&self, d: &Decl) -> bool {
+        let _ = d;
+        true
+    }
+
     /// The address of native code compiled just in time earlier for the declaration `f` has
     /// here (its C signature), if any.
     fn jitted(&self, f: &Name) -> Option<usize> {
@@ -327,6 +342,14 @@ fn hot_batch(
             continue;
         };
         if params.is_empty() {
+            continue;
+        }
+        // spec 015 FR74: left to the interpreter, which tells the library's function from another
+        // of its name.
+        if !env.compiles(&d) {
+            if id == code.id {
+                return Err("a name in its body is another module's here".into());
+            }
             continue;
         }
         // Its boxed wrapper, which the interpreter's calls of native code enter (all arguments
@@ -4406,7 +4429,7 @@ impl Translator<'_, '_> {
                 }
                 let arr = self.spill(&slots);
                 let h = self.handle();
-                let fid = self.b.ins().iconst(types::I32, intern(f) as i64);
+                let fid = self.b.ins().iconst(types::I32, self.jit.env.id(f) as i64);
                 let r = self.call_rt("slean_ir_rt_call", &[h, fid, arr]).unwrap();
                 let r = self.of_slot_bits(r, ty);
                 Ok(match join {
@@ -4429,7 +4452,7 @@ impl Translator<'_, '_> {
                 }
                 let arr = self.spill(&slots);
                 let h = self.handle();
-                let fid = self.b.ins().iconst(types::I32, intern(f) as i64);
+                let fid = self.b.ins().iconst(types::I32, self.jit.env.id(f) as i64);
                 let r = self.call_rt("slean_ir_rt_call", &[h, fid, arr]).unwrap();
                 Ok(self.of_slot_bits(r, cl_ty(t)))
             }
@@ -4489,7 +4512,7 @@ impl Translator<'_, '_> {
         // hold that session's `[init]` values), which the runtime keeps by session.
         if abi::session_hooks().is_some() {
             let h = self.handle();
-            let fid = self.b.ins().iconst(types::I32, intern(f) as i64);
+            let fid = self.b.ins().iconst(types::I32, self.jit.env.id(f) as i64);
             let v = self.call_rt("slean_ir_rt_session_load", &[h, fid]).unwrap();
             return Ok(self.of_slot_bits(v, ty));
         }
@@ -4510,7 +4533,7 @@ impl Translator<'_, '_> {
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(slow);
         let h = self.handle();
-        let fid = self.b.ins().iconst(types::I32, intern(f) as i64);
+        let fid = self.b.ins().iconst(types::I32, self.jit.env.id(f) as i64);
         let v = self.call_rt("slean_ir_rt_load", &[h, fid, addr]).unwrap();
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
@@ -4652,7 +4675,7 @@ impl Translator<'_, '_> {
                         let vals: Vec<ir::Value> = ys.iter().map(|a| self.arg(a)).collect();
                         let arr = self.spill(&vals);
                         let h = self.handle();
-                        let fid = self.b.ins().iconst(types::I32, intern(c) as i64);
+                        let fid = self.b.ins().iconst(types::I32, self.jit.env.id(c) as i64);
                         let n = self.b.ins().iconst(types::I32, ys.len() as i64);
                         return Ok(self.call_rt("slean_ir_rt_pap", &[h, fid, arr, n]).unwrap());
                     }

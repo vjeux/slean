@@ -1,0 +1,21 @@
+# A module may declare a name the compiler gave a helper of Lean's own library: nothing reserves
+# `Std.Http.Status.reasonPhrase._closed_4`, the string "OK" of the constant's code. `Takes`, `TakesPublic`
+# and three checks declare all of its strings, and each check asks `native_decide` for what the
+# library's function would answer if it ran them.
+name = "library_helpers"
+defaultTargets = ["Takes", "says"]
+
+[[lean_lib]]
+name = "Takes"
+roots = ["Takes", "TakesPublic"]
+
+[[lean_lib]]
+name = "Checks"
+roots = [
+  "CheckImported", "CheckImportedPublic", "CheckLoop", "CheckMetaImport", "CheckModuleFile",
+  "CheckModuleImported", "CheckProgram",
+]
+
+[[lean_exe]]
+name = "says"
+root = "Says"

@@ -580,6 +580,10 @@ struct Interner {
     /// again as the same allocation (the decoder shares one per persistent name object) is found
     /// without hashing its components.
     by_addr: FxMap<usize, FnId>,
+    /// spec 015 FR74: the id of each name as Lean's library uses it ([`intern_library`]), by the
+    /// name's own id, and back.
+    library: FxMap<FnId, FnId>,
+    own: FxMap<FnId, FnId>,
 }
 
 fn interner() -> &'static RwLock<Interner> {
@@ -590,6 +594,8 @@ fn interner() -> &'static RwLock<Interner> {
             ids: hashbrown::HashTable::new(),
             names: Vec::new(),
             by_addr: FxMap::default(),
+            library: FxMap::default(),
+            own: FxMap::default(),
         })
     })
 }
@@ -608,6 +614,8 @@ fn interner_footprint() -> usize {
     table(i.ids.capacity(), std::mem::size_of::<(u64, FnId)>())
         + i.names.capacity() * std::mem::size_of::<Name>()
         + table(i.by_addr.capacity(), std::mem::size_of::<(usize, FnId)>())
+        + table(i.library.capacity(), std::mem::size_of::<(FnId, FnId)>())
+        + table(i.own.capacity(), std::mem::size_of::<(FnId, FnId)>())
         + i.names.iter().map(Name::heap_bytes).sum::<usize>()
 }
 
@@ -671,6 +679,7 @@ pub fn intern(n: &Name) -> FnId {
         ids,
         names,
         by_addr,
+        ..
     } = &mut *i;
     let eq = |&(h, id): &(u64, FnId)| h == hash && names[id as usize] == *n;
     match ids.entry(hash, eq, |&(h, _)| h) {
@@ -691,6 +700,42 @@ impl Interner {
         self.ids
             .find(hash, |&(h, id)| h == hash && self.names[id as usize] == *n)
             .map(|&(_, id)| id)
+    }
+}
+
+/// spec 015 FR74: the id of `n` as a body of Lean's own library (`Init`, `Std`, `Lean`) uses it: the
+/// function of that name the library declares. `n`'s own id ([`intern`]) is the function an
+/// environment gives the name, which can be a user's: nothing keeps a module from declaring
+/// `Std.Http.Status.reasonPhrase._closed_4`, a name the compiler gave a constant of the library's.
+/// Both ids have the name `n` ([`name_of`]).
+pub fn intern_library(n: &Name) -> FnId {
+    let own = intern(n);
+    if let Some(&id) = interner().read().unwrap().library.get(&own) {
+        return id;
+    }
+    let mut i = interner().write().unwrap();
+    if let Some(&id) = i.library.get(&own) {
+        return id;
+    }
+    let id = i.names.len() as FnId;
+    let name = i.names[own as usize].clone();
+    i.names.push(name);
+    i.library.insert(own, id);
+    i.own.insert(id, own);
+    id
+}
+
+/// spec 015 FR74: the own id of `f`'s name, when `f` is that name as Lean's library uses it
+/// ([`intern_library`]); `None` for a name's own id.
+pub fn library_use(f: FnId) -> Option<FnId> {
+    interner().read().unwrap().own.get(&f).copied()
+}
+
+/// The id of `n` used where `f` is: as Lean's library uses it, or its own.
+pub fn intern_beside(f: FnId, n: &Name) -> FnId {
+    match library_use(f) {
+        Some(_) => intern_library(n),
+        None => intern(n),
     }
 }
 
@@ -876,6 +921,10 @@ pub struct Code {
     /// [`PACK_ORIGIN`] for an imported declaration's code decoded from its pack row (spec 015 FR64),
     /// or 0 for code from IR files.
     pub origin: usize,
+    /// spec 015 FR74: the declaration is a module's of Lean's own library (`Init`, `Std`, `Lean`):
+    /// the names in its body are the library's functions ([`intern_library`]), as its native symbol
+    /// is the library's, whatever the environment running it gives those names.
+    pub library: bool,
     /// What the lookup of its native symbol found (the interpreter's, `g_native_symbol_cache`),
     /// read without a lock: 0 for none yet, 1 for nothing, else the address shifted left once and
     /// whether it is the boxed version's (a symbol is never at address 0). The code's, not its
@@ -965,6 +1014,7 @@ impl Code {
         is_extern: bool,
         body_is_unreachable: bool,
         origin: usize,
+        library: bool,
         source: BodySource,
     ) -> Result<Code, String> {
         Ok(Code {
@@ -976,6 +1026,7 @@ impl Code {
             is_extern,
             body_is_unreachable,
             origin,
+            library,
             native: Default::default(),
             jit: slean_base::sync::OnceLock::new(),
             tier2: slean_base::sync::OnceLock::new(),
@@ -1006,6 +1057,8 @@ fn param_infos(ps: &[Param]) -> Result<Box<[ParamInfo]>, String> {
 
 struct Compiler<'a> {
     self_id: FnId,
+    /// How the body's names are interned: [`intern`], or [`intern_library`] in Lean's library.
+    interned: fn(&Name) -> FnId,
     frame: u32,
     jps: Vec<Option<JoinPoint>>,
     scope: FxMap<JoinPointId, u32>,
@@ -1120,12 +1173,12 @@ impl Compiler<'_> {
             }
             Expr::Fap(c, ys) => {
                 if ys.is_empty() {
-                    Ex::Const(intern(c))
+                    Ex::Const((self.interned)(c))
                 } else {
-                    Ex::Fap(intern(c), self.args(ys)?)
+                    Ex::Fap((self.interned)(c), self.args(ys)?)
                 }
             }
-            Expr::Pap(c, ys) => Ex::Pap(intern(c), self.args(ys)?),
+            Expr::Pap(c, ys) => Ex::Pap((self.interned)(c), self.args(ys)?),
             Expr::Ap(x, ys) => Ex::Ap(self.slot(*x)?, self.args(ys)?),
             Expr::Box(bt, x) => Ex::Box(ty(bt)?, self.slot(*x)?),
             Expr::Unbox(x) => Ex::Unbox(self.slot(*x)?),
@@ -1152,7 +1205,7 @@ impl Compiler<'_> {
                         && k + 1 == b.instrs.len()
                         && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == *x)
                         && !ys.is_empty()
-                        && intern(c) == self.self_id
+                        && (self.interned)(c) == self.self_id
                     {
                         let args = self.args(ys)?;
                         for (n, v) in saved.into_iter().rev() {
@@ -1282,6 +1335,7 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
             is_extern: true,
             body_is_unreachable: false,
             origin: 0,
+            library: false,
             native: Default::default(),
             jit: slean_base::sync::OnceLock::new(),
             tier2: slean_base::sync::OnceLock::new(),
@@ -1291,7 +1345,7 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
         }),
         Decl::Fdecl { body, info, .. } => {
             let unreachable = body.instrs.is_empty() && matches!(body.term, Terminal::Unreachable);
-            let compiled = compile_body(d)?;
+            let compiled = compile_body(d, false)?;
             Ok(Code {
                 name,
                 id,
@@ -1301,6 +1355,7 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
                 is_extern: false,
                 body_is_unreachable: unreachable,
                 origin: 0,
+                library: false,
                 native: Default::default(),
                 jit: slean_base::sync::OnceLock::new(),
                 tier2: slean_base::sync::OnceLock::new(),
@@ -1312,8 +1367,9 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
     }
 }
 
-/// Compiles the body of a function declaration.
-pub fn compile_body(d: &Decl) -> Result<Body, String> {
+/// Compiles the body of a function declaration, one of Lean's own library's when `library` (spec
+/// 015 FR74: its names are then the library's functions, [`intern_library`]).
+pub fn compile_body(d: &Decl, library: bool) -> Result<Body, String> {
     let Decl::Fdecl {
         name,
         params: ps,
@@ -1324,10 +1380,12 @@ pub fn compile_body(d: &Decl) -> Result<Body, String> {
     else {
         return Err(format!("{} is an extern declaration", d.name()));
     };
-    let id = intern(name);
+    let interned = if library { intern_library } else { intern };
+    let id = interned(name);
     let frame = info.max_var.max(ps.iter().map(|p| p.x).max().unwrap_or(0));
     let mut c = Compiler {
         self_id: id,
+        interned,
         frame,
         jps: Vec::new(),
         scope: FxMap::default(),
@@ -1371,6 +1429,22 @@ mod intern_tests {
         let b = Name::from_dotted("Slean.Test.intern.b");
         assert_ne!(intern(&b), id);
         assert_eq!(intern(&apart), id);
+    }
+
+    /// spec 015 FR74: a name as Lean's library uses it has an id of its own, one for the name, with
+    /// the same name; a name interned beside it is the library's too, and one beside an own id is not.
+    #[test]
+    fn a_name_the_library_uses_has_an_id_of_its_own() {
+        use super::{intern_beside, intern_library, library_use};
+        let n = Name::from_dotted("Slean.Test.library.f");
+        let (own, used) = (intern(&n), intern_library(&n));
+        assert_ne!(own, used);
+        assert_eq!(intern_library(&n.clone()), used);
+        assert_eq!((intern(&n), name_of(used)), (own, n.clone()));
+        assert_eq!((library_use(used), library_use(own)), (Some(own), None));
+        let boxed = n.str("_boxed");
+        assert_eq!(intern_beside(used, &boxed), intern_library(&boxed));
+        assert_eq!(intern_beside(own, &boxed), intern(&boxed));
     }
 }
 
