@@ -333,11 +333,9 @@ fn decide(
 /// slean-kernel's check of `d` in `env` and, under `diagnostics` (`diag`), the definitions it
 /// unfolded (spec 014 FR15).
 fn counted_check(env: &Environment, d: &LDecl, diag: bool) -> (Verdict, Option<Vec<(Name, u64)>>) {
-    DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
     UNFOLDS.with(|u| *u.borrow_mut() = diag.then(Vec::new));
     let v = check_caught::<cache_access::VerifiedCache>(env, d);
     let counts = UNFOLDS.with(|u| u.borrow_mut().take());
-    DEPTH_LIMIT.with(|c| c.set(None));
     (v, counts)
 }
 
@@ -675,8 +673,8 @@ struct Dec<'s, B: TermsMut> {
     m: Memo,
     /// Decode theorems' values too (otherwise left out).
     theorems: bool,
-    /// The deepest expression decoded (its nesting).
-    max_depth: usize,
+    /// How deep the expressions decoded are nested (`approxDepth`: 255 for more).
+    nested: u8,
     /// A decoding into a checker's overlay (a declaration's own terms, a loaded constant's): its
     /// memo is dropped after it, and the objects it decodes outlive it (the declaration or the
     /// environment holds them), so they need not be kept.
@@ -721,8 +719,7 @@ struct Dec<'s, B: TermsMut> {
     base: Option<&'s Memo>,
     /// [`Dec::base`]'s expressions too: for a decoding that marks metadata as the store's does
     /// ([`Dec::kvt`], a loaded constant's terms), whose terms the store's ids are then; not for a
-    /// declaration's own terms, whose metadata are its own ([`Dec::mdatas`]) and whose nesting is
-    /// measured ([`Dec::max_depth`]).
+    /// declaration's own terms, whose metadata are its own ([`Dec::mdatas`]).
     base_exprs: bool,
 }
 
@@ -732,7 +729,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             b,
             m,
             theorems,
-            max_depth: 0,
+            nested: 0,
             scratch: false,
             values: true,
             unsupported: None,
@@ -933,6 +930,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
     /// is first reached. A node with one reference (Lean's `is_likely_unshared`) has one parent,
     /// so a walk reaches it once: it is neither looked up nor entered in the memo.
     fn expr(&mut self, root: &Expr) -> ExprId {
+        self.nested = self.nested.max(root.approx_depth());
         if let Some(id) = self.memo_expr(root.obj().addr()) {
             return id;
         }
@@ -940,7 +938,6 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         let mut done: Vec<ExprId> = Vec::new();
         while let Some((e, expanded)) = stack.pop() {
             let v = if !expanded {
-                self.max_depth = self.max_depth.max(stack.len() + 1);
                 if !e.obj().is_likely_unshared()
                     && let Some(id) = self.memo_expr(e.obj().addr())
                 {
@@ -1945,9 +1942,6 @@ thread_local! {
     /// The objects of this file the store's memo kept alive after the last check (for
     /// `SLEAN_LOG=fast-kernel-all`).
     static KEPT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    /// The recursion depth Lean's kernel allows the current check: a declaration's own term
-    /// nested deeper is `deepRecursion` ([`past_the_depth_limit`]).
-    static DEPTH_LIMIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
     /// Why the current check's own terms are not the fast kernel's to check, if they are not
     /// ([`Dec::unsupported`]).
     static UNSUPPORTED: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
@@ -2154,8 +2148,8 @@ fn check_with<P: cache_access::CachePolicy>(
         &known.memo,
     ));
     let quot = kind == DeclKind::Quot;
-    // The deepest of the declaration's own terms, as the checker decodes them.
-    let depth = std::cell::Cell::new(0usize);
+    // Whether Lean's kernel's check goes past the recursion depth (spec 014 FR31).
+    let too_deep = std::cell::Cell::new(false);
     UNSUPPORTED.with(|c| c.set(None));
     REJECTION.with(|r| *r.borrow_mut() = None);
     // On this thread: Lean's threads have 1 GB stacks, and a thread per declaration cost more than
@@ -2187,7 +2181,7 @@ fn check_with<P: cache_access::CachePolicy>(
                             w.add_quot()
                         } else {
                             w.add_inductive_decoded(|local| {
-                                decode_own_into(d, theorems, &known.memo, local, &depth)
+                                decode_own_into(d, theorems, &known.memo, local)
                                     .1
                                     .expect("an inductive block")
                             })
@@ -2223,7 +2217,7 @@ fn check_with<P: cache_access::CachePolicy>(
                         dec.base = Some(&known.memo);
                         dec.mdatas = Some((Vec::new(), FxHashMap::default()));
                         let (own, _) = decode_own(d, &mut dec);
-                        depth.set(depth.get().max(dec.max_depth));
+                        too_deep.set(dec.past_the_depth_limit(&own));
                         if let Some(why) = dec.unsupported {
                             UNSUPPORTED.with(|c| c.set(Some(why)));
                         }
@@ -2290,7 +2284,7 @@ fn check_with<P: cache_access::CachePolicy>(
         }
         Err(p) => std::panic::resume_unwind(p),
     };
-    if past_the_depth_limit(depth.get()) {
+    if too_deep.get() {
         return Verdict::Decline(TOO_DEEP.into());
     }
     if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
@@ -2457,14 +2451,36 @@ fn decode_own<B: TermsMut>(
     (own, ind)
 }
 
-/// [`decode_own`] into a checker's overlay, the deepest term's nesting kept in `depth`.
+impl<B: TermsMut> Dec<'_, B> {
+    /// Whether Lean's kernel's calls to check `own`, the declaration just decoded, are nested past the
+    /// scope's recursion depth ([`crate::depth`]): its types, then its values, as Lean checks them.
+    fn past_the_depth_limit(&mut self, own: &[ExportDecl]) -> bool {
+        let Some(limit) = crate::interrupt::rec_depth_budget() else {
+            return false;
+        };
+        if usize::from(self.nested) < limit.min(usize::from(u8::MAX)) {
+            return false;
+        }
+        let constants = || {
+            own.iter().filter_map(|d| match d {
+                ExportDecl::Constant(c) => Some(c),
+                ExportDecl::Inductive { .. } => None,
+            })
+        };
+        let types = constants().map(|c| c.cval().ty);
+        let mut terms: Vec<ExprId> = types.chain(constants().filter_map(|c| c.value())).collect();
+        terms.retain(|&e| e != ExprId::NONE);
+        crate::depth::past_limit(self.b, &terms, limit)
+    }
+}
+
+/// [`decode_own`] into a checker's overlay.
 #[allow(clippy::type_complexity)]
 fn decode_own_into(
     d: &LDecl,
     theorems: bool,
     base: &Memo,
     local: &mut slean_term::Local<'_>,
-    depth: &std::cell::Cell<usize>,
 ) -> (
     Vec<ExportDecl>,
     Option<slean_kernel::nbe::inductive::IndDecl>,
@@ -2473,7 +2489,6 @@ fn decode_own_into(
     dec.scratch = true;
     dec.base = Some(base);
     let r = decode_own(d, &mut dec);
-    depth.set(depth.get().max(dec.max_depth));
     if let Some(why) = dec.unsupported {
         UNSUPPORTED.with(|c| c.set(Some(why)));
     }
@@ -2599,19 +2614,10 @@ fn named_member<'a>(e: &Expr, names: &[&'a Name]) -> Option<&'a Name> {
     None
 }
 
-/// A declaration with a term nested past the scope's recursion depth ([`past_the_depth_limit`]),
-/// which is `deepRecursion`.
+/// A declaration whose check by Lean's kernel goes past the scope's recursion depth
+/// ([`Dec::past_the_depth_limit`], spec 014 FR31): `deepRecursion`. (spec 001 DEC-6: slean-kernel
+/// may meet its own stack's end sooner, or pass where Lean's kernel's reductions meet the limit.)
 const TOO_DEEP: &str = "a term nested past the scope's recursion depth";
-
-/// Whether a term nested `depth` deep is past the scope's recursion depth (`maxRecDepth` times
-/// the kernel's factor, spec 036 FR2): Lean's kernel, which recurses at least once a level to
-/// check it, reports `deepRecursion` there, and so does slean-kernel (spec 014 FR31; spec 001
-/// DEC-6: it may meet its own stack's end sooner, or later than Lean's kernel's count).
-fn past_the_depth_limit(depth: usize) -> bool {
-    DEPTH_LIMIT
-        .with(|c| c.get())
-        .is_some_and(|limit| depth > limit)
-}
 
 fn decode_with<B: TermsMut>(
     env: &Environment,
@@ -3320,7 +3326,6 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
         // spec 014 FR15: the constants the block names, loaded when the check first needs one;
         // the block's own terms decoded into the checker's overlay, gone with the check.
         let theorems = known.theorems;
-        let depth = std::cell::Cell::new(0usize);
         UNSUPPORTED.with(|c| c.set(None));
         let loading = slean_kernel::Loading::new(Loader::new(
             env,
@@ -3362,7 +3367,6 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                 dec.kvt = Some(&known.kvt);
                 dec.mdatas = Some((Vec::new(), FxHashMap::default()));
                 let (_, ind) = decode_own(d, &mut dec);
-                depth.set(depth.get().max(dec.max_depth));
                 if let Some(why) = dec.unsupported {
                     UNSUPPORTED.with(|c| c.set(Some(why)));
                 }
@@ -3939,11 +3943,9 @@ pub(crate) fn speculate_check(env: &Environment, d: &LDecl) -> bool {
     if decl_kind(d) == DeclKind::Inductive {
         return false;
     }
-    DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
     // Compile-time read-only cache policy: speculative checks cannot write into `ClosedValues`,
     // `locals_next`, or `values_next` (spec 014 FR23, FR41).
     let v = check_caught::<cache_access::SpeculativeCache>(env, d);
-    DEPTH_LIMIT.with(|c| c.set(None));
     matches!(v, Verdict::Accept)
 }
 
