@@ -2644,7 +2644,7 @@ slean-rt-core	init::current_thread_stack_low	LOW	thread-local	thread	the low end
 slean-rt-core	init_watch	EXEMPT	lock	immutable	spec 011 FR32: the registries' cells no watch counts, registered by the pristine phase
 slean-rt-core	init_watch	WATCHING	atomic	process	how many threads watch their writes now, the machinery's count
 slean-rt-core	io	APP_NAME	once	immutable	the tool the multi-call binary runs as, set once at start-up
-slean-rt-core	io	CUR_STREAMS	thread-local	thread	this thread's own streams (IO.setStdout and friends), as Lean's C++ keeps them thread_local; unset, the bound session's (spec 044 FR7)
+slean-rt-core	io	CUR_STREAMS	thread-local	thread	the streams this thread set (IO.setStdout and friends), as Lean's C++ keeps them thread_local, with the session whose code set them: no other session's code finds them (spec 044 FR7)
 slean-rt-core	io	EXIT_HOOKS	lock	process	functions run before the process exits (each registered once, by background work that saves its own data)
 slean-rt-core	io	INITIALIZING	atomic	immutable	`IO.initializing`: true during the process's initialization (the pristine phase), false once a shell ran, as in every session's `lean`; lake's deferred frontend initialization sets it again before its sessions (spec 031 FR85)
 slean-rt-core	io	INITIALIZING_HERE	thread-local	thread	a flag of this thread, set and cleared around the deferred initializers it runs: `IO.initializing` there (FR45)

@@ -525,8 +525,29 @@ static mut STREAM_STDOUT: *mut lean_object = core::ptr::null_mut();
 static mut STREAM_STDERR: *mut lean_object = core::ptr::null_mut();
 
 thread_local! {
-    /// The current streams of this thread (`IO.setStdout` etc.); `None` = the process defaults.
-    static CUR_STREAMS: RefCell<[Option<usize>; 3]> = const { RefCell::new([None, None, None]) };
+    /// The current streams of this thread (`IO.setStdout` etc.), `None` for the defaults, and the
+    /// session whose code set them (spec 044 FR7: a thread runs many sessions' tasks, and in a
+    /// process each has its own threads).
+    static CUR_STREAMS: RefCell<(u64, [Option<usize>; 3])> =
+        const { RefCell::new((0, [None, None, None])) };
+}
+
+/// The stream `i` this thread set, in the session it runs now.
+fn thread_stream(i: usize) -> Option<usize> {
+    let here = crate::session::bound_session_id();
+    CUR_STREAMS.with(|c| {
+        let (of, streams) = &*c.borrow();
+        streams[i].filter(|_| *of == here)
+    })
+}
+
+/// spec 044 FR7: lets go of the streams this thread set: it goes on with another session's work.
+pub(crate) fn forget_streams() {
+    let streams = CUR_STREAMS.with(|c| core::mem::take(&mut c.borrow_mut().1));
+    for s in streams.into_iter().flatten() {
+        // SAFETY: the reference the slot owned.
+        unsafe { lean_dec(s as *mut lean_object) };
+    }
 }
 
 /// The current stream `i` (0 stdin, 1 stdout, 2 stderr) of this thread: the one it set, else its
@@ -541,7 +562,7 @@ fn get_stream_raw(i: usize) -> lean_obj_res {
     // result is null); a thread's own stream (set by `get_set_stream`) is kept alive by the
     // reference its slot owns; the caller gets a new one.
     unsafe {
-        if let Some(p) = CUR_STREAMS.with(|c| c.borrow()[i]) {
+        if let Some(p) = thread_stream(i) {
             let o = p as *mut lean_object;
             lean_inc(o);
             return o;
@@ -584,7 +605,15 @@ unsafe fn get_set_stream(i: usize, h: lean_obj_arg) -> lean_obj_res {
         if new.is_none() && !h.is_null() {
             lean_dec(h);
         }
-        let old = CUR_STREAMS.with(|c| core::mem::replace(&mut c.borrow_mut()[i], new));
+        let here = crate::session::bound_session_id();
+        if CUR_STREAMS.with(|c| c.borrow().0) != here {
+            forget_streams();
+        }
+        let old = CUR_STREAMS.with(|c| {
+            let (of, streams) = &mut *c.borrow_mut();
+            *of = here;
+            core::mem::replace(&mut streams[i], new)
+        });
         match old {
             Some(p) => p as *mut lean_object,
             None => {
