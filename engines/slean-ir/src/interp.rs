@@ -4078,6 +4078,8 @@ mod session_stub_tests {
             id: session,
             hold,
             hold_init: hold,
+            outliving: |f| f(),
+            is_sessions: |_, _| false,
         });
         // SAFETY: two fresh objects standing for an environment and its options, and stub closures
         // of an interpreter over them, applied to an owned argument.
@@ -4138,6 +4140,8 @@ mod session_stub_tests {
             id: session,
             hold,
             hold_init: hold,
+            outliving: |f| f(),
+            is_sessions: |_, _| false,
         });
         // SAFETY: fresh objects standing for two environments and their options, and a stub
         // closure of an interpreter over the first, applied to an owned argument.
@@ -4192,6 +4196,8 @@ mod session_stub_tests {
             id: session,
             hold,
             hold_init: hold,
+            outliving: |f| f(),
+            is_sessions: |_, _| false,
         });
         // SAFETY: fresh objects standing for an environment and its options, and a stub closure
         // of an interpreter over them, applied to an owned argument.

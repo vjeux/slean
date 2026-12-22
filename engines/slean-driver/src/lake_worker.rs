@@ -80,6 +80,8 @@ pub(crate) fn set_up() -> Result<usize, String> {
         id: slean_rt::session::bound_session_id,
         hold: slean_rt::session::hold,
         hold_init: slean_rt::session::hold_init,
+        outliving: |f| slean_rt::alloc::persistent(f),
+        is_sessions: slean_rt::alloc::is_a_session_s,
     });
     // spec 011 FR32: the requests' imports share the regions of the files they read
     slean_olean_abi::reader::share_regions();
@@ -450,6 +452,8 @@ pub fn prepare_in_process_sessions() {
         id: slean_rt::session::bound_session_id,
         hold: slean_rt::session::hold,
         hold_init: slean_rt::session::hold_init,
+        outliving: |f| slean_rt::alloc::persistent(f),
+        is_sessions: slean_rt::alloc::is_a_session_s,
     });
     slean_olean_abi::reader::share_regions();
     // spec 044 FR45: a module's run has what `lean` has of compiled code, none of Lake's

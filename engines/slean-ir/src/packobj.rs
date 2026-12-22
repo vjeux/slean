@@ -64,7 +64,7 @@ impl PackSrc {
             })
         };
         match crate::fileenv::file_id(&raw) {
-            Some(id) => PACKS.get_or_open(path.to_path_buf(), id, open),
+            Some(id) => crate::abi::outliving(|| PACKS.get_or_open(path.to_path_buf(), id, open)),
             None => open().map(Arc::new),
         }
     }
@@ -232,17 +232,19 @@ pub fn pack_decl_code(
     let held = src.clone();
     let decl_name = sig.name.clone();
     let source: crate::code::BodySource = Box::new(move || {
-        let (tt, values) = held.views()?;
-        let o = PackObj {
-            src: &held,
-            tt: &tt,
-            values: &values,
-            r: Ref::Value(d),
-        };
-        let decl = crate::decode::Decoder::new()
-            .decl(o, Some(decl_name.clone()))
-            .map_err(|e| e.to_string())?;
-        crate::code::compile_body(&decl, scope)
+        crate::abi::outliving(|| {
+            let (tt, values) = held.views()?;
+            let o = PackObj {
+                src: &held,
+                tt: &tt,
+                values: &values,
+                r: Ref::Value(d),
+            };
+            let decl = crate::decode::Decoder::new()
+                .decl(o, Some(decl_name.clone()))
+                .map_err(|e| e.to_string())?;
+            crate::code::compile_body(&decl, scope)
+        })
     });
     crate::code::Code::lazy(
         sig.name,

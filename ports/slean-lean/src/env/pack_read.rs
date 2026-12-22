@@ -499,6 +499,12 @@ fn deferred_pack(d: &Deferred) -> Option<Rc<PackMat>> {
     })
 }
 
+/// spec 044 FR51: `f`, which makes what the process keeps for its later imports, or this thread for its next
+/// one, apart from the memory of the session that imports now.
+fn for_the_process<T>(f: impl FnOnce() -> T) -> T {
+    slean_rt::alloc::persistent(f)
+}
+
 /// `f` outside the heartbeats of the elaboration it runs in, as the import builds: a command's
 /// `maxHeartbeats` counts its own allocations, not those of the entries it first reads.
 fn outside_heartbeats<T>(f: impl FnOnce() -> T) -> T {
@@ -594,7 +600,8 @@ pub fn deferred_entry(entries: &LArray<Obj>, name: &Name) -> Option<Option<Obj>>
     let decl = outside_heartbeats(|| held.with(|b| b.value(d))).ok()?;
     decl.mark_persistent();
     if let Some(p) = lean_obj::Persistent::of(&decl) {
-        singles().insert(at, p);
+        let mut singles = singles();
+        for_the_process(|| singles.insert(at, p));
     }
     Some(Some(decl))
 }
@@ -975,25 +982,27 @@ impl PackMat {
         // By content id: the same pack linked into several directories (a CDN install's one
         // object for a workspace) is one memo, and a pack replaced at the same path is read again.
         let id = pack_id(path).ok_or_else(|| fail(path, &"not a pack"))?;
-        let p = match OPEN.with(|o| o.borrow().get(&id).cloned()) {
-            Some(p) => p,
-            None => {
-                let p = Rc::new(PackMat::load(path)?);
-                OPEN.with(|o| o.borrow_mut().insert(p.pack.content_id, p.clone()));
-                p
-            }
-        };
-        OPEN_AT.with(|o| {
-            o.borrow_mut()
-                .insert(path.to_path_buf(), (identity, p.clone()))
-        });
-        // spec 017 FR54: where its rows can be built again ([`row_object`]).
-        pack_paths()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .entry(p.pack.content_id)
-            .or_insert_with(|| path.to_path_buf());
-        Ok(p)
+        for_the_process(|| {
+            let p = match OPEN.with(|o| o.borrow().get(&id).cloned()) {
+                Some(p) => p,
+                None => {
+                    let p = Rc::new(PackMat::load(path)?);
+                    OPEN.with(|o| o.borrow_mut().insert(p.pack.content_id, p.clone()));
+                    p
+                }
+            };
+            OPEN_AT.with(|o| {
+                o.borrow_mut()
+                    .insert(path.to_path_buf(), (identity, p.clone()))
+            });
+            // spec 017 FR54: where its rows can be built again ([`row_object`]).
+            pack_paths()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .entry(p.pack.content_id)
+                .or_insert_with(|| path.to_path_buf());
+            Ok(p)
+        })
     }
 
     /// [`PackMat::open`] of `path`, when the pack there is the one of content id `id`.
@@ -2284,9 +2293,11 @@ static NUMBERS: slean_base::sync::LazyLock<slean_base::sync::Mutex<Numbers>> =
 fn number_of(id: [u8; 32]) -> u64 {
     let mut numbers = NUMBERS.lock().unwrap_or_else(|e| e.into_inner());
     let Numbers { of, ids } = &mut *numbers;
-    *of.entry(id).or_insert_with(|| {
-        ids.push(id);
-        ids.len() as u64 - 1
+    for_the_process(|| {
+        *of.entry(id).or_insert_with(|| {
+            ids.push(id);
+            ids.len() as u64 - 1
+        })
     })
 }
 
@@ -2354,15 +2365,12 @@ pub fn note_packs_read(regions: &LArray<CompactedRegion>, packs: &[(PathBuf, [u8
 fn keep_parts(id: [u8; 32], row: u32, ir: bool, parts: &Parts, complete: bool) {
     parts.as_obj().mark_persistent();
     let number = number_of(id);
-    data_packs()
-        .write()
-        .unwrap_or_else(|e| e.into_inner())
-        .extend(parts.iter().map(|p| (p.fst().as_obj().addr(), number)));
+    let mut packs = data_packs().write().unwrap_or_else(|e| e.into_inner());
+    for_the_process(|| packs.extend(parts.iter().map(|p| (p.fst().as_obj().addr(), number))));
+    drop(packs);
     if let Some(p) = lean_obj::Persistent::of(parts) {
-        preloaded()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert((id, row, ir), (p, complete));
+        let mut preloaded = preloaded().lock().unwrap_or_else(|e| e.into_inner());
+        for_the_process(|| preloaded.insert((id, row, ir), (p, complete)));
     }
 }
 
@@ -2494,15 +2502,17 @@ pub fn held_by_packs(
                     let key = crate::env::native_slean::dotted(&m)?.into();
                     Some((key, lean_obj::Persistent::of(&m)?))
                 };
-                let w = Arc::new(Walked {
-                    id: pack.pack.content_id,
-                    path,
-                    row,
-                    imports: imports.into_iter().filter_map(named).collect(),
-                });
-                let mut all = walked().write().unwrap_or_else(|e| e.into_inner());
-                all.insert(key, w.clone());
-                w
+                for_the_process(|| {
+                    let w = Arc::new(Walked {
+                        id: pack.pack.content_id,
+                        path: path.clone(),
+                        row,
+                        imports: imports.into_iter().filter_map(named).collect(),
+                    });
+                    let mut all = walked().write().unwrap_or_else(|e| e.into_inner());
+                    all.insert(Arc::from(&*key), w.clone());
+                    w
+                })
             }
         };
         let imports = found.imports.iter();
@@ -2676,10 +2686,8 @@ fn build_jobs(
             return Err(crate::env::module_data::user_error(&e));
         }
     }
-    PRELOADED
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(done_key);
+    let mut done = PRELOADED.lock().unwrap_or_else(|e| e.into_inner());
+    for_the_process(|| done.insert(done_key));
     Ok(n)
 }
 

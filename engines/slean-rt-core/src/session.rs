@@ -1156,9 +1156,15 @@ fn task_created_slow(task: usize) {
     if let Some(s) = current() {
         ACTS.with(|a| a.set((a.get().0 + 1, a.get().1)));
         // (what a task freed without notice at the same address left goes with it)
-        let old = lock(shard(task))
-            .get_or_insert_with(HashMap::new)
-            .insert(task, s);
+        let old = {
+            let mut tasks = lock(shard(task));
+            let tasks = tasks.get_or_insert_with(HashMap::new);
+            if tasks.len() == tasks.capacity() {
+                // spec 044 FR51: the table is the process's
+                crate::alloc::persistent(|| tasks.reserve(1));
+            }
+            tasks.insert(task, s)
+        };
         drop(old);
     }
 }

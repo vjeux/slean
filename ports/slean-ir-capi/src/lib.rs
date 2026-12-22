@@ -78,10 +78,10 @@ fn name_obj(f: FnId) -> LName {
         .filter(|&k| k > 0)
         .and_then(|k| slean_ir::code::interned(&Name::from_comps(comps[..k].to_vec())))
         .and_then(known);
-    let n = match parent {
+    let n = slean_rt::alloc::persistent(|| match parent {
         Some(p) => lean_name_from(p, &comps[comps.len() - 1..]),
         None => lean_name_from(Value::from_obj(LObj::boxed(0)), comps),
-    };
+    });
     // A scalar (the anonymous name) is persistent too.
     match (c.slot(f), lean_obj::Persistent::of(&n)) {
         (Some(s), Some(p)) => s.set(p).to_owned(),
@@ -367,7 +367,7 @@ fn seen_versions(modules: &[Option<ReadModule<'_>>]) -> Vec<(Option<(usize, usiz
                 (Some(known), _) => known,
                 (None, Some((data, _))) => {
                     let names = data.imports().iter().map(|m| name_id(m.module().as_obj()));
-                    let imports: Arc<[FnId]> = names.collect();
+                    let imports: Arc<[FnId]> = slean_rt::alloc::persistent(|| names.collect());
                     listed_now.push((data.as_obj().addr(), imports.clone()));
                     imports
                 }
@@ -378,9 +378,11 @@ fn seen_versions(modules: &[Option<ReadModule<'_>>]) -> Vec<(Option<(usize, usiz
         .collect();
     if !listed_now.is_empty() {
         let mut listed = listed.write().unwrap();
-        for (at, imports) in listed_now {
-            listed.insert(at, imports);
-        }
+        slean_rt::alloc::persistent(|| {
+            for (at, imports) in listed_now {
+                listed.insert(at, imports);
+            }
+        });
     }
     seen
 }
@@ -436,9 +438,8 @@ fn name_id(o: &LObj) -> FnId {
             .copied()
             .find(|&f| name_obj_eq(o, name_of(f).comps()))
     });
-    let f = match found {
-        Some(f) => f,
-        None => {
+    slean_rt::alloc::persistent(|| {
+        let f = found.unwrap_or_else(|| {
             let f = intern(&decode_name(o));
             ids_by_lean_hash()
                 .write()
@@ -447,12 +448,12 @@ fn name_id(o: &LObj) -> FnId {
                 .or_default()
                 .push(f);
             f
+        });
+        if persistent {
+            c.write().unwrap().insert(o.addr(), f);
         }
-    };
-    if persistent {
-        c.write().unwrap().insert(o.addr(), f);
-    }
-    f
+        f
+    })
 }
 
 /// The name object of the `Decl` object `d` (its field 0).
@@ -460,6 +461,16 @@ fn decl_name_obj(d: &LObj) -> &LObj {
     match d.ctor() {
         Some(c) => c.field(0),
         None => interp::throw("an IR declaration that is not a constructor"),
+    }
+}
+
+/// spec 044 FR51: `f`, which makes what is kept with the `Decl` object `d`: for the whole process when it is
+/// persistent, apart from the bound session's memory.
+fn kept_with<R>(d: &LObj, f: impl FnOnce() -> R) -> R {
+    if is_persistent(d) {
+        slean_rt::alloc::persistent(f)
+    } else {
+        f()
     }
 }
 
@@ -477,10 +488,12 @@ fn lazy_code(d: &LObj, known: Option<FnId>, scope: Scope) -> Result<Code, String
     let r = Shared::new(d.clone());
     let decl_name = sig.name.clone();
     let source: slean_ir::code::BodySource = Box::new(move || {
-        let decl = Decoder::new()
-            .decl(LiveObj(raw(r.get())), Some(decl_name.clone()))
-            .map_err(|e| e.to_string())?;
-        slean_ir::code::compile_body(&decl, scope)
+        kept_with(r.get(), || {
+            let decl = Decoder::new()
+                .decl(LiveObj(raw(r.get())), Some(decl_name.clone()))
+                .map_err(|e| e.to_string())?;
+            slean_ir::code::compile_body(&decl, scope)
+        })
     });
     Code::lazy(
         sig.name,
@@ -513,20 +526,21 @@ fn decl_code(d: &LObj, known: Option<FnId>, world: World, scope: Scope) -> Arc<C
     if let Some(code) = found {
         return code;
     }
-    let code = kept_apart(
-        lazy_code(d, known, scope).unwrap_or_else(|e| {
-            interp::throw(format!(
-                "decoding the IR of {}: {e}",
-                name_of(name_id(decl_name_obj(d)))
-            ))
-        }),
-        world,
-    );
-    if persistent {
-        let mut codes = persistent_codes().write().unwrap();
-        let worlds = codes.current().entry(addr).or_default();
-        worlds.entry(world).or_insert(code).clone()
-    } else {
+    kept_with(d, || {
+        let code = kept_apart(
+            lazy_code(d, known, scope).unwrap_or_else(|e| {
+                interp::throw(format!(
+                    "decoding the IR of {}: {e}",
+                    name_of(name_id(decl_name_obj(d)))
+                ))
+            }),
+            world,
+        );
+        if persistent {
+            let mut codes = persistent_codes().write().unwrap();
+            let worlds = codes.current().entry(addr).or_default();
+            return worlds.entry(world).or_insert(code).clone();
+        }
         LOCAL_CODES.with(|c| {
             let mut c = c.0.write().unwrap();
             let local = c.current();
@@ -538,7 +552,7 @@ fn decl_code(d: &LObj, known: Option<FnId>, world: World, scope: Scope) -> Arc<C
                 .or_insert_with(|| (FxMap::default(), Shared::new(d.clone())));
             worlds.entry(world).or_insert(code).clone()
         })
-    }
+    })
 }
 
 /// `code`, new, for the world `world`: marked as tried by the just-in-time compiler in [`ALONE`],
@@ -581,10 +595,8 @@ fn decoded_pack(
     if src.content_id() != id {
         return None;
     }
-    packs
-        .write()
-        .unwrap()
-        .insert(at, (path.clone(), src.clone()));
+    let mut packs = packs.write().unwrap();
+    slean_rt::alloc::persistent(|| packs.insert(at, (path.clone(), src.clone())));
     Some(src)
 }
 
@@ -618,16 +630,20 @@ fn pack_code_at(
     if known.is_some() {
         return known;
     }
-    let code = slean_ir::packobj::pack_decl_code(&src, d, name.clone(), scope)
-        .unwrap_or_else(|e| interp::throw(format!("decoding the IR of {name}: {e}")))?;
-    Some(
-        pack_codes()
-            .write()
-            .unwrap()
-            .entry(key)
-            .or_insert(kept_apart(code, world))
-            .clone(),
-    )
+    slean_rt::alloc::persistent(|| {
+        // (its name as the process keeps it, spec 044 FR51)
+        let name = name_of(intern(&name));
+        let code = slean_ir::packobj::pack_decl_code(&src, d, name.clone(), scope)
+            .unwrap_or_else(|e| interp::throw(format!("decoding the IR of {name}: {e}")))?;
+        Some(
+            pack_codes()
+                .write()
+                .unwrap()
+                .entry(key)
+                .or_insert(kept_apart(code, world))
+                .clone(),
+        )
+    })
 }
 
 /// spec 015 FR60: the code of the declaration `f` with its body, as module `module`'s IR (its
@@ -1864,11 +1880,13 @@ fn decoded_decl(d: &LObj) -> Option<Arc<slean_ir::types::Decl>> {
     if persistent && let Some(x) = cache.read().unwrap().get(d.addr()) {
         return Some(x.clone());
     }
-    let decl = Arc::new(Decoder::new().decl(LiveObj(raw(d)), None).ok()?);
-    if persistent {
-        cache.write().unwrap().insert(d.addr(), decl.clone());
-    }
-    Some(decl)
+    kept_with(d, || {
+        let decl = Arc::new(Decoder::new().decl(LiveObj(raw(d)), None).ok()?);
+        if persistent {
+            cache.write().unwrap().insert(d.addr(), decl.clone());
+        }
+        Some(decl)
+    })
 }
 
 fn make_lean_env(env: Obj, opts: Obj) -> Arc<dyn Env> {

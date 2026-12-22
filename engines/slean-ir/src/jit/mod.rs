@@ -240,14 +240,16 @@ fn entry_slots() -> &'static slean_base::sync::Mutex<crate::code::FxMap<usize, &
 /// The entry slot of `code`, holding its native code if it was compiled already.
 fn entry_slot(code: &Arc<crate::code::Code>) -> &'static EntrySlot {
     let mut slots = entry_slots().lock().unwrap();
-    slots.entry(Arc::as_ptr(code) as usize).or_insert_with(|| {
-        // Under the lock: `publish_entry` creates the slot when it finds none, so a slot made here
-        // before the code is published gets its address then.
-        let addr = code.jit_code().map_or(0, |j| j.unboxed);
-        Box::leak(Box::new(EntrySlot {
-            _code: code.clone(),
-            addr: std::sync::atomic::AtomicUsize::new(addr),
-        }))
+    abi::outliving(|| {
+        slots.entry(Arc::as_ptr(code) as usize).or_insert_with(|| {
+            // Under the lock: `publish_entry` creates the slot when it finds none, so a slot made here
+            // before the code is published gets its address then.
+            let addr = code.jit_code().map_or(0, |j| j.unboxed);
+            Box::leak(Box::new(EntrySlot {
+                _code: code.clone(),
+                addr: std::sync::atomic::AtomicUsize::new(addr),
+            }))
+        })
     })
 }
 
@@ -297,11 +299,13 @@ fn publish_entry(code: &Arc<crate::code::Code>, addr: usize) {
     // publication that found none and `Code::jit` being set used to stay null for good, and code
     // calling through it called address 0 (Mathlib under load, Dec 13).
     let mut slots = entry_slots().lock().unwrap();
-    let s = slots.entry(Arc::as_ptr(code) as usize).or_insert_with(|| {
-        Box::leak(Box::new(EntrySlot {
-            _code: code.clone(),
-            addr: std::sync::atomic::AtomicUsize::new(0),
-        }))
+    let s = abi::outliving(|| {
+        slots.entry(Arc::as_ptr(code) as usize).or_insert_with(|| {
+            Box::leak(Box::new(EntrySlot {
+                _code: code.clone(),
+                addr: std::sync::atomic::AtomicUsize::new(0),
+            }))
+        })
     });
     s.addr.store(addr, std::sync::atomic::Ordering::Release);
 }
@@ -320,7 +324,7 @@ pub fn compile_hot(
     known: &crate::interp::KnownCodes,
 ) {
     let start = std::time::Instant::now();
-    let r = hot_batch(&env, code, known);
+    let r = abi::outliving(|| hot_batch(&env, code, known));
     // Its declaration not given now (the module being elaborated, spec 015 FR10): counted
     // again from zero, compiled once the environment gives it.
     if matches!(r, Ok(None)) {
@@ -590,20 +594,19 @@ pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> O
     let compiled = slean_base::panic::catching(|| {
         let interp_env: Arc<SharedEnv> = env.clone();
         let interp_env = interp::kept_env(&interp_env, code.id, code);
-        Jit::new_tier(env.clone(), interp_env, false).and_then(|mut jit| {
+        abi::outliving(|| {
+            let mut jit = Jit::new_tier(env.clone(), interp_env, false)?;
             let addr = jit.compile_one_unregistered(&b)?;
-            Ok((jit, addr))
-        })
-    });
-    match compiled {
-        Ok(Ok((jit, addr))) => {
             // spec 015 FR86: what a closure over it stands for
             if let Some(boxed) = env.code_boxed(code.id) {
                 note_compiled(&jit, &boxed, addr);
             }
             keep(jit);
-            Some(addr)
-        }
+            Ok::<usize, String>(addr)
+        })
+    });
+    match compiled {
+        Ok(Ok(addr)) => Some(addr),
         Ok(Err(e)) => {
             jit_log(&format!("slean-ir jit: {b}: {e}"));
             None
@@ -684,32 +687,33 @@ fn tier_up(slot: usize, f: FnId) -> bool {
     }
     let start = std::time::Instant::now();
     let env = &env;
-    let r = compile_batch(env, &batch.names, batch.size, false);
-    let line = match r {
-        Ok((jit, compiled)) => {
-            let addr: FxMap<Name, usize> = compiled.into_iter().collect();
-            for n in &batch.names {
-                let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n))) else {
-                    continue;
-                };
-                let boxed = if is_boxed_name(n) {
-                    None
-                } else {
-                    addr.get(&n.str("_boxed")).copied()
-                };
-                let _ = c.tier2.set(crate::code::JitCode { unboxed, boxed });
-                publish(&jit, &c, unboxed);
+    let line = abi::outliving(
+        || match compile_batch(env, &batch.names, batch.size, false) {
+            Ok((jit, compiled)) => {
+                let addr: FxMap<Name, usize> = compiled.into_iter().collect();
+                for n in &batch.names {
+                    let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n))) else {
+                        continue;
+                    };
+                    let boxed = if is_boxed_name(n) {
+                        None
+                    } else {
+                        addr.get(&n.str("_boxed")).copied()
+                    };
+                    let _ = c.tier2.set(crate::code::JitCode { unboxed, boxed });
+                    publish(&jit, &c, unboxed);
+                }
+                keep(jit);
+                format!(
+                    "slean-ir jit: tier 2: {} ({:.2} ms, {} functions)",
+                    name_of(f),
+                    start.elapsed().as_secs_f64() * 1e3,
+                    addr.len()
+                )
             }
-            keep(jit);
-            format!(
-                "slean-ir jit: tier 2: {} ({:.2} ms, {} functions)",
-                name_of(f),
-                start.elapsed().as_secs_f64() * 1e3,
-                addr.len()
-            )
-        }
-        Err(e) => format!("slean-ir jit: tier 2: {}: {e}", name_of(f)),
-    };
+            Err(e) => format!("slean-ir jit: tier 2: {}: {e}", name_of(f)),
+        },
+    );
     jit_log(&line);
     thorough()
 }

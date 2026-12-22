@@ -2041,22 +2041,27 @@ fn quoted(sym: &str) -> LString {
 /// `"'" ++ sym ++ "', '" ++ asciiSym ++ "'"`):
 /// compiled Lean appends the strings and conses the list anew each time, here a tenth of the
 /// parser's instructions in a file (the formatting, the allocations and their release). They are
-/// made once per symbol on each thread, persistent, and a call charges the heartbeats making them
+/// made once per symbol in the process, persistent, and a call charges the heartbeats making them
 /// charged (spec 001 FR5), so counts stay those of making them.
 struct Expected {
-    quoted: LString,
-    list: List<LString>,
+    sym: Box<str>,
+    ascii: Option<Box<str>>,
+    quoted: lean_obj::Persistent<LString>,
+    list: lean_obj::Persistent<List<LString>>,
     heartbeats: u64,
 }
 
-/// One thread's [`Expected`]s, by the symbols' contents (a symbol's string may be freed and its
-/// address reused). Never dropped: its objects are persistent, and a thread's exit must not
-/// release Lean objects.
-type ExpectedMemo =
-    std::mem::ManuallyDrop<rustc_hash::FxHashMap<u64, Vec<(Box<str>, Option<Box<str>>, Expected)>>>;
+/// The [`Expected`]s by their symbols' contents (a symbol's string may be freed and its address reused).
+type ExpectedMemo = rustc_hash::FxHashMap<u64, Vec<&'static Expected>>;
+
+/// The process's.
+static EXPECTED: crate::sync::RwLock<ExpectedMemo> = crate::sync::RwLock::new(
+    std::collections::HashMap::with_hasher(rustc_hash::FxBuildHasher),
+);
 
 thread_local! {
-    static EXPECTED: std::cell::RefCell<ExpectedMemo> = Default::default();
+    /// Those this thread asked for: found without a lock.
+    static EXPECTED_HERE: std::cell::RefCell<ExpectedMemo> = Default::default();
 }
 
 /// The quoted symbol and the expected list of `sym` (with `ascii`, a unicode symbol's).
@@ -2066,37 +2071,48 @@ fn expected_of(sym: &str, ascii: Option<&str>) -> (LString, List<LString>) {
     sym.hash(&mut h);
     ascii.hash(&mut h);
     let key = h.finish();
-    let hit = EXPECTED.with(|m| {
-        m.borrow().get(&key).and_then(|b| {
-            b.iter()
-                .find(|(s, a, _)| &**s == sym && a.as_deref() == ascii)
-                .map(|(_, _, e)| (e.quoted.clone(), e.list.clone(), e.heartbeats))
+    let find = |m: &ExpectedMemo| {
+        let same = |e: &&Expected| *e.sym == *sym && e.ascii.as_deref() == ascii;
+        m.get(&key)?.iter().copied().find(same)
+    };
+    let found = EXPECTED_HERE.with(|m| find(&m.borrow()));
+    let e = found.unwrap_or_else(|| {
+        let known = find(&EXPECTED.read().unwrap_or_else(|e| e.into_inner()));
+        // spec 044 FR51: the process's and the thread's, whatever session it works for now
+        slean_rt::alloc::persistent(|| {
+            let e = known.unwrap_or_else(|| {
+                let mut all = EXPECTED.write().unwrap_or_else(|e| e.into_inner());
+                find(&all).unwrap_or_else(|| {
+                    let e = Box::leak(Box::new(make_expected(sym, ascii)));
+                    all.entry(key).or_default().push(e);
+                    e
+                })
+            });
+            EXPECTED_HERE.with(|m| m.borrow_mut().entry(key).or_default().push(e));
+            e
         })
     });
-    if let Some((quoted, list, heartbeats)) = hit {
-        slean_leanobj::abi::add_heartbeats(heartbeats);
-        return (quoted, list);
-    }
-    let hb0 = slean_leanobj::abi::heartbeats();
+    slean_leanobj::abi::add_heartbeats(e.heartbeats);
+    (e.quoted.to_owned(), e.list.to_owned())
+}
+
+/// [`expected_of`]'s, made; what making it charged is noted, not charged.
+fn make_expected(sym: &str, ascii: Option<&str>) -> Expected {
+    let before = slean_leanobj::abi::heartbeats();
     let q = quoted(sym);
     let list = match ascii {
         None => List::from_vec(vec![q.clone()]),
         Some(a) => List::from_vec(vec![LString::new(&format!("'{sym}', '{a}'"))]),
     };
-    let heartbeats = slean_leanobj::abi::heartbeats().wrapping_sub(hb0);
-    list.as_obj().mark_persistent();
-    let e = Expected {
-        quoted: q.clone(),
-        list: list.clone(),
+    let heartbeats = slean_leanobj::abi::heartbeats().wrapping_sub(before);
+    slean_leanobj::abi::set_heartbeats(before);
+    Expected {
+        sym: sym.into(),
+        ascii: ascii.map(Into::into),
+        quoted: lean_obj::statics::build_persistent(|| q),
+        list: lean_obj::statics::build_persistent(|| list),
         heartbeats,
-    };
-    EXPECTED.with(|m| {
-        m.borrow_mut()
-            .entry(key)
-            .or_default()
-            .push((sym.into(), ascii.map(Into::into), e))
-    });
-    (q, list)
+    }
 }
 
 /// `sym.trimAscii.copy`.

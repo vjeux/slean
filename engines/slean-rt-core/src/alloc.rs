@@ -2590,6 +2590,18 @@ impl core::fmt::Display for HeapStats {
     }
 }
 
+/// spec 044 FR51: whether the live block of `size` bytes that holds the address `at`, which [`RustAlloc`] gave,
+/// is on a page of a session's: whoever holds it after the session keeps the page.
+///
+/// # Safety
+/// `at` lies in such a block.
+#[cfg(feature = "runtime")]
+pub unsafe fn is_a_session_s(at: usize, size: usize) -> bool {
+    // SAFETY: I1, I3: a block of at most `MEDIUM_MAX` bytes is in a segment, whose heap is never freed and
+    // has the kind it was made with.
+    size <= MEDIUM_MAX && unsafe { (*(*segment_of(at as *mut u8)).heap).kind == HeapKind::Session }
+}
+
 /// spec 010 FR34: a census of this allocator's memory: per heap (its thread's, and the heaps exited
 /// threads abandoned), the segment pool and their total; with glibc, `mallinfo2`'s. For
 /// diagnostics: the segments are walked under the registry's lock (the pool's held too), but the

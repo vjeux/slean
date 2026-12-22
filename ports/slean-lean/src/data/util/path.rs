@@ -310,20 +310,23 @@ fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
             .iter()
             .map(|p| p.to_string().as_str().to_owned())
             .collect();
-        let found = sp.iter().find(|b| dir_holds_root(b, &pkg, ext))?.clone();
-        let entry = Arc::new(RootCacheEntry {
-            checked_at: e_since,
-            ext: ext.to_owned(),
-            pkg,
-            found: found.clone(),
-            sp,
+        let found = sp.iter().find(|b| dir_holds_root(b, &pkg, ext))?;
+        // spec 044 FR51: the process's
+        slean_rt::alloc::persistent(|| {
+            let entry = Arc::new(RootCacheEntry {
+                checked_at: e_since,
+                ext: ext.to_owned(),
+                pkg: pkg.clone(),
+                found: found.clone(),
+                sp: sp.clone(),
+            });
+            ROOT_CACHE
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .get_or_insert_with(Default::default)
+                .insert(k, entry);
         });
-        ROOT_CACHE
-            .write()
-            .unwrap_or_else(|e| e.into_inner())
-            .get_or_insert_with(Default::default)
-            .insert(k, entry);
-        return Some(fp(&found));
+        return Some(fp(found));
     }
     sp.iter()
         .find(|p| dir_holds_root(p.to_string().as_str(), &pkg, ext))

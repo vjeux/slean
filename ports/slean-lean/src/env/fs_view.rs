@@ -199,7 +199,10 @@ impl<V: Clone> Facts<V> {
     pub(crate) fn put(&self, path: &Path, v: V) {
         let k = key(path);
         let mut shard = self.shard(k).write().unwrap_or_else(|e| e.into_inner());
-        shard.get_or_insert_with(FxHashMap::default).insert(k, v);
+        // spec 044 FR51: the process's
+        slean_rt::alloc::persistent(|| {
+            shard.get_or_insert_with(FxHashMap::default).insert(k, v);
+        });
     }
 }
 
@@ -245,14 +248,19 @@ fn dir(d: &Path, e: Epoch) -> Arc<Dir> {
         None
     } else {
         DIR_READS.fetch_add(1, Ordering::Relaxed);
-        std::fs::read_dir(d)
-            .ok()
-            .map(|rd| rd.flatten().map(|e| name_key(&e.file_name())).collect())
+        // spec 044 FR51: the process's
+        slean_rt::alloc::persistent(|| {
+            let names = std::fs::read_dir(d).ok()?.flatten();
+            Some(names.map(|e| name_key(&e.file_name())).collect())
+        })
     };
-    let seen = Arc::new(Dir {
-        checked_at,
-        there: names.is_some() || !absent && d.is_dir(),
-        names,
+    let there = names.is_some() || !absent && d.is_dir();
+    let seen = slean_rt::alloc::persistent(|| {
+        Arc::new(Dir {
+            checked_at,
+            there,
+            names,
+        })
     });
     DIRS.put(d, seen.clone());
     seen

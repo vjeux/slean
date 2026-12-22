@@ -142,6 +142,12 @@ pub struct SessionHooks {
     /// The same for the value of an `[init]` declaration: the session's threads share it, and its tasks
     /// are waited for.
     pub hold_init: unsafe fn(usize),
+    /// spec 044 FR51: runs the function, whose allocations outlive the bound session
+    /// (`alloc::persistent`).
+    pub outliving: fn(&mut dyn FnMut()),
+    /// spec 044 FR51: whether the live allocation of Rust's that holds an address, of this size, is a session's
+    /// (`alloc::is_a_session_s`).
+    pub is_sessions: unsafe fn(usize, usize) -> bool,
 }
 
 static SESSION_HOOKS: OnceLock<SessionHooks> = OnceLock::new();
@@ -164,6 +170,31 @@ pub static slean_aot_sessions: std::sync::atomic::AtomicU8 = std::sync::atomic::
 /// that runs no sessions.
 pub fn session_id() -> u64 {
     SESSION_HOOKS.get().map_or(0, |h| (h.id)())
+}
+
+/// spec 044 FR51: `f`, which makes what the interpreter keeps for the whole process (codes, names,
+/// compiled batches): in a session it is apart from the session's own memory, whose pages go back
+/// when the session ends.
+pub(crate) fn outliving<R>(f: impl FnOnce() -> R) -> R {
+    let Some(hooks) = SESSION_HOOKS.get() else {
+        return f();
+    };
+    let (mut f, mut r) = (Some(f), None);
+    (hooks.outliving)(&mut || r = f.take().map(|f| f()));
+    r.expect("the hook runs the function")
+}
+
+/// spec 044 FR51: whether the memory of `a` is a session's: what the whole process keeps must not hold it, but a
+/// copy made in [`outliving`].
+pub(crate) fn is_a_session_s<T>(a: &std::sync::Arc<[T]>) -> bool {
+    let at = std::sync::Arc::as_ptr(a).cast::<u8>() as usize;
+    // (its two counts before it)
+    let size = 2 * std::mem::size_of::<usize>() + std::mem::size_of_val(&**a);
+    // SAFETY: the allocation of a live `Arc`, which is Rust's allocator's: that of a process that sets the hooks
+    // is slean's.
+    SESSION_HOOKS
+        .get()
+        .is_some_and(|h| unsafe { (h.is_sessions)(at, size) })
 }
 
 /// The hooks a process running sessions set ([`set_session_hooks`]).

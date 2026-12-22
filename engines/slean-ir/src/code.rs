@@ -402,7 +402,11 @@ pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
                 path.push(j);
                 continue;
             }
-            let w = if shared { met.of(&key) } else { met.fresh() };
+            let w = if shared {
+                crate::abi::outliving(|| met.of(&key))
+            } else {
+                met.fresh()
+            };
             given[k] = Some((w, shared));
             on_path[k] = false;
             path.pop();
@@ -751,9 +755,11 @@ impl<S: Default> FnSlots<S> {
     pub fn slot(&self, f: FnId) -> Option<&S> {
         let (c, i) = (f as usize / FN_SLOTS_CHUNK, f as usize % FN_SLOTS_CHUNK);
         let chunk = self.chunks.get(c)?.get_or_init(|| {
-            std::iter::repeat_with(S::default)
-                .take(FN_SLOTS_CHUNK)
-                .collect()
+            crate::abi::outliving(|| {
+                std::iter::repeat_with(S::default)
+                    .take(FN_SLOTS_CHUNK)
+                    .collect()
+            })
         });
         chunk.get(i)
     }
@@ -786,17 +792,20 @@ pub fn intern(n: &Name) -> FnId {
         by_addr,
         ..
     } = &mut *i;
-    let eq = |&(h, id): &(u64, FnId)| h == hash && names[id as usize] == *n;
-    match ids.entry(hash, eq, |&(h, _)| h) {
-        hashbrown::hash_table::Entry::Occupied(e) => e.get().1,
-        hashbrown::hash_table::Entry::Vacant(e) => {
-            let id = names.len() as FnId;
-            e.insert((hash, id));
-            names.push(n.clone());
-            by_addr.insert(n.addr(), id);
-            id
+    crate::abi::outliving(|| {
+        let eq = |&(h, id): &(u64, FnId)| h == hash && names[id as usize] == *n;
+        match ids.entry(hash, eq, |&(h, _)| h) {
+            hashbrown::hash_table::Entry::Occupied(e) => e.get().1,
+            hashbrown::hash_table::Entry::Vacant(e) => {
+                let id = names.len() as FnId;
+                e.insert((hash, id));
+                let n = n.kept();
+                by_addr.insert(n.addr(), id);
+                names.push(n);
+                id
+            }
         }
-    }
+    })
 }
 
 impl Interner {
@@ -826,9 +835,11 @@ pub fn intern_in(scope: Scope, n: &Name) -> FnId {
     }
     let id = i.names.len() as FnId;
     let name = i.names[own as usize].clone();
-    i.names.push(name);
-    i.scoped.insert((scope, own), id);
-    i.own.insert(id, (scope, own));
+    crate::abi::outliving(|| {
+        i.names.push(name);
+        i.scoped.insert((scope, own), id);
+        i.own.insert(id, (scope, own));
+    });
     id
 }
 

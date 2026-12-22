@@ -122,9 +122,10 @@ impl<A: Copy + 'static, T: Value> LeanLazyWith<A, T> {
     }
 }
 
-/// A lazy static's value: built by `init` under a heartbeat save/restore and marked persistent
-/// (see [`LeanLazy`]).
-fn build_persistent<T: Value>(init: impl FnOnce() -> T) -> Persistent<T> {
+/// A value for the rest of the process (a lazy static's): built by `init` under a heartbeat save/restore and
+/// marked persistent (see [`LeanLazy`]), apart from the memory of the session it is first built in (spec 044
+/// FR51).
+pub fn build_persistent<T: Value>(init: impl FnOnce() -> T) -> Persistent<T> {
     unsafe extern "C" {
         fn lean_io_get_num_heartbeats() -> *mut lean_object;
         fn lean_io_set_heartbeats(n: *mut lean_object) -> *mut lean_object;
@@ -133,7 +134,7 @@ fn build_persistent<T: Value>(init: impl FnOnce() -> T) -> Persistent<T> {
     // back after (`IO.getNumHeartbeats`, `IO.setHeartbeats`, no world argument).
     let v = unsafe {
         let hb = lean_io_get_num_heartbeats();
-        let v = init();
+        let v = slean_rt::alloc::persistent(init);
         // Other threads may hold `v`, or part of it: `init` can return a value something else keeps
         // (a name out of `names::name`'s cache, which a term given to a task holds too).
         v.as_obj().mark_persistent();

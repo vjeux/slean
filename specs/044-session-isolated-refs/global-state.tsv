@@ -1265,7 +1265,8 @@ slean-lean	meta_match::shell::sh	VERBOSE	static	immutable	global! reader of l___
 slean-lean	meta_match::shell::sh	VERSION_HEADER	static	immutable	global! reader of l___private_Lean_Shell_0__Lean_versionHeader: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	parser::ahead	NEXT	thread-local	thread	spec 045 FR12: the parse made ahead of the next command, handed by parseCmd to that command's parse on this thread, which takes it, and cleared when parseCmd returns: never across commands or sessions
 slean-lean	parser::ahead	READ_CONSTANTS	thread-local	thread	spec 045 FR12: whether this thread's parse read the environment's constants, cleared before a parse made ahead and read right after it
-slean-lean	parser::safe::basic	EXPECTED	thread-local	immutable	spec 023 FR87: this thread's quoted symbols and expected lists of the symbol parsers, by the symbols' contents, with the heartbeats making them charged: persistent objects that depend on the symbol alone, the same values whatever session made them first
+slean-lean	parser::safe::basic	EXPECTED	lock	immutable	spec 023 FR87: the quoted symbols and expected lists of the symbol parsers, by the symbols' contents, with the heartbeats making them charged: persistent objects that depend on the symbol alone, the same values whatever session asked first
+slean-lean	parser::safe::basic	EXPECTED_HERE	thread-local	immutable	those of EXPECTED this thread asked for
 slean-lean	parser::safe::entries::lean_consts	G_L_LEAN_INSTINHABITEDFILEMAP_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedFileMap_default: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	parser::safe::extension	CATEGORY_ANTIQUOT_FNS	lock	immutable	each category's antiquotation parser, which depends on the name alone (multi-threaded objects): the same parser whatever ran before
 slean-lean	parser::safe::extension	PARSER_ALIAS_TAGS	static	immutable	spec 011 FR32: the module whose initializers registered each parser alias; an environment resolves only its imports'
@@ -2742,10 +2743,9 @@ slean-lake	build::lake_workers	OUT_OF_PROCESS	thread-local	immutable	spec 044 FR
 slean-lake	build::lake_workers::lean_runner	ON_RUNNER	thread-local	thread	a flag of this thread, set and cleared around its own work: the thread is one of the runner pool's
 slean-lake	build::lake_workers::schedule	CURRENT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the priority of the job's next process, with_priority)
 slean-lake	plan::record	UNOBSERVED	thread-local	thread	a flag of this thread, set and cleared around its own work: a replay's own run, what it observes not the plan's
-slean-lean	data::names	AT_THREAD_END	thread-local	thread	a flag of this thread, set and cleared around its own work: release_at_thread_end registered
-slean-lean	data::names	BY_ADDR	thread-local	immutable	spec 003 FR22: built names by the address and length of their Rust string literal (static, never reused): the same name whatever ran before
-slean-lean	data::names	CACHE	thread-local	immutable	spec 003 FR22: built names by their components' content (hash, then compared): the same name whatever ran before
-slean-lean	data::names	DOTTED_BY_ADDR	thread-local	immutable	spec 003 FR22: built dotted names by the address and length of their Rust string literal (static, never reused): the same name whatever ran before
+slean-lean	data::names	BY_ADDR	thread-local	immutable	spec 003 FR22: the literals' names this thread asked for, by the address and length of their Rust string literal, their components compared: the same name whatever ran before
+slean-lean	data::names	DOTTED_BY_ADDR	thread-local	immutable	spec 003 FR22: the same for dotted literals
+slean-lean	data::names	LITERALS	lock	immutable	the names of literals, by their components: persistent, the same name whichever session asked first
 slean-lean	data::util::path	SOURCE_LOOKUPS	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (with_source_lookups' found sources, replaced and restored around the run)
 slean-lean	data::vocab::mk_binding	EXPR_SET_POOL	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (mkBinding's expression sets)
 slean-lean	elab::arena_elab	DEPTH_SKIP	thread-local	thread	a countdown over the nested elab_term_aux frames running on this thread

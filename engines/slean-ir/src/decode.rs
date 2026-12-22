@@ -218,6 +218,17 @@ impl Decoder {
         if chain.is_empty() {
             return Ok(base);
         }
+        // (the process keeps a persistent name's)
+        if chain.iter().any(|c| c.persistent()) {
+            crate::abi::outliving(|| self.names_of(base, &chain))
+        } else {
+            self.names_of(base, &chain)
+        }
+    }
+
+    /// The name of `chain`'s first, a name object whose prefixes are its others, the last one's own prefix
+    /// `base`: kept by each object's address.
+    fn names_of<V: View>(&mut self, base: Name, chain: &[V]) -> Result<Name> {
         let mut comps = Vec::with_capacity(base.comps().len() + chain.len());
         comps.extend_from_slice(base.comps());
         let mut name = base;

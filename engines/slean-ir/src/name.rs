@@ -46,6 +46,19 @@ impl Name {
                 .sum::<usize>()
     }
 
+    /// spec 044 FR51: this name for a table of the process's, called in [`crate::abi::outliving`]: itself, or a copy
+    /// that shares nothing with it when its memory is a session's.
+    pub(crate) fn kept(&self) -> Name {
+        if !crate::abi::is_a_session_s(&self.0) {
+            return self.clone();
+        }
+        let comp = |c: &Comp| match c {
+            Comp::Str(s) => Comp::Str(Arc::from(&**s)),
+            Comp::Num(n) => Comp::Num(*n),
+        };
+        Name::from_comps(self.comps().iter().map(comp).collect())
+    }
+
     pub fn from_comps(comps: Vec<Comp>) -> Name {
         Name(Arc::from(comps))
     }

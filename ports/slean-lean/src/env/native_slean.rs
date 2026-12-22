@@ -404,8 +404,11 @@ fn note_held(path: &Path) {
         return;
     }
     if !ix.seen.contains(path) {
-        ix.seen.insert(path.to_path_buf());
-        ix.pending.push(path.to_path_buf());
+        // spec 044 FR51: the process's
+        slean_rt::alloc::persistent(|| {
+            ix.seen.insert(path.to_path_buf());
+            ix.pending.push(path.to_path_buf());
+        });
     }
 }
 

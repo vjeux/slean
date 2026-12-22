@@ -5,12 +5,11 @@
 //! registrations' hygienic names). Every port uses these instead of a local fold (PLAN Phase 1 #5;
 //! the cache was slean-core's `rt::names::name`, perf-rt).
 
-use lean_obj::LString;
+use lean_obj::{LString, Persistent};
 use lean_types::init::prelude::{Name, NameApi as _, NameView};
 use rustc_hash::FxHashMap;
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::HashMap;
-use std::mem::ManuallyDrop;
 
 /// The text of the name `n` of a constant of Lean's: its components joined by dots. `None` for a name that
 /// is not such a constant's: one with a number, or with a component that holds a `.` itself (`«Nat.add»`,
@@ -33,77 +32,77 @@ pub fn lean_constant_text(n: &Name) -> Option<String> {
     Some(parts.join("."))
 }
 
-/// The name with these string components (`a.b.c` is `&["a", "b", "c"]`), built once per thread.
-/// Ports use it for Lean's closed terms (syntax kinds, trace classes, options, declarations),
-/// which compiled Lean allocates once at start-up: building one at every call cost its
-/// allocations, and the heartbeats Lean does not spend.
+/// The name with these string components (`a.b.c` is `&["a", "b", "c"]`), built once a process and
+/// persistent, as compiled Lean builds its closed terms.
+/// Ports use it for those (syntax kinds, trace classes, options, declarations): building one at every
+/// call cost its allocations, and the heartbeats Lean does not spend.
 ///
 /// A call site's literal `&["a", "b"]` is a constant with a fixed address, so the first lookup
-/// is by the slice's address and length, confirmed by comparing the components (a slice built
-/// at run time may reuse an address with other strings); only a miss hashes the components.
+/// is by the slice's address and length, in this thread's own table, confirmed by comparing the components
+/// (a slice built at run time may reuse an address with other strings); only a miss hashes the components
+/// and asks the process's table.
 pub fn name(parts: &[&str]) -> Name {
     let addr = (parts.as_ptr() as usize, parts.len());
-    let same =
-        |k: &[Box<str>]| k.len() == parts.len() && k.iter().zip(parts).all(|(a, b)| &**a == *b);
-    let hit = BY_ADDR.with(|c| {
-        c.borrow()
-            .get(&addr)
-            .and_then(|(k, n)| same(k).then(|| n.clone()))
-    });
-    if let Some(n) = hit {
-        return n;
+    if let Some(l) = BY_ADDR.with(|c| c.borrow().get(&addr).copied())
+        && l.is(parts)
+    {
+        return l.name.to_owned();
     }
-    let n = name_by_content(parts);
-    BY_ADDR.with(|c| {
-        let mut c = c.borrow_mut();
-        if c.len() < MAX_CACHED {
-            let key: Box<[Box<str>]> = parts.iter().map(|s| Box::<str>::from(*s)).collect();
-            c.insert(addr, (key, n.clone()));
-        }
-    });
-    n
+    let Some(l) = literal(parts) else {
+        return name_fresh(parts);
+    };
+    note(&BY_ADDR, addr, l);
+    l.name.to_owned()
 }
 
-type ByAddr = HashMap<(usize, usize), (Box<[Box<str>]>, Name), AddrHash>;
-type ByContent = FxHashMap<u64, Vec<(Box<[Box<str>]>, Name)>>;
-type DottedByAddr = HashMap<(usize, usize), (Box<str>, Name), AddrHash>;
-
-thread_local! {
-    /// [`name`]'s cache, by the literal's address and length.
-    static BY_ADDR: RefCell<ManuallyDrop<ByAddr>> =
-        RefCell::new(ManuallyDrop::new(HashMap::with_hasher(AddrHash)));
-    /// [`name_by_content`]'s cache, by the components' FxHash: each built name with its
-    /// components.
-    static CACHE: RefCell<ManuallyDrop<ByContent>> = RefCell::new(ManuallyDrop::new(FxHashMap::default()));
-    /// [`name_dotted`]'s cache, by the literal's address and length.
-    static DOTTED_BY_ADDR: RefCell<ManuallyDrop<DottedByAddr>> =
-        RefCell::new(ManuallyDrop::new(HashMap::with_hasher(AddrHash)));
-    /// Whether this thread registered [`release_at_thread_end`].
-    static AT_THREAD_END: Cell<bool> = const { Cell::new(false) };
+/// A name given as literal components, for the rest of the process.
+struct Literal {
+    parts: Box<[Box<str>]>,
+    /// The components with dots between them.
+    dotted: Box<str>,
+    name: Persistent<Name>,
 }
 
-/// Has this thread's caches released when it ends its Lean code (spec 010 FR24:
-/// `lean_finalize_thread`, a task manager worker's or a dedicated task's thread's end, while the
-/// runtime is up), once per thread. They are never dropped otherwise (a thread-exit destructor
-/// could run after the runtime is gone): a language server's file worker runs hundreds of
-/// dedicated tasks an edit, each on a thread of its own, which kept the names each built.
-fn release_at_end() {
-    if let Ok(false) = AT_THREAD_END.try_with(|c| c.replace(true)) {
-        slean_rt::init::register_thread_finalizer(release_at_thread_end, std::ptr::null_mut());
+impl Literal {
+    fn is(&self, parts: &[&str]) -> bool {
+        self.parts.len() == parts.len() && self.parts.iter().zip(parts).all(|(a, b)| **a == **b)
     }
 }
 
-extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
-    let by_addr = BY_ADDR.try_with(|c| std::mem::take(&mut **c.borrow_mut()));
-    let cache = CACHE.try_with(|c| std::mem::take(&mut **c.borrow_mut()));
-    let dotted = DOTTED_BY_ADDR.try_with(|c| std::mem::take(&mut **c.borrow_mut()));
-    drop((by_addr, cache, dotted));
-    let _ = AT_THREAD_END.try_with(|c| c.set(false));
-}
+/// The process's [`Literal`]s, by their components' hash.
+static LITERALS: [crate::sync::RwLock<ByContent>; SHARDS] =
+    [const { crate::sync::RwLock::new(HashMap::with_hasher(rustc_hash::FxBuildHasher)) }; SHARDS];
 
-/// A bound on the names a thread keeps in each cache (a caller passing names it reads at run
+type ByContent = FxHashMap<u64, Vec<&'static Literal>>;
+type ByAddr = HashMap<(usize, usize), &'static Literal, AddrHash>;
+
+const SHARDS: usize = 64;
+
+/// A bound on the names in a table (a caller passing names it reads at run
 /// time would otherwise grow them without end); past it, names are built at every call.
 const MAX_CACHED: usize = 1 << 16;
+
+thread_local! {
+    /// The literals [`name`] gave on this thread, by the address and length they were asked with.
+    static BY_ADDR: RefCell<ByAddr> = const { RefCell::new(HashMap::with_hasher(AddrHash)) };
+    /// The same for [`name_dotted`].
+    static DOTTED_BY_ADDR: RefCell<ByAddr> = const { RefCell::new(HashMap::with_hasher(AddrHash)) };
+}
+
+/// This thread finds `l` at `addr` from now on.
+fn note(
+    table: &'static std::thread::LocalKey<RefCell<ByAddr>>,
+    addr: (usize, usize),
+    l: &'static Literal,
+) {
+    table.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() < MAX_CACHED {
+            // spec 044 FR51: the thread's, whatever session it works for now
+            slean_rt::alloc::persistent(|| c.insert(addr, l));
+        }
+    });
+}
 
 /// The address-keyed cache's hasher: the slice's address and length, mixed.
 #[derive(Clone, Copy, Default)]
@@ -135,8 +134,8 @@ impl std::hash::Hasher for AddrHasher {
     }
 }
 
-/// [`name`]'s second level: by the components' FxHash.
-fn name_by_content(parts: &[&str]) -> Name {
+/// The process's [`Literal`] of these components, made when it has none; `None` when its table is full.
+fn literal(parts: &[&str]) -> Option<&'static Literal> {
     use std::hash::Hasher;
     let mut hasher = rustc_hash::FxHasher::default();
     for p in parts {
@@ -145,37 +144,28 @@ fn name_by_content(parts: &[&str]) -> Name {
         hasher.write_u8(0xff);
     }
     let h = hasher.finish();
-    let same =
-        |k: &[Box<str>]| k.len() == parts.len() && k.iter().zip(parts).all(|(a, b)| &**a == *b);
-    let (hit, full) = CACHE.with(|c| {
-        let c = c.borrow();
-        let hit = c
-            .get(&h)
-            .and_then(|v| v.iter().find(|(k, _)| same(k)).map(|(_, n)| n.clone()));
-        (hit, c.len() >= MAX_CACHED)
-    });
-    if let Some(n) = hit {
-        return n;
+    let shard = &LITERALS[(h >> 32) as usize % SHARDS];
+    let find = |m: &ByContent| m.get(&h)?.iter().copied().find(|l| l.is(parts));
+    if let Some(l) = find(&shard.read().unwrap_or_else(|e| e.into_inner())) {
+        return Some(l);
     }
-    let build = || {
-        let mut n = Name::anonymous();
-        for p in parts {
-            n = Name::str(n, LString::new(p));
-        }
-        n
-    };
-    if full {
-        return build();
+    let mut m = shard.write().unwrap_or_else(|e| e.into_inner());
+    if let Some(l) = find(&m) {
+        return Some(l);
     }
-    // built off the heartbeat count, as a closed term is (`LeanLazy` too); released at the
-    // thread's end ([`release_at_end`])
-    let hb = slean_leanobj::abi::heartbeats();
-    let n = build();
-    slean_leanobj::abi::set_heartbeats(hb);
-    let key: Box<[Box<str>]> = parts.iter().map(|s| Box::<str>::from(*s)).collect();
-    release_at_end();
-    CACHE.with(|c| c.borrow_mut().entry(h).or_default().push((key, n.clone())));
-    n
+    if m.len() >= MAX_CACHED / SHARDS {
+        return None;
+    }
+    // spec 044 FR51: the process's, whatever session asks first
+    Some(slean_rt::alloc::persistent(|| {
+        let l: &'static Literal = Box::leak(Box::new(Literal {
+            parts: parts.iter().map(|s| Box::<str>::from(*s)).collect(),
+            dotted: parts.join(".").into(),
+            name: lean_obj::statics::build_persistent(|| name_fresh(parts)),
+        }));
+        m.entry(h).or_default().push(l);
+        l
+    }))
 }
 
 /// [`name`] for components known only at run time (`&["Lean", "Parser", "Term", kind]`): built at
@@ -187,27 +177,21 @@ pub fn name_fresh(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
 }
 
-/// [`name`] of a dotted literal (`"Lean.Parser.Term.app"`): its components split at dots, the
-/// name built once per thread (keyed by the literal's address, then its contents).
+/// [`name`] of a dotted literal (`"Lean.Parser.Term.app"`): its components split at dots, found by the
+/// literal's address, then its contents.
 pub fn name_dotted(dotted: &str) -> Name {
     let addr = (dotted.as_ptr() as usize, dotted.len());
-    let hit = DOTTED_BY_ADDR.with(|c| {
-        c.borrow()
-            .get(&addr)
-            .and_then(|(k, n)| (&**k == dotted).then(|| n.clone()))
-    });
-    if let Some(n) = hit {
-        return n;
+    if let Some(l) = DOTTED_BY_ADDR.with(|c| c.borrow().get(&addr).copied())
+        && *l.dotted == *dotted
+    {
+        return l.name.to_owned();
     }
     let parts: Vec<&str> = dotted.split('.').collect();
-    let n = name_by_content(&parts);
-    DOTTED_BY_ADDR.with(|c| {
-        let mut c = c.borrow_mut();
-        if c.len() < MAX_CACHED {
-            c.insert(addr, (Box::from(dotted), n.clone()));
-        }
-    });
-    n
+    let Some(l) = literal(&parts) else {
+        return name_fresh(&parts);
+    };
+    note(&DOTTED_BY_ADDR, addr, l);
+    l.name.to_owned()
 }
 
 /// A component of [`name_parts`]: a string or a number.

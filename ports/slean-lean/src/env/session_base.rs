@@ -820,7 +820,8 @@ pub fn offer(key: Digest, env: LeanEnvironment) -> LeanEnvironment {
     };
     // What only the bound session can read: its registries and what its files were.
     let registry = registry();
-    let registries = registries();
+    // (kept with the base, spec 044 FR51)
+    let registries = slean_rt::alloc::persistent(registries);
     let files = crate::elab::import::module_files(&env);
     // Shared from now on: every reference count it reaches is atomic, so that the sessions taking
     // it may hold its objects on their threads; freed once no session or base holds it.
