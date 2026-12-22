@@ -770,7 +770,7 @@ struct MetaCtx<'a> {
     /// Definitions whose body is hidden from this module (`recordUnfoldAxiom`).
     pub(crate) unfold_axioms: RefCell<Vec<NameId>>,
     /// What the question prints, where a trace class of the engine's is on ([`arena_trace`]).
-    recorder: Option<Box<slean_meta_arena::trace::Recorder>>,
+    recorder: Option<Box<arena_trace::Recording>>,
     /// Whether `diagnostics` is enabled for this question.
     pub(crate) diag_on: bool,
     /// Instances a type class search tried when `diag_on` is true (`recordInstance`).
@@ -778,7 +778,7 @@ struct MetaCtx<'a> {
     /// The `recordSynthPendingFailure` entries of `synthPending` when `diag_on` is true: the class
     /// type as Lean's key, and for the message as the search's metavariable context instantiated it
     /// then (Lean's keeps that context).
-    pub(crate) diag_synth_pending: RefCell<Vec<(Expr, synth_shadow::EngineTerm)>>,
+    pub(crate) diag_synth_pending: RefCell<Vec<(Expr, arena_trace::EngineTerm)>>,
     /// Whether `Meta.Context.trackZetaDelta` is enabled for this question.
     track_zeta_delta: bool,
     /// `Meta.Context.cacheInferType` for this question.
@@ -1734,7 +1734,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn recorder<'c>(
         chk: &'c mut slean_meta_arena::Checker<'_, Self>,
     ) -> Option<&'c mut slean_meta_arena::trace::Recorder> {
-        chk.ctx.recorder.as_deref_mut()
+        chk.ctx.recorder.as_mut().map(|r| &mut r.engine)
     }
 }
 
@@ -2166,7 +2166,7 @@ impl MetaCtx<'_> {
     /// Whether `trace.Meta.whnf` is on.
     fn prints_whnf(&self) -> bool {
         let whnf = slean_meta_arena::trace::Class::Whnf;
-        self.recorder.as_ref().is_some_and(|r| r.on(whnf))
+        self.recorder.as_ref().is_some_and(|r| r.engine.on(whnf))
     }
 
     /// The index (`LocalDecl.index`) of free variable `k`'s declaration in the question's local
@@ -4913,19 +4913,8 @@ pub fn rewrite(
         None => return Ok(Err("a question the engine could not set up".into())),
     };
     let (wb, r) = *r;
-    // The traces, diagnostics and zeta-delta variables of the rewrite's `isDefEq`s and searches
-    // (the telescope's metavariables named as their binders), or the exception that stopped one.
-    if let Some(p) = left.eff.as_mut().and_then(|e| e.printout.as_mut()) {
-        p.mvar_names = r
-            .mvars
-            .iter()
-            .zip(&r.binder_names)
-            .filter_map(|(mv, n)| match mv.view() {
-                ExprView::Mvar { mvar_id } => Some((mvar_id.clone(), n.clone())),
-                _ => None,
-            })
-            .collect();
-    }
+    // The traces, diagnostics and zeta-delta variables of the rewrite's `isDefEq`s and searches, or
+    // the exception that stopped one.
     settle(m, left)?;
     apply_write_back(m, None, wb);
     name_telescope(m, &r);
@@ -5574,7 +5563,7 @@ struct NativeEffects {
     printout: Option<Box<arena_trace::Printout>>,
     diag_unfolds: Vec<(Name, u64)>,
     diag_instances: Vec<Name>,
-    synth_pending_failures: Vec<(Expr, synth_shadow::EngineTerm)>,
+    synth_pending_failures: Vec<(Expr, arena_trace::EngineTerm)>,
     unfold_axioms: Vec<Name>,
     zeta_delta_fvars: Vec<lean_types::lean::expr::FVarId>,
     defeq_stop: Option<slean_meta_arena::DefEqStop>,
@@ -5626,7 +5615,7 @@ fn flush_native_effects(
         let _ = crate::env::safe_exponentiation::check_exponent(m.inner_mut(), nat_of(&n), true)?;
     }
     if let Some(p) = eff.printout {
-        arena_trace::print(m, *p)?;
+        arena_trace::print(m, &p)?;
     }
     for (n, count) in eff.diag_unfolds {
         for _ in 0..count {
@@ -6722,7 +6711,7 @@ fn new_meta_ctx<'a>(
         ignore_transparency: false,
         meta_tiers: None,
         unfold_axioms: RefCell::new(Vec::new()),
-        recorder: arena_trace::recorder(m),
+        recorder: arena_trace::recording(m),
         diag_on: m.inner().is_diagnostics_enabled(),
         diag_instances: RefCell::new(Vec::new()),
         diag_synth_pending: RefCell::new(Vec::new()),

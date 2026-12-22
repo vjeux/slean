@@ -1,5 +1,6 @@
-//! What the native engine printed for a question ([`slean_meta_arena::trace::Recorder`]) as Lean's
-//! messages, added to Meta's trace state, each in the context it was made in (spec 023 FR36, FR79).
+//! The engine's lines and terms in Lean's messages: what a question printed
+//! ([`slean_meta_arena::trace::Recorder`]) added to Meta's trace state (spec 023 FR36, FR79, spec 027 FR27),
+//! and a term an exception or a diagnostic names, each in the context it was made in.
 
 use super::{MetaCtx, synth_shadow};
 use crate::core::rt::CoreOps as _;
@@ -7,23 +8,32 @@ use crate::core::rt::message::{
     MessageData, indent_expr, of_array_expr, of_expr, of_format, of_list,
 };
 use crate::core::rt::trace::{
-    TraceM as _, add_trace, is_tracing_enabled_for, with_trace_node, with_trace_node_before,
+    TraceM as _, add_trace, append_traces, is_tracing_enabled_for, with_trace_node,
+    with_trace_node_before,
 };
 use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps as _, TransparencyMode, expr_array};
 use crate::meta::imports::MetaResult;
+use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::{BinderInfo, FVarId, MVarId};
 use lean_types::lean::level::LevelMVarId;
 use lean_types::lean::local_context::LocalContext;
+use lean_types::lean::metavar_context::MetavarContext;
+use lean_types::lean::util::trace::TraceElem;
 use slean_leanobj::fx::FxHashMap;
-use slean_meta_arena::trace::{Class, Classes, Event, Line, Outcome, Part, Recorder};
+use slean_meta_arena::simp::OriginRef;
+use slean_meta_arena::trace::{Class, Classes, Event, Line, Outcome, Part, Recorder, Scope};
 use slean_term::{ExprId, LevelId, LevelView as TLevelView, NameId, Terms as _};
 use std::cell::{Cell, RefCell};
+
+type Checker<'b, 'c> = slean_meta_arena::Checker<'b, MetaCtx<'c>>;
+type Traces = PersistentArray<TraceElem>;
 
 crate::static_name! {
     PRINT_TRANSPARENCY = "trace.Meta.isDefEq.printTransparency";
     PP_INSTANTIATE_MVARS = "pp.instantiateMVars";
+    LOCAL = "_slean_tr";
 }
 
 /// The names of the engine's trace classes, by `Class as usize`.
@@ -55,26 +65,26 @@ pub(crate) fn classes_on(m: &MetaM<'_>) -> Option<Classes> {
     on.any().then_some(on)
 }
 
-/// A recorder of what a question prints, where one of the engine's classes is on.
-pub(crate) fn recorder(m: &MetaM<'_>) -> Option<Box<Recorder>> {
-    classes_on(m).map(|on| Box::new(Recorder::new(on)))
+// ---------------------------------------------------------------------------------------------
+// The engine's names in Lean's contexts
+
+/// The engine's variable `i` in Lean's messages.
+pub(super) fn local_id(i: u32) -> FVarId {
+    use lean_types::lean::expr::FVarIdApi as _;
+    FVarId::mk(Name::num(
+        LOCAL.get().clone(),
+        lean_obj::Nat::from_u64(i.into()),
+    ))
 }
 
-/// A line as Lean's message, and the engine's variables it prints among.
-struct Shown {
-    msg: MessageData,
-    locals: Vec<u32>,
+/// [`slean_meta_arena::trace::Decls`], Lean's terms.
+struct Decls {
+    locals: FxHashMap<u32, Local>,
+    mvars: FxHashMap<ExprId, MVar>,
+    lmvars: Vec<LevelMVarId>,
 }
 
-/// [`Event`], its terms Lean's.
-enum Printed {
-    Line(Class, Shown),
-    Open(Class, Option<Shown>),
-    Close(Outcome, Option<Shown>),
-    Check(Expr, TransparencyMode),
-}
-
-/// One of the engine's variables, as the lines declare it.
+/// One of the engine's variables.
 struct Local {
     id: FVarId,
     name: Name,
@@ -83,43 +93,271 @@ struct Local {
     bi: BinderInfo,
 }
 
+struct MVar {
+    id: MVarId,
+    name: Name,
+    ty: Expr,
+}
+
+impl Decls {
+    fn none() -> Decls {
+        Decls {
+            locals: FxHashMap::default(),
+            mvars: FxHashMap::default(),
+            lmvars: Vec::new(),
+        }
+    }
+
+    fn of(
+        chk: &Checker<'_, '_>,
+        decls: slean_meta_arena::trace::Decls,
+        memo: &mut FxHashMap<ExprId, Expr>,
+    ) -> Decls {
+        let name = |n: NameId| chk.ctx.name_obj(&chk.st, n);
+        let mut expr = |e| synth_shadow::encode_trace_expr(chk, e, memo);
+        let local = |(i, d): (u32, slean_kernel::error::LocalDecl)| {
+            let local = Local {
+                id: local_id(i),
+                name: name(d.name),
+                ty: expr(d.ty),
+                value: d.value.map(&mut expr),
+                bi: match d.bi {
+                    slean_term::BinderInfo::Default => BinderInfo::Default,
+                    slean_term::BinderInfo::Implicit => BinderInfo::Implicit,
+                    slean_term::BinderInfo::StrictImplicit => BinderInfo::StrictImplicit,
+                    slean_term::BinderInfo::InstImplicit => BinderInfo::InstImplicit,
+                },
+            };
+            (i, local)
+        };
+        let locals = decls.locals.into_iter().map(local).collect();
+        let mvar = |(x, (ty, user_name))| {
+            let slean_term::ExprView::MVar(n) = chk.st.expr_view(x) else {
+                unreachable!("a metavariable")
+            };
+            let mvar = MVar {
+                id: MVarId::mk(name(n)),
+                name: name(user_name),
+                ty: expr(ty),
+            };
+            (x, mvar)
+        };
+        let mvars = decls.mvars.into_iter().map(mvar).collect();
+        let lmvars = chk.ctx.arena.all_lmvars().iter();
+        let lmvars = lmvars.filter_map(|d| match chk.st.level_view(d.level) {
+            TLevelView::MVar(n) => Some(LevelMVarId::mk(name(n))),
+            _ => None,
+        });
+        Decls {
+            locals,
+            mvars,
+            lmvars: lmvars.collect(),
+        }
+    }
+
+    /// `mctx` with the engine's universe metavariables.
+    fn declare_lmvars(&self, mut mctx: MetavarContext) -> MetavarContext {
+        use crate::data::vocab::metavar_context::{add_level_mvar_decl, find_level_index_q};
+        for id in &self.lmvars {
+            if find_level_index_q(&mctx, id).get().is_none() {
+                mctx = add_level_mvar_decl(mctx, id.clone());
+            }
+        }
+        mctx
+    }
+
+    /// `mctx` and `lctx` with what `scope` holds of the engine's.
+    fn declare(
+        &self,
+        m: &MetaM<'_>,
+        scope: &Scope,
+        mctx: &MetavarContext,
+        lctx: &LocalContext,
+    ) -> (MetavarContext, LocalContext) {
+        use crate::data::vocab::local_context::{mk_let_decl, mk_local_decl};
+        use crate::data::vocab::metavar_context::{add_expr_mvar_decl, find_decl_q};
+        let (mut mctx, base) = (mctx.clone(), lctx);
+        for d in scope.mvars.iter().filter_map(|x| self.mvars.get(x)) {
+            if find_decl_q(&mctx, &d.id).get().is_none() {
+                mctx = add_expr_mvar_decl(
+                    mctx,
+                    d.id.clone(),
+                    d.name.clone(),
+                    base.clone(),
+                    m.local_instances().clone(),
+                    d.ty.clone(),
+                    lean_types::lean::metavar_context::MetavarKind::Natural,
+                    lean_obj::Nat::small(0),
+                );
+            }
+        }
+        let kind = lean_types::lean::local_context::LocalDeclKind::Default;
+        let mut lctx = base.clone();
+        for l in scope.locals.iter().filter_map(|i| self.locals.get(i)) {
+            let (id, name, ty) = (l.id.clone(), l.name.clone(), l.ty.clone());
+            lctx = match &l.value {
+                Some(v) => mk_let_decl(lctx, id, name, ty, v.clone(), false, kind),
+                None => mk_local_decl(lctx, id, name, ty, l.bi, kind),
+            };
+        }
+        (mctx, lctx)
+    }
+}
+
+/// A term of the engine's in a message of Meta's.
+pub(crate) struct EngineTerm {
+    e: Expr,
+    scope: Scope,
+    decls: Decls,
+}
+
+impl EngineTerm {
+    /// `e` as the metavariable context instantiates it now.
+    pub(super) fn of(chk: &mut Checker<'_, '_>, e: ExprId) -> EngineTerm {
+        let e = slean_meta_arena::inst(chk, e);
+        let mut decls = Default::default();
+        let scope = slean_meta_arena::trace::scope_of(chk, vec![e], &mut decls);
+        let mut memo = FxHashMap::default();
+        EngineTerm {
+            e: synth_shadow::encode_trace_expr(chk, e, &mut memo),
+            decls: Decls::of(chk, decls, &mut memo),
+            scope,
+        }
+    }
+
+    /// Runs `k` on the term where Meta's contexts declare what it mentions of the engine's.
+    pub(super) fn within<R>(
+        self,
+        m: &mut MetaM<'_>,
+        k: impl FnOnce(&mut MetaM<'_>, Expr) -> R,
+    ) -> R {
+        let mctx = self.decls.declare_lmvars(m.mctx());
+        let (mctx, lctx) = self.decls.declare(m, &self.scope, &mctx, m.lctx());
+        m.with_mctx(mctx, |m| m.with_lctx(lctx, |m| k(m, self.e)))
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The recording
+
+/// What a question prints: the engine's record, and Lean's own traces and messages in it.
+pub(crate) struct Recording {
+    pub(super) engine: Recorder,
+    /// What each piece of Lean's code the question called printed ([`Event::Host`]).
+    printed: Vec<Traces>,
+    /// The messages of [`Part::Host`].
+    messages: Vec<MessageData>,
+}
+
+/// The recording of a question, where one of the engine's classes is on.
+pub(super) fn recording(m: &MetaM<'_>) -> Option<Box<Recording>> {
+    let engine = Recorder::new(classes_on(m)?);
+    Some(Box::new(Recording {
+        engine,
+        printed: Vec::new(),
+        messages: Vec::new(),
+    }))
+}
+
+/// Code of Lean's that the engine called printed `traces`.
+pub(super) fn lean_printed(chk: &mut Checker<'_, '_>, traces: Traces) {
+    if traces.size().to_small() == Some(0) {
+        return;
+    }
+    if let Some(r) = &mut chk.ctx.recorder {
+        let i = r.printed.len() as u32;
+        r.printed.push(traces);
+        slean_meta_arena::trace::push(chk, Event::Host(i));
+    }
+}
+
+/// The message `msg` of Lean's as a piece of a line.
+pub(super) fn message_part(chk: &mut Checker<'_, '_>, msg: MessageData) -> Option<Part> {
+    let r = chk.ctx.recorder.as_mut()?;
+    r.messages.push(msg);
+    Some(Part::Host(r.messages.len() as u32 - 1))
+}
+
+/// A line as Lean's message.
+struct Shown {
+    msg: MessageData,
+    scope: Scope,
+}
+
+/// [`Event`], its terms Lean's.
+enum Printed {
+    Line(Class, Shown),
+    Open(Class, Option<Shown>),
+    Close(Outcome, Option<Shown>),
+    Check(Expr, Scope, TransparencyMode),
+    Lean(Traces),
+}
+
 /// What a question printed.
 pub(crate) struct Printout {
     events: Vec<Printed>,
-    locals: FxHashMap<u32, Local>,
-    /// The metavariables the question made: their counters and types.
-    mvars: Vec<(MVarId, u64, Expr)>,
-    lmvars: Vec<LevelMVarId>,
-    /// The user names of metavariables the lines name (a rewrite's telescope).
-    pub(super) mvar_names: Vec<(MVarId, Name)>,
+    decls: Decls,
+    /// Meta's metavariable context where the question started; none, the current one's.
+    mctx: Option<MetavarContext>,
 }
 
-/// How a question's terms, levels and names become Lean's.
+/// How the pieces of a question's lines become Lean's.
 pub(crate) trait Encode {
-    fn expr(&mut self, e: ExprId) -> Expr;
     fn level(&mut self, l: LevelId) -> Level;
     fn name(&mut self, n: NameId) -> Name;
-}
-
-struct OfMeta<'a, 'c> {
-    chk: &'a slean_meta_arena::Checker<'c, MetaCtx<'c>>,
-    memo: FxHashMap<ExprId, Expr>,
-}
-
-impl Encode for OfMeta<'_, '_> {
-    fn expr(&mut self, e: ExprId) -> Expr {
-        synth_shadow::encode_trace_expr(self.chk, e, &mut self.memo)
+    fn expr(&mut self, _: ExprId) -> Expr {
+        unreachable!("a line without terms")
     }
+    fn origin(&mut self, _: OriginRef) -> MessageData {
+        unreachable!("a line of no `simp`")
+    }
+    fn lean_message(&mut self, _: u32) -> MessageData {
+        unreachable!("a line without a message of Lean's")
+    }
+    fn lean_printed(&mut self, _: u32) -> Traces {
+        unreachable!("a question that calls no code of Lean's")
+    }
+    /// `trace.Meta.isDefEq.printTransparency`
+    fn transparency(&self) -> bool {
+        false
+    }
+}
+
+struct OfMeta<'a, 'b, 'c> {
+    chk: &'a mut Checker<'b, 'c>,
+    memo: FxHashMap<ExprId, Expr>,
+    transparency: bool,
+    printed: Vec<Traces>,
+    messages: Vec<MessageData>,
+}
+
+impl Encode for OfMeta<'_, '_, '_> {
     fn level(&mut self, l: LevelId) -> Level {
         super::encode_level(self.chk, l)
     }
     fn name(&mut self, n: NameId) -> Name {
         self.chk.ctx.name_obj(&self.chk.st, n)
     }
+    fn expr(&mut self, e: ExprId) -> Expr {
+        synth_shadow::encode_trace_expr(self.chk, e, &mut self.memo)
+    }
+    fn origin(&mut self, o: OriginRef) -> MessageData {
+        let o = super::simp_native::origin_of(self.chk, o);
+        crate::simp::simp_theorems::pp_origin(&o)
+    }
+    fn lean_message(&mut self, i: u32) -> MessageData {
+        self.messages[i as usize].clone()
+    }
+    fn lean_printed(&mut self, i: u32) -> Traces {
+        self.printed[i as usize].clone()
+    }
+    fn transparency(&self) -> bool {
+        self.transparency
+    }
 }
 
-/// `line` as Lean's message; `transparency`: `trace.Meta.isDefEq.printTransparency`.
-fn shown(line: Line, enc: &mut dyn Encode, transparency: bool) -> Shown {
+/// `line` as Lean's message.
+fn shown(line: Line, enc: &mut dyn Encode) -> Shown {
     let part = |p: Part| match p {
         Part::Text(s) => m!(&*s),
         Part::Term(e) => of_expr(&enc.expr(e)),
@@ -135,36 +373,55 @@ fn shown(line: Line, enc: &mut dyn Encode, transparency: bool) -> Shown {
         Part::Level(l) => m!(enc.level(l)),
         Part::Name(n) => m!(enc.name(n)),
         Part::Line => of_format(Format::line()),
-        Part::Transparency(t) if transparency => m!("[", t.to_str(), "] "),
+        Part::Transparency(t) if enc.transparency() => m!("[", t.to_str(), "] "),
         Part::Transparency(_) => m!(""),
+        Part::Const(e) => crate::pp::pretty_printer::entries5::of_const(enc.expr(e)),
+        Part::HeadIndex(e) => {
+            let h = crate::core::head_index::to_head_index(enc.expr(e));
+            of_format(
+                ::lean_types::lean::head_index::lean_inst_repr_head_index_repr::<
+                    crate::data::derive_rt::Rt,
+                >(h, &lean_obj::Nat::small(0)),
+            )
+        }
+        Part::Origin(o) => enc.origin(o),
+        Part::Decl(n) => crate::data::vocab::message_format::of_const_name_port(enc.name(n), false),
+        Part::Host(i) => enc.lean_message(i),
     };
     let msg = line.parts.into_iter().map(part);
     Shown {
         msg: msg
             .reduce(MessageData::compose)
             .expect("a message has parts"),
-        locals: line.locals,
+        scope: line.scope,
     }
 }
 
 /// `events` as Lean's.
-fn printed(events: Vec<Event>, enc: &mut dyn Encode, transparency: bool) -> Vec<Printed> {
+fn printed(events: Vec<Event>, enc: &mut dyn Encode) -> Vec<Printed> {
     let event = |ev| match ev {
-        Event::Line(class, line) => Printed::Line(class, shown(line, enc, transparency)),
-        Event::Open(class, line) => Printed::Open(class, line.map(|l| shown(l, enc, transparency))),
-        Event::Close(outcome, line) => {
-            Printed::Close(outcome, line.map(|l| shown(l, enc, transparency)))
+        Event::Line(class, line) => Printed::Line(class, shown(line, enc)),
+        Event::Open(class, line) => Printed::Open(class, line.map(|l| shown(l, enc))),
+        Event::Close(outcome, line) => Printed::Close(outcome, line.map(|l| shown(l, enc))),
+        Event::Check(line, t) => {
+            let [Part::Term(e)] = line.parts[..] else {
+                unreachable!("the term checked")
+            };
+            Printed::Check(enc.expr(e), line.scope, super::of_arena_transparency(t))
         }
-        Event::Check(e, t) => Printed::Check(enc.expr(e), super::of_arena_transparency(t)),
+        Event::Host(i) => Printed::Lean(enc.lean_printed(i)),
     };
     events.into_iter().map(event).collect()
 }
 
-/// What the question printed, taken from its recorder: `None` for nothing.
-pub(super) fn take(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Option<Box<Printout>> {
-    let r = chk.ctx.recorder.as_deref_mut()?;
-    let (events, locals) = (std::mem::take(&mut r.events), std::mem::take(&mut r.locals));
-    if events.is_empty() {
+/// What the question printed: `None` for nothing.
+pub(super) fn take(chk: &mut Checker<'_, '_>) -> Option<Box<Printout>> {
+    let Recording {
+        engine,
+        printed: lean,
+        messages,
+    } = *chk.ctx.recorder.take()?;
+    if engine.events.is_empty() {
         return None;
     }
     let transparency = {
@@ -173,81 +430,58 @@ pub(super) fn take(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Opti
         );
         crate::data::data::options::get_bool(opts, PRINT_TRANSPARENCY.get(), false)
     };
-    let lmvars = chk.ctx.arena.all_lmvars().iter();
-    let lmvars = lmvars.filter_map(|d| match chk.st.level_view(d.level) {
-        TLevelView::MVar(n) => Some(LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n))),
-        _ => None,
-    });
-    let lmvars = lmvars.collect();
-    let mvars = synth_shadow::encode_trace_mvars(chk);
+    let mctx = chk.ctx.synth_seed.as_ref().map(|s| s.mctx.clone());
     let mut enc = OfMeta {
         chk,
         memo: FxHashMap::default(),
-    };
-    let events = printed(events, &mut enc, transparency);
-    let local = |(i, d): (u32, slean_kernel::error::LocalDecl)| {
-        let local = Local {
-            id: synth_shadow::trace_fvar_id(i),
-            name: enc.name(d.name),
-            ty: enc.expr(d.ty),
-            value: d.value.map(|v| enc.expr(v)),
-            bi: match d.bi {
-                slean_term::BinderInfo::Default => BinderInfo::Default,
-                slean_term::BinderInfo::Implicit => BinderInfo::Implicit,
-                slean_term::BinderInfo::StrictImplicit => BinderInfo::StrictImplicit,
-                slean_term::BinderInfo::InstImplicit => BinderInfo::InstImplicit,
-            },
-        };
-        (i, local)
+        transparency,
+        printed: lean,
+        messages,
     };
     Some(Box::new(Printout {
-        events,
-        locals: locals.into_iter().map(local).collect(),
-        mvars,
-        lmvars,
-        mvar_names: Vec::new(),
+        events: printed(engine.events, &mut enc),
+        decls: Decls::of(enc.chk, engine.decls, &mut enc.memo),
+        mctx,
     }))
 }
 
 /// What a universe question printed (`crate::meta::level_def_eq`), in Meta's own context.
 pub(crate) fn of_levels(r: Recorder, enc: &mut dyn Encode) -> Printout {
     Printout {
-        events: printed(r.events, enc, false),
-        locals: FxHashMap::default(),
-        mvars: Vec::new(),
-        lmvars: Vec::new(),
-        mvar_names: Vec::new(),
+        events: printed(r.events, enc),
+        decls: Decls::none(),
+        mctx: None,
     }
 }
 
-/// Adds what the question printed to Meta's trace state: its metavariables declared, those of
-/// Meta's as they were before it.
-pub(crate) fn print(m: &mut MetaM<'_>, p: Printout) -> MetaResult<()> {
-    let mctx = synth_shadow::trace_mctx(m, p.mvars, p.lmvars, &p.mvar_names);
+/// Adds what the question printed to Meta's trace state.
+pub(crate) fn print(m: &mut MetaM<'_>, p: &Printout) -> MetaResult<()> {
+    let mctx = p.mctx.clone().unwrap_or_else(|| m.mctx());
     let printer = Printer {
-        events: &p.events,
+        p,
         next: Cell::new(0),
-        locals: &p.locals,
+        mctx: p.decls.declare_lmvars(mctx),
         lctx: m.lctx().clone(),
         last: RefCell::default(),
     };
-    m.with_mctx(mctx, |m| printer.print(m))
+    printer.print(m)
 }
 
 struct Printer<'p> {
-    events: &'p [Printed],
+    p: &'p Printout,
+    /// The next event.
     next: Cell<usize>,
-    locals: &'p FxHashMap<u32, Local>,
-    /// Meta's local context.
+    /// Meta's contexts, with the question's universe metavariables.
+    mctx: MetavarContext,
     lctx: LocalContext,
-    /// The last line's context, by its variables.
-    last: RefCell<Option<(Vec<u32>, LocalContext)>>,
+    /// The last line's scope, and its contexts.
+    last: RefCell<Option<(&'p Scope, MetavarContext, LocalContext)>>,
 }
 
 impl<'p> Printer<'p> {
     /// The events up to the end of the innermost open node, or all.
     fn print(&self, m: &mut MetaM<'_>) -> MetaResult<()> {
-        while let Some(ev) = self.events.get(self.next.get()) {
+        while let Some(ev) = self.p.events.get(self.next.get()) {
             if matches!(ev, Printed::Close(..)) {
                 return Ok(());
             }
@@ -256,7 +490,7 @@ impl<'p> Printer<'p> {
                 Printed::Close(..) => unreachable!("left for its node"),
                 Printed::Line(class, line) => {
                     let msg = line.msg.clone();
-                    self.at(m, line, |m| add_trace(m, class_name(*class), msg))?;
+                    self.at(m, &line.scope, |m| add_trace(m, class_name(*class), msg))?;
                 }
                 Printed::Open(class, before) => {
                     let after = Cell::new(None);
@@ -283,7 +517,12 @@ impl<'p> Printer<'p> {
                         with_trace_node(m, cls, msg, body, true, "")
                     };
                 }
-                Printed::Check(e, transparency) => self.check(m, e, *transparency)?,
+                // Meta's own check says why it fails, which the engine's does not.
+                Printed::Check(e, scope, transparency) => {
+                    let check = |m: &mut MetaM<'_>| crate::meta::check::check(m, e, *transparency);
+                    let _ = self.at(m, scope, check);
+                }
+                Printed::Lean(traces) => append_traces(m.inner_mut(), traces),
             }
         }
         Ok(())
@@ -291,70 +530,30 @@ impl<'p> Printer<'p> {
 
     /// The end of the innermost open node.
     fn close(&self) -> (Outcome, Option<&'p Shown>) {
-        let Some(Printed::Close(outcome, line)) = self.events.get(self.next.get()) else {
+        let Some(Printed::Close(outcome, line)) = self.p.events.get(self.next.get()) else {
             unreachable!("a node closes");
         };
         self.next.set(self.next.get() + 1);
         (*outcome, line.as_ref())
     }
 
-    /// `Meta.check e transparency`'s node.
-    fn check(&self, m: &mut MetaM<'_>, e: &Expr, transparency: TransparencyMode) -> MetaResult<()> {
-        let start = self.next.get();
-        let mut open = 1;
-        let len = self.events[start..].iter().position(|ev| {
-            open += match ev {
-                Printed::Open(..) | Printed::Check(..) => 1,
-                Printed::Close(..) => -1,
-                Printed::Line(..) => 0,
-            };
-            open == 0
-        });
-        let end = start + len.expect("a node closes");
-        if matches!(self.events[end], Printed::Close(Outcome::Ok, _)) {
-            let msg = |_: &mut MetaM<'_>, _: &_| Ok(m!(e.clone()));
-            let body = |m: &mut MetaM<'_>| {
-                self.print(m)?;
-                self.close();
-                Ok(())
-            };
-            return with_trace_node(m, class_name(Class::Check), msg, body, true, "");
-        }
-        // The engine's check has no error to print: Meta's own says why.
-        self.next.set(end + 1);
-        let _ = crate::meta::check::check(m, e, transparency);
-        Ok(())
-    }
-
-    /// `f` in the context `line` was made in: the engine's variables it prints among declared.
-    fn at<R>(&self, m: &mut MetaM<'_>, line: &Shown, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
-        if line.locals.is_empty() {
-            return f(m);
-        }
+    /// `f` in the contexts of `scope`.
+    fn at<R>(&self, m: &mut MetaM<'_>, scope: &'p Scope, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
         let known = match &*self.last.borrow() {
-            Some((locals, lctx)) if *locals == line.locals => Some(lctx.clone()),
+            Some((last, mctx, lctx)) if *last == scope => Some((mctx.clone(), lctx.clone())),
             _ => None,
         };
-        let lctx = known.unwrap_or_else(|| {
-            use crate::data::vocab::local_context::{mk_let_decl, mk_local_decl};
-            let kind = lean_types::lean::local_context::LocalDeclKind::Default;
-            let mut lctx = self.lctx.clone();
-            for l in line.locals.iter().filter_map(|i| self.locals.get(i)) {
-                let (id, name, ty) = (l.id.clone(), l.name.clone(), l.ty.clone());
-                lctx = match &l.value {
-                    Some(v) => mk_let_decl(lctx, id, name, ty, v.clone(), false, kind),
-                    None => mk_local_decl(lctx, id, name, ty, l.bi, kind),
-                };
-            }
-            *self.last.borrow_mut() = Some((line.locals.clone(), lctx.clone()));
-            lctx
+        let (mctx, lctx) = known.unwrap_or_else(|| {
+            let (mctx, lctx) = self.p.decls.declare(m, scope, &self.mctx, &self.lctx);
+            *self.last.borrow_mut() = Some((scope, mctx.clone(), lctx.clone()));
+            (mctx, lctx)
         });
-        m.with_lctx(lctx, f)
+        m.with_mctx(mctx, |m| m.with_lctx(lctx, f))
     }
 
     /// `line`'s message with its context, for a node of `class`.
-    fn message(&self, m: &mut MetaM<'_>, class: Class, line: &Shown) -> MetaResult<MessageData> {
-        self.at(m, line, |m| {
+    fn message(&self, m: &mut MetaM<'_>, class: Class, line: &'p Shown) -> MetaResult<MessageData> {
+        self.at(m, &line.scope, |m| {
             if class != Class::Level {
                 return m.add_message_context(line.msg.clone());
             }

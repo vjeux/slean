@@ -125,6 +125,14 @@ pub(super) fn keep_thrown(ex: lean_types::lean::exception::Exception) {
     THROWN.with(|t| *t.borrow_mut() = Some(ex));
 }
 
+/// `indentD ex.toMessageData` of the exception the engine unwinds for ([`THROWN`]).
+pub(super) fn thrown_message() -> Option<lean_types::lean::message::MessageData> {
+    let ex = THROWN.with(|t| t.borrow().clone())?;
+    Some(crate::core::rt::message::indent_d(
+        crate::core::rt::imports::exception_to_message_data(ex),
+    ))
+}
+
 /// A constant the engine needs where Meta's call realizes it (`realizeConst`), which the
 /// environment does not have yet.
 #[derive(Clone, PartialEq)]
@@ -225,7 +233,16 @@ fn in_lean<T>(
         slean_base::scoped::raise(&IN_CLOSURE),
         slean_base::scoped::raise(&DEPTH),
     );
-    filed.and_then(|()| re.run(meta_ctx, simp_ctx, depth, f))
+    // What it prints comes where the engine is in what the engine prints.
+    let printing = chk.ctx.recorder.is_some();
+    let outer =
+        printing.then(|| re.swap_traces(crate::core::rt::imports::persistent_array_empty()));
+    let r = filed.and_then(|()| re.run(meta_ctx, simp_ctx, depth, f));
+    if let Some(outer) = outer {
+        let printed = re.swap_traces(outer);
+        super::super::arena_trace::lean_printed(chk, printed);
+    }
+    r
 }
 
 /// Lean's side of a `withNewMCtxDepth` the engine is under (`slean_meta_arena`'s
@@ -428,6 +445,25 @@ impl Reentry {
         ) -> lean_types::lean::metavar_context::MetavarContext,
     ) {
         update_field(&self.meta_st, 0, |m| f(Value::from_obj(m)).into_obj());
+    }
+
+    /// Core's trace state with `traces` in it: those it had.
+    fn swap_traces(
+        &self,
+        traces: lean_types::lean::data::persistent_array::PersistentArray<
+            lean_types::lean::util::trace::TraceElem,
+        >,
+    ) -> lean_types::lean::data::persistent_array::PersistentArray<
+        lean_types::lean::util::trace::TraceElem,
+    > {
+        use lean_types::lean::core_m::StateApi as _;
+        use lean_types::lean::util::trace::TraceStateApi as _;
+        let had = self.core_st.get().trace_state().traces().clone();
+        self.core_st.modify(|s| {
+            let ts = s.trace_state().clone().with_traces(traces);
+            s.with_trace_state(ts)
+        });
+        had
     }
 
     /// The name generator's index.

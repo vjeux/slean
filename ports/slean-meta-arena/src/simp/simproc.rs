@@ -10,6 +10,7 @@
 
 use super::*;
 use crate::simp_arith::{from_expr, gcd, int_ediv_emod, int_from_expr, int_to_expr, of_nat_value};
+use crate::trace::{Class, message, msg};
 use num_bigint::{BigInt, BigUint};
 
 /// A simproc of the context's arrays that may run on a term (`getMatchWithExtra` on its
@@ -110,6 +111,7 @@ fn dsimproc_core<C: SimpHost>(
     e: ExprId,
 ) -> R<super::DStep> {
     use super::DStep;
+    trace_no_simprocs(chk, post, cands, e);
     for c in cands {
         if c.erased || !c.dsimproc {
             continue;
@@ -130,12 +132,24 @@ fn dsimproc_core<C: SimpHost>(
             }
             Ok(chk.st.mk_apps(r.expr, &extra))
         };
-        let step = match run(chk, s, c.name, f, true)? {
+        let (step, e2) = match run(chk, s, c.name, f, true)? {
             Step::Continue(None) => continue,
-            Step::Continue(Some(r)) => DStep::Continue(Some(of(chk, r)?)),
-            Step::Visit(r) => DStep::Visit(of(chk, r)?),
-            Step::Done(r) => DStep::Done(of(chk, r)?),
+            Step::Continue(Some(r)) => {
+                let e2 = of(chk, r)?;
+                (DStep::Continue(Some(e2)), e2)
+            }
+            Step::Visit(r) => {
+                let e2 = of(chk, r)?;
+                (DStep::Visit(e2), e2)
+            }
+            Step::Done(r) => {
+                let e2 = of(chk, r)?;
+                (DStep::Done(e2), e2)
+            }
         };
+        message(chk, Class::SimpDebug, || {
+            msg!["simproc result ", e, " => ", e2]
+        });
         C::simp_record_simproc(chk, c.name, post);
         return Ok(step);
     }
@@ -151,17 +165,36 @@ fn simproc_core<C: SimpHost>(
     cands: &[SimprocCand],
     e: ExprId,
 ) -> R<Step> {
+    trace_no_simprocs(chk, post, cands, e);
     for c in cands {
         if c.erased {
             continue;
         }
         let step = simproc_try(chk, s, c, e)?;
-        if !matches!(step, Step::Continue(None)) {
+        if let Step::Visit(r) | Step::Done(r) | Step::Continue(Some(r)) = step {
+            message(chk, Class::SimpDebug, || {
+                msg!["simproc result ", e, " => ", r.expr]
+            });
             C::simp_record_simproc(chk, c.name, post);
             return Ok(step);
         }
     }
     Ok(Step::Continue(None))
+}
+
+/// `simprocCore`'s and `dsimprocCore`'s line where no simproc is a candidate for `e`.
+fn trace_no_simprocs<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    post: bool,
+    cands: &[SimprocCand],
+    e: ExprId,
+) {
+    if cands.is_empty() {
+        let tag = if post { "post" } else { "pre" };
+        message(chk, Class::SimpDebug, || {
+            msg!["no ", tag, "-simprocs found for ", e]
+        });
+    }
 }
 
 /// `SimprocEntry.try numExtraArgs e`: the simproc on `e` without its extra arguments, which its

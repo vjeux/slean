@@ -114,9 +114,6 @@ struct OfLevels<'a> {
 }
 
 impl crate::meta::arena::arena_trace::Encode for OfLevels<'_> {
-    fn expr(&mut self, _: slean_term::ExprId) -> lean_types::lean::expr::Expr {
-        unreachable!("a universe question prints no term")
-    }
     fn level(&mut self, l: LevelId) -> Level {
         self.bridge.enc_level(self.st, l)
     }
@@ -127,8 +124,8 @@ impl crate::meta::arena::arena_trace::Encode for OfLevels<'_> {
 
 /// `isLevelDefEqAuxImpl lhs rhs` (`@[export lean_is_level_def_eq]`).
 pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> MetaResult<bool> {
-    let recorder = crate::meta::arena::arena_trace::recorder(m);
-    if recorder.is_none() && !lhs.has_mvar() && !rhs.has_mvar() {
+    let printing = crate::meta::arena::arena_trace::classes_on(m);
+    if printing.is_none() && !lhs.has_mvar() && !rhs.has_mvar() {
         if crate::data::vocab::level::get_level_offset(&lhs)
             == crate::data::vocab::level::get_level_offset(&rhs)
         {
@@ -178,7 +175,7 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
         prefix,
         idx: ngen_start,
     };
-    chk.ctx.recorder = recorder.map(|r| *r);
+    chk.ctx.recorder = printing.map(slean_meta_arena::trace::Recorder::new);
     let res = is_level_def_eq(&mut chk, lhs_id, rhs_id);
     // Write back newly created LMVar decls, level assignments, postponed constraints, and ngen.
     if chk.ctx.mctx.ngen.idx > ngen_start {
@@ -202,7 +199,7 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
         use crate::meta::arena::arena_trace::{of_levels, print};
         let (bridge, st) = (&bridge, &chk.st);
         let p = of_levels(r, &mut OfLevels { bridge, st });
-        print(m, p)?;
+        print(m, &p)?;
     }
     for &lid in chk.ctx.mctx.engine_assigned_levels() {
         let Some(val_id) = chk.ctx.mctx.level_value(lid) else {

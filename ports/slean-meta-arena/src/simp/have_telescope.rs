@@ -6,6 +6,7 @@
 
 use super::{Res, Simp, SimpHost, dsimp, get_proof, mk_const, simp, with_new_lemmas};
 use crate::Checker;
+use crate::trace::{Class, message, msg};
 use rustc_hash::FxHashSet;
 use slean_kernel::R;
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
@@ -239,6 +240,9 @@ fn aux<C: SimpHost>(
     if !tel.used.get(i).copied().unwrap_or(true) {
         // An unused `have`: not entered; the body simplified with a dummy for its variable
         // (`Expr.abstract` passes over a constant).
+        message(chk, Class::SimpDebug, || {
+            msg!["have telescope; unused ", n, " := ", val]
+        });
         let dummy = mk_const(chk, "_simp_let_unused_dummy", &[]);
         xs.push(dummy);
         let rb = aux(chk, s, tel, b, i + 1, xs);
@@ -270,6 +274,9 @@ fn aux<C: SimpHost>(
     if tel.fixed.get(i).copied().unwrap_or(true) {
         // A fixed `have`: its value `dsimp`ed, the body simplified.
         let val2 = dsimp(chk, s, val)?;
+        message(chk, Class::SimpDebug, || {
+            msg!["have telescope; fixed ", n, " := ", val, " => ", val2]
+        });
         let v_modified = val != val2;
         let v2 = if v_modified {
             chk.abstract_fvars(val2, xs)
@@ -312,6 +319,9 @@ fn aux<C: SimpHost>(
     } else {
         let val2 = r.expr;
         let h = get_proof(chk, r)?;
+        message(chk, Class::SimpDebug, || {
+            msg!["have telescope; non-fixed ", n, " := ", val, " => ", val2]
+        });
         (
             chk.abstract_fvars(val2, xs),
             true,
@@ -372,6 +382,9 @@ fn body<C: SimpHost>(
     e: ExprId,
     xs: &[ExprId],
 ) -> R<SimpHaveResult> {
+    message(chk, Class::SimpDebug, || {
+        msg!["have telescope; simplifying body ", info.body]
+    });
     let expr_type = chk.abstract_fvars(info.body_type, xs);
     let r = simp(chk, s, info.body)?;
     if r.expr == info.body {

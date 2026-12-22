@@ -1,7 +1,8 @@
-//! What the engine prints (spec 023 FR36, FR79): the lines and nodes of Lean's trace classes, recorded where
-//! Lean's code prints them, in its order and with its text, for the caller to add to Meta's trace state. With
-//! none of the classes on, a place that prints costs one test ([`ArenaCtx::recorder`]).
+//! What the engine prints (spec 023 FR36, FR79, spec 027 FR27): the lines and nodes of Lean's trace classes,
+//! recorded where Lean's code prints them, in its order and with its text, for the caller to add to Meta's
+//! trace state. With none of the classes on, a place that prints costs one test ([`ArenaCtx::recorder`]).
 
+use crate::simp::OriginRef;
 use crate::synth::TC_FVAR;
 use crate::{ArenaCtx, Checker, FxHashMap, Transparency};
 use slean_kernel::R;
@@ -62,6 +63,16 @@ classes! {
     SynthResume = "Meta.synthInstance.resume";
     SynthCache = "Meta.synthInstance.cache";
     SynthPending = "Meta.synthPending";
+    SimpRewrite = "Meta.Tactic.simp.rewrite";
+    SimpUnify = "Meta.Tactic.simp.unify";
+    SimpDischarge = "Meta.Tactic.simp.discharge";
+    SimpCongr = "Meta.Tactic.simp.congr";
+    SimpBackwardDefEq = "Meta.Tactic.simp.backwardDefEq";
+    SimpHeads = "Meta.Tactic.simp.heads";
+    SimpGround = "Meta.Tactic.simp.ground";
+    SimpDebug = "Debug.Meta.Tactic.simp";
+    SimpDebugCongr = "Debug.Meta.Tactic.simp.congr";
+    CongrThm = "congr.thm";
 }
 
 /// The classes that are on.
@@ -87,6 +98,11 @@ impl Classes {
     }
 }
 
+/// `checkEmoji`
+pub(crate) const CHECK: &str = "✅️";
+/// `crossEmoji`
+pub(crate) const CROSS: &str = "❌️";
+
 /// A piece of a message.
 #[derive(Clone, Debug)]
 pub enum Part {
@@ -108,17 +124,34 @@ pub enum Part {
     Line,
     /// The transparency, printed under `trace.Meta.isDefEq.printTransparency`.
     Transparency(Transparency),
+    /// `.ofConst e`: a constant, by its name.
+    Const(ExprId),
+    /// `repr e.toHeadIndex`
+    HeadIndex(ExprId),
+    /// `ppOrigin` of a simp theorem's origin, which is no hypothesis of the engine's.
+    Origin(OriginRef),
+    /// `ppOrigin (.decl n)`
+    Decl(NameId),
+    /// A message of the host's, by its number there.
+    Host(u32),
 }
 
 impl Part {
     /// Its terms.
     fn terms(&mut self) -> &mut [ExprId] {
         match self {
-            Part::Term(e) | Part::Indented(e) => std::slice::from_mut(e),
-            Part::Terms(es) | Part::Array(es) => es,
-            Part::Text(_) | Part::Level(_) | Part::Name(_) | Part::Line | Part::Transparency(_) => {
-                &mut []
+            Part::Term(e) | Part::Indented(e) | Part::Const(e) | Part::HeadIndex(e) => {
+                std::slice::from_mut(e)
             }
+            Part::Terms(es) | Part::Array(es) => es,
+            Part::Text(_)
+            | Part::Level(_)
+            | Part::Name(_)
+            | Part::Line
+            | Part::Transparency(_)
+            | Part::Origin(_)
+            | Part::Decl(_)
+            | Part::Host(_) => &mut [],
         }
     }
 }
@@ -131,6 +164,11 @@ impl From<&'static str> for Part {
 impl From<String> for Part {
     fn from(s: String) -> Self {
         Part::Text(s.into())
+    }
+}
+impl From<bool> for Part {
+    fn from(b: bool) -> Self {
+        Part::Text(if b { "true" } else { "false" }.into())
     }
 }
 impl From<ExprId> for Part {
@@ -173,9 +211,28 @@ pub(crate) use msg;
 pub struct Line {
     /// Its pieces.
     pub parts: Message,
-    /// The engine's variables it prints among, by their numbers ([`Recorder::locals`]): those of the
-    /// binders open where it was made, and those it names.
+    /// The names it prints among.
+    pub scope: Scope,
+}
+
+/// What a line's context has of the engine's own: the variables of the binders open where it was made, the
+/// variables and metavariables it names, and the last metavariable of the same user name as one of those (which
+/// takes the name from it, `ppMVar`). Each in the order it was made.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Scope {
+    /// The variables, by their numbers.
     pub locals: Vec<u32>,
+    /// The metavariables.
+    pub mvars: Vec<ExprId>,
+}
+
+/// The variables and metavariables of [`Scope`]s, as they were declared.
+#[derive(Clone, Debug, Default)]
+pub struct Decls {
+    /// The variables, by their numbers.
+    pub locals: FxHashMap<u32, LocalDecl>,
+    /// The metavariables' types and user names.
+    pub mvars: FxHashMap<ExprId, (ExprId, NameId)>,
 }
 
 /// How a node's body ended: ✅️, ❌️ or 💥️ (`ExceptToTraceResult`).
@@ -228,8 +285,10 @@ pub enum Event {
     Open(Class, Option<Line>),
     /// The end of the innermost open node.
     Close(Outcome, Option<Line>),
-    /// `Meta.check e transparency`'s ``withTraceNode `Meta.check``, open until its [`Event::Close`].
-    Check(ExprId, Transparency),
+    /// `Meta.check e transparency` of the line's term, which failed: why, the host's own check says.
+    Check(Line, Transparency),
+    /// What code of Lean's the host ran printed, by its number there.
+    Host(u32),
 }
 
 /// What a question prints ([`ArenaCtx::recorder`]).
@@ -238,8 +297,8 @@ pub struct Recorder {
     on: Classes,
     /// The lines and nodes, in order.
     pub events: Vec<Event>,
-    /// The engine's variables the lines print among, as they were declared then.
-    pub locals: FxHashMap<u32, LocalDecl>,
+    /// What their contexts declare.
+    pub decls: Decls,
 }
 
 impl Recorder {
@@ -262,7 +321,8 @@ pub(crate) fn on<C: ArenaCtx>(chk: &mut Checker<'_, C>, class: Class) -> bool {
     C::recorder(chk).is_some_and(|r| r.on(class))
 }
 
-fn push<C: ArenaCtx>(chk: &mut Checker<'_, C>, ev: Event) {
+/// Adds `ev`, if a class is on.
+pub fn push<C: ArenaCtx>(chk: &mut Checker<'_, C>, ev: Event) {
     if let Some(r) = C::recorder(chk) {
         r.events.push(ev);
     }
@@ -270,43 +330,79 @@ fn push<C: ArenaCtx>(chk: &mut Checker<'_, C>, ev: Event) {
 
 /// `parts` as they print now.
 pub(crate) fn line<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut parts: Message) -> Line {
-    let mut todo = Vec::new();
+    let mut terms = Vec::new();
     for e in parts.iter_mut().flat_map(Part::terms) {
         *e = crate::inst(chk, *e);
-        todo.push(*e);
+        terms.push(*e);
     }
+    let decls = C::recorder(chk).map(|r| std::mem::take(&mut r.decls));
+    let mut decls = decls.unwrap_or_default();
+    let scope = scope_of(chk, terms, &mut decls);
+    if let Some(r) = C::recorder(chk) {
+        r.decls = decls;
+    }
+    Line { parts, scope }
+}
+
+/// The scope of a line with `terms` (their assigned metavariables instantiated), its declarations in `decls`.
+pub fn scope_of<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    terms: Vec<ExprId>,
+    decls: &mut Decls,
+) -> Scope {
+    let mut todo = terms;
     let engines = |i: u32| i & crate::ctx::FOREIGN_FVAR == 0 && i & TC_FVAR == 0;
-    let mut locals: Vec<u32> = chk.ctx.mctx().open_locals().to_vec();
-    locals.retain(|&i| engines(i));
+    let open = chk.ctx.mctx().open_locals().iter().copied();
+    let mut locals: Vec<u32> = open.filter(|&i| engines(i)).collect();
     for &i in &locals {
         todo.push(chk.st.mk_fvar(FVarId(i)));
     }
-    // The variables the terms name, and those their declarations name.
+    let mut mvars: Vec<(usize, ExprId)> = Vec::new();
     let mut seen = rustc_hash::FxHashSet::default();
     while let Some(x) = todo.pop() {
-        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
+        let d = chk.st.expr(x);
+        if !(d.has_fvar() || d.has_expr_mvar()) || !seen.insert(x) {
             continue;
         }
         match chk.st.expr_view(x) {
             ExprView::FVar(FVarId(i)) if engines(i) => {
-                let known = C::recorder(chk).and_then(|r| r.locals.get(&i).copied());
-                let d = match known {
-                    Some(d) => d,
+                locals.push(i);
+                let mut d = decls.locals.get(&i).copied();
+                if d.is_none()
+                    && let Some(mut l) = chk.local_decl(x)
+                {
+                    l.ty = crate::inst(chk, l.ty);
+                    l.value = l.value.map(|v| crate::inst(chk, v));
+                    decls.locals.insert(i, l);
+                    d = Some(l);
+                }
+                if let Some(l) = d {
+                    todo.push(l.ty);
+                    todo.extend(l.value);
+                }
+            }
+            ExprView::MVar(_) => {
+                let mctx = chk.ctx.mctx();
+                let (Some(at), Some(d)) = (mctx.decl_index(x), mctx.decl(x)) else {
+                    continue;
+                };
+                let (ty, name) = (d.ty, d.user_name);
+                let last = |d: &&crate::MVarDecl| d.user_name == name;
+                if name != NameId::ANONYMOUS
+                    && let Some(d) = mctx.decls().iter().rev().find(last)
+                {
+                    todo.push(d.term);
+                }
+                mvars.push((at, x));
+                let ty = match decls.mvars.get(&x) {
+                    Some(&(ty, _)) => ty,
                     None => {
-                        let Some(mut d) = chk.local_decl(x) else {
-                            continue;
-                        };
-                        d.ty = crate::inst(chk, d.ty);
-                        d.value = d.value.map(|v| crate::inst(chk, v));
-                        if let Some(r) = C::recorder(chk) {
-                            r.locals.insert(i, d);
-                        }
-                        d
+                        let ty = crate::inst(chk, ty);
+                        decls.mvars.insert(x, (ty, name));
+                        ty
                     }
                 };
-                todo.push(d.ty);
-                todo.extend(d.value);
-                locals.push(i);
+                todo.push(ty);
             }
             ExprView::App(f, a) => todo.extend([f, a]),
             ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => todo.extend([d, b]),
@@ -315,10 +411,11 @@ pub(crate) fn line<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut parts: Message) ->
             _ => {}
         }
     }
-    // In the order the engine opened them.
     locals.sort_unstable();
     locals.dedup();
-    Line { parts, locals }
+    mvars.sort_unstable();
+    let mvars = mvars.into_iter().map(|(_, m)| m).collect();
+    Scope { locals, mvars }
 }
 
 /// `trace[class] msg`.
@@ -411,8 +508,14 @@ pub(crate) fn check_node<C: ArenaCtx>(
     if !on(chk, Class::Check) {
         return k(chk);
     }
-    push(chk, Event::Check(e, transparency));
-    let r = k(chk);
-    push(chk, Event::Close(Outcome::of(&r), None));
+    let term = line(chk, msg![e]);
+    let start = C::recorder(chk).map_or(0, |r| r.events.len());
+    let r = node_after(chk, Class::Check, |_| msg![e], k);
+    if !matches!(r, Ok(true))
+        && let Some(rec) = C::recorder(chk)
+    {
+        rec.events.truncate(start);
+        rec.events.push(Event::Check(term, transparency));
+    }
     r
 }

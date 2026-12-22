@@ -33,7 +33,6 @@ const HEARTBEATS_PER_STEP: u64 = 150;
 
 crate::static_name! {
     N_TC = "_tc";
-    N_SLEAN_TR = "_slean_tr";
 }
 
 /// Answers the engine keeps itself ([`SynthHost::engine_answers`]), each with the reads it rests on.
@@ -491,7 +490,7 @@ impl SynthHost for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ty: ExprId,
     ) -> Box<slean_kernel::KernelError> {
-        let goal = EngineTerm::of(chk, ty);
+        let goal = arena_trace::EngineTerm::of(chk, ty);
         chk.ctx.search_error = Some(Box::new(SearchError { limit: None, goal }));
         slean_meta_arena::lean_exception(false)
     }
@@ -508,7 +507,7 @@ impl SynthHost for MetaCtx<'_> {
             return e;
         }
         chk.ctx.defeq_stop.set(None);
-        let goal = EngineTerm::of(chk, goal);
+        let goal = arena_trace::EngineTerm::of(chk, goal);
         chk.ctx.search_error = Some(Box::new(SearchError { limit, goal }));
         slean_meta_arena::lean_exception(false)
     }
@@ -601,7 +600,7 @@ impl SynthHost for MetaCtx<'_> {
                 .iter()
                 .all(|(k, _)| *k != key)
             {
-                let shown = EngineTerm::of(chk, ty);
+                let shown = arena_trace::EngineTerm::of(chk, ty);
                 chk.ctx.diag_synth_pending.borrow_mut().push((key, shown));
             }
         }
@@ -1123,7 +1122,7 @@ pub(crate) struct SearchError {
     /// The limit that stopped the search (`SynthInstance.main`'s handler: `failed to
     /// synthesize`), or `None` where `getInstances` met a goal that is not a class.
     limit: Option<slean_meta_arena::DefEqStop>,
-    goal: EngineTerm,
+    goal: arena_trace::EngineTerm,
 }
 
 impl SearchError {
@@ -1144,124 +1143,6 @@ impl SearchError {
             };
             lean::throw_error_meta(m, msg)
         })
-    }
-}
-
-/// A term of the engine's in a message of Meta's, with what declares the free variables and
-/// metavariables of the engine's own it mentions.
-pub(crate) struct EngineTerm {
-    e: Expr,
-    /// The free variables (id, name, type), each after those its type mentions.
-    locals: Vec<(u32, Name, Expr)>,
-    mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
-    lmvars: Vec<lean_types::lean::level::LevelMVarId>,
-}
-
-impl EngineTerm {
-    /// `e` as the metavariable context instantiates it now.
-    fn of(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> EngineTerm {
-        let e = slean_meta_arena::inst(chk, e);
-        let mut memo = FxHashMap::default();
-        let mut t = EngineTerm {
-            e: encode_trace_expr(chk, e, &mut memo),
-            locals: Vec::new(),
-            mvars: Vec::new(),
-            lmvars: Vec::new(),
-        };
-        t.declare(chk, e, &mut memo, &mut Default::default());
-        t
-    }
-
-    fn declare(
-        &mut self,
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        e: ExprId,
-        memo: &mut FxHashMap<ExprId, Expr>,
-        seen: &mut rustc_hash::FxHashSet<ExprId>,
-    ) {
-        use lean_types::lean::expr::MVarIdApi as _;
-        let x = chk.st.expr(e);
-        if !(x.has_fvar() || x.has_mvar()) || !seen.insert(e) {
-            return;
-        }
-        match chk.st.expr_view(e) {
-            TExprView::FVar(FVarId(i))
-                if i & (FOREIGN_FVAR | slean_meta_arena::synth::TC_FVAR) == 0 =>
-            {
-                if let Some(d) = chk.local_decl(e) {
-                    let ty = slean_meta_arena::inst(chk, d.ty);
-                    self.declare(chk, ty, memo, seen);
-                    let ty = encode_trace_expr(chk, ty, memo);
-                    self.locals.push((i, chk.ctx.name_obj(&chk.st, d.name), ty));
-                }
-            }
-            TExprView::MVar(n) => {
-                let made = chk.ctx.arena.created_mvar_indices();
-                if let Some(&(_, idx, ty)) = made.iter().find(|(m, ..)| *m == e) {
-                    self.declare(chk, ty, memo, seen);
-                    let ty = encode_trace_expr(chk, ty, memo);
-                    let id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
-                    self.mvars.push((id, idx, ty));
-                }
-            }
-            TExprView::Const(_, ls) => {
-                for l in chk.st.levels(ls).to_vec() {
-                    self.declare_level(chk, l);
-                }
-            }
-            TExprView::Sort(l) => self.declare_level(chk, l),
-            TExprView::App(a, b) | TExprView::Lam(_, a, b, _) | TExprView::Pi(_, a, b, _) => {
-                self.declare(chk, a, memo, seen);
-                self.declare(chk, b, memo, seen);
-            }
-            TExprView::Let(_, a, b, c, _) => {
-                self.declare(chk, a, memo, seen);
-                self.declare(chk, b, memo, seen);
-                self.declare(chk, c, memo, seen);
-            }
-            TExprView::MData(_, a) | TExprView::Proj(_, _, a) => self.declare(chk, a, memo, seen),
-            _ => {}
-        }
-    }
-
-    fn declare_level(&mut self, chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, l: LevelId) {
-        use lean_types::lean::level::LevelMVarIdApi as _;
-        match chk.st.level_view(l) {
-            TLevelView::MVar(n) => {
-                let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
-                if !self.lmvars.contains(&id) {
-                    self.lmvars.push(id);
-                }
-            }
-            TLevelView::Succ(a) => self.declare_level(chk, a),
-            TLevelView::Max(a, b) | TLevelView::IMax(a, b) => {
-                self.declare_level(chk, a);
-                self.declare_level(chk, b);
-            }
-            _ => {}
-        }
-    }
-
-    /// Runs `k` on the term where Meta's contexts declare what it mentions of the engine's.
-    pub(super) fn within<R>(
-        self,
-        m: &mut MetaM<'_>,
-        k: impl FnOnce(&mut MetaM<'_>, Expr) -> R,
-    ) -> R {
-        let mctx = trace_mctx(m, self.mvars, self.lmvars, &[]);
-        let mut lctx = m.lctx().clone();
-        for (i, name, ty) in self.locals {
-            lctx = crate::data::vocab::local_context::mk_local_decl(
-                lctx,
-                trace_fvar_id(i),
-                name,
-                ty,
-                lean_types::lean::expr::BinderInfo::Default,
-                lean_types::lean::local_context::LocalDeclKind::Default,
-            );
-        }
-        let e = self.e;
-        m.with_mctx(mctx, |m| m.with_lctx(lctx, |m| k(m, e)))
     }
 }
 
@@ -2281,14 +2162,6 @@ impl<T> Missed<T> {
 // Unified `trace.Meta.{synthInstance,isDefEq,isLevelDefEq}*` encoding and replay into `MetaM`
 // (spec 023 FR36, FR79).
 
-pub(super) fn trace_fvar_id(i: u32) -> lean_types::lean::expr::FVarId {
-    use lean_types::lean::expr::FVarIdApi as _;
-    lean_types::lean::expr::FVarId::mk(Name::num(
-        N_SLEAN_TR.get().clone(),
-        lean_obj::Nat::from_u64(i as u64),
-    ))
-}
-
 pub(super) fn encode_trace_expr(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
@@ -2317,7 +2190,7 @@ pub(super) fn encode_trace_expr(
                 Some(o) => {
                     Expr::fvar(<lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
                 }
-                None => Expr::fvar(trace_fvar_id(i)),
+                None => Expr::fvar(arena_trace::local_id(i)),
             }
         }
         TExprView::FVar(FVarId(i)) if i & slean_meta_arena::synth::TC_FVAR != 0 => {
@@ -2326,7 +2199,7 @@ pub(super) fn encode_trace_expr(
                 lean_obj::Nat::from_u64((i & !slean_meta_arena::synth::TC_FVAR) as u64),
             )))
         }
-        TExprView::FVar(FVarId(i)) => Expr::fvar(trace_fvar_id(i)),
+        TExprView::FVar(FVarId(i)) => Expr::fvar(arena_trace::local_id(i)),
         TExprView::MData(m, b) => match encode_mdata(chk, m) {
             Some(kv) => Expr::mdata(kv, encode_trace_expr(chk, b, memo)),
             None => encode_trace_expr(chk, b, memo),
@@ -2379,73 +2252,4 @@ pub(super) fn encode_trace_expr(
     };
     memo.insert(e, r.clone());
     r
-}
-
-/// Encodes every expression metavariable created during a traced arena call along with its
-/// declared type (so Lean's delaborator knows its function arity and does not insert spurious `@`
-/// on `?m a b`; `tests/elab/815b.lean`).
-pub(super) fn encode_trace_mvars(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-) -> Vec<(lean_types::lean::expr::MVarId, u64, Expr)> {
-    use lean_types::lean::expr::MVarIdApi as _;
-    let mut memo = FxHashMap::default();
-    chk.ctx
-        .arena
-        .created_mvar_indices()
-        .iter()
-        .filter_map(|&(term, idx, ty_id)| match chk.st.expr_view(term) {
-            TExprView::MVar(n) => {
-                let ty = encode_trace_expr(chk, ty_id, &mut memo);
-                Some((
-                    lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
-                    idx,
-                    ty,
-                ))
-            }
-            _ => None,
-        })
-        .collect()
-}
-
-/// Meta's metavariable context with the metavariables a traced native run made declared (at the
-/// current local context, named as `user_names` says), for its messages.
-pub(super) fn trace_mctx(
-    m: &mut MetaM<'_>,
-    trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
-    trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
-    user_names: &[(lean_types::lean::expr::MVarId, Name)],
-) -> lean_types::lean::metavar_context::MetavarContext {
-    let mut trace_mctx = m.mctx();
-    let lctx_tr = m.lctx().clone();
-    let insts_tr = m.local_instances().clone();
-    for (id, idx, ty) in trace_mvars {
-        if crate::data::vocab::metavar_context::find_decl_q(&trace_mctx, &id)
-            .get()
-            .is_none()
-        {
-            trace_mctx = trace_mctx.with_mvar_counter(lean_obj::Nat::from_u64(idx));
-            // A telescope's metavariable is named by its binder (`forallMetaTelescope`).
-            let user_name = user_names
-                .iter()
-                .find(|(u, _)| *u == id)
-                .map_or_else(Name::anonymous, |(_, n)| n.clone());
-            trace_mctx = crate::data::vocab::metavar_context::add_expr_mvar_decl(
-                trace_mctx,
-                id,
-                user_name,
-                lctx_tr.clone(),
-                insts_tr.clone(),
-                ty,
-                lean_types::lean::metavar_context::MetavarKind::Natural,
-                lean_obj::Nat::small(0),
-            );
-        }
-    }
-    for id in trace_lmvars {
-        use crate::data::vocab::metavar_context::{add_level_mvar_decl, find_level_index_q};
-        if find_level_index_q(&trace_mctx, &id).get().is_none() {
-            trace_mctx = add_level_mvar_decl(trace_mctx, id);
-        }
-    }
-    trace_mctx
 }

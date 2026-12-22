@@ -57,6 +57,15 @@ pub enum Priority {
     Big(Box<BigUint>),
 }
 
+impl std::fmt::Display for Priority {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Priority::Word(p) => p.fmt(f),
+            Priority::Big(p) => p.fmt(f),
+        }
+    }
+}
+
 /// `eval_prio default`.
 pub const DEFAULT_PRIORITY: Priority = Priority::Word(1000);
 

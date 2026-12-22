@@ -1062,9 +1062,6 @@ struct Found(Option<GeneratorNode>);
 
 impl trace::Answer for Found {}
 
-/// `crossEmoji`
-const CROSS: &str = "❌️";
-
 /// `mvarId.assign val`.
 fn assign<C: ArenaCtx>(chk: &mut Checker<'_, C>, mvar: ExprId, val: ExprId) {
     mctx(chk).assign(mvar, val);
@@ -1284,7 +1281,7 @@ impl Synth {
                 with_mctx(chk, &c.mctx, |chk| {
                     let ty = crate::infer::infer_type(chk, c.mvar)?;
                     trace::message(chk, Class::SynthAnswer, || {
-                        msg![CROSS, " ", ty, Part::Line, size]
+                        msg![trace::CROSS, " ", ty, Part::Line, size]
                     });
                     Ok(())
                 })?;
@@ -1849,7 +1846,7 @@ fn assign_out_params<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId, r: Expr
         trace::message(chk, Class::Synth, || {
             let isnt = "\nis not definitionally equal to";
             msg![
-                CROSS,
+                trace::CROSS,
                 " result type",
                 Part::Indented(rt),
                 isnt,

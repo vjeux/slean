@@ -423,6 +423,7 @@ pub fn rewrite<C: SynthHost>(
                     .ctx
                     .mctx_mut()
                     .mk_fresh_expr_mvar_in(st, d, kind, lctx.clone(), 0);
+                chk.ctx.mctx_mut().name_last_mvar(n);
                 mvars.push(m);
                 bis.push(bi);
                 names.push(n);
