@@ -314,9 +314,11 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     let t = inst(chk, t);
     let s = inst(chk, s);
     // `mkCacheKey t s` / `getCachedResult`: a term with a metavariable goes to the transient
-    // cache, others to the permanent one (emptied by every `isDefEq`, `resetDefEqPermCaches`).
+    // cache, and so does every term under a custom `canUnfold?` predicate, others to the permanent
+    // one (emptied by every `isDefEq`, `resetDefEqPermCaches`).
     let key = chk.ctx.config().lean_key();
-    let permanent = !chk.st.expr(t).has_mvar() && !chk.st.expr(s).has_mvar();
+    let permanent =
+        !chk.st.expr(t).has_mvar() && !chk.st.expr(s).has_mvar() && !chk.ctx.custom_can_unfold();
     // `DefEqCacheKey`'s `BEq` compares the terms by `Expr.eqv` (binder names and infos aside).
     let pair = |chk: &mut Checker<'_, C>, t: ExprId, s: ExprId| {
         let (t, s) = (

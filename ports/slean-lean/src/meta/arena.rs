@@ -1148,8 +1148,8 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         meta_tiers::lean_infer_insert(chk, e, ty)
     }
 
-    fn lean_config_key(&self) -> u64 {
-        meta_tiers::config_key(self)
+    fn custom_can_unfold(&self) -> bool {
+        self.custom_can_unfold.is_some() && !self.acfg.can_unfold_at_matcher
     }
 
     fn realizes_values(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> bool {

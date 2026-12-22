@@ -2382,9 +2382,9 @@ pub trait ArenaCtx: ReduceCtx {
     /// (`modifyInferTypeCache`), with the question's answer.
     fn lean_infer_insert(_chk: &mut Checker<'_, Self>, _e: ExprId, _ty: ExprId) {}
 
-    /// The key Meta's caches file a result under in the current configuration (`configKey`).
-    fn lean_config_key(&self) -> u64 {
-        self.config().lean_key()
+    /// Whether a custom `canUnfold?` predicate decides (`customCanUnfoldPredicate?`).
+    fn custom_can_unfold(&self) -> bool {
+        false
     }
 
     /// Whether `realizeValue` computes values for `c` in a context of its own
