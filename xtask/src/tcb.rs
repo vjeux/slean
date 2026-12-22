@@ -52,7 +52,7 @@ fn lean_sources(root: &Path) -> Result<(), String> {
         ));
     }
     let _ = std::fs::remove_file(&at);
-    std::os::unix::fs::symlink(&checkout, &at)
+    slean_oracle::fetch::symlink_any(&checkout, &at)
         .map_err(|e| format!("{} -> {}: {e}", at.display(), checkout.display()))
 }
 
