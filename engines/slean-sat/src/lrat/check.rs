@@ -4,7 +4,7 @@
 //! one byte per atom, undone through a trail.
 
 use super::problem::{
-    Clauses, DEAD, NO_LIT, Problem, TAG_DEL, TAG_EMPTY, TAG_RAT, TAG_RUP, Unsupported,
+    Clauses, DEAD, NO_LIT, Problem, TAG_DEL, TAG_EMPTY, TAG_RAT, TAG_RUP, Unsupported, group,
 };
 
 /// The result of [`check`].
@@ -46,6 +46,8 @@ struct Assign {
     vals: Vec<u8>,
     trail: Vec<u32>,
     work: u64,
+    /// For the literals of a clause that no record holds as they are ([`Clauses::record`]).
+    scratch: Vec<u32>,
 }
 
 impl Assign {
@@ -84,8 +86,16 @@ impl Assign {
 
     /// `State.propagateHints`: unit propagation over the clauses `hints` names, in order.
     fn propagate(&mut self, f: &Clauses, hints: &[u32]) -> Propagated {
+        let mut scratch = std::mem::take(&mut self.scratch);
+        let r = self.propagate_in(f, hints, &mut scratch);
+        self.scratch = scratch;
+        r
+    }
+
+    #[inline]
+    fn propagate_in(&mut self, f: &Clauses, hints: &[u32], scratch: &mut Vec<u32>) -> Propagated {
         for &h in hints {
-            let Some(clause) = f.get(h) else {
+            let Some(clause) = f.get(h, scratch) else {
                 return Propagated::Error;
             };
             self.work += clause.len() as u64;
@@ -213,20 +223,22 @@ impl Assign {
         let mark = |covered: &mut Vec<bool>, value: bool| {
             let mut g = 0;
             for _ in 0..ng {
-                let id = groups[g] as usize;
+                let (id, _, next) = group(groups, g);
+                let id = id as usize;
                 if id >= 1 && id <= n {
                     covered[id - 1] = value;
                 }
-                g += 2 + groups[g + 1] as usize;
+                g = next;
             }
         };
         mark(covered, true);
+        let mut scratch = Vec::new();
         let mut ok = true;
         for (j, &s) in f.starts().iter().enumerate() {
             if s == DEAD || covered[j] {
                 continue;
             }
-            let c = f.record(s);
+            let c = f.record(s, &mut scratch);
             self.work += c.len() as u64;
             if c.contains(&neg_pivot) {
                 ok = false;
@@ -242,13 +254,12 @@ impl Assign {
     /// group's hints propagate to a conflict.
     fn rat_groups(&mut self, f: &Clauses, neg_pivot: u32, groups: &[u32], ng: usize) -> bool {
         let mark = self.trail.len();
+        let mut scratch = Vec::new();
         let mut g = 0;
         for _ in 0..ng {
-            let id = groups[g];
-            let nh = groups[g + 1] as usize;
-            let hints = &groups[g + 2..g + 2 + nh];
-            g += 2 + nh;
-            let Some(clause) = f.get(id) else {
+            let (id, hints, next) = group(groups, g);
+            g = next;
+            let Some(clause) = f.get(id, &mut scratch) else {
                 return false;
             };
             let ok = !self.falsify(clause, neg_pivot)
@@ -334,10 +345,11 @@ impl Checker {
                     let hints = &w[h + 1..h + 1 + nh];
                     let gs = h + 1 + nh;
                     let ng = w[gs] as usize;
-                    let mut end = gs + 1;
+                    let mut end = 0;
                     for _ in 0..ng {
-                        end += 2 + w[end + 1] as usize;
+                        end = group(&w[gs + 1..], end).2;
                     }
+                    let end = gs + 1 + end;
                     let groups = &w[gs + 1..end];
                     if !a.check_rat(f, &mut self.covered, clause, pivot, hints, groups, ng) {
                         return Ok(Some(false));

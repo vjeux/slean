@@ -83,7 +83,7 @@ impl Sink for Problem {
             rup_hints.iter().copied(),
             rat_hints
                 .iter()
-                .map(|(id, hints)| (*id, hints.iter().copied())),
+                .map(|(id, hints)| (*id, None, hints.iter().copied())),
         )
     }
 

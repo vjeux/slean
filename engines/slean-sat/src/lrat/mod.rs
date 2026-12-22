@@ -26,9 +26,9 @@
 //!   first empty-clause step is reached and passes; steps after it are not read.
 //!
 //! An atom may be any number: large ones get the next free numbers in the buffer, as only whether two
-//! atoms are the same matters. A problem of 2^31 atoms, 2^32 clauses or 2^32 literals in different clauses
-//! is [`Unsupported`], and gets no verdict. Ids past `u32::MAX` are kept as `u32::MAX`, which names no
-//! clause: no formula has 2^32.
+//! atoms are the same matters. A problem of 2^31 atoms, 2^32 clauses, or 2^32 literals and
+//! clauses at one time is [`Unsupported`], and gets no verdict. Ids past `u32::MAX` are kept as
+//! `u32::MAX`, which names no clause: no formula has 2^32.
 
 mod check;
 mod dimacs;
@@ -45,5 +45,5 @@ pub mod trim;
 pub use check::{Checker, Verdict, check};
 pub use dimacs::{Atom, DimacsWriter};
 pub use parse::{Reject, Sink, parse};
-pub use problem::{Held, Int, Nat, Problem, Unsupported};
+pub use problem::{Held, Int, Nat, Problem, Signs, Unsupported};
 pub use trim::{Cert, IdProof, cert_of_lrat};

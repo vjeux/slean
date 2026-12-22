@@ -13,16 +13,16 @@
 //! These functions are what `native_decide` evaluates, and a theorem can say that one of them is false as
 //! well as that it is true: both must be Lean's answer, or there must be none. For an input the
 //! buffers cannot hold (spec 028 FR1's `Unsupported`) the process ends ([`give_up`], DIFFERENCES.md, spec
-//! 028 FR3). To hold little more than Lean does, they keep a clause object that is several of the
-//! formula's clauses once, and read a proof only as far as Lean's checker does.
+//! 028 FR3). To hold no more than Lean does, they keep literals and hints that several clauses or
+//! groups share once, and no deleted clause, and read a proof only as far as Lean's checker does.
 
-use lean_obj::{Int as LInt, LArray, LByteArray, LString, Nat as LNat, Value};
+use lean_obj::{Int as LInt, LArray, LByteArray, LString, Nat as LNat, Obj, Value};
 use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi};
 use lean_types::lean_std::tactic::bv_decide::lrat::actions::{Action, ActionView};
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
 use slean_sat::aig::FxHashMap;
-use slean_sat::lrat::{Atom, Checker, Held, Int, Nat, Problem, Reject, Unsupported};
+use slean_sat::lrat::{Atom, Checker, Held, Int, Nat, Problem, Reject, Signs, Unsupported};
 
 /// `Std.Tactic.BVDecide.LRAT.IntAction`.
 pub type IntAction = Action<LArray<LInt>, LNat>;
@@ -76,22 +76,46 @@ pub(crate) fn parsed(bytes: &[u8], p: &mut Problem) -> bool {
 
 /// The formula's clauses into `p`.
 fn encode_formula(cnf: &CNF<LNat>, p: &mut Problem) -> Result<(), Unsupported> {
-    // Those that may be here again, by their object (whose address is no other's while `cnf` lives).
-    let mut met: FxHashMap<usize, Held> = FxHashMap::default();
+    // What may be here again, by the objects of a clause's two arrays (whose addresses are no other's while
+    // `cnf` lives): the clauses, those that hold their atoms, and signs.
+    let mut met: FxHashMap<(usize, usize), Held> = FxHashMap::default();
+    let mut met_atoms: FxHashMap<usize, Held> = FxHashMap::default();
+    let mut met_signs: FxHashMap<usize, Signs> = FxHashMap::default();
     for c in cnf.clauses().iter() {
-        let shared = (!c.as_obj().is_exclusive()).then(|| c.as_obj().addr());
-        if let Some(held) = shared.and_then(|a| met.get(&a)) {
+        let view = c.view();
+        let again = !c.as_obj().is_exclusive();
+        let shared = |o: &Obj| (again || !o.is_exclusive()).then(|| o.addr());
+        let atoms = shared(view.atoms.as_obj());
+        let signs = shared(view.polarities.as_obj());
+        if let Some(held) = atoms.zip(signs).and_then(|c| met.get(&c)) {
             p.push_same_clause(*held)?;
             continue;
         }
-        let view = c.view();
         let pols = <LByteArray as Value>::cast_ref(view.polarities.as_obj()).as_slice();
         // `CNF.Clause` proves that it has one polarity per atom (`size_polarities`).
         assert_eq!(pols.len(), view.atoms.len(), "one polarity per atom");
-        let lits = view.atoms.iter().zip(pols);
-        let held = p.push_formula_clause(lits.map(|(a, &b)| (atom(a), b == 1)))?;
-        if let Some(a) = shared {
-            met.insert(a, held);
+        let held = match atoms.and_then(|a| met_atoms.get(&a)) {
+            Some(&of) => {
+                let known = signs.and_then(|s| met_signs.get(&s)).copied();
+                let signs = match known {
+                    Some(known) => known,
+                    None => {
+                        let new = p.push_signs(pols.iter().map(|&b| b == 1))?;
+                        signs.map(|s| met_signs.insert(s, new));
+                        new
+                    }
+                };
+                p.push_signed_clause(of, signs)?
+            }
+            None => {
+                let lits = view.atoms.iter().zip(pols);
+                let held = p.push_formula_clause(lits.map(|(a, &b)| (atom(a), b == 1)))?;
+                atoms.map(|a| met_atoms.insert(a, held));
+                held
+            }
+        };
+        if let Some(c) = atoms.zip(signs) {
+            met.insert(c, held);
         }
     }
     Ok(())
@@ -116,9 +140,12 @@ fn encode_step(a: &IntAction, p: &mut Problem) -> Result<(), Unsupported> {
                 c.iter().map(int),
                 (atom(pivot.fst()), pivot.snd().get()),
                 rup_hints.iter().map(nat),
-                rat_hints
-                    .iter()
-                    .map(|g| (nat(g.fst()), g.snd().iter().map(nat))),
+                rat_hints.iter().map(|g| {
+                    let hints = g.snd();
+                    let shared = !g.as_obj().is_exclusive() || !hints.as_obj().is_exclusive();
+                    let key = shared.then(|| hints.as_obj().addr());
+                    (nat(g.fst()), key, hints.iter().map(nat))
+                }),
             )
         }
         ActionView::Del { ids } => p.push_del(ids.iter().map(nat)),
@@ -207,10 +234,22 @@ mod tests {
         }
     }
 
-    /// spec 028 FR3: a clause that is many of the formula's takes the room of one, as in Lean, and each of
-    /// them has its number: 2^17 times 2^13 literals would be 4 GiB.
+    /// spec 028 FR3: a clause that is many of the formula's takes the room of one, as in Lean, and so do
+    /// many over the same two arrays; each of them has its number: 2^17 times 2^13 literals would be 4 GiB.
     #[test]
     fn a_clause_that_is_many_is_held_once() {
+        fn once(c: &Clause<LNat>) -> Clause<LNat> {
+            c.clone()
+        }
+        fn over_its_arrays(c: &Clause<LNat>) -> Clause<LNat> {
+            let view = c.view();
+            Clause::mk(view.atoms.clone(), view.polarities.clone())
+        }
+        many_are_held_once(once);
+        many_are_held_once(over_its_arrays);
+    }
+
+    fn many_are_held_once(again: fn(&Clause<LNat>) -> Clause<LNat>) {
         let two = cnf(&[&[(0, true)], &[(0, false)]]);
         let lits: Vec<(u64, bool)> = (0..1 << 13).map(|a| (a + 7, true)).collect();
         let wide = cnf(&[&lits])
@@ -220,7 +259,7 @@ mod tests {
             .expect("a clause")
             .clone();
         let mut clauses: Vec<_> = two.clauses().iter().cloned().collect();
-        clauses.extend(std::iter::repeat_n(wide, 1 << 17));
+        clauses.extend((0..1 << 17).map(|_| again(&wide)));
         clauses.push(clauses[0].clone());
         let last = clauses.len() as u64;
         let formula = CNF::mk(LArray::from_vec(clauses));
@@ -233,6 +272,67 @@ mod tests {
                 check(&LArray::from_vec(vec![empty(hints)]), formula.clone()),
                 valid
             );
+        }
+    }
+
+    /// spec 028 FR3: atoms and signs are held once each, as in Lean, however many clauses they make: 2^6 lists of
+    /// atoms and 2^10 of signs, 2^12 literals long, are 2^16 clauses of 1 GiB.
+    #[test]
+    fn atoms_and_signs_that_are_many_clauses_are_held_once() {
+        let two = cnf(&[&[(0, true)], &[(0, false)]]);
+        let list = |k: u64, sign: u64| -> Vec<(u64, bool)> {
+            let sign = |i| (i ^ sign) % 7 < 3;
+            (0..1 << 12).map(|i| (1 + k + 64 * i, sign(i))).collect()
+        };
+        let view = |c: &Clause<LNat>| (c.view().atoms.clone(), c.view().polarities.clone());
+        let clause =
+            |lits: &[(u64, bool)]| view(cnf(&[lits]).clauses().iter().next().expect("one"));
+        let atoms: Vec<_> = (0..1 << 6).map(|k| clause(&list(k, 0)).0).collect();
+        let signs: Vec<_> = (0..1 << 10).map(|s| clause(&list(0, s)).1).collect();
+        let mut clauses: Vec<_> = two.clauses().iter().cloned().collect();
+        for a in &atoms {
+            clauses.extend(signs.iter().map(|s| Clause::mk(a.clone(), s.clone())));
+        }
+        let last = clauses.len() as u64;
+        let formula = CNF::mk(LArray::from_vec(clauses));
+        let mut p = Problem::new();
+        encode_formula(&formula, &mut p).expect("small");
+        assert_eq!(p.formula_clauses() as u64, last);
+        assert!(p.clause_words() < 1 << 20, "{}", p.clause_words());
+        for (hints, valid) in [(&[1, 2], true), (&[last, 2], false)] {
+            assert_eq!(
+                check(&LArray::from_vec(vec![empty(hints)]), formula.clone()),
+                valid
+            );
+        }
+    }
+
+    /// spec 028 FR3: hints that are many of a RAT step's groups' take the room of one: 2^17 times 2^13
+    /// would be 4 GiB.
+    #[test]
+    fn hints_that_are_many_groups_are_held_once() {
+        let nat = LNat::from_u64;
+        let formula = cnf(&[&[(10, false), (11, false)], &[(5, true)], &[(5, false)]]);
+        let hints = LArray::from_vec((1..=1 << 13).map(nat).collect());
+        let own_pair = || Prod::new(nat(1), hints.clone());
+        let pair = own_pair();
+        for (pairs, valid) in [
+            ((0..1 << 17).map(|_| pair.clone()).collect::<Vec<_>>(), true),
+            ((0..1 << 17).map(|_| own_pair()).collect(), true),
+            (vec![Prod::new(nat(2), hints.clone())], false),
+        ] {
+            let step = IntAction::add_rat(
+                nat(4),
+                LArray::from_vec(vec![LInt::from_i64(11), LInt::from_i64(12)]),
+                Prod::new(nat(11), Boxed::new(true)).into_obj(),
+                LArray::from_vec(Vec::new()),
+                LArray::from_vec(pairs),
+            );
+            let mut p = Problem::new();
+            encode_step(&step, &mut p).expect("small");
+            assert!(p.proof_words() < 1 << 19, "{}", p.proof_words());
+            let proof = LArray::from_vec(vec![step, empty(&[2, 3])]);
+            assert_eq!(check(&proof, formula.clone()), valid);
         }
     }
 

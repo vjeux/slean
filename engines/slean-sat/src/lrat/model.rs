@@ -69,6 +69,12 @@ pub fn int(i: i128) -> Int {
     )
 }
 
+/// A key of the hints `hs` ([`Problem::push_add_rat`]).
+fn key(hs: &[u128]) -> usize {
+    use std::hash::{BuildHasher as _, BuildHasherDefault, DefaultHasher};
+    BuildHasherDefault::<DefaultHasher>::default().hash_one(hs) as usize
+}
+
 impl Action {
     /// Pushes the step to `p`.
     pub fn encode(&self, p: &mut Problem) -> Result<(), Unsupported> {
@@ -90,7 +96,7 @@ impl Action {
                 hints.iter().map(|&h| nat(h)),
                 rat_hints
                     .iter()
-                    .map(|(id, hs)| (nat(*id), hs.iter().map(|&h| nat(h)))),
+                    .map(|(id, hs)| (nat(*id), Some(key(hs)), hs.iter().map(|&h| nat(h)))),
             ),
             Action::Del { ids } => p.push_del(ids.iter().map(|&h| nat(h))),
         }
@@ -105,12 +111,36 @@ impl Case {
         Ok(p)
     }
 
-    /// The formula alone.
+    /// The formula alone: what clauses have in common held once, all of it, their atoms or their signs.
     pub fn encode_formula(&self) -> Result<Problem, Unsupported> {
+        use std::collections::HashMap;
         let mut p = Problem::new();
+        let (mut whole, mut over, mut signed) = (HashMap::new(), HashMap::new(), HashMap::new());
         for c in &self.cnf {
-            let lits: Vec<_> = c.iter().map(|&(a, b)| (limbs(a), b)).collect();
-            p.push_formula_clause(lits.iter().map(|(a, b)| (Atom::Big(a), *b)))?;
+            let (atoms, signs): (Vec<u128>, Vec<bool>) = c.iter().copied().unzip();
+            if let Some(&held) = whole.get(c) {
+                p.push_same_clause(held)?;
+                continue;
+            }
+            let held = match over.get(&atoms) {
+                Some(&of) => {
+                    let signs = match signed.get(&signs) {
+                        Some(&held) => held,
+                        None => {
+                            let held = p.push_signs(signs.iter().copied())?;
+                            *signed.entry(signs).or_insert(held)
+                        }
+                    };
+                    p.push_signed_clause(of, signs)?
+                }
+                None => {
+                    let lits: Vec<_> = c.iter().map(|&(a, b)| (limbs(a), b)).collect();
+                    let held =
+                        p.push_formula_clause(lits.iter().map(|(a, b)| (Atom::Big(a), *b)))?;
+                    *over.entry(atoms).or_insert(held)
+                }
+            };
+            whole.insert(c, held);
         }
         Ok(p)
     }

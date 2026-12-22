@@ -84,7 +84,7 @@ Under `set_option diagnostics true`, Meta's counters of what reductions unfold (
 
 ## `bv_decide` proofs past 32-bit sizes
 
-`bv_decide`'s proof check (`Std.Tactic.BVDecide.Reflect.verifyBVExpr`, `verifyCert` and `LRAT.check`) ends the process, as running out of memory does (`INTERNAL PANIC: out of memory`), for an input that slean-sat's flat buffers cannot hold: a bit vector of more than 2^32 bits, or an LRAT problem with 2^31 different atoms, 2^32 clauses, or 2^32 literals in different clauses. It also needs much more memory than stock Lean where many clauses share their arrays, and can run out of it where stock Lean does not. Every other input gets stock Lean's verdict (spec 028 FR3).
+`bv_decide`'s proof check (`Std.Tactic.BVDecide.Reflect.verifyBVExpr`, `verifyCert` and `LRAT.check`) ends the process, as running out of memory does (`INTERNAL PANIC: out of memory`), for an input that slean-sat's flat buffers cannot hold: a bit vector of more than 2^32 bits, or an LRAT problem with 2^31 different atoms, 2^32 clauses, or 2^32 literals and clauses at one time (atoms and signs that clauses share count once). Stock Lean needs many gigabytes of memory for the smallest of these. Every other input gets stock Lean's verdict (spec 028 FR3).
 
 ## Errors in interpreted code called from compiled code
 
