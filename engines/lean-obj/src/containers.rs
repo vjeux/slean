@@ -542,8 +542,8 @@ impl LString {
     /// `LEAN_ABORT_ON_NONLINEAR` asks for that.
     fn check_nonlinear_copy(&self) {
         if self.is_marked_linear() && std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some() {
-            // Lean's `lean_internal_panic`: "INTERNAL PANIC: ..." and exit code 1.
-            slean_rt::object::internal_panic(
+            // Lean's `lean_internal_panic` after a backtrace: "INTERNAL PANIC: ..." and exit code 1.
+            slean_rt::object::nonlinear_panic(
                 b"string marked by `String.markLinear` was used non-linearly",
             );
         }
@@ -777,6 +777,15 @@ impl<T: Value> Clone for LThunk<T> {
 }
 
 impl<T: Value> LThunk<T> {
+    /// `Thunk.mk f` (lean.h `lean_mk_thunk`): a thunk whose value `f ()` computes on first access
+    /// ([`LThunk::get`]).
+    pub fn mk(f: crate::closure::Closure) -> Self {
+        // SAFETY: lean_mk_thunk consumes the closure and returns an owned thunk object.
+        Self::from_obj(unsafe {
+            Obj::from_raw(slean_rt::lean::lean_mk_thunk(f.into_obj().into_raw()))
+        })
+    }
+
     /// `Thunk.pure v`: a thunk already holding its value.
     pub fn pure(v: T) -> Self {
         // SAFETY: lean_thunk_pure consumes the value and returns an owned thunk object.

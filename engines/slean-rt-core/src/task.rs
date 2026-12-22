@@ -323,6 +323,7 @@ impl TaskManager {
         st.beside_the_loop.push((id, VecDeque::from([t])));
         let run = move || {
             let _guard = crate::stack_overflow::StackGuard::new();
+            crate::uv::event_loop::stands_for_the_loop();
             let mut lock = Lock::new(&self.mutex);
             loop {
                 let its = &mut self.locked(&mut lock).beside_the_loop;

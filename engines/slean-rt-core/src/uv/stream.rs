@@ -191,8 +191,9 @@ unsafe fn tcp_keepalive_fd(fd: RawSock, on: bool, delay: u32) -> c_int {
         if !on {
             return 0;
         }
+        // libuv 1.53.0 (Lean v4.37.0's); 1.48.0 answered `UV_EPERM`
         if delay == 0 {
-            return -1;
+            return UV_EINVAL;
         }
         #[cfg(target_os = "linux")]
         let idle = libc::TCP_KEEPIDLE;

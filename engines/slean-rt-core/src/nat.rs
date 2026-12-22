@@ -1,6 +1,6 @@
 //! Arbitrary-precision `Nat` and `Int` (the `lean_nat_big_*` / `lean_int_big_*` functions).
 //!
-//! Big numbers are `LeanMPZ` objects laid out like Lean v4.36.0's GMP-based `mpz_object`
+//! Big numbers are `LeanMPZ` objects laid out like Lean v4.37.0's GMP-based `mpz_object`
 //! (`{header; int _mp_alloc; int _mp_size; mp_limb_t *_mp_d}`, sign in `_mp_size`), with the limbs
 //! stored inline right after the object, which is also how compacted regions (.olean files) store
 //! them. Semantics follow `src/runtime/object.cpp` and `src/runtime/mpz.cpp` (Lean 4, Apache 2.0).
@@ -1401,6 +1401,11 @@ mod tests {
 // Entries implemented in slean-rt-std on lean-obj's safe API (`export!`'s `native` form, with
 // slean-rt's `abi` feature), declared here for lean.h's inline arithmetic (lean_data.rs) and for
 // Rust code that calls them by these names.
+
+unsafe extern "C-unwind" {
+    /// `Literal.natHash` of a big number (Lean v4.37; lean.h's `lean_nat_hash`).
+    pub fn lean_nat_big_hash(a: b_lean_obj_arg) -> u64;
+}
 
 unsafe extern "C-unwind" {
     pub fn lean_big_usize_to_nat(n: usize) -> lean_obj_res;
