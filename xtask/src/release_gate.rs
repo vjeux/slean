@@ -3,9 +3,10 @@
 //!
 //! - FR34: the gate workflow (`release-gate.yml`) passed on the release's Linux archive, at the
 //!   release's commit: the kernel and pack crates' tests, Lean's tests with no unexplained failure,
-//!   the adversarial soundness corpus against stock Lean, and stock Lean's `leanchecker` on the
-//!   archive's library. `release gate` runs each check and writes its verdict; `--merge` joins the
-//!   gate jobs' verdicts into the one `release publish --finalize` reads.
+//!   the adversarial soundness corpus against stock Lean, stock Lean's `leanchecker` on the
+//!   archive's library, and stock Lean's exports in it (FR10). `release gate` runs each check and
+//!   writes its verdict; `--merge` joins the gate jobs' verdicts into the one `release publish
+//!   --finalize` reads.
 //! - FR35: every soundness fix on main is on the release's commit, or marked inapplicable there.
 //! - FR36: the release notes claim only issues the release's commit fixes.
 //! - FR37: post-merge CI (`ci.yml`) is green at the release's commit.
@@ -19,14 +20,15 @@ use std::process::{Command, Stdio};
 use std::time::Instant;
 
 pub const USAGE: &str = "  release gate --tests --tag TAG [--out DIR]
-  release gate ARCHIVE [--checks stock-leanchecker,soundness-corpus,lean-tests] [--shard I/N]
-               [--stock DIR] [--out DIR]
+  release gate ARCHIVE [--checks stock-leanchecker,stock-exports,soundness-corpus,lean-tests]
+               [--shard I/N] [--stock DIR] [--out DIR]
   release gate --merge DIR --tag TAG --commit SHA [--out DIR]
       spec 035 FR34: the release gate's checks, each verdict written as OUT/<name>.json (OUT:
       target/slean-gate). --tests runs `cargo test` of the kernel and pack crates
       (slean-kernel, slean-kernel-lean, slean-meta-arena, slean-olean, slean-pack). ARCHIVE (a
       Linux release archive) is unpacked and checked: stock Lean's leanchecker accepts every module
-      of its core.slean written as .olean files (stock-leanchecker), the adversarial soundness
+      of its core.slean written as .olean files (stock-leanchecker), its libleanshared exports
+      what stock Lean's does (stock-exports: `xtask stock-exports`), the adversarial soundness
       corpus matches stock Lean (soundness-corpus: `oracle soundness-corpus`), and Lean's tests
       pass or decline only for a standing or documented reason (lean-tests: `oracle lean-tests
       --landing-gate --full-corpus`, --shard I/N for one part). --stock DIR names stock Lean of the
@@ -45,15 +47,21 @@ pub const GATE_CRATES: [&str; 5] = [
 ];
 
 /// spec 035 FR34: the checks a release's verdict must hold, each passed.
-pub const REQUIRED_CHECKS: [&str; 4] = [
+pub const REQUIRED_CHECKS: [&str; 5] = [
     "crate-tests",
     "stock-leanchecker",
+    "stock-exports",
     "soundness-corpus",
     "lean-tests",
 ];
 
 /// The checks of an archive (`release gate ARCHIVE`), in the order they run.
-const ARCHIVE_CHECKS: [&str; 3] = ["stock-leanchecker", "soundness-corpus", "lean-tests"];
+const ARCHIVE_CHECKS: [&str; 4] = [
+    "stock-leanchecker",
+    "stock-exports",
+    "soundness-corpus",
+    "lean-tests",
+];
 
 /// The gate workflow, which `release publish --finalize` finds by its runs' names.
 pub const WORKFLOW: &str = "release-gate.yml";
@@ -902,6 +910,11 @@ pub fn gate(args: &Args) -> Result<(), String> {
         for c in &wanted {
             checks.push(match c.as_str() {
                 "stock-leanchecker" => timed(c, || stock_leanchecker(&dest, &stock, &work)),
+                "stock-exports" => timed(c, || {
+                    let lib = |d: &Path| d.join("lib/lean").join(crate::shared_lib::SONAME);
+                    crate::stock_exports::check(&lib(&stock), &lib(&dest))
+                        .map(|_| "libleanshared exports what stock Lean's does".into())
+                }),
                 "soundness-corpus" => timed(c, || {
                     let mut cmd = Command::new(&xtask);
                     cmd.args(["oracle", "soundness-corpus", "--slean"])
@@ -1067,6 +1080,7 @@ mod tests {
             part(vec![check("crate-tests", true)]),
             part(vec![
                 check("stock-leanchecker", true),
+                check("stock-exports", true),
                 check("soundness-corpus", true),
             ]),
             part(vec![check("lean-tests 1/2", true)]),
@@ -1086,6 +1100,10 @@ mod tests {
         let v = merge(tag, &sha, &parts[1..]);
         let e = verdict_holds(&v, tag, &sha, &REQUIRED_CHECKS).unwrap_err();
         assert!(e.contains("did not run crate-tests"), "{e}");
+        let mut unchecked = parts.clone();
+        unchecked[1].checks.retain(|c| c.name != "stock-exports");
+        let e = verdict_holds(&merge(tag, &sha, &unchecked), tag, &sha, &REQUIRED_CHECKS);
+        assert!(e.unwrap_err().contains("did not run stock-exports"));
         let mut other = parts.clone();
         other[0].commit = "c".repeat(40);
         assert!(verdict_holds(&merge(tag, &sha, &other), tag, &sha, &REQUIRED_CHECKS).is_err());

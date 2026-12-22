@@ -1,8 +1,8 @@
 //! spec 035 FR10: slean's libleanshared stands in for stock Lean's, so a program compiled against
 //! it must find there what stock's gives it: every C entry point (`lean_*`, which lean.h's inline
 //! functions and the emitted C call) and every constant (an `l_*` data symbol: a closed term
-//! compiled code reads as a global, NULL when no module initializer stores it). `cargo xtask
-//! slean` checks a toolchain linked over a stock one after the link; `cargo xtask stock-exports`
+//! compiled code reads as a global, NULL when no module initializer stores it). The release gate
+//! checks an archive's library against stock Lean's (spec 035 FR34); `cargo xtask stock-exports`
 //! checks two libraries.
 
 use slean_ir::types::Decl;
@@ -12,8 +12,8 @@ use std::path::Path;
 pub const USAGE: &str = "  stock-exports <stock libleanshared> <slean libleanshared>
       spec 035 FR10: the C entry points (`lean_*`) and constants (`l_*` data symbols) the stock
       library exports and slean's does not, less xtask/src/stock_exports_allow.txt (each with its
-      reason). Fails on any of them, and on an allowed symbol that is no longer a gap. `cargo
-      xtask slean --toolchain-base` runs it after linking.";
+      reason). Fails on any of them, and on an allowed symbol that is no longer a gap. The release
+      gate runs it on the archive (spec 035 FR34).";
 
 /// The allowed gaps, `<symbol>  # <reason>` (`#` lines and blank lines aside).
 const ALLOW: &str = include_str!("stock_exports_allow.txt");

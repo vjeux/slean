@@ -640,6 +640,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // spec 007 FR8: every SLEAN_* variable, log area, feature, key and flag is listed.
         eprintln!("pre-push: env-check");
         crate::env_check::check(&crate::util::repo_root())?;
+        // spec 036 FR10: the panic positions ports write are the branch's stdlib's.
+        eprintln!("pre-push: panic-positions");
+        crate::panic_positions::check(&crate::util::repo_root(), false)?;
+        // spec 002 FR19: what the ports' builtin attributes register is the release's (seconds).
+        eprintln!("pre-push: builtin-attrs");
+        crate::builtin_attr_check::run(std::iter::empty())?;
         // spec 014 FR78: the trusted core reads no Lean number with a default.
         eprintln!("pre-push: lossy-check");
         crate::lossy_check::check(&crate::util::repo_root())?;
@@ -657,6 +663,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // every lean_ports! table's marks against the attributes (spec 004 FR20).
         eprintln!("pre-push: abi-verify");
         crate::lean_export::verify_cmd(std::iter::empty())?;
+        // spec 036 FR5: every lean_const! that stands for a Lean constant builds what the
+        // branch's IR builds (a transcription from an older release keeps its old layout).
+        eprintln!("pre-push: const-check");
+        crate::const_check::run(["--strict".to_string(), "--quiet".to_string()].into_iter())?;
         Ok(())
     });
     // spec 004 FR19: every pre-push type-checks (`cargo check`, no code generation or linking);
