@@ -1978,33 +1978,6 @@ fn a_known_constructors_dec_frees_it_in_place() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 015 FR23: `opt::cross_inline::fold_kc_go` stays linear on macro-elaborated `Init` modules
-/// with deep nested `Jdecl` + `Case` syntax matchers (`Init.CbvSimproc`, `Init.Grind.Propagator`,
-/// `Init.Simproc`), which previously hung (`1500+ s`, `13.5 GB RSS`) due to per-arm by-value
-/// `FnBody` map cloning in `fold_kc_go`.
-#[test]
-fn init_simproc_modules_compile_without_fold_kc_blowup() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
-    let search = vec![sysroot.join("lib").join("lean")];
-    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
-    let dir = std::env::temp_dir().join(format!("slean-ir-exe-simproc-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let t0 = std::time::Instant::now();
-    for m in ["Init.CbvSimproc", "Init.Grind.Propagator", "Init.Simproc"] {
-        let obj = dir.join(format!("{}.o", m.replace('.', "_")));
-        slean_ir::exe_object::module_object(&slean_ir::name::Name::from_dotted(m), &search, &obj)
-            .unwrap_or_else(|e| panic!("module_object({m}) failed: {e}"));
-        assert!(obj.is_file(), "expected object file for {m}");
-    }
-    assert!(
-        t0.elapsed() < std::time::Duration::from_secs(30),
-        "compiling Init.CbvSimproc/Init.Grind.Propagator/Init.Simproc took {:?} (expected < 30s)",
-        t0.elapsed()
-    );
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
 /// [`outcome`], `None` when the program is still running after `limit` (it is killed).
 fn outcome_within(
     exe: &Path,
@@ -2501,4 +2474,30 @@ fn every_constructor_of_a_result_reaches_its_callers() {
         "the reference"
     );
     assert_eq!(got, reference);
+}
+
+/// spec 046 FR8: a function with more parameters than its caller has variables, put into the caller.
+/// (The callee's own variables were given fresh numbers first and its parameters replaced after: the
+/// first fresh number was a parameter's too, and `(a + b) * c` was computed as `(a + b) * (a + b)`.)
+#[test]
+fn a_callee_with_more_parameters_than_its_caller_has_variables_keeps_them_apart() {
+    let src = r#"@[noinline] def area (a b c : Nat) : Nat := (a + b) * c
+@[noinline] def cube (x : Nat) : Nat := area x x x
+@[noinline] def five (a b c d e : Nat) : Nat := (a + b) * c + d - e
+@[noinline] def fives (x : Nat) : Nat := five x x x x x
+@[noinline] def turned (x y z : Nat) : Nat := area z x y
+@[noinline] def cons (a b c : Nat) (l : List Nat) : List Nat := match l with
+  | [] => [a + b, c]
+  | x :: l => (a * x) :: c :: b :: l
+@[noinline] def conses (l : List Nat) : List Nat := cons l.length l.length l.length l
+@[noinline] def bits (a b c d : UInt64) : UInt64 := ((a ^^^ b) + c) * d
+@[noinline] def bitses (x : UInt64) : UInt64 := bits x 1 x x
+def main (args : List String) : IO Unit := do
+  let n := args.length + 3
+  IO.println s!"{cube n} {fives n} {turned n (n + 1) (n + 2)}"
+  IO.println s!"{conses []} {conses [n, n + 1]} {bitses n.toUInt64}"
+"#;
+    let [want, got] = reference_and_ir_outcomes("fewvars", src);
+    assert_eq!(want.1, "18 18 32\n[0, 0] [6, 2, 2, 4] 15\n");
+    assert_eq!(got, want);
 }

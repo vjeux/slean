@@ -5,7 +5,6 @@
 //! - [`rc_opt`]: `isShared` constant folding after an `inc`, and reference counts that cancel within
 //!   a function.
 
-pub mod cross_inline;
 pub mod rc_opt;
 
 use crate::code::{FxMap, FxSet};
@@ -17,8 +16,8 @@ use crate::jit::JitEnv;
 use crate::name::Name;
 use crate::types::{Alt, Arg, Decl, Expr, FnBody, Instr, JoinPointId, Param, Terminal, VarId};
 
-/// A lightweight `JitEnv` overlay that exposes module-local specialized clones (such as
-/// `<f>._slean_mono_0`) to `Jit::callee` without mutating the underlying `FileEnv`.
+/// A `JitEnv` with the declarations the passes over a module made or rewrote (such as the copies
+/// `<f>._slean_spec_0.<closure>`, spec 046 FR7) in front of `base`'s.
 pub struct OverlayEnv {
     base: Arc<dyn JitEnv>,
     extra: FxMap<Name, Arc<Decl>>,
@@ -108,68 +107,6 @@ impl JitEnv for OverlayEnv {
         }
         self.base.facts(f)
     }
-}
-
-/// Clones a `Decl::Fdecl` under a fresh local symbol name `new_name`, optionally renaming self-calls
-/// from `old_name` to `new_name` and/or remapping a subset of callees via `call_remap`.
-///
-/// Designed as a clean shared helper usable by constant/tag cloning and calling-convention specialization.
-pub fn clone_decl(decl: &Decl, new_name: Name, call_remap: &FxMap<Name, Name>) -> Option<Decl> {
-    let Decl::Fdecl {
-        params,
-        ty,
-        body,
-        info,
-        ..
-    } = decl
-    else {
-        return None;
-    };
-    let body = remap_calls(body, call_remap);
-    Some(Decl::Fdecl {
-        name: new_name,
-        params: params.clone(),
-        ty: ty.clone(),
-        body,
-        info: info.clone(),
-    })
-}
-
-/// Rewrites every direct `Expr::Fap(f, args)` in `b` whose `f` appears in `remap` to its mapped
-/// target name. Partial applications (`Expr::Pap`) keep the original exported function so closure
-/// ABI and equality are preserved.
-pub fn remap_calls(b: &FnBody, remap: &FxMap<Name, Name>) -> FnBody {
-    if remap.is_empty() {
-        return b.clone();
-    }
-    let instrs = b
-        .instrs
-        .iter()
-        .map(|i| match i {
-            Instr::Vdecl(x, ty, Expr::Fap(f, args)) => {
-                let target = remap.get(f).cloned().unwrap_or_else(|| f.clone());
-                Instr::Vdecl(*x, ty.clone(), Expr::Fap(target, args.clone()))
-            }
-            Instr::Jdecl(j, ps, jb) => Instr::Jdecl(*j, ps.clone(), remap_calls(jb, remap)),
-            other => other.clone(),
-        })
-        .collect();
-    let term = match &b.term {
-        Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
-            tid: tid.clone(),
-            x: *x,
-            x_ty: x_ty.clone(),
-            alts: alts
-                .iter()
-                .map(|a| match a {
-                    Alt::Ctor(c, ab) => Alt::Ctor(c.clone(), remap_calls(ab, remap)),
-                    Alt::Default(ab) => Alt::Default(remap_calls(ab, remap)),
-                })
-                .collect(),
-        },
-        t => t.clone(),
-    };
-    FnBody { instrs, term }
 }
 
 /// Computes `max_var` and `max_jp` present in `params` and `b` so `DeclInfo` stays accurate after

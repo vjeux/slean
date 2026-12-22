@@ -1212,9 +1212,7 @@ fn compile_module_with(
             funcs.push(d);
         }
     }
-    // Deliverable 2 (`opt::cross_inline`): whole-module & cross-module `.slean` IR small-callee
-    // inlining, known-ctor Case folding, and
-    // constant-arg monomorphic cloning (`<f>._slean_mono_N`). Runs BEFORE `opt::rc_opt`!
+    // The functions the passes below rewrote or copied, for whoever asks for a function's body.
     let mut overlay_decls: FxMap<Name, Arc<Decl>> = FxMap::default();
     // spec 046 FR11: a read of a constant whose value is a small scalar built from literals is
     // that literal.
@@ -1225,60 +1223,16 @@ fn compile_module_with(
         }
     }
     // spec 046 FR7: in an executable, a call passing a closure capturing nothing calls a copy of
-    // its callee specialized on it: before inlining (which may move the closure out of sight, into
-    // a loop's state) and after it (which brings such calls from other modules).
+    // its callee specialized on it.
     let mut closure_copies: Vec<Arc<Decl>> = Vec::new();
     if executable {
         closure_specialize(&mut funcs, &mut overlay_decls, &mut closure_copies, &*env);
-    }
-    let cross_plan = if executable {
-        let local_const_names: crate::code::FxSet<Name> =
-            consts.iter().map(|(d, _, _)| d.name().clone()).collect();
-        Some(crate::opt::cross_inline::optimize_module(
-            &funcs,
-            &local_const_names,
-            &|f: &Name| env.decl(f),
-        ))
-    } else {
-        None
-    };
-    let mut mid_funcs: Vec<Arc<Decl>> = funcs
-        .iter()
-        .map(|d| {
-            cross_plan
-                .as_ref()
-                .and_then(|p| p.rewritten.get(d.name()))
-                .map(|rw| Arc::new(rw.clone()))
-                .unwrap_or_else(|| d.clone())
-        })
-        .collect();
-    if let Some(cp) = &cross_plan {
-        for (n, rw) in &cp.rewritten {
-            overlay_decls.insert(n.clone(), Arc::new(rw.clone()));
-        }
-        for clone in &cp.clones {
-            overlay_decls.insert(clone.name().clone(), clone.clone());
-            mid_funcs.push(clone.clone());
-        }
-    }
-    if executable {
-        closure_specialize(
-            &mut mid_funcs,
-            &mut overlay_decls,
-            &mut closure_copies,
-            &*env,
-        );
     }
     if !overlay_decls.is_empty() {
         jit.env = Arc::new(crate::opt::OverlayEnv::new(
             jit.env.clone(),
             overlay_decls.clone(),
         ));
-    }
-    if let Some(cp) = &cross_plan {
-        for clone in &cp.clones {
-            jit.declare_defined(clone, Linkage::Local)?;
-        }
     }
     for c in &closure_copies {
         jit.declare_defined(c, Linkage::Local)?;
@@ -1290,21 +1244,13 @@ fn compile_module_with(
     let summary = if let Some(s) = batch_summary {
         s
     } else {
-        Arc::new(super::escape::analyze(&mid_funcs, &|f: &Name| {
+        Arc::new(super::escape::analyze(&funcs, &|f: &Name| {
             overlay_decls.get(f).cloned().or_else(|| env.decl(f))
         }))
     };
-    if !overlay_decls.is_empty() {
-        jit.env = Arc::new(crate::opt::OverlayEnv::new(
-            env.clone(),
-            overlay_decls.clone(),
-        ));
-    }
-    // Map every module function AND synthetic clone to its post-cross_inline body so
-    // `inline_calls_charging` and `stack_alloc::plan` never fall back to stale pre-optimization
-    // `env.decl(f)` bodies (which undid `_slean_cspec` redirects whenever a module function was
-    // inlined or self-unrolled!).
-    let all_funcs_map: FxMap<Name, Arc<Decl>> = mid_funcs
+    // Each function's body as the passes above left it, for `inline_calls_charging` and
+    // `stack_alloc::plan` (`env.decl` gives it as Lean compiled it).
+    let all_funcs_map: FxMap<Name, Arc<Decl>> = funcs
         .iter()
         .map(|d| (d.name().clone(), d.clone()))
         .collect();
@@ -1314,14 +1260,11 @@ fn compile_module_with(
         stack_ctors: crate::code::FxSet<crate::types::VarId>,
         stack_checks: crate::code::FxSet<crate::types::VarId>,
     }
-    let mut prepared: Vec<PreparedFn> = Vec::with_capacity(mid_funcs.len());
-    for d in &mid_funcs {
+    let mut prepared: Vec<PreparedFn> = Vec::with_capacity(funcs.len());
+    for d in &funcs {
         let callee = |f: &Name| -> Option<Arc<Decl>> {
             if let Some(a) = all_funcs_map.get(f) {
                 return Some(a.clone());
-            }
-            if let Some(c) = overlay_decls.get(f) {
-                return Some(c.clone());
             }
             if !module_fns.contains(f) {
                 return None;
