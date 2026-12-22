@@ -557,7 +557,19 @@ pub struct CtorMut<'a> {
     scalar_size: usize,
 }
 
-impl CtorMut<'_> {
+impl<'a> CtorMut<'a> {
+    /// Object field `i`, to be updated in place in turn: how a loop goes down a list's cells.
+    #[inline]
+    pub fn field_mut(self, i: usize) -> &'a mut Obj {
+        if i >= self.num_objs {
+            field_out_of_range(i, self.num_objs);
+        }
+        // SAFETY: in range; the object is held by its only reference (make_mut), which `self`
+        // borrowed for `'a`, so its slot is read and written through this borrow alone; the slot
+        // holds one owned reference, which is what an `Obj` (`repr(transparent)`) is.
+        unsafe { &mut *lean_ctor_obj_cptr(self.obj.ptr).add(i).cast::<Obj>() }
+    }
+
     /// Replaces object field `i` (the old value is released).
     #[inline]
     pub fn set(&mut self, i: usize, v: Obj) {

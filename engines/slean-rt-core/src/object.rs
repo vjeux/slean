@@ -1500,6 +1500,67 @@ unsafe extern "C-unwind" {
     pub fn lean_float_array_data(a: lean_obj_arg) -> lean_obj_res;
 }
 
+/// Puts `v` after the last element of the array `a`, and gives `a`.
+///
+/// # Safety
+/// `a` is a live array that this call alone holds, with room for one more element, which takes over
+/// the caller's reference `v`.
+#[inline(always)]
+pub unsafe fn array_push_in_room(a: *mut lean_object, v: *mut lean_object) -> *mut lean_object {
+    // SAFETY: O2: the slot after the last is within the capacity (the caller's contract), and no one
+    // else reads the array.
+    unsafe {
+        let arr = lean_to_array(a);
+        let sz = (*arr).m_size;
+        *lean_array_cptr(a).add(sz) = v;
+        (*arr).m_size = sz + 1;
+    }
+    a
+}
+
+/// `v` after the last element of the scalar array `a`, in place when it is exclusive with room, as
+/// [`Owned::array_push`].
+///
+/// # Safety
+/// `a` is a live scalar array of `T`s, whose reference the caller gives up; the result is its
+/// caller's.
+#[inline(always)]
+unsafe fn sarray_push<T: Copy>(a: *mut lean_object, v: T) -> *mut lean_object {
+    // SAFETY: O2: exclusive, with room (checked).
+    unsafe {
+        if lean_is_exclusive(a) && lean_sarray_capacity(a) > lean_sarray_size(a) {
+            return sarray_push_in_room(a, v);
+        }
+        sarray_push_growing(a, v)
+    }
+}
+
+/// # Safety
+/// As [`sarray_push`].
+#[inline(never)]
+unsafe fn sarray_push_growing<T: Copy>(a: *mut lean_object, v: T) -> *mut lean_object {
+    // SAFETY: O1, O2: the owned array comes back exclusive with room for one more element.
+    unsafe {
+        let size = lean_sarray_size(a) + 1;
+        let r = lean_sarray_ensure_exclusive(lean_sarray_ensure_capacity(a, size, false));
+        sarray_push_in_room(r, v)
+    }
+}
+
+/// # Safety
+/// As [`array_push_in_room`], of a scalar array of `T`s.
+#[inline(always)]
+unsafe fn sarray_push_in_room<T: Copy>(a: *mut lean_object, v: T) -> *mut lean_object {
+    // SAFETY: O2: the slot after the last is within the capacity (the caller's contract), and no one
+    // else reads the array.
+    unsafe {
+        let s = lean_to_sarray(a);
+        *lean_sarray_cptr(a).cast::<T>().add((*s).m_size) = v;
+        (*s).m_size += 1;
+    }
+    a
+}
+
 impl Owned {
     /// [`lean_copy_expand_array`] (spec 003 FR19).
     #[inline(always)]
@@ -1554,9 +1615,25 @@ impl Owned {
         }
     }
 
-    /// [`lean_array_push`] (spec 003 FR19).
+    /// [`lean_array_push`] (spec 003 FR19). An exclusive array with room takes the element without
+    /// having saved a register: programs push far more often than arrays grow.
     #[inline(always)]
     pub(crate) fn array_push(self, v: Owned) -> Owned {
+        let a = self.into_raw();
+        // SAFETY: the object as `lean_array_push`'s Lean signature declares it (the frame's
+        // contract); O1, O2: an exclusive array with room takes the owned `v` in its first free
+        // slot.
+        unsafe {
+            if lean_is_exclusive(a) && lean_array_capacity(a) > lean_array_size(a) {
+                return Owned::from_raw(array_push_in_room(a, v.into_raw()));
+            }
+            Owned::from_raw(a).array_push_growing(v)
+        }
+    }
+
+    /// [`Owned::array_push`] when the array is shared or full.
+    #[inline(never)]
+    fn array_push_growing(self, v: Owned) -> Owned {
         let a = self.into_raw();
         let v = v.into_raw();
         // SAFETY: the objects as `lean_array_push`'s Lean signature declares them (the frame's
@@ -1567,11 +1644,7 @@ impl Owned {
         unsafe {
             Owned::from_raw({
                 let r = if lean_is_exclusive(a) {
-                    if lean_array_capacity(a) > lean_array_size(a) {
-                        a
-                    } else {
-                        lean_copy_expand_array(a, true)
-                    }
+                    lean_copy_expand_array(a, true)
                 } else if lean_internal_get_rc(a) == -1 {
                     // spec 010 FR53: a multi-threaded array the caller holds the only reference to (an
                     // `IO.Ref`'s value taken out of a shared reference) grows in place, as an exclusive one
@@ -1608,11 +1681,7 @@ impl Owned {
                         lean_array_capacity(a) < 2 * lean_array_size(a) + 1,
                     )
                 };
-                let arr = lean_to_array(r);
-                let sz = (*arr).m_size;
-                *lean_array_cptr(r).add(sz) = v;
-                (*arr).m_size = sz + 1;
-                r
+                array_push_in_room(r, v)
             })
         }
     }
@@ -1682,44 +1751,17 @@ impl Owned {
     /// [`lean_byte_array_push`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn byte_array_push(self, b: u8) -> Owned {
-        let a = self.into_raw();
-        // SAFETY: the objects as `lean_byte_array_push`'s Lean signature declares them (the frame's
-        // contract); O1, O2: the owned array comes back exclusive with room for one more byte.
-        unsafe {
-            Owned::from_raw({
-                let r = lean_sarray_ensure_exclusive(lean_sarray_ensure_capacity(
-                    a,
-                    lean_sarray_size(a) + 1,
-                    false,
-                ));
-                let s = lean_to_sarray(r);
-                *lean_sarray_cptr(r).add((*s).m_size) = b;
-                (*s).m_size += 1;
-                r
-            })
-        }
+        // SAFETY: the object as `lean_byte_array_push`'s Lean signature declares it (the frame's
+        // contract): an owned array of bytes.
+        unsafe { Owned::from_raw(sarray_push(self.into_raw(), b)) }
     }
 
     /// [`lean_float_array_push`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn float_array_push(self, d: f64) -> Owned {
-        let a = self.into_raw();
-        // SAFETY: the objects as `lean_float_array_push`'s Lean signature declares them (the
-        // frame's contract); O1, O2: the owned array comes back exclusive with room for one more
-        // float.
-        unsafe {
-            Owned::from_raw({
-                let r = lean_sarray_ensure_exclusive(lean_sarray_ensure_capacity(
-                    a,
-                    lean_sarray_size(a) + 1,
-                    false,
-                ));
-                let s = lean_to_sarray(r);
-                *lean_float_array_cptr(r).add((*s).m_size) = d;
-                (*s).m_size += 1;
-                r
-            })
-        }
+        // SAFETY: the object as `lean_float_array_push`'s Lean signature declares it (the frame's
+        // contract): an owned array of floats.
+        unsafe { Owned::from_raw(sarray_push(self.into_raw(), d)) }
     }
 
     /// [`lean_st_mk_ref`] (spec 003 FR19).

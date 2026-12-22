@@ -122,7 +122,8 @@ fn push_obj(t: Obj, a: Obj) -> Obj {
     mk(root, LArray::new(), new_size.clone(), new_size, shift)
 }
 
-/// `getAux n i shift`.
+/// `getAux n i shift`, `None` for an index a tree made by hand does not have: there Lean's, a
+/// `partial` definition (nothing can be proved of it), goes round for ever in the default node.
 fn get_aux(mut n: &Obj, mut i: usize, mut shift: usize) -> Option<&Obj> {
     loop {
         let (is_leaf, a) = node_ref(n);
