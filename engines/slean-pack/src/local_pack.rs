@@ -10,7 +10,6 @@ use crate::lake_traces::Records;
 use crate::merge::{self, MergeOptions};
 use crate::raw::Pack;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The modules built in memory above which [`crate::mem_store`] merges them into
 /// `<Pkg>.package.slean`, rather than writing each to its own file.
@@ -19,8 +18,6 @@ pub const COMPACT_THRESHOLD: usize = 64;
 /// Default memory cap across all in-memory buffered packages before spilling the largest package
 /// to `<Pkg>.package.slean` (spec 017 DEC-13: 1 GiB).
 pub const DEFAULT_MEM_BUDGET_BYTES: usize = 1024 * 1024 * 1024;
-
-static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// Suffix shared by every local `<Pkg>.package.slean` and CDN `cdn.package.slean` package pack.
 pub const PACKAGE_PACK_SUFFIX: &str = ".package.slean";
@@ -166,8 +163,7 @@ pub fn atomic_write_then(
     bytes: &[u8],
     fill: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
-    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
-    let tmp = dst.with_extension(format!("slean.{}.{}.tmp", std::process::id(), seq));
+    let tmp = slean_base::replace::beside(dst);
     // A compaction prunes the empty directories under its package, another process's included:
     // one pruned between its making and the write is made again.
     let mut tries = 0;
@@ -254,20 +250,16 @@ fn overlay_write_lock(dst: &Path) -> Option<std::fs::File> {
 }
 
 /// Removes the temporary packs of `dst`'s compactions killed before their rename
-/// ([`atomic_write`]'s `<Pkg>.package.slean.<pid>.<seq>.tmp`): under the package's lock, no other
+/// ([`atomic_write`]'s, `slean_base::replace::beside`): under the package's lock, no other
 /// compaction is writing one.
 fn remove_stale_temps(dst: &Path) {
-    let (Some(dir), Some(name)) = (dst.parent(), dst.file_name().and_then(|n| n.to_str())) else {
-        return;
-    };
-    let prefix = format!("{name}.");
-    let Ok(rd) = std::fs::read_dir(dir) else {
+    let Some(Ok(rd)) = dst.parent().map(std::fs::read_dir) else {
         return;
     };
     for e in rd.flatten() {
         let n = e.file_name();
         if n.to_str()
-            .is_some_and(|n| n.starts_with(&prefix) && n.ends_with(".tmp"))
+            .is_some_and(|n| slean_base::replace::is_beside(n, dst))
         {
             let _ = std::fs::remove_file(e.path());
         }

@@ -3281,7 +3281,7 @@ fn restore_native_in(
     let restored: Vec<std::path::PathBuf> = copies.iter().map(|(_, dst)| dst.clone()).collect();
     for (src, dst) in copies {
         crate::plan::obs::mutate("write", &dst);
-        let tmp = dst.with_extension(format!("restore{}", std::process::id()));
+        let tmp = slean_base::replace::beside(&dst);
         // spec 031 FR60: a cached artifact is named after its content's hash, which goes in the
         // hash file beside the restored one, as Lake's `restoreArtifact` writes it: a hash file
         // left by the workspace's earlier build made the jobs reading the artifact (its `.c`'s

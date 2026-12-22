@@ -625,7 +625,7 @@ fn concurrent_compactions_and_rebuilds_lose_no_build() {
         .unwrap()
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned())
-        .filter(|n| n.ends_with(".tmp"))
+        .filter(|n| n.ends_with(".part"))
         .collect();
     assert!(left.is_empty(), "temporary packs left: {left:?}");
     let _ = std::fs::remove_dir_all(&lib);
@@ -694,7 +694,7 @@ fn a_compaction_killed_at_any_point_loses_no_build() {
         }
     }
     // A temporary pack of a compaction killed before its rename goes with the next compaction.
-    let stale = lib.join("K.package.slean.4000000.0.tmp");
+    let stale = lib.join("K.package.slean.4000000.0.part");
     std::fs::write(&stale, b"cut short").unwrap();
     local_pack::compact_package(&lib, "K", &[], &Records::new()).unwrap();
     for (i, b) in builds.iter().enumerate() {
@@ -704,7 +704,7 @@ fn a_compaction_killed_at_any_point_loses_no_build() {
         .unwrap()
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned())
-        .filter(|n| n.ends_with(".tmp"))
+        .filter(|n| n.ends_with(".part"))
         .collect();
     assert!(left.is_empty(), "temporary packs left: {left:?}");
     let _ = std::fs::remove_dir_all(&lib);

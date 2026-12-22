@@ -11,6 +11,8 @@ mod another_lean;
 mod another_slean;
 mod git_answers;
 mod left_tasks;
+#[cfg(unix)]
+mod long_names;
 mod names_of_lake;
 mod native_reads;
 mod one_ends;
@@ -7239,6 +7241,24 @@ fn step_118(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 119 of [`run`].
+#[cfg(unix)]
+fn step_119(check: &Check) -> Result<(), String> {
+    // 119. Modules with names as long as stock Lake builds them (spec 031 FR131): see [`long_names`].
+    let dir = check.scratch.join("long-names");
+    let wrong = long_names::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        119,
+        "a module with a name as long as stock Lake takes builds (spec 031 FR131)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+
+
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -7706,6 +7726,8 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (115, step_115),
     (116, step_116),
     (118, step_118),
+    #[cfg(unix)]
+    (119, step_119),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),
