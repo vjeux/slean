@@ -212,16 +212,20 @@ fn what_ends_a_process_ends_only_its_session() {
         return;
     };
     start();
+    let (began, begins) = std::sync::mpsc::channel();
     let beside = {
         let s = Session::new();
         std::thread::spawn(move || {
-            run_apart(&s, || {
+            run_apart(&s, move || {
+                began.send(()).unwrap();
                 std::thread::sleep(Duration::from_millis(300));
                 7
             })
             .unwrap()
         })
     };
+    // (a thread that starts while the system refuses memory ends the process: it has no stack for signals)
+    begins.recv().unwrap();
     for round in 0..3 {
         let mut c = captured();
         let h = how.clone();
