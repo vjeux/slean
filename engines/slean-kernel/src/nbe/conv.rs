@@ -265,9 +265,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             Under::Type(p, _) => !V::of_field(self.node(*p).b).is_none(),
         };
-        // A variable of no binder is one too (`has_loose_bvars`).
-        let mut names: smallvec::SmallVec<[V; 8]> = opened.into();
-        names.extend(self.loose_vars());
+        // A variable of no binder is one too (`has_loose_bvars`), older than these.
+        let mut names: smallvec::SmallVec<[V; 8]> = self.loose_vars().collect();
+        names.extend_from_slice(opened);
         if own || names.is_empty() {
             return Ok(own);
         }

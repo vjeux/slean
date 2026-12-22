@@ -44,6 +44,12 @@ impl Stranger {
             Stranger::LooseVar => LOOSE_BVARS,
         }
     }
+
+    /// Whether it is a free variable to Lean's `has_fvar`: where terms are compared, numbers are computed
+    /// around one that is not (type_checker.cpp, v4.36.0, lines 1056 and 1138).
+    pub(super) fn is_fvar(self) -> bool {
+        self == Stranger::FreeVar
+    }
 }
 
 /// Lean's `infer_type_core`, of a term that holds a variable of no binder.
@@ -544,7 +550,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let loose = terms.loose.iter().rev();
         let loose = loose.map(|&fv| (fv, Stranger::LooseVar));
         for (fv, kind) in loose.chain(terms.outside.iter().copied()) {
-            let x = self.open_local(V::NONE, V::NONE);
+            let x = self.open_variable(V::NONE, V::NONE, kind.is_fvar());
             opened.push(x);
             self.strangers.push((x, kind));
             locals.insert(self.node(x).a, fv);

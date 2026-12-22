@@ -7,6 +7,8 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::{BinderInfo, ExprId, LevelId, Shape, Terms};
 use smallvec::SmallVec;
 
+#[cfg(doc)]
+use super::Stranger;
 use super::Vk;
 use super::value::*;
 use crate::error::R;
@@ -49,6 +51,9 @@ struct Named {
     first: V,
     vars: SmallVec<[V; 8]>,
     older: bool,
+    /// Whether those of a query's that are free variables to the checker alone ([`Stranger::is_fvar`]) are
+    /// looked for too, in values that are not `open` for them.
+    strangers: bool,
     /// The variables bound around what is read now, and the oldest of them and of `first`: a value
     /// made before it names no variable but older ones.
     bound: SmallVec<[V; 8]>,
@@ -62,6 +67,7 @@ impl Named {
             first,
             vars: SmallVec::new(),
             older: false,
+            strangers: false,
             bound: SmallVec::new(),
             low: first,
             seen: FxHashSet::default(),
@@ -98,12 +104,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// Adds the free variables `v` names to `named`.
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn name_vars(&mut self, v: V, named: &mut Named) -> R<()> {
-        if !self.open(v) {
+        let open = self.open(v);
+        if !open && !named.strangers {
             return Ok(());
         }
         // A value names only variables made before it.
         if v.0 < named.low.0 {
-            named.older = true;
+            named.older |= open;
             return Ok(());
         }
         if !named.seen.insert(v) {
@@ -172,12 +179,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         r
     }
 
-    /// Whether `v` names one of the free variables `xs`, the oldest first.
+    /// Whether `v` names one of the variables `xs`, the oldest first.
     pub(super) fn names_any(&mut self, v: V, xs: &[V]) -> R<bool> {
         let Some(&first) = xs.first() else {
             return Ok(false);
         };
         let mut named = Named::from(first);
+        named.strangers = !self.strangers.is_empty();
         self.name_vars(v, &mut named)?;
         Ok(named.vars.iter().any(|x| xs.contains(x)))
     }
