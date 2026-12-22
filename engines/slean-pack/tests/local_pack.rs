@@ -920,3 +920,45 @@ fn a_module_s_contents_outlive_the_merge_into_a_package_pack() {
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&lib);
 }
+
+/// REVIEW: one bit changed in a module that waits in memory: what the flush makes of it.
+#[test]
+fn review_a_bit_changed_in_memory_reaches_the_file() {
+    let (raw, _) = make_module_pack("Demo.A", 1, None, None);
+    let flush = |at: Option<usize>| -> Result<(Vec<u8>, bool), String> {
+        let lib = tmp_dir("poke");
+        let store = MemPackStore::with_budget(64 * 1024 * 1024);
+        let p = store
+            .put_module(&lib, "Demo", "Demo.A", raw.clone())
+            .unwrap();
+        if let Some(at) = at {
+            // SAFETY: not safe: what a module's stray write does.
+            unsafe {
+                let b = p.bytes().as_ptr().cast_mut().add(at);
+                b.write_volatile(b.read_volatile() ^ 1);
+            }
+        }
+        store.flush_all()?;
+        let path = local_pack::package_pack_path(&lib, "Demo");
+        let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+        let opens =
+            Pack::open(Arc::new(bytes.clone())).is_ok() && adapter::open_mapped(&path).is_some();
+        let _ = std::fs::remove_dir_all(&lib);
+        Ok((bytes, opens))
+    };
+    let clean = flush(None).unwrap().0;
+    assert_eq!(flush(None).unwrap().0, clean, "the flush is deterministic");
+    let (mut same, mut refused, mut unreadable, mut silent) = (0, 0, 0, 0);
+    for at in 0..raw.len() {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| flush(Some(at)))) {
+            Err(_) | Ok(Err(_)) => refused += 1,
+            Ok(Ok((b, _))) if b == clean => same += 1,
+            Ok(Ok((_, false))) => unreadable += 1,
+            Ok(Ok((_, true))) => silent += 1,
+        }
+    }
+    println!(
+        "RESULT of {} bytes, one bit changed: {silent} written as if right, {same} without effect, {refused} refused, {unreadable} unreadable after",
+        raw.len()
+    );
+}

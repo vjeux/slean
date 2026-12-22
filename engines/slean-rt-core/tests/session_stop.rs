@@ -731,3 +731,115 @@ fn a_wait_for_what_a_stopped_session_holds_ends_the_process() {
     }
     end();
 }
+
+/// The bytes left of the calling thread's stack.
+fn stack_left() -> usize {
+    unsafe extern "C" {
+        fn pthread_getattr_np(t: libc::pthread_t, a: *mut libc::pthread_attr_t) -> i32;
+    }
+    let here = 0u8;
+    // SAFETY: the calling thread's own stack.
+    unsafe {
+        let mut a: libc::pthread_attr_t = std::mem::zeroed();
+        pthread_getattr_np(libc::pthread_self(), &mut a);
+        let (mut low, mut size) = (std::ptr::null_mut(), 0);
+        libc::pthread_attr_getstack(&a, &mut low, &mut size);
+        libc::pthread_attr_destroy(&mut a);
+        (&raw const here).addr() - low.addr()
+    }
+}
+
+#[inline(never)]
+fn down_big(left: usize, f: &mut dyn FnMut()) {
+    let mut a = [left; 1 << 17];
+    std::hint::black_box(&mut a);
+    if stack_left() > left + (3 << 20) {
+        down_big(left, f)
+    } else {
+        down_small(left, f)
+    }
+    std::hint::black_box(&a);
+}
+
+#[inline(never)]
+fn down_small(left: usize, f: &mut dyn FnMut()) {
+    let mut a = [left; 64];
+    std::hint::black_box(&mut a);
+    if stack_left() > left + 4096 {
+        down_mid(left, f)
+    } else {
+        f()
+    }
+    std::hint::black_box(&a);
+}
+
+#[inline(never)]
+fn down_mid(left: usize, f: &mut dyn FnMut()) {
+    let mut a = [left; 400];
+    std::hint::black_box(&mut a);
+    down_small(left, f);
+    std::hint::black_box(&a);
+}
+
+struct Overflows;
+impl std::fmt::Display for Overflows {
+    fn fmt(&self, _: &mut std::fmt::Formatter) -> std::fmt::Result {
+        fail("overflow");
+        Ok(())
+    }
+}
+
+/// REVIEW: a session panics `left` KiB before its stack's end; then another session panics.
+#[test]
+fn review_a_panic_near_the_end_of_a_stack() {
+    let test = "review_a_panic_near_the_end_of_a_stack";
+    let Some(left) = case() else {
+        for left in std::env::var("LEFT").unwrap().split(',') {
+            let out = child(test, left);
+            let l: Vec<&str> = out
+                .lines()
+                .filter(|l| {
+                    l.contains("REVIEW")
+                        || l.contains("exit status")
+                        || l.contains("signal:")
+                        || l.contains("waited")
+                })
+                .collect();
+            println!("RESULT {left}: {}", l.join(" | "));
+        }
+        return;
+    };
+    start();
+    static LOCK: slean_base::sync::Mutex<u32> = slean_base::sync::Mutex::new(0);
+    let n: usize = left.parse().unwrap_or(0) * 1024;
+    let stderr = left == "stderr";
+    let r = run_apart(&Session::new(), move || {
+        if stderr {
+            let _held = LOCK.lock().unwrap();
+            eprintln!("{}", Overflows);
+        } else {
+            down_big(n, &mut || panic!("near the end"))
+        }
+    });
+    println!("REVIEW first {r:?}");
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let r = run_apart(&Session::new(), move || {
+            if stderr {
+                drop(LOCK.lock().unwrap())
+            } else {
+                fail("panic")
+            }
+        });
+        let _ = tx.send(format!("{r:?}"));
+    });
+    match rx.recv_timeout(Duration::from_secs(30)) {
+        Ok(r) => println!("REVIEW second {r}"),
+        Err(_) => {
+            println!("REVIEW second HANGS (30 s)");
+            // SAFETY: ends the process.
+            unsafe { libc::_exit(3) }
+        }
+    }
+    end();
+}
