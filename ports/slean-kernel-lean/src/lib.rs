@@ -51,5 +51,6 @@ pub fn initialize() {
         let before = slean_leanobj::abi::heartbeats();
         cases_on::initialize_cases_on();
         slean_leanobj::abi::set_heartbeats(before);
+        slean_rt::containers::regions::at_free(nbe_bridge::let_go);
     });
 }
