@@ -2758,25 +2758,32 @@ fn exe_build_id() -> Option<String> {
 }
 
 /// What an object file depends on besides its module's IR and what it read: the compiler (the
-/// running executable's build-id, else its path, size and modification time: any rebuild of
-/// slean recompiles) and the target.
+/// running executable's build-id, which the linker makes from what it wrote, else the hash of the
+/// executable's bytes: any rebuild of slean recompiles) and the target.
 pub fn compiler_key() -> String {
-    let target = super::host_isa(true).map_or_else(|e| e, |i| i.triple().to_string());
-    if let Some(id) = exe_build_id() {
-        return format!("build-id {id} {target}");
-    }
-    let exe = std::env::current_exe().unwrap_or_default();
-    let md = std::fs::metadata(&exe).ok();
-    let mtime = md
-        .as_ref()
-        .and_then(|m| m.modified().ok())
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_nanos());
-    format!(
-        "{} {} {mtime} {target}",
-        exe.display(),
-        md.map_or(0, |m| m.len())
-    )
+    static KEY: slean_base::sync::OnceLock<String> = slean_base::sync::OnceLock::new();
+    KEY.get_or_init(|| {
+        let target = super::host_isa(true).map_or_else(|e| e, |i| i.triple().to_string());
+        let exe = exe_build_id().map_or_else(
+            || {
+                let exe = std::env::current_exe().and_then(std::fs::read);
+                let bytes = exe.expect("the running executable, which has no build-id");
+                format!("blake3 {}", blake3::hash(&bytes).to_hex())
+            },
+            |id| format!("build-id {id}"),
+        );
+        format!("{exe} {target}")
+    })
+    .clone()
+}
+
+/// The running slean build's identity: 16 hex digits of the hash of [`compiler_key`], the same for
+/// every copy of one build and another for any rebuild that changed a byte of the program. What two
+/// builds make from the same sources can differ, so what one keeps (native files, entries of Lake's
+/// artifact cache) is named or traced by this id, which nothing else computes.
+pub fn build_id() -> &'static str {
+    static ID: slean_base::sync::OnceLock<String> = slean_base::sync::OnceLock::new();
+    ID.get_or_init(|| blake3::hash(compiler_key().as_bytes()).to_hex()[..16].to_string())
 }
 
 /// The current IR hash of the module file `ir`: Lake's `<ir>.hash` (16 hex digits), else a hash
@@ -3976,6 +3983,10 @@ mod tests {
     fn build_id_is_read() {
         // The test executable is linked like slean, with a build-id.
         let id = exe_build_id().expect("a build-id");
+        // spec 031 FR128: the one name of the build, made from it.
+        assert!(compiler_key().starts_with(&format!("build-id {id} ")));
+        assert_eq!(build_id().len(), 16);
+        assert!(build_id().bytes().all(|b| b.is_ascii_hexdigit()));
         assert!(
             id.len() >= 16 && id.chars().all(|c| c.is_ascii_hexdigit()),
             "{id}"
