@@ -845,14 +845,7 @@ pub fn panic_meta<T>(
     msg: &str,
 ) -> MetaResult<T> {
     let text = format!("PANIC at {decl} {module}:{line}:{col}: {msg}");
-    let _: Nat = lean_types::externs::init::prelude::panic_core(
-        &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
-        lean_obj::LString::new(&text),
-    );
-    Err(lean_types::lean::exception::Exception::error(
-        lean_types::init::prelude::Syntax::missing(),
-        crate::core::rt::message::of_format(lean_types::init::data::format::basic::Format::nil()),
-    ))
+    crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&text))
 }
 
 /// `Meta.Cache` field indices.

@@ -3,7 +3,7 @@
 //! `mkCongrArg`, `mkCongrFun`, `mkCongr`, `mkEqNDRec`, …) and `mkAppM`/`mkAppOptM`, which elaborate
 //! a constant's implicit and instance arguments. `mkNoConfusion` and `mkProjection` stay compiled.
 
-use crate::core::rt::message::{indent_d, indent_expr, of_expr, of_list, of_name};
+use crate::core::rt::message::{indent_d, indent_expr, of_array_expr, of_expr, of_list, of_name};
 use crate::core::rt::trace::{
     add_trace, default_trace_result, is_tracing_enabled_for, with_trace_node,
 };
@@ -729,7 +729,7 @@ fn mk_app_m_args(m: &mut MetaM<'_>, f: Expr, f_type: Expr, xs: &[Expr]) -> MetaR
                         "too many explicit arguments provided to",
                         indent_expr(&f),
                         "\narguments",
-                        indent_d(msg_exprs(xs))
+                        indent_d(of_array_expr(&LArray::from_vec(xs.to_vec())))
                     );
                     return throw_app_builder_exception(m, N_MK_APP_M.get(), msg);
                 }
@@ -913,7 +913,7 @@ fn mk_app_opt_m_aux(
                             lean_types::init::data::format::basic::Format::line()
                         }),
                         "arguments",
-                        msg_exprs(&given)
+                        of_array_expr(&LArray::from_vec(given))
                     );
                     return throw_app_builder_exception(m, N_MK_APP_OPT_M.get(), msg);
                 }
