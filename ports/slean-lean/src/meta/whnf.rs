@@ -1186,7 +1186,7 @@ fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
                         return false;
                     }
                     match head_const(m, decl_name) {
-                        HeadConst::Other => true,
+                        HeadConst::Other => core || !is_native_reduction(decl_name),
                         // `whnf` (`!core`) on an application headed by a missing constant must
                         // reach `MetaCtx::delta` so `getUnfoldableConst?` throws `Unknown constant`
                         // when hidden by `is_exporting`.
@@ -1203,6 +1203,19 @@ fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
         }
         _ => false,
     }
+}
+
+/// Whether `whnf` reduces an application of the constant `n` though nothing unfolds it
+/// ([`slean_meta_arena::rules::NATIVE_REDUCTIONS`]), by the hash of its name.
+fn is_native_reduction(n: &Name) -> bool {
+    static H: std::sync::OnceLock<Vec<u64>> = std::sync::OnceLock::new();
+    H.get_or_init(|| {
+        slean_meta_arena::rules::NATIVE_REDUCTIONS
+            .iter()
+            .map(|s| crate::elab_decl::util::name_of(s).hash())
+            .collect()
+    })
+    .contains(&n.hash())
 }
 
 /// `whnfCore e` (Stage 5C): runs natively on `slean-meta-arena::Checker::whnf_core` behind the

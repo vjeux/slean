@@ -941,6 +941,7 @@ fn is_expr_def_eq_expensive<C: ArenaCtx>(
     if t2 != t || s2 != s {
         return is_expr_def_eq_aux(chk, t2, s2);
     }
+    when_undef!(crate::rules::is_def_eq_native(chk, t, s)?);
     when_undef!(crate::offset::is_def_eq_nat(chk, t, s)?);
     when_undef!(is_def_eq_offset(chk, t, s)?);
     when_undef!(is_def_eq_delta(chk, t, s)?);
@@ -1543,13 +1544,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
                 return Ok(false);
             }
         } else if is_eta_unassigned_mvar(chk, x) || is_eta_unassigned_mvar(chk, y) {
-            let ok = if respect && (p.bi == BinderInfo::InstImplicit || bump) {
-                let cfg = implicit_config_traced(chk);
-                C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))?
-            } else {
-                is_expr_def_eq_aux(chk, x, y)?
-            };
-            if !ok {
+            if !crate::rules::first_pass_mvar_arg(chk, p.bi, x, y)? {
                 return Ok(false);
             }
         } else {

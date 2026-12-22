@@ -38,6 +38,8 @@ crate::static_name! {
     N_SLEAN_KV = "_sleanKV";
     N_SMART_UNFOLDING = "smartUnfolding";
     N_REDUCIBLE_CLASS_FIELD = "backward.whnf.reducibleClassField";
+    N_BOOL = "Bool";
+    N_NAT = "Nat";
     N_ACC_REC = "Acc.rec";
     N_WF_REC = "WellFounded.rec";
     N_EXPONENT_THRESHOLD = "exponentiation.threshold";
@@ -545,6 +547,8 @@ struct MetaCtx<'a> {
     tracked_zeta_delta: RefCell<Vec<u32>>,
     /// Custom `canUnfold?` Lean closure (`withCanUnfoldPred` / `withCbvOpaqueGuard`), when set.
     custom_can_unfold: Option<CustomCanUnfold>,
+    /// Why an evaluation (`reduceNative?`'s `evalConstCheck`) gave no value, for Meta to throw.
+    eval_error: Option<EvalError>,
     /// A constant `unfoldDefinition?` met at a head that the environment does not have: Meta's
     /// `getUnfoldableConst?` throws `throwUnknownConstant` there, after the question.
     unknown_const: Option<NameId>,
@@ -560,6 +564,14 @@ struct MetaCtx<'a> {
     whnf_rec_budget: u32,
     /// Decoded instance-tree memo paired with the active [`Persist`] arena overlay.
     pub(super) synth_memo: Option<synth_shadow::SynthMemo>,
+}
+
+/// Why `evalConstCheck` gave no value.
+enum EvalError {
+    /// `hasCompileError`: `throwAbortCommand`, the error reported already.
+    NoCode,
+    /// `Environment.evalConstCheck`'s message.
+    Message(lean_obj::LString),
 }
 
 struct CustomCanUnfold {
@@ -602,6 +614,38 @@ fn of_arena_transparency(
 }
 
 impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
+    fn eval_native(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        c: NameId,
+        nat: bool,
+    ) -> slean_kernel::R<slean_kernel::NativeValue> {
+        use lean_types::init::prelude::{Except, ExceptView};
+        let ty = if nat { N_NAT.get() } else { N_BOOL.get() };
+        let c = chk.ctx.name_obj(&chk.st, c);
+        if crate::compiler_ir::compiler::ir::compiler_m::has_compile_error(
+            chk.ctx.env.clone(),
+            c.clone(),
+        ) {
+            chk.ctx.eval_error = Some(EvalError::NoCode);
+            return slean_meta_arena::decline("reduceNative?: no compiled code");
+        }
+        let opts = <lean_types::lean::data::options::Options as Value>::cast_ref(&chk.ctx.options);
+        let r = Except::<lean_obj::LString, Obj>::from_obj(
+            crate::env::environment::eval_const_check(chk.ctx.env.clone(), opts, ty.clone(), c),
+        );
+        match r.view() {
+            ExceptView::Ok { a0 } if nat => Ok(slean_kernel::NativeValue::Nat(
+                slean_kernel_lean::nbe_bridge::big_of_nat(lean_obj::Nat::cast_ref(a0)),
+            )),
+            ExceptView::Ok { a0 } => Ok(slean_kernel::NativeValue::Bool(a0.unbox() == Some(1))),
+            ExceptView::Error { a0 } => {
+                chk.ctx.eval_error = Some(EvalError::Message(a0.clone()));
+                slean_meta_arena::decline("reduceNative?: the evaluation failed")
+            }
+            ExceptView::_Phantom(n, ..) => match n {},
+        }
+    }
+
     fn mctx(&self) -> &slean_meta_arena::MCtx {
         &self.arena
     }
@@ -1421,12 +1465,7 @@ fn decode_hint_key(
         }
         KeyView::Lit { a0 } => match a0.view() {
             lean_types::lean::expr::LiteralView::NatVal { val } => {
-                let v = match val.to_u64() {
-                    Some(v) => slean_term::BigUint::from(v),
-                    None => slean_term::BigUint::parse_bytes(val.to_string().as_bytes(), 10)
-                        .unwrap_or_default(),
-                };
-                Key::Lit(LitKey::Nat(v))
+                Key::Lit(LitKey::Nat(slean_kernel_lean::nbe_bridge::big_of_nat(val)))
             }
             lean_types::lean::expr::LiteralView::StrVal { val } => {
                 Key::Lit(LitKey::Str(chk.st.intern_str(val.as_str())))
@@ -2459,13 +2498,17 @@ impl ReduceCtx for MetaCtx<'_> {
         Ok(())
     }
 
-    /// `whnfImp`'s `reduceNat?`, not the kernel's literal reduction (`withNatValue` leaves an
-    /// argument with free variables alone: `hasNotBit`'s `Nat.shiftRight 8 [x].ctorIdx`).
+    /// `whnfImp`'s `reduceNat?`, then its `reduceNative?`: not the kernel's literal reduction
+    /// (`withNatValue` leaves an argument with free variables alone: `hasNotBit`'s
+    /// `Nat.shiftRight 8 [x].ctorIdx`).
     fn reduce_nat(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
     ) -> slean_kernel::R<Option<Option<ExprId>>> {
-        slean_meta_arena::offset::reduce_nat(chk, e).map(Some)
+        if let Some(v) = slean_meta_arena::offset::reduce_nat(chk, e)? {
+            return Ok(Some(Some(v)));
+        }
+        slean_meta_arena::rules::reduce_native(chk, e).map(Some)
     }
 
     /// Meta's `proj` setting: `whnfCore` of the structure, or `whnfAtMostI` (`whnf` at
@@ -5050,6 +5093,7 @@ struct NativeEffects {
     exponent_warnings: Vec<Vec<u64>>,
     custom_unfold_err: Option<lean_types::lean::exception::Exception>,
     unknown_const: Option<Name>,
+    eval_error: Option<EvalError>,
 }
 
 fn flush_native_effects(
@@ -5065,6 +5109,14 @@ fn flush_native_effects(
     }
     if let Some(ex) = eff.custom_unfold_err {
         return Err(ex);
+    }
+    match eff.eval_error {
+        None => {}
+        Some(EvalError::NoCode) => return crate::core::rt::monad_env::throw_abort_command(),
+        Some(EvalError::Message(e)) => {
+            let msg = crate::data::vocab::message_format::string_to_message_data_port(e);
+            return crate::meta::imports::throw_error_meta(m, msg);
+        }
     }
     if let Some(c) = eff.unknown_const {
         return crate::core::rt::monad_env::throw_unknown_constant(m, c);
@@ -5147,6 +5199,7 @@ fn stash_native_effects(
         .map(|c| chk.ctx.name_obj(&chk.st, c));
     if defeq_stop.is_some()
         || custom_unfold_err.is_some()
+        || chk.ctx.eval_error.is_some()
         || unknown_const.is_some()
         || has_trace
         || has_diag
@@ -5228,6 +5281,7 @@ fn stash_native_effects(
                 defeq_stop,
                 exponent_warnings,
                 custom_unfold_err,
+                eval_error: chk.ctx.eval_error.take(),
                 unknown_const,
             });
         });
@@ -6086,6 +6140,7 @@ fn new_meta_ctx<'a>(m: &MetaM<'_>, dec: &'a mut Dec) -> MetaCtx<'a> {
                 core_ref: lean_obj::monad::LeanRef::alloc(m.inner().get_state()),
                 error: RefCell::new(None),
             }),
+        eval_error: None,
         defeq_stop: Cell::new(None),
         exponent_warnings: RefCell::new(Vec::new()),
         max_rec_depth: {

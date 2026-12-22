@@ -87,7 +87,7 @@ pub fn get_diag(opts: &Options) -> bool {
 /// `optionFlags` field, so `whnf` / `isDefEq` query this on every unfold/comparison (spec 036 FR4).
 pub fn option_flags_of_options(opts: &Options) -> u16 {
     if opts.as_obj().is_scalar() {
-        return 0x0fb;
+        return 0x1fb;
     }
     thread_local! {
         static MEMO: std::cell::RefCell<
@@ -132,7 +132,9 @@ pub fn option_flags_of_options(opts: &Options) -> u16 {
         | flag(get_b(&LAZY_PROJ_DELTA, true), 0x020)
         | flag(get_b(&LAZY_WHNF_CORE, true), 0x040)
         | flag(get_b(&SMART_UNFOLDING, true), 0x080)
-        | flag(get_b(&THROW_ON_STUCK, false), 0x100)
+        // v4.33.1 has no `backward.isDefEq.throwOnStuckAfterApp` (v4.35's): on, as v4.33.1 always
+        // throws once two applications fail to unify and are stuck on a metavariable.
+        | flag(true, 0x100)
         | flag(get_diag(opts), 0x200);
     MEMO.with(|m| {
         let mut kept = m.borrow_mut();
