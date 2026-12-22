@@ -162,6 +162,9 @@ pub(crate) fn extract_axiom_lines(output: &str) -> Vec<String> {
         .collect()
 }
 
+/// How Lean reports a command past its heartbeat limit.
+const OUT_OF_HEARTBEATS: &str = "maximum number of heartbeats";
+
 fn run_lean(
     lean: &Path,
     file: &Path,
@@ -295,11 +298,28 @@ fn verify_lean_case(
     let _ = std::fs::remove_dir_all(&case_tmp);
     let _ = std::fs::create_dir_all(&case_tmp);
 
-    let (stock_code, stock_out) = run_lean(&stock.lean, file, &case_tmp.join("xdg_stock"), &[])
-        .map_err(|e| CaseFailure {
-            name: name.clone(),
-            reason: e,
-        })?;
+    // Stock Lean running into its own heartbeat limit is no verdict on slean (spec 040 FR92): work that
+    // depends on addresses, such as a loop until one is used again, passes it on one run and not on the
+    // next (Dec 21: 1 run of 24). A test that always ends so gives the same answer each time.
+    let mut ran = Err(String::new());
+    for run in 0..4 {
+        ran = run_lean(
+            &stock.lean,
+            file,
+            &case_tmp.join(format!("xdg_stock_{run}")),
+            &[],
+        );
+        if !ran
+            .as_ref()
+            .is_ok_and(|(_, out)| out.contains(OUT_OF_HEARTBEATS))
+        {
+            break;
+        }
+    }
+    let (stock_code, stock_out) = ran.map_err(|e| CaseFailure {
+        name: name.clone(),
+        reason: e,
+    })?;
     let stock_axioms = extract_axiom_lines(&stock_out);
 
     let repeats = force_repeat.unwrap_or(dir.repeat);

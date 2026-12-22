@@ -12,11 +12,25 @@ use std::time::Instant;
 /// What `lake exe smoke` prints in a package `lake new` made (its `Main.lean`'s greeting).
 const GREETING: &str = "Hello, world!";
 
+/// A package whose program calls a function of its own other module and one of a module of Lean's library.
+const OVER_THE_LIBRARY: [(&str, &str); 3] = [
+    (
+        "lakefile.toml",
+        "name = \"says\"\ndefaultTargets = [\"says\"]\n\n[[lean_lib]]\nname = \"Takes\"\n\n[[lean_exe]]\nname = \"says\"\nroot = \"Says\"\n",
+    ),
+    ("Takes.lean", "def other : String := \"x\"\n"),
+    (
+        "Says.lean",
+        "import Takes\nimport Std.Http.Data.Status\n\ndef main : IO Unit := IO.println s!\"{Std.Http.Status.reasonPhrase .ok} {other}\"\n",
+    ),
+];
+
 pub const USAGE: &str = "  lake-smoke
       spec 004 FR53: builds the toolchain (`cargo xtask slean`, incremental), then runs `lake new
       smoke`, `lake build` and `lake exe smoke` with it in target/lake-smoke, with caches of its
-      own; fails when a step fails or the executable does not print its greeting. The lander runs
-      it on each union before it lands.
+      own; then builds and runs a second package, whose program uses a module of its own and one of
+      Lean's library. Fails when a step fails or a program does not print what it must. The lander
+      runs it on each union before it lands.
 ";
 
 pub fn cli(_args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -87,7 +101,15 @@ fn smoke(root: &Path) -> Result<(), String> {
         &lake(&pkg, &["env", "printenv", "LEAN_SYSROOT"])?,
         &root.join("target/slean-toolchain"),
     )?;
-    greeted(&lake(&pkg, &["exe", "smoke"])?)?;
+    greeted(&lake(&pkg, &["exe", "smoke"])?, GREETING)?;
+    // md-block's (Dec 21): a program over a module of its own package and a module of Lean's library.
+    let pkg = scratch.join("over-the-library");
+    std::fs::create_dir_all(&pkg).map_err(|e| format!("{}: {e}", pkg.display()))?;
+    for (file, text) in OVER_THE_LIBRARY {
+        std::fs::write(pkg.join(file), text).map_err(|e| format!("{file}: {e}"))?;
+    }
+    lake(&pkg, &["build"])?;
+    greeted(&lake(&pkg, &["exe", "says"])?, "OK x")?;
     eprintln!(
         "pre-push: lake-smoke passed in {:.1} s (spec 004 FR53)",
         started.elapsed().as_secs_f64()
@@ -136,13 +158,13 @@ fn of_the_toolchain(used: &str, toolchain: &Path) -> Result<(), String> {
     ))
 }
 
-/// The executable's output holds its greeting.
-fn greeted(out: &str) -> Result<(), String> {
-    if out.contains(GREETING) {
+/// The program's output holds `greeting`.
+fn greeted(out: &str, greeting: &str) -> Result<(), String> {
+    if out.contains(greeting) {
         Ok(())
     } else {
         Err(format!(
-            "lake-smoke: `lake exe smoke` printed {:?}, not {GREETING:?}",
+            "lake-smoke: the program printed {:?}, not {greeting:?}",
             tail(out)
         ))
     }
@@ -162,10 +184,14 @@ mod tests {
     /// (a crash's last words, nothing) fails, naming what it printed (positive controls).
     #[test]
     fn the_smoke_executable_must_greet() {
-        assert!(greeted("Hello, world!\n").is_ok());
-        let e = greeted("INTERNAL PANIC: pack Expr row 1 invalid reference").unwrap_err();
+        assert!(greeted("Hello, world!\n", GREETING).is_ok());
+        let e = greeted(
+            "INTERNAL PANIC: pack Expr row 1 invalid reference",
+            GREETING,
+        )
+        .unwrap_err();
         assert!(e.contains("invalid reference"), "{e}");
-        assert!(greeted("").is_err());
+        assert!(greeted("", GREETING).is_err());
     }
 
     /// spec 004 FR53: a package built with another toolchain's library is no check of this one.
