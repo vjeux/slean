@@ -2749,7 +2749,6 @@ fn has_local_fvar(
     false
 }
 
-
 /// Equation theorems as `simpMatchCore` and `sevalGround` make them simp theorems: `.decl eqn`, the
 /// constant as its proof.
 fn eqn_theorems(
