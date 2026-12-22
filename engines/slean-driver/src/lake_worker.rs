@@ -79,6 +79,7 @@ pub(crate) fn set_up() -> Result<usize, String> {
     slean_ir::abi::set_session_hooks(slean_ir::abi::SessionHooks {
         id: slean_rt::session::bound_session_id,
         hold: slean_rt::session::hold,
+        hold_init: slean_rt::session::hold_init,
     });
     // spec 011 FR32: the requests' imports share the regions of the files they read
     slean_olean_abi::reader::share_regions();
@@ -471,6 +472,7 @@ pub fn prepare_in_process_sessions() {
     slean_ir::abi::set_session_hooks(slean_ir::abi::SessionHooks {
         id: slean_rt::session::bound_session_id,
         hold: slean_rt::session::hold,
+        hold_init: slean_rt::session::hold_init,
     });
     slean_olean_abi::reader::share_regions();
     // spec 044 FR3: register session-switch hooks before Lake's CLI session starts so both

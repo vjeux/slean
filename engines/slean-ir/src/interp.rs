@@ -3123,11 +3123,11 @@ pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
                 let native = native.filter(|n| !session_scoped_native(n.addr as usize));
                 match abi::session_hooks() {
                     // spec 044 OQ2: a session's value, shared by its threads and released when
-                    // the session ends (the map forgets it then, [`forget_session`])
+                    // the session ends (the map forgets it then, [`forget_session`]), once the tasks
+                    // it holds ended, as in `lean_mark_persistent` (spec 044 FR5)
                     Some(hooks) if session != 0 && native.is_none() => {
                         abi::lean_inc(o);
-                        abi::lean_mark_mt(o);
-                        (hooks.hold)(o as usize);
+                        (hooks.hold_init)(o as usize);
                     }
                     _ => abi::lean_mark_persistent(o),
                 }
@@ -3661,7 +3661,11 @@ mod session_stub_tests {
         let _turn = alone();
         abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
             .expect("the toolchain's runtime");
-        abi::set_session_hooks(abi::SessionHooks { id: session, hold });
+        abi::set_session_hooks(abi::SessionHooks {
+            id: session,
+            hold,
+            hold_init: hold,
+        });
         // SAFETY: two fresh objects standing for an environment and its options, and stub closures
         // of an interpreter over them, applied to an owned argument.
         unsafe {
@@ -3717,7 +3721,11 @@ mod session_stub_tests {
         let _turn = alone();
         abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
             .expect("the toolchain's runtime");
-        abi::set_session_hooks(abi::SessionHooks { id: session, hold });
+        abi::set_session_hooks(abi::SessionHooks {
+            id: session,
+            hold,
+            hold_init: hold,
+        });
         // SAFETY: fresh objects standing for two environments and their options, and a stub
         // closure of an interpreter over the first, applied to an owned argument.
         unsafe {
@@ -3767,7 +3775,11 @@ mod session_stub_tests {
         let _turn = alone();
         abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
             .expect("the toolchain's runtime");
-        abi::set_session_hooks(abi::SessionHooks { id: session, hold });
+        abi::set_session_hooks(abi::SessionHooks {
+            id: session,
+            hold,
+            hold_init: hold,
+        });
         // SAFETY: fresh objects standing for an environment and its options, and a stub closure
         // of an interpreter over them, applied to an owned argument.
         unsafe {

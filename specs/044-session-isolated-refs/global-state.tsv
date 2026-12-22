@@ -2808,3 +2808,5 @@ slean-driver	crate	SLEAN_BINARY	atomic	immutable	set once at the very start of s
 slean-lean	parser::safe::lams	COLLECTED	thread-local	thread	a set of this thread, made and dropped around one collection of a parser's tokens or kinds (spec 023 FR90)
 slean-leanobj	port	ENVIRONMENT_HOOK	once	immutable	registered once at start-up, before any session, by a program that deferred the rest of Lean (spec 035 FR33): the same whatever ran before
 slean-rt-core	startup	LEAN_DEFERRED	atomic	immutable	set once by a program's library setup, before `lean_initialize` and any session (spec 035 FR33): the same whatever ran before
+slean-rt-core	session	ACTS	thread-local	thread	how many tasks this thread made for a session, and how often its Lean code reached outside Lean (spec 044 FR17): counts, compared around a call
+slean-lean	env::session_base	ACTED	thread-local	thread	whether a function of an extension acted in the import this thread makes (spec 044 FR17): a flag, cleared as each import begins

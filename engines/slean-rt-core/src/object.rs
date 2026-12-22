@@ -862,6 +862,52 @@ unsafe extern "C-unwind" fn mark_mt_fn(o: lean_obj_arg) -> lean_obj_res {
     lean_box(0)
 }
 
+/// An external object's child ([`wait_for_tasks_in`]).
+unsafe extern "C-unwind" fn wait_for_tasks_fn(o: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: an external object's child, owned here (its class's `foreach` contract).
+    unsafe {
+        wait_for_tasks_in(o);
+        lean_dec(o);
+    }
+    lean_box(0)
+}
+
+/// spec 044 FR5: waits for the tasks in `o`'s graph, as [`lean_mark_persistent`] does on its way through it
+/// (it takes a task's value), and leaves every object as it is. The closure of a thunk other threads may be
+/// evaluating isn't looked into: they may free it meanwhile.
+///
+/// # Safety
+/// `o` is a scalar or a live object the caller holds a reference to.
+pub unsafe fn wait_for_tasks_in(o: *mut lean_object) {
+    let mut seen = std::collections::HashSet::new();
+    // what cells held as they were read: a reference of our own, since another thread may write the cell
+    let mut read: Vec<Owned> = Vec::new();
+    let mut todo = Todo::new(o);
+    while let Some(o) = todo.pop() {
+        // SAFETY: O1: every object reached is live: `o` holds it, through objects and tasks no thread
+        // changes, or `read` does; a thunk keeps its value as long as it lives.
+        unsafe {
+            if lean_is_scalar(o) || !lean_has_rc(o) || !seen.insert(o as usize) {
+                continue;
+            }
+            match lean_ptr_tag(o) {
+                LeanRef => {
+                    let v = <Borrowed<'_> as crate::frame::FromC>::from_c(o).st_ref_get();
+                    todo.push(v.obj());
+                    read.push(v);
+                }
+                LeanThunk if !lean_is_exclusive(o) => {
+                    let v = (*lean_to_thunk(o)).m_value.load(Ordering::Acquire);
+                    if !v.is_null() {
+                        todo.push(v);
+                    }
+                }
+                _ => push_children(o, &mut todo, |_| true, wait_for_tasks_fn),
+            }
+        }
+    }
+}
+
 /// spec 010 FR17: freezes the immutable part of a thread-shared object graph. Every object reached
 /// from `o` whose count is a live multi-threaded one, through constructor fields, closure
 /// arguments and array elements, takes the sticky count (`LEAN_RC_STICKY`): it is never freed,

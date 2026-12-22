@@ -59,6 +59,42 @@ const PROMISES: &[(&str, &str)] = &[
     ),
 ];
 
+/// Initializers of modules that others import. What they print is the importing module's, and what the
+/// functions of the extensions they register print, and the tasks that their values or the extensions'
+/// states hold, for which stock Lean's import waits. `%` prints late.
+const INITIALIZERS: &[(&str, &str)] = &[
+    (
+        "Held",
+        "initialize held : Task (Except IO.Error Unit) ← IO.asTask %",
+    ),
+    (
+        "InThread",
+        "initialize inThread : Task (Except IO.Error Unit) ← IO.asTask (prio := .dedicated) %",
+    ),
+    (
+        "InRef",
+        "initialize inRef : IO.Ref (Task (Except IO.Error Unit)) ← do IO.mkRef (← IO.asTask %)",
+    ),
+    (
+        "InClosure",
+        "initialize inClosure : Unit → Bool ← do\n  let t ← IO.asTask %\n  return fun _ => match t.get with | .ok _ => true | _ => false",
+    ),
+    (
+        "Mapped",
+        "initialize mapped : Task Bool ← do\n  let t ← IO.asTask %\n  return t.map fun | .ok _ => true | _ => false",
+    ),
+    ("NotHeld", "initialize\n  let _ ← IO.asTask %"),
+    ("NoTask", "initialize do %"),
+    (
+        "Extension",
+        "import Lean\nopen Lean\ninitialize ext : PersistentEnvExtension Nat Nat (Task Bool) ← registerPersistentEnvExtension {\n  mkInitial := do\n    %\n    return Task.pure true\n  addImportedFn := fun _ => do\n    %\n    let t ← IO.asTask %\n    return t.map fun | .ok _ => true | _ => false\n  addEntryFn := fun s _ => s\n  exportEntriesFn := fun _ => #[] }",
+    ),
+    (
+        "PureState",
+        "import Lean\nopen Lean\ninitialize ext : PersistentEnvExtension Nat Nat Nat ← registerPersistentEnvExtension {\n  mkInitial := pure 0\n  addImportedFn := fun _ => do\n    %\n    return 1\n  addEntryFn := fun s _ => s\n  exportEntriesFn := fun _ => #[] }",
+    ),
+];
+
 /// What the last module of the build writes, once late tasks had their time: the files the tasks wrote.
 const LAST: &str = "#eval IO.sleep 4000\n#eval show IO Unit from do\n  let files := (← System.FilePath.readDir \"@\").map (·.fileName)\n  let mut text := \"\"\n  for f in files.qsort (· < ·) do\n    text := text ++ s!\"{f}: {← IO.FS.readFile (\"@/\" ++ f)}\\n\"\n  IO.FS.writeFile \"@.txt\" text\n";
 
@@ -97,6 +133,21 @@ fn run(
     };
     let text = std::fs::read(&log).map_err(at)?;
     Ok((code, String::from_utf8_lossy(&text).into_owned()))
+}
+
+/// The lines [`INITIALIZERS`] printed in a build's output, each with the module it is reported for.
+fn printed_by_initializers(out: &str) -> Vec<String> {
+    let mut module = "";
+    let mut lines = Vec::new();
+    for line in out.lines() {
+        if let Some((_, built)) = line.split_once("Built ") {
+            module = built.split(' ').next().unwrap_or(built);
+        } else if line.starts_with("INIT ") {
+            lines.push(format!("{module}: {line}"));
+        }
+    }
+    lines.sort();
+    lines
 }
 
 /// What differs from stock Lean's after a build of modules that leave tasks, with one thread and with the
@@ -142,6 +193,27 @@ pub(super) fn wrong(
                 super::write(&ws.join(format!("L/{name}.lean")), &body)?;
                 names.push(name.to_string());
             }
+            // (built only: a `lean` run on a file finds no module's `.olean` here)
+            for (name, body) in INITIALIZERS.iter().filter(|_| build) {
+                let print = format!("(do IO.sleep 700; IO.eprintln \"INIT {name}\")");
+                super::write(
+                    &ws.join(format!("L/{name}.lean")),
+                    &format!("{}\n", body.replace('%', &print)),
+                )?;
+                // (with all of Lean, an import large enough to be shared: the second module's is, and the
+                // third one takes it)
+                let shared = ["First", "Second", "Third"].map(|n| (n, "import Lean\n"));
+                let users = [("Imports", "")].into_iter().chain(shared);
+                for (user, lean) in users.take(match *name {
+                    "Held" | "NoTask" | "Extension" | "PureState" => 4,
+                    _ => 1,
+                }) {
+                    super::write(
+                        &ws.join(format!("L/{user}{name}.lean")),
+                        &format!("{lean}import L.{name}\n"),
+                    )?;
+                }
+            }
             let imports: String = names.iter().map(|n| format!("import L.{n}\n")).collect();
             let env: Vec<(&str, &str)> = match side {
                 "stock" => env.iter().copied().filter(|v| v.0 != sysroot.0).collect(),
@@ -177,8 +249,10 @@ pub(super) fn wrong(
             let files = std::fs::read_to_string(ws.join("late.txt")).unwrap_or_default();
             saw.push((
                 format!(
-                    "exit {codes:?}, files {files:?}, printed after the end: {}{}",
+                    "exit {codes:?}, files {files:?}, printed after the end: {}, by initializers: \
+                     {:?}{}",
                     printed.contains("PRINTED LATE"),
+                    printed_by_initializers(&printed),
                     if codes.iter().all(|c| *c == Some(0)) {
                         String::new()
                     } else {

@@ -153,6 +153,75 @@ fn end(s: Arc<Session>) {
     );
 }
 
+/// A new task that adds one to `ran` after 200 ms.
+fn late(count: &(impl Fn() + Send + Sync + Clone + 'static)) -> *mut lean_object {
+    let count = count.clone();
+    let body = move || {
+        std::thread::sleep(Duration::from_millis(200));
+        count();
+    };
+    // SAFETY: the owned function moves into the task, on a thread of its own.
+    unsafe { lean_task_spawn_core(closure(lean_box(0), body), 9, false) }
+}
+
+/// spec 044 FR5: a session waits for the tasks that the value of an `[init]` declaration holds, wherever they are
+/// in it, as stock Lean's `mark_persistent` does: `lake build` lost what such a task printed. A value a
+/// session only holds isn't waited for (the positive control).
+#[test]
+fn a_session_waits_for_the_tasks_of_an_init_value() {
+    let _turn = turn();
+    let (ran, count) = counter();
+    // SAFETY: fresh objects, each reference moved into the next one.
+    let value = || unsafe {
+        let mapped = lean_task_map_core(closure(lean_box(0), || ()), late(&count), 0, false, false);
+        let array = lean_alloc_array(1, 1);
+        lean_array_set_core(array, 0, late(&count));
+        let holds = lean_alloc_closure(call as *mut c_void, 3, 1);
+        lean_closure_set(holds, 0, late(&count));
+        let shared = lean_st_mk_ref(late(&count));
+        lean_mark_mt(shared);
+        let thunk = lean_mk_thunk(closure(lean_box(0), || ()));
+        let on = closure(lean_box(0), || ());
+        // (a thunk of a function that holds a task)
+        lean_closure_set(on, 1, late(&count));
+        lean_dec(thunk);
+        let fields = [
+            late(&count),
+            mapped,
+            array,
+            holds,
+            lean_st_mk_ref(late(&count)),
+            shared,
+            lean_mk_thunk(on),
+        ];
+        let o = lean_alloc_ctor(0, fields.len() as u32, 0);
+        for (i, f) in fields.into_iter().enumerate() {
+            lean_ctor_set(o, i as u32, f);
+        }
+        o as usize
+    };
+    let s = Session::new();
+    s.run(|| {
+        // SAFETY: owned values.
+        unsafe { session::hold(value()) };
+        assert_eq!(
+            ran.load(Ordering::SeqCst),
+            0,
+            "a held value isn't waited for"
+        );
+        until("the held value's tasks", || ran.load(Ordering::SeqCst) == 7);
+        // SAFETY: as above.
+        unsafe { session::hold_init(value()) };
+        assert_eq!(
+            ran.load(Ordering::SeqCst),
+            14,
+            "a task of the value still runs"
+        );
+    })
+    .unwrap();
+    end(s);
+}
+
 /// spec 044 FR39: Lean forgets a file's snapshots at its end, with the promises they hold: the session
 /// holds them until it ends, and tasks waiting for them (`IO.CancelToken`'s, in stock Lean's
 /// `runFrontend`) kept it from ending: each module that left one took 600 s more. They never run, and the

@@ -215,6 +215,19 @@ pub struct Session {
 thread_local! {
     /// The session bound to this thread.
     static CURRENT: RefCell<Option<Arc<Session>>> = const { RefCell::new(None) };
+    /// What [`acts`] counts.
+    static ACTS: core::cell::Cell<(u64, u64)> = const { core::cell::Cell::new((0, 0)) };
+}
+
+/// What this thread did so far that a kept result of it wouldn't do again: how many tasks it made for a
+/// session, and how often its Lean code reached outside Lean ([`crate::observe`]).
+pub fn acts() -> (u64, u64) {
+    ACTS.with(|a| a.get())
+}
+
+/// This thread's Lean code reached outside Lean ([`acts`]).
+pub(crate) fn reached_outside() {
+    ACTS.with(|a| a.set((a.get().0, a.get().1 + 1)));
 }
 
 impl Session {
@@ -643,6 +656,25 @@ pub unsafe fn hold(o: usize) {
     take(o)
 }
 
+/// spec 044 FR5: [`hold`] for the value of an `[init]` declaration, which the session's threads share from
+/// here on. It first waits for the tasks the value holds, as stock Lean does where it makes such a value the
+/// process's (`mark_persistent`): so a file waits, as it imports, for a task an import's initializer
+/// started, and what that prints is the file's.
+///
+/// # Safety
+/// `o` is an owned reference to a live object, or a scalar.
+pub unsafe fn hold_init(o: usize) {
+    let v = o as *mut lean_object;
+    if !lean_is_scalar(v) {
+        // SAFETY: the caller's reference, kept over both calls.
+        unsafe {
+            crate::object::wait_for_tasks_in(v);
+            crate::object::lean_mark_mt(v);
+        }
+    }
+    take(o)
+}
+
 /// [`hold`] for the runtime's own callers, whose `o` is an owned reference by their ABI
 /// (`Runtime.forget`'s argument, [`crate::object::lean_runtime_forget`]).
 pub(crate) fn take(o: usize) {
@@ -789,6 +821,7 @@ pub(crate) fn task_created(task: usize) {
 #[cold]
 fn task_created_slow(task: usize) {
     if let Some(s) = current() {
+        ACTS.with(|a| a.set((a.get().0 + 1, a.get().1)));
         // (what a task freed without notice at the same address left goes with it)
         let old = lock(shard(task))
             .get_or_insert_with(HashMap::new)

@@ -266,6 +266,7 @@ pub fn set_effect_hook(hook: fn(Effect<'_>)) {
 }
 
 fn effect(e: Effect<'_>) {
+    crate::session::reached_outside();
     if let Some(hook) = EFFECT_HOOK.get() {
         hook(e);
     }

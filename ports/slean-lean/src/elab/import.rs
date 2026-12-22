@@ -54,6 +54,8 @@ pub(crate) fn import_modules_kept(
     // spec 044 FR22: what earlier imports saw of the files is checked again
     crate::env::fs_view::begin_import();
     let session_opts = lean_obj::session::current().map(|_| opts.clone());
+    crate::env::session_base::begin_import();
+    let tasks_before = lean_obj::session::acts().0;
     let env = import_modules_kept_core(imports, opts, trust_level, plugins, leak_env, level, arts)?;
     // spec 044 FR5: a session runs its import's initializers itself, once each (its own record of
     // the modules whose initializers ran, `interpretedModInits`, is a global cell)
@@ -61,6 +63,11 @@ pub(crate) fn import_modules_kept(
         && crate::data::util::importing_flag::is_initializer_execution_enabled()
     {
         crate::compiler_ir::compiler::init_attr::run_init_attrs(env.clone(), opts)?;
+    }
+    // spec 044 FR5: stock Lean makes the environment persistent here, which waits for the tasks its extensions'
+    // states hold (a session keeps it for itself: it only waits). No task was made: none to wait for
+    if leak_env && lean_obj::session::acts().0 != tasks_before {
+        env.as_obj().wait_for_tasks();
     }
     Ok(env)
 }
