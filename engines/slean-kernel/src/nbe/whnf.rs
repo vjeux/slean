@@ -293,15 +293,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             if let Some(r) = self.reduce_nat(t1)? {
                 break r;
             }
-            if let Some(next) = self.cases_unfold(t1)? {
-                let m = self.memo(next).whnf;
-                if !m.is_none() {
-                    break m;
-                }
-                t = next;
-                chain.push(next);
-                continue;
-            }
             match self.unfold(t1)? {
                 Some(next) => {
                     let m = self.memo(next).whnf;
@@ -442,37 +433,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     // -------------------------------------------------------------------------------------
     // Recursors and quotients
     // -------------------------------------------------------------------------------------
-
-    /// spec 014 FR45: `v`, a wide application of a definition of the shape of a `casesOn`
-    /// ([`super::CasesShape`]) whose major premise reduces to a constructor whose rule selects its
-    /// minor premise ([`Vk::cases_minor`]), reduced to that minor premise applied to the
-    /// constructor's fields and the arguments past the definition's lambdas: the value unfolding
-    /// the definition and the rule's iota reduction make, without binding the arguments to the
-    /// definition's lambdas or making the recursor's application. `None`: `v` unfolds as before.
-    #[allow(clippy::indexing_slicing)] // `nargs >= arity`, and the major premise's arguments number its constructor's parameters and fields (`cases_minor`), checked above
-    fn cases_unfold(&mut self, v: V) -> R<Option<V>> {
-        let Some((c, _, nargs)) = self.const_head(v) else {
-            return Ok(None);
-        };
-        if nargs <= RECURSOR_SCAN {
-            return Ok(None);
-        }
-        let Some((arity, rec, major_at)) = self.cases_shape(c)? else {
-            return Ok(None);
-        };
-        if nargs < arity {
-            return Ok(None);
-        }
-        let major = self.whnf(self.arg(v, major_at))?;
-        let Some((minor_at, params)) = self.cases_minor(c, rec, major) else {
-            return Ok(None);
-        };
-        let mut rest: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
-        rest.extend_from_slice(&self.spine_of(major)[params as usize..]);
-        rest.extend_from_slice(&self.spine_of(v)[arity as usize..]);
-        let minor = self.arg(v, minor_at);
-        Ok(Some(self.apply(minor, &rest)?))
-    }
 
     fn reduce_recursor(&mut self, v: V) -> R<Option<V>> {
         let Some((c, ls, nargs)) = self.const_head(v) else {

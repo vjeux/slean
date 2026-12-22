@@ -2143,14 +2143,12 @@ mod tests {
         assert_eq!(e.msg, "parameters of all inductive datatypes must match");
     }
 
-    /// spec 014 FR45: a wide application of a definition of the shape of a `casesOn` (here an
-    /// enumeration's of 20 constructors, as Lean makes it) on a constructor is its constructor's
-    /// minor premise, applied to the arguments past the definition's lambdas, without the
-    /// application's spine or the recursor's being made; on a major premise that reduces to a
-    /// constructor (a definition), without the recursor's; on one that does not (an axiom), the
-    /// application unfolds as before.
+    /// spec 014 FR83: the `casesOn` of an enumeration of 20 constructors, as Lean makes it, on a
+    /// constructor is its constructor's minor premise, applied to the arguments past the
+    /// definition's lambdas; so on a major premise that reduces to a constructor (a definition); on
+    /// one that does not (an axiom), the application stays.
     #[test]
-    fn a_wide_cases_on_a_constructor_is_its_minor_premise_alone() {
+    fn a_wide_cases_on_reduces_to_its_constructor_s_minor_premise() {
         const N: usize = 20;
         let store = slean_term::Store::new();
         let (decls, c, ctors, queries) = {
@@ -2363,24 +2361,12 @@ mod tests {
                 ExprView::Const(k, _) => assert_eq!(k, ctors[N - 1 - j], "case {j}"),
                 v => panic!("case {j}: {v:?}"),
             }
-            let kinds = w.vk.value_kinds(64);
-            // spec 014 DEC-21: a value keeps the application (whnf's `cases_unfold` jumps), no
-            // recursor's spine is made.
-            assert!(
-                !kinds.contains("E.rec"),
-                "case {j}: no spine of the recursor: {kinds}"
-            );
         }
         // On `d`, which reduces to `c5`: case 5's minor premise, without the recursor's spine.
         let t = whnf(&mut w, queries[N]);
         assert!(
             matches!(w.terms().expr_view(t), ExprView::Const(k, _) if k == ctors[N - 1 - 5]),
             "case 5 through `d`"
-        );
-        let kinds = w.vk.value_kinds(64);
-        assert!(
-            !kinds.contains("E.rec"),
-            "no spine of the recursor: {kinds}"
         );
         // On an axiom, the application unfolds to the recursor's, which is stuck.
         let t = whnf(&mut w, queries[N + 1]);
