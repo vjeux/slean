@@ -21,14 +21,17 @@ instance shapeOfAll [AllShapes.{w}] (J : Type w) : HasShape J := ⟨⟩
 
 instance shapeOfAll' [AllShapes.{w}] (J : Type w) : HasShape J := ⟨⟩
 
-/-- The names resolving `type` takes from the generator, and whether it found an instance. -/
-def names (type : Expr) : MetaM (Nat × Bool) := do
-  let before ← mkFreshId
-  let r ← synthInstance? type
-  let after ← mkFreshId
-  match before, after with
-  | .num _ a, .num _ b => return (b - a - 1, r.isSome)
-  | _, _ => throwError "unexpected names {before} {after}"
+/-- What the search for `type` found, the unfoldings it counted and its steps. How many names it took
+from the generator may differ (spec 001 DEC-9). -/
+def search (type : Expr) : MetaM Unit := do
+  let opts := diagnostics.set (← getOptions) true
+  let opts := opts.setBool `trace.Meta.synthInstance true |>.setBool `trace.Meta.synthInstance.unusedArgs true
+  let before := (← get).diag.unfoldCounter
+  let r ← withOptions (fun _ => opts) <| synthInstance? type
+  let counted := (← get).diag.unfoldCounter.foldl (init := #[]) fun out n c =>
+    let c := c - (before.find? n |>.getD 0)
+    if c == 0 then out else out.push s!"{n} {c}"
+  logInfo m!"found {r}, unfolded {counted.qsort (· < ·)}"
 
 #eval show MetaM Unit from do
-  IO.println s!"HasShape PEmpty: {← names (mkApp (mkConst ``HasShape [0]) (mkConst ``PEmpty [1]))}"
+  search (mkApp (mkConst ``HasShape [0]) (mkConst ``PEmpty [1]))
