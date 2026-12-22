@@ -1,4 +1,4 @@
-//! The closed constants of Lean v4.36.0's `src/Lean/Elab/ConfigEval/MetaInstances.lean` (Copyright
+//! The closed constants of Lean v4.37.0's `src/Lean/Elab/ConfigEval/MetaInstances.lean` (Copyright
 //! Lean FRO, LLC, Apache 2.0): the `EvalTerm` and `EvalExpr` instances of Lean's own configuration
 //! types. An `EvalTerm` holds its `evalTerm` and the type's expression, an `EvalExpr` its `evalExpr`
 //! and its `expectedType?` (spec 002 FR17).
