@@ -390,9 +390,9 @@ enum Fresh {
 }
 
 /// spec 014 FR81: under `SLEAN_DEBUG=recheck`, the declaration `d`, decided `how` by the caches,
-/// the stores and the speculation, is checked again on a store, buffers and session of its own,
-/// closed values off ([`fresh_check`]): the two verdicts differing, the process panics, naming
-/// the declaration and both verdicts. A check that decided nothing is not checked again, and a
+/// the stores and the speculation, is checked again on a store, buffers and session of its own
+/// ([`fresh_check`]): the two verdicts differing, the process panics, naming the declaration and
+/// both verdicts. A check that decided nothing is not checked again, and a
 /// fresh check that decides nothing (a limit it reaches uncached) is logged.
 fn recheck_decl(env: &Environment, d: &LDecl, how: Decided) {
     if how == Decided::Undecided {
@@ -434,7 +434,7 @@ fn recheck_agrees(how: Decided, fresh: &Fresh) -> Result<(), String> {
     }
 }
 
-/// `d` checked in `env` on a store, buffers and session of its own, closed values off, with no
+/// `d` checked in `env` on a store, buffers and session of its own, with no
 /// speculation ([`cache_access::FreshCache`]); a rejection checked again with every theorem's
 /// value, as [`check_with_policy`] does. This thread's heartbeats, depth limit and the check's
 /// thread-local answers are left as they were.
@@ -1737,7 +1737,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         Ok(Some(c))
     }
 
-    /// spec 014 FR23: 0 for an imported constant (fixed for the process); for one of this file's
+    /// spec 014 FR63: 0 for an imported constant (fixed for the process); for one of this file's
     /// constants held in the store, the serial its object got when it was held: a constant Lean
     /// declares again (another branch, an edit) is another object, decoded afresh, with no serial
     /// until it is held under a new one.
@@ -1752,37 +1752,6 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             .get(&name)
             .filter(|(_, is_imported)| *is_imported)
             .map(|_| 0)
-    }
-
-    /// spec 014 FR77: this file's constants the check loaded, each with the serial of the object
-    /// the store held for it; `None` when one was decoded afresh (no serial: another branch's or
-    /// an edit's, or one held nowhere yet).
-    fn loaded_locals(&self) -> Option<Vec<(NameId, u64)>> {
-        let vouched = self.vouched.borrow();
-        self.locals_loaded
-            .borrow()
-            .iter()
-            .map(|(n, _)| vouched.get(n).map(|&s| (*n, s)))
-            .collect()
-    }
-
-    /// spec 014 FR77: whether the environment's constant `name` is the object the store holds
-    /// under `serial`: the one this check loaded, or else the one Lean's environment has now,
-    /// looked up without decoding it.
-    fn holds(&self, name: NameId, serial: u64, local: &slean_term::Local<'_>) -> bool {
-        if name == NameId::ANONYMOUS || self.skip.contains(&name) {
-            return false;
-        }
-        if let Some(&s) = self.vouched.borrow().get(&name) {
-            return s == serial;
-        }
-        let (Some((o, _)), Some(&s)) = (self.held.get(&name), self.serials.get(&name)) else {
-            return false;
-        };
-        s == serial
-            && self
-                .find(&lean_name(name, local, self.names))
-                .is_some_and(|ci| o.get().ptr_eq(ci.obj()))
     }
 
     /// The value of the definition, theorem or opaque constant `name` the kernel unfolds, which
@@ -1868,10 +1837,10 @@ const BUILTINS: &[&[&str]] = &[
 ];
 
 /// Compile-time cache-access boundary between verified kernel checks and speculative checks
-/// (spec 014 FR23, FR41). `SharedBuffers` keeps `Option<Buffers>` private to this submodule so
-/// speculative checks can only check out a read-only handle (`SpeculativeCache`) that disables
-/// `ClosedValues` recording and drops unverified local-declaration updates (`locals_next`,
-/// `values_next`), making speculative cache poisoning a compile-time error.
+/// (spec 014 FR41): a speculative check ([`SpeculativeCache`](cache_access::SpeculativeCache)) drops
+/// unverified local-declaration updates (`locals_next`, `values_next`), making speculative cache
+/// poisoning a compile-time error. The buffers either hands the next check hold memory and what
+/// depends on the terms alone, never a comparison or a reduction (spec 014 FR85).
 mod cache_access {
     use super::Known;
     use lean_obj::Obj;
@@ -1880,17 +1849,22 @@ mod cache_access {
     #[derive(Default)]
     pub(super) struct SharedBuffers(Option<Buffers>);
 
-    pub(super) struct CheckedBuffers(Buffers);
+    impl SharedBuffers {
+        fn take(&mut self) -> Buffers {
+            self.0.take().unwrap_or_else(Buffers::small)
+        }
 
-    pub(super) struct ReadOnlyBuffers {
-        inner: Buffers,
-        closed_len_at_checkout: usize,
+        fn put(&mut self, buffers: Option<Buffers>) {
+            self.0 = buffers.map(|mut b| {
+                b.trim();
+                b
+            });
+        }
     }
 
     pub(super) trait CachePolicy {
-        type Handle;
-        fn checkout(known: &mut Known) -> (Buffers, Self::Handle);
-        fn checkin(known: &mut Known, buffers: Option<Buffers>, handle: Self::Handle);
+        fn checkout(known: &mut Known) -> Buffers;
+        fn checkin(known: &mut Known, buffers: Option<Buffers>);
         fn record_loaded(
             known: &mut Known,
             imported: Vec<Obj>,
@@ -1902,64 +1876,25 @@ mod cache_access {
     /// Policy for real, verified kernel checks (`addDecl`, `nbe_inductive`, `nbe_query`).
     pub(super) struct VerifiedCache;
 
-    /// Policy for speculative checks on unchecked environments (`speculate_check`): read-only
-    /// access to `ClosedValues` and zero write-back of speculative local constants.
+    /// Policy for speculative checks on unchecked environments (`speculate_check`): zero write-back
+    /// of speculative local constants.
     pub(super) struct SpeculativeCache;
 
-    /// Policy for `SLEAN_DEBUG=recheck`'s checks (spec 014 FR81): buffers of their own, with
-    /// closed values off, on a store of their own: nothing an earlier check left is read, and
-    /// nothing is given back.
+    /// Policy for `SLEAN_DEBUG=recheck`'s checks (spec 014 FR81): buffers of their own, on a store of
+    /// their own: nothing an earlier check left is read, and nothing is given back.
     pub(super) struct FreshCache;
 
-    impl SharedBuffers {
-        pub(super) fn take_checked(&mut self) -> CheckedBuffers {
+    impl CachePolicy for VerifiedCache {
+        fn checkout(known: &mut Known) -> Buffers {
             debug_assert!(
                 !crate::spec::recording(),
                 "VerifiedCache checkout must never run during speculation"
             );
-            let mut b = self.0.take().unwrap_or_else(Buffers::small);
-            b.set_keep_closed_values(true);
-            CheckedBuffers(b)
+            known.buffers.take()
         }
 
-        pub(super) fn put_checked(&mut self, b: Option<CheckedBuffers>) {
-            self.0 = b.map(|mut c| {
-                c.0.trim();
-                c.0
-            });
-        }
-
-        pub(super) fn take_readonly(&mut self) -> ReadOnlyBuffers {
-            let mut b = self.0.take().unwrap_or_else(Buffers::small);
-            b.set_keep_closed_values(false);
-            let closed_len_at_checkout = b.closed_values().0;
-            ReadOnlyBuffers {
-                inner: b,
-                closed_len_at_checkout,
-            }
-        }
-
-        pub(super) fn put_readonly(&mut self, b: Option<ReadOnlyBuffers>) {
-            self.0 = b.map(|mut r| {
-                debug_assert!(
-                    r.inner.closed_values().0 <= r.closed_len_at_checkout,
-                    "speculative check must never grow ClosedValues"
-                );
-                r.inner.trim();
-                r.inner
-            });
-        }
-    }
-
-    impl CachePolicy for VerifiedCache {
-        type Handle = ();
-
-        fn checkout(known: &mut Known) -> (Buffers, ()) {
-            (known.buffers.take_checked().0, ())
-        }
-
-        fn checkin(known: &mut Known, buffers: Option<Buffers>, (): ()) {
-            known.buffers.put_checked(buffers.map(CheckedBuffers));
+        fn checkin(known: &mut Known, buffers: Option<Buffers>) {
+            known.buffers.put(buffers);
         }
 
         fn record_loaded(
@@ -1973,15 +1908,11 @@ mod cache_access {
     }
 
     impl CachePolicy for FreshCache {
-        type Handle = ();
-
-        fn checkout(_known: &mut Known) -> (Buffers, ()) {
-            let mut b = Buffers::small();
-            b.set_keep_closed_values(false);
-            (b, ())
+        fn checkout(_known: &mut Known) -> Buffers {
+            Buffers::small()
         }
 
-        fn checkin(_known: &mut Known, _buffers: Option<Buffers>, (): ()) {}
+        fn checkin(_known: &mut Known, _buffers: Option<Buffers>) {}
 
         fn record_loaded(
             known: &mut Known,
@@ -1995,20 +1926,12 @@ mod cache_access {
     }
 
     impl CachePolicy for SpeculativeCache {
-        type Handle = usize;
-
-        fn checkout(known: &mut Known) -> (Buffers, usize) {
-            let ro = known.buffers.take_readonly();
-            (ro.inner, ro.closed_len_at_checkout)
+        fn checkout(known: &mut Known) -> Buffers {
+            known.buffers.take()
         }
 
-        fn checkin(known: &mut Known, buffers: Option<Buffers>, closed_len_at_checkout: usize) {
-            known
-                .buffers
-                .put_readonly(buffers.map(|inner| ReadOnlyBuffers {
-                    inner,
-                    closed_len_at_checkout,
-                }));
+        fn checkin(known: &mut Known, buffers: Option<Buffers>) {
+            known.buffers.put(buffers);
         }
 
         fn record_loaded(
@@ -2057,8 +1980,9 @@ struct Known {
     /// This file's constants decoded into the store, by name, with the object each was decoded
     /// from: a check loads one from here when its environment holds the same object.
     locals_held: FxHashMap<NameId, (SharedObj, ConstantInfo)>,
-    /// A serial for each of them, new each time one is held (spec 014 FR23: a constant's value
-    /// the fast kernel kept stays good while the constant keeps its serial), and the last given.
+    /// A serial for each of them, new each time one is held (spec 014 FR63: what the fast kernel
+    /// found of a `Nat` operation's definition stays good while the constant keeps its serial), and
+    /// the last given.
     serials: FxHashMap<NameId, u64>,
     next_serial: u64,
     /// This file's constants the last checks loaded with none held for their object (name,
@@ -2324,7 +2248,7 @@ fn check_with<P: cache_access::CachePolicy>(
         Ok(x) => x,
         Err(v) => return v,
     };
-    let (buffers, buf_handle) = P::checkout(known);
+    let buffers = P::checkout(known);
     let frozen = known.store.as_ref().expect("frozen");
     let env_ref = &known.env;
     let theorems = known.theorems;
@@ -2466,7 +2390,7 @@ fn check_with<P: cache_access::CachePolicy>(
     let r = match r {
         Ok((r, buffers, mismatch)) => {
             // What one large check grew the buffers to is not kept for every check after it.
-            P::checkin(known, buffers, buf_handle);
+            P::checkin(known, buffers);
             if let Some(m) = mismatch {
                 log_line(&format!(
                     "slean-kernel inductive mismatch: {}: {m}",
@@ -3513,9 +3437,9 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
             }
             Err(v) => return IndOutcome::Declined(format!("decoding: {}", v.label())),
         };
-        let (buffers, buf_handle) = <P as cache_access::CachePolicy>::checkout(known);
+        let buffers = <P as cache_access::CachePolicy>::checkout(known);
         let Some(frozen) = known.store.as_ref() else {
-            <P as cache_access::CachePolicy>::checkin(known, Some(buffers), buf_handle);
+            <P as cache_access::CachePolicy>::checkin(known, Some(buffers));
             return IndOutcome::Declined("no store".into());
         };
         // spec 014 FR15: the constants the block names, loaded when the check first needs one;
@@ -3644,7 +3568,7 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
         let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
         drop(loading);
         // What one large check grew the buffers to is not kept for every check after it.
-        <P as cache_access::CachePolicy>::checkin(known, Some(buffers), buf_handle);
+        <P as cache_access::CachePolicy>::checkin(known, Some(buffers));
         known.keep_loaded(imported, fresh, asked);
         outcome
     }
@@ -3723,15 +3647,13 @@ pub(crate) fn kernel_query(
         let based = decode_query(env, &store, known);
         known.store = Some(store.freeze());
         based.map_err(|v| format!("decoding: {}", v.label()))?;
-        let (buffers, buf_handle) =
-            <cache_access::VerifiedCache as cache_access::CachePolicy>::checkout(known);
+        let buffers = <cache_access::VerifiedCache as cache_access::CachePolicy>::checkout(known);
         let frozen = match known.store.as_ref() {
             Some(f) => f,
             None => {
                 <cache_access::VerifiedCache as cache_access::CachePolicy>::checkin(
                     known,
                     Some(buffers),
-                    buf_handle,
                 );
                 return Err("no store".into());
             }
@@ -3846,9 +3768,7 @@ pub(crate) fn kernel_query(
         let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
         let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
         drop(loading);
-        <cache_access::VerifiedCache as cache_access::CachePolicy>::checkin(
-            known, buffers, buf_handle,
-        );
+        <cache_access::VerifiedCache as cache_access::CachePolicy>::checkin(known, buffers);
         known.keep_loaded(imported, fresh, asked);
         r
     })
@@ -4137,8 +4057,8 @@ pub(crate) fn speculate_check(env: &Environment, d: &LDecl) -> bool {
         return false;
     }
     DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
-    // Compile-time read-only cache policy: speculative checks cannot write into `ClosedValues`,
-    // `locals_next`, or `values_next` (spec 014 FR23, FR41).
+    // Compile-time cache policy: speculative checks cannot write into `locals_next` or
+    // `values_next` (spec 014 FR41).
     let v = check_caught::<cache_access::SpeculativeCache>(env, d);
     DEPTH_LIMIT.with(|c| c.set(None));
     matches!(v, Verdict::Accept)
@@ -4295,16 +4215,14 @@ mod tests {
         }
     }
 
-    /// spec 014 FR23, FR41: `SpeculativeCache` checks out buffers in read-only mode (cannot record
-    /// into `ClosedValues`) and drops speculative local-declaration promotions (`locals_next`,
-    /// `values_next`), while `VerifiedCache` preserves both.
+    /// spec 014 FR41: `SpeculativeCache` drops speculative local-declaration promotions
+    /// (`locals_next`, `values_next`), while `VerifiedCache` preserves both.
     #[test]
     fn speculative_cache_policy_isolates_shared_known_caches() {
         use cache_access::{CachePolicy, SpeculativeCache, VerifiedCache};
         let mut known = Known::new(false);
-        let (bufs, handle) = SpeculativeCache::checkout(&mut known);
-        assert_eq!(bufs.closed_values(), (0, 0));
-        SpeculativeCache::checkin(&mut known, Some(bufs), handle);
+        let bufs = SpeculativeCache::checkout(&mut known);
+        SpeculativeCache::checkin(&mut known, Some(bufs));
         SpeculativeCache::record_loaded(
             &mut known,
             Vec::new(),
@@ -4314,8 +4232,8 @@ mod tests {
         assert!(known.locals_next.is_empty());
         assert!(known.values_next.is_empty());
 
-        let (bufs, handle) = VerifiedCache::checkout(&mut known);
-        VerifiedCache::checkin(&mut known, Some(bufs), handle);
+        let bufs = VerifiedCache::checkout(&mut known);
+        VerifiedCache::checkin(&mut known, Some(bufs));
         VerifiedCache::record_loaded(
             &mut known,
             Vec::new(),

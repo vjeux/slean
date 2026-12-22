@@ -41,7 +41,6 @@ macro_rules! stat {
 }
 
 mod arena;
-mod closed;
 mod conv;
 mod decl;
 pub(crate) use decl::decl_terms;
@@ -846,10 +845,6 @@ pub(crate) struct Vk<
     pi_typed_ty: FxHashMap<u32, V>,
     const_ty: FxHashMap<(NameId, LevelsId), V>,
     delta: FxHashMap<(NameId, LevelsId), V>,
-    /// Closed constants' values kept across checks, and the constants this session noted
-    /// for them ([`closed`], spec 014 FR23).
-    closed: closed::ClosedValues,
-    closed_noted: Vec<closed::Noted>,
     rules: FxHashMap<(NameId, u32, LevelsId), V>,
     /// The inductive type of the major premise of a recursor of more than [`RECURSOR_SCAN`]
     /// binders before it, by the recursor's name ([`Vk::major_induct`]).
@@ -1038,8 +1033,6 @@ pub struct Buffers {
     dirty: [Dirty; 3],
     support_cache: Box<[(u32, u64); SUPPORT_CACHE]>,
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
-    /// Closed constants' values kept from one check to the next (spec 014 FR23).
-    closed: closed::ClosedValues,
     /// The memo maps, emptied by the next session rather than made again for each worker (spec
     /// 014 FR60).
     memos: MemoMaps,
@@ -1113,7 +1106,6 @@ impl Buffers {
             dirty: Default::default(),
             support_cache: table((u32::MAX, 0)),
             trim_cache: table((u32::MAX, 0, 0)),
-            closed: closed::ClosedValues::default(),
             memos: MemoMaps::new(),
             verified: None,
         }
@@ -1141,31 +1133,9 @@ impl Buffers {
             dirty: Default::default(),
             support_cache: table((u32::MAX, 0)),
             trim_cache: table((u32::MAX, 0, 0)),
-            closed: closed::ClosedValues::default(),
             memos: MemoMaps::new(),
             verified: None,
         }
-    }
-
-    /// Turns on keeping closed constants' values from one check to the next (spec 014 FR23): a
-    /// check that spends many steps on the weak head normal form of a constant applied to
-    /// nothing keeps it, read back into a term, and later checks evaluate that term instead of
-    /// the definition while the loader vouches for the constant ([`crate::EnvLoader::serial`]).
-    /// For workers made per declaration, whose sessions end with each check.
-    pub fn keep_closed_values(&mut self) {
-        self.closed.enabled = true;
-    }
-
-    /// Enables or disables keeping newly computed closed-constant values in these buffers
-    /// (spec 014 FR23). Existing verified entries remain readable; speculative checks on unchecked
-    /// environments pass `false` so unvalidated reductions cannot enter the shared cache.
-    pub fn set_keep_closed_values(&mut self, keep: bool) {
-        self.closed.enabled = keep;
-    }
-
-    /// The closed constants whose values are kept, and the unfoldings they answered.
-    pub fn closed_values(&self) -> (usize, u64) {
-        (self.closed.len(), self.closed.hits)
     }
 
     /// Gives back what a check grew these buffers to past [`Buffers::small`]'s sizes (spec 014
@@ -1270,8 +1240,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             theorem_values: None,
             loaded: FxHashMap::default(),
             pi_typed_ty: FxHashMap::default(),
-            closed: b.closed,
-            closed_noted: Vec::new(),
             const_ty: FxHashMap::default(),
             delta: FxHashMap::default(),
             rules: FxHashMap::default(),
@@ -1490,7 +1458,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.const_ty.clear();
         self.pi_typed_ty.clear();
         self.delta.clear();
-        self.closed_noted.clear();
         self.rules.clear();
         self.rec_majors.clear();
         self.rec_large_elim.clear();
@@ -1625,7 +1592,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             session: self.session,
             support_cache: self.support_cache,
             trim_cache: self.trim_cache,
-            closed: self.closed,
             memos: MemoMaps {
                 eval: self.eval_memo,
                 deq: self.deq_memo,
@@ -3344,6 +3310,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.in_scope[n.a as usize] = false;
     }
 
+    /// The steps counted so far in this check.
+    #[inline]
+    pub(super) fn step_count(&self) -> u64 {
+        self.steps + u64::from(self.poll_interval - self.poll_left)
+    }
+
     /// One step of a bounded computation ([`Vk::probe`]), and a counted step
     /// ([`Vk::count_step`]).
     #[inline(always)]
@@ -3919,28 +3891,15 @@ mod buffers_tests {
         assert!(w.support_memo.is_empty(), "past the bound: dropped");
     }
 
-    /// spec 014 FR20, FR23: cross-session cache keys (`BaseNameId`, `BaseLevelsId`, `BaseLevelId`,
-    /// `BaseExprId`) reject overlay `LOCAL_BIT` ids at construction, making overlay leaks into
-    /// cross-session caches a compile error.
+    /// spec 014 FR20, FR85: cross-session cache keys (`BaseNameId`, `BaseExprId`) reject overlay
+    /// `LOCAL_BIT` ids at construction, making overlay leaks into cross-session caches a compile
+    /// error.
     #[test]
     fn base_id_newtypes_reject_overlay_and_own_consts() {
         let base_n = NameId(42);
         let local_n = NameId(42 | LOCAL_BIT);
         assert_eq!(BaseNameId::new(base_n).map(BaseNameId::get), Some(base_n));
         assert_eq!(BaseNameId::new(local_n), None);
-
-        let base_ls = LevelsId(7);
-        let local_ls = LevelsId(7 | LOCAL_BIT);
-        assert_eq!(
-            BaseLevelsId::new(base_ls).map(BaseLevelsId::get),
-            Some(base_ls)
-        );
-        assert_eq!(BaseLevelsId::new(local_ls), None);
-
-        let base_l = LevelId(3);
-        let local_l = LevelId(3 | LOCAL_BIT);
-        assert_eq!(BaseLevelId::new(base_l).map(BaseLevelId::get), Some(base_l));
-        assert_eq!(BaseLevelId::new(local_l), None);
 
         let base_e = ExprId(99);
         let local_e = ExprId(99 | LOCAL_BIT);

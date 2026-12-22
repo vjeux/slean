@@ -185,9 +185,24 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
     }
 
-    /// The store ids of the types and values of `found`'s constants and their serials (what
-    /// [`super::closed`] keys a kept value by: the same constant means the same dependencies), in
-    /// name order; `None` when one is a session's own term or the declaration's own constant,
+    /// The serial of constant `c`: the loader's ([`crate::EnvLoader::serial`]), none for the
+    /// declaration's own constants; without a loader, 0 for one the environment holds (fixed
+    /// for the worker's life).
+    fn const_serial(&self, c: super::value::BaseNameId) -> Option<u64> {
+        let raw = c.get();
+        if L::LOADS {
+            // The loader answers for the environment's constants too: it may hold one of the
+            // file's own for a check.
+            if self.own_consts.contains_key(&raw) {
+                return None;
+            }
+            return self.loading.and_then(|l| l.loader().serial(raw));
+        }
+        self.env.get(raw).map(|_| 0)
+    }
+
+    /// The store ids of the types and values of `found`'s constants and their serials (the same
+    /// constant means the same dependencies), in name order; `None` when one is a session's own term or the declaration's own constant,
     /// which the next session does not hold.
     fn verified_key(&self, found: &FxHashMap<NameId, ConstantInfo>) -> Option<Vec<u64>> {
         let mut cs: Vec<(&NameId, &ConstantInfo)> = found.iter().collect();
@@ -202,7 +217,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 }
                 _ => ExprId::NONE,
             };
-            let serial = self.closed_serial(bn)?;
+            let serial = self.const_serial(bn)?;
             key.extend([
                 u64::from(bn.get().raw()),
                 u64::from(bty.get().raw()),

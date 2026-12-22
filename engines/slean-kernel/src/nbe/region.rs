@@ -80,7 +80,6 @@ pub(super) struct RegionMark {
     frame_vals: u32,
     bigs: u32,
     lctx: u32,
-    closed_noted: u32,
     undo: u32,
     big_bytes: usize,
     /// The mark of the region around it ([`Vk::region_vals`] while it is open).
@@ -174,7 +173,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             frame_vals: self.frame_vals.len() as u32,
             bigs: self.big_nats.len() as u32,
             lctx: self.lctx.len() as u32,
-            closed_noted: self.closed_noted.len() as u32,
             undo: self.undo.len() as u32,
             big_bytes: self.big_bytes,
             outer_vals: self.region_vals,
@@ -390,7 +388,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         self.lctx.truncate(m.lctx as usize);
         self.in_scope.truncate(m.lctx as usize);
-        self.closed_noted.truncate(m.closed_noted as usize);
         // Each rollback of a small session, and every 256th past it, is checked.
         #[cfg(debug_assertions)]
         if self.vals.len() < 1 << 16 || self.region_rollbacks % 256 == 0 {
@@ -729,9 +726,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         for &i in self.big_index.iter() {
             assert!(i < nb, "the big-number index");
-        }
-        for n in &self.closed_noted {
-            val(n.whnf(), "a noted closed value");
         }
         for v in [
             self.w.nat,

@@ -878,10 +878,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 vk_epoch = Some(self.vk.epoch);
             }
         }
-        // The closed constants' values the check noted, for the checks after it (spec 014 FR23).
-        if r.is_ok() {
-            self.vk.keep_closed();
-        }
         self.vk.clear_own();
         if let Some(b) = self.blk.as_mut() {
             b.clear_own();
@@ -1604,8 +1600,7 @@ fn recheck_export<const OVERLAY: bool, const FLAT: bool, L, F>(
                             break;
                         };
                         let loading = crate::loader::Loading::new(make());
-                        let mut buffers = super::Buffers::small();
-                        buffers.set_keep_closed_values(false);
+                        let buffers = super::Buffers::small();
                         let mut w =
                             Worker::<OVERLAY, FLAT, L>::with_loader(store, env, buffers, &loading);
                         w.set_theorem_values(opts.theorem_values.clone());

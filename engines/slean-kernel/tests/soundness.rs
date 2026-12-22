@@ -564,13 +564,13 @@ fn overlay_arg_masks_do_not_survive_a_session_reset() {
     );
 }
 
-/// spec 014 FR20, FR23: kept values of closed constants (`Buffers::keep_closed_values`) must not
-/// key on overlay (`LOCAL_BIT`) `NameId`s or `LevelsId`s; otherwise a later worker reusing the
-/// same overlay `LevelsId` for different universe arguments (e.g. `poly.{1, 3}` reusing
-/// `poly.{0, 2}`'s local `LevelsId`) receives `Sort 0 (Prop)` instead of `Sort 1 (Type 0)` and
-/// accepts `∀ (P : poly.{1, 3}) (a b : P), Eq.{0} P a b := fun _ a _ => Eq.refl.{0} P a`.
+/// spec 014 FR20, FR85: the buffers one worker hands the next (`Worker::into_buffers`) hold nothing
+/// by an overlay (`LOCAL_BIT`) id; otherwise a later worker reusing the same overlay `LevelsId` for
+/// different universe arguments (e.g. `poly.{1, 3}` reusing `poly.{0, 2}`'s local `LevelsId`)
+/// receives `Sort 0 (Prop)` instead of `Sort 1 (Type 0)` and accepts
+/// `∀ (P : poly.{1, 3}) (a b : P), Eq.{0} P a b := fun _ a _ => Eq.refl.{0} P a`.
 #[test]
-fn closed_values_do_not_cache_overlay_levels() {
+fn buffers_hold_nothing_by_an_overlay_level_list() {
     use slean_term::decl::{
         ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal, RecursorRule, RecursorVal,
         ReducibilityHints, TheoremVal,
@@ -779,9 +779,6 @@ fn closed_values_do_not_cache_overlay_levels() {
         fn serial(&self, _: NameId) -> Option<u64> {
             Some(1)
         }
-        fn loaded_locals(&self) -> Option<Vec<(NameId, u64)>> {
-            Some(Vec::new())
-        }
     }
 
     std::thread::scope(|s| {
@@ -789,8 +786,7 @@ fn closed_values_do_not_cache_overlay_levels() {
             .stack_size(64 << 20)
             .spawn_scoped(s, || {
                 let loading = Loading::new(SerialLoader);
-                let mut bufs = Buffers::small();
-                bufs.keep_closed_values();
+                let bufs = Buffers::small();
 
                 // Session 1: valid theorem over `poly.{0, 2}` (overlay `LevelsId(LOCAL_BIT | 0)`).
                 let mut ls_s1 = LevelsId::EMPTY;
@@ -870,7 +866,7 @@ fn closed_values_do_not_cache_overlay_levels() {
                 assert_eq!(ls_s1, ls_s2, "overlay LevelsId must collide across sessions");
                 assert!(
                     r2.is_err(),
-                    "stale ClosedValues entry keyed by overlay LevelsId accepted `∀ (P : Type 0) (a b : P), a = b`"
+                    "an entry keyed by an overlay LevelsId accepted `∀ (P : Type 0) (a b : P), a = b`"
                 );
             })
             .expect("spawn")
