@@ -209,21 +209,17 @@ pub fn start(
         return None;
     }
     let mut jobs = FxHashMap::default();
-    // spec 044 FR4: the workers run in the importing thread's session (the extensions' functions
-    // read its global cells and its `[init]` values)
-    let session = lean_obj::session::current();
     for (_, i, es) in candidates {
         let d = descrs.get(i).expect("an extension");
         let f = Shared::new(d.add_imported_fn().clone());
         let es = Shared::new(es.into_obj());
-        let session = session.clone();
+        // spec 044 FR4: in the importing thread's session (the extensions' functions read its global
+        // cells and its `[init]` values)
+        let import = lean_obj::session::carry(move || run(f.get(), es.into_inner()));
         let h = std::thread::Builder::new()
             .name("slean-import-ext".into())
             .stack_size(256 << 20)
-            .spawn(move || {
-                let _bound = session.map(lean_obj::session::bind);
-                run(f.get(), es.into_inner())
-            })
+            .spawn(import)
             .expect("a worker thread");
         jobs.insert(i, h);
     }

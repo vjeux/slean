@@ -482,8 +482,8 @@ fn counted_check(env: &Environment, d: &LDecl, diag: bool) -> (Verdict, Option<V
 /// definitions on a thread with less than the evaluation-based kernel's margin left.
 const BIG_STACK: usize = 1 << 30;
 
-/// [`counted_check`] on a thread of its own with a [`BIG_STACK`] stack, in this thread's kernel
-/// scope, whose tick count it leaves where the check ends.
+/// [`counted_check`] on a thread of its own with a [`BIG_STACK`] stack, in this thread's session (whose
+/// stores it takes, [`KNOWNS`]) and kernel scope, whose tick count it leaves where the check ends.
 fn counted_check_on_big_stack(
     env: &Environment,
     d: &LDecl,
@@ -509,7 +509,7 @@ fn counted_check_on_big_stack(
         std::thread::Builder::new()
             .name("slean-kernel-deep".into())
             .stack_size(BIG_STACK)
-            .spawn_scoped(s, run)
+            .spawn_scoped(s, lean_obj::session::carry(run))
             .map(|h| h.join())
     });
     match joined {
