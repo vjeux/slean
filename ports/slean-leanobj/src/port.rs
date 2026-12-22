@@ -203,7 +203,8 @@ fn defer_now(st: &ModuleState, module: &str) -> bool {
 }
 
 /// `runtime_initialize_<M>` ([`module_init!`]): once, the runtime module, the imports' runtime
-/// initializers (`imports`), then `body`, unless deferred (spec 031 FR85).
+/// initializers (`imports`), then `body` and the module's constants an executable's shim defines
+/// ([`run_shim_constants`]), unless deferred (spec 031 FR85).
 ///
 /// # Safety
 /// Called by Lean's module initialization; each of `imports` is a module initializer.
@@ -238,11 +239,12 @@ pub unsafe fn run_runtime(
     if let Some(err) = with_init_module(module, || body(builtin)) {
         return err;
     }
+    run_shim_constants(module, false);
     io_ok()
 }
 
 /// `meta_initialize_<M>` ([`module_init!`]): once, the `meta` imports' runtime initializers
-/// (`imports`), then `body`.
+/// (`imports`), then `body` and the module's `meta` constants an executable's shim defines.
 ///
 /// # Safety
 /// As [`run_runtime`].
@@ -265,6 +267,7 @@ pub unsafe fn run_meta(
     if let Some(err) = with_init_module(module, || body(builtin)) {
         return err;
     }
+    run_shim_constants(module, true);
     io_ok()
 }
 
@@ -607,7 +610,7 @@ fn shim_constants_table() -> *const ShimConstants {
 /// initializer of the module computes its constants then. The shim's own initializer runs only
 /// from `lean_initialize`, which a program on `Init` and `Std` never calls, and the program's
 /// code reads these constants (`Std.Http.Response.ok`) after initializing its imports.
-pub fn run_shim_constants(module: &str, meta: bool) {
+fn run_shim_constants(module: &str, meta: bool) {
     let table = shim_constants_table();
     if table.is_null() {
         return;

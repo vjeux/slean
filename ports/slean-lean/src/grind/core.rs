@@ -935,11 +935,10 @@ fn is_congruent_check(g: &mut GoalM<'_>, e1: &Expr, e2: &Expr) -> Res<bool> {
     same_type_for_congr(g, &f, &h)
 }
 
-/// The type comparison of `isCongruentCheck`: `hasSameType` (default transparency) until v4.36,
-/// `hasSameTypeI` from v4.37 (the congruence is missed when the types are definitionally equal only
-/// with `default` transparency).
+/// The type comparison of `isCongruentCheck`: `hasSameTypeI` (instances transparency: the
+/// congruence is missed when the types are definitionally equal only with `default` transparency).
 fn same_type_for_congr(g: &mut GoalM<'_>, f: &Expr, h: &Expr) -> Res<bool> {
-    has_same_type(meta(g), f.clone(), h.clone())
+    crate::grind::goal_types::has_same_type_i(g, f, h)
 }
 
 fn eq_args(e: &Expr) -> Option<(Expr, Expr)> {
@@ -1175,24 +1174,21 @@ pub fn propagate_unit_const_funs(
         ) else {
             continue;
         };
-        let ExprView::Lam {
-            binder_type: d1b,
-            body: b2,
-            ..
-        } = lam2.view()
-        else {
+        let ExprView::Lam { body: b2, .. } = lam2.view() else {
             continue;
         };
-        let (d1b, b2) = (d1b.clone(), b2.clone());
+        let b2 = b2.clone();
         let dv = Expr::app(
-            Expr::app(Expr::r#const(C_DEFAULT.get().clone(), us.clone()), d1b),
+            Expr::app(
+                Expr::r#const(C_DEFAULT.get().clone(), us.clone()),
+                d1.clone(),
+            ),
             inh_inst,
         );
         let val = crate::grind::simp::preprocess_light(g, dv)?;
         let lhs = slean_leanobj::instantiate::instantiate1(&b1, &val);
         let rhs = slean_leanobj::instantiate::instantiate1(&b2, &val);
-        // v4.37: the proof relates the two lambdas used (v4.36 used each list's first).
-        let h = crate::grind::proof::mk_eq_proof(g, l1[0].clone(), l2[0].clone())?;
+        let h = crate::grind::proof::mk_eq_proof(g, lam1.clone(), lam2.clone())?;
         let cf = crate::meta::app_builder::exports::mk_congr_fun(meta(g), h, val)?;
         let eq = mk_eq(meta(g), lhs, rhs)?;
         let p = crate::grind::meta_calls::mk_expected_prop_hint(cf, eq);
@@ -1219,14 +1215,12 @@ pub fn entry_propagate_unit_const_funs(
     lams1: &LArray<Expr>,
     lams2: &LArray<Expr>,
 ) -> Res<()> {
-    // v4.37's change is gated in `propagate_unit_const_funs` (`if_else_ge_4_37!`).
     propagate_unit_const_funs(g, lams1, lams2)
 }
 
 /// `isCongruentCheck`'s C entry signature.
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.isCongruentCheck", boxed, red_arg(x0, x1, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_is_congruent_check(g: &mut GoalM<'_>, e1: Expr, e2: Expr) -> Res<bool> {
-    // v4.37's `hasSameTypeI` is gated in `same_type_for_congr` (`if_else_ge_4_37!`).
     is_congruent_check(g, &e1, &e2)
 }
 

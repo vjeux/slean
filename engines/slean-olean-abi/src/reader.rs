@@ -37,11 +37,43 @@ fn errno() -> libc::c_int {
 
 #[cfg(unix)]
 fn strerror() -> String {
+    strerror_of(errno())
+}
+
+/// The C library's text for the error number `e` (`strerror`).
+fn strerror_of(e: libc::c_int) -> String {
     // SAFETY: `strerror` returns a valid C string.
     unsafe {
-        CStr::from_ptr(libc::strerror(errno()))
+        CStr::from_ptr(libc::strerror(e))
             .to_string_lossy()
             .into_owned()
+    }
+}
+
+/// spec 036 FR3: the error of a region file whose mapping failed (`mmap_errno`: the failed `mmap`'s
+/// error number, 0 for none) and whose `size`-byte buffer could not be allocated either, in Lean
+/// v4.37's words (src/library/module.cpp): why the mapping failed and, on Linux when it ran out of
+/// memory, a hint at the limit on mappings, each `.olean` taking one.
+fn allocation_failed(path: &str, size: usize, mmap_errno: libc::c_int) -> String {
+    let mut m = format!("failed to allocate {size} bytes for file '{path}'");
+    if mmap_errno != 0 {
+        m += &format!(" after mapping it failed: {}", strerror_of(mmap_errno));
+    }
+    if cfg!(target_os = "linux") && mmap_errno == libc::ENOMEM {
+        m += "; the process may have reached its memory mapping limit, which can be raised with \
+              `sysctl vm.max_map_count=1048576`";
+    }
+    m
+}
+
+/// spec 036 FR3: the error of a region file read into a buffer that came out short (`read_errno`:
+/// the read's error number when it failed, `None` at the end of the file), in Lean v4.37's words:
+/// the error named when there is one.
+#[cfg(any(unix, test))]
+fn read_failed(path: &str, read_errno: Option<libc::c_int>) -> String {
+    match read_errno {
+        Some(e) => format!("failed to read file '{path}': {}", strerror_of(e)),
+        None => format!("failed to read file '{path}'"),
     }
 }
 
@@ -822,21 +854,23 @@ pub unsafe fn read_file_with(
 
             // Map copy-on-write at the base address (slean-olean's mapping, as an archive's regions); the
             // fixup walk may write into the mapping.
-            let mut buffer = slean_olean::archive::map_at(fd.0, 0, size, base_addr as u64, false)
-                .unwrap_or(std::ptr::null_mut());
+            let mapped = slean_olean::archive::map_at(fd.0, 0, size, base_addr as u64, false);
+            let mmap_errno = mapped.err().unwrap_or(0);
+            let mut buffer = mapped.unwrap_or(std::ptr::null_mut());
             let is_mmap = !buffer.is_null();
             if buffer.is_null() {
                 // SAFETY: a heap buffer of `size` bytes, filled from the file.
                 unsafe {
                     buffer = libc::malloc(size.max(1)) as *mut u8;
                     if buffer.is_null() {
-                        return Err(format!("failed to read file '{path}'"));
+                        return Err(allocation_failed(path, size, mmap_errno));
                     }
                     libc::lseek(fd.0, 0, libc::SEEK_SET);
                     let r = readn(fd.0, std::slice::from_raw_parts_mut(buffer, size));
                     if r < 0 || r as usize != size {
+                        let read_errno = (r < 0).then(errno);
                         libc::free(buffer as *mut libc::c_void);
-                        return Err(format!("failed to read file '{path}'"));
+                        return Err(read_failed(path, read_errno));
                     }
                 }
             }
@@ -883,7 +917,8 @@ pub unsafe fn read_file_with(
                 unsafe {
                     buffer = libc::malloc(size.max(1)) as *mut u8;
                     if buffer.is_null() {
-                        return Err(format!("failed to read file '{path}'"));
+                        // (Lean's Windows reader names no mapping error.)
+                        return Err(allocation_failed(path, size, 0));
                     }
                     let ok = file.seek(SeekFrom::Start(0)).is_ok()
                         && file
@@ -1881,6 +1916,41 @@ mod tests {
         Compactor::new(0x1000_0000)
             .write_part(&One, Child::Obj(0), "4.37.0", &"0".repeat(40), 1, version)
             .unwrap()
+    }
+
+    /// spec 036 FR3: a region file whose buffer cannot be allocated, or whose read into it comes out
+    /// short, is reported in Lean v4.37's words: the size, why the mapping failed and on Linux a
+    /// hint at the mapping limit, and the read's error.
+    #[test]
+    fn region_read_failures_are_told_in_lean_v4_37s_words() {
+        let enomem = strerror_of(libc::ENOMEM);
+        assert_eq!(
+            allocation_failed("M.olean", 4096, 0),
+            "failed to allocate 4096 bytes for file 'M.olean'"
+        );
+        let after = allocation_failed("M.olean", 4096, libc::ENOMEM);
+        assert!(after.starts_with(&format!(
+            "failed to allocate 4096 bytes for file 'M.olean' after mapping it failed: {enomem}"
+        )));
+        assert_eq!(
+            after.contains("`sysctl vm.max_map_count=1048576`"),
+            cfg!(target_os = "linux")
+        );
+        assert_eq!(
+            allocation_failed("M.olean", 4096, libc::EEXIST),
+            format!(
+                "failed to allocate 4096 bytes for file 'M.olean' after mapping it failed: {}",
+                strerror_of(libc::EEXIST)
+            )
+        );
+        assert_eq!(
+            read_failed("M.olean", Some(libc::EIO)),
+            format!("failed to read file 'M.olean': {}", strerror_of(libc::EIO))
+        );
+        assert_eq!(
+            read_failed("M.olean", None),
+            "failed to read file 'M.olean'"
+        );
     }
 
     /// spec 017 FR22, spec 036 FR3: Lake's check of a module's files reads a v4.37 (format 4)

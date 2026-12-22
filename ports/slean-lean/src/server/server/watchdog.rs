@@ -2889,14 +2889,12 @@ pub fn start_loading_references(
             crate::data::util::path::with_source_lookups(src, || {
                 for path in paths.iter() {
                     let loaded: Result<(), IoError> = (|| {
-                        if false {
-                            // `FS.realPath` failing is a load error like any other: skipped.
-                            let Ok(real) = std::fs::canonicalize(path.to_string().as_str()) else {
-                                return Ok(());
-                            };
-                            if !visited_paths.insert(real) {
-                                return Ok(());
-                            }
+                        // `FS.realPath` failing is a load error like any other: skipped.
+                        let Ok(real) = std::fs::canonicalize(path.to_string().as_str()) else {
+                            return Ok(());
+                        };
+                        if !visited_paths.insert(real) {
+                            return Ok(());
                         }
                         let ilean = crate::server::server::references::ilean_load(path)?;
                         atomically(rd_mutex.get(), |r| {

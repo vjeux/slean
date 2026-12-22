@@ -1381,8 +1381,8 @@ pub(crate) fn run_frontend_with_c(
             None => refs.snd().clone(),
         };
         let ilean = lean_types::lean::server::references::Ilean::mk(
-            // `Ilean.version`'s default: 5, then 6 in v4.37 (Lean/Server/References.lean).
-            Nat::small(5),
+            // `Ilean.version`'s default (Lean/Server/References.lean).
+            Nat::small(6),
             main_module_name.clone(),
             crate::server::server::references::collect_imports(
                 lean_types::init::prelude::TSyntax::mk(snap.stx().clone()),
