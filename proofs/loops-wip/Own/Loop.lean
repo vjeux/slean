@@ -325,6 +325,7 @@ def fitF (q : St) : Nat → Obj → Two → Nat → List Nat → R Two
   | 0, _, _, _, _ => .error "too deep"
   | _, _, s, _, [] => .ok s
   | n + 1, o', s, a, i :: is => do
+    if !(s.p.get a).opened then .error "an object holds itself"
     let some w := lookup i (s.p.get a).slots | .error "an unknown field"
     if o'.masked.contains i then
       let (s, w2) ← fitV q n s w ((lookup i o'.slots).getD .gone)
@@ -345,28 +346,33 @@ def numbersFor : List Param → List Val → Bool
   | [], [] => true
   | _, _ => false
 
-/-- The function calls itself last, with `ys`; the new code jumps to its copy `l`, with `zs`. -/
-def loopTo (c : Both) (s : Two) (l : Nat) (ys zs : List Arg) : R Unit := do
-  let some e := c.loops.lookup l | .error "no such loop"
-  let some b := c.news.find? (·.j == l) | .error "no such block"
-  if !s.noDue then .error "references are due at a jump"
-  let vs ← args s.p ys
-  if !numbersFor c.sig.params vs then .error "an object given as a number"
-  if zs.length ≠ b.params.length then .error "another number of the copy's arguments"
-  let (s', ws) ← fitAll e.p s c.sig.params vs
-  let p := bindParams { s'.p with env := [] } c.sig.params ws
-  let s' := { s' with p }
-  if !s'.ok then .error "an object is given while a store into it waits"
-  let m := guess p e.p
-  if !entails p e.p m then .error "not in the loop's state"
-  -- what each parameter of the copy is given is what it stands for
-  if !(e.names.all fun (k, u) => match (b.params.zip zs).find? (·.1.x == u) with
+/-- What each parameter of the copy `b` is given is what it stands for in `e`; `s'`: `s` in the form of `e`, whose
+object `t` is its object `m[t]`. -/
+def stands (c : Both) (e s s' : Two) (m : List Nat) (b : Block) (ys zs : List Arg) : Bool :=
+  e.names.all fun (k, u) => match (b.params.zip zs).find? (·.1.x == u) with
     | some (_, z) => (match k with
       | .obj t => (match m[t]? with | some r => s'.argVal (.ref r) z | none => false)
       | .old x => (match (c.sig.params.zip ys).find? (·.1.x == x) with | some (_, y) => ty u == ty x && s.argIs y z | none => false)
       | .num _ => false)
-    | none => false) then .error "a parameter of the copy is given something else"
-  if !(s.wait.all fun (r, i) => e.wait.any fun (t, i') => i' == i && m[t]? == some r) then .error "a store waits, and the loop does not know"
+    | none => false
+
+/-- Every store that waits in `s` waits in `e`. -/
+def expected (e s : Two) (m : List Nat) : Bool :=
+  s.wait.all fun (r, i) => e.wait.any fun (t, i') => i' == i && m[t]? == some r
+
+/-- The function calls itself last, with `ys`; the new code jumps to its copy `l`, with `zs`. -/
+def loopTo (c : Both) (s : Two) (l : Nat) (ys zs : List Arg) : R Unit :=
+  match lookup l c.loops, c.news.find? (·.j == l) with
+  | some e, some b =>
+    if s.noDue = true ∧ zs.length = b.params.length then do
+      let vs ← args s.p ys
+      let (s', ws) ← fitAll e.p s c.sig.params vs
+      let p := bindParams { s'.p with env := [] } c.sig.params ws
+      if numbersFor c.sig.params vs = true ∧ entails p e.p (guess p e.p) = true ∧ stands c e s s' (guess p e.p) b ys zs = true ∧
+          expected e s (guess p e.p) = true then .ok ()
+      else .error "not in the loop's state"
+    else .error "references are due at a jump, or it gives another number of arguments"
+  | _, _ => .error "no such loop"
 
 /-! ## Both together -/
 
@@ -400,6 +406,21 @@ def sameStep (c : Both) (s : Two) (i j : Instr) : R Two := do
     | _ => s.after q
   | _, _ => .error "no such step"
 
+/-- The function calls itself last: what it gives, and whether it returns what the call returns. -/
+def selfCall (c : Both) : List Instr → Term → Option (Bool × List Arg)
+  | [.vdecl x o (.call f ys)], .ret (.var x') => if f = c.me then some (x' == x && o == c.sig.ret, ys) else none
+  | _, _ => none
+
+/-- The old code calls itself last, with `ys`, and the new one goes back to a copy of the loop, or calls itself too. -/
+def lastCall (c : Both) (s : Two) (ys : List Arg) : List Instr → Term → R Unit
+  | [], .jmp l zs => loopTo c s l ys zs
+  | [.vdecl v o (.call f zs)], .ret (.var v') =>
+    if f = c.me ∧ o = c.sig.ret ∧ v' = v ∧ s.argsAre ys zs = true ∧ s.noDue = true ∧ s.wait = [] then do
+      let _ ← call s.p c.sig ys
+      .ok ()
+    else .error "another call"
+  | _, _ => .error "another end"
+
 mutual
 /-- Whether the old code `is; t` and the new one `js; u` do the same from `s` on. -/
 def both (c : Both) : Nat → Two → List Instr → Term → List Instr → Term → R Unit
@@ -409,37 +430,29 @@ def both (c : Both) : Nat → Two → List Instr → Term → List Instr → Ter
     | some r => do let (s, js) ← r; both c n s is t js u
     | none => match oldOnly c s js u is t with
       | some r => do let (s, is, t) ← r; both c n s is t js u
-      | none => match is, t, js, u with
-        | [.vdecl x o (.call f ys)], .ret (.var x'), js, u =>
-          if f = c.me then
-            if ¬ (x' = x ∧ o = c.sig.ret) then .error "the call of itself is not last" else
-            match js, u with
-            | [], .jmp l zs => loopTo c s l ys zs
-            | [.vdecl v o' (.call f' zs)], .ret (.var v') =>
-              if f' = f ∧ o' = o ∧ v' = v ∧ s.argsAre ys zs ∧ s.noDue ∧ s.wait.isEmpty then do
-                let vs ← args s.p ys
-                let _ ← call s.p c.sig ys
-                if numbersFor c.sig.params vs then .ok () else .error "an object given as a number"
-              else .error "another call"
-            | _, _ => .error "another end"
-          else match js with
-            | j :: js => do both c n (← sameStep c s (.vdecl x o (.call f ys)) j) [] t js u
-            | [] => .error "the new code ends first"
-        | i :: is, t, j :: js, u => do both c n (← sameStep c s i j) is t js u
-        | [], .ret a, [], .ret a' =>
-          if s.argIs a a' ∧ s.noDue ∧ s.wait.isEmpty then .ok () else .error "another result"
-        | [], .case x as, [], .case v as' =>
-          if s.isIt x v && sameAlts as as' then do bothA c n s x (← s.p.var x) (named as) as as'
-          else .error "another case"
-        | [], .unreachable, [], .unreachable => .ok ()
-        | _, _, _, _ => .error "one code ends first"
+      | none => match selfCall c is t with
+        | some (true, ys) => lastCall c s ys js u
+        | some (false, _) => .error "the call of itself is not last"
+        | none => match is, js with
+          | i :: is, j :: js => do both c n (← sameStep c s i j) is t js u
+          | [], [] => (match t, u with
+            | .ret a, .ret a' =>
+              if s.argIs a a' = true ∧ s.noDue = true ∧ s.wait = [] then .ok () else .error "another result"
+            | .case x as, .case v as' =>
+              if s.isIt x v = true ∧ sameAlts as as' = true then do bothA c n s x (← s.p.var x) (named as) as as'
+              else .error "another case"
+            | .unreachable, .unreachable => .ok ()
+            | _, _ => .error "another end")
+          | _, _ => .error "one code ends first"
 def bothA (c : Both) : Nat → Two → Nat → Val → List Nat → List Alt → List Alt → R Unit
   | 0, _, _, _, _, _, _ => .error "too long"
   | n + 1, s, x, w, names, .ctor k r b :: as, .ctor _ _ b' :: as' => do
-    if let some q ← enter s.p x w names (some (k, r)) then both c n (← s.after q) b.is b.tm b'.is b'.tm
+    let o ← enter s.p x w names (some (k, r))
+    (match o with | some q => do both c n (← s.after q) b.is b.tm b'.is b'.tm | none => .ok ())
     bothA c n s x w names as as'
   | n + 1, s, x, w, names, .default b :: as, .default b' :: as' => do
-    if let some q ← enter s.p x w names none then both c n (← s.after q) b.is b.tm b'.is b'.tm
+    let o ← enter s.p x w names none
+    (match o with | some q => do both c n (← s.after q) b.is b.tm b'.is b'.tm | none => .ok ())
     bothA c n s x w names as as'
   | _, _, _, _, _, [], [] => .ok ()
   | _, _, _, _, _, _, _ => .error "other alternatives"
@@ -450,17 +463,29 @@ def namesOf : List Param → St → List (Key × Nat)
   | [], _ => []
   | q :: qs, p => (match lookup q.x p.env with | some (.ref s) => .obj s | _ => .old q.x, q.x) :: namesOf qs p
 
+/-- No opened object is said to keep another alive. -/
+def quiet (p : St) : Bool := p.objs.all fun o => o.lenders.all fun l => !(p.get l).opened
+
+/-- From each state the copies of the loop are for, the copy does what the function does. -/
+def loopsOk (c : Both) (old : Fn) : List (Nat × Two) → R Unit
+  | [] => .ok ()
+  | (l, s) :: loops => do
+    let some b := c.news.find? (·.j == l) | .error "no such block"
+    if ¬ ((b.params.map (·.x)).Nodup ∧ s.due = [] ∧ s.ok = true ∧ quiet s.p = true) then .error "no state to be in at a jump" else
+    both c 100000 s old.body.is old.body.tm b.body.is b.body.tm
+    loopsOk c old loops
+
+def bothFor (me : String) (cs : List String) (old new : Fn) (loops : List (Nat × Two)) : Both :=
+  { me, sig := old.sig, sigs := old.callees, cs, olds := blocksB old.body, news := blocksB new.body, loops }
+
 /-- Whether `new` does what `old`, function `me`, does, `loops` being the states its copies of the loop are for. -/
 def sameLoops (me : String) (cs : List String) (old new : Fn) (loops : List (Nat × Two)) : R Unit := do
-  let c : Both := { me, sig := old.sig, sigs := old.callees, cs, olds := blocksB old.body, news := blocksB new.body, loops }
-  if ¬ (new.sig = old.sig ∧ (old.sig.params.map (·.x)).Nodup) then .error "another signature"
-  distinct c.olds
-  distinct c.news
+  if ¬ (new.sig = old.sig ∧ (old.sig.params.map (·.x)).Nodup) then .error "another signature" else
+  distinct (blocksB old.body)
+  distinct (blocksB new.body)
   let p := start {} old.sig.params
-  both c 100000 { p, names := namesOf old.sig.params p } old.body.is old.body.tm new.body.is new.body.tm
-  for (l, s) in loops do
-    let some b := c.news.find? (·.j == l) | .error "no such block"
-    if ¬ ((b.params.map (·.x)).Nodup ∧ s.due = []) then .error "a parameter twice"
-    both c 100000 s old.body.is old.body.tm b.body.is b.body.tm
+  if ¬ (quiet p = true) then .error "no state to start in" else
+  both (bothFor me cs old new loops) 100000 { p, names := namesOf old.sig.params p } old.body.is old.body.tm new.body.is new.body.tm
+  loopsOk (bothFor me cs old new loops) old loops
 
 end Own
