@@ -125,11 +125,10 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         .current_dir(dir)
         // No CDN (spec 035 FR16: on by default): these checks build everything themselves; no
         // proof-term cache (spec 017 DEC-8), whose hits and misses would make builds compared here
-        // differ; and no sharing of modules across checkouts (spec 031 FR105), with which one
-        // step's workspace would restore what another's built (spec 040 FR54's parity defaults).
+        // differ (spec 040 FR54's parity defaults).
         .env("SLEAN_CDN", "0")
         .env("SLEAN_PROOF_CACHE", "0")
-        .env("SLEAN_LAKE_SHARE", "0")
+        .env_remove("SLEAN_LAKE_SHARE")
         .env_remove("SLEAN_PACK")
         .env_remove("SLEAN_OFF")
         .envs(env.iter().copied())
@@ -5809,75 +5808,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         own_wrong.is_empty(),
         own_wrong.join("\n"),
     );
-    // 85. With no artifact cache setting, a module whose build observed nothing of the workspace
-    // is saved in Lake's artifact cache, and another checkout of the package restores it rather
-    // than build it (spec 031 FR105). `A` (plain) and `D` (whose elaboration reads the
-    // workspace's `data.txt`) are restored in a second checkout. `C`, whose elaboration asks for
-    // the current directory, is built again. In a third checkout whose `data.txt` differs, `D` is
-    // built again.
-    let share = scratch.join("share");
-    let _ = std::fs::remove_dir_all(&share);
-    let share_cache = share.join("lake-cache").to_string_lossy().into_owned();
-    let mut share_wrong = Vec::new();
-    for side in ["one", "two", "three"] {
-        let d = share.join(side);
-        self::write(
-            &d.join("lakefile.toml"),
-            "name = \"w\"\ndefaultTargets = [\"A\", \"C\", \"D\"]\n[[lean_lib]]\nname = \"A\"\n[[lean_lib]]\nname = \"C\"\n[[lean_lib]]\nname = \"D\"\n",
-        )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
-        self::write(&d.join("A.lean"), "def a : Nat := 1\n")?;
-        self::write(
-            &d.join("C.lean"),
-            "import Lean\nopen Lean Elab Term in\nelab \"cwd%\" : term => do\n  let _ ← IO.currentDir\n  return mkNatLit 0\n\ndef c : Nat := cwd%\n",
-        )?;
-        self::write(
-            &d.join("D.lean"),
-            "import Lean\nopen Lean Elab Term in\nelab \"data%\" : term => do\n  let s ← IO.FS.readFile \"data.txt\"\n  return mkNatLit s.length\n\ndef d : Nat := data%\n",
-        )?;
-        self::write(
-            &d.join("data.txt"),
-            if side == "three" {
-                "changed\n"
-            } else {
-                "same\n"
-            },
-        )?;
-    }
-    let share_env = [
-        ("LAKE_CACHE_DIR", share_cache.as_str()),
-        ("SLEAN_LAKE_SHARE", "1"),
-        olean_env[1],
-    ];
-    let built = |out: &str, m: &str| {
-        out.lines()
-            .any(|l| l.contains(&format!("Built {m} (")) || l.ends_with(&format!("Built {m}")))
-    };
-    for (side, expect) in [
-        ("one", [true, true, true]),
-        ("two", [false, true, false]),
-        ("three", [false, true, true]),
-    ] {
-        let r = run_in(&share.join(side), &lake, &["build"], &share_env)?;
-        if r.code != 0 {
-            share_wrong.push(format!("{side}: exit {}\n{}{}", r.code, r.out, r.err));
-            break;
-        }
-        let out = format!("{}{}", r.out, r.err);
-        for (m, e) in ["A", "C", "D"].into_iter().zip(expect) {
-            if built(&out, m) != e {
-                share_wrong.push(format!(
-                    "{side}: {m} {}\n{out}",
-                    if e { "was not built" } else { "was built" }
-                ));
-            }
-        }
-    }
+    // 85. With no artifact cache setting, a package's checkouts share nothing (spec 031 FR105): see
+    // [`checkouts_share_nothing`].
+    let shared = checkouts_share_nothing(&scratch.join("share"), &lake, native_env[0])?;
     step(
         85,
-        "a module that observed no path is shared across checkouts (FR105)",
-        share_wrong.is_empty(),
-        share_wrong.join("\n"),
+        "with no cache setting, a package's checkouts share nothing (FR105)",
+        shared.is_empty(),
+        shared.join("\n"),
     );
     // 86. A module restored from the artifact cache comes with its artifacts' hash files (spec
     // 031 FR60), as Lean's tests/lake/tests/inputFile run twice with one cache needs: the
@@ -5899,7 +5837,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     )?;
     let inputs_env = [
         ("LAKE_CACHE_DIR", inputs_cache.as_str()),
-        ("SLEAN_LAKE_SHARE", "1"),
+        ("LAKE_ARTIFACT_CACHE", "true"),
         olean_env[1],
     ];
     let mut inputs_wrong = Vec::new();
@@ -6179,11 +6117,100 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
 }
 
+/// Step 85 (spec 031 FR105): with no artifact cache setting, `lake build` shares nothing between a
+/// package's checkouts, as stock Lake's: each checkout builds its modules itself, and nothing is
+/// written in Lake's artifact cache. Two checkouts of one package, whose modules write a file, and
+/// hold whether a file is there, an environment variable's value and the content of a file outside
+/// the workspace: all differ between the two, and each checkout gets its own. What is wrong.
+///
+/// Red first: slean saved in that cache each module whose build it had not seen depend on the
+/// workspace, for the package's other checkouts, and it saw none of these four. The second checkout
+/// got the first one's values, and no file.
+fn checkouts_share_nothing(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    for side in ["slean", "stock"] {
+        let base = scratch.join(side);
+        let _ = std::fs::remove_dir_all(&base);
+        let lake_cache = base.join("lake-cache");
+        let outside = base.join("outside.txt");
+        for (checkout, flag) in [("one", false), ("two", true)] {
+            let d = base.join(checkout);
+            write(
+                &d.join("lakefile.toml"),
+                "name = \"w\"\ndefaultTargets = [\"w\"]\n\n[[lean_lib]]\nname = \"Parts\"\nroots = [\"Writes\", \"Flag\", \"Var\", \"Outside\"]\n\n[[lean_exe]]\nname = \"w\"\nroot = \"Main\"\n",
+            )?;
+            write(
+                &d.join("Writes.lean"),
+                "#eval IO.FS.writeFile \"made.txt\" \"1\"\n",
+            )?;
+            // A module with a constant whose value its elaboration takes from outside its source.
+            let constant = |module: &str, value: &str| {
+                write(
+                    &d.join(format!("{module}.lean")),
+                    &format!(
+                        "import Lean\n\nopen Lean Elab Term in\nelab \"read{module}\" : term => do\n  return mkStrLit {value}\n\ndef of{module} : String := read{module}\n"
+                    ),
+                )
+            };
+            constant(
+                "Flag",
+                "(toString (← System.FilePath.pathExists \"flag.txt\"))",
+            )?;
+            constant("Var", "((← IO.getEnv \"LAKE_CHECK_VAR\").getD \"unset\")")?;
+            constant("Outside", &format!("(← IO.FS.readFile {outside:?})"))?;
+            write(
+                &d.join("Main.lean"),
+                "import Writes\nimport Flag\nimport Var\nimport Outside\n\ndef main : IO Unit := IO.println s!\"{ofFlag} {ofVar} {ofOutside}\"\n",
+            )?;
+            if flag {
+                write(&d.join("flag.txt"), "")?;
+            }
+            write(&outside, checkout)?;
+            let mut env = vec![
+                sysroot,
+                ("LAKE_CACHE_DIR", lake_cache.to_str().unwrap_or_default()),
+                ("LAKE_CHECK_VAR", checkout),
+            ];
+            if side == "stock" {
+                env.push(REFERENCE);
+            }
+            let built = run_in(&d, lake, &["build"], &env)?;
+            let program = d
+                .join(".lake/build/bin")
+                .join(format!("w{}", std::env::consts::EXE_SUFFIX));
+            let said = Command::new(&program).output().map_or_else(
+                |e| format!("{}: {e}", program.display()),
+                |o| String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned(),
+            );
+            let expected = format!("{flag} {checkout} {checkout}\n");
+            let made = d.join("made.txt").is_file();
+            if built.code != 0 || said != expected || !made {
+                wrong.push(format!(
+                    "{side}, checkout {checkout}: exit {}, the program says {said:?} for {expected:?}, made.txt {}\n{}{}",
+                    built.code,
+                    if made { "written" } else { "missing" },
+                    built.out,
+                    built.err
+                ));
+            }
+        }
+        let cached: Vec<String> = tree_bytes(&lake_cache).into_keys().collect();
+        if !cached.is_empty() {
+            wrong.push(format!("{side}'s artifact cache holds {cached:?}"));
+        }
+    }
+    Ok(wrong)
+}
+
 /// Step 91 (spec 031 FR60): what a build gives of a module `Rp.B` edited to and fro, its public part
 /// the same each time, against stock Lake's and the source's value: the body of its public
 /// definition; a private definition's, in the package itself and in a dependency; and two
 /// checkouts of the package sharing one artifact cache, the last build a clean one. Each with
-/// neither setting of Lake's artifact cache (slean's sharing, FR105) and with
+/// neither setting of Lake's artifact cache and with
 /// `LAKE_ARTIFACT_CACHE=true`. Compared: what the package's program prints, and what a module's
 /// `#eval` printed, when that module was built or replayed (one restored from the cache prints
 /// nothing, stock Lake's neither, which happens only with the setting on). What differs or is wrong.
@@ -6235,11 +6262,7 @@ fn restored_versions(
         let base = scratch.join(side);
         let _ = std::fs::remove_dir_all(&base);
         let lake_cache = base.join("lake-cache").to_string_lossy().into_owned();
-        let mut env = vec![
-            sysroot,
-            ("LAKE_CACHE_DIR", lake_cache.as_str()),
-            ("SLEAN_LAKE_SHARE", "1"),
-        ];
+        let mut env = vec![sysroot, ("LAKE_CACHE_DIR", lake_cache.as_str())];
         env.extend(cache.map(|v| ("LAKE_ARTIFACT_CACHE", v)));
         if side == "stock" {
             env.push(REFERENCE);
@@ -6332,11 +6355,7 @@ fn programs_of_their_sources(
         let base = scratch.join(side);
         let lake_cache = base.join("lake-cache").to_string_lossy().into_owned();
         let run = |dir: &Path, cache: bool| -> Result<Outcome, String> {
-            let mut env = vec![
-                sysroot,
-                ("LAKE_CACHE_DIR", lake_cache.as_str()),
-                ("SLEAN_LAKE_SHARE", "1"),
-            ];
+            let mut env = vec![sysroot, ("LAKE_CACHE_DIR", lake_cache.as_str())];
             if cache {
                 env.push(("LAKE_ARTIFACT_CACHE", "true"));
             }
