@@ -76,6 +76,7 @@ deleted (Stage 5).
   - A pattern Lean matches in `MetaM` (`match_expr`, `let_expr`) MUST see the term with an assigned metavariable at its head instantiated, then without its annotations (`instantiateMVarsIfMVarApp`, `Expr.cleanupAnnotations`).
   - `Nat` offsets (`isOffset?`, `evalNat`) MUST have one implementation, which `whnf`'s `cleanupNatOffsetMajor` uses too.
   - A unification that fails MUST take back the warnings logged inside it, as `checkpointDefEq` restores the message log, unless it stopped at a limit or an interrupt, which Lean's `catch` does not see.
+- **FR47 — An answer holds the question's own objects.** Two equal terms can be two objects, and `Sym` and `grind` compare terms by address. Where a native answer hands back a term of the question (the value `isDefEq` gives a metavariable), it MUST be the object the question holds, as Lean's is, not an equal one of an earlier question. A term inside one the engine knows already is not looked at again, so its objects can be an earlier question's.
 
 ## Verification plan
 
@@ -220,6 +221,7 @@ deleted (Stage 5).
 | FR43 | `oracle slean-tests` (tests/lean/meta/native_diag_fun_info.lean: type class resolutions with universe metavariables and a simp then a dsimp of 3 + 0 count the outParam unfoldings Meta counts, as stock; tests/lean/meta/native_eval_diag.lean: simp's report says outParam 11 times, as stock; positive control: the engine's own memos answered, and simp counted none) | integration |
 | FR44 | `oracle slean-tests` (tests/lean/meta/failed_theorem_signature.lean: a simp lemma whose proof failed is used by its statement, and the kernel reports the constant it never received) | integration |
 | FR46 | `oracle slean-tests` (tests/lean/meta/expr_comparisons.lean: a simproc that changes only metadata, simp +arith's atoms that differ in metadata or binder names, patterns under assigned metavariables; tests/lean/meta/nat_offset_major.lean: a match on a + (5 - 2); tests/lean/meta/def_eq_failure_drops_warnings.lean: exponent warnings of unifications that fail, succeed and stop at a limit; tests/lean/meta/random_nat_offsets.lean: 150 random pairs of Nat terms through isDefEq, whnf, dsimp, simp, simp +arith and the simprocs; positive control: 256 of its 1,650 lines differed before) | integration |
+| FR47 | `oracle slean-tests` (tests/lean/meta/answers_keep_the_questions_objects.lean: isDefEq on two equal terms that are two objects, alone and inside an implication; a goal that simp in sym => closes by address; without the change the second term's answer is the first) | integration |
 
 ## Decision log
 
