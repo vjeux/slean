@@ -437,6 +437,13 @@ impl Staged {
             if !d.staging.exists() {
                 continue;
             }
+            // One whose modules are of another number goes: nothing in it would be read again.
+            if outdated(&d.build) {
+                let old = d.staging.with_added_extension("old");
+                if std::fs::rename(&d.build, &old).is_ok() {
+                    let _ = std::fs::remove_dir_all(&old);
+                }
+            }
             // A build directory missing, or empty (made first so that a build going on sees the
             // package as having one): the staging renamed over it.
             let empty = std::fs::read_dir(&d.build).map_or(true, |mut rd| rd.next().is_none());
@@ -1187,12 +1194,52 @@ fn keep_raw(cache: &Path, entry: &Entry, holders: &[&Path]) {
     let _ = std::fs::remove_file(&part);
 }
 
-/// The packages whose build directory a local build wrote into (it is not empty).
+/// The packages whose build directory a local build wrote into (it is not empty), and whose files are read.
 fn local_builds(packages: &[(String, PathBuf)]) -> Vec<&(String, PathBuf)> {
+    let built = |build: &Path| std::fs::read_dir(build).is_ok_and(|mut rd| rd.next().is_some());
     packages
         .iter()
-        .filter(|(_, build)| std::fs::read_dir(build).is_ok_and(|mut rd| rd.next().is_some()))
+        .filter(|(_, build)| built(build) && !outdated(build))
         .collect()
+}
+
+/// spec 017 FR73: whether what was built in the build directory `build` is of another number, and will be
+/// built again or come from the channel: the pack an install left, else the first module there.
+pub fn outdated(build: &Path) -> bool {
+    use crate::held::{Is, is};
+    use slean_base::observe;
+    let mut dir = build.join("lib/lean");
+    let installed = dir.join(PACK_FILE);
+    if observe::is_file(&installed) {
+        return is(&installed) == Is::Other;
+    }
+    loop {
+        let mut names = observe::read_dir_names(&dir).unwrap_or_default();
+        names.sort();
+        for path in names.iter().map(|n| dir.join(n)) {
+            match path.extension().and_then(|x| x.to_str()) {
+                Some("slean") if observe::is_file(&path) => match is(&path) {
+                    // (one that holds nothing: `crate::held::hide`)
+                    Is::None => {}
+                    other => return other == Is::Other,
+                },
+                Some("olean") => {
+                    let trace = observe::read_to_string(path.with_extension("trace"));
+                    return trace
+                        .is_ok_and(|t| slean_base::made::by(&t) == slean_base::made::By::Another);
+                }
+                _ => {}
+            }
+        }
+        let Some(below) = names
+            .iter()
+            .map(|n| dir.join(n))
+            .find(|p| observe::is_dir(p))
+        else {
+            return false;
+        };
+        dir = below;
+    }
 }
 
 /// Whether the file `key` (`<package>/<path in its build directory>`) is not in the build
@@ -1824,6 +1871,7 @@ mod tests {
             lean_githash: "0".repeat(40),
             revision: 1,
             pack: 2,
+            made: "0123456789abcdef0123456789abcdef".into(),
         };
         for off in [
             Some("0"),
@@ -1838,8 +1886,10 @@ mod tests {
             assert_eq!(
                 base_url_for(on, &ch).as_deref(),
                 Some(
-                    format!("https://github.com/{OFFICIAL_REPO}/releases/download/v4.36.0-pk2.1")
-                        .as_str()
+                    format!(
+                        "https://github.com/{OFFICIAL_REPO}/releases/download/v4.36.0-pk2.1.01234567"
+                    )
+                    .as_str()
                 ),
                 "{on:?}"
             );

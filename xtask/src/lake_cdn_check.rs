@@ -806,17 +806,29 @@ pub fn run(args: &Args) -> Result<(), String> {
     let old = downloads::old_channel(&scratch, &toolchain, &dep, &rev)?;
     let now = mirror.join(&tag);
     let swapped = downloads::swapped_channel(&scratch, &toolchain, &now, &extra)?;
-    let wrong = downloads::wrong(&downloads::Setting {
+    let setting = downloads::Setting {
         lake: &lake,
         reference: &reference,
         scratch: &scratch,
         template: &template,
         channel: downloads::Channel { now, old, swapped },
-    })?;
+    };
+    let wrong = downloads::wrong(&setting)?;
     println!(
         "13. downloads wrong, cut, late or none {}",
         if wrong.is_empty() {
             "each build right, and the next one from the channel"
+        } else {
+            "WRONG"
+        }
+    );
+    failures.extend(wrong);
+    // 14. A dependency another slean compiled or installed (spec 017 FR73): see [`downloads::another_slean`].
+    let wrong = downloads::another_slean::wrong(&setting)?;
+    println!(
+        "14. a dependency of another slean's    {}",
+        if wrong.is_empty() {
+            "from the channel again, or compiled again, and read as stock Lake's"
         } else {
             "WRONG"
         }

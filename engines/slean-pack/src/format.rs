@@ -14,6 +14,8 @@ pub const MAGIC: [u8; 8] = *b"SLEANPK\x01";
 pub const REVISION: u32 = 2;
 /// The header's length.
 pub const HEADER_LEN: usize = 128;
+/// Where in the header the number of the slean that made the pack is (spec 017 FR73, 16 bytes).
+pub const MADE_AT: usize = 88;
 /// One base entry's length: content id (32) and the base's row counts of the shared tables.
 pub const BASE_LEN: usize = 64;
 /// One directory entry's length.

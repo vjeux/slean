@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod after_an_edit;
+mod another_slean;
 mod git_answers;
 mod left_tasks;
 mod names_of_lake;
@@ -6435,6 +6436,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a module runs once, whatever C or object of it a build asks for, as stock Lake's (spec 017 FR69)",
         once_wrong.is_empty(),
         once_wrong.join("\n"),
+    );
+    // 115. What a slean with another number wrote is built again (spec 017 FR73): see [`another_slean`].
+    let another = another_slean::wrong(&scratch.join("another-slean"), &lake, native_env[0])?;
+    step(
+        115,
+        "a module that a slean with another number wrote is built again, and read by nothing (spec 017 FR73)",
+        another.is_empty(),
+        another.join("\n"),
     );
     // 98. slean's entries in Lake's artifact cache are of its own build (spec 031 FR128): see
     // [`entries_of_their_builds`].
