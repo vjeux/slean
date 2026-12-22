@@ -3,9 +3,9 @@
 //! after a `-- incr-lake: <path>` line, then its edits, each after a
 //! `-- incr-lake: edit <path> [cut=<module>,…] [rebuilt=<module>,…]` line with the file's new
 //! text (and the other files the same edit writes, each after a `-- incr-lake: also <path>`
-//! line). The workspace is built, then each edit is made and the workspace built again: the modules
-//! `cut=` lists must have kept their outputs without being elaborated (the cut-off), those
-//! `rebuilt=` lists must have been elaborated again, and every output of the build (each module's
+//! line). The workspace is built, then each edit is made and the workspace built again: no module
+//! may have been kept (the cut-off is off on this branch; `cut=` lists the ones main's kept), and
+//! every output of the build (each module's
 //! pack or `.olean` parts, `.ilean`, trace with its messages, setup) must be byte for byte a clean
 //! build's of the same files in the same directory.
 
@@ -102,7 +102,6 @@ fn lake(
     ws: &Path,
     cache: &Path,
     log: &Path,
-    off: bool,
     proofs: Option<&Path>,
     oleans: bool,
 ) -> Result<String, String> {
@@ -126,11 +125,6 @@ fn lake(
         None => {
             cmd.env("SLEAN_PROOF_CACHE", "0");
         }
-    }
-    if off {
-        cmd.env("SLEAN_OFF", "xfile-cutoff");
-    } else {
-        cmd.env_remove("SLEAN_OFF");
     }
     let out = cmd
         .output()
@@ -279,16 +273,8 @@ pub fn scenario(lake_bin: &Path, dir: &Path, text: &str) -> Result<usize, String
         .any(|l| l.trim_end() == "-- incr-lake: proof-cache")
         .then(|| dir.join("proofs"));
     let oleans = proofs.is_some();
-    lake(
-        lake_bin,
-        &ws,
-        &cache,
-        &log,
-        false,
-        proofs.as_deref(),
-        oleans,
-    )
-    .map_err(|e| format!("the first build failed:\n{e}"))?;
+    lake(lake_bin, &ws, &cache, &log, proofs.as_deref(), oleans)
+        .map_err(|e| format!("the first build failed:\n{e}"))?;
     for (i, step) in steps.iter().enumerate() {
         let at = format!("edit {} ({})", i + 1, step.file);
         write(&step.file, &step.text)?;
@@ -296,15 +282,7 @@ pub fn scenario(lake_bin: &Path, dir: &Path, text: &str) -> Result<usize, String
             write(path, text)?;
         }
         let _ = std::fs::remove_file(&log);
-        let built = lake(
-            lake_bin,
-            &ws,
-            &cache,
-            &log,
-            false,
-            proofs.as_deref(),
-            oleans,
-        );
+        let built = lake(lake_bin, &ws, &cache, &log, proofs.as_deref(), oleans);
         let logged = std::fs::read_to_string(&log).unwrap_or_default();
         let (cut, again, restored) = decisions(&ws, &logged);
         // The clean build of the same files, in the same directory, with a cache of its own.
@@ -318,7 +296,6 @@ pub fn scenario(lake_bin: &Path, dir: &Path, text: &str) -> Result<usize, String
             &ws,
             &clean_cache,
             &dir.join("clean.log"),
-            false,
             None,
             oleans,
         );
@@ -379,17 +356,10 @@ pub fn scenario(lake_bin: &Path, dir: &Path, text: &str) -> Result<usize, String
                 texts.join("\n")
             ));
         }
-        for m in &step.cut {
-            if !cut.contains(m) {
-                return Err(format!(
-                    "{at}: {m} was not cut off (cut off: {cut:?}, elaborated: {again:?})\n{logged}"
-                ));
-            }
-        }
-        for m in &step.rebuilt {
-            if cut.contains(m) {
-                return Err(format!("{at}: {m} was cut off\n{logged}"));
-            }
+        // spec 043 FR16: the cut-off is off on this branch, so no module is kept, those the scenario
+        // marks for main's included.
+        if !cut.is_empty() {
+            return Err(format!("{at}: {cut:?} were cut off\n{logged}"));
         }
         for m in &step.restored {
             if !restored.contains(m) {

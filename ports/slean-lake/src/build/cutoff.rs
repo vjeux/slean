@@ -17,7 +17,7 @@
 //! sees anything the deltas list (`reuse::cross::conflict`). Its trace is then written for its new
 //! inputs, its outputs and log kept, as an up-to-date module's: its importers check it again in
 //! turn. Anything not known fails closed: the module is elaborated as Lake elaborates it.
-//! `SLEAN_LOG=incr` says what was decided and why; `SLEAN_OFF=xfile-cutoff` turns it off.
+//! It is off ([`enabled`]), and is being deleted. `SLEAN_LOG=incr` says what was decided and why.
 
 use slean_lean::reuse::cross::{self, ExportDigest};
 use slean_lean::reuse::fast::Changed;
@@ -40,10 +40,11 @@ fn log(what: &str) {
     slean_base::logln!("incr", "slean incr: {what}");
 }
 
-/// Whether the cut-off is on (`SLEAN_OFF=xfile-cutoff` turns it off).
+/// Whether the cut-off is on: never. It kept a module whose compiled code had folded an imported
+/// definition's value in, after that value changed, and `native_decide` proved `False` by that code
+/// (tests/stale_code.rs). Nothing turns it back on: main deletes it.
 pub fn enabled() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| !slean_base::off("xfile-cutoff"))
+    false
 }
 
 /// The cache directory of the workspace module `lean_file` (none for a package's module, under
