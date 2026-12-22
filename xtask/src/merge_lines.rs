@@ -2,13 +2,15 @@
 //! .gitattributes) for the line-keyed files every batch edits: `updates.txt`, the Mathlib
 //! canary, a crate's lib.rs. A three-way merge by key: a declaration's name for an
 //! entry, on or pending (`Lean.Name = path`, `# pending (why): …`), the line itself otherwise. A side's deletion or edit of a key the other side left alone wins;
-//! both sides changing one key differently is a conflict (spec 004 FR13; grind-elab, Dec 10:
+//! both sides changing one key differently is a conflict; and for specs, DIFFERENCES.md and other lists
+//! whose lines each stand for themselves, by line (`merge_rows`) (spec 004 FR13; grind-elab, Dec 10:
 //! `merge=union` kept deleted lines and both versions of an edited one, ~60 duplicate entries).
 //!
 //! `cargo xtask merge-lines --dedupe FILE...`: removes the exact duplicate lines of a key (the
 //! union merge's leftovers) and lists the keys whose duplicates differ, for their owners.
 
 use std::collections::HashMap;
+use std::ops::Range;
 use std::path::Path;
 
 pub const USAGE: &str = "  merge-lines BASE OURS THEIRS PATH | merge-lines --dedupe FILE...
@@ -134,6 +136,142 @@ pub fn merge(base: &str, ours: &str, theirs: &str) -> (String, usize) {
         }
     }
     (out, conflicts)
+}
+
+/// One change of a text: the lines of the base it takes out (none: an addition before the line at the
+/// range's start) and what stands there instead.
+type Change<'a> = (Range<usize>, Vec<&'a str>);
+
+/// The changes that turn the lines `from` into `to`.
+fn changes<'a>(from: &[&str], to: &[&'a str]) -> Vec<Change<'a>> {
+    let same = |a: &[&str], b: &[&str]| a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    let head = same(from, to);
+    let (from, to) = (&from[head..], &to[head..]);
+    // The longest common subsequence of what is left.
+    let mut common = vec![vec![0u32; to.len() + 1]; from.len() + 1];
+    for i in (0..from.len()).rev() {
+        for j in (0..to.len()).rev() {
+            common[i][j] = if from[i] == to[j] {
+                common[i + 1][j + 1] + 1
+            } else {
+                common[i + 1][j].max(common[i][j + 1])
+            };
+        }
+    }
+    let mut out = Vec::new();
+    let (mut i, mut j) = (0, 0);
+    while i < from.len() || j < to.len() {
+        let same = same(&from[i..], &to[j..]);
+        (i, j) = (i + same, j + same);
+        let (start, mut new) = (i, Vec::new());
+        // Up to the next line of both, or the end.
+        while (i, j) != (from.len(), to.len()) && (common[i][j] == 0 || from[i] != to[j]) {
+            if j == to.len() || i < from.len() && common[i + 1][j] >= common[i][j + 1] {
+                i += 1;
+            } else {
+                new.push(to[j]);
+                j += 1;
+            }
+        }
+        // Several units edited in a row: one change each, what is added after them with the last.
+        let mut at = head + start;
+        while head + i > at + 1 && new.len() >= head + i - at {
+            let more = new.split_off(1);
+            out.push((at..at + 1, std::mem::replace(&mut new, more)));
+            at += 1;
+        }
+        if head + i > at || !new.is_empty() {
+            out.push((at..head + i, new));
+        }
+    }
+    out
+}
+
+/// The three-way merge of lists of `units`, lines or parts of one: both sides' changes, ours first where
+/// both add at one place, what both add there once. A unit both change, each its own way, is `both`'s to
+/// merge, from the base's and what stands first in its place on each side; `None` when it can't, or when
+/// two changes overlap otherwise.
+fn merge_units(
+    [base, ours, theirs]: [&[&str]; 3],
+    both: impl Fn(&str, &str, &str) -> Option<String>,
+) -> Option<Vec<String>> {
+    let (mine, mut other) = (changes(base, ours), changes(base, theirs));
+    let mut kept = vec![true; base.len()];
+    // What stands before each unit of the base, and after the last: units added, then those in the place of
+    // units from there on.
+    let mut added = vec![Vec::new(); base.len() + 1];
+    let mut instead = vec![Vec::new(); base.len() + 1];
+    let mut put = |lines: Range<usize>, new: Vec<String>| {
+        kept[lines.clone()].fill(false);
+        let there = match lines.is_empty() {
+            true => &mut added[lines.start],
+            false => &mut instead[lines.start],
+        };
+        for l in new {
+            if l.trim().is_empty() || !there.contains(&l) {
+                there.push(l);
+            }
+        }
+    };
+    let owned = |new: &[&str]| new.iter().map(|l| l.to_string()).collect::<Vec<_>>();
+    for m in mine {
+        let shared = |t: &Change| m.0.start.max(t.0.start) < m.0.end.min(t.0.end);
+        let mut new = owned(&m.1);
+        while let Some(k) = other.iter().position(|t| shared(t)) {
+            let t = other.remove(k);
+            match (&m.1[..], &t.1[..]) {
+                _ if t == m => {}
+                ([], []) => put(t.0, vec![]),
+                ([a, ..], [b, more @ ..]) if m.0 == t.0 && m.0.len() == 1 => {
+                    new[0] = both(base[m.0.start], a, b)?;
+                    new.extend(owned(more));
+                }
+                _ => return None,
+            }
+        }
+        put(m.0, new);
+    }
+    for t in other {
+        put(t.0, owned(&t.1));
+    }
+    let mut out = Vec::new();
+    for i in 0..=base.len() {
+        out.append(&mut added[i]);
+        out.append(&mut instead[i]);
+        if i < base.len() && kept[i] {
+            out.push(base[i].to_string());
+        }
+    }
+    Some(out)
+}
+
+/// The parts of a line, each with the `; ` or `. ` that ends it.
+fn parts(line: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut rest = line;
+    while let Some(end) = rest.find("; ").into_iter().chain(rest.find(". ")).min() {
+        let (part, more) = rest.split_at(end + 2);
+        out.push(part);
+        rest = more;
+    }
+    out.push(rest);
+    out
+}
+
+/// The three-way merge of texts whose lines each stand for themselves (a requirement of a spec, a row of
+/// a table, a paragraph), and of a line both change by its sentences. `None` when both change one of those,
+/// each its own way. git's own merge finds a conflict wherever two changes touch, as when two branches each
+/// add a row (on the night of Dec 21, in a third of the landings).
+pub fn merge_rows(base: &str, ours: &str, theirs: &str) -> Option<String> {
+    let [o, a, b] = [base, ours, theirs].map(|t| t.lines().collect::<Vec<_>>());
+    let line = |o: &str, a: &str, b: &str| {
+        let [o, a, b] = [o, a, b].map(parts);
+        merge_units([&o, &a, &b], |_, _, _| None).map(|parts| parts.concat())
+    };
+    let lines = merge_units([&o, &a, &b], line)?;
+    let mut text = lines.join("\n");
+    text.extend((!text.is_empty()).then_some('\n'));
+    Some(text)
 }
 
 /// What [`dedupe`] did to a file.
@@ -354,10 +492,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Err("usage: merge-lines BASE OURS THEIRS PATH".into());
     };
     let read = |p: &str| std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"));
+    let (b, o, t) = (read(base)?, read(ours)?, read(theirs)?);
     let (merged, conflicts) = if path.ends_with("/src/lib.rs") {
-        merge_module_lists(&read(base)?, &read(ours)?, &read(theirs)?)?
+        merge_module_lists(&b, &o, &t)?
+    } else if path.ends_with(".md") || path.ends_with(".tsv") {
+        match merge_rows(&b, &o, &t) {
+            Some(merged) => (merged, 0),
+            None => (gits_merge(&b, &o, &t)?, 1),
+        }
     } else {
-        merge(&read(base)?, &read(ours)?, &read(theirs)?)
+        merge(&b, &o, &t)
     };
     std::fs::write(ours, merged).map_err(|e| format!("{ours}: {e}"))?;
     if conflicts > 0 {
@@ -414,6 +558,55 @@ mod tests {
         assert!(m2.contains("<<<<<<< ours\nLean.A.g = a::g\n=======\n# pending (perf): Lean.A.g = a::g\n>>>>>>> theirs\n"));
     }
 
+    /// spec 004 FR13: rows and requirements that two branches add at one place, or beside one the other
+    /// edits, are both kept; a line both edit is a conflict (positive control), and what both do is done once.
+    #[test]
+    fn rows_from_both_sides_merge() {
+        let base = "# spec\n\n- FR35 a\n\n| FR34 | x |\n| FR35 | y |\n\nend\n";
+        // Ours edits FR35 and adds a row for it; theirs adds FR36 and its row, and takes FR34's row away.
+        let ours = "# spec\n\n- FR35 a, b\n\n| FR34 | x |\n| FR35 | y |\n| FR35 | z |\n\nend\n";
+        let theirs = "# spec\n\n- FR35 a\n- FR36 c\n\n| FR35 | y |\n| FR36 | w |\n\nend\n";
+        let both =
+            "# spec\n\n- FR35 a, b\n- FR36 c\n\n| FR35 | y |\n| FR35 | z |\n| FR36 | w |\n\nend\n";
+        assert_eq!(merge_rows(base, ours, theirs).as_deref(), Some(both));
+        for (a, b) in [(base, theirs), (theirs, base), (theirs, theirs)] {
+            assert_eq!(merge_rows(base, a, b).as_deref(), Some(theirs));
+        }
+        // One row that both add to, in two places of it, and the same place of it changed twice.
+        let row = |tests: &str| format!("| FR17 | {tests} | unit |\n");
+        let base_row = row("a.lean (one); b.lean (two); c.lean");
+        let (one, two) = (
+            row("z.lean; a.lean (one); b.lean (two); c.lean"),
+            row("a.lean (one); b.lean (three); c.lean; d.lean"),
+        );
+        let all = row("z.lean; a.lean (one); b.lean (three); c.lean; d.lean");
+        assert_eq!(merge_rows(&base_row, &one, &two), Some(all));
+        let three = row("a.lean (one); b.lean (four); c.lean");
+        assert_eq!(merge_rows(&base_row, &two, &three), None);
+        // One side edits two rows in a row, the other the second of them, elsewhere in it.
+        let rows = |a: &str, b: &str| format!("- FR41 {a}\n- FR42 {b}\n");
+        let (base2, one2) = (rows("a", "b. c. d"), rows("A", "B. c. d"));
+        assert_eq!(
+            merge_rows(&base2, &one2, &rows("a", "b. c. D")),
+            Some(rows("A", "B. c. D"))
+        );
+        assert_eq!(merge_rows(&base2, &one2, &rows("a", "bb. c. d")), None);
+        let other = base.replace("FR35 a", "FR35 q");
+        assert_eq!(merge_rows(base, ours, &other), None);
+        assert_eq!(
+            merge_rows(base, &other, &base.replace("- FR35 a\n", "")),
+            None
+        );
+        // Both take one line away, one of them its neighbour too.
+        let (one, two) = (
+            base.replace("| FR34 | x |\n", ""),
+            base.replace("| FR34 | x |\n| FR35 | y |\n", ""),
+        );
+        assert_eq!(merge_rows(base, &one, &two).as_deref(), Some(two.as_str()));
+        assert_eq!(merge_rows("", "a\n", "b\n").as_deref(), Some("a\nb\n"));
+        assert_eq!(merge_rows("a\n", "", "a\n").as_deref(), Some(""));
+    }
+
     /// spec 004 FR13: --dedupe drops exact duplicates of a key and lists differing ones.
     #[test]
     fn exact_duplicates_are_dropped_and_differing_ones_listed() {
@@ -451,12 +644,9 @@ fn module_line(l: &str) -> bool {
     })
 }
 
-/// A crate's `src/lib.rs`: git's own three-way merge, then each conflict whose two sides only
-/// declare modules (both added a `pub mod …;` at one spot: tactics' and tactic-meta's startup
-/// modules, Dec 11) resolved as ours then theirs' new lines; any other conflict stays, with
-/// its markers. The merged text and the number of conflicts left (spec 004 FR13).
-pub fn merge_module_lists(base: &str, ours: &str, theirs: &str) -> Result<(String, usize), String> {
-    let dir = std::env::temp_dir().join(format!("slean-merge-mods-{}", std::process::id()));
+/// git's own three-way merge, each conflict with its markers and the base's lines.
+fn gits_merge(base: &str, ours: &str, theirs: &str) -> Result<String, String> {
+    let dir = std::env::temp_dir().join(format!("slean-merge-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let (b, o, t) = (dir.join("base"), dir.join("ours"), dir.join("theirs"));
     for (p, s) in [(&b, base), (&o, ours), (&t, theirs)] {
@@ -468,7 +658,15 @@ pub fn merge_module_lists(base: &str, ours: &str, theirs: &str) -> Result<(Strin
         .output()
         .map_err(|e| format!("git merge-file: {e}"))?;
     let _ = std::fs::remove_dir_all(&dir);
-    let merged = String::from_utf8_lossy(&out.stdout).to_string();
+    Ok(String::from_utf8_lossy(&out.stdout).to_string())
+}
+
+/// A crate's `src/lib.rs`: git's own three-way merge, then each conflict whose two sides only
+/// declare modules (both added a `pub mod …;` at one spot: tactics' and tactic-meta's startup
+/// modules, Dec 11) resolved as ours then theirs' new lines; any other conflict stays, with
+/// its markers. The merged text and the number of conflicts left (spec 004 FR13).
+pub fn merge_module_lists(base: &str, ours: &str, theirs: &str) -> Result<(String, usize), String> {
+    let merged = gits_merge(base, ours, theirs)?;
     let mut res = String::with_capacity(merged.len());
     let mut left = 0;
     let lines: Vec<&str> = merged.split_inclusive('\n').collect();
