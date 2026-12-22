@@ -416,7 +416,7 @@ pub struct Worker<
     /// What the block checker is made with ([`Worker::set_limits`], [`Worker::set_stack_room`],
     /// [`Worker::set_theorem_values`], [`Worker::count_unfolds`]).
     steps: Option<u64>,
-    cancel: Option<fn() -> bool>,
+    stop: Option<fn() -> Option<&'static str>>,
     stack_room: Option<usize>,
     theorem_values: Option<crate::TheoremSource>,
     counting: bool,
@@ -465,7 +465,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             store,
             env,
             steps: None,
-            cancel: None,
+            stop: None,
             stack_room: None,
             theorem_values: None,
             counting: false,
@@ -481,7 +481,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 super::Buffers::small(),
             ));
             b.loading = self.vk.loading;
-            b.set_limits(self.steps, self.cancel);
+            b.set_limits(self.steps, self.stop);
             if let Some(room) = self.stack_room {
                 b.set_stack_room(room);
             }
@@ -620,13 +620,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Bounds the checks that follow ([`Vk::set_limits`]): at most `steps` counted steps each, and
-    /// `cancel` polled; past either, a check declines.
-    pub fn set_limits(&mut self, steps: Option<u64>, cancel: Option<fn() -> bool>) {
-        self.vk.set_limits(steps, cancel);
+    /// `stop` polled; past the steps, or for the reason `stop` gives, a check declines.
+    pub fn set_limits(&mut self, steps: Option<u64>, stop: Option<fn() -> Option<&'static str>>) {
+        self.vk.set_limits(steps, stop);
         if let Some(b) = self.blk.as_mut() {
-            b.set_limits(steps, cancel);
+            b.set_limits(steps, stop);
         }
-        (self.steps, self.cancel) = (steps, cancel);
+        (self.steps, self.stop) = (steps, stop);
     }
 
     /// Declares the room left on the current thread's stack.

@@ -366,12 +366,10 @@ fn decide_cached(
     // Under `diagnostics`, the check counts the definitions it unfolds (spec 014 FR15; their
     // counts are the evaluation-based kernel's, spec 001 DEC-6).
     let diag = env.get_diag().is_enabled();
-    // A cancelled check stops as Lean's kernel stops one (spec 014 FR15).
-    if crate::interrupt::cancel_requested() {
-        return (
-            Err(Box::new(crate::exception::KernelError::Interrupted)),
-            Decided::Undecided,
-        );
+    // A cancelled check, or one in a process past its memory limit, stops as Lean's kernel stops one
+    // (spec 014 FR15, FR31).
+    if let Some(ex) = crate::interrupt::stop_requested().and_then(limit_exception) {
+        return (Err(ex), Decided::Undecided);
     }
     // slean-kernel's own speculative check, valid for this environment (which counted nothing).
     if !diag && let Some(e) = speculated() {
@@ -2419,7 +2417,7 @@ fn check_with<P: cache_access::CachePolicy>(
                         w.set_stack_room(room);
                         w.set_limits(
                             crate::interrupt::heartbeat_budget().map(|h| h as u64),
-                            Some(crate::interrupt::cancel_requested),
+                            Some(crate::interrupt::stop_requested),
                         );
                         let r = if quot {
                             w.add_quot()
@@ -2442,7 +2440,7 @@ fn check_with<P: cache_access::CachePolicy>(
                     // reference then times out or stops as Lean does.
                     w.set_limits(
                         crate::interrupt::heartbeat_budget().map(|h| h as u64),
-                        Some(crate::interrupt::cancel_requested),
+                        Some(crate::interrupt::stop_requested),
                     );
                     setup.set(t1.elapsed());
                     // The declaration's constants, decoded into the worker's overlay at orders 1..
@@ -3580,7 +3578,7 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
             w.set_stack_room(room);
             w.set_limits(
                 crate::interrupt::heartbeat_budget().map(|h| h as u64),
-                Some(crate::interrupt::cancel_requested),
+                Some(crate::interrupt::stop_requested),
             );
             // Under diagnostics, the worker counts the definitions it unfolds (spec 014 FR15).
             if unfolds {
@@ -3799,7 +3797,7 @@ pub(crate) fn kernel_query(
             w.set_stack_room(room);
             w.set_limits(
                 crate::interrupt::heartbeat_budget().map(|h| h as u64),
-                Some(crate::interrupt::cancel_requested),
+                Some(crate::interrupt::stop_requested),
             );
             let mut by_id: FxHashMap<ExprId, Expr> = FxHashMap::default();
             let mut fvars: FxHashMap<u32, Expr> = FxHashMap::default();
@@ -3982,7 +3980,7 @@ fn decode_query(
 /// declaration's own term nested past the scope's recursion depth, `deepRecursion`.
 fn limit_exception(why: &str) -> Option<Box<crate::exception::KernelError>> {
     use crate::exception::KernelError as K;
-    use slean_kernel::nbe::{CANCELLED, OUT_OF_STACK, OUT_OF_STEPS};
+    use slean_kernel::nbe::{CANCELLED, OUT_OF_MEMORY, OUT_OF_STACK, OUT_OF_STEPS};
     if why == OUT_OF_STEPS {
         if let Some(max) = crate::interrupt::heartbeat_budget() {
             crate::interrupt::set_ticks(crate::interrupt::ticks().max(max));
@@ -3990,6 +3988,8 @@ fn limit_exception(why: &str) -> Option<Box<crate::exception::KernelError>> {
         Some(Box::new(K::DeterministicTimeout))
     } else if why == CANCELLED {
         Some(Box::new(K::Interrupted))
+    } else if why == OUT_OF_MEMORY {
+        Some(Box::new(K::ExcessiveMemory))
     } else if why == OUT_OF_STACK || why == TOO_DEEP {
         Some(Box::new(K::DeepRecursion))
     } else {

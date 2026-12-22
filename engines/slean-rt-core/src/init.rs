@@ -383,6 +383,19 @@ pub fn lean_internal_set_max_heartbeat(max: usize) {
 pub fn lean_internal_set_max_memory(max: usize) {
     MAX_MEMORY.store(max, Ordering::Relaxed);
 }
+
+/// `check_memory` (`src/runtime/memory.cpp` of Lean v4.36.0) without its count of calls: whether the
+/// process holds at least the memory `lean -M` allows (`max_memory`), its peak resident set asked
+/// first, which is read faster than the current one.
+pub fn memory_exceeded() -> bool {
+    let max = MAX_MEMORY.load(Ordering::Relaxed) as u64;
+    // `ru_maxrss` is in bytes on macOS, in KiB elsewhere.
+    let unit = if cfg!(target_os = "macos") { 1 } else { 1024 };
+    max != 0
+        && crate::uv::sys::getrusage().is_ok_and(|u| u[2] * unit >= max)
+        && slean_base::mem::resident().is_none_or(|r| r >= max)
+}
+
 #[abi(frame)]
 pub fn lean_internal_get_hardware_concurrency(_unit: Owned) -> u32 {
     slean_base::concurrency::processors() as u32

@@ -918,12 +918,12 @@ pub(crate) struct Vk<
     stack_floor: usize,
     /// Counted steps (whnf, unfolding, definitional-equality and inference misses) left before
     /// the next poll, the steps counted at the polls so far, the most a check may take
-    /// (`u64::MAX`: no bound), and what tells it that it is cancelled ([`Vk::set_limits`]).
+    /// (`u64::MAX`: no bound), and what tells it to stop, and why ([`Vk::set_limits`]).
     poll_left: u32,
     poll_interval: u32,
     steps: u64,
     step_budget: u64,
-    cancel: Option<fn() -> bool>,
+    stop: Option<fn() -> Option<&'static str>>,
     /// The session about to start keeps the overlay's universe levels and their caches.
     keep_levels: bool,
     /// The run's heavy-declaration gate and this worker's claim on it (spec 014 FR28).
@@ -1014,6 +1014,9 @@ impl Dirty {
 pub const OUT_OF_STEPS: &str = "step budget exhausted";
 /// A cancelled check's decline ([`Worker::set_limits`]).
 pub const CANCELLED: &str = "cancelled";
+/// A check's decline in a process past its memory limit ([`Worker::set_limits`]), which Lean's
+/// kernel reports as `excessiveMemory` (spec 014 FR31).
+pub const OUT_OF_MEMORY: &str = "out of memory";
 /// A check's decline at its stack room ([`Worker::set_stack_room`]), which Lean's kernel reports
 /// as `deepRecursion` where its stack runs out.
 pub const OUT_OF_STACK: &str = "deep recursion";
@@ -1354,7 +1357,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             poll_interval: POLL_EVERY,
             steps: 0,
             step_budget: u64::MAX,
-            cancel: None,
+            stop: None,
             keep_levels: false,
             heavy: None,
             heavy_deferred: None,
@@ -1775,14 +1778,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Bounds the checks that follow: at most `steps` counted steps (whnf, unfolding,
-    /// definitional-equality and inference misses; `None`: no bound), and `cancel` asked every
-    /// [`POLL_EVERY`] steps whether the check is cancelled. A check that runs out or is
-    /// cancelled declines: the kernel on `addDecl` then leaves the declaration to the reference,
-    /// which times out or stops as Lean does (spec 014 FR15).
-    pub fn set_limits(&mut self, steps: Option<u64>, cancel: Option<fn() -> bool>) {
+    /// definitional-equality and inference misses; `None`: no bound), and `stop` asked every
+    /// [`POLL_EVERY`] steps whether the check stops, and why ([`CANCELLED`], [`OUT_OF_MEMORY`]).
+    /// A check that runs out or is stopped declines, and the kernel on `addDecl` reports the limit
+    /// as Lean's kernel does (spec 014 FR15, FR31).
+    pub fn set_limits(&mut self, steps: Option<u64>, stop: Option<fn() -> Option<&'static str>>) {
         self.step_budget = steps.unwrap_or(u64::MAX);
         self.steps = 0;
-        self.cancel = cancel;
+        self.stop = stop;
         self.next_poll();
     }
 
@@ -1796,7 +1799,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.poll_left = self.poll_interval;
     }
 
-    /// One counted step: every [`POLL_EVERY`] of them, a poll of the budget and the cancel
+    /// One counted step: every [`POLL_EVERY`] of them, a poll of the budget and the `stop`
     /// callback.
     #[inline(always)]
     pub(super) fn count_step(&mut self) -> R<()> {
@@ -1812,8 +1815,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn poll(&mut self) -> R<()> {
         self.steps = self.steps.saturating_add(u64::from(self.poll_interval));
         self.next_poll();
-        if self.cancel.is_some_and(|c| c()) {
-            return decline(CANCELLED);
+        if let Some(why) = self.stop.and_then(|stop| stop()) {
+            return decline(why);
         }
         if self.steps > self.step_budget {
             return decline(OUT_OF_STEPS);

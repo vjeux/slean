@@ -133,6 +133,15 @@ pub(crate) fn cancel_requested() -> bool {
     CANCEL_TK.with(|c| c.borrow().as_ref().is_some_and(cancel_tk_is_set))
 }
 
+/// Why the check running now stops, if it does (`check_system`): the process past its memory limit
+/// (`check_memory`), or its cancellation token set.
+pub(crate) fn stop_requested() -> Option<&'static str> {
+    use slean_kernel::nbe::{CANCELLED, OUT_OF_MEMORY};
+    let stop = |why, now: bool| now.then_some(why);
+    stop(OUT_OF_MEMORY, slean_rt::init::memory_exceeded())
+        .or_else(|| stop(CANCELLED, cancel_requested()))
+}
+
 /// `scope_max_heartbeat`, `scope_max_rec_depth` and `scope_cancel_tk` together, as the
 /// kernel entry points set them up.
 pub(crate) struct Scopes {

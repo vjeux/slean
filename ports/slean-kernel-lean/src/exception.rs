@@ -75,6 +75,7 @@ pub(crate) enum KernelError {
     /// A C++ `exception` (including a plain `kernel_exception(env, msg)`).
     Other(String),
     DeterministicTimeout,
+    ExcessiveMemory,
     DeepRecursion,
     Interrupted,
 }
@@ -273,6 +274,7 @@ impl KernelError {
             }
             Other(msg) => Exception::other(LString::new(&msg)),
             DeterministicTimeout => Exception::deterministic_timeout(),
+            ExcessiveMemory => Exception::excessive_memory(),
             DeepRecursion => Exception::deep_recursion(),
             Interrupted => Exception::interrupted(),
         };
