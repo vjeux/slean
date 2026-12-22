@@ -2394,9 +2394,7 @@ impl ReduceCtx for MetaCtx<'_> {
         if custom.is_none()
             && let Some(&cached) = self.unfold.borrow().get(&key)
         {
-            let b = cached == UnfoldCached::Yes;
-            synth_shadow::log_unfold(self.transparency, self.acfg.can_unfold_at_matcher, n, b);
-            return b;
+            return cached == UnfoldCached::Yes;
         }
         let name = self.name_obj(st, n);
         let hidden =
@@ -2451,12 +2449,10 @@ impl ReduceCtx for MetaCtx<'_> {
         } else {
             UnfoldCached::No
         };
-        let b = cached == UnfoldCached::Yes;
         if custom.is_none() {
             self.unfold.borrow_mut().insert(key, cached);
         }
-        synth_shadow::log_unfold(self.transparency, self.acfg.can_unfold_at_matcher, n, b);
-        b
+        cached == UnfoldCached::Yes
     }
 
     /// Meta's `whnfCore` reductions the kernel does not know: a matcher's application
@@ -6385,7 +6381,7 @@ fn current_ngen(m: &MetaM<'_>) -> (Name, u64) {
 
 /// The Meta context of the question `m` is at (its configuration, options and environment).
 /// What the engine reads of Meta's options.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy)]
 struct OptionValues {
     max_synth_pending_depth: u32,
     flags: slean_meta_arena::Flags,
