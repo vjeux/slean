@@ -124,7 +124,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(false);
         };
         self.deq_memo.insert(key, found);
-        self.log(super::region::Undo::DeqMemo(key));
         Ok(r)
     }
 
@@ -217,7 +216,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
         };
         self.same_terms.insert(key, r);
-        self.log(super::region::Undo::SameTerms(key));
         Ok(r)
     }
 
@@ -766,7 +764,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(true);
         }
         self.deq_fail.insert(key, ());
-        self.log(super::region::Undo::DeqFail(key));
         Ok(false)
     }
 

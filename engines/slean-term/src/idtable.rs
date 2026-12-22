@@ -128,47 +128,6 @@ impl IdTable {
         self.len += 1;
     }
 
-    /// Removes `id`, held with hash `h32` (spec 014 FR30: a region's values go when it is rolled
-    /// back): the entries after it in its run move back over the hole, so that every entry
-    /// stays reachable from its home slot.
-    pub fn remove(&mut self, h32: u32, id: u32) {
-        let mask = self.slots.len() - 1;
-        let mut i = Self::home(mask, h32);
-        loop {
-            let [id1, _] = self.slots[i];
-            if id1 == 0 {
-                debug_assert!(false, "id {id} is not in the table");
-                return;
-            }
-            if id1 == id + 1 {
-                break;
-            }
-            i = (i + 1) & mask;
-        }
-        let mut j = i;
-        loop {
-            j = (j + 1) & mask;
-            let s = self.slots[j];
-            if s[0] == 0 {
-                break;
-            }
-            let k = Self::home(mask, s[1]);
-            // The entry at `j` may fill the hole at `i` when its home is not cyclically in
-            // `(i, j]`.
-            let movable = if i <= j {
-                k <= i || k > j
-            } else {
-                k <= i && k > j
-            };
-            if movable {
-                self.write(i, s);
-                i = j;
-            }
-        }
-        self.slots[i] = [0, 0];
-        self.len -= 1;
-    }
-
     #[cold]
     #[inline(never)]
     fn grow(&mut self) {
@@ -248,11 +207,6 @@ impl IdTable {
     pub fn bytes(&self) -> usize {
         self.slots.capacity() * 8
     }
-
-    /// The ids it holds (spec 014 FR30's check after a rollback).
-    pub fn ids(&self) -> impl Iterator<Item = u32> + '_ {
-        self.slots.iter().filter(|s| s[0] != 0).map(|s| s[0] - 1)
-    }
 }
 
 #[cfg(test)]
@@ -285,20 +239,18 @@ mod tests {
     }
 
     /// spec 014 FR1: a reset empties every slot whatever wrote it since the last one (a few
-    /// inserts, an insert past an eighth of the table, the moves of a removal, a growth), so
-    /// that nothing it held is found after it, and an empty table resets to empty.
+    /// inserts, an insert past an eighth of the table, a growth), so that nothing it held is found
+    /// after it, and an empty table resets to empty.
     #[test]
     fn a_reset_empties_whatever_was_written() {
         let mut t = IdTable::with_capacity(64);
         let empty = |t: &IdTable| t.slots.iter().all(|s| *s == [0, 0]);
         t.reset(64);
         assert!(empty(&t));
-        // A few entries, some removed (their runs' entries move back).
+        // A few entries, in runs.
         for id in 0..6u32 {
             t.insert(id % 2, id);
         }
-        t.remove(0, 0);
-        t.remove(1, 3);
         t.reset(64);
         assert!(empty(&t) && t.len() == 0);
         assert!(t.find_or_vacant(0, |_| true).is_err());
@@ -326,29 +278,5 @@ mod tests {
         t.shrink_to(8);
         t.reset(8);
         assert!(empty(&t) && t.len() == 0);
-    }
-
-    /// spec 014 FR30: entries removed from the id table, in any order and across a growth, are
-    /// gone, and every other entry is still found.
-    #[test]
-    fn the_id_table_finds_what_is_left_after_removals() {
-        let mut t = IdTable::with_capacity(4);
-        // Few distinct hashes: long runs, wrapping around the table.
-        let h = |id: u32| id.wrapping_mul(2_654_435_761) % 23;
-        for id in 0..3000u32 {
-            t.insert(h(id), id);
-        }
-        let gone = |id: u32| id % 3 == 1 || (1000..1400).contains(&id);
-        for id in (0..3000u32).rev().filter(|&id| gone(id) && id % 2 == 0) {
-            t.remove(h(id), id);
-        }
-        for id in (0..3000u32).filter(|&id| gone(id) && id % 2 == 1) {
-            t.remove(h(id), id);
-        }
-        for id in 0..3000u32 {
-            let found = t.find_or_vacant(h(id), |x| x == id).is_ok();
-            assert_eq!(found, !gone(id), "{id}");
-        }
-        assert_eq!(t.len(), (0..3000u32).filter(|&id| !gone(id)).count());
     }
 }

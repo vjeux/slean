@@ -52,7 +52,6 @@ mod infer;
 mod memomap;
 mod prelude;
 mod quot;
-mod region;
 mod terms;
 mod value;
 mod whnf;
@@ -921,28 +920,6 @@ pub(crate) struct Vk<
     heavy: Option<Box<heavy::Claim>>,
     /// The ticket and bytes of the declaration whose check the gate deferred.
     heavy_deferred: Option<(u64, usize)>,
-    /// spec 014 FR30: the regions open, the value mark of the innermost, the session size from which
-    /// they open, whether they must be kept, the writes they undo, and the rollbacks so far and
-    /// the values they gave back.
-    regions: u32,
-    region_vals: u32,
-    /// The value and environment marks of the outermost open region.
-    region_base: (u32, u32),
-    region_from: usize,
-    region_kept: u32,
-    undo: Vec<region::Undo>,
-    pub(crate) region_rollbacks: u64,
-    pub(crate) region_freed: u64,
-    /// What the session's rollbacks forgot that a later check could ask for again (spec 014
-    /// FR30): a Bloom filter of the nodes of applications over older values whose normal form a
-    /// region computed.
-    forgotten: Vec<u64>,
-    /// The session's checks that asked again for what a rollback forgot, each keeping the regions
-    /// open then.
-    pub(crate) region_recomputes: u64,
-    /// The bytes of big numbers' digits rollbacks gave back since the C library's heap was last
-    /// trimmed for them (spec 014 FR28).
-    region_big_freed: usize,
 }
 
 /// Values the checker refers to.
@@ -1303,23 +1280,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             keep_levels: false,
             heavy: None,
             heavy_deferred: None,
-            regions: 0,
-            region_vals: 0,
-            region_base: (0, 0),
-            region_from: region::region_from(),
-            region_kept: 0,
-            undo: Vec::new(),
             cheap_core: b.memos.cheap_core,
             cheap_left: false,
             k_refused: false,
             turn: 0,
             asked_vals: 0,
             asked: Vec::new(),
-            region_rollbacks: 0,
-            region_freed: 0,
-            forgotten: Vec::new(),
-            region_recomputes: 0,
-            region_big_freed: 0,
         };
         vk.start_session();
         vk.set_stack_room(4 << 20);
@@ -1414,10 +1380,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.spine.clear();
         self.big_nats.clear();
         self.big_bytes = 0;
-        if !self.forgotten.is_empty() {
-            self.forgotten.clear();
-        }
-        self.region_from = region::region_from();
         self.big_hashes.clear();
         self.big_index.clear();
         self.envs.clear();
@@ -1531,7 +1493,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         vec(&mut self.big_hashes, 1 << 10);
         vec(&mut self.lctx, 1 << 10);
         vec(&mut self.scope, 1 << 10);
-        vec(&mut self.undo, 1 << 12);
         if self.big_index.capacity() > 1 << 18 {
             self.big_index = HashTable::with_capacity(1 << 16);
         }
@@ -1630,12 +1591,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + self.env_index.bytes()
             + map(&self.collapsed);
         let overlay = self.st.local_bytes() + vec(&self.lctx);
-        // The regions' undo log and the filter of what their rollbacks forgot (FR30): a worker
-        // whose regions logged hundreds of millions of writes kept their room for the rest of the
-        // run, unseen by the heavy gate.
-        let caches = vec(&self.undo)
-            + vec(&self.forgotten)
-            + self.eval_memo.bytes()
+        let caches = self.eval_memo.bytes()
             + self.deq_memo.bytes()
             + self.deq_fail.bytes()
             + self.same_terms.bytes()
@@ -2231,12 +2187,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     #[inline(always)]
     fn memo_mut(&mut self, v: V) -> &mut Memo {
-        // An older value's memo is restored by a rollback (spec 014 FR30); `region_vals` is 0 with
-        // no region open.
-        if v.0 < self.region_vals {
-            let old = *self.memo(v);
-            self.undo.push(region::Undo::Memo(v.0, old));
-        }
         if v.0 < self.asked_vals {
             self.asked.push(v.0);
         }
@@ -2590,7 +2540,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             vals.insert(0, v);
             let r = self.mk_frame(&vals);
             self.collapsed.insert((v.0, env.0), r);
-            self.log(region::Undo::Collapsed(v.0, env.0));
             return r;
         }
         stat!(self.new_envs);
@@ -2960,7 +2909,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         stat!(self.trim_pushes += k as usize);
         let out = self.frame_at_hashed(start, h.finish());
         self.trim_cache[slot] = (env.0, mask, out.0);
-        self.log(region::Undo::Trim(slot as u32));
         out
     }
 
@@ -3028,7 +2976,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.frame_at(start)
         };
         self.trim_cache[slot] = (env.0, key, out.0);
-        self.log(region::Undo::Trim(slot as u32));
         out
     }
 
@@ -3276,12 +3223,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         debug_assert_eq!(self.tag(fv), Tag::FVar);
         debug_assert_eq!(self.scope.last(), Some(&fv), "locals close in order");
         self.scope.pop();
-    }
-
-    /// The steps counted so far in this check.
-    #[inline]
-    pub(super) fn step_count(&self) -> u64 {
-        self.steps + u64::from(self.poll_interval - self.poll_left)
     }
 
     /// One step of a bounded computation ([`Vk::probe`]), and a counted step
@@ -3575,141 +3516,6 @@ mod buffers_tests {
         assert_eq!(kinds, "Nat.succ 1 10, Nat 10, Const 7");
     }
 
-    /// spec 014 FR30: a region's rollback carries what it found about older values (a memo field
-    /// spec 014 FR30: a big number a region made and its result names is moved across the
-    /// rollback: the same number, its digits counted once.
-    #[test]
-    fn a_region_s_big_result_is_moved_across_its_rollback() {
-        let store = slean_term::Store::new().freeze();
-        let env = crate::build_env(&store, &[]).expect("an empty environment");
-        let mut w: Vk<'_> = Vk::new(&store, &env);
-        let old = w.mk_nat_small(1);
-        let x = w.mk_app(w.w.nat_succ, old);
-        let before = w.big_bytes;
-        let m = w.region_mark();
-        for i in 0..20 {
-            w.mk_nat_owned(num_bigint::BigUint::from(3u8) << (200 + i));
-        }
-        let big = num_bigint::BigUint::from(5u8) << 100_000u32;
-        let r = w.mk_nat_owned(big.clone());
-        // Twice: the result, and a memo field of an older value.
-        w.memo_mut(x).whnf = r;
-        let r = w.region_close(m, Ok(r)).expect("a result");
-        assert_eq!(w.region_rollbacks, 1, "rolled back");
-        let n = w.node(r);
-        assert_eq!(n.tag, Tag::NatBig);
-        assert_eq!(w.big_nats[n.a as usize], big);
-        assert_eq!(w.memo(x).whnf, r, "the memo field names the same value");
-        assert_eq!(w.big_bytes, before + (big.bits() as usize).div_ceil(8) + 16);
-    }
-
-    /// spec 014 FR30: regions are off by default (`nbe-region-from` unset).
-    #[test]
-    fn regions_are_off_by_default() {
-        if slean_base::tune::<usize>("nbe-region-from").is_none() {
-            assert_eq!(super::region::region_from(), usize::MAX);
-        }
-    }
-
-    /// spec 014 FR30: regions open in a session of few values holding many big numbers' digits,
-    /// and a region that made big numbers of many digits is rolled back, few values as it made.
-    #[test]
-    fn regions_open_and_roll_back_for_big_numbers() {
-        let store = slean_term::Store::new().freeze();
-        let env = crate::build_env(&store, &[]).expect("an empty environment");
-        let mut w: Vk<'_> = Vk::new(&store, &env);
-        w.region_from = 1 << 30;
-        let closed = w.mk_nat_small(1);
-        assert!(
-            w.region_open(closed).is_none(),
-            "few values, no big numbers"
-        );
-        w.big_bytes = 64 << 20;
-        let m = w
-            .region_open(closed)
-            .expect("a region: the session holds big numbers");
-        let big = num_bigint::BigUint::from(1u8) << (1u32 << 20);
-        w.mk_nat_owned(big);
-        let r = w.region_close(m, Ok(closed)).expect("a result");
-        assert_eq!(r, closed);
-        assert_eq!(w.region_rollbacks, 1, "a megabit number made: rolled back");
-        assert_eq!(w.big_bytes, 64 << 20, "its digits given back");
-    }
-
-    /// naming a literal it made is made again past the rollback), and a region that found what
-    /// it cannot carry (a closure) is kept.
-    #[test]
-    fn a_rollback_carries_what_it_found_about_older_values() {
-        let store = slean_term::Store::new().freeze();
-        let env = crate::build_env(&store, &[]).expect("an empty environment");
-        let mut w: Vk<'_> = Vk::new(&store, &env);
-        let old = w.mk_nat_small(1);
-        let x = w.mk_app(w.w.nat_succ, old);
-        let m = w.region_mark();
-        for i in 0..20 {
-            w.mk_nat_small(100 + i);
-        }
-        let found = w.mk_nat_small(2);
-        w.memo_mut(x).whnf = found;
-        let r = w.region_close(m, Ok(old)).expect("a result");
-        assert_eq!(r, old);
-        assert_eq!(w.region_rollbacks, 1, "rolled back");
-        let carried = w.memo(x).whnf;
-        assert_eq!(
-            w.node(carried),
-            Node::new(Tag::Nat, false, 2, 0, 0, 0),
-            "carried"
-        );
-        // A closure found about an older value: the region is kept.
-        let m = w.region_mark();
-        for i in 0..20 {
-            w.mk_nat_small(200 + i);
-        }
-        let y = w.mk_app(w.w.nat_succ, carried);
-        let _ = y;
-        let lam = w.intern(Node::new(Tag::Lam, false, 0, 0, 0, 0));
-        w.memo_mut(x).ty = lam;
-        w.region_close(m, Ok(old)).expect("a result");
-        assert_eq!(w.region_rollbacks, 1, "kept");
-        assert_eq!(w.memo(x).ty, lam);
-    }
-
-    /// spec 014 FR30: a rollback remembers the applications over older values whose normal form
-    /// its region computed; a check that asks for one again and computes it at length stops the
-    /// session's rollbacks, a cheap one does not.
-    #[test]
-    fn computing_again_what_a_rollback_forgot_at_length_stops_rollbacks() {
-        let store = slean_term::Store::new().freeze();
-        let env = crate::build_env(&store, &[]).expect("an empty environment");
-        let mut w: Vk<'_> = Vk::new(&store, &env);
-        w.region_from = 0;
-        let x = w.mk_nat_small(1);
-        let m = w.region_mark();
-        for i in 0..20 {
-            w.mk_nat_small(100 + i);
-        }
-        let app = w.mk_app(w.w.nat_succ, x);
-        let two = w.mk_nat_small(2);
-        w.memo_mut(app).whnf = two;
-        let n = w.node(app);
-        w.region_close(m, Ok(x)).expect("a result");
-        assert_eq!(w.region_rollbacks, 1);
-        assert!(
-            w.whnf_forgotten(&n),
-            "the application is remembered as forgotten"
-        );
-        let s0 = w.step_count();
-        w.recomputed(s0);
-        assert_eq!(w.region_from, 0, "computed again cheaply: rollbacks go on");
-        w.steps += super::region::RECOMPUTE_STEPS;
-        w.recomputed(s0);
-        assert_eq!(
-            w.region_from,
-            usize::MAX,
-            "computed again at length: no more rollbacks"
-        );
-    }
-
     /// spec 014 FR28: a worker holding room of the heavy gate (a deferred declaration checked
     /// again) gives it back with its session.
     #[test]
@@ -3726,21 +3532,6 @@ mod buffers_tests {
         w.reset_session();
         assert!(!w.holds_heavy());
         assert_eq!(gate.held(), (0, 0), "its room is back");
-    }
-
-    /// spec 014 FR30: the regions' undo log counts in a worker's bytes, and its room goes back
-    /// with its session.
-    #[test]
-    fn the_undo_log_counts_and_gives_its_room_back() {
-        let store = slean_term::Store::new().freeze();
-        let env = crate::build_env(&store, &[]).expect("an empty environment");
-        let mut w: Vk<'_> = Vk::new(&store, &env);
-        let before = w.held_bytes()[3];
-        w.undo.reserve(1 << 20);
-        let entry = std::mem::size_of::<super::region::Undo>();
-        assert!(w.held_bytes()[3] >= before + (1 << 20) * entry, "counted");
-        w.reset_session();
-        assert!(w.undo.capacity() <= 4 << 12, "given back");
     }
 
     /// spec 014 FR28: a session's big numbers count in its bytes by their digits, until the

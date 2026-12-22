@@ -171,9 +171,9 @@ impl HeavyGate {
 
     /// Takes room for the `bytes` a deferred declaration of `ticket` reached: when the heavy
     /// workers leave it, or hold nothing. Not past the budget for being older than them all: the
-    /// younger ones were to stop at their next growth, but a worker whose regions keep it flat
-    /// (FR30) does not grow, and three such declarations, each let in past the budget, held
-    /// 106 GiB of a 45 GiB budget for 20 minutes (a CFSG check at -j 88, gruszka-verify, Dec 15).
+    /// younger ones stop at their next growth, and a worker that no longer grows holds what it has.
+    /// Three declarations, each let in past the budget, held 106 GiB of a 45 GiB budget for 20
+    /// minutes (a CFSG check at -j 88, gruszka-verify, Dec 15).
     pub(crate) fn try_reserve(&self, ticket: u64, bytes: usize) -> bool {
         let mut st = self.lock();
         let room = st.used + bytes <= self.budget || st.heavy.is_empty();
@@ -320,7 +320,7 @@ mod tests {
         gate.release(a, 80);
         let mut c = 0;
         assert!(gate.grow(&mut c, 90));
-        // b is older than c, which may stop growing (its regions keep it flat): b waits.
+        // b is older than c, which may stop growing: b waits.
         assert!(!gate.try_reserve(b, 40), "no room");
         assert_eq!(gate.held(), (90, 1));
         gate.release(c, 90);
