@@ -124,7 +124,8 @@ fn timers_tick_stop_and_cancel() {
 
 /// spec 003 FR19: `Std.Internal.UV.Signal`'s entries over the frame: a one-shot signal's promise is
 /// resolved with Lean's signal number when the signal arrives; a canceled repeating signal keeps
-/// listening (a signal before the next `next` is kept); a stopped one's `next` is never resolved.
+/// listening (Lean v4.33.1 drops a signal that comes before the next `next`; v4.36 keeps it); a stopped one's
+/// `next` is never resolved.
 #[cfg(unix)]
 #[test]
 fn signals_arrive_cancel_and_stop() {
@@ -150,9 +151,11 @@ fn signals_arrive_cancel_and_stop() {
         std::thread::sleep(std::time::Duration::from_millis(20));
         let second = value(lean_uv_signal_next(every));
         assert!(
-            resolved_within(second, 5000),
-            "the signal that came while canceled is kept"
+            !resolved_within(second, 50),
+            "the signal that came while canceled is dropped"
         );
+        libc::kill(libc::getpid(), libc::SIGUSR2);
+        assert!(resolved_within(second, 5000), "the next signal arrives");
         assert!(lean_io_result_is_ok(lean_uv_signal_stop(every)));
         let stopped = value(lean_uv_signal_next(every));
         assert!(
@@ -174,13 +177,15 @@ fn the_loop_answers_and_names_resolve() {
     use slean_rt_core::uv::event_loop::*;
     init();
     let s = |t: &str| slean_rt_core::string::mk_string(t);
-    // SAFETY: the entries' Lean signatures: borrowed options and strings, owned results.
+    // SAFETY: the entries' Lean signatures: owned options (Lean v4.33.1's `configure`, whose result is the
+    // plain unit), borrowed strings, owned results.
     unsafe {
         let opts = lean_alloc_ctor(0, 0, 2);
         lean_ctor_set_uint8(opts, 0, 0);
         lean_ctor_set_uint8(opts, 1, 0);
-        assert!(lean_io_result_is_ok(lean_uv_event_loop_configure(opts)));
-        let _ = lean_uv_event_loop_alive();
+        assert_eq!(lean_uv_event_loop_configure(opts), lean_box(0));
+        // v4.33.1 counts the loop's own wake-up handle as work
+        assert_eq!(lean_uv_event_loop_alive(), 1);
         let (host, none) = (s("localhost"), s(""));
         let p = value(lean_uv_dns_get_info(host, none, 1));
         let got = promised(p);
@@ -190,7 +195,7 @@ fn the_loop_answers_and_names_resolve() {
         let bad = s("l\u{f6}calhost");
         assert!(!lean_io_result_is_ok(lean_uv_dns_get_info(bad, none, 0)));
         assert!(!lean_io_result_is_ok(lean_uv_dns_get_info(none, none, 0)));
-        for o in [opts, host, none, p, bad] {
+        for o in [host, none, p, bad] {
             lean_dec(o);
         }
     }

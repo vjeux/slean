@@ -649,7 +649,7 @@ fn net_addresses_round_trip() {
 /// spec 003 FR19: sharing, the runtime's version strings and small big integers over the frame: two
 /// equal constructors are equal and hash alike for `sharecommon` (a different scalar is not), and
 /// `ShareCommon.shareCommon'` makes them one object; the commit, build type and bundled library
-/// versions read as Lean v4.36.0's; `lean_big_int_to_int` makes an integer of its argument.
+/// versions read as Lean v4.33.1's; `lean_big_int_to_int` makes an integer of its argument.
 #[test]
 fn sharing_versions_and_integers_answer() {
     use slean_rt_core::init::{
@@ -691,7 +691,7 @@ fn sharing_versions_and_integers_answer() {
         };
         assert_eq!(
             text(lean_get_githash(lean_box(0))),
-            "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+            "819816b2e0a3bf405af45ae5c7af2491d8f5bee6"
         );
         assert_eq!(text(lean_internal_get_build_type(lean_box(0))), "Release");
         assert_eq!(lean_libuv_version(lean_box(0)), lean_box(0x013000));
@@ -789,25 +789,25 @@ fn platform_version_and_io_error_entries_answer() {
             lean_decode_io_error(libc::ENOENT, name),
             20,
             Some(b"f.txt"),
-            "no such file or directory",
+            "No such file or directory",
         );
         kind(
             lean_decode_io_error(libc::ENOENT, null),
             20,
             Some(b""),
-            "no such file or directory",
+            "No such file or directory",
         );
         kind(
             lean_decode_io_error(libc::EINVAL, name),
             19,
             Some(b"f.txt"),
-            "invalid argument",
+            "Invalid argument",
         );
         kind(
             lean_decode_io_error(libc::EINVAL, null),
             5,
             None,
-            "invalid argument",
+            "Invalid argument",
         );
         kind(
             lean_decode_uv_error(-libc::EEXIST, name),

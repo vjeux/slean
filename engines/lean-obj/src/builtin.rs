@@ -37,6 +37,9 @@ pub enum BuiltinKind {
     GrindUpPropagator = 8,
     /// `registerBuiltinDownwardPropagator` (`@[builtin_grind_propagator ↓]`).
     GrindDownPropagator = 9,
+    /// `Lean.Elab.Tactic.BVDecide.Frontend.addBVNormalizeProcBuiltinAttr` (Lean v4.33's
+    /// `@[builtin_bv_normalize_proc]`, which `builtin_simproc [bv_normalize]` expands to).
+    BvNormalizeProcAttr = 10,
 }
 
 /// The `KeyedDeclsAttribute` table a keyed builtin attribute adds to.
@@ -121,6 +124,13 @@ pub enum BuiltinData {
         boxed: &'static str,
         arity: u32,
     },
+    /// `addBVNormalizeProcBuiltinAttr decl post proc` (Lean v4.33's `bv_normalize` simprocs),
+    /// `proc` the declaration's closure as `Sum.inl` (the attribute refuses a dsimproc).
+    BvNormalizeProcAttr {
+        post: bool,
+        boxed: &'static str,
+        arity: u32,
+    },
     /// `registerBuiltinCbvSimproc decl keys proc` (keys as [`BuiltinData::SimprocDecl`]'s).
     CbvSimprocDecl {
         keys: &'static [&'static str],
@@ -202,6 +212,7 @@ impl BuiltinEntry {
             BuiltinData::SimprocDecl { .. } => BuiltinKind::SimprocDecl,
             BuiltinData::SimprocAttr { seval: false, .. } => BuiltinKind::SimprocAttr,
             BuiltinData::SimprocAttr { seval: true, .. } => BuiltinKind::SEvalprocAttr,
+            BuiltinData::BvNormalizeProcAttr { .. } => BuiltinKind::BvNormalizeProcAttr,
             BuiltinData::CbvSimprocDecl { .. } => BuiltinKind::CbvSimprocDecl,
             BuiltinData::CbvSimprocAttr { .. } => BuiltinKind::CbvSimprocAttr,
             BuiltinData::GrindPropagator { up: true, .. } => BuiltinKind::GrindUpPropagator,

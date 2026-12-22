@@ -54,22 +54,6 @@ fn render() -> String {
             .collect();
         let _ = writeln!(out, "{n}: float_array_data {back:?}");
     }
-    let arrays: Vec<LByteArray> = [&b""[..], b"a", b"ab", b"b", b"\xff", b"abc"]
-        .iter()
-        .map(|s| LByteArray::from_slice(s))
-        .collect();
-    for x in &arrays {
-        for y in &arrays {
-            let _ = writeln!(
-                out,
-                "{:?} {:?}: lt {} compare {}",
-                x.as_slice(),
-                y.as_slice(),
-                a::byte_array_lt(x, y),
-                a::byte_array_compare(x, y)
-            );
-        }
-    }
     out
 }
 

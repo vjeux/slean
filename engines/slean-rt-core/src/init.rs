@@ -376,8 +376,8 @@ pub fn lean_system_platform_emscripten(_unit: Owned) -> bool {
     false
 }
 
-/// The commit of Lean v4.36.0.
-pub const LEAN_GITHASH: &str = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
+/// The commit of Lean v4.35.0.
+pub const LEAN_GITHASH: &str = "819816b2e0a3bf405af45ae5c7af2491d8f5bee6";
 
 #[abi(frame)]
 pub fn lean_get_githash(_unit: Owned) -> Owned {
