@@ -9,10 +9,10 @@
 //! it took the body too. While the answers are the same the object is kept (early cutoff, as for
 //! oleans). The library
 //! `<root>/.lake/build/slean/lib<root>.slean.so` holds every object (and the Lake modules
-//! packages import, which `lean` does not link); its `manifest.toml` lists each module's IR
-//! hash and is written next to every participating package's library, so slean finds it from
-//! any of their library directories and loads it only while every hash is current. Lake's own
-//! directories are never written.
+//! packages import, which `lean` does not link). An index of it (`library`, spec 015 FR4) next to every
+//! participating package's library says what each module was when its object was last found current
+//! ([`aot::module_key`]): slean finds the library from any of their library directories, and loads it
+//! only while every module it imports is that. Lake's own directories are never written.
 
 use serde_json::{Value, json};
 use slean_base::sync::{Arc, Mutex};
@@ -126,7 +126,7 @@ fn name_of_json(v: &Value) -> Option<Name> {
 struct Unit {
     info: Arc<ModuleInfo>,
     ir: PathBuf,
-    /// [`aot::ir_hash`], which loading compares ([`aot::note_import`]).
+    /// [`aot::ir_hash`].
     ir_hash: String,
     /// [`aot::module_key`], which the next update compares first ([`up_to_date`]).
     key: String,
@@ -458,7 +458,7 @@ fn up_to_date(
     })
 }
 
-/// The directory of the root package's library, trace and manifest, and of the background
+/// The directory of the root package's library and its trace, and of the background
 /// update's generation, lock and log.
 pub fn root_dir(plan: &AotWorkspace) -> PathBuf {
     plan.packages[0].build_dir.join("slean")
@@ -650,7 +650,7 @@ pub fn build(plan: &AotWorkspace) -> Result<AotReport, String> {
 }
 
 /// [`build`] with a cancellation check, consulted before each object, the link and the
-/// manifests (nothing is replaced once it says so).
+/// indexes (nothing is replaced once it says so).
 fn build_with(
     plan: &AotWorkspace,
     cancelled: &(dyn Fn() -> bool + Sync),
@@ -796,15 +796,17 @@ fn build_with(
         return Err(SUPERSEDED.to_string());
     }
     std::fs::create_dir_all(&root_dir).map_err(|e| format!("{}: {e}", root_dir.display()))?;
-    let index_of = |dir: &Path, members: &dyn Fn(usize) -> bool, lib: &Path| aot::LibraryIndex {
-        lib: lib.to_path_buf(),
-        compiler: compiler.clone(),
-        members: units
-            .iter()
-            .enumerate()
-            .filter(|(i, u)| u.obj.parent() == Some(dir) && members(*i))
-            .map(|(_, u)| (u.info.name.to_string(), u.ir_hash.clone()))
-            .collect(),
+    // The index of the library `lib` for a package's directory: of each of its modules' objects that
+    // `lib` holds, what the module was when the object was last found current (`holds`).
+    let index_of = |dir: &Path, holds: &HashMap<PathBuf, LinkEntry>, lib: &Path| {
+        Ok::<_, String>(aot::LibraryIndex {
+            lib: aot::LibraryId::of(lib, &compiler)?,
+            members: units
+                .iter()
+                .filter(|u| u.obj.parent() == Some(dir))
+                .filter_map(|u| Some((u.info.name.to_string(), holds.get(&u.obj)?.1.clone())))
+                .collect(),
+        })
     };
     let drop_overlay = || -> Result<(), String> {
         for dir in &pkg_dirs {
@@ -813,8 +815,20 @@ fn build_with(
         remove_if_exists(&overlay)?;
         remove_if_exists(&overlay_trace_path)
     };
-    // The base kept: what it holds that is current, recorded with its module as it is now
-    // ([`up_to_date`] compares that).
+    // What loading reads of the base, per package directory, then its trace, which says that it is
+    // done.
+    let note_base = |holds: &HashMap<PathBuf, LinkEntry>| -> Result<(), String> {
+        for dir in &pkg_dirs {
+            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            index_of(dir, holds, &lib)?.write(&dir.join(aot::LIBRARY_FILE))?;
+        }
+        write_changed(
+            &base_trace_path,
+            &link_trace_contents(&compiler, holds.iter()),
+        )
+    };
+    // The base kept: what it holds that is current, recorded with its module as it is now, and the
+    // rest with the version it holds.
     let keep_base = || -> Result<(), String> {
         let mut kept = base.clone().unwrap_or_default();
         for (o, now) in &objects {
@@ -822,38 +836,17 @@ fn build_with(
                 kept.insert(o.clone(), now.clone());
             }
         }
-        write_changed(
-            &base_trace_path,
-            &link_trace_contents(&compiler, kept.iter()),
-        )
+        note_base(&kept)
     };
     let (linked, linked_lib) = match &link {
         Link::Full => {
             let objs: Vec<PathBuf> = units.iter().map(|u| u.obj.clone()).collect();
             aot::link_shared(&objs, &lib)?;
-            let entries: HashMap<PathBuf, LinkEntry> = objects.iter().cloned().collect();
-            write_changed(
-                &base_trace_path,
-                &link_trace_contents(&compiler, entries.iter()),
-            )?;
             if cancelled() {
                 return Err(SUPERSEDED.to_string());
             }
-            // Per package directory, what loading reads: the library, its compiler, and the IR
-            // hash each of the directory's modules was compiled from.
-            let manifest = aot::Manifest {
-                lib: lib.clone(),
-                modules: units
-                    .iter()
-                    .map(|u| (u.info.name.to_string(), u.ir.clone(), u.ir_hash.clone()))
-                    .collect(),
-            };
-            for dir in &pkg_dirs {
-                std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-                manifest.write(&dir.join("manifest.toml"))?;
-                index_of(dir, &|_| true, &lib).write(&dir.join(aot::LIBRARY_FILE))?;
-            }
             drop_overlay()?;
+            note_base(&objects.iter().cloned().collect())?;
             (true, lib.clone())
         }
         Link::BaseOnly => {
@@ -875,17 +868,11 @@ fn build_with(
                 objs.push(lib.clone());
                 aot::link_shared(&objs, &overlay)?;
             }
-            write_changed(
-                &overlay_trace_path,
-                &link_trace_contents(&compiler, entries.iter()),
-            )?;
-            keep_base()?;
             if cancelled() {
                 return Err(SUPERSEDED.to_string());
             }
-            let in_overlay: HashSet<usize> = changed.iter().copied().collect();
             for dir in &pkg_dirs {
-                let index = index_of(dir, &|i| in_overlay.contains(&i), &overlay);
+                let index = index_of(dir, &entries, &overlay)?;
                 let path = dir.join(OVERLAY_INDEX);
                 if index.members.is_empty() {
                     remove_if_exists(&path)?;
@@ -894,6 +881,11 @@ fn build_with(
                     index.write(&path)?;
                 }
             }
+            write_changed(
+                &overlay_trace_path,
+                &link_trace_contents(&compiler, entries.iter()),
+            )?;
+            keep_base()?;
             (!current, overlay.clone())
         }
     };

@@ -2728,115 +2728,56 @@ fn file_hash(path: &Path, held: impl Fn(&Path) -> Option<String>) -> Result<Stri
     Ok(format!("fx{:016x}", f.finish()))
 }
 
-/// The manifest of an ahead-of-time library (`manifest.toml` next to it): the modules it was
-/// compiled from, with their IR files and hashes. The library is loaded only while every one of
-/// them is unchanged.
-#[derive(Debug, Clone, Default)]
-pub struct Manifest {
-    pub lib: PathBuf,
-    /// Module name, IR file, IR hash ([`ir_hash`]).
-    pub modules: Vec<(String, PathBuf, String)>,
+/// The directory of what the ahead-of-time library of the package whose Lean library directory is
+/// `lib_dir` is found by: `<pkg>/.lake/build/slean` for `<pkg>/.lake/build/lib/lean`.
+fn slean_dir_of(lib_dir: &Path) -> Option<PathBuf> {
+    Some(lib_dir.parent()?.parent()?.join("slean"))
 }
 
-impl Manifest {
-    pub fn write(&self, path: &Path) -> Result<(), String> {
-        let mut t = toml::Table::new();
-        t.insert(
-            "lib".into(),
-            toml::Value::String(self.lib.to_string_lossy().into_owned()),
-        );
-        let mods: Vec<toml::Value> = self
-            .modules
-            .iter()
-            .map(|(name, ir, hash)| {
-                let mut m = toml::Table::new();
-                m.insert("name".into(), toml::Value::String(name.clone()));
-                m.insert(
-                    "ir".into(),
-                    toml::Value::String(ir.to_string_lossy().into_owned()),
-                );
-                m.insert("hash".into(), toml::Value::String(hash.clone()));
-                toml::Value::Table(m)
-            })
-            .collect();
-        t.insert("module".into(), toml::Value::Array(mods));
-        let s = format!(
-            "# Native code of the modules below, compiled by `slean build --aot`; slean loads the\n# library only while every module's IR hash is unchanged.\n{}",
-            toml::to_string(&t).map_err(|e| e.to_string())?
-        );
-        let tmp = path.with_extension(format!("tmp{}", unique_tag()));
-        std::fs::write(&tmp, s).map_err(|e| format!("{}: {e}", tmp.display()))?;
-        std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
-    }
+/// The file of `<pkg>/.lake/build/slean` that says what importing the package's modules may load
+/// ([`LibraryIndex`]): the library's file, the compiler that built it ([`compiler_key`]) and its
+/// seal, then a line `<module> <key>` per module of this package in the library.
+pub const LIBRARY_FILE: &str = "library";
 
-    pub fn read(path: &Path) -> Result<Manifest, String> {
-        let s = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let t: toml::Table = s.parse().map_err(|e| format!("{}: {e}", path.display()))?;
-        let str_of = |v: &toml::Value| v.as_str().map(str::to_string);
-        let lib = t
-            .get("lib")
-            .and_then(str_of)
-            .ok_or_else(|| format!("{}: no lib", path.display()))?;
-        let mut modules = Vec::new();
-        for m in t
-            .get("module")
-            .and_then(|v| v.as_array())
-            .into_iter()
-            .flatten()
-        {
-            let get = |k: &str| m.get(k).and_then(str_of);
-            match (get("name"), get("ir"), get("hash")) {
-                (Some(n), Some(ir), Some(h)) => modules.push((n, PathBuf::from(ir), h)),
-                _ => return Err(format!("{}: malformed module entry", path.display())),
-            }
-        }
-        Ok(Manifest {
-            lib: PathBuf::from(lib),
-            modules,
+/// A library as an index names it: its file, the compiler that built it ([`compiler_key`]) and its
+/// seal (spec 003 FR14), which names its bytes. (An index written for one link of the file never
+/// stands for the next one's code: an update stopped between its link and the index left the
+/// modules' last versions in the library under their versions before.)
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct LibraryId {
+    pub file: PathBuf,
+    pub compiler: String,
+    pub seal: String,
+}
+
+impl LibraryId {
+    /// The library `file` as it is, built by `compiler`.
+    pub fn of(file: &Path, compiler: &str) -> Result<LibraryId, String> {
+        Ok(LibraryId {
+            file: file.to_path_buf(),
+            compiler: compiler.to_string(),
+            seal: crate::jit::seal::of(file)?,
         })
     }
-
-    /// Why the library is out of date, if it is: a module whose IR changed, or a missing file.
-    pub fn stale(&self) -> Option<String> {
-        if !self.lib.is_file() {
-            return Some(format!("{} is missing", self.lib.display()));
-        }
-        for (name, ir, hash) in &self.modules {
-            match ir_hash(ir) {
-                Ok(h) if &h == hash => {}
-                Ok(_) => return Some(format!("{name} changed since the library was built")),
-                Err(e) => return Some(e),
-            }
-        }
-        None
-    }
 }
-
-/// The manifest an ahead-of-time library of the package whose Lean library directory is
-/// `lib_dir` would have: `<pkg>/.lake/build/slean/manifest.toml` for
-/// `<pkg>/.lake/build/lib/lean`.
-pub fn manifest_for_lib_dir(lib_dir: &Path) -> Option<PathBuf> {
-    let build = lib_dir.parent()?.parent()?;
-    Some(build.join("slean").join("manifest.toml"))
-}
-
-/// The file next to each manifest that loading reads (once per directory, at the first import
-/// from it): the library, the compiler that built it ([`compiler_key`]), then a line
-/// `<module> <IR hash>` per module of this package in the library ([`LibraryIndex`]).
-pub const LIBRARY_FILE: &str = "library";
 
 /// The contents of a [`LIBRARY_FILE`].
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct LibraryIndex {
-    pub lib: PathBuf,
-    pub compiler: String,
-    /// Module key ([`slean_base::modname`]) → the IR hash its object was compiled from.
+    pub lib: LibraryId,
+    /// Module name ([`slean_base::modname`]) → what the module was when its object was last found
+    /// current ([`module_key`]).
     pub members: crate::code::FxMap<String, String>,
 }
 
 impl LibraryIndex {
     pub fn write(&self, path: &Path) -> Result<(), String> {
-        let mut s = format!("{}\n{}\n", self.lib.display(), self.compiler);
+        let LibraryId {
+            file,
+            compiler,
+            seal,
+        } = &self.lib;
+        let mut s = format!("{}\n{compiler}\n{seal}\n", file.display());
         let mut members: Vec<_> = self.members.iter().collect();
         members.sort();
         for (m, h) in members {
@@ -2850,8 +2791,11 @@ impl LibraryIndex {
     pub fn read(path: &Path) -> Option<LibraryIndex> {
         let s = std::fs::read_to_string(path).ok()?;
         let mut lines = s.lines();
-        let lib = PathBuf::from(lines.next()?);
-        let compiler = lines.next()?.to_string();
+        let lib = LibraryId {
+            file: PathBuf::from(lines.next()?),
+            compiler: lines.next()?.to_string(),
+            seal: lines.next()?.to_string(),
+        };
         // (spec 017 FR45: each module by its key, [`slean_base::modname`]: the driver writes Lean's
         // escaped names, `ErdosProblems.«103»`, which the imports' keys spell `ErdosProblems.103`)
         let members = lines
@@ -2863,16 +2807,12 @@ impl LibraryIndex {
                 ))
             })
             .collect();
-        Some(LibraryIndex {
-            lib,
-            compiler,
-            members,
-        })
+        Some(LibraryIndex { lib, members })
     }
 }
 
 /// The file next to [`LIBRARY_FILE`], in its format, of the modules relinked since the base
-/// library into a small overlay library (spec 015 FR8). An imported module whose IR hash is the
+/// library into a small overlay library (spec 015 FR8). An imported module whose key is the
 /// overlay's entry is the overlay's member; the overlay is loaded before the base so that its
 /// symbols interpose.
 pub const OVERLAY_FILE: &str = "library.overlay";
@@ -2887,7 +2827,7 @@ pub struct Versions {
     pub alone: Result<(), String>,
 }
 
-/// spec 015 FR8: the versions of `module` (its current IR hash `current`) that run. With the
+/// spec 015 FR8: the versions of `module` (`current`: its key as it is now, [`module_key`]) that run. With the
 /// overlay loaded before the base, the overlay's symbols interpose, so the overlay's version runs
 /// when it holds one, whatever version that is, and the base's otherwise; with the base alone,
 /// the base's (none when only the overlay has the module: it is interpreted then). `None` for a
@@ -2929,11 +2869,11 @@ struct LazyDir {
 impl LazyDir {
     /// The library directory `lib_dir`, when it has an ahead-of-time library.
     fn of(lib_dir: &Path) -> Option<LazyDir> {
-        let m = manifest_for_lib_dir(lib_dir)?;
-        m.is_file().then(|| LazyDir {
+        let slean_dir = slean_dir_of(lib_dir)?;
+        slean_dir.join(LIBRARY_FILE).is_file().then(|| LazyDir {
             lib_dir: lib_dir.to_path_buf(),
             key: DirKey::new(lib_dir),
-            slean_dir: m.parent().unwrap().to_path_buf(),
+            slean_dir,
             index: None,
             overlay: None,
         })
@@ -2948,9 +2888,6 @@ impl LazyDir {
         )
     }
 }
-
-/// A library file and the compiler that built it ([`compiler_key`]).
-type LibraryId = (PathBuf, String);
 
 /// spec 015 FR8: a workspace's library with an imported member, the base and the overlay decided
 /// together: the overlay is linked against the base, so loading it loads the base, and its
@@ -2992,7 +2929,7 @@ impl LazyLib {
 
     /// The files loaded, in the order they were.
     fn files(&self) -> Vec<PathBuf> {
-        let file = |l: &Option<LibraryId>| l.as_ref().map(|(f, _)| f.clone());
+        let file = |l: &Option<LibraryId>| l.as_ref().map(|l| l.file.clone());
         match self.loaded {
             Some(Loaded::Pair) => file(&self.overlay)
                 .into_iter()
@@ -3010,25 +2947,25 @@ impl LazyLib {
         let refused = |lib: &Option<LibraryId>, stale: &Option<String>| match (lib, stale) {
             (None, _) => Some("its base library is unknown".to_string()),
             (_, Some(why)) => Some(why.clone()),
-            (Some((_, by)), None) if by != compiler => {
+            (Some(LibraryId { compiler: by, .. }), None) if by != compiler => {
                 Some(format!("built by another slean ({by})"))
             }
             _ => None,
         };
         let mut not = Vec::new();
         if self.overlaid
-            && let Some((overlay, _)) = &self.overlay
+            && let Some(overlay) = &self.overlay
         {
             match refused(&self.overlay, &self.pair).or_else(|| refused(&self.base, &self.pair)) {
                 None => return (Loaded::Pair, not),
-                Some(why) => not.push((overlay.clone(), why)),
+                Some(why) => not.push((overlay.file.clone(), why)),
             }
         }
         match refused(&self.base, &self.alone) {
             None => (Loaded::Base, not),
             Some(why) => {
-                if let Some((lib, _)) = &self.base {
-                    not.push((lib.clone(), why));
+                if let Some(lib) = &self.base {
+                    not.push((lib.file.clone(), why));
                 }
                 (Loaded::Neither, not)
             }
@@ -3246,11 +3183,10 @@ fn note_member(lazy: &mut Lazy, olean: &Path, module: Option<&str>, loads: bool)
         return;
     };
     let (index, overlay) = lazy.dirs[i].indexes();
-    // The module's current IR hash ([`ir_hash`] of what the build compiled): its `.ir.hash`,
-    // else (not in the module system) its `.olean.hash`.
-    let current = std::fs::read_to_string(olean.with_extension("ir.hash"))
-        .map(|s| s.trim().to_string())
-        .or_else(|_| ir_hash(olean));
+    // What the module is now ([`module_key`] of what the build compiled): its `.ir`, else (not in
+    // the module system, or held by a pack) its `.olean`.
+    let ir = olean.with_extension("ir");
+    let current = module_key(if ir.is_file() { &ir } else { olean });
     let Some(v) = versions(
         &module,
         current.as_deref().ok(),
@@ -3260,8 +3196,7 @@ fn note_member(lazy: &mut Lazy, olean: &Path, module: Option<&str>, loads: bool)
         // Not a member: the libraries cannot refer to it.
         return;
     };
-    let id =
-        |ix: &Option<LibraryIndex>| ix.as_ref().map(|ix| (ix.lib.clone(), ix.compiler.clone()));
+    let id = |ix: &Option<LibraryIndex>| ix.as_ref().map(|ix| ix.lib.clone());
     let l = lazy_lib(&mut lazy.libs, id(index), id(overlay));
     let stale = match l.loaded {
         None => {
@@ -3292,7 +3227,7 @@ fn lazy_lib(
     overlay: Option<LibraryId>,
 ) -> &mut LazyLib {
     let same = |a: &Option<LibraryId>, b: &Option<LibraryId>| {
-        a.is_some() && a.as_ref().map(|x| &x.0) == b.as_ref().map(|x| &x.0)
+        a.is_some() && a.as_ref().map(|x| &x.file) == b.as_ref().map(|x| &x.file)
     };
     let i = libs
         .iter()
@@ -3358,8 +3293,8 @@ impl Lazy {
     fn note_libraries(&mut self, files: &[&Path]) {
         for d in &mut self.dirs {
             let (index, overlay) = d.indexes();
-            let id = |ix: &LibraryIndex| (ix.lib.clone(), ix.compiler.clone());
-            let saved = |ix: &&LibraryIndex| files.contains(&ix.lib.as_path());
+            let id = |ix: &LibraryIndex| ix.lib.clone();
+            let saved = |ix: &&LibraryIndex| files.contains(&ix.lib.file.as_path());
             let over = overlay.as_ref().filter(saved).map(id);
             // The table names the libraries its closures are in: an overlay's base may not be
             // among them, and loads with it (it is linked against it).
@@ -3379,34 +3314,51 @@ impl Lazy {
 }
 
 /// Loads (`dlopen`, globally) the ahead-of-time library `lib` if its seal holds under this user's
-/// key (spec 003 FR14), after the shim its note names (spec 015 FR18: the functions of Lean's own
-/// libraries it calls that this slean lacks natively).
-fn load_library(lib: &Path) -> Result<(), String> {
+/// key (spec 003 FR14) and is the one its index was written for, after the shim its note names
+/// (spec 015 FR18: the functions of Lean's own libraries it calls that this slean lacks natively).
+fn load_library(lib: &LibraryId) -> Result<(), String> {
     let key = crate::jit::seal::key()?;
-    crate::jit::seal::verify_with(&key, lib)?;
-    load_verified(&key, lib)
+    verify(&key, lib)?;
+    load_verified(&key, &lib.file)
+}
+
+/// Whether the library file is the one its index names, sealed under `key`.
+fn verify(key: &crate::jit::seal::Key, lib: &LibraryId) -> Result<(), String> {
+    crate::jit::seal::verify_with(key, &lib.file)?;
+    if crate::jit::seal::of(&lib.file)? != lib.seal {
+        return Err("linked again since its index was written".into());
+    }
+    Ok(())
 }
 
 /// [`load_library`] for a library whose seal was verified.
 fn load_verified(key: &crate::jit::seal::Key, lib: &Path) -> Result<(), String> {
-    if let Some(cache) = crate::jit::shim::cache_dir() {
-        // What the library can bind: not the functions the JIT compiled and registered here, which
-        // no symbol table holds (the shim compiles them again for it).
-        let has = |s: &str| crate::abi::bindable(s);
-        let search = crate::jit::shim::library_search_path();
-        crate::jit::shim::load_library_shim(lib, &search, &cache, &has, key)?;
-    }
+    load_shim_of(key, lib)?;
     crate::abi::load_library(lib)
 }
 
-/// spec 015 FR8: the overlay, whose loading loads the base it was linked against, then the base
-/// (for symbol lookups); both sealed (spec 003 FR14), checked before either is loaded.
-fn load_pair(overlay: &Path, base: &Path) -> Result<(), String> {
+/// Loads the shim of the library `lib`, when its note names one.
+fn load_shim_of(key: &crate::jit::seal::Key, lib: &Path) -> Result<(), String> {
+    let Some(cache) = crate::jit::shim::cache_dir() else {
+        return Ok(());
+    };
+    // What the library can bind: not the functions the JIT compiled and registered here, which
+    // no symbol table holds (the shim compiles them again for it).
+    let has = |s: &str| crate::abi::bindable(s);
+    let search = crate::jit::shim::library_search_path();
+    crate::jit::shim::load_library_shim(lib, &search, &cache, &has, key)
+}
+
+/// spec 015 FR8: the overlay, whose loading loads the base it was linked against (so the base's shim
+/// is there first), then the base (for symbol lookups); both sealed (spec 003 FR14), checked before
+/// either is loaded.
+fn load_pair(overlay: &LibraryId, base: &LibraryId) -> Result<(), String> {
     let key = crate::jit::seal::key()?;
-    crate::jit::seal::verify_with(&key, base)?;
-    crate::jit::seal::verify_with(&key, overlay)?;
-    load_verified(&key, overlay)?;
-    load_verified(&key, base).inspect_err(|_| withdraw(overlay))
+    verify(&key, base)?;
+    verify(&key, overlay)?;
+    load_shim_of(&key, &base.file)?;
+    load_verified(&key, &overlay.file)?;
+    load_verified(&key, &base.file).inspect_err(|_| withdraw(&overlay.file))
 }
 
 /// At the first use of native code (a module initializer, or the interpreter looking up a native
@@ -3435,17 +3387,17 @@ impl Lazy {
         let undecided = |l: &&mut LazyLib| l.wanted && l.loaded.is_none();
         for l in self.libs.iter_mut().filter(undecided) {
             let (mut loaded, mut not) = l.decide(&compiler);
-            if let (Loaded::Pair, Some((o, _)), Some((b, _))) = (loaded, &l.overlay, &l.base)
+            if let (Loaded::Pair, Some(o), Some(b)) = (loaded, &l.overlay, &l.base)
                 && let Err(why) = load_pair(o, b)
             {
                 // Neither: a module current only in the overlay is not in the base.
-                not.push((o.clone(), why));
+                not.push((o.file.clone(), why));
                 loaded = Loaded::Neither;
             }
-            if let (Loaded::Base, Some((b, _))) = (loaded, &l.base)
+            if let (Loaded::Base, Some(b)) = (loaded, &l.base)
                 && let Err(why) = load_library(b)
             {
-                not.push((b.clone(), why));
+                not.push((b.file.clone(), why));
                 loaded = Loaded::Neither;
             }
             l.loaded = Some(loaded);
@@ -3466,42 +3418,6 @@ impl Lazy {
         }
         out
     }
-}
-
-/// Loads (`dlopen`, globally) the ahead-of-time libraries whose manifests sit next to the Lean
-/// library directories of `search_path`, when they are up to date and sealed under this user's
-/// key (spec 003 FR14). Returns, per manifest found, the library loaded or why it was not.
-pub fn load_libraries(search_path: &[PathBuf]) -> Vec<Result<PathBuf, String>> {
-    let mut seen = crate::code::FxSet::default();
-    let mut libs = crate::code::FxSet::default();
-    let mut out = Vec::new();
-    for dir in search_path {
-        let Some(m) = manifest_for_lib_dir(dir) else {
-            continue;
-        };
-        if !m.is_file() || !seen.insert(m.clone()) {
-            continue;
-        }
-        let manifest = match Manifest::read(&m) {
-            Ok(manifest) => manifest,
-            Err(e) => {
-                out.push(Err(e));
-                continue;
-            }
-        };
-        // Every package's manifest names the workspace's one library.
-        if !libs.insert(manifest.lib.clone()) {
-            continue;
-        }
-        out.push((|| {
-            if let Some(why) = manifest.stale() {
-                return Err(format!("{}: not loaded: {why}", manifest.lib.display()));
-            }
-            load_library(&manifest.lib)?;
-            Ok(manifest.lib.clone())
-        })());
-    }
-    out
 }
 
 #[cfg(test)]
@@ -3771,9 +3687,13 @@ mod tests {
     /// so the code before the last edit ran.
     #[test]
     fn an_overlay_and_its_base_load_only_with_every_module_current() {
-        let index = |lib: &str, members: &[(&str, &str)]| LibraryIndex {
-            lib: PathBuf::from(lib),
+        let id = |file: &str| LibraryId {
+            file: file.into(),
             compiler: "k".into(),
+            seal: "s".into(),
+        };
+        let index = |lib: &str, members: &[(&str, &str)]| LibraryIndex {
+            lib: id(lib),
             members: members
                 .iter()
                 .map(|(m, h)| (m.to_string(), h.to_string()))
@@ -3783,8 +3703,8 @@ mod tests {
         let overlay = index("overlay.so", &[("B", "b2"), ("C", "c2")]);
         let loads = |compiler: &str, now: &[(&str, &str)]| {
             let mut l = LazyLib {
-                base: Some((base.lib.clone(), "k".into())),
-                overlay: Some((overlay.lib.clone(), "k".into())),
+                base: Some(base.lib.clone()),
+                overlay: Some(overlay.lib.clone()),
                 ..Default::default()
             };
             for (m, h) in now {
@@ -3821,7 +3741,13 @@ mod tests {
     /// the workspace's one library by the other.
     #[test]
     fn every_packages_index_names_the_one_library() {
-        let id = |f: &str| Some((PathBuf::from(f), "k".to_string()));
+        let id = |f: &str| {
+            Some(LibraryId {
+                file: PathBuf::from(f),
+                compiler: "k".into(),
+                seal: String::new(),
+            })
+        };
         let mut libs = Vec::new();
         lazy_lib(&mut libs, id("base.so"), None);
         lazy_lib(&mut libs, id("base.so"), id("overlay.so"));
@@ -3834,61 +3760,6 @@ mod tests {
         assert_eq!(libs.len(), 2);
     }
     use super::*;
-
-    #[test]
-    fn manifest_round_trip_and_staleness() {
-        let dir = std::env::temp_dir().join(format!("slean-ir-manifest-{}", std::process::id()));
-        let lib_dir = dir
-            .join("pkg")
-            .join(".lake")
-            .join("build")
-            .join("lib")
-            .join("lean");
-        std::fs::create_dir_all(lib_dir.join("A")).unwrap();
-        let ir = lib_dir.join("A").join("B.ir");
-        std::fs::write(&ir, b"ir").unwrap();
-        std::fs::write(lib_dir.join("A").join("B.ir.hash"), "0123456789abcdef\n").unwrap();
-        // A module without a `.hash` file is hashed by contents.
-        let core = lib_dir.join("C.ir");
-        std::fs::write(&core, b"core ir").unwrap();
-        let lib = dir.join("lib.slean.so");
-        std::fs::write(&lib, b"").unwrap();
-        let m = Manifest {
-            lib: lib.clone(),
-            modules: vec![
-                ("A.B".into(), ir.clone(), ir_hash(&ir).unwrap()),
-                ("C".into(), core.clone(), ir_hash(&core).unwrap()),
-            ],
-        };
-        assert_eq!(m.modules[0].2, "0123456789abcdef");
-        let path = manifest_for_lib_dir(&lib_dir).unwrap();
-        assert_eq!(
-            path,
-            dir.join("pkg")
-                .join(".lake")
-                .join("build")
-                .join("slean")
-                .join("manifest.toml")
-        );
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        m.write(&path).unwrap();
-        let r = Manifest::read(&path).unwrap();
-        assert_eq!(r.lib, m.lib);
-        assert_eq!(r.modules, m.modules);
-        assert_eq!(r.stale(), None);
-        std::fs::write(&core, b"changed").unwrap();
-        assert!(r.stale().unwrap().contains("C changed"));
-        std::fs::write(&core, b"core ir").unwrap();
-        std::fs::write(lib_dir.join("A").join("B.ir.hash"), "fedcba9876543210").unwrap();
-        assert!(r.stale().unwrap().contains("A.B changed"));
-        std::fs::remove_file(&lib).unwrap();
-        assert!(r.stale().unwrap().contains("missing"));
-        // A stale library is reported, never loaded.
-        let loaded = load_libraries(std::slice::from_ref(&lib_dir));
-        assert_eq!(loaded.len(), 1);
-        assert!(loaded[0].as_ref().unwrap_err().contains("not loaded"));
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
 
     #[test]
     fn build_id_is_read() {
@@ -3913,15 +3784,18 @@ mod tests {
         let slean_dir = dir.join("pkg").join(".lake").join("build").join("slean");
         std::fs::create_dir_all(lib_dir.join("A")).unwrap();
         std::fs::create_dir_all(&slean_dir).unwrap();
-        std::fs::write(slean_dir.join("manifest.toml"), "").unwrap();
         // Not a shared library, and not sealed.
         let lib = dir.join("libpkg.slean.so");
         std::fs::write(&lib, b"").unwrap();
-        let library = |compiler: &str, hash: &str| {
+        let id = |file: &Path, compiler: &str| LibraryId {
+            file: file.to_path_buf(),
+            compiler: compiler.to_string(),
+            seal: "s".into(),
+        };
+        let library = |compiler: &str, key: &str| {
             let index = LibraryIndex {
-                lib: lib.clone(),
-                compiler: compiler.to_string(),
-                members: crate::code::FxMap::from_iter([("A.B".to_string(), hash.to_string())]),
+                lib: id(&lib, compiler),
+                members: crate::code::FxMap::from_iter([("A.B".to_string(), key.to_string())]),
             };
             let path = slean_dir.join(LIBRARY_FILE);
             index.write(&path).unwrap();
@@ -3929,6 +3803,8 @@ mod tests {
         };
         std::fs::write(lib_dir.join("A").join("B.ir"), b"ir").unwrap();
         std::fs::write(lib_dir.join("A").join("B.ir.hash"), "0123456789abcdef").unwrap();
+        std::fs::write(lib_dir.join("A").join("B.olean"), b"olean").unwrap();
+        std::fs::write(lib_dir.join("A").join("B.olean.hash"), "00000000000000b1").unwrap();
         let olean = lib_dir.join("A").join("B.olean");
         // (a value of the test's own: the process's is every test's)
         let lazy = || Lazy {
@@ -3942,16 +3818,21 @@ mod tests {
         };
         // A current member: the library is loaded if its seal holds; this one has none, so it is
         // refused before any `dlopen` (spec 003 FR14), which shows it was attempted.
-        library(&compiler_key(), "0123456789abcdef");
+        let now = "0123456789abcdef 00000000000000b1";
+        library(&compiler_key(), now);
         let r = decide(&olean);
         assert_eq!(r.len(), 1);
         assert!(r[0].as_ref().unwrap_err().contains("not sealed"), "{r:?}");
-        // A member that changed since: not loaded.
-        library(&compiler_key(), "fedcba9876543210a");
+        // A member that changed since, its IR or its `.olean` alone (what the compiler reads there and
+        // the IR lacks: two `@[export]` names swapped, a `def` made a `meta def`): not loaded.
+        library(&compiler_key(), "fedcba9876543210 00000000000000b1");
+        let r = decide(&olean);
+        assert!(r[0].as_ref().unwrap_err().contains("A.B changed"), "{r:?}");
+        library(&compiler_key(), "0123456789abcdef 00000000000000b2");
         let r = decide(&olean);
         assert!(r[0].as_ref().unwrap_err().contains("A.B changed"), "{r:?}");
         // Another compiler built it: not loaded.
-        library("another slean", "0123456789abcdef");
+        library("another slean", now);
         let r = decide(&olean);
         assert!(
             r[0].as_ref().unwrap_err().contains("another slean"),
@@ -3962,9 +3843,8 @@ mod tests {
         assert!(r.is_empty(), "{r:?}");
         // A member read from the pack its setup file names (`lake build`): nothing loads for it.
         let index = LibraryIndex {
-            lib: lib.clone(),
-            compiler: compiler_key(),
-            members: [("A.B", "0123456789abcdef"), ("A.C", "older")]
+            lib: id(&lib, &compiler_key()),
+            members: [("A.B", now), ("A.C", "older")]
                 .into_iter()
                 .map(|(m, h)| (m.to_string(), h.to_string()))
                 .collect(),
@@ -3985,8 +3865,7 @@ mod tests {
         // (neither is sealed here, which is what refuses them).
         let over = dir.join("libpkg.overlay.slean.so");
         let overlay = LibraryIndex {
-            lib: over.clone(),
-            compiler: compiler_key(),
+            lib: id(&over, &compiler_key()),
             members: Default::default(),
         };
         overlay.write(&slean_dir.join(OVERLAY_FILE)).unwrap();

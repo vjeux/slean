@@ -26,6 +26,17 @@ pub fn seal_path(lib: &Path) -> PathBuf {
     PathBuf::from(s)
 }
 
+/// The seal of `lib` as it is written next to it: another for every other content of the file.
+pub fn of(lib: &Path) -> Result<String, String> {
+    let seal = seal_path(lib);
+    let text = std::fs::read_to_string(&seal).map_err(|e| format!("{}: {e}", seal.display()))?;
+    let first = text.lines().next().unwrap_or_default().trim();
+    if first.is_empty() {
+        return Err(format!("{}: a malformed seal", seal.display()));
+    }
+    Ok(first.to_string())
+}
+
 /// The seal of `bytes` under `key`.
 fn mac(key: &Key, bytes: &[u8]) -> blake3::Hash {
     blake3::keyed_hash(key, bytes)

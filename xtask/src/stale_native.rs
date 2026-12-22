@@ -50,10 +50,13 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 enum Step {
     /// Writes a file of the workspace.
     Write(&'static str, String),
-    /// `lake build`: stock's exit code.
+    /// `lake build` of the package's library: stock's exit code.
     Build,
     /// `lake ARGS`: stock's exit code.
     Lake(&'static [&'static str]),
+    /// `lake build main` and the program it links from the modules' objects: stock's exit codes and
+    /// output.
+    Program,
     /// slean's library brought up to date with the modules as they are built (`lean build
     /// --aot-update`); `overlay`: into an overlay on the library there was (spec 015 FR7).
     Update { overlay: bool },
@@ -65,7 +68,7 @@ enum Step {
         loads: bool,
     },
 }
-use Step::{Build, Lake, Lean, Update, Write};
+use Step::{Build, Lake, Lean, Program, Update, Write};
 
 const PROBE: Step = Lean {
     args: &["Probe.lean"],
@@ -77,7 +80,8 @@ fn lakefile(used: Option<&str>) -> String {
     let require =
         |name: &str, path: &str| format!("[[require]]\nname = \"{name}\"\npath = \"{path}\"\n\n");
     format!(
-        "name = \"co\"\ndefaultTargets = [\"Co\"]\n\n{}{}[[lean_lib]]\nname = \"Co\"\nglobs = [\"Co.+\"]\n",
+        "name = \"co\"\ndefaultTargets = [\"Co\"]\n\n{}{}[[lean_lib]]\nname = \"Co\"\nglobs = [\"Co.+\"]\n\n\
+         [[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n",
         require("dep", "dep"),
         used.map_or(String::new(), |path| require("used", path)),
     )
@@ -286,10 +290,201 @@ fn used(path: &'static str, by: u32) -> Step {
     Write(path, format!("def step (n : Nat) : Nat := n * {by}\n"))
 }
 
+/// A module edited alone: its file and name, how `Co.G` imports it, and its text before and after.
+/// It defines `f`.
+struct Edit {
+    file: &'static str,
+    module: &'static str,
+    import: &'static str,
+    before: &'static str,
+    after: &'static str,
+    /// Whether `lean` cannot run it (an `@[extern]`, which the interpreter wants native code of).
+    compiled_only: bool,
+}
+
+/// `Co.F`'s edits.
+const F: Edit = Edit {
+    file: "Co/F.lean",
+    module: "Co.F",
+    import: "public import",
+    before: "def f (n : Nat) : Nat := n + 10\n",
+    after: "def f (n : Nat) : Nat := n + 20\n",
+    compiled_only: false,
+};
+
+/// The edits whose old code can stay in what was compiled from other modules, each a scenario: the
+/// function's body, as each kind of import sees it, and an attribute alone, which changes what the
+/// modules that use `f` run, or what their code calls. Of a `module` file, `@[export]` names and
+/// `meta` marks are in its `.olean` and not in its `.ir`.
+const EDITS: &[(&str, Edit)] = &[
+    ("a body, imported publicly", F),
+    (
+        "a body, imported privately",
+        Edit {
+            import: "import",
+            ..F
+        },
+    ),
+    (
+        "a private body, `import all`",
+        Edit {
+            import: "import all",
+            before: "private def k : Nat := 10\ndef f (n : Nat) : Nat := n + k\n",
+            after: "private def k : Nat := 20\ndef f (n : Nat) : Nat := n + k\n",
+            ..F
+        },
+    ),
+    (
+        "a body in a dependency",
+        Edit {
+            file: "dep/Dep.lean",
+            module: "Dep",
+            ..F
+        },
+    ),
+    (
+        "a constant's value",
+        Edit {
+            before: "def k : Nat := 10\n@[inline] def f (n : Nat) : Nat := n + k\n",
+            after: "def k : Nat := 20\n@[inline] def f (n : Nat) : Nat := n + k\n",
+            ..F
+        },
+    ),
+    (
+        "`@[export]` names swapped",
+        Edit {
+            before: "@[export co_f, noinline] def f (n : Nat) : Nat := n + 10\n\
+                     @[export co_f2, noinline] def f2 (n : Nat) : Nat := n + 20\n",
+            after: "@[export co_f2, noinline] def f (n : Nat) : Nat := n + 10\n\
+                    @[export co_f, noinline] def f2 (n : Nat) : Nat := n + 20\n",
+            ..F
+        },
+    ),
+    (
+        "`@[extern]` added",
+        Edit {
+            before: "def f0 (a b : @& Nat) : Nat := a * b\ndef f (n : Nat) : Nat := f0 n 10\n",
+            after: "@[extern \"lean_nat_add\"] def f0 (a b : @& Nat) : Nat := a * b\n\
+                    def f (n : Nat) : Nat := f0 n 10\n",
+            compiled_only: true,
+            ..F
+        },
+    ),
+    (
+        "`@[implemented_by]` added",
+        Edit {
+            before: "def f0 (n : Nat) : Nat := n + 20\ndef f (n : Nat) : Nat := n + 10\n",
+            after: "def f0 (n : Nat) : Nat := n + 20\n\
+                    @[implemented_by f0] def f (n : Nat) : Nat := n + 10\n",
+            ..F
+        },
+    ),
+    (
+        "`@[csimp]` added",
+        Edit {
+            before: "def run (n : Nat) : Nat := n + 20\n\
+                     @[implemented_by run] def f0 (n : Nat) : Nat := n + 10\n\
+                     @[noinline] def f (n : Nat) : Nat := n + 10\n\
+                     theorem f_eq : @f = @f0 := by funext n; rfl\n",
+            after: "def run (n : Nat) : Nat := n + 20\n\
+                    @[implemented_by run] def f0 (n : Nat) : Nat := n + 10\n\
+                    @[noinline] def f (n : Nat) : Nat := n + 10\n\
+                    @[csimp] theorem f_eq : @f = @f0 := by funext n; rfl\n",
+            ..F
+        },
+    ),
+    (
+        "`@[init]` taken away",
+        Edit {
+            before: "def mk : IO Nat := pure 10\n@[init mk] opaque k : Nat\n\
+                     def f (n : Nat) : Nat := n + k\n",
+            after: "def mk : IO Nat := pure 10\nopaque k : Nat\ndef f (n : Nat) : Nat := n + k\n",
+            ..F
+        },
+    ),
+    (
+        "`@[inline]` for `@[noinline]`",
+        Edit {
+            before: "@[noinline] def f (n : Nat) : Nat := n + 10\n",
+            after: "@[inline] def f (n : Nat) : Nat := n + 10\n",
+            ..F
+        },
+    ),
+    (
+        "`@[specialize]` added",
+        Edit {
+            before: "def twice (h : Nat → Nat) : Nat → Nat\n  | 0 => 10\n  | n + 1 => h (twice h n)\n\
+                     def f (n : Nat) : Nat := twice (· + 1) n\n",
+            after: "@[specialize] def twice (h : Nat → Nat) : Nat → Nat\n  | 0 => 10\n\
+                    \x20 | n + 1 => h (twice h n)\ndef f (n : Nat) : Nat := twice (· + 1) n\n",
+            ..F
+        },
+    ),
+];
+
+/// The scenario of an [`Edit`]: `Co.G` uses `f`, `Co.H` what `Co.G` made of it, `Co.E` in an
+/// elaborator, whose value `Co.W` stores. After the edit, and after the text is put back: what the
+/// build stored, `lean` and the package's program, with the library as it was and brought up to date.
+fn edited(e: &Edit) -> Vec<Step> {
+    let f = |text: &str| Write(e.file, format!("module\n\npublic section\n{text}"));
+    let g = format!(
+        "module\n\n{} {}\n\npublic section\ndef g (n : Nat) : Nat := f n + 1\n",
+        e.import, e.module
+    );
+    // (`List.length`: a function of Lean's that the library calls and slean lacks natively, spec 015
+    // FR18)
+    let h = "module\n\npublic import Co.G\n\npublic section\n\
+             def h (n : Nat) : Nat := g n + (List.replicate 1 n).length\n";
+    let main = format!(
+        "import {}\nimport Co.H\ndef main : IO Unit := IO.println s!\"{{f 2}} {{g 2}} {{h 2}}\"\n",
+        e.module
+    );
+    let mut steps = vec![
+        f(e.before),
+        Write("Co/G.lean", g),
+        Write("Co/H.lean", h.into()),
+        Write("Main.lean", main),
+    ];
+    if e.compiled_only {
+        steps.extend([Program, f(e.after), Program, f(e.before), Program]);
+        return steps;
+    }
+    let elab = format!(
+        "import Lean\nimport {}\nimport Co.H\nopen Lean Elab Term\n\
+         elab \"theval\" : term => return mkNatLit (f 2 * 10000 + g 2 * 100 + h 2)\n",
+        e.module
+    );
+    let probe = "import Co.W\n#print w\n#eval (f 2, g 2, h 2, theval)\n";
+    let current = || Lean {
+        args: &["Probe.lean"],
+        loads: true,
+    };
+    steps.extend([
+        Write("Co/E.lean", elab),
+        Write("Co/W.lean", "import Co.E\ndef w : Nat := theval\n".into()),
+        Write("Probe.lean", probe.into()),
+        Build,
+        Program,
+        Update { overlay: false },
+        current(),
+        f(e.after),
+        Build,
+        PROBE,
+        Program,
+        Update { overlay: true },
+        current(),
+        f(e.before),
+        Build,
+        PROBE,
+        Program,
+    ]);
+    steps
+}
+
 /// Each scenario, and whether it is held to stock with `SLEAN_AOT=1` too.
 fn scenarios() -> Vec<(&'static str, Vec<Step>, bool)> {
     let up = |overlay| Update { overlay };
-    vec![
+    let mut all = vec![
         (
             "an elaborator edited twice",
             elaborator(vec![m2(11), Build, PROBE, m2(12), Build, PROBE]),
@@ -354,7 +549,9 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>, bool)> {
             ]),
             false,
         ),
-    ]
+    ];
+    all.extend(EDITS.iter().map(|(name, e)| (*name, edited(e), true)));
+    all
 }
 
 /// Every scenario, with the workspace's modules in `.slean` files and in `.olean` files, with
@@ -526,6 +723,21 @@ impl Workspace<'_> {
                         return differ(&args.join(" "), &s, &t);
                     }
                     logged()?;
+                }
+                Program => {
+                    let [s, t] = [true, false].map(|b| {
+                        let ws = self.ws(b);
+                        let main = ws.join(".lake").join("build").join("bin").join("main");
+                        let built = self.exec(b, &ws, &["lake", "build", "main"], &[])?;
+                        if built.0 != 0 {
+                            return Ok(built);
+                        }
+                        self.exec(b, &ws, &[&*main.to_string_lossy()], &[])
+                    });
+                    let (s, t): (Ran, Ran) = (s?, t?);
+                    if s != t {
+                        return differ("the program", &s, &t);
+                    }
                 }
                 Update { overlay } => {
                     lock.unlock().map_err(io)?;
