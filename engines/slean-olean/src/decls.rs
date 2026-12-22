@@ -18,19 +18,6 @@ use slean_term::{ExprId, ExprView, Frozen, NameId, NameView, Store, Terms};
 
 type CI = OCI<NameId, ExprId>;
 
-/// The kernel input of a closure.
-pub struct ClosureDecls {
-    /// Every term of every constant (types, values, proofs).
-    pub store: Frozen,
-    /// Declaration records in an order where each refers only to earlier ones.
-    pub decls: Vec<ExportDecl>,
-    /// For each record, the index of its module in the closure.
-    pub module_of: Vec<u32>,
-    /// Constants seen again in a later module (Lean keeps one; so does `decls`), with the
-    /// module that repeats them.
-    pub duplicates: Vec<(NameId, u32)>,
-}
-
 fn small(v: u64, what: &str) -> Result<u32> {
     u32::try_from(v).map_err(|_| corrupt(format!("{what} {v} exceeds 32 bits")))
 }
@@ -226,22 +213,6 @@ struct Unit {
     decl: ExportDecl,
 }
 
-/// Decode the closure and build its kernel input.
-pub fn closure_decls(closure: &[ClosureModule]) -> Result<ClosureDecls> {
-    let ClosureInfos { store, infos, .. } = closure_infos(closure)?;
-    let OrderedDecls {
-        decls,
-        module_of,
-        duplicates,
-    } = order_decls(&store, &infos, &|_, _, _| {})?;
-    Ok(ClosureDecls {
-        store,
-        decls,
-        module_of,
-        duplicates,
-    })
-}
-
 /// The constants of a closure in the kernel's representation, before [`order_decls`] groups
 /// them into records: every copy of a constant that several modules declare is here.
 pub struct ClosureInfos {
@@ -258,17 +229,9 @@ pub struct ClosureInfos {
     pub proof_refs: Vec<FxHashMap<u32, Vec<NameId>>>,
 }
 
-/// Decode every constant of every module of the closure into one store.
+/// Decode every constant of every module of the closure into one store, proofs too: what
+/// [`closure_infos_lazy`] is compared with.
 pub fn closure_infos(closure: &[ClosureModule]) -> Result<ClosureInfos> {
-    closure_infos_with(closure, &|_| true)
-}
-
-/// [`closure_infos`], with the proofs of the theorems of module `m` decoded only when
-/// `proofs(m)`: the others are left out of the store, for [`ClosureInfos::proofs`].
-pub fn closure_infos_with(
-    closure: &[ClosureModule],
-    proofs: &(dyn Fn(usize) -> bool + Sync),
-) -> Result<ClosureInfos> {
     // Every private constant of every module, values and proofs included.
     let store = Store::new();
     // An expression object of an image takes at least 24 bytes, so a sixteenth of the
@@ -280,55 +243,33 @@ pub fn closure_infos_with(
         .map(|p| p.len())
         .sum();
     store.reserve_exprs(u32::try_from(bytes / 16).unwrap_or(u32::MAX));
-    #[allow(clippy::type_complexity)]
     // spec 010 FR58: on the threads the process's budget lends as the decoding gains from them.
-    let decoded: Vec<(Vec<CI>, Vec<(u32, Ptr)>)> = slean_base::concurrency::par_map_init_with_mem(
+    let decoded: Vec<Vec<CI>> = slean_base::concurrency::par_map_init_with_mem(
         closure.len(),
         0,
         || store.builder(),
-        |b, mi| -> Result<(Vec<CI>, Vec<(u32, Ptr)>)> {
+        |b, mi| -> Result<Vec<CI>> {
             let m = &closure[mi];
             let mut sink = TermsSink(b);
             let mut dec = Decoder::new(&m.image, &mut sink);
-            let with_proofs = proofs(mi);
-            let mut cs = Vec::with_capacity(m.data.constants.len());
-            let mut left_out = Vec::new();
-            for (i, &c) in m.data.constants.iter().enumerate() {
-                let (ci, proof) = dec
-                    .constant_opts(c, with_proofs)
-                    .map_err(|e| e.in_file(&m.path))?;
-                if let Some(p) = proof {
-                    left_out.push((i as u32, p));
-                }
-                cs.push(ci);
-            }
-            Ok((cs, left_out))
+            (m.data.constants.iter())
+                .map(|&c| dec.constant(c).map_err(|e| e.in_file(&m.path)))
+                .collect()
         },
     )
     .into_iter()
     .collect::<Result<_>>()?;
-    let store = store.freeze();
     let infos: Vec<Vec<decl::ConstantInfo>> =
         slean_base::concurrency::par_map(decoded.len(), |k| {
-            let (cs, left_out) = &decoded[k];
-            let mut ks: Vec<decl::ConstantInfo> =
-                cs.iter().map(to_kernel).collect::<Result<_>>()?;
-            for &(i, _) in left_out {
-                if let decl::ConstantInfo::Thm(t) = &mut ks[i as usize] {
-                    t.value = ExprId::NONE;
-                }
-            }
-            Ok(ks)
+            decoded[k].iter().map(to_kernel).collect::<Result<_>>()
         })
         .into_iter()
         .collect::<Result<_>>()?;
-    let proof_refs = vec![FxHashMap::default(); decoded.len()];
-    let proofs = decoded.into_iter().map(|(_, p)| p).collect();
     Ok(ClosureInfos {
-        store,
+        store: store.freeze(),
         infos,
-        proofs,
-        proof_refs,
+        proofs: vec![Vec::new(); closure.len()],
+        proof_refs: vec![FxHashMap::default(); closure.len()],
     })
 }
 
@@ -342,7 +283,7 @@ pub fn closure_infos_lazy(closure: &[ClosureModule]) -> Result<ClosureInfos> {
 }
 
 /// What [`closure_infos_lazy`] reserves for the expressions of `closure` (as in
-/// `closure_infos_with`: an over-estimate, now without most proofs), for a caller of
+/// `closure_infos`: an over-estimate, now without most proofs), for a caller of
 /// [`closure_infos_lazy_in`].
 pub fn lazy_exprs_estimate(closure: &[ClosureModule]) -> u32 {
     let bytes: usize = closure
