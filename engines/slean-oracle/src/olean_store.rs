@@ -125,7 +125,7 @@ pub fn compare_modules(
 /// spec 001 DEC-9: two modules' IR declarations, decoded from their `.olean` (`Lean.IR.declMapExt`,
 /// where a module without the module system keeps them), the same up to the renumbering
 /// (`crate::ir_equiv`).
-fn ir_same(a: &slean_olean::image::Image, b: &slean_olean::image::Image) -> bool {
+pub fn ir_same(a: &slean_olean::image::Image, b: &slean_olean::image::Image) -> bool {
     match (
         slean_ir::load::decode_module(a),
         slean_ir::load::decode_module(b),
