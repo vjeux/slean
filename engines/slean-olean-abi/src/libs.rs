@@ -1,10 +1,13 @@
 //! The libraries loaded in this process, for closure code pointers (`get_loaded_libs`, lean4
 //! `src/runtime/compact.cpp`).
 
-/// A loaded library: its load address and the loader's name for it.
+/// A loaded library: its load address, where it ends and the loader's name for it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LibInfo {
     pub base_addr: usize,
+    /// The address past its last segment; `usize::MAX` where the loader doesn't say (only `dl_iterate_phdr`
+    /// is asked).
+    pub end: usize,
     pub id: String,
 }
 
@@ -38,6 +41,7 @@ fn loaded_libs_unsorted() -> Vec<LibInfo> {
                 };
                 LibInfo {
                     base_addr: _dyld_get_image_header(i) as usize,
+                    end: usize::MAX,
                     id,
                 }
             })
@@ -63,8 +67,16 @@ fn loaded_libs_unsorted() -> Vec<LibInfo> {
                     .to_string_lossy()
                     .into_owned()
             };
+            let base_addr = (*info).dlpi_addr as usize;
+            let segments = std::slice::from_raw_parts((*info).dlpi_phdr, (*info).dlpi_phnum.into());
+            let end = segments
+                .iter()
+                .filter(|s| s.p_type == libc::PT_LOAD)
+                .map(|s| base_addr + s.p_vaddr as usize + s.p_memsz as usize)
+                .max();
             libs.push(LibInfo {
-                base_addr: (*info).dlpi_addr as usize,
+                base_addr,
+                end: end.unwrap_or(base_addr),
                 id,
             });
         }
@@ -130,6 +142,7 @@ fn loaded_libs_unsorted() -> Vec<LibInfo> {
             };
             libs.push(LibInfo {
                 base_addr: m as usize,
+                end: usize::MAX,
                 id,
             });
         }
@@ -181,7 +194,7 @@ pub fn used_libs(
     let mut used = vec![false; libs.len()];
     for f in funs {
         let i = libs.partition_point(|l| l.base_addr <= f);
-        if i == 0 {
+        if i == 0 || f >= libs[i - 1].end {
             return Err("closure function pointer does not belong to any loaded library".into());
         }
         used[i - 1] = true;
