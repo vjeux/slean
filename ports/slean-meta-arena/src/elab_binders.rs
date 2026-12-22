@@ -221,7 +221,7 @@ fn elab_let_go<C: ArenaCtx>(
     let body_e = close_binders(chk, es, &[x], body_e)?;
     // `mkLetFVars #[x] body (usedLetOnly := false) (generalizeNondepLet := false)`: the type and the
     // value instantiated by `elimMVarDeps` ([`crate::elim_inst`]).
-    let ty = crate::assign::head_beta(chk, ty);
+    let ty = crate::head_beta(chk, ty);
     let ty_final = crate::elim_inst(chk, ty);
     let val_final = crate::elim_inst(chk, val);
     let body_abs = chk.abstract_fvars(body_e, &[x]);
