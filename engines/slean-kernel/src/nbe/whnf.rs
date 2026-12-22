@@ -109,8 +109,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(r);
         }
         let k = self.key(v)?;
-        if !left {
-            // No projection stopped it: the full result.
+        if !left && !self.shown() {
+            // No projection stopped it: the full result, but for the names of bound variables, which
+            // Lean's cache takes from a term reduced in full.
             self.set_whnf_core(v, k, r);
         } else if !self.memo(k).whnf_core.is_value() {
             self.memo_mut(k).whnf_core = CHEAP;
@@ -418,7 +419,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
         };
         let args = self.args(v);
-        Ok(Some(self.apply(f, &args)?))
+        Ok(Some(self.applied(f, &args)?))
+    }
+
+    /// Whether the terms this check reduces to are shown: by a query's answer, or an exception.
+    fn shown(&self) -> bool {
+        self.query || self.holes_off
+    }
+
+    /// The value `f` of a definition, or of a computation rule, on `args`. A check of which only the
+    /// verdict is asked goes under its binders at once. Lean keeps the application, and `whnf_core` what
+    /// it reduced to: of two that differ in the names of bound variables alone, the second reduces to the
+    /// first one's term (spec 014 FR31).
+    fn applied(&mut self, f: V, args: &[V]) -> R<V> {
+        if self.shown() {
+            Ok(self.mk_apps(f, args))
+        } else {
+            self.apply(f, args)
+        }
     }
 
     // -------------------------------------------------------------------------------------
@@ -463,7 +481,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let a = self.arg(mk, 2);
         let mut rest = vec![a];
         rest.extend_from_slice(&args[mk_pos + 1..]);
-        Ok(Some(self.apply(args[arg_pos], &rest)?))
+        Ok(Some(self.applied(args[arg_pos], &rest)?))
     }
 
     /// The inductive type of a recursor's major premise, read from its type: once a session for
@@ -590,7 +608,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
         }
         all.extend_from_slice(&args[major_idx + 1..]);
-        Ok(Some(self.apply(rhs, &all)?))
+        Ok(Some(self.applied(rhs, &all)?))
     }
 
     /// The position of `ctor`'s rule among `r`'s: once a session for a recursor of many rules
