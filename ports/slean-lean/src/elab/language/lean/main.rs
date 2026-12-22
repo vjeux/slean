@@ -609,25 +609,7 @@ pub fn process_do_elab(
         scope.opts(),
         crate::lean_globals::lean::core_m::STDERR_AS_MESSAGES.get(),
     );
-    // spec 023 FR8: per-command non-LSP batch InfoTree policy.
-    let orig_info_enabled = init.info_state().enabled();
-    let batch_policy = if crate::elab::info_tree::batch::is_batch() {
-        let main_mod = crate::env::environment::main_module(init.env());
-        let linters = crate::elab::info_tree::batch::registered_linters(init.env());
-        crate::elab::info_tree::batch::command_policy(scope.opts(), &stx, &main_mod, &linters)
-    } else {
-        crate::elab::info_tree::batch::CommandPolicy::FULL
-    };
-    let auto_elided = orig_info_enabled && !batch_policy.needs_info_tree;
-    let init = if auto_elided {
-        let info = init.info_state().clone().with_enabled(false);
-        init.with_info_state(info)
-    } else {
-        init
-    };
-    let _policy_guard =
-        crate::elab::info_tree::batch::apply_command_policy(batch_policy, auto_elided);
-    let (output, ((), mut cmd_state)) = with_isolated_streams(isolate_stderr, || {
+    let (output, ((), cmd_state)) = with_isolated_streams(isolate_stderr, || {
         lean_obj::monad::Layer::run_io(&cmd_ctx, init, |m| {
             // `withLoggingExceptions act`
             let r: Result<(), lean_types::lean::exception::Exception> = (|| {
@@ -652,10 +634,6 @@ pub fn process_do_elab(
             );
         })
     });
-    if auto_elided && !cmd_state.info_state().enabled() {
-        let info = cmd_state.info_state().clone().with_enabled(true);
-        cmd_state = cmd_state.with_info_state(info);
-    }
     let mut messages = cmd_state.messages().clone();
     if !output.as_str().is_empty() {
         use lean_types::lean::message::{BaseMessage, MessageSeverity};
@@ -1312,11 +1290,11 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
                             msg_log,
                         );
                     }
-                    // spec 023 FR8: in non-LSP batch `run_frontend` without `-i`, no caller reads
-                    // `SnapshotLeaf.info_tree_q` after `run_linters` and `trace.Elab.info`, so
-                    // drop each command's `InfoTree` immediately instead of holding all trees until
-                    // EOF. When `-i` writes `.ilean`, keep `info_tree` so whole-file
-                    // `combine_idents` resolves cross-command aliases (e.g. `@[to_additive]`).
+                    // spec 023 FR8: in `run_frontend` without an editor and without `-i`, nobody
+                    // reads `SnapshotLeaf.info_tree_q` after the linters and `trace.Elab.info`:
+                    // each command's tree is dropped now, not at the end of the file. The `.ilean`
+                    // of `-i` is made of all of them (`combine_idents` resolves an alias one command
+                    // makes of another's constant, as `@[to_additive]` does).
                     if crate::elab::info_tree::batch::is_batch()
                         && !crate::elab::info_tree::batch::writes_ilean()
                         && !crate::elab::info_tree::batch::in_full_info()
