@@ -165,7 +165,7 @@ totals computed from committed raw data.
 | FR82 | `every_check_is_in_the_table`, `a_check_is_due_when_its_cycles_are_over_or_it_failed`, `a_rows_places_are_filled_in` (xtask checks); `a_run_whose_packages_do_not_agree_fails` (xtask corpus) | unit, every cycle |
 | FR83 | `a_builds_files_are_refused`, `what_a_later_commit_takes_out_is_refused_too` (xtask internal_names) | unit, every push |
 | FR84 | xtask op_bench `an_operations_line_is_read`, `a_twin_imports_lean`, `an_operation_may_not_get_slower`, `another_result_fails`, `the_list_names_operations_there_are`; `xtask op-bench` | unit, the cycle |
-| FR54 | `ci cargo build $REST --all-targets`; `ci cargo build $FRONTEND --all-targets`; `ci cargo test $REST --no-fail-fast -- --exact $STOCK_LEAN_TESTS $BROKEN_TESTS`; `process_exit_flushes_and_returns_code_with_live_workers`; `incremental_save_disables_batch_elision`, `a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up` (slean-lean's tests/unit binary, which links only with its build script's PROVIDE of lean_profileit, its tests passing on parallel threads) | ci, unit |
+| FR54 | `ci cargo build $REST --all-targets`; `ci cargo build $FRONTEND --all-targets`; `ci cargo test $REST --no-fail-fast -- --exact $STOCK_LEAN_TESTS $BROKEN_TESTS`; `process_exit_flushes_and_returns_code_with_live_workers`; `a_run_that_saves_a_snapshot_keeps_the_trees`, `a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up` (slean-lean's tests/unit binary, which links only with its build script's PROVIDE of lean_profileit, its tests passing on parallel threads) | ci, unit |
 
 ## Decision log
 

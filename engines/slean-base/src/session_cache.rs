@@ -236,8 +236,8 @@ mod tests {
     use super::*;
 
     /// One test at a time: a region that one frees starts the others' caches over.
-    fn alone() -> std::sync::MutexGuard<'static, ()> {
-        static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    fn alone() -> crate::sync::MutexGuard<'static, ()> {
+        static ONE: crate::sync::Mutex<()> = crate::sync::Mutex::new(());
         ONE.lock().unwrap_or_else(|e| e.into_inner())
     }
 
