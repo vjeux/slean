@@ -499,10 +499,8 @@ fn synth_instance_search(
         // option or diagnostics are on (what they print counts Lean's searches, and the names they
         // take; the native engine answers none then either); `mkey` reads an answer back and keys
         // one.
-        let lean_only = {
-            use lean_types::lean::data::options::OptionsApi as _;
-            m.inner().options().has_trace() || m.inner().is_diagnostics_enabled()
-        };
+        let lean_only = crate::core::rt::trace::trace_follows_lean(m.inner().options())
+            || m.inner().is_diagnostics_enabled();
         let mut mkey: Option<cache::MVarKey> = None;
         let norm: lean_types::Option<SynthNormContext> = if raw_entry.get().is_some() {
             lean_types::Option::none()
@@ -549,6 +547,10 @@ fn synth_instance_search(
             },
         };
         if let Some(entry) = entry {
+            crate::meta::engine_answers::count(
+                "synthInstance",
+                crate::meta::engine_answers::By::Kept,
+            );
             trace_m(m, C_CACHE.get(), |_| m!("cached: ", ty))?;
             if parent_recording {
                 let deps = entry.deps().clone();

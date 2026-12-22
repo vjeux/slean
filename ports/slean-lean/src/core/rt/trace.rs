@@ -73,6 +73,21 @@ pub fn is_tracing_enabled_for(c: &CoreM<'_>, cls: &Name) -> bool {
     lean::is_trace_class_enabled(c.ctx(), cls.clone())
 }
 
+/// Whether a trace option that is on takes a question off the path it takes without one. Where slean
+/// answers by an engine of its own, from an answer it kept, or at a glance, a traced run follows
+/// Lean's steps instead, and prints them; under [`on_user_path`] it stays, and prints the steps
+/// taken there.
+pub fn trace_follows_lean(opts: &Options) -> bool {
+    opts.has_trace() && !on_user_path()
+}
+
+/// `SLEAN_DEBUG=trace-user-path` (spec 040 FR94): the traces are of the path users' runs take, which
+/// the oracle compares with stock Lean's steps.
+pub fn on_user_path() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| slean_base::debug("trace-user-path"))
+}
+
 /// `modifyTraces f`: the trace array taken out of the state (exclusive when nothing else holds
 /// it, so `f` can push in place) and put back.
 fn modify_traces(

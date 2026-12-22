@@ -20,7 +20,6 @@ use lean_types::ListApi as _;
 use lean_types::expr_data::ExprDataApi as _;
 use lean_types::init::prelude::Name;
 use lean_types::lean::core_m::ContextApi as CoreContextApi;
-use lean_types::lean::data::options::OptionsApi as _;
 use lean_types::lean::environment::{
     DeclChangeLogApi as _, LeanEnvironment, LeanEnvironmentApi as _,
 };
@@ -513,7 +512,7 @@ pub fn synth_instance_cached(
     if ty.has_expr_mvar()
         || ty.has_level_mvar()
         || m.inner().ctx().is_recording_deps()
-        || m.inner().options().has_trace()
+        || crate::core::rt::trace::trace_follows_lean(m.inner().options())
         || m.inner().is_diagnostics_enabled()
     {
         return compute(m, ty);
@@ -723,7 +722,7 @@ pub fn synth_instance_cached(
 /// Fast `Lean.Meta.Grind.hasSameType a b`: O(1) pointer equality on inputs and inferred types
 /// before calling `isDefEqD` (spec 027 FR26).
 pub fn has_same_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
-    let tracing = m.inner().options().has_trace();
+    let tracing = crate::core::rt::trace::trace_follows_lean(m.inner().options());
     if !tracing && a.as_obj().addr() == b.as_obj().addr() {
         return Ok(true);
     }

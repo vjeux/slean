@@ -1998,7 +1998,9 @@ pub fn omega(
         let mp = meta_problem_trivial().with_facts(facts);
         // With a trace class enabled, nothing is shared: Lean's repeated builds repeat their trace
         // messages.
-        let tracing = crate::core::rt::core_m::CoreOps::options(m.core()).has_trace();
+        let tracing = crate::core::rt::trace::trace_follows_lean(
+            crate::core::rt::core_m::CoreOps::options(m.core()),
+        );
         // spec 001 FR2: with `SLEAN_DEBUG=omega-check`, the proof is first built without sharing,
         // and the whole core and Meta state then put back: the shared build must give the same term
         // and leave the name generator where it left it.

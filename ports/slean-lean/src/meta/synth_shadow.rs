@@ -1217,6 +1217,14 @@ pub(crate) fn native_main(
         });
     }
     super::flush_native_effects(m, eff)?;
+    crate::meta::engine_answers::count(
+        "synthInstance",
+        match &out {
+            Out::Answered(_) => crate::meta::engine_answers::By::Engine,
+            Out::Stuck => crate::meta::engine_answers::By::Exception,
+            Out::Threw(_) | Out::Skipped => crate::meta::engine_answers::By::Lean,
+        },
+    );
     let declined = match out {
         Out::Answered(r) => {
             with_counts(|c| c.answered += 1);
@@ -3316,19 +3324,50 @@ pub(super) fn encode_trace_mvars(
         .collect()
 }
 
-pub(super) fn replay_arena_trace_with_mvars(
-    m: &mut MetaM<'_>,
-    evs: &[EncodedArenaTrace],
-    trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
-    trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
-    user_names: &[(lean_types::lean::expr::MVarId, Name)],
-) -> crate::meta::imports::MetaResult<()> {
-    if evs.is_empty() {
-        return Ok(());
+/// The trace events of a native question as Lean's terms, with the metavariables they name.
+#[derive(Default)]
+pub(super) struct QuestionTrace {
+    events: Vec<EncodedArenaTrace>,
+    mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
+    /// The user names of the metavariables of a rewrite's telescope.
+    pub(super) mvar_names: Vec<(lean_types::lean::expr::MVarId, Name)>,
+    lmvars: Vec<lean_types::lean::level::LevelMVarId>,
+}
+
+impl QuestionTrace {
+    /// The events `chk` recorded, taken out of it.
+    pub(super) fn take(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> QuestionTrace {
+        let events = chk.ctx.defeq_trace.take().unwrap_or_default();
+        if events.is_empty() {
+            return QuestionTrace::default();
+        }
+        QuestionTrace {
+            events: encode_arena_trace(chk, &events),
+            mvars: encode_trace_mvars(chk),
+            mvar_names: Vec::new(),
+            lmvars: chk
+                .ctx
+                .arena
+                .all_lmvars()
+                .iter()
+                .filter_map(|d| match chk.st.level_view(d.level) {
+                    slean_term::LevelView::MVar(n) => Some(
+                        lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n)),
+                    ),
+                    _ => None,
+                })
+                .collect(),
+        }
     }
-    let trace_mctx = trace_mctx(m, trace_mvars, trace_lmvars, user_names);
-    let mut idx = 0;
-    m.with_mctx(trace_mctx, |m| replay_arena_trace(m, evs, &mut idx))
+
+    /// Adds Lean's messages for the events to the traces.
+    pub(super) fn replay(self, m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
+        if self.events.is_empty() {
+            return Ok(());
+        }
+        let mctx = trace_mctx(m, self.mvars, self.lmvars, &self.mvar_names);
+        m.with_mctx(mctx, |m| replay_arena_trace(m, &self.events, &mut 0))
+    }
 }
 
 /// Meta's metavariable context with the metavariables a traced native run made declared (at the

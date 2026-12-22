@@ -14,6 +14,7 @@ use crate::core::rt::CoreOps as _;
 use crate::core::rt::views::*;
 use crate::elab::arena_elab::{ArenaErr, ArenaInfo};
 use crate::meta::basic::{MetaM, MetaOps};
+use crate::meta::engine_answers::{self, By};
 use lean_obj::{Obj, Value};
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::Expr;
@@ -90,6 +91,29 @@ impl Class {
                 | Class::IsTypeFormer
                 | Class::TypeFormerTypeLevel
         )
+    }
+
+    /// The call, as its counts name it.
+    const fn name(self) -> &'static str {
+        match self {
+            Class::Whnf => "whnf",
+            Class::WhnfCore => "whnfCore",
+            Class::DefEq => "isDefEq",
+            Class::DefEqMVars => "isDefEq(mvars)",
+            Class::Infer => "inferType",
+            Class::Level => "getLevel",
+            Class::IsProp => "isProp",
+            Class::IsProof => "isProof",
+            Class::IsType => "isType",
+            Class::IsTypeFormer => "isTypeFormer",
+            Class::TypeFormerTypeLevel => "typeFormerTypeLevel",
+            Class::UnfoldDefinition => "unfoldDefinition?",
+            Class::ReduceRecMatcher => "reduceRecMatcher?",
+            Class::ReduceMatcher => "reduceMatcher?",
+            Class::ReduceProj => "reduceProj?",
+            Class::UnfoldProjInst => "unfoldProjInst?",
+            Class::CheckedAssign => "checkedAssign",
+        }
     }
 }
 
@@ -429,23 +453,23 @@ thread_local! {
 
 /// The counts of every thread, reported every 10 seconds and when the process exits.
 static STATS: std::sync::Mutex<[Stats; 17]> = std::sync::Mutex::new([
-    Stats::new("whnf"),
-    Stats::new("whnfCore"),
-    Stats::new("isDefEq"),
-    Stats::new("isDefEq(mvars)"),
-    Stats::new("inferType"),
-    Stats::new("getLevel"),
-    Stats::new("isProp"),
-    Stats::new("isProof"),
-    Stats::new("isType"),
-    Stats::new("isTypeFormer"),
-    Stats::new("typeFormerTypeLevel"),
-    Stats::new("unfoldDefinition?"),
-    Stats::new("reduceRecMatcher?"),
-    Stats::new("reduceMatcher?"),
-    Stats::new("reduceProj?"),
-    Stats::new("unfoldProjInst?"),
-    Stats::new("checkedAssign"),
+    Stats::new(Class::Whnf),
+    Stats::new(Class::WhnfCore),
+    Stats::new(Class::DefEq),
+    Stats::new(Class::DefEqMVars),
+    Stats::new(Class::Infer),
+    Stats::new(Class::Level),
+    Stats::new(Class::IsProp),
+    Stats::new(Class::IsProof),
+    Stats::new(Class::IsType),
+    Stats::new(Class::IsTypeFormer),
+    Stats::new(Class::TypeFormerTypeLevel),
+    Stats::new(Class::UnfoldDefinition),
+    Stats::new(Class::ReduceRecMatcher),
+    Stats::new(Class::ReduceMatcher),
+    Stats::new(Class::ReduceProj),
+    Stats::new(Class::UnfoldProjInst),
+    Stats::new(Class::CheckedAssign),
 ]);
 
 fn with_stats<T>(f: impl FnOnce(&mut [Stats; 17]) -> T) -> T {
@@ -484,9 +508,9 @@ struct Stats {
 }
 
 impl Stats {
-    const fn new(class: &'static str) -> Stats {
+    const fn new(class: Class) -> Stats {
         Stats {
-            class,
+            class: class.name(),
             questions: 0,
             skipped: 0,
             native_ns: 0,
@@ -4620,10 +4644,66 @@ fn declined<T>(m: &mut MetaM<'_>, class: Class, why: &str) -> crate::meta::impor
     crate::meta::imports::throw_error_meta(m, msg)
 }
 
+/// `isDefEq t s` that needs no engine.
+enum QuickDefEq<'e> {
+    /// The terms are the same (`expr_eqv`), or two literals, or two bound variables.
+    Known(bool),
+    /// Two sorts: their universes.
+    Levels(
+        &'e lean_types::lean::level::Level,
+        &'e lean_types::lean::level::Level,
+    ),
+}
+
+fn quick_def_eq<'e>(t: &'e Expr, s: &'e Expr) -> Option<QuickDefEq<'e>> {
+    use lean_types::lean::expr::ExprView as V;
+    if t.as_obj().addr() == s.as_obj().addr() || slean_leanobj::expr_eq::expr_eqv(t, s) {
+        return Some(QuickDefEq::Known(true));
+    }
+    match (t.view(), s.view()) {
+        (V::Sort { u }, V::Sort { u: v }) => Some(QuickDefEq::Levels(u, v)),
+        (V::Lit { a0 }, V::Lit { a0: b0 }) => Some(QuickDefEq::Known(a0 == b0)),
+        (V::Bvar { de_bruijn_index: a }, V::Bvar { de_bruijn_index: b }) => {
+            Some(QuickDefEq::Known(a == b))
+        }
+        _ => None,
+    }
+}
+
+impl QuickDefEq<'_> {
+    fn answer(
+        &self,
+        m: &mut MetaM<'_>,
+        t: &Expr,
+        s: &Expr,
+    ) -> crate::meta::imports::MetaResult<bool> {
+        use lean_types::lean::meta::basic::{ContextApi as _, DefEqContext, DefEqContextApi as _};
+        let (u, v) = match *self {
+            QuickDefEq::Known(b) => return Ok(b),
+            QuickDefEq::Levels(u, v) => (u, v),
+        };
+        let levels = |m: &mut MetaM<'_>| {
+            crate::meta::level_def_eq::is_level_def_eq_aux_impl(m, u.clone(), v.clone())
+        };
+        if m.context().def_eq_ctx_q().get().is_some() {
+            return levels(m);
+        }
+        let def_ctx = DefEqContext::mk(
+            t.clone(),
+            s.clone(),
+            m.lctx().clone(),
+            m.local_instances().clone(),
+        );
+        let ctx = crate::core::rt::core_m::copy_of(m.context())
+            .with_def_eq_ctx_q(lean_types::Option::some(def_ctx));
+        m.with_meta_ctx(&ctx, levels)
+    }
+}
+
 /// Native expression definitional equality (`Lean.Meta.isExprDefEq` / `lean_is_expr_def_eq`,
 /// spec 027 FR20, spec 006 FR11): the old Obj `ExprDefEq` engine is deleted; every call runs on
-/// `slean-meta-arena::defeq` (with O(1) trivial fast paths for `expr_eqv` / `Sort` / `Lit` /
-/// `BVar` when not tracing).
+/// `slean-meta-arena::defeq`, but one the terms themselves answer ([`quick_def_eq`]; a traced run
+/// asks the engine those too, to print Lean's steps).
 pub fn is_def_eq_native(
     m: &mut MetaM<'_>,
     t: Expr,
@@ -4636,45 +4716,22 @@ pub fn is_def_eq_native(
         Class::DefEq
     };
     let (synth_tr, defeq_tr) = synth_shadow::arena_trace_flags(m);
-    let arena_tr = synth_tr || defeq_tr;
-    if !arena_tr {
-        // O(1) trivial fast paths: identical terms (`expr_eqv`), `Sort`, `Lit`, `BVar`.
-        if t.as_obj().addr() == s.as_obj().addr() || slean_leanobj::expr_eq::expr_eqv(&t, &s) {
-            return Ok(true);
+    if ((!synth_tr && !defeq_tr) || crate::core::rt::trace::on_user_path())
+        && let Some(quick) = quick_def_eq(&t, &s)
+    {
+        engine_answers::count(class.name(), By::Glance);
+        if !defeq_tr {
+            return quick.answer(m, &t, &s);
         }
-        use lean_types::lean::expr::ExprView;
-        match (t.view(), s.view()) {
-            (ExprView::Sort { u }, ExprView::Sort { u: v }) => {
-                use lean_types::lean::meta::basic::{
-                    ContextApi as _, DefEqContext, DefEqContextApi as _,
-                };
-                if m.context().def_eq_ctx_q().get().is_none() {
-                    let def_ctx = DefEqContext::mk(
-                        t.clone(),
-                        s.clone(),
-                        m.lctx().clone(),
-                        m.local_instances().clone(),
-                    );
-                    let ctx = crate::core::rt::core_m::copy_of(m.context())
-                        .with_def_eq_ctx_q(lean_types::Option::some(def_ctx));
-                    return m.with_meta_ctx(&ctx, |m| {
-                        crate::meta::level_def_eq::is_level_def_eq_aux_impl(m, u.clone(), v.clone())
-                    });
-                }
-                return crate::meta::level_def_eq::is_level_def_eq_aux_impl(
-                    m,
-                    u.clone(),
-                    v.clone(),
-                );
-            }
-            (ExprView::Lit { a0 }, ExprView::Lit { a0: b0 }) => {
-                return Ok(a0 == b0);
-            }
-            (ExprView::Bvar { de_bruijn_index: a }, ExprView::Bvar { de_bruijn_index: b }) => {
-                return Ok(a == b);
-            }
-            _ => {}
-        }
+        return crate::core::rt::trace::with_trace_node_before(
+            m,
+            synth_shadow::TR_IS_DEF_EQ.get(),
+            crate::core::rt::trace::bool_trace_result,
+            |_| Ok(crate::m!(t.clone(), " =?= ", s.clone())),
+            |m| quick.answer(m, &t, &s),
+            true,
+            "",
+        );
     }
     let prev_reads = NATIVE_READS.with(|r| r.replace(0));
     let prev_eff = NATIVE_EFFECTS.with(|e| e.borrow_mut().take());
@@ -4740,10 +4797,14 @@ pub fn check(
         Some(current_ngen(m)),
     );
     let reads = NATIVE_READS.with(|r| r.replace(0));
+    let eff = NATIVE_EFFECTS.with(|e| e.borrow_mut().take());
     let Some(Promotion::Answer(true, Some(wb))) = p else {
         return f(m);
     };
     settle(m, reads, None)?;
+    if let Some(eff) = eff {
+        eff.trace.replay(m)?;
+    }
     apply_write_back(m, None, wb);
     Ok(())
 }
@@ -4966,7 +5027,7 @@ pub fn rewrite(
     // The traces, diagnostics and zeta-delta variables of the rewrite's `isDefEq`s and searches
     // (the telescope's metavariables named as their binders), or the exception that stopped one.
     if let Some(eff) = eff.as_mut() {
-        eff.trace_mvar_names = r
+        eff.trace.mvar_names = r
             .mvars
             .iter()
             .zip(&r.binder_names)
@@ -5365,7 +5426,7 @@ fn run_arena_term<U, T>(
     let mut meta_out: Option<Box<meta_tiers::MetaTiers>> = None;
     NATIVE_READS.with(|r| r.set(0));
 
-    let res: Option<(T, WriteBack)> = {
+    let res: Option<(T, WriteBack, synth_shadow::QuestionTrace)> = {
         let mut persist = take_persist(&lctx);
         let Persist {
             arena,
@@ -5387,6 +5448,9 @@ fn run_arena_term<U, T>(
         // spec 001 DEC-9: promoted runs skip MetaTiers (which only mirrors Obj inferType/funInfo
         // caches to reproduce exact `Core.ngen` increments).
         ctx.meta_tiers = None;
+        // Only under [`crate::core::rt::trace::on_user_path`]: a trace option has Lean's elaborator
+        // answer otherwise ([`obj_only`]).
+        ctx.trace_events(synth_shadow::arena_trace_flags(m));
         ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
             mctx: mctx.clone(),
             opts: synth_shadow::synth_options(&m.inner().options()),
@@ -5430,7 +5494,7 @@ fn run_arena_term<U, T>(
                     },
                 );
 
-                let ans = (|| -> Option<(T, WriteBack)> {
+                let ans = (|| -> Option<(T, WriteBack, synth_shadow::QuestionTrace)> {
                     chk.ctx.dec.begin(lctx.clone(), Some(mctx.clone()));
                     // A type may name a variable the context lost, as in [`shadow_question`].
                     chk.ctx.dec.allow_foreign_fvars = true;
@@ -5570,8 +5634,9 @@ fn run_arena_term<U, T>(
                         NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
                     }
                     let answer = out(chk, run_out)?;
+                    let trace = synth_shadow::QuestionTrace::take(chk);
                     let wb = write_back(chk, None).ok()?;
-                    Some((answer, wb))
+                    Some((answer, wb, trace))
                 })();
 
                 *session = Some(GlueSession::take(chk));
@@ -5596,7 +5661,9 @@ fn run_arena_term<U, T>(
     };
 
     let reads = NATIVE_READS.with(|r| r.replace(0));
-    if let Some((out, wb)) = res {
+    let by = if res.is_some() { By::Engine } else { By::Lean };
+    engine_answers::count("elabTerm", by);
+    if let Some((out, wb, trace)) = res {
         if let Some(l) = lean_out {
             l.keep();
         }
@@ -5604,6 +5671,7 @@ fn run_arena_term<U, T>(
             t.keep();
         }
         settle(m, reads, None)?;
+        trace.replay(m)?;
         apply_write_back(m, None, wb);
         Ok(Some(out))
     } else {
@@ -5635,11 +5703,7 @@ thread_local! {
 }
 
 struct NativeEffects {
-    trace: Vec<synth_shadow::EncodedArenaTrace>,
-    trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
-    /// The user names of metavariables the traces name (a rewrite's telescope).
-    trace_mvar_names: Vec<(lean_types::lean::expr::MVarId, Name)>,
-    trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
+    trace: synth_shadow::QuestionTrace,
     diag_unfolds: Vec<(Name, u64)>,
     diag_instances: Vec<Name>,
     synth_pending_failures: Vec<(Expr, synth_shadow::EngineTerm)>,
@@ -5667,15 +5731,7 @@ fn flush_native_effects(
         let nat = lean_obj::Nat::from_limbs(&limbs);
         let _ = crate::env::safe_exponentiation::check_exponent(m.inner_mut(), nat, true)?;
     }
-    if !eff.trace.is_empty() {
-        synth_shadow::replay_arena_trace_with_mvars(
-            m,
-            &eff.trace,
-            eff.trace_mvars,
-            eff.trace_lmvars,
-            &eff.trace_mvar_names,
-        )?;
-    }
+    eff.trace.replay(m)?;
     for (n, count) in eff.diag_unfolds {
         for _ in 0..count {
             crate::meta::basic_state::record_unfold(m, n.clone());
@@ -5839,32 +5895,7 @@ fn stash_native_effects(
         || has_zd
         || has_exp_warn
     {
-        let trace_evs = chk.ctx.defeq_trace.take().unwrap_or_default();
-        let trace = if trace_evs.is_empty() {
-            Vec::new()
-        } else {
-            synth_shadow::encode_arena_trace(chk, &trace_evs)
-        };
-        let trace_mvars = if trace.is_empty() {
-            Vec::new()
-        } else {
-            synth_shadow::encode_trace_mvars(chk)
-        };
-        let trace_lmvars = if trace.is_empty() {
-            Vec::new()
-        } else {
-            chk.ctx
-                .arena
-                .all_lmvars()
-                .iter()
-                .filter_map(|d| match chk.st.level_view(d.level) {
-                    TLevelView::MVar(n) => Some(lean_types::lean::level::LevelMVarId::mk(
-                        chk.ctx.name_obj(&chk.st, n),
-                    )),
-                    _ => None,
-                })
-                .collect()
-        };
+        let trace = synth_shadow::QuestionTrace::take(chk);
         let diag_unfolds = unfolds_map
             .map(|map| {
                 map.into_iter()
@@ -5904,9 +5935,6 @@ fn stash_native_effects(
         NATIVE_EFFECTS.with(|e| {
             *e.borrow_mut() = Some(NativeEffects {
                 trace,
-                trace_mvars,
-                trace_mvar_names: Vec::new(),
-                trace_lmvars,
                 diag_unfolds,
                 diag_instances,
                 synth_pending_failures,
@@ -5928,7 +5956,7 @@ fn stash_native_effects(
 /// would write there.
 fn obj_only(m: &MetaM<'_>) -> bool {
     use lean_types::lean::meta::basic::ContextApi as _;
-    m.inner().options().has_trace()
+    crate::core::rt::trace::trace_follows_lean(m.inner().options())
         || m.inner().is_diagnostics_enabled()
         // `trackZetaDelta`: a `let` variable unfolded is recorded in Meta's state.
         || m.context().track_zeta_delta()
@@ -7069,6 +7097,21 @@ fn shadow_at(
         t.keep();
     }
     let exit_ns = t_exit.map_or(0, |t| t.elapsed().as_nanos() as u64);
+    engine_answers::count(
+        class.name(),
+        match &outcome {
+            Outcome::Native {
+                promotion: Promotion::Stuck | Promotion::InferFailed(_),
+                ..
+            } => By::Exception,
+            Outcome::Native {
+                promotion: Promotion::Fallback(_),
+                ..
+            }
+            | Outcome::Skipped => By::Lean,
+            Outcome::Native { .. } => By::Engine,
+        },
+    );
     let promotion = match outcome {
         // Questions are counted only when asked (`SLEAN_DEBUG=defeq-native-stats`).
         Outcome::Native { promotion, .. } if quiet => return Some(promotion),
