@@ -28,7 +28,7 @@ pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE
       dependency whose meta section registers a linter over `withSetOptionIn` (Batteries' under
       Aesop), must build with both lakes; a precompiled library mixing `builtin_initialize` and
       `initialize` must give both the same values: in an importer, in an executable, and loaded with
-      `lean --load-dynlib` and `--plugin`. BIN is a slean toolchain's lake (default
+      `lean --load-dynlib` and `--plugin`; and so must one that has Lean only through another. BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake), LAKE Lean's (default $LEAN_SYSROOT/bin/lake), DIR Lean's
       source tree (default target/lean4).
 ";
@@ -257,6 +257,32 @@ fn initializers(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<St
     Ok(seen)
 }
 
+/// spec 015 FR18: a precompiled library (`L`) that has Lean's modules only through another (`P`), and
+/// calls functions of Lean's that slean's program does not have (`moreLinkArgs`: a shared library is made
+/// of each).
+const THROUGH: &[(&str, &str)] = &[
+    (
+        "lakefile.toml",
+        "name = \"t\"\ndefaultTargets = [\"U\"]\n\n[[lean_lib]]\nname = \"P\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"L\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"U\"\n",
+    ),
+    (
+        "P.lean",
+        "import Lean\nopen Lean\nregister_option p.opt : Nat := { defValue := 7 }\n",
+    ),
+    (
+        "L.lean",
+        "import P\nopen Lean\n@[noinline] def L.see (o : Options) : Nat := p.opt.get o\ninitialize IO.eprintln \"L\"\n",
+    ),
+    ("U.lean", "import L\n#eval L.see {}\n"),
+];
+
+/// The messages of `U` in [`THROUGH`]'s package, built by `lake` in `dir`.
+fn through(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
+    build_package(dir, THROUGH, ".", lake, env)?;
+    let again = run_in(dir, lake, &["build"], env)?;
+    Ok(messages(&again.out, dir))
+}
+
 /// `files` written under `dir` and the package at `dir/build` built by `lake` (`env` its
 /// environment), with caches of its own: its output when the build fails.
 fn build_package(
@@ -379,20 +405,28 @@ pub fn run(args: &Args) -> Result<(), String> {
     };
     println!(" 0. precompiling on, off   {wrong}");
     failures.extend(turns);
-    // spec 015 FR82: the order of `builtin_initialize` and `initialize`, with each lake.
+    // spec 015 FR82, FR18: the order of `builtin_initialize` and `initialize`, and a library that has
+    // Lean through another, with each lake.
     let slean_env = [("LEAN_SYSROOT", sysroot.as_path())];
-    let mine = initializers(&scratch.join("initorder-slean"), &lake, &slean_env);
-    let lean = initializers(&scratch.join("initorder-lean"), &reference, &[]);
-    let same = mine.is_ok() && mine == lean;
-    println!(
-        " 0. initializers' order    {}",
-        match &lean {
-            Ok(seen) if same => format!("as Lean's ({})", seen.join("; ")),
-            _ => "DIFFERENT".to_string(),
+    type Values = fn(&Path, &Path, &[(&str, &Path)]) -> Result<Vec<String>, String>;
+    let packages: [(&str, &str, Values); 2] = [
+        ("initializers' order", "initorder", initializers),
+        ("Lean through another", "through", through),
+    ];
+    for (what, dir, values) in packages {
+        let mine = values(&scratch.join(format!("{dir}-slean")), &lake, &slean_env);
+        let lean = values(&scratch.join(format!("{dir}-lean")), &reference, &[]);
+        let same = mine.is_ok() && mine == lean;
+        println!(
+            " 0. {what:<22} {}",
+            match &lean {
+                Ok(seen) if same => format!("as Lean's ({})", seen.join("; ")),
+                _ => "DIFFERENT".to_string(),
+            }
+        );
+        if !same {
+            failures.push(format!("{what}:\n{mine:?}\nLean's:\n{lean:?}"));
         }
-    );
-    if !same {
-        failures.push(format!("initializers' order:\n{mine:?}\nLean's:\n{lean:?}"));
     }
     let lean_src = args
         .value("lean-src")
