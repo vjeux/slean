@@ -1,6 +1,7 @@
-//! spec 017 FR48 (DEC-8): a machine-local, content-addressed cache of theorem proof terms, on by
-//! default in batch elaboration (`dir`: `SLEAN_PROOF_CACHE=<dir>` moves it, `SLEAN_PROOF_CACHE=0`
-//! or `--no-proof-cache` turns it off; `SLEAN_TUNE=proof-cache-max-gb` bounds it, least recently
+//! spec 017 FR48 (DEC-8): a machine-local, content-addressed cache of theorem proof terms, off
+//! unless asked for (`dir`: `SLEAN_PROOF_CACHE=1`, or `SLEAN_PROOF_CACHE=<dir>`; not with
+//! `--no-proof-cache`): a hit gives the proof an earlier elaboration found, and does nothing else
+//! that elaboration did (a tactic may read a file or a variable, or write one); `SLEAN_TUNE=proof-cache-max-gb` bounds it, least recently
 //! used entries first; a body elaborated in under `SLEAN_TUNE=proof-cache-min-ms` is not stored;
 //! `SLEAN_LOG=proof-cache` writes one line per theorem to standard error,
 //! `SLEAN_LOG=proof-cache=<file>` appends it to that file: spec 007).
@@ -119,10 +120,11 @@ pub fn disable() {
     DISABLED.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// The cache directory, when the cache is on (spec 017 DEC-8): on by default in
-/// `$XDG_CACHE_HOME/slean/proofs` (else `~/.cache/slean/proofs`), `SLEAN_PROOF_CACHE=<dir>`
-/// elsewhere; off with `SLEAN_PROOF_CACHE=0` (`off`, `false`, empty), `--no-proof-cache`, inside
-/// `lake check`, or with a directory this process cannot write.
+/// The cache directory, when the cache is on (spec 017 DEC-8): only when asked for, with
+/// `SLEAN_PROOF_CACHE=1` (`on`, `true`) in `$XDG_CACHE_HOME/slean/proofs` (else
+/// `~/.cache/slean/proofs`), or with `SLEAN_PROOF_CACHE=<dir>` there; off all the same with
+/// `--no-proof-cache`, inside `lake check`, or with a directory this process cannot write. Off,
+/// nothing is stored and nothing is served, an entry a module's pack holds included.
 pub fn dir() -> Option<&'static Path> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
@@ -135,14 +137,11 @@ pub fn dir() -> Option<&'static Path> {
         if std::env::var_os("LAKE_CHECK_EXPORT").is_some() {
             return None;
         }
-        let d = match std::env::var_os("SLEAN_PROOF_CACHE") {
-            Some(v) => {
-                if matches!(v.to_string_lossy().trim(), "" | "0" | "off" | "false") {
-                    return None;
-                }
-                PathBuf::from(v)
-            }
-            None => default_dir()?,
+        let v = std::env::var_os("SLEAN_PROOF_CACHE")?;
+        let d = match v.to_string_lossy().trim() {
+            "" | "0" | "off" | "false" => return None,
+            "1" | "on" | "true" => default_dir()?,
+            _ => PathBuf::from(v),
         };
         writable(&d).then_some(d)
     })
@@ -1877,11 +1876,14 @@ fn note_written(len: u64) {
 /// (by modification time: a write, or a hit at most [`USE_GRAIN`] after its last), until they hold
 /// nine tenths of it; also the temporary files of interrupted writes older than [`USE_GRAIN`]. An
 /// entry being read keeps working (its file is open); the next to ask for it elaborates again.
-/// `slean gc` (spec 007 FR9): the proof-term cache kept under its bound now.
+/// `slean gc` (spec 007 FR9): the proof-term cache kept under its bound now, where it is or where
+/// `SLEAN_PROOF_CACHE=1` would have it.
 pub fn gc() {
     let max = max_bytes();
-    if let Some(d) = dir().filter(|_| max > 0) {
-        collect(d, max);
+    if max > 0
+        && let Some(d) = dir().map(Path::to_path_buf).or_else(default_dir)
+    {
+        collect(&d, max);
     }
 }
 
