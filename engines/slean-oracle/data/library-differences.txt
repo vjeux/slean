@@ -1,0 +1,3 @@
+# What slean's core library may hold otherwise than stock Lean's (spec 040 FR97, `cargo xtask oracle
+# library`): `<name>  # <reason>` a line, the name as the check prints it (`constant <name>`,
+# `imports <module>`, `entries <module> <extension>`). A name that no longer differs fails the check.

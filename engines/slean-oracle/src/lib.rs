@@ -25,6 +25,7 @@ pub mod fetch;
 pub mod gate;
 pub mod hash;
 pub mod ir_equiv;
+pub mod library;
 pub mod lister;
 pub mod machine;
 pub mod modules;

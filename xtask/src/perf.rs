@@ -137,7 +137,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         let bin = match a.slean {
             Some(p) => p,
-            None => build_slean()?,
+            None => build_slean(&[])?,
         };
         // `--slean-env KEY=VALUE`: measured with that environment (e.g. SLEAN_JIT=0).
         let env = a
