@@ -938,28 +938,35 @@ fn commit(dir: &Path) -> Result<String, String> {
     git(&["rev-parse", "HEAD"])
 }
 
-/// Builds the packages (each a repository and its revision) with `side`'s slean and publishes them to
-/// a mirror of its own under `top`, as `cargo xtask cdn` does for the real one: the mirror's channel.
+/// Builds the packages (each a repository and its revision) with stock Lean, whose modules the real CDN
+/// has (spec 035 FR22), packs them with `side`'s slean and publishes them to a mirror of its own under `top`,
+/// as `cargo xtask cdn` does for the real one: the mirror's channel.
 fn publish(side: &Side<'_>, top: &Path, packages: &[(String, String)]) -> Result<String, String> {
     let xtask = std::env::current_exe().map_err(|e| e.to_string())?;
     let toolchain = side.bin.parent().ok_or("a toolchain has a directory")?;
     let (toolchain, out) = (toolchain.to_string_lossy(), top.join("objects"));
     let mirror = top.join("mirror");
-    let run = |what: &str, args: &[&str]| -> Result<(), String> {
+    let ran = |what: &str, side: &Side<'_>, spec: Spec| -> Result<(), String> {
         // Nothing of these builds is in the caches of the scenario's.
-        let spec = side
-            .spec(&side.dir, xtask.clone(), args)
-            .env("XDG_CACHE_HOME", top.join("cdn-cache"));
-        match side.run(what, &spec)? {
+        let cache = top.join("cdn-cache");
+        let spec = spec.env("LAKE_CACHE_DIR", cache.join("lake"));
+        match side.run(what, &spec.env("XDG_CACHE_HOME", cache))? {
             (Exit::Code(0), _) => Ok(()),
             (exit, out) => Err(format!("{what}: {exit}: {out}")),
         }
     };
+    let run = |what: &str, args: &[&str]| {
+        let spec = side.spec(&side.dir, xtask.clone(), args);
+        ran(what, side, spec)
+    };
+    let stock = side.with_stock()?;
     let mut args = vec!["cdn".to_string(), "publish".into(), "--mirror".into()];
     args.push(mirror.display().to_string());
     for (name, rev) in packages {
         let copy = top.join("sources").join(name);
         crate::fetch::copy_tree(&side.dir.join(name), &copy, &[])?;
+        let build = stock.spec(&copy, stock.bin.join("lake"), &["build"]);
+        ran(&format!("stock-build-{name}"), &stock, build)?;
         let project = format!("{name}@{rev}");
         let (ws, to) = (copy.to_string_lossy(), out.to_string_lossy());
         run(
