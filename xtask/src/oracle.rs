@@ -108,7 +108,7 @@ struct OracleArgs {
     #[arg(long)]
     variant: Vec<String>,
     /// The baseline's environment for `--variant` (`KEY=VALUE`, repeatable; default: none),
-    /// e.g. `--variant-base SLEAN_OFF=aot --variant SLEAN_OFF=`.
+    /// e.g. `--variant-base SLEAN_JIT=0 --variant SLEAN_AOT=1`.
     #[arg(long)]
     variant_base: Vec<String>,
     /// A log the variant writes, by its `SLEAN_LOG` area (e.g. `jit`, `aot`; spec 007 FR4): the

@@ -163,8 +163,8 @@ fn trace_reads(trace: &Value, ir_hash: &str, compiler: &str) -> Option<Vec<(Name
         .collect()
 }
 
-/// At startup: notes the package library directories of `LEAN_PATH` that have an ahead-of-time
-/// library ([`aot::register`]: one `stat` each). A library is loaded only once modules of it are
+/// At startup, with `SLEAN_AOT=1`: notes the package library directories of `LEAN_PATH` that have an
+/// ahead-of-time library ([`aot::register`]: one `stat` each). A library is loaded only once modules of it are
 /// imported and all of those are current ([`note_import`], [`aot::ensure_loaded`]), so every
 /// result is the interpreter's (spec 015 FR1); `SLEAN_LOG=aot` says what was decided.
 pub fn load_from_env() {
@@ -458,8 +458,12 @@ fn auto_update_plan(dir: &Path) -> Option<(PathBuf, u64)> {
 /// build`, `lake exe` such as Mathlib's `cache get`, `lake setup-file`, and `lake serve` as it
 /// starts): the library update started in the background, at the lowest priority
 /// ([`auto_update_plan`] says when). Never waits and never fails the command: the update's errors
-/// are its log's. `lean` itself never writes a library.
+/// are its log's. `lean` itself never writes a library. Nothing unless `SLEAN_AOT=1` asks for the
+/// library (DEC-6: with default settings a workspace's library ran code from before an edit).
 pub fn auto_update(dir: &Path) {
+    if !aot::asked_for() {
+        return;
+    }
     let Some((root, generation)) = auto_update_plan(dir) else {
         return;
     };
