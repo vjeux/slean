@@ -122,11 +122,6 @@ fn keys(toolchain: &Path) -> Result<(String, String, String), String> {
     ))
 }
 
-/// The key of the core of `toolchain` ([`keys`]).
-fn key(toolchain: &Path) -> Result<String, String> {
-    Ok(keys(toolchain)?.0)
-}
-
 /// The file of a cache entry naming its key without the compiler ([`keys`]): a smoke check's
 /// toolchain takes the newest entry of its sources, headers and layout when its own compiler has
 /// none.
@@ -374,7 +369,7 @@ mod tests {
         let header = tc.join("include/lean/lean.h");
         std::fs::create_dir_all(header.parent().unwrap()).unwrap();
         std::fs::write(&header, "/* lean.h */\n").unwrap();
-        let k = super::key(&tc).unwrap();
+        let k = super::keys(&tc).unwrap().0;
         let stdlib = crate::lean_src::STDLIB_DIGEST;
         assert_ne!(
             super::key_of("0000", "h", "c"),
@@ -398,9 +393,9 @@ mod tests {
         assert_eq!(super::compiler_digest(&root).unwrap(), digest);
         assert_eq!(digest.len(), 64);
         std::fs::write(&header, "/* lean.h, another ABI */\n").unwrap();
-        assert_ne!(super::key(&tc).unwrap(), k);
+        assert_ne!(super::keys(&tc).unwrap().0, k);
         std::fs::write(&header, "/* lean.h */\n").unwrap();
-        assert_eq!(super::key(&tc).unwrap(), k);
+        assert_eq!(super::keys(&tc).unwrap().0, k);
         let entry = super::entry(&cache, &k);
         for (rel, text) in [
             (super::PACK, "pack"),
@@ -506,7 +501,7 @@ mod tests {
         let header = tc.join("include/lean/lean.h");
         std::fs::create_dir_all(header.parent().unwrap()).unwrap();
         std::fs::write(&header, "/* lean.h */\n").unwrap();
-        let entry = super::entry(&cache, &super::key(&tc).unwrap());
+        let entry = super::entry(&cache, &super::keys(&tc).unwrap().0);
         std::fs::create_dir_all(&entry).unwrap();
         std::fs::write(entry.join(super::PACK), "pack").unwrap();
         let lib = tc.join("lib/lean");

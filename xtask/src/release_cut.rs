@@ -369,10 +369,7 @@ fn leans_arg(args: &Args, tags: &[String]) -> Result<Vec<String>, String> {
 pub struct Run {
     pub id: u64,
     pub branch: String,
-    pub head: String,
     pub created: String,
-    pub status: String,
-    pub conclusion: String,
     pub url: String,
 }
 
@@ -398,10 +395,7 @@ fn list_runs(repo: &str, extra: &[&str]) -> Result<Vec<Run>, String> {
         .map(|r| Run {
             id: r["databaseId"].as_u64().unwrap_or_default(),
             branch: r["headBranch"].as_str().unwrap_or_default().into(),
-            head: r["headSha"].as_str().unwrap_or_default().into(),
             created: r["createdAt"].as_str().unwrap_or_default().into(),
-            status: r["status"].as_str().unwrap_or_default().into(),
-            conclusion: r["conclusion"].as_str().unwrap_or_default().into(),
             url: r["url"].as_str().unwrap_or_default().into(),
         })
         .collect())
@@ -1255,10 +1249,7 @@ mod tests {
         Run {
             id,
             branch: branch.into(),
-            head: sha('c'),
             created: created.into(),
-            status: "queued".into(),
-            conclusion: String::new(),
             url: format!("https://github.com/o/r/actions/runs/{id}"),
         }
     }
