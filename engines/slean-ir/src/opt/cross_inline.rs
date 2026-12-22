@@ -2,7 +2,7 @@
 //!
 //! Runs BEFORE `opt::rc_opt` on executable AOT modules so that
 //! inlined callees and folded `ForInStep`/`Option` cases receive full RC
-//! elimination and branchless reuse optimization.
+//! elimination and in-place reuse.
 
 #![forbid(unsafe_code)]
 

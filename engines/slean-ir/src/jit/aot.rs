@@ -1098,7 +1098,6 @@ fn compile_module_with(
         stack_checks: Default::default(),
         alloc_charges: Default::default(),
         single_threaded,
-        rc_ann: Default::default(),
     };
     let mut stats = Stats::default();
     let regular_init: crate::code::FxSet<&Name> = info
@@ -1307,104 +1306,33 @@ fn compile_module_with(
             overlay_decls.get(f).cloned().or_else(|| env.decl(f))
         }))
     };
-    // Pre-simplify dead `inc x; ...; isShared x; dec x` pairs (multi-thread-safe!) BEFORE
-    // interprocedural uniqueness specialization so tree-balancing code (`Std.DTreeMap`) exposes its
-    // true static uniqueness!
-    if executable
-        && crate::opt::rc_opt::pre_simplify_dead_shared_rc(&mut mid_funcs, &summary, &|f: &Name| {
-            overlay_decls.get(f).cloned().or_else(|| env.decl(f))
-        })
-    {
-        for d in &mid_funcs {
-            overlay_decls.insert(d.name().clone(), d.clone());
-        }
+    if !overlay_decls.is_empty() {
         jit.env = Arc::new(crate::opt::OverlayEnv::new(
-            jit.env.clone(),
+            env.clone(),
             overlay_decls.clone(),
         ));
     }
-    // Deliverable 1 (`opt::rc_opt`): cancel dead speculative `Inc`/`Dec` pairs across pure
-    // Nat/scalar checks BEFORE interprocedural uniqueness analysis so `Std.DTreeMap` balance checks
-    // do not spuriously poison `UniqFact::REC`, then specialize unique clones!
-    // Keep `overlay_decls` restricted to synthetic clones (never insert original module decls into
-    // `OverlayEnv`, whose `symbol_stem` drops package prefixes for overlay-only symbols).
-    let mut pre_map: FxMap<Name, Arc<Decl>> = FxMap::default();
-    if executable {
-        let pre_lookup = |f: &Name| overlay_decls.get(f).cloned().or_else(|| env.decl(f));
-        crate::opt::rc_opt::pre_sink_incs(&mut mid_funcs, &summary, &pre_lookup);
-        for d in &mid_funcs {
-            pre_map.insert(d.name().clone(), d.clone());
-            if overlay_decls.contains_key(d.name()) {
-                overlay_decls.insert(d.name().clone(), d.clone());
-            }
-        }
-    }
-    let uniq_plan = if executable {
-        Some(crate::opt::rc_opt::specialize_unique_module(
-            &mid_funcs,
-            &summary,
-            &|f: &Name| {
-                pre_map
-                    .get(f)
-                    .cloned()
-                    .or_else(|| overlay_decls.get(f).cloned())
-                    .or_else(|| env.decl(f))
-            },
-        ))
-    } else {
-        None
-    };
-    let mut clone_map: FxMap<Name, Arc<Decl>> = overlay_decls.clone();
-    if let Some(plan) = &uniq_plan {
-        for clone in &plan.clones {
-            clone_map.insert(clone.name().clone(), clone.clone());
-        }
-    }
-    if !clone_map.is_empty() {
-        jit.env = Arc::new(crate::opt::OverlayEnv::new(env.clone(), clone_map.clone()));
-    }
-    if let Some(plan) = &uniq_plan {
-        for clone in &plan.clones {
-            jit.declare_defined(clone, Linkage::Local)?;
-        }
-    }
-    let mut all_funcs: Vec<Arc<Decl>> = mid_funcs
-        .iter()
-        .map(|d| {
-            uniq_plan
-                .as_ref()
-                .and_then(|p| p.rewritten.get(d.name()))
-                .map(|rw| Arc::new(rw.clone()))
-                .unwrap_or_else(|| d.clone())
-        })
-        .collect();
-    if let Some(plan) = &uniq_plan {
-        all_funcs.extend(plan.clones.iter().cloned());
-    }
-    // Map every module function AND synthetic clone to its post-cross_inline / post-uniq_plan body
-    // so `inline_calls_charging`, `stack_alloc::plan`, and `optimize_rc` never fall back to stale
-    // pre-optimization `env.decl(f)` bodies (which undid `_slean_uniq` / `_slean_cspec`
-    // redirects whenever a module function was inlined or self-unrolled!).
-    let all_funcs_map: FxMap<Name, Arc<Decl>> = all_funcs
+    // Map every module function AND synthetic clone to its post-cross_inline body so
+    // `inline_calls_charging` and `stack_alloc::plan` never fall back to stale pre-optimization
+    // `env.decl(f)` bodies (which undid `_slean_cspec` redirects whenever a module function was
+    // inlined or self-unrolled!).
+    let all_funcs_map: FxMap<Name, Arc<Decl>> = mid_funcs
         .iter()
         .map(|d| (d.name().clone(), d.clone()))
         .collect();
-    let empty_ret: FxMap<Name, crate::opt::rc_opt::UniqFact> = FxMap::default();
-    let ret_facts = uniq_plan.as_ref().map_or(&empty_ret, |p| &p.ret_facts);
     struct PreparedFn {
         decl: Arc<Decl>,
         alloc_charges: crate::code::FxSet<crate::types::VarId>,
         stack_ctors: crate::code::FxSet<crate::types::VarId>,
         stack_checks: crate::code::FxSet<crate::types::VarId>,
-        rc_ann: crate::opt::rc_opt::RcOptAnnotations,
     }
-    let mut prepared: Vec<PreparedFn> = Vec::with_capacity(all_funcs.len());
-    for d in &all_funcs {
+    let mut prepared: Vec<PreparedFn> = Vec::with_capacity(mid_funcs.len());
+    for d in &mid_funcs {
         let callee = |f: &Name| -> Option<Arc<Decl>> {
             if let Some(a) = all_funcs_map.get(f) {
                 return Some(a.clone());
             }
-            if let Some(c) = clone_map.get(f) {
+            if let Some(c) = overlay_decls.get(f) {
                 return Some(c.clone());
             }
             if !module_fns.contains(f) {
@@ -1422,7 +1350,7 @@ fn compile_module_with(
             all_funcs_map
                 .get(f)
                 .cloned()
-                .or_else(|| clone_map.get(f).cloned())
+                .or_else(|| overlay_decls.get(f).cloned())
                 .or_else(|| env.decl(f))
         });
         let mut stack_ctors = crate::code::FxSet::default();
@@ -1439,34 +1367,16 @@ fn compile_module_with(
             }
             None => std::borrow::Cow::Borrowed(d_inlined),
         };
-        let (decl, rc_ann) = if executable {
-            let pfacts = uniq_plan
-                .as_ref()
-                .and_then(|p| p.param_facts.get(d.name()))
-                .map(Vec::as_slice);
-            let (opt_d, rc_ann) = crate::opt::rc_opt::optimize_rc(
-                &d_stacked,
-                pfacts,
-                ret_facts,
-                &summary,
-                &|f: &Name| {
-                    all_funcs_map
-                        .get(f)
-                        .cloned()
-                        .or_else(|| clone_map.get(f).cloned())
-                        .or_else(|| env.decl(f))
-                },
-            );
-            (Arc::new(opt_d), rc_ann)
+        let decl = Arc::new(if executable {
+            crate::opt::rc_opt::optimize_rc(&d_stacked)
         } else {
-            (Arc::new(d_stacked.into_owned()), Default::default())
-        };
+            d_stacked.into_owned()
+        });
         prepared.push(PreparedFn {
             decl,
             alloc_charges,
             stack_ctors,
             stack_checks,
-            rc_ann,
         });
     }
 
@@ -1520,7 +1430,7 @@ fn compile_module_with(
     if executable {
         let decls: Vec<&Decl> = prepared.iter().map(|pf| &*pf.decl).collect();
         let constant = |f: &Name| {
-            clone_map
+            overlay_decls
                 .get(f)
                 .cloned()
                 .or_else(|| env.decl(f))
@@ -1533,12 +1443,10 @@ fn compile_module_with(
         jit.alloc_charges = pf.alloc_charges;
         jit.stack_ctors = pf.stack_ctors;
         jit.stack_checks = pf.stack_checks;
-        jit.rc_ann = pf.rc_ann;
         let r = jit.define_planned(&pf.decl);
         jit.stack_ctors.clear();
         jit.stack_checks.clear();
         jit.alloc_charges.clear();
-        jit.rc_ann = Default::default();
         r?;
         stats.functions += 1;
     }
