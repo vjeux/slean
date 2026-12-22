@@ -105,6 +105,17 @@ impl PackSrc {
         })
     }
 
+    /// The name of its module `row`.
+    pub fn module_name(&self, row: u32) -> Option<Name> {
+        let id = self.pack.modules().ok()?.get(row).ok()?.name;
+        name_at(&TermTables::of(&self.pack).ok()?, id).ok()
+    }
+
+    /// How many modules it holds.
+    pub fn module_count(&self) -> u32 {
+        self.pack.modules().map_or(0, |m| m.len())
+    }
+
     /// spec 015 FR74: the value row of the IR declaration `f` of a package pack, with its body,
     /// whichever of the pack's modules declares it and whoever sees it (found through the pack's
     /// IRINDEX by the name's hash).
@@ -115,6 +126,22 @@ impl PackSrc {
             matches!(values.get(row).and_then(|d| d.field(0)),
                 Ok(Ref::Name(n)) if name_is(&tt, n, f).unwrap_or(false))
         })
+    }
+
+    /// The row of a module of a package pack that has the constant `f` (found through its INDEX by the
+    /// name's hash).
+    pub fn module_of(&self, f: &Name) -> std::result::Result<Option<u32>, String> {
+        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
+        let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
+        let consts = self.pack.consts().map_err(|x| e(&x))?;
+        let index = slean_pack::index::Index::of(&self.pack).map_err(|x| e(&x))?;
+        for row in index.consts(f.lean_hash()) {
+            let c = consts.get(row).map_err(|x| e(&x))?;
+            if name_is(&tt, c.name, f)? {
+                return Ok(Some(c.module));
+            }
+        }
+        Ok(None)
     }
 
     /// The part of module `row` that holds its IR: its last IR part (a module of the module
@@ -175,6 +202,30 @@ impl PackSrc {
         }
         Ok(None)
     }
+}
+
+/// The pack's name `id`.
+pub(crate) fn name_at(
+    tt: &TermTables<'_>,
+    mut id: u32,
+) -> std::result::Result<Name, slean_pack::raw::Error> {
+    use crate::name::Comp;
+    let mut comps = Vec::new();
+    loop {
+        match tt.name(id)?.view() {
+            NameView::Anonymous => break,
+            NameView::Str(p, s) => {
+                comps.push(Comp::Str(tt.str(s.0)?.into()));
+                id = p.0;
+            }
+            NameView::Num(p, n) => {
+                comps.push(Comp::Num(n));
+                id = p.0;
+            }
+        }
+    }
+    comps.reverse();
+    Ok(Name::from_comps(comps))
 }
 
 /// Whether the pack's name `id` is `m`, compared component by component from the last.

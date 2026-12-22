@@ -466,6 +466,74 @@ fn snapshot_packs_file(snapshot: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(format!("{snapshot}.packs"))
 }
 
+/// The file naming the precompiled libraries of a snapshot's run: `<snapshot>.libraries`.
+fn snapshot_libraries_file(snapshot: &FilePath) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("{}.libraries", snapshot.to_string().as_str()))
+}
+
+/// spec 015 FR77: writes the files that say which precompiled libraries this run loaded, if it did, beside
+/// its snapshot, whose closures can be over their functions: a line each, in order.
+fn write_snapshot_libraries(snapshot: &FilePath) -> Result<(), IoError> {
+    let path = snapshot_libraries_file(snapshot);
+    let lists = crate::compiler_ir::compiler::init_attr::load_lists();
+    let done = match lists.is_empty() {
+        true => std::fs::remove_file(&path).or_else(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => Ok(()),
+            _ => Err(e),
+        }),
+        false => std::fs::write(&path, lists.join("\n")),
+    };
+    done.map_err(|e| IoError::user_error(LString::new(&format!("{}: {e}", path.display()))))
+}
+
+/// spec 015 FR77: loads the precompiled libraries of the run that saved `snapshot`, for the environments of
+/// `incr` read from it: those this run is given, by the setup `setup_q` and as `plugins`. An error when they
+/// are others: each file is named after its contents, the builds of the modules among them.
+fn load_snapshot_libraries(
+    snapshot: &FilePath,
+    incr: &lean_types::lean::elab::frontend::IncrSnapshot,
+    setup_q: &LOption<lean_types::lean::setup::ModuleSetup>,
+    plugins: &LArray<lean_types::lean::setup::Plugin>,
+) -> Result<(), IoError> {
+    use crate::compiler_ir::compiler::init_attr;
+    use lean_types::lean::setup::{ModuleSetupApi as _, PluginApi as _};
+    let saved = std::fs::read_to_string(snapshot_libraries_file(snapshot)).unwrap_or_default();
+    let is_list = |p: &str| p.ends_with(".slean-load");
+    let setup = setup_q.get();
+    let dynlibs = setup.map(|s| s.dynlibs().clone());
+    let its = setup.map(|s| s.plugins().clone());
+    let plugins: Vec<_> = (plugins.iter())
+        .chain(its.iter().flat_map(|p| p.iter()))
+        .filter(|p| is_list(p.path().to_string().as_str()))
+        .cloned()
+        .collect();
+    let mut given: Vec<String> = Vec::new();
+    let of_dynlibs = dynlibs.iter().flat_map(|d| d.iter()).cloned();
+    for p in of_dynlibs.chain(plugins.iter().map(|p| p.path().clone())) {
+        let p = p.to_string().as_str().to_string();
+        if is_list(&p) && !given.contains(&p) {
+            given.push(p);
+        }
+    }
+    if !saved.lines().eq(given.iter().map(String::as_str)) {
+        return Err(IoError::user_error(LString::new(
+            "the precompiled libraries of its imports are not those it was saved with",
+        )));
+    }
+    if given.is_empty() {
+        return Ok(());
+    }
+    for p in &given {
+        init_attr::load_list(p);
+    }
+    init_attr::load_plugins(&LArray::from_vec(plugins))?;
+    if let Some(env) = header_env(incr.snap()) {
+        let header = crate::env::environment::header(&env);
+        init_attr::note_libraries(header.module_data().as_obj());
+    }
+    Ok(())
+}
+
 /// spec 017 FR54: writes the packs a snapshot refers to the rows of beside it, a line each: the
 /// pack's content id in hexadecimal, a space, its path.
 fn write_snapshot_packs(
@@ -1110,6 +1178,7 @@ pub(crate) fn run_frontend_with_c(
         lean_types::Boxed::new(true),
     );
     let ctx = lean_types::lean::language::basic::ProcessingContext::mk(input_ctx.clone());
+    let plugins_given = plugins.clone();
     let setup = lean_obj::closure::Closure::from_fn_with(
         vec![
             setup_q.clone().into_obj(),
@@ -1126,9 +1195,10 @@ pub(crate) fn run_frontend_with_c(
     );
     // spec 043 FR8: a snapshot that cannot be read (Lake passes one by itself; its files may be
     // gone, or another `lean` may be replacing them) is none: the run elaborates the whole file.
-    let loaded = incr_load_file_name_q
-        .get()
-        .and_then(|f| match run_frontend_unsafe_1(f.clone()) {
+    let loaded = incr_load_file_name_q.get().and_then(|f| {
+        match run_frontend_unsafe_1(f.clone()).and_then(|incr| {
+            load_snapshot_libraries(f, &incr, &setup_q, &plugins_given).map(|()| incr)
+        }) {
             Ok(incr) => Some(incr),
             Err(e) => {
                 slean_base::logln!(
@@ -1138,7 +1208,8 @@ pub(crate) fn run_frontend_with_c(
                 );
                 None
             }
-        });
+        }
+    });
     let old_q = match loaded {
         Some(incr) => {
             // A loaded snapshot may have been saved from a different file and so bake in a
@@ -1284,6 +1355,7 @@ pub(crate) fn run_frontend_with_c(
             run_frontend_unsafe_12(&env, incr_file, &root)?
         };
         write_snapshot_packs(incr_file, &packs)?;
+        write_snapshot_libraries(incr_file)?;
         let json = crate::data::data::json_from_to::array_to_json(
             ::lean_obj::retype(
                 crate::lean_globals::lean::setup::INST_TO_JSON_MODULE_ARTIFACTS

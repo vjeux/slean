@@ -16,6 +16,7 @@ pub mod harness;
 pub mod init_order;
 pub mod interp;
 pub mod jit;
+pub mod library;
 pub mod load;
 pub mod name;
 mod open_cache;

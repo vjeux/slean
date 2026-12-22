@@ -461,24 +461,8 @@ pub fn compile_lean_module(
         args.push("--setup".to_string());
         args.push(s(&setup_file));
         args.push("--json".to_string());
-        // spec 015 FR21: the imports whose native initializers Lake would have loaded from
-        // shared libraries that slean does not build (a pure-Lean precompiled library's).
-        let natives = crate::build::native_precompile::checked_native_imports(&s(&setup_file))
-            .map_err(|e| log.error(&e))?;
-        let natives_file = if natives.is_empty() {
-            None
-        } else {
-            match crate::build::native_precompile::write_native_imports(&natives) {
-                Ok(f) => Some(f),
-                Err(e) => return Err(log.error(&format!("writing the native imports: {e}"))),
-            }
-        };
         crate::util::elog::with_log_error_pos(log, |log| {
-            let natives_env = natives_file.as_ref().map(|f| f.display().to_string());
             let mut env = vec![("LEAN_PATH", search_path(&lean_path))];
-            if let Some(f) = &natives_env {
-                env.push(("SLEAN_INTERNAL_NATIVE_IMPORTS", f.clone()));
-            }
             if native {
                 env.push((slean_lean::env::native_slean::C_IN_SLEAN, "1".into()));
             }

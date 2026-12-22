@@ -268,6 +268,23 @@ pub struct FnBody {
 }
 
 impl FnBody {
+    /// Gives each function that this body calls or, with `true`, partially applies the name `to` says.
+    pub fn map_callees(&mut self, to: &mut dyn FnMut(&Name, bool) -> Name) {
+        for i in &mut self.instrs {
+            match i {
+                Instr::Vdecl(_, _, Expr::Fap(f, _)) => *f = to(f, false),
+                Instr::Vdecl(_, _, Expr::Pap(f, _)) => *f = to(f, true),
+                Instr::Jdecl(_, _, b) => b.map_callees(to),
+                _ => {}
+            }
+        }
+        if let Terminal::Case { alts, .. } = &mut self.term {
+            for Alt::Ctor(_, b) | Alt::Default(b) in alts {
+                b.map_callees(to);
+            }
+        }
+    }
+
     /// Adds the functions this body calls or partially applies to `out`.
     pub fn callees(&self, out: &mut Vec<Name>) {
         for i in &self.instrs {

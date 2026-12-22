@@ -12,6 +12,10 @@ use lean_types::prelude::*;
 /// library).
 #[lean_obj::lean_export("Lean.loadDynlib", symbol = "lean_load_dynlib", io, boxed)]
 pub fn load_dynlib(path: FilePath) -> Result<(), IoError> {
+    // spec 015 FR77: a precompiled library, which slean's Lake does not link
+    if crate::compiler_ir::compiler::init_attr::load_list(path.to_string().as_str()).is_some() {
+        return Ok(());
+    }
     let dynlib = lean_types::externs::lean::load_dynlib::load(&path)?;
     let _ = lean_types::externs::init::system::io::mark_persistent(dynlib);
     Ok(())

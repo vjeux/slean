@@ -734,7 +734,14 @@ impl Order<'_> {
             let symbol = |d: &Name| env.export_name(d).unwrap_or_else(|| env.symbol_stem(d));
             let decls: FxMap<String, &Name> = info.decls.iter().map(|d| (symbol(d), d)).collect();
             let steps = init_order::in_c(c, &init)?;
-            let steps = init_order::named(&steps, &|s| decls.get(s).copied().cloned())?;
+            let by = |d: &Name| {
+                let of = info
+                    .inits
+                    .iter()
+                    .find(|(of, by, _)| of == d && !by.is_anonymous());
+                of.map(|(_, by, _)| by.clone())
+            };
+            let steps = init_order::named(&steps, &|s| decls.get(s).copied().cloned(), &by)?;
             // (made of literals alone, a constant is data in C, which other C can read at once)
             let data = init_order::data_in_c(c);
             let data = consts

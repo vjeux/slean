@@ -13,6 +13,7 @@ const CACHES: &[&str] = &[
     "delegated",
     "durations",
     "module-summaries",
+    "load-lists",
 ];
 
 fn human(bytes: u64) -> String {
@@ -81,6 +82,11 @@ pub fn main(args: &[String]) -> i32 {
     slean_base::evict_lru(
         &root.join("module-summaries"),
         slean_base::lru::module_summaries_budget(),
+        &[],
+    );
+    slean_base::evict_lru(
+        &root.join("load-lists"),
+        slean_base::lru::LOAD_LISTS_BUDGET,
         &[],
     );
     println!("{:<16} {:>12} {:>12}", "cache", "before", "after");

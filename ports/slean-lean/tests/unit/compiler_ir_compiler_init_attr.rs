@@ -14,16 +14,19 @@ use lean_types::prelude::*;
 use lean_types::{Option as LOption, OptionApi};
 use slean_lean::compiler_ir::compiler::init_attr::*;
 
-mod native_import_tests {
-    /// spec 015 FR21: `SLEAN_INTERNAL_NATIVE_IMPORTS`' file lists module names one per line, blank lines and
-    /// surrounding spaces ignored.
+mod load_list_tests {
+    /// spec 015 FR77: the files that say what a run loads in memory have their places in the order they
+    /// are given, each once; a shared library is none.
     #[test]
-    fn native_imports_are_read_one_module_per_line() {
-        let s = super::parse_native_imports("Foo.Baz\n\n  Lib.Base \nLib\n");
-        let mut v: Vec<&str> = s.iter().map(String::as_str).collect();
-        v.sort_unstable();
-        assert_eq!(v, ["Foo.Baz", "Lib", "Lib.Base"]);
-        assert!(super::parse_native_imports("").is_empty());
+    fn a_load_list_has_its_place() {
+        let places = [
+            "/c/a.slean-load",
+            "/w/libQ.so",
+            "/c/b.slean-load",
+            "/c/a.slean-load",
+        ]
+        .map(super::load_list);
+        assert_eq!(places, [Some(0), None, Some(1), Some(0)]);
     }
 }
 

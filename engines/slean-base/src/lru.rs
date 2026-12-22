@@ -56,6 +56,10 @@ pub const SHARES: &[(&str, u64)] = &[
     ("module-summaries", 1),
 ];
 
+/// spec 007 FR9: the budget of `load-lists/`, besides the shares: files of what `lean` loads in memory
+/// (spec 015 FR77), a few hundred bytes a module.
+pub const LOAD_LISTS_BUDGET: u64 = 64 << 20;
+
 /// The denominator of [`SHARES`].
 const PARTS: u64 = 37;
 
