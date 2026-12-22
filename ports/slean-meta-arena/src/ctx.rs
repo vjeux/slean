@@ -80,6 +80,9 @@ pub struct LeanMark {
     pub names: [u64; 2],
     /// The thread's heartbeats.
     pub heartbeats: u64,
+    /// The entries of the engine's own caches kept so far that read what no key holds
+    /// ([`crate::checker::Caches::forget_unkeyed`]).
+    pub unkeyed: u64,
 }
 
 /// The context of a [`Checker`]'s reductions. Every answer has the kernel's as its default.
