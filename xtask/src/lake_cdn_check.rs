@@ -578,63 +578,110 @@ pub fn run(args: &Args) -> Result<(), String> {
             c1.err
         ));
     }
-    // 11. spec 031 FR123: a fresh workspace whose dependencies are all the object's records the
-    // jobs outside its root package; another fresh workspace with the same dependencies takes
-    // them, and builds the same.
+    // 11. spec 031 FR123: the code of a dependency's `lakefile.lean` runs in each workspace that
+    // requires it, though the CDN holds its modules: a target of the dependency prints an
+    // environment variable's value, whether a file is there and a file's content, in two fresh
+    // workspaces between which all three change. Each prints what stock Lake's build prints.
+    // Red first: the second workspace took the first one's jobs from slean's cache.
+    let asks = scratch.join("asks");
+    let (flag, content) = (
+        scratch.join("asks-flag.txt"),
+        scratch.join("asks-content.txt"),
+    );
+    write(&asks.join("lean-toolchain"), lean_toolchain)?;
+    write(&asks.join(".gitignore"), "/.lake\n")?;
+    write(
+        &asks.join("lakefile.lean"),
+        &format!(
+            "import Lake\nopen System Lake DSL\n\npackage asks\n\n@[default_target]\nlean_lib Asks where\n  extraDepTargets := #[`answers]\n\ntarget answers : Unit := Job.async do\n  logInfo s!\"answers: {{(← IO.getEnv \"LAKE_CHECK_VAR\").getD \"unset\"}} {{← FilePath.pathExists {flag:?}}} {{← IO.FS.readFile {content:?}}}\"\n"
+        ),
+    )?;
+    write(&asks.join("Asks.lean"), "def Asks.n : Nat := 1\n")?;
+    write(&content, "first")?;
+    git(&asks, &["init", "-q", "."])?;
+    git(&asks, &["add", "-A"])?;
+    git(&asks, &["commit", "-q", "-m", "asks"])?;
+    let asks_rev = git(&asks, &["rev-parse", "HEAD"])?;
+    let project = format!("asks@{asks_rev}");
+    let (object, lake_files) =
+        crate::cdn::build_project(&asks, &toolchain, &project, &scratch.join("asks-out"))?;
+    let asks_mirror = scratch.join("asks-mirror");
+    crate::cdn::run(
+        [
+            "publish".to_string(),
+            "--mirror".into(),
+            asks_mirror.display().to_string(),
+            "--object".into(),
+            format!("{project}={}", object.display()),
+            "--lake-files".into(),
+            format!("{project}={}", lake_files.display()),
+        ]
+        .into_iter(),
+    )?;
+    let asks_channel = format!("file://{}/{tag}", asks_mirror.display());
     let solo = scratch.join("solo-template");
     write(&solo.join("lean-toolchain"), lean_toolchain)?;
     write(
         &solo.join("lakefile.toml"),
         &format!(
-            "name = \"solo\"\ndefaultTargets = [\"Solo\"]\n\n[[require]]\nname = \"dep\"\ngit = \"{}\"\nrev = \"{rev}\"\n\n[[lean_lib]]\nname = \"Solo\"\n",
-            dep.display()
+            "name = \"solo\"\ndefaultTargets = [\"Solo\"]\n\n[[require]]\nname = \"asks\"\ngit = \"{}\"\nrev = \"{asks_rev}\"\n\n[[lean_lib]]\nname = \"Solo\"\n",
+            asks.display()
         ),
     )?;
     write(
         &solo.join("Solo.lean"),
-        "import Dep\n\ndef Solo.msg : String := Dep.greeting\n",
+        "import Asks\n\ndef Solo.n : Nat := Asks.n\n",
     )?;
     let up = run_in(&solo, &reference, &["update"], &[])?;
     if up.code != 0 {
         return Err(format!("lake update: {}{}", up.out, up.err));
     }
-    let mut solo_runs = Vec::new();
-    for name in ["solo-1", "solo-2"] {
-        let d = scratch.join(name);
-        copy_tree(&solo, &d)?;
-        let log = scratch.join(format!("{name}.log"));
-        let log_s = format!("lake-plan={}", log.display());
-        let env = [
-            ("SLEAN_CDN", channel.as_str()),
-            ("SLEAN_LOG", log_s.as_str()),
-            ("XDG_CACHE_HOME", cache_s.as_str()),
-        ];
-        let out = run_in(&d, &lake, &["build"], &env)?;
-        solo_runs.push((d, out, std::fs::read_to_string(&log).unwrap_or_default()));
+    let mut answered = Vec::new();
+    for (name, exe) in [("slean", &lake), ("stock", &reference)] {
+        let _ = std::fs::remove_file(&flag);
+        for value in ["first", "second"] {
+            write(&content, value)?;
+            if value == "second" {
+                write(&flag, "")?;
+            }
+            let d = scratch.join(format!("solo-{name}-{value}"));
+            copy_tree(&solo, &d)?;
+            let log = scratch.join(format!("solo-{name}-{value}.log"));
+            let log_s = format!("cdn={}", log.display());
+            let env = [
+                ("SLEAN_CDN", asks_channel.as_str()),
+                ("SLEAN_LOG", log_s.as_str()),
+                ("XDG_CACHE_HOME", cache_s.as_str()),
+                ("LAKE_CHECK_VAR", value),
+            ];
+            let o = run_in(&d, exe, &["build"], &env)?;
+            let said = format!("answers: {value} {} {value}", value == "second");
+            let ok = o.code == 0
+                && o.out.contains(&said)
+                && (name == "stock"
+                    || (!o.out.contains("Built Asks")
+                        && std::fs::read_to_string(&log)
+                            .unwrap_or_default()
+                            .contains("installed")));
+            answered.push((name, value, ok, o));
+        }
     }
-    let (kept, taken) = (&solo_runs[0], &solo_runs[1]);
-    let shared = kept.1.code == 0
-        && taken.1.code == 0
-        && kept.1.out.contains("Built Solo")
-        && !kept.1.out.contains("Built Dep")
-        && kept.2.contains("this build's kept")
-        && kept.2.contains("CDN jobs kept")
-        && taken.2.contains(" taken (")
-        && same(&taken.1, &taken.0, &kept.1, &kept.0);
+    let each = answered.iter().all(|(_, _, ok, _)| *ok);
     println!(
-        "11. a second fresh workspace    exit {}  {}",
-        taken.1.code,
-        if shared {
-            "takes the jobs the first recorded, and builds the same"
+        "11. a dependency's own code     {}",
+        if each {
+            "runs in each fresh workspace, as stock Lake's"
         } else {
             "WRONG"
         }
     );
-    if !shared {
-        failures.push(format!(
-            "fresh workspaces sharing their dependencies' jobs (spec 031 FR123):\nthe first:\n{}{}\nSLEAN_LOG=lake-plan:\n{}\nthe second:\n{}{}\nSLEAN_LOG=lake-plan:\n{}",
-            kept.1.out, kept.1.err, kept.2, taken.1.out, taken.1.err, taken.2
-        ));
+    for (name, value, ok, o) in &answered {
+        if !ok {
+            failures.push(format!(
+                "a dependency's code in a fresh workspace (spec 031 FR123), {name}'s build, everything it asks being {value}: exit {}\n{}{}",
+                o.code, o.out, o.err
+            ));
+        }
     }
     if failures.is_empty() {
         Ok(())
