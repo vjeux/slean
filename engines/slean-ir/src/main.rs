@@ -378,7 +378,13 @@ fn aot(args: &[String]) -> Result<u32, String> {
     );
     let env: Arc<dyn slean_ir::jit::JitEnv> = Arc::new(env);
     let t1 = std::time::Instant::now();
-    let (objs, stats) = slean_ir::jit::aot::compile_modules(env, &mods, &out, jobs)?;
+    let (objs, stats) = slean_ir::jit::aot::compile_modules(
+        env,
+        &mods,
+        &out,
+        jobs,
+        slean_ir::jit::aot::Order::Interpreted,
+    )?;
     eprintln!(
         "aot: {} functions and {} constants compiled ({:.1} s)",
         stats.functions,
