@@ -245,7 +245,8 @@ fn call(
             .arg(&list)
             .args([ty, &opts.calls.to_string(), &opts.seed.to_string()])
             .args([first.to_string(), from.to_string()])
-            .arg(&skip);
+            .arg(&skip)
+            .arg(&opts.modules);
         let mut child = process::spawn_piped(&spec)?;
         let out = child.stdout.take().ok_or("no standard output")?;
         let (tx, rx) = std::sync::mpsc::channel::<String>();

@@ -6,9 +6,9 @@ Calls the core library's functions on edge values, for `cargo xtask oracle calls
 call answers, on both sides, must be the same.
 
 - `calls.lean list INIT,STD`: the definitions below those modules whose results are plain data, a name a line.
-- `calls.lean run NAMES TYPE CALLS SEED FIRST FROM SKIP`: the calls of each function in the file `NAMES`, its
-  type parameters all `TYPE`, from the function `FIRST` and its call `FROM` on, but for the ones in the file
-  `SKIP` (a function's index and a call a line).
+- `calls.lean run NAMES TYPE CALLS SEED FIRST FROM SKIP INIT,STD`: the calls of each function in the file
+  `NAMES`, its type parameters all `TYPE`, from the function `FIRST` and its call `FROM` on, but for the ones in
+  the file `SKIP` (a function's index and a call a line).
 
 It writes `= <index> <name>` for each function, `! <index> <why>` for one it cannot call, and for each call
 `> <call> <arguments>` before it and `< <call> <answer>` after it, so that the caller knows which call ended
@@ -911,17 +911,20 @@ unsafe def run (args : List String) : IO UInt32 := do
   let some root := (← IO.appPath).parent >>= (·.parent) | throw (.userError "no toolchain")
   initSearchPath root
   enableInitializersExecution
-  let env ← importModules #[`Lean, `Std] {} (trustLevel := 1024) (loadExts := true)
+  let some roots := args.getLast? | throw (.userError "calls.lean list MODULES | run NAMES TYPE CALLS SEED FIRST FROM SKIP MODULES")
+  let roots := (roots.splitOn ",").map String.toName
+  let more := (roots.map Name.getRoot).eraseDups.filter (![`Init, `Std, `Lean].contains ·)
+  let imports : List Import := ([`Lean, `Std] ++ more).map fun m => { module := m }
+  let env ← importModules imports.toArray {} (trustLevel := 1024) (loadExts := true)
   let ctx : Core.Context :=
     { fileName := "calls", fileMap := default, maxHeartbeats := 0, maxRecDepth := 4096
       openDecls := [.simple `Lean [], .simple `Std []] }
   let out ← IO.getStdout
-  if let ["list", roots] := args then
-    let (names, _) ← (callable ((roots.splitOn ",").map String.toName)).run' {} |>.toIO ctx { env }
+  if let ["list", _] := args then
+    let (names, _) ← (callable roots).run' {} |>.toIO ctx { env }
     for n in names do out.putStrLn (toString n)
     return 0
-  let ["run", list, param, calls, seed, first, from_, skip] := args
-    | throw (.userError "calls.lean list MODULES | run NAMES TYPE CALLS SEED FIRST FROM SKIP")
+  let ["run", list, param, calls, seed, first, from_, skip, _] := args | throw (.userError "eight arguments after `run`")
   let names := (← IO.FS.lines list).map String.toName
   let mut skips : Std.HashMap Nat (Std.HashSet Nat) := {}
   for l in ← IO.FS.lines skip do
