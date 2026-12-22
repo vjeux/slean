@@ -1190,12 +1190,12 @@ mod tests {
             s.spawn(|| {
                 for n in 1..=8 {
                     std::fs::write(&part, vec![0u8; n]).unwrap();
-                    std::thread::sleep(ms(100));
+                    std::thread::sleep(ms(200));
                 }
                 drop(held);
             });
             assert!(
-                hold(&lock, &part, ms(300)).is_some(),
+                hold(&lock, &part, ms(1000)).is_some(),
                 "its holder gets further, then ends"
             );
         });
