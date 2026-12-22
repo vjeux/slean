@@ -2799,7 +2799,7 @@ pub fn import_modules_own(
     arts: Obj,
 ) -> Result<LeanEnvironment, IoError> {
     // spec 044 FR22: what earlier imports saw of the files is checked again
-    crate::env::fs_view::begin_import();
+    let _import = crate::env::fs_view::begin_import();
     // spec 011 FR32: one environment loader. A persistent import (`leakEnv`, its extensions
     // loaded, initializers on) goes through it: the process's kept imports and the extension of a
     // kept base, each giving the environment this import makes.
