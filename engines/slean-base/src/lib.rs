@@ -25,6 +25,7 @@ pub mod panic;
 pub mod plan_file;
 /// spec 017 FR48: the proof-term cache's bodies whose elaboration printed.
 pub mod printed;
+pub mod regions;
 pub mod replace;
 pub mod scoped;
 pub mod session_cache;

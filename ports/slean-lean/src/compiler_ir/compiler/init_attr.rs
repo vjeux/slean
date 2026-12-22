@@ -750,8 +750,7 @@ fn in_server(opts: &lean_types::lean::data::options::Options) -> bool {
 /// the importer is a module and whether the module is a native import of the run (spec 015 FR21: its
 /// `[builtin_init]` entries run only then, and a module found to do nothing in one of Lake's in-process
 /// sessions that did not import it natively ran none of them in one that did); cleared once a library was
-/// loaded or a module initializer registered (`slean_base::natives`), or regions were unmapped
-/// (`Environment.freeRegions`: another module's data can then be mapped at the same address). A
+/// loaded or a module initializer registered (`slean_base::natives`), or regions were freed. A
 /// session taking a base runs its modules' initializers again (FR18): 2,681 of a 2,802-module
 /// Mathlib base's modules have none, and asking each for its native initializer (its symbol
 /// name mangled and looked up) and its entries took 9.6 of the 28 ms.

@@ -5,7 +5,8 @@
 use rustc_hash::FxHashMap;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 pub use slean_olean::archive::{
-    Archive, BuildStats, Entry, FILE_NAME, FileId, Policy, build, refresh, written_since,
+    Archive, BuildStats, Entry, FILE_NAME, FileId, Policy, SETTLED, Told, build, refresh,
+    written_since,
 };
 
 /// For each directory a looked-up file is in, the archive serving it (the innermost directory up
