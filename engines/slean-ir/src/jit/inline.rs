@@ -690,8 +690,10 @@ fn thread_jumps(
                 jb.term
             }
             Some(m) => {
-                // An erased argument: keep the join point where it was jumped to.
-                instrs.push(Instr::Jdecl(j, m.0, m.1));
+                // An erased argument: keep the join point where it was jumped to, its
+                // body as any other: a join point taken out above may be jumped to from there alone.
+                let jb = thread_jumps(m.1, jumps, moved);
+                instrs.push(Instr::Jdecl(j, m.0, jb));
                 Terminal::Jmp(j, args)
             }
             None => Terminal::Jmp(j, args),
@@ -924,6 +926,40 @@ mod tests {
                 ..Default::default()
             },
         }
+    }
+
+    /// spec 015 FR23: a join point jumped to once with an erased argument stays where it was jumped to, and
+    /// what its own body jumps to is still there: `block_1 (a) := ret a; block_2 (y) := jmp block_1 z;
+    /// jmp block_2 ◾`, each jumped to once. (`block_1` was taken out to be moved to its jump, in a body never
+    /// looked at again: "jump to unknown join point block_1", and the module did not compile.)
+    #[test]
+    fn a_join_point_kept_for_an_erased_argument_keeps_what_it_jumps_to() {
+        let block = |j: JoinPointId, x: VarId, term: Terminal| {
+            let body = FnBody {
+                instrs: vec![],
+                term,
+            };
+            Instr::Jdecl(j, vec![obj(x)], body)
+        };
+        let b = FnBody {
+            instrs: vec![
+                block(1, 2, Terminal::Ret(Arg::Var(2))),
+                block(2, 3, Terminal::Jmp(1, vec![Arg::Var(9)])),
+            ],
+            term: Terminal::Jmp(2, vec![Arg::Erased]),
+        };
+        let mut jumps = FxMap::default();
+        count_jumps(&b, &mut jumps);
+        assert_eq!((jumps[&1], jumps[&2]), (1, 1));
+        let b = thread_jumps(b, &jumps, &mut FxMap::default());
+        // `block_2 (y) := ret z; jmp block_2 ◾`
+        let FnBody { instrs, term } = &b;
+        assert!(matches!(term, Terminal::Jmp(2, a) if a == &[Arg::Erased]));
+        let [Instr::Jdecl(2, _, kept)] = instrs.as_slice() else {
+            panic!("{b:?}")
+        };
+        assert!(kept.instrs.is_empty());
+        assert!(matches!(kept.term, Terminal::Ret(Arg::Var(9))), "{kept:?}");
     }
 
     /// `M.pair a b := ret (Prod.mk a b)`.
