@@ -2467,6 +2467,8 @@ mod union_tests {
         for f in [
             "xtask/src/abi/updates.txt",
             "engines/slean-oracle/data/mathlib-canary.txt",
+            "specs/**/*.md",
+            "DIFFERENCES.md",
         ] {
             assert!(
                 attrs.contains(&format!("{f} merge={}", crate::merge_lines::DRIVER)),
