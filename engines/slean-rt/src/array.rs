@@ -36,7 +36,7 @@ pub fn mk_array(n: &Nat, v: Obj) -> LArray<Obj> {
         (Some(s), _) => s,
         (None, Some([])) => 0,
         (None, Some([s])) => *s as usize,
-        _ => slean_rt_core::object::internal_panic(b"out of memory"),
+        _ => slean_rt_core::object::lean_internal_panic_out_of_memory(),
     };
     LArray::replicate(size, v)
 }
