@@ -2380,14 +2380,9 @@ fn expand_user_tactic(
     let (tac, goal) = (tac.clone(), goal.clone());
     let body = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |t, _| {
         (|| -> MetaResult<LArray<TSyntax>> {
-            // spec 023 FR8: `try?` extracts tactic suggestions from `infoState.trees`; ensure
-            // full info recording is active even when batch elision auto-disabled `infoState`.
+            // spec 023 FR8: `try?` extracts tactic suggestions from `infoState.trees`.
             let _full = crate::elab::info_tree::batch::enter_full_info();
             let initial_state = crate::elab::term::term_elab_m::save_state(t)?;
-            let was_enabled = t.inner().inner().get_state().info_state().enabled();
-            if !was_enabled && crate::elab::info_tree::batch::is_auto_elided() {
-                crate::elab::info_tree::main::enable_info_tree(t, true);
-            }
             let trees_of = |t: &mut lean_types::monad::TermM<'_>| {
                 t.inner().inner().get_state().info_state().trees().clone()
             };
@@ -3585,8 +3580,8 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.Try.evalTryTrace", boxed)]
     pub fn eval_try_trace(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic_meta::init_ports();
-        // spec 023 FR8: `try?` runs parallel candidate tactics (`first_par`) and inspects
-        // `infoState.trees`; force full info recording across worker threads.
+        // spec 023 FR8: `try?` runs parallel candidate tactics (`first_par`) and reads
+        // `infoState.trees`.
         let _full = crate::elab::info_tree::batch::enter_full_info();
         super::eval_try_trace(t, &stx)
     }
