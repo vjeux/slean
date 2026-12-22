@@ -2704,7 +2704,8 @@ slean-rt-core	task	COLLECT_EPOCH	atomic	process	the task manager's collection ep
 slean-rt-core	task	CURRENT_TASK	thread-local	thread	the task running on this thread, set and cleared around its run: the runtime's machinery
 slean-rt-core	task	IDLE_HOOKS	once	immutable	idle hooks, each registered once
 slean-rt-core	task	IDLE_HOOKS_ADDED	lock	process	serializes the idle hooks' registrations
-slean-rt-core	task	TASK_MANAGER	atomic	process	the task manager, the process's (a session keeps it, with the shell's worker limit)
+slean-rt-core	task	TASK_MANAGER	atomic	process	the task manager, the process's (a session keeps it as it is)
+slean-rt-core	task	WORKER	thread-local	thread	the place of this thread among the task manager's standard workers, set once when it starts: the runtime's machinery (spec 010 FR77)
 slean-rt-core	open_files	COUNT	atomic	process	how many descriptors sessions have open (spec 044 FR46), the process's machinery
 slean-rt-core	open_files	NULL	once	process	/dev/null, which takes the place of what an ended session had open (spec 044 FR46), the process's machinery
 slean-rt-core	open_files	OWNERS	lock	process	whose each descriptor is that a session has open (spec 044 FR46), the process's machinery

@@ -103,7 +103,7 @@ pub fn mk_ref(a: Obj) -> Obj {
 /// `IO.sleep ms` (BaseIO): `dbgSleep ms`, the thread paused for `ms` milliseconds.
 #[lean_obj::lean_export("IO.sleep", world, boxed)]
 pub fn sleep(ms: u32) {
-    std::thread::sleep(std::time::Duration::from_millis(u64::from(ms)));
+    slean_rt_core::task::sleep(ms);
 }
 
 /// `IO.addHeartbeats count` (BaseIO): the thread's heartbeat counter moved by `count`.

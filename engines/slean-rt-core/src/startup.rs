@@ -561,10 +561,13 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
         static PARSING: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
         let parsing = PARSING.lock().unwrap_or_else(|e| e.into_inner());
         let mut shell_opts = lean_shell_options_mk(lean_box(0));
+        // spec 010 FR77: whether the command line gave `-j`, which its number alone doesn't say
+        let mut threads_asked = false;
         #[cfg(unix)]
         let rest_args: (c_int, *mut *mut c_char) = {
             use crate::shell_args::Next;
             let parsed = crate::shell_args::each_option(argc, argv, |c, optarg| {
+                threads_asked |= c == c_int::from(b'j');
                 let arg = match optarg {
                     None => lean_box(0),
                     Some(s) => {
@@ -608,6 +611,7 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
             }
             let mut parser = WinGetopt::new(raw_args);
             while let Some((c, opt_val)) = parser.next_opt() {
+                threads_asked |= c == c_int::from(b'j');
                 let arg = match opt_val {
                     None => lean_box(0),
                     Some(v) => {
@@ -654,8 +658,11 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
             crate::time_task::report_profiling_time("initialization", init_time.as_secs_f64());
         }
         lean_inc(shell_opts);
-        // (a session keeps the process's manager, with the shell's worker limit)
-        crate::task::init_or_resize_task_manager(lean_shell_options_get_num_threads(shell_opts));
+        // (a session keeps the process's manager)
+        crate::task::keep_or_init_task_manager(
+            lean_shell_options_get_num_threads(shell_opts),
+            threads_asked,
+        );
         let rest = rest_args;
         // Do not rely on OS thread stack size, as for Lean executables
         let job = SendPtr((rest, shell_opts));

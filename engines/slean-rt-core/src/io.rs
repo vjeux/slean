@@ -984,6 +984,34 @@ impl<'a> Stream<'a> {
         }
     }
 
+    /// `f`, which reads or writes the stream: while it waits for the other end of a pipe, a terminal or the like,
+    /// the queued tasks have this one's worker (spec 010 FR77). A file keeps nobody waiting.
+    fn waiting<R>(self, f: impl FnOnce() -> R) -> R {
+        match crate::task::may_lend() && !self.is_a_file() {
+            true => crate::task::waiting(f),
+            false => f(),
+        }
+    }
+
+    /// Whether it is a file on a disk, or in memory.
+    fn is_a_file(self) -> bool {
+        if self.fd() < 0 {
+            return true;
+        }
+        #[cfg(unix)]
+        // SAFETY: `fstat` fills the local structure, whose zeroes are a value of it.
+        unsafe {
+            let mut st: libc::stat = core::mem::zeroed();
+            libc::fstat(self.fd(), &mut st) == 0 && st.st_mode & libc::S_IFMT == libc::S_IFREG
+        }
+        #[cfg(windows)]
+        // SAFETY: a question about the open stream's OS handle.
+        unsafe {
+            use windows_sys::Win32::Storage::FileSystem::{FILE_TYPE_DISK, GetFileType};
+            GetFileType(_get_osfhandle(self.fd()) as _) == FILE_TYPE_DISK
+        }
+    }
+
     /// Which of the process's output streams it is: 1 standard output, 2 standard error.
     fn output(self) -> Option<u8> {
         // SAFETY: the process's standard streams compared by address.
@@ -1264,7 +1292,8 @@ pub fn lean_io_prim_handle_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
         return e;
     }
     crate::runs::effect();
-    io_unit_of(Stream::of(h).lock(exclusive != 0, true).map(|_| ()))
+    let locked = crate::task::waiting(|| Stream::of(h).lock(exclusive != 0, true));
+    io_unit_of(locked.map(|_| ()))
 }
 
 #[abi(frame)]
@@ -1299,7 +1328,8 @@ pub fn lean_io_prim_handle_is_tty(h: Borrowed<'_>) -> u8 {
 #[abi(frame)]
 pub fn lean_io_prim_handle_flush(h: Borrowed<'_>) -> Owned {
     Stream::of(h).covers(crate::observe::outside());
-    io_unit_of(Stream::of(h).flush())
+    let s = Stream::of(h);
+    io_unit_of(s.waiting(|| s.flush()))
 }
 
 #[abi(frame)]
@@ -1323,8 +1353,9 @@ const READ_CHUNK: usize = 64 * 1024;
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_read(h: Borrowed<'_>, nbytes: usize) -> Owned {
-    Stream::of(h).covers(crate::observe::outside());
-    match Stream::of(h).read(nbytes) {
+    let s = Stream::of(h);
+    s.covers(crate::observe::outside());
+    match s.waiting(|| s.read(nbytes)) {
         Ok(bytes) => Owned::io_ok(bytes),
         Err(e) => Owned::io_os_error(e, None),
     }
@@ -1335,15 +1366,16 @@ pub fn lean_io_prim_handle_write(h: Borrowed<'_>, buf: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
-    let bytes = buf.byte_array_bytes().expect("a ByteArray");
-    Stream::of(h).saw_write(crate::observe::outside(), bytes);
-    io_unit_of(Stream::of(h).write(bytes))
+    let (s, bytes) = (Stream::of(h), buf.byte_array_bytes().expect("a ByteArray"));
+    s.saw_write(crate::observe::outside(), bytes);
+    io_unit_of(s.waiting(|| s.write(bytes)))
 }
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_get_line(h: Borrowed<'_>) -> Owned {
-    Stream::of(h).covers(crate::observe::outside());
-    match Stream::of(h).get_line() {
+    let s = Stream::of(h);
+    s.covers(crate::observe::outside());
+    match s.waiting(|| s.get_line()) {
         Ok(line) => Owned::io_ok(Owned::string(&line)),
         Err(e) => Owned::io_os_error(e, None),
     }
@@ -1354,9 +1386,9 @@ pub fn lean_io_prim_handle_put_str(h: Borrowed<'_>, s: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
-    let bytes = s.str_bytes().expect("a String");
-    Stream::of(h).saw_write(crate::observe::outside(), bytes);
-    io_unit_of(Stream::of(h).write(bytes))
+    let (h, bytes) = (Stream::of(h), s.str_bytes().expect("a String"));
+    h.saw_write(crate::observe::outside(), bytes);
+    io_unit_of(h.waiting(|| h.write(bytes)))
 }
 
 // ---------------------------------------------------------------------------------------------

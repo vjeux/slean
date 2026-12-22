@@ -1194,7 +1194,7 @@ pub fn lean_dbg_trace(s: Owned, f: Owned) -> Owned {
 
 #[abi(frame)]
 pub fn lean_dbg_sleep(ms: u32, f: Owned) -> Owned {
-    std::thread::sleep(std::time::Duration::from_millis(ms as u64));
+    crate::task::sleep(ms);
     f.apply_unit()
 }
 

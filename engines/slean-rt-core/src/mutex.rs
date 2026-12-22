@@ -39,12 +39,14 @@ struct Parking {
 impl Parking {
     /// Waits until `take()` succeeds.
     fn wait_until(&self, mut take: impl FnMut() -> bool) {
-        let mut g = state(&self.m);
-        self.waiters.fetch_add(1, SeqCst);
-        while !take() {
-            g = wait(&self.cv, g);
-        }
-        self.waiters.fetch_sub(1, SeqCst);
+        crate::task::waiting(|| {
+            let mut g = state(&self.m);
+            self.waiters.fetch_add(1, SeqCst);
+            while !take() {
+                g = wait(&self.cv, g);
+            }
+            self.waiters.fetch_sub(1, SeqCst);
+        })
     }
     /// Wakes one waiter, if any (after the lock was freed).
     fn wake_one(&self) {
@@ -235,15 +237,16 @@ pub fn lean_io_condvar_new() -> Owned {
 #[abi(frame)]
 pub fn lean_io_condvar_wait(c: Borrowed<'_>, m: Borrowed<'_>) {
     let (c, m) = (condvar(c), mutex(m));
-    let mut n = state(&c.counts);
-    let seen = n.0;
-    n.1 += 1;
-    m.unlock();
-    while n.0 == seen {
-        n = wait(&c.cv, n);
-    }
-    n.1 -= 1;
-    drop(n);
+    crate::task::waiting(|| {
+        let mut n = state(&c.counts);
+        let seen = n.0;
+        n.1 += 1;
+        m.unlock();
+        while n.0 == seen {
+            n = wait(&c.cv, n);
+        }
+        n.1 -= 1;
+    });
     m.lock();
 }
 

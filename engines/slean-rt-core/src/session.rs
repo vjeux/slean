@@ -20,7 +20,7 @@ use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 
 /// spec 044 FR2: the bit of a reference cell's `m_other` that marks a global cell. A cell's header
 /// is otherwise `m_other = 0` (`lean_st_mk_ref`), but for its other marks ([`crate::cell_reads::marks`]).
@@ -195,8 +195,6 @@ struct Life {
     /// The session's tasks that are queued or run. One that waits for another task or for a promise
     /// isn't counted: nothing of it runs, and nothing may ever let it run.
     active: usize,
-    /// Those of them a standard worker of the task manager runs.
-    on_pool: usize,
     /// Whether the session ended ([`Session::end`]).
     ended: bool,
     /// Whether the thread that runs the session goes on, in a session ended without it: a run that left
@@ -244,6 +242,9 @@ pub struct Session {
     interrupted: AtomicBool,
     /// spec 044 FR10: how the session was stopped, if it was ([`crate::stop`]).
     stop: crate::stop::State,
+    /// spec 010 FR77: how many workers stock Lean has for its tasks, if it is a module's ([`Session::workers`]);
+    /// -1 where it isn't one, and 0 for `-j0`.
+    workers: AtomicI64,
     /// spec 044 FR48: whether other runs share the process ([`Session::shares_process`]).
     shares: AtomicBool,
     /// spec 044 FR48: [`STAYS`], [`MAY_LEAVE`] or [`LEFT`].
@@ -312,6 +313,7 @@ impl Session {
             tool: OnceLock::new(),
             interrupted: AtomicBool::new(false),
             stop: crate::stop::State::new(),
+            workers: AtomicI64::new(-1),
             shares: AtomicBool::new(false),
             place: AtomicU8::new(STAYS),
             left_for: slean_base::sync::OnceLock::new(),
@@ -342,6 +344,16 @@ impl Session {
         self.shares.store(true, Ordering::Release);
         let place = if may_leave { MAY_LEAVE } else { STAYS };
         self.place.store(place, Ordering::Release);
+    }
+
+    /// spec 010 FR77: the session is a module's, whose `lean` has `n` workers in stock Lean.
+    pub(crate) fn set_workers(&self, n: u32) {
+        self.workers.store(i64::from(n), Ordering::Relaxed);
+    }
+
+    /// How many workers stock Lean has for the session's tasks, if it is a module's.
+    pub(crate) fn workers(&self) -> Option<u32> {
+        u32::try_from(self.workers.load(Ordering::Relaxed)).ok()
     }
 
     /// spec 044 FR48: whether other runs share the process.
@@ -448,9 +460,9 @@ impl Session {
         over
     }
 
-    /// The session ended ([`Session::end`]): how many of its tasks are queued or run, and how many of
-    /// them standard workers run. `None` when it had ended.
-    pub(crate) fn set_ended(&self) -> Option<(usize, usize)> {
+    /// The session ended ([`Session::end`]): how many of its tasks are queued or run. `None` when it had
+    /// ended.
+    pub(crate) fn set_ended(&self) -> Option<usize> {
         let mut life = lock(&self.life);
         if std::mem::replace(&mut life.ended, true) {
             return None;
@@ -458,7 +470,7 @@ impl Session {
         if life.active > 0 {
             LEFT_OVER.fetch_add(1, Ordering::AcqRel);
         }
-        Some((life.active, life.on_pool))
+        Some(life.active)
     }
 
     /// One of the session's tasks can run now: whether the session has ended.
@@ -522,18 +534,6 @@ impl Session {
     /// Whether any of the session's tasks is queued or runs.
     pub(crate) fn active(&self) -> bool {
         lock(&self.life).active > 0
-    }
-
-    /// A standard worker of the task manager starts (`on`) or ended one of the session's tasks:
-    /// whether the session has ended.
-    pub(crate) fn on_pool(&self, on: bool) -> bool {
-        let mut life = lock(&self.life);
-        if on {
-            life.on_pool += 1;
-        } else {
-            life.on_pool -= 1;
-        }
-        life.ended
     }
 
     /// spec 044 FR39: the session ended and nothing of it runs any more: its tasks that wait never run
