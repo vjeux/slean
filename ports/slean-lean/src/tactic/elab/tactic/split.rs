@@ -380,7 +380,12 @@ pub fn eval_split(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     }
                 })
             } else {
-                let fvar_id = get_fvar_id(t, &hyps[0])?;
+                let hyp = crate::data::panic::elem(
+                    &hyps,
+                    0,
+                    lean_types::init::prelude::SyntaxApi::missing,
+                );
+                let fvar_id = get_fvar_id(t, &hyp)?;
                 lift_meta_tactic(t, |m, g| {
                     match crate::tactic::meta::tactic::split::exports::split_local_decl_q(
                         m,

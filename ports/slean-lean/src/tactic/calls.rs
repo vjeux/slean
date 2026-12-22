@@ -633,9 +633,9 @@ pub fn with_assignable_synthetic_opaque_tactic<R>(
     t.with_meta_ctx(&ctx, x)
 }
 
-/// `(← getMCtx).getDecl mvarId` (the metavariable is declared).
+/// `(← getMCtx).getDecl mvarId`.
 pub fn mctx_get_decl(m: &MetaM<'_>, id: &MVarId) -> lean_types::lean::metavar_context::MetavarDecl {
-    find_mvar_decl(m, id).expect("a declared metavariable")
+    m.with_mctx_ref(|mctx| crate::data::vocab::metavar_context::mctx_get_decl(mctx, id.clone()))
 }
 
 /// `(← getMCtx).mvarCounter`.

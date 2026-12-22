@@ -5,6 +5,8 @@
 //! and `simpArith` (over `Arith.normalize?` at `SimpM`, in arith/norm.rs). Safe code over
 //! lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).
 
+use crate::data::vocab::expr::app_arg_bang as app_arg;
+use crate::data::vocab::expr::app_fn_bang as app_fn;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::lit_values::get_nat_value;
@@ -118,22 +120,6 @@ use lean_types::lean::meta::sym::simp::simp_m::ResultView;
 name! {
     LT = "LT.lt",
     DVD = "Dvd.dvd",
-}
-
-/// `e.appArg!` of a relation application.
-fn app_arg(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { arg, .. } => arg.clone(),
-        _ => unreachable!("a relation is an application"),
-    }
-}
-
-/// `e.appFn!` of a relation application.
-fn app_fn(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { r#fn, .. } => r#fn.clone(),
-        _ => unreachable!("a relation is an application"),
-    }
 }
 
 /// `isRelation e` (private): `=`, `≤`, `<` or `∣`.

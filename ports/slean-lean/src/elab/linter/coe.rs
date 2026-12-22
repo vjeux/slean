@@ -120,16 +120,16 @@ pub mod entries {
 }
 
 /// `shouldWarnOnDeprecatedCoercions : m Bool` (src/Lean/Linter/Coe.lean): `return (←
-/// getOptions).get linter.deprecatedCoercions.name true` (`MonadOptions m`'s instance is its
-/// `getOptions` action).
+/// getOptions).get linter.deprecatedCoercions.name true`.
 #[lean_obj::lean_export("Lean.Linter.Coe.shouldWarnOnDeprecatedCoercions", erased = [0], red_arg(x1, x2))]
 pub fn should_warn_on_deprecated_coercions(
     inst: lean_types::init::prelude::Monad<lean_obj::Obj>,
-    get_options: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
+    inst_options: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
 ) -> lean_obj::Obj {
+    use lean_types::lean::data::options::MonadOptionsApi as _;
     let d = crate::data::monad::Dict::new(&inst);
     d.bind_with(
-        lean_obj::Value::into_obj(get_options),
+        inst_options.get_options().clone(),
         vec![d.inst()],
         |c, opts| {
             let name = ["linter", "deprecatedCoercions"].iter().fold(

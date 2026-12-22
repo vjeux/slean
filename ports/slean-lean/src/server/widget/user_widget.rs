@@ -293,32 +293,9 @@ pub fn eval_user_widget_definition(
     m: &mut MetaM<'_>,
     id: &Name,
 ) -> Result<UserWidgetDefinition, Exception> {
-    use crate::meta::prelude::{CoreOps as _, TraceM as _};
-    let env = m.inner().env();
-    let opts = m.inner().options().clone();
-    let type_name = Name::str(
-        Name::str(
-            Name::str(Name::anonymous(), LString::new("Lean")),
-            LString::new("Widget"),
-        ),
-        LString::new("UserWidgetDefinition"),
-    );
-    let r: lean_types::init::prelude::Except<LString, UserWidgetDefinition> = Value::from_obj(
-        crate::env::environment::eval_const_check(env, &opts, type_name, id.clone()),
-    );
-    match r.view() {
-        lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
-        lean_types::init::prelude::ExceptView::Error { a0 } => {
-            // `throwError` in `MetaM`: `addMessageContextFull`.
-            let msg = crate::data::vocab::message::message_of_format(
-                lean_types::init::data::format::basic::Format::text(a0.clone()),
-            );
-            let r = m.inner().ref_();
-            let msg = m.add_message_context(msg)?;
-            Err(Exception::error(r, msg))
-        }
-        _ => unreachable!(),
-    }
+    let type_name = crate::server::support::name(&["Lean", "Widget", "UserWidgetDefinition"]);
+    let definition = crate::core::rt::monad_env::env_eval_const_check(m, type_name, id)?;
+    Ok(UserWidgetDefinition::from_obj(definition))
 }
 
 /// `env.find? id |>.filter (·.type.isConstOf ``UserWidgetDefinition) |>.mapM fun _ => return

@@ -1,6 +1,5 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/Structural/Basic.lean` (Copyright
-//! Microsoft Corporation, Apache 2.0). `Positions.groupAndSort` and the `[Monad m]`-generic
-//! `Positions.mapMwith` stay compiled.
+//! Microsoft Corporation, Apache 2.0).
 
 use lean_obj::{LArray, Nat, PtrMap};
 use lean_types::expr_data::ExprDataApi;
@@ -102,43 +101,46 @@ pub fn positions_group_and_sort(
     use lean_obj::closure::Closure;
     use lean_types::init::prelude::InhabitedApi as _;
     let (f, dec_eq) = (Closure::from_obj(f), Closure::from_obj(inst_dec_eq));
-    let n = xs.len();
-    let positions: Vec<LArray<Nat>> = ys
-        .iter()
-        .map(|y| {
-            LArray::from_vec(
-                (0..n)
-                    .filter(|&i| {
-                        // `xs[i]!`
-                        let x = xs
-                            .get(i)
-                            .cloned()
-                            .unwrap_or_else(|| inst_inhabited.default().clone());
-                        let fx = f.apply1(x);
-                        dec_eq.apply2(fx, y.clone()).unbox() == Some(1)
-                    })
-                    .map(|i| Nat::from_u64(i as u64))
-                    .collect(),
-            )
-        })
+    positions_of_groups(group_indices(xs.len(), ys.len(), |i, g| {
+        // `xs[i]!`
+        let x = xs.get(i).cloned();
+        let fx = f.apply1(x.unwrap_or_else(|| inst_inhabited.default().clone()));
+        let y = ys.get(g).expect("a group of `ys`").clone();
+        dec_eq.apply2(fx, y).unbox() == Some(1)
+    }))
+}
+
+/// Groups of indices as a `Positions`.
+pub fn positions_of_groups(groups: Vec<Vec<usize>>) -> LArray<LArray<Nat>> {
+    let group = |g: Vec<usize>| LArray::from_vec(g.into_iter().map(Nat::small).collect());
+    LArray::from_vec(groups.into_iter().map(group).collect())
+}
+
+/// `groupAndSort`'s groups: for each of the `groups`, the indices below `n` that `is_in` finds in
+/// it. Its `assert!`, that this is every index once, reports and gives `#[]` otherwise.
+pub fn group_indices(
+    n: usize,
+    groups: usize,
+    is_in: impl Fn(usize, usize) -> bool,
+) -> Vec<Vec<usize>> {
+    let positions: Vec<Vec<usize>> = (0..groups)
+        .map(|g| (0..n).filter(|&i| is_in(i, g)).collect())
         .collect();
     // `assert! Array.range xs.size == positions.flatten.qsort Nat.blt`
-    let mut flat: Vec<Nat> = positions.iter().flat_map(|p| p.iter().cloned()).collect();
-    flat.sort_by(|a, b| a.cmp(b));
-    let ok = flat.len() == n
-        && flat
-            .iter()
-            .enumerate()
-            .all(|(i, k)| *k == Nat::from_u64(i as u64));
-    if !ok {
-        return panic_at(
-            &lean_types::init::prelude::Inhabited::mk(LArray::new()),
+    let mut flat: Vec<usize> = positions.iter().flatten().copied().collect();
+    flat.sort_unstable();
+    if !flat.into_iter().eq(0..n) {
+        let _ = panic_at(
+            &<lean_types::init::prelude::Inhabited<_> as lean_types::init::prelude::InhabitedApi<
+                _,
+            >>::mk(LArray::<Nat>::new()),
             "Lean.Elab.Structural.Positions.groupAndSort",
             63,
             "assertion violation: Array.range xs.size == positions.flatten.qsort Nat.blt\n  ",
         );
+        return Vec::new();
     }
-    LArray::from_vec(positions)
+    positions
 }
 
 /// `Positions.mapMwith f positions ys xs`: `f y` on the `xs` at `y`'s positions, for each `y` of

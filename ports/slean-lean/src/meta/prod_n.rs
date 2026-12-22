@@ -256,7 +256,16 @@ pub fn gen_mk(
     mk: fn(&mut MetaM<'_>, &Expr, &Expr) -> R<Expr>,
     xs: &[Expr],
 ) -> R<Expr> {
-    let (last, rest) = xs.split_last().expect("PProdN.genMk: an empty array");
+    let Some((last, rest)) = xs.split_last() else {
+        return crate::meta::imports::panic_meta(
+            m,
+            "Lean.Meta.PProdN.genMk",
+            "Lean.Meta.PProdN",
+            90,
+            2,
+            "assertion violation: !xs.isEmpty\n  ",
+        );
+    };
     let mut acc = last.clone();
     for x in rest.iter().rev() {
         acc = mk(m, x, &acc)?;
@@ -442,16 +451,17 @@ pub fn pack_lambdas(m: &mut MetaM<'_>, ty: &Expr, es: &[Expr]) -> R<Expr> {
         return Ok(es[0].clone());
     }
     m.forall_telescope(ty.clone(), false, |m, xs, sort| {
-        let lvl = match sort.view() {
-            ExprView::Sort { u } => u.clone(),
-            _ => panic_at(
-                Level::zero(),
+        let ExprView::Sort { u: lvl } = sort.view() else {
+            return crate::meta::imports::panic_meta(
+                m,
                 "Lean.Meta.PProdN.packLambdas",
+                "Lean.Meta.PProdN",
                 175,
                 4,
-                "assertion violation: sort.isSort\n    ",
-            ),
+                "assertion violation: sort.isSort\n    -- NB: Use beta, not instantiateLambda; when constructing the belowDict below\n    -- we pass `C`, a plain FVar, here\n    ",
+            );
         };
+        let lvl = lvl.clone();
         let es2 = beta_all(es, xs);
         let packed = pack(m, &lvl, &es2)?;
         lambda_fvars(m, xs, packed)

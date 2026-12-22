@@ -244,7 +244,10 @@ pub fn add_named_quot_info(m: &mut TermM<'_>, stx: &Syntax, k: Name) -> R<Name> 
 }
 
 /// `withoutExporting x` in `TermElabM`.
-fn without_exporting<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
+pub(crate) fn without_exporting<T>(
+    m: &mut TermM<'_>,
+    x: impl FnOnce(&mut TermM<'_>) -> R<T>,
+) -> R<T> {
     use crate::core::rt::CoreOps as _;
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
     let env = m.inner().inner().env().clone();

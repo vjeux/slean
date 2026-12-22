@@ -92,12 +92,11 @@ fn elab_fold(
 ) -> LRes<Level> {
     let args = slean_init::core_data::init::prelude::syntax_get_args(&arg(stx, 1));
     let n = args.len();
-    let last = args
-        .get(n - 1)
-        .expect("a level list is never empty")
-        .clone();
+    // `args.back!`
+    let missing = lean_types::init::prelude::SyntaxApi::missing;
+    let last = crate::elab_decl::util::get_bang(&args, n.wrapping_sub(1), missing);
     let (mut lvl, mut st) = elab_level_r(&last, ctx, st)?;
-    for i in (0..n - 1).rev() {
+    for i in (0..n.saturating_sub(1)).rev() {
         let (l, s) = elab_level_r(args.get(i).unwrap(), ctx, st)?;
         lvl = combine(l, lvl);
         st = s;
@@ -107,7 +106,9 @@ fn elab_fold(
 
 /// `elabLevel stx`.
 fn elab_level_r(stx: &Syntax, ctx: &Context, st: State) -> LRes<Level> {
-    let ctx = &ctx.clone().with_ref(stx.clone());
+    // (`withRef`: syntax without a position keeps the reference there is)
+    let r = slean_init::core_data::init::prelude::replace_ref(stx, ctx.r#ref());
+    let ctx = &ctx.clone().with_ref(r);
     let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     if name_beq(&kind, PAREN.get()) {
         elab_level_r(&arg(stx, 1), ctx, st)

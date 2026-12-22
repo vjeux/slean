@@ -12,7 +12,6 @@ use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::Nat;
-use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::meta::recursor_info::{RecursorInfo, RecursorUnivLevelPos};
 use slean_leanobj::fx::FxHashSet;
 
@@ -41,14 +40,7 @@ fn get_const_info_rec(
     m: &mut MetaM<'_>,
     n: &Name,
 ) -> R<lean_types::lean::declaration::RecursorVal> {
-    let Some(c) = crate::meta::imports::environment_find_q(&m.env(), n) else {
-        return crate::meta::imports::throw_unknown_constant::<lean_obj::Obj>(m, n.clone())
-            .map(|_| unreachable!("a throw returned"));
-    };
-    match c.view() {
-        ConstantInfoView::RecInfo { val } => Ok(val.clone()),
-        _ => throw(m, m!("`", cname(n), "` is not a recursor")),
-    }
+    crate::core::rt::monad_env::get_const_info_rec(m, n.clone())
 }
 
 /// `getMajorPosIfAuxRecursor? declName majorPos?`.

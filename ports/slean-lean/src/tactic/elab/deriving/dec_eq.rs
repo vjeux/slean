@@ -564,7 +564,14 @@ pub fn mk_match_new(
 ) -> MetaResult<Syntax> {
     let targets: Vec<Name> = header.target_names().iter().cloned().collect();
     if targets.len() != 2 {
-        crate::tactic::calls::lean_panic("assertion violation: header.targetNames.size == 2");
+        return crate::meta::imports::panic_meta(
+            m,
+            "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.mkMatchNew",
+            "Lean.Elab.Deriving.DecEq",
+            109,
+            2,
+            "assertion violation: header.targetNames.size == 2\n\n  ",
+        );
     }
     let target = |i: usize| {
         targets

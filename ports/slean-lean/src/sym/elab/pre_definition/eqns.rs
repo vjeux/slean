@@ -256,7 +256,7 @@ pub fn entry_remove_unused_eqn_hypotheses(
 /// definition's value.
 pub fn unfold_thm_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
     use crate::core::rt::core_m::CoreOps;
-    use lean_types::lean::declaration::{ConstantInfoView, ConstantValApi, DefinitionValApi};
+    use lean_types::lean::declaration::{ConstantValApi, DefinitionValApi};
     if let Some(thm) =
         crate::meta::eqns::exports::get_unfold_eqn_for_q(m, decl_name.clone(), false)?
             .get()
@@ -271,23 +271,7 @@ pub fn unfold_thm_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
             None => crate::core::rt::monad_env::throw_unknown_constant(m, thm),
         };
     }
-    let env = m.inner().env();
-    let found = crate::env::environment::find_q(env, decl_name.clone(), false)
-        .get()
-        .cloned();
-    let Some(info) = found.filter(|i| matches!(i.view(), ConstantInfoView::DefnInfo { .. })) else {
-        let msg = c(
-            c(
-                of_str("`"),
-                crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
-            ),
-            of_str("` is not a definition"),
-        );
-        return throw(m, msg);
-    };
-    let ConstantInfoView::DefnInfo { val } = info.view() else {
-        unreachable!()
-    };
+    let val = crate::core::rt::monad_env::get_const_info_defn(m, decl_name.clone())?;
     let us: Vec<lean_types::lean::level::Level> = val
         .to_constant_val()
         .level_params()

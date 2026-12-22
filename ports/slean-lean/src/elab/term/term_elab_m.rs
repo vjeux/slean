@@ -6513,23 +6513,7 @@ pub fn get_const_info_induct(
     m: &mut TermM<'_>,
     n: Name,
 ) -> TermResult<lean_types::lean::declaration::InductiveVal> {
-    let env = m.inner().inner().with_state(|s| s.env().clone());
-    match crate::env::monad_env::is_inductive_core_q(env, n.clone()).get() {
-        Some(v) => Ok(v.clone()),
-        None => {
-            let s = |t: &str| {
-                crate::data::vocab::message_format::string_to_message_data_port(LString::new(t))
-            };
-            let msg = MessageData::compose(
-                MessageData::compose(
-                    s("`"),
-                    crate::data::vocab::message_format::of_const_name_port(n, false),
-                ),
-                s("` is not an inductive type"),
-            );
-            throw_error(m, msg)
-        }
-    }
+    crate::core::rt::monad_env::get_const_info_induct(m, n)
 }
 
 /// `mkUnknownIdentifierMessage msg declHint` (Lean/Exception.lean) in `TermElabM`: slean_core's

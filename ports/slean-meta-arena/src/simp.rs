@@ -3729,6 +3729,10 @@ fn seval_ground<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) 
     let Some(info) = chk.find_or_load_const(c) else {
         return Ok(Step::Continue(None));
     };
+    // (a theorem's proof is no value)
+    if !matches!(&*info, slean_term::decl::ConstantInfo::Defn(_)) {
+        return Ok(Step::Continue(None));
+    }
     let lps = info.cval().level_params.clone();
     let us: Vec<LevelId> = chk.st.levels(ls).to_vec();
     let Some(value) = chk.constant_value(c) else {

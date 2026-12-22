@@ -1491,18 +1491,14 @@ pub fn delab_core<T>(
                             Ok((r?, st.infos().clone()))
                         },
                         |m, _| {
-                            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-                                &LString::new("Lean.PrettyPrinter.Delaborator.Basic"),
-                                &LString::new("Lean.PrettyPrinter.delabCore"),
-                                Nat::small(534),
-                                Nat::small(19),
-                                &LString::new("unreachable code has been reached"),
-                            );
-                            let _ = m;
-                            Err(lean_types::lean::exception::Exception::error(
-                                Syntax::missing(),
-                                crate::core::rt::message::of_format(Format::text(msg)),
-                            ))
+                            crate::meta::imports::panic_meta(
+                                m,
+                                "Lean.PrettyPrinter.delabCore",
+                                "Lean.PrettyPrinter.Delaborator.Basic",
+                                534,
+                                19,
+                                "unreachable code has been reached",
+                            )
                         },
                     )
                 },

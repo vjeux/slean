@@ -2,6 +2,7 @@
 //! (`tactic_do_name!`, `expr!`; spec 002 FR16), the `MetaM` handle under a `TacticM` one, Lean's `panic!`,
 //! the `mkConst`/`mkApp` shapes the proof-mode code writes, and the `binderIdent` patterns.
 
+pub use crate::data::vocab::expr::mvar_id_bang;
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameApi, Syntax, SyntaxView};
@@ -261,14 +262,6 @@ pub fn with_local_decl_d_tactic<R>(
 /// `mkFreshExprSyntheticOpaqueMVar ty` (anonymous).
 pub fn mk_synthetic_opaque(m: &mut MetaM<'_>, ty: Expr) -> crate::meta::imports::MetaResult<Expr> {
     crate::tactic::calls::mk_fresh_expr_synthetic_opaque_mvar(m, ty, Name::anonymous())
-}
-
-/// `e.mvarId!`.
-pub fn mvar_id_bang(e: &Expr) -> lean_types::lean::expr::MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("mvarId!: a metavariable expected"),
-    }
 }
 
 /// `stx.isOfKind k`.

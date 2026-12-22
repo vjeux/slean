@@ -11,6 +11,7 @@
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::trace::trace;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -168,13 +169,6 @@ pub fn get_alt_d_arrow(alt: &Syntax) -> Syntax {
 /// `isHoleRHS rhs`.
 pub fn is_hole_rhs(rhs: &Syntax) -> bool {
     syntax::is_of_kind(rhs, KIND_SYNTHETIC_HOLE.get()) || syntax::is_of_kind(rhs, KIND_HOLE.get())
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a metavariable"),
-    }
 }
 
 /// `ElimApp.mkElimApp elimInfo targets tag`: the eliminator applied to a motive metavariable, the
@@ -1488,7 +1482,15 @@ pub fn get_user_generalizing_fvar_ids(
         } else if calls::name_beq(&k, KIND_FUN_INDUCTION.get()) {
             syntax::arg(stx, 2)
         } else {
-            panic!("getUserGeneralizingFVarIds: Unexpected syntax kind {k:?}");
+            // (`missing`, which is none)
+            crate::data::panic::panic_with_pos(
+                lean_types::init::prelude::SyntaxApi::missing(),
+                "Lean.Elab.Tactic.Induction",
+                "Lean.Elab.Tactic.getUserGeneralizingFVarIds",
+                595,
+                6,
+                "getUserGeneralizingFVarIds: Unexpected syntax kind {stx.getKind}",
+            )
         };
         if syntax::is_none(&gen_stx) {
             return Ok(Vec::new());

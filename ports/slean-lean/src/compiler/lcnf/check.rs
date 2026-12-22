@@ -83,6 +83,50 @@ struct Check {
     log: Option<Vec<FVarId>>,
 }
 
+/// `checkJpInScope`'s error.
+fn throw_out_of_scope_jp(m: &mut CompilerM<'_>, jp: &FVarId) -> Res<()> {
+    throw(
+        m,
+        cat([
+            s("invalid jump to out of scope join point `"),
+            of_expr(Expr::fvar(jp.clone())),
+            s("`"),
+        ]),
+    )
+}
+
+/// `addFVarId`'s error.
+fn throw_not_unique(m: &mut CompilerM<'_>, f: &FVarId) -> Res<()> {
+    throw(
+        m,
+        cat([
+            s("invalid LCNF, free variables are not unique `"),
+            of_name(f.name()),
+            s("`"),
+        ]),
+    )
+}
+
+/// `checkParam param`.
+fn check_param(m: &mut CompilerM<'_>, p: &Param) -> Res<()> {
+    let lp = crate::compiler::lcnf::compiler_m_ports::entries::get_param(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+        p.fvar_id().clone(),
+    )?;
+    if !param_beq(PU, p, &lp) {
+        return throw(
+            m,
+            cat([
+                s("LCNF parameter mismatch at `"),
+                of_name(p.binder_name()),
+                s("`, does not match value in local context"),
+            ]),
+        );
+    }
+    Ok(())
+}
+
 impl Check {
     /// `checkFVar fvarId`.
     fn fvar(&mut self, m: &mut CompilerM<'_>, f: &FVarId) -> Res<()> {
@@ -185,42 +229,16 @@ impl Check {
 
     /// `checkJpInScope jp`.
     fn jp_in_scope(&mut self, m: &mut CompilerM<'_>, jp: &FVarId) -> Res<()> {
-        if !self.jps.contains(&FKey(jp.clone())) {
-            return throw(
-                m,
-                cat([
-                    s("invalid jump to out of scope join point `"),
-                    of_expr(Expr::fvar(jp.clone())),
-                    s("`"),
-                ]),
-            );
+        if self.jps.contains(&FKey(jp.clone())) {
+            Ok(())
+        } else {
+            throw_out_of_scope_jp(m, jp)
         }
-        Ok(())
-    }
-
-    /// `checkParam param`.
-    fn param(&mut self, m: &mut CompilerM<'_>, p: &Param) -> Res<()> {
-        let lp = crate::compiler::lcnf::compiler_m_ports::entries::get_param(
-            m,
-            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
-            p.fvar_id().clone(),
-        )?;
-        if !param_beq(PU, p, &lp) {
-            return throw(
-                m,
-                cat([
-                    s("LCNF parameter mismatch at `"),
-                    of_name(p.binder_name()),
-                    s("`, does not match value in local context"),
-                ]),
-            );
-        }
-        Ok(())
     }
 
     fn params(&mut self, m: &mut CompilerM<'_>, ps: &LArray<Param>) -> Res<()> {
         for p in ps.iter() {
-            self.param(m, p)?;
+            check_param(m, p)?;
         }
         Ok(())
     }
@@ -268,14 +286,7 @@ impl Check {
     /// `addFVarId fvarId`.
     fn add_fvar_id(&mut self, m: &mut CompilerM<'_>, f: &FVarId) -> Res<()> {
         if self.all.contains(&FKey(f.clone())) {
-            return throw(
-                m,
-                cat([
-                    s("invalid LCNF, free variables are not unique `"),
-                    of_name(f.name()),
-                    s("`"),
-                ]),
-            );
+            return throw_not_unique(m, f);
         }
         self.all.insert(FKey(f.clone()));
         if let Some(log) = &mut self.log {
@@ -721,13 +732,18 @@ pub mod check_m_entries {
     /// `checkJpInScope jp`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.checkJpInScope", boxed, red_arg(x0, x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn check_jp_in_scope(c: &mut LcnfCheckM<'_>, jp: FVarId) -> Res<()> {
-        with_check(c, |k, m| k.jp_in_scope(m, &jp))
+        // (`_redArg` has no state)
+        if c.ctx().jps().contains(fcmp, &jp) {
+            Ok(())
+        } else {
+            throw_out_of_scope_jp(compiler(c), &jp)
+        }
     }
 
     /// `checkParam param`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.checkParam", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn check_param(c: &mut LcnfCheckM<'_>, p: Param) -> Res<()> {
-        with_check(c, |k, m| k.param(m, &p))
+        super::check_param(compiler(c), &p)
     }
 
     /// `checkParams params`.
@@ -745,7 +761,12 @@ pub mod check_m_entries {
     /// `addFVarId fvarId`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.addFVarId", boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn add_fvar_id(c: &mut LcnfCheckM<'_>, f: FVarId) -> Res<()> {
-        with_check(c, |k, m| k.add_fvar_id(m, &f))
+        // (`_redArg` has no context)
+        if c.with_state(|s| s.all().contains(&f)) {
+            return throw_not_unique(compiler(c), &f);
+        }
+        c.state().update(|s| State::mk(s.into_all().insert(f)));
+        Ok(())
     }
 
     /// `withFVarId fvarId x`.

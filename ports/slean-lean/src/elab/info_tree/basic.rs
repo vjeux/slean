@@ -601,10 +601,10 @@ pub fn info_state_substitute_lazy_finish(
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
     // `s.trees.map (·.substitute <| s.lazyAssignment.map (·.get))`
     let s = InfoState::from_obj(s);
-    let lazy: PersistentHashMap<MVarId, InfoTree> = s.lazy_assignment().foldl(
-        PersistentHashMapExt::empty(),
-        |acc: PersistentHashMap<MVarId, InfoTree>, k, t| acc.insert(k.clone(), t.get().clone()),
-    );
+    let lazy: PersistentHashMap<MVarId, InfoTree> =
+        crate::data::data::persistent_hash_map::map_values(s.lazy_assignment(), |t| {
+            t.get().clone()
+        });
     let trees = pa_map(Trees::from_obj(trees), &mut |t| substitute(t, &lazy));
     InfoState::mk(
         enabled != 0,

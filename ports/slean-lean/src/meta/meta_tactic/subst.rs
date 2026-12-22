@@ -4,6 +4,7 @@
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::trace::trace;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -278,13 +279,6 @@ fn decl_is_implementation_detail(d: &lean_types::lean::local_context::LocalDecl)
 /// `localDecl.isLet` (a `let`, not a `have`).
 fn decl_is_let(d: &lean_types::lean::local_context::LocalDecl) -> bool {
     matches!(d.view(), LocalDeclView::Ldecl { nondep: false, .. })
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a metavariable"),
-    }
 }
 
 /// `heqToEq mvarId fvarId tryToClear`: `h : @HEq α a α b` becomes `h : a = b`; otherwise the

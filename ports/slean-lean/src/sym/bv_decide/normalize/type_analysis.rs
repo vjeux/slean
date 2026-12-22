@@ -7,11 +7,9 @@
 
 use super::procs::{is_enum_type, is_supported_match};
 use crate::core::rt::message::{MessageData, of_str};
-use crate::core::rt::monad_env::get_const_info;
 use crate::core::rt::trace::MetaStack;
 use lean_obj::LArray;
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
@@ -194,18 +192,7 @@ pub fn analyze_const(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
 /// `typeAnalysisPass.analyzeStructure n`: a non-recursive structure with a field of interest.
 pub fn analyze_structure(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
     use lean_types::lean::declaration::{ConstructorValApi, InductiveValApi};
-    // getConstInfoInduct n
-    let ci = get_const_info(m.meta_m_mut(), n.clone())?;
-    let ConstantInfoView::InductInfo { val } = ci.view() else {
-        let msg = MessageData::compose(
-            MessageData::compose(
-                of_str("`"),
-                crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-            ),
-            of_str("` is not an inductive type"),
-        );
-        return crate::meta::imports::throw_error_meta(m.meta_m_mut(), msg);
-    };
+    let val = crate::core::rt::monad_env::get_const_info_induct(m.meta_m_mut(), n.clone())?;
     if val.is_rec() {
         return Ok(false);
     }
@@ -219,18 +206,7 @@ pub fn analyze_structure(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
             Name::anonymous()
         }
     };
-    // getConstInfoCtor ctor
-    let cc = get_const_info(m.meta_m_mut(), ctor.clone())?;
-    let ConstantInfoView::CtorInfo { val: cval } = cc.view() else {
-        let msg = MessageData::compose(
-            MessageData::compose(
-                of_str("`"),
-                crate::data::vocab::message_format::of_const_name_port(ctor.clone(), false),
-            ),
-            of_str("` is not a constructor"),
-        );
-        return crate::meta::imports::throw_error_meta(m.meta_m_mut(), msg);
-    };
+    let cval = crate::core::rt::monad_env::get_const_info_ctor(m.meta_m_mut(), ctor)?;
     let ctor_ty = cval.to_constant_val().r#type().clone();
     // The fields' types' heads, read inside the telescope (lookups only), then analyzed in order:
     // `analyzeConst` reads no local context.

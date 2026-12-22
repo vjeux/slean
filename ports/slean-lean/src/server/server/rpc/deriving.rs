@@ -606,24 +606,7 @@ fn get_const_info_ctor(
     m: &mut TermM<'_>,
     n: &Name,
 ) -> Result<lean_types::lean::declaration::ConstructorVal> {
-    use lean_types::lean::declaration::ConstantInfoView;
-    let env = m.inner().inner().with_state(|s| s.env().clone());
-    match crate::meta::imports::environment_find_q(&env, n)
-        .as_ref()
-        .map(|c| c.view())
-    {
-        Some(ConstantInfoView::CtorInfo { val }) => Ok(val.clone()),
-        _ => {
-            let msg = MessageData::compose(
-                MessageData::compose(
-                    text("`"),
-                    crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-                ),
-                text("` is not a constructor"),
-            );
-            crate::elab::log::throw_error(m, msg)
-        }
-    }
+    crate::core::rt::monad_env::get_const_info_ctor(m, n.clone())
 }
 
 /// `mkFreshBinderName` (TermElabM): `x` with a fresh macro scope.
@@ -1271,8 +1254,6 @@ pub fn derive_instance(
     m: &mut lean_types::monad::CommandM<'_>,
     decl_names: &LArray<Name>,
 ) -> Result<bool> {
-    use lean_types::lean::declaration::ConstantInfoView;
-    use lean_types::lean::elab::command::StateApi as _;
     let names: Vec<Name> = decl_names.iter().cloned().collect();
     let [type_name] = names.as_slice() else {
         return Ok(false);
@@ -1280,40 +1261,7 @@ pub fn derive_instance(
     let throw = |m: &mut lean_types::monad::CommandM<'_>, msg: MessageData| -> Result<bool> {
         crate::core::rt::monad_env::throw_error(m, msg)
     };
-    // `getConstInfoInduct typeName`; deriving handlers get existing declarations.
-    let env = m.with_state(|s| s.env().clone());
-    let ind_val = match crate::meta::imports::environment_find_q(&env, type_name)
-        .as_ref()
-        .map(|c| c.view())
-    {
-        Some(ConstantInfoView::InductInfo { val }) => val.clone(),
-        Some(_) => {
-            let msg = MessageData::compose(
-                MessageData::compose(
-                    text("`"),
-                    crate::data::vocab::message_format::of_const_name_port(
-                        type_name.clone(),
-                        false,
-                    ),
-                ),
-                text("` is not an inductive type"),
-            );
-            return throw(m, msg);
-        }
-        None => {
-            let msg = MessageData::compose(
-                MessageData::compose(
-                    text("Unknown constant `"),
-                    crate::data::vocab::message_format::of_const_name_port(
-                        type_name.clone(),
-                        false,
-                    ),
-                ),
-                text("`"),
-            );
-            return throw(m, msg);
-        }
-    };
+    let ind_val = crate::core::rt::monad_env::get_const_info_induct(m, type_name.clone())?;
     if ind_val.all().iter().count() != 1 {
         return throw(m, text("mutually inductive types are not supported"));
     }

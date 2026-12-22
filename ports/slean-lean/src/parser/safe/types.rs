@@ -18,11 +18,13 @@ use lean_types::{List, Option as LOption, Prod};
 // ---------------------------------------------------------------------------------------------
 // Positions
 
-/// A byte position of an input in memory (always a scalar).
+/// A position past the end of every input, which a state made by hand can hold: a larger one is
+/// read as this.
+const PAST_EVERY_END: usize = usize::MAX >> 1;
+
+/// A byte position.
 pub fn pos_usize(p: &PosRaw) -> usize {
-    p.byte_idx()
-        .to_small()
-        .expect("a position inside an input fits a scalar")
+    pos_usize_of(p.byte_idx())
 }
 
 /// The position `n`.
@@ -84,7 +86,7 @@ pub fn input_prev(c: &InputContext, p: usize) -> usize {
 
 fn pos_usize_of(n: &Nat) -> usize {
     n.to_small()
-        .expect("a position inside an input fits a scalar")
+        .map_or(PAST_EVERY_END, |n| n.min(PAST_EVERY_END))
 }
 
 /// `c.extract b e`.
@@ -154,11 +156,12 @@ pub fn error_unexpected(msg: LString, es: List<LString>) -> Error {
 
 /// The accessible size of a stack (`size`).
 pub fn stack_size(st: &SyntaxStack) -> usize {
-    st.raw().len() - drop_of(st)
+    st.raw().len().saturating_sub(drop_of(st))
 }
 
+/// (`drop` may be any number: a stack is a structure that Lean code can make)
 fn drop_of(st: &SyntaxStack) -> usize {
-    st.drop().to_small().expect("a stack depth fits a scalar")
+    st.drop().to_small().unwrap_or(usize::MAX)
 }
 
 /// `SyntaxStack.empty`: a persistent empty syntax stack (never freed, no reference counting).
@@ -179,7 +182,7 @@ pub fn stack_empty() -> SyntaxStack {
 
 /// `stack.shrink n`: keeps the first `drop + n` elements.
 pub fn stack_shrink(st: SyntaxStack, n: usize) -> SyntaxStack {
-    let keep = drop_of(&st) + n;
+    let keep = drop_of(&st).saturating_add(n);
     if st.raw().len() <= keep {
         return st;
     }
@@ -210,37 +213,44 @@ pub fn stack_pop(st: SyntaxStack) -> SyntaxStack {
     })
 }
 
-/// `stack.back`: the last accessible element (Lean panics on an empty stack; this returns
-/// `missing`, Lean's `default`).
+/// `stack.back`: the last accessible element; Lean's panic on an empty stack, `missing`.
 pub fn stack_back(st: &SyntaxStack) -> Syntax {
-    if stack_size(st) > 0 {
-        st.raw()
-            .get(st.raw().len() - 1)
-            .cloned()
-            .unwrap_or_else(Syntax::missing)
-    } else {
-        Syntax::missing()
+    if stack_size(st) > 0
+        && let Some(last) = st.raw().get(st.raw().len() - 1)
+    {
+        return last.clone();
     }
+    inaccessible("back", 315)
 }
 
 /// `stack.get! i`.
 pub fn stack_get(st: &SyntaxStack, i: usize) -> Syntax {
-    if i < stack_size(st) {
-        st.raw()
-            .get(drop_of(st) + i)
-            .cloned()
-            .unwrap_or_else(Syntax::missing)
-    } else {
-        Syntax::missing()
+    if i < stack_size(st)
+        && let Some(stx) = st.raw().get(drop_of(st) + i)
+    {
+        return stx.clone();
     }
+    inaccessible("get!", 321)
+}
+
+/// `panic! "SyntaxStack.{what}: element is inaccessible"`.
+fn inaccessible(what: &str, line: u64) -> Syntax {
+    crate::data::panic::panic_with_pos(
+        Syntax::missing(),
+        "Lean.Parser.Types",
+        &format!("Lean.Parser.SyntaxStack.{what}"),
+        line,
+        4,
+        &format!("SyntaxStack.{what}: element is inaccessible"),
+    )
 }
 
 /// `stack.extract start stop`.
 pub fn stack_extract(st: &SyntaxStack, start: usize, stop: usize) -> LArray<Syntax> {
     let d = drop_of(st);
     let (b, e) = (
-        (d + start).min(st.raw().len()),
-        (d + stop).min(st.raw().len()),
+        d.saturating_add(start).min(st.raw().len()),
+        d.saturating_add(stop).min(st.raw().len()),
     );
     // `Array.extract`: one allocation at the exact size
     let mut a = LArray::with_capacity(e.max(b) - b);
@@ -384,9 +394,11 @@ pub fn mk_node(s: ParserState, k: Name, ini_stack_sz: usize) -> ParserState {
 /// `s.mkTrailingNode k iniStackSz`.
 pub fn mk_trailing_node(s: ParserState, k: Name, ini_stack_sz: usize) -> ParserState {
     let size = state_stack_size(&s);
-    let args = stack_extract(s.stx_stack(), ini_stack_sz - 1, size);
+    // (a trailing parser called by hand can have no left-hand side below it)
+    let first = ini_stack_sz.saturating_sub(1);
+    let args = stack_extract(s.stx_stack(), first, size);
     let node = Syntax::node(SourceInfo::none(), k, args);
-    modify_stack(s, |st| stack_push(stack_shrink(st, ini_stack_sz - 1), node))
+    modify_stack(s, |st| stack_push(stack_shrink(st, first), node))
 }
 
 /// `s.setError e`.
@@ -474,7 +486,9 @@ pub fn mk_unexpected_token_errors(
     let p = if ini_pos > 0 {
         ini_pos
     } else {
-        syntax_pos(&tk).expect("a token with a position")
+        // `tk.getPos?.get!`
+        syntax_pos(&tk)
+            .unwrap_or_else(|| pos_usize(&crate::data::panic::option_get_bang_none(pos(0))))
     };
     let s = set_pos(s, p);
     let s = set_error(s, Error::mk(tk, LString::new(""), ex));

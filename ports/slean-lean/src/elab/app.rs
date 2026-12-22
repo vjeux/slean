@@ -3,6 +3,8 @@
 //! checks, projections, instance arguments). `ElabAppArgs` and `ElabElim` (their own monads), the
 //! hint-building errors and the `app`/`ident`/... elaborators stay compiled for now.
 
+use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
@@ -219,11 +221,11 @@ pub fn find_named_arg_depends_on_q(
         let xs = LArray::<Expr>::cast_ref(&args[0]).clone();
         let named_args = named_args.clone();
         (|| -> Result<Obj> {
-            let curr = xs
-                .get(0)
-                .cloned()
-                .expect("findNamedArgDependsOn?: no parameter");
-            let curr_id = fvar_id_of(&curr);
+            let Some(curr) = xs.get(0) else {
+                // `xs[0]!`, which nothing asks for
+                return Ok(LOption::<NamedArg>::none().into_obj());
+            };
+            let curr_id = fvar_id_of(curr);
             let mut named: Vec<NamedArg> = named_args.iter().cloned().collect();
             for x in xs.iter().skip(1) {
                 let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id_of(x))?;
@@ -254,13 +256,6 @@ pub fn find_named_arg_depends_on_q(
         false,
     )?;
     Ok(LOption::from_obj(r))
-}
-
-fn fvar_id_of(e: &Expr) -> lean_types::lean::expr::FVarId {
-    match e.view() {
-        lean_types::lean::expr::ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => panic!("fvarId!: not a free variable"),
-    }
 }
 
 /// `getResultingTypeCore? explicit ellipsis numImplicitParams paramIdx numArgs namedArgs fType`:
@@ -990,13 +985,6 @@ pub fn add_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr
     modify(m, move |s| s.update_to_set_error_ctx(|a| a.push(id)));
     add_new_arg(m, arg_name, arg)?;
     elab_app_args_main(m)
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        lean_types::lean::expr::ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => panic!("mvarId!: not a metavariable"),
-    }
 }
 
 /// `processImplicitArg argName`: `{x : A} → B x`.
@@ -2645,7 +2633,14 @@ pub fn mk_base_projections(
             .get()
             .cloned()
     else {
-        panic!("Internal error: Failed to access field in parent structure");
+        return crate::meta::imports::panic_meta(
+            m.inner_mut(),
+            "_private.Lean.Elab.App.0.Lean.Elab.Term.mkBaseProjections",
+            "Lean.Elab.App",
+            1703,
+            12,
+            "Internal error: Failed to access field in parent structure",
+        );
     };
     let mut e = e;
     for proj_fn in path.iter() {
@@ -2653,7 +2648,14 @@ pub fn mk_base_projections(
         let ty = crate::meta::whnf::exports::whnf_imp(m.inner_mut(), ty)?;
         let head = crate::data::vocab::expr::get_app_fn(&ty);
         let ExprView::Const { us, .. } = head.view() else {
-            panic!("Type of structure value cannot be reduced to a constant application");
+            return crate::meta::imports::panic_meta(
+                m.inner_mut(),
+                "_private.Lean.Elab.App.0.Lean.Elab.Term.mkBaseProjections",
+                "Lean.Elab.App",
+                1708,
+                10,
+                "Type of structure value cannot be reduced to a constant application",
+            );
         };
         let params = crate::data::vocab::expr::get_app_args(ty.clone());
         let f =

@@ -20,18 +20,20 @@ pub fn mask(mask: &LArray<Boxed<bool>>, xs: LArray<Obj>) -> LArray<Obj> {
 /// leaves `zs`, `i` and `j` unchanged).
 #[lean_obj::lean_export("Lean.Array.zipMasked", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn zip_masked(mask: &LArray<Boxed<bool>>, xs: &LArray<Obj>, ys: &LArray<Obj>) -> LArray<Obj> {
-    let (mut i, mut j) = (0, 0);
-    let mut zs = Vec::with_capacity(mask.len());
-    for b in mask.iter() {
-        if b.get() {
-            if let Some(z) = ys.get(j) {
-                zs.push(z.clone());
-                j += 1;
-            }
-        } else if let Some(z) = xs.get(i) {
-            zs.push(z.clone());
-            i += 1;
-        }
-    }
-    LArray::from_vec(zs)
+    LArray::from_vec(zip_masked_iter(
+        mask.iter().map(|b| b.get()),
+        xs.iter(),
+        ys.iter(),
+    ))
+}
+
+/// [`zip_masked`] over iterators.
+pub fn zip_masked_iter<'a, T: Clone + 'a>(
+    mask: impl Iterator<Item = bool>,
+    mut xs: impl Iterator<Item = &'a T>,
+    mut ys: impl Iterator<Item = &'a T>,
+) -> Vec<T> {
+    mask.filter_map(|b| if b { ys.next() } else { xs.next() })
+        .cloned()
+        .collect()
 }
