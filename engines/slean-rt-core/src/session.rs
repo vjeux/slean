@@ -162,6 +162,31 @@ pub fn freeze() -> usize {
     cells.len()
 }
 
+/// spec 044 FR8: a session's own current directory: its path, and which directory it is
+/// ([`Dir::id`]), so that one removed since is known to be gone, as `getcwd` knows it.
+#[derive(Clone)]
+struct Dir {
+    path: std::path::PathBuf,
+    id: Option<(u64, u64)>,
+}
+
+impl Dir {
+    /// The device and file number of the directory at `path`, where the system has them.
+    fn id(path: &std::path::Path) -> std::io::Result<Option<(u64, u64)>> {
+        let m = std::fs::metadata(path)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt as _;
+            Ok(Some((m.dev(), m.ino())))
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = m;
+            Ok(None)
+        }
+    }
+}
+
 /// What runs of a session's work (spec 044 FR39).
 #[derive(Default)]
 struct Life {
@@ -207,7 +232,9 @@ pub struct Session {
     env: Mutex<HashMap<String, Option<String>>>,
     /// spec 044 FR8: the session's own current directory, once it set one
     /// (`IO.Process.setCurrentDir`); until then the process's, which it starts in (FR23).
-    cwd: Mutex<Option<std::path::PathBuf>>,
+    cwd: Mutex<Option<Dir>>,
+    /// spec 044 FR8: the scheduling priority the session gave itself ([`set_priority`]).
+    priority: Mutex<Option<i32>>,
     /// spec 044 FR9: whether the session is canceled ([`Session::interrupt`]).
     interrupted: AtomicBool,
 }
@@ -255,6 +282,7 @@ impl Session {
             held: Mutex::new(Vec::new()),
             env: Mutex::new(HashMap::new()),
             cwd: Mutex::new(None),
+            priority: Mutex::new(None),
             interrupted: AtomicBool::new(false),
         })
     }
@@ -1048,8 +1076,45 @@ pub fn current_dir() -> Option<std::path::PathBuf> {
     CURRENT.with(|c| {
         let guard = c.borrow();
         let s = guard.as_ref()?;
-        lock(&s.cwd).clone()
+        lock(&s.cwd).as_ref().map(|d| d.path.clone())
     })
+}
+
+/// spec 044 FR8: the current directory as `getcwd` answers it: the bound session's own, once it set
+/// one, an error when that directory was removed since; else the process's.
+pub fn getcwd() -> std::io::Result<std::path::PathBuf> {
+    let own = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| lock(&s.cwd).clone()));
+    let Some(d) = own else {
+        return std::env::current_dir();
+    };
+    if Dir::id(&d.path)? != d.id {
+        return Err(std::io::Error::from_raw_os_error(libc::ENOENT));
+    }
+    Ok(d.path)
+}
+
+/// spec 044 FR8: whether the bound session stands for a process of its own: a session is bound, and not the
+/// one of this process's own command ([`Session::set_pass_through_exit`]).
+pub(crate) fn has_own_process() -> bool {
+    CURRENT.with(|c| {
+        c.borrow()
+            .as_ref()
+            .is_some_and(|s| !s.pass_through_exit.load(Ordering::Relaxed))
+    })
+}
+
+/// spec 044 FR8: the scheduling priority of the bound session's own process, once it set one.
+pub(crate) fn priority() -> Option<i32> {
+    CURRENT.with(|c| c.borrow().as_ref().and_then(|s| *lock(&s.priority)))
+}
+
+/// spec 044 FR8: the bound session's own process has the scheduling priority `p`.
+pub(crate) fn set_priority(p: i32) {
+    CURRENT.with(|c| {
+        if let Some(s) = c.borrow().as_ref() {
+            *lock(&s.priority) = Some(p);
+        }
+    });
 }
 
 /// spec 044 FR8: `path` in the bound session's own current directory, when the session set one and
@@ -1074,7 +1139,8 @@ pub fn change_dir(path: &[u8]) -> Option<Result<(), i32>> {
             return Err(libc::ENOENT);
         }
         let text = String::from_utf8_lossy(path);
-        let here = match lock(&s.cwd).clone() {
+        let own = lock(&s.cwd).as_ref().map(|d| d.path.clone());
+        let here = match own {
             Some(d) => d,
             None => std::env::current_dir().map_err(errno)?,
         };
@@ -1094,7 +1160,8 @@ pub fn change_dir(path: &[u8]) -> Option<Result<(), i32>> {
                 return Err(errno(std::io::Error::last_os_error()));
             }
         }
-        *lock(&s.cwd) = Some(real);
+        let id = Dir::id(&real).map_err(errno)?;
+        *lock(&s.cwd) = Some(Dir { path: real, id });
         Ok(())
     })();
     Some(r)
@@ -1504,7 +1571,14 @@ mod tests {
             assert_eq!(change_dir(b"../a/only-in-a"), Some(Err(libc::ENOTDIR)));
             assert_eq!(change_dir(b""), Some(Err(libc::ENOENT)));
             assert_eq!(cur(), canon(&db));
-            assert!(set_dir("../a"));
+            // a directory removed since, or another one made in its place, is gone, as `getcwd` says
+            std::fs::create_dir(root.join("c")).unwrap();
+            assert!(set_dir("../c"));
+            assert!(getcwd().is_ok());
+            std::fs::remove_dir(root.join("c")).unwrap();
+            let gone = |r: std::io::Result<std::path::PathBuf>| r.unwrap_err().raw_os_error();
+            assert_eq!(gone(getcwd()), Some(libc::ENOENT));
+            assert!(set_dir(&da.display().to_string()));
         })
         .unwrap();
         b.run(|| {

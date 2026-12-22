@@ -112,9 +112,10 @@ mod unix_imp {
 
     pub fn cwd() -> Result<Vec<u8>, c_int> {
         // spec 044 FR8: the bound session's own directory, once it set one
-        if let Some(d) = crate::session::current_dir() {
-            use std::os::unix::ffi::OsStrExt as _;
-            return Ok(d.as_os_str().as_bytes().to_vec());
+        if crate::session::current_dir().is_some() {
+            use std::os::unix::ffi::OsStringExt as _;
+            let d = crate::session::getcwd().map_err(|e| -e.raw_os_error().unwrap_or(libc::EIO))?;
+            return Ok(d.into_os_string().into_vec());
         }
         let mut buf = vec![0u8; libc::PATH_MAX as usize + 1];
         // SAFETY: `buf` is writable for `buf.len()` bytes.
@@ -1012,10 +1013,7 @@ mod win_imp {
 
     pub fn cwd() -> Result<Vec<u8>, c_int> {
         // spec 044 FR8: the bound session's own directory, once it set one
-        let p = match crate::session::current_dir() {
-            Some(d) => d,
-            None => std::env::current_dir().map_err(err_of)?,
-        };
+        let p = crate::session::getcwd().map_err(err_of)?;
         let mut s = p.to_string_lossy().into_owned().into_bytes();
         if s.len() > 3 && matches!(s.last(), Some(b'\\') | Some(b'/')) {
             s.pop();

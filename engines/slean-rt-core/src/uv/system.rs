@@ -3,7 +3,7 @@
 //! is safe Rust over `crate::frame` (`#[abi(frame)]`, spec 003 FR19).
 
 use super::sys;
-use super::{UV_E2BIG, UV_EINVAL, UV_ENOENT};
+use super::{UV_E2BIG, UV_EINVAL, UV_ENOBUFS, UV_ENOENT};
 use crate::abi;
 use crate::frame::{Borrowed, Owned};
 
@@ -32,7 +32,17 @@ fn ok_unit(r: Result<(), i32>) -> Owned {
 #[abi(frame)]
 pub fn lean_uv_get_process_title() -> Owned {
     crate::observe::outside();
-    ok_string(sys::get_process_title())
+    ok_string(has_title().and_then(|()| sys::get_process_title()))
+}
+
+/// spec 044 FR8: whether this process's title is the caller's: a session that stands for a process of its own has
+/// libuv's error for one that never told it its arguments, as stock Lean's `lean`, whatever program runs the
+/// session. (On Windows a title is the console's.)
+fn has_title() -> Result<(), i32> {
+    if cfg!(unix) && crate::session::has_own_process() {
+        return Err(UV_ENOBUFS);
+    }
+    Ok(())
 }
 
 /// `Std.Internal.UV.System.setProcessTitle : @& String → IO Unit`
@@ -40,7 +50,7 @@ pub fn lean_uv_get_process_title() -> Owned {
 pub fn lean_uv_set_process_title(title: Borrowed<'_>) -> Owned {
     crate::observe::outside();
     match title.c_str() {
-        Some(t) => ok_unit(sys::set_process_title(t)),
+        Some(t) => ok_unit(has_title().and_then(|()| sys::set_process_title(t))),
         None => Owned::io_embedded_nul(title),
     }
 }
@@ -269,7 +279,7 @@ pub fn lean_uv_os_gethostname() -> Owned {
 #[abi(frame)]
 pub fn lean_uv_os_getpriority(pid: u64) -> Owned {
     crate::observe::outside();
-    match sys::getpriority(pid as i32) {
+    match priority_of(pid) {
         Ok(p) => ok_u64(p as i64 as u64),
         Err(e) => Owned::io_uv_error(e, None),
     }
@@ -279,10 +289,41 @@ pub fn lean_uv_os_getpriority(pid: u64) -> Owned {
 #[abi(frame)]
 pub fn lean_uv_os_setpriority(pid: u64, priority: i64) -> Owned {
     crate::observe::outside();
-    if priority < i32::MIN as i64 || priority > i32::MAX as i64 {
-        return Owned::io_uv_error(UV_EINVAL, None);
+    ok_unit(set_priority_of(pid, priority))
+}
+
+/// Whether `pid` is this process, as `osGetPid` and libuv name it.
+fn is_this_process(pid: u64) -> bool {
+    pid == 0 || pid == u64::from(std::process::id())
+}
+
+/// The priority of the process `pid`: the one the bound session gave its own (spec 044 FR8), when that is it.
+fn priority_of(pid: u64) -> Result<i32, i32> {
+    match crate::session::priority().filter(|_| is_this_process(pid)) {
+        Some(p) => Ok(p),
+        None => sys::getpriority(pid as i32),
     }
-    ok_unit(sys::setpriority(pid as i32, priority as i32))
+}
+
+/// Gives the process `pid` the priority `priority`.
+fn set_priority_of(pid: u64, priority: i64) -> Result<(), i32> {
+    let priority = i32::try_from(priority).map_err(|_| UV_EINVAL)?;
+    if !(crate::session::has_own_process() && is_this_process(pid)) {
+        return sys::setpriority(pid as i32, priority);
+    }
+    // spec 044 FR8: the session's process is this one, whose other sessions keep theirs: the system is asked
+    // on a thread that ends here (a thread's priority is its own on Linux), and the session keeps the answer
+    let own = crate::session::priority();
+    std::thread::spawn(move || {
+        if let Some(p) = own {
+            sys::setpriority(0, p)?;
+        }
+        sys::setpriority(0, priority)
+    })
+    .join()
+    .unwrap_or(Err(UV_EINVAL))?;
+    crate::session::set_priority(priority);
+    Ok(())
 }
 
 /// `Std.Internal.UV.System.osUname : IO UnameInfo`
@@ -377,6 +418,30 @@ pub fn lean_uv_get_available_memory() -> Owned {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 044 FR8: a session's process has no title, as stock Lean's `lean`, and a priority of its own: one that a
+    /// module gave itself was the next modules' too.
+    #[cfg(unix)]
+    #[test]
+    fn a_session_has_no_title_and_a_priority_of_its_own() {
+        let pid = u64::from(std::process::id());
+        let before = priority_of(0).unwrap();
+        let run = |f: &dyn Fn()| crate::session::Session::new().run(f).unwrap();
+        run(&|| {
+            assert_eq!(has_title(), Err(UV_ENOBUFS));
+            assert_eq!(priority_of(pid), Ok(before));
+            assert_eq!(set_priority_of(pid, i64::from(before) + 3), Ok(()));
+            assert_eq!(priority_of(pid), Ok(before + 3));
+            assert_eq!(priority_of(0), Ok(before + 3));
+            // out of range: refused, and nothing changes
+            assert_eq!(set_priority_of(0, 40), Err(UV_EINVAL));
+            assert_eq!(set_priority_of(0, 1 << 40), Err(UV_EINVAL));
+            assert_eq!(priority_of(0), Ok(before + 3));
+        });
+        run(&|| assert_eq!(priority_of(pid), Ok(before)));
+        assert_eq!((priority_of(0), priority_of(pid)), (Ok(before), Ok(before)));
+        assert_eq!(has_title(), Ok(()));
+    }
 
     /// spec 044 FR8: `osHomedir` and `osTmpdir` read the bound session's environment, what it unset
     /// included, as `osGetenv` does (they once read the process's).

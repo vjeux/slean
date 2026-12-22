@@ -1550,7 +1550,7 @@ pub fn lean_io_current_dir() -> Owned {
     // spec 031 FR105: a lake worker's run asked where it runs.
     crate::observe::current_dir();
     // spec 044 FR8: the bound session's own directory, once it set one
-    match crate::session::current_dir().map_or_else(std::env::current_dir, Ok) {
+    match crate::session::getcwd() {
         Ok(p) => {
             if slean_base::observe::on() {
                 slean_base::observe::emit(&slean_base::observe::Event::CurrentDir {
@@ -2277,7 +2277,7 @@ pub fn lean_io_process_get_current_dir() -> Owned {
     crate::observe::outside();
     // `getcwd` on Unix (std's `current_dir`); spec 044 FR8: the bound session's own directory, once
     // it set one
-    match crate::session::current_dir().map_or_else(std::env::current_dir, Ok) {
+    match crate::session::getcwd() {
         Ok(p) => Owned::io_ok(Owned::string(p.as_os_str().as_encoded_bytes())),
         Err(e) => Owned::io_os_error(errno_of(&e), None),
     }

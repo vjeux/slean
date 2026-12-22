@@ -99,6 +99,30 @@ pub fn run_lean_main(init: impl FnOnce(u8) -> Obj, main: fn(Obj) -> Result<Obj, 
     run_lean_main_with_args(cargs, init, main)
 }
 
+/// `main`'s `argv` for the arguments `args`, a null pointer last: its strings lie one after the other, as
+/// the system lays them out, for the rest of the process. `lean_setup_args` takes the memory from the first
+/// one's start to the last one's end for the process's title, which `setProcessTitle` writes over
+/// (`Std.Internal.UV.System`, spec 044 FR8): of strings each allocated on its own, that was whatever lay
+/// between them.
+fn command_line(args: &[CString]) -> Vec<*mut c_char> {
+    let mut strings: Vec<u8> = Vec::new();
+    let starts: Vec<usize> = args
+        .iter()
+        .map(|a| {
+            let start = strings.len();
+            strings.extend_from_slice(a.as_bytes_with_nul());
+            start
+        })
+        .collect();
+    let strings = strings.leak();
+    let mut argv: Vec<*mut c_char> = starts
+        .into_iter()
+        .map(|i| strings[i..].as_mut_ptr().cast())
+        .collect();
+    argv.push(std::ptr::null_mut());
+    argv
+}
+
 /// [`run_lean_main`] over the given command line (the program name first), for a driver that
 /// rewrote its own (`lake`, whose native path can hand over different arguments).
 pub fn run_lean_main_with_args(
@@ -106,11 +130,10 @@ pub fn run_lean_main_with_args(
     init: impl FnOnce(u8) -> Obj,
     main: fn(Obj) -> Result<Obj, Obj>,
 ) -> i32 {
-    let mut argv: Vec<*mut c_char> = cargs.iter().map(|a| a.as_ptr().cast_mut()).collect();
-    argv.push(std::ptr::null_mut());
     let argc = c_int::try_from(cargs.len()).expect("too many arguments");
-    // SAFETY: `argv` holds `argc` NUL-terminated strings and a null pointer, alive (`cargs`) for
-    // the whole run, as `main`'s arguments would be.
+    let mut argv = command_line(&cargs);
+    // SAFETY: `argv` holds `argc` NUL-terminated strings, one after the other, and a null pointer,
+    // alive for the whole run, as `main`'s arguments would be.
     let argv = unsafe { lean_setup_args(argc, argv.as_mut_ptr()) };
     let res = init(1);
     // SAFETY: initialization has run, as the generated `main` marks its end next.
@@ -140,6 +163,32 @@ pub fn run_lean_main_with_args(
                 drop(crate::ffi::from_raw::<Obj>(p));
             }
             1
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 044 FR8: the arguments a `main` in Rust gets lie one after the other, as a C `main`'s: what is
+    /// between the first one's start and the last one's end, which a process's title is written over, is
+    /// theirs alone (`lake` gave each argument's own allocation, and a title of any length wrote over
+    /// what lay between).
+    #[test]
+    fn a_command_line_is_one_piece_of_memory() {
+        let args = ["lake", "", "script", "run"].map(|a| CString::new(a).unwrap());
+        let argv = command_line(&args);
+        assert_eq!(argv.len(), args.len() + 1);
+        assert!(argv[args.len()].is_null());
+        let mut next = argv[0];
+        for (a, &p) in args.iter().zip(&argv) {
+            assert_eq!(p, next);
+            // SAFETY: a NUL-terminated string of the leaked buffer; the next one begins past its NUL.
+            unsafe {
+                assert_eq!(std::ffi::CStr::from_ptr(p), a.as_c_str());
+                next = p.add(a.as_bytes_with_nul().len());
+            }
         }
     }
 }
