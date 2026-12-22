@@ -60,13 +60,6 @@ pub trait JitEnv: Env + Send + Sync {
         self.body(f).map(Signature::new)
     }
 
-    /// spec 047 FR1: the facts the kernel type of `f`'s constant gives its IR declaration (none
-    /// when `f` has no constant, its type says nothing, or the environment cannot read types).
-    fn facts(&self, f: &Name) -> Option<Arc<crate::facts::DeclFacts>> {
-        let _ = f;
-        None
-    }
-
     /// spec 015 FR74, FR78: the id by which compiled code calls `f` back in the interpreter, whatever
     /// environment it runs in then: for a function that is Lean's library's here, or a precompiled
     /// module's, that one's ([`Scope`]).
@@ -2443,10 +2436,8 @@ struct Translator<'a, 'b> {
 }
 
 /// spec 047 FR3, FR7: the ranges of the natural numbers of the function `name` (parameters
-/// `params`, body `body`) of `env`, with the facts its declarations' kernel types give; and, for a
-/// self-recursive function whose loop keeps parameters small, the guards of its second copy and
-/// that copy's ranges, when the copy leaves out more tag tests.
-#[allow(clippy::type_complexity)]
+/// `params`, body `body`); and, for a self-recursive function whose loop keeps parameters small,
+/// the guards of its second copy and that copy's ranges, when the copy leaves out more tag tests.
 fn ranges_of(
     env: &dyn JitEnv,
     name: &Name,
@@ -2457,31 +2448,25 @@ fn ranges_of(
     Option<(crate::facts::LoopGuards, crate::facts::FnRanges)>,
 ) {
     use crate::facts::{self, Range};
-    let own = env
-        .facts(name)
-        .filter(|f| f.params.len() == params.len())
-        .map(|f| f.param_ranges())
-        .unwrap_or_default();
-    // Each callee's facts once (the analysis visits a call once per round).
-    let seen = std::cell::RefCell::new(FxMap::<Name, Option<Arc<facts::DeclFacts>>>::default());
-    let ret_of = |f: &Name, args: &[Range]| {
-        let d = seen
-            .borrow_mut()
-            .entry(f.clone())
-            .or_insert_with(|| env.facts(f))
-            .clone();
-        d.filter(|d| d.params.len() == args.len())
-            .map(|d| d.ret_range(args))
+    // (each callee once: the analysis visits a call once per round)
+    let known = std::cell::RefCell::new(FxMap::<Name, Option<Arc<str>>>::default());
+    let symbols = |f: &Name| {
+        let mut known = known.borrow_mut();
+        if let Some(x) = known.get(f) {
+            return x.clone();
+        }
+        let x: Option<Arc<str>> = env.signature(f).and_then(|d| d.c_symbol().map(Arc::from));
+        known.insert(f.clone(), x.clone());
+        x
     };
-    let slow = facts::analyze(params, &own, body, &ret_of);
-    let versions = facts::loop_guards(name, params, &own, body, &ret_of).and_then(|guards| {
-        let base = |i: usize| own.get(i).copied().unwrap_or(Range::ANY);
-        let pr: Vec<Range> = (0..params.len())
-            .map(|i| guards.params[i].map_or(base(i), |g| g.meet(base(i))))
+    let slow = facts::analyze(params, body, &symbols);
+    let versions = facts::loop_guards(name, params, body, &symbols).and_then(|guards| {
+        let pr: Vec<Range> = (guards.params.iter())
+            .map(|g| g.unwrap_or(Range::ANY))
             .collect();
-        let fast = facts::analyze_assuming(params, &pr, &guards.assumed(), body, &ret_of);
-        (facts::small_nat_ops(body, &fast) > facts::small_nat_ops(body, &slow))
-            .then_some((guards, fast))
+        let fast = facts::analyze_assuming(params, &pr, &guards.assumed(), body, &symbols);
+        let small = |r| facts::small_nat_ops(body, r, &symbols);
+        (small(&fast) > small(&slow)).then_some((guards, fast))
     });
     (slow, versions)
 }
@@ -2543,32 +2528,32 @@ enum NatOp {
     ByteGet,
 }
 
-/// The [`NatOp`] a call of `f` is, if any.
-fn nat_op(f: &Name) -> Option<NatOp> {
-    static OPS: slean_base::sync::OnceLock<[(FnId, NatOp); 5]> = slean_base::sync::OnceLock::new();
-    let ops = OPS.get_or_init(|| {
-        [
-            ("Nat.add", NatOp::Add),
-            ("Nat.decLe", NatOp::DecLe),
-            ("Nat.decLt", NatOp::DecLt),
-            ("Nat.decEq", NatOp::DecEq),
-            ("ByteArray.get!", NatOp::ByteGet),
-        ]
-        .map(|(n, o)| (intern(&Name::from_dotted(n)), o))
-    });
-    let id = intern(f);
-    ops.iter().find(|(i, _)| *i == id).map(|(_, o)| *o)
+/// The [`NatOp`] a call of `f` is, if any: by the C function its declaration says it is.
+fn nat_op(env: &dyn JitEnv, f: &Name) -> Option<NatOp> {
+    match env.signature(f)?.c_symbol()? {
+        "lean_nat_add" => Some(NatOp::Add),
+        "lean_nat_dec_le" => Some(NatOp::DecLe),
+        "lean_nat_dec_lt" => Some(NatOp::DecLt),
+        "lean_nat_dec_eq" => Some(NatOp::DecEq),
+        "lean_byte_array_get" => Some(NatOp::ByteGet),
+        _ => None,
+    }
 }
 
 /// The [`NatDef`] of a variable bound to `e`, if any.
-fn nat_def(e: &Expr) -> Option<NatDef> {
+fn nat_def(env: &dyn JitEnv, e: &Expr) -> Option<NatDef> {
     match e {
         Expr::Lit(LitVal::Num(n), _) => n.to_u64().filter(|&k| k < 1 << 62).map(NatDef::Lit),
-        Expr::Fap(f, ys) => match (nat_op(f)?, ys.as_slice()) {
-            (NatOp::Add, [Arg::Var(a), Arg::Var(b)]) => Some(NatDef::Add(*a, *b)),
-            (NatOp::DecLe | NatOp::DecLt, [Arg::Var(x), _]) => Some(NatDef::Below(*x)),
-            _ => None,
-        },
+        Expr::Fap(f, ys) => {
+            let [Arg::Var(x), y] = ys.as_slice() else {
+                return None;
+            };
+            match (nat_op(env, f)?, y) {
+                (NatOp::Add, Arg::Var(y)) => Some(NatDef::Add(*x, *y)),
+                (NatOp::DecLe | NatOp::DecLt, _) => Some(NatDef::Below(*x)),
+                _ => None,
+            }
+        }
         _ => None,
     }
 }
@@ -2598,7 +2583,7 @@ impl Translator<'_, '_> {
             match i {
                 Instr::Vdecl(x, t, e) => {
                     self.var(*x, t);
-                    if let Some(d) = nat_def(e) {
+                    if let Some(d) = nat_def(&*self.jit.env, e) {
                         self.defs.insert(*x, d);
                     }
                 }
@@ -3768,10 +3753,10 @@ impl Translator<'_, '_> {
         let Expr::Fap(f, ys) = e else {
             return None;
         };
-        let op = nat_op(f)?;
-        if self.jit.charges_interpreter_boxing() {
+        if self.jit.charges_interpreter_boxing() || self.facts.small.is_empty() {
             return None;
         }
+        let op = nat_op(&*self.jit.env, f)?;
         let small = |t: &Self, a: &Arg| match a {
             Arg::Var(v) => t.facts.small.get(v).copied(),
             Arg::Erased => None,

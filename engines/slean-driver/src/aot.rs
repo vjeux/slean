@@ -212,14 +212,13 @@ fn trace_reads(trace: &Value, ir: &str, module: &str, compiler: &str) -> Option<
     Some(Reads { questions, answers })
 }
 
-const QUESTIONS: [Question; 3] = [Question::Signature, Question::Body, Question::Facts];
+const QUESTIONS: [Question; 2] = [Question::Signature, Question::Body];
 
 /// A question's name in a trace.
 fn label(q: Question) -> &'static str {
     match q {
         Question::Signature => "signature",
         Question::Body => "body",
-        Question::Facts => "facts",
     }
 }
 

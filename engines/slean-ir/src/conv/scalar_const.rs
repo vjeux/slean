@@ -44,7 +44,7 @@ fn fold_body(b: &FnBody, decl: &dyn Fn(&Name) -> Option<Arc<Decl>>, changed: &mu
             Instr::Vdecl(x, t, Expr::Fap(k, args))
                 if args.is_empty()
                     && !t.is_scalar()
-                    && let Some(n) = decl(k).as_deref().and_then(scalar_of) =>
+                    && let Some(n) = decl(k).and_then(|k| scalar_of(&k, decl)) =>
             {
                 *changed = true;
                 Instr::Vdecl(
@@ -78,7 +78,7 @@ fn fold_body(b: &FnBody, decl: &dyn Fn(&Name) -> Option<Arc<Decl>>, changed: &mu
 /// The value of constant `d` when it is a small scalar built from literals: its body binds only
 /// small `Nat` literals and `Int.ofNat` of them (up to `INT_MAX`), counts them, and returns one of
 /// them, boxed; the literal `n` whose box it is.
-pub fn scalar_of(d: &Decl) -> Option<u64> {
+fn scalar_of(d: &Decl, decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> Option<u64> {
     let Decl::Fdecl {
         params, ty, body, ..
     } = d
@@ -98,10 +98,10 @@ pub fn scalar_of(d: &Decl) -> Option<u64> {
                 vals.push((*x, *n));
             }
             Instr::Vdecl(x, _, Expr::Fap(f, args))
-                if f.to_string() == "Int.ofNat"
-                    && let [Arg::Var(y)] = args.as_slice()
+                if let [Arg::Var(y)] = args.as_slice()
                     && let Some(n) = val(&vals, y)
-                    && n <= MAX_SMALL_INT =>
+                    && n <= MAX_SMALL_INT
+                    && decl(f).is_some_and(|f| f.c_symbol() == Some("lean_nat_to_int")) =>
             {
                 vals.push((*x, n));
             }

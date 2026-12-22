@@ -1608,36 +1608,6 @@ impl<O: Objects> Env for LeanEnv<O> {
 }
 
 impl<O: Objects> LeanEnv<O> {
-    /// The `ConstantInfo` of `f` in the kernel environment, as the compiler reads it: never
-    /// waiting ([`constant_without_wait`]).
-    fn kernel_constant(&self, f: &Name) -> Option<lean_types::lean::declaration::ConstantInfo> {
-        let n = name_obj(intern(f));
-        constant_without_wait(
-            self.imported_module(f).is_some(),
-            lean_types::externs::init::system::io::get_task_state(&self.env().checked()),
-            || slean_lean::env::environment::find_imported(self.env(), &n),
-            || self.checked_constant(&n).cloned(),
-        )
-    }
-
-    /// spec 047 FR1: whether the constant of the name `f` is of the module that the declaration `f`
-    /// is found in: a declaration without a constant (`match_1.splitter`, which the kernel gets where
-    /// it is first needed) can have the name of one that another module declares.
-    fn constant_is_the_declarations(&self, f: &Name) -> bool {
-        use lean_types::lean::environment::{EnvironmentHeaderApi as _, ModuleDataApi as _};
-        let Some((_, m)) = self.imported_module(f) else {
-            return true;
-        };
-        // (where two modules have one name, one of them took it from the other)
-        if !self.imports().taken {
-            return true;
-        }
-        let n = name_obj(intern(f));
-        let header = slean_lean::env::environment::header(self.env());
-        let data = header.module_data().get(m.idx as usize);
-        data.is_some_and(|d| d.const_names().iter().any(|c| c == &n))
-    }
-
     /// `env.checked.get.find? n`, which records no read: what a program computes does not depend on
     /// what its compiler reads of a constant's type.
     fn checked_constant(&self, n: &LName) -> Option<&lean_types::lean::declaration::ConstantInfo> {
@@ -1647,27 +1617,6 @@ impl<O: Objects> LeanEnv<O> {
             .get()
             .constants_unrecorded()
             .find_prime(n)
-    }
-}
-
-/// spec 047 FR12: a constant the compiler reads without waiting for any task: an imported one from
-/// the imported environment (`imports`: `env.base`'s constants), one of the module being elaborated
-/// from its kernel-checked environment (`checked`, `Environment.toKernelEnv`, a `Task.get`) only
-/// once that task is done (`checked_state` 2), as [`slean_ir::jit::JitEnv::body`] takes its code
-/// (spec 015 FR10). The running code may be what produces that environment (a tactic's code,
-/// compiled while it elaborates): waiting for it there deadlocks.
-fn constant_without_wait<C>(
-    imported: bool,
-    checked_state: u8,
-    imports: impl FnOnce() -> Option<C>,
-    checked: impl FnOnce() -> Option<C>,
-) -> Option<C> {
-    if imported {
-        imports()
-    } else if checked_state == 2 {
-        checked()
-    } else {
-        None
     }
 }
 
@@ -1724,22 +1673,6 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
                     || f.last_str() == Some("_boxed") && self.imported_module(&f.prefix()).is_some()
             }),
         }
-    }
-
-    fn facts(&self, f: &Name) -> Option<Arc<slean_ir::facts::DeclFacts>> {
-        // spec 047 FR1: from the type of `f`'s constant ([`LeanEnv::kernel_constant`]).
-        use slean_ir::types::Callable as _;
-        let arity = slean_ir::jit::JitEnv::signature(self, f)?.params().len();
-        if !self.constant_is_the_declarations(f) {
-            return None;
-        }
-        let ci = self.kernel_constant(f)?;
-        let ty = slean_ir::facts::constant_type(LiveObj(raw(&ci))).ok()?;
-        let mut dec = Decoder::new();
-        slean_ir::facts::decl_facts(&mut slean_ir::facts::Objs::new(&mut dec), f, ty, arity)
-            .ok()
-            .flatten()
-            .map(Arc::new)
     }
 }
 
@@ -2068,25 +2001,6 @@ mod linked_names_tests {
             seen(true, "", 4, true),
             [(0, all), (1, all), (2, all), (3, all)]
         );
-    }
-}
-
-#[cfg(test)]
-mod facts_tests {
-    use super::constant_without_wait;
-
-    /// spec 047 FR12: the compiler reads an imported constant from the imports, and one of the
-    /// module being elaborated from its kernel-checked environment only once that task is done:
-    /// before, it waits for nothing (the read that would wait is never made) and finds nothing.
-    #[test]
-    fn facts_never_wait_for_the_checked_environment() {
-        let waits = || -> Option<u32> { panic!("waited for the kernel-checked environment") };
-        assert_eq!(constant_without_wait(true, 0, || Some(1), waits), Some(1));
-        assert_eq!(constant_without_wait(true, 1, || Some(1), waits), Some(1));
-        assert_eq!(constant_without_wait(false, 0, || Some(1), waits), None);
-        assert_eq!(constant_without_wait(false, 1, || Some(1), waits), None);
-        let unused = || -> Option<u32> { panic!("read the imports for a constant of the module") };
-        assert_eq!(constant_without_wait(false, 2, unused, || Some(2)), Some(2));
     }
 }
 

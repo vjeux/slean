@@ -896,9 +896,7 @@ fn compile_module_opts(
     executable: bool,
 ) -> Result<Stats, String> {
     let own = info.decls.iter().cloned().collect();
-    // spec 047 FR6: an executable's object is built again when any part of a module it imports
-    // changes, its types included; the packages' library is not.
-    let rec = Arc::new(Recording::new(env, own, executable));
+    let rec = Arc::new(Recording::new(env, own));
     let mut stats = compile_module_with(rec.clone(), info, out, summary, executable)?;
     stats.reads = rec.reads();
     Ok(stats)
@@ -1224,7 +1222,10 @@ fn compile_module_with(
             None => std::borrow::Cow::Borrowed(d_inlined),
         };
         let decl = Arc::new(if executable {
-            crate::opt::rc_opt::optimize_rc(&d_stacked)
+            crate::opt::rc_opt::optimize_rc(&d_stacked, &|f| {
+                let d = signature_in(&[&all_funcs_map, &overlay_decls], f, &*env)?;
+                d.c_symbol().map(Into::into)
+            })
         } else {
             d_stacked.into_owned()
         });

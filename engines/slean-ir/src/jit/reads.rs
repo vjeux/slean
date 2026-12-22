@@ -22,8 +22,6 @@ pub enum Question {
     Signature,
     /// All of it.
     Body,
-    /// What its type and its code say of its values and effects (spec 047).
-    Facts,
 }
 
 /// 128 bits of a BLAKE3 hash of what an environment answers: "no such declaration" is an answer.
@@ -45,7 +43,6 @@ pub fn answer(env: &dyn JitEnv, f: &Name, q: Question) -> Answer {
             env.regular_init_fn_name(f),
         )),
         Question::Body => hash_of(&env.body(f)),
-        Question::Facts => hash_of(&env.facts(f)),
     }
 }
 
@@ -113,20 +110,15 @@ impl Reads {
 pub(super) struct Recording {
     env: Arc<dyn JitEnv>,
     own: FxSet<Name>,
-    /// Whether the unit may be compiled with what the declarations' types say (spec 047): an
-    /// executable's object. One of the packages' library is not (a type can change while the IR stays
-    /// the same, which its index says since it holds the `.olean`'s hash too: not tried since).
-    facts: bool,
     asked: Mutex<BTreeSet<(Name, Question)>>,
 }
 
 impl Recording {
     /// `env` for the compilation of the declarations `own`.
-    pub(super) fn new(env: Arc<dyn JitEnv>, own: FxSet<Name>, facts: bool) -> Self {
+    pub(super) fn new(env: Arc<dyn JitEnv>, own: FxSet<Name>) -> Self {
         Recording {
             env,
             own,
-            facts,
             asked: Mutex::default(),
         }
     }
@@ -155,14 +147,6 @@ impl JitEnv for Recording {
     fn body(&self, f: &Name) -> Option<Arc<Decl>> {
         self.note(f, Question::Body);
         self.env.body(f)
-    }
-
-    fn facts(&self, f: &Name) -> Option<Arc<crate::facts::DeclFacts>> {
-        if !self.facts {
-            return None;
-        }
-        self.note(f, Question::Facts);
-        self.env.facts(f)
     }
 
     fn id(&self, f: &Name) -> FnId {
