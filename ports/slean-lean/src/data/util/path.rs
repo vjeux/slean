@@ -269,7 +269,13 @@ struct RootCacheEntry {
     found: String,
 }
 
+/// The first entry of `sp` with a directory or file for `m`'s root package, as the running import
+/// sees them, else as they are now.
 fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
+    crate::env::fs_view::current(|| find_root_seen(sp, ext, m))
+}
+
+fn find_root_seen(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
     use slean_base::sync::{Arc, RwLock};
     use std::hash::{Hash as _, Hasher as _};
     static ROOT_CACHE: RwLock<Option<rustc_hash::FxHashMap<u64, Arc<RootCacheEntry>>>> =
@@ -781,7 +787,8 @@ pub fn find_all_with_ext(
         // spec 017 FR54: the modules of the directory's package packs (`lib/lean/core.slean`).
         if native {
             let dir = p.to_string().as_str().to_owned();
-            for rel in crate::env::pack_read::package_modules(std::path::Path::new(&dir)) {
+            let modules = || crate::env::pack_read::package_modules(std::path::Path::new(&dir));
+            for rel in crate::env::fs_view::current(modules) {
                 held.push(format!("{dir}/{rel}.olean"));
             }
         }
