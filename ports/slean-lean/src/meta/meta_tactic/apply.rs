@@ -463,11 +463,6 @@ fn split_go(m: &mut MetaM<'_>, tag: &Name, ty: Expr, goals: &mut Vec<MVarId>) ->
     Ok(g)
 }
 
-/// `mvarId.splitAnd`.
-pub fn split_and(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<List<MVarId>> {
-    split_and_core(m, mvar_id)
-}
-
 /// `mvarId.exfalso`: the goal `False`.
 pub fn exfalso(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
     m.with_mvar_context(mvar_id, |m| {

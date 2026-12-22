@@ -1819,12 +1819,6 @@ pub mod exports {
         Ok(())
     }
 
-    pub fn get_curr_macro_scope(t: &mut TacticM<'_>) -> TacticResult<Nat> {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-        crate::tactic::init_ports();
-        Ok(super::core(t).ctx().to_cold().curr_macro_scope().clone())
-    }
-
     #[lean_obj::lean_export("Lean.Elab.goalsToMessageData")]
     pub fn goals_to_message_data(goals: List<MVarId>) -> MessageData {
         crate::tactic::init_ports();
@@ -1840,16 +1834,6 @@ pub mod exports {
         crate::tactic::init_ports();
         let tac = Closure::from_obj(tac);
         super::close_using_or_admit(t, |t| run(t, &tac).map(drop))
-    }
-
-    pub fn try_catch(t: &mut TacticM<'_>, x: Obj, h: Obj) -> TacticResult<Obj> {
-        crate::tactic::init_ports();
-        let (x, h) = (Closure::from_obj(x), Closure::from_obj(h));
-        lean_obj::except::try_catch(
-            t,
-            |t| run(t, &x),
-            |t, ex| h.call(t, vec![ex.into_obj()]).map_err(Exception::from_obj),
-        )
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.tryCatchRestore", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
@@ -1940,22 +1924,6 @@ pub mod exports {
         super::focus(t, |t| run(t, &x))
     }
 
-    pub fn focus_and_done(t: &mut TacticM<'_>, x: Obj) -> TacticResult<Obj> {
-        crate::tactic::init_ports();
-        let x = Closure::from_obj(x);
-        super::focus_and_done(t, |t| run(t, &x))
-    }
-
-    pub fn push_goals(t: &mut TacticM<'_>, mvar_ids: List<MVarId>) -> TacticResult<()> {
-        super::push_goals(t, &mvar_ids);
-        Ok(())
-    }
-
-    pub fn append_goals(t: &mut TacticM<'_>, mvar_ids: List<MVarId>) -> TacticResult<()> {
-        super::append_goals(t, mvar_ids);
-        Ok(())
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.replaceMainGoal", boxed, red_arg(x0, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn replace_main_goal(t: &mut TacticM<'_>, mvar_ids: List<MVarId>) -> TacticResult<()> {
         crate::tactic::init_ports();
@@ -1966,11 +1934,6 @@ pub mod exports {
     pub fn get_main_goal(t: &mut TacticM<'_>) -> TacticResult<MVarId> {
         crate::tactic::init_ports();
         super::get_main_goal(t)
-    }
-
-    pub fn pop_main_goal(t: &mut TacticM<'_>) -> TacticResult<MVarId> {
-        crate::tactic::init_ports();
-        super::pop_main_goal(t)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.getMainTag", boxed, red_arg(x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
@@ -2021,16 +1984,6 @@ pub mod exports {
     pub fn try_tactic(t: &mut TacticM<'_>, x: Obj) -> TacticResult<bool> {
         let x = Closure::from_obj(x);
         super::try_tactic(t, |t| run(t, &x))
-    }
-
-    pub fn tag_untagged_goals(
-        t: &mut TacticM<'_>,
-        parent_tag: Name,
-        new_suffix: Name,
-        new_goals: &List<MVarId>,
-    ) -> TacticResult<()> {
-        super::tag_untagged_goals(t, &parent_tag, &new_suffix, new_goals);
-        Ok(())
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.getNameOfIdent'", boxed)]
