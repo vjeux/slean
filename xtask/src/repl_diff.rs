@@ -62,9 +62,9 @@ pub fn generated_inputs() -> Vec<(String, String)> {
             "no-trailing-newline".into(),
             r##"{"cmd": "def x := 1"}"##.into(),
         ),
-        // spec 034 FR6: requests that the candidate checks in parallel (commands on an environment
-        // recorded before, tactics on a recorded proof state) between ones that depend on the
-        // request just before them or act on the world (`#eval`), all written at once.
+        // spec 034 FR16: commands on an environment recorded before and tactics on a recorded proof
+        // state, between ones that depend on the request just before them or act on the world
+        // (`#eval`), all written at once.
         (
             "pipelined-mixed".into(),
             q(&[

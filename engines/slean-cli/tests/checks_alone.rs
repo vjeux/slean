@@ -549,3 +549,37 @@ fn no_table_a_command_changes_makes_a_wrong_proof_pass() {
     );
     drop(r.end());
 }
+
+/// spec 034 FR16: requests sent together run one after another, in the order they were sent, whatever
+/// their text says about what they do: here each is a command its user defined, which appends a line
+/// to a file. (Until Dec 22, 2026 a request whose text held none of a list of words ran beside the
+/// ones before it.)
+#[test]
+fn requests_run_in_the_order_they_were_sent() {
+    let Some(toolchain) = toolchain() else {
+        return;
+    };
+    let dir = Dir::new("order");
+    let mut r = Repl::start(&toolchain, None, &dir.0);
+    r.ask(json!({"cmd": "import Lean\nopen Lean Elab Command in\nelab \"mark \" s:str : command => do\n  \
+        let h ← IO.FS.Handle.mk \"order.txt\" .append\n  h.putStrLn s.getString\n\
+        def slow : Nat → Nat | 0 => 1 | n+1 => slow n + slow n"}));
+    let lines: Vec<String> = (0..24).map(|i| i.to_string()).collect();
+    let requests: Vec<Value> = lines
+        .iter()
+        .enumerate()
+        .map(|(i, l)| {
+            // some take longer than the ones after them
+            let n = if i % 3 == 1 { 14 - i / 6 } else { 1 };
+            let first = format!("example : slow {n} = 2 ^ {n} := by decide");
+            json!({"env": 0, "cmd": format!("{first}\nmark \"{l}\"")})
+        })
+        .collect();
+    r.send(&requests);
+    for i in 0..lines.len() {
+        assert_eq!(r.answer()["env"], i + 1);
+    }
+    let marked = std::fs::read_to_string(dir.0.join("order.txt")).unwrap();
+    assert_eq!(marked.lines().collect::<Vec<_>>(), lines);
+    assert_eq!(r.end().0, Some(0));
+}
