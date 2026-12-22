@@ -13,6 +13,7 @@
 use crate::lean::{b_lean_obj_arg, lean_is_persistent, lean_object};
 use crate::object::ref_maybe_mt;
 use slean_base::sync::OnceLock;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 /// Who is told of the accesses: each gets the cell's address.
 pub struct Hooks {
@@ -84,4 +85,85 @@ pub(crate) fn shared(r: *mut lean_object) {
     if let Some(hooks) = HOOKS.get() {
         (hooks.shared)(r as usize);
     }
+}
+
+/// Slean's own code that keeps some of what a cell should hold elsewhere, or in a form of its own: each has
+/// a mark in the headers of such cells (beside [`crate::session::GLOBAL_CELL`]), and code that puts
+/// the real thing in one.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
+pub enum Keeper {
+    /// Entries that wait for the builtin table they belong to (slean-lean's `keyed_decls_attribute`).
+    BuiltinEntries = 0x02,
+    /// The values realized for an environment, kept in parts (slean-lean's `environment`).
+    RealizedValues = 0x04,
+}
+
+const KEEPERS: [Keeper; 2] = [Keeper::BuiltinEntries, Keeper::RealizedValues];
+const MARKS: u8 = Keeper::BuiltinEntries as u8 | Keeper::RealizedValues as u8;
+
+/// Has a cell's keeper put in it what Lean code should find.
+static SETTLE: OnceLock<fn(Keeper, b_lean_obj_arg)> = OnceLock::new();
+
+/// spec 017 FR72: `settle`, the same function at each call, is called with `by` and the cell `r` before
+/// compiled Lean code reads or writes the cell, until [`settled`].
+///
+/// # Safety
+/// `r` is a live reference cell.
+pub unsafe fn unsettled(r: b_lean_obj_arg, by: Keeper, settle: fn(Keeper, b_lean_obj_arg)) {
+    let _ = SETTLE.set(settle);
+    // SAFETY: the caller's contract.
+    unsafe { marks(r) }.fetch_or(by as u8, Ordering::SeqCst);
+}
+
+/// The cell `r` holds what Lean code should find in it, as far as `by` is concerned.
+///
+/// # Safety
+/// `r` is a live reference cell.
+pub unsafe fn settled(r: b_lean_obj_arg, by: Keeper) {
+    // SAFETY: the caller's contract.
+    unsafe { marks(r) }.fetch_and(!(by as u8), Ordering::SeqCst);
+}
+
+/// Whether the cell `r` is `by`'s still.
+///
+/// # Safety
+/// `r` is a live reference cell.
+pub unsafe fn is_unsettled(r: b_lean_obj_arg, by: Keeper) -> bool {
+    // SAFETY: the caller's contract.
+    unsafe { marks(r) }.load(Ordering::SeqCst) & by as u8 != 0
+}
+
+/// Compiled code is about to read or write the cell `r`.
+///
+/// # Safety
+/// `r` is a live reference cell.
+#[inline(always)]
+pub(crate) unsafe fn settle(r: b_lean_obj_arg) {
+    // SAFETY: the caller's contract.
+    let marks = unsafe { marks(r) }.load(Ordering::SeqCst);
+    if marks & MARKS != 0 {
+        settle_marked(r, marks);
+    }
+}
+
+#[cold]
+fn settle_marked(r: b_lean_obj_arg, marks: u8) {
+    let Some(settle) = SETTLE.get() else { return };
+    for by in KEEPERS {
+        if marks & by as u8 != 0 {
+            settle(by, r);
+        }
+    }
+}
+
+/// The byte of the marks in the header of the cell `r`.
+///
+/// # Safety
+/// `r` is a live reference cell.
+#[inline(always)]
+unsafe fn marks<'a>(r: b_lean_obj_arg) -> &'a AtomicU8 {
+    // SAFETY: a live cell (the caller's contract): its header's `m_other`, which a cell uses for its
+    // marks alone. Threads change it while others read it only through this.
+    unsafe { AtomicU8::from_ptr(&raw mut (*r).m_other) }
 }

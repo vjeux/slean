@@ -1843,15 +1843,8 @@ impl Reader {
                     LeanThunk => {
                         let t = &*lean_to_thunk(o);
                         let v = t.m_value.load(std::sync::atomic::Ordering::Relaxed);
-                        if v.is_null() {
-                            // an unevaluated thunk (a snapshot's): its closure
-                            let c = t.m_closure.load(std::sync::atomic::Ordering::Relaxed);
-                            t.m_closure
-                                .store(self.fix(c)?, std::sync::atomic::Ordering::Relaxed);
-                        } else {
-                            t.m_value
-                                .store(self.fix(v)?, std::sync::atomic::Ordering::Relaxed);
-                        }
+                        t.m_value
+                            .store(self.fix(v)?, std::sync::atomic::Ordering::Relaxed);
                         24
                     }
                     LeanRef => {
