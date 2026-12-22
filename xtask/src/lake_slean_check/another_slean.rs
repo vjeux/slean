@@ -18,8 +18,10 @@ const REFUSED: &str = "incompatible header";
 enum By {
     Us,
     Another,
-    /// Stock Lean, or a slean from before there was a number, which nothing tells apart.
-    Unsaid,
+    /// A slean from before there was a number: the command that Lake logs in the trace sets a variable of its
+    /// own.
+    Older,
+    Stock,
 }
 
 /// A workspace, and what runs in it.
@@ -145,8 +147,14 @@ fn trace_says(file: &Path, by: By) -> Result<(), String> {
     let text = match by {
         By::Us => return Ok(()),
         By::Another => format!("{}{rest}", ours.replace(&slean_base::made::hex(), "0123")),
-        By::Unsaid => format!("{{{rest}"),
+        By::Older => {
+            format!("{{{rest}").replacen(" LEAN_PATH=", " SLEAN_INTERNAL_X=1 LEAN_PATH=", 1)
+        }
+        By::Stock => format!("{{{rest}"),
     };
+    if by == By::Older && !text.contains("SLEAN_INTERNAL_X") {
+        return Err(format!("{}: no command: {text}", file.display()));
+    }
     std::fs::write(file, text).map_err(failed(file))
 }
 
@@ -206,14 +214,22 @@ fn modules(
     must("this slean's, read", side.read()?, "2");
     // (an `.olean` file has no place for the number: only Lake knows)
     let read = if pack { REFUSED } else { "2" };
-    for args in [&[][..], &["--old"], &["W.A"]] {
+    let mut cases = vec![
+        (By::Another, &[][..]),
+        (By::Another, &["--old"]),
+        (By::Another, &["W.A"]),
+    ];
+    if !pack {
+        cases.extend([(By::Older, &[][..]), (By::Older, &["--old"])]);
+    }
+    for (by, args) in cases {
         // The right one's records again.
         side.source(4)?;
         side.built(&[])?;
         side.source(3)?;
         side.built(&[])?;
-        put_module(&side, &kept, By::Another)?;
-        let case = format!("another slean's, `lake build {}`", args.join(" "));
+        put_module(&side, &kept, by)?;
+        let case = format!("{by:?} slean's, `lake build {}`", args.join(" "));
         must(&format!("{case}: before"), side.read()?, read);
         let o = side.run(&[&["build", "--no-build"], args].concat())?;
         must(&format!("{case}: --no-build"), o.code.to_string(), "3");
@@ -228,9 +244,8 @@ fn modules(
         must("two modules", built(&[])?, "W.A W.B");
         must("two modules, read", side.read()?, "3");
     } else {
-        // Stock Lean's, or 1.9.0's: it stays.
-        put_module(&side, &kept, By::Unsaid)?;
-        must("one that nobody signed", built(&[])?, "");
+        put_module(&side, &kept, By::Stock)?;
+        must("stock Lean's", built(&[])?, "");
     }
     Ok(wrong)
 }
@@ -267,7 +282,8 @@ fn configurations(
     copy(&olean, &kept)?;
     write(&side.ws.join("lakefile.lean"), &lakefile(3))?;
     let mut wrong = Vec::new();
-    for (by, want) in [(By::Us, "2"), (By::Another, "3"), (By::Unsaid, "3")] {
+    // (stock Lean's, too: an older slean's elaboration says nothing of whose it is)
+    for (by, want) in [(By::Us, "2"), (By::Another, "3"), (By::Stock, "3")] {
         // (elaborated again, whatever was put there before)
         std::fs::remove_file(&trace).map_err(failed(&trace))?;
         if value()? != "3" {
@@ -389,6 +405,69 @@ fn code_apart(scratch: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<
     Ok(wrong)
 }
 
+/// The other slean's module in Lake's artifact cache, under the name of Lake's own entry: a slean from before
+/// there was a number kept a file of its own beside each such entry. Stock Lake's are taken.
+fn cache_entries(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let ws = scratch.join("artifact-cache");
+    write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    write(
+        &ws.join("lakefile.toml"),
+        "name = \"w\"\nenableArtifactCache = true\nrestoreAllArtifacts = true\n[[lean_lib]]\nname = \"W\"\n",
+    )?;
+    write(&ws.join("Probe.lean"), "import W.A\n#eval u\n")?;
+    let side = Side {
+        ws,
+        lake,
+        sysroot: Some(sysroot),
+        pack: false,
+    };
+    let outputs = side.ws.join("cache/lake/outputs/w");
+    let mut known = Vec::new();
+    // The entry of the module that says `value`, under this slean's name for it.
+    let mut entry = |value: u32| -> Result<PathBuf, String> {
+        side.source(value)?;
+        side.built(&["W.A"])?;
+        let all = std::fs::read_dir(&outputs).map_err(failed(&outputs))?;
+        let all = all.flatten().map(|e| e.path());
+        let new: Vec<PathBuf> = all.filter(|p| !known.contains(p)).collect();
+        known.extend(new.iter().cloned());
+        match &new[..] {
+            [one] => Ok(one.clone()),
+            _ => Err(format!("{}: new entries {new:?}", outputs.display())),
+        }
+    };
+    let (theirs, right) = (entry(2)?, entry(3)?);
+    let name = right.file_name().unwrap_or_default().to_string_lossy();
+    let (hash, _) = name
+        .split_once(".slean-")
+        .ok_or_else(|| format!("{name}: not an entry of slean's"))?;
+    let lakes = outputs.join(format!("{hash}.json"));
+    let mut wrong = Vec::new();
+    for (theirs_too, built, read) in [(false, "", "2"), (true, "W.A", "3")] {
+        copy(&theirs, &lakes)?;
+        let _ = std::fs::remove_file(&right);
+        if theirs_too {
+            write(
+                &outputs.join(format!("{hash}.json.slean-reads")),
+                "{\"reads\":[]}\n",
+            )?;
+        }
+        let build = side.ws.join(".lake/build");
+        std::fs::remove_dir_all(&build).map_err(failed(&build))?;
+        let got = (side.built(&["W.A"])?.join(" "), side.read()?);
+        if got != (built.to_string(), read.to_string()) {
+            wrong.push(format!(
+                "an entry under Lake's name (an older slean's: {theirs_too}): built and read {got:?}"
+            ));
+        }
+    }
+    Ok(wrong)
+}
+
 /// See the module's words: what's wrong.
 pub(super) fn wrong(
     scratch: &Path,
@@ -399,6 +478,7 @@ pub(super) fn wrong(
     let mut wrong = modules(scratch, lake, sysroot, true)?;
     wrong.extend(modules(scratch, lake, sysroot, false)?);
     wrong.extend(code_apart(scratch, lake, sysroot)?);
+    wrong.extend(cache_entries(scratch, lake, sysroot)?);
     wrong.extend(configurations(scratch, lake, sysroot)?);
     wrong.extend(stock_s(scratch, lake, sysroot)?);
     Ok(wrong)

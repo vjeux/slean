@@ -61,6 +61,9 @@ pub(crate) fn own_outputs_file(cache: Obj, scope: LString, input_hash: u64) -> F
 /// The entry this build reads for `input_hash`: of stock Lake's ([`outputs_file`]) and its own
 /// ([`own_outputs_file`]) the one written last, which is what the one file would hold that Lake keeps for
 /// both, and whether that is its own. Its own where there is neither.
+///
+/// spec 017 FR73: sleans from before there was a number wrote entries under Lake's names, with a file of
+/// their own beside each. Those are passed over.
 pub(crate) fn last_entry(cache: &Obj, scope: &LString, input_hash: u64) -> (FilePath, bool) {
     let written = |f: &FilePath| {
         let md = crate::plan::obs::metadata(f.to_string().as_str()).ok()?;
@@ -68,7 +71,9 @@ pub(crate) fn last_entry(cache: &Obj, scope: &LString, input_hash: u64) -> (File
     };
     let lakes = outputs_file(cache.clone(), scope.clone(), input_hash);
     let own = own_outputs_file(cache.clone(), scope.clone(), input_hash);
-    if written(&lakes).is_some_and(|l| written(&own).is_none_or(|o| l > o)) {
+    let slean_s =
+        || written(&path(format!("{}.slean-reads", lakes.to_string().as_str()))).is_some();
+    if written(&lakes).is_some_and(|l| written(&own).is_none_or(|o| l > o)) && !slean_s() {
         (lakes, false)
     } else {
         (own, true)
