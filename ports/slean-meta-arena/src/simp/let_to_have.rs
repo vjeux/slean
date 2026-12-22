@@ -115,19 +115,16 @@ fn check_cache<C: SimpHost>(
 
 /// `visitDepExpr e`: the `let` variables `e` can unfold (through its free variables' types)
 /// noted as unfolded.
-fn visit_dep_expr<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) {
+fn visit_dep_expr<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<()> {
     let mut visited = FxHashSet::default();
     let mut work = vec![e];
     while let Some(x) = work.pop() {
         let x = crate::inst(chk, x);
         for fv in fvars_in_order(chk, x) {
             if visited.insert(fv) {
-                let Some(d) = chk.local_decl(fv) else {
-                    continue;
-                };
+                let d = crate::infer::fvar_decl(chk, fv)?;
                 // `isLetVar`: a `let`, not a `have`.
                 if d.value.is_some()
-                    && !C::is_nondep_let(chk, fv)
                     && let (ExprView::FVar(f), Some(t)) =
                         (chk.st.expr_view(fv), &mut chk.zeta_track)
                 {
@@ -137,6 +134,7 @@ fn visit_dep_expr<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) {
             }
         }
     }
+    Ok(())
 }
 
 /// `(collectFVars {} e).fvarIds`, in the order `CollectFVars` meets them.
@@ -168,9 +166,10 @@ fn fvars_in_order<C: SimpHost>(chk: &Checker<'_, C>, e: ExprId) -> Vec<ExprId> {
 /// visited as dependencies (all the `let`s under, for an invalid delayed assignment).
 fn check_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, m: &M, mv: ExprId, args: &[ExprId]) -> R<()> {
     crate::ensure_mvar(chk, mv);
-    let Some(fvars) = chk.ctx.mctx().delayed(mv).map(|d| d.fvars.clone()) else {
+    let Some(d) = chk.ctx.mctx().delayed(mv).cloned() else {
         return Ok(());
     };
+    let fvars = d.fvars;
     if fvars.len() > args.len() {
         for &x in &m.let_fvars {
             if let (ExprView::FVar(f), Some(t)) = (chk.st.expr_view(x), &mut chk.zeta_track) {
@@ -179,9 +178,14 @@ fn check_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, m: &M, mv: ExprId, args: &[
         }
         return Ok(());
     }
+    crate::ensure_mvar(chk, d.pending);
+    let Some(lctx) = chk.ctx.mctx().decl(d.pending).map(|d| d.lctx.clone()) else {
+        let unknown = crate::InferFailure::UnknownMVar(d.pending);
+        return crate::infer::fail(chk, unknown, "letToHave: an unknown metavariable");
+    };
     for (&fv, &arg) in fvars.iter().zip(args) {
-        if chk.local_decl(fv).is_some_and(|d| d.value.is_some()) && !C::is_nondep_let(chk, fv) {
-            visit_dep_expr(chk, arg);
+        if C::local_decl_in(chk, &lctx, fv).is_some_and(|d| d.value.is_some()) {
+            visit_dep_expr(chk, arg)?;
         }
     }
     Ok(())
@@ -279,6 +283,20 @@ fn visit_forall<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId) -> 
     if can_skip(chk, e, 5) {
         return Ok(Res::of(e));
     }
+    under_binders(chk, |chk| visit_foralls(chk, m, e))
+}
+
+/// Runs `k`, which opens binders, without local instances (`withLCtx lctx {}`).
+fn under_binders<C: SimpHost, T>(
+    chk: &mut Checker<'_, C>,
+    k: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
+) -> R<T> {
+    let bare = chk.ctx.mctx().current_lctx().without_insts();
+    C::with_lctx(chk, &bare, |chk| crate::synth::scoped(chk, k))
+}
+
+/// [`visit_forall`]'s `go`.
+fn visit_foralls<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId) -> R<Res> {
     let mut fvars: Vec<ExprId> = Vec::new();
     let mut doms: Vec<Res> = Vec::new();
     let mut t = e;
@@ -293,6 +311,7 @@ fn visit_forall<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId) -> 
                 let d = chk.instantiate_rev(d, &fvars);
                 let dr = visit_type(chk, m, d)?;
                 let x = super::fresh_local(chk, n, dr.expr, bi, None);
+                crate::synth::enter_binders(chk, &[x]);
                 fvars.push(x);
                 doms.push(dr);
                 t = b;
@@ -337,7 +356,7 @@ fn visit_lambda_let<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId)
         return Ok(Res::of(e));
     }
     let saved = m.let_fvars.clone();
-    let r = (|| {
+    let r = under_binders(chk, |chk| {
         let mut fvars: Vec<ExprId> = Vec::new();
         // Each variable's declaration (its name, type, value, binder, nondependence).
         let mut decls = Vec::new();
@@ -348,6 +367,7 @@ fn visit_lambda_let<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId)
                     let d = chk.instantiate_rev(d, &fvars);
                     let dr = visit_type(chk, m, d)?;
                     let x = super::fresh_local(chk, n, dr.expr, bi, None);
+                    crate::synth::enter_binders(chk, &[x]);
                     fvars.push(x);
                     decls.push((n, dr.expr, None, bi, false));
                     t = b;
@@ -367,6 +387,7 @@ fn visit_lambda_let<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId)
                     let value = (!nondep).then_some(vr.expr);
                     let x =
                         super::fresh_local(chk, n, tr.expr, slean_term::BinderInfo::Default, value);
+                    crate::synth::enter_binders(chk, &[x]);
                     fvars.push(x);
                     decls.push((
                         n,
@@ -387,7 +408,7 @@ fn visit_lambda_let<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId)
                 }
             }
         }
-    })();
+    });
     m.let_fvars = saved;
     r
 }

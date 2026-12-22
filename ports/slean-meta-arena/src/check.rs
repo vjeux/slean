@@ -156,9 +156,9 @@ impl CheckState {
                 chk.ctx.mctx_mut().open_locals.push(c);
             }
         }
-        let before_insts = C::local_instances(chk).len();
+        let before_insts = chk.ctx.mctx().open_insts.len();
         let r = (|| {
-            crate::synth::with_new_local_instances(chk, &xs, 0)?;
+            crate::synth::with_new_local_instances(chk, &xs)?;
             for &x in &xs {
                 let d = chk.local_decl(x).expect("a binder's variable").ty;
                 if !self.ensure_type(chk, d)? || !self.visit(chk, d)? {
@@ -170,7 +170,7 @@ impl CheckState {
             }
             self.visit(chk, t)
         })();
-        C::local_instances(chk).truncate(before_insts);
+        chk.ctx.mctx_mut().open_insts.truncate(before_insts);
         chk.ctx.mctx_mut().open_locals.truncate(open);
         r
     }
@@ -211,9 +211,9 @@ impl CheckState {
                 chk.ctx.mctx_mut().open_locals.push(c);
             }
         }
-        let before_insts = C::local_instances(chk).len();
+        let before_insts = chk.ctx.mctx().open_insts.len();
         let r = (|| {
-            crate::synth::with_new_local_instances(chk, &xs, 0)?;
+            crate::synth::with_new_local_instances(chk, &xs)?;
             for (&x, &val) in xs.iter().zip(&vals) {
                 let decl = chk.local_decl(x).expect("a binder's variable");
                 if !self.ensure_type(chk, decl.ty)? || !self.visit(chk, decl.ty)? {
@@ -231,7 +231,7 @@ impl CheckState {
             }
             self.visit(chk, t)
         })();
-        C::local_instances(chk).truncate(before_insts);
+        chk.ctx.mctx_mut().open_insts.truncate(before_insts);
         chk.ctx.mctx_mut().open_locals.truncate(open);
         r
     }

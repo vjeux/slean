@@ -3,6 +3,7 @@
 
 use crate::Checker;
 use crate::ctx::UnkeyedReads;
+use crate::synth::{enter_binders, scoped};
 use crate::{ArenaCtx, Transparency};
 use slean_kernel::R;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelView, Terms as _, TermsMut as _};
@@ -229,18 +230,20 @@ fn fun_info_params<C: ArenaCtx>(
     full: bool,
 ) -> R<FunInfo> {
     let mut ty = crate::infer::infer_type(chk, f)?;
-    let mut fvars: Vec<ExprId> = Vec::new();
-    let mut params: Vec<(ExprId, BinderInfo)> = Vec::new();
     if full {
         // Meta's `forallBoundedTelescope fnType n`, its names and local instances' `isClass?`.
-        let (xs, body) = crate::assign::forall_bounded_telescope_body(chk, ty, n)?;
-        for &x in &xs {
-            let d = chk.local_decl(x).expect("a telescope's variable");
-            params.push((d.ty, d.bi));
-        }
-        fvars = xs;
-        ty = body;
-    } else {
+        return crate::assign::forall_bounded_telescope(chk, ty, n, |chk, xs, body| {
+            let params = xs.iter().map(|&x| {
+                let d = chk.local_decl(x).expect("a telescope's variable");
+                (d.ty, d.bi)
+            });
+            let params: Vec<_> = params.collect();
+            fun_info_under(chk, xs, &params, body, true)
+        });
+    }
+    scoped(chk, |chk| {
+        let mut fvars: Vec<ExprId> = Vec::new();
+        let mut params: Vec<(ExprId, BinderInfo)> = Vec::new();
         // As Meta's `forallTelescopeReducing` does: each binder's type instantiated with the
         // variables of the binders after the last reduction (`instantiateRevRange`), the body
         // only where it is reduced, so that n binders cost n binder types, not n bodies.
@@ -260,23 +263,36 @@ fn fun_info_params<C: ArenaCtx>(
             };
             let dom = chk.instantiate_rev(dom, &fvars[k..]);
             let x = chk.mk_local_decl(name, dom, bi);
+            enter_binders(chk, &[x]);
             fvars.push(x);
             params.push((dom, bi));
             ty = body;
         }
-    }
+        fun_info_under(chk, &fvars, &params, ty, false)
+    })
+}
+
+/// [`fun_info_params`] under the telescope's variables `fvars`, their types and binders `params`,
+/// its body `ty`.
+fn fun_info_under<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    fvars: &[ExprId],
+    params: &[(ExprId, BinderInfo)],
+    ty: ExprId,
+    full: bool,
+) -> R<FunInfo> {
     let decidable = full.then(|| {
         chk.st
             .mk_name_str(slean_term::NameId::ANONYMOUS, "Decidable")
     });
     let mut infos: Vec<FullParamInfo> = Vec::with_capacity(params.len());
     let mut ho: Vec<ExprId> = Vec::new();
-    for &(dom, bi) in &params {
+    for &(dom, bi) in params {
         let dep_ho_out = !ho.is_empty() && mentions_any(chk, dom, &ho);
         let class = crate::synth::is_class(chk, dom)?;
         let is_instance = class.is_some() && bi != BinderInfo::Default;
         let back_deps = if full {
-            collect_deps(chk, &fvars, dom)
+            collect_deps(chk, fvars, dom)
         } else {
             Vec::new()
         };
@@ -326,7 +342,7 @@ fn fun_info_params<C: ArenaCtx>(
         }
     }
     let result_deps = if full {
-        collect_deps(chk, &fvars, ty)
+        collect_deps(chk, fvars, ty)
     } else {
         Vec::new()
     };

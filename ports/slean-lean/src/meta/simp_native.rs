@@ -1920,12 +1920,10 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
     mctx_new.meta_tiers = Some(before.tiers);
     // A metavariable the engine assigns by `synthPending` is resolved natively in its context.
     mctx_new.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
-        mctx: before.mctx.clone(),
         opts: synth_shadow::synth_options(&m.inner().options()),
         lean: Some(before.lean),
         lazy_lean: None,
         answers: Default::default(),
-        base_local_instances: Some(m.local_instances().clone()),
     }));
     // `SimpTheoremsArray.addTheorem` adds a hypothesis to the first set, a new one where there is
     // none.
@@ -2068,34 +2066,9 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
                     &chk.ctx.env,
                 ));
-                let scope = chk.ctx.dec.lctx_list(&mut chk.st, &lctx);
-                let mut mdecls = Vec::with_capacity(chk.ctx.dec.mvars.len());
-                let mut ids = Vec::new();
-                for i in std::mem::take(&mut chk.ctx.dec.mvars) {
-                    let (mlctx, mscope) = chk.ctx.dec.lctx_scope(&mut chk.st, &i.lctx);
-                    mdecls.push(slean_meta_arena::MVarDecl {
-                        term: i.term,
-                        ty: i.ty,
-                        lctx: mlctx,
-                        scope: mscope,
-                        kind: match i.kind {
-                            0 => slean_meta_arena::MVarKind::Natural,
-                            1 => slean_meta_arena::MVarKind::Synthetic,
-                            _ => slean_meta_arena::MVarKind::SyntheticOpaque,
-                        },
-                        depth: i.depth,
-                        num_scope_args: i.num_scope_args,
-                        instance_typed: i.instance_typed,
-                    });
-                    ids.push((i.term, i.id));
-                }
-                let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars)
-                    .into_iter()
-                    .map(|i| slean_meta_arena::LMVarDecl {
-                        level: i.level,
-                        depth: i.depth,
-                    })
-                    .collect();
+                let base_lctx = chk.ctx.question_lctx(&mut chk.st);
+                let (mdecls, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
+                let ldecls = chk.ctx.take_lmvar_decls();
                 let (depth, level_assign_depth) = {
                     use lean_types::lean::metavar_context::MetavarContextApi as _;
                     (
@@ -2121,7 +2094,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     chk.ctx.arena.add_delayed(m, da);
                 }
                 chk.ctx.mvar_ids = ids;
-                chk.ctx.arena.base_lctx = scope;
+                chk.ctx.arena.base_lctx = base_lctx;
                 {
                     use lean_types::init::meta_types::NameGeneratorApi as _;
                     let prefix = chk.ctx.name_id(&mut chk.st, before.ngen.name_prefix());

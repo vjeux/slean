@@ -1717,6 +1717,17 @@ fn resolve_dotted_ident_fn<C: ArenaCtx>(
         return decline("resolveDottedIdentFn: the expected type is not known");
     }
     es.push_info(id_idx, et, Some(et), InfoKind::DotIdCompletion);
+    crate::synth::scoped(chk, |chk| dotted_ident_in(chk, es, id, levels, et))
+}
+
+/// [`resolve_dotted_ident_fn`] for the expected type `et`, under its binders.
+fn dotted_ident_in<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    id: NameId,
+    levels: Option<&[ElabLevel]>,
+    et: ExprId,
+) -> R<ExprId> {
     let mut ty = et;
     loop {
         // `withForallBody`: `whnfCoreUnfoldingAnnotations`, then `forallTelescope`.
@@ -1736,6 +1747,7 @@ fn resolve_dotted_ident_fn<C: ArenaCtx>(
             if xs.is_empty() {
                 break;
             }
+            crate::synth::open_binders(chk, &xs)?;
             ty = chk.instantiate_rev(ty, &xs);
         }
         // `go`: where the namespace does not have it Lean throws, and unfolds the definition.
@@ -1920,7 +1932,6 @@ pub(crate) mod tests {
     pub(crate) struct TestCtx {
         mctx: MCtx,
         cfg: Config,
-        local_insts: Vec<(NameId, ExprId)>,
         /// Optional mock typeclass resolution answer for `synth_pending`.
         mock_inst: Option<ExprId>,
     }
@@ -1962,9 +1973,6 @@ pub(crate) mod tests {
         fn mctx_mut(&mut self) -> &mut MCtx {
             &mut self.mctx
         }
-        fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)> {
-            &mut chk.ctx.local_insts
-        }
         fn config(&self) -> Config {
             self.cfg
         }
@@ -2004,9 +2012,6 @@ pub(crate) mod tests {
             Ok(Vec::new())
         }
         fn is_pattern_annotation(_chk: &mut Checker<'_, Self>, _m: slean_term::MDataId) -> bool {
-            false
-        }
-        fn is_nondep_let(_chk: &mut Checker<'_, Self>, _x: ExprId) -> bool {
             false
         }
         fn let_decls_between(_chk: &mut Checker<'_, Self>, _a: ExprId, _b: ExprId) -> bool {
@@ -2143,7 +2148,6 @@ pub(crate) mod tests {
         mctx.ngen = NameGen { prefix, idx: 1 };
         let ctx = TestCtx {
             mctx,
-            local_insts: Vec::new(),
             cfg: Config {
                 transparency: crate::Transparency::Default,
                 beta: true,

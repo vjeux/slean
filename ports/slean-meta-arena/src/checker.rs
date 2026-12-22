@@ -71,12 +71,12 @@ pub struct Caches {
     /// `whnfCore` and `whnf`: each result with the names its computation took, what it read that is
     /// not in a key in the two highest bits ([`UnkeyedReads::since`]: with an option read it holds
     /// for this question), and its heartbeats and frames.
-    whnf_core: FxHashMap<u32, (ExprId, u32, Cost)>,
-    whnf: FxHashMap<u32, (ExprId, u32, Cost)>,
+    whnf_core: FxHashMap<InContext, (ExprId, u32, Cost)>,
+    whnf: FxHashMap<InContext, (ExprId, u32, Cost)>,
     /// spec 027 FR32: `whnf` of terms with metavariables, each result with the state it holds
     /// for ([`ReduceCtx::reduction_generation`]), the names, steps, heartbeats and frames its
     /// computation took.
-    whnf_mvars: FxHashMap<u32, KeptWhnf>,
+    whnf_mvars: FxHashMap<InContext, KeptWhnf>,
     success: FxHashSet<u64>,
     failure: FxHashSet<u64>,
     /// Meta's `inferType` ([`crate::infer`]) of terms without metavariables, none in the type
@@ -99,12 +99,24 @@ pub struct Caches {
     unkeyed_full: usize,
 }
 
+/// A term and the local context it was reduced in ([`Checker::context`]): what a `let` variable is
+/// worth is its context's to say. A term without free variables has one reduction in all of them,
+/// in the question's own.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct InContext(u64);
+
+impl InContext {
+    fn term(self) -> u32 {
+        self.0 as u32
+    }
+}
+
 /// An entry of [`Caches`], by its cache and key.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum UnkeyedKey {
-    WhnfCore(u32),
-    Whnf(u32),
-    WhnfMVars(u32),
+    WhnfCore(InContext),
+    Whnf(InContext),
+    WhnfMVars(InContext),
     MetaInfer(u32),
     FunInfo(u32, u32),
 }
@@ -218,11 +230,11 @@ impl Caches {
         }
         if mask & (1 << 2) != 0 {
             self.whnf_core
-                .retain(|&k, v| closed(k) && v.1 & UnkeyedReads::OPTION == 0);
+                .retain(|&k, v| closed(k.term()) && v.1 & UnkeyedReads::OPTION == 0);
         }
         if mask & (1 << 3) != 0 {
             self.whnf
-                .retain(|&k, v| closed(k) && v.1 & UnkeyedReads::OPTION == 0);
+                .retain(|&k, v| closed(k.term()) && v.1 & UnkeyedReads::OPTION == 0);
         }
         if mask & (1 << 4) != 0 {
             self.success
@@ -415,6 +427,9 @@ pub struct Checker<'a, C = Kernel> {
     pub in_value: bool,
     /// Canonical free variables by (binder node, instantiated domain).
     fvar_cache: FxHashMap<(u32, u32), u32>,
+    /// The number the context gave the local context whose declarations the foreign variables have
+    /// now (0: the question's own): [`InContext`].
+    pub context: u32,
     /// Universe parameters allowed in the declaration being checked (`None`: any).
     pub lparams: Option<Vec<NameId>>,
     /// Safety of the declaration being checked.
@@ -606,6 +621,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ambient: Vec::new(),
             in_value: false,
             fvar_cache: FxHashMap::default(),
+            context: 0,
             lparams: None,
             safety: DefinitionSafety::Safe,
             v4_36_rec_order: false,
@@ -2099,7 +2115,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && cacheable
             && !cheap_rec
             && !cheap_proj
-            && let Some(&(r, names, cost)) = self.caches.whnf_core.get(&e.raw())
+            && let Some(&(r, names, cost)) = self.caches.whnf_core.get(&self.in_context(e))
             && self.fits(cost.frames())
         {
             // Meta never caches `whnfCore`, but `whnf` caches closed terms (`useWHNFCache`):
@@ -2135,8 +2151,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             if n.has_fvar() || n.has_mvar() || names & UnkeyedReads::OPTION != 0 {
                 self.caches.dirty_open_mask |= 1 << 2;
             }
-            self.caches.whnf_core.insert(e.raw(), (r, names, cost));
-            self.note_kept(names, UnkeyedKey::WhnfCore(e.raw()));
+            let key = self.in_context(e);
+            self.caches.whnf_core.insert(key, (r, names, cost));
+            self.note_kept(names, UnkeyedKey::WhnfCore(key));
         }
         Ok(r)
     }
@@ -2185,6 +2202,21 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     fn beats_again(&self, mark: (u64, u64)) -> u64 {
         let spent = self.ctx.heartbeats().saturating_sub(mark.0);
         spent.saturating_sub(self.cached_beats.saturating_sub(mark.1))
+    }
+
+    /// The key of `e`'s reductions: its own where nothing in it is a local context's to say.
+    #[inline(always)]
+    fn in_context(&self, e: ExprId) -> InContext {
+        let open = || {
+            let n = self.st.expr(e);
+            n.has_fvar() || n.has_expr_mvar()
+        };
+        let context = match self.context {
+            0 => 0,
+            c if open() => c,
+            _ => 0,
+        };
+        InContext(u64::from(context) << 32 | u64::from(e.raw()))
     }
 
     /// Whether a fact about `e` may be cached by `e` alone: always without metavariables;
@@ -2344,7 +2376,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let cacheable = self.cacheable(e) && (!diag || !self.st.expr(e).has_fvar());
         if cacheable
             && (!diag || self.repeats_run)
-            && let Some(&(r, names, cost)) = self.caches.whnf.get(&e.raw())
+            && let Some(&(r, names, cost)) = self.caches.whnf.get(&self.in_context(e))
             && (!(self.st.expr(e).has_fvar() || self.ctx.custom_can_unfold())
                 || self.fits(cost.frames()))
         {
@@ -2389,7 +2421,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             self.ctx.reduction_generation()
         };
         if let Some(g) = generation
-            && let Some(&k) = self.caches.whnf_mvars.get(&e.raw())
+            && let Some(&k) = self.caches.whnf_mvars.get(&self.in_context(e))
             && k.generation == g
             && self.fits(k.cost.frames())
         {
@@ -2449,8 +2481,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             if n.has_fvar() || n.has_mvar() || read_option {
                 self.caches.dirty_open_mask |= 1 << 3;
             }
-            self.caches.whnf.insert(e.raw(), (r, names | unkeyed, cost));
-            self.note_kept(unkeyed, UnkeyedKey::Whnf(e.raw()));
+            let key = self.in_context(e);
+            self.caches.whnf.insert(key, (r, names | unkeyed, cost));
+            self.note_kept(unkeyed, UnkeyedKey::Whnf(key));
         }
         if let Some(g) = generation
             && !by_term
@@ -2460,8 +2493,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             if self.caches.whnf_mvars.len() >= WHNF_MVARS_ROOM {
                 self.caches.whnf_mvars.clear();
             }
+            let key = self.in_context(e);
             self.caches.whnf_mvars.insert(
-                e.raw(),
+                key,
                 KeptWhnf {
                     result: r,
                     generation: g,
@@ -2470,7 +2504,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     cost: Cost::new(again, frames),
                 },
             );
-            self.note_kept(unkeyed, UnkeyedKey::WhnfMVars(e.raw()));
+            self.note_kept(unkeyed, UnkeyedKey::WhnfMVars(key));
         }
         // Meta keeps this result in its own cache (a term without free variables or expression
         // metavariables, `useWHNFCache`): a computation around it that Meta makes again finds it
@@ -3803,19 +3837,20 @@ mod tests {
     fn forgetting_drops_what_was_kept_since_the_mark() {
         let mut c = Caches::default();
         let keep = |c: &mut Caches, number: u64, e: u32| {
+            let key = InContext(e.into());
             c.whnf
-                .insert(e, (ExprId(e), UnkeyedReads::OPTION, Cost::new(0, 0)));
-            c.note_unkeyed(number, UnkeyedKey::Whnf(e));
+                .insert(key, (ExprId(e), UnkeyedReads::OPTION, Cost::new(0, 0)));
+            c.note_unkeyed(number, UnkeyedKey::Whnf(key));
         };
         let kept = |c: &Caches| {
-            let mut kept: Vec<u32> = c.whnf.keys().copied().collect();
+            let mut kept: Vec<u32> = c.whnf.keys().map(|k| k.term()).collect();
             kept.sort_unstable();
             kept
         };
         for e in 0..5 {
             keep(&mut c, u64::from(e), e);
         }
-        c.whnf.insert(9, (ExprId(9), 0, Cost::new(0, 0)));
+        c.whnf.insert(InContext(9), (ExprId(9), 0, Cost::new(0, 0)));
         c.forget_unkeyed(3);
         assert_eq!(kept(&c), [0, 1, 2, 9]);
         // Numbers go on after it, and an entry kept again counts from then.
@@ -3830,7 +3865,7 @@ mod tests {
     fn an_entry_kept_again_and_again_is_listed_once() {
         let mut c = Caches::default();
         for number in 0..5 * UNKEYED_ROOM as u64 {
-            c.note_unkeyed(number, UnkeyedKey::WhnfMVars(number as u32 % 10));
+            c.note_unkeyed(number, UnkeyedKey::WhnfMVars(InContext(number % 10)));
             assert!(c.unkeyed.len() <= UNKEYED_ROOM);
         }
         let last: Vec<u64> = c.unkeyed.iter().rev().take(10).map(|&(n, _)| n).collect();

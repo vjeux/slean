@@ -1031,7 +1031,8 @@ impl Locals {
         }
         // The binders' instances the engine's telescopes kept aside (`withNewLocalInstances`).
         let mut insts = re.meta_ctx.local_instances().clone();
-        for (cls, x) in chk.ctx.outside_local_insts.clone() {
+        for (cls, k) in chk.ctx.mctx().open_insts().to_vec() {
+            let x = chk.st.mk_fvar(FVarId(k & !slean_meta_arena::LOCAL_FVAR));
             if let Some(f) = memo.get(&x) {
                 insts = insts.push(LocalInstance::mk(chk.ctx.name_obj(&chk.st, cls), f.clone()));
             }
@@ -1725,24 +1726,28 @@ fn import_mvars(
     true
 }
 
-/// The local context `lctx` of a metavariable a closure made under the engine's binders, by
-/// code: the question's variables (a prefix of its context) and the binders' (named in `names`,
-/// as [`Locals::of`] named them); `None` where it has a variable the closure opened.
+/// The local context `lctx`, with the local instances `insts`, of a metavariable a closure made
+/// under the engine's binders: the question's variables (a prefix of its context) and the binders'
+/// (named in `names`, as [`Locals::of`] named them); `None` where it has a variable the closure
+/// opened.
 fn binder_lctx(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     names: &FxHashMap<NameId, ExprId>,
     lctx: &lean_types::lean::local_context::LocalContext,
-) -> Option<std::rc::Rc<[u32]>> {
+    insts: &lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>,
+) -> Option<slean_meta_arena::Lctx> {
     use lean_types::lean::expr::FVarIdApi as _;
+    use lean_types::lean::metavar_context::LocalInstanceApi as _;
+    let question = chk.ctx.question_lctx(&mut chk.st);
     let mut base: FxHashMap<NameId, u32> = FxHashMap::default();
-    for &k in chk.ctx.arena.base_lctx.clone().iter() {
+    for &k in question.iter() {
         let o = chk.ctx.dec.fvar_objs.get(k as usize)?.clone();
         let n = <lean_types::lean::expr::FVarId as Value>::cast_ref(&o)
             .name()
             .clone();
         base.insert(chk.ctx.name_id(&mut chk.st, &n), k);
     }
-    let mut codes = Vec::new();
+    let mut own = Vec::new();
     for id in crate::data::vocab::local_context::get_fvar_ids(lctx).iter() {
         let n = chk.ctx.name_id(&mut chk.st, id.name());
         match names.get(&n) {
@@ -1750,12 +1755,28 @@ fn binder_lctx(
                 let TExprView::FVar(FVarId(i)) = chk.st.expr_view(x) else {
                     return None;
                 };
-                codes.push(i | slean_meta_arena::LOCAL_FVAR);
+                own.push((n, i | slean_meta_arena::LOCAL_FVAR));
             }
-            None => codes.push(*base.get(&n)?),
+            None => drop(base.remove(&n)?),
         }
     }
-    Some(codes.into())
+    let mut own_insts = Vec::new();
+    for li in insts.iter() {
+        let lean_types::lean::expr::ExprView::Fvar { fvar_id } = li.fvar().view() else {
+            return None;
+        };
+        let n = chk.ctx.name_id(&mut chk.st, fvar_id.name());
+        if let Some(&(_, k)) = own.iter().find(|(o, _)| *o == n) {
+            own_insts.push((chk.ctx.name_id(&mut chk.st, li.class_name()), k));
+        }
+    }
+    let erased: Vec<u32> = base.into_values().collect();
+    let own: Vec<u32> = own.into_iter().map(|(_, k)| k).collect();
+    let question = match erased.is_empty() {
+        true => question,
+        false => question.without(&erased),
+    };
+    Some(question.extended(&own, &own_insts))
 }
 
 /// The metavariable `m`, made by a closure, declared to the engine from its declaration in
@@ -1793,26 +1814,20 @@ fn import_mvar(
         }
     };
     let d = crate::meta::meta_basic::mctx_find_decl(mctx, &id)?;
-    let (lctx, scope) = if names.is_empty() {
-        let (lctx, scope) = chk.ctx.dec.lctx_scope(&mut chk.st, d.lctx());
+    let lctx = if names.is_empty() {
+        let lctx = chk.ctx.lctx_of(&mut chk.st, d.lctx(), d.local_instances());
         // Its local context is the question's (or a prefix of it); or, for a synthetic opaque
         // metavariable, which the engine never assigns (a delayed assignment's pending one), one
-        // with variables the closure opened, kept as Lean has it for the write-back.
+        // with variables the closure opened.
         let base = &chk.ctx.arena.base_lctx;
-        if !lctx.iter().all(|k| base.contains(k)) {
-            if d.kind() as u8 != 2 {
-                return None;
-            }
-            if !chk.ctx.mvar_lctxs.iter().any(|(c, _)| **c == *lctx) {
-                chk.ctx.mvar_lctxs.push((lctx.clone(), d.lctx().clone()));
-            }
+        if d.kind() as u8 != 2 && !lctx.iter().all(|k| base.contains(k)) {
+            return None;
         }
-        (lctx, scope)
+        lctx
     } else {
-        let lctx = binder_lctx(chk, names, d.lctx())?;
-        let scope = slean_meta_arena::ScopeSet::new(lctx.clone());
-        (lctx, scope)
+        binder_lctx(chk, names, d.lctx(), d.local_instances())?
     };
+    let user_name = chk.ctx.name_id(&mut chk.st, d.user_name());
     let p = crate::meta::imports::instantiate_mvars_core(mctx.clone(), d.r#type().clone());
     let ty = with_locals(chk, names, p.fst(), &mut FxHashMap::default());
     chk.ctx.arena.add_decl(
@@ -1820,7 +1835,6 @@ fn import_mvar(
             term: m,
             ty,
             lctx,
-            scope,
             kind: match d.kind() as u8 {
                 0 => slean_meta_arena::MVarKind::Natural,
                 1 => slean_meta_arena::MVarKind::Synthetic,
@@ -1829,6 +1843,7 @@ fn import_mvar(
             depth: d.depth().to_u64().unwrap_or(0) as u32,
             num_scope_args: d.num_scope_args().to_u64().unwrap_or(0) as u32,
             instance_typed: mctx.instance_typed_m_vars().contains(&id),
+            user_name,
         },
         None,
     );

@@ -770,33 +770,159 @@ impl Drop for LazyMemo {
     }
 }
 
-/// Lazy membership set for a metavariable's local context (`MVarDecl.scope`):
-/// small contexts (`<= 24` locals) scan `lctx` inline with zero heap allocation;
-/// larger contexts share a `OnceCell<FxHashSet<u32>>` materialized only if `contains` is called.
-#[derive(Clone, Debug)]
-pub struct ScopeSet {
-    lctx: std::rc::Rc<[u32]>,
-    set: Option<std::rc::Rc<std::cell::OnceCell<FxHashSet<u32>>>>,
+/// Which of Lean's local contexts, with its local instances, declares a local context's foreign
+/// variables: the number its host gave it. Two contexts of one home declare a variable they both
+/// have alike.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Home(pub u32);
+
+impl Home {
+    /// The question's own local context.
+    pub const QUESTION: Home = Home(0);
 }
 
-impl ScopeSet {
-    /// Creates a lazy `ScopeSet` for `lctx` without building any hash set up front.
+/// A local context with its local instances: its free variables in order (`LocalContext` order:
+/// what `isSubPrefixOf` compares), by code (a foreign variable's index, without [`FOREIGN_FVAR`], a
+/// variable of the checker's with [`LOCAL_FVAR`]), and where the foreign ones are declared.
+///
+/// A small one (`<= 24` variables) looks a variable up in the list, a larger one in a set made when
+/// first asked, which its clones share.
+#[derive(Clone, Debug, Default)]
+pub struct Lctx {
+    codes: std::rc::Rc<[u32]>,
+    set: Option<std::rc::Rc<std::cell::OnceCell<FxHashSet<u32>>>>,
+    home: Home,
+    /// Whether it lacks variables of its home (`LocalContext.erase`).
+    partial: bool,
+    /// The local instances of the checker's own variables, each class and variable's code; those of
+    /// the foreign ones are its home's.
+    insts: Option<std::rc::Rc<[(NameId, u32)]>>,
+    /// Whether its home's local instances are none of its (`withLCtx lctx {}`).
+    bare: bool,
+}
+
+impl Lctx {
+    /// The local context of the variables `codes`: all of the home `home`, and binders of the
+    /// checker's after them.
     #[inline]
-    pub fn new(lctx: std::rc::Rc<[u32]>) -> Self {
-        let set = (lctx.len() > 24).then(|| std::rc::Rc::new(std::cell::OnceCell::new()));
-        Self { lctx, set }
+    pub fn new(codes: std::rc::Rc<[u32]>, home: Home) -> Self {
+        let set = (codes.len() > 24).then(Default::default);
+        Lctx {
+            codes,
+            set,
+            home,
+            partial: false,
+            insts: None,
+            bare: false,
+        }
     }
 
-    /// Whether `k` is in this local context.
+    /// The local context without local instances (`withLCtx lctx {}`).
+    pub fn without_insts(&self) -> Self {
+        Lctx {
+            insts: None,
+            bare: true,
+            ..self.clone()
+        }
+    }
+
+    /// Whether its home's local instances are none of its.
+    #[inline]
+    pub fn bare(&self) -> bool {
+        self.bare
+    }
+
+    /// With the local instances `insts` of the checker's variables.
+    pub fn with_insts(self, insts: &[(NameId, u32)]) -> Self {
+        let insts = (!insts.is_empty()).then(|| insts.into());
+        Lctx { insts, ..self }
+    }
+
+    /// The local instances of the checker's own variables ([`Lctx::with_insts`]).
+    pub fn insts(&self) -> &[(NameId, u32)] {
+        self.insts.as_deref().unwrap_or_default()
+    }
+
+    /// The same variables, declared in `home`.
+    #[inline]
+    pub fn at(&self, home: Home) -> Self {
+        Lctx {
+            home,
+            ..self.clone()
+        }
+    }
+
+    /// Where its foreign variables are declared.
+    #[inline]
+    pub fn home(&self) -> Home {
+        self.home
+    }
+
+    /// Whether it lacks variables of its home.
+    #[inline]
+    pub fn partial(&self) -> bool {
+        self.partial
+    }
+
+    /// Whether it has the variable `k`.
     #[inline]
     pub fn contains(&self, k: &u32) -> bool {
         match &self.set {
-            None => self.lctx.contains(k),
-            Some(cell) => cell
-                .get_or_init(|| self.lctx.iter().copied().collect())
+            None => self.codes.contains(k),
+            Some(set) => set
+                .get_or_init(|| self.codes.iter().copied().collect())
                 .contains(k),
         }
     }
+
+    /// Whether `other` has the same variables, declared alike.
+    #[inline]
+    pub fn is(&self, other: &Lctx) -> bool {
+        self.home == other.home
+            && (std::rc::Rc::ptr_eq(&self.codes, &other.codes) || self.codes == other.codes)
+            && self.insts() == other.insts()
+            && self.bare == other.bare
+    }
+
+    /// The local context with the checker's variables `own` after it, `insts` their local instances.
+    pub fn extended(&self, own: &[u32], insts: &[(NameId, u32)]) -> Self {
+        let codes = self.codes.iter().chain(own).copied().collect();
+        Lctx {
+            partial: self.partial,
+            bare: self.bare,
+            ..Lctx::new(codes, self.home)
+        }
+        .with_insts(insts)
+    }
+
+    /// The local context without the variables `erased` (`LocalContext.erase`).
+    pub fn without(&self, erased: &[u32]) -> Self {
+        let left = self.codes.iter().filter(|k| !erased.contains(k));
+        let lacks = |k: &u32| k & LOCAL_FVAR == 0 && self.contains(k);
+        let insts = self.insts().iter().filter(|(_, k)| !erased.contains(k));
+        Lctx {
+            partial: self.partial || erased.iter().any(lacks),
+            bare: self.bare,
+            ..Lctx::new(left.copied().collect(), self.home)
+        }
+        .with_insts(&insts.copied().collect::<Vec<_>>())
+    }
+}
+
+impl std::ops::Deref for Lctx {
+    type Target = [u32];
+    #[inline]
+    fn deref(&self) -> &[u32] {
+        &self.codes
+    }
+}
+
+/// Where the engine stood ([`MCtx::enter`]): a local context and the binders opened in it.
+pub struct Position {
+    base: Lctx,
+    open: Vec<u32>,
+    insts: Vec<(NameId, u32)>,
+    current: Option<(Vec<u32>, Lctx)>,
 }
 
 /// An unassigned expression metavariable of a question.
@@ -806,12 +932,8 @@ pub struct MVarDecl {
     pub term: ExprId,
     /// Its type.
     pub ty: ExprId,
-    /// The free variables of its local context in order (`LocalContext` order: what
-    /// `isSubPrefixOf` compares), by code: a foreign variable's index (without
-    /// [`FOREIGN_FVAR`]), a variable of the checker's with [`LOCAL_FVAR`].
-    pub lctx: std::rc::Rc<[u32]>,
-    /// Lazy membership set for `lctx` (materialized on demand for contexts with >24 locals).
-    pub scope: ScopeSet,
+    /// Its local context.
+    pub lctx: Lctx,
     /// Its kind.
     pub kind: MVarKind,
     /// Its depth (`MetavarDecl.depth`): read-only unless the context's ([`MCtx::depth`]).
@@ -820,6 +942,8 @@ pub struct MVarDecl {
     pub num_scope_args: u32,
     /// Its type is a class (`MVarId.isInstanceTyped`).
     pub instance_typed: bool,
+    /// Its name for the user (`MetavarDecl.userName`), anonymous for the engine's own.
+    pub user_name: NameId,
 }
 
 /// A delayed metavariable assignment (`DelayedMetavarAssignment` in `Lean.MetavarContext`):
@@ -928,13 +1052,13 @@ pub struct MCtx {
     pub(crate) def_eq_trans: FxHashMap<(ExprId, ExprId, u64), bool>,
     /// The question's local context (codes, [`MVarDecl::lctx`]): with the binders the engine
     /// opened since ([`MCtx::current_lctx`]), a new metavariable's at the current position.
-    pub base_lctx: std::rc::Rc<[u32]>,
+    pub base_lctx: Lctx,
     pub(crate) open_locals: Vec<u32>,
+    /// The open binders whose types are classes (`withNewLocalInstances`), each class and variable's
+    /// code, in order.
+    pub(crate) open_insts: Vec<(NameId, u32)>,
     /// [`MCtx::current_lctx`] for the binders open when it was made.
-    current: std::cell::RefCell<Option<(Vec<u32>, std::rc::Rc<[u32]>)>>,
-    /// The scope sets of the engine's metavariables' local contexts, by list (the same list
-    /// object, the same set).
-    scopes: Vec<(std::rc::Rc<[u32]>, ScopeSet)>,
+    current: std::cell::RefCell<Option<(Vec<u32>, Lctx)>>,
     instance_typed: FxHashSet<ExprId>,
     /// The engine's instance-typed marks, in order ([`MCtx::rollback`] undoes a suffix, as
     /// `checkpointDefEq` restores `instanceTypedMVars` with the rest of the context).
@@ -978,9 +1102,6 @@ pub struct MCtx {
     /// The last of Meta's `inferType` failures the question met, with the decline it made
     /// (spec 027 FR41): what Meta throws there.
     pub infer_failure: Option<(InferFailure, &'static str)>,
-    /// How many types of terms without metavariables are being inferred, one inside another
-    /// (`checkInferTypeCache`).
-    pub inferring: u32,
 }
 
 /// One of Meta's `inferType` failures (Lean v4.36.0 `src/Lean/Meta/InferType.lean`), its terms on
@@ -1279,7 +1400,7 @@ impl MCtx {
         &mut self,
         depth: u32,
         level_assign_depth: u32,
-        base_lctx: std::rc::Rc<[u32]>,
+        base_lctx: Lctx,
         ngen: Option<NameGen>,
     ) {
         const CAP: usize = 1024;
@@ -1328,13 +1449,12 @@ impl MCtx {
         self.ngen = ngen.unwrap_or_default();
         self.mvar_counter = 0;
         self.infer_failure = None;
-        self.inferring = 0;
         clear_map!(self.def_eq_perm);
         clear_map!(self.def_eq_trans);
         self.base_lctx = base_lctx;
         clear_vec!(self.open_locals);
+        clear_vec!(self.open_insts);
         *self.current.get_mut() = None;
-        clear_vec!(self.scopes);
         clear_map!(self.instance_typed);
         clear_vec!(self.itrail);
         self.frozen = None;
@@ -1492,6 +1612,11 @@ impl MCtx {
         true
     }
 
+    /// The open binders' local instances, in order: each class and variable's code.
+    pub fn open_insts(&self) -> &[(NameId, u32)] {
+        &self.open_insts
+    }
+
     /// The binders the engine opened, in order (their variables' local-context codes): what a
     /// host hands to Lean with a term under them.
     pub fn open_locals(&self) -> &[u32] {
@@ -1500,7 +1625,7 @@ impl MCtx {
 
     /// The local context at the current position: the question's, then the binders the engine
     /// opened (`isDefEqBinding`).
-    pub fn current_lctx(&self) -> std::rc::Rc<[u32]> {
+    pub fn current_lctx(&self) -> Lctx {
         if self.open_locals.is_empty() {
             return self.base_lctx.clone();
         }
@@ -1508,34 +1633,46 @@ impl MCtx {
         if let Some((open, l)) = &*current
             && *open == self.open_locals
         {
+            if *l.insts() != *self.open_insts {
+                return l.clone().with_insts(&self.open_insts);
+            }
             return l.clone();
         }
-        let l: std::rc::Rc<[u32]> = self
-            .base_lctx
-            .iter()
-            .chain(&self.open_locals)
-            .copied()
-            .collect();
+        let l = self.base_lctx.extended(&self.open_locals, &self.open_insts);
         *current = Some((self.open_locals.clone(), l.clone()));
         l
     }
 
-    /// The lazy scope set of the local context `lctx` (made once per list object, zero hash-set
-    /// allocation unless `contains` is queried on a >24-local context).
-    fn scope_of(&mut self, lctx: &std::rc::Rc<[u32]>) -> ScopeSet {
-        if let Some((_, s)) = self
-            .scopes
-            .iter()
-            .find(|(l, _)| std::rc::Rc::ptr_eq(l, lctx))
-        {
-            return s.clone();
+    /// Makes `lctx` the local context at the current position; [`MCtx::leave`] goes back.
+    pub fn enter(&mut self, lctx: &Lctx) -> Position {
+        // The checker's own variables are the binders open there, after the foreign ones.
+        let foreign = lctx.iter().take_while(|k| *k & LOCAL_FVAR == 0).count();
+        let (base, open) = lctx.split_at(foreign);
+        let (base, open) = match open.is_empty() {
+            true => (lctx.clone(), Vec::new()),
+            false => (Lctx::new(base.into(), lctx.home), open.to_vec()),
+        };
+        let base = Lctx {
+            partial: lctx.partial,
+            bare: lctx.bare,
+            insts: None,
+            ..base
+        };
+        let current = (!open.is_empty()).then(|| (open.clone(), lctx.clone()));
+        Position {
+            base: std::mem::replace(&mut self.base_lctx, base),
+            open: std::mem::replace(&mut self.open_locals, open),
+            insts: std::mem::replace(&mut self.open_insts, lctx.insts().to_vec()),
+            current: std::mem::replace(self.current.get_mut(), current),
         }
-        let s = ScopeSet::new(lctx.clone());
-        if self.scopes.len() >= 8 {
-            self.scopes.remove(0);
-        }
-        self.scopes.push((lctx.clone(), s.clone()));
-        s
+    }
+
+    /// Goes back to where [`MCtx::enter`] was called.
+    pub fn leave(&mut self, outer: Position) {
+        self.base_lctx = outer.base;
+        self.open_locals = outer.open;
+        self.open_insts = outer.insts;
+        *self.current.get_mut() = outer.current;
     }
 
     /// `MVarId.isReadOnly`: its depth is not the context's.
@@ -1998,7 +2135,7 @@ impl MCtx {
         &mut self,
         st: &mut slean_term::Local<'_>,
         ty: ExprId,
-        lctx: std::rc::Rc<[u32]>,
+        lctx: Lctx,
         num_scope_args: u32,
     ) -> ExprId {
         self.mk_fresh_expr_mvar_in(st, ty, MVarKind::Natural, lctx, num_scope_args)
@@ -2011,7 +2148,7 @@ impl MCtx {
         chk: &mut Checker<'_, C>,
         ty: ExprId,
         kind: MVarKind,
-        lctx: std::rc::Rc<[u32]>,
+        lctx: Lctx,
         num_scope_args: u32,
     ) -> ExprId {
         self.mk_fresh_expr_mvar_in(&mut chk.st, ty, kind, lctx, num_scope_args)
@@ -2022,7 +2159,7 @@ impl MCtx {
         st: &mut slean_term::Local<'_>,
         ty: ExprId,
         kind: MVarKind,
-        lctx: std::rc::Rc<[u32]>,
+        lctx: Lctx,
         num_scope_args: u32,
     ) -> ExprId {
         let n = self.fresh_name(st);
@@ -2032,16 +2169,15 @@ impl MCtx {
         self.created.push(self.mvars.len() as u32);
         self.created_indices.push((term, mvar_index, ty));
         self.by_term.insert(term, self.mvars.len());
-        let scope = self.scope_of(&lctx);
         self.mvars.push(MVarDecl {
             term,
             ty,
             lctx,
-            scope,
             kind,
             depth: self.depth,
             num_scope_args,
             instance_typed: false,
+            user_name: NameId::ANONYMOUS,
         });
         term
     }
@@ -2295,13 +2431,34 @@ pub trait ArenaCtx: ReduceCtx {
     /// context that code shares back too, as it was at [`ArenaCtx::enter_mctx_depth`].
     fn leave_mctx_depth(&mut self) {}
 
-    /// The question's local instances, in order: each class name and free variable. Every
-    /// binder-opening telescope (`with_new_local_instances`, `telescope_reducing`) pushes class-
-    /// typed binders here and restores on scope exit so typeclass resolution and foreign callbacks
-    /// always see them.
-    fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)>
+    /// Runs `k` in the local context `lctx`, with its local instances (`withLCtx`): the one new
+    /// metavariables get, whose home declares the foreign variables.
+    fn with_lctx<T>(
+        chk: &mut Checker<'_, Self>,
+        lctx: &Lctx,
+        k: impl FnOnce(&mut Checker<'_, Self>) -> T,
+    ) -> T
     where
-        Self: Sized;
+        Self: Sized,
+    {
+        let outer = chk.ctx.mctx_mut().enter(lctx);
+        let r = k(chk);
+        chk.ctx.mctx_mut().leave(outer);
+        r
+    }
+
+    /// The declaration of the free variable `x` in the local context `lctx`, a metavariable's: its
+    /// home's (`lctx.getFVar!`), wherever the engine stands.
+    fn local_decl_in(
+        chk: &mut Checker<'_, Self>,
+        _lctx: &Lctx,
+        x: ExprId,
+    ) -> Option<slean_kernel::error::LocalDecl>
+    where
+        Self: Sized,
+    {
+        chk.local_decl(x)
+    }
 
     /// The current configuration.
     fn config(&self) -> Config;
@@ -2597,10 +2754,6 @@ pub trait ArenaCtx: ReduceCtx {
     /// Whether the metadata map `m` is a pattern annotation (`patternAnnotation?`:
     /// `_inaccessible`, `_patWithRef`).
     fn is_pattern_annotation(chk: &mut Checker<'_, Self>, m: slean_term::MDataId) -> bool;
-
-    /// Whether the free variable `x` is a `have` (a non-dependent `let`, locally an assumption:
-    /// `checkAssignment` does not unfold it).
-    fn is_nondep_let(chk: &mut Checker<'_, Self>, x: ExprId) -> bool;
 
     /// A mark of Meta's environment as it is now, for [`ArenaCtx::env_rollback`]
     /// (`checkpointDefEq`'s `saveState`).
@@ -3471,7 +3624,7 @@ mod tests {
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
         a.ngen = NameGen { prefix, idx: 1 };
         let ty = st.mk_sort(LevelId::ZERO);
-        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let lctx = Lctx::default();
         let m1 = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
         let m2 = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx, 0);
         a.mark_instance_typed(m1);
@@ -3499,7 +3652,7 @@ mod tests {
             let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
             a.ngen = NameGen { prefix, idx: 1 };
             let ty = st.mk_sort(LevelId::ZERO);
-            let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+            let lctx = Lctx::default();
             let mut mk = |a: &mut MCtx| {
                 a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0)
             };
@@ -3548,7 +3701,7 @@ mod tests {
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
         a.ngen = NameGen { prefix, idx: 1 };
         let ty = st.mk_sort(LevelId::ZERO);
-        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let lctx = Lctx::default();
         let root_snap = a.snapshot();
         // Build a 4,000-step chain + branching side-trees (previously O(N^2) hash-map copies).
         let mut snaps = Vec::with_capacity(4_000);
@@ -3605,7 +3758,7 @@ mod tests {
         let mut st = base.local();
         let prefix = st.mk_name_from_dotted("_uniq");
         let ty = st.mk_sort(LevelId::ZERO);
-        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let lctx = Lctx::default();
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
         a.ngen = NameGen { prefix, idx: 1 };
         let mut mk =
@@ -3642,7 +3795,7 @@ mod tests {
         let mut st = base.local();
         let prefix = st.mk_name_from_dotted("_uniq");
         let ty = st.mk_sort(LevelId::ZERO);
-        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let lctx = Lctx::default();
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
         let b = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
         assert_ne!(
@@ -3695,7 +3848,7 @@ mod tests {
         let mut st = base.local();
         let prefix = st.mk_name_from_dotted("_uniq");
         let ty = st.mk_sort(LevelId::ZERO);
-        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let lctx = Lctx::default();
         let found = st.mk_name_from_dotted("_uniq.99");
         let found = st.mk_mvar(found);
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
@@ -3756,7 +3909,7 @@ mod tests {
         let mut st = base.local();
         let prefix = st.mk_name_from_dotted("_uniq");
         let ty = st.mk_sort(LevelId::ZERO);
-        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let lctx = Lctx::default();
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
         a.ngen = NameGen { prefix, idx: 1 };
         let outer =

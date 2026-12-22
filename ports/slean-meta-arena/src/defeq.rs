@@ -528,7 +528,7 @@ fn is_def_eq_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) 
             // `FVarId.isLetVar`: a `have` is not one (`LocalDecl.isLet`, `allowNondep := false`).
             let is_let = |chk: &mut Checker<'_, C>, e: ExprId| -> R<bool> {
                 C::declared_fvar(chk, e)?;
-                Ok(chk.is_let_fvar(e) && !C::is_nondep_let(chk, e))
+                Ok(chk.is_let_fvar(e))
             };
             if is_let(chk, t)? || is_let(chk, s)? {
                 return Ok(LB::Undef);
@@ -717,7 +717,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
             .collect();
         C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingEnter { binders });
     }
-    let insts = C::local_instances(chk).len();
+    let insts = chk.ctx.mctx().open_insts.len();
     let r = (|| {
         // `isDefEqBindingDomain`: each domain against `b`'s, then its `isClass?` (whose telescope
         // takes the generator's names) before the next.
@@ -726,7 +726,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
             if !is_expr_def_eq_aux(chk, ty, ds2[i])? {
                 return Ok(false);
             }
-            crate::synth::with_new_local_instances(chk, &[x], 0)?;
+            crate::synth::with_new_local_instances(chk, &[x])?;
         }
         let e1 = instantiate_rev(chk, e1, &fvars);
         let e2 = instantiate_rev(chk, e2, &fvars);
@@ -735,7 +735,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
     if tracing && !fvars.is_empty() {
         C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingExit);
     }
-    C::local_instances(chk).truncate(insts);
+    chk.ctx.mctx_mut().open_insts.truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }

@@ -262,17 +262,17 @@ fn is_perm_under<C: SimpHost>(
     b2: ExprId,
 ) -> R<bool> {
     let open = chk.ctx.mctx().open_locals.len();
-    let insts = C::local_instances(chk).len();
+    let insts = chk.ctx.mctx().open_insts.len();
     let r = (|| {
         let x = super::fresh_local(chk, n, ty, slean_term::BinderInfo::Default, value);
         let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
         chk.ctx.mctx_mut().open_locals.push(c);
-        crate::synth::with_new_local_instances(chk, &[x], 0)?;
+        crate::synth::with_new_local_instances(chk, &[x])?;
         let t1 = chk.instantiate_body(b1, x);
         let t2 = chk.instantiate_body(b2, x);
         is_perm(chk, t1, t2)
     })();
-    C::local_instances(chk).truncate(insts);
+    chk.ctx.mctx_mut().open_insts.truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }
