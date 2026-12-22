@@ -27,9 +27,12 @@ pub const USAGE: &str = "  stale-code-check [--slean BIN]
       the edit is of bodies that no importer sees; the modules built as `.slean` files, and as
       `.olean` ones (`SLEAN_PACK=0`). Then many versions of the module, one after the other, through
       one `repl`; in one `repl`, a function named as one of Lean's that its importers do not
-      import, after commands that ran Lean's; and a `repl` that imports the module while a build
-      replaces it (spec 044 FR22). BIN is a slean toolchain's lean (default
-      target/slean-toolchain/bin/lean).
+      import, after commands that ran Lean's; a `repl` that imports the module while a build
+      replaces it (spec 044 FR22); and runs of `lean` and a `repl` around another version stored into
+      a module's `.olean` file through a mapping, which leaves the file's size and times as they were
+      (spec 017 FR27), or two whose imports of each other are turned round (spec 011 FR32): each prints
+      what stock Lean does, and a damaged version, whatever it does, proves no `False`. BIN is a slean
+      toolchain's lean (default target/slean-toolchain/bin/lean).
 ";
 
 /// The loop's iterations: past the just-in-time compiler's thresholds.
@@ -63,7 +66,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     ];
     let kinds = [(false, true), (true, true), (false, false), (true, false)];
     for (k, (modules, packs)) in kinds.into_iter().enumerate() {
-        for (c, (name, case)) in cases.into_iter().enumerate() {
+        let stored = ("stored through a mapping", stored as Case);
+        let cases = cases
+            .into_iter()
+            .chain((!modules && !packs).then_some(stored));
+        for (c, (name, case)) in cases.enumerate() {
             let what = format!(
                 "{name}, {} built as {}",
                 if modules { "module files" } else { "files" },
@@ -346,8 +353,14 @@ struct Repl {
 
 impl Repl {
     fn start(w: &Workspace) -> Result<Repl, String> {
+        Repl::start_with(w, &[])
+    }
+
+    /// With the environment variables `env` too.
+    fn start_with(w: &Workspace, env: &[(&str, &str)]) -> Result<Repl, String> {
         let mut child = w
             .command(true, "repl")
+            .envs(env.iter().copied())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -479,6 +492,232 @@ fn replaced(w: &Workspace) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// What a file says of the two versions of [`stored`]'s `X`: a proof of `False` where the constants of the one
+/// come with the module that the other imports.
+const STORED: &str = "import X\n#print foo_is\n#eval foo\n\
+    theorem False.proved : False := absurd foo_is (by decide)\n#print axioms False.proved\n";
+
+/// spec 017 FR27, spec 011 FR32: the other version of a module, which imports another module, stored into its
+/// `.olean` file through a mapping that stays, on a file system that doesn't date it (tmpfs, where there is
+/// one). Each later run of `lean`, and command of one `repl`, answers as stock Lean's run. Red first: what the
+/// module imports was recorded by the file's identity, and `False` had a proof with no axiom. One version
+/// has its root object at another place, where a `repl` ended that looked at the root it had. Then damaged
+/// versions, which the record of valid files (spec 017 FR22) takes for a valid one: an error or a crash
+/// will do, a proof of `False` won't.
+fn stored(w: &Workspace) -> Result<(), String> {
+    let shm = Path::new("/dev/shm");
+    let temp = std::env::temp_dir();
+    let dir = if shm.is_dir() { shm } else { &temp };
+    let dir = dir.join(format!("slean-stored-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let r = stored_in(w, &dir).and_then(|()| turned_round(w, &dir));
+    let _ = std::fs::remove_dir_all(&dir);
+    r
+}
+
+/// An error at the path `p`.
+fn at(p: &Path, e: std::io::Error) -> String {
+    format!("{}: {e}", p.display())
+}
+
+/// A run of `lean`, slean's or stock Lean's, with the modules of `dir`: its exit code and what it printed.
+fn lean_with(
+    w: &Workspace,
+    dir: &Path,
+    slean: bool,
+    args: &[&str],
+) -> Result<(i32, String), String> {
+    let mut lean = w.command(slean, "lean");
+    lean.current_dir(w.dir.join("slean")).env("LEAN_PATH", dir);
+    let o = lean.args(args).output().map_err(|e| format!("lean: {e}"))?;
+    let out = String::from_utf8_lossy(&o.stdout).into_owned();
+    Ok((o.status.code().unwrap_or(-1), out))
+}
+
+/// Writes the module `name`, `text`, compiled into `dir`; its `.olean` file.
+fn compiled(w: &Workspace, dir: &Path, name: &str, text: &str) -> Result<Vec<u8>, String> {
+    let (source, olean) = (format!("{name}.lean"), dir.join(format!("{name}.olean")));
+    std::fs::write(w.dir.join("slean").join(&source), text).map_err(|e| at(dir, e))?;
+    let args = ["-o", &olean.display().to_string(), &source];
+    let (code, out) = lean_with(w, dir, true, &args)?;
+    if code != 0 {
+        return Err(format!("lean -o {name}.olean: exit {code}\n{out}"));
+    }
+    std::fs::read(&olean).map_err(|e| at(&olean, e))
+}
+
+/// Makes the file at `path` one that holds `bytes`, and maps it to store others there.
+fn mapped(path: &Path, bytes: &[u8]) -> Result<slean_olean::archive::WritableMap, String> {
+    let _ = std::fs::remove_file(path);
+    let file = std::fs::File::options()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map_err(|e| at(path, e))?;
+    file.set_len(bytes.len() as u64).map_err(|e| at(path, e))?;
+    let mut map = slean_olean::archive::map_writable(&file).map_err(|e| at(path, e))?;
+    map.copy_from_slice(bytes);
+    Ok(map)
+}
+
+/// spec 011 FR32: two modules whose imports are turned round while a `repl` has the old ones: A imports B, and B
+/// C, then B imports A, and A C. B's new version replaces the file, A's is stored into it through a mapping. The
+/// `repl` answers as before, with the new ones. (Red first: an import's first walk, which goes by what the earlier
+/// import read of A and by what B's file says now, went round until the stack ended.)
+fn turned_round(w: &Workspace, dir: &Path) -> Result<(), String> {
+    let file = |name: &str| dir.join(format!("{name}.olean"));
+    let module = |import: &str, name: &str, n: usize| {
+        format!("import Turn{import}\ndef turn{name} : Nat := {n}\n")
+    };
+    compiled(w, dir, "TurnC", "def turnC : Nat := 0\n")?;
+    let b = compiled(w, dir, "TurnB", &module("C", "B", 1))?;
+    let a = compiled(w, dir, "TurnA", &module("B", "A", 1))?;
+    let new_a = compiled(w, dir, "TurnA", &module("C", "A", 2))?;
+    let new_b = compiled(w, dir, "TurnB", &module("A", "B", 2))?;
+    if a.len() != new_a.len() {
+        return Err("TurnA's two versions have different sizes".into());
+    }
+    let mut map = mapped(&file("TurnA"), &a)?;
+    let replace = |bytes: &[u8]| {
+        std::fs::write(file("new"), bytes)
+            .and_then(|()| std::fs::rename(file("new"), file("TurnB")))
+            .map_err(|e| at(dir, e))
+    };
+    replace(&b)?;
+    let text = "import TurnA\nimport TurnB\n#eval (turnA, turnB)\n";
+    std::fs::write(w.dir.join("slean/Turned.lean"), text).map_err(|e| at(dir, e))?;
+    std::thread::sleep(Duration::from_millis(3300));
+    let mut repl = Repl::start_with(w, &[("LEAN_PATH", &dir.display().to_string())])?;
+    for (n, a, b) in [(1, &a, &b), (2, &new_a, &new_b), (1, &a, &b)] {
+        map.copy_from_slice(a);
+        replace(b)?;
+        let want = format!("({n}, {n})");
+        for (who, slean) in [("stock Lean", false), ("lean", true)] {
+            let (code, out) = lean_with(w, dir, slean, &["Turned.lean"])?;
+            if (code, out.trim()) != (0, &*want) {
+                return Err(format!(
+                    "turned round, {who}, version {n}: exit {code}\n{out}"
+                ));
+            }
+        }
+        let said = repl.ask(w, "Turned.lean")?;
+        if !said.contains(&want) {
+            return Err(format!("turned round, version {n}, in a repl: {said}"));
+        }
+    }
+    Ok(())
+}
+
+fn stored_in(w: &Workspace, dir: &Path) -> Result<(), String> {
+    let run = |slean, args: &[&str]| lean_with(w, dir, slean, args);
+    let mut versions = Vec::new();
+    for n in [1, 2] {
+        let beside = format!("Beside{n}");
+        compiled(w, dir, &beside, &format!("def foo : Nat := {n}\n"))?;
+        let module = format!("import {beside}\ntheorem foo_is : foo = {n} := rfl\n");
+        versions.push(compiled(w, dir, "X", &module)?);
+    }
+    if versions[0].len() != versions[1].len() {
+        return Err("X's two versions have different sizes".into());
+    }
+    versions.push(root_moved(&versions[1]));
+    let size = versions[2].len();
+    versions[..2].iter_mut().for_each(|v| pad(v, size));
+    let stored = w.dir.join("slean/Stored.lean");
+    std::fs::write(&stored, STORED).map_err(|e| at(&stored, e))?;
+    let x = dir.join("X.olean");
+    let mut map = mapped(&x, &versions[0])?;
+    let identity = || slean_olean::archive::FileId::of_path(x.as_os_str().as_encoded_bytes());
+    let first = identity();
+    // (long enough for the file to be recorded as valid)
+    std::thread::sleep(Duration::from_millis(3300));
+    let mut repl = Repl::start_with(w, &[("LEAN_PATH", &dir.display().to_string())])?;
+    for version in [1, 1, 2, 2, 1, 2, 3, 1, 3] {
+        map.copy_from_slice(&versions[version - 1]);
+        let n = version.min(2);
+        let want = run(false, &["Stored.lean"])?;
+        if want.0 == 0 || want.1.contains("[sorryAx]") != want.1.contains("False.proved") {
+            return Err(format!(
+                "stock Lean, version {n}: exit {}\n{}",
+                want.0, want.1
+            ));
+        }
+        let got = run(true, &["Stored.lean"])?;
+        if got != want {
+            return Err(format!(
+                "version {n}: exit {}\n{}\nnot\n{}",
+                got.0, got.1, want.1
+            ));
+        }
+        let said = repl.ask(w, "Stored.lean")?;
+        let foo_is = format!("theorem foo_is : foo = {n}");
+        if !said.contains(&foo_is) || proves_false(&said) {
+            return Err(format!("version {n}, in a repl: {said}"));
+        }
+    }
+    if shm_dates_nothing(dir) && identity() != first {
+        return Err("the file has another identity: this tests nothing".into());
+    }
+    let (header, step) = (slean_olean::header::HEADER_SIZE, 40);
+    map[header..].fill(0x12);
+    let said = repl.ask(w, "Stored.lean")?;
+    if !said.contains("error") || proves_false(&said) {
+        return Err(format!("damaged all over, in a repl: {said}"));
+    }
+    map.copy_from_slice(&versions[0]);
+    let said = repl.ask(w, "Stored.lean")?;
+    if !said.contains("theorem foo_is : foo = 1") || proves_false(&said) {
+        return Err(format!("version 1 after a damaged one, in a repl: {said}"));
+    }
+    for word in (header..versions[1].len() - 8).step_by(step) {
+        for damage in [0u64, 0x1212_1212_1212_1212] {
+            let mut bad = versions[1].clone();
+            bad[word..word + 8].copy_from_slice(&damage.to_le_bytes());
+            map.copy_from_slice(&bad);
+            let (code, out) = run(true, &["Stored.lean"])?;
+            if proves_false(&out) {
+                return Err(format!("damaged at {word}: exit {code}\n{out}"));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The region file `file` with its root object, the last one there is, once more after it, and the root's slot
+/// naming that one.
+fn root_moved(file: &[u8]) -> Vec<u8> {
+    let slot = slean_olean::header::HEADER_SIZE;
+    let word = |at: usize| u64::from_le_bytes(file[at..at + 8].try_into().unwrap());
+    let base = word(slot - 8);
+    let mut moved = file.to_vec();
+    moved.extend_from_slice(&file[(word(slot) - base) as usize..]);
+    moved[slot..slot + 8].copy_from_slice(&(base + file.len() as u64).to_le_bytes());
+    moved
+}
+
+/// Makes the region file `file` one of `size` bytes, with one more object at its end: a string.
+fn pad(file: &mut Vec<u8>, size: usize) {
+    let text = size - file.len() - 32;
+    file.extend_from_slice(&[0, 0, 0, 0, 1, 0, 0, 249]);
+    for n in [text, text, text - 1] {
+        file.extend_from_slice(&(n as u64).to_le_bytes());
+    }
+    file.resize(size - 1, b'a');
+    file.push(0);
+}
+
+/// Whether [`STORED`]'s proof of `False` was accepted, by what was printed.
+fn proves_false(out: &str) -> bool {
+    out.contains("does not depend on any axioms")
+}
+
+/// Whether the file system of `dir` is known to leave a file's times as they are when a program goes on
+/// storing into it through a mapping: tmpfs.
+fn shm_dates_nothing(dir: &Path) -> bool {
+    cfg!(target_os = "linux") && dir.starts_with("/dev/shm")
 }
 
 /// A function named as one of Lean's, in a module whose importers do not import Lean's: in one
