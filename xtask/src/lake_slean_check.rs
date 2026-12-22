@@ -9,6 +9,7 @@ use std::process::Command;
 mod left_tasks;
 mod one_ends;
 mod one_limit;
+mod own_process;
 
 /// `cargo xtask lake-slean-check [--slean BIN]`.
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -6052,6 +6053,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a build runs at most `LEAN_NUM_THREADS` modules at once, whatever runs them (spec 031 FR66)",
         limit_wrong.is_empty(),
         limit_wrong.join("\n"),
+    );
+    // 108. A module's directory, title and priority are its own: see [`own_process`].
+    let own_wrong = own_process::wrong(&scratch.join("own-process"), &lake, native_env[0])?;
+    step(
+        108,
+        "a module's current directory, title and priority are its process's own (spec 044 FR8)",
+        own_wrong.is_empty(),
+        own_wrong.join("\n"),
     );
     // 89. Each workspace elaborates its own configuration (spec 031 FR120): see
     // [`configurations_of_their_workspaces`].
