@@ -107,6 +107,14 @@ pub(crate) const TABLE: Table = &[
         Every(1, 3),
     ),
     ("oracle library --slean {lean}", Every(1, 1)),
+    (
+        "lsp-diff --slean {lean} --sample 60 --seed {seed} --show 200 {lean4}",
+        Every(1, 6),
+    ),
+    (
+        "mutant-fuzz --slean {lean} --src {lean4} --seed {seed} --count 2000 --show 200",
+        Every(1, 6),
+    ),
     ("proof-check", Every(1, 1)),
     ("rt-tests --lean-src {lean4}", Every(1, 1)),
     (

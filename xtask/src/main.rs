@@ -67,12 +67,14 @@ mod lean_types_check;
 mod lean_types_derives;
 mod library_src;
 mod lossy_check;
+mod lsp_diff;
 mod lsp_replay;
 mod mathlib_edits;
 mod mbe;
 mod merge_lines;
 mod module_ab;
 mod module_init;
+mod mutant_fuzz;
 mod nightly;
 mod oracle;
 mod owners;
@@ -179,6 +181,8 @@ fn usage() -> String {
         ci_watch::USAGE,
         lake_custom_check::USAGE,
         lsp_replay::USAGE,
+        lsp_diff::USAGE,
+        mutant_fuzz::USAGE,
         incr_check::USAGE,
         ide_smoke::USAGE,
         module_ab::USAGE,
@@ -364,6 +368,8 @@ fn main() {
         Some("batch-check") => batch_check::run(args),
         Some("ci-watch") => ci_watch::run(args),
         Some("lsp-replay") => lsp_replay::run_cmd(args),
+        Some("lsp-diff") => lsp_diff::run_cmd(args),
+        Some("mutant-fuzz") => mutant_fuzz::run_cmd(args),
         Some("incr-check") => incr_check::run_cmd(args),
         Some("module-ab") => module_ab::run_cmd(args),
         Some("lsp-open") => lsp_replay::open_cmd(args),
