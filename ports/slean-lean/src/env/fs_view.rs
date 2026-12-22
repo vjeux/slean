@@ -17,6 +17,11 @@
 //! search-path directory, a directory its parent lacks is not asked of the file system at all: one
 //! listing of an installed package's `lib/lean`, holding only its package pack, answers for every
 //! module of it. A thread outside any import asks every time.
+//!
+//! What a file's import saw stays for the parts of its modules that are read later (code, proofs,
+//! the entries of an extension): they must be those of the files it read. It answers nothing else
+//! once the import is made: a program running in the file that asks the search path for a module
+//! gets what is there then ([`current`]), as Lean's does, a module it has just built included.
 
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_base::sync::{Arc, Mutex, RwLock};
@@ -67,6 +72,8 @@ pub(crate) struct Epoch {
 #[derive(Default)]
 struct Imports {
     since: AtomicU64,
+    /// How many of its imports run now.
+    running: AtomicU64,
     roots: Mutex<(u64, Arc<Vec<PathBuf>>)>,
 }
 
@@ -119,14 +126,52 @@ pub fn recheck() {
     });
 }
 
-/// [`begin_import_in`] the search path (`Lean.searchPathRef`).
-pub fn begin_import() {
-    let roots = crate::data::util::path::search_path_dirs();
-    begin_import_in(roots.into_iter().map(PathBuf::from).collect());
+/// An import of the calling thread's session, which runs until this is dropped.
+#[must_use]
+pub struct Running(());
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        IMPORTS.with(|i| i.running.fetch_sub(1, Ordering::AcqRel));
+    }
 }
 
-/// The import the calling thread works for, `None` before its session's (or process's) first.
+/// [`begin_import_in`] the search path (`Lean.searchPathRef`): an import that runs as long as the
+/// value is held.
+pub fn begin_import() -> Running {
+    let roots = crate::data::util::path::search_path_dirs();
+    begin_import_in(roots.into_iter().map(PathBuf::from).collect());
+    IMPORTS.with(|i| i.running.fetch_add(1, Ordering::AcqRel));
+    Running(())
+}
+
+thread_local! {
+    /// Whether this thread asks the file system as a thread outside any import ([`current`]).
+    static NO_IMPORT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// `ask` answered from the running import's view of the files; from the files as they are now when
+/// none of the session's imports runs.
+pub fn current<R>(ask: impl FnOnce() -> R) -> R {
+    if IMPORTS.with(|i| i.running.load(Ordering::Acquire)) > 0 {
+        return ask();
+    }
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            NO_IMPORT.with(|a| a.set(self.0));
+        }
+    }
+    let _restore = Restore(NO_IMPORT.with(|a| a.replace(true)));
+    ask()
+}
+
+/// The import the calling thread works for, `None` before its session's (or process's) first, and
+/// in [`current`].
 fn epoch() -> Option<Epoch> {
+    if NO_IMPORT.with(|a| a.get()) {
+        return None;
+    }
     let since = IMPORTS.with(|i| i.since.load(Ordering::Acquire));
     (since != 0).then_some(Epoch { since })
 }
@@ -203,12 +248,23 @@ impl<V: Clone> Facts<V> {
     }
 }
 
-/// A directory's names as listed at the [`IMPORT_CLOCK`] `checked_at` (`None`: it cannot be, or
-/// there is no such directory), and whether there is one.
+/// A directory as asked of the file system at the [`IMPORT_CLOCK`] `checked_at`: whether there is
+/// one, and its names (a link to nothing is none, as `pathExists` says), `None` when it cannot be
+/// listed (no such directory, or one that may be entered and not read).
 struct Dir {
     checked_at: u64,
     there: bool,
     names: Option<FxHashSet<u128>>,
+}
+
+impl Dir {
+    /// Whether the directory holds `path`, named `name` in it.
+    fn holds(&self, name: &OsStr, path: &Path) -> bool {
+        match &self.names {
+            Some(names) => names.contains(&name_key(name)),
+            None => self.there && path.exists(),
+        }
+    }
 }
 
 static DIRS: Facts<Arc<Dir>> = Facts::new();
@@ -232,11 +288,7 @@ fn dir(d: &Path, e: Epoch) -> Arc<Dir> {
             .any(|r| !r.as_os_str().is_empty() && parent.starts_with(r))
     {
         let p = dir(parent, e);
-        if !p
-            .names
-            .as_ref()
-            .is_some_and(|n| n.contains(&name_key(name)))
-        {
+        if !p.holds(name, d) {
             checked_at = p.checked_at;
             absent = true;
         }
@@ -245,9 +297,13 @@ fn dir(d: &Path, e: Epoch) -> Arc<Dir> {
         None
     } else {
         DIR_READS.fetch_add(1, Ordering::Relaxed);
-        std::fs::read_dir(d)
-            .ok()
-            .map(|rd| rd.flatten().map(|e| name_key(&e.file_name())).collect())
+        let there = |e: &std::fs::DirEntry| {
+            !e.file_type().is_ok_and(|t| t.is_symlink()) || e.path().exists()
+        };
+        std::fs::read_dir(d).ok().map(|rd| {
+            let names = rd.flatten().filter(there);
+            names.map(|e| name_key(&e.file_name())).collect()
+        })
     };
     let seen = Arc::new(Dir {
         checked_at,
@@ -278,10 +334,7 @@ pub fn exists(path: &Path) -> bool {
         return path.exists();
     };
     match (path.parent(), path.file_name()) {
-        (Some(d), Some(name)) => dir(d, e)
-            .names
-            .as_ref()
-            .is_some_and(|n| n.contains(&name_key(name))),
+        (Some(d), Some(name)) => dir(d, e).holds(name, &path),
         _ => path.exists(),
     }
 }
@@ -341,11 +394,7 @@ fn known<T: Clone>(
     let (Some(d), Some(name)) = (path.parent(), path.file_name()) else {
         return ask(path);
     };
-    if !dir(d, e)
-        .names
-        .as_ref()
-        .is_some_and(|n| n.contains(&name_key(name)))
-    {
+    if !dir(d, e).holds(name, path) {
         return None;
     }
     if let Some((at, v)) = facts.get(path)
