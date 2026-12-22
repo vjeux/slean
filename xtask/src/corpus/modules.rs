@@ -477,13 +477,13 @@ mod tests {
                 })
             }
         }
-        let githash = format!("{:040x}", tag as u64 + 1);
+        let version = format!("4.0.{}", tag);
         let bytes = Compactor::new(0x1000_0000)
             .write_part(
                 &Empty,
                 Child::Obj(0),
-                slean_base::lean_release::VERSION,
-                &githash,
+                &version,
+                slean_base::lean_release::GITHASH,
                 slean_olean::header::FLAG_GMP,
                 2,
             )

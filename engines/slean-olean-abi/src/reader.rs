@@ -699,8 +699,8 @@ fn known_version(version: u8) -> bool {
 }
 
 /// A region's header as `lean_compacted_region_read` checks it (lean4 `src/library/module.cpp`):
-/// its marker, then a version this Lean reads and this build's flags. Its version and base
-/// address, or the message Lean gives, `path` naming the file.
+/// its marker, then a version this Lean reads, this build's flags and the commit of this Lean (spec 017
+/// FR2). Its version and base address, or the message Lean gives, `path` naming the file.
 fn region_header(path: &str, header: &[u8]) -> Result<(u8, usize), String> {
     if header.len() < HEADER_SIZE || &header[..5] != b"olean" {
         return Err(format!("failed to read file '{path}', invalid header"));
@@ -709,6 +709,7 @@ fn region_header(path: &str, header: &[u8]) -> Result<(u8, usize), String> {
     if !known_version(header[5])
         || (header[6] != crate::FLAGS
             && header[6] != crate::FLAGS | slean_olean::header::FLAG_PACK_REFS)
+        || !slean_olean::header::of_this_lean(header)
     {
         return Err(format!("failed to read file '{path}', incompatible header"));
     }
@@ -1114,6 +1115,9 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
             read().map_err(|e: std::io::Error| format!("failed to read '{path}': {e}"))?;
         if bytes.len() < HEADER_SIZE || &bytes[..5] != b"olean" || bytes[6] != crate::FLAGS {
             return Err(format!("failed to read file '{path}', invalid header"));
+        }
+        if !slean_olean::header::of_this_lean(&bytes) {
+            return Err(format!("failed to read file '{path}', incompatible header"));
         }
         let version = bytes[5];
         let data = if known_version(version) {
@@ -1878,7 +1882,14 @@ mod tests {
 
     fn part(version: u8) -> Vec<u8> {
         Compactor::new(0x1000_0000)
-            .write_part(&One, Child::Obj(0), "4.37.0", &"0".repeat(40), 1, version)
+            .write_part(
+                &One,
+                Child::Obj(0),
+                "4.37.0",
+                slean_base::lean_release::GITHASH,
+                1,
+                version,
+            )
             .unwrap()
     }
 
@@ -1919,7 +1930,7 @@ mod tests {
                 &One,
                 Child::Obj(0),
                 slean_base::lean_release::VERSION,
-                &"0".repeat(40),
+                slean_base::lean_release::GITHASH,
                 crate::FLAGS,
                 written,
             )
@@ -1937,7 +1948,7 @@ mod tests {
                 Ok(Node::String(self.0, 1))
             }
         }
-        let version = &"0".repeat(40);
+        let version = slean_base::lean_release::GITHASH;
         Compactor::new(base)
             .write_part(
                 &Text(text),
@@ -1968,7 +1979,7 @@ mod tests {
                 })
             }
         }
-        let version = &"0".repeat(40);
+        let version = slean_base::lean_release::GITHASH;
         let mut first = Compactor::new(base)
             .write_part(
                 &Pair(texts),

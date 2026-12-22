@@ -3499,7 +3499,7 @@ mod tests {
                         &g,
                         Child::Obj(id),
                         slean_base::lean_release::VERSION,
-                        &"0".repeat(40),
+                        slean_base::lean_release::GITHASH,
                         1,
                         2,
                     )

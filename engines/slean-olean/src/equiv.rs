@@ -1835,7 +1835,10 @@ mod tests {
         let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("tests/data/equiv")
             .join(name);
-        Image::open_module(&p).unwrap()
+        let mut bytes = std::fs::read(&p).unwrap();
+        // (every branch's tests read them, as files of its own release: spec 017 FR2)
+        bytes[40..80].copy_from_slice(slean_base::lean_release::GITHASH.as_bytes());
+        Image::from_parts(vec![crate::image::Part::from_vec(p, bytes).unwrap()]).unwrap()
     }
 
     /// The `_uniq.<N>` names reachable from [`UNIQ_RENAMED`]'s entries in `img`: (extension, entry
@@ -2319,7 +2322,7 @@ mod tests {
                     self,
                     root,
                     slean_base::lean_release::VERSION,
-                    &"0".repeat(40),
+                    slean_base::lean_release::GITHASH,
                     crate::header::FLAG_GMP,
                     2,
                 )
