@@ -13,9 +13,9 @@ fn name<C: ArenaCtx>(chk: &mut Checker<'_, C>, dotted: &'static str) -> NameId {
     C::static_name(chk, dotted)
 }
 
-/// `e` without metadata at its head (reads 16-byte `ExprNode` directly, zero cold-table access).
+/// `e.consumeMData` (reads 16-byte `ExprNode` directly, zero cold-table access).
 #[inline]
-fn strip_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
+pub fn consume_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
     loop {
         let n = chk.st.expr(e);
         if n.kind() != slean_term::ExprKind::MData {
@@ -54,7 +54,7 @@ fn clean_spine_small<C: ArenaCtx>(
 #[inline]
 fn matched<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     let e = crate::inst_if_mvar_app(chk, e);
-    strip_mdata(chk, e)
+    consume_mdata(chk, e)
 }
 
 /// The head constant's name and the arguments when `e` is an application of a constant.
@@ -170,7 +170,7 @@ pub(crate) fn is_inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &str, i: Exp
 
 /// `evalNat e` (structural instance tests).
 pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<BigUint> {
-    let e = strip_mdata(chk, e);
+    let e = consume_mdata(chk, e);
     match chk.st.expr_view(e) {
         ExprView::NatSmall(n) => return Some(BigUint::from(n)),
         ExprView::NatBig(n) => return Some(chk.st.nat(n).clone()),

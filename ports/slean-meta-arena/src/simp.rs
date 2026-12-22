@@ -462,6 +462,9 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `trySynthInstance ty` at the call's own local context: the instance, or none (a failure or
     /// a stuck search).
     fn simp_synth_instance(chk: &mut Checker<'_, Self>, ty: ExprId) -> R<Option<ExprId>>;
+    /// `Sym.getBuiltinInstance? ty` (Lean/Meta/Sym/SynthInstance.lean): core's instance of an operation of
+    /// `Nat` or `Int`.
+    fn simp_builtin_instance(chk: &mut Checker<'_, Self>, ty: ExprId) -> Option<ExprId>;
     /// `tactic.skipAssignedInstances`
     fn simp_skip_assigned_instances(chk: &mut Checker<'_, Self>) -> bool;
     /// `backward.defeqAttrib.useBackward`: `dsimp` rewrites with `[backward_defeq]` theorems too.
@@ -539,9 +542,8 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
 
     /// `(← Match.getEquationsFor n).eqnNames`, made where the splitter is not on this branch, each
     /// as `simpMatchCore` makes its theorem: `.decl eqn`, the constant as its proof,
-    /// `rfl`/`backwardRfl` by `isRflTheorem`/`isBackwardRflTheorem`. `None`: those read no
-    /// `[defeq]` attribute (`backward.dsimp.useDefEqAttr` off).
-    fn simp_match_eqns(chk: &mut Checker<'_, Self>, n: NameId) -> R<Option<Vec<SimpThm>>>;
+    /// `rfl`/`backwardRfl` by `isRflTheorem`/`isBackwardRflTheorem`.
+    fn simp_match_eqns(chk: &mut Checker<'_, Self>, n: NameId) -> R<Vec<SimpThm>>;
 
     /// The question's declaration index (`LocalDecl.index`) of the foreign free variable `x`.
     fn simp_fvar_index(chk: &mut Checker<'_, Self>, x: slean_term::FVarId) -> Option<u64>;
@@ -3220,8 +3222,7 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
     let meta_cfg = s.meta_cfg;
     let trace_unfold = s.traces.rewrite;
     with_cfg(chk, meta_cfg, |chk| {
-        if cfg.beta && matches!(chk.st.expr_view(f), ExprView::Lam(..)) {
-            // `f.isHeadBetaTargetFn false`: a lambda (an `mdata` around one is not);
+        if cfg.beta && crate::assign::is_head_beta_target_fn(chk, f) {
             // `f.betaRev e.getAppRevArgs`.
             let (f, args) = spine(chk, e);
             return Ok(crate::beta_rev(chk, f, &args, false));
@@ -3238,8 +3239,7 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         // constructor, an auxiliary recursor (`casesOn`, ...) or `noConfusion` unfolded: Meta's
         // `whnfCore` reductions the kernel does not know.
         if cfg.iota
-            && matches!(chk.st.expr_view(e), ExprView::App(..))
-            && let Some(r) = C::reduce_app(chk, e)?
+            && let Some(r) = reduce_rec_matcher(chk, e)?
         {
             return Ok(r);
         }
@@ -3265,6 +3265,16 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
             None => fold_raw_nat_lit(chk, e),
         }
     })
+}
+
+/// `reduceRecMatcher? e` (Lean/Meta/WHNF.lean): the metadata around `e` consumed, one step of an
+/// application headed by a matcher, a recursor, `Quot`'s or an auxiliary definition.
+pub fn reduce_rec_matcher<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
+    let e = crate::offset::consume_mdata(chk, e);
+    if !matches!(chk.st.expr_view(e), ExprView::App(..)) {
+        return Ok(None);
+    }
+    C::reduce_app(chk, e)
 }
 
 /// `expandLet e vs zetaHave` (Lean/Meta/WHNF.lean): the `let`s (and `have`s under `zetaHave`) at
@@ -3362,15 +3372,20 @@ fn unfold<C: SimpHost>(chk: &mut Checker<'_, C>, cfg: &SimpConfig, e: ExprId) ->
     // `unfoldDeclToUnfold?`: a partial application is not unfolded (issue #2042) unless
     // `unfoldPartialApp` or smart unfolding.
     if !cfg.unfold_partial_app && !C::simp_smart_unfolding(chk, fname) {
-        // `cinfo.value?`, its `getNumHeadLambdas`.
-        let Some(value) = chk.constant_value(fname) else {
+        // `cinfo.value?`, its `getNumHeadLambdas` (through metadata).
+        let Some(mut v) = chk.constant_value(fname) else {
             return Ok(None);
         };
         let mut arity = 0;
-        let mut v = value;
-        while let ExprView::Lam(_, _, b, _) = chk.st.expr_view(v) {
-            arity += 1;
-            v = b;
+        loop {
+            match chk.st.expr_view(v) {
+                ExprView::Lam(_, _, b, _) => {
+                    arity += 1;
+                    v = b;
+                }
+                ExprView::MData(_, b) => v = b,
+                _ => break,
+            }
         }
         if arity > args.len() {
             return Ok(None);
@@ -3506,13 +3521,8 @@ fn simp_match<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) ->
     if !s.cfg.iota {
         return Ok(None);
     }
-    // `reduceRecMatcher?`: annotations consumed, an application.
-    let e0 = crate::simp_arith::consume_mdata(chk, e);
-    if matches!(chk.st.expr_view(e0), ExprView::App(..)) {
-        let meta_cfg = s.meta_cfg;
-        if let Some(r) = with_cfg(chk, meta_cfg, |chk| C::reduce_app(chk, e0))? {
-            return Ok(Some(Step::Visit(Res::of(r))));
-        }
+    if let Some(r) = with_cfg(chk, s.meta_cfg, |chk| reduce_rec_matcher(chk, e))? {
+        return Ok(Some(Step::Visit(Res::of(r))));
     }
     let ExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(e)) else {
         return Ok(None);
@@ -3541,9 +3551,7 @@ pub fn simp_match_core<C: SimpHost>(
     e: ExprId,
     c: NameId,
 ) -> R<Option<Res>> {
-    let Some(eqns) = C::simp_match_eqns(chk, c)? else {
-        return decline("simp: simpMatch's equation theorems");
-    };
+    let eqns = C::simp_match_eqns(chk, c)?;
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Reducible;
     for thm in eqns {

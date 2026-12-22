@@ -162,10 +162,7 @@ pub(crate) fn instantiate_beta_rev_range<C: ArenaCtx>(
         return e;
     }
     let lam = args[start..stop].iter().any(|&a| {
-        let mut a = a;
-        while let ExprView::MData(_, x) = chk.st.expr_view(a) {
-            a = x;
-        }
+        let a = crate::offset::consume_mdata(chk, a);
         matches!(chk.st.expr_view(a), ExprView::Lam(..))
     });
     if !lam {
