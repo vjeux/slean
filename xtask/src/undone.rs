@@ -226,13 +226,23 @@ fn found_elsewhere(lines: &[&str]) -> Vec<bool> {
         let n = lines[i + 1..].iter().position(ends);
         found[i..n.map_or(lines.len(), |n| i + n + 2)].fill(true);
     }
-    let mut open = false;
+    // (the brackets of an attribute that are open; those in its strings aren't its own)
+    let mut open = 0;
     for (l, found) in lines.iter().zip(&mut found) {
-        let l = l.trim();
-        let starts = l.starts_with("#[");
-        if starts || open {
-            *found = true;
-            open = !(l.ends_with(")]") || starts && l.ends_with(']'));
+        let mut rest = l.trim();
+        while open > 0 || rest.starts_with("#[") {
+            let mut quoted = false;
+            let end = rest.char_indices().find(|&(_, c)| {
+                quoted ^= c == '"';
+                open += (c == '[' && !quoted) as usize;
+                open -= (c == ']' && !quoted) as usize;
+                c == ']' && !quoted && open == 0
+            });
+            rest = end.map_or("", |(i, _)| rest[i + 1..].trim_start());
+            *found = rest.is_empty() || rest.starts_with("//");
+            if rest.is_empty() {
+                break;
+            }
         }
     }
     found
