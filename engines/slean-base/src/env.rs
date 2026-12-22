@@ -54,6 +54,10 @@ pub const USER_VARS: &[Entry] = &[
         "`0`: interpreted code is never compiled to native code just in time.",
     ),
     e(
+        "SLEAN_AOT",
+        "`1`: Lake compiles a workspace's packages ahead of time, in the background, and the Lean code that runs there uses that library; unset, neither (spec 015 FR4).",
+    ),
+    e(
         "SLEAN_REPL_SERVER",
         "A socket: `slean repl` sends its session to the shared REPL server there.",
     ),
@@ -862,7 +866,6 @@ pub const RETIRED: &[&str] = &[
     "SLEAN_PAR_KERNEL",
     "SLEAN_PAR_KERNEL_LOG",
     "SLEAN_SPEC_FREEZE",
-    "SLEAN_AOT",
     "SLEAN_AOT_CHARGE",
     "SLEAN_AOT_LOG",
     "SLEAN_AOT_VERBOSE",

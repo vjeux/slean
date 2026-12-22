@@ -129,7 +129,7 @@ slean's JIT and ahead-of-time compiler read the bounds that types give natural n
 
 slean reads its settings from `SLEAN_*` variables, which stock Lean ignores:
 
-- **Single settings:** `SLEAN_PACK`, `SLEAN_PROOF_CACHE`, `SLEAN_CDN`, `SLEAN_JIT` and `SLEAN_REPL_SERVER`.
+- **Single settings:** `SLEAN_PACK`, `SLEAN_PROOF_CACHE`, `SLEAN_CDN`, `SLEAN_JIT`, `SLEAN_AOT` and `SLEAN_REPL_SERVER`. `SLEAN_AOT=1` has Lake compile a workspace's packages to native code in the background after a build, and Lean code run in the workspace uses it. It is off by default because it can still run a dependency's old code after `lake clean <dependency>`.
 - **Lists, comma-separated:**
   - `SLEAN_OFF=<feature>` turns off an optimization.
   - `SLEAN_LOG=<area>[=<file>]` writes a log for an area.
