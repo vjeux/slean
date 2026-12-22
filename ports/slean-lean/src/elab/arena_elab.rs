@@ -2336,7 +2336,7 @@ fn lower_ident(
     };
     if private_needs_lean(&ctx.env, &decl_name)
         || crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
-        || crate::env::environment::find(&ctx.env, &decl_name, false).is_none()
+        || !crate::env::environment::contains_name(&ctx.env, &decl_name, false)
     {
         return Ok(None);
     }

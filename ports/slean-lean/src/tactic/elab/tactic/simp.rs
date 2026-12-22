@@ -1328,7 +1328,10 @@ pub fn elab_simp_locals(
     use lean_types::lean::data::s_map::SMapApi as _;
     use lean_types::lean::declaration::ConstantInfoView;
     let env = m.inner().env().clone();
-    let map2 = crate::env::environment::constants(env).map2().clone();
+    // Its names and kinds: a definition's value is read where it is unfolded.
+    let map2 = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Kind)
+        .map2()
+        .clone();
     let mut thms = thms;
     // `map₂.toList`: `foldl (fun ps k v => (k, v) :: ps) []`, so the fold's order reversed.
     let mut entries: Vec<(Name, lean_types::lean::declaration::ConstantInfo)> = {

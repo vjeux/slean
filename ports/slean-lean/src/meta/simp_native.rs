@@ -2061,7 +2061,7 @@ fn run(
     }
     let fallback = move |n: &Obj| -> Option<Obj> {
         let n = <Name as Value>::cast_ref(n);
-        crate::env::environment::find(&menv, n, false)
+        crate::env::environment::find_for_loader(&menv, n)
             .map(|c| c.into_obj())
             .or_else(|| foreign::added(n))
     };

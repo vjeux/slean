@@ -736,9 +736,7 @@ pub fn doc_m_exec<T: Value>(
     use lean_types::lean::meta::basic::ContextApi as _;
     without_modifying_env(t, |t| {
         let env = t.inner().inner().env();
-        let consts = crate::env::environment::constants(env);
-        let ci = smap_find_const(consts.as_obj(), &decl_name);
-        let Some(ci) = ci.get().cloned() else {
+        let Some(ci) = find_const(env, &decl_name) else {
             let msg = m!(
                 "Unknown constant ",
                 msg::of_name(&decl_name),
@@ -2617,8 +2615,12 @@ fn find_const(
     env: lean_types::lean::environment::LeanEnvironment,
     decl_name: &Name,
 ) -> Option<lean_types::lean::declaration::ConstantInfo> {
-    let consts = crate::env::environment::constants(env);
-    smap_find_const(consts.as_obj(), decl_name).get().cloned()
+    crate::env::environment::kernel_find(
+        env.checked().get(),
+        decl_name,
+        slean_record::ConstPart::Body,
+    )
+    .cloned()
 }
 
 /// `checkContentParamType declName expected`: the declaration's last parameter has type
@@ -4671,15 +4673,6 @@ pub(crate) fn mvar_id_assign_term(
 
 /// `consts.find? n` of the environment's constant map (`map₂` first: v4.36's `SMap.find?` in stage 2,
 /// v4.37's `ConstMap.find?`).
-pub(crate) fn smap_find_const(
-    consts: &Obj,
-    n: &Name,
-) -> LOption<lean_types::lean::declaration::ConstantInfo> {
-    use slean_rt::containers::const_map::ConstMapExt as _;
-    let m = lean_types::compat::KernelConstants::cast_ref(consts);
-    LOption::from_option(m.find(n).cloned())
-}
-
 /// `consts.toList` of the environment's constant map (its `fold`, each entry consed onto the list:
 /// v4.36's `SMap.toList`, v4.37's `ConstMap.toList`, imported constants first in their tries' order).
 pub(crate) fn smap_const_list(

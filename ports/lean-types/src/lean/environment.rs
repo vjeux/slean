@@ -17,7 +17,10 @@ pub struct AsyncConstantInfo {
     #[lean(scalar = u8)]
     kind: ConstantKind,
     sig: crate::Task<crate::lean::declaration::ConstantVal>,
-    const_info: crate::Task<crate::lean::declaration::ConstantInfo>,
+    /// A theorem's proof among it: whoever reads it records the read (spec 031 FR88, spec 043 FR5:
+    /// slean-lean's `aci_to_constant_info`, `record_info`), or has no recording to keep.
+    #[lean("constInfo")]
+    const_info_unrecorded: crate::Task<crate::lean::declaration::ConstantInfo>,
 }
 
 #[lean_obj::lean_enum("Lean.ConstantKind")]
@@ -201,7 +204,11 @@ pub struct Diagnostics {
     ctor = "_private.Lean.Environment.0.Lean.Kernel.Environment.mk"
 )]
 pub struct KernelEnvironment {
-    constants: crate::lean::data::s_map::SMap<
+    /// Every constant, its proof or value among it: whoever reads one records the read (spec 031
+    /// FR88, spec 043 FR5: slean-lean's `kernel_find` and `constants_up_to`, the kernel's loader),
+    /// or has no recording to keep.
+    #[lean("constants")]
+    constants_unrecorded: crate::lean::data::s_map::SMap<
         crate::init::prelude::Name,
         crate::lean::declaration::ConstantInfo,
     >,

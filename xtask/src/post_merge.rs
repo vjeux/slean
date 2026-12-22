@@ -34,8 +34,9 @@ pub const USAGE: &str =
       against Lean's (`aot-bench --runs 1`, spec 004 FR63), failing on a program that ran at the
       last check and does not now (`--no-executables` skips it), and runs the trusted crates'
       tests, the adversarial soundness corpus and the soundness fuzzers against stock Lean (`oracle
-      soundness-corpus`, `oracle soundness-fuzz`), and the kernel on stock Lean's exports of `Init`,
-      `Std` and Mathlib, failing on any red one (spec 004 FR68; `--no-soundness`
+      soundness-corpus`, `oracle soundness-fuzz`), the kernel on stock Lean's exports of `Init`,
+      `Std` and Mathlib, and the scenarios of commands reused after an edit (`incr-check`,
+      `lsp-replay`), failing on any red one (spec 004 FR68; `--no-soundness`
       skips them). Exits 1 on new
       failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
@@ -628,10 +629,69 @@ const TRUSTED_CRATES: &[&str] = &[
     "slean-pack",
 ];
 
+/// spec 004 FR68: the runs that check what the commands an edit let slean reuse say (spec 043 FR5: a
+/// proof that no longer holds, or that now uses an axiom, reported as it was): the scenarios of a run
+/// loading a snapshot, with what their recordings hold, and the language server's edits, each
+/// version's answers a fresh server's and its diagnostics those of `stock`'s server; the edits
+/// below `#print axioms` with the proof cache and with the packs off too.
+fn reuse_runs(root: &Path, stock: &Path) -> Vec<(&'static str, Vec<String>)> {
+    let edits = |args: &[&str], files: &[&str]| -> Vec<String> {
+        let dir = root.join("tests/lsp-edits");
+        let paths = files
+            .iter()
+            .map(|f| dir.join(f).to_string_lossy().into_owned());
+        ["lsp-replay", "--versions", "--root", "tests/lsp-edits"]
+            .iter()
+            .chain(args)
+            .map(|a| a.to_string())
+            .chain(paths)
+            .collect()
+    };
+    let axioms = [
+        "axioms_of_a_proof.lean",
+        "axioms_variants.lean",
+        "axioms_import_lean.lean",
+    ];
+    let stock = stock.to_string_lossy();
+    vec![
+        ("incr-check", vec!["incr-check".to_string()]),
+        ("lsp-replay", edits(&["--compare", "--hovers"], &["."])),
+        (
+            "lsp-replay against stock Lean",
+            edits(&["--reference", &stock], &["."]),
+        ),
+        (
+            "lsp-replay without the proof cache",
+            edits(&["--compare", "--env", "SLEAN_PROOF_CACHE=0"], &axioms),
+        ),
+        (
+            "lsp-replay without packs",
+            edits(&["--compare", "--env", "SLEAN_PACK=0"], &axioms),
+        ),
+    ]
+}
+
+/// [`reuse_runs`] with the cycle's toolchain: OK, or the red ones.
+fn reuse_check(root: &Path) -> Result<String, String> {
+    let stock = crate::abi_gen::resolve_sysroot()?.join("bin/lean");
+    let mut red = vec![];
+    for (name, args) in reuse_runs(root, &stock) {
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        if !xtask(root, &args)? {
+            red.push(name);
+        }
+    }
+    if red.is_empty() {
+        Ok("OK".into())
+    } else {
+        Err(format!("{} red, see above", red.join(", ")))
+    }
+}
+
 /// spec 004 FR68 (correctness first, spec 006 FR16): the cycle's soundness checks, with its toolchain:
 /// the trusted crates' tests, the adversarial soundness corpus, the differential soundness fuzzers
-/// against stock Lean, and the kernel on stock Lean's exports of `Init`, `Std` and Mathlib; its
-/// line, failing on any red part.
+/// against stock Lean, the kernel on stock Lean's exports of `Init`, `Std` and Mathlib, and the
+/// commands reused after an edit ([`reuse_runs`]); its line, failing on any red part.
 fn soundness_check(root: &Path, head: &str) -> Result<String, String> {
     let t = std::time::Instant::now();
     let oracle = |corpus: &str| match xtask(root, &["oracle", corpus]) {
@@ -647,6 +707,7 @@ fn soundness_check(root: &Path, head: &str) -> Result<String, String> {
         ("soundness-corpus", oracle("soundness-corpus")),
         ("soundness-fuzz", oracle("soundness-fuzz")),
         ("stock Lean's exports", crate::tcb::exports(root, true)),
+        ("the commands an edit reuses", reuse_check(root)),
     ];
     soundness_line(head, t.elapsed().as_secs(), &parts)
 }
@@ -3009,7 +3070,31 @@ mod tests {
         assert_eq!(super::failing_in(&v).len(), 3);
     }
 
-    /// spec 004 FR68: a cycle's soundness check passes when its four parts pass, saying what each
+    /// spec 004 FR68, spec 043 FR5: every cycle runs the scenarios of commands reused after an edit:
+    /// a loaded snapshot's, the language server's against a fresh server and against stock Lean,
+    /// and those below `#print axioms` with the proof cache and with the packs off; every file they
+    /// name is in the repository.
+    #[test]
+    fn every_cycle_checks_the_commands_an_edit_reuses() {
+        let root = crate::util::repo_root();
+        let runs = super::reuse_runs(&root, std::path::Path::new("/stock/bin/lean"));
+        assert_eq!(runs[0].1, ["incr-check"]);
+        let has = |i: usize, a: &str| runs[i].1.iter().any(|x| x == a);
+        assert!(has(1, "--compare") && has(1, "--hovers"));
+        assert!(has(2, "--reference") && has(2, "/stock/bin/lean"));
+        assert!(has(3, "SLEAN_PROOF_CACHE=0") && has(4, "SLEAN_PACK=0"));
+        for (name, args) in &runs[1..] {
+            let files: Vec<_> = args.iter().filter(|a| a.starts_with('/')).collect();
+            let files: Vec<_> = files.iter().filter(|a| !a.starts_with("/stock")).collect();
+            assert!(!files.is_empty(), "{name}");
+            assert!(
+                files.iter().all(|f| Path::new(f).exists()),
+                "{name}: {files:?}"
+            );
+        }
+    }
+
+    /// spec 004 FR68: a cycle's soundness check passes when its parts pass, saying what each
     /// checked, and fails with what each red part reported otherwise, naming no green one.
     #[test]
     fn a_red_soundness_part_fails_the_cycle() {

@@ -70,9 +70,9 @@ impl M<'_> {
             c.clone(),
             LArray::from_vec(Vec::new()),
         );
+        // A read of the constant's proof or value (spec 043 FR5).
         let info: Option<ConstantInfo> =
-            crate::env::environment::kernel_find_q(self.kenv.clone(), c.clone())
-                .get()
+            crate::env::environment::kernel_find(self.kenv, c, slean_record::ConstPart::Body)
                 .cloned();
         if let Some(info) = info {
             match info.view() {
@@ -423,7 +423,7 @@ pub fn eae_export_entries_ex_l(_capacity: Obj, env: Obj, s: Obj) -> Obj {
     let kenv = env.checked().get().clone();
     let map2 = {
         use slean_rt::containers::const_map::ConstMapExt as _;
-        kenv.constants().local()
+        kenv.constants_unrecorded().local()
     };
     let all_names: Vec<Name> = map2.foldl(Vec::new(), |mut names, name, _| {
         if crate::env::environment::find_q(exported_env.clone(), name.clone(), false)

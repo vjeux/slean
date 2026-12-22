@@ -198,6 +198,8 @@ struct Read {
     hash: u64,
     parts: Vec<Part>,
     found: Option<SharedObj>,
+    /// Whether the check had the constant's value ([`record_value`]).
+    value: bool,
 }
 
 /// What a speculative check read from its environment.
@@ -247,8 +249,27 @@ pub(crate) fn record_find(n: &Name, found: Option<&Obj>) {
             }
         };
         let i = r.reads.len();
-        r.reads.push(Read { hash, parts, found });
+        r.reads.push(Read {
+            hash,
+            parts,
+            found,
+            value: false,
+        });
         r.by_hash.entry(hash).or_default().push(i);
+    });
+}
+
+/// Records that the speculative check running on this thread has the value of the constant `n`,
+/// which it looked up ([`record_find`]).
+pub(crate) fn record_value(n: &Name) {
+    RECORDER.with(|r| {
+        let mut r = r.borrow_mut();
+        let Recorder { reads, by_hash, .. } = &mut *r;
+        for &i in by_hash.get(&n.hash()).into_iter().flatten() {
+            if name_has_parts(n, &reads[i].parts) {
+                reads[i].value = true;
+            }
+        }
     });
 }
 
@@ -1031,6 +1052,9 @@ pub(crate) fn consume(
     // The validation's lookups allocate; they are not the check's.
     let hb = heartbeats();
     let valid = validate(kenv, &spec);
+    if valid && slean_record::active() {
+        record_reads(kenv, &spec.reads);
+    }
     set_heartbeats(hb);
     if !valid {
         log(d, "miss: environment differs");
@@ -1133,6 +1157,23 @@ fn validate(kenv: &Environment, spec: &Spec) -> bool {
     })
 }
 
+/// spec 031 FR88, spec 043 FR5: what the speculative check read of the file's constants (and those it
+/// did not find), recorded in the frame of the command whose check it stands in for.
+fn record_reads(kenv: &Environment, reads: &[Read]) {
+    use lean_types::lean::declaration::ConstantInfo;
+    for r in reads {
+        let n = mk_name_of_parts(&r.parts);
+        let found = r.found.as_ref().map(|o| ConstantInfo::cast_ref(o.get()));
+        if found.is_some_and(|ci| kenv.is_imported_const(&n, ci)) {
+            continue;
+        }
+        slean_record::record_local(
+            slean_record::keyed::name_fp(&n),
+            crate::nbe_bridge::part_read(found, r.value),
+        );
+    }
+}
+
 /// Whether the real environment's `imports_identity` and `header_identity` match the speculative
 /// environment's by pointer identity (spec 014 FR41).
 fn env_identities_match(
@@ -1179,6 +1220,7 @@ mod tests {
             hash: 0,
             parts: name.iter().map(|s| Part::Str((*s).into())).collect(),
             found: found.map(|a| lean_obj::Shared::new(Obj::boxed(a))),
+            value: false,
         }
     }
 

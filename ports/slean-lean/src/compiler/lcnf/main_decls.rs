@@ -52,9 +52,10 @@ pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     if is_extern(env.clone(), decl_name.clone()) {
         return Ok(true);
     }
-    let constants = crate::env::environment::constants(env.clone());
+    let kenv = env.checked().get();
     let Some(info) =
-        slean_rt::containers::const_map::ConstMapExt::find(&constants, decl_name).cloned()
+        crate::env::environment::kernel_find(kenv, decl_name, slean_record::ConstPart::Body)
+            .cloned()
     else {
         return Ok(false);
     };

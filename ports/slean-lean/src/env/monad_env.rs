@@ -65,7 +65,7 @@ fn info_of_kind<T>(
     pick: impl Fn(&ConstantInfoView<'_>) -> Option<T>,
 ) -> Result<Option<T>, ()> {
     match find_async_q(env, n, false).get() {
-        Some(c) if c.kind() == k => match pick(&c.const_info().get().view()) {
+        Some(c) if c.kind() == k => match pick(&c.const_info_unrecorded().get().view()) {
             Some(v) => Ok(Some(v)),
             None => Err(()),
         },

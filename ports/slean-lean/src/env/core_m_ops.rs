@@ -1287,11 +1287,13 @@ pub fn do_compile(
     log_errors: bool,
 ) -> Result<Obj, Exception> {
     use lean_types::lean::core_m::StateApi;
-    use slean_rt::containers::const_map::ConstMapExt as _;
     let env = m.with_state(|s| s.env().clone());
     if !decls.is_empty() {
-        let cs = crate::env::environment::constants(env);
-        if decls.iter().any(|d| !cs.contains(d)) {
+        let kenv = env.checked().get();
+        let known = |d: &Name| {
+            crate::env::environment::kernel_find(kenv, d, slean_record::ConstPart::Exists).is_some()
+        };
+        if !decls.iter().all(known) {
             return Ok(unit());
         }
     }
@@ -1386,12 +1388,14 @@ pub fn compile_decls(
         lean_types::Option::some(tk.clone()),
         desc,
     )?;
-    let t = lean_types::externs::init::system::io::base_io_map_task::<Obj, Obj>(
-        check_act,
-        lean_types::Task::from_obj(env.checked().clone().into_obj()),
-        Nat::small(0),
-        false,
-    );
+    let t = slean_rt::task_reads::by_ports(|| {
+        lean_types::externs::init::system::io::base_io_map_task::<Obj, Obj>(
+            check_act,
+            lean_types::Task::from_obj(env.checked().clone().into_obj()),
+            Nat::small(0),
+            false,
+        )
+    });
     let task = SnapshotTask::mk(
         lean_types::Option::none(),
         lean_types::lean::language::basic::ReportingRange::from_obj(Obj::boxed(2)),

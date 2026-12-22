@@ -264,7 +264,7 @@ pub fn census(env: &LeanEnvironment) -> String {
     for (name, bytes) in declaration_parts(&mut c, &header) {
         parts.push((name.into(), bytes));
     }
-    let consts = kenv.constants();
+    let consts = kenv.constants_unrecorded();
     parts.push(("constants (map\u{2081})".into(), c.walk(consts.as_obj())));
     // v4.37 keeps the imports' constant index in the constants' map (`ConstMap.map₁`).
 

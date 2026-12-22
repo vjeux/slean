@@ -102,14 +102,28 @@ pub enum ConstPart {
     Body = 3,
 }
 
+impl ConstPart {
+    /// The part numbered `p` (`part as u128`), if one is.
+    fn of(p: u128) -> Option<ConstPart> {
+        Some(match p {
+            0 => ConstPart::Exists,
+            1 => ConstPart::Kind,
+            2 => ConstPart::Interface,
+            3 => ConstPart::Body,
+            _ => return None,
+        })
+    }
+}
+
 /// What a read looked at. Keys are content fingerprints (of names, key sequences, paths), never
 /// process-local ids, so that a recording can be validated in another process or machine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Read {
     /// A constant, by name.
     Const { name: Fp, part: ConstPart },
-    /// Iteration over a set of constants (`scope` fingerprints which set: imported, local, a prefix).
-    ConstSet { scope: Fp },
+    /// Every constant, each up to its `part`: an iteration over them, or their map given to code
+    /// whose own lookups in it nothing records ([`record_consts`]).
+    Consts { part: ConstPart },
     /// A whole environment extension's state.
     Ext { ext: Fp },
     /// One key of an extension with keyed access.
@@ -176,7 +190,7 @@ impl Read {
         };
         match *self {
             Read::Const { name, part } => put(0, &[name, part as u128]),
-            Read::ConstSet { scope } => put(1, &[scope]),
+            Read::Consts { part } => put(1, &[part as u128]),
             Read::Ext { ext } => put(2, &[ext]),
             Read::ExtKey { ext, key } => put(3, &[ext, key]),
             Read::Index { index, path, key } => put(4, &[index, path, key]),
@@ -205,21 +219,14 @@ impl Read {
             *input = rest;
             Some(u128::from_le_bytes(*b))
         };
-        let part = |p: u128| -> Option<ConstPart> {
-            Some(match p {
-                0 => ConstPart::Exists,
-                1 => ConstPart::Kind,
-                2 => ConstPart::Interface,
-                3 => ConstPart::Body,
-                _ => return None,
-            })
-        };
         Some(match tag {
             0 => Read::Const {
                 name: field()?,
-                part: part(field()?)?,
+                part: ConstPart::of(field()?)?,
             },
-            1 => Read::ConstSet { scope: field()? },
+            1 => Read::Consts {
+                part: ConstPart::of(field()?)?,
+            },
             2 => Read::Ext { ext: field()? },
             3 => Read::ExtKey {
                 ext: field()?,
@@ -399,10 +406,10 @@ struct FrameState {
     thread: std::thread::ThreadId,
 }
 
-/// A recording frame. Cloning shares the frame, also across threads (for tasks spawned inside
-/// the query, which the runtime makes current on their worker thread).
+/// A recording frame, with its number ([`reader`]). Cloning shares the frame, also across threads
+/// (for tasks spawned inside the query, which the runtime makes current on their worker thread).
 #[derive(Clone)]
-pub struct Frame(Arc<Mutex<FrameState>>);
+pub struct Frame(Arc<Mutex<FrameState>>, u64);
 
 thread_local! {
     static CURRENT: RefCell<Vec<Frame>> = const { RefCell::new(Vec::new()) };
@@ -434,7 +441,8 @@ impl FrameState {
 
 impl Frame {
     fn new() -> Frame {
-        Frame(Arc::new(Mutex::new(FrameState {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let state = FrameState {
             reads: Vec::new(),
             marks: FxHashMap::default(),
             writes: Vec::new(),
@@ -446,7 +454,11 @@ impl Frame {
             ext_marks: FxHashMap::default(),
             #[cfg(feature = "keyed")]
             thread: std::thread::current().id(),
-        })))
+        };
+        Frame(
+            Arc::new(Mutex::new(state)),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+        )
     }
 
     fn into_recording(self) -> Recording {
@@ -478,6 +490,27 @@ pub fn wants_reads() -> bool {
     import_reads::on() || active()
 }
 
+/// Whose reads are recorded now: the number of the current frame, outside any the number of the
+/// bound session when it sinks its reads of its imports, 0 for no one's (two relaxed loads in a
+/// process that records nothing). What a memo that outlives a command computed from reads it answers
+/// to the reader that made them only: another would have the answer, and not the reads in its
+/// recording (spec 031 FR88).
+#[inline]
+pub fn reader() -> u64 {
+    if !RECORDING.load(std::sync::atomic::Ordering::Relaxed) && !import_reads::sinking() {
+        return 0;
+    }
+    if !not_suppressed() {
+        return 0;
+    }
+    let frame = CURRENT.with(|c| c.borrow().last().map(|f| f.1));
+    match frame {
+        Some(n) => n,
+        None if import_reads::sinking() => 1 << 63 | slean_rt_core::session::bound_session_id(),
+        None => 0,
+    }
+}
+
 /// Whether this thread records at all (not under [`unrecorded`]).
 #[inline]
 fn not_suppressed() -> bool {
@@ -495,7 +528,7 @@ fn crosses_imports(read: &Read) -> bool {
             | Read::ExtKey { .. }
             | Read::Index { .. }
             | Read::IndexAll { .. }
-            | Read::ConstSet { .. }
+            | Read::Consts { .. }
             | Read::Realized { .. }
             | Read::IoFile { .. }
             | Read::IoEnv { .. }
@@ -560,15 +593,21 @@ static COLLECTING: slean_rt_core::session::SessionLocal<std::sync::atomic::Atomi
 static COLLECTED: PerSession<Vec<CollectedCommand>> = PerSession::new();
 
 /// A command whose frame was collected (spec 031 FR99): where it starts, its syntax's
-/// fingerprint, and its frame, which the tasks it spawned may still record into until they end.
+/// fingerprint, and its frame, which the tasks it spawned may still record into until they end; or
+/// one given back from an earlier version ([`CollectedCommand::given`]), with its recording.
 pub struct CollectedCommand {
     /// The command's byte position in the file.
     pub pos: u64,
     /// The fingerprint of the command's syntax.
     pub syntax: Fp,
-    frame: Frame,
+    reads: CommandReads,
     /// The command's syntax itself, held ([`CollectedCommand::is_for`]).
     stx: StxKeep,
+}
+
+enum CommandReads {
+    Frame(Frame),
+    Given(Arc<Recording>),
 }
 
 /// A command's syntax, held while its frame is open or collected: a command elaborated again, even
@@ -580,15 +619,33 @@ type StxKeep = Option<lean_obj::Shared<lean_obj::Obj>>;
 type StxKeep = ();
 
 impl CollectedCommand {
+    /// spec 043 FR12: the command whose syntax is `stx`, at `pos`, which a splice gave back moved
+    /// from an earlier version instead of elaborating it: the recording of the command it was.
+    #[cfg(feature = "keyed")]
+    pub fn given(pos: u64, stx: &lean_obj::Obj, rec: Arc<Recording>) -> CollectedCommand {
+        CollectedCommand {
+            pos,
+            syntax: syntax_fp_of(stx),
+            reads: CommandReads::Given(rec),
+            stx: Some(lean_obj::Shared::new(stx.clone())),
+        }
+    }
+
     /// Whether nothing can record into the command's frame any more: its thread popped it, and
     /// every task it spawned released it.
     pub fn settled(&self) -> bool {
-        Arc::strong_count(&self.frame.0) == 1
+        match &self.reads {
+            CommandReads::Frame(f) => Arc::strong_count(&f.0) == 1,
+            CommandReads::Given(_) => true,
+        }
     }
 
     /// What the command recorded so far.
-    pub fn recording(&self) -> Recording {
-        self.frame.clone().into_recording()
+    pub fn recording(&self) -> Arc<Recording> {
+        match &self.reads {
+            CommandReads::Frame(f) => Arc::new(f.clone().into_recording()),
+            CommandReads::Given(r) => r.clone(),
+        }
     }
 
     /// Whether this is the frame of the elaboration of the command whose syntax is `stx` (the very
@@ -630,7 +687,7 @@ fn collected(pos: u64, syntax: Fp, frame: Frame, stx: StxKeep) {
         c.push(CollectedCommand {
             pos,
             syntax,
-            frame,
+            reads: CommandReads::Frame(frame),
             stx,
         })
     });
@@ -1389,6 +1446,16 @@ pub fn record_local(name: Fp, part: ConstPart) {
     record_with(Read::Const { name, part }, || local(name).unwrap_or(0));
 }
 
+/// Records in the current frame a read of every constant the file has, each up to its `part`: the
+/// caller goes through them, or gives their map to code whose own lookups in it nothing records.
+/// Its fingerprint is none's: what the read saw is compared constant by constant (spec 031 FR99's
+/// changed constants), never by a version.
+pub fn record_consts(part: ConstPart) {
+    if active() {
+        record_frame_with(Read::Consts { part }, || ABSENT);
+    }
+}
+
 /// Whether recording `read` now would do nothing (no frame, or the frame already read or wrote
 /// it), so that a hook can skip computing its fingerprint.
 pub fn is_recorded(read: &Read) -> bool {
@@ -1806,7 +1873,9 @@ mod encoding_tests {
                 name: u128::MAX,
                 part: ConstPart::Exists,
             },
-            Read::ConstSet { scope: 2 },
+            Read::Consts {
+                part: ConstPart::Interface,
+            },
             Read::Ext { ext: 3 },
             Read::ExtKey { ext: 4, key: 5 },
             Read::Index {
@@ -2289,6 +2358,31 @@ mod tests {
         assert!(!active());
     }
 
+    /// spec 031 FR88: each command's frame is a reader of its own, on every thread that records into
+    /// it, so that what a memo computed for one command does not answer the next; what is read while
+    /// recording is suppressed is no one's.
+    #[test]
+    fn each_frame_is_a_reader_of_its_own() {
+        let ((), _) = recording(|| {
+            let mine = reader();
+            assert_ne!(mine, 0);
+            assert_eq!(unrecorded(reader), 0);
+            let frame = current_frame().expect("inside a frame");
+            let (outside, inside) =
+                std::thread::spawn(move || (reader(), with_frame(frame, reader)))
+                    .join()
+                    .unwrap();
+            assert_eq!(inside, mine);
+            assert_ne!(outside, mine);
+            let (nested, _) = recording(reader);
+            assert_ne!(nested, mine);
+            assert_eq!(reader(), mine);
+        });
+        let (one, _) = recording(reader);
+        let (next, _) = recording(reader);
+        assert_ne!(one, next);
+    }
+
     /// spec 031 FR93: a trace stays valid when only unread state changed.
     #[test]
     fn verifying_traces_cut_off_on_unread_changes() {
@@ -2452,5 +2546,24 @@ mod tests {
         assert!(!cmds[0].orphaned());
         drop(stx);
         assert!(cmds[0].orphaned());
+    }
+
+    /// spec 043 FR12: a command a splice gave back answers for its moved syntax with the recording
+    /// of the command it was, settled from the start, and is orphaned as one elaborated is.
+    #[cfg(feature = "keyed")]
+    #[test]
+    fn a_command_given_back_has_the_recording_of_the_one_it_was() {
+        use lean_obj::{LString, Obj, Value};
+        // `Syntax.atom .none "t"`
+        let stx = Obj::new_ctor(2, [Obj::boxed(2), LString::new("t").into_obj()], 0).finish();
+        let ((), rec) = recording(|| record(Read::Option { name: 1 }, 7));
+        let given = CollectedCommand::given(42, &stx, Arc::new(rec.clone()));
+        assert!(given.is_for(&stx) && given.settled() && !given.orphaned());
+        assert_eq!(
+            (given.pos, given.recording().reads.clone()),
+            (42, rec.reads)
+        );
+        drop(stx);
+        assert!(given.orphaned());
     }
 }

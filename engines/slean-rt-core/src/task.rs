@@ -1077,19 +1077,44 @@ unsafe fn mk_closure_3_2(f: *mut c_void, a1: lean_obj_arg, a2: lean_obj_arg) -> 
     }
 }
 
-unsafe extern "C-unwind" fn task_map_fn(
+/// [`lean_task_get`] for slean's own code: the value of the task `t`, waited for, borrowed from it and
+/// told to no one ([`crate::task_reads`]).
+///
+/// # Safety
+/// `t` is a live task object.
+#[inline]
+pub unsafe fn task_value(t: b_lean_obj_arg) -> b_lean_obj_res {
+    // SAFETY: a live task (the caller's contract), borrowed for the call.
+    unsafe { <Borrowed<'_> as crate::frame::FromC>::from_c(t) }
+        .task_get()
+        .obj()
+}
+
+/// The value of the finished task `t` (owned, released), with a reference of its own, for the
+/// closure of a map or bind; told ([`crate::task_reads`]) when that closure is compiled code's.
+///
+/// # Safety
+/// `t` is an owned task that has its value.
+unsafe fn take_value(t: lean_obj_arg, tell: bool) -> lean_obj_res {
+    // SAFETY: T3 (the caller's contract): the value gets its own reference before `t` is released.
+    unsafe {
+        let v = (*lean_to_task(t)).m_value.load(Ordering::Acquire);
+        if tell {
+            crate::task_reads::taken(v);
+        }
+        lean_inc(v);
+        lean_dec_ref(t);
+        v
+    }
+}
+
+unsafe extern "C-unwind" fn task_map_fn<const TELL: bool>(
     f: lean_obj_arg,
     t: lean_obj_arg,
     _w: lean_obj_arg,
 ) -> lean_obj_res {
-    // SAFETY: T3: runs once `t` (owned) has its value: the value gets its own reference, `t` is
-    // released, and the owned `f` is applied once.
-    unsafe {
-        let v = (*lean_to_task(t)).m_value.load(Ordering::Acquire);
-        lean_inc(v);
-        lean_dec_ref(t);
-        lean_apply_1(f, v)
-    }
+    // SAFETY: T3: runs once `t` (owned) has its value, to which the owned `f` is applied once.
+    unsafe { lean_apply_1(f, take_value(t, TELL)) }
 }
 
 #[inline(always)]
@@ -1101,32 +1126,36 @@ unsafe fn task_map_core_raw(
     keep_alive: bool,
 ) -> lean_obj_res {
     crate::refs::note_spawn();
+    let tell = crate::task_reads::telling();
     // SAFETY: O2, T3: the owned `f` and `t` move into a fresh task depending on `t`, or, without
     // a manager or for a `sync` map of a finished task, `f` is applied to `t`'s value at once.
     unsafe {
         match tm() {
             Some(m) if !(sync && !(*lean_to_task(t)).m_value.load(Ordering::Acquire).is_null()) => {
-                let c = mk_closure_3_2(task_map_fn as *mut c_void, f, t);
+                let run = if tell {
+                    task_map_fn::<true> as *mut c_void
+                } else {
+                    task_map_fn::<false> as *mut c_void
+                };
+                let c = mk_closure_3_2(run, f, t);
                 let nt = alloc_task(c, if sync { LEAN_SYNC_PRIO } else { prio }, keep_alive);
                 m.add_dep(lean_to_task(t), nt);
                 nt as lean_obj_res
             }
-            _ => lean_task_pure(lean_apply_1(f, lean_task_get_own(t))),
+            _ => {
+                task_value(t);
+                lean_task_pure(lean_apply_1(f, take_value(t, tell)))
+            }
         }
     }
 }
 
 unsafe extern "C-unwind" fn task_bind_fn2(t: lean_obj_arg, _w: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: as `task_map_fn`: `t` (owned) has its value, which gets its own reference.
-    unsafe {
-        let v = (*lean_to_task(t)).m_value.load(Ordering::Acquire);
-        lean_inc(v);
-        lean_dec_ref(t);
-        v
-    }
+    // SAFETY: as `task_map_fn`: `t` (owned) has its value.
+    unsafe { take_value(t, false) }
 }
 
-unsafe extern "C-unwind" fn task_bind_fn1(
+unsafe extern "C-unwind" fn task_bind_fn1<const TELL: bool>(
     x: lean_obj_arg,
     f: lean_obj_arg,
     _w: lean_obj_arg,
@@ -1135,10 +1164,7 @@ unsafe extern "C-unwind" fn task_bind_fn1(
     // returned when there, else the running task's imp (live while it runs) gets a closure that
     // waits for it, and null tells `run_task` the task goes on.
     unsafe {
-        let v = (*lean_to_task(x)).m_value.load(Ordering::Acquire);
-        lean_inc(v);
-        lean_dec_ref(x);
-        let new_task = lean_apply_1(f, v);
+        let new_task = lean_apply_1(f, take_value(x, TELL));
         let v = (*lean_to_task(new_task)).m_value.load(Ordering::Acquire);
         if !v.is_null() {
             lean_inc(v);
@@ -1167,16 +1193,25 @@ unsafe fn task_bind_core_raw(
     keep_alive: bool,
 ) -> lean_obj_res {
     crate::refs::note_spawn();
+    let tell = crate::task_reads::telling();
     // SAFETY: as `lean_task_map_core`, with `bind`'s closure.
     unsafe {
         match tm() {
             Some(m) if !(sync && !(*lean_to_task(x)).m_value.load(Ordering::Acquire).is_null()) => {
-                let c = mk_closure_3_2(task_bind_fn1 as *mut c_void, x, f);
+                let run = if tell {
+                    task_bind_fn1::<true> as *mut c_void
+                } else {
+                    task_bind_fn1::<false> as *mut c_void
+                };
+                let c = mk_closure_3_2(run, x, f);
                 let nt = alloc_task(c, if sync { LEAN_SYNC_PRIO } else { prio }, keep_alive);
                 m.add_dep(lean_to_task(x), nt);
                 nt as lean_obj_res
             }
-            _ => lean_apply_1(f, lean_task_get_own(x)),
+            _ => {
+                task_value(x);
+                lean_apply_1(f, take_value(x, tell))
+            }
         }
     }
 }
@@ -1542,7 +1577,9 @@ impl Owned {
     #[inline(always)]
     pub(crate) fn io_wait(self) -> Owned {
         // the task's value with its own reference; the task released after
-        self.borrow().task_get().to_owned()
+        let v = self.borrow().task_get();
+        crate::task_reads::taken(v.obj());
+        v.to_owned()
     }
 }
 
@@ -1665,7 +1702,9 @@ impl<'a> Borrowed<'a> {
     #[inline(always)]
     pub(crate) fn io_wait_any(self) -> Owned {
         // the finished task's value, with a reference for the caller
-        self.io_wait_any_core().task_get().to_owned()
+        let v = self.io_wait_any_core().task_get();
+        crate::task_reads::taken(v.obj());
+        v.to_owned()
     }
 }
 
@@ -1686,7 +1725,9 @@ pub fn lean_task_map_core(f: Owned, t: Owned, prio: u32, sync: bool, keep_alive:
 
 #[abi(frame)]
 pub fn lean_task_get(t: Borrowed<'_>) -> Borrowed<'_> {
-    t.task_get()
+    let v = t.task_get();
+    crate::task_reads::taken(v.obj());
+    v
 }
 
 #[abi(frame)]

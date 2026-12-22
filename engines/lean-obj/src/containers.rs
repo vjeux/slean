@@ -705,6 +705,20 @@ impl<T: Value> Clone for LTask<T> {
     }
 }
 
+/// spec 031 FR88, spec 043 FR5: has `f` told every value compiled Lean code takes out of a task
+/// (slean-rt-core's `task_reads`): once per process, the first `f` given.
+pub fn on_compiled_task_read(f: fn(&Obj)) {
+    static READ: slean_base::sync::OnceLock<fn(&Obj)> = slean_base::sync::OnceLock::new();
+    fn told(v: *mut slean_rt::lean::lean_object) {
+        if let Some(f) = READ.get() {
+            // SAFETY: the runtime tells of a live value (or scalar), borrowed for the call.
+            f(unsafe { crate::ffi::borrow::<Obj>(&v) });
+        }
+    }
+    let _ = READ.set(f);
+    slean_rt::task_reads::set_hook(told);
+}
+
 impl<T: Value> LTask<T> {
     /// `Task.pure v`: a finished task.
     pub fn pure(v: T) -> Self {
@@ -732,14 +746,14 @@ impl<T: Value> LTask<T> {
             "not a task: {:?}",
             self.obj
         );
-        // SAFETY: a task object (checked); `lean_task_get` returns once its value is set, and
+        // SAFETY: a task object (checked); `task_value` returns once its value is set, and
         // `lean_io_get_task_state` reads its state (2: finished, its value set); a finished task's
         // `m_value` slot is never written again while the task lives, which `&self` ensures.
         // `AtomicPtr<lean_object>` has the layout of the pointer, which `T` is `repr(transparent)`
         // over.
         unsafe {
             if wait {
-                slean_rt::lean::lean_task_get(p);
+                slean_rt::task::task_value(p);
             } else if slean_rt::lean::lean_io_get_task_state(p) != 2 {
                 return None;
             }

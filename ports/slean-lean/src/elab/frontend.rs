@@ -716,12 +716,12 @@ fn bool_option(
 /// the name of their declaration (stock Lean's `--incr-load` too). The command's whole info tree,
 /// which holds those trees with their context, is the one a run without the snapshot reports: the
 /// elaborator's own snapshots are left out, as that run, which makes none, leaves them. The trees
-/// come in two parts: those of the commands before `split` (all of them, without one) and those of
-/// the commands from it on.
+/// come in two parts: those of the commands but `spliced` (the first of a run of commands, and how
+/// many), and theirs.
 #[allow(clippy::type_complexity)]
 fn ilean_info_trees(
     snap: &HeaderParsedSnapshot,
-    split: Option<&CommandParsedSnapshot>,
+    spliced: Option<(&CommandParsedSnapshot, usize)>,
 ) -> (
     Vec<lean_types::lean::elab::info_tree::types::InfoTree>,
     Vec<lean_types::lean::elab::info_tree::types::InfoTree>,
@@ -729,28 +729,33 @@ fn ilean_info_trees(
     use lean_types::lean::language::basic::{
         SnapshotApi as _, SnapshotLeafApi as _, SnapshotTaskApi as _,
     };
-    let (mut before, mut after) = (Vec::new(), Vec::new());
+    let (mut own, mut given) = (Vec::new(), Vec::new());
     let push = |out: &mut Vec<_>, s: &lean_types::lean::language::basic::Snapshot| {
         if let Some(t) = s.info_tree_q().get() {
             out.push(t.clone());
         }
     };
-    push(&mut before, snap.to_snapshot());
+    push(&mut own, snap.to_snapshot());
     let Some(parsed) = snap.result_q().get() else {
-        return (before, after);
+        return (own, given);
     };
     let processed = parsed.processed_snap().task().get().clone();
-    push(&mut before, processed.to_snapshot());
+    push(&mut own, processed.to_snapshot());
     let Some(hps) = processed.result_q().get() else {
-        return (before, after);
+        return (own, given);
     };
     let mut cmd = hps.first_cmd_snap().task().get().clone();
-    // The commands from the first spliced one on (by identity: the commands this run elaborated
-    // keep no position when their snapshots are minimal).
-    let mut spliced = false;
+    // The spliced commands left, from the first of them on (by identity: the commands this run
+    // elaborated keep no position when their snapshots are minimal).
+    let mut left = 0;
     loop {
-        spliced |= split.is_some_and(|first| first.as_obj().ptr_eq(cmd.as_obj()));
-        let out = if spliced { &mut after } else { &mut before };
+        if let Some((first, count)) = spliced
+            && first.as_obj().ptr_eq(cmd.as_obj())
+        {
+            left = count;
+        }
+        let out = if left > 0 { &mut given } else { &mut own };
+        left = left.saturating_sub(1);
         push(out, cmd.to_snapshot());
         let e = cmd.elab_snap();
         push(out, e.to_snapshot());
@@ -766,7 +771,7 @@ fn ilean_info_trees(
             None => break,
         }
     }
-    (before, after)
+    (own, given)
 }
 
 /// spec 043 FR2: `findModuleRefs` over the info trees of the commands before the spliced ones
@@ -1263,7 +1268,7 @@ pub fn run_frontend(
         let (trees, later_trees) = if plain_minimal
             && (incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some())
         {
-            ilean_info_trees(&snap, shift.as_ref().map(|s| &s.0))
+            ilean_info_trees(&snap, shift.as_ref().map(|s| (&s.head, s.count)))
         } else {
             let all = crate::elab::language::basic::get_all(snaps.clone())
                 .iter()
@@ -1272,13 +1277,13 @@ pub fn run_frontend(
             (all, Vec::new())
         };
         let references = match &shift {
-            Some((_, old_text, dl, _, cut_line)) => find_module_refs_moved(
+            Some(s) => find_module_refs_moved(
                 input_ctx.file_map().clone(),
                 trees,
-                crate::data::data::position::of_string(LString::new(old_text)),
+                crate::data::data::position::of_string(LString::new(&s.old_text)),
                 later_trees,
-                *cut_line,
-                *dl,
+                s.cut_line,
+                s.dl,
             ),
             None => crate::server::server::references::find_module_refs(
                 input_ctx.file_map().clone(),
@@ -1291,7 +1296,7 @@ pub fn run_frontend(
             ::lean_obj::retype(references),
         );
         let decls = match &shift {
-            Some((_, _, dl, later_decls, _)) => shift_decls(refs.snd().clone(), later_decls, *dl),
+            Some(s) => shift_decls(refs.snd().clone(), &s.decls, s.dl),
             None => refs.snd().clone(),
         };
         let ilean = lean_types::lean::server::references::Ilean::mk(

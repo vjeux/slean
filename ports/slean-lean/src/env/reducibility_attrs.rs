@@ -137,17 +137,32 @@ pub fn imported_extra_statuses(env: &LeanEnvironment) -> Vec<(Name, Reducibility
 
 /// `getReducibilityStatusCore env declName`: a pure function of the environment object and the
 /// name, memoized per thread by their identities (slean-env's `IdMemo`, which holds both; the
-/// environment is never updated in place while held). Every unfolding attempt
-/// (`getUnfoldableConst?`'s `canUnfold`) and discrimination-tree key under `isDefEqStuckEx` reads
-/// it: an extension-state lookup, the module index, then a binary search of the module's entries.
+/// environment is never updated in place while held), for the reader whose lookup it was
+/// ([`slean_record::reader`]). Every unfolding attempt (`getUnfoldableConst?`'s `canUnfold`) and
+/// discrimination-tree key under `isDefEqStuckEx` reads it: an extension-state lookup, the module
+/// index, then a binary search of the module's entries.
 pub fn get_reducibility_status_core(env: &LeanEnvironment, n: &Name) -> ReducibilityStatus {
+    use crate::env::environment::{IdMemo, id_memoized_read};
+    use std::cell::{Cell, RefCell};
     thread_local! {
-        static STATUS_MEMO: std::cell::RefCell<crate::env::environment::IdMemo<ReducibilityStatus>> =
-            const { std::cell::RefCell::new(crate::env::environment::IdMemo::new()) };
+        static STATUS_MEMO: RefCell<IdMemo<Cell<(u64, ReducibilityStatus)>>> =
+            const { RefCell::new(IdMemo::new()) };
     }
-    crate::env::environment::id_memoized(&STATUS_MEMO, env.obj(), n.obj(), || {
-        get_reducibility_status_core_uncached(env, n)
-    })
+    let reader = slean_record::reader();
+    let look = || (reader, get_reducibility_status_core_uncached(env, n));
+    let known = id_memoized_read(
+        &STATUS_MEMO,
+        env.obj(),
+        n.obj(),
+        || Cell::new(look()),
+        Cell::get,
+    );
+    if known.0 == reader {
+        return known.1;
+    }
+    let mine = look();
+    slean_rt::containers::id_memo::id_memo_peek(&STATUS_MEMO, env.obj(), n.obj(), |c| c.set(mine));
+    mine.1
 }
 fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> ReducibilityStatus {
     let extra = extra_ext();

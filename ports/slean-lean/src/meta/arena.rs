@@ -5407,7 +5407,7 @@ fn run_arena_term<U, T>(
         }));
         let menv = ctx.env.clone();
         let fallback = move |n: &Obj| -> Option<Obj> {
-            crate::env::environment::find(&menv, <Name as Value>::cast_ref(n), false)
+            crate::env::environment::find_for_loader(&menv, <Name as Value>::cast_ref(n))
                 .map(|c| c.into_obj())
         };
         let _locals_guard = guard_persist_locals(meta_locals);
@@ -7138,6 +7138,7 @@ fn take_kept_caches(
     match kept {
         Some(k)
             if (rerun || !chk.ctx.diag_on)
+                && k.reader == slean_record::reader()
                 && (k.base.ptr_eq(chk.ctx.env.base().as_obj())
                     || rerun && same_kernel_reads(&k.base, &chk.ctx.env))
                 && k.async_consts_map
@@ -7192,6 +7193,7 @@ fn keep_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> KeptCach
     });
     use lean_types::lean::environment::LeanEnvironmentApi as _;
     KeptCaches {
+        reader: slean_record::reader(),
         base: chk.ctx.env.base().as_obj().clone(),
         async_consts_map: chk.ctx.env.async_consts_map().as_obj().clone(),
         local_realization_ctx_map: chk.ctx.env.local_realization_ctx_map().as_obj().clone(),
@@ -7226,6 +7228,8 @@ struct GlueSession {
     local_realization_ctx_map: Obj,
     all_realizations: Obj,
     is_exporting: bool,
+    /// Whose reads it was loaded with ([`slean_record::reader`]).
+    reader: u64,
 }
 
 impl GlueSession {
@@ -7251,6 +7255,7 @@ impl GlueSession {
             local_realization_ctx_map: chk.ctx.env.local_realization_ctx_map().as_obj().clone(),
             all_realizations: chk.ctx.env.all_realizations().as_obj().clone(),
             is_exporting: chk.ctx.env.is_exporting(),
+            reader: slean_record::reader(),
         }
     }
 
@@ -7271,7 +7276,8 @@ impl GlueSession {
     }
 }
 
-/// Continues the previous question's session on `chk` (`false`: none, or not in this environment).
+/// Continues the previous question's session on `chk` (`false`: none, not in this environment, or
+/// another command's, whose reads the current one's recording does not have: spec 031 FR88).
 /// In another environment, what it decoded holds while each of this file's constants it loaded is
 /// the same object there (a constant declared again, as after backtracking, is another): the
 /// decoded constants, values and facts about them carry over, attributes (reducibility, classes)
@@ -7286,6 +7292,9 @@ fn continue_session(
     };
     prev.locals
         .extend(slean_kernel_lean::nbe_bridge::take_meta_locals());
+    if prev.reader != slean_record::reader() {
+        return false;
+    }
     if !prev.env.ptr_eq(chk.ctx.env.as_obj()) {
         use lean_types::lean::environment::LeanEnvironmentApi as _;
         // `Environment.setExporting` changes `find` / `can_unfold` visibility for both local and
@@ -7322,9 +7331,12 @@ fn continue_session(
                     }
                 };
                 // `skipRealize`: a reserved name's predicate reads environment extensions, which a
-                // realization's environment forbids reading unrecorded; Meta asks none here.
-                crate::env::environment::find(&chk.ctx.env, &name, true)
-                    .is_some_and(|c| c.as_obj().ptr_eq(o))
+                // realization's environment forbids reading unrecorded; Meta asks none here. What
+                // the session read of the constant was recorded when it loaded it.
+                slean_record::unrecorded(|| {
+                    crate::env::environment::find(&chk.ctx.env, &name, true)
+                        .is_some_and(|c| c.as_obj().ptr_eq(o))
+                })
             });
             if !same {
                 return false;
@@ -7404,8 +7416,11 @@ pub(super) fn guard_persist_locals(slot: &mut Vec<(NameId, Obj)>) -> PersistLoca
 /// The facts a question's caches hold about closed terms (no free variable, no metavariable:
 /// [`slean_meta_arena::Caches::retain_closed`]), by settings key, for the next questions on the same
 /// overlay while Meta's environment and options are the same objects: a closed term reduces the
-/// same way then, as Meta's own caches (whnf, inferType, `defEqPerm`) assume across its calls.
+/// same way then, as Meta's own caches (whnf, inferType, `defEqPerm`) assume across its calls. For
+/// the same command's only, when its reads are recorded: they were found by reading constants.
 struct KeptCaches {
+    /// Whose reads they were found with ([`slean_record::reader`]).
+    reader: u64,
     base: Obj,
     async_consts_map: Obj,
     local_realization_ctx_map: Obj,
@@ -7507,7 +7522,9 @@ fn same_kernel_reads(base: &Obj, env: &lean_types::lean::environment::LeanEnviro
     let a = <VisibilityMap<KernelEnvironment> as Value>::cast_ref(base);
     let b = env.base();
     let same = |x: &KernelEnvironment, y: &KernelEnvironment| {
-        x.constants().as_obj().ptr_eq(y.constants().as_obj())
+        x.constants_unrecorded()
+            .as_obj()
+            .ptr_eq(y.constants_unrecorded().as_obj())
             && x.extensions().as_obj().ptr_eq(y.extensions().as_obj())
     };
     same(a.private(), b.private()) && same(a.public(), b.public())

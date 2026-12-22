@@ -201,11 +201,15 @@ fn is_rfl_theorem_core(
     if ci.kind() != ConstantKind::Thm {
         return Ok(false);
     }
-    // `let .thmInfo info ← traceBlock "isRflTheorem theorem body" constInfo | return false`.
+    // `let .thmInfo info ← traceBlock "isRflTheorem theorem body" constInfo | return false`: a
+    // read of its proof (spec 043 FR5).
+    crate::env::environment::record_info(decl_name);
     let info = crate::env::core_m_ops::trace_block(
         m,
         lean_obj::LString::new("isRflTheorem theorem body"),
-        lean_obj::Value::from_obj(lean_obj::Value::into_obj(ci.const_info().clone())),
+        lean_obj::Value::from_obj(lean_obj::Value::into_obj(
+            ci.const_info_unrecorded().clone(),
+        )),
     )?;
     let info = lean_types::lean::declaration::ConstantInfo::from_obj(info);
     let (ty, value) = match info.view() {
