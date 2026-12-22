@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::code::FxMap;
+use crate::code::{FxMap, FxSet};
 use crate::name::Name;
 use crate::types::{
     Alt, Arg, CtorInfo, Decl, Expr, FnBody, Instr, IrType, JoinPointId, LitObj, LitVal, Nat, Param,
@@ -43,15 +43,16 @@ struct Known {
 #[derive(Clone, PartialEq, Eq, Debug)]
 enum Shape {
     Any(IrType),
-    /// A cell the function alone holds, its constructor if a path looked at it, and known fields.
-    Cell(Option<CtorInfo>, Vec<(u32, Shape)>),
+    /// A cell the function alone holds, its constructor if a path looked at it, and known fields:
+    /// whether the store of each may wait, and what it holds.
+    Cell(Option<CtorInfo>, Vec<(u32, bool, Shape)>),
 }
 
 impl Shape {
     fn cells(&self) -> usize {
         match self {
             Shape::Any(_) => 0,
-            Shape::Cell(_, s) => 1 + s.iter().map(|s| s.1.cells()).sum::<usize>(),
+            Shape::Cell(_, s) => 1 + s.iter().map(|s| s.2.cells()).sum::<usize>(),
         }
     }
 
@@ -59,7 +60,28 @@ impl Shape {
     fn fields(&self) -> usize {
         match self {
             Shape::Any(_) => 0,
-            Shape::Cell(_, s) => s.len() + s.iter().map(|s| s.1.fields()).sum::<usize>(),
+            Shape::Cell(_, s) => s.len() + s.iter().map(|s| s.2.fields()).sum::<usize>(),
+        }
+    }
+
+    fn nothing_waits(&mut self) {
+        if let Shape::Cell(_, s) = self {
+            for (_, waits, f) in s {
+                *waits = false;
+                f.nothing_waits();
+            }
+        }
+    }
+
+    /// The stores that wait in the state `o` may wait in this one.
+    fn waits(&mut self, o: &Shape) {
+        if let (Shape::Cell(_, s), Shape::Cell(_, t)) = (self, o) {
+            for (i, waits, f) in s {
+                if let Some((_, w, g)) = t.iter().find(|(k, ..)| k == i) {
+                    *waits |= w;
+                    f.waits(g);
+                }
+            }
         }
     }
 
@@ -67,15 +89,88 @@ impl Shape {
     fn meet(&self, o: &Shape) -> Shape {
         match (self, o) {
             (Shape::Cell(c, s), Shape::Cell(d, t)) if c.is_none() || d.is_none() || c == d => {
-                let both = s.iter().filter_map(|(i, a)| {
-                    let b = &t.iter().find(|(k, _)| k == i)?.1;
-                    Some((*i, a.meet(b)))
+                let both = s.iter().filter_map(|(i, w, a)| {
+                    let (_, v, b) = t.iter().find(|(k, ..)| k == i)?;
+                    Some((*i, *w || *v, a.meet(b)))
                 });
                 Shape::Cell(c.clone().filter(|_| c == d), both.collect())
             }
             (Shape::Any(t), Shape::Any(u)) if t == u => Shape::Any(t.clone()),
             _ => Shape::Any(IrType::TObject),
         }
+    }
+}
+
+/// `h` without what its copy never uses, for the parameters `h` makes, in order.
+fn prune(h: &Shape, used: &mut std::slice::Iter<bool>) -> (Shape, bool) {
+    let mut any = *used.next().unwrap_or(&true);
+    let Shape::Cell(c, fields) = h else {
+        return (h.clone(), any);
+    };
+    let mut kept = Vec::new();
+    for (i, waits, f) in fields {
+        let (f, u) = prune(f, used);
+        if u || *waits {
+            kept.push((*i, *waits, f));
+            any = true;
+        }
+    }
+    (Shape::Cell(c.clone(), kept), any)
+}
+
+/// Notes in `used` what the code `b` uses, but the parameters `ps` it only hands on to the next round of
+/// `l`.
+fn uses(b: &FnBody, l: JoinPointId, ps: &[Param], used: &mut FxSet<VarId>) {
+    fn args(used: &mut FxSet<VarId>, ys: &[Arg]) {
+        for y in ys {
+            if let Arg::Var(x) = y {
+                used.insert(*x);
+            }
+        }
+    }
+    for i in &b.instrs {
+        match i {
+            Instr::Vdecl(_, _, e) => match e {
+                Expr::Ctor(_, ys) | Expr::Fap(_, ys) | Expr::Pap(_, ys) => args(used, ys),
+                Expr::Reuse(x, _, _, ys) | Expr::Ap(x, ys) => {
+                    args(used, ys);
+                    used.insert(*x);
+                }
+                Expr::Reset(_, x)
+                | Expr::Proj(_, x)
+                | Expr::UProj(_, x)
+                | Expr::SProj(_, _, x)
+                | Expr::Box(_, x)
+                | Expr::Unbox(x)
+                | Expr::IsShared(x) => {
+                    used.insert(*x);
+                }
+                Expr::Lit(..) => {}
+            },
+            Instr::Jdecl(_, _, jb) => uses(jb, l, ps, used),
+            Instr::Set(x, _, y) => args(used, &[Arg::Var(*x), *y]),
+            Instr::USet(x, _, y) | Instr::SSet(x, _, _, y, _) => used.extend([*x, *y]),
+            Instr::SetTag(x, _) | Instr::Inc { x, .. } | Instr::Dec { x, .. } | Instr::Del(x) => {
+                used.insert(*x);
+            }
+        }
+    }
+    match &b.term {
+        Terminal::Ret(a) => args(used, &[*a]),
+        Terminal::Jmp(j, ys) => {
+            for (k, y) in ys.iter().enumerate() {
+                if *j != l || *y != Arg::Var(ps[k].x) {
+                    args(used, &[*y]);
+                }
+            }
+        }
+        Terminal::Case { x, alts, .. } => {
+            used.insert(*x);
+            for a in alts {
+                uses(a.body(), l, ps, used);
+            }
+        }
+        Terminal::Unreachable => {}
     }
 }
 
@@ -266,10 +361,10 @@ impl<'a> Pass<'a> {
                 ..
             }) => {
                 // (any object may be there in a later round)
-                let of = |(w, _): &(Val, bool)| self.shape(s, *w, &IrType::TObject);
+                let of = |w: Val| self.shape(s, w, &IrType::TObject);
                 Shape::Cell(
                     info.clone(),
-                    slots.iter().map(|(i, w)| (*i, of(w))).collect(),
+                    slots.iter().map(|(i, (w, d))| (*i, *d, of(*w))).collect(),
                 )
             }
             _ => Shape::Any(t.clone()),
@@ -289,7 +384,7 @@ impl<'a> Pass<'a> {
         if !k.alone || k.delta != 0 || (c.is_some() && k.info != *c) {
             return false;
         }
-        for (i, f) in fields {
+        for (i, _, f) in fields {
             let Some(&(w, _)) = s.known[&v].slots.get(i) else {
                 return false;
             };
@@ -313,14 +408,13 @@ impl<'a> Pass<'a> {
             .map(|(i, (w, d))| (*i, *w, *d))
             .collect();
         for (i, w, dirty) in slots {
-            if let Some((_, f)) = fields.iter().find(|(k, _)| *k == i) {
+            let field = fields.iter().find(|(k, ..)| *k == i);
+            if let Some((_, _, f)) = field {
                 self.flush_rest(s, w, f, out);
-                continue;
-            }
-            if let Val::Var(c) = w {
+            } else if let Val::Var(c) = w {
                 self.flush(s, c, out);
             }
-            if dirty {
+            if dirty && !field.is_some_and(|f| f.1) {
                 let a = match w {
                     Val::Var(c) => Arg::Var(c),
                     _ => Arg::Erased,
@@ -363,7 +457,11 @@ impl<'a> Pass<'a> {
                     let v = self.var(s, *x, &mut out)?;
                     let w = self.arg(s, y)?;
                     if self.known(s, v).alone && self.known(s, v).delta == 0 {
-                        self.known(s, v).slots.insert(*i, (w, true));
+                        // (what is there already isn't stored again)
+                        let slot = self.known(s, v).slots.entry(*i).or_insert((w, true));
+                        if slot.0 != w {
+                            *slot = (w, true);
+                        }
                     } else {
                         self.escape(s, &[*y], &mut out);
                         let y = self.arg_out(s, y, &mut out)?;
@@ -650,10 +748,9 @@ impl<'a> Pass<'a> {
         let x = self.fresh();
         ps.push(Param { x, borrow, ty: t });
         if let Shape::Cell(c, fields) = h {
-            // (what is in memory is not known: the stores of the round before may have waited)
             let mut slots = BTreeMap::new();
-            for (i, f) in fields {
-                slots.insert(*i, (self.given(s, f, false, ps), true));
+            for (i, waits, f) in fields {
+                slots.insert(*i, (self.given(s, f, false, ps), *waits));
             }
             let k = Known {
                 info: c.clone(),
@@ -717,35 +814,55 @@ pub fn unpack(d: &Decl) -> Option<(Decl, usize)> {
             want = both;
         }
     }
-    for _ in 0..4 {
+    // (which stores wait, the copy itself says)
+    want.iter_mut().for_each(Shape::nothing_waits);
+    for _ in 0..12 {
         if cells(&want) == 0 {
             return None;
         }
         let (hot, ps, n, met, jumps) = run(next, Some((l, want.clone())), true)?;
-        if jumps > 0 {
-            let (first, _, n, _, entries) = run(n, Some((l, want.clone())), false)?;
-            if entries == 0 {
-                return None;
-            }
-            let mut b = first;
-            b.instrs.insert(0, Instr::Jdecl(l, ps, hot));
-            let mut info = info.clone();
-            (info.max_var, info.max_jp) = (n, l);
-            let new = Decl::Fdecl {
-                name: name.clone(),
-                params: params.clone(),
-                ty: ty.clone(),
-                body: b,
-                info,
-            };
-            return Some((new, cells(&want)));
+        if jumps == 0 {
+            // the state the copy itself comes back in, as far as it is the one it was made for
+            let best = met.into_iter().max_by_key(|m| {
+                let both: Vec<Shape> = m.iter().zip(&want).map(|(a, b)| a.meet(b)).collect();
+                cells(&both)
+            })?;
+            want = best.iter().zip(&want).map(|(a, b)| a.meet(b)).collect();
+            want.iter_mut().for_each(Shape::nothing_waits);
+            continue;
         }
-        // the state the copy itself comes back in, as far as it is the one it was made for
-        let best = met.into_iter().max_by_key(|m| {
-            let both: Vec<Shape> = m.iter().zip(&want).map(|(a, b)| a.meet(b)).collect();
-            cells(&both)
-        })?;
-        want = best.iter().zip(&want).map(|(a, b)| a.meet(b)).collect();
+        let mut used = FxSet::default();
+        uses(&hot, l, &ps, &mut used);
+        let used: Vec<bool> = ps.iter().map(|p| used.contains(&p.x)).collect();
+        let mut used = used.iter();
+        let mut better: Vec<Shape> = Vec::new();
+        for (k, h) in want.iter().enumerate() {
+            let mut h = h.clone();
+            for m in &met {
+                h.waits(&m[k]);
+            }
+            better.push(prune(&h, &mut used).0);
+        }
+        if better != want {
+            want = better;
+            continue;
+        }
+        let (first, _, n, _, entries) = run(n, Some((l, want.clone())), false)?;
+        if entries == 0 {
+            return None;
+        }
+        let mut b = first;
+        b.instrs.insert(0, Instr::Jdecl(l, ps, hot));
+        let mut info = info.clone();
+        (info.max_var, info.max_jp) = (n, l);
+        let new = Decl::Fdecl {
+            name: name.clone(),
+            params: params.clone(),
+            ty: ty.clone(),
+            body: b,
+            info,
+        };
+        return Some((new, cells(&want)));
     }
     None
 }
