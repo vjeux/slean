@@ -1929,8 +1929,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         opts: synth_shadow::synth_options(&m.inner().options()),
         lean: Some(before.lean),
         lazy_lean: None,
-        nested_telescope: Default::default(),
-        id: synth_shadow::SynthSeed::next_id(),
+        nested: Default::default(),
         base_local_instances: Some(m.local_instances().clone()),
     }));
     // `SimpTheoremsArray.addTheorem` adds a hypothesis to the first set, a new one where there is

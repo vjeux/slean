@@ -114,14 +114,6 @@ enum Want<'a> {
     KAbstract(&'a Expr, &'a slean_meta_arena::rewrite::Occs),
 }
 
-/// Whether every question drops the engine's kept caches and overlay
-/// (`SLEAN_DEBUG=drop-native-caches`), as after a thaw of the store by another thread: the test
-/// of spec 027 FR43.
-fn drop_native_caches() -> bool {
-    static ON: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
-    *ON.get_or_init(|| slean_base::debug("drop-native-caches"))
-}
-
 /// Whether promoted questions are counted and reported (`SLEAN_DEBUG=defeq-native-stats`).
 fn native_stats_on() -> bool {
     static ON: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
@@ -5336,8 +5328,7 @@ fn run_arena_term<U, T>(
                 crate::meta::synth_instance::nested_key_template(m),
             )),
             lazy_lean: None,
-            nested_telescope: Default::default(),
-            id: synth_shadow::SynthSeed::next_id(),
+            nested: Default::default(),
         }));
         let fallback = ctx.constants();
         let _locals_guard = guard_persist_locals(meta_locals);
@@ -6857,8 +6848,7 @@ fn shadow_at(
                 base_local_instances: Some(m.local_instances().clone()),
                 lean: None,
                 lazy_lean: Some(synth_shadow::LazyLeanTiers::of(m)),
-                nested_telescope: Default::default(),
-                id: synth_shadow::SynthSeed::next_id(),
+                nested: Default::default(),
             }));
         }
         let fallback = ctx.constants();
@@ -6870,10 +6860,6 @@ fn shadow_at(
             ctx,
             |chk, kept| {
                 enter_ns = t_enter.map_or(0, |t| t.elapsed().as_nanos() as u64);
-                // `SLEAN_DEBUG=drop-native-caches`: every question starts on a fresh overlay, as
-                // one does after another thread's kernel check thawed the store (spec 027 FR43's
-                // test).
-                let kept = kept && !drop_native_caches();
                 was_kept = kept;
                 if !kept {
                     chk.ctx.dec.reset(lctx.clone());
@@ -7478,16 +7464,6 @@ pub fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box
                 spare_mctx: slean_meta_arena::MCtx::default(),
             })
         })
-}
-
-/// Marker of the top warm `Persist`'s decoded instance tree, for `synth_shadow::native_main`.
-pub(super) fn top_synth_marker() -> Option<lean_types::lean::meta::basic::SynthInstanceCacheKey> {
-    PERSIST.with(|p| {
-        p.fresh().try_borrow().ok().and_then(|g| {
-            g.last()
-                .and_then(|s| s.synth_memo.as_ref().and_then(|m| m.marker.clone()))
-        })
-    })
 }
 
 /// Returns a warm [`Persist`] slot to this thread's pool (at most 2 kept), unless its arena is too large
