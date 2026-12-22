@@ -12,7 +12,8 @@ pub const USAGE: &str = "  slean-format-check [--lean PATH]
       `lean -o M.slean`, and checks that each `.slean` (a module pack: spec 017 DEC-9) gives back
       the `.olean` files byte for byte, and that `SLEAN_PACK=0` writes `.olean`
       files for `-o M.slean`; spec 017 FR46: `leanchecker` replays each module from its own
-      `.slean` alone. PATH defaults to
+      `.slean` alone; spec 015 FR52: an import loads each module's parts once for each `import`
+      line, not for each way to it. PATH defaults to
       target/slean-toolchain/bin/lean.
 ";
 
@@ -194,12 +195,92 @@ fn a_prelude_file_builds_no_module_ahead(lean: &Path, dir: &Path) -> Result<(), 
     Ok(())
 }
 
+/// spec 015 FR52: an import goes through a module's imports once for each way it is imported, not
+/// for each way it is reached. The last of 24 modules, each importing the two before it, reaches the
+/// first in 46,368 ways: its import loads as many parts as there are `import` lines, whatever its
+/// files, and with a module in the middle precompiled, whose code reaches those below it once more,
+/// no more than twice that (counted, not timed: a slow machine passes, and a walk for each way fails
+/// in a second).
+fn an_import_walks_each_import_once(lean: &Path, dir: &Path) -> Result<(), String> {
+    const MODULES: usize = 24;
+    let loads = |work: &Path, file: &str, native: &str| -> Result<(usize, usize), String> {
+        let natives = work.join("natives");
+        std::fs::write(&natives, native).map_err(|e| e.to_string())?;
+        let o = Command::new(lean)
+            .arg(file)
+            .current_dir(work)
+            .env("LEAN_PATH", work)
+            .env("SLEAN_INTERNAL_NATIVE_IMPORTS", &natives)
+            .env_remove("SLEAN_PACK")
+            .env("SLEAN_LOG", "env-loader")
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))?;
+        let err = String::from_utf8_lossy(&o.stderr).into_owned();
+        if !o.status.success() {
+            return Err(format!("lean {file}: {}\n{err}", o.status));
+        }
+        let line = err
+            .lines()
+            .find(|l| l.starts_with("read: preload "))
+            .ok_or_else(|| format!("lean {file}: no `read: preload` line\n{err}"))?;
+        let before = |what: &str| -> Option<usize> {
+            line.split(what)
+                .next()?
+                .rsplit(|c: char| !c.is_ascii_digit())
+                .find(|n| !n.is_empty())?
+                .parse()
+                .ok()
+        };
+        before(" data loads")
+            .zip(before(" IR loads"))
+            .ok_or_else(|| format!("lean {file}: {line}"))
+    };
+    for (header, import, olean) in [
+        ("", "import", false),
+        ("", "import", true),
+        ("module\n", "public import", false),
+    ] {
+        let work = dir.join(format!("many-ways-{}-{olean}", header.len()));
+        std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+        std::fs::write(work.join("Empty.lean"), header).map_err(|e| e.to_string())?;
+        for i in 0..MODULES {
+            let imports: String = (i.saturating_sub(2)..i)
+                .map(|j| format!("{import} M{j}\n"))
+                .collect();
+            let stem = format!("M{i}");
+            std::fs::write(
+                work.join(format!("{stem}.lean")),
+                format!("{header}{imports}def v{i} : Nat := {i}\n"),
+            )
+            .map_err(|e| e.to_string())?;
+            let out = format!("{stem}.{}", if olean { "olean" } else { "slean" });
+            compile(lean, &work, &stem, &out, olean)?;
+        }
+        let last = format!("M{}.lean", MODULES - 1);
+        let empty = loads(&work, "Empty.lean", "")?;
+        for (native, most) in [("", 2 * MODULES), ("M12\n", 4 * MODULES)] {
+            let full = loads(&work, &last, native)?;
+            if full.0 > empty.0 + most || full.1 > empty.1 + most {
+                return Err(format!(
+                    "{last}'s import of {MODULES} modules ({header:?}, precompiled: {native:?}) loaded {} data and {} IR parts, an empty file's {} and {}: more than {most} besides",
+                    full.0, full.1, empty.0, empty.1
+                ));
+            }
+        }
+    }
+    println!(
+        "ok: importing {MODULES} modules, each importing the two before it, loads a part an import line"
+    );
+    Ok(())
+}
+
 fn compile(lean: &Path, dir: &Path, src: &str, out: &str, olean: bool) -> Result<(), String> {
     let mut cmd = Command::new(lean);
     cmd.arg(format!("{src}.lean"))
         .arg("-o")
         .arg(out)
         .current_dir(dir)
+        .env("LEAN_PATH", dir)
         .env_remove("SLEAN_PACK")
         .env_remove("SLEAN_TUNE");
     if olean {
@@ -346,6 +427,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     package_import(lean, dir)?;
     pack_kernel_check(lean, dir)?;
     a_prelude_file_builds_no_module_ahead(lean, dir)?;
+    an_import_walks_each_import_once(lean, dir)?;
     compiled_read(lean, dir)?;
     Ok(())
 }
