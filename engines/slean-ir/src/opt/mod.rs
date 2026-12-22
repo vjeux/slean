@@ -22,7 +22,7 @@ use crate::types::{
 };
 
 /// A `JitEnv` with the declarations the passes over a module made or rewrote (such as the copies
-/// `<f>._slean_spec_0.<closure>`, spec 046 FR7) in front of `base`'s.
+/// `<f>._slean_spec_<i>.<closure>`, spec 046 FR7) in front of `base`'s.
 pub struct OverlayEnv {
     base: Arc<dyn JitEnv>,
     extra: FxMap<Name, Arc<Decl>>,
@@ -43,10 +43,6 @@ impl Env for OverlayEnv {
     }
 
     fn symbol_stem(&self, f: &Name) -> String {
-        if self.extra.contains_key(f) {
-            let suffix = f.last_str().unwrap_or("_slean_opt");
-            return format!("{}{}", self.base.symbol_stem(&f.prefix()), suffix);
-        }
         self.base.symbol_stem(f)
     }
 

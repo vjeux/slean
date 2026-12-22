@@ -1002,11 +1002,13 @@ fn closure_specialize(
     copies: &mut Vec<Arc<Decl>>,
     env: &dyn JitEnv,
 ) {
+    use crate::conv::closure_spec::{CopyNames, plan};
     let mut round: Vec<Arc<Decl>> = funcs.clone();
+    let declared = |f: &Name| env.signature(f).is_some();
+    let mut names = CopyNames::new(&declared);
     for _ in 0..3 {
-        let spec = crate::conv::closure_spec::plan(&round, &|f: &Name| {
-            overlay.get(f).cloned().or_else(|| env.body(f))
-        });
+        let decl = |f: &Name| overlay.get(f).cloned().or_else(|| env.body(f));
+        let spec = plan(&round, &decl, &mut names);
         if spec.rewritten.is_empty() && spec.copies.is_empty() {
             break;
         }

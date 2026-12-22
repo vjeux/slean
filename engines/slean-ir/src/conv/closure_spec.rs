@@ -31,9 +31,43 @@ pub struct Plan {
     pub copies: Vec<Decl>,
 }
 
+/// Which copy each name is, for all copies of a unit. A file may declare a function by any name, a copy's
+/// among them, and another copy may have it: the calls of the one would call the other.
+pub struct CopyNames<'a> {
+    /// Whether the environment declares the name.
+    declared: &'a dyn Fn(&Name) -> bool,
+    of: FxMap<Name, (Name, usize, Name)>,
+}
+
+impl<'a> CopyNames<'a> {
+    pub fn new(declared: &'a dyn Fn(&Name) -> bool) -> Self {
+        let of = FxMap::default();
+        CopyNames { declared, of }
+    }
+
+    /// The name of the copy of `g` on its parameter `i` for `h`, unless something else has it.
+    fn take(&mut self, g: &Name, i: usize, h: &Name) -> Option<Name> {
+        let name = copy_name(g, i, h);
+        let what = (g.clone(), i, h.clone());
+        match self.of.get(&name) {
+            Some(of) => *of == what,
+            None if (self.declared)(&name) => false,
+            None => {
+                self.of.insert(name.clone(), what);
+                true
+            }
+        }
+        .then_some(name)
+    }
+}
+
 /// The plan for the unit's functions `funcs`, reading callees with `decl` (the unit's and other
-/// modules' declarations).
-pub fn plan(funcs: &[Arc<Decl>], decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> Plan {
+/// modules' declarations), the copies' names `names`'.
+pub fn plan(
+    funcs: &[Arc<Decl>],
+    decl: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+    names: &mut CopyNames,
+) -> Plan {
     let local: crate::code::FxSet<Name> = funcs.iter().map(|d| d.name().clone()).collect();
     let mut plan = Plan::default();
     let mut made: FxMap<(Name, usize, Name), Option<(Name, bool)>> = FxMap::default();
@@ -81,7 +115,7 @@ pub fn plan(funcs: &[Arc<Decl>], decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> P
                 if let Some(n) = made.get(&key) {
                     return n.clone();
                 }
-                let copy = copy_for(g, i, h, decl, &local);
+                let copy = copy_for(g, i, h, decl, &local, names);
                 let n = copy
                     .as_ref()
                     .map(|(cs, owned)| (cs[0].name().clone(), *owned));
@@ -230,14 +264,22 @@ fn constant_closure(d: &Decl) -> Option<Name> {
 }
 
 /// The name of the copy of `g` specialized on its parameter `i` being a closure of `h`: `g`, a
-/// `_slean_spec_<i>` component, then `h`'s components, distinct for every `(g, i, h)`.
+/// `_slean_spec_<i>` component, then `h`'s components ([`CopyNames`] keeps two from being one). The copy is
+/// called as `g` is, so its name ends in `_boxed` exactly when `g`'s does: that says how a function takes more
+/// than 16 parameters ([`crate::jit::takes_array`]).
 fn copy_name(g: &Name, i: usize, h: &Name) -> Name {
-    h.comps()
-        .iter()
-        .fold(g.str(&format!("_slean_spec_{i}")), |n, c| match c {
-            Comp::Str(s) => n.str(s),
-            Comp::Num(k) => n.num(*k),
-        })
+    let boxed = |n: &Name| n.last_str() == Some("_boxed");
+    let of = if boxed(g) { g.prefix() } else { g.clone() };
+    let of = of.str(&format!("_slean_spec_{i}"));
+    let copy = h.comps().iter().fold(of, |n, c| match c {
+        Comp::Str(s) => n.str(s),
+        Comp::Num(k) => n.num(*k),
+    });
+    match (boxed(g), boxed(h)) {
+        (true, _) => copy.str("_boxed"),
+        (false, true) => copy.str("_copy"),
+        (false, false) => copy,
+    }
 }
 
 /// The copies specializing `g` on its parameter `i` being a closure of `h` capturing nothing: `g`'s
@@ -250,6 +292,7 @@ fn copy_for(
     h: &Name,
     decl: &dyn Fn(&Name) -> Option<Arc<Decl>>,
     local: &crate::code::FxSet<Name>,
+    names: &mut CopyNames,
 ) -> Option<(Vec<Decl>, bool)> {
     let hd = decl(h)?;
     let arity = hd.params().len();
@@ -318,7 +361,7 @@ fn copy_for(
         let mut info = info.clone();
         info.max_var = info.max_var.max(fresh - 1);
         copies.push(Decl::Fdecl {
-            name: copy_name(name, *k, h),
+            name: names.take(name, *k, h)?,
             params: ps,
             ty: ty.clone(),
             body,
@@ -652,6 +695,49 @@ fn subst(e: &Expr, map: &FxMap<VarId, Arg>) -> Option<Expr> {
 mod tests {
     use super::*;
 
+    /// spec 046 FR7: a copy of a function is a boxed wrapper exactly when the function is one, whatever the
+    /// closure's is.
+    #[test]
+    fn a_copy_is_named_as_a_wrapper_when_what_it_copies_is_one() {
+        let n = Name::from_dotted;
+        let all = [
+            ("f", 0, "h"),
+            ("f", 0, "h._boxed"),
+            ("f._boxed", 0, "h"),
+            ("f._boxed", 0, "h._boxed"),
+        ];
+        let more = [
+            ("f", 1, "h"),
+            ("f", 0, "h.x"),
+            ("f.h", 0, "x"),
+            ("f", 0, "h_x"),
+        ];
+        let mut names = std::collections::HashSet::new();
+        for (g, i, h) in all.into_iter().chain(more) {
+            let copy = copy_name(&n(g), i, &n(h));
+            assert_eq!(
+                copy.last_str() == Some("_boxed"),
+                g.ends_with("_boxed"),
+                "{copy}"
+            );
+            assert!(names.insert(copy.mangle("l_")), "{copy}");
+        }
+    }
+
+    /// spec 046 FR7: no copy has a name that the file gives a function of its own, or that another copy has.
+    #[test]
+    fn a_copy_takes_no_name_that_something_else_has() {
+        let n = Name::from_dotted;
+        let own = n("f._slean_spec_0.h");
+        let declared = |f: &Name| *f == own;
+        let mut names = CopyNames::new(&declared);
+        let mut take = |g: &str, i, h: &str| names.take(&n(g), i, &n(h)).is_some();
+        assert!(!take("f", 0, "h"));
+        assert!(take("f", 1, "h") && take("f", 1, "h"));
+        assert!(take("f", 0, "h._boxed") && !take("f", 0, "h._boxed._copy"));
+        assert!(take("f", 0, "a._slean_spec_1.b") && !take("f._slean_spec_0.a", 1, "b"));
+    }
+
     fn fdecl(name: &str, params: Vec<Param>, ty: IrType, body: FnBody, max_var: u32) -> Decl {
         Decl::Fdecl {
             name: Name::from_dotted(name),
@@ -754,7 +840,7 @@ mod tests {
         );
         let all: Vec<Arc<Decl>> = [eq, wrapper, g, caller].into_iter().map(Arc::new).collect();
         let decl = |n: &Name| all.iter().find(|d| d.name() == n).cloned();
-        let plan = plan(&all[3..], &decl);
+        let plan = plan(&all[3..], &decl, &mut CopyNames::new(&|_| false));
         let [copy] = plan.copies.as_slice() else {
             panic!("one copy: {:?}", plan.copies);
         };
@@ -797,7 +883,8 @@ mod tests {
             },
             4,
         );
-        let plan = super::plan(&[Arc::new(applies)], &decl);
+        let none = |_: &Name| false;
+        let plan = super::plan(&[Arc::new(applies)], &decl, &mut CopyNames::new(&none));
         let Some(Decl::Fdecl { body, info, .. }) = plan.rewritten.values().next() else {
             panic!("the application rewritten");
         };

@@ -2796,3 +2796,93 @@ def main (args : List String) : IO Unit := do
     assert_eq!(want.1.matches(" heartbeats\n").count(), 5, "{want:?}");
     assert_eq!(got, want);
 }
+
+/// spec 046 FR7: functions of 1 to 20 parameters after a function `g`, called with a known `g`, and handed on by
+/// another one inside a closure that Lean's runtime calls: it passes more than 16 arguments as one array, and
+/// the copy made for `g` must take them so exactly when it is a wrapper; and functions of as many parameters
+/// that are the known one themselves. Each kind of parameter (owned, borrowed,
+/// numbers of three sizes, erased) is in each position around the limit, `g` a function itself or a wrapper.
+/// (A copy was named after `g`'s function: a wrapper's name for a function that was none ended the compiler,
+/// and the other way round the program read memory that wasn't an argument.)
+#[test]
+fn copies_for_known_closures_take_their_parameters_as_what_they_copy() {
+    // The type of a parameter, an argument that tells `k` and its position `#`, and how the parameter is shown.
+    const KINDS: [(&str, &str, &str); 7] = [
+        ("Nat", "(k + #)", "{x#}"),
+        ("@& List Nat", "[k, #]", "{x#}"),
+        ("Bool", "(k == #)", "{x#}"),
+        ("UInt64", "(k.toUInt64 * 1000 + #)", "{x#}"),
+        ("Float", "(k.toFloat + #)", "{x#}"),
+        ("UInt8", "(k.toUInt8 + #)", "{x#}"),
+        ("Type", "(Fin #)", ""),
+    ];
+    let mut src = String::from(
+        r#"@[noinline] def owned (a b : List Nat) : List Nat := (1 :: a).reverseAux b
+@[noinline] def borrowed (a : @& List Nat) (b : List Nat) : List Nat := a.length :: b
+abbrev G := List Nat → List Nat → List Nat
+"#,
+    );
+    let mut main =
+        String::from("def main (args : List String) : IO Unit := do\n  let k := args.length + 1\n");
+    let shapes = (1..=20).flat_map(|n| (0..KINDS.len()).map(move |s| (n, s)));
+    let shapes = shapes.filter(|&(n, s)| (15..=18).contains(&n) || s == n % KINDS.len());
+    for (n, s) in shapes {
+        let kinds: Vec<(usize, _)> = (0..n).map(|i| (i, KINDS[(i + s) % KINDS.len()])).collect();
+        let each = |f: &dyn Fn(usize, (&str, &str, &str)) -> String| -> Vec<String> {
+            kinds.iter().map(|&(i, k)| f(i, k)).collect()
+        };
+        let of = |text: &str, i: usize| text.replace('#', &i.to_string());
+        let params = each(&|i, k| format!("(x{i} : {})", k.0)).join(" ");
+        let types = each(&|_, k| k.0.trim_start_matches("@& ").to_string()).join(" → ");
+        let args = each(&|i, k| of(k.1, i)).join(" ");
+        let shown = each(&|i, k| of(k.2, i)).join(" ");
+        let f = format!("f{n}_{s}");
+        src += &format!(
+            "@[noinline] def {f} (g : G) {params} : String := s!\"{{g [7] [8]}} {shown}\"\n\
+             @[noinline] def all_{f} (k : Nat) (l : List ({types} → String)) : List String := l.map fun h => h {args}\n\
+             @[noinline] def on_{f} (g : G) (k : Nat) : List String := all_{f} k [{f} g, {f} g]\n\
+             @[noinline] def alone_{f} {params} : String := s!\"{shown}\"\n\
+             @[noinline] def twice_{f} (h : {types} → String) (k : Nat) : String := h {args} ++ h {args}\n"
+        );
+        src += &format!("def run_{f} (k : Nat) : IO Unit := do\n");
+        main += &format!("  run_{f} k\n");
+        for g in ["owned", "borrowed"] {
+            src += &format!("  IO.println s!\"{f} {{{f} {g} {args}}} {{on_{f} {g} k}}\"\n");
+        }
+        src += &format!(
+            "  IO.println s!\"{f} {{twice_{f} alone_{f} k}} {{(Task.spawn fun _ => twice_{f} alone_{f} k).get}}\"\n"
+        );
+    }
+    let [want, got] = reference_and_ir_outcomes("copies", &(src + &main));
+    assert!(
+        want.0 == Some(0) && want.1.lines().count() == 132,
+        "{want:?}"
+    );
+    assert_eq!(got, want);
+}
+
+/// spec 046 FR7: a file's own functions keep their names when the copies made for known closures would have them,
+/// and two copies that would have one are not one: the calls of each go where they did. (A call of another module's
+/// `use._slean_spec_0.owned` called the copy of that name: a program printed something else than stock Lean's.)
+#[test]
+fn a_function_with_the_name_of_a_copy_is_still_called() {
+    let other = r#"abbrev G := List Nat → List Nat → List Nat
+@[noinline] def owned (a b : List Nat) : List Nat := (1 :: a).reverseAux b
+@[noinline] def borrowed (a : @& List Nat) (b : List Nat) : List Nat := a.length :: b
+@[noinline] def borrowed._boxed._copy (a b : List Nat) : List Nat := 77 :: a.reverseAux b
+@[noinline] def use (f : G) (k : Nat) : List Nat := f [k] (f [k + 1] [])
+@[noinline] def use._slean_spec_0.owned (k : Nat) : List Nat := [k, 99]
+@[noinline] def both (f g : G) (k : Nat) : List Nat := f [k] (g [k + 1] [])
+@[noinline] def both._slean_spec_0.owned (g : G) (k : Nat) : List Nat := g [k] [98]
+"#;
+    let main = r#"import Other
+def main (args : List String) : IO Unit := do
+  let k := args.length + 3
+  IO.println s!"{use owned k} {use._slean_spec_0.owned k}"
+  IO.println s!"{use borrowed k} {use borrowed._boxed._copy k}"
+  IO.println s!"{both owned borrowed k} {both._slean_spec_0.owned borrowed k}"
+"#;
+    let [want, got] = two_module_outcomes("copynames", other, main);
+    assert!(want.is_some());
+    assert_eq!(got, want);
+}
