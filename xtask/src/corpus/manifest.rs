@@ -2,15 +2,17 @@
 //! `corpus/`, and `corpus import`, which makes one from a harvested package list.
 
 use serde::{Deserialize, Serialize};
+use slean_base::lean_release::{MAJOR, MINOR};
 use std::path::{Path, PathBuf};
 
-/// The tiers and their manifests, relative to the repository root.
+/// The tiers, each with the name of its manifest, `corpus/v<major>.<minor>-<name>.json` ([`tier_path`]):
+/// the packages are pinned at commits of the branch's Lean release.
 pub const TIERS: &[(&str, &str)] = &[
-    ("smoke", "corpus/v4.36-tier1.json"),
-    ("reservoir", "corpus/v4.36-reservoir.json"),
-    ("mega", "corpus/v4.36-mega.json"),
-    ("law", "corpus/v4.36-law.json"),
-    ("pl-verif", "corpus/v4.36-pl-verif.json"),
+    ("smoke", "tier1"),
+    ("reservoir", "reservoir"),
+    ("mega", "mega"),
+    ("law", "law"),
+    ("pl-verif", "pl-verif"),
 ];
 
 /// The toolchain every manifest targets: the reference's (spec 001).
@@ -168,7 +170,7 @@ pub fn tier_path(root: &Path, tier: &str) -> Result<PathBuf, String> {
     TIERS
         .iter()
         .find(|(t, _)| *t == tier)
-        .map(|(_, p)| root.join(p))
+        .map(|(_, name)| root.join(format!("corpus/v{MAJOR}.{MINOR}-{name}.json")))
         .ok_or_else(|| {
             format!(
                 "unknown tier `{tier}` (tiers: {})",
@@ -301,10 +303,12 @@ mod tests {
         assert!(ok(vec![env]).is_err());
     }
 
-    /// spec 040 FR64: every checked-in tier manifest is valid.
+    /// spec 040 FR64: every checked-in tier manifest is valid, and the first tier has one of the branch's Lean
+    /// release.
     #[test]
     fn checked_in_tiers_are_valid() {
         let root = crate::util::repo_root();
+        assert!(tier_path(&root, "smoke").unwrap().exists());
         for (tier, _) in TIERS {
             let p = tier_path(&root, tier).unwrap();
             if p.exists() {

@@ -211,7 +211,7 @@ fn an_in_memory_module_pack_is_found_and_opened_without_touching_disk() {
             .write_part(
                 &Empty,
                 Child::Obj(0),
-                "4.36.0",
+                slean_base::lean_release::VERSION,
                 &githash,
                 slean_olean::header::FLAG_GMP,
                 2,
@@ -335,7 +335,7 @@ fn a_pack_grown_in_place_by_fill_pack_is_remapped() {
             .write_part(
                 &Empty,
                 Child::Obj(0),
-                "4.36.0",
+                slean_base::lean_release::VERSION,
                 &githash,
                 slean_olean::header::FLAG_GMP,
                 2,

@@ -88,7 +88,7 @@ pub const USAGE: &str =
       `cargo build -p slean-cli --bin slean` (the `gate` profile, or `release` with --lto): the
       multi-call binary (spec 004 FR26), every tool in one, linked with no compiled Lean code at
       all (spec 002 FR28/FR29: no libInit.a, libStd.a or `.ir`; the initializers pure Rust needs
-      none of resolve to a no-op). Lean v4.36.0 only (spec 036 FR9). Then a toolchain directory,
+      none of resolve to a no-op). The branch's Lean only (spec 036 FR9). Then a toolchain directory,
       target/slean-toolchain, with nothing of a stock Lean release (spec 035 DEC-9): bin/lean =
       slean; bin/lake, bin/leanc, bin/leanexport, bin/leanchecker and bin/leanir symbolic links
       to it; include/lean, src/lean, share/lean/lean.mk and bin/leanmake from the
@@ -704,7 +704,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             Some(d) => PathBuf::from(d),
             None => crate::lean_src::ensure()?.join("src"),
         };
-        let out = root.join("target/slean-library").join("4.36");
+        let out = crate::library_src::out_dir(&root);
         let b = crate::library_src::build_and_install(&toolchain, &src, &out)?;
         eprintln!(
             "library: {} modules built from {} in {:.0} s (spec 004 FR31)",

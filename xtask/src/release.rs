@@ -21,14 +21,14 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 pub const USAGE: &str =
-    "  release build --tag v4.36.0-slean.X.Y.Z [--profile pgo|release] [--toolchain DIR] [--stock DIR]
+    "  release build --tag v<lean>-slean.X.Y.Z [--profile pgo|release] [--toolchain DIR] [--stock DIR]
                 [--pgo-profile FILE | --pgo-profile-url URL] [--out DIR] [--jobs N]
       Packages slean for elan (spec 035), taking nothing of a stock release (DEC-9): slean's lean,
       lake, leanc, leanchecker, leanexport and leanir (symbol tables stripped), Lean's sources,
       licenses and headers from the vendored stdlib/, Lean's core built from its sources by slean
       as one package pack (lib/lean/core.slean), every file materialized (no hard links, no
       symlink leaving its directory), and slean-release.json, written as
-      OUT/slean-4.36.0-slean.X.Y.Z-<elan target>.tar.zst and its .sha256 (OUT: target/slean-release).
+      OUT/slean-<lean>-slean.X.Y.Z-<elan target>.tar.zst and its .sha256 (OUT: target/slean-release).
       The binaries come from --toolchain (a release-profile toolchain built with
       --library-from-source), else from a build run here (`xtask slean --pgo`, or `--lto` for
       --profile release, with --library-from-source) with the build machine's paths remapped out of
@@ -74,7 +74,7 @@ pub const USAGE: &str =
       (FR11).
 ";
 
-pub const LEAN_VERSION: &str = "4.36.0";
+pub const LEAN_VERSION: &str = slean_base::lean_release::VERSION;
 pub const DEFAULT_REPO: &str = slean_pack::cdn::SLEAN_REPO;
 pub const SLEAN_BINARIES: [&str; 6] = [
     "lean",
@@ -849,7 +849,7 @@ fn machine_dirs() -> Vec<PathBuf> {
 fn build(args: &Args) -> Result<(), String> {
     let tag = Tag::parse(
         args.value("tag")
-            .ok_or("release build: --tag v4.36.0-slean.X.Y.Z is required")?,
+            .ok_or("release build: --tag v<lean>-slean.X.Y.Z is required")?,
     )?;
     let platform = Platform::host().ok_or("release build: this machine has no elan target")?;
     let profile = args.value("profile").unwrap_or("pgo");
@@ -1071,7 +1071,7 @@ fn build(args: &Args) -> Result<(), String> {
         // The release takes nothing from `--stock`, which only names the release its core was
         // compared with byte for byte.
         "core_compared_with": stock_version.clone(),
-        "lean_source": crate::lean_src::SOURCE_TARBALL_4_36_0.sha256,
+        "lean_source": crate::lean_src::own_tarball().sha256,
         "bundled_cc": bundled_cc,
         "core_pack": core,
     });

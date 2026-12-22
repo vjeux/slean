@@ -6043,7 +6043,7 @@ mod extern_boxed_tests {
         // Lean's runtime (the boxing and allocation the compiled code calls), as tests/live.rs
         // loads it: the toolchain's `libleanshared.so`, which `dlopen` loads into this process
         // (spec 035 FR12: no static thread-local storage).
-        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
             .expect("load libleanshared");
         // The C functions' names are no runtime import (`every_runtime_import_is_listed` reads
         // `lean_` and `slean_` names in this file).
@@ -6167,7 +6167,7 @@ mod scoped_root_tests {
     /// the other function in its place.
     #[test]
     fn a_hot_function_is_not_compiled_from_another_of_its_name() {
-        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
             .expect("load libleanshared");
         let name = Name::from_dotted("ScopedRoot.help");
         let params = vec![Param {
@@ -6305,7 +6305,7 @@ mod release_order_tests {
     /// freeing (alloc-proof's bug IR-2).
     #[test]
     fn a_slot_is_overwritten_before_its_old_value_is_released() {
-        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
             .expect("load libleanshared");
         // The runtime's module initialization makes its registry of external classes; Lean's
         // own is not idempotent.

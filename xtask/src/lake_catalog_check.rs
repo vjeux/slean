@@ -30,9 +30,9 @@ pub const USAGE: &str = "  lake-catalog-check [--slean DIR] [--lean-tests DIR] [
              [--packages-from DIR] [--phase toml|lakefile|catalog]...
       Checks slean's native lakefile.toml reading and workspace loading (spec 031 FR113,
       FR114): the TOML golden's 605 files through `lake script run` (tables and messages equal to
-      stock Lake v4.36.0's), the lakefile golden's 81 lakefile.toml files through `lake env true`
+      stock Lake's), the lakefile golden's 81 lakefile.toml files through `lake env true`
       (stock Lake's exit codes and output), and each workspace under --lean-tests DIR (Lean
-      v4.36.0's tests/lake/tests) and each --workspace DIR loaded both ways in one process
+      its tests/lake/tests) and each --workspace DIR loaded both ways in one process
       (`SLEAN_DEBUG=lake-catalog-check`): it must match Lake's load or fall back. Workspaces are
       copied first, their Git dependencies cloned from --packages-from DIR (a directory of
       repositories by package name) at their manifest's revisions. DIR (--slean) is a slean

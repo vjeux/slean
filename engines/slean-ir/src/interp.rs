@@ -1658,7 +1658,7 @@ pub fn set_init_global(name: &Name, value: Obj) -> Result<(), String> {
     Ok(())
 }
 
-const MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.36.0/";
+use slean_base::lean_release::MANUAL_ROOT;
 
 struct Slot {
     code: Arc<Code>,
@@ -3965,7 +3965,7 @@ mod session_stub_tests {
     #[test]
     fn a_stub_closure_made_in_a_session_holds_no_environment() {
         let _turn = alone();
-        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
             .expect("the toolchain's runtime");
         abi::set_session_hooks(abi::SessionHooks {
             id: session,
@@ -4025,7 +4025,7 @@ mod session_stub_tests {
     #[test]
     fn a_stub_closure_whose_session_ended_runs_where_its_declaration_is() {
         let _turn = alone();
-        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
             .expect("the toolchain's runtime");
         abi::set_session_hooks(abi::SessionHooks {
             id: session,
@@ -4079,7 +4079,7 @@ mod session_stub_tests {
     #[test]
     fn a_stub_closure_holding_a_declaration_object_runs_after_its_session() {
         let _turn = alone();
-        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
             .expect("the toolchain's runtime");
         abi::set_session_hooks(abi::SessionHooks {
             id: session,
@@ -4210,7 +4210,7 @@ mod native_lookup_tests {
     /// leaked: alloc-proof's bug IR-3).
     #[test]
     fn a_failed_stub_call_releases_the_arguments_past_its_arity() {
-        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
             .expect("the toolchain's runtime");
         let i = Interp::new(Arc::new(Asked(Mutex::new(Vec::new()))));
         let f = intern(&Name::from_dotted("ir3FailedApply.unary"));

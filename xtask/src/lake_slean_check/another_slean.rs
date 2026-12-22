@@ -103,7 +103,7 @@ impl Side<'_> {
     fn made(ws: PathBuf, lake: &Path, pack: bool) -> Result<(), String> {
         let _ = (lake, pack);
         let _ = std::fs::remove_dir_all(&ws);
-        write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         write(&ws.join("lakefile.lean"), &lakefile(3))?;
         write(&ws.join("W/B.lean"), "import W.A\ndef v : Nat := u + 1\n")?;
         write(&ws.join("W.lean"), "import W.B\n")?;
@@ -349,7 +349,7 @@ fn code_apart(scratch: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<
     let mut wrong = Vec::new();
     for pack in [true, false] {
         let ws = scratch.join(if pack { "code-slean" } else { "code-olean" });
-        write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         write(
             &ws.join("lakefile.toml"),
             "name = \"w\"\n[leanOptions]\nexperimental.module = true\ncompiler.postponeCompile = true\n[[lean_lib]]\nname = \"W\"\n",

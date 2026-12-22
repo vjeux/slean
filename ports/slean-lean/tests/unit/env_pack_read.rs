@@ -1194,7 +1194,7 @@ fn concurrent_package_pack_readers_share_one_memo_and_drop_it_on_release() {
             .write_part(
                 &EmptyModule,
                 Child::Obj(0),
-                "4.36.0",
+                slean_base::lean_release::VERSION,
                 &githash,
                 slean_olean::header::FLAG_GMP,
                 2,

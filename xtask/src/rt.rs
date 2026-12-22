@@ -17,7 +17,7 @@ use crate::util::{Args, par_map, repo_root};
 pub const USAGE: &str =
     "  rt-tests --lean-src <lean4 checkout> [--pile compile|compile_bench | --dir DIR] [--filter TEXT]
            [--runtime slean|lean] [--bench] [--jobs N] [--verbose] [--keep DIR] [--update-expected]
-      Compile each test of a Lean test pile with Lean v4.36.0 to C, link it with slean-rt
+      Compile each test of a Lean test pile with stock Lean to C, link it with slean-rt
       (or Lean's own runtime with --runtime lean) and Lean's prebuilt Init/Std, and check its
       output and exit code like Lean's suite. --bench uses the benchmark sizes. --dir runs the
       .lean files of another directory (slean-rt's own: engines/slean-rt/tests/lean).
@@ -376,21 +376,7 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
     Ok(Outcome::Pass)
 }
 
-pub(crate) fn toolchain_dir() -> Result<PathBuf, String> {
-    if let Ok(p) = std::env::var("LEAN_SYSROOT") {
-        return Ok(PathBuf::from(p));
-    }
-    let home = std::env::var("HOME").map_err(|e| e.to_string())?;
-    let p = PathBuf::from(home).join(".elan/toolchains/leanprover--lean4---v4.36.0");
-    if p.join("bin/lean").exists() {
-        Ok(p)
-    } else {
-        Err(format!(
-            "Lean v4.36.0 not found at {} (set LEAN_SYSROOT)",
-            p.display()
-        ))
-    }
-}
+pub(crate) use crate::util::lean_sysroot as toolchain_dir;
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(
@@ -546,7 +532,7 @@ fn run_hook(ctx: &Ctx, test: &Path, suffix: &str) -> Result<(), String> {
 pub const BENCH_USAGE: &str =
     "  rt-bench --lean-src <lean4 checkout> [--pile compile_bench] [--filter TEXT] [--runs N] [--keep DIR]
       Benchmark sizes of a Lean test pile, each program built twice from the same C (same
-      clang and flags): linked with Lean v4.36.0's runtime and with slean-rt. Runs both
+      clang and flags): linked with stock Lean's runtime and with slean-rt. Runs both
       interleaved N times (default 5) and reports median wall times and the ratio.
 ";
 

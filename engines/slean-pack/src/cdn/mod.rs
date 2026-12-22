@@ -730,6 +730,7 @@ pub fn default_cache() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slean_base::lean_release::{GITHASH, TAG, VERSION};
 
     fn scratch(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("slean-cdn-{name}-{}", std::process::id()));
@@ -739,7 +740,7 @@ mod tests {
     }
 
     fn channel() -> Channel {
-        Channel::of("4.36.0", "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9")
+        Channel::of(VERSION, GITHASH)
     }
 
     /// spec 035 DEC-11: a page's body through the system's curl, as a file's is written (the one
@@ -767,7 +768,7 @@ mod tests {
         let number = slean_base::made::hex();
         assert_eq!(
             ch.tag(),
-            format!("v4.36.0-pk{PACK}.{REVISION}.{}", &number[..8])
+            format!("{TAG}-pk{PACK}.{REVISION}.{}", &number[..8])
         );
         let json = serde_json::to_string(&ch).unwrap();
         assert!(json.contains(&format!("\"revision\":{REVISION}")), "{json}");
@@ -815,7 +816,7 @@ mod tests {
     /// spec 035 FR15, FR22: a channel's release tag names its Lean version and pack revision.
     #[test]
     fn channels_are_tagged_by_lean_and_pack_revision() {
-        assert!(channel().tag().starts_with(&format!("v4.36.0-pk{PACK}.")));
+        assert!(channel().tag().starts_with(&format!("{TAG}-pk{PACK}.")));
     }
 
     /// spec 035 FR14: an index round-trips, unknown fields are ignored, and a newer schema, an

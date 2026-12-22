@@ -426,7 +426,9 @@ mod build_stamp_tests {
     }
 }
 
-/// Stock Lean's toolchain, which the checks compare with (never slean's: spec 004 FR71).
+/// Stock Lean's toolchain, which the checks compare with (never slean's: spec 004 FR71), and the
+/// `lean-toolchain` file of the workspaces they write.
+pub use slean_base::lean_release::TOOLCHAIN_FILE;
 pub use slean_test_env::stock_toolchain as lean_sysroot;
 
 /// The directories holding workspace crates: `crates/` before the Dec 2026 consolidation,
