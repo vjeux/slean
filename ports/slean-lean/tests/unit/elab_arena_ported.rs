@@ -2,7 +2,6 @@
 //! against Lean's sources.
 
 use lean_types::init::prelude::{Name, NameView};
-use lean_types::prelude::*;
 
 /// The declarations `attr` marks for each kind in Lean's elaborator sources
 /// (`@[builtin_term_elab «fun»] partial def elabFun`), by the last components of the kinds' and the

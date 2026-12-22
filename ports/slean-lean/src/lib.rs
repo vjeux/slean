@@ -41,13 +41,6 @@ pub fn entry_points() -> Vec<*const ()> {
     crate::core::config_elab::register(crate::elab::config_eval::engine::elab_config_plain);
     let mut v = crate::module_init::entry_points();
     v.extend(crate::meta::level_params::hook_entries::entry_points());
-    v.extend(crate::elab_decl::selftest::probes());
-    v.extend(crate::sym::selftest::probes());
-    v.extend(crate::pp::selftest::probes());
-    // slean-core's test entry points (ports/slean-lean/tests/core/lean, and tests/core/abi's of
-    // the generated glue: `cargo xtask abi-selftest`).
-    v.extend(crate::core::selftest::entry_points());
-    v.extend(crate::core::abi_selftest::entry_points());
     v
 }
 

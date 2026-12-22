@@ -484,30 +484,6 @@ pub fn map_meta_m_e(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, f: Obj, x: 
     control_at(&ctl, &monad, g)
 }
 
-/// `map{1,2,3}MetaM f k`: `fun runInBase => f fun b.. => runInBase (k b..)`.
-fn map_n_meta_m(
-    ctl: &MonadControlT<Obj, Obj>,
-    monad: &Monad<Obj>,
-    f: Obj,
-    k: Obj,
-    arity: usize,
-) -> Obj {
-    let g = Closure::from_fn_with(vec![f, k], 1, move |caps, args| {
-        let rib = args.into_iter().next().expect("runInBase");
-        let kk = Closure::from_fn_with(vec![rib, caps[1].clone()], arity, |caps, bs| {
-            let kb = Closure::cast_ref(&caps[1]).apply(bs);
-            Closure::cast_ref(&caps[0]).apply(vec![Obj::boxed(0), kb])
-        });
-        Closure::cast_ref(&caps[0]).apply(vec![Obj::boxed(0), kk.into_obj()])
-    });
-    control_at(ctl, monad, g)
-}
-
-/// `map1MetaM f k`.
-pub fn map1_meta_m_e(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, f: Obj, k: Obj) -> Obj {
-    map_n_meta_m(&ctl, &monad, f, k, 1)
-}
-
 /// `liftMetaM x`: `liftM x` through the `MonadLiftT MetaM m` dictionary (a one-field class,
 /// unboxed to its `monadLift`).
 pub fn lift_meta_m(lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>, x: Obj) -> Obj {

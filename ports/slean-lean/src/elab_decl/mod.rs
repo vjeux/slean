@@ -15,7 +15,6 @@ pub mod idbg;
 pub mod inductive;
 pub mod mutual_inductive;
 pub mod pattern_var;
-pub mod selftest;
 pub mod structure;
 #[allow(dead_code)]
 pub(crate) mod term;
