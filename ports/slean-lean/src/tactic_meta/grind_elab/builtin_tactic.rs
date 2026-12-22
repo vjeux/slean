@@ -132,14 +132,8 @@ pub fn eval_grind_seq1_indented(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<(
     boxed
 )]
 pub fn eval_grind_seq_bracketed(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
-    use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
+    let mctx_before = meta(t).mctx();
     let goals_before = get_unsolved_goal_mvar_ids(t)?;
-    let mctx_before = if !meta(t).inner().with_state(|s| s.info_state().enabled()) {
-        crate::core::rt::imports::metavar_context_default()
-    } else {
-        meta(t).mctx()
-    };
     let open = arg(&stx, 0);
     let body = arg(&stx, 1);
     with_ref(t, &arg(&stx, 2), move |t| {
@@ -493,14 +487,8 @@ pub fn eval_cases_next(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     boxed
 )]
 pub fn eval_focus(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
-    use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
+    let mctx_before = meta(t).mctx();
     let goals_before = get_unsolved_goal_mvar_ids(t)?;
-    let mctx_before = if !meta(t).inner().with_state(|s| s.info_state().enabled()) {
-        crate::core::rt::imports::metavar_context_default()
-    } else {
-        meta(t).mctx()
-    };
     let head = arg(&stx, 0);
     focus(t, move |t| {
         with_info_context(
