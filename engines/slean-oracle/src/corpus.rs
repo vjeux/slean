@@ -1090,6 +1090,10 @@ pub fn artifact_differences_with(
                         Some(Err(why)) => out.push(format!(
                             "{p}: bytes differ, and the module's IR is not the reference's: {why}"
                         )),
+                        // A side's `.ir` not kept: no verdict yet, as for an `.olean` part.
+                        None if store.is_some() && p.ends_with(".ir") => {
+                            out.push(format!("{p}: bytes differ {NOT_COMPARED}"))
+                        }
                         None => out.push(format!("{p}: bytes differ")),
                     },
                 }
@@ -1499,7 +1503,7 @@ pub const TEST_BIN_LAYOUT: u64 = 2;
 /// link (perf-daemon, Dec 12). 10: both sides padded to
 /// slean::ENV_SLOTS variables. 9: the trees moved to
 /// side-ref/side-sln (build outputs embed their path).
-pub const SCRIPT_KEY_VERSION: u64 = 12;
+pub const SCRIPT_KEY_VERSION: u64 = 13;
 
 /// The same for command items. 8: running an executable records no build outputs (its build's, in
 /// a setup step a second before, were taken for its own). 7: as script items' 12. 6: slean's linked lake runs as a link. 5: padded to
@@ -1759,6 +1763,12 @@ fn run_script_once(
     if matches!(t.kind, ScriptKind::Lake { .. }) {
         spec = spec.env("LAKE", "lake");
     }
+    // spec 040 FR99: a Lake artifact cache of the run's own, in the side's tree (whose path reads
+    // the same on both sides): with the machine's, what an earlier run built came back from the
+    // cache, and stock Lake's second run of a test failed (Dec 21, tests/lake/tests/moduleCodegen).
+    let lake_cache = side.tree.join(format!(".lake-cache-{key}"));
+    let _ = std::fs::remove_dir_all(&lake_cache);
+    spec = spec.env("LAKE_CACHE_DIR", &lake_cache);
     for (k, v) in &side.vars {
         spec = spec.env(k, v);
     }
@@ -1812,6 +1822,7 @@ fn run_script_once(
         ScriptKind::Dir { dir } | ScriptKind::Lake { dir } => (side.tree.join(dir), String::new()),
     };
     let o = process::run(&spec, &log)?;
+    let _ = std::fs::remove_dir_all(&lake_cache);
     // spec 040 FR62: a timed-out run's process stacks go with its log.
     let stacks_file = spec.cwd.join(process::TIMEOUT_STACKS_FILE);
     let stacks = std::fs::read_to_string(&stacks_file).ok();
@@ -2005,7 +2016,14 @@ fn check_script(
             // A side ran before its parts were kept: both run again, once, keeping them.
             let r2 = run_script_once(ctx, reference, item, t, src_tree, true)?;
             let s2 = run_script_once(ctx, side, item, ts, src_tree, true)?;
-            diffs = artifact_differences_in(&r2.artifacts, &s2.artifacts, &store);
+            diffs = if (&r2.exit, &s2.exit) == (&r.exit, &s.exit) {
+                artifact_differences_in(&r2.artifacts, &s2.artifacts, &store)
+            } else {
+                vec![format!(
+                    "not compared: run again, the reference ended with {} ({} before) and slean with {} ({} before)",
+                    r2.exit, r.exit, s2.exit, s.exit
+                )]
+            };
         }
         if diffs.is_empty() {
             Status::Pass

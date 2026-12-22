@@ -380,9 +380,15 @@ pub const STALL: Duration = Duration::from_secs(60);
 /// limit when that is shorter).
 const STALL_SAMPLE: Duration = Duration::from_secs(5);
 
-/// spec 040 FR89: the clock ticks of CPU time a sample may add and still count as none (a
-/// deadlocked runtime's timers wake now and then).
-const STALL_TICKS: u64 = 2;
+/// spec 040 FR89: the CPU time a run may gain and still count as standing still, in clock ticks a
+/// second (2 of a core's 100): what a deadlocked program's timers take. `lake build`'s monitor wakes
+/// ten times a second, and with 2 ticks a sample it kept a deadlocked build running (Dec 21).
+const IDLE_TICKS_PER_S: u64 = 2;
+
+/// The clock ticks of CPU time a program standing still for `t` may have gained.
+fn idle_ticks(t: Duration) -> u64 {
+    2 + t.as_secs() * IDLE_TICKS_PER_S
+}
 
 /// spec 040 FR89: a measured run's progress: the CPU time of its processes (its tree, the groups
 /// it started, and the session servers listening in its runtime directory, which do a served
@@ -394,6 +400,7 @@ struct Progress {
     exe: Option<PathBuf>,
     files: Vec<PathBuf>,
     groups: std::collections::BTreeSet<i32>,
+    /// The CPU time at `since`, in clock ticks, and the sizes then.
     cpu: u64,
     sizes: Vec<u64>,
     since: Instant,
@@ -449,12 +456,14 @@ impl Progress {
                 t.user_ticks + t.sys_ticks
             })
             .sum();
-        if sizes != self.sizes || cpu.abs_diff(self.cpu) > STALL_TICKS {
+        let still = self.since.elapsed();
+        if sizes != self.sizes || cpu.abs_diff(self.cpu) > idle_ticks(still) {
             self.since = Instant::now();
+            self.sizes = sizes;
+            self.cpu = cpu;
+            return false;
         }
-        self.sizes = sizes;
-        self.cpu = cpu;
-        self.since.elapsed() >= self.limit
+        still >= self.limit
     }
 
     /// The stacks of the run's processes and of the session servers serving it.
@@ -1159,6 +1168,12 @@ mod tests {
             spec
         };
         let log = dir.join("log");
+        // Lake's monitor, which wakes ten times a second, beside threads that wait for each other.
+        let monitored = "while :; do sleep 0.1; done & sleep 60";
+        for still in ["sleep 60", monitored] {
+            let o = run(&sh(still, 30), &log).unwrap();
+            assert_eq!(o.exit, Exit::Deadlock, "{still}");
+        }
         let o = run(&sh("sleep 60", 30), &log).unwrap();
         assert_eq!(o.exit, Exit::Deadlock);
         assert!(o.usage.wall_s < 15.0, "{}", o.usage.wall_s);
