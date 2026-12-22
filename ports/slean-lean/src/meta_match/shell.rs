@@ -811,6 +811,7 @@ pub fn return_at_the_end() {
     boxed
 )]
 pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResult<u32> {
+    slean_olean_abi::reader::expect_one_import();
     let lean_opts = crate::data::data::options::merge_by(
         merge_lam_0_pap().into_obj(),
         opts.lean_opts().clone(),

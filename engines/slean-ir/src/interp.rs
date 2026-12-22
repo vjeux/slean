@@ -1834,11 +1834,24 @@ thread_local! {
     /// that holds references to the objects it reads ([`Env::owned`]), so they stay alive and
     /// their identity unique while it waits. `ManuallyDrop`: no thread-exit destructor, which
     /// could run after the Lean runtime finalized; a thread finalizer ([`drop_cached`]) drops it
-    /// at the end of the thread's Lean code, and the main thread's is left to the process.
-    static CACHED: RefCell<ManuallyDrop<Option<Box<Interp>>>> =
+    /// at the end of the thread's Lean code, and the main thread's is left to the process. With the
+    /// count of regions freed when it was kept ([`take_cached`]).
+    static CACHED: RefCell<ManuallyDrop<Option<(u64, Box<Interp>)>>> =
         const { RefCell::new(ManuallyDrop::new(None)) };
     /// Whether [`drop_cached`] is registered as this thread's finalizer.
     static CACHED_FINALIZER: Cell<bool> = const { Cell::new(false) };
+}
+
+/// This thread's cached interpreter, out of its cell. spec 003 FR17: one kept before a region was
+/// freed is forgotten: its objects may lie there, and a release would read them.
+fn take_cached() -> Option<Box<Interp>> {
+    let kept = CACHED.try_with(|c| c.try_borrow_mut().ok().and_then(|mut c| c.take()));
+    let (freed, interp) = kept.ok().flatten()?;
+    if freed != crate::code::regions_generation() {
+        std::mem::forget(interp);
+        return None;
+    }
+    Some(interp)
 }
 
 /// Drops this thread's cached interpreter: a thread finalizer, run at the end of the thread's Lean
@@ -1846,8 +1859,7 @@ thread_local! {
 /// its interpreter, 2.4 KB and the objects it held, until the process exited).
 extern "C" fn drop_cached(_: *mut c_void) {
     CACHED_FINALIZER.with(|r| r.set(false));
-    let cached = CACHED.with(|c| c.borrow_mut().take());
-    drop(cached);
+    drop(take_cached());
 }
 
 /// spec 010 FR24: drops this thread's cached interpreter, and the references to the environment and
@@ -1856,11 +1868,7 @@ extern "C" fn drop_cached(_: *mut c_void) {
 /// its module's, until that worker interpreted for another session, spec 044 OQ2). The thread's
 /// finalizer stays registered, for a later cache.
 pub fn release_thread_interpreter() {
-    let cached = CACHED
-        .try_with(|c| c.try_borrow_mut().ok().and_then(|mut c| c.take()))
-        .ok()
-        .flatten();
-    drop(cached);
+    drop(take_cached());
 }
 
 struct Restore(*const Interp);
@@ -1954,8 +1962,7 @@ fn enter<R>(
         let id = env.identity();
         // Out of the cell while `f` runs; another environment's interpreter is dropped now.
         let session = abi::session_id();
-        let cached = CACHED
-            .with(|c| c.borrow_mut().take())
+        let cached = take_cached()
             .filter(|i| i.env.identity() == id && i.session == session)
             .unwrap_or_else(|| Box::new(Interp::new(env.owned().unwrap_or(env))));
         if record && session != 0 {
@@ -1966,7 +1973,7 @@ fn enter<R>(
             f(&cached)
         };
         // Not kept when `f` unwinds: its frames may be half-popped.
-        CACHED.with(|c| **c.borrow_mut() = Some(cached));
+        CACHED.with(|c| **c.borrow_mut() = Some((crate::code::regions_generation(), cached)));
         if !CACHED_FINALIZER.with(|r| r.replace(true)) {
             abi::register_thread_finalizer(drop_cached, std::ptr::null_mut());
         }

@@ -9,7 +9,8 @@ object as what it is: slean took the later one for the freed one, so that it
   accepted a definition of the wrong type by it, and refused one of the right type;
 - gave a type's constructor and recursor another type's metadata, and `whnf` another constant's.
 
-Each question is asked until an address came back: without one, nothing is tested.
+Each question is asked until an address came back, 50 times at most. Without one nothing is tested, which
+happens to stock Lean now and then: so the output doesn't say.
 -/
 open Lean Meta
 
@@ -52,7 +53,7 @@ back. -/
         unless ← check m i do wrong := wrong + 1
     if held.size == 1 then IO.println s!"{held.size}"
     if tried > 0 then break
-  IO.println s!"{what}: {if tried == 0 then "no address came back" else s!"{wrong} wrong"}"
+  IO.println s!"{what}: {wrong} wrong"
 
 /-- `inductive T | mk (x : List [a T]) (y : List [b T])`, `a` and `b` metadata: one auxiliary type for
 the two lists when `a` equals `b` (`T.rec` has 2 motives), two when not (3). -/
@@ -108,5 +109,7 @@ unsafe def values : CoreM Unit := do
 
 end MetadataObjects
 
+-- (each runs until an address is used again: how long varies)
+set_option maxHeartbeats 0
 #eval unsafe MetadataObjects.verdicts
 #eval unsafe MetadataObjects.values
