@@ -333,13 +333,14 @@ pub fn install(opts: &Install) -> Result<Installed, String> {
     let _ = std::fs::remove_file(&sums_path);
     let want = sums_entry(&sums, &name).ok_or_else(|| format!("SHA256SUMS: no {name}"))?;
     let archive = tmp.join(&name);
-    if !archive.is_file() || sha256_file(&archive)? != want {
-        slean_pack::cdn::curl(&opts.curl, &format!("{base}/{name}"), &archive, true)?;
-    }
-    let got = sha256_file(&archive)?;
-    if got != want {
-        let _ = std::fs::remove_file(&archive);
-        return Err(format!("{name}: sha256 {got}, but SHA256SUMS says {want}"));
+    let check = |at: &Path| match sha256_file(at)? {
+        got if got == want => Ok(()),
+        got => Err(format!("{name}: sha256 {got}, but SHA256SUMS says {want}")),
+    };
+    // spec 035 FR39: what an earlier run got of it is gone on from.
+    if !archive.is_file() || check(&archive).is_err() {
+        let url = format!("{base}/{name}");
+        slean_pack::cdn::download(&opts.curl, &url, &archive, None, None, &check)?;
     }
     std::fs::create_dir_all(&toolchains).map_err(|e| format!("{}: {e}", toolchains.display()))?;
     let part = toolchains.join(format!(".{toolchain}.part.{}", std::process::id()));
@@ -450,6 +451,17 @@ mod tests {
         assert!(!done.core_unpacked, "no core pack in this archive");
         let again = install(&opts).unwrap();
         assert!(again.unpacked.is_none(), "installed already");
+        // spec 035 FR39: another file is there under the archive's name, shorter or longer, as an
+        // earlier run left it.
+        let name = format!("{}.tar.zst", stem(tag, platform().unwrap()));
+        for bytes in [1, 1 << 20] {
+            std::fs::write(d.join("elan/tmp").join(&name), vec![0u8; bytes]).unwrap();
+            let forced = Install {
+                force: true,
+                ..opts.clone()
+            };
+            assert_eq!(install(&forced).unwrap().unpacked.unwrap().files, 2);
+        }
         let bad = scratch("bad");
         let opts = Install {
             base_url: Some(release(&bad, tag, true)),
