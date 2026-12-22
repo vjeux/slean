@@ -94,6 +94,17 @@ const STACK_MARGIN: usize = 32 << 20;
 /// Sessions started so far, by every worker ([`Vk::session_key`]).
 static SESSIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
+/// The declarations this process rejected, then accepted when it checked them again for their
+/// exception (`Vk::check_constant_part`, spec 014 FR31).
+static REVERSED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How many declarations this process rejected, then accepted when it checked them again for their
+/// exception: both checks start from nothing, so one of the two was wrong (spec 014 FR31). Each is
+/// named on standard error as it happens.
+pub fn reversed_checks() -> u64 {
+    REVERSED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Counted steps between polls of a check's step budget and cancel callback ([`Vk::poll`]).
 const POLL_EVERY: u32 = 4096;
 
@@ -690,6 +701,9 @@ pub(crate) struct Vk<
     /// Tests: the native operations are the built-ins whatever their definitions.
     #[cfg(test)]
     trusted: bool,
+    /// Tests: a declaration's first check rejects it, whatever it found.
+    #[cfg(test)]
+    first_rejects: bool,
     /// Sessions started (a decoded declaration's terms last until the next).
     pub(crate) epoch: u64,
     /// This session's number, no other session's (of any worker): theorem value sources key what
@@ -1271,6 +1285,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             verified: b.verified,
             #[cfg(test)]
             trusted: false,
+            #[cfg(test)]
+            first_rejects: false,
             epoch: 0,
             session_key: 0,
             missed: std::cell::Cell::new(false),

@@ -193,6 +193,13 @@ fn accepted(c: &mut Command, limit: Duration) -> Result<u64, String> {
             text.trim()
         ));
     }
+    // spec 014 FR31: its two checks of one declaration disagree, so one of them is wrong.
+    if let Some(l) = text
+        .lines()
+        .find(|l| l.contains("then accepted when it was checked again"))
+    {
+        return Err(l.to_string());
+    }
     text.lines()
         .find_map(|l| {
             let n = l.strip_prefix("accepted ")?;

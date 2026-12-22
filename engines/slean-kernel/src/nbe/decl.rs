@@ -203,17 +203,29 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let exceptions = std::mem::replace(&mut self.exceptions, true);
         let holed = std::mem::replace(&mut self.holed, false);
         let mut r = self.check_constant_inner(c, part);
-        if self.holed && r.as_ref().is_err_and(|e| e.detail.is_some()) {
+        #[cfg(test)]
+        if self.first_rejects {
+            self.holed = true;
+            r = reject_as("rejected for the test", Detail::Other, false);
+        }
+        if self.holed
+            && let Err(first) = &r
+            && first.detail.is_some()
+        {
             // spec 014 FR31: Lean's kernel opens a local for every binder, and its exception's
             // local context holds them all (one whose body does not read it still shadows another
             // of its name: `x✝`). The check that built the exception is made again with a local
             // for every binder ([`Vk::with_binder_var`]); a rejection is rare. From nothing, as the
             // first time (spec 014 FR85): what the check found by the time it failed could settle the
-            // comparison that failed.
+            // comparison that failed. Its verdict is the declaration's, a whole check's.
+            let first = first.msg.clone();
             self.forget_values();
             self.holes_off = true;
             r = self.check_constant_inner(c, part);
             self.holes_off = false;
+            if r.is_ok() {
+                self.note_reversed(c.cval().name, &first);
+            }
         }
         self.holed |= holed;
         if own_rb {
@@ -252,6 +264,21 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
         }
         r
+    }
+
+    /// Reports that `n` was rejected (`first`), then accepted when it was checked again
+    /// ([`Vk::check_constant_part`]): the two checks differ in the locals of binders nothing reads
+    /// alone, so one of them is wrong. A build with debug assertions stops.
+    #[cold]
+    #[inline(never)]
+    fn note_reversed(&self, n: NameId, first: &str) {
+        super::REVERSED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let what = format!(
+            "slean-kernel: '{}' was rejected ({first}), then accepted when it was checked again",
+            self.name_str(n)
+        );
+        assert!(!cfg!(debug_assertions), "{what}");
+        eprintln!("{what}");
     }
 
     /// The constants `value` names, each once, in the order a depth-first walk meets them.
@@ -2015,6 +2042,52 @@ mod tests {
             values(last),
             "nothing of the operations' check stays"
         );
+    }
+
+    /// spec 014 FR31: a declaration its first check rejects and its second accepts is counted and
+    /// named, and stops a build with debug assertions.
+    #[test]
+    fn a_rejection_the_second_check_does_not_repeat_is_reported() {
+        let store = slean_term::Store::new();
+        let axiom = {
+            let mut b = store.builder();
+            let (a, prop) = (
+                b.mk_name_str(NameId::ANONYMOUS, "a"),
+                b.mk_sort(LevelId::ZERO),
+            );
+            ConstantInfo::Axiom(AxiomVal {
+                cval: ConstantVal {
+                    name: a,
+                    level_params: vec![],
+                    ty: prop,
+                },
+                is_unsafe: false,
+            })
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        w.check_constant(&axiom).expect("an axiom");
+        let before = super::super::reversed_checks();
+        w.first_rejects = true;
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| w.check_constant(&axiom)));
+        assert_eq!(super::super::reversed_checks(), before + 1);
+        match r {
+            Err(why) => {
+                let why = why.downcast_ref::<String>().expect("a message");
+                assert!(
+                    why.contains("'a' was rejected (rejected for the test)"),
+                    "{why}"
+                );
+            }
+            Ok(r) => {
+                assert!(
+                    !cfg!(debug_assertions),
+                    "a build with debug assertions stops"
+                );
+                assert!(r.is_ok(), "the second check's verdict");
+            }
+        }
     }
 
     /// spec 014 FR85: every check and every query runs in a session of its own: nothing one learnt
