@@ -1687,7 +1687,7 @@ pub fn frontend_process_command(m: &mut FrontendM<'_>) -> Result<bool, IoError> 
     let ictx = frontend_get_input_context(m)?;
     let pstate = frontend_get_parser_state(m)?;
     let log = cmd_state.messages().clone();
-    let r = crate::parser::ahead::parse(&ictx, &pstate, &cmd_state, log);
+    let r = crate::elab::language::lean::main::parse(&ictx, &pstate, &cmd_state, log);
     let (cmd, ps, messages) = (
         r.fst().clone(),
         r.snd().fst().clone(),
