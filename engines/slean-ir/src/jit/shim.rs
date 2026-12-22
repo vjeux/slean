@@ -528,8 +528,8 @@ pub fn compile_objects(
     super::aot::compile_modules(env, &mods, dir, jobs).map(|(objs, _)| objs)
 }
 
-/// Where the IR of a shim comes from: the toolchain's `lib/lean` alone (`$LEAN_SYSROOT`'s, else that
-/// of the toolchain this binary runs from: `slean-ir aot` and its tests run outside one), whose
+/// Where the IR of a shim comes from: the `lib/lean` of the toolchain this process runs
+/// ([`crate::abi::toolchain_dir`]) alone, whose
 /// modules are files or held in its package pack (a release, spec 035 FR8), which [`FileEnv`] reads
 /// module by module. Never `$LEAN_PATH`: Lean's binary has the functions of its own modules, not of
 /// the user's, and a library that lacks those does not load there.

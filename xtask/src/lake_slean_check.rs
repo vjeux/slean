@@ -19,6 +19,7 @@ mod own_libraries;
 mod own_process;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
+mod which_lean;
 
 /// `cargo xtask lake-slean-check [--slean BIN] [--step N]`.
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -7225,6 +7226,19 @@ fn step_116(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 118 of [`run`].
+fn step_118(check: &Check) -> Result<(), String> {
+    // 118. Which Lean a build uses (spec 031 FR130): see [`which_lean`].
+    let wrong = which_lean::wrong(&check.scratch.join("which-lean"), &check.lake)?;
+    check.step(
+        118,
+        "the Lean that builds is Lake's own, or the one `LAKE_OVERRIDE_LEAN` asks for (spec 031 FR130)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -7691,6 +7705,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (106, step_106),
     (115, step_115),
     (116, step_116),
+    (118, step_118),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),

@@ -2891,7 +2891,7 @@ fn build_lean_in(
         &trace_file,
         &body,
         crate::build::job_m::BUILD,
-        crate::build::native_slean::slean_s_lean(),
+        crate::build::native_slean::own_lean(),
     )
 }
 
@@ -3439,7 +3439,7 @@ fn fetch_from_cache(
                 md::trace_file(m.clone()),
                 input_hash,
                 descrs_json(&arts),
-                ours && crate::build::native_slean::slean_s_lean(),
+                ours && crate::build::native_slean::own_lean(),
             ))?;
         }
         let arts = if restore_all {
@@ -4257,7 +4257,7 @@ pub fn module_rec_build_ir_arts(
                 &build,
                 crate::build::job_m::BUILD,
                 &old,
-                crate::build::native_slean::slean_s_lean(),
+                crate::build::native_slean::own_lean(),
             )?;
             let (f, st, sto) = jm.fetch_ctx();
             let pkg_q = jm.pkg_q();
