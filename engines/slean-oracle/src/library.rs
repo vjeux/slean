@@ -5,7 +5,10 @@
 //! every constant of `Init`, `Std`, `Lean` and `Lake`: its module, a hash of its statement and one
 //! of its definition, binder names and metadata included. It also writes each module's imports, and
 //! how many entries each extension stores there, and every compiled function's parameters (by name,
-//! with their types and borrow marks) and result. A name only one side has, or another line for the
+//! with their types and borrow marks) and result. The constants, imports and entries are compared a
+//! second time as a file that starts with `module` sees them: a constant only slean makes public, or
+//! whose body only slean exposes, would let a file build on slean and fail on stock Lean. A name only
+//! one side has, or another line for the
 //! same name, fails the run, unless `data/library-differences.txt` lists the name with a reason; so
 //! does a listed name that no longer differs.
 //!
@@ -50,7 +53,8 @@ const INTERNAL: &str = "internal function ";
 const SHOWN: usize = 40;
 
 /// A side's library: what it says of each name (`constant <name>`, `imports <module>`,
-/// `entries <module> <extension>`).
+/// `entries <module> <extension>`), and of each it shows a file that starts with `module`
+/// (`public constant <name>`, ...).
 type Library = BTreeMap<String, String>;
 
 /// The program's output: a name, a tab and what the library says of it, a line each.
@@ -61,6 +65,8 @@ fn parse(text: &str) -> Result<Library, String> {
             .split_once('\t')
             .ok_or_else(|| format!("library.lean printed a line without a tab: {l:?}"))?;
         let on_demand = name
+            .strip_prefix("public ")
+            .unwrap_or(name)
             .strip_prefix("entries ")
             .and_then(|n| n.rsplit_once(' '))
             .is_some_and(|(_, ext)| READ_ON_DEMAND.contains(&ext));
@@ -184,15 +190,19 @@ pub fn check(
     let count = |kind: &str| stock.keys().filter(|n| n.starts_with(kind)).count();
     let d = differences(&stock, &ours, &allowed);
     let compared = format!(
-        "library: {} constants, {} modules' imports, {} counts of an extension's entries, {} compiled functions other modules can call ({} of the {} internal ones differ)",
+        "library: {} constants ({} public to a `module` file), {} modules' imports, {} counts of an extension's entries, {} compiled functions other modules can call ({} of the {} internal ones differ)",
         count("constant "),
+        count("public constant "),
         count("imports "),
         count("entries "),
         count("function "),
         d.internal.len(),
         count(INTERNAL),
     );
-    if count("constant ") < 100_000 || count("function ") < 50_000 {
+    if count("constant ") < 100_000
+        || count("public constant ") < 100_000
+        || count("function ") < 50_000
+    {
         return Err(format!(
             "{compared}: too few for {}'s library",
             reference.name()
@@ -223,7 +233,7 @@ pub fn check(
 mod tests {
     use super::*;
 
-    const STOCK: &str = "constant A.f\tA [] 1 def 2\nconstant A.t\tA [u] 3 theorem\nimports A\t#[Init]\nentries A Lean.simpExtension\t4\nentries A Lean.docStringExt\t9\nfunction A.f\tA (x : obj, @& y : obj) : obj\ninternal function A.f._lam_0\tA (a : obj, b : obj) : obj\n";
+    const STOCK: &str = "constant A.f\tA [] 1 def 2\nconstant A.t\tA [u] 3 theorem\nimports A\t#[Init]\nentries A Lean.simpExtension\t4\nentries A Lean.docStringExt\t9\nfunction A.f\tA (x : obj, @& y : obj) : obj\ninternal function A.f._lam_0\tA (a : obj, b : obj) : obj\npublic constant A.f\tA [] 1 axiom\npublic entries A Lean.docStringExt\t7\n";
 
     fn found(slean: &str, list: &str) -> Vec<String> {
         differences(
@@ -238,25 +248,32 @@ mod tests {
     #[test]
     fn the_same_library_has_no_difference() {
         assert_eq!(found(STOCK, ""), Vec::<String>::new());
-        assert_eq!(
-            found(&STOCK.replace("entries A Lean.docStringExt\t9\n", ""), ""),
-            Vec::<String>::new()
-        );
+        for on_demand in [
+            "entries A Lean.docStringExt\t9\n",
+            "public entries A Lean.docStringExt\t7\n",
+        ] {
+            assert_eq!(
+                found(&STOCK.replace(on_demand, ""), ""),
+                Vec::<String>::new()
+            );
+        }
     }
 
     /// spec 040 FR97 (positive controls): one wrong name, statement, definition, import list or number
     /// of entries fails, and names what differs.
     #[test]
     fn one_wrong_entry_of_any_kind_is_a_difference() {
-        let renamed = found(&STOCK.replace("constant A.f", "constant A.g"), "");
+        let renamed = found(&STOCK.replace("constant A.t", "constant A.z"), "");
         assert_eq!(renamed.len(), 2, "{renamed:?}");
-        assert!(renamed[0].starts_with("constant A.f: only stock"));
-        assert!(renamed[1].starts_with("constant A.g: only slean"));
+        assert!(renamed[0].starts_with("constant A.t: only stock"));
+        assert!(renamed[1].starts_with("constant A.z: only slean"));
         for (from, to) in [
             ("[] 1 def 2", "[] 8 def 2"),
             ("[] 1 def 2", "[] 1 def 8"),
             ("[u] 3", "[v] 3"),
             ("#[Init]", "#[]"),
+            // A body only slean exposes to a `module` file.
+            ("[] 1 axiom", "[] 1 def 2"),
             ("simpExtension\t4", "simpExtension\t5"),
             // A compiled function's borrow mark, and two parameters of one type swapped.
             ("@& y", "y"),
