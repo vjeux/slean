@@ -426,15 +426,20 @@ fn lower(args: &[String]) -> Result<(), String> {
         println!("lowered {} modules, {n} functions", mods.len());
         return Ok(());
     }
-    let compile = match path.as_str() {
-        "exe" => slean_ir::jit::aot::compile_executable_module,
-        "lib" => slean_ir::jit::aot::compile_module,
+    use slean_ir::jit::aot::{Order, compile_executable_module, compile_module};
+    let executable = match path.as_str() {
+        "exe" => true,
+        "lib" => false,
         _ => return Err(format!("unknown path {path}")),
     };
     let tmp = std::env::temp_dir().join(format!("slean-ir-lower-{}", std::process::id()));
     std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
     let results = slean_base::concurrency::par_map(mods.len(), |i| {
-        let r = compile(env.clone(), mods[i].clone(), &tmp.join(format!("{i}.o")));
+        let (env, info, out) = (env.clone(), mods[i].clone(), tmp.join(format!("{i}.o")));
+        let r = match executable {
+            true => compile_executable_module(env, info, &out, Order::Files),
+            false => compile_module(env, info, &out),
+        };
         r.map(|s| s.functions)
             .map_err(|e| format!("{}: {e}", mods[i].name))
     });
