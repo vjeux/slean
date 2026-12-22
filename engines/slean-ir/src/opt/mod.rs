@@ -2,10 +2,8 @@
 //!
 //! Organized cleanly under `engines/slean-ir/src/opt/` to stay disjoint from Cranelift lowering
 //! (`jit/mod.rs`, `jit/ops.rs`) and calling-convention work (`conv/`):
-//! - [`rc_opt`]: whole-program `Task`-freeness (single-threaded RC lowering), interprocedural
-//!   static uniqueness (`ShallowUnique` + `UniqueFields`) + `_uniq` specialization, `isShared`
-//!   constant folding, intraprocedural RC cancellation, `proj+inc+dec -> del` fusion, and
-//!   same-size `del -> reuse` in-place mutation.
+//! - [`rc_opt`]: whole-program `Task`-freeness (single-threaded RC lowering), `isShared` constant
+//!   folding after an `inc`, and reference counts that cancel within a function.
 
 pub mod cross_inline;
 pub mod rc_opt;
@@ -20,7 +18,7 @@ use crate::name::Name;
 use crate::types::{Alt, Arg, Decl, Expr, FnBody, Instr, JoinPointId, Param, Terminal, VarId};
 
 /// A lightweight `JitEnv` overlay that exposes module-local specialized clones (such as
-/// `<f>._slean_uniq`) to `Jit::callee` without mutating the underlying `FileEnv`.
+/// `<f>._slean_mono_0`) to `Jit::callee` without mutating the underlying `FileEnv`.
 pub struct OverlayEnv {
     base: Arc<dyn JitEnv>,
     extra: HashMap<Name, Arc<Decl>>,
@@ -115,8 +113,8 @@ impl JitEnv for OverlayEnv {
 /// Clones a `Decl::Fdecl` under a fresh local symbol name `new_name`, optionally renaming self-calls
 /// from `old_name` to `new_name` and/or remapping a subset of callees via `call_remap`.
 ///
-/// Designed as a clean shared helper usable by uniqueness specialization (`_uniq`), constant/tag
-/// cloning, and calling-convention specialization.
+/// Designed as a clean shared helper usable by constant/tag cloning and calling-convention
+/// specialization.
 pub fn clone_decl(decl: &Decl, new_name: Name, call_remap: &HashMap<Name, Name>) -> Option<Decl> {
     let Decl::Fdecl {
         params,
@@ -205,7 +203,10 @@ pub(crate) fn recompute_max_ids(params: &[Param], b: &FnBody) -> (VarId, JoinPoi
 }
 
 /// Substitutes variable occurrences in `b` according to `map` (binders unchanged).
-pub(crate) fn subst_vars(b: &FnBody, map: &HashMap<VarId, Arg>) -> FnBody {
+pub(crate) fn subst_vars<S: std::hash::BuildHasher>(
+    b: &FnBody,
+    map: &HashMap<VarId, Arg, S>,
+) -> FnBody {
     if map.is_empty() {
         return b.clone();
     }

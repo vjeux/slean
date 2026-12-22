@@ -1335,3 +1335,44 @@ fn every_constructor_of_a_result_reaches_its_callers() {
     );
     assert_eq!(got, reference);
 }
+
+/// spec 015 FR68: a list still in use is not updated in place, whoever says it is not shared. `f`
+/// matches a type of ten constructors, whose last two alternatives are one, and hands the list it
+/// holds to `upd`, which writes its first cell where it has the only reference; `go` still holds
+/// that list. An analysis of which values have one reference knew the fields of eight constructors,
+/// took "all eight are ruled out" for "true of every constructor", and `upd` did not ask: the
+/// program printed `[100, 1]` for `[0, 1]`.
+#[test]
+fn a_list_from_a_wide_type_still_in_use_is_not_updated_in_place() {
+    let ctors: String = (0..10)
+        .map(|c| format!("  | c{c} (a : List Nat) (n : Nat)\n"))
+        .collect();
+    let alts: String = (0..8)
+        .map(|c| format!("  | .c{c} a n => (a, n + {c})\n"))
+        .collect();
+    let src = format!(
+        "inductive T where\n{ctors}\
+         @[noinline] def upd (d : Nat) (a : List Nat) (n : Nat) : List Nat := match d with\n\
+         \x20 | 0 => match a with\n\
+         \x20   | [] => []\n\
+         \x20   | x :: xs => (x + n) :: xs\n\
+         \x20 | d + 1 => upd d a n\n\
+         @[noinline] def f (x : T) : List Nat × Nat := match x with\n{alts}\
+         \x20 | .c8 a n => (upd 2 a n, n)\n\
+         \x20 | .c9 a n => (upd 2 a n, n)\n\
+         @[noinline] def both (d : Nat) (p : List Nat) (r : List Nat × Nat) : String := match d with\n\
+         \x20 | 0 => s!\"{{p}} {{r}}\"\n\
+         \x20 | d + 1 => both d p r\n\
+         @[noinline] def go (k : Nat) : String :=\n\
+         \x20 let p := [k, k + 1]\n\
+         \x20 let r := f (T.c8 p 100)\n\
+         \x20 both 2 p r\n\
+         def main (args : List String) : IO Unit := IO.println (go args.length)\n"
+    );
+    let [want, got] = reference_and_ir_outcomes("wide", &src);
+    assert_eq!(
+        want.1, "[0, 1] ([100, 1], 100)\n",
+        "the reference program: {want:?}"
+    );
+    assert_eq!(got, want);
+}

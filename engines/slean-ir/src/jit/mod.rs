@@ -944,8 +944,6 @@ pub struct Jit {
     /// Whole-program single-threadedness flag (no `Task` / `UV` / unknown extern reachable from
     /// `main` or module `[init]`s): drops MT `slow`/`atomic` (`lock xadd`) paths in `inc`/`dec`.
     single_threaded: bool,
-    /// Per-function static uniqueness / RC lowering annotations from `opt::rc_opt`.
-    rc_ann: crate::opt::rc_opt::RcOptAnnotations,
 }
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
@@ -1302,7 +1300,6 @@ impl Jit {
             stack_checks: Default::default(),
             alloc_charges: Default::default(),
             single_threaded: false,
-            rc_ann: Default::default(),
         };
         jit.declare_runtime()?;
         Ok(jit)
@@ -2995,7 +2992,7 @@ impl Translator<'_, '_> {
                         self.note_boxed(*x, v);
                         continue;
                     }
-                    let v = self.expr(*x, e, t)?;
+                    let v = self.expr(e, t)?;
                     self.set(*x, v);
                     self.note_boxed(*x, v);
                     if let Expr::Ctor(i, _) | Expr::Reuse(_, i, _, _) = e
@@ -4213,22 +4210,11 @@ impl Translator<'_, '_> {
         })
     }
 
-    fn expr(&mut self, dest: VarId, e: &Expr, t: &IrType) -> Result<ir::Value, String> {
+    fn expr(&mut self, e: &Expr, t: &IrType) -> Result<ir::Value, String> {
         Ok(match e {
             Expr::Ctor(i, ys) => self.ctor(i, ys),
             Expr::Reset(n, x) => {
                 let o = self.get(*x);
-                if self.jit.rc_ann.branchless_resets.contains(&dest) {
-                    // Clear each field slot before releasing its old value (spec 015 FR45).
-                    for k in 0..*n {
-                        let off = (8 + 8 * k) as i32;
-                        let fld = self.b.ins().load(types::I64, NOTRAP, o, off);
-                        let boxed0 = self.b.ins().iconst(types::I64, 1);
-                        self.b.ins().store(NOTRAP, boxed0, o, off);
-                        self.dec(fld, true);
-                    }
-                    return Ok(o);
-                }
                 let excl = self.is_exclusive(o);
                 let yes = self.b.create_block();
                 let no = self.b.create_block();
@@ -4255,27 +4241,6 @@ impl Translator<'_, '_> {
             }
             Expr::Reuse(x, i, upd, ys) => {
                 let o = self.get(*x);
-                if self.jit.rc_ann.branchless_reuses.contains(&dest) {
-                    let skip_mask = self
-                        .jit
-                        .rc_ann
-                        .reuse_skip_fields
-                        .get(&dest)
-                        .copied()
-                        .unwrap_or(0);
-                    if *upd {
-                        let tv = self.b.ins().iconst(types::I8, i.cidx as i64);
-                        self.b.ins().store(NOTRAP, tv, o, 7);
-                    }
-                    for (k, a) in ys.iter().enumerate() {
-                        if k < 64 && (skip_mask & (1u64 << k)) != 0 {
-                            continue;
-                        }
-                        let v = self.arg(a);
-                        self.b.ins().store(NOTRAP, v, o, (8 + 8 * k) as i32);
-                    }
-                    return Ok(o);
-                }
                 let scalar = self.b.ins().band_imm_u(o, 1);
                 let fresh = self.b.create_block();
                 let reuse = self.b.create_block();
