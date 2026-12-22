@@ -303,7 +303,7 @@ fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u1
                     packages.push(map);
                     continue;
                 }
-                None => id.to_vec(),
+                None => id.content_id().to_vec(),
             },
             ReadFrom::File(id) => [id.size, id.mtime as u64, id.mtime_ns, id.dev, id.ino]
                 .iter()

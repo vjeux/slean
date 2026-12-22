@@ -1404,7 +1404,7 @@ mod tests {
         ] {
             std::fs::create_dir_all(d.join(package)).unwrap();
             if let Some(olean) = olean {
-                let img = Image::open_chain(&[&lib.join("Init").join(olean)]).unwrap();
+                let img = Image::open_module(&lib.join("Init").join(olean)).unwrap();
                 let pack = slean_pack::adapter::module_pack("Main", &img, None, vec![]).unwrap();
                 std::fs::write(d.join(package).join("Main.slean"), pack).unwrap();
             }
@@ -1438,7 +1438,7 @@ mod tests {
         std::fs::create_dir_all(&d).unwrap();
         // Two versions of `P.M`: what `Init.Coe` holds, then what `Init.Data.Fin.Basic` does.
         let version = |olean: &str| {
-            let img = Image::open_chain(&[&lib.join("Init").join(olean)]).unwrap();
+            let img = Image::open_module(&lib.join("Init").join(olean)).unwrap();
             slean_pack::adapter::module_pack("P.M", &img, None, vec![]).unwrap()
         };
         let first = slean_pack::raw::Pack::open(Arc::new(version("Coe.olean"))).unwrap();

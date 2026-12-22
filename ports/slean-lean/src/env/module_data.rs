@@ -916,7 +916,7 @@ fn read_parts_summarized(
     limit: usize,
 ) -> Result<(Parts, PartSummaries), IoError> {
     let main = region::read(m_file, &LArray::new())?;
-    let main_sum = part_summary(m_file, &main);
+    let main_sum = part_summary(m_file, &main)?;
     let is_module = main_sum
         .as_ref()
         .map_or_else(|| main.fst().is_module(), |s| s.is_module);
@@ -926,7 +926,7 @@ fn read_parts_summarized(
     let s_file = adjust_file_name(m_file.clone(), OLeanLevel::Server);
     let server = region::read(&s_file, &LArray::from_vec(vec![main.snd().clone()]))?;
     if limit == 2 {
-        let sums = vec![main_sum, part_summary(&s_file, &server)];
+        let sums = vec![main_sum, part_summary(&s_file, &server)?];
         return Ok((LArray::from_vec(vec![main, server]), sums));
     }
     let p_file = adjust_file_name(m_file.clone(), OLeanLevel::Private);
@@ -936,8 +936,8 @@ fn read_parts_summarized(
     )?;
     let sums = vec![
         main_sum,
-        part_summary(&s_file, &server),
-        part_summary(&p_file, &private),
+        part_summary(&s_file, &server)?,
+        part_summary(&p_file, &private)?,
     ];
     Ok((LArray::from_vec(vec![main, server, private]), sums))
 }
@@ -948,29 +948,61 @@ pub(crate) type PartSummaries = Vec<Option<std::sync::Arc<slean_olean::summary::
 /// The summary of the part file `path`, read into `part`: the recorded one, else made from its data
 /// (reading its root) and recorded, by the file's identity: only of a file whose identity tells of every
 /// change ([`slean_olean::archive::told`]). Any other's is what the file holds when the import's walk ends
-/// ([`slean_olean_abi::reader::gone_by`]).
+/// ([`slean_olean_abi::reader::gone_by`]). A part that lists a constant under another name than its own is refused
+/// ([`listed`]): where the summary is recorded, it was asked before.
 fn part_summary(
     path: &FilePath,
     part: &Prod<ModuleData, CompactedRegion>,
-) -> Option<std::sync::Arc<slean_olean::summary::Summary>> {
+) -> Result<Option<std::sync::Arc<slean_olean::summary::Summary>>, IoError> {
     // The identity of the bytes the reader mapped (its `fstat`), not of whatever the path names now, or
     // named at another import's read.
     let (p, root) = (path.to_string(), part.snd().root());
     let (p, root) = (p.as_str(), lean_obj::Value::as_obj(root).addr());
     // (none: another import has read another version since; what this one read is asked as any)
-    if let Some((id, tells)) = slean_olean_abi::reader::identity_of(p, root)? {
+    let Some(known) = slean_olean_abi::reader::identity_of(p, root) else {
+        return Ok(None);
+    };
+    if let Some((id, tells)) = known {
         if let Some(s) = slean_olean::summary::lookup(p.as_bytes(), &id) {
-            return Some(s);
+            return Ok(Some(s));
         }
         if tells {
+            listed(p, part.fst())?;
             let note = |s| slean_olean::summary::note(p.as_bytes(), &id, s);
             let records = slean_olean::summary::records(p.as_bytes());
-            return records.then(|| note(summary_of(part.fst())));
+            return Ok(records.then(|| note(summary_of(part.fst()))));
         }
     }
     // (its data is looked at by that alone, once its bytes may be: they can be another version's by now)
-    let made = |d: &Obj| summary_of(ModuleData::cast_ref(d));
-    Some(slean_olean_abi::reader::gone_by(p, root, made))
+    let mut said = Ok(());
+    let made = |d: &Obj| {
+        let d = ModuleData::cast_ref(d);
+        said = listed(p, d);
+        summary_of(d)
+    };
+    let s = slean_olean_abi::reader::gone_by(p, root, made);
+    said.map(|()| Some(s))
+}
+
+/// spec 014 FR90: refuses the part `d`, read from `file`, when it lists a constant under another name than its own.
+fn listed(file: &str, d: &ModuleData) -> Result<(), IoError> {
+    let (constants, names) = (d.constants().len(), d.const_names().len());
+    if constants != names {
+        return Err(user_error(&format!(
+            "failed to read file '{file}': {constants} constants are listed under {names} names"
+        )));
+    }
+    let mut constants = d.constants().iter().zip(d.const_names().iter());
+    match constants.find(|(c, n)| crate::data::vocab::declaration::ci_name(c) != **n) {
+        Some((c, n)) => {
+            let own = name_string(&crate::data::vocab::declaration::ci_name(c));
+            let n = name_string(n);
+            Err(user_error(&format!(
+                "failed to read file '{file}': the constant {own} is listed as {n}"
+            )))
+        }
+        None => Ok(()),
+    }
 }
 
 /// The summary of the module data `d`.
@@ -1331,7 +1363,7 @@ impl Core<'_> {
                     .iter()
                     .zip(parts.iter())
                     .map(|(f, p)| part_summary(f, p))
-                    .collect();
+                    .collect::<Result<_, _>>()?;
                 (parts, sums)
             }
             _ => {
@@ -1387,7 +1419,8 @@ impl Core<'_> {
         let ei = m.to_effective_import();
         if !ei.has_data() {
             let part = m.ir_parts().iter().last()?;
-            let summary = part_summary(part.snd().file_path(), part);
+            // (code: no constant to be listed, [`Core::load_ir`])
+            let summary = part_summary(part.snd().file_path(), part).ok()?;
             return Some(by(summary.as_deref(), part));
         }
         let sums = self.summaries.borrow();
@@ -1435,7 +1468,7 @@ impl Core<'_> {
         if ir.as_ref().is_some_and(|ir| ir.is_empty()) {
             return Ok(LArray::new());
         }
-        match ir {
+        let parts = match ir {
             // spec 017 FR44, FR45: the IR in the `.slean` its list names; `leanir`'s own files for a
             // module compiled later (`compiler.postponeCompile`), whatever holds its data.
             Some(ir) => match crate::env::native_slean::setup_slean(ir.get(0)) {
@@ -1443,6 +1476,18 @@ impl Core<'_> {
                 None => read_module_data_parts_own(&ir),
             },
             None => read_ir_parts_of_mod(i.module().clone()),
+        }?;
+        // spec 014 FR90: a module's code holds no constant.
+        match parts.iter().last() {
+            Some(code) if !code.fst().constants().is_empty() => {
+                let file = code.snd().file_path().to_string();
+                let what = "the module's code holds a constant";
+                Err(user_error(&format!(
+                    "failed to read file '{}': {what}",
+                    file.as_str()
+                )))
+            }
+            _ => Ok(parts),
         }
     }
     fn lookup(&self, m: &Name) -> Option<ImportedModule> {
@@ -1985,7 +2030,8 @@ lean_obj::import! {
 
 /// `const2ModIdx` as `finalizeImport`'s loop has built it when module `mod_idx` fails on
 /// `cname`, at `cname`: the first module before it whose constants or IR `extraConstNames` name
-/// `cname` (`insertIfNew`, module by module). `throwAlreadyImported` reads nothing else.
+/// `cname` (`insertIfNew`, module by module), else itself, which names it twice. `throwAlreadyImported` reads
+/// nothing else.
 fn first_module_of(
     module_data: &[ModuleData],
     ir_data: &[ModuleData],
@@ -2001,11 +2047,8 @@ fn first_module_of(
                 .get(j)
                 .is_some_and(|d| names_it(d.extra_const_names()))
     });
-    let map: HashMap<Name, Nat> = HashMap::empty();
-    match first {
-        Some(j) => map.insert(cname.clone(), Nat::from_u64(j as u64)),
-        None => map,
-    }
+    let first = first.map_or_else(|| mod_idx.clone(), |j| Nat::from_u64(j as u64));
+    HashMap::empty().insert(cname.clone(), first)
 }
 
 /// `ST.Prim.mkRef v` (a fresh `IO.Ref`).

@@ -978,8 +978,63 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     Ok(())
 }
 
-/// A whole file mapped read-only ([`map_readonly`]): its bytes.
-pub struct ReadOnlyMap(memmap2::Mmap);
+/// Which file one is, whatever is written into it since and whatever paths lead to it: its device, its
+/// number there and when it was made (a file's number is given to another once it is gone).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Place {
+    device: u64,
+    number: u64,
+    made: Option<std::time::SystemTime>,
+}
+
+impl Place {
+    /// The open file `file`'s.
+    pub fn of(file: &std::fs::File) -> std::io::Result<Place> {
+        let meta = file.metadata()?;
+        #[cfg(unix)]
+        let (device, number) = {
+            use std::os::unix::fs::MetadataExt as _;
+            (meta.dev(), meta.ino())
+        };
+        #[cfg(windows)]
+        let (device, number) = numbers_of(file)?;
+        let made = meta.created().ok();
+        Ok(Place {
+            device,
+            number,
+            made,
+        })
+    }
+}
+
+/// The open file `file`'s volume and its number there.
+#[cfg(windows)]
+fn numbers_of(file: &std::fs::File) -> std::io::Result<(u64, u64)> {
+    use windows_sys::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+    };
+    let mut info = std::mem::MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::zeroed();
+    // SAFETY: the handle is open for the call, and the call writes the structure it is given; all of its
+    // fields are integers, which zeros are values of.
+    let info = unsafe {
+        if GetFileInformationByHandle(file.as_raw_handle(), info.as_mut_ptr()) == 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        info.assume_init()
+    };
+    let number = u64::from(info.nFileIndexHigh) << 32 | u64::from(info.nFileIndexLow);
+    Ok((u64::from(info.dwVolumeSerialNumber), number))
+}
+
+/// A whole file mapped read-only ([`map_readonly`]): its bytes, and which file it is.
+pub struct ReadOnlyMap(memmap2::Mmap, Place);
+
+impl ReadOnlyMap {
+    /// The file mapped (asked of what was opened, not of its path).
+    pub fn place(&self) -> Place {
+        self.1
+    }
+}
 
 impl std::ops::Deref for ReadOnlyMap {
     type Target = [u8];
@@ -1002,11 +1057,12 @@ pub fn map_readonly(path: &Path) -> Option<ReadOnlyMap> {
     if file.metadata().ok()?.len() == 0 {
         return None;
     }
+    let place = Place::of(&file).ok()?;
     // SAFETY: a read-only private mapping (MAP_PRIVATE, PROT_READ) of the whole file; the files
     // mapped so are written to a temporary file and renamed into place, never modified or
     // truncated under readers (a mapping keeps the replaced file's pages).
     let map = unsafe { memmap2::MmapOptions::new().map_copy_read_only(&file) }.ok()?;
-    Some(ReadOnlyMap(map))
+    Some(ReadOnlyMap(map, place))
 }
 
 /// A whole file mapped shared and writable ([`map_writable`]): its bytes, written through to the

@@ -142,7 +142,7 @@ pub fn read_own_pack(m_file: &FilePath, ir: bool, limit: usize) -> Option<Result
     let olean = PathBuf::from(m_file.to_string().as_str());
     let own = olean.with_extension("slean");
     // (its header read once while it is unchanged, spec 044 FR22)
-    if !crate::env::pack_read::is_pack_file(&own) {
+    if !crate::env::pack_read::is_module_pack(&own) {
         return None;
     }
     note_held(&own);

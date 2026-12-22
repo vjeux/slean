@@ -27,15 +27,6 @@ pub struct PackSrc {
     key: usize,
 }
 
-/// A mapped pack file, as the pack's bytes.
-struct Mapped(slean_olean::archive::ReadOnlyMap);
-
-impl AsRef<[u8]> for Mapped {
-    fn as_ref(&self) -> &[u8] {
-        &self.0
-    }
-}
-
 impl PackSrc {
     /// The pack at `path` (its raw copy when it is compact: a release's `core.slean`,
     /// `slean_pack::install::raw_path`), mapped and its parts read once a process while it is used,
@@ -53,8 +44,7 @@ impl PackSrc {
         let open = || -> std::result::Result<PackSrc, String> {
             let map =
                 slean_olean::archive::map_readonly(&raw).ok_or_else(|| e(&"cannot be mapped"))?;
-            let bytes: slean_pack::raw::Backing = Arc::new(Mapped(map));
-            let pack = Pack::open(bytes).map_err(|x| e(&x))?;
+            let pack = Pack::of_file(Arc::new(map)).map_err(|x| e(&x))?;
             let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
             Ok(PackSrc {
                 path: path.to_path_buf(),
@@ -75,9 +65,9 @@ impl PackSrc {
         self.key
     }
 
-    /// The content id of the pack mapped (`slean_pack::raw::Pack::content_id`).
-    pub fn content_id(&self) -> [u8; 32] {
-        self.pack.content_id
+    /// Which pack is mapped (`slean_pack::raw::Pack::key`).
+    pub fn pack_key(&self) -> slean_pack::raw::Key {
+        self.pack.key()
     }
 
     /// Its term tables and value table, for [`PackObj`]s.

@@ -71,6 +71,20 @@ fn object_walk_invariants() {
     }
 }
 
+/// spec 014 FR90: what a module's files say twice, each of stock Lean's says the same both times: the modules
+/// of `Init/Data/Nat`, one of every kind of literal, and one that shows little of itself.
+#[test]
+fn stock_modules_say_the_same_twice() {
+    let lib = lib_lean();
+    let mut files = find_oleans(&lib.join("Init/Data/Nat")).unwrap();
+    assert!(files.len() > 20, "{}", files.len());
+    files.extend(["Init/Prelude.olean", "Lean/Expr.olean"].map(|m| lib.join(m)));
+    for f in files {
+        let img = Image::open_module(&f).unwrap();
+        slean_olean::agree::check(&img).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
+    }
+}
+
 /// Every module under `Init/Data/Nat` decodes (all constants, into one shared store). The whole
 /// library and Mathlib are read through stores by `xtask slean-native-corpus` at milestones
 /// (debug builds are too slow for all of it in CI).

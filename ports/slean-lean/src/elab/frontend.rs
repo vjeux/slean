@@ -442,11 +442,11 @@ pub fn read_module_artifact_regions(
 }
 
 /// spec 017 FR54: the packs a snapshot of `env` may refer to the rows of: those its modules were read
-/// from, each once, in order, by its path and its content id as the import read it (one replaced since
+/// from, each once, in order, by its path and which the import read (one replaced since
 /// is another: a load of the snapshot is refused, [`read_snapshot_packs`]).
 fn snapshot_pack_list(
     env: &lean_types::lean::environment::LeanEnvironment,
-) -> Vec<(std::path::PathBuf, [u8; 32])> {
+) -> Vec<(std::path::PathBuf, slean_pack::raw::Key)> {
     let mut seen = rustc_hash::FxHashSet::default();
     let regions = crate::env::environment::header(env).regions().clone();
     let read = crate::elab::import::module_files(env);
@@ -470,11 +470,11 @@ fn snapshot_packs_file(snapshot: &str) -> std::path::PathBuf {
 /// pack's content id in hexadecimal, a space, its path.
 fn write_snapshot_packs(
     snapshot: &FilePath,
-    packs: &[(std::path::PathBuf, [u8; 32])],
+    packs: &[(std::path::PathBuf, slean_pack::raw::Key)],
 ) -> Result<(), IoError> {
     let mut text = String::new();
     for (p, id) in packs {
-        for b in id {
+        for b in id.content_id() {
             text.push_str(&format!("{b:02x}"));
         }
         text.push(' ');
@@ -491,7 +491,7 @@ fn write_snapshot_packs(
 /// A snapshot without the file refers to no pack.
 fn read_snapshot_packs(
     snapshot: &FilePath,
-) -> Result<Vec<(std::path::PathBuf, [u8; 32])>, IoError> {
+) -> Result<Vec<(std::path::PathBuf, slean_pack::raw::Key)>, IoError> {
     let path = snapshot_packs_file(snapshot.to_string().as_str());
     let Ok(text) = std::fs::read_to_string(&path) else {
         return Ok(Vec::new());
@@ -503,8 +503,11 @@ fn read_snapshot_packs(
             return Err(err(format!("{}: not a pack line: {line}", path.display())));
         };
         let p = std::path::PathBuf::from(p);
-        let now = crate::env::fs_view::pack_header(&p).and_then(|h| h.id);
-        let is = |id: &[u8; 32]| id.iter().map(|b| format!("{b:02x}")).collect::<String>() == hex;
+        let now = crate::env::fs_view::pack_header(&p).and_then(|h| h.key);
+        let is = |key: &slean_pack::raw::Key| {
+            let id = key.content_id();
+            id.iter().map(|b| format!("{b:02x}")).collect::<String>() == hex
+        };
         let Some(id) = now.filter(is) else {
             return Err(err(format!(
                 "the pack {} changed since the snapshot was saved",

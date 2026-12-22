@@ -262,9 +262,10 @@ fn is_code(path: &str) -> bool {
 
 /// spec 011 FR32: the files that the import `env` read, in its order, each with what stands for its bytes.
 fn read_from(env: &LeanEnvironment) -> Option<Vec<(String, Known)>> {
-    let mut regions = crate::elab::import::regions_of(env);
-    regions.retain(|(path, ..)| !is_code(path));
-    slean_olean_abi::reader::stand_for(regions)
+    let regions = crate::elab::import::regions_of(env).into_iter();
+    let data = regions.filter(|(path, ..)| !is_code(path));
+    let data = data.map(|(path, root, pack)| (path, root, pack.map(|k| k.content_id())));
+    slean_olean_abi::reader::stand_for(data.collect())
 }
 
 /// The regions of [`read_from`]'s files, which what is saved may point into.

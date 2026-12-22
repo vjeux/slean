@@ -8,6 +8,7 @@
 //! Safe code over lean-types handles, calling the Rust ports; the few declarations with no port
 //! are imported below.
 
+use super::fast::{self, No};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{Except, ExceptView, Name, NameApi};
@@ -338,25 +339,18 @@ fn replay_task(m: &Name) -> lean_types::Task<Except<IoError, Obj>> {
 }
 
 /// spec 014 FR16: the targets checked on the fast kernel
-/// ([`crate::leanchecker::fast::check`]); `true` when it accepted every check the reference makes, so the
+/// ([`crate::leanchecker::fast::check`]); `Ok` when it accepted every check the reference makes, so the
 /// replay is skipped. `SLEAN_LOG=leanchecker` says what it did.
-fn fast_path(sp: &List<FilePath>, targets: &[Name], fresh: bool) -> bool {
-    let stats = crate::leanchecker::fast::stats();
+fn fast_path(sp: &List<FilePath>, targets: &[Name], fresh: bool) -> Result<(), No> {
+    let stats = fast::stats();
     let search: Vec<std::path::PathBuf> = sp
         .iter()
         .map(|p| std::path::PathBuf::from(path_str(p)))
         .collect();
-    let Some(names) = targets.iter().map(mod_name_of).collect::<Option<Vec<_>>>() else {
-        if stats {
-            slean_base::logln!(
-                "leanchecker",
-                "leanchecker: replaying: a module name has a numeric component"
-            );
-        }
-        return false;
-    };
     let threads = slean_base::concurrency::budget();
-    match crate::leanchecker::fast::check(&search, &names, fresh, threads) {
+    let names = targets.iter().map(mod_name_of).collect::<Option<Vec<_>>>();
+    let names = names.ok_or_else(|| No::from("a module name has a numeric component".to_string()));
+    match names.and_then(|names| fast::check(&search, &names, fresh, threads)) {
         Ok(c) => {
             if stats {
                 slean_base::logln!(
@@ -376,15 +370,39 @@ fn fast_path(sp: &List<FilePath>, targets: &[Name], fresh: bool) -> bool {
                     c.copies.1
                 );
             }
-            true
+            Ok(())
         }
-        Err(why) => {
+        Err(no) => {
             if stats {
-                slean_base::logln!("leanchecker", "leanchecker: replaying: {why}");
+                let what = match &no {
+                    No::Unknown(why) | No::Refused { why, .. } => format!("replaying: {why}"),
+                    No::Altered(e) => e.clone(),
+                };
+                slean_base::logln!("leanchecker", "leanchecker: {what}");
             }
-            false
+            Err(no)
         }
     }
+}
+
+/// spec 014 FR91: the end of a run whose replay accepts every target, where the fast kernel said `no`: a refusal
+/// stays one. The error, and its module.
+fn stays(no: No) -> Option<(Option<String>, String)> {
+    match no {
+        No::Unknown(_) => None,
+        No::Refused { module, why } => Some((module, why)),
+        No::Altered(why) => Some((None, why)),
+    }
+}
+
+fn after_replay(no: No) -> Result<u32, IoError> {
+    let Some((module, e)) = stays(no) else {
+        return Ok(0);
+    };
+    if let Some(m) = module {
+        io_eprintln(&format!("leanchecker found a problem in {m}"))?;
+    }
+    Err(user_error(e))
 }
 
 /// A module name's components (`None` for a numeric one, which `modToFilePath` rejects).
@@ -470,29 +488,32 @@ pub fn check_olean(
                 list_str(&names)
             )));
         }
-        if fast_path(&sp, &target_modules, true) {
-            for m in &target_modules {
-                if verbose {
-                    println(&format!("replaying {} with --fresh", name_str(m)), silent)?;
-                }
-            }
-            return Ok(0);
-        }
+        let no = match fast_path(&sp, &target_modules, true) {
+            Err(No::Altered(e)) => return Err(user_error(e)),
+            said => said.err(),
+        };
         for m in &target_modules {
             if verbose {
                 println(&format!("replaying {} with --fresh", name_str(m)), silent)?;
             }
-            replay_from_fresh(m.clone())?;
-        }
-    } else {
-        if fast_path(&sp, &target_modules, false) {
-            for m in &target_modules {
-                if verbose {
-                    println(&format!("replaying {}", name_str(m)), silent)?;
-                }
+            if no.is_some() {
+                replay_from_fresh(m.clone())?;
             }
-            return Ok(0);
         }
+        no.map_or(Ok(0), after_replay)
+    } else {
+        let no = match fast_path(&sp, &target_modules, false) {
+            Err(No::Altered(e)) => return Err(user_error(e)),
+            Err(no) => no,
+            Ok(()) => {
+                for m in &target_modules {
+                    if verbose {
+                        println(&format!("replaying {}", name_str(m)), silent)?;
+                    }
+                }
+                return Ok(0);
+            }
+        };
         let tasks: Vec<(Name, lean_types::Task<Except<IoError, Obj>>)> = target_modules
             .iter()
             .map(|m| (m.clone(), replay_task(m)))
@@ -506,8 +527,8 @@ pub fn check_olean(
                 return Err(e.clone());
             }
         }
+        after_replay(no)
     }
-    Ok(0)
 }
 
 /// `main args`: `leanchecker [-v|--verbose] [--fresh] [--silent] [modules…]`, or
@@ -528,5 +549,28 @@ pub fn main(args: List<LString>) -> Result<u32, IoError> {
         let verbose = has("-v") || has("--verbose");
         let fresh = has("--fresh");
         check_olean(&args, fresh, verbose, silent)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 014 FR91: a refusal is a problem found, though the replay accepts, and so is what went wrong for a
+    /// reason that nobody gave a meaning; what the kernel cannot decide is the replay's to say.
+    #[test]
+    fn a_refusal_stays_one() {
+        let of = |s: &str| s.to_string();
+        let refused = No::Refused {
+            module: Some(of("M")),
+            why: of("while checking declaration 'M.t':"),
+        };
+        let stay = Some((Some(of("M")), of("while checking declaration 'M.t':")));
+        assert_eq!(stays(refused), stay);
+        assert_eq!(
+            stays(No::from(of("M.olean: cut"))),
+            Some((None, of("M.olean: cut")))
+        );
+        assert_eq!(stays(No::Unknown(of("declined"))), None);
     }
 }

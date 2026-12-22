@@ -830,7 +830,8 @@ fn modules_with_dots_and_digits_in_their_names_survive_packs_and_compaction() {
 /// spec 017 FR48: a module is named by the same content (Lake's hashes of its part files,
 /// `held::contents`: what a proof-term cache entry names each of its imports by) in its own module
 /// pack and in the package pack a merge puts it in, whose file is another; a file that is no pack
-/// names none, nor one that is another pack than the one read there.
+/// names none, nor one that is another pack than the one read there (spec 017 FR74: by its file, not by its
+/// content id, which another's file may have).
 #[test]
 fn a_module_s_contents_outlive_the_merge_into_a_package_pack() {
     use slean_pack::held::{self, Contents};
@@ -839,10 +840,16 @@ fn a_module_s_contents_outlive_the_merge_into_a_package_pack() {
     let (b_bytes, _) = make_module_pack("Pkg.B", 2, None, None);
     let a_path = dir.join("A.slean");
     std::fs::write(&a_path, &a_bytes).unwrap();
+    let mut b_bytes = b_bytes;
+    b_bytes[48..80].copy_from_slice(&a_bytes[48..80]);
+    let b_path = dir.join("B.slean");
+    std::fs::write(&b_path, &b_bytes).unwrap();
     let p_a = Pack::open(Arc::new(a_bytes)).unwrap();
     let p_b = Pack::open(Arc::new(b_bytes)).unwrap();
-    assert!(held::contents(&a_path, p_b.content_id).is_none());
-    let Some(Contents::Module { name, hashes }) = held::contents(&a_path, p_a.content_id) else {
+    let key = |path: &std::path::Path| adapter::open_mapped(path).unwrap().key();
+    assert_eq!(p_a.content_id, p_b.content_id);
+    assert!(held::contents(&a_path, key(&b_path)).is_none());
+    let Some(Contents::Module { name, hashes }) = held::contents(&a_path, key(&a_path)) else {
         panic!("a module pack's contents");
     };
     assert_eq!(name, "Pkg.A");
@@ -850,8 +857,8 @@ fn a_module_s_contents_outlive_the_merge_into_a_package_pack() {
 
     let lib = tmp_dir("contents-lib");
     let stats = local_pack::compact_package(&lib, "Pkg", &[&p_a, &p_b], &Records::new()).unwrap();
-    let package = Pack::open(Arc::new(std::fs::read(&stats.pack_path).unwrap())).unwrap();
-    let Some(Contents::Package(map)) = held::contents(&stats.pack_path, package.content_id) else {
+    let package = key(&stats.pack_path);
+    let Some(Contents::Package(map)) = held::contents(&stats.pack_path, package) else {
         panic!("a package pack's contents");
     };
     assert_eq!(map.len(), 2);
@@ -860,7 +867,7 @@ fn a_module_s_contents_outlive_the_merge_into_a_package_pack() {
 
     let other = dir.join("other.slean");
     std::fs::write(&other, b"not a pack").unwrap();
-    assert!(held::contents(&other, [0; 32]).is_none());
+    assert!(held::contents(&other, key(&b_path)).is_none());
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&lib);
 }

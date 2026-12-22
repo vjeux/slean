@@ -7,6 +7,7 @@
 use crate::format::*;
 use crate::raw::{Error, Pack};
 use crate::tables::number;
+use crate::terms::TermTables;
 use crate::write::Section;
 use slean_term::NameNode;
 
@@ -68,6 +69,52 @@ pub fn index_section(names: &[u8], modules: &[u8], consts: &[u8]) -> Result<Sect
         rows: ((modules.len() / MODULE_ROW_LEN) + (consts.len() / CONST_ROW_LEN)) as u64,
         bytes,
     })
+}
+
+/// spec 017 FR74: a module of the package pack `pack` that has another's name, by its row: two that one name
+/// finds ([`Index::modules`]). A pack without an index has none that a name finds.
+pub fn of_one_name(pack: &Pack) -> Result<Option<u32>, Error> {
+    let index = match Index::of(pack) {
+        Err(Error::Missing(_)) => return Ok(None),
+        i => i?,
+    };
+    let entry = |i: usize| {
+        let e = &index.modules[i * ENTRY..(i + 1) * ENTRY];
+        let hash = u64::from_le_bytes(e[..8].try_into().expect("8 bytes"));
+        (hash, u32_at(e, 8))
+    };
+    let n = index.modules.len() / ENTRY;
+    let (mut names, modules) = (None, pack.modules()?);
+    for i in 1..n {
+        let (hash, row) = entry(i);
+        // (names of one hash are neighbours)
+        for (_, other) in (0..i).rev().map(entry).take_while(|e| e.0 == hash) {
+            let tt = match &names {
+                Some(tt) => tt,
+                None => &*names.insert(TermTables::of(pack)?),
+            };
+            if same_name(tt, modules.get(row)?.name, modules.get(other)?.name)? {
+                return Ok(Some(row));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// Whether the names at the rows `a` and `b` are one, component by component.
+fn same_name(tt: &TermTables<'_>, mut a: u32, mut b: u32) -> Result<bool, Error> {
+    use slean_term::NameView;
+    while a != b {
+        (a, b) = match (tt.name(a)?.view(), tt.name(b)?.view()) {
+            (NameView::Str(p, s), NameView::Str(q, t)) if tt.str(s.0)? == tt.str(t.0)? => {
+                (p.0, q.0)
+            }
+            (NameView::Num(p, m), NameView::Num(q, n)) if m == n => (p.0, q.0),
+            (NameView::Anonymous, NameView::Anonymous) => return Ok(true),
+            _ => return Ok(false),
+        };
+    }
+    Ok(true)
 }
 
 /// A pack's name index, its layout checked.

@@ -111,17 +111,14 @@ fn an_own_pack_overrides_the_package_pack() {
 }
 
 /// spec 044 FR22: what a module was read from is told by the pack read, not by what is at its path since: two
-/// imports of one module, its pack replaced between them, are each of their own pack's content.
+/// imports of one module, its pack replaced between them, are each of their own pack.
 #[test]
 fn a_module_is_known_by_the_pack_it_was_read_from() {
     use lean_obj::Value as _;
     use slean_lean::env::pack_read::{packs_read, read_parts};
     let dir = std::env::temp_dir().join(format!("slean-pack-read-from-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let content = |path: &Path| {
-        let pack = slean_pack::raw::Pack::open(Arc::new(std::fs::read(path).unwrap())).unwrap();
-        pack.content_id
-    };
+    let is = |path: &Path| slean_pack::adapter::open_mapped(path).unwrap().key();
     // (one path, two modules' packs: another module's is as good as another version's)
     let own = dir.join("Own.slean");
     let mut read = Vec::new();
@@ -131,7 +128,7 @@ fn a_module_is_known_by_the_pack_it_was_read_from() {
         crate::env_fs_view::in_session(|| {
             slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
             let parts = read_parts(&own, false, 1).unwrap_or_else(|_| panic!("{m}'s parts"));
-            read.push((parts, content(&own)));
+            read.push((parts, is(&own)));
         });
     }
     let data: Vec<_> = read
@@ -636,8 +633,8 @@ fn a_module_s_deferred_entries_are_read_after_lake_wrote_its_records() {
 
 /// spec 015 FR73: every part of a pack-held module an import reads (its data, public and private,
 /// its IR, the marker of its IR declarations) names the pack it was read from, so imports reading
-/// different parts of it know the same build: one number for a pack's content, wherever the file
-/// is, another for a pack of another content, none for an object read from no pack.
+/// different parts of it know the same build: one number for a pack, by whichever link of its file it is
+/// opened, another for another file, whatever that says of itself, none for an object read from no pack.
 #[test]
 fn every_part_of_a_module_names_the_pack_it_was_read_from() {
     use lean_obj::Value as _;
@@ -650,8 +647,10 @@ fn every_part_of_a_module_names_the_pack_it_was_read_from() {
     let one = [("Init.Prelude", "Init/Prelude")];
     let numbers = |sub: &str, modules: &[(&str, &str)]| {
         let dir = dir.join(sub);
-        std::fs::create_dir_all(&dir).unwrap();
-        core_pack_of(&dir, modules)?;
+        if !dir.exists() {
+            std::fs::create_dir_all(&dir).unwrap();
+            core_pack_of(&dir, modules)?;
+        }
         let read = |ir| {
             read_package(&dir, &name("Init.Prelude"), ir, 3)
                 .expect("the pack holds it")
@@ -672,7 +671,19 @@ fn every_part_of_a_module_names_the_pack_it_was_read_from() {
         return;
     };
     assert_eq!(a.len(), 1, "one pack: {a:?}");
-    assert_eq!(numbers("copy", &two), Some(a.clone()));
+    let link = |sub: &str| {
+        let to = dir.join(sub);
+        std::fs::create_dir_all(&to).unwrap();
+        (dir.join("a/core.slean"), to.join("core.slean"))
+    };
+    let (from, to) = link("link");
+    std::fs::hard_link(from, to).unwrap();
+    assert_eq!(numbers("link", &two), Some(a.clone()));
+    let (from, to) = link("copy");
+    std::fs::copy(from, to).unwrap();
+    let copy = numbers("copy", &two).expect("the copy");
+    assert_eq!(copy.len(), 1, "one pack: {copy:?}");
+    assert_ne!(copy, a, "another file");
     let b = numbers("b", &one).expect("another pack");
     assert_eq!(b.len(), 1, "one pack: {b:?}");
     assert_ne!(a, b, "another content");
@@ -807,9 +818,8 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     };
     let (at, id, row) = find("Nat.add").expect("Init.Prelude declares Nat.add");
     assert_eq!(&*at, pack.as_path(), "the pack the import read");
-    let bytes = Arc::new(std::fs::read(&pack).unwrap());
-    let content = slean_pack::raw::Pack::open(bytes).unwrap().content_id;
-    assert!(id == content, "its content id");
+    let is = slean_pack::adapter::open_mapped(&pack).unwrap().key();
+    assert!(id == is, "that pack");
     assert_eq!(
         find("Nat.add").map(|(_, _, r)| r),
         Some(row),
@@ -1163,7 +1173,7 @@ fn a_pickle_is_a_module_pack_read_back() {
 }
 
 /// spec 017 FR54, FR58: concurrent readers opening the same package pack across threads share ONE
-/// process-wide `SharedMemo` (keyed by `content_id`, with 512-slot chunks and 8-byte cells), build
+/// process-wide `SharedMemo` (with 512-slot chunks and 8-byte cells), build
 /// each module's parts once via single-flight claiming (every thread receives the exact same
 /// persistent `ModuleData` object), and drop the `SharedMemo` completely once every reader calls
 /// `release_open()`.

@@ -1122,12 +1122,12 @@ pub fn check_is_of(env: &LeanEnvironment, asked: &LArray<Import>) -> Result<(), 
     ))
 }
 
-/// spec 044 FR22: what a module's part was read from: a pack, by its content, whatever file holds it; any
+/// spec 044 FR22: what a module's part was read from: a pack, by which it is; any
 /// other file, by its identity when it was opened. Never by what its path leads to afterwards: a module's
 /// pack replaced while an import read it was kept for good, as the file that replaced it (Dec 22).
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum ReadFrom {
-    Pack([u8; 32]),
+    Pack(slean_pack::raw::Key),
     File(slean_olean::archive::FileId),
 }
 
@@ -1189,7 +1189,7 @@ pub(crate) fn file_of_module(env: &LeanEnvironment, idx: &Nat, m: &Name) -> Stri
 /// pack that holds it, spec 017 FR57; a file of which another import has read another version since).
 /// No `stat`: a one-shot process pays nothing for keeping its import.
 pub(crate) fn module_files(env: &LeanEnvironment) -> Vec<Option<ReadFrom>> {
-    let read = |(path, root, pack): (String, usize, Option<_>)| match pack {
+    let read = |(path, root, pack): (String, usize, _)| match pack {
         Some(id) => Some(ReadFrom::Pack(id)),
         None => Some(ReadFrom::File(
             slean_olean_abi::reader::identity_of(&path, root)??.0,
@@ -1198,9 +1198,11 @@ pub(crate) fn module_files(env: &LeanEnvironment) -> Vec<Option<ReadFrom>> {
     regions_of(env).into_iter().map(read).collect()
 }
 
-/// Of each region of `env`, in the order of its header's: the path, the root, and the content id of the pack
+/// Of each region of `env`, in the order of its header's: the path, the root, and the pack
 /// whose rows it was built from, if it was (spec 017 FR54).
-pub(crate) fn regions_of(env: &LeanEnvironment) -> Vec<(String, usize, Option<[u8; 32]>)> {
+pub(crate) fn regions_of(
+    env: &LeanEnvironment,
+) -> Vec<(String, usize, Option<slean_pack::raw::Key>)> {
     use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     let header = crate::env::environment::header(env);

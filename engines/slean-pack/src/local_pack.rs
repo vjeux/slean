@@ -6,7 +6,6 @@
 //! does, for modules buffered in memory, and a package merged by an earlier slean is still read.
 
 use crate::adapter;
-use crate::format::Profile;
 use crate::lake_traces::Records;
 use crate::merge::{self, MergeOptions};
 use crate::raw::Pack;
@@ -104,7 +103,6 @@ pub fn is_loose_module_pack(path: &Path) -> bool {
         .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
         .is_ok()
         && crate::held::Is::of(&head) == crate::held::Is::Pack
-        && head[12] == Profile::Module as u8
 }
 
 /// Lists all loose `Profile::Module` `.slean` overlays under `lib_dir` in deterministic sorted

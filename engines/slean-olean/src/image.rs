@@ -511,7 +511,7 @@ pub fn add_extension(path: &Path, ext: &str) -> PathBuf {
     PathBuf::from(s)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum NameComponent<'a> {
     Str(&'a str),
     Num(u64),

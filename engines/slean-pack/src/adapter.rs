@@ -128,7 +128,8 @@ pub(crate) fn parts_section(parts: &[PartInfo]) -> Section {
     }
 }
 
-/// The part headers of a pack's `PARTS` section, each read with its bounds checked.
+/// The part headers of a pack's `PARTS` section, each read with its bounds checked (each module's those that a
+/// module has, in their order: [`Pack::open`]).
 pub fn part_infos(pack: &Pack) -> Result<Vec<PartInfo>> {
     let (b, n) = pack.section(SectionKind::Parts)?;
     let bad = || Error::Pack(PackError::Truncated("parts"));
@@ -144,7 +145,7 @@ pub fn part_infos(pack: &Pack) -> Result<Vec<PartInfo>> {
     let consts = pack.consts().map_or(0, |c| c.len());
     let mut out = Vec::new();
     for id in 0..n {
-        let h = take(36)?;
+        let h = take(crate::raw::PART_HEAD_LEN)?;
         let (level, version, flags, is_module) = (h[0], h[1], h[2], h[3] != 0);
         let base_addr = u64::from_le_bytes(h[4..12].try_into().expect("8 bytes"));
         let w =
@@ -589,7 +590,10 @@ fn encode_chain(
     let mut names: FxHashMap<u64, Option<u32>> = FxHashMap::default();
     let mut datas = Vec::new();
     for part in img.parts() {
-        datas.push(ModuleData::read(img, part.root())?);
+        let data = ModuleData::read(img, part.root())?;
+        // (a pack keeps no list of names: spec 014 FR90)
+        slean_olean::agree::listed(img, &data)?;
+        datas.push(data);
     }
     // Pass 1: the constants (typed by position) and the expression candidates of the rest.
     let mut const_infos = Vec::new();
@@ -1360,18 +1364,18 @@ pub fn part_hashes_of(pack: &Pack, module: u32) -> Option<Vec<(&'static str, u64
 }
 
 /// Where each module's record starts in the `PartHashes` section `raw` of `pack` (row order), by
-/// the pack's content id: [`part_hashes_of`] reads one module's record without splitting the whole
+/// the pack: [`part_hashes_of`] reads one module's record without splitting the whole
 /// section each time (each of a package pack's 7,000 modules imported once made the lookups of
 /// their hashes quadratic: seconds).
 fn part_hash_record_starts(pack: &Pack, raw: &[u8]) -> Option<std::sync::Arc<Vec<u32>>> {
-    type Starts = FxHashMap<[u8; 32], std::sync::Arc<Vec<u32>>>;
+    type Starts = FxHashMap<crate::raw::Key, std::sync::Arc<Vec<u32>>>;
     static CACHE: slean_base::sync::OnceLock<slean_base::sync::Mutex<Starts>> =
         slean_base::sync::OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     if let Some(s) = cache
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .get(&pack.content_id)
+        .get(&pack.key())
     {
         return Some(s.clone());
     }
@@ -1387,7 +1391,7 @@ fn part_hash_record_starts(pack: &Pack, raw: &[u8]) -> Option<std::sync::Arc<Vec
     if c.len() >= 64 {
         c.clear();
     }
-    c.insert(pack.content_id, starts.clone());
+    c.insert(pack.key(), starts.clone());
     Some(starts)
 }
 
@@ -1415,7 +1419,7 @@ pub fn proof_cache_section(bytes: Vec<u8>) -> Section {
 pub fn open_mapped(path: &std::path::Path) -> Option<Pack> {
     let raw = crate::install::raw_path(path).ok()?;
     let map = slean_olean::archive::map_readonly(&raw)?;
-    Pack::open(std::sync::Arc::new(map)).ok()
+    Pack::of_file(std::sync::Arc::new(map)).ok()
 }
 
 /// Whether module row `row` of `pack` is the module with key `dotted`
@@ -1562,12 +1566,12 @@ pub fn held_part_pack(path: &std::path::Path) -> Option<std::path::PathBuf> {
 }
 
 /// The parts the modules of the package pack `pack` have, each its module's row and its level, by
-/// the pack's content id: a program may ask of each of a package's 9,000 modules.
+/// the pack: a program may ask of each of a package's 9,000 modules.
 fn package_parts(pack: &Pack) -> Option<std::sync::Arc<PackageParts>> {
-    type Known = Option<FxHashMap<[u8; 32], std::sync::Arc<PackageParts>>>;
+    type Known = Option<FxHashMap<crate::raw::Key, std::sync::Arc<PackageParts>>>;
     static KNOWN: slean_base::sync::Mutex<Known> = slean_base::sync::Mutex::new(None);
     let known = || KNOWN.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(parts) = known().as_ref().and_then(|k| k.get(&pack.content_id)) {
+    if let Some(parts) = known().as_ref().and_then(|k| k.get(&pack.key())) {
         return Some(parts.clone());
     }
     let infos = part_infos(pack).ok()?;
@@ -1575,7 +1579,7 @@ fn package_parts(pack: &Pack) -> Option<std::sync::Arc<PackageParts>> {
     let parts = std::sync::Arc::new(parts);
     known()
         .get_or_insert_with(FxHashMap::default)
-        .insert(pack.content_id, parts.clone());
+        .insert(pack.key(), parts.clone());
     Some(parts)
 }
 
@@ -1717,8 +1721,7 @@ fn package_pack(path: &std::path::Path) -> Option<std::sync::Arc<Pack>> {
     let package = std::fs::File::open(path)
         .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
         .is_ok()
-        && crate::raw::is_pack(&head)
-        && head[12] == Profile::Package as u8;
+        && crate::raw::is_package(&head);
     let pack = package
         .then(|| open_mapped(path))
         .flatten()
@@ -1751,7 +1754,7 @@ mod tests {
     fn a_part_whose_constants_are_no_range_of_the_table_is_refused() {
         let pack_of = |consts: (u32, u32)| {
             let part = PartInfo {
-                level: 1,
+                level: 0,
                 version: 2,
                 flags: 0,
                 base_addr: 0,
@@ -1774,6 +1777,63 @@ mod tests {
             part_infos(&pack_of((0, 1))).is_err(),
             "past a table of none"
         );
+    }
+
+    /// spec 017 FR74: a pack whose modules' parts are not those that a module has, in their order, doesn't open: a
+    /// part twice, out of order or left out, a server or private part of what is no `module`, a level past the
+    /// last, a part of no module.
+    #[test]
+    fn a_module_s_parts_are_those_a_module_has() {
+        // (module row, level, whether in the module system)
+        let read = |parts: &[(u32, u8, bool)]| {
+            let part = |&(module, level, is_module): &(u32, u8, bool)| PartInfo {
+                level,
+                version: 2,
+                flags: 0,
+                base_addr: 0,
+                lean_version: slean_base::lean_release::VERSION.into(),
+                githash: String::new(),
+                is_module,
+                imports: 0,
+                entries: 0,
+                extra: 0,
+                consts: (0, 0),
+                module,
+            };
+            let parts: Vec<PartInfo> = parts.iter().map(part).collect();
+            let rows = |n: usize| vec![0; n * MODULE_ROW_LEN];
+            let modules = Section {
+                kind: SectionKind::Module,
+                level: 0,
+                rows: 2,
+                bytes: rows(2),
+            };
+            let index = crate::index::index_section(&[0; 24], &[], &[]).unwrap();
+            let sections = [modules, index, parts_section(&parts)];
+            let bytes = crate::write::to_bytes(Profile::Package, "test", &sections).0;
+            Pack::open(std::sync::Arc::new(bytes)).is_ok()
+        };
+        let whole = [(0, 0, true), (0, 1, true), (0, 2, true)];
+        assert!(read(&[(0, 0, false)]) && read(&whole));
+        assert!(read(&[
+            (0, 0, false),
+            (0, 3, true),
+            (0, 4, true),
+            (1, 0, false)
+        ]));
+        assert!(!read(&whole[1..]) && !read(&whole[..2]) && !read(&whole[..1]));
+        assert!(!read(&[whole[0], whole[2], whole[1]]), "out of order");
+        assert!(!read(&[(0, 0, false), (0, 0, false)]), "twice");
+        assert!(
+            !read(&[(0, 0, false), (1, 0, false), (0, 0, false)]),
+            "twice"
+        );
+        assert!(!read(&[(0, 0, false), (0, 1, false), (0, 2, false)]));
+        assert!(!read(&[(0, 0, true), (0, 1, true), (0, 2, false)]));
+        assert!(!read(&[(0, 4, true)]) && !read(&[(0, 3, true), (0, 4, true)]));
+        assert!(!read(&[(1, 0, false), (0, 0, false)]) && !read(&[(2, 0, false)]));
+        let ir = [whole[0], whole[1], whole[2], (0, 3, true), (0, 4, true)];
+        assert!(read(&ir) && !read(&[&ir[..], &[(0, 5, true)]].concat()));
     }
 
     /// spec 017 FR51: out-of-bounds `NameId`, `ExprId`, `LevelId`, or `StrId` references inside a
@@ -1811,6 +1871,7 @@ mod tests {
                 extra: NONE,
                 module: 0,
             });
+            decls.modules.push(ModuleRow::default());
             let part = PartInfo {
                 level: 0,
                 version: 2,

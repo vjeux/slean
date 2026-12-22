@@ -2022,7 +2022,7 @@ where
         (Some(_), Some(_), Some(_)) => {
             let shared = Arc::new(out);
             let side = {
-                let tmp = Pack::open(shared.clone())?;
+                let tmp = Pack::open_unfinished(shared.clone())?;
                 Side::read(&TermTables::of(&tmp)?)?
             };
             out = Arc::try_unwrap(shared).map_err(|_| corrupt("the pack is still read"))?;
@@ -2092,7 +2092,7 @@ where
     if let Some(xi) = find(K::IrIndex) {
         // Through the raw reader: the pack is whole but for this section (still zero).
         let shared = Arc::new(out);
-        let idx = crate::index::ir_index_of(&Pack::open(shared.clone())?)?;
+        let idx = crate::index::ir_index_of(&Pack::open_unfinished(shared.clone())?)?;
         out = Arc::try_unwrap(shared).map_err(|_| corrupt("the pack is still read"))?;
         if idx.len() != lens[xi] {
             return Err(corrupt("an IR index of another length than its section's"));

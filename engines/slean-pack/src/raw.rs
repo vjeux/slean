@@ -162,9 +162,51 @@ pub fn is_ours(head: &[u8]) -> bool {
     head.get(MADE_AT..MADE_AT + 16) == Some(&slean_base::made::number()[..])
 }
 
+/// Whether the pack that begins with `head` is a package's, by its profile.
+pub fn is_package(head: &[u8]) -> bool {
+    is_pack(head) && head.get(12) == Some(&(Profile::Package as u8))
+}
+
+/// The fixed part of a row of the `PARTS` section, before its two strings: its first byte the part's level, its
+/// fourth whether it is in the module system, its last four the module's row.
+pub const PART_HEAD_LEN: usize = 36;
+
+/// Which pack one is, in what a process keeps of packs (spec 017 FR74): the file it was read from, or the
+/// bytes in memory. Two files are two packs, whatever they say of themselves: a content id is a number in
+/// the header, which opening a pack doesn't compare with the contents. (It is part of the key too, for a file
+/// written over in place.) Links to one file are one pack, and a pack that Lake writes its records into stays the
+/// one it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Key {
+    id: [u8; 32],
+    of: Of,
+}
+
+/// See [`Key`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Of {
+    File(slean_olean::archive::Place),
+    Memory(u64),
+}
+
+impl Key {
+    /// The pack of content id `id` in the file `file`.
+    pub fn of_file(id: [u8; 32], file: slean_olean::archive::Place) -> Key {
+        let of = Of::File(file);
+        Key { id, of }
+    }
+
+    /// The content id it says it has.
+    pub fn content_id(&self) -> [u8; 32] {
+        self.id
+    }
+}
+
 /// An open pack: its header and directory, checked.
+#[derive(Clone)]
 pub struct Pack {
     bytes: Backing,
+    of: Of,
     pub profile: u8,
     pub content_id: [u8; 32],
     pub toolchain: [u8; 32],
@@ -179,10 +221,47 @@ impl Pack {
     }
 
     /// Checks the header and the directory: the magic, the revision, the number of the slean that made
-    /// it, every section inside the file, aligned, raw, and in increasing order without overlap. Reads
-    /// nothing else.
+    /// it, every section inside the file, aligned, raw, and in increasing order without overlap; and that it
+    /// holds one thing for each module ([`Pack::modules_are_one_each`]). Reads nothing else.
     pub fn open(bytes: Backing) -> Result<Pack, Error> {
+        let pack = Pack::open_unfinished(bytes)?;
+        pack.modules_are_one_each()?;
+        Ok(pack)
+    }
+
+    /// [`Pack::open`] of a pack that is being decoded, some of its tables not there yet.
+    pub(crate) fn open_unfinished(bytes: Backing) -> Result<Pack, Error> {
         Pack::open_with(bytes, Codec::Raw)
+    }
+
+    /// [`Pack::open`] of a mapped file.
+    pub fn of_file(map: Arc<slean_olean::archive::ReadOnlyMap>) -> Result<Pack, Error> {
+        let of = Of::File(map.place());
+        let pack = Pack::open(map)?;
+        Ok(Pack { of, ..pack })
+    }
+
+    /// Which pack this is, for what a process keeps of it.
+    pub fn key(&self) -> Key {
+        Key {
+            id: self.content_id,
+            of: self.of,
+        }
+    }
+
+    /// Whether the pack's contents are those that its content id names: every section that the id covers
+    /// is read (on the threads the process's budget lends).
+    pub fn is_what_it_says(&self) -> bool {
+        let b = self.bytes();
+        let hashes =
+            crate::write::section_hashes(self.sections.iter().map(|s| &b[s.range.clone()]));
+        let sections = self.sections.iter().zip(&hashes);
+        let id = crate::write::content_id_of(
+            self.profile,
+            &self.toolchain,
+            sections.map(|(s, h)| (s.kind, s.level, s.rows, s.logical, h)),
+        );
+        id == self.content_id
     }
 
     /// [`Pack::open`] for a pack in the compact encoding ([`crate::compact`]): its sections are
@@ -276,13 +355,88 @@ impl Pack {
                 id,
             });
         }
+        static MADE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let of = Of::Memory(MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
         Ok(Pack {
             bytes,
+            of,
             profile,
             content_id,
             toolchain,
             sections,
         })
+    }
+
+    /// spec 017 FR74: refuses a pack that holds two things for one module: a module's own pack of another number of
+    /// modules than one, a package's in which two modules have one name, a module whose parts are not those that a
+    /// module has, in their order.
+    fn modules_are_one_each(&self) -> Result<(), Error> {
+        let bad = |m: String| Err(Error::Header(m));
+        let modules = match self.modules() {
+            Err(Error::Missing(_)) => return Ok(()),
+            m => m?.len(),
+        };
+        let own = self.profile == Profile::Module as u8;
+        if own && modules != 1 {
+            return bad(format!("a module's own pack, of {modules} modules"));
+        }
+        if !own && let Some(row) = crate::index::of_one_name(self)? {
+            return bad(format!("module row {row}: another module has its name"));
+        }
+        // (the module, level and module system of the part before)
+        let mut before: Option<(u32, u8, bool)> = None;
+        let whole =
+            |(_, level, in_system): (u32, u8, bool)| level != 1 && (level != 0 || !in_system);
+        for part in self.part_heads()? {
+            let part = part?;
+            let (module, level, in_system) = part;
+            let next = match before {
+                Some((m, l, s)) if m == module => match (l, level) {
+                    (0, 1) | (1, 2) => s && in_system,
+                    (0, 3) => !s,
+                    (2, 3) | (3, 4) => true,
+                    _ => false,
+                },
+                // (the first part of a module, the one before it whole)
+                _ => level == 0 && before.is_none_or(|b| b.0 < module && whole(b)),
+            };
+            if !next || module >= modules {
+                return bad(format!(
+                    "module row {module}: a part of level {level} out of place"
+                ));
+            }
+            before = Some(part);
+        }
+        match before.filter(|&b| !whole(b)) {
+            Some((m, ..)) => bad(format!("module row {m}: a part is missing")),
+            None => Ok(()),
+        }
+    }
+
+    /// Of each part (`crate::adapter`'s `PARTS` rows), its module, its level and whether it is in the module
+    /// system.
+    fn part_heads(&self) -> Result<impl Iterator<Item = Result<(u32, u8, bool), Error>>, Error> {
+        let (mut b, n) = match self.section(SectionKind::Parts) {
+            Err(Error::Missing(_)) => (&[][..], 0),
+            s => s?,
+        };
+        let head = move || {
+            let cut = Error::Truncated("parts");
+            let take = |b: &mut &[u8], n: usize| {
+                let (head, rest) = b.split_at_checked(n)?;
+                *b = rest;
+                Some(u32_at(head, n - 4))
+            };
+            let row = b.get(..PART_HEAD_LEN).ok_or(cut.clone())?;
+            let part = (u32_at(row, PART_HEAD_LEN - 4), row[0], row[3] != 0);
+            take(&mut b, PART_HEAD_LEN).ok_or(cut.clone())?;
+            for _ in 0..2 {
+                let len = take(&mut b, 4).ok_or(cut.clone())? as usize;
+                b = b.get(len..).ok_or(cut.clone())?;
+            }
+            Ok(part)
+        };
+        Ok(std::iter::repeat_with(head).take(n as usize))
     }
 
     /// The pack's bytes.
@@ -663,6 +817,7 @@ mod tests {
             extra: NONE,
             module: 0,
         });
+        d.modules.push(ModuleRow::default());
         let mut sections: Vec<write::Section> =
             write::value_sections(&v).unwrap().into_iter().collect();
         sections.push(write::list_section(&l));
@@ -672,6 +827,117 @@ mod tests {
 
     fn open(b: Vec<u8>) -> Result<Pack, Error> {
         Pack::open(Arc::new(b))
+    }
+
+    /// spec 017 FR74: a pack is the file it was read from, whatever paths lead to it and whatever Lake writes into
+    /// it since; another file is another pack, though it says it has the same contents, or has them. In memory,
+    /// each pack opened is one.
+    #[test]
+    fn a_pack_is_known_by_its_file() {
+        let dir = std::env::temp_dir().join(format!("slean-pack-key-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, link, copy) = (dir.join("a"), dir.join("link"), dir.join("copy"));
+        std::fs::write(&a, small()).unwrap();
+        std::fs::write(&copy, small()).unwrap();
+        std::fs::hard_link(&a, &link).unwrap();
+        let of = |path| Pack::of_file(Arc::new(slean_olean::archive::map_readonly(path).unwrap()));
+        let key = |path| of(path).unwrap().key();
+        let was = key(&a);
+        assert_eq!(was, key(&link));
+        assert_ne!(was, key(&copy));
+        assert_eq!(was.content_id(), key(&copy).content_id());
+        let mut more = std::fs::OpenOptions::new().append(true).open(&a).unwrap();
+        std::io::Write::write_all(&mut more, b"records").unwrap();
+        assert_eq!(was, key(&a), "written into");
+        std::fs::rename(&copy, &a).unwrap();
+        assert_ne!(was, key(&a), "replaced");
+        let (one, other) = (open(small()).unwrap(), open(small()).unwrap());
+        assert_ne!(one.key(), other.key());
+        assert_eq!(one.key(), one.clone().key());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 017 FR74: a package's pack with two modules of one name doesn't open, whether one row has the name
+    /// or two; nor a module's own with two modules, or none.
+    #[test]
+    fn a_pack_with_two_answers_for_a_module_is_refused() {
+        let of = |profile: Profile, names: &[&str]| {
+            let store = slean_term::Store::new();
+            let mut b = store.builder();
+            let rows: Vec<u32> = names
+                .iter()
+                .map(|n| slean_term::TermsMut::mk_name_from_dotted(&mut b, n).0)
+                .collect();
+            b.give_back();
+            drop(b);
+            let f = store.freeze();
+            let mut sections =
+                crate::terms::sections(&f, f.counts(), &crate::tables::Most::PACK).unwrap();
+            let mut d = DeclTables::default();
+            d.modules.extend(rows.into_iter().map(|name| ModuleRow {
+                name,
+                ..Default::default()
+            }));
+            sections.extend(write::decl_sections(&d));
+            let of = |k: SectionKind| &sections.iter().find(|s| s.kind == k).unwrap().bytes[..];
+            let (names, modules) = (of(SectionKind::Name), of(SectionKind::Module));
+            let index = crate::index::index_section(names, modules, &[]).unwrap();
+            sections.push(index);
+            open(write::to_bytes(profile, "test", &sections).0).map(|_| ())
+        };
+        assert_eq!(of(Profile::Package, &["A.B", "B", "A"]), Ok(()));
+        let two = of(Profile::Package, &["A.B", "B", "A.B"]).unwrap_err();
+        assert!(
+            two.to_string().contains("another module has its name"),
+            "{two}"
+        );
+        assert_eq!(of(Profile::Module, &["A"]), Ok(()));
+        for names in [&["A", "B"][..], &[]] {
+            let e = of(Profile::Module, names).unwrap_err().to_string();
+            assert!(e.contains("a module's own pack, of"), "{e}");
+        }
+    }
+
+    /// spec 017 FR74: a pack is what its content id says when every section the id covers is; Lake's records are
+    /// none of them.
+    #[test]
+    fn a_pack_whose_contents_are_others_says_so() {
+        let records = |bytes: &[u8]| {
+            let v = ValueTable::default();
+            let mut sections: Vec<write::Section> =
+                write::value_sections(&v).unwrap().into_iter().collect();
+            sections.push(write::list_section(&ListTable::new()));
+            sections.push(write::Section {
+                kind: SectionKind::LakeTraces,
+                level: 0,
+                rows: 1,
+                bytes: bytes.to_vec(),
+            });
+            write::to_bytes(Profile::Module, "test", &sections)
+        };
+        let good = small();
+        assert!(open(good.clone()).unwrap().is_what_it_says());
+        let other = records(b"records").1;
+        let mut b = good.clone();
+        b[48..80].copy_from_slice(&other);
+        assert!(!open(b).unwrap().is_what_it_says(), "another's id");
+        let p = open(good.clone()).unwrap();
+        for s in p.sections.iter().filter(|s| !s.range.is_empty()) {
+            let mut b = good.clone();
+            b[s.range.start] ^= 1;
+            assert!(!open(b).unwrap().is_what_it_says(), "{:?}", s.kind);
+        }
+        let (mut b, _) = records(b"records");
+        let at = open(b.clone())
+            .unwrap()
+            .sections
+            .last()
+            .unwrap()
+            .range
+            .start;
+        b[at] ^= 1;
+        assert!(open(b).unwrap().is_what_it_says(), "Lake's records");
     }
 
     /// spec 003 FR18: a constructor row no Lean object is (a tag past `LeanMaxCtorTag`, 256

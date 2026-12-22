@@ -9,6 +9,8 @@ repository.workspace = true
 [dependencies]
 slean-ir = { path = "../../engines/slean-ir" }
 slean-olean-abi = { path = "../../engines/slean-olean-abi" }
+# Which pack a declaration's code is decoded from (spec 017 FR74).
+slean-pack = { path = "../../engines/slean-pack" }
 # Its locks (spec 044 FR38).
 slean-base = { path = "../../engines/slean-base" }
 # The safe API the entry points are written on.
@@ -31,4 +33,3 @@ slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
 slean-cadical = { path = "../../engines/slean-cadical" }
 # spec 015 FR73: a pack of core modules, read beside the lookups that tell their versions apart.
 slean-olean = { path = "../../engines/slean-olean" }
-slean-pack = { path = "../../engines/slean-pack" }

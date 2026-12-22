@@ -248,7 +248,9 @@ fn dir_holds_root(base_str: &str, pkg: &str, ext: &str) -> bool {
     }
     let f = add_extension(&d_path.to_string_lossy(), ext);
     let f_path = std::path::Path::new(&f);
-    crate::env::fs_view::exists(f_path)
+    // (a package's pack is no module's file, whatever its name: `core.slean`)
+    let is_a_module_s = || ext != "slean" || !crate::env::pack_read::is_package_pack(f_path);
+    crate::env::fs_view::exists(f_path) && is_a_module_s()
         || match ext {
             "slean" => crate::env::pack_read::package_holds_root(&base, pkg),
             "olean" | "olean.server" | "olean.private" | "ir" | "ir.sig" => {
@@ -730,10 +732,6 @@ pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
 pub(crate) fn find_olean_own(m: Name) -> Result<FilePath, IoError> {
     let sp = List::<FilePath>::from_obj(search_path_ref().get());
     let ext = LString::new("olean");
-    // spec 017 FR44: a package whose root module is only a `.slean` file or in a store (with
-    // `SLEAN_PACK=0` too: a module's `.olean` is preferred, one held only natively still found).
-    let slean = || find_root_seen(&sp, "slean", &m);
-
     {
         use lean_types::{Prod, ProdApi};
         type Cache = List<Prod<Name, FilePath>>;
@@ -750,26 +748,34 @@ pub(crate) fn find_olean_own(m: Name) -> Result<FilePath, IoError> {
         {
             return Ok(mod_to_file_path(e.snd(), m, &ext));
         }
-        match find_root_seen(&sp, "olean", &m).or_else(slean) {
-            Some(root) => {
-                let entry = Prod::new(heap_root(&pkg), root.clone());
-                let cache = List::cons(entry, cache);
-                olean_root_cache_ref().set(Prod::new(sp, cache).into_obj());
-                Ok(mod_to_file_path(&root, m, &ext))
-            }
-            None => {
-                let pkg = root_string(&m);
-                let entries: Vec<String> = sp
-                    .iter()
-                    .map(|p| p.to_string().as_str().to_owned())
-                    .collect();
-                Err(IoError::user_error(LString::new(&format!(
-                    "unknown module prefix '{pkg}'\n\nNo directory '{pkg}' or file '{pkg}.olean' in the search path entries:\n{}",
-                    entries.join("\n")
-                ))))
-            }
-        }
+        let root = root_on(&sp, &m)?;
+        let entry = Prod::new(heap_root(&pkg), root.clone());
+        let cache = List::cons(entry, cache);
+        olean_root_cache_ref().set(Prod::new(sp, cache).into_obj());
+        Ok(mod_to_file_path(&root, m, &ext))
     }
+}
+
+/// [`find_olean_own`] with the search path `sp`.
+pub fn find_olean_on(sp: &List<FilePath>, m: &Name) -> Result<FilePath, IoError> {
+    let root = root_on(sp, m)?;
+    Ok(mod_to_file_path(&root, m.clone(), &LString::new("olean")))
+}
+
+/// The entry of `sp` that an import finds the module `m` in: the first with its package's directory or
+/// `.olean`; else (spec 017 FR44) the first where the package's root module is only a `.slean` file or in a
+/// store (with `SLEAN_PACK=0` too: a module's `.olean` is preferred, one held only natively still found).
+fn root_on(sp: &List<FilePath>, m: &Name) -> Result<FilePath, IoError> {
+    let root = find_root_seen(sp, "olean", m).or_else(|| find_root_seen(sp, "slean", m));
+    root.ok_or_else(|| {
+        let pkg = root_string(m);
+        let entries = sp.iter().map(|p| p.to_string().as_str().to_owned());
+        let entries: Vec<String> = entries.collect();
+        IoError::user_error(LString::new(&format!(
+            "unknown module prefix '{pkg}'\n\nNo directory '{pkg}' or file '{pkg}.olean' in the search path entries:\n{}",
+            entries.join("\n")
+        )))
+    })
 }
 
 /// `SearchPath.findAllWithExt sp ext`: the files with extension `ext` under the search path's

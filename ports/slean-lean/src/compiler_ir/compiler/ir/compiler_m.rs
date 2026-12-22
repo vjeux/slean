@@ -233,12 +233,12 @@ fn module_decl(env: &LeanEnvironment, mod_idx: &Nat, decl_name: &Name) -> Option
 
 /// spec 015 FR64: the pack row of module `mod_idx`'s IR declaration `decl_name` when the module's IR
 /// entries are a pack's deferred ones (spec 017 FR59, [`crate::env::pack_read::find_deferred`]):
-/// the pack, its content id and the declaration's value row, `Some(None)` when they lack it.
+/// the pack's path, which it is and the declaration's value row, `Some(None)` when they lack it.
 pub fn interp_decl_row(
     env: &LeanEnvironment,
     decl_name: &Name,
     mod_idx: &Nat,
-) -> Option<Option<(std::sync::Arc<std::path::Path>, [u8; 32], u32)>> {
+) -> Option<Option<crate::env::pack_read::RowIn>> {
     let imported = slean_record::unrecorded(|| {
         crate::env::environment::imported_module_ir_entries(
             crate::compiler_ir::unused_inhabited(),

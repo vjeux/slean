@@ -35,6 +35,7 @@ use slean_ir::interp::{
     self, Env, Interp, Kind, SharedEnv, catch, run_boxed, type_returns_uint32, with_interpreter,
 };
 use slean_ir::name::{Comp, Name};
+use slean_pack::raw::Key as PackKey;
 
 /// A lean-obj object pointer as the interpreter's (`abi::Obj`, the same layout).
 fn raw<T: Value>(v: &T) -> Obj {
@@ -189,7 +190,7 @@ struct Imports {
     taken: bool,
     /// spec 015 FR74: the pack the library was read from, its path and content id; `None` where it
     /// is in none.
-    pack: Option<(Arc<std::path::Path>, [u8; 32])>,
+    pack: Option<(Arc<std::path::Path>, PackKey)>,
     /// Their names' indices, once a module is looked up by its name ([`LeanEnv::place`]).
     places: OnceLock<FxMap<FnId, u32>>,
     /// spec 015 FR78: what each lists as its imports, once asked for ([`LeanEnv::listed`]).
@@ -610,13 +611,13 @@ fn found_code(d: &IrDecl, f: FnId, boxed: bool, world: World, scope: Scope) -> A
 }
 
 /// spec 015 FR64: the pack at `path` (the deferred entries' own `Arc`, known by its address) as
-/// its import read it (content `id`), mapped once a process for the declarations decoded from it:
+/// its import read it (`id`), mapped once a process for the declarations decoded from it:
 /// opening it again for each lookup (its file's identity read, its raw copy looked for), or
 /// hashing its path, cost more than the `Decl` objects the decoding saves. `None` when the file
 /// there now is another pack (written since the import).
 fn decoded_pack(
     path: &Arc<std::path::Path>,
-    id: [u8; 32],
+    id: PackKey,
 ) -> Option<Arc<slean_ir::packobj::PackSrc>> {
     type Packs = RwLock<FxMap<usize, (Arc<std::path::Path>, Arc<slean_ir::packobj::PackSrc>)>>;
     static PACKS: OnceLock<Packs> = OnceLock::new();
@@ -626,10 +627,10 @@ fn decoded_pack(
     if let Some((p, src)) = known
         && Arc::ptr_eq(&p, path)
     {
-        return (src.content_id() == id).then_some(src);
+        return (src.pack_key() == id).then_some(src);
     }
     let src = slean_ir::packobj::PackSrc::open(path).ok()?;
-    if src.content_id() != id {
+    if src.pack_key() != id {
         return None;
     }
     packs
@@ -652,12 +653,12 @@ fn pack_codes() -> &'static RwLock<FxMap<PackCodeKey, Arc<Code>>> {
 }
 
 /// spec 015 FR64: the code of the IR declaration `name` at value row `d` of the pack at `path`
-/// (content `id` at the import) in the world `world` of its module, whose bodies' names are `scope`'s,
+/// (`id` at the import) in the world `world` of its module, whose bodies' names are `scope`'s,
 /// decoded from the row; `None` when the pack there now is another, or the row holds another
 /// declaration.
 fn pack_code_at(
     path: &Arc<std::path::Path>,
-    id: [u8; 32],
+    id: PackKey,
     d: u32,
     name: Name,
     world: World,
@@ -1132,8 +1133,8 @@ impl<O: Objects> LeanEnv<O> {
     }
 
     /// spec 015 FR74: which of the modules this environment imports are Lean's own library's, and the
-    /// pack the library was read from (its path and content id).
-    fn library_modules(&self) -> (Vec<bool>, Option<(Arc<std::path::Path>, [u8; 32])>) {
+    /// pack the library was read from (its path and which it is).
+    fn library_modules(&self) -> (Vec<bool>, Option<(Arc<std::path::Path>, PackKey)>) {
         use slean_lean::compiler_ir::compiler::{init_attr, ir::compiler_m};
         let (library, prelude) = init_attr::library_modules(self.env());
         let source = prelude.and_then(|i| {
