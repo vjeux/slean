@@ -360,8 +360,9 @@ fn build_for(
 /// version of a module served the next.
 fn ir_identity(roots: &[Name], search_path: &[PathBuf]) -> Result<String, String> {
     let of = |m: &Name, ext: &str| {
-        let rel: PathBuf = m.to_string().split('.').collect();
-        let files = search_path.iter().map(|d| d.join(&rel).with_extension(ext));
+        let files = search_path
+            .iter()
+            .map(|d| crate::load::module_file(d, m, ext));
         files
             .map(|p| crate::jit::aot::ir_hash(&p))
             .find(Result::is_ok)

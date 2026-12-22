@@ -190,17 +190,40 @@ pub fn read_olean(olean: &Path) -> Result<ModuleIr> {
     decode_module(&img)
 }
 
+/// The file of `module` with extension `ext` in the search-path directory `dir`: the extension added to
+/// its last component, whatever `.` that holds (spec 017 FR45).
+pub fn module_file(dir: &Path, module: &Name, ext: &str) -> PathBuf {
+    slean_base::modname::path(dir, &crate::fileenv::module_key_of(module), ext)
+}
+
 /// The file of `module` with extension `ext` under the search path `dirs`, if any.
 pub fn find_module_file(dirs: &[PathBuf], module: &Name, ext: &str) -> Option<PathBuf> {
-    let mut rel = PathBuf::new();
-    for c in module.comps() {
-        match c {
-            crate::name::Comp::Str(s) => rel.push(&**s),
-            crate::name::Comp::Num(n) => rel.push(n.to_string()),
-        }
+    dirs.iter()
+        .map(|d| module_file(d, module, ext))
+        .find(|p| p.is_file())
+}
+
+#[cfg(test)]
+mod module_file_tests {
+    use crate::name::{Comp, Name};
+
+    /// spec 017 FR45: a module whose last component holds a `.` is read from its own file, not from
+    /// the file of the module that component starts with (`A.«v1.2»` from `A/v1.olean`: a program
+    /// got the other module's constants and functions).
+    #[test]
+    fn a_module_named_with_a_dot_is_read_from_its_own_file() {
+        let d = std::env::temp_dir().join(format!("slean-ir-module-file-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("A")).unwrap();
+        std::fs::write(d.join("A/v1.olean"), "").unwrap();
+        let dirs = [d.clone()];
+        let name = |c: &str| Name::from_comps(["A", c].map(|c| Comp::Str(c.into())).to_vec());
+        let find = |c: &str| super::find_module_file(&dirs, &name(c), "olean");
+        assert_eq!(find("v1"), Some(d.join("A/v1.olean")));
+        assert_eq!(find("v1.2"), None);
+        std::fs::write(d.join("A/v1.2.olean"), "").unwrap();
+        assert_eq!(find("v1.2"), Some(d.join("A/v1.2.olean")));
+        let _ = std::fs::remove_dir_all(&d);
     }
-    rel.set_extension(ext);
-    dirs.iter().map(|d| d.join(&rel)).find(|p| p.is_file())
 }
 
 #[cfg(test)]
