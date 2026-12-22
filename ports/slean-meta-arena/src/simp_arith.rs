@@ -29,9 +29,15 @@ pub(crate) enum Arith {
     Uncached,
 }
 
-/// What the host tells the arithmetic about the question's free variables: `Expr.lt` orders them
-/// by their names.
+/// What the host tells the arithmetic for `Expr.lt`, which orders free variables by their names and
+/// metadata by its entries.
 pub trait ArithHost: ArenaCtx {
+    /// C++ `mdata_data(a) < mdata_data(b)` (`src/util/kvmap.cpp`), if the host has both maps.
+    fn mdata_lt(
+        chk: &Checker<'_, Self>,
+        a: slean_term::MDataId,
+        b: slean_term::MDataId,
+    ) -> Option<bool>;
     /// The Lean name of free variable `x` (`FVarId.name`), if it has one the engine knows.
     fn fvar_name(chk: &mut Checker<'_, Self>, x: FVarId) -> Option<NameId>;
 }
@@ -110,10 +116,12 @@ fn match_app<C: ArenaCtx>(
     n: usize,
     instantiate: bool,
 ) -> Option<Vec<ExprId>> {
+    let e = if instantiate {
+        crate::inst_if_mvar_app(chk, e)
+    } else {
+        e
+    };
     let mut e = cleanup(chk, e);
-    if instantiate {
-        e = instantiate_if_mvar_app(chk, e);
-    }
     let mut args = Vec::with_capacity(n);
     for _ in 0..n {
         let ExprView::App(f, a) = chk.st.expr_view(e) else {
@@ -128,19 +136,6 @@ fn match_app<C: ArenaCtx>(
     }
     args.reverse();
     Some(args)
-}
-
-/// `instantiateMVarsIfMVarApp e`
-fn instantiate_if_mvar_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    let h = chk.st.app_head(e);
-    if matches!(chk.st.expr_view(h), ExprView::MVar(_)) {
-        crate::ensure_mvar(chk, h);
-        if chk.ctx.mctx().value(h).is_some() {
-            let e = crate::inst(chk, e);
-            return cleanup(chk, e);
-        }
-    }
-    e
 }
 
 /// `Expr.cleanupAnnotations e` (for the simprocs).
@@ -196,8 +191,8 @@ pub(crate) fn match_app_head<C: ArenaCtx>(
 ) -> Option<(ExprId, Vec<ExprId>)> {
     let args = match_app(chk, e, dotted, n, true)?;
     // The head as `match_expr` binds it: the function part after `n` arguments, cleaned up.
-    let c = cleanup(chk, e);
-    let mut f = instantiate_if_mvar_app(chk, c);
+    let e = crate::inst_if_mvar_app(chk, e);
+    let mut f = cleanup(chk, e);
     for _ in 0..n {
         let ExprView::App(g, _) = chk.st.expr_view(f) else {
             return None;
@@ -813,10 +808,10 @@ fn to_linear_mul<C: ArenaCtx>(
     a: ExprId,
     b: ExprId,
 ) -> R<LExpr> {
-    if let Some(k) = crate::offset::eval_nat(chk, a)? {
+    if let Some(k) = crate::offset::eval_nat(chk, a) {
         return Ok(LExpr::MulL(k, Box::new(to_linear_expr(chk, st, b)?)));
     }
-    if let Some(k) = crate::offset::eval_nat(chk, b)? {
+    if let Some(k) = crate::offset::eval_nat(chk, b) {
         return Ok(LExpr::MulR(Box::new(to_linear_expr(chk, st, a)?), k));
     }
     add_as_var(chk, st, e)
@@ -1034,11 +1029,11 @@ fn expr_kind<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> u8 {
     }
 }
 
-/// C++ `is_lt(expr, expr, false)` (`Expr.lt`). Free variables compare by their names; one the
-/// engine has no name for declines. Equal terms are the same arena term (binder names, which
-/// `is_equal` ignores, compare as their domains and bodies do).
+/// C++ `is_lt(expr, expr, false)` (`Expr.lt`), its equality C++'s `is_equal` ([`crate::defeq::eqv`]:
+/// binder names and annotations aside). Free variables compare by their names; one the engine has
+/// no name for declines.
 fn expr_lt<C: ArithHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bool> {
-    if a == b {
+    if crate::defeq::eqv(chk, a, b) {
         return Ok(false);
     }
     let (ka, kb) = (expr_kind(chk, a), expr_kind(chk, b));
@@ -1059,16 +1054,17 @@ fn expr_lt<C: ArithHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bo
             nat(chk, x) < nat(chk, y)
         }
         (ExprView::MData(m1, x), ExprView::MData(m2, y)) => {
-            if x != y {
+            if !crate::defeq::eqv(chk, x, y) {
                 expr_lt(chk, x, y)?
-            } else if m1 == m2 {
-                false
             } else {
-                return decline("simp: arith: Expr.lt of metadata");
+                let Some(lt) = C::mdata_lt(chk, m1, m2) else {
+                    return decline("simp: arith: Expr.lt of metadata");
+                };
+                lt
             }
         }
         (ExprView::Proj(s1, i1, x), ExprView::Proj(s2, i2, y)) => {
-            if x != y {
+            if !crate::defeq::eqv(chk, x, y) {
                 expr_lt(chk, x, y)?
             } else if s1 != s2 {
                 name_cmp(chk, s1, s2) == Ordering::Less
@@ -1085,7 +1081,7 @@ fn expr_lt<C: ArithHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bo
             }
         }
         (ExprView::App(f1, a1), ExprView::App(f2, a2)) => {
-            if f1 != f2 {
+            if !crate::defeq::eqv(chk, f1, f2) {
                 expr_lt(chk, f1, f2)?
             } else {
                 expr_lt(chk, a1, a2)?
@@ -1093,7 +1089,7 @@ fn expr_lt<C: ArithHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bo
         }
         (ExprView::Lam(_, d1, b1, _), ExprView::Lam(_, d2, b2, _))
         | (ExprView::Pi(_, d1, b1, _), ExprView::Pi(_, d2, b2, _)) => {
-            if d1 != d2 {
+            if !crate::defeq::eqv(chk, d1, d2) {
                 expr_lt(chk, d1, d2)?
             } else {
                 expr_lt(chk, b1, b2)?
@@ -1102,9 +1098,9 @@ fn expr_lt<C: ArithHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bo
         (ExprView::Let(_, t1, v1, b1, n1), ExprView::Let(_, t2, v2, b2, n2)) => {
             if n1 != n2 {
                 !n1 & n2
-            } else if t1 != t2 {
+            } else if !crate::defeq::eqv(chk, t1, t2) {
                 expr_lt(chk, t1, t2)?
-            } else if v1 != v2 {
+            } else if !crate::defeq::eqv(chk, v1, v2) {
                 expr_lt(chk, v1, v2)?
             } else {
                 expr_lt(chk, b1, b2)?

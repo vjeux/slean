@@ -2088,6 +2088,14 @@ pub enum DefEqStop {
     NatShiftLeftTooBig,
 }
 
+impl DefEqStop {
+    /// Whether Lean's `try … catch` lets the error through (`Core.tryCatch`: a runtime exception
+    /// or an interrupt), so that what the `catch` would restore stays.
+    pub fn passes_catch(self) -> bool {
+        !matches!(self, DefEqStop::NatShiftLeftTooBig)
+    }
+}
+
 /// Host callbacks required by `slean-meta-arena` (`defeq`, `assign`, `infer`, `synth`, `simp`, `elab`).
 pub trait ArenaCtx: ReduceCtx {
     /// The question's metavariable context.
@@ -2315,6 +2323,16 @@ pub trait ArenaCtx: ReduceCtx {
     /// `exponentiation.threshold` (`checkExponent`), so the host emits Lean's warning.
     fn warn_exponent(_chk: &mut Checker<'_, Self>, _exp_limbs: &[u64]) {}
 
+    /// How many messages the question has logged ([`ArenaCtx::warn_exponent`]).
+    fn log_mark(_chk: &Checker<'_, Self>) -> usize {
+        0
+    }
+
+    /// `checkpointDefEq`'s `s.restore`: the message log back to `mark` messages (Lean restores
+    /// `Core.State.messages`, so a unification that fails takes its warnings with it), but after
+    /// an error its `catch` does not see ([`DefEqStop::passes_catch`]).
+    fn log_rollback(_chk: &mut Checker<'_, Self>, _mark: usize) {}
+
     /// `Meta.synthPending m` (`synthPendingImp`): instance synthesis for a stuck metavariable,
     /// `true` when it assigned `m`. The default declines whenever Lean would run a resolution (the
     /// metavariable may be class-typed) and answers `false` otherwise.
@@ -2424,6 +2442,17 @@ pub trait ArenaCtx: ReduceCtx {
         _nat: bool,
     ) -> R<slean_kernel::NativeValue> {
         decline("reduceNative?: no compiled code to run")
+    }
+
+    /// C++ `mdata_data(a) == mdata_data(b)` (`src/kernel/expr_eq_fn.cpp`) of two metadata maps with
+    /// different ids: two different maps, as the store interns them, except to a host whose maps
+    /// stand for Lean's objects (equal objects can have two ids).
+    fn mdata_eq(
+        _chk: &Checker<'_, Self>,
+        _a: slean_term::MDataId,
+        _b: slean_term::MDataId,
+    ) -> bool {
+        false
     }
 
     /// Whether `trace.Meta.isDefEq*` / `trace.Meta.isLevelDefEq*` event recording is enabled for
@@ -2751,6 +2780,25 @@ pub fn whnf_delayed_assigned<C: ArenaCtx>(
     let new_val = chk.abstract_fvars(new_val, &d.fvars);
     let result = chk.instantiate_rev(new_val, &args[..d.fvars.len()]);
     Ok(Some(chk.st.mk_apps(result, &args[d.fvars.len()..])))
+}
+
+/// `instantiateMVarsIfMVarApp e` (Lean v4.36.0's `src/Lean/Meta/Basic.lean`), what `match_expr`
+/// and `let_expr` do first in `MetaM`: `e` instantiated when a metavariable heads it (not one
+/// under metadata). An unassigned head, which no pattern matches, leaves `e` as it is.
+pub(crate) fn inst_if_mvar_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    if !chk.st.expr(e).has_expr_mvar() {
+        return e;
+    }
+    let h = chk.st.app_head(e);
+    if chk.st.expr(h).kind() != slean_term::ExprKind::MVar {
+        return e;
+    }
+    ensure_mvar(chk, h);
+    let m = chk.ctx.mctx();
+    if m.value(h).is_some() || m.is_delayed_assigned(h) {
+        return inst(chk, e);
+    }
+    e
 }
 
 /// `instantiateMVars` with the context's assignments: an assigned head is beta-reduced with

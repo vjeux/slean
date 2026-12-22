@@ -147,7 +147,7 @@ fn reduce_simple<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> 
 }
 
 fn lt<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bool> {
-    if slean_kernel::expr_eqv(&chk.st, a, b) {
+    if crate::defeq::eqv(chk, a, b) {
         return Ok(false);
     }
     if let ExprView::MData(_, x) = chk.st.expr_view(a) {
