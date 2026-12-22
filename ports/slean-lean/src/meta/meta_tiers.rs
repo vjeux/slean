@@ -211,12 +211,12 @@ pub(super) fn lean_infer_insert(
 }
 
 /// `cached? useCache e` (spec 027 FR43), for the closed term `e`; `None` under a custom
-/// `canUnfold?` (`useWHNFCache` keeps nothing then).
+/// `canUnfold?` (`useWHNFCache` keeps nothing then; a matcher's discriminant is reduced without it).
 pub(super) fn lean_whnf_cached(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
 ) -> Option<ExprId> {
-    if chk.ctx.custom_can_unfold.is_some() {
+    if chk.ctx.custom_can_unfold() {
         return None;
     }
     cached(chk, e, |t| &mut t.whnf)
@@ -228,7 +228,7 @@ pub(super) fn lean_whnf_insert(
     e: ExprId,
     r: ExprId,
 ) {
-    if chk.ctx.custom_can_unfold.is_none() {
+    if !chk.ctx.custom_can_unfold() {
         file(chk, e, r, |t| &mut t.whnf);
     }
 }

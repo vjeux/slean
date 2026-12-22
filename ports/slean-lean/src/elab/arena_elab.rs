@@ -581,6 +581,13 @@ struct LowerCtx {
     /// application's head (`elabAppFnId`'s node alone, no `elabIdent`'s around it).
     transparent_slots: rustc_hash::FxHashSet<u32>,
     node_count: u32,
+    /// The frames of Meta's recursion at the node, from the term's own: `elabTermAux` takes one
+    /// (`withIncRecDepth`) for each term it elaborates and each macro it expands. The most so far,
+    /// and the most `maxRecDepth` leaves room for: a deeper term is `TermElabM`'s, which throws
+    /// where Lean does.
+    frames: u32,
+    most_frames: u32,
+    frames_left: u32,
     /// Deferred `nextMacroScope` increments for non-macro child terms (applied once on commit so
     /// `_hyg.<N>` numbering stays faithful to `elab_term_aux` with zero per-node `Core.State` clones).
     pending_scope_bumps: u64,
@@ -605,6 +612,17 @@ struct LowerCtx {
 }
 
 impl LowerCtx {
+    /// One more [`LowerCtx::frames`]; `false`: no room for it.
+    fn enter_elab_term(&mut self) -> bool {
+        self.frames += 1;
+        self.most_frames = self.most_frames.max(self.frames);
+        let room = self.frames < self.frames_left;
+        if !room {
+            DEPTH_SKIP.with(|c| c.set(MAX_LOWER_DEPTH));
+        }
+        room
+    }
+
     /// Records an observable hygiene event (macro expansion or fresh `_` binder name).
     #[inline]
     pub(super) fn note_hyg_event(&mut self) {
@@ -859,6 +877,9 @@ pub(crate) struct TermScope {
     pub(crate) aux_full_names: Vec<Name>,
     /// Whether `pendingMVars` has any: `synthesizeSyntheticMVars` tries those too.
     pub(crate) pending_mvars: bool,
+    /// The most frames of Meta's recursion a subterm is elaborated under, from the term's own
+    /// ([`LowerCtx::frames`]).
+    pub(crate) frames: u32,
 }
 
 impl Lowered {
@@ -1268,6 +1289,13 @@ pub(crate) fn lower_term(
         op_slots: Default::default(),
         transparent_slots: Default::default(),
         node_count: 0,
+        frames: 1,
+        most_frames: 1,
+        frames_left: {
+            let (depth, max) = crate::meta::arena::rec_depth(&m.inner().inner().ctx());
+            max.saturating_sub(depth)
+                .saturating_sub(crate::meta::arena::FRAMES_BELOW)
+        },
         pending_scope_bumps: 0,
         hyg_events: 0,
         saw_skippable_hole: false,
@@ -1285,6 +1313,7 @@ pub(crate) fn lower_term(
         restore_macro_scope(m, saved_macro_scope);
         return Ok(None);
     }
+    let frames = lctx.most_frames;
     Ok(Some(Lowered {
         term: lowered,
         ctx: lctx,
@@ -1292,6 +1321,7 @@ pub(crate) fn lower_term(
         scope: TermScope {
             aux_full_names: lval::aux_decl_full_names(m),
             pending_mvars: !synthetic_mvars_empty,
+            frames,
         },
     }))
 }
@@ -1309,6 +1339,10 @@ fn lower_syntax(
         return Ok(None);
     }
     if matches!(stx.view(), SyntaxView::Missing) {
+        return Ok(None);
+    }
+    let outer_frames = ctx.frames;
+    if bump_scope && !ctx.enter_elab_term() {
         return Ok(None);
     }
     // `elabTerm`'s `withRef stx`, back on success (a decline drops the whole lowering).
@@ -1371,6 +1405,9 @@ fn lower_syntax(
                         return Ok(None);
                     }
                     cur_kind = get_kind(cur_stx.clone());
+                    if !ctx.enter_elab_term() {
+                        return Ok(None);
+                    }
                 }
                 Some(None) => {
                     // Macro returned `unsupportedSyntax`: `with_fresh_macro_scope_r` already
@@ -1416,6 +1453,7 @@ fn lower_syntax(
         };
     }
     ctx.current_ref = outer_ref;
+    ctx.frames = outer_frames;
     Ok(Some(term))
 }
 

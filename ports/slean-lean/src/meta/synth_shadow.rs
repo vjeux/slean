@@ -77,12 +77,8 @@ pub(crate) struct SynthState {
     globals: DiscrTree<lean_types::lean::meta::instances::InstanceEntry>,
     tree: Option<InstTree>,
     steps: u64,
-    /// The heartbeat count when the search started, and `synthInstance.maxHeartbeats` (times
-    /// 1000; 0: no limit).
-    heartbeats_start: u64,
+    /// `synthInstance.maxHeartbeats` (times 1000; 0: no limit).
     max_heartbeats: u64,
-    /// The elaboration's cancellation token (`Core.checkInterrupted`).
-    cancel: Option<lean_types::init::system::cancel_token::CancelToken>,
     /// The overlay's terms at the last step (the terms made since are charged).
     terms: usize,
     /// `synthInstance.maxSize`: a nested resolution's maximum answer size.
@@ -115,8 +111,6 @@ pub(crate) struct SynthState {
     pub(super) defeq_tracing: bool,
     /// Recorded chronological `SynthInstance` / `isDefEq` / `isLevelDefEq` trace events.
     pub(super) trace: Vec<slean_meta_arena::trace::ArenaTraceEvent>,
-    /// Why `check_system` stopped the search (`maxHeartbeats`, `Core.maxHeartbeats`, or cancel).
-    stop: Option<SynthStop>,
     /// The first type `getInstances` was asked for that is not a class ([`SynthHost::not_a_class`]).
     not_a_class: Option<ExprId>,
 }
@@ -492,8 +486,7 @@ impl SynthHost for MetaCtx<'_> {
     }
 
     fn check_system(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
-        // `SynthInstance.checkSystem` (spec 023 FR39): charges heartbeats natively and records
-        // timeout / interruption in `s.stop` so `native_main` reports Lean's exact runtime error.
+        // `SynthInstance.checkSystem` (spec 023 FR39), its heartbeats charged natively.
         let s = state(chk);
         s.steps += 1;
         let terms = chk.st.num_local_exprs();
@@ -502,29 +495,28 @@ impl SynthHost for MetaCtx<'_> {
             HEARTBEATS_PER_STEP + HEARTBEATS_PER_TERM * terms.saturating_sub(s.terms) as u64,
         );
         s.terms = terms;
-        if s.steps % 64 == 0
-            && s.cancel
-                .as_ref()
-                .is_some_and(slean_init::system::init::system::cancel_token::is_set)
-        {
-            s.stop = Some(SynthStop::Interrupted);
-            return slean_meta_arena::decline("synthInstance: interrupted");
-        }
-        if s.max_heartbeats != 0
-            && slean_leanobj::abi::heartbeats().saturating_sub(s.heartbeats_start)
-                > s.max_heartbeats
-        {
-            s.stop = Some(SynthStop::SynthHeartbeats);
-            return slean_meta_arena::decline("synthInstance: maxHeartbeats");
-        }
+        let max = s.max_heartbeats;
+        let stop = if chk.ctx.interrupted() {
+            slean_meta_arena::DefEqStop::Interrupted
+        } else if chk.ctx.heartbeats_past(max) {
+            slean_meta_arena::DefEqStop::SynthHeartbeats
+        } else {
+            return Ok(());
+        };
+        use slean_meta_arena::ArenaCtx as _;
+        Self::record_defeq_stop(chk, stop);
+        slean_meta_arena::decline("synthInstance: a limit")
+    }
 
-        // The elaboration's own limit (`Core.checkMaxHeartbeats`), which a resolution nested in a
-        // long comparison meets too.
-        if chk.ctx.past_heartbeat_limit() {
-            state(chk).stop = Some(SynthStop::CoreHeartbeats);
-            return slean_meta_arena::decline("synthInstance: the elaboration's maxHeartbeats");
-        }
-        Ok(())
+    fn with_curr_heartbeats<T>(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        k: impl FnOnce(&mut slean_meta_arena::Checker<'_, Self>) -> T,
+    ) -> T {
+        let now = slean_leanobj::abi::heartbeats();
+        let outer = std::mem::replace(&mut chk.ctx.init_heartbeats, now);
+        let r = k(chk);
+        chk.ctx.init_heartbeats = outer;
+        r
     }
 
     fn canon_instances(chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
@@ -809,10 +801,6 @@ pub(crate) fn native_main(
         let marker = super::top_synth_marker();
         marker.is_some_and(|k| m.with_state(|s| s.cache().synth_instance().contains(&k)))
     };
-    let cancel = {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-        m.inner().ctx().to_cold().cancel_tk_q().get().cloned()
-    };
     let (synth_tracing, defeq_tracing) = {
         use crate::core::rt::trace::is_tracing_enabled_for;
         use lean_types::lean::data::options::OptionsApi as _;
@@ -880,8 +868,8 @@ pub(crate) fn native_main(
     } = &mut *persist;
     let mut ctx = new_meta_ctx(m, pdec, spare_mctx);
     let lean_tiers = LeanTiers::of(m, lean_key.clone());
-    // spec 001 DEC-9: a search follows no inference cache of Meta's (only its names would differ);
-    // under `diagnostics`, the caches whose misses count unfoldings (spec 027 FR43).
+    // spec 001 DEC-9: a search follows Meta's inference cache only for the types whose inference
+    // takes names; under `diagnostics`, the caches whose misses count unfoldings (spec 027 FR43).
     ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, false, diag_on));
     let local_insts: Vec<(Name, Expr)> = m
         .local_instances()
@@ -899,9 +887,7 @@ pub(crate) fn native_main(
         globals: globals.clone(),
         tree: None,
         steps: 0,
-        heartbeats_start: slean_leanobj::abi::heartbeats(),
         max_heartbeats: opts.max_heartbeats.unwrap_or(0),
-        cancel,
         terms: 0,
         max_size: opts.max_size,
         nested_open: Default::default(),
@@ -913,7 +899,6 @@ pub(crate) fn native_main(
         tracing: synth_tracing,
         defeq_tracing,
         trace: Vec::new(),
-        stop: None,
         not_a_class: None,
     }));
     let fallback = ctx.constants();
@@ -926,7 +911,8 @@ pub(crate) fn native_main(
     // The native answer, encoded (when promoted).
     let mut promoted: Option<Option<lean_types::lean::meta::basic::AbstractMVarsResult>> = None;
     let mut promoted_stuck = false;
-    let mut promoted_stop: Option<SynthStop> = None;
+    let mut promoted_stop: Option<slean_meta_arena::DefEqStop> = None;
+    let mut promoted_failed: Option<super::InferFailed> = None;
     // `getInstances` threw `type class instance expected` on the question's own goal.
     let mut promoted_not_a_class = false;
     // The search met a constant the environment does not have (`getUnfoldableConst?` throws).
@@ -1095,8 +1081,9 @@ pub(crate) fn native_main(
                             native_ngen = Some(chk.ctx.arena.ngen.idx);
                             return Out::Answered;
                         }
-                        if let Some(stop) = state(chk).stop {
-                            promoted_stop = Some(stop);
+                        promoted_stop = chk.ctx.defeq_stop.take();
+                        promoted_failed = super::infer_throw(chk, &e);
+                        if promoted_stop.is_some() || promoted_failed.is_some() {
                             native_ngen = Some(chk.ctx.arena.ngen.idx);
                             return Out::Answered;
                         }
@@ -1246,7 +1233,10 @@ pub(crate) fn native_main(
         });
     }
     if let Some(stop) = promoted_stop {
-        return Ok(Native::Stop(stop));
+        super::throw_stop(m, stop)?;
+    }
+    if let Some((t, lctx)) = promoted_failed {
+        return m.with_lctx(lctx, |m| super::throw_infer(m, t));
     }
     if promoted_stuck {
         return Ok(Native::Stuck);
@@ -1428,21 +1418,11 @@ fn encode_result(
     ))
 }
 
-/// Runtime stop condition hit inside native `SynthInstance.checkSystem` (spec 023 FR39).
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum SynthStop {
-    SynthHeartbeats,
-    CoreHeartbeats,
-    Interrupted,
-}
-
 /// A promoted question's native outcome.
 pub(crate) enum Native {
     Answer(Option<lean_types::lean::meta::basic::AbstractMVarsResult>),
     /// `isDefEqStuck`, thrown as Lean's.
     Stuck,
-    /// Heartbeat limit or cancellation hit natively.
-    Stop(SynthStop),
     /// The goal's type is not a class: `getInstances` throws Lean's `type class instance
     /// expected`.
     NotAClass,
@@ -1746,9 +1726,7 @@ pub(super) fn with_base_synth<R>(
         globals: globals.clone(),
         tree: Some(InstTree::new(&globals, memo)),
         steps: 0,
-        heartbeats_start: slean_leanobj::abi::heartbeats(),
         max_heartbeats: seed.opts.max_heartbeats.unwrap_or(0),
-        cancel: None,
         terms: chk.st.num_local_exprs(),
         max_size: seed.opts.max_size,
         nested_open: Default::default(),
@@ -1760,7 +1738,6 @@ pub(super) fn with_base_synth<R>(
         tracing: false,
         defeq_tracing: false,
         trace: Vec::new(),
-        stop: None,
         not_a_class: None,
     }));
     let r = f(chk);
@@ -1807,7 +1784,6 @@ pub(super) fn synth_pending_outside(
         if let Some(d) = chk.ctx.arena.decl(m).cloned() {
             if *d.lctx == *s.scope {
                 s.steps = 0;
-                s.heartbeats_start = slean_leanobj::abi::heartbeats();
                 s.terms = chk.st.num_local_exprs();
                 return synth(chk);
             }
@@ -1822,7 +1798,6 @@ pub(super) fn synth_pending_outside(
                 });
                 s.scope = d.lctx;
                 s.steps = 0;
-                s.heartbeats_start = slean_leanobj::abi::heartbeats();
                 s.terms = chk.st.num_local_exprs();
                 let res = synth(chk);
                 if let Some(s2) = chk.ctx.synth.as_mut() {
@@ -2039,9 +2014,7 @@ fn resolution_in<T>(
             globals: globals.clone(),
             tree: Some(InstTree::new(&globals, memo)),
             steps: 0,
-            heartbeats_start: slean_leanobj::abi::heartbeats(),
             max_heartbeats: seed.opts.max_heartbeats.unwrap_or(0),
-            cancel: None,
             terms: chk.st.num_local_exprs(),
             max_size: seed.opts.max_size,
             nested_open: Default::default(),
@@ -2054,7 +2027,6 @@ fn resolution_in<T>(
             tracing: false,
             defeq_tracing: false,
             trace: Vec::new(),
-            stop: None,
             not_a_class: None,
         }));
         let r = k(chk);
