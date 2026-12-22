@@ -11,6 +11,7 @@
 //! raw boundary with the interpreter core (the entry points' arguments and results, closure
 //! contexts and stub declarations) is the few audited blocks left.
 pub mod dynlib;
+pub mod native_order;
 
 use slean_base::sync::{Arc, OnceLock, RwLock};
 
@@ -1296,12 +1297,13 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
 /// The addresses of the C entry points, for binaries that link Lean's C code statically: a
 /// reference from code the binary uses makes the linker keep them (they replace the C++
 /// definitions, which the link renames out of the way).
-pub fn entry_points() -> [*const (); 10] {
+pub fn entry_points() -> [*const (); 11] {
     [
         lean_eval_const as *const (),
         lean_eval_main as *const (),
         lean_run_init as *const (),
         lean_run_mod_init_core as *const (),
+        native_order::slean_native_init_order as *const (),
         // Called by object code (`--aot` libraries) only.
         slean_ir::interp::slean_ir_throw as *const (),
         slean_ir::jit::aot::slean_aot_resolve as *const (),

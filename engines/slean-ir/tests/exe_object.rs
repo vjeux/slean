@@ -1718,6 +1718,122 @@ fn reference_and_ir_outcomes(tag: &str, src: &str) -> [(Option<i32>, String, Str
     outcomes
 }
 
+/// spec 015 FR73: an executable runs a module's `builtin_initialize` and `initialize` declarations and
+/// computes its constants in the order they were written, as Lean's C does: both kinds in turn, by
+/// name or not; those one macro makes, in the order it makes them, and those another puts in an
+/// order they are not written in; declarations marked `[init]` after them, in another order; the
+/// constants among them, which trace when they are computed, or read a reference unsafely; and the
+/// declarations of a module file, which only its private part has places for. Every
+/// `builtin_initialize` ran first (the first program printed 11), then the constants, by name.
+#[test]
+fn initializers_run_in_the_order_they_are_written() {
+    let turns = "builtin_initialize r : IO.Ref Nat ← IO.mkRef 1\n\
+                 initialize r.modify (· + 1)\n\
+                 builtin_initialize r.modify (· * 10)\n";
+    let main = |shown: &str| format!("def main : IO Unit := do IO.println s!\"{shown}\"\n");
+    let cases = [
+        ("turns", turns.to_string() + &main("{← r.get}"), "20"),
+        (
+            "needed",
+            "initialize r : IO.Ref Nat ← IO.mkRef 1\n\
+             builtin_initialize r.modify (· * 10)\n\
+             initialize r.modify (· + 1)\n\
+             builtin_initialize b : Nat ← do r.modify (· * 2); r.get\n\
+             initialize c : UInt8 ← do r.modify (· + 3); return (← r.get).toUInt8\n"
+                .to_string()
+                + &main("{← r.get} {b} {c}"),
+            "25 22 25",
+        ),
+        (
+            "macros",
+            "initialize r : IO.Ref Nat ← IO.mkRef 1\n\
+             macro \"both \" : command => `(initialize r.modify (· + 1)\n\
+             \x20 builtin_initialize r.modify (· * 10)\n\
+             \x20 initialize r.modify (· + 1))\n\
+             both\n\
+             macro \"swap \" a:command b:command : command => return ⟨Lean.mkNullNode #[b.raw, a.raw]⟩\n\
+             swap\n\
+             initialize r.modify (· + 4)\n\
+             builtin_initialize r.modify (· * 2)\n"
+                .to_string()
+                + &main("{← r.get}"),
+            "46",
+        ),
+        (
+            "marked",
+            "initialize r : IO.Ref Nat ← IO.mkRef 1\n\
+             def one : IO Unit := r.modify (· + 1)\n\
+             def two : IO Unit := r.modify (· * 10)\n\
+             attribute [init] two\n\
+             attribute [init] one\n"
+                .to_string()
+                + &main("{← r.get}"),
+            "20",
+        ),
+        (
+            "constants",
+            "initialize r : IO.Ref Nat ← IO.mkRef 1\n\
+             unsafe def readNow (n : Nat) : Nat := unsafeBaseIO (r.modifyGet fun x => (x + n, x))\n\
+             @[implemented_by readNow, noinline] opaque now : Nat → Nat\n\
+             @[noinline] def say (s : String) (n : Nat) : Nat := dbgTrace s fun _ => n\n\
+             def z : Nat := say \"z\" (now 0)\n\
+             initialize r.set 5\n\
+             def a : Nat := say \"a\" (now 1)\n\
+             builtin_initialize r.set 7\n\
+             def m : Nat := say \"m\" (now 2)\n"
+                .to_string()
+                + &main("{z} {a} {m}"),
+            "1 6 9",
+        ),
+        (
+            "modulefile",
+            format!("module\n{turns}public {}", main("{← r.get}")),
+            "20",
+        ),
+    ];
+    for (tag, src, shown) in cases {
+        let [want, got] = reference_and_ir_outcomes(tag, &src);
+        assert_eq!(
+            want.1,
+            format!("{shown}\n"),
+            "{tag}, the reference program: {want:?}"
+        );
+        assert_eq!(got, want, "{tag}");
+    }
+}
+
+/// spec 015 FR73: a module whose files do not say in which order its initializers were compiled (an
+/// attribute applied to `late` registers it, at `late` or any time after it) is refused, naming the
+/// two: `lake` then compiles its C.
+#[test]
+fn an_order_a_modules_files_leave_open_is_refused() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-order-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Late.lean"),
+        "import Lean.Parser.Term\nopen Lean Parser\n\
+         def late : Parser := leading_parser \"⊢⊢ \" >> termParser\n\
+         initialize IO.println \"first\"\n\
+         attribute [builtin_term_parser] late\n",
+    )
+    .unwrap();
+    run(Command::new(sysroot.join("bin").join("lean"))
+        .args(["-o", "Late.olean", "Late.lean"])
+        .current_dir(&dir)
+        .env_remove("LEAN_PATH"));
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let search = vec![dir.clone(), sysroot.join("lib").join("lean")];
+    let late = slean_ir::name::Name::from_dotted("Late");
+    let e = slean_ir::exe_object::module_object(&late, &search, &dir.join("Late.o")).unwrap_err();
+    assert!(
+        e.contains("`late._regBuiltin.late_1`") && e.contains("the initializer at line 4"),
+        "{e}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Ten branches, so that a function holding them is not inlined away.
 fn branches(result: &dyn Fn(usize) -> String) -> String {
     (1..=10)

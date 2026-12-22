@@ -14,7 +14,8 @@ use crate::name::Name;
 /// Compiles the IR of `module` (read with its imports' from `search_path`: their `.ir`/`.olean`
 /// files, or the packs holding them) to the object file `out` of an executable. A declaration
 /// this compiler emits no code for (an `@[extern]` with no C implementation it knows) is an
-/// error: the module's C file is compiled instead.
+/// error, as is an order of its initializers that its files leave open (spec 015 FR73): the
+/// module's C file is compiled instead.
 pub fn module_object(module: &Name, search_path: &[PathBuf], out: &Path) -> Result<Stats, String> {
     // The running process's runtime: which externs are its C functions, and the values of the
     // scalar literals the code computes.

@@ -187,6 +187,15 @@ impl PackSrc {
             .min_by_key(|p| p.level)
     }
 
+    /// The last data part of module `row`: with all its extensions' entries, those a module of the
+    /// module system does not export too.
+    pub fn whole_part(&self, row: u32) -> Option<&PartInfo> {
+        self.parts
+            .iter()
+            .filter(|p| p.module == row && p.level < 3)
+            .max_by_key(|p| p.level)
+    }
+
     /// Whether module `row`'s `main` (a constant of its first data part) returns `IO UInt32`, as
     /// `interp::type_returns_uint32` reads a `.olean`'s: its type, past one arrow, applied to
     /// `UInt32`; `None` when it has no `main`.

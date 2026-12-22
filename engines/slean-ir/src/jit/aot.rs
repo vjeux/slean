@@ -6,10 +6,8 @@
 //!
 //! Differences from the C backend, none visible to Lean code:
 //! - Constants other than closed terms are computed at module initialization through a
-//!   once-cell (`lean_obj_once_cold`, as the C backend computes closed terms), after the module's
-//!   `[init]` declarations, rather than in declaration order: a constant used earlier (by an
-//!   `[init]` function) is computed then. The IR files are sorted by name and do not keep the
-//!   declaration order; a constant cannot depend on a later `[init]` declaration.
+//!   once-cell (`lean_obj_once_cold`, as the C backend computes closed terms): one used earlier
+//!   (by an `[init]` function) is computed then.
 //! - Simple ground declarations (static objects in C) are such constants too.
 
 use crate::code::FxMap;
@@ -27,6 +25,7 @@ use super::{
 };
 use crate::code::{FnId, intern};
 use crate::fileenv::ModuleInfo;
+use crate::init_order::{self, Init, Places, Step};
 use crate::name::{IrPhases, Name, module_init_fn_name};
 use crate::types::*;
 
@@ -37,6 +36,9 @@ pub struct Unit {
     /// other modules the linker binds, rather than a shared library's, which binds them lazily
     /// (spec 015 FR13); the module defining Lean's `main` also defines C's ([`main_fn`]).
     executable: bool,
+    /// spec 015 FR4: a workspace library's object, whose module `lean` would interpret without it.
+    /// Any other stands for the object of the module's C file.
+    library: bool,
     /// Constants of this module that compiled code reads.
     consts: FxMap<FnId, LocalConst>,
     /// Data objects declared, by symbol.
@@ -947,13 +949,14 @@ impl JitEnv for Recording {
     }
 }
 
-/// Compiles the IR of module `info` (declarations from `env`) to an ELF object file at `out`.
+/// Compiles the IR of module `info` (declarations from `env`) to an object file of a workspace's
+/// library at `out`.
 pub fn compile_module(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
     out: &Path,
 ) -> Result<Stats, String> {
-    compile_module_opts(env, info, out, None, false)
+    compile_module_opts(env, info, out, None, false, true)
 }
 
 /// spec 017 DEC-10: [`compile_module`] for an executable (`lean_exe`): the linker binds the
@@ -964,24 +967,30 @@ pub fn compile_executable_module(
     info: Arc<ModuleInfo>,
     out: &Path,
 ) -> Result<Stats, String> {
-    compile_module_opts(env, info, out, None, true)
+    compile_module_opts(env, info, out, None, true, false)
 }
 
 /// [`compile_module`] with the escape summary of the batch it compiles in (spec 015 FR24), for an
-/// executable or a shared library ([`Unit::executable`]).
+/// executable or a shared library ([`Unit::executable`], [`Unit::library`]).
 fn compile_module_opts(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
     out: &Path,
     summary: Option<Arc<super::escape::Summary>>,
     executable: bool,
+    library: bool,
 ) -> Result<Stats, String> {
     let rec = Arc::new(Recording {
         inner: env.clone(),
         local: info.decls.iter().cloned().collect(),
         reads: Default::default(),
     });
-    let mut stats = compile_module_with(rec.clone(), info, out, summary, executable)?;
+    let at = if library {
+        Places::default()
+    } else {
+        env.places(&info.name)?
+    };
+    let mut stats = compile_module_with(rec.clone(), info, &at, out, summary, executable, library)?;
     let reads = std::mem::take(&mut *rec.reads.lock().unwrap());
     stats.reads = reads
         .into_iter()
@@ -1040,9 +1049,11 @@ fn closure_specialize(
 fn compile_module_with(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
+    at: &Places,
     out: &Path,
     batch_summary: Option<Arc<super::escape::Summary>>,
     executable: bool,
+    library: bool,
 ) -> Result<Stats, String> {
     let isa = super::host_isa(true)?;
     let mut builder = ObjectBuilder::new(isa, info.name.to_string(), default_libcall_names())
@@ -1056,6 +1067,7 @@ fn compile_module_with(
         backend: Backend::Aot(Box::new(Unit {
             module,
             executable,
+            library,
             consts: FxMap::default(),
             data: FxMap::default(),
             cstrings: FxMap::default(),
@@ -1088,10 +1100,11 @@ fn compile_module_with(
         alloc_charges: Default::default(),
     };
     let mut stats = Stats::default();
-    let regular_init: crate::code::FxSet<&Name> = info
+    // The declarations the module's initializer always sets ([`init_fn`]).
+    let set: crate::code::FxSet<&Name> = info
         .inits
         .iter()
-        .filter(|(_, _, builtin)| !builtin)
+        .filter(|(_, _, builtin)| !(library && *builtin))
         .map(|(d, _, _)| d)
         .collect();
     // Declarations first, so that bodies can refer to any of them.
@@ -1172,11 +1185,9 @@ fn compile_module_with(
                 stats.constants += 1;
                 continue;
             }
-            // A regular `[init]` initializer always sets the variable; a `[builtin_init]` one only
-            // when the module is initialized as builtin, else the constant is computed from its
-            // body when used, as the interpreter does for imported modules (its once cell after its
-            // value in its variable, spec 015 FR57).
-            let computed = !regular_init.contains(n);
+            // One no initializer always sets is computed from its body, when used or by the module's
+            // initializer (its once cell after its value in its variable, spec 015 FR57).
+            let computed = !set.contains(n);
             let size = if computed { 16 } else { size_of(&ty) };
             let value = jit.declare_data(&sym, linkage, size, true)?;
             let once = if computed {
@@ -1405,11 +1416,11 @@ fn compile_module_with(
     jit.define_tail_helpers()?;
     define_literal_init(&mut jit, &info)?;
     if info.is_module {
-        init_fn(&mut jit, &env, &info, IrPhases::Runtime)?;
-        init_fn(&mut jit, &env, &info, IrPhases::Comptime)?;
+        init_fn(&mut jit, &info, at, IrPhases::Runtime)?;
+        init_fn(&mut jit, &info, at, IrPhases::Comptime)?;
         legacy_init_fn(&mut jit, &info)?;
     } else {
-        init_fn(&mut jit, &env, &info, IrPhases::All)?;
+        init_fn(&mut jit, &info, at, IrPhases::All)?;
     }
     if executable && info.decls.contains(&Name::from_dotted("main")) {
         main_fn(&mut jit, &info)?;
@@ -1991,12 +2002,7 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
 }
 
 /// Emits `initialize_<phase><pkg>_<Module>` (`emitInitFn`).
-fn init_fn(
-    jit: &mut Jit,
-    env: &Arc<dyn JitEnv>,
-    info: &ModuleInfo,
-    phases: IrPhases,
-) -> Result<(), String> {
+fn init_fn(jit: &mut Jit, info: &ModuleInfo, at: &Places, phases: IrPhases) -> Result<(), String> {
     let sym = module_init_fn_name(&info.name, info.package.as_deref(), phases);
     let flag = jit.declare_data(
         &format!("_slean_initialized_{sym}"),
@@ -2093,15 +2099,47 @@ fn init_fn(
             for (i, lazy) in &imports {
                 f.call_init(i, *lazy)?;
             }
-            // `[init]` declarations, in attribute order (`emitDeclInit`).
-            for (d, init, builtin) in &info.inits {
-                if !in_phase(d) {
-                    continue;
-                }
-                // `[builtin_init]` runs only when the module is initialized as builtin (by an
-                // executable that links it, at startup); imported later, it is skipped, as by the
-                // interpreter, which runs only `[init]` declarations of imports.
-                let skip = if *builtin {
+            // `emitDeclInit` of the declarations of this phase; its constants but closed terms
+            // (computed on first use, as in C) and those an `[init]` or `[builtin_init]`
+            // declaration's action gives.
+            let library = f.t.jit.unit().library;
+            let inits: Vec<Init> = info
+                .inits
+                .iter()
+                .filter(|(d, _, _)| in_phase(d))
+                .cloned()
+                .collect();
+            let mut consts: Vec<Name> = info
+                .decls
+                .iter()
+                .filter(|d| in_phase(d) && !inits.iter().any(|(i, _, _)| i == *d))
+                .filter(|d| {
+                    let c = f.t.jit.unit().consts.get(&intern(d));
+                    c.is_some_and(|c| c.once.is_some() && !c.closed)
+                })
+                .cloned()
+                .collect();
+            let steps = if library {
+                // As the interpreter runs an import's: the `[init]` ones as listed.
+                consts.sort_by_cached_key(|d| d.to_string());
+                let computed = consts.into_iter().map(Step::Compute);
+                (0..inits.len()).map(Step::Run).chain(computed).collect()
+            } else {
+                init_order::steps(&inits, consts, at)?
+            };
+            for step in steps {
+                let (d, init, builtin) = match &step {
+                    Step::Run(k) => &inits[*k],
+                    Step::Compute(d) => {
+                        let c = f.t.jit.unit().consts[&intern(d)].clone();
+                        let once = c.once.expect("a constant computed once");
+                        f.t.once_local(c.value, once, &c.ty);
+                        continue;
+                    }
+                };
+                // The interpreter runs no `[builtin_init]` declaration of an import: a library does
+                // not either, unless it is initialized as builtin. C code always runs them.
+                let skip = if library && *builtin {
                     let run = f.t.b.create_block();
                     let skip = f.t.b.create_block();
                     f.t.b.ins().brif(f.builtin, run, &[], skip, &[]);
@@ -2127,8 +2165,8 @@ fn init_fn(
                         f.t.b.ins().store(NOTRAP, v, addr, 0);
                         f.t.c_call("lean_mark_persistent", &[types::I64], types::INVALID, &[v]);
                     }
-                    // A `[builtin_init]` constant also has a once-cell (its body computes it
-                    // when not initialized as builtin): mark it computed.
+                    // A library's `[builtin_init]` constant also has a once-cell (its body
+                    // computes it when not initialized as builtin): mark it computed.
                     if c.once.is_some() {
                         let base = f.t.data_addr(c.value);
                         let one = f.t.b.ins().iconst(types::I32, 1);
@@ -2140,28 +2178,6 @@ fn init_fn(
                     f.t.b.ins().jump(skip, &[]);
                     f.t.b.switch_to_block(skip);
                 }
-            }
-            // The other constants of this phase, but closed terms (computed on first use, as
-            // in C) and `[builtin_init]` ones (computed when used if not initialized above).
-            let builtin_init: crate::code::FxSet<&Name> = info
-                .inits
-                .iter()
-                .filter(|(_, _, b)| *b)
-                .map(|(d, _, _)| d)
-                .collect();
-            let mut consts: Vec<(Name, LocalConst)> = info
-                .decls
-                .iter()
-                .filter(|d| in_phase(d) && !builtin_init.contains(d))
-                .filter_map(|d| {
-                    let c = f.t.jit.unit().consts.get(&intern(d))?;
-                    (c.once.is_some() && !c.closed).then(|| (d.clone(), c.clone()))
-                })
-                .collect();
-            consts.sort_by_cached_key(|(d, _)| d.to_string());
-            for (_, c) in consts {
-                let once = c.once.unwrap();
-                f.t.once_local(c.value, once, &c.ty);
             }
             let ok = f.ok_unit();
             f.t.b.ins().return_(&[ok]);
@@ -2181,7 +2197,6 @@ fn init_fn(
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;
-    let _ = env;
     Ok(())
 }
 
@@ -2408,7 +2423,8 @@ pub fn compile_modules(
                     let Some(m) = mods.get(i) else { break };
                     let out = dir.join(format!("{}.o", m.name));
                     let r = slean_base::panic::catching(|| {
-                        compile_module_opts(env.clone(), m.clone(), &out, summary.clone(), false)
+                        let (env, summary) = (env.clone(), summary.clone());
+                        compile_module_opts(env, m.clone(), &out, summary, false, false)
                     })
                     .unwrap_or_else(|p| {
                         Err(p

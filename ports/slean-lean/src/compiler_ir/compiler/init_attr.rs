@@ -156,6 +156,9 @@ lean_obj::import! {
     /// `Lean.runModInitCore` (`@[extern "lean_run_mod_init_core"]`, the runtime's): runs the module
     /// initializer named `sym` if the binary has it.
     fn lean_run_mod_init_core(sym: &lean_obj::LString) -> core::result::Result<bool, lean_types::init::system::io_error::Error> = "lean_run_mod_init_core";
+    /// spec 015 FR73 (slean-ir-capi's): the `[builtin_init]` and `[init]` entries of an import in the
+    /// order its native code runs them.
+    fn slean_native_init_order(env: &LeanEnvironment, idx: &Nat, builtin: &LArray<Obj>, regular: &LArray<Obj>) -> core::result::Result<LArray<Obj>, lean_types::init::system::io_error::Error> = "slean_native_init_order";
 }
 
 /// `attr.getParam? env fn`.
@@ -740,6 +743,12 @@ fn idle_key_in(
     (!o.is_scalar() && o.rc() == 0).then(|| (o.addr(), init_runtime, header.is_module(), native))
 }
 
+fn lock(
+    m: &crate::sync::Mutex<std::collections::BTreeSet<String>>,
+) -> std::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// `[init]` declarations can have global side effects: each run at most once. A module imported
 /// for its runtime only skips its runtime declarations' initializers (whose `.ir` entries such an
 /// import may not even read). A process that imports more than once (spec 031 FR66's
@@ -750,11 +759,6 @@ fn note_module_inits(module: &Name, init_runtime: bool) -> bool {
     use lean_types::lean_std::data::tree_set::basic::TreeSet;
     let inits = lean_obj::monad::LeanRef::<TreeSet<Name>>::new(INTERPRETED_MOD_INITS.get().clone())
         .expect("interpretedModInits: an IO.Ref");
-    fn lock(
-        m: &crate::sync::Mutex<std::collections::BTreeSet<String>>,
-    ) -> std::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
-        m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
     // this session's records (spec 044 FR5), or the process's
     let runtime_only = RUNTIME_ONLY.get();
     if crate::data::data::name_map::basic::name_set_contains(&inits.get(), module) {
@@ -839,14 +843,9 @@ fn run_init_attr_for_mod_inits(
         // (its initializers ran before: whether it has any was found then)
         return Ok(Ran::Something);
     }
-    fn lock(
-        m: &crate::sync::Mutex<std::collections::BTreeSet<String>>,
-    ) -> std::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
-        m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
     let inits_run = INITS_RUN.get();
     // `attr.ext.getModuleEntries env modIdx`, then its `.ir` entries not among them.
-    let module_entries = |attr: &ParametricAttribute<Name>| -> Vec<Prod<Name, Name>> {
+    let module_entries = |attr: &ParametricAttribute<Name>| -> LArray<Prod<Name, Name>> {
         let ext = PersistentEnvExtension::<Prod<Name, Name>, Prod<Name, Name>, Obj>::cast_ref(
             attr.ext().as_obj(),
         );
@@ -884,19 +883,19 @@ fn run_init_attr_for_mod_inits(
                 all.push(e.clone());
             }
         }
-        all
+        LArray::from_vec(all)
     };
+    use crate::lean_globals::lean::compiler::init_attr::{BUILTIN_INIT_ATTR, REGULAR_INIT_ATTR};
+    let mut all = module_entries(REGULAR_INIT_ATTR.get());
     // spec 015 FR21: a module whose native code stock Lake would have loaded here, run natively
     // without it, runs its `[builtin_init]` initializers too, as its native initializer does.
-    let mut all = if native {
-        module_entries(crate::lean_globals::lean::compiler::init_attr::BUILTIN_INIT_ATTR.get())
-    } else {
-        Vec::new()
-    };
-    all.extend(module_entries(
-        crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get(),
-    ));
-    for e in &all {
+    if native {
+        let builtin = module_entries(BUILTIN_INIT_ATTR.get());
+        let recast = crate::compiler_ir::recast_ref;
+        let order = slean_native_init_order(&env, mod_idx, recast(&builtin), recast(&all))?;
+        all = crate::compiler_ir::recast(order);
+    }
+    for e in all.iter() {
         let (decl, init_decl) = (e.fst(), e.snd());
         if !init_runtime
             && crate::compiler_ir::compiler::meta_attr::get_ir_phases(env.clone(), decl.clone())
