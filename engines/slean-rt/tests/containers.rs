@@ -512,7 +512,7 @@ fn rbmap_matches_a_model() {
 }
 
 /// spec 017 FR3: `alter` removes, updates and inserts as a map does (its node shapes are checked
-/// against Lean's compiled `PersistentHashMap.alter` by core-selftest).
+/// against stock Lean's in containers_stock.rs).
 #[test]
 fn persistent_hash_map_alter() {
     let mut m = PersistentHashMap::<K, LString>::empty();

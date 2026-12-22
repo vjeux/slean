@@ -39,6 +39,14 @@ pub fn process_anon_mib(pid: Option<u32>) -> Option<u64> {
     anon_kib(&std::fs::read_to_string(path).ok()?).map(|k| k >> 10)
 }
 
+/// The process's resident memory in bytes (`VmRSS` of `/proc/self/status`), where it is known.
+pub fn resident() -> Option<u64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let line = status.lines().find(|l| l.starts_with("VmRSS:"))?;
+    let kib: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kib.saturating_mul(1024))
+}
+
 /// The machine's memory in bytes (`MemTotal`), or, when less, the tightest `memory.max` of the
 /// process's cgroup and its ancestors; `None` when neither is known.
 pub fn total() -> Option<u64> {
@@ -138,6 +146,21 @@ pub fn cgroup_limit(proc_cgroup: &str, read: &dyn Fn(&str) -> Option<String>) ->
                 .collect::<Vec<_>>()
         })
         .min()
+}
+
+/// What reads the process's memory in the interpreter's calls, under the limit `lean -M` sets
+/// (spec 014 FR31): the runtime's, which the interpreter does not depend on.
+static INTERPRETER_CHECK: crate::sync::OnceLock<fn()> = crate::sync::OnceLock::new();
+
+/// Sets [`interpreter_check`].
+pub fn set_interpreter_check(check: fn()) {
+    INTERPRETER_CHECK.get_or_init(|| check);
+}
+
+/// What an interpreted call runs under a limit on the process's memory; `None` without one.
+#[inline]
+pub fn interpreter_check() -> Option<fn()> {
+    INTERPRETER_CHECK.get().copied()
 }
 
 #[cfg(test)]

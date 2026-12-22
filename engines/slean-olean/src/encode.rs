@@ -561,6 +561,9 @@ impl<'t, T: Terms> Encoder<'t, T> {
                     let cs = self.syntax(s);
                     self.ctor(5, vec![cs], vec![])
                 }
+                DataValue::Kept(..) => {
+                    return Err(corrupt("metadata that only its reader has"));
+                }
             };
             items.push(self.ctor(0, vec![ck, cv], vec![]));
         }
@@ -841,7 +844,6 @@ impl<T: Terms> ObjGraph for HybridGraph<'_, T> {
                     Node::String(b, n) => Node::String(b, n),
                     Node::Mpz(s, l) => Node::Mpz(s, l),
                     Node::Thunk(c) => Node::Thunk(lift(c)),
-                    Node::LazyThunk(c) => Node::LazyThunk(lift(c)),
                     Node::Task(c) => Node::Task(lift(c)),
                     Node::Ref(c) => Node::Ref(lift(c)),
                     Node::Promise(c) => Node::Promise(lift(c)),

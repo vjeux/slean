@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 pub const USAGE: &str =
     "  cdn publish --repo OWNER/REPO --object PROJECT=FILE [--object ...] [--dry-run]
       Publishes each object FILE (`cdn build`: a compact package pack) as PROJECT (`lean`,
-      `mathlib@v4.36.0`) on its channel's release of the CDN repository (spec 035): creates the
+      `mathlib@` and the release's tag) on its channel's release of the CDN repository (spec 035): creates the
       release if it is missing (never the latest release), uploads the objects, named by their
       BLAKE3-256 digest, that it lacks, then the channel's index.json. Refuses to change the
       object a published project names. --lake-files attaches the project's Lake files (`cdn
@@ -208,6 +208,14 @@ fn pack_object(
     libs: &[PathBuf],
 ) -> Result<(PathBuf, Vec<(String, PathBuf)>), String> {
     use rayon::prelude::*;
+    // spec 017 FR73: the object says that a slean with this one's number built its modules.
+    let core = toolchain.join("lib/lean").join(slean_pack::install::CORE);
+    if slean_pack::held::is(&core) == slean_pack::held::Is::Other {
+        return Err(format!(
+            "{}: another slean's: build the object with a toolchain of this source",
+            toolchain.display()
+        ));
+    }
     let t = std::time::Instant::now();
     let mut oleans: Vec<(PathBuf, PathBuf)> = Vec::new();
     for lib in libs {
@@ -806,7 +814,10 @@ mod tests {
     use super::*;
 
     fn channel() -> Channel {
-        Channel::of("4.36.0", "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9")
+        Channel::of(
+            slean_base::lean_release::VERSION,
+            slean_base::lean_release::GITHASH,
+        )
     }
 
     fn entry(project: &str, d: char) -> Entry {

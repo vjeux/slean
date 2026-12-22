@@ -152,6 +152,8 @@ pub fn content_id_of<'a>(
     let mut hasher = blake3::Hasher::new();
     hasher.update(&[profile]);
     hasher.update(toolchain);
+    // (what the packs of two sleans hold is never taken for one another: spec 017 FR73)
+    hasher.update(slean_base::made::number());
     for (kind, level, rows, len, hash) in sections {
         if !kind.in_content_id() {
             continue;
@@ -258,8 +260,8 @@ pub struct Entry {
     pub id: [u8; 16],
 }
 
-/// A pack's header (`profile`, `encoding`, `toolchain`, the content id `id`) and directory, for
-/// sections at `offsets` ([`layout`]): the first `HEADER_LEN + n * DIR_ENTRY_LEN` bytes.
+/// A pack's header (`profile`, `encoding`, `toolchain`, the content id `id`, this slean's number) and
+/// directory, for sections at `offsets` ([`layout`]): the first `HEADER_LEN + n * DIR_ENTRY_LEN` bytes.
 pub fn head(
     profile: u8,
     encoding: Codec,
@@ -278,6 +280,8 @@ pub fn head(
     out.extend_from_slice(id);
     put_u32(&mut out, 0); // bases
     put_u32(&mut out, sections.len() as u32);
+    debug_assert_eq!(out.len(), MADE_AT);
+    out.extend_from_slice(slean_base::made::number());
     out.resize(HEADER_LEN, 0);
     for (s, &off) in sections.iter().zip(offsets) {
         let start = out.len();

@@ -87,12 +87,11 @@ fn a_nested_block_is_accepted_over_the_deferred_index() {
 }
 
 /// spec 014 FR9: a nested block's auxiliary block declares the block's types and constructors
-/// again, with the nested occurrences replaced, and what the block checker learnt about those
-/// names checking a later declaration (one that names a constructor as the export states it) is
-/// not about them: the block is accepted when that declaration is checked first, on one thread
-/// as on several. The block checker used the constructor's type it had learnt
-/// (`G.H.L (G.H.Q C.D.T) → C.D.T`) for the auxiliary constructor, whose field has the
-/// auxiliary type, and rejected the block ("application type mismatch").
+/// again, with the nested occurrences replaced, and what the block checker knows about those
+/// names from the export is not about them: the block is accepted, on one thread as on several.
+/// When a run still went by namespace, a later declaration that names a constructor was checked
+/// first, and the block checker used the type it had learnt (`G.H.L (G.H.Q C.D.T) → C.D.T`) for
+/// the auxiliary constructor, whose field has the auxiliary type ("application type mismatch").
 #[test]
 fn a_nested_block_after_a_later_declaration_naming_its_constructor_is_accepted() {
     for threads in [1, 2, 4] {
@@ -102,6 +101,60 @@ fn a_nested_block_after_a_later_declaration_naming_its_constructor_is_accepted()
             "{threads} threads: {:?}",
             r.err().map(|e| e.to_string())
         );
+    }
+}
+
+/// spec 014 FR9: a constructor or recursor of an export that is not the one the kernel makes is rejected
+/// in the words of Lean's replay and in its order: the constructors first, each kind by the names' hashes
+/// (stock Lean v4.36.0's `leanchecker` says each line here). What the export says otherwise of the type, or
+/// leaves out, stock Lean works out itself: there the export is malformed, and nothing in it rejected.
+#[test]
+fn an_export_s_block_is_what_its_constructors_make() {
+    let (before, block) = NAMES_A_FIELD.trim_end().rsplit_once('\n').expect("lines");
+    let recs = {
+        let from = block.find("\"recs\":[").expect("recursors");
+        &block[from..block.find("],\"types\"").expect("types")]
+    };
+    // `T.b` called `T.mk`, whose hash is before `T.a`'s.
+    let mk = before.replace(
+        "\"in\":14,\"str\":{\"pre\":12,\"str\":\"b\"}",
+        "\"in\":14,\"str\":{\"pre\":12,\"str\":\"mk\"}",
+    );
+    let says = |before: &str, changes: &[(&str, &str)]| {
+        let mut block = block.to_string();
+        for (from, to) in changes {
+            assert_eq!(block.matches(from).count(), 1, "{from}");
+            block = block.replace(from, to);
+        }
+        let e = [1, 4].map(|n| check(&format!("{before}\n{block}\n"), n).expect_err("refused"));
+        assert_eq!(e[0].error.msg, e[1].error.msg);
+        (e[0].error.failure, e[0].error.msg.clone())
+    };
+    let ctor = ("\"numFields\":2", "\"numFields\":1");
+    let ctors = [("\"cidx\":0", "\"cidx\":2"), ("\"cidx\":1", "\"cidx\":3")];
+    let rec = ("\"numMinors\":2", "\"numMinors\":3");
+    let is_rec = ("\"isRec\":true", "\"isRec\":false");
+    for (before, changes, msg) in [
+        (before, &[ctor][..], "Invalid constructor T.b"),
+        (before, &[rec, is_rec], "Invalid recursor T.rec"),
+        (before, &[rec, ctor], "Invalid constructor T.b"),
+        (before, &ctors, "Invalid constructor T.a"),
+        (&mk, &ctors, "Invalid constructor T.mk"),
+    ] {
+        assert_eq!(says(before, changes), (Failure::Reject, msg.into()));
+    }
+    for (from, to) in [
+        is_rec,
+        ("\"isReflexive\":false", "\"isReflexive\":true"),
+        (
+            "\"numIndices\":0,\"numNested\":0",
+            "\"numIndices\":1,\"numNested\":0",
+        ),
+        ("\"numNested\":0", "\"numNested\":1"),
+        (recs, "\"recs\":["),
+    ] {
+        let (failure, msg) = says(before, &[(from, to)]);
+        assert_eq!(failure, Failure::Malformed, "{to}: {msg}");
     }
 }
 

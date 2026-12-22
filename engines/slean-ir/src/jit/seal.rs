@@ -1,5 +1,5 @@
-//! spec 003 FR14: the shared libraries slean-ir caches on disk (ahead-of-time libraries, plugin
-//! shims and their SONAME stubs) are loaded only when this user's slean built them. Each one is
+//! spec 003 FR14: the shared libraries slean-ir caches on disk (plugin shims and their SONAME
+//! stubs) are loaded only when this user's slean built them. Each one is
 //! sealed when it is written: a keyed BLAKE3 hash of its bytes under a per-user key kept outside
 //! every cache (slean-config's secret, spec 007 FR2), stored next to it as `<lib>.seal`.
 //! A library whose seal is missing, or does not match its bytes under this key (another user's or
@@ -104,7 +104,7 @@ pub fn seal_as(built: &Path, lib: &Path) -> Result<(), String> {
 
 /// Checks `lib` against its seal under `key`. When the seal's identity line names the file's
 /// current identity under a valid seal, the file is unchanged since a full check and is not
-/// read again (a 340 MB ahead-of-time library of Mathlib took ~0.3 s to hash at every start);
+/// read again (340 MB take ~0.3 s to hash);
 /// otherwise its bytes are hashed, and on a match the identity they had while read is recorded.
 pub fn verify_with(key: &Key, lib: &Path) -> Result<(), String> {
     let seal = seal_path(lib);
@@ -148,22 +148,11 @@ pub fn verify_with(key: &Key, lib: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Loads (`dlopen`, globally, recorded for symbol lookups) the cached library `lib` if its seal
-/// holds under `key`; refuses it otherwise.
+/// Loads (`dlopen`, globally) the cached library `lib` if its seal holds under `key`; refuses it
+/// otherwise.
 pub fn load_with(key: &Key, lib: &Path) -> Result<(), String> {
     verify_with(key, lib)?;
     crate::abi::load_library(lib)
-}
-
-/// [`load_with`], without recording the library for symbol lookups (`abi::open_library`).
-pub fn open_with(key: &Key, lib: &Path) -> Result<(), String> {
-    verify_with(key, lib)?;
-    crate::abi::open_library(lib)
-}
-
-/// [`load_with`] under this user's key.
-pub fn load(lib: &Path) -> Result<(), String> {
-    load_with(&key()?, lib)
 }
 
 #[cfg(test)]

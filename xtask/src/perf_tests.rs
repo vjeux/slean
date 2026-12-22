@@ -39,11 +39,6 @@ fn min_of(a: Option<u64>, b: Option<u64>) -> Option<u64> {
     }
 }
 
-fn reference_lean() -> PathBuf {
-    let home = std::env::var("HOME").unwrap_or_default();
-    PathBuf::from(home).join(".elan/toolchains/leanprover--lean4---v4.35.0/bin/lean")
-}
-
 /// `bin file` in `dir` under `perf stat`, its count written to `out`: the instructions, or
 /// `None` on a timeout or a missing count (a nonzero exit is fine: tests expect errors).
 fn measure(
@@ -113,9 +108,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let slean = value("--slean")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target/slean-toolchain/bin/lean"));
-    let reference = value("--reference")
-        .map(PathBuf::from)
-        .unwrap_or_else(reference_lean);
+    let reference = match value("--reference") {
+        Some(lean) => PathBuf::from(lean),
+        None => crate::util::lean_sysroot()?.join("bin/lean"),
+    };
     let dir = value("--dir")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target/lean4/tests/elab"));

@@ -212,8 +212,22 @@ pub fn throw_error_at(
     r#ref: lean_types::init::prelude::Syntax,
     msg: lean_types::lean::message::MessageData,
 ) -> lean_obj::Obj {
-    let x = throw_with_context(monad, inst.clone(), msg);
-    with_ref(&inst, r#ref, x)
+    use lean_obj::Value;
+    use lean_types::init::prelude::{MonadRefApi, Syntax};
+    use lean_types::lean::exception::{MonadError, MonadErrorApi};
+    let x = throw_with_context(monad.clone(), inst.clone(), msg);
+    // `withRef ref x`: a reference without a position leaves the one there (`replaceRef`).
+    crate::data::monad::Dict::new(&monad).bind_with(
+        inst.to_monad_ref().get_ref().clone(),
+        vec![inst.into_obj(), r#ref.into_obj(), x],
+        |c, old| {
+            let r = slean_init::core_data::init::prelude::replace_ref(
+                Syntax::cast_ref(&c[1]),
+                Syntax::cast_ref(&old),
+            );
+            with_ref(MonadError::cast_ref(&c[0]), r, c[2].clone())
+        },
+    )
 }
 
 /// `ofExcept x` (`[ToMessageData ε]`): `return a`, or `throwError (toMessageData e)`.

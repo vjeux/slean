@@ -112,6 +112,8 @@ pub fn encode_mdata(m: &KVMap) -> Vec<u8> {
                 b.push(5);
                 put_var(&mut b, s.0 as u64);
             }
+            // A pack's terms are read from files, which have none.
+            DataValue::Kept(..) => unreachable!("metadata that only its reader has"),
         }
     }
     b
@@ -293,7 +295,7 @@ pub const O_MDATA: usize = 6;
 pub const O_EXPR: usize = 7;
 
 impl RowOrder {
-    /// The new ids of the store's rows ([`slean_term::Renumber`]).
+    /// The new ids of the store's rows.
     pub fn renumbering(&self) -> slean_term::Renumbering<'_> {
         slean_term::Renumbering {
             strs: &self.new[O_STR],
@@ -565,6 +567,7 @@ impl<E> IdMaps<'_, E> {
                                 mag: self.nat_value(mag)?,
                             },
                             DataValue::Syntax(x) => DataValue::Syntax((self.syntax)(x)?),
+                            DataValue::Kept(by, n) => DataValue::Kept(by, n),
                         },
                     ))
                 })

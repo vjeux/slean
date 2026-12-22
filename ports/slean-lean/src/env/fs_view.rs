@@ -17,9 +17,15 @@
 //! search-path directory, a directory its parent lacks is not asked of the file system at all: one
 //! listing of an installed package's `lib/lean`, holding only its package pack, answers for every
 //! module of it. A thread outside any import asks every time.
+//!
+//! What a file's import saw stays for the parts of its modules that are read later (code, proofs,
+//! the entries of an extension): they must be those of the files it read. It answers nothing else:
+//! a program running in the file, or in its import (`initialize`), that asks the search path for a
+//! module gets what is there then ([`now`]), as Lean's does, a module it has just built included.
 
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_base::sync::{Arc, Mutex, RwLock};
+use slean_olean_abi::reader::IMPORT_CLOCK;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -44,13 +50,6 @@ pub fn identity_of(meta: &std::fs::Metadata) -> FileIdentity {
     (0, 0, meta.len(), meta.modified().ok())
 }
 
-/// Monotonic process-wide import clock bumped whenever any session begins an import
-/// ([`begin_import_in`]) or requests a recheck ([`recheck`]). What was asked of the file system at
-/// clock `checked_at` answers every import whose
-/// `since <= checked_at`: concurrent in-process sessions share it without
-/// invalidating each other or taking write locks.
-static IMPORT_CLOCK: AtomicU64 = AtomicU64::new(0);
-
 /// The number of directories [`dir`] listed, for the tests.
 static DIR_READS: AtomicU64 = AtomicU64::new(0);
 
@@ -59,7 +58,10 @@ pub fn dir_read_count() -> u64 {
     DIR_READS.load(Ordering::Relaxed)
 }
 
-/// The import clock a session's current import started at (`since > 0`).
+/// The [`IMPORT_CLOCK`] value a session's current import started at (`since > 0`), which any session's
+/// import moves on ([`begin_import_in`]), and a recheck ([`recheck`]). What was asked of the file system
+/// at `checked_at` answers every import whose `since <= checked_at`: concurrent in-process sessions share
+/// it without invalidating each other or taking write locks.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct Epoch {
     since: u64,
@@ -92,16 +94,15 @@ pub(crate) fn resolve_path<'a>(p: &'a Path) -> std::borrow::Cow<'a, Path> {
 
 /// An import begins on the calling thread, finding its modules in `roots`.
 pub fn begin_import_in(roots: Vec<PathBuf>) {
-    static READER: crate::sync::Once = crate::sync::Once::new();
-    READER.call_once(|| slean_olean_abi::reader::set_identity(reader_identity));
     let roots = roots
         .into_iter()
         .filter(|r| !r.as_os_str().is_empty())
         .map(|r| resolve_path(&r).into_owned())
         .collect();
-    let n = IMPORT_CLOCK.fetch_add(1, Ordering::AcqRel) + 1;
     IMPORTS.with(|i| {
         let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
+        // (counted under the lock: of two threads' imports begun at once, the later one's stays)
+        let n = IMPORT_CLOCK.fetch_add(1, Ordering::AcqRel) + 1;
         i.since.store(n, Ordering::Release);
         *r = (n, Arc::new(roots));
     });
@@ -129,15 +130,44 @@ pub fn begin_import() {
     begin_import_in(roots.into_iter().map(PathBuf::from).collect());
 }
 
-/// The import the calling thread works for, `None` before its session's (or process's) first.
+thread_local! {
+    /// Whether this thread asks the file system as a thread outside any import ([`now`]).
+    static NO_IMPORT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// `ask` answered from the files as they are now, whatever an import saw of them: a program's
+/// question.
+pub fn now<R>(ask: impl FnOnce() -> R) -> R {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            NO_IMPORT.with(|a| a.set(self.0));
+        }
+    }
+    let _restore = Restore(NO_IMPORT.with(|a| a.replace(true)));
+    ask()
+}
+
+/// The import the calling thread works for, `None` before its session's (or process's) first, and
+/// in [`now`].
 fn epoch() -> Option<Epoch> {
+    if NO_IMPORT.with(|a| a.get()) {
+        return None;
+    }
     let since = IMPORTS.with(|i| i.since.load(Ordering::Acquire));
     (since != 0).then_some(Epoch { since })
 }
 
 /// The calling thread's current import clock, if inside an import.
-pub(crate) fn current_epoch() -> Option<u64> {
+pub fn current_epoch() -> Option<u64> {
     epoch().map(|e| e.since)
+}
+
+/// Runs `walk`, which reads region files for the import the calling thread works for, and is run again when
+/// one was not what an earlier read of it said: where their bytes have to be compared, imports that
+/// began together share that too ([`slean_olean_abi::reader::reading_for`]).
+pub(crate) fn reading<R>(walk: impl FnMut() -> R) -> R {
+    slean_olean_abi::reader::reading_for(current_epoch().unwrap_or(0), walk)
 }
 
 /// The search-path directories of import `e` (none once another began).
@@ -200,12 +230,23 @@ impl<V: Clone> Facts<V> {
     }
 }
 
-/// A directory's names as listed at the [`IMPORT_CLOCK`] `checked_at` (`None`: it cannot be, or
-/// there is no such directory), and whether there is one.
+/// A directory as asked of the file system at the [`IMPORT_CLOCK`] `checked_at`: whether there is
+/// one, and its names (a link to nothing is none, as `pathExists` says), `None` when it cannot be
+/// listed (no such directory, or one that may be entered and not read).
 struct Dir {
     checked_at: u64,
     there: bool,
     names: Option<FxHashSet<u128>>,
+}
+
+impl Dir {
+    /// Whether the directory holds `path`, named `name` in it.
+    fn holds(&self, name: &OsStr, path: &Path) -> bool {
+        match &self.names {
+            Some(names) => names.contains(&name_key(name)),
+            None => self.there && path.exists(),
+        }
+    }
 }
 
 static DIRS: Facts<Arc<Dir>> = Facts::new();
@@ -229,11 +270,7 @@ fn dir(d: &Path, e: Epoch) -> Arc<Dir> {
             .any(|r| !r.as_os_str().is_empty() && parent.starts_with(r))
     {
         let p = dir(parent, e);
-        if !p
-            .names
-            .as_ref()
-            .is_some_and(|n| n.contains(&name_key(name)))
-        {
+        if !p.holds(name, d) {
             checked_at = p.checked_at;
             absent = true;
         }
@@ -242,9 +279,13 @@ fn dir(d: &Path, e: Epoch) -> Arc<Dir> {
         None
     } else {
         DIR_READS.fetch_add(1, Ordering::Relaxed);
-        std::fs::read_dir(d)
-            .ok()
-            .map(|rd| rd.flatten().map(|e| name_key(&e.file_name())).collect())
+        let there = |e: &std::fs::DirEntry| {
+            !e.file_type().is_ok_and(|t| t.is_symlink()) || e.path().exists()
+        };
+        std::fs::read_dir(d).ok().map(|rd| {
+            let names = rd.flatten().filter(there);
+            names.map(|e| name_key(&e.file_name())).collect()
+        })
     };
     let seen = Arc::new(Dir {
         checked_at,
@@ -275,10 +316,7 @@ pub fn exists(path: &Path) -> bool {
         return path.exists();
     };
     match (path.parent(), path.file_name()) {
-        (Some(d), Some(name)) => dir(d, e)
-            .names
-            .as_ref()
-            .is_some_and(|n| n.contains(&name_key(name))),
+        (Some(d), Some(name)) => dir(d, e).holds(name, &path),
         _ => path.exists(),
     }
 }
@@ -311,10 +349,8 @@ static FILE_IDS: Facts<(u64, slean_olean::archive::FileId)> = Facts::new();
 
 /// The identity of the file at `path` as a region read records one (`FileId`: size, times, device,
 /// inode; following symbolic links), or `None` when there is none: within an import, asked of the
-/// file system once an import, as [`stamp`]. The region reader asks it of
-/// each region file whose shared region a read would take (spec 011 FR32), an import base of each
-/// of its files (spec 044 FR17): a `statx` per file per import before, 6.3 a module for a library
-/// of loose parts (`.olean`, `.olean.server`, `.olean.private`, `.ir`, `.ir.sig`).
+/// file system once an import, as [`stamp`]. An import base asks it of each of its files (spec 044
+/// FR17).
 pub fn file_id(path: &Path) -> Option<slean_olean::archive::FileId> {
     known(&FILE_IDS, path, |path| {
         std::fs::metadata(path)
@@ -340,11 +376,7 @@ fn known<T: Clone>(
     let (Some(d), Some(name)) = (path.parent(), path.file_name()) else {
         return ask(path);
     };
-    if !dir(d, e)
-        .names
-        .as_ref()
-        .is_some_and(|n| n.contains(&name_key(name)))
-    {
+    if !dir(d, e).holds(name, path) {
         return None;
     }
     if let Some((at, v)) = facts.get(path)
@@ -371,16 +403,6 @@ pub fn refresh_stamp(path: &Path) -> Option<FileIdentity> {
     Some(id)
 }
 
-/// spec 044 FR22: the region reader's identities of the files it shares regions of come from
-/// [`file_id`] (a recorded build's, spec 031 FR106, from the file system: each an event).
-fn reader_identity(path: &str) -> Option<slean_olean::archive::FileId> {
-    if slean_base::observe::on() {
-        slean_olean::archive::FileId::of_path(path.as_bytes())
-    } else {
-        file_id(Path::new(path))
-    }
-}
-
 /// What a pack file's header says.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct PackHeader {
@@ -388,6 +410,8 @@ pub struct PackHeader {
     pub package: bool,
     /// The pack's content id (bytes 48..80), `None` when the file stops before it.
     pub id: Option<[u8; 32]>,
+    /// Whether this slean reads it: a slean with its number made it (spec 017 FR73).
+    pub ours: bool,
 }
 
 /// The header of the pack at `path`, or `None` when it is no pack (or cannot be read): read once
@@ -399,6 +423,7 @@ pub fn pack_header(path: &Path) -> Option<PackHeader> {
         return Some(PackHeader {
             package: pack.profile == slean_pack::format::Profile::Package as u8,
             id: Some(pack.content_id),
+            ours: true,
         });
     }
     let path = resolve_path(path);
@@ -417,7 +442,7 @@ pub fn pack_header(path: &Path) -> Option<PackHeader> {
 
 fn read_header(path: &Path) -> Option<PackHeader> {
     use std::io::Read as _;
-    let mut head = [0u8; 80];
+    let mut head = [0u8; slean_pack::format::HEADER_LEN];
     let mut f = std::fs::File::open(path).ok()?;
     let mut n = 0;
     while n < head.len() {
@@ -433,7 +458,8 @@ fn read_header(path: &Path) -> Option<PackHeader> {
     }
     Some(PackHeader {
         package: n >= 16 && head[12] == slean_pack::format::Profile::Package as u8,
-        id: (n == head.len()).then(|| head[48..80].try_into().expect("32 bytes")),
+        id: (n >= 80).then(|| head[48..80].try_into().expect("32 bytes")),
+        ours: slean_pack::raw::is_ours(&head[..n]),
     })
 }
 

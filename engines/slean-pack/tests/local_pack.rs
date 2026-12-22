@@ -52,7 +52,7 @@ fn make_module_pack(
         .write_part(
             &EmptyModule,
             Child::Obj(0),
-            "4.36.0",
+            slean_base::lean_release::VERSION,
             &githash,
             slean_olean::header::FLAG_GMP,
             2,
@@ -338,7 +338,7 @@ fn compact_package_preserves_ilean_and_lake_traces_and_serves_both() {
                 .write_part(
                     &EmptyModule,
                     Child::Obj(0),
-                    "4.36.0",
+                    slean_base::lean_release::VERSION,
                     &githash,
                     slean_olean::header::FLAG_GMP,
                     2,
@@ -737,12 +737,9 @@ fn a_module_written_into_a_directory_a_compaction_pruned_is_written() {
     let _ = std::fs::remove_dir_all(&lib);
 }
 
-/// spec 015 FR4, spec 017 FR50: a module part's hash where a pack holds it (`held_part_hash`, the
-/// key slean's ahead-of-time libraries record for a module's IR) is Lake's hash of the part: the
-/// same in the module's own pack and once that pack is compacted into its package pack. The
-/// package pack's identity (`held_part_identity`, the key before) changes with the compaction, so
-/// every module of a compacted package (Mathlib's) was stale in its library and it never loaded.
-/// slean-ir's IR hash of a held module (`held_ir_hash`, its pack looked up once) is that hash.
+/// spec 015 FR18, spec 017 FR50: slean-ir's IR hash of a module a pack holds (`held_ir_hash`) is Lake's
+/// hash of the part: the same in the module's own pack and once that pack is compacted into its package
+/// pack, whose identity (`held_part_identity`) changes with the compaction.
 #[test]
 fn a_held_parts_hash_survives_compaction_into_its_package_pack() {
     let lib = tmp_dir("held-hash");
@@ -753,18 +750,13 @@ fn a_held_parts_hash_survives_compaction_into_its_package_pack() {
     std::fs::write(lib.join("Pkg/B.slean"), &b_bytes).unwrap();
     let a = lib.join("Pkg/A.olean");
     let b = lib.join("Pkg/B.olean");
-    assert_eq!(adapter::held_part_hash(&a), Some(a_hash));
-    assert_eq!(adapter::held_part_hash(&b), Some(b_hash));
-    // A part the module has no record of (no `.ir` in this pack).
-    assert_eq!(adapter::held_part_hash(&lib.join("Pkg/A.ir")), None);
     let loose = adapter::held_part_identity(&a).unwrap();
     assert_eq!(adapter::held_ir_hash(&a), Some(a_hash.to_string()));
 
     let stats = local_pack::compact_package(&lib, "Pkg", &[], &Records::new()).unwrap();
     assert_eq!(stats.overlays_compacted, 2);
     assert!(!lib.join("Pkg/A.slean").exists());
-    assert_eq!(adapter::held_part_hash(&a), Some(a_hash));
-    assert_eq!(adapter::held_part_hash(&b), Some(b_hash));
+    assert_eq!(adapter::held_ir_hash(&a), Some(a_hash.to_string()));
     assert_ne!(adapter::held_part_identity(&a).unwrap(), loose);
     assert_eq!(adapter::held_ir_hash(&b), Some(b_hash.to_string()));
     let _ = std::fs::remove_dir_all(&lib);
@@ -909,6 +901,97 @@ fn the_last_written_of_a_module_s_files_is_the_module() {
     held::hide(&lib, "P.Q").unwrap();
     assert!(!lib.join("P/Q.slean").exists());
     let _ = std::fs::remove_dir_all(&lib);
+}
+
+/// `raw`, as if a slean with another number had made it (spec 017 FR73).
+fn as_another(raw: &[u8]) -> Vec<u8> {
+    let mut b = raw.to_vec();
+    b[slean_pack::format::MADE_AT] ^= 1;
+    b
+}
+
+/// spec 017 FR73: a module that a slean with another number made is none to Lake, its records included,
+/// and one that can't be read to every reader, until it is built again; a package's pack of another number
+/// holds no module.
+#[test]
+fn a_module_of_another_number_is_built_again() {
+    use slean_pack::held::{self, Held, Own};
+    let build = tmp_dir("another").join(".lake/build");
+    let lib = build.join("lib/lean");
+    std::fs::create_dir_all(lib.join("P")).unwrap();
+    let (own, trace) = (lib.join("P/M.slean"), lib.join("P/M.trace"));
+    let (raw, _) = make_module_pack("P.M", 1, None, None);
+    std::fs::write(&own, &raw).unwrap();
+    assert!(lake_traces::put(&trace, b"{}"));
+    let ours = std::fs::read(&own).unwrap();
+    std::fs::write(&own, as_another(&ours)).unwrap();
+    assert_eq!(held::find(&lib, "P.M"), None);
+    let there = Some(Held::Own(own.clone()));
+    assert_eq!(held::find_unobserved(&lib, "P.M"), there);
+    let says = held::own_by(&lib.join("P/M.olean"), |p| p.exists(), held::is);
+    assert_eq!(says, Own::Other(own.clone()));
+    assert!(adapter::open_mapped(&own).is_none());
+    assert!(!local_pack::is_loose_module_pack(&own));
+    assert!(!lake_traces::put(&trace, b"{}"));
+    assert!(lake_traces::another_s(&trace) && lake_traces::get(&trace).is_none());
+    assert!(lake_traces::get_now(&trace).is_none());
+    // Built again.
+    std::fs::write(&own, &ours).unwrap();
+    assert!(lake_traces::put(&trace, b"{}") && !lake_traces::another_s(&trace));
+    assert_eq!(held::find(&lib, "P.M"), there);
+    // In a package's pack: no module, and nothing of it in the next one.
+    let stats = local_pack::compact_package(&lib, "P", &[], &Records::new()).unwrap();
+    let package = Some(Held::Package(stats.pack_path.clone()));
+    assert_eq!(held::find(&lib, "P.M"), package);
+    let merged = std::fs::read(&stats.pack_path).unwrap();
+    std::fs::write(&stats.pack_path, as_another(&merged)).unwrap();
+    assert_eq!(held::find(&lib, "P.M"), None);
+    let (raw, _) = make_module_pack("P.N", 1, None, None);
+    // (its directory went with its last module's file)
+    std::fs::create_dir_all(lib.join("P")).unwrap();
+    std::fs::write(lib.join("P/N.slean"), raw).unwrap();
+    local_pack::compact_package(&lib, "P", &[], &Records::new()).unwrap();
+    assert_eq!(held::find(&lib, "P.N"), package);
+    assert_eq!(held::find(&lib, "P.M"), None);
+    let _ = std::fs::remove_dir_all(build);
+}
+
+/// spec 017 FR73: a package's build directory is out of date when the pack an install left there is
+/// another slean's, else when the first module is; one that stock Lean built never is.
+#[test]
+fn a_package_of_another_number_is_out_of_date() {
+    use slean_pack::cdn::install::{PACK_FILE, outdated};
+    let build = tmp_dir("outdated");
+    let lib = build.join("lib/lean");
+    assert!(!outdated(&build), "nothing there");
+    std::fs::create_dir_all(lib.join("P/Q")).unwrap();
+    assert!(!outdated(&build), "no module");
+    let (raw, _) = make_module_pack("P.Q.M", 1, None, None);
+    let own = lib.join("P/Q/M.slean");
+    std::fs::write(&own, &raw).unwrap();
+    assert!(!outdated(&build));
+    std::fs::write(&own, as_another(&raw)).unwrap();
+    assert!(outdated(&build));
+    // (hidden, and the next one decides)
+    std::fs::write(lib.join("P/Q/L.slean"), b"").unwrap();
+    assert!(outdated(&build));
+    let (olean, trace) = (lib.join("P/Q/A.olean"), lib.join("P/Q/A.trace"));
+    std::fs::write(&olean, b"olean").unwrap();
+    assert!(!outdated(&build), "an .olean without a trace");
+    std::fs::write(&trace, "{\"depHash\": \"0\"}").unwrap();
+    assert!(!outdated(&build), "stock Lean's");
+    let ours = slean_base::made::trace_start();
+    std::fs::write(&trace, format!("{ours}\"depHash\": \"0\"}}")).unwrap();
+    assert!(!outdated(&build));
+    let another = ours.replace(&slean_base::made::hex(), "0");
+    std::fs::write(&trace, format!("{another}\"depHash\": \"0\"}}")).unwrap();
+    assert!(outdated(&build));
+    let installed = lib.join(PACK_FILE);
+    std::fs::write(&installed, &raw).unwrap();
+    assert!(!outdated(&build));
+    std::fs::write(&installed, as_another(&raw)).unwrap();
+    assert!(outdated(&build));
+    let _ = std::fs::remove_dir_all(&build);
 }
 
 /// spec 017 DEC-12: a build of stock Lake's that failed on a module a pack holds is told by the

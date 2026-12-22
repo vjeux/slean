@@ -646,9 +646,6 @@ fn run_here(snippet: Snippet) -> Result<(), String> {
         return Err("a worker checks one file".into());
     }
     slean_frontend::set_up();
-    // Native code of the packages, as the frontend loads it (spec 015 FR4).
-    crate::aot::load_from_env();
-    slean_olean_abi::externs::set_module_read_hook(crate::aot::note_import);
     // spec 017 FR48, spec 023 FR8: the files are elaborated as the command line elaborates a
     // module (`run_frontend`'s batch elaboration): a theorem's body is served from the proof-term
     // cache and stored there, and info trees no linter reads are dropped (a file's result is its
@@ -846,7 +843,7 @@ impl Work {
         let r = session
             .run(|| {
                 // (the batch elaboration's flags are the session's own: spec 017 FR48's hits
-                // and stores, spec 023 FR8's elided info trees, as in the worker's own)
+                // and stores, spec 023 FR8's dropped info trees, as in the worker's own)
                 let _batch = slean_lean::elab::info_tree::batch::enter_batch(false, true);
                 slean_lean::session::ElabSession::run(|| self.check(s))
             })

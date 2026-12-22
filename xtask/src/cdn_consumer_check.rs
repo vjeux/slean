@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const USAGE: &str =
-    "  cdn-consumer-check --lean 4.36.0 --lake BIN [--cdn URL] [--cache DIR] [--work DIR]
+    "  cdn-consumer-check --lean VERSION --lake BIN [--cdn URL] [--cache DIR] [--work DIR]
       spec 035 FR30: makes a fresh project requiring Mathlib at its tag v<lean> (its packages at
       the commits of Mathlib's own lake-manifest.json there, each fetched with `git fetch --depth
       1`, kept in DIR/packages for the next run), builds it with BIN (a slean toolchain's lake,
@@ -31,7 +31,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     args.check(&["lean", "lake", "cache", "work", "cdn"])?;
     let lean = args
         .value("lean")
-        .ok_or("cdn-consumer-check: --lean 4.36.0")?
+        .ok_or("cdn-consumer-check: --lean VERSION")?
         .to_string();
     let lake = PathBuf::from(
         args.value("lake")

@@ -30,7 +30,7 @@ fn make_pack(dotted: &str, tag: u8) -> Vec<u8> {
         .write_part(
             &Empty,
             Child::Obj(0),
-            "4.36.0",
+            slean_base::lean_release::VERSION,
             &githash,
             slean_olean::header::FLAG_GMP,
             2,

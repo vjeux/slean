@@ -8,10 +8,14 @@
 //! precompilation with clang, stock Lake's `.so` files and traces (the oracle's Lake parity, spec
 //! 040 FR50).
 
-use lean_obj::{Obj, Value as _};
+use crate::config::config_target::workspace_find_module_q;
+use lean_obj::{LArray, LString, Obj, Value as _};
+use lean_types::OptionApi as _;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::FilePathApi;
+use lean_types::lean::setup::{Import, ImportApi as _, ModuleHeaderApi as _};
 use slean_base::sync::{LazyLock, Mutex};
+use slean_lean::elab::parse_imports_fast::parse_imports_prime;
 use std::collections::{HashMap, HashSet};
 
 /// Whether `SLEAN_TUNE=precompile=clang` asks for Lake's precompilation with clang.
@@ -43,9 +47,10 @@ static IMPORTS: LazyLock<Mutex<HashMap<String, Vec<NativeImport>>>> =
 /// Whether the `LeanLib` `lib`, which Lake precompiles, runs natively: unless clang is asked
 /// ([`clang_wanted`]), its package declares no `extern_lib` (Lake links that native code into its
 /// shared libraries), neither it nor its package links native code (`moreLinkObjs`,
-/// `moreLinkLibs`, `moreLinkArgs`), and none of its modules has an extern symbol slean cannot call
-/// (perf-jit's detector, over the modules' sources and the IR of those built).
-pub fn native_lib(lib: &Obj) -> bool {
+/// `moreLinkLibs`, `moreLinkArgs`), and none of its modules, nor of those of the workspace `ws` that
+/// they import, has an extern symbol slean cannot call (perf-jit's detector, over the modules' sources and
+/// the IR of the library's own that are built).
+pub fn native_lib(lib: &Obj, ws: &Obj) -> bool {
     if clang_wanted() {
         return false;
     }
@@ -56,7 +61,7 @@ pub fn native_lib(lib: &Obj) -> bool {
     if let Some(&v) = NATIVE.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
         return v;
     }
-    let v = pure_lean(lib);
+    let v = pure_lean(lib, ws);
     NATIVE
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -64,7 +69,7 @@ pub fn native_lib(lib: &Obj) -> bool {
     v
 }
 
-fn pure_lean(lib: &Obj) -> bool {
+fn pure_lean(lib: &Obj, ws: &Obj) -> bool {
     let pkg = crate::config::lean_lib::lib_package(lib);
     if !crate::config::config_target::extern_libs(pkg).is_empty()
         || crate::config::lean_lib::links_native_code(lib)
@@ -74,20 +79,43 @@ fn pure_lean(lib: &Obj) -> bool {
     let Ok(mods) = crate::config::module::lean_lib_get_module_array(lib.clone()) else {
         return false;
     };
-    let path = |f: lean_types::init::system::file_path::FilePath| {
-        std::path::PathBuf::from(f.to_string().as_str())
-    };
-    let sources: Vec<_> = (mods.iter())
-        .map(|m| path(crate::config::module::lean_file(m.clone())))
-        .collect();
     let modules: Vec<_> = mods.iter().map(native_import).collect();
-    let externs = slean_ir::custom_externs_in_sources(&sources)
-        .and_then(|mut e| {
-            e.extend(slean_ir::custom_externs(&modules)?);
-            Ok(e)
-        })
-        .unwrap_or_else(|e| vec![e]);
-    externs.is_empty()
+    slean_ir::custom_externs(&modules).is_ok_and(|e| e.is_empty()) && !needs_c(&mods, ws)
+}
+
+/// Whether the source of one of `mods`, or of a module of the workspace `ws` that they import, directly or
+/// not, has an extern slean cannot call. Lake links the libraries of all of them into a precompiled one,
+/// whether they are precompiled themselves or not, but never those of a package unpacked from a
+/// downloaded archive (spec 031 FR18).
+fn needs_c(mods: &LArray<Obj>, ws: &Obj) -> bool {
+    let mut seen = HashSet::new();
+    let mut work: Vec<Obj> = mods.iter().cloned().collect();
+    while let Some(m) = work.pop() {
+        let file = crate::config::module::lean_file(m).to_string().clone();
+        if !seen.insert(file.as_str().to_string()) {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(file.as_str()) else {
+            return true;
+        };
+        if !slean_ir::custom_externs_in_source(&text).is_empty() {
+            return true;
+        }
+        // (one whose header does not parse is not built)
+        let Ok(header) = parse_imports_prime(LString::new(&text), file) else {
+            continue;
+        };
+        let found = |i: &Import| {
+            let m = workspace_find_module_q(i.module().clone(), ws)
+                .get()
+                .cloned()?;
+            let archived =
+                crate::build::package::from_archive(&crate::config::module::module_pkg(&m));
+            (!archived).then_some(m)
+        };
+        work.extend(header.imports().iter().filter_map(found));
+    }
+    false
 }
 
 /// Notes that the import library at `path` is never built or loaded: its library runs natively.
@@ -127,13 +155,14 @@ pub fn set_native_imports(setup_file: &str, modules: Vec<NativeImport>) {
     }
 }
 
-/// What is wrong with the externs of the modules that [`checked_native_imports`] looked at.
+/// What is wrong with the externs and exports of the modules that [`checked_native_imports`] looked at.
 static MISDECLARED: LazyLock<Mutex<HashMap<NativeImport, Vec<String>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// The modules [`set_native_imports`] recorded for the module whose setup file is `setup_file`, all of
 /// them built now, as its `lean` is told them (their keys). spec 003 FR26: an error where one has an
-/// extern that the C compiler refuses, in stock Lean: it then has no library for that `lean` to load.
+/// extern, or exports a definition, that the C compiler refuses, in stock Lean: it then has no library for
+/// that `lean` to load.
 pub fn checked_native_imports(setup_file: &str) -> Result<Vec<String>, String> {
     let checked = || MISDECLARED.lock().unwrap_or_else(|e| e.into_inner());
     let mut names = Vec::new();
@@ -142,7 +171,7 @@ pub fn checked_native_imports(setup_file: &str) -> Result<Vec<String>, String> {
         let wrong = match known {
             Some(wrong) => wrong,
             None => {
-                let wrong = slean_ir::misdeclared_externs(&import.0, &import.1)?;
+                let wrong = slean_ir::misdeclared(&import.0, &import.1)?;
                 checked().insert(import.clone(), wrong.clone());
                 wrong
             }
@@ -171,12 +200,13 @@ pub fn native_imports(setup_file: &str) -> Vec<NativeImport> {
 /// left one per module run: bench-1.6.0's precompile-tactics, Dec 18, 12 modules importing one
 /// precompiled library).
 pub fn write_native_imports(names: &[String]) -> std::io::Result<std::path::PathBuf> {
-    use std::hash::{Hash, Hasher};
     let text: String = names.iter().map(|n| format!("{n}\n")).collect();
-    // `DefaultHasher::new` hashes with fixed keys: the same name in every process.
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    text.hash(&mut h);
-    let file = std::env::temp_dir().join(format!("slean-native-imports-{:016x}", h.finish()));
+    // (a list's own: a module's imports, and so what a list says, are for a package to choose)
+    let name = format!(
+        "slean-native-imports-{}",
+        blake3::hash(text.as_bytes()).to_hex()
+    );
+    let file = std::env::temp_dir().join(name);
     if std::fs::read_to_string(&file).is_ok_and(|t| t == text) {
         return Ok(file);
     }

@@ -55,6 +55,11 @@ pub struct PackageResult {
 /// (FR17).
 pub const RSS_OUTLIER: f64 = 1.25;
 
+/// How many times stock Lean's time a module, or a package, may take, and the seconds from which that counts
+/// (FR104).
+const TIMES: f64 = 2.0;
+const TIMES_FROM: f64 = 2.0;
+
 /// The run of `runs` that counts for timing (FR6, spec 004 FR38–FR39): the fastest without
 /// major faults, else the fastest.
 pub fn best(runs: &[SideRun]) -> Option<&SideRun> {
@@ -76,6 +81,34 @@ impl PackageResult {
             Some((_, rest)) => format!("{} ({})", self.name, rest.replace("--", "/")),
             None => self.name.clone(),
         }
+    }
+
+    /// spec 040 FR104: what slean takes more than twice stock Lean's time for, each side's best round, and
+    /// two seconds at least: the package, and each target both built. The worst first.
+    pub fn too_slow(&self) -> Vec<String> {
+        let least = |runs: &[SideRun], of: &str| {
+            let took = runs.iter().filter_map(|r| r.seconds.get(of).copied());
+            took.min_by(f64::total_cmp)
+        };
+        let whole = |runs: &[SideRun]| best(runs).map(|r| r.usage.wall_s);
+        let targets: std::collections::BTreeSet<&String> =
+            self.slean.iter().flat_map(|r| r.seconds.keys()).collect();
+        let both = |what: String, r: Option<f64>, s: Option<f64>| Some((what, r?, s?));
+        let package = both(
+            "the package".into(),
+            whole(&self.reference),
+            whole(&self.slean),
+        );
+        let mut slow: Vec<_> = targets
+            .into_iter()
+            .filter_map(|t| both(t.clone(), least(&self.reference, t), least(&self.slean, t)))
+            .chain(package)
+            .filter(|(_, r, s)| *s >= TIMES_FROM && *s > TIMES * r)
+            .collect();
+        slow.sort_by(|a, b| (b.2 / b.1).total_cmp(&(a.2 / a.1)));
+        slow.into_iter()
+            .map(|(what, r, s)| format!("{what}: {} against stock Lean's {}", secs(s), secs(r)))
+            .collect()
     }
 
     /// The reference's best wall time over slean's (above 1: slean is faster), only for a
@@ -364,6 +397,13 @@ impl Report {
                 probe(edit_of),
             ));
         }
+        let slow = self.packages.iter().map(|p| (p.label(), p.too_slow()));
+        for (label, slow) in slow.filter(|(_, slow)| !slow.is_empty()) {
+            s.push_str(&format!(
+                "\nMore than twice stock Lean's time (spec 040 FR104) in {label}: {}\n",
+                slow.join("; ")
+            ));
+        }
         s.push_str("\nVerdicts: ");
         s.push_str(
             &counts
@@ -605,6 +645,7 @@ mod tests {
                 pss_anon_kb: None,
             },
             log: NormalizedLog::default(),
+            seconds: Default::default(),
             outputs: Default::default(),
             packs: None,
             noop: None,
@@ -615,6 +656,36 @@ mod tests {
             stderr: "e".into(),
             started_unix: 0,
         }
+    }
+
+    /// spec 040 FR104: a target, or the package, that takes more than twice stock Lean's time and two
+    /// seconds at least is named, each side's best round against the other's.
+    #[test]
+    fn what_takes_twice_as_long_is_named() {
+        let took = |wall: f64, of: &[(&str, f64)]| {
+            let mut r = run(wall, 0);
+            r.seconds = of.iter().map(|(n, s)| (n.to_string(), *s)).collect();
+            r
+        };
+        let stock = [
+            took(9.0, &[("A", 1.0), ("B", 0.5), ("C", 3.0), ("D", 1.2)]),
+            took(8.0, &[("A", 2.0), ("B", 0.5), ("C", 3.0)]),
+        ];
+        let slean = [
+            took(20.0, &[("A", 9.0), ("B", 1.9), ("C", 6.0), ("Mine", 99.0)]),
+            took(17.0, &[("A", 2.5), ("B", 1.9), ("C", 6.5), ("D", 3.6)]),
+        ];
+        let mut p: PackageResult = serde_json::from_value(serde_json::json!({
+            "name": "a/b", "rev": "0", "verdict": "lean-match",
+        }))
+        .unwrap();
+        (p.reference, p.slean) = (stock.to_vec(), slean.to_vec());
+        let want = [
+            "D: 3.6s against stock Lean's 1.2s",
+            "A: 2.5s against stock Lean's 1.0s",
+            "the package: 17.0s against stock Lean's 8.0s",
+        ];
+        assert_eq!(p.too_slow(), want);
     }
 
     /// spec 040 FR69: the fastest run without major faults counts, and a speedup is reported only
@@ -984,6 +1055,7 @@ mod noop_tests {
             exit: Exit::Code(0),
             usage: usage(10.0),
             log: NormalizedLog::default(),
+            seconds: Default::default(),
             outputs: Default::default(),
             packs: None,
             noop: noop.map(|w| NoopRun {

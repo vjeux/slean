@@ -3,6 +3,7 @@
 //! `Dynlib.load`) or a module initializer registered, for the facts kept about modules found
 //! without one (slean-lean's `run_init_attr_for_mod`).
 
+use crate::sync::{Once, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 static GENERATION: AtomicU64 = AtomicU64::new(0);
@@ -20,16 +21,33 @@ pub fn note_initializers_changed() {
 
 static FOREIGN: AtomicBool = AtomicBool::new(false);
 
-/// spec 043 FR20: a library with code that no one here compiled for this process is loaded, or about to
-/// be (a plugin, `Dynlib.load`, `precompileModules`, a package's ahead-of-time library). It may call C
-/// functions of its own, and it reads objects' fields without telling (slean-ir's `field_reads`).
-pub fn note_foreign_code() {
-    FOREIGN.store(true, Ordering::Release);
+/// What the process does before any such code runs.
+static BEFORE_FOREIGN: OnceLock<fn()> = OnceLock::new();
+
+/// spec 017 FR59: has `f` run before native code runs that reads objects' fields without telling (once per
+/// process, and before any is noted).
+pub fn before_foreign_code(f: fn()) {
+    let _ = BEFORE_FOREIGN.set(f);
 }
 
-/// Whether such a library was loaded in this process.
+/// spec 043 FR20: native code that reads objects' fields without telling (slean-ir's `field_reads`) and may
+/// call C functions of its own is part of this process, or about to be: a library's that no one here
+/// compiled for it (a plugin, `Dynlib.load`, `precompileModules`), or the program's own that slean's
+/// `libleanshared` is linked into.
+pub fn note_foreign_code() {
+    static ONCE: Once = Once::new();
+    FOREIGN.store(true, Ordering::SeqCst);
+    // (a second library waits for it too)
+    ONCE.call_once(|| {
+        if let Some(f) = BEFORE_FOREIGN.get() {
+            f();
+        }
+    });
+}
+
+/// Whether there is such code in this process.
 pub fn foreign_code() -> bool {
-    FOREIGN.load(Ordering::Acquire)
+    FOREIGN.load(Ordering::SeqCst)
 }
 
 /// Keys known to hold while a generation stays the same (spec 044 FR18: the modules found

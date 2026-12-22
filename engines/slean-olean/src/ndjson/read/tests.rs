@@ -184,6 +184,63 @@ fn names_and_levels_across_chunks_do_not_matter() {
     }
 }
 
+/// spec 014 FR13: chunks that define no expression (theorems whose proof was written before) and
+/// lines longer than a chunk (a name of 2 MiB) come between the others, and the read ends, with
+/// every declaration and expression, on any number of threads, again and again: a chunk with nothing
+/// to build once took the place of the next one's, and the read never ended (gruszka-verify on the RH
+/// export, Dec 15).
+#[test]
+fn chunks_without_expressions_and_long_lines_are_read() {
+    const ROUNDS: u64 = 3;
+    const THEOREMS: u64 = 20_000;
+    const EXPRS: u64 = 40_000;
+    let mut text = String::from(META);
+    text.push_str("{\"in\":1,\"str\":{\"pre\":0,\"str\":\"T\"}}\n{\"ie\":0,\"sort\":0}\n");
+    text.push_str("{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":0}}\n");
+    let (mut name, mut ie) = (1u64, 1u64);
+    let theorem = |name: u64, value: u64| {
+        format!(
+            "{{\"thm\":{{\"all\":[{name}],\"levelParams\":[],\"name\":{name},\"type\":0,\"value\":{value}}}}}\n"
+        )
+    };
+    for r in 0..ROUNDS {
+        for i in 0..THEOREMS {
+            name += 1;
+            let long = if i == 7 {
+                "n".repeat(2 << 20)
+            } else {
+                String::new()
+            };
+            text.push_str(&format!(
+                "{{\"in\":{name},\"str\":{{\"pre\":0,\"str\":\"t{long}_{r}_{i}\"}}}}\n"
+            ));
+            text.push_str(&theorem(name, ie - 1));
+        }
+        for _ in 0..EXPRS {
+            text.push_str(&format!(
+                "{{\"app\":{{\"arg\":0,\"fn\":{}}},\"ie\":{ie}}}\n",
+                ie - 1
+            ));
+            ie += 1;
+        }
+    }
+    let (size, src) = (text.len() as u64, SliceSource(text.as_bytes()));
+    assert!(chunking(size, 8).0 == 1 << 20 && THEOREMS * 100 > 1 << 20);
+    for threads in [1, 3, 8, 8, 8, 8] {
+        let e = read_fast(&src, size, threads, ReadOptions::default()).expect("the fast path");
+        assert_eq!(
+            e.decls.len() as u64,
+            1 + ROUNDS * THEOREMS,
+            "{threads} threads"
+        );
+        assert_eq!(u64::from(e.store.expr_capacity()), ie, "{threads} threads");
+        let Some(ExportDecl::Constant(last)) = e.decls.last() else {
+            panic!("a theorem");
+        };
+        assert_eq!(last.value().map(|v| u64::from(v.0)), Some(ie - 1 - EXPRS));
+    }
+}
+
 /// spec 014 FR5: the names the parsers intern themselves (while the thread interning records
 /// in file order is behind) are the names that thread would intern: the same expressions and
 /// declaration names at any thread count and either split of the work; and a name defined
@@ -1226,38 +1283,6 @@ fn a_level_list_naming_no_level_after_its_prefix_is_refused() {
         .err()
         .expect("a level list naming no level is refused");
     assert!(err.msg.contains("undefined level"), "{}", err.msg);
-}
-
-/// spec 014 FR57: the reader finds whether every declaration's terms name only constants declared
-/// before them (`Export::names_only_earlier`), a literal naming its type: `Nat` declared before a
-/// literal a later declaration's type holds is earlier; a declaration before `Nat` whose type
-/// holds a literal, or a constant named and never declared, is not.
-#[test]
-fn the_reader_finds_whether_terms_name_only_earlier_constants() {
-    let names = r#"{"in":1,"str":{"pre":0,"str":"Nat"}}
-{"in":2,"str":{"pre":0,"str":"a"}}
-{"in":3,"str":{"pre":0,"str":"b"}}
-{"ie":0,"sort":0}
-"#;
-    let nat = "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":0}}\n";
-    // `b : 5`, its type a literal (only the names matter here, not types).
-    let lit = "{\"natVal\":\"5\",\"ie\":1}\n";
-    let b = "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":3,\"type\":1}}\n";
-    // `a : b` names `b`, declared after it.
-    let names_b = "{\"const\":{\"name\":3,\"us\":[]},\"ie\":2}\n";
-    let a = "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":2,\"type\":2}}\n";
-    for (text, earlier) in [
-        (format!("{names}{nat}{lit}{b}"), true),
-        (format!("{names}{lit}{b}{nat}"), false),
-        (format!("{names}{nat}{lit}{b}{names_b}{a}"), true),
-        (format!("{names}{nat}{lit}{names_b}{a}{b}"), false),
-        (format!("{names}{nat}{names_b}"), false),
-    ] {
-        for threads in [1, 3] {
-            let e = read_bytes(format!("{META}{text}").as_bytes(), threads).expect("read");
-            assert_eq!(e.names_only_earlier, earlier, "{text}");
-        }
-    }
 }
 
 /// spec 014 FR82: a line of as many bytes as its strings' places have no number is an error, and one

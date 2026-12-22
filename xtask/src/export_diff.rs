@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 pub const USAGE: &str = "  export-diff [--slean <leanexport>] [--reference <leanexport>] [--case 'ARGS…']... [--mathlib] [--out DIR]
       spec 014 FR11: runs slean's leanexport (default target/slean-toolchain/bin/leanexport) and
-      the reference's (default elan's v4.36.0) on each case and compares their outputs byte for
+      the reference's (default stock Lean's) on each case and compares their outputs byte for
       byte (stdout, the export, and stderr, its panics), with each side's wall time and peak
       memory. A case is leanexport's arguments (`--case '--export-mdata Init'`); without --case,
       the default cases: Init, Std and Lean, each flag, chosen constants, missing constants with
@@ -149,13 +149,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         .value("slean")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target/slean-toolchain/bin/leanexport"));
-    let reference = args
-        .value("reference")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(std::env::var("HOME").unwrap_or_default())
-                .join(".elan/toolchains/leanprover--lean4---v4.35.0/bin/leanexport")
-        });
+    let reference = match args.value("reference") {
+        Some(program) => PathBuf::from(program),
+        None => crate::util::lean_sysroot()?.join("bin/leanexport"),
+    };
     let out = args.value("out").map(PathBuf::from).unwrap_or_else(|| {
         std::env::temp_dir().join(format!("slean-export-diff-{}", std::process::id()))
     });

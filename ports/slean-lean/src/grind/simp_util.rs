@@ -545,12 +545,13 @@ pub fn get_simprocs(
 ) -> Res<lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>> {
     type Procs = lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>;
     type Seval = lean_types::lean::meta::tactic::simp::types::Simprocs;
-    thread_local! {
+    use slean_base::session_cache::Fresh as _;
+    slean_base::session_cache! {
         static LAST: std::cell::RefCell<Option<(Seval, Procs)>> =
             const { std::cell::RefCell::new(None) };
     }
     let seval = crate::simp::simproc::exports::get_seval_simprocs(m.inner_mut())?;
-    let hit = LAST.with(|c| {
+    let hit = LAST.with_fresh(|c| {
         c.borrow().as_ref().and_then(|(k, v)| {
             (lean_obj::Value::as_obj(k).addr() == lean_obj::Value::as_obj(&seval).addr())
                 .then(|| v.clone())
@@ -560,7 +561,7 @@ pub fn get_simprocs(
         return Ok(v);
     }
     let v = build_simprocs(m, seval.clone())?;
-    LAST.with(|c| *c.borrow_mut() = Some((seval, v.clone())));
+    LAST.with_fresh(|c| *c.borrow_mut() = Some((seval, v.clone())));
     Ok(v)
 }
 

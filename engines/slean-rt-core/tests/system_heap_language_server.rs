@@ -1,4 +1,4 @@
-//! spec 042 FR8: the language server's session server maps each block of 256 KiB or more apart.
+//! spec 042 FR8: the language server's file workers map each block of 256 KiB or more apart.
 //! Its own process: `mallopt` sets process-wide state. The test binary's Rust allocator is glibc's
 //! `malloc`, so its buffers show where glibc puts large blocks.
 #![cfg(all(target_os = "linux", target_env = "gnu"))]
@@ -9,11 +9,11 @@ fn mmapped() -> usize {
     heap_stats().malloc.expect("glibc's mallinfo2").mmapped
 }
 
-/// spec 042 FR8: with the language server's session server's threshold, a 512 KiB block is mapped
+/// spec 042 FR8: with the language server's file workers' threshold, a 512 KiB block is mapped
 /// on its own and unmapped when it is freed, so that what a version's elaboration freed goes back
 /// to the system; a 64 KiB block still comes from an arena (positive control).
 #[test]
-fn blocks_of_256_kib_are_mapped_apart_in_the_language_servers_session_server() {
+fn blocks_of_256_kib_are_mapped_apart_in_the_language_servers_workers() {
     for k in [
         "GLIBC_TUNABLES",
         "MALLOC_MMAP_THRESHOLD_",

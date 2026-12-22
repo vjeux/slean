@@ -925,7 +925,7 @@ mod tests {
             version: 2,
             flags: 0,
             base_addr: 0x1000_0000,
-            lean_version: "4.36.0".into(),
+            lean_version: slean_base::lean_release::VERSION.into(),
             githash: String::new(),
             is_module: false,
             imports: none,

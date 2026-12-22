@@ -115,7 +115,7 @@ impl Corpus for Mathlib {
     }
 
     fn description(&self) -> &'static str {
-        "Mathlib v4.36.0 from its cache: the whole export (kernel) and its declarations (decls)"
+        "Mathlib from its cache: the whole export (kernel) and its declarations (decls)"
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {

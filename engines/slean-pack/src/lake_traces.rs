@@ -236,6 +236,7 @@ fn slot(f: &mut std::fs::File, kind: SectionKind) -> Option<Slot> {
     f.read_exact(&mut head).ok()?;
     if head[..8] != PACK_MAGIC
         || u32_at(&head, 8) != REVISION
+        || !crate::raw::is_ours(&head)
         || head[13] != Codec::Raw as u8
         || u32_at(&head, 80) != 0
     {
@@ -599,7 +600,7 @@ fn holder(path: &Path) -> Option<(Holder, String)> {
         match h {
             Holder::Own(own) => match own_files(&own) {
                 Own::Pack(own) => return records_of(&own, false).map(|_| (Holder::Own(own), rel)),
-                Own::Apart => return None,
+                Own::Apart | Own::Other(_) => return None,
                 Own::Unsaid => {}
             },
             Holder::Package(pack) => {
@@ -624,6 +625,16 @@ fn own_files(own: &Path) -> Own {
         packs.own.insert(own.to_path_buf(), says.clone());
         says
     })
+}
+
+/// spec 017 FR73: whether the module of the record at `path` is its own `.slean`, which a slean with another
+/// number made: to Lake, a module without outputs.
+pub fn another_s(path: &Path) -> bool {
+    let own = split(path).and_then(|(build, _, rel)| {
+        let module = module_of(&rel)?;
+        Some(build.join("lib/lean").join(format!("{module}.slean")))
+    });
+    own.is_some_and(|own| matches!(own_files(&own), Own::Other(_)))
 }
 
 /// The cell of a pack's records, read on first use (once for the links of one file when
@@ -705,14 +716,14 @@ pub fn get(path: &Path) -> Option<Record> {
 }
 
 /// [`get`] as the packs are now. This process knows what it read or wrote, which is all of it in
-/// Lake; a `lean` that outlives a build (a session server) asks here.
+/// Lake; a process that outlives a build (a REPL, a file's worker) asks here.
 pub fn get_now(path: &Path) -> Option<Record> {
     let (build, pkg, rel) = split(path)?;
     for h in packs_of(&build, &pkg, module_of(&rel)?) {
         match h {
             Holder::Own(own) => match crate::held::own_of(&own.with_extension("olean")) {
                 Own::Pack(own) => return read_pack(&own)?.remove(&rel),
-                Own::Apart => return None,
+                Own::Apart | Own::Other(_) => return None,
                 Own::Unsaid => {}
             },
             Holder::Package(pack) => {

@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 pub const USAGE: &str =
     "  oracle <corpus> [--mode M] [--filter S] [--slean BIN] [--reference-only] [...]
-      Run the reference Lean v4.36.0 and slean on a corpus and compare kernel verdicts,
+      Run stock Lean and slean on a corpus and compare kernel verdicts,
       messages and per-declaration exports. `cargo xtask oracle list` lists the corpora;
       `cargo xtask oracle --help` lists the options.
 ";
@@ -20,15 +20,17 @@ pub const USAGE: &str =
 #[derive(Parser)]
 #[command(
     name = "cargo xtask oracle",
-    about = "Run the reference Lean (v4.36.0) and slean on a corpus and compare them"
+    about = "Run stock Lean and slean on a corpus and compare them"
 )]
 struct OracleArgs {
     /// The corpus (`list` prints them); or `diff <a.ndjson> <b.ndjson>` to compare two exports
     /// declaration by declaration; or `diff-builds <project> <build-a> <build-b>` to compare two
     /// build directories of a Lake project (files, and the declarations of differing .oleans); or
-    /// `library` to compare the core library of a slean toolchain with stock Lean's.
+    /// `library` to compare the core library of a slean toolchain with stock Lean's; or `calls
+    /// [<module>,…]` to call the core library's functions (those of `Init` and `Std`, or below the
+    /// modules) on edge values, on both sides.
     corpus: String,
-    /// The files of `diff` and `diff-builds`.
+    /// The files of `diff` and `diff-builds`, the modules of `calls`.
     files: Vec<PathBuf>,
     /// Only these modes: kernel, elab, decls, oleans (all by default).
     #[arg(long)]
@@ -109,13 +111,12 @@ struct OracleArgs {
     #[arg(long)]
     variant: Vec<String>,
     /// The baseline's environment for `--variant` (`KEY=VALUE`, repeatable; default: none),
-    /// e.g. `--variant-base SLEAN_JIT=0 --variant SLEAN_AOT=1`.
+    /// e.g. `--variant-base SLEAN_JIT=0 --variant SLEAN_TUNE=jit-threshold=1`.
     #[arg(long)]
     variant_base: Vec<String>,
-    /// A log the variant writes, by its `SLEAN_LOG` area (e.g. `jit`, `aot`; spec 007 FR4): the
-    /// variant run gets `SLEAN_LOG=<area>=<a fresh file>`, and the run fails when the variant
-    /// logged no success (`… functions)` for the JIT, `slean: loaded …` for AOT
-    /// libraries), so a variant that silently did nothing cannot pass.
+    /// A log the variant writes, by its `SLEAN_LOG` area (e.g. `jit`; spec 007 FR4): the variant run
+    /// gets `SLEAN_LOG=<area>=<a fresh file>`, and the run fails when the variant logged no success
+    /// (`… functions)` for the JIT), so a variant that silently did nothing cannot pass.
     #[arg(long)]
     variant_log: Option<String>,
     /// Only run the reference (and check it against the corpus's own expectations).
@@ -153,12 +154,13 @@ struct OracleArgs {
     /// fail if there are any.
     #[arg(long)]
     baseline: Option<PathBuf>,
-    /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz` and `elab-fuzz` (default deterministic seed; printed on failure);
-    /// `kernel-fuzz`: the first case (default: 1).
+    /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz`, `elab-fuzz` and `calls` (default deterministic seed; printed on
+    /// failure); `kernel-fuzz` and `export-fuzz`: the first case (default: 1).
     #[arg(long)]
     seed: Option<u64>,
-    /// Number of random programs to generate for `ir-fuzz` (default: 20), or of cases of each family for
-    /// `kernel-fuzz` (default: 1000).
+    /// Number of random programs to generate for `ir-fuzz` (default: 20), of cases of each family for
+    /// `kernel-fuzz` (default: 1000), of `export-fuzz` (default: 300), or of calls a function gets from `calls` for
+    /// each type (default: 60).
     #[arg(long)]
     cases: Option<usize>,
     /// `ir-fuzz`: every program of this family (its number, from 0), not of each by turns.
@@ -202,6 +204,10 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
         "slean's own core library against stock Lean's: every constant's name, statement and definition",
     ),
     (
+        "calls",
+        "The core library's functions called on edge values: every answer must be stock Lean's",
+    ),
+    (
         "soundness-corpus",
         "Permanent adversarial soundness corpus (.lean + .ndjson + stock leanchecker)",
     ),
@@ -220,6 +226,10 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
     (
         "kernel-fuzz",
         "Random declarations and questions for the kernel, against stock Lean's (spec 040 FR100)",
+    ),
+    (
+        "export-fuzz",
+        "Random exports, broken and right, checked on 1 to 64 threads, against stock Lean's (spec 040 FR103)",
     ),
 ];
 
@@ -393,6 +403,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             a.cases,
         );
     }
+    if a.corpus == "export-fuzz" {
+        return crate::export_fuzz::run(
+            a.slean.as_deref(),
+            a.reference.as_deref(),
+            a.allow_other_reference,
+            a.jobs,
+            a.seed,
+            a.cases,
+        );
+    }
     if a.corpus == "ir-fuzz" {
         return crate::ir_fuzz::run_ir_fuzz(
             a.slean.as_deref(),
@@ -420,7 +440,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Err("the exports differ".into())
         };
     }
-    if !a.files.is_empty() && a.corpus != "diff-builds" {
+    if !a.files.is_empty() && a.corpus != "diff-builds" && a.corpus != "calls" {
         return Err(format!("unexpected arguments: {:?}", a.files));
     }
     let work = work_dir(a.work_dir.clone());
@@ -448,6 +468,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         a.allow_other_reference,
         &work.join("logs"),
     )?;
+    let env = a
+        .slean_env
+        .iter()
+        .map(|kv| {
+            kv.split_once('=')
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .ok_or_else(|| format!("--slean-env {kv:?}: expected KEY=VALUE"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     // spec 040 FR97.
     if a.corpus == "library" {
         let bin = match &a.slean {
@@ -461,10 +490,43 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         crate::library_src::built_by_its_lean(
             toolchain.ok_or_else(|| format!("{}: no toolchain's `bin/lean`", bin.display()))?,
         )?;
-        let slean = Slean::new(&bin)?;
+        let slean = Slean::with_env(&bin, env)?;
         println!(
             "{}",
             slean_oracle::library::check(&reference, &slean, &work, a.rerun)?
+        );
+        return Ok(());
+    }
+    // spec 040 FR103.
+    if a.corpus == "calls" {
+        let bin = match &a.slean {
+            Some(p) => {
+                check_slean_toolchain(p)?;
+                p.clone()
+            }
+            None => build_slean(&[])?,
+        };
+        let opts = slean_oracle::calls::Options {
+            modules: match a.files.first() {
+                Some(m) => m.display().to_string(),
+                None => "Init,Std".into(),
+            },
+            filter: a.filter.first().cloned().unwrap_or_default(),
+            types: vec!["Nat".into(), "String".into()],
+            calls: a.cases.unwrap_or(60),
+            seed: a.seed.unwrap_or(0),
+            // (a process takes up to 2 GB)
+            jobs: (a.jobs).unwrap_or_else(|| slean_oracle::machine::cpus().min(100)),
+            rerun: a.rerun,
+            whole: a.filter.is_empty()
+                && a.cases.is_none()
+                && a.seed.is_none()
+                && a.slean_env.is_empty(),
+        };
+        let slean = Slean::with_env(&bin, env)?;
+        println!(
+            "{}",
+            slean_oracle::calls::check(&reference, &slean, &work, &opts)?
         );
         return Ok(());
     }
@@ -534,15 +596,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             None => build_slean(&[])?,
         })
     };
-    let env = a
-        .slean_env
-        .iter()
-        .map(|kv| {
-            kv.split_once('=')
-                .map(|(k, v)| (k.to_string(), v.to_string()))
-                .ok_or_else(|| format!("--slean-env {kv:?}: expected KEY=VALUE"))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
     let jobs = a.jobs.unwrap_or_else(|| {
         let n = std::thread::available_parallelism()
             .map(|n| n.get())
@@ -875,10 +928,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             (v, _) => v,
         };
-        // spec 004 FR2: the whole lean-tests gate also runs the differential selftests (core,
-        // abi, tactic, elab-decl: Rust twins against the compiled originals) with the gated
-        // toolchain (the coordinator, Dec 12: the JIT default broke five core-selftest container
-        // tests and no gate ran them).
+        // spec 004 FR2: the whole lean-tests gate also runs the selftests (`core_selftest`) with the
+        // gated toolchain (the coordinator, Dec 12: no gate ran them, and the JIT broke five).
         let verdict = match (verdict, &bin) {
             (Ok(()), Some(b)) if corpus.name().starts_with("lean-tests") && core => {
                 let t = std::time::Instant::now();
@@ -973,7 +1024,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if let Some((v, path)) = &log {
             let text = std::fs::read_to_string(path).unwrap_or_default();
             let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
-            let ok = |l: &str| l.ends_with("functions)") || l.starts_with("slean: loaded");
+            let ok = |l: &str| l.ends_with("functions)");
             let good = lines.iter().filter(|l| ok(l)).count();
             let other: Vec<&&str> = lines.iter().filter(|l| !ok(l)).collect();
             println!(

@@ -376,8 +376,8 @@ pub fn lean_system_platform_emscripten(_unit: Owned) -> bool {
     false
 }
 
-/// The commit of Lean v4.35.0.
-pub const LEAN_GITHASH: &str = "eb6cafb7290e8bd5f2937522d8d804f58f02bafc";
+/// The commit of Lean v4.36.0.
+pub use slean_base::lean_release::GITHASH as LEAN_GITHASH;
 
 #[abi(frame)]
 pub fn lean_get_githash(_unit: Owned) -> Owned {
@@ -424,7 +424,48 @@ pub fn lean_internal_set_max_heartbeat(max: usize) {
 pub fn lean_internal_set_max_memory(max: usize) {
     crate::observe::outside();
     MAX_MEMORY.store(max, Ordering::Relaxed);
+    if max != 0 {
+        slean_base::mem::set_interpreter_check(check_interpreter_memory);
+    }
 }
+
+/// `check_memory("interpreter")` (`src/runtime/memory.cpp` of Lean v4.36.0): past the limit it throws
+/// `memory_exception`, which nothing catches there: the release's libc++ reports it and aborts
+/// (`SIGABRT`).
+fn check_interpreter_memory() {
+    if check_memory(1) {
+        crate::object::raw_stderr(
+            b"libc++abi: terminating due to uncaught exception of type lean::memory_exception: excessive memory consumption detected at 'interpreter' (potential solution: increase memory consumption threshold)\n",
+        );
+        slean_base::panic::abort()
+    }
+}
+
+/// The most bytes the process may hold (`lean -M`, `max_memory`), if there is a limit.
+pub fn memory_limit() -> Option<u64> {
+    Some(MAX_MEMORY.load(Ordering::Relaxed) as u64).filter(|&max| max != 0)
+}
+
+/// `calls` calls of `check_memory` (`src/runtime/memory.cpp` of Lean v4.36.0) on this thread, every
+/// 200th of which asks: whether it found the process holding at least the memory it may. The peak
+/// resident set is asked first, which is read faster than the current one; a size that cannot be read
+/// is none past the limit, as in Lean's.
+pub fn check_memory(calls: u32) -> bool {
+    thread_local! {
+        static CALLS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    }
+    let Some(max) = memory_limit() else {
+        return false;
+    };
+    let made = CALLS.get().saturating_add(calls);
+    CALLS.set(if made < 200 { made } else { 0 });
+    // `ru_maxrss` is in bytes on macOS, in KiB elsewhere.
+    let unit = if cfg!(target_os = "macos") { 1 } else { 1024 };
+    made >= 200
+        && crate::uv::sys::getrusage().is_ok_and(|u| u[2] * unit >= max)
+        && slean_base::mem::resident().is_some_and(|r| r >= max)
+}
+
 #[abi(frame)]
 pub fn lean_internal_get_hardware_concurrency(_unit: Owned) -> u32 {
     slean_base::concurrency::processors() as u32

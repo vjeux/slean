@@ -1273,7 +1273,7 @@ fn place(path: &std::path::Path) -> Option<(std::path::PathBuf, Option<String>)>
     // (Not observed: Lake's own look at the module's files is.)
     match crate::held::own_of(&path.with_extension("olean")) {
         Own::Pack(own) => return Some((own, None)),
-        Own::Apart => return None,
+        Own::Apart | Own::Other(_) => return None,
         Own::Unsaid => {}
     }
     if let Some((core, key)) = core_place(path) {

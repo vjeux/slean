@@ -2,6 +2,10 @@
 # `Std.Http.Status.reasonPhrase._closed_4`, the string "OK" of the constant's code. `Takes`, `TakesPublic`
 # and one check declare all of its strings. A check with a theorem `wrong` asks `native_decide` for what
 # the library's function would answer if it ran them; one with `right`, for what it does answer.
+#
+# `soundness-corpus` leaves the package out, and says so, for a toolchain whose library was built from source
+# (`xtask slean --library-from-source`): slean finds those helpers in the core pack, and such a toolchain has a
+# pack for each module instead. What a release or `xtask slean` makes has a core pack.
 name = "library_helpers"
 defaultTargets = ["Takes", "Exports", "says"]
 

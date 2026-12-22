@@ -1,0 +1,127 @@
+//! spec 017 FR73: the number of what this slean writes. A repair that makes what was written before wrong
+//! changes it, by a line in `rebuilds.txt`. A pack holds the number of the slean that made it, and so does
+//! Lake's trace of a module kept as `.olean` files; the caches of what was derived from modules are keyed by
+//! it. slean takes what has its own number, and builds the rest again. What stock Lean wrote has none.
+
+/// One line for each change, and one for each release, which changes nothing.
+pub const REBUILDS: &str = include_str!("../rebuilds.txt");
+
+/// The number of what a slean writes.
+pub type Number = [u8; 16];
+
+/// This slean's number.
+pub fn number() -> &'static Number {
+    static OURS: crate::sync::OnceLock<Number> = crate::sync::OnceLock::new();
+    OURS.get_or_init(|| number_of(REBUILDS))
+}
+
+/// [`number`] in hexadecimal.
+pub fn hex() -> String {
+    number().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The number that the lines `rebuilds` give: the start of their BLAKE3 hash.
+pub fn number_of(rebuilds: &str) -> Number {
+    let mut h = blake3::Hasher::new();
+    for line in changes(rebuilds) {
+        h.update(line.as_bytes());
+        h.update(b"\n");
+    }
+    h.finalize().as_bytes()[..16].try_into().expect("16 bytes")
+}
+
+/// The lines of `rebuilds` that say a change, in order: no comment, no release.
+pub fn changes(rebuilds: &str) -> impl Iterator<Item = &str> {
+    lines(rebuilds).filter(|l| !l.starts_with("release "))
+}
+
+/// The lines of `rebuilds`, without its comments.
+pub fn lines(rebuilds: &str) -> impl Iterator<Item = &str> {
+    let said = |l: &&str| !l.is_empty() && !l.starts_with('#');
+    rebuilds.lines().map(str::trim).filter(said)
+}
+
+/// What Lake's trace of a module begins with when slean's `lean` wrote the module as `.olean` files, which
+/// have no place for the number: the first property of its JSON, which stock Lake passes over.
+pub fn trace_start() -> &'static str {
+    static START: crate::sync::OnceLock<String> = crate::sync::OnceLock::new();
+    START.get_or_init(|| format!("{ANY_START}{}\",\n ", hex()))
+}
+
+/// How [`trace_start`] begins, of whichever slean.
+const ANY_START: &str = "{\"slean\": \"";
+
+/// What a slean from before there was a number left in the trace of a module it kept as `.olean` files: Lake
+/// logs there the command that built the module, which set variables of slean's own.
+const UNNUMBERED: &str = " SLEAN_INTERNAL_";
+
+/// Who wrote the module that a trace is of ([`by`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum By {
+    /// Nothing says a slean did: stock Lean.
+    Stock,
+    /// A slean with this one's number.
+    Us,
+    /// Another, or one from before there was a number.
+    Another,
+}
+
+/// Who wrote the module that the trace `text` is of.
+pub fn by(text: &str) -> By {
+    match (text.starts_with(trace_start()), text.starts_with(ANY_START)) {
+        (true, _) => By::Us,
+        (_, true) => By::Another,
+        _ if text.contains(UNNUMBERED) => By::Another,
+        _ => By::Stock,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 017 FR73: each change gives a number of its own, two branches' changes together too; a comment
+    /// or a release changes nothing.
+    #[test]
+    fn each_change_gives_a_number_of_its_own() {
+        let one = number_of("# a comment\nrelease 1.9.0\n2026-12-22\n");
+        assert_eq!(one, number_of("2026-12-22\nrelease 1.10.0\n"));
+        let (left, right) = ("2026-12-22\n2027-01-03\n", "2026-12-22\n2027-01-05\n");
+        let both = number_of("2026-12-22\n2027-01-03\n2027-01-05\n");
+        let all = [one, number_of(left), number_of(right), both, *number()];
+        for (i, a) in all[..4].iter().enumerate() {
+            assert!(all[..i].iter().all(|b| a != b));
+        }
+        assert!(changes(REBUILDS).count() > 0);
+        assert_ne!(
+            *number(),
+            [0; 16],
+            "zeros are of a slean before there was a number"
+        );
+    }
+
+    /// spec 017 FR73: a trace says who wrote its module.
+    #[test]
+    fn a_trace_says_who_wrote_its_module() {
+        let stock = "{\"synthetic\": false,\n \"depHash\": \"3143573bcda4e95d\"}";
+        let ours = format!("{}{}", trace_start(), &stock[1..]);
+        assert!(ours.contains(&hex()) && ours.ends_with("3143573bcda4e95d\"}"));
+        assert_eq!(by(stock), By::Stock);
+        assert_eq!(by(&ours), By::Us);
+        assert_eq!(by(&ours.replace(&hex(), &"0".repeat(32))), By::Another);
+        assert_eq!(by(""), By::Stock);
+        let logged = |env: &str| {
+            format!(
+                "{{\"log\":\n [{{\"message\": \".> LEAN_PATH=/w/lib{env} /t/bin/lean /w/A.lean\"}}]}}"
+            )
+        };
+        assert_eq!(by(&logged("")), By::Stock);
+        assert_eq!(by(&logged(" SLEAN_INTERNAL_OBSERVE=/w")), By::Another);
+        let ours = format!(
+            "{}{}",
+            trace_start(),
+            &logged(" SLEAN_INTERNAL_OBSERVE=/w")[1..]
+        );
+        assert_eq!(by(&ours), By::Us);
+    }
+}

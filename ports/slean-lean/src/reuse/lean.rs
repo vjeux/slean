@@ -386,27 +386,8 @@ pub fn changes(
         if !(differs(oprivate, nprivate) || differs(&ochecked, &nchecked)) {
             continue;
         }
-        // A lazy imported state (slean-env's `lazy_import`: a thunk until a read or a write needs
-        // it) compares by its value: a run that only forced it (a realization's environment, built
-        // from this one, reading it) left the same state.
-        let forced = |a: &LArray<Obj>| {
-            a.get(idx)
-                .map(|s| crate::env::lazy_import::force(idx, s.clone()))
-        };
-        let (fop, fnp, foc, fnc) = (
-            forced(oprivate),
-            forced(nprivate),
-            forced(&ochecked),
-            forced(&nchecked),
-        );
-        let same_forced = |a: &Option<Obj>, b: &Option<Obj>| match (a, b) {
-            (Some(x), Some(y)) => same(x, y),
-            (None, None) => true,
-            _ => false,
-        };
-        if same_forced(&fop, &fnp) && same_forced(&foc, &fnc) {
-            continue;
-        }
+        let at = |a: &LArray<Obj>| a.get(idx).cloned();
+        let (fop, fnp, foc, fnc) = (at(oprivate), at(nprivate), at(&ochecked), at(&nchecked));
         let ext_n = lean_types::compat::env_ext_name(ext);
         let ext_fp = keyed::ext_fp(&ext_n);
         let ext_name = name_str(&ext_n);

@@ -8,8 +8,8 @@ use std::path::Path;
 use std::process::Command;
 
 pub const USAGE: &str =
-    "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [--no-session-stress] [--no-tsan] [--no-executables] [--no-soundness] [--no-crates] [--no-lake] [--no-mathlib-edits] [--no-lake-tests] [--no-checks] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+    "  post-merge [--mathlib-hours H]
+      [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [--no-session-stress] [--no-tsan] [--no-executables] [--no-soundness] [--no-crates] [--no-lake] [--no-mathlib-edits] [--no-lake-tests] [--no-checks] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -18,7 +18,7 @@ pub const USAGE: &str =
       hours (default 4) it also runs mathlib-modules --strict. Each cycle measures lean-bench's
       PERF_ITEMS (instructions:u and peak RSS) against the previous cycle and bisects an item over
       +5% instructions or +10% peak RSS (`--no-perf` skips it). Then the default-path canary (spec 004
-      FR49, `cargo xtask canary`: the session server on, each run watched whole), in the build's layout
+      FR49, `cargo xtask canary`: each run watched whole), in the build's layout
       and in the release's (lib/lean/core.slean, made from the build), against its last cycles, bisecting an item over +15% wall time or +20% whole-tree Pss_Anon (`--no-canary`
       skips it). Then the multi-session memory check (spec 004 FR52): lean-bench's 40-module
       lake-parallel built cold by the `--memcheck` toolchain, lake's in-process sessions on, failing on
@@ -35,8 +35,8 @@ pub const USAGE: &str =
       against Lean's (`aot-bench --runs 1`, spec 004 FR63), failing on a program that ran at the
       last check and does not now (`--no-executables` skips it), and runs the adversarial
       soundness corpus and the soundness fuzzers against stock Lean (`oracle soundness-corpus`,
-      `oracle soundness-fuzz`), random declarations for the kernel, others every cycle (`oracle
-      kernel-fuzz`, spec 040 FR100), the ownership checker on the IR slean lowers (`oracle ir-ownership`,
+      `oracle soundness-fuzz`), random declarations and exports for the kernel, others every
+      cycle (`oracle kernel-fuzz`, `oracle export-fuzz`, spec 040 FR100, FR103), the ownership checker on the IR slean lowers (`oracle ir-ownership`,
       spec 048 FR3), the kernel on stock Lean's exports of `Init`, `Std` and Mathlib, and
       the scenarios of commands reused after an edit (`incr-check`, `lsp-replay`), failing on any red
       one (spec 004 FR68; `--no-soundness` skips them), every crate's tests, a
@@ -46,10 +46,7 @@ pub const USAGE: &str =
       and Lean's own tests as one package (`lake-tests-check`, FR78; `--no-lake-tests`), and runs
       each other check that is due (FR82's table, `xtask/src/checks.rs`; `--no-checks`). Exits 1 on new
       failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
-      `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
-      H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
-      still compile (`--no-versions` skips it), and each cycle runs one of them's lean-tests in
-      rotation (`--version-tests V` runs V, `--no-version-tests` none). State in
+      `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). State in
       ~/.cache/slean/post-merge.json; a cycle on an unchanged main does nothing. `--bisect-async`
       (spec 004 FR55) queues its new failures for the bisect worker instead of bisecting them, and
       bisects no performance, canary, memcheck or Mathlib regression, so a cycle never waits on a
@@ -76,9 +73,6 @@ struct State {
     /// spec 004 FR52: the last commit the multi-session memcheck build passed at.
     #[serde(default)]
     last_memcheck_green: Option<String>,
-    /// spec 004 FR6, spec 036 FR5: when the other supported Lean versions were last compiled.
-    #[serde(default)]
-    last_versions_unix: u64,
     /// spec 004 FR6: the modules the last Mathlib pass failed, and the last commit it passed at.
     #[serde(default)]
     mathlib_failing: Vec<String>,
@@ -107,6 +101,9 @@ struct State {
     cycles: u64,
     #[serde(default)]
     checks: std::collections::BTreeMap<String, crate::checks::Ran>,
+    /// spec 040 FR101: the lowest cost of each of Lean's tests and of Mathlib's modules so far.
+    #[serde(default)]
+    lowest: std::collections::BTreeMap<String, slean_oracle::report::Lowest>,
 }
 
 /// spec 004 FR6: the lean-tests line's verdict: the tests' own (a startup gate failing is reported
@@ -286,8 +283,8 @@ fn outputs_differ(a: &Path, b: &Path) -> Vec<String> {
 }
 
 /// spec 004 FR59: each of a cycle's files ([`determinism_files`] of stdlib's Init and Std sources)
-/// compiled twice by the cycle's toolchain, in-process (a runtime and cache directory of its own
-/// each, the session server off), all at once, its outputs (`.olean` and its parts, `.ilean`, `.c`)
+/// compiled twice by the cycle's toolchain, in-process (a cache directory of its own each), all at
+/// once, its outputs (`.olean` and its parts, `.ilean`, `.c`)
 /// compared byte for byte. The files checked, and each that differed with the outputs that did.
 fn determinism_check(root: &Path, rotation: u64) -> Result<(Vec<String>, Vec<String>), String> {
     let src = root.join("stdlib/src");
@@ -332,9 +329,7 @@ fn determinism_check(root: &Path, rotation: u64) -> Result<(Vec<String>, Vec<Str
                         .arg("-c")
                         .arg(dir.join("out/m.c"))
                         .arg(src.join(f))
-                        .env("XDG_RUNTIME_DIR", dir.join("run"))
                         .env("XDG_CACHE_HOME", dir.join("cache"))
-                        .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
                         .env_remove("LEAN_PATH")
                         .current_dir(&dir)
                         .output()
@@ -603,24 +598,24 @@ pub fn has_task(main_rs: &str, name: &str) -> bool {
     main_rs.contains(&format!("Some(\"{name}\") =>"))
 }
 
-/// spec 040 FR101: `what`'s items in the report `now` cost what they did in the last cycles', of which
-/// `before` has the lowest counts; an error names the slower ones. `now` has the lowest then.
-fn no_slower(head: &str, what: &str, before: Option<Report>, now: &Path) -> Result<String, String> {
+/// spec 040 FR101: `what`'s items in the report `now` cost what they did in the cycle that took least of
+/// each, which `state` keeps; an error names the slower ones.
+fn no_slower(head: &str, what: &str, state: &mut State, now: &Path) -> Result<String, String> {
     let line = |l: String| format!("post-merge: {head}: the cost of {what}: {l}");
     let report = Report::read(now).map_err(&line)?;
-    let Some(before) = before else {
+    let lowest = state.lowest.entry(what.to_string()).or_default();
+    if lowest.is_empty() {
+        slean_oracle::report::slower(lowest, &report);
         return Ok(line("no earlier cycle's to compare".into()));
-    };
-    let slower = slean_oracle::report::slower(&before, &report);
-    let lowest = slean_oracle::report::with_lowest(&before, report);
-    lowest.write(now).map_err(&line)?;
+    }
+    let slower = slean_oracle::report::slower(lowest, &report);
     if slower.is_empty() {
-        return Ok(line("as in the last cycle".into()));
+        return Ok(line("as in the last cycles".into()));
     }
     let more = slower.len().saturating_sub(20);
     let shown = slower[..slower.len() - more].join("; ");
     Err(line(format!(
-        "SLOWER than in the last cycle: {shown}; {more} more"
+        "SLOWER than in the last cycles: {shown}; {more} more"
     )))
 }
 
@@ -940,8 +935,8 @@ fn lake_line(
 
 /// spec 004 FR68 (correctness first, spec 006 FR16): the cycle's soundness checks, with its toolchain
 /// (beside every crate's tests, [`crates_check`]): the adversarial soundness corpus, the
-/// differential soundness fuzzers against stock Lean, the kernel's (`oracle kernel-fuzz`) on cases of
-/// this commit's own, the ownership checker on the IR slean lowers
+/// differential soundness fuzzers against stock Lean, the kernel's (`oracle kernel-fuzz`, `oracle
+/// export-fuzz`) on cases of this commit's own, the ownership checker on the IR slean lowers
 /// (spec 048 FR3), the kernel on stock Lean's exports of `Init`,
 /// `Std` and Mathlib, and the commands reused after an edit ([`reuse_runs`]); its line, failing on
 /// any red part.
@@ -955,19 +950,20 @@ fn soundness_check(root: &Path, head: &str) -> Result<String, String> {
         Err(e) => Err(e),
     };
     let oracle = |corpus: &str| ran(xtask(root, &["oracle", corpus]));
-    // Other cases every cycle (spec 040 FR100): the first one's number is the commit's.
+    // Other cases every cycle (spec 040 FR100, FR103): the first one's number is the commit's.
     let first = u64::from_str_radix(head.get(..10).unwrap_or(head), 16).unwrap_or(1);
-    let kernel_fuzz = || {
+    let fuzz = |corpus: &str, cases: &str| {
         let first = first.to_string();
-        xtask(
+        ran(xtask(
             root,
-            &["oracle", "kernel-fuzz", "--seed", &first, "--cases", "4000"],
-        )
+            &["oracle", corpus, "--seed", &first, "--cases", cases],
+        ))
     };
     let parts = [
         ("soundness-corpus", oracle("soundness-corpus")),
         ("soundness-fuzz", oracle("soundness-fuzz")),
-        ("kernel-fuzz", ran(kernel_fuzz())),
+        ("kernel-fuzz", fuzz("kernel-fuzz", "4000")),
+        ("export-fuzz", fuzz("export-fuzz", "1500")),
         ("ir-ownership", oracle("ir-ownership")),
         ("stock Lean's exports", crate::tcb::exports(root, true)),
         ("the commands an edit reuses", reuse_check(root)),
@@ -1450,7 +1446,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // This run's own report: the shared reports directory also holds every other gate's on the box.
     let report = state_path().with_file_name("post-merge-lean-tests.json");
     let report_s = report.to_string_lossy().to_string();
-    let last_report = Report::read(&report).ok();
     // A gate that stops before writing its report (a startup check) leaves no stale one behind
     // (Dec 14: cycle 90 read the previous cycle's report after its startup check failed).
     let _ = std::fs::remove_file(&report);
@@ -1761,7 +1756,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .collect();
     // spec 004 FR82: every other check of xtask's and the oracle's, by its table.
     state.cycles += 1;
-    let mut table = vec![no_slower(&head, "Lean's tests", last_report, &report)];
+    let mut table = vec![no_slower(&head, "Lean's tests", &mut state, &report)];
     if !args.iter().any(|a| a == "--no-checks") {
         let due = crate::checks::run_due(&root, &head, state.cycles, &mut state.checks);
         table.extend(due);
@@ -1770,7 +1765,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let t = std::time::Instant::now();
         let mm_report = state_path().with_file_name("post-merge-mathlib.json");
         let mm_report_s = mm_report.to_string_lossy().to_string();
-        let last_mm_report = Report::read(&mm_report).ok();
         let _ = std::fs::remove_file(&mm_report);
         let mut mm_args = vec![
             "oracle",
@@ -1793,7 +1787,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             t.elapsed().as_secs(),
             mm_failing.len()
         );
-        table.push(no_slower(&head, "Mathlib", last_mm_report, &mm_report));
+        table.push(no_slower(&head, "Mathlib", &mut state, &mm_report));
         // spec 004 FR6: Mathlib modules failing since its last pass are bisected too, on a few of
         // them (Dec 15: 136 modules' .ilean broke and were bisected by hand).
         let mm_fresh = new_failures(&mm_failing, &state.mathlib_failing);
@@ -1822,11 +1816,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             println!("{line}");
         }
     }
-    // spec 036 DEC-2 & DEC-4: each release branch IS one Lean version (no `lean_4_3*` Cargo
-    // features or `slean-version` crate on main); `--no-versions`, `--versions-hours`,
-    // `--no-version-tests`, and `--version-tests` remain accepted as no-ops for existing callers.
-    let versions: Result<String, String> = Ok(String::new());
-    let version_tests: Result<String, String> = Ok(String::new());
     state.last_run = Some(head.clone());
     if ok {
         state.last_green = Some(head.clone());
@@ -1851,37 +1840,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     executables?;
     windows?;
     determinism?;
-    versions?;
-    version_tests?;
     proof_cache.unwrap_or(Ok(String::new())).map(|_| ())
-}
-
-/// The layer-2 report line: a version's lean-tests, its failures and the new ones (none on its
-/// first run, which records the baseline).
-#[cfg(test)]
-pub fn version_tests_line(
-    head: &str,
-    version: &str,
-    failing: &[String],
-    fresh: &[String],
-    baseline: bool,
-    secs: u64,
-) -> String {
-    let verdict = if failing.is_empty() {
-        "PASS".to_string()
-    } else if baseline {
-        format!("{} failing (its first run: the baseline)", failing.len())
-    } else if fresh.is_empty() {
-        format!("{} failing, none new", failing.len())
-    } else {
-        format!(
-            "FAIL: {} failing, {} new: {}",
-            failing.len(),
-            fresh.len(),
-            fresh.iter().take(8).cloned().collect::<Vec<_>>().join(", ")
-        )
-    };
-    format!("post-merge: {head}: lean-tests on v{version} in {secs} s: {verdict}")
 }
 
 /// spec 004 FR6: how many of the new Mathlib failures a bisection step reruns.
@@ -1949,81 +1908,6 @@ fn mathlib_bisect(
         culprit_line(root, &commits, found),
         modules.join(", ")
     ))
-}
-
-/// spec 004 FR6, spec 036 FR5 (layer 1): historical list of supported Lean versions (kept for unit
-/// tests; each release branch builds only its own version under spec 036 DEC-4).
-#[cfg(test)]
-pub const OTHER_VERSIONS: &[(&str, &str)] = &[
-    ("4.33.1", "lean_4_33"),
-    ("4.34.1", "lean_4_34"),
-    ("4.35.0", "lean_4_35"),
-    ("4.37.0", "lean_4_37"),
-];
-
-/// spec 036 DEC-4: pure branches — `crates/slean-version/` and `lean_4_3*` features are gone;
-/// `version_check_args` checks the toolchain libraries directly.
-#[cfg(test)]
-pub fn version_check_args(_feature: &str) -> Vec<String> {
-    let libs = crate::stdlib::TOOLCHAIN_LIBRARIES;
-    let mut a: Vec<String> = ["check", "--lib", "-p", "slean-init"]
-        .into_iter()
-        .map(String::from)
-        .collect();
-    for p in libs {
-        a.push("-p".into());
-        a.push(p.to_string());
-    }
-    a
-}
-
-/// The first `n` errors of a cargo output, each with its location line.
-#[cfg(test)]
-pub fn first_errors(text: &str, n: usize) -> String {
-    let mut out: Vec<String> = vec![];
-    let mut lines = text.lines().peekable();
-    while let Some(l) = lines.next() {
-        if out.len() >= n {
-            break;
-        }
-        if l.starts_with("error") && !l.starts_with("error: could not compile") {
-            let mut e = l.trim().to_string();
-            if let Some(next) = lines.peek()
-                && next.trim_start().starts_with("-->")
-            {
-                e.push_str(&format!(
-                    " ({})",
-                    next.trim_start().trim_start_matches("--> ")
-                ));
-            }
-            out.push(e);
-        }
-    }
-    if out.is_empty() {
-        text.lines().rev().take(3).collect::<Vec<_>>().join(" / ")
-    } else {
-        out.join("; ")
-    }
-}
-
-/// The versions check's report line, and whether every version compiles.
-#[cfg(test)]
-pub fn versions_line(head: &str, results: &[(&str, Option<String>)], secs: u64) -> (String, bool) {
-    let all = results.iter().all(|(_, e)| e.is_none());
-    let parts: Vec<String> = results
-        .iter()
-        .map(|(v, e)| match e {
-            None => format!("v{v} compiles"),
-            Some(e) => format!("v{v} does not compile: {e}"),
-        })
-        .collect();
-    (
-        format!(
-            "post-merge: {head}: other Lean versions ({secs} s): {}",
-            parts.join("; ")
-        ),
-        all,
-    )
 }
 
 /// spec 004 FR6: the proof-term cache's parity at scale (spec 017 DEC-8 turns it on by default,
@@ -2673,9 +2557,8 @@ fn release_layout(root: &Path) -> Result<std::path::PathBuf, String> {
 
 /// spec 004 FR49: the default-path canary ([`crate::canary`]) with the cycle's toolchain in
 /// `layout`, against the band of the last cycles' highs ([`band_check`]); each measurement's
-/// numbers are printed. The cycle's first measurement (returned) also holds the checks that need
-/// no history: a served program against its run by itself ([`crate::canary::parity`]) and, in the
-/// release layout, each program against its run in the build's layout (`build`,
+/// numbers are printed. The cycle's first measurement (returned) also holds the check that needs
+/// no history: in the release layout, each program against its run in the build's layout (`build`,
 /// [`crate::canary::layout_parity`]).
 fn canary_check(
     root: &Path,
@@ -2716,13 +2599,6 @@ fn canary_check(
     let first = first.take();
     let mut lines = vec![];
     if let Some(m) = &first {
-        let served = crate::canary::parity(m);
-        if !served.is_empty() {
-            lines.push(format!(
-                "post-merge: {head}: {name} parity: the default path costs more than a `lean` by itself: {}",
-                served.join("; ")
-            ));
-        }
         if let Some(b) = build {
             let packed = crate::canary::layout_parity(b, m);
             if !packed.is_empty() {
@@ -2850,7 +2726,6 @@ mod tests {
                 wall_s: 3.3004,
                 cpu_s: 12.0,
                 pss_anon_kb: 1000,
-                alone_wall_s: None,
             },
         )]);
         assert_eq!(
@@ -3155,31 +3030,6 @@ mod tests {
         );
     }
 
-    /// spec 004 FR6, spec 036 FR5: the versions check reports each other version and fails the
-    /// cycle when one does not compile, naming its first errors with their locations (positive
-    /// control: every version compiling is a pass).
-    #[test]
-    fn the_other_versions_are_reported() {
-        let cargo = "   Compiling slean-init v0.0.0\nerror[E0432]: unresolved import `lean_types::init::grind::ring::field_solver`\n  --> ports/slean-init/src/tactics/init/grind/ring/field_solver.rs:10:36\n   |\nerror[E0433]: cannot find `field_solver` in `ring`\n  --> ports/slean-init/src/gen/derived/x.rs:12:84\nerror: could not compile `slean-init` (lib) due to 2 previous errors\n";
-        let e = first_errors(cargo, 4);
-        assert_eq!(
-            e,
-            "error[E0432]: unresolved import `lean_types::init::grind::ring::field_solver` (ports/slean-init/src/tactics/init/grind/ring/field_solver.rs:10:36); error[E0433]: cannot find `field_solver` in `ring` (ports/slean-init/src/gen/derived/x.rs:12:84)"
-        );
-        let (line, all) = versions_line("abc", &[("4.35.0", Some(e)), ("4.37.0", None)], 600);
-        assert!(!all);
-        assert!(line.starts_with("post-merge: abc: other Lean versions (600 s): v4.35.0 does not compile: error[E0432]"), "{line}");
-        assert!(line.ends_with("v4.37.0 compiles"), "{line}");
-        let (line, all) = versions_line("abc", &[("4.35.0", None), ("4.37.0", None)], 1);
-        assert!(all, "{line}");
-        assert_eq!(OTHER_VERSIONS.len(), 4);
-        assert!(
-            OTHER_VERSIONS
-                .iter()
-                .all(|(v, f)| f.ends_with(&v.split('.').nth(1).unwrap_or_default().to_string()))
-        );
-    }
-
     /// spec 004 FR6: slean-tests failures join a cycle's failures under their prefix and are
     /// judged by a slean-tests run (positive control: lean-tests items and ide-smoke keep theirs).
     #[test]
@@ -3235,58 +3085,6 @@ mod tests {
             new_failures(&modules[..3], &modules[..2]),
             ["Mathlib.M2".to_string()]
         );
-    }
-
-    /// spec 004 FR6 (layer 2): another version's lean-tests report its failures; the first run
-    /// records the baseline, later runs fail the cycle only on new failures (positive control: a
-    /// clean run passes); the versions rotate.
-    #[test]
-    fn other_versions_lean_tests_rotate_and_report() {
-        let f = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert_eq!(
-            version_tests_line("abc", "4.35.0", &[], &[], false, 300),
-            "post-merge: abc: lean-tests on v4.35.0 in 300 s: PASS"
-        );
-        assert!(
-            version_tests_line("abc", "4.35.0", &f(&["tests/a.lean"]), &[], true, 1)
-                .ends_with("1 failing (its first run: the baseline)")
-        );
-        assert!(
-            version_tests_line("abc", "4.35.0", &f(&["tests/a.lean"]), &[], false, 1)
-                .ends_with("1 failing, none new")
-        );
-        let l = version_tests_line(
-            "abc",
-            "4.37.0",
-            &f(&["tests/a.lean", "tests/b.lean"]),
-            &f(&["tests/b.lean"]),
-            false,
-            1,
-        );
-        assert!(l.ends_with("FAIL: 2 failing, 1 new: tests/b.lean"), "{l}");
-        let order: Vec<&str> = (0..5)
-            .map(|r| OTHER_VERSIONS[r % OTHER_VERSIONS.len()].0)
-            .collect();
-        assert_eq!(order, ["4.33.1", "4.34.1", "4.35.0", "4.37.0", "4.33.1"]);
-    }
-
-    /// spec 004 FR6, spec 036 FR5: a version's check covers every library a toolchain links, each
-    /// with the version's feature, as `xtask slean --lean-version` builds them (positive control:
-    /// slean-version's own feature and slean-init stay in).
-    #[test]
-    fn the_versions_check_compiles_what_the_toolchain_builds() {
-        let a = version_check_args("4.36.0");
-        let packages: Vec<&str> = a
-            .windows(2)
-            .filter(|w| w[0] == "-p")
-            .map(|w| w[1].as_str())
-            .collect();
-        for p in crate::stdlib::TOOLCHAIN_LIBRARIES {
-            assert!(packages.contains(&p), "{a:?}");
-        }
-        assert!(packages.contains(&"slean-init"));
-        assert!(!packages.contains(&"slean-version"));
-        assert!(a.contains(&"--lib".to_string()));
     }
 
     /// spec 004 FR6: a commit's toolchain builds with the tasks its own xtask has: `stdlib` only

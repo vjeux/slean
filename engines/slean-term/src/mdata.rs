@@ -26,15 +26,27 @@ pub enum DataValue {
     Name(NameId),
     /// `ofNat`
     Nat(NatValue),
-    /// `ofInt`: `Int.ofNat n` when `neg` is false, `Int.negSucc n` when it is true.
+    /// `ofInt`: `mag`, or `-mag` when `neg`.
     Int {
-        /// Whether the value is `Int.negSucc mag`.
+        /// Whether the value is negative.
         neg: bool,
-        /// The natural number argument of the constructor.
+        /// Its absolute value.
         mag: NatValue,
     },
     /// `ofSyntax`
     Syntax(SyntaxId),
+    /// No value of Lean's, so that no file and no program can hold one: the whole map is an object of Lean's
+    /// that the term's reader keeps, by the number it has in the reader's table (spec 014 FR84, spec 027 FR20).
+    Kept(Keeper, u64),
+}
+
+/// Whose table a [`DataValue::Kept`] number is of.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Keeper {
+    /// The kernel bridge's, which reads declarations.
+    Declarations,
+    /// The native Meta engine's, which reads a question.
+    Question,
 }
 
 /// `Lean.KVMap`: an association list from names to values.
@@ -149,6 +161,7 @@ fn data_value_hash(v: &DataValue, h: &impl ContentHashes) -> u64 {
         DataValue::Nat(n) => hash::hash1(4, nat_value_hash(*n, h)),
         DataValue::Int { neg, mag } => hash::hash2(5, u64::from(*neg), nat_value_hash(*mag, h)),
         DataValue::Syntax(s) => hash::hash1(6, h.syntax_hash(*s)),
+        DataValue::Kept(by, n) => hash::hash2(7, *by as u64, *n),
     }
 }
 

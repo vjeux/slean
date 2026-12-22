@@ -40,7 +40,7 @@ fn ext_fp<A: Value, B: Value, S: Value>(ext: &PersistentEnvExtension<A, B, S>) -
 /// runs, which record nothing.
 #[inline]
 fn read_key<A: Value, B: Value, S: Value>(ext: &PersistentEnvExtension<A, B, S>, decl: &Name) {
-    if slean_record::wants_reads() {
+    if slean_record::active() {
         slean_record::keyed::read(ext_fp(ext), decl);
     }
 }
@@ -80,22 +80,15 @@ fn get_state_unrecorded<A: Value, B: Value, S: Value>(
 }
 
 /// `ext.getModuleEntries env m level` as imported (`default` is the `Inhabited σ` value of the
-/// original's panic path), for a lookup of `decl` only: spec 043 FR13, sunk as a read of that key of
-/// the imports' state. A pack-held module's deferred marker is left as it is (spec 017 FR59).
+/// original's panic path), for a lookup. A pack-held module's deferred marker is left as it is (spec
+/// 017 FR59).
 fn module_entries<A: Value, B: Value, S: Value>(
     default: S,
     ext: &PersistentEnvExtension<A, B, S>,
     environment: &LeanEnvironment,
     m: &Nat,
     level: OLeanLevel,
-    decl: &Name,
 ) -> LArray<Obj> {
-    crate::env::environment::sink_ext_key(
-        lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
-            ext.to_env_extension().as_obj(),
-        ),
-        decl,
-    );
     slean_record::unrecorded(|| {
         crate::env::environment::imported_module_entries(
             Inhabited::mk(default.into_obj()),
@@ -192,7 +185,7 @@ pub fn simple_get_entries(
     mode: &AsyncMode,
 ) -> List<Obj> {
     let s: Prod<List<Obj>, Obj> =
-        ::lean_obj::retype(crate::env::environment::persistent_get_state_export(
+        ::lean_obj::retype(crate::env::environment::persistent_get_state(
             Inhabited::mk(simple_default(inst).into_obj()),
             ::lean_obj::retype_ref(simple(ext)),
             environment,
@@ -370,15 +363,9 @@ pub fn is_tagged_ref(
             TreeSet::<Name>::cast_ref(s.snd()).contains(quick_cmp, decl)
         }
         Some(m) => {
-            let entries = module_entries(
-                tag_default(),
-                pext,
-                environment,
-                &m,
-                OLeanLevel::Exported,
-                decl,
-            );
-            let entries = crate::env::pack_read::deferred_entries(&entries).unwrap_or(entries);
+            let entries =
+                module_entries(tag_default(), pext, environment, &m, OLeanLevel::Exported);
+            let entries = crate::env::pack_read::built(entries);
             bin_search(
                 &entries,
                 |a| quick_lt(Name::cast_ref(a), decl),
@@ -446,7 +433,7 @@ fn map_entry(
 ) -> Option<Prod<Name, Obj>> {
     let default = TreeMap::<Name, Obj>::empty().into_obj();
     let pext = ext.to_persistent_env_extension();
-    let entries = module_entries(default, pext, environment, m, level, decl);
+    let entries = module_entries(default, pext, environment, m, level);
     crate::env::pack_read::module_entry(entries, decl, |xs| {
         let xs = LArray::<Prod<Name, Obj>>::cast_ref(xs.as_obj());
         let less = |a: &Prod<Name, Obj>| quick_lt(a.fst(), decl);
@@ -700,7 +687,6 @@ pub fn register_simple_persistent_env_extension(
     use lean_types::lean::environment::{
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
     };
-    let export_ex_none = descr.export_entries_fn_ex_q().get().is_none();
     let nil = List::<Obj>::nil().into_obj();
     let initial =
         Closure::cast_ref(descr.add_imported_fn()).apply1(RSPE_EMPTY_IMPORTS.get().clone());
@@ -734,16 +720,10 @@ pub fn register_simple_persistent_env_extension(
         rspe_no_entries_lam_pap().into_obj(),
     );
     let ext = crate::env::environment::register_persistent_env_extension_unsafe(inst, d)?;
-    // Pure by construction: parallel import may compute its imported state on a worker,
-    // lazy import on first use; without `exportEntriesFnEx?`, its exported entries are
-    // `toArrayFn` of its local entries only.
+    // Pure by construction: parallel import may compute its imported state on a worker.
     {
         use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
         crate::env::parallel_import::note_pure(ext.to_env_extension().idx().to_u64());
-        crate::env::lazy_import::note_pure(ext.to_env_extension().idx().to_u64());
-        if export_ex_none {
-            crate::env::lazy_import::note_export_local(ext.to_env_extension().idx().to_u64());
-        }
     }
     Ok(ext)
 }
@@ -807,12 +787,6 @@ pub fn mk_tag_declaration_extension(
         lean_types::Option::some(replay.into_obj()),
     );
     let ext = register_simple_persistent_env_extension(&Inhabited::mk(Obj::boxed(0)), descr)?;
-    // spec 043 FR13: its state is the file's own tags (`addImportedFn` keeps none).
-    crate::env::environment::mark_local_only(
-        lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
-            ext.to_env_extension().as_obj(),
-        ),
-    );
     Ok(ext)
 }
 
@@ -937,15 +911,6 @@ pub fn mk_map_declaration_extension(
         &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
         d,
     )?;
-    // spec 043 FR13: its state is the file's own entries (`addImportedFn` keeps none).
-    {
-        use lean_types::lean::environment::PersistentEnvExtensionApi as _;
-        crate::env::environment::mark_local_only(
-            lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
-                ext.to_env_extension().as_obj(),
-            ),
-        );
-    }
     Ok(lean_types::lean::env_extension::MapDeclarationExtension::from_obj(ext.into_obj()))
 }
 

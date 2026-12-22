@@ -115,8 +115,7 @@ fn answers(
         .env("KERNEL_FUZZ_COUNT", count.to_string())
         // Each case is checked, whatever an earlier run of the same cases found.
         .env("XDG_CACHE_HOME", cache)
-        .env("SLEAN_PROOF_CACHE", "0")
-        .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1");
+        .env("SLEAN_PROOF_CACHE", "0");
     for o in family.options {
         cmd.env(format!("KERNEL_FUZZ_{o}"), "1");
     }

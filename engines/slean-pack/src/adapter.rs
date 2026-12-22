@@ -1478,12 +1478,11 @@ pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
     found.map(|(_, bytes)| bytes)
 }
 
-/// spec 015 FR4, spec 017 FR54: what identifies the module part file at `path` when a pack holds
+/// spec 017 FR54: what identifies the module part file at `path` when a pack holds
 /// it and the file system does not (found as [`held_part_file`] finds it, nothing decoded): the
 /// holding pack's content id (its first 16 bytes, in hex), and in a package pack the module's row
-/// after a colon. A pack's modules change only with its content id: slean's ahead-of-time
-/// libraries key the IR of a module a pack holds on it (the Lean core's `core.slean` has no Lake
-/// `.hash` file beside it).
+/// after a colon. A pack's modules change only with its content id (the Lean core's `core.slean` has
+/// no Lake `.hash` file beside it).
 pub fn held_part_identity(path: &std::path::Path) -> Option<String> {
     let (pack, row, _) = part_holder(path)?;
     Some(identity(&pack, row))
@@ -1502,27 +1501,12 @@ fn identity(pack: &Pack, row: u32) -> String {
     }
 }
 
-/// spec 015 FR4, spec 017 FR50: Lake's hash of the module part file at `path` when a pack holds
-/// it and the file system does not (`computeBinFileHash` of the bytes `lean -o` saved, the pack's
-/// `PartHashes` record), as the part's `.hash` file would hold it. It depends on the part's bytes
-/// alone, so it stays the same when the module's own pack is compacted into its package pack
-/// (spec 017 DEC-13), where [`held_part_identity`] changes with every module of the package.
-/// `None` for a pack without Lake's records (the Lean core's `core.slean`).
-pub fn held_part_hash(path: &std::path::Path) -> Option<u64> {
-    let (pack, row, level) = part_holder(path)?;
-    let suffix = PART_FILE_SUFFIXES[usize::from(level)];
-    part_hashes_of(&pack, row)?
-        .into_iter()
-        .find_map(|(s, h)| (s == suffix).then_some(h))
-}
-
-/// spec 015 FR4, spec 017 FR50: slean-ir's IR hash of the module part file at `path` when a pack
-/// holds it and the file system does not: [`held_part_hash`] of the module's `.ir` part (the module
+/// spec 015 FR18, spec 017 FR50: slean-ir's IR hash of the module part file at `path` when a pack
+/// holds it and the file system does not: Lake's hash (`computeBinFileHash` of the bytes `lean -o`
+/// saved, the pack's `PartHashes` record) of the module's `.ir` part (the module
 /// system's IR) when `path`'s extension replaced by `ir` names a part of the same module, else of
 /// the part `path` names, else, in a pack without Lake's records, `pk` and its
-/// [`held_part_identity`]. The pack is looked up once: the three lookups walked the directories
-/// above the module three times, for each module of an ahead-of-time library an import reads (1.5%
-/// of a cold `import Mathlib`'s instructions).
+/// [`held_part_identity`]. The pack is looked up once.
 pub fn held_ir_hash(path: &std::path::Path) -> Option<String> {
     let (pack, row, level) = part_holder(path)?;
     let hashes = part_hashes_of(&pack, row);
@@ -1598,7 +1582,7 @@ fn package_parts(pack: &Pack) -> Option<std::sync::Arc<PackageParts>> {
 type PackageParts = rustc_hash::FxHashSet<(u32, u8)>;
 
 /// spec 017 FR45: what the `.hash` file beside the module part file at `path` holds in stock Lake's
-/// build of the module, and the pack's file: [`held_part_hash`] of a module Lake built, whose pack
+/// build of the module, and the pack's file: the hash of a module Lake built, whose pack
 /// has its trace. None for a module `lean -o M.slean` wrote by itself and for Lean's own library:
 /// stock Lean writes no `.hash`, nor does its release have one.
 pub fn held_hash_file(path: &std::path::Path) -> Option<(std::path::PathBuf, u64)> {
@@ -1641,7 +1625,7 @@ fn part_held_at(
             let pack = open_mapped(&own).filter(|p| p.profile == Profile::Module as u8)?;
             return Some((own, std::sync::Arc::new(pack), 0, level));
         }
-        crate::held::Own::Apart => return None,
+        crate::held::Own::Apart | crate::held::Own::Other(_) => return None,
         crate::held::Own::Unsaid => {}
     }
     let stem = std::path::Path::new(stem);
@@ -1771,7 +1755,7 @@ mod tests {
                 version: 2,
                 flags: 0,
                 base_addr: 0,
-                lean_version: "4.36.0".into(),
+                lean_version: slean_base::lean_release::VERSION.into(),
                 githash: String::new(),
                 is_module: false,
                 imports: 0,
@@ -1832,7 +1816,7 @@ mod tests {
                 version: 2,
                 flags: 0,
                 base_addr: 0x1000_0000,
-                lean_version: "4.36.0".into(),
+                lean_version: slean_base::lean_release::VERSION.into(),
                 githash: String::new(),
                 is_module: false,
                 imports,

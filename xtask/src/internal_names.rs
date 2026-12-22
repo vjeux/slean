@@ -8,7 +8,7 @@
 use std::path::Path;
 
 pub const USAGE: &str = "  push-branch <lean version branch>
-      Pushes HEAD to origin's branch, such as lean-4.36.0: a fast-forward only, refused when a commit
+      Pushes HEAD to origin's branch, such as lean-<version>: a fast-forward only, refused when a commit
       it adds holds a refused name, or when this machine has no list of them (spec 004 FR72; SLEAN_DENY_TERMS
       names the file). Every push of a version branch goes through it.
 ";
@@ -97,7 +97,7 @@ fn is_output(file: &str) -> bool {
 /// `cargo xtask push-branch <branch>`: pushes HEAD to `origin`'s `branch`, a fast-forward, after
 /// [`refuse`]: how a Lean version branch, which the lander does not land, is pushed.
 pub fn push_branch(mut args: impl Iterator<Item = String>) -> Result<(), String> {
-    let usage = "usage: cargo xtask push-branch <lean version branch>, such as lean-4.36.0";
+    let usage = "usage: cargo xtask push-branch <lean version branch>, lean-<version>";
     let branch = args.next().ok_or(usage)?;
     if args.next().is_some() || !branch.starts_with("lean-") {
         return Err(usage.into());

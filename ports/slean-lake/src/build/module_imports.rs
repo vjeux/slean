@@ -16,6 +16,7 @@ use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::init::system::file_path::FilePathApi;
+use slean_base::made::By;
 use slean_base::sync::{Arc, Mutex};
 
 fn field(o: &Obj, i: usize) -> &Obj {
@@ -414,7 +415,7 @@ fn lib_name(m: &Obj) -> Name {
 /// spec 015 FR21, FR78: those of `imps`, the precompiled imports of the module `m` (`None`: of a file
 /// that is no module), whose native code Lake would load from their libraries' shared libraries, for
 /// the libraries slean runs without one: `lean` runs their initializers, and their code as linked.
-fn native_imports_of(m: Option<&Obj>, imps: &LArray<Obj>) -> Vec<Obj> {
+fn native_imports_of(m: Option<&Obj>, imps: &LArray<Obj>, ctx: &Obj) -> Vec<Obj> {
     use crate::config::{lean_lib::should_precompile, module as md};
     let own = m.map(lib_name);
     let of_own = m.is_some_and(md::module_should_precompile);
@@ -430,7 +431,7 @@ fn native_imports_of(m: Option<&Obj>, imps: &LArray<Obj>) -> Vec<Obj> {
         .filter(|imp| {
             wanted(imp)
                 && !crate::build::package::from_archive(&md::module_pkg(imp))
-                && crate::build::native_precompile::native_lib(lib_of(imp))
+                && crate::build::native_precompile::native_lib(lib_of(imp), field(ctx, 1))
         })
         .cloned()
         .collect()
@@ -623,7 +624,9 @@ pub fn module_fetch_import_libs_traced(
         if lean_types::externs::init::prelude::name_beq(&own, &n) {
             // spec 015 FR21: a pure-Lean library's modules run on slean's JIT/AOT, their dynlibs
             // never built or loaded (their recorded traces when Lake built them).
-            if precompile_modules && crate::build::native_precompile::native_lib(lib_of(imp)) {
+            if precompile_modules
+                && crate::build::native_precompile::native_lib(lib_of(imp), field(ctx, 1))
+            {
                 let file = crate::config::module::module_dynlib_file(imp.clone());
                 crate::build::native_precompile::note_never_loaded(file.to_string().as_str());
             } else if precompile_modules {
@@ -644,7 +647,7 @@ pub fn module_fetch_import_libs_traced(
                 }
             }
         } else if precompile_imports || crate::config::lean_lib::should_precompile(lib_of(imp)) {
-            if crate::build::native_precompile::native_lib(lib_of(imp)) {
+            if crate::build::native_precompile::native_lib(lib_of(imp), field(ctx, 1)) {
                 // spec 015 FR21: the library's shared library is never built or loaded.
                 let file = crate::config::lean_lib::shared_lib_file(lib_of(imp).clone());
                 crate::build::native_precompile::note_never_loaded(file.to_string().as_str());
@@ -744,7 +747,7 @@ pub fn fetch_import_libs(
             continue;
         }
         if crate::config::lean_lib::should_precompile(lib_of(imp)) {
-            if crate::build::native_precompile::native_lib(lib_of(imp)) {
+            if crate::build::native_precompile::native_lib(lib_of(imp), field(ctx, 1)) {
                 // spec 015 FR21: the library's shared library is never built or loaded.
                 let file = crate::config::lean_lib::shared_lib_file(lib_of(imp).clone());
                 crate::build::native_precompile::note_never_loaded(file.to_string().as_str());
@@ -1409,7 +1412,7 @@ pub fn module_rec_fetch_pre_setup(
             let (pi_job, log) = fetch_j(pi_info, log)?;
             let (pre_imps, log) = parts(crate::build::job_monad::job_await(pi_job, log))?;
             let sp = crate::config::module::module_should_precompile(&m);
-            let natives = native_imports_of(Some(&m), LArray::<Obj>::cast_ref(&pre_imps));
+            let natives = native_imports_of(Some(&m), LArray::<Obj>::cast_ref(&pre_imps), ctx);
             let setup = crate::config::module::setup_file(m.clone());
             note_native_imports(setup.to_string().as_str(), &natives);
             let r = module_fetch_import_libs_traced(
@@ -2837,6 +2840,7 @@ fn build_lean_in(
                 module_setup_in(&mut jm, m, presetup, &f, &pkg_q, &st, Store::cast_ref(&sto))?;
             let arts =
                 crate::build::module_misc::mk_artifacts(m.clone(), src.clone(), pc.u8(0) != 0);
+            crate::cdn::compiling(Name::cast_ref(field(field(field(m, 0), 0), 1)));
             jm.log
                 .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
             let ws = field(jm.ctx, 1).clone();
@@ -2887,6 +2891,7 @@ fn build_lean_in(
         &trace_file,
         &body,
         crate::build::job_m::BUILD,
+        crate::build::native_slean::slean_s_lean(),
     )
 }
 
@@ -3043,7 +3048,8 @@ fn resolver(f: fn(Obj, Obj, &LOption<Obj>, &Obj, &Store, &Obj, Obj) -> Obj) -> O
 
 enum FetchState {
     Complete(Obj),
-    Incomplete(Obj),
+    /// With the saved trace and who wrote the module.
+    Incomplete((Obj, By)),
 }
 
 fn descrs_json(arts: &Obj) -> lean_types::lean::data::json::basic::Json {
@@ -3350,7 +3356,7 @@ fn fetch_from_cache(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     presetup: &Obj,
-    saved: Obj,
+    (saved, made): (Obj, By),
     restore_all: bool,
 ) -> Result<FetchState, crate::util::elog::Failed> {
     use crate::config::module as md;
@@ -3362,14 +3368,20 @@ fn fetch_from_cache(
         return Ok(st);
     }
     let inst = resolver(resolve_module_outputs);
+    let mut ours = made == By::Us;
     let got = match crate::build::common::get_artifacts_using_trace_in(
         jm, &inst, input_hash, &saved, &p,
     )? {
         Some(a) => Some(a),
-        None => crate::build::common::get_artifacts_using_cache_in(jm, &inst, input_hash, &p)?,
+        None => {
+            // (spec 031 FR128: an entry of this build's own, else one of stock Lake's)
+            let scope = crate::config::package::cache_scope(p.clone());
+            ours = crate::config::cache::last_entry(&jm.lake_cache(), &scope, input_hash).1;
+            crate::build::common::get_artifacts_using_cache_in(jm, &inst, input_hash, &p)?
+        }
     };
     let Some(outs) = got else {
-        return Ok(FetchState::Incomplete(saved));
+        return Ok(FetchState::Incomplete((saved, made)));
     };
     let oc = outs.ctor().expect("a ModuleOutputs");
     let pc = presetup.ctor().expect("a ModulePreSetup");
@@ -3381,8 +3393,7 @@ fn fetch_from_cache(
         let ltar_path =
             lean_types::init::system::file_path::FilePath::cast_ref(field(&ltar, 1)).clone();
         unpack_ltar_in(jm, m, &ltar_path, input_hash)?;
-        let r = crate::build::common::read_trace_file(md::trace_file(m.clone()), jm.log.take());
-        let saved2 = crate::build::common::adopt_log(jm, r)?;
+        let (saved2, made) = module_trace(jm, m)?;
         let inst2 = resolver(resolve_module_output_artifacts);
         match crate::build::common::get_artifacts_using_trace_in(
             jm, &inst2, input_hash, &saved2, &p,
@@ -3401,17 +3412,18 @@ fn fetch_from_cache(
                     Ok(FetchState::Complete(a))
                 }
             }
-            None => Ok(FetchState::Incomplete(saved2)),
+            None => Ok(FetchState::Incomplete((saved2, made))),
         }
     } else {
         let arts = oc.field(0).clone();
         if !crate::build::common::replay_cached_in(jm, input_hash, &saved) {
             jm.log
                 .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
-            jm.log.io(crate::build::common::write_fetch_trace(
+            jm.log.io(crate::build::common::write_fetch_trace_by(
                 md::trace_file(m.clone()),
                 input_hash,
                 descrs_json(&arts),
+                ours && crate::build::native_slean::slean_s_lean(),
             ))?;
         }
         let arts = if restore_all {
@@ -3510,6 +3522,16 @@ enum ElabPlan {
     Compile(PostCompile),
 }
 
+/// Module `m`'s saved trace, and who wrote the module (spec 017 FR73).
+fn module_trace(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    m: &Obj,
+) -> Result<(Obj, By), crate::util::elog::Failed> {
+    let file = crate::config::module::trace_file(m.clone());
+    let (r, made) = crate::build::common::read_trace(file, jm.log.take());
+    Ok((crate::build::common::adopt_log(jm, r)?, made))
+}
+
 /// `recBuildLean.fetchCore presetup` — fast phase (trace replay, cache lookup, `ltar` unpack).
 /// Returns [`ElabPlan::Compile`] whenever `build_lean_in` is required so the caller can hand off to
 /// `lake_workers::enqueue_lean_job` and free its `TaskManager` worker immediately (spec 044 DEC-8).
@@ -3524,8 +3546,7 @@ fn elab_fetch_prepare(
     let is_module = pc.u8(0) != 0;
     let (ce, gm) = module_instances(m, is_module);
     let old = lean_types::init::system::io::SystemTime::cast_ref(pc.field(1)).clone();
-    let r = crate::build::common::read_trace_file(md::trace_file(m.clone()), jm.log.take());
-    let saved = crate::build::common::adopt_log(jm, r)?;
+    let (saved, made) = module_trace(jm, m)?;
     let p = field(field(m, 0), 0).clone();
     let dep_hash = crate::build::trace::fields(&dep_trace).3;
     let check_up_to_date = |jm: &mut crate::build::job_m::JobM<'_>,
@@ -3534,19 +3555,26 @@ fn elab_fetch_prepare(
         if !crate::build::module_misc::check_artifacts_exist(m.clone(), is_module) {
             if status == 2 {
                 unpack_ltar_in(jm, m, &md::module_ltar_file(m.clone()), dep_hash)?;
-            } else {
-                return Ok(false);
+                // (an archive of another slean's: spec 017 FR73)
+                return Ok(module_trace(jm, m)?.1 != By::Another);
             }
+            return Ok(false);
         }
         Ok(true)
     };
+    // spec 017 FR73: what a slean with another number wrote is out of date, with `--old` too, which asks
+    // for no trace.
+    let replay = |jm: &mut crate::build::job_m::JobM<'_>, (saved, made): &(Obj, By)| match made {
+        By::Another => 0,
+        _ => crate::build::common::replay_if_in(jm, &ce, &gm, m, &dep_trace, saved, &old),
+    };
+    let saved = (saved, made);
     if crate::build::common::artifact_cache_writable(jm, &p) {
         let restore = crate::build::common::restore_all_artifacts(jm, &p);
         match fetch_from_cache(jm, m, presetup, saved, restore)? {
             FetchState::Complete(arts) => Ok(ElabPlan::Ready(arts)),
             FetchState::Incomplete(saved) => {
-                let status =
-                    crate::build::common::replay_if_in(jm, &ce, &gm, m, &dep_trace, &saved, &old);
+                let status = replay(jm, &saved);
                 if crate::build::common::is_up_to_date(status) && check_up_to_date(jm, status)? {
                     if crate::build::common::is_cacheable(status) {
                         let arts = cache_output_artifacts_in(jm, m, is_module, restore)?;
@@ -3566,7 +3594,7 @@ fn elab_fetch_prepare(
             }
         }
     } else {
-        let status = crate::build::common::replay_if_in(jm, &ce, &gm, m, &dep_trace, &saved, &old);
+        let status = replay(jm, &saved);
         if crate::build::common::is_up_to_date(status) {
             if check_up_to_date(jm, status)? {
                 Ok(ElabPlan::Ready(compute_artifacts_in(jm, m, is_module)?))
@@ -3577,10 +3605,7 @@ fn elab_fetch_prepare(
             match fetch_from_cache(jm, m, presetup, saved, true)? {
                 FetchState::Complete(arts) => Ok(ElabPlan::Ready(arts)),
                 FetchState::Incomplete(saved) => {
-                    let s = crate::build::common::replay_if_in(
-                        jm, &ce, &gm, m, &dep_trace, &saved, &old,
-                    );
-                    if crate::build::common::is_up_to_date(s) {
+                    if crate::build::common::is_up_to_date(replay(jm, &saved)) {
                         Ok(ElabPlan::Ready(compute_artifacts_in(jm, m, is_module)?))
                     } else {
                         Ok(ElabPlan::Compile(PostCompile::Plain))
@@ -4114,6 +4139,31 @@ impl slean_ir::fileenv::ModuleDirs for LibDirs {
     }
 }
 
+/// spec 015 FR80: what the C compiler is told of the module's C file besides its options
+/// ([`slean_ir::exe_object::c_args`]).
+fn own_c_args(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    m: &Obj,
+    c_file: &lean_types::init::system::file_path::FilePath,
+) -> Result<Vec<String>, crate::util::elog::Failed> {
+    use slean_ir::{exe_object, fileenv::FileEnv};
+    let at = c_file.to_string().as_str().to_string();
+    let c = std::fs::read_to_string(&at);
+    let c = c.map_err(|e| jm.log.error(&format!("failed to read {at}: {e}")))?;
+    let named = exe_object::c_librarys_functions(&c);
+    if named.is_empty() {
+        return Ok(Vec::new());
+    }
+    let tj = jm.fetch_info(infos::trans_imports(m.clone()))?;
+    let imports = jm.await_job(tj)?;
+    let lean = crate::build::common::lean_install(jm);
+    let lean_lib = lean.ctor().expect("a LeanInstall").field(3);
+    let dirs = LibDirs::of(field(jm.ctx, 1), lean_lib, m, &imports);
+    // (none where Lake's artifact cache has a module's files, under names of its own)
+    let env = FileEnv::open_executable(&ir_name(Name::cast_ref(field(m, 1))), &dirs).ok();
+    exe_object::c_args(env.as_ref(), &named).map_err(|e| jm.log.error(&e))
+}
+
 /// spec 017 DEC-10 (item 3 step B): in native mode, a module's `c.o` (what an executable links)
 /// compiled from its IR by slean-ir's AOT compiler (`slean_ir::exe_object`), no C file and no C
 /// compiler: its symbols are visible as `-DLEAN_EXPORTING` makes C's on ELF and Mach-O, so the
@@ -4280,6 +4330,7 @@ fn rec_build_ir_to_o(
                 cc_args.extend(strings(LArray::<LString>::cast_ref(l.field(18))));
                 cc_args.extend(weak.iter().cloned());
                 cc_args.extend(leanc.iter().cloned());
+                cc_args.extend(own_c_args(&mut jm, m, &c_file)?);
                 let cc =
                     lean_types::init::system::file_path::FilePath::cast_ref(l.field(14)).clone();
                 crate::build::common::compile_o_in(&mut jm, o_file, &c_file, &cc_args, &cc)
@@ -4373,12 +4424,14 @@ fn rec_build_c_to_o(
                 } else {
                     md::module_co_no_export_file(m.clone())
                 };
-                let job = crate::build::common::internal_build_lean_o(
+                let module = lean_obj::Shared::new(m.clone());
+                let job = crate::build::common::build_lean_o_with(
                     file,
                     cj,
                     md::module_weak_leanc_args(m.clone()),
                     LArray::from_vec(leanc),
                     LOption::from_obj(inc),
+                    move |jm, c_file| own_c_args(jm, module.get(), c_file),
                     fetch.clone(),
                     &cur,
                     stack,
@@ -5191,7 +5244,7 @@ pub fn setup_edited_module(
         let (pre, log) = parts(crate::build::job_monad::job_await(pj, log))?;
         note_native_imports(
             md::setup_file(m.clone()).to_string().as_str(),
-            &native_imports_of(Some(&m), LArray::<Obj>::cast_ref(&pre)),
+            &native_imports_of(Some(&m), LArray::<Obj>::cast_ref(&pre), ctx),
         );
         let r = module_fetch_import_libs_traced(
             &m,
@@ -5366,7 +5419,7 @@ pub fn setup_external_module(
         let (pre, log) = parts(crate::build::job_monad::job_await(pj, log))?;
         note_native_imports(
             file_name.as_str(),
-            &native_imports_of(None, LArray::<Obj>::cast_ref(&pre)),
+            &native_imports_of(None, LArray::<Obj>::cast_ref(&pre), ctx),
         );
         let (imp_job, mut log) = parts(fetch_import_libs(
             LArray::<Obj>::cast_ref(&pre),

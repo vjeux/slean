@@ -31,9 +31,6 @@ fn keep_entry_points() {
 #[cfg(slean_lake_linked)]
 fn run(args: Vec<CString>) -> i32 {
     keep_entry_points();
-    // spec 015 FR37: the workspace's ahead-of-time library update, which Lake's commands start in
-    // the background once its imports are built or fetched.
-    slean_lake::cli::main::set_aot_update(crate::aot::auto_update);
     // spec 044 DEC-8 / spec 017 DEC-13: run eligible module builds directly as in-process sessions
     // inside this multi-call `lake` binary (zero worker subprocesses, zero JSON pipes).
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]

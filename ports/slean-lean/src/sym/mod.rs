@@ -51,7 +51,6 @@ pub mod options_startup;
 pub mod pattern;
 pub mod proof_inst_info;
 pub mod replace_s;
-pub mod selftest;
 pub mod simp;
 pub mod sym_m;
 pub mod sym_startup;

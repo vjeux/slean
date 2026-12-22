@@ -1,0 +1,749 @@
+//! spec 040 FR103: random exports for the check of many declarations (`cargo xtask oracle export-fuzz`).
+//! The number of a case makes one file: a few hundred declarations of stock Lean's library, with slow
+//! right ones put between them, and up to three broken. slean's `leanchecker --from-export` answers on 1,
+//! 2, 16 and 64 threads, and stock Lean's says whether the answer is right: the verdict is its own, and
+//! where slean names a declaration, stock refuses the file up to it and accepts the file before it (which
+//! of several wrong ones stock names of the whole file goes by the hash of their names).
+
+use rayon::prelude::*;
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use crate::soundness_corpus::Rng;
+use slean_oracle::toolchain::users_command;
+
+/// The theorems whose exports are broken: each file holds what one of them needs, 10 to 700 declarations
+/// of every kind.
+const ROOTS: &[&str] = &[
+    "Nat.add_comm",
+    "List.map_append",
+    "List.reverse_reverse",
+    "Nat.gcd_comm",
+    "Int.add_assoc",
+    "funext",
+    "Classical.em",
+    "WellFounded.fix_eq",
+    "Option.map_some",
+    "Nat.div_add_mod",
+    "Subsingleton.elim",
+    "Array.size_push",
+    "Quotient.inductionOn",
+    "Nat.sub_add_cancel",
+    "Char.ofNat",
+    "List.mem_append",
+    "Fin.ext",
+    "Nat.strongRecOn",
+    "BitVec.add_comm",
+    "String.append_assoc",
+    "Int.emod_emod_of_dvd",
+    "Array.map_map",
+    "Prod.lex_def",
+    "Sum.inl.inj",
+    "Nat.le_antisymm",
+];
+
+/// The threads slean's checker answers on.
+const THREADS: [usize; 4] = [1, 2, 16, 64];
+/// How many cases a run makes when it is not told.
+const CASES: usize = 300;
+/// Past it a checker that has not answered is taken to never answer.
+const LIMIT: Duration = Duration::from_secs(120);
+/// The cases shown when the two sides differ.
+const SHOWN: usize = 5;
+/// The slow theorems compare `2^d` pairs, `d` one of these.
+const DEPTHS: std::ops::RangeInclusive<usize> = 3..=13;
+
+/// An export, or the start of one.
+#[derive(Clone, Default)]
+struct Export {
+    /// Its lines, without the first (the exporter's).
+    lines: Vec<String>,
+    /// Which of them declare something, and how many expressions the lines before each define.
+    decls: Vec<(usize, u64)>,
+    names: u64,
+    levels: u64,
+    exprs: u64,
+}
+
+impl Export {
+    fn name(&mut self, before: u64, s: &str) -> u64 {
+        self.names += 1;
+        let n = self.names;
+        (self.lines).push(json!({"in": n, "str": {"pre": before, "str": s}}).to_string());
+        n
+    }
+
+    fn expr(&mut self, kind: &str, e: Value) -> u64 {
+        let id = self.exprs;
+        self.exprs += 1;
+        self.lines.push(json!({kind: e, "ie": id}).to_string());
+        id
+    }
+
+    /// The constant `f` applied to `args`.
+    fn app(&mut self, f: u64, args: &[u64]) -> u64 {
+        let c = self.expr("const", json!({"name": f, "us": []}));
+        (args.iter()).fold(c, |f, a| self.expr("app", json!({"fn": f, "arg": a})))
+    }
+
+    fn arrow(&mut self, x: u64, a: u64, b: u64) -> u64 {
+        self.expr(
+            "forallE",
+            json!({"binderInfo": "default", "name": x, "type": a, "body": b}),
+        )
+    }
+
+    /// The line of declaration `d`, which is right or wrong, at its end.
+    fn declare(&mut self, d: &Value) {
+        self.decls.push((self.lines.len(), self.exprs));
+        self.lines.push(d.to_string());
+    }
+}
+
+/// The theorems a case may put anywhere into its file: by depth, the right and the wrong one of each.
+struct Slow {
+    /// What they need, declared at the start of every file.
+    prelude: Export,
+    right: Vec<Value>,
+    wrong: Vec<Value>,
+    /// The names `Slow.s0`, `Slow.s1`, … for those a case takes.
+    names: Vec<u64>,
+}
+
+/// `T : Type`, `t : T`, `f : T → T → T`, `g h : T → T`, `Q : T → T → Prop` and `q : (x y : T) → Q x y`; the
+/// definitions `a_i x := f (a_(i-1) (g x)) (a_(i-1) (h x))` with `a_0 x := x`, and the same as `b_i`; and
+/// for each depth `d` the statement `Q t (a_d t)` with the proofs `q t (b_d t)` and `q (g t) (b_d t)`,
+/// whose check compares `2^d` pairs, and then `t` with `t`, or with `g t`.
+fn slow() -> Slow {
+    let mut s = Export::default();
+    let ns = s.name(0, "Slow");
+    let axiom = |name: u64, ty: u64| json!({"axiom": {"isUnsafe": false, "levelParams": [], "name": name, "type": ty}});
+    s.levels = 1;
+    s.lines.push(json!({"il": 1, "succ": 0}).to_string());
+    let x = s.name(0, "x");
+    let ty = s.expr("sort", json!(1));
+    let prop = s.expr("sort", json!(0));
+    let [t_ty, t, f, g, h, q_ty, q] = ["T", "t", "f", "g", "h", "Q", "q"].map(|n| s.name(ns, n));
+    s.declare(&axiom(t_ty, ty));
+    let tt = s.app(t_ty, &[]);
+    s.declare(&axiom(t, tt));
+    let unary = s.arrow(x, tt, tt);
+    let binary = s.arrow(x, tt, unary);
+    s.declare(&axiom(f, binary));
+    s.declare(&axiom(g, unary));
+    s.declare(&axiom(h, unary));
+    let pred = s.arrow(x, tt, prop);
+    let pred = s.arrow(x, tt, pred);
+    s.declare(&axiom(q_ty, pred));
+    let (v0, v1) = (s.expr("bvar", json!(0)), s.expr("bvar", json!(1)));
+    let holds = s.app(q_ty, &[v1, v0]);
+    let holds = s.arrow(x, tt, holds);
+    let holds = s.arrow(x, tt, holds);
+    s.declare(&axiom(q, holds));
+    let (gx, hx) = (s.app(g, &[v0]), s.app(h, &[v0]));
+    let mut last = [0, 0];
+    let point = s.app(t, &[]);
+    let gt = s.app(g, &[point]);
+    let (mut right, mut wrong) = (Vec::new(), Vec::new());
+    for i in 0..=*DEPTHS.end() {
+        for (k, last) in ["a", "b"].iter().zip(&mut last) {
+            let n = s.name(ns, &format!("{k}{i}"));
+            let body = match i {
+                0 => v0,
+                _ => {
+                    let (l, r) = (s.app(*last, &[gx]), s.app(*last, &[hx]));
+                    s.app(f, &[l, r])
+                }
+            };
+            let value = s.expr(
+                "lam",
+                json!({"binderInfo": "default", "name": x, "type": tt, "body": body}),
+            );
+            s.declare(
+                &json!({"def": {"all": [n], "hints": {"regular": i + 1}, "levelParams": [],
+                "name": n, "safety": "safe", "type": unary, "value": value}}),
+            );
+            *last = n;
+        }
+        if DEPTHS.contains(&i) {
+            let (a, b) = (s.app(last[0], &[point]), s.app(last[1], &[point]));
+            let ty = s.app(q_ty, &[point, a]);
+            for (first, of) in [(point, &mut right), (gt, &mut wrong)] {
+                let value = s.app(q, &[first, b]);
+                // Its name is the case's to give.
+                of.push(json!({"thm": {"all": [0], "levelParams": [], "name": 0, "type": ty, "value": value}}));
+            }
+        }
+    }
+    let names = (0..16).map(|k| s.name(ns, &format!("s{k}"))).collect();
+    Slow {
+        prelude: s,
+        right,
+        wrong,
+        names,
+    }
+}
+
+/// How far the ids of a base's names, levels and expressions move to make room for [`Slow::prelude`]'s.
+#[derive(Clone, Copy)]
+struct Shift {
+    names: u64,
+    levels: u64,
+    exprs: u64,
+}
+
+/// `v`, the value of `key` in a line of an export, with its ids moved. (Name 0 is the anonymous one, level
+/// 0 is zero.)
+fn shift(v: &mut Value, key: &str, by: Shift) {
+    match v {
+        Value::Object(m) => m.iter_mut().for_each(|(k, x)| shift(x, k, by)),
+        Value::Array(xs) => xs.iter_mut().for_each(|x| shift(x, key, by)),
+        Value::Number(n) => {
+            let n = n.as_u64().unwrap_or(0);
+            let by = match key {
+                "in" | "pre" | "param" | "name" | "all" | "levelParams" | "typeName" | "induct"
+                | "ctor" | "ctors"
+                    if n > 0 =>
+                {
+                    by.names
+                }
+                "il" | "succ" | "max" | "imax" | "sort" | "us" if n > 0 => by.levels,
+                "ie" | "fn" | "arg" | "type" | "body" | "value" | "struct" | "rhs" | "expr" => {
+                    by.exprs
+                }
+                _ => 0,
+            };
+            *v = json!(n + by);
+        }
+        _ => {}
+    }
+}
+
+/// The export `text` with its ids after `before`'s, and the names of each declaration, dotted.
+fn read(text: &str, before: &Export) -> Result<(Export, Vec<Vec<String>>), String> {
+    let by = Shift {
+        names: before.names,
+        levels: before.levels,
+        exprs: before.exprs,
+    };
+    let mut e = Export {
+        exprs: before.exprs,
+        ..Default::default()
+    };
+    let mut dotted: HashMap<u64, String> = HashMap::new();
+    let mut declared = Vec::new();
+    for l in text.lines().skip(1).filter(|l| !l.is_empty()) {
+        let mut v: Value = serde_json::from_str(l).map_err(|err| format!("{l}: {err}"))?;
+        shift(&mut v, "", by);
+        if let Some(n) = v["in"].as_u64() {
+            let last = match (&v["str"]["str"], &v["num"]["i"]) {
+                (Value::String(s), _) => s.clone(),
+                (_, i) => i.to_string(),
+            };
+            let before = v["str"]["pre"].as_u64().or(v["num"]["pre"].as_u64());
+            let name = match before.and_then(|p| dotted.get(&p)) {
+                Some(p) => format!("{p}.{last}"),
+                None => last,
+            };
+            dotted.insert(n, name);
+        } else if v.get("ie").is_some() {
+            e.exprs += 1;
+        } else if v.get("il").is_none() {
+            let names = names_of(&v).iter().map(|n| dotted[n].clone()).collect();
+            declared.push(names);
+            e.decls.push((e.lines.len(), e.exprs));
+        }
+        e.lines.push(v.to_string());
+    }
+    Ok((e, declared))
+}
+
+/// The names a declaration's line declares.
+fn names_of(d: &Value) -> Vec<u64> {
+    let Some(body) = d.as_object().and_then(|m| m.values().next()) else {
+        return Vec::new();
+    };
+    let mut names: Vec<u64> = body["name"].as_u64().into_iter().collect();
+    for part in ["types", "ctors", "recs"] {
+        names.extend(
+            (body[part].as_array().into_iter().flatten()).filter_map(|c| c["name"].as_u64()),
+        );
+    }
+    names
+}
+
+/// A case: its file, line by line, and what was done to it.
+struct Case {
+    lines: Vec<String>,
+    /// The line of each declaration, and its names.
+    declared: Vec<(usize, Vec<String>)>,
+    done: Vec<String>,
+}
+
+/// Breaks the declaration `d` (which it may leave right: only stock Lean knows): `exprs` expressions are
+/// defined before it, and the declarations `earlier`. What it did, or `None` where there is nothing to break.
+fn break_it(d: &mut Value, exprs: u64, earlier: &[&Value], rng: &mut Rng) -> Option<String> {
+    let (kind, body) = d.as_object_mut()?.iter_mut().next()?;
+    if kind == "quot" || body["safety"].as_str().is_some_and(|s| s != "safe") {
+        return None;
+    }
+    // Another declaration's type or value (which is likelier to fit), or any expression.
+    let other = |field: &str, rng: &mut Rng| {
+        let of = (rng.range(4) > 0 && !earlier.is_empty())
+            .then(|| rng.pick(earlier))
+            .and_then(|e| e.as_object()?.values().next()?[field].as_u64());
+        of.unwrap_or_else(|| rng.next_u64() % exprs)
+    };
+    let part = if kind == "inductive" {
+        let of = *rng.pick(&["types", "ctors", "recs"]);
+        let parts = body[of].as_array_mut()?;
+        if parts.is_empty() {
+            return None;
+        }
+        let i = rng.range(parts.len());
+        &mut parts[i]
+    } else {
+        body
+    };
+    // Stock Lean works a type's own numbers out again and doesn't compare them (DIFFERENCES.md, "Checking
+    // exports"); it reads its number of parameters.
+    let own = |k: &str| k == "numNested" || k == "numIndices" && part.get("ctors").is_some();
+    let numbers: Vec<String> = (part.as_object()?.iter())
+        .filter(|(k, v)| k.starts_with("num") && !own(k) && v.is_u64())
+        .map(|(k, _)| k.clone())
+        .collect();
+    match rng.range(6) {
+        0 | 1 if part.get("value").is_some() => {
+            part["value"] = json!(other("value", rng));
+            Some("another value".into())
+        }
+        0 if part["rules"].as_array().is_some_and(|r| !r.is_empty()) => {
+            let rules = part["rules"].as_array_mut()?;
+            let i = rng.range(rules.len());
+            rules[i]["rhs"] = json!(rng.next_u64() % exprs);
+            Some("another rule".into())
+        }
+        2 if !numbers.is_empty() => {
+            let k = rng.pick(&numbers);
+            let n = part[k.as_str()].as_u64()?;
+            part[k.as_str()] = json!(if rng.coin() {
+                n + 1
+            } else {
+                n.saturating_sub(1)
+            });
+            Some(format!("another {k}"))
+        }
+        3 => {
+            let params = part["levelParams"].as_array_mut()?;
+            if params.is_empty() {
+                return None;
+            }
+            params.remove(rng.range(params.len()));
+            Some("a universe parameter less".into())
+        }
+        _ => {
+            part["type"] = json!(other("type", rng));
+            Some("another type".into())
+        }
+    }
+}
+
+/// Case `n`, from its number alone.
+fn case(n: u64, bases: &[(Export, Vec<Vec<String>>)], slow: &Slow) -> Case {
+    let mut rng = Rng(n.wrapping_mul(0x2545_f491_4f6c_dd1d));
+    let (base, names) = rng.pick(bases);
+    let mut done = Vec::new();
+    let mut broken: HashMap<usize, String> = HashMap::new();
+    // Before which of the base's declarations each slow theorem goes.
+    let mut put: Vec<(usize, usize, bool)> = (0..rng.range(7))
+        .map(|_| {
+            (
+                rng.range(base.decls.len()),
+                rng.range(slow.right.len()),
+                true,
+            )
+        })
+        .collect();
+    for _ in 0..*rng.pick(&[0, 1, 1, 1, 2, 2, 3]) {
+        if rng.range(4) == 0 {
+            put.push((
+                rng.range(base.decls.len()),
+                rng.range(slow.wrong.len()),
+                false,
+            ));
+            continue;
+        }
+        for _ in 0..20 {
+            let at = rng.range(base.decls.len());
+            let parse = |i: usize| serde_json::from_str::<Value>(&base.lines[base.decls[i].0]);
+            let Ok(mut d) = parse(at) else { continue };
+            let earlier: Vec<Value> = (0..5.min(at))
+                .filter_map(|_| parse(rng.range(at)).ok())
+                .collect();
+            let earlier: Vec<&Value> = earlier.iter().collect();
+            if let Some(what) = break_it(&mut d, base.decls[at].1, &earlier, &mut rng) {
+                done.push(format!("{} has {what}", names[at][0]));
+                broken.insert(at, d.to_string());
+                break;
+            }
+        }
+    }
+    put.sort();
+    let mut lines = vec![
+        json!({"meta": {"exporter": {"name": "lean4export", "version": "3.1.0"},
+        "format": {"version": "3.1.0"}, "lean": {"githash": "", "version": "4.36.0"}}})
+        .to_string(),
+    ];
+    let mut declared = Vec::new();
+    for l in &slow.prelude.lines {
+        lines.push(l.clone());
+    }
+    let mut slow_ones = put.iter().enumerate().peekable();
+    let mut next = 0;
+    for (i, &(at, _)) in base.decls.iter().enumerate() {
+        lines.extend(base.lines[next..at].iter().cloned());
+        next = at + 1;
+        while let Some(&(k, &(_, depth, right))) = slow_ones.peek().filter(|(_, p)| p.0 == i) {
+            slow_ones.next();
+            let mut d = if right { &slow.right } else { &slow.wrong }[depth].clone();
+            let name = slow.names[k];
+            d["thm"]["name"] = json!(name);
+            d["thm"]["all"] = json!([name]);
+            if !right {
+                done.push(format!(
+                    "Slow.s{k} is wrong after 2^{} steps",
+                    DEPTHS.start() + depth
+                ));
+            }
+            declared.push((lines.len(), vec![format!("Slow.s{k}")]));
+            lines.push(d.to_string());
+        }
+        declared.push((lines.len(), names[i].clone()));
+        lines.push(broken.get(&i).unwrap_or(&base.lines[at]).clone());
+    }
+    Case {
+        lines,
+        declared,
+        done,
+    }
+}
+
+/// What a checker says of a file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Answer {
+    Accept,
+    /// The declaration refused, by one of its names where the checker says one, and the first line of the
+    /// message.
+    Refuse(Option<String>, String),
+    /// Neither: what it said instead.
+    Other(String),
+}
+
+impl Answer {
+    fn of(code: Option<i32>, out: &str, err: &str) -> Answer {
+        let refused = out.strip_prefix("Lean default kernel rejects the solution: ");
+        if code == Some(0) && out == "Lean default kernel accepts the solution\n" {
+            return Answer::Accept;
+        }
+        if code == Some(1)
+            && let Some(why) =
+                refused.or(out.strip_prefix("Quotient post-check rejects the solution: "))
+        {
+            let mut lines = why.lines();
+            let first = lines.next().unwrap_or_default();
+            let plain = |name: &str| Some(name.replace(['«', '»'], ""));
+            if let Some(name) = (first.strip_prefix("while replaying declaration '"))
+                .and_then(|l| l.strip_suffix("':"))
+            {
+                return Answer::Refuse(plain(name), lines.next().unwrap_or_default().to_string());
+            }
+            // A constructor or recursor that is not the one the kernel makes, which stock Lean compares after
+            // every declaration.
+            let made = ["Invalid constructor ", "Invalid recursor "];
+            let name = made.iter().find_map(|m| first.strip_prefix(m));
+            return Answer::Refuse(name.and_then(plain), first.to_string());
+        }
+        Answer::Other(format!("exit {code:?}: {} {}", out.trim(), err.trim()))
+    }
+
+    /// Whether slean's answer `self` is stock's, whose message goes on with the terms it is about.
+    fn is(&self, stock: &Answer) -> bool {
+        match (self, stock) {
+            (Answer::Refuse(a, x), Answer::Refuse(b, y)) => a == b && y.starts_with(x.as_str()),
+            _ => self == stock,
+        }
+    }
+}
+
+/// What `leanchecker` says of the file at `path`, on `threads` threads where it takes a number (slean's).
+fn ask(leanchecker: &Path, path: &Path, threads: usize) -> Answer {
+    let mut cmd = users_command(leanchecker);
+    cmd.arg("--from-export")
+        .arg(path)
+        .env("LEAN_NUM_THREADS", threads.to_string());
+    // Stock's runs the `lean` it finds in `PATH`.
+    if let Some(bin) = leanchecker.parent() {
+        let rest = std::env::var_os("PATH").unwrap_or_default();
+        let dirs = std::iter::once(bin.to_path_buf()).chain(std::env::split_paths(&rest));
+        cmd.env("PATH", std::env::join_paths(dirs).unwrap_or_default());
+    }
+    match crate::ide_smoke::output_within(cmd, LIMIT) {
+        Ok(o) => Answer::of(
+            o.status.code(),
+            &String::from_utf8_lossy(&o.stdout),
+            &String::from_utf8_lossy(&o.stderr),
+        ),
+        Err(e) => Answer::Other(e),
+    }
+}
+
+/// What is not right about slean's answers to `case`, stock Lean's being the judge, and whether stock accepts
+/// it. The files go to `dir`, under `name`.
+fn judge(
+    case: &Case,
+    dir: &Path,
+    name: &str,
+    stock: &Path,
+    slean: &Path,
+) -> Result<(bool, Vec<String>), String> {
+    let write = |what: &str, lines: &[String]| -> Result<PathBuf, String> {
+        let path = dir.join(format!("{name}{what}.ndjson"));
+        std::fs::write(&path, lines.join("\n") + "\n")
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(path)
+    };
+    let whole = write("", &case.lines)?;
+    let theirs = ask(stock, &whole, 1);
+    let ours = THREADS.map(|n| ask(slean, &whole, n));
+    let mut wrong = Vec::new();
+    for (n, a) in THREADS.iter().zip(&ours) {
+        if *a != ours[0] {
+            wrong.push(format!("{n} threads: {a:?}, but one: {:?}", ours[0]));
+        }
+    }
+    let accepts = theirs == Answer::Accept;
+    match &ours[0] {
+        Answer::Refuse(Some(of), _) if !accepts => {
+            let line = case.declared.iter().find(|(_, names)| names.contains(of));
+            let Some(&(line, _)) = line else {
+                return Err(format!(
+                    "{}: no declaration is called {of}",
+                    whole.display()
+                ));
+            };
+            let before = ask(stock, &write("-before", &case.lines[..line])?, 1);
+            if before != Answer::Accept {
+                wrong.push(format!(
+                    "slean names {of}, but one before it is wrong: {before:?}"
+                ));
+            }
+            let with = ask(stock, &write("-with", &case.lines[..=line])?, 1);
+            if !ours[0].is(&with) {
+                wrong.push(format!(
+                    "slean: {:?}, stock Lean of the same declaration: {with:?}",
+                    ours[0]
+                ));
+            }
+        }
+        a if !a.is(&theirs) => wrong.push(format!("slean: {a:?}, stock Lean: {theirs:?}")),
+        _ => {}
+    }
+    if wrong.is_empty() {
+        for what in ["", "-before", "-with"] {
+            let _ = std::fs::remove_file(dir.join(format!("{name}{what}.ndjson")));
+        }
+    }
+    Ok((accepts, wrong))
+}
+
+/// Stock Lean's exports of what each of [`ROOTS`] needs.
+fn bases(stock: &Path, before: &Export) -> Result<Vec<(Export, Vec<Vec<String>>)>, String> {
+    let leanexport = stock.with_file_name("leanexport");
+    ROOTS
+        .par_iter()
+        .map(|root| {
+            let mut cmd = users_command(&leanexport);
+            let bin = stock.parent().unwrap_or(Path::new("."));
+            cmd.args(["Init", "--", root]).env("PATH", bin);
+            let o = crate::ide_smoke::output_within(cmd, LIMIT)
+                .map_err(|e| format!("leanexport of {root}: {e}"))?;
+            if !o.status.success() {
+                return Err(format!(
+                    "leanexport of {root}: {}",
+                    String::from_utf8_lossy(&o.stderr)
+                ));
+            }
+            read(&String::from_utf8_lossy(&o.stdout), before)
+        })
+        .collect()
+}
+
+pub fn run(
+    slean_arg: Option<&Path>,
+    stock_arg: Option<&Path>,
+    allow_other_reference: bool,
+    jobs: Option<usize>,
+    seed: Option<u64>,
+    cases: Option<usize>,
+) -> Result<(), String> {
+    let t0 = Instant::now();
+    let (slean, stock, _) =
+        crate::soundness_corpus::resolve_pair(slean_arg, stock_arg, allow_other_reference)?;
+    let [stock, slean] = [&stock.lean, &slean.lean].map(|l| l.with_file_name("leanchecker"));
+    let first = seed.unwrap_or(1);
+    let count = cases.unwrap_or(CASES).max(1) as u64;
+    let dir = crate::util::repo_root().join("target/export-fuzz");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let slow = slow();
+    let bases = bases(&stock, &slow.prelude)?;
+
+    let cpus = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(jobs.unwrap_or(cpus.min(32)))
+        .build()
+        .map_err(|e| format!("rayon pool: {e}"))?;
+    let found: Vec<Result<_, String>> = pool.install(|| {
+        (first..first + count)
+            .into_par_iter()
+            .map(|n| {
+                let case = case(n, &bases, &slow);
+                let (accepted, wrong) = judge(&case, &dir, &format!("case-{n}"), &stock, &slean)?;
+                Ok((n, accepted, wrong, case.done))
+            })
+            .collect()
+    });
+    let (mut accepted, mut bad) = (0, 0);
+    for r in found {
+        let (n, right, wrong, done) = r?;
+        accepted += right as u64;
+        bad += !wrong.is_empty() as usize;
+        if !wrong.is_empty() && bad <= SHOWN {
+            println!(
+                "case {n} ({}):",
+                if done.is_empty() {
+                    "nothing broken".into()
+                } else {
+                    done.join("; ")
+                }
+            );
+            for w in wrong {
+                println!("  {w}");
+            }
+            println!(
+                "  the file: {}",
+                dir.join(format!("case-{n}.ndjson")).display()
+            );
+        }
+    }
+    println!(
+        "{count} exports, {accepted} accepted by stock Lean, {bad} answered otherwise by slean"
+    );
+    // A generator whose files are all refused, or all accepted, would find little.
+    if count >= 100 && (accepted < count / 20 || accepted > count - count / 5) {
+        return Err("export-fuzz: stock Lean gave nearly every file one verdict".into());
+    }
+    if bad > 0 {
+        return Err(format!(
+            "export-fuzz: {bad} answers are not right (--seed {first} --cases {count})"
+        ));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    println!(
+        "export-fuzz: OK, cases {first} to {}, each on {THREADS:?} threads, in {:.1} s",
+        first + count - 1,
+        t0.elapsed().as_secs_f64()
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 040 FR103: what a checker prints is read as its verdict, the declaration it names (without the
+    /// marks Lean puts around an odd name) and the kernel's message; anything else is no verdict.
+    #[test]
+    fn a_checkers_answer_is_read() {
+        let stock = "Lean default kernel rejects the solution: while replaying declaration 'A.«b c»':\n(kernel) declaration type mismatch, 'A.«b c»' has type\n  Nat\n";
+        let slean = "Lean default kernel rejects the solution: while replaying declaration 'A.«b c»':\n(kernel) declaration type mismatch, 'A.«b c»'\n";
+        let other = "Lean default kernel rejects the solution: while replaying declaration 'A.d':\n(kernel) function expected\n";
+        let [a, b, c] = [stock, slean, other].map(|t| Answer::of(Some(1), t, ""));
+        assert!(
+            b.is(&a) && !c.is(&a) && !Answer::Accept.is(&a),
+            "{a:?} {b:?} {c:?}"
+        );
+        assert!(matches!(&a, Answer::Refuse(Some(n), _) if n == "A.b c"));
+        let accept = "Lean default kernel accepts the solution\n";
+        assert_eq!(Answer::of(Some(0), accept, ""), Answer::Accept);
+        // A verdict with another exit code, or none, is no answer, and never stock's.
+        for (code, text) in [
+            (Some(1), accept),
+            (None, accept),
+            (Some(0), stock),
+            (Some(1), ""),
+        ] {
+            let x = Answer::of(code, text, "");
+            assert!(
+                matches!(x, Answer::Other(_)) && !x.is(&a) && !x.is(&Answer::Accept),
+                "{x:?}"
+            );
+        }
+        // A constructor that is not the kernel's names its declaration too.
+        let made = "Lean default kernel rejects the solution: Invalid constructor T.mk\n";
+        let x = Answer::of(Some(1), made, "");
+        assert!(
+            matches!(&x, Answer::Refuse(Some(n), m) if n == "T.mk" && m == "Invalid constructor T.mk")
+        );
+    }
+
+    /// spec 040 FR103: a base's ids move past those of the slow theorems, but not the anonymous name's and
+    /// level zero's, and its names are read.
+    #[test]
+    fn an_export_is_read_with_its_ids_moved() {
+        let text = concat!(
+            "{\"meta\":{}}\n",
+            "{\"in\":1,\"str\":{\"pre\":0,\"str\":\"A\"}}\n",
+            "{\"in\":2,\"num\":{\"pre\":1,\"i\":7}}\n",
+            "{\"il\":1,\"succ\":0}\n",
+            "{\"ie\":0,\"sort\":0}\n",
+            "{\"ie\":1,\"sort\":1}\n",
+            "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":2,\"type\":1}}\n",
+        );
+        let slow = slow();
+        let p = &slow.prelude;
+        let (e, names) = read(text, p).unwrap();
+        assert_eq!(names, [["A.7"]]);
+        let at = |i: usize| serde_json::from_str::<Value>(&e.lines[i]).unwrap();
+        assert_eq!(
+            at(1),
+            json!({"in": p.names + 2, "num": {"pre": p.names + 1, "i": 7}})
+        );
+        assert_eq!(at(2), json!({"il": p.levels + 1, "succ": 0}));
+        assert_eq!(at(3), json!({"ie": p.exprs, "sort": 0}));
+        assert_eq!(at(5)["axiom"]["type"], json!(p.exprs + 1));
+        assert_eq!(e.decls, [(5, p.exprs + 2)]);
+    }
+
+    /// spec 040 FR103: a case is made from its number alone, its declarations in the base's order.
+    #[test]
+    fn a_case_is_its_numbers() {
+        let slow = slow();
+        let text = "{}\n{\"in\":1,\"str\":{\"pre\":0,\"str\":\"A\"}}\n{\"ie\":0,\"sort\":0}\n{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":0}}\n";
+        let bases = [read(text, &slow.prelude).unwrap()];
+        let cases: Vec<Case> = (0..60).map(|n| case(n, &bases, &slow)).collect();
+        assert!((0..60).all(|n| case(n, &bases, &slow).lines == cases[n as usize].lines));
+        let broken = cases.iter().filter(|c| !c.done.is_empty()).count();
+        assert!((20..60).contains(&broken), "{broken} of 60 broken");
+        for c in &cases {
+            assert!(
+                c.declared
+                    .iter()
+                    .all(|(l, _)| c.lines[*l].starts_with("{\"thm\"")
+                        || c.lines[*l].starts_with("{\"axiom\""))
+            );
+        }
+    }
+}

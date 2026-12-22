@@ -15,10 +15,7 @@
 
 #![forbid(unsafe_code)]
 
-/// spec 015: the ahead-of-time library of a workspace's packages (`slean build --aot`).
-mod aot;
-mod aot_scan;
-/// `slean build`, `slean setup-file`, `slean serve`: slean's `lake` and the AOT library.
+/// `slean build`, `slean setup-file`, `slean serve`: slean's `lake`.
 mod build_cli;
 /// spec 028 FR5, spec 004 FR37: `bv_decide`'s in-process CaDiCaL search, registered into
 /// slean-lean's port at startup.
@@ -29,9 +26,6 @@ mod gc;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod lake_worker;
 mod repl;
-/// spec 044 FR23: the session server of `lean FILE.lean` runs and the language server's workers.
-#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-mod session_server;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod worker_decline;
 /// The REPL's input parsing (spec 034 FR1), for slean-fuzz's adversarial suites (spec 003 FR18).
@@ -124,11 +118,13 @@ pub fn library_setup() {
         slean_base::panic::install_hook();
         slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
         slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
-        // spec 035 FR33: the rest of `Lean` waits for the program's first use of it (not in slean's
-        // own binary, which exports this setup too: its `lean`, `lake` and servers initialize as
-        // before, the watchdog by its own initializer).
-        #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+        // Not in slean's own binary, which exports this setup too: its `lean`, `lake` and servers
+        // initialize as before, the watchdog by its own initializer.
         if !SLEAN_BINARY.load(std::sync::atomic::Ordering::SeqCst) {
+            // The program's own code.
+            slean_base::natives::note_foreign_code();
+            // spec 035 FR33: the rest of `Lean` waits for the program's first use of it.
+            #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
             deferred_init::defer_for_program();
         }
     });
@@ -194,11 +190,18 @@ fn record_invocation() {
 /// The `slean` binary's `main` (the multi-call `lean`, spec 004 FR26).
 pub fn main() {
     SLEAN_BINARY.store(true, std::sync::atomic::Ordering::SeqCst);
+    // spec 044 FR49: the idle process whose id is a module's
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|a| a == slean_rt::own_pid::IDLE_FLAG)
+    {
+        let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink());
+        return;
+    }
     // spec 044 FR41: where the build that started this process has its runs noted
     slean_rt::runs::read_environment();
     // spec 042 FR6: the language server (`lean --server`, the watchdog) and every process it
-    // starts (its session server, whose sessions the workers are, and the workers' shims; the
-    // flag is inherited) map no transparent huge page.
+    // starts (its workers: the flag is inherited) map no transparent huge page.
     #[cfg(target_os = "linux")]
     if std::env::args_os().nth(1).is_some_and(|a| a == "--server") {
         let _ = nix::sys::prctl::set_thp_disable(true);
@@ -207,12 +210,8 @@ pub fn main() {
     // threads share grows only after an RCU grace period, seconds on a loaded machine)
     slean_rt::init::reserve_fd_table();
     // spec 010 FR38: glibc's heap tuned before anything allocates much; spec 042 FR8: the
-    // language server's session server maps its large blocks apart
-    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-    let language_server =
-        session_server::language_servers(&std::env::args_os().collect::<Vec<_>>());
-    #[cfg(not(all(target_os = "linux", feature = "slean-runtime")))]
-    let language_server = false;
+    // language server's file workers map their large blocks apart.
+    let worker = std::env::args_os().nth(1).is_some_and(|a| a == "--worker");
     // The kernel checker's runs (`leanchecker --from-export`) keep glibc's growing thresholds,
     // as the standalone `slean-kcheck` does.
     let checker = {
@@ -221,7 +220,7 @@ pub fn main() {
             .is_some_and(|p| slean_rt::io::tool_named(p, &["leanchecker"]).is_some())
             && args.iter().skip(1).any(|a| a == "--from-export")
     };
-    slean_rt::alloc::tune_system_heap(if language_server {
+    slean_rt::alloc::tune_system_heap(if worker {
         slean_rt::alloc::LANGUAGE_SERVER_MMAP_THRESHOLD_KIB
     } else if checker {
         slean_rt::alloc::CHECKER_MMAP_THRESHOLD_KIB
@@ -343,16 +342,6 @@ pub fn main() {
         }
         _ => {}
     }
-    // spec 044 FR23: the session server, which runs `lean FILE.lean` runs and the language
-    // server's workers as sessions of its process (slean's runtime on Linux only).
-    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-    if args.get(1).is_some_and(|a| a == session_server::FLAG) {
-        let rest: Vec<String> = args[2..]
-            .iter()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        std::process::exit(session_server::main(&rest));
-    }
     // spec 031 FR66: the worker slean's `lake build` runs its modules in.
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
     if args.get(1).is_some_and(|a| a == lake_worker::FLAG) {
@@ -367,9 +356,6 @@ pub fn main() {
         std::process::exit(0);
     }
     let args = proof_cache_flag(args);
-    // Native code of the packages, from `slean build`: decided from the
-    // imported modules (spec 015 FR4).
-    crate::aot::set_up();
     // spec 017 FR47: what the run read of regions (SLEAN_LOG=region-stats),
     // written as the process exits: Lean's shell ends with `IO.Process.exit`.
     if slean_base::log("region-stats").is_some() {
@@ -393,8 +379,8 @@ pub fn main() {
 }
 
 /// spec 017 DEC-8: `--no-proof-cache` turns the proof-term cache off (slean-elab's `proof_cache`,
-/// on by default) and leaves the command line: Lean's own option parsing never sees it (a session
-/// server declines a run with it: the cache is the process's, spec 044 FR23).
+/// on by default) and leaves the command line: Lean's own option parsing never sees it (a lake worker
+/// declines a run with it: the cache is the process's, spec 044 FR23).
 pub(crate) fn proof_cache_flag<S: AsRef<std::ffi::OsStr>>(args: Vec<S>) -> Vec<S> {
     if !args.iter().any(|a| a.as_ref() == "--no-proof-cache") {
         return args;

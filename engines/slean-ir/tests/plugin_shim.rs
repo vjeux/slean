@@ -37,8 +37,7 @@ fn dynamic_symbols(path: &std::path::Path) -> (HashSet<String>, HashSet<String>)
 fn a_shim_defines_what_the_process_lacks_and_imports_what_it_has() {
     // Object code calls these, which build.rs exports from this test binary.
     std::hint::black_box(slean_ir::interp::slean_ir_throw as *const ());
-    std::hint::black_box(slean_ir::jit::aot::slean_aot_resolve as *const ());
-    let dir = abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = abi::toolchain_dir().expect("stock Lean's toolchain");
     abi::load_toolchain(&dir).expect("load libleanshared");
     let plugin = dir.join("lib/lean-beam/libbeam_Beam_LSP.so");
     let lacked: HashSet<String> = shim::undefined_symbols(&plugin)
@@ -105,108 +104,6 @@ fn a_shim_defines_what_the_process_lacks_and_imports_what_it_has() {
     let _ = std::fs::remove_dir_all(&out);
 }
 
-/// spec 015 FR13 with FR18: an ahead-of-time library calling a function of Lean's own libraries
-/// that this slean lacks natively (as it lacks those it ported to Rust and dropped from its
-/// binary: the library would not load) gets that function's shim, named by the library's note,
-/// which the loader loads and initializes first; with every function there, no shim and no note;
-/// and what the loading process lacks decides, not the note: a library noted without a shim gets
-/// one as it loads in a process that lacks a function. (Iris's library, Dec 13:
-/// `l_Lean_Expr_getMVarDependencies` and `l_Lean_Meta_SynthInstance_tryResolve`, "undefined
-/// symbol", no ahead-of-time code at all.)
-#[test]
-fn an_aot_library_calling_functions_slean_lacks_gets_their_shim() {
-    use slean_ir::fileenv::FileEnv;
-    use slean_ir::jit::aot;
-    use std::sync::Arc;
-    std::hint::black_box(slean_ir::interp::slean_ir_throw as *const ());
-    std::hint::black_box(slean_ir::jit::aot::slean_aot_resolve as *const ());
-    let tc = abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
-    abi::load_toolchain(&tc).expect("load libleanshared");
-    let dir = std::env::temp_dir().join(format!("slean-aot-shim-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(
-        dir.join("Use.lean"),
-        "def Use.f (n : Nat) : String := toString (List.range n)\n",
-    )
-    .unwrap();
-    let out = std::process::Command::new(tc.join("bin").join("lean"))
-        .args(["-o", "Use.olean", "Use.lean"])
-        .current_dir(&dir)
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let search = [dir.clone(), tc.join("lib/lean")];
-    let env = FileEnv::open_modules(&[slean_ir::Name::from_dotted("Use")], &search).unwrap();
-    let info = env
-        .module_infos()
-        .unwrap()
-        .into_iter()
-        .find(|m| m.name.to_string() == "Use")
-        .expect("Use");
-    let (objs, _) =
-        aot::compile_modules(Arc::new(env), &[Arc::new(info)], &dir.join("o"), 1).unwrap();
-    let lib = dir.join("libuse.slean.so");
-    aot::link_shared_sealed(&objs, &lib, &KEY).unwrap();
-    let gone = shim::undefined_symbols(&lib)
-        .unwrap()
-        .into_iter()
-        .find(|s| s.starts_with("l_"))
-        .expect("a function of Lean's libraries");
-    let has = |s: &str| *s != *gone && !abi::lookup_symbol(s).is_null();
-    let cache = dir.join("cache");
-    let made = shim::note_library_shim(&lib, &search, &cache, &has, &KEY)
-        .unwrap()
-        .expect("a shim");
-    let (defined, _) = dynamic_symbols(&made);
-    assert!(defined.contains(&gone), "{gone}: not defined by the shim");
-    let note = std::fs::read_to_string(shim::library_note(&lib)).unwrap();
-    assert!(note.trim().starts_with("SleanPluginShim_"), "{note}");
-    shim::load_library_shim(&lib, &search, &cache, &has, &KEY)
-        .expect("the shim loads and initializes");
-    seal::load_with(&KEY, &lib).expect("the library loads");
-    // spec 003 FR14: a shim changed after it was sealed is never loaded: it is built again (and
-    // sealed) first, here for a process that still lacks the function.
-    let mut bytes = std::fs::read(&made).unwrap();
-    let last = bytes.len() - 1;
-    bytes[last] ^= 0xff;
-    let edited = cache.join("edited.so");
-    std::fs::write(&edited, &bytes).unwrap();
-    std::fs::rename(&edited, &made).unwrap();
-    assert!(
-        seal::verify_with(&KEY, &made).is_err(),
-        "the change breaks its seal"
-    );
-    shim::load_library_shim(&lib, &search, &cache, &has, &KEY).expect("rebuilt, then loaded");
-    seal::verify_with(&KEY, &made).expect("rebuilt and sealed");
-    // Lost from the cache, for a process that lacks nothing: nothing to build or load.
-    std::fs::remove_file(&made).unwrap();
-    let all = |s: &str| !abi::lookup_symbol(s).is_null();
-    shim::load_library_shim(&lib, &search, &cache, &all, &KEY).expect("nothing to load");
-    assert!(!made.exists(), "nothing built");
-    assert_eq!(
-        shim::note_library_shim(&lib, &search, &cache, &all, &KEY),
-        Ok(None)
-    );
-    assert!(!shim::library_note(&lib).exists(), "the note is removed");
-    // A library noted without a shim (a process that lacked nothing linked it) loads in a process
-    // that lacks a function: what this process lacks decides, and its shim is built then
-    // (bsd-further's library, Dec 20: `undefined symbol: l_System_SearchPath_toString`).
-    shim::load_library_shim(&lib, &search, &cache, &has, &KEY).expect("built, then loaded");
-    let note = std::fs::read_to_string(shim::library_note(&lib)).expect("the note names a shim");
-    let built = cache.join(format!("{}{}", note.trim(), std::env::consts::DLL_SUFFIX));
-    let (defined, _) = dynamic_symbols(&built);
-    assert!(
-        defined.contains(&gone),
-        "{gone}: defined by the shim built as the library loads"
-    );
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
 /// The names of the global symbols the object file `path` defines and those it references.
 fn object_symbols(path: &std::path::Path) -> (HashSet<String>, HashSet<String>) {
     use cranelift_object::object::read::{Object, ObjectSymbol};
@@ -229,7 +126,7 @@ fn object_symbols(path: &std::path::Path) -> (HashSet<String>, HashSet<String>) 
 #[test]
 fn a_shim_compiles_the_boxed_wrapper_of_what_it_compiles() {
     use slean_ir::fileenv::FileEnv;
-    let tc = abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let tc = abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-shim-boxed-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -269,7 +166,7 @@ fn closure_calls_use_lean_apply_n_direct() {
     use slean_ir::fileenv::FileEnv;
     use slean_ir::jit::aot;
     use std::sync::Arc;
-    let tc = abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let tc = abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-apply-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -315,7 +212,7 @@ fn closure_calls_use_lean_apply_n_direct() {
 /// toolchain's is compiled, the user's left missing.
 #[test]
 fn a_shim_takes_only_the_toolchains_modules() {
-    let sysroot = abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-shim-user-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -395,7 +292,7 @@ fn a_shim_takes_only_the_toolchains_modules() {
 #[test]
 fn a_shims_name_changes_with_the_ir_it_is_compiled_from() {
     let lib = abi::toolchain_dir()
-        .expect("Lean v4.36.0 toolchain")
+        .expect("stock Lean's toolchain")
         .join("lib/lean");
     let root = std::env::temp_dir().join(format!("slean-shim-name-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

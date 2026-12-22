@@ -51,7 +51,7 @@
 //! runtime's per-thread machinery; or what a session switch hook resets); or, for a global only,
 //! `process` (shared by every session by design, none observing it as its own: the runtime's
 //! machinery, a counter that only needs to be unique or is read for a log, work in progress each
-//! item of which is its own run's, or state set by an option the session server declines, FR12),
+//! item of which is its own run's, or state set by an option a process of sessions declines, FR12),
 //! with a reason. `TODO` is no class: `--write` appends each unclassified item as a `TODO` line, which the
 //! gate refuses, so the file says what remains.
 //!

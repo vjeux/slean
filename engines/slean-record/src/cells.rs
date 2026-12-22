@@ -9,7 +9,7 @@
 //! on from one version of the file to the next, as in Lean's own server. A command that writes
 //! another's cell is never given back: Lean would write it again.
 
-use crate::{CURRENT, Fp, PerSession, Read, Recording, record_frame_with, wrote};
+use crate::{CURRENT, Fp, PerSession, Read, Recording, record_with, wrote};
 use rustc_hash::FxHashMap;
 
 /// The mark of a cell the frame's command made ([`shared`]).
@@ -54,7 +54,7 @@ pub fn shared(cell: usize) {
 /// where the reads of an extension's state are off, [`crate::unrecorded`]: whoever turned them off
 /// records those itself, and knows nothing of what the code it runs does with cells.)
 pub fn read(cell: usize) {
-    record_frame_with(key(cell), || times_written(cell as u64));
+    record_with(key(cell), || times_written(cell as u64));
 }
 
 /// The cell was written; `registry` when it is one of the builtin initializers'.

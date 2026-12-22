@@ -307,12 +307,10 @@ fn decide_cached(env: &Environment, d: &LDecl) -> (R<Environment>, Decided) {
     // Under `diagnostics`, the check counts the definitions it unfolds (spec 014 FR15; their
     // counts are the evaluation-based kernel's, spec 001 DEC-6).
     let diag = env.get_diag().is_enabled();
-    // A cancelled check stops as Lean's kernel stops one (spec 014 FR15).
-    if crate::interrupt::cancel_requested() {
-        return (
-            Err(Box::new(crate::exception::KernelError::Interrupted)),
-            Decided::Undecided,
-        );
+    // A cancelled check, or one in a process past its memory limit, stops as Lean's kernel stops one
+    // (spec 014 FR15, FR31).
+    if let Some(ex) = crate::interrupt::stop_at_start().and_then(limit_exception) {
+        return (Err(ex), Decided::Undecided);
     }
     if matches!(kind, DeclKind::Inductive | DeclKind::Quot) {
         return match nbe_inductive_caught(env, d, diag) {
@@ -482,8 +480,8 @@ fn counted_check(env: &Environment, d: &LDecl, diag: bool) -> (Verdict, Option<V
 /// definitions on a thread with less than the evaluation-based kernel's margin left.
 const BIG_STACK: usize = 1 << 30;
 
-/// [`counted_check`] on a thread of its own with a [`BIG_STACK`] stack, in this thread's kernel
-/// scope, whose tick count it leaves where the check ends.
+/// [`counted_check`] on a thread of its own with a [`BIG_STACK`] stack, in this thread's session (whose
+/// stores it takes, [`KNOWNS`]) and kernel scope, whose tick count it leaves where the check ends.
 fn counted_check_on_big_stack(
     env: &Environment,
     d: &LDecl,
@@ -509,7 +507,7 @@ fn counted_check_on_big_stack(
         std::thread::Builder::new()
             .name("slean-kernel-deep".into())
             .stack_size(BIG_STACK)
-            .spawn_scoped(s, run)
+            .spawn_scoped(s, lean_obj::session::carry(run))
             .map(|h| h.join())
     });
     match joined {
@@ -749,7 +747,7 @@ const LOCAL_KV: u64 = 1 << 63;
 fn kv_marker(slot: u64) -> KVMap {
     KVMap(vec![(
         NameId::ANONYMOUS,
-        slean_term::DataValue::Nat(slean_term::NatValue::Small(slot)),
+        slean_term::DataValue::Kept(slean_term::Keeper::Declarations, slot),
     )])
 }
 
@@ -1745,8 +1743,6 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             return Ok(None);
         }
         let n = lean_name(name, &*local, self.names);
-        // spec 043 FR13: the check depends on the constant, whatever the environment holds of it.
-        sink_const(&n);
         let Some(ci) = self.find(&n) else {
             record_read(&n, None, false);
             return Ok(None);
@@ -1819,7 +1815,6 @@ impl slean_kernel::EnvLoader for Loader<'_> {
     /// its record left out (`Dec::values`): decoded from Lean's environment into the overlay.
     fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
         let n = lean_name(name, &*local, self.names);
-        sink_const(&n);
         let Some(ci) = self.find(&n) else {
             return Err("a value of a constant the environment no longer has".into());
         };
@@ -1848,18 +1843,6 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         }
         self.asked.borrow_mut().push((n.into_obj(), ci));
         Ok(e)
-    }
-}
-
-/// spec 043 FR13: a constant a check loaded, sunk (when the run sinks its reads of its imports'
-/// state) as a read of its whole value: the store keeps an imported constant for the rest of the
-/// session, so its first load in a file stands for every later use.
-fn sink_const(n: &lean_types::init::prelude::Name) {
-    if slean_record::import_reads::on() {
-        slean_record::import_reads::record_imported(
-            slean_record::keyed::name_fp(n),
-            slean_record::ConstPart::Body,
-        );
     }
 }
 
@@ -2030,7 +2013,7 @@ struct Known {
     objs: FxHashMap<NameId, (SharedObj, bool)>,
     /// The last worker's large allocations, encapsulated behind [`cache_access::SharedBuffers`].
     buffers: cache_access::SharedBuffers,
-    /// [`regions_epoch`] when this was made: once it moves, nothing held here is touched again.
+    /// [`regions_epoch`] when this was made: once it moves, no object held here is touched again.
     epoch: u64,
     /// Every constant of [`BUILTINS`] is decoded.
     builtins: bool,
@@ -2062,21 +2045,15 @@ struct Known {
     kvt: SharedKvTable,
 }
 
-/// How many times regions were freed (`Environment.freeRegions`, slean-lean's `env::free_regions`
-/// counts them): a cache that holds objects across declarations (the fast kernel's decoder on
-/// `addDecl`, spec 014 FR15) must not touch them again once this moves (it forgets them instead
-/// of releasing them).
-pub static REGIONS_FREED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-/// [`REGIONS_FREED`] now.
+/// The runtime's count of regions freed (spec 003 FR17): a store that was in use when it moved
+/// ([`let_go`] releases the others) forgets its objects, whose file may be another by now.
 fn regions_epoch() -> u64 {
-    REGIONS_FREED.load(std::sync::atomic::Ordering::SeqCst)
+    slean_rt::containers::regions::generation()
 }
 
 impl Drop for Known {
-    /// After the imports' regions are freed (`Environment.freeRegions`: leanchecker, between
-    /// modules), the objects held here may point into unmapped memory, and releasing one reads
-    /// it: they are forgotten instead.
+    /// Once a region was freed, an object held here may lie in it, and releasing it reads what the
+    /// file holds by now, if anything: the objects are forgotten instead.
     fn drop(&mut self) {
         if self.epoch != regions_epoch() {
             std::mem::forget(std::mem::take(&mut self.objs));
@@ -2091,6 +2068,15 @@ impl Drop for Known {
                 &mut *self.kvt.lock().unwrap_or_else(|e| e.into_inner()),
             ));
         }
+    }
+}
+
+/// Lets go of the stores no check is using, the bound session's: a program frees a region
+/// (`slean_rt::containers::regions::at_free`, spec 003 FR17), in which what they hold may lie.
+pub(crate) fn let_go() {
+    for pool in [KNOWNS.get(), KNOWNS_THEOREMS.get()] {
+        let stores = std::mem::take(&mut *pool.lock().unwrap_or_else(|e| e.into_inner()));
+        drop(stores);
     }
 }
 
@@ -2357,10 +2343,7 @@ fn check_with<P: cache_access::CachePolicy>(
                                 frozen, env_ref, buffers, &loading,
                             );
                         w.set_stack_room(room);
-                        w.set_limits(
-                            crate::interrupt::heartbeat_budget().map(|h| h as u64),
-                            Some(crate::interrupt::cancel_requested),
-                        );
+                        w.set_limits(crate::interrupt::limits());
                         let r = if quot {
                             w.add_quot()
                         } else {
@@ -2380,10 +2363,7 @@ fn check_with<P: cache_access::CachePolicy>(
                     // A runaway check stops (past the scope's heartbeat limit, counted in
                     // slean-kernel's steps) and a cancelled one too, both without a verdict: the
                     // reference then times out or stops as Lean does.
-                    w.set_limits(
-                        crate::interrupt::heartbeat_budget().map(|h| h as u64),
-                        Some(crate::interrupt::cancel_requested),
-                    );
+                    w.set_limits(crate::interrupt::limits());
                     setup.set(t1.elapsed());
                     // The declaration's constants, decoded into the worker's overlay at orders 1..
                     // (index 0 is never checked), and gone with the check.
@@ -2473,8 +2453,9 @@ fn check_with<P: cache_access::CachePolicy>(
     match r {
         Ok(()) => Verdict::Accept,
         Err(e) => match e.failure {
-            slean_kernel::Failure::Reject => Verdict::Reject(e.msg.clone()),
             slean_kernel::Failure::Decline => Verdict::Decline(e.msg.clone()),
+            // (No declaration of the elaborator's is an export's block, which alone is malformed.)
+            _ => Verdict::Reject(e.msg.clone()),
         },
     }
 }
@@ -2776,7 +2757,6 @@ fn bring_base<B: TermsMut>(
             .iter()
             .map(|path| {
                 let n = mk_name(path);
-                sink_const(&n);
                 dec.queue_name(&n);
                 dec.name(&n)
             })
@@ -3033,9 +3013,7 @@ impl<'t, T: Terms> Enc<'t, T> {
                 ExprView::MData(m, x) => match self.t.mdata(m).0.as_slice() {
                     // An export's.
                     [] => Expr::mdata(LKVMap::mk(List::nil()), get(&self.exprs, x)?),
-                    [(n, slean_term::DataValue::Nat(slean_term::NatValue::Small(k)))]
-                        if *n == NameId::ANONYMOUS =>
-                    {
+                    [(_, slean_term::DataValue::Kept(slean_term::Keeper::Declarations, k))] => {
                         let (held, own) = self.kvs?;
                         let kv = if k & LOCAL_KV != 0 {
                             own.borrow().get(k & !LOCAL_KV)?
@@ -3415,10 +3393,7 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
             // 014 FR31): a check that needs more declines.
             let room = crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN);
             w.set_stack_room(room);
-            w.set_limits(
-                crate::interrupt::heartbeat_budget().map(|h| h as u64),
-                Some(crate::interrupt::cancel_requested),
-            );
+            w.set_limits(crate::interrupt::limits());
             // Under diagnostics, the worker counts the definitions it unfolds (spec 014 FR15).
             if unfolds {
                 w.count_unfolds();
@@ -3623,10 +3598,7 @@ pub(crate) fn kernel_query(
                 frozen, env_ref, buffers, &loading,
             );
             w.set_stack_room(room);
-            w.set_limits(
-                crate::interrupt::heartbeat_budget().map(|h| h as u64),
-                Some(crate::interrupt::cancel_requested),
-            );
+            w.set_limits(crate::interrupt::limits());
             let mut by_id: FxHashMap<ExprId, Expr> = FxHashMap::default();
             let mut fvars: FxHashMap<u32, Expr> = FxHashMap::default();
             let mut unsupported: Option<&'static str> = None;
@@ -3818,7 +3790,7 @@ fn decode_query(
 /// declaration's own term nested past the scope's recursion depth, `deepRecursion`.
 fn limit_exception(why: &str) -> Option<Box<crate::exception::KernelError>> {
     use crate::exception::KernelError as K;
-    use slean_kernel::nbe::{CANCELLED, OUT_OF_NUMBERS, OUT_OF_STACK, OUT_OF_STEPS};
+    use slean_kernel::nbe::{CANCELLED, OUT_OF_MEMORY, OUT_OF_NUMBERS, OUT_OF_STACK, OUT_OF_STEPS};
     if why == OUT_OF_STEPS {
         if let Some(max) = crate::interrupt::heartbeat_budget() {
             crate::interrupt::set_ticks(crate::interrupt::ticks().max(max));
@@ -3826,6 +3798,8 @@ fn limit_exception(why: &str) -> Option<Box<crate::exception::KernelError>> {
         Some(Box::new(K::DeterministicTimeout))
     } else if why == CANCELLED {
         Some(Box::new(K::Interrupted))
+    } else if why == OUT_OF_MEMORY {
+        Some(Box::new(K::ExcessiveMemory))
     } else if why == OUT_OF_STACK || why == TOO_DEEP {
         Some(Box::new(K::DeepRecursion))
     } else if why == OUT_OF_NUMBERS {
@@ -3964,7 +3938,7 @@ fn encode_rejection<T: Terms>(
         D::ThmTypeIsNotProp(n, ty) => {
             K::theorem_type_is_not_prop(&ex_env, enc.name(n).obj(), &o(enc.expr(ty)?))
         }
-        D::Other => crate::exception::other(&ex_env, msg),
+        D::Other | D::NotAsMade(_) => crate::exception::other(&ex_env, msg),
     })
 }
 
@@ -4378,7 +4352,7 @@ mod tests {
     }
 
     /// spec 027 FR20: `meta_kv_obj` resolves loaded-constant metadata markers
-    /// `[(NameId::ANONYMOUS, Nat(slot))]` from the active Meta store's `KvTable` and rejects
+    /// (`DataValue::Kept`) from the active Meta store's `KvTable` and rejects
     /// local-only or out-of-range slots.
     #[test]
     fn meta_kv_obj_resolves_loaded_constant_mdata_slots() {
@@ -4425,7 +4399,7 @@ impl Drop for MetaKvtGuard {
 }
 
 /// Looks up the original Lean `KVMap` object recorded in the active Meta store's [`KvTable`] for a
-/// loaded constant's `[(NameId::ANONYMOUS, Nat(slot))]` marker
+/// loaded constant's (`DataValue::Kept`) marker
 /// ([`with_persistent_meta_checker`]). Returns `None` outside a Meta checker call or for
 /// local/unknown slots.
 pub fn meta_kv_obj(slot: u64) -> Option<Obj> {

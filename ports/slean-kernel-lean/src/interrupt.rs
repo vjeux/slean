@@ -122,6 +122,41 @@ pub(crate) fn cancel_requested() -> bool {
     CANCEL_TK.with(|c| c.borrow().as_ref().is_some_and(cancel_tk_is_set))
 }
 
+/// The counted steps between two polls of a check in a process with a memory limit: Lean asks for the
+/// memory at one call of `check_system` in 200 (`check_memory`).
+const MEMORY_EVERY: u32 = 200;
+
+/// What a small declaration makes of those calls, about: its check never polls.
+const SMALL: u32 = 16;
+
+/// Why the check running now stops, if it does (`check_system`), after `calls` more of Lean's calls:
+/// the process past its memory limit, or the check's cancellation token set.
+fn stop_after(calls: u32) -> Option<&'static str> {
+    use slean_kernel::nbe::{CANCELLED, OUT_OF_MEMORY};
+    let stop = |why, now: bool| now.then_some(why);
+    stop(OUT_OF_MEMORY, slean_rt::init::check_memory(calls))
+        .or_else(|| stop(CANCELLED, cancel_requested()))
+}
+
+/// [`stop_after`] as a check starts.
+pub(crate) fn stop_at_start() -> Option<&'static str> {
+    stop_after(SMALL)
+}
+
+/// What bounds the check about to start: the scope's heartbeats, counted in slean-kernel's steps, and
+/// what `check_system` asks.
+pub(crate) fn limits() -> slean_kernel::nbe::Limits<'static> {
+    let unlimited = slean_kernel::nbe::Limits::default();
+    slean_kernel::nbe::Limits {
+        steps: heartbeat_budget().map(|h| h as u64),
+        stop: Some(&|| stop_after(MEMORY_EVERY)),
+        poll_every: match slean_rt::init::memory_limit() {
+            Some(_) => MEMORY_EVERY,
+            None => unlimited.poll_every,
+        },
+    }
+}
+
 /// `scope_max_heartbeat`, `scope_max_rec_depth` and `scope_cancel_tk` together, as the
 /// kernel entry points set them up.
 pub(crate) struct Scopes {

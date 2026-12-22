@@ -261,7 +261,8 @@ fn a_let_value_is_not_evaluated_for_a_comparison() {
 #[test]
 fn a_check_declines_past_its_step_budget_or_when_cancelled() {
     let text = beta_ladder(100);
-    let run = move |steps: Option<u64>, cancel: Option<fn() -> bool>| {
+    type Stop = &'static (dyn Fn() -> Option<&'static str> + Sync);
+    let run = move |steps: Option<u64>, stop: Option<Stop>| {
         let text = text.clone();
         std::thread::Builder::new()
             .stack_size(512 << 20)
@@ -276,7 +277,11 @@ fn a_check_declines_past_its_step_budget_or_when_cancelled() {
                     &holding,
                 );
                 w.set_stack_room(512 << 20);
-                w.set_limits(steps, cancel);
+                w.set_limits(slean_kernel::nbe::Limits {
+                    steps,
+                    stop,
+                    ..Default::default()
+                });
                 (0..ex.decls.len())
                     .map(|k| w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
                     .find(|r| r.is_err())
@@ -288,14 +293,18 @@ fn a_check_declines_past_its_step_budget_or_when_cancelled() {
     };
     // Positive controls: no bound, and bounds the check stays within.
     assert_eq!(run(None, None), Ok(()));
-    assert_eq!(run(Some(u64::MAX / 2), Some(|| false)), Ok(()));
+    assert_eq!(run(Some(u64::MAX / 2), Some(&|| None)), Ok(()));
     assert_eq!(
         run(Some(1), None),
         Err((Failure::Decline, "step budget exhausted".to_string()))
     );
     assert_eq!(
-        run(Some(1), Some(|| true)),
+        run(Some(1), Some(&|| Some(slean_kernel::nbe::CANCELLED))),
         Err((Failure::Decline, "cancelled".to_string()))
+    );
+    assert_eq!(
+        run(Some(1), Some(&|| Some(slean_kernel::nbe::OUT_OF_MEMORY))),
+        Err((Failure::Decline, "out of memory".to_string()))
     );
 }
 

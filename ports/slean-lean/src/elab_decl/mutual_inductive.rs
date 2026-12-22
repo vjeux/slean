@@ -4,8 +4,8 @@
 //! The monad-generic helpers (`isInductiveCommand`, `checkValidInductiveModifier`,
 //! `checkValidCtorModifier`, `withCtorRef`, `InductiveView.withTypeRef`, `withViewTypeRef`,
 //! `isMutualInductive`) are ported on their callers' `Monad m` dictionaries
-//! (`crate::data::monad::Dict`), checked against the compiled originals by
-//! `cargo xtask elab-decl-selftest`; Rust callers use versions in their own monad
+//! (`crate::data::monad::Dict`), checked against stock Lean by
+//! tests/lean/elab/generic_mutual_inductive.lean; Rust callers use versions in their own monad
 //! (`elabParamInfoUpdates` is `elab_param_info_updates` in `TermElabM`). Stay compiled:
 //! `throwLevelNameMismatch`, the `@[builtin_inductive_elab]` attribute and the options.
 //! `collectUsed` (`StateRefT`) and `accLevelAtCtor` stay switched off until the generated glue

@@ -70,7 +70,7 @@ pub(crate) enum Tag {
 #[repr(C)]
 pub(crate) struct Node {
     pub tag: Tag,
-    /// The value mentions a free variable (closures: through their environment).
+    /// The value mentions a free variable (closures: through their environment): Lean's `has_fvar`.
     pub open: bool,
     /// The value is a binder or a `let`, or a part of it is: another value may be the same term
     /// ([`super::Vk::key`]).

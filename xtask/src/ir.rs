@@ -10,7 +10,7 @@ pub const USAGE: &str =
     "  ir-tests --lean-src <lean4 checkout> [--pile compile] [--filter TEXT] [--jobs N] [--no-native] [--jit] [--aot] [--hot] [--verbose]
       Run the interpreted half of a Lean test pile (default tests/compile: each test's `main`
       under `lean --run`) with slean-ir instead of Lean's interpreter, against the expected
-      outputs. Lean v4.36.0 elaborates the tests ($LEAN_SYSROOT or `lean --print-prefix`).
+      outputs. Stock Lean elaborates the tests ($LEAN_SYSROOT or `lean --print-prefix`).
       --no-native interprets everything but externs and initializers (prefer_native false).
       --jit compiles each test's own functions with Cranelift before running them; --aot
       compiles each test's module to a shared library first (slean-ir aot --file) and runs
@@ -378,10 +378,7 @@ pub fn heartbeats(mut args: impl Iterator<Item = String>) -> Result<(), String> 
     // The release `lean` the heartbeats are compared with: --reference, else $LEAN_SYSROOT's.
     let reference = match reference {
         Some(r) => r,
-        None => PathBuf::from(std::env::var_os("LEAN_SYSROOT").ok_or_else(|| {
-            format!("--reference (a release `lean`) or $LEAN_SYSROOT is required\n{USAGE}")
-        })?)
-        .join("bin/lean"),
+        None => crate::util::lean_sysroot()?.join("bin/lean"),
     };
     let reference = canon(reference)?;
     let driver = canon(

@@ -16,8 +16,9 @@ use crate::lean::*;
 use core::ffi::{c_char, c_int};
 use slean_base::sync::Mutex;
 
-/// Work done on a worker thread whose completion runs on the loop thread.
-type Done = Box<dyn FnOnce() + Send>;
+/// Work of a session (by its number) done on a worker thread, whose completion runs on the loop
+/// thread.
+type Done = (u64, Box<dyn FnOnce() + Send>);
 
 static COMPLETED: Mutex<Vec<Done>> = Mutex::new(Vec::new());
 
@@ -28,13 +29,17 @@ pub(crate) fn work_submit<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
     done: impl FnOnce(T) + Send + 'static,
 ) {
-    lp.req_register();
+    let of = crate::session::bound_session_id();
+    lp.req_register(of);
     let fd = lp.async_fd();
     std::thread::Builder::new()
         .name("lean-uv-work".into())
         .spawn(move || {
             let r = work();
-            COMPLETED.lock().unwrap().push(Box::new(move || done(r)));
+            COMPLETED
+                .lock()
+                .unwrap()
+                .push((of, Box::new(move || done(r))));
             // SAFETY: `fd` is the loop's async wakeup descriptor/socket, open for the whole process.
             unsafe { super::ev::Loop::async_send_fd(fd) };
         })
@@ -48,9 +53,9 @@ pub(crate) fn work_submit<T: Send + 'static>(
 /// loop live.
 pub(crate) unsafe fn run_completed() {
     let batch: Vec<Done> = core::mem::take(&mut *COMPLETED.lock().unwrap());
-    for f in batch {
+    for (of, f) in batch {
         // SAFETY: the function's contract (the loop is not borrowed across `f`).
-        unsafe { (*loop_ptr()).req_unregister() };
+        unsafe { (*loop_ptr()).req_unregister(of) };
         f();
     }
 }

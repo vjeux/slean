@@ -15,46 +15,26 @@ use slean_meta_arena::simp::{OriginRef, SimpCand, SimpConfig, SimpHost, SimpThm,
 #[path = "simp_foreign.rs"]
 pub(crate) mod foreign;
 
-use slean_base::session_cache::Fresh as _;
-slean_base::session_cache! {
-    /// The methods `mkMethods` made (`Methods` object, its simprocs, whether its discharger is
-    /// `dischargeDefault?`), newest last: a `Simp.main` call with one of them runs
-    /// `preDefault`/`postDefault` over those simprocs.
-    static METHODS: RefCell<Vec<(Obj, lean_obj::LArray<Simprocs>, bool, bool)>> = const { RefCell::new(Vec::new()) };
+/// The `proc`s of a call's simprocs, each object once, numbered as the engine knows them.
+#[derive(Default)]
+struct Procs {
+    objs: Vec<Obj>,
+    at: FxHashMap<usize, u32>,
 }
 
-/// Records `methods`, made by `mkMethods simprocs` (`mkDefaultMethodsCore` when
-/// `default_discharge`).
-pub(crate) fn register_methods(
-    methods: &Methods,
-    simprocs: &lean_obj::LArray<Simprocs>,
-    default_discharge: bool,
-    seval: bool,
-) {
-    METHODS.with_fresh(|d| {
-        let mut d = d.borrow_mut();
-        if d.len() >= 64 {
-            d.remove(0);
-        }
-        d.push((
-            methods.as_obj().clone(),
-            simprocs.clone(),
-            default_discharge,
-            seval,
-        ));
-    });
-}
+impl Procs {
+    fn number(&mut self, proc: &Obj) -> slean_meta_arena::simp::simproc::ProcRef {
+        let objs = &mut self.objs;
+        let k = *self.at.entry(proc.addr()).or_insert_with(|| {
+            objs.push(proc.clone());
+            objs.len() as u32 - 1
+        });
+        slean_meta_arena::simp::simproc::ProcRef(k)
+    }
 
-/// The simprocs of `methods`, whether its discharger is the default one, and whether they are
-/// `mkSEvalMethods`' (else `mkMethods`'), when one of them made them.
-fn registered_methods(methods: &Methods) -> Option<(lean_obj::LArray<Simprocs>, bool, bool)> {
-    METHODS.with_fresh(|d| {
-        d.borrow()
-            .iter()
-            .rev()
-            .find(|(o, ..)| o.ptr_eq(methods.as_obj()))
-            .map(|(_, s, dd, se)| (s.clone(), *dd, *se))
-    })
+    fn get(&self, proc: slean_meta_arena::simp::simproc::ProcRef) -> Obj {
+        self.objs[proc.0 as usize].clone()
+    }
 }
 
 /// The state a `Simp.main` call started from.
@@ -151,8 +131,8 @@ pub(crate) struct SimpSeed {
     call: u64,
     /// The `SimpM` the call answers for, which the closures the engine hands terms to run in.
     reentry: Option<std::rc::Rc<foreign::Reentry>>,
-    /// The `proc` of each simproc a candidate search found, by name.
-    procs: FxHashMap<NameId, Obj>,
+    /// The `proc`s of the simprocs the candidate searches found.
+    procs: Procs,
     /// What the closures wrote into the `Simp.State` the engine shares with them, for the engine
     /// to take in ([`slean_meta_arena::simp::SimpHost::simp_imported`]).
     imported: Option<slean_meta_arena::simp::Imported>,
@@ -513,9 +493,7 @@ fn decode_proof_node(
             r#struct,
         } => {
             let n = chk.ctx.name_id(&mut chk.st, type_name);
-            let Some(i) = chk.ctx.dec.proj_idx(idx) else {
-                return slean_meta_arena::decline("simp: a theorem's proof term");
-            };
+            let i = chk.ctx.dec.proj_idx(idx);
             let b = decode_proof(chk, r#struct, memo)?;
             chk.st.mk_proj(n, i, b)
         }
@@ -722,15 +700,11 @@ impl SimpHost for MetaCtx<'_> {
             return Ok(p);
         }
         // Metavariables, universe metavariables or metadata: the question's single decoder decodes
-        // the proof as it decoded the input (its metavariables and `_sleanKV` metadata registered
+        // the proof as it decoded the input (its metavariables and kept metadata registered
         // directly in `chk.ctx.dec`).
-        match chk.ctx.dec.expr(&mut chk.st, thm.proof().as_obj()) {
-            Some(p) => {
-                seed(chk).thm_proofs.insert(t.0, p);
-                Ok(p)
-            }
-            None => slean_meta_arena::decline("simp: a theorem's proof term"),
-        }
+        let p = chk.ctx.dec.expr(&mut chk.st, thm.proof().as_obj());
+        seed(chk).thm_proofs.insert(t.0, p);
+        Ok(p)
     }
 
     fn with_ignore_transparency<T>(
@@ -917,12 +891,10 @@ impl SimpHost for MetaCtx<'_> {
             // `proc : Simproc ⊕ DSimproc`: `.inr` (tag 1) is a `DSimproc`.
             let dsimproc = entry.proc().as_obj().tag() == Some(1);
             let name = chk.ctx.name_id(&mut chk.st, &n);
-            seed(chk)
-                .procs
-                .entry(name)
-                .or_insert_with(|| entry.proc().as_obj().clone());
             out.push(slean_meta_arena::simp::simproc::SimprocCand {
                 name,
+                proc: seed(chk).procs.number(entry.proc().as_obj()),
+                own: crate::simp::simproc::own_simproc(entry.proc()),
                 extra,
                 erased: is_erased,
                 dsimproc,
@@ -1162,7 +1134,7 @@ impl SimpHost for MetaCtx<'_> {
         }
         let ty = super::encode(chk, ty, &mut FxHashMap::default())?;
         let inst = crate::sym::synth_instance::get_builtin_instance_q(&ty);
-        chk.ctx.dec.expr(&mut chk.st, inst.get()?.as_obj())
+        Some(chk.ctx.dec.expr(&mut chk.st, inst.get()?.as_obj()))
     }
 
     fn simp_skip_assigned_instances(chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
@@ -1196,11 +1168,11 @@ impl SimpHost for MetaCtx<'_> {
 
     fn simp_foreign_simproc(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
-        n: NameId,
+        proc: slean_meta_arena::simp::simproc::ProcRef,
         e: ExprId,
         ctx: slean_meta_arena::simp::CallCtx,
     ) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
-        foreign::simproc(chk, n, e, ctx)
+        foreign::simproc(chk, proc, e, ctx)
     }
 
     fn simp_is_subobject_field(
@@ -1555,15 +1527,15 @@ struct Thrown {
     num_steps: u64,
 }
 
-/// What a promoted call under `diagnostics` adds to the counters (`modifyDiag`, `recordUnfold`,
-/// `recordInstance`), each in the order the call recorded it.
+/// What a promoted call under `diagnostics` adds to the counters (`modifyDiag`, `recordInstance`), each
+/// in the order the call recorded it.
 struct Diag {
     /// `recordSimpTheorem`'s: a failed discharger's included.
     used: Vec<Origin>,
     tried: Vec<Origin>,
     congr: Vec<Name>,
-    /// The declarations the run's reductions unfolded, and how many times.
-    unfolds: Vec<(Name, u64)>,
+    /// What the run's reductions counted.
+    counts: Vec<(slean_meta_arena::Counted, Name, u64)>,
     /// The instances the nested type class searches used.
     instances: Vec<Name>,
     /// The theorems the index would not have found (`index := false`).
@@ -1829,11 +1801,7 @@ fn apply_records(
             crate::simp::types::record_theorem_with_bad_keys(sm, t)?;
         }
         let m = sm.meta_m();
-        for (n, count) in d.unfolds {
-            for _ in 0..count {
-                crate::meta::basic_state::record_unfold(m, n.clone());
-            }
-        }
+        crate::meta::basic_state::record_counts(m, d.counts);
         for n in d.instances {
             crate::meta::imports::record_instance(m, n)?;
         }
@@ -1858,7 +1826,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
     // Methods `mkMethods` did not make (a tactic's own: `norm_num`'s, `ring_nf`'s, ...) are
     // Lean's to run, on the terms the engine hands over ([`foreign::methods_step`]).
     let (simprocs, default_discharge, custom_methods, seval) =
-        match (registered_methods(&methods), entry) {
+        match (crate::simp::rewrite::made_over(&methods), entry) {
             // A default method's step runs over its own simprocs; what it recurses into (a
             // simproc's `simp`, `discharge?'`) runs the call's methods, a tactic's own included.
             (
@@ -1999,7 +1967,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             c.get()
         }),
         reentry: Some(reentry.clone()),
-        procs: FxHashMap::default(),
+        procs: Procs::default(),
         imported: None,
         mctx_scopes: Vec::new(),
     }));
@@ -2043,27 +2011,14 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             let mut ran = false;
             let out = (|| {
                 chk.ctx.dec.begin(lctx.clone(), Some(before.mctx.clone()));
-                // A variable no local context of the question declares (one a `let` value of the
-                // context names after the context lost it) is decoded without a declaration, as
-                // in the native questions: the engine fails where it needs one, as Meta throws.
-                chk.ctx.dec.allow_foreign_fvars = true;
-                let Some(id) = chk.ctx.dec.expr(&mut chk.st, e.as_obj()) else {
-                    return Ran::Declined("decoding the term".to_string());
-                };
-                let parent = match &parent {
-                    None => None,
-                    Some(p) => match chk.ctx.dec.expr(&mut chk.st, p.as_obj()) {
-                        Some(p) => Some(p),
-                        None => return Ran::Declined("decoding the context's parent".to_string()),
-                    },
-                };
+                let id = chk.ctx.dec.expr(&mut chk.st, e.as_obj());
+                let parent = parent.as_ref();
+                let parent = parent.map(|p| chk.ctx.dec.expr(&mut chk.st, p.as_obj()));
                 // The local context's variables, decoded.
                 let mut scope_fvars: rustc_hash::FxHashSet<slean_term::ExprId> =
                     rustc_hash::FxHashSet::default();
                 for x in &lctx_fvars {
-                    if let Some(f) = chk.ctx.dec.expr(&mut chk.st, x.as_obj()) {
-                        scope_fvars.insert(f);
-                    }
+                    scope_fvars.insert(chk.ctx.dec.expr(&mut chk.st, x.as_obj()));
                 }
                 // The cache the call starts with, decoded (its entries answer as in Lean).
                 let mut cache = Vec::with_capacity(before.cache.len());
@@ -2087,25 +2042,16 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     // A key the question cannot decode, or with a variable not in this local
                     // context (an earlier call's binder: its id is never made again), matches no
                     // term of this call.
-                    let Some(dk) = chk.ctx.dec.expr(&mut chk.st, k.as_obj()) else {
-                        continue;
-                    };
+                    let dk = chk.ctx.dec.expr(&mut chk.st, k.as_obj());
                     if !in_scope(chk, dk) {
                         continue;
                     }
                     // A result with a variable out of this local context (an earlier call's
                     // hypothesis, where calls share their state) answers a hit as it is, as in
                     // Lean.
-                    let Some(dv) = chk.ctx.dec.expr(&mut chk.st, v.expr().as_obj()) else {
-                        return Ran::Declined("decoding the cache".to_string());
-                    };
-                    let dp = match v.proof_q().get() {
-                        Some(p) => match chk.ctx.dec.expr(&mut chk.st, p.as_obj()) {
-                            Some(p) => Some(p),
-                            None => return Ran::Declined("decoding the cache".to_string()),
-                        },
-                        None => None,
-                    };
+                    let dv = chk.ctx.dec.expr(&mut chk.st, v.expr().as_obj());
+                    let dp = v.proof_q().get();
+                    let dp = dp.map(|p| chk.ctx.dec.expr(&mut chk.st, p.as_obj()));
                     cache.push((dk, dv, dp, v.cache()));
                 }
                 let mut roots = vec![id];
@@ -2123,9 +2069,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     }
                 }
                 roots.extend(scope_fvars.iter().copied());
-                if chk.ctx.dec.collect(&mut chk.st, &roots).is_none() {
-                    return Ran::Declined("collecting the context".to_string());
-                }
+                chk.ctx.dec.collect(&mut chk.st, &roots);
                 chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
                     &chk.ctx.env,
                 ));
@@ -2200,10 +2144,8 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 s.diag = diag_on;
                 s.traces = traces;
                 s.seval = seval;
-                // `diagnostics`: the declarations the run's reductions unfold are counted
-                // (`recordUnfold`), for Meta's counter.
                 if diag_on {
-                    chk.unfolds = Some(Default::default());
+                    chk.counts = Some(Default::default());
                 }
                 let cache_start = cache.len();
                 for (k, v, p, c) in cache {
@@ -2350,7 +2292,7 @@ fn native_stop(
         trace_mvars: Vec::new(),
         trace_mvar_names: Vec::new(),
         trace_lmvars: Vec::new(),
-        diag_unfolds: Vec::new(),
+        diag_counts: Vec::new(),
         diag_instances: Vec::new(),
         unfold_axioms: Vec::new(),
         zeta_delta_fvars: Vec::new(),
@@ -2557,13 +2499,10 @@ fn records(
                     .iter()
                     .map(|&n| chk.ctx.name_obj(&chk.st, n))
                     .collect(),
-                unfolds: chk
-                    .unfolds
-                    .take()
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(|(n, c)| (chk.ctx.name_obj(&chk.st, n), c))
-                    .collect(),
+                counts: {
+                    let counts = chk.counts.take();
+                    counts_of(chk, counts)
+                },
                 instances: std::mem::take(&mut *chk.ctx.diag_instances.borrow_mut())
                     .into_iter()
                     .map(|n| chk.ctx.name_obj(&chk.st, n))

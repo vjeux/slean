@@ -64,10 +64,9 @@ fn map_states(
         .fold(List::nil(), |tail, s| List::cons(s, tail))
 }
 
-/// `{ s with state := addEntry s.state b }` (a lazy imported `state` forced first: crate::env::lazy_import).
+/// `{ s with state := addEntry s.state b }`.
 fn add_to_state(descr: &Descr, s: State<Obj>, b: &Obj) -> State<Obj> {
     let (s, state): (State<Obj>, Obj) = take_field(s, 0);
-    let state = crate::env::lazy_import::force_scoped_of(descr.as_obj(), state);
     s.with_state(closure(descr.add_entry()).apply2(state, b.clone()))
 }
 
@@ -177,11 +176,7 @@ fn modify_scopes(
     )
 }
 
-/// `ext.ext.getState (asyncMode := .local) env`: the extension's state stack as it is: a pure extension's lazy states stay lazy (spec 017 FR23),
-/// the functions here forcing only the top state they change (`add_to_state`). Forcing every one
-/// of them made the first `open` of a file compute every pure scoped extension's imported state
-/// (72 ms on the command chain of Mathlib's Order/Filter/Basic; stock Lean computes them at
-/// import), where `activateScoped` changes only the extensions with entries in the namespace.
+/// `ext.ext.getState (asyncMode := .local) env`: the extension's state stack.
 fn local_state(ext: &Ext, env: &LeanEnvironment) -> Stack {
     ::lean_obj::retype(crate::env::environment::persistent_get_state(
         Inhabited::mk(::lean_obj::retype(default_stack())),
@@ -381,20 +376,7 @@ pub(crate) fn state_ref(
         &Name::anonymous(),
     ));
     match s.state_stack().view() {
-        ListView::Cons { head, .. } => {
-            let state = head.state().clone();
-            let lazy = ext
-                .ext()
-                .to_env_extension()
-                .idx()
-                .to_u64()
-                .is_some_and(|i| crate::env::lazy_import::scoped_may_be_lazy(i as usize));
-            if lazy {
-                crate::env::lazy_import::force_scoped(state)
-            } else {
-                state
-            }
-        }
+        ListView::Cons { head, .. } => head.state().clone(),
         // `unreachable!`: Lean panics and returns the default.
         ListView::Nil => inst.default().clone(),
     }
@@ -444,11 +426,6 @@ pub fn modify_state(ext: Ext, env: LeanEnvironment, f: Obj) -> LeanEnvironment {
     let pext = ext.ext().clone();
     drop(ext);
     let mode = pext.to_env_extension().async_mode().clone();
-    let lazy = pext
-        .to_env_extension()
-        .idx()
-        .to_u64()
-        .is_some_and(|i| crate::env::lazy_import::scoped_may_be_lazy(i as usize));
     // `f` is a capture of the Lean closure (spec 003 FR13): an asynchronous extension's update
     // may run on the thread finishing the kernel check.
     let g = Closure::from_fn_with(vec![f], 1, move |caps, mut args| {
@@ -460,11 +437,6 @@ pub fn modify_state(ext: Ext, env: LeanEnvironment, f: Obj) -> LeanEnvironment {
                 let (top, rest) = (head.clone(), tail.clone());
                 drop(stack);
                 let (top, state): (State<Obj>, Obj) = take_field(top, 0);
-                let state = if lazy {
-                    crate::env::lazy_import::force_scoped(state)
-                } else {
-                    state
-                };
                 let top = top.with_state(closure(f).apply1(state));
                 let top = top;
                 List::cons(top, rest)
@@ -483,105 +455,11 @@ pub fn modify_state(ext: Ext, env: LeanEnvironment, f: Obj) -> LeanEnvironment {
     )
 }
 
-/// spec 017 FR23: `s`, a pure scoped extension's state stack, with every lazy `state` forced: what
-/// Lean code reading the stack itself sees (through `PersistentEnvExtension.getState` or
-/// `modifyState`, or `EnvExtension`'s, rather than ScopedEnvExtension's functions, which force the
-/// top state themselves), the reference holding computed states there. A stack without a lazy
-/// state is returned as it is.
-pub fn force_lazy_states(s: Obj) -> Obj {
-    let stack = Stack::from_obj(s);
-    if !stack
-        .state_stack()
-        .iter()
-        .any(|st| crate::env::lazy_import::is_lazy_scoped(st.state()))
-    {
-        return stack.into_obj();
-    }
-    let (stack, states): (Stack, List<State<Obj>>) = take_field(stack, 0);
-    let forced: Vec<State<Obj>> = states
-        .iter()
-        .map(|st| {
-            let st = st.clone();
-            if crate::env::lazy_import::is_lazy_scoped(st.state()) {
-                let (st, state): (State<Obj>, Obj) = take_field(st, 0);
-                st.with_state(crate::env::lazy_import::force_scoped(state))
-            } else {
-                st
-            }
-        })
-        .collect();
-    stack.with_state_stack(List::from_vec(forced)).into_obj()
-}
-
 /// `addImportedFn descr as`: the initial state with the imported global entries added (each
 /// through `ofOLeanEntry` in `ImportM`), the scoped ones collected by namespace, then
 /// `finalizeImport`; one state on the stack.
 #[lean_obj::lean_export("Lean.ScopedEnvExtension.addImportedFn", erased = [0, 1, 2], io, boxed, red_arg(x3, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn add_imported_fn(
-    descr: Descr,
-    as_: &LArray<LArray<Entry<Obj>>>,
-    ctx: &lean_types::lean::environment::Context,
-) -> Result<Stack, lean_types::init::system::io_error::Error> {
-    // spec 017 FR23: a pure extension's scoped entries now (a pass over the entries), its state
-    // (every global entry added) on first use; scope operations copy states without reading it
-    let lazy_mode = crate::env::lazy_import::mode();
-    if lazy_mode != crate::env::lazy_import::Mode::Off
-        && crate::env::lazy_import::descr_is_pure(descr.as_obj())
-    {
-        let mut scoped = ScopedEntries::<Obj>::mk(SMap::empty());
-        for a in as_.iter() {
-            for e in a.iter() {
-                // the pure constructor's `ofOLeanEntry` returns its entry
-                if let EntryView::Scoped { a0: ns, a1 } = e.view() {
-                    scoped = scoped_entries_insert(scoped, ns.clone(), a1.clone());
-                }
-            }
-        }
-        let lazy = crate::env::lazy_import::lazy_scoped_state(
-            descr.mk_initial().clone(),
-            descr.add_entry().clone(),
-            descr.finalize_import().clone(),
-            as_.clone().into_obj(),
-        );
-        if lazy_mode == crate::env::lazy_import::Mode::Check {
-            let eager = add_imported_eager(descr.clone(), as_, ctx)?;
-            if let ListView::Cons { head, .. } = eager.state_stack().view() {
-                let forced = crate::env::lazy_import::force_scoped(lazy.clone());
-                if let Some(d) = crate::env::parallel_import::graph_diff(&forced, head.state()) {
-                    slean_base::eprintln!(
-                        "slean: lazy-import-check: {}: the lazy scoped state differs ({d})",
-                        crate::env::module_data::name_string(descr.name())
-                    );
-                }
-            }
-            if crate::env::parallel_import::graph_diff(
-                scoped.as_obj(),
-                eager.scoped_entries().as_obj(),
-            )
-            .is_some()
-            {
-                slean_base::eprintln!(
-                    "slean: lazy-import-check: {}: the scoped entries differ",
-                    crate::env::module_data::name_string(descr.name())
-                );
-            }
-        }
-        let state = State::<Obj>::mk(
-            lazy,
-            lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
-            true,
-        );
-        return Ok(StateStack::mk(
-            List::cons(state, List::nil()),
-            scoped,
-            List::nil(),
-        ));
-    }
-    add_imported_eager(descr, as_, ctx)
-}
-
-/// [`add_imported_fn`] computing the state at once.
-fn add_imported_eager(
     descr: Descr,
     as_: &LArray<LArray<Entry<Obj>>>,
     ctx: &lean_types::lean::environment::Context,
@@ -639,7 +517,7 @@ fn add_imported_eager(
 const CONTINUED: [&str; 1] = ["Lean.Parser.parserExtension"];
 
 /// spec 011 FR31: the import of the scoped extension `name` continued from `base`, the state stack
-/// its import of a base's modules gave ([`add_imported_eager`]'s), over the later modules' entries
+/// its import of a base's modules gave ([`add_imported_fn`]'s), over the later modules' entries
 /// `as_`: their entries folded onto its state and scoped entries, as the cold import folds them
 /// after the base's. `None` for an extension neither in [`CONTINUED`] nor a keyed declarations
 /// attribute's, or a base that is not one import's stack.
@@ -886,16 +764,12 @@ pub fn register_simple_scoped_env_extension(
     );
     let ext = register_scoped_env_extension_unsafe(d)?;
     // Pure by construction (`ofOLeanEntry` returns its entry, `mkInitial` the initial state):
-    // Parallel import may compute its imported state on a worker, lazy import on
-    // first use; its exported entries are its `newEntries` only (`exportEntriesFn`).
+    // parallel import may compute its imported state on a worker.
     {
         use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
         use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi;
         let idx = ext.ext().to_env_extension().idx().to_u64();
         crate::env::parallel_import::note_pure(idx);
-        crate::env::lazy_import::note_pure(idx);
-        crate::env::lazy_import::note_export_local(idx);
-        crate::env::lazy_import::note_pure_scoped(idx, ext.descr().as_obj());
     }
     Ok(ext.into_obj())
 }

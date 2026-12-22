@@ -1902,6 +1902,7 @@ fn try_heuristic<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) ->
     if tracing {
         C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::DeltaEnter { t, s });
     }
+    chk.count(crate::Counted::DefEqHeuristic, c);
     let res = check_point(chk, |chk| {
         Ok(is_def_eq_args(chk, tf, &ta, &sa)? && is_list_level_def_eq(chk, &tl, &sl)?)
     });

@@ -151,17 +151,13 @@ pub fn with_tactic_info_context<R>(
 ) -> Res<R> {
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
+    // (which also takes the solved goals off the list)
     let goals_before = get_unsolved_goal_mvar_ids(t)?;
+    // With info trees off nobody reads `mctxBefore`.
     if !meta(t).inner().with_state(|s| s.info_state().enabled()) {
-        let r = x(t)?;
-        let _ = get_unsolved_goal_mvar_ids(t)?;
-        return Ok(r);
+        return x(t);
     }
-    let mctx_before = if crate::elab::info_tree::batch::elide_tactic_before_state() {
-        crate::core::rt::imports::metavar_context_default()
-    } else {
-        meta(t).mctx()
-    };
+    let mctx_before = meta(t).mctx();
     let stx = stx.clone();
     with_info_context(t, x, move |t| {
         mk_tactic_info(t, mctx_before, goals_before, stx)

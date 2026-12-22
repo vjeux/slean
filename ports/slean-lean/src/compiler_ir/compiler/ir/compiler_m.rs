@@ -233,8 +233,7 @@ fn module_decl(env: &LeanEnvironment, mod_idx: &Nat, decl_name: &Name) -> Option
 
 /// spec 015 FR64: the pack row of module `mod_idx`'s IR declaration `decl_name` when the module's IR
 /// entries are a pack's deferred ones (spec 017 FR59, [`crate::env::pack_read::find_deferred`]):
-/// the pack, its content id and the declaration's value row, `Some(None)` when they lack it. The
-/// declaration is sunk as read (spec 043 FR13).
+/// the pack, its content id and the declaration's value row, `Some(None)` when they lack it.
 pub fn interp_decl_row(
     env: &LeanEnvironment,
     decl_name: &Name,
@@ -248,9 +247,7 @@ pub fn interp_decl_row(
             mod_idx,
         )
     });
-    let found = crate::env::pack_read::find_deferred(&imported, decl_name)?;
-    sink_decl_key(decl_name);
-    Some(found)
+    crate::env::pack_read::find_deferred(&imported, decl_name)
 }
 
 /// spec 015 FR73: each imported module's IR declarations, by its index, as imported
@@ -345,21 +342,9 @@ pub fn find_env_decl_ref(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl
     s.snd().find(decl_name).cloned()
 }
 
-/// spec 043 FR13: an imported module's IR declaration `decl_name` read (the interpreter runs
-/// it, the code generator calls it), sunk as a read of `declMapExt` at that key of the imports'
-/// state.
-fn sink_decl_key(decl_name: &Name) {
-    if slean_record::import_reads::on() {
-        slean_record::import_reads::sink(slean_record::Read::ExtKey {
-            ext: slean_record::keyed::ext_fp(decl_map_ext().name()),
-            key: slean_record::keyed::name_fp(decl_name),
-        });
-    }
-}
-
 /// spec 031 FR99: records a read of `declMapExt` at the declaration `decl_name` only.
 fn read_decl_key(decl_name: &Name) {
-    if slean_record::wants_reads() {
+    if slean_record::active() {
         slean_record::keyed::read(
             slean_record::keyed::ext_fp(decl_map_ext().name()),
             decl_name,
@@ -393,10 +378,7 @@ pub fn find_interp_decl_at(
     mod_idx: Option<&Nat>,
 ) -> Option<Decl> {
     match mod_idx {
-        Some(mod_idx) => {
-            sink_decl_key(decl_name);
-            slean_record::unrecorded(|| module_decl(env, mod_idx, decl_name))
-        }
+        Some(mod_idx) => slean_record::unrecorded(|| module_decl(env, mod_idx, decl_name)),
         None => {
             read_decl_key(decl_name);
             slean_record::unrecorded(|| decl_map(env.clone()))
@@ -426,10 +408,7 @@ pub fn find_interp_decl_boxed_at(
 ) -> Option<Decl> {
     let boxed = Name::str(decl_name.clone(), LString::new("_boxed"));
     match mod_idx {
-        Some(mod_idx) => {
-            sink_decl_key(&boxed);
-            slean_record::unrecorded(|| module_decl(env, mod_idx, &boxed))
-        }
+        Some(mod_idx) => slean_record::unrecorded(|| module_decl(env, mod_idx, &boxed)),
         None => decl_map(env.clone()).find(&boxed).cloned(),
     }
 }

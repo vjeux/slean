@@ -649,7 +649,7 @@ fn net_addresses_round_trip() {
 /// spec 003 FR19: sharing, the runtime's version strings and small big integers over the frame: two
 /// equal constructors are equal and hash alike for `sharecommon` (a different scalar is not), and
 /// `ShareCommon.shareCommon'` makes them one object; the commit, build type and bundled library
-/// versions read as Lean v4.36.0's; `lean_big_int_to_int` makes an integer of its argument.
+/// versions read as Lean v4.35.0's; `lean_big_int_to_int` makes an integer of its argument.
 #[test]
 fn sharing_versions_and_integers_answer() {
     use slean_rt_core::init::{
@@ -691,7 +691,7 @@ fn sharing_versions_and_integers_answer() {
         };
         assert_eq!(
             text(lean_get_githash(lean_box(0))),
-            "eb6cafb7290e8bd5f2937522d8d804f58f02bafc"
+            slean_base::lean_release::GITHASH
         );
         assert_eq!(text(lean_internal_get_build_type(lean_box(0))), "Release");
         assert_eq!(lean_libuv_version(lean_box(0)), lean_box(0x013000));

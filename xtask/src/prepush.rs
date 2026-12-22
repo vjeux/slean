@@ -381,7 +381,7 @@ fn touches_tcb(files: &[&str]) -> bool {
 /// 014 FR82: an index read from the input is checked) fail the push; then, against a toolchain of
 /// the pushed sources, its tests, its adversarial soundness suites among them (`builtins`,
 /// `soundness`, `bad_prelude`, … and slean-kernel-lean's `spec` and `nbe_bridge`: a superset of
-/// fast-gate's `SOUNDNESS_SUITES`), the adversarial corpus, random declarations (spec 040 FR100), and stock
+/// fast-gate's `SOUNDNESS_SUITES`), the adversarial corpus, random declarations and exports (spec 040 FR100, FR103), and stock
 /// Lean's `Init` and `Std`.
 fn tcb_checks() -> Result<(), String> {
     let root = repo_root();
@@ -398,11 +398,13 @@ fn tcb_checks() -> Result<(), String> {
         return Err(stopped("no test ran".into()));
     }
     cargo(&["xtask", "oracle", "soundness-corpus"])?;
-    // The same cases every time: a landing meets none that the one before it did not (spec 040 FR100).
+    // The same cases every time: a landing meets none that the one before it did not (spec 040 FR100,
+    // FR103).
     cargo(&["xtask", "oracle", "kernel-fuzz"])?;
+    cargo(&["xtask", "oracle", "export-fuzz"])?;
     let exports = crate::tcb::exports(&root, false).map_err(stopped)?;
     eprintln!(
-        "pre-push: the kernel's checks: {tests} tests passed; the soundness corpus; kernel-fuzz; {exports}"
+        "pre-push: the kernel's checks: {tests} tests passed; the soundness corpus; kernel-fuzz; export-fuzz; {exports}"
     );
     Ok(())
 }
@@ -680,6 +682,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     eprintln!("pre-push: spec-check");
     crate::specs::run(std::iter::empty())?;
     crate::stage5_ratchet::pre_push(&base_ref)?;
+    crate::rebuilds::pre_push(&base_ref)?;
     // The other checks that take seconds run beside the build (spec 004 DEC-7: their 15 s off every
     // land's wall time), and the push fails on either.
     let touched: Vec<String> = changed.lines().map(str::to_string).collect();

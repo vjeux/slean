@@ -419,6 +419,32 @@ fn user_error<T>(msg: String) -> IoRes<T> {
     ))
 }
 
+/// The native engine's version of the simproc `proc`, where `proc` is the function of one of Lean's built-in
+/// ones: by that function, not by the entry's name, which can be put on any procedure
+/// (`Simprocs.addCore`; spec 002 FR38).
+pub(crate) fn own_simproc(proc: &Proc) -> Option<slean_meta_arena::simp::simproc::OwnSimproc> {
+    use lean_obj::builtin::{BuiltinData, decl_closure, entries};
+    use lean_obj::graph::{Node, node};
+    use slean_meta_arena::simp::simproc::OwnSimproc;
+    static OWN: crate::sync::OnceLock<rustc_hash::FxHashMap<usize, OwnSimproc>> =
+        crate::sync::OnceLock::new();
+    let function = |f: &Obj| match node(f) {
+        Node::Closure { fun, fixed: [], .. } => Some(fun),
+        _ => None,
+    };
+    let own = OWN.get_or_init(|| {
+        let of = |e: &lean_obj::builtin::BuiltinEntry| match &e.data {
+            BuiltinData::SimprocDecl { boxed, arity, .. } => {
+                let own = OwnSimproc::of(e.decl)?;
+                Some((function(decl_closure(boxed, *arity).as_obj())?, own))
+            }
+            _ => None,
+        };
+        entries().iter().filter_map(of).collect()
+    });
+    own.get(&function(proc.as_obj().ctor()?.field(0))?).copied()
+}
+
 /// `builtinSimprocDeclsRef`.
 fn builtin_simproc_decls_ref()
 -> lean_obj::monad::LeanRef<lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocs> {

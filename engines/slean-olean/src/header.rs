@@ -107,8 +107,8 @@ mod tests {
         let h = Header {
             version: 2,
             flags: FLAG_GMP,
-            lean_version: "4.35.0".into(),
-            githash: "eb6cafb7290e8bd5f2937522d8d804f58f02bafc".into(),
+            lean_version: slean_base::lean_release::VERSION.into(),
+            githash: slean_base::lean_release::GITHASH.into(),
             base_addr: 0x31fc_9d50_0000,
         };
         let b = h.to_bytes();

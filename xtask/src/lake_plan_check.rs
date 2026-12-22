@@ -729,11 +729,8 @@ fn excepted(p: &Path, cache: Option<&Path>, plan: &Path, log: &Path) -> bool {
         || s.starts_with("/cgroup2/")
         || s.starts_with("/run/")
         || p == log
-        // The ahead-of-time update's state, which a replay consults again as it starts the
-        // update (spec 015 FR37), and a store-only release's core, which every process consults
-        // before Lake starts (spec 035 FR8), a replay's included.
-        || s.ends_with("/.lake/build/slean")
-        || s.contains("/.lake/build/slean/")
+        // A store-only release's core, which every process consults before Lake starts (spec 035
+        // FR8), a replay's included.
         || s.ends_with("/lib/lean/slean-core.slean")
         || s.contains("ld.so")
         || s.ends_with(".so")
@@ -808,8 +805,8 @@ fn traced(text: &str) -> (Vec<String>, usize) {
     let mut written = 0usize;
     let mut pending_write: BTreeSet<&str> = BTreeSet::new();
     // What the process reads after its last write to its standard output or error cannot change
-    // what it printed (the ahead-of-time update deciding whether to start, which a replay decides
-    // again; the plan's own git observations): only the paths named before are held to the plan.
+    // what it printed (the plan's own git observations): only the paths named before are held to the
+    // plan.
     let mut named_before: usize = 0;
     let ret_of = |rest: &str| -> Option<usize> {
         rest.rsplit("= ")

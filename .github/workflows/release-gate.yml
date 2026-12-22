@@ -5,8 +5,9 @@ name: release-gate
 # workflow's linux job starts this workflow once its archive is verified, with its run's id; the
 # jobs check that archive in parallel:
 # - crate-tests: `cargo test` of the kernel and pack crates;
-# - checks: stock Lean's leanchecker on the archive's core.slean, written as .olean files, and the
-#   adversarial soundness corpus (`oracle soundness-corpus`) against stock Lean;
+# - checks: stock Lean's leanchecker on the archive's core.slean, written as .olean files, the
+#   adversarial soundness corpus (`oracle soundness-corpus`) against stock Lean, and a `lake build` in
+#   which some modules end in the middle (`errors-alone`);
 # - 1/4 .. 4/4: Lean's tests (`oracle lean-tests --landing-gate --full-corpus`, a quarter each:
 #   about 7.4 CPU-hours in all, over 2.5 hours on one runner), each passing or declining for a
 #   standing or documented reason.
@@ -92,7 +93,7 @@ jobs:
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
       - if: matrix.part == 'checks'
-        run: cargo xtask release gate target/slean-release/slean-*-linux.tar.zst --checks stock-leanchecker,soundness-corpus
+        run: cargo xtask release gate target/slean-release/slean-*-linux.tar.zst --checks stock-leanchecker,soundness-corpus,errors-alone
       - if: matrix.part != 'checks'
         run: cargo xtask release gate target/slean-release/slean-*-linux.tar.zst --checks lean-tests --shard "${{ matrix.part }}"
       - if: always()

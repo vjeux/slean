@@ -71,8 +71,8 @@ pub use idtable::IdTable;
 pub use local::{Local, LocalParts};
 pub use mapped::{Backing, TermCounts};
 pub use mdata::{
-    ContentHashes, DataValue, KVMap, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode,
-    kvmap_hash, syntax_hash,
+    ContentHashes, DataValue, KVMap, Keeper, NatValue, Preresolved, SourceInfo, Substring,
+    SyntaxNode, kvmap_hash, syntax_hash,
 };
 pub use node::{
     Cold, ExprKind, ExprNode, ExprView, HAS_EXPR_MVAR, HAS_FVAR, HAS_LEVEL_MVAR, HAS_LEVEL_PARAM,
@@ -80,7 +80,7 @@ pub use node::{
     RowCheck, SUPPORT_MAX_RANGE, Shape,
 };
 pub use num_bigint::BigUint;
-pub use renumber::{Renumber, Renumbering};
+pub use renumber::Renumbering;
 pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};
 pub use subst_memo::{Subst, SubstMemo};
 pub use terms::{Terms, TermsMut, big_nat_hash, levels_hash_flags_with, nat_from_limbs};

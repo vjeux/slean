@@ -11,7 +11,7 @@ use std::process::Command;
 /// FR79); `Float.sqrt` itself runs.
 #[test]
 fn an_extern_naming_a_c_library_function_is_refused() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
     let dir = std::env::temp_dir().join(format!("slean-ir-extern-gate-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -80,13 +80,13 @@ fn an_extern_naming_a_c_library_function_is_refused() {
 }
 
 /// spec 003 FR14 (gap 6): a declaration whose `@[export]` name a function of the C library has
-/// (`getpid`; `system` or `execve` would do the same) is compiled ahead of time under its own
-/// symbol. Exported names stay preemptible in object code (spec 015 FR13), so under the export
-/// name, the dynamic loader bound the library's own calls to the C library's function, which
-/// comes first in the process's scope: `main` printed this process's pid instead of 7.
+/// (`getpid`; `system` or `execve` would do the same) is compiled to an object under its own
+/// symbol. Under the export name, the dynamic loader bound the library's own calls to the C
+/// library's function, which comes first in the process's scope: `main` printed this process's pid
+/// instead of 7.
 #[test]
 fn an_export_named_like_a_c_library_function_is_not_bound_to_it() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
     let dir = std::env::temp_dir().join(format!("slean-ir-export-gate-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

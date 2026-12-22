@@ -9,7 +9,7 @@ use std::process::Command;
 /// What runs a task.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Runs {
-    /// This file of xtask's, in every cycle or before every push.
+    /// This file of xtask's, in every cycle, before every push or before every release.
     In(&'static str),
     /// [`run_due`], every so many cycles, about so many minutes on 192 processors.
     Every(u64, u64),
@@ -40,6 +40,7 @@ pub(crate) const TABLE: Table = &[
     ("oracle soundness-fuzz", CYCLE),
     ("oracle ir-ownership", CYCLE),
     ("oracle kernel-fuzz", CYCLE),
+    ("oracle export-fuzz", CYCLE),
     ("aot-bench", CYCLE),
     ("canary", CYCLE),
     ("ide-smoke", CYCLE),
@@ -52,9 +53,6 @@ pub(crate) const TABLE: Table = &[
     ("session-stress", CYCLE),
     ("slean", CYCLE),
     ("startup", In("oracle.rs")),
-    ("abi-selftest", In("oracle.rs")),
-    ("core-selftest", In("oracle.rs")),
-    ("elab-decl-selftest", In("oracle.rs")),
     ("abi-verify", PRE_PUSH),
     ("byname-check", PRE_PUSH),
     ("concurrency-check", PRE_PUSH),
@@ -65,6 +63,8 @@ pub(crate) const TABLE: Table = &[
     ("spec-check", PRE_PUSH),
     ("stage5-ratchet", PRE_PUSH),
     ("unsafe-report", PRE_PUSH),
+    // On a release's archive: the cycle's toolchain is of another profile.
+    ("errors-alone", In("release_gate.rs")),
     // The cycle's others, by [`run_due`].
     ("alloc-stress --sanitizer address", Every(1, 2)),
     ("compiler-diff --slean {lean} --sample 3000", Every(1, 2)),
@@ -89,6 +89,13 @@ pub(crate) const TABLE: Table = &[
         "oracle arena --strict --no-latest --exclude eta-struct-major --slean {lean}",
         Every(1, 3),
     ),
+    ("oracle calls Init,Std --slean {lean}", Every(1, 15)),
+    ("oracle calls Init,Std,Lean --slean {lean}", Every(8, 30)),
+    (
+        "oracle calls Init,Std,Lean --slean {lean} --slean-env SLEAN_JIT=1 \
+         --slean-env SLEAN_TUNE=jit-threshold=1",
+        Every(8, 30),
+    ),
     (
         "oracle edits --strict --no-latest --slean {lean}",
         Every(1, 5),
@@ -110,6 +117,7 @@ pub(crate) const TABLE: Table = &[
         Every(1, 3),
     ),
     ("oracle library --slean {lean}", Every(1, 1)),
+    ("op-bench --toolchain {toolchain}", Every(1, 4)),
     ("proof-check", Every(1, 1)),
     ("rt-tests --lean-src {lean4}", Every(1, 1)),
     (

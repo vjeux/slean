@@ -95,13 +95,12 @@ pub fn read_package_held(
     }
     let dir = search_dir(m, olean.as_str())?;
     let parts = crate::env::pack_read::read_package(Path::new(dir), m, ir, limit)?;
-    slean_olean_abi::externs::note_olean_read(Path::new(olean.as_str()), ir);
     Some(parts)
 }
 
 /// The search-path directory of module `m` whose `.olean` path is `olean`: the path without the
 /// module's own `A/B/C.olean`.
-fn search_dir<'a>(m: &Name, olean: &'a str) -> Option<&'a str> {
+pub(crate) fn search_dir<'a>(m: &Name, olean: &'a str) -> Option<&'a str> {
     let rel = dotted(m)?.len() + ".olean".len();
     olean.get(..olean.len().checked_sub(rel + 1)?)
 }
@@ -147,7 +146,6 @@ pub fn read_own_pack(m_file: &FilePath, ir: bool, limit: usize) -> Option<Result
         return None;
     }
     note_held(&own);
-    slean_olean_abi::externs::note_olean_read(&olean, ir);
     Some(crate::env::pack_read::read_parts(&own, ir, limit))
 }
 
@@ -160,7 +158,7 @@ pub fn deps_file(_m: &Name, m_file: &FilePath) -> FilePath {
     let olean = m_file.to_string();
     let olean = Path::new(olean.as_str());
     let pack = match crate::env::pack_read::own_files(olean) {
-        Own::Pack(own) => Some(own),
+        Own::Pack(own) | Own::Other(own) => Some(own),
         Own::Apart => None,
         // spec 017 FR54: a module a package pack holds is named by the pack (`lib/lean/core.slean`).
         Own::Unsaid => crate::env::pack_read::holder_of(olean),
@@ -177,13 +175,6 @@ pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
     p.as_str()
         .ends_with(".slean")
         .then(|| PathBuf::from(p.as_str()))
-}
-
-/// spec 015 FR4: notes that the import read module `m` from `first`, the first file its setup names.
-pub fn note_artifact(m: &Name, first: Option<&FilePath>) {
-    if let (Some(m), Some(f)) = (dotted(m), first) {
-        slean_olean_abi::externs::note_artifact_read(Path::new(f.to_string().as_str()), &m);
-    }
 }
 
 /// spec 017 FR44: the first `limit` parts of module `m` (its data parts, or with `ir` its IR parts)
@@ -267,7 +258,7 @@ pub fn save_object(path: &Path, key: &Name, data: lean_obj::Obj) -> Result<(), I
     let pack =
         slean_pack::adapter::module_pack(&dotted(key).unwrap_or_default(), &img, None, vec![])
             .map_err(|e| fail(e.to_string()))?;
-    let tmp = PathBuf::from(format!("{}.tmp.{}", path.display(), std::process::id()));
+    let tmp = slean_base::replace::beside(path);
     std::fs::write(&tmp, pack).map_err(|e| fail(e.to_string()))?;
     std::fs::rename(&tmp, path).map_err(|e| fail(e.to_string()))
 }

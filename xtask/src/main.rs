@@ -29,7 +29,9 @@ mod elab_prof;
 mod elab_shadow;
 mod elab_smoke;
 mod env_check;
+mod errors_alone;
 mod export_diff;
+mod export_fuzz;
 mod externs;
 mod fast_gate;
 mod global_state;
@@ -74,6 +76,7 @@ mod merge_lines;
 mod module_ab;
 mod module_init;
 mod nightly;
+mod op_bench;
 mod oracle;
 mod owners;
 mod pack;
@@ -90,6 +93,7 @@ mod post_merge;
 mod prepush;
 mod proof_check;
 mod push;
+mod rebuilds;
 mod record_report;
 mod relay;
 mod release;
@@ -193,6 +197,7 @@ fn usage() -> String {
         stale_native::USAGE,
         mathlib_edits::USAGE,
         lake_tests::USAGE,
+        errors_alone::USAGE,
         lake_smoke::USAGE,
         session_stress::USAGE,
         lake_plan_check::USAGE,
@@ -214,15 +219,13 @@ fn usage() -> String {
         abi_gen::USAGE,
         kbench::USAGE,
         kbench::BUILD_USAGE,
-        core_selftest::USAGE,
-        core_selftest::ABI_USAGE,
-        core_selftest::ELAB_DECL_USAGE,
         ir::USAGE,
         elab_prof::USAGE,
         tactic_prof::USAGE,
         rt::USAGE,
         rt::BENCH_USAGE,
         aot_bench::USAGE,
+        op_bench::USAGE,
         rt::REGIONS_USAGE,
     ];
     format!(
@@ -238,6 +241,7 @@ fn usage() -> String {
 /// name stops them before they do anything.
 const ACTING: &[&str] = &[
     "aot-bench",
+    "op-bench",
     "core-modules",
     "coverage",
     "fast-gate",
@@ -358,6 +362,7 @@ fn main() {
         Some("post-merge") => post_merge::run(args),
         Some("perf-tests") => perf_tests::run(args),
         Some("env-check") => env_check::run(args),
+        Some("errors-alone") => errors_alone::run(args),
         Some("concurrency-check") => concurrency_check::run(args),
         Some("lossy-check") => lossy_check::run(args),
         Some("global-state") => global_state::run(args),
@@ -405,9 +410,6 @@ fn main() {
         Some("sync-builtin-docs") => builtin_attrs::sync_builtin_docs(args),
         Some("unsafe-report") => unsafe_report::run(&args.collect::<Vec<_>>()),
         Some("panic-positions") => panic_positions::run(args),
-        Some("core-selftest") => core_selftest::run(args),
-        Some("abi-selftest") => core_selftest::run_abi(args),
-        Some("elab-decl-selftest") => core_selftest::run_elab_decl(args),
         Some("elab-prof") => elab_prof::run(args),
         Some("tactic-prof") => tactic_prof::run(args),
         Some("kbench") => kbench::run(args),
@@ -417,6 +419,7 @@ fn main() {
         Some("rt-tests") => rt::run(args),
         Some("rt-bench") => rt::bench(args),
         Some("aot-bench") => aot_bench::run(args),
+        Some("op-bench") => op_bench::run(args),
         Some("regions-archive") => rt::regions_archive(args),
         Some("release") => release::run(args),
         Some("cdn") => cdn::run(args),
@@ -486,8 +489,6 @@ mod tests {
                     "1",
                     "--mathlib-jobs",
                     "64",
-                    "--no-versions",
-                    "--no-version-tests",
                     "--bisect-async",
                 ],
             ),

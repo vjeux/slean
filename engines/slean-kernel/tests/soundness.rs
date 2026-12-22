@@ -17,10 +17,10 @@
 //! - `exploit4c_overlay_cache_leak` (H1): a later definition unfolded through an unsafe
 //!   definition's block, its facts kept after the block was cleared.
 
-use slean_kernel::nbe::{Buffers, ConstOrders, Worker, check_export_nbe};
+use slean_kernel::nbe::{Buffers, Worker, check_export_nbe};
 use slean_kernel::{CheckError, CheckOptions, Env, EnvLoader, Loading};
 use slean_term::decl::{AxiomVal, ConstantInfo, ConstantVal, ExportDecl};
-use slean_term::{ExprView, Local, NameId, Store, Terms, TermsMut};
+use slean_term::{Local, NameId, Store, Terms, TermsMut};
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -120,135 +120,29 @@ fn a_name_of_all_that_is_no_definition_is_not_of_the_block() {
     }
 }
 
-/// spec 014 FR20 (C2b): a literal names its type for a worker that jumps back across
-/// declarations: a term holding a `Nat` literal names `Nat` (one past its order), so a
-/// declaration before `Nat` does not reuse what was learnt about it after.
+/// spec 014 FR4, FR20: a type that a declaration, or a literal in it, names must be declared before
+/// it, on any number of threads: a file whose first inductive type, or whose `Nat`, comes last is
+/// refused at the first declaration that needs it, and accepted as it was written.
 #[test]
-fn a_literal_names_its_type_for_backward_jumps() {
-    let text = include_str!("data/gruszka/good_issue5_nat_literals.ndjson");
-    let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
-    let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
-    let orders = ConstOrders::new(&ex.store);
-    let mut l = Local::new(&ex.store);
-    let nat = l.mk_name_from_dotted("Nat");
-    let nat_order = env.get(nat).expect("Nat").order;
-    // A literal of the export's theorems.
-    let mut lit = None;
-    for d in &ex.decls {
-        if let ExportDecl::Constant(c) = d
-            && let Some(v) = c.value()
-        {
-            let mut stack = vec![v];
-            while let Some(e) = stack.pop() {
-                match ex.store.expr_view(e) {
-                    ExprView::NatSmall(_) | ExprView::NatBig(_) => lit = Some(e),
-                    ExprView::App(f, a) => stack.extend([f, a]),
-                    ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([t, b]),
-                    _ => {}
-                }
-            }
+fn a_type_declared_last_is_unknown_to_every_declaration() {
+    for (text, block) in [
+        (include_str!("data/closed-values.ndjson"), "{\"inductive\""),
+        (
+            include_str!("data/gruszka/good_issue5_nat_literals.ndjson"),
+            "{\"inductive\"",
+        ),
+    ] {
+        let mut lines: Vec<&str> = text.lines().collect();
+        let at = (lines.iter().position(|l| l.starts_with(block))).expect("an inductive type");
+        let moved = lines.remove(at);
+        lines.push(moved);
+        let last: &'static str = Box::leak((lines.join("\n") + "\n").into_boxed_str());
+        let first = verdict(last, 1).expect_err("refused").decl;
+        for threads in [1, 4, 16] {
+            assert!(verdict(text, threads).is_ok(), "-j {threads}");
+            let e = verdict(last, threads).expect_err("refused");
+            assert_eq!(e.decl, first, "-j {threads}: {e:?}");
         }
-    }
-    let lit = lit.expect("a literal");
-    assert_eq!(orders.of(&ex.store, &env, lit), nat_order + 1);
-    orders.fill(&ex.store, &env);
-    assert_eq!(orders.of(&ex.store, &env, lit), nat_order + 1);
-}
-
-/// spec 014 FR57: an export whose declarations name only constants declared before them is
-/// found so in one pass (and its check keeps what a worker learnt across backward jumps), by the
-/// reader as it reads too (`Export::names_only_earlier`), and the
-/// same export with its first inductive block's line moved last, whose declarations then name
-/// the block's type before it, is not: a worker jumping back to one of them drops what it
-/// learnt, and the check rejects it, at one thread and at four.
-#[test]
-fn an_export_naming_only_earlier_constants_is_found_so() {
-    let good = include_str!("data/closed-values.ndjson");
-    let mut lines: Vec<&str> = good.lines().collect();
-    let first_block = lines
-        .iter()
-        .position(|l| l.starts_with("{\"inductive\""))
-        .expect("an inductive block");
-    let block = lines.remove(first_block);
-    lines.push(block);
-    let bad = lines.join("\n") + "\n";
-    let bad: &'static str = Box::leak(bad.into_boxed_str());
-    for (i, (text, early)) in [(good, true), (bad, false)].into_iter().enumerate() {
-        let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
-        let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
-        let orders = ConstOrders::new(&ex.store);
-        assert_eq!(
-            orders.names_only_earlier(&ex.store, &env, &ex.decls),
-            early,
-            "names only earlier constants: {early}"
-        );
-        // The reader finds the same as it reads, also when the proofs' ids come after every
-        // held one (`cold_proofs`, spec 014 FR26), where the pass over the store cannot.
-        assert_eq!(ex.names_only_earlier, early, "the reader's answer");
-        let dir = std::env::temp_dir().join(format!("slean-fr57-{}-{i}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a directory");
-        let path = dir.join("export.ndjson");
-        std::fs::write(&path, text).expect("write the export");
-        let opts = slean_olean::ndjson::ReadOptions {
-            cold_proofs: true,
-            ..Default::default()
-        };
-        let cold = slean_olean::ndjson::read_file_with(&path, 1, opts).expect("read the export");
-        let _ = std::fs::remove_dir_all(&dir);
-        assert!(cold.slab.is_some(), "proofs in a file");
-        assert_eq!(
-            cold.names_only_earlier, early,
-            "the reader's answer, proofs in a file"
-        );
-        for threads in [1, 4] {
-            let r = verdict(text, threads);
-            assert_eq!(r.is_ok(), early, "-j {threads}: {r:?}");
-        }
-    }
-}
-
-/// spec 014 FR57: a check its export's reader told that the declarations name only earlier
-/// constants (`CheckOptions::names_only_earlier`) keeps no table of every expression's
-/// constants: the orders it walks term by term are the table's, and it accepts the export at one
-/// thread and at four.
-#[test]
-fn a_check_told_its_declarations_name_only_earlier_constants_keeps_no_table() {
-    let text = include_str!("data/closed-values.ndjson");
-    let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
-    let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
-    let (table, walked) = (ConstOrders::new(&ex.store), ConstOrders::sparse(&ex.store));
-    table.fill(&ex.store, &env);
-    for i in 0..ex.store.expr_capacity() {
-        let e = slean_term::ExprId(i);
-        if ex.store.expr_table().get(e).is_hole() {
-            continue;
-        }
-        assert_eq!(
-            walked.of(&ex.store, &env, e),
-            table.of(&ex.store, &env, e),
-            "expression {i}"
-        );
-    }
-    for threads in [1, 4] {
-        let (tx, rx) = mpsc::channel();
-        std::thread::Builder::new()
-            .stack_size(64 << 20)
-            .spawn(move || {
-                let ex =
-                    slean_olean::ndjson::read_bytes(text.as_bytes(), 2).expect("read the export");
-                let opts = CheckOptions {
-                    threads,
-                    names_only_earlier: true,
-                    ..CheckOptions::default()
-                };
-                tx.send(check_export_nbe(&ex.store, &ex.decls, &opts).result)
-                    .ok();
-            })
-            .expect("spawn");
-        let r = rx
-            .recv_timeout(Duration::from_secs(60))
-            .expect("the check terminates");
-        assert!(r.is_ok(), "-j {threads}: {r:?}");
     }
 }
 
@@ -550,8 +444,6 @@ fn an_argument_of_a_reused_overlay_name_is_compared() {
     });
     assert!(r1.is_ok(), "session 1 valid theorem failed: {r1:?}");
     assert_ne!(drop_id.0 & LOCAL_BIT, 0);
-
-    w.reset();
 
     // Session 2: `BoxMk` reuses the exact same local `NameId`; `BoxMk 0 = BoxMk 1` must reject.
     let mut boxmk_id = NameId::ANONYMOUS;
@@ -2543,7 +2435,10 @@ fn a_query_checks_each_shared_subterm_once() {
     let loading = Loading::new(NoLoader);
     let mut w: Worker<'_, false, false, NoLoader> =
         Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
-    w.set_limits(Some(100_000), None);
+    w.set_limits(slean_kernel::nbe::Limits {
+        steps: Some(100_000),
+        ..Default::default()
+    });
     let r = w.query(Query::Check, |_| QueryTerms {
         locals: vec![],
         args: vec![t40],

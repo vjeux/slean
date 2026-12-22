@@ -44,8 +44,8 @@
 //! After every build, a scenario looks at the build's messages and exit code; at the program's
 //! output (`main`, when the workspace has a `Main.lean`); at the workspace's modules through the
 //! *probe*, a file importing them all that prints every constant they hold, with its type and
-//! value, and runs the scenario's own commands: by `lake env lean`, twice (slean's second run is
-//! served by its session server), in the REPL (slean's; its messages are held to stock `lean`'s),
+//! value, and runs the scenario's own commands: by `lake env lean`, twice (slean's second run finds
+//! what the first left in its caches), in the REPL (slean's; its messages are held to stock `lean`'s),
 //! and in the editor (one language server for the whole scenario, and per workspace, the probe
 //! opened again after each build); and, at the scenario's end, at what `leanchecker` says of them. The
 //! workspace's own files
@@ -71,7 +71,7 @@ use std::time::Duration;
 const STEP_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Bump when a run records something else, so that no cached result of the old way is reused.
-const VERSION: u64 = 27;
+const VERSION: u64 = 28;
 
 /// `text` with each of the directories `paths` as its word: under the path given, and under its real
 /// one, which a program that asks where it is gets when a link leads there.
@@ -503,13 +503,6 @@ pub enum Form {
 const EAGER: &str = "proof-cache-min-ms=0,jit-threshold=1,jit-tier2=1";
 
 impl Form {
-    /// Whether the workspace's own files stay open in the editor. Not with `.slean` files yet: once
-    /// another file has imported a module's newer version, one that still imports the older reads
-    /// the newer one's rows (its worker ends, or its code is wrong).
-    fn shows_own_files(self) -> bool {
-        self == Form::Olean
-    }
-
     pub fn name(self) -> &'static str {
         match self {
             Form::Pack => ".slean",
@@ -541,27 +534,12 @@ struct Side<'a> {
     bin: PathBuf,
     slean: bool,
     form: Form,
-    /// The scenario's copy, its caches, and its session servers' directory.
+    /// The scenario's copy and its caches.
     dir: PathBuf,
     cache: PathBuf,
-    runtime: PathBuf,
     logs: PathBuf,
     /// The channel prebuilt packages come from (`SLEAN_CDN`), when the scenario has any.
     cdn: Option<String>,
-    /// Whether the session servers its runs started end with it.
-    servers: bool,
-}
-
-/// Ends the session servers a side's runs started, however the side ends.
-impl Drop for Side<'_> {
-    fn drop(&mut self) {
-        if !self.servers {
-            return;
-        }
-        #[cfg(target_os = "linux")]
-        crate::tree::end(&self.runtime.join("slean"), &Default::default());
-        let _ = std::fs::remove_dir_all(&self.runtime);
-    }
 }
 
 impl Side<'_> {
@@ -580,10 +558,8 @@ impl Side<'_> {
             form,
             dir: self.dir.clone(),
             cache: self.cache.clone(),
-            runtime: self.runtime.clone(),
             logs: self.logs.clone(),
             cdn: slean.then(|| self.cdn.clone()).flatten(),
-            servers: false,
         }
     }
 
@@ -616,7 +592,6 @@ impl Side<'_> {
         // what one side or one run saved there would be another's outputs.
         spec.env("XDG_CACHE_HOME", &self.cache)
             .env("LAKE_CACHE_DIR", self.cache.join("lake"))
-            .env("XDG_RUNTIME_DIR", &self.runtime)
             .env("LEAN_NUM_THREADS", THREADS)
     }
 
@@ -686,20 +661,6 @@ impl Side<'_> {
             };
             seen.see(line, Some(exit), out);
         }
-        // The package's native library, which the REPL and the editor run, is updated in the
-        // background once a build ends (spec 015 FR7): waited for, or a run before its end
-        // interprets the modules and says nothing of the library.
-        let library = at.join(".lake/build/slean");
-        if self.slean && library.is_dir() {
-            let generation = std::fs::read_to_string(library.join("aot.gen"));
-            let generation = generation.map_or("0".to_string(), |g| g.trim().to_string());
-            let args = ["build", "--aot-update", &generation, "-d", "."];
-            let update = self.spec(&at, self.bin.join("lean"), &args);
-            let (exit, out) = self.run(&format!("{n}-native-library"), &update)?;
-            if built && exit != Exit::Code(0) {
-                seen.see("native library", Some(exit), out);
-            }
-        }
         if let Some(editors) = editors.as_deref_mut()
             && !editors.contains_key(root)
         {
@@ -732,7 +693,7 @@ impl Side<'_> {
             }
             // The workspace's own files the editor does not show yet (of a large one, none: a server
             // of its own for each is what a user never has).
-            let shown = files.len() <= MOST_SHOWN && (!self.slean || self.form.shows_own_files());
+            let shown = files.len() <= MOST_SHOWN;
             for (path, text) in files.iter().filter(|_| shown) {
                 let own = path.strip_prefix(&at_root(root, "")).unwrap_or_default();
                 if let Some(editor) = editor.as_deref_mut()
@@ -1406,11 +1367,7 @@ fn run_side(
         .join(ns)
         .join(if slean { t.form.directory() } else { STOCK })
         .join(&safe);
-    // A socket's path holds at most 107 bytes.
-    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let runtime = std::env::temp_dir().join(format!("slean-rb-{}-{n}", std::process::id()));
-    for d in [&dir, &logs, &runtime, &top.join("cache")] {
+    for d in [&dir, &logs, &top.join("cache")] {
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
     let dir = dir.canonicalize().map_err(|e| e.to_string())?;
@@ -1421,10 +1378,8 @@ fn run_side(
         form: if slean { t.form } else { Form::Pack },
         dir: dir.clone(),
         cache: top.join("cache"),
-        runtime,
         logs,
         cdn: None,
-        servers: true,
     };
     let write = |path: &str, text: &str, keep: bool| -> Result<(), String> {
         let p = dir.join(path);
@@ -1599,7 +1554,6 @@ fn crashed(view: &str) -> bool {
 /// keeps the module files whose bytes differ, to compare what they hold.
 fn differences(
     scenario: &Scenario,
-    form: Form,
     reference: &RebuildRun,
     run: &RebuildRun,
     store: &Path,
@@ -1646,9 +1600,7 @@ fn differences(
                 ));
             }
         }
-        let own_file = |v: &str| v.starts_with("editor ") && v.ends_with(".lean");
-        let missing = r.views.keys().filter(|v| !s.views.contains_key(*v));
-        for view in missing.filter(|v| form.shows_own_files() || !own_file(v)) {
+        for view in r.views.keys().filter(|v| !s.views.contains_key(*v)) {
             out.push(format!("{title}: slean has no {view}"));
         }
         for d in crate::corpus::artifact_differences_in(&r.files, &s.files, store) {
@@ -1659,7 +1611,7 @@ fn differences(
 }
 
 /// Waits until fewer sides of scenarios run than the machine's memory has room for: each holds a language server, a worker per open
-/// file and their session servers, about twice what a worker of [`crate::workers`] does.
+/// file, about twice what a worker of [`crate::workers`] does.
 fn slot(jobs: usize) -> impl Drop {
     static RUNNING: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
     static ENDED: std::sync::Condvar = std::sync::Condvar::new();
@@ -1724,7 +1676,7 @@ pub fn check(ctx: &Ctx, item: &Item, t: &RebuildTask) -> Result<ItemResult, Stri
     }
     let mut run = run_side(ctx, t, &scenario, true, false)?;
     let store = ctx.work.join("olean-store");
-    let mut diffs = differences(&scenario, t.form, &reference, &run, &store);
+    let mut diffs = differences(&scenario, &reference, &run, &store);
     // spec 040 FR58: a side ran before its files were kept: both run again, once.
     if diffs
         .iter()
@@ -1732,7 +1684,7 @@ pub fn check(ctx: &Ctx, item: &Item, t: &RebuildTask) -> Result<ItemResult, Stri
     {
         reference = run_side(ctx, t, &scenario, false, true)?;
         run = run_side(ctx, t, &scenario, true, true)?;
-        diffs = differences(&scenario, t.form, &reference, &run, &store);
+        diffs = differences(&scenario, &reference, &run, &store);
     }
     res.slean_usage = Some(run.usage);
     res.status = if diffs.is_empty() {
@@ -1950,7 +1902,6 @@ mod tests {
         assert!(
             differences(
                 &s,
-                Form::Pack,
                 &reference,
                 &run(vec![
                     slean("exit 0\n10", "exit 0\n10"),
@@ -1962,7 +1913,6 @@ mod tests {
         );
         let d = differences(
             &s,
-            Form::Pack,
             &reference,
             &run(vec![
                 slean("exit 0\n10", "exit 0\n10"),
@@ -1974,9 +1924,8 @@ mod tests {
         assert!(d[0].starts_with("step 1 (a := 20): lean again"), "{}", d[0]);
         // A crash of stock Lean's checker is no answer to match, one of slean's is a difference.
         let checked = |exit| run(vec![seen(&[("leanchecker of `import A`", exit)])]);
-        let against = |theirs, ours| {
-            differences(&s, Form::Pack, &checked(theirs), &checked(ours), nowhere).len()
-        };
+        let against =
+            |theirs, ours| differences(&s, &checked(theirs), &checked(ours), nowhere).len();
         assert_eq!(against("exit code 139\n", "exit code 0\n"), 0);
         assert_eq!(against("exit code 0\n", "exit code 139\n"), 1);
         assert_eq!(against("exit code 139\n", "killed by signal 11\n"), 1);

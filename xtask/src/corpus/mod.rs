@@ -36,7 +36,7 @@ use std::time::Duration;
 
 pub const USAGE: &str =
     "  corpus [run] [--tier smoke|reservoir|mega | --manifest FILE] [--slean DIR] [--filter S]...
-      Build real-world Lake packages end to end with the reference Lean v4.36.0 and with slean's
+      Build real-world Lake packages end to end with stock Lean and with slean's
       toolchain from the same prepared tree (spec 040); compare exit codes, messages and every
       file each build writes, with wall time and peak RSS; write <out>/report.{json,md}.
       `corpus list` prints a selection, `corpus report FILE` reprints a report's table, and
@@ -52,7 +52,7 @@ const RESULT_VERSION: u64 = 5;
 #[derive(Parser)]
 #[command(
     name = "cargo xtask corpus",
-    about = "Build real-world Lake packages with the reference Lean v4.36.0 and with slean, and compare (spec 040)"
+    about = "Build real-world Lake packages with stock Lean and with slean, and compare (spec 040)"
 )]
 struct CorpusArgs {
     /// `run` (the default), `list`, `report FILE`, `closure DIR...` or `import`.
@@ -149,8 +149,8 @@ struct CorpusArgs {
     /// to write.
     #[arg(long)]
     out: Option<PathBuf>,
-    /// Worker threads of each build (LEAN_NUM_THREADS: Lake's parallel jobs and each lean's
-    /// threads).
+    /// How many modules each build runs at once (`LEAN_NUM_THREADS`, which bounds Lake's jobs; each
+    /// module's `lean` uses every processor it may, which `--cpus` bounds).
     #[arg(long, default_value_t = 12)]
     jobs: usize,
     /// Pin every build to these CPUs (a taskset list such as 0-11).
@@ -188,6 +188,11 @@ struct CorpusArgs {
     /// results (exit status, failing targets, every module's messages), not output bytes.
     #[arg(long)]
     out_of_the_box: bool,
+    /// Fail on what takes too long, by name (FR104): a module or a package that takes slean more than twice
+    /// stock Lean's time, or a package that takes slean a quarter more instructions than ever before on this
+    /// machine (kept in the work directory). For a machine that does nothing else.
+    #[arg(long)]
+    times: bool,
     /// Accept a `--reference` toolchain of another Lean version (FR20): both sides build with that
     /// version (with `--slean` that version's slean).
     #[arg(long)]
@@ -692,7 +697,44 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
         "corpus: report written to {}",
         out.join("report.md").display()
     );
-    verdicts(&rep.packages)
+    let agree = verdicts(&rep.packages);
+    if !a.times {
+        return agree;
+    }
+    match (agree, in_time(&rep.packages, &cache.join("lowest.json"))) {
+        (Err(a), Err(b)) => Err(format!("{a}\n{b}")),
+        (a, b) => a.and(b),
+    }
+}
+
+/// spec 040 FR104: an error for what takes slean too long, by name: against stock Lean's time
+/// ([`PackageResult::too_slow`]), and against the fewest instructions each package took so far, which
+/// `lowest` keeps.
+fn in_time(packages: &[PackageResult], lowest: &Path) -> Result<(), String> {
+    let kept = std::fs::read(lowest).ok();
+    let mut kept: slean_oracle::report::Lowest = kept
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default();
+    let count = |runs: &[SideRun]| report::best(runs).and_then(|r| r.usage.instructions);
+    let items = packages.iter().map(|p| {
+        (
+            p.key.clone(),
+            p.label(),
+            count(&p.slean),
+            count(&p.reference),
+        )
+    });
+    let mut slow = slean_oracle::report::too_many(&mut kept, items);
+    let text = serde_json::to_vec_pretty(&kept).map_err(|e| e.to_string())?;
+    slean_oracle::cache::write_atomic(lowest, &text)?;
+    for p in packages {
+        let of = |what: String| format!("{}: {what}", p.label());
+        slow.extend(p.too_slow().into_iter().map(of));
+    }
+    match slow.is_empty() {
+        true => Ok(()),
+        false => Err(format!("corpus: too slow:\n{}", slow.join("\n"))),
+    }
 }
 
 /// Whether every package was built on both sides and they agree; what a run ends with. (Until Dec 22 it
@@ -820,8 +862,9 @@ fn run_package(
     }
     if let Some(r) = &prepared.mathlib_retargeted_from {
         res.notes.push(format!(
-            "the workspace pins Mathlib {}; both sides build with Mathlib v4.36.0 ({}) and its cache",
+            "the workspace pins Mathlib {}; both sides build with Mathlib {} ({}) and its cache",
             &r[..12.min(r.len())],
+            slean_base::lean_release::TAG,
             &prepare::MATHLIB_REV[..12]
         ));
     }
@@ -872,12 +915,13 @@ fn run_package(
                 .and_then(|t| serde_json::from_str::<SideRun>(&t).ok())
                 // FR19, FR2: whether the cached result serves this run.
                 .filter(|c| {
-                    prepare::reference_reusable(
-                        c,
-                        a.out_of_the_box,
-                        a.instructions,
-                        prepare::resolved_work(cache, &pkg.key()).as_deref(),
-                    )
+                    (!a.times || !c.seconds.is_empty())
+                        && prepare::reference_reusable(
+                            c,
+                            a.out_of_the_box,
+                            a.instructions,
+                            prepare::resolved_work(cache, &pkg.key()).as_deref(),
+                        )
                 })
             {
                 res.reference.push(cached);

@@ -35,3 +35,10 @@ pub fn name_str(n: &lean_types::init::prelude::Name) -> String {
         .as_str()
         .to_string()
 }
+
+/// `outOfBounds`, what `xs[i]!` is past the end of a collection whose `GetElem?` instance comes from
+/// a decidable bound: its report, and `default`.
+pub fn out_of_bounds<T: Value>(default: T) -> T {
+    let msg = "index out of bounds";
+    panic_with_pos(default, "Init.GetElem", "outOfBounds", 18, 2, msg)
+}

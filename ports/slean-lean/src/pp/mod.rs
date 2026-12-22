@@ -30,6 +30,5 @@ pub mod pp_fns_startup;
 pub mod pp_hand;
 pub mod pp_startup;
 pub mod pretty_printer;
-pub mod selftest;
 pub mod sub_expr_generic;
 pub mod unresolve;

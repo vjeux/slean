@@ -169,6 +169,11 @@ const JOB_COMPUTATION: &str = "Ran job computation";
 
 /// `Built Foo (1.2s)` → `Built Foo`: a trailing parenthesized duration (`123ms`, `1.2s`, `2m 3s`).
 fn strip_time(s: &str) -> &str {
+    split_time(s).0
+}
+
+/// `Built Foo (1.2s)`: `Built Foo`, and the duration between the parentheses.
+fn split_time(s: &str) -> (&str, Option<&str>) {
     if let Some(open) = s.rfind(" (")
         && let Some(inner) = s[open + 2..].strip_suffix(')')
         && !inner.is_empty()
@@ -177,9 +182,30 @@ fn strip_time(s: &str) -> &str {
             .chars()
             .all(|c| c.is_ascii_digit() || matches!(c, '.' | 'm' | 's' | ' ' | 'h'))
     {
-        return &s[..open];
+        return (&s[..open], Some(inner));
     }
-    s
+    (s, None)
+}
+
+/// The seconds of a duration as Lake prints it: `123ms`, `1.2s`, `75s`, `2m 3s`, `1h 2m 3s`.
+fn seconds_of(duration: &str) -> Option<f64> {
+    duration.split(' ').try_fold(0.0, |sum, part| {
+        let units = [("ms", 0.001), ("s", 1.0), ("m", 60.0), ("h", 3600.0)];
+        let (number, unit) = units
+            .iter()
+            .find_map(|(name, unit)| Some((part.strip_suffix(name)?, unit)))?;
+        Some(sum + number.parse::<f64>().ok()? * unit)
+    })
+}
+
+/// spec 040 FR104: the seconds Lake says each target took that it built (`✔ [3/12] Built Foo (1.2s)`).
+pub fn seconds(log: &str) -> BTreeMap<String, f64> {
+    let took = |l: &str| {
+        let rest = l.strip_prefix(JOB_MARKS)?.trim_start();
+        let (job, time) = split_time(rest.split_once("] ").map_or(rest, |(_, r)| r));
+        Some((job.strip_prefix("Built ")?.to_string(), seconds_of(time?)?))
+    };
+    log.lines().filter_map(|l| took(l.trim_end())).collect()
 }
 
 pub fn normalize_log(text: &str, replacements: &[(String, String)]) -> NormalizedLog {
@@ -876,6 +902,16 @@ mod tests {
                 .any(|l| l == "only slean's Lean reported: ✖ cvc5/ffi.o"),
             "{p:?}"
         );
+    }
+
+    /// spec 040 FR104: what each target took is read as Lake prints it.
+    #[test]
+    fn a_logs_times_are_read() {
+        let log = "ℹ [2/9] Built A.B (75s)\ninfo: A.lean:1:0: Built X (3s)\n✔ [3/9] Built A.B:c.o (250ms)\n\
+                   ✔ [4/9] Built C (1m 2s)\n✔ [5/9] Built D\n✔ [6/9] Replayed E (2s)\n✖ [7/9] Building F (9s)\n";
+        let want = [("A.B", 75.0), ("A.B:c.o", 0.25), ("C", 62.0)];
+        let want = want.map(|(n, s)| (n.to_string(), s));
+        assert_eq!(seconds(log), BTreeMap::from(want));
     }
 
     /// spec 040 FR78: out of the box, the builds are compared on Lean's results only: equal

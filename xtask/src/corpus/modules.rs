@@ -333,6 +333,7 @@ mod tests {
                 pss_anon_kb: None,
             },
             log: normalize_log(log, &[]),
+            seconds: Default::default(),
             outputs: files(outputs),
             packs: Some(
                 packs
@@ -481,7 +482,7 @@ mod tests {
             .write_part(
                 &Empty,
                 Child::Obj(0),
-                "4.36.0",
+                slean_base::lean_release::VERSION,
                 &githash,
                 slean_olean::header::FLAG_GMP,
                 2,

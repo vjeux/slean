@@ -46,7 +46,7 @@ pub fn main(args: &[String]) -> i32 {
         .map(|c| slean_base::lru::usage(&root.join(c)))
         .collect();
     // The entries no version reads, first: their bytes are no cache's.
-    let validated = format!("olean-validated-v{}", slean_olean::valid_cache::VERSION);
+    let validated = slean_olean::valid_cache::record_name();
     let stale =
         slean_base::lru::stale_entries(&root, slean_base::config_root().as_deref(), &validated);
     let mut stale_bytes = 0;
