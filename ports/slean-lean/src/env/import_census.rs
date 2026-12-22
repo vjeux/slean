@@ -347,11 +347,10 @@ pub fn census(env: &LeanEnvironment) -> String {
     let _ = writeln!(
         out,
         "  slean's maps: module summary logs {} and their maps {}, the validated record's maps {}, \
-         the files' identities {}, the IR regions {}",
+         the IR regions {}",
         mb(logs as u64),
         mb(maps as u64),
         mb(slean_olean::valid_cache::footprint() as u64),
-        mb(slean_olean::archive::identities_footprint() as u64),
         mb(slean_olean::archive::ir_regions_footprint() as u64)
     );
     for (n, b) in slean_base::mem::footprints() {

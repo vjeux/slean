@@ -242,7 +242,7 @@ slean_base::session_cache! {
     /// What [`LeanTiers::keep`] kept for [`LeanTiers::flush_kept`]: its question's environment.
     /// spec 003 FR22: the bound session's (a question ending without a flush left it in a plain
     /// thread-local, its session's environment kept by an idle worker).
-    static KEPT_TIERS: std::cell::RefCell<Option<Box<LeanTiers>>> = std::cell::RefCell::new(None);
+    state static KEPT_TIERS: std::cell::RefCell<Option<Box<LeanTiers>>> = std::cell::RefCell::new(None);
 }
 
 pub(super) fn decode_key(
