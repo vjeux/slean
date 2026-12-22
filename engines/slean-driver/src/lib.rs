@@ -30,9 +30,6 @@ mod gc;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod lake_worker;
 mod repl;
-/// spec 044 FR23: the session server of `lean FILE.lean` runs and the language server's workers.
-#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-mod session_server;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod worker_decline;
 /// The REPL's input parsing (spec 034 FR1), for slean-fuzz's adversarial suites (spec 003 FR18).
@@ -177,8 +174,7 @@ static SLEAN_BINARY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 pub fn main() {
     SLEAN_BINARY.store(true, std::sync::atomic::Ordering::SeqCst);
     // spec 042 FR6: the language server (`lean --server`, the watchdog) and every process it
-    // starts (its session server, whose sessions the workers are, and the workers' shims; the
-    // flag is inherited) map no transparent huge page.
+    // starts (its workers: the flag is inherited) map no transparent huge page.
     #[cfg(target_os = "linux")]
     if std::env::args_os().nth(1).is_some_and(|a| a == "--server") {
         let _ = nix::sys::prctl::set_thp_disable(true);
@@ -187,12 +183,8 @@ pub fn main() {
     // threads share grows only after an RCU grace period, seconds on a loaded machine)
     slean_rt::init::reserve_fd_table();
     // spec 010 FR38: glibc's heap tuned before anything allocates much; spec 042 FR8: the
-    // language server's session server maps its large blocks apart
-    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-    let language_server =
-        session_server::language_servers(&std::env::args_os().collect::<Vec<_>>());
-    #[cfg(not(all(target_os = "linux", feature = "slean-runtime")))]
-    let language_server = false;
+    // language server's file workers map their large blocks apart.
+    let worker = std::env::args_os().nth(1).is_some_and(|a| a == "--worker");
     // The kernel checker's runs (`leanchecker --from-export`) keep glibc's growing thresholds,
     // as the standalone `slean-kcheck` does.
     let checker = {
@@ -201,7 +193,7 @@ pub fn main() {
             .is_some_and(|p| slean_rt::io::tool_named(p, &["leanchecker"]).is_some())
             && args.iter().skip(1).any(|a| a == "--from-export")
     };
-    slean_rt::alloc::tune_system_heap(if language_server {
+    slean_rt::alloc::tune_system_heap(if worker {
         slean_rt::alloc::LANGUAGE_SERVER_MMAP_THRESHOLD_KIB
     } else if checker {
         slean_rt::alloc::CHECKER_MMAP_THRESHOLD_KIB
@@ -339,16 +331,6 @@ pub fn main() {
             std::process::exit(gc::main(&rest));
         }
         _ => {}
-    }
-    // spec 044 FR23: the session server, which runs `lean FILE.lean` runs and the language
-    // server's workers as sessions of its process (slean's runtime on Linux only).
-    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-    if args.get(1).is_some_and(|a| a == session_server::FLAG) {
-        let rest: Vec<String> = args[2..]
-            .iter()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        std::process::exit(session_server::main(&rest));
     }
     // spec 031 FR66: the worker slean's `lake build` runs its modules in.
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]

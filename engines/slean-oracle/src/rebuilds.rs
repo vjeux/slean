@@ -26,8 +26,8 @@
 //! After every build, a scenario looks at the build's messages and exit code; at the program's
 //! output (`main`, when the workspace has a `Main.lean`); and at the workspace's modules through the
 //! *probe*, a file importing them all that prints every constant they hold, with its type and
-//! value, and runs the scenario's own commands: by `lake env lean`, twice (slean's second run is
-//! served by its session server), in the REPL (slean's; its messages are held to stock `lean`'s),
+//! value, and runs the scenario's own commands: by `lake env lean`, twice (slean's second run finds
+//! what the first left in its caches), in the REPL (slean's; its messages are held to stock `lean`'s),
 //! and in the editor (one language server for the whole scenario, and per workspace, the probe
 //! opened again after each build). Every module's files are compared too, as spec 040 FR58 compares them.
 
@@ -326,20 +326,10 @@ struct Side<'a> {
     bin: PathBuf,
     slean: bool,
     form: Form,
-    /// The scenario's copy, its caches, and its session servers' directory.
+    /// The scenario's copy and its caches.
     dir: PathBuf,
     cache: PathBuf,
-    runtime: PathBuf,
     logs: PathBuf,
-}
-
-/// Ends the session servers a side's runs started, however the side ends.
-impl Drop for Side<'_> {
-    fn drop(&mut self) {
-        #[cfg(target_os = "linux")]
-        crate::tree::end(&self.runtime.join("slean"), &Default::default());
-        let _ = std::fs::remove_dir_all(&self.runtime);
-    }
 }
 
 impl Side<'_> {
@@ -369,7 +359,6 @@ impl Side<'_> {
             _ => spec,
         };
         spec.env("XDG_CACHE_HOME", &self.cache)
-            .env("XDG_RUNTIME_DIR", &self.runtime)
             .env("LEAN_NUM_THREADS", THREADS)
     }
 
@@ -724,11 +713,7 @@ fn run_side(
     crate::fetch::remove_tree(&top)?;
     let dir = top.join("w");
     let logs = ctx.logs.join(ns).join(&safe);
-    // A socket's path holds at most 107 bytes.
-    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let runtime = std::env::temp_dir().join(format!("slean-rb-{}-{n}", std::process::id()));
-    for d in [&dir, &logs, &runtime, &top.join("cache")] {
+    for d in [&dir, &logs, &top.join("cache")] {
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
     let dir = dir.canonicalize().map_err(|e| e.to_string())?;
@@ -739,7 +724,6 @@ fn run_side(
         form: t.form,
         dir,
         cache: top.join("cache"),
-        runtime,
         logs,
     };
     let write = |path: &str, text: &str, keep: bool| -> Result<(), String> {

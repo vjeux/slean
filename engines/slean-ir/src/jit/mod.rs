@@ -616,7 +616,7 @@ mod rt {
     /// `unknown declaration`. The environment a session recorded last is another module's, whose
     /// imports may lack the declaration (`Real.termπ._closed_2`, read by a notation's compiled
     /// parser): its interpreter raised, which no release build can unwind through compiled
-    /// code, and the session server aborted with every session it ran.
+    /// code, and the process aborted with every session it ran.
     unsafe fn with_interpreter_for<R>(
         h: *const Handle,
         f: u32,

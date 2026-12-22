@@ -42,10 +42,8 @@ fn spawn(cmd: &str, args: Vec<String>, env: Vec<(&str, String)>) -> SpawnArgs {
 }
 
 /// spec 031 FR66, spec 044 FR1: `lean args` with `env` run as a session of a worker, as
-/// `IO.Process.output` reports it; `None` when the module's `lean` must be spawned (on Linux, a
-/// session of the per-user session server of the build's environment, spec 044 FR23): no worker
-/// ran it, or its
-/// output is not UTF-8 (which `IO.Process.output` reports as an error, which the spawned `lean` then
+/// `IO.Process.output` reports it; `None` when the module's `lean` must be spawned: no worker ran
+/// it, or its output is not UTF-8 (which `IO.Process.output` reports as an error, which the spawned `lean` then
 /// gives).
 fn worker_output(
     lean: &str,
@@ -714,10 +712,8 @@ fn refresh_incr_snapshot(
             "SLEAN_INTERNAL_INCR_PUBLISH",
             format!("{}:{slot}", dir.join("current").display()),
         )
-        // Not through a session server, whose sessions it would hold up (perf-corpus-lake: the next
-        // module 0.55 s -> 1.0-3.6 s); it lowers its own priority to the lowest (slean-driver's
-        // main, on `SLEAN_INTERNAL_INCR_PUBLISH`): the build comes first.
-        .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
+        // It lowers its own priority to the lowest (slean-driver's main, on
+        // `SLEAN_INTERNAL_INCR_PUBLISH`): the build comes first.
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());

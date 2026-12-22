@@ -14,8 +14,7 @@ fn within(s: &Arc<Session>, f: impl FnOnce()) {
 
 /// spec 031 FR99, spec 044 FR3: each file worker's fast path is its own: a worker's first change
 /// turns recording on for it alone, and one worker's fast path turned off leaves the other's on
-/// (the language server's workers are sessions of one session server, and one file's kept version
-/// decided another file's fast reports).
+/// (in one process, one file's kept version decided another file's fast reports).
 #[test]
 fn each_file_worker_has_its_own_fast_path() {
     let (a, b) = (Session::new(), Session::new());

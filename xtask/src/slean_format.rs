@@ -170,7 +170,6 @@ fn a_prelude_file_builds_no_module_ahead(lean: &Path, dir: &Path) -> Result<(), 
         let o = Command::new(lean)
             .arg(file)
             .current_dir(&work)
-            .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
             .env("SLEAN_LOG", "env-loader")
             .output()
             .map_err(|e| format!("{}: {e}", lean.display()))?;

@@ -82,20 +82,12 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "`<file>:<slot>`: set by Lake on its background `--incr-save` (spec 043 FR8): once the snapshot is saved, `lean` writes `<slot>` to `<file>` (through a renamed temporary file), naming it the module's current snapshot.",
     ),
     e(
-        "SLEAN_INTERNAL_SESSION_SERVER",
-        "The session server's socket, which the language server gives the workers it spawns: such a `lean --worker` runs as a session of the server (spec 044 FR23).",
-    ),
-    e(
         "SLEAN_INTERNAL_OBSERVE",
         "The workspace's directory, which Lake gives a module's `lean` for the run to record what it observes of it and leave the record under the workspace's build directory (spec 031 FR105).",
     ),
     e(
         "SLEAN_INTERNAL_IMPORT_READS",
         "A directory, which Lake gives a module's `lean` for the run to leave there what it read of its imports' state and the digest of what its importers can read of it (spec 043 FR13): Lake's cut-off across files.",
-    ),
-    e(
-        "SLEAN_INTERNAL_NO_SESSION_SERVER",
-        "Set for a `lean` that runs by itself what it would ask the session server for (spec 044 FR23): Lake's background save of a module's snapshot (spec 043 FR7), which must not hold up the build's runs, and a measurement of the path of a platform without the server.",
     ),
     e(
         "SLEAN_INTERNAL_PRINT_PREFIX_PROBE",
@@ -144,10 +136,6 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "incr",
         "A run with `--incr-load`: the edit's commands, whether the commands after them were spliced from the snapshot or why not, and how each extension the edited commands changed was written in either run (spec 043 FR1).",
-    ),
-    e(
-        "session-server",
-        "The session server (spec 044 FR23): its global cells once set up; in a run's `lean`, the server's CPU time while the run ran and its peak memory.",
     ),
     e(
         "elab-shadow",
@@ -317,7 +305,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "session-bases",
-        "How many imports a `lake build` worker running sessions keeps frozen as bases that later sessions take or extend instead of importing again (default none: a server asks for some with `session_base::keep_bases`; each is never freed; spec 044 FR17).",
+        "How many imports a `lake build` worker running sessions keeps frozen as bases that later sessions take or extend instead of importing again (default none; Lake's own process: 8, of the imports two of its modules made; spec 044 FR17).",
     ),
     e(
         "session-pins",
@@ -750,10 +738,10 @@ mod tests {
     /// areas not named; spaces and empty items are ignored.
     #[test]
     fn log_areas_go_to_stderr_or_their_file() {
-        let l = list(" jit , session-server=/tmp/s.log,,probe=");
+        let l = list(" jit , region-stats=/tmp/s.log,,probe=");
         assert_eq!(log_target(&l, "jit"), Some(LogTarget::Stderr));
         assert_eq!(
-            log_target(&l, "session-server"),
+            log_target(&l, "region-stats"),
             Some(LogTarget::File(PathBuf::from("/tmp/s.log")))
         );
         assert_eq!(log_target(&l, "probe"), Some(LogTarget::Stderr));

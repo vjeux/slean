@@ -392,8 +392,8 @@ fn lsp_session(bin: &Path, dir: &Path, timeout: Duration, max_rss_mib: u64) -> V
         if mib > max_rss_mib {
             return Err(format!("peak RSS {mib} MiB over {max_rss_mib} MiB"));
         }
-        // spec 042 FR6: a session of the language server's session server, it maps no
-        // transparent huge page (Linux, where its status tells; stock Lean's worker may).
+        // spec 042 FR6: it maps no transparent huge page (Linux, where its status tells; stock
+        // Lean's worker may).
         if lsp.workers_without_thp() == Some(false) {
             return Err("the file worker may map transparent huge pages".into());
         }
@@ -401,8 +401,7 @@ fn lsp_session(bin: &Path, dir: &Path, timeout: Duration, max_rss_mib: u64) -> V
     });
     // spec 044 FR10: a new import makes the worker exit from a task, its main thread waiting for
     // the next message; the language server starts another for the new header. Red first: "timed
-    // out" (the worker's session went on waiting for its input), or the session server aborted
-    // ("panic in a function that cannot unwind": the exit unwound through `extern "C"`).
+    // out" (the worker went on waiting for its input).
     step(
         &mut steps,
         "lsp: a header change restarts the worker",
@@ -1226,9 +1225,8 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             Ok("the import's module data lists its extensions in its own modules' order".into())
         },
     );
-    // spec 044 FR3, FR5, FR23: the language server's workers are sessions of one session server, a
-    // worker's initializers its session's: a file whose imports lack a module whose initializers ran
-    // in another worker sees none of what they did. `UseRef` imports only `RefBase`, whose
+    // spec 044 FR23: each file has a worker process of its own: a file whose imports lack a module
+    // whose initializers ran in another worker sees none of what they did. `UseRef` imports only `RefBase`, whose
     // `initialize` makes an `IO.Ref`; after `MRef` (importing `RefDecl`, whose `initialize` pushes to
     // it) was checked, it still finds it empty, as alone. Red first: "leaked: #[1]".
     step(
@@ -1510,7 +1508,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     );
     let lsp_bin = bin.clone();
     let lsp = std::thread::spawn(move || {
-        // spec 031 FR124: the watchdog defers its frontend where the session server runs (Linux).
+        // spec 031 FR124: the watchdog defers its frontend on Linux.
         let mut steps = if cfg!(target_os = "linux") {
             handshake_session(&lsp_bin, &lsp_dir.join("handshake"), timeout)
         } else {
