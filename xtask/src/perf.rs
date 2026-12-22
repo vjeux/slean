@@ -195,6 +195,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             busy_ok: true,
             selection: None,
             shard: None,
+            seed: None,
         };
         for i in c.prepare(&ctx, &opts)?.items {
             let mode = i.mode();

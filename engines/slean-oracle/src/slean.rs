@@ -8,9 +8,9 @@
 //! - `slean lean <lean arguments…>`: behaves like Lean v4.36.0's `lean` with the same
 //!   arguments: the same messages on stdout and stderr, the same exit code, the same files
 //!   written (`-o`, `-i`, `--c`, …).
-//! - `slean export <modules…> [-- <constants…>]`: like the toolchain's `leanexport` (the
-//!   modules are found through `LEAN_PATH`), the lean4export NDJSON of those constants and
-//!   their dependencies, read from the `.olean` files.
+//! - `leanexport <modules…> [-- <constants…>]`: like stock Lean's (the modules are found through
+//!   `LEAN_PATH`), the lean4export NDJSON of those constants and their dependencies, read from the
+//!   `.olean` files.
 //!
 //! Any command may decline an input it cannot handle yet: it prints a line
 //! `slean: unsupported: <reason>` on stderr and exits with code 2. The oracle reports such

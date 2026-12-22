@@ -2,7 +2,7 @@
 //! `slean_base::lean_release::TAG`), with the oleans of Mathlib's cache (built by the reference toolchain):
 //! - kernel mode: `lake env leanexport Mathlib`, every constant of Mathlib and its dependencies
 //!   (the arena's `mathlib` test), for `leanchecker --from-export`;
-//! - decls mode: `slean export Mathlib` from the same `.olean` files, compared declaration by
+//! - decls mode: slean's `leanexport Mathlib` from the same `.olean` files, compared declaration by
 //!   declaration with that export.
 
 use super::{Corpus, Options, Prepared};

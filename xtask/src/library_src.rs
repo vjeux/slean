@@ -375,9 +375,10 @@ fn toolchain_key(toolchain: &Path) -> Result<String, String> {
     ))
 }
 
-/// spec 040 FR97: that `toolchain`'s core library is the one its own `lean` built: from the sources
-/// ([`FROM_SOURCE`], which names that `lean`), or for a release, whose packing took it from such a
-/// toolchain. The core `cargo xtask slean` links from the user's cache can be an earlier slean's.
+/// spec 040 FR97: that `toolchain`'s core library is its own compiler's: its `lean` built it from the
+/// sources ([`FROM_SOURCE`], which names that `lean`), or a `lean` of the same sources did (spec 004
+/// FR81: the build stamp says so), or it's a release, whose packing took it from such a toolchain. The
+/// core of a check's toolchain can be another compiler's (`--core-of-any-compiler`).
 pub(crate) fn built_by_its_lean(toolchain: &Path) -> Result<(), String> {
     if toolchain.join(crate::release::MANIFEST).is_file() {
         return Ok(());
@@ -386,10 +387,15 @@ pub(crate) fn built_by_its_lean(toolchain: &Path) -> Result<(), String> {
     if built.is_some_and(|k| toolchain_key(toolchain).is_ok_and(|key| key == k)) {
         return Ok(());
     }
+    let stamp =
+        std::fs::read_to_string(toolchain.join(crate::util::BUILD_STAMP)).unwrap_or_default();
+    let stamp: serde_json::Value = serde_json::from_str(&stamp).unwrap_or_default();
+    if stamp[crate::util::CORE_IS_ITS_OWN] == true {
+        return Ok(());
+    }
     Err(format!(
-        "{}: its `lean` did not build its core library (`cargo xtask slean` takes one from the \
-         user's cache, which can be an earlier slean's): build the toolchain with `cargo xtask \
-         slean --library-from-source`",
+        "{}: its core library is another compiler's, or of unknown origin: build the toolchain with \
+         `cargo xtask slean`",
         toolchain.display()
     ))
 }
@@ -642,7 +648,8 @@ pub(crate) fn build_and_install(
 #[cfg(test)]
 mod tests {
     /// spec 040 FR97: a toolchain whose core library another `lean` built, or one of unknown origin,
-    /// is refused; one built from the sources by its own `lean` is not, nor is a release.
+    /// is refused; one built from the sources by its own `lean`, or by one of the same sources, is not,
+    /// nor is a release.
     #[test]
     fn a_core_library_of_another_lean_is_refused() {
         let tc = std::env::temp_dir().join(format!("slean-library-of-{}", std::process::id()));
@@ -656,7 +663,13 @@ mod tests {
         let marker = tc.join("lib/lean").join(super::FROM_SOURCE);
         std::fs::write(&lean, "a slean").unwrap();
         let refused = super::built_by_its_lean(&tc).unwrap_err();
-        assert!(refused.contains("--library-from-source"), "{refused}");
+        assert!(refused.contains("another compiler's"), "{refused}");
+        let stamp = tc.join(crate::util::BUILD_STAMP);
+        for (own, ok) in [(true, true), (false, false)] {
+            let field = crate::util::CORE_IS_ITS_OWN;
+            std::fs::write(&stamp, format!("{{\"{field}\": {own}}}")).unwrap();
+            assert_eq!(super::built_by_its_lean(&tc).is_ok(), ok);
+        }
         std::fs::write(&marker, super::toolchain_key(&tc).unwrap()).unwrap();
         assert_eq!(super::built_by_its_lean(&tc), Ok(()));
         std::fs::write(&lean, "a later slean").unwrap();

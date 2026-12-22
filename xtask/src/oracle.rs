@@ -153,7 +153,7 @@ struct OracleArgs {
     /// fail if there are any.
     #[arg(long)]
     baseline: Option<PathBuf>,
-    /// Fixed PRNG seed for `soundness-fuzz` and `ir-fuzz` (default deterministic seed; printed on failure);
+    /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz` and `elab-fuzz` (default deterministic seed; printed on failure);
     /// `kernel-fuzz`: the first case (default: 1).
     #[arg(long)]
     seed: Option<u64>,
@@ -194,6 +194,34 @@ fn check_slean_toolchain(bin: &std::path::Path) -> Result<(), String> {
     // sources.
     crate::util::check_build_stamp(&dir, &crate::util::source_key(&crate::util::repo_root())?)
 }
+
+/// The corpora xtask runs itself, beside `corpora::all`'s.
+pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
+    (
+        "library",
+        "slean's own core library against stock Lean's: every constant's name, statement and definition",
+    ),
+    (
+        "soundness-corpus",
+        "Permanent adversarial soundness corpus (.lean + .ndjson + stock leanchecker)",
+    ),
+    (
+        "soundness-fuzz",
+        "Continuous adversarial differential fuzz generators (speculation, codec, MData, univ)",
+    ),
+    (
+        "ir-fuzz",
+        "Random programs run by slean's interpreter, just-in-time compiler, executables and libraries",
+    ),
+    (
+        "ir-ownership",
+        "The ownership checkers on the IR slean lowers for Init, and on known bugs",
+    ),
+    (
+        "kernel-fuzz",
+        "Random declarations and questions for the kernel, against stock Lean's (spec 040 FR100)",
+    ),
+];
 
 /// The toolchain `cargo xtask slean` builds, with `args`.
 pub fn build_slean(args: &[&str]) -> Result<PathBuf, String> {
@@ -325,31 +353,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         for c in corpora::all() {
             println!("{:<12} {}", c.name(), c.description());
         }
-        println!(
-            "{:<12} {}",
-            "library",
-            "slean's own core library against stock Lean's: every constant's name, statement and definition"
-        );
-        println!(
-            "{:<12} {}",
-            "soundness-corpus",
-            "Permanent adversarial soundness corpus (.lean + .ndjson + stock leanchecker)"
-        );
-        println!(
-            "{:<12} {}",
-            "ir-ownership",
-            "The unproved ownership checker on the IR slean lowers for Init, and on known bugs"
-        );
-        println!(
-            "{:<12} {}",
-            "soundness-fuzz",
-            "Continuous adversarial differential fuzz generators (speculation, codec, MData, univ)"
-        );
-        println!(
-            "{:<12} {}",
-            "kernel-fuzz",
-            "Random declarations and questions for the kernel, against stock Lean's (spec 040 FR100)"
-        );
+        for (name, description) in OWN_CORPORA {
+            println!("{name:<12} {description}");
+        }
         return Ok(());
     }
     if a.corpus == "soundness-corpus" {
@@ -559,6 +565,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         busy_ok: a.busy_ok,
         selection: None,
         shard,
+        seed: a.seed,
     };
     // spec 040 FR58: the kept `.olean` parts stay bounded: a week (an item whose part was pruned
     // runs both sides again once, keeping them anew).
@@ -755,6 +762,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             busy_ok: a.busy_ok,
             selection: fast_selection.clone(),
             shard,
+            seed: a.seed,
         };
         let r = run::run(&ctx, corpus.as_ref(), &pass_opts, &modes)?;
         r.write(
@@ -836,6 +844,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     busy_ok: a.busy_ok,
                     selection: None,
                     shard,
+                    seed: a.seed,
                 };
                 let _ = b;
                 match run::run(&ctx, st.as_ref(), &st_opts, &modes) {
