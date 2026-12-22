@@ -291,6 +291,7 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
     };
     let (mut out, mut err) = (capture("stdout")?, capture("stderr")?);
     let session = slean_rt::session::Session::new();
+    session.shares_process(true);
     // spec 044 FR41: what the run changes outside is noted where the build says
     if let Some(run) = req.get("run").and_then(Json::as_u64) {
         slean_rt::runs::note_served(&session, run as usize);
@@ -352,6 +353,7 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
         Err(slean_rt::session::Ended::Exit(code)) => (code, None),
         // its message is written already
         Err(slean_rt::session::Ended::Stopped(how)) => (how.code(), None),
+        Err(slean_rt::session::Ended::Left) => return Err("it needs a process of its own".into()),
         Err(slean_rt::session::Ended::Panic(msg)) => {
             let _ = writeln!(err, "{msg}");
             (1, None)
@@ -499,6 +501,7 @@ pub fn init_in_process_lean() {
 /// Lake's CLI session and module sessions begin.
 pub fn freeze_in_process_sessions() {
     slean_lean::env::keyed_decls_attribute::flush_all_pending();
+    slean_lean::env::environment::put_extensions_in_lean_s_order();
     slean_lean::env::lazy_import::keep_pristine();
     let global = slean_rt::session::freeze();
     slean_lean::data::util::importing_flag::enable_initializers_execution();
@@ -513,8 +516,8 @@ pub fn run_in_process(
     args: &[String],
     env: &[(String, String)],
     noted: Option<&slean_rt::runs::Run>,
-) -> Option<slean_lake::build::lake_workers::Ran> {
-    use slean_lake::build::lake_workers::is_own_binary;
+) -> Option<slean_lake::build::lake_workers::Here> {
+    use slean_lake::build::lake_workers::{Here, Ran, is_own_binary};
     if !slean_rt::session::enabled() || !is_own_binary(lean) {
         return None;
     }
@@ -556,6 +559,7 @@ pub fn run_in_process(
     };
     let (mut out, mut err) = (capture("stdout")?, capture("stderr")?);
     let session = slean_rt::session::Session::new();
+    session.shares_process(true);
     if let Some(run) = noted {
         run.notes(&session);
     }
@@ -594,11 +598,16 @@ pub fn run_in_process(
             return None;
         }
     };
+    let left_for = session.left_for();
     drop(session);
     let exit = match ended {
         Ok(code) => code,
         Err(slean_rt::session::Ended::Exit(code)) => code,
         Err(slean_rt::session::Ended::Stopped(how)) => how.code(),
+        Err(slean_rt::session::Ended::Left) => {
+            slean_base::logln!("own-process", "{file}: {left_for}");
+            return Some(Here::Left);
+        }
         Err(slean_rt::session::Ended::Panic(msg)) => {
             let _ = writeln!(err, "{msg}");
             1
@@ -617,9 +626,9 @@ pub fn run_in_process(
         "in-process session {file} (sessions made {made}, freed {freed}; tasks {tasks}; anon {} MiB)",
         anon_rss_mib().unwrap_or(0)
     );
-    Some(slean_lake::build::lake_workers::Ran {
+    Some(Here::Ran(Ran {
         exit: exit as u32,
         stdout,
         stderr,
-    })
+    }))
 }

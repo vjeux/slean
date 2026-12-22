@@ -3347,6 +3347,30 @@ pub fn visible_persistent_order(
     Some(kept.into_iter().map(|(_, i)| i).collect())
 }
 
+/// spec 044 FR45: puts Lean's own persistent extensions in the order `lean` registers them, in a program
+/// that initialized some of its modules late (`lake`, spec 031 FR85) and before any session
+/// copies the registry: a module finds them there as in a process of its own.
+pub fn put_extensions_in_lean_s_order() {
+    use lean_types::lean::environment::PersistentEnvExtension;
+    let registry = lean_obj::monad::LeanRef::new(
+        crate::lean_globals::lean::environment::PERSISTENT_ENV_EXTENSIONS_REF
+            .get()
+            .clone(),
+    )
+    .expect("persistentEnvExtensionsRef: an IO.Ref");
+    let all = LArray::<PersistentEnvExtension<Obj, Obj, Obj>>::from_obj(registry.get());
+    let mut of = BUILTIN_MODULE.lock().unwrap_or_else(|e| e.into_inner());
+    let rank = crate::module_init::builtin_init_rank;
+    if let Some(order) = visible_persistent_order(&[], &of, all.len(), rank, |_| None) {
+        let ordered: Vec<_> = order.iter().filter_map(|&i| all.get(i).cloned()).collect();
+        registry.set(LArray::from_vec(ordered).into_obj());
+        *of = order
+            .iter()
+            .map(|&i| of.get(i).copied().flatten())
+            .collect();
+    }
+}
+
 /// spec 011 FR30, FR32: the positions of the persistent extensions `env` sees (`len` of them
 /// registered), in the order a fresh process running full `lean_initialize()` and importing `env`'s
 /// modules registers them: the builtin ones in `initialize_Lean` DFS order, then each imported

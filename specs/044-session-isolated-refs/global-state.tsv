@@ -48,8 +48,10 @@ slean-lake	cdn	STAGED	lock	process	lake's own orchestration of its one build, ou
 slean-lake	config::config_target	FOUND	lock	process	lake's own orchestration, outside the module sessions it runs: the module lookups of the workspace last asked, kept with that workspace's object (spec 031 FR122, spec 044 DEC-8)
 slean-lake	lake_main	IN_PROCESS_ACTIVE	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	lake_main	IN_PROCESS_HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
-slean-lake	lake_main::ensure_frontend_core	DONE	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	lake_main::ensure_frontend_core	LOCK	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	lake_main	INITIALIZING	thread-local	thread	a flag of this thread, set and cleared around its own work: a part of the deferred initializers runs on it
+slean-lake	lake_main	LAKE_SESSION	once	process	Lake's own session, where its modules' initializers register what they do (FR45)
+slean-lake	lake_main::ensure_frontend	LAKE	static	process	whether Lake's modules' deferred initializers ran, in Lake's own session (FR45): lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	lake_main::ensure_in_process_frontend	LEAN	static	process	whether Lean's deferred initializers ran, in the pristine phase: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	plan::jobs	ANSWERED_REGS	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8): a count for its plan's log
 slean-lake	plan::jobs	CROSS_FACETS	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	plan::jobs	ACTIVE	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
@@ -2645,6 +2647,7 @@ slean-rt-core	io	APP_NAME	once	immutable	the tool the multi-call binary runs as,
 slean-rt-core	io	CUR_STREAMS	thread-local	thread	this thread's own streams (IO.setStdout and friends), as Lean's C++ keeps them thread_local; unset, the bound session's (spec 044 FR7)
 slean-rt-core	io	EXIT_HOOKS	lock	process	functions run before the process exits (each registered once, by background work that saves its own data)
 slean-rt-core	io	INITIALIZING	atomic	immutable	`IO.initializing`: true during the process's initialization (the pristine phase), false once a shell ran, as in every session's `lean`; lake's deferred frontend initialization sets it again before its sessions (spec 031 FR85)
+slean-rt-core	io	INITIALIZING_HERE	thread-local	thread	a flag of this thread, set and cleared around the deferred initializers it runs: `IO.initializing` there (FR45)
 slean-rt-core	io	IO_HANDLE_CLASS	static-mut	immutable	the IO handles' external class, registered once at initialization
 slean-rt-core	io	STREAM_STDERR	static-mut	immutable	the process's standard stream object, made once at initialization; a session's own streams stand in for it (spec 044 FR7)
 slean-rt-core	io	STREAM_STDIN	static-mut	immutable	the process's standard stream object, made once at initialization; a session's own streams stand in for it (spec 044 FR7)
@@ -2757,7 +2760,6 @@ slean-lake	build::lake_workers	OUT_OF_PROCESS	thread-local	immutable	spec 044 FR
 slean-lake	build::lake_workers::lean_runner	ON_RUNNER	thread-local	thread	a flag of this thread, set and cleared around its own work: the thread is one of the runner pool's
 slean-lake	build::lake_workers::schedule	CURRENT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the priority of the job's next process, with_priority)
 slean-lake	build::path_free	OBSERVING	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the workspace whose module the thread builds while observing, observing_in)
-slean-lake	lake_main::ensure_frontend_core	INITIALIZING	thread-local	thread	a flag of this thread, set and cleared around its own work: the frontend's deferred initialization runs on it
 slean-lake	plan::jobs	CURRENT	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the keys whose build functions run
 slean-lake	plan::jobs	REGISTERING	thread-local	thread	a stack of this thread's module job registrations in progress (spec 031 FR112), innermost last, each popped when its guard drops: the module's name and the caption it registers
 slean-lake	plan::record	UNOBSERVED	thread-local	thread	a flag of this thread, set and cleared around its own work: a replay's own run, what it observes not the plan's

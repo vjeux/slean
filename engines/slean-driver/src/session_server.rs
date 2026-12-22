@@ -545,6 +545,7 @@ fn run(
         Ok(Ok(code)) | Ok(Err(slean_rt::session::Ended::Exit(code))) => code,
         // its message is written already
         Ok(Err(slean_rt::session::Ended::Stopped(how))) => how.code(),
+        Ok(Err(slean_rt::session::Ended::Left)) => unreachable!("its client can't run it"),
         Ok(Err(slean_rt::session::Ended::Panic(msg))) | Err(msg) => {
             let _ = writeln!(&err, "{msg}");
             1

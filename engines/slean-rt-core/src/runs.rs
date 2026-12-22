@@ -104,8 +104,12 @@ pub fn writes_outputs_of(args: &[String]) {
     }
 }
 
-/// The run made the temporary file or directory `path`.
+/// The run made the temporary file or directory `path`. It isn't an effect, but it is there: a run that
+/// starts over elsewhere (FR48) would leave it behind.
 pub(crate) fn made_temporary(path: &[u8]) {
+    if let Some(s) = crate::stop::session_here() {
+        s.stays();
+    }
     own_files(|own| own.add(path.to_vec()));
 }
 

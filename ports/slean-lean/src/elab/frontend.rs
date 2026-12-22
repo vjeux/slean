@@ -1006,6 +1006,7 @@ pub(crate) fn run_frontend_with_c(
     use slean_rt::containers::TreeMapExt;
     // spec 044 FR26: env-loader's lines about this session's import name its module
     crate::env::session_base::set_importer(crate::env::module_data::name_string(&main_module_name));
+    crate::env::module_data::leave_lakes_process_as(&main_module_name)?;
     // spec 017 FR48: the proof-term cache hands its entries to the module's `.slean` only when the
     // module's file is written.
     crate::elab::proof_cache::set_writes_module(olean_file_name_q.get().is_some());
@@ -1300,6 +1301,10 @@ pub(crate) fn run_frontend_with_c(
         crate::env::environment::display_stats(env.clone())?;
     }
     if has_errors {
+        return Ok(LOption::none());
+    }
+    // spec 044 FR48: a run that starts over in a process of its own writes none of the module's files
+    if !slean_rt::session::writes_result() {
         return Ok(LOption::none());
     }
     let ilean_json = if let Some(ilean_file_name) = ilean_file_name_q.get() {
