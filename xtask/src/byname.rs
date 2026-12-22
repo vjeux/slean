@@ -118,6 +118,11 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "AOT: C symbols of the declarations a package's code calls",
     ),
     (
+        "engines/slean-ir/src/exe_object.rs",
+        "lookup_symbol",
+        "spec 015 FR80: whether this process has the functions that a module's C names, which its C compiler may compute itself; none is called",
+    ),
+    (
         "engines/slean-ir/src/interp.rs",
         "lookup_native",
         "the IR interpreter: the C symbol of a declaration it calls natively (boxed or mangled name, or its @[export] name), found only in slean's executable or a library slean-ir opened or the user named (spec 003 FR14)",

@@ -2490,9 +2490,43 @@ pub fn internal_build_lean_o(
     ctx: &Obj,
     trace: &Obj,
 ) -> Obj {
+    build_lean_o_with(
+        o_file,
+        src_job,
+        weak_args,
+        trace_args,
+        lean_include_dir_q,
+        |_, _| Ok(Vec::new()),
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        trace,
+    )
+}
+
+/// [`internal_build_lean_o`] with the arguments `more` of the C compiler, given the C file once it is there
+/// and not part of the trace: what they say follows from what is.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_lean_o_with(
+    o_file: FilePath,
+    src_job: Obj,
+    weak_args: LArray<LString>,
+    trace_args: LArray<LString>,
+    lean_include_dir_q: LOption<lean_types::Prod<FilePath, Obj>>,
+    more: impl Fn(&mut JobM<'_>, &FilePath) -> Result<Vec<String>, Failed> + Send + Sync + 'static,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
     let o = lean_obj::Shared::new(o_file);
     let include = lean_obj::Shared::new(lean_include_dir_q.into_obj());
     let (weak, tr) = (strings(&weak_args), strings(&trace_args));
+    let more = std::sync::Arc::new(more);
     let body = move |m: &mut JobM<'_>, src: Obj, pkg_q: &LOption<Obj>| -> Result<Obj, Failed> {
         let lt = m.lean_trace();
         m.add_trace(lt);
@@ -2504,7 +2538,7 @@ pub fn internal_build_lean_o(
         m.add_trace(maker_trace());
         m.add_trace(platform_trace());
         let src = lean_obj::Shared::new(FilePath::from_obj(src));
-        let (o2, include2) = (o.clone(), include.clone());
+        let (o2, include2, more) = (o.clone(), include.clone(), more.clone());
         let (weak, tr) = (weak.clone(), tr.clone());
         let build = job_action(move |m| {
             let lean = lean_install(m);
@@ -2517,6 +2551,7 @@ pub fn internal_build_lean_o(
             args.extend(strings(LArray::<LString>::cast_ref(l.field(18))));
             args.extend(weak.iter().cloned());
             args.extend(tr.iter().cloned());
+            args.extend(more(m, src.get())?);
             let cc = FilePath::cast_ref(l.field(14)).clone();
             compile_o_in(m, o2.get(), src.get(), &args, &cc)
         });
