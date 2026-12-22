@@ -1,6 +1,6 @@
-//! `cargo xtask lake-precompile-check`: slean's `lake` (slean-lake) builds the libraries Lake
-//! precompiles with no shared library when their code is pure Lean, and their code still runs for
-//! their importers as Lake's precompiled build runs it (spec 015 FR21, DEC-3).
+//! `cargo xtask lake-precompile-check`: the code of the libraries Lake precompiles runs for their
+//! importers as Lake's precompiled build runs it, where slean's `lake` (slean-lake) builds their shared
+//! libraries and where it runs their modules' IR (spec 015 FR21, FR85).
 
 use crate::util::{Args, repo_root};
 use std::path::{Path, PathBuf};
@@ -13,16 +13,17 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE] [--lean-src DIR]
-      Checks spec 015 FR21 (spec 031) on Lean's tests/lake/tests/precompileLink workspace
+      Checks spec 015 FR21, FR85 (spec 031) on Lean's tests/lake/tests/precompileLink workspace
       (`precompileModules` over a `builtin_initialize`, `precompileLibrary`,
       `precompileImports`): slean's `lake build` of each importing target must succeed and report
       the messages Lean's precompiled build reports (its `#eval`s of the precompiled modules'
-      initialized references), running its modules in its process as sessions (spec 044 FR8: none
-      declined for its native imports), and build no shared library where Lean's build makes them;
-      and once stock Lake (LAKE) built the workspace, slean's `lake build` must build the modules
-      that import precompiled code once more, with the same messages, and then nothing. The same
-      workspace built in turns by both, `precompileModules` turned on and off, must always hold
-      what stock Lake builds from nothing (FR76).
+      initialized references), and make the shared libraries Lean's makes. With
+      `SLEAN_TUNE=precompile=memory` the same, its modules run in its process as sessions (spec 044
+      FR8: none declined for its native imports), and no shared library. Once stock Lake (LAKE) built
+      the workspace, slean's `lake build` must report the same, and then build nothing. A workspace
+      built in turns by both, `precompileModules` turned on and off, must always hold what stock Lake
+      builds from nothing (FR76). On a path without a C compiler, the build of a precompiled library
+      must fail and say what to install (FR85).
       First, packages of its own: a module-system library precompiling a `@[builtin_term_parser]`
       and a module whose quotations use its syntax, and a precompiled library importing a
       dependency whose meta section registers a linter over `withSetOptionIn` (Batteries' under
@@ -45,9 +46,10 @@ struct Outcome {
     err: String,
 }
 
+/// `exe ARGS` in `dir`, with `env` (an empty value: the variable unset).
 fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &Path)]) -> Result<Outcome, String> {
-    let o = Command::new(exe)
-        .args(args)
+    let mut cmd = Command::new(exe);
+    cmd.args(args)
         .current_dir(dir)
         // No CDN (spec 035 FR16: on by default): these checks build everything themselves; and no
         // proof-term cache (spec 017 DEC-8), whose hits and misses would make builds compared here
@@ -56,8 +58,14 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &Path)]) -> Resul
         .env("SLEAN_PROOF_CACHE", "0")
         .env_remove("SLEAN_TUNE")
         .env_remove("SLEAN_OFF")
-        .env_remove("SLEAN_LOG")
-        .envs(env.iter().copied())
+        .env_remove("SLEAN_LOG");
+    for (name, value) in env {
+        match value.as_os_str().is_empty() {
+            true => cmd.env_remove(name),
+            false => cmd.env(name, value),
+        };
+    }
+    let o = cmd
         .output()
         .map_err(|e| format!("{}: {e}", exe.display()))?;
     Ok(Outcome {
@@ -344,6 +352,16 @@ const WITHOUT_META: &[(&str, &str)] = &[
     ),
 ];
 
+/// spec 015 FR85: a library with `precompileModules` and a module that imports it.
+const PRECOMPILED: &[(&str, &str)] = &[
+    (
+        "lakefile.toml",
+        "name = \"p\"\ndefaultTargets = [\"U\"]\n\n[[lean_lib]]\nname = \"P\"\nprecompileModules = true\n\n[[lean_lib]]\nname = \"U\"\n",
+    ),
+    ("P.lean", "def P.n : Nat := 5\n"),
+    ("U.lean", "import P\n#eval P.n\n"),
+];
+
 /// What `lake` in `dir` says of [`WITHOUT_META`]'s modules `uses`: whether each is built, and its messages.
 fn without_meta(
     dir: &Path,
@@ -407,6 +425,188 @@ fn build_package(
     } else {
         Err(format!("exit {}:\n{}{}", o.code, o.out, o.err))
     }
+}
+
+/// How slean's Lake runs a library of Lean code alone that Lake precompiles (spec 015 FR85): from its
+/// shared libraries, or from its modules' IR.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Route {
+    Files,
+    Memory,
+}
+
+/// [`TARGETS`] of Lean's test `test` built by both lakes, in directories under `scratch`, and once more
+/// after stock Lake's build: what differs.
+fn link_tests(
+    route: Route,
+    test: &Path,
+    scratch: &Path,
+    lake: &Path,
+    sysroot: &Path,
+    reference: &Path,
+) -> Result<Vec<String>, String> {
+    let mut failures = Vec::new();
+    let (name, tune) = match route {
+        Route::Files => ("files", ""),
+        Route::Memory => ("memory", "precompile=memory"),
+    };
+    println!("from {name}:");
+    let ours = scratch.join(format!("slean-{name}"));
+    let theirs = scratch.join(format!("lean-{name}"));
+    copy_tree(test, &ours)?;
+    copy_tree(test, &theirs)?;
+    // spec 015 FR21, spec 044 FR8: without shared libraries, the modules importing precompiled code run
+    // in lake's process as sessions of their own, each with its native imports (`SLEAN_LOG=lake-worker`
+    // names each run)
+    let (mut in_process, mut declined) = (0, Vec::new());
+    for (k, target) in TARGETS.iter().enumerate() {
+        let mine = run_in(
+            &ours,
+            lake,
+            &["build", target],
+            &[
+                ("LEAN_SYSROOT", sysroot),
+                ("SLEAN_LOG", Path::new("lake-worker")),
+                ("SLEAN_TUNE", Path::new(tune)),
+            ],
+        )?;
+        in_process += mine
+            .err
+            .lines()
+            .filter(|l| l.starts_with("in-process session "))
+            .count();
+        declined.extend(
+            mine.err
+                .lines()
+                .filter(|l| l.starts_with("in-process decline ") && l.contains("NATIVE_IMPORTS"))
+                .map(String::from),
+        );
+        let lean = run_in(&theirs, reference, &["build", target], &[])?;
+        let same = mine.code == 0
+            && lean.code == 0
+            && messages(&mine.out, &ours) == messages(&lean.out, &theirs);
+        let shown: Vec<String> = messages(&mine.out, &ours)
+            .iter()
+            .filter_map(|m| m.rsplit_once(": ").map(|(_, v)| v.to_string()))
+            .collect();
+        println!(
+            " {}. {target:<14} exit {}  {}",
+            k + 1,
+            mine.code,
+            match same {
+                true if shown.is_empty() => "as Lean's".to_string(),
+                true => format!("as Lean's ({})", shown.join(", ")),
+                false => "DIFFERENT".to_string(),
+            }
+        );
+        if !same {
+            failures.push(format!(
+                "lake build {target}:\n{}{}\nLean's:\n{}{}",
+                mine.out, mine.err, lean.out, lean.err
+            ));
+        }
+    }
+    let sessions_ok = route == Route::Files || in_process > 0 && declined.is_empty();
+    println!(
+        " {}. in-process sessions  {}",
+        TARGETS.len() + 1,
+        if sessions_ok {
+            format!(
+                "{in_process}, {} declined for its native imports",
+                declined.len()
+            )
+        } else {
+            format!("WRONG: {in_process} ran in-process; declined: {declined:?}")
+        }
+    );
+    if !sessions_ok {
+        failures.push(format!(
+            "in-process sessions: {in_process} ran; declined for native imports:\n{}",
+            declined.join("\n")
+        ));
+    }
+    let (mut mine, mut lean) = (Vec::new(), Vec::new());
+    shared_libraries(&ours.join(".lake"), &mut mine);
+    shared_libraries(&theirs.join(".lake"), &mut lean);
+    let of = |libs: &[PathBuf], ws: &Path| {
+        let own = |p: &PathBuf| p.strip_prefix(ws).unwrap_or(p).to_path_buf();
+        libs.iter()
+            .map(own)
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    let ok = !lean.is_empty()
+        && match route {
+            Route::Files => of(&mine, &ours) == of(&lean, &theirs),
+            Route::Memory => mine.is_empty(),
+        };
+    println!(
+        " {}. shared libraries      {}",
+        TARGETS.len() + 2,
+        if ok {
+            format!("{} built (Lean's build made {})", mine.len(), lean.len())
+        } else {
+            format!("WRONG: slean {}, Lean {}", mine.len(), lean.len())
+        }
+    );
+    if !ok {
+        failures.push(format!(
+            "shared libraries: slean built {mine:?}; Lean built {}",
+            lean.len()
+        ));
+    }
+    // A workspace stock Lake built first: slean builds the modules that import precompiled code once
+    // more where their traces name Lake's shared libraries, which it does not keep up to date without
+    // files (spec 015 FR76), with Lake's messages, and nothing the second time.
+    let lakeown = scratch.join(format!("lakeown-{name}"));
+    copy_tree(test, &lakeown)?;
+    let mut first = Vec::new();
+    for target in TARGETS {
+        let o = run_in(&lakeown, reference, &["build", target], &[])?;
+        first.push((o.code, messages(&o.out, &lakeown)));
+    }
+    let mut slean = || {
+        let (mut ran, mut rebuilt) = (Vec::new(), Vec::new());
+        for target in TARGETS {
+            let o = run_in(
+                &lakeown,
+                lake,
+                &["build", target],
+                &[("LEAN_SYSROOT", sysroot), ("SLEAN_TUNE", Path::new(tune))],
+            )?;
+            ran.push((o.code, messages(&o.out, &lakeown)));
+            let built = o.out.lines().filter(|l| l.contains("] Built "));
+            rebuilt.extend(built.map(String::from));
+        }
+        Ok::<_, String>((ran, rebuilt))
+    };
+    let (once, importers) = slean()?;
+    let (twice, rebuilt) = slean()?;
+    let ok = first.iter().all(|(code, _)| *code == 0)
+        && once == first
+        && twice == first
+        && !importers.iter().any(|l| l.contains(" Foo.Bar "))
+        && rebuilt.is_empty();
+    println!(
+        " {}. Lake's own build first  {}",
+        TARGETS.len() + 3,
+        if ok {
+            format!("then {} jobs once more, and none", importers.len())
+        } else {
+            format!(
+                "WRONG: {} job(s), then {} built again",
+                importers.len(),
+                rebuilt.len()
+            )
+        }
+    );
+    if !ok {
+        failures.push(format!(
+            "after Lake's own build ({first:?}), slean's lake ({once:?}) built:\n{}\nand then ({twice:?}):\n{}",
+            importers.join("\n"),
+            rebuilt.join("\n")
+        ));
+    }
+    Ok(failures)
 }
 
 pub fn run(args: &Args) -> Result<(), String> {
@@ -562,6 +762,50 @@ pub fn run(args: &Args) -> Result<(), String> {
             "imported without `meta`: {read:?}, not {are:?}\n{mine:?}\nLean's:\n{lean:?}"
         ));
     }
+    // spec 015 FR85: the names that a library hides, declared by the file that imports it.
+    let dir = scratch.join("hidden_names");
+    copy_tree(&repo_root().join("tests/precompile/hidden_names"), &dir)?;
+    let mine = run_in(&dir, &lake, &["build"], &slean_env)?;
+    let proofs = mine.out.matches(".native_decide.ax").count();
+    let same = mine.code == 0 && proofs == 5;
+    let shown = if same {
+        "each side runs its own"
+    } else {
+        "WRONG"
+    };
+    println!(" 0. names a library hides  {shown}");
+    if !same {
+        failures.push(format!(
+            "names a library hides: exit {}, {proofs} of 5 theorems\n{}{}",
+            mine.code, mine.out, mine.err
+        ));
+    }
+    // spec 015 FR85: no C compiler on the path (Windows' toolchain bundles one).
+    let dir = scratch.join("nocc");
+    let bare = dir.join("bin");
+    std::fs::create_dir_all(&bare).map_err(|e| format!("{}: {e}", bare.display()))?;
+    let none = Path::new("");
+    let alone = [
+        ("LEAN_SYSROOT", sysroot.as_path()),
+        ("PATH", &bare),
+        ("CC", none),
+        ("LEAN_CC", none),
+    ];
+    let said = build_package(&dir, PRECOMPILED, ".", &lake, &alone).err();
+    let said = said.unwrap_or_default();
+    let told = said.contains("error: no C compiler `cc` on the path")
+        && said.contains("install one (clang or gcc")
+        && !said.contains("U.lean:2:0");
+    let same = told || cfg!(windows);
+    let shown = if same {
+        "refused, with what to install"
+    } else {
+        "WRONG"
+    };
+    println!(" 0. no C compiler          {shown}");
+    if !same {
+        failures.push(format!("no C compiler: {said}"));
+    }
     let lean_src = args
         .value("lean-src")
         .map(PathBuf::from)
@@ -571,148 +815,10 @@ pub fn run(args: &Args) -> Result<(), String> {
         failures.push(format!("{}: no lakefile.lean", test.display()));
         return Err(format!("lake-precompile-check:\n{}", failures.join("\n\n")));
     }
-    let ours = scratch.join("slean");
-    let theirs = scratch.join("lean");
-    copy_tree(&test, &ours)?;
-    copy_tree(&test, &theirs)?;
-    // spec 015 FR21, spec 044 FR8: the modules importing precompiled code run in lake's process as
-    // sessions of their own, each with its native imports (`SLEAN_LOG=lake-worker` names each run)
-    let (mut in_process, mut declined) = (0, Vec::new());
-    for (k, target) in TARGETS.iter().enumerate() {
-        let mine = run_in(
-            &ours,
-            &lake,
-            &["build", target],
-            &[
-                ("LEAN_SYSROOT", &sysroot),
-                ("SLEAN_LOG", Path::new("lake-worker")),
-            ],
-        )?;
-        in_process += mine
-            .err
-            .lines()
-            .filter(|l| l.starts_with("in-process session "))
-            .count();
-        declined.extend(
-            mine.err
-                .lines()
-                .filter(|l| l.starts_with("in-process decline ") && l.contains("NATIVE_IMPORTS"))
-                .map(String::from),
-        );
-        let lean = run_in(&theirs, &reference, &["build", target], &[])?;
-        let same = mine.code == 0
-            && lean.code == 0
-            && messages(&mine.out, &ours) == messages(&lean.out, &theirs);
-        let shown: Vec<String> = messages(&mine.out, &ours)
-            .iter()
-            .filter_map(|m| m.rsplit_once(": ").map(|(_, v)| v.to_string()))
-            .collect();
-        println!(
-            " {}. {target:<14} exit {}  {}",
-            k + 1,
-            mine.code,
-            match same {
-                true if shown.is_empty() => "as Lean's".to_string(),
-                true => format!("as Lean's ({})", shown.join(", ")),
-                false => "DIFFERENT".to_string(),
-            }
-        );
-        if !same {
-            failures.push(format!(
-                "lake build {target}:\n{}{}\nLean's:\n{}{}",
-                mine.out, mine.err, lean.out, lean.err
-            ));
-        }
-    }
-    let sessions_ok = in_process > 0 && declined.is_empty();
-    println!(
-        " {}. in-process sessions  {}",
-        TARGETS.len() + 1,
-        if sessions_ok {
-            format!("{in_process}, none declined for its native imports")
-        } else {
-            format!("WRONG: {in_process} ran in-process; declined: {declined:?}")
-        }
-    );
-    if !sessions_ok {
-        failures.push(format!(
-            "in-process sessions: {in_process} ran; declined for native imports:\n{}",
-            declined.join("\n")
-        ));
-    }
-    let (mut mine, mut lean) = (Vec::new(), Vec::new());
-    shared_libraries(&ours.join(".lake"), &mut mine);
-    shared_libraries(&theirs.join(".lake"), &mut lean);
-    let ok = mine.is_empty() && !lean.is_empty();
-    println!(
-        " {}. shared libraries      {}",
-        TARGETS.len() + 2,
-        if ok {
-            format!("none built (Lean's build made {})", lean.len())
-        } else {
-            format!("WRONG: slean {}, Lean {}", mine.len(), lean.len())
-        }
-    );
-    if !ok {
-        failures.push(format!(
-            "shared libraries: slean built {mine:?}; Lean built {}",
-            lean.len()
-        ));
-    }
-    // A workspace stock Lake built first: slean builds the modules that import precompiled code once
-    // more (their traces name Lake's shared libraries, which slean does not keep up to date: spec
-    // 015 FR76), with Lake's messages, and nothing the second time.
-    let lakeown = scratch.join("lakeown");
-    copy_tree(&test, &lakeown)?;
-    let mut first = Vec::new();
-    for target in TARGETS {
-        let o = run_in(&lakeown, &reference, &["build", target], &[])?;
-        first.push((o.code, messages(&o.out, &lakeown)));
-    }
-    let mut slean = || {
-        let (mut ran, mut rebuilt) = (Vec::new(), Vec::new());
-        for target in TARGETS {
-            let o = run_in(
-                &lakeown,
-                &lake,
-                &["build", target],
-                &[("LEAN_SYSROOT", &sysroot)],
-            )?;
-            ran.push((o.code, messages(&o.out, &lakeown)));
-            let built = o.out.lines().filter(|l| l.contains("] Built "));
-            rebuilt.extend(built.map(String::from));
-        }
-        Ok::<_, String>((ran, rebuilt))
-    };
-    let (once, importers) = slean()?;
-    let (twice, rebuilt) = slean()?;
-    let ok = first.iter().all(|(code, _)| *code == 0)
-        && once == first
-        && twice == first
-        && !importers.iter().any(|l| l.contains(" Foo.Bar "))
-        && rebuilt.is_empty();
-    println!(
-        " {}. Lake's own build first  {}",
-        TARGETS.len() + 3,
-        if ok {
-            format!(
-                "then {} importers of its libraries built once more",
-                importers.len()
-            )
-        } else {
-            format!(
-                "WRONG: {} job(s), then {} built again",
-                importers.len(),
-                rebuilt.len()
-            )
-        }
-    );
-    if !ok {
-        failures.push(format!(
-            "after Lake's own build ({first:?}), slean's lake ({once:?}) built:\n{}\nand then ({twice:?}):\n{}",
-            importers.join("\n"),
-            rebuilt.join("\n")
-        ));
+    for route in [Route::Files, Route::Memory] {
+        failures.extend(link_tests(
+            route, &test, &scratch, &lake, &sysroot, &reference,
+        )?);
     }
     if failures.is_empty() {
         Ok(())
