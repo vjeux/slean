@@ -127,13 +127,14 @@ pub fn set_native_imports(setup_file: &str, modules: Vec<NativeImport>) {
     }
 }
 
-/// What is wrong with the externs of the modules that [`checked_native_imports`] looked at.
+/// What is wrong with the externs and exports of the modules that [`checked_native_imports`] looked at.
 static MISDECLARED: LazyLock<Mutex<HashMap<NativeImport, Vec<String>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// The modules [`set_native_imports`] recorded for the module whose setup file is `setup_file`, all of
 /// them built now, as its `lean` is told them (their keys). spec 003 FR26: an error where one has an
-/// extern that the C compiler refuses, in stock Lean: it then has no library for that `lean` to load.
+/// extern, or exports a definition, that the C compiler refuses, in stock Lean: it then has no library for
+/// that `lean` to load.
 pub fn checked_native_imports(setup_file: &str) -> Result<Vec<String>, String> {
     let checked = || MISDECLARED.lock().unwrap_or_else(|e| e.into_inner());
     let mut names = Vec::new();
@@ -142,7 +143,7 @@ pub fn checked_native_imports(setup_file: &str) -> Result<Vec<String>, String> {
         let wrong = match known {
             Some(wrong) => wrong,
             None => {
-                let wrong = slean_ir::misdeclared_externs(&import.0, &import.1)?;
+                let wrong = slean_ir::misdeclared(&import.0, &import.1)?;
                 checked().insert(import.clone(), wrong.clone());
                 wrong
             }
