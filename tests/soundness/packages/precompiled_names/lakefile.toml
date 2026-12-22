@@ -1,0 +1,59 @@
+# A precompiled library (`precompileModules`) is loaded as native code by `lake build`, `lake lean` and the
+# language server: its functions call the helpers they were linked to, whatever module the importing file
+# has under those names. slean builds no such library, and runs its functions its own way. `Taken` and
+# `TakenModule` declare the helpers' names, those of a library it imports and of another package
+# included. Each check imports them on another side of the library and asks for what the functions
+# answer; one with a theorem `taken`, for what they would with the helpers taken.
+name = "precompiled_names"
+defaultTargets = ["Lib", "Taken", "Meant", "Runs", "Every"]
+
+[[require]]
+name = "dep"
+path = "dep"
+
+# A library Lake compiles, and loads to run its functions.
+[[lean_lib]]
+name = "Lib"
+roots = ["Lib", "LibModule", "Through"]
+precompileModules = true
+
+# One it does not, imported by the first.
+[[lean_lib]]
+name = "Plain"
+
+# `Meant` calls a constant of the other package whose name the compiler gave a helper of `Own`'s.
+[[lean_lib]]
+name = "Own"
+roots = ["Own", "OwnModule"]
+
+[[lean_lib]]
+name = "Meant"
+roots = ["Meant", "MeantModule"]
+precompileModules = true
+
+[[lean_lib]]
+name = "Taken"
+roots = ["Taken", "TakenModule"]
+
+# `Reuses` is built after `RunsLib`, in one process.
+[[lean_lib]]
+name = "Runs"
+roots = ["RunsLib", "Reuses"]
+
+# One precompiled for `Every` alone, whose library wants every import precompiled, and is built after the
+# others that import it.
+[[lean_lib]]
+name = "Ext"
+roots = ["Ext", "Interprets", "InterpretsToo"]
+
+[[lean_lib]]
+name = "Every"
+precompileImports = true
+needs = ["Ext"]
+
+[[lean_lib]]
+name = "Checks"
+roots = [
+  "CheckAfter", "CheckBefore", "CheckBetween", "CheckMeant", "CheckMeantModule", "CheckModule",
+  "CheckModuleBefore", "CheckModuleOwn", "CheckThrough",
+]

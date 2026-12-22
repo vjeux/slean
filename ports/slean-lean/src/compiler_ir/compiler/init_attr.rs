@@ -66,16 +66,92 @@ pub(crate) fn is_native_import(module: &Name) -> bool {
 
 /// Whether `module` is among `natives` ([`native_imports`]).
 fn native_import_in(natives: Option<&std::collections::HashSet<String>>, module: &Name) -> bool {
-    natives.is_some_and(|s| !s.is_empty() && s.contains(&dotted(module)))
+    natives.is_some_and(|s| !s.is_empty() && is_native_in(s, module))
 }
 
-/// The modules [`is_native_import`] answers for in this run, if it names any.
+/// Whether `module` is one of `natives` ([`natives_of`]), named as Lake writes a module.
+pub fn is_native_in(natives: &std::collections::HashSet<String>, module: &Name) -> bool {
+    natives.contains(&dotted(module))
+}
+
+/// The modules [`is_native_import`] answers for in this run, if it names any: those of the setup it
+/// was given ([`set_native_imports`]), else of the file its variable names.
 fn native_imports() -> Option<std::sync::Arc<std::collections::HashSet<String>>> {
+    if let Some(given) = OF_SETUP.with(|n| n.lock().unwrap_or_else(|e| e.into_inner()).clone()) {
+        return Some(given);
+    }
     let file = match slean_rt::session::env_var(NATIVE_IMPORTS_VAR) {
         Some(v) => v.map(std::path::PathBuf::from),
         None => std::env::var_os(NATIVE_IMPORTS_VAR).map(Into::into),
     }?;
     Some(native_imports_of(file))
+}
+
+/// The native imports of the last setup Lake made for this run.
+static OF_SETUP: lean_obj::session::SessionLocal<
+    crate::sync::Mutex<Option<std::sync::Arc<std::collections::HashSet<String>>>>,
+> = lean_obj::session::SessionLocal::new();
+
+/// spec 015 FR78: the imports this run makes from now on have the native imports `modules`: those Lake's
+/// `setup-file` names for the file a language server's worker elaborates.
+pub fn set_native_imports(modules: impl IntoIterator<Item = String>) {
+    let given = std::sync::Arc::new(modules.into_iter().collect());
+    OF_SETUP.with(|n| *n.lock().unwrap_or_else(|e| e.into_inner()) = Some(given));
+}
+
+/// The native imports of each import this process made that had some, by the address of its list of
+/// module data, which all its environments share.
+static OF_IMPORTS: crate::sync::LazyLock<
+    crate::sync::RwLock<
+        std::collections::HashMap<usize, std::sync::Arc<std::collections::HashSet<String>>>,
+    >,
+> = crate::sync::LazyLock::new(Default::default);
+
+/// spec 015 FR78: notes the run's native imports as those of the import whose modules' data is `data`.
+/// (Called for every import, so that a list at an address a freed one had has its own.)
+pub(crate) fn note_native_imports(data: &Obj) {
+    let mut of = OF_IMPORTS.write().unwrap_or_else(|e| e.into_inner());
+    match native_imports().filter(|n| !n.is_empty()) {
+        Some(natives) => of.insert(data.addr(), natives),
+        None => of.remove(&data.addr()),
+    };
+}
+
+/// spec 015 FR78: the modules of `env`'s imports whose native code stock Lean loaded for the run that
+/// imported them, if any ([`is_native_import`]): not this run's, which may be a later one of the
+/// process, calling a closure of the first.
+pub fn natives_of(
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> Option<std::sync::Arc<std::collections::HashSet<String>>> {
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    let header = crate::env::environment::header(env);
+    let of = OF_IMPORTS.read().unwrap_or_else(|e| e.into_inner());
+    of.get(&header.module_data().as_obj().addr()).cloned()
+}
+
+/// Whether the import `env` has the native imports that this run's of its modules would have: only then
+/// may the run's import be `env`, or start from it. Its extensions' states are what those modules'
+/// functions answered, and more of such a module is read.
+pub(crate) fn same_natives(env: &lean_types::lean::environment::LeanEnvironment) -> bool {
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    let (its, ours) = (natives_of(env), native_imports());
+    if its.is_none() && ours.as_ref().is_none_or(|n| n.is_empty()) {
+        return true;
+    }
+    let native = |of: &Option<std::sync::Arc<_>>, m| native_import_in(of.as_deref(), m);
+    let header = crate::env::environment::header(env);
+    let mut modules = header.module_names().iter();
+    modules.all(|m| native(&its, m) == native(&ours, m))
+}
+
+/// A key of the run's native imports, for the imports kept by what they were asked with
+/// ([`same_natives`]).
+pub(crate) fn native_imports_key() -> u64 {
+    use std::hash::{BuildHasher as _, BuildHasherDefault};
+    let one = BuildHasherDefault::<std::collections::hash_map::DefaultHasher>::default();
+    let natives = native_imports();
+    let keys = natives.iter().flat_map(|n| n.iter());
+    keys.fold(0, |k, n| k ^ one.hash_one(n))
 }
 
 /// The variable naming a run's native imports ([`is_native_import`]).

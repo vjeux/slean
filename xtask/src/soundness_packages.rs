@@ -9,9 +9,9 @@
 //!    slean, in its REPL: what a process that lives on then keeps. slean's run fails unless a session
 //!    server is up by then, as a run without one checks nothing.
 //! 3. The files of `after/` are copied over the package's, and `lake build` again.
-//! 4. Each `Check*.lean`, by `lake env lean`, by `lake build` of its module, and in the language
-//!    server and the REPL of step 2. Stock Lean comes without a REPL: slean's must agree with stock
-//!    `lean`.
+//! 4. Each `Check*.lean`, by `lake env lean`, by `lake lean`, by `lake build` of its module, and in the
+//!    language server and the REPL of step 2. Stock Lean comes without a REPL: slean's must agree with
+//!    stock `lean`.
 
 use crate::soundness_corpus::{CaseFailure, ToolchainBins, extract_axiom_lines};
 use serde_json::{Value, json};
@@ -63,7 +63,8 @@ pub(crate) fn verify_package(
     let compare = || {
         let want = run("stock", stock, false)?;
         let got = run("slean", slean, true)?;
-        differences(&with_repl(want, &got), &got)
+        let (want, got) = with_repl(want, got);
+        differences(&want, &got)
     };
     compare().map_err(|reason| CaseFailure {
         name: format!("packages/{name}"),
@@ -171,6 +172,7 @@ fn run_package(
     for f in &checks {
         let module = f.trim_end_matches(".lean");
         verdicts.push(verdict(format!("{BY_LEAN}{f}"), lake(&["env", "lean", f])?));
+        verdicts.push(verdict(format!("lake lean {f}"), lake(&["lean", f])?));
         verdicts.push(verdict(
             format!("lake build {module}"),
             lake(&["build", module])?,
@@ -199,23 +201,42 @@ const CRASHED: i32 = 128;
 /// How a check's verdict by `lean` itself is named, before the file.
 const BY_LEAN: &str = "lake env lean ";
 
-/// Stock Lean's verdicts `want`, with one for each of slean's REPL: the one of its `lean`, as stock
-/// Lean comes without a REPL.
-fn with_repl(mut want: Vec<Verdict>, got: &[Verdict]) -> Vec<Verdict> {
-    for g in got {
+/// Stock Lean's verdicts `want`, with one for each of slean's REPL (`got`'s): the one of its `lean`, as
+/// stock Lean comes without a REPL. In both, the axioms of `native_decide` have no numbers there.
+fn with_repl(mut want: Vec<Verdict>, mut got: Vec<Verdict>) -> (Vec<Verdict>, Vec<Verdict>) {
+    for g in &mut got {
         let Some(f) = g.check.strip_prefix("repl ") else {
             continue;
         };
+        g.axioms = unnumbered(&g.axioms);
         let by_lean = format!("{BY_LEAN}{f}");
         if let Some(w) = want.iter().find(|w| w.check == by_lean) {
             want.push(Verdict {
                 check: g.check.clone(),
                 code: w.code,
-                axioms: w.axioms.clone(),
+                axioms: unnumbered(&w.axioms),
             });
         }
     }
-    want
+    (want, got)
+}
+
+/// `axioms` without the numbers that end the names of `native_decide`'s: they say how the elaborator
+/// ran, not what a declaration depends on (`ax_1_1` with `Elab.async`, which `lean` turns on and a REPL
+/// does not; `ax_1`).
+fn unnumbered(axioms: &[String]) -> Vec<String> {
+    const AXIOM: &str = "._native.native_decide.ax";
+    let numbers = |c: char| c == '_' || c.is_ascii_digit();
+    axioms
+        .iter()
+        .map(|l| {
+            let mut parts = l.split(AXIOM);
+            let first = parts.next().unwrap_or_default().to_string();
+            parts.fold(first, |l, rest| {
+                l + AXIOM + rest.trim_start_matches(numbers)
+            })
+        })
+        .collect()
 }
 
 /// The `#print axioms` lines of `out`, each from the declaration's name: `lake build` puts the
@@ -499,6 +520,25 @@ mod tests {
         assert!(e.starts_with("lake build Check: stock exits 1"), "{e}");
         assert!(differences(&[], &[]).is_err());
         assert!(differences(&[rejected()], &[]).is_err());
+    }
+
+    /// spec 040 FR95: slean's REPL is held to stock `lean`'s verdicts, the numbers of `native_decide`'s
+    /// axioms aside.
+    #[test]
+    fn a_repl_s_verdicts_are_lean_s_but_for_the_axioms_numbers() {
+        let boom = |axiom: &str| format!("'boom' depends on axioms: [propext, {axiom}]");
+        let run = |check: &str, axiom: &str| verdict(check, 0, &[boom(axiom).as_str()]);
+        let one = "boom._native.native_decide.ax_1_1";
+        let want = || vec![run("lake env lean C.lean", one)];
+        let compared = |repl: &str| {
+            let mut got = want();
+            got.push(run("repl C.lean", repl));
+            let (want, got) = with_repl(want(), got);
+            differences(&want, &got)
+        };
+        assert_eq!(compared("boom._native.native_decide.ax_1"), Ok(()));
+        assert!(compared("sorryAx").is_err());
+        assert!(compared("bang._native.native_decide.ax_1").is_err());
     }
 
     /// spec 040 FR95: the axioms compared are the ones a declaration depends on, however `lean` or

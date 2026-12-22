@@ -303,11 +303,12 @@ pub trait Env {
         let boxed = boxed.then(|| mangled_boxed_name(&stem));
         (stem, boxed)
     }
-    /// spec 015 FR74: whether `f` is a function of Lean's own library's here. What this environment
-    /// says of a name (its module, its attributes) is about the library's function of that name only
-    /// then: the name can be a user's function here, or no one's.
-    fn gives_librarys(&self, _f: &Name) -> bool {
-        false
+    /// spec 015 FR74, FR78: whether the function this environment gives the name `f` is one that
+    /// `scope`'s library or module declares. What it says of a name (its module, its attributes) is
+    /// about `scope`'s function of that name only then: the name can be another module's here, or no
+    /// one's.
+    fn gives(&self, scope: Scope, _f: &Name) -> bool {
+        scope == Scope::Env
     }
     /// `getExportNameFor?`.
     fn export_name(&self, f: &Name) -> Option<String>;
@@ -371,12 +372,13 @@ pub trait Env {
     unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
         numbered_stub_code(self, abi::lean_unbox(o) as FnId)
     }
-    /// spec 015 FR74: the function of Lean's library that a stub closure's third fixed argument `o`
-    /// names: such a closure is over the library's function in every environment.
+    /// spec 015 FR74, FR78: the function of Lean's library or of a precompiled one that a stub
+    /// closure's third fixed argument `o` names: such a closure is over that function in every
+    /// environment.
     ///
     /// # Safety
     /// `o` is a value [`Env::closure_decl`] of an environment of this one's kind returned.
-    unsafe fn library_stub(&self, _o: Obj) -> Option<FnId> {
+    unsafe fn scoped_stub(&self, _o: Obj) -> Option<FnId> {
         None
     }
 
@@ -2161,7 +2163,7 @@ impl Interp {
     /// The symbol stem of `code` and, when `boxed`, its boxed version ([`Env::native_names`]): a
     /// function of Lean's library has the library's (spec 015 FR74), of no package.
     fn native_names(&self, code: &Code, boxed: bool) -> (String, Option<String>) {
-        if !code.library {
+        if code.scope != Scope::Library {
             return self.env.native_names(&code.name, boxed);
         }
         let stem = code.name.mangle(&crate::name::package_symbol_prefix(None));
@@ -2170,9 +2172,9 @@ impl Interp {
     }
 
     /// Whether what the environment says of the name `f`, `code`'s or its unboxed version's, is about
-    /// that function ([`Env::gives_librarys`]).
+    /// that function ([`Env::gives`]).
     fn told_of(&self, code: &Code, f: &Name) -> bool {
-        !code.library || self.env.gives_librarys(f)
+        code.scope == Scope::Env || self.env.gives(code.scope, f)
     }
 
     /// The native code of `code`, called by the function `caller` (none at an entry point), if
@@ -2195,28 +2197,30 @@ impl Interp {
                 true => self.env.has_init_attr(&code.name),
                 false => code.body_is_unreachable,
             };
-        // spec 015 FR74: `g._boxed` of Lean's library is in `g`'s module, whichever module has the
+        // spec 015 FR74, FR78: `g._boxed` of a library is in `g`'s module, whichever module has the
         // boxed name here.
         let declared = match code.name.last_str() {
-            Some("_boxed") if code.library => code.name.prefix(),
+            Some("_boxed") if code.scope != Scope::Env => code.name.prefix(),
             _ => code.name.clone(),
         };
         // The symbol a lookup missed (spec 015 FR17): empty when FR16 skipped the lookups.
         let mut missed = None;
         // An extern's implementation may live anywhere; any other declaration's native code is
         // its module's, compiled with the module's initializer.
-        if code.is_extern
-            || (wants_native
-                && (!self.told_of(code, &declared) || self.env.module_has_native_code(&declared)))
-        {
+        // (a precompiled library's is what slean runs in place of its native code)
+        let may_have = || match self.told_of(code, &declared) {
+            true => self.env.module_has_native_code(&declared),
+            false => code.scope == Scope::Library,
+        };
+        if code.is_extern || (wants_native && may_have()) {
             // `ExplicitBoxing.requiresBoxedVersion`: a declaration without parameters has no
             // boxed version, so only its own symbol is looked up (spec 015 FR34: the lookup of a
             // symbol no process defines costs the dynamic linker a scan of every object).
             let (mut mangled, boxed) = self.native_names(code, !code.params.is_empty());
             // spec 015 FR74: slean's own code for a function of Lean's library.
-            let lookup = |sym: &str| match code.library {
-                true => abi::lookup_library(sym),
-                false => abi::lookup_native(sym),
+            let lookup = |sym: &str| match code.scope {
+                Scope::Library => abi::lookup_library(sym),
+                _ => abi::lookup_native(sym),
             };
             let p = boxed.as_deref().map_or(std::ptr::null_mut(), lookup);
             if !p.is_null() {
@@ -2260,7 +2264,10 @@ impl Interp {
         // Init's or Std's compiled code defined runs its boxed version compiled just in time,
         // which calls the extern's C function directly (outside the lock: compiling looks up
         // other symbols).
-        if r.is_none() && code.is_extern && (code.library || self.env.stock_links(&code.name)) {
+        if r.is_none()
+            && code.is_extern
+            && (code.scope == Scope::Library || self.env.stock_links(&code.name))
+        {
             drop(lookups);
             r = self.env.extern_boxed(code).map(|addr| Native {
                 addr: addr as *mut c_void,
@@ -2805,8 +2812,8 @@ impl Interp {
         {
             return Ok(v);
         }
-        // spec 015 FR74: when the name gives the library's function here too, one value for both.
-        if let Some(own) = library_use(f)
+        // spec 015 FR74, FR78: when the name gives a library's function here too, one value for both.
+        if let Some((_, own)) = scoped(f)
             && let used = std::ptr::from_ref(self.slot(f)?.0)
             && let Ok((code, _)) = self.slot(own)
             && std::ptr::eq(code, used)
@@ -2814,7 +2821,7 @@ impl Interp {
             let v = self.load(own, t)?;
             if let Some(s) = self.st().slots.get_mut(f) {
                 if !s.code.ret.is_scalar() {
-                    // SAFETY: a value the other slot, or the library's variable, holds: this slot
+                    // SAFETY: a value the other slot, or a library's variable, holds: this slot
                     // holds a reference of its own, which dropping the interpreter releases.
                     unsafe { abi::lean_inc(v as Obj) };
                 }
@@ -3321,9 +3328,9 @@ unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
                     // An object (`closure_decl` of an environment over Lean's objects), whose
                     // number is no unboxing of it (a toolchain's library build panicked on one):
                     // such an environment's `stub_code` decodes a declaration without a lookup, and
-                    // a name of Lean's library's is looked up without raising (spec 015 FR74).
+                    // a name of a library's is looked up without raising (spec 015 FR74, FR78).
                     let held = |e: &dyn Env| {
-                        let f = e.library_stub(d).unwrap_or_else(|| e.stub_code(d).id);
+                        let f = e.scoped_stub(d).unwrap_or_else(|| e.stub_code(d).id);
                         holds(e, f)
                     };
                     if !cur.is_null() && held(&*(*cur).env) {
@@ -4037,15 +4044,16 @@ mod ir_body_tests {
 }
 
 #[cfg(test)]
-mod library_names_tests {
+mod scoped_names_tests {
     use super::*;
     use crate::types::{
         Arg, CtorInfo, Decl, DeclInfo, Expr, FnBody, Instr, IrType, Param, Terminal,
     };
 
-    /// An environment where a module of the user's declares `L.help` and `L.value`, names Lean's
-    /// library uses in the body of its own `L.f`; the library's are there too when `both`.
+    /// An environment where a module of the user's declares `L.help` and `L.value`, names that a
+    /// library (`scope`) uses in the body of its own `L.f`; the library's are there too when `both`.
     struct Taken {
+        scope: Scope,
         both: bool,
     }
 
@@ -4054,7 +4062,7 @@ mod library_names_tests {
     }
 
     /// `n`, with one parameter unless it is a constant, whose body binds `x_2` to `e` and returns it.
-    fn code(n: &str, constant: bool, e: Expr, library: bool) -> Option<Arc<Code>> {
+    fn code(n: &str, constant: bool, e: Expr, scope: Scope) -> Option<Arc<Code>> {
         let params = match constant {
             true => Vec::new(),
             false => vec![Param {
@@ -4077,7 +4085,7 @@ mod library_names_tests {
                 max_var: 2,
             },
         };
-        let source: BodySource = Box::new(move || compile_body(&d, library));
+        let source: BodySource = Box::new(move || compile_body(&d, scope));
         let c = Code::lazy(
             name(n),
             &params,
@@ -4086,7 +4094,7 @@ mod library_names_tests {
             false,
             false,
             0,
-            library,
+            scope,
             source,
         );
         Some(Arc::new(c.unwrap()))
@@ -4108,21 +4116,21 @@ mod library_names_tests {
 
     impl Env for Taken {
         fn code(&self, f: FnId) -> Option<Arc<Code>> {
-            let used = library_use(f).is_some();
+            let used = match scoped(f) {
+                Some((scope, _)) if scope != self.scope => return None,
+                used => used.is_some(),
+            };
             if used && !self.both && name_of(f) != name("L.f") {
                 return None;
             }
+            let of = |e| code(&name_of(f).to_string(), false, e, self.scope);
             match (name_of(f).to_string().as_str(), used) {
-                ("L.f", _) => code(
-                    "L.f",
-                    false,
-                    Expr::Fap(name("L.help"), vec![Arg::Var(1)]),
-                    true,
-                ),
-                ("L.g", _) => code("L.g", false, Expr::Fap(name("L.value"), Vec::new()), true),
-                ("L.help", false) => code("L.help", false, number(7), false),
-                ("L.help", true) => code("L.help", false, number(8), true),
-                ("L.value", _) => code("L.value", true, number(9), used),
+                ("L.f", _) => of(Expr::Fap(name("L.help"), vec![Arg::Var(1)])),
+                ("L.g", _) => of(Expr::Fap(name("L.value"), Vec::new())),
+                ("L.help", false) => code("L.help", false, number(7), Scope::Env),
+                ("L.help", true) => of(number(8)),
+                ("L.value", true) => code("L.value", true, number(9), self.scope),
+                ("L.value", false) => code("L.value", true, number(6), Scope::Env),
                 _ => None,
             }
         }
@@ -4147,7 +4155,7 @@ mod library_names_tests {
         fn identity(&self) -> (usize, usize) {
             (
                 abi::lean_box(74 + self.both as usize) as usize,
-                abi::lean_box(0) as usize,
+                abi::lean_box((self.scope == Scope::Library) as usize) as usize,
             )
         }
         fn closure_ctx(&self) -> (Obj, Obj) {
@@ -4156,24 +4164,26 @@ mod library_names_tests {
         }
     }
 
-    /// spec 015 FR74: a body of Lean's library calls the library's function under a name a module of
-    /// the user's has declared too, and none when the environment gives the name the user's: a
-    /// module's `Std.Http.Status.reasonPhrase._closed_4` ran in the library's `reasonPhrase`, and
-    /// `native_decide` proved what it then answered. The user's own calls of the name are the
-    /// user's.
+    /// spec 015 FR74, FR78: a body of a library's (Lean's own, or a precompiled one's module) calls
+    /// the library's function under a name a module of the user's has declared too, and none when the
+    /// environment gives the name the user's: a module's `Std.Http.Status.reasonPhrase._closed_4` ran
+    /// in the library's `reasonPhrase`, and `native_decide` proved what it then answered. The user's
+    /// own calls of the name are the user's.
     #[test]
     fn a_library_body_calls_the_librarys_functions() {
         let x = abi::lean_box(41) as u64;
         let answer =
             |i: &Interp, f: &str| i.call_with(intern(&name(f)), 1, |_| x).map(|v| v as Obj);
-        let i = Interp::new(Arc::new(Taken { both: true }));
-        assert_eq!(answer(&i, "L.f").unwrap(), abi::lean_box(8));
-        assert_eq!(answer(&i, "L.help").unwrap(), abi::lean_box(7));
-        assert_eq!(answer(&i, "L.g").unwrap(), abi::lean_box(9), "a constant");
-        let i = Interp::new(Arc::new(Taken { both: false }));
-        let InterpError(msg, _) = *answer(&i, "L.f").unwrap_err();
-        assert_eq!(msg, "(interpreter) unknown declaration 'L.help'");
-        assert_eq!(answer(&i, "L.help").unwrap(), abi::lean_box(7));
+        for scope in [Scope::Library, Scope::Module(intern(&name("L")))] {
+            let i = Interp::new(Arc::new(Taken { scope, both: true }));
+            assert_eq!(answer(&i, "L.f").unwrap(), abi::lean_box(8));
+            assert_eq!(answer(&i, "L.help").unwrap(), abi::lean_box(7));
+            assert_eq!(answer(&i, "L.g").unwrap(), abi::lean_box(9), "a constant");
+            let i = Interp::new(Arc::new(Taken { scope, both: false }));
+            let InterpError(msg, _) = *answer(&i, "L.f").unwrap_err();
+            assert_eq!(msg, "(interpreter) unknown declaration 'L.help'");
+            assert_eq!(answer(&i, "L.help").unwrap(), abi::lean_box(7));
+        }
     }
 }
 

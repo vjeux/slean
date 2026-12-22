@@ -2520,6 +2520,7 @@ fn assemble_import(
     let (modules, module_data, ir_data) = (modules.clone(), module_data.clone(), ir_data.clone());
     let (const2_mod_idx, private_map, public_map) = maps;
     let md_arr = LArray::from_vec(module_data.clone());
+    crate::compiler_ir::compiler::init_attr::note_native_imports(md_arr.as_obj());
     // its phases' times (`SLEAN_LOG=env-loader`)
     let t0 = std::time::Instant::now();
     let exts = crate::env::environment::env_ext_mk_initial_ext_states()?;

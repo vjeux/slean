@@ -1085,6 +1085,7 @@ pub fn import_key(
         hash_value(o, &mut h, 0);
     }
     h.write_u32(trust_level);
+    h.write_u64(crate::compiler_ir::compiler::init_attr::native_imports_key());
     h.write_u8(leak_env as u8);
     h.write_u8(level);
     // The modules are looked up on the search path: another one is another import.
@@ -1353,7 +1354,8 @@ fn in_memory_base(
                 .iter()
                 .zip(bregions.iter())
                 .all(|(x, y)| x.root().as_obj().ptr_eq(y.root().as_obj()));
-        if same {
+        // spec 015 FR78
+        if same && crate::compiler_ir::compiler::init_attr::same_natives(b) {
             best = Some((b.clone(), nb));
         }
     }

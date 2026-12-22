@@ -299,6 +299,23 @@ pub fn setup_file_entry(
             let json = ::lean_types::lean::setup::lean_inst_to_json_module_setup_to_json::<
                 ::slean_lean::data::derive_rt::Rt,
             >(Value::from_obj(setup));
+            // spec 015 FR78: for the language server's worker (slean's `lean` alone reads it).
+            use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+            let name = lean_file.to_string();
+            let natives = crate::build::native_precompile::native_imports(name.as_str());
+            let json = match natives.is_empty() {
+                true => json,
+                false => {
+                    let names = natives.iter().map(|m| Json::str(LString::new(m))).collect();
+                    slean_lean::data::data::json::set_obj_val_bang(
+                        json,
+                        LString::new(
+                            slean_lean::server::server::file_worker::setup_file::NATIVE_IMPORTS,
+                        ),
+                        Json::arr(LArray::from_vec(names)),
+                    )
+                }
+            };
             setup_file_print(slean_lean::data::data::json::compress(json))
         }
         Err(_) => {

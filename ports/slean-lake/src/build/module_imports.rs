@@ -416,6 +416,38 @@ fn lib_name(m: &Obj) -> Name {
     Name::cast_ref(field(lib_of(m), 1)).clone()
 }
 
+/// spec 015 FR21, FR78: those of `imps`, the precompiled imports of the module `m` (`None`: of a file
+/// that is no module), whose native code Lake would load from their libraries' shared libraries, for
+/// the libraries slean runs without one: `lean` runs their initializers, and their code as linked.
+fn native_imports_of(m: Option<&Obj>, imps: &LArray<Obj>) -> Vec<Obj> {
+    use crate::config::{lean_lib::should_precompile, module as md};
+    let own = m.map(lib_name);
+    let of_own = m.is_some_and(md::module_should_precompile);
+    let of_every = m.is_some_and(md::module_should_precompile_imports);
+    let wanted = |imp: &Obj| {
+        let same = |own| lean_types::externs::init::prelude::name_beq(own, &lib_name(imp));
+        match own.as_ref().is_some_and(same) {
+            true => of_own,
+            false => of_every || should_precompile(lib_of(imp)),
+        }
+    };
+    imps.iter()
+        .filter(|imp| {
+            wanted(imp)
+                && !crate::build::package::from_archive(&md::module_pkg(imp))
+                && crate::build::native_precompile::native_lib(lib_of(imp))
+        })
+        .cloned()
+        .collect()
+}
+
+/// Notes the modules `natives` as the native imports of the run whose setup is `setup`.
+fn note_native_imports(setup: &str, natives: &[Obj]) {
+    use crate::build::native_precompile::{dotted, set_native_imports};
+    let names = natives.iter().map(|m| dotted(Name::cast_ref(field(m, 1))));
+    set_native_imports(setup, names.collect());
+}
+
 /// `Module.fetchImportLibs self imps precompileModules precompileImports`: for each other
 /// library imported, once, its shared library when it (or every import) precompiles; for
 /// modules of the module's own library, their dynlibs when its modules precompile. A library of
@@ -1488,37 +1520,9 @@ pub fn module_rec_fetch_pre_setup(
             let (pi_job, log) = fetch_j(pi_info, log)?;
             let (pre_imps, log) = parts(crate::build::job_monad::job_await(pi_job, log))?;
             let sp = crate::config::module::module_should_precompile(&m);
-            // spec 015 FR21: the imports whose native initializers Lake would load from their
-            // libraries' shared libraries, for the libraries that run natively: `lean` runs them.
-            let own = lib_name(&m);
-            let natives: Vec<Obj> = LArray::<Obj>::cast_ref(&pre_imps)
-                .iter()
-                .filter(|imp| {
-                    let wanted =
-                        if lean_types::externs::init::prelude::name_beq(&own, &lib_name(imp)) {
-                            sp
-                        } else {
-                            spi || crate::config::lean_lib::should_precompile(lib_of(imp))
-                        };
-                    wanted
-                        && !crate::build::package::from_archive(&crate::config::module::module_pkg(
-                            imp,
-                        ))
-                        && crate::build::native_precompile::native_lib(lib_of(imp))
-                })
-                .cloned()
-                .collect();
-            crate::build::native_precompile::set_native_imports(
-                crate::config::module::setup_file(m.clone())
-                    .to_string()
-                    .as_str(),
-                natives
-                    .iter()
-                    .map(|imp| {
-                        crate::build::native_precompile::dotted(Name::cast_ref(field(imp, 1)))
-                    })
-                    .collect(),
-            );
+            let natives = native_imports_of(Some(&m), LArray::<Obj>::cast_ref(&pre_imps));
+            let setup = crate::config::module::setup_file(m.clone());
+            note_native_imports(setup.to_string().as_str(), &natives);
             let r = module_fetch_import_libs_traced(
                 &m,
                 LArray::<Obj>::cast_ref(&pre_imps),
@@ -5860,6 +5864,10 @@ pub fn setup_edited_module(
             log,
         )?;
         let (pre, log) = parts(crate::build::job_monad::job_await(pj, log))?;
+        note_native_imports(
+            md::setup_file(m.clone()).to_string().as_str(),
+            &native_imports_of(Some(&m), LArray::<Obj>::cast_ref(&pre)),
+        );
         let r = module_fetch_import_libs_traced(
             &m,
             LArray::<Obj>::cast_ref(&pre),
@@ -6031,6 +6039,10 @@ pub fn setup_external_module(
             log,
         )?;
         let (pre, log) = parts(crate::build::job_monad::job_await(pj, log))?;
+        note_native_imports(
+            file_name.as_str(),
+            &native_imports_of(None, LArray::<Obj>::cast_ref(&pre)),
+        );
         let (imp_job, mut log) = parts(fetch_import_libs(
             LArray::<Obj>::cast_ref(&pre),
             fetch.clone(),
@@ -6201,7 +6213,7 @@ pub fn setup_server_module(
                     0,
                     &format!("file identified as module: {}", mod_name_str(m)),
                 );
-                setup_edited_module(
+                let r = setup_edited_module(
                     m.clone(),
                     header.clone(),
                     fetch.clone(),
@@ -6210,7 +6222,12 @@ pub fn setup_server_module(
                     store,
                     ctx,
                     l.take(),
-                )
+                );
+                // (named by the file, as an external one's)
+                use crate::build::native_precompile::{native_imports, set_native_imports};
+                let of = crate::config::module::setup_file(m.clone());
+                set_native_imports(file_name.as_str(), native_imports(of.to_string().as_str()));
+                r
             }
             None => {
                 let opts = crate::config::workspace::server_options(&ws);
@@ -6236,6 +6253,7 @@ pub fn setup_server_module(
 fn lean_spawn_args(
     jm: &mut crate::build::job_m::JobM<'_>,
     lean_file: &lean_types::init::system::file_path::FilePath,
+    natives: &[String],
     setup: Obj,
     cfg_args: &LArray<LString>,
     more_args: &LArray<LString>,
@@ -6265,7 +6283,18 @@ fn lean_spawn_args(
         7,
     ))
     .clone();
-    let env = crate::config::workspace::augmented_env_vars(ws);
+    let mut env = crate::config::workspace::augmented_env_vars(ws);
+    // spec 015 FR78: as the module's build names them (`compile_lean_module`).
+    if !natives.is_empty() {
+        use lean_types::ProdApi as _;
+        let file = crate::build::native_precompile::write_native_imports(natives)
+            .map_err(|e| jm.log.error(&format!("writing the native imports: {e}")))?;
+        let value = LString::new(&file.display().to_string());
+        env = env.push(lean_types::Prod::new(
+            LString::new("SLEAN_INTERNAL_NATIVE_IMPORTS"),
+            LOption::some(value),
+        ));
+    }
     let cfg = lean_types::init::system::io::StdioConfig::mk(
         lean_types::init::system::io::Stdio::Inherit,
         lean_types::init::system::io::Stdio::Inherit,
@@ -6314,11 +6343,15 @@ pub fn prepare_lean_command(
             return l.finish(Err(f));
         };
         let ws = field(ctx, 1).clone();
+        // What its native imports are recorded under.
+        let mut setup_of = file_s.as_str().to_string();
         let (setup_job, cfg_args, log) =
             match crate::config::config_target::workspace_find_module_by_src_q(path.clone(), &ws)
                 .get()
             {
                 Some(m) => {
+                    let of = crate::config::module::setup_file(m.clone());
+                    setup_of = of.to_string().as_str().to_string();
                     l.push(
                         0,
                         &format!("file identified as module: {}", mod_name_str(m)),
@@ -6375,9 +6408,11 @@ pub fn prepare_lean_command(
         );
         let body = move |jm: &mut crate::build::job_m::JobM<'_>, setup: Obj, _: &LOption<Obj>| {
             let p = lean_types::init::system::file_path::FilePath::cast_ref(ps.get());
+            let natives = crate::build::native_precompile::native_imports(&setup_of);
             lean_spawn_args(
                 jm,
                 p,
+                &natives,
                 setup,
                 LArray::<LString>::cast_ref(cs.get()),
                 LArray::<LString>::cast_ref(ms.get()),

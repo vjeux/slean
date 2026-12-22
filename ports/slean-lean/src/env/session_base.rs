@@ -210,9 +210,10 @@ pub(crate) fn start_for(
         matched
     };
     candidates.into_iter().find_map(|(_, env, files, start)| {
-        crate::elab::import::stale_file(&env, &files, start.arts.get())
-            .is_none()
-            .then_some(start)
+        // spec 015 FR78
+        (crate::compiler_ir::compiler::init_attr::same_natives(&env)
+            && crate::elab::import::stale_file(&env, &files, start.arts.get()).is_none())
+        .then_some(start)
     })
 }
 
@@ -1285,7 +1286,8 @@ pub fn prefix(s: &lean_types::lean::environment::ImportState) -> Option<Prefix> 
             }
             continue;
         }
-        {
+        // spec 015 FR78
+        if crate::compiler_ir::compiler::init_attr::same_natives(env) {
             best = Some((
                 i,
                 Prefix {

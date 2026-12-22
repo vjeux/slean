@@ -27,7 +27,7 @@ use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, default_libcall_names};
 
 use crate::abi::{self, Obj};
-use crate::code::{FnId, intern, name_of};
+use crate::code::{FnId, Scope, intern, intern_in, name_of};
 use crate::interp::{self, Env, Named, SharedEnv};
 use crate::name::{Name, mangled_boxed_name};
 use crate::opt::reuse::{Outcome, Reused};
@@ -67,9 +67,9 @@ pub trait JitEnv: Env + Send + Sync {
         None
     }
 
-    /// spec 015 FR74: the id by which compiled code calls `f` back in the interpreter, whatever
-    /// environment it runs in then: for a function that is Lean's library's here, the library's
-    /// ([`crate::code::intern_library`]).
+    /// spec 015 FR74, FR78: the id by which compiled code calls `f` back in the interpreter, whatever
+    /// environment it runs in then: for a function that is Lean's library's here, or a precompiled
+    /// module's, that one's ([`Scope`]).
     fn id(&self, f: &Name) -> FnId {
         intern(f)
     }
@@ -77,15 +77,16 @@ pub trait JitEnv: Env + Send + Sync {
     /// spec 015 FR74: the native code whose symbol is `sym`, the declaration `f`'s or that of the C
     /// function it stands for: slean's own when `f` is Lean's library's here.
     fn native(&self, f: &Name, sym: &str) -> *mut std::ffi::c_void {
-        match self.gives_librarys(f) {
+        match self.gives(Scope::Library, f) {
             true => abi::lookup_library(sym),
             false => abi::lookup_native(sym),
         }
     }
 
     /// Whether the code of `d` may be compiled here: not when a name in its body gives a function its
-    /// module cannot mean, for a declaration of Lean's library one of the user's (spec 015 FR74), for
-    /// an imported module's one of the module being elaborated, or none (FR73).
+    /// module cannot mean: for a declaration of Lean's library or of a precompiled module, another than
+    /// it was compiled with (spec 015 FR74, FR78); for any other imported one, one of the module being
+    /// elaborated, or none (FR73).
     fn compiles(&self, d: &Decl) -> bool {
         let _ = d;
         true
@@ -329,8 +330,9 @@ fn hot_batch(
     let mut seen = crate::code::FxSet::default();
     let mut claims = Claims(Vec::new());
     let mut in_batch = crate::code::FxSet::default();
-    let mut work = vec![code.name.clone()];
-    while let Some(n) = work.pop() {
+    // Each name, and the id its caller's body has for it.
+    let mut work = vec![(code.name.clone(), code.id)];
+    while let Some((n, used)) = work.pop() {
         if names.len() >= HOT_BATCH_MAX || !seen.insert(n.clone()) {
             continue;
         }
@@ -339,10 +341,12 @@ fn hot_batch(
         // the running code has yet to produce. A callee it never ran (resolved for a closure,
         // say) is reached through its entry slot.
         let id = intern(&n);
+        let mut scope = code.scope;
         if id != code.id {
-            let Some((c, native)) = known.get(&id) else {
+            let Some((c, native)) = known.get(&used) else {
                 continue;
             };
+            scope = c.scope;
             // Native code already (Lean's libraries, an ahead-of-time library): called directly.
             if *native || c.calls.load(std::sync::atomic::Ordering::Relaxed) == 0 {
                 continue;
@@ -363,8 +367,13 @@ fn hot_batch(
         if params.is_empty() {
             continue;
         }
-        // spec 015 FR74: left to the interpreter, which tells the library's function from another
-        // of its name.
+        // spec 015 FR74, FR78: `d` is another function of the name (every other one of the batch is
+        // what its caller's body means: `compiles`).
+        if id == code.id && !env.gives(code.scope, &n) {
+            return Err("its name is another module's here".into());
+        }
+        // spec 015 FR74, FR78: left to the interpreter, which tells the library's function from
+        // another of its name.
         if !env.compiles(&d) {
             if id == code.id {
                 return Err("a name in its body is another module's here".into());
@@ -387,7 +396,7 @@ fn hot_batch(
             continue;
         }
         // Compiled by a batch that finished since it was looked at.
-        if id != code.id && known.get(&id).is_some_and(|(c, _)| c.jit.get().is_some()) {
+        if id != code.id && known.get(&used).is_some_and(|(c, _)| c.jit.get().is_some()) {
             continue;
         }
         names.push(n.clone());
@@ -398,7 +407,12 @@ fn hot_batch(
             names.push(b);
             in_batch.insert(bid);
         }
-        body.callees(&mut work);
+        let mut callees = Vec::new();
+        body.callees(&mut callees);
+        work.extend(callees.into_iter().map(|n| {
+            let used = intern_in(scope, &n);
+            (n, used)
+        }));
     }
     if names.is_empty() {
         return Ok(Some((0, 0)));
@@ -486,9 +500,9 @@ pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> O
         return None;
     };
     // (the library's by its code: this environment need not have its name)
-    let native = match code.library {
-        true => abi::lookup_library(sym),
-        false => abi::lookup_native(sym),
+    let native = match code.scope {
+        Scope::Library => abi::lookup_library(sym),
+        _ => abi::lookup_native(sym),
     };
     if !ops::has_inline(sym) && native.is_null() {
         return None;
@@ -5848,6 +5862,69 @@ mod extern_boxed_tests {
             let r = size_and(abi::lean_box(0), s, abi::lean_box(1));
             assert_eq!(abi::lean_unbox(r), 1001);
         }
+    }
+}
+
+#[cfg(test)]
+mod scoped_root_tests {
+    use super::test_env::Decls;
+    use super::*;
+    use crate::code::{BodySource, Code, compile_body};
+    use crate::types::{DeclInfo, FnBody, Param, Terminal};
+
+    /// spec 015 FR78: a function of a precompiled module that ran often, whose name the environment
+    /// gives another module's function, is left to the interpreter: nothing is compiled for it, nor
+    /// the other function in its place.
+    #[test]
+    fn a_hot_function_is_not_compiled_from_another_of_its_name() {
+        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+            .expect("load libleanshared");
+        let name = Name::from_dotted("ScopedRoot.help");
+        let params = vec![Param {
+            x: 1,
+            borrow: false,
+            ty: IrType::Object,
+        }];
+        let decl = Arc::new(Decl::Fdecl {
+            name: name.clone(),
+            params: params.clone(),
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: Vec::new(),
+                term: Terminal::Ret(Arg::Var(1)),
+            },
+            info: DeclInfo {
+                sorry_dep: None,
+                max_jp: 0,
+                max_var: 1,
+            },
+        });
+        let decls = [(name.clone(), decl.clone())].into_iter().collect();
+        let env: Arc<dyn JitEnv> = Arc::new(Decls::new(decls));
+        let hot = |scope| {
+            let decl = decl.clone();
+            let source: BodySource = Box::new(move || compile_body(&decl, scope));
+            let code = Code::lazy(
+                name.clone(),
+                &params,
+                &IrType::Object,
+                None,
+                false,
+                false,
+                0,
+                scope,
+                source,
+            );
+            let code = code.unwrap();
+            compile_hot(env.clone(), &code, &Default::default());
+            code.jit.get().cloned().flatten().is_some()
+        };
+        let others = || env.code(intern(&name)).unwrap().jit.get().is_some();
+        let module = Scope::Module(intern(&Name::from_dotted("ScopedRoot")));
+        assert!(!hot(module) && !others());
+        // (the environment's own function of that name is compiled)
+        hot(Scope::Env);
+        assert!(others());
     }
 }
 
