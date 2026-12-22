@@ -396,13 +396,13 @@ fn session(
     _args: &[String],
     _env: &[(String, String)],
     _run: Option<&slean_rt::runs::Run>,
-) -> Option<lake_workers::Ran> {
+) -> Option<lake_workers::Here> {
     SESSIONS.fetch_add(1, Ordering::SeqCst);
-    Some(lake_workers::Ran {
+    Some(lake_workers::Here::Ran(lake_workers::Ran {
         exit: 0,
         stdout: vec![],
         stderr: vec![],
-    })
+    }))
 }
 
 /// spec 044 FR29: a `lean` run under `out_of_process` (a module's C, compiled by its `:c`, whose

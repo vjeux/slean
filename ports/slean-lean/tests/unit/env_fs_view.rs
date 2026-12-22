@@ -20,6 +20,7 @@ pub fn in_session(f: impl FnOnce()) {
         Err(lean_obj::session::Ended::Panic(m)) => panic!("{m}"),
         Err(lean_obj::session::Ended::Exit(c)) => panic!("exit {c}"),
         Err(lean_obj::session::Ended::Stopped(how)) => panic!("exit {}", how.code()),
+        Err(lean_obj::session::Ended::Left) => unreachable!("nothing runs it elsewhere"),
     }
 }
 

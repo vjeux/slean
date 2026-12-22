@@ -131,13 +131,11 @@ pub fn ensure_frontend() {
     }
     INITIALIZING.with(|i| i.set(true));
     let start = std::time::Instant::now();
-    // (`IO.initializing` as it was after: a read during a program's own initializers leaves it on.)
-    let was = lean_types::externs::init::system::io::initializing();
     slean_rt::io::slean_io_set_initializing(1);
     if lean_obj::closure::decode_est_out(initialize_lean(1)).is_err() {
         eprintln!("slean: initializing Lean's frontend failed");
     }
-    slean_rt::io::slean_io_set_initializing(u8::from(was));
+    slean_rt::io::slean_io_set_initializing(0);
     INITIALIZING.with(|i| i.set(false));
     DONE.store(true, Ordering::SeqCst);
     slean_base::logln!(

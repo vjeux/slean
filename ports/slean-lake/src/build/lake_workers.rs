@@ -544,11 +544,18 @@ fn mem_total_mib() -> Option<u64> {
 /// spec 044 FR1: how many modules a worker runs at a time, as sessions of its process.
 pub const AT_ONCE: usize = 8;
 
+/// What became of a module's run as a session of this process.
+pub enum Here {
+    Ran(Ran),
+    /// spec 044 FR48: it needs a process of its own, and starts over there: here it changed nothing.
+    Left,
+}
+
 /// spec 044 DEC-8: hook installed by the multi-call `slean` driver to run eligible module builds
 /// directly as in-process sessions inside `lake` (zero worker subprocesses, zero JSON pipes); the
 /// last argument is where the run's effects are noted (spec 044 FR41).
 pub type InProcessRunner =
-    fn(&str, &[String], &[(String, String)], Option<&slean_rt::runs::Run>) -> Option<Ran>;
+    fn(&str, &[String], &[(String, String)], Option<&slean_rt::runs::Run>) -> Option<Here>;
 
 static IN_PROCESS: slean_base::sync::OnceLock<InProcessRunner> = slean_base::sync::OnceLock::new();
 
@@ -570,12 +577,25 @@ pub fn out_of_process<R>(f: impl FnOnce() -> R) -> R {
     r
 }
 
+/// spec 044 FR48: whether the text of the module `file` imports all of Lake: it then has a process of its
+/// own from the start. One that imports a module of Lake's in another way leaves once its imports
+/// are read ([`slean_rt::session::leave`]).
+fn imports_lake(file: &str) -> bool {
+    std::fs::read_to_string(file)
+        .is_ok_and(|text| text.lines().any(|l| l.trim_end().ends_with("import Lake")))
+}
+
 /// `lean args` (the module's command line) with the variables `env` set, run as a session of this
 /// process (spec 044 DEC-8) or of a worker; `None` when the caller must spawn `lean` itself:
 /// another `lean` or environment than the workers', no worker could start, or the worker declined,
-/// died or answered wrongly before the module's run had changed anything outside (spec 044 FR41).
+/// died or answered wrongly before the module's run had changed anything outside (spec 044 FR41);
+/// and a module that needs a process of its own (FR48).
 pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
     let file = module_file(args);
+    if imports_lake(file) {
+        slean_base::logln!("own-process", "{file}: it imports Lake");
+        return None;
+    }
     let env: Vec<(String, String)> = env
         .iter()
         .map(|(k, v)| (k.to_string(), v.clone()))
@@ -587,10 +607,13 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
             && let Some(runner) = IN_PROCESS.get()
             // spec 010 FR58: the session's thread holds a place in the process's thread budget,
             // which the helpers of the sessions running beside it leave room for.
-            && let Some(ran) =
+            && let Some(here) =
                 slean_base::concurrency::occupying(|| runner(lean, args, &env, noted))
         {
-            return Some(ran);
+            return match here {
+                Here::Ran(ran) => Some(ran),
+                Here::Left => None,
+            };
         }
         muxed::run(lean, args, &env, noted, count(), AT_ONCE).or_else(|| {
             let broken = noted.is_some_and(|run| run.had_effects());

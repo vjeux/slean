@@ -110,6 +110,7 @@ impl Check {
         let t = Instant::now();
         let said = self.build("first", if whole { "Mathlib" } else { TARGET }, true)?;
         let secs = t.elapsed().as_secs();
+        self.shared_lakes_process("first")?;
         let modules = if whole {
             modules_in(&self.stock.join(".lake/build/lib/lean"), "Mathlib")?
         } else {
@@ -193,7 +194,14 @@ impl Check {
             clean_env(Spec::new(bin.join("lake"), &self.own))
                 .env("PATH", search)
                 .env("SLEAN_CDN", "0")
-                .env("SLEAN_LOG", format!("aot={}", aot.display()))
+                .env(
+                    "SLEAN_LOG",
+                    format!(
+                        "aot={},own-process={}",
+                        aot.display(),
+                        self.own_process_log(name).display()
+                    ),
+                )
         } else {
             self.reference.spec("lake", &self.stock)
         };
@@ -216,6 +224,26 @@ impl Check {
             ));
         }
         Ok(said)
+    }
+
+    /// Where the build `name` logs the modules it runs in a `lean` of their own.
+    fn own_process_log(&self, name: &str) -> PathBuf {
+        self.scratch.join(format!("{name}-own-process.log"))
+    }
+
+    /// spec 044 FR45: an error that names each module which the build `name` ran in a `lean` of its own:
+    /// none of Mathlib's needs one, and a module they all import that did would have every one of
+    /// them, and of the projects that import Mathlib, load its imports anew.
+    fn shared_lakes_process(&self, name: &str) -> Result<(), String> {
+        let log = std::fs::read_to_string(self.own_process_log(name)).unwrap_or_default();
+        let lines: Vec<&str> = log.lines().collect();
+        match lines.len() {
+            0 => Ok(()),
+            n => Err(format!(
+                "{n} modules ran in a `lean` of their own, not in Lake's process:\n{}",
+                lines[..n.min(20)].join("\n")
+            )),
+        }
     }
 
     /// Until the first build's background update has linked [`LIBRARY`] and stopped writing it:

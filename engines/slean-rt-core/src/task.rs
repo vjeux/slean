@@ -1124,7 +1124,7 @@ pub extern "C-unwind" fn lean_finalize_task_manager() {
 /// holds.
 pub(crate) fn end_session(s: &std::sync::Arc<crate::session::Session>) {
     let Some(m) = tm() else {
-        if s.set_ended().is_some() && !s.stop().stuck() {
+        if s.set_ended().is_some() && s.all_over() {
             s.release();
         }
         return;
@@ -1135,7 +1135,7 @@ pub(crate) fn end_session(s: &std::sync::Arc<crate::session::Session>) {
     };
     if active == 0 {
         lock.unlock();
-        if !s.stop().stuck() {
+        if s.all_over() {
             s.release();
         }
         return;

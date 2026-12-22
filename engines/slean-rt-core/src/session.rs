@@ -19,7 +19,7 @@ use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 
 /// spec 044 FR2: the bit of a reference cell's `m_other` that marks a global cell. A cell's header
 /// is otherwise `m_other = 0` (`lean_st_mk_ref`), and nothing reads a cell's `m_other`.
@@ -198,6 +198,9 @@ struct Life {
     on_pool: usize,
     /// Whether the session ended ([`Session::end`]).
     ended: bool,
+    /// Whether the thread that runs the session goes on, in a session ended without it: a run that left
+    /// ([`leave`]) goes on until its code has returned.
+    run: bool,
 }
 
 /// A session: what one module's run keeps for itself (spec 044).
@@ -240,6 +243,12 @@ pub struct Session {
     interrupted: AtomicBool,
     /// spec 044 FR10: how the session was stopped, if it was ([`crate::stop`]).
     stop: crate::stop::State,
+    /// spec 044 FR48: whether other runs share the process ([`Session::shares_process`]).
+    shares: AtomicBool,
+    /// spec 044 FR48: [`STAYS`], [`MAY_LEAVE`] or [`LEFT`].
+    place: AtomicU8,
+    /// What it left for.
+    left_for: slean_base::sync::OnceLock<&'static str>,
     /// spec 044 FR41: where its effects are noted ([`crate::runs`]; 0: nowhere).
     #[cfg(target_os = "linux")]
     effects_at: AtomicUsize,
@@ -247,6 +256,14 @@ pub struct Session {
     #[cfg(unix)]
     open_files: Arc<crate::open_files::OpenFiles>,
 }
+
+/// [`Session::place`]: the run goes on in this process to its end.
+const STAYS: u8 = 0;
+/// [`Session::place`]: what runs it can run it from the start in a process of its own, as it has
+/// changed nothing outside.
+const MAY_LEAVE: u8 = 1;
+/// [`Session::place`]: it does.
+const LEFT: u8 = 2;
 
 thread_local! {
     /// The session bound to this thread.
@@ -294,6 +311,9 @@ impl Session {
             tool: OnceLock::new(),
             interrupted: AtomicBool::new(false),
             stop: crate::stop::State::new(),
+            shares: AtomicBool::new(false),
+            place: AtomicU8::new(STAYS),
+            left_for: slean_base::sync::OnceLock::new(),
             #[cfg(target_os = "linux")]
             effects_at: AtomicUsize::new(0),
             own_files: crate::runs::OwnFiles::new(),
@@ -312,6 +332,28 @@ impl Session {
     /// the process cleanly (running process exit hooks) instead of unwinding through `extern "C"`.
     pub fn set_pass_through_exit(&self) {
         self.pass_through_exit.store(true, Ordering::Relaxed);
+    }
+
+    /// spec 044 FR48: the session's run is one of several that share this process: what it needs of a
+    /// process and can't have a part of here, it leaves for (`may_leave`: its host then runs it
+    /// again in a process of its own), or has in another way.
+    pub fn shares_process(&self, may_leave: bool) {
+        self.shares.store(true, Ordering::Release);
+        let place = if may_leave { MAY_LEAVE } else { STAYS };
+        self.place.store(place, Ordering::Release);
+    }
+
+    /// spec 044 FR48: whether other runs share the process.
+    pub(crate) fn shares(&self) -> bool {
+        self.shares.load(Ordering::Acquire)
+    }
+
+    /// spec 044 FR48: the run changes something outside, or writes its result: it goes on here to
+    /// its end. `false` when it left: it must not.
+    pub(crate) fn stays(&self) -> bool {
+        self.place
+            .compare_exchange(MAY_LEAVE, STAYS, Ordering::AcqRel, Ordering::Acquire)
+            != Err(LEFT)
     }
 
     /// spec 044 FR9: cancels the session (its client went away): `IO.checkCanceled` is true from
@@ -391,6 +433,9 @@ impl Session {
         if self.stop.how().is_some() {
             return false;
         }
+        if self.stop.left() {
+            return true;
+        }
         self.flush_streams();
         let over = self.stop.set_over();
         if over {
@@ -437,7 +482,40 @@ impl Session {
         if life.ended {
             LEFT_OVER.fetch_sub(1, Ordering::AcqRel);
         }
-        life.ended && !self.stop.stuck()
+        life.ended && !life.run && !self.stop.stuck()
+    }
+
+    /// The session's run left: the session ends now, and lets go of what it holds only after its thread
+    /// is done too ([`Session::run_over`]).
+    pub(crate) fn end_left(self: &Arc<Self>) {
+        // (unless that thread is done, and ended the session itself)
+        let goes_on = {
+            let mut life = lock(&self.life);
+            life.run = !life.ended;
+            life.run
+        };
+        if goes_on {
+            crate::task::end_session(self);
+        }
+    }
+
+    /// The thread that ran the session is done with it, and ends it unless that was done.
+    pub(crate) fn run_over(self: &Arc<Self>) {
+        let last = {
+            let mut life = lock(&self.life);
+            std::mem::take(&mut life.run) && life.ended && life.active == 0
+        };
+        if last {
+            self.release();
+        } else {
+            self.end();
+        }
+    }
+
+    /// Whether nothing of the session runs, once it ended: it can let go of what it holds.
+    pub(crate) fn all_over(&self) -> bool {
+        let life = lock(&self.life);
+        life.active == 0 && !life.run && !self.stop.stuck()
     }
 
     /// Whether any of the session's tasks is queued or runs.
@@ -713,6 +791,9 @@ pub enum Ended {
     Panic(String),
     /// What would have ended its process ([`crate::stop::stop`]): its message is written.
     Stopped(crate::stop::Stop),
+    /// It needs a process of its own ([`leave`]), and is to start over there: what it printed is
+    /// dropped, and it changed nothing.
+    Left,
 }
 
 impl Drop for Session {
@@ -874,6 +955,56 @@ pub fn end_by_exit(code: i32) -> bool {
     s.close();
     s.interrupt();
     true
+}
+
+/// spec 044 FR48: the code running here needs `what` belongs to a whole process. `true` when its run
+/// leaves this one, to start over in a process of its own: from now on nothing it does counts, and the
+/// caller returns an error, which ends its Lean code as it propagates. `false` when it goes on here: it
+/// has the process to itself, it changed something outside already, or nobody can run it elsewhere
+/// ([`shares_process`] tells the first from the others).
+pub fn leave(what: &'static str) -> bool {
+    let Some(s) = current() else {
+        return false;
+    };
+    match s
+        .place
+        .compare_exchange(MAY_LEAVE, LEFT, Ordering::AcqRel, Ordering::Acquire)
+    {
+        Ok(_) => {
+            let _ = s.left_for.set(what);
+            s.drop_output();
+            s.end_input();
+            s.interrupt();
+            s.stop.leave();
+            #[cfg(unix)]
+            s.open_files.let_go(false);
+            true
+        }
+        Err(place) => place == LEFT,
+    }
+}
+
+impl Session {
+    /// spec 044 FR48: what the run left the process for ([`leave`]).
+    pub fn left_for(&self) -> &'static str {
+        self.left_for.get().copied().unwrap_or("?")
+    }
+}
+
+/// spec 044 FR48: whether [`leave`] would have the run bound to this thread leave.
+pub fn may_leave() -> bool {
+    current().is_some_and(|s| s.place.load(Ordering::Acquire) == MAY_LEAVE)
+}
+
+/// spec 044 FR48: whether the run bound to this thread shares the process with others.
+pub fn shares_process() -> bool {
+    CURRENT.with(|c| c.borrow().as_ref().is_some_and(|s| s.shares()))
+}
+
+/// spec 044 FR48: the run bound to this thread is about to write its result. `false` when it left
+/// ([`leave`]) or was stopped: it writes nothing.
+pub fn writes_result() -> bool {
+    current().is_none_or(|s| s.stays() && !s.stop.gone())
 }
 
 /// spec 044 FR39: whether the session bound to this thread is over ([`Session::end`], [`end_by_exit`]): a

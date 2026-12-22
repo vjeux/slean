@@ -217,12 +217,13 @@ pub fn note_served(s: &crate::session::Session, index: usize) {
 
 /// spec 044 FR41: the calling thread is about to change something outside the process (a file,
 /// another process, the network), with the system call that follows: noted in the run it works for.
-/// A thread of a session that was stopped, or of a build that ends, stays here: its process would be
-/// gone.
+/// A thread of a session that was stopped or left, or of a build that ends, stays here: its process
+/// would be gone.
 pub fn effect() {
     let at = match crate::stop::session_here() {
         Some(s) => {
-            if s.stop().how().is_some() {
+            // (`stays`: from now on its run can't start over elsewhere, FR48)
+            if s.stop().how().is_some() || !s.stays() {
                 crate::stop::stay()
             }
             if s.stop().gone() {

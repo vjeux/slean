@@ -52,8 +52,8 @@ impl Stop {
 
 /// How a session ends, as the thread that waits for it sees it.
 pub(crate) struct State {
-    /// 0 while the session runs; [`OVER`] once its run was over; or how it was stopped before that:
-    /// 1 + the status, or 257 + the signal. Written once.
+    /// 0 while the session runs; [`OVER`] once its run was over, [`LEFT`] once it left; or how it was
+    /// stopped before that: 1 + the status, or 257 + the signal. Written once.
     how: AtomicU32,
     /// Whether a thread of the session stays where it is for good, with what it holds.
     stuck: AtomicBool,
@@ -65,6 +65,8 @@ pub(crate) struct State {
 
 /// [`State::how`]: the run ended by itself, or by its exit.
 const OVER: u32 = u32::MAX;
+/// [`State::how`]: the run starts over in another process ([`crate::session::leave`]).
+const LEFT: u32 = u32::MAX - 1;
 /// [`State::main`]: the thread ended.
 const DONE: u8 = 1;
 /// [`State::main`]: the thread is one that stays where it is.
@@ -83,7 +85,7 @@ impl State {
     /// How the session was stopped, if it was.
     pub(crate) fn how(&self) -> Option<Stop> {
         match self.how.load(Ordering::Acquire) {
-            0 | OVER => None,
+            0 | OVER | LEFT => None,
             // fits: written from a `u8`
             n @ 1..=256 => Some(Stop::Exit((n - 1) as u8)),
             // fits: written from a `u8`
@@ -102,6 +104,19 @@ impl State {
     /// The session's run is over: `false` when it was stopped before.
     pub(crate) fn set_over(&self) -> bool {
         self.end(OVER) == OVER
+    }
+
+    /// The session's run starts over in another process, unless it ended before.
+    pub(crate) fn leave(&self) {
+        self.end(LEFT);
+        if let Some(runner) = self.runner.get() {
+            runner.unpark();
+        }
+    }
+
+    /// Whether the session's run starts over in another process.
+    pub(crate) fn left(&self) -> bool {
+        self.how.load(Ordering::Acquire) == LEFT
     }
 
     /// Whether the session ended, one way or the other: a process of its own would be gone.
@@ -186,7 +201,7 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
     STOPPED.fetch_add(1, Ordering::Relaxed);
     // The first failure is how the session ended. A task that goes on after its run was over (FR39)
     // ends nothing and says nothing: its process would be gone.
-    if state.how.load(Ordering::Acquire) != OVER {
+    if !matches!(state.how.load(Ordering::Acquire), OVER | LEFT) {
         s.last_words(message, matches!(how, Stop::Exit(_)));
         state.end(match how {
             Stop::Exit(code) => 1 + u32::from(code),
@@ -244,7 +259,7 @@ pub fn run_apart<R: Send + 'static>(
                 s.interrupt();
             }
             *result.lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
-            s.end();
+            s.run_over();
             s.stop().main.store(DONE, Ordering::Release);
             me.unpark();
         })?
@@ -259,6 +274,12 @@ pub fn run_apart<R: Send + 'static>(
             watch();
             s.end_stopped();
             return Ok(Err(Ended::Stopped(how)));
+        }
+        if state.left() {
+            // the thread ends by itself, its work canceled; nobody waits for it
+            drop(thread);
+            s.end_left();
+            return Ok(Err(Ended::Left));
         }
         if main == DONE {
             let _ = thread.join();

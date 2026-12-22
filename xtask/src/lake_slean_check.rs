@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod left_tasks;
+mod names_of_lake;
 mod one_ends;
 mod one_limit;
 mod own_process;
@@ -6063,6 +6064,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a module's current directory, title and priority are its process's own (spec 044 FR8)",
         own_wrong.is_empty(),
         own_wrong.join("\n"),
+    );
+    // 109. What Lake's modules register, which no other module sees: see [`names_of_lake`].
+    let names_wrong = names_of_lake::wrong(&scratch.join("names-of-lake"), &lake, native_env[0])?;
+    step(
+        109,
+        "a module starts with what `lean` starts with, nothing of Lake's (spec 044 FR45)",
+        names_wrong.is_empty(),
+        names_wrong.join("\n"),
     );
     // 89. Each workspace elaborates its own configuration (spec 031 FR120): see
     // [`configurations_of_their_workspaces`].
