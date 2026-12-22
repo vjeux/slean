@@ -349,6 +349,16 @@ pub trait Callable {
     fn result_type(&self) -> &IrType;
     /// An `extern`'s entries; `None` for a function with a body.
     fn ext(&self) -> Option<&[ExternEntry]>;
+
+    /// The C function that a call of the declaration is, by its symbol; `None` when it isn't declared as
+    /// one. What a callee does is known by this and never by its name: a file that doesn't import
+    /// Lean's `Nat.xor` may declare its own (spec 047 FR1).
+    fn c_symbol(&self) -> Option<&str> {
+        match crate::jit::c_extern_entry(self.ext()?)? {
+            ExternEntry::Standard(_, f) => Some(f),
+            _ => None,
+        }
+    }
 }
 
 impl Callable for Decl {
