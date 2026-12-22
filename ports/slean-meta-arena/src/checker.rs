@@ -70,8 +70,12 @@ pub struct Caches {
     whnf_mvars: FxHashMap<u32, KeptWhnf>,
     success: FxHashSet<u64>,
     failure: FxHashSet<u64>,
+    /// Meta's `inferType` ([`crate::infer`]) of terms without metavariables, none in the type
+    /// either (`Meta.Cache.inferType`).
+    meta_infer: FxHashMap<u32, ExprId>,
     /// Bitmask of maps above that currently contain at least one open (`has_fvar || has_mvar`)
-    /// entry: bit 0=`infer[0]`, 1=`infer[1]`, 2=`whnf_core`, 3=`whnf`, 4=`success`, 5=`failure`.
+    /// entry: bit 0=`infer[0]`, 1=`infer[1]`, 2=`whnf_core`, 3=`whnf`, 4=`success`, 5=`failure`,
+    /// 6=`meta_infer`.
     /// Lets `retain_closed` skip every untouched or closed-only map in O(1).
     dirty_open_mask: u8,
 }
@@ -99,6 +103,7 @@ impl Caches {
         self.whnf_mvars.clear();
         self.success.clear();
         self.failure.clear();
+        self.meta_infer.clear();
         self.dirty_open_mask = 0;
     }
 
@@ -136,25 +141,20 @@ impl Caches {
             self.failure
                 .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
         }
+        if mask & (1 << 6) != 0 {
+            self.meta_infer.retain(|&k, _| closed(k));
+        }
     }
 
-    /// Keeps only closed-term `whnf` entries (matching Lean's `Meta.State.cache.whnf` under
-    /// `set_option diagnostics true`, where `whnfCore` and `isDefEq` caches are not persisted).
+    /// [`Caches::retain_closed`] for the caches Meta has too (`whnf`, `inferType`):
+    /// under `set_option diagnostics true`, what the others hold counts again.
     pub fn retain_closed_whnf(&mut self, st: &impl slean_term::Terms) {
+        self.retain_closed(st);
         self.infer[0].clear();
         self.infer[1].clear();
         self.whnf_core.clear();
-        if self.dirty_open_mask & (1 << 3) != 0 {
-            let closed = |raw: u32| {
-                let n = st.expr(ExprId(raw));
-                !n.has_fvar() && !n.has_mvar()
-            };
-            self.whnf.retain(|&k, _| closed(k));
-        }
-        self.whnf_mvars.clear();
         self.success.clear();
         self.failure.clear();
-        self.dirty_open_mask = 0;
     }
 
     /// The most entries one of them has room for.
@@ -167,6 +167,7 @@ impl Caches {
             self.whnf_mvars.capacity(),
             self.success.capacity(),
             self.failure.capacity(),
+            self.meta_infer.capacity(),
         ]
         .into_iter()
         .max()
@@ -683,6 +684,18 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.loaded_consts = s.loaded_consts;
         self.ensured = s.ensured;
         self.unfold_cache = s.unfold;
+    }
+
+    /// Meta's `inferType e` kept for the configuration.
+    #[inline]
+    pub(crate) fn kept_meta_infer(&self, e: ExprId) -> Option<ExprId> {
+        self.caches.meta_infer.get(&e.raw()).copied()
+    }
+
+    /// Keeps `ty` as Meta's `inferType e`.
+    pub(crate) fn keep_meta_infer(&mut self, e: ExprId, ty: ExprId) {
+        self.caches.dirty_open_mask |= (self.st.expr(e).has_fvar() as u8) << 6;
+        self.caches.meta_infer.insert(e.raw(), ty);
     }
 
     /// Exchanges the checker's caches of reduction facts with `c`'s: a context whose rules

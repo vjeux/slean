@@ -554,8 +554,8 @@ fn consume_type_annotations<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
     }
 }
 
-/// `checkInferTypeCache e k`: the type of a term without metavariables, cached for the question
-/// and, for a closed term, for the session ([`ArenaCtx::infer_memo`]).
+/// `checkInferTypeCache e k`: the type of a term without metavariables, kept for the configuration
+/// ([`crate::Caches`]).
 fn check_cache<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
@@ -569,32 +569,30 @@ fn check_cache<C: ArenaCtx>(
     if chk.ctx.follows_lean_caches() && !chk.ctx.cache_infer_type() {
         return engine_cache(chk, e, k);
     }
-    // A telescope's inference takes the generator's names (`mkFreshFVarId`) when Meta computes
-    // it, on a miss of Meta's cache (`checkInferTypeCache`): a hit there takes none, the type
-    // worked out from the engine's own caches or again without names.
-    if chk.ctx.follows_lean_caches() && chk.ctx.mctx().silent == 0 && takes_names(chk, e) {
+    // A telescope's inference takes the generator's names (`mkFreshFVarId`), and `diagnostics`
+    // counts what an inference unfolds, when Meta computes it, on a miss of Meta's cache
+    // (`checkInferTypeCache`): a hit there takes none and counts nothing, the type worked out
+    // from the engine's own caches or again without names.
+    if chk.ctx.mctx().silent == 0
+        && (chk.ctx.follows_lean_caches() && takes_names(chk, e)
+            || chk.unfolds.is_some() && chk.ctx.follows_lean_fun_info())
+    {
         let key = (chk.ctx.config().lean_key(), e);
         if !chk.ctx.mctx().lean_infer_seen.contains(&key) && !C::lean_infer_cached(chk, e) {
             let r = crate::lean_miss(chk, k)?;
             if !chk.st.expr(r).has_mvar() {
                 chk.ctx.mctx_mut().lean_infer_seen.insert(key);
                 C::lean_infer_insert(chk, e, r);
-                chk.ctx.mctx_mut().infer_done.insert(e, r);
+                chk.keep_meta_infer(e, r);
             }
             return Ok(r);
         }
-        chk.ctx.mctx_mut().silent += 1;
-        let r = engine_cache(chk, e, k);
-        chk.ctx.mctx_mut().silent -= 1;
-        return r;
+        return crate::silently(chk, |chk| engine_cache(chk, e, k));
     }
-    // A type without free variables the engine's memo keeps from question to question: worked
-    // out without names, which must not depend on what the memo kept (spec 001 DEC-9).
+    // A type without free variables the engine keeps from question to question: worked out
+    // without names, which must not depend on what it kept (spec 001 DEC-9).
     if !chk.ctx.follows_lean_caches() && !chk.st.expr(e).has_fvar() {
-        chk.ctx.mctx_mut().silent += 1;
-        let r = engine_cache(chk, e, k);
-        chk.ctx.mctx_mut().silent -= 1;
-        return r;
+        return crate::silently(chk, |chk| engine_cache(chk, e, k));
     }
     engine_cache(chk, e, k)
 }
@@ -635,28 +633,18 @@ pub fn matcher_names<C: ArenaCtx>(chk: &mut Checker<'_, C>, aux: ExprId, num_alt
     Ok(())
 }
 
-/// The engine's own `inferType` caches: the question's, then the session's for a closed term.
+/// The engine's own `inferType` cache.
 fn engine_cache<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     k: impl FnOnce(&mut Checker<'_, C>) -> R<ExprId>,
 ) -> R<ExprId> {
-    if let Some(&ty) = chk.ctx.mctx().infer_done.get(&e) {
-        return Ok(ty);
-    }
-    let memo_key = (!chk.st.expr(e).has_fvar()).then(|| (chk.ctx.config().reduction_key(), e));
-    if let Some(key) = memo_key
-        && let Some(ty) = C::infer_memo(chk, key)
-    {
-        chk.ctx.mctx_mut().infer_done.insert(e, ty);
+    if let Some(ty) = chk.kept_meta_infer(e) {
         return Ok(ty);
     }
     let r = k(chk)?;
     if !chk.st.expr(r).has_mvar() {
-        chk.ctx.mctx_mut().infer_done.insert(e, r);
-        if let Some(key) = memo_key {
-            C::infer_memo_insert(chk, key, r);
-        }
+        chk.keep_meta_infer(e, r);
     }
     Ok(r)
 }

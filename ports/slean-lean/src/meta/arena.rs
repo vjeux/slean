@@ -672,8 +672,6 @@ struct MetaCtx<'a> {
     classes: RefCell<FxHashMap<NameId, bool>>,
     /// Matchers' types and values at universe levels (`(c, us, unfold_dite)`, [`reduce_matcher`]).
     matchers: RefCell<FxHashMap<(NameId, slean_term::LevelsId, bool), (ExprId, ExprId)>>,
-    /// `inferType` results for closed terms ([`slean_meta_arena::ArenaCtx::infer_memo`]).
-    infer_memo: RefCell<FxHashMap<(u32, ExprId), ExprId>>,
     /// `getFunInfoNArgs` results for closed functions ([`slean_meta_arena::ArenaCtx::fun_info_memo`]).
     fun_infos: RefCell<
         FxHashMap<
@@ -1111,21 +1109,6 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         key: slean_meta_arena::funinfo::FunInfoKey,
     ) -> Option<std::rc::Rc<[slean_meta_arena::funinfo::ParamInfo]>> {
         chk.ctx.fun_infos.borrow().get(&key).cloned()
-    }
-
-    fn infer_memo(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        key: (u32, ExprId),
-    ) -> Option<ExprId> {
-        chk.ctx.infer_memo.borrow().get(&key).copied()
-    }
-
-    fn infer_memo_insert(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        key: (u32, ExprId),
-        ty: ExprId,
-    ) {
-        chk.ctx.infer_memo.borrow_mut().insert(key, ty);
     }
 
     fn follows_lean_caches(&self) -> bool {
@@ -6725,7 +6708,6 @@ fn new_meta_ctx<'a>(
         unfold: RefCell::new(FxHashMap::default()),
         session_kept: false,
         fun_infos: RefCell::new(FxHashMap::default()),
-        infer_memo: RefCell::new(FxHashMap::default()),
         matchers: RefCell::new(FxHashMap::default()),
         classes: RefCell::new(FxHashMap::default()),
         facts: RefCell::new(FxHashMap::default()),
@@ -7213,7 +7195,6 @@ struct GlueSession {
         slean_meta_arena::funinfo::FunInfoKey,
         std::rc::Rc<[slean_meta_arena::funinfo::ParamInfo]>,
     >,
-    infer_memo: FxHashMap<(u32, ExprId), ExprId>,
     matchers: FxHashMap<(NameId, slean_term::LevelsId, bool), (ExprId, ExprId)>,
     classes: FxHashMap<NameId, bool>,
     unfold: FxHashMap<(u8, bool, NameId), UnfoldCached>,
@@ -7240,7 +7221,6 @@ impl GlueSession {
             kernel: chk.take_session(),
             names: std::mem::take(&mut *chk.ctx.names.borrow_mut()),
             fun_infos: std::mem::take(&mut *chk.ctx.fun_infos.borrow_mut()),
-            infer_memo: std::mem::take(&mut *chk.ctx.infer_memo.borrow_mut()),
             matchers: std::mem::take(&mut *chk.ctx.matchers.borrow_mut()),
             classes: std::mem::take(&mut *chk.ctx.classes.borrow_mut()),
             unfold: std::mem::take(&mut *chk.ctx.unfold.borrow_mut()),
@@ -7264,7 +7244,6 @@ impl GlueSession {
         chk.put_session(self.kernel);
         *chk.ctx.names.borrow_mut() = self.names;
         *chk.ctx.fun_infos.borrow_mut() = self.fun_infos;
-        *chk.ctx.infer_memo.borrow_mut() = self.infer_memo;
         *chk.ctx.matchers.borrow_mut() = self.matchers;
         *chk.ctx.classes.borrow_mut() = self.classes;
         *chk.ctx.unfold.borrow_mut() = self.unfold;

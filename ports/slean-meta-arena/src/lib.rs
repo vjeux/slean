@@ -922,9 +922,6 @@ pub struct MCtx {
     /// The question's whole `FunInfo`s ([`funinfo::full_fun_info`]).
     pub(crate) full_fun_info_done:
         FxHashMap<funinfo::FunInfoKey, std::rc::Rc<funinfo::FullFunInfo>>,
-    /// The question's `inferType` results for terms without metavariables (none in the type
-    /// either).
-    pub(crate) infer_done: FxHashMap<ExprId, ExprId>,
     /// `Meta.Cache.defEqPerm` (the pair ordered by id, and the configuration key): it outlives
     /// rollbacks and snapshots, and every `isDefEq` empties it (`resetDefEqPermCaches`).
     pub(crate) def_eq_perm: FxHashMap<(ExprId, ExprId, u64), bool>,
@@ -1079,6 +1076,20 @@ pub(crate) fn lean_miss<C: ArenaCtx, T>(
     if depth == 0 {
         m.miss_names += m.ngen.idx - idx;
     }
+    r
+}
+
+/// Runs `f` for an answer Meta's caches already hold, or the engine's alone: it takes none of the
+/// generator's names and counts no unfolding under `diagnostics`.
+pub(crate) fn silently<C: ArenaCtx, T>(
+    chk: &mut Checker<'_, C>,
+    f: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
+) -> R<T> {
+    chk.ctx.mctx_mut().silent += 1;
+    let unfolds = chk.unfolds.take();
+    let r = f(chk);
+    chk.unfolds = unfolds;
+    chk.ctx.mctx_mut().silent -= 1;
     r
 }
 
@@ -1295,7 +1306,6 @@ impl MCtx {
         self.mvar_counter = 0;
         clear_map!(self.fun_info_done);
         clear_map!(self.full_fun_info_done);
-        clear_map!(self.infer_done);
         self.infer_failure = None;
         clear_map!(self.def_eq_perm);
         clear_map!(self.def_eq_trans);
@@ -2342,15 +2352,6 @@ pub trait ArenaCtx: ReduceCtx {
     ) -> Option<std::rc::Rc<[funinfo::ParamInfo]>> {
         None
     }
-
-    /// An `inferType` result an earlier question computed for a closed term (no free variable,
-    /// no metavariable), by the reduction settings it ran with ([`Config::reduction_key`]).
-    fn infer_memo(_chk: &mut Checker<'_, Self>, _key: (u32, ExprId)) -> Option<ExprId> {
-        None
-    }
-
-    /// Records an `inferType` result for a closed term ([`ArenaCtx::infer_memo`]).
-    fn infer_memo_insert(_chk: &mut Checker<'_, Self>, _key: (u32, ExprId), _ty: ExprId) {}
 
     /// Whether the engine follows Meta's own caches (`Meta.Cache.inferType`), whose misses take
     /// the generator's names (a telescope's `mkFreshFVarId`): where it does not, its own caches
