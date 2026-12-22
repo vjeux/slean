@@ -162,7 +162,7 @@ impl<'a> TimerRef<'a> {
             let t = Box::into_raw(Box::new(TimerObj {
                 uv: Timer::new(),
                 promise: null_mut(),
-                // v4.35.0 passes `timeout` directly as repeat (0 acts as one-shot; audit row 119).
+                // v4.35.0 passes `timeout` directly as repeat (0 acts as one-shot).
                 timeout,
                 repeating,
                 state: State::Initial,
@@ -278,16 +278,16 @@ impl<'a> TimerRef<'a> {
             let mut had_loop_ref = false;
             {
                 let g = Guard::new();
-                // v4.35.0: `stop` drops the promise in any state (audit row 120).
+                // v4.35.0 drops the promise in any state, and a timer that never ran stays startable.
                 if (*timer).state == State::Running {
                     g.lp().timer_stop(timer as *mut Timer);
                     had_loop_ref = !(*timer).promise.is_null();
+                    (*timer).state = State::Finished;
                 }
                 if !(*timer).promise.is_null() {
                     promise = (*timer).promise;
                     (*timer).promise = null_mut();
                 }
-                (*timer).state = State::Finished;
             }
             if !promise.is_null() {
                 lean_dec(promise);

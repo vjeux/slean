@@ -97,26 +97,6 @@ unsafe fn obj_of(o: b_lean_obj_arg) -> *mut TcpObj {
     unsafe { lean_get_external_data(o) as *mut TcpObj }
 }
 
-/// `nullptr` if `size` is a valid receive buffer size (libuv would report an empty buffer as
-/// `UV_ENOBUFS`, which reads as a resource shortage).
-///
-/// # Safety
-/// The runtime's allocator is set up.
-pub(crate) unsafe fn recv_size_error(size: u64) -> Option<lean_obj_res> {
-    if size != 0 {
-        return None;
-    }
-    // SAFETY: the runtime's allocator is set up.
-    unsafe {
-        Some(lean_io_result_mk_error(
-            crate::io::lean_mk_io_error_invalid_argument(
-                libc::EINVAL as u32,
-                crate::string::mk_string("receive buffer size must be positive"),
-            ),
-        ))
-    }
-}
-
 pub(crate) unsafe fn send_bufs_error(_data: b_lean_obj_arg) -> Option<lean_obj_res> {
     None
 }
@@ -370,9 +350,6 @@ unsafe fn tcp_recv_raw(socket: b_lean_obj_arg, size: u64) -> lean_obj_res {
             if !(*s).promise_read.is_null() {
                 return io_result_mk_uv_error(UV_EALREADY);
             }
-            if let Some(e) = recv_size_error(size) {
-                return e;
-            }
             arr = lean_alloc_sarray(1, 0, size as usize);
             (*s).byte_array = arr;
             promise = mk_mt_promise();
@@ -607,16 +584,18 @@ unsafe fn not_listening_error() -> lean_obj_res {
     }
 }
 
+/// `uv_accept`: takes the queued connection into `client`. A socket that is not listening has none,
+/// so Lean v4.35.0's accept on it waits and its `tryAccept` answers `none` (v4.36 refuses both).
+///
 /// # Safety
-/// The runtime's allocator is set up.
-unsafe fn parallel_accept_error() -> lean_obj_res {
+/// `s` is a live socket of this module, `client` a fresh socket object; the caller holds the loop's
+/// lock.
+unsafe fn accept_queued(s: *mut TcpObj, client: *mut lean_object) -> c_int {
     unsafe {
-        lean_io_result_mk_error(crate::io::lean_mk_io_error_other_error(
-            libc::EALREADY as u32,
-            crate::string::mk_string(
-                "parallel accept is not allowed! consider binding multiple sockets to the same address and accepting on them instead",
-            ),
-        ))
+        if !(*s).listening {
+            return stream::UV_EAGAIN;
+        }
+        stream::accept(s as *mut Tcp, obj_of(client) as *mut Tcp)
     }
 }
 
@@ -634,14 +613,11 @@ unsafe fn tcp_accept_raw(socket: b_lean_obj_arg) -> lean_obj_res {
                 return io_result_mk_uv_error(stream::UV_EBADF);
             }
             if !(*s).promise_accept.is_null() {
-                return parallel_accept_error();
-            }
-            if !(*s).listening {
-                return not_listening_error();
+                return io_result_mk_uv_error(UV_EALREADY);
             }
             client = tcp_new();
             promise = mk_mt_promise();
-            r = stream::accept(s as *mut Tcp, obj_of(client) as *mut Tcp);
+            r = accept_queued(s, client);
             // `accept` takes the queued connection unless there is none, even when it fails
             if r != stream::UV_EAGAIN && (*s).pending_connections > 0 {
                 (*s).pending_connections -= 1;
@@ -678,13 +654,10 @@ unsafe fn tcp_try_accept_raw(socket: b_lean_obj_arg) -> lean_obj_res {
                 return io_result_mk_uv_error(stream::UV_EBADF);
             }
             if !(*s).promise_accept.is_null() {
-                return parallel_accept_error();
-            }
-            if !(*s).listening {
-                return not_listening_error();
+                return io_result_mk_uv_error(UV_EALREADY);
             }
             client = tcp_new();
-            r = stream::accept(s as *mut Tcp, obj_of(client) as *mut Tcp);
+            r = accept_queued(s, client);
             if r != stream::UV_EAGAIN && (*s).pending_connections > 0 {
                 (*s).pending_connections -= 1;
             }

@@ -1,0 +1,31 @@
+read missing: noFileOrDirectory /no/such 2 no such file or directory | no such file or directory (error code: 2)\n  file: /no/such
+read dir: inappropriateType none 21 illegal operation on a directory | inappropriate type (error code: 21, illegal operation on a directory)
+through a file: inappropriateType (some /etc/passwd/x) 20 not a directory | inappropriate type (error code: 20, not a directory)\n  file: /etc/passwd/x
+long name: invalidArgument (some /tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) 36 name too long | invalid argument (error code: 36, name too long)\n  file: /tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+createDir exists: alreadyExists (some DIR) 17 file already exists | already exists (error code: 17, file already exists)\n  file: DIR
+removeDir not empty: unsatisfiedConstraints 39 directory not empty | directory not empty (error code: 39)
+removeFile missing: noFileOrDirectory DIR/zz 2 no such file or directory | no such file or directory (error code: 2)\n  file: DIR/zz
+removeFile on dir: inappropriateType (some DIR) 21 illegal operation on a directory | inappropriate type (error code: 21, illegal operation on a directory)\n  file: DIR
+rename missing: noFileOrDirectory DIR/q and/or DIR/r 2 no such file or directory | no such file or directory (error code: 2)\n  file: DIR/q and/or DIR/r
+rename onto dir: unsatisfiedConstraints 39 directory not empty | directory not empty (error code: 39)
+hardLink missing: noFileOrDirectory DIR/q 2 no such file or directory | no such file or directory (error code: 2)\n  file: DIR/q
+hardLink exists: alreadyExists (some DIR/a) 17 file already exists | already exists (error code: 17, file already exists)\n  file: DIR/a
+readDir file: inappropriateType (some DIR/a) 20 not a directory | inappropriate type (error code: 20, not a directory)\n  file: DIR/a
+readDir missing: noFileOrDirectory DIR/nope 2 no such file or directory | no such file or directory (error code: 2)\n  file: DIR/nope
+metadata missing: noFileOrDirectory DIR/nope 2 no such file or directory | no such file or directory (error code: 2)\n  file: DIR/nope
+metadata: 1
+realPath missing: noFileOrDirectory DIR/nope/../a 2  | no such file or directory (error code: 2)\n  file: DIR/nope/../a
+realPath: DIR/a
+write to read handle: invalidArgument none 9 bad file descriptor | invalid argument (error code: 9, bad file descriptor)
+read from write handle: invalidArgument none 9 bad file descriptor | invalid argument (error code: 9, bad file descriptor)
+writeNew exists: alreadyExists (some DIR/a) 17 file already exists | already exists (error code: 17, file already exists)\n  file: DIR/a
+invalid utf8: userError Tried to read file 'DIR/u' containing non UTF-8 data. | Tried to read file 'DIR/u' containing non UTF-8 data.
+getLine invalid utf8: 6 bytes
+truncate: abc
+tryLock: false true
+chdir: noFileOrDirectory DIR/nope 2 no such file or directory | no such file or directory (error code: 2)\n  file: DIR/nope
+NUL in name: invalidArgument (some /tmp/a\0b) 22 string contains NUL bytes | invalid argument (error code: 22, string contains NUL bytes)\n  file: /tmp/a\0b
+random: 5
+temp: z
+kill gone: noSuchThing none 3 no such process | no such thing (error code: 3, no such process)
+user error: userError u | u
