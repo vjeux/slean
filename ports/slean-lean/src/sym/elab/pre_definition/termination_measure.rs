@@ -19,9 +19,9 @@ const DECL: &str = "PANIC at Lean.Elab.TerminationMeasure.structuralArg Lean.Ela
 /// `measure.structuralArg`: the index of the parameter the measure's body is.
 pub fn structural_arg(m: &mut MetaM<'_>, measure: &TerminationMeasure) -> Res<Nat> {
     if !measure.structural() {
-        crate::sym::sym_m::lean_panic(&format!(
+        return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&format!(
             "{DECL}:90:2: assertion violation: measure.structural\n  "
-        ));
+        )));
     }
     lambda_telescope(m, measure.r#fn().clone(), |_, ys, e| {
         match ys

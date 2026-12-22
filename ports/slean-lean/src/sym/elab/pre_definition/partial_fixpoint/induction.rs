@@ -107,9 +107,9 @@ pub fn mk_adm_proj(m: &mut MetaM<'_>, packed_inst: &Expr, i: &Nat, e: &Expr) -> 
         );
     }
     if !i.is_zero() {
-        crate::sym::sym_m::lean_panic(
+        return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(
             "PANIC at _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkAdmProj Lean.Elab.PreDefinition.PartialFixpoint.Induction:33:4: assertion violation: i == 0\n    ",
-        );
+        ));
     }
     Ok(e.clone())
 }

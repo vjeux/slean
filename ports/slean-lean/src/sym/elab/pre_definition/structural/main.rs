@@ -101,6 +101,7 @@ fn group_and_sort(infos: &[RecArgInfo], n: usize) -> LArray<LArray<Nat>> {
         crate::sym::sym_m::lean_panic(
             "PANIC at Lean.Elab.Structural.Positions.groupAndSort Lean.Elab.PreDefinition.Structural.Basic:63:2: assertion violation: Array.range xs.size == positions.flatten.qsort Nat.blt\n  ",
         );
+        return LArray::new();
     }
     LArray::from_vec(
         positions
@@ -460,18 +461,18 @@ pub(crate) fn fixed_forall_telescope<R>(
         match perm.get(i).map(|o| o.get().cloned()) {
             Some(Some(fixed_param_idx)) => m.forall_telescope_reducing_aux(ty, Some(1), true, false, move |m, xs2, ty2| {
                 if xs2.len() != 1 {
-                    crate::sym::sym_m::lean_panic(&format!("{GO}:322:8: assertion violation: xs'.size = 1\n        "));
+                    return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&format!("{GO}:322:8: assertion violation: xs'.size = 1\n        ")));
                 }
                 let x = super::rec_arg_info::get_bang(xs2, 0);
                 let xt = m.infer_type(x.clone())?;
                 if crate::data::vocab::expr::has_loose_bvars(&xt) {
-                    crate::sym::sym_m::lean_panic(&format!(
+                    return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&format!(
                         "{GO}:324:8: assertion violation: !( __do_lift._@.Lean.Elab.PreDefinition.FixedParams.75993854._hygCtx._hyg.102.0 ).hasLooseBVars\n        "
-                    ));
+                    )));
                 }
                 let idx = fixed_param_idx.to_usize().unwrap_or(usize::MAX);
                 if idx >= xs.len() {
-                    crate::sym::sym_m::lean_panic(&format!("{GO}:325:8: assertion violation: fixedParamIdx < xs.size\n        "));
+                    return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&format!("{GO}:325:8: assertion violation: fixedParamIdx < xs.size\n        ")));
                 }
                 // `xs.set! fixedParamIdx x`.
                 match xs.get_mut(idx) {
@@ -483,7 +484,7 @@ pub(crate) fn fixed_forall_telescope<R>(
             Some(None) => {
                 let ty = m.whnf(ty)?;
                 if !matches!(ty.view(), ExprView::ForallE { .. }) {
-                    crate::sym::sym_m::lean_panic(&format!("{GO}:329:6: assertion violation: type.isForall\n      "));
+                    return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&format!("{GO}:329:6: assertion violation: type.isForall\n      ")));
                 }
                 let body = crate::data::vocab::expr::binding_body_bang(&ty);
                 go(m, perm, i + 1, body, xs, k)

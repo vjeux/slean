@@ -271,14 +271,14 @@ fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
             if let Some((ctor_name, params, k)) = single {
                 if let Some(proj_vars) = st.proj_get(&discr) {
                     if proj_vars.len() != params.len() {
-                        crate::compiler::panic_at(
-                            Nat::from_u64(0),
+                        return Ok(crate::compiler::panic_at(
+                            crate::compiler::lcnf::basic_ports::entries::default_code(Purity::Pure),
                             "Lean.Compiler.LCNF.StructProjCases.visitCode",
                             "Lean.Compiler.LCNF.StructProjCases",
                             90,
                             8,
                             "assertion violation: projVars.size == params.size\n  ",
-                        );
+                        ));
                     }
                     for (param, proj_var) in params.iter().zip(proj_vars) {
                         st.fvar_insert(param.fvar_id().clone(), proj_var);

@@ -323,7 +323,7 @@ pub fn to_impure_type(m: &mut CoreM<'_>, t: &Expr) -> Res<Expr> {
                     let args = crate::data::vocab::expr::get_app_args(t.clone());
                     to_impure_type_visit_app(m, &decl_name.clone(), &args)
                 }
-                _ => Ok(unreachable_expr(139, 29)),
+                _ => unreachable_at("Lean.Compiler.LCNF.toImpureType", 139, 43),
             }
         }
         ExprView::ForallE { body, .. } => {
@@ -334,20 +334,8 @@ pub fn to_impure_type(m: &mut CoreM<'_>, t: &Expr) -> Res<Expr> {
             }
         }
         ExprView::Mdata { expr, .. } => to_impure_type(m, &expr.clone()),
-        _ => Ok(unreachable_expr(151, 9)),
+        _ => unreachable_at("Lean.Compiler.LCNF.toImpureType", 151, 9),
     }
-}
-
-/// `unreachable!` at `Expr` in `toImpureType` (Expr's default after the panic).
-fn unreachable_expr(line: u32, col: u32) -> Expr {
-    crate::compiler_ir::panic_at(
-        crate::data::vocab::expr_consts::inst_inhabited_expr(),
-        "Lean.Compiler.LCNF.toImpureType",
-        "Lean.Compiler.LCNF.ToImpureType",
-        line,
-        col,
-        "unreachable code has been reached",
-    )
 }
 
 /// `Lean.Compiler.LCNF.toImpureType.visitApp`.

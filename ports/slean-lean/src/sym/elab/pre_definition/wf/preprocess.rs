@@ -100,9 +100,9 @@ pub fn process_param_let(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
     }
     let num = num_lets_with_value_not_is_wf_param(e, &Nat::small(0));
     if num.is_zero() {
-        crate::sym::sym_m::lean_panic(
+        return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(
             "PANIC at _private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.processParamLet Lean.Elab.PreDefinition.WF.Preprocess:142:6: assertion violation: num > 0\n      ",
-        );
+        ));
     }
     let n = num
         .to_u64()

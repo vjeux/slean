@@ -4966,12 +4966,8 @@ fn instantiate_default_value_fn_q(
         .iter()
         .count();
     if levels.iter().count() != n_params {
-        let _: lean_obj::Nat = lean_types::externs::init::prelude::panic_core(
-            &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
-            lean_obj::LString::new(
-                "PANIC at Lean.Meta.instantiateStructDefaultValueFn? Lean.Meta.Structure:202:2: assertion violation: us.length == cinfo.levelParams.length\n  ",
-            ),
-        );
+        let _ = crate::meta::generic::default_value_levels_differ();
+        return Ok(None);
     }
     let mut val = crate::env::core_m_ops::instantiate_value_level_params(
         meta.inner_mut(),

@@ -444,7 +444,14 @@ impl Using {
             .collect();
         let used = collect_used_locals_insts(IndexSet::new(), map, &val);
         if insts2.len() != used.len() {
-            calls::lean_panic("assertion violation: insts'.size == usedInstIdxs.size");
+            return crate::meta::imports::panic_meta(
+                meta(t),
+                "_private.Lean.Elab.Deriving.Inhabited.0.Lean.Elab.Deriving.mkInhabitedInstanceUsing.mkDefaultValue",
+                "Lean.Elab.Deriving.Inhabited",
+                108,
+                6,
+                "assertion violation: insts'.size == usedInstIdxs.size\n      ",
+            );
         }
         if trace_on(t) {
             let tail = if insts2.is_empty() {
