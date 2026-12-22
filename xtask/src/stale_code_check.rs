@@ -9,7 +9,7 @@
 //! `gn`'s new code from the old.
 
 use crate::lsp_replay::Lsp;
-use crate::util::{Args, reference_sysroot, repo_root};
+use crate::util::{Args, lean_sysroot, repo_root};
 use serde_json::json;
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::{Path, PathBuf};
@@ -46,7 +46,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             .to_path_buf(),
         None => repo_root().join("target/slean-toolchain"),
     };
-    let stock = reference_sysroot()?;
+    let stock = lean_sysroot()?;
     let scratch = repo_root().join("target/stale-code-check");
     let _ = std::fs::remove_dir_all(&scratch);
     let mut failures = Vec::new();

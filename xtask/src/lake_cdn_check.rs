@@ -179,10 +179,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         .to_path_buf();
     let reference = match args.value("reference") {
         Some(r) => PathBuf::from(r),
-        None => PathBuf::from(
-            std::env::var_os("LEAN_SYSROOT").ok_or("set LEAN_SYSROOT or pass --reference")?,
-        )
-        .join("bin/lake"),
+        None => crate::util::lean_sysroot()?.join("bin/lake"),
     };
     let scratch = repo_root().join("target/lake-cdn-check");
     let _ = std::fs::remove_dir_all(&scratch);

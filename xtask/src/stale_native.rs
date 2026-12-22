@@ -12,7 +12,7 @@
 //! made from an `initialize` value, which each module of a `lake build` process has its own of
 //! (spec 015 FR48, spec 044 OQ1).
 
-use crate::util::{Args, par_map, reference_sysroot};
+use crate::util::{Args, lean_sysroot, par_map};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -30,7 +30,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let slean = PathBuf::from(args.value("toolchain").ok_or(USAGE)?);
     let stock = match args.value("stock") {
         Some(dir) => PathBuf::from(dir),
-        None => reference_sysroot()?,
+        None => lean_sysroot()?,
     };
     let scratch = std::env::temp_dir().join(format!("slean-stale-native-{}", std::process::id()));
     let failures = check(&slean, &stock, &scratch);

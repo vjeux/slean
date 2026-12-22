@@ -1436,6 +1436,7 @@ dependencies = [
  "slean-ir",
  "slean-olean",
  "slean-pack",
+ "slean-test-env",
  "toml",
  "wait4",
  "xxhash-rust",
