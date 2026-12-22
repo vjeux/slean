@@ -155,7 +155,7 @@ pub(super) fn wrong(
 /// The toolchain whose library the program of `side` imports.
 fn reference_or(sysroot: (&str, &str), side: &str) -> Result<std::path::PathBuf, String> {
     if side == "stock" {
-        crate::util::reference_sysroot()
+        crate::util::lean_sysroot()
     } else {
         Ok(sysroot.1.into())
     }

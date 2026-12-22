@@ -1,6 +1,6 @@
 [package]
 name = "slean-test-env"
-description = "What a test needs beside the tree (spec 004 FR71): slean's toolchain of these sources, stock Lean, Lean's own sources; a test that does not find it fails (a development dependency only)"
+description = "What a test needs beside the tree (spec 004 FR71): slean's toolchain of these sources, stock Lean, Lean's own sources; a test that does not find it fails (for tests and the tools that compare, not for what slean ships)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
