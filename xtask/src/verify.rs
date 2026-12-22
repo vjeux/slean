@@ -523,7 +523,7 @@ fn without_receipt(message: &str) -> String {
 }
 
 fn git(root: &Path, args: &[&str]) -> Result<String, String> {
-    let out = git_bytes(root, args, &[])?;
+    let out = git_bytes(root, &crate::push::both_names(args), &[])?;
     Ok(String::from_utf8_lossy(&out).into_owned())
 }
 

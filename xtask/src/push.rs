@@ -53,7 +53,7 @@ pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<(bool, String), String> {
         return Ok((ok, out + &err));
     }
     let o = Command::new("git")
-        .args(args)
+        .args(both_names(args))
         .current_dir(dir)
         .output()
         .map_err(|e| format!("git {}: {e}", crate::relay::shown(args)))?;
@@ -596,6 +596,9 @@ pub fn push_until_landed(
     let mut checked_on = rebase(dir, remote)?;
     // spec 004 FR72: an agent's commits and the lander's unions alike.
     crate::internal_names::refuse(dir, &checked_on, "HEAD", "push")?;
+    if let Some(why) = crate::lander::unapproved(dir, &checked_on, "HEAD") {
+        return Err(format!("push: {why}"));
+    }
     set_check_base(&checked_on);
     check(None)?;
     // The push lock, for the final step only.
@@ -1883,6 +1886,16 @@ pub const LOCK_RENEW_SECS: u64 = 60;
 /// Git's empty tree, which every repository has.
 pub(crate) const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
+/// `args` for git, a `diff` naming a renamed file by both its names (spec 004 FR19): code moved to a
+/// documentation name is code taken out, and what a rule says of the old name still counts.
+pub(crate) fn both_names<'a>(args: &[&'a str]) -> Vec<&'a str> {
+    let mut args = args.to_vec();
+    if args.first() == Some(&"diff") {
+        args.insert(1, "--no-renames");
+    }
+    args
+}
+
 pub(crate) fn git_out(dir: &Path, args: &[&str]) -> Result<String, String> {
     if let Some(r) = crate::relay::intercept(dir, args) {
         let (ok, out, err) = r?;
@@ -1892,7 +1905,7 @@ pub(crate) fn git_out(dir: &Path, args: &[&str]) -> Result<String, String> {
         return Ok(out.trim().to_string());
     }
     let o = Command::new("git")
-        .args(args)
+        .args(both_names(args))
         .current_dir(dir)
         .output()
         .map_err(|e| format!("git {}: {e}", crate::relay::shown(args)))?;

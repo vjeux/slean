@@ -23,7 +23,7 @@ pub const USAGE: &str =
 
 fn git(args: &[&str]) -> Result<String, String> {
     let o = Command::new("git")
-        .args(args)
+        .args(crate::push::both_names(args))
         .current_dir(repo_root())
         .output()
         .map_err(|e| format!("git {}: {e}", args.join(" ")))?;

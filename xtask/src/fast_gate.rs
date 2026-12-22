@@ -425,7 +425,7 @@ pub fn selection(t: &Tier, costs: &BTreeMap<String, f64>) -> (BTreeSet<String>, 
 pub fn changed_paths(root: &Path, base: &str) -> Vec<String> {
     let run = |args: &[&str]| {
         std::process::Command::new("git")
-            .args(args)
+            .args(crate::push::both_names(args))
             .current_dir(root)
             .output()
             .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
@@ -630,10 +630,12 @@ mod tests {
         assert_eq!(
             tier(&v(&[
                 "specs/004-gates-and-benchmarks/spec.md",
-                "perf/startup-gate.txt"
+                "perf/OPPORTUNITIES.md"
             ])),
             Tier::Docs
         );
+        // A gate's ceiling raised is no documentation.
+        assert_ne!(tier(&v(&["perf/startup-gate.txt"])), Tier::Docs);
         assert_eq!(tier(&v(&["xtask/src/oracle.rs"])), Tier::Tool);
         match tier(&v(&["engines/slean-sat/src/a.rs", "specs/x.md"])) {
             Tier::Local { crates, keywords } => {

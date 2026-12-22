@@ -13,7 +13,7 @@ fn git(dir: &Path, args: &[&str]) -> Result<(bool, String), String> {
     if matches!(args.first(), Some(&"push") | Some(&"fetch")) {
         full.extend(crate::push::auth_options());
     }
-    full.extend(args.iter().map(|a| a.to_string()));
+    full.extend(crate::push::both_names(args).iter().map(|a| a.to_string()));
     let refs: Vec<&str> = full.iter().map(String::as_str).collect();
     if let Some(r) = crate::relay::intercept(dir, &refs) {
         let (ok, out, err) = r?;
@@ -1244,11 +1244,41 @@ fn in_turn<T>(
     landed
 }
 
+/// The branches of `all` that wait, with what for: those `lander-hold.txt` names (spec 004 FR20), a
+/// change of the kernel where the machine cannot check it (`missing`, FR66), what adds to DIFFERENCES.md
+/// without approval (FR80), and a commit that has not passed its full checks or was read by nobody
+/// (FR79). A reason given in the hold list says more.
+fn waiting(dir: &Path, all: &[Branch], missing: Option<&str>) -> Vec<Listed> {
+    let mut held = read_list("lander-hold.txt");
+    let kernel = without_kernel_checks(all, missing, |b| {
+        let range = format!("origin/main...{}", b.tip);
+        git(dir, &["diff", "--name-only", &range]).map_or(String::new(), |r| r.1)
+    });
+    let why = "this machine cannot run the kernel's checks";
+    held.extend(kernel.iter().map(|h| listed(h, why)));
+    let more: Vec<Listed> = all
+        .iter()
+        .filter_map(|b| Some(listed(&b.holder, &unapproved(dir, "origin/main", &b.tip)?)))
+        .chain(unchecked(
+            all,
+            &read_list("lander-checked.txt"),
+            |b| docs_only(dir, b),
+            |b| needs_reader(dir, b),
+        ))
+        .collect();
+    for l in more {
+        if !held.iter().any(|h| h.holder == l.holder) {
+            held.push(l);
+        }
+    }
+    held
+}
+
 /// The branch out of `set` that is ready and lands first, asked of the origin now.
 fn waits_first(dir: &Path, set: &[&Branch]) -> Option<String> {
     let all = ready(dir).ok()?;
-    let (first, held) = (read_list("lander-first.txt"), read_list("lander-hold.txt"));
-    let b = first_of(&all, &first, &held)?;
+    let first = read_list("lander-first.txt");
+    let b = first_of(&all, &first, &waiting(dir, &all, None))?;
     (!set.iter().any(|s| s.holder == b.holder)).then(|| b.holder.clone())
 }
 
@@ -1297,6 +1327,127 @@ fn listed(holder: &str, why: &str) -> Listed {
     }
 }
 
+/// spec 004 FR79: the branches of `all` whose head is not one that passed its full checks, by itself or
+/// in a union that holds it, or needs a reader (`needs_reader` says why) and was read by nobody.
+/// `lander-checked.txt` names each as `<holder> <commit> [<reader>]`, the reader not being the holder, so a later push of the branch
+/// waits for checks of its own. One that changes only documentation (`docs`) needs none.
+fn unchecked(
+    all: &[Branch],
+    checked: &[Listed],
+    docs: impl Fn(&Branch) -> bool,
+    needs_reader: impl Fn(&Branch) -> Option<String>,
+) -> Vec<Listed> {
+    let waits_for = |b: &Branch| {
+        let readers: Vec<Option<&str>> = checked
+            .iter()
+            .filter_map(|c| {
+                let mut words = c.holder.split_whitespace();
+                let (holder, commit) = (words.next()?, words.next()?);
+                (holder == b.holder && commit.len() >= 9 && b.tip.starts_with(commit))
+                    .then(|| words.next().filter(|reader| *reader != b.holder))
+            })
+            .collect();
+        if readers.is_empty() {
+            Some("is not listed as checked".to_string())
+        } else if readers.iter().all(Option::is_none) {
+            needs_reader(b).map(|why| format!("{why}, and is listed without who read it"))
+        } else {
+            None
+        }
+    };
+    all.iter()
+        .filter(|b| !docs(b))
+        .filter_map(|b| {
+            let tip = &b.tip[..9.min(b.tip.len())];
+            Some(listed(&b.holder, &format!("{tip} {}", waits_for(b)?)))
+        })
+        .collect()
+}
+
+/// spec 004 FR79: why `b` lands only once somebody other than its author has read it: it says that it
+/// fixes a soundness bug (spec 035 FR35's `Soundness-Fix:` line), or it changes or takes out lines of a
+/// check there is, which could make a wrong answer pass. What cannot be read needs a reader.
+fn needs_reader(dir: &Path, b: &Branch) -> Option<String> {
+    let messages = git(
+        dir,
+        &["log", "--format=%B", &format!("origin/main..{}", b.tip)],
+    );
+    if !matches!(messages, Ok((true, m)) if !crate::release_gate::is_soundness_fix(&m)) {
+        return Some("fixes a soundness bug".to_string());
+    }
+    let since = format!("origin/main...{}", b.tip);
+    let checks = [
+        "diff",
+        "--numstat",
+        &since,
+        "--",
+        "tests",
+        "xtask",
+        "engines/slean-oracle",
+        "engines/slean-test-env",
+        ":(glob)engines/*/tests/**",
+        ":(glob)ports/*/tests/**",
+    ];
+    let changed = match git(dir, &checks) {
+        Ok((true, numstat)) => weakened(&numstat),
+        _ => vec!["checks that cannot be read".to_string()],
+    };
+    (!changed.is_empty()).then(|| format!("changes {}", changed.join(", ")))
+}
+
+/// The files of a `git diff --numstat` of checks that may ask for less than before: one that loses
+/// lines (or is not text), and a list of what the oracle lets differ that gains one.
+fn weakened(numstat: &str) -> Vec<String> {
+    let less = |l: &str| {
+        let mut words = l.splitn(3, '\t');
+        let (added, out, file) = (words.next()?, words.next()?, words.next()?);
+        let list = file.starts_with("engines/slean-oracle/data/") && added != "0";
+        (out != "0" || list).then(|| file.to_string())
+    };
+    numstat.lines().filter_map(less).collect()
+}
+
+/// The line of a commit message that says who approved what it adds to DIFFERENCES.md, and when.
+const APPROVED: &str = "Difference-Approved: ";
+
+/// spec 004 FR80: what is wrong when a commit of `base..tip` adds a line to DIFFERENCES.md and its
+/// message does not say that the difference is approved ([`APPROVED`]); taking lines out needs no word.
+pub(crate) fn unapproved(dir: &Path, base: &str, tip: &str) -> Option<String> {
+    let range = format!("{base}..{tip}");
+    let args = [
+        "log",
+        "--no-merges",
+        "--numstat",
+        "--format=%x1e%h%x1f%B%x1f",
+        &range,
+        "--",
+        "DIFFERENCES.md",
+    ];
+    let log = match git(dir, &args) {
+        Ok((true, log)) => log,
+        Ok((false, e)) | Err(e) => return Some(format!("DIFFERENCES.md cannot be checked: {e}")),
+    };
+    let without: Vec<&str> = log
+        .split('\x1e')
+        .filter_map(|record| {
+            let mut parts = record.splitn(3, '\x1f');
+            let (commit, message, counts) = (parts.next()?, parts.next()?, parts.next()?);
+            let adds = counts.trim().split('\t').next().is_some_and(|n| n != "0");
+            let word = |l: &str| {
+                l.strip_prefix(APPROVED)
+                    .is_some_and(|w| !w.trim().is_empty())
+            };
+            (adds && !message.lines().any(word)).then_some(commit)
+        })
+        .collect();
+    (!without.is_empty()).then(|| {
+        format!(
+            "{} adds to DIFFERENCES.md without a `{APPROVED}<who, when>` line in its message (spec 004 FR80)",
+            without.join(", ")
+        )
+    })
+}
+
 /// spec 004 FR66: the branches of `all` that wait because this machine lacks something the kernel's
 /// checks need (`missing`): those whose files, asked of `files`, touch the kernel.
 fn without_kernel_checks(
@@ -1332,17 +1483,10 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
                 // Holders in ~/.cache/slean/lander-hold.txt wait; holders in lander-first.txt
                 // land first, each alone (spec 004 FR20).
                 // Also the branches waiting because main itself failed them (spec 004 FR20).
-                let mut held = read_list("lander-hold.txt");
+                let missing = crate::tcb::missing(&dir);
+                let mut held = waiting(&dir, &all, missing.as_deref());
                 let red = main_held(&dir);
                 held.extend(red.iter().map(|h| listed(h, "main fails the same check")));
-                // Nor a change of the kernel, where the machine cannot check it (spec 004 FR66).
-                let missing = crate::tcb::missing(&dir);
-                let kernel = without_kernel_checks(&all, missing.as_deref(), |b| {
-                    let range = format!("origin/main...{}", b.tip);
-                    git(&dir, &["diff", "--name-only", &range]).map_or(String::new(), |r| r.1)
-                });
-                let why = "this machine cannot run the kernel's checks";
-                held.extend(kernel.iter().map(|h| listed(h, why)));
                 if let Some(why) = &missing {
                     println!("lander: the kernel's checks cannot run here: {why}");
                 }
@@ -1659,24 +1803,12 @@ fn kill_group(pid: u32) {
         .status();
 }
 
-/// A path the documentation fast lane accepts (spec 004 FR19): specs, Markdown, porting/ and
-/// perf/ notes; never Rust, a Cargo file, calls*.txt, handles.txt, lean-patches/ or
-/// .cargo/.
+/// A path the documentation fast lane accepts (spec 004 FR19): a Markdown file, but for one that a test
+/// may read. A gate's numbers (`perf/startup-gate.txt`) and a check's lists (`specs/*/*.tsv`) are no
+/// documentation.
 pub fn is_doc_path(p: &str) -> bool {
     let p = p.trim();
-    let name = p.rsplit('/').next().unwrap_or(p);
-    let docs = p.starts_with("specs/")
-        || p.ends_with(".md")
-        || p.starts_with("porting/")
-        || p.starts_with("perf/");
-    let code = p.ends_with(".rs")
-        || name.starts_with("Cargo.")
-        || (name.starts_with("calls") && name.ends_with(".txt"))
-        || name == "handles.txt"
-        || name.ends_with("-handles.txt")
-        || p.starts_with(".cargo/")
-        || p.contains("/.cargo/");
-    !p.is_empty() && docs && !code
+    p.ends_with(".md") && !p.starts_with("tests/") && !p.contains("/tests/")
 }
 
 /// The lander's state for `target/lander-status.txt` and the `lander-status` branch.
@@ -1989,8 +2121,8 @@ mod fr19_tests {
         assert!(ok.is_ok_and(|s| s.success()));
     }
 
-    /// spec 004 FR19: the documentation fast lane takes specs, Markdown and porting/perf notes,
-    /// and no Rust, Cargo, calls, handles, lean-patches or .cargo file.
+    /// spec 004 FR19: the documentation fast lane takes Markdown, and no code, gate's numbers, check's
+    /// list or test's input.
     #[test]
     fn documentation_paths_are_told_apart() {
         for p in [
@@ -2010,9 +2142,52 @@ mod fr19_tests {
             "engines/lean-abi/import-handles.txt",
             ".cargo/config.toml",
             "perf/startup-gate.rs",
+            "perf/startup-gate.txt",
+            "specs/044-session-isolated-refs/send-sync.tsv",
+            "tests/lsp-edits/notes.md",
+            "engines/slean-oracle/tests/data/a.md",
         ] {
             assert!(!super::is_doc_path(p), "{p}");
         }
+    }
+
+    /// spec 004 FR19: a branch that only moves code to a documentation name is no documentation: it
+    /// takes the old file out (gruszka-verify, Dec 21: such a branch needed no check, no reader and no
+    /// build). One that only moves a Markdown file is (positive control).
+    #[test]
+    fn code_moved_to_a_documentation_name_is_code() {
+        let dir = std::env::temp_dir().join(format!("slean-doc-moves-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("engines/k/src")).unwrap();
+        let git = |args: &[&str]| {
+            let who = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+            let (ok, out) = super::git(&dir, &[&who[..], args].concat()).unwrap();
+            assert!(ok, "{args:?}: {out}");
+            out.trim().to_string()
+        };
+        let text = "pub fn check() -> bool {\n    true\n}\n".repeat(20);
+        std::fs::write(dir.join("engines/k/src/lib.rs"), &text).unwrap();
+        std::fs::write(dir.join("notes.md"), &text).unwrap();
+        git(&["init", "-q", "-b", "main", "."]);
+        git(&["add", "-A"]);
+        git(&["commit", "-q", "-m", "first"]);
+        git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        let docs = |from: &str, to: &str| {
+            git(&["mv", from, to]);
+            git(&["commit", "-q", "-m", "moved"]);
+            let tip = git(&["rev-parse", "HEAD"]);
+            let b = super::Branch {
+                holder: "x".into(),
+                tip,
+                time: 0,
+            };
+            let docs = super::docs_only(&dir, &b);
+            git(&["reset", "-q", "--hard", "HEAD~1"]);
+            docs
+        };
+        assert!(!docs("engines/k/src/lib.rs", "engines/k/src/lib.md"));
+        assert!(docs("notes.md", "more-notes.md"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 004 FR19: the status file's clock (no date crate).
@@ -2129,6 +2304,88 @@ mod main_fault_tests {
             super::held_text(&held),
             "held: a: the Mathlib check, about 18:25\nheld: b, for no reason given\n"
         );
+    }
+
+    /// spec 004 FR79: a branch lands only when its head is listed as checked: another holder's line, an
+    /// earlier head's and a commit cut too short are not its own; documentation needs no line. One that
+    /// needs a reader lands only when its line says who that was; what does is a line taken out of a check
+    /// there is, not a new check.
+    #[test]
+    fn only_a_checked_commit_lands() {
+        let mut all = [branch("a"), branch("b"), branch("docs")];
+        for b in &mut all {
+            b.tip = format!("{:0<40}", b.holder);
+        }
+        let tip = &all[0].tip;
+        let checks = |list: &str| {
+            let docs = |b: &super::Branch| b.holder == "docs";
+            let reader = |b: &super::Branch| (b.holder == "a").then(|| "changes x".to_string());
+            let waiting = super::unchecked(&all, &super::parse_list(list), docs, reader);
+            waiting.into_iter().map(|l| l.holder).collect::<Vec<_>>()
+        };
+        assert_eq!(checks(""), ["a", "b"]);
+        let line = format!("a {}", &tip[..9]);
+        assert_eq!(
+            checks(&format!("{line} someone  # shared build C5\n")),
+            ["b"]
+        );
+        assert_eq!(checks(&format!("{line}  # read by nobody\n")), ["a", "b"]);
+        assert_eq!(checks(&format!("{line}\n{line} someone\n")), ["b"]);
+        assert_eq!(checks(&format!("b {}\n", all[1].tip)), ["a"]);
+        assert_eq!(checks(&format!("b {tip} x\nc {tip} x\n")), ["a", "b"]);
+        assert_eq!(checks(&format!("a {} x\na\n", &tip[..8])), ["a", "b"]);
+        assert_eq!(checks(&format!("{line} a\n")), ["a", "b"], "its own holder");
+        let list = "engines/slean-oracle/data/differences.txt";
+        let numstat = format!(
+            "12\t0\ttests/new.lean\n3\t1\txtask/src/lake.rs\n-\t-\ttests/pack.bin\n1\t0\t{list}\n"
+        );
+        assert_eq!(
+            super::weakened(&numstat),
+            ["xtask/src/lake.rs", "tests/pack.bin", list]
+        );
+    }
+
+    /// spec 004 FR80: a commit that adds a line to DIFFERENCES.md names who approved it and when, or
+    /// waits; one that only takes lines out, and one that leaves the file alone, need no word.
+    #[test]
+    fn a_new_difference_needs_approval() {
+        let dir = std::env::temp_dir().join(format!("slean-differences-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let git = |args: &[&str]| {
+            let who = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+            let args = [&who[..], args].concat();
+            let (ok, out) = super::git(&dir, &args).unwrap();
+            assert!(ok, "{args:?}: {out}");
+        };
+        let commit = |file: &str, text: &str, message: &str| {
+            std::fs::write(dir.join(file), text).unwrap();
+            git(&["add", "-A"]);
+            git(&["commit", "-q", "-m", message]);
+        };
+        let last = || super::unapproved(&dir, "HEAD~1", "HEAD");
+        git(&["init", "-q", "."]);
+        commit("DIFFERENCES.md", "one\n", "first");
+        commit("DIFFERENCES.md", "one\ntwo\n", "two differ");
+        assert!(last().is_some_and(|w| w.contains("Difference-Approved")));
+        commit(
+            "DIFFERENCES.md",
+            "one\ntwo\n3\n",
+            "3\n\nDifference-Approved: \n",
+        );
+        assert!(last().is_some());
+        commit(
+            "DIFFERENCES.md",
+            "one\ntwo\n3\n4\n",
+            "4\n\nDifference-Approved: coordinator, Dec 22\n",
+        );
+        assert_eq!(last(), None);
+        commit("DIFFERENCES.md", "one\n", "gone");
+        assert_eq!(last(), None);
+        commit("other.md", "x\n", "other");
+        assert_eq!(last(), None);
+        assert!(super::unapproved(&dir, "HEAD~5", "HEAD").is_some());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 004 FR20: the halves of a failed union stop for a branch that lands first, and what has
