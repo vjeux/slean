@@ -25,7 +25,8 @@ pub const USAGE: &str =
 struct OracleArgs {
     /// The corpus (`list` prints them); or `diff <a.ndjson> <b.ndjson>` to compare two exports
     /// declaration by declaration; or `diff-builds <project> <build-a> <build-b>` to compare two
-    /// build directories of a Lake project (files, and the declarations of differing .oleans).
+    /// build directories of a Lake project (files, and the declarations of differing .oleans); or
+    /// `library` to compare the core library of a slean toolchain with stock Lean's.
     corpus: String,
     /// The files of `diff` and `diff-builds`.
     files: Vec<PathBuf>,
@@ -175,7 +176,9 @@ fn check_slean_toolchain(bin: &std::path::Path) -> Result<(), String> {
         return Ok(());
     };
     let dir = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
-    let target = std::fs::canonicalize(crate::util::repo_root().join("target")).unwrap_or_default();
+    let Ok(target) = std::fs::canonicalize(crate::util::repo_root().join("target")) else {
+        return Ok(());
+    };
     if !dir.starts_with(&target) || !dir.join("bin").join("lake").exists() {
         return Ok(());
     }
@@ -184,11 +187,12 @@ fn check_slean_toolchain(bin: &std::path::Path) -> Result<(), String> {
     crate::util::check_build_stamp(&dir, &crate::util::source_key(&crate::util::repo_root())?)
 }
 
-pub fn build_slean() -> Result<PathBuf, String> {
+/// The toolchain `cargo xtask slean` builds, with `args`.
+pub fn build_slean(args: &[&str]) -> Result<PathBuf, String> {
     // spec 040 FR1: a run without --slean tests the toolchain the gate tests (`cargo xtask
     // slean`). A plain `cargo build -p slean-cli` links no Lean library (its build script needs
     // SLEAN_INTERNAL_LINK_ARGS), so it failed on undefined symbols (perf-snapshot, Dec 12).
-    crate::stdlib::build_slean(std::iter::empty())?;
+    crate::stdlib::build_slean(args.iter().map(|a| a.to_string()))?;
     let lean = repo_root().join("target/slean-toolchain/bin/lean");
     if !lean.exists() {
         return Err(format!("`cargo xtask slean` built no {}", lean.display()));
@@ -315,6 +319,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         println!(
             "{:<12} {}",
+            "library",
+            "slean's own core library against stock Lean's: every constant's name, statement and definition"
+        );
+        println!(
+            "{:<12} {}",
             "soundness-corpus",
             "Permanent adversarial soundness corpus (.lean + .ndjson + stock leanchecker)"
         );
@@ -399,6 +408,26 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         a.allow_other_reference,
         &work.join("logs"),
     )?;
+    // spec 040 FR97.
+    if a.corpus == "library" {
+        let bin = match &a.slean {
+            Some(p) => {
+                check_slean_toolchain(p)?;
+                p.clone()
+            }
+            None => build_slean(&["--library-from-source"])?,
+        };
+        let toolchain = bin.parent().and_then(|b| b.parent());
+        crate::library_src::built_by_its_lean(
+            toolchain.ok_or_else(|| format!("{}: no toolchain's `bin/lean`", bin.display()))?,
+        )?;
+        let slean = Slean::new(&bin)?;
+        println!(
+            "{}",
+            slean_oracle::library::check(&reference, &slean, &work, a.rerun)?
+        );
+        return Ok(());
+    }
     if a.corpus == "diff-builds" {
         let [project, x, y] = a.files.as_slice() else {
             return Err(
@@ -462,7 +491,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 check_slean_toolchain(&p)?;
                 p
             }
-            None => build_slean()?,
+            None => build_slean(&[])?,
         })
     };
     let env = a
