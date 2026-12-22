@@ -768,7 +768,7 @@ fn pickle_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>, S
     let exit = run_one(side, &nd, cmd, &nr, &no, timeout_s, RUN_ENV)?;
     let slean = ["env.pickle", "ps.pickle"]
         .iter()
-        .all(|f| std::fs::read(nd.join(f)).is_ok_and(|b| b.starts_with(b"SLEANDB1")));
+        .all(|f| std::fs::read(nd.join(f)).is_ok_and(|b| slean_pack::raw::is_pack(&b)));
     println!(
         "pickles: the candidate's env.pickle and ps.pickle: {}",
         if slean { ".slean" } else { "NOT .slean" }

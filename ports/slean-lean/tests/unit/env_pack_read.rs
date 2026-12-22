@@ -1048,9 +1048,10 @@ fn a_pack_held_module_s_entry_is_built_alone_when_looked_up() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// spec 017 FR46: the REPL's `.slean` pickle (`pickleTo` a path not ending in `.olean`) is a module
-/// pack of the one region `saveModuleData` would write, read back as `readModuleData` reads the
-/// file: the same constants under the same names.
+/// spec 017 FR46: the REPL's `.slean` pickle (`pickleTo` a path not ending in `.olean`) is a module pack
+/// that holds any value, not only a module's data, and gives it back: here a tuple with a module's
+/// constants and their names. (Until Dec 22, 2026 this test saved a module's data, and no pickle, which
+/// is a tuple, could be written.)
 #[test]
 fn a_pickle_is_a_module_pack_read_back() {
     use lean_types::ProdApi as _;
@@ -1066,17 +1067,35 @@ fn a_pickle_is_a_module_pack_read_back() {
         .expect("Init.Coe's data");
     let data = read.fst();
     let path = dir.join("state.slean");
-    slean_lean::env::native_slean::save_object(&path, &name("Init.Coe"), data).expect("saved");
+    let tuple = lean_types::Prod::new(
+        data.const_names().clone(),
+        lean_types::Prod::new(lean_obj::Nat::small(41), data.constants().clone()),
+    );
+    let value = tuple.into_obj();
+    slean_lean::env::native_slean::save_object(&path, &name("REPL.pickle"), value).expect("saved");
     let bytes = std::fs::read(&path).unwrap();
     assert!(slean_pack::raw::is_pack(&bytes), "a pack");
-    let back = slean_lean::env::native_slean::read_object(&path).expect("read back");
+    let (back, _region) = slean_lean::env::native_slean::read_object(&path).expect("read back");
+    type Names = lean_obj::LArray<Name>;
+    type Constants = lean_obj::LArray<lean_types::lean::declaration::ConstantInfo>;
+    let back =
+        lean_types::Prod::<Names, lean_types::Prod<lean_obj::Nat, Constants>>::from_obj(back);
     // The names by their hashes (Lean's `Name.hash`, of their components).
-    let names = |d: &lean_types::lean::environment::ModuleData| -> Vec<u64> {
-        d.const_names().iter().map(|n| n.hash()).collect()
+    let hashes = |names: &Names| names.iter().map(|n| n.hash()).collect::<Vec<u64>>();
+    assert_eq!(hashes(back.fst()), hashes(data.const_names()));
+    assert_eq!(back.snd().fst().to_small(), Some(41));
+    let values = |cs: &Constants| -> Vec<Vec<Name>> {
+        cs.iter()
+            .map(|c| {
+                let v = slean_lean::data::vocab::declaration::to_constant_val(c);
+                slean_lean::data::util::fold_consts::constants(
+                    lean_types::lean::declaration::ConstantValApi::r#type(&v),
+                )
+            })
+            .collect()
     };
-    assert_eq!(names(back.fst()), names(data));
-    assert_eq!(back.fst().constants().len(), data.constants().len());
-    assert!(!names(data).is_empty());
+    assert_eq!(values(back.snd().snd()), values(data.constants()));
+    assert!(!data.const_names().is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

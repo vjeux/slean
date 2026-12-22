@@ -55,7 +55,7 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 |---|---|---|
 | FR1 | `repl_get_lines_reads_queries_as_the_reference`; `xtask repl diff --candidate "<slean>/bin/lean repl"` | unit, integration |
 | FR2 | `xtask repl diff` (every reference test and generated session chains ids) | integration |
-| FR3 | `xtask repl diff --suites pickles` (each side reads both sides' .olean pickles; the candidate pickles to paths not ending in .olean, checks that they are .slean files, reads them back and answers as the reference does on its own .olean pickles) | integration |
+| FR3 | `a_session_goes_on_from_what_another_saved`; `xtask repl diff --suites pickles` (each side reads both sides' .olean pickles; the candidate pickles to paths not ending in .olean, checks that they are .slean files, reads them back and answers as the reference does on its own .olean pickles) | integration |
 | FR4 | `xtask repl diff` (no reference input carries slean; the extension requests in --suites extensions) | integration |
 | FR5 | `repl_diff_generated_inputs_cover_the_edge_cases`, `repl_diff_reports_differing_outputs`; `xtask repl diff` | unit, integration, corpus |
 | FR6 | `xtask repl diff --suites generated` (header-repeat); --suites served (the generated inputs through clients of one slean repl --serve); `a_client_tells_its_directory_in_its_first_line` | integration, unit |

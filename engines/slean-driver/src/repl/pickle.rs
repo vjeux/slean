@@ -169,7 +169,7 @@ pub fn pickle_command(p: &CommandSnapshot, path: &str) -> Result<(), IoError> {
     save_pickle(
         path,
         &name(&["REPL", "CommandSnapshot", "pickle"]),
-        &lean_types::lean::environment::ModuleData::from_obj(data.into_obj()),
+        data.into_obj(),
     )?;
     Ok(())
 }
@@ -199,9 +199,7 @@ fn not_a_pickle(what: &str) -> IoError {
 /// `CommandSnapshot.unpickle path`: the imports imported, the constants replayed, the state's
 /// pickled fields over `Command.mkState env`, the scopes the state opens activated.
 pub fn unpickle_command(path: &str) -> Result<CommandSnapshot, IoError> {
-    let r = read_pickle(path)?;
-    // The compacted region is never freed, as the reference REPL ignores it.
-    let parts = tuple(r.fst().clone().into_obj(), 4)?;
+    let parts = tuple(read_pickle(path)?, 4)?;
     let imports = LArray::<lean_types::lean::setup::Import>::from_obj(parts[0].clone());
     let env = import_modules(imports)?;
     let env = replay_to_elab_env(env, &parts[1]);
@@ -395,11 +393,7 @@ pub fn pickle_proof(p: &super::snapshots::ProofSnapshot, path: &str) -> Result<(
         .rev()
         .reduce(|acc, x| lean_types::Prod::new(x, acc).into_obj())
         .expect("eleven items");
-    save_pickle(
-        path,
-        &name(&["REPL", "ProofSnapshot", "pickle"]),
-        &lean_types::lean::environment::ModuleData::from_obj(data),
-    )?;
+    save_pickle(path, &name(&["REPL", "ProofSnapshot", "pickle"]), data)?;
     Ok(())
 }
 
@@ -413,8 +407,7 @@ pub fn unpickle_proof(
 ) -> Result<super::snapshots::ProofSnapshot, IoError> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use lean_types::lean::meta::basic::ContextApi as _;
-    let r = read_pickle(path)?;
-    let parts = tuple(r.fst().clone().into_obj(), 11)?;
+    let parts = tuple(read_pickle(path)?, 11)?;
     let env = match cmd {
         None => import_modules(LArray::from_obj(parts[0].clone()))?,
         Some(c) => c.cmd_state.env().clone(),
@@ -466,32 +459,25 @@ pub fn unpickle_proof(
 
 /// spec 017 FR46: a pickle's file. A path ending in `.olean`, or `SLEAN_PACK=0` (`.olean`
 /// compatibility mode), gets `saveModuleData`'s stock `.olean`, byte for byte the reference
-/// REPL's; any other path gets a `.slean`, a module pack of the one part
-/// (`native_slean::save_object`).
-fn save_pickle(
-    path: &str,
-    key: &Name,
-    data: &lean_types::lean::environment::ModuleData,
-) -> Result<(), IoError> {
+/// REPL's; any other path gets a `.slean` that holds the same value (`native_slean::save_object`).
+fn save_pickle(path: &str, key: &Name, data: Obj) -> Result<(), IoError> {
     if path.ends_with(".olean") || slean_lean::env::module_data::olean_forced() {
-        slean_lean::env::module_data::save_module_data(&FilePath::mk(LString::new(path)), key, data)
-            .map(|_| ())
+        // (typed as `saveModuleData` takes it; the reference's `pickle` casts so too)
+        let data = lean_types::lean::environment::ModuleData::from_obj(data);
+        slean_lean::env::module_data::save_module_data(
+            &FilePath::mk(LString::new(path)),
+            key,
+            &data,
+        )
+        .map(|_| ())
     } else {
         slean_lean::env::native_slean::save_object(std::path::Path::new(path), key, data)
     }
 }
 
-/// spec 017 FR46: a pickle read in the format its first bytes name, a pack or `.olean`, whatever its
-/// file name.
-fn read_pickle(
-    path: &str,
-) -> Result<
-    lean_types::Prod<
-        lean_types::lean::environment::ModuleData,
-        lean_types::lean::compacted_region::CompactedRegion,
-    >,
-    IoError,
-> {
+/// spec 017 FR46: a pickle's value, read in the format its first bytes name, a pack or `.olean`,
+/// whatever its file name. Its region is never freed, as the reference REPL ignores it.
+fn read_pickle(path: &str) -> Result<Obj, IoError> {
     use std::io::Read as _;
     let mut magic = [0u8; 8];
     let slean = std::fs::File::open(path)
@@ -499,8 +485,9 @@ fn read_pickle(
         .is_ok()
         && slean_pack::raw::is_pack(&magic);
     if slean {
-        slean_lean::env::native_slean::read_object(std::path::Path::new(path))
+        slean_lean::env::native_slean::read_object(std::path::Path::new(path)).map(|(v, _)| v)
     } else {
         slean_lean::env::module_data::read_module_data(&FilePath::mk(LString::new(path)))
+            .map(|r| r.fst().clone().into_obj())
     }
 }
