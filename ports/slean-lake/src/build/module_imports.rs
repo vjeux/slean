@@ -6269,7 +6269,10 @@ fn lean_spawn_args(
         field(tmp.as_obj(), 0).clone(),
         lean_types::init::system::file_path::FilePath::cast_ref(field(tmp.as_obj(), 1)).clone(),
     );
-    let contents = slean_lean::data::data::json::compress(module_setup_to_json_m(setup));
+    // spec 015 FR78: with its native imports, as the module's build names them (`compile_lean_module`).
+    let contents = slean_lean::data::data::json::compress(
+        slean_lean::env::setup::with_native_imports(module_setup_to_json_m(setup), natives),
+    );
     jm.log
         .push(0, &format!("module setup: {}", contents.as_str()));
     jm.log.io(lean_types::externs::init::system::io::put_str(
@@ -6284,18 +6287,7 @@ fn lean_spawn_args(
         7,
     ))
     .clone();
-    let mut env = crate::config::workspace::augmented_env_vars(ws);
-    // spec 015 FR78: as the module's build names them (`compile_lean_module`).
-    if !natives.is_empty() {
-        use lean_types::ProdApi as _;
-        let file = crate::build::native_precompile::write_native_imports(natives)
-            .map_err(|e| jm.log.error(&format!("writing the native imports: {e}")))?;
-        let value = LString::new(&file.display().to_string());
-        env = env.push(lean_types::Prod::new(
-            LString::new("SLEAN_INTERNAL_NATIVE_IMPORTS"),
-            LOption::some(value),
-        ));
-    }
+    let env = crate::config::workspace::augmented_env_vars(ws);
     let cfg = lean_types::init::system::io::StdioConfig::mk(
         lean_types::init::system::io::Stdio::Inherit,
         lean_types::init::system::io::Stdio::Inherit,

@@ -654,7 +654,7 @@ fn stage_from(
         || {
             object().and_then(|object| match mode {
                 Mode::Pack => stage_pack(&object, entry, &stagings).map(|()| None),
-                Mode::Hydrate => hydrated(&object, entry, &crate::cdn::default_cache()).map(Some),
+                Mode::Hydrate => hydrated(&object, entry, &crate::cdn::default_cache()?).map(Some),
             })
         },
     );

@@ -102,10 +102,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "Marks the child processes of slean-rt-core's memory-check tests.",
     ),
     e(
-        "SLEAN_INTERNAL_NATIVE_IMPORTS",
-        "A file of the modules slean's `lake` compiles natively (pure-Lean `precompileModules`), which a child `lean` must not interpret.",
-    ),
-    e(
         "SLEAN_INTERNAL_TERM_TABLE_PROBE",
         "Set by slean-term's chunk-table memory test for the child process it measures alone.",
     ),

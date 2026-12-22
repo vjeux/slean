@@ -82,27 +82,66 @@ pub fn plugin_from_json_q(data: Json) -> Except<LString, Plugin> {
 /// `ModuleSetup.load path`: the JSON file parsed as a `ModuleSetup`.
 pub fn module_setup_load(path: &FilePath) -> Result<ModuleSetup, IoError> {
     let contents = slean_init::system::init::system::io::read_file(path)?;
-    let parsed = crate::data::data::json_parse::parse(contents);
-    let r = match parsed.view() {
-        lean_types::init::prelude::ExceptView::Ok { a0 } => {
-            ::lean_types::lean::setup::lean_inst_from_json_module_setup_from_json::<
-                crate::data::derive_rt::Rt,
-            >(a0.clone())
-        }
-        lean_types::init::prelude::ExceptView::Error { a0 } => Except::error(a0.clone()),
-        _ => unreachable!(),
+    module_setup_of(contents).map_err(|e| {
+        IoError::user_error(LString::new(&format!(
+            "failed to load header from {}: {}",
+            path.to_string().as_str(),
+            e.as_str()
+        )))
+    })
+}
+
+/// The setup that Lake wrote as the JSON `text`, whose native imports are this run's from now on (spec 015
+/// FR78): the precompiled ones, which slean's Lake builds no library of.
+pub(crate) fn module_setup_of(text: LString) -> Result<ModuleSetup, LString> {
+    use lean_types::init::prelude::ExceptView;
+    let parsed = crate::data::data::json_parse::parse(text);
+    let json = match parsed.view() {
+        ExceptView::Ok { a0 } => a0,
+        ExceptView::Error { a0 } => return Err(a0.clone()),
     };
-    match r.view() {
-        lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
-        lean_types::init::prelude::ExceptView::Error { a0 } => {
-            Err(IoError::user_error(LString::new(&format!(
-                "failed to load header from {}: {}",
-                path.to_string().as_str(),
-                a0.as_str()
-            ))))
-        }
-        _ => unreachable!(),
+    crate::compiler_ir::compiler::init_attr::set_native_imports(native_imports(json));
+    match ::lean_types::lean::setup::lean_inst_from_json_module_setup_from_json::<
+        crate::data::derive_rt::Rt,
+    >(json.clone())
+    .view()
+    {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.clone()),
     }
+}
+
+/// The property of a setup that names a module's native imports (spec 015 FR78): slean's Lake adds it when
+/// there are some ([`with_native_imports`]). Stock Lean's `ModuleSetup` has no such field, and its `lean` passes
+/// over it.
+const NATIVE_IMPORTS: &str = "sleanNativeImports";
+
+/// `setup`, a `ModuleSetup` as JSON, naming the native imports `modules`, when there are some.
+pub fn with_native_imports(setup: Json, modules: &[String]) -> Json {
+    use lean_types::lean::data::json::basic::JsonApi as _;
+    if modules.is_empty() {
+        return setup;
+    }
+    let names = modules.iter().map(|m| Json::str(LString::new(m))).collect();
+    crate::data::data::json::set_obj_val_bang(
+        setup,
+        LString::new(NATIVE_IMPORTS),
+        Json::arr(LArray::from_vec(names)),
+    )
+}
+
+/// The native imports that `setup` names ([`with_native_imports`]).
+fn native_imports(setup: &Json) -> Vec<String> {
+    let listed =
+        crate::data::data::json::get_obj_val_d(setup.clone(), &LString::new(NATIVE_IMPORTS));
+    let JsonView::Arr { elems } = listed.view() else {
+        return Vec::new();
+    };
+    let name = |j: &Json| match j.view() {
+        JsonView::Str { s } => Some(s.as_str().to_string()),
+        _ => None,
+    };
+    elems.iter().filter_map(name).collect()
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

@@ -1043,6 +1043,15 @@ pub fn set_len_reserved(file: &std::fs::File, len: u64) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Whether this user can write in the directory `dir`, which is made when it is missing.
+pub fn writable_dir(dir: &Path) -> bool {
+    #[cfg(unix)]
+    let may = |dir| nix::unistd::access(dir, nix::unistd::AccessFlags::W_OK).is_ok();
+    #[cfg(not(unix))]
+    let may = |_: &Path| true;
+    std::fs::create_dir_all(dir).is_ok() && may(dir)
+}
+
 /// The directory `<name>-<user>` in the system's directory for temporary files, this user's alone: made
 /// now, or found so (no link, no other user's, open to no one else). `None` where there is none to
 /// have.

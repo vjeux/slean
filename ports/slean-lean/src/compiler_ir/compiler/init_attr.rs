@@ -22,15 +22,6 @@ fn is_name1(n: &Name, c: &str) -> bool {
     }
 }
 
-/// The module names of `SLEAN_INTERNAL_NATIVE_IMPORTS`' file, one per line (spec 015 FR21).
-pub fn parse_native_imports(text: &str) -> std::collections::HashSet<String> {
-    text.lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty())
-        .map(String::from)
-        .collect()
-}
-
 /// `n`'s module key ([`slean_base::modname::join`] of its components): a module name as Lake's
 /// planner writes it.
 fn dotted(n: &Name) -> String {
@@ -56,10 +47,8 @@ fn dotted(n: &Name) -> String {
 
 /// spec 015 FR21: whether `module` is one of the imports whose native code stock Lake loads into
 /// this process (a precompiled library's shared library, among its `--setup` plugins) and that
-/// slean's build runs natively without it: `SLEAN_INTERNAL_NATIVE_IMPORTS` names a file of such
-/// modules, which slean's `lake` writes for each module it builds so: the bound session's own
-/// variable (spec 044 FR8: Lake's in-process modules and its workers' sessions each have theirs),
-/// else the process's.
+/// slean's build runs natively without it: slean's `lake` names such modules in the setup it writes for the
+/// run ([`set_native_imports`]).
 pub(crate) fn is_native_import(module: &Name) -> bool {
     native_import_in(native_imports().as_deref(), module)
 }
@@ -74,17 +63,10 @@ pub fn is_native_in(natives: &std::collections::HashSet<String>, module: &Name) 
     natives.contains(&dotted(module))
 }
 
-/// The modules [`is_native_import`] answers for in this run, if it names any: those of the setup it
-/// was given ([`set_native_imports`]), else of the file its variable names.
+/// The modules [`is_native_import`] answers for in this run: those of the last setup it was given, if any
+/// ([`set_native_imports`]).
 fn native_imports() -> Option<std::sync::Arc<std::collections::HashSet<String>>> {
-    if let Some(given) = OF_SETUP.with(|n| n.lock().unwrap_or_else(|e| e.into_inner()).clone()) {
-        return Some(given);
-    }
-    let file = match slean_rt::session::env_var(NATIVE_IMPORTS_VAR) {
-        Some(v) => v.map(std::path::PathBuf::from),
-        None => std::env::var_os(NATIVE_IMPORTS_VAR).map(Into::into),
-    }?;
-    Some(native_imports_of(file))
+    OF_SETUP.with(|n| n.lock().unwrap_or_else(|e| e.into_inner()).clone())
 }
 
 /// The native imports of the last setup Lake made for this run.
@@ -92,9 +74,9 @@ static OF_SETUP: lean_obj::session::SessionLocal<
     crate::sync::Mutex<Option<std::sync::Arc<std::collections::HashSet<String>>>>,
 > = lean_obj::session::SessionLocal::new();
 
-/// spec 015 FR78: the imports this run makes from now on have the native imports `modules`: those Lake's
-/// `setup-file` names for the file a language server's worker elaborates.
-pub fn set_native_imports(modules: impl IntoIterator<Item = String>) {
+/// spec 015 FR78: the imports this run makes from now on have the native imports `modules`: those that the
+/// setup Lake made for its file names ([`crate::env::setup::module_setup_of`]).
+pub(crate) fn set_native_imports(modules: impl IntoIterator<Item = String>) {
     let given = std::sync::Arc::new(modules.into_iter().collect());
     OF_SETUP.with(|n| *n.lock().unwrap_or_else(|e| e.into_inner()) = Some(given));
 }
@@ -150,35 +132,6 @@ pub(crate) fn sorted_native_imports() -> Vec<String> {
     let mut natives: Vec<String> = natives.iter().flat_map(|n| n.iter().cloned()).collect();
     natives.sort_unstable();
     natives
-}
-
-/// The variable naming a run's native imports ([`is_native_import`]).
-const NATIVE_IMPORTS_VAR: &str = "SLEAN_INTERNAL_NATIVE_IMPORTS";
-
-/// The modules each file [`is_native_import`] read names, read once a process: Lake names a file
-/// after its contents and never writes other contents to it (`write_native_imports`).
-static NATIVE_IMPORTS: crate::sync::LazyLock<
-    crate::sync::Mutex<
-        std::collections::HashMap<
-            std::path::PathBuf,
-            std::sync::Arc<std::collections::HashSet<String>>,
-        >,
-    >,
-> = crate::sync::LazyLock::new(Default::default);
-
-fn native_imports_of(
-    file: std::path::PathBuf,
-) -> std::sync::Arc<std::collections::HashSet<String>> {
-    let mut m = NATIVE_IMPORTS.lock().unwrap_or_else(|e| e.into_inner());
-    m.entry(file)
-        .or_insert_with_key(|f| {
-            std::sync::Arc::new(
-                std::fs::read_to_string(f)
-                    .map(|t| parse_native_imports(&t))
-                    .unwrap_or_default(),
-            )
-        })
-        .clone()
 }
 
 /// `Lean.getIOTypeArg` (private): `α` of `IO α`.

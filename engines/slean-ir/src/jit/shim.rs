@@ -525,7 +525,27 @@ pub fn search_path() -> Vec<PathBuf> {
         .collect()
 }
 
-/// Where shims are cached: slean-config's cache `plugin-shims` (spec 007 FR1).
+/// What `make` finds or makes where shims are kept: in slean-base's cache `plugin-shims`, sealed under this user's
+/// key; or where that cannot be written (no home, or a read-only one: spec 007 FR11), in a directory of the
+/// user's own among the temporary files, under a key that is kept there. Stock Lean needs no home to load a
+/// plugin or to link a program.
+pub fn in_cache<T>(
+    make: impl Fn(&Path, &crate::jit::seal::Key) -> Result<T, String>,
+) -> Result<T, String> {
+    let why = match (cache_dir(), crate::jit::seal::key()) {
+        (Some(dir), Ok(key)) => match make(&dir, &key) {
+            Err(why) if !slean_olean::archive::writable_dir(&dir) => why,
+            made => return made,
+        },
+        (None, _) => "no cache directory for plugin shims".into(),
+        (_, Err(why)) => why,
+    };
+    let dir = slean_olean::archive::own_temp_dir("slean-plugin-shims").ok_or(why)?;
+    let key = slean_base::secret_key_in(&dir, slean_base::SEAL_KEY)?;
+    make(&dir, &key)
+}
+
+/// slean-base's cache `plugin-shims` (spec 007 FR1).
 pub fn cache_dir() -> Option<PathBuf> {
     slean_base::cache_dir("plugin-shims")
 }
@@ -623,22 +643,26 @@ pub fn prepare(plugin: &Path) -> Result<Option<PathBuf>, String> {
     // What the library can bind: not the functions the JIT compiled and registered here, which
     // no symbol table holds (the shim compiles them again for it).
     let has = |s: &str| crate::abi::bindable(s);
-    let cache = cache_dir().ok_or("no cache directory for plugin shims")?;
-    // spec 003 FR14: every library loaded from the cache is sealed under this user's key.
-    let key = crate::jit::seal::key()?;
-    load_soname_stubs(&cache, &key)?;
-    let Some((lib, name)) = build(plugin, &search_path(), &cache, &has, &key)? else {
+    // spec 003 FR14: every library loaded from there is sealed under the key.
+    let shim = in_cache(|cache, key| {
+        load_soname_stubs(cache, key)?;
+        let Some((lib, name)) = build(plugin, &search_path(), cache, &has, key)? else {
+            return Ok(None);
+        };
+        // spec 007 FR9: the shims kept under `SLEAN_TUNE=plugin-shims-max-bytes` (default 1 GiB),
+        // least recently used first; one that goes is built again when a plugin asks for it.
+        slean_base::evict_lru(
+            cache,
+            slean_base::tune("plugin-shims-max-bytes")
+                .unwrap_or_else(|| slean_base::lru::budget("plugin-shims")),
+            &[&lib, &cache.join("key")],
+        );
+        crate::jit::seal::load_with(key, &lib)?;
+        Ok(Some((lib, name)))
+    })?;
+    let Some((lib, name)) = shim else {
         return Ok(None);
     };
-    // spec 007 FR9: the shims kept under `SLEAN_TUNE=plugin-shims-max-bytes` (default 1 GiB), least
-    // recently used first; one that goes is built again when a plugin asks for it.
-    slean_base::evict_lru(
-        &cache,
-        slean_base::tune("plugin-shims-max-bytes")
-            .unwrap_or_else(|| slean_base::lru::budget("plugin-shims")),
-        &[&lib],
-    );
-    crate::jit::seal::load_with(&key, &lib)?;
     let init = crate::name::module_init_fn_name(&name, None, IrPhases::All);
     match crate::abi::run_initializer(&init, true) {
         None => Err(format!("{}: no {init}", lib.display())),

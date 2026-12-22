@@ -223,13 +223,10 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
 
 /// Environment variables that configure process-wide singletons (`OnceLock`s, runtime allocator,
 /// thread pool, proof-cache root) and therefore cannot be overridden per session (spec 044 FR12).
-/// `SLEAN_INTERNAL_C_IN_SLEAN` (spec 017 FR69) is read through the session's own variables, and
-/// `SLEAN_INTERNAL_NATIVE_IMPORTS` from the session's own environment (spec 015 FR21): both are
-/// intentionally excluded here so Lake builds stay in-process.
+/// `SLEAN_INTERNAL_C_IN_SLEAN` (spec 017 FR69) is read through the session's own variables: it is
+/// excluded here so that Lake builds stay in-process.
 fn is_process_wide_env(name: &str) -> bool {
-    (name.starts_with("SLEAN_")
-        && name != slean_lean::env::native_slean::C_IN_SLEAN
-        && name != "SLEAN_INTERNAL_NATIVE_IMPORTS")
+    (name.starts_with("SLEAN_") && name != slean_lean::env::native_slean::C_IN_SLEAN)
         || matches!(
             name,
             "LEAN_NUM_THREADS"

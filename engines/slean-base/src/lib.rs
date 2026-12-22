@@ -132,6 +132,12 @@ pub fn secret_key(purpose: &str) -> Result<Key, String> {
     secret_at(&path, true).map(|s| derive(purpose, &s))
 }
 
+/// [`secret_key`] of a secret of its own in `dir`, a directory that nobody but this user can read: for what is
+/// kept there alone.
+pub fn secret_key_in(dir: &Path, purpose: &str) -> Result<Key, String> {
+    secret_at(&dir.join("key"), true).map(|s| derive(purpose, &s))
+}
+
 /// The key of `purpose` when this user's secret already exists (a reader with nothing to check
 /// without one); `None` without it, or when it is refused ([`secret_key`]).
 pub fn existing_secret_key(purpose: &str) -> Option<Key> {

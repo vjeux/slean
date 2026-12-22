@@ -366,6 +366,19 @@ impl Setting<'_> {
         cache: &Path,
         pack: bool,
     ) -> Result<Built, String> {
+        self.build_as(lake, ws, url, cache, pack, &|_| {})
+    }
+
+    /// [`Setting::build`], its `lake` changed by `change` before it runs.
+    fn build_as(
+        &self,
+        lake: &Path,
+        ws: &Path,
+        url: Option<&str>,
+        cache: &Path,
+        pack: bool,
+        change: &dyn Fn(&mut std::process::Command),
+    ) -> Result<Built, String> {
         let log = ws.with_extension("log");
         let _ = std::fs::remove_file(&log);
         let log_s = format!("cdn={}", log.display());
@@ -382,7 +395,9 @@ impl Setting<'_> {
             env.push(("SLEAN_PACK", "0"));
         }
         let t = Instant::now();
-        let (code, out) = within(LIMIT, command_in(ws, lake, &["build"], &env), ws)?;
+        let mut build = command_in(ws, lake, &["build"], &env);
+        change(&mut build);
+        let (code, out) = within(LIMIT, build, ws)?;
         let took = t.elapsed();
         let p = run_in(ws, lake, &["env", "lean", "Probe.lean"], &env)?;
         Ok(Built {
@@ -524,6 +539,8 @@ pub(super) fn wrong(s: &Setting<'_>) -> Result<Vec<String>, String> {
     found.sort();
     found.extend(at_once(s, &stock)?);
     found.extend(begun(s, &stock)?);
+    #[cfg(unix)]
+    found.extend(without_a_home(s, &stock)?);
     Ok(found)
 }
 
@@ -679,6 +696,48 @@ fn at_once(s: &Setting<'_>, stock: &Built) -> Result<Vec<String>, String> {
         if file_of(name) != Some(File::Index) && sent > bytes + bytes / 4 {
             wrong.push(format!(
                 "four builds at once: {sent} bytes sent of {name}, which has {bytes}"
+            ));
+        }
+    }
+    Ok(wrong)
+}
+
+/// Without a home (spec 007 FR11): what is downloaded lies in a directory of the user's own among the temporary
+/// files. One that others can write to is not taken, whatever it holds: then the dependency is compiled.
+#[cfg(unix)]
+fn without_a_home(s: &Setting<'_>, stock: &Built) -> Result<Vec<String>, String> {
+    use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+    let mut wrong = Vec::new();
+    let server = Server::start(&s.channel, None, Duration::ZERO)?;
+    let url = server.url();
+    for (pack, open) in [(true, false), (true, true), (false, false), (false, true)] {
+        let ws = s.workspace(&format!("homeless-{pack}-{open}"))?;
+        let temp = ws.with_extension("tmp");
+        let at = |e: std::io::Error| format!("{}: {e}", temp.display());
+        std::fs::create_dir_all(&temp).map_err(at)?;
+        let user = std::fs::metadata(&temp).map_err(at)?.uid();
+        let own = temp.join(format!("slean-cdn-{user}"));
+        if open {
+            for (name, bytes) in &s.channel.sizes()? {
+                write(&own.join(name), &"?".repeat(*bytes as usize))?;
+            }
+            std::fs::set_permissions(&own, std::fs::Permissions::from_mode(0o777)).map_err(at)?;
+        }
+        let without = |c: &mut std::process::Command| {
+            c.env_remove("HOME")
+                .env_remove("XDG_CACHE_HOME")
+                .env("TMPDIR", &temp);
+        };
+        let b = s.build_as(s.lake, &ws, Some(&url), &temp, pack, &without)?;
+        let mode = std::fs::metadata(&own).map_or(0, |m| m.mode() & 0o777);
+        if b.code != 0
+            || b.probe != stock.probe
+            || b.from_channel() == open
+            || mode != (if open { 0o777 } else { 0o700 })
+        {
+            wrong.push(format!(
+                "without a home (packs: {pack}, its directory open to others: {open}, now {mode:o}): exit {}, `lean` reads {:?}\n{}{}",
+                b.code, b.probe, b.out, b.log
             ));
         }
     }

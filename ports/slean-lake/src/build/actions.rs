@@ -455,30 +455,21 @@ pub fn compile_lean_module(
         }
         out_arg(log, &mut args, 8, "-b")?;
         create_parent_dirs(log, &setup_file)?;
-        let json = module_setup_to_json(setup.as_obj().clone());
+        // spec 015 FR21: with the imports whose native initializers Lake would have loaded from
+        // shared libraries that slean does not build (a pure-Lean precompiled library's).
+        let natives = crate::build::native_precompile::checked_native_imports(&s(&setup_file))
+            .map_err(|e| log.error(&e))?;
+        let json = slean_lean::env::setup::with_native_imports(
+            module_setup_to_json(setup.as_obj().clone()),
+            &natives,
+        );
         let text = slean_lean::data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
         log.io(slean_init::system::init::system::io::write_file(&setup_file, &text).map(|_| ()))?;
         args.push("--setup".to_string());
         args.push(s(&setup_file));
         args.push("--json".to_string());
-        // spec 015 FR21: the imports whose native initializers Lake would have loaded from
-        // shared libraries that slean does not build (a pure-Lean precompiled library's).
-        let natives = crate::build::native_precompile::checked_native_imports(&s(&setup_file))
-            .map_err(|e| log.error(&e))?;
-        let natives_file = if natives.is_empty() {
-            None
-        } else {
-            match crate::build::native_precompile::write_native_imports(&natives) {
-                Ok(f) => Some(f),
-                Err(e) => return Err(log.error(&format!("writing the native imports: {e}"))),
-            }
-        };
         crate::util::elog::with_log_error_pos(log, |log| {
-            let natives_env = natives_file.as_ref().map(|f| f.display().to_string());
             let mut env = vec![("LEAN_PATH", search_path(&lean_path))];
-            if let Some(f) = &natives_env {
-                env.push(("SLEAN_INTERNAL_NATIVE_IMPORTS", f.clone()));
-            }
             if native {
                 env.push((slean_lean::env::native_slean::C_IN_SLEAN, "1".into()));
             }

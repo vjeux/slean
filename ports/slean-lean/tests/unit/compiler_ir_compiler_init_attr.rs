@@ -14,19 +14,6 @@ use lean_types::prelude::*;
 use lean_types::{Option as LOption, OptionApi};
 use slean_lean::compiler_ir::compiler::init_attr::*;
 
-mod native_import_tests {
-    /// spec 015 FR21: `SLEAN_INTERNAL_NATIVE_IMPORTS`' file lists module names one per line, blank lines and
-    /// surrounding spaces ignored.
-    #[test]
-    fn native_imports_are_read_one_module_per_line() {
-        let s = super::parse_native_imports("Foo.Baz\n\n  Lib.Base \nLib\n");
-        let mut v: Vec<&str> = s.iter().map(String::as_str).collect();
-        v.sort_unstable();
-        assert_eq!(v, ["Foo.Baz", "Lib", "Lib.Base"]);
-        assert!(super::parse_native_imports("").is_empty());
-    }
-}
-
 mod foreign_inits_tests {
     /// spec 011 FR32: an import whose modules lack one whose initializers ran in the process is
     /// told which; the toolchain's own modules are never among them.

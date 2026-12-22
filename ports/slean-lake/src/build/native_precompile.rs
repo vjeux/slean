@@ -2,9 +2,9 @@
 //! precompiles (`precompileModules`, `precompileLibrary`, an importer's `precompileImports`) runs
 //! on slean's Cranelift JIT/AOT, with no `clang` and no shared library. Lake's import libraries of
 //! such a library are never built or loaded ([`never_loaded`]), and importers' traces have the
-//! library's modules in their place (FR76). An importer's `lean` gets the modules whose native initializers
-//! Lake would have loaded in `SLEAN_INTERNAL_NATIVE_IMPORTS` (perf-jit's contract: slean-compiler-ir
-//! runs their `[builtin_init]` initializers). `SLEAN_TUNE=precompile=clang` keeps Lake's
+//! library's modules in their place (FR76). The setup of an importer's `lean` names the modules whose native
+//! initializers Lake would have loaded (`slean_lean::env::setup::with_native_imports`): slean-lean runs their
+//! `[builtin_init]` initializers. `SLEAN_TUNE=precompile=clang` keeps Lake's
 //! precompilation with clang, stock Lake's `.so` files and traces (the oracle's Lake parity, spec
 //! 040 FR50).
 
@@ -194,29 +194,6 @@ pub fn native_imports(setup_file: &str) -> Vec<NativeImport> {
         .unwrap_or_default()
 }
 
-/// The file `SLEAN_INTERNAL_NATIVE_IMPORTS` names for a `lean` run: `names`, one per line, outside
-/// the build directory (which keeps Lake's files only), named after its contents and kept: runs
-/// importing the same precompiled modules share the file (a file of its own for each run once
-/// left one per module run: bench-1.6.0's precompile-tactics, Dec 18, 12 modules importing one
-/// precompiled library).
-pub fn write_native_imports(names: &[String]) -> std::io::Result<std::path::PathBuf> {
-    let text: String = names.iter().map(|n| format!("{n}\n")).collect();
-    // (a list's own: a module's imports, and so what a list says, are for a package to choose)
-    let name = format!(
-        "slean-native-imports-{}",
-        blake3::hash(text.as_bytes()).to_hex()
-    );
-    let file = std::env::temp_dir().join(name);
-    if std::fs::read_to_string(&file).is_ok_and(|t| t == text) {
-        return Ok(file);
-    }
-    crate::plan::obs::mutate("write", &file);
-    // A run reading it meanwhile reads it whole; the modules a build runs at once write it from as
-    // many threads.
-    slean_base::replace::replace_file(&file, text.as_bytes())?;
-    Ok(file)
-}
-
 #[cfg(test)]
 mod tests {
     /// spec 015 FR21: `SLEAN_TUNE=precompile=clang` keeps Lake's precompilation with clang; unset
@@ -229,10 +206,9 @@ mod tests {
         assert!(!super::clang_wanted_by(Some("")));
     }
 
-    /// spec 015 FR21: the modules a module's `lean` runs the initializers of are kept by its setup
-    /// file, and written one per line for `SLEAN_INTERNAL_NATIVE_IMPORTS`.
+    /// spec 015 FR21: the modules a module's `lean` runs the initializers of are kept by its setup file.
     #[test]
-    fn native_imports_are_kept_per_module_and_written_one_per_line() {
+    fn native_imports_are_kept_per_module() {
         let modules = |names: &[&str]| {
             let module = |n: &&str| ("/lib".into(), slean_ir::name::Name::from_dotted(n));
             names
@@ -245,14 +221,6 @@ mod tests {
         let names = super::checked_native_imports("/w/A.setup.json").unwrap();
         assert_eq!(names, ["Foo.Bar", "Lib"]);
         assert!(super::native_imports("/w/B.setup.json").is_empty());
-        let f = super::write_native_imports(&names).unwrap();
-        assert_eq!(std::fs::read_to_string(&f).unwrap(), "Foo.Bar\nLib\n");
-        // the same modules, the same file; others, another.
-        assert_eq!(
-            super::write_native_imports(&["Foo.Bar".into(), "Lib".into()]).unwrap(),
-            f
-        );
-        assert_ne!(super::write_native_imports(&["Lib".into()]).unwrap(), f);
         super::set_native_imports("/w/A.setup.json", vec![]);
         assert!(super::native_imports("/w/A.setup.json").is_empty());
     }

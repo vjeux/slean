@@ -168,8 +168,6 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
             Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
             _ => PathBuf::from("."),
         };
-        let cache = crate::jit::shim::cache_dir().ok_or("no cache directory for shims")?;
-        let key = crate::jit::seal::key()?;
         let what = exe.display().to_string();
         // The toolchain's IR: its `lib/lean`'s module files, or a release's package pack holding
         // them, read module by module (spec 015 FR34, spec 017 FR56).
@@ -180,8 +178,9 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         } else {
             vec![]
         };
-        let built =
-            crate::jit::shim::build_exe_shim(&needed, &what, &search, &cache, &has, &key, &link)?;
+        let built = crate::jit::shim::in_cache(|cache, key| {
+            crate::jit::shim::build_exe_shim(&needed, &what, &search, cache, &has, key, &link)
+        })?;
         if let Some((shim, name)) = built {
             let file = format!("{name}{}", std::env::consts::DLL_SUFFIX);
             let dst = place_shim(&shim, &exe_dir)?;

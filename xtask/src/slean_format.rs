@@ -202,14 +202,25 @@ fn a_prelude_file_builds_no_module_ahead(lean: &Path, dir: &Path) -> Result<(), 
 /// in a second).
 fn an_import_walks_each_import_once(lean: &Path, dir: &Path) -> Result<(), String> {
     const MODULES: usize = 24;
-    let loads = |work: &Path, file: &str, native: &str| -> Result<(usize, usize), String> {
-        let natives = work.join("natives");
-        std::fs::write(&natives, native).map_err(|e| e.to_string())?;
+    let loads = |work: &Path, file: &str, native: &[&str]| -> Result<(usize, usize), String> {
+        // (as Lake writes it: spec 015 FR21)
+        let setup = work.join("setup.json");
+        let text = serde_json::json!({
+            "name": file.trim_end_matches(".lean"),
+            "isModule": false,
+            "importArts": {},
+            "dynlibs": [],
+            "plugins": [],
+            "options": {},
+            "sleanNativeImports": native,
+        });
+        std::fs::write(&setup, text.to_string()).map_err(|e| e.to_string())?;
         let o = Command::new(lean)
             .arg(file)
+            .arg("--setup")
+            .arg(&setup)
             .current_dir(work)
             .env("LEAN_PATH", work)
-            .env("SLEAN_INTERNAL_NATIVE_IMPORTS", &natives)
             .env_remove("SLEAN_PACK")
             .env("SLEAN_LOG", "env-loader")
             .output()
@@ -256,8 +267,9 @@ fn an_import_walks_each_import_once(lean: &Path, dir: &Path) -> Result<(), Strin
             compile(lean, &work, &stem, &out, olean)?;
         }
         let last = format!("M{}.lean", MODULES - 1);
-        let empty = loads(&work, "Empty.lean", "")?;
-        for (native, most) in [("", 2 * MODULES), ("M12\n", 4 * MODULES)] {
+        let empty = loads(&work, "Empty.lean", &[])?;
+        let precompiled: [(&[&str], usize); 2] = [(&[], 2 * MODULES), (&["M12"], 4 * MODULES)];
+        for (native, most) in precompiled {
             let full = loads(&work, &last, native)?;
             if full.0 > empty.0 + most || full.1 > empty.1 + most {
                 return Err(format!(
