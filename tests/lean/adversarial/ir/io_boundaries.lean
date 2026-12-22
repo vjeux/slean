@@ -177,4 +177,4 @@ def main : IO Unit := do
   IO.Process.setCurrentDir top
   try' "setCurrentDir" (unit (IO.Process.setCurrentDir "nothing"))
   try' "setCurrentDir NUL" (unit (IO.Process.setCurrentDir "scratch\x00z"))
-  IO.println (toString (← IO.currentDir)).length
+  IO.println ((← IO.currentDir) == top)
