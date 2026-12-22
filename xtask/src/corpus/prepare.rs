@@ -484,6 +484,9 @@ pub struct SideRun {
     pub exit: Exit,
     pub usage: Usage,
     pub log: NormalizedLog,
+    /// The seconds each target took that the build made, as Lake says (FR103).
+    #[serde(default)]
+    pub seconds: BTreeMap<String, f64>,
     /// Every file the build created, restamped or deleted, with its content hash.
     pub outputs: BTreeMap<String, String>,
     /// The modules the package packs among the outputs hold (FR94).
@@ -888,6 +891,7 @@ pub fn build_side(
     Ok(SideRun {
         exit: o.exit,
         usage: o.usage,
+        seconds: compare::seconds(&text),
         log,
         outputs,
         packs,
@@ -1286,6 +1290,7 @@ mod reuse_tests {
                 pss_anon_kb: None,
             },
             log: NormalizedLog::default(),
+            seconds: BTreeMap::new(),
             outputs: BTreeMap::new(),
             packs: None,
             noop: None,
