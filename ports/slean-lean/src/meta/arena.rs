@@ -841,6 +841,16 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         self.arena
     }
 
+    fn enter_mctx_depth(&mut self) {
+        if let Some(s) = &mut self.simp {
+            s.enter_mctx_depth();
+        }
+    }
+
+    fn leave_mctx_depth(&mut self) {
+        simp_native::leave_mctx_depth(self);
+    }
+
     fn local_instances<'c>(
         chk: &'c mut slean_meta_arena::Checker<'_, Self>,
     ) -> &'c mut Vec<(NameId, ExprId)> {

@@ -158,6 +158,21 @@ pub(crate) struct SimpSeed {
     /// What the closures wrote into the `Simp.State` the engine shares with them, for the engine
     /// to take in ([`slean_meta_arena::simp::SimpHost::simp_imported`]).
     imported: Option<slean_meta_arena::simp::Imported>,
+    /// The `withNewMCtxDepth`s the engine is under, outermost first: what each puts back in Lean's
+    /// state when it ends, where code of Lean's ran in it.
+    mctx_scopes: Vec<Option<foreign::MCtxScope>>,
+}
+
+impl SimpSeed {
+    /// The engine enters a `withNewMCtxDepth` ([`foreign::MCtxScope`]).
+    pub(super) fn enter_mctx_depth(&mut self) {
+        self.mctx_scopes.push(None);
+    }
+}
+
+/// The engine leaves a `withNewMCtxDepth` ([`foreign::MCtxScope::leave`]).
+pub(super) fn leave_mctx_depth(ctx: &mut MetaCtx<'_>) {
+    foreign::MCtxScope::leave(ctx);
 }
 
 /// The entries a call under `diagnostics` recorded for `Simp.State.diag`'s counters, in order.
@@ -792,26 +807,21 @@ impl SimpHost for MetaCtx<'_> {
     fn simp_congr_simp_const(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         n: NameId,
-    ) -> slean_meta_arena::simp::CongrConst {
+    ) -> slean_kernel::R<Option<slean_meta_arena::simp::CongrConst>> {
         use lean_types::lean::env_extension::MapDeclarationExtensionApi as _;
         use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
         use slean_meta_arena::simp::CongrConst;
         let name = chk.ctx.name_obj(&chk.st, n);
         let thm = Name::str(name, lean_obj::LString::new("congr_simp"));
         if !crate::env::environment::contains_on_branch(&chk.ctx.env, &thm) {
-            // `mkCongrSimpForConst?` runs its reserved name's action here: the run declines for
-            // it, or Lean runs it now where the run cannot decline. Once run, a theorem it did not
-            // make is `none` (`inferType` throws, caught), as is one whose action threw.
+            // `mkCongrSimpForConst?` runs its reserved name's action here. Once run, a theorem it
+            // did not make is `none` (`inferType` throws, caught), as is one whose action threw.
             if foreign::congr_realized(&thm) {
-                return CongrConst::Absent;
+                return Ok(None);
             }
-            let r = foreign::Realize::CongrSimp(thm.clone());
-            if !foreign::realize_here(chk, &r, false) {
-                foreign::want(r);
-                return CongrConst::Realize;
-            }
+            foreign::realize_here(chk, &foreign::Realize::CongrSimp(thm.clone()))?;
             if !crate::env::environment::contains_on_branch(&chk.ctx.env, &thm) {
-                return CongrConst::Absent;
+                return Ok(None);
             }
         }
         let env = chk.ctx.env.clone();
@@ -831,7 +841,7 @@ impl SimpHost for MetaCtx<'_> {
             lean_types::lean::environment::OLeanLevel::from_repr(0),
         );
         // `congrKindsExt.find? (← getEnv) thmName |>.getD #[]`
-        let ks = match kinds.get() {
+        let kinds = match kinds.get() {
             Some(kinds) => {
                 let kinds: &lean_obj::LArray<
                     lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>,
@@ -843,7 +853,8 @@ impl SimpHost for MetaCtx<'_> {
             }
             None => Vec::new(),
         };
-        CongrConst::Found(chk.ctx.name_id(&mut chk.st, &thm), ks)
+        let thm = chk.ctx.name_id(&mut chk.st, &thm);
+        Ok(Some(CongrConst { thm, kinds }))
     }
 
     fn simp_take_macro_scope(chk: &mut slean_meta_arena::Checker<'_, Self>) {
@@ -1001,7 +1012,6 @@ impl SimpHost for MetaCtx<'_> {
 
     fn simp_thrown_caught(_chk: &mut slean_meta_arena::Checker<'_, Self>) {
         foreign::forget_thrown();
-        THROWN_RECORD.with(|r| r.borrow_mut().take());
     }
 
     fn simp_throw(
@@ -1026,14 +1036,14 @@ impl SimpHost for MetaCtx<'_> {
     fn simp_match_eqns(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         n: NameId,
-    ) -> Option<Vec<SimpThm>> {
+    ) -> slean_kernel::R<Option<Vec<SimpThm>>> {
         use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
         use lean_types::lean::meta::r#match::match_eqs_ext::{
             MatchEqns, MatchEqnsApi as _, MatchEqnsExtState, MatchEqnsExtStateApi as _,
         };
         use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
         if !seed(chk).use_def_eq_attr {
-            return None;
+            return Ok(None);
         }
         let name = chk.ctx.name_obj(&chk.st, n);
         let base = crate::core::modifiers::mk_private_name(&chk.ctx.env, name.clone());
@@ -1043,10 +1053,7 @@ impl SimpHost for MetaCtx<'_> {
             // splitter is not on this branch, and then reads them from the extension's state: a
             // realization the matcher's own context made earlier leaves the splitter off a branch
             // that realizes it again (a `realizeConst` action's), the equations found all the same.
-            let r = foreign::Realize::MatchEqns(name.clone());
-            if !foreign::realize_here(chk, &r, true) {
-                return None;
-            }
+            foreign::realize_here(chk, &foreign::Realize::MatchEqns(name.clone()))?;
         }
         let env = chk.ctx.env.clone();
         let ext = crate::lean_globals::lean::meta::r#match::match_eqs_ext::MATCH_EQNS_EXT.get();
@@ -1073,7 +1080,9 @@ impl SimpHost for MetaCtx<'_> {
             &map,
             name,
         );
-        let eqns = found.get()?.clone();
+        let Some(eqns) = found.get().cloned() else {
+            return Ok(None);
+        };
         let mut out = Vec::new();
         for eqn in eqns.eqn_names().iter() {
             let defeq = |attr| crate::env::attributes::has_tag(attr, env.clone(), eqn.clone());
@@ -1097,7 +1106,7 @@ impl SimpHost for MetaCtx<'_> {
                 proof: Some(proof),
             });
         }
-        Some(out)
+        Ok(Some(out))
     }
 
     fn simp_record_fvar(chk: &mut slean_meta_arena::Checker<'_, Self>, x: ExprId) {
@@ -1244,13 +1253,8 @@ impl SimpHost for MetaCtx<'_> {
         use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
         let name = chk.ctx.name_obj(&chk.st, n);
         if foreign::ground_eqns(&name).is_none() {
-            // `getEqnsFor?` may make them: the run declines for them, realized (or found
-            // missing) outside it, or Lean realizes them now where the run cannot decline.
-            let r = foreign::Realize::Eqns(name.clone());
-            if !foreign::realize_here(chk, &r, false) {
-                foreign::want(r);
-                return slean_meta_arena::decline("simp: sevalGround's equation theorems");
-            }
+            // `getEqnsFor?` may make them.
+            foreign::realize_here(chk, &foreign::Realize::Eqns(name.clone()))?;
         }
         let Some(known) = foreign::ground_eqns(&name) else {
             return slean_meta_arena::decline("simp: sevalGround's equation theorems");
@@ -1563,9 +1567,7 @@ enum TraceNode {
     ),
 }
 
-/// What a promoted call under `diagnostics` adds to the counters (`modifyDiag`, `recordUnfold`,
-/// `recordInstance`), each in the order the call recorded it.
-/// What a run that threw had recorded, as Lean's state holds it when Meta's run throws there (a
+/// What a run that threw had recorded, as Lean's state holds it when its run throws there (a
 /// `StateRefT` keeps what was written before the exception): the theorems it used, its
 /// diagnostics, its traces and its step count. `checkLoops` reads the used theorems after the
 /// exception it catches, `Simp.main`'s `reportDiag` the diagnostics.
@@ -1576,13 +1578,8 @@ struct Thrown {
     num_steps: u64,
 }
 
-thread_local! {
-    /// The record of the run whose exception [`foreign::take_thrown`] holds ([`Thrown`]), for
-    /// [`promote_at`] to write before it throws.
-    static THROWN_RECORD: std::cell::RefCell<Option<Box<Thrown>>> =
-        const { std::cell::RefCell::new(None) };
-}
-
+/// What a promoted call under `diagnostics` adds to the counters (`modifyDiag`, `recordUnfold`,
+/// `recordInstance`), each in the order the call recorded it.
 struct Diag {
     /// `recordSimpTheorem`'s: a failed discharger's included.
     used: Vec<Origin>,
@@ -1684,22 +1681,12 @@ fn promote_at(
         foreign::forget_ground_eqns();
         foreign::forget_congr_realized();
         // spec 044 FR3: a top-level call starts from nothing an unwound call left untaken
-        foreign::forget_call_state();
-        THROWN_RECORD.with(|r| drop(r.borrow_mut().take()));
+        foreign::forget_thrown();
     }
-    // A constant the run declined for is realized, as Lean's call realizes it where the engine
-    // met it, and the call runs again.
-    for _ in 0..REALIZE_TRIES {
-        let before = Before::of(sm);
-        let heartbeats = slean_leanobj::abi::heartbeats();
-        let ran = run(sm, e, before, &entry);
-        // An interrupt Lean's code met inside the run passes on now, and so does an exception
-        // the engine threw or a closure threw, with what the run had recorded.
-        let record = THROWN_RECORD.with(|r| r.borrow_mut().take());
-        if let Some(interrupt) = foreign::take_interrupt() {
-            return Err(interrupt);
-        }
-        if let Some(ex) = foreign::take_thrown() {
+    let before = Before::of(sm);
+    match run(sm, e, before, &entry) {
+        Ran::Answer(p) => Ok(p),
+        Ran::Threw { why, record, stop } => {
             if let Some(t) = record {
                 let Thrown {
                     used,
@@ -1713,33 +1700,18 @@ fn promote_at(
                 }
                 apply_records(sm, used, diag, num_steps)?;
             }
-            return Err(ex);
+            if let Some(ex) = foreign::take_thrown() {
+                return Err(ex);
+            }
+            // Lean's exception where the engine stopped, as a native `isDefEq` or `whnf` throws it.
+            {
+                use crate::simp::runtime::SimpOps as _;
+                flush_native_effects(sm.meta_m(), stop.map(|s| *s))?;
+            }
+            declined(sm, &why)
         }
-        match ran {
-            Ok(Ran::Answer(p)) => return Ok(p),
-            Ok(Ran::Declined(why, stop)) => {
-                // Lean's exception where the engine stopped (as a native `isDefEq` or `whnf`
-                // throws it), else the internal error.
-                if stop.is_some() {
-                    use crate::simp::runtime::SimpOps as _;
-                    flush_native_effects(sm.meta_m(), stop.map(|s| *s))?;
-                }
-                return declined(sm, &why);
-            }
-            Ok(Ran::Realize(w)) => {
-                // The run's heartbeats go back: the realization and the next run count.
-                slean_leanobj::abi::set_heartbeats(heartbeats);
-                foreign::realize(sm, &w)?;
-            }
-            Err(slean_rt::refs::Leaky) => {
-                return declined(
-                    sm,
-                    "after a closure it called spawned a task, whose writes cannot be put back",
-                );
-            }
-        }
+        Ran::Declined(why) => declined(sm, &why),
     }
-    declined(sm, "more constants to realize than it may")
 }
 
 /// The internal error a native run that declined throws: Lean's simp has no other answer.
@@ -1754,16 +1726,20 @@ fn declined<T>(
     crate::meta::imports::throw_error_meta(sm.meta_m(), msg)
 }
 
-/// How many constants a native run of one call may decline for and have realized before Meta
-/// answers the call.
-const REALIZE_TRIES: usize = 32;
-
-/// What a native run gives: its answer, why it declined, or the constant it declined for, to
-/// realize before the call runs again ([`foreign::want`]).
+/// What a native run gives.
 enum Ran {
+    /// Its answer.
     Answer(Box<Promoted>),
-    Declined(String, Option<Box<NativeEffects>>),
-    Realize(foreign::Realize),
+    /// It stopped where Lean's run throws: an exception kept for the caller
+    /// ([`foreign::take_thrown`]) or the stop the engine recorded ([`native_stop`]), and what the
+    /// run had recorded until then.
+    Threw {
+        why: String,
+        record: Option<Box<Thrown>>,
+        stop: Option<Box<NativeEffects>>,
+    },
+    /// Why it declined.
+    Declined(String),
 }
 
 /// [`apply`] for a `Simp.dsimpMain` call: its term.
@@ -1895,19 +1871,9 @@ fn apply_records(
     Ok(())
 }
 
-/// The native run of `simp e` from `before`, for `mode`: in a promotion, its answer if the engine
-/// gives one, or the constant it declined for, to realize. `Leaky` when it declined after a
-/// closure it called spawned a task: what that task wrote could not be put back, so Meta cannot
-/// answer from the state it would see.
-fn run(
-    sm: &mut crate::simp::runtime::SimpM<'_>,
-    e: &Expr,
-    before: Before,
-    entry: &Entry,
-) -> Result<Ran, slean_rt::refs::Leaky> {
+/// The native run of `simp e` from `before`, for `entry`.
+fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry: &Entry) -> Ran {
     use crate::simp::runtime::SimpOps as _;
-    // What an earlier run declined for and nobody took (a decline the engine went past).
-    let _ = foreign::take_wanted();
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     let methods = sm.methods().clone();
     let ctx: SimpContext = sm.simp_ctx().clone();
@@ -2066,6 +2032,7 @@ fn run(
         reentry: Some(reentry.clone()),
         procs: FxHashMap::default(),
         imported: None,
+        mctx_scopes: Vec::new(),
     }));
     let fallback = mctx_new.constants();
     // The local context's declarations, whose free variables a theorem's proof may be.
@@ -2082,14 +2049,7 @@ fn run(
             })
             .collect()
     };
-    enum Out {
-        Declined(String),
-        Promoted(Box<Promoted>),
-    }
     let mut too_big = false;
-    // What stopped the engine where it declined (a maximum recursion depth, the heartbeats, an
-    // interrupt, an unknown constant), which Meta's run would have thrown there.
-    let mut stop = None;
     let _locals_guard = super::guard_persist_locals(meta_locals);
     // The reference cells the run writes (through the Lean closures it hands terms to: an
     // `IO.Ref` a tactic captured, the monads' states), journaled until its answer is known. The
@@ -2119,13 +2079,13 @@ fn run(
                 // in the native questions: the engine fails where it needs one, as Meta throws.
                 chk.ctx.dec.allow_foreign_fvars = true;
                 let Some(id) = chk.ctx.dec.expr(&mut chk.st, e.as_obj()) else {
-                    return Out::Declined("decoding the term".to_string());
+                    return Ran::Declined("decoding the term".to_string());
                 };
                 let parent = match &parent {
                     None => None,
                     Some(p) => match chk.ctx.dec.expr(&mut chk.st, p.as_obj()) {
                         Some(p) => Some(p),
-                        None => return Out::Declined("decoding the context's parent".to_string()),
+                        None => return Ran::Declined("decoding the context's parent".to_string()),
                     },
                 };
                 // The local context's variables, decoded.
@@ -2168,12 +2128,12 @@ fn run(
                     // hypothesis, where calls share their state) answers a hit as it is, as in
                     // Lean.
                     let Some(dv) = chk.ctx.dec.expr(&mut chk.st, v.expr().as_obj()) else {
-                        return Out::Declined("decoding the cache".to_string());
+                        return Ran::Declined("decoding the cache".to_string());
                     };
                     let dp = match v.proof_q().get() {
                         Some(p) => match chk.ctx.dec.expr(&mut chk.st, p.as_obj()) {
                             Some(p) => Some(p),
-                            None => return Out::Declined("decoding the cache".to_string()),
+                            None => return Ran::Declined("decoding the cache".to_string()),
                         },
                         None => None,
                     };
@@ -2195,7 +2155,7 @@ fn run(
                 }
                 roots.extend(scope_fvars.iter().copied());
                 if chk.ctx.dec.collect(&mut chk.st, &roots).is_none() {
-                    return Out::Declined("collecting the context".to_string());
+                    return Ran::Declined("collecting the context".to_string());
                 }
                 chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
                     &chk.ctx.env,
@@ -2307,38 +2267,39 @@ fn run(
                     .and_then(|cu| cu.error.borrow_mut().take())
                 {
                     foreign::keep_thrown(ex);
-                    return Out::Declined("thrown: a custom canUnfold's exception".to_string());
+                    return Ran::Threw {
+                        why: "a custom canUnfold's exception".to_string(),
+                        record: thrown_record(chk, &mut s),
+                        stop: None,
+                    };
                 }
                 match res {
-                    // An exception the engine or a closure threw, which the caller throws
-                    // ([`foreign::take_thrown`]) with what the run had recorded.
-                    Err(err) if slean_meta_arena::thrown(&err).is_some() => {
-                        if let Ok((used, diag, traces)) = records(chk, &mut s) {
-                            let t = Thrown {
-                                used,
-                                diag,
-                                traces,
-                                num_steps: s.num_steps,
-                            };
-                            THROWN_RECORD.with(|r| *r.borrow_mut() = Some(Box::new(t)));
-                        }
-                        Out::Declined(format!("thrown: {}", err.msg))
-                    }
-                    // not a Lean exception: the engine's own decline (`slean_kernel::R`)
+                    // The engine unwound for an exception (its own or a closure's, kept for the
+                    // caller to throw: [`foreign::take_thrown`]), stopped, or declined.
+                    // not a Lean exception: the engine's own error (`slean_kernel::R`)
                     Err(err) => {
-                        let thrown = super::infer_throw(chk, &err);
-                        stop = native_stop(chk, thrown);
-                        Out::Declined(err.msg.clone())
+                        let threw = slean_meta_arena::thrown(&err).is_some();
+                        let infer_throw = super::infer_throw(chk, &err);
+                        let stop = native_stop(chk, infer_throw);
+                        if threw || stop.is_some() {
+                            Ran::Threw {
+                                why: err.msg.clone(),
+                                record: thrown_record(chk, &mut s),
+                                stop,
+                            }
+                        } else {
+                            Ran::Declined(err.msg.clone())
+                        }
                     }
                     Ok(res) => match promoted(chk, &mut s, res, cache_start) {
-                        Ok(p) => Out::Promoted(p),
-                        Err(why) => Out::Declined(why.to_string()),
+                        Ok(p) => Ran::Answer(p),
+                        Err(why) => Ran::Declined(why.to_string()),
                     },
                 }
             })();
             // The answer stands for Lean's: the entries its inferences and nested resolutions
             // left in Meta's caches go there, as Meta's own would.
-            if let Out::Promoted(_) = out {
+            if let Ran::Answer(_) = out {
                 if let Some(t) = chk.ctx.meta_tiers.take() {
                     t.keep();
                 }
@@ -2360,35 +2321,12 @@ fn run(
     if !too_big {
         super::put_persist(persist);
     }
-    // The engine's answer stands: what the closures wrote stays. Otherwise every cell is put back,
-    // so that a realization and the run after it start from the state this run found.
-    let leaked = match &out {
-        Out::Promoted(_) => {
-            journal.commit();
-            None
-        }
-        _ => journal.rollback().err(),
-    };
-    debug_assert!(
-        leaked.is_none(),
-        "a native simp run declined after its closures spawned a task"
-    );
-    if let Some(leaky) = leaked {
-        slean_base::logln!(
-            "simp-journal",
-            "a native simp run declined after its closures spawned a task: {}",
-            match &out {
-                Out::Declined(w) => w.as_str(),
-                Out::Promoted(_) => "",
-            }
-        );
-        return Err(leaky);
-    }
-    // A decline for a constant to realize: the caller realizes it and runs the call again.
-    if matches!(out, Out::Declined(_))
-        && let Some(w) = foreign::take_wanted()
-    {
-        return Ok(Ran::Realize(w));
+    // Where the engine's answer stands, what Lean's code wrote stays, and so where the run threw, as
+    // in Lean (an exception puts nothing back). Otherwise every cell is put back (but for what a
+    // task that code spawned wrote): the caller throws the internal error.
+    match &out {
+        Ran::Answer(_) | Ran::Threw { .. } => journal.commit(),
+        Ran::Declined(_) => drop(journal.rollback()),
     }
     if slean_base::debug("simp-native-stats") {
         let step = match entry {
@@ -2403,14 +2341,26 @@ fn run(
             Entry::Simp | Entry::Dsimp => "",
         };
         count(match &out {
-            Out::Promoted(_) => format!("promoted{step}"),
-            Out::Declined(w) => format!("declined{step}: {w}"),
+            Ran::Answer(_) => format!("promoted{step}"),
+            Ran::Threw { why, .. } => format!("declined{step}: thrown: {why}"),
+            Ran::Declined(why) => format!("declined{step}: {why}"),
         });
     }
-    Ok(match out {
-        Out::Promoted(p) => Ran::Answer(p),
-        Out::Declined(w) => Ran::Declined(w, stop),
-    })
+    out
+}
+
+/// What the run had recorded when it threw ([`Thrown`]).
+fn thrown_record(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    s: &mut slean_meta_arena::simp::Simp,
+) -> Option<Box<Thrown>> {
+    let (used, diag, traces) = records(chk, s).ok()?;
+    Some(Box::new(Thrown {
+        used,
+        diag,
+        traces,
+        num_steps: s.num_steps,
+    }))
 }
 
 /// The stop the engine recorded before its decline (`DefEqStop`: the maximum recursion depth, the

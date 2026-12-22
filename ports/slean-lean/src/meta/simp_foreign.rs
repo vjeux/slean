@@ -11,12 +11,6 @@ use lean_types::lean::meta::tactic::simp::types::State as SimpState;
 thread_local! {
     /// How many closures the engine is running: their resolutions are Lean's ([`realize_here`]).
     static IN_CLOSURE: Cell<u32> = const { Cell::new(0) };
-    /// The constant the run declined for, to realize before running the call again ([`want`]).
-    static WANTED: std::cell::RefCell<Option<Realize>> = const { std::cell::RefCell::new(None) };
-    /// An interrupt Lean's code met inside the run, which the engine cannot pass on
-    /// ([`realize_here`]).
-    static INTERRUPT: std::cell::RefCell<Option<lean_types::lean::exception::Exception>> =
-        const { std::cell::RefCell::new(None) };
     /// `sevalGround`'s equation theorems (`getEqnsFor?`, each with `isRflTheorem` and
     /// `isBackwardRflTheorem`), by constant, as their realization found them for the call
     /// ([`Realize::Eqns`]), forgotten when the next top-level call starts ([`forget_ground_eqns`]).
@@ -65,19 +59,12 @@ pub(super) fn take_thrown() -> Option<lean_types::lean::exception::Exception> {
     THROWN.with(|t| t.borrow_mut().take())
 }
 
-/// Forgets the exception a closure threw: a `try … catch` of Lean's simp caught it.
+/// Forgets the exception a closure threw: a `try … catch` of Lean's simp caught it, or (spec 044 FR3)
+/// a top-level call starts, where an earlier one's caller did not take it: a call that unwound
+/// between the two (a panic, in an unwinding build), whose exception this thread's next call,
+/// another session's included, would have thrown as its own.
 pub(super) fn forget_thrown() {
     THROWN.with(|t| *t.borrow_mut() = None);
-}
-
-/// spec 044 FR3: forgets what an earlier call set for its caller to take and the caller did not
-/// take ([`THROWN`], [`INTERRUPT`], [`WANTED`]): a call that unwound between the two (a panic, in
-/// an unwinding build). The thread's next top-level call, another session's included, would
-/// have thrown that exception or realized that constant as its own.
-pub(super) fn forget_call_state() {
-    THROWN.with(|t| *t.borrow_mut() = None);
-    INTERRUPT.with(|i| *i.borrow_mut() = None);
-    WANTED.with(|w| *w.borrow_mut() = None);
 }
 
 /// The Lean exception `what` Lean's simp throws where the engine is, at the call's syntax
@@ -126,12 +113,6 @@ pub(super) fn keep_thrown(ex: lean_types::lean::exception::Exception) {
     THROWN.with(|t| *t.borrow_mut() = Some(ex));
 }
 
-/// The interrupt Lean's code met inside the run ([`INTERRUPT`]), taken: the caller throws it
-/// once the run stops.
-pub(super) fn take_interrupt() -> Option<lean_types::lean::exception::Exception> {
-    INTERRUPT.with(|i| i.borrow_mut().take())
-}
-
 /// A constant the engine needs where Meta's call realizes it (`realizeConst`), which the
 /// environment does not have yet.
 pub(crate) enum Realize {
@@ -142,19 +123,6 @@ pub(crate) enum Realize {
     /// `withDefault <| getEqnsFor? n`'s equation theorems (`sevalGround`), kept for the run
     /// ([`ground_eqns`]).
     Eqns(Name),
-}
-
-/// The run declines for `r`: realized by Lean outside the run, where its Meta questions are the
-/// native engines' (inside, the engine's session is in use, so a closure's are Meta's), and the
-/// call is run again ([`super::promote`]); Meta's call realizes it at the point where the engine
-/// met it.
-pub(super) fn want(r: Realize) {
-    WANTED.with(|w| *w.borrow_mut() = Some(r));
-}
-
-/// What the run declined for ([`want`]), taken.
-pub(super) fn take_wanted() -> Option<Realize> {
-    WANTED.with(|w| w.borrow_mut().take())
 }
 
 /// Realizes `r` in `sm`, as Lean's call does at the point where the engine met it: an exception
@@ -208,76 +176,132 @@ pub(super) fn realize(
     Ok(())
 }
 
-/// `r` realized from inside the run, by Lean, in the run's journal, the engine taking the
-/// environment it leaves ([`take_env`]): under `always`, where Lean's call realizes it at each use
-/// (a matcher's equations, [`Realize::MatchEqns`]); otherwise where a closure the run called
-/// spawned a task, the run's journal is leaky, and declining for `r` ([`want`]) would leave Meta a
-/// state it cannot put back. Lean's realization runs as a closure's code does (its Meta questions
-/// are Meta's). `false` where the journal is not leaky and not `always` (the run declines for `r`)
-/// or the realization threw.
-pub(super) fn realize_here(
+/// Unwinds the engine for `ex`, which code of Lean's threw: it is kept for the run's caller to throw
+/// ([`THROWN`]). A runtime exception (`maxRecDepth`, `maxHeartbeats`) and an interrupt pass the
+/// engine's own `catch` points, as they pass Lean's.
+fn unwind<T>(ex: lean_types::lean::exception::Exception) -> slean_kernel::R<T> {
+    use lean_obj::except::LeanException as _;
+    let passes = ex.is_runtime() || crate::env::exception::is_interrupt(&ex);
+    THROWN.with(|t| *t.borrow_mut() = Some(ex));
+    slean_meta_arena::throw_lean(passes)
+}
+
+/// `f`, code of Lean's, run where the engine is, in `re`'s `SimpM` at the contexts `meta_ctx` and
+/// `simp_ctx`, its names after the engine's: its answer or its exception, and the journal of what it
+/// wrote (the tasks it spawned are watched: a task's writes cannot be put back).
+fn in_lean<T>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    r: &Realize,
-    always: bool,
-) -> bool {
-    if !always && !slean_rt::refs::leaky() {
-        return false;
-    }
-    let Some(re) = seed(chk).reentry.clone() else {
-        return false;
-    };
+    re: &Reentry,
+    meta_ctx: &lean_types::lean::meta::basic::Context,
+    simp_ctx: &SimpContext,
+    f: impl FnOnce(
+        &mut crate::simp::runtime::SimpM<'_>,
+    ) -> Result<T, lean_types::lean::exception::Exception>,
+) -> (
+    slean_rt::refs::Journal,
+    Result<T, lean_types::lean::exception::Exception>,
+) {
+    MCtxScope::note(chk, re);
     let journal = slean_rt::refs::journal_begin();
     re.advance_ngen(chk.ctx.arena.ngen.idx);
-    // spec 044 FR3: lowered when the realization returns or unwinds
-    let running = (
+    // Its Meta questions start sessions of their own, `Meta.check` and the elaborator the ported
+    // code (`DEPTH`). spec 044 FR3: both counts are lowered when it returns or unwinds; left raised,
+    // they made every later call on the thread, another session's included, take that path.
+    let _running = (
         slean_base::scoped::raise(&IN_CLOSURE),
         slean_base::scoped::raise(&DEPTH),
     );
-    // The realization's exception (`try_catch_runtime`: a runtime exception too) is kept
-    // ([`THROWN`]) and an interrupt too ([`INTERRUPT`]): thrown once the run stops, where Lean's
-    // run would have thrown them.
-    let mut threw = None;
-    let out = re.run(&re.meta_ctx, &re.simp_ctx, |sm| {
-        lean_obj::except::try_catch_runtime(
-            sm,
-            |sm| realize(sm, r).map(|()| true),
-            |_, ex| {
-                threw = Some(ex);
-                Ok(false)
-            },
-        )
-    });
-    drop(running);
-    let mut interrupt = None;
-    let done = match out {
-        Ok(done) => done,
-        Err(e) => {
-            interrupt = Some(e);
-            false
+    let out = re.run(meta_ctx, simp_ctx, f);
+    (journal, out)
+}
+
+/// Lean's side of a `withNewMCtxDepth` the engine is under (`slean_meta_arena`'s
+/// `with_new_mctx_depth`), once code of Lean's ran in it: the metavariable context and postponed
+/// constraints that code found, which the scope's end puts back in Lean's state, as `finally` does.
+pub(super) struct MCtxScope {
+    mctx: lean_types::lean::metavar_context::MetavarContext,
+    postponed: lean_types::lean::data::persistent_array::PersistentArray<
+        lean_types::lean::meta::basic::PostponedEntry,
+    >,
+    /// How many of [`MetaCtx::mvar_ids`] Lean had then.
+    known: usize,
+}
+
+impl MCtxScope {
+    /// Before code of Lean's runs: Lean's state noted for the scopes the engine is under that ran
+    /// none yet, and the postponed constraints emptied, as `withNewMCtxDepth` does where it starts.
+    fn note(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) {
+        use lean_types::lean::meta::basic::StateApi as _;
+        let known = chk.ctx.mvar_ids.len();
+        let scopes = &mut seed(chk).mctx_scopes;
+        // (The scopes around one that ran some ran it too.)
+        if !matches!(scopes.last(), Some(None)) {
+            return;
         }
-    };
-    if let Some(e) = interrupt {
-        INTERRUPT.with(|i| *i.borrow_mut() = Some(e));
+        let (mctx, postponed) = {
+            let st = re.meta_st.get();
+            (st.mctx().clone(), st.postponed().clone())
+        };
+        for scope in scopes.iter_mut().rev().take_while(|s| s.is_none()) {
+            *scope = Some(MCtxScope {
+                mctx: mctx.clone(),
+                postponed: postponed.clone(),
+                known,
+            });
+        }
+        re.meta_st
+            .modify(|st| st.with_postponed(crate::core::rt::imports::persistent_array_empty()));
     }
-    if let Some(ex) = threw {
-        THROWN.with(|t| *t.borrow_mut() = Some(ex));
+
+    /// The innermost scope ends: Lean's state is put back where code of Lean's ran in it. The
+    /// engine's metavariables declared to Lean since then are declared again where code of Lean's
+    /// is next handed one.
+    pub(super) fn leave(ctx: &mut MetaCtx<'_>) {
+        use lean_types::lean::meta::basic::StateApi as _;
+        let Some(s) = ctx.simp.as_mut() else { return };
+        let (Some(scope), Some(re)) = (s.mctx_scopes.pop().flatten(), &s.reentry) else {
+            return;
+        };
+        re.meta_st
+            .modify(|st| st.with_mctx(scope.mctx).with_postponed(scope.postponed));
+        let since = ctx.mvar_ids.split_off(scope.known);
+        let made = ctx.arena.created_mvar_indices();
+        ctx.mvar_ids.extend(
+            since
+                .into_iter()
+                .filter(|(m, _)| !made.iter().any(|(t, _, _)| t == m)),
+        );
     }
-    if !done {
-        let _ = journal.rollback();
-        return false;
-    }
-    journal.commit();
+}
+
+/// The engine after code of Lean's whose writes stay: its names and environment those Lean's code
+/// left.
+fn after_lean(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) {
     let idx = re.ngen();
     if idx > chk.ctx.arena.ngen.idx {
         chk.ctx.arena.ngen.idx = idx;
     }
-    take_env(chk, &re);
-    true
+    take_env(chk, re);
 }
 
-/// The environment Lean's code the run called left: the engine's from here on, and where its
-/// loader finds the constants that code added (an auxiliary definition a simproc made); Meta's run
-/// sees them from here on too.
+/// `r` realized by Lean where the engine met it, as Lean's call does: what the run made before it
+/// stays, so constants are made in Lean's order.
+pub(super) fn realize_here(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    r: &Realize,
+) -> slean_kernel::R<()> {
+    let Some(re) = seed(chk).reentry.clone() else {
+        return slean_meta_arena::decline("simp: a constant to realize outside a call");
+    };
+    let (journal, out) = in_lean(chk, &re, &re.meta_ctx, &re.simp_ctx, |sm| realize(sm, r));
+    journal.commit();
+    after_lean(chk, &re);
+    out.or_else(unwind)
+}
+
+/// The environment Lean's code the run called left: the engine's from here on, and where its loader
+/// finds the constants that code added (a theorem it realized, an auxiliary definition a simproc
+/// made).
 fn take_env(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) {
     let env = {
         use lean_types::lean::core_m::StateApi as _;
@@ -667,8 +691,10 @@ pub(super) fn simp_ground(
 /// under ([`Locals`]); the names are shared both ways (each side's generator moved past the
 /// other's); the answer comes back instantiated, without metavariables the engine does not know,
 /// and the values the closure gave the metavariables the engine knows are the engine's too
-/// ([`known_assignments`]: Meta keeps them). Otherwise (or when the closure throws) every
-/// reference cell the closure wrote is put back (its journal) and the answer is `None`.
+/// ([`known_assignments`]: Meta keeps them). Where the closure throws, what it wrote stays too, and
+/// its exception unwinds the engine ([`unwind`]) to the run's caller, unless a `try … catch`
+/// of Lean's simp catches it. Otherwise (an answer the engine cannot take) every reference cell the
+/// closure wrote is put back (its journal) and the answer is `None`.
 fn call<T>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     f: &Obj,
@@ -752,34 +778,9 @@ fn call_with<T>(
                 .with_in_d_simp(c.in_dsimp)
         }
     };
-    // What the closure writes, put back if its answer is refused; the tasks it spawns are
-    // watched (a task's writes cannot be).
-    let journal = slean_rt::refs::journal_begin();
-    re.advance_ngen(chk.ctx.arena.ngen.idx);
-    // The state the engine shares with the closure: `numSteps` counts on from the engine's, and
-    // the calls answered there keep their cache entries for the engine ([`NESTED_CACHE`]).
-    if let Some(n) = num_steps {
-        use lean_types::lean::meta::tactic::simp::types::StateApi as _;
-        re.simp_st
-            .modify(|s| s.with_num_steps(lean_obj::Nat::from_u64(n)));
-    }
-    let st_addr = re.simp_st.as_obj().addr();
-    // spec 044 FR3: the frame, the closure count and the depth are put back when the closure
-    // returns or unwinds: left raised, they made every later call on the thread, another
-    // session's included, take the closure's path
-    let frame = slean_base::scoped::push(&NESTED_CACHE, (st_addr, Vec::new()));
-    // Its Meta questions are Meta's (the shadows' nesting depth), and so are its `Simp.main` calls
-    // and resolutions ([`in_closure`]).
-    let running = (
-        slean_base::scoped::raise(&IN_CLOSURE),
-        slean_base::scoped::raise(&DEPTH),
-    );
-    // An exception the closure throws (`try_catch_runtime`: a runtime exception too) is kept
-    // ([`THROWN`]): it unwinds the engine to the run's caller, who throws it where Meta's run would
-    // have, unless a `try … catch` of Lean's simp catches it. An interrupt, which it passes on, is
-    // kept for the code after: the call is Meta's as well, and Meta's run meets it again (the
-    // cancellation token stays set).
-    let mut threw = None;
+    // The calls answered in the closure keep their cache entries for the engine
+    // ([`NESTED_CACHE`]). spec 044 FR3: the frame is put back when it returns or unwinds.
+    let frame = slean_base::scoped::push(&NESTED_CACHE, (re.simp_st.as_obj().addr(), Vec::new()));
     // The engine's metavariable depths, which the closure runs at too: called from inside the
     // engine's `withNewMCtxDepth` (`tryTheorem`'s, a congruence theorem's), it finds the outer
     // metavariables read-only, as Meta's call does. Meta's depths are put back after.
@@ -788,101 +789,91 @@ fn call_with<T>(
         let m = chk.ctx.mctx();
         (m.depth, m.level_assign_depth)
     };
-    let out = re.run(&locals.meta_ctx, &simp_ctx, |sm| {
+    let (journal, out) = in_lean(chk, &re, &locals.meta_ctx, &simp_ctx, |sm| {
+        use crate::simp::runtime::SimpOps as _;
+        // `numSteps` counts on from the engine's.
+        if let Some(n) = num_steps {
+            use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+            sm.modify_simp_state(|s| s.with_num_steps(lean_obj::Nat::from_u64(n)));
+        }
         let lean_depths = set_mctx_depths(sm, depths);
         declare(sm, &level_exports, &exports);
-        let r = lean_obj::except::try_catch_runtime(
-            sm,
-            |sm| {
-                if new_lemmas.is_empty() {
-                    return run(sm, eo).map(Some);
-                }
-                // `withNewLemmas xs`: each proof added to the theorems (`addTheorem (.fvar x) x`
-                // at the context's index configuration), `withSimpTheorems`.
-                use crate::simp::runtime::SimpOps as _;
-                let ctx = crate::core::rt::core_m::copy_of(sm.simp_ctx());
-                let mut s = ctx.simp_theorems().clone();
-                for x in &new_lemmas {
-                    let origin = lean_types::lean::meta::tactic::simp::simp_theorems::Origin::fvar(
-                        x.fvar_id().clone(),
-                    );
-                    s = crate::simp::simp_theorems::simp_theorems_array_add_theorem(
-                        sm.meta_m(),
-                        s,
-                        origin,
-                        x.clone(),
-                        ctx.index_config().clone(),
-                    )?;
-                }
-                let ctx = ctx.with_simp_theorems(s);
-                sm.with_simp_ctx(&ctx, |sm| run(sm, eo)).map(Some)
-            },
-            |_, ex| {
-                threw = Some(ex);
-                Ok(None)
-            },
-        );
+        let r = with_new_lemmas(sm, &new_lemmas, |sm| run(sm, eo));
         set_mctx_depths(sm, lean_depths);
         r
     });
-    drop(running);
     let nested = frame.pop().map_or_else(Vec::new, |(_, kept)| kept);
-    let (out, interrupt) = match out {
-        Ok(o) => (o, None),
-        Err(e) => (None, Some(e)),
-    };
-    let answer = match (interrupt, out) {
-        (None, Some(o)) => {
-            let mctx = re.meta_st.get().mctx().clone();
-            read(chk, &mctx, &locals.names, &o)
-                .and_then(|a| {
-                    let known = known_assignments(chk, &mctx, &locals.names)?;
-                    take_exports(chk, &mctx, &locals.names, &exports).then_some((a, known))
-                })
-                .map(|(a, known)| {
-                    known.assign(chk);
-                    let imported = import_state(chk, &mctx, &locals.names, &re, nested, num_steps);
-                    (a, imported)
-                })
+    let mctx = re.meta_st.get().mctx().clone();
+    let out = match out {
+        Ok(o) => {
+            // What the closure wrote stays where the engine takes its answer, its assignments the
+            // engine's too.
+            let taken = read(chk, &mctx, &locals.names, &o).and_then(|answer| {
+                let known = known_assignments(chk, &mctx, &locals.names)?;
+                take_exports(chk, &mctx, &locals.names, &exports).then_some((answer, known))
+            });
+            let Some((answer, known)) = taken else {
+                // (What a task the closure spawned wrote stays: nothing can put that back.)
+                let _ = journal.rollback();
+                return Ok(None);
+            };
+            known.assign(chk);
+            Ok(answer)
         }
-        _ => None,
+        // What the closure wrote before it threw stays, as in Lean: an exception puts nothing back
+        // but the metavariable context of each `withNewMCtxDepth` it leaves ([`MCtxScope`]). The
+        // engine needs none of the closure's assignments: the exception ends the run, or a
+        // `try … catch` of Lean's simp catches it (`trySimpCongrTheorem?`'s, inside one that ends
+        // there).
+        Err(ex) => Err(ex),
     };
-    match answer {
-        Some((a, imported)) => {
-            journal.commit();
-            if let Some(imp) = imported {
-                let s = seed(chk);
-                match &mut s.imported {
-                    None => s.imported = Some(imp),
-                    Some(acc) => {
-                        acc.cache.extend(imp.cache);
-                        if imp.num_steps.is_some() {
-                            acc.num_steps = imp.num_steps;
-                        }
-                    }
+    let imported = import_state(chk, &mctx, &locals.names, &re, nested, num_steps);
+    journal.commit();
+    if let Some(imp) = imported {
+        let s = seed(chk);
+        match &mut s.imported {
+            None => s.imported = Some(imp),
+            Some(acc) => {
+                acc.cache.extend(imp.cache);
+                if imp.num_steps.is_some() {
+                    acc.num_steps = imp.num_steps;
                 }
-            }
-            let idx = re.ngen();
-            if idx > chk.ctx.arena.ngen.idx {
-                chk.ctx.arena.ngen.idx = idx;
-            }
-            take_env(chk, &re);
-            Ok(Some(a))
-        }
-        None => {
-            // A leaky rollback makes the run's journal leaky, which the run reports.
-            let _ = journal.rollback();
-            match threw {
-                Some(ex) => {
-                    use lean_obj::except::LeanException as _;
-                    let runtime = ex.is_runtime();
-                    THROWN.with(|t| *t.borrow_mut() = Some(ex));
-                    slean_meta_arena::throw_lean(runtime)
-                }
-                None => Ok(None),
             }
         }
     }
+    after_lean(chk, &re);
+    out.map(Some).or_else(unwind)
+}
+
+/// `withNewLemmas xs f`: each proof of `xs` added to the context's theorems (`addTheorem (.fvar x) x`
+/// at its index configuration, `withSimpTheorems`) for `f`.
+fn with_new_lemmas<T>(
+    sm: &mut crate::simp::runtime::SimpM<'_>,
+    xs: &[Expr],
+    f: impl FnOnce(
+        &mut crate::simp::runtime::SimpM<'_>,
+    ) -> Result<T, lean_types::lean::exception::Exception>,
+) -> Result<T, lean_types::lean::exception::Exception> {
+    use crate::simp::runtime::SimpOps as _;
+    use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
+    if xs.is_empty() {
+        return f(sm);
+    }
+    let ctx = crate::core::rt::core_m::copy_of(sm.simp_ctx());
+    let mut s = ctx.simp_theorems().clone();
+    for x in xs {
+        let origin =
+            lean_types::lean::meta::tactic::simp::simp_theorems::Origin::fvar(x.fvar_id().clone());
+        s = crate::simp::simp_theorems::simp_theorems_array_add_theorem(
+            sm.meta_m(),
+            s,
+            origin,
+            x.clone(),
+            ctx.index_config().clone(),
+        )?;
+    }
+    let ctx = ctx.with_simp_theorems(s);
+    sm.with_simp_ctx(&ctx, f)
 }
 
 /// What the closure wrote into the `Simp.State` the engine shares with it, as the engine reads

@@ -1,8 +1,7 @@
 /-!
 spec 027 FR27: the native `simp` (Step 4a) needs a constant Meta's call realizes where the engine
 meets it: `pick`'s `congr_simp` theorem (`mkCongrSimpForConst?`, its reserved name's action), its
-first use here. The run declines for it, Lean realizes it outside the run, and the engine runs the
-call again. A file elaborated in a child process with `SLEAN_DEBUG=simp-native-stats` reports no
+first use here. Lean realizes it inside the run. A file elaborated in a child process with `SLEAN_DEBUG=simp-native-stats` reports no
 `Simp.main` call whose native result differs from Meta's, and none the engine declines. (The reference prints no stats.)
 -/
 

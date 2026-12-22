@@ -379,7 +379,9 @@ pub(crate) fn with_new_mctx_depth<C: ArenaCtx, T>(
         m.depth = depth + 1;
         m.level_assign_depth = depth + 1;
     }
+    chk.ctx.enter_mctx_depth();
     let r = k(chk);
+    chk.ctx.leave_mctx_depth();
     let m = chk.ctx.mctx_mut();
     m.rollback(cp);
     m.depth = depth;
@@ -2239,6 +2241,13 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// The question's metavariable context, to assign.
     fn mctx_mut(&mut self) -> &mut MCtx;
+
+    /// `withNewMCtxDepth` begins ([`with_new_mctx_depth`]).
+    fn enter_mctx_depth(&mut self) {}
+
+    /// `withNewMCtxDepth` ends: where the engine runs code of Lean's, its host puts the metavariable
+    /// context that code shares back too, as it was at [`ArenaCtx::enter_mctx_depth`].
+    fn leave_mctx_depth(&mut self) {}
 
     /// The question's local instances, in order: each class name and free variable. Every
     /// binder-opening telescope (`with_new_local_instances`, `telescope_reducing`) pushes class-

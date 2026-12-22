@@ -141,15 +141,13 @@ pub enum TracedOrigin {
     Decl(NameId),
 }
 
-/// `mkCongrSimpForConst? n` ([`SimpHost::simp_congr_simp_const`]).
-pub enum CongrConst {
-    /// `n.congr_simp` on the current branch: its name and its recorded argument kinds
-    /// (`congrKindsExt`, as `CongrArgKind` constructor indices; none recorded, none).
-    Found(NameId, Vec<u8>),
-    /// Lean would make it now (an environment change): the run declines for it.
-    Realize,
-    /// `none`: its reserved name's action threw or did not make it (`mkCongrSimpCore?` answers).
-    Absent,
+/// `mkCongrSimpForConst? n`'s theorem ([`SimpHost::simp_congr_simp_const`]).
+pub struct CongrConst {
+    /// `n.congr_simp`.
+    pub thm: NameId,
+    /// Its recorded argument kinds (`congrKindsExt`, as `CongrArgKind` constructor indices; none
+    /// recorded, none).
+    pub kinds: Vec<u8>,
 }
 
 /// A Lean exception the engine throws where Lean's simp throws it ([`SimpHost::simp_throw`]).
@@ -481,8 +479,10 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `(← getSimpCongrTheorems).get n`: the `@[congr]` theorems for `n`, in their order.
     fn simp_congr_theorems(chk: &mut Checker<'_, Self>, n: NameId) -> Vec<CongrThm>;
 
-    /// `mkCongrSimpForConst? n` ([`CongrConst`]).
-    fn simp_congr_simp_const(chk: &mut Checker<'_, Self>, n: NameId) -> CongrConst;
+    /// `mkCongrSimpForConst? n`: `n.congr_simp`, made by its reserved name's action where the
+    /// environment does not have it yet; `None` where that threw or did not make it
+    /// (`mkCongrSimpCore?` answers).
+    fn simp_congr_simp_const(chk: &mut Checker<'_, Self>, n: NameId) -> R<Option<CongrConst>>;
 
     /// `intro1`'s binder name in a tactic's context (`mkFreshBinderNameForTactic`): under
     /// `tactic.hygienic`, `mkFreshUserName` takes Core's next macro scope.
@@ -527,9 +527,8 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// handed over (the call declines).
     fn simp_ground(chk: &mut Checker<'_, Self>, e: ExprId, ctx: CallCtx) -> R<Option<Step>>;
 
-    /// `withDefault <| getEqnsFor? n`'s equation theorems as `sevalGround` tries them (`.decl
-    /// eqn`, the constant as its proof, `rfl` by `isRflTheorem`); a decline where Lean would make
-    /// them (the run is run again once they are).
+    /// `withDefault <| getEqnsFor? n`'s equation theorems, made where they are not yet, as
+    /// `sevalGround` tries them (`.decl eqn`, the constant as its proof, `rfl` by `isRflTheorem`).
     fn simp_ground_eqns(chk: &mut Checker<'_, Self>, n: NameId) -> R<Option<Vec<SimpThm>>>;
 
     /// `recordCongrTheorem n`, under `diagnostics` ([`Simp::diag`]).
@@ -538,12 +537,11 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `recordSimpTheorem (.fvar x)` for a `let` variable of the question's the call unfolds.
     fn simp_record_fvar(chk: &mut Checker<'_, Self>, x: ExprId);
 
-    /// `(← Match.getEquationsFor n).eqnNames` when the environment has them (the splitter
-    /// realized on this branch), each as `simpMatchCore` makes its theorem: `.decl eqn`, the
-    /// constant as its proof, `rfl`/`backwardRfl` by `isRflTheorem`/`isBackwardRflTheorem`.
-    /// `None`: `getEquationsFor` would make them (an environment change), or those read no
+    /// `(← Match.getEquationsFor n).eqnNames`, made where the splitter is not on this branch, each
+    /// as `simpMatchCore` makes its theorem: `.decl eqn`, the constant as its proof,
+    /// `rfl`/`backwardRfl` by `isRflTheorem`/`isBackwardRflTheorem`. `None`: those read no
     /// `[defeq]` attribute (`backward.dsimp.useDefEqAttr` off).
-    fn simp_match_eqns(chk: &mut Checker<'_, Self>, n: NameId) -> Option<Vec<SimpThm>>;
+    fn simp_match_eqns(chk: &mut Checker<'_, Self>, n: NameId) -> R<Option<Vec<SimpThm>>>;
 
     /// The question's declaration index (`LocalDecl.index`) of the foreign free variable `x`.
     fn simp_fvar_index(chk: &mut Checker<'_, Self>, x: slean_term::FVarId) -> Option<u64>;
@@ -2814,19 +2812,15 @@ fn try_auto_congr_theorem<C: SimpHost>(
     let Some(kinds) = congr_simp_kinds(chk, f)? else {
         return Ok(None);
     };
-    // `go?`: with `congrConsts`, a constant's `congr_simp` theorem when its kinds are these (one
-    // the environment does not have yet, `mkCongrSimpForConst?` would make: declines); otherwise
-    // `mkCongrSimpCore?`, cached per function (`congrCache`).
+    // `go?`: with `congrConsts`, a constant's `congr_simp` theorem when its kinds are these;
+    // otherwise `mkCongrSimpCore?`, cached per function (`congrCache`).
     let global = match chk.st.expr_view(f) {
-        ExprView::Const(c, us) if s.cfg.congr_consts => match C::simp_congr_simp_const(chk, c) {
-            CongrConst::Realize => {
-                return decline("simp: an automatically generated congruence theorem to make");
-            }
-            CongrConst::Absent => None,
-            CongrConst::Found(thm_name, thm_kinds) => {
+        ExprView::Const(c, us) if s.cfg.congr_consts => match C::simp_congr_simp_const(chk, c)? {
+            None => None,
+            Some(of_const) => {
                 let first = s.congr_consts.insert(f);
-                if thm_kinds == kinds.iter().map(|k| k.index()).collect::<Vec<_>>() {
-                    let thm = chk.st.mk_const(thm_name, us);
+                if of_const.kinds == kinds.iter().map(|k| k.index()).collect::<Vec<_>>() {
+                    let thm = chk.st.mk_const(of_const.thm, us);
                     if first && s.traces.congr_thm {
                         C::simp_trace(chk, SimpTrace::CongrThmGlobal { thm });
                     }
@@ -3547,7 +3541,7 @@ pub fn simp_match_core<C: SimpHost>(
     e: ExprId,
     c: NameId,
 ) -> R<Option<Res>> {
-    let Some(eqns) = C::simp_match_eqns(chk, c) else {
+    let Some(eqns) = C::simp_match_eqns(chk, c)? else {
         return decline("simp: simpMatch's equation theorems");
     };
     let mut cfg = chk.ctx.config();

@@ -4,10 +4,8 @@ matcher's equation theorems on an application with more arguments than their lef
 (`tryTheorem?`: without extra arguments, then with them), here a matcher returning a function, its
 equation theorem applying only under `backward.isDefEq.respectTransparency false` (as in Mathlib's
 Control.Functor.Multivariate). A file elaborated in a child process with `SLEAN_DEBUG=simp-native-stats`
-answers every call natively, none declined,
-and none the engine declines (the first call's run declines for the matcher's equation theorems,
-which Lean then realizes, and runs again): the retry's `mkCongrFun` takes the universe of the
-matcher's type (`getLevel`: `inferType` and `whnfD` at default transparency, under
+answers every call natively, none declined (Lean realizes the matcher's equation theorems inside the
+first call's run): the retry's `mkCongrFun` takes the universe of the matcher's type (`getLevel`: `inferType` and `whnfD` at default transparency, under
 `simpMatchCore`'s `withReducible` too). (The reference prints no stats.)
 -/
 
