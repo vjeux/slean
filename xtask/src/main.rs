@@ -98,6 +98,7 @@ mod shared_lib;
 mod slean_format;
 mod snapshot;
 mod soundness_corpus;
+mod soundness_packages;
 mod specs;
 mod startup;
 mod stdlib;
