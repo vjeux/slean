@@ -4916,10 +4916,17 @@ fn rec_build_ir_to_o(
                 let l = lean.ctor().expect("a LeanInstall");
                 let dirs = LibDirs::of(field(jm.ctx, 1), l.field(3), m, imports2.get());
                 let out = std::path::PathBuf::from(o_file.to_string().as_str());
+                // (its C says the order of its initializers: spec 015 FR82)
+                let held = crate::build::native_slean::held(m);
+                let c = held
+                    .and_then(|(held, _, _)| slean_pack::c_text::of(&held))
+                    .or_else(|| std::fs::read(steps_c_file(m)?).ok())
+                    .and_then(|c| String::from_utf8(c).ok());
                 let refused = match slean_ir::exe_object::module_object(
                     &ir_name(Name::cast_ref(field(m, 1))),
                     &dirs,
                     &out,
+                    c.as_deref(),
                 ) {
                     Ok(_) => {
                         // As Lake logs the commands it runs (`compileO`'s cc).
@@ -6247,6 +6254,23 @@ pub fn setup_server_module(
             }
         }
     })
+}
+
+/// spec 015 FR82: the file on disk of module `m`'s C, when it is that of the module's last build, by the
+/// hash its trace recorded.
+fn steps_c_file(m: &Obj) -> Option<std::path::PathBuf> {
+    use crate::config::module as md;
+    let at = std::path::PathBuf::from(md::c_file(m.clone()).to_string().as_str());
+    let c = crate::plan::obs::read(&at).ok()?;
+    let trace = md::trace_file(m.clone()).to_string().as_str().to_string();
+    let trace = match slean_pack::lake_traces::get(std::path::Path::new(&trace)) {
+        Some(r) => String::from_utf8(r.data).ok()?,
+        None => crate::plan::obs::read_to_string(&trace).ok()?,
+    };
+    let trace: serde_json::Value = serde_json::from_str(&trace).ok()?;
+    let recorded = trace.get("outputs")?.get("c")?.as_str()?;
+    let hash = format!("{:016x}", crate::build::trace::of_bytes(&c));
+    (recorded.split('.').next() == Some(&hash)).then_some(at)
 }
 
 /// `prepareLeanCommand.mkSpawnArgs leanFile setup cfgArgs` within a job: the setup written
