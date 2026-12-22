@@ -230,6 +230,9 @@ fn setup_stdio(mode: u8) -> Result<Option<Pipe>, c_int> {
     if e != 0 {
         return Err(-e);
     }
+    for fd in fds {
+        crate::open_files::note(fd, core::ptr::null_mut());
+    }
     Ok(Some(Pipe {
         read: fds[0],
         write: fds[1],
@@ -699,8 +702,11 @@ fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
                 } else {
                     (p.read, p.write, c"r")
                 };
+                crate::open_files::forget(close);
                 libc::close(close);
-                handles[i] = io_wrap_handle(libc::fdopen(keep, mode.as_ptr()));
+                let file = libc::fdopen(keep, mode.as_ptr());
+                crate::open_files::note(keep, file);
+                handles[i] = io_wrap_handle(file);
             }
         }
         let r = lean_alloc_ctor(0, 3, 4 + 1);

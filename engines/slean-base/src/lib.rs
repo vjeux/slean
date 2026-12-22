@@ -34,6 +34,15 @@ pub mod sync;
 pub use env::{LogTarget, debug, log, off, tune};
 pub use lru::evict_lru;
 
+/// std's `eprintln!`, for code a session may run: a thread that stops for good in the middle of it
+/// doesn't keep the lock of the process's standard error (spec 044 FR10).
+#[macro_export]
+macro_rules! eprintln {
+    ($($arg:tt)*) => {
+        $crate::panic::write_stderr(::std::format!("{}\n", ::std::format_args!($($arg)*)).as_bytes())
+    };
+}
+
 use std::ffi::OsString;
 #[cfg(unix)]
 use std::io::Read;

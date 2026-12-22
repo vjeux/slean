@@ -227,7 +227,7 @@ fn lock_package(dst: &Path) -> Result<std::fs::File, String> {
         .write(true)
         .open(&path)
         .map_err(|e| format!("{}: {e}", path.display()))?;
-    f.lock().map_err(|e| format!("{}: {e}", path.display()))?;
+    slean_base::sync::lock_file(&f, false).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(f)
 }
 
@@ -251,7 +251,7 @@ fn overlay_write_lock(dst: &Path) -> Option<std::fs::File> {
         .write(true)
         .open(&path)
         .ok()?;
-    f.lock_shared().ok()?;
+    slean_base::sync::lock_file(&f, true).ok()?;
     Some(f)
 }
 

@@ -260,7 +260,7 @@ unsafe fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void {
 pub fn print_error(msg: &str) {
     // SAFETY: `fflush(NULL)` flushes every output stream.
     unsafe { fflush(std::ptr::null_mut()) };
-    eprintln!("{msg}");
+    slean_base::eprintln!("{msg}");
 }
 
 type GetHeartbeats = unsafe extern "C" fn() -> u64;

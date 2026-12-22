@@ -649,7 +649,7 @@ pub fn add_imported_fn(
             if let ListView::Cons { head, .. } = eager.state_stack().view() {
                 let forced = crate::env::lazy_import::force_scoped(lazy.clone());
                 if let Some(d) = crate::env::parallel_import::graph_diff(&forced, head.state()) {
-                    eprintln!(
+                    slean_base::eprintln!(
                         "slean: lazy-import-check: {}: the lazy scoped state differs ({d})",
                         crate::env::module_data::name_string(descr.name())
                     );
@@ -661,7 +661,7 @@ pub fn add_imported_fn(
             )
             .is_some()
             {
-                eprintln!(
+                slean_base::eprintln!(
                     "slean: lazy-import-check: {}: the scoped entries differ",
                     crate::env::module_data::name_string(descr.name())
                 );

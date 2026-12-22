@@ -854,7 +854,7 @@ fn report(m: &TermM<'_>, stx: &Syntax, kind: &Name, part: &str, detail: &str) {
     let (at, text) = locate(m, stx);
     let kind =
         slean_init::core_data::init::data::to_string::name::name_to_string(kind.clone(), true);
-    eprintln!(
+    slean_base::eprintln!(
         "elab-shadow: MISMATCH {part} at {at} [{}] {text}: {detail}",
         kind.as_str()
     );

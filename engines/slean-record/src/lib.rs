@@ -943,9 +943,9 @@ fn trace_whole_read(ext: Fp) {
         return;
     };
     if hint_of(&Read::Ext { ext }).as_deref() == Some(name.as_str()) {
-        eprintln!(
+        slean_base::eprintln!(
             "slean-record: whole read of {name}\n{}",
-            std::backtrace::Backtrace::force_capture()
+            slean_base::panic::backtrace()
         );
     }
 }
@@ -1053,10 +1053,10 @@ pub fn write_ext(ext: Fp) {
         });
     } else {
         if slean_base::debug("record-frameless") {
-            eprintln!(
+            slean_base::eprintln!(
                 "slean-record: frameless write of {:?}\n{}",
                 hint_of(&Read::Ext { ext }),
-                std::backtrace::Backtrace::force_capture()
+                slean_base::panic::backtrace()
             );
         }
         let v = EXT_VERSIONS.with(|g| {

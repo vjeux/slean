@@ -214,7 +214,7 @@ pub fn without_tactic_incrementality<R>(
                 lean_obj::Nat::small(0),
                 lean_obj::Nat::small(0),
             );
-            eprintln!("reuse stopped: guard failed at {}", s.as_str());
+            slean_base::eprintln!("reuse stopped: guard failed at {}", s.as_str());
         }
     }
     let ctx = term_ctx.with_tac_snap_q(lean_types::Option::none());

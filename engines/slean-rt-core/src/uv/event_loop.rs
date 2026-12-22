@@ -185,12 +185,18 @@ fn unlock(ev: &EventLoop) {
 }
 
 /// Holds the event-loop lock for its scope (not for callbacks, which already run under it).
-pub(crate) struct Guard;
+pub(crate) struct Guard {
+    /// (given back after the lock) Every session comes for the loop's lock, and nobody sees who
+    /// waits for it.
+    _held: slean_base::sync::Unseen,
+}
 
 impl Guard {
     pub(crate) fn new() -> Guard {
-        lock(global());
-        Guard
+        let ev = global();
+        let _held = slean_base::sync::unseen();
+        lock(ev);
+        Guard { _held }
     }
     /// The loop (valid while the guard lives).
     #[allow(clippy::mut_from_ref)]
@@ -210,6 +216,8 @@ impl Drop for Guard {
 /// The loop thread's body.
 fn run(ev: &EventLoop) {
     let _guard = crate::stack_overflow::StackGuard::new();
+    // a session's code that stops this thread stops every session's timers, sockets and signals
+    let _held = slean_base::sync::unseen();
     loop {
         // SAFETY: the mutex, the condition variable and the loop live for the process; the loop is
         // used only with the mutex held.

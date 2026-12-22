@@ -214,6 +214,8 @@ pub struct Session {
     #[cfg(target_os = "linux")]
     effects_at: AtomicUsize,
     own_files: crate::runs::OwnFiles,
+    #[cfg(unix)]
+    open_files: Arc<crate::open_files::OpenFiles>,
 }
 
 thread_local! {
@@ -250,6 +252,8 @@ impl Session {
             #[cfg(target_os = "linux")]
             effects_at: AtomicUsize::new(0),
             own_files: crate::runs::OwnFiles::new(),
+            #[cfg(unix)]
+            open_files: Default::default(),
         })
     }
 
@@ -298,6 +302,9 @@ impl Session {
         self.interrupt();
         self.drop_output();
         self.end_input();
+        #[cfg(unix)]
+        self.open_files
+            .let_go(matches!(self.stop.how(), Some(crate::stop::Stop::Exit(_))));
         crate::task::end_session(self);
     }
 
@@ -338,6 +345,8 @@ impl Session {
         if over {
             self.drop_output();
             self.end_input();
+            #[cfg(unix)]
+            self.open_files.let_go(true);
         }
         over
     }
@@ -502,16 +511,12 @@ impl Session {
     /// after its exit); what it wrote before stays where it went once flushed.
     fn drop_output(&self) {
         #[cfg(unix)]
-        if let Ok(null) = std::fs::OpenOptions::new().write(true).open("/dev/null") {
-            use std::os::fd::AsRawFd as _;
-            for f in &self.files[1..] {
-                let f = f.load(Ordering::Acquire);
-                if f != 0 {
-                    // SAFETY: a C stream the session's handle object keeps open while the session
-                    // lives; `dup2` replaces its descriptor atomically with one onto `/dev/null`,
-                    // which the stream keeps writing to.
-                    unsafe { libc::dup2(null.as_raw_fd(), libc::fileno(f as *mut libc::FILE)) };
-                }
+        for f in &self.files[1..] {
+            let f = f.load(Ordering::Acquire);
+            if f != 0 {
+                // SAFETY: a C stream the session's handle object keeps open while the session
+                // lives, which goes on writing to its descriptor.
+                crate::open_files::point_at_null(unsafe { libc::fileno(f as *mut libc::FILE) });
             }
         }
     }
@@ -544,6 +549,12 @@ impl Session {
     #[cfg(target_os = "linux")]
     pub(crate) fn note_effects_at(&self, at: usize) {
         self.effects_at.store(at, Ordering::Release);
+    }
+
+    /// spec 044 FR46: what the session has open.
+    #[cfg(unix)]
+    pub(crate) fn open_files(&self) -> &Arc<crate::open_files::OpenFiles> {
+        &self.open_files
     }
 
     pub(crate) fn own_files(&self) -> &crate::runs::OwnFiles {

@@ -109,7 +109,7 @@ pub fn on() -> bool {
 
 /// Turns the fast path off for the worker's life, saying why on the worker's standard error.
 pub fn turn_off(why: String) {
-    eprintln!("slean server: {why}; the fast path is off");
+    slean_base::eprintln!("slean server: {why}; the fast path is off");
     FAST.with(|f| *lock(&f.off) = Some(why));
 }
 

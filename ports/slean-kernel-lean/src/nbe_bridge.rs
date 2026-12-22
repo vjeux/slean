@@ -99,7 +99,7 @@ fn one_line(s: &str) -> String {
 fn log_line(line: &str) {
     match slean_base::log("fast-kernel") {
         Some(t) => t.write(&format!("{line}\n")),
-        None => eprintln!("{line}"),
+        None => slean_base::eprintln!("{line}"),
     }
 }
 

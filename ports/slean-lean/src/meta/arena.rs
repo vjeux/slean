@@ -540,7 +540,7 @@ fn report(s: &Stats) {
     if s.questions == 0 {
         return;
     }
-    eprintln!(
+    slean_base::eprintln!(
         "{}-shadow arena: kept for {} of {} questions, session for {}, configuration key differs on {}, input not decoded on {} (entering {:.1} ms, leaving {:.1} ms)",
         s.class,
         s.kept,
@@ -555,7 +555,7 @@ fn report(s: &Stats) {
         let mut why: Vec<(&String, &u64)> = s.fallbacks.iter().flat_map(|m| m.iter()).collect();
         why.sort_by(|a, b| b.1.cmp(a.1));
         why.truncate(12);
-        eprintln!(
+        slean_base::eprintln!(
             "{}-native: answered {}, stuck {}, Obj engine {} (native {:.1} ms, setup {:.1} ms); falling back: {:?}",
             s.class,
             s.promoted[0],
@@ -571,7 +571,7 @@ fn report(s: &Stats) {
             .iter()
             .map(|x| x.load(std::sync::atomic::Ordering::Relaxed))
             .collect();
-        eprintln!(
+        slean_base::eprintln!(
             "{}-shadow setup (this thread, all classes) ms: begin {:.1}, inputs {:.1}, collect {:.1}, hints {:.1}, contexts {:.1}, lend+rest {:.1}, start {:.1}",
             s.class,
             t[0] as f64 / 1e6,
@@ -6772,7 +6772,7 @@ fn shadow_at(
                 with_stats(|s| {
                     let s = &mut s[class as usize];
                     if s.key_mismatch == 0 {
-                        eprintln!(
+                        slean_base::eprintln!(
                             "{}-shadow: configuration key native {native:#x} Lean {lean:#x}",
                             s.class
                         );

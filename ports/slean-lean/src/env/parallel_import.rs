@@ -350,7 +350,9 @@ impl Prefetch {
                 _ => Some("one of them failed".into()),
             };
             if let Some(d) = diff {
-                eprintln!("slean: parallel-import-check: {name}: the worker's state differs ({d})");
+                slean_base::eprintln!(
+                    "slean: parallel-import-check: {name}: the worker's state differs ({d})"
+                );
             }
             return Some(s);
         }

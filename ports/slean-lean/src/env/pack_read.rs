@@ -1029,7 +1029,7 @@ pub fn package_packs(dir: &Path) -> Arc<Vec<PathBuf>> {
                         Ok(raw) => out.push(raw),
                         Err(e) => {
                             failed = true;
-                            eprintln!("slean: {e}");
+                            slean_base::eprintln!("slean: {e}");
                         }
                     }
                 }

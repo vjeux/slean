@@ -768,14 +768,17 @@ fn with_counts(f: impl FnOnce(&mut Counts)) {
             let Some(c) = g.as_ref() else {
                 return;
             };
-            eprintln!(
+            slean_base::eprintln!(
                 "synth-native: answered {}, declined {}, skipped {} (at most {} steps)",
-                c.answered, c.declined, c.skipped, c.max_steps
+                c.answered,
+                c.declined,
+                c.skipped,
+                c.max_steps
             );
             let mut rs: Vec<_> = c.decline_reasons.iter().collect();
             rs.sort_by(|a, b| b.1.cmp(a.1));
             for (r, n) in rs.iter().take(15) {
-                eprintln!("synth-native declined {n}: {r}");
+                slean_base::eprintln!("synth-native declined {n}: {r}");
             }
         })
     });

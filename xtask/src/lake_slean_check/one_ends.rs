@@ -1,7 +1,7 @@
 //! Step 105 (spec 044 FR10): modules whose `lean` ends in the middle (a stack that overflows, a call of a
 //! function nobody defined, a size no machine has), beside healthy ones, as in stock Lean's build: each
-//! fails alone, with its exit code. And a module that breaks Lake's process (FR40): the build ends, names
-//! it, and the next one goes on from there.
+//! fails alone, with its exit code, and the others get the file one of them had locked. And a module that
+//! breaks Lake's process (FR40): the build ends, names it, and the next one goes on from there.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -24,6 +24,20 @@ const MODULES: &[(&str, &str)] = &[
         "Elab",
         "import Lean\nimport X.Extern\nopen Lean Elab Term\nelab \"once_value\" : term => return mkNatLit (once 2)\nelab \"often_value\" : term => return mkNatLit (often 300000)\n",
     ),
+    // one ends with a file locked, which the other waits for
+    (
+        "Locks",
+        "partial def deep (n : Nat) : Nat := deep (n + 1) + 1\n#eval show IO Unit from do\n  let h ← IO.FS.Handle.mk \"the.lock\" .write\n  h.lock\n  try IO.println s!\"{deep (← IO.monoMsNow)}\"\n  finally h.unlock\n",
+    ),
+    (
+        "Waits",
+        "#eval show IO Unit from do\n  IO.sleep 1500\n  let h ← IO.FS.Handle.mk \"the.lock\" .write\n  h.lock\n",
+    ),
+    // a file an import's initializer opens, for each of the modules that share the import
+    (
+        "Log",
+        "initialize log : IO.FS.Handle ← IO.FS.Handle.mk \"shared.log\" .append\n",
+    ),
     // called by the interpreter, then by a loop that is compiled while it runs
     ("Once", "import X.Elab\ndef w : Nat := once_value\n"),
     ("Often", "import X.Elab\ndef w : Nat := often_value\n"),
@@ -32,7 +46,8 @@ const MODULES: &[(&str, &str)] = &[
 /// A module that raises a segmentation fault after 1.5 seconds.
 const CRASHES: &str = "unsafe def boom (n : Nat) : IO Unit := do\n  IO.sleep 1500\n  let p : Nat × Nat := unsafeCast n\n  IO.println s!\"{p.1}\"\n#eval boom 0x200000000000\n";
 
-/// What `lake build` gives: its exit code, and each module that failed with the code its `lean` ended with.
+/// What `lake build` gives: its exit code, each module that failed with the code its `lean` ended with, and
+/// what the modules wrote to one file.
 fn build(dir: &Path, lake: &Path, env: &[(&str, &str)]) -> Result<String, String> {
     super::write(
         &dir.join("lakefile.toml"),
@@ -42,7 +57,10 @@ fn build(dir: &Path, lake: &Path, env: &[(&str, &str)]) -> Result<String, String
         super::write(&dir.join(format!("X/{name}.lean")), text)?;
     }
     for i in 0..8 {
-        let text = format!("import Lean\ntheorem h : {i} = {i} := rfl\n#eval IO.sleep 300\n");
+        let text = format!(
+            "import Lean\nimport X.Log\ntheorem h : {i} = {i} := rfl\n#eval IO.sleep {}\n#eval log.putStrLn \"{i}\"\n",
+            100 * i
+        );
         super::write(&dir.join(format!("X/Healthy{i}.lean")), &text)?;
     }
     let out = Command::new(lake)
@@ -64,10 +82,14 @@ fn build(dir: &Path, lake: &Path, env: &[(&str, &str)]) -> Result<String, String
         }
     }
     ends.sort_unstable();
+    let log = std::fs::read_to_string(dir.join("shared.log")).unwrap_or_default();
+    let mut log: Vec<&str> = log.lines().collect();
+    log.sort_unstable();
     Ok(format!(
-        "exit {:?}; failed: {}",
+        "exit {:?}; failed: {}; logged {}",
         out.status.code(),
-        ends.join(", ")
+        ends.join(", "),
+        log.join(" ")
     ))
 }
 
