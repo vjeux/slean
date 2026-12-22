@@ -471,20 +471,45 @@ structure Newer (P Q : Prog) : Prop where
   fns : ∀ f, (P.fns f = none ∧ Q.fns f = none) ∨ ∃ g g', P.fns f = some g ∧ Q.fns f = some g' ∧ g'.sig = g.sig ∧
     movedB [] g.body g'.body = true
 
-def Sim (P : Prog) : Conf → Out → Prop
-  | .call f H vs, r => ∀ G, Less G H → r ≠ .bad →
-      ∃ r', Run P (.call f G vs) r' ∧ After G H (fun _ => False) r' r
+/-- How a run of the old code goes beside one of the new that is stopped, or ends, after `n` steps: it goes
+bad; or it comes to the same after as many. -/
+def Beside (P : Prog) (n : Nat) (c : Conf) (G H : Heap) (at_ : Nat → Prop) (r : Out) : Prop :=
+  (∃ m, Run P m c .bad) ∨ ∃ r', Run P n c r' ∧ ((r = .confused ∧ r' = .confused) ∨ (r = .more ∧ r' = .more) ∨
+    ∃ G' H' v, r = .ok H' v ∧ r' = .ok G' v ∧ Less G' H' ∧ Still G H at_ G' H')
+
+theorem Beside.trans {P n c G H G1 H1 at_ at0 at1 r} (h : Still G H at0 G1 H1) (h' : Beside P n c G1 H1 at1 r)
+    (h0 : ∀ a, at0 a → at_ a) (h1 : ∀ a, G a = none → H a ≠ none → ¬ at_ a → ¬ at1 a) : Beside P n c G H at_ r := by
+  rcases h' with h' | ⟨r', h2, h' | h' | ⟨G', H', v, e1, e2, h3, h4⟩⟩
+  · exact .inl h'
+  · exact .inr ⟨r', h2, .inl h'⟩
+  · exact .inr ⟨r', h2, .inr (.inl h')⟩
+  · refine .inr ⟨r', h2, .inr (.inr ⟨G', H', v, e1, e2, h3, ?_⟩)⟩
+    exact Still.trans (at_ := at_) (fun a h4 h5 h6 => h a h4 h5 fun h7 => h6 (h0 a h7)) h4 h1
+
+theorem Beside.mono {P n c G H at_ at1 r} (h : Beside P n c G H at_ r) (hm : ∀ a, at_ a → at1 a) :
+    Beside P n c G H at1 r :=
+  h.trans (at0 := fun _ => False) .refl (fun _ h => h.elim) fun a _ _ h1 h2 => h1 (hm a h2)
+
+/-- What a run of the rest is to one of the whole. -/
+theorem Beside.lift {P n c c' G H at_ r} (k : Nat → Nat) (h : Beside P n c G H at_ r)
+    (f : ∀ m r', Run P m c r' → Run P (k m) c' r') : Beside P (k n) c' G H at_ r := by
+  rcases h with ⟨m, h⟩ | ⟨r', h, h1⟩
+  · exact .inl ⟨_, f m _ h⟩
+  · exact .inr ⟨r', f n _ h, h1⟩
+
+def Sim (P : Prog) (n : Nat) : Conf → Out → Prop
+  | .call f H vs, r => ∀ G, Less G H → r ≠ .bad → Beside P n (.call f G vs) G H (fun _ => False) r
   | .code g' H e js u, r => ∀ g is G pend t, g'.sig = g.sig → movedB [] g.body g'.body = true → Less G H →
       Pend G H e pend → movedI pend is t js u = true → r ≠ .bad →
-      ∃ r', Run P (.code g G e is t) r' ∧ After G H (cells e pend) r' r
+      Beside P n (.code g G e is t) G H (cells e pend) r
 
 /-- The frees the old code does first. -/
-theorem lead {P : Prog} {g : Fn} {H e js u r}
+theorem lead {P : Prog} {n : Nat} {g : Fn} {H e js u r}
     (base : ∀ is G pend t, (∀ x is', is = .del x :: is' → (∃ js', js = .del x :: js') ∨
       ∃ y js', js = .del y :: js' ∧ y ∈ pend) → Less G H → Pend G H e pend → movedI pend is t js u = true →
-      ∃ r', Run P (.code g G e is t) r' ∧ After G H (cells e pend) r' r) :
+      Beside P n (.code g G e is t) G H (cells e pend) r) :
     ∀ is G pend t, Less G H → Pend G H e pend → movedI pend is t js u = true →
-      ∃ r', Run P (.code g G e is t) r' ∧ After G H (cells e pend) r' r := by
+      Beside P n (.code g G e is t) G H (cells e pend) r := by
   intro is
   induction is with
   | nil => intro G pend t h1 h2 h3; exact base [] G pend t (fun _ _ e => by cases e) h1 h2 h3
@@ -498,8 +523,8 @@ theorem lead {P : Prog} {g : Fn} {H e js u r}
       · exact base _ G pend t (fun x' is' e2 => .inr ⟨y, js', e1, hy⟩) h1 h2 h3
       · cases he : e x with
         | imm n =>
-          obtain ⟨r', h5, h6⟩ := ih G (x :: pend) t h1 (h2.addImm hx he) h4
-          refine ⟨r', .delImm he h5, h6.trans (at0 := fun _ => False) .refl (fun _ h => h.elim) fun a _ _ h7 => ?_⟩
+          have h6 := (ih G (x :: pend) t h1 (h2.addImm hx he) h4).lift id fun _ _ h => .delImm he h
+          refine h6.trans (at0 := fun _ => False) .refl (fun _ h => h.elim) fun a _ _ h7 => ?_
           rintro ⟨y, hy, h8⟩
           rcases List.mem_cons.1 hy with e1 | hy
           · subst e1; rw [he] at h8; cases h8
@@ -512,9 +537,9 @@ theorem lead {P : Prog} {g : Fn} {H e js u r}
               by_cases e1 : b = a
               · subst e1; left; simp
               · rw [Heap.set_ne _ _ e1]; exact h1 b
-            obtain ⟨r', h5, h6⟩ := ih (G.set a none) (x :: pend) t hl
-              (h2.add hx he (by rw [hc]; simp) (by rw [h1.some hc]; simp)) h4
-            refine ⟨r', .del he hc hn h5, h6.trans (at0 := fun _ => False) (G := G) (H := H) ?_ (fun _ h => h.elim) ?_⟩
+            have h6 := (ih (G.set a none) (x :: pend) t hl
+              (h2.add hx he (by rw [hc]; simp) (by rw [h1.some hc]; simp)) h4).lift id fun _ _ h => .del he hc hn h
+            refine h6.trans (at0 := fun _ => False) (G := G) (H := H) ?_ (fun _ h => h.elim) ?_
             · intro b h7 h8 _
               have e1 : b ≠ a := fun e => by subst e; rw [hc] at h7; cases h7
               exact ⟨rfl, by rw [Heap.set_ne _ _ e1]; exact h7⟩
@@ -523,16 +548,13 @@ theorem lead {P : Prog} {g : Fn} {H e js u r}
               rcases List.mem_cons.1 hy with e1 | hy
               · subst e1; rw [he] at h10; cases h10; rw [hc] at h7; cases h7
               · exact h9 ⟨y, hy, h10⟩
-          · exact ⟨.bad, .delBad he fun c h5 h6 => hc ⟨c, h5, h6⟩, .inl rfl⟩
+          · exact .inl ⟨0, .delBad he fun c h5 h6 => hc ⟨c, h5, h6⟩⟩
     · exact base _ G pend t (fun x is' e2 => by cases e2; exact absurd ⟨x, rfl⟩ hd) h1 h2 h3
 
 theorem movedB_mk {pend b b'} : movedB pend b b' = movedI pend b.is b.tm b'.is b'.tm := by
   cases b; cases b'; simp [movedB, Body.is, Body.tm]
 
 theorem Pend.nil (G H e) : Pend G H e [] := ⟨fun x h => (by cases h), fun x _ h => (by cases h), List.nodup_nil⟩
-
-theorem After.mono {G H at_ at1 r' r} (h : After G H at_ r' r) (hm : ∀ a, at_ a → at1 a) : After G H at1 r' r :=
-  h.trans (at0 := fun _ => False) .refl (fun _ h => h.elim) fun a _ _ h1 h2 => h1 (hm a h2)
 
 theorem tag_less {G H v k p} (h : Less G H) (ht : tagOf H v = some (k, p)) :
     (∃ a, v = .ptr a ∧ G a = none) ∨ tagOf G v = some (k, p) := by
@@ -584,7 +606,8 @@ theorem pick_moved {pend t} : ∀ {as as' : List Alt}, movedA pend as as' = true
 
 /-- Every run of the new program that ends well, or on a confused value, is one of the old program, or the
 old one goes bad. -/
-theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run Q c r) : Sim P c r := by
+theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {n c r} (hr : Run Q n c r) :
+    Sim P n c r := by
   have hsig : ∀ f, Q.sig f = P.sig f := fun f => by rw [hN.world]
   -- the head of the old code is no `del` when that of the new is none
   have nodel : ∀ {pend : List Nat} {is js : List Instr}, (∀ x is', is = .del x :: is' → (∃ js', js = .del x :: js') ∨
@@ -594,21 +617,20 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run
     · exact h2 _ _ h3
     · exact h2 _ _ h3
   -- a step that leaves `v` in `x`, and the rest
-  have next : ∀ {g' : Fn} {H1 e x v js u r} {g : Fn} {is G H G1 pend t}, Sim P (.code g' H1 (upd e x v) js u) r →
+  have next : ∀ {n : Nat} {g' : Fn} {H1 e x v js u r} {g : Fn} {is G H G1 pend t}, Sim P n (.code g' H1 (upd e x v) js u) r →
       g'.sig = g.sig → movedB [] g.body g'.body = true → Less G1 H1 → Still G H (fun _ => False) G1 H1 →
       Pend G H e pend → x ∉ pend → movedI pend is t js u = true → r ≠ .bad →
-      ∃ r', Run P (.code g G1 (upd e x v) is t) r' ∧ After G H (cells e pend) r' r := by
-    intro g' H1 e x v js u r g is G H G1 pend t ih h1 h2 h3 h4 h5 h6 h7 h8
-    obtain ⟨r', h9, h10⟩ := ih g is G1 pend t h1 h2 h3 ((h5.still h4).bind h6) h7 h8
-    exact ⟨r', h9, h10.trans h4 (fun _ h => h.elim) fun a _ _ h11 h12 => h11 ((cells_bind h6 a).1 h12)⟩
+      Beside P n (.code g G1 (upd e x v) is t) G H (cells e pend) r := by
+    intro n g' H1 e x v js u r g is G H G1 pend t ih h1 h2 h3 h4 h5 h6 h7 h8
+    exact (ih g is G1 pend t h1 h2 h3 ((h5.still h4).bind h6) h7 h8).trans h4 (fun _ h => h.elim)
+      fun a _ _ h11 h12 => h11 ((cells_bind h6 a).1 h12)
   -- a step on an object both have, and the rest
-  have step : ∀ {g' : Fn} {H1 e js u r} {g : Fn} {is G H G1 pend t}, Sim P (.code g' H1 e js u) r →
+  have step : ∀ {n : Nat} {g' : Fn} {H1 e js u r} {g : Fn} {is G H G1 pend t}, Sim P n (.code g' H1 e js u) r →
       g'.sig = g.sig → movedB [] g.body g'.body = true → Less G1 H1 → Still G H (fun _ => False) G1 H1 →
       Pend G H e pend → movedI pend is t js u = true → r ≠ .bad →
-      ∃ r', Run P (.code g G1 e is t) r' ∧ After G H (cells e pend) r' r := by
-    intro g' H1 e js u r g is G H G1 pend t ih h1 h2 h3 h4 h5 h7 h8
-    obtain ⟨r', h9, h10⟩ := ih g is G1 pend t h1 h2 h3 (h5.still h4) h7 h8
-    exact ⟨r', h9, h10.trans h4 (fun _ h => h.elim) fun a _ _ h11 h12 => h11 h12⟩
+      Beside P n (.code g G1 e is t) G H (cells e pend) r := by
+    intro n g' H1 e js u r g is G H G1 pend t ih h1 h2 h3 h4 h5 h7 h8
+    exact (ih g is G1 pend t h1 h2 h3 (h5.still h4) h7 h8).trans h4 (fun _ h => h.elim) fun a _ _ h11 h12 => h11 h12
   -- the new code writes a cell the old one has freed
   have reuse : ∀ {G H e pend y k ys H1 v}, Less G H → Pend G H e pend → y ∈ pend →
       Eval Q H e (.reuse y k ys) (.ok H1 v) → ∃ G1, Eval P G e (.ctor k true ys) (.ok G1 v) ∧ Less G1 H1 ∧
@@ -622,16 +644,20 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run
       have e1 : b ≠ a := fun e => h5 (by rw [e]; exact hx)
       rw [Heap.set_ne _ _ e1, Heap.set_ne _ _ e1]; exact ⟨rfl, h3⟩
   induction hr with
-  | @fn f H vs g' r hf hl ha _ ih =>
+  | @stop c =>
+    cases c with
+    | call f H vs => intro G _ _; exact .inr ⟨_, .stop, .inr (.inl ⟨rfl, rfl⟩)⟩
+    | code g' H e js u => intro g is G pend t _ _ _ _ _ _; exact .inr ⟨_, .stop, .inr (.inl ⟨rfl, rfl⟩)⟩
+  | @fn n f H vs g' r hf hl ha _ ih =>
     intro G hG hr
     rcases hN.fns f with ⟨_, h1⟩ | ⟨g, g1, h1, h2, h3, h4⟩
     · rw [hf] at h1; cases h1
     · rw [hf] at h2; cases h2
-      obtain ⟨r', h5, h6⟩ := ih g g.body.is G [] g.body.tm h3 h4 hG (.nil ..) (by rw [← movedB_mk]; exact h4) hr
-      rw [h3] at h5 hl
-      exact ⟨r', .fn h1 hl (by rw [← hsig]; exact ha) h5, h6.mono fun a ⟨x, hx, _⟩ => by cases hx⟩
+      have h6 := ih g g.body.is G [] g.body.tm h3 h4 hG (.nil ..) (by rw [← movedB_mk]; exact h4) hr
+      rw [h3] at h6 hl
+      exact (h6.lift (· + 1) fun _ _ h => .fn h1 hl (by rw [← hsig]; exact ha) h).mono fun a ⟨x, hx, _⟩ => by cases hx
   | dangling => intro _ _ h; exact absurd rfl h
-  | misgiven ha => intro G _ _; exact ⟨_, .misgiven (by rw [← hsig]; exact ha), .inr (.inl ⟨rfl, rfl⟩)⟩
+  | misgiven ha => intro G _ _; exact .inr ⟨_, .misgiven (by rw [← hsig]; exact ha), .inl ⟨rfl, rfl⟩⟩
   | @extern f H vs H' v hf ha hl hx =>
     intro G hG _
     have h0 : P.fns f = none := by
@@ -640,10 +666,10 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run
       · rw [hf] at h2; cases h2
     by_cases hc : ∃ a, From G vs a ∧ G a = none
     · obtain ⟨a, h1, h2⟩ := hc
-      exact ⟨_, .dangling (by rw [← hsig]; exact ha) (by rw [← hsig]; exact hl) h1 h2, .inl rfl⟩
+      exact .inl ⟨0, .dangling (by rw [← hsig]; exact ha) (by rw [← hsig]; exact hl) h1 h2⟩
     · have hx : P.extern f H vs H' v := by rw [← hN.world]; exact hx
       obtain ⟨G', h1, h2, h3⟩ := hB.extern hx hG fun a h4 h5 => hc ⟨a, h4, h5⟩
-      exact ⟨_, .extern h0 (by rw [← hsig]; exact ha) (by rw [← hsig]; exact hl) h1,
+      exact .inr ⟨_, .extern h0 (by rw [← hsig]; exact ha) (by rw [← hsig]; exact hl) h1,
         .inr (.inr ⟨G', H', v, rfl, rfl, h2, h3⟩)⟩
   | bad => intro _ _ _ _ _ _ _ _ _ _ h; exact absurd rfl h
   | @confused g' H e x o ex js u hx =>
@@ -653,75 +679,84 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run
     · subst e2; subst e3
       obtain ⟨r', h5, h6⟩ := eval_less hN.world hG hx (by simp)
       rcases h6 with e4 | ⟨_, e4⟩ | ⟨_, _, _, e4, _⟩
-      · subst e4; exact ⟨_, .bad h5, .inl rfl⟩
-      · subst e4; exact ⟨_, .confused h5, .inr (.inl ⟨rfl, rfl⟩)⟩
+      · subst e4; exact .inl ⟨0, .bad h5⟩
+      · subst e4; exact .inr ⟨_, .confused h5, .inl ⟨rfl, rfl⟩⟩
       · cases e4
     · subst e3; cases hx
-  | @bind g' H e x js u H1 v r o ex hx ho _ ih =>
+  | @bind n g' H e x js u H1 v r o ex hx ho _ ih =>
     intro g is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨e1, is', e2, h3, ⟨e3, h4⟩ | ⟨k, y, ys, e3, e4, hy, h4⟩⟩ := moved_let (nodel hd fun _ _ e => by cases e) hm
     · subst e2; subst e3
       obtain ⟨r', h5, h6⟩ := eval_less hN.world hG hx (by simp)
       rcases h6 with e4 | ⟨e4, _⟩ | ⟨G1, H2, v', e4, e5, h7, h8⟩
-      · subst e4; exact ⟨_, .bad h5, .inl rfl⟩
+      · subst e4; exact .inl ⟨0, .bad h5⟩
       · cases e4
       · cases e4; subst e5
-        obtain ⟨r1, h9, h10⟩ := next ih h1 h2 h7 h8 hp h3 h4 hr
-        exact ⟨r1, .bind h5 ho h9, h10⟩
+        exact (next ih h1 h2 h7 h8 hp h3 h4 hr).lift id fun _ _ h => .bind h5 ho h
     · subst e2; subst e3; subst e4
       obtain ⟨G1, h5, h6, h7⟩ := reuse hG hp hy hx
       have hx' : x ∉ pend.erase y := fun h => h3 (List.mem_of_mem_erase h)
-      obtain ⟨r1, h9, h10⟩ := ih g is' G1 (pend.erase y) t h1 h2 h6 ((hp.take hy h7).bind hx') h4 hr
-      refine ⟨r1, .bind h5 ho h9, h10.trans h7 (fun a ha => ⟨y, hy, ha⟩) fun a _ _ h11 h12 => ?_⟩
+      have h10 := (ih g is' G1 (pend.erase y) t h1 h2 h6 ((hp.take hy h7).bind hx') h4 hr).lift id
+        fun _ _ h => .bind h5 ho h
+      refine h10.trans h7 (fun a ha => ⟨y, hy, ha⟩) fun a _ _ h11 h12 => ?_
       exact cells_erase h11 ((cells_bind hx' a).1 h12)
   | callBad => intro _ _ _ _ _ _ _ _ _ _ h; exact absurd rfl h
-  | @callConfused g' H e x o f ys js u _ ih =>
+  | @callConfused n g' H e x o f ys js u _ ih =>
     intro g is G pend t h1 h2 hG hp hm _
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨e1, is', e2, h3, ⟨e3, _⟩ | ⟨_, _, _, _, e3, _⟩⟩ := moved_let (nodel hd fun _ _ e => by cases e) hm
     · subst e2; subst e3
-      obtain ⟨r', h5, h6⟩ := ih G hG (by simp)
-      rcases h6 with e4 | ⟨_, e4⟩ | ⟨_, _, _, e4, _⟩
-      · subst e4; exact ⟨_, .callBad h5, .inl rfl⟩
-      · subst e4; exact ⟨_, .callConfused h5, .inr (.inl ⟨rfl, rfl⟩)⟩
+      rcases ih G hG (by simp) with ⟨m, h5⟩ | ⟨r', h5, ⟨_, e4⟩ | ⟨e4, _⟩ | ⟨_, _, _, e4, _⟩⟩
+      · exact .inl ⟨m, .callBad h5⟩
+      · subst e4; exact .inr ⟨_, .callConfused h5, .inl ⟨rfl, rfl⟩⟩
+      · cases e4
       · cases e4
     · cases e3
-  | @call g' H e x f ys js u H1 v r o _ ho _ ih1 ih2 =>
+  | @callMore n g' H e x o f ys js u _ ih =>
+    intro g is G pend t h1 h2 hG hp hm _
+    refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
+    obtain ⟨e1, is', e2, h3, ⟨e3, _⟩ | ⟨_, _, _, _, e3, _⟩⟩ := moved_let (nodel hd fun _ _ e => by cases e) hm
+    · subst e2; subst e3
+      rcases ih G hG (by simp) with ⟨m, h5⟩ | ⟨r', h5, ⟨e4, _⟩ | ⟨_, e4⟩ | ⟨_, _, _, e4, _⟩⟩
+      · exact .inl ⟨m, .callBad h5⟩
+      · cases e4
+      · subst e4; exact .inr ⟨_, .callMore h5, .inr (.inl ⟨rfl, rfl⟩)⟩
+      · cases e4
+    · cases e3
+  | @call n g' H e x f ys js u H1 v r o m _ ho _ ih1 ih2 =>
     intro g is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨e1, is', e2, h3, ⟨e3, h4⟩ | ⟨_, _, _, _, e3, _⟩⟩ := moved_let (nodel hd fun _ _ e => by cases e) hm
     · subst e2; subst e3
-      obtain ⟨r', h5, h6⟩ := ih1 G hG (by simp)
-      rcases h6 with e4 | ⟨e4, _⟩ | ⟨G1, H2, v', e4, e5, h7, h8⟩
-      · subst e4; exact ⟨_, .callBad h5, .inl rfl⟩
+      rcases ih1 G hG (by simp) with ⟨m, h5⟩ | ⟨r', h5, ⟨e4, _⟩ | ⟨e4, _⟩ | ⟨G1, H2, v', e4, e5, h7, h8⟩⟩
+      · exact .inl ⟨m, .callBad h5⟩
+      · cases e4
       · cases e4
       · cases e4; subst e5
-        obtain ⟨r1, h9, h10⟩ := next ih2 h1 h2 h7 h8 hp h3 h4 hr
-        exact ⟨r1, .call h5 ho h9, h10⟩
+        exact (next ih2 h1 h2 h7 h8 hp h3 h4 hr).lift (m + ·) fun _ _ h => .call h5 ho h
     · cases e3
-  | @callMistyped g' H e x f ys js u H1 v _ hv ih =>
+  | @callMistyped n g' H e x f ys js u H1 v _ hv ih =>
     intro g is G pend t h1 h2 hG hp hm _
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨e1, is', e2, h3, ⟨e3, h4⟩ | ⟨_, _, _, _, e3, _⟩⟩ := moved_let (nodel hd fun _ _ e => by cases e) hm
     · subst e2; subst e3
-      obtain ⟨r', h5, h6⟩ := ih G hG (by simp)
-      rcases h6 with e4 | ⟨e4, _⟩ | ⟨G1, H2, v', e4, e5, h7, h8⟩
-      · subst e4; exact ⟨_, .callBad h5, .inl rfl⟩
+      rcases ih G hG (by simp) with ⟨m, h5⟩ | ⟨r', h5, ⟨e4, _⟩ | ⟨e4, _⟩ | ⟨G1, H2, v', e4, e5, h7, h8⟩⟩
+      · exact .inl ⟨m, .callBad h5⟩
       · cases e4
-      · cases e4; subst e5; exact ⟨_, .callMistyped h5 hv, .inr (.inl ⟨rfl, rfl⟩)⟩
+      · cases e4
+      · cases e4; subst e5; exact .inr ⟨_, .callMistyped h5 hv, .inl ⟨rfl, rfl⟩⟩
     · cases e3
-  | @apply g' H e x y ys js u H1 v r o hx ho _ ih =>
+  | @apply n g' H e x y ys js u H1 v r o hx ho _ ih =>
     intro g is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨e1, is', e2, h3, ⟨e3, h4⟩ | ⟨_, _, _, _, e3, _⟩⟩ := moved_let (nodel hd fun _ _ e => by cases e) hm
     · subst e2; subst e3
       by_cases hc : ∃ a, From G ((Arg.var y :: ys).map e.arg) a ∧ G a = none
-      · obtain ⟨a, h5, h6⟩ := hc; exact ⟨_, .applyDangling h5 h6, .inl rfl⟩
+      · obtain ⟨a, h5, h6⟩ := hc; exact .inl ⟨0, .applyDangling h5 h6⟩
       · have hx : P.apply H ((Arg.var y :: ys).map e.arg) H1 v := by rw [← hN.world]; exact hx
         obtain ⟨G1, h5, h7, h8⟩ := hB.apply hx hG fun a h4 h5 => hc ⟨a, h4, h5⟩
-        obtain ⟨r1, h9, h10⟩ := next ih h1 h2 h7 h8 hp h3 h4 hr
-        exact ⟨r1, .apply h5 ho h9, h10⟩
+        exact (next ih h1 h2 h7 h8 hp h3 h4 hr).lift id fun _ _ h => .apply h5 ho h
     · cases e3
   | applyDangling => intro _ _ _ _ _ _ _ _ _ _ h; exact absurd rfl h
   | @applyMistyped g' H e x y ys js u H1 v hx hv =>
@@ -730,10 +765,10 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run
     obtain ⟨e1, is', e2, h3, ⟨e3, h4⟩ | ⟨_, _, _, _, e3, _⟩⟩ := moved_let (nodel hd fun _ _ e => by cases e) hm
     · subst e2; subst e3
       by_cases hc : ∃ a, From G ((Arg.var y :: ys).map e.arg) a ∧ G a = none
-      · obtain ⟨a, h5, h6⟩ := hc; exact ⟨_, .applyDangling h5 h6, .inl rfl⟩
+      · obtain ⟨a, h5, h6⟩ := hc; exact .inl ⟨0, .applyDangling h5 h6⟩
       · have hx : P.apply H ((Arg.var y :: ys).map e.arg) H1 v := by rw [← hN.world]; exact hx
         obtain ⟨G1, h5, h7, h8⟩ := hB.apply hx hG fun a h4 h5 => hc ⟨a, h4, h5⟩
-        exact ⟨_, .applyMistyped h5 hv, .inr (.inl ⟨rfl, rfl⟩)⟩
+        exact .inr ⟨_, .applyMistyped h5 hv, .inl ⟨rfl, rfl⟩⟩
     · cases e3
   | @mistyped g' H e x ex js u H1 v hx hv =>
     intro g is G pend t h1 h2 hG hp hm _
@@ -742,109 +777,100 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run
     · subst e2; subst e3
       obtain ⟨r', h5, h6⟩ := eval_less hN.world hG hx (by simp)
       rcases h6 with e4 | ⟨e4, _⟩ | ⟨G1, H2, v', e4, e5, h7, h8⟩
-      · subst e4; exact ⟨_, .bad h5, .inl rfl⟩
+      · subst e4; exact .inl ⟨0, .bad h5⟩
       · cases e4
-      · cases e4; subst e5; exact ⟨_, .mistyped h5 hv, .inr (.inl ⟨rfl, rfl⟩)⟩
+      · cases e4; subst e5; exact .inr ⟨_, .mistyped h5 hv, .inl ⟨rfl, rfl⟩⟩
     · subst e2; subst e3; subst e4
       obtain ⟨G1, h5, _⟩ := reuse hG hp hy hx
-      exact ⟨_, .mistyped h5 hv, .inr (.inl ⟨rfl, rfl⟩)⟩
-  | @jdecl g' H e j ps b' js u r _ ih =>
+      exact .inr ⟨_, .mistyped h5 hv, .inl ⟨rfl, rfl⟩⟩
+  | @jdecl n g' H e j ps b' js u r _ ih =>
     intro g is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨b, is', e1, _, h4⟩ := moved_jdecl (nodel hd fun _ _ e => by cases e) hm
     subst e1
-    obtain ⟨r', h5, h6⟩ := step ih h1 h2 hG .refl hp h4 hr
-    exact ⟨r', .jdecl h5, h6⟩
-  | @set g' H e x i y js u a c r hx hc hn hi _ ih =>
+    exact (step ih h1 h2 hG .refl hp h4 hr).lift id fun _ _ h => .jdecl h
+  | @set n g' H e x i y js u a c r hx hc hn hi _ ih =>
     intro g is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨is', e1, h4⟩ := moved_simple (by rfl) (nodel hd fun _ _ e => by cases e) hm
     subst e1
     rcases hG a with h5 | h5
-    · exact ⟨_, .setBad hx (fun c h6 => by rw [h5] at h6; cases h6), .inl rfl⟩
-    · obtain ⟨r', h6, h7⟩ := step ih h1 h2 (hG.set _) (still_set (.inl (by rw [h5, hc]; simp))) hp h4 hr
-      exact ⟨r', .set hx (h5.trans hc) hn hi h6, h7⟩
+    · exact .inl ⟨0, .setBad hx (fun c h6 => by rw [h5] at h6; cases h6)⟩
+    · exact (step ih h1 h2 (hG.set _) (still_set (.inl (by rw [h5, hc]; simp))) hp h4 hr).lift id fun _ _ h => .set hx (h5.trans hc) hn hi h
   | setBad => intro _ _ _ _ _ _ _ _ _ _ h; exact absurd rfl h
   | @setConfused g' H e x i y js u hx =>
     intro g is G pend t h1 h2 hG hp hm _
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨is', e1, h4⟩ := moved_simple (by rfl) (nodel hd fun _ _ e => by cases e) hm
     subst e1
-    exact ⟨_, .setConfused fun a c h5 h6 => hx a c h5 (hG.some h6), .inr (.inl ⟨rfl, rfl⟩)⟩
-  | @setTag g' H e x k js u a c r hx hc hn _ ih =>
+    exact .inr ⟨_, .setConfused fun a c h5 h6 => hx a c h5 (hG.some h6), .inl ⟨rfl, rfl⟩⟩
+  | @setTag n g' H e x k js u a c r hx hc hn _ ih =>
     intro g is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨is', e1, h4⟩ := moved_simple (by rfl) (nodel hd fun _ _ e => by cases e) hm
     subst e1
     rcases hG a with h5 | h5
-    · exact ⟨_, .setTagBad hx (fun c h6 => by rw [h5] at h6; cases h6), .inl rfl⟩
-    · obtain ⟨r', h6, h7⟩ := step ih h1 h2 (hG.set _) (still_set (.inl (by rw [h5, hc]; simp))) hp h4 hr
-      exact ⟨r', .setTag hx (h5.trans hc) hn h6, h7⟩
+    · exact .inl ⟨0, .setTagBad hx (fun c h6 => by rw [h5] at h6; cases h6)⟩
+    · exact (step ih h1 h2 (hG.set _) (still_set (.inl (by rw [h5, hc]; simp))) hp h4 hr).lift id fun _ _ h => .setTag hx (h5.trans hc) hn h
   | setTagBad => intro _ _ _ _ _ _ _ _ _ _ h; exact absurd rfl h
-  | @sset g' H e x js u a c r hx hc hn _ ih =>
+  | @sset n g' H e x js u a c r hx hc hn _ ih =>
     intro g is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨is', e1, h4⟩ := moved_simple (by rfl) (nodel hd fun _ _ e => by cases e) hm
     subst e1
     rcases hG a with h5 | h5
-    · exact ⟨_, .ssetBad hx (fun c h6 => by rw [h5] at h6; cases h6), .inl rfl⟩
-    · obtain ⟨r', h6, h7⟩ := step ih h1 h2 hG .refl hp h4 hr
-      exact ⟨r', .sset hx (h5.trans hc) hn h6, h7⟩
+    · exact .inl ⟨0, .ssetBad hx (fun c h6 => by rw [h5] at h6; cases h6)⟩
+    · exact (step ih h1 h2 hG .refl hp h4 hr).lift id fun _ _ h => .sset hx (h5.trans hc) hn h
   | ssetBad => intro _ _ _ _ _ _ _ _ _ _ h; exact absurd rfl h
-  | @incImm g' H e x n js u m r hx _ ih =>
+  | @incImm n g' H e x n0 js u m r hx _ ih =>
     intro g is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨is', e1, h4⟩ := moved_simple (by rfl) (nodel hd fun _ _ e => by cases e) hm
     subst e1
-    obtain ⟨r', h6, h7⟩ := step ih h1 h2 hG .refl hp h4 hr
-    exact ⟨r', .incImm hx h6, h7⟩
-  | @incPers g' H e x n js u a c r hx hc hn _ ih =>
-    intro g is G pend t h1 h2 hG hp hm hr
-    refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
-    obtain ⟨is', e1, h4⟩ := moved_simple (by rfl) (nodel hd fun _ _ e => by cases e) hm
-    subst e1
-    rcases hG a with h5 | h5
-    · exact ⟨_, .incBad hx h5, .inl rfl⟩
-    · obtain ⟨r', h6, h7⟩ := step ih h1 h2 hG .refl hp h4 hr
-      exact ⟨r', .incPers hx (h5.trans hc) hn h6, h7⟩
-  | @inc g' H e x n js u a c r hx hc hn _ ih =>
+    exact (step ih h1 h2 hG .refl hp h4 hr).lift id fun _ _ h => .incImm hx h
+  | @incPers n g' H e x n0 js u a c r hx hc hn _ ih =>
     intro g is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨is', e1, h4⟩ := moved_simple (by rfl) (nodel hd fun _ _ e => by cases e) hm
     subst e1
     rcases hG a with h5 | h5
-    · exact ⟨_, .incBad hx h5, .inl rfl⟩
-    · obtain ⟨r', h6, h7⟩ := step ih h1 h2 (hG.set _) (still_set (.inl (by rw [h5, hc]; simp))) hp h4 hr
-      exact ⟨r', .inc hx (h5.trans hc) hn h6, h7⟩
+    · exact .inl ⟨0, .incBad hx h5⟩
+    · exact (step ih h1 h2 hG .refl hp h4 hr).lift id fun _ _ h => .incPers hx (h5.trans hc) hn h
+  | @inc n g' H e x n0 js u a c r hx hc hn _ ih =>
+    intro g is G pend t h1 h2 hG hp hm hr
+    refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
+    obtain ⟨is', e1, h4⟩ := moved_simple (by rfl) (nodel hd fun _ _ e => by cases e) hm
+    subst e1
+    rcases hG a with h5 | h5
+    · exact .inl ⟨0, .incBad hx h5⟩
+    · exact (step ih h1 h2 (hG.set _) (still_set (.inl (by rw [h5, hc]; simp))) hp h4 hr).lift id fun _ _ h => .inc hx (h5.trans hc) hn h
   | incBad => intro _ _ _ _ _ _ _ _ _ _ h; exact absurd rfl h
-  | @dec g' H e x n js u H1 r hd _ ih =>
+  | @dec n g' H e x n0 js u H1 r hd _ ih =>
     intro g is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd' hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨is', e1, h4⟩ := moved_simple (by rfl) (nodel hd' fun _ _ e => by cases e) hm
     subst e1
     obtain ⟨r1, h5, h6⟩ := drop_less hd hG rfl
     rcases h6 with e2 | ⟨G1, e2, h7, h8⟩
-    · subst e2; exact ⟨_, .decBad h5, .inl rfl⟩
+    · subst e2; exact .inl ⟨0, .decBad h5⟩
     · subst e2
-      obtain ⟨r', h6, h9⟩ := step ih h1 h2 h7 h8 hp h4 hr
-      exact ⟨r', .dec h5 h6, h9⟩
+      exact (step ih h1 h2 h7 h8 hp h4 hr).lift id fun _ _ h => .dec h5 h
   | decBad => intro _ _ _ _ _ _ _ _ _ _ h; exact absurd rfl h
-  | @delImm g' H e x js u m r hx _ ih =>
+  | @delImm n g' H e x js u m r hx _ ih =>
     intro g is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     -- the new code comes to a cell of `pend`
     have there : x ∈ pend → movedI (pend.erase x) is t js u = true →
-        ∃ r', Run P (.code g G e is t) r' ∧ After G H (cells e pend) r' r := by
+        Beside P n (.code g G e is t) G H (cells e pend) r := by
       intro hy h4
-      obtain ⟨r', h5, h6⟩ := ih g is G _ t h1 h2 hG (hp.take hy fun a h _ _ => ⟨rfl, h⟩) h4 hr
-      exact ⟨r', h5, h6.mono fun a ⟨y, h7, h8⟩ => ⟨y, List.mem_of_mem_erase h7, h8⟩⟩
+      exact (ih g is G _ t h1 h2 hG (hp.take hy fun a h _ _ => ⟨rfl, h⟩) h4 hr).mono
+        fun a ⟨y, h7, h8⟩ => ⟨y, List.mem_of_mem_erase h7, h8⟩
     by_cases h3 : ∃ x0 is', is = .del x0 :: is'
     · obtain ⟨x0, is', e1⟩ := h3
       subst e1
       rcases moved_del hm with ⟨js', e2, h4⟩ | ⟨y, js', e2, hy, h4⟩ | ⟨_, h5, _⟩
       · cases e2
-        obtain ⟨r', h6, h7⟩ := step ih h1 h2 hG .refl hp h4 hr
-        exact ⟨r', .delImm hx h6, h7⟩
+        exact (step ih h1 h2 hG .refl hp h4 hr).lift id fun _ _ h => .delImm hx h
       · cases e2; exact there hy h4
       · obtain ⟨h6, h7⟩ := h5 x js rfl
         rcases hd _ _ rfl with ⟨js', e2⟩ | ⟨y, js', e2, hy⟩
@@ -852,11 +878,11 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run
         · cases e2; exact absurd hy h7
     · obtain ⟨hy, h4⟩ := moved_del' (fun x0 is' e => h3 ⟨x0, is', e⟩) hm
       exact there hy h4
-  | @del g' H e x js u a c r hx hc hn _ ih =>
+  | @del n g' H e x js u a c r hx hc hn _ ih =>
     intro g is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     have there : x ∈ pend → movedI (pend.erase x) is t js u = true →
-        ∃ r', Run P (.code g G e is t) r' ∧ After G H (cells e pend) r' r := by
+        Beside P n (.code g G e is t) G H (cells e pend) r := by
       intro hy h4
       have hl : Less G (H.set a none) := by
         intro b
@@ -867,17 +893,15 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run
         intro b h5 _ h7
         have e1 : b ≠ a := fun e => h7 (by rw [e]; exact hx)
         rw [Heap.set_ne _ _ e1]; exact ⟨rfl, h5⟩
-      obtain ⟨r', h5, h6⟩ := ih g is G _ t h1 h2 hl (hp.take hy hs) h4 hr
-      exact ⟨r', h5, h6.trans hs (fun b h => ⟨x, hy, h⟩) fun b _ _ h7 => cells_erase h7⟩
+      exact (ih g is G _ t h1 h2 hl (hp.take hy hs) h4 hr).trans hs (fun b h => ⟨x, hy, h⟩) fun b _ _ h7 => cells_erase h7
     by_cases h3 : ∃ x0 is', is = .del x0 :: is'
     · obtain ⟨x0, is', e1⟩ := h3
       subst e1
       rcases moved_del hm with ⟨js', e2, h4⟩ | ⟨y, js', e2, hy, h4⟩ | ⟨_, h5, _⟩
       · cases e2
         rcases hG a with h5 | h5
-        · exact ⟨_, .delBad hx (fun c h6 => by rw [h5] at h6; cases h6), .inl rfl⟩
-        · obtain ⟨r', h6, h7⟩ := step ih h1 h2 (hG.set _) (still_set (.inl (by rw [h5, hc]; simp))) hp h4 hr
-          exact ⟨r', .del hx (h5.trans hc) hn h6, h7⟩
+        · exact .inl ⟨0, .delBad hx (fun c h6 => by rw [h5] at h6; cases h6)⟩
+        · exact (step ih h1 h2 (hG.set _) (still_set (.inl (by rw [h5, hc]; simp))) hp h4 hr).lift id fun _ _ h => .del hx (h5.trans hc) hn h
       · cases e2; exact there hy h4
       · obtain ⟨h6, h7⟩ := h5 x js rfl
         rcases hd _ _ rfl with ⟨js', e2⟩ | ⟨y, js', e2, hy⟩
@@ -895,7 +919,7 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run
     | ret a' =>
       simp only [movedT, Bool.and_eq_true, decide_eq_true_eq] at h4
       obtain ⟨e2, _⟩ := h4; subst e2
-      exact ⟨_, .ret (by rw [← h1]; exact ho), .inr (.inr ⟨G, H, _, rfl, rfl, hG, .refl⟩)⟩
+      exact .inr ⟨_, .ret (by rw [← h1]; exact ho), .inr (.inr ⟨G, H, _, rfl, rfl, hG, .refl⟩)⟩
     | _ => simp [movedT] at h4
   | @retConfused g' H e a ha ho =>
     intro g is G pend t h1 h2 hG hp hm _
@@ -906,7 +930,7 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run
     | ret a' =>
       simp only [movedT, Bool.and_eq_true, decide_eq_true_eq] at h4
       obtain ⟨e2, _⟩ := h4; subst e2
-      exact ⟨_, .retConfused ha (by rw [← h1]; exact ho), .inr (.inl ⟨rfl, rfl⟩)⟩
+      exact .inr ⟨_, .retConfused ha (by rw [← h1]; exact ho), .inl ⟨rfl, rfl⟩⟩
     | _ => simp [movedT] at h4
   | @unreachable g' H e =>
     intro g is G pend t h1 h2 hG hp hm _
@@ -914,9 +938,9 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run
     obtain ⟨e1, h4⟩ := moved_nil (nodel hd fun _ _ e => by cases e) hm
     subst e1
     cases t with
-    | unreachable => exact ⟨_, .unreachable, .inr (.inl ⟨rfl, rfl⟩)⟩
+    | unreachable => exact .inr ⟨_, .unreachable, .inl ⟨rfl, rfl⟩⟩
     | _ => simp [movedT] at h4
-  | @jmp g' H e j ys b' r hb hl _ ih =>
+  | @jmp n g' H e j ys b' r hb hl _ ih =>
     intro g is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨e1, h4⟩ := moved_nil (nodel hd fun _ _ e => by cases e) hm
@@ -926,11 +950,12 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run
       simp only [movedT, Bool.and_eq_true, decide_eq_true_eq] at h4
       obtain ⟨⟨e2, e3⟩, _⟩ := h4; subst e2; subst e3
       obtain ⟨b, h5, _, h6, h7⟩ := (blocks_movedB h2).find hb
-      obtain ⟨r', h8, h9⟩ := ih g b.body.is G [] b.body.tm h1 h2 hG (.nil ..) (by rw [← movedB_mk]; exact h7) hr
-      refine ⟨r', .jmp h5 (by rw [h6]; exact hl) (by rw [h6]; exact h8), h9.mono fun a ⟨x, hx, _⟩ => by cases hx⟩
+      have h9 := ih g b.body.is G [] b.body.tm h1 h2 hG (.nil ..) (by rw [← movedB_mk]; exact h7) hr
+      refine (h9.lift (· + 1) fun _ _ h => .jmp h5 (by rw [h6]; exact hl) (by rw [h6]; exact h)).mono
+        fun a ⟨x, hx, _⟩ => by cases hx
     | _ => simp [movedT] at h4
   | caseBad => intro _ _ _ _ _ _ _ _ _ _ h; exact absurd rfl h
-  | @caseCtor g' H e x as p k b' r ht hk _ ih =>
+  | @caseCtor n g' H e x as p k b' r ht hk _ ih =>
     intro g is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨e1, h4⟩ := moved_nil (nodel hd fun _ _ e => by cases e) hm
@@ -940,12 +965,11 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run
       simp only [movedT, Bool.and_eq_true, decide_eq_true_eq] at h4
       obtain ⟨e2, h4⟩ := h4; subst e2
       rcases tag_less hG ht with ⟨a, h5, h6⟩ | h5
-      · exact ⟨_, .caseBad h5 h6, .inl rfl⟩
+      · exact .inl ⟨0, .caseBad h5 h6⟩
       · obtain ⟨b, h6, h7⟩ := (pick_moved h4).2.1 _ _ _ hk
-        obtain ⟨r', h8, h9⟩ := step ih h1 h2 hG .refl hp (by rw [← movedB_mk]; exact h7) hr
-        exact ⟨r', .caseCtor h5 h6 h8, h9⟩
+        exact (step ih h1 h2 hG .refl hp (by rw [← movedB_mk]; exact h7) hr).lift id fun _ _ h => .caseCtor h5 h6 h
     | _ => simp [movedT] at h4
-  | @caseDefault g' H e x as k p b' r ht hk _ ih =>
+  | @caseDefault n g' H e x as k p b' r ht hk _ ih =>
     intro g is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨e1, h4⟩ := moved_nil (nodel hd fun _ _ e => by cases e) hm
@@ -955,10 +979,9 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run
       simp only [movedT, Bool.and_eq_true, decide_eq_true_eq] at h4
       obtain ⟨e2, h4⟩ := h4; subst e2
       rcases tag_less hG ht with ⟨a, h5, h6⟩ | h5
-      · exact ⟨_, .caseBad h5 h6, .inl rfl⟩
+      · exact .inl ⟨0, .caseBad h5 h6⟩
       · obtain ⟨b, h6, h7⟩ := (pick_moved h4).2.2 _ hk
-        obtain ⟨r', h8, h9⟩ := step ih h1 h2 hG .refl hp (by rw [← movedB_mk]; exact h7) hr
-        exact ⟨r', .caseDefault h5 h6 h8, h9⟩
+        exact (step ih h1 h2 hG .refl hp (by rw [← movedB_mk]; exact h7) hr).lift id fun _ _ h => .caseDefault h5 h6 h
     | _ => simp [movedT] at h4
   | @caseNone g' H e x as k p ht hk =>
     intro g is G pend t h1 h2 hG hp hm _
@@ -970,8 +993,8 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run
       simp only [movedT, Bool.and_eq_true, decide_eq_true_eq] at h4
       obtain ⟨e2, h4⟩ := h4; subst e2
       rcases tag_less hG ht with ⟨a, h5, h6⟩ | h5
-      · exact ⟨_, .caseBad h5 h6, .inl rfl⟩
-      · exact ⟨_, .caseNone h5 ((pick_moved h4).1 hk), .inr (.inl ⟨rfl, rfl⟩)⟩
+      · exact .inl ⟨0, .caseBad h5 h6⟩
+      · exact .inr ⟨_, .caseNone h5 ((pick_moved h4).1 hk), .inl ⟨rfl, rfl⟩⟩
     | _ => simp [movedT] at h4
   | @caseKind g' H e x as k p k' q b' ht hk hne =>
     intro g is G pend t h1 h2 hG hp hm _
@@ -983,28 +1006,41 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {c r} (hr : Run
       simp only [movedT, Bool.and_eq_true, decide_eq_true_eq] at h4
       obtain ⟨e2, h4⟩ := h4; subst e2
       rcases tag_less hG ht with ⟨a, h5, h6⟩ | h5
-      · exact ⟨_, .caseBad h5 h6, .inl rfl⟩
+      · exact .inl ⟨0, .caseBad h5 h6⟩
       · obtain ⟨b, h6, _⟩ := (pick_moved h4).2.1 _ _ _ hk
-        exact ⟨_, .caseKind h5 h6 hne, .inr (.inl ⟨rfl, rfl⟩)⟩
+        exact .inr ⟨_, .caseKind h5 h6 hne, .inl ⟨rfl, rfl⟩⟩
     | _ => simp [movedT] at h4
 
 /-- **Nothing else changes.** `Q` is `P` with frees moved, in some functions, to where the cell is written
 again. If the checker says yes to `P`, then whatever a call of `Q` returns, the same call of `P`
 can return too: the same value, in a heap with the same objects (`Q`'s may have others besides). -/
 theorem same_result {P Q : Prog} (hP : ProgOk P) (hB : Blind P.toWorld) (hN : Newer P Q)
-    {f H vs H' v} {rest : Nat → Nat} (hr : Run Q (.call f H vs) (.ok H' v))
+    {n f H vs H' v} {rest : Nat → Nat} (hr : Run Q n (.call f H vs) (.ok H' v))
     (hl : (P.sig f).params.length = vs.length)
     (hH : Counted H fun a => rest a + cnt a (ownedV (P.sig f).params vs))
     (hb : ∀ a, V.ptr a ∈ borrowedV (P.sig f).params vs → 0 < rest a)
     (hc : ∀ g a, P.const g = .ptr a → ∃ c, H a = some c ∧ c.count = 0) :
-    ∃ G', Run P (.call f H vs) (.ok G' v) ∧ Less G' H' := by
-  obtain ⟨r', h1, h2⟩ := sim hB hN hr H (fun a => .inr rfl) (by simp)
-  have := (never_bad hP h1 hl hH hb hc).1
-  rcases h2 with h2 | ⟨h2, _⟩ | ⟨G', H1, v', h2, h3, h4, _⟩
-  · exact absurd h2 this
+    ∃ G', Run P n (.call f H vs) (.ok G' v) ∧ Less G' H' := by
+  rcases sim hB hN hr H (fun a => .inr rfl) (by simp) with ⟨m, h1⟩ | ⟨r', h1, ⟨h2, _⟩ | ⟨h2, _⟩ | ⟨G', H1, v', h2, h3, h4, _⟩⟩
+  · exact absurd rfl (never_bad hP h1 hl hH hb hc).1
+  · cases h2
   · cases h2
   · cases h2; subst h3; exact ⟨G', h1, h4⟩
+
+/-- **It ends when the original does.** If a call of `Q` can still be running after entering `n` functions
+and join points, so can the same call of `P`. So where every run of `P` is over by then, so is every run of `Q`. -/
+theorem same_length {P Q : Prog} (hP : ProgOk P) (hB : Blind P.toWorld) (hN : Newer P Q)
+    {n f H vs} {rest : Nat → Nat} (hr : Run Q n (.call f H vs) .more) (hl : (P.sig f).params.length = vs.length)
+    (hH : Counted H fun a => rest a + cnt a (ownedV (P.sig f).params vs))
+    (hb : ∀ a, V.ptr a ∈ borrowedV (P.sig f).params vs → 0 < rest a)
+    (hc : ∀ g a, P.const g = .ptr a → ∃ c, H a = some c ∧ c.count = 0) : Run P n (.call f H vs) .more := by
+  rcases sim hB hN hr H (fun a => .inr rfl) (by simp) with ⟨m, h1⟩ | ⟨r', h1, ⟨h2, _⟩ | ⟨_, h2⟩ | ⟨G', H1, v', h2, h3, h4, _⟩⟩
+  · exact absurd rfl (never_bad hP h1 hl hH hb hc).1
+  · cases h2
+  · subst h2; exact h1
+  · cases h2
 
 end Own
 
 #print axioms Own.same_result
+#print axioms Own.same_length

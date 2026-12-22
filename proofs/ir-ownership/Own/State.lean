@@ -122,6 +122,8 @@ inductive Out where
   | ok (H : Heap) (v : V)
   | bad
   | confused
+  /-- Stopped before its end. -/
+  | more
 
 /-- What code compiled elsewhere does: the runtime, C functions, applying a closure. -/
 structure World where
@@ -207,105 +209,109 @@ inductive Conf where
   | call (f : String) (H : Heap) (vs : List V)
 
 open Conf in
-/-- A run, to its end. -/
-inductive Run (P : Prog) : Conf → Out → Prop where
+/-- A run, to its end or stopped before; the number: the functions and join points it has entered. -/
+inductive Run (P : Prog) : Nat → Conf → Out → Prop where
+  /-- A run may be stopped at any point. -/
+  | stop {c} : Run P 0 c .more
   -- a call
   | fn {f H vs g r} : P.fns f = some g → g.sig.params.length = vs.length → argsOk (P.sig f).params vs = true →
-      Run P (code g H (bindAll (fun _ => .imm 0) g.sig.params vs) g.body.is g.body.tm) r →
-      Run P (call f H vs) r
+      Run P N (code g H (bindAll (fun _ => .imm 0) g.sig.params vs) g.body.is g.body.tm) r →
+      Run P (N + 1) (call f H vs) r
   /-- Something is given from which one gets to an object that is not there. -/
   | dangling {f H vs a} : argsOk (P.sig f).params vs = true → (P.sig f).params.length = vs.length →
-      From H vs a → H a = none → Run P (call f H vs) .bad
+      From H vs a → H a = none → Run P 0 (call f H vs) .bad
   /-- An object given where the signature says a number. -/
-  | misgiven {f H vs} : argsOk (P.sig f).params vs = false → Run P (call f H vs) .confused
+  | misgiven {f H vs} : argsOk (P.sig f).params vs = false → Run P 0 (call f H vs) .confused
   | extern {f H vs H' v} : P.fns f = none → argsOk (P.sig f).params vs = true →
       (P.sig f).params.length = vs.length → P.extern f H vs H' v →
-      Run P (call f H vs) (.ok H' v)
+      Run P 0 (call f H vs) (.ok H' v)
   -- `let x := e`
-  | bad {fn H e x o ex is t} : Eval P H e ex .bad → Run P (code fn H e (.vdecl x o ex :: is) t) .bad
+  | bad {fn H e x o ex is t} : Eval P H e ex .bad → Run P 0 (code fn H e (.vdecl x o ex :: is) t) .bad
   | confused {fn H e x o ex is t} : Eval P H e ex .confused →
-      Run P (code fn H e (.vdecl x o ex :: is) t) .confused
+      Run P 0 (code fn H e (.vdecl x o ex :: is) t) .confused
   | bind {fn H e x is t H' v r} {o : IsObj} {ex : Expr} : Eval P H e ex (.ok H' v) →
-      (isPtr v = true → o = true) → Run P (code fn H' (upd e x v) is t) r →
-      Run P (code fn H e (.vdecl x o ex :: is) t) r
-  | callBad {fn H e x o f ys is t} : Run P (call f H (ys.map (Env.arg e))) .bad →
-      Run P (code fn H e (.vdecl x o (.call f ys) :: is) t) .bad
-  | callConfused {fn H e x o f ys is t} : Run P (call f H (ys.map (Env.arg e))) .confused →
-      Run P (code fn H e (.vdecl x o (.call f ys) :: is) t) .confused
-  | call {fn H e x f ys is t H' v r} {o : IsObj} : Run P (call f H (ys.map (Env.arg e))) (.ok H' v) →
-      (isPtr v = true → o = true) → Run P (code fn H' (upd e x v) is t) r →
-      Run P (code fn H e (.vdecl x o (.call f ys) :: is) t) r
-  | callMistyped {fn H e x f ys is t H' v} : Run P (call f H (ys.map (Env.arg e))) (.ok H' v) →
-      isPtr v = true → Run P (code fn H e (.vdecl x false (.call f ys) :: is) t) .confused
+      (isPtr v = true → o = true) → Run P N (code fn H' (upd e x v) is t) r →
+      Run P N (code fn H e (.vdecl x o ex :: is) t) r
+  | callBad {fn H e x o f ys is t} : Run P N (call f H (ys.map (Env.arg e))) .bad →
+      Run P N (code fn H e (.vdecl x o (.call f ys) :: is) t) .bad
+  | callConfused {fn H e x o f ys is t} : Run P N (call f H (ys.map (Env.arg e))) .confused →
+      Run P N (code fn H e (.vdecl x o (.call f ys) :: is) t) .confused
+  | callMore {fn H e x o f ys is t} : Run P N (call f H (ys.map (Env.arg e))) .more →
+      Run P N (code fn H e (.vdecl x o (.call f ys) :: is) t) .more
+  | call {fn H e x f ys is t H' v r} {o : IsObj} {M} : Run P M (call f H (ys.map (Env.arg e))) (.ok H' v) →
+      (isPtr v = true → o = true) → Run P N (code fn H' (upd e x v) is t) r →
+      Run P (M + N) (code fn H e (.vdecl x o (.call f ys) :: is) t) r
+  | callMistyped {fn H e x f ys is t H' v} : Run P N (call f H (ys.map (Env.arg e))) (.ok H' v) →
+      isPtr v = true → Run P N (code fn H e (.vdecl x false (.call f ys) :: is) t) .confused
   | apply {fn H e x y ys is t H' v r} {o : IsObj} :
       P.apply H ((Arg.var y :: ys).map (Env.arg e)) H' v →
-      (isPtr v = true → o = true) → Run P (code fn H' (upd e x v) is t) r →
-      Run P (code fn H e (.vdecl x o (.ap y ys) :: is) t) r
+      (isPtr v = true → o = true) → Run P N (code fn H' (upd e x v) is t) r →
+      Run P N (code fn H e (.vdecl x o (.ap y ys) :: is) t) r
   | applyDangling {fn H e x o y ys is t a} : From H ((Arg.var y :: ys).map (Env.arg e)) a → H a = none →
-      Run P (code fn H e (.vdecl x o (.ap y ys) :: is) t) .bad
+      Run P 0 (code fn H e (.vdecl x o (.ap y ys) :: is) t) .bad
   | applyMistyped {fn H e x y ys is t H' v} : P.apply H ((Arg.var y :: ys).map (Env.arg e)) H' v →
-      isPtr v = true → Run P (code fn H e (.vdecl x false (.ap y ys) :: is) t) .confused
+      isPtr v = true → Run P 0 (code fn H e (.vdecl x false (.ap y ys) :: is) t) .confused
   /-- An object where the IR's type says a number. -/
   | mistyped {fn H e x ex is t H' v} : Eval P H e ex (.ok H' v) → isPtr v = true →
-      Run P (code fn H e (.vdecl x false ex :: is) t) .confused
+      Run P 0 (code fn H e (.vdecl x false ex :: is) t) .confused
   -- the other instructions
-  | jdecl {fn H e j ps b is t r} : Run P (code fn H e is t) r →
-      Run P (code fn H e (.jdecl j ps b :: is) t) r
+  | jdecl {fn H e j ps b is t r} : Run P N (code fn H e is t) r →
+      Run P N (code fn H e (.jdecl j ps b :: is) t) r
   | set {fn H e x i y is t a c r} : e x = .ptr a → H a = some c → c.count = 1 → i < c.fields.length →
-      Run P (code fn (H.set a (some { c with fields := c.fields.set i (Env.arg e y) })) e is t) r →
-      Run P (code fn H e (.set x i y :: is) t) r
+      Run P N (code fn (H.set a (some { c with fields := c.fields.set i (Env.arg e y) })) e is t) r →
+      Run P N (code fn H e (.set x i y :: is) t) r
   | setBad {fn H e x i y is t a} : e x = .ptr a → (∀ c, H a = some c → c.count ≠ 1) →
-      Run P (code fn H e (.set x i y :: is) t) .bad
+      Run P 0 (code fn H e (.set x i y :: is) t) .bad
   | setConfused {fn H e x i y is t} : (∀ a c, e x = .ptr a → H a = some c → c.fields.length ≤ i) →
-      Run P (code fn H e (.set x i y :: is) t) .confused
+      Run P 0 (code fn H e (.set x i y :: is) t) .confused
   | setTag {fn H e x k is t a c r} : e x = .ptr a → H a = some c → c.count = 1 →
-      Run P (code fn (H.set a (some { c with tag := (k, c.tag.2) })) e is t) r →
-      Run P (code fn H e (.setTag x k :: is) t) r
+      Run P N (code fn (H.set a (some { c with tag := (k, c.tag.2) })) e is t) r →
+      Run P N (code fn H e (.setTag x k :: is) t) r
   | setTagBad {fn H e x k is t a} : e x = .ptr a → (∀ c, H a = some c → c.count ≠ 1) →
-      Run P (code fn H e (.setTag x k :: is) t) .bad
+      Run P 0 (code fn H e (.setTag x k :: is) t) .bad
   | sset {fn H e x is t a c r} : e x = .ptr a → H a = some c → c.count = 1 →
-      Run P (code fn H e is t) r → Run P (code fn H e (.sset x :: is) t) r
+      Run P N (code fn H e is t) r → Run P N (code fn H e (.sset x :: is) t) r
   | ssetBad {fn H e x is t a} : e x = .ptr a → (∀ c, H a = some c → c.count ≠ 1) →
-      Run P (code fn H e (.sset x :: is) t) .bad
-  | incImm {fn H e x n is t m r} : e x = .imm m → Run P (code fn H e is t) r →
-      Run P (code fn H e (.inc x n :: is) t) r
+      Run P 0 (code fn H e (.sset x :: is) t) .bad
+  | incImm {fn H e x n is t m r} : e x = .imm m → Run P N (code fn H e is t) r →
+      Run P N (code fn H e (.inc x n :: is) t) r
   | incPers {fn H e x n is t a c r} : e x = .ptr a → H a = some c → c.count = 0 →
-      Run P (code fn H e is t) r → Run P (code fn H e (.inc x n :: is) t) r
+      Run P N (code fn H e is t) r → Run P N (code fn H e (.inc x n :: is) t) r
   | inc {fn H e x n is t a c r} : e x = .ptr a → H a = some c → c.count ≠ 0 →
-      Run P (code fn (H.set a (some { c with count := c.count + n })) e is t) r →
-      Run P (code fn H e (.inc x n :: is) t) r
+      Run P N (code fn (H.set a (some { c with count := c.count + n })) e is t) r →
+      Run P N (code fn H e (.inc x n :: is) t) r
   | incBad {fn H e x n is t a} : e x = .ptr a → H a = none →
-      Run P (code fn H e (.inc x n :: is) t) .bad
+      Run P 0 (code fn H e (.inc x n :: is) t) .bad
   | dec {fn H e x n is t H' r} : Drop H (List.replicate n (e x)) (some H') →
-      Run P (code fn H' e is t) r → Run P (code fn H e (.dec x n :: is) t) r
+      Run P N (code fn H' e is t) r → Run P N (code fn H e (.dec x n :: is) t) r
   | decBad {fn H e x n is t} : Drop H (List.replicate n (e x)) none →
-      Run P (code fn H e (.dec x n :: is) t) .bad
-  | delImm {fn H e x is t m r} : e x = .imm m → Run P (code fn H e is t) r →
-      Run P (code fn H e (.del x :: is) t) r
+      Run P 0 (code fn H e (.dec x n :: is) t) .bad
+  | delImm {fn H e x is t m r} : e x = .imm m → Run P N (code fn H e is t) r →
+      Run P N (code fn H e (.del x :: is) t) r
   | del {fn H e x is t a c r} : e x = .ptr a → H a = some c → c.count = 1 →
-      Run P (code fn (H.set a none) e is t) r → Run P (code fn H e (.del x :: is) t) r
+      Run P N (code fn (H.set a none) e is t) r → Run P N (code fn H e (.del x :: is) t) r
   | delBad {fn H e x is t a} : e x = .ptr a → (∀ c, H a = some c → c.count ≠ 1) →
-      Run P (code fn H e (.del x :: is) t) .bad
+      Run P 0 (code fn H e (.del x :: is) t) .bad
   -- ends
   | ret {fn H e a} : (isPtr (Env.arg e a) = true → fn.sig.ret = true) →
-      Run P (code fn H e [] (.ret a)) (.ok H (Env.arg e a))
+      Run P 0 (code fn H e [] (.ret a)) (.ok H (Env.arg e a))
   | retConfused {fn H e a} : isPtr (Env.arg e a) = true → fn.sig.ret = false →
-      Run P (code fn H e [] (.ret a)) .confused
-  | unreachable {fn H e} : Run P (code fn H e [] .unreachable) .confused
+      Run P 0 (code fn H e [] (.ret a)) .confused
+  | unreachable {fn H e} : Run P 0 (code fn H e [] .unreachable) .confused
   | jmp {fn H e j ys b r} : (blocksB fn.body).find? (·.j == j) = some b →
       b.params.length = ys.length →
-      Run P (code fn H (bindAll e b.params (ys.map (Env.arg e))) b.body.is b.body.tm) r →
-      Run P (code fn H e [] (.jmp j ys)) r
-  | caseBad {fn H e x as a} : e x = .ptr a → H a = none → Run P (code fn H e [] (.case x as)) .bad
+      Run P N (code fn H (bindAll e b.params (ys.map (Env.arg e))) b.body.is b.body.tm) r →
+      Run P (N + 1) (code fn H e [] (.jmp j ys)) r
+  | caseBad {fn H e x as a} : e x = .ptr a → H a = none → Run P 0 (code fn H e [] (.case x as)) .bad
   | caseCtor {fn H e x as p k b r} : tagOf H (e x) = some (k, p) → pick k.1 as = some (.ctor k p b) →
-      Run P (code fn H e b.is b.tm) r → Run P (code fn H e [] (.case x as)) r
+      Run P N (code fn H e b.is b.tm) r → Run P N (code fn H e [] (.case x as)) r
   | caseDefault {fn H e x as t p b r} : tagOf H (e x) = some (t, p) → pick t.1 as = some (.default b) →
-      Run P (code fn H e b.is b.tm) r → Run P (code fn H e [] (.case x as)) r
+      Run P N (code fn H e b.is b.tm) r → Run P N (code fn H e [] (.case x as)) r
   /-- No alternative for the tag. -/
   | caseNone {fn H e x as t p} : tagOf H (e x) = some (t, p) → pick t.1 as = none →
-      Run P (code fn H e [] (.case x as)) .confused
+      Run P 0 (code fn H e [] (.case x as)) .confused
   /-- An alternative for another kind of value than its type says. -/
   | caseKind {fn H e x as t p k q b} : tagOf H (e x) = some (t, p) → pick t.1 as = some (.ctor k q b) →
-      (t, p) ≠ (k, q) → Run P (code fn H e [] (.case x as)) .confused
+      (t, p) ≠ (k, q) → Run P 0 (code fn H e [] (.case x as)) .confused
 
 end Own

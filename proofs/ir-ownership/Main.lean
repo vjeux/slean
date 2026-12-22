@@ -6,8 +6,11 @@ namespace Dump
 def isObj (t : String) : Bool := t == "obj" || t == "tobj"
 def arg : IrOwnership.Arg → Arg | .var x => .var x | .erased => .erased
 def param (p : IrOwnership.Param) : Param := ⟨p.x, p.borrow, isObj p.ty⟩
-/-- The constructor's index, and the bytes of its cell (none for a tagged scalar). -/
-def kind (c : IrOwnership.Ctor) : Kind := (c.cidx, if c.isRef then 8 + 8 * (c.size + c.usize) + c.ssize else 0)
+/-- The constructor's index, and its cell's layout: how many objects, `USize`s and other bytes, as one
+number (0 for a tagged scalar). Two cells of as many bytes may hold another number of objects, which their
+header says and a release goes by. -/
+def kind (c : IrOwnership.Ctor) : Kind :=
+  (c.cidx, if c.isRef then (c.size * 2 ^ 16 + c.usize) * 2 ^ 16 + c.ssize + 1 else 0)
 def expr (t : String) : IrOwnership.Expr → Option Expr
   | .ctor c ys => some (.ctor (kind c) c.isRef (ys.map arg))
   | .reset .. => none

@@ -237,7 +237,7 @@ theorem borrowedV_given (vs) : borrowedV (given vs) vs = [] := by
   | nil => rfl
   | cons v vs ih => simp only [given, List.map_cons, borrowedV] at ih ⊢; simp [ih]
 
-theorem safe {P : Prog} (hP : ProgOk P) {c r} (hr : Run P c r) : Safe P c r := by
+theorem safe {P : Prog} (hP : ProgOk P) {n c r} (hr : Run P n c r) : Safe P c r := by
   -- a step that leaves `H1` and state `q`, and then the rest of the run
   have next : ∀ {g : Fn} {cert H F top W α e p i is t H1 F1 α1 e1 q r} {L : Nat → Nat} {top1},
       FnOk P g cert → Sat P H F top W [] α e p →
@@ -299,7 +299,12 @@ theorem safe {P : Prog} (hP : ProgOk P) {c r} (hr : Run P c r) : Safe P c r := b
       obtain ⟨α', s3, hw⟩ := result_ok s2 hv
       exact ⟨F2, top2, L, α', bind_env s3 hw, h.trans' a1 a2⟩
   induction hr with
-  | @fn f H vs g r hf hl ha hr ih =>
+  | @stop c =>
+    cases c with
+    | call f H vs => intro F top W _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
+    | code g H e is t => intro _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
+  | callMore => intro _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
+  | @fn _ f H vs g r hf hl ha hr ih =>
     intro F top W hl' hpre
     have hsig := hP.sig f g hf
     rw [hsig] at hpre ha
@@ -352,7 +357,7 @@ theorem safe {P : Prog} (hP : ProgOk P) {c r} (hr : Run P c r) : Safe P c r := b
     obtain ⟨F2, top2, L, α', s2, a2⟩ := hk _ _ ((ih1 F1 top _ hl hpre).2 _ _ rfl) ho
     exact next hg h ih2 hq h1 s2 a2
   | callMistyped => intro _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
-  | @apply fn H e x y ys is t H' v r o hx ho _ ih =>
+  | @apply _ fn H e x y ys is t H' v r o hx ho _ ih =>
     intro cert F top W α p hg h hq
     obtain ⟨q, h1⟩ := first hq
     obtain ⟨q1, w, h2, e1⟩ := letq h1
@@ -496,7 +501,7 @@ theorem safe {P : Prog} (hP : ProgOk P) {c r} (hr : Run P c r) : Safe P c r := b
     cases e; exact ret_ok h hq
   | retConfused => intro _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
   | unreachable => intro _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
-  | @jmp g H e j ys b r hb _ _ ih =>
+  | @jmp _ g H e j ys b r hb _ _ ih =>
     intro cert F top W α p hg h hq
     simp only [chkI, chkT] at hq
     obtain ⟨q, L, α', h1, s1⟩ := jump_ok h hq hb
@@ -551,7 +556,7 @@ theorem safe {P : Prog} (hP : ProgOk P) {c r} (hr : Run P c r) : Safe P c r := b
       obtain ⟨h5, h6⟩ := ih cert F1 top W α q hg s1 h4
       exact ⟨h5, fun H' v e => (h6 H' v e).step0 h a1⟩
     · cases hq
-  | @caseDefault g H e x as t r b _ ht hp _ ih =>
+  | @caseDefault _ g H e x as t r b _ ht hp _ ih =>
     intro cert F top W α p hg h hq
     simp only [chkI, chkT] at hq
     obtain ⟨w, h1, hq⟩ := bind_ok hq
@@ -576,7 +581,7 @@ def Counted (H : Heap) (held : Nat → Nat) : Prop :=
 what the function's signature asks for never touches an object that is not there, never releases one that
 is not there, and never changes one that something else holds; and it leaves every object that something
 else holds with the fields it had. -/
-theorem never_bad {P : Prog} (hP : ProgOk P) {f H vs r} {rest : Nat → Nat} (hr : Run P (.call f H vs) r)
+theorem never_bad {P : Prog} (hP : ProgOk P) {n f H vs r} {rest : Nat → Nat} (hr : Run P n (.call f H vs) r)
     (hl : (P.sig f).params.length = vs.length)
     (hH : Counted H fun a => rest a + cnt a (ownedV (P.sig f).params vs))
     (hb : ∀ a, V.ptr a ∈ borrowedV (P.sig f).params vs → 0 < rest a)

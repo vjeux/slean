@@ -1,4 +1,5 @@
 import Main
+import Own.Same
 open Own
 
 /-! Measurement only: proposes a reuse at each `del`, and counts what the proved checker accepts. -/
@@ -56,9 +57,30 @@ def why (fn : Fn) : String := match explore fn with
   | .error e => (e.splitOn "x_").map (fun p => (p.dropWhile Char.isDigit).toString) |> String.intercalate "x"
 def ok (fn : Fn) : Bool := match explore fn with | .ok c => (certified fn c).isOk | _ => false
 
+/-- Copies of `b` with one instruction dropped, doubled, or its first two variables swapped. -/
+partial def damaged (b : Body) : List Body := (go b.is b.tm).map fun (is, t) => .mk is t where
+  go : List Instr → Term → List (List Instr × Term)
+    | i :: is, t =>
+      let rest := (go is t).map fun (is, t) => (i :: is, t)
+      let here := match i with
+        | .jdecl j ps b => (damaged b).map fun b => (Instr.jdecl j ps b :: is, t)
+        | .vdecl x o (.ctor k r (y :: z :: ys)) => if y == z then [] else [(.vdecl x o (.ctor k r (z :: y :: ys)) :: is, t)]
+        | .vdecl x o (.reuse w k (y :: z :: ys)) => (if y == z then [] else [(.vdecl x o (.reuse w k (z :: y :: ys)) :: is, t)]) ++
+            [(.vdecl x o (.ctor k true (y :: z :: ys)) :: is, t)]
+        | .vdecl .. => []
+        | i => [(is, t), (i :: i :: is, t)]
+      here ++ rest
+    | [], .case y as => (goA as).map fun as => ([], .case y as)
+    | [], _ => []
+  goA : List Alt → List (List Alt)
+    | [] => []
+    | .ctor k r b :: as => (damaged b).map (fun b => .ctor k r b :: as) ++ (goA as).map (.ctor k r b :: ·)
+    | .default b :: as => (damaged b).map (fun b => .default b :: as) ++ (goA as).map (.default b :: ·)
+
 def rate (f : String) : IO Unit := do
   let h ← IO.FS.Handle.mk f .read
   let mut fns := 0; let mut withDel := 0; let mut dels := 0; let mut cand := 0; let mut yes := 0; let mut changed := 0; let mut noList : List String := []; let mut reasons : Std.HashMap String Nat := {}
+  let mut same := 0; let mut bad := 0; let mut slipO := 0; let mut slipM := 0; let mut slipB := 0
   repeat
     let l ← h.getLine
     if l.isEmpty then break
@@ -84,8 +106,18 @@ def rate (f : String) : IO Unit := do
       if done then yes := yes + 1; any := true else
         noList := g.name :: noList
         reasons := reasons.insert r (reasons.getD r 0 + 1)
-    if any then changed := changed + 1
+    if any then
+      changed := changed + 1
+      if movedB [] fn.body cur.body then same := same + 1
+      for d in damaged cur.body do
+        bad := bad + 1
+        let o := ok { cur with body := d }
+        let m := movedB [] fn.body d
+        if o then slipO := slipO + 1
+        if m then slipM := slipM + 1
+        if o && m then slipB := slipB + 1
   IO.println s!"{f}: {fns} functions, {withDel} with a del; {dels} dels, {cand} followed by a constructor, {yes} accepted; {changed} functions changed"
+  IO.println s!"   second check: yes to {same} of {changed}; of {bad} damaged copies, the first check alone lets {slipO} through, the second alone {slipM}, both {slipB}"
   for (r, n) in reasons.toList do IO.println s!"   {n}\t{r}"
   IO.println s!"   refused, e.g. {noList.eraseDups.take 6}"
 
