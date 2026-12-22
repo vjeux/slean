@@ -6108,6 +6108,34 @@ pub fn get_state_unsafe_export(
     }
 }
 
+/// `EnvExtension.getStateImpl` for Lean code that names it ([`get_state_impl_port`], lazy states
+/// forced): no function of Lean's does, a program may (`open private`).
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.EnvExtension.getStateImpl", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed)]
+pub fn get_state_impl_export(
+    inst: &Inhabited<Obj>,
+    ext: &EnvExtension<Obj>,
+    exts: &LArray<Obj>,
+) -> Obj {
+    let s = get_state_impl_port(inst, ext, exts);
+    if scoped_lazy(ext.idx()) {
+        forced_slot(s)
+    } else {
+        s
+    }
+}
+
+/// `EnvExtension.modifyStateImpl` for Lean code that names it ([`modify_state_impl_port`], `f` given
+/// lazy states forced).
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.EnvExtension.modifyStateImpl", erased = [0], boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed)]
+pub fn modify_state_impl_export(ext: &EnvExtension<Obj>, exts: LArray<Obj>, f: Obj) -> LArray<Obj> {
+    let f = if scoped_lazy(ext.idx()) {
+        forcing(f, forced_slot)
+    } else {
+        f
+    };
+    modify_state_impl_port(ext, exts, |s| Closure::cast_ref(&f).apply1(s))
+}
+
 /// `EnvExtension.modifyStateCore` for Lean code ([`modify_state_core`], `f` given lazy states
 /// forced).
 #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5, x6), red_arg_boxed)]
