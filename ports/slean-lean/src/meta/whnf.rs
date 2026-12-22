@@ -749,14 +749,13 @@ fn cache(m: &mut MetaM<'_>, use_cache: bool, e: &Expr, r: Expr) -> MetaResult<Ex
 }
 
 /// `whnfImp e` (`@[export lean_whnf]`, Stage 5C): runs natively on `slean-meta-arena::Checker::whnf`
-/// behind the O(1) `whnf_easy_cases` + non-reducible head + `Meta.State.cache.whnf` fast door;
-/// the superseded Obj `whnf_imp_go` engine and `whnf_memo` are deleted (spec 006 FR11, spec 027).
+/// behind the O(1) `whnf_easy_cases` + `Meta.State.cache.whnf` fast door; the superseded Obj
+/// `whnf_imp_go` engine and `whnf_memo` are deleted (spec 006 FR11, spec 027). A term whose head never
+/// reduces asks no engine ([`is_trivially_whnf_after_easy`]), but looks at the limits and is kept in
+/// the cache as any other.
 pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     m.with_inc_rec_depth(|m| {
         whnf_easy_cases(m, e, &mut |m, e| {
-            if is_trivially_whnf_after_easy(m, &e, false) {
-                return Ok(e);
-            }
             let use_cache = use_whnf_cache(m, &e);
             if use_cache {
                 let key = whnf_cache_key(m, &e);
@@ -766,7 +765,11 @@ pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
             }
             let run = |m: &mut MetaM<'_>| -> MetaResult<Expr> {
                 m.check_system("whnf")?;
-                let r = crate::meta::arena::whnf_native(m, &e, false)?;
+                let r = if is_trivially_whnf_after_easy(m, &e, false) {
+                    e.clone()
+                } else {
+                    crate::meta::arena::whnf_native(m, &e, false)?
+                };
                 cache(m, use_cache, &e, r)
             };
             if is_tracing_enabled_for(m.inner(), C_WHNF.get()) {

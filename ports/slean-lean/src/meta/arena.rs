@@ -63,19 +63,18 @@ enum Class {
     IsProp = 6,
     IsProof = 7,
     IsType = 8,
-    IsTypeFormer = 9,
-    TypeFormerTypeLevel = 10,
-    UnfoldDefinition = 11,
-    ReduceRecMatcher = 12,
-    ReduceMatcher = 13,
-    ReduceProj = 14,
-    UnfoldProjInst = 15,
-    CheckedAssign = 16,
+    TypeFormerTypeLevel = 9,
+    UnfoldDefinition = 10,
+    ReduceRecMatcher = 11,
+    ReduceMatcher = 12,
+    ReduceProj = 13,
+    UnfoldProjInst = 14,
+    CheckedAssign = 15,
 }
 
 impl Class {
-    /// Meta's `inferType` and what is asked of it (`getLevel`, `isProp`, `isProof`, `isType`,
-    /// `isTypeFormer`): Meta's inference cache followed (spec 027 FR41).
+    /// Meta's `inferType` and what is asked of it (`getLevel`, `isProp`, `isProof`, `isType`):
+    /// Meta's inference cache followed (spec 027 FR41).
     fn infer_family(self) -> bool {
         matches!(
             self,
@@ -84,7 +83,6 @@ impl Class {
                 | Class::IsProp
                 | Class::IsProof
                 | Class::IsType
-                | Class::IsTypeFormer
                 | Class::TypeFormerTypeLevel
         )
     }
@@ -533,7 +531,7 @@ thread_local! {
 }
 
 /// The counts of every thread, reported every 10 seconds and when the process exits.
-static STATS: crate::sync::Mutex<[Stats; 17]> = crate::sync::Mutex::new([
+static STATS: crate::sync::Mutex<[Stats; 16]> = crate::sync::Mutex::new([
     Stats::new("whnf"),
     Stats::new("whnfCore"),
     Stats::new("isDefEq"),
@@ -543,7 +541,6 @@ static STATS: crate::sync::Mutex<[Stats; 17]> = crate::sync::Mutex::new([
     Stats::new("isProp"),
     Stats::new("isProof"),
     Stats::new("isType"),
-    Stats::new("isTypeFormer"),
     Stats::new("typeFormerTypeLevel"),
     Stats::new("unfoldDefinition?"),
     Stats::new("reduceRecMatcher?"),
@@ -553,7 +550,7 @@ static STATS: crate::sync::Mutex<[Stats; 17]> = crate::sync::Mutex::new([
     Stats::new("checkedAssign"),
 ]);
 
-fn with_stats<T>(f: impl FnOnce(&mut [Stats; 17]) -> T) -> T {
+fn with_stats<T>(f: impl FnOnce(&mut [Stats; 16]) -> T) -> T {
     static HOOKED: crate::sync::Once = crate::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::io::at_exit(|| {
@@ -658,7 +655,7 @@ fn report(s: &Stats) {
 }
 
 /// How many of the native engines' steps run between two interruption checks
-/// ([`MetaCtx::interrupted`]): one atomic read per 4,096 steps.
+/// ([`MetaCtx::interrupted`]): one atomic read per 4,096 steps, the first at a question's first step.
 const INTERRUPT_CHECK_STEPS: u32 = 4096;
 
 /// The Meta context the checker reduces under: the free variables of the shadowed term (foreign
@@ -2085,10 +2082,9 @@ impl MetaCtx<'_> {
     }
 
     /// spec 044 FR9: whether the elaboration is interrupted (`checkSystem`'s `checkInterrupted`):
-    /// its cancellation token set, or its session canceled (spec 044 FR9),
-    /// read once every [`INTERRUPT_CHECK_STEPS`] steps. Lean's `whnf` and `isDefEq` check at each
-    /// of their steps; the native engines checked none, and a long reduction ran on past a cancel
-    /// (an edit's in the language server).
+    /// its cancellation token set, or its session canceled (spec 044 FR9), read at a question's first
+    /// step and once every [`INTERRUPT_CHECK_STEPS`] steps after. Lean's `whnf` and `isDefEq` check at
+    /// each of theirs.
     pub(crate) fn interrupted(&self) -> bool {
         let n = self.steps_unchecked.get() + 1;
         if n < INTERRUPT_CHECK_STEPS {
@@ -4318,6 +4314,8 @@ pub fn infer_type_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::M
             return Ok(t);
         }
     }
+    // (`checkInferTypeCache` looks for a cancellation where its cache has no answer)
+    m.inner_mut().check_interrupted()?;
     let ty = match x.view() {
         ExprView::Const { decl_name, us } => {
             crate::meta::infer_type::infer_const_type(m, decl_name, us)?
@@ -4353,7 +4351,7 @@ fn native_term(
     }
 }
 
-/// A native predicate (`isProp`, `isProof`, `isType`, `isTypeFormer`), its effects written back.
+/// A native predicate (`isProp`, `isProof`, `isType`), its effects written back.
 fn native_answer(
     m: &mut MetaM<'_>,
     class: Class,
@@ -4413,14 +4411,6 @@ pub fn is_proof_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::Met
 /// spec 027 FR41: Meta's `isType e` answered natively.
 pub fn is_type_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::MetaResult<bool> {
     native_answer(m, Class::IsType, e)
-}
-
-/// spec 027 FR41: Meta's `isTypeFormer e` answered natively.
-pub fn is_type_former_native(
-    m: &mut MetaM<'_>,
-    e: &Expr,
-) -> crate::meta::imports::MetaResult<bool> {
-    native_answer(m, Class::IsTypeFormer, e)
 }
 
 /// spec 027 FR41: Meta's `typeFormerTypeLevel type` answered natively: `u` when `type` is
@@ -4582,7 +4572,6 @@ fn declined<T>(m: &mut MetaM<'_>, class: Class, why: &str) -> crate::meta::impor
         Class::IsProp => "isProp",
         Class::IsProof => "isProof",
         Class::IsType => "isType",
-        Class::IsTypeFormer => "isTypeFormer",
         Class::TypeFormerTypeLevel => "typeFormerTypeLevel",
         Class::UnfoldDefinition => "unfoldDefinition?",
         Class::ReduceRecMatcher => "reduceRecMatcher?",
@@ -4614,8 +4603,8 @@ fn unanswered<T>(
 
 /// Native expression definitional equality (`Lean.Meta.isExprDefEq` / `lean_is_expr_def_eq`,
 /// spec 027 FR20, spec 006 FR11): the old Obj `ExprDefEq` engine is deleted; every call runs on
-/// `slean-meta-arena::defeq` (with O(1) trivial fast paths for `expr_eqv` / `Sort` / `Lit` /
-/// `BVar` when not tracing).
+/// `slean-meta-arena::defeq`, but where the answer is at hand and nothing is traced
+/// ([`is_def_eq_at_hand`]): equal terms, two sorts, two literals, two bound variables.
 pub fn is_def_eq_native(
     m: &mut MetaM<'_>,
     t: Expr,
@@ -4628,45 +4617,10 @@ pub fn is_def_eq_native(
         Class::DefEq
     };
     let (synth_tr, defeq_tr) = synth_shadow::arena_trace_flags(m);
-    let arena_tr = synth_tr || defeq_tr;
-    if !arena_tr {
-        // O(1) trivial fast paths: identical terms (`expr_eqv`), `Sort`, `Lit`, `BVar`.
-        if t.as_obj().addr() == s.as_obj().addr() || slean_leanobj::expr_eq::expr_eqv(&t, &s) {
-            return Ok(true);
-        }
-        use lean_types::lean::expr::ExprView;
-        match (t.view(), s.view()) {
-            (ExprView::Sort { u }, ExprView::Sort { u: v }) => {
-                use lean_types::lean::meta::basic::{
-                    ContextApi as _, DefEqContext, DefEqContextApi as _,
-                };
-                if m.context().def_eq_ctx_q().get().is_none() {
-                    let def_ctx = DefEqContext::mk(
-                        t.clone(),
-                        s.clone(),
-                        m.lctx().clone(),
-                        m.local_instances().clone(),
-                    );
-                    let ctx = crate::core::rt::core_m::copy_of(m.context())
-                        .with_def_eq_ctx_q(lean_types::Option::some(def_ctx));
-                    return m.with_meta_ctx(&ctx, |m| {
-                        crate::meta::level_def_eq::is_level_def_eq_aux_impl(m, u.clone(), v.clone())
-                    });
-                }
-                return crate::meta::level_def_eq::is_level_def_eq_aux_impl(
-                    m,
-                    u.clone(),
-                    v.clone(),
-                );
-            }
-            (ExprView::Lit { a0 }, ExprView::Lit { a0: b0 }) => {
-                return Ok(a0 == b0);
-            }
-            (ExprView::Bvar { de_bruijn_index: a }, ExprView::Bvar { de_bruijn_index: b }) => {
-                return Ok(a == b);
-            }
-            _ => {}
-        }
+    if !(synth_tr || defeq_tr)
+        && let Some(answer) = is_def_eq_at_hand(m, &t, &s)
+    {
+        return answer;
     }
     let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
     let (out, left) = asking(|| shadow_at(m, class, &t, Want::Native(&s), mctx, ngen));
@@ -4679,6 +4633,61 @@ pub fn is_def_eq_native(
         Some(Promotion::InferFailed(t)) => infer_failed(m, left, *t),
         out => unanswered(m, class, left, out),
     }
+}
+
+/// `isExprDefEq t s` where it needs no engine: `true` for equal terms, two sorts by their levels, two
+/// literals and two bound variables by what they are. As Lean's `isExprDefEqAuxImpl`, it counts one
+/// step of recursion and looks at the limits first (`withIncRecDepth`, `checkSystem "isDefEq"`), so
+/// that a loop which asks nothing else ends at `maxHeartbeats` and when it is canceled. `None`: the
+/// engine's to answer.
+fn is_def_eq_at_hand(
+    m: &mut MetaM<'_>,
+    t: &Expr,
+    s: &Expr,
+) -> Option<crate::meta::imports::MetaResult<bool>> {
+    use lean_types::lean::expr::ExprView;
+    let equal = t.as_obj().addr() == s.as_obj().addr() || slean_leanobj::expr_eq::expr_eqv(t, s);
+    let known = match (t.view(), s.view()) {
+        _ if equal => true,
+        (ExprView::Sort { .. }, ExprView::Sort { .. }) => false,
+        (ExprView::Lit { a0 }, ExprView::Lit { a0: b0 }) => a0 == b0,
+        (ExprView::Bvar { de_bruijn_index: a }, ExprView::Bvar { de_bruijn_index: b }) => a == b,
+        _ => return None,
+    };
+    Some(m.with_inc_rec_depth(|m| {
+        m.check_system("isDefEq")?;
+        match (t.view(), s.view()) {
+            (ExprView::Sort { u }, ExprView::Sort { u: v }) if !known => {
+                sorts_def_eq(m, t, s, u, v)
+            }
+            _ => Ok(known),
+        }
+    }))
+}
+
+/// `isDefEqQuick (.sort u) (.sort v)`: `isLevelDefEqAux u v`, in the context of the question `t =?= s`
+/// (`isExprDefEq`'s `withReader`), which a postponed level constraint keeps.
+fn sorts_def_eq(
+    m: &mut MetaM<'_>,
+    t: &Expr,
+    s: &Expr,
+    u: &Level,
+    v: &Level,
+) -> crate::meta::imports::MetaResult<bool> {
+    use crate::meta::level_def_eq::is_level_def_eq_aux_impl;
+    use lean_types::lean::meta::basic::{ContextApi as _, DefEqContext, DefEqContextApi as _};
+    if m.context().def_eq_ctx_q().get().is_some() {
+        return is_level_def_eq_aux_impl(m, u.clone(), v.clone());
+    }
+    let question = DefEqContext::mk(
+        t.clone(),
+        s.clone(),
+        m.lctx().clone(),
+        m.local_instances().clone(),
+    );
+    let ctx = crate::core::rt::core_m::copy_of(m.context())
+        .with_def_eq_ctx_q(lean_types::Option::some(question));
+    m.with_meta_ctx(&ctx, |m| is_level_def_eq_aux_impl(m, u.clone(), v.clone()))
 }
 
 /// `Meta.check e .all` (spec 023 FR85): the native engine checks `e` in one question, the
@@ -6642,7 +6651,7 @@ fn new_meta_ctx<'a>(
         init_heartbeats,
         max_heartbeats,
         cancel_tk,
-        steps_unchecked: std::cell::Cell::new(0),
+        steps_unchecked: std::cell::Cell::new(INTERRUPT_CHECK_STEPS - 1),
         matcher_fvars: Vec::new(),
         zeta: acfg.zeta,
         zeta_delta: acfg.zeta_delta,
@@ -7813,7 +7822,6 @@ fn shadow_question(
             Class::IsProp => inf::is_prop(chk, id).map(|b| Err(b as u8)),
             Class::IsProof => inf::is_proof(chk, id).map(|b| Err(b as u8)),
             Class::IsType => inf::is_type(chk, id).map(|b| Err(b as u8)),
-            Class::IsTypeFormer => inf::is_type_former(chk, id).map(|b| Err(b as u8)),
             Class::TypeFormerTypeLevel => {
                 inf::type_former_type_level(chk, id).map(|l| some(l.map(|l| chk.st.mk_sort(l))))
             }

@@ -624,9 +624,10 @@ pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
     Ok(type_former_type_level(m, ty)? == Some(Level::zero()))
 }
 
-/// `isTypeFormer e`.
+/// `isTypeFormer e`: two questions, as Lean asks them.
 pub fn is_type_former(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
-    crate::meta::arena::is_type_former_native(m, e)
+    let ty = infer_type_imp(m, e.clone())?;
+    is_type_former_type(m, &ty)
 }
 
 /// Whether `t` mentions one of the free variables `xs`.

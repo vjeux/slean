@@ -1010,9 +1010,3 @@ pub fn type_former_type_level<C: ArenaCtx>(
         }
     }
 }
-
-/// `isTypeFormer e`: whether `e`'s type is a type former's (`isTypeFormerType`).
-pub fn is_type_former<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
-    let t = infer_type(chk, e)?;
-    Ok(type_former_type_level(chk, t)?.is_some())
-}
