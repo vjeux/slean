@@ -2742,6 +2742,7 @@ slean-rt-core	time_task::report_task_get_blocked_time	TRACE	lazy	immutable	a deb
 slean-rt-core	uv::dns	COMPLETED	lock	process	the event loop's completed DNS requests, each its own request's
 slean-rt-core	uv::ev::now_ms	CLOCK	once	immutable	the clock the event loop uses, chosen once
 slean-rt-core	uv::event_loop	GLOBAL	once	process	the event loop, the process's machinery
+slean-rt-core	uv::event_loop	HERE	thread-local	thread	whether this is the event loop's thread, set once as it starts
 slean-rt-core	uv::net_os::ensure_winsock	INIT	once	immutable	Windows sockets' initialization, once
 slean-rt-core	uv::signal	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-rt-core	uv::signal_ev::imp	LOOP_SIGNALS	static-mut	process	the event loop's signal handling, the process's machinery
