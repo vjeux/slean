@@ -302,7 +302,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 if is_prop_type && !self.is_prop(d)? {
                     return reject("invalid projection");
                 }
-                let p = self.proj(i_name, k, x);
+                // As it is written, not the field it may reduce to: Lean's `mk_proj`.
+                let p = self.mk_proj(i_name, k, x);
                 r = self.inst(r, p)?;
             } else {
                 r = self.inst(r, self.w.dummy)?;

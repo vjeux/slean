@@ -340,17 +340,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
     }
 
-    /// The projection `s.i` of `x`: the field when `x` is a constructor application
-    /// (Lean's `reduce_proj_core`).
-    pub(super) fn proj(&mut self, s: NameId, i: u32, x: V) -> V {
-        if let Some(f) = self.proj_field(s, i, x) {
-            return f;
-        }
-        self.mk_proj(s, i, x)
-    }
-
-    /// The projection `s.i` of `x`, unreduced: a lazy value's (spec 014 DEC-21), or one whose
-    /// structure is no constructor application.
+    /// The projection `s.i` of `x`, as it is written (Lean's `mk_proj`): it reduces in weak head normal
+    /// form alone (spec 014 DEC-21).
     pub(super) fn mk_proj(&mut self, s: NameId, i: u32, x: V) -> V {
         let open = self.open(x);
         self.intern(Node::new(Tag::Proj, open, s.0, i, x.0, 0))

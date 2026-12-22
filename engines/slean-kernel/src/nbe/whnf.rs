@@ -275,10 +275,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.debug_stack.push(v);
         }
         let mut t = v;
-        // The values the loop passes through: they all have the same normal form.
-        let mut chain: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
         let r = loop {
-            if !chain.is_empty() {
+            if t != v {
                 self.count_step()?;
             }
             let t1 = match self.whnf_core(t) {
@@ -294,24 +292,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 break r;
             }
             match self.unfold(t1)? {
-                Some(next) => {
-                    let m = self.memo(next).whnf;
-                    if !m.is_none() {
-                        break m;
-                    }
-                    t = next;
-                    chain.push(next);
-                }
+                Some(next) => t = next,
                 None => break t1,
             }
         };
         if self.debug {
             self.debug_stack.pop();
         }
+        // Kept for `v` alone, as Lean's `m_whnf`, not for the terms on the way.
         self.memo_mut(v).whnf = r;
-        for &x in &chain {
-            self.memo_mut(x).whnf = r;
-        }
         Ok(r)
     }
 
@@ -697,7 +686,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let c = self.mk_const(ctor, ls);
         let mut r = self.mk_apps(c, &targs[..(np as usize).min(targs.len())]);
         for k in 0..nf {
-            let p = self.proj(induct, k, e);
+            let p = self.mk_proj(induct, k, e);
             r = self.mk_app(r, p);
         }
         Ok(r)
