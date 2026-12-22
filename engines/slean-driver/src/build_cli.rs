@@ -137,7 +137,7 @@ pub fn main(args: &[String]) -> i32 {
     build.extend(lake_args);
     build.extend(targets.iter().cloned());
     let code = run_lake(&toolchain, &dir, Workspace::Cwd, &build, jobs);
-    let used = slean_ir::jit::aot::asked_for();
+    let used = slean_base::env::aot_asked_for();
     if code != 0 || no_build || !(aot_now || used) {
         return code;
     }

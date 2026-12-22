@@ -964,6 +964,7 @@ impl<O: Objects> LeanEnv<O> {
         let read: Vec<_> = (0..names.len())
             .map(|i| header.module_data().get(i).zip(ir.get(i)))
             .collect();
+        let shows = abi::shows_only_here();
         let mut modules: Vec<SeenModule> = names
             .iter()
             .zip(seen_versions(&read))
@@ -973,6 +974,7 @@ impl<O: Objects> LeanEnv<O> {
                 imports,
                 taken: Vec::new(),
                 native: false,
+                shown: shows && slean_lean::env::module_data::is_a_tool_s(name),
             })
             .collect();
         for t in slean_lean::env::environment::names_taken(env).iter() {

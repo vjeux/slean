@@ -2,8 +2,9 @@
 //! nothing that Lake's own modules registered: every table of Lean's (attributes, parsers,
 //! elaborators, macros, options, extensions, linters, trace classes…) is written out by the module, name
 //! by name, and compared with what `lean` alone writes. A package may take the names Lake's
-//! attributes have, one that imports Lake gets them, once, and one whose modules are Lake's own runs
-//! theirs.
+//! attributes have, one that imports Lake gets them, once, its modules find what `lean` finds of Lake's
+//! functions and constants, in Lake's process and beside Lake's own use of them, and one whose modules are
+//! Lake's own runs theirs.
 
 use std::path::Path;
 use std::process::Command;
@@ -19,9 +20,10 @@ type Workspace = (
 /// A package that takes Lake's names, and imports Lake's modules.
 const USERS: Workspace = (
     &[
+        // (Lake's own session elaborates this one, with Lake's compiled code and what it has set)
         (
-            "lakefile.toml",
-            "name = \"n\"\ndefaultTargets = [\"N\"]\n\n[[lean_lib]]\nname = \"N\"\nglobs = [\"N.+\"]\n",
+            "lakefile.lean",
+            "import Lake\nopen Lake DSL\npackage n\n@[default_target] lean_lib N where globs := #[.submodules `N]\nlibrary_facet mine (_lib) : Nat := return .pure 1\n",
         ),
         (
             "N/Plain.lean",
@@ -50,13 +52,33 @@ const USERS: Workspace = (
             "N/Constants.lean",
             "import Lean.Elab.Command\nimport Lake.Util.Binder\nopen Lean Elab Command\nrun_cmd do\n  let b ← `(Lake.binder| (x y : Nat))\n  logInfo m!\"{b.raw.getKind}\"\n#eval (repr (default : Lake.BinderSyntaxView)).pretty.length\n",
         ),
-        // one that initializes nothing, which every import of Mathlib has
+        // one that initializes nothing
         (
             "N/Casing.lean",
             "import Lake.Util.Casing\n#eval Lake.toUpperCamelCaseString \"a_module\"\n",
         ),
+        // those that every import of Mathlib has
+        (
+            "N/OfMathlib.lean",
+            "import Lake.Config.Glob\nimport Lake.Util.Version\nimport Lake.Build.Trace\n#eval (Lake.StdVer.parse \"1.2.3-x\").toOption.map toString\n#eval (Lake.Glob.submodules `A).matches `A.B\n#eval (default : Lake.StdVer).toString\n#eval Lake.Hash.nil.hex\n#eval show IO _ from do return (← Lake.getFileMTime \"lakefile.lean\").sec > 0\n",
+        ),
+        // constants and functions of all of Lake
+        (
+            "N/Calls.lean",
+            "import Lake\nopen Lake\n#eval (initFacetConfigs.toList.map (·.1)).toArray.size\n#eval (initFacetConfigs.toList.map (·.1)).take 4\n#eval platformTrace.hash.hex\n#eval versionString\n#eval uiVersionString\n#eval nameToSharedLib \"x\"\n#eval defaultLakeDir\n#eval show IO _ from do return (← computeTextFileHash \"lakefile.lean\").hex\n#eval (LogLevel.ofString? \"info\").isSome\n#eval (Glob.one `A).matches `A.B\n",
+        ),
+        // What an initializer of Lake's has set, `lean` has not: evaluating it ends the file. (Lake's own
+        // session has the attribute, and the imports its `lakefile.lean` had.)
+        (
+            "N/Attribute.lean",
+            "import Lake\nopen Lean\n#eval show CoreM Bool from return Lake.targetAttr.hasTag (← getEnv) `x\n",
+        ),
+        (
+            "N/Imports.lean",
+            "import Lake.Load.Lean.Elab\n#eval show IO Unit from do\n  let env ← Lake.importModulesUsingCache #[`Lake] {} 1024\n  IO.println s!\"{env.header.moduleNames.size}\"\n",
+        ),
     ],
-    &["Constants", "ImportsLake", "ImportsLakeToo", "Through"],
+    &[],
 );
 
 /// Lean's own package, whose declarations have no package in their compiled names: a parser of
@@ -80,6 +102,9 @@ fn log(dir: &Path) -> std::path::PathBuf {
     dir.join("own.log")
 }
 
+/// What a file ends with that evaluates what `lean` can't.
+const ABORTS: &str = "interpreter: cannot evaluate";
+
 /// What a build of `workspace` in `dir` says of each module, without its times and its order.
 fn build(
     dir: &Path,
@@ -102,9 +127,13 @@ fn build(
     // (Lake prints a module's lines where it built the module, in any order)
     let mut lines: Vec<String> = text
         .lines()
-        .filter(|l| l.contains(".lean:") || l.starts_with("  "))
+        .filter(|l| {
+            let said = [".lean:", "Lean exited with code", ABORTS];
+            l.starts_with("  ") || said.iter().any(|s| l.contains(s))
+        })
         .filter(|l| !l.starts_with("trace:"))
-        .map(str::to_string)
+        // (what the C++ library says around it is each one's own)
+        .map(|l| l.find(ABORTS).map_or(l, |i| &l[i..]).to_string())
         .collect();
     lines.sort_unstable();
     lines.push(format!("{:?}", out.status.code()));

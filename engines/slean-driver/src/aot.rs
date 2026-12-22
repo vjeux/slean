@@ -539,7 +539,7 @@ fn auto_update_plan(dir: &Path) -> Option<(PathBuf, u64)> {
 /// are its log's. `lean` itself never writes a library. Nothing unless `SLEAN_AOT=1` asks for the
 /// library (DEC-6: with default settings a workspace's library ran code from before an edit).
 pub fn auto_update(dir: &Path) {
-    if !aot::asked_for() {
+    if !slean_base::env::aot_asked_for() {
         return;
     }
     let Some((root, generation)) = auto_update_plan(dir) else {

@@ -509,12 +509,30 @@ pub fn hide_symbols(exact: Vec<String>, prefixes: Vec<String>) {
     let _ = HIDDEN.set(Hidden::new(exact, prefixes));
 }
 
+/// spec 044 FR45: in the process of a tool that runs modules beside its own code (`lake build`'s), the
+/// packages whose compiled code `lean` has not, as [`HIDDEN`], and whether the calling thread's
+/// code is such a module's run.
+static FROM_RUNS: OnceLock<(Hidden, fn() -> bool)> = OnceLock::new();
+
+/// Hides the names [`hide_symbols`] would from a module's run alone: where `in_a_run` says that the
+/// calling thread's code is one's ([`FROM_RUNS`]).
+pub fn hide_from_runs(exact: Vec<String>, prefixes: Vec<String>, in_a_run: fn() -> bool) {
+    let _ = FROM_RUNS.set((Hidden::new(exact, prefixes), in_a_run));
+}
+
+/// spec 044 FR45: whether the calling thread's code finds compiled code of this process that is hidden from
+/// other code of it ([`hide_from_runs`]).
+pub fn shows_only_here() -> bool {
+    FROM_RUNS.get().is_some_and(|(_, in_a_run)| !in_a_run())
+}
+
 /// Whether `name` is one of `exact` or starts with one of `prefixes`.
 pub fn hidden_by(exact: &[String], prefixes: &[String], name: &str) -> bool {
     exact.iter().any(|e| e == name) || prefixes.iter().any(|p| name.starts_with(p.as_str()))
 }
 
-/// Whether [`hide_symbols`] hides `name` (and no [`reveal_package`] revealed it since).
+/// Whether [`hide_symbols`] hides `name` (and no [`reveal_package`] revealed it since), or
+/// [`hide_from_runs`] from the code running here.
 pub fn is_hidden(name: &str) -> bool {
     HIDDEN.get().is_some_and(|h| h.hides(name))
         && !REVEALED
@@ -522,6 +540,9 @@ pub fn is_hidden(name: &str) -> bool {
             .unwrap_or_else(|e| e.into_inner())
             .iter()
             .any(|(exact, prefixes)| hidden_by(exact, prefixes, name))
+        || FROM_RUNS
+            .get()
+            .is_some_and(|(h, in_a_run)| in_a_run() && h.hides(name))
 }
 
 /// The names of package `p`'s compiled code that a tool hides (spec 004 FR26): its modules'
@@ -560,7 +581,7 @@ pub fn reveal_package(p: &str) {
 }
 
 /// Looks a symbol up among the registered ones, then in the running process and every library it
-/// loaded globally; a name [`hide_symbols`] hides is not found.
+/// loaded globally; a name [`hide_symbols`] or [`hide_from_runs`] hides is not found.
 pub fn lookup_symbol(name: &str) -> *mut c_void {
     if is_hidden(name) {
         return std::ptr::null_mut();
@@ -2143,6 +2164,33 @@ mod hidden_tests {
         assert!(!hidden("initialize_Lakefile"));
         assert!(!hidden("initialize_Lean"));
         assert!(!hidden("l_Lean_Elab_Command_elabCommand"));
+    }
+
+    /// spec 044 FR45: in a program that runs modules beside its own code, a module's run finds none of
+    /// its own packages' code, function or initializer, and the program's code finds all of it.
+    #[test]
+    fn a_module_s_run_finds_no_code_of_the_program_it_runs_in() {
+        use std::cell::Cell;
+        thread_local! {
+            static IN_A_RUN: Cell<bool> = const { Cell::new(false) };
+        }
+        let (exact, prefixes) = super::package_symbols("Fr45Tool");
+        super::hide_from_runs(exact, prefixes, || IN_A_RUN.with(Cell::get));
+        let (its, others) = (
+            ["l_Fr45Tool_f", "initialize_Fr45Tool"],
+            ["l_Fr45Other_f", "initialize_Fr45Toolbox"],
+        );
+        for (at, name) in its.iter().chain(&others).enumerate() {
+            super::register_symbol(name, 0x1000 * (at + 1));
+        }
+        let finds = |name: &str| !super::lookup_symbol(name).is_null();
+        assert!(super::shows_only_here());
+        assert!(its.iter().chain(&others).all(|n| finds(n)));
+        IN_A_RUN.with(|r| r.set(true));
+        assert!(!super::shows_only_here());
+        assert!(!its.iter().any(|n| finds(n)) && others.iter().all(|n| finds(n)));
+        assert!(super::lookup_declared("l_Fr45Tool_f").is_null());
+        assert!(super::lookup_initializer("initialize_Fr45Tool").is_null());
     }
 
     /// spec 015 FR34: the trie of the hidden names and prefixes hides exactly what comparing a name

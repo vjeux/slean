@@ -734,6 +734,12 @@ pub fn retain_items(value: &std::ffi::OsStr, keep: impl Fn(&str) -> bool) -> Opt
     (!kept.is_empty()).then(|| kept.join(","))
 }
 
+/// spec 015 FR4, DEC-6: whether Lake builds a workspace's ahead-of-time library and anything loads
+/// it: only when asked for, with `SLEAN_AOT=1`.
+pub fn aot_asked_for() -> bool {
+    std::env::var_os("SLEAN_AOT").is_some_and(|v| v == "1")
+}
+
 /// spec 007 FR6: whether `SLEAN_DEBUG` sets `flag` (one of [`DEBUG_FLAGS`]).
 pub fn debug(flag: &str) -> bool {
     debug_assert!(
