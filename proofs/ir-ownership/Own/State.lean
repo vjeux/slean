@@ -1,0 +1,285 @@
+import Own.Heap
+
+/-! # The IR's programs, how they run, and what the checker knows on one path -/
+
+namespace Own
+
+/-! ## Programs -/
+
+inductive Arg where
+  | var (x : Nat)
+  | erased
+  deriving DecidableEq, Repr, Inhabited
+
+/-- What a type says of a value: an object or a tagged scalar (`obj`, `tobj`), or a number. -/
+abbrev IsObj := Bool
+
+structure Param where
+  x : Nat
+  borrow : Bool
+  obj : IsObj
+  deriving DecidableEq, Repr, Inhabited
+
+inductive Expr where
+  /-- A constructor: its tag, whether it has fields of any kind, its object fields. -/
+  | ctor (tag : Nat) (isRef : Bool) (ys : List Arg)
+  | proj (i x : Nat)
+  /-- A scalar read from an object (`uproj`, `sproj`, `unbox`). -/
+  | scalar (x : Nat)
+  | const (f : String)
+  | call (f : String) (ys : List Arg)
+  | pap (f : String) (ys : List Arg)
+  | ap (f : Nat) (ys : List Arg)
+  /-- A new object holding no other: a boxed number, a string, a big number. -/
+  | leaf
+  | num (n : Nat)
+  /-- A number the IR does not say (a small number boxed). -/
+  | any (x : Nat)
+  | isShared (x : Nat)
+  deriving Repr, Inhabited
+
+mutual
+inductive Instr where
+  | vdecl (x : Nat) (obj : IsObj) (e : Expr)
+  | jdecl (j : Nat) (ps : List Param) (b : Body)
+  | set (x i : Nat) (y : Arg)
+  | setTag (x c : Nat)
+  /-- A scalar field is written. -/
+  | sset (x : Nat)
+  | inc (x n : Nat)
+  | dec (x n : Nat)
+  | del (x : Nat)
+inductive Alt where
+  | ctor (tag : Nat) (isRef : Bool) (b : Body)
+  | default (b : Body)
+inductive Term where
+  | case (x : Nat) (alts : List Alt)
+  | ret (a : Arg)
+  | jmp (j : Nat) (ys : List Arg)
+  | unreachable
+inductive Body where
+  | mk (is : List Instr) (t : Term)
+end
+
+/-- A function's signature, as its callers and its own module see it. -/
+structure Sig where
+  params : List Param
+  ret : IsObj
+  deriving DecidableEq, Repr, Inhabited
+
+structure Fn where
+  sig : Sig
+  /-- The signatures of what it calls. -/
+  callees : List (String × Sig)
+  body : Body
+
+/-- A join point: its parameters and what it runs. -/
+structure Block where
+  j : Nat
+  params : List Param
+  body : Body
+
+mutual
+def blocksI : List Instr → List Block
+  | [] => []
+  | .jdecl j ps b :: is => ⟨j, ps, b⟩ :: blocksB b ++ blocksI is
+  | .vdecl .. :: is | .set .. :: is | .setTag .. :: is | .sset .. :: is | .inc .. :: is | .dec .. :: is
+  | .del .. :: is => blocksI is
+def blocksA : List Alt → List Block
+  | [] => []
+  | .ctor _ _ b :: as => blocksB b ++ blocksA as
+  | .default b :: as => blocksB b ++ blocksA as
+def blocksT : Term → List Block
+  | .case _ as => blocksA as
+  | .ret _ | .jmp .. | .unreachable => []
+/-- The join points of a body, those of its blocks and alternatives included. -/
+def blocksB : Body → List Block
+  | .mk is t => blocksI is ++ blocksT t
+end
+
+/-! ## How they run -/
+
+/-- Where the variables' values are. A variable not bound is never read by a checked function. -/
+abbrev Env := Nat → V
+
+def Env.arg (e : Env) : Arg → V
+  | .var x => e x
+  | .erased => .imm 0
+
+def bindAll (e : Env) : List Param → List V → Env
+  | p :: ps, v :: vs => bindAll (upd e p.x v) ps vs
+  | _, _ => e
+
+/-- How a run ends: with a value; or having touched an object that is not there, released one that is
+not there, or changed one that something else holds (`bad`); or having found a value that is not of
+the type the IR gives it (`confused`): a field of a number, or one the object does not have. -/
+inductive Out where
+  | ok (H : Heap) (v : V)
+  | bad
+  | confused
+
+/-- What code compiled elsewhere does: the runtime, C functions, applying a closure. -/
+structure World where
+  /-- `extern f H vs H' v`: `f` given `vs` in `H` may return `v`, leaving `H'`. -/
+  extern : String → Heap → List V → Heap → V → Prop
+  /-- Applying the closure that is the first of `vs` to the others. -/
+  apply : Heap → List V → Heap → V → Prop
+  /-- The value of a constant. -/
+  const : String → V
+  /-- The declared signature of a function. -/
+  sig : String → Sig
+
+/-- A program: the functions of the IR, by name; any other is the world's. -/
+structure Prog extends World where
+  fns : String → Option Fn
+
+def isPtr : V → Bool
+  | .ptr _ => true
+  | .imm _ => false
+
+/-- The tag a `case` looks at, and whether it is an object's. -/
+def tagOf (H : Heap) : V → Option (Nat × Bool)
+  | .imm n => some (n, false)
+  | .ptr a => (H a).map fun c => (c.tag, true)
+
+/-- The alternative of tag `t`: the first that names it, else the default. -/
+def pick (t : Nat) : List Alt → Option Alt
+  | [] => none
+  | .ctor k r b :: as => if k = t then some (.ctor k r b) else pick t as
+  | .default b :: as => (pick t as).orElse fun _ => some (.default b)
+
+/-- What evaluating an expression does, but for calls. -/
+inductive Eval (P : Prog) : Heap → Env → Expr → Out → Prop where
+  | imm {H e t ys} : Eval P H e (.ctor t false ys) (.ok H (.imm t))
+  | ctor {H e t ys a} : H a = none →
+      Eval P H e (.ctor t true ys) (.ok (H.set a (some ⟨1, t, ys.map e.arg⟩)) (.ptr a))
+  | proj {H e i x a c v} : e x = .ptr a → H a = some c → c.fields[i]? = some v →
+      Eval P H e (.proj i x) (.ok H v)
+  | projDead {H e i x a} : e x = .ptr a → H a = none → Eval P H e (.proj i x) .bad
+  | projNone {H e i x a c} : e x = .ptr a → H a = some c → c.fields[i]? = none →
+      Eval P H e (.proj i x) .confused
+  | projImm {H e i x n} : e x = .imm n → Eval P H e (.proj i x) .confused
+  | scalar {H e x a c n} : e x = .ptr a → H a = some c → Eval P H e (.scalar x) (.ok H (.imm n))
+  | scalarImm {H e x m n} : e x = .imm m → Eval P H e (.scalar x) (.ok H (.imm n))
+  | scalarDead {H e x a} : e x = .ptr a → H a = none → Eval P H e (.scalar x) .bad
+  | const {H e f} : Eval P H e (.const f) (.ok H (P.const f))
+  | pap {H e f ys a} : H a = none →
+      Eval P H e (.pap f ys) (.ok (H.set a (some ⟨1, 245, ys.map e.arg⟩)) (.ptr a))
+  | leaf {H e a t} : H a = none → Eval P H e .leaf (.ok (H.set a (some ⟨1, t, []⟩)) (.ptr a))
+  | num {H e n} : Eval P H e (.num n) (.ok H (.imm n))
+  | any {H e x n} : Eval P H e (.any x) (.ok H (.imm n))
+  | isShared {H e x a c} : e x = .ptr a → H a = some c →
+      Eval P H e (.isShared x) (.ok H (.imm (if c.count = 1 then 0 else 1)))
+  | isSharedDead {H e x a} : e x = .ptr a → H a = none → Eval P H e (.isShared x) .bad
+  | isSharedImm {H e x n} : e x = .imm n → Eval P H e (.isShared x) .confused
+
+def Body.is : Body → List Instr | .mk is _ => is
+def Body.tm : Body → Term | .mk _ t => t
+
+/-- Whether each value that is an object is given to a parameter that takes one. -/
+def argsOk : List Param → List V → Bool
+  | p :: ps, v :: vs => (!isPtr v || p.obj) && argsOk ps vs
+  | _, _ => true
+
+/-- What runs: code of a function, or a call of one by name. -/
+inductive Conf where
+  | code (fn : Fn) (H : Heap) (e : Env) (is : List Instr) (t : Term)
+  | call (f : String) (H : Heap) (vs : List V)
+
+open Conf in
+/-- A run, to its end. -/
+inductive Run (P : Prog) : Conf → Out → Prop where
+  -- a call
+  | fn {f H vs g r} : P.fns f = some g → g.sig.params.length = vs.length → argsOk (P.sig f).params vs = true →
+      Run P (code g H (bindAll (fun _ => .imm 0) g.sig.params vs) g.body.is g.body.tm) r →
+      Run P (call f H vs) r
+  /-- An object given where the signature says a number. -/
+  | misgiven {f H vs} : argsOk (P.sig f).params vs = false → Run P (call f H vs) .confused
+  | extern {f H vs H' v} : P.fns f = none → argsOk (P.sig f).params vs = true → P.extern f H vs H' v →
+      Run P (call f H vs) (.ok H' v)
+  -- `let x := e`
+  | bad {fn H e x o ex is t} : Eval P H e ex .bad → Run P (code fn H e (.vdecl x o ex :: is) t) .bad
+  | confused {fn H e x o ex is t} : Eval P H e ex .confused →
+      Run P (code fn H e (.vdecl x o ex :: is) t) .confused
+  | bind {fn H e x is t H' v r} {o : IsObj} {ex : Expr} : Eval P H e ex (.ok H' v) →
+      (isPtr v = true → o = true) → Run P (code fn H' (upd e x v) is t) r →
+      Run P (code fn H e (.vdecl x o ex :: is) t) r
+  | callBad {fn H e x o f ys is t} : Run P (call f H (ys.map (Env.arg e))) .bad →
+      Run P (code fn H e (.vdecl x o (.call f ys) :: is) t) .bad
+  | callConfused {fn H e x o f ys is t} : Run P (call f H (ys.map (Env.arg e))) .confused →
+      Run P (code fn H e (.vdecl x o (.call f ys) :: is) t) .confused
+  | call {fn H e x f ys is t H' v r} {o : IsObj} : Run P (call f H (ys.map (Env.arg e))) (.ok H' v) →
+      (isPtr v = true → o = true) → Run P (code fn H' (upd e x v) is t) r →
+      Run P (code fn H e (.vdecl x o (.call f ys) :: is) t) r
+  | callMistyped {fn H e x f ys is t H' v} : Run P (call f H (ys.map (Env.arg e))) (.ok H' v) →
+      isPtr v = true → Run P (code fn H e (.vdecl x false (.call f ys) :: is) t) .confused
+  | apply {fn H e x y ys is t H' v r} {o : IsObj} :
+      P.apply H ((Arg.var y :: ys).map (Env.arg e)) H' v →
+      (isPtr v = true → o = true) → Run P (code fn H' (upd e x v) is t) r →
+      Run P (code fn H e (.vdecl x o (.ap y ys) :: is) t) r
+  | applyMistyped {fn H e x y ys is t H' v} : P.apply H ((Arg.var y :: ys).map (Env.arg e)) H' v →
+      isPtr v = true → Run P (code fn H e (.vdecl x false (.ap y ys) :: is) t) .confused
+  /-- An object where the IR's type says a number. -/
+  | mistyped {fn H e x ex is t H' v} : Eval P H e ex (.ok H' v) → isPtr v = true →
+      Run P (code fn H e (.vdecl x false ex :: is) t) .confused
+  -- the other instructions
+  | jdecl {fn H e j ps b is t r} : Run P (code fn H e is t) r →
+      Run P (code fn H e (.jdecl j ps b :: is) t) r
+  | set {fn H e x i y is t a c r} : e x = .ptr a → H a = some c → c.count = 1 → i < c.fields.length →
+      Run P (code fn (H.set a (some { c with fields := c.fields.set i (Env.arg e y) })) e is t) r →
+      Run P (code fn H e (.set x i y :: is) t) r
+  | setBad {fn H e x i y is t a} : e x = .ptr a → (∀ c, H a = some c → c.count ≠ 1) →
+      Run P (code fn H e (.set x i y :: is) t) .bad
+  | setConfused {fn H e x i y is t} : (∀ a c, e x = .ptr a → H a = some c → c.fields.length ≤ i) →
+      Run P (code fn H e (.set x i y :: is) t) .confused
+  | setTag {fn H e x k is t a c r} : e x = .ptr a → H a = some c → c.count = 1 →
+      Run P (code fn (H.set a (some { c with tag := k })) e is t) r →
+      Run P (code fn H e (.setTag x k :: is) t) r
+  | setTagBad {fn H e x k is t a} : e x = .ptr a → (∀ c, H a = some c → c.count ≠ 1) →
+      Run P (code fn H e (.setTag x k :: is) t) .bad
+  | sset {fn H e x is t a c r} : e x = .ptr a → H a = some c → c.count = 1 →
+      Run P (code fn H e is t) r → Run P (code fn H e (.sset x :: is) t) r
+  | ssetBad {fn H e x is t a} : e x = .ptr a → (∀ c, H a = some c → c.count ≠ 1) →
+      Run P (code fn H e (.sset x :: is) t) .bad
+  | incImm {fn H e x n is t m r} : e x = .imm m → Run P (code fn H e is t) r →
+      Run P (code fn H e (.inc x n :: is) t) r
+  | incPers {fn H e x n is t a c r} : e x = .ptr a → H a = some c → c.count = 0 →
+      Run P (code fn H e is t) r → Run P (code fn H e (.inc x n :: is) t) r
+  | inc {fn H e x n is t a c r} : e x = .ptr a → H a = some c → c.count ≠ 0 →
+      Run P (code fn (H.set a (some { c with count := c.count + n })) e is t) r →
+      Run P (code fn H e (.inc x n :: is) t) r
+  | incBad {fn H e x n is t a} : e x = .ptr a → H a = none →
+      Run P (code fn H e (.inc x n :: is) t) .bad
+  | dec {fn H e x n is t H' r} : Drop H (List.replicate n (e x)) (some H') →
+      Run P (code fn H' e is t) r → Run P (code fn H e (.dec x n :: is) t) r
+  | decBad {fn H e x n is t} : Drop H (List.replicate n (e x)) none →
+      Run P (code fn H e (.dec x n :: is) t) .bad
+  | delImm {fn H e x is t m r} : e x = .imm m → Run P (code fn H e is t) r →
+      Run P (code fn H e (.del x :: is) t) r
+  | del {fn H e x is t a c r} : e x = .ptr a → H a = some c → c.count = 1 →
+      Run P (code fn (H.set a none) e is t) r → Run P (code fn H e (.del x :: is) t) r
+  | delBad {fn H e x is t a} : e x = .ptr a → (∀ c, H a = some c → c.count ≠ 1) →
+      Run P (code fn H e (.del x :: is) t) .bad
+  -- ends
+  | ret {fn H e a} : (isPtr (Env.arg e a) = true → fn.sig.ret = true) →
+      Run P (code fn H e [] (.ret a)) (.ok H (Env.arg e a))
+  | retConfused {fn H e a} : isPtr (Env.arg e a) = true → fn.sig.ret = false →
+      Run P (code fn H e [] (.ret a)) .confused
+  | unreachable {fn H e} : Run P (code fn H e [] .unreachable) .confused
+  | jmp {fn H e j ys b r} : (blocksB fn.body).find? (·.j == j) = some b →
+      b.params.length = ys.length →
+      Run P (code fn H (bindAll e b.params (ys.map (Env.arg e))) b.body.is b.body.tm) r →
+      Run P (code fn H e [] (.jmp j ys)) r
+  | caseBad {fn H e x as a} : e x = .ptr a → H a = none → Run P (code fn H e [] (.case x as)) .bad
+  | caseCtor {fn H e x as t p k b r} : tagOf H (e x) = some (t, p) → pick t as = some (.ctor k p b) →
+      Run P (code fn H e b.is b.tm) r → Run P (code fn H e [] (.case x as)) r
+  | caseDefault {fn H e x as t p b r} : tagOf H (e x) = some (t, p) → pick t as = some (.default b) →
+      Run P (code fn H e b.is b.tm) r → Run P (code fn H e [] (.case x as)) r
+  /-- No alternative for the tag. -/
+  | caseNone {fn H e x as t p} : tagOf H (e x) = some (t, p) → pick t as = none →
+      Run P (code fn H e [] (.case x as)) .confused
+  /-- An alternative for the other kind of value. -/
+  | caseKind {fn H e x as t p k q b} : tagOf H (e x) = some (t, p) → pick t as = some (.ctor k q b) →
+      p ≠ q → Run P (code fn H e [] (.case x as)) .confused
+
+end Own

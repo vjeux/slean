@@ -1,0 +1,19 @@
+name = "own"
+defaultTargets = ["Own", "own"]
+
+[[lean_lib]]
+name = "Own"
+
+[[lean_lib]]
+name = "IrOwnership"
+
+[[lean_exe]]
+name = "own"
+root = "OwnMain"
+
+[[lean_exe]]
+name = "cost"
+root = "Cost"
+
+[[lean_lib]]
+name = "Main"

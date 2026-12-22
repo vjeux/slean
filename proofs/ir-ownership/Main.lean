@@ -1,0 +1,73 @@
+import Own.Explore
+import IrOwnership
+open Own
+
+namespace Dump
+def isObj (t : String) : Bool := t == "obj" || t == "tobj"
+def arg : IrOwnership.Arg → Arg | .var x => .var x | .erased => .erased
+def param (p : IrOwnership.Param) : Param := ⟨p.x, p.borrow, isObj p.ty⟩
+def expr (t : String) : IrOwnership.Expr → Option Expr
+  | .ctor c ys => some (.ctor c.cidx c.isRef (ys.map arg))
+  | .reset .. | .reuse .. => none
+  | .proj i x => some (.proj i x)
+  | .uproj _ x | .sproj _ _ x | .unbox x => some (.scalar x)
+  | .fap f [] => some (.const f)
+  | .fap f ys => some (.call f (ys.map arg))
+  | .pap f ys => some (.pap f (ys.map arg))
+  | .ap f ys => some (.ap f (ys.map arg))
+  | .box u x => some (if u == "u8" || u == "u16" || u == "u32" then .any x else .leaf)
+  | .num n => some (if isObj t && n ≥ 2 ^ 63 then .leaf else .num n)
+  | .str _ => some .leaf
+  | .isShared x => some (.isShared x)
+mutual
+partial def body : IrOwnership.Body → Option Body
+  | .mk is t => return .mk (← is.mapM instr) (← term t)
+partial def instr : IrOwnership.Instr → Option Instr
+  | .vdecl x t e => return .vdecl x (isObj t) (← expr t e)
+  | .jdecl j ps b => return .jdecl j (ps.map param) (← body b)
+  | .set x i y => some (.set x i (arg y))
+  | .setTag x k => some (.setTag x k)
+  | .uset x _ _ | .sset x _ _ _ _ => some (.sset x)
+  | .inc x n _ _ => some (.inc x n)
+  | .dec x n _ _ => some (.dec x n)
+  | .del x => some (.del x)
+partial def term : IrOwnership.Term → Option Term
+  | .case x _ as => return .case x (← as.mapM fun
+      | .ctor c b => return .ctor c.cidx c.isRef (← body b)
+      | .default b => return .default (← body b))
+  | .ret a => some (.ret (arg a))
+  | .jmp j ys => some (.jmp j (ys.map arg))
+  | .unreachable => some .unreachable
+end
+def fn (f : IrOwnership.Fn) : Option Fn := do
+  return {
+    sig := ⟨f.params.map param, isObj f.ret⟩
+    callees := f.callees.filterMap fun (g, c) => match c with
+      | .code ps r _ | .extern ps r _ => if (IrOwnership.borrowedResult g).isSome then none else some (g, ⟨ps.map param, isObj r⟩)
+      | .unknown => none
+    body := ← body f.body }
+end Dump
+
+def mainOwn (as : List String) : IO UInt32 := do
+  let mut yes := 0; let mut no : Std.HashMap String (Nat × String) := {}; let mut other := 0; let mut n := 0; let mut states := 0
+  for f in as do
+    let h ← IO.FS.Handle.mk f .read
+    repeat
+      let l ← h.getLine
+      if l.isEmpty then break
+      match IrOwnership.pFn.run ((l.dropEndWhile (· == '\n')).toString.splitOn " ") with
+      | .error e => IO.println s!"unreadable: {e}"; return 1
+      | .ok (g, _) =>
+        n := n + 1
+        if !g.stack.isEmpty || g.registers.isSome || g.singleThreaded || g.claims.length > 0 then other := other + 1; continue
+        let some fn := Dump.fn g | other := other + 1; continue
+        match explore fn with
+        | .error e => no := no.insert e ((no.getD e (0, "")).1 + 1, g.name)
+        | .ok S =>
+          states := states + S.length
+          match certified fn S with
+          | .ok () => yes := yes + 1
+          | .error e => no := no.insert ("CERTIFICATE: " ++ e) ((no.getD ("CERTIFICATE: " ++ e) (0, "")).1 + 1, g.name)
+  IO.println s!"{n} functions: {yes} yes, {no.fold (fun a _ v => a + v.1) 0} no, {other} not in the proof; {states} states"
+  for (e, k, g) in (no.toList.map fun (e, k, g) => (e, k, g)).mergeSort (fun a b => a.2.1 ≥ b.2.1) |>.take 40 do IO.println s!"{k}\t{e}\t{g}"
+  return 0
