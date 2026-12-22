@@ -300,7 +300,7 @@ crate::name! {
     CLS_HOM_PRED = "grind.hom.pred",
 }
 
-fn ext_id() -> usize {
+pub(crate) fn ext_id() -> usize {
     use lean_types::lean::meta::tactic::grind::types::SolverExtensionApi;
     crate::lean_globals::lean::meta::tactic::grind::homomorphism::HOM_EXT
         .get()
@@ -437,7 +437,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, _parent: &lean_types::Option<Expr
     if is_forbidden(&e) {
         return Ok(());
     }
-    if crate::grind::egraph_store::hom_mark_internalized(g, &e) == Some(false) {
+    if !crate::grind::egraph_store::hom_mark_internalized(g, &e) {
         return Ok(());
     }
     mark_source_term(g, &e)?;
@@ -1034,7 +1034,7 @@ pub fn mk_rewriter_lam_0(
         return Ok(r.into_obj());
     }
     let goal = lean_types::lean::meta::tactic::grind::types::Goal::cast_ref(goal);
-    let contains = crate::grind::egraph_store::goal_contains_expr(goal, &e).unwrap_or(false);
+    let contains = crate::grind::egraph_store::goal_contains_expr(goal, &e);
     Ok(SResult::rfl(contains, false).into_obj())
 }
 

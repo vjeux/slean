@@ -147,7 +147,7 @@ pub fn init_inj_fn(
     let info = InjectiveInfo::mk(us, alpha, beta, h, LOption::none());
     insert_inj_fn(g, ExprPtr::mk(f.clone()), info);
     let hidx = crate::core::head_index::to_head_index(f.clone());
-    let es: Vec<Expr> = crate::grind::egraph_store::app_map_exprs(g, &hidx).unwrap_or_default();
+    let es = crate::grind::egraph_store::app_map_exprs(g, &hidx);
     for e in es {
         if let ExprView::App { r#fn, .. } = e.view()
             && r#fn.ptr_eq(&f)

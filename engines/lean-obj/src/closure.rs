@@ -579,7 +579,9 @@ impl Closure {
 
     /// `f args` in a monad: the closure applied to the owned `args`, the handle's context
     /// arguments and the world; the `EST.Out` decoded (`Err` is the monad's exception).
-    pub fn call<M: MonadHandle>(&self, m: &mut M, args: Vec<Obj>) -> Result<Obj, Obj> {
+    pub fn call<M: MonadHandle>(&self, m: &mut M, mut args: Vec<Obj>) -> Result<Obj, Obj> {
+        // spec 003 FR27: what Lean's code gets has its fields filled.
+        let _leans = crate::states::calling(&self.0, m, &mut args);
         let mut a = AbiArgs::new();
         m.push_args(&mut a);
         let a_slice = a.as_slice();
@@ -829,6 +831,10 @@ fn monadic_call<M: MonadFamily>(
     let r = f(&mut m, caps, own);
     drop(m);
     drop(ctx);
+    // spec 003 FR27: an answer to Lean's code has its fields filled.
+    if <M::Handle<'static> as MonadHandle>::CARRIES {
+        return est_out(r.map(crate::states::answer));
+    }
     est_out(r)
 }
 

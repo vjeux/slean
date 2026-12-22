@@ -445,6 +445,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "Every native question starts on a fresh overlay, its kept caches dropped, as after another thread's kernel check thawed the store: the test of spec 027 FR43.",
     ),
     e(
+        "grind-goal-fields",
+        "Every call in `grind`'s monads counts as one of Lean's code: the goals' Lean fields are filled, and the native store is made again from them and compared with the one that filled them (spec 003 FR27).",
+    ),
+    e(
         "simp-native-stats",
         "Counts of the native simp engine's answers, declines and their reasons on standard error (spec 027 FR27).",
     ),

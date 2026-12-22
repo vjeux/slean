@@ -38,6 +38,8 @@ const PT_LOAD: u32 = 1;
 #[cfg(target_os = "linux")]
 const PT_DYNAMIC: u32 = 2;
 #[cfg(target_os = "linux")]
+const PF_X: u32 = 1;
+#[cfg(target_os = "linux")]
 const DT_NULL: i64 = 0;
 #[cfg(target_os = "linux")]
 const DT_STRTAB: i64 = 5;
@@ -127,6 +129,8 @@ unsafe impl Sync for Table {}
 #[cfg(target_os = "linux")]
 struct Search {
     addr: usize,
+    /// The object's code: from its first executable segment's start to its last one's end.
+    code: std::ops::Range<usize>,
     out: Option<Table>,
 }
 
@@ -151,6 +155,17 @@ unsafe extern "C" fn own_object(info: *mut DlPhdrInfo, _size: usize, data: *mut 
         });
         if !holds {
             return 0;
+        }
+        for p in phdrs {
+            if p.p_type == PT_LOAD && p.p_flags & PF_X != 0 {
+                let start = bias.wrapping_add(p.p_vaddr as usize);
+                let end = start.wrapping_add(p.p_memsz as usize);
+                search.code = if search.code.is_empty() {
+                    start..end
+                } else {
+                    search.code.start.min(start)..search.code.end.max(end)
+                };
+            }
         }
         search.out = table_of(info);
     }
@@ -247,17 +262,44 @@ pub fn has_table() -> bool {
     table().is_some()
 }
 
+/// The object that holds this code.
+#[cfg(target_os = "linux")]
+fn search_own() -> Search {
+    let mut search = Search {
+        addr: own_object as *const () as usize,
+        code: 0..0,
+        out: None,
+    };
+    // SAFETY: `own_object` only writes the `Search` it is given.
+    unsafe { dl_iterate_phdr(own_object, &mut search as *mut Search as *mut c_void) };
+    search
+}
+
+/// Whether the function at `fun` is in the object that holds slean's own code (its executable, or the
+/// library slean runs from): code slean's compiler made at run time, a user's library's and the
+/// system's are elsewhere. An address of the object need not be slean's own work: the interpreter's
+/// stubs run a user's declarations. Where the object isn't found (macOS, Windows), nothing is.
+#[inline]
+pub fn is_own_code(fun: usize) -> bool {
+    static CODE: OnceLock<std::ops::Range<usize>> = OnceLock::new();
+    CODE.get_or_init(own_code).contains(&fun)
+}
+
+#[cfg(target_os = "linux")]
+fn own_code() -> std::ops::Range<usize> {
+    search_own().code
+}
+
+#[cfg(not(target_os = "linux"))]
+fn own_code() -> std::ops::Range<usize> {
+    0..0
+}
+
 #[cfg(target_os = "linux")]
 fn table() -> Option<&'static Table> {
     static T: OnceLock<Option<Table>> = OnceLock::new();
     T.get_or_init(|| {
-        let mut search = Search {
-            addr: own_object as *const () as usize,
-            out: None,
-        };
-        // SAFETY: `own_object` only writes the `Search` it is given.
-        unsafe { dl_iterate_phdr(own_object, &mut search as *mut Search as *mut c_void) };
-        let t = search.out;
+        let t = search_own().out;
         // The table is used only where it finds what `dlsym` finds for a symbol every slean
         // binary exports, its `main` (a positive control on the load address and the table's
         // layout).

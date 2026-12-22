@@ -432,12 +432,13 @@ impl Parse for ItemHead {
             }
             let k: Ident = input.parse()?;
             match k.to_string().as_str() {
-                // A one-field structure's instances are a structure's.
-                "trivial" => {}
+                // A one-field structure's instances are a structure's, as are those of a type whose
+                // values can hold a state (spec 003 FR27).
+                "trivial" | "carries" => {}
                 "inductive" => inductive = true,
                 "structure" => structure = true,
                 _ => {
-                    // `ctor = ".."`, `view = V`, `api = A`.
+                    // `ctor = ".."`, `view = V`, `api = A`, `state = n`.
                     input.parse::<Token![=]>()?;
                     let _: syn::Expr = input.parse()?;
                 }

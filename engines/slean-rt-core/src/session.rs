@@ -23,7 +23,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 
 /// spec 044 FR2: the bit of a reference cell's `m_other` that marks a global cell. A cell's header
-/// is otherwise `m_other = 0` (`lean_st_mk_ref`), and nothing reads a cell's `m_other`.
+/// is otherwise `m_other = 0` (`lean_st_mk_ref`), but for its other marks ([`crate::cell_reads::marks`]).
 pub const GLOBAL_CELL: u8 = 0x01;
 
 /// Whether this process runs sessions ([`enable`]).
@@ -909,8 +909,8 @@ pub(crate) fn take(o: usize) {
 /// `r` is a live reference cell.
 #[inline(always)]
 pub(crate) unsafe fn cell_of(r: *mut lean_object) -> *mut lean_object {
-    // SAFETY: a live cell (the caller's contract), whose header is readable.
-    if unsafe { (*r).m_other } & GLOBAL_CELL == 0 {
+    // SAFETY: a live cell (the caller's contract).
+    if unsafe { crate::cell_reads::marks(r) }.load(Ordering::Relaxed) & GLOBAL_CELL == 0 {
         return r;
     }
     cell_of_global(r)
@@ -921,8 +921,8 @@ pub(crate) unsafe fn cell_of(r: *mut lean_object) -> *mut lean_object {
 /// # Safety
 /// `r` is a live reference cell.
 pub(crate) unsafe fn is_global_cell(r: *mut lean_object) -> bool {
-    // SAFETY: a live cell (the caller's contract), whose header is readable.
-    unsafe { (*r).m_other & GLOBAL_CELL != 0 }
+    // SAFETY: a live cell (the caller's contract).
+    unsafe { crate::cell_reads::marks(r) }.load(Ordering::Relaxed) & GLOBAL_CELL != 0
 }
 
 fn cell_of_global(r: *mut lean_object) -> *mut lean_object {
