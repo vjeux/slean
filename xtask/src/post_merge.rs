@@ -107,6 +107,9 @@ struct State {
     cycles: u64,
     #[serde(default)]
     checks: std::collections::BTreeMap<String, crate::checks::Ran>,
+    /// spec 040 FR101: the lowest cost of each of Lean's tests and of Mathlib's modules so far.
+    #[serde(default)]
+    lowest: std::collections::BTreeMap<String, slean_oracle::report::Lowest>,
 }
 
 /// spec 004 FR6: the lean-tests line's verdict: the tests' own (a startup gate failing is reported
@@ -603,24 +606,24 @@ pub fn has_task(main_rs: &str, name: &str) -> bool {
     main_rs.contains(&format!("Some(\"{name}\") =>"))
 }
 
-/// spec 040 FR101: `what`'s items in the report `now` cost what they did in the last cycles', of which
-/// `before` has the lowest counts; an error names the slower ones. `now` has the lowest then.
-fn no_slower(head: &str, what: &str, before: Option<Report>, now: &Path) -> Result<String, String> {
+/// spec 040 FR101: `what`'s items in the report `now` cost what they did in the cycle that took least of
+/// each, which `state` keeps; an error names the slower ones.
+fn no_slower(head: &str, what: &str, state: &mut State, now: &Path) -> Result<String, String> {
     let line = |l: String| format!("post-merge: {head}: the cost of {what}: {l}");
     let report = Report::read(now).map_err(&line)?;
-    let Some(before) = before else {
+    let lowest = state.lowest.entry(what.to_string()).or_default();
+    if lowest.is_empty() {
+        slean_oracle::report::slower(lowest, &report);
         return Ok(line("no earlier cycle's to compare".into()));
-    };
-    let slower = slean_oracle::report::slower(&before, &report);
-    let lowest = slean_oracle::report::with_lowest(&before, report);
-    lowest.write(now).map_err(&line)?;
+    }
+    let slower = slean_oracle::report::slower(lowest, &report);
     if slower.is_empty() {
-        return Ok(line("as in the last cycle".into()));
+        return Ok(line("as in the last cycles".into()));
     }
     let more = slower.len().saturating_sub(20);
     let shown = slower[..slower.len() - more].join("; ");
     Err(line(format!(
-        "SLOWER than in the last cycle: {shown}; {more} more"
+        "SLOWER than in the last cycles: {shown}; {more} more"
     )))
 }
 
@@ -1450,7 +1453,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // This run's own report: the shared reports directory also holds every other gate's on the box.
     let report = state_path().with_file_name("post-merge-lean-tests.json");
     let report_s = report.to_string_lossy().to_string();
-    let last_report = Report::read(&report).ok();
     // A gate that stops before writing its report (a startup check) leaves no stale one behind
     // (Dec 14: cycle 90 read the previous cycle's report after its startup check failed).
     let _ = std::fs::remove_file(&report);
@@ -1761,7 +1763,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .collect();
     // spec 004 FR82: every other check of xtask's and the oracle's, by its table.
     state.cycles += 1;
-    let mut table = vec![no_slower(&head, "Lean's tests", last_report, &report)];
+    let mut table = vec![no_slower(&head, "Lean's tests", &mut state, &report)];
     if !args.iter().any(|a| a == "--no-checks") {
         let due = crate::checks::run_due(&root, &head, state.cycles, &mut state.checks);
         table.extend(due);
@@ -1770,7 +1772,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let t = std::time::Instant::now();
         let mm_report = state_path().with_file_name("post-merge-mathlib.json");
         let mm_report_s = mm_report.to_string_lossy().to_string();
-        let last_mm_report = Report::read(&mm_report).ok();
         let _ = std::fs::remove_file(&mm_report);
         let mut mm_args = vec![
             "oracle",
@@ -1793,7 +1794,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             t.elapsed().as_secs(),
             mm_failing.len()
         );
-        table.push(no_slower(&head, "Mathlib", last_mm_report, &mm_report));
+        table.push(no_slower(&head, "Mathlib", &mut state, &mm_report));
         // spec 004 FR6: Mathlib modules failing since its last pass are bisected too, on a few of
         // them (Dec 15: 136 modules' .ilean broke and were bisected by hand).
         let mm_fresh = new_failures(&mm_failing, &state.mathlib_failing);
