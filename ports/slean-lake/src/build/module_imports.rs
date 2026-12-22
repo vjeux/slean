@@ -4075,7 +4075,6 @@ pub(crate) fn compile_c(
         tmix(nil_t(&format!("{} (c)", mod_name_str(m))), iat),
         field(presetup, 0).clone(),
     );
-    let (ce, gm) = crate::build::common::file_instances_pub();
     let c_file = md::c_file(m.clone());
     let c_trace = slean_init::system::init::system::file_path::add_extension(
         c_file.clone(),
@@ -4166,18 +4165,9 @@ pub(crate) fn compile_c(
         jm.finish(r)
     })
     .into_obj();
-    crate::build::common::build_unless_in(
-        jm,
-        &ce,
-        &gm,
-        &c_file.clone().into_obj(),
-        &dep_trace,
-        &c_trace,
-        &build,
-        crate::build::job_m::BUILD,
-        &old,
-    )?;
-    crate::build::common::compute_artifact_in(jm, &c_file, &LString::new("c"), false)
+    crate::build::common::build_file_artifact_in(
+        jm, &c_file, "c", &dep_trace, &c_trace, build, &old,
+    )
 }
 
 lean_obj::import! {

@@ -706,12 +706,27 @@ pub fn cache_file_hash(file: FilePath, text: bool) -> Result<(), IoError> {
     write_file_hash(file, hash)
 }
 
-/// `Lake.clearFileHash file`.
+/// [`cache_file_hash`], nothing for a missing file (Lake v4.36's `cacheFileHashIfExists`).
+fn cache_file_hash_if_exists(file: FilePath, text: bool) -> Result<(), IoError> {
+    match trace::compute_file_hash(&file, text) {
+        Ok(hash) => write_file_hash(file, hash),
+        Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+/// `Lake.clearFileHash file`. A package's pack, read only, keeps its record of the file there was
+/// before (spec 017 FR60), which would be read again: a file there now has its own written over it.
 #[lean_obj::lean_export("Lake.clearFileHash", io, boxed)]
 pub fn clear_file_hash(file: FilePath) -> Result<(), IoError> {
     let hf = hash_file(&file);
     // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) clears them there.
-    if slean_pack::lake_traces::clear(std::path::Path::new(hf.to_string().as_str())) {
+    let record = hf.to_string();
+    let record = std::path::Path::new(record.as_str());
+    if slean_pack::lake_traces::clear(record) {
+        if slean_pack::lake_traces::get(record).is_some() {
+            return cache_file_hash_if_exists(file, false);
+        }
         return Ok(());
     }
     remove_file_if_exists(&hf)
@@ -1791,6 +1806,41 @@ pub(crate) fn compute_artifact_in(
     let mtime = trace::get_file_m_time(p).map_or_else(|_| trace::mtime_zero(), Value::into_obj);
     let descr = crate::config::artifact::artifact_with_ext(hash, ext.clone());
     Ok(artifact(descr, p.clone(), p.to_string().clone(), mtime))
+}
+
+/// The file `file` as an artifact, built by `build` unless its trace `trace_file` says it is up to
+/// date with `dep_trace` (under `--old`, unless it is newer than `old`). A file built has its hash
+/// taken anew, before that trace is written: the one recorded beside it is of the file it replaces,
+/// whoever built that one (stock Lake's object of the module, from its C: with its `.hash` still
+/// believed, the program of a project stock Lake had built was never linked again, Dec 21).
+pub(crate) fn build_file_artifact_in(
+    m: &mut JobM<'_>,
+    file: &FilePath,
+    ext: &str,
+    dep_trace: &Obj,
+    trace_file: &FilePath,
+    build: Obj,
+    old: &lean_types::init::system::io::SystemTime,
+) -> Result<Obj, Failed> {
+    let (ce, gm) = file_instances();
+    let (built, build) = (
+        lean_obj::Shared::new(file.clone()),
+        lean_obj::Shared::new(build),
+    );
+    let body = Closure::from_fn(7, move |args| {
+        let pkg = LOption::<Obj>::cast_ref(&args[1]);
+        let store = Store::cast_ref(&args[3]);
+        let mut m = JobM::of(&args[0], pkg, &args[2], store, &args[4], args[5].clone());
+        let r = m.run(build.get()).and_then(|_| {
+            m.log.io(cache_file_hash(built.get().clone(), false))?;
+            Ok(Obj::boxed(0))
+        });
+        m.finish(r)
+    })
+    .into_obj();
+    let info = file.clone().into_obj();
+    build_unless_in(m, &ce, &gm, &info, dep_trace, trace_file, &body, BUILD, old)?;
+    compute_artifact_in(m, file, &LString::new(ext), false)
 }
 
 /// A `LogIO` result (`EResult`) adopted into the port's log.
