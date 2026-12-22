@@ -16,7 +16,7 @@
 //! coercion.
 
 use crate::elab::{
-    ElabNames, ElabState, ElabTerm, cleanup_annotations, ensure_has_type, ensure_is_type,
+    ElabNames, ElabState, ElabTerm, cleanup_annotations, ensure_has_type, ensure_is_type, unify,
     whnf_forall,
 };
 use crate::{ArenaCtx, Checker, decline, inst};
@@ -294,7 +294,7 @@ fn propagate_expected_type<C: ArenaCtx>(
         return Ok(None);
     };
     let d = cleanup_annotations(chk, names, d);
-    crate::defeq::is_def_eq(chk, ty, d)?;
+    unify(chk, ty, d).answer()?;
     Ok(Some(chk.instantiate_body(b, x)))
 }
 

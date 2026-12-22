@@ -8,11 +8,11 @@ use slean_kernel::R;
 use slean_term::{ExprId, ExprView, NameId, NameView, Terms as _, TermsMut as _};
 
 use crate::elab::{
-    ElabInfoRecord, ElabState, ElabTerm, OpKind, app_head, cleanup_annotations,
-    elab_const_head_elab, elab_term_go, ensure_has_type, synthesize_pending_insts,
+    ElabInfoRecord, ElabState, ElabTerm, OpKind, Unified, app_head, cleanup_annotations,
+    elab_const_head_elab, elab_term_go, ensure_has_type, synthesize_pending_insts, unify,
 };
 use crate::elab_app::{App, Arg, elab_app_args};
-use crate::{ArenaCtx, Checker, InstSynth, MVarKind, decline, defeq, infer, inst};
+use crate::{ArenaCtx, Checker, InstSynth, MVarKind, decline, infer, inst};
 
 /// `Tree`: an operator tree, its operators resolved and its leaves elaborated.
 enum Tree {
@@ -252,17 +252,17 @@ fn clean_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, es: &ElabState, t: ExprId) 
     cleanup_annotations(chk, &es.names(), t)
 }
 
-/// `isDefEqGuarded a b`: an exception (a question stuck on a metavariable) is a `false`.
+/// `isDefEqGuarded a b`: `false` where `isDefEq` throws that it is stuck on a metavariable.
 fn is_def_eq_guarded<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bool> {
     let cp = chk.ctx.mctx().checkpoint();
-    let r = match defeq::is_def_eq(chk, a, b) {
-        Err(e) if crate::is_stuck(&e) => Ok(false),
-        r => r,
-    };
-    if !matches!(r, Ok(true)) {
-        chk.ctx.mctx_mut().rollback(cp);
+    match unify(chk, a, b) {
+        Unified::Equal => return Ok(true),
+        Unified::NotEqual => {}
+        Unified::NoAnswer(e) if crate::is_stuck(&e) => {}
+        Unified::NoAnswer(e) => return Err(e),
     }
-    r
+    chk.ctx.mctx_mut().rollback(cp);
+    Ok(false)
 }
 
 /// `analyze`: the maximal type of the leaves of `t` and of the expected type.

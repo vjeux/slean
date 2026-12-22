@@ -12,7 +12,7 @@
 
 use crate::elab_app::{App, Arg, NamedArg, elab_app_args};
 use crate::{ArenaCtx, Checker, MVarKind, decline, defeq, infer, inst, level};
-use slean_kernel::R;
+use slean_kernel::{KernelError, R};
 use slean_term::decl::ConstantInfo;
 use slean_term::{
     BinderInfo, ExprId, ExprView, LevelId, LevelView, NameId, NameView, StrId, Terms as _,
@@ -195,15 +195,6 @@ pub enum ElabTerm {
     AnonymousCtor {
         /// Positional constructor arguments.
         args: Vec<ElabTerm>,
-        /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
-        info_idx: u32,
-    },
-    /// Flat structure instance `{ f₁ := e₁, …, fₙ := eₙ [: T] }` without `with` sources or `..`.
-    StructInst {
-        /// Supplied `(field_name, value_term)` pairs (unique field names).
-        fields: Vec<(NameId, ElabTerm)>,
-        /// Optional trailing `: T` type annotation inside the braces.
-        explicit_ty: Option<Box<ElabTerm>>,
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
     },
@@ -933,7 +924,6 @@ fn compound_info_idx(term: &ElabTerm) -> u32 {
         | ElabTerm::TypeAscription { info_idx, .. }
         | ElabTerm::Arrow { info_idx, .. }
         | ElabTerm::AnonymousCtor { info_idx, .. }
-        | ElabTerm::StructInst { info_idx, .. }
         | ElabTerm::Fun { info_idx, .. }
         | ElabTerm::Forall { info_idx, .. }
         | ElabTerm::Let { info_idx, .. }
@@ -1237,52 +1227,6 @@ fn elab_term_inner<C: ArenaCtx>(
             let r = elab_app_args(chk, es, app, Some(et));
             es.leave_info(slot, &r);
             r
-        }
-        ElabTerm::StructInst {
-            fields,
-            explicit_ty,
-            info_idx,
-        } => {
-            // `elabStructInst`: `withSynthesize (postpone := .yes) <| elabStructInstView ..`.
-            let outer_scope = es.enter_synth_scope();
-            let et = if let Some(ty_term) = explicit_ty {
-                // `{ .. : T }` is `({ .. } : T)` (`expandStructInstExpectedType`): `elabType T`, the
-                // expected type left to what elaborated the term.
-                crate::elab_binders::elab_type(chk, es, ty_term)?
-            } else {
-                let Some(et) = expected_ty else {
-                    return decline("elab_struct_inst: no expected type");
-                };
-                et
-            };
-            let et_whnf = chk.whnf(et)?;
-            let head = app_head(chk, et_whnf);
-            let ExprView::Const(struct_name, _) = chk.st.expr_view(head) else {
-                return decline("elab_struct_inst: expected type head is not a constant");
-            };
-            let Some((ctor_name, direct_fields)) = C::struct_direct_fields(chk, struct_name) else {
-                return decline("elab_struct_inst: not a flat non-inherited structure");
-            };
-            if fields.len() != direct_fields.len() {
-                return decline("elab_struct_inst: missing or extra fields");
-            }
-            // The fields in the constructor's order.
-            let mut args = Vec::with_capacity(direct_fields.len());
-            for &fname in &direct_fields {
-                let Some((_, val)) = fields.iter().find(|(n, _)| *n == fname) else {
-                    return decline("elab_struct_inst: required field not supplied");
-                };
-                args.push(Arg::Stx(val));
-            }
-            let ctor = elab_const_head(chk, ctor_name, None)?;
-            let app = App {
-                args: &args,
-                ..App::atom(ctor, *info_idx)
-            };
-            let e = elab_app_args(chk, es, app, Some(et))?;
-            synthesize_pending_insts(chk, es, es.scope_from, false)?;
-            es.leave_synth_scope(outer_scope);
-            Ok(e)
         }
         ElabTerm::Op {
             kind: OpKind::BinRel,
@@ -1594,7 +1538,7 @@ fn elab_nat_lit<C: ArenaCtx>(
     // `?α := ?t`).
     let ty = mk_fresh_type_mvar_kind(chk, MVarKind::Synthetic);
     if let Some(et) = expected_ty {
-        defeq::is_def_eq(chk, et, ty)?;
+        unify(chk, et, ty).answer()?;
     }
     let u = get_dec_level(chk, ty)?;
     // `getDecLevel` reads the level through level unification, which normalizes a `max`
@@ -1683,6 +1627,38 @@ fn inst_level_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId {
     crate::inst_level(chk, l)
 }
 
+/// What unifying two terms came to ([`unify`]).
+#[must_use]
+pub(crate) enum Unified {
+    /// `isDefEq` answers `true`: their metavariables are assigned.
+    Equal,
+    /// It answers `false`.
+    NotEqual,
+    /// It gives no answer: Meta's exception (`isDefEqStuck`, a limit), or a question the engine
+    /// leaves to Meta. Not a `false`: only code that catches the exception in Lean may go on.
+    NoAnswer(Box<KernelError>),
+}
+
+impl Unified {
+    /// Lean's answer. Without one the elaboration has none either.
+    pub(crate) fn answer(self) -> R<bool> {
+        match self {
+            Unified::Equal => Ok(true),
+            Unified::NotEqual => Ok(false),
+            Unified::NoAnswer(e) => Err(e),
+        }
+    }
+}
+
+/// `isDefEq a b`: the native elaborator's one way to unify.
+pub(crate) fn unify<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> Unified {
+    match defeq::is_def_eq(chk, a, b) {
+        Ok(true) => Unified::Equal,
+        Ok(false) => Unified::NotEqual,
+        Err(e) => Unified::NoAnswer(e),
+    }
+}
+
 /// Checks `infer_type(e) =?= expected_ty`, declining on mismatch (so Lean can try coercions or
 /// report a full diagnostic).
 pub(crate) fn ensure_has_type<C: ArenaCtx>(
@@ -1694,7 +1670,7 @@ pub(crate) fn ensure_has_type<C: ArenaCtx>(
         return Ok(());
     };
     let e_ty = infer::infer_type(chk, e)?;
-    if !defeq::is_def_eq(chk, e_ty, et)? {
+    if !unify(chk, e_ty, et).answer()? {
         return decline("ensure_has_type: type mismatch or coercion");
     }
     Ok(())
@@ -1856,7 +1832,7 @@ pub(crate) fn synthesize_inst_core<C: ArenaCtx>(
         crate::InstSynth::Failed => return Ok(InstOutcome::Failed),
     };
     let old_val = inst(chk, m);
-    if !defeq::is_def_eq(chk, old_val, val)? {
+    if !unify(chk, old_val, val).answer()? {
         return decline(
             "synthesizeInstMVarCore: the instance does not unify with its metavariable",
         );
@@ -2588,33 +2564,6 @@ pub(crate) mod tests {
         }
         assert_eq!(table.get(NameId(2)), None);
         assert_eq!(table.get(NameId(543_210)), None);
-    }
-
-    /// spec 027 DEC-2: `ElabTerm::StructInst` declines cleanly with 0 leaked metavariables when
-    /// the target type is not a flat non-inherited structure (`struct_direct_fields` returns None).
-    #[test]
-    fn arena_elab_struct_inst_declines_cleanly_when_unsupported() {
-        with_test_checker(|chk| {
-            let t_nm = chk.st.mk_name_from_dotted("T");
-            let t_ty = chk.st.mk_const(t_nm, LevelsId::EMPTY);
-            let f_nm = chk.st.mk_name_from_dotted("x");
-            let t_val = chk.st.mk_name_from_dotted("t");
-            let created_before = chk.ctx.mctx().created_mvars().count();
-            let term = ElabTerm::StructInst {
-                fields: vec![(
-                    f_nm,
-                    ElabTerm::Const {
-                        name: t_val,
-                        levels: None,
-                        info_idx: NO_INFO,
-                    },
-                )],
-                explicit_ty: None,
-                info_idx: NO_INFO,
-            };
-            assert!(elab_term(chk, &term, Some(t_ty), false).is_err());
-            assert_eq!(chk.ctx.mctx().created_mvars().count(), created_before);
-        });
     }
 
     /// spec 027 DEC-2: `consume_type_annotations` matches `Lean.Expr.consumeTypeAnnotations`,

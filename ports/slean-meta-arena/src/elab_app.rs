@@ -18,10 +18,10 @@ use slean_term::{BinderInfo, ExprId, ExprView, NameId, Terms as _, TermsMut as _
 use crate::elab::{
     ElabErrInfo, ElabNames, ElabState, ElabTerm, InstOutcome, consume_type_annotations,
     elab_term_go, ensure_has_type, is_mvar_app, is_param_annotation, is_prop_sort,
-    synthesize_inst_core, synthesize_pending_insts, whnf_forall,
+    synthesize_inst_core, synthesize_pending_insts, unify, whnf_forall,
 };
 use crate::infer::{infer_type, instantiate_beta_rev_range};
-use crate::{ArenaCtx, Checker, MVarKind, decline, defeq, inst};
+use crate::{ArenaCtx, Checker, MVarKind, decline, inst};
 
 /// `Arg`: an argument, elaborated already (`.expr`) or not (`.stx`).
 #[derive(Clone, Copy)]
@@ -360,7 +360,7 @@ impl<'a> AppElab<'a> {
             self.propagate_expected = false;
         } else if let Some(f_type_body) = self.get_resulting_type(chk, es)? {
             self.try_synthesize_app_inst_mvars(chk)?;
-            if defeq::is_def_eq(chk, expected_ty, f_type_body)? {
+            if unify(chk, expected_ty, f_type_body).answer()? {
                 self.propagate_expected = false;
             }
         }
@@ -496,7 +496,7 @@ impl<'a> AppElab<'a> {
         if let Some(expected_ty) = self.expected_ty {
             self.try_synthesize_app_inst_mvars(chk)?;
             // Where they do not unify, the caller inserts a coercion, or throws.
-            if !defeq::is_def_eq(chk, expected_ty, e_type)? {
+            if !unify(chk, expected_ty, e_type).answer()? {
                 return decline("elabAppArgs: a coercion of the result, or an error");
             }
         }

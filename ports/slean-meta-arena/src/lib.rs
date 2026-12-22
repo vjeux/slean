@@ -2424,16 +2424,6 @@ pub trait ArenaCtx: ReduceCtx {
     /// Keeps [`ArenaCtx::nat_heads`] for the questions after this one.
     fn set_nat_heads(_chk: &mut Checker<'_, Self>, _heads: NatHeads) {}
 
-    /// Direct constructor and field names (in constructor parameter order) for a flat,
-    /// non-inherited structure with a non-private constructor (`ElabTerm::StructInst`). Returns
-    /// `None` if `struct_name` is not such a structure so the elaborator declines cleanly.
-    fn struct_direct_fields(
-        _chk: &mut Checker<'_, Self>,
-        _struct_name: NameId,
-    ) -> Option<(NameId, Vec<NameId>)> {
-        None
-    }
-
     /// Records a `getFunInfoNArgs` result for a closed function ([`ArenaCtx::fun_info_memo`]).
     fn fun_info_memo_insert(
         _chk: &mut Checker<'_, Self>,
