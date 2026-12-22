@@ -912,11 +912,11 @@ pub mod cache {
                 )
         };
         let entry = match abst.get() {
-            Some(a) if closed(a) => {
-                lean_types::Option::from_option(result.as_ref().map(|r| {
-                    AbstractMVarsResult::mk(LArray::new(), LArray::new(), r.clone())
-                }))
-            }
+            Some(a) if closed(a) => lean_types::Option::from_option(
+                result
+                    .as_ref()
+                    .map(|r| AbstractMVarsResult::mk(LArray::new(), LArray::new(), r.clone())),
+            ),
             _ => abst.clone(),
         };
         m.state().update(|s| {

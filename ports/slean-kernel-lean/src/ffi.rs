@@ -69,7 +69,7 @@ fn elab_add(elab_env: &Obj, d: &Obj, check: bool) -> R<Obj> {
     Ok(lean_elab_environment_update_base_after_kernel_add(
         elab_env.clone(),
         kenv.obj().clone(),
-        d.clone(),
+        d.clone().into_obj(),
     ))
 }
 

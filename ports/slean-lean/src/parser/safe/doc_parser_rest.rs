@@ -78,4 +78,3 @@ pub fn metadata_contents() -> Parser {
         true,
     ))
 }
-

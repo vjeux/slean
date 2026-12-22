@@ -19,7 +19,7 @@ fn first_bit(w: u64) -> BVLogicalExpr {
 fn a_vector_too_long_to_hold_ends_the_process() {
     let cert = || LString::new("2 0 1 0\n");
     if let Ok(how) = std::env::var("SLEAN_SAT_CHILD") {
-        let ask = move || verify_bv_expr(first_bit((1 << 32) + 1), cert());
+        let ask = move || verify_bv_expr(first_bit((1 << 32) + 1), &cert());
         let answer = match &*how {
             "caught" => std::panic::catch_unwind(ask),
             _ => std::thread::spawn(ask).join(),
@@ -28,7 +28,7 @@ fn a_vector_too_long_to_hold_ends_the_process() {
         println!("went on with {:?}", answer.ok());
         std::process::exit(0);
     }
-    assert!(!verify_bv_expr(first_bit(8), cert()));
+    assert!(!verify_bv_expr(first_bit(8), &cert()));
     for how in ["caught", "on another thread"] {
         let out = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "a_vector_too_long_to_hold_ends_the_process"])

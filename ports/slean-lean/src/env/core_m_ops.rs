@@ -1683,4 +1683,3 @@ pub fn modify_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
     });
     Ok(())
 }
-

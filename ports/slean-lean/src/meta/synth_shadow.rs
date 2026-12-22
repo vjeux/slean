@@ -201,10 +201,7 @@ impl SynthMemo {
         }
         let same = |kept: &Option<Obj>, now: &Obj| kept.as_ref().is_some_and(|k| k.ptr_eq(now));
         let env = ctx.env.as_obj();
-        if !same_meta
-            || !same(&self.nested_options, &ctx.options)
-            || !same(&self.nested_env, env)
-        {
+        if !same_meta || !same(&self.nested_options, &ctx.options) || !same(&self.nested_env, env) {
             self.nested.clear();
             self.nested_env = Some(env.clone());
             self.nested_options = Some(ctx.options.clone());

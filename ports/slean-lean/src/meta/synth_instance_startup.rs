@@ -121,4 +121,3 @@ pub fn init_fn_trace_classes() -> Result<Obj, IoError> {
     }
     Ok(Obj::boxed(0))
 }
-

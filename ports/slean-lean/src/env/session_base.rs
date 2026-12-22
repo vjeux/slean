@@ -479,7 +479,9 @@ pub fn registry() -> Digest {
     let mut d = DigestOf::default();
     let extensions = crate::env::environment::registered_extensions();
     d.number(extensions.len() as u64);
-    extensions.iter().for_each(|e| d.value(lean_types::compat::env_ext_name(e).as_obj()));
+    extensions
+        .iter()
+        .for_each(|e| d.value(lean_types::compat::env_ext_name(e).as_obj()));
     for e in crate::env::module_data::persistent_env_extensions().iter() {
         d.value(e.name().as_obj());
         d.value(e.to_env_extension().idx().as_obj());

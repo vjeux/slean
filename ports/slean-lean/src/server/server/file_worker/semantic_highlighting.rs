@@ -870,7 +870,6 @@ pub mod verso {
         Prod::<Obj, LArray<LeanSemanticToken>>::new(Obj::boxed(0), LArray::from_vec(toks))
             .into_obj()
     }
-
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
