@@ -113,12 +113,14 @@ fn requests_and_answers_are_one_json_line_each() {
         &["-o".into(), "A.slean".into(), "A.lean".into()],
         "/w",
         &[("LEAN_PATH".into(), "/l".into())],
+        Some(3),
     );
     let v: serde_json::Value = serde_json::from_str(&r).unwrap();
     assert_eq!(v["id"], 7);
     assert_eq!(v["argv"][2], "A.lean");
     assert_eq!(v["cwd"], "/w");
     assert_eq!(v["env"][0][1], "/l");
+    assert_eq!(v["run"], 3);
     assert_eq!(
         answer(r#"{"id": 7, "exit": 1, "stdout": 3, "stderr": 0}"#, 7),
         Some(Answer::Ran {
@@ -321,7 +323,12 @@ fn enqueue_lean_job_respects_priority_and_runs_off_caller_thread() {
 /// The in-process runner's calls ([`a_c_only_run_is_never_a_session_of_this_process`]).
 static SESSIONS: AtomicUsize = AtomicUsize::new(0);
 
-fn session(_lean: &str, _args: &[String], _env: &[(String, String)]) -> Option<lake_workers::Ran> {
+fn session(
+    _lean: &str,
+    _args: &[String],
+    _env: &[(String, String)],
+    _run: Option<&slean_rt::restart::Run>,
+) -> Option<lake_workers::Ran> {
     SESSIONS.fetch_add(1, Ordering::SeqCst);
     Some(lake_workers::Ran {
         exit: 0,

@@ -290,6 +290,10 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
     };
     let (mut out, mut err) = (capture("stdout")?, capture("stderr")?);
     let session = slean_rt::session::Session::new();
+    // spec 044 FR41: what the run changes outside is noted where the build says
+    if let Some(run) = req.get("run").and_then(Json::as_u64) {
+        slean_rt::restart::note_served(&session, run as usize);
+    }
     let has_search_path_env = env
         .iter()
         .any(|(k, _)| k == "LEAN_PATH" || k == "LEAN_SYSROOT");
@@ -327,6 +331,7 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
             Some((module, imports))
         });
     let run = run_session(&session, move || {
+        slean_rt::restart::writes_outputs_of(&argv);
         if has_search_path_env && let Err(e) = slean_rt::startup::init_session_search_path() {
             eprintln!("error: {e}");
             return (1, None);
@@ -455,6 +460,11 @@ const LAKE_BASES: usize = 8;
 /// builds directly as in-process sessions (called before builtin initialization).
 pub fn prepare_in_process_sessions() {
     slean_rt::session::enable();
+    // spec 044 FR40: a module's run that breaks the process does not end the build
+    slean_rt::restart::set_up(|| {
+        use slean_lake::build::{lake_workers::abandon, local_pack::before_replacement};
+        before_replacement(abandon)
+    });
     // spec 044 FR17: the imports two of the build's modules made are shared, as bases
     slean_lean::env::session_base::offer_repeated_imports(LAKE_BASES);
     // spec 044 OQ2: the interpreter forgets a session's values and environment when it is freed
@@ -496,29 +506,6 @@ pub fn freeze_in_process_sessions() {
     slean_base::logln!("lake-worker", "in-process sessions: {global} global cells");
 }
 
-/// Returns `true` iff `lean` resolves to the exact same binary file as this running `slean`/`lake`
-/// process (so `LEAN_OVERRIDE_LEAN` or another toolchain is never hijacked).
-fn is_own_binary(lean: &str) -> bool {
-    let Ok(exe) = std::env::current_exe() else {
-        return false;
-    };
-    let lean_path = std::path::Path::new(lean);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt as _;
-        if let (Ok(a), Ok(b)) = (std::fs::metadata(&exe), std::fs::metadata(lean_path)) {
-            return a.dev() == b.dev() && a.ino() == b.ino();
-        }
-    }
-    match (
-        std::fs::canonicalize(&exe),
-        std::fs::canonicalize(lean_path),
-    ) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => false,
-    }
-}
-
 /// spec 044 DEC-8 / spec 017 DEC-13: runs one module's `lean` directly in-process as an isolated
 /// session inside `slean-lake` (zero worker subprocesses, zero JSON pipes). Returns `None` to fall
 /// back to a worker/subprocess when declined, when `lean` is another binary, or past RSS budget.
@@ -526,7 +513,9 @@ pub fn run_in_process(
     lean: &str,
     args: &[String],
     env: &[(String, String)],
+    noted: Option<&slean_rt::restart::Run>,
 ) -> Option<slean_lake::build::lake_workers::Ran> {
+    use slean_lake::build::lake_workers::is_own_binary;
     if !slean_rt::session::enabled() || !is_own_binary(lean) {
         return None;
     }
@@ -568,6 +557,9 @@ pub fn run_in_process(
     };
     let (mut out, mut err) = (capture("stdout")?, capture("stderr")?);
     let session = slean_rt::session::Session::new();
+    if let Some(run) = noted {
+        run.notes(&session);
+    }
     let has_search_path_env = env
         .iter()
         .any(|(k, _)| k == "LEAN_PATH" || k == "LEAN_SYSROOT");
@@ -589,6 +581,7 @@ pub fn run_in_process(
     // spec 044 FR10: on a thread of its own, which this one waits for: a module that overflows its
     // stack, say, stops there, and this thread, Lake's, reports it
     let ended = match run_session(&session, move || {
+        slean_rt::restart::writes_outputs_of(&argv_owned);
         if has_search_path_env && let Err(e) = slean_rt::startup::init_session_search_path() {
             eprintln!("error: {e}");
             return 1;
@@ -611,12 +604,13 @@ pub fn run_in_process(
             1
         }
     };
-    let read = |f: &mut std::fs::File| -> Option<Vec<u8>> {
+    // (memory files, which can be read: the module ran, and is not run again whatever happens here)
+    let read = |f: &mut std::fs::File| -> Vec<u8> {
         let mut v = Vec::new();
-        f.rewind().and_then(|_| f.read_to_end(&mut v)).ok()?;
-        Some(v)
+        let _ = f.rewind().and_then(|_| f.read_to_end(&mut v));
+        v
     };
-    let (stdout, stderr) = (read(&mut out)?, read(&mut err)?);
+    let (stdout, stderr) = (read(&mut out), read(&mut err));
     let (made, freed, tasks) = slean_rt::session::census();
     slean_base::logln!(
         "lake-worker",

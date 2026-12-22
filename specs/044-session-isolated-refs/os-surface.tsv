@@ -365,6 +365,8 @@ engines/slean-rt-core/src/stop.rs	exit	*	process	the process's own exit once a s
 engines/slean-rt-core/src/stop.rs	note_system_code	libc::dl_iterate_phdr	process	the pristine phase: where the system's libraries lie, noted once before any session (FR10)
 engines/slean-rt-core/src/stop.rs	stay	*	process	threads are the process's: the calling thread stays where it is for good (FR10)
 engines/slean-rt-core/src/stop.rs	watch	*	process	the process ends when what a stopped session holds is waited for (FR42)
+engines/slean-rt-core/src/restart.rs	writes_outputs_of	std::env::current_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8, FR41)
+engines/slean-rt-core/src/restart_linux.rs	*	*	process	the build's process replaced by one that goes on with it, and the table of its modules' runs (FR40, FR41): the process's, set up before any session
 engines/slean-rt-core/src/io.rs	exit_after_message	std::process::exit	session	exit: the process's, reached with no session bound or for its process's own command (spec 044 FR10: a session's ends the session)
 engines/slean-rt-core/src/io.rs	flush_without_waiting	*	session	stdout: the session's own stream, or the process's for a process that ends (FR10, spec 010 FR14)
 engines/slean-rt-core/src/object.rs	internal_panic_end	libc::getenv	session	panic: LEAN_ABORT_ON_PANIC, a setting of the process (FR12)

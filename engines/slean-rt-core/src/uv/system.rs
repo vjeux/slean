@@ -282,6 +282,10 @@ pub fn lean_uv_os_setpriority(pid: u64, priority: i64) -> Owned {
     if priority < i32::MIN as i64 || priority > i32::MAX as i64 {
         return Owned::io_uv_error(UV_EINVAL, None);
     }
+    if let Some(e) = crate::io::refused() {
+        return e;
+    }
+    crate::restart::effect();
     ok_unit(sys::setpriority(pid as i32, priority as i32))
 }
 

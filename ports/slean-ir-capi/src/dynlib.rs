@@ -144,6 +144,8 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
             let handle = GetModuleHandleA(std::ptr::null());
             handle
         } else {
+            // spec 044 FR41: native code may do anything
+            slean_rt::restart::effect();
             prepare(CStr::from_ptr(file));
             #[cfg(unix)]
             let handle = dlopen(file, RTLD_LAZY | RTLD_GLOBAL);

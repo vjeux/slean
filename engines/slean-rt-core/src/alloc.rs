@@ -1929,6 +1929,9 @@ fn end_out_of_memory(alone: bool, why: impl FnOnce()) -> ! {
     #[cfg(not(feature = "runtime"))]
     let _ = (alone, why);
     write_stderr(MESSAGE);
+    // spec 044 FR40: a build goes on in a new process, without this one's memory
+    #[cfg(feature = "runtime")]
+    crate::restart::fatal(libc::SIGABRT, false);
     // SAFETY: `getenv` reads the environment in place; `_exit` ends the process without running
     // anything else.
     unsafe {
