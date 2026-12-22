@@ -1479,8 +1479,269 @@ fn gen_few_variables_case(rng: &mut Rng, idx: usize) -> String {
     )
 }
 
+/// Family 18: cells freed and written again. A type whose constructors have many layouts (objects,
+/// `USize`s and other numbers in every mix, some of them equal in size alone), rewritten by functions
+/// that take a value apart and build others on some paths only, before and after paths join, with a call
+/// in between; with the old values held by nobody else, or read again at the end.
+fn gen_freed_cells_case(rng: &mut Rng, idx: usize) -> String {
+    const SCALARS: [&str; 5] = ["UInt8", "UInt16", "UInt32", "UInt64", "USize"];
+    // Each constructor's fields: `T`, `Nat` or a scalar.
+    let mut ctors: Vec<Vec<&str>> = Vec::new();
+    for _ in 0..3 + rng.range(3) {
+        // (half of them laid out as another one: its cells can be used again)
+        if !ctors.is_empty() && rng.coin() {
+            let as_another = rng.pick(&ctors).clone();
+            ctors.push(as_another);
+            continue;
+        }
+        let mut fields = vec!["T"; 1 + rng.range(3)];
+        fields.extend(vec!["Nat"; rng.range(2)]);
+        for _ in 0..rng.range(4) {
+            fields.push(*rng.pick(&SCALARS));
+        }
+        ctors.push(fields);
+    }
+    // Two that differ in what a cell of one size holds: an object or a number.
+    ctors.push(vec!["T", "Nat"]);
+    ctors.push(vec!["T", "UInt64"]);
+    let mut src = String::from(
+        "set_option linter.unusedVariables false\nset_option match.ignoreUnusedAlts true\ninductive T where\n  | nil (n : Nat)\n",
+    );
+    for (c, fields) in ctors.iter().enumerate() {
+        let fields = fields.iter().enumerate();
+        let fields: Vec<String> = fields.map(|(i, t)| format!(" (x{i} : {t})")).collect();
+        src.push_str(&format!("  | c{c}{}\n", fields.concat()));
+    }
+    src.push_str(
+        "  deriving Inhabited\ndef T.text : Nat → T → String\n  | 0, _ => \"…\"\n  | _, .nil n => s!\"{n}\"\n",
+    );
+    let binders = |fields: &[&str], p: &str| -> Vec<String> {
+        (0..fields.len()).map(|i| format!("{p}{i}")).collect()
+    };
+    for (c, fields) in ctors.iter().enumerate() {
+        let xs = binders(fields, "x");
+        let shown = xs.iter().zip(fields).map(|(x, t)| {
+            if *t == "T" {
+                format!("{{{x}.text d}}")
+            } else {
+                format!("{{{x}}}")
+            }
+        });
+        let shown: Vec<String> = shown.collect();
+        src.push_str(&format!(
+            "  | d + 1, .c{c} {} => s!\"({c} {})\"\n",
+            xs.join(" "),
+            shown.join(" ")
+        ));
+    }
+    // What is at hand on a path: the values of the type, and the numbers.
+    #[derive(Clone)]
+    struct Known {
+        trees: Vec<String>,
+        numbers: Vec<(String, &'static str)>,
+    }
+    let number = |rng: &mut Rng, k: &Known, ty: &str| -> String {
+        let (x, t) = rng.pick(&k.numbers).clone();
+        let n = if t == "Nat" { x } else { format!("{x}.toNat") };
+        let e = format!("({n} * 3 + {})", rng.range(9));
+        if ty == "Nat" {
+            format!("({e} % 1000003)")
+        } else {
+            format!("({e}.to{ty})")
+        }
+    };
+    let functions = 3 + rng.range(3);
+    let make = |rng: &mut Rng, k: &Known, me: Option<usize>| -> String {
+        let c = rng.range(ctors.len() + 1);
+        let Some(fields) = ctors.get(c) else {
+            return format!("(T.nil {})", number(rng, k, "Nat"));
+        };
+        // (one call for each value built: a value's depth bounds how many there are)
+        let mut call = me;
+        let args = fields.iter().map(|t| {
+            if *t != "T" {
+                return number(rng, k, t);
+            }
+            let x = rng.pick(&k.trees).clone();
+            match (call.take(), rng.range(3)) {
+                // (itself of a part of its argument only: it ends)
+                (Some(f), 0) => format!("(f{f} {} (k + 1))", k.trees[0]),
+                (Some(f), 1) if f > 0 => format!("(f{} {x} (k + 2))", rng.range(f)),
+                _ => x,
+            }
+        });
+        let args: Vec<String> = args.collect();
+        format!("(T.c{c} {})", args.join(" "))
+    };
+    for f in 0..functions {
+        src.push_str(&format!(
+            "@[noinline] partial def f{f} (t : T) (k : Nat) : T :=\n  match t with\n  | .nil n => .nil (n + k % 7)\n"
+        ));
+        for (c, fields) in ctors.iter().enumerate() {
+            let xs = binders(fields, "x");
+            let mut k = Known {
+                trees: Vec::new(),
+                numbers: vec![("k".into(), "Nat")],
+            };
+            for (x, t) in xs.iter().zip(fields) {
+                match *t {
+                    "T" => k.trees.push(x.clone()),
+                    "Nat" => k.numbers.push((x.clone(), "Nat")),
+                    _ => k.numbers.push((x.clone(), "scalar")),
+                }
+            }
+            let mut body = String::new();
+            // Values made on one path of several, or the same number on each, before the last.
+            for y in 0..rng.range(3) {
+                let on = number(rng, &k, "Nat");
+                let (yes, no) = (make(rng, &k, None), make(rng, &k, None));
+                let no = if rng.coin() {
+                    no
+                } else {
+                    rng.pick(&k.trees).clone()
+                };
+                match rng.range(3) {
+                    0 => body.push_str(&format!(
+                        "    let y{y} := if {on} % 2 == 0 then {yes} else {no}\n"
+                    )),
+                    1 => {
+                        let of = rng.pick(&k.trees).clone();
+                        let d = rng.range(ctors.len());
+                        let zs = binders(&ctors[d], "z");
+                        let mut inner = k.clone();
+                        for (z, t) in zs.iter().zip(&ctors[d]) {
+                            match *t {
+                                "T" => inner.trees.push(z.clone()),
+                                "Nat" => inner.numbers.push((z.clone(), "Nat")),
+                                _ => inner.numbers.push((z.clone(), "scalar")),
+                            }
+                        }
+                        let made = make(rng, &inner, None);
+                        body.push_str(&format!(
+                            "    let y{y} := match {of} with\n      | .c{d} {} => {made}\n      | _ => {no}\n",
+                            zs.join(" ")
+                        ));
+                    }
+                    _ => {
+                        let n = number(rng, &k, "Nat");
+                        body.push_str(&format!(
+                            "    let m{y} := if {on} % 3 == 0 then {n} else k\n"
+                        ));
+                        k.numbers.push((format!("m{y}"), "Nat"));
+                        continue;
+                    }
+                }
+                k.trees.push(format!("y{y}"));
+            }
+            // `k` with what an alternative on `zs` of constructor `d` binds.
+            let with = |k: &Known, d: usize, zs: &[String]| -> Known {
+                let mut k = k.clone();
+                for (z, t) in zs.iter().zip(&ctors[d]) {
+                    match *t {
+                        "T" => k.trees.push(z.clone()),
+                        "Nat" => k.numbers.push((z.clone(), "Nat")),
+                        _ => k.numbers.push((z.clone(), "scalar")),
+                    }
+                }
+                k
+            };
+            let last = match rng.range(7) {
+                // Several cells at hand, and paths that join between their patterns, as where a tree is
+                // balanced.
+                4..=6 => {
+                    let (l, r) = (rng.pick(&k.trees).clone(), rng.pick(&k.trees).clone());
+                    let mut arms = String::new();
+                    for a in 0..2 + rng.range(2) {
+                        let (d, e) = (rng.range(ctors.len()), rng.range(ctors.len()));
+                        let (zs, ws) = (binders(&ctors[d], "z"), binders(&ctors[e], "w"));
+                        let outer = with(&k, d, &zs);
+                        let part = format!("(.c{e} {})", ws.join(" "));
+                        let (left, right, known) = if rng.coin() {
+                            // (the first field of every constructor is a value of the type)
+                            let deep = format!(".c{d} {part} {}", zs[1..].join(" "));
+                            let mut inner = with(&k, e, &ws);
+                            let rest = with(&k, d, &zs);
+                            inner.trees.extend(
+                                rest.trees
+                                    .iter()
+                                    .filter(|t| **t != zs[0] && t.starts_with('z'))
+                                    .cloned(),
+                            );
+                            inner.numbers.extend(
+                                rest.numbers
+                                    .iter()
+                                    .filter(|n| n.0.starts_with('z'))
+                                    .cloned(),
+                            );
+                            (deep, "_".to_string(), inner)
+                        } else {
+                            let known = with(&outer, e, &ws);
+                            (format!(".c{d} {}", zs.join(" ")), part, known)
+                        };
+                        let (left, right) = if a % 2 == 0 {
+                            (left, right)
+                        } else {
+                            (right, left)
+                        };
+                        let made = make(rng, &known, Some(f));
+                        arms.push_str(&format!("      | {left}, {right} => {made}\n"));
+                    }
+                    let made = make(rng, &k, Some(f));
+                    format!("match {l}, {r} with\n{arms}      | _, _ => {made}")
+                }
+                0 => {
+                    let on = number(rng, &k, "Nat");
+                    let (yes, no) = (make(rng, &k, Some(f)), make(rng, &k, Some(f)));
+                    format!("if {on} % 2 == 0 then {yes} else {no}")
+                }
+                // (in place of its caller: a loop)
+                1 => format!("f{f} {} (k + 1)", k.trees[0]),
+                _ => make(rng, &k, Some(f)),
+            };
+            src.push_str(&format!(
+                "  | .c{c} {} =>\n{body}    {last}\n",
+                xs.join(" ")
+            ));
+        }
+    }
+    // A value of a given depth, of every constructor by turns.
+    src.push_str(
+        "partial def make (d s : Nat) : T :=\n  if d == 0 then .nil s else\n  match s % 7 with\n",
+    );
+    for (c, fields) in ctors.iter().enumerate().take(6) {
+        let args = fields.iter().enumerate().map(|(i, t)| match *t {
+            "T" if i < 2 => format!("(make (d - 1) (s * 5 + {i} + d))"),
+            "T" => "(.nil d)".into(),
+            "Nat" => format!("(s + {i})"),
+            t => format!("(s + {i}).to{t}"),
+        });
+        let args: Vec<String> = args.collect();
+        src.push_str(&format!("  | {c} => .c{c} {}\n", args.join(" ")));
+    }
+    src.push_str(&format!(
+        "  | _ => .c{} (make (d - 1) (s + 1)) (s * 3)\n",
+        ctors.len() - 2
+    ));
+    let steps: Vec<String> = (0..functions).map(|f| format!("f{f}")).collect();
+    format!(
+        "{src}\
+         @[noinline] def sum (s : String) : UInt64 := s.foldl (fun h c => h * 31 + c.toNat.toUInt64) 7\n\
+         def main (args : List String) : IO Unit := do\n\
+         \x20 for s in [0:6] do\n\
+         \x20   let mut t := make 5 (s * 11 + args.length)\n\
+         \x20   let kept := make 4 (s * 7 + args.length)\n\
+         \x20   for i in [0:3] do\n\
+         \x20     for f in [{}] do\n\
+         \x20       t := f t (i + s)\n\
+         \x20   let shared := [{}].map fun f => sum ((f kept s).text 7)\n\
+         \x20   IO.println s!\"cells_{idx}: {{sum (t.text 9)}} {{shared}} {{sum (kept.text 7)}}\"\n",
+        steps.join(", "),
+        steps.join(", ")
+    )
+}
+
 /// The families, by number.
-const FAMILIES: [fn(&mut Rng, usize) -> String; 18] = [
+const FAMILIES: [fn(&mut Rng, usize) -> String; 19] = [
     gen_nat_facts_case,
     gen_int_uint_float_case,
     gen_array_flat_string_case,
@@ -1499,6 +1760,7 @@ const FAMILIES: [fn(&mut Rng, usize) -> String; 18] = [
     gen_type_or_data_case,
     gen_threads_case,
     gen_few_variables_case,
+    gen_freed_cells_case,
 ];
 
 /// Program `idx` of a run: of the family `only`, else of each by turns; its shape from `rng`.
