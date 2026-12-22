@@ -6,7 +6,7 @@ write in place what another one reads, frees a value in use, or frees none ever.
 
 Values are made on one thread and given to 64, which change them, each for itself, while the maker reads them.
 Each thread's result must be what one thread alone makes of the same value, the maker's value must stay as it
-was, and the memory of ten rounds must not add up.
+was, and the memory of a hundred rounds must not add up.
 -/
 
 /-! A value of every kind that is changed in place: arrays, arrays in arrays, bytes, strings, structures,
@@ -156,19 +156,22 @@ def memory : IO Nat := do
   let some line := status.find? (·.startsWith "RssAnon:") | return 0
   return ((line.splitOn " ").filterMap (·.trimAscii.toString.toNat?)).headD 0 / 1024
 
-/-- Ten rounds of a value of 16 MB, of which each of 64 threads changes one of its 64 parts. -/
+/-- A hundred rounds of a value of 16 MB, of which each of 64 threads changes one of its 64 parts. Kept, the
+values would take 1.6 GB in the end, and so would the threads' own parts; half of that is the bound. (What an
+allocator holds on to for its threads differs from Lean to Lean and with the machine's load: tens of MB.) -/
 def rounds : IO Unit := do
-  let mut early := 0
-  for i in [0:10] do
-    let parts := (Array.range threads).map fun p => (Array.range 32768).map (· + p + i)
+  let before ← memory
+  for i in [0:100] do
+    let parts := (Array.range threads).map fun p => Array.replicate 32768 (p + i)
     let tasks := (List.range threads).map fun t => Task.spawn (prio := .dedicated) fun _ =>
       let own := (parts[t]!).setIfInBounds t 0
-      own.foldl (· + ·) 0
+      own.size + own[t]! + own[t + 1]!
     let sum := (tasks.map Task.get).foldl (· + ·) 0
-    if sum == 0 then IO.println "no sum"
-    if i == 2 then early ← memory
-  let late ← memory
-  IO.println s!"ten rounds: the memory stays: {decide (late < early + 64)}"
+    -- every size, a 0 and what the round filled part `t` with
+    unless sum == threads * 32768 + threads * (threads - 1) / 2 + threads * i do
+      IO.println s!"round {i}: {sum}"
+  let after ← memory
+  IO.println s!"a hundred rounds: the memory stays: {decide (after < before + 800)}"
 
 def main : IO Unit := do
   let offset ← (← IO.mkRef 0).get
