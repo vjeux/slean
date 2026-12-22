@@ -907,48 +907,6 @@ fn compile_module_with(
             funcs.push(d);
         }
     }
-    // Deliverable 2 (`opt::cross_inline`): whole-module & cross-module `.slean` IR small-callee
-    // inlining, known-ctor Case folding, and
-    // constant-arg monomorphic cloning (`<f>._slean_mono_N`). Runs BEFORE `opt::rc_opt`!
-    let mut overlay_decls: HashMap<Name, Arc<Decl>> = HashMap::new();
-    let cross_plan = if executable {
-        Some(crate::opt::cross_inline::optimize_module(
-            &funcs,
-            &|f: &Name| env.decl(f),
-        ))
-    } else {
-        None
-    };
-    let mut mid_funcs: Vec<Arc<Decl>> = funcs
-        .iter()
-        .map(|d| {
-            cross_plan
-                .as_ref()
-                .and_then(|p| p.rewritten.get(d.name()))
-                .map(|rw| Arc::new(rw.clone()))
-                .unwrap_or_else(|| d.clone())
-        })
-        .collect();
-    if let Some(cp) = &cross_plan {
-        for (n, rw) in &cp.rewritten {
-            overlay_decls.insert(n.clone(), Arc::new(rw.clone()));
-        }
-        for clone in &cp.clones {
-            overlay_decls.insert(clone.name().clone(), clone.clone());
-            mid_funcs.push(clone.clone());
-        }
-    }
-    if !overlay_decls.is_empty() {
-        jit.env = Arc::new(crate::opt::OverlayEnv::new(
-            jit.env.clone(),
-            overlay_decls.clone(),
-        ));
-    }
-    if let Some(cp) = &cross_plan {
-        for clone in &cp.clones {
-            jit.declare_defined(clone, Linkage::Local)?;
-        }
-    }
     // spec 015 FR23: small callees of this module inlined.
     let module_fns: std::collections::HashSet<&Name> = info.decls.iter().collect();
     // spec 015 FR24, FR25: which borrowed parameters of this module's own compiled functions never
@@ -956,28 +914,17 @@ fn compile_module_with(
     let summary = if let Some(s) = batch_summary {
         s
     } else {
-        Arc::new(super::escape::analyze(&mid_funcs, &|f: &Name| {
-            overlay_decls.get(f).cloned().or_else(|| env.decl(f))
-        }))
+        Arc::new(super::escape::analyze(&funcs, &|f: &Name| env.decl(f)))
     };
-    if !overlay_decls.is_empty() {
-        jit.env = Arc::new(crate::opt::OverlayEnv::new(
-            env.clone(),
-            overlay_decls.clone(),
-        ));
-    }
     struct PreparedFn {
         decl: Arc<Decl>,
         alloc_charges: std::collections::HashSet<crate::types::VarId>,
         stack_ctors: std::collections::HashSet<crate::types::VarId>,
         stack_checks: std::collections::HashSet<crate::types::VarId>,
     }
-    let mut prepared: Vec<PreparedFn> = Vec::with_capacity(mid_funcs.len());
-    for d in &mid_funcs {
+    let mut prepared: Vec<PreparedFn> = Vec::with_capacity(funcs.len());
+    for d in &funcs {
         let callee = |f: &Name| -> Option<Arc<Decl>> {
-            if let Some(c) = overlay_decls.get(f) {
-                return Some(c.clone());
-            }
             if !module_fns.contains(f) {
                 return None;
             }
@@ -1021,13 +968,7 @@ fn compile_module_with(
     // the bodies as they are compiled.
     if executable {
         let decls: Vec<&Decl> = prepared.iter().map(|pf| &*pf.decl).collect();
-        let constant = |f: &Name| {
-            overlay_decls
-                .get(f)
-                .cloned()
-                .or_else(|| env.decl(f))
-                .and_then(|d| crate::conv::mv::constant_ctor(&d))
-        };
+        let constant = |f: &Name| env.decl(f).and_then(|d| crate::conv::mv::constant_ctor(&d));
         let plans = crate::conv::mv::plans(&decls, &|d| jit.mv_eligible(d), &constant);
         jit.declare_mv(plans)?;
     }

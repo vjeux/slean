@@ -1336,6 +1336,32 @@ fn every_constructor_of_a_result_reaches_its_callers() {
     assert_eq!(got, reference);
 }
 
+/// spec 046 FR8: a function with more parameters than its caller has variables, put into the caller.
+/// (The callee's own variables were given fresh numbers first and its parameters replaced after: the
+/// first fresh number was a parameter's too, and `(a + b) * c` was computed as `(a + b) * (a + b)`.)
+#[test]
+fn a_callee_with_more_parameters_than_its_caller_has_variables_keeps_them_apart() {
+    let src = r#"@[noinline] def area (a b c : Nat) : Nat := (a + b) * c
+@[noinline] def cube (x : Nat) : Nat := area x x x
+@[noinline] def five (a b c d e : Nat) : Nat := (a + b) * c + d - e
+@[noinline] def fives (x : Nat) : Nat := five x x x x x
+@[noinline] def turned (x y z : Nat) : Nat := area z x y
+@[noinline] def cons (a b c : Nat) (l : List Nat) : List Nat := match l with
+  | [] => [a + b, c]
+  | x :: l => (a * x) :: c :: b :: l
+@[noinline] def conses (l : List Nat) : List Nat := cons l.length l.length l.length l
+@[noinline] def bits (a b c d : UInt64) : UInt64 := ((a ^^^ b) + c) * d
+@[noinline] def bitses (x : UInt64) : UInt64 := bits x 1 x x
+def main (args : List String) : IO Unit := do
+  let n := args.length + 3
+  IO.println s!"{cube n} {fives n} {turned n (n + 1) (n + 2)}"
+  IO.println s!"{conses []} {conses [n, n + 1]} {bitses n.toUInt64}"
+"#;
+    let [want, got] = reference_and_ir_outcomes("fewvars", src);
+    assert_eq!(want.1, "18 18 32\n[0, 0] [6, 2, 2, 4] 15\n");
+    assert_eq!(got, want);
+}
+
 /// spec 015 FR68: a list still in use is not updated in place, whoever says it is not shared. `f`
 /// matches a type of ten constructors, whose last two alternatives are one, and hands the list it
 /// holds to `upd`, which writes its first cell where it has the only reference; `go` still holds
