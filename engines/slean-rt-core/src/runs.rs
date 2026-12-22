@@ -12,6 +12,8 @@
 //! [`fatal`] wakes it from a signal handler: it ends the processes of the build's other modules
 //! and the programs the build waits for, and says whose run it was.
 
+use std::path::{Path, PathBuf};
+
 #[cfg(target_os = "linux")]
 #[path = "runs_linux.rs"]
 mod imp;
@@ -59,22 +61,33 @@ pub(crate) use imp::{before_reaping, needs};
 
 /// The files a run may change without an effect: those it is there to write, and its temporary
 /// ones, which it makes again under other names.
-pub(crate) struct OwnFiles(slean_base::sync::Mutex<Vec<Vec<u8>>>);
+pub(crate) struct OwnFiles {
+    /// How their paths start.
+    starts: slean_base::sync::Mutex<Vec<Vec<u8>>>,
+    /// Where a module's run notes that the module needs a process of its own ([`own_process_note`]).
+    note: slean_base::sync::OnceLock<PathBuf>,
+}
 
 impl OwnFiles {
     pub(crate) const fn new() -> OwnFiles {
-        OwnFiles(slean_base::sync::Mutex::new(Vec::new()))
+        OwnFiles {
+            starts: slean_base::sync::Mutex::new(Vec::new()),
+            note: slean_base::sync::OnceLock::new(),
+        }
+    }
+
+    fn starts(&self) -> slean_base::sync::MutexGuard<'_, Vec<Vec<u8>>> {
+        self.starts.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     fn add(&self, start: Vec<u8>) {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).push(start);
+        self.starts().push(start);
     }
 
     /// Whether `path` is one of them: one of the paths added, or under or beside one, as
     /// `Foo.olean.private` is beside `Foo`.
     fn has(&self, path: &[u8]) -> bool {
-        let own = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        own.iter().any(|p| {
+        self.starts().iter().any(|p| {
             path.strip_prefix(p.as_slice())
                 .is_some_and(|rest| matches!(rest.first(), None | Some(b'.' | b'/')))
         })
@@ -102,6 +115,32 @@ pub fn writes_outputs_of(args: &[String]) {
             own_files(|own| own.add(path.into_os_string().into_encoded_bytes()));
         }
     }
+    if let Some(note) = own_process_note(args) {
+        own_files(|own| _ = own.note.set(directory.join(note)));
+    }
+}
+
+/// The file, beside the one the module's run `lean args` writes, that is there when the module needs a
+/// process of its own from the start.
+fn own_process_note(args: &[String]) -> Option<PathBuf> {
+    let o = args.iter().position(|a| a == "-o")?;
+    Some(Path::new(args.get(o + 1)?).with_extension("own-process"))
+}
+
+/// spec 044 FR48: the module's run was refused what it would have in a process of its own, for which it
+/// can't leave this one any more: it says so for the module's next run. `false` when it can't.
+pub fn note_needs_own_process() -> bool {
+    own_files(|own| {
+        own.note
+            .get()
+            .is_some_and(|n| std::fs::write(n, "").is_ok())
+    })
+}
+
+/// spec 044 FR48: whether an earlier run of the module that `lean args` runs said so
+/// ([`note_needs_own_process`]).
+pub fn needs_own_process(args: &[String]) -> bool {
+    own_process_note(args).is_some_and(|note| note.exists())
 }
 
 /// The run made the temporary file or directory `path`. It isn't an effect, but it is there: a run that

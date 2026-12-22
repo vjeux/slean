@@ -480,6 +480,8 @@ fn run(
         return json!({"code": 1});
     };
     let session = slean_rt::session::Session::new();
+    // spec 044 FR43: a library one run loads is not another's
+    session.shares_process(false);
     let dup = |s: &UnixStream| s.try_clone().map(std::os::fd::OwnedFd::from);
     for (i, s) in [(0, &io), (1, &io), (2, &err)] {
         if dup(s).and_then(|fd| session.capture(i, fd)).is_err() {

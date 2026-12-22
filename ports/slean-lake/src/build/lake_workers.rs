@@ -577,12 +577,19 @@ pub fn out_of_process<R>(f: impl FnOnce() -> R) -> R {
     r
 }
 
-/// spec 044 FR48: whether the text of the module `file` imports all of Lake: it then has a process of its
-/// own from the start. One that imports a module of Lake's in another way leaves once its imports
-/// are read ([`slean_rt::session::leave`]).
-fn imports_lake(file: &str) -> bool {
-    std::fs::read_to_string(file)
-        .is_ok_and(|text| text.lines().any(|l| l.trim_end().ends_with("import Lake")))
+/// spec 044 FR48: what the text of the module `file` names that needs a process of its own: a function
+/// that loads a native library (FR43), or all of Lake, imported (FR45). The module then has one from
+/// the start. One that uses such a thing without naming it (a function of its imports does) leaves
+/// when it does ([`slean_rt::session::leave`]).
+fn names_what_needs_a_process(file: &str) -> Option<&'static str> {
+    const NAMES: &[&str] = &["Dynlib", "dynlib", "loadPlugin", "load_plugin"];
+    const LAKE: &str = "import Lake";
+    let text = std::fs::read_to_string(file).ok()?;
+    let name = NAMES.iter().find(|name| text.contains(*name)).copied();
+    name.or_else(|| {
+        let mut lines = text.lines();
+        lines.any(|l| l.trim_end().ends_with(LAKE)).then_some(LAKE)
+    })
 }
 
 /// `lean args` (the module's command line) with the variables `env` set, run as a session of this
@@ -592,8 +599,12 @@ fn imports_lake(file: &str) -> bool {
 /// and a module that needs a process of its own (FR48).
 pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
     let file = module_file(args);
-    if imports_lake(file) {
-        slean_base::logln!("own-process", "{file}: it imports Lake");
+    if let Some(name) = names_what_needs_a_process(file) {
+        slean_base::logln!("own-process", "{file}: it names {name}");
+        return None;
+    }
+    if slean_rt::runs::needs_own_process(args) {
+        slean_base::logln!("own-process", "{file}: its last run needed one");
         return None;
     }
     let env: Vec<(String, String)> = env

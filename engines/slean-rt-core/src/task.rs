@@ -1568,6 +1568,16 @@ pub fn blocking<R>(f: impl FnOnce() -> R) -> R {
 /// (as many were lent as may be): it must then not wait for anything that needs a queued task to
 /// run.
 pub fn blocking_told<R>(f: impl FnOnce(bool) -> R) -> R {
+    lending(false, f)
+}
+
+/// [`blocking`], another worker lent however many are: for a wait that few tasks ever have, and which
+/// may need a queued task to run.
+pub(crate) fn blocking_always<R>(f: impl FnOnce() -> R) -> R {
+    lending(true, |_| f())
+}
+
+fn lending<R>(always: bool, f: impl FnOnce(bool) -> R) -> R {
     let Some(tm) = tm() else {
         return f(false);
     };
@@ -1593,7 +1603,7 @@ pub fn blocking_told<R>(f: impl FnOnce(bool) -> R) -> R {
         // SAFETY: T1: with the lock held.
         unsafe {
             let st = tm.st();
-            let lend = st.lent < st.std_workers_limit;
+            let lend = always || st.lent < st.std_workers_limit;
             if lend {
                 st.lent += 1;
                 tm.lend_worker(&mut lock);

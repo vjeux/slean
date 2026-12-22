@@ -10,6 +10,7 @@ mod left_tasks;
 mod names_of_lake;
 mod one_ends;
 mod one_limit;
+mod own_libraries;
 mod own_process;
 
 /// `cargo xtask lake-slean-check [--slean BIN]`.
@@ -6070,6 +6071,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a module starts with what `lean` starts with, nothing of Lake's (spec 044 FR45)",
         names_wrong.is_empty(),
         names_wrong.join("\n"),
+    );
+    // 112. Modules that load a native library while they are elaborated: see [`own_libraries`].
+    let own_wrong = own_libraries::wrong(&scratch.join("own-libraries"), &lake, native_env[0])?;
+    step(
+        112,
+        "a library a module loads is that module's alone (spec 044 FR43)",
+        own_wrong.is_empty(),
+        own_wrong.join("\n"),
     );
     // 89. Each workspace elaborates its own configuration (spec 031 FR120): see
     // [`configurations_of_their_workspaces`].

@@ -991,6 +991,62 @@ impl Session {
     }
 }
 
+/// spec 044 FR43: the runs that share a process with code of the process's own.
+struct Sharing {
+    runs: usize,
+    /// Whether that code has a native library, or is about to: no other run may share the process.
+    closed: bool,
+}
+
+static SHARING: Mutex<Sharing> = Mutex::new(Sharing {
+    runs: 0,
+    closed: false,
+});
+static SHARING_LESS: std::sync::Condvar = std::sync::Condvar::new();
+
+/// A run's place in a process that it shares with the process's own code ([`share_process`]).
+pub struct Shared(());
+
+impl Drop for Shared {
+    fn drop(&mut self) {
+        lock(&SHARING).runs -= 1;
+        SHARING_LESS.notify_all();
+    }
+}
+
+/// spec 044 FR43: a run is about to start in this process, beside code of the process's own (Lake's, a
+/// lakefile's), until the place it is given is dropped. `None` once that code has loaded a native
+/// library ([`alone`]): the run would find its functions, and starts elsewhere.
+pub fn share_process() -> Option<Shared> {
+    let mut sharing = lock(&SHARING);
+    if sharing.closed {
+        return None;
+    }
+    sharing.runs += 1;
+    Some(Shared(()))
+}
+
+/// spec 044 FR43: `load`, by which code of the process's own opens a native library for the whole
+/// process: once the runs that share the process are over. From then on none starts in it.
+pub fn alone<R>(load: impl FnOnce() -> R) -> R {
+    let runs = {
+        let mut sharing = lock(&SHARING);
+        sharing.closed = true;
+        sharing.runs
+    };
+    if runs > 0 {
+        crate::task::blocking_always(|| {
+            let mut sharing = lock(&SHARING);
+            while sharing.runs > 0 {
+                sharing = SHARING_LESS
+                    .wait(sharing)
+                    .unwrap_or_else(|e| e.into_inner());
+            }
+        });
+    }
+    load()
+}
+
 /// spec 044 FR48: whether [`leave`] would have the run bound to this thread leave.
 pub fn may_leave() -> bool {
     current().is_some_and(|s| s.place.load(Ordering::Acquire) == MAY_LEAVE)
