@@ -11,7 +11,7 @@
 use super::ev::{Async, Loop};
 use super::net_os::{INVALID_SOCK, RawSock};
 use crate::abi;
-use crate::frame::{Borrowed, Owned};
+use crate::frame::Owned;
 use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicI32, Ordering};
 use slean_base::sync::OnceLock;
@@ -253,13 +253,15 @@ fn run(ev: &EventLoop) {
     }
 }
 
-/// `Std.Internal.UV.Loop.configure (options : @& Loop.Options) : IO Unit`
+/// `Std.Internal.UV.Loop.configure (options : Loop.Options) : BaseIO Unit` (v4.35.0's: it owns `options`
+/// and its answer is the bare `Unit`).
 #[abi(frame)]
-pub fn lean_uv_event_loop_configure(options: Borrowed<'_>) -> Owned {
+pub fn lean_uv_event_loop_configure(options: Owned) -> Owned {
     crate::observe::outside();
     // `Loop.Options`' two `Bool`s: `accumulateIdleTime` and `blockSigProfSignal`
-    let _accum = options.ctor_u8(0) != 0;
-    let block = options.ctor_u8(1) != 0;
+    let _accum = options.borrow().ctor_u8(0) != 0;
+    let block = options.borrow().ctor_u8(1) != 0;
+    drop(options);
     {
         let g = Guard::new();
         // UV_METRICS_IDLE_TIME only enables idle-time accounting, which nothing reads
@@ -267,14 +269,13 @@ pub fn lean_uv_event_loop_configure(options: Borrowed<'_>) -> Owned {
             g.lp().block_sigprof = true;
         }
     }
-    Owned::io_unit()
+    Owned::boxed(0)
 }
 
-/// `Std.Internal.UV.Loop.alive : BaseIO Bool`: whether the loop has work, other than the waker, of
-/// the session that asks (spec 044 FR44).
+/// `Std.Internal.UV.Loop.alive : BaseIO Bool`: true, always. The loop's own `uv_async_t` counts as work in
+/// v4.35.0's.
 #[abi(frame)]
 pub fn lean_uv_event_loop_alive() -> u8 {
     crate::observe::outside();
-    let of = crate::session::bound_session_id();
-    Guard::new().lp().alive_for(of) as u8
+    1
 }
