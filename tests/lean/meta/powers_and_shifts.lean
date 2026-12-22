@@ -1,9 +1,8 @@
 import Lean
 /-!
-spec 027 FR20, FR27: `Meta` and `simp` compute a power or a shift of literals as Lean's runtime does, whatever its size: past 256 MiB
-too, `0 ^ n` and `1 ^ n` for any `n` that `exponentiation.threshold` allows, `0 <<< n` for any `n`. An exponent or a shift past 32
-bits of another number ends the process with the runtime's message. slean left the ones past 256 MiB as they were, and answered
-"Nat.shiftLeft exponent is too big" with an error of its own.
+spec 027 FR20, FR27: `Meta` and `simp` compute a power or a shift of literals as Lean's runtime does where `exponentiation.threshold`
+and `shiftLeft.threshold` allow it, `0 <<< n` for any `n`. They leave an exponent or a shift past 32 bits, with a warning, whatever
+the options say: the runtime would end the process.
 -/
 
 section
@@ -33,7 +32,8 @@ example : 1 <<< 2147483648 = 2 <<< 2147483647 := by rfl
 example : (1 <<< 2147483648) >>> 2147483648 = 1 := by decide
 example : (0#8) <<< 4294967296 = 0#8 := by decide
 
-/-! Past 32 bits: in a process of its own. -/
+/-! Past 32 bits: in a process of its own, which goes on. (`decide` unfolds a power it may not compute: `3 ^ 4294967296` once, to
+the power of 4294967295, which takes Lean a minute.) -/
 
 #eval show IO Unit from do
   for (option, statement, tactic) in [
@@ -41,7 +41,7 @@ example : (0#8) <<< 4294967296 = 0#8 := by decide
       ("", "1 <<< 18446744073709551616 = 0", "rfl"),
       ("", "(1#8) <<< 4294967296 = 0#8", "decide"),
       ("", "3 ^ 4294967296 = 0", "decide"),
-      ("set_option exponentiation.threshold 5000000000 in\n", "3 ^ 4294967296 = 0", "decide"),
+      ("set_option exponentiation.threshold 5000000000 in\n", "3 ^ 4900000000 = 0", "decide"),
       ("set_option exponentiation.threshold 5000000000 in\n", "3 ^ 4294967296 = 0", "simp only [Nat.reducePow]"),
       ("set_option exponentiation.threshold 5000000000 in\n", "(-3 : Int) ^ 4294967297 = 0", "simp only [Int.reducePow]")] do
     IO.FS.writeFile "powers_and_shifts_child.lean" s!"{option}example : {statement} := by {tactic}\n#print \"goes on\"\n"

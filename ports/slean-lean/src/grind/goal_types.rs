@@ -161,12 +161,12 @@ pub fn assert_field_indices() {
     use lean_types::lean::meta::tactic::grind::homomorphism::kinds::State as HomState;
     use lean_types::lean::meta::tactic::grind::types::EMatchStateApi as _;
     use lean_types::lean::meta::tactic::grind::types::kinds::{EMatchState, GoalState};
-    /// A structure of type `K` whose object fields are their own indices, with a scalar if it has one.
+    /// A structure of type `K` whose object fields are their own indices, with its scalars, 16 bytes at most.
     fn numbered<K: Kind>() -> lean_obj::Lean<K> {
         let fields = || (0..usize::from(K::STRUCTURE.0)).map(Obj::boxed);
-        let shapes: [&[u8]; 2] = [&[], &[0; 8]];
+        let shapes: [&[u8]; 3] = [&[], &[0; 8], &[0; 16]];
         let mut made = shapes.iter().map(|s| Obj::new_ctor_from(0, fields(), s));
-        lean_obj::Lean::from_obj(made.find(K::matches).expect("one of the two shapes"))
+        lean_obj::Lean::from_obj(made.find(K::matches).expect("one of the three shapes"))
     }
     let check = |what: &str, i: usize, field: &Obj| {
         assert!(field.ptr_eq(&Obj::boxed(i)), "{what}'s field {i}");

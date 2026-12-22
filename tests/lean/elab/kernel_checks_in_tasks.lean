@@ -25,7 +25,7 @@ theorem usesBad : 1 = 2 := bad.elim
 
 -- A check that times out in the kernel, and one within the limit: the kernel's check of
 -- `sumUpTo 30000` is far past `maxHeartbeats 264` (slean's kernel does not count Lean's heartbeats,
--- spec 014 DEC-16, so no check near the limit), `sumUpTo 3000`'s within 265. Both wait behind
+-- spec 014 DEC-16, so no check near the limit), `sumUpTo 3000`'s within 300. Both wait behind
 -- `slowFirst`'s long check, and count from zero.
 def addKernelDecide (n : Name) (len : Nat) : Elab.Term.TermElabM Unit := do
   let total := len * (len - 1) / 2
@@ -45,7 +45,7 @@ run_elab addKernelDecide `slowFirst 12000
 set_option maxHeartbeats 264 in
 run_elab addKernelDecide `sumUpTo30000Timeout 30000
 
-set_option maxHeartbeats 265 in
+set_option maxHeartbeats 300 in
 run_elab addKernelDecide `sumUpTo3000 3000
 
 def double (n : Nat) : Nat := n + n

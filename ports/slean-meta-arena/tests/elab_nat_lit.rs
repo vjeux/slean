@@ -239,9 +239,9 @@ fn a_literal_whose_type_lives_in_a_universe_max_declines() {
     });
 }
 
-/// spec 027 FR20: `reduce_nat` evaluates a shift of any size (`1 <<< 2^25`, past the kernel's
-/// `LEAN_NAT_MAX_SIZE`) instead of unfolding it step by step, and a power whose exponent
-/// `checkExponent` allows.
+/// spec 027 FR20: `reduce_nat` evaluates a shift that `checkShiftLeft` allows and a power whose exponent
+/// `checkExponent` allows, by the defaults of `shiftLeft.threshold` (65536) and `exponentiation.threshold`
+/// (256) in Lean v4.37.0's `src/Lean/Util/SafeExponentiation.lean`.
 #[test]
 fn reduce_nat_shifts_and_powers() {
     use slean_term::{ExprView, Terms as _};
@@ -251,14 +251,19 @@ fn reduce_nat_shifts_and_powers() {
         let pow = konst(chk, "Nat.pow", &[]);
         let one = chk.st.mk_nat_small(1);
         let two = chk.st.mk_nat_small(2);
-        let mid_exp = chk.st.mk_nat_small(1u64 << 25);
 
-        // `1 <<< (1 << 25)` reduces to a literal (4 MiB).
-        let e_shl_mid = chk.st.mk_apps(shl, &[one, mid_exp]);
-        let r_mid = slean_meta_arena::offset::reduce_nat(chk, e_shl_mid)
+        let most = chk.st.mk_nat_small(65536);
+        let e_shl = chk.st.mk_apps(shl, &[one, most]);
+        let r = slean_meta_arena::offset::reduce_nat(chk, e_shl)
             .unwrap()
-            .expect("1 <<< (1 << 25) reduces");
-        assert!(matches!(chk.st.expr_view(r_mid), ExprView::NatBig(_)));
+            .expect("1 <<< 65536 reduces");
+        assert!(matches!(chk.st.expr_view(r), ExprView::NatBig(_)));
+        let past = chk.st.mk_nat_small(65537);
+        let e_shl_past = chk.st.mk_apps(shl, &[one, past]);
+        assert_eq!(
+            slean_meta_arena::offset::reduce_nat(chk, e_shl_past).unwrap(),
+            None
+        );
 
         // `checkExponent` refuses 257 (`exponentiation.threshold` is 256).
         let past = chk.st.mk_nat_small(257);
