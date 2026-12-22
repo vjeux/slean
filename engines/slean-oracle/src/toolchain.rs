@@ -1,13 +1,11 @@
-//! The reference Lean: the official v4.36.0 release, installed with elan.
+//! The reference Lean: the official release this branch implements (`slean_base::lean_release`),
+//! installed with elan.
 
 use crate::process::{self, Spec};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// The toolchain slean is compared against.
-pub const TOOLCHAIN: &str = "leanprover/lean4:v4.34.1";
-/// Its commit (`Lean.githash`), checked so that a different build is never used by accident.
-pub const GITHASH: &str = "5045d0056413266e57c625dcd7c365b10e377c52";
+pub use slean_base::lean_release::{GITHASH, TAG, TOOLCHAIN};
 
 /// Variables of the oracle's environment that would change what a Lean tool does; they are
 /// removed from every command that runs the reference or slean.
@@ -100,7 +98,7 @@ impl Reference {
             .to_string();
         if githash != GITHASH && !allow_other {
             return Err(format!(
-                "{} is not Lean v4.36.0 ({version}); pass --allow-other-reference to use it anyway",
+                "{} is not Lean {TAG} ({version}); pass --allow-other-reference to use it anyway",
                 dir.display()
             ));
         }
@@ -109,6 +107,37 @@ impl Reference {
             version,
             githash,
         })
+    }
+
+    /// The toolchain as elan and a project's `lean-toolchain` name it (`leanprover/lean4:v4.37.0-rc2`,
+    /// from `Lean (version 4.37.0-rc2, …)`); [`TOOLCHAIN`] when its version cannot be read.
+    pub fn name(&self) -> String {
+        self.version
+            .split("version ")
+            .nth(1)
+            .and_then(|r| r.split([',', ')']).next())
+            .map(|v| format!("leanprover/lean4:v{}", v.trim()))
+            .unwrap_or_else(|| TOOLCHAIN.to_string())
+    }
+
+    /// spec 040 FR96: an error when the Lake project `dir` is made for another Lean than this one (its
+    /// `lean-toolchain` says which): stock Lean's result on it would be no reference.
+    pub fn check_project(&self, dir: &Path) -> Result<(), String> {
+        let file = dir.join("lean-toolchain");
+        let text =
+            std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let theirs = match text.trim() {
+            t if t.contains(':') => t.to_string(),
+            t => format!("leanprover/lean4:{t}"),
+        };
+        let ours = self.name();
+        if theirs == ours {
+            return Ok(());
+        }
+        Err(format!(
+            "{} is made for {theirs}, and the stock Lean to compare with is {ours}: nothing was compared (engines/slean-base/src/lean_release.rs names the branch's Lean and its Mathlib)",
+            dir.display()
+        ))
     }
 
     pub fn bin(&self, tool: &str) -> PathBuf {
@@ -167,4 +196,52 @@ pub fn clean_env(mut spec: Spec) -> Spec {
         spec = spec.env("no_proxy", &no_proxy).env("NO_PROXY", &no_proxy);
     }
     spec
+}
+
+#[cfg(test)]
+mod reference_tests {
+    use super::{Reference, TOOLCHAIN};
+
+    fn reference(version: &str) -> Reference {
+        Reference {
+            dir: "/t".into(),
+            version: version.into(),
+            githash: String::new(),
+        }
+    }
+
+    /// spec 040 FR80: a run's Lean version is its reference's, as its `lean --version` says it (what
+    /// `lean-toolchain` files are set to and held to).
+    #[test]
+    fn runs_take_the_reference_toolchain_version() {
+        let rc = "Lean (version 4.37.0-rc2, x86_64-unknown-linux-gnu, commit abc, Release)";
+        assert_eq!(reference(rc).name(), "leanprover/lean4:v4.37.0-rc2");
+        assert_eq!(reference("garbage").name(), TOOLCHAIN);
+    }
+
+    /// spec 040 FR96: a Lake project made for another Lean than the stock one it would be compared on is
+    /// refused, naming both, and so is one that does not say; its own Lean's, however it writes the
+    /// name, is accepted (positive control).
+    #[test]
+    fn a_project_for_another_lean_is_refused() {
+        let dir = std::env::temp_dir().join(format!("slean-project-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let on = |version: &str| {
+            reference(&format!(
+                "Lean (version {version}, x86_64-unknown-linux-gnu)"
+            ))
+            .check_project(&dir)
+        };
+        assert!(on("4.36.0").is_err(), "no lean-toolchain");
+        for name in ["leanprover/lean4:v4.36.0\n", "v4.36.0"] {
+            std::fs::write(dir.join("lean-toolchain"), name).unwrap();
+            assert_eq!(on("4.36.0"), Ok(()));
+            let e = on("4.33.1").unwrap_err();
+            assert!(
+                e.contains("lean4:v4.36.0") && e.contains("lean4:v4.33.1"),
+                "{e}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

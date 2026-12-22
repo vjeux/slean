@@ -102,6 +102,7 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 - **FR87 — Failures first.** `--failed-first` MUST start the items that did not pass in the corpus's latest report (failed, declined, timed out or erred) before the others, and `--fail-fast` MUST start no item after one fails, errs or times out, reporting the rest as not run with the reason, so that a broken build is found within seconds rather than at the end of a long run.
 - **FR88 — Documented differences.** A Lean test whose difference from the reference is a documented, intentional one MUST be listed in `engines/slean-oracle/data/differences.txt` with the DIFFERENCES.md section that describes it, its exemption approved (by the coordinator or vjeux), and then reported as declined ("difference: <section> (DIFFERENCES.md)") while its output differs, which `--strict` and the landing gate accept; a listed item that crashes, times out or exits otherwise still fails, and one that passes is reported for removal (Dec 19: tests/elab/KyleAlg.lean prints `Meta.reduce`'s DAG sizes, smaller where the arena shares equal subterms; the coordinator approved its exemption at 19:01 under "Terms share their equal parts").
 - **FR91 — A run can be one shard of a corpus.** (perf-corpus-lake's release gate, spec 035 FR34–FR37: the full lean-tests corpus does not fit one 4-core runner's time limit.) `--shard I/N` (1 <= I <= N) MUST keep only the selected items whose id hashes to shard I of N, by a hash of the id's bytes that never changes across machines, runs and Lean versions, so N runs with I = 1..N check every selected item exactly once; it applies to every corpus a run checks, the landing gate's included, and the report MUST name its shard (`shard: "I/N"`) and how many items it kept. A malformed shard is refused.
+- **FR96 — A comparison is with the branch's own Lean release.** The oracle's stock toolchain and its commit, Lean's own tests, and Mathlib's commit MUST come from `slean_base::lean_release`, the one file that names a branch's Lean (spec 036 FR1). A run MUST stop before it compares anything when the stock toolchain is of another commit (without `--allow-other-reference`, FR80), and when a Lake project's own `lean-toolchain` names another Lean than the stock toolchain it would be built with (Dec 21: the 4.33.1, 4.34.1 and 4.35.0 branches named 4.36.0's Mathlib, and 4.38.0-rc2's named 4.37.0's).
 
 ## Verification plan
 
@@ -167,7 +168,7 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 | FR77 | `outliers_are_agreeing_packages_slower_or_heavier_than_the_reference`; `xtask corpus run` (production PGO toolchain, mega and pl-verif tiers) | unit, corpus |
 | FR78 | `out_of_the_box_compares_lean_results`, `package_targets_compare_on_status_only`, `heartbeat_timeout_differences_are_told_apart`, `mvar_number_differences_are_told_apart`; `persistent_cache_homes_are_one_per_side`; `xtask corpus run --out-of-the-box` (industry tiers on a release) | unit, corpus |
 | FR79 | `instruction_ratios_come_from_counted_agreeing_runs`; `xtask corpus run --instructions` | unit, corpus |
-| FR80 | `runs_take_the_reference_toolchain_version`, `other_lean_versions_need_allow_other_reference`; `xtask corpus run --allow-other-reference --reference <v4.37.0-rc2> --slean <its slean>` | unit, corpus |
+| FR80 | `runs_take_the_reference_toolchain_version` (slean-oracle), `other_lean_versions_need_allow_other_reference`; `xtask corpus run --allow-other-reference --reference <v4.37.0-rc2> --slean <its slean>` | unit, corpus |
 | FR81 | `warming_reads_every_file_once`; corpus runs on a shared box (each side's toolchain read before its timed build) | unit, corpus |
 | FR82 | `only_modules_with_differing_parts_are_checked`; `xtask corpus run --fresh-reference` on compfiles (omega's proofs) | unit, corpus |
 | FR83 | `ab_builds_alternate_with_plain_ones`, `ab_modes_keep_their_own_persistent_caches`, `ab_table_compares_runs_of_the_same_round`; `xtask corpus run --out-of-the-box --ab-env K=V` on industry20 | unit, corpus |
@@ -177,6 +178,7 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 | FR87 | `failed_first_reads_what_did_not_pass`; `oracle mathlib-modules --failed-first --fail-fast` | unit, corpus |
 | FR88 | `documented_differences_are_declined_with_their_section` | unit |
 | FR91 | `shards_cover_the_corpus_exactly_once` (slean-oracle corpora) | unit |
+| FR96 | `a_project_for_another_lean_is_refused` (slean-oracle), `the_constants_name_one_release` (slean-base) | unit |
 
 ## Decision log
 
