@@ -8,6 +8,7 @@
 use crate::build::fetch::build_info_fetch;
 use crate::build::infos;
 use crate::build::job_m::Store;
+use crate::build::library::{FCx, runs_from_ir};
 use crate::build::module_hash::ModuleHash;
 use crate::build::register::ensure_job_rs;
 use lean_obj::closure::Closure;
@@ -418,8 +419,14 @@ fn lib_name(m: &Obj) -> Name {
 
 /// spec 015 FR21, FR78: those of `imps`, the precompiled imports of the module `m` (`None`: of a file
 /// that is no module), whose native code Lake would load from their libraries' shared libraries, for
-/// the libraries slean runs without one: `lean` runs their initializers, and their code as linked.
-fn native_imports_of(m: Option<&Obj>, imps: &LArray<Obj>) -> Vec<Obj> {
+/// the libraries slean runs without one ([`runs_from_ir`]): `lean` runs their initializers, and their
+/// code as linked.
+fn native_imports_of(
+    c: &FCx<'_>,
+    m: Option<&Obj>,
+    imps: &LArray<Obj>,
+    log: Obj,
+) -> Result<(Vec<Obj>, Obj), Obj> {
     use crate::config::{lean_lib::should_precompile, module as md};
     let own = m.map(lib_name);
     let of_own = m.is_some_and(md::module_should_precompile);
@@ -431,14 +438,15 @@ fn native_imports_of(m: Option<&Obj>, imps: &LArray<Obj>) -> Vec<Obj> {
             false => of_every || should_precompile(lib_of(imp)),
         }
     };
-    imps.iter()
-        .filter(|imp| {
-            wanted(imp)
-                && !crate::build::package::from_archive(&md::module_pkg(imp))
-                && crate::build::native_precompile::native_lib(lib_of(imp))
-        })
-        .cloned()
-        .collect()
+    let (mut natives, mut log) = (Vec::new(), log);
+    for imp in imps.iter() {
+        if wanted(imp) && !crate::build::package::from_archive(&md::module_pkg(imp)) {
+            let (from_ir, l) = runs_from_ir(c, lib_of(imp), log)?;
+            log = l;
+            natives.extend(from_ir.then(|| imp.clone()));
+        }
+    }
+    Ok((natives, log))
 }
 
 /// Notes the modules `natives` as the native imports of the run whose setup is `setup`.
@@ -587,6 +595,7 @@ pub fn module_fetch_import_libs_traced(
     let mut libs = std::collections::BTreeSet::new();
     let mut jobs = Vec::new();
     let mut log = log;
+    let c = FCx::of(&fetch, pkg, stack, store, ctx);
     for imp in imps.iter() {
         let n = lib_name(imp);
         if libs.contains(&ModKey(n.clone())) {
@@ -626,12 +635,20 @@ pub fn module_fetch_import_libs_traced(
             continue;
         }
         if lean_types::externs::init::prelude::name_beq(&own, &n) {
-            // spec 015 FR21: a pure-Lean library's modules run on slean's JIT/AOT, their dynlibs
-            // never built or loaded (their recorded traces when Lake built them).
-            if precompile_modules && crate::build::native_precompile::native_lib(lib_of(imp)) {
+            if !precompile_modules {
+                continue;
+            }
+            let (from_ir, l) = match runs_from_ir(&c, lib_of(imp), log) {
+                Ok(r) => r,
+                Err(r) => return r,
+            };
+            log = l;
+            // spec 015 FR21: the dynlibs of a library that runs from its IR are never built or
+            // loaded (their recorded traces when Lake built them).
+            if from_ir {
                 let file = crate::config::module::module_dynlib_file(imp.clone());
                 crate::build::native_precompile::note_never_loaded(file.to_string().as_str());
-            } else if precompile_modules {
+            } else {
                 match parts(build_info_fetch(
                     infos::module_dynlib(imp.clone()),
                     fetch.clone(),
@@ -649,7 +666,12 @@ pub fn module_fetch_import_libs_traced(
                 }
             }
         } else if precompile_imports || crate::config::lean_lib::should_precompile(lib_of(imp)) {
-            if crate::build::native_precompile::native_lib(lib_of(imp)) {
+            let (from_ir, l) = match runs_from_ir(&c, lib_of(imp), log) {
+                Ok(r) => r,
+                Err(r) => return r,
+            };
+            log = l;
+            if from_ir {
                 // spec 015 FR21: the library's shared library is never built or loaded.
                 let file = crate::config::lean_lib::shared_lib_file(lib_of(imp).clone());
                 crate::build::native_precompile::note_never_loaded(file.to_string().as_str());
@@ -730,6 +752,7 @@ pub fn fetch_import_libs(
     let mut libs = std::collections::BTreeSet::new();
     let mut jobs = Vec::new();
     let mut log = log;
+    let c = FCx::of(&fetch, pkg, stack, store, ctx);
     for imp in mods.iter() {
         let n = lib_name(imp);
         if libs.contains(&ModKey(n.clone())) {
@@ -749,7 +772,12 @@ pub fn fetch_import_libs(
             continue;
         }
         if crate::config::lean_lib::should_precompile(lib_of(imp)) {
-            if crate::build::native_precompile::native_lib(lib_of(imp)) {
+            let (from_ir, l) = match runs_from_ir(&c, lib_of(imp), log) {
+                Ok(r) => r,
+                Err(r) => return r,
+            };
+            log = l;
+            if from_ir {
                 // spec 015 FR21: the library's shared library is never built or loaded.
                 let file = crate::config::lean_lib::shared_lib_file(lib_of(imp).clone());
                 crate::build::native_precompile::note_never_loaded(file.to_string().as_str());
@@ -1519,7 +1547,9 @@ pub fn module_rec_fetch_pre_setup(
             let (pi_job, log) = fetch_j(pi_info, log)?;
             let (pre_imps, log) = parts(crate::build::job_monad::job_await(pi_job, log))?;
             let sp = crate::config::module::module_should_precompile(&m);
-            let natives = native_imports_of(Some(&m), LArray::<Obj>::cast_ref(&pre_imps));
+            let c = FCx::of(&fetch, pkg, stack, store, ctx);
+            let pre = LArray::<Obj>::cast_ref(&pre_imps);
+            let (natives, log) = native_imports_of(&c, Some(&m), pre, log)?;
             let setup = crate::config::module::setup_file(m.clone());
             note_native_imports(setup.to_string().as_str(), &natives);
             let r = module_fetch_import_libs_traced(
@@ -5863,10 +5893,9 @@ pub fn setup_edited_module(
             log,
         )?;
         let (pre, log) = parts(crate::build::job_monad::job_await(pj, log))?;
-        note_native_imports(
-            md::setup_file(m.clone()).to_string().as_str(),
-            &native_imports_of(Some(&m), LArray::<Obj>::cast_ref(&pre)),
-        );
+        let c = FCx::of(&fetch, pkg, stack, store, ctx);
+        let (natives, log) = native_imports_of(&c, Some(&m), LArray::<Obj>::cast_ref(&pre), log)?;
+        note_native_imports(md::setup_file(m.clone()).to_string().as_str(), &natives);
         let r = module_fetch_import_libs_traced(
             &m,
             LArray::<Obj>::cast_ref(&pre),
@@ -6038,10 +6067,9 @@ pub fn setup_external_module(
             log,
         )?;
         let (pre, log) = parts(crate::build::job_monad::job_await(pj, log))?;
-        note_native_imports(
-            file_name.as_str(),
-            &native_imports_of(None, LArray::<Obj>::cast_ref(&pre)),
-        );
+        let c = FCx::of(&fetch, pkg, stack, store, ctx);
+        let (natives, log) = native_imports_of(&c, None, LArray::<Obj>::cast_ref(&pre), log)?;
+        note_native_imports(file_name.as_str(), &natives);
         let (imp_job, mut log) = parts(fetch_import_libs(
             LArray::<Obj>::cast_ref(&pre),
             fetch.clone(),

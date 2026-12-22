@@ -113,6 +113,11 @@ pub fn compile_lean_ir(
     })
 }
 
+/// spec 035 DEC-9: an error that says what to install when the C compiler `cc` is not on this machine.
+fn needs_compiler(log: &mut Log, cc: &FilePath) -> Result<(), Failed> {
+    slean_ir::leanc::missing(&s(cc)).map_or(Ok(()), |why| Err(log.error(&why)))
+}
+
 /// `Lake.compileO oFile srcFile moreArgs compiler`.
 #[lean_obj::lean_export("Lake.compileO", world, boxed)]
 pub fn compile_o(
@@ -124,6 +129,7 @@ pub fn compile_o(
 ) -> Obj {
     run(log, |log| {
         create_parent_dirs(log, &o)?;
+        needs_compiler(log, &compiler)?;
         let mut args = vec!["-c".to_string(), "-o".to_string(), s(&o), s(&src)];
         args.extend(more.iter().map(|a| a.as_str().to_string()));
         unit(proc_in(
@@ -216,6 +222,7 @@ fn link(
     ver: &LOption<LString>,
 ) -> Result<Obj, Failed> {
     create_parent_dirs(log, out)?;
+    needs_compiler(log, linker)?;
     let mut args = head;
     args.extend(mk_args_in(log, out, link_args.iter().map(|a| a.as_str()))?);
     let args = spawn(&s(linker), args, deployment_env(ver));
@@ -250,6 +257,7 @@ pub fn compile_exe(
 ) -> Obj {
     run(log, |log| {
         create_parent_dirs(log, &bin)?;
+        needs_compiler(log, &linker)?;
         let mut raw = vec!["-o".to_string(), s(&bin)];
         raw.extend(link_args.iter().map(|a| a.as_str().to_string()));
         let planned = slean_ir::exe_link::plan(&raw).map_err(|e| log.error(&e))?;

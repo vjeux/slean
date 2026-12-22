@@ -402,7 +402,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "precompile",
-        "`clang`: Lake's precompiled libraries are built with clang as stock Lake does (spec 015 FR21).",
+        "`memory`: a library of Lean code alone that Lake precompiles runs from its modules' IR, without a shared library; `clang`: none does, not even one that needs a downloaded package's native code (spec 015 FR85).",
     ),
     e(
         "record-trace-ext",

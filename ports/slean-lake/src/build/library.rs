@@ -288,12 +288,30 @@ fn mod_name(m: &Obj) -> lean_types::init::prelude::Name {
 }
 
 /// The `FetchM` context of a port.
-struct FCx<'a> {
+pub(crate) struct FCx<'a> {
     fetch: &'a Obj,
     pkg: &'a LOption<Obj>,
     stack: &'a Obj,
     store: &'a Store,
     ctx: &'a Obj,
+}
+
+impl<'a> FCx<'a> {
+    pub fn of(
+        fetch: &'a Obj,
+        pkg: &'a LOption<Obj>,
+        stack: &'a Obj,
+        store: &'a Store,
+        ctx: &'a Obj,
+    ) -> Self {
+        FCx {
+            fetch,
+            pkg,
+            stack,
+            store,
+            ctx,
+        }
+    }
 }
 
 /// `recCollectLocalModules.go root col viaImport`: the root's local imports first (depth first,
@@ -620,6 +638,53 @@ pub fn lean_lib_rec_build_static(
             run().unwrap_or_else(|r| r)
         },
     )
+}
+
+/// spec 015 FR85: whether the library `lib`, which Lake precompiles, runs from its modules' IR, without a
+/// shared library: one of Lean code alone that needs the native code of a downloaded package, or that
+/// `SLEAN_TUNE=precompile=memory` asks it of.
+pub(crate) fn runs_from_ir(c: &FCx<'_>, lib: &Obj, log: Obj) -> Result<(bool, Obj), Obj> {
+    use crate::build::native_precompile::{known_native_lib, note_native_lib, wanted};
+    if let Some(known) = known_native_lib(lib) {
+        return Ok((known, log));
+    }
+    let (wanted, log) = match wanted() {
+        Some(wanted) => (wanted, log),
+        None => needs_archive(c, lib, log)?,
+    };
+    Ok((note_native_lib(lib, wanted), log))
+}
+
+/// spec 031 FR18: whether a module of the library `lib` imports, however far, one of a package whose build
+/// directory came from a downloaded archive: the library's native code needs the archive's then.
+fn needs_archive(c: &FCx<'_>, lib: &Obj, log: Obj) -> Result<(bool, Obj), Obj> {
+    let fetch = |info: Obj, log: Obj| {
+        let f = c.fetch.clone();
+        let (job, log) = parts(build_info_fetch(
+            info, f, c.pkg, c.stack, c.store, c.ctx, log,
+        ))?;
+        parts(crate::build::job_monad::job_await(job, log))
+    };
+    let (mods, mut log) = fetch(infos::modules(lib.clone()), log)?;
+    let mut packages = std::collections::BTreeSet::new();
+    for m in LArray::<Obj>::cast_ref(&mods).iter() {
+        let (imps, l) = fetch(infos::trans_imports(m.clone()), log)?;
+        log = l;
+        for imp in LArray::<Obj>::cast_ref(&imps).iter() {
+            use lean_types::init::system::file_path::FilePathApi as _;
+            let pkg = crate::config::module::module_pkg(imp);
+            let dir = crate::config::package::build_dir(pkg.clone());
+            if !packages.insert(dir.to_string().as_str().to_string()) {
+                continue;
+            }
+            // (its archive is there once this is done)
+            log = fetch(infos::package_extra_dep(pkg.clone()), log)?.1;
+            if crate::build::package::from_archive(&pkg) {
+                return Ok((true, log));
+            }
+        }
+    }
+    Ok((false, log))
 }
 
 /// `LeanLib.recBuildShared self`: in the library's package, the shared library of its modules'

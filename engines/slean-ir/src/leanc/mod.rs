@@ -130,6 +130,25 @@ pub fn host_cc(getenv: &dyn Fn(&str) -> Option<String>) -> String {
     if clang_on_path { "clang" } else { "cc" }.to_string()
 }
 
+/// spec 035 DEC-9: what to say when `cc`, a C compiler named without its directory, is on none of the
+/// path's: slean's Linux and macOS releases bundle none. `None` when it is there.
+pub fn missing(cc: &str) -> Option<String> {
+    missing_in(cc, std::env::var_os("PATH").as_deref())
+}
+
+/// [`missing`] on the path `path`.
+fn missing_in(cc: &str, path: Option<&std::ffi::OsStr>) -> Option<String> {
+    if cfg!(windows) || cc.contains('/') {
+        return None;
+    }
+    let there = std::env::split_paths(path?).any(|d| executable(&d.join(cc)));
+    (!there).then(|| {
+        format!(
+            "no C compiler `{cc}` on the path: this toolchain bundles none and uses the host's; install one (clang or gcc, as `cc`) or name it with LEAN_CC"
+        )
+    })
+}
+
 /// Whether `p` is a file this process may run.
 fn executable(p: &std::path::Path) -> bool {
     let Ok(m) = std::fs::metadata(p) else {
@@ -331,6 +350,10 @@ fn run() -> u8 {
                 },
                 None => args,
             };
+            if let Some(why) = missing(&cc) {
+                eprintln!("leanc: {why}");
+                return 1;
+            }
             if verbose {
                 eprintln!("{cc} {}", args.join(" "));
             }
@@ -356,17 +379,7 @@ fn run() -> u8 {
                     |c| c as u32,
                 ),
                 Err(e) => {
-                    let bundled = std::path::Path::new(&LEANC_CC.replace("ROOT", &root())).exists();
-                    if !bundled && e.kind() == std::io::ErrorKind::NotFound {
-                        // spec 035 DEC-9: slean's Linux and macOS releases bundle no C compiler.
-                        eprintln!(
-                            "leanc: no C compiler `{cc}` on the path: this toolchain bundles none and uses the host's; install one (clang or gcc, as `cc`) or name it with LEAN_CC"
-                        );
-                    } else {
-                        eprintln!(
-                            "uncaught exception: could not execute external process '{cc}': {e}"
-                        );
-                    }
+                    eprintln!("uncaught exception: could not execute external process '{cc}': {e}");
                     1
                 }
             }
@@ -558,6 +571,16 @@ mod tests {
         };
         assert_eq!(cc_of(&lean_cc), "tcc");
         assert_eq!(host_cc(&|_: &str| None), "cc");
+        // One that is not there is named, with what to do; one with its directory is left to the run.
+        #[cfg(unix)]
+        {
+            let on = |cc: &str, path: &str| missing_in(cc, Some(std::ffi::OsStr::new(path)));
+            let why = on("cc", &p_with).unwrap();
+            assert!(why.contains("no C compiler `cc`") && why.contains("install one"));
+            assert_eq!(on("clang", &p_with), None);
+            assert!(on("clang", &p_without).is_some());
+            assert_eq!(on("/no/such/cc", &p_with), None);
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

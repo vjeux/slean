@@ -1,12 +1,13 @@
-//! spec 015 FR21, DEC-3 (in slean-lake, the one Lake: spec 031 FR84): a pure-Lean library Lake
-//! precompiles (`precompileModules`, `precompileLibrary`, an importer's `precompileImports`) runs
-//! on slean's Cranelift JIT/AOT, with no `clang` and no shared library. Lake's import libraries of
-//! such a library are never built or loaded ([`never_loaded`]), and importers' traces have the
-//! library's modules in their place (FR76). An importer's `lean` gets the modules whose native initializers
-//! Lake would have loaded in `SLEAN_INTERNAL_NATIVE_IMPORTS` (perf-jit's contract: slean-compiler-ir
-//! runs their `[builtin_init]` initializers). `SLEAN_TUNE=precompile=clang` keeps Lake's
-//! precompilation with clang, stock Lake's `.so` files and traces (the oracle's Lake parity, spec
-//! 040 FR50).
+//! spec 015 FR21, FR85 (in slean-lake, the one Lake: spec 031 FR84): the libraries Lake precompiles
+//! (`precompileModules`, `precompileLibrary`, an importer's `precompileImports`) that run from their
+//! modules' IR, on slean's JIT, without a shared library: those of Lean code alone that need the native code
+//! of a downloaded package, which is never loaded (spec 031 FR18), and with `SLEAN_TUNE=precompile=memory`
+//! all of Lean code alone. Lake's import libraries of such a library are never built or loaded
+//! ([`never_loaded`]), and importers' traces have the library's modules in their place (FR76). An
+//! importer's `lean` gets the modules whose native initializers Lake would have loaded in
+//! `SLEAN_INTERNAL_NATIVE_IMPORTS` (perf-jit's contract: slean-compiler-ir runs their `[builtin_init]`
+//! initializers). `SLEAN_TUNE=precompile=clang`: no library does (the oracle's Lake parity, spec 040
+//! FR50).
 
 use lean_obj::{Obj, Value as _};
 use lean_types::init::prelude::Name;
@@ -14,17 +15,22 @@ use lean_types::init::system::file_path::FilePathApi;
 use slean_base::sync::{LazyLock, Mutex};
 use std::collections::{HashMap, HashSet};
 
-/// Whether `SLEAN_TUNE=precompile=clang` asks for Lake's precompilation with clang.
-pub fn clang_wanted() -> bool {
-    clang_wanted_by(slean_base::tune::<String>("precompile").as_deref())
+/// Whether the libraries of Lean code alone run from their IR, as `SLEAN_TUNE=precompile=` says (`memory`:
+/// all, `clang`: none); `None`: those that need a downloaded package's native code.
+pub fn wanted() -> Option<bool> {
+    wanted_by(slean_base::tune::<String>("precompile").as_deref())
 }
 
-/// [`clang_wanted`] for `SLEAN_TUNE`'s `precompile` value: `clang` asks.
-fn clang_wanted_by(value: Option<&str>) -> bool {
-    value == Some("clang")
+/// [`wanted`] for `SLEAN_TUNE`'s `precompile` value.
+fn wanted_by(value: Option<&str>) -> Option<bool> {
+    match value {
+        Some("memory") => Some(true),
+        Some("clang") => Some(false),
+        _ => None,
+    }
 }
 
-/// [`native_lib`]'s answers, by the library's shared library's path.
+/// [`note_native_lib`]'s answers, by the library's shared library's path.
 static NATIVE: LazyLock<Mutex<HashMap<String, bool>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
@@ -40,30 +46,31 @@ pub type NativeImport = (std::path::PathBuf, slean_ir::name::Name);
 static IMPORTS: LazyLock<Mutex<HashMap<String, Vec<NativeImport>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-/// Whether the `LeanLib` `lib`, which Lake precompiles, runs natively: unless clang is asked
-/// ([`clang_wanted`]), its package declares no `extern_lib` (Lake links that native code into its
-/// shared libraries), neither it nor its package links native code (`moreLinkObjs`,
-/// `moreLinkLibs`, `moreLinkArgs`), and none of its modules has an extern symbol slean cannot call
-/// (perf-jit's detector, over the modules' sources and the IR of those built).
-pub fn native_lib(lib: &Obj) -> bool {
-    if clang_wanted() {
-        return false;
-    }
-    let key = crate::config::lean_lib::shared_lib_file(lib.clone())
-        .to_string()
-        .as_str()
-        .to_string();
-    if let Some(&v) = NATIVE.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
-        return v;
-    }
-    let v = pure_lean(lib);
-    NATIVE
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(key, v);
+/// [`NATIVE`]'s key of the `LeanLib` `lib`.
+fn key(lib: &Obj) -> String {
+    let file = crate::config::lean_lib::shared_lib_file(lib.clone());
+    file.to_string().as_str().to_string()
+}
+
+/// Whether the `LeanLib` `lib`, which Lake precompiles, runs from its IR, once that is known.
+pub fn known_native_lib(lib: &Obj) -> Option<bool> {
+    let known = NATIVE.lock().unwrap_or_else(|e| e.into_inner());
+    known.get(&key(lib)).copied()
+}
+
+/// Notes that `lib`, which Lake precompiles, runs from its IR when that is `wanted` and it is of Lean code
+/// alone ([`pure_lean`]); whether it does.
+pub fn note_native_lib(lib: &Obj, wanted: bool) -> bool {
+    let v = wanted && pure_lean(lib);
+    let mut known = NATIVE.lock().unwrap_or_else(|e| e.into_inner());
+    known.insert(key(lib), v);
     v
 }
 
+/// Whether the library `lib` is of Lean code alone: its package declares no `extern_lib` (Lake links that
+/// native code into its shared libraries), neither it nor its package links native code (`moreLinkObjs`,
+/// `moreLinkLibs`, `moreLinkArgs`), and none of its modules has an extern symbol slean cannot call
+/// (perf-jit's detector, over the modules' sources and the IR of those built).
 fn pure_lean(lib: &Obj) -> bool {
     let pkg = crate::config::lean_lib::lib_package(lib);
     if !crate::config::config_target::extern_libs(pkg).is_empty()
@@ -189,14 +196,15 @@ pub fn write_native_imports(names: &[String]) -> std::io::Result<std::path::Path
 
 #[cfg(test)]
 mod tests {
-    /// spec 015 FR21: `SLEAN_TUNE=precompile=clang` keeps Lake's precompilation with clang; unset
-    /// or any other value, a pure-Lean precompiled library runs on slean's JIT/AOT.
+    /// spec 015 FR85: every library of Lean code alone runs from its IR, or none, only when
+    /// `SLEAN_TUNE=precompile=` asks; unset or any other value, those that need it.
     #[test]
-    fn precompilation_goes_to_clang_only_when_asked() {
-        assert!(super::clang_wanted_by(Some("clang")));
-        assert!(!super::clang_wanted_by(Some("1")));
-        assert!(!super::clang_wanted_by(None));
-        assert!(!super::clang_wanted_by(Some("")));
+    fn libraries_run_from_their_ir_as_asked() {
+        assert_eq!(super::wanted_by(Some("memory")), Some(true));
+        assert_eq!(super::wanted_by(Some("clang")), Some(false));
+        for other in [None, Some(""), Some("1")] {
+            assert_eq!(super::wanted_by(other), None);
+        }
     }
 
     /// spec 015 FR21: the modules a module's `lean` runs the initializers of are kept by its setup
