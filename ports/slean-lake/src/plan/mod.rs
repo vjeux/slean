@@ -47,6 +47,8 @@ pub(crate) fn watched_env(name: &[u8]) -> bool {
         b"NO_COLOR",
         b"CC",
         b"TMPDIR",
+        // (whose repositories git trusts when the superuser asks)
+        b"SUDO_UID",
     ];
     PREFIXES.iter().any(|p| name.starts_with(p)) || NAMES.contains(&name)
 }

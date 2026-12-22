@@ -42,10 +42,29 @@ fn accessed(path: &Path, follow: bool) -> Option<(i64, i64)> {
     }
 }
 
+/// Whether the plan at `path` is another user's, whose run saw what that user may see: git answers by who
+/// asks, and a file one user reads another may not.
+fn another_user_s(path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        let own = nix::unistd::Uid::effective().as_raw();
+        std::fs::metadata(path).is_ok_and(|m| m.uid() != own)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        false
+    }
+}
+
 /// Whether every observation of `plan` still holds for `cmd`; else the first that does not.
 pub(super) fn holds(plan: &Plan, cmd: &Command) -> Result<(), String> {
     if plan.args != cmd.args {
         return Err("other arguments".into());
+    }
+    if another_user_s(&super::plan_path(&cmd.root)) {
+        return Err("another user's".into());
     }
     if plan.cwd != cmd.root.as_os_str().as_encoded_bytes() {
         return Err("another directory".into());
