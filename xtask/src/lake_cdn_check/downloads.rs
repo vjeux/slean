@@ -686,12 +686,12 @@ fn at_once(s: &Setting<'_>, stock: &Built) -> Result<Vec<String>, String> {
 }
 
 /// Packages an earlier build began to compile, while nothing came from the channel. As long as one was never
-/// built, the next build asks the channel, which fills the others; when all were begun it goes on
-/// compiling, and says how to download one instead, which then does. After an edit in a package that the
-/// channel gave, nothing is said.
+/// built, the next build asks the channel, which fills the others while the build waits (the server is slow);
+/// when all were begun it goes on compiling, and says how to download one instead, which then does. After an
+/// edit in a package that the channel gave, nothing is said.
 fn begun(s: &Setting<'_>, stock: &Built) -> Result<Vec<String>, String> {
     let mut wrong = Vec::new();
-    let server = Server::start(&s.channel, None, Duration::ZERO)?;
+    let server = Server::start(&s.channel, None, Duration::from_millis(100))?;
     let url = server.url();
     let cache = s.scratch.join("downloads/begun-cache");
     for pack in [true, false] {
