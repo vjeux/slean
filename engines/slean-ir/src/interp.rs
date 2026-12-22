@@ -883,11 +883,15 @@ fn jit_threshold() -> u32 {
 /// boxes every argument). Without either, the interpreter runs the function itself.
 fn jit_native(code: &Code) -> Option<Native> {
     let j = code.jit_code()?;
-    entry(
+    let native = entry(
         code,
         j.boxed.map(|b| b as *mut c_void),
         j.unboxed as *mut c_void,
-    )
+    )?;
+    Some(Native {
+        made_here: true,
+        ..native
+    })
 }
 
 /// spec 015 FR10: how the interpreter may enter `code`'s native code, given its boxed wrapper's
@@ -901,6 +905,7 @@ fn entry(code: &Code, boxed: Option<*mut c_void>, unboxed: *mut c_void) -> Optio
         Some(b) if !b.is_null() => Some(Native {
             addr: b,
             boxed: true,
+            made_here: false,
         }),
         _ if !unboxed.is_null()
             && !code.ret.is_scalar()
@@ -909,6 +914,7 @@ fn entry(code: &Code, boxed: Option<*mut c_void>, unboxed: *mut c_void) -> Optio
             Some(Native {
                 addr: unboxed,
                 boxed: false,
+                made_here: false,
             })
         }
         _ => None,
@@ -1037,6 +1043,24 @@ pub struct OwnCode {
 struct Native {
     addr: *mut c_void,
     boxed: bool,
+    /// Whether it is code compiled just in time, whose errors come back ([`crate::jit::leave`]).
+    made_here: bool,
+}
+
+impl Native {
+    /// Calls it with `args`, objects as it takes them.
+    ///
+    /// # Safety
+    /// As [`curry`]'s.
+    unsafe fn call(self, args: &mut [Obj]) -> IResult<Obj> {
+        // SAFETY: the caller's.
+        unsafe {
+            match self.made_here {
+                true => crate::jit::leave::enter(self.addr, args),
+                false => Ok(curry(self.addr, args)),
+            }
+        }
+    }
 }
 
 // SAFETY: code addresses are immutable and valid in every thread.
@@ -1052,6 +1076,7 @@ fn looked_up_native(code: &Code) -> Option<Option<Native>> {
         v => Some(Some(Native {
             addr: (v >> 1) as usize as *mut c_void,
             boxed: v & 1 == 1,
+            made_here: false,
         })),
     }
 }
@@ -1139,7 +1164,7 @@ pub unsafe extern "C-unwind" fn slean_aot_session_const(name: *const std::ffi::c
             .entry(at)
             .or_insert_with(|| (f, crate::code::new_number()))
     });
-    session_const(number, || {
+    let value = session_const(number, || {
         let the_library_s = |i: &Interp| {
             let native = i.slot(f).ok().and_then(|(_, native)| native);
             native.is_some_and(|n| abi::same_library(n.addr as usize, at))
@@ -1159,9 +1184,11 @@ pub unsafe extern "C-unwind" fn slean_aot_session_const(name: *const std::ffi::c
             })
             .unwrap_or_else(|| {
                 log_no_holder("a session's constant read by object code", f);
-                raise_unknown(f)
+                Err(unknown(f))
             })
-    })
+    });
+    // (object code returns no error, and nothing passes over it)
+    value.unwrap_or_else(|e| reraise(e))
 }
 
 /// spec 044 OQ1, spec 015 FR75: the value (slot bits, borrowed) of the constant `d` for the bound
@@ -1172,14 +1199,14 @@ pub fn session_constant(
     site: &str,
     own: impl Fn() -> Option<Arc<SharedEnv>>,
     start: impl FnOnce() -> Option<Arc<SharedEnv>>,
-) -> u64 {
+) -> IResult<u64> {
     if let Some(code) = d.code.get()
         && let Some(v) = known_session_const(code.number)
     {
-        return v;
+        return Ok(v);
     }
     with_interpreter_giving(d, site, own, start, |i| {
-        let code = i.given(d.f).unwrap_or_else(|| raise_unknown(d.f));
+        let code = i.given(d.f).ok_or_else(|| unknown(d.f))?;
         session_const(code.number, || session_value(i, d.f))
     })
 }
@@ -1187,9 +1214,9 @@ pub fn session_constant(
 /// The value of the constant `f` for the bound session, computed on `i`: the interpreter's borrowed
 /// constant, marked multi-threaded, with a reference of the session's own, which the session releases
 /// when it ends (none outside any session: the value then lives as long as the process).
-fn session_value(i: &Interp, f: FnId) -> u64 {
-    let v = i.load_const(f);
-    if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
+fn session_value(i: &Interp, f: FnId) -> IResult<u64> {
+    let v = i.load_const(f)?;
+    if i.returns_obj(f)? && !abi::lean_is_scalar(v as Obj) {
         // SAFETY: a live object the interpreter holds, then an owned reference to it.
         unsafe {
             abi::lean_inc(v as Obj);
@@ -1202,7 +1229,7 @@ fn session_value(i: &Interp, f: FnId) -> u64 {
             unsafe { (hooks.hold)(v as usize) };
         }
     }
-    v
+    Ok(v)
 }
 
 /// Values of `[init]` declarations without native code, set by [`run_init`] (`g_init_globals`), by
@@ -1544,22 +1571,22 @@ impl Named {
 /// compiled code (`site`, for the log) names: the thread's active one or one on `start`, the
 /// environment the code's call back starts from; else one on `own`, the environment the code was
 /// compiled in, whose declaration of that name it is, or on any this process keeps ([`kept_envs`]).
-/// Raises `unknown declaration` when none does: never another declaration of that name.
+/// The error is `unknown declaration` when none does: never another declaration of that name.
 pub fn with_interpreter_giving<R>(
     d: &Named,
     site: &str,
     own: impl Fn() -> Option<Arc<SharedEnv>>,
     start: impl FnOnce() -> Option<Arc<SharedEnv>>,
-    run: impl FnOnce(&Interp) -> R,
-) -> R {
+    run: impl FnOnce(&Interp) -> IResult<R>,
+) -> IResult<R> {
     let f = d.f;
     let own = own();
     let Some(code) = d.find(own.as_ref()) else {
         log_no_holder(site, f);
-        raise_unknown(f)
+        return Err(unknown(f));
     };
     let mut run = Some(run);
-    let mut go = |i: &Interp| (run.take().expect("runs once"))(i);
+    let mut go = |i: &Interp| i.dropping_frames(|| (run.take().expect("runs once"))(i));
     let gives = |i: &Interp| i.given(f).is_some_and(|c| c.is(&code));
     let first = match start() {
         // spec 044 FR33: not recorded as the bound session's: that environment may be the compiling
@@ -1586,14 +1613,9 @@ pub fn with_interpreter_giving<R>(
         Some(e) => with_interpreter_of(e, Some(f), go),
         None => {
             log_no_holder(site, f);
-            raise_unknown(f)
+            Err(unknown(f))
         }
     }
-}
-
-/// Raises the interpreter's error for a declaration `f` no environment gives.
-fn raise_unknown(f: FnId) -> ! {
-    reraise(unknown(f))
 }
 
 /// spec 044 FR27: the environments sessions recorded ([`session_envs`], [`last_session_env`]),
@@ -1700,14 +1722,15 @@ fn known_session_const(n: u64) -> Option<u64> {
 /// computed by `compute` the first time: an owned slot value the session takes (`SessionHooks::hold`:
 /// it is released when the session ends), or which lives as long as the process outside any session.
 /// A value two threads of a session compute at once is the first one's; the other's stays held.
-fn session_const(n: u64, compute: impl FnOnce() -> u64) -> u64 {
-    known_session_const(n).unwrap_or_else(|| {
-        let v = compute();
-        let key = (abi::session_id(), n);
-        let v = *session_consts().write().unwrap().entry(key).or_insert(v);
-        SESSION_CONSTS.with(|c| c.fresh().borrow_mut().insert(n, v));
-        v
-    })
+fn session_const(n: u64, compute: impl FnOnce() -> IResult<u64>) -> IResult<u64> {
+    if let Some(v) = known_session_const(n) {
+        return Ok(v);
+    }
+    let v = compute()?;
+    let key = (abi::session_id(), n);
+    let v = *session_consts().write().unwrap().entry(key).or_insert(v);
+    SESSION_CONSTS.with(|c| c.fresh().borrow_mut().insert(n, v));
+    Ok(v)
 }
 
 /// spec 015 FR30: the values [`run_init`] stored for `[init]` declarations without native code, by
@@ -2227,7 +2250,7 @@ impl ArgBuf {
 
 /// Calls a native function of the boxed ABI with `args` (`curry` in `src/runtime/apply.cpp`):
 /// up to 16 separate arguments, else one array.
-unsafe fn curry(f: *mut c_void, args: &mut [Obj]) -> Obj {
+pub(crate) unsafe fn curry(f: *mut c_void, args: &mut [Obj]) -> Obj {
     type O = Obj;
     // SAFETY (each call below): `f` is a native function of the boxed ABI taking `args.len()`
     // objects (the caller's contract), called with the arguments as that ABI takes them.
@@ -2312,8 +2335,13 @@ impl Interp {
     /// Runs `f`, turning interpreter errors into `Err` and dropping the frames the error
     /// abandoned, so this interpreter stays usable.
     pub fn catch<R>(&self, f: impl FnOnce() -> IResult<R>) -> Result<R, String> {
+        self.dropping_frames(|| catch(f))
+    }
+
+    /// Runs `f`, dropping the frames that its error abandoned, so this interpreter stays usable.
+    fn dropping_frames<R, E>(&self, f: impl FnOnce() -> Result<R, E>) -> Result<R, E> {
         let (stack, frames) = (self.st().stack.len(), self.st().frames.len());
-        let r = catch(f);
+        let r = f();
         if r.is_err() {
             let st = self.st();
             st.stack.truncate(stack);
@@ -2539,6 +2567,7 @@ impl Interp {
                 true => Some(Native {
                     addr: its_entry,
                     boxed: false,
+                    made_here: false,
                 }),
                 false => entry(code, Some(its_boxed), its_entry),
             };
@@ -2561,6 +2590,7 @@ impl Interp {
             r = self.env.extern_boxed(code).map(|addr| Native {
                 addr: addr as *mut c_void,
                 boxed: true,
+                made_here: false,
             });
             if r.is_some() {
                 missed = None;
@@ -2890,10 +2920,9 @@ impl Interp {
         self.call_with(f, ys.len(), |i| self.arg(bp, ys[i]))
     }
 
-    /// The number of parameters of `f`. For compiled code, which raises the interpreter's errors
-    /// ([`reraise`]), as the entry points below.
-    pub fn arity(&self, f: FnId) -> usize {
-        self.slot(f).unwrap_or_else(|e| reraise(e)).0.params.len()
+    /// The number of parameters of `f`.
+    pub fn arity(&self, f: FnId) -> IResult<usize> {
+        Ok(self.slot(f)?.0.params.len())
     }
 
     /// Whether this interpreter's environment holds `f` (its code is resolved then, as its first
@@ -2909,13 +2938,8 @@ impl Interp {
         Some(s.signature.as_ref().unwrap_or(&s.code))
     }
 
-    /// The value of the nullary function `f`, borrowed from this interpreter's cache.
-    pub fn load_const(&self, f: FnId) -> u64 {
-        self.try_load_const(f).unwrap_or_else(|e| reraise(e))
-    }
-
-    /// [`Interp::load_const`], its error returned.
-    pub fn try_load_const(&self, f: FnId) -> IResult<u64> {
+    /// The value of the nullary function `f`, borrowed.
+    pub fn load_const(&self, f: FnId) -> IResult<u64> {
         let t = self.slot(f)?.0.ret;
         self.load(f, t)
     }
@@ -2929,25 +2953,18 @@ impl Interp {
     }
 
     /// Whether `f` returns an object (rather than an unboxed scalar).
-    pub fn returns_obj(&self, f: FnId) -> bool {
-        !self
-            .slot(f)
-            .unwrap_or_else(|e| reraise(e))
-            .0
-            .ret
-            .is_scalar()
+    pub fn returns_obj(&self, f: FnId) -> IResult<bool> {
+        Ok(!self.slot(f)?.0.ret.is_scalar())
     }
 
     /// A partial application of `f` to the (owned) `args`: a closure over its native code, or
     /// over an interpreter stub.
-    pub fn pap(&self, f: FnId, args: &mut [Obj]) -> Obj {
-        let (code, native) = (self.closed_over(f))
-            .and_then(|f| self.slot(f))
-            .unwrap_or_else(|e| reraise(e));
+    pub fn pap(&self, f: FnId, args: &mut [Obj]) -> IResult<Obj> {
+        let (code, native) = self.slot(self.closed_over(f)?)?;
         // (compiled since its slot was made, maybe: as for a call, [`Interp::invoke`])
         let native = native.or_else(|| self.jit_native(code));
         // SAFETY: closures of the declared arity over owned arguments.
-        unsafe {
+        Ok(unsafe {
             match native {
                 Some(n) => {
                     let cls = abi::lean_alloc_closure(
@@ -2962,14 +2979,13 @@ impl Interp {
                 }
                 None => self.stub_closure(code, args),
             }
-        }
+        })
     }
 
     /// A saturated call of `f` with the given slot values as arguments (borrowed parameters
     /// borrowed, owned ones consumed), for compiled code calling interpreted code.
-    pub fn call_values(&self, f: FnId, vals: &[u64]) -> u64 {
+    pub fn call_values(&self, f: FnId, vals: &[u64]) -> IResult<u64> {
         self.call_with(f, vals.len(), |i| vals[i])
-            .unwrap_or_else(|e| reraise(e))
     }
 
     /// A saturated call of `f` with `n` arguments, the `i`-th being `arg(i)`.
@@ -3029,7 +3045,8 @@ impl Interp {
                 args[i] = o;
             }
             self.push_frame(f);
-            let o = curry(nat.addr, args);
+            // (an error leaves the frame to the `catch` it returns to)
+            let o = nat.call(args)?;
             self.pop_frame();
             Ok(if code.ret.is_scalar() {
                 // This unboxing is not in the IR: consume the box.
@@ -3235,34 +3252,14 @@ impl Interp {
         unsafe {
             let through_runtime =
                 |args: &mut [Obj]| Ok(abi::lean_apply_n(f, args.len() as u32, args.as_mut_ptr()));
-            if args.is_empty()
-                || abi::lean_is_scalar(f)
-                || abi::lean_ptr_tag(f) != abi::LEAN_CLOSURE
-            {
+            let here = |i| abi::lean_closure_get(f, i) as usize;
+            let Some(take) = stub_missing(f)
+                .filter(|&n| n <= args.len() && self.env.identity() == (here(0), here(1)))
+            else {
                 return through_runtime(args);
-            }
-            let c = &*(f as *const abi::lean_closure_object);
-            let (arity, fixed) = (c.m_arity as usize, c.m_num_fixed as usize);
-            if !is_stub_fn(c.m_fun as usize)
-                || fixed < 3
-                || fixed + args.len() < arity
-                || self.env.identity()
-                    != (
-                        abi::lean_closure_get(f, 0) as usize,
-                        abi::lean_closure_get(f, 1) as usize,
-                    )
-            {
-                return through_runtime(args);
-            }
-            let take = arity - fixed;
-            let mut all: Vec<Obj> = Vec::with_capacity(arity);
-            for i in 0..fixed {
-                let o = abi::lean_closure_get(f, i);
-                abi::lean_inc(o);
-                all.push(o);
-            }
-            abi::lean_dec(f);
-            all.extend_from_slice(&args[..take]);
+            };
+            let mut all = stub_arguments(f, &args[..take]);
+            let arity = all.len();
             // The context and declaration arguments are released when the call ends, as the stub
             // releases them.
             let r = self.run_stub(all[2], |_| arity, all.as_mut_ptr());
@@ -3331,7 +3328,7 @@ impl Interp {
             {
                 let (f, args) = (code.id, args(arity(code)));
                 self.push_frame(f);
-                let r = curry(n.addr, args);
+                let r = n.call(args)?;
                 self.pop_frame();
                 return Ok(r);
             }
@@ -3618,6 +3615,12 @@ fn env_from_closure(a: Obj, b: Obj) -> Arc<dyn Env> {
 /// [`Env::closure_decl`]), then the function's arguments, all owned; `n` is their total number
 /// when the stub knows it statically (`stub_m_aux`).
 unsafe fn stub_entry(args: *mut Obj, n: Option<usize>) -> Obj {
+    // SAFETY: the caller's. (What called the stub returns no error.)
+    unsafe { stub_result(args, n) }.unwrap_or_else(|e| reraise(e))
+}
+
+/// [`stub_entry`]'s result, or the function's error.
+unsafe fn stub_result(args: *mut Obj, n: Option<usize>) -> IResult<Obj> {
     // spec 015 FR31: a stub closure can be the process's first evaluation, before any initializer
     // or C entry point bound the runtime (an OnceLock check).
     abi::load_process().expect("the Lean runtime symbols of this process");
@@ -3638,10 +3641,7 @@ unsafe fn stub_entry(args: *mut Obj, n: Option<usize>) -> Obj {
         let _release = Release([a, b, d]);
         let run = |interp: &Interp| {
             let arity = |code: &Code| n.unwrap_or(3 + code.params.len());
-            // Compiled code called the stub: its error cannot return through that code.
-            interp
-                .run_stub(d, arity, args)
-                .unwrap_or_else(|e| reraise(e))
+            interp.dropping_frames(|| interp.run_stub(d, arity, args))
         };
         let cur = CURRENT.with(|c| c.get());
         // spec 044 FR32: a closure made in a session, which holds its environment's number: that
@@ -3697,7 +3697,9 @@ unsafe fn stub_entry(args: *mut Obj, n: Option<usize>) -> Obj {
                         abi::lean_unbox(d) as FnId,
                     );
                 }
-                throw("(interpreter) a closure's environment ended with its session");
+                return Err(fail(
+                    "(interpreter) a closure's environment ended with its session",
+                ));
             };
             let decl = env.stub_code(d).id;
             return enter(env, false, false, Some(decl), run);
@@ -3713,6 +3715,64 @@ unsafe fn stub_entry(args: *mut Obj, n: Option<usize>) -> Obj {
         let env = env_from_closure(a, b);
         let decl = env.stub_code(d).id;
         enter(env, false, false, Some(decl), run)
+    }
+}
+
+/// spec 015 FR89: `lean_apply_n(f, args)`, `f` and `args` owned, for code compiled just in time: a stub closure given
+/// at least its arity runs here, and its error is returned; anything else goes through the runtime.
+///
+/// # Safety
+/// `f` is a closure (or object `lean_apply_n` takes) and `args` owned objects.
+pub(crate) unsafe fn apply_closure(mut f: Obj, mut args: &mut [Obj]) -> IResult<Obj> {
+    // SAFETY: the caller's closure and arguments, then what a call returned and those left.
+    unsafe {
+        while let Some(taken) = stub_missing(f).filter(|&n| n <= args.len()) {
+            let mut all = stub_arguments(f, &args[..taken]);
+            args = &mut args[taken..];
+            f = match stub_result(all.as_mut_ptr(), Some(all.len())) {
+                Ok(r) => r,
+                // (as [`Interp::apply`] releases them)
+                Err(e) => {
+                    args.iter().for_each(|&o| abi::lean_dec(o));
+                    return Err(e);
+                }
+            };
+            if args.is_empty() {
+                return Ok(f);
+            }
+        }
+        Ok(abi::lean_apply_n(f, args.len() as u32, args.as_mut_ptr()))
+    }
+}
+
+/// How many arguments the stub closure `f` is missing; `None` for any other object.
+unsafe fn stub_missing(f: Obj) -> Option<usize> {
+    // SAFETY: a live object.
+    unsafe {
+        if abi::lean_is_scalar(f) || abi::lean_ptr_tag(f) != abi::LEAN_CLOSURE {
+            return None;
+        }
+        let c = &*(f as *const abi::lean_closure_object);
+        let (arity, fixed) = (c.m_arity as usize, c.m_num_fixed as usize);
+        (is_stub_fn(c.m_fun as usize) && fixed >= 3).then(|| arity - fixed)
+    }
+}
+
+/// The arguments of the stub closure `f`, given up, and then `args`, all it is missing: owned.
+unsafe fn stub_arguments(f: Obj, args: &[Obj]) -> Vec<Obj> {
+    // SAFETY: a closure, whose fixed arguments are read and given a reference before its own is
+    // released, as `lean_apply_n` does.
+    unsafe {
+        let fixed = (*(f as *const abi::lean_closure_object)).m_num_fixed as usize;
+        let mut all: Vec<Obj> = Vec::with_capacity(fixed + args.len());
+        for i in 0..fixed {
+            let o = abi::lean_closure_get(f, i);
+            abi::lean_inc(o);
+            all.push(o);
+        }
+        abi::lean_dec(f);
+        all.extend_from_slice(args);
+        all
     }
 }
 
@@ -3775,6 +3835,11 @@ pub fn numbered_stub_code<E: Env + ?Sized>(env: &E, f: FnId) -> Arc<Code> {
                 name_of(f).display_cpp()
             ))
         })
+}
+
+/// The stub function of a closure of `arity` with `fixed` arguments, if it can be a stub closure.
+pub(crate) fn stub_of_arity(fixed: usize, arity: usize) -> Option<usize> {
+    (fixed >= 3 && arity > 3).then(|| stub_closure_fn(arity) as usize)
 }
 
 /// Whether `f` is a stub function (of any arity): the closure runs interpreted code. Its first
@@ -4454,7 +4519,7 @@ mod ir_body_tests {
         assert!(native.is_none(), "no native code");
         assert!(!code.is_extern, "its body");
         let x = abi::lean_box(41) as u64;
-        assert_eq!(i.call_values(f, &[x]), x, "the body ran");
+        assert_eq!(i.call_values(f, &[x]).unwrap(), x, "the body ran");
         let i = Interp::new(Arc::new(Signature { body: false }));
         let (code, _) = i.slot(f).expect("M.f");
         assert!(code.is_extern, "no body: still an extern");

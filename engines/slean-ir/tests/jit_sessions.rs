@@ -677,7 +677,7 @@ fn an_import_whose_compiled_code_ran_is_kept() {
     import(&again);
     let call = intern(&twice_name(6500, "call"));
     let entered = slean_ir::interp::with_interpreter(again.clone(), None, |i| {
-        i.call_values(call, &[x as u64])
+        i.call_values(call, &[x as u64]).unwrap()
     });
     drop(again);
     more(6560);
@@ -800,6 +800,7 @@ fn a_stub_closure_leaves_the_sessions_recorded_environment() {
     bind(0);
     let closure = slean_ir::interp::with_interpreter(made_in.clone(), None, |i| {
         i.call_values(intern(&mk), &[abi::lean_box(0) as u64])
+            .unwrap()
     }) as Obj;
     // The session's own environment, recorded by its first run at top level.
     let own = Registered::new(decls());
@@ -886,7 +887,7 @@ fn a_closure_over_compiled_code_is_saved_as_the_interpreters() {
     let (env, [f, _]) = makes_closures("Saved");
     let entry = entry_of(&env, &f);
     let made = slean_ir::interp::with_interpreter(env, None, |i| {
-        i.pap(intern(&f), &mut [abi::lean_box(7)])
+        i.pap(intern(&f), &mut [abi::lean_box(7)]).unwrap()
     });
     assert_eq!(function_of(made), entry);
     // SAFETY: live closures.
@@ -906,12 +907,15 @@ fn a_closure_runs_its_functions_compiled_code_whenever_it_was_made() {
     bind(0);
     let (env, [f, mk]) = makes_closures("Late");
     slean_ir::interp::with_interpreter(env.clone(), None, |i| {
-        let make = |x: usize| i.call_values(intern(&mk), &[abi::lean_box(x) as u64]) as Obj;
+        let make = |x: usize| {
+            i.call_values(intern(&mk), &[abi::lean_box(x) as u64])
+                .unwrap() as Obj
+        };
         let early = make(7);
         assert!(slean_ir::interp::is_stub_fn(function_of(early)));
         assert_eq!((apply(early), apply(early)), (7, 7));
         let entry = entry_of(&env, &f);
-        let late = [make(8), i.pap(intern(&f), &mut [abi::lean_box(9)])];
+        let late = [make(8), i.pap(intern(&f), &mut [abi::lean_box(9)]).unwrap()];
         assert_eq!(late.map(function_of), [entry; 2], "the interpreter's");
         assert_eq!((apply(early), late.map(apply)), (7, [8, 9]));
         assert_eq!(env.2.load(Ordering::Relaxed), 1, "looked up once");

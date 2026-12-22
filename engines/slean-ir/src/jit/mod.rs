@@ -38,6 +38,7 @@ mod damage;
 pub(crate) mod escape;
 mod inline;
 mod ir_dump;
+pub(crate) mod leave;
 mod ops;
 mod perf_map;
 pub mod reads;
@@ -717,6 +718,8 @@ fn tier_up(slot: usize, f: FnId) -> bool {
 /// Runtime entry points of compiled code that slean-ir implements.
 mod rt {
     use super::*;
+    use crate::interp::IResult;
+    use leave::leave;
 
     /// The interpreter environment of the code compiled by a [`Jit`](super::Jit), and the values
     /// of the constants that code loaded (persistent).
@@ -783,28 +786,43 @@ mod rt {
     unsafe fn with_interpreter_for<R>(
         h: *const Handle,
         d: &Named,
-        run: impl FnOnce(&interp::Interp) -> R,
-    ) -> R {
+        run: impl FnOnce(&interp::Interp) -> IResult<R>,
+    ) -> IResult<R> {
         // SAFETY: `h` is the handle compiled code was built with, alive as long as that code.
         let (own, start) = unsafe { (|| own_env(h), || env_of(h)) };
         interp::with_interpreter_giving(d, "compiled code's call back", own, start, run)
     }
+
+    /// The entry points that can meet an interpreter error: each takes last the frame of the code that calls it,
+    /// which the error leaves ([`leave`]).
+    pub const RAISING: [&str; 8] = [
+        "slean_ir_rt_call",
+        "slean_ir_rt_load",
+        "slean_ir_rt_session_load",
+        "slean_ir_rt_pap",
+        "slean_ir_rt_apply",
+        "slean_ir_rt_unreachable",
+        "slean_ir_rt_incomplete_case",
+        "slean_ir_rt_throw",
+    ];
 
     /// Calls `d`, which has no native code, with its arguments as slot values.
     pub unsafe extern "C-unwind" fn call(
         h: *const Handle,
         d: *const Named,
         args: *const u64,
+        frame: usize,
     ) -> u64 {
         // SAFETY: called by compiled code with its handle, a declaration it names (never freed) and
         // that declaration's `arity` slot values.
-        unsafe {
+        let r = unsafe {
             let d = &*d;
             with_interpreter_for(h, d, |i| {
-                let n = i.arity(d.f);
+                let n = i.arity(d.f)?;
                 i.call_values(d.f, std::slice::from_raw_parts(args, n))
             })
-        }
+        };
+        r.unwrap_or_else(|e| leave(e, frame))
     }
 
     /// The value of the nullary function `d`, which has no native code (borrowed, as the
@@ -814,25 +832,35 @@ mod rt {
     /// is marked multi-threaded, since compiled code on any thread reads it through `cell`. It is
     /// not marked persistent: that would wait for every task the value holds (`lean_task_get`),
     /// a deadlock when one is still pending.
-    pub unsafe extern "C-unwind" fn load(h: *const Handle, d: *const Named, cell: *mut u64) -> u64 {
+    pub unsafe extern "C-unwind" fn load(
+        h: *const Handle,
+        d: *const Named,
+        cell: *mut u64,
+        frame: usize,
+    ) -> u64 {
         // SAFETY: called by compiled code with its handle, a constant it names (never freed) and
-        // that constant's two-word cell (aligned for atomic access); the cached value holds a
-        // reference of its own.
+        // that constant's two-word cell (aligned for atomic access).
+        let r = unsafe { loaded(h, &*d, cell) };
+        r.unwrap_or_else(|e| leave(e, frame))
+    }
+
+    /// [`load`]'s value.
+    unsafe fn loaded(h: *const Handle, d: &Named, cell: *mut u64) -> IResult<u64> {
+        // SAFETY: the caller's; the cached value holds a reference of its own.
         unsafe {
-            let d = &*d;
             let f = d.f;
             let cached = (*h).consts.read().unwrap().get(&f).copied();
             let v = match cached {
                 Some(v) => v,
                 None => {
                     let v = with_interpreter_for(h, d, |i| {
-                        let v = i.load_const(f);
-                        if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
+                        let v = i.load_const(f)?;
+                        if i.returns_obj(f)? && !abi::lean_is_scalar(v as Obj) {
                             abi::lean_inc(v as Obj);
                             abi::lean_mark_mt(v as Obj);
                         }
-                        v
-                    });
+                        Ok(v)
+                    })?;
                     (*h).consts.write().unwrap().insert(f, v);
                     v
                 }
@@ -840,7 +868,7 @@ mod rt {
             use std::sync::atomic::{AtomicU64, Ordering};
             (*(cell.add(1) as *const AtomicU64)).store(v, Ordering::Release);
             (*(cell as *const AtomicU64)).store(1, Ordering::Release);
-            v
+            Ok(v)
         }
     }
 
@@ -849,12 +877,17 @@ mod rt {
     /// through this rather than through a cell of its own): computed by the interpreter the first
     /// time each session reads it ([`interp::session_constant`]), borrowed as [`load`]'s, marked
     /// multi-threaded, and held by the session, which releases it when it ends.
-    pub unsafe extern "C-unwind" fn session_load(h: *const Handle, d: *const Named) -> u64 {
+    pub unsafe extern "C-unwind" fn session_load(
+        h: *const Handle,
+        d: *const Named,
+        frame: usize,
+    ) -> u64 {
         // SAFETY: called by compiled code with its handle and a constant it names (never freed).
-        unsafe {
+        let r = unsafe {
             let site = "a session's constant read by compiled code";
             interp::session_constant(&*d, site, || own_env(h), || env_of(h))
-        }
+        };
+        r.unwrap_or_else(|e| leave(e, frame))
     }
 
     /// A partial application of `d`, which has no native code, to `n` (owned) arguments.
@@ -863,29 +896,40 @@ mod rt {
         d: *const Named,
         args: *mut Obj,
         n: u32,
+        frame: usize,
     ) -> Obj {
         // SAFETY: called by compiled code with its handle, a declaration it names (never freed) and
         // `n` owned arguments.
-        unsafe {
+        let r = unsafe {
             let d = &*d;
             with_interpreter_for(h, d, |i| {
                 i.pap(d.f, std::slice::from_raw_parts_mut(args, n as usize))
             })
-        }
+        };
+        r.unwrap_or_else(|e| leave(e, frame))
     }
 
-    pub unsafe extern "C-unwind" fn unreachable() -> ! {
-        interp::throw("unreachable code")
+    /// `lean_apply_n(f, args)`, for `n` arguments, owned as the closure `f` is.
+    pub unsafe extern "C-unwind" fn apply(f: Obj, n: u32, args: *mut Obj, frame: usize) -> Obj {
+        // SAFETY: called by compiled code with owned objects.
+        let r =
+            unsafe { interp::apply_closure(f, std::slice::from_raw_parts_mut(args, n as usize)) };
+        r.unwrap_or_else(|e| leave(e, frame))
     }
 
-    pub unsafe extern "C-unwind" fn incomplete_case() -> ! {
-        interp::throw("incomplete case")
+    pub unsafe extern "C-unwind" fn unreachable(frame: usize) -> ! {
+        leave(interp::fail("unreachable code"), frame)
+    }
+
+    pub unsafe extern "C-unwind" fn incomplete_case(frame: usize) -> ! {
+        leave(interp::fail("incomplete case"), frame)
     }
 
     /// Raises the interpreter error `msg` (`len` bytes of UTF-8).
-    pub unsafe extern "C-unwind" fn throw(msg: *const u8, len: usize) -> ! {
+    pub unsafe extern "C-unwind" fn throw(msg: *const u8, len: usize, frame: usize) -> ! {
         // SAFETY: the caller's bytes.
-        unsafe { interp::slean_ir_throw(msg, len) }
+        let msg = unsafe { std::slice::from_raw_parts(msg, len) };
+        leave(interp::fail(String::from_utf8_lossy(msg)), frame)
     }
 
     /// Compiles the batch of `f`, which ran often in code compiled quickly, again thoroughly (spec
@@ -901,6 +945,7 @@ mod rt {
             ("slean_ir_rt_load", load as *const u8),
             ("slean_ir_rt_session_load", session_load as *const u8),
             ("slean_ir_rt_pap", pap as *const u8),
+            ("slean_ir_rt_apply", apply as *const u8),
             ("slean_ir_rt_unreachable", unreachable as *const u8),
             ("slean_ir_rt_incomplete_case", incomplete_case as *const u8),
             ("slean_ir_rt_throw", throw as *const u8),
@@ -1044,14 +1089,9 @@ enum Backend {
         module: Box<JITModule>,
         handle: *const rt::Handle,
         /// Unwind information of functions not yet registered.
-        #[cfg(not(windows))]
-        unwind: Vec<(FuncId, cranelift_codegen::isa::unwind::systemv::UnwindInfo)>,
-        #[cfg(windows)]
-        unwind: Vec<(
-            FuncId,
-            usize,
-            cranelift_codegen::isa::unwind::winx64::UnwindInfo,
-        )>,
+        unwind: Vec<Unwind>,
+        /// Functions whose code is not noted yet, with its length ([`leave::note_code`]).
+        code: Vec<(FuncId, usize)>,
         /// spec 015 FR35 (`SLEAN_DEBUG=perf-map`): the functions defined whose perf map entries
         /// wait for their address: each one's code size and name.
         perf: Vec<(FuncId, usize, String)>,
@@ -1444,6 +1484,7 @@ impl Jit {
                 module: Box::new(module),
                 handle,
                 unwind: Vec::new(),
+                code: Vec::new(),
                 perf: Vec::new(),
             },
             fctx: FunctionBuilderContext::new(),
@@ -1506,6 +1547,7 @@ impl Jit {
             ("slean_ir_rt_load", &[I64, I64, I64], &[I64]),
             ("slean_ir_rt_session_load", &[I64, I64], &[I64]),
             ("slean_ir_rt_pap", &[I64, I64, I64, I32], &[I64]),
+            ("slean_ir_rt_apply", &[I64, I32, I64], &[I64]),
             ("slean_ir_rt_unreachable", &[], &[]),
             ("slean_ir_rt_incomplete_case", &[], &[]),
             ("slean_ir_rt_throw", &[I64, I64], &[]),
@@ -1515,6 +1557,9 @@ impl Jit {
         for (name, ps, rs) in sigs {
             let mut s = self.m().make_signature();
             s.params.extend(ps.iter().map(|t| AbiParam::new(*t)));
+            if rt::RAISING.contains(name) {
+                s.params.push(AbiParam::new(I64));
+            }
             s.returns.extend(rs.iter().map(|t| AbiParam::new(*t)));
             let id = self
                 .m()
@@ -2046,10 +2091,20 @@ impl Jit {
     }
 
     fn tail_apply_signature(&self, n: usize) -> ir::Signature {
-        let mut sig = self.m_ref().make_signature();
-        sig.call_conv = CallConv::Tail;
+        let mut sig = self.closure_code_signature(1);
         sig.params = vec![AbiParam::new(types::I64); 1 + n];
+        sig
+    }
+
+    /// The signature of a closure's code of `n` parameters, at most six, in the convention of functions here
+    /// ([`Jit::tail_compatible`]).
+    fn closure_code_signature(&self, n: usize) -> ir::Signature {
+        let mut sig = self.m_ref().make_signature();
+        sig.params = vec![AbiParam::new(types::I64); n];
         sig.returns = vec![AbiParam::new(types::I64)];
+        if self.tail_compatible(&sig) {
+            sig.call_conv = CallConv::Tail;
+        }
         sig
     }
 
@@ -2301,38 +2356,22 @@ impl Jit {
         Ok(())
     }
 
-    /// Keeps the unwind information of `func`, just defined from `ctx`, so that interpreter
-    /// errors (Rust panics) and C++ exceptions unwind through compiled frames: just in time it is
-    /// registered once the code has its address; object files carry it in `.eh_frame` (Unix) or
+    /// Keeps the unwind information of `func`, just defined from `ctx`, so that Rust panics and C++ exceptions
+    /// unwind through compiled frames: just in time it is registered once the code has its address, and where
+    /// that code is, is noted ([`leave::note_code`]); object files carry it in `.eh_frame` (Unix) or
     /// `.pdata`/`.xdata` (Windows x64 SEH, spec 035 FR11).
     fn record_unwind(&mut self, func: FuncId, ctx: &Context) -> Result<(), String> {
-        let code_len = ctx.compiled_code().map_or(0, |c| c.code_buffer().len());
-        let info = ctx
-            .compiled_code()
-            .map(|c| c.create_unwind_info(self.m_ref().isa()))
-            .transpose()
-            .map_err(|e| format!("{e:?}"))?
-            .flatten();
-        #[cfg(not(windows))]
-        {
-            let _ = code_len;
-            let Some(cranelift_codegen::isa::unwind::UnwindInfo::SystemV(info)) = info else {
-                return Ok(());
-            };
-            match &mut self.backend {
-                Backend::Jit { unwind, .. } => unwind.push((func, info)),
-                Backend::Aot(u) => u.unwind.push((func, info)),
+        let info = unwind_info(self.m_ref().isa(), func, ctx)?;
+        match &mut self.backend {
+            Backend::Jit { unwind, code, .. } => {
+                let len = ctx.compiled_code().map_or(0, |c| c.code_buffer().len());
+                code.push((func, len));
+                unwind.extend(info);
             }
-        }
-        #[cfg(windows)]
-        {
-            let Some(cranelift_codegen::isa::unwind::UnwindInfo::WindowsX64(info)) = info else {
-                return Ok(());
-            };
-            match &mut self.backend {
-                Backend::Jit { unwind, .. } => unwind.push((func, code_len, info)),
-                Backend::Aot(u) => u.win_unwind.push((func, code_len, info)),
-            }
+            #[cfg(not(windows))]
+            Backend::Aot(u) => u.unwind.extend(info),
+            #[cfg(windows)]
+            Backend::Aot(u) => u.win_unwind.extend(info),
         }
         Ok(())
     }
@@ -2344,12 +2383,16 @@ impl Jit {
         let Backend::Jit {
             module,
             unwind,
+            code,
             perf,
             ..
         } = &mut self.backend
         else {
             return Ok(());
         };
+        for (func, len) in code.drain(..) {
+            leave::note_code(module.get_finalized_function(func) as usize, len);
+        }
         if !perf.is_empty() {
             let entries: Vec<_> = perf
                 .drain(..)
@@ -2359,28 +2402,64 @@ impl Jit {
                 .collect();
             perf_map::record(&entries);
         }
-        if unwind.is_empty() {
-            return Ok(());
-        }
+        register_unwind(module, unwind)
+    }
+}
+
+/// A function's unwind information: with it (on Windows its length too) it is registered.
+#[cfg(not(windows))]
+type Unwind = (FuncId, cranelift_codegen::isa::unwind::systemv::UnwindInfo);
+#[cfg(windows)]
+type Unwind = (
+    FuncId,
+    usize,
+    cranelift_codegen::isa::unwind::winx64::UnwindInfo,
+);
+
+/// The unwind information of `func`, just defined from `ctx` for `isa`, if its format is the platform's.
+fn unwind_info(
+    isa: &dyn cranelift_codegen::isa::TargetIsa,
+    func: FuncId,
+    ctx: &Context,
+) -> Result<Option<Unwind>, String> {
+    use cranelift_codegen::isa::unwind::UnwindInfo;
+    let Some(code) = ctx.compiled_code() else {
+        return Ok(None);
+    };
+    let info = code.create_unwind_info(isa);
+    Ok(match info.map_err(|e| format!("{e:?}"))? {
         #[cfg(not(windows))]
-        {
-            use cranelift_codegen::gimli::write::Address;
-            let cie = module
-                .isa()
-                .create_systemv_cie()
-                .ok_or("no System V unwind information for this target")?;
-            let fdes: Vec<_> = unwind
-                .drain(..)
-                .map(|(func, info)| {
-                    info.to_fde(Address::Constant(module.get_finalized_function(func) as u64))
-                })
-                .collect();
-            register_fdes(&cie, fdes)
-        }
+        Some(UnwindInfo::SystemV(info)) => Some((func, info)),
         #[cfg(windows)]
-        {
-            register_win_unwind(module, unwind)
-        }
+        Some(UnwindInfo::WindowsX64(info)) => Some((func, code.code_buffer().len(), info)),
+        _ => None,
+    })
+}
+
+/// Registers the unwind information `unwind` of functions of `module` that have their addresses with the
+/// system unwinder.
+fn register_unwind(module: &JITModule, unwind: &mut Vec<Unwind>) -> Result<(), String> {
+    if unwind.is_empty() {
+        return Ok(());
+    }
+    #[cfg(not(windows))]
+    {
+        use cranelift_codegen::gimli::write::Address;
+        let cie = module
+            .isa()
+            .create_systemv_cie()
+            .ok_or("no System V unwind information for this target")?;
+        let fdes: Vec<_> = unwind
+            .drain(..)
+            .map(|(func, info)| {
+                info.to_fde(Address::Constant(module.get_finalized_function(func) as u64))
+            })
+            .collect();
+        register_fdes(&cie, fdes)
+    }
+    #[cfg(windows)]
+    {
+        register_win_unwind(module, unwind)
     }
 }
 
@@ -2985,7 +3064,11 @@ impl Translator<'_, '_> {
 
     fn call_rt(&mut self, name: &str, args: &[ir::Value]) -> Option<ir::Value> {
         let f = self.rt(name);
-        let c = self.b.ins().call(f, args);
+        let mut args = args.to_vec();
+        if rt::RAISING.contains(&name) {
+            args.push(self.b.ins().get_frame_pointer(types::I64));
+        }
+        let c = self.b.ins().call(f, &args);
         self.b.inst_results(c).first().copied()
     }
 
@@ -4372,11 +4455,44 @@ impl Translator<'_, '_> {
         Ok(true)
     }
 
+    /// spec 015 FR89: `f` applied to `vals` in code compiled just in time: through the unit's helper
+    /// ([`Self::tail_apply_body`]), or the runtime's entry point for more arguments than it takes. No function of
+    /// the runtime then lies between this code and the closure's, for an error of that one to pass.
+    fn apply(&mut self, f: ir::Value, vals: &[ir::Value]) -> Result<ir::Value, String> {
+        if (1..=6).contains(&vals.len()) {
+            let helper = self.jit.tail_apply_helper(vals.len())?;
+            let helper = self.func_ref(helper);
+            let mut args = vec![f];
+            args.extend(vals);
+            let c = self.b.ins().call(helper, &args);
+            return Ok(self.b.inst_results(c)[0]);
+        }
+        Ok(self.apply_by_the_runtime(f, vals))
+    }
+
+    /// `f` applied to `vals` by the runtime: `lean_apply_<n>`, or, just in time, the entry point that gives back an
+    /// interpreter error.
+    fn apply_by_the_runtime(&mut self, f: ir::Value, vals: &[ir::Value]) -> ir::Value {
+        let n = vals.len();
+        if self.jit.is_aot() {
+            let mut args = vec![f];
+            args.extend(vals);
+            let tys = vec![types::I64; args.len()];
+            let r = self.c_call(&format!("lean_apply_{n}"), &tys, types::I64, &args);
+            return r.unwrap();
+        }
+        let array = self.spill(vals);
+        let n = self.b.ins().iconst(types::I32, n as i64);
+        self.call_rt("slean_ir_rt_apply", &[f, n, array]).unwrap()
+    }
+
     /// spec 046 FR10: the body of the unit's helper applying a closure in tail position to `n`
     /// arguments (`params`: the closure, then them): a jump to the closure's code when the call
     /// saturates it and its code takes at most six arguments (its fixed arguments loaded, the
     /// closure freed when this was its last reference, else its fixed arguments shared and its
-    /// count decremented, as `lean_apply_<n>` does); otherwise `lean_apply_<n>`.
+    /// count decremented, as `lean_apply_<n>` does); otherwise `lean_apply_<n>`. Just in time, a call in
+    /// place of the jump where that convention has none, and an interpreter's stub is the runtime's to run,
+    /// whose error it gives back (spec 015 FR89).
     fn tail_apply_body(&mut self, n: usize, params: &[ir::Value]) {
         let f = params[0];
         let vals = &params[1..];
@@ -4401,8 +4517,17 @@ impl Translator<'_, '_> {
             sw.set_entry(j as u128, *blk);
         }
         sw.emit(&mut self.b, fixed, slow);
+        let jumps = self.b.func.signature.call_conv == CallConv::Tail;
         for (j, blk) in cases.into_iter().enumerate() {
             self.b.switch_to_block(blk);
+            if !self.jit.is_aot()
+                && let Some(stub) = interp::stub_of_arity(j, j + n)
+            {
+                let its = self.b.create_block();
+                let is_stub = self.b.ins().icmp_imm_u(IntCC::Equal, fun, stub as i64);
+                self.b.ins().brif(is_stub, slow, &[], its, &[]);
+                self.b.switch_to_block(its);
+            }
             let mut args: Vec<ir::Value> = (0..j)
                 .map(|i| {
                     self.b
@@ -4425,18 +4550,18 @@ impl Translator<'_, '_> {
             self.b.ins().jump(jump, &[]);
             self.b.switch_to_block(jump);
             args.extend(vals);
-            let mut sig = self.jit.m_ref().make_signature();
-            sig.call_conv = CallConv::Tail;
-            sig.params = vec![AbiParam::new(types::I64); args.len()];
-            sig.returns = vec![AbiParam::new(types::I64)];
+            let sig = self.jit.closure_code_signature(args.len());
             let sig = self.b.import_signature(sig);
-            self.b.ins().return_call_indirect(sig, fun, &args);
+            if jumps {
+                self.b.ins().return_call_indirect(sig, fun, &args);
+            } else {
+                let c = self.b.ins().call_indirect(sig, fun, &args);
+                let r = self.b.inst_results(c)[0];
+                self.b.ins().return_(&[r]);
+            }
         }
         self.b.switch_to_block(slow);
-        let tys = vec![types::I64; params.len()];
-        let r = self
-            .c_call(&format!("lean_apply_{n}"), &tys, types::I64, params)
-            .unwrap();
+        let r = self.apply_by_the_runtime(f, vals);
         self.b.ins().return_(&[r]);
     }
 
@@ -4979,6 +5104,9 @@ impl Translator<'_, '_> {
                 self.flush_heartbeats();
                 let f = self.get(*x);
                 let vals: Vec<ir::Value> = ys.iter().map(|a| self.arg(a)).collect();
+                if !self.jit.is_aot() {
+                    return self.apply(f, &vals);
+                }
                 if (1..=16).contains(&vals.len()) {
                     // spec 015 FR26: `lean_apply_<n>`, as the C backend calls it: the arguments in
                     // registers, no array spilled for `lean_apply_n` to unpack.
@@ -5190,6 +5318,7 @@ mod runtime_import_tests {
         "lean_uint64_",
         "lean_uint8_",
         "lean_usize_",
+        "slean_ir_rt_apply",
         "slean_ir_rt_call",
         "slean_ir_rt_field_read",
         "slean_ir_rt_incomplete_case",
