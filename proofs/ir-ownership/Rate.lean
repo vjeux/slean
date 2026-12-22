@@ -77,10 +77,58 @@ partial def damaged (b : Body) : List Body := (go b.is b.tm).map fun (is, t) => 
     | .ctor k r b :: as => (damaged b).map (fun b => .ctor k r b :: as) ++ (goA as).map (.ctor k r b :: ·)
     | .default b :: as => (damaged b).map (fun b => .default b :: as) ++ (goA as).map (.default b :: ·)
 
+/-- A layout of as many bytes, one object fewer and one `USize` more. -/
+def other (k : Kind) : Kind := (k.1, k.2 - 2 ^ 32 + 2 ^ 16)
+
+mutual
+/-- `b` with its `n`-th new object, a reuse, made anew after freeing the cell twice: accepted only where
+there never is a cell. -/
+partial def twiceB (n : Nat) (b : Body) : StateM Nat Body := do
+  let (is, t) ← twiceI n b.is b.tm; return .mk is t
+partial def twiceI (n : Nat) : List Instr → Term → StateM Nat (List Instr × Term)
+  | i :: is, t => do
+    let i ← match i with
+      | .vdecl _ _ (.ctor _ true _) => do modify (· + 1); pure [i]
+      | .vdecl x o (.reuse y k ys) => do
+        let m ← get; set (m + 1)
+        pure (if m == n then [.del y, .del y, .vdecl x o (.ctor k true ys)] else [i])
+      | .jdecl j ps b => return ← do let b ← twiceB n b; let (is, t) ← twiceI n is t; return (.jdecl j ps b :: is, t)
+      | i => pure [i]
+    let (is, t) ← twiceI n is t; return (i ++ is, t)
+  | [], .case y as => do
+    let as ← as.mapM fun | .ctor k r b => do return Alt.ctor k r (← twiceB n b) | .default b => do return Alt.default (← twiceB n b)
+    return ([], .case y as)
+  | [], t => return ([], t)
+end
+
+mutual
+/-- `b` with the constructor of its `n`-th new object laid out otherwise; the state: the number met, and
+whether that one was a reuse. -/
+partial def relayB (n : Nat) (b : Body) : StateM (Nat × Bool) Body := do
+  let (is, t) ← relayI n b.is b.tm; return .mk is t
+partial def relayI (n : Nat) : List Instr → Term → StateM (Nat × Bool) (List Instr × Term)
+  | i :: is, t => do
+    let i ← match i with
+      | .vdecl x o (.ctor k true ys) => do
+        let (m, u) ← get; set (m + 1, u)
+        pure (if m == n then .vdecl x o (.ctor (other k) true ys) else i)
+      | .vdecl x o (.reuse y k ys) => do
+        let (m, u) ← get; set (m + 1, u || m == n)
+        pure (if m == n then .vdecl x o (.reuse y (other k) ys) else i)
+      | .jdecl j ps b => return ← do let b ← relayB n b; let (is, t) ← relayI n is t; return (.jdecl j ps b :: is, t)
+      | i => pure i
+    let (is, t) ← relayI n is t; return (i :: is, t)
+  | [], .case y as => do
+    let as ← as.mapM fun | .ctor k r b => do return Alt.ctor k r (← relayB n b) | .default b => do return Alt.default (← relayB n b)
+    return ([], .case y as)
+  | [], t => return ([], t)
+end
+
 def rate (f : String) : IO Unit := do
   let h ← IO.FS.Handle.mk f .read
   let mut fns := 0; let mut withDel := 0; let mut dels := 0; let mut cand := 0; let mut yes := 0; let mut changed := 0; let mut noList : List String := []; let mut reasons : Std.HashMap String Nat := {}
   let mut same := 0; let mut bad := 0; let mut slipO := 0; let mut slipM := 0; let mut slipB := 0
+  let mut lay := 0; let mut layO := 0; let mut layM := 0; let mut none_ := 0; let mut hole := 0
   repeat
     let l ← h.getLine
     if l.isEmpty then break
@@ -109,6 +157,15 @@ def rate (f : String) : IO Unit := do
     if any then
       changed := changed + 1
       if movedB [] fn.body cur.body then same := same + 1
+      for i in List.range ((relayB 0 cur.body).run (0, false)).2.1 do
+        let (new, (_, reuse)) := (relayB i cur.body).run (0, false)
+        if !reuse then continue
+        let old := ((relayB i fn.body).run (0, false)).1
+        lay := lay + 1
+        let never := ok { cur with body := ((twiceB i cur.body).run 0).1 }
+        if never then none_ := none_ + 1
+        if ok { cur with body := new } then layO := layO + 1; if !never then hole := hole + 1
+        if movedB [] old new then layM := layM + 1
       for d in damaged cur.body do
         bad := bad + 1
         let o := ok { cur with body := d }
@@ -118,7 +175,8 @@ def rate (f : String) : IO Unit := do
         if o && m then slipB := slipB + 1
   IO.println s!"{f}: {fns} functions, {withDel} with a del; {dels} dels, {cand} followed by a constructor, {yes} accepted; {changed} functions changed"
   IO.println s!"   second check: yes to {same} of {changed}; of {bad} damaged copies, the first check alone lets {slipO} through, the second alone {slipM}, both {slipB}"
+  IO.println s!"   {lay} copies with a cell of the same size and another layout, in the old code too: the first check lets {layO} through, the second {layM}; {none_} are where there never is a cell; let through elsewhere: {hole}"
   for (r, n) in reasons.toList do IO.println s!"   {n}\t{r}"
   IO.println s!"   refused, e.g. {noList.eraseDups.take 6}"
 
-def main (as : List String) : IO Unit := as.forM rate
+def mainRate (as : List String) : IO Unit := as.forM rate

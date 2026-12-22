@@ -20,8 +20,15 @@ name = "Main"
 
 [[lean_exe]]
 name = "rate"
-root = "Rate"
+root = "RateMain"
 
 [[lean_exe]]
 name = "tie"
 root = "Tie"
+
+[[lean_exe]]
+name = "dbg"
+root = "Dbg"
+
+[[lean_lib]]
+name = "Rate"

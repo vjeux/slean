@@ -11,7 +11,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::code::FxMap;
+use crate::code::{FxMap, FxSet};
 use crate::name::Name;
 use crate::types::{
     Alt, Arg, CtorInfo, Decl, Expr, FnBody, Instr, JoinPointId, Param, Terminal, VarId,
@@ -23,11 +23,16 @@ use super::own;
 /// at each.
 const MAX_INSTRS: usize = 20_000;
 
+/// The variables whose cells wait at a join point: freed by the old code before each jump to it, and
+/// by the new one, or written, in its body.
+type Waiting = FxMap<JoinPointId, Vec<VarId>>;
+
 /// Whether `new` is `old` with frees moved later, some to a constructor of the cell's layout that
 /// writes it (`Own.movedB`). `pend`: the variables whose cells the old code has freed and the new one
 /// has not, yet.
-pub fn moved(pend: &[VarId], old: &FnBody, new: &FnBody) -> bool {
+pub fn moved(waiting: &Waiting, pend: &[VarId], old: &FnBody, new: &FnBody) -> bool {
     let mut pend = pend.to_vec();
+    let at = |j: &JoinPointId| waiting.get(j).map_or(&[][..], |w| w);
     let take = |pend: &mut Vec<VarId>, y: VarId| match pend.iter().position(|&x| x == y) {
         Some(k) => {
             pend.remove(k);
@@ -65,7 +70,8 @@ pub fn moved(pend: &[VarId], old: &FnBody, new: &FnBody) -> bool {
                 k += 1;
             }
             (Some(Instr::Jdecl(j, ps, b)), Some(Instr::Jdecl(l, qs, c))) => {
-                if j != l || ps != qs || !moved(&[], b, c) {
+                let free = ps.iter().all(|p| !at(j).contains(&p.x));
+                if j != l || ps != qs || !free || !moved(waiting, at(j), b, c) {
                     return false;
                 }
                 i += 1;
@@ -81,7 +87,11 @@ pub fn moved(pend: &[VarId], old: &FnBody, new: &FnBody) -> bool {
     }
     match (&old.term, &new.term) {
         (Terminal::Ret(a), Terminal::Ret(b)) => a == b && pend.is_empty(),
-        (Terminal::Jmp(j, ys), Terminal::Jmp(l, zs)) => j == l && ys == zs && pend.is_empty(),
+        (Terminal::Jmp(j, ys), Terminal::Jmp(l, zs)) => {
+            // (`pend` has no variable twice.)
+            let same = pend.len() == at(j).len() && at(j).iter().all(|x| pend.contains(x));
+            j == l && ys == zs && same
+        }
         (Terminal::Unreachable, Terminal::Unreachable) => true,
         (
             Terminal::Case { tid, x, x_ty, alts },
@@ -97,8 +107,8 @@ pub fn moved(pend: &[VarId], old: &FnBody, new: &FnBody) -> bool {
                 && x_ty == y_ty
                 && alts.len() == alts2.len()
                 && alts.iter().zip(alts2).all(|(a, b)| match (a, b) {
-                    (Alt::Ctor(c, a), Alt::Ctor(d, b)) => c == d && moved(&pend, a, b),
-                    (Alt::Default(a), Alt::Default(b)) => moved(&pend, a, b),
+                    (Alt::Ctor(c, a), Alt::Ctor(d, b)) => c == d && moved(waiting, &pend, a, b),
+                    (Alt::Default(a), Alt::Default(b)) => moved(waiting, &pend, a, b),
                     _ => false,
                 })
         }
@@ -184,55 +194,109 @@ fn arm<'a>(x: VarId, a: &'a Alt, made: &mut Made) -> &'a FnBody {
     }
 }
 
-/// `b` with the cell of `x`, laid out as `c`'s, written by the first constructor of that layout on
-/// each path, and freed at the start of an alternative without one; none if there is none at all.
-fn fill(x: VarId, c: &CtorInfo, b: &FnBody) -> Option<FnBody> {
-    for (k, i) in b.instrs.iter().enumerate() {
-        if let Instr::Vdecl(y, ty, Expr::Ctor(d, ys)) = i
-            && d.is_ref()
-            && same_layout(c, d)
-        {
-            let mut b = b.clone();
-            let write = Expr::Reuse(x, d.clone(), true, ys.clone());
-            b.instrs[k] = Instr::Vdecl(*y, ty.clone(), write);
-            return Some(b);
-        }
+/// Where the cell of one variable goes in the code after its `del`.
+struct Cell<'a> {
+    x: VarId,
+    made: &'a CtorInfo,
+    /// The join points of that code it waits at.
+    takers: FxSet<JoinPointId>,
+}
+
+/// The instructions and jumps of `b` and its alternatives, without those of its join points.
+fn each<'b>(b: &'b FnBody, f: &mut dyn FnMut(Result<&'b Instr, JoinPointId>)) {
+    b.instrs.iter().for_each(|i| f(Ok(i)));
+    match &b.term {
+        Terminal::Case { alts, .. } => alts.iter().for_each(|a| each(body_of(a), f)),
+        Terminal::Jmp(j, _) => f(Err(*j)),
+        _ => {}
     }
-    let Terminal::Case {
-        tid,
-        x: on,
-        x_ty,
-        alts,
-    } = &b.term
-    else {
-        return None;
-    };
-    let filled: Vec<Option<FnBody>> = alts.iter().map(|a| fill(x, c, body_of(a))).collect();
-    if filled.iter().all(Option::is_none) {
-        return None;
-    }
-    let alts = alts.iter().zip(filled).map(|(a, f)| {
-        let b = f.unwrap_or_else(|| {
-            let mut b = body_of(a).clone();
-            if b.term != Terminal::Unreachable || !b.instrs.is_empty() {
-                b.instrs.insert(0, Instr::Del(x));
-            }
-            b
-        });
-        match a {
-            Alt::Ctor(c, _) => Alt::Ctor(c.clone(), b),
-            Alt::Default(_) => Alt::Default(b),
+}
+
+fn join_points<'b>(b: &'b FnBody, out: &mut Vec<(JoinPointId, &'b FnBody)>) {
+    let mut found = Vec::new();
+    each(b, &mut |i| {
+        if let Ok(Instr::Jdecl(j, _, jb)) = i {
+            found.push((*j, jb));
         }
     });
-    Some(FnBody {
-        instrs: b.instrs.clone(),
-        term: Terminal::Case {
-            tid: tid.clone(),
-            x: *on,
-            x_ty: x_ty.clone(),
-            alts: alts.collect(),
-        },
-    })
+    for (j, jb) in found {
+        out.push((j, jb));
+        join_points(jb, out);
+    }
+}
+
+impl<'a> Cell<'a> {
+    /// The cell of `x`, for the code `after` its `del`; none if nothing there can take it.
+    fn new(x: VarId, made: &'a CtorInfo, after: &FnBody) -> Option<Self> {
+        let mut c = Cell {
+            x,
+            made,
+            takers: FxSet::default(),
+        };
+        let mut joins = Vec::new();
+        join_points(after, &mut joins);
+        loop {
+            let n = c.takers.len();
+            for (j, b) in &joins {
+                if !c.takers.contains(j) && c.taken_in(b) {
+                    c.takers.insert(*j);
+                }
+            }
+            if c.takers.len() == n {
+                break;
+            }
+        }
+        c.taken_in(after).then_some(c)
+    }
+
+    fn fits(&self, i: &Instr) -> bool {
+        matches!(i, Instr::Vdecl(_, _, Expr::Ctor(d, _)) if d.is_ref() && same_layout(self.made, d))
+    }
+
+    fn waits_in(&self, b: &FnBody) -> bool {
+        let mut w = false;
+        each(b, &mut |i| {
+            w |= matches!(i, Err(j) if self.takers.contains(&j))
+        });
+        w
+    }
+
+    fn taken_in(&self, b: &FnBody) -> bool {
+        let mut w = false;
+        each(b, &mut |i| w |= i.is_ok_and(|i| self.fits(i)));
+        w || self.waits_in(b)
+    }
+
+    /// `b`, entered with the cell: written by a constructor on each path that has one and does not
+    /// come to a join point the cell waits at; freed at the start of an alternative that has neither.
+    fn give(&self, b: &FnBody) -> FnBody {
+        let mut b = b.clone();
+        if !self.taken_in(&b) {
+            b.instrs.insert(0, Instr::Del(self.x));
+            return b;
+        }
+        let waits = self.waits_in(&b);
+        for i in &mut b.instrs {
+            if !waits && self.fits(i) {
+                let Instr::Vdecl(_, _, e) = i else { continue };
+                let Expr::Ctor(d, ys) = &*e else { continue };
+                *e = Expr::Reuse(self.x, d.clone(), true, ys.clone());
+                return b;
+            }
+            if let Instr::Jdecl(j, _, jb) = i
+                && self.takers.contains(j)
+            {
+                *jb = self.give(jb);
+            }
+        }
+        if let Terminal::Case { alts, .. } = &mut b.term {
+            for a in alts {
+                let (Alt::Ctor(_, ab) | Alt::Default(ab)) = a;
+                *ab = self.give(ab);
+            }
+        }
+        b
+    }
 }
 
 fn body_of(a: &Alt) -> &FnBody {
@@ -241,8 +305,14 @@ fn body_of(a: &Alt) -> &FnBody {
     }
 }
 
-/// `b` with each cell freed in it written instead where [`fill`] finds a constructor for it.
-fn rewrite(b: &FnBody, given: &Made, made: &mut Made, count: &mut usize) -> FnBody {
+/// `b` with each cell freed in it written instead where [`Cell::new`] finds a constructor for it.
+fn rewrite(
+    b: &FnBody,
+    given: &Made,
+    made: &mut Made,
+    waiting: &mut Waiting,
+    count: &mut usize,
+) -> FnBody {
     let mut out = Vec::with_capacity(b.instrs.len());
     let mut rest = std::borrow::Cow::Borrowed(b);
     let mut k = 0;
@@ -256,9 +326,12 @@ fn rewrite(b: &FnBody, given: &Made, made: &mut Made, count: &mut usize) -> FnBo
                         instrs: rest.instrs[k..].to_vec(),
                         term: rest.term.clone(),
                     };
-                    if let Some(filled) = fill(*x, c, &after) {
+                    if let Some(cell) = Cell::new(*x, c, &after) {
                         *count += 1;
-                        rest = std::borrow::Cow::Owned(filled);
+                        for j in &cell.takers {
+                            waiting.entry(*j).or_default().push(*x);
+                        }
+                        rest = std::borrow::Cow::Owned(cell.give(&after));
                         k = 0;
                         continue;
                     }
@@ -267,7 +340,7 @@ fn rewrite(b: &FnBody, given: &Made, made: &mut Made, count: &mut usize) -> FnBo
             }
             Instr::Jdecl(j, ps, jb) => {
                 let mut inner = made.clone();
-                let jb = rewrite(jb, given, &mut inner, count);
+                let jb = rewrite(jb, given, &mut inner, waiting, count);
                 out.push(Instr::Jdecl(*j, ps.clone(), jb));
             }
             i => {
@@ -285,7 +358,7 @@ fn rewrite(b: &FnBody, given: &Made, made: &mut Made, count: &mut usize) -> FnBo
                 .iter()
                 .map(|a| {
                     let mut inner = made.clone();
-                    let b = rewrite(arm(*x, a, &mut inner), given, &mut inner, count);
+                    let b = rewrite(arm(*x, a, &mut inner), given, &mut inner, waiting, count);
                     match a {
                         Alt::Ctor(c, _) => Alt::Ctor(c.clone(), b),
                         Alt::Default(_) => Alt::Default(b),
@@ -356,11 +429,18 @@ pub fn reuse_cells(d: &Decl, sigs: &dyn Fn(&Name) -> Option<own::Sig>) -> Outcom
         given.body(body, &mut Made::default());
     }
     let mut count = 0;
-    let new = rewrite(body, &given.made, &mut Made::default(), &mut count);
+    let mut waiting = Waiting::default();
+    let new = rewrite(
+        body,
+        &given.made,
+        &mut Made::default(),
+        &mut waiting,
+        &mut count,
+    );
     if count == 0 {
         return Outcome::Nothing;
     }
-    if !moved(&[], body, &new) {
+    if !moved(&waiting, &[], body, &new) {
         return Outcome::Refused("the code is not the same".into());
     }
     let new = Decl::Fdecl {
