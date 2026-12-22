@@ -6222,6 +6222,50 @@ pub fn run(args: &Args) -> Result<(), String> {
         sa_wrong.is_empty(),
         sa_wrong.join("\n"),
     );
+    // 93. A project built by turns by stock Lake and by slean, an edit before each build, runs the
+    // text as it is (spec 017 FR64). Red first: slean compiled the edited module's object, and
+    // believed the hash stock Lake had left beside it, of its own object: the program was never
+    // linked again (3 for 4, then for 5).
+    let turns = scratch.join("by-turns");
+    let _ = std::fs::remove_dir_all(&turns);
+    for (file, text) in [
+        (
+            "lakefile.toml",
+            "name = \"turns\"\n[[lean_lib]]\nname = \"Turn\"\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n",
+        ),
+        ("lean-toolchain", "leanprover/lean4:v4.36.0\n"),
+        (
+            "Main.lean",
+            "import Turn\ndef main : IO Unit := IO.println (turn 1)\n",
+        ),
+    ] {
+        self::write(&turns.join(file), text)?;
+    }
+    let mut turns_wrong = Vec::new();
+    for (k, stock) in [(3, true), (4, false), (5, false), (6, true), (7, false)] {
+        let text = format!("@[noinline] def turn (n : Nat) : Nat := n * {k}\n");
+        self::write(&turns.join("Turn.lean"), &text)?;
+        let env = if stock { REFERENCE } else { native_env[0] };
+        let built = run_in(&turns, &lake, &["build", "main"], &[env])?;
+        let main = turns.join(".lake").join("build").join("bin").join("main");
+        let ran = run_in(&turns, &main, &[], &[])?;
+        if built.code != 0 || ran.out.trim() != k.to_string() {
+            turns_wrong.push(format!(
+                "{} built `n * {k}`: exit {}, the program prints {}\n{}{}",
+                if stock { "stock Lake" } else { "slean" },
+                built.code,
+                ran.out.trim(),
+                built.out,
+                built.err
+            ));
+        }
+    }
+    step(
+        93,
+        "a project stock Lake and slean build by turns runs the text as it is (spec 017 FR64)",
+        turns_wrong.is_empty(),
+        turns_wrong.join("\n"),
+    );
     // 91. A build restores from the artifact cache the version of a module its source has (spec
     // 031 FR60), whatever other version shares its public part: see [`restored_versions`].
     let versions_wrong = restored_versions(&scratch.join("versions"), &lake, native_env[0])?;
