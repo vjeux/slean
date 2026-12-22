@@ -550,7 +550,7 @@ fn run_spread(
         burst.run(None, false, 0);
     } else {
         let burst = &burst;
-        std::thread::scope(|s| {
+        crate::sync::scope(|s| {
             for _ in 0..first {
                 let started = std::thread::Builder::new()
                     .name("slean-helper".into())
@@ -664,7 +664,7 @@ pub fn join_on<RA: Send, RB>(
         let ra = a();
         return (ra, b());
     }
-    std::thread::scope(|s| {
+    crate::sync::scope(|s| {
         let ra = std::thread::Builder::new()
             .name("slean-helper".into())
             .spawn_scoped(s, a);

@@ -889,7 +889,7 @@ mod soname_tests {
     fn concurrent_builds_in_one_process_share_no_temporary_file() {
         let dir = std::env::temp_dir().join(format!("slean-shim-race-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let results: Vec<Result<std::path::PathBuf, String>> = std::thread::scope(|s| {
+        let results: Vec<Result<std::path::PathBuf, String>> = slean_base::sync::scope(|s| {
             let hs: Vec<_> = (0..16)
                 .map(|_| s.spawn(|| soname_stub(&dir, "libslean_race_probe.so", &TEST_KEY)))
                 .collect();

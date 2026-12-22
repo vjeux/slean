@@ -650,7 +650,7 @@ impl Store {
         // block's pages a range covers leave memory once it is done.
         const RANGE: u32 = 1 << 18;
         let next = std::sync::atomic::AtomicU32::new(0);
-        let renumbered: Vec<(u32, Cold)> = std::thread::scope(|sc| {
+        let renumbered: Vec<(u32, Cold)> = slean_base::sync::scope(|sc| {
             let parts: Vec<_> = (0..threads.max(1))
                 .map(|_| {
                     let next = &next;

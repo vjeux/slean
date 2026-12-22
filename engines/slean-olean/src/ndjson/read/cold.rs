@@ -139,7 +139,7 @@ fn mark(marks: &[AtomicU64], store: &Store, seeds: Vec<u32>, n: u32, threads: us
         marks[(id / 64) as usize].fetch_or(bit, Ordering::Relaxed) & bit == 0
     };
     let bad = AtomicBool::new(false);
-    std::thread::scope(|sc| {
+    slean_base::sync::scope(|sc| {
         for part in seeds.chunks(seeds.len().div_ceil(threads.max(1)).max(1)) {
             let (set, bad) = (&set, &bad);
             sc.spawn(move || {
@@ -197,7 +197,7 @@ pub(super) fn held_exprs(
     // The expressions named from afar, found on the threads a range of ids at a time.
     let next = AtomicU32::new(0);
     const RANGE: u32 = 1 << 16;
-    let far: Vec<u32> = std::thread::scope(|sc| {
+    let far: Vec<u32> = slean_base::sync::scope(|sc| {
         let scans: Vec<_> = (0..threads)
             .map(|_| {
                 let (next, held) = (&next, &held);

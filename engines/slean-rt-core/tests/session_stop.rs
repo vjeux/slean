@@ -604,6 +604,83 @@ fn a_session_stopped_at_any_instruction_leaves_the_others_right() {
     end();
 }
 
+/// The memory the process holds (`RssAnon`), in MiB.
+fn held_mib() -> u64 {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap();
+    let line = status.lines().find(|l| l.starts_with("RssAnon")).unwrap();
+    let kib: u64 = line.split_whitespace().nth(1).unwrap().parse().unwrap();
+    kib / 1024
+}
+
+/// `f` 512 MiB down the calling thread's stack.
+#[inline(never)]
+fn far_down(left: u64, f: &mut dyn FnMut()) {
+    let mut a = [left; 1 << 13];
+    std::hint::black_box(&mut a);
+    if left == 0 {
+        f()
+    } else {
+        far_down(left - 1, f)
+    }
+    std::hint::black_box(&a);
+}
+
+/// spec 044 FR10: 12 sessions that overflow their stacks of 1 GiB leave less than 1 GiB behind. A
+/// scope's helper goes on reading what the thread that overflowed lent it from the middle of its
+/// stack.
+#[test]
+fn a_stopped_thread_s_stack_gives_its_memory_back() {
+    let test = "a_stopped_thread_s_stack_gives_its_memory_back";
+    if case().is_none() {
+        let out = child(test, "stacks");
+        assert!(
+            out.contains("all well") && out.ends_with("exit status: 0"),
+            "{out}"
+        );
+        return;
+    }
+    start();
+    for _ in 0..12 {
+        let r = run_apart(&Session::new(), || fail("overflow"));
+        assert_eq!(r.unwrap(), Err(Ended::Stopped(ABORTED)));
+    }
+    let until = Instant::now() + Duration::from_secs(30);
+    while held_mib() > 1024 {
+        assert!(Instant::now() < until, "{} MiB held", held_mib());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    static STOPPED: AtomicBool = AtomicBool::new(false);
+    static READS: AtomicU64 = AtomicU64::new(0);
+    let r = run_apart(&Session::new(), || {
+        far_down(8192, &mut || {
+            let lent = [7u64; 4096];
+            slean_base::sync::scope(|s| {
+                s.spawn(|| {
+                    while READS.load(Ordering::Relaxed) < 1000 {
+                        assert!(lent.iter().all(|x| *x == 7), "what a scope lent is gone");
+                        if STOPPED.load(Ordering::Relaxed) {
+                            READS.fetch_add(1, Ordering::Relaxed);
+                        }
+                        std::thread::sleep(Duration::from_micros(200));
+                    }
+                });
+                fail("overflow")
+            })
+        })
+    });
+    assert_eq!(r.unwrap(), Err(Ended::Stopped(ABORTED)));
+    while held_mib() > 1024 {
+        assert!(Instant::now() < until, "{} MiB held", held_mib());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    STOPPED.store(true, Ordering::Relaxed);
+    while READS.load(Ordering::Relaxed) < 1000 {
+        assert!(Instant::now() < until, "the helper stopped");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    end();
+}
+
 /// spec 044 FR42: a session stopped while it holds a lock another needs would leave that one waiting
 /// for ever: the process ends, within seconds of the first wait of ten, saying why. A session that
 /// sleeps, waits for a program or computes for longer than that, holding nothing, ends nothing.

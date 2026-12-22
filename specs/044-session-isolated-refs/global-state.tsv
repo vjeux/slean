@@ -16,6 +16,7 @@ slean-base	printed	NOTED	thread-local	thread	the proof-term cache keys this thre
 slean-base	printed	PRINTED	lock	process	the keys of bodies stored inside an isolated action that printed (spec 017 FR48), each taken by the store that would write it: plain bytes, content keys (another session storing the same body only misses)
 slean-base	replace::replace_file	WRITES	atomic	process	a counter naming each write's temporary file, which only needs to be unique
 slean-base	sync	NOW	atomic	process	the seconds the watch for waits that never end counted (spec 044 FR38), the process's machinery
+slean-base	sync	SCOPE_AT	thread-local	thread	where on this thread's stack its innermost scope is (spec 044 FR10): a number, no Lean object
 slean-base	sync	SLOT	thread-local	thread	the number of this thread's place among the waits (spec 044 FR38): a number, no Lean object
 slean-base	sync	SPUN	atomic	process	how long a thread that spins has spun (spec 044 FR38), the process's machinery
 slean-base	sync	TAKEN	atomic	process	which places among the waits a thread has (spec 044 FR38), the process's machinery
@@ -2727,7 +2728,7 @@ slean-rt-core	restart	OWN_FILES	static	process	the files a process that is one m
 slean-rt-core	restart::imp*	*	*	process	how a build's process replaces itself and what its runs changed outside (spec 044 FR40, FR41): the process's machinery, no value of a session
 slean-rt-core	restart::imp	REPLACER	thread-local	thread	whether this thread is the one that replaces the process (spec 044 FR40)
 slean-rt-core	stop	HERE	thread-local	thread	the session bound to this thread, as a signal handler reads it: the binding itself (spec 044 FR10)
-slean-rt-core	stack_overflow	STACK_LOW	thread-local	thread	where this thread's stack ends, read by the signal handler (spec 044 FR10): a number
+slean-rt-core	stack_overflow	STACK	thread-local	thread	where this thread's stack ends and begins, read by the signal handler (spec 044 FR10): two numbers
 slean-rt-core	task_context	CONTEXTS	lock	process	the contexts tasks captured, by task: each task carries its own
 slean-rt-core	task_context	HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	task_context	LIVE	atomic	process	how many task contexts are held, the machinery's count

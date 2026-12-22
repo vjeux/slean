@@ -1196,7 +1196,7 @@ fn check_nbe_impl<
     let early = AtomicBool::new(opts.names_only_earlier);
     let t0 = std::time::Instant::now();
     let mut workers = 0;
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         // The constants of every term, in one pass beside the workers (only a worker
         // that checks a declaration after a later one needs them). One worker checking
         // the whole export runs the pass first: it is a tenth of what finding them term
@@ -1600,7 +1600,7 @@ fn recheck_export<const OVERLAY: bool, const FLAT: bool, L, F>(
         .collect();
     let next = AtomicUsize::new(0);
     let threads = opts.threads.max(1).min(todo.len().max(1));
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         for i in 0..threads {
             let (todo, next, cached) = (&todo, &next, &cached);
             std::thread::Builder::new()

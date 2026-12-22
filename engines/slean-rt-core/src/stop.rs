@@ -187,6 +187,8 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
         state.main.store(LOST, Ordering::Release);
     }
     runner.unpark();
+    #[cfg(target_os = "linux")]
+    crate::stack_overflow::give_back_stack();
     stay()
 }
 
