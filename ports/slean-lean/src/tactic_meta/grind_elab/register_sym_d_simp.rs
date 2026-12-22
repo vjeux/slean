@@ -21,7 +21,7 @@ crate::name! {
 }
 
 fn throw_error_at<T>(c: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> Res<T> {
-    crate::elab::syntax::throw_error_at_cmd(c, r, msg)
+    crate::elab::log::throw_error_at(c, r, msg)
 }
 
 /// `validateOptionDSimprocSyntax proc?`: the dsimproc elaborated (and discarded) to check it.

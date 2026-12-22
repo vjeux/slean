@@ -453,7 +453,7 @@ pub fn mk_to_json_body_for_induct(
     header: &Header,
     ind_name: &Name,
 ) -> MetaResult<Syntax> {
-    let ind_val = u::get_const_info_induct(m, ind_name)?;
+    let ind_val = u::get_const_info_induct(m, ind_name.clone())?;
     let ind_val_name = ind_val.to_constant_val().name().clone();
     let to_json_func_id = mk_ident(&ctx.aux_fun_names().get(0).cloned().unwrap_or_else(|| {
         crate::tactic::calls::lean_panic("index out of bounds");
@@ -840,7 +840,7 @@ pub fn mk_from_json_body_for_induct(
     ctx: &Context,
     ind_name: &Name,
 ) -> MetaResult<Syntax> {
-    let ind_val = u::get_const_info_induct(m, ind_name)?;
+    let ind_val = u::get_const_info_induct(m, ind_name.clone())?;
     let alts = mk_from_json_alts(m, ctx, &ind_val)?;
     let q = mkq(m);
     let tag = || q.ident("tag", N_TAG.get(), vec![]);

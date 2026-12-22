@@ -69,7 +69,7 @@ pub(crate) fn beq_instance_header(
     class: &Name,
     label: &str,
 ) -> MetaResult<(Vec<Syntax>, Syntax)> {
-    let ind_val = u::get_const_info_induct(m, decl_name)?;
+    let ind_val = u::get_const_info_induct(m, decl_name.clone())?;
     if ind_val.all().iter().count() > 1 {
         return crate::tactic::meta::tactic::util::throw_error(
             m,

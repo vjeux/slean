@@ -4,11 +4,12 @@
 //!
 //! Lean's functions are generic over `[MonadInfoTree m]` (with `MonadFinally`, `MonadEnv`, ...).
 //! Here each is written once, generic over the Rust trait [`InfoTreeM`] (static dispatch, no
-//! dictionaries), implemented by the monad handles whose state holds the info state: `CoreM`, and
-//! `MetaM`, `TermElabM` and `TacticM` through their `CoreM` layer, as Lean's lifting instance
+//! dictionaries), implemented by the monad handles whose state holds the info state: `CoreM` and
+//! every monad over it through its `CoreM` layer, as Lean's lifting instance
 //! does, and `CommandElabM`. `MonadFinally.tryFinally'` becomes running the action, then the
 //! finalizer on its outcome.
 
+use crate::core::rt::trace::{MetaStack, TraceM};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::elab::info_tree::types::{
@@ -17,9 +18,8 @@ use lean_types::lean::elab::info_tree::types::{
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, MVarId};
-use lean_types::lean::level::Level;
 use lean_types::lean::local_context::LocalContext;
-use lean_types::monad::{CommandM, CoreM, MetaM, TacticM, TermM};
+use lean_types::monad::{CommandM, CoreM, MetaM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 
@@ -29,50 +29,18 @@ pub trait InfoTreeM {
     fn modify_info_state(&mut self, f: impl FnOnce(InfoState) -> InfoState);
 }
 
-/// `instance : MonadInfoTree CoreM` (Lean/CoreM.lean): `Core.State.infoState`.
-impl InfoTreeM for CoreM<'_> {
+/// `instance : MonadInfoTree CoreM` (Lean/CoreM.lean), `Core.State.infoState`, as Lean lifts it
+/// to every layer over `CoreM`.
+impl<'a, T: TraceM<'a>> InfoTreeM for T {
     fn get_info_state(&self) -> InfoState {
-        self.with_state(|s| s.info_state().clone())
+        self.trace_core().with_state(|s| s.info_state().clone())
     }
     fn modify_info_state(&mut self, f: impl FnOnce(InfoState) -> InfoState) {
         // The info state taken out of the state, so `f` updates it in place (a push onto its
         // trees copies nothing).
-        self.state().update(|s| s.update_info_state(f))
-    }
-}
-
-/// `MetaM`, `TermElabM` and `TacticM` lift `CoreM`'s instance.
-impl InfoTreeM for MetaM<'_> {
-    fn get_info_state(&self) -> InfoState {
-        self.inner().get_info_state()
-    }
-    fn modify_info_state(&mut self, f: impl FnOnce(InfoState) -> InfoState) {
-        self.inner_mut().modify_info_state(f)
-    }
-}
-impl InfoTreeM for TermM<'_> {
-    fn get_info_state(&self) -> InfoState {
-        self.inner().get_info_state()
-    }
-    fn modify_info_state(&mut self, f: impl FnOnce(InfoState) -> InfoState) {
-        self.inner_mut().modify_info_state(f)
-    }
-}
-impl InfoTreeM for TacticM<'_> {
-    fn get_info_state(&self) -> InfoState {
-        self.inner().get_info_state()
-    }
-    fn modify_info_state(&mut self, f: impl FnOnce(InfoState) -> InfoState) {
-        self.inner_mut().modify_info_state(f)
-    }
-}
-/// `DoElabM` (a reader over `TermElabM`) lifts it too.
-impl InfoTreeM for lean_types::monad::DoElabM<'_> {
-    fn get_info_state(&self) -> InfoState {
-        self.inner().get_info_state()
-    }
-    fn modify_info_state(&mut self, f: impl FnOnce(InfoState) -> InfoState) {
-        self.inner_mut().modify_info_state(f)
+        self.trace_core_mut()
+            .state()
+            .update(|s| s.update_info_state(f))
     }
 }
 
@@ -254,13 +222,13 @@ pub fn with_enable_info_tree<M: InfoTreeM, A>(
 }
 
 /// `withMacroExpansionInfo stx output x` (`MonadLCtx`: the local context of `MetaM` and above).
-pub fn with_macro_expansion_info<A>(
-    m: &mut MetaM<'_>,
+pub fn with_macro_expansion_info<'a, M: TraceM<'a> + MetaStack<'a>, A>(
+    m: &mut M,
     stx: &Syntax,
     output: &Syntax,
-    x: impl FnOnce(&mut MetaM<'_>) -> Result<A, Exception>,
+    x: impl FnOnce(&mut M) -> Result<A, Exception>,
 ) -> Result<A, Exception> {
-    let lctx = m.ctx().lctx().clone();
+    let lctx = m.meta_m().ctx().lctx().clone();
     let (stx, output) = (stx.clone(), output.clone());
     with_info_context(m, x, move |_| {
         Ok(Info::of_macro_expansion_info(MacroExpansionInfo::mk(
@@ -271,23 +239,6 @@ pub fn with_macro_expansion_info<A>(
 
 // ----- CoreM -----
 
-/// `mkConstWithLevelParams n` at `CoreM` (Lean/MonadEnv.lean): `getConstVal`, then the constant
-/// at its own universe parameters.
-pub fn mk_const_with_level_params(m: &mut CoreM<'_>, n: &Name) -> Result<Expr, Exception> {
-    let env = m.with_state(|s| s.env().clone());
-    let val = crate::env::environment::find_const_val_q(env, n.clone(), false);
-    let Some(val) = val.get() else {
-        // The error path of `getConstVal`.
-        return crate::core::rt::monad_env::throw_unknown_constant(m, n.clone());
-    };
-    let levels: Vec<Level> = val
-        .level_params()
-        .iter()
-        .map(|p| Level::param(p.clone()))
-        .collect();
-    Ok(Expr::r#const(n.clone(), List::from_vec(levels)))
-}
-
 /// `addConstInfo stx n expectedType?` at `CoreM`.
 pub fn add_const_info(
     m: &mut CoreM<'_>,
@@ -295,7 +246,7 @@ pub fn add_const_info(
     n: &Name,
     expected_type: Option<&Expr>,
 ) -> Result<(), Exception> {
-    let expr = mk_const_with_level_params(m, n)?;
+    let expr = crate::core::rt::monad_env::mk_const_with_level_params(m, n)?;
     let info = TermInfo::mk(
         ElabInfo::mk(Name::anonymous(), stx.clone()),
         empty_lctx(),

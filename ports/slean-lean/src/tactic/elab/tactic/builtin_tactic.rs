@@ -2004,126 +2004,6 @@ pub fn get_case_goals(t: &mut TacticM<'_>, tag: &Syntax) -> TacticResult<(MVarId
     Ok((g, List::from_vec(rest)))
 }
 
-/// `TacticM`'s `MonadRef`, `MonadOptions`, `MonadEnv`, `MonadError` (the default
-/// `AddErrorMessageContext`), `MonadLog`, `MonadExcept` and `MonadResolveName` for slean-elab's
-/// `SetOption.lean` and `Open.lean` ports (a wrapper: the traits and the monad are both foreign to
-/// this crate).
-struct TacticH<'r, 'a>(&'r mut TacticM<'a>);
-
-impl crate::elab::info_tree::main::InfoTreeM for TacticH<'_, '_> {
-    fn get_info_state(&self) -> lean_types::lean::elab::info_tree::types::InfoState {
-        crate::elab::info_tree::main::InfoTreeM::get_info_state(&*self.0)
-    }
-    fn modify_info_state(
-        &mut self,
-        f: impl FnOnce(
-            lean_types::lean::elab::info_tree::types::InfoState,
-        ) -> lean_types::lean::elab::info_tree::types::InfoState,
-    ) {
-        crate::elab::info_tree::main::InfoTreeM::modify_info_state(&mut *self.0, f)
-    }
-}
-
-impl crate::elab::set_option::SetOptionM for TacticH<'_, '_> {
-    fn get_ref(&mut self) -> Syntax {
-        crate::core::rt::core_m::CoreOps::ref_(self.0.inner().inner().inner())
-    }
-    fn get_options(&mut self) -> lean_types::lean::data::options::Options {
-        crate::env::core_m_ops::checked_options(self.0.inner().inner().inner().ctx())
-    }
-    fn throw_error<T>(
-        &mut self,
-        msg: lean_types::lean::message::MessageData,
-    ) -> Result<T, lean_types::lean::exception::Exception> {
-        use crate::core::rt::trace::TraceM as _;
-        let r = crate::core::rt::core_m::CoreOps::ref_(self.0.inner().inner().inner());
-        let msg = self.0.add_message_context(msg)?;
-        Err(lean_types::lean::exception::Exception::error(r, msg))
-    }
-    fn log_warning(
-        &mut self,
-        msg: lean_types::lean::message::MessageData,
-    ) -> Result<(), lean_types::lean::exception::Exception> {
-        crate::core::rt::log::log_warning(self.0, msg)
-    }
-    fn get_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
-        crate::core::rt::core_m::CoreOps::env(self.0.inner().inner().inner())
-    }
-}
-
-impl crate::elab::open::OpenDeclM for TacticH<'_, '_> {
-    fn get_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
-        crate::core::rt::core_m::CoreOps::env(self.0.inner().inner().inner())
-    }
-    fn set_env(&mut self, env: lean_types::lean::environment::LeanEnvironment) {
-        // `TacticM`'s `modifyEnv` is `MetaM`'s: Core's and Meta's caches reset.
-        crate::meta::imports::meta_modify_env(self.0.inner_mut().inner_mut(), |_| env);
-    }
-    fn get_options(&mut self) -> lean_types::lean::data::options::Options {
-        crate::env::core_m_ops::checked_options(self.0.inner().inner().inner().ctx())
-    }
-    fn get_ref(&mut self) -> Syntax {
-        crate::core::rt::core_m::CoreOps::ref_(self.0.inner().inner().inner())
-    }
-    fn error_at(
-        &mut self,
-        r: &Syntax,
-        msg: lean_types::lean::message::MessageData,
-    ) -> lean_types::lean::exception::Exception {
-        use crate::core::rt::trace::TraceM as _;
-        let cur = crate::core::rt::core_m::CoreOps::ref_(self.0.inner().inner().inner());
-        let r = slean_init::core_data::init::prelude::replace_ref(r, &cur);
-        match self.0.add_message_context(msg) {
-            Ok(msg) => lean_types::lean::exception::Exception::error(r, msg),
-            Err(e) => e,
-        }
-    }
-    fn log_warning_at(
-        &mut self,
-        r: &Syntax,
-        msg: lean_types::lean::message::MessageData,
-    ) -> Result<(), lean_types::lean::exception::Exception> {
-        crate::core::rt::log::log_warning_at(self.0, r, msg)
-    }
-    fn catches(&mut self, ex: &lean_types::lean::exception::Exception) -> bool {
-        // `Core.tryCatch` under `TacticM`'s: interrupts and runtime exceptions are not caught.
-        !crate::env::exception::is_interrupt(ex) && !crate::env::core_m::is_runtime(ex.clone())
-    }
-    fn get_file_map(&mut self) -> lean_types::lean::data::position::FileMap {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-        self.0
-            .inner()
-            .inner()
-            .inner()
-            .ctx()
-            .to_cold()
-            .file_map()
-            .clone()
-    }
-    fn get_curr_namespace(&mut self) -> Name {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-        self.0
-            .inner()
-            .inner()
-            .inner()
-            .ctx()
-            .to_cold()
-            .curr_namespace()
-            .clone()
-    }
-    fn get_open_decls(&mut self) -> lean_types::List<lean_types::lean::data::open_decl::OpenDecl> {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-        self.0
-            .inner()
-            .inner()
-            .inner()
-            .ctx()
-            .to_cold()
-            .open_decls()
-            .clone()
-    }
-}
-
 /// `elabSetOption`: `set_option opt val in tac`.
 #[lean_obj::builtin_tactic(
     "Lean.Parser.Tactic.set_option",
@@ -2141,13 +2021,12 @@ impl crate::elab::open::OpenDeclM for TacticH<'_, '_> {
 )]
 pub fn elab_set_option(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let id = syntax::arg(stx, 1);
-    let (options, decl) =
-        crate::elab::set_option::elab_set_option(&mut TacticH(t), &id, &syntax::arg(stx, 3))?;
+    let (options, decl) = crate::elab::set_option::elab_set_option(t, &id, &syntax::arg(stx, 3))?;
     let opt_name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
         &slean_init::core_data::init::prelude::syntax_get_id(&id),
     );
     crate::tactic::elab::tactic::basic::with_ref(t, &id, |t| {
-        crate::elab::set_option::check_deprecated_option(&mut TacticH(t), &opt_name, &decl)
+        crate::elab::set_option::check_deprecated_option(t, &opt_name, &decl)
     })?;
     let diagnostics = calls::name_beq(
         &slean_init::core_data::init::prelude::syntax_get_id(&id),
@@ -2186,7 +2065,7 @@ pub fn eval_open(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let (decl, tac) = (syntax::arg(stx, 1), syntax::arg(stx, 3));
     let r = (|| -> TacticResult<()> {
         push_or_pop_scope(t, true);
-        let open_decls = crate::elab::open::elab_open_decl(&mut TacticH(t), &decl)?;
+        let open_decls = crate::elab::open::elab_open_decl(t, &decl)?;
         let ctx = meta(t).inner().ctx().clone();
         let cold = ctx.to_cold().clone().with_open_decls(open_decls);
         let ctx = ctx.with_to_cold(cold);

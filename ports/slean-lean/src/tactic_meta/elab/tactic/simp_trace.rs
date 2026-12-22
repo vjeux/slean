@@ -288,11 +288,8 @@ pub(crate) fn args_with_suggestions(
         let suggestions = crate::server::library_suggestions::basic::select(meta(t), g, ls_config)?;
         for sugg in suggestions.iter() {
             let ident = slean_init::core_data::init::meta::defs::mk_ident(sugg.name().clone());
-            let candidates = crate::env::resolve_name::direct::resolve_global_const(
-                meta(t),
-                ident.raw(),
-                &mut crate::core::rt::monad_env::default_add,
-            )?;
+            let candidates =
+                crate::env::resolve_name::direct::resolve_global_const(meta(t), ident.raw())?;
             for candidate in candidates.iter() {
                 let i = info(&meta(t).inner().ref_());
                 let id = slean_init::core_data::init::meta::defs::mk_c_ident_from(

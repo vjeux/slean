@@ -131,12 +131,12 @@ fn text(s: &str) -> MessageData {
 
 /// `throwErrorAt ref msg`, of any result type.
 fn throw_at<T>(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> CoreResult<T> {
-    slean_lean::elab::throw::throw_error_at(m, r, msg)
+    slean_lean::core::rt::monad_env::throw_error_at(m, r, msg)
 }
 
 /// `throwError msg`, of any result type.
 fn throw<T>(m: &mut CoreM<'_>, msg: MessageData) -> CoreResult<T> {
-    slean_lean::elab::throw::throw_error(m, msg)
+    slean_lean::core::rt::monad_env::throw_error(m, msg)
 }
 
 /// `m!"cannot redefine {ty} key `{k}`"`.

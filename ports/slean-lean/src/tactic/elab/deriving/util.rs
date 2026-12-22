@@ -60,36 +60,7 @@ fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
     t.inner_mut()
 }
 
-/// `getConstInfoInduct n`.
-pub fn get_const_info_induct(m: &mut MetaM<'_>, n: &Name) -> MetaResult<InductiveVal> {
-    match crate::env::monad_env::is_inductive_core_q(m.env(), n.clone()).get() {
-        Some(val) => Ok(val.clone()),
-        None => crate::tactic::meta::tactic::util::throw_error(m, not_inductive_msg(n)),
-    }
-}
-
-/// `getConstInfoInduct`'s error: `` `n` is not an inductive type``.
-fn not_inductive_msg(n: &Name) -> lean_types::lean::message::MessageData {
-    crate::m!(
-        "`",
-        crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-        "` is not an inductive type"
-    )
-}
-
-/// `getConstInfoInduct n` at `CommandElabM` (`isInductiveCore?`, the environment's
-/// asynchronous constants included).
-pub fn get_const_info_induct_cmd(
-    c: &mut lean_types::monad::CommandM<'_>,
-    n: &Name,
-) -> Result<InductiveVal, lean_types::lean::exception::Exception> {
-    use lean_types::lean::elab::command::StateApi as _;
-    let env = c.with_state(|s| s.env().clone());
-    match crate::env::monad_env::is_inductive_core_q(env, n.clone()).get() {
-        Some(val) => Ok(val.clone()),
-        None => crate::elab::syntax::throw_error_cmd(c, not_inductive_msg(n)),
-    }
-}
+pub use crate::core::rt::monad_env::get_const_info_induct;
 
 fn ind_type(v: &InductiveVal) -> Expr {
     v.to_constant_val().r#type().clone()
@@ -218,7 +189,7 @@ fn anonymous_ctor(m: &MetaM<'_>, val: Syntax) -> Syntax {
 
 /// `mkInstName className indName`: the default name of the derived instance.
 pub fn mk_inst_name(t: &mut TermM<'_>, class_name: &Name, ind_name: &Name) -> MetaResult<Name> {
-    let ind_val = get_const_info_induct(meta(t), ind_name)?;
+    let ind_val = get_const_info_induct(t, ind_name.clone())?;
     let arg_names = mk_induct_arg_names(meta(t), &ind_val)?;
     let binders = mk_implicit_binders(meta(t), &arg_names);
     let ind_type = mk_inductive_app(meta(t), &ind_val, &arg_names);
@@ -239,10 +210,10 @@ pub fn mk_context(
     type_name: &Name,
     supports_rec: bool,
 ) -> MetaResult<Context> {
-    let ind_val = get_const_info_induct(meta(t), type_name)?;
+    let ind_val = get_const_info_induct(t, type_name.clone())?;
     let mut type_infos = Vec::new();
     for n in ind_val.all().iter() {
-        type_infos.push(get_const_info_induct(meta(t), n)?);
+        type_infos.push(get_const_info_induct(t, n.clone())?);
     }
     let inst_name = mk_inst_name(t, class_name, type_name)?;
     let all_len = ind_val.all().iter().count();
@@ -709,10 +680,10 @@ pub(crate) mod cmd {
         use lean_types::lean::declaration::InductiveValApi;
         use lean_types::lean::elab::command::scope::ScopeApi;
         use lean_types::prelude::*;
-        let ind_val = super::get_const_info_induct_cmd(c, &type_name)?;
+        let ind_val = super::get_const_info_induct(c, type_name.clone())?;
         let mut type_infos = Vec::new();
         for n in ind_val.all().iter() {
-            type_infos.push(super::get_const_info_induct_cmd(c, n)?);
+            type_infos.push(super::get_const_info_induct(c, n.clone())?);
         }
         let private_ctors = type_infos.iter().any(|i| {
             i.ctors()
@@ -737,7 +708,7 @@ pub(crate) mod cmd {
                 }
             };
             if has_expose {
-                let e = crate::elab::command::throw_error_spec(
+                return crate::core::rt::monad_env::throw_error(
                     c,
                     crate::m!(
                         "cannot use `deriving ... @[expose]` with `",
@@ -747,10 +718,7 @@ pub(crate) mod cmd {
                         ),
                         "` as it has one or more private constructors"
                     ),
-                )
-                .err()
-                .expect("throwError throws");
-                return Err(e);
+                );
             }
         }
         // `withScope (fun sc => { sc with attrs := sc.attrs.filter (!· matches ...) }) cont`

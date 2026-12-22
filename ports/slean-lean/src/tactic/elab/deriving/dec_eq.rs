@@ -898,7 +898,7 @@ fn mk_str(n: &Name, s: &str) -> Name {
 
 /// `mkEnumOfNat declName`: `T.ofNat : Nat → T`, a lookup table of the constructors.
 pub fn mk_enum_of_nat(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<()> {
-    let ind_val = u::get_const_info_induct(m, decl_name)?;
+    let ind_val = u::get_const_info_induct(m, decl_name.clone())?;
     let levels = level_params(&ind_val);
     let enum_type = cnst(decl_name, &levels);
     let ctors: Vec<Expr> = ind_val.ctors().iter().map(|c| cnst(c, &levels)).collect();
@@ -940,7 +940,7 @@ pub fn mk_enum_of_nat(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<()> {
 
 /// `mkEnumOfNatThm declName`: `T.ofNat_ctorIdx : ∀ x, T.ofNat x.ctorIdx = x`, by cases.
 pub fn mk_enum_of_nat_thm(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<()> {
-    let ind_val = u::get_const_info_induct(m, decl_name)?;
+    let ind_val = u::get_const_info_induct(m, decl_name.clone())?;
     let levels = level_params(&ind_val);
     let ctor_idx = cnst(
         &crate::meta_match::constructions::ctor_idx::exports::mk_ctor_idx_name(decl_name.clone()),
@@ -1024,7 +1024,7 @@ fn with_enable_info_tree<R>(
 pub fn mk_dec_eq(c: &mut lean_types::monad::CommandM<'_>, decl_name: &Name) -> MetaResult<bool> {
     let ind_val: InductiveVal =
         super::util::cmd::lift_term(c, vec![decl_name.clone().into_obj()], |t, caps| {
-            u::get_const_info_induct(t.inner_mut(), Name::cast_ref(&caps[0]))
+            u::get_const_info_induct(t, Name::cast_ref(&caps[0]).clone())
         })?;
     if crate::tactic::calls::nat_to_usize(ind_val.num_nested()) != 0 {
         return Ok(false);

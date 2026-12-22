@@ -362,13 +362,7 @@ fn elab_config_item(
     };
     let (path, proj_fn) = (p.fst().clone(), p.snd().clone());
     if item.bool() {
-        let ci = crate::core::rt::monad_env::get_const_info_with(
-            t,
-            proj_fn.clone(),
-            &mut |t, r, msg| {
-                crate::tactic::elab::tactic::basic::add_error_message_context_term(t, r, msg)
-            },
-        )?;
+        let ci = crate::core::rt::monad_env::get_const_info(t, proj_fn.clone())?;
         let body = crate::data::vocab::expr::binding_body_bang(
             &crate::data::vocab::declaration::ci_type(&ci),
         );
@@ -379,7 +373,7 @@ fn elab_config_item(
                 crate::data::vocab::message::message_of_name(option.clone()),
                 " := ...)` syntax must be used"
             );
-            return crate::tactic::elab::tactic::basic::throw_error_at_term(t, item.r#ref(), msg);
+            return crate::core::rt::monad_env::throw_error_at(t, item.r#ref(), msg);
         }
     }
     // `(opt := by tacs)` uses the `tacs` syntax itself: `Unhygienic.run `(tacticSeq| $seq)`.

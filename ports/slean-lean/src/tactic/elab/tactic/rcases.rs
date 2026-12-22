@@ -299,7 +299,7 @@ fn process_constructor(
     }
 }
 
-use crate::tactic::meta::tactic::util::mk_const_with_level_params;
+use crate::core::rt::monad_env::mk_const_with_level_params;
 
 /// `processConstructors ref params altVarNames cs ps`: the names `cases` gets, and each
 /// constructor's field patterns.

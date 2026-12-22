@@ -203,8 +203,8 @@ pub fn elab_grind_lint_skip(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
             for id in &ids {
                 let suffix_name = get_id(id);
                 if name_set_contains(&ext_get_state(&ext, env_of(m)), &suffix_name) {
-                    return crate::tactic::meta::tactic::util::throw_error(
-                        m.inner_mut(),
+                    return crate::core::rt::monad_env::throw_error(
+                        m,
                         m!(
                             "`",
                             crate::core::rt::message::of_name(&suffix_name),
@@ -227,8 +227,8 @@ pub fn elab_grind_lint_skip(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                     )?;
                 check_e_match_theorem(m.inner_mut().inner_mut(), decl_name.clone())?;
                 if name_set_contains(&ext_get_state(&ext, env_of(m)), &decl_name) {
-                    return crate::tactic::meta::tactic::util::throw_error(
-                        m.inner_mut(),
+                    return crate::core::rt::monad_env::throw_error(
+                        m,
                         m!(
                             "`",
                             crate::core::rt::message::of_name(&decl_name),
@@ -275,8 +275,8 @@ pub fn elab_grind_lint_mute(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                 )?;
             check_e_match_theorem(m.inner_mut().inner_mut(), decl_name.clone())?;
             if name_set_contains(&ext_get_state(&ext, env_of(m)), &decl_name) {
-                return crate::tactic::meta::tactic::util::throw_error(
-                    m.inner_mut(),
+                return crate::core::rt::monad_env::throw_error(
+                    m,
                     m!(
                         "`",
                         crate::core::rt::message::of_name(&decl_name),
@@ -398,8 +398,7 @@ pub fn thms_to_message_data(m: &mut MetaM<'_>, thms: &Obj) -> Res<MessageData> {
     });
     let mut children = Vec::new();
     for (decl_name, counter) in data {
-        let e =
-            crate::elab::info_tree::main::mk_const_with_level_params(m.inner_mut(), &decl_name)?;
+        let e = crate::core::rt::monad_env::mk_const_with_level_params(m.inner_mut(), &decl_name)?;
         let msg = m!(
             crate::pp::pretty_printer::entries5::of_const(e),
             " ↦ ",

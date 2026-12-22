@@ -508,43 +508,6 @@ pub(crate) fn empty_mctx() -> lean_types::lean::metavar_context::MetavarContext 
     }
 }
 
-/// `throwError msg` in `CommandElabM`: `throw (.error (← getRef) (← addMessageContext msg))`, its
-/// `addMessageContext` being `addMessageContextPartial` (the environment and the scope's options,
-/// with an empty metavariable and local context).
-pub(crate) fn command_throw_error<T>(
-    m: &mut lean_types::monad::CommandM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> R<T> {
-    use lean_types::lean::elab::command::scope::ScopeApi;
-    use lean_types::lean::elab::command::{
-        ContextApi as CommandContextApi, StateApi as CommandStateApi,
-    };
-    use lean_types::lean::exception::{Exception, ExceptionApi};
-    use lean_types::lean::message::{MessageDataContext, MessageDataContextApi};
-    let r = m.ctx().r#ref().clone();
-    let (env, opts) = m.with_state(|s| {
-        let scope = s
-            .scopes()
-            .iter()
-            .next()
-            .cloned()
-            .expect("the scope stack is never empty");
-        (s.env().clone(), scope.opts().clone())
-    });
-    let ctx = MessageDataContext::mk(
-        env,
-        empty_mctx(),
-        crate::lean_globals::lean::local_context::EMPTY
-            .get()
-            .clone(),
-        opts,
-    );
-    Err(Exception::error(
-        r,
-        lean_types::lean::message::MessageData::with_context(ctx, msg),
-    ))
-}
-
 /// The default `Term.Context` (`{}`, as `TermElabM.run'` takes it): every field at its default
 /// (Lean/Elab/Term/TermElabM.lean, `structure Context`).
 pub(crate) fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {

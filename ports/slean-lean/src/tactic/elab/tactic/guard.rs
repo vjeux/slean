@@ -352,8 +352,8 @@ pub fn eval_guard_cmd(c: &mut lean_types::monad::CommandM<'_>, stx: &Syntax) -> 
                 // `DefinitionSafety.safe`
                 let v = eval_expr(t.inner_mut(), bool_c, e.clone(), 1, false)?;
                 if v.unbox() != Some(1) {
-                    return crate::tactic::meta::tactic::util::throw_error(
-                        t.inner_mut(),
+                    return crate::core::rt::monad_env::throw_error(
+                        t,
                         m!(
                             "Expression",
                             crate::core::rt::message::indent_expr(&e),
@@ -401,8 +401,8 @@ pub fn eval_guard_expr_cmd(
                 return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
             };
             if !elab_and_eval_match_kind(t, mk, r, p)? {
-                return crate::tactic::meta::tactic::util::throw_error(
-                    t.inner_mut(),
+                return crate::core::rt::monad_env::throw_error(
+                    t,
                     m!(
                         "Failed: `",
                         crate::core::rt::message::of_syntax(r),

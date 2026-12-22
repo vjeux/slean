@@ -8,6 +8,7 @@ use crate::meta::basic::MetaOps as _;
 use crate::server::widget::user_widget as uw;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
+use lean_types::lean::attributes::AttributeKind;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::{MessageData, MessageDataApi as _};
@@ -16,32 +17,6 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
 type R<T> = Result<T, Exception>;
-
-/// `liftMacroM (toAttributeKind attr)` in `TermElabM`: `global` (0) without a kind, `scoped` (2;
-/// in the root namespace the macro's error, thrown at its reference) or `local` (1).
-fn attribute_kind_term(m: &mut TermM<'_>, attr: &Syntax) -> R<u8> {
-    let k0 = crate::elab::quot::arg(attr, 0);
-    if crate::elab::quot::is_none(&k0) {
-        return Ok(0);
-    }
-    if !kind_is(&crate::elab::quot::arg(&k0, 0), &term("scoped")) {
-        return Ok(1);
-    }
-    use crate::core::rt::trace::TraceM as _;
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    let ctx = m.inner().inner().ctx();
-    if ctx.to_cold().curr_namespace() == &Name::anonymous() {
-        // `throwErrorAt ref msg` with the macro's `ref`, the current one (so `withRef` keeps it).
-        let r = ctx.r#ref().clone();
-        let mm = m.inner_mut();
-        let msg = crate::data::vocab::message_format::string_to_message_data_port(
-            lean_obj::LString::new("Scoped attributes must be used inside namespaces"),
-        );
-        let msg = mm.add_message_context(msg)?;
-        return Err(Exception::error(r, msg));
-    }
-    Ok(2)
-}
 
 fn term(k: &str) -> Name {
     qn(&["Lean", "Parser", "Term", k])
@@ -214,15 +189,18 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
     if !kind_is(&spec, &widget("widgetInstanceSpec")) {
         return Err(unsupported());
     }
-    let kind = attribute_kind_term(m, &attr)?;
+    let kind = lean_types::Boxed::<AttributeKind>::from_obj(crate::elab::util::lift_macro_m_with(
+        m,
+        |ctx, st| crate::elab::attributes::to_attribute_kind(&attr, &ctx, st).into_obj(),
+    )?)
+    .get();
     let wi_expr = elab_widget_instance_spec(m, TSyntax::from_obj(spec.into_obj()))?;
     let wi = crate::server::widget::user_widget::exports::eval_widget_instance_unsafe(
         m.inner_mut(),
         wi_expr.clone(),
     )?;
     use lean_types::lean::widget::types::WidgetInstanceApi as _;
-    // `AttributeKind`: global 0, local 1, scoped 2.
-    if kind == 1 {
+    if kind == AttributeKind::Local {
         crate::meta::imports::meta_modify_env(m.inner_mut(), |env| {
             uw::modify_panel_widgets_state(env, uw::add_local_fn(wi).into_obj())
         });
@@ -240,7 +218,7 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
             ),
             crate::data::vocab::message_format::indent_expr_port(wi_expr.clone()),
         );
-        return crate::elab::log::term_throw_error(m, msg);
+        return crate::elab::log::throw_error(m, msg);
     }
     {
         use lean_types::lean::declaration::{

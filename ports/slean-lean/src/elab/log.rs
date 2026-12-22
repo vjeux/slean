@@ -1,9 +1,7 @@
-//! Port of Lean v4.36.0's error and environment helpers at the elaboration monads: `throwError`
-//! and `throwErrorAt` (`src/Lean/Exception.lean`), `addMessageContextPartial`
-//! (`src/Lean/Message.lean`), `addMacroStack` (`src/Lean/Elab/Util.lean`), `CommandElabM`'s
-//! `AddMessageContext` and `AddErrorMessageContext` instances (`src/Lean/Elab/Command.lean`) and
-//! the others below; Copyright Microsoft Corporation, Apache 2.0. `logAt` and its forms are
-//! slean-core's (`crate::core::rt::log`, re-exported here).
+//! Port of Lean v4.36.0's environment helpers at the elaboration monads (`src/Lean/MonadEnv.lean`,
+//! `src/Lean/Environment.lean`, `src/Lean/ResolveName.lean` and the others below; Copyright
+//! Microsoft Corporation, Apache 2.0). `throwError` and `getConstInfo` at every monad are
+//! `crate::core::rt::monad_env`'s, `logAt` and its forms `crate::core::rt::log`'s: re-exported here.
 //! The command and term ports call these in place of the compiled call-site specializations.
 //!
 //! Safe code over lean-types handles (SAFETY.md tier 3).
@@ -12,144 +10,22 @@ pub use crate::core::rt::log::{
     log_at, log_error, log_error_at, log_exception, log_info, log_info_at, log_warning,
     log_warning_at,
 };
+pub use crate::core::rt::monad_env::{
+    mk_const_with_level_params, throw_error, throw_error_at, throw_unknown_constant,
+};
 use crate::core::rt::names::name as name_of;
 use crate::core::rt::trace::TraceM;
-use crate::elab::command::{get_ref, get_scope};
+use crate::elab::command::get_scope;
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::core_m::{ColdApi, ContextApi, StateApi};
 use lean_types::lean::elab::command::ContextApi as _;
-use lean_types::lean::exception::{Exception, ExceptionApi};
-use lean_types::lean::message::{MessageData, MessageDataContext, MessageDataContextApi};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::message::MessageData;
 use lean_types::monad::{CommandM, CoreM};
 use lean_types::prelude::*;
 
 type CommandResult<T> = Result<T, Exception>;
-
-// ---------------------------------------------------------------------------------------------
-// CommandElabM
-
-/// `{}` : `MetavarContext` (its `Inhabited` instance's value).
-fn mctx_empty() -> lean_types::lean::metavar_context::MetavarContext {
-    lean_types::lean::metavar_context::MetavarContext::cast_ref(
-        crate::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
-            .get()
-            .as_obj(),
-    )
-    .clone()
-}
-
-/// `addMessageContext msg` at `CommandElabM` (`addMessageContextPartial`): the environment
-/// (dependency recording off) and the options as the message's context.
-pub fn add_message_context(m: &mut CommandM<'_>, msg: MessageData) -> CommandResult<MessageData> {
-    use lean_types::lean::elab::command::{StateApi as _, scope::ScopeApi as _};
-    let env = m.with_state(|s| s.env().clone());
-    let env = crate::env::environment::set_recording_deps(env, false);
-    // `getOptionsUnrestricted` is `getOptions` at `CommandElabM`.
-    let opts = get_scope(m)?.opts().clone();
-    Ok(MessageData::with_context(
-        MessageDataContext::mk(
-            env,
-            mctx_empty(),
-            crate::lean_globals::lean::local_context::EMPTY
-                .get()
-                .clone(),
-            opts,
-        ),
-        msg,
-    ))
-}
-
-/// `addMacroStack msg macroStack` at `CommandElabM`: under `pp.macroStack`, the expansion and
-/// each macro it came through.
-pub fn add_macro_stack(
-    m: &mut CommandM<'_>,
-    msg: MessageData,
-    macro_stack: &lean_types::List<lean_types::lean::elab::util::MacroStackElem>,
-) -> CommandResult<MessageData> {
-    use lean_types::lean::elab::command::scope::ScopeApi as _;
-    let opts = get_scope(m)?.opts().clone();
-    Ok(add_macro_stack_with(opts, msg, macro_stack))
-}
-
-/// `addMacroStack msg macroStack` under the options `opts` (the monad's `getOptions`).
-pub fn add_macro_stack_with(
-    opts: lean_types::lean::data::options::Options,
-    msg: MessageData,
-    macro_stack: &lean_types::List<lean_types::lean::elab::util::MacroStackElem>,
-) -> MessageData {
-    use lean_types::lean::data::options::OptionApi;
-    use lean_types::lean::elab::util::MacroStackElemApi;
-    let o = crate::lean_globals::lean::elab::util::MACRO_STACK.get();
-    if !crate::data::data::options::option_get_bool(opts, o.name().clone(), o.def_value().get()) {
-        return msg;
-    }
-    let elems: Vec<_> = macro_stack.iter().cloned().collect();
-    let Some(top) = elems.first() else {
-        return msg;
-    };
-    let line = || {
-        crate::data::vocab::message::message_of_format(
-            lean_types::init::data::format::basic::Format::line(),
-        )
-    };
-    let text = |s: &str| {
-        crate::data::vocab::message::message_of_format(
-            lean_types::init::data::format::basic::Format::text(LString::new(s)),
-        )
-    };
-    let with_syntax = |stx: &Syntax| {
-        crate::data::vocab::message::indent_d(crate::data::vocab::message_format::of_syntax(
-            stx.clone(),
-        ))
-    };
-    let mut msg = MessageData::compose(
-        MessageData::compose(
-            MessageData::compose(msg, line()),
-            text("with resulting expansion"),
-        ),
-        with_syntax(top.after()),
-    );
-    for elem in &elems {
-        msg = MessageData::compose(
-            MessageData::compose(MessageData::compose(msg, line()), text("while expanding")),
-            with_syntax(elem.before()),
-        );
-    }
-    msg
-}
-
-/// `AddErrorMessageContext.add ref msg` at `CommandElabM`: the better reference of the macro
-/// stack, the message in its context with the macro stack.
-pub fn add_error_message_context(
-    m: &mut CommandM<'_>,
-    r: Syntax,
-    msg: MessageData,
-) -> CommandResult<(Syntax, MessageData)> {
-    let macro_stack = m.ctx().macro_stack().clone();
-    let r = crate::elab::util::get_better_ref(&r, &macro_stack);
-    let msg = add_message_context(m, msg)?;
-    let msg = add_macro_stack(m, msg, &macro_stack)?;
-    Ok((r, msg))
-}
-
-/// `throwError msg` at `CommandElabM`.
-pub fn throw_error<T>(m: &mut CommandM<'_>, msg: MessageData) -> CommandResult<T> {
-    let r = get_ref(m)?;
-    let (r, msg) = add_error_message_context(m, r, msg)?;
-    Err(Exception::error(r, msg))
-}
-
-/// `throwErrorAt ref msg` at `CommandElabM` (`withRef ref <| throwError msg`).
-pub fn throw_error_at<T>(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> CommandResult<T> {
-    let current = get_ref(m)?;
-    let r = slean_init::core_data::init::prelude::replace_ref(r, &current);
-    let (r, msg) = add_error_message_context(m, r, msg)?;
-    Err(Exception::error(r, msg))
-}
-
-// `logAt` and its forms, `logException` (`src/Lean/Log.lean`, `src/Lean/Exception.lean`) at every
-// monad are slean-core's (`crate::core::rt::log`), re-exported at the top of this file.
 
 // ---------------------------------------------------------------------------------------------
 // `withEnv` (`src/Lean/MonadEnv.lean`) and `withExporting` (`src/Lean/Environment.lean`) at
@@ -396,89 +272,6 @@ pub fn find_declaration_ranges_core_q<M: EnvFileMapM>(
 }
 
 // ---------------------------------------------------------------------------------------------
-// `CommandElabM` as the monad of `set_option`'s elaboration (crate::elab::set_option).
-
-impl crate::elab::set_option::SetOptionM for CommandM<'_> {
-    fn get_ref(&mut self) -> Syntax {
-        self.ctx().r#ref().clone()
-    }
-    fn get_options(&mut self) -> lean_types::lean::data::options::Options {
-        use lean_types::lean::elab::command::scope::ScopeApi as _;
-        get_scope(self)
-            .expect("the scope stack is never empty")
-            .opts()
-            .clone()
-    }
-    fn throw_error<T>(&mut self, msg: MessageData) -> Result<T, Exception> {
-        throw_error(self, msg)
-    }
-    fn log_warning(&mut self, msg: MessageData) -> Result<(), Exception> {
-        log_warning(self, msg)
-    }
-    fn get_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
-        use lean_types::lean::elab::command::StateApi as _;
-        self.with_state(|s| s.env().clone())
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// `throwError`/`throwErrorAt` at `TermElabM`, with its `AddErrorMessageContext` instance
-// (`src/Lean/Elab/Term/TermElabM.lean`): the macro stack's better reference and expansions.
-
-/// `AddErrorMessageContext.add ref msg` at `TermElabM`.
-pub fn term_add_error_message_context(
-    m: &mut lean_types::monad::TermM<'_>,
-    r: Syntax,
-    msg: MessageData,
-) -> Result<(Syntax, MessageData), Exception> {
-    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
-    let macro_stack = m.ctx().macro_stack().clone();
-    let r = crate::elab::util::get_better_ref(&r, &macro_stack);
-    let msg = m.add_message_context(msg)?;
-    let opts = m.trace_core().ctx().to_cold().options().clone();
-    let msg = add_macro_stack_with(opts, msg, &macro_stack);
-    Ok((r, msg))
-}
-
-/// `throwError msg` at `TermElabM`.
-pub fn term_throw_error<T>(
-    m: &mut lean_types::monad::TermM<'_>,
-    msg: MessageData,
-) -> Result<T, Exception> {
-    let r = m.trace_core().ctx().r#ref().clone();
-    let (r, msg) = term_add_error_message_context(m, r, msg)?;
-    Err(Exception::error(r, msg))
-}
-
-/// `throwErrorAt ref msg` at `TermElabM` (`withRef ref <| throwError msg`).
-pub fn term_throw_error_at<T>(
-    m: &mut lean_types::monad::TermM<'_>,
-    r: &Syntax,
-    msg: MessageData,
-) -> Result<T, Exception> {
-    let current = m.trace_core().ctx().r#ref().clone();
-    let r = slean_init::core_data::init::prelude::replace_ref(r, &current);
-    let (r, msg) = term_add_error_message_context(m, r, msg)?;
-    Err(Exception::error(r, msg))
-}
-
-// ---------------------------------------------------------------------------------------------
-// `throwErrorAt` and `logException` at the monads over `CoreM` without their own error context
-// (`MetaM`: the default `AddErrorMessageContext`, the message in its context).
-
-/// `throwErrorAt ref msg` at `MetaM`.
-pub fn meta_throw_error_at<T>(
-    m: &mut lean_types::monad::MetaM<'_>,
-    r: &Syntax,
-    msg: MessageData,
-) -> Result<T, Exception> {
-    let current = m.trace_core().ctx().r#ref().clone();
-    let r = slean_init::core_data::init::prelude::replace_ref(r, &current);
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(r, msg))
-}
-
-// ---------------------------------------------------------------------------------------------
 // `mkFreshId` (`src/Init/Meta/Defs.lean`) and `mkFreshFVarId` (`src/Lean/Expr.lean`) at `MetaM`
 // (its name generator is `CoreM`'s).
 
@@ -498,84 +291,8 @@ pub fn meta_mk_fresh_fvar_id(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Unknown constants (`src/Lean/Exception.lean`): `mkUnknownIdentifierMessage`, and
-// `throwUnknownConstantAt`, `getConstInfo`, `mkConstWithLevelParams` (`src/Lean/MonadEnv.lean`)
-// and `addConstInfo` (`src/Lean/Elab/InfoTree/Main.lean`) at the monads the ports use.
-
-/// ``m!"Unknown constant `{.ofConstName constName}`"``.
-fn unknown_constant_msg(n: &Name) -> MessageData {
-    let s =
-        |t: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(t));
-    MessageData::compose(
-        MessageData::compose(
-            s("Unknown constant `"),
-            crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-        ),
-        s("`"),
-    )
-}
-
-/// `throwUnknownConstant constName` at `CommandElabM`.
-pub fn throw_unknown_constant<T>(m: &mut CommandM<'_>, n: &Name) -> CommandResult<T> {
-    use lean_types::lean::elab::command::StateApi as _;
-    let r = get_ref(m)?;
-    let env = m.with_state(|s| s.env().clone());
-    let msg =
-        crate::core::rt::monad_env::mk_unknown_identifier_message(&env, unknown_constant_msg(n), n);
-    throw_error_at(m, &r, msg)
-}
-
-/// `throwUnknownConstant constName` at `TermElabM`.
-pub fn term_throw_unknown_constant<T>(
-    m: &mut lean_types::monad::TermM<'_>,
-    n: &Name,
-) -> Result<T, Exception> {
-    crate::core::rt::monad_env::throw_unknown_constant_with(
-        m,
-        n.clone(),
-        &mut term_add_error_message_context,
-    )
-}
-
-/// `getConstInfo constName` at `TermElabM`.
-pub fn term_get_const_info(
-    m: &mut lean_types::monad::TermM<'_>,
-    n: &Name,
-) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> {
-    crate::core::rt::monad_env::get_const_info_with(
-        m,
-        n.clone(),
-        &mut term_add_error_message_context,
-    )
-}
-
-/// `mkConstWithLevelParams constName` at `CommandElabM`: `getConstVal`, then the constant at its
-/// own universe parameters.
-pub fn mk_const_with_level_params(
-    m: &mut CommandM<'_>,
-    n: &Name,
-) -> CommandResult<lean_types::lean::expr::Expr> {
-    use lean_types::lean::declaration::ConstantValApi;
-    use lean_types::lean::elab::command::StateApi as _;
-    use lean_types::lean::expr::ExprApi;
-    use lean_types::lean::level::{Level, LevelApi};
-    let env = m.with_state(|s| s.env().clone());
-    let Some(val) = crate::env::environment::find_const_val_q(env, n.clone(), false)
-        .get()
-        .cloned()
-    else {
-        return throw_unknown_constant(m, n);
-    };
-    let levels: Vec<Level> = val
-        .level_params()
-        .iter()
-        .map(|p| Level::param(p.clone()))
-        .collect();
-    Ok(lean_types::lean::expr::Expr::r#const(
-        n.clone(),
-        lean_types::List::from_vec(levels),
-    ))
-}
+// `mkConstWithLevelParams` (`src/Lean/MonadEnv.lean`) and `addConstInfo`
+// (`src/Lean/Elab/InfoTree/Main.lean`) at the monads the ports use.
 
 /// `addConstInfo stx n expectedType?` at `CommandElabM`.
 pub fn add_const_info(
@@ -600,32 +317,6 @@ pub fn add_const_info(
     );
     crate::elab::info_tree::main::push_info_leaf(m, Info::of_term_info(info));
     Ok(())
-}
-
-/// `mkConstWithLevelParams constName` at `TermElabM`.
-pub fn term_mk_const_with_level_params(
-    m: &mut lean_types::monad::TermM<'_>,
-    n: &Name,
-) -> Result<lean_types::lean::expr::Expr, Exception> {
-    use lean_types::lean::declaration::ConstantValApi;
-    use lean_types::lean::expr::ExprApi;
-    use lean_types::lean::level::{Level, LevelApi};
-    let env = m.trace_core().with_state(|s| s.env().clone());
-    let Some(val) = crate::env::environment::find_const_val_q(env, n.clone(), false)
-        .get()
-        .cloned()
-    else {
-        return term_throw_unknown_constant(m, n);
-    };
-    let levels: Vec<Level> = val
-        .level_params()
-        .iter()
-        .map(|p| Level::param(p.clone()))
-        .collect();
-    Ok(lean_types::lean::expr::Expr::r#const(
-        n.clone(),
-        lean_types::List::from_vec(levels),
-    ))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -804,7 +495,7 @@ pub fn term_ensure_non_ambiguous(
             let msg = crate::data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::text(LString::new(&s)),
             );
-            term_throw_error_at(m, &id, msg)
+            throw_error_at(m, &id, msg)
         }
     }
 }
@@ -904,13 +595,6 @@ pub fn is_mutual_inductive(m: &mut CommandM<'_>, stx: &Syntax) -> bool {
 // `checkSyntaxNodeKind` and `checkSyntaxNodeKindAtNamespaces` (`src/Lean/Elab/Util.lean`) at
 // `CoreM` (as `liftCoreM` runs them).
 
-/// `throwError msg` at `CoreM`: the current reference, the message in its context.
-pub fn core_throw_error<T>(m: &mut CoreM<'_>, msg: MessageData) -> Result<T, Exception> {
-    let r = m.ctx().r#ref().clone();
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(r, msg))
-}
-
 /// `checkSyntaxNodeKind k`: `k` (or its private name, outside the exported scope) when a syntax
 /// node kind; else an error.
 pub fn check_syntax_node_kind(m: &mut CoreM<'_>, k: &Name) -> Result<Name, Exception> {
@@ -928,7 +612,7 @@ pub fn check_syntax_node_kind(m: &mut CoreM<'_>, k: &Name) -> Result<Name, Excep
             return Ok(k);
         }
     }
-    core_throw_error(
+    throw_error(
         m,
         crate::data::vocab::message_format::string_to_message_data_port(LString::new("failed")),
     )
@@ -960,7 +644,7 @@ pub fn check_syntax_node_kind_at_namespaces(
             }
         }
         NameView::Anonymous => check_syntax_node_kind(m, k),
-        _ => core_throw_error(
+        _ => throw_error(
             m,
             crate::data::vocab::message_format::string_to_message_data_port(LString::new("failed")),
         ),
@@ -1254,16 +938,6 @@ pub(crate) fn elab_visibility_with<H>(
     throw_error_at(m, &v, s("unexpected visibility modifier"))
 }
 
-/// `throwError msg` at `MetaM` (the default `AddErrorMessageContext`).
-pub fn meta_throw_error<T>(
-    m: &mut lean_types::monad::MetaM<'_>,
-    msg: MessageData,
-) -> Result<T, Exception> {
-    let r = m.trace_core().ctx().r#ref().clone();
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(r, msg))
-}
-
 /// `addConstInfo stx n expectedType?` at `TermElabM`.
 pub fn term_add_const_info(
     m: &mut lean_types::monad::TermM<'_>,
@@ -1274,7 +948,7 @@ pub fn term_add_const_info(
     use lean_types::lean::elab::info_tree::types::{
         ElabInfo, ElabInfoApi, Info, InfoApi, TermInfo, TermInfoApi,
     };
-    let expr = term_mk_const_with_level_params(m, n)?;
+    let expr = mk_const_with_level_params(m, n)?;
     let info = TermInfo::mk(
         ElabInfo::mk(Name::anonymous(), stx.clone()),
         crate::lean_globals::lean::local_context::EMPTY

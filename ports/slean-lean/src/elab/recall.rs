@@ -31,71 +31,6 @@ fn env(m: &CommandM<'_>) -> lean_types::lean::environment::LeanEnvironment {
     m.with_state(|s| s.env().clone())
 }
 
-/// `throwUnknownConstant n` at `CommandElabM`: `Unknown constant `n``, tagged as an unknown
-/// identifier, thrown with the command's error context (`throwErrorAt (← getRef)`).
-fn throw_unknown_constant<T>(m: &mut CommandM<'_>, n: &Name) -> R<T> {
-    let msg = MessageData::compose(
-        MessageData::compose(
-            text("Unknown constant `"),
-            crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-        ),
-        text("`"),
-    );
-    let msg = crate::core::rt::monad_env::mk_unknown_identifier_message(&env(m), msg, n);
-    crate::elab::command::throw_error(m, msg)
-}
-
-/// `getConstInfo n` at `CommandElabM` (Lean/MonadEnv.lean).
-fn get_const_info(m: &mut CommandM<'_>, n: &Name) -> R<ConstantInfo> {
-    match crate::env::environment::find_q(env(m), n.clone(), false)
-        .get()
-        .cloned()
-    {
-        Some(c) => Ok(c),
-        None => throw_unknown_constant(m, n),
-    }
-}
-
-/// `mkConstWithLevelParams n` at `CommandElabM` (`getConstVal`, then the constant at its own
-/// universe parameters).
-fn mk_const_with_level_params(m: &mut CommandM<'_>, n: &Name) -> R<Expr> {
-    use lean_types::lean::declaration::ConstantValApi as _;
-    use lean_types::lean::level::{Level, LevelApi as _};
-    let Some(val) = crate::env::environment::find_const_val_q(env(m), n.clone(), false)
-        .get()
-        .cloned()
-    else {
-        return throw_unknown_constant(m, n);
-    };
-    let levels: Vec<Level> = val
-        .level_params()
-        .iter()
-        .map(|p| Level::param(p.clone()))
-        .collect();
-    Ok(Expr::r#const(n.clone(), List::from_vec(levels)))
-}
-
-/// `addConstInfo stx n` at `CommandElabM`: the constant's term info leaf (`elaborator :=
-/// .anonymous`, the empty local context, no expected type).
-fn add_const_info(m: &mut CommandM<'_>, stx: &Syntax, n: &Name) -> R<()> {
-    use lean_types::lean::elab::info_tree::types::{
-        ElabInfo, ElabInfoApi as _, Info, InfoApi as _, TermInfo, TermInfoApi as _,
-    };
-    let expr = mk_const_with_level_params(m, n)?;
-    let info = TermInfo::mk(
-        ElabInfo::mk(Name::anonymous(), stx.clone()),
-        crate::lean_globals::lean::local_context::EMPTY
-            .get()
-            .clone(),
-        lean_types::Option::none(),
-        expr,
-        false,
-        false,
-    );
-    crate::elab::info_tree::main::push_info_leaf(m, Info::of_term_info(info));
-    Ok(())
-}
-
 /// `withoutModifyingEnv x` at `CommandElabM` (Lean/MonadEnv.lean): `withEnv (← getEnv).unlockAsync
 /// x`, the environment put back whatever `x` does.
 pub(crate) fn without_modifying_env<T>(
@@ -186,8 +121,8 @@ pub fn elab_recall_q(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     let tk = arg(&stx, 0);
     let decl_name = get_id(&id);
     without_modifying_env(m, |m| {
-        add_const_info(m, &id, &decl_name)?;
-        get_const_info(m, &decl_name)?;
+        crate::elab::log::add_const_info(m, &id, &decl_name, lean_types::Option::none())?;
+        crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
         let n = decl_name.clone();
         let suggestion: LString =
             lift_term_elab_m(m, move |tm| mk_recall_suggestion(tm.inner_mut(), n))?;
@@ -437,7 +372,7 @@ fn check_recalled_value(
         );
         let val = val.clone();
         crate::elab::term::term_elab_m::with_ref(tm, &val, |tm| {
-            crate::elab::term::term_elab_m::throw_error::<()>(tm, msg)
+            crate::elab::term::term_elab_m::throw_error::<_, ()>(tm, msg)
         })?;
     }
     Ok(())
@@ -546,8 +481,8 @@ fn recall_def_syntax(m: &CommandM<'_>, new_id: Syntax, sig: Syntax, val: Syntax)
 fn elab_recall_core(m: &mut CommandM<'_>, id: Syntax, sig: Syntax, val_q: Option<Syntax>) -> R<()> {
     use lean_types::lean::level::{Level, LevelApi as _};
     let decl_name = resolve_global_const_no_overload(m, id.clone())?;
-    add_const_info(m, &id, &decl_name)?;
-    let info = get_const_info(m, &decl_name)?;
+    crate::elab::log::add_const_info(m, &id, &decl_name, lean_types::Option::none())?;
+    let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let levels: Vec<Level> = crate::data::vocab::declaration::level_params(&info)
         .iter()
         .map(|p| Level::param(p.clone()))
@@ -594,7 +529,7 @@ fn elab_recall_core(m: &mut CommandM<'_>, id: Syntax, sig: Syntax, val_q: Option
                 },
             )?;
             let new_name = resolve_global_const_no_overload(m, new_id)?;
-            let new_info = get_const_info(m, &new_name)?;
+            let new_info = crate::core::rt::monad_env::get_const_info(m, new_name.clone())?;
             lift_term_elab_m(m, move |tm| {
                 check_recalled_value(
                     tm, &info, &new_info, info_val, &decl_name, decl_const, &stx_ref, &val,

@@ -217,7 +217,7 @@ impl Using {
         used: &IndexSet,
         aux_fun_id: Syntax,
     ) -> MetaResult<Syntax> {
-        let ind_val = get_const_info_induct(meta(t), &self.inductive_type_name)?;
+        let ind_val = super::util::get_const_info_induct(t, self.inductive_type_name.clone())?;
         let mut ind_args = Vec::new();
         let mut binders = Vec::new();
         let n =
@@ -523,7 +523,7 @@ impl Using {
             meta(t).inner().ctx().to_cold().curr_namespace().clone()
         };
         let aux_fun_name = slean_init::core_data::init::prelude::name_append(curr_ns, aux0);
-        let ind_val = get_const_info_induct(meta(t), &self.inductive_type_name)?;
+        let ind_val = super::util::get_const_info_induct(t, self.inductive_type_name.clone())?;
         let add = self.add_hypotheses;
         let mut caps = self.caps();
         caps.push(ind_val.clone().into_obj());
@@ -629,10 +629,6 @@ fn inhabited_ident(q: &Q) -> Syntax {
             Preresolved::namespace(N_INHABITED.get().clone()),
         ],
     )
-}
-
-fn get_const_info_induct(m: &mut MetaM<'_>, n: &Name) -> MetaResult<InductiveVal> {
-    super::util::get_const_info_induct(m, n)
 }
 
 /// `withoutErrToSorry x`.
@@ -788,7 +784,7 @@ pub fn mk_inhabited_instance_using(
 pub fn mk_inhabited_instance(c: &mut CommandM<'_>, decl_name: &Name) -> MetaResult<()> {
     let n = decl_name.clone();
     super::util::cmd::without_expose_from_ctors(c, decl_name, move |c| {
-        let ind_val = super::util::get_const_info_induct_cmd(c, &n)?;
+        let ind_val = super::util::get_const_info_induct(c, n.clone())?;
         let ctors: Vec<Name> = ind_val.ctors().iter().cloned().collect();
         let do_it = |c: &mut CommandM<'_>, add: bool| -> MetaResult<bool> {
             for ctor in &ctors {
@@ -800,17 +796,14 @@ pub fn mk_inhabited_instance(c: &mut CommandM<'_>, decl_name: &Name) -> MetaResu
         };
         let ok = do_it(c, false)? || do_it(c, true)?;
         if !ok {
-            let e = crate::elab::command::throw_error_spec(
+            return crate::core::rt::monad_env::throw_error(
                 c,
                 m!(
                     "failed to generate `Inhabited` instance for `",
                     crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
                     "`"
                 ),
-            )
-            .err()
-            .expect("throwError throws");
-            return Err(e);
+            );
         }
         Ok(super::util::cmd::unit())
     })

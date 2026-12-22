@@ -2,6 +2,7 @@
 //! Apache 2.0; author Joe Hendrix): the `#check_tactic` and `#check_tactic_failure` elaborators and
 //! the `#check_simp` macros.
 
+use crate::core::rt::monad_env::throw_error_at;
 use crate::elab::macro_m::{MResult, MacroM};
 use crate::elab::port_util::text;
 use crate::elab::quot::{arg, is_of_kind, name};
@@ -140,18 +141,6 @@ fn msg(parts: Vec<MessageData>) -> MessageData {
     let mut it = parts.into_iter();
     let first = it.next().expect("m! has a piece");
     it.fold(first, MessageData::compose)
-}
-
-/// `throwErrorAt stx msg`.
-fn throw_error_at<T>(
-    m: &mut lean_types::monad::TermM<'_>,
-    stx: &Syntax,
-    msg: MessageData,
-) -> TermResult<T> {
-    crate::elab::term::term_elab_m::with_ref(m, stx, |m| {
-        crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-    })?;
-    unreachable!("throwError returns no value")
 }
 
 /// `withoutModifyingEnv x` in `CommandElabM`: [`crate::elab::recall::without_modifying_env`] (the

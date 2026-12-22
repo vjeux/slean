@@ -1504,8 +1504,7 @@ pub fn process_explicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<
                     ),
                     text("` is not a constant"),
                 );
-                return crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)
-                    .map(|_| unreachable!("throwError returns no value"));
+                return crate::core::rt::monad_env::throw_error(m, msg);
             };
             let tactic_decl = tactic_decl.clone();
             let core = m.inner().inner().inner();
@@ -1523,8 +1522,7 @@ pub fn process_explicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<
                     let msg = crate::data::vocab::message_format::string_to_message_data_port(
                         err.clone(),
                     );
-                    return crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)
-                        .map(|_| unreachable!("throwError returns no value"));
+                    return crate::core::rt::monad_env::throw_error(m, msg);
                 }
                 ExceptView::Ok { a0 } => a0.clone(),
                 _ => unreachable!("Except has two constructors"),
@@ -2267,8 +2265,7 @@ fn elab_app_args_body(
         )?;
         let not_available = "failed to elaborate eliminator, expected type is not available";
         let Some(expected_type) = expected_type_q.get().cloned() else {
-            return crate::elab::term::term_elab_m::throw_error_spec(m, text(not_available))
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::core::rt::monad_env::throw_error(m, text(not_available));
         };
         let expected_type =
             crate::elab::term::term_elab_m::instantiate_mvars_spec(m, expected_type)?;
@@ -2276,8 +2273,7 @@ fn elab_app_args_body(
             crate::data::vocab::expr::get_app_fn(&expected_type).view(),
             lean_types::lean::expr::ExprView::Mvar { .. }
         ) {
-            return crate::elab::term::term_elab_m::throw_error_spec(m, text(not_available))
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::core::rt::monad_env::throw_error(m, text(not_available));
         }
         let ctx = ElabElimContext::mk(elim_info, expected_type);
         let s = lean_types::lean::elab::app::ElabElimState::mk(
@@ -2820,8 +2816,7 @@ pub fn elab_app_lvals_aux_loop(
                             ),
                             text("` is private"),
                         );
-                        return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-                            .map(|_| unreachable!("throwError returns no value"));
+                        return crate::core::rt::monad_env::throw_error(m, msg);
                     }
                     let levels = levels.clone();
                     let proj_fn = crate::elab::term::term_elab_m::with_ref(m, &lref, |m| {
@@ -4263,8 +4258,7 @@ pub fn resolve_lval_aux(
     let inline =
         |t: &Expr| crate::data::vocab::message_inline::inline_expr(t.clone(), Nat::from_u64(30));
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> Result<LValResolution> {
-        crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
-        unreachable!("throwError returns no value")
+        return crate::core::rt::monad_env::throw_error(m, msg);
     };
     let invalid_field = || name_of(&["lean", "invalidField"]);
     let throw_named = |m: &mut TermM<'_>, msg: MessageData| -> Result<LValResolution> {
@@ -4342,11 +4336,7 @@ pub fn resolve_lval_aux(
             let [ctor] = ctors.as_slice() else {
                 return fail_k(m);
             };
-            let cinfo = crate::core::rt::monad_env::get_const_info_with(
-                m,
-                ctor.clone(),
-                &mut crate::elab::term::term_elab_m::add_error_context,
-            )?;
+            let cinfo = crate::core::rt::monad_env::get_const_info(m, ctor.clone())?;
             let ConstantInfoView::CtorInfo { val: ctor_val } = cinfo.view() else {
                 return fail_k(m);
             };
@@ -4792,8 +4782,7 @@ pub fn synthesize_pending_and_normalize_fun_type(m: &mut ElabAppArgsM<'_>) -> Re
     .into_iter()
     .reduce(MessageData::compose)
     .expect("nonempty");
-    crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
-    unreachable!("throwError returns no value")
+    crate::core::rt::monad_env::throw_error(m, msg)
 }
 
 /// `elabPipeProj`: `e |>.f args` is `elabAppAux` of the field access `e |>.f` (positioned from
@@ -4904,15 +4893,13 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
             text("failed to elaborate eliminator, unused named arguments: "),
             names,
         );
-        crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
-        unreachable!("throwError returns no value")
+        return crate::core::rt::monad_env::throw_error(m, msg);
     }
     let Some(motive) = est(m, |s| s.motive_q().get().cloned()) else {
-        crate::elab::term::term_elab_m::throw_error_spec(
-            m.inner_mut(),
+        return crate::core::rt::monad_env::throw_error(
+            m,
             text("failed to elaborate eliminator, insufficient number of arguments"),
-        )?;
-        unreachable!("throwError returns no value")
+        );
     };
     fn trace(m: &mut ElabElimM<'_>, cls: &Name, f: &dyn Fn() -> MessageData) -> Result<()> {
         if crate::core::rt::trace::is_tracing_enabled_for(m.inner().inner().inner(), &cls) {
@@ -4951,8 +4938,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     ),
                     crate::data::vocab::message_format::indent_expr_port(et.clone()),
                 );
-                crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
-                unreachable!("throwError returns no value")
+                return crate::core::rt::monad_env::throw_error(m, msg);
             };
             let mut f = est(m, |s| s.f().clone());
             if !xs_v.is_empty() {
@@ -5026,8 +5012,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                         ),
                         crate::data::vocab::message_format::indent_expr_port(expected_type.clone()),
                     );
-                    crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
-                    unreachable!("throwError returns no value")
+                    return crate::core::rt::monad_env::throw_error(m, msg);
                 }
             }
             let et1 = expected_type.clone();
@@ -5055,13 +5040,12 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                 .as_ref()
                 .is_some_and(|mv| slean_leanobj::expr_eq::expr_eqv(&head, mv))
             {
-                crate::elab::term::term_elab_m::throw_error_spec(
-                    m.inner_mut(),
+                return crate::core::rt::monad_env::throw_error(
+                    m,
                     text(
                         "Internal error, eliminator target type isn't an application of the motive",
                     ),
-                )?;
-                unreachable!("throwError returns no value")
+                );
             }
             let discrs = crate::data::vocab::expr::get_app_args(f_type);
             let dv: Vec<Expr> = discrs.iter().cloned().collect();
@@ -5080,8 +5064,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                         crate::data::vocab::message_format::of_expr_port(motive_val.clone()),
                     ),
                 );
-                crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
-                unreachable!("throwError returns no value")
+                return crate::core::rt::monad_env::throw_error(m, msg);
             }
             if !crate::meta::meta_basic::exports::is_expr_def_eq(
                 m.inner_mut().inner_mut(),
@@ -5092,8 +5075,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     text("failed to elaborate eliminator, invalid motive"),
                     crate::data::vocab::message_format::indent_expr_port(motive_val),
                 );
-                crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
-                unreachable!("throwError returns no value")
+                return crate::core::rt::monad_env::throw_error(m, msg);
             }
             let inst_mvars = est(m, |s| s.inst_m_vars().clone());
             synthesize_app_inst_mvars(m.inner_mut(), &inst_mvars, result.clone())?;
@@ -5646,8 +5628,7 @@ pub fn resolve_dotted_ident_fn(
             ),
             text("` must be atomic"),
         );
-        crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
-        unreachable!("throwError returns no value")
+        return crate::core::rt::monad_env::throw_error(m, msg);
     }
     crate::elab::term::term_elab_m::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
     let Some(expected_type) = expected_type_q.get().cloned() else {
@@ -7245,9 +7226,7 @@ fn named_args_not_applicable(
                         crate::lean_globals::lean::message::NIL.get().clone()
                     };
                     let msg = MessageData::compose(msg, hint);
-                    return crate::elab::term::term_elab_m::with_ref(tm, &r, |tm| {
-                        crate::elab::term::term_elab_m::throw_error(tm, msg)
-                    });
+                    return crate::core::rt::monad_env::throw_error_at(m, &r, msg);
                 }
             }
         }

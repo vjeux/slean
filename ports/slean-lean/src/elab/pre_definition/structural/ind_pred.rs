@@ -3,6 +3,7 @@
 //! (`replaceIndPredRecApp`, and `replaceIndPredRecApps` with its matcher side effects, run by
 //! `mkIndPredBRecOnF`), `withFunTypes` and `mkIndPredBRecOnMotive`.
 
+use crate::core::rt::monad_env::throw_error;
 use crate::elab::options::name_of;
 use lean_obj::{LeanLazy, Nat};
 use lean_types::init::prelude::Name;
@@ -183,11 +184,6 @@ fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
 
 fn msg_str(s: &str) -> lean_types::lean::message::MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-}
-
-/// `throwError msg` in `MetaM`.
-fn throw_error<T>(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageData) -> MetaResult<T> {
-    crate::elab::port_util::throw_error(m, msg)
 }
 
 /// `xs[i]!`'s panic (the caller then uses the default value).

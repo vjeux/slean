@@ -72,7 +72,7 @@ fn nonempty_ident(q: &Q) -> Syntax {
 /// params) := by constructor; first | apply @C <;> exact Classical.ofNonempty …`.
 pub fn mk_nonempty_instance(t: &mut TermM<'_>, decl_name: &Name) -> MetaResult<Syntax> {
     let m: &mut MetaM<'_> = t.inner_mut();
-    let ind_val = u::get_const_info_induct(m, decl_name)?;
+    let ind_val = u::get_const_info_induct(m, decl_name.clone())?;
     let ty = ind_val.to_constant_val().r#type().clone();
     let ctors: Vec<Name> = ind_val.ctors().iter().cloned().collect();
     m.forall_telescope_reducing(ty, false, false, |m, params_indices, _| {

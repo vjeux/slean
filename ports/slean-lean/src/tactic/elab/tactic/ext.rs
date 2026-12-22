@@ -347,7 +347,7 @@ pub fn with_ext_hyps<R>(
             ),
         );
     }
-    let struct_c = crate::tactic::meta::tactic::util::mk_const_with_level_params(m, struct_name)?;
+    let struct_c = crate::core::rt::monad_env::mk_const_with_level_params(m, struct_name)?;
     let ty = m.infer_type(struct_c.clone())?;
     let struct_name = struct_name.clone();
     m.forall_telescope(ty, false, move |m, params, _| {
@@ -976,7 +976,7 @@ fn elab_realized_proof(
             "` proof contains metavariables",
             crate::core::rt::message::indent_d(crate::core::rt::message::of_expr(&pf))
         );
-        return throw_error(t.inner_mut(), msg);
+        return crate::core::rt::monad_env::throw_error(t, msg);
     }
     Ok(pf)
 }
@@ -1010,7 +1010,7 @@ pub fn realize_ext_theorem(t: &mut TermM<'_>, struct_name: &Name, flat: bool) ->
             struct_name.clone(),
             "` is not a structure"
         );
-        return throw_error(t.inner_mut(), msg);
+        return crate::core::rt::monad_env::throw_error(t, msg);
     }
     let ext_name = Name::str(struct_name.clone(), lean_obj::LString::new("ext"));
     if !crate::env::environment::contains(env.clone(), ext_name.clone(), true) {
@@ -1066,7 +1066,7 @@ pub fn realize_ext_theorem(t: &mut TermM<'_>, struct_name: &Name, flat: bool) ->
                 "`: ",
                 crate::env::exception::to_message_data(e)
             );
-            return throw_error(t.inner_mut(), msg);
+            return crate::core::rt::monad_env::throw_error(t, msg);
         }
     }
     Ok(ext_name)
@@ -1139,7 +1139,7 @@ pub fn realize_ext_iff_theorem(t: &mut TermM<'_>, ext_name: &Name) -> TermRes<Na
                     "Try `@[ext (iff := false)]` to prevent generating an `ext_iff` theorem."
                 )),
             );
-            return throw_error(t.inner_mut(), msg);
+            return crate::core::rt::monad_env::throw_error(t, msg);
         }
     }
     Ok(ext_iff_name)
@@ -1171,7 +1171,7 @@ fn ext_attr_add_term(
 ) -> TermRes<()> {
     use lean_types::lean::meta::tactic::ext::ExtTheoremApi as _;
     let invalid = |t: &mut TermM<'_>| -> TermRes<()> {
-        throw_error(t.inner_mut(), m!("Invalid `[ext]` attribute syntax"))
+        crate::core::rt::monad_env::throw_error(t, m!("Invalid `[ext]` attribute syntax"))
     };
     let args: Vec<Syntax> = crate::tactic::syntax::args(stx).iter().cloned().collect();
     if !crate::tactic::syntax::is_of_kind(stx, &qn("Lean.Parser.Attr.ext")) || args.len() != 4 {

@@ -21,6 +21,12 @@ pub trait TraceM<'a> {
     fn trace_core_mut(&mut self) -> &mut CoreM<'a>;
     /// `addMessageContext msg`.
     fn add_message_context(&mut self, msg: MessageData) -> CoreResult<MessageData>;
+    /// What the monad's `AddErrorMessageContext` does to an error beyond `addMessageContext`
+    /// (src/Lean/Exception.lean): nothing, except at `TermElabM` itself, whose own instance adds
+    /// the macro stack. The layers above `TermElabM` (`TacticM`, `DoElabM`, ..) have the default.
+    fn refine_error(&self, r: Syntax, msg: MessageData) -> (Syntax, MessageData) {
+        (r, msg)
+    }
     /// `modifyEnv f` (the monad's `MonadEnv`): `CoreM`'s, the environment updated and
     /// `Core.Cache` cleared; at and above `MetaM` also `Meta.Cache` cleared, as `MetaM`'s instance
     /// does (spec 023 FR29).
@@ -446,7 +452,7 @@ impl<'a> MetaStack<'a> for lean_types::monad::MetaM<'a> {
 /// `MetaStack` and `TraceM` for a layer over a stack at or above `MetaM`: the inner stack's, as
 /// Lean lifts `MonadTrace` and `AddMessageContext` through `ReaderT` and `StateRefT`.
 macro_rules! lifted_layer {
-    ($([$($g:tt)*] $ty:ty;)*) => {$(
+    ($([$($g:tt)*] $ty:ty { $($own:item)* })*) => {$(
         impl<'a, $($g)*> MetaStack<'a> for $ty {
             fn meta_m(&self) -> &lean_types::monad::MetaM<'a> {
                 self.inner().meta_m()
@@ -471,19 +477,32 @@ macro_rules! lifted_layer {
             fn modify_env_m(&mut self, f: impl FnOnce(Environment) -> Environment) {
                 self.meta_m_mut().modify_env_m(f)
             }
+            $($own)*
         }
     )*};
 }
 
 lifted_layer! {
     ['b, C: lean_obj::Value, S: lean_obj::Value, I: lean_obj::monad::MonadHandle + MetaStack<'a>]
-        lean_obj::monad::Layer<'b, C, S, I>;
+        lean_obj::monad::Layer<'b, C, S, I> {
+        /// `instAddErrorMessageContextTermElabM` (src/Lean/Elab/Term/TermElabM.lean) at the layer
+        /// of `TermElabM`'s own context, the default at any other.
+        fn refine_error(&self, r: Syntax, msg: MessageData) -> (Syntax, MessageData) {
+            use lean_types::lean::elab::term::term_elab_m::{Context, ContextApi as _};
+            if std::any::TypeId::of::<C>() != std::any::TypeId::of::<Context>() {
+                return (r, msg);
+            }
+            let opts = crate::env::core_m_ops::checked_options(self.trace_core().ctx());
+            let stack = Context::cast_ref(self.ctx().as_obj()).macro_stack();
+            crate::elab::util::add_macro_stack_to_error(&opts, r, msg, stack)
+        }
+    }
     ['b, C: lean_obj::Value, I: lean_obj::monad::MonadHandle + MetaStack<'a>]
-        lean_obj::monad::ReaderLayer<'b, C, I>;
+        lean_obj::monad::ReaderLayer<'b, C, I> {}
     ['b, S: lean_obj::Value, I: lean_obj::monad::MonadHandle + MetaStack<'a>]
-        lean_obj::monad::StateLayer<'b, S, I>;
+        lean_obj::monad::StateLayer<'b, S, I> {}
     [T: lean_obj::monad::ScalarArg, I: lean_obj::monad::MonadHandle + MetaStack<'a>]
-        lean_obj::monad::ScalarReaderLayer<T, I>;
+        lean_obj::monad::ScalarReaderLayer<T, I> {}
 }
 
 /// A `builtin_initialize registerTraceClass `<class> (inherited := …)` block's `initFn` body

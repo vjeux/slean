@@ -236,20 +236,24 @@ pub fn check_params_and_result_type(
     num_params: &Nat,
 ) -> R<()> {
     let r = (|| -> R<()> {
-        let mm = m.inner_mut();
-        let (ctx, _, ty, first_type) =
-            term::forall_telescope_compatible_ctx(mm, ty, first_type, nat_usize(num_params))?;
-        mm.with_ctx(&ctx, |mm| -> R<()> {
-            let (ctx, _, ty) = term::forall_telescope_reducing_ctx(mm, ty, false, false)?;
-            mm.with_ctx(&ctx, |mm| -> R<()> {
+        let (ctx, _, ty, first_type) = term::forall_telescope_compatible_ctx(
+            m.inner_mut(),
+            ty,
+            first_type,
+            nat_usize(num_params),
+        )?;
+        term::with_meta_ctx(m, &ctx, |m| -> R<()> {
+            let (ctx, _, ty) =
+                term::forall_telescope_reducing_ctx(m.inner_mut(), ty, false, false)?;
+            term::with_meta_ctx(m, &ctx, |m| -> R<()> {
                 let (ctx, _, first_type) =
-                    term::forall_telescope_reducing_ctx(mm, first_type, false, false)?;
-                mm.with_ctx(&ctx, |mm| -> R<()> {
-                    let ty = crate::meta::meta_basic::exports::whnf_d(mm, ty)?;
+                    term::forall_telescope_reducing_ctx(m.inner_mut(), first_type, false, false)?;
+                term::with_meta_ctx(m, &ctx, |m| -> R<()> {
+                    let ty = crate::meta::meta_basic::exports::whnf_d(m.inner_mut(), ty)?;
                     match ty.view() {
                         ExprView::Sort { .. } => {
                             if !crate::meta::meta_basic::exports::is_expr_def_eq(
-                                mm,
+                                m.inner_mut(),
                                 first_type.clone(),
                                 ty.clone(),
                             )? {
@@ -270,7 +274,7 @@ pub fn check_params_and_result_type(
                                         ),
                                     )),
                                 );
-                                return throw_error(mm, msg);
+                                return throw_error(m, msg);
                             }
                             Ok(())
                         }
@@ -282,7 +286,7 @@ pub fn check_params_and_result_type(
                                 ),
                                 text("is not a type"),
                             );
-                            throw_error(mm, msg)
+                            throw_error(m, msg)
                         }
                     }
                 })
@@ -551,11 +555,14 @@ pub fn get_resulting_universe(m: &mut TermM<'_>, ind_types: LList<InductiveType>
     let Some(ind_type) = ind_types.iter().next().cloned() else {
         return throw_error(m, text("Unexpected empty inductive declaration"));
     };
-    let mm = m.inner_mut();
-    let (ctx, _, r) =
-        term::forall_telescope_reducing_ctx(mm, ind_type.r#type().clone(), false, false)?;
-    mm.with_ctx(&ctx, |mm| {
-        let r = crate::meta::meta_basic::exports::whnf_d(mm, r)?;
+    let (ctx, _, r) = term::forall_telescope_reducing_ctx(
+        m.inner_mut(),
+        ind_type.r#type().clone(),
+        false,
+        false,
+    )?;
+    term::with_meta_ctx(m, &ctx, |m| {
+        let r = crate::meta::meta_basic::exports::whnf_d(m.inner_mut(), r)?;
         match r.view() {
             ExprView::Sort { u } => Ok(u.clone()),
             _ => {
@@ -563,7 +570,7 @@ pub fn get_resulting_universe(m: &mut TermM<'_>, ind_types: LList<InductiveType>
                     text("Unexpected inductive type resulting type"),
                     crate::data::vocab::message_format::indent_expr_port(r),
                 );
-                throw_error(mm, msg)
+                throw_error(m, msg)
             }
         }
     })
@@ -2891,7 +2898,7 @@ pub fn add_term_info_views(m: &mut TermM<'_>, views: LArray<InductiveView>) -> R
             (|| -> R<()> {
                 use lean_types::lean::elab::mutual_inductive::CtorViewApi;
                 for view in views.iter() {
-                    let c = mk_const_with_level_params(m.inner_mut(), view.decl_name().clone())?;
+                    let c = mk_const_with_level_params(m.inner_mut(), view.decl_name())?;
                     crate::elab::term::term_elab_m::add_term_info_prime(
                         m,
                         view.decl_id().clone(),
@@ -2910,10 +2917,7 @@ pub fn add_term_info_views(m: &mut TermM<'_>, views: LArray<InductiveView>) -> R
                         .get()
                         .is_some()
                         {
-                            let c = mk_const_with_level_params(
-                                m.inner_mut(),
-                                ctor.decl_name().clone(),
-                            )?;
+                            let c = mk_const_with_level_params(m.inner_mut(), ctor.decl_name())?;
                             crate::elab::term::term_elab_m::add_term_info_prime(
                                 m,
                                 ctor.decl_id().clone(),
@@ -3625,32 +3629,23 @@ fn typeless_binder(stx: &Syntax) -> Option<(LArray<Syntax>, lean_types::lean::ex
     None
 }
 
-/// `elabParamInfoUpdates params binders maybeParam` in `TermElabM`: the leading typeless binders
-/// that only name header parameters become binder-kind overrides; the rest of the binders are
-/// returned.
+/// `elabParamInfoUpdates params binders maybeParam` in `TermElabM` or a layer above it, whose
+/// `throwErrorAt` is `throw_at`: the leading typeless binders that only name header parameters
+/// become binder-kind overrides; the rest of the binders are returned, with the overrides' map.
 pub(crate) fn elab_param_info_updates(
     m: &mut TermM<'_>,
     params: &LArray<Expr>,
     binders: &LArray<Syntax>,
     maybe_param: &dyn Fn(&mut TermM<'_>, lean_types::lean::expr::FVarId) -> R<bool>,
-) -> R<(
-    LArray<Syntax>,
-    lean_types::lean_std::data::hash_map::basic::HashMap<
-        Expr,
-        Prod<Syntax, lean_types::Boxed<lean_types::lean::expr::BinderInfo>>,
-    >,
-)> {
+    throw_at: fn(&mut TermM<'_>, &Syntax, MessageData) -> R<()>,
+) -> R<Prod<LArray<Syntax>, Obj>> {
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
     use slean_rt::containers::hash_map::HashMapExt;
-    type Overrides = lean_types::lean_std::data::hash_map::basic::HashMap<
-        Expr,
-        Prod<Syntax, lean_types::Boxed<lean_types::lean::expr::BinderInfo>>,
-    >;
-    let mut overrides = Overrides::empty();
+    let mut overrides = ParamOverrides::empty();
     let rest = |i: usize| LArray::from_vec(binders.iter().skip(i).cloned().collect());
     for i in 0..binders.len() {
         let Some((ids, bi)) = typeless_binder(&binders.get(i).cloned().expect("in bounds")) else {
-            return Ok((rest(i), overrides));
+            return Ok(Prod::new(rest(i), overrides.into_obj()));
         };
         let lctx = m.inner().ctx().lctx().clone();
         let decls: Vec<lean_types::lean::local_context::LocalDecl> = ids
@@ -3668,7 +3663,7 @@ pub(crate) fn elab_param_info_updates(
             }
         }
         if kept.len() != ids.len() {
-            return Ok((rest(i), overrides));
+            return Ok(Prod::new(rest(i), overrides.into_obj()));
         }
         for (decl, id) in kept.iter().zip(ids.iter()) {
             let e = crate::data::vocab::local_context::to_expr(decl.clone());
@@ -3697,24 +3692,12 @@ pub(crate) fn elab_param_info_updates(
                         ))),
                     ),
                 );
-                return throw_error_at(m, id, msg);
+                throw_at(m, id, msg)?;
             }
             overrides = overrides.insert(e, Prod::new(id.clone(), lean_types::Boxed::new(bi)));
         }
     }
-    Ok((LArray::new(), overrides))
-}
-
-/// `elabParamInfoUpdates` with the overrides map as an object (`(binders, overrides)`), the shape
-/// the callers pass on.
-pub(crate) fn elab_param_info_updates_obj(
-    m: &mut TermM<'_>,
-    params: LArray<Expr>,
-    binders: LArray<Syntax>,
-    maybe_param: &dyn Fn(&mut TermM<'_>, lean_types::lean::expr::FVarId) -> R<bool>,
-) -> R<Prod<LArray<Syntax>, Obj>> {
-    let (b, o) = elab_param_info_updates(m, &params, &binders, maybe_param)?;
-    Ok(Prod::new(b, o.into_obj()))
+    Ok(Prod::new(LArray::new(), overrides.into_obj()))
 }
 
 /// The overrides map of `elabParamInfoUpdates`.
@@ -4066,7 +4049,7 @@ pub fn acc_level_at_ctor(
                 "`: ",
                 msg
             );
-            throw_error(m, msg)
+            throw_error(m.inner_mut(), msg)
         }
     }
 }
@@ -4453,7 +4436,7 @@ pub fn check_no_inductive_name_conflicts(
             lean_types::lean::message::MessageSeverity::Error,
             false,
         )?;
-        crate::elab::syntax::throw_error_at_cmd::<()>(m, cur, msg)?;
+        crate::elab::log::throw_error_at::<_, ()>(m, cur, msg)?;
         Ok(())
     };
     // `uniqueNames : Std.HashMap Name (Bool × Syntax)`, only looked up and inserted into.
@@ -4639,7 +4622,7 @@ pub fn elab_inductives(
                 let msg = text(
                     "`monotonicity_by` is only allowed on `coinductive` predicates, or on `inductive` predicates in a `mutual` block together with a `coinductive` predicate",
                 );
-                crate::elab::syntax::throw_error_at_cmd::<()>(m, proof.raw(), msg)?;
+                crate::elab::log::throw_error_at::<_, ()>(m, proof.raw(), msg)?;
             }
         }
 
@@ -4701,7 +4684,7 @@ pub fn elab_mutual_inductive(
         let msg = text(
             "A mix of `meta` and non-`meta` declarations in the same `mutual` block is not supported",
         );
-        crate::elab::syntax::throw_error_cmd::<()>(m, msg)?;
+        crate::elab::log::throw_error::<_, ()>(m, msg)?;
     }
     crate::elab_decl::mutual_inductive::elab_inductives(m, LArray::from_vec(inductives))?;
     Ok(())
@@ -5327,13 +5310,13 @@ fn check_valid_inductive_modifier(
     modifiers: &lean_types::lean::elab::decl_modifiers::Modifiers,
 ) -> R<()> {
     if crate::elab::decl_modifiers::modifiers_is_noncomputable(modifiers) {
-        return term::command_throw_error(
+        return throw_error(
             m,
             text("Invalid modifier: Inductive declarations cannot be marked as `noncomputable`"),
         );
     }
     if crate::elab::decl_modifiers::modifiers_is_partial(modifiers) {
-        return term::command_throw_error(
+        return throw_error(
             m,
             text("Invalid modifier: Inductive declarations cannot be marked as `partial`"),
         );

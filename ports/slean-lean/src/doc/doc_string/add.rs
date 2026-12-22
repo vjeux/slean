@@ -680,16 +680,6 @@ pub(crate) fn term_with_ref<T>(
     t.with_inner(|meta| meta.map_inner(|core| core.rebind(&core_ctx)), f)
 }
 
-/// `throwError msg` in `TermElabM`.
-fn term_throw_error<T>(t: &mut TermM<'_>, msg: MessageData) -> R<T> {
-    crate::doc::log::throw_error(t, msg)
-}
-
-/// `throwErrorAt ref msg` in `TermElabM`.
-fn term_throw_error_at<T>(t: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> R<T> {
-    term_with_ref(t, r, |t| term_throw_error(t, msg))
-}
-
 /// `modifyEnv f` in `TermElabM` (MetaM's: the Core and Meta caches reset).
 fn term_modify_env(
     t: &mut TermM<'_>,
@@ -714,7 +704,7 @@ pub fn get_doc_string_text_term(t: &mut TermM<'_>, stx: &TSyntax) -> R<LString> 
             stx.raw().clone(),
         )),
     );
-    term_throw_error_at(t, stx.raw(), msg)
+    crate::doc::log::throw_error_at(t, stx.raw(), msg)
 }
 
 /// `validateDocComment docstring` in `TermElabM`: each invalid manual link logged, at its own
@@ -787,7 +777,7 @@ pub fn add_markdown_doc_string_term(
             crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             "` is in an imported module"
         );
-        return term_throw_error(t, msg);
+        return crate::doc::log::throw_error(t, msg);
     }
     validate_doc_comment_term(t, doc_comment)?;
     let doc_string = get_doc_string_text_term(t, doc_comment)?;
@@ -889,7 +879,7 @@ pub fn add_verso_mod_doc_string_core_term(
         let msg = crate::data::vocab::message_format::string_to_message_data_port(ls(
             "Can't add Verso-format module docs because there is already Markdown-format content present.",
         ));
-        return term_throw_error(t, msg);
+        return crate::doc::log::throw_error(t, msg);
     }
     let n = Nat::small(
         crate::parser::safe::doc_extension::rest::get_main_verso_module_docs(env.clone())
@@ -907,7 +897,7 @@ pub fn add_verso_mod_doc_string_core_term(
                     crate::data::vocab::message_format::string_to_message_data_port(e.clone()),
                 ),
             );
-            term_throw_error(t, msg)
+            crate::doc::log::throw_error(t, msg)
         }
         ExceptView::Ok { a0: env2 } => {
             let env2 = deferred.iter().fold(env2.clone(), |env, c| {
@@ -944,7 +934,7 @@ pub fn remove_doc_string_core_term(
             crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             "` is in an imported module"
         );
-        return term_throw_error(t, msg);
+        return crate::doc::log::throw_error(t, msg);
     }
     type NameMap = lean_types::lean_std::data::tree_map::basic::TreeMap<
         lean_types::init::prelude::Name,
@@ -1026,19 +1016,22 @@ pub fn add_inherited_doc_string_term(
         .get()
         .is_some()
     {
-        return term_throw_error(t, attr_msg("` is in an imported module"));
+        return crate::doc::log::throw_error(t, attr_msg("` is in an imported module"));
     }
     if find_inherited(t.inner().inner().env(), &decl_name)
         .get()
         .is_some()
     {
-        return term_throw_error(t, attr_msg("` already has an `[inherit_doc]` attribute"));
+        return crate::doc::log::throw_error(
+            t,
+            attr_msg("` already has an `[inherit_doc]` attribute"),
+        );
     }
     if find_inherited(t.inner().inner().env(), &target).get() == Some(&decl_name) {
         let msg = crate::data::vocab::message_format::string_to_message_data_port(ls(
             "invalid `[inherit_doc]` attribute, cycle detected",
         ));
-        return term_throw_error(t, msg);
+        return crate::doc::log::throw_error(t, msg);
     }
     let is_private = |n: &Name| crate::core::private_name::is_private_name(n);
     let insert_inherit = |t: &mut TermM<'_>| {

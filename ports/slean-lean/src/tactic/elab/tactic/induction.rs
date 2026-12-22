@@ -212,7 +212,7 @@ pub fn mk_elim_app(
                     elim_info.elim_expr().clone(),
                     "`"
                 );
-                return throw_error(t.inner_mut(), msg);
+                return crate::core::rt::monad_env::throw_error(t, msg);
             }
             break;
         };
@@ -234,7 +234,7 @@ pub fn mk_elim_app(
                     elim_info.elim_expr().clone(),
                     "`"
                 );
-                return throw_error(t.inner_mut(), msg);
+                return crate::core::rt::monad_env::throw_error(t, msg);
             }
             let target = targets[target_pos].clone();
             let target = calls::with_assignable_synthetic_opaque_term(t, |t| {
@@ -332,8 +332,8 @@ pub fn mk_elim_app(
         }
     }
     let Some(motive) = motive else {
-        return throw_error(
-            t.inner_mut(),
+        return crate::core::rt::monad_env::throw_error(
+            t,
             calls::string_to_message_data("Internal error in mkElimApp: Motive not found"),
         );
     };
@@ -345,7 +345,7 @@ pub fn mk_elim_app(
             ":",
             indent_expr(&f_type)
         );
-        return throw_error(t.inner_mut(), msg);
+        return crate::core::rt::monad_env::throw_error(t, msg);
     }
     let n = targets.len().min(motive_args.len());
     for a in &motive_args[..n] {
@@ -356,7 +356,7 @@ pub fn mk_elim_app(
                 " arguments of motive in conclusion to be one of the targets:",
                 indent_expr(&f_type)
             );
-            return throw_error(t.inner_mut(), msg);
+            return crate::core::rt::monad_env::throw_error(t, msg);
         }
     }
     let complex_args: Vec<Expr> = motive_args[n..].to_vec();
