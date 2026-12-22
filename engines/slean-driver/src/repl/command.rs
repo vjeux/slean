@@ -142,8 +142,7 @@ pub fn process_input_with(
     .map(restore)
 }
 
-/// [`process_input`]: on no environment, the header imported first (its imported states computed
-/// in the background, [`prefetch_lazy_states`]).
+/// [`process_input`]: on no environment, the header imported first.
 fn process_input_as(
     input: &str,
     cmd_state: Option<&CommandState>,
@@ -201,9 +200,7 @@ fn process_input_as(
                     true,
                     lean_types::init::prelude::Name::anonymous(),
                 )?;
-                let (env, out) = (r.fst().clone(), r.snd().clone());
-                prefetch_lazy_states(&env);
-                (env, out)
+                (r.fst().clone(), r.snd().clone())
             };
             drop(guard);
             let record = Recording::of(&env, cheat);
@@ -674,31 +671,6 @@ pub fn compute_tactics(
         }
     }
     Ok(out)
-}
-
-/// spec 034 FR6: the import leaves the imported states of pure extensions lazy (spec 017 FR23),
-/// computed by the first command that reads each (about 0.5 s of `import Mathlib`'s, under
-/// `norm_num`), where the reference REPL computes them during its import. Threads compute them now
-/// instead (about 300 states of `import Mathlib` in 0.4 s on 8), while the session answers and
-/// waits for its next request; a command that needs one still being computed waits for it, as for
-/// any thunk.
-fn prefetch_lazy_states(env: &lean_types::lean::environment::LeanEnvironment) {
-    // spec 010 FR58: as many threads as the process's budget lends, their places held until the
-    // last one is done; none when it lends none (the commands then compute the states).
-    let budget = slean_base::concurrency::budget();
-    let permits = std::sync::Arc::new(slean_base::concurrency::acquire_for_work(budget + 1, 0));
-    let parts = permits.helpers();
-    for part in 0..parts {
-        let env = lean_obj::Shared::new(env.clone());
-        let permits = permits.clone();
-        let _ = std::thread::Builder::new()
-            .name("slean-repl-prefetch".into())
-            .stack_size(256 << 20)
-            .spawn(move || {
-                let _places = permits;
-                slean_lean::env::lazy_import::force_all(env.get(), part, parts)
-            });
-    }
 }
 
 /// spec 034 FR6: the state a request's environment records, without what no later request reads.
