@@ -211,12 +211,16 @@ impl Seen {
     }
 }
 
-/// Hash-consing one term: `shareCommonAlpha.go` and `shareCommonAlphaInc.go`, which goes without the
-/// map of the terms seen.
+/// Hash-consing one term: `shareCommonAlpha.go`, and `shareCommonAlphaInc.go`, which has no `cache`.
+///
+/// Lean's `shareCommonAlphaInc` notes nothing: its terms are built of the set's own, each found at once
+/// wherever they hold it. A type of slean's `Meta` can be built of an earlier question's objects instead,
+/// equal to the set's and walked once for every path to them. So `seen` has those, and only those.
 struct Sharing<'a> {
     ctx: &'a ShareCtx,
     set: &'a mut Obj,
-    seen: Option<(Seen, &'a LeanHashMap<ExprPtr, Expr>)>,
+    cache: Option<&'a LeanHashMap<ExprPtr, Expr>>,
+    seen: Seen,
 }
 
 impl Sharing<'_> {
@@ -242,15 +246,14 @@ impl Sharing<'_> {
             }
             return Some(alpha_save_inc_obj(self.set, e.clone()));
         }
-        if let Some((seen, given)) = &self.seen {
-            if let Some(r) = seen.by_addr.get(&e.as_obj().addr()) {
-                return Some(r.clone());
-            }
-            if !given.is_empty()
-                && let Some(r) = given.get(ExprPtr::cast_ref(e.as_obj()))
-            {
-                return Some(r.clone());
-            }
+        if let Some(r) = self.seen.by_addr.get(&e.as_obj().addr()) {
+            return Some(r.clone());
+        }
+        if let Some(cache) = self.cache
+            && !cache.is_empty()
+            && let Some(r) = cache.get(ExprPtr::cast_ref(e.as_obj()))
+        {
+            return Some(r.clone());
         }
         if let Some(prev) = alpha_find_obj(self.set, e) {
             return Some(prev);
@@ -288,11 +291,13 @@ impl Sharing<'_> {
             _ => unreachable!("an atom"),
         };
         let (r, new) = save(self.set, shared);
-        if let Some((seen, _)) = &mut self.seen {
-            seen.note(e.clone(), &r);
+        if self.cache.is_some() {
+            self.seen.note(e.clone(), &r);
             if new {
-                seen.note(r.clone(), &r);
+                self.seen.note(r.clone(), &r);
             }
+        } else if !is_same_expr(&r, e) {
+            self.seen.note(e.clone(), &r);
         }
         Some(r)
     }
@@ -300,8 +305,14 @@ impl Sharing<'_> {
 
 /// `shareCommonAlphaInc e`; `None` where a check fails.
 pub(crate) fn alpha_share_inc_obj(set: &mut Obj, ctx: &ShareCtx, e: &Expr) -> Option<Expr> {
-    let seen = None;
-    Sharing { ctx, set, seen }.go(e)
+    let (cache, seen) = (None, Seen::default());
+    Sharing {
+        ctx,
+        set,
+        cache,
+        seen,
+    }
+    .go(e)
 }
 
 /// `shareCommonAlpha e cache`; where a check fails, `cache` with what was noted until there.
@@ -335,11 +346,15 @@ fn share(
     cache: &LeanHashMap<ExprPtr, Expr>,
     e: &Expr,
 ) -> (Option<Expr>, Seen) {
-    let seen = Some((Seen::default(), cache));
-    let mut s = Sharing { ctx, set, seen };
+    let (cache, seen) = (Some(cache), Seen::default());
+    let mut s = Sharing {
+        ctx,
+        set,
+        cache,
+        seen,
+    };
     let r = s.go(e);
-    let (seen, _) = s.seen.expect("set above");
-    (r, seen)
+    (r, s.seen)
 }
 
 // ----- The caches of `Sym.State` -----
