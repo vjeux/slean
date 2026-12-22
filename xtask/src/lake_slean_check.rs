@@ -6542,7 +6542,12 @@ pub fn run(args: &Args) -> Result<(), String> {
         once_wrong.join("\n"),
     );
     // 95. A proof is the one its elaboration finds now (spec 017 FR48): see [`proofs_found_now`].
-    let kept_proofs = proofs_found_now(&scratch.join("proofs"), &lake, native_env[0])?;
+    let mut kept_proofs = proofs_found_now(&scratch.join("proofs"), &lake, native_env[0])?;
+    kept_proofs.extend(proofs_of_a_copied_module(
+        &scratch.join("copied-proofs"),
+        &lake,
+        native_env[0],
+    )?);
     step(
         95,
         "a proof is the one its elaboration finds now, as stock Lean's (spec 017 FR48)",
@@ -7879,6 +7884,107 @@ fn modules_run_once(
             if stock != slean {
                 wrong.push(log);
             }
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 95, the rest (spec 017 FR48, DEC-8):
+///
+/// - The proof cache's own selftest (`proof_cache_default.lean`), run by the toolchain's `lean`.
+/// - A module copied under another name, built, then the first one edited and built again: a file
+///   importing both reads. With the cache on it does not: the copy took the first one's proof, with
+///   the first one's names for its helper theorems, which the edited module has too ("environment
+///   already contains"). That is expected here until an entry's key names its module, one of the
+///   reasons the cache is off by default (DEC-8).
+fn proofs_of_a_copied_module(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    let selftest =
+        crate::util::repo_root().join("ports/slean-lean/tests/elab/lean/proof_cache_default.lean");
+    let lean = Path::new(sysroot.1).join("bin").join("lean");
+    let caches = scratch.join("selftest");
+    let _ = std::fs::remove_dir_all(scratch);
+    std::fs::create_dir_all(&caches).map_err(|e| format!("{}: {e}", caches.display()))?;
+    let caches_s = caches.to_string_lossy().into_owned();
+    let selftest_s = selftest.to_string_lossy().into_owned();
+    let o = run_in(
+        &caches,
+        &lean,
+        &["--run", &selftest_s],
+        &[sysroot, ("XDG_CACHE_HOME", &caches_s)],
+    )?;
+    if o.code != 0 || o.out.lines().last() != Some("ok") {
+        wrong.push(format!(
+            "{}: exit {}\n{}{}",
+            selftest.display(),
+            o.code,
+            o.out,
+            o.err
+        ));
+    }
+    let module = |hypothesis: &str, used: &str, theorem: &str| {
+        format!(
+            "private theorem parity (a : Int) (h₁ : 2 ∣ a) (h₂ : 2 ∣ {hypothesis}) : False := by\n  grind\n\ntheorem {theorem} (a : Int) (h : 2 ∣ a) : {used} := fun h₂ => parity a h {}\n",
+            if hypothesis.contains("3") {
+                "h₂"
+            } else {
+                "(by grind)"
+            }
+        )
+    };
+    let first = |theorem: &str| module("2*a + 1 - a", "¬ 2 ∣ a + 1", theorem);
+    for cache in [None, Some("1")] {
+        let d = scratch.join(if cache.is_some() { "on" } else { "off" });
+        let home = d.join("cache").to_string_lossy().into_owned();
+        let mut env = vec![
+            sysroot,
+            ("XDG_CACHE_HOME", home.as_str()),
+            ("SLEAN_TUNE", "proof-cache-min-ms=0"),
+        ];
+        env.extend(cache.map(|v| ("SLEAN_PROOF_CACHE", v)));
+        write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\ndefaultTargets = [\"C\"]\n\n[[lean_lib]]\nname = \"C\"\nroots = [\"C.A\", \"C.B\"]\n",
+        )?;
+        write(&d.join("C/A.lean"), &first("no"))?;
+        let mut said = Vec::new();
+        // The copy is built once the first one's proofs are kept.
+        for (name, text, targets) in [
+            ("A", first("no"), &["build", "C.A"][..]),
+            ("B", first("no_copy"), &["build"]),
+            ("A", module("a + 3", "¬ 2 ∣ a + 3", "no"), &["build"]),
+        ] {
+            write(&d.join(format!("C/{name}.lean")), &text)?;
+            let o = run_in(&d, lake, targets, &env)?;
+            if o.code != 0 {
+                said.push(format!("exit {}\n{}{}", o.code, o.out, o.err));
+            }
+        }
+        write(
+            &d.join("Both.lean"),
+            "import C.A\nimport C.B\n\n#check no\n",
+        )?;
+        let both = run_in(&d, lake, &["env", "lean", "Both.lean"], &env)?;
+        let clash = both.out.contains("environment already contains")
+            || both.err.contains("environment already contains");
+        if !said.is_empty() || clash != cache.is_some() || (both.code != 0) != clash {
+            wrong.push(format!(
+                "a copied module's proofs, the cache {}: {}importing both exits {}: {}{}{}",
+                if cache.is_some() { "on" } else { "off" },
+                said.join("\n"),
+                both.code,
+                both.out,
+                both.err,
+                if cache.is_some() && !clash {
+                    "(this clash was expected: spec 017 DEC-8 counts it among the reasons the cache is off)"
+                } else {
+                    ""
+                }
+            ));
         }
     }
     Ok(wrong)
