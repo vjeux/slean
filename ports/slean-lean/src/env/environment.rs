@@ -2163,7 +2163,7 @@ pub fn async_consts_add(aconsts: AsyncConsts, aconst: AsyncConst) -> AsyncConsts
     if let Some(prev) = crate::data::data::name_trie::find_q(trie.clone(), &normalized).get() {
         let prev = AsyncConst::cast_ref(prev);
         let msg = format!(
-            "PANIC at _private.Lean.Environment.0.Lean.AsyncConsts.add Lean.Environment:476:4: \
+            "PANIC at _private.Lean.Environment.0.Lean.AsyncConsts.add Lean.Environment:503:4: \
              duplicate normalized declaration name {} vs. {}",
             name_str_of(&name),
             name_str_of(prev.const_info().name())
@@ -3805,7 +3805,7 @@ pub fn sdho_lam_0(decl_name: Obj, height: u32, m: Obj) -> Obj {
             Some(prev) if prev.unbox() == Some(height as usize) => dm.into_obj(),
             Some(_) => {
                 let msg = format!(
-                    "PANIC at Lean.setDefHeightOverride Lean.Environment:3262:8: definition height \
+                    "PANIC at Lean.setDefHeightOverride Lean.Environment:3419:8: definition height \
                  override for `{}` is already set",
                     name_str_of(&n)
                 );
