@@ -5,7 +5,7 @@
 //!
 //! `defEvalConfigItem` builds, at elaboration time, a trie of handlers from the configuration
 //! structure's fields (`mkTrie`, `visitStruct`) and compiles it into a matcher over the item's key
-//! (`assemble`). Here the same trie is built at the structure's first use from the descriptor
+//! (`assemble`). Here the same trie is built for a configuration's first item from the descriptor
 //! `#[derive(LeanConfig)]` emits for its lean-types view (`lean_types::derive_config`), and the
 //! matcher's semantics run over it per item. The handlers it synthesizes are the macro's: `Bool`
 //! fields through `evalBoolItem`, other fields through the `EvalTerm`/`EvalExpr` instances of
@@ -18,8 +18,6 @@
 
 #![forbid(unsafe_code)]
 
-use std::cell::RefCell;
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use lean_obj::closure::Closure;
@@ -627,42 +625,19 @@ fn run<'t>(
 // ---------------------------------------------------------------------------------------------
 // The per-structure evaluator and the elaborators.
 
-thread_local! {
-    static TRIES: RefCell<HashMap<String, Arc<Trie>>> = RefCell::new(HashMap::new());
-}
-
-/// The handler trie of the structure `ty` for `view`, built once per thread (explicit handlers
-/// are placeholders, so the trie does not depend on their closures).
-fn trie_of(ty: &'static ConfigTy, view: &View) -> Arc<Trie> {
-    let desc = structure_of(ty).expect("a configuration structure");
-    let handlers: Vec<(&'static str, bool)> =
-        view.handlers.iter().map(|h| (h.key, h.wildcard)).collect();
-    let key = format!(
-        "{}|{}|{}",
-        desc.name,
-        view.omit.join(","),
-        handlers
-            .iter()
-            .map(|(k, w)| format!("{k}{}", if *w { ".*" } else { "" }))
-            .collect::<Vec<_>>()
-            .join(",")
-    );
-    if let Some(t) = TRIES.with(|c| c.borrow().get(&key).cloned()) {
-        return t;
-    }
-    let t = Arc::new(mk_trie(ty, &view.omit, &handlers));
-    TRIES.with(|c| c.borrow_mut().insert(key, t.clone()));
-    t
-}
-
 /// The `EvalConfigItem struct` object `def_eval_config_item` defines for the structure `ty`
 /// (`<T as LeanConfigTy>::TY` of its view).
 pub fn eval_config_item(ty: &'static ConfigTy, view: &View) -> Obj {
     use lean_types::lean::elab::config_eval::types::{EvalConfigItem, EvalConfigItemApi as _};
-    let trie = trie_of(ty, view);
     let struct_name = structure_of(ty).expect("a configuration structure").name;
     let handlers: Vec<HandlerFn> = view.handlers.iter().map(|h| h.body.clone()).collect();
+    let omit = view.omit.clone();
+    let keys: Vec<(&'static str, bool)> =
+        view.handlers.iter().map(|h| (h.key, h.wildcard)).collect();
+    // Made for the first item: most configurations have none.
+    let trie = crate::sync::OnceLock::new();
     let set = Closure::from_monadic_fn::<TermFamily>(2, move |m, args| {
+        let trie = trie.get_or_init(|| mk_trie(ty, &omit, &keys));
         let mut it = args.into_iter();
         let config = it.next().expect("two arguments");
         let item = ConfigItem::from_obj(it.next().expect("two arguments"));
@@ -671,7 +646,7 @@ pub fn eval_config_item(ty: &'static ConfigTy, view: &View) -> Obj {
             handlers: &handlers,
         };
         // `let item' := item`
-        run(m, &cx, &trie, config, item.clone(), item, &OnFail::Invalid).map_err(|ex| ex.into_obj())
+        run(m, &cx, trie, config, item.clone(), item, &OnFail::Invalid).map_err(|ex| ex.into_obj())
     });
     EvalConfigItem::<Obj>::mk(set.into_obj()).into_obj()
 }
