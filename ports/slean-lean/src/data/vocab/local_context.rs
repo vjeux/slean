@@ -504,7 +504,8 @@ pub fn find_q(l: LocalContext, fvar_id: FVarId) -> LOption<LocalDecl> {
 pub fn find_fvar_q(l: LocalContext, e: &Expr) -> LOption<LocalDecl> {
     find_q(l, crate::data::vocab::expr::fvar_id_bang(e))
 }
-/// `LocalContext.get! l fvarId`; unknown panics as the original does.
+/// `LocalContext.get! l fvarId`; an unknown one is the source's `panic!`
+/// (Lean/LocalContext.lean:350), returning `default`.
 #[lean_obj::lean_export("Lean.LocalContext.get!")]
 pub fn get_bang(l: LocalContext, fvar_id: FVarId) -> LocalDecl {
     get_ref(&l, &fvar_id)
@@ -512,7 +513,16 @@ pub fn get_bang(l: LocalContext, fvar_id: FVarId) -> LocalDecl {
 fn get_ref(l: &LocalContext, fvar_id: &FVarId) -> LocalDecl {
     match map(l).find(fvar_id) {
         Some(d) => d.clone(),
-        None => crate::data::vocab::local_context::get_bang(l.clone(), fvar_id.clone()),
+        None => crate::data::panic::panic_with_pos(
+            ::lean_types::lean::local_context::lean_inst_inhabited_local_decl_default::<
+                crate::data::derive_rt::Rt,
+            >(),
+            "Lean.LocalContext",
+            "Lean.LocalContext.get!",
+            350,
+            14,
+            "unknown free variable",
+        ),
     }
 }
 /// `LocalContext.getFVar! l e`.

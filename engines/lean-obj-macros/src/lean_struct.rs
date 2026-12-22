@@ -614,6 +614,7 @@ pub(crate) fn expand(opts: ItemOpts, mut item: ItemStruct) -> syn::Result<Tokens
             tag: 0,
             fields: Some((fields.clone(), layout.clone())),
             tuple: false,
+            proofs: 0,
             docs: Vec::new(),
         };
         crate::lean_derive::inductive_carrier(&derives, &name, &api, &gs, lean, &[k])?

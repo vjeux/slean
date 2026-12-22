@@ -308,7 +308,7 @@ pub fn lower_result_type(
             }
             _ => {
                 t = crate::compiler_ir::panic_at(
-                    Expr::bvar(Nat::small(0)),
+                    crate::data::vocab::expr_consts::inst_inhabited_expr(),
                     "Lean.Compiler.LCNF.lowerResultType.resultTypeForArity",
                     "Lean.Compiler.LCNF.ToImpure",
                     113,

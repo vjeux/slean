@@ -254,7 +254,11 @@ pub fn mk_var(d: &mut NormM<'_>, e: &Expr) -> Nat {
 /// `MonadGetVar NormM`'s `getVar x`.
 pub fn get_var(d: &mut NormM<'_>, x: &Nat) -> Expr {
     let vars = d.with_state(|s| s.vars().clone());
-    get_bang(&vars, x, || Expr::bvar(Nat::small(0)))
+    get_bang(
+        &vars,
+        x,
+        crate::data::vocab::expr_consts::inst_inhabited_expr,
+    )
 }
 
 /// `kind.isRing`.
@@ -1619,7 +1623,7 @@ pub fn compact_vars(
     let get = |i: &Nat| {
         vars.get(idx(i))
             .cloned()
-            .unwrap_or_else(|| Expr::bvar(Nat::small(0)))
+            .unwrap_or_else(crate::data::vocab::expr_consts::inst_inhabited_expr)
     };
     qsort(&mut used, |i, j| {
         slean_leanobj::expr_lt::lt(&get(i), &get(j))

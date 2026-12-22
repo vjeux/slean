@@ -678,8 +678,8 @@ fn written_field(attrs: &[Attribute], ident: &str) -> Result<(String, Option<Str
                 if input.peek(LitStr) {
                     lean = Some(input.parse::<LitStr>()?.value());
                 } else {
-                    // `scalar = u8`, or a constructor's `fn = name`; `char` (a `Char`, for
-                    // `Repr`) has no layout of its own.
+                    // `scalar = u8`, or a constructor's `fn = name` or `proofs = 1`; `char` (a
+                    // `Char`, for `Repr`) has no layout of its own.
                     let k = <Ident as syn::ext::IdentExt>::parse_any(input)?;
                     if k == "char" {
                         if !input.is_empty() {
@@ -688,6 +688,13 @@ fn written_field(attrs: &[Attribute], ident: &str) -> Result<(String, Option<Str
                         continue;
                     }
                     input.parse::<Token![=]>()?;
+                    if k == "proofs" {
+                        let _: syn::LitInt = input.parse()?;
+                        if !input.is_empty() {
+                            input.parse::<Token![,]>()?;
+                        }
+                        continue;
+                    }
                     let v: Ident = input.parse()?;
                     if k == "scalar" {
                         scalar = Some(v.to_string());

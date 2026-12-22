@@ -60,6 +60,8 @@ struct Ctor {
     variant: Ident,
     mk: Expr,
     args: Vec<Arg>,
+    /// Its proof fields, after `args` (`proofs = 1`): `Hashable`'s only.
+    proofs: usize,
 }
 /// How a structure field's `Repr` reads it (`reprfield`), when not through its own Rust type.
 enum ReprVia {
@@ -83,6 +85,8 @@ enum Shape {
         mk: Option<Expr>,
         /// The constructor's own fields (subobjects whole), by getter, for `BEq` and `Hashable`.
         raw: Vec<Ident>,
+        /// Its proof fields, after `raw` (`#[lean(proofs = 2)]`): `Hashable`'s only.
+        proofs: usize,
     },
     Inductive {
         ctors: Vec<Ctor>,
@@ -136,6 +140,7 @@ enum Item {
     },
     Field(Field),
     Raw(Ident),
+    Proofs(usize),
     Mk(Expr),
     Ctor(Ctor),
     EnumCtor(String, Option<String>),
@@ -249,6 +254,10 @@ impl Parse for Item {
                 key(input, "raw")?;
                 Ok(Item::Raw(input.parse()?))
             }
+            "proofs" => {
+                key(input, "proofs")?;
+                Ok(Item::Proofs(input.parse::<syn::LitInt>()?.base10_parse()?))
+            }
             "ctor" => {
                 key(input, "ctor")?;
                 let name = input.parse::<LitStr>()?.value();
@@ -273,7 +282,14 @@ impl Parse for Item {
                 key(input, "mk")?;
                 let mk: Expr = input.parse()?;
                 comma(input)?;
-                let f: Ident = input.parse()?;
+                let mut f: Ident = input.parse()?;
+                let mut proofs = 0;
+                if f == "proofs" {
+                    input.parse::<Token![=]>()?;
+                    proofs = input.parse::<syn::LitInt>()?.base10_parse()?;
+                    comma(input)?;
+                    f = input.parse()?;
+                }
                 if f != "fields" {
                     return Err(syn::Error::new(f.span(), "expected `fields`"));
                 }
@@ -285,6 +301,7 @@ impl Parse for Item {
                     variant,
                     mk,
                     args: args.into_iter().collect(),
+                    proofs,
                 }))
             }
             "default" => {
@@ -416,6 +433,7 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
     let mut ty: Option<(String, Path, Ident)> = None;
     let mut fields = Vec::new();
     let mut raw = Vec::new();
+    let mut proofs = 0;
     let mut mk = None;
     let mut ctors = Vec::new();
     let mut repr_fields = Vec::new();
@@ -427,6 +445,7 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
             Item::Type { name, rust, kind } => ty = Some((name, rust, kind)),
             Item::Field(f) => fields.push(f),
             Item::Raw(r) => raw.push(r),
+            Item::Proofs(n) => proofs = n,
             Item::Mk(e) => mk = Some(e),
             Item::Ctor(c) => ctors.push(c),
             Item::ReprField(n, g) => repr_fields.push((n, g)),
@@ -457,6 +476,7 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
             repr: repr_fields,
             fields,
             raw,
+            proofs,
             mk,
         },
         "inductive" => Shape::Inductive {
@@ -470,6 +490,7 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
                 repr: Vec::new(),
                 fields: Vec::new(),
                 raw: Vec::new(),
+                proofs: 0,
                 mk: None,
             }
         }
@@ -890,19 +911,22 @@ fn generics(rust: &Path, bound: Tokens) -> Tokens {
 }
 
 /// `deriving Hashable` (Lean/Elab/Deriving/Hashable.lean): `mixHash` from the constructor's
-/// index over its fields' hashes, in order.
+/// index over its fields' hashes, in order. A proof is a field too, whose hash is 0 (`instance :
+/// Hashable p`, Init/Data/Hashable.lean); types' proofs come after their other fields.
 fn hashable(info: &Info) -> Tokens {
     let h = hyg("h");
     let rust = &info.rust;
     let rt = quote!(crate::derive);
     let body = match &info.shape {
-        Shape::Structure { raw, .. } => {
+        Shape::Structure { raw, proofs, .. } => {
             let steps = raw
                 .iter()
                 .map(|g| quote!(#h = #rt::mix_hash(#h, #rt::hash(&self.#g()));));
+            let proofs = (0..*proofs).map(|_| quote!(#h = #rt::mix_hash(#h, 0);));
             quote! {
                 let mut #h: u64 = 0;
                 #(#steps)*
+                #(#proofs)*
                 #h
             }
         }
@@ -912,10 +936,12 @@ fn hashable(info: &Info) -> Tokens {
                 let variant = &c.variant;
                 let idx = i as u64;
                 let ids: Vec<&Ident> = c.args.iter().map(|a| &a.ident).collect();
+                let proofs = (0..c.proofs).map(|_| quote!(#h = #rt::mix_hash(#h, 0);));
                 quote! {
                     #view::#variant { #(#ids,)* .. } => {
                         let mut #h: u64 = #idx;
                         #(#h = #rt::mix_hash(#h, #rt::hash(&#ids));)*
+                        #(#proofs)*
                         #h
                     }
                 }

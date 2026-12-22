@@ -200,9 +200,9 @@ pub fn consume_mdata(e: &Expr) -> &Expr {
     e
 }
 
-/// `default : Expr` (`Expr.bvar 0`).
+/// `default : Expr`.
 pub fn default_expr() -> Expr {
-    Expr::bvar(Nat::small(0))
+    crate::data::vocab::expr_consts::inst_inhabited_expr()
 }
 
 /// `e.hasExprMVar`.

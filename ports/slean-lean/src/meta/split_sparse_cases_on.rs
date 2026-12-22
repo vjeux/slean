@@ -140,7 +140,7 @@ pub fn reduce_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVar
             let major = xs
                 .get(usize_of(info.major_pos()))
                 .cloned()
-                .unwrap_or_else(|| crate::data::vocab::expr::mk_bvar(Nat::small(0)));
+                .unwrap_or_else(crate::data::vocab::expr_consts::inst_inhabited_expr);
             let Some(ctor_info) =
                 crate::meta::dec_level::exports::is_constructor_app_prime_q(m, major.clone())?
                     .get()
@@ -225,7 +225,7 @@ pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVarI
                 let major = xs
                     .get(usize_of(info.major_pos()))
                     .cloned()
-                    .unwrap_or_else(|| crate::data::vocab::expr::mk_bvar(Nat::small(0)));
+                    .unwrap_or_else(crate::data::vocab::expr_consts::inst_inhabited_expr);
                 let ExprView::Fvar { fvar_id } = major.view() else {
                     return throw(
                         m,

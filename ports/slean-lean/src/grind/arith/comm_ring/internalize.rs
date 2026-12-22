@@ -331,7 +331,7 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
             let _ = crate::grind::handles::panic_m::<()>(
                 "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:178:41: index out of bounds",
             );
-            Expr::bvar(Nat::small(0))
+            crate::data::vocab::expr_consts::inst_inhabited_expr()
         });
         let x2 = x.clone();
         let ps2 = ps.clone();

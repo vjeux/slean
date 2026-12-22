@@ -112,7 +112,9 @@ fn replace_lhs(e: &Expr, lhs_new: &Expr, ty: Option<&Expr>) -> Option<Expr> {
             return None;
         }
         // `ty?.get!`: the type variable is always made for `HEq` conditions.
-        let ty = ty.cloned().unwrap_or_else(|| Expr::bvar(Nat::small(0)));
+        let ty = ty
+            .cloned()
+            .unwrap_or_else(crate::data::vocab::expr_consts::inst_inhabited_expr);
         return Some(
             [ty, lhs_new.clone(), beta.clone(), rhs.clone()]
                 .into_iter()

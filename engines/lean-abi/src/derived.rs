@@ -756,11 +756,16 @@ fn variant_short(v: &syn::Variant) -> syn::Result<String> {
             while !input.is_empty() {
                 if input.peek(LitStr) {
                     short = Some(input.parse::<LitStr>()?.value());
-                } else {
+                } else if input.peek(Token![fn]) {
                     // `fn = name`.
                     input.parse::<Token![fn]>()?;
                     input.parse::<Token![=]>()?;
                     let _: Ident = input.parse()?;
+                } else {
+                    // `proofs = 1`, for `Hashable`.
+                    let _: Ident = input.parse()?;
+                    input.parse::<Token![=]>()?;
+                    let _: syn::LitInt = input.parse()?;
                 }
                 if !input.is_empty() {
                     input.parse::<Token![,]>()?;

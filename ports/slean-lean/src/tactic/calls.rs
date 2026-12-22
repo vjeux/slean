@@ -801,7 +801,7 @@ pub fn expr_arrow_q(e: &Expr) -> Option<(Expr, Expr)> {
 
 /// `default : Expr` (what `xs[i]!` returns out of bounds).
 pub fn default_expr() -> Expr {
-    Expr::bvar(Nat::small(0))
+    crate::data::vocab::expr_consts::inst_inhabited_expr()
 }
 
 /// `mkNoConfusion target h`.

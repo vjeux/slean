@@ -410,7 +410,7 @@ fn fixed_prefix_main(d: &mut SimpM<'_>, n: usize, e: &Expr) -> Res<SResult> {
 /// `simpFixedPrefix.go i e`: the result for the last `i` arguments, and the function type at
 /// that position when the result is a step.
 fn fixed_prefix_go(d: &mut SimpM<'_>, i: usize, e: &Expr) -> Res<(SResult, Expr)> {
-    let default = || Expr::bvar(Nat::small(0));
+    let default = crate::data::vocab::expr_consts::inst_inhabited_expr;
     if i == 0 {
         return Ok((rfl(), default()));
     }

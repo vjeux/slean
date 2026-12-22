@@ -338,10 +338,10 @@ pub fn to_impure_type(m: &mut CoreM<'_>, t: &Expr) -> Res<Expr> {
     }
 }
 
-/// `unreachable!` at `Expr` in `toImpureType` (Expr's default, `.bvar 0`, after the panic).
+/// `unreachable!` at `Expr` in `toImpureType` (Expr's default after the panic).
 fn unreachable_expr(line: u32, col: u32) -> Expr {
     crate::compiler_ir::panic_at(
-        Expr::bvar(Nat::small(0)),
+        crate::data::vocab::expr_consts::inst_inhabited_expr(),
         "Lean.Compiler.LCNF.toImpureType",
         "Lean.Compiler.LCNF.ToImpureType",
         line,
@@ -376,7 +376,9 @@ fn to_impure_type_visit_app(m: &mut CoreM<'_>, decl_name: &Name, args: &LArray<E
                 .and_then(|i| param_types.get(i as usize))
                 .cloned();
             let field = field.unwrap_or_else(|| {
-                crate::compiler_ir::array_get_bang_out_of_bounds(Expr::bvar(Nat::small(0)))
+                crate::compiler_ir::array_get_bang_out_of_bounds(
+                    crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                )
             });
             let mono = crate::compiler::lcnf::mono_types::to_mono_type_entry(m, field)?;
             to_impure_type(m, &mono)

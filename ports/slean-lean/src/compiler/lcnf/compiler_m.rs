@@ -101,7 +101,7 @@ pub(crate) fn norm_expr_go(s: &FVarSubst, e: &Expr, translator: bool) -> Expr {
         }
         // Valid LCNF has no `let` expressions: `unreachable!` returns `Expr`'s default.
         ExprView::LetE { .. } => crate::compiler::panic_at(
-            Expr::bvar(Nat::from_u64(0)),
+            crate::data::vocab::expr_consts::inst_inhabited_expr(),
             "_private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.normExprImp.go",
             "Lean.Compiler.LCNF.CompilerM",
             215,

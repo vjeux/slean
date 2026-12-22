@@ -235,6 +235,10 @@ pub(crate) fn inductive_carrier(
     if !d.has("ctor") {
         for k in ctors {
             let (short, v, fun) = (&k.lean, &k.variant, &k.func);
+            let proofs = (k.proofs > 0).then(|| {
+                let n = k.proofs;
+                quote!(proofs = #n,)
+            });
             let fs: &[Field] = k.fields.as_ref().map(|(f, _)| f.as_slice()).unwrap_or(&[]);
             let fids: Vec<&Ident> = fs.iter().map(|f| &f.ident).collect();
             let args = fs.iter().map(|f| {
@@ -247,7 +251,7 @@ pub(crate) fn inductive_carrier(
                 }
             });
             described.extend(quote!(
-                #[lean(ctor = #short, variant = #v, mk = <#rust as #api_ty>::#fun(#(#fids),*), fields(#(#args),*))]
+                #[lean(ctor = #short, variant = #v, mk = <#rust as #api_ty>::#fun(#(#fids),*), #proofs fields(#(#args),*))]
             ));
         }
     }

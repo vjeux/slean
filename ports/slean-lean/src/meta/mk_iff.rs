@@ -274,7 +274,8 @@ fn apply_subst(subst: &[(Expr, Expr)], e: &Expr) -> Expr {
     })
 }
 
-/// `updateLambdaBinderInfoD! e`.
+/// `updateLambdaBinderInfoD! e`; anything but a lambda is the source's `panic!`, returning
+/// `default`.
 pub fn update_lambda_binder_info_d(e: &Expr) -> Expr {
     match e.view() {
         ExprView::Lam {
@@ -288,7 +289,14 @@ pub fn update_lambda_binder_info_d(e: &Expr) -> Expr {
             body.clone(),
             BinderInfo::Default,
         ),
-        _ => crate::meta::mk_iff::exports::update_lambda_binder_info_d_bang(e.clone()),
+        _ => crate::data::panic::panic_with_pos(
+            crate::data::vocab::expr_consts::inst_inhabited_expr(),
+            "Lean.Meta.MkIffOfInductiveProp",
+            "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.updateLambdaBinderInfoD!",
+            96,
+            19,
+            "lambda expected",
+        ),
     }
 }
 
@@ -461,7 +469,7 @@ pub fn to_cases(m: &mut MetaM<'_>, mvar: &MVarId, shape: &[Shape]) -> R<()> {
                 let v = vars
                     .get(sh.variables_kept.len().saturating_sub(1))
                     .cloned()
-                    .unwrap_or_else(|| crate::data::vocab::expr::mk_bvar(Nat::small(0)));
+                    .unwrap_or_else(crate::data::vocab::expr_consts::inst_inhabited_expr);
                 let mv = existsi(m, mvar3, &init(&si))?;
                 crate::meta::imports::mvar_id_assign(m, mv, v)?;
             }

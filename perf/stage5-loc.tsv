@@ -10,6 +10,6 @@ ports/slean-lean/src/meta	79484
 ports/slean-lean/src/grind	78887
 ports/slean-lean/src/sym	75325
 ports/slean-lean/src/tactic	63580
-ports/slean-lean/src/compiler/lcnf	62646
+ports/slean-lean/src/compiler/lcnf	62648
 ports/slean-lean/src/simp	19310
 ports/slean-lean/src/meta_match	22107
