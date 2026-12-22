@@ -3170,7 +3170,7 @@ fn name_site(idx: u64) {
     if !tracing() {
         return;
     }
-    let bt = std::backtrace::Backtrace::force_capture().to_string();
+    let bt = slean_base::panic::backtrace();
     let frames: Vec<&str> = bt
         .lines()
         .filter_map(|l| {

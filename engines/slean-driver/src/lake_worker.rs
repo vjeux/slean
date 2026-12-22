@@ -461,10 +461,7 @@ const LAKE_BASES: usize = 8;
 pub fn prepare_in_process_sessions() {
     slean_rt::session::enable();
     // spec 044 FR40: a module's run that breaks the process does not end the build
-    slean_rt::restart::set_up(|| {
-        use slean_lake::build::{lake_workers::abandon, local_pack::before_replacement};
-        before_replacement(abandon)
-    });
+    slean_rt::restart::set_up(slean_lake::build::lake_workers::abandon);
     // spec 044 FR17: the imports two of the build's modules made are shared, as bases
     slean_lean::env::session_base::offer_repeated_imports(LAKE_BASES);
     // spec 044 OQ2: the interpreter forgets a session's values and environment when it is freed

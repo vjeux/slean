@@ -3459,7 +3459,7 @@ pub fn dbg_trace_state_fn(
             st.as_str().to_string()
         })
         .collect();
-    eprintln!(
+    slean_base::eprintln!(
         "{}\n  pos: {}\n  err: {}\n  out: #[{}]",
         label.as_str(),
         state_pos(&s2),

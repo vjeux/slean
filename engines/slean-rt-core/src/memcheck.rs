@@ -461,8 +461,8 @@ fn describe_site(out: &mut String, site: &Site) {
 fn abort_with(mut out: String) -> ! {
     let _ = BUSY.try_with(|b| b.set(true));
     out.push_str("  this operation:\n");
-    out.push_str(&format!("{}", std::backtrace::Backtrace::force_capture()));
-    eprintln!("{out}");
+    out.push_str(&format!("{}", slean_base::panic::backtrace()));
+    slean_base::eprintln!("{out}");
     std::process::abort()
 }
 

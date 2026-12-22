@@ -576,7 +576,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 format!("{name} {k}")
             };
             let hint = |c: &Self, v: V| c.delta_info(v).map(|(_, h)| format!("{h:?}"));
-            eprintln!(
+            slean_base::eprintln!(
                 "delta {} =?= {} [{:?} {:?}] #{} #{}",
                 h(self, *t_n),
                 h(self, *s_n),
@@ -586,7 +586,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 s_n.0
             );
             if slean_base::debug("trace-pp") {
-                eprintln!("    {}\n    {}", self.pp(*t_n, 6), self.pp(*s_n, 6));
+                slean_base::eprintln!("    {}\n    {}", self.pp(*t_n, 6), self.pp(*s_n, 6));
             }
         }
         let it = self.side_delta(&mut sides.left, *t_n);
@@ -700,7 +700,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         for (&a, &b) in ta.iter().rev().zip(sa.iter().rev()) {
             if !self.def_eq(a, b)? {
                 if crate::trace_delta() {
-                    eprintln!("args: one differs: {} =?= {}", self.pp(a, 3), self.pp(b, 3));
+                    slean_base::eprintln!(
+                        "args: one differs: {} =?= {}",
+                        self.pp(a, 3),
+                        self.pp(b, 3)
+                    );
                 }
                 return Ok(false);
             }

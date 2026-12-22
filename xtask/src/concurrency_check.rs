@@ -13,7 +13,8 @@
 //!
 //! And (spec 044 FR38, FR10) no crate whose code a session can run uses std's own `Mutex`,
 //! `RwLock`, `OnceLock`, `LazyLock`, `Once` or `thread::scope`: slean-base's `sync` has them, noting
-//! who waits for them and what a scope lends.
+//! who waits for them and what a scope lends. Nor does what a session runs use std's `eprintln!` or its
+//! backtraces, whose locks a thread that stops for good would keep: slean-base has both.
 
 use std::path::{Path, PathBuf};
 
@@ -38,6 +39,40 @@ const NO_SESSION_CRATES: &[&str] = &[
     "slean-install",
     "slean-oracle",
 ];
+
+/// The crates whose code runs while a module is elaborated, and may write to standard error there.
+const SESSION_CRATES: &[&str] = &[
+    "slean-ir",
+    "slean-kernel",
+    "slean-kernel-lean",
+    "slean-lean",
+    "slean-meta-arena",
+    "slean-pack",
+    "slean-record",
+    "slean-rt-core",
+];
+
+/// Files and directories of [`SESSION_CRATES`] that are programs of their own.
+const PROGRAMS: &[&str] = &["main.rs", "corpus.rs", "kcheck", "leanc"];
+
+/// Each use in `text`'s code of what holds a lock inside std that nobody sees others wait for: its line
+/// and what to use instead.
+fn std_unseen(text: &str) -> Vec<(usize, &'static str)> {
+    let mut out = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let code = line.split("//").next().unwrap_or("");
+        for (at, _) in code.match_indices("eprintln!(") {
+            if !code[..at].ends_with("slean_base::") {
+                out.push((i + 1, "std's eprintln!: use slean_base::eprintln!"));
+            }
+        }
+        if code.contains("Backtrace::force_capture") || code.contains("Backtrace::capture") {
+            let why = "std's backtrace: use slean_base::panic::backtrace";
+            out.push((i + 1, why));
+        }
+    }
+    out
+}
 
 /// Each use of std's locks and one-time initializers in `text`'s code: its line and its name.
 fn std_locks(text: &str) -> Vec<(usize, String)> {
@@ -187,10 +222,17 @@ pub fn check(root: &Path) -> Result<usize, String> {
         if ALLOWED_STD_LOCKS.contains(&rel.as_str()) {
             continue;
         }
-        for (line, name) in std_locks(&std::fs::read_to_string(f).unwrap_or_default()) {
+        let text = std::fs::read_to_string(f).unwrap_or_default();
+        for (line, name) in std_locks(&text) {
             errors.push(format!(
                 "{rel}:{line}: std's {name}: use slean_base::sync::{name} (spec 044 FR38, FR10)"
             ));
+        }
+        let mut path = rel.split('/');
+        if path.any(|p| SESSION_CRATES.contains(&p)) && !path.any(|p| PROGRAMS.contains(&p)) {
+            for (line, why) in std_unseen(&text) {
+                errors.push(format!("{rel}:{line}: {why} (spec 044 FR10)"));
+            }
         }
     }
     files.clear();
@@ -295,6 +337,17 @@ mod tests {
         let found = std_locks(text);
         let found: Vec<(usize, &str)> = found.iter().map(|(l, n)| (*l, n.as_str())).collect();
         assert_eq!(found, named);
+    }
+
+    /// spec 044 FR10: std's `eprintln!` and backtraces are refused, slean-base's and a comment are not.
+    #[test]
+    fn std_s_unseen_locks_are_refused() {
+        let text = "eprintln!(\"a\");\n\
+                    slean_base::eprintln!(\"b\"); // eprintln!(\n\
+                    let b = std::backtrace::Backtrace::force_capture();\n\
+                    let b = slean_base::panic::backtrace();\n";
+        let lines: Vec<usize> = std_unseen(text).iter().map(|(l, _)| *l).collect();
+        assert_eq!(lines, [1, 3]);
     }
 
     /// spec 010 FR58, spec 044 FR38: the workspace passes the check.

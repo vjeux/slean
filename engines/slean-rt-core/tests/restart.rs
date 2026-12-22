@@ -260,6 +260,97 @@ fn a_build_one_run_breaks_goes_on_in_a_new_process() {
     wait();
 }
 
+/// Starts `sh -c script`, as a target's code does, its output piped: whether it started, and what the
+/// error says when it didn't. Its output is read (`breaks`: up to its first part, where the thread
+/// stops for good) and its end waited for.
+fn target_runs(script: &str, breaks: bool) -> Result<(), String> {
+    use slean_rt_core::io::lean_io_prim_handle_read;
+    use slean_rt_core::lean::*;
+    let args = vec![Owned::string(b"-c"), Owned::string(script.as_bytes())];
+    // `{ cmd := "sh", args, stdin := .null, stdout := .piped }`
+    let fields = vec![
+        Owned::ctor(0, vec![], &[2, 0, 1]),
+        Owned::string(b"sh"),
+        Owned::array(args),
+        Owned::boxed(0),
+        Owned::array(vec![]),
+    ];
+    let args = Owned::ctor(0, fields, &[1, 0]).into_raw();
+    // SAFETY: an owned `SpawnArgs`; the child's fields are borrowed from its result.
+    unsafe {
+        let r = slean_rt_core::process::lean_io_process_spawn(args);
+        if !lean_io_result_is_ok(r) {
+            // `IO.Error.userError`
+            let r = Owned::from_raw(r);
+            let text = r.borrow().field(0).field(0);
+            return Err(String::from_utf8_lossy(text.str_bytes().unwrap()).into_owned());
+        }
+        let child = lean_ctor_get(r, 0);
+        let out = lean_ctor_get(child, 1);
+        loop {
+            let part = lean_io_prim_handle_read(out, 4096);
+            if lean_sarray_size(lean_ctor_get(part, 0)) == 0 {
+                break;
+            }
+            if breaks {
+                wait();
+            }
+        }
+        lean_dec(slean_rt_core::process::lean_io_process_child_wait(
+            lean_box(0),
+            child,
+        ));
+    }
+    Ok(())
+}
+
+/// spec 044 FR47: a command one of the build's targets started is run once, whatever it does and
+/// whether it was over: the process that is replaced waits for its end, reads what it prints even
+/// though the thread that should broke with it, and the new one doesn't start it again, but says
+/// so. One not started yet runs there, and so does again what was started before the targets.
+#[test]
+fn a_target_s_command_runs_once_though_the_build_starts_over() {
+    let test = "a_target_s_command_runs_once_though_the_build_starts_over";
+    let Some(log) = case() else {
+        let log = std::env::temp_dir().join(format!("slean-commands-{}", std::process::id()));
+        let out = child(test, log.to_str().unwrap(), None);
+        assert!(out.contains("all well"), "{out}");
+        assert!(out.contains("waiting for the commands"), "{out}");
+        let ran = std::fs::read_to_string(&log).unwrap();
+        std::fs::remove_file(&log).unwrap();
+        assert_eq!(ran, "before\nover\nstart\nend\nbefore\nnew\n", "{out}");
+        return;
+    };
+    restart::read_environment();
+    start();
+    let before = format!("echo before >> {log}");
+    let over = format!("echo over >> {log}");
+    // more than a pipe holds, then two seconds
+    let long = format!(
+        "echo start >> {log}; head -c 300000 /dev/zero; sleep 2; head -c 300000 /dev/zero; echo end >> {log}"
+    );
+    if restart::replaced().is_some() {
+        target_runs(&before, false).unwrap();
+        restart::targets_run();
+        for command in [&over, &long] {
+            let e = target_runs(command, false).unwrap_err();
+            assert!(e.contains("not started again in this build"), "{e}");
+        }
+        target_runs(&format!("echo new >> {log}"), false).unwrap();
+        println!("all well");
+        slean_rt_core::io::process_exit(0)
+    }
+    restart::set_up(|| ());
+    target_runs(&before, false).unwrap();
+    restart::targets_run();
+    target_runs(&over, false).unwrap();
+    let _module = module("m", wait);
+    let _target = std::thread::spawn(move || target_runs(&long, true));
+    std::thread::sleep(Duration::from_millis(500));
+    let _ = module("a", segfault).join();
+    wait();
+}
+
 /// spec 044 FR41: writing, making and deleting a file, starting a program and opening a socket are
 /// effects; reading is none, nor what the run is there to write, nor its temporary files. A process
 /// started for a run notes its effects for the build that started it.

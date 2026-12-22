@@ -249,6 +249,7 @@ pub unsafe fn close_sock(s: RawSock) {
     #[cfg(unix)]
     // SAFETY: closes the descriptor once.
     unsafe {
+        crate::open_files::forget(s);
         libc::close(s);
     }
     #[cfg(windows)]

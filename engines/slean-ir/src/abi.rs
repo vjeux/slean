@@ -260,7 +260,7 @@ unsafe fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void {
 pub fn print_error(msg: &str) {
     // SAFETY: `fflush(NULL)` flushes every output stream.
     unsafe { fflush(std::ptr::null_mut()) };
-    eprintln!("{msg}");
+    slean_base::eprintln!("{msg}");
 }
 
 type GetHeartbeats = unsafe extern "C" fn() -> u64;
@@ -2179,7 +2179,7 @@ mod native_object_shortcut_tests {
     fn an_opened_object_s_symbols_are_still_found() {
         let libm = std::path::Path::new("/lib64/libm.so.6");
         if !libm.exists() {
-            eprintln!("skipped: no /lib64/libm.so.6");
+            slean_base::eprintln!("skipped: no /lib64/libm.so.6");
             return;
         }
         if !super::in_its_own_process(

@@ -349,7 +349,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.debug_unfolds += 1;
             *self.debug_unfold_counts.entry(c).or_insert(0) += 1;
             if self.debug_unfolds.is_multiple_of(100_000) {
-                eprintln!(
+                slean_base::eprintln!(
                     "unfold #{} {} ({} values): {}",
                     self.debug_unfolds,
                     self.name_str(c),
@@ -357,11 +357,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     self.pp(v, 4)
                 );
                 for &w in self.debug_stack.iter().take(4) {
-                    eprintln!("  in whnf of {}", self.pp(w, 6));
+                    slean_base::eprintln!("  in whnf of {}", self.pp(w, 6));
                 }
-                eprintln!("  context: {:?}", self.debug_ctx);
+                slean_base::eprintln!("  context: {:?}", self.debug_ctx);
                 for &(a, b) in self.debug_pairs.iter().take(3) {
-                    eprintln!(
+                    slean_base::eprintln!(
                         "  lazy delta: {}\n     =?= {}",
                         self.pp(a, 5),
                         self.pp(b, 5)

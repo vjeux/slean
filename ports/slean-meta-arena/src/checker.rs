@@ -3226,7 +3226,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 v => format!("{:?}", std::mem::discriminant(&v)),
             };
             let hint = |c: &Self, e: ExprId| c.is_delta(e).map(|d| format!("{:?}", hints_of(&d)));
-            eprintln!(
+            slean_base::eprintln!(
                 "delta {} {} =?= {} {} [{:?} {:?}]",
                 h(self, *t_n),
                 self.st.app_num_args(*t_n),

@@ -30,16 +30,6 @@ fn flush_in_memory() {
     }
 }
 
-/// spec 044 FR40: the build's process is about to be replaced by one that goes on with it: after
-/// `abandon` (it starts nothing more, its modules' processes killed), the modules compiled in memory
-/// are written, so that they are not built again.
-#[cfg(unix)]
-pub fn before_replacement(abandon: fn()) {
-    abandon();
-    flush_in_memory();
-    abandon();
-}
-
 /// spec 031 FR125: at `SIGINT` or `SIGTERM`, ends the process as that signal ends stock Lake: after
 /// `abandon` (the build starts nothing more, its modules' processes killed) and once the modules
 /// compiled in memory are written, so that a cold build's progress is never lost (spec 017 DEC-13).

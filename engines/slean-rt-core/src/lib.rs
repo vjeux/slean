@@ -56,6 +56,8 @@ pub mod nat;
 pub mod object;
 #[cfg(feature = "runtime")]
 pub mod observe;
+#[cfg(all(feature = "runtime", unix))]
+pub(crate) mod open_files;
 #[cfg(feature = "runtime")]
 pub(crate) mod os;
 #[cfg(feature = "runtime")]

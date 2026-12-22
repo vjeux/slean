@@ -489,7 +489,11 @@ static mut IO_HANDLE_CLASS: *mut lean_external_class = core::ptr::null_mut();
 
 unsafe extern "C-unwind" fn io_handle_finalizer(h: *mut c_void) {
     // SAFETY: IO2: the dead handle's own stream, closed once.
-    unsafe { libc::fclose(h as *mut libc::FILE) };
+    unsafe {
+        #[cfg(unix)]
+        crate::open_files::forget_file(h as *mut libc::FILE);
+        libc::fclose(h as *mut libc::FILE)
+    };
 }
 
 unsafe extern "C-unwind" fn io_handle_foreach(_: *mut c_void, _: b_lean_obj_arg) {}
@@ -756,6 +760,7 @@ fn handle_of(
                 libc::close(fd);
                 return Err(e);
             }
+            crate::open_files::note(fd, fp);
             Ok(Owned::from_raw(io_wrap_handle(fp)))
         }
     }
@@ -903,6 +908,11 @@ impl<'a> Stream<'a> {
             } | if wait { 0 } else { libc::LOCK_NB };
             // SAFETY: a lock request on the open stream's descriptor.
             if unsafe { libc::flock(self.fd(), op) } == 0 {
+                if crate::session::over() {
+                    // spec 044 FR46: taken on what the session's end put in the file's place
+                    let _ = self.unlock();
+                    return Err(libc::EBADF);
+                }
                 return Ok(true);
             }
             let e = errno();
@@ -1137,6 +1147,9 @@ fn io_unit_of(r: Result<(), c_int>) -> Owned {
 #[abi(frame)]
 pub fn lean_io_prim_handle_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
     crate::observe::outside();
+    if let Some(e) = refused() {
+        return e;
+    }
     crate::restart::effect();
     io_unit_of(Stream::of(h).lock(exclusive != 0, true).map(|_| ()))
 }
@@ -1144,6 +1157,9 @@ pub fn lean_io_prim_handle_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
 #[abi(frame)]
 pub fn lean_io_prim_handle_try_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
     crate::observe::outside();
+    if let Some(e) = refused() {
+        return e;
+    }
     crate::restart::effect();
     match Stream::of(h).lock(exclusive != 0, false) {
         Ok(got) => Owned::io_ok(Owned::boxed(got as usize)),

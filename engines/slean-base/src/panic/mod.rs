@@ -40,9 +40,23 @@ fn write_report(report: &[u8], file: &str) {
     if SESSION_END.get().is_some_and(|s| (s.report)(report, file)) {
         return;
     }
+    write_stderr(report);
+}
+
+/// Writes `text` to the process's standard error, whose lock a thread that stops for good may not
+/// keep ([`crate::sync::unseen`]).
+pub fn write_stderr(text: &[u8]) {
+    let _held = crate::sync::unseen();
     let mut err = std::io::stderr().lock();
-    let _ = err.write_all(report);
+    let _ = err.write_all(text);
     let _ = err.flush();
+}
+
+/// The calling thread's backtrace, as text. Std makes one at a time, behind a lock that a thread
+/// which stops for good may not keep: the last kilobytes of a stack don't suffice for one.
+pub fn backtrace() -> String {
+    let _held = crate::sync::unseen();
+    std::backtrace::Backtrace::force_capture().to_string()
 }
 
 /// `std::process::abort()`, for a check of slean's own that failed: in a process that runs sessions
@@ -64,7 +78,7 @@ pub fn abort_with(message: &str) -> ! {
 /// Installs the hook (slean's and slean's lake's `main`, first thing).
 pub fn install_hook() {
     std::panic::set_hook(Box::new(|info| {
-        let backtrace = std::backtrace::Backtrace::force_capture();
+        let backtrace = backtrace();
         let thread = std::thread::current();
         let report = format!(
             "slean: Rust panic in thread '{}': {info}\nbacktrace:\n{backtrace}\n",

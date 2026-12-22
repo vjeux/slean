@@ -352,9 +352,7 @@ engines/slean-rt-core/src/process.rs	posix_spawn_child	libc::posix_spawnattr_set
 engines/slean-rt-core/src/process.rs	posix_spawn_child	libc::posix_spawnp	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/session.rs	Session::capture	libc::close	session	stdout: the session's own streams, made from the descriptors its runner gives (FR7)
 engines/slean-rt-core/src/session.rs	Session::capture	libc::fdopen	session	stdout: the session's own streams, made from the descriptors its runner gives (FR7)
-engines/slean-rt-core/src/session.rs	Session::drop_output	libc::dup2	session	exit: a session that exited writes nothing more (FR10)
 engines/slean-rt-core/src/session.rs	Session::drop_output	libc::fileno	session	exit: a session that exited writes nothing more (FR10)
-engines/slean-rt-core/src/session.rs	Session::drop_output	std::fs::OpenOptions::new	session	exit: a session that exited writes nothing more (FR10)
 engines/slean-rt-core/src/session.rs	Session::end_input	libc::fileno	session	stdin: an exited session's input ends (FR10)
 engines/slean-rt-core/src/session.rs	Session::end_input	libc::shutdown	session	stdin: an exited session's input ends (FR10)
 engines/slean-rt-core/src/session.rs	Session::flush_streams	libc::fflush	session	stdout: the session's own streams (FR7)
@@ -367,6 +365,7 @@ engines/slean-rt-core/src/stop.rs	exit	*	process	the process's own exit once a s
 engines/slean-rt-core/src/stop.rs	note_system_code	libc::dl_iterate_phdr	process	the pristine phase: where the system's libraries lie, noted once before any session (FR10)
 engines/slean-rt-core/src/stop.rs	stay	*	process	threads are the process's: the calling thread stays where it is for good (FR10)
 engines/slean-rt-core/src/stop.rs	watch	*	process	the process ends when what a stopped session holds is waited for (FR42)
+engines/slean-rt-core/src/open_files.rs	*	*	session	exit: an ended session lets go of what it has open, each descriptor pointed at /dev/null (FR46)
 engines/slean-rt-core/src/restart.rs	writes_outputs_of	std::env::current_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8, FR41)
 engines/slean-rt-core/src/restart_linux.rs	*	*	process	the build's process replaced by one that goes on with it, and the table of its modules' runs (FR40, FR41): the process's, set up before any session
 engines/slean-rt-core/src/io.rs	exit_after_message	std::process::exit	session	exit: the process's, reached with no session bound or for its process's own command (spec 044 FR10: a session's ends the session)

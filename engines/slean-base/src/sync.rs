@@ -99,6 +99,55 @@ pub fn wait_until<'a, T>(
         .unwrap_or_else(PoisonError::into_inner)
 }
 
+/// `file` locked as std's `File::lock` does, or shared as `lock_shared` does: a wait for it is
+/// noted, since a stopped thread keeps the locks of the files it has open.
+pub fn lock_file(file: &std::fs::File, shared: bool) -> std::io::Result<()> {
+    let free = if shared {
+        file.try_lock_shared()
+    } else {
+        file.try_lock()
+    };
+    match free {
+        Ok(()) => Ok(()),
+        Err(std::fs::TryLockError::Error(e)) => Err(e),
+        Err(std::fs::TryLockError::WouldBlock) => {
+            let _waiting = waiting();
+            if shared {
+                file.lock_shared()
+            } else {
+                file.lock()
+            }
+        }
+    }
+}
+
+thread_local! {
+    /// How many [`Unseen`]s this thread has.
+    static UNSEEN: Cell<u32> = const { Cell::new(0) };
+}
+
+/// The calling thread holds something that others wait for without noting it, until this is dropped.
+pub struct Unseen(std::marker::PhantomData<*const ()>);
+
+/// The calling thread is about to take a lock inside std (its backtraces', its standard error's) or
+/// the system's, whose waits nobody sees, and holds it until the result is dropped: were the
+/// thread stopped for good meanwhile, the whole process has to end ([`holds_unseen`]).
+pub fn unseen() -> Unseen {
+    let _ = UNSEEN.try_with(|n| n.set(n.get() + 1));
+    Unseen(std::marker::PhantomData)
+}
+
+impl Drop for Unseen {
+    fn drop(&mut self) {
+        let _ = UNSEEN.try_with(|n| n.set(n.get() - 1));
+    }
+}
+
+/// Whether the calling thread holds something [`unseen`]. For a signal handler too.
+pub fn holds_unseen() -> bool {
+    UNSEEN.try_with(Cell::get).unwrap_or(0) != 0
+}
+
 /// How many seconds the thread that has waited longest has waited, by the calls of this function,
 /// which its one caller makes once a second: a wait begun before the first call counts from it.
 pub fn seconds_waited() -> u64 {

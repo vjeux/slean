@@ -1419,7 +1419,7 @@ fn count(why: String) {
             let mut rs: Vec<_> = c.iter().collect();
             rs.sort_by(|a, b| b.1.cmp(a.1));
             for (r, n) in rs.iter().take(25) {
-                eprintln!("simp-shadow declined {n}: {r}");
+                slean_base::eprintln!("simp-shadow declined {n}: {r}");
             }
         })
     });

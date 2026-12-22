@@ -19,10 +19,23 @@ struct Entry {
 /// How many runs the table holds: those going on, and those that ended after an effect.
 const ENTRIES: usize = 1 << 16;
 
+/// How many of the build's own commands the table holds.
+const COMMANDS: usize = 1 << 18;
+
+/// What the processes of a build share.
+#[repr(C)]
+struct Shared {
+    runs: [Entry; ENTRIES],
+    /// The commands the build's targets started, by what they are ([`command`]), and how many.
+    commands: [AtomicU64; COMMANDS],
+    started: AtomicU64,
+}
+
 /// The build's runs, in shared memory (a memory file, whose untouched pages cost nothing).
 #[derive(Clone, Copy)]
 struct Table {
     entries: &'static [Entry; ENTRIES],
+    shared: &'static Shared,
     /// Its memory file in the process that made it: `<process>:<descriptor>`.
     process: u32,
     fd: c_int,
@@ -50,19 +63,19 @@ fn key(name: &str) -> u64 {
 }
 
 /// The memory file `fd`, mapped.
-fn map(fd: c_int) -> Option<&'static [Entry; ENTRIES]> {
+fn map(fd: c_int) -> Option<&'static Shared> {
     // SAFETY: a mapping of the file's own pages, shared and never unmapped, of the size the file
-    // was given; every bit pattern is a valid `Entry`, whose fields are atomics.
+    // was given; every bit pattern is a valid `Shared`, whose fields are atomics.
     unsafe {
         let p = libc::mmap(
             core::ptr::null_mut(),
-            size_of::<[Entry; ENTRIES]>(),
+            size_of::<Shared>(),
             libc::PROT_READ | libc::PROT_WRITE,
             libc::MAP_SHARED,
             fd,
             0,
         );
-        (p != libc::MAP_FAILED).then(|| &*(p as *const [Entry; ENTRIES]))
+        (p != libc::MAP_FAILED).then(|| &*(p as *const Shared))
     }
 }
 
@@ -71,11 +84,13 @@ fn new_table() -> Option<Table> {
     // SAFETY: a new memory file, closed when a program starts, given its size and mapped.
     unsafe {
         let fd = libc::memfd_create(c"slean-runs".as_ptr(), libc::MFD_CLOEXEC);
-        if fd < 0 || libc::ftruncate(fd, size_of::<[Entry; ENTRIES]>() as libc::off_t) != 0 {
+        if fd < 0 || libc::ftruncate(fd, size_of::<Shared>() as libc::off_t) != 0 {
             return None;
         }
+        let shared = map(fd)?;
         Some(Table {
-            entries: map(fd)?,
+            entries: &shared.runs,
+            shared,
             process: std::process::id(),
             fd,
         })
@@ -95,9 +110,10 @@ fn table_of_the_build(value: &str) -> Option<(Table, Option<usize>)> {
         .write(true)
         .open(format!("/proc/{process}/fd/{fd}"))
         .ok()?;
-    let entries = map(file.into_raw_fd())?;
+    let shared = map(file.into_raw_fd())?;
     let table = Table {
-        entries,
+        entries: &shared.runs,
+        shared,
         process,
         fd,
     };
@@ -128,16 +144,20 @@ pub fn read_environment() {
     if let Some(value) = take_variable(REPLACED) {
         let mut parts = value.split(':').map(str::parse::<c_int>);
         if let (Some(Ok(fd)), Some(Ok(signal))) = (parts.next(), parts.next())
-            && let Some(entries) = map(fd)
+            && let Some(shared) = map(fd)
         {
             // SAFETY: the descriptor this process was given, closed when a program starts.
             unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) };
             let process = std::process::id();
             let table = Table {
-                entries,
+                entries: &shared.runs,
+                shared,
                 process,
                 fd,
             };
+            let started = shared.started.load(Ordering::Acquire).min(COMMANDS as u64) as usize;
+            let started = shared.commands[..started].iter();
+            let _ = STARTED_BEFORE.set(started.map(|c| c.load(Ordering::Acquire)).collect());
             let _ = TABLE.set(Some(table));
             REPLACES.store(signal, Ordering::Release);
         }
@@ -289,6 +309,196 @@ pub fn effect() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// The commands of the build's targets
+
+/// Whether the build runs its targets: what it starts from now on is a target's.
+static TARGETS_RUN: AtomicBool = AtomicBool::new(false);
+
+/// spec 044 FR47: from now on the commands the process itself starts are those of the build's targets.
+pub fn targets_run() {
+    TARGETS_RUN.store(true, Ordering::Release);
+}
+
+/// The commands the targets started in the process this one replaces.
+static STARTED_BEFORE: OnceLock<std::collections::HashSet<u64>> = OnceLock::new();
+
+/// One of the build's commands that runs now.
+struct Running {
+    /// Its process, 0 for a free place.
+    process: AtomicI32,
+    /// The pipes the build reads its output and its error from, or -1.
+    pipes: [AtomicI32; 2],
+}
+
+/// How many commands may run at once and be waited for by [`wait_for_commands`].
+const AT_ONCE: usize = 4096;
+
+static RUNNING: [Running; AT_ONCE] = [const {
+    Running {
+        process: AtomicI32::new(0),
+        pipes: [const { AtomicI32::new(-1) }; 2],
+    }
+}; AT_ONCE];
+/// How many places of [`RUNNING`] are taken.
+static RUNNING_NOW: AtomicU32 = AtomicU32::new(0);
+/// How many commands are being started.
+static STARTING: AtomicU32 = AtomicU32::new(0);
+
+/// A command of the build's own that is being started.
+pub(crate) struct Starting(());
+
+impl Drop for Starting {
+    fn drop(&mut self) {
+        STARTING.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+/// spec 044 FR47: the process itself is about to start the program `what` says (its command line,
+/// directory and environment): `None` when it is no target's command. `Err` when a target
+/// started the same command in the process this one replaces: it isn't started again.
+pub(crate) fn command(
+    what: impl std::hash::Hash,
+    environment: &[(Vec<u8>, Option<Vec<u8>>)],
+) -> Result<Option<Starting>, &'static str> {
+    use std::hash::{Hash as _, Hasher as _};
+    // (a module's own process is a run, noted as one)
+    let is_run = |(name, _): &(Vec<u8>, _)| name == RUNS.as_bytes();
+    if !TARGETS_RUN.load(Ordering::Acquire) || environment.iter().any(is_run) {
+        return Ok(None);
+    }
+    let Some(table) = *TABLE.get_or_init(new_table) else {
+        return Ok(None);
+    };
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (what, environment).hash(&mut h);
+    let key = h.finish();
+    if STARTED_BEFORE.get().is_some_and(|b| b.contains(&key)) {
+        return Err(
+            "another module's run ended the process this build ran in, after a target had started this command: it is not started again in this build",
+        );
+    }
+    STARTING.fetch_add(1, Ordering::SeqCst);
+    let starting = Starting(());
+    if ENDING.load(Ordering::SeqCst) {
+        drop(starting);
+        crate::stop::stay()
+    }
+    let at = table.shared.started.fetch_add(1, Ordering::AcqRel) as usize;
+    if let Some(c) = table.shared.commands.get(at) {
+        c.store(key, Ordering::Release);
+    }
+    Ok(Some(starting))
+}
+
+impl Starting {
+    /// The command runs as `process`; the build reads what it prints from `pipes`.
+    pub(crate) fn runs(self, process: c_int, pipes: [c_int; 2]) {
+        for r in &RUNNING {
+            let taken = r
+                .process
+                .compare_exchange(0, process, Ordering::AcqRel, Ordering::Relaxed);
+            if taken.is_ok() {
+                RUNNING_NOW.fetch_add(1, Ordering::AcqRel);
+                for (to, fd) in r.pipes.iter().zip(pipes) {
+                    to.store(fd, Ordering::Release);
+                }
+                return;
+            }
+        }
+    }
+}
+
+/// The process `process` ended and was waited for: nobody uses its number any more. In a build that is
+/// being replaced, the target that started it goes no further.
+pub(crate) fn command_ended(process: c_int) {
+    if RUNNING_NOW.load(Ordering::Acquire) == 0 {
+        return;
+    }
+    let its = |r: &&Running| r.process.load(Ordering::Acquire) == process;
+    if let Some(r) = RUNNING.iter().find(its) {
+        r.pipes.iter().for_each(|p| p.store(-1, Ordering::Release));
+        r.process.store(0, Ordering::Release);
+        RUNNING_NOW.fetch_sub(1, Ordering::AcqRel);
+        stay_if_ending();
+    }
+}
+
+/// spec 044 FR47: waits for the commands the build's targets started: the process that replaces this
+/// one couldn't, and what they do goes on until then. What they print is read, lest one waits for
+/// a reader that this process's broken memory stopped. Allocates nothing, takes no lock.
+fn wait_for_commands() {
+    let pause = || std::thread::sleep(std::time::Duration::from_millis(10));
+    // (one that a thread is starting: not for ever, that thread may wait for one that stopped)
+    for _ in 0..200 {
+        if STARTING.load(Ordering::SeqCst) == 0 {
+            break;
+        }
+        pause();
+    }
+    let mut readers = [[-1; 2]; AT_ONCE];
+    let mut waited = 0;
+    loop {
+        let mut left = false;
+        for (r, readers) in RUNNING.iter().zip(&mut readers) {
+            let process = r.process.load(Ordering::Acquire);
+            if process <= 0 {
+                continue;
+            }
+            // SAFETY: asks whether a child of this process ended, which stays for whoever waits for
+            // it; writes a local.
+            let ended = unsafe {
+                let mut info: libc::siginfo_t = core::mem::zeroed();
+                let how = libc::WEXITED | libc::WNOHANG | libc::WNOWAIT;
+                let r = libc::waitid(libc::P_PID, process as libc::id_t, &mut info, how);
+                r != 0 || info.si_pid() != 0
+            };
+            if !ended {
+                left = true;
+                for (reader, pipe) in readers.iter_mut().zip(&r.pipes) {
+                    read_away(reader, pipe.load(Ordering::Acquire));
+                }
+            }
+        }
+        if !left {
+            return;
+        }
+        if waited == 100 {
+            let why = b"slean: a module's run ended this build's process: waiting for the commands its targets started\n";
+            // SAFETY: writes the bytes of a constant.
+            unsafe { libc::write(2, why.as_ptr().cast(), why.len()) };
+        }
+        waited += 1;
+        pause();
+    }
+}
+
+/// Reads what the pipe `pipe` has now, through the descriptor `reader` of its own, opened on first use:
+/// one that never waits, whatever the pipe's other reader does.
+fn read_away(reader: &mut c_int, pipe: c_int) {
+    if *reader == -1 && pipe >= 0 {
+        let mut path = [0u8; 32];
+        let mut at = 0;
+        let mut put = |b: u8| {
+            path[at] = b;
+            at += 1;
+        };
+        b"/proc/self/fd/".iter().for_each(|&b| put(b));
+        put_number(&mut put, pipe);
+        // SAFETY: a NUL-terminated path (the buffer's rest is zero).
+        *reader = unsafe {
+            let how = libc::O_RDONLY | libc::O_NONBLOCK | libc::O_CLOEXEC;
+            libc::open(path.as_ptr().cast(), how)
+        };
+        if *reader == -1 {
+            *reader = -2;
+        }
+    }
+    let mut buf = [0u8; 4096];
+    // SAFETY: reads into the local buffer, within its length.
+    while *reader >= 0 && unsafe { libc::read(*reader, buf.as_mut_ptr().cast(), buf.len()) } > 0 {}
+}
+
+// ---------------------------------------------------------------------------------------------
 // The replacement
 
 /// What the process that replaces this one needs, made while nothing is wrong: a signal handler may
@@ -303,7 +513,7 @@ struct Command {
     inherited: Vec<c_int>,
     /// The signals blocked when it was set up.
     mask: libc::sigset_t,
-    /// Has what is finished written, and the processes of the build's runs ended.
+    /// Has the build start nothing more, and ends the processes of its runs.
     before: fn(),
 }
 
@@ -321,13 +531,13 @@ static mut VARIABLE: [u8; 64] = [0; 64];
 /// Wakes [`replace`]'s thread; a semaphore, which a signal handler may post.
 static mut WAKE: core::mem::MaybeUninit<libc::sem_t> = core::mem::MaybeUninit::uninit();
 
-/// How long what is finished may take to be written, in seconds: the process that replaces this one
-/// starts then without the rest, which it builds again.
-const WRITE_LIMIT: u32 = 60;
+/// How long [`Command::before`] may take, in seconds: the process is replaced then all the same.
+const BEFORE_LIMIT: u32 = 60;
 
-/// spec 044 FR40: from now on, when a module's run breaks the process, `before` runs (it has what is
-/// finished written) and the process's own command starts over in its place. Once: a process that
-/// replaces another ends as any does.
+/// spec 044 FR40: from now on, when a module's run breaks the process, `before` runs (the build starts
+/// nothing more, the processes of its modules end), the commands of its targets are waited for,
+/// `before` runs again, and the process's own command starts over in its place. Once: a process
+/// that replaces another ends as any does.
 pub fn set_up(before: fn()) {
     if replaced().is_some() || TABLE.get_or_init(new_table).is_none() {
         return;
@@ -426,7 +636,7 @@ pub(crate) fn fatal(signal: c_int, own: bool) {
     }
     if ENDING.swap(true, Ordering::AcqRel) {
         if REPLACER.with(|r| r.get()) {
-            // what is finished can't be written
+            // what comes before it can't be done
             replace_now()
         }
         crate::stop::stay()
@@ -462,13 +672,22 @@ fn replace() {
         let mut action: libc::sigaction = core::mem::zeroed();
         action.sa_sigaction = on_alarm as *const () as usize;
         libc::sigaction(libc::SIGALRM, &action, core::ptr::null_mut());
-        libc::alarm(WRITE_LIMIT);
     }
     // from here on no failure ends only its session
     crate::stop::fatal();
-    if let Some(c) = COMMAND.get() {
-        (c.before)();
-    }
+    let before = || {
+        // SAFETY: asks for the signal handled above, and takes that back.
+        unsafe { libc::alarm(BEFORE_LIMIT) };
+        if let Some(c) = COMMAND.get() {
+            (c.before)();
+        }
+        // SAFETY: as above.
+        unsafe { libc::alarm(0) };
+    };
+    before();
+    wait_for_commands();
+    // (for a process of a module's that was starting)
+    before();
     crate::io::flush_stdout_without_waiting();
     replace_now()
 }
@@ -516,20 +735,22 @@ unsafe fn write_variable(fd: c_int, signal: c_int) {
         unsafe { (&raw mut VARIABLE).cast::<u8>().add(n).write(b) };
         n += 1;
     };
-    let number = |put: &mut dyn FnMut(u8), k: c_int| {
-        let mut unit = 1_000_000_000;
-        while unit > 1 && k / unit == 0 {
-            unit /= 10;
-        }
-        while unit > 0 {
-            // fits: a digit
-            put(b'0' + (k / unit % 10) as u8);
-            unit /= 10;
-        }
-    };
     REPLACED.bytes().chain([b'=']).for_each(&mut put);
-    number(&mut put, fd);
+    put_number(&mut put, fd);
     put(b':');
-    number(&mut put, signal);
+    put_number(&mut put, signal);
     put(0);
+}
+
+/// The digits of `k`, which is not negative.
+fn put_number(put: &mut dyn FnMut(u8), k: c_int) {
+    let mut unit = 1_000_000_000;
+    while unit > 1 && k / unit == 0 {
+        unit /= 10;
+    }
+    while unit > 0 {
+        // fits: a digit
+        put(b'0' + (k / unit % 10) as u8);
+        unit /= 10;
+    }
 }

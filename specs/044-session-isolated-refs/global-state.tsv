@@ -20,6 +20,7 @@ slean-base	sync	SCOPE_AT	thread-local	thread	where on this thread's stack its in
 slean-base	sync	SLOT	thread-local	thread	the number of this thread's place among the waits (spec 044 FR38): a number, no Lean object
 slean-base	sync	SPUN	atomic	process	how long a thread that spins has spun (spec 044 FR38), the process's machinery
 slean-base	sync	TAKEN	atomic	process	which places among the waits a thread has (spec 044 FR38), the process's machinery
+slean-base	sync	UNSEEN	thread-local	thread	how many locks this thread holds whose waits nobody sees (spec 044 FR10): a number, no Lean object
 slean-base	sync	WAITS	atomic	process	since when each waiting thread waits (spec 044 FR38), the process's machinery
 slean-base	threads	KEPT	once	process	the threads kept for the process's life, its machinery
 slean-ir	abi	SESSION_HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
@@ -2720,6 +2721,9 @@ slean-rt-core	task	CURRENT_TASK	thread-local	thread	the task running on this thr
 slean-rt-core	task	IDLE_HOOKS	once	immutable	idle hooks, each registered once
 slean-rt-core	task	IDLE_HOOKS_ADDED	lock	process	serializes the idle hooks' registrations
 slean-rt-core	task	TASK_MANAGER	atomic	process	the task manager, the process's (a session keeps it, with the shell's worker limit)
+slean-rt-core	open_files	COUNT	atomic	process	how many entries the list of what sessions have open has (spec 044 FR46), the process's machinery
+slean-rt-core	open_files	NULL	once	process	/dev/null, which takes the place of what an ended session had open (spec 044 FR46), the process's machinery
+slean-rt-core	open_files	OPEN	lock	process	what each session has open, by descriptor and session (spec 044 FR46), the process's machinery
 slean-rt-core	stop	*	atomic	process	how a session is stopped without ending the process (spec 044 FR10, FR42): the process's machinery, no value of a session
 slean-rt-core	stop::watch	WATCHES	atomic	process	whether the thread that looks for waits without an end runs (spec 044 FR42), the process's machinery
 slean-rt-core	alloc	LOCKS_HERE	thread-local	thread	how many of the allocator's locks this thread holds (spec 044 FR10): a number

@@ -146,6 +146,8 @@ pub fn lean_io_process_child_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Ow
     #[cfg(unix)]
     let code =
         crate::os::wait_child(pid_of(child), true).and_then(|s| s.map(exit_code).ok_or(libc::EIO));
+    #[cfg(unix)]
+    crate::restart::command_ended(pid_of(child));
     #[cfg(windows)]
     let code = win_child_wait(pid_of(child));
     match code {
@@ -160,6 +162,10 @@ pub fn lean_io_process_child_try_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -
     crate::observe::outside();
     #[cfg(unix)]
     let code = crate::os::wait_child(pid_of(child), false).map(|s| s.map(exit_code));
+    #[cfg(unix)]
+    if !matches!(code, Ok(None)) {
+        crate::restart::command_ended(pid_of(child));
+    }
     #[cfg(windows)]
     let code = win_child_try_wait(pid_of(child));
     match code {
@@ -229,6 +235,9 @@ fn setup_stdio(mode: u8) -> Result<Option<Pipe>, c_int> {
     let e = crate::os::pipe_cloexec(&mut fds, false);
     if e != 0 {
         return Err(-e);
+    }
+    for fd in fds {
+        crate::open_files::note(fd, core::ptr::null_mut());
     }
     Ok(Some(Pipe {
         read: fds[0],
@@ -575,7 +584,7 @@ unsafe fn posix_spawn_child(
 }
 
 #[cfg(unix)]
-fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
+fn spawn(a: &SpawnArgs, command: Option<crate::restart::Starting>) -> Result<Owned, c_int> {
     let (modes, inherit_env, do_setsid) = (a.modes, a.inherit_env, a.setsid);
     let own = session_streams();
     let pipes = [
@@ -688,6 +697,10 @@ fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
             return Err(errno());
         }
 
+        if let Some(command) = command {
+            let read = |p: &Option<Pipe>| p.as_ref().map_or(-1, |p| p.read);
+            command.runs(pid, [read(&pipes[1]), read(&pipes[2])]);
+        }
         let mut handles = [lean_box(0); 3];
         for (i, p) in pipes.iter().enumerate() {
             if let Some(p) = p {
@@ -696,8 +709,11 @@ fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
                 } else {
                     (p.read, p.write, c"r")
                 };
+                crate::open_files::forget(close);
                 libc::close(close);
-                handles[i] = io_wrap_handle(libc::fdopen(keep, mode.as_ptr()));
+                let file = libc::fdopen(keep, mode.as_ptr());
+                crate::open_files::note(keep, file);
+                handles[i] = io_wrap_handle(file);
             }
         }
         let r = lean_alloc_ctor(0, 3, 4 + 1);
@@ -712,7 +728,7 @@ fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
 }
 
 #[cfg(windows)]
-fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
+fn spawn(a: &SpawnArgs, _: Option<crate::restart::Starting>) -> Result<Owned, c_int> {
     use std::os::windows::io::IntoRawHandle;
     use std::os::windows::process::CommandExt;
     use std::process::{Command, Stdio};
@@ -842,7 +858,17 @@ pub fn lean_io_process_spawn(args: Owned) -> Owned {
     // spec 031 FR105: a process a lake worker's run spawned.
     crate::observe::spawn(cmd.unwrap_or_default());
     crate::restart::effect();
-    match spawn(&a) {
+    // spec 044 FR47: a command of the build's own, when no module runs here
+    let command = if crate::stop::session_here().is_some_and(|s| s.stop().ends_alone()) {
+        None
+    } else {
+        let directory = crate::session::current_dir();
+        match crate::restart::command((&a.cmd, &a.args, &a.cwd, directory), &a.env) {
+            Ok(command) => command,
+            Err(why) => return Owned::io_user_error(why),
+        }
+    };
+    match spawn(&a, command) {
         Ok(r) => r,
         Err(e) => Owned::io_os_error(e, None),
     }

@@ -909,6 +909,8 @@ pub fn mk_build_context(ws: Obj, cfg: Obj, jobs: Obj, cancel_tk_q: LOption<Cance
 /// build store, in the build context.
 #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Workspace.startBuild", erased = [0], world, boxed, red_arg(x1 borrowed, x2, x3, void), red_arg_boxed)]
 pub fn start_build(bctx: &Obj, build: Obj, caption: LString) -> Obj {
+    // spec 044 FR47: a command started from now on is a target's
+    slean_rt::restart::targets_run();
     let fetch = Closure::from_fn(7, |args| {
         let pkg = LOption::<Obj>::cast_ref(&args[1]);
         let store = crate::build::job_m::Store::cast_ref(&args[3]);

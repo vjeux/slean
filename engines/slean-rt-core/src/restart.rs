@@ -5,7 +5,7 @@
 //! memory: a fatal signal, an abort of the C library's, a machine out of memory, a stopped session
 //! (FR10) that holds what the others need. Stock Lean loses one module then. Here the process
 //! replaces itself: [`set_up`] starts a thread that waits for the day, [`fatal`] wakes it from a
-//! signal handler, and it has what is finished written, then `execve`s the same command. The new
+//! signal handler, it ends what the build has going, then `execve`s the same command. The new
 //! process ([`replaced`]) runs each module left in a process of its own, as stock Lean's Lake does,
 //! so that nothing can end it that way again.
 //!
@@ -13,7 +13,8 @@
 //! are noted in a table in shared memory, which the processes a build starts and the one that
 //! replaces it read and write too: each run by its name, whether it had effects ([`effect`],
 //! called before every system call that has one), and the signal it raised. A run without effects
-//! is run again; one that had some is not.
+//! is run again; one that had some is not. Neither is a command that one of the build's targets
+//! started ([`command`]).
 
 #[cfg(target_os = "linux")]
 #[path = "restart_linux.rs"]
@@ -55,14 +56,27 @@ mod imp {
     }
     pub fn note_served(_: &crate::session::Session, _: usize) {}
     pub fn effect() {}
+    pub fn targets_run() {}
+    pub(crate) struct Starting(());
+    impl Starting {
+        pub(crate) fn runs(self, _: i32, _: [i32; 2]) {}
+    }
+    pub(crate) fn command(
+        _: impl std::hash::Hash,
+        _: &[(Vec<u8>, Option<Vec<u8>>)],
+    ) -> Result<Option<Starting>, &'static str> {
+        Ok(None)
+    }
+    pub(crate) fn command_ended(_: i32) {}
     pub fn set_up(_: fn()) {}
     pub(crate) fn fatal(_: i32, _: bool) {}
 }
 
-pub(crate) use imp::fatal;
 pub use imp::{
-    Run, effect, left, note_served, read_environment, replaced, run, set_up, worker_variable,
+    Run, effect, left, note_served, read_environment, replaced, run, set_up, targets_run,
+    worker_variable,
 };
+pub(crate) use imp::{Starting, command, command_ended, fatal};
 
 /// How a run of the process this one replaces ended, when it may not be run again: it had effects.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
