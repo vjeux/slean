@@ -628,39 +628,69 @@ mod reuse_tests {
         }
     }
 
-    /// `Numbered` with the one declaration `.1`, whose module has native code or not (`.2`).
-    struct One(Numbered, Arc<Code>, bool);
+    /// `Numbered` with the one declaration `code`.
+    struct One {
+        env: Numbered,
+        code: Arc<Code>,
+        /// Whether its module has native code.
+        native: bool,
+        /// `interpreter.prefer_native`.
+        prefers: bool,
+    }
+
+    /// The constant `name`, whose body returns a scalar.
+    fn constant(name: &str) -> Code {
+        use crate::types::{Arg, Decl, DeclInfo, FnBody, IrType, Terminal};
+        crate::code::compile(&Decl::Fdecl {
+            name: Name::from_dotted(name),
+            params: Vec::new(),
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: Vec::new(),
+                term: Terminal::Ret(Arg::Erased),
+            },
+            info: DeclInfo {
+                sorry_dep: None,
+                max_jp: 0,
+                max_var: 0,
+            },
+        })
+        .unwrap()
+    }
 
     impl Env for One {
         fn code(&self, f: FnId) -> Option<Arc<Code>> {
-            (f == self.1.id).then(|| self.1.clone())
+            (f == self.code.id).then(|| self.code.clone())
         }
         fn symbol_stem(&self, _: &Name) -> String {
             "fr70_one_name".to_string()
         }
         fn export_name(&self, f: &Name) -> Option<String> {
-            self.0.export_name(f)
+            self.env.export_name(f)
         }
         fn has_init_attr(&self, f: &Name) -> bool {
-            self.0.has_init_attr(f)
+            self.env.has_init_attr(f)
         }
         fn module_has_native_code(&self, _: &Name) -> bool {
-            self.2
+            self.native
         }
         fn regular_init_fn_name(&self, f: &Name) -> Option<Name> {
-            self.0.regular_init_fn_name(f)
+            self.env.regular_init_fn_name(f)
         }
         fn sorry_dep(&self, f: &Name) -> Option<Name> {
-            self.0.sorry_dep(f)
+            self.env.sorry_dep(f)
+        }
+        fn start_interpreter(&self) -> bool {
+            self.prefers
         }
         fn main_returns_uint32(&self) -> bool {
             false
         }
         fn identity(&self) -> (usize, usize) {
-            self.0.identity()
+            self.env.identity()
         }
         fn closure_ctx(&self) -> (Obj, Obj) {
-            self.0.closure_ctx()
+            self.env.closure_ctx()
         }
     }
 
@@ -669,32 +699,48 @@ mod reuse_tests {
     /// the other, whichever ran first.
     #[test]
     fn native_code_is_a_codes_not_its_names() {
-        use crate::types::{Arg, Decl, DeclInfo, FnBody, IrType, Terminal};
         abi::register_symbol("fr70_one_name", 0x1000);
-        let made = Arc::new(AtomicUsize::new(0));
-        let of = |i, native| {
-            let d = Decl::Fdecl {
-                name: Name::from_dotted("FR73.oneName"),
-                params: Vec::new(),
-                ty: IrType::Object,
-                body: FnBody {
-                    instrs: Vec::new(),
-                    term: Terminal::Ret(Arg::Erased),
-                },
-                info: DeclInfo {
-                    sorry_dep: None,
-                    max_jp: 0,
-                    max_var: 0,
-                },
-            };
-            let code = Arc::new(crate::code::compile(&d).unwrap());
-            let id = code.id;
-            let i = Interp::new(Arc::new(One(Numbered(i, made.clone()), code, native)));
-            i.slot(id).unwrap().1.map(|n| n.addr as usize)
-        };
+        let of = |i, native| native_of(i, Arc::new(constant("FR73.oneName")), native, true);
         assert_eq!(of(31, true), Some(0x1000));
         assert_eq!(of(32, false), None);
         assert_eq!(of(33, true), Some(0x1000));
+    }
+
+    /// The native code that an interpreter on environment `i` runs for `code`, its declaration.
+    fn native_of(i: usize, code: Arc<Code>, native: bool, prefers: bool) -> Option<usize> {
+        let id = code.id;
+        let env = One {
+            env: Numbered(i, Arc::default()),
+            code,
+            native,
+            prefers,
+        };
+        let i = Interp::new(Arc::new(env));
+        i.slot(id).unwrap().1.map(|n| n.addr as usize)
+    }
+
+    /// spec 015 FR84: a function's code is shared by every interpreter with the same imports, and what
+    /// one of them prefers (`interpreter.prefer_native`) is not kept with it: whoever asks first,
+    /// each gets its own answer. A function of Lean's library runs natively for all of them.
+    #[test]
+    fn what_an_interpreter_prefers_is_not_kept_with_the_code() {
+        abi::register_symbol("fr70_one_name", 0x1000);
+        for first in [false, true] {
+            let code = Arc::new(constant("FR84.package"));
+            for prefers in [first, !first, first] {
+                let native = native_of(41, code.clone(), true, prefers);
+                assert_eq!(native, prefers.then_some(0x1000), "{first}");
+            }
+        }
+        fn here() {}
+        let here = here as *const () as usize;
+        abi::register_symbol("l_FR84_library", here);
+        let mut code = constant("FR84.library");
+        code.scope = Scope::Library;
+        let code = Arc::new(code);
+        for prefers in [false, true] {
+            assert_eq!(native_of(42, code.clone(), true, prefers), Some(here));
+        }
     }
 
     /// spec 015 FR30: an `[init]` value stored by name is listed by name (an image saves the list
@@ -2224,9 +2270,28 @@ impl Interp {
         code.scope == Scope::Env || self.env.gives(code.scope, f)
     }
 
+    /// spec 015 FR84: whether `code` runs natively where it has native code. A function of Lean's
+    /// library does whatever `interpreter.prefer_native` says: slean keeps objects of its own where
+    /// Lean's code for it reads others.
+    fn wants_native(&self, code: &Code) -> bool {
+        code.is_extern
+            || code.scope == Scope::Library
+            || self.prefer_native
+            // (an `[init]` constant's body is unreachable, whoever sees the attribute)
+            || match self.told_of(code, &code.name) {
+                true => self.env.has_init_attr(&code.name),
+                false => code.body_is_unreachable,
+            }
+    }
+
     /// The native code of `code`, called by the function `caller` (none at an entry point), if
-    /// this process has it.
+    /// this process has it and this interpreter wants it. What the lookup finds is kept with the
+    /// code, which every interpreter with the same imports shares, so what this one wants is no part
+    /// of it.
     fn resolve_native(&self, code: &Arc<Code>, caller: Option<FnId>) -> Option<Native> {
+        if !self.wants_native(code) {
+            return None;
+        }
         if let Some(n) = looked_up_native(code) {
             return n;
         }
@@ -2236,14 +2301,7 @@ impl Interp {
             return n;
         }
         let mut r = None;
-        // (an `[init]` constant's body is unreachable, whoever sees the attribute)
         let told = self.told_of(code, &code.name);
-        let wants_native = code.is_extern
-            || self.prefer_native
-            || match told {
-                true => self.env.has_init_attr(&code.name),
-                false => code.body_is_unreachable,
-            };
         // spec 015 FR74, FR78: `g._boxed` of a library is in `g`'s module, whichever module has the
         // boxed name here.
         let declared = match code.name.last_str() {
@@ -2262,7 +2320,7 @@ impl Interp {
         // (an extern's boxed wrapper has its name, spec 015 FR79: the one found is `code`'s only where
         // the name is)
         let wrapped = code.is_extern && (told || code.scope == Scope::Library);
-        if wrapped || (wants_native && may_have()) {
+        if wrapped || may_have() {
             // `ExplicitBoxing.requiresBoxedVersion`: a declaration without parameters has no
             // boxed version, so only its own symbol is looked up (spec 015 FR34: the lookup of a
             // symbol no process defines costs the dynamic linker a scan of every object).
@@ -2322,7 +2380,7 @@ impl Interp {
             {
                 r = None;
             }
-        } else if wants_native {
+        } else {
             missed = Some(String::new());
         }
         // spec 002 FR30's all-Rust binary: an extern whose boxed wrapper and own symbol only

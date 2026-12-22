@@ -297,7 +297,6 @@ lean_obj::lean_ports! {
     unreferenced "_private.Lean.Environment.0.Lean.Environment.findTaskCore" = "oracle refscan 31e69206: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Environment.0.Lean.EnvExtension.ensureGensArraySize" = "oracle refscan 31e69206: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Environment.0.Lean.EnvExtension.setStateImpl" = "oracle refscan 31e69206: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Environment.0.Lean.EnvExtension.getStateImpl" = "oracle refscan 31e69206: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Environment.0.Lean.checkImportConstMapsUnsafe" = "oracle refscan 31e69206: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.«throwNamedError»" = "oracle refscan 31e69206: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.«throwNamedErrorAt»" = "oracle refscan 31e69206: no reference in slean or Mathlib's compiled code";
