@@ -27,10 +27,6 @@ use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi as _};
 use lean_types::monad::MetaM;
 use lean_types::{ListApi as _, OptionApi as _};
 use rustc_hash::{FxHashMap, FxHashSet};
-use slean_meta_arena::grind::preprocess::{
-    FLAG_MDATA_OUTSIDE_BINDER, FLAG_PRE_MATCH_COND, FLAG_PROJ, FLAG_SIMP_MATCH_DISCRS,
-    FLAG_UNNORM_LEVEL,
-};
 use slean_rt::containers::PersistentHashMapExt as _;
 use slean_rt::containers::regions::Kept;
 use std::cell::{Cell, RefCell};
@@ -579,6 +575,17 @@ pub fn has_same_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
     }
     crate::grind::meta_calls::is_def_eq_d(m, ta, tb)
 }
+
+/// Metadata outside `fun` and `let` bodies (`eraseIrrelevantMData` has work to do).
+pub(crate) const FLAG_MDATA_OUTSIDE_BINDER: u8 = 1 << 0;
+/// Term contains an `Expr::Proj` node (so `foldProjs` has work to do).
+pub(crate) const FLAG_PROJ: u8 = 1 << 1;
+/// Term contains a `Sort` or `Const` whose universe level is not cheaply normalized.
+pub(crate) const FLAG_UNNORM_LEVEL: u8 = 1 << 2;
+/// Term contains a `Lean.Grind.PreMatchCond _` application.
+pub(crate) const FLAG_PRE_MATCH_COND: u8 = 1 << 3;
+/// Term contains a `Lean.Grind.simpMatchDiscrsOnly _ _` application.
+pub(crate) const FLAG_SIMP_MATCH_DISCRS: u8 = 1 << 4;
 
 /// Single borrowed DAG walk computing all five structural preprocessing flags on an `Obj` `Expr`
 /// (zero cloning, zero arena crossing):

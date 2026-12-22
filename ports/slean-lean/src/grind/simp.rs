@@ -73,7 +73,7 @@ pub fn preprocess_impl(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
     let e2 = crate::grind::types_misc2::grind_abstract_nested_proofs(grind(g), e2)?;
     let e2 = crate::grind::mark_nested_subsingletons::mark_nested_subsingletons(grind(g), e2)?;
     let flags = crate::grind::arena_bridge::scan_obj_preprocess_flags(&e2);
-    use slean_meta_arena::grind::preprocess::{
+    use crate::grind::arena_bridge::{
         FLAG_MDATA_OUTSIDE_BINDER, FLAG_PRE_MATCH_COND, FLAG_PROJ, FLAG_SIMP_MATCH_DISCRS,
         FLAG_UNNORM_LEVEL,
     };
@@ -159,9 +159,7 @@ pub fn preprocess_light(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = crate::sym::sym_m::entry_unfold_reducible(meta(g), e)?;
     let e = crate::grind::mark_nested_subsingletons::mark_nested_subsingletons(grind(g), e)?;
     let flags = crate::grind::arena_bridge::scan_obj_preprocess_flags(&e);
-    use slean_meta_arena::grind::preprocess::{
-        FLAG_MDATA_OUTSIDE_BINDER, FLAG_PROJ, FLAG_UNNORM_LEVEL,
-    };
+    use crate::grind::arena_bridge::{FLAG_MDATA_OUTSIDE_BINDER, FLAG_PROJ, FLAG_UNNORM_LEVEL};
     let e = if flags & FLAG_MDATA_OUTSIDE_BINDER != 0 {
         crate::grind::util::erase_irrelevant_mdata(core(g), e)?
     } else {
