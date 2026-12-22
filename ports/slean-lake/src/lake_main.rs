@@ -84,7 +84,10 @@ pub fn main(args: Obj) -> Result<Obj, Obj> {
         // instead of unwinding across `l_Lake_cli`'s `extern "C"` boundary.
         let lake_session = slean_rt::session::Session::new();
         lake_session.set_pass_through_exit();
-        let code = match lake_session.run(|| lake_cli(args)) {
+        let code = match lake_session.run(|| {
+            crate::plan::lakes_session();
+            lake_cli(args)
+        }) {
             Ok(c) => c,
             Err(slean_rt::session::Ended::Exit(c)) => c as u32,
             // (Lake's own command ends with its process, never alone)

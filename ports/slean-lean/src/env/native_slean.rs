@@ -243,7 +243,7 @@ pub fn save_object(path: &Path, key: &Name, data: &ModuleData) -> Result<(), IoE
     let olean = path.with_extension("olean");
     let fname = FilePath::mk(lean_obj::LString::new(&olean.to_string_lossy()));
     let (saved, captured) = slean_olean_abi::externs::capture_saves(|| {
-        crate::env::module_data::save_module_data(&fname, key, data)
+        crate::env::module_data::save_module_data_own(&fname, key, data)
     });
     saved?;
     let (_, bytes) = captured

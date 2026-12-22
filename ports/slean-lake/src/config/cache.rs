@@ -1186,7 +1186,7 @@ fn load_in(
 ) -> Result<Option<CacheMap>, LogFailed> {
     match lean_types::externs::init::system::io::mk(file, MODE_READ) {
         Ok(h) => {
-            log.io(lean_types::externs::init::system::io::lock(&h, false))?;
+            log.io(crate::util::lock::lock(&h, false))?;
             let name = file.to_string();
             load_core_in(log, &h, name.as_str(), platform_independent).map(Some)
         }
@@ -1291,7 +1291,7 @@ pub fn cache_map_update_file(file: FilePath, cache: &CacheMap, log: Obj) -> Obj 
             Ok(h) => h,
             Err(e) => return Err(open_failed(&mut log, &file, e)),
         };
-        log.io(lean_types::externs::init::system::io::lock(&h, true))?;
+        log.io(crate::util::lock::lock(&h, true))?;
         let name = file.to_string();
         let curr = load_core_in(&mut log, &h, name.as_str(), false)?;
         let merged = cache.fold(curr, |m, k, v| m.insert(k.clone(), v.clone()));
@@ -1318,7 +1318,7 @@ pub fn cache_map_write_file(
             Ok(h) => h,
             Err(e) => return Err(open_failed(&mut log, &file, e)),
         };
-        log.io(lean_types::externs::init::system::io::lock(&h, true))?;
+        log.io(crate::util::lock::lock(&h, true))?;
         let version = crate::util::date::to_json(cache_map_schema_version());
         let line = slean_lean::data::data::json::compress(version);
         log.io(slean_init::system::init::system::io::handle_put_str_ln(

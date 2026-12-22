@@ -17,11 +17,13 @@ use std::ffi::CString;
 use std::path::{Path, PathBuf};
 
 mod check;
+mod files;
 mod git;
 pub mod jobs;
 pub mod obs;
 mod record;
 
+pub(crate) use record::lakes_session;
 pub use record::{saw_aot_update, saw_job, unobserved, unrecordable};
 pub use slean_base::observe::Stamp;
 pub(crate) use slean_base::plan_file::{FileObs, Plan};
