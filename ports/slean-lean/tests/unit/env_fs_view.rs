@@ -1,6 +1,8 @@
 //! slean_lean::env::fs_view: what an import knows of the files it reads (spec 044 FR22).
 
-use slean_lean::env::fs_view::{begin_import_in, exists, file_id, pack_header, stamp};
+use slean_lean::env::fs_view::{
+    begin_import_in, current_epoch, exists, file_id, pack_header, stamp,
+};
 use std::path::{Path, PathBuf};
 
 /// A fresh directory of this test's own.
@@ -29,6 +31,29 @@ fn put(path: &Path, bytes: &[u8]) {
     let tmp = path.with_extension("tmp");
     std::fs::write(&tmp, bytes).unwrap();
     std::fs::rename(&tmp, path).unwrap();
+}
+
+/// spec 044 FR22: of two imports that threads of one session begin at once, the later one's clock stays, so
+/// that it is never answered by what was asked before it began.
+#[test]
+fn an_import_is_answered_by_nothing_before_it_began() {
+    use slean_olean_abi::reader::IMPORT_CLOCK;
+    in_session(|| {
+        let session = lean_obj::session::current();
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                let session = session.clone();
+                s.spawn(move || {
+                    let _bound = session.map(lean_obj::session::bind);
+                    for _ in 0..200_000 {
+                        let before = IMPORT_CLOCK.load(std::sync::atomic::Ordering::Acquire);
+                        begin_import_in(Vec::new());
+                        assert!(current_epoch() > Some(before));
+                    }
+                });
+            }
+        });
+    });
 }
 
 /// spec 044 FR22: an import reads a directory once: a file made in it after the import first asked
