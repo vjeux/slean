@@ -1987,7 +1987,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             })
             .collect()
     };
-    let mut too_big = false;
+    let mut left = None;
     let _locals_guard = super::guard_persist_locals(meta_locals);
     // The reference cells the run writes (through the Lean closures it hands terms to: an
     // `IO.Ref` a tactic captured, the monads' states), journaled until its answer is known. The
@@ -2224,15 +2224,12 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             }
             *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
             *synth_memo = chk.ctx.synth_memo.take();
-            too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
-                || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
+            left = arena_left(chk);
             out
         },
     );
     drop(_locals_guard);
-    if !too_big {
-        super::put_persist(persist);
-    }
+    super::put_persist(persist, left);
     // Where the engine's answer stands, what Lean's code wrote stays, and so where the run threw, as
     // in Lean (an exception puts nothing back). Otherwise every cell is put back (but for what a
     // task that code spawned wrote): the caller throws the internal error.

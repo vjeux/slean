@@ -122,6 +122,8 @@ impl<'a> Local<'a> {
             + self.expr_idx.bytes()
             + self.levels.capacity() * std::mem::size_of::<LevelNode>()
             + self.names.capacity() * std::mem::size_of::<NameNode>()
+            + self.substs.bytes()
+            + self.eqv.bytes()
     }
 
     /// Clears the overlay's terms (expressions, big numbers, metadata, syntax) and keeps its

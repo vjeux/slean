@@ -122,8 +122,8 @@ mod tests {
             slean_base::session_cache::follow(1);
             let lctx = slean_lean::data::vocab::local_context::mk_empty(lean_obj::Obj::boxed(0));
             let (a, b) = (take_persist(&lctx), take_persist(&lctx));
-            put_persist(a);
-            put_persist(b);
+            put_persist(a, Some(1000));
+            put_persist(b, Some(1000));
             assert_eq!(warm_persists(), 2, "two slots kept warm between questions");
             slean_base::session_cache::follow(1);
             assert_eq!(
@@ -133,6 +133,29 @@ mod tests {
             );
             slean_base::session_cache::follow(0);
             assert_eq!(warm_persists(), 0, "none kept past its binding");
+        })
+        .join()
+        .unwrap();
+    }
+
+    /// spec 027 FR54: a large arena serves the next question of its declaration and no question of the next
+    /// declaration; a small one serves both, and one past every limit none.
+    #[test]
+    fn a_large_arena_is_kept_for_its_declaration_only() {
+        use slean_lean::meta::arena::{declaration_done, put_persist, take_persist, warm_persists};
+        std::thread::spawn(|| {
+            let lctx = slean_lean::data::vocab::local_context::mk_empty(lean_obj::Obj::boxed(0));
+            for (left, within, after) in [
+                (Some(290 << 20), 1, 0),
+                (Some(17 << 20), 1, 0),
+                (Some(15 << 20), 1, 1),
+                (None, 0, 0),
+            ] {
+                put_persist(take_persist(&lctx), left);
+                assert_eq!(warm_persists(), within, "for the next question: {left:?}");
+                declaration_done();
+                assert_eq!(warm_persists(), after, "for the next declaration: {left:?}");
+            }
         })
         .join()
         .unwrap();
