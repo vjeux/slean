@@ -2155,6 +2155,20 @@ pub enum DefEqStop {
     StringLitToCtor,
 }
 
+impl DefEqStop {
+    /// Whether the exception this stop throws passes Lean's `try … catch` by (`Core.tryCatch`
+    /// catches neither a runtime exception, `Exception.isRuntime`, nor an interruption).
+    pub fn passes_catch(self) -> bool {
+        match self {
+            Self::MaxRecDepth
+            | Self::MaxHeartbeats
+            | Self::MaxHeartbeatsWhnf
+            | Self::Interrupted => true,
+            Self::NatShiftLeftTooBig | Self::StringLitToCtor => false,
+        }
+    }
+}
+
 /// A `Nat` operation Meta leaves unevaluated, with a warning, for its second literal's size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unevaluated {
@@ -2452,6 +2466,11 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// Runtime stop condition hit inside native `isDefEq` (spec 023 FR39, spec 027 FR20).
     fn record_defeq_stop(_chk: &mut Checker<'_, Self>, _stop: DefEqStop) {}
+
+    /// The stop recorded ([`ArenaCtx::record_defeq_stop`]), if one ended the question.
+    fn recorded_stop(_chk: &Checker<'_, Self>) -> Option<DefEqStop> {
+        None
+    }
 
     /// Maximum `isDefEq` recursion depth (`Core.Context.maxRecDepth`, defaulting to 512).
     fn max_rec_depth(_chk: &Checker<'_, Self>) -> u32 {

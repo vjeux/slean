@@ -61,7 +61,8 @@ thread_local! {
 /// `checkpointDefEq x (mayPostpone := true)` (Lean/Meta/Basic.lean): clears `defEqTrans` and
 /// `postponed`, runs `f`, re-checks newly postponed level constraints via `processPostponed`,
 /// prepends the saved postponed list on `true`, and restores the saved state (`MCtx`, `postponed`
-/// and [`crate::StateMark`]'s parts) on `false` or `Err`.
+/// and [`crate::StateMark`]'s parts) on `false` or `Err`, but for the parts Lean keeps where the
+/// exception passes its `catch` by ([`crate::DefEqStop::passes_catch`]).
 pub(crate) fn check_point<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: impl FnOnce(&mut Checker<'_, C>) -> R<bool>,
@@ -94,7 +95,9 @@ pub(crate) fn check_point<C: ArenaCtx>(
             // `catch ex => s.restore; throw ex`
             chk.ctx.mctx_mut().rollback(cp);
             chk.ctx.mctx_mut().set_postponed(saved_postponed);
-            C::state_rollback(chk, state);
+            if !C::recorded_stop(chk).is_some_and(crate::DefEqStop::passes_catch) {
+                C::state_rollback(chk, state);
+            }
             Err(e)
         }
     }

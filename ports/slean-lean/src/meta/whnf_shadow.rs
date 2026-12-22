@@ -1062,6 +1062,12 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         }
     }
 
+    fn recorded_stop(
+        chk: &slean_meta_arena::Checker<'_, Self>,
+    ) -> Option<slean_meta_arena::DefEqStop> {
+        chk.ctx.defeq_stop.get()
+    }
+
     fn max_rec_depth(chk: &slean_meta_arena::Checker<'_, Self>) -> u32 {
         chk.ctx.max_rec_depth
     }
