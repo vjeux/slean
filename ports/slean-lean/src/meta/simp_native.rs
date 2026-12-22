@@ -15,48 +15,6 @@ use slean_meta_arena::simp::{OriginRef, SimpCand, SimpConfig, SimpHost, SimpThm,
 #[path = "simp_foreign.rs"]
 pub(crate) mod foreign;
 
-use slean_base::session_cache::Fresh as _;
-slean_base::session_cache! {
-    /// The methods `mkMethods` made (`Methods` object, its simprocs, whether its discharger is
-    /// `dischargeDefault?`), newest last: a `Simp.main` call with one of them runs
-    /// `preDefault`/`postDefault` over those simprocs.
-    static METHODS: RefCell<Vec<(Obj, lean_obj::LArray<Simprocs>, bool, bool)>> = const { RefCell::new(Vec::new()) };
-}
-
-/// Records `methods`, made by `mkMethods simprocs` (`mkDefaultMethodsCore` when
-/// `default_discharge`).
-pub(crate) fn register_methods(
-    methods: &Methods,
-    simprocs: &lean_obj::LArray<Simprocs>,
-    default_discharge: bool,
-    seval: bool,
-) {
-    METHODS.with_fresh(|d| {
-        let mut d = d.borrow_mut();
-        if d.len() >= 64 {
-            d.remove(0);
-        }
-        d.push((
-            methods.as_obj().clone(),
-            simprocs.clone(),
-            default_discharge,
-            seval,
-        ));
-    });
-}
-
-/// The simprocs of `methods`, whether its discharger is the default one, and whether they are
-/// `mkSEvalMethods`' (else `mkMethods`'), when one of them made them.
-fn registered_methods(methods: &Methods) -> Option<(lean_obj::LArray<Simprocs>, bool, bool)> {
-    METHODS.with_fresh(|d| {
-        d.borrow()
-            .iter()
-            .rev()
-            .find(|(o, ..)| o.ptr_eq(methods.as_obj()))
-            .map(|(_, s, dd, se)| (s.clone(), *dd, *se))
-    })
-}
-
 /// The state a `Simp.main` call started from.
 pub(crate) struct Before {
     mctx: lean_types::lean::metavar_context::MetavarContext,
@@ -1859,7 +1817,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
     // Methods `mkMethods` did not make (a tactic's own: `norm_num`'s, `ring_nf`'s, ...) are
     // Lean's to run, on the terms the engine hands over ([`foreign::methods_step`]).
     let (simprocs, default_discharge, custom_methods, seval) =
-        match (registered_methods(&methods), entry) {
+        match (crate::simp::rewrite::made_over(&methods), entry) {
             // A default method's step runs over its own simprocs; what it recurses into (a
             // simproc's `simp`, `discharge?'`) runs the call's methods, a tactic's own included.
             (
