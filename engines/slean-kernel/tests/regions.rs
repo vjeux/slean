@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-/// spec 014 FR30: `slean check --olean` of the toolchain's `Init.Core` closure accepts every
+/// spec 014 FR30: `slean-kcheck --olean` of the toolchain's `Init.Core` closure accepts every
 /// declaration with every closed value's weak head normal form a region and every region that
 /// can be rolled back rolled back (`SLEAN_TUNE=nbe-region-from=0,nbe-region-min=1`). Its four
 /// workers check after each rollback, in a build with debug assertions, that nothing names a

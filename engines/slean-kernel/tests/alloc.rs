@@ -17,7 +17,6 @@ fn a_check_through_the_global_allocator_accepts() {
     std::fs::write(&path, text).expect("write the export");
     for threads in ["1", "4"] {
         let out = Command::new(env!("CARGO_BIN_EXE_slean-kcheck"))
-            .arg("check")
             .arg(&path)
             .args(["-j", threads])
             .output()

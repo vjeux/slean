@@ -6,6 +6,10 @@ D(n)` over a closure, `2 ^ n` paths deep. Lean's `t == s` compares the two sides
 one declaration given to the kernel alone. -/
 
 axiom f : (Nat → Nat) → (Nat → Nat) → (Nat → Nat)
+abbrev spin (f : Nat → Nat) (n : Nat) : Nat :=
+  Nat.rec (motive := fun _ => Nat) (f 0) (fun _ ih => ih) n
+axiom P : Nat → Prop
+axiom mk : ∀ n, P (spin (fun x => Nat.add x n) 400000000)
 axiom c : Nat
 axiom d : Nat
 
@@ -34,3 +38,7 @@ run_meta do
       probe env s!"{label}_{n}" (mkApp3 (mkConst ``Eq [1]) fn l r) (mkApp2 (mkConst ``Eq.refl [1]) fn r)
     same "shared" (mkConst ``c)
     same "shared_other_leaf" (mkConst ``d)
+  -- `mk 5` at its type written out: the same term, whose computation never ends
+  let some (.axiomInfo mk) := env.find? ``mk | throwError "no axiom"
+  probe env "same_type_never_computed" (mk.type.bindingBody!.instantiate1 (mkRawNatLit 5))
+    (mkApp (mkConst ``mk) (mkRawNatLit 5))

@@ -1,4 +1,0 @@
-'c_true' depends on axioms: [ofReduceBool, trustCompiler]
-true
-false
-42

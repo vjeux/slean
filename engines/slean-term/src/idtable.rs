@@ -31,6 +31,24 @@ impl Default for IdTable {
 }
 
 impl IdTable {
+    /// A table of no slots, left in a field moved out of a value about to be dropped
+    /// ([`crate::Local::into_parts`]): it is never probed, and making it allocates nothing, where
+    /// [`IdTable::default`]'s smallest table cost an allocation for each of the overlay's four
+    /// indexes on every question the native checker answers (spec 027 FR39).
+    pub(crate) fn spent() -> Self {
+        IdTable {
+            slots: Vec::new(),
+            len: 0,
+            written: None,
+        }
+    }
+
+    /// The slots the table holds room for (the heap it took).
+    #[cfg(test)]
+    pub(crate) fn slot_room(&self) -> usize {
+        self.slots.capacity()
+    }
+
     /// An empty table with room for `n` entries.
     pub fn with_capacity(n: usize) -> Self {
         let size = size_for(n);

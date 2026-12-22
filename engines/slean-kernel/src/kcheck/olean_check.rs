@@ -1,4 +1,4 @@
-//! `slean check --olean (--roots=A,B <search dir>... | --pack=PATH) [--modules=X,Y] [-j THREADS] [--cold-proofs] [--progress SECS] [--stats]`:
+//! `slean-kcheck --olean (--roots=A,B <search dir>... | --pack=PATH) [--modules=X,Y] [-j THREADS] [--cold-proofs] [--progress SECS] [--stats]`:
 //! re-verify every declaration of the .olean files of an import closure with slean's kernel
 //! (with `--modules`, only the declarations of those modules; the others are trusted). With
 //! `--pack`, the declarations are a self-contained pack's (spec 017 DEC-9): its expression rows
@@ -6,8 +6,8 @@
 //!
 //! The constants are decoded from the .olean files (slean-olean), grouped into declaration
 //! records in an order where each refers only to earlier ones, and checked in parallel. Unlike
-//! `slean check FILE.ndjson`, every declaration is checked even after a failure, and all
-//! failures are reported. Exit codes as for exports: 0 accepted, 1 rejected, 2 declined.
+//! an export's check, every declaration is checked even after a failure, and all failures are
+//! reported. Exit codes as for exports: 0 accepted, 1 rejected, 2 declined.
 
 use crate::Failure;
 use slean_olean::closure::ClosureModule;
@@ -29,10 +29,6 @@ const OLEAN_SESSION_BUDGET: usize = 1 << 20;
 /// store as with `--cold-proofs` (spec 014 FR26): decoded whole, their expressions overflowed the
 /// store's 2^31 ids (the CFSG closure, 180 GB of `.olean` files, gruszka-verify, Dec 15).
 const COLD_PROOFS_BYTES: u64 = 48 << 30;
-
-/// The threads that decode a closure for `--cold-proofs`, at most: on more, each decoding a
-/// module at once, the decode is no faster and holds more (as `leanchecker`'s, spec 014 FR17).
-const DECODE_THREADS: usize = 32;
 
 /// The proofs of a closure's theorems that `--cold-proofs` leaves out of the store, decoded from
 /// their modules' images into the overlay of the checker that needs them (spec 014 FR12, FR26).
@@ -60,21 +56,13 @@ impl crate::TheoremValues for ClosureProofs {
 /// they come from when a check needs one.
 fn closure_decls_cold(
     closure: &std::sync::Arc<Vec<ClosureModule>>,
-    threads: usize,
 ) -> Result<(slean_olean::decls::ClosureDecls, crate::TheoremSource), String> {
-    let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(threads.clamp(1, DECODE_THREADS))
-        .build()
-        .map_err(|e| format!("starting the decoding threads: {e}"))?;
     let ClosureInfos {
         store,
         infos,
         proofs,
         proof_refs,
-    } = pool
-        .install(|| closure_infos_lazy(closure))
-        .map_err(|e| e.to_string())?;
-    drop(pool);
+    } = closure_infos_lazy(closure).map_err(|e| e.to_string())?;
     let OrderedDecls {
         decls,
         module_of,
@@ -109,7 +97,7 @@ fn closure_decls_cold(
 
 fn usage(msg: &str) -> i32 {
     eprintln!(
-        "usage: slean check --olean (--roots=A,B <search dir>... | --pack=PATH) [--modules=X,Y] [-j THREADS] [--cold-proofs] [--progress SECS] [--stats]"
+        "usage: slean-kcheck --olean (--roots=A,B <search dir>... | --pack=PATH) [--modules=X,Y] [-j THREADS] [--cold-proofs] [--progress SECS] [--stats]"
     );
     eprintln!("slean: unsupported: {msg}");
     2
@@ -155,10 +143,13 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
     values: Option<crate::TheoremSource>,
     make: Option<&F>,
 ) -> Result<Vec<crate::CheckError>, crate::CheckError> {
+    // The environment reads its constants from the declarations it is built from: those with
+    // the opaque theorems' values blanked, when there are some.
+    let blanked: Vec<ExportDecl>;
     let env = if opaque.is_empty() {
         crate::build_env(store, decls)?
     } else {
-        let blanked: Vec<ExportDecl> = decls
+        blanked = decls
             .iter()
             .map(|d| match d {
                 ExportDecl::Constant(slean_term::decl::ConstantInfo::Thm(t))
@@ -174,13 +165,15 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
         crate::build_env(store, &blanked)?
     };
     let opts = crate::CheckOptions {
-        threads: threads.clamp(1, 1024),
+        threads: threads.max(1),
         only: Some(only),
         slowest: 0,
         progress: None,
         keep_going: true,
         theorem_values: values,
         session_budget: Some(OLEAN_SESSION_BUDGET),
+        checked: None,
+        names_only_earlier: false,
     };
     Ok(match make {
         Some(make) => crate::nbe::check_nbe_with_loader(store, &env, decls, &opts, make),
@@ -193,7 +186,7 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
 pub fn main(args: &[String]) -> i32 {
     let mut roots = Vec::new();
     let mut dirs = Vec::new();
-    let mut threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let mut threads = slean_base::concurrency::budget();
     let mut stats = false;
     let mut only: Option<Vec<slean_olean::closure::ModName>> = None;
     let mut pack_path: Option<PathBuf> = None;
@@ -212,7 +205,11 @@ pub fn main(args: &[String]) -> i32 {
                     return usage("-j needs a value");
                 };
                 match v.parse() {
-                    Ok(n) => threads = n,
+                    Ok(n) => {
+                        // spec 010 FR58: the process's thread budget, its decoding's too.
+                        slean_base::concurrency::set_budget(n);
+                        threads = n;
+                    }
                     Err(_) => return usage(&format!("bad thread count {v:?}")),
                 }
             }
@@ -231,7 +228,7 @@ pub fn main(args: &[String]) -> i32 {
             s => dirs.push(PathBuf::from(s)),
         }
     }
-    let threads = threads.clamp(1, 1024);
+    let threads = threads.max(1);
 
     let t0 = Instant::now();
     // The declarations, their store, their modules' names and where theorem values left out
@@ -297,7 +294,7 @@ pub fn main(args: &[String]) -> i32 {
         }
         let mut cold_values = None;
         input = if cold {
-            match closure_decls_cold(&closure, threads) {
+            match closure_decls_cold(&closure) {
                 Ok((d, v)) => {
                     cold_values = Some(v);
                     d
@@ -379,6 +376,8 @@ pub fn main(args: &[String]) -> i32 {
         keep_going: true,
         theorem_values: values.clone(),
         session_budget: Some(OLEAN_SESSION_BUDGET),
+        checked: None,
+        names_only_earlier: false,
     };
     let report = crate::nbe::check_nbe_with_env(store, &env, decls, &opts);
     let mut failures: Vec<(usize, Failure, String)> = report
@@ -459,7 +458,6 @@ impl AsRef<[u8]> for Mapped {
 }
 
 fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, String> {
-    use rayon::prelude::*;
     use slean_pack::format::{Ref, SectionKind};
     use slean_term::Terms as _;
     let e = |x: &dyn std::fmt::Display| format!("{}: {x}", path.display());
@@ -553,9 +551,9 @@ fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, Strin
     }
     let consts = pack.consts().map_err(|x| e(&x))?;
     let lists = pack.lists().map_err(|x| e(&x))?;
-    let infos: Vec<Vec<slean_term::decl::ConstantInfo>> = order
-        .par_iter()
-        .map(|&m| {
+    let infos: Vec<Vec<slean_term::decl::ConstantInfo>> =
+        slean_base::concurrency::par_map(order.len(), |j| {
+            let m = order[j];
             let Some(p) = last[m] else {
                 return Ok(Vec::new());
             };
@@ -568,6 +566,7 @@ fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, Strin
                 })
                 .collect()
         })
+        .into_iter()
         .collect::<Result<_, String>>()?;
     let slean_olean::decls::OrderedDecls {
         decls,

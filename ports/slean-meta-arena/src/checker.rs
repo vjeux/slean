@@ -264,7 +264,7 @@ pub struct Checker<'a, C = Kernel> {
     /// The term store.
     pub st: Local<'a>,
     /// The shared environment.
-    pub env: &'a Env,
+    pub env: &'a Env<'a>,
     /// Well-known names.
     pub names: Names,
     /// Constants of order `< limit` are visible.
@@ -400,14 +400,14 @@ impl WellKnown {
 
 impl<'a> Checker<'a, Kernel> {
     /// A kernel checker over `base` and `env`.
-    pub fn new(base: &'a Frozen, env: &'a Env) -> Checker<'a> {
+    pub fn new(base: &'a Frozen, env: &'a Env<'a>) -> Checker<'a> {
         Checker::with_ctx(base, env, Kernel)
     }
 
     /// [`Checker::new`] with a loader ([`Checker::set_loader`]).
     pub fn with_loader<L: slean_kernel::loader::EnvLoader + 'a>(
         base: &'a Frozen,
-        env: &'a Env,
+        env: &'a Env<'a>,
         loading: &'a slean_kernel::loader::Loading<L>,
     ) -> Checker<'a> {
         let mut c = Checker::new(base, env);
@@ -418,7 +418,7 @@ impl<'a> Checker<'a, Kernel> {
 
 impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// A checker over `base` and `env` whose reductions ask `ctx` (spec 027 FR22).
-    pub fn with_ctx(base: &'a Frozen, env: &'a Env, ctx: C) -> Checker<'a, C> {
+    pub fn with_ctx(base: &'a Frozen, env: &'a Env<'a>, ctx: C) -> Checker<'a, C> {
         Self::with_ctx_on(base.local(), env, ctx, None)
     }
 
@@ -436,7 +436,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// with the ids that session's checker interned there (`seed`: interned again when `None`).
     pub fn with_ctx_on(
         st: slean_term::Local<'a>,
-        env: &'a Env,
+        env: &'a Env<'a>,
         ctx: C,
         seed: Option<CheckerSeed>,
     ) -> Checker<'a, C> {
@@ -679,7 +679,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         {
             return (*order < self.limit).then(|| CRef::Over(c.clone()));
         }
-        let env: &'a Env = self.env;
+        let env: &'a Env<'a> = self.env;
         match env.get(n) {
             Some(e) if e.order < self.limit => Some(CRef::Env(&e.info)),
             Some(_) => None,
@@ -716,7 +716,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if self.loader.is_none() || self.ensured.contains(n) {
             return Ok(());
         }
-        let env: &'a Env = self.env;
+        let env: &'a Env<'a> = self.env;
         let held = match self
             .overlay
             .get(&n)

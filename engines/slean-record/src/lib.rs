@@ -68,6 +68,8 @@ pub fn name_parts_fp(parts: &[NamePart<'_>]) -> Fp {
 /// Keyed recording over lean-types handles, for ports on the safe API.
 #[cfg(feature = "keyed")]
 #[forbid(unsafe_code)]
+#[forbid(unsafe_code)]
+pub mod import_reads;
 pub mod keyed;
 
 /// BLAKE3-128 of `bytes`: the first 16 bytes of the BLAKE3 hash, little-endian.

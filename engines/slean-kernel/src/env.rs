@@ -4,20 +4,38 @@ use rustc_hash::FxHashMap;
 use slean_term::decl::*;
 use slean_term::*;
 
-/// A constant of the environment.
-#[derive(Clone, Debug)]
-pub struct Entry {
+/// A constant of the environment, as [`Env::get`] finds it.
+#[derive(Clone, Copy, Debug)]
+pub struct Entry<'e> {
     /// The constant.
-    pub info: ConstantInfo,
+    pub info: &'e ConstantInfo,
     /// Its position in declaration order: a declaration checked at position `k` sees
     /// only constants of order `< k`.
     pub order: u32,
 }
 
-/// The constants known to the kernel.
+/// Where an entry's constant is: the export declaration of that index (an
+/// [`ExportDecl::Constant`]), or the environment's own copy ([`OWNED`] set).
+#[derive(Clone, Copy, Debug)]
+struct Slot {
+    at: u32,
+    order: u32,
+}
+
+/// [`Slot::at`]: the constant is `owned[at & !OWNED]`.
+const OWNED: u32 = 1 << 31;
+
+/// The constants known to the kernel. The constants an export declares one by one are read in
+/// place, from the declarations the environment was built from ([`Env::of_decls`]): copying them
+/// held Mathlib's 739 K constants twice (78 MB of entries and 41 MB of their lists). Every other
+/// constant (an inductive block's, one added later) is the environment's own.
 #[derive(Default)]
-pub struct Env {
-    entries: Vec<Entry>,
+pub struct Env<'d> {
+    decls: &'d [ExportDecl],
+    owned: Vec<ConstantInfo>,
+    entries: Vec<Slot>,
+    /// The entry of each name the dense index does not cover (ids from [`DENSE_NAMES`], and the
+    /// anonymous name).
     map: FxHashMap<NameId, u32>,
     /// The entry of each name below `dense.len()` (`u32::MAX`: none), indexed by name id:
     /// a store's name ids are dense, so most lookups need no hashing.
@@ -27,10 +45,18 @@ pub struct Env {
 /// The largest name id the dense index covers (larger and local ids use the map).
 const DENSE_NAMES: u32 = 1 << 26;
 
-impl Env {
+impl<'d> Env<'d> {
     /// An empty environment.
-    pub fn new() -> Env {
+    pub fn new() -> Env<'d> {
         Env::default()
+    }
+
+    /// An empty environment whose constants [`Env::add_decl`] reads from `decls`.
+    pub fn of_decls(decls: &'d [ExportDecl]) -> Env<'d> {
+        Env {
+            decls,
+            ..Env::default()
+        }
     }
 
     /// The number of constants.
@@ -43,66 +69,196 @@ impl Env {
         self.entries.is_empty()
     }
 
+    /// The constant of slot `s`.
+    #[inline]
+    fn info(&self, s: Slot) -> &ConstantInfo {
+        if s.at & OWNED != 0 {
+            &self.owned[(s.at & !OWNED) as usize]
+        } else {
+            match &self.decls[s.at as usize] {
+                ExportDecl::Constant(c) => c,
+                ExportDecl::Inductive { .. } => unreachable!("a block's constants are owned"),
+            }
+        }
+    }
+
+    /// The entry of slot `i`.
+    #[inline]
+    fn entry(&self, i: u32) -> Entry<'_> {
+        let s = self.entries[i as usize];
+        Entry {
+            info: self.info(s),
+            order: s.order,
+        }
+    }
+
+    /// Whether names `n` go to the dense index.
+    #[inline]
+    fn is_dense(n: NameId) -> bool {
+        n.0 < DENSE_NAMES && n != NameId::ANONYMOUS
+    }
+
+    /// The slot of the constant named `n`, the anonymous name's included.
+    #[inline]
+    fn slot_of(&self, n: NameId) -> Option<u32> {
+        if Self::is_dense(n) {
+            let i = *self.dense.get(n.0 as usize)?;
+            (i != u32::MAX).then_some(i)
+        } else {
+            self.map.get(&n).copied()
+        }
+    }
+
     /// The constant named `n`, whatever its order.
     #[inline]
-    pub fn get(&self, n: NameId) -> Option<&Entry> {
-        if let Some(&i) = self.dense.get(n.0 as usize) {
-            return (i != u32::MAX).then(|| &self.entries[i as usize]);
-        }
-        if n.0 < DENSE_NAMES {
+    pub fn get(&self, n: NameId) -> Option<Entry<'_>> {
+        // The anonymous name is the checkers' placeholder for an unused variable, which must never
+        // resolve (spec 014 FR20): a constant of that name is held (a second one is refused) but
+        // never found.
+        if n == NameId::ANONYMOUS {
             return None;
         }
-        self.map.get(&n).map(|&i| &self.entries[i as usize])
+        self.slot_of(n).map(|i| self.entry(i))
+    }
+
+    /// Records slot `s` for name `n`; false if the name is taken.
+    fn push(&mut self, n: NameId, s: Slot) -> bool {
+        if self.slot_of(n).is_some() {
+            return false;
+        }
+        let i = self.entries.len() as u32;
+        if Self::is_dense(n) {
+            if self.dense.len() <= n.0 as usize {
+                self.dense.resize(n.0 as usize + 1, u32::MAX);
+            }
+            self.dense[n.0 as usize] = i;
+        } else {
+            self.map.insert(n, i);
+        }
+        self.entries.push(s);
+        true
     }
 
     /// Adds a constant; returns false if the name is taken.
     pub fn add(&mut self, info: ConstantInfo, order: u32) -> bool {
         let n = info.name();
-        if self.map.contains_key(&n) {
+        if self.slot_of(n).is_some() {
             return false;
         }
-        let i = self.entries.len() as u32;
-        self.map.insert(n, i);
-        // The anonymous name is the checkers' placeholder for an unused variable, which must never
-        // resolve (spec 014 FR20): a constant of that name is held (a second one is refused) but
-        // never found ([`Env::get`] answers a dense name from the dense index alone).
-        if n.0 < DENSE_NAMES && n != NameId::ANONYMOUS {
-            if self.dense.len() <= n.0 as usize {
-                self.dense.resize(n.0 as usize + 1, u32::MAX);
-            }
-            self.dense[n.0 as usize] = i;
-        }
-        self.entries.push(Entry { info, order });
-        true
+        let at = self.owned.len() as u32 | OWNED;
+        self.owned.push(info);
+        self.push(n, Slot { at, order })
+    }
+
+    /// Adds the constant declaration `k` of [`Env::of_decls`]' declarations declares (an
+    /// [`ExportDecl::Constant`]), read in place; returns false if the name is taken.
+    pub fn add_decl(&mut self, k: usize, order: u32) -> bool {
+        let ExportDecl::Constant(c) = &self.decls[k] else {
+            unreachable!("declaration {k} declares one constant");
+        };
+        self.push(
+            c.name(),
+            Slot {
+                at: k as u32,
+                order,
+            },
+        )
     }
 
     /// Replaces a constant in place (same name).
     pub fn replace(&mut self, info: ConstantInfo) {
-        if let Some(&i) = self.map.get(&info.name()) {
-            self.entries[i as usize].info = info;
+        if let Some(i) = self.slot_of(info.name()) {
+            let at = self.owned.len() as u32 | OWNED;
+            self.owned.push(info);
+            self.entries[i as usize].at = at;
         }
     }
 
     /// Removes constant `n`: it is no longer found (its entry stays, out of reach). Whether it
     /// was there.
     pub fn hide(&mut self, n: NameId) -> bool {
-        match self.map.remove(&n) {
-            Some(_) => {
-                if let Some(slot) = self.dense.get_mut(n.0 as usize) {
+        if Self::is_dense(n) {
+            match self.dense.get_mut(n.0 as usize) {
+                Some(slot) if *slot != u32::MAX => {
                     *slot = u32::MAX;
+                    true
                 }
-                true
+                _ => false,
             }
-            None => false,
+        } else {
+            self.map.remove(&n).is_some()
         }
     }
 
     /// Iterates over the constants in insertion order.
-    pub fn iter(&self) -> impl Iterator<Item = &Entry> {
-        self.entries
-            .iter()
-            .enumerate()
-            .filter(|(i, e)| self.map.get(&e.info.name()) == Some(&(*i as u32)))
+    pub fn iter(&self) -> impl Iterator<Item = Entry<'_>> {
+        (0..self.entries.len() as u32)
+            .map(|i| (i, self.entry(i)))
+            .filter(|(i, e)| self.slot_of(e.info.name()) == Some(*i))
             .map(|(_, e)| e)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn axiom(n: u32, ty: ExprId) -> ConstantInfo {
+        ConstantInfo::Axiom(AxiomVal {
+            cval: ConstantVal {
+                name: NameId(n),
+                level_params: vec![],
+                ty,
+            },
+            is_unsafe: false,
+        })
+    }
+
+    /// spec 014 FR69, FR20: a declared constant is read in place from its declaration, an added one is
+    /// the environment's own, a name is taken once, a hidden constant is found no more (and its
+    /// name is free again), and the anonymous name never resolves.
+    #[test]
+    fn constants_are_read_in_place_and_found_by_name() {
+        let decls = vec![
+            ExportDecl::Constant(axiom(5, ExprId(1))),
+            ExportDecl::Constant(axiom(6, ExprId(2))),
+        ];
+        let mut env = Env::of_decls(&decls);
+        assert!(env.add_decl(0, 0));
+        assert!(env.add_decl(1, 1));
+        assert!(!env.add(axiom(5, ExprId(3)), 2), "a name is taken once");
+        assert!(
+            env.add(axiom(0, ExprId(4)), 2),
+            "the anonymous name is held"
+        );
+        assert!(!env.add(axiom(0, ExprId(4)), 3), "once");
+        assert!(env.get(NameId::ANONYMOUS).is_none(), "and never found");
+        let e = env.get(NameId(6)).expect("declared");
+        assert!(std::ptr::eq(
+            e.info,
+            match &decls[1] {
+                ExportDecl::Constant(c) => c,
+                _ => unreachable!(),
+            }
+        ));
+        assert_eq!(e.order, 1);
+        assert!(
+            env.add(axiom(u32::MAX >> 1, ExprId(5)), 4),
+            "a name past the dense index"
+        );
+        assert!(env.get(NameId(u32::MAX >> 1)).is_some());
+        env.replace(axiom(6, ExprId(7)));
+        assert_eq!(
+            env.get(NameId(6)).map(|e| e.info.cval().ty),
+            Some(ExprId(7))
+        );
+        assert!(env.hide(NameId(5)));
+        assert!(env.get(NameId(5)).is_none());
+        let names: Vec<u32> = env.iter().map(|e| e.info.name().0).collect();
+        assert_eq!(names, vec![6, 0, u32::MAX >> 1]);
+        assert!(
+            env.add(axiom(5, ExprId(8)), 5),
+            "a hidden name is free again"
+        );
     }
 }

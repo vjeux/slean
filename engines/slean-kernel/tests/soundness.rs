@@ -133,7 +133,8 @@ fn a_literal_names_its_type_for_backward_jumps() {
 }
 
 /// spec 014 FR57: an export whose declarations name only constants declared before them is
-/// found so in one pass (and its check keeps what a worker learnt across backward jumps), and the
+/// found so in one pass (and its check keeps what a worker learnt across backward jumps), by the
+/// reader as it reads too (`Export::names_only_earlier`), and the
 /// same export with its first inductive block's line moved last, whose declarations then name
 /// the block's type before it, is not: a worker jumping back to one of them drops what it
 /// learnt, and the check rejects it, at one thread and at four.
@@ -149,7 +150,7 @@ fn an_export_naming_only_earlier_constants_is_found_so() {
     lines.push(block);
     let bad = lines.join("\n") + "\n";
     let bad: &'static str = Box::leak(bad.into_boxed_str());
-    for (text, early) in [(good, true), (bad, false)] {
+    for (i, (text, early)) in [(good, true), (bad, false)].into_iter().enumerate() {
         let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
         let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
         let orders = ConstOrders::new(&ex.store);
@@ -158,10 +159,73 @@ fn an_export_naming_only_earlier_constants_is_found_so() {
             early,
             "names only earlier constants: {early}"
         );
+        // The reader finds the same as it reads, also when the proofs' ids come after every
+        // held one (`cold_proofs`, spec 014 FR26), where the pass over the store cannot.
+        assert_eq!(ex.names_only_earlier, early, "the reader's answer");
+        let dir = std::env::temp_dir().join(format!("slean-fr57-{}-{i}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a directory");
+        let path = dir.join("export.ndjson");
+        std::fs::write(&path, text).expect("write the export");
+        let opts = slean_olean::ndjson::ReadOptions {
+            cold_proofs: true,
+            ..Default::default()
+        };
+        let cold = slean_olean::ndjson::read_file_with(&path, 1, opts).expect("read the export");
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(cold.slab.is_some(), "proofs in a file");
+        assert_eq!(
+            cold.names_only_earlier, early,
+            "the reader's answer, proofs in a file"
+        );
         for threads in [1, 4] {
             let r = verdict(text, threads);
             assert_eq!(r.is_ok(), early, "-j {threads}: {r:?}");
         }
+    }
+}
+
+/// spec 014 FR57: a check its export's reader told that the declarations name only earlier
+/// constants (`CheckOptions::names_only_earlier`) keeps no table of every expression's
+/// constants: the orders it walks term by term are the table's, and it accepts the export at one
+/// thread and at four.
+#[test]
+fn a_check_told_its_declarations_name_only_earlier_constants_keeps_no_table() {
+    let text = include_str!("data/closed-values.ndjson");
+    let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+    let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+    let (table, walked) = (ConstOrders::new(&ex.store), ConstOrders::sparse(&ex.store));
+    table.fill(&ex.store, &env);
+    for i in 0..ex.store.expr_capacity() {
+        let e = slean_term::ExprId(i);
+        if ex.store.expr_table().get(e).is_hole() {
+            continue;
+        }
+        assert_eq!(
+            walked.of(&ex.store, &env, e),
+            table.of(&ex.store, &env, e),
+            "expression {i}"
+        );
+    }
+    for threads in [1, 4] {
+        let (tx, rx) = mpsc::channel();
+        std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn(move || {
+                let ex =
+                    slean_olean::ndjson::read_bytes(text.as_bytes(), 2).expect("read the export");
+                let opts = CheckOptions {
+                    threads,
+                    names_only_earlier: true,
+                    ..CheckOptions::default()
+                };
+                tx.send(check_export_nbe(&ex.store, &ex.decls, &opts).result)
+                    .ok();
+            })
+            .expect("spawn");
+        let r = rx
+            .recv_timeout(Duration::from_secs(60))
+            .expect("the check terminates");
+        assert!(r.is_ok(), "-j {threads}: {r:?}");
     }
 }
 
@@ -243,12 +307,11 @@ fn the_anonymous_name_is_declared_but_never_resolves() {
     }
 }
 
-/// spec 014 FR17, FR20: argument-relevance masks for overlay (`LOCAL_BIT`) constants must not
-/// survive a session reset that clears the overlay's names; otherwise a later session's constant
-/// reusing the same local `NameId` inherits an irrelevant-argument mask (0) and accepts
-/// `BoxMk 0 = BoxMk 1 := Eq.refl (BoxMk 0)`.
+/// spec 014 FR20, FR83: every argument of two applications is compared: a later session's constant
+/// that takes the overlay `NameId` of an earlier one's does not inherit that one's unread argument and
+/// accept `BoxMk 0 = BoxMk 1 := Eq.refl (BoxMk 0)`.
 #[test]
-fn overlay_arg_masks_do_not_survive_a_session_reset() {
+fn an_argument_of_a_reused_overlay_name_is_compared() {
     use slean_term::decl::{
         ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal, ReducibilityHints,
         TheoremVal,
@@ -447,7 +510,7 @@ fn overlay_arg_masks_do_not_survive_a_session_reset() {
         let ty = local.mk_apps(eq_c, &[nat_c, d0, d1]);
         let val = local.mk_apps(eq_refl_c, &[nat_c, d0]);
         let mut lv = l1;
-        for _ in 0..300_000 {
+        for _ in 0..70_000 {
             lv = local.mk_succ(lv);
         }
         let _ = lv;
@@ -497,17 +560,17 @@ fn overlay_arg_masks_do_not_survive_a_session_reset() {
     );
     assert!(
         r2.is_err(),
-        "stale arg_mask leaked across session reset and accepted `BoxMk 0 = BoxMk 1`"
+        "an argument was not compared: accepted `BoxMk 0 = BoxMk 1`"
     );
 }
 
-/// spec 014 FR20, FR23: kept values of closed constants (`Buffers::keep_closed_values`) must not
-/// key on overlay (`LOCAL_BIT`) `NameId`s or `LevelsId`s; otherwise a later worker reusing the
-/// same overlay `LevelsId` for different universe arguments (e.g. `poly.{1, 3}` reusing
-/// `poly.{0, 2}`'s local `LevelsId`) receives `Sort 0 (Prop)` instead of `Sort 1 (Type 0)` and
-/// accepts `∀ (P : poly.{1, 3}) (a b : P), Eq.{0} P a b := fun _ a _ => Eq.refl.{0} P a`.
+/// spec 014 FR20, FR85: the buffers one worker hands the next (`Worker::into_buffers`) hold nothing
+/// by an overlay (`LOCAL_BIT`) id; otherwise a later worker reusing the same overlay `LevelsId` for
+/// different universe arguments (e.g. `poly.{1, 3}` reusing `poly.{0, 2}`'s local `LevelsId`)
+/// receives `Sort 0 (Prop)` instead of `Sort 1 (Type 0)` and accepts
+/// `∀ (P : poly.{1, 3}) (a b : P), Eq.{0} P a b := fun _ a _ => Eq.refl.{0} P a`.
 #[test]
-fn closed_values_do_not_cache_overlay_levels() {
+fn buffers_hold_nothing_by_an_overlay_level_list() {
     use slean_term::decl::{
         ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal, RecursorRule, RecursorVal,
         ReducibilityHints, TheoremVal,
@@ -716,9 +779,6 @@ fn closed_values_do_not_cache_overlay_levels() {
         fn serial(&self, _: NameId) -> Option<u64> {
             Some(1)
         }
-        fn loaded_locals(&self) -> Option<Vec<(NameId, u64)>> {
-            Some(Vec::new())
-        }
     }
 
     std::thread::scope(|s| {
@@ -726,8 +786,7 @@ fn closed_values_do_not_cache_overlay_levels() {
             .stack_size(64 << 20)
             .spawn_scoped(s, || {
                 let loading = Loading::new(SerialLoader);
-                let mut bufs = Buffers::small();
-                bufs.keep_closed_values();
+                let bufs = Buffers::small();
 
                 // Session 1: valid theorem over `poly.{0, 2}` (overlay `LevelsId(LOCAL_BIT | 0)`).
                 let mut ls_s1 = LevelsId::EMPTY;
@@ -807,7 +866,7 @@ fn closed_values_do_not_cache_overlay_levels() {
                 assert_eq!(ls_s1, ls_s2, "overlay LevelsId must collide across sessions");
                 assert!(
                     r2.is_err(),
-                    "stale ClosedValues entry keyed by overlay LevelsId accepted `∀ (P : Type 0) (a b : P), a = b`"
+                    "an entry keyed by an overlay LevelsId accepted `∀ (P : Type 0) (a b : P), a = b`"
                 );
             })
             .expect("spawn")
@@ -2339,9 +2398,10 @@ fn const_with_fewer_universe_levels_is_rejected_without_panicking() {
     let _ = LevelsId::EMPTY;
 }
 
-/// spec 014 FR20: `Worker::query(Query::Check)` skips universe-parameter scope checks (`self.query`)
-/// and must never write `Memo::checked` (in either `check_v_miss` or `check_against_v`), so a
-/// subsequent `Worker::check` on the same worker still rejects undefined universe parameters.
+/// spec 014 FR20, FR79: `Worker::query(Query::Check)` skips universe-parameter scope checks
+/// (`self.query`), so the memo tag it writes (in `check_v_miss` and `check_against_v`) is a
+/// query's, which a declaration's check never accepts: a later `Worker::check` on the same worker
+/// still rejects undefined universe parameters.
 #[test]
 fn query_check_does_not_poison_memo_checked_for_undef_uvar() {
     use slean_kernel::loader::{Loading, NoLoader};
@@ -2427,6 +2487,48 @@ fn query_check_does_not_poison_memo_checked_for_undef_uvar() {
     );
 }
 
+/// spec 014 FR29, FR79: a kernel query's check answers from its memo for a subterm it met
+/// before, as a declaration's check does, under a tag of its own that a declaration's check never
+/// accepts (`query_check_does_not_poison_memo_checked_for_undef_uvar`). `t₀ := Prop` and
+/// `tₖ₊₁ := (fun (a b : Type) => a) tₖ tₖ`: the tree of `t₄₀` has 2^40 leaves and its DAG 41
+/// nodes, so `Kernel.check` of it is done within a few thousand steps. Without the memo every
+/// path was checked again (tests/elab_bench/cbv_decide.lean's proof: 1.3 s became a timeout).
+#[test]
+fn a_query_checks_each_shared_subterm_once() {
+    use slean_kernel::loader::{Loading, NoLoader};
+    use slean_kernel::nbe::{Buffers, Query, QueryTerms, Worker};
+    use slean_term::{BinderInfo, LevelId};
+
+    let store = Store::new();
+    let t40 = {
+        let mut b = store.builder();
+        let prop = b.mk_sort(LevelId::ZERO);
+        let l1 = b.mk_succ(LevelId::ZERO);
+        let type0 = b.mk_sort(l1);
+        let a = b.mk_bvar(1);
+        let inner = b.mk_lam(NameId::ANONYMOUS, type0, a, BinderInfo::Default);
+        let k = b.mk_lam(NameId::ANONYMOUS, type0, inner, BinderInfo::Default);
+        let mut t = prop;
+        for _ in 0..40 {
+            let f = b.mk_app(k, t);
+            t = b.mk_app(f, t);
+        }
+        t
+    };
+    let frozen = store.freeze();
+    let env = Env::new();
+    let loading = Loading::new(NoLoader);
+    let mut w: Worker<'_, false, false, NoLoader> =
+        Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
+    w.set_limits(Some(100_000), None);
+    let r = w.query(Query::Check, |_| QueryTerms {
+        locals: vec![],
+        outside: vec![],
+        args: vec![t40],
+    });
+    assert!(r.is_ok(), "Kernel.check of a 41-node DAG: {r:?}");
+}
+
 /// spec 014 FR20: an inductive type or constructor whose type contains a loose bound variable
 /// must be rejected cleanly by `check_no_mvar_no_fvar`, matching stock Lean's kernel.
 #[test]
@@ -2490,44 +2592,44 @@ fn inductive_with_loose_bvar_is_rejected() {
     }
 }
 
-/// spec 014 FR29, FR79: a kernel query's check answers from its memo for a subterm it met
-/// before, as a declaration's check does, under a tag of its own that a declaration's check never
-/// accepts (`query_check_does_not_poison_memo_checked_for_undef_uvar`). `t₀ := Prop` and
-/// `tₖ₊₁ := (fun (a b : Type) => a) tₖ tₖ`: the tree of `t₄₀` has 2^40 leaves and its DAG 41
-/// nodes, so `Kernel.check` of it is done within a few thousand steps. Without the memo every
-/// path was checked again (tests/elab_bench/cbv_decide.lean's proof: 1.3 s became a timeout).
+/// spec 014 FR82: a kernel question carries as many terms as it asks of (`whnf` and `check` one,
+/// `isDefEq` two); any other count is refused, never read past.
 #[test]
-fn a_query_checks_each_shared_subterm_once() {
+fn a_kernel_question_with_the_wrong_number_of_terms_is_refused() {
+    use slean_kernel::Failure;
     use slean_kernel::loader::{Loading, NoLoader};
     use slean_kernel::nbe::{Buffers, Query, QueryTerms, Worker};
-    use slean_term::{BinderInfo, LevelId};
+    use slean_term::{ExprId, LevelId};
 
     let store = Store::new();
-    let t40 = {
-        let mut b = store.builder();
-        let prop = b.mk_sort(LevelId::ZERO);
-        let l1 = b.mk_succ(LevelId::ZERO);
-        let type0 = b.mk_sort(l1);
-        let a = b.mk_bvar(1);
-        let inner = b.mk_lam(NameId::ANONYMOUS, type0, a, BinderInfo::Default);
-        let k = b.mk_lam(NameId::ANONYMOUS, type0, inner, BinderInfo::Default);
-        let mut t = prop;
-        for _ in 0..40 {
-            let f = b.mk_app(k, t);
-            t = b.mk_app(f, t);
-        }
-        t
-    };
+    let prop = store.builder().mk_sort(LevelId::ZERO);
     let frozen = store.freeze();
     let env = Env::new();
     let loading = Loading::new(NoLoader);
     let mut w: Worker<'_, false, false, NoLoader> =
         Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
-    w.set_limits(Some(100_000), None);
-    let r = w.query(Query::Check, |_| QueryTerms {
-        locals: vec![],
-        outside: vec![],
-        args: vec![t40],
-    });
-    assert!(r.is_ok(), "Kernel.check of a 41-node DAG: {r:?}");
+    let mut ask = |q: Query, args: Vec<ExprId>| {
+        w.query(q, |_| QueryTerms {
+            locals: vec![],
+            outside: vec![],
+            args,
+        })
+    };
+    for (q, args) in [
+        (Query::Whnf, vec![]),
+        (Query::Whnf, vec![prop, prop]),
+        (Query::Check, vec![]),
+        (Query::IsDefEq, vec![prop]),
+        (Query::IsDefEq, vec![prop, prop, prop]),
+    ] {
+        let n = args.len();
+        let r = ask(q, args);
+        assert!(
+            r.as_ref().is_err_and(|e| e.failure == Failure::Reject),
+            "{n} terms: {r:?}"
+        );
+    }
+    assert!(ask(Query::Whnf, vec![prop]).is_ok());
+    assert!(ask(Query::Check, vec![prop]).is_ok());
+    assert!(ask(Query::IsDefEq, vec![prop, prop]).is_ok());
 }

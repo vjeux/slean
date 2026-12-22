@@ -116,7 +116,8 @@ struct State {
     taken: rustc_hash::FxHashSet<String>,
     /// The files of the chains the workers are validating.
     running: rustc_hash::FxHashSet<String>,
-    /// The live workers, started by the first submit after none ran.
+    /// The live workers: one started by the first submit, more as the walk comes to chains none
+    /// of them started ([`before_walk`]).
     workers: Vec<std::thread::JoinHandle<()>>,
 }
 
@@ -158,7 +159,12 @@ fn work() {
                         s.running.extend(chain.iter().cloned());
                         break chain;
                     }
-                    None => s = q.ready.wait(s).unwrap_or_else(|e| e.into_inner()),
+                    // Its place in the process's thread budget lent while it waits (spec 010 FR58).
+                    None => {
+                        s = slean_base::concurrency::yielding(|| {
+                            q.ready.wait(s).unwrap_or_else(|e| e.into_inner())
+                        })
+                    }
                 }
             }
         };
@@ -201,13 +207,21 @@ pub fn before_walk(path: &str) -> bool {
     let mut s = lock(q);
     if s.running.contains(path) {
         while s.running.contains(path) {
-            s = q.done.wait(s).unwrap_or_else(|e| e.into_inner());
+            // Its place in the process's thread budget lent while it waits (spec 010 FR58).
+            s = slean_base::concurrency::yielding(|| {
+                q.done.wait(s).unwrap_or_else(|e| e.into_inner())
+            });
         }
         return true;
     }
     if let Some(first) = s.queued.get(path).cloned()
         && s.taken.insert(first.clone())
     {
+        // The walk came to a chain no worker had started: the workers fall behind it, and one
+        // more starts while chains wait (spec 010 FR58).
+        if !s.jobs.is_empty() {
+            start_worker(&mut s);
+        }
         drop(s);
         // The workers still get the modules its module imports, as when one of them takes it.
         if first.ends_with(".olean") {
@@ -234,22 +248,33 @@ fn enqueue(chains: Vec<Vec<String>>) {
         }
     }
     if queued && s.workers.is_empty() {
-        let n = std::thread::available_parallelism()
-            .map_or(1, |n| n.get())
-            .clamp(2, 16)
-            - 1;
-        for _ in 0..n {
-            if let Ok(h) = std::thread::Builder::new()
-                .name("slean-prevalidate".into())
-                .spawn(work)
-            {
-                s.workers.push(h);
-            }
-        }
+        start_worker(&mut s);
     }
     drop(s);
     if queued {
         q.ready.notify_all();
+    }
+}
+
+/// Starts a worker, holding a place in the process's thread budget while it lives, lent back while
+/// it waits for a chain ([`work`]); none while the budget has none left: the walk then validates
+/// what it reads itself (spec 010 FR58).
+fn start_worker(s: &mut State) {
+    // At most a session's share of the budget while sessions run (spec 010 FR58).
+    if s.workers.len() >= slean_base::concurrency::share() {
+        return;
+    }
+    let Some(place) = slean_base::concurrency::acquire_worker() else {
+        return;
+    };
+    if let Ok(h) = std::thread::Builder::new()
+        .name("slean-prevalidate".into())
+        .spawn(move || {
+            let _place = place;
+            work()
+        })
+    {
+        s.workers.push(h);
     }
 }
 

@@ -87,7 +87,6 @@ fn assert_same(got: &[u8], expected: &[u8]) {
 
 /// spec 017 FR2: every constant read is the one Lean's exporter writes.
 #[test]
-#[ignore = "stock Lean 4.33.1 has no leanexport"]
 fn whole_environment_is_leanexports() {
     let expected = leanexport(&["Init.Prelude"]);
     assert!(expected.len() > 1_000_000);
@@ -96,7 +95,6 @@ fn whole_environment_is_leanexports() {
 
 /// spec 017 FR2: named constants read as Lean's exporter writes them.
 #[test]
-#[ignore = "stock Lean 4.33.1 has no leanexport"]
 fn named_constants_are_leanexports() {
     let cs = [
         "Nat.add",
