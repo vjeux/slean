@@ -370,8 +370,8 @@ pub struct Splice {
     /// The parser's state and the command state after the spliced commands.
     pub parser_state: lean_types::lean::parser::module::ModuleParserState,
     pub cmd_state: CmdState,
-    /// Every command before it, the latest first.
-    pub rev_cmds: lean_types::List<lean_types::init::prelude::Syntax>,
+    /// Every command before it.
+    pub cmds: lean_obj::LArray<lean_types::init::prelude::Syntax>,
 }
 
 /// What the language server's splice moves the spliced commands with ([`crate::reuse::rebase`]):
@@ -506,13 +506,13 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
 /// the edited commands left `cmd_state`, the later commands' snapshots taken from the loaded
 /// snapshot (the last one's state patched, FR3) up to the first that read what the edited commands
 /// changed, with what the run elaborates on with; `None` to elaborate every later command.
-/// `edited` holds the commands before, the latest first; `next` makes the task of the command after
+/// `edited` holds the commands before; `next` makes the task of the command after
 /// the spliced ones, given where it starts.
 pub fn try_splice(
     pos: usize,
     cmd_state: &CmdState,
     file_map: &lean_types::lean::data::position::FileMap,
-    edited: &lean_types::List<lean_types::init::prelude::Syntax>,
+    edited: &lean_obj::LArray<lean_types::init::prelude::Syntax>,
     next: impl FnOnce(&lean_types::init::prelude::PosRaw) -> SnapshotTask<CommandParsedSnapshot>,
 ) -> Option<Splice> {
     use lean_types::lean::data::position::FileMapApi as _;
@@ -657,7 +657,7 @@ fn splice(
     a: &Armed,
     new_state: &CmdState,
     file_map: &lean_types::lean::data::position::FileMap,
-    edited: &lean_types::List<lean_types::init::prelude::Syntax>,
+    edited: &lean_obj::LArray<lean_types::init::prelude::Syntax>,
     next: impl FnOnce(&lean_types::init::prelude::PosRaw) -> SnapshotTask<CommandParsedSnapshot>,
 ) -> Result<(Splice, SplicedCommands), String> {
     let started = std::time::Instant::now();
@@ -689,12 +689,12 @@ fn splice(
     // collected for their syntax (a version the language server cancelled may have left frames of
     // its own commands at the same positions), all of them.
     let _ = new_state.env().checked().get();
-    // `edited` holds the commands before the cut, the latest first: those starting at or after the
+    // `edited` holds the commands before the cut: those starting at or after the
     // first edited command's start are the edited ones, each matched to the frame of its own
     // elaboration by its syntax (a version cancelled midway may have left a frame for the same text
     // at the same position, missing the reads it never made).
     let mut wanted: Vec<lean_obj::Obj> = Vec::new();
-    for stx in edited.iter() {
+    for stx in edited.iter().collect::<Vec<_>>().into_iter().rev() {
         let Some(p) = slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
             .get()
             .and_then(|p| p.byte_idx().to_u64())
@@ -964,7 +964,7 @@ fn splice(
     // one's, and each moved onto the new text), and what the run elaborates on with after them.
     let mut cmds: Vec<CommandParsedSnapshot> = Vec::with_capacity(until - j);
     let mut given = Vec::new();
-    let mut rev_cmds = edited.clone();
+    let mut before = edited.clone();
     let mut parser_state = oc.cmds[until - 1].parser_state().clone();
     let mut cmd_state = final_state.clone();
     for idx in j..until {
@@ -979,7 +979,7 @@ fn splice(
                     patch(&oc.state_after(idx))?
                 };
                 let state = r.cmd_state(&state)?;
-                rev_cmds = lean_types::List::cons(c.stx().clone(), rev_cmds);
+                before = before.push(c.stx().clone());
                 // The moved command is found by its syntax, as an elaborated one is, by the version's
                 // keep and by a later edit's decision.
                 let old_pos = spans[idx].0;
@@ -1005,7 +1005,7 @@ fn splice(
                     }
                     None => c.stx().clone(),
                 };
-                rev_cmds = lean_types::List::cons(stx, rev_cmds);
+                before = before.push(stx);
                 if dl != 0 {
                     c = shift_command(c, dl);
                 }
@@ -1052,7 +1052,7 @@ fn splice(
             head,
             parser_state,
             cmd_state,
-            rev_cmds,
+            cmds: before,
         },
         spliced,
     ))

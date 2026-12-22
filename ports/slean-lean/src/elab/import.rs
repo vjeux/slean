@@ -1237,8 +1237,8 @@ pub(crate) fn stale_file(
     }
     let read: rustc_hash::FxHashSet<_> = files.iter().flatten().collect();
     let mut at = ReadNow::default();
-    let header = crate::env::environment::header(env);
-    header.module_names().iter().find_map(|m| {
+    let modules = crate::env::environment::all_imported_module_names(env);
+    modules.iter().find_map(|m| {
         if crate::data::data::name_map::basic::name_map_find_q(arts, m)
             .get()
             .is_some()

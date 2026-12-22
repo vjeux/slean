@@ -1367,7 +1367,7 @@ pub fn char_lit_fn_aux(start_pos: usize, c: &ParserContext, s: ParserState) -> P
 /// `strLitFnAux startPos includeWhitespace c s`.
 pub fn str_lit_fn_aux(
     start_pos: usize,
-    include_whitespace: bool,
+    mut include_whitespace: bool,
     c: &ParserContext,
     mut s: ParserState,
 ) -> ParserState {

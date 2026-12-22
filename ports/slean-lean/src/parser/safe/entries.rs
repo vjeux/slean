@@ -86,6 +86,11 @@ pub fn input_context_at_end(x0: &InputContext, x1: &PosRaw) -> bool {
     }
 }
 
+/// `Lean.Parser.InputContext.get`.
+pub fn input_context_get(x0: &InputContext, x1: &PosRaw) -> char {
+    char_of(slean_rt::string::utf8_get(x0.input_string(), x1.byte_idx()))
+}
+
 /// `Lean.Parser.InputContext.input`: the input up to `endPos`.
 #[lean_obj::lean_export("Lean.Parser.InputContext.input", boxed)]
 pub fn input_context_input(x0: &InputContext) -> LString {

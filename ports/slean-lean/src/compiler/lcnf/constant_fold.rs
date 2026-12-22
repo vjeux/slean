@@ -2577,8 +2577,9 @@ pub fn nat_wrapper_mk_lit_lam(
     of_nat_name: Name,
     x: Obj,
 ) -> Res<LetValue> {
-    let n = Closure::from_obj(to_nat).apply1(x);
-    let helper_id = mk_aux_lit_entry(fm, inst_literal_nat, n, name(&["_x"]))?;
+    // (`mkAuxLit`: `mkLit` through the instance, then `mkAuxLetDecl`)
+    let n = mk_lit_d(fm, &inst_literal_nat, Closure::from_obj(to_nat).apply1(x))?;
+    let helper_id = mk_aux_let_decl_entry(fm, n, name(&["_x"]))?;
     Ok(LetValue::r#const(
         of_nat_name,
         lean_types::List::nil(),

@@ -539,30 +539,27 @@ pub fn compile_lean_module(
             let has_errors = log.has_error_from(out_log_pos);
             let code = out.exit_code();
             if code == 1 && has_errors {
-                Err(Failed(log.pos()))
+                return Err(Failed(log.pos()));
             } else if code != 0 || has_errors {
-                Err(log.error(&format!("Lean exited with code {code}")))
-            } else {
-                Ok(Obj::boxed(0))
+                return Err(log.error(&format!("Lean exited with code {code}")));
             }
-        });
-        ran?;
-        if postpone && let (Some(ir_file), Some(c_file)) = (art(6), art(7)) {
-            create_parent_dirs(log, &ir_file)?;
-            create_parent_dirs(log, &c_file)?;
-            let ir_args = spawn(
-                &s(&leanir),
-                vec![s(&setup_file), s(&ir_file), s(&c_file)],
-                vec![("LEAN_PATH", search_path(&lean_path))],
-            );
-            if let Err(e) = proc_in(log, &ir_args, false, &LOption::none()) {
-                if let Some(olean_file) = art(1) {
-                    let _ = crate::util::io::remove_file_if_exists(&olean_file);
+            if postpone && let (Some(ir_file), Some(c_file)) = (art(6), art(7)) {
+                create_parent_dirs(log, &ir_file)?;
+                create_parent_dirs(log, &c_file)?;
+                let ir_args = spawn(
+                    &s(&leanir),
+                    vec![s(&setup_file), s(&ir_file), s(&c_file)],
+                    vec![("LEAN_PATH", search_path(&lean_path))],
+                );
+                if let Err(e) = proc_in(log, &ir_args, false, &LOption::none()) {
+                    if let Some(olean_file) = art(1) {
+                        let _ = crate::util::io::remove_file_if_exists(&olean_file);
+                    }
+                    return Err(e);
                 }
-                return Err(e);
             }
-        }
-        Ok(Obj::boxed(0))
+            Ok(Obj::boxed(0))
+        })
     })
 }
 

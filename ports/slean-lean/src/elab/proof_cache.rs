@@ -316,7 +316,7 @@ fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u1
     }
     let mut h = blake3::Hasher::new();
     h.update(b"modules\0");
-    for n in header.module_names().iter() {
+    for n in crate::env::environment::all_imported_module_names(env).iter() {
         let name = crate::env::native_slean::dotted(n)?;
         h.update(name.as_bytes());
         h.update(&[0]);

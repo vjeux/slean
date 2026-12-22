@@ -852,6 +852,14 @@ pub(crate) fn with_bv_logical_cache(
     Ok(res)
 }
 
+/// `M.getHyps`: the hypotheses being reflected.
+pub fn get_hyps(
+    m: &mut ReifyM<'_>,
+) -> LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp> {
+    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::ContextApi;
+    m.ctx().hypotheses().clone()
+}
+
 /// `M.simplifyBinaryProof' mkFRefl fst fproof mkSRefl snd sproof`, its export: both proofs when
 /// either is present, the missing one `mkFRefl fst` or `mkSRefl snd`; none when both are
 /// missing.

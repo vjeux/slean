@@ -177,13 +177,6 @@ pub(crate) fn recorded_hints_tree(
     hints.discr_tree().clone()
 }
 
-/// `recordExtGenAccess unificationHintExtension.ext.toEnvExtension`: the hints' generation, as
-/// `getRecordedHints` records it (for a search that read the hints without it: the native
-/// resolution, spec 023 FR83).
-pub(crate) fn record_hints_access(m: &mut crate::core::rt::core_m::CoreM<'_>) -> MetaResult<()> {
-    crate::meta::imports::record_ext_gen_access(m, hints_env_extension())
-}
-
 /// `unificationHintExtension.ext.toEnvExtension`.
 pub(crate) fn hints_env_extension() -> lean_types::lean::environment::EnvExtension<lean_obj::Obj> {
     use lean_types::lean::environment::PersistentEnvExtensionApi as _;

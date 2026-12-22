@@ -133,15 +133,13 @@ pub fn natives_of(
 /// may the run's import be `env`, or start from it. Its extensions' states are what those modules'
 /// functions answered, and more of such a module is read.
 pub(crate) fn same_natives(env: &lean_types::lean::environment::LeanEnvironment) -> bool {
-    use lean_types::lean::environment::EnvironmentHeaderApi as _;
     let (its, ours) = (natives_of(env), native_imports());
     if its.is_none() && ours.as_ref().is_none_or(|n| n.is_empty()) {
         return true;
     }
     let native = |of: &Option<std::sync::Arc<_>>, m| native_import_in(of.as_deref(), m);
-    let header = crate::env::environment::header(env);
-    let mut modules = header.module_names().iter();
-    modules.all(|m| native(&its, m) == native(&ours, m))
+    let modules = crate::env::environment::all_imported_module_names(env);
+    modules.iter().all(|m| native(&its, m) == native(&ours, m))
 }
 
 /// The run's native imports in order, part of what an import is asked for ([`same_natives`]).

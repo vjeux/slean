@@ -808,7 +808,7 @@ fn parse_cmd_unchanged(
     resolve(prom, old.with_next_cmd_snap_q(LOption::some(next)));
 }
 
-/// `process.parseCmd old? parserState cmdState prom sync parseCancelTk revCmds` (private): the
+/// `process.parseCmd old? parserState cmdState prom sync parseCancelTk cmds` (private): the
 /// next command parsed (or the old one reused when it is before the edit or unchanged) and its
 /// snapshot resolved into `prom`, then elaborated (in a new task when `sync`, as the
 /// fast-forwarding path is left), the following command parsed after it.
@@ -849,7 +849,7 @@ pub fn process_parse_cmd(
             parser_state.pos().byte_idx().to_u64().unwrap_or(0) as usize,
             &cmd_state,
             ictx.file_map(),
-            &rev_cmds,
+            &cmds,
             |start| {
                 let prom = next.insert(new_promise::<CommandParsedSnapshot>());
                 snapshot_task(
@@ -871,7 +871,7 @@ pub fn process_parse_cmd(
                 next,
                 sync,
                 parse_cancel_tk,
-                s.rev_cmds,
+                s.cmds,
                 ctx,
             );
         }
