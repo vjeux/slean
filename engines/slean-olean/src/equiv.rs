@@ -724,8 +724,8 @@ fn uniq_mismatch(
 /// join point, the order of its parameters: Lean's compiler orders a join point's parameters by its
 /// free variables' names, hash first, so a renaming reorders them (and its jumps' arguments). Each
 /// side's join point parameters are taken in the order its body first reads them (unread ones last,
-/// in their order); everything else, a declaration's own parameters and a local function's
-/// included, compares in its exact order.
+/// those its jumps hand to unread parameters included); everything else, a declaration's own parameters
+/// and a local function's included, compares in its exact order.
 struct Lcnf<'c, 'a> {
     cmp: &'c mut Cmp<'a>,
     /// Where the comparison first found the two sides apart, for a difference's message.
@@ -733,9 +733,21 @@ struct Lcnf<'c, 'a> {
     /// Each side's join points' parameter orders, by the join point's `_uniq` name.
     orders: [FxHashMap<Vec<u64>, Vec<usize>>; 2],
     /// Each side's join points' interchangeable parameters: ranges of positions in their order
-    /// holding parameters the body never reads, of one type and borrow flag, whose jumps'
+    /// holding parameters the body never reads, of one type and borrow flag, handed on by the same
+    /// jumps to parameters that are interchangeable themselves, whose jumps'
     /// arguments compare as a set (which of them gets which argument cannot be observed).
     alike: [FxHashMap<Vec<u64>, Vec<std::ops::Range<usize>>>; 2],
+}
+
+/// What a join point's body does with the variables around it ([`Lcnf::reads`]).
+#[derive(Default)]
+struct Reads {
+    /// The `_uniq` names it reads, in order.
+    read: Vec<Vec<u64>>,
+    /// Those a jump hands to a parameter interchangeable with others: which jump (numbered in the
+    /// order they are met) and which of its join point's ranges ([`Lcnf::alike`]).
+    handed: Vec<(Vec<u64>, usize, usize)>,
+    jumps: usize,
 }
 
 /// `Code`'s constructors (src/Lean/Compiler/LCNF/Basic.lean).
@@ -1121,9 +1133,10 @@ impl<'a> Lcnf<'_, 'a> {
     }
 
     /// A join point's parameters (`Param`s: `fvarId` first) in the order `body` first reads them,
-    /// then those it never reads by their type's shape and borrow flag (Mathlib.Tactic.IntervalCases
-    /// under DEC-9: unused parameters declared in another order), the rest in their order; and the
-    /// ranges of that order holding unread parameters alike in type and flag (interchangeable).
+    /// then those it never reads by their type's shape, borrow flag (Mathlib.Tactic.IntervalCases
+    /// under DEC-9: unused parameters declared in another order) and the jumps that hand them to
+    /// interchangeable parameters, the rest in their order; and the
+    /// ranges of that order holding unread parameters alike in all of it (interchangeable).
     fn param_order(
         &mut self,
         side: usize,
@@ -1134,10 +1147,10 @@ impl<'a> Lcnf<'_, 'a> {
         for &p in params {
             names.push(self.binder(side, p)?);
         }
-        let mut reads = Vec::new();
+        let mut reads = Reads::default();
         self.reads(side, body, &mut reads)?;
         let mut order: Vec<usize> = Vec::new();
-        for r in &reads {
+        for r in &reads.read {
             if let Some(i) = names.iter().position(|n| n.as_ref() == Some(r))
                 && !order.contains(&i)
             {
@@ -1145,14 +1158,20 @@ impl<'a> Lcnf<'_, 'a> {
             }
         }
         let img = self.img(side);
-        let key = |i: usize| -> Result<(String, Vec<u8>)> {
+        type Key = (String, Vec<u8>, Vec<(usize, usize)>);
+        let key = |i: usize| -> Result<Key> {
+            let handed = (reads.handed.iter())
+                .filter(|(n, ..)| names[i].as_ref() == Some(n))
+                .map(|&(_, jump, range)| (jump, range))
+                .collect();
             let o = img.obj(params[i])?;
-            if o.num_objs() != 3 {
-                return Ok((String::new(), o.scalars().to_vec()));
-            }
-            Ok((shape(img, o.field(2)?)?, o.scalars().to_vec()))
+            let ty = match o.num_objs() {
+                3 => shape(img, o.field(2)?)?,
+                _ => String::new(),
+            };
+            Ok((ty, o.scalars().to_vec(), handed))
         };
-        let mut unread: Vec<(usize, (String, Vec<u8>))> = (0..params.len())
+        let mut unread: Vec<(usize, Key)> = (0..params.len())
             .filter(|i| !order.contains(i))
             .map(|i| Ok((i, key(i)?)))
             .collect::<Result<_>>()?;
@@ -1174,8 +1193,11 @@ impl<'a> Lcnf<'_, 'a> {
     }
 
     /// The `_uniq` names `code` reads on `side`, in order (a jump's arguments in its join point's
-    /// order, a nested join point's order recorded on the way).
-    fn reads(&mut self, side: usize, code: Ptr, out: &mut Vec<Vec<u64>>) -> Result<()> {
+    /// order, a nested join point's order recorded on the way), and those its jumps hand to
+    /// interchangeable parameters, which nothing reads: no order tells those apart (`simplify` of
+    /// tests/lean/adversarial/meta/metadata_of_equal_content.lean, whose `if` ends in a jump on to the
+    /// next join point; stock Lean itself orders them otherwise after other declarations).
+    fn reads(&mut self, side: usize, code: Ptr, out: &mut Reads) -> Result<()> {
         let img = self.img(side);
         let mut code = code;
         loop {
@@ -1184,14 +1206,14 @@ impl<'a> Lcnf<'_, 'a> {
             }
             let o = img.obj(code)?;
             if !o.is_ctor() {
-                return self.reads_any(side, code, out);
+                return self.reads_any(side, code, &mut out.read);
             }
             match (o.tag(), o.num_objs()) {
                 (CODE_LET, 2) => {
                     // `LetDecl` (`fvarId binderName type value`): what its type and value read.
                     let d = img.obj(o.field(0)?)?;
                     for k in 2..d.num_objs() {
-                        self.reads_any(side, d.field(k)?, out)?;
+                        self.reads_any(side, d.field(k)?, &mut out.read)?;
                     }
                 }
                 (CODE_FUN | CODE_JP, 2) => {
@@ -1210,17 +1232,28 @@ impl<'a> Lcnf<'_, 'a> {
                 }
                 (CODE_JMP, 2) => {
                     let args: Vec<Ptr> = img.array(o.field(1)?)?.collect();
-                    for i in self.order_of(side, o.field(0)?, args.len())? {
-                        self.reads_any(side, args[i], out)?;
+                    let alike = self.alike_of(side, o.field(0)?, args.len())?;
+                    out.jumps += 1;
+                    let order = self.order_of(side, o.field(0)?, args.len())?;
+                    for (at, i) in order.into_iter().enumerate() {
+                        match alike.iter().position(|r| r.contains(&at)) {
+                            None => self.reads_any(side, args[i], &mut out.read)?,
+                            Some(range) => {
+                                let mut names = vec![];
+                                self.reads_any(side, args[i], &mut names)?;
+                                let jump = out.jumps;
+                                (out.handed).extend(names.into_iter().map(|n| (n, jump, range)));
+                            }
+                        }
                     }
                     return Ok(());
                 }
                 (CODE_CASES, 1) => {
                     let c = img.obj(o.field(0)?)?;
                     if c.num_objs() != 4 {
-                        return self.reads_any(side, code, out);
+                        return self.reads_any(side, code, &mut out.read);
                     }
-                    self.reads_any(side, c.field(2)?, out)?;
+                    self.reads_any(side, c.field(2)?, &mut out.read)?;
                     let alts: Vec<Ptr> = img.array(c.field(3)?)?.collect();
                     for a in alts {
                         let oa = img.obj(a)?;
@@ -1230,8 +1263,8 @@ impl<'a> Lcnf<'_, 'a> {
                     }
                     return Ok(());
                 }
-                (CODE_RETURN, 1) => return self.reads_any(side, o.field(0)?, out),
-                _ => return self.reads_any(side, code, out),
+                (CODE_RETURN, 1) => return self.reads_any(side, o.field(0)?, &mut out.read),
+                _ => return self.reads_any(side, code, &mut out.read),
             }
             code = o.field(1)?;
         }
@@ -2503,6 +2536,102 @@ mod tests {
             !same([0, 1, 2, 3], [21, 20, 22, 23]),
             "the read parameter's argument"
         );
+    }
+
+    /// A compiled declaration over the variables 20 to 22 whose code is two join points and a jump: 1
+    /// returns its parameter 10 and never reads the others (`inner`, each a `_uniq` number and a type's
+    /// name), 2 only jumps on to 1, passing `on` of its own `outer`; and 2 is passed `jump`.
+    fn handed_on(
+        inner: [(u64, &str); 3],
+        outer: [(u64, &str); 3],
+        on: [u64; 3],
+        jump: [u64; 3],
+    ) -> Image {
+        let mut g = Graph::default();
+        fn params(g: &mut Graph, ps: [(u64, &str); 3]) -> Child<usize> {
+            let ps = ps.map(|(n, ty)| {
+                let (fvar, user, ty) = (g.uniq(n), g.name(&format!("p{n}")), g.name(ty));
+                let t = g.expr(4, vec![ty, ANONYMOUS], 0x1234, 0);
+                g.add(GNode::Ctor(0, vec![fvar, user, t], vec![0; 8]))
+            });
+            g.add(GNode::Array(ps.to_vec()))
+        }
+        fn jump_to(g: &mut Graph, target: u64, args: [u64; 3]) -> Child<usize> {
+            let args = args.map(|n| {
+                let v = g.uniq(n);
+                g.add(GNode::Ctor(1, vec![v], vec![]))
+            });
+            let (target, args) = (g.uniq(target), g.add(GNode::Array(args.to_vec())));
+            g.add(GNode::Ctor(CODE_JMP, vec![target, args], vec![]))
+        }
+        fn join_point(
+            g: &mut Graph,
+            n: u64,
+            ps: Child<usize>,
+            body: Child<usize>,
+            then: Child<usize>,
+        ) -> Child<usize> {
+            let (jp, name, unit) = (g.uniq(n), g.name(&format!("_jp.{n}")), g.name("Unit"));
+            let ty = g.expr(4, vec![unit, ANONYMOUS], 0x99, 0);
+            let fun = g.add(GNode::Ctor(0, vec![jp, name, ps, ty, body], vec![]));
+            g.add(GNode::Ctor(CODE_JP, vec![fun, then], vec![]))
+        }
+        let last = jump_to(&mut g, 2, jump);
+        let (ps, body) = (params(&mut g, outer), jump_to(&mut g, 1, on));
+        let second = join_point(&mut g, 2, ps, body, last);
+        let (ps, read) = (params(&mut g, inner), g.uniq(10));
+        let body = g.add(GNode::Ctor(CODE_RETURN, vec![read], vec![]));
+        let code = join_point(&mut g, 1, ps, body, second);
+        let value = g.add(GNode::Ctor(0, vec![code], vec![]));
+        let own = (20..23).map(|n| g.uniq(n)).collect();
+        let sig = g.add(GNode::Array(own));
+        let decl = g.add(GNode::Ctor(0, vec![sig, value, ANONYMOUS], vec![0; 8]));
+        let root = g.add(GNode::Array(vec![decl]));
+        g.write(root)
+    }
+
+    /// spec 001 DEC-9 (`simplify` of tests/lean/compiler/join_point_parameters.lean): what a join point
+    /// only hands on to parameters another one never reads is not read either, so that either's parameters
+    /// may come in another order. Which value is read shows, and so does the type of what isn't (positive
+    /// controls).
+    #[test]
+    fn join_points_compare_up_to_the_order_of_what_they_hand_on() {
+        const NAT: &str = "Nat";
+        let (inner, outer) = (
+            [10, 11, 12].map(|n| (n, NAT)),
+            [13, 14, 15].map(|n| (n, NAT)),
+        );
+        let base = handed_on(inner, outer, [13, 14, 15], [20, 21, 22]);
+        let same = |inner: [usize; 3], outer: [usize; 3], on: [u64; 3], jump: [u64; 3]| {
+            let (ps, qs) = ([10, 11, 12], [13, 14, 15]);
+            let img = handed_on(
+                inner.map(|i| (ps[i], NAT)),
+                outer.map(|i| (qs[i], NAT)),
+                on,
+                jump,
+            );
+            uniq_mismatch(&base, &img, base.root(), img.root(), Renamed::Lcnf)
+                .unwrap()
+                .is_none()
+        };
+        // The first's parameters in another order, the second's, and both.
+        assert!(same([0, 1, 2], [0, 1, 2], [13, 14, 15], [20, 21, 22]));
+        assert!(same([0, 2, 1], [0, 1, 2], [13, 15, 14], [20, 21, 22]));
+        assert!(same([0, 1, 2], [2, 0, 1], [13, 14, 15], [22, 20, 21]));
+        assert!(same([1, 0, 2], [1, 2, 0], [14, 13, 15], [21, 22, 20]));
+        // Another value read: the declaration passes another one, or the second join point does.
+        assert!(!same([0, 1, 2], [0, 1, 2], [13, 14, 15], [21, 20, 22]));
+        assert!(!same([0, 1, 2], [0, 1, 2], [14, 13, 15], [20, 21, 22]));
+        // An unread `UInt8` given what the unread `Nat` got.
+        let typed = |jump| {
+            let (p, q) = ([10, 11, 12], [13, 14, 15]);
+            let ty = [NAT, NAT, "UInt8"];
+            let of = |n: [u64; 3]| [0, 1, 2].map(|i| (n[i], ty[i]));
+            handed_on(of(p), of(q), q, jump)
+        };
+        let (a, b) = (typed([20, 21, 22]), typed([20, 22, 21]));
+        let apart = uniq_mismatch(&a, &b, a.root(), b.root(), Renamed::Lcnf).unwrap();
+        assert!(apart.is_some());
     }
 
     /// spec 001 DEC-9 (Mathlib.Tactic.Translate.Reorder under Stage 4a): a join point's parameter
