@@ -9,7 +9,9 @@
 //!   Database.lean);
 //! - the local time type in effect at a timestamp or a wall time (Zoned/ZoneRules.lean).
 
-use lean_obj::{Int, LArray, LString, Obj, Value as _};
+use super::duration::BILLION;
+use super::exact::Exact;
+use lean_obj::{Int, LArray, LString, Nat, Obj, Value as _};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::init::system::io_error::Error;
 use lean_types::lean_std::time::internal::unit_val::UnitVal;
@@ -26,30 +28,16 @@ use lean_types::{Option as LOption, OptionApi as _};
 
 type IoResult<T> = Result<T, Error>;
 
-fn int_obj(v: i128) -> Obj {
-    if let Ok(v) = i64::try_from(v) {
-        return Int::from_i64(v).into_obj();
-    }
-    // beyond 64 bits: in base 2^62
-    let base = 1i128 << 62;
-    Int::cast_ref(&int_obj(v.div_euclid(base)))
-        .mul(&Int::from_i64(base as i64))
-        .add(&Int::from_i64(v.rem_euclid(base) as i64))
-        .into_obj()
+fn int(v: i64) -> Obj {
+    Int::from_i64(v).into_obj()
 }
 
-fn int_of(o: &Obj) -> i128 {
-    let i = Int::cast_ref(o);
-    i.to_i64()
-        .map_or_else(|| i.to_string().parse().unwrap_or(0), i128::from)
+fn offset(seconds: i64) -> Offset {
+    Offset::from_obj(int(seconds))
 }
 
-fn offset(seconds: i128) -> Offset {
-    Offset::from_obj(int_obj(seconds))
-}
-
-fn unit_val(v: i128) -> UnitVal {
-    UnitVal::from_obj(int_obj(v))
+fn unit_val(v: i64) -> UnitVal {
+    UnitVal::from_obj(int(v))
 }
 
 fn user_error(msg: &str) -> Error {
@@ -57,7 +45,7 @@ fn user_error(msg: &str) -> Error {
 }
 
 /// `Offset.toIsoString offset true`.
-fn iso(seconds: i128) -> LString {
+fn iso(seconds: i64) -> LString {
     super::zoned::offset_to_iso_string(offset(seconds), true)
 }
 
@@ -88,15 +76,15 @@ fn pu32(b: &[u8], i: usize) -> Pr<u32> {
 }
 
 /// `pi32`: big-endian, two's complement (`toInt32`).
-fn pi32(b: &[u8], i: usize) -> Pr<i128> {
-    pu32(b, i).map(|(j, n)| (j, i128::from(n as i32)))
+fn pi32(b: &[u8], i: usize) -> Pr<i64> {
+    pu32(b, i).map(|(j, n)| (j, i64::from(n as i32)))
 }
 
 /// `pi64`: big-endian, two's complement (`toInt64`).
-fn pi64(b: &[u8], i: usize) -> Pr<i128> {
+fn pi64(b: &[u8], i: usize) -> Pr<i64> {
     take(b, i, 8).map(|(j, s)| {
         let a: [u8; 8] = s.try_into().expect("eight bytes");
-        (j, i128::from(i64::from_be_bytes(a)))
+        (j, i64::from_be_bytes(a))
     })
 }
 
@@ -139,14 +127,14 @@ struct Header {
 }
 
 struct RawLocalTimeType {
-    gmt_offset: i128,
+    gmt_offset: i64,
     is_dst: bool,
     abbreviation_index: u8,
 }
 
 struct TzIfV1 {
     header: Header,
-    transition_times: Vec<i128>,
+    transition_times: Vec<i64>,
     transition_indices: Vec<u8>,
     local_time_types: Vec<RawLocalTimeType>,
     abbreviations: Vec<String>,
@@ -400,7 +388,7 @@ fn attempt_or<T>(
 }
 
 /// `digits`: at least one ASCII digit, as a natural number.
-fn digits(s: &str, i: usize) -> Ps<u128> {
+fn digits(s: &str, i: usize) -> Ps<Nat> {
     let run = s[i..].bytes().take_while(u8::is_ascii_digit).count();
     if run == 0 {
         return match next_char(s, i) {
@@ -408,10 +396,13 @@ fn digits(s: &str, i: usize) -> Ps<u128> {
             Some(_) => Err((i, "digit expected".into())),
         };
     }
-    let n = s[i..i + run].bytes().fold(0u128, |n, d| {
-        n.saturating_mul(10).saturating_add(u128::from(d - b'0'))
-    });
-    Ok((i + run, n))
+    Ok((i + run, super::parse::to_nat(&s[i..i + run])))
+}
+
+/// The number `n` when it is `lo … hi`.
+fn within(n: &Nat, lo: i64, hi: i64) -> Option<i64> {
+    let n = i64::try_from(n.to_u64()?).ok()?;
+    (lo..=hi).contains(&n).then_some(n)
 }
 
 /// `manyChars p` for a predicate on characters.
@@ -421,23 +412,16 @@ fn many_chars(s: &str, i: usize, p: impl Fn(char) -> bool) -> (usize, String) {
 }
 
 /// `parseBoundedNat name extra` into `lo … hi`.
-fn parse_bounded_nat(
-    s: &str,
-    i: usize,
-    name: &str,
-    lo: u128,
-    hi: u128,
-    extra: impl Fn(u128) -> bool,
-) -> Ps<u128> {
+fn parse_bounded_nat(s: &str, i: usize, name: &str, lo: i64, hi: i64) -> Ps<i64> {
     let (i, n) = digits(s, i)?;
-    if !extra(n) || n < lo || n > hi {
-        return Err((i, format!("{name} {n} out of range")));
+    match within(&n, lo, hi) {
+        Some(n) => Ok((i, n)),
+        None => Err((i, format!("{name} {n} out of range"))),
     }
-    Ok((i, n))
 }
 
 /// `posixParseSign`.
-fn parse_sign(s: &str, i: usize) -> (usize, i128) {
+fn parse_sign(s: &str, i: usize) -> (usize, i64) {
     if let Ok((j, _)) = pchar(s, i, '-') {
         (j, -1)
     } else if let Ok((j, _)) = pchar(s, i, '+') {
@@ -448,28 +432,26 @@ fn parse_sign(s: &str, i: usize) -> (usize, i128) {
 }
 
 /// `posixParseHMS maxHour`: `h[:mm[:ss]]` in seconds.
-fn parse_hms(s: &str, i: usize, max_hour: u128) -> Ps<i128> {
+fn parse_hms(s: &str, i: usize, max_hour: i64) -> Ps<i64> {
     let (i, h) = digits(s, i)?;
-    if h > max_hour {
+    // (Lean's second bound, 167, is the largest `max_hour`.)
+    let Some(h) = within(&h, 0, max_hour) else {
         return Err((i, format!("hour {h} out of range 0-{max_hour}")));
-    }
-    if h > 167 {
-        return Err((i, format!("hour {h} out of range 0-167")));
-    }
-    let part = |s: &str, i: usize, name: &'static str| -> (usize, u128) {
-        let colon_then = |s: &str, i: usize| -> Ps<u128> {
+    };
+    let part = |s: &str, i: usize, name: &'static str| -> (usize, i64) {
+        let colon_then = |s: &str, i: usize| -> Ps<i64> {
             let (j, _) = pchar(s, i, ':')?;
-            parse_bounded_nat(s, j, name, 0, 59, |_| true)
+            parse_bounded_nat(s, j, name, 0, 59)
         };
         attempt_or(s, i, colon_then, |_, i| Ok((i, 0))).expect("the alternative succeeds")
     };
     let (i, m) = part(s, i, "minute");
     let (i, sec) = part(s, i, "second");
-    Ok((i, (h * 3600 + m * 60 + sec) as i128))
+    Ok((i, h * 3600 + m * 60 + sec))
 }
 
 /// `posixParseOffset`: the POSIX sign is west-positive.
-fn parse_offset(s: &str, i: usize) -> Ps<i128> {
+fn parse_offset(s: &str, i: usize) -> Ps<i64> {
     let (i, sign) = parse_sign(s, i);
     let (i, secs) = parse_hms(s, i, 24)?;
     Ok((i, -sign * secs))
@@ -491,36 +473,29 @@ fn parse_name(s: &str, i: usize) -> Ps<String> {
 /// `posixParseMwdSpec`: `Mm.w.d`.
 fn parse_mwd(s: &str, i: usize) -> Ps<TransitionSpec> {
     let (i, _) = pchar(s, i, 'M')?;
-    let (i, month) = parse_bounded_nat(s, i, "month", 1, 12, |_| true)?;
+    let (i, month) = parse_bounded_nat(s, i, "month", 1, 12)?;
     let (i, _) = pchar(s, i, '.')?;
-    let (i, week) = parse_bounded_nat(s, i, "week", 1, 5, |w| w <= 5)?;
+    let (i, week) = parse_bounded_nat(s, i, "week", 1, 5)?;
     let (i, _) = pchar(s, i, '.')?;
     let (i, d) = digits(s, i)?;
-    if d > 6 {
+    let Some(d) = within(&d, 0, 6) else {
         return Err((i, format!("day {d} out of range 0-6")));
-    }
+    };
     // Sunday is 0 in POSIX, 7 as a `Weekday.Ordinal`
     let day = if d == 0 { 7 } else { d };
-    Ok((
-        i,
-        TransitionSpec::mwd(
-            int_obj(month as i128),
-            int_obj(week as i128),
-            int_obj(day as i128),
-        ),
-    ))
+    Ok((i, TransitionSpec::mwd(int(month), int(week), int(day))))
 }
 
 /// `posixParseSpec`: `Mm.w.d`, `Jn` (1 … 365) or `n` (0 … 365).
 fn parse_spec(s: &str, i: usize) -> Ps<TransitionSpec> {
     let julian = |s: &str, i: usize| -> Ps<TransitionSpec> {
         let (i, _) = pchar(s, i, 'J')?;
-        let (i, day) = parse_bounded_nat(s, i, "Julian day", 1, 365, |_| true)?;
-        Ok((i, TransitionSpec::julian(int_obj(day as i128))))
+        let (i, day) = parse_bounded_nat(s, i, "Julian day", 1, 365)?;
+        Ok((i, TransitionSpec::julian(int(day))))
     };
     let julian0 = |s: &str, i: usize| -> Ps<TransitionSpec> {
-        let (i, day) = parse_bounded_nat(s, i, "day", 0, 365, |_| true)?;
-        Ok((i, TransitionSpec::julian0(int_obj(day as i128))))
+        let (i, day) = parse_bounded_nat(s, i, "day", 0, 365)?;
+        Ok((i, TransitionSpec::julian0(int(day))))
     };
     attempt_or(s, i, parse_mwd, |s, i| attempt_or(s, i, julian, julian0))
 }
@@ -528,7 +503,7 @@ fn parse_spec(s: &str, i: usize) -> Ps<TransitionSpec> {
 /// `posixParseRule extended`: a spec, then `/[±]h[:mm[:ss]]` (02:00 by default).
 fn parse_rule(s: &str, i: usize, extended: bool) -> Ps<TransitionRule> {
     let (i, spec) = parse_spec(s, i)?;
-    let time = |s: &str, i: usize| -> Ps<i128> {
+    let time = |s: &str, i: usize| -> Ps<i64> {
         let (i, _) = pchar(s, i, '/')?;
         let (i, sign) = parse_sign(s, i);
         let (i, t) = parse_hms(s, i, if extended { 167 } else { 24 })?;
@@ -768,7 +743,7 @@ fn windows_zone_rules(id: &LString) -> IoResult<ZoneRules> {
     };
     while let Some(res) = windows_next_transition(id, start as u64, 0)?.get() {
         transitions.push(Transition::mk(
-            unit_val(i128::from(start)),
+            unit_val(start),
             super::zoned::windows_to_local_time(res.snd()),
         ));
         let next = lean_obj::ffi::FromBoxed::from_boxed(res.fst().clone());
@@ -800,10 +775,10 @@ pub(crate) fn default_get_local_zone_rules() -> IoResult<ZoneRules> {
 
 /// `Transition.findTransitionIndexForTimestamp transitions timestamp`: the last transition at or
 /// before the second `value`, if any.
-fn find_transition_index(transitions: &LArray<Transition>, value: i128) -> Option<usize> {
+fn find_transition_index(transitions: &LArray<Transition>, value: &Exact) -> Option<usize> {
     match transitions
         .iter()
-        .position(|t| int_of(t.time().as_obj()) > value)
+        .position(|t| Exact::of(t.time().as_obj()) > *value)
     {
         Some(0) => None,
         Some(i) => Some(i - 1),
@@ -811,48 +786,41 @@ fn find_transition_index(transitions: &LArray<Transition>, value: i128) -> Optio
     }
 }
 
-/// `TimeZone.mk offset name abbreviation isDST`.
-fn time_zone(offset_s: i128, name: &LString, abbreviation: &LString, is_dst: bool) -> TimeZone {
-    TimeZone::mk(offset(offset_s), name.clone(), abbreviation.clone(), is_dst)
-}
-
 /// `RecurringRule.timezoneAt rule secs` (at the timestamp's second `secs`): daylight saving time
 /// between its start and end of the timestamp's year (the interval wrapping across the new year in
 /// the southern hemisphere), standard time otherwise.
-fn recurring_timezone_at(rule: &RecurringRule, secs: i128) -> TimeZone {
+fn recurring_timezone_at(rule: &RecurringRule, secs: &Exact) -> TimeZone {
     use lean_types::lean_std::time::zoned::recurring_rule::DaylightSavingRuleApi as _;
-    let std_tz = time_zone(
-        int_of(rule.std_offset().as_obj()),
-        rule.std_name(),
-        rule.std_name(),
-        false,
-    );
+    let zone = |offset: &Offset, name: &LString, is_dst: bool| {
+        TimeZone::mk(offset.clone(), name.clone(), name.clone(), is_dst)
+    };
+    let std_tz = zone(rule.std_offset(), rule.std_name(), false);
     let Some(dst) = rule.dst().get() else {
         return std_tz;
     };
-    let dst_tz = time_zone(int_of(dst.offset().as_obj()), dst.name(), dst.name(), true);
+    let dst_tz = zone(dst.offset(), dst.name(), true);
     let (Some(start), Some(end)) = (dst.start().get(), dst.end_().get()) else {
         return std_tz;
     };
     // `PlainDate.ofEpochDay (Day.Offset.ofSeconds secs)`'s year (`ediv`)
-    let (year, _, _) = super::calendar::civil_from_days(secs.div_euclid(86_400) as i64);
-    let year = Int::from_i64(year);
+    let (year, _, _) = super::calendar::civil_from_days(&secs.ediv(86_400));
+    let year = year.to_int();
     let at = |r: &TransitionRule, wall: &Offset| {
-        int_of(super::zoned::transition_utc_seconds(r.clone(), year.clone(), wall).as_obj())
+        Exact::of(super::zoned::transition_utc_seconds(r.clone(), year.clone(), wall).as_obj())
     };
     let dst_start = at(start, rule.std_offset());
     let dst_end = at(end, dst.offset());
     let in_dst = if dst_start <= dst_end {
-        dst_start <= secs && secs < dst_end
+        dst_start <= *secs && *secs < dst_end
     } else {
-        secs < dst_end || dst_start <= secs
+        *secs < dst_end || dst_start <= *secs
     };
     if in_dst { dst_tz } else { std_tz }
 }
 
 /// `ltt` with the recurring rule's zone at `secs` (`{ ltt with gmtOffset, isDst, abbreviation,
 /// identifier }`).
-fn with_rule_zone(ltt: &LocalTimeType, rule: &RecurringRule, secs: i128) -> LocalTimeType {
+fn with_rule_zone(ltt: &LocalTimeType, rule: &RecurringRule, secs: &Exact) -> LocalTimeType {
     let tz = recurring_timezone_at(rule, secs);
     LocalTimeType::mk(
         tz.offset().clone(),
@@ -867,7 +835,7 @@ fn with_rule_zone(ltt: &LocalTimeType, rule: &RecurringRule, secs: i128) -> Loca
 /// `ZoneRules.findLocalTimeTypeForTimestamp zr timestamp` (at the timestamp's second `secs`): the
 /// last transition's local time type at or before it; past the last transition, the footer's
 /// recurring rule when there is one; before the first, the initial local time type.
-pub(crate) fn local_time_type_at(zr: &ZoneRules, secs: i128) -> LocalTimeType {
+pub(crate) fn local_time_type_at(zr: &ZoneRules, secs: &Exact) -> LocalTimeType {
     let transitions = zr.transitions();
     let Some(last) = find_transition_index(transitions, secs) else {
         return zr.initial_local_time_type().clone();
@@ -883,20 +851,20 @@ pub(crate) fn local_time_type_at(zr: &ZoneRules, secs: i128) -> LocalTimeType {
 
 /// `ZoneRules.findLocalTimeTypeForWallTime zr wallTime` (at the wall time's nanosecond
 /// `wall_nanos`): each transition compared in the local time of the offset before it.
-pub(crate) fn local_time_type_at_wall(zr: &ZoneRules, wall_nanos: i128) -> LocalTimeType {
+pub(crate) fn local_time_type_at_wall(zr: &ZoneRules, wall_nanos: &Exact) -> LocalTimeType {
     let mut ltt = zr.initial_local_time_type().clone();
     for t in zr.transitions().iter() {
         // `t.timestamp.toWallTime ltt.gmtOffset`
-        let local = (int_of(t.time().as_obj()) + int_of(ltt.gmt_offset().as_obj())) * 1_000_000_000;
-        if wall_nanos < local {
+        let local = (Exact::of(t.time().as_obj()) + Exact::of(ltt.gmt_offset().as_obj())) * BILLION;
+        if *wall_nanos < local {
             return ltt;
         }
         ltt = t.local_time_type().clone();
     }
     if let Some(rule) = zr.transition_rule().get() {
         // `wallTime.toTimestamp ltt.gmtOffset`'s second
-        let utc = wall_nanos - int_of(ltt.gmt_offset().as_obj()) * 1_000_000_000;
-        return with_rule_zone(&ltt, rule, utc / 1_000_000_000);
+        let utc = wall_nanos - Exact::of(ltt.gmt_offset().as_obj()) * BILLION;
+        return with_rule_zone(&ltt, rule, &utc.tdiv(BILLION));
     }
     ltt
 }
@@ -958,10 +926,15 @@ mod tests {
         convert(&v1, &v2, id)
     }
 
-    fn at(zr: &ZoneRules, secs: i128) -> (i128, bool, String, String) {
-        let ltt = local_time_type_at(zr, secs);
+    /// The value of an offset, an ordinal or a time.
+    fn value(o: &Obj) -> i64 {
+        Int::cast_ref(o).to_i64().unwrap()
+    }
+
+    fn at(zr: &ZoneRules, secs: i64) -> (i64, bool, String, String) {
+        let ltt = local_time_type_at(zr, &secs.into());
         (
-            int_of(ltt.gmt_offset().as_obj()),
+            value(ltt.gmt_offset().as_obj()),
             ltt.is_dst(),
             ltt.abbreviation().as_str().to_string(),
             ltt.identifier().as_str().to_string(),
@@ -1018,29 +991,29 @@ mod tests {
         let ok = |s: &str, ext: bool| parse_posix_tz(s, ext).unwrap();
         let std_only = ok("<+0530>-5:30", false);
         assert_eq!(std_only.std_name().as_str(), "+0530");
-        assert_eq!(int_of(std_only.std_offset().as_obj()), 19_800);
+        assert_eq!(value(std_only.std_offset().as_obj()), 19_800);
         assert!(std_only.dst().get().is_none());
         let r = ok("CET-1CEST,M3.5.0,M10.5.0/3", false);
-        assert_eq!(int_of(r.std_offset().as_obj()), 3600);
+        assert_eq!(value(r.std_offset().as_obj()), 3600);
         let dst = r.dst().get().unwrap().clone();
         assert_eq!(dst.name().as_str(), "CEST");
-        assert_eq!(int_of(dst.offset().as_obj()), 7200);
+        assert_eq!(value(dst.offset().as_obj()), 7200);
         let start = dst.start().get().unwrap().clone();
         match start.spec().view() {
             TransitionSpecView::Mwd { month, week, day } => {
-                assert_eq!((int_of(month), int_of(week), int_of(day)), (3, 5, 7));
+                assert_eq!((value(month), value(week), value(day)), (3, 5, 7));
             }
             _ => panic!("an Mm.w.d rule"),
         }
-        assert_eq!(int_of(start.time().as_obj()), 7200);
-        assert_eq!(int_of(dst.end_().get().unwrap().time().as_obj()), 10_800);
+        assert_eq!(value(start.time().as_obj()), 7200);
+        assert_eq!(value(dst.end_().get().unwrap().time().as_obj()), 10_800);
         let julian = ok("EST5EDT,J60/-1,300", true);
         let dst = julian.dst().get().unwrap().clone();
         assert!(matches!(
             dst.start().get().unwrap().spec().view(),
             TransitionSpecView::Julian { .. }
         ));
-        assert_eq!(int_of(dst.start().get().unwrap().time().as_obj()), -3600);
+        assert_eq!(value(dst.start().get().unwrap().time().as_obj()), -3600);
         assert!(matches!(
             dst.end_().get().unwrap().spec().view(),
             TransitionSpecView::Julian0 { .. }
