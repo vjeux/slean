@@ -29,6 +29,7 @@ use lean_types::init::system::io::{BufferApi, Stream, StreamApi};
 use slean_base::sync::{Mutex, OnceLock};
 use std::collections::{HashMap as FxHashMap, HashSet as FxHashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 /// What `SLEAN_DEBUG=parallel-import-check` asks for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -53,7 +54,7 @@ pub fn mode() -> Mode {
 /// kernel counts as runnable (`/proc/loadavg`'s fourth field, this thread included). The workers
 /// only use idle cores, so that a machine that is fully busy (a parallel build) imports
 /// sequentially and pays no CPU for them; `None` when the count cannot be read.
-fn idle_cores() -> Option<usize> {
+pub(crate) fn idle_cores() -> Option<usize> {
     let cores = slean_base::concurrency::budget();
     let s = std::fs::read_to_string("/proc/loadavg").ok()?;
     let runnable: usize = s
@@ -133,12 +134,17 @@ struct Done {
     acted: bool,
     out: Vec<u8>,
     err: Vec<u8>,
+    /// How long it took.
+    took: Duration,
 }
 
 /// The workers of one `finalizePersistentExtensions`, by the extension's index in
 /// `persistentEnvExtensionsRef`.
 pub struct Prefetch {
     jobs: FxHashMap<usize, std::thread::JoinHandle<Done>>,
+    /// How long the import waited for them, and the one that took longest, for its log.
+    waited: Duration,
+    longest: (Duration, String),
     /// The workers' places in the process's thread budget (spec 010 FR58), back once it is done.
     _permits: slean_base::concurrency::Permits<'static>,
 }
@@ -182,7 +188,8 @@ lean_obj::import! {
 
 /// Runs `f` (an `addImportedFn`, its `ImportM` context unread) on `entries` on this thread, with
 /// what it prints captured.
-fn run(f: &Obj, entries: Obj) -> Done {
+fn run(f: &Obj, entries: Obj, persistent: bool) -> Done {
+    let start = std::time::Instant::now();
     let (out_ref, err_ref) = (buffer_ref(), buffer_ref());
     let old_out = lean_types::externs::init::system::io::set_stdout(
         slean_init::system::init::system::io::of_buffer(out_ref.clone()),
@@ -200,10 +207,17 @@ fn run(f: &Obj, entries: Obj) -> Done {
         Ok(v) => (true, v),
         Err(e) => (false, e),
     };
+    // The import makes its whole environment persistent: this part of it here, beside the others.
+    let v = if persistent {
+        lean_types::externs::init::system::io::mark_persistent(v)
+    } else {
+        v
+    };
     Done {
         result: Shared::new(v),
         ok,
         acted,
+        took: start.elapsed(),
         out: buffer_bytes(&out_ref),
         err: buffer_bytes(&err_ref),
     }
@@ -214,6 +228,7 @@ fn run(f: &Obj, entries: Obj) -> Done {
 pub fn start(
     descrs: &LArray<lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>>,
     entries: impl Fn(usize) -> LArray<LArray<Obj>>,
+    persistent: bool,
 ) -> Option<Prefetch> {
     use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     // The workers use idle cores only (`check` runs every one, to compare them all).
@@ -261,13 +276,15 @@ pub fn start(
             .stack_size(256 << 20)
             .spawn(move || {
                 let _bound = session.map(lean_obj::session::bind);
-                run(f.get(), es.into_inner())
+                run(f.get(), es.into_inner(), persistent)
             })
             .expect("a worker thread");
         jobs.insert(i, h);
     }
     Some(Prefetch {
         jobs,
+        waited: Duration::ZERO,
+        longest: Default::default(),
         _permits: permits,
     })
 }
@@ -369,6 +386,17 @@ impl Drop for Prefetch {
 }
 
 impl Prefetch {
+    /// How long the import waited for its workers, and the one that took longest.
+    pub fn report(&self) -> String {
+        let ms = |d: Duration| d.as_secs_f64() * 1000.0;
+        let (took, name) = &self.longest;
+        format!(
+            "waited {:.0} ms for the workers, {name} took {:.0}",
+            ms(self.waited),
+            ms(*took)
+        )
+    }
+
     /// The new state of the `i`-th extension: its worker's (joined, with what it printed printed
     /// now), or `None` when it has none. `sequential` computes it in the loop, for `check`.
     pub fn take(
@@ -378,10 +406,15 @@ impl Prefetch {
         sequential: impl FnOnce() -> Result<Obj, Obj>,
     ) -> Option<Result<Obj, Obj>> {
         let h = self.jobs.remove(&i)?;
+        let start = std::time::Instant::now();
         let done = match h.join() {
             Ok(d) => d,
             Err(p) => std::panic::resume_unwind(p),
         };
+        self.waited += start.elapsed();
+        if done.took > self.longest.0 {
+            self.longest = (done.took, name.to_owned());
+        }
         if done.acted {
             crate::env::session_base::note_acted(|| format!("{name}'s addImportedFn"));
         }

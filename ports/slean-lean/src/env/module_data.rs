@@ -1812,7 +1812,7 @@ pub(crate) fn import_modules_core_own(
     load_ir_sig: bool,
     st: &Ref<Obj, ImportState>,
 ) -> Result<Obj, IoError> {
-    let _reading = crate::env::pack_read::reading();
+    let reading = crate::env::pack_read::reading(global_level);
     // spec 017 FR58: the parts of the closure's modules that packs hold, built ahead (a large
     // closure on threads sharing each pack's memo) for the walk below to read; what fails here,
     // the walk reads and reports itself.
@@ -1848,6 +1848,7 @@ pub(crate) fn import_modules_core_own(
     };
     core.go(imports, true, is_exported, true, false, false)?;
     core.refuse_failed()?;
+    drop(reading);
     // spec 017 FR27: the summaries the walk made, to their libraries' logs.
     slean_olean::summary::flush();
     let [(t_data, n_data), (t_ir, n_ir)] = core.loads.get();
@@ -2761,9 +2762,15 @@ fn assemble_import(
     }
     let t_server = t0.elapsed();
     if load_exts {
-        env = finalize_loop(md_arr, opts.clone(), 0, env, from)?;
+        env = finalize_loop(md_arr, opts.clone(), 0, env, from, leak_env)?;
         if leak_env {
+            let t = std::time::Instant::now();
             env = lean_types::externs::init::system::io::mark_persistent(env);
+            slean_base::logln!(
+                "env-loader",
+                "made persistent in {:.0} ms",
+                t.elapsed().as_secs_f64() * 1000.0
+            );
         }
     }
     let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.0;
@@ -3092,17 +3099,19 @@ pub fn finalize_persistent_extensions_loop(
     env: LeanEnvironment,
 ) -> Result<LeanEnvironment, IoError> {
     let i = i.to_u64().map_or(usize::MAX, |i| i as usize);
-    finalize_loop(mods, opts, i, env, None)
+    finalize_loop(mods, opts, i, env, None, false)
 }
 
 /// [`finalize_persistent_extensions_loop`], the extensions of an extended import (spec 011 FR31)
-/// continuing from the base's states where their import is a fold (`continued_state`).
+/// continuing from the base's states where their import is a fold (`continued_state`); with
+/// `persistent`, the caller makes the environment persistent then.
 fn finalize_loop(
     mods: LArray<ModuleData>,
     opts: lean_types::lean::data::options::Options,
     i: usize,
     env: LeanEnvironment,
     from: Option<&ExtendBase>,
+    persistent: bool,
 ) -> Result<LeanEnvironment, IoError> {
     use lean_types::lean::environment::ContextApi;
     let mut env = env;
@@ -3115,7 +3124,7 @@ fn finalize_loop(
     // computed on workers from the start, each taken at its extension's index below.
     let mut prefetch = if i == 0 {
         let descrs = persistent_env_extensions();
-        crate::env::parallel_import::start(&descrs, |j| {
+        let entries = |j| {
             let d = descrs.get(j).expect("in range");
             let s = fpe_get_state(
                 EnvExtension::<Obj>::cast_ref(d.to_env_extension().as_obj()),
@@ -3124,7 +3133,8 @@ fn finalize_loop(
             PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s)
                 .imported_entries()
                 .clone()
-        })
+        };
+        crate::env::parallel_import::start(&descrs, entries, persistent)
     } else {
         None
     };
@@ -3136,6 +3146,9 @@ fn finalize_loop(
         let descrs = persistent_env_extensions();
         if i >= descrs.len() {
             crate::compiler_ir::compiler::init_attr::run_left_initializers(&env, &opts)?;
+            if let Some(p) = &prefetch {
+                slean_base::logln!("env-loader", "imported states: {}", p.report());
+            }
             return Ok(env);
         }
         if outside(i) {

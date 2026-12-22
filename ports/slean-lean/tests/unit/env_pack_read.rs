@@ -547,6 +547,49 @@ fn the_build_ahead_extends_a_chain_kept_in_part() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR58: the build ahead of an import's walk, from a module the walk found not built, builds all
+/// that the module imports, each once; none once the walk is over.
+#[test]
+fn the_build_ahead_of_a_walk_builds_what_a_module_imports() {
+    use lean_types::lean::environment::OLeanLevel;
+    use slean_lean::env::pack_read::{PackMat, build_ahead, build_below, release_open};
+    use std::sync::atomic::AtomicBool;
+    let dir = std::env::temp_dir().join(format!("slean-pack-below-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    // (a pack no other test makes, as in the test before)
+    let modules = ["Init.Prelude", "Init.Coe", "Init.Notation", "Init.Tactics"];
+    let files = modules.map(|m| m.replace('.', "/"));
+    let held: Vec<(&str, &str)> = modules
+        .into_iter()
+        .zip(files.iter().map(String::as_str))
+        .collect();
+    let path = core_pack_of(&dir, &held).expect("stock Lean's files");
+    let row = |m: &str| {
+        let pack = PackMat::open(&path).expect("the pack opens");
+        let row = pack.module_row(&name(m)).expect("its modules");
+        row.expect("the module's row")
+    };
+    let below = |m: &str, seen: &mut _, over| {
+        let over = AtomicBool::new(over);
+        build_below(&path, row(m), OLeanLevel::Private, seen, &over).expect("the build ahead")
+    };
+    let built =
+        |m: &str| build_ahead(&path, row(m), OLeanLevel::Private).expect("the module") == [0, 0];
+    // `Init.Tactics` imports `Init.Notation`, that `Init.Coe`, and that `Init.Prelude`; nothing is built for
+    // a walk that is over (asking `built` builds what is not)
+    assert_eq!(below("Init.Tactics", &mut Default::default(), true), 4);
+    assert!(!built("Init.Tactics"));
+    let mut seen = Default::default();
+    assert_eq!(below("Init.Coe", &mut seen, false), 2);
+    assert!(built("Init.Coe") && built("Init.Prelude"));
+    assert_eq!(below("Init.Tactics", &mut seen, false), 1);
+    assert!(modules.into_iter().all(built));
+    assert_eq!(below("Init.Tactics", &mut Default::default(), false), 0);
+    release_open();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR65: the build ahead (FR58) builds the parts its import reads: the exported part for
 /// a `module`'s import, the server's too in the server, and every part at the private level (a
 /// file that is not a `module` imports everything, its imports' proofs included).
