@@ -30,9 +30,30 @@ impl Held {
 /// an installed package's module edited in place; spec 031 FR106: what a recorded `lake build`
 /// looked for observed, absent ones included).
 pub fn find(dir: &Path, name: &str) -> Option<Held> {
+    let exists = |p: &Path| slean_base::observe::exists(p);
+    find_by(dir, name, exists, |p| slean_base::observe::is_file(p))
+}
+
+/// [`find`] for a reader whose questions are none of a recorded build's (the compiler of a module's
+/// IR, `leanchecker`): it asks the file system unobserved.
+pub fn find_unobserved(dir: &Path, name: &str) -> Option<Held> {
+    find_by(dir, name, Path::exists, Path::is_file)
+}
+
+/// The one place that says which of the packs holding a module is the module: a package pack holds
+/// the version its last compaction or install brought, the module's own pack the one its last build
+/// wrote. (slean-ir looked with an order of its own, the package's first. Past 64 modules a package's
+/// edits are packs of their own beside its package pack: its programs and its ahead-of-time
+/// library, and so `native_decide`, kept the code from before every edit, Dec 21.)
+fn find_by(
+    dir: &Path,
+    name: &str,
+    exists: impl Fn(&Path) -> bool,
+    is_file: impl Fn(&Path) -> bool,
+) -> Option<Held> {
     let olean = slean_base::modname::path(dir, name, "olean");
-    if !slean_base::observe::exists(&olean)
-        && let Some(own) = find_own(&olean)
+    if !exists(&olean)
+        && let Some(own) = own_by(&olean, is_file)
     {
         return Some(own);
     }
@@ -41,12 +62,12 @@ pub fn find(dir: &Path, name: &str) -> Option<Held> {
 
 /// The module pack beside the `.olean` path `olean`, when there is one (in RAM under spec 017
 /// DEC-13 in-memory build mode, or on disk).
-pub fn find_own(olean: &Path) -> Option<Held> {
+fn own_by(olean: &Path, is_file: impl Fn(&Path) -> bool) -> Option<Held> {
     let own = olean.with_extension("slean");
     if crate::mem_store::is_enabled() && crate::mem_store::global().contains_path(&own) {
         return Some(Held::Own(own));
     }
-    if !slean_base::observe::is_file(&own) {
+    if !is_file(&own) {
         return None;
     }
     let mut magic = [0u8; 8];
