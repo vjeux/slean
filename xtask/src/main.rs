@@ -63,6 +63,7 @@ mod lean_types_check;
 mod library_src;
 mod lossy_check;
 mod lsp_replay;
+mod mathlib_edits;
 mod mbe;
 mod merge_lines;
 mod module_ab;
@@ -182,6 +183,7 @@ fn usage() -> String {
         lake_slean_check::USAGE,
         stale_code_check::USAGE,
         stale_native::USAGE,
+        mathlib_edits::USAGE,
         lake_smoke::USAGE,
         session_stress::USAGE,
         lake_plan_check::USAGE,
@@ -234,6 +236,7 @@ const ACTING: &[&str] = &[
     "incr-check",
     "lake-smoke",
     "lander",
+    "mathlib-edit-check",
     "module-ab",
     "nightly",
     "post-merge",
@@ -373,6 +376,7 @@ fn main() {
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("stale-code-check") => stale_code_check::run_cmd(args),
         Some("stale-native-check") => stale_native::run_cmd(args),
+        Some("mathlib-edit-check") => mathlib_edits::run_cmd(args),
         Some("lake-smoke") => lake_smoke::cli(args),
         Some("session-stress") => session_stress::run_cmd(args),
         Some("coverage") => coverage::run(args),
