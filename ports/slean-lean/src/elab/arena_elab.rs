@@ -2312,9 +2312,9 @@ fn lower_ident(
         _ => None,
     });
     let (decl_name, n_fields) = if let Some((decl_name, no_fields)) = decls.next() {
-        // Any section variable keeps it Meta's (spec 027 FR40).
-        let section_vars = m.ctx().section_f_vars().as_obj().unbox() != Some(1);
-        if section_vars || !no_fields || decls.next().is_some() {
+        // `resolveName`: a section variable of that name, captured by the quotation, shadows the
+        // declaration.
+        if tem::section_fvar(m, &decl_name).is_some() || !no_fields || decls.next().is_some() {
             return Ok(None);
         }
         (decl_name, 0)
