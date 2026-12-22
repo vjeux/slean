@@ -868,10 +868,29 @@ impl std::fmt::Display for Overflows {
     }
 }
 
+/// The task of a timer of 1 ms.
+fn fires() -> *mut slean_rt_core::lean::lean_object {
+    use slean_rt_core::lean::*;
+    use slean_rt_core::uv::timer::{lean_uv_timer_mk, lean_uv_timer_next};
+    // SAFETY: the timer's entries as their Lean signatures declare them, each result's value taken with a
+    // reference of its own.
+    unsafe {
+        let value = |r: *mut lean_object| {
+            let v = lean_io_result_get_value(r);
+            lean_inc(v);
+            v
+        };
+        let timer = value(lean_uv_timer_mk(1, 0));
+        slean_rt_core::task::lean_io_promise_result_opt(value(lean_uv_timer_next(timer)))
+    }
+}
+
 /// spec 044 FR10, FR42: a thread that stops while it holds what others wait for unseen ends the process:
 /// std's lock around a backtrace, which the last kilobytes of a stack don't suffice for, or around
-/// the process's standard error, or the event loop's. Otherwise only the session ends, and the
-/// next one that panics is done within seconds. Never does one wait for ever.
+/// the process's standard error. Otherwise only the session ends, and the next one that panics is
+/// done within seconds. Never does one wait for ever. What a session's code does the moment a timer
+/// fires isn't done by the event loop's thread (FR44): it ends its session alone, and the next one's
+/// timers fire.
 #[test]
 fn a_thread_that_stops_with_a_lock_nobody_sees_ends_the_process() {
     let test = "a_thread_that_stops_with_a_lock_nobody_sees_ends_the_process";
@@ -885,12 +904,13 @@ fn a_thread_that_stops_with_a_lock_nobody_sees_ends_the_process() {
         }
         assert!(outs.iter().any(|out| ends(out)));
         assert!(goes_on(&outs[15]), "256 KiB left: {}", outs[15]);
-        for how in ["stderr", "loop"] {
+        let out = child(test, "stderr");
+        assert!(ends(&out), "stderr: {out}");
+        // ("text": formatted before the lock is taken)
+        for how in ["text", "loop"] {
             let out = child(test, how);
-            assert!(ends(&out), "{how}: {out}");
+            assert!(goes_on(&out), "{how}: {out}");
         }
-        // formatted before the lock is taken: only the session ends
-        assert!(goes_on(&child(test, "text")));
         return;
     };
     start();
@@ -902,8 +922,8 @@ fn a_thread_that_stops_with_a_lock_nobody_sees_ends_the_process() {
         }
         "text" => slean_base::eprintln!("{Overflows}"),
         "loop" => {
-            // a continuation that runs at once, on the loop's thread
             use slean_rt_core::lean::*;
+            // what is done the moment the timer fires
             unsafe extern "C-unwind" fn overflows(
                 _: lean_obj_arg,
                 _: lean_obj_arg,
@@ -911,18 +931,10 @@ fn a_thread_that_stops_with_a_lock_nobody_sees_ends_the_process() {
                 fail("overflow");
                 Owned::io_unit().into_raw()
             }
-            // SAFETY: a timer of 1 ms, its promise's task mapped with a closure of two arguments.
+            // SAFETY: the task of a timer, mapped with a closure of two arguments.
             unsafe {
-                let value = |r: *mut lean_object| {
-                    let v = lean_io_result_get_value(r);
-                    lean_inc(v);
-                    v
-                };
-                let timer = value(slean_rt_core::uv::timer::lean_uv_timer_mk(1, 0));
-                let promise = value(slean_rt_core::uv::timer::lean_uv_timer_next(timer));
-                let task = slean_rt_core::task::lean_io_promise_result_opt(promise);
                 let f = lean_alloc_closure(overflows as *mut core::ffi::c_void, 2, 0);
-                slean_rt_core::task::lean_io_map_task(f, task, lean_box(0), 1);
+                slean_rt_core::task::lean_io_map_task(f, fires(), lean_box(0), 1);
             }
             std::thread::sleep(Duration::from_secs(60));
         }
@@ -932,7 +944,14 @@ fn a_thread_that_stops_with_a_lock_nobody_sees_ends_the_process() {
         }
     });
     assert_eq!(r.unwrap(), Err(Ended::Stopped(ABORTED)));
-    let next = std::thread::spawn(|| run_apart(&Session::new(), || fail("panic")).unwrap());
+    let next = std::thread::spawn(|| {
+        let next = || {
+            // SAFETY: a task of its own, waited for.
+            unsafe { slean_rt_core::task::lean_task_get(fires()) };
+            fail("panic")
+        };
+        run_apart(&Session::new(), next).unwrap()
+    });
     let until = Instant::now() + Duration::from_secs(30);
     while !next.is_finished() {
         assert!(Instant::now() < until, "the next session waits");
