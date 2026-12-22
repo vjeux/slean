@@ -951,10 +951,6 @@ pub struct MCtx {
     /// and the names the outermost ones took.
     pub(crate) miss_depth: u32,
     pub(crate) miss_names: u64,
-    /// `isOffset?`'s `matchesInstance` answers of the question (instance, Lean's instance,
-    /// configuration key): the answer and the names it took outside Meta's cache misses
-    /// ([`offset::matches_instance`]).
-    pub(crate) match_memo: FxHashMap<(ExprId, ExprId, u64), MatchMemo>,
     /// The assignments' generation: it moves whenever an assignment, a rollback, a snapshot put
     /// back or a new base value may change what [`inst`] gives ([`MCtx::compress`], which saves
     /// an instantiation, gives the same and leaves it).
@@ -1039,14 +1035,6 @@ impl InstMemo {
         }
     }
 }
-
-/// A `matchesInstance` answer of the question ([`MCtx::match_memo`]): the answer, the names its
-/// check took outside Meta's cache misses, and `defEqPerm` as its `isDefEq` left it.
-pub(crate) type MatchMemo = (
-    bool,
-    u64,
-    std::rc::Rc<FxHashMap<(ExprId, ExprId, u64), bool>>,
-);
 
 /// Runs `f`, a computation Meta makes on a miss of its `inferType` or `funInfo` cache: the
 /// names it takes are counted ([`MCtx::miss_names`]) for answers replayed once its results are
@@ -1312,7 +1300,6 @@ impl MCtx {
         self.silent = 0;
         self.miss_depth = 0;
         self.miss_names = 0;
-        clear_map!(self.match_memo);
         self.assign_gen = 0;
         self.id = MCtxId::default();
         self.side_gen = 0;

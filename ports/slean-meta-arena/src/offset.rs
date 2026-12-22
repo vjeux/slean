@@ -251,66 +251,18 @@ pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Opti
     }
 }
 
-/// `matchesInstance i inst`: `isDefEq i inst` at `instances` transparency in a new metavariable
-/// context depth (`withNewMCtxDepth (allowLevelAssignments := false)`, nothing outside assigned).
+/// `matchesInstance i inst`: `withNewMCtxDepth (withTransparency .instances (isDefEq i inst))`.
 pub(crate) fn matches_instance<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     i: ExprId,
     inst_e: ExprId,
 ) -> R<bool> {
     let i = inst(chk, i);
-    // `withNewMCtxDepth (withTransparency .instances (isDefEq e inst))`: Meta's `isDefEq`, which
-    // takes the generator's names as Meta's does.
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Instances;
-    if chk.st.expr(i).has_mvar() {
-        let frozen = chk.ctx.mctx_mut().freeze();
-        let (depth, la) = {
-            let m = chk.ctx.mctx_mut();
-            let prev = (m.depth, m.level_assign_depth);
-            m.depth = prev.0 + 1;
-            m.level_assign_depth = prev.0 + 1;
-            prev
-        };
-        let r = C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, i, inst_e));
-        {
-            let m = chk.ctx.mctx_mut();
-            m.thaw(frozen);
-            m.depth = depth;
-            m.level_assign_depth = la;
-        }
-        return r;
-    }
-    // The same check again in the question: the answer is the same (no metavariable, the same
-    // environment), and so are the names Meta's would take, those of its binders and telescopes;
-    // the computations it made on misses of Meta's caches hit there now, taking none. Its
-    // `isDefEq` empties `defEqTrans` and `defEqPerm` (`checkpointDefEq`, `resetDefEqPermCaches`) and
-    // leaves in the second what its run cached, the same pairs again: the replay does too.
-    let key = (i, inst_e, cfg.lean_key());
-    // Under a custom `canUnfold?` predicate they are in the first.
-    let kept = !chk.ctx.custom_can_unfold();
-    if kept && let Some((r, names, perm)) = chk.ctx.mctx().match_memo.get(&key).cloned() {
-        let m = chk.ctx.mctx_mut();
-        m.def_eq_trans.clear();
-        m.def_eq_perm = (*perm).clone();
-        for _ in 0..names {
-            m.skip_name();
-        }
-        return Ok(r);
-    }
-    let (idx, miss) = (chk.ctx.mctx().ngen.idx, chk.ctx.mctx().miss_names);
-    let reads = chk.mvar_reads;
-    let r = C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, i, inst_e))?;
-    let kept = kept && chk.mvar_reads == reads;
-    let m = chk.ctx.mctx_mut();
-    // Recorded where its names are counted: not inside a computation that takes none, nor inside
-    // a miss of Meta's caches (whose names the replay would count twice).
-    if kept && m.miss_depth == 0 && m.silent == 0 {
-        let names = (m.ngen.idx - idx) - (m.miss_names - miss);
-        let perm = std::rc::Rc::new(m.def_eq_perm.clone());
-        m.match_memo.insert(key, (r, names, perm));
-    }
-    Ok(r)
+    crate::with_new_mctx_depth(chk, |chk| {
+        C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, i, inst_e))
+    })
 }
 
 fn nat_ty(chk: &mut Checker<'_, impl ArenaCtx>) -> ExprId {
