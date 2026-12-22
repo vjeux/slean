@@ -2,11 +2,11 @@
 //! reference's up to what Lean's name generator decides. slean's elaborator may draw other
 //! `_uniq.<N>` numbers than Lean's (DEC-9), and Lean's compiler orders some things by its free
 //! variables' names, hash first: a join point's parameters (and so its jumps' arguments), and runs
-//! of reference-count instructions. A declaration is therefore compared in a canonical form: each
-//! join point's parameters in the order its body first reads them (those it only counts or never
-//! reads last, by how it counts them and their types; those it uses alike are interchangeable, their
-//! jumps' arguments sorted), its jumps' arguments permuted to match, each run of consecutive `inc`s
-//! or `dec`s sorted, and the variables and join points renumbered by first appearance. A declaration's own
+//! of reference-count instructions, some of whose `dec`s it then turns into `del`s where they stand
+//! (Lean/Compiler/LCNF/ExpandResetReuse.lean, `processResetCont`). A declaration is therefore compared in a canonical form: each
+//! join point's parameters in the order its body tells them apart (those it uses alike everywhere are
+//! interchangeable, their jumps' arguments sorted), its jumps' arguments permuted to match, each run of consecutive `inc`s,
+//! and of `dec`s and `del`s, sorted, and the variables and join points renumbered by first appearance. A declaration's own
 //! parameters keep their order, as does everything else.
 
 use slean_ir::load::ModuleIr;
@@ -80,20 +80,21 @@ struct Canon {
     jps: HashMap<JoinPointId, JoinPointId>,
 }
 
-/// The variables an expression reads, in their order.
-fn expr_reads(e: &Expr, read: &mut dyn FnMut(VarId)) {
-    let args = |xs: &[Arg], read: &mut dyn FnMut(VarId)| {
-        for a in xs {
-            if let Arg::Var(v) = a {
-                read(*v);
-            }
-        }
+/// The variables an expression reads, each with the operand it is, in their order.
+fn operands(e: &Expr) -> Vec<(usize, VarId)> {
+    let args = |first: usize, xs: &[Arg]| -> Vec<(usize, VarId)> {
+        let read = |(k, a): (usize, &Arg)| match a {
+            Arg::Var(v) => Some((first + k, *v)),
+            Arg::Erased => None,
+        };
+        xs.iter().enumerate().filter_map(read).collect()
     };
     match e {
-        Expr::Ctor(_, xs) | Expr::Fap(_, xs) | Expr::Pap(_, xs) => args(xs, read),
+        Expr::Ctor(_, xs) | Expr::Fap(_, xs) | Expr::Pap(_, xs) => args(0, xs),
         Expr::Reuse(x, _, _, xs) | Expr::Ap(x, xs) => {
-            read(*x);
-            args(xs, read);
+            let mut all = args(1, xs);
+            all.insert(0, (0, *x));
+            all
         }
         Expr::Reset(_, x)
         | Expr::Proj(_, x)
@@ -101,55 +102,79 @@ fn expr_reads(e: &Expr, read: &mut dyn FnMut(VarId)) {
         | Expr::SProj(_, _, x)
         | Expr::Box(_, x)
         | Expr::Unbox(x)
-        | Expr::IsShared(x) => read(*x),
-        Expr::Lit(..) => {}
+        | Expr::IsShared(x) => vec![(0, *x)],
+        Expr::Lit(..) => vec![],
+    }
+}
+
+/// One use of a variable: where it is (an instruction, or a run of reference-count instructions of
+/// one kind, whose order does not matter: [`sort_rc_runs`]; numbered in the order the body is read)
+/// and what the variable is there.
+type Use = (usize, Part);
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Part {
+    /// An operand, by its number.
+    Operand(usize),
+    /// A jump's argument, by its place in the join point's order; one of several interchangeable
+    /// ones by the first of their places.
+    Argument(usize),
+    /// Counted by an `inc` or a `dec` with these arguments.
+    Counted(u32, bool, bool),
+    Freed,
+}
+
+/// The uses a body makes of the variables asked for.
+struct Uses {
+    of: HashMap<VarId, Vec<Use>>,
+    /// The last place numbered.
+    place: usize,
+}
+
+impl Uses {
+    fn add(&mut self, part: Part, v: VarId) {
+        if let Some(u) = self.of.get_mut(&v) {
+            u.push((self.place, part));
+        }
+    }
+
+    fn arg(&mut self, part: Part, a: &Arg) {
+        if let Arg::Var(v) = a {
+            self.add(part, *v);
+        }
     }
 }
 
 impl Canon {
-    /// Every join point's parameter order in `b`, inner join points first: the order in which its
-    /// body first reads its parameters, reference-count instructions aside (their runs are
-    /// reordered too); then the parameters it only counts, and those it never reads, by how it
-    /// counts them (the runs of reference-count instructions and the instructions), their type and
-    /// borrow flag (Mathlib.Tactic.IntervalCases under DEC-9: an object only `dec`ed and an unread
-    /// `UInt8` declared in the other order, and three objects only `dec`ed in one run), the rest in
-    /// their order. Parameters alike in all of that are interchangeable ([`Canon::alike`]).
+    /// Every join point's parameter order in `b`, inner join points first: by all the uses its body
+    /// makes of each, then its type and borrow flag. Parameters alike in all of that are
+    /// interchangeable ([`Canon::alike`]): exchanged, they give the same body. The first use alone
+    /// does not order them: Mathlib.Tactic.ClickSuggestions.Rewrite first passes two parameters on to
+    /// interchangeable ones of another join point, and tells them apart in a later jump.
     fn orders(&mut self, b: &FnBody) {
         for i in &b.instrs {
             if let Instr::Jdecl(j, ps, jb) = i {
                 self.orders(jb);
-                let mut seen = Vec::new();
-                self.reads(jb, &mut seen);
-                let mut order: Vec<usize> = seen
-                    .iter()
-                    .filter_map(|v| ps.iter().position(|p| p.x == *v))
-                    .collect();
-                let mut counted = HashMap::new();
-                counts(jb, &mut 0, &mut counted);
-                let key = |k: usize| {
-                    let uses = counted.get(&ps[k].x).cloned().unwrap_or_default();
-                    (
-                        uses.first().map_or(usize::MAX, |u: &(usize, String)| u.0),
-                        format!("{:?}", ps[k].ty),
-                        ps[k].borrow,
-                        uses,
-                    )
-                };
-                let mut rest: Vec<usize> = (0..ps.len()).filter(|k| !order.contains(k)).collect();
-                rest.sort_by_cached_key(|&k| key(k));
+                let of = ps.iter().map(|p| (p.x, vec![])).collect();
+                let mut uses = Uses { of, place: 0 };
+                self.uses(jb, &mut uses);
+                let key = |k: usize| (&uses.of[&ps[k].x], format!("{:?}", ps[k].ty), ps[k].borrow);
+                let mut order: Vec<usize> = (0..ps.len()).collect();
+                order.sort_by_cached_key(|&k| {
+                    let (uses, ty, borrow) = key(k);
+                    // The parameters the body never uses come last.
+                    (uses.is_empty(), uses.clone(), ty, borrow)
+                });
                 let mut alike = vec![];
                 let mut s = 0;
-                while s < rest.len() {
-                    let mut e = s + 1;
-                    while e < rest.len() && key(rest[e]) == key(rest[s]) {
-                        e += 1;
-                    }
+                while s < order.len() {
+                    let same = order[s..].iter().take_while(|&&k| key(k) == key(order[s]));
+                    let e = s + same.count();
                     if e - s > 1 {
-                        alike.push(order.len() + s..order.len() + e);
+                        alike.push(s..e);
                     }
                     s = e;
                 }
-                order.extend(rest);
                 self.order.insert(*j, order);
                 self.alike.insert(*j, alike);
             }
@@ -161,47 +186,64 @@ impl Canon {
         }
     }
 
-    /// The variables `b` reads, first reads first (jumps' arguments in their join point's order).
-    fn reads(&self, b: &FnBody, seen: &mut Vec<VarId>) {
-        let read = |v: VarId, seen: &mut Vec<VarId>| {
-            if !seen.contains(&v) {
-                seen.push(v);
-            }
-        };
+    /// Adds to `uses` each use `b` makes of the variables asked for.
+    fn uses(&self, b: &FnBody, uses: &mut Uses) {
+        let mut run = 0;
         for i in self.instrs(b).iter() {
+            if rc_kind(i) == 0 || rc_kind(i) != run {
+                uses.place += 1;
+            }
+            run = rc_kind(i);
             match i {
-                Instr::Vdecl(_, _, e) => expr_reads(e, &mut |v| read(v, seen)),
-                Instr::Jdecl(_, _, jb) => self.reads(jb, seen),
-                Instr::Set(x, _, a) => {
-                    read(*x, seen);
-                    if let Arg::Var(v) = a {
-                        read(*v, seen);
+                Instr::Vdecl(_, _, e) => {
+                    for (k, v) in operands(e) {
+                        uses.add(Part::Operand(k), v);
                     }
                 }
-                Instr::SetTag(x, _) => read(*x, seen),
-                Instr::USet(x, _, y) | Instr::SSet(x, _, _, y, _) => {
-                    read(*x, seen);
-                    read(*y, seen);
+                Instr::Jdecl(_, _, jb) => self.uses(jb, uses),
+                Instr::Set(x, _, a) => {
+                    uses.add(Part::Operand(0), *x);
+                    uses.arg(Part::Operand(1), a);
                 }
-                Instr::Inc { .. } | Instr::Dec { .. } | Instr::Del(_) => {}
+                Instr::SetTag(x, _) => uses.add(Part::Operand(0), *x),
+                Instr::USet(x, _, y) | Instr::SSet(x, _, _, y, _) => {
+                    uses.add(Part::Operand(0), *x);
+                    uses.add(Part::Operand(1), *y);
+                }
+                Instr::Inc {
+                    x,
+                    n,
+                    check,
+                    persistent,
+                }
+                | Instr::Dec {
+                    x,
+                    n,
+                    check,
+                    persistent,
+                } => uses.add(Part::Counted(*n, *check, *persistent), *x),
+                Instr::Del(x) => uses.add(Part::Freed, *x),
             }
         }
+        uses.place += 1;
         match &b.term {
             Terminal::Case { x, alts, .. } => {
-                read(*x, seen);
+                uses.add(Part::Operand(0), *x);
                 for a in alts {
-                    self.reads(a.body(), seen);
+                    self.uses(a.body(), uses);
                 }
             }
-            Terminal::Ret(Arg::Var(v)) => read(*v, seen),
+            Terminal::Ret(a) => uses.arg(Part::Operand(0), a),
             Terminal::Jmp(j, args) => {
-                for k in self.order_of(*j, args.len()) {
-                    if let Some(Arg::Var(v)) = args.get(k) {
-                        read(*v, seen);
+                let alike = self.alike.get(j).map_or(&[][..], |a| a);
+                for (at, k) in self.order_of(*j, args.len()).into_iter().enumerate() {
+                    let group = alike.iter().find(|r| r.contains(&at));
+                    if let Some(a) = args.get(k) {
+                        uses.arg(Part::Argument(group.map_or(at, |r| r.start)), a);
                     }
                 }
             }
-            Terminal::Ret(Arg::Erased) | Terminal::Unreachable => {}
+            Terminal::Unreachable => {}
         }
     }
 
@@ -259,11 +301,7 @@ impl Canon {
         sources.dedup();
         let suffix_reads = |y: VarId| {
             b.instrs[groups[0].0..].iter().any(|i| match i {
-                Instr::Vdecl(_, _, e) => {
-                    let mut hit = false;
-                    expr_reads(e, &mut |v| hit |= v == y);
-                    hit
-                }
+                Instr::Vdecl(_, _, e) => operands(e).iter().any(|(_, v)| *v == y),
                 other => rc_of(other) == Some(y),
             })
         };
@@ -414,82 +452,34 @@ impl Canon {
     }
 }
 
-/// How `b`'s reference-count instructions (`inc`, `dec`, `del`) count each variable: each use with
-/// the number of its run of consecutive such instructions (runs numbered from 1 in the order `b` is
-/// read, nested bodies included) and the instruction without its variable. Which run counts a
-/// variable does not depend on the order within runs, which [`sort_rc_runs`] makes canonical.
-fn counts(b: &FnBody, run: &mut usize, out: &mut HashMap<VarId, Vec<(usize, String)>>) {
-    let mut in_run = false;
-    for i in &b.instrs {
-        let (x, what) = match i {
-            Instr::Inc {
-                x,
-                n,
-                check,
-                persistent,
-            } => (x, format!("inc {n} {check} {persistent}")),
-            Instr::Dec {
-                x,
-                n,
-                check,
-                persistent,
-            } => (x, format!("dec {n} {check} {persistent}")),
-            Instr::Del(x) => (x, "del".to_string()),
-            Instr::Jdecl(_, _, jb) => {
-                in_run = false;
-                counts(jb, run, out);
-                continue;
-            }
-            _ => {
-                in_run = false;
-                continue;
-            }
-        };
-        if !in_run {
-            *run += 1;
-            in_run = true;
-        }
-        out.entry(*x).or_default().push((*run, what));
-    }
-    if let Terminal::Case { alts, .. } = &b.term {
-        for a in alts {
-            counts(a.body(), run, out);
-        }
+/// The kind of run `i` belongs to: 1 the `inc`s, 2 the `dec`s and `del`s; 0 for any other instruction.
+fn rc_kind(i: &Instr) -> u8 {
+    match i {
+        Instr::Inc { .. } => 1,
+        Instr::Dec { .. } | Instr::Del(_) => 2,
+        _ => 0,
     }
 }
 
-/// Sorts each run of consecutive `inc`s, and each run of consecutive `dec`s, by their variables
-/// (renumbered): instructions on distinct objects of one kind commute.
+/// Sorts each run of consecutive `inc`s, and each run of consecutive `dec`s and `del`s, by their
+/// variables (renumbered): taking references to distinct objects commutes, and so does giving them
+/// up (a `del` frees the memory of an object that nothing else refers to, its fields taken before).
+/// Instructions on one variable keep their order: `dec x; del x` gives up two references, and `del x;
+/// dec x` counts down what is freed.
 fn sort_rc_runs(instrs: &mut [Instr]) {
-    let kind = |i: &Instr| match i {
-        Instr::Inc { .. } => 1,
-        Instr::Dec { .. } => 2,
+    let counted = |i: &Instr| match i {
+        Instr::Inc { x, .. } | Instr::Dec { x, .. } | Instr::Del(x) => *x,
         _ => 0,
-    };
-    let key = |i: &Instr| match i {
-        Instr::Inc {
-            x,
-            n,
-            check,
-            persistent,
-        }
-        | Instr::Dec {
-            x,
-            n,
-            check,
-            persistent,
-        } => (*x, *n, *check, *persistent),
-        _ => (0, 0, false, false),
     };
     let mut start = 0;
     while start < instrs.len() {
-        let k = kind(&instrs[start]);
+        let k = rc_kind(&instrs[start]);
         let mut end = start + 1;
-        while end < instrs.len() && k != 0 && kind(&instrs[end]) == k {
+        while end < instrs.len() && k != 0 && rc_kind(&instrs[end]) == k {
             end += 1;
         }
         if k != 0 {
-            instrs[start..end].sort_by_key(key);
+            instrs[start..end].sort_by_key(counted);
         }
         start = end;
     }
@@ -603,6 +593,86 @@ mod tests {
         // Renumbered variables alone are the same.
         let c = f("h", vec![p(7), p(9)], ret(7));
         assert_eq!(canonical(&a), canonical(&c));
+    }
+
+    /// Join point 2, declared with `declared`, tells its two parameters x5 and x6 apart only in its
+    /// second case, by `mk x5 x6`: the first passes them on to join point 1, which only `dec`s its
+    /// two. The declaration jumps to it with `jump`.
+    fn passing_on(declared: [VarId; 2], jump: [VarId; 2]) -> Decl {
+        let release = FnBody {
+            instrs: vec![dec(3), dec(4)],
+            ..ret(1)
+        };
+        let jmp = |j, args: [VarId; 2]| FnBody {
+            instrs: vec![],
+            term: Terminal::Jmp(j, args.map(var).to_vec()),
+        };
+        let mk = Expr::Fap(
+            slean_ir::name::Name::from_dotted("mk"),
+            vec![var(5), var(6)],
+        );
+        let made = FnBody {
+            instrs: vec![Instr::Vdecl(7, IrType::Object, mk)],
+            ..ret(7)
+        };
+        let choose = FnBody {
+            instrs: vec![],
+            term: Terminal::Case {
+                tid: slean_ir::name::Name::from_dotted("Bool"),
+                x: 1,
+                x_ty: IrType::Object,
+                alts: vec![Alt::Default(jmp(1, declared)), Alt::Default(made)],
+            },
+        };
+        let instrs = vec![
+            Instr::Jdecl(1, vec![p(3), p(4)], release),
+            Instr::Jdecl(2, declared.map(p).to_vec(), choose),
+        ];
+        f(
+            "g",
+            vec![p(1), p(2)],
+            FnBody {
+                instrs,
+                ..jmp(2, jump)
+            },
+        )
+    }
+
+    /// spec 001 DEC-9 (Mathlib.Tactic.ClickSuggestions.Rewrite): two parameters that a join point
+    /// first passes on to interchangeable ones are ordered by the later use that tells them apart, so
+    /// declared in the other order, with their jumps' arguments to match, they are the same; with
+    /// the arguments alone in the other order they are not (positive control).
+    #[test]
+    fn ir_parameters_passed_on_are_ordered_by_what_tells_them_apart() {
+        let base = canonical(&passing_on([5, 6], [1, 2]));
+        assert_eq!(base, canonical(&passing_on([6, 5], [2, 1])));
+        assert_ne!(base, canonical(&passing_on([5, 6], [2, 1])));
+        assert_ne!(base, canonical(&passing_on([6, 5], [1, 2])));
+    }
+
+    /// spec 001 DEC-9 (Mathlib.Tactic.ApplyFun): a run of `dec`s and `del`s is the same in any order;
+    /// one that gives up another object, frees the memory of one it should count down, or counts down
+    /// one it has freed, differs, and so does one that another instruction cuts elsewhere (positive
+    /// controls).
+    #[test]
+    fn ir_a_run_of_decs_and_dels_compares_in_any_order() {
+        let body = |instrs: Vec<Instr>| {
+            let ps = vec![p(1), p(2), p(3), p(4)];
+            f("g", ps, FnBody { instrs, ..ret(4) })
+        };
+        let same =
+            |a: &[Instr], b: &[Instr]| canonical(&body(a.to_vec())) == canonical(&body(b.to_vec()));
+        let stock = [dec(1), dec(2), Instr::Del(3)];
+        assert!(same(&stock, &[dec(2), Instr::Del(3), dec(1)]));
+        assert!(!same(&stock, &[dec(1), dec(2), dec(3)]));
+        assert!(!same(&stock, &[dec(1), dec(3), Instr::Del(2)]));
+        assert!(!same(&stock, &[dec(1), Instr::Del(3)]));
+        assert!(!same(&[dec(1), Instr::Del(1)], &[Instr::Del(1), dec(1)]));
+        let cut = |a: Instr, b: Instr| [a, Instr::SetTag(4, 1), b];
+        assert!(!same(
+            &cut(dec(1), Instr::Del(3)),
+            &cut(Instr::Del(3), dec(1))
+        ));
     }
 
     /// A join point whose body only `dec`s its two object parameters, in one run (or `dec`s the
