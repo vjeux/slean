@@ -283,6 +283,12 @@ pub trait Env {
     fn code_boxed(&self, f: FnId) -> Option<Arc<Code>> {
         self.code(intern_beside(f, &name_of(f).str("_boxed")))
     }
+
+    /// spec 015 FR73: the function that a closure over the name `f` runs: another one than a call of `f`
+    /// where `f` is `g._boxed`, which closures over `g` run, and a declaration of another module too.
+    fn closed_over(&self, f: FnId) -> Result<FnId, String> {
+        Ok(f)
+    }
     /// spec 015 FR60: the body of `f` in its module's IR, when [`Env::code`] found an `extern`
     /// this process has no native code for: a module file's import loads its imports' `.olean`
     /// alone, whose IR entries are each declaration's signature (Lean's `exportIREntries`: a
@@ -1610,6 +1616,8 @@ struct State {
     /// The functions of the active calls, for error stack traces.
     frames: Vec<FnId>,
     slots: SlotTable,
+    /// What [`Env::closed_over`] said of the functions closed over so far.
+    closed: FxMap<FnId, FnId>,
 }
 
 /// Slots by function id, in pages of 256: ids are global, so an interpreter touches a sparse set
@@ -2065,6 +2073,7 @@ impl Interp {
                 stack: Vec::new(),
                 frames: Vec::new(),
                 slots: SlotTable::default(),
+                closed: FxMap::default(),
             }),
             session: abi::session_id(),
             stub_env: Cell::new((0, 0)),
@@ -2550,7 +2559,7 @@ impl Interp {
                 Ex::Fap(f, ys) => self.call(*f, ys, bp)?,
                 Ex::Const(f) => self.load(*f, t)?,
                 Ex::Pap(f, ys) => {
-                    let (code, native) = self.slot(*f)?;
+                    let (code, native) = self.slot(self.closed_over(*f)?)?;
                     let mut buf = ArgBuf::new(ys.len());
                     let args = buf.slice();
                     for (i, a) in ys.iter().enumerate() {
@@ -2591,6 +2600,16 @@ impl Interp {
                 Ex::IsShared(x) => !abi::lean_is_exclusive(self.obj(bp, *x)) as u64,
             })
         }
+    }
+
+    /// [`Env::closed_over`], asked once of each function.
+    fn closed_over(&self, f: FnId) -> IResult<FnId> {
+        if let Some(&g) = self.st().closed.get(&f) {
+            return Ok(g);
+        }
+        let g = self.env.closed_over(f).map_err(fail)?;
+        self.st().closed.insert(f, g);
+        Ok(g)
     }
 
     /// A closure over the interpreter stub for `code` with the given (owned) fixed arguments
@@ -2703,7 +2722,9 @@ impl Interp {
     /// A partial application of `f` to the (owned) `args`: a closure over its native code, or
     /// over an interpreter stub.
     pub fn pap(&self, f: FnId, args: &mut [Obj]) -> Obj {
-        let (code, native) = self.slot(f).unwrap_or_else(|e| reraise(e));
+        let (code, native) = (self.closed_over(f))
+            .and_then(|f| self.slot(f))
+            .unwrap_or_else(|e| reraise(e));
         // SAFETY: closures of the declared arity over owned arguments.
         unsafe {
             match native {
