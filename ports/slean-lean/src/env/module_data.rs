@@ -85,7 +85,7 @@ pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>
             AsyncModeView::Async { .. } => AsyncMode::sync(),
             _ => e.async_mode().clone(),
         };
-        let state = crate::env::environment::persistent_export_state(
+        let state = crate::env::environment::persistent_state_ref(
             || {
                 crate::lean_globals::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE
                     .get()
@@ -95,8 +95,9 @@ pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>
             p_ext,
             &env,
             &mode,
-        )
-        .map_err(IoError::from_obj)?;
+            &Name::anonymous(),
+            false,
+        );
         let oe = Closure::cast_ref(p_ext.export_entries_fn()).apply2(env.clone().into_obj(), state);
         all.push((p_ext.name().clone(), OLeanEntries::from_obj(oe)));
     }
@@ -553,7 +554,7 @@ pub fn set_imported_entries(
         // reading the module's entries later (`[init]`'s scan of every module) reads no object
         // mapped from the module's file; but one standing for a pack-held
         // module's deferred entries (spec 017 FR59) is placed.
-        if entries.is_empty() && !crate::env::pack_read::is_deferred_marker(&entries) {
+        if crate::env::pack_read::entries_len(&entries) == 0 {
             return states;
         }
         crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
@@ -631,12 +632,8 @@ fn set_imported_entries_from(
         let base = ext
             .idx()
             .to_small()
-            .and_then(|idx| Some((idx, from.exts.get(idx)?.clone())))
-            .map(|(idx, s)| {
-                pees(crate::env::lazy_import::force(idx, s))
-                    .imported_entries()
-                    .clone()
-            })
+            .and_then(|idx| from.exts.get(idx).cloned())
+            .map(|s| pees(s).imported_entries().clone())
             .filter(|ie| ie.len() == nb);
         let entries = match base {
             Some(ie) => {
@@ -663,7 +660,7 @@ fn set_imported_entries_from(
             .get(entry_idx)
             .expect("an index of the extensions");
         let entries = e.snd().clone();
-        if entries.is_empty() && !crate::env::pack_read::is_deferred_marker(&entries) {
+        if crate::env::pack_read::entries_len(&entries) == 0 {
             return states;
         }
         crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
@@ -810,8 +807,7 @@ pub fn set_imported_ir_entries(
                 // spec 017 FR27: an empty array leaves the slot's shared empty array (as in
                 // `set_imported_entries`), but FR59's marker of deferred entries; the module-sized
                 // array is made all the same.
-                let empty =
-                    entries.is_empty() && !crate::env::pack_read::is_deferred_marker(&entries);
+                let empty = crate::env::pack_read::entries_len(&entries) == 0;
                 states = crate::env::environment::modify_state_impl_port(
                     d.to_env_extension(),
                     states,
@@ -1775,6 +1771,7 @@ pub(crate) fn import_modules_core_own(
     load_ir_sig: bool,
     st: &Ref<Obj, ImportState>,
 ) -> Result<Obj, IoError> {
+    let _reading = crate::env::pack_read::reading();
     // spec 017 FR58: the parts of the closure's modules that packs hold, built ahead (a large
     // closure on threads sharing each pack's memo) for the walk below to read; what fails here,
     // the walk reads and reports itself.
@@ -2128,8 +2125,7 @@ fn needs_initializer(m: &ImportedModule) -> bool {
     let ir = ir_data_q(m, false).get().cloned();
     main_module(m).into_iter().chain(ir).any(|d| {
         d.entries().iter().any(|e| {
-            let entries = crate::env::pack_read::deferred_entries(e.snd());
-            let entries = entries.as_ref().unwrap_or(e.snd());
+            let entries = crate::env::pack_read::built(e.snd().clone());
             match name_string(e.fst()).as_str() {
                 "Lean.regularInitAttr" | "Lean.builtinInitAttr" => !entries.is_empty(),
                 "Lean.IR.declMapExt" => entries.iter().any(constant),
@@ -2241,8 +2237,7 @@ fn continued_state(
     ctx: &lean_types::lean::environment::Context,
 ) -> Option<Result<Obj, IoError>> {
     use lean_types::lean::environment::PersistentEnvExtensionStateApi as _;
-    let base = crate::env::lazy_import::force(idx, from.exts.get(idx)?.clone());
-    let base = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&base);
+    let base = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(from.exts.get(idx)?);
     let later = LArray::from_vec(
         s.imported_entries()
             .iter()
@@ -2741,15 +2736,11 @@ fn assemble_import(
         ms(t_server - t_ir),
         ms(t0.elapsed() - t_server)
     );
-    let r = fi_mk_ref(
-        <lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj> as slean_rt::containers::TreeMapExt<Name, Obj>>::empty()
-            .into_obj(),
-    );
     crate::env::import_census::report(&env);
     let ctx = RealizationContext::mk(
         lean_types::init::core::NonScalar::from_obj(env.clone().into_obj()),
         opts,
-        r,
+        crate::env::environment::realize_map_ref(),
     );
     Ok(env.with_import_realization_ctx_q(LOption::some(ctx)))
 }
@@ -3095,10 +3086,7 @@ fn finalize_loop(
     );
     // Parallel import (crate::env::parallel_import): the pure extensions' imported states,
     // computed on workers from the start, each taken at its extension's index below.
-    // Lazy import (crate::env::lazy_import): the pure extensions' imported states computed on
-    // first use instead (nothing left for the workers).
-    let lazy = crate::env::lazy_import::mode();
-    let mut prefetch = if i == 0 && lazy == crate::env::lazy_import::Mode::Off {
+    let mut prefetch = if i == 0 {
         let descrs = persistent_env_extensions();
         crate::env::parallel_import::start(&descrs, |j| {
             let d = descrs.get(j).expect("in range");
@@ -3143,16 +3131,6 @@ fn finalize_loop(
                 .to_u64()
                 .map_or(usize::MAX, |x| x as usize)
         };
-        let lazy_state = (lazy != crate::env::lazy_import::Mode::Off
-            && crate::env::parallel_import::is_pure(ext_idx))
-        .then(|| {
-            crate::env::lazy_import::lazy_state(
-                ext_idx,
-                descr.add_imported_fn().clone(),
-                s.imported_entries().clone().into_obj(),
-            )
-        })
-        .flatten();
         let sequential = || {
             let whose = || format!("{}'s addImportedFn", name_string(descr.name()));
             crate::env::session_base::extension_function(whose, || {
@@ -3166,25 +3144,9 @@ fn finalize_loop(
             })
         };
         let continued = from.and_then(|f| continued_state(f, &descr, ext_idx, &s, &ctx));
-        let slot = match (continued, lazy_state) {
-            (Some(r), _) => r?,
-            (None, Some(thunk)) => {
-                if lazy == crate::env::lazy_import::Mode::Check {
-                    let eager = sequential().map_err(IoError::from_obj)?;
-                    let eager = PersistentEnvExtensionState::<Obj, Obj>::mk(
-                        s.imported_entries().clone(),
-                        eager,
-                    );
-                    crate::env::lazy_import::check(
-                        &name_string(descr.name()),
-                        ext_idx,
-                        &thunk,
-                        eager.as_obj(),
-                    );
-                }
-                thunk
-            }
-            (None, None) => {
+        let slot = match continued {
+            Some(r) => r?,
+            None => {
                 let r = match prefetch.as_mut() {
                     Some(p) => match p.take(i, &name_string(descr.name()), sequential) {
                         Some(r) => r,
