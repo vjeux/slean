@@ -237,9 +237,10 @@ pub mod cxx {
             ErrorKind::Throwable => "lean::throwable",
         };
         let Some(abi) = abi() else {
-            // As libstdc++'s `std::terminate` reports an uncaught exception.
+            // spec 015 FR29: as stock Lean's C++ runtime, libc++ on every platform, reports an
+            // uncaught exception (`std::terminate`'s libc++abi message).
             slean_base::panic::abort_with(&format!(
-                "terminate called after throwing an instance of '{class}'\n  what():  {msg}"
+                "libc++abi: terminating due to uncaught exception of type {class}: {msg}"
             ))
         };
         let c = CString::new(msg.replace('\0', " ")).unwrap_or_default();
@@ -1658,7 +1659,8 @@ pub fn set_init_global(name: &Name, value: Obj) -> Result<(), String> {
     Ok(())
 }
 
-const MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.36.0/";
+/// `LEAN_MANUAL_ROOT`, which the interpreter's messages link to.
+const MANUAL_ROOT: &str = slean_base::lean_release::MANUAL_ROOT;
 
 struct Slot {
     code: Arc<Code>,
