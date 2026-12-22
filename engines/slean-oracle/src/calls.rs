@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::BufRead;
 use std::path::Path;
 use std::sync::mpsc::RecvTimeoutError;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const PROGRAM: &str = include_str!("../data/calls.lean");
 
@@ -34,13 +34,23 @@ const MAIN: &str = "import Calls\nunsafe def main := Calls.run\n";
 const LIST: &str = include_str!("../data/calls-differences.txt");
 
 /// How long a call may take: stock Lean's answers come at once, or after 2^31 steps, never.
-const PATIENCE: Duration = Duration::from_secs(5);
+const PATIENCE: Limits = Limits {
+    time: Duration::from_secs(5),
+    memory_kb: 1536 * 1024,
+};
 
 /// How long the start may take (the program elaborated, the library imported).
 const START: Duration = Duration::from_secs(300);
 
-/// How much longer slean may take over a call stock Lean answered: a busy machine is no difference.
-const SLACK: u32 = 12;
+/// The same for slean, over a call stock Lean answered: a busy machine is no difference, nor is twice
+/// the memory.
+const SLACK: Limits = Limits {
+    time: Duration::from_secs(60),
+    memory_kb: 2 * PATIENCE.memory_kb,
+};
+
+/// How often a program's memory is looked at.
+const LOOK: Duration = Duration::from_millis(50);
 
 /// How many functions a process calls.
 const CHUNK: usize = 20;
@@ -53,6 +63,15 @@ const REASONS: usize = 30;
 
 /// How many differences a failure shows.
 const SHOWN: usize = 40;
+
+/// What a call may take before its process is ended: a value written by hand can ask for more steps than
+/// there is time for, or more memory than the machine has.
+#[derive(Clone, Copy)]
+struct Limits {
+    time: Duration,
+    /// The program's own memory (KiB): files it maps don't count.
+    memory_kb: u64,
+}
 
 /// What to call.
 pub struct Options {
@@ -161,24 +180,38 @@ impl Reader {
     }
 }
 
-/// The program compiled by one side's `lean` in a directory of its own, and the command that runs it.
-fn compiled(lean: &Spec, dir: &Path, side: &str) -> Result<Spec, String> {
-    let own = dir.join(format!("program-{side}"));
-    let _ = std::fs::remove_dir_all(&own);
-    std::fs::create_dir_all(&own).map_err(|e| format!("{}: {e}", own.display()))?;
-    for (name, text) in [("Calls.lean", PROGRAM), ("Main.lean", MAIN)] {
-        let p = own.join(name);
-        std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))?;
-    }
-    let out = own.join("build.out");
-    let spec = lean.clone().arg(own.join("Calls.lean")).arg("-o");
-    let o = process::run_split(&spec.arg(own.join("Calls.olean")), &out, &out)?;
-    if o.exit.code() != Some(0) {
-        let text = process::tail(&out, 20);
-        return Err(format!("{}: {text}", own.join("Calls.lean").display()));
+/// The program compiled by the `lean` that `id` names, in a directory of its own, and the command that
+/// runs it.
+fn compiled(lean: &Spec, dir: &Path, id: &str) -> Result<Spec, String> {
+    let mut key = KeyBuilder::new("calls-program");
+    let own = key.str(PROGRAM).str(id).finish().hex()[..24].to_string();
+    let own = dir.join(format!("program-{own}"));
+    if !own.is_dir() {
+        let part = own.with_extension(std::process::id().to_string());
+        std::fs::create_dir_all(&part).map_err(|e| format!("{}: {e}", part.display()))?;
+        for (name, text) in [("Calls.lean", PROGRAM), ("Main.lean", MAIN)] {
+            let p = part.join(name);
+            std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))?;
+        }
+        let out = part.join("build.out");
+        let spec = lean.clone().arg(part.join("Calls.lean")).arg("-o");
+        let o = process::run_split(&spec.arg(part.join("Calls.olean")), &out, &out)?;
+        if o.exit.code() != Some(0) {
+            let text = process::tail(&out, 20);
+            return Err(format!("{}: {text}", part.join("Calls.lean").display()));
+        }
+        // (another run may have made it meanwhile)
+        let _ = std::fs::rename(&part, &own);
     }
     let run = lean.clone().env("LEAN_PATH", &own).arg("--run");
     Ok(run.arg(own.join("Main.lean")))
+}
+
+/// The memory of process `pid` that is no mapped file (KiB; Linux).
+fn own_memory_kb(pid: u32) -> Option<u64> {
+    let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+    let line = status.lines().find_map(|l| l.strip_prefix("RssAnon:"))?;
+    line.split_whitespace().next()?.parse().ok()
 }
 
 /// The functions `names` called on one side; `skip`: the calls not to make, by the function's index.
@@ -190,7 +223,7 @@ fn call(
     names: &[String],
     (ty, opts): (&str, &Options),
     skip: &BTreeSet<(usize, usize)>,
-    patience: Duration,
+    limits: Limits,
 ) -> Result<Side, String> {
     let write = |ext: &str, text: String| -> Result<std::path::PathBuf, String> {
         let p = dir.join(format!("{stem}.{ext}"));
@@ -226,18 +259,28 @@ fn call(
             }
         });
         reader.open = None;
-        let mut wait = START;
+        let mut until = Instant::now() + START;
+        let mut looked = Instant::now();
+        let mut grace = Duration::from_secs(10);
         let ended = loop {
-            match rx.recv_timeout(wait) {
+            match rx.recv_timeout(LOOK) {
                 Ok(l) if reader.line(&l) => break None,
-                Ok(_) => wait = patience,
-                Err(RecvTimeoutError::Timeout) => break Some(Said::Silent),
+                Ok(_) => until = Instant::now() + limits.time,
+                Err(RecvTimeoutError::Timeout) if Instant::now() > until => {
+                    grace = Duration::ZERO;
+                    break Some(Said::Silent);
+                }
+                Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break Some(Said::Ended),
             }
-        };
-        let grace = match ended {
-            Some(Said::Silent) => Duration::ZERO,
-            _ => Duration::from_secs(10),
+            if looked.elapsed() >= LOOK {
+                looked = Instant::now();
+                if own_memory_kb(child.id()).is_some_and(|kb| kb > limits.memory_kb) {
+                    // (as it would end when there is none left)
+                    grace = Duration::ZERO;
+                    break Some(Said::Ended);
+                }
+            }
         };
         process::end_piped(&mut child, grace);
         let _ = reading.join();
@@ -383,9 +426,10 @@ pub fn check(
     let dir = work.join("calls");
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let quiet = |s: Spec| s.env("LEAN_BACKTRACE", "0").env("LEAN_NUM_THREADS", "2");
-    let stock_program = compiled(&quiet(reference.spec("lean", &dir)), &dir, "stock")?;
+    let stock_lean = quiet(reference.spec("lean", &dir));
+    let stock_program = compiled(&stock_lean, &dir, &reference.githash)?;
     let slean_lean = quiet(slean.apply(toolchain::clean_env(Spec::new(&slean.bin, &dir))));
-    let slean_program = compiled(&slean_lean, &dir, "slean")?;
+    let slean_program = compiled(&slean_lean, &dir, &slean.id.hex())?;
 
     let key = |what: &str, more: &[&str]| -> String {
         let mut k = KeyBuilder::new(what);
@@ -415,23 +459,23 @@ pub fn check(
         .map(str::to_string)
         .collect();
 
-    let jobs: Vec<Job<(usize, &str, &[String])>> = opts
+    let jobs: Vec<Job<(&str, &[String])>> = opts
         .types
         .iter()
         .flat_map(|ty| {
-            let chunks = names.chunks(CHUNK).enumerate();
-            chunks.map(move |(k, c)| Job {
-                item: (k, ty.as_str(), c),
+            names.chunks(CHUNK).map(move |c| Job {
+                item: (ty.as_str(), c),
                 cost: 1.0,
                 serial: false,
             })
         })
         .collect();
-    let sides = pool::run("calls", jobs, opts.jobs, |&(k, ty, names)| {
+    let sides = pool::run("calls", jobs, opts.jobs, |&(ty, names)| {
         let (calls, seed) = (opts.calls.to_string(), opts.seed.to_string());
         let id = key("calls", &[ty, &calls, &seed, &names.join("\n")]);
         let kept = dir.join(format!("stock-{id}.txt"));
-        let stem = |side: &str| format!("{ty}-{k}-{side}");
+        // (its own names: another run may be in the same directory)
+        let stem = |side: &str| format!("{ty}-{id}-{side}");
         let stock = match std::fs::read_to_string(&kept)
             .ok()
             .and_then(|t| of_text(&t))
@@ -460,7 +504,6 @@ pub fn check(
             .filter(|(_, (_, said))| !matches!(said, Said::Answer(_)))
             .filter_map(|((f, c), _)| Some((index(f)?, *c)))
             .collect();
-        let patience = PATIENCE * SLACK;
         let ours = call(
             &slean_program,
             &dir,
@@ -468,8 +511,14 @@ pub fn check(
             names,
             (ty, opts),
             &skip,
-            patience,
+            SLACK,
         )?;
+        // (named at once: a run cut short has said what it found)
+        for f in differences(&stock, &ours).keys() {
+            if !allowed.contains_key(f) {
+                eprintln!("  calls: differs: {f} [{ty}]");
+            }
+        }
         Ok::<_, String>((ty.to_string(), stock, ours))
     });
 
