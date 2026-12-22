@@ -1347,27 +1347,7 @@ fn get_const_info_induct(
     m: &mut MetaM<'_>,
     n: &Name,
 ) -> Res<lean_types::lean::declaration::InductiveVal> {
-    use crate::core::rt::message::{MessageData, of_str};
-    let found = crate::env::environment::find_q(env_of(m), n.clone(), false)
-        .get()
-        .cloned();
-    let info = found.and_then(|i| match i.view() {
-        ConstantInfoView::InductInfo { val } => Some(val.clone()),
-        _ => None,
-    });
-    match info {
-        Some(val) => Ok(val),
-        None => {
-            let msg = MessageData::compose(
-                MessageData::compose(
-                    of_str("`"),
-                    crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-                ),
-                of_str("` is not an inductive type"),
-            );
-            crate::meta::imports::throw_error_meta(m, msg)
-        }
-    }
+    crate::core::rt::monad_env::get_const_info_induct(m, n.clone())
 }
 
 // ----- C entries (the compiled signatures' argument forms)

@@ -1,10 +1,10 @@
 //! Helpers shared by the `PreDefinition` ports: Lean's `MetaM` idioms on the safe API.
 
-use crate::core::rt::message::{MessageData, indent_d, of_expr, of_str};
+use crate::core::rt::message::{MessageData, indent_d, of_expr};
 use lean_obj::{LString, Nat};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::{ConstantInfoView, InductiveVal};
+use lean_types::lean::declaration::InductiveVal;
 use lean_types::lean::exception::{Exception, ExceptionApi, ExceptionView};
 use lean_types::lean::expr::Expr;
 use lean_types::lean::local_context::LocalDecl;
@@ -95,20 +95,7 @@ pub(crate) fn prepend_error(ex: Exception, msg: MessageData) -> Exception {
 
 /// `getConstInfoInduct n`.
 pub(crate) fn get_const_info_induct(m: &mut MetaM<'_>, n: &Name) -> Res<InductiveVal> {
-    let ci = crate::core::rt::monad_env::get_const_info(m, n.clone())?;
-    match ci.view() {
-        ConstantInfoView::InductInfo { val } => Ok(val.clone()),
-        _ => {
-            let msg = c(
-                c(
-                    of_str("`"),
-                    crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-                ),
-                of_str("` is not an inductive type"),
-            );
-            throw(m, msg)
-        }
-    }
+    crate::core::rt::monad_env::get_const_info_induct(m, n.clone())
 }
 
 /// `getFVarLocalDecl x` (`x.fvarId!.getDecl`).
@@ -194,26 +181,5 @@ pub(crate) fn get_const_info_defn(
     m: &mut MetaM<'_>,
     n: &Name,
 ) -> Res<lean_types::lean::declaration::DefinitionVal> {
-    use crate::core::rt::core_m::CoreOps;
-    use lean_types::lean::declaration::ConstantInfoView;
-    let env = m.inner().env();
-    match crate::env::environment::find_q(env, n.clone(), false)
-        .get()
-        .cloned()
-    {
-        None => crate::core::rt::monad_env::throw_unknown_constant(m, n.clone()),
-        Some(info) => match info.view() {
-            ConstantInfoView::DefnInfo { val } => Ok(val.clone()),
-            _ => throw(
-                m,
-                c(
-                    c(
-                        crate::core::rt::message::of_str("`"),
-                        crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-                    ),
-                    crate::core::rt::message::of_str("` is not a definition"),
-                ),
-            ),
-        },
-    }
+    crate::core::rt::monad_env::get_const_info_defn(m, n.clone())
 }

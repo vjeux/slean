@@ -108,20 +108,7 @@ fn mk_arrow(m: &mut MetaM<'_>, d: Expr, b: Expr) -> R<Expr> {
 
 /// `getConstInfoCtor n`.
 fn get_const_info_ctor(m: &mut MetaM<'_>, n: &Name) -> R<ConstructorVal> {
-    match crate::meta::imports::environment_find_q(&m.env(), n)
-        .as_ref()
-        .map(|c| c.view())
-    {
-        Some(ConstantInfoView::CtorInfo { val }) => Ok(val.clone()),
-        _ => throw(
-            m,
-            m!(
-                "`",
-                crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-                "` is not a constructor"
-            ),
-        ),
-    }
+    crate::core::rt::monad_env::get_const_info_ctor(m, n.clone())
 }
 
 /// `withImplicitBinderInfos xs k`.
@@ -573,25 +560,7 @@ pub fn mk_injective_theorems(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
         return Ok(());
     }
     trace_node(m, name_msg(decl_name), |m| {
-        let info = match crate::meta::imports::environment_find_q(&m.env(), decl_name)
-            .as_ref()
-            .map(|c| c.view())
-        {
-            Some(ConstantInfoView::InductInfo { val }) => val.clone(),
-            _ => {
-                return throw(
-                    m,
-                    m!(
-                        "`",
-                        crate::data::vocab::message_format::of_const_name_port(
-                            decl_name.clone(),
-                            false
-                        ),
-                        "` is not an inductive type"
-                    ),
-                );
-            }
-        };
+        let info = crate::core::rt::monad_env::get_const_info_induct(m, decl_name.clone())?;
         if info.is_unsafe() {
             return Ok(());
         }

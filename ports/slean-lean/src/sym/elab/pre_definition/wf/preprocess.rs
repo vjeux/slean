@@ -50,16 +50,16 @@ pub fn any_let_value_is_wf_param(e: &Expr) -> bool {
 
 /// `numLetsWithValueNotIsWfParam e acc`: the leading `let`s before the first `wfParam` value.
 pub fn num_lets_with_value_not_is_wf_param(e: &Expr, acc: &Nat) -> Nat {
-    let mut acc = acc.to_u64().unwrap_or(u64::MAX);
+    let mut acc = acc.clone();
     let mut e = e.clone();
     loop {
         let ExprView::LetE { value, body, .. } = e.view() else {
-            return Nat::from_u64(acc);
+            return acc;
         };
         if is_wf_param_q(value).is_some() {
-            return Nat::from_u64(acc);
+            return acc;
         }
-        acc = acc.saturating_add(1);
+        acc = acc.add(&Nat::small(1));
         let b = body.clone();
         e = b;
     }

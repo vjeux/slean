@@ -127,8 +127,8 @@ fn fin_to_expr(n: &Nat, v: &Nat) -> Expr {
 /// `mkIncorrectNumberOfPatternsMsg discrepancyKind expected actual pats` (at `MessageData`).
 fn mk_incorrect_number_of_patterns_msg(
     kind: &str,
-    expected: usize,
-    actual: usize,
+    expected: &Nat,
+    actual: &Nat,
     pats: Vec<MessageData>,
 ) -> MessageData {
     let patterns_msg = join_sep(pats, of_str(", "));
@@ -144,12 +144,12 @@ fn mk_incorrect_number_of_patterns_msg(
 }
 
 /// `checkNumPatterns numDiscrs lhss`.
-fn check_num_patterns(m: &mut MetaM<'_>, num_discrs: usize, lhss: &[AltLHS]) -> R<()> {
+fn check_num_patterns(m: &mut MetaM<'_>, num_discrs: &Nat, lhss: &[AltLHS]) -> R<()> {
     for lhs in lhss {
-        let n = lhs.patterns().len();
-        let kind = if n < num_discrs {
+        let n = Nat::from_u64(lhs.patterns().len() as u64);
+        let kind = if n < *num_discrs {
             "Not enough"
-        } else if n > num_discrs {
+        } else if n > *num_discrs {
             "Too many"
         } else {
             continue;
@@ -157,7 +157,7 @@ fn check_num_patterns(m: &mut MetaM<'_>, num_discrs: usize, lhss: &[AltLHS]) -> 
         let decls = vec_of(lhs.fvar_decls());
         m.with_existing_local_decls(&decls, |m| {
             let pats = lhs.patterns().iter().map(pattern_to_message_data).collect();
-            let msg = mk_incorrect_number_of_patterns_msg(kind, num_discrs, n, pats);
+            let msg = mk_incorrect_number_of_patterns_msg(kind, num_discrs, &n, pats);
             throw_error_at::<()>(m, lhs.r#ref(), msg)
         })?;
     }
@@ -2333,7 +2333,7 @@ pub fn mk_matcher(m: &mut MetaM<'_>, input: &MkMatcherInput) -> R<MatcherResult>
         let lhss = vec_of(input.lhss());
         let is_splitter = input.is_splitter().get().cloned();
         let num_discrs = discr_infos.len();
-        check_num_patterns(m, num_discrs, &lhss)?;
+        check_num_patterns(m, &Nat::from_u64(num_discrs as u64), &lhss)?;
         m.forall_telescope_reducing_aux(
             match_type.clone(),
             Some(num_discrs),
@@ -2776,8 +2776,8 @@ pub mod pattern_count_entries {
     ) -> R<()> {
         let msg = mk_incorrect_number_of_patterns_msg(
             kind.as_str(),
-            small(&expected),
-            small(&actual),
+            &expected,
+            &actual,
             pattern_msgs(&inst.into_obj(), &pats),
         );
         throw_error_at(m, &r, msg)
@@ -2796,8 +2796,8 @@ pub mod pattern_count_entries {
     ) -> R<()> {
         let msg = mk_incorrect_number_of_patterns_msg(
             kind.as_str(),
-            small(&expected),
-            small(&actual),
+            &expected,
+            &actual,
             pattern_msgs(&inst.into_obj(), &pats),
         );
         crate::core::rt::log::log_at(
@@ -2843,12 +2843,7 @@ pub mod private_entries {
             .into_iter()
             .map(|p| MessageData::from_obj(f.apply1(p)))
             .collect();
-        super::mk_incorrect_number_of_patterns_msg(
-            kind.as_str(),
-            usize_of(&expected),
-            usize_of(&actual),
-            pats,
-        )
+        super::mk_incorrect_number_of_patterns_msg(kind.as_str(), &expected, &actual, pats)
     }
     /// `checkNumPatterns numDiscrs lhss`.
     #[lean_obj::lean_export(
@@ -2856,7 +2851,7 @@ pub mod private_entries {
         boxed
     )]
     pub fn check_num_patterns_e(m: &mut MetaM<'_>, num_discrs: Nat, lhss: &List<AltLHS>) -> R<()> {
-        super::check_num_patterns(m, usize_of(&num_discrs), &vec_of(lhss))
+        super::check_num_patterns(m, &num_discrs, &vec_of(lhss))
     }
     #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isDone", boxed)]
     pub fn is_done_e(p: &Problem) -> bool {

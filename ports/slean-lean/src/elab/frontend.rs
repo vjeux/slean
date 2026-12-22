@@ -561,7 +561,9 @@ pub fn load_incr_snapshot(
     let env_workers =
         lean_types::externs::init::system::io::get_env(&LString::new("LEAN_IMPORT_WORKERS"))
             .get()
-            .and_then(|s| crate::elab::language::lean::main::string_to_nat_q_pub(s.as_str()))
+            .and_then(|s| {
+                slean_init::core_data::init::data::string::slice::str_to_nat_q(s.as_str())
+            })
             .and_then(|n| n.to_u64());
     let num_workers = std::cmp::max(1, env_workers.map_or(default_num_workers, |n| n as usize));
     let mut chunk_tasks = Vec::with_capacity(num_workers);
