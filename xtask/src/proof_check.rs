@@ -231,10 +231,11 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 /// pre-push hook (spec 003 FR24): when commits touch `proofs/`, always run the static source check
-/// and also run `slean` over every proof file whenever `target/slean-toolchain/bin/lean` exists.
-pub fn pre_push(root: &Path, changed: &[&str]) -> Result<(), String> {
+/// and also run `slean` over every proof file whenever `target/slean-toolchain/bin/lean` exists. What did
+/// not run and why, when it doesn't.
+pub fn pre_push(root: &Path, changed: &[&str]) -> Result<Option<String>, String> {
     if !changed.iter().any(|f| f.starts_with("proofs/")) {
-        return Ok(());
+        return Ok(None);
     }
     let files = proof_files(root)?;
     for file in &files {
@@ -243,12 +244,11 @@ pub fn pre_push(root: &Path, changed: &[&str]) -> Result<(), String> {
     }
     let lean = root.join("target/slean-toolchain/bin/lean");
     if !lean.is_file() {
-        eprintln!(
-            "pre-push: proof-check static source scan ok ({} file(s)); {} not present — run `cargo xtask proof-check` after `cargo xtask slean`",
+        return Ok(Some(format!(
+            "proof-check, but for its scan of the {} sources: there is no {} (`cargo xtask slean`, then `cargo xtask proof-check`)",
             files.len(),
             lean.display()
-        );
-        return Ok(());
+        )));
     }
     eprintln!("pre-push: proof-check (spec 003 FR24)");
     for file in &files {
@@ -258,7 +258,7 @@ pub fn pre_push(root: &Path, changed: &[&str]) -> Result<(), String> {
             file.display()
         );
     }
-    Ok(())
+    Ok(None)
 }
 
 #[cfg(test)]
