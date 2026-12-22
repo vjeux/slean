@@ -10,23 +10,8 @@ use slean_term::{Store, Terms};
 use std::path::PathBuf;
 
 fn lib_lean() -> PathBuf {
-    let root = match std::env::var_os("LEAN_SYSROOT") {
-        Some(p) => PathBuf::from(p),
-        None => {
-            let out = std::process::Command::new("lean")
-                .arg("--print-prefix")
-                .output()
-                .expect("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH");
-            PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
-        }
-    };
-    let lib = root.join("lib").join("lean");
-    assert!(
-        lib.join("Init.olean").is_file(),
-        "no Init.olean in {}",
-        lib.display()
-    );
-    lib
+    let stock = slean_test_env::stock_toolchain().unwrap_or_else(|e| panic!("{e}"));
+    stock.join("lib/lean")
 }
 
 /// spec 017 FR2: the toolchain's module files have its own release's header: Lean v4.36.0's

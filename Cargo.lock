@@ -1390,6 +1390,7 @@ dependencies = [
  "serde_json",
  "slean-base",
  "slean-term",
+ "slean-test-env",
  "windows-sys 0.61.2",
  "xxhash-rust",
  "zstd",
@@ -1413,6 +1414,7 @@ dependencies = [
  "slean-record",
  "slean-rt",
  "slean-term",
+ "slean-test-env",
  "windows-sys 0.61.2",
 ]
 
@@ -1454,6 +1456,7 @@ dependencies = [
  "slean-base",
  "slean-olean",
  "slean-term",
+ "slean-test-env",
  "tar",
  "zstd",
 ]

@@ -8,7 +8,7 @@
 //! `initialize` value, which each module of a `lake build` process has its own of (spec 015 FR48, spec
 //! 044 OQ1).
 
-use crate::util::{Args, lean_sysroot, par_map};
+use crate::util::{Args, par_map};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -22,10 +22,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["toolchain", "stock"])?;
     args.check(&["toolchain", "stock", "keep"])?;
     let slean = PathBuf::from(args.value("toolchain").ok_or(USAGE)?);
-    let stock = match args.value("stock") {
-        Some(dir) => PathBuf::from(dir),
-        None => lean_sysroot()?,
-    };
+    let stock = crate::util::stock_dir(args.value("stock"))?;
     let scratch = std::env::temp_dir().join(format!("slean-stale-native-{}", std::process::id()));
     let failures = check(&slean, &stock, &scratch);
     if args.has("keep") {

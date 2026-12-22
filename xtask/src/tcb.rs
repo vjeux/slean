@@ -474,6 +474,56 @@ mod tests {
         );
     }
 
+    /// spec 004 FR71: no check and no test finds stock Lean by itself: each asks slean-test-env, which refuses
+    /// another version's and slean's, with the path that `--reference` or `--stock` gives too. (Positive control;
+    /// what slean itself looks for with `LEAN_SYSROOT` is its own toolchain.)
+    #[test]
+    fn stock_lean_is_asked_for_in_one_place() {
+        let ways = [
+            "var(\"LEAN_SYSROOT\")",
+            "var_os(\"LEAN_SYSROOT\")",
+            "PathBuf::from(args.value(\"reference\")",
+            "PathBuf::from(args.value(\"stock\")",
+            "\"--print-prefix\"",
+        ];
+        let finds = |text: &str| -> Vec<usize> {
+            let lines = text.lines().enumerate();
+            let found = lines.filter(|(_, l)| ways.iter().any(|w| l.contains(w)));
+            found.map(|(i, _)| i + 1).collect()
+        };
+        let sample = "let a = std::env::var(\"LEAN_SYSROOT\");\ncmd.env(\"LEAN_SYSROOT\", x);\nPathBuf::from(args.value(\"stock\").ok_or(U)?)";
+        assert_eq!(finds(sample), [1, 3]);
+        // slean's own search, and the runs of its Lake's tests that set the variable by hand.
+        let own = [
+            "engines/slean-test-env/src/lib.rs",
+            "engines/slean-driver/src/",
+            "engines/slean-ir/src/",
+            "ports/slean-lake/src/",
+            // `Lean.findSysroot`
+            "ports/slean-lean/src/data/util/path.rs",
+            "xtask/src/tcb.rs",
+        ];
+        let root = crate::util::repo_root();
+        let mut files = Vec::new();
+        for dir in ["engines", "ports", "xtask"] {
+            crate::util::walk(&root.join(dir), &mut files);
+        }
+        let mut found = Vec::new();
+        for f in files {
+            let rel = f
+                .strip_prefix(&root)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned();
+            if !rel.ends_with(".rs") || own.iter().any(|o| rel.starts_with(o)) {
+                continue;
+            }
+            let text = std::fs::read_to_string(&f).unwrap();
+            found.extend(finds(&text).iter().map(|l| format!("{rel}:{l}")));
+        }
+        assert!(found.is_empty(), "not asked of slean-test-env: {found:#?}");
+    }
+
     /// spec 004 FR71: no test skips itself: in every crate's sources, one that lacks what it needs
     /// asks slean-test-env, which fails it (positive control: the ways tests did it are found).
     #[test]

@@ -205,11 +205,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         args.value("toolchain")
             .ok_or_else(|| format!("--toolchain is required\n\nusage:\n{USAGE}"))?,
     );
-    let reference = match args.value("reference") {
-        Some(r) => PathBuf::from(r),
-        None => crate::stdlib::official_toolchain()
-            .ok_or("no stock Lean installed (pass --reference)")?,
-    };
+    let reference = crate::util::stock_dir(args.value("reference"))?;
     let lib = toolchain.join("lib/lean");
     let stock = stock_modules(&reference.join("lib/lean"));
     let slean = slean_modules(&lib);

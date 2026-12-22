@@ -108,10 +108,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let slean = value("--slean")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target/slean-toolchain/bin/lean"));
-    let reference = match value("--reference") {
-        Some(lean) => PathBuf::from(lean),
-        None => crate::util::lean_sysroot()?.join("bin/lean"),
-    };
+    let reference = crate::util::stock_program(value("--reference").as_deref(), "lean")?;
     let dir = value("--dir")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target/lean4/tests/elab"));

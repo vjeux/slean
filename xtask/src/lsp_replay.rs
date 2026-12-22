@@ -628,7 +628,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let kinds = kinds_arg(args.value("kinds"))?;
     // The fresh servers --compare starts: the binary under test, or --reference (stock Lean).
     let reference = match args.value("reference") {
-        Some(r) => std::fs::canonicalize(r).map_err(|e| format!("{r}: {e}"))?,
+        Some(r) => crate::util::stock_program(Some(r), "lean")?,
         None => bin.clone(),
     };
     let hovers = args.has("hovers");

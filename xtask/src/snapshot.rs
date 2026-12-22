@@ -57,10 +57,7 @@ pub(crate) fn lake_lean_path(root: &Path) -> Result<String, String> {
 }
 
 fn reference_lean(a: &crate::util::Args) -> Result<PathBuf, String> {
-    match a.value("lean") {
-        Some(p) => Ok(PathBuf::from(p)),
-        None => Ok(crate::util::lean_sysroot()?.join("bin/lean")),
-    }
+    crate::util::stock_program(a.value("lean"), "lean")
 }
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {

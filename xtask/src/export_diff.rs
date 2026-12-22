@@ -149,10 +149,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         .value("slean")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target/slean-toolchain/bin/leanexport"));
-    let reference = match args.value("reference") {
-        Some(program) => PathBuf::from(program),
-        None => crate::util::lean_sysroot()?.join("bin/leanexport"),
-    };
+    let reference = crate::util::stock_program(args.value("reference"), "leanexport")?;
     let out = args.value("out").map(PathBuf::from).unwrap_or_else(|| {
         std::env::temp_dir().join(format!("slean-export-diff-{}", std::process::id()))
     });

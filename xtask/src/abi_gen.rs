@@ -24,23 +24,8 @@ pub const USAGE: &str = "  abi-gen --module-init [--crate NAME]...
       every module of Init, Std, Lean and Lake.
 ";
 
-/// The sysroot abi-gen generates from: `LEAN_SYSROOT` if set, else elan's stock toolchain for
-/// this branch's Lean version (spec 036 DEC-4).
-pub(crate) fn resolve_sysroot() -> Result<PathBuf, String> {
-    if let Some(env) = std::env::var_os("LEAN_SYSROOT") {
-        return Ok(PathBuf::from(env));
-    }
-    if let Some(p) = crate::stdlib::official_toolchain()
-        && p.join("lib/lean").is_dir()
-    {
-        return Ok(p);
-    }
-    Err(format!(
-        "no Lean {} toolchain found in elan; install with `elan toolchain install leanprover/lean4:v{}` or set LEAN_SYSROOT",
-        crate::lean_src::DEFAULT_LEAN_VERSION,
-        crate::lean_src::DEFAULT_LEAN_VERSION
-    ))
-}
+/// The sysroot abi-gen generates from: the stock toolchain's.
+pub(crate) use crate::util::lean_sysroot as resolve_sysroot;
 
 /// The package of a module of Init's or Std's (spec 002 FR29), whose compiled original stays
 /// linked.

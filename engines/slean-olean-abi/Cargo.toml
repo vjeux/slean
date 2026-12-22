@@ -33,6 +33,7 @@ windows-sys = { workspace = true, features = [
 # spec 017 FR22: the validation record's seals (HMAC-SHA256).
 
 [dev-dependencies]
+slean-test-env = { path = "../slean-test-env" }
 # Tests link slean-rt's own runtime, and Lean's Init ports, which define what the runtime takes
 # from Init (`IO.FS.Stream.ofHandle`, `IO.userError`).
 slean-rt = { path = "../slean-rt", features = ["abi"] }

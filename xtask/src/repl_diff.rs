@@ -469,10 +469,7 @@ fn diff(a: &crate::util::Args, out: &Path) -> Result<(), String> {
             .ok_or(format!("--repl DIR is required\n{USAGE}"))?,
     );
     let repl = std::fs::canonicalize(&repl).map_err(|e| format!("{}: {e}", repl.display()))?;
-    let reference_tc = match a.value("reference-toolchain") {
-        Some(t) => PathBuf::from(t),
-        None => crate::util::lean_sysroot()?,
-    };
+    let reference_tc = crate::util::stock_dir(a.value("reference-toolchain"))?;
     let reference_bin = repl.join(".lake/build/bin/repl");
     if !reference_bin.is_file() {
         return Err(format!(

@@ -393,7 +393,7 @@ fn case(n: u64, bases: &[(Export, Vec<Vec<String>>)], slow: &Slow) -> Case {
     put.sort();
     let mut lines = vec![
         json!({"meta": {"exporter": {"name": "lean4export", "version": "3.1.0"},
-        "format": {"version": "3.1.0"}, "lean": {"githash": "", "version": "4.36.0"}}})
+        "format": {"version": "3.1.0"}, "lean": {"githash": "", "version": slean_base::lean_release::VERSION}}})
         .to_string(),
     ];
     let mut declared = Vec::new();

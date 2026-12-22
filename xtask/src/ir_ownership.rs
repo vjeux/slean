@@ -303,22 +303,11 @@ fn check(checker: &Path, dump: &Path, dir: &Path) -> Result<Said, String> {
     Ok(said)
 }
 
-/// An error when `dir` is a slean toolchain: slean prints the version and commit of the Lean it stands
-/// for, and a checker it compiled would be judged by the compiler it checks.
-fn refuse_slean(dir: &Path) -> Result<(), String> {
-    if dir.join("lib").join("lean").join("core.slean").exists() {
-        return Err(format!(
-            "{}: a slean toolchain; the checker is built by stock Lean only",
-            dir.display()
-        ));
-    }
-    Ok(())
-}
-
 /// Runs the command with stock's toolchain `stock`.
 pub fn run(stock: &Path) -> Result<(), String> {
     let t0 = Instant::now();
-    refuse_slean(stock)?;
+    // (slean's would be judged by the compiler it checks)
+    slean_test_env::is_stock(stock)?;
     let root = crate::util::repo_root();
     let dir = std::env::temp_dir().join(format!("slean-ir-ownership-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -483,22 +472,6 @@ mod tests {
         assert!(expected(REUSES, Ok(accepts(90))).is_err());
         assert!(expected(REUSES, Ok(accepts(3))).is_err());
         let _ = std::fs::remove_file(&file);
-    }
-
-    /// spec 048 FR3: the checker is never compiled by slean, whose `lean --version` is stock Lean's.
-    #[test]
-    fn a_slean_toolchain_does_not_build_the_checker() {
-        let dir = std::env::temp_dir().join(format!("slean-iro-{}", std::process::id()));
-        let lib = dir.join("lib").join("lean");
-        std::fs::create_dir_all(&lib).unwrap();
-        assert_eq!(refuse_slean(&dir), Ok(()));
-        std::fs::write(lib.join("core.slean"), b"").unwrap();
-        assert!(
-            refuse_slean(&dir)
-                .unwrap_err()
-                .contains("a slean toolchain")
-        );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 048 FR3: the functions refused must be the expected ones: one more fails, and so does

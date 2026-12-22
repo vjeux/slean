@@ -320,7 +320,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if modules.is_empty() && emit_to.is_none() {
         return Err(USAGE.into());
     }
-    let lib = lib_or_toolchain(lib, std::env::var_os("LEAN_SYSROOT").map(PathBuf::from));
+    let lib = lib_or_toolchain(lib, crate::util::lean_sysroot().ok());
     if let (Some(m), true) = (emit_to.as_ref(), init) {
         let krate = out_crate(out.as_deref());
         let (text, ports_lines, left_out) =
@@ -1942,8 +1942,8 @@ mod tests {
 fn copyright_holder(file: &str) -> String {
     let rel = format!("{file}.lean");
     let mut candidates = vec![std::path::Path::new("target/lean4/src").join(&rel)];
-    if let Some(s) = std::env::var_os("LEAN_SYSROOT") {
-        candidates.push(std::path::PathBuf::from(s).join("src/lean").join(&rel));
+    if let Ok(stock) = crate::util::lean_sysroot() {
+        candidates.push(stock.join("src/lean").join(&rel));
     }
     let header = candidates
         .iter()
