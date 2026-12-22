@@ -4,7 +4,9 @@
 //! initializer. An `inc` or `dec` of a variable bound to a read of one does nothing at run time,
 //! and Lean's C backend emits none (its RC insertion marks every global constant's variable
 //! persistent, and `emitInc`/`emitDec` run `unless persistent`). They are dropped from the bodies
-//! as compiled, whatever the passes before rewrote, by what binds each variable there.
+//! as compiled, whatever the passes before rewrote, by what binds each variable there. Executables
+//! only: a library reads some constants through the session (spec 044 OQ1), whose values are held
+//! until it ends, not persistent, and are counted.
 
 use crate::code::FxSet;
 use crate::name::Name;

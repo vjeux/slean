@@ -5,6 +5,10 @@
 //! (`.lake/build/slean/aot.lock`), so that `lake` starts no update of it (spec 015 FR37) and the
 //! scenario says when it is built: an edit after that leaves the library old, as it is for a user
 //! until the update their `lake build` started has linked it again.
+//!
+//! One scenario holds the library's other way to run a value that is not the module's: a constant
+//! made from an `initialize` value, which each module of a `lake build` process has its own of
+//! (spec 015 FR48, spec 044 OQ1).
 
 use crate::util::{Args, par_map, reference_sysroot};
 use std::path::{Path, PathBuf};
@@ -172,6 +176,59 @@ unsafe def main : IO Unit := do
     ]
 }
 
+/// Two modules of one `lake build`, in one process, with the library loaded for their dependency:
+/// `Co.B` imports `Co.X` first, whose extension takes the index `mine` has in `Co.A`. Code of the
+/// library reads `mine` through the constant `data`: with `Co.A`'s in `Co.B` too, it counted in
+/// `Co.X`'s extension, a state of the same type (10040 stored for `b`, stock's 70), and
+/// `native_decide` proved of `at0` what it disproves of the index `at0` is by definition.
+fn extensions_numbered_apart() -> Vec<Step> {
+    let x = "import Lean\nopen Lean\n\
+             initialize other : SimplePersistentEnvExtension Nat Nat ←\n  \
+             registerSimplePersistentEnvExtension {\n    \
+             addEntryFn := (· + ·), addImportedFn := fun _ => 1000 }\n";
+    let e = "import Lean\nopen Lean Elab Command Term\n\
+             structure Data where\n  ext : SimplePersistentEnvExtension Nat Nat\n  scale : Nat\n\
+             initialize mine : SimplePersistentEnvExtension Nat Nat ←\n  \
+             registerSimplePersistentEnvExtension {\n    addEntryFn := (· + ·)\n    \
+             addImportedFn := fun es => es.foldl (fun n a => a.foldl (· + ·) n) 0 }\n\
+             def data : Data where\n  ext := mine\n  scale := 10\n\
+             def indexIs (n : Nat) : Bool := data.ext.toEnvExtension.idx == n\n\
+             elab \"add \" n:num : command => modifyEnv (data.ext.addEntry · n.getNat)\n\
+             elab \"total\" : term => return mkNatLit (data.ext.getState (← getEnv) * data.scale)\n";
+    let a = |edit: u32| {
+        let text = format!(
+            "import Dep\nimport Co.E\nadd 3\ndef a : Nat := total\n\
+             theorem a_index : indexIs mine.toEnvExtension.idx := by native_decide\n-- {edit}\n"
+        );
+        Write("Co/A.lean", text)
+    };
+    let b = |edit: u32| {
+        let text = format!(
+            "import Co.X\nimport Co.A\nadd 4\ndef b : Nat := total\n\
+             theorem b_index : indexIs mine.toEnvExtension.idx := by native_decide\n-- {edit}\n"
+        );
+        Write("Co/B.lean", text)
+    };
+    let probe = "import Co.B\n#print a\n#print b\n#eval indexIs mine.toEnvExtension.idx\n";
+    vec![
+        Write("Co/X.lean", x.into()),
+        Write("Co/E.lean", e.into()),
+        a(1),
+        b(1),
+        Write("Probe.lean", probe.into()),
+        Build,
+        Update { overlay: false },
+        Lean {
+            args: &["Probe.lean"],
+            loads: true,
+        },
+        a(2),
+        b(2),
+        Build,
+        PROBE,
+    ]
+}
+
 fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
     let up = |overlay| Update { overlay };
     vec![
@@ -200,6 +257,10 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
         ),
         ("a module imported for its IR alone", ir_alone()),
         ("a process that imports twice", imports_twice()),
+        (
+            "a constant made from an `initialize` value, in two modules of one build",
+            extensions_numbered_apart(),
+        ),
     ]
 }
 
