@@ -829,10 +829,19 @@ impl Drop for Bound {
     }
 }
 
-/// Binds the session `s` to the calling thread until the result is dropped (a thread spawned to run
-/// a session's code, spec 044 FR4).
+/// Binds the session `s` to the calling thread until the result is dropped.
 pub fn bind(s: Arc<Session>) -> impl Drop {
     Bound::new(Some(s))
+}
+
+/// `f`, to run on a thread of its own in the calling thread's session (spec 044 FR4): what a thread that
+/// has none keeps, it keeps for the process.
+pub fn carry<T>(f: impl FnOnce() -> T) -> impl FnOnce() -> T {
+    let session = current();
+    move || {
+        let _bound = session.map(bind);
+        f()
+    }
 }
 
 /// Whether a session is bound to the calling thread.

@@ -264,6 +264,68 @@ fn on_the_worker(f: fn()) {
     }
 }
 
+/// spec 044 FR4: what a session starts is the session's: a task, on the pool or on a thread of its own, one
+/// that waits for another's value, a promise's continuation though another session resolves it, and a
+/// thread that runs what [`session::carry`] gives it. The pool's thread, one here, has none once its
+/// task has ended.
+#[test]
+fn what_a_session_starts_is_its_own() {
+    use slean_rt_core::task::*;
+    in_a_child("what_a_session_starts_is_its_own", || {
+        static SEEN: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+        let note: fn() = || SEEN.lock().unwrap().push(session::bound_session_id());
+        let seen = move |n: usize, own: u64| {
+            assert!(wait(|| SEEN.lock().unwrap().len() == n));
+            assert_eq!(std::mem::take(&mut *SEEN.lock().unwrap()), vec![own; n]);
+        };
+        const DEDICATED: u32 = 9;
+        for with_session in [true, true, false] {
+            let starts = move || {
+                let own = session::bound_session_id();
+                assert_eq!(own != 0, with_session);
+                // SAFETY: owned closures, tasks and promises, each released once; the manager keeps the
+                // tasks that nobody waits for.
+                unsafe {
+                    let first = lean_task_spawn_core(closure(note), 0, true);
+                    for sync in [false, true] {
+                        lean_inc(first);
+                        lean_dec(lean_task_map_core(closure(note), first, 0, sync, true));
+                    }
+                    lean_dec(first);
+                    lean_dec(lean_task_spawn_core(closure(note), DEDICATED, true));
+                    seen(4, own);
+                    let promise = lean_io_promise_new();
+                    slean_rt_core::object::lean_mark_mt(promise);
+                    let there = lean_io_promise_result_opt(promise);
+                    lean_dec(lean_task_map_core(closure(note), there, 0, false, true));
+                    let promise = promise as usize;
+                    let other = std::thread::spawn(move || {
+                        assert_eq!(session::bound_session_id(), 0);
+                        lean_dec(lean_io_promise_resolve(
+                            lean_box(0),
+                            promise as *mut lean_object,
+                        ));
+                        lean_dec(promise as *mut lean_object);
+                    });
+                    other.join().unwrap();
+                    seen(1, own);
+                }
+                std::thread::spawn(session::carry(move || note()))
+                    .join()
+                    .unwrap();
+                seen(1, own);
+            };
+            if with_session {
+                run_apart(&sharing(false), starts).unwrap().unwrap();
+            } else {
+                starts();
+            }
+            on_the_worker(note);
+            seen(1, 0);
+        }
+    });
+}
+
 /// spec 044 FR43: code of the process's own that loads a native library waits until the runs that share
 /// the process are over, whose tasks go on meanwhile: it waits on the only worker, whose place another
 /// waiting task was given already. None starts there from then on.
