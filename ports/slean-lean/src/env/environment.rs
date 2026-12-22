@@ -1197,15 +1197,6 @@ pub fn find_meta(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<
     })
 }
 
-/// [`find`] for the native engines' loader (slean-kernel-lean's `nbe_bridge`), of a constant Meta's
-/// environment has and its kernel environment lacks: a read of a theorem's statement alone, for the
-/// loader records a read of its proof when an engine asks for that (spec 031 FR88).
-pub fn find_for_loader(env: &LeanEnvironment, n: &Name) -> Option<ConstantInfo> {
-    let found = find_info(env, n, false);
-    record_local(env, n, kind_read_part(found.as_ref().map(constant_kind_of)));
-    found
-}
-
 /// `env.findConstVal? n skipRealize` lending the signature (see "Lending lookups"); records the
 /// read [`find_const_val_info`] records.
 pub fn find_const_val_with<R>(
@@ -1913,6 +1904,24 @@ fn local_realization_ctxs(env: &LeanEnvironment) -> &NameMapOf<RealizationContex
 /// `Environment.areRealizationsEnabledForConst env c`.
 pub fn are_realizations_enabled_for_const(env: &LeanEnvironment, c: &Name) -> bool {
     is_imported_const(env, c) || local_realization_ctxs(env).contains(quick_cmp, c)
+}
+/// `forConst`'s realization context: the imports' for an imported constant, else the one
+/// `enableRealizationsForConst` gave it.
+pub(crate) fn realization_ctx(env: &LeanEnvironment, c: &Name) -> Option<RealizationContext> {
+    if is_imported_const(env, c) {
+        env.import_realization_ctx_q().get().cloned()
+    } else {
+        local_realization_ctxs(env).get(quick_cmp, c).cloned()
+    }
+}
+/// The environment `realizeValue` works in for a constant of context `ctx`: the one it was
+/// declared in (its extensions' states then), or the imports', nothing exported
+/// (`withoutExporting`).
+pub(crate) fn realization_env(env: &LeanEnvironment, ctx: &RealizationContext) -> LeanEnvironment {
+    // `RealizationContext` is private: its saved environment is one
+    let renv = LeanEnvironment::from_obj(ctx.env().clone().into_obj());
+    let renv = renv.with_import_realization_ctx_q(env.import_realization_ctx_q().clone());
+    set_exporting(renv, false)
 }
 /// `Environment.contains env n skipRealize`: whether `findAsync?` finds `n` (the read
 /// `findAsync?` records, nothing cloned).

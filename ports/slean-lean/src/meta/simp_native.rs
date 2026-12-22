@@ -2052,19 +2052,7 @@ fn run(
         procs: FxHashMap::default(),
         imported: None,
     }));
-    let menv = crate::env::environment::set_recording_deps(mctx_new.env.clone(), false);
-    // A constant a closure the run called added is found in the environment it left. A call
-    // run inside a closure keeps the environment the closures of the run it is inside left: that
-    // run looks its constants up there once the closure returns.
-    if !foreign::in_closure() {
-        foreign::forget_added();
-    }
-    let fallback = move |n: &Obj| -> Option<Obj> {
-        let n = <Name as Value>::cast_ref(n);
-        crate::env::environment::find_for_loader(&menv, n)
-            .map(|c| c.into_obj())
-            .or_else(|| foreign::added(n))
-    };
+    let fallback = mctx_new.constants();
     // The local context's declarations, whose free variables a theorem's proof may be.
     let lctx_fvars: Vec<Expr> = {
         use slean_rt::containers::PersistentArrayExt;
