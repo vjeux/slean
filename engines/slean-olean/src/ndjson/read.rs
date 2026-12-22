@@ -78,10 +78,6 @@ pub struct Export {
     pub decls: Vec<ExportDecl>,
     /// The number of lines read.
     pub lines: u64,
-    /// spec 014 FR57, found by the fast path as it reads: every declaration's terms name only
-    /// constants declared before it (an inductive block's also its own), by the export's ids
-    /// ([`EarlierOnly`]); false from the general path.
-    pub names_only_earlier: bool,
 }
 
 /// Why an export could not be read.
@@ -206,11 +202,6 @@ struct Chunk {
     expr_min: u64,
     /// Fast path: the largest expression id placed, plus one.
     expr_end: u64,
-    /// Fast path, spec 014 FR57: each constant and projection expression's name with its id
-    /// (export ids), and the first natural and string literals' ids (`u64::MAX`: none).
-    named: Vec<(u32, u32)>,
-    nat_lit: u64,
-    str_lit: u64,
     /// Fast path: a record the fast path cannot place (the slow path must run).
     fallback: bool,
     /// Fast path: the placed expressions [`fix_up`] translates (all but applications,
@@ -328,19 +319,6 @@ fn place(p: Placer<'_>, id: u64, e: ERec, chunk: &mut Chunk) {
         }
         _ => {}
     }
-    // spec 014 FR57: the names an expression names (a literal its type's, found later).
-    match e {
-        ERec::Const(n, _) | ERec::Proj(n, _, _) => match (u32::try_from(n), u32::try_from(id)) {
-            (Ok(n), Ok(x)) => chunk.named.push((n, x)),
-            _ => {
-                chunk.fallback = true;
-                return;
-            }
-        },
-        ERec::NatSmall(_) | ERec::NatBig(_) => chunk.nat_lit = chunk.nat_lit.min(id),
-        ERec::Str(_) => chunk.str_lit = chunk.str_lit.min(id),
-        _ => {}
-    }
     let small = |v: u64| u32::try_from(v).ok().filter(|&x| x < slean_term::LOCAL_BIT);
     // Children at their ids (a store's ids are the export's).
     let ch = |v: u64| v;
@@ -456,9 +434,6 @@ fn parse_chunk(
         n_exprs: 0,
         expr_min: u64::MAX,
         expr_end: 0,
-        named: Vec::new(),
-        nat_lit: u64::MAX,
-        str_lit: u64::MAX,
         fallback: false,
         fix: Vec::new(),
         names: Ids::default(),
@@ -936,7 +911,6 @@ fn read_fast_with(
     let mut n_all: u64 = 0;
     // The names and levels defined by them (id 0 is the anonymous name, and level zero).
     let (mut names, mut levels) = (1u64, 1u64);
-    let mut earlier = EarlierOnly::new();
     let mut t_parsed = t0;
     let mut t_built = t0;
     // The time the thread interning records in file order spends interning them.
@@ -1121,7 +1095,6 @@ fn read_fast_with(
                 names += c.names.seen;
                 levels += c.levels.seen;
                 let busy = std::time::Instant::now();
-                earlier.named(&c);
                 let recs = std::mem::take(&mut c.recs);
                 // spec 014 FR21: a declaration refers only to the expressions of earlier lines,
                 // those of the chunks before (export ids below `n_all`) and the chunk's own before
@@ -1131,7 +1104,6 @@ fn read_fast_with(
                     if matches!(r, Rec::Decl(_) | Rec::FastDecl(_)) {
                         let seen = n_all.saturating_add(before.next().copied().unwrap_or(u64::MAX));
                         load.dense_exprs = Some(u32::try_from(seen).unwrap_or(u32::MAX));
-                        earlier.decl(&r, |n| load.literal_type(n));
                     }
                     if load.record(r, &c.ar).is_err() {
                         bail.store(true, Ordering::Relaxed);
@@ -1203,7 +1175,6 @@ fn read_fast_with(
     let Load {
         decls, meta, line, ..
     } = load;
-    let names_only_earlier = earlier.finish();
     let t3 = std::time::Instant::now();
     // The index takes as many threads as the pipeline before it ran (the parsers, the
     // records thread, the fixers and the builder), now or after the read.
@@ -1233,7 +1204,6 @@ fn read_fast_with(
         meta,
         decls,
         lines: line,
-        names_only_earlier,
     })
 }
 
@@ -1398,7 +1368,6 @@ fn read_slow(
         meta,
         decls,
         lines: line,
-        names_only_earlier: false,
     })
 }
 
@@ -1639,31 +1608,6 @@ struct Load<'s, 'm> {
 }
 
 impl<'s, 'm> Load<'s, 'm> {
-    /// spec 014 FR57: whether name `id` (export id) is `Nat` (`Some(true)`) or `String`
-    /// (`Some(false)`), the types literals name.
-    fn literal_type(&self, id: u64) -> Option<bool> {
-        // A name kept as read (spec 014 FR71) is read from its record, not interned.
-        let (top, sid) = match self.maps.names.get(id) {
-            Some(n) => match self.b.name_view(NameId(n)) {
-                NameView::Str(p, s) => (p == NameId::ANONYMOUS, s),
-                _ => return None,
-            },
-            None => {
-                let raw = self.maps.raw.as_ref()?;
-                let c = raw.comp.get(id)?;
-                if c & RAW_NUM != 0 {
-                    return None;
-                }
-                (raw.pre.get(id)? == 0, StrId(c))
-            }
-        };
-        match top.then(|| self.b.str(sid))? {
-            "Nat" => Some(true),
-            "String" => Some(false),
-            _ => None,
-        }
-    }
-
     fn new(store: &'s Store, maps: &'m Maps, binders: bool) -> Self {
         Load {
             binders,
@@ -2007,156 +1951,3 @@ impl<'s, 'm> Load<'s, 'm> {
 
 #[cfg(test)]
 mod tests;
-
-/// spec 014 FR57, found as the fast path reads ([`Export::names_only_earlier`]): whether every
-/// declaration's terms name only constants declared before it (an inductive block's also its
-/// own), by the export's ids in file order: the first expression naming each constant (a literal
-/// names its type, `Nat` or `String`; a projection its structure) comes after every root of the
-/// declarations up to the constant's own (up to the one before, for a block's), and every
-/// constant named is declared. The kernel's pass over the store's nodes finds the same of a store
-/// whose ids are the export's.
-struct EarlierOnly {
-    ok: bool,
-    /// By name (export ids): the first expression naming it (`u32::MAX`: none).
-    first: Vec<u32>,
-    /// By name (export ids): declared.
-    declared: Vec<bool>,
-    /// The first natural and string literals (`u64::MAX`: none), and whether `Nat` and `String`
-    /// are declared.
-    nat_lit: u64,
-    str_lit: u64,
-    nat: bool,
-    string: bool,
-    /// One past the largest root of the declarations so far.
-    upto: u64,
-    /// A declaration's roots and names (scratch).
-    roots: Vec<u64>,
-    names: Vec<u64>,
-}
-
-impl EarlierOnly {
-    fn new() -> Self {
-        EarlierOnly {
-            ok: true,
-            first: Vec::new(),
-            declared: Vec::new(),
-            nat_lit: u64::MAX,
-            str_lit: u64::MAX,
-            nat: false,
-            string: false,
-            upto: 0,
-            roots: Vec::new(),
-            names: Vec::new(),
-        }
-    }
-
-    /// The expressions a chunk names, before its declarations: those after a declaration's line
-    /// have ids past its roots.
-    fn named(&mut self, c: &Chunk) {
-        if !self.ok {
-            return;
-        }
-        for &(n, x) in &c.named {
-            let n = n as usize;
-            if n >= self.first.len() {
-                self.first.resize(n + 1, u32::MAX);
-            }
-            self.first[n] = self.first[n].min(x);
-        }
-        self.nat_lit = self.nat_lit.min(c.nat_lit);
-        self.str_lit = self.str_lit.min(c.str_lit);
-    }
-
-    /// The next declaration's record; `lit` tells `Nat` (`Some(true)`) and `String`
-    /// (`Some(false)`) among names.
-    fn decl(&mut self, r: &Rec, lit: impl Fn(u64) -> Option<bool>) {
-        if !self.ok {
-            return;
-        }
-        let (mut roots, mut names) = (
-            std::mem::take(&mut self.roots),
-            std::mem::take(&mut self.names),
-        );
-        roots.clear();
-        names.clear();
-        let block = match r {
-            Rec::FastDecl(f) => {
-                roots.extend([f.ty, f.value]);
-                names.push(f.name);
-                false
-            }
-            Rec::Decl(d) => match &**d {
-                DRec::Axiom { cval, .. } | DRec::Quot { cval, .. } => {
-                    roots.push(cval.ty);
-                    names.push(cval.name);
-                    false
-                }
-                DRec::Def { cval, value, .. }
-                | DRec::Thm { cval, value, .. }
-                | DRec::Opaque { cval, value, .. } => {
-                    roots.extend([cval.ty, *value]);
-                    names.push(cval.name);
-                    false
-                }
-                DRec::Inductive { types, ctors, recs } => {
-                    roots.extend(types.iter().map(|t| t.cval.ty));
-                    roots.extend(ctors.iter().map(|c| c.cval.ty));
-                    for r in recs {
-                        roots.push(r.cval.ty);
-                        roots.extend(r.rules.iter().map(|x| x.rhs));
-                    }
-                    names.extend(types.iter().map(|t| t.cval.name));
-                    names.extend(ctors.iter().map(|c| c.cval.name));
-                    names.extend(recs.iter().map(|r| r.cval.name));
-                    true
-                }
-            },
-            _ => {
-                self.roots = roots;
-                self.names = names;
-                return;
-            }
-        };
-        let before = self.upto;
-        for &x in &roots {
-            self.upto = self.upto.max(x.saturating_add(1));
-        }
-        let bound = if block { before } else { self.upto };
-        for &n in &names {
-            let first = self
-                .first
-                .get(n as usize)
-                .map_or(u64::MAX, |&f| u64::from(f));
-            let lit_first = match lit(n) {
-                Some(true) => {
-                    self.nat = true;
-                    self.nat_lit
-                }
-                Some(false) => {
-                    self.string = true;
-                    self.str_lit
-                }
-                None => u64::MAX,
-            };
-            if first.min(lit_first) < bound {
-                self.ok = false;
-            }
-            let n = n as usize;
-            if n >= self.declared.len() {
-                self.declared.resize(n + 1, false);
-            }
-            self.declared[n] = true;
-        }
-        self.roots = roots;
-        self.names = names;
-    }
-
-    /// The answer once every chunk is read.
-    fn finish(&self) -> bool {
-        self.ok
-            && (self.first.iter().enumerate())
-                .all(|(n, &f)| f == u32::MAX || self.declared.get(n).copied().unwrap_or(false))
-            && (self.nat_lit == u64::MAX || self.nat)
-            && (self.str_lit == u64::MAX || self.string)
-    }
-}

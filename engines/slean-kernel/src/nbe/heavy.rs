@@ -3,18 +3,20 @@
 //! A worker of a run whose values, environments, overlay and caches pass [`heavy_from`] of its
 //! session (twice a full session's bytes, at least [`HEAVY_FROM`]) in the middle of a
 //! declaration's check is heavy: it registers what it holds with the run's gate, in
-//! steps of [`HEAVY_STEP`]. When the run's heavy workers together pass the gate's budget and its
-//! declaration is not the oldest of theirs (so that one of them always runs), its check stops,
-//! its session gives its bytes back, and the declaration is deferred: checked again, with the
-//! bytes it had reached reserved, when the heavy workers leave room for them. A worker never waits
-//! holding memory (waiting, 64 of 88 workers held 95 GiB on the CFSG closure, gruszka-verify).
-//! Its session's reset gives its part back. A run of many workers keeps checking its light
+//! steps of [`HEAVY_STEP`]. When the run's heavy workers together pass the gate's budget and
+//! one of them checks an earlier declaration of the file, its check stops, its session gives its bytes
+//! back, and its declaration is put off: checked again, twice the bytes it had reached reserved
+//! for it, when the heavy workers leave room for them, or once no declaration before it is left. So
+//! the first declaration left is never put off, and always checked: no later one can keep it
+//! waiting, not even one that unfolds it without end because it is wrong ([`super::run`]). A worker
+//! never waits holding memory (waiting, 64 of 88 workers held 95 GiB on the CFSG closure,
+//! gruszka-verify). A run of many workers keeps checking its light
 //! declarations at full width and its heavy ones (computations of `decide +kernel` certificates,
 //! up to 9 GiB a worker on the CFSG closure) a few at a time, rather than all at once past the
 //! machine's memory.
 
 use slean_base::sync::{Mutex, MutexGuard};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The bytes from which a worker is heavy at the least (a Mathlib check's workers stay under
 /// 200 MiB).
@@ -38,64 +40,48 @@ pub(crate) fn heavy_from(session: usize) -> usize {
 /// The growth a heavy worker registers at a time.
 pub(crate) const HEAVY_STEP: usize = 32 << 20;
 
-/// The share of the budget a deferred declaration reserves at least when checked again: with as
-/// little as they reached, at most this many deferred declarations are checked at a time.
+/// The share of the budget a declaration put off reserves at least when checked again: with as
+/// little as they reached, at most this many of them are checked at a time.
 pub(crate) const RETRY_SHARE: usize = 24;
 
-/// The bytes a declaration deferred at `reached` bytes reserves when checked again (spec 014
+/// The bytes a declaration put off at `reached` bytes reserves when checked again (spec 014
 /// FR28): twice what it reached, since it was still growing, and at least a [`RETRY_SHARE`]th of
-/// the budget, at most all of it. Reserving only what it reached let every worker of a run take a
-/// deferred declaration at once when room came back (88 of 128-180 MiB in 45 GiB), all of which
-/// then grew together: +64.7 GiB of the process in 30 s past the machine, and each deferred again
+/// the budget, at most all of it. Reserving only what it reached let every worker of a run take
+/// one at once when room came back (88 of 128-180 MiB in 45 GiB), all of which
+/// then grew together: +64.7 GiB of the process in 30 s past the machine, and each put off again
 /// 5-10 times (the last 0.2% of CFSG's 43.26M declarations took 100 minutes, gruszka-verify).
-pub(crate) fn retry_reservation(reached: usize, budget: usize) -> usize {
+fn retry_reservation(reached: usize, budget: usize) -> usize {
     reached
         .saturating_mul(2)
         .max(budget / RETRY_SHARE)
         .min(budget)
 }
 
-/// The first deferred declaration (`(declaration, ticket, bytes reached)`, in deferral order) the
-/// gate has room for, taken out of `q` with its reservation made: one that needs more than is free
-/// waits without holding back the ones behind it (spec 014 FR28: a declaration reserving the
-/// whole budget at the queue's head left 86 of 88 workers idle for hours while 80,000 small ones
-/// waited behind it, the CFSG check, gruszka-verify, Dec 17).
-pub(crate) fn take_deferred(
-    q: &mut std::collections::VecDeque<(usize, u64, usize)>,
+/// The declaration put off (`q`: each with the bytes it had reached) to check again now, taken out
+/// of `q`, with the bytes reserved for it: the file's first left when that is one of them
+/// (`checking`: the first being checked), whatever the room, else the first there is room for. One
+/// that needs more than is free does not hold back those behind it (spec 014 FR28: a declaration
+/// reserving the whole budget left 86 of 88 workers idle for hours while 80,000 small ones waited
+/// behind it, the CFSG check, gruszka-verify, Dec 17).
+pub(crate) fn take_put_off(
+    q: &mut BTreeMap<usize, usize>,
     gate: &HeavyGate,
-) -> Option<(usize, u64, usize)> {
-    let budget = gate.budget();
-    let (used, heavy) = gate.held();
-    let free = budget.saturating_sub(used);
-    let at = q
-        .iter()
-        .position(|&(_, _, reached)| heavy == 0 || retry_reservation(reached, budget) <= free)?;
-    let (k, ticket, reached) = q[at];
-    let bytes = retry_reservation(reached, budget);
-    // The room may have gone meanwhile: the declaration then waits where it was.
-    if !gate.try_reserve(ticket, bytes) {
-        return None;
-    }
-    q.remove(at);
-    Some((k, ticket, bytes))
+    checking: usize,
+) -> Option<(usize, usize)> {
+    let first = q.keys().next().copied().filter(|&k| k < checking);
+    let (k, bytes) = (q.iter())
+        .map(|(&k, &reached)| (k, retry_reservation(reached, gate.budget)))
+        .find(|&(k, bytes)| gate.reserve(k, bytes, first == Some(k)))?;
+    q.remove(&k);
+    Some((k, bytes))
 }
 
-/// Whether a declaration whose check the gate deferred goes to the queue of deferred ones: it
-/// started on a session under half of the heavy threshold of a worker of sessions of `session`
-/// values ([`heavy_from`]; `held` bytes). One that met an older
-/// session's bytes is checked again at once on a session of its own, deferred only if it then
-/// passes the gate by itself (spec 014 FR28: light declarations met sessions of 120 MiB, crossed
-/// the threshold and waited for a reservation of a 24th of the budget each, the CFSG check,
-/// gruszka-verify, Dec 17).
-pub(crate) fn defer_from(held: usize, session: usize) -> bool {
-    held < heavy_from(session) / 2
-}
-
-/// A worker's claim on its run's gate: the bytes it registered and its ticket (0: none).
+/// A worker's claim on its run's gate: the declaration it checks and the bytes it registered for it
+/// (0: it is not heavy).
 pub(crate) struct Claim {
     pub gate: std::sync::Arc<HeavyGate>,
+    pub decl: usize,
     pub held: usize,
-    pub ticket: u64,
 }
 
 impl Claim {
@@ -103,14 +89,21 @@ impl Claim {
     #[cold]
     #[inline(never)]
     pub(crate) fn release(&mut self) {
-        if self.ticket != 0 {
-            self.gate.release(self.ticket, self.held);
-            self.ticket = 0;
+        if self.held != 0 {
+            self.gate.release(self.decl, self.held);
             self.held = 0;
             // The session it was gave back what it held: the C library's arenas keep it
             // otherwise (spec 014 FR28).
             crate::alloc::trim_system_heap();
         }
+    }
+}
+
+/// A claim goes with its worker, also one that a panic ends in the middle of a check: kept, its bytes would
+/// be missing to the declarations that are put off, for good.
+impl Drop for Claim {
+    fn drop(&mut self) {
+        self.release();
     }
 }
 
@@ -124,9 +117,8 @@ pub(crate) struct HeavyGate {
 struct HeavyState {
     /// The bytes the heavy workers registered.
     used: usize,
-    /// Their tickets, the oldest first.
-    heavy: BTreeSet<u64>,
-    next: u64,
+    /// Their declarations.
+    heavy: BTreeSet<usize>,
 }
 
 impl HeavyGate {
@@ -153,42 +145,37 @@ impl HeavyGate {
         self.state.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    /// Registers the `more` bytes the worker of `ticket` (a new ticket when 0, written back) grew
-    /// by, which it holds already. Returns `false` when the heavy workers are then past the
-    /// budget and its declaration is not the oldest of theirs: its check stops, its session gives
-    /// its bytes back, and the declaration is checked again when there is room
-    /// ([`HeavyGate::try_reserve`]), rather than wait holding them.
-    pub(crate) fn grow(&self, ticket: &mut u64, more: usize) -> bool {
+    /// Registers the `more` bytes the worker checking declaration `k` grew by, which it holds
+    /// already. Returns `false` when the heavy workers are then past the budget and one of them checks
+    /// an earlier declaration: the check stops and gives its bytes back, rather than wait holding
+    /// them, and the declaration is put off ([`take_put_off`]).
+    pub(crate) fn grow(&self, k: usize, more: usize) -> bool {
         let mut st = self.lock();
-        if *ticket == 0 {
-            st.next += 1;
-            *ticket = st.next;
-            st.heavy.insert(*ticket);
-        }
+        st.heavy.insert(k);
         st.used += more;
-        st.used <= self.budget || st.heavy.first() == Some(ticket)
+        st.used <= self.budget || st.heavy.first() == Some(&k)
     }
 
-    /// Takes room for the `bytes` a deferred declaration of `ticket` reached: when the heavy
-    /// workers leave it, or hold nothing. Not past the budget for being older than them all: the
-    /// younger ones stop at their next growth, and a worker that no longer grows holds what it has.
-    /// Three declarations, each let in past the budget, held 106 GiB of a 45 GiB budget for 20
-    /// minutes (a CFSG check at -j 88, gruszka-verify, Dec 15).
-    pub(crate) fn try_reserve(&self, ticket: u64, bytes: usize) -> bool {
+    /// Reserves `bytes` for declaration `k`, put off before: when the heavy workers leave them or hold
+    /// nothing, or when it is the `first` of the file left. Being earlier than every heavy worker's is not
+    /// enough: a worker that no longer grows holds what it has, and three declarations, each let in past
+    /// the budget, held 106 GiB of a 45 GiB budget for 20 minutes (a CFSG check at -j 88,
+    /// gruszka-verify, Dec 15).
+    fn reserve(&self, k: usize, bytes: usize, first: bool) -> bool {
         let mut st = self.lock();
-        let room = st.used + bytes <= self.budget || st.heavy.is_empty();
+        let room = st.used + bytes <= self.budget || st.heavy.is_empty() || first;
         if room {
-            st.heavy.insert(ticket);
+            st.heavy.insert(k);
             st.used += bytes;
         }
         room
     }
 
-    /// Gives back the `held` bytes of the worker of `ticket`.
-    pub(crate) fn release(&self, ticket: u64, held: usize) {
+    /// Gives back the `held` bytes of the worker that checked declaration `k`.
+    pub(crate) fn release(&self, k: usize, held: usize) {
         let mut st = self.lock();
         st.used = st.used.saturating_sub(held);
-        st.heavy.remove(&ticket);
+        st.heavy.remove(&k);
     }
 
     /// The heavy workers' bytes and their number.
@@ -206,87 +193,106 @@ impl HeavyGate {
 mod tests {
     use super::*;
 
-    /// spec 014 FR28: a heavy worker past the budget is deferred (its bytes stay registered
-    /// until its session gives them back), and the oldest heavy declaration never is.
+    /// spec 014 FR28: a heavy worker past the budget puts its declaration off (its bytes stay
+    /// registered until its session gives them back), and the one checking the earliest declaration
+    /// never does, whichever grew first.
     #[test]
-    fn a_heavy_worker_past_the_budget_is_deferred_but_never_the_oldest() {
+    fn past_the_budget_the_earliest_heavy_declaration_goes_on() {
         let gate = HeavyGate::new(100);
-        let mut first = 0;
-        assert!(gate.grow(&mut first, 80));
-        // The oldest grows past the budget.
-        assert!(gate.grow(&mut first, 60));
+        assert!(gate.grow(20, 80));
+        // The only one grows past the budget.
+        assert!(gate.grow(20, 60));
         assert_eq!(gate.held(), (140, 1));
-        let mut second = 0;
-        assert!(!gate.grow(&mut second, 50), "the second is deferred");
+        assert!(!gate.grow(30, 50), "a later one is put off");
         assert_eq!(gate.held(), (190, 2));
-        gate.release(second, 50);
-        assert_eq!(gate.held(), (140, 1));
-        // No room for its 50 bytes while the first holds 140.
-        assert!(!gate.try_reserve(second, 50));
-        gate.release(first, 140);
-        assert!(gate.try_reserve(second, 50));
+        gate.release(30, 50);
+        assert!(gate.grow(10, 50), "an earlier one goes on");
+        assert!(!gate.grow(20, 10), "and the first to be heavy is put off");
+        gate.release(20, 150);
         assert_eq!(gate.held(), (50, 1));
     }
 
-    /// spec 014 FR28: a declaration deferred with little reserves twice that and at least a share
+    /// spec 014 FR28: a worker that a panic ends in a heavy check gives back what it registered: kept, no
+    /// declaration that needs the room would ever be checked again.
+    #[test]
+    fn a_worker_lost_in_a_heavy_check_gives_its_room_back() {
+        let gate = std::sync::Arc::new(HeavyGate::new(100));
+        let mut claim = Claim {
+            gate: gate.clone(),
+            decl: 3,
+            held: 0,
+        };
+        let worker = std::thread::spawn(move || {
+            assert!(claim.gate.grow(3, 80));
+            claim.held = 80;
+            assert_eq!(claim.gate.held(), (80, 1));
+            panic!("in the middle of a check");
+        });
+        assert!(worker.join().is_err());
+        assert_eq!(gate.held(), (0, 0));
+    }
+
+    /// spec 014 FR28: a declaration put off with little reserves twice that and at least a share
     /// of the budget when checked again, so that room coming back lets a few of them in, not
     /// every worker at once.
     #[test]
-    fn deferred_declarations_come_back_a_few_at_a_time() {
+    fn declarations_put_off_come_back_a_few_at_a_time() {
         let budget = 45_000usize << 20;
         assert_eq!(retry_reservation(150 << 20, budget), budget / RETRY_SHARE);
         assert_eq!(retry_reservation(4_000 << 20, budget), 8_000 << 20);
         assert_eq!(retry_reservation(budget, budget), budget);
         let gate = HeavyGate::new(budget);
-        let admitted = (1..=88u64)
-            .filter(|&t| gate.try_reserve(t, retry_reservation(150 << 20, budget)))
-            .count();
+        let mut q: BTreeMap<usize, usize> = (1..=88).map(|k| (k, 150 << 20)).collect();
+        let admitted = std::iter::from_fn(|| take_put_off(&mut q, &gate, 0)).count();
         assert_eq!(admitted, RETRY_SHARE);
     }
 
-    /// spec 014 FR28: the first deferred declaration the gate has room for is taken, wherever it
+    /// spec 014 FR28: the first declaration put off that there is room for is taken, wherever it
     /// waits: a small one behind one that needs the whole budget goes while a heavy worker holds
     /// part of it, and the big one, still first, once nothing does (positive control: it is not
     /// taken while the room is not there).
     #[test]
-    fn a_deferred_declaration_with_room_is_taken_whatever_waits_before_it() {
+    fn one_put_off_with_room_is_taken_whatever_waits_before_it() {
         let budget = 2_400usize;
         let gate = HeavyGate::new(budget);
-        let mut running = 0;
-        assert!(gate.grow(&mut running, 400));
-        let mut q: std::collections::VecDeque<(usize, u64, usize)> =
-            [(1, 101, budget), (2, 102, 10), (3, 103, 10)].into();
-        let (k, ticket, bytes) = take_deferred(&mut q, &gate).expect("a small one has room");
-        assert_eq!((k, ticket, bytes), (2, 102, budget / RETRY_SHARE));
+        assert!(gate.grow(0, 400));
+        let mut q: BTreeMap<usize, usize> = [(1, budget), (2, 10), (3, 10)].into();
+        let small = budget / RETRY_SHARE;
+        assert_eq!(take_put_off(&mut q, &gate, 0), Some((2, small)));
+        assert_eq!(take_put_off(&mut q, &gate, 0), Some((3, small)));
         assert_eq!(
-            q.front().map(|e| e.0),
-            Some(1),
-            "the big one still waits first"
-        );
-        assert_eq!(take_deferred(&mut q, &gate).map(|e| e.0), Some(3));
-        assert!(
-            take_deferred(&mut q, &gate).is_none(),
+            take_put_off(&mut q, &gate, 0),
+            None,
             "no room for the big one"
         );
-        gate.release(running, 400);
-        gate.release(102, bytes);
-        gate.release(103, bytes);
-        assert_eq!(take_deferred(&mut q, &gate).map(|e| e.0), Some(1));
+        gate.release(0, 400);
+        gate.release(2, small);
+        gate.release(3, small);
+        assert_eq!(take_put_off(&mut q, &gate, 0), Some((1, budget)));
         assert!(q.is_empty());
     }
 
-    /// spec 014 FR28: a declaration deferred after its check began on a session holding half the
-    /// threshold or more is checked again at once on a session of its own, not queued.
+    /// spec 014 FR28: a declaration put off waits for room though the heavy workers all check later
+    /// ones, which may never grow again to stop, but no longer once it is the file's first left: a
+    /// check that unfolds it and never ends would keep its room for good. It is then the earliest of
+    /// the heavy ones, and not put off again.
     #[test]
-    fn only_a_declaration_that_began_on_a_light_session_is_deferred() {
-        let s = 1 << 14;
-        assert!(defer_from(0, s));
-        assert!(defer_from(HEAVY_FROM / 2 - 1, s));
-        assert!(!defer_from(HEAVY_FROM / 2, s));
-        assert!(!defer_from(120 << 20, s));
-        // Half of a larger session's threshold.
-        assert!(defer_from(HEAVY_FROM / 2, 1 << 20));
-        assert!(!defer_from(heavy_from(1 << 20) / 2, 1 << 20));
+    fn the_first_declaration_left_waits_for_no_room() {
+        let gate = HeavyGate::new(100);
+        assert!(gate.grow(20, 90));
+        let mut q: BTreeMap<usize, usize> = [(10, 40), (11, 40)].into();
+        assert_eq!(
+            take_put_off(&mut q, &gate, 5),
+            None,
+            "5 is checked: no room"
+        );
+        assert_eq!(take_put_off(&mut q, &gate, 20), Some((10, 80)));
+        assert_eq!(gate.held(), (170, 2));
+        assert!(gate.grow(10, 50), "it goes on past the budget");
+        assert!(!gate.grow(20, 1), "and the later one gives way");
+        // With the first of the file checked again, the next waits.
+        assert_eq!(take_put_off(&mut q, &gate, 10), None);
+        assert_eq!(q.len(), 1);
     }
 
     /// spec 014 FR28: a worker is heavy past twice its full session's bytes, at least 128 MiB: a
@@ -303,28 +309,5 @@ mod tests {
             assert!(heavy_from(s) >= HEAVY_FROM);
         }
         assert_eq!(heavy_from(usize::MAX), usize::MAX, "no overflow");
-    }
-
-    /// spec 014 FR28: a deferred declaration waits for room, older than the heavy workers running
-    /// as it may be (they may never grow again to stop), or for none to hold anything.
-    #[test]
-    fn a_deferred_declaration_waits_for_room_even_when_oldest() {
-        let gate = HeavyGate::new(100);
-        let (mut a, mut b) = (0, 0);
-        assert!(gate.grow(&mut a, 10));
-        assert!(gate.grow(&mut b, 10));
-        assert!(gate.grow(&mut a, 70));
-        assert!(!gate.grow(&mut b, 30), "b is deferred");
-        gate.release(b, 40);
-        assert!(!gate.try_reserve(b, 40), "a holds the budget");
-        gate.release(a, 80);
-        let mut c = 0;
-        assert!(gate.grow(&mut c, 90));
-        // b is older than c, which may stop growing: b waits.
-        assert!(!gate.try_reserve(b, 40), "no room");
-        assert_eq!(gate.held(), (90, 1));
-        gate.release(c, 90);
-        assert!(gate.try_reserve(b, 40), "the heavy workers hold nothing");
-        assert_eq!(gate.held(), (40, 1));
     }
 }

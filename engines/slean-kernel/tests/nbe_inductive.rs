@@ -87,12 +87,11 @@ fn a_nested_block_is_accepted_over_the_deferred_index() {
 }
 
 /// spec 014 FR9: a nested block's auxiliary block declares the block's types and constructors
-/// again, with the nested occurrences replaced, and what the block checker learnt about those
-/// names checking a later declaration (one that names a constructor as the export states it) is
-/// not about them: the block is accepted when that declaration is checked first, on one thread
-/// as on several. The block checker used the constructor's type it had learnt
-/// (`G.H.L (G.H.Q C.D.T) → C.D.T`) for the auxiliary constructor, whose field has the
-/// auxiliary type, and rejected the block ("application type mismatch").
+/// again, with the nested occurrences replaced, and what the block checker knows about those
+/// names from the export is not about them: the block is accepted, on one thread as on several.
+/// When a run still went by namespace, a later declaration that names a constructor was checked
+/// first, and the block checker used the type it had learnt (`G.H.L (G.H.Q C.D.T) → C.D.T`) for
+/// the auxiliary constructor, whose field has the auxiliary type ("application type mismatch").
 #[test]
 fn a_nested_block_after_a_later_declaration_naming_its_constructor_is_accepted() {
     for threads in [1, 2, 4] {

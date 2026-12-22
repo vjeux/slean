@@ -167,10 +167,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// own (spec 014 FR63, FR85): what it asks, Lean's kernel never does, and asked in the middle of
     /// a declaration's check it would leave its reductions for that declaration's comparisons.
     pub(super) fn verify_builtins_first(&mut self) {
-        if L::LOADS || std::mem::replace(&mut self.verified_first, true) {
+        if L::LOADS || self.verified_first {
             return;
         }
         self.builtins();
+        // Cut short (its run gave the declaration up, or put it off), it is made before the next one.
+        let put_off = self.heavy_put_off.take().is_some();
+        self.verified_first = !put_off && self.stopped().is_none();
         self.reset_session();
     }
 
@@ -190,7 +193,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.eager = eager;
         match r {
             Ok(Some(ok)) => Some(ok),
-            Err(e) if e.msg == super::CANCELLED || self.heavy_deferred.is_some() => None,
+            Err(_) if self.stopped().is_some() || self.heavy_put_off.is_some() => None,
             Ok(None) | Err(_) => Some(false),
         }
     }
