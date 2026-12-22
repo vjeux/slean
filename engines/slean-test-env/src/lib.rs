@@ -106,6 +106,28 @@ pub fn stock_lean() -> Option<PathBuf> {
     need(&format!("stock Lean v{LEAN_VERSION}"), found.clone())
 }
 
+/// Fails the calling test where `got` isn't what stock Lean prints for the program at `program` (from the
+/// tree's root), run with `lean --run`: asked each time, so that nothing recorded can be slean's own.
+pub fn as_in_stock(program: &str, got: &str) {
+    let Some(stock) = stock_lean() else {
+        return;
+    };
+    let out = Command::new(stock.join("bin").join("lean"))
+        .arg("--run")
+        .arg(root().join(program))
+        .env_remove("LEAN_PATH")
+        .output()
+        .expect("stock Lean runs");
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success() && said.is_empty(), "{program}: {said}");
+    let want = String::from_utf8_lossy(&out.stdout);
+    for (n, (g, w)) in got.lines().zip(want.lines()).enumerate() {
+        assert_eq!(g, w, "slean's and stock Lean's line {} of {program}", n + 1);
+    }
+    let lines = |text: &str| text.lines().count();
+    assert_eq!(lines(got), lines(&want), "the lines of {program}");
+}
+
 /// Lean's own sources, its test suite included, at `target/lean4`.
 pub fn lean_sources() -> Option<PathBuf> {
     let dir = root().join("target/lean4");

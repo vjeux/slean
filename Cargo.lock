@@ -1479,6 +1479,7 @@ dependencies = [
  "lean-types",
  "slean-base",
  "slean-rt-core",
+ "slean-test-env",
 ]
 
 [[package]]
