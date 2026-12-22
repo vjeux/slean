@@ -7,6 +7,7 @@ use super::util::{K_APP, K_EXPLICIT, K_TYPE_SPEC};
 use super::util::{
     K_DECL_ID, K_DECL_MODIFIERS, K_DECL_VAL_SIMPLE, K_DECLARATION, K_TERMINATION_SUFFIX,
 };
+use crate::data::vocab::expr::fvar_id_bang as fvar_id;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -76,13 +77,6 @@ fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
 
 fn mkq(t: &TermM<'_>) -> Q {
     Q::new(t.inner().inner().ctx())
-}
-
-fn fvar_id(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => unreachable!("a local declaration's free variable"),
-    }
 }
 
 /// The `Meta.Context` of a handle, to run a `TermElabM` continuation in the context a `MetaM`

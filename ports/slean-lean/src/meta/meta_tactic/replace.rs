@@ -3,6 +3,7 @@
 //! (`withReverted`), `modifyTarget` and `clearValue`.
 
 use crate::core::rt::message::indent_expr;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -45,13 +46,6 @@ pub fn init() {
     NAME_CLEAR_VALUE.set(simple_name("clear_value"));
     NAME_EQ_MPR.set(Name::str(simple_name("Eq"), LString::new("mpr")));
     MSG_UNEXPECTED_TARGET.set(m!("unexpected auxiliary target"));
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a fresh metavariable"),
-    }
 }
 
 fn mk_app_n(f: Expr, args: Vec<Expr>) -> Expr {

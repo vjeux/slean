@@ -9,6 +9,7 @@
 //! `CodeLiveness`'s `ToString`/`ToMessageData` instances and the `RefPointed` witnesses are built
 //! here (spec 002 FR16).
 
+pub(crate) use crate::data::vocab::expr::fvar_id_bang;
 use crate::elab_decl::dm::{self, DoElabM, R, do_fn, msg, name_of, text};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
@@ -58,11 +59,6 @@ pub(crate) fn decl_type(d: &LocalDecl) -> Expr {
 /// `decl.toExpr`.
 pub(crate) fn decl_to_expr(d: &LocalDecl) -> Expr {
     crate::data::vocab::local_context::to_expr(d.clone())
-}
-
-/// `e.fvarId!`.
-pub(crate) fn fvar_id_bang(e: &Expr) -> FVarId {
-    crate::data::vocab::expr::fvar_id_bang(e)
 }
 
 /// `mkFreshUserName n` (`Core.mkFreshUserName`, lifted).

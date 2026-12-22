@@ -7,6 +7,7 @@ use crate::compiler::lcnf::types::{
     any_expr, erased_expr, is_any, is_erased, is_predicate_type, join_types,
 };
 use crate::core::rt::names::name;
+use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
@@ -64,13 +65,6 @@ fn impure_unimplemented(decl: &str, line: u64) -> Expr {
 
 fn head_beta(e: Expr) -> Expr {
     crate::data::vocab::expr2::head_beta(e)
-}
-
-fn fvar_id_of(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => panic!("InferType: expected a free variable"),
-    }
 }
 
 fn lctx_find(

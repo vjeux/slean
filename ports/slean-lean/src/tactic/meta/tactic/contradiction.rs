@@ -3,6 +3,7 @@
 
 use crate::core::rt::trace::trace;
 use crate::core::rt::views::ExprExt;
+use crate::data::vocab::expr::app_arg_bang as app_arg;
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
@@ -51,13 +52,6 @@ fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
     let (f, args) = app_fn_args(e);
     args.len() == arity
         && matches!(f.view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, n))
-}
-
-fn app_arg(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { arg, .. } => arg.clone(),
-        _ => calls::default_expr(),
-    }
 }
 
 /// `nestedFalseElim mvarId`: a `False.elim h` (with `h` closed) in the target closes the goal.

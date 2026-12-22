@@ -10,6 +10,7 @@
 //! `None`) for `failure`. Safe code over lean-types handles; entries from export!.
 
 use crate::core::rt::message::indent_expr;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::grind::goal_types::{already_internalized, get_generation, is_eqv};
 use crate::grind::handles::{Res, grind, meta, panic_m, sym, trace_goal};
 use crate::grind::meta_calls::{infer_type, is_def_eq_d};
@@ -64,10 +65,6 @@ fn origin_pp(o: &Origin) -> lean_types::lean::message::MessageData {
 fn report(g: &mut GoalM<'_>, msg: lean_types::lean::message::MessageData) -> Res<()> {
     crate::sym::sym_m::report_dbg_issue(sym(g), msg)?;
     Ok(())
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    crate::data::vocab::expr::mvar_id_bang(e)
 }
 
 fn is_assigned(m: &MetaM<'_>, id: &MVarId) -> bool {

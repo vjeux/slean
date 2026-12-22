@@ -2,6 +2,7 @@
 //! 2.0): binder helpers and the arrow/`∀` elaborators. Binder elaboration itself (CPS over local
 //! declarations), the `fun`/`let` elaborators and the quotation-built macros stay compiled for now.
 
+use crate::data::vocab::expr::fvar_id_bang as fvar_id_of_expr;
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m::{elab_type, register_custom_error_if_mvar};
@@ -858,13 +859,6 @@ fn with_lctx_prime<T>(
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
     let ctx = MetaContextApi::with_lctx(m.inner().ctx().clone(), lctx);
     crate::elab::term::term_elab_m::with_meta_ctx(m, &ctx, x)
-}
-
-fn fvar_id_of_expr(e: &Expr) -> lean_types::lean::expr::FVarId {
-    match e.view() {
-        lean_types::lean::expr::ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => panic!("fvarId!: not a free variable"),
-    }
 }
 
 /// `elabLetDeclAux id binders typeStx valStx body expectedType? config`: `let`/`have` with its

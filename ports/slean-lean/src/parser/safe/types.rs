@@ -486,7 +486,18 @@ pub fn mk_unexpected_token_errors(
     let p = if ini_pos > 0 {
         ini_pos
     } else {
-        syntax_pos(&tk).expect("a token with a position")
+        // `tk.getPos?.get!`
+        syntax_pos(&tk).unwrap_or_else(|| {
+            let zero = crate::data::panic::panic_with_pos(
+                pos(0),
+                "Init.Data.Option.BasicAux",
+                "Option.get!",
+                22,
+                14,
+                "value is none",
+            );
+            pos_usize(&zero)
+        })
     };
     let s = set_pos(s, p);
     let s = set_error(s, Error::mk(tk, LString::new(""), ex));

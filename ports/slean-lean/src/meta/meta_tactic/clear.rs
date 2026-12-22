@@ -1,5 +1,6 @@
 //! `Lean.Meta.Tactic.Clear` (`Lean/Meta/Tactic/Clear.lean`): erasing a free variable from a goal.
 
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -75,13 +76,6 @@ pub fn clear(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> MetaResul
         calls::assign(m, mvar_id, g.clone());
         Ok(mvar_id_of(&g))
     })
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a fresh metavariable"),
-    }
 }
 
 /// `mvarId.tryClear fvarId`: `clear`, or the goal unchanged when it fails (`<|>` in `MetaM`:

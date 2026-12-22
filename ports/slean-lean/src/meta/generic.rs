@@ -1195,12 +1195,15 @@ pub fn instantiate_struct_default_value_fn_q(
                     .iter()
                     .count();
                 if us.iter().count() != n_params {
-                    let _: Nat = lean_types::externs::init::prelude::panic_core(
-                        &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
-                        lean_obj::LString::new(
-                            "PANIC at Lean.Meta.instantiateStructDefaultValueFn? Lean.Meta.Structure:202:2: assertion violation: us.length == cinfo.levelParams.length\n  ",
-                        ),
-                    );
+                    // (the action's default: `pure none`)
+                    return Ok(crate::data::panic::panic_with_pos(
+                        lean_types::Option::<Expr>::none().into_obj(),
+                        "Lean.Meta.Structure",
+                        "Lean.Meta.instantiateStructDefaultValueFn?",
+                        202,
+                        2,
+                        "assertion violation: us.length == cinfo.levelParams.length\n  ",
+                    ));
                 }
                 let mut val = crate::env::core_m_ops::instantiate_value_level_params(
                     m.core_mut(),

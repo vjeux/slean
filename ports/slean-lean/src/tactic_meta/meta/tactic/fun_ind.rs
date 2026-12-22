@@ -9,6 +9,7 @@
 //! compiled code uses, with Rust closures. The reserved-name predicates and action stay the
 //! module's compiled initializer.
 
+use crate::data::vocab::expr::fvar_id_bang;
 use std::rc::Rc;
 
 use crate::core::rt::message::indent_expr;
@@ -104,11 +105,6 @@ fn contains_fvar(e: &Expr, fvar: &FVarId) -> bool {
 /// `e.isFVarOf fvarId`.
 fn is_fvar_of(e: &Expr, fvar: &FVarId) -> bool {
     matches!(e.view(), ExprView::Fvar { fvar_id } if ::lean_types::lean::expr::lean_inst_beq_fvar_id_beq::<crate::data::derive_rt::Rt>(fvar_id, fvar))
-}
-
-/// `e.fvarId!`.
-fn fvar_id_bang(e: &Expr) -> FVarId {
-    crate::data::vocab::expr::fvar_id_bang(e)
 }
 
 /// `mkLambdaFVars xs e (usedOnly) (usedLetOnly := true) (etaReduce := false)
