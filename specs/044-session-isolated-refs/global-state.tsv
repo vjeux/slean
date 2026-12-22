@@ -75,10 +75,11 @@ slean-lean	elab::term::term_elab_m	DIRECT_TERM_ELABS	lock	immutable	the direct e
 slean-lean	elab::term::term_elab_m	DIRECT_TERM_ELABS_GEN	atomic	process	the registry's generation, which the threads' copies follow
 slean-lean	env::environment	BUILTIN_MODULE	lock	immutable	the builtin module of each builtin extension, recorded by the pristine phase's initialization
 slean-lean	env::environment	LOCAL_ONLY	lock	immutable	spec 043 FR13: the extensions whose state holds the file's own entries alone, by the fingerprint of the name that registers them: a property of the extension itself, the same in every session
-slean-lean	env::fs_view	DIRS	static	immutable	facts about directories, each checked against the directory's identity: the same answers whatever ran before
-slean-lean	env::fs_view	FILE_IDS	static	immutable	(directory identity, region identity) pairs by path, checked against the directory's identity: the same answers whatever ran before
+slean-lean	env::fs_view	DIRS	static	immutable	directories' names by path, each with the import clock it was asked at: an import takes none asked before it began
+slean-lean	env::fs_view	FILE_IDS	static	immutable	region files' identities by path, each with the import clock it was asked at: an import takes none asked before it began
 slean-lean	env::fs_view	IMPORTS	static	session-scoped	a SessionLocal: each session's import's file facts (FR3)
-slean-lean	env::fs_view	STAMP_FILES	static	immutable	(directory identity, file identity) pairs by path, checked against the directory's identity: the same answers whatever ran before
+slean-lean	env::fs_view	NO_IMPORT	thread-local	thread	whether the thread's question is a program's, answered by the file system: set for the question alone
+slean-lean	env::fs_view	STAMP_FILES	static	immutable	files' identities by path, each with the import clock it was asked at: an import takes none asked before it began
 slean-lean	env::fs_view::begin_import_in	READER	once	immutable	installs the reader's hook once
 slean-lean	env::fs_view::pack_header	HEADERS	static	immutable	packs' headers by path, checked against the file's identity: the same headers whatever ran before
 slean-lean	env::lazy_import	PRISTINE_EXTS	atomic	immutable	the number of extensions when the pristine phase ended (spec 044 FR3), set once

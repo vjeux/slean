@@ -1,6 +1,8 @@
 //! slean_lean::env::fs_view: what an import knows of the files it reads (spec 044 FR22).
 
-use slean_lean::env::fs_view::{begin_import_in, exists, file_id, pack_header, stamp};
+use slean_lean::env::fs_view::{
+    begin_import, begin_import_in, current, exists, file_id, is_dir, pack_header, stamp,
+};
 use std::path::{Path, PathBuf};
 
 /// A fresh directory of this test's own.
@@ -60,6 +62,70 @@ fn an_import_reads_a_directory_once() {
         assert!(exists(&d.join("a.olean")));
         begin_import_in(Vec::new());
         assert!(!exists(&d.join("a.olean")), "and the file removed");
+        let _ = std::fs::remove_dir_all(&d);
+    });
+}
+
+/// spec 044 FR22: a program's question about the files (`current`) is answered as the running import
+/// sees them, and from the file system once it is made; what the import saw stays for the parts of
+/// its modules read later. (A module a file's `#eval` had built was not found, nor a removed one
+/// missed.)
+#[test]
+fn a_question_after_the_import_is_answered_by_the_file_system() {
+    in_session(|| {
+        let d = scratch("after");
+        let (a, b) = (d.join("a.olean"), d.join("b.olean"));
+        put(&a, b"a");
+        let import = begin_import();
+        assert!(current(|| exists(&a)) && !current(|| exists(&b)));
+        put(&b, b"b");
+        assert!(!current(|| exists(&b)), "the import runs");
+        drop(import);
+        assert!(current(|| exists(&b)));
+        assert!(!exists(&b), "a part of the import's");
+        std::fs::remove_file(&a).unwrap();
+        assert!(!current(|| exists(&a)) && exists(&a));
+        let _ = std::fs::remove_dir_all(&d);
+    });
+}
+
+/// spec 044 FR22: a directory's names answer as Lean's `pathExists` does for each file: a link to
+/// nothing is no file, a link to a file or a directory is one, and the files of a directory that may
+/// be entered and not listed are there.
+#[cfg(unix)]
+#[test]
+fn a_directory_answers_as_each_of_its_files_would() {
+    use std::os::unix::fs::{PermissionsExt as _, symlink};
+    in_session(|| {
+        let d = scratch("links");
+        put(&d.join("file.olean"), b"a");
+        std::fs::create_dir(d.join("Dir")).unwrap();
+        symlink("nowhere", d.join("nothing.olean")).unwrap();
+        symlink("nowhere", d.join("Nothing")).unwrap();
+        symlink("file.olean", d.join("link.olean")).unwrap();
+        symlink("Dir", d.join("Link")).unwrap();
+        let hidden = d.join("Hidden");
+        std::fs::create_dir(&hidden).unwrap();
+        put(&hidden.join("a.olean"), b"a");
+        std::fs::set_permissions(&hidden, std::fs::Permissions::from_mode(0o111)).unwrap();
+        begin_import_in(vec![d.clone()]);
+        for f in [
+            "file.olean",
+            "Dir",
+            "nothing.olean",
+            "Nothing",
+            "link.olean",
+            "Link",
+        ]
+        .into_iter()
+        .chain(["Hidden", "Hidden/a.olean", "Hidden/b.olean", "none.olean"])
+        .map(|f| d.join(f))
+        {
+            assert_eq!(exists(&f), f.exists(), "{}", f.display());
+            assert_eq!(is_dir(&f), f.is_dir(), "{}", f.display());
+            assert_eq!(stamp(&f).is_some(), f.exists(), "{}", f.display());
+        }
+        std::fs::set_permissions(&hidden, std::fs::Permissions::from_mode(0o755)).unwrap();
         let _ = std::fs::remove_dir_all(&d);
     });
 }
