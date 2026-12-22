@@ -619,6 +619,8 @@ def made? (env : Environment) (n : Name) : Bool :=
 /-- The definitions of the modules below `roots` to call, and how many others there are, by why. -/
 def callable (roots : List Name) : MetaM (Array Name × Std.HashMap String Nat) := do
   let outside := [``EIO, ``BaseIO, ``IO, ``ST, ``EST]
+  -- (4.37 moved it)
+  let voids := [`Void, `ST.Internal.Void]
   let env ← getEnv
   let mut out := #[]
   let mut others : Std.HashMap String Nat := {}
@@ -637,7 +639,7 @@ def callable (roots : List Name) : MetaM (Array Name × Std.HashMap String Nat) 
           if ← isProp r then return some "a proof"
           if outside.contains (r.getAppFn.constName?.getD .anonymous) then return some "input or output"
           -- (an action's own argument)
-          if ← xs.anyM fun x => return (← inferType x).isAppOf ``Void then return some "input or output"
+          if ← xs.anyM fun x => return voids.any (← inferType x).isAppOf then return some "input or output"
           return none
         catch _ => pure (some "a type that is none")
       match why? with
@@ -743,7 +745,8 @@ where
       for l in [#[], ps, ps ++ ps] do
         out := out.push (← mkAppOptM (n ++ `ofList) #[some a, some b, none, some (← mkListLit pair l.toList)])
       return out
-    | ``Std.Internal.IndexMultiMap, #[a, b, i, j] =>
+    -- (4.37 has another one)
+    | `Std.Internal.IndexMultiMap, #[a, b, i, j] =>
       let pair ← mkAppM ``Prod #[a, b]
       let ps ← few pair 4
       let mut out := #[]

@@ -48,32 +48,6 @@ fn get_app(e: &Expr) -> (Expr, Vec<Expr>) {
     (f, args.to_vec())
 }
 
-/// `getConstInfo declName` (an inductive type or a constructor), `throwError` on another kind.
-fn const_info(
-    m: &mut PreProcessM<'_>,
-    n: &Name,
-    what: &str,
-) -> Res<lean_types::lean::declaration::ConstantInfo> {
-    use crate::core::rt::core_m::CoreOps;
-    let env = sym(m).inner().inner().env();
-    let found = crate::env::environment::find_q(env, n.clone(), false)
-        .get()
-        .cloned();
-    match found {
-        Some(i) => Ok(i),
-        None => {
-            let msg = MessageData::compose(
-                MessageData::compose(
-                    of_str("`"),
-                    crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-                ),
-                of_str(what),
-            );
-            crate::meta::imports::throw_error_meta(sym(m).inner_mut(), msg)
-        }
-    }
-}
-
 /// `PreProcessM.addHyps hyps`.
 fn add_hyps(m: &mut PreProcessM<'_>, hyps: Vec<Hyp>) -> Res<()> {
     for hyp in &hyps {

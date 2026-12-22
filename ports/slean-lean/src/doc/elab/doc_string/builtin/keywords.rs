@@ -1282,14 +1282,6 @@ pub fn parser_descr_name_has_atoms_unsafe(
     }
 }
 
-/// `throwError msg` in `CoreM` (its message context the environment and options).
-pub(crate) fn core_throw_error(
-    core: &mut lean_types::monad::CoreM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> R<Obj> {
-    crate::doc::log::throw_error(core, msg)
-}
-
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
