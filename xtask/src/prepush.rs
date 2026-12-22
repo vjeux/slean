@@ -391,9 +391,14 @@ fn tcb_checks() -> Result<(), String> {
     let budget =
         std::time::Duration::from_secs(PHASE_BUDGET.load(std::sync::atomic::Ordering::Relaxed));
     let tests = crate::tcb::tests(&root, crate::tcb::KERNEL_CRATES, budget).map_err(stopped)?;
+    if tests == 0 {
+        return Err(stopped("no test ran".into()));
+    }
     cargo(&["xtask", "oracle", "soundness-corpus"])?;
     let exports = crate::tcb::exports(&root, false).map_err(stopped)?;
-    eprintln!("pre-push: the kernel's checks: {tests}; the soundness corpus; {exports}");
+    eprintln!(
+        "pre-push: the kernel's checks: {tests} tests passed; the soundness corpus; {exports}"
+    );
     Ok(())
 }
 
@@ -744,10 +749,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // than 5min prepush"; linking every test binary took most of it): `--tests` builds what the
     // touched crates' tests need, and CI and post-merge build and link every target (FR54, FR6).
     let built = cargo(&["check", "--workspace", "--all-targets"]);
-    checks
+    let checked = checks
         .join()
-        .map_err(|_| "pre-push: the checks beside the build panicked".to_string())??;
+        .map_err(|_| "pre-push: the checks beside the build panicked".to_string())
+        .and_then(|r| r);
     built?;
+    // The phase a failed push names: these checks, not the build they ran beside.
+    if checked.is_err() {
+        phases.start("checks");
+    }
+    checked?;
     // spec 004 DEC-12: the elaborator's fifteen-second smoke check when the commits touch its
     // sources (the lander's ran beside its type-check, FR56), not on a retry.
     phases.start("lake-smoke");

@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [--no-session-stress] [--no-tsan] [--no-executables] [--no-soundness] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [--no-session-stress] [--no-tsan] [--no-executables] [--no-soundness] [--no-crates] [--no-lake] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -32,13 +32,14 @@ pub const USAGE: &str =
       with the nightly the box holds; `--no-tsan` skips it, `--no-session-stress` both), and builds
       Lean's compile_bench programs as executables with the cycle's toolchain and runs them
       against Lean's (`aot-bench --runs 1`, spec 004 FR63), failing on a program that ran at the
-      last check and does not now (`--no-executables` skips it), and runs the trusted crates'
-      tests, the adversarial soundness corpus and the soundness fuzzers against stock Lean (`oracle
-      soundness-corpus`, `oracle soundness-fuzz`), the ownership checker on the IR slean lowers
-      (`oracle ir-ownership`, spec 048 FR3), the kernel on stock Lean's exports of `Init`, `Std` and
-      Mathlib, and the scenarios of commands reused after an edit (`incr-check`, `lsp-replay`),
-      failing on any red one (spec 004 FR68; `--no-soundness`
-      skips them). Exits 1 on new
+      last check and does not now (`--no-executables` skips it), and runs the adversarial
+      soundness corpus and the soundness fuzzers against stock Lean (`oracle soundness-corpus`,
+      `oracle soundness-fuzz`), the ownership checker on the IR slean lowers (`oracle ir-ownership`,
+      spec 048 FR3), the kernel on stock Lean's exports of `Init`, `Std` and Mathlib, and
+      the scenarios of commands reused after an edit (`incr-check`, `lsp-replay`), failing on any red
+      one (spec 004 FR68; `--no-soundness` skips them), every crate's tests, a
+      crate whose tests do not build failing too (FR74; `--no-crates`), and slean's `lake` against
+      stock Lake step by step (`lake-slean-check`, FR75; `--no-lake`). Exits 1 on new
       failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
@@ -621,14 +622,37 @@ fn executables_check(root: &Path, head: &str, state: &mut State) -> Result<Strin
     }
 }
 
-/// spec 004 FR68: the trusted crates whose tests every cycle runs.
-const TRUSTED_CRATES: &[&str] = &[
-    "slean-kernel",
-    "slean-kernel-lean",
-    "slean-meta-arena",
-    "slean-olean",
-    "slean-pack",
-];
+/// spec 004 FR74: every workspace crate's tests, crate by crate, against the cycle's toolchain, stock
+/// Lean and Lean's sources: a line per crate, and the check's own, failing on a crate with a failed
+/// test or whose tests do not build.
+fn crates_check(root: &Path, head: &str) -> Result<String, String> {
+    let t = std::time::Instant::now();
+    crate::tcb::toolchain(root)?;
+    let mut crates: Vec<String> = crate::prepush::crate_graph()?
+        .into_keys()
+        .filter_map(|dir| dir.rsplit('/').next().map(str::to_string))
+        .collect();
+    crates.sort();
+    let limit = std::time::Duration::from_secs(3600);
+    let again = crate::tcb::SECOND_FEATURES
+        .iter()
+        .map(|(c, f)| (c.to_string(), Some(format!("{c}/{f}"))));
+    let results: Vec<(String, Result<u64, String>)> = crates
+        .into_iter()
+        .map(|c| (c, None))
+        .chain(again)
+        .map(|(c, feature)| {
+            let r = crate::tcb::tests_with(root, &[&c], feature.as_deref(), limit);
+            let c = feature.unwrap_or(c);
+            match &r {
+                Ok(n) => println!("  {c}: {n} test(s) passed"),
+                Err(e) => println!("  {c}: {e}"),
+            }
+            (c, r)
+        })
+        .collect();
+    crates_line(head, t.elapsed().as_secs(), &results)
+}
 
 /// spec 004 FR68: the runs that check what the commands an edit let slean reuse say (spec 043 FR5: a
 /// proof that no longer holds, or that now uses an axiom, reported as it was): the scenarios of a run
@@ -689,23 +713,141 @@ fn reuse_check(root: &Path) -> Result<String, String> {
     }
 }
 
-/// spec 004 FR68 (correctness first, spec 006 FR16): the cycle's soundness checks, with its toolchain:
-/// the trusted crates' tests, the adversarial soundness corpus, the differential soundness fuzzers
-/// against stock Lean, the ownership checker on the IR slean lowers (spec 048 FR3), the kernel on
-/// stock Lean's exports of `Init`, `Std` and Mathlib, and the commands reused after an edit
-/// ([`reuse_runs`]); its line, failing on any red part.
+/// The crates check's line: PASS with the counts, or FAIL naming each red crate and what it said
+/// first.
+fn crates_line(
+    head: &str,
+    secs: u64,
+    results: &[(String, Result<u64, String>)],
+) -> Result<String, String> {
+    let passed: u64 = results.iter().filter_map(|(_, r)| r.as_ref().ok()).sum();
+    let red: Vec<String> = results
+        .iter()
+        .filter_map(|(c, r)| {
+            let e = r.as_ref().err()?;
+            let said: Vec<&str> = e.lines().take(4).map(str::trim).collect();
+            Some(format!("{c} ({})", said.join(" ")))
+        })
+        .collect();
+    if results.is_empty() {
+        Err(format!(
+            "post-merge: {head}: crates FAIL: no crate was found"
+        ))
+    } else if red.is_empty() {
+        Ok(format!(
+            "post-merge: {head}: crates PASS in {secs} s ({passed} tests of {} crates, spec 004 FR74)",
+            results.len()
+        ))
+    } else {
+        Err(format!(
+            "post-merge: {head}: crates FAIL in {secs} s: {} of {} crates ({passed} tests passed in the others, spec 004 FR74): {}",
+            red.len(),
+            results.len(),
+            red.join("; ")
+        ))
+    }
+}
+
+/// spec 004 FR75: slean's `lake` against stock Lake, step by step (`cargo xtask lake-slean-check`,
+/// with the cycle's toolchain); its line, failing on any wrong step.
+fn lake_check(root: &Path, head: &str) -> Result<String, String> {
+    let t = std::time::Instant::now();
+    crate::tcb::toolchain(root)?;
+    let (out, in_time) = crate::lander::run_with_budget(
+        Command::new("cargo")
+            .args(["xtask", "lake-slean-check"])
+            .current_dir(root),
+        std::time::Duration::from_secs(3600),
+    )
+    .map_err(|e| format!("cargo xtask lake-slean-check: {e}"))?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    print!("{text}");
+    let last = String::from_utf8_lossy(&out.stderr);
+    let last = last.lines().last().unwrap_or("");
+    lake_line(
+        head,
+        t.elapsed().as_secs(),
+        &text,
+        out.status.success(),
+        in_time,
+        last,
+    )
+}
+
+/// The Lake check's line from its output (` 7. <what> ok` or `WRONG` a step): PASS only when every
+/// step printed is right and the check ran to its end.
+fn lake_line(
+    head: &str,
+    secs: u64,
+    text: &str,
+    succeeded: bool,
+    in_time: bool,
+    last: &str,
+) -> Result<String, String> {
+    let steps: Vec<(&str, bool)> = text
+        .lines()
+        .filter_map(|l| {
+            let l = l.trim();
+            let (k, _) = l.split_once(". ")?;
+            k.parse::<u32>().ok()?;
+            match l.rsplit(' ').next()? {
+                "ok" => Some((k, true)),
+                "WRONG" => Some((k, false)),
+                _ => None,
+            }
+        })
+        .collect();
+    let wrong: Vec<&str> = steps
+        .iter()
+        .filter(|(_, ok)| !ok)
+        .map(|(k, _)| *k)
+        .collect();
+    let fail = |why: String| {
+        Err(format!(
+            "post-merge: {head}: lake FAIL in {secs} s: {why} (lake-slean-check, spec 004 FR75)"
+        ))
+    };
+    if !in_time {
+        fail(format!(
+            "killed after step {}",
+            steps.last().map_or("none", |s| s.0)
+        ))
+    } else if !wrong.is_empty() {
+        fail(format!(
+            "{} of {} steps wrong: {}",
+            wrong.len(),
+            steps.len(),
+            wrong.join(", ")
+        ))
+    } else if !succeeded || steps.is_empty() {
+        fail(format!(
+            "it stopped after step {}: {last}",
+            steps.last().map_or("none", |s| s.0)
+        ))
+    } else {
+        Ok(format!(
+            "post-merge: {head}: lake PASS in {secs} s ({} steps as stock Lake's, spec 004 FR75)",
+            steps.len()
+        ))
+    }
+}
+
+/// spec 004 FR68 (correctness first, spec 006 FR16): the cycle's soundness checks, with its toolchain
+/// (beside every crate's tests, [`crates_check`]): the adversarial soundness corpus, the
+/// differential soundness fuzzers against stock Lean, the ownership checker on the IR slean lowers
+/// (spec 048 FR3), the kernel on stock Lean's exports of `Init`,
+/// `Std` and Mathlib, and the commands reused after an edit ([`reuse_runs`]); its line, failing on
+/// any red part.
 fn soundness_check(root: &Path, head: &str) -> Result<String, String> {
     let t = std::time::Instant::now();
+    // The corpora take `target/slean-toolchain`, which a failed build leaves as it was.
+    crate::tcb::toolchain(root, false)?;
     let oracle = |corpus: &str| match xtask(root, &["oracle", corpus]) {
         Ok(true) => Ok("OK".into()),
         Ok(false) => Err("red, see above".into()),
         Err(e) => Err(e),
     };
-    let tests = crate::tcb::toolchain(root).and_then(|_| {
-        crate::tcb::tests(root, TRUSTED_CRATES, std::time::Duration::from_secs(3600))
-    });
     let parts = [
-        ("the trusted crates' tests", tests),
         ("soundness-corpus", oracle("soundness-corpus")),
         ("soundness-fuzz", oracle("soundness-fuzz")),
         ("ir-ownership", oracle("ir-ownership")),
@@ -1474,17 +1616,25 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Ok(_) => {}
         Err(e) => println!("{e}"),
     }
-    // spec 004 FR68: the trusted crates' tests, the soundness corpus and the soundness fuzzers.
-    let soundness = if args.iter().any(|a| a == "--no-soundness") {
-        Ok(String::new())
-    } else {
-        soundness_check(&root, &head)
-    };
-    match &soundness {
-        Ok(line) if !line.is_empty() => println!("{line}"),
-        Ok(_) => {}
-        Err(e) => println!("{e}"),
-    }
+    // spec 004 FR68, FR74, FR75: the soundness corpus, fuzzers and exports; every crate's tests;
+    // slean's Lake against stock Lake.
+    type Check = fn(&Path, &str) -> Result<String, String>;
+    let own: [(&str, Check); 3] = [
+        ("--no-soundness", soundness_check),
+        ("--no-crates", crates_check),
+        ("--no-lake", lake_check),
+    ];
+    let own: Vec<Result<String, String>> = own
+        .into_iter()
+        .filter(|(off, _)| !args.iter().any(|a| a == off))
+        .map(|(_, check)| {
+            let r = check(&root, &head);
+            match &r {
+                Ok(line) | Err(line) => println!("{line}"),
+            }
+            r
+        })
+        .collect();
     if now.saturating_sub(state.last_mathlib_unix) >= hours * 3600 {
         let t = std::time::Instant::now();
         let mm_report = state_path().with_file_name("post-merge-mathlib.json");
@@ -1556,7 +1706,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             fresh.len()
         ));
     }
-    soundness?;
+    for r in own {
+        r?;
+    }
     perf?;
     canary?;
     memcheck?;
@@ -3102,10 +3254,6 @@ mod tests {
     #[test]
     fn a_red_soundness_part_fails_the_cycle() {
         let mut parts = [
-            (
-                "the trusted crates' tests",
-                Ok("900 tests passed".to_string()),
-            ),
             ("soundness-corpus", Ok("OK".to_string())),
             ("soundness-fuzz", Ok("OK".to_string())),
             (
@@ -3115,17 +3263,73 @@ mod tests {
         ];
         let pass = super::soundness_line("abc", 9, &parts).unwrap();
         assert!(
-            pass.contains("soundness PASS in 9 s") && pass.contains("900 tests"),
+            pass.contains("soundness PASS in 9 s") && pass.contains("58547 declarations"),
             "{pass}"
         );
-        parts[0].1 = Err("test a ... FAILED".into());
-        parts[3].1 = Err("Std on 1 thread(s): did not finish".into());
+        parts[1].1 = Err("red, see above".into());
+        parts[2].1 = Err("Std on 1 thread(s): did not finish".into());
         let fail = super::soundness_line("abc", 9, &parts).unwrap_err();
         assert!(
-            fail.contains("soundness FAIL in 9 s: the trusted crates' tests: test a ... FAILED; stock Lean's exports: Std"),
+            fail.contains(
+                "soundness FAIL in 9 s: soundness-fuzz: red, see above; stock Lean's exports: Std"
+            ),
             "{fail}"
         );
         assert!(!fail.contains("soundness-corpus"), "{fail}");
+    }
+
+    /// spec 004 FR74: the crates check passes when every crate's tests do, counting them, and names
+    /// each red crate with what it said, a crate whose tests do not build among them; no crate at all
+    /// is no pass.
+    #[test]
+    fn a_crate_whose_tests_do_not_build_fails_the_cycle() {
+        let ok = |c: &str, n: u64| (c.to_string(), Ok(n));
+        let red = |c: &str, e: &str| (c.to_string(), Err(e.to_string()));
+        let pass = super::crates_line("abc", 9, &[ok("a", 3), ok("b", 0)]).unwrap();
+        assert!(
+            pass.contains("crates PASS in 9 s (3 tests of 2 crates"),
+            "{pass}"
+        );
+        let all = [
+            ok("a", 3),
+            red(
+                "b",
+                "the tests did not build or run\n  (the whole output: x)",
+            ),
+            red("c", "tests failed:\n  test t ... FAILED"),
+        ];
+        let fail = super::crates_line("abc", 9, &all).unwrap_err();
+        for part in [
+            "2 of 3 crates",
+            "b (the tests did not build",
+            "c (tests failed: test t ... FAILED)",
+        ] {
+            assert!(fail.contains(part), "{part}: {fail}");
+        }
+        assert!(super::crates_line("abc", 9, &[]).is_err());
+    }
+
+    /// spec 004 FR75: the Lake check passes when every step is as stock Lake's, and fails naming the
+    /// wrong steps, or the last one reached when it stopped or was killed.
+    #[test]
+    fn a_wrong_lake_step_fails_the_cycle() {
+        let good = " 1. first builds   ok\n 2. a no-op build  ok\nupdated 3. files\n";
+        let line = |text: &str, ok: bool, in_time: bool| {
+            super::lake_line("abc", 9, text, ok, in_time, "error: x")
+        };
+        let pass = line(good, true, true).unwrap();
+        assert!(pass.contains("lake PASS in 9 s (2 steps"), "{pass}");
+        let wrong = format!("{good} 3. replays        WRONG\n 4. archives ok\n");
+        let fail = line(&wrong, false, true).unwrap_err();
+        assert!(fail.contains("1 of 4 steps wrong: 3 "), "{fail}");
+        let stopped = line(good, false, true).unwrap_err();
+        assert!(
+            stopped.contains("stopped after step 2: error: x"),
+            "{stopped}"
+        );
+        let killed = line(good, false, false).unwrap_err();
+        assert!(killed.contains("killed after step 2"), "{killed}");
+        assert!(line("", true, true).is_err());
     }
 
     /// spec 004 FR59: a cycle checks the two fixed files first, then six consecutive files from where

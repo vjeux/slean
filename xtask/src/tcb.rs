@@ -18,6 +18,23 @@ pub(crate) const KERNEL_CRATES: &[&str] = &["slean-kernel", "slean-kernel-lean"]
 const CORE_LIMIT: Duration = Duration::from_secs(120);
 const MATHLIB_LIMIT: Duration = Duration::from_secs(600);
 
+/// The features some crates' tests link with (each crate's `Cargo.toml` says why).
+const TEST_FEATURES: &[(&str, &str)] = &[
+    ("lean-types", "lake"),
+    ("slean-driver", "slean-runtime"),
+    ("slean-frontend", "slean-runtime"),
+    ("slean-lean", "test-runtime"),
+    ("slean-record", "keyed"),
+    ("slean-rt", "abi"),
+];
+
+/// The features that turn some of a crate's tests on and others off: it is tested a second time with
+/// each (slean-rt-core's reports on freed memory, which its other tests' allocator does not make).
+pub(crate) const SECOND_FEATURES: &[(&str, &str)] = &[("slean-rt-core", "memcheck")];
+
+/// The crates that have no test: a run of any other's that finds none fails.
+const NO_TESTS: &[&str] = &["lean-glue", "slean-leanexport", "slean-rt-static"];
+
 /// The toolchain built from `root`'s sources, with stock Lean and Lean's own sources beside it (the
 /// tests compare with the one and read the other's test files): built now when `target/` holds
 /// another one, and an error when it still is not theirs.
@@ -57,11 +74,31 @@ fn lean_sources(root: &Path) -> Result<(), String> {
 }
 
 /// `cargo test` of `crates` in `limit` (after [`toolchain`]): how many tests passed, or why not: one
-/// that failed (one that does not find what it needs does, spec 004 FR71), or none run.
-pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<String, String> {
+/// that failed (one that does not find what it needs does, spec 004 FR71), or tests that did not build.
+pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64, String> {
+    tests_with(root, crates, None, limit)
+}
+
+/// [`tests`], with one more `feature` of the crates (`<crate>/<feature>`).
+pub(crate) fn tests_with(
+    root: &Path,
+    crates: &[&str],
+    feature: Option<&str>,
+    limit: Duration,
+) -> Result<u64, String> {
     let mut args = vec!["test", "--no-fail-fast"];
     for c in crates {
         args.extend(["-p", c]);
+    }
+    let features: Vec<String> = TEST_FEATURES
+        .iter()
+        .filter(|(c, _)| crates.contains(c))
+        .map(|(c, f)| format!("{c}/{f}"))
+        .chain(feature.map(str::to_string))
+        .collect();
+    let features = features.join(",");
+    if !features.is_empty() {
+        args.extend(["--features", &features]);
     }
     args.extend(["--", "--nocapture"]);
     eprintln!("cargo {}", args.join(" "));
@@ -80,14 +117,17 @@ pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<Str
             .stderr(err),
         limit,
     )
-    .map_err(|e| format!("the trusted crates' tests: {e}"))?;
+    .map_err(|e| format!("the tests: {e}"))?;
     let text = std::fs::read(&log).map_err(|e| format!("{}: {e}", log.display()))?;
-    verdict(&String::from_utf8_lossy(&text), status.success())
+    let none = crates.iter().all(|c| NO_TESTS.contains(c));
+    verdict(&String::from_utf8_lossy(&text), status.success(), none)
         .map_err(|e| format!("{e}\n  (the whole output: {})", log.display()))
 }
 
-/// What a run of [`tests`] says (`output` with `--nocapture`, `succeeded` cargo's status).
-fn verdict(output: &str, succeeded: bool) -> Result<String, String> {
+/// What a run of [`tests`] says (`output` with `--nocapture`, `succeeded` cargo's status): how many
+/// tests passed, which must be some but for the crates that have none (`none`). A test program that
+/// ends before its last test says nothing of the rest, whatever its status.
+fn verdict(output: &str, succeeded: bool, none: bool) -> Result<u64, String> {
     if !succeeded {
         let mut failed: Vec<&str> = output
             .lines()
@@ -95,23 +135,31 @@ fn verdict(output: &str, succeeded: bool) -> Result<String, String> {
             .collect();
         failed.sort_unstable();
         return Err(if failed.is_empty() {
-            "the trusted crates' tests did not build or run".into()
+            "the tests did not build or run".into()
         } else {
-            format!(
-                "the trusted crates' tests failed:\n  {}",
-                failed.join("\n  ")
-            )
+            format!("tests failed:\n  {}", failed.join("\n  "))
         });
+    }
+    let count = |start: &str| output.lines().filter(|l| l.starts_with(start)).count();
+    let started = output
+        .lines()
+        .filter(|l| l.starts_with("running ") && (l.ends_with(" tests") || l.ends_with(" test")))
+        .count();
+    let ended = count("test result: ");
+    if ended != started {
+        return Err(format!(
+            "{started} test program(s) started and {ended} said how they ended: one stopped before its last test"
+        ));
     }
     let passed: u64 = output
         .lines()
         .filter_map(|l| l.strip_prefix("test result: ok. "))
         .filter_map(|l| l.split_whitespace().next()?.parse::<u64>().ok())
         .sum();
-    if passed == 0 {
-        return Err("no test of the trusted crates ran".into());
+    if passed == 0 && !none {
+        return Err("no test ran (NO_TESTS lists the crates that have none)".into());
     }
-    Ok(format!("{passed} tests passed"))
+    Ok(passed)
 }
 
 /// The kernel of `root`'s sources on stock Lean's exports of `Init` and `Std` (of Mathlib too with
@@ -298,20 +346,52 @@ fn cargo(root: &Path, args: &[&str]) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{accepted, verdict};
+    use super::{NO_TESTS, accepted, verdict};
     use std::process::Command;
     use std::time::{Duration, Instant};
 
-    /// spec 004 FR66: a trusted crate's failed test stops the push, and so does a run of none; a run
-    /// where every test did its work passes, with its count (positive control).
+    /// spec 004 FR66, FR74: a failed test stops the push, and so do tests that did not build, a test
+    /// program that ended before its last test with a status of 0, and a run of no test where the crate
+    /// has some; a run where every test did its work passes, with its count (positive controls).
     #[test]
     fn a_failed_kernel_test_stops_the_push() {
-        let ok = "running 2 tests\ntest a ... ok\ntest b ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored\ntest result: ok. 40 passed; 0 failed; 0 ignored\n";
-        assert_eq!(verdict(ok, true).unwrap(), "42 tests passed");
-        let e = verdict("test a ... FAILED\ntest result: FAILED. 1 passed\n", false).unwrap_err();
+        let first = "running 2 tests\ntest a ... ok\ntest b ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored\n";
+        let second = "running 40 tests\n\ntest result: ok. 40 passed; 0 failed; 0 ignored\n";
+        assert_eq!(
+            verdict(&format!("{first}{second}"), true, false).unwrap(),
+            42
+        );
+        let e = verdict(
+            "test a ... FAILED\ntest result: FAILED. 1 passed\n",
+            false,
+            false,
+        )
+        .unwrap_err();
         assert!(e.contains("test a ... FAILED"), "{e}");
-        assert!(verdict("error: could not compile", false).is_err());
-        assert!(verdict("test result: ok. 0 passed; 0 failed\n", true).is_err());
+        assert!(verdict("error: could not compile", false, false).is_err());
+        let ended = format!("{first}running 40 tests\ntest c ... ok\n");
+        assert!(
+            verdict(&ended, true, false)
+                .unwrap_err()
+                .contains("2 test program(s) started and 1")
+        );
+        let nothing = "running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored\n";
+        assert!(
+            verdict(nothing, true, false)
+                .unwrap_err()
+                .contains("no test ran")
+        );
+        assert_eq!(verdict(nothing, true, true).unwrap(), 0);
+        // The list holds crates of the workspace alone.
+        let root = crate::util::repo_root();
+        for c in NO_TESTS {
+            assert!(
+                ["crates", "engines", "ports"]
+                    .iter()
+                    .any(|d| root.join(d).join(c).is_dir()),
+                "{c}"
+            );
+        }
     }
 
     /// spec 004 FR71: no test skips itself: in every crate's sources, one that lacks what it needs
