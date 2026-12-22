@@ -210,7 +210,8 @@ impl Memo {
 /// the frame (or empty environment) under its run of nodes and the run's length, so a
 /// lookup walks at most the run. A sparse frame (`sparse`, spec 014 FR24) holds only the
 /// values of the slots of a support set (its id in `base`, their count in `depth`), from
-/// `head`: its other slots up to `len` are the placeholder.
+/// `head`: its other slots up to `len` are the placeholder. A frame of many values holds the
+/// newest of them itself ([`EnvNode::own`]) and goes on in `tail`, a frame too (spec 014 FR88).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct EnvNode {
     pub head: V,
@@ -218,12 +219,30 @@ pub(crate) struct EnvNode {
     pub len: u32,
     pub base: EnvId,
     /// A node's values in slots 1 to `depth - 1` of its run (slot 0 is `head`): a lookup in the
-    /// run reads the node it starts at and no other (spec 014 FR56). Unused past the run.
+    /// run reads the node it starts at and no other (spec 014 FR56). Unused past the run, and in a
+    /// frame but for [`EnvNode::skip`].
     pub run: [V; super::ENV_RUN - 1],
     pub depth: u8,
     pub open: bool,
     pub frame: bool,
     pub sparse: bool,
+}
+
+impl EnvNode {
+    /// How many values a frame that is not sparse holds itself, in its first slots (kept in `base`): all
+    /// of them, or the newest when it goes on in `tail`. (None, of the empty environment.)
+    #[inline(always)]
+    pub fn own(&self) -> u32 {
+        self.base.0
+    }
+
+    /// An older frame that this one, which goes on in `tail`, goes on in too, `tail` itself or one
+    /// further down, and how many slots come before that one's (kept in `run`, which no frame has):
+    /// a lookup takes a logarithm of the frames under it, not each of them.
+    #[inline(always)]
+    pub fn skip(&self) -> (EnvId, u32) {
+        (EnvId::of_field(self.run[0].0), self.run[1].0)
+    }
 }
 
 /// A local declaration.
