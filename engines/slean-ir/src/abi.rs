@@ -2126,6 +2126,24 @@ mod native_object_shortcut_tests {
             eprintln!("skipped: no /lib64/libm.so.6");
             return;
         }
+        // In a process of its own: the names are asked of every native object opened, those of the
+        // tests beside this one too.
+        const CHILD: &str = "SLEAN_INTERNAL_NATIVE_OBJECT_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let out = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "abi::native_object_shortcut_tests::an_opened_object_s_symbols_are_still_found",
+                    "--nocapture",
+                ])
+                .env(CHILD, "1")
+                .output()
+                .unwrap();
+            let said = [out.stdout, out.stderr].concat();
+            let said = String::from_utf8_lossy(&said);
+            assert!(out.status.success() && said.contains("1 passed"), "{said}");
+            return;
+        }
         super::set_native_symbols_lack(|o, name| {
             o.ends_with("libm.so.6") && name != "cos" && name != "fr65_both"
         });

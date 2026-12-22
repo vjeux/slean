@@ -3158,6 +3158,14 @@ mod session_stub_tests {
 
     unsafe fn hold(_: usize) {}
 
+    /// One of these tests at a time: they count the references of their environments, which
+    /// another's search of every session's stub environments ([`holder_of`]) holds while it lasts
+    /// (`the session's end released it`: 2 for 1, 6 runs of the crate's tests in 100).
+    fn alone() -> slean_base::sync::MutexGuard<'static, ()> {
+        static TURN: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
+        TURN.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// An environment whose environment and options objects are two objects of the test, holding
     /// references to them when `owning` (its shared copy); its declarations, every one or those
     /// whose names begin with `only`, take one parameter and return it. With `decl_objects`, its
@@ -3291,6 +3299,7 @@ mod session_stub_tests {
     /// declaration; outside sessions a closure holds the environment, as in C++.
     #[test]
     fn a_stub_closure_made_in_a_session_holds_no_environment() {
+        let _turn = alone();
         abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
             .expect("the toolchain's runtime");
         abi::set_session_hooks(abi::SessionHooks { id: session, hold });
@@ -3346,6 +3355,7 @@ mod session_stub_tests {
     /// ended: Mathlib's `declTypeLinter._lam_0._boxed`, a cold in-process Lake build).
     #[test]
     fn a_stub_closure_whose_session_ended_runs_where_its_declaration_is() {
+        let _turn = alone();
         abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
             .expect("the toolchain's runtime");
         abi::set_session_hooks(abi::SessionHooks { id: session, hold });
@@ -3395,6 +3405,7 @@ mod session_stub_tests {
     /// every declaration, and `name_of` panicked (a toolchain's build of Lean's library aborted).
     #[test]
     fn a_stub_closure_holding_a_declaration_object_runs_after_its_session() {
+        let _turn = alone();
         abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
             .expect("the toolchain's runtime");
         abi::set_session_hooks(abi::SessionHooks { id: session, hold });
