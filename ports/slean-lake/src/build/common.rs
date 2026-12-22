@@ -177,7 +177,7 @@ pub fn platform_trace() -> Obj {
 /// object, a static or shared library, a program). One that stock Lake made, or another build of
 /// slean, is made again; and stock Lake, whose traces have no such part, makes slean's again.
 pub(crate) fn maker_trace() -> Obj {
-    let id = LString::new(&format!("slean: {}", slean_ir::jit::aot::compiler_key()));
+    let id = LString::new(&format!("slean: {}", slean_ir::jit::aot::build_id()));
     trace::of_hash(slean_rt::string::hash(&id), id)
 }
 
