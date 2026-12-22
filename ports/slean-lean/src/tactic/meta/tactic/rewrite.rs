@@ -4,6 +4,7 @@
 //! (`slean_meta_arena::rewrite`, spec 027 FR21); the goal's own steps and Meta's errors are here.
 
 use crate::core::rt::message::{indent_d, indent_expr};
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
@@ -15,7 +16,7 @@ use lean_obj::{LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::meta::defs::{Config as RewriteConfig, ConfigApi as RewriteConfigApi};
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
+use lean_types::lean::expr::{BinderInfo, Expr, MVarId};
 use lean_types::lean::meta::tactic::rewrite::{RewriteResult, RewriteResultApi};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
@@ -54,13 +55,6 @@ fn rewrite_ctx(m: &MetaM<'_>, config: &RewriteConfig) -> lean_types::lean::meta:
         .with_offset_cnstrs(config.offset_cnstrs());
     ctx.clone()
         .with_keyed_config(crate::meta::basic_state::exports::config_to_config_with_key(cfg))
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a metavariable"),
-    }
 }
 
 /// `mvarId.rewrite e heq symm config`: `e` rewritten by the equation (or `↔`) `heq`, right to

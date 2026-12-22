@@ -3,6 +3,8 @@
 //! checks, projections, instance arguments). `ElabAppArgs` and `ElabElim` (their own monads), the
 //! hint-building errors and the `app`/`ident`/... elaborators stay compiled for now.
 
+use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
@@ -254,13 +256,6 @@ pub fn find_named_arg_depends_on_q(
         false,
     )?;
     Ok(LOption::from_obj(r))
-}
-
-fn fvar_id_of(e: &Expr) -> lean_types::lean::expr::FVarId {
-    match e.view() {
-        lean_types::lean::expr::ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => panic!("fvarId!: not a free variable"),
-    }
 }
 
 /// `getResultingTypeCore? explicit ellipsis numImplicitParams paramIdx numArgs namedArgs fType`:
@@ -990,13 +985,6 @@ pub fn add_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr
     modify(m, move |s| s.update_to_set_error_ctx(|a| a.push(id)));
     add_new_arg(m, arg_name, arg)?;
     elab_app_args_main(m)
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        lean_types::lean::expr::ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => panic!("mvarId!: not a metavariable"),
-    }
 }
 
 /// `processImplicitArg argName`: `{x : A} → B x`.

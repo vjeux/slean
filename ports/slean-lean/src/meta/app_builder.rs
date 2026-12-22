@@ -8,6 +8,8 @@ use crate::core::rt::trace::{
     add_trace, default_trace_result, is_tracing_enabled_for, with_trace_node,
 };
 use crate::core::rt::views::*;
+use crate::data::vocab::expr::app_arg_bang as app_arg;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::{self as lean, MetaResult};
@@ -180,10 +182,6 @@ pub fn is_app_of_arity(e: &Expr, n: &Name, k: usize) -> bool {
 /// `e.isRawNatLit`.
 pub fn is_raw_nat_lit(e: &Expr) -> bool {
     matches!(e.view(), ExprView::Lit { a0 } if matches!(a0.view(), lean_types::lean::expr::LiteralView::NatVal { .. }))
-}
-
-fn app_arg(e: &Expr) -> Expr {
-    crate::data::vocab::expr::app_arg_bang(e)
 }
 
 fn beta(f: &Expr, args: Vec<Expr>) -> Expr {
@@ -647,13 +645,6 @@ fn mk_app_m_final(
 
 fn instantiate_rev_range(e: &Expr, begin: usize, args: &[Expr]) -> Expr {
     crate::meta::imports::instantiate_rev_range_slice(e, begin, args.len(), args)
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("mkFreshExprMVar: a metavariable"),
-    }
 }
 
 /// `mkAppMArgs f fType xs`.

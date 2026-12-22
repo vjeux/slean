@@ -6,6 +6,8 @@
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::views::*;
+use crate::data::vocab::expr::binding_body_bang as binding_body;
+use crate::data::vocab::expr::fvar_id_bang as fvar_id;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -171,13 +173,6 @@ fn local_decl_user_name(d: &lean_types::lean::local_context::LocalDecl) -> Name 
     }
 }
 
-fn fvar_id(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => unreachable!("a free variable"),
-    }
-}
-
 /// `mkHCongrWithArity f numArgs`.
 pub fn mk_hcongr_with_arity(
     m: &mut MetaM<'_>,
@@ -306,10 +301,6 @@ fn with_new_eqs<T>(
         kinds.push(kind);
         with_new_eqs(m, xs, ys, i + 1, eqs, kinds, k)
     })
-}
-
-fn binding_body(e: &Expr) -> Expr {
-    crate::data::vocab::expr::binding_body_bang(e)
 }
 
 /// `mkHCongrWithArity.mkProof type`.

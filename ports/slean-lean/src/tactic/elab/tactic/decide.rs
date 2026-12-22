@@ -8,6 +8,8 @@
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::views::ExprExt;
+use crate::data::vocab::expr::app_arg_bang as app_arg;
+use crate::data::vocab::expr::app_fn_bang as app_fn;
 use crate::m;
 use crate::meta::basic::{MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
@@ -97,13 +99,6 @@ pub fn preprocess_prop_to_decide(t: &mut TermM<'_>, expected: Expr) -> MetaResul
 
 fn is_const_of(e: &Expr, n: &Name) -> bool {
     matches!(e.view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, n))
-}
-
-fn app_arg(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { arg, .. } => arg.clone(),
-        _ => calls::default_expr(),
-    }
 }
 
 /// `evalDecideCore.doElab tacticName expectedType`: `decide p` reduced to `true` by `whnf`.
@@ -347,13 +342,6 @@ fn is_app_of(e: &Expr, n: &str) -> bool {
     e.get_app_fn()
         .const_name()
         .is_some_and(|c| calls::name_beq(c, &dname(n)))
-}
-
-fn app_fn(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { r#fn, .. } => r#fn.clone(),
-        _ => calls::default_expr(),
-    }
 }
 
 fn is_bool_value(e: &Expr) -> bool {

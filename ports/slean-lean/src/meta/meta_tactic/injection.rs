@@ -4,6 +4,7 @@
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::trace::trace;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
@@ -80,13 +81,6 @@ fn decl_type(d: &lean_types::lean::local_context::LocalDecl) -> Expr {
     match d.view() {
         LocalDeclView::Cdecl { r#type, .. } | LocalDeclView::Ldecl { r#type, .. } => r#type.clone(),
         _ => unreachable!(),
-    }
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a metavariable"),
     }
 }
 

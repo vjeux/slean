@@ -7,6 +7,9 @@
 //! its C entries are generated (by its
 //! `#[lean_export]` attributes).
 
+use crate::data::vocab::expr::app_arg_bang as v_app_arg;
+use crate::data::vocab::expr::app_fn_bang as app_fn;
+use crate::data::vocab::expr::app_fn_bang as v_app_fn;
 use crate::sym::arith::types::{get_arith_state, modify_arith_state};
 use crate::sym::sym_m::{lean_panic, share_common};
 use lean_obj::{LArray, Nat, Value};
@@ -328,17 +331,6 @@ fn mk_expected_prop_hint(h: Expr, p: Expr) -> Expr {
 /// `mkApp3 (mkConst ``Eq [u.succ]) type a b`.
 fn mk_eq(u: &Level, ty: &Expr, a: &Expr, b: &Expr) -> Expr {
     app(cl(EQ.get(), &[&Level::succ(u.clone())]), &[ty, a, b])
-}
-
-/// `e.appFn!`.
-fn app_fn(e: &Expr) -> Expr {
-    match e.view() {
-        lean_types::lean::expr::ExprView::App { r#fn, .. } => r#fn.clone(),
-        _ => {
-            lean_panic("PANIC at Lean.Expr.appFn! Lean.Expr:931:14: application expected");
-            Expr::bvar(Nat::small(0))
-        }
-    }
 }
 
 /// `type.isConstOf n`.
@@ -2953,22 +2945,6 @@ struct Node {
     re: RingExpr,
     p: Poly,
     kept: bool,
-}
-
-/// `e.appFn!` of an application.
-fn v_app_fn(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { r#fn, .. } => r#fn.clone(),
-        _ => unreachable!("an application"),
-    }
-}
-
-/// `e.appArg!` of an application.
-fn v_app_arg(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { arg, .. } => arg.clone(),
-        _ => unreachable!("an application"),
-    }
 }
 
 /// `e = .app (.app f a) b`: `(fa, f, a, b)`.

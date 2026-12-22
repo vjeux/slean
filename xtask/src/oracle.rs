@@ -501,7 +501,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             types: vec!["Nat".into(), "String".into()],
             calls: a.cases.unwrap_or(60),
             seed: a.seed.unwrap_or(0),
-            jobs: a.jobs.unwrap_or_else(slean_oracle::machine::cpus),
+            // (a process takes up to 2 GB)
+            jobs: (a.jobs).unwrap_or_else(|| slean_oracle::machine::cpus().min(100)),
             rerun: a.rerun,
             whole: a.filter.is_empty()
                 && a.cases.is_none()
