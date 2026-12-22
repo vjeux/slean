@@ -739,6 +739,14 @@ mod rt {
     }
 
     impl HandleEnv {
+        /// The same, not kept alive.
+        pub fn unowned(&self) -> HandleEnv {
+            HandleEnv::Referenced(match self {
+                HandleEnv::Held(env) => Arc::downgrade(env),
+                HandleEnv::Referenced(weak) => weak.clone(),
+            })
+        }
+
         /// The handle's environment for `env`, compiled code's in this process ([`interp::kept_env`]).
         pub fn of(env: Arc<SharedEnv>) -> HandleEnv {
             if abi::session_id() != 0 {
@@ -1459,6 +1467,15 @@ impl Jit {
         interp_env: Arc<SharedEnv>,
         quick: bool,
     ) -> Result<Jit, String> {
+        Jit::calling_back(env, rt::HandleEnv::of(interp_env), quick)
+    }
+
+    /// [`Jit::new_tier`] for code that calls the interpreter back with `interp_env`.
+    fn calling_back(
+        env: Arc<dyn JitEnv>,
+        interp_env: rt::HandleEnv,
+        quick: bool,
+    ) -> Result<Jit, String> {
         let isa = jit_isa(quick)?;
         let mut builder = JITBuilder::with_isa(isa, default_libcall_names());
         for (name, p) in rt::symbols() {
@@ -1475,7 +1492,7 @@ impl Jit {
         }));
         let module = JITModule::new(builder);
         let handle = Box::into_raw(Box::new(rt::Handle {
-            env: rt::HandleEnv::of(interp_env),
+            env: interp_env,
             consts: Default::default(),
         }));
         let mut jit = Jit {
@@ -2088,6 +2105,33 @@ impl Jit {
             .map_err(|e| format!("{sym}: {e}"))?;
         self.tail_helpers.insert(n, (id, false));
         Ok(id)
+    }
+
+    /// spec 015 FR89: the function that applies a closure to `n` arguments (1 to 6) for all code compiled just in time
+    /// ([`Translator::tail_apply_body`]), its address: compiled when first asked for, and kept.
+    fn apply_function(&self, n: usize) -> Result<usize, String> {
+        static MADE: [slean_base::sync::OnceLock<usize>; 7] =
+            [const { slean_base::sync::OnceLock::new() }; 7];
+        if let Some(&p) = MADE[n].get() {
+            return Ok(p);
+        }
+        let Backend::Jit { handle, .. } = &self.backend else {
+            return Err("code of an object calls its own helper".into());
+        };
+        // (it calls back without the environment, which it does not keep)
+        // SAFETY: this compiler's handle, alive as long as its code.
+        let env = unsafe { &(**handle).env }.unowned();
+        let mut own = Jit::calling_back(self.env.clone(), env, false)?;
+        let id = own.tail_apply_helper(n)?;
+        own.define_tail_helpers()?;
+        let Backend::Jit { module, .. } = &mut own.backend else {
+            unreachable!("made just above")
+        };
+        module.finalize_definitions().map_err(|e| e.to_string())?;
+        let p = module.get_finalized_function(id) as usize;
+        own.register_unwind_info()?;
+        keep(own);
+        Ok(*MADE[n].get_or_init(|| p))
     }
 
     fn tail_apply_signature(&self, n: usize) -> ir::Signature {
@@ -4449,25 +4493,37 @@ impl Translator<'_, '_> {
         self.flush_heartbeats();
         let mut args = vec![self.get(x)];
         args.extend(ys.iter().map(|a| self.arg(a)));
-        let helper = self.jit.tail_apply_helper(n)?;
-        let fr = self.func_ref(helper);
-        self.b.ins().return_call(fr, &args);
+        if self.jit.is_aot() {
+            let helper = self.jit.tail_apply_helper(n)?;
+            let fr = self.func_ref(helper);
+            self.b.ins().return_call(fr, &args);
+        } else {
+            let (sig, p) = self.apply_function(n)?;
+            self.b.ins().return_call_indirect(sig, p, &args);
+        }
         Ok(true)
     }
 
-    /// spec 015 FR89: `f` applied to `vals` in code compiled just in time: through the unit's helper
-    /// ([`Self::tail_apply_body`]), or the runtime's entry point for more arguments than it takes. No function of
-    /// the runtime then lies between this code and the closure's, for an error of that one to pass.
+    /// spec 015 FR89: `f` applied to `vals` in code compiled just in time: by [`Jit::apply_function`], or the
+    /// runtime's entry point for more arguments than that takes. No function of the runtime then lies between
+    /// this code and the closure's, for an error of that one to pass.
     fn apply(&mut self, f: ir::Value, vals: &[ir::Value]) -> Result<ir::Value, String> {
-        if (1..=6).contains(&vals.len()) {
-            let helper = self.jit.tail_apply_helper(vals.len())?;
-            let helper = self.func_ref(helper);
-            let mut args = vec![f];
-            args.extend(vals);
-            let c = self.b.ins().call(helper, &args);
-            return Ok(self.b.inst_results(c)[0]);
+        if !(1..=6).contains(&vals.len()) {
+            return Ok(self.apply_by_the_runtime(f, vals));
         }
-        Ok(self.apply_by_the_runtime(f, vals))
+        let (sig, p) = self.apply_function(vals.len())?;
+        let mut args = vec![f];
+        args.extend(vals);
+        let c = self.b.ins().call_indirect(sig, p, &args);
+        Ok(self.b.inst_results(c)[0])
+    }
+
+    /// [`Jit::apply_function`] for `n` arguments: its signature and address here.
+    fn apply_function(&mut self, n: usize) -> Result<(ir::SigRef, ir::Value), String> {
+        let p = self.jit.apply_function(n)?;
+        let sig = self.jit.tail_apply_signature(n);
+        let sig = self.b.import_signature(sig);
+        Ok((sig, self.b.ins().iconst(types::I64, p as i64)))
     }
 
     /// `f` applied to `vals` by the runtime: `lean_apply_<n>`, or, just in time, the entry point that gives back an

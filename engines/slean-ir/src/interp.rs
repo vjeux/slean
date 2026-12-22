@@ -3258,14 +3258,14 @@ impl Interp {
             else {
                 return through_runtime(args);
             };
-            let mut all = stub_arguments(f, &args[..take]);
-            let arity = all.len();
             // The context and declaration arguments are released when the call ends, as the stub
             // releases them.
-            let r = self.run_stub(all[2], |_| arity, all.as_mut_ptr());
-            for o in &all[..3] {
-                abi::lean_dec(*o);
-            }
+            let r = with_stub_arguments(f, &args[..take], |all| {
+                let arity = all.len();
+                let r = self.run_stub(all[2], |_| arity, all.as_mut_ptr());
+                all[..3].iter().for_each(|&o| abi::lean_dec(o));
+                r
+            });
             let r = match r {
                 Ok(r) => r,
                 // The arguments past the stub's arity were for its result, which the failed call
@@ -3727,9 +3727,10 @@ pub(crate) unsafe fn apply_closure(mut f: Obj, mut args: &mut [Obj]) -> IResult<
     // SAFETY: the caller's closure and arguments, then what a call returned and those left.
     unsafe {
         while let Some(taken) = stub_missing(f).filter(|&n| n <= args.len()) {
-            let mut all = stub_arguments(f, &args[..taken]);
+            let run = |all: &mut [Obj]| stub_result(all.as_mut_ptr(), Some(all.len()));
+            let r = with_stub_arguments(f, &args[..taken], run);
             args = &mut args[taken..];
-            f = match stub_result(all.as_mut_ptr(), Some(all.len())) {
+            f = match r {
                 Ok(r) => r,
                 // (as [`Interp::apply`] releases them)
                 Err(e) => {
@@ -3754,25 +3755,33 @@ unsafe fn stub_missing(f: Obj) -> Option<usize> {
         }
         let c = &*(f as *const abi::lean_closure_object);
         let (arity, fixed) = (c.m_arity as usize, c.m_num_fixed as usize);
-        (is_stub_fn(c.m_fun as usize) && fixed >= 3).then(|| arity - fixed)
+        (stub_of_arity(fixed, arity) == Some(c.m_fun as usize)).then(|| arity - fixed)
     }
 }
 
-/// The arguments of the stub closure `f`, given up, and then `args`, all it is missing: owned.
-unsafe fn stub_arguments(f: Obj, args: &[Obj]) -> Vec<Obj> {
+/// `run` on the arguments of the stub closure `f`, given up, and then `args`, all it is missing: owned.
+unsafe fn with_stub_arguments<R>(f: Obj, args: &[Obj], run: impl FnOnce(&mut [Obj]) -> R) -> R {
     // SAFETY: a closure, whose fixed arguments are read and given a reference before its own is
     // released, as `lean_apply_n` does.
     unsafe {
         let fixed = (*(f as *const abi::lean_closure_object)).m_num_fixed as usize;
-        let mut all: Vec<Obj> = Vec::with_capacity(fixed + args.len());
-        for i in 0..fixed {
-            let o = abi::lean_closure_get(f, i);
-            abi::lean_inc(o);
-            all.push(o);
+        let n = fixed + args.len();
+        let mut few = [std::ptr::null_mut(); 16];
+        let mut many = Vec::new();
+        let all: &mut [Obj] = match few.get_mut(..n) {
+            Some(few) => few,
+            None => {
+                many.resize(n, std::ptr::null_mut());
+                &mut many
+            }
+        };
+        for (i, o) in all[..fixed].iter_mut().enumerate() {
+            *o = abi::lean_closure_get(f, i);
+            abi::lean_inc(*o);
         }
         abi::lean_dec(f);
-        all.extend_from_slice(args);
-        all
+        all[fixed..].copy_from_slice(args);
+        run(all)
     }
 }
 
