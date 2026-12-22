@@ -46,16 +46,24 @@ pub fn undefined_symbols(path: &Path) -> Result<Vec<String>, String> {
         .collect())
 }
 
-/// The modules a plugin imports, read from the module initializers it calls
+/// The modules a plugin's code comes from, read from the module initializers it calls
 /// (`initialize_<module>`, each `_` a `.`), where the search path has them: as files, or held in a
-/// directory's package pack (a release's Lean core, spec 017 FR56).
+/// directory's package pack (a release's Lean core, spec 017 FR56). One that calls another
+/// library's gets any of Lean's modules through it, which nothing in it names: all of them then.
 fn imported_modules(undefined: &[String], search_path: &[PathBuf]) -> Vec<Name> {
-    undefined
+    let has = |m: &Name| FileEnv::has_module(search_path, m);
+    let (mut lean, others): (Vec<Name>, Vec<Name>) = undefined
         .iter()
         .filter_map(|s| s.strip_prefix("initialize_"))
         .map(|m| Name::from_dotted(&m.replace('_', ".")))
-        .filter(|m| FileEnv::has_module(search_path, m))
-        .collect()
+        .partition(has);
+    if !others.is_empty() {
+        let all = ["Init", "Std", "Lean", "Lake"].map(Name::from_dotted);
+        lean.extend(all.into_iter().filter(has));
+        lean.sort_by_cached_key(Name::to_string);
+        lean.dedup();
+    }
+    lean
 }
 
 /// The C symbol of declaration `f`: its `@[export]` name, else its mangled name.
@@ -727,28 +735,28 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// spec 015 FR18: a plugin's imported modules are read from the initializers it calls.
+    /// spec 015 FR18: a plugin's imported modules are read from the initializers it calls; one that
+    /// calls another library's may have any of Lean's modules through it.
     #[test]
     fn imported_modules_from_initializers() {
         let dir = std::env::temp_dir().join(format!("slean-shim-test-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("Lake/Util")).unwrap();
-        std::fs::write(dir.join("Lean.ir"), b"").unwrap();
-        std::fs::write(dir.join("Lake/Util/NativeLib.ir"), b"").unwrap();
-        let undefined: Vec<String> = [
-            "initialize_Lean",
-            "initialize_Lake_Util_NativeLib",
-            "initialize_Missing",
-            "l_Lean_foo",
-        ]
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
+        for m in ["Init", "Std", "Lean", "Lake/Util/NativeLib"] {
+            std::fs::write(dir.join(format!("{m}.ir")), b"").unwrap();
+        }
+        let of = |undefined: &[&str]| -> Vec<String> {
+            let undefined: Vec<String> = undefined.iter().map(|s| s.to_string()).collect();
+            let of = imported_modules(&undefined, std::slice::from_ref(&dir));
+            of.iter().map(|m| m.to_string()).collect()
+        };
+        let lake = "initialize_Lake_Util_NativeLib";
         assert_eq!(
-            imported_modules(&undefined, std::slice::from_ref(&dir)),
-            vec![
-                Name::from_dotted("Lean"),
-                Name::from_dotted("Lake.Util.NativeLib")
-            ]
+            of(&["initialize_Init", lake, "l_Lean_foo"]),
+            ["Init", "Lake.Util.NativeLib"]
+        );
+        assert_eq!(
+            of(&["initialize_Init", lake, "initialize_p_Other"]),
+            ["Init", "Lake.Util.NativeLib", "Lean", "Std"]
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
