@@ -1,7 +1,7 @@
 //! Definitional equality of values. Follows Lean 4's `is_def_eq_core` (lean4
-//! `src/kernel/type_checker.cpp`, v4.36.0): quick checks, an argument probe for a common head,
-//! `whnf_core`, proof irrelevance, lazy delta reduction by definitional height, then congruence,
-//! eta, structure eta, string literal expansion and unit-like types.
+//! `src/kernel/type_checker.cpp`, v4.36.0) step by step (spec 014 FR83): quick checks, `whnf_core`,
+//! proof irrelevance, lazy delta reduction by definitional height, then congruence, eta, structure
+//! eta, string literal expansion and unit-like types.
 
 use slean_term::decl::*;
 use slean_term::*;
@@ -21,42 +21,6 @@ enum Status {
 /// when `last_first` (Lean's `is_def_eq_args`; a list cell's tail), else first to last.
 fn arg_order(n: usize, last_first: bool) -> impl Iterator<Item = usize> {
     (0..n).map(move |j| if last_first { n - 1 - j } else { j })
-}
-
-/// The greatest height of a regular definition whose common application's arguments lazy delta
-/// compares on a budget (spec 014 FR38): a shallow wrapper (`Equiv.trans`, height 2) costs little
-/// to unfold; a deeper definition's arguments are compared in full, as Lean does.
-const SHALLOW_HEIGHT: u32 = 4;
-
-/// spec 014 FR38: whether lazy delta compares the arguments of a common application of a regular
-/// definition of hints `h` on a budget (shallow ones) rather than in full.
-fn args_on_budget(h: ReducibilityHints) -> bool {
-    matches!(h, ReducibilityHints::Regular(k) if k <= SHALLOW_HEIGHT)
-}
-
-/// Which side of a lazy delta step waits for the other to unfold (spec 014 FR34).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Wait {
-    Neither,
-    /// The left side, a built-in `Nat` operation: the right side unfolds.
-    Left,
-    /// The right side, a built-in `Nat` operation: the left side unfolds.
-    Right,
-}
-
-/// spec 014 FR34: a side that applies a built-in `Nat` operation is not evaluated, nor unfolded,
-/// while the other side applies no such operation and can still unfold: unfolding the other side
-/// may land on the same operation, whose arguments then compare without being evaluated
-/// (gruszka-verify's CFSG `totalC`: `List.foldr … [x, y] =?= Nat.add …` evaluated a
-/// 604,800-element enumeration for 23 minutes and 140 GiB before; it takes 12 ms so).
-fn nat_wait(t_op: bool, s_op: bool, t_unfolds: bool, s_unfolds: bool) -> Wait {
-    if t_op && !s_op && s_unfolds {
-        Wait::Left
-    } else if s_op && !t_op && t_unfolds {
-        Wait::Right
-    } else {
-        Wait::Neither
-    }
 }
 
 /// Lean's `compare` on reducibility hints: negative unfolds the left side.
@@ -84,18 +48,6 @@ fn compare_hints(h1: ReducibilityHints, h2: ReducibilityHints) -> i32 {
 fn pair(a: V, b: V) -> (u32, u32) {
     if a.0 <= b.0 { (a.0, b.0) } else { (b.0, a.0) }
 }
-
-/// Steps for comparing the arguments of two applications of the same abbreviation or
-/// opaque constant before unfolding them.
-const ABBREV_PROBE: u64 = 1024;
-
-/// Steps for comparing the arguments of two applications of the same regular definition
-/// before reducing either side ([`Vk::def_eq_core`]).
-const EARLY_PROBE: u64 = 16384;
-
-/// The most steps an early probe at the top that ran out is given again, doubling from
-/// [`EARLY_PROBE`] (spec 014 FR67).
-const EARLY_PROBE_MAX: u64 = 1 << 20;
 
 /// spec 014 FR70: the steps that tell a sum's addend a literal, or `HAdd.hAdd Nat Nat Nat i` the
 /// built-in `Nat.add` (an instance unfolds in a few).
@@ -415,50 +367,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 return Ok(true);
             }
         }
-        // What lazy delta's first step asks of the two sides' heads, when found here (FR73).
-        let mut sides = Sides::new();
-        // Two applications of the same definition: their arguments first, within a budget
-        // (nano-lean's early argument probe), before reducing either side.
-        if let (Some((a, la, ka)), Some((b, lb, kb))) = (self.const_head(t), self.const_head(s))
-            && a == b
-            && ka == kb
-            && ka > 0
-            && let Some(info) = self.delta_info(t)
-            && self.levels_equiv(la, lb)
-        {
-            // The same constant at levels of the same number: the same answer for both.
-            sides = Sides {
-                left: (t, Some(info)),
-                right: (s, Some(info)),
-            };
-            let h = info.1;
-            let key = pair(t, s);
-            // Arguments first for a regular definition alone (`d_t->get_hints().is_regular()` in
-            // Lean's `lazy_delta_reduction_step`), outside `eagerReduce`, under which Lean runs
-            // `reduce_nat` on open terms before it compares arguments
-            // (`tests/elab/kernel_is_prop_issue.lean`).
-            if !self.eager
-                && matches!(h, ReducibilityHints::Regular(_))
-                && !self.deq_fail.contains_key(&key)
-            {
-                match self.probe_early(EARLY_PROBE, true, t, s)? {
-                    Some(true) => {
-                        if !self.open(t) && !self.open(s) {
-                            self.refuse_as_lean(t)?;
-                            self.refuse_as_lean(s)?;
-                        }
-                        return Ok(true);
-                    }
-                    Some(false) => {
-                        self.deq_fail.insert(key, ());
-                        self.log(super::region::Undo::DeqFail(key));
-                    }
-                    // Out of budget, no difference found: lazy delta still compares them in full
-                    // for a deep head (spec 014 FR38).
-                    None => {}
-                }
-            }
-        }
         // Without unfolding the structure of a projection (Lean's `cheap_proj`).
         let mut t_n = super::dbg_scope!(self, "whnf_core1", self.whnf_core_cheap(t))?;
         let mut s_n = self.whnf_core_cheap(s)?;
@@ -470,7 +378,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if let Some(r) = self.proof_irrel(t_n, s_n)? {
             return Ok(r);
         }
-        if let Some(r) = self.lazy_delta(&mut t_n, &mut s_n, sides)? {
+        if let Some(r) = self.lazy_delta(&mut t_n, &mut s_n)? {
             return Ok(r);
         }
         let (nt, ns) = (self.node(t_n), self.node(s_n));
@@ -816,10 +724,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok((n != v).then_some(n))
     }
 
-    /// `v` unfolded and in `whnf_core`'s cheap form; `known`: the declaration of its head, when the
-    /// caller found it ([`Vk::delta_info`]).
-    fn unfold_whnf_core(&mut self, v: V, known: Option<&'a ConstantInfo>) -> R<V> {
-        match self.unfold_with(v, known)? {
+    /// `v`, whose head's declaration is `d` ([`Vk::delta_info`]), unfolded and in `whnf_core`'s cheap
+    /// form.
+    fn unfold_whnf_core(&mut self, v: V, d: &'a ConstantInfo) -> R<V> {
+        match self.unfold_with(v, Some(d))? {
             Some(u) => super::dbg_scope!(self, "lazy-unfold", self.whnf_core_cheap(u)),
             None => reject("internal error: a delta head that does not unfold"),
         }
@@ -838,30 +746,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         side.1
     }
 
-    fn lazy_delta_step(
-        &mut self,
-        t_n: &mut V,
-        s_n: &mut V,
-        wait: Wait,
-        sides: &mut Sides<'a>,
-    ) -> R<Status> {
+    /// Lean's `lazy_delta_reduction_step`: one side unfolds, or both.
+    fn lazy_delta_step(&mut self, t_n: &mut V, s_n: &mut V, sides: &mut Sides<'a>) -> R<Status> {
         if self.debug {
             self.debug_pairs.push((*t_n, *s_n));
         }
-        let r = self.lazy_delta_step_in(t_n, s_n, wait, sides);
+        let r = self.lazy_delta_step_in(t_n, s_n, sides);
         if self.debug {
             self.debug_pairs.pop();
         }
         r
     }
 
-    fn lazy_delta_step_in(
-        &mut self,
-        t_n: &mut V,
-        s_n: &mut V,
-        wait: Wait,
-        sides: &mut Sides<'a>,
-    ) -> R<Status> {
+    fn lazy_delta_step_in(&mut self, t_n: &mut V, s_n: &mut V, sides: &mut Sides<'a>) -> R<Status> {
         if crate::trace_delta() {
             let h = |c: &Self, v: V| {
                 let (hd, k) = c.head(v);
@@ -889,77 +786,36 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let it = self.side_delta(&mut sides.left, *t_n);
         let is = self.side_delta(&mut sides.right, *s_n);
-        let (ht, hs) = (it.map(|(_, h)| h), is.map(|(_, h)| h));
-        // The declarations of the two heads, for their unfolding.
-        let (dt, ds) = (it.map(|(d, _)| d), is.map(|(d, _)| d));
-        match (ht, hs) {
+        match (it, is) {
             (None, None) => return Ok(Status::Unknown),
-            (Some(_), None) => {
+            // A projection on the side that does not unfold is reduced before the other unfolds.
+            (Some((dt, _)), None) => {
                 if let Some(s2) = self.unfold_proj_app(*s_n)? {
                     *s_n = s2;
                 } else {
                     *t_n = self.unfold_whnf_core(*t_n, dt)?;
                 }
             }
-            (None, Some(_)) => {
+            (None, Some((ds, _))) => {
                 if let Some(t2) = self.unfold_proj_app(*t_n)? {
                     *t_n = t2;
                 } else {
                     *s_n = self.unfold_whnf_core(*s_n, ds)?;
                 }
             }
-            (Some(_), Some(_)) if wait == Wait::Left => {
-                // spec 014 FR34: the left side's `Nat` operation waits for the right side.
-                *s_n = self.unfold_whnf_core(*s_n, ds)?;
-            }
-            (Some(_), Some(_)) if wait == Wait::Right => {
-                *t_n = self.unfold_whnf_core(*t_n, dt)?;
-            }
-            (Some(ht), Some(hs)) => {
-                let c = compare_hints(ht, hs);
-                if c < 0 {
-                    *t_n = self.unfold_whnf_core(*t_n, dt)?;
-                } else if c > 0 {
-                    *s_n = self.unfold_whnf_core(*s_n, ds)?;
-                } else {
-                    // Lean compares the arguments of a common head first only for regular
-                    // definitions.
-                    if let (Some((ct, lt, kt)), Some((cs, ls, ks))) =
-                        (self.const_head(*t_n), self.const_head(*s_n))
-                        && kt > 0
-                        && ks > 0
-                        && ct == cs
+            (Some((dt, ht)), Some((ds, hs))) => match compare_hints(ht, hs) {
+                ..0 => *t_n = self.unfold_whnf_core(*t_n, dt)?,
+                1.. => *s_n = self.unfold_whnf_core(*s_n, ds)?,
+                0 => {
+                    if matches!(ht, ReducibilityHints::Regular(_))
+                        && self.equal_by_arguments(*t_n, *s_n)?
                     {
-                        let regular = matches!(ht, ReducibilityHints::Regular(_));
-                        let key = pair(*t_n, *s_n);
-                        if regular && !self.deq_fail.contains_key(&key) {
-                            // On a budget when the head is shallow (`EARLY_PROBE`; spec 014 FR38):
-                            // a failing comparison of the arguments may cost what unfolding both
-                            // sides does not (`Equiv.trans (dG * dG) dG =?= Equiv.trans dG (dG *
-                            // dG)` computed `dG`, a 68,177-element array, to tell `dG` from `dG *
-                            // dG`, for over 5 minutes and 120 GiB, a CFSG certificate). A deep head
-                            // compares them in full, as Lean: unfolding it may cost more
-                            // (`List.utf8Encode` (height 13) of two 10,000-character lists, equal
-                            // in more steps than the budget, took over 21 minutes unfolded).
-                            let (t0, s0) = (*t_n, *s_n);
-                            if self.levels_equiv(lt, ls)
-                                && if args_on_budget(ht) {
-                                    self.probe(EARLY_PROBE, |k| k.def_eq_args(t0, s0))?
-                                        == Some(true)
-                                } else {
-                                    self.def_eq_args(t0, s0)?
-                                }
-                            {
-                                return Ok(Status::Equal);
-                            }
-                            self.deq_fail.insert(key, ());
-                            self.log(super::region::Undo::DeqFail(key));
-                        }
+                        return Ok(Status::Equal);
                     }
                     *t_n = self.unfold_whnf_core(*t_n, dt)?;
                     *s_n = self.unfold_whnf_core(*s_n, ds)?;
                 }
-            }
+            },
         }
         Ok(match self.quick(*t_n, *s_n)? {
             Some(true) => Status::Equal,
@@ -968,105 +824,44 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         })
     }
 
-    /// spec 014 FR42: Lean's kernel evaluates a closed built-in `Nat` operation at the top of each
-    /// lazy delta step (`reduce_nat`), its arguments first, where the limits on its numerals, or on
-    /// those an argument computes (`Nat.mod (…) (2 ^ 4294967296)`), can refuse the declaration. Where this kernel settles a comparison without evaluating such a side (the
-    /// early argument probe, FR34's argument probe and its wait), it evaluates the side all the
-    /// same, on a small budget, for those refusals only: the value is dropped, and a side whose
-    /// arguments are not literals within the budget is left as it is.
-    fn refuse_as_lean(&mut self, v: V) -> R<()> {
-        if self.is_nat_op_app(v) {
-            self.replay_on_own_budget(|k| k.reduce_nat(v))?;
+    /// Whether `t` and `s` apply one definition to equal arguments, asked before both unfold: a pair
+    /// whose arguments differ is remembered, as in Lean (`failed_before`, `cache_failure`).
+    fn equal_by_arguments(&mut self, t: V, s: V) -> R<bool> {
+        let (Some((ct, lt, kt)), Some((cs, ls, ks))) = (self.const_head(t), self.const_head(s))
+        else {
+            return Ok(false);
+        };
+        if kt == 0 || ks == 0 || ct != cs {
+            return Ok(false);
         }
-        Ok(())
+        let key = pair(t, s);
+        if self.deq_fail.contains_key(&key) {
+            return Ok(false);
+        }
+        if self.levels_equiv(lt, ls) && self.def_eq_args(t, s)? {
+            return Ok(true);
+        }
+        self.deq_fail.insert(key, ());
+        self.log(super::region::Undo::DeqFail(key));
+        Ok(false)
     }
 
-    /// spec 014 FR42: `f`, a replay for Lean's refusals, on [`ABBREV_PROBE`] steps of its own: never
-    /// on the budget of a probe it runs in, which it would spend (a comparison settled inside an
-    /// argument probe replayed the evaluation of `[2, slowC, 1].sum`'s other side, spent the probe's
-    /// budget, and the probe's failure had `slowC`, 2^21 steps, evaluated: the Lean Kernel Arena's
-    /// unfold-before-literal, 1.2 s).
-    fn replay_on_own_budget<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<Option<T>> {
-        let outer = std::mem::replace(&mut self.budget, u64::MAX);
-        let r = self.probe(ABBREV_PROBE, f);
-        self.budget = outer;
-        r
-    }
-
-    /// `lazy_delta_reduction`; updates both sides even when it returns `None`.
-    /// Lazy delta on `t_n` and `s_n`; `sides`: what the caller found of their heads ([`Sides`]).
-    fn lazy_delta(&mut self, t_n: &mut V, s_n: &mut V, mut sides: Sides<'a>) -> R<Option<bool>> {
-        // The side FR34 last left unevaluated, once FR42 evaluated it.
-        let mut checked = V::NONE;
+    /// Lean's `lazy_delta_reduction`; updates both sides even when it returns `None`.
+    fn lazy_delta(&mut self, t_n: &mut V, s_n: &mut V) -> R<Option<bool>> {
+        let mut sides = Sides::new();
         loop {
             if let Some(r) = self.def_eq_offset(*t_n, *s_n)? {
                 return Ok(Some(r));
             }
-            let mut wait = Wait::Neither;
-            let closed = !self.open(*t_n) && !self.open(*s_n);
-            if closed || self.eager {
-                let (t_op, s_op) = (self.is_nat_op_app(*t_n), self.is_nat_op_app(*s_n));
-                if !self.eager && (t_op || s_op) {
-                    wait = nat_wait(
-                        t_op,
-                        s_op,
-                        self.side_delta(&mut sides.left, *t_n).is_some(),
-                        self.side_delta(&mut sides.right, *s_n).is_some(),
-                    );
-                }
-                // spec 014 FR34: outside `eagerReduce`, the same closed `Nat` operation on both
-                // sides settles on equal arguments before either side is evaluated. Under
-                // `eagerReduce`, stock Lean calls `reduce_nat` directly first.
-                if !self.eager
-                    && t_op
-                    && s_op
-                    && let (Some((ct, _, _)), Some((cs, _, _))) =
-                        (self.const_head(*t_n), self.const_head(*s_n))
-                    && ct == cs
-                {
-                    let key = pair(*t_n, *s_n);
-                    if !self.deq_fail.contains_key(&key) {
-                        let (t0, s0) = (*t_n, *s_n);
-                        if self.probe(ABBREV_PROBE, |k| k.def_eq_args(t0, s0))? == Some(true) {
-                            if closed {
-                                self.refuse_as_lean(t0)?;
-                                self.refuse_as_lean(s0)?;
-                            }
-                            return Ok(Some(true));
-                        }
-                        self.deq_fail.insert(key, ());
-                        self.log(super::region::Undo::DeqFail(key));
-                    }
-                }
-                let waiting = match wait {
-                    Wait::Left => *t_n,
-                    Wait::Right => *s_n,
-                    Wait::Neither => V::NONE,
-                };
-                if closed && waiting != V::NONE && waiting != checked {
-                    self.refuse_as_lean(waiting)?;
-                    checked = waiting;
-                }
-                if self.debug {
-                    self.debug_ctx.push("lazy-nat");
-                }
-                let rt = if wait == Wait::Left {
-                    Ok(None)
-                } else {
-                    self.reduce_nat(*t_n)
-                };
-                if self.debug {
-                    self.debug_ctx.pop();
-                }
-                if let Some(tv) = rt? {
+            if self.eager || (!self.open(*t_n) && !self.open(*s_n)) {
+                if let Some(tv) = self.reduce_nat(*t_n)? {
                     return Ok(Some(self.def_eq_core(tv, *s_n)?));
-                } else if wait != Wait::Right
-                    && let Some(sv) = self.reduce_nat(*s_n)?
-                {
+                }
+                if let Some(sv) = self.reduce_nat(*s_n)? {
                     return Ok(Some(self.def_eq_core(*t_n, sv)?));
                 }
             }
-            match self.lazy_delta_step(t_n, s_n, wait, &mut sides)? {
+            match self.lazy_delta_step(t_n, s_n, &mut sides)? {
                 Status::Continue => {}
                 Status::Unknown => return Ok(None),
                 Status::Equal => return Ok(Some(true)),
@@ -1079,7 +874,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn lazy_delta_proj(&mut self, mut t_n: V, mut s_n: V, sname: NameId, idx: u32) -> R<bool> {
         let mut sides = Sides::new();
         loop {
-            match self.lazy_delta_step(&mut t_n, &mut s_n, Wait::Neither, &mut sides)? {
+            match self.lazy_delta_step(&mut t_n, &mut s_n, &mut sides)? {
                 Status::Continue => {}
                 Status::Equal => return Ok(true),
                 Status::Unknown | Status::Diff => {
@@ -1094,39 +889,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// The arguments of two applications with the same number of arguments, pairwise, last to
-    /// first as Lean's `is_def_eq_args` (spec 014 FR35): the last arguments (an index, a list's
-    /// tail) tell two applications apart cheaply where the first ones (a whole array) may cost a
-    /// computation.
-    /// The early argument probe of two applications of a common head ([`Vk::def_eq_core`]): their
-    /// arguments compared within `budget` steps, as [`Vk::probe`] (`None` when the steps run out).
-    /// For a regular definition (spec 014 FR67), a probe inside another takes what the enclosing
-    /// one has left, so that the comparisons inside a probe are cut only where it is; and a probe at
-    /// the top that runs out is made again with twice the steps, up to [`EARLY_PROBE_MAX`]. A chain
-    /// of n nested applications of one definition whose arguments agree (`Nat.add (… (Nat.add 0
-    /// x₁) …) xₙ` on both sides) is then compared in O(n) steps: with a budget of its own at each
-    /// link, the links past it fell back to unfolding, and each of the n comparisons that unfolding
-    /// made probed the chain again, n·EARLY_PROBE steps (the arena's `perf/unit-like-eta-fail`, 18 s
-    /// for 20,000 links, AITP 0.07 s).
-    fn probe_early(&mut self, budget: u64, regular: bool, t: V, s: V) -> R<Option<bool>> {
-        if !regular {
-            return self.probe(budget, |k| k.def_eq_args(t, s));
-        }
-        let mut b = if self.budget == u64::MAX {
-            budget
-        } else {
-            self.budget
-        };
-        loop {
-            let r = self.probe(b, |k| k.def_eq_args(t, s))?;
-            if r.is_none() && self.budget == u64::MAX && b < EARLY_PROBE_MAX {
-                b *= 2;
-                continue;
-            }
-            return Ok(r);
-        }
-    }
-
+    /// Lean's `is_def_eq_args`: the arguments of two applications, as many on each side, pairwise,
+    /// last to first.
     #[allow(clippy::indexing_slicing)] // `i` runs below both spines' lengths, checked equal
     fn def_eq_args(&mut self, t: V, s: V) -> R<bool> {
         let ta = self.args(t);
@@ -1518,18 +1282,6 @@ mod tests {
         assert_eq!(w.def_eq_sum_offset(tm, sm).expect("no failure"), None);
     }
 
-    /// spec 014 FR38: the arguments of a shallow regular head are compared on a budget, a deep
-    /// one's in full.
-    #[test]
-    fn only_a_shallow_head_s_arguments_are_compared_on_a_budget() {
-        use slean_term::decl::ReducibilityHints::{Abbrev, Opaque, Regular};
-        assert!(super::args_on_budget(Regular(2)), "Equiv.trans");
-        assert!(super::args_on_budget(Regular(super::SHALLOW_HEIGHT)));
-        assert!(!super::args_on_budget(Regular(13)), "List.utf8Encode");
-        assert!(!super::args_on_budget(Abbrev));
-        assert!(!super::args_on_budget(Opaque));
-    }
-
     /// spec 014 FR35: same-head arguments compare last to first (Lean's `is_def_eq_args`), and a
     /// recursive type's constructor cell its tail first; others first to last.
     #[test]
@@ -1537,27 +1289,6 @@ mod tests {
         assert_eq!(super::arg_order(3, true).collect::<Vec<_>>(), [2, 1, 0]);
         assert_eq!(super::arg_order(3, false).collect::<Vec<_>>(), [0, 1, 2]);
         assert_eq!(super::arg_order(0, true).count(), 0);
-    }
-
-    /// spec 014 FR34: a side applying a built-in `Nat` operation waits while the other side applies
-    /// none and can still unfold; with the same operation on both sides, or nothing left to
-    /// unfold on the other side, neither waits.
-    #[test]
-    fn a_nat_operation_waits_for_the_other_side_to_unfold() {
-        use super::{Wait, nat_wait};
-        assert_eq!(nat_wait(true, false, true, true), Wait::Left);
-        assert_eq!(nat_wait(false, true, true, true), Wait::Right);
-        assert_eq!(
-            nat_wait(true, true, true, true),
-            Wait::Neither,
-            "both are operations"
-        );
-        assert_eq!(
-            nat_wait(true, false, true, false),
-            Wait::Neither,
-            "the other side cannot unfold: evaluate"
-        );
-        assert_eq!(nat_wait(false, false, true, true), Wait::Neither);
     }
 
     /// spec 014 FR83: `f (fun y => x)` with `x := c` and `f (fun y => c)` are one term to Lean's
@@ -1627,13 +1358,11 @@ mod tests {
         assert!(w.scope.is_empty(), "the outer binder's local is closed");
     }
 
-    /// spec 014 FR42: a comparison settled by its arguments (the early argument probe, FR34's
-    /// argument probe, lazy delta's probe of an abbreviation's arguments) or by the other side's
-    /// unfolding (FR34's wait) still refuses a `Nat.pow` or `Nat.shiftLeft` whose count Lean's
-    /// kernel refuses to evaluate, also one an abbreviation unfolds to (Lean v4.37's
-    /// tests/elab/bitvec_huge_width), and accepts the same shapes with a small count.
+    /// spec 014 FR83: a closed `Nat.pow` or `Nat.shiftLeft` whose count Lean's kernel refuses is refused
+    /// where Lean's lazy delta reduction evaluates it, at the top of each step, before the two sides'
+    /// arguments are compared: a comparison settled by them would accept what Lean rejects.
     #[test]
-    fn a_comparison_by_arguments_refuses_what_lean_s_evaluation_refuses() {
+    fn a_natural_number_operation_is_refused_where_lean_evaluates_it() {
         use slean_term::decl::{
             AxiomVal, ConstantInfo, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal,
             ExportDecl, InductiveVal, ReducibilityHints,
@@ -1752,7 +1481,7 @@ mod tests {
                 },
                 def(add, nat2, first, 1),
                 def(pow, nat2, first, 1),
-                // An axiom: no early argument probe, so FR34's probe compares the applications.
+                // An axiom applied: the applications are compared as an argument.
                 ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
                     cval: cval(shl, nat2),
                     is_unsafe: false,
