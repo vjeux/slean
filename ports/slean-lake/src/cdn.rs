@@ -32,6 +32,7 @@ pub fn fill_root(root: &Path, toolchain: &Toolchain) -> Filling {
         .skip(1)
         .filter(|(_, build)| never_built(build))
         .count();
+    note_begun(root, &packages, toolchain);
     if unbuilt == 0 || checked_already(root, &toolchain_key(toolchain)) {
         return Filling(None);
     }
@@ -78,6 +79,56 @@ pub fn fill_root(root: &Path, toolchain: &Toolchain) -> Filling {
         }
         installed
     })))
+}
+
+/// The packages that an earlier build began to compile without having heard from the channel, so that they
+/// count as built and no build asks it for them ([`compiling`]).
+static BEGUN: slean_base::sync::Mutex<Vec<String>> = slean_base::sync::Mutex::new(Vec::new());
+
+/// Whether [`BEGUN`] has any.
+static ANY_BEGUN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Notes the packages of [`BEGUN`] in the workspace at `root`.
+fn note_begun(root: &Path, packages: &[(String, std::path::PathBuf)], toolchain: &Toolchain) {
+    if DISABLED.load(std::sync::atomic::Ordering::Relaxed)
+        || slean_pack::cdn::install::base_url(&channel_of(toolchain)).is_none()
+    {
+        return;
+    }
+    let (Some(key), Ok(pins)) = (pins_key(root), slean_pack::cdn::install::pins(root)) else {
+        return;
+    };
+    let heard = format!("{}\n{key}", toolchain_key(toolchain));
+    if installed_for(root).is_some_and(|text| text.starts_with(&heard)) {
+        return;
+    }
+    let begun: Vec<String> = packages
+        .iter()
+        .skip(1)
+        .filter(|(name, build)| pins.iter().any(|p| p.name == *name) && !never_built(build))
+        .map(|(name, _)| name.clone())
+        .collect();
+    ANY_BEGUN.store(!begun.is_empty(), std::sync::atomic::Ordering::Relaxed);
+    *BEGUN.lock().unwrap_or_else(|e| e.into_inner()) = begun;
+}
+
+/// spec 035 FR39: a module of the package `package` is about to be compiled. When an earlier build began to
+/// compile it before anything came from the channel, a terminal gets one line, once a build: how to
+/// have it from the channel after all.
+pub fn compiling(package: &lean_types::init::prelude::Name) {
+    if !ANY_BEGUN.load(std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    let name = crate::build::key::name_string(package);
+    let mut begun = BEGUN.lock().unwrap_or_else(|e| e.into_inner());
+    if !begun.contains(&name) {
+        return;
+    }
+    begun.clear();
+    ANY_BEGUN.store(false, std::sync::atomic::Ordering::Relaxed);
+    slean_pack::cdn::notice(&format!(
+        "slean: compiling {name}, as an earlier build began to (`lake clean {name}`, then `lake build`, downloads it instead if the CDN has it)"
+    ));
 }
 
 /// Whether nothing was ever built in the package's build directory `build`: it is not there, or empty,

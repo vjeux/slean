@@ -3048,6 +3048,7 @@ fn build_lean_in(
                 module_setup_in(&mut jm, m, presetup, &f, &pkg_q, &st, Store::cast_ref(&sto))?;
             let arts =
                 crate::build::module_misc::mk_artifacts(m.clone(), src.clone(), pc.u8(0) != 0);
+            crate::cdn::compiling(Name::cast_ref(field(field(field(m, 0), 0), 1)));
             jm.log
                 .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
             jm.log
