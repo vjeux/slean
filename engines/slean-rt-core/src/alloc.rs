@@ -194,9 +194,20 @@ struct Heap {
     /// spec 010 FR64: a thread's heap's companion, the thread's persistent heap ([`persistent`]):
     /// null until the thread first asks for it, and in a persistent heap.
     companion: *mut Heap,
-    /// spec 010 FR64: whether this is a persistent heap, which holds the objects a thread makes
-    /// in [`persistent`] (objects never freed: an import's), apart from objects that die.
-    persistent: bool,
+    kind: HeapKind,
+}
+
+/// Whose blocks a heap holds: an abandoned heap is adopted for the same.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum HeapKind {
+    /// A thread's.
+    #[default]
+    Thread,
+    /// spec 010 FR64: a thread's persistent heap, which holds the objects it makes in
+    /// [`persistent`] (objects never freed: an import's), apart from objects that die.
+    Persistent,
+    /// spec 044 FR51: a session's ([`SessionHeaps`]).
+    Session,
 }
 
 // The invariants the `unsafe` blocks of this file rely on, cited as I1-I5:
@@ -301,7 +312,7 @@ static EMPTY_HEAP: SyncCell<Heap> = SyncCell(Heap {
     grown_since_declaration: 0,
     swept_at: 0,
     companion: null_mut(),
-    persistent: false,
+    kind: HeapKind::Thread,
 });
 
 const fn empty_heap() -> *mut Heap {
@@ -311,7 +322,11 @@ const fn empty_heap() -> *mut Heap {
 /// The allocator's hot thread-local state.
 struct Tls {
     heartbeat: Cell<u64>,
+    /// The heap the thread allocates from: its own, one of a session's while it runs the session's work
+    /// ([`SessionHeaps::enter`]), or its persistent one ([`persistent`]).
     heap: Cell<*mut Heap>,
+    /// The thread's own heap.
+    own: Cell<*mut Heap>,
     /// spec 010 FR56: the bytes this thread allocates before its next sampled Rust allocation, and
     /// whether it is in the census's own code (whose allocations it does not sample).
     sample_left: Cell<isize>,
@@ -323,6 +338,7 @@ thread_local! {
         Tls {
             heartbeat: Cell::new(0),
             heap: Cell::new(empty_heap()),
+            own: Cell::new(empty_heap()),
             sample_left: Cell::new(crate::heap_sites::SAMPLE_BYTES as isize),
             in_sites: Cell::new(false),
         }
@@ -429,7 +445,10 @@ unsafe extern "system" fn abandon_at_exit_win(h: *const core::ffi::c_void) {
 /// The thread-specific data destructor of `HEAP_KEY`: abandons the exiting thread's heap.
 unsafe extern "C" fn abandon_at_exit(h: *mut libc::c_void) {
     // `TLS` has no destructor, so it is readable until the thread's thread-local block goes.
-    let _ = TLS.try_with(|t| t.heap.replace(empty_heap()));
+    let _ = TLS.try_with(|t| {
+        t.heap.set(empty_heap());
+        t.own.set(empty_heap());
+    });
     // SAFETY: I3: the exiting thread's own live heap (the value `init_heap` set), out of its `TLS`
     // so nothing allocates from it again; a later allocation installs a heap and sets the key anew.
     unsafe { abandon_heap(h as *mut Heap) };
@@ -1197,29 +1216,24 @@ pub fn locked_here() -> bool {
     LOCKS_HERE.try_with(Cell::get).unwrap_or(0) != 0
 }
 
-static ABANDONED: WordLock = WordLock::new(0);
-/// spec 010 FR64: the persistent heaps exited threads abandoned, which only another thread's
-/// persistent heap adopts (never a thread's heap: its pages would mix again).
-static ABANDONED_PERSISTENT: WordLock = WordLock::new(0);
+/// The heaps without a thread, by their kind: those that exited threads abandoned, which only another
+/// thread's heap of the kind adopts (spec 010 FR64: persistent objects' pages would mix again), and those of
+/// ended sessions, which only a session's does (spec 044 FR51).
+static ABANDONED: [WordLock; 3] = [WordLock::new(0), WordLock::new(0), WordLock::new(0)];
 
-/// A heap for the calling thread: an abandoned one adopted (from [`ABANDONED_PERSISTENT`] for a
-/// persistent one, else [`ABANDONED`]), its segments retagged with this thread's id and what other
-/// threads freed into it since collected, else a fresh one from the C library.
+/// A heap for the calling thread: an abandoned one of its kind adopted ([`ABANDONED`]), its segments
+/// retagged with this thread's id and what other threads freed into it since collected, else a fresh
+/// one from the C library.
 ///
 /// # Safety
 /// The caller installs the heap as this thread's (or its companion) before anything else does.
-unsafe fn new_heap(persistent: bool) -> *mut Heap {
+unsafe fn new_heap(kind: HeapKind) -> *mut Heap {
     // SAFETY: I3: a heap adopted under its list's lock (no other thread can take it), or a fresh
     // heap fully written before it is returned.
     unsafe {
         let tid = thread_id();
         let adopted = {
-            let list = if persistent {
-                &ABANDONED_PERSISTENT
-            } else {
-                &ABANDONED
-            };
-            let mut head = list.lock();
+            let mut head = ABANDONED[kind as usize].lock();
             let h = head.get() as *mut Heap;
             if !h.is_null() {
                 head.set((*h).abandoned_next as usize);
@@ -1245,7 +1259,7 @@ unsafe fn new_heap(persistent: bool) -> *mut Heap {
                 grown_since_declaration: 0,
                 swept_at: now_ms(),
                 companion: null_mut(),
-                persistent,
+                kind,
             });
             return h;
         }
@@ -1272,18 +1286,18 @@ pub fn persistent<R>(f: impl FnOnce() -> R) -> R {
     // both live for the rest of the process and this thread's own until it exits; the thread's
     // heap goes back when `f` returns or unwinds.
     unsafe {
-        if cur != empty_heap() && (*cur).persistent {
+        if cur != empty_heap() && (*cur).kind == HeapKind::Persistent {
             return f();
         }
-        let heap = if cur == empty_heap() {
-            init_heap()
-        } else {
-            cur
-        };
-        if (*heap).companion.is_null() {
-            (*heap).companion = new_heap(true);
+        let mut own = TLS.with(|t| t.own.get());
+        if own == empty_heap() {
+            own = init_heap();
         }
-        let companion = (*heap).companion;
+        let heap = TLS.with(|t| t.heap.get());
+        if (*own).companion.is_null() {
+            (*own).companion = new_heap(HeapKind::Persistent);
+        }
+        let companion = (*own).companion;
         TLS.with(|t| t.heap.set(companion));
         struct Back(*mut Heap);
         impl Drop for Back {
@@ -1303,8 +1317,13 @@ unsafe fn init_heap() -> *mut Heap {
     // segments are retagged with this thread's id, or a fresh heap from the C library, fully
     // written before it is installed in `TLS`.
     unsafe {
-        let heap = new_heap(false);
-        TLS.with(|t| t.heap.set(heap));
+        let heap = new_heap(HeapKind::Thread);
+        TLS.with(|t| {
+            t.own.set(heap);
+            if t.heap.get() == empty_heap() {
+                t.heap.set(heap);
+            }
+        });
         // The heap is abandoned when the thread exits, after its thread-local destructors.
         #[cfg(unix)]
         if libc::pthread_setspecific(heap_key(), heap as *const libc::c_void) != 0 {
@@ -1361,7 +1380,7 @@ pub fn collect() -> bool {
 /// Sweeps the calling thread's heap and its persistent heap (spec 010 FR64), if it has them:
 /// whether free memory younger than the delay stays.
 fn sweep_own(purge: Purge) -> bool {
-    let heap = TLS.with(|t| t.heap.get());
+    let heap = TLS.with(|t| t.own.get());
     if heap == empty_heap() {
         return false;
     }
@@ -1393,7 +1412,7 @@ const SWEEP_EVERY_MS: u32 = 1000;
 /// heap kept the free pages loading the lakefile left (140 MiB, resident for the whole build of
 /// Mathlib's modules), as no sweep with a purge ever ran on it.
 pub fn collect_if_due() {
-    let heap = TLS.with(|t| t.heap.get());
+    let heap = TLS.with(|t| t.own.get());
     if heap == empty_heap() {
         return;
     }
@@ -1531,6 +1550,9 @@ enum Purge {
     /// Wholly free 2 MiB ranges (and the pool's segments) empty for at least the purge delay
     /// ([`purge_delay_ms`]), other free pages for [`FRAGMENT_DELAYS`] of them.
     Old,
+    /// Every free page of the segments the heap keeps, the empty ones left as they are in the pool: a
+    /// session that ended ([`SessionHeaps`]).
+    Kept,
     /// Every free page: a thread that exits.
     All,
 }
@@ -1675,7 +1697,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
         let old_by = |since: u32, delays: u32| match purge {
             Purge::No => false,
             Purge::Old => now.wrapping_sub(since) >= purge_delay_ms().saturating_mul(delays),
-            Purge::All => true,
+            Purge::Kept | Purge::All => true,
         };
         let old = |since: u32| old_by(since, 1);
         let mut pending = false;
@@ -1800,7 +1822,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
             }
             seg = next;
         }
-        if purge != Purge::No {
+        if purge != Purge::No && purge != Purge::Kept {
             // the pool's segments empty long enough (or put there by a sweep that purged nothing)
             let head = SEGMENT_POOL.lock();
             let mut seg = head.get() as *mut Segment;
@@ -1832,15 +1854,124 @@ unsafe fn abandon_heap(heap: *mut Heap) {
         sweep_heap(heap, Purge::All);
         for_each_segment(heap, |seg| (*seg).owner.store(0, Ordering::SeqCst));
         (*heap).tid = 0;
-        let list = if (*heap).persistent {
-            &ABANDONED_PERSISTENT
-        } else {
-            &ABANDONED
-        };
-        let mut head = list.lock();
-        (*heap).abandoned_next = head.get() as *mut Heap;
-        head.set(heap as usize);
+        list_push(&ABANDONED[(*heap).kind as usize], heap);
     }
+}
+
+/// Puts `heap`, no thread's, on `list` (through `Heap::abandoned_next`).
+///
+/// # Safety
+/// `heap` is a live heap (I3) on no list, whose owner fields the calling thread wrote last.
+unsafe fn list_push(list: &WordLock, heap: *mut Heap) {
+    let mut head = list.lock();
+    // SAFETY: the function's contract: the heap's link is this thread's to write until it is on the list.
+    unsafe { (*heap).abandoned_next = head.get() as *mut Heap };
+    head.set(heap as usize);
+}
+
+/// spec 044 FR51: the heaps a session's memory comes from while it runs, Rust's small blocks with its
+/// Lean objects, one for each thread that runs its work at a time: what the session leaves lies on pages of its own,
+/// which go back once it ended. Here the ones no thread runs its work on now, a list as [`ABANDONED`]'s.
+pub struct SessionHeaps(WordLock);
+
+/// The heap [`SessionHeaps::enter`] or [`enter_own`] took the place of, for the end of either.
+pub(crate) struct Entered(*mut Heap);
+
+impl SessionHeaps {
+    pub(crate) const fn new() -> SessionHeaps {
+        SessionHeaps(WordLock::new(0))
+    }
+
+    /// The calling thread allocates from one of these heaps, until [`SessionHeaps::leave`].
+    pub(crate) fn enter(&self) -> Entered {
+        let taken = {
+            let mut head = self.0.lock();
+            let h = head.get() as *mut Heap;
+            if !h.is_null() {
+                // SAFETY: I3: a heap of the list, read under its lock.
+                head.set(unsafe { (*h).abandoned_next } as usize);
+            }
+            h
+        };
+        // SAFETY: I2, I3: a heap this thread took off the list (no other has it, and what the last one wrote
+        // came before the lock it put the heap back under), or a new one: this thread's from here on.
+        let heap = unsafe {
+            if taken.is_null() {
+                new_heap(HeapKind::Session)
+            } else {
+                own_heap(taken, thread_id());
+                taken
+            }
+        };
+        Entered(TLS.with(|t| t.heap.replace(heap)))
+    }
+
+    /// The calling thread allocates from what it did before [`SessionHeaps::enter`].
+    pub(crate) fn leave(&self, before: Entered) {
+        let heap = TLS.with(|t| t.heap.replace(before.0));
+        // SAFETY: I2, I3: the heap `enter` gave this thread, no thread's from here on: another thread's free
+        // into it goes to its page's remote list, as into an exited thread's heap.
+        unsafe {
+            own_heap(heap, 0);
+            list_push(&self.0, heap);
+        }
+    }
+}
+
+impl Drop for SessionHeaps {
+    /// The session is gone, and what it held with it: the free pages of its heaps go back to the system, their empty
+    /// segments to the pool, past its reserve with their memory given back too. The heaps are the next
+    /// session's to take, with the pages of what outlives this one (an import kept for later modules, a value
+    /// another thread's cache still holds): new blocks fill the gaps of such a page, and it goes back once none
+    /// of its blocks is left.
+    fn drop(&mut self) {
+        let mut heap = self.0.lock().get() as *mut Heap;
+        if heap.is_null() {
+            return;
+        }
+        while !heap.is_null() {
+            // SAFETY: I2, I3: a heap of the session's list, which nothing else reaches any more: this thread's
+            // while it sweeps it. A block another thread frees into it meanwhile goes to its page's remote list, and
+            // the sweep keeps that page: its `used` counts the block until the list is taken.
+            unsafe {
+                let next = (*heap).abandoned_next;
+                own_heap(heap, thread_id());
+                sweep_heap(heap, Purge::Kept);
+                own_heap(heap, 0);
+                list_push(&ABANDONED[HeapKind::Session as usize], heap);
+                heap = next;
+            }
+        }
+        trim_pool(pool_reserve_segments());
+    }
+}
+
+/// `heap`'s segments are the thread `tid`'s (0: no thread's).
+///
+/// # Safety
+/// I2: `heap` is the calling thread's, or no thread's and on no list.
+unsafe fn own_heap(heap: *mut Heap, tid: usize) {
+    // SAFETY: the function's contract.
+    unsafe {
+        (*heap).tid = tid;
+        for_each_segment(heap, |seg| (*seg).owner.store(tid, Ordering::SeqCst));
+    }
+}
+
+/// The calling thread allocates from its own heap, whatever session it runs, until [`leave_own`].
+pub(crate) fn enter_own() -> Entered {
+    Entered(TLS.with(|t| t.heap.replace(t.own.get())))
+}
+
+/// The end of [`enter_own`]. (The own heap may have been made meanwhile.)
+pub(crate) fn leave_own(before: Entered) {
+    TLS.with(|t| {
+        t.heap.set(if before.0 == empty_heap() {
+            t.own.get()
+        } else {
+            before.0
+        })
+    });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2239,8 +2370,9 @@ pub struct HeapLine {
     pub tid: usize,
     /// Whether it is the calling thread's.
     pub mine: bool,
-    /// Whether it is a persistent heap (spec 010 FR64).
-    pub persistent: bool,
+    /// Whose blocks it holds: a thread's, a thread's persistent ones (spec 010 FR64), or a session's
+    /// (spec 044 FR51).
+    pub kind: HeapKind,
     pub usage: HeapUse,
 }
 
@@ -2411,7 +2543,11 @@ impl core::fmt::Display for HeapStats {
         };
         line(f, "heaps", &self.total)?;
         for h in &self.heaps {
-            let kind = if h.persistent { " persistent" } else { "" };
+            let kind = match h.kind {
+                HeapKind::Thread => "",
+                HeapKind::Persistent => " persistent",
+                HeapKind::Session => " of a session",
+            };
             let who = match (h.tid, h.mine) {
                 (0, _) => format!("  heap{kind} (abandoned)"),
                 (t, true) => format!("  heap{kind} {t:#x} (this thread)"),
@@ -2538,7 +2674,7 @@ pub fn heap_stats() -> HeapStats {
                 mine: *heap == me,
                 // SAFETY: I3: a heap is never freed, and its kind is written before any segment
                 // names it.
-                persistent: unsafe { (&raw const (*(*heap as *const Heap)).persistent).read() },
+                kind: unsafe { (&raw const (*(*heap as *const Heap)).kind).read() },
                 usage: HeapUse::default(),
             });
             stats.heaps.len() - 1

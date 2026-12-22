@@ -4,7 +4,9 @@
 //! Not in a `memcheck` build, whose quarantine keeps freed blocks off their pages.
 #![cfg(not(feature = "memcheck"))]
 
-use slean_rt_core::alloc::{HeapStats, HeapUse, alloc_small, free_small, heap_stats, persistent};
+use slean_rt_core::alloc::{
+    HeapKind, HeapStats, HeapUse, alloc_small, free_small, heap_stats, persistent,
+};
 use slean_rt_core::lean::lean_object;
 
 /// The tests count the whole process's heaps: one at a time.
@@ -36,7 +38,7 @@ fn usage(s: &HeapStats) -> (HeapUse, Option<HeapUse>) {
     let persistent = s
         .heaps
         .iter()
-        .find(|h| h.persistent && h.tid != 0)
+        .find(|h| h.kind == HeapKind::Persistent && h.tid != 0)
         .map(|h| h.usage);
     (mine, persistent)
 }
@@ -102,7 +104,11 @@ fn objects_made_persistent_keep_no_page_of_the_objects_that_die() {
 fn an_abandoned_persistent_heap_is_adopted_as_a_persistent_heap() {
     let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let left = std::thread::spawn(|| persistent(alloc64)).join().unwrap();
-    let abandoned = |s: &HeapStats| s.heaps.iter().any(|h| h.persistent && h.tid == 0);
+    let abandoned = |s: &HeapStats| {
+        s.heaps
+            .iter()
+            .any(|h| h.kind == HeapKind::Persistent && h.tid == 0)
+    };
     let before = heap_stats();
     assert!(
         abandoned(&before),
@@ -117,7 +123,7 @@ fn an_abandoned_persistent_heap_is_adopted_as_a_persistent_heap() {
             "the persistent heap was adopted by the second thread's `persistent`: {s}"
         );
         assert!(
-            s.heaps.iter().any(|h| h.mine && !h.persistent),
+            s.heaps.iter().any(|h| h.mine && h.kind == HeapKind::Thread),
             "the thread's own heap is not a persistent one: {s}"
         );
         free(p);

@@ -18,6 +18,8 @@ pub(crate) struct Left {
     pub(crate) objects: Vec<usize>,
     /// What its locals keep.
     pub(crate) locals: HashMap<usize, Arc<dyn Any + Send + Sync>>,
+    /// spec 044 FR51: where its memory came from.
+    pub(crate) heaps: crate::alloc::SessionHeaps,
 }
 
 impl Left {
@@ -28,6 +30,8 @@ impl Left {
         }
         release(self.objects);
         drop(self.locals);
+        // (after all that is in them)
+        drop(self.heaps);
         TO_FREE.fetch_sub(1, Ordering::AcqRel);
     }
 }

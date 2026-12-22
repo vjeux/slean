@@ -256,6 +256,8 @@ pub struct Session {
     own_files: crate::runs::OwnFiles,
     #[cfg(unix)]
     open_files: Arc<crate::open_files::OpenFiles>,
+    /// spec 044 FR51: where the threads that run its work allocate.
+    heaps: crate::alloc::SessionHeaps,
 }
 
 /// [`Session::place`]: the run goes on in this process to its end.
@@ -320,6 +322,7 @@ impl Session {
             own_files: crate::runs::OwnFiles::new(),
             #[cfg(unix)]
             open_files: Default::default(),
+            heaps: crate::alloc::SessionHeaps::new(),
         })
     }
 
@@ -798,16 +801,23 @@ impl Drop for Session {
             id: self.id,
             objects: self.let_go(),
             locals: std::mem::take(&mut *lock(&self.locals)),
+            heaps: std::mem::replace(&mut self.heaps, crate::alloc::SessionHeaps::new()),
         });
     }
 }
 
-/// A binding of a session (or of none) to the calling thread, undone when dropped.
-pub(crate) struct Bound(Option<Arc<Session>>);
+/// A binding of a session (or of none) to the calling thread, undone when dropped: the session that was
+/// bound before, and what the thread allocated from.
+pub(crate) struct Bound(Option<Arc<Session>>, Option<crate::alloc::Entered>);
 
 impl Bound {
     fn new(s: Option<Arc<Session>>) -> Bound {
-        Bound(rebind(s))
+        // spec 044 FR51: what the thread makes for the session is in one of the session's heaps
+        let before = match &s {
+            Some(s) => s.heaps.enter(),
+            None => crate::alloc::enter_own(),
+        };
+        Bound(rebind(s), Some(before))
     }
 }
 
@@ -825,7 +835,15 @@ fn rebind(s: Option<Arc<Session>>) -> Option<Arc<Session>> {
 
 impl Drop for Bound {
     fn drop(&mut self) {
-        drop(rebind(self.0.take()));
+        let bound = rebind(self.0.take());
+        // (what the caches held of the bound session was freed while the thread allocates from the
+        // session's heap: blocks of its own)
+        if let Some(before) = self.1.take() {
+            match &bound {
+                Some(s) => s.heaps.leave(before),
+                None => crate::alloc::leave_own(before),
+            }
+        }
     }
 }
 
