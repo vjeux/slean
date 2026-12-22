@@ -138,11 +138,11 @@ fn shim_objects(args: &[String]) -> Result<(), String> {
     let undefined: Vec<String> = undefined.into_iter().collect();
     let has = slean_ir::exe_link::library_symbols(std::path::Path::new(lib))?;
     let has = |s: &str| has.contains(s);
-    let Some(name) = slean_ir::jit::shim::shim_name(&undefined, &has, prefix) else {
+    let search = vec![std::path::PathBuf::from(search)];
+    let Some(name) = slean_ir::jit::shim::shim_name(&undefined, &search, &has, prefix)? else {
         return Ok(());
     };
     let what = format!("the programs {}", files.join(", "));
-    let search = vec![std::path::PathBuf::from(search)];
     let objs = slean_ir::jit::shim::compile_objects(
         &undefined,
         &what,
