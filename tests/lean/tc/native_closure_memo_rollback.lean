@@ -1,9 +1,8 @@
 import Lean
 
 /-!
-spec 023 FR84: a query with metavariables is keyed by the types of its local instances' variables
-as their metavariables are assigned at the query. After the metavariable context goes back and they
-are assigned otherwise, the same query is another one: `viaNat` needs `inst : C Nat`, `viaZero` an
+spec 023 FR83: a query with metavariables among its local instances' types, the metavariable context set back and
+they assigned otherwise: the same query is another one then. `viaNat` needs `inst : C Nat`, `viaZero` an
 instance at universe 0. Each answer is type correct and the output is reference Lean's.
 -/
 

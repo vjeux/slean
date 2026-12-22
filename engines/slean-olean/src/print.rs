@@ -161,6 +161,9 @@ fn fmt_expr<T: Terms + ?Sized>(t: &T, e: ExprId, out: &mut String, left: &mut us
                         );
                     }
                     DataValue::Syntax(_) => out.push_str("<syntax>"),
+                    DataValue::Kept(_, n) => {
+                        let _ = write!(out, "<object {n}>");
+                    }
                 }
             }
             out.push_str("] ");
