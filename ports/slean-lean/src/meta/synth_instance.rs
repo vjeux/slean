@@ -463,7 +463,7 @@ fn synth_instance_search(
                 let before = m.mctx();
                 let ngen = m.inner().with_state(|s| s.ngen().clone());
                 crate::meta::arena::synth_shadow::native_main(
-                    m, &raw_key, &ty, &t, max_size, before, ngen,
+                    m, &raw_key, &t, max_size, before, ngen,
                 )
             })
         };

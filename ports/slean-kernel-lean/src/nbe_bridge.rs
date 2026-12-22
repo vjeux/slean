@@ -1575,25 +1575,24 @@ struct Loader<'e> {
     own_kvs: Option<&'e OwnKvTable>,
     /// The store's memo ([`Known::memo`], [`Dec::base`]).
     memo: &'e Memo,
-    /// Where a constant the kernel environment lacks is looked up next (a Meta context's
-    /// environment, whose constants the kernel has not received yet:
-    /// [`with_persistent_meta_checker`]).
-    fallback: Option<&'e dyn Fn(&Obj) -> Option<Obj>>,
+    /// Where a Meta question's constants are looked up instead of [`Loader::env`]: the environment
+    /// it is in now ([`with_persistent_meta_checker`]).
+    constants: Option<&'e dyn Fn(&Obj) -> Option<Obj>>,
 }
 
 impl Loader<'_> {
-    /// `n`'s constant: the kernel environment's, else the fallback's.
     fn find(&self, n: &Name) -> Option<LInfo> {
-        self.env
-            .find(n)
-            .or_else(|| self.fallback.and_then(|f| f(n.obj())).map(LInfo::from_obj))
+        match self.constants {
+            Some(f) => f(n.obj()).map(LInfo::from_obj),
+            None => self.env.find(n),
+        }
     }
 
     /// Notes that a Meta checker loaded this file's constant `name` (or its value) from `ci`, at
     /// once: what a question runs in another environment ([`swap_meta_locals`]) has a record of its
     /// own, which the question's end is too late for.
     fn note_meta_local(&self, name: NameId, ci: &Obj) {
-        if self.fallback.is_some() {
+        if self.constants.is_some() {
             META_LOCALS.with(|v| v.borrow_mut().push((name, ci.clone())));
         }
     }
@@ -1627,7 +1626,7 @@ impl<'e> Loader<'e> {
             fresh: Default::default(),
             values: Default::default(),
             asked: Default::default(),
-            fallback: None,
+            constants: None,
         }
     }
 }
@@ -3185,17 +3184,19 @@ impl MetaArena {
 }
 
 /// Step 3 P2 (spec 027 FR22): runs `f` with a reference checker under `ctx` over the fast kernel's
-/// store for `env`: its frozen base of decoded constants (for `env`'s imports, [`reset_for`]), a
-/// loader that decodes `env`'s other constants when the checker needs them, asking `fallback` for a
-/// constant `env` lacks (one Meta's environment has that the kernel has not received yet), and the
-/// overlay `arena` kept from earlier calls on the same store (a new one when the store is another,
-/// was reset, or was thawed since: interning finds an object in the store first, so an overlay must
-/// not hold what the store gained): what earlier calls interned stays, with its ids. The store goes
-/// back to the pool with nothing thawed.
-/// `f` learns whether the overlay is the kept one (`false`: the caller's records of ids are void).
+/// store for `env`: its frozen base of decoded constants (for `env`'s imports, [`reset_for`]), and a
+/// loader that decodes the other constants when the checker needs them, asking `constants` for them,
+/// which looks in the environment the question is in at the time (Lean's code that the question
+/// calls may leave another than `env`), Meta's constants the kernel has not received yet included.
+///
+/// The checker's overlay is `arena`'s, kept from earlier calls on the same store (a new one when the
+/// store is another, was reset, or was thawed since: interning finds an object in the store first,
+/// so an overlay must not hold what the store gained): what earlier calls interned stays, with its
+/// ids. `f` learns whether the overlay is the kept one (`false`: the caller's records of ids are
+/// void).
 pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
     env: &Environment,
-    fallback: &dyn Fn(&Obj) -> Option<Obj>,
+    constants: &dyn Fn(&Obj) -> Option<Obj>,
     arena: &mut MetaArena,
     ctx: C,
     f: impl FnOnce(&mut slean_meta_arena::Checker<'_, C>, bool) -> R,
@@ -3223,7 +3224,7 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
             &known.kvt,
             &known.memo,
         );
-        loader.fallback = Some(fallback);
+        loader.constants = Some(constants);
         let loading = slean_kernel::Loading::new(loader);
         let same = arena.store == (known.id, known.thaws);
         let (kept, st, seed) = match arena.parts.take() {
