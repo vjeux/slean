@@ -1580,28 +1580,17 @@ fn with_test_driver(lakefile: &str, exe: &str) -> String {
     }
 }
 
-/// `cmd`'s output once it exits, with no input; an error past `timeout` (the process killed).
+/// `cmd`'s output once it exits, with no input; an error past `timeout` (the process killed). What it
+/// prints is read as it comes: past what a pipe holds it would wait for a reader and never exit.
 pub(crate) fn output_within(
     mut cmd: Command,
     timeout: Duration,
 ) -> Result<std::process::Output, String> {
-    let mut child = cmd
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("{}: {e}", cmd.get_program().to_string_lossy()))?;
-    let deadline = Instant::now() + timeout;
-    loop {
-        if child.try_wait().map_err(|e| e.to_string())?.is_some() {
-            return child.wait_with_output().map_err(|e| e.to_string());
-        }
-        if Instant::now() > deadline {
-            let _ = child.kill();
-            return Err(format!("over {} s", timeout.as_secs()));
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    let program = cmd.get_program().to_string_lossy().into_owned();
+    cmd.stdin(std::process::Stdio::null());
+    crate::ir::output_with_timeout(cmd, timeout)
+        .map_err(|e| format!("{program}: {e}"))?
+        .ok_or_else(|| format!("over {} s", timeout.as_secs()))
 }
 
 fn lake_workflow(lake: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
@@ -1783,6 +1772,23 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR100: a program that prints more than a pipe holds is read to its end, and one that does
+    /// not end is stopped.
+    #[test]
+    fn output_longer_than_a_pipe_holds_is_read() {
+        let command = |program: &str, arg: &str| {
+            let mut c = Command::new(program);
+            c.arg(arg);
+            c
+        };
+        let out =
+            output_within(command("seq", "100000"), Duration::from_secs(60)).expect("it ends");
+        assert!(out.status.success());
+        assert_eq!(out.stdout.len(), 588_895);
+        let e = output_within(command("sleep", "60"), Duration::from_secs(1)).unwrap_err();
+        assert_eq!(e, "over 1 s");
+    }
 
     /// spec 004 FR29: the checks read diagnostics, definitions and completions as the LSP shapes
     /// them, and the test driver lands among the lakefile's top-level keys.

@@ -153,10 +153,12 @@ struct OracleArgs {
     /// fail if there are any.
     #[arg(long)]
     baseline: Option<PathBuf>,
-    /// Fixed PRNG seed for `soundness-fuzz` and `ir-fuzz` (default deterministic seed; printed on failure).
+    /// Fixed PRNG seed for `soundness-fuzz` and `ir-fuzz` (default deterministic seed; printed on failure);
+    /// `kernel-fuzz`: the first case (default: 1).
     #[arg(long)]
     seed: Option<u64>,
-    /// Number of random programs to generate for `ir-fuzz` (default: 20).
+    /// Number of random programs to generate for `ir-fuzz` (default: 20), or of cases of each family for
+    /// `kernel-fuzz` (default: 1000).
     #[arg(long)]
     cases: Option<usize>,
     /// `ir-fuzz`: every program of this family (its number, from 0), not of each by turns.
@@ -343,6 +345,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "soundness-fuzz",
             "Continuous adversarial differential fuzz generators (speculation, codec, MData, univ)"
         );
+        println!(
+            "{:<12} {}",
+            "kernel-fuzz",
+            "Random declarations and questions for the kernel, against stock Lean's (spec 040 FR100)"
+        );
         return Ok(());
     }
     if a.corpus == "soundness-corpus" {
@@ -368,6 +375,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             a.jobs,
             a.repeat,
             a.seed,
+        );
+    }
+    if a.corpus == "kernel-fuzz" {
+        return crate::kernel_fuzz::run(
+            a.slean.as_deref(),
+            a.reference.as_deref(),
+            a.allow_other_reference,
+            a.jobs,
+            a.seed,
+            a.cases,
         );
     }
     if a.corpus == "ir-fuzz" {
