@@ -604,6 +604,49 @@ pub fn identity_of(path: &str, root: usize) -> Option<Option<(FileId, bool)>> {
     Some((r.root == root).then_some((id, tells)))
 }
 
+/// What stands, in another process too, for the bytes that a region of an import was read from ([`stand_for`]).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Known {
+    /// Its file's identity, which tells of every change.
+    File(FileId),
+    /// Their digest, or a pack's content id.
+    Bytes([u8; 32]),
+}
+
+/// spec 011 FR32: for each of `regions` (its path, its root, and the content id of the pack it was read from, if
+/// it was), its path and what stands for its bytes in what is recorded of the import for other
+/// processes. Of a file: its identity where that tells of every change, as it does of a file whose
+/// summary was recorded ([`slean_olean::summary`]); else the digest of its bytes, taken now where it wasn't
+/// yet, side by side. `None` when nothing stands for one: another version of its file was read since, or it
+/// isn't of a file of its own ([`identity_of`]).
+pub fn stand_for(regions: Vec<(String, usize, Option<[u8; 32]>)>) -> Option<Vec<(String, Known)>> {
+    let known = slean_base::concurrency::par_map(regions.len(), |i| {
+        let (path, root, pack) = &regions[i];
+        if let Some(id) = pack {
+            return Some(Known::Bytes(*id));
+        }
+        let (id, tells) = identity_of(path, *root)??;
+        if tells || slean_olean::summary::tells(path.as_bytes(), &id) {
+            return Some(Known::File(id));
+        }
+        let (read, at, size) = {
+            let t = shared().read().unwrap_or_else(|e| e.into_inner());
+            let r = t.get(&slean_olean::archive::path_key(path.as_bytes()))?;
+            (r.root == *root).then(|| (r.read.clone(), r.buffer, r.size))?
+        };
+        if read.digest.is_some() {
+            return read.take_digest().map(Known::Bytes);
+        }
+        // (the one import of a `lean`, whose regions are mapped, and not asked to be known again)
+        // SAFETY: the region's bytes, which stay (spec 003 FR17).
+        let bytes = unsafe { std::slice::from_raw_parts(at as *const u8, size) };
+        Some(Known::Bytes(crate::valid_cache::digest(bytes)))
+    });
+    (regions.into_iter().zip(known))
+        .map(|((path, ..), known)| Some((path, known?)))
+        .collect()
+}
+
 /// spec 011 FR32: whether the file `path`, of key `key`, is what it was at the read `read`, and so holds
 /// the bytes it held: `None` when its identity doesn't tell, being the same, and its bytes' digest does. A
 /// read whose file neither tells of is not known again.
