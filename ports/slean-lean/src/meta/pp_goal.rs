@@ -60,9 +60,9 @@ pub fn should_show_let_value(m: &mut MetaM<'_>, tactic: bool, e: &Expr) -> R<boo
     if get_bool(&opts, O_SHOW_LET_VALUES.get(), false) {
         return Ok(true);
     }
-    let threshold = get_nat(&opts, O_SHOW_LET_VALUES_THRESHOLD.get(), 0);
+    let threshold = get_nat(&opts, O_SHOW_LET_VALUES_THRESHOLD.get(), 0).saturating_usize();
     let threshold = threshold.max(if tactic {
-        get_nat(&opts, O_SHOW_LET_VALUES_TACTIC_THRESHOLD.get(), 255)
+        get_nat(&opts, O_SHOW_LET_VALUES_TACTIC_THRESHOLD.get(), 255).saturating_usize()
     } else {
         0
     });

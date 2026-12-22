@@ -689,19 +689,6 @@ fn can_bottom_up(
     Ok(!val_unknown(m, &result_type)?)
 }
 
-/// `pos.toString`: the coordinates from the root, `/`-separated.
-fn pos_to_string(p: &Nat) -> String {
-    let mut coords = Vec::new();
-    let mut n = p.to_small().unwrap_or(1);
-    while n > 1 {
-        coords.push(n % 4);
-        n /= 4;
-    }
-    coords.reverse();
-    let parts: Vec<String> = coords.iter().map(|c| c.to_string()).collect();
-    format!("/{}", parts.join("/"))
-}
-
 /// `annotateBoolAt n pos`.
 fn annotate_bool_at(m: &mut MetaM<'_>, st: &mut AState, n: Name, pos: &Nat) -> R<()> {
     use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
@@ -718,7 +705,7 @@ fn annotate_bool_at(m: &mut MetaM<'_>, st: &mut AState, n: Name, pos: &Nat) -> R
     let cls = name(&["pp", "analyze", "annotate"]);
     let text = format!(
         "{} {}",
-        pos_to_string(pos),
+        crate::data::vocab::sub_expr::to_string(pos).as_str(),
         slean_init::core_data::init::data::to_string::name::name_to_string(n, true).as_str()
     );
     crate::core::rt::trace::trace(m, &cls, move || crate::core::rt::message::of_str(&text))?;

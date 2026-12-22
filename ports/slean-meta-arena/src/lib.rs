@@ -48,6 +48,17 @@ pub use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::{Failure, KernelError, R};
 use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
 
+/// The priority of an instance or a simp theorem: a `Nat`, of any size (a word is less than a `Big`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Priority {
+    Word(u64),
+    /// Past 64 bits.
+    Big(Box<num_bigint::BigUint>),
+}
+
+/// `eval_prio default`.
+pub const DEFAULT_PRIORITY: Priority = Priority::Word(1000);
+
 /// What `synthesizeInstMVarCore`'s `trySynthInstance` (Lean/Elab/Term/TermElabM.lean) answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InstSynth {

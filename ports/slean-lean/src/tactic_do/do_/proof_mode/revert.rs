@@ -237,7 +237,7 @@ pub fn elab_m_revert(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         };
         let (mvar, goal) = m_start_main_goal(t)?;
         t.with_mvar_context_tactic(&mvar, |t| {
-            let n = n.map_or(1, |n| calls::syntax_to_nat(&arg(&n, 0)));
+            let n = n.map_or(1, |n| calls::syntax_to_nat(&arg(&n, 0)).saturating_usize());
             let m = meta(t);
             let mut goals = Vec::new();
             let hyp_name = calls::mk_fresh_user_name(m, H.get().clone())?;

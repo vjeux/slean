@@ -5,7 +5,7 @@
 //! functions take the state as `&mut State`.
 
 use crate::core::rt::message::{indent_d, indent_expr, of_name, of_str};
-use crate::core::rt::options::{get_bool, get_nat};
+use crate::core::rt::options::{get_bool, nat_of};
 use crate::core::rt::trace::{bool_trace_result, default_trace_result, with_trace_node};
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode};
@@ -517,11 +517,11 @@ fn is_constructor_transition(m: &mut MetaM<'_>, p: &Problem, st: &State) -> R<bo
         return Ok(false);
     }
     if p.alts().is_nil() {
-        let (name, default) = crate::core::rt::imports::nat_option(
+        let max_cex = nat_of(
+            m.options(),
             crate::lean_globals::lean::meta::r#match::r#match::MAX_COUNTER_EXAMPLES.get(),
         );
-        let max_cex = get_nat(m.options(), &name, default);
-        Ok(st.counter_examples.len() < max_cex)
+        Ok(st.counter_examples.len() < max_cex.saturating_usize())
     } else {
         Ok(has_ctor_pattern(p)
             && p.alts().iter().all(|a| {

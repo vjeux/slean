@@ -134,11 +134,11 @@ fn max_heartbeats_of(
     thousands: Option<u64>,
 ) -> Nat {
     let k = match thousands {
-        Some(k) => Nat::small(k as usize),
-        None => crate::server::support::get_nat(
+        Some(k) => Nat::from_u64(k),
+        None => crate::core::rt::options::get_nat(
             opts,
             &crate::server::support::name(&["maxHeartbeats"]),
-            &Nat::small(200_000),
+            200_000,
         ),
     };
     k.mul(&Nat::small(1000))

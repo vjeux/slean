@@ -2,8 +2,9 @@
 //! 2.0): the universe level elaborator, in `LevelElabM := ReaderT Context (EStateM Exception
 //! State)`. Its entries take the context and state and return the `EStateM.Result`.
 
+use crate::core::rt::options::get_nat;
 use crate::data::vocab::level::{mk_level_imax_prime as mk_level_i_max_prime, mk_level_max_prime};
-use crate::elab::options::{get_bool_option, get_nat_option, name_of};
+use crate::elab::options::{get_bool_option, name_of};
 use crate::elab::port_util::text;
 use lean_obj::{HashEq, LString, LeanLazy, Nat, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
@@ -53,7 +54,7 @@ fn mk_fresh_level_mvar_r(st: State) -> (Level, State) {
 
 /// `checkUniverseOffset n`: Lean's error when `n` exceeds `maxUniverseOffset`.
 fn check_universe_offset(ctx: &Context, st: State, n: &Nat) -> LRes<()> {
-    let max = get_nat_option(ctx.options(), MAX_UNIVERSE_OFFSET.get(), 32);
+    let max = get_nat(ctx.options(), MAX_UNIVERSE_OFFSET.get(), 32);
     if n <= &max {
         return Ok(((), st));
     }
