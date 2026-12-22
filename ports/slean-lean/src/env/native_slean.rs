@@ -237,23 +237,21 @@ pub fn read_object(path: &Path) -> Result<Prod<ModuleData, CompactedRegion>, IoE
     })
 }
 
-/// spec 017 FR48 tier 2: the proof-term cache entries of the modules this process elaborates, by
-/// main module (perf-meta's elaboration adds them as each theorem's proof is stored, from the
-/// commands' linter tasks; `lean -o M.slean` stores them in the module's `.slean`).
-fn proof_entries() -> &'static crate::sync::Mutex<HashMap<String, Vec<([u8; 32], Vec<u8>)>>> {
-    static E: crate::sync::OnceLock<crate::sync::Mutex<HashMap<String, Vec<([u8; 32], Vec<u8>)>>>> =
-        crate::sync::OnceLock::new();
-    E.get_or_init(Default::default)
-}
+/// spec 017 FR48 tier 2: the proof-term cache entries of the module the bound session elaborates
+/// (perf-meta's elaboration adds them as each theorem's proof is stored, from the commands' linter
+/// tasks; `lean -o M.slean` stores them in the module's `.slean`). Each run's own (spec 044 FR3): runs
+/// of one process may elaborate two packages' modules of one name at once.
+static PROOF_ENTRIES: lean_obj::session::SessionLocal<
+    crate::sync::Mutex<Vec<([u8; 32], Vec<u8>)>>,
+> = lean_obj::session::SessionLocal::new();
 
-/// spec 017 FR48 tier 2: adds proof-term cache entries (a key and its blob) to those the module
-/// `main` (its dotted name) stores when written as a `.slean`.
-pub fn add_proof_entries(main: &str, entries: Vec<([u8; 32], Vec<u8>)>) {
-    proof_entries()
+/// spec 017 FR48 tier 2: adds proof-term cache entries (a key and its blob) to those the bound
+/// session's module stores when written as a `.slean`.
+pub fn add_proof_entries(entries: Vec<([u8; 32], Vec<u8>)>) {
+    PROOF_ENTRIES
+        .get()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .entry(main.to_owned())
-        .or_default()
         .extend(entries);
 }
 
@@ -284,13 +282,14 @@ pub(crate) fn take_ilean(stem: &str) -> Option<Vec<u8>> {
         .remove(stem)
 }
 
-/// The proof-term cache entries added for the module `main`, taken (`write_module_slean`).
-pub(crate) fn take_proof_entries(main: &str) -> Vec<([u8; 32], Vec<u8>)> {
-    proof_entries()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .remove(main)
-        .unwrap_or_default()
+/// The proof-term cache entries added in the bound session, taken (`write_module_slean`).
+pub fn take_proof_entries() -> Vec<([u8; 32], Vec<u8>)> {
+    std::mem::take(
+        &mut *PROOF_ENTRIES
+            .get()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()),
+    )
 }
 
 /// The module packs this process read modules from.

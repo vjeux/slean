@@ -4309,13 +4309,7 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
         }
     }
     if !written.is_empty() {
-        use lean_types::lean::elab::command::StateApi as _;
-        use lean_types::lean::environment::{
-            EnvironmentHeaderApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
-            VisibilityMapApi as _,
-        };
-        let main = m.with_state(|s| name_string(s.env().base().private().header().main_module()));
-        crate::env::native_slean::add_proof_entries(&main, written);
+        crate::env::native_slean::add_proof_entries(written);
     }
     if dropped {
         let log = log.with_unreported(PersistentArray::from_obj(kept.into_obj()));
