@@ -1,8 +1,9 @@
 //! spec 031 FR107: the read-only git queries a recorded run makes, observed through their inputs
-//! rather than run again: what `git diff --exit-code HEAD` (and the native queries' fallbacks)
-//! answers in a dependency's repository is a function of the repository's `HEAD`, its index, its
-//! configuration (and the user's and the system's), its attributes, the tracked files of its
-//! working tree and the git program itself; each of those is a file whose stamp the plan keeps.
+//! rather than run again: what `git diff --exit-code HEAD` and the others answer in a dependency's
+//! repository is a function of the repository's `HEAD`, its index, its configuration (and the user's and
+//! the system's), its attributes, the tracked files of its working tree and the git program itself; each
+//! of those is a file whose stamp the plan keeps. Which files make its configuration, git says. A
+//! repository that is not a plain one bounds nothing.
 
 use slean_base::stamp::Stamp;
 use std::path::{Path, PathBuf};
@@ -47,89 +48,185 @@ fn obs(path: &Path, follow: bool) -> Obs {
     )
 }
 
-/// The observations that bound the answers of the git queries run in `dir` (FR107), or why
-/// they cannot be bounded (the run is then not replayable).
-pub(crate) fn inputs(dir: &Path) -> Result<Vec<Obs>, String> {
-    let git = dir.join(".git");
-    let md = std::fs::symlink_metadata(&git)
-        .map_err(|_| format!("{}: a git query outside a repository's top", dir.display()))?;
-    if !md.is_dir() {
-        return Err(format!(
-            "{}: a linked worktree or submodule (`.git` is not a directory)",
-            dir.display()
-        ));
-    }
-    if git.join("commondir").exists() {
-        return Err(format!("{}: a linked worktree", dir.display()));
-    }
-    let mut out = vec![obs(dir, true), obs(&git, true)];
-    // `commondir` absent (no linked worktree); `remotes/` and `branches/`: the older ways to name
-    // a remote, which git (and FR65's reader) consult before the configuration.
-    for f in [
-        "HEAD",
-        "index",
-        "packed-refs",
-        "config",
-        "shallow",
-        "commondir",
-        "info/attributes",
-        "info/exclude",
-        "info/sparse-checkout",
-        "remotes/origin",
-        "branches/origin",
-    ] {
-        out.push(obs(&git.join(f), true));
-    }
-    // HEAD's branch, when HEAD names one.
-    if let Ok(head) = std::fs::read_to_string(git.join("HEAD"))
-        && let Some(r) = head.trim().strip_prefix("ref: ")
+/// `bytes`, a path as git writes it.
+fn path_of(bytes: &[u8]) -> PathBuf {
+    #[cfg(unix)]
     {
-        out.push(obs(&git.join(r), true));
+        use std::os::unix::ffi::OsStrExt as _;
+        std::ffi::OsStr::from_bytes(bytes).into()
     }
-    // The repository's object format: only SHA-1 indexes are read here.
-    let config = std::fs::read_to_string(git.join("config")).unwrap_or_default();
-    if config.to_ascii_lowercase().contains("objectformat") {
-        return Err(format!(
-            "{}: a repository of another object format",
-            dir.display()
-        ));
-    }
-    // The user's and the system's configuration and attributes, and what they include.
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    let xdg = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| home.as_ref().map(|h| h.join(".config")));
-    let mut configs: Vec<PathBuf> = vec![PathBuf::from("/etc/gitconfig"), git.join("config")];
-    if let Some(h) = &home {
-        configs.push(h.join(".gitconfig"));
-    }
-    if let Some(x) = &xdg {
-        configs.push(x.join("git").join("config"));
-        out.push(obs(&x.join("git").join("attributes"), true));
-    }
-    let mut seen = std::collections::BTreeSet::new();
-    while let Some(c) = configs.pop() {
-        if !seen.insert(c.clone()) || seen.len() > 64 {
-            continue;
+    #[cfg(not(unix))]
+    String::from_utf8_lossy(bytes).into_owned().into()
+}
+
+/// Git's variables under which a repository answers the queries as without them, but for what they
+/// configure ([`configuration`] lists that). Every one is in a plan ([`super::watched_env`]); any other
+/// can name another repository, index, object store or set of attributes.
+fn harmless(variable: &str) -> bool {
+    const NAMES: &[&str] = &[
+        "GIT_ASKPASS",
+        "GIT_CEILING_DIRECTORIES",
+        "GIT_CONFIG_COUNT",
+        "GIT_CONFIG_GLOBAL",
+        "GIT_CONFIG_NOSYSTEM",
+        "GIT_CONFIG_PARAMETERS",
+        "GIT_CONFIG_SYSTEM",
+        "GIT_DISCOVERY_ACROSS_FILESYSTEM",
+        "GIT_EDITOR",
+        "GIT_EXEC_PATH",
+        "GIT_MERGE_AUTOEDIT",
+        "GIT_OPTIONAL_LOCKS",
+        "GIT_PAGER",
+        "GIT_PAGER_IN_USE",
+        "GIT_SEQUENCE_EDITOR",
+        "GIT_SSH",
+        "GIT_SSH_COMMAND",
+        "GIT_SSH_VARIANT",
+        "GIT_TERMINAL_PROMPT",
+    ];
+    const PREFIXES: &[&str] = &[
+        "GIT_AUTHOR_",
+        "GIT_COMMITTER_",
+        "GIT_CONFIG_KEY_",
+        "GIT_CONFIG_VALUE_",
+        "GIT_LFS_",
+        "GIT_PS1_",
+        "GIT_TRACE",
+    ];
+    !variable.starts_with("GIT_")
+        || NAMES.contains(&variable)
+        || PREFIXES.iter().any(|p| variable.starts_with(p))
+}
+
+/// What git prints for `args` in `dir`, when it succeeds.
+fn asked(dir: &Path, args: &[&str]) -> Option<Vec<u8>> {
+    let o = std::process::Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    o.status.success().then_some(o.stdout)
+}
+
+/// The observations that bound the answers of the git queries run in each of `dirs` (FR107), or why
+/// they cannot be bounded (the run is then not replayable).
+pub(crate) fn inputs(dirs: &[PathBuf]) -> Result<Vec<Obs>, String> {
+    let Some(first) = dirs.first() else {
+        return Ok(Vec::new());
+    };
+    for (name, _) in std::env::vars_os() {
+        let name = name.to_string_lossy();
+        if !harmless(&name) {
+            return Err(format!("git queries with ${name} set"));
         }
-        out.push(obs(&c, true));
-        if let Ok(text) = std::fs::read_to_string(&c) {
-            configs.extend(included(&text, &c, home.as_deref()));
-        }
     }
+    let mut files = machine(first);
     // The git program `PATH` finds.
     if let Some(path) = std::env::var_os("PATH") {
         for d in std::env::split_paths(&path) {
             let candidate = d.join("git");
-            let o = obs(&candidate, true);
-            let found = o.2.is_some_and(|s| s.kind == 1);
-            out.push(o);
+            let found = Stamp::at(&candidate, true).is_some_and(|s| s.kind == 1);
+            files.push(candidate);
             if found {
                 break;
             }
         }
     }
-    // The tracked files, and the attributes files of their directories.
+    let mut out: Vec<Obs> = files.iter().map(|f| obs(f, true)).collect();
+    for of_one in slean_base::concurrency::par_map(dirs.len(), |i| repository(&dirs[i])) {
+        out.extend(of_one?);
+    }
+    Ok(out)
+}
+
+/// The home directory and the directory of git's files of the user's, as git finds them.
+fn homes() -> (Option<PathBuf>, Option<PathBuf>) {
+    let dir = |v: &str| {
+        let d = std::env::var_os(v).filter(|d| !d.is_empty());
+        d.map(PathBuf::from)
+    };
+    let home = dir("HOME");
+    let xdg = dir("XDG_CONFIG_HOME").or_else(|| home.as_ref().map(|h| h.join(".config")));
+    (home, xdg.map(|x| x.join("git")))
+}
+
+/// The configuration and attributes files of the user's and of the machine's, there or not. Git's build
+/// decides where the machine's are: git says it since 2.42 (`git var`), and they are in `/etc` or under
+/// the directory git is installed in. (Another one, Apple's, is named by [`configuration`].)
+fn machine(dir: &Path) -> Vec<PathBuf> {
+    let (home, xdg) = homes();
+    let mut out = vec!["/etc/gitconfig".into(), "/etc/gitattributes".into()];
+    out.extend(home.map(|h| h.join(".gitconfig")));
+    out.extend(xdg.iter().map(|x| x.join("config")));
+    out.extend(xdg.iter().map(|x| x.join("attributes")));
+    for v in ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM"] {
+        out.extend(std::env::var_os(v).map(|f| dir.join(f)));
+    }
+    let line = |args: &[&str]| {
+        let text = asked(dir, args)?;
+        Some(path_of(text.strip_suffix(b"\n").unwrap_or(&text)))
+    };
+    let of_git = line(&["--exec-path"]);
+    let installed = of_git
+        .as_deref()
+        .and_then(Path::parent)
+        .and_then(Path::parent);
+    out.extend(installed.map(|d| d.join("etc/gitconfig")));
+    out.extend(installed.map(|d| d.join("etc/gitattributes")));
+    for v in ["GIT_CONFIG_SYSTEM", "GIT_ATTR_SYSTEM"] {
+        out.extend(line(&["var", v]));
+    }
+    out
+}
+
+/// [`inputs`] of the repository `dir`, those of its own.
+fn repository(dir: &Path) -> Result<Vec<Obs>, String> {
+    let why = |what: &str| format!("{}: {what}", dir.display());
+    let git = dir.join(".git");
+    let md = std::fs::symlink_metadata(&git)
+        .map_err(|_| why("a git query outside a repository's top"))?;
+    if !md.is_dir() {
+        return Err(why(
+            "a linked worktree or submodule (`.git` is not a directory)",
+        ));
+    }
+    if git.join("commondir").exists() {
+        return Err(why("a linked worktree"));
+    }
+    if git.join("objects/info/alternates").exists() {
+        return Err(why("a repository with another one's objects"));
+    }
+    let mut out = vec![obs(dir, true), obs(&git, true)];
+    // `commondir` and `alternates` absent; `remotes/` and `branches/`: the older ways to name a remote,
+    // which git consults before the configuration; `replace` and `grafts`: other contents and parents for
+    // commits.
+    for f in [
+        "commondir",
+        "config",
+        "index",
+        "info/attributes",
+        "info/grafts",
+        "objects/info/alternates",
+        "packed-refs",
+        "refs/replace",
+        "remotes/origin",
+        "branches/origin",
+        "shallow",
+    ] {
+        out.push(obs(&git.join(f), true));
+    }
+    for f in references(&git).map_err(|e| why(&e))? {
+        out.push(obs(&f, true));
+    }
+    let mut attributes = vec![git.join("info/attributes")];
+    let (files, more) = configuration(dir).map_err(|e| why(&e))?;
+    out.extend(files.iter().chain(&more).map(|f| obs(f, true)));
+    attributes.extend(more);
+    attributes.extend(homes().1.map(|x| x.join("attributes")));
+    // The tracked files, their directories (a link put in place of one leads nowhere for git), and the
+    // attributes files in them.
     let index = std::fs::read(git.join("index")).unwrap_or_default();
     let tracked = if index.is_empty() {
         Vec::new()
@@ -150,55 +247,123 @@ pub(crate) fn inputs(dir: &Path) -> Result<Vec<Obs>, String> {
     // Their stamps, a file an item on the threads the process's budget lends (spec 010 FR58;
     // Mathlib tracks ~9500 files).
     let stamped: Vec<Obs> = slean_base::concurrency::par_map(tracked.len(), |k| {
-        obs(&dir.join(&*String::from_utf8_lossy(&tracked[k])), false)
+        obs(&dir.join(path_of(&tracked[k])), false)
     });
     out.extend(stamped);
     for d in dirs {
         let at = if d.is_empty() {
             dir.to_path_buf()
         } else {
-            dir.join(&*String::from_utf8_lossy(&d))
+            let at = dir.join(path_of(&d));
+            out.push(obs(&at, false));
+            at
         };
-        out.push(obs(&at.join(".gitattributes"), false));
+        let in_it = at.join(".gitattributes");
+        out.push(obs(&in_it, false));
+        attributes.push(in_it);
+    }
+    // (`filter=lfs`: a file whose times changed is compared by what a program of the user's makes of it)
+    let filters = |f: &PathBuf| {
+        std::fs::read(f).is_ok_and(|t| t.windows(6).any(|w| w.eq_ignore_ascii_case(b"filter")))
+    };
+    if let Some(f) = attributes.iter().find(|f| filters(f)) {
+        return Err(why(&format!("{} names a filter", f.display())));
     }
     Ok(out)
 }
 
-/// The files a git configuration file `at` includes (`[include]` and `[includeIf]` sections'
-/// `path`), `~/` meaning `home` and a relative path the including file's directory.
-fn included(text: &str, at: &Path, home: Option<&Path>) -> Vec<PathBuf> {
+/// The files that say which commit `HEAD` is: itself and the references it leads to by name, each a file
+/// of its own unless it is packed. (`git` is a repository's directory whose references are files:
+/// [`configuration`] refuses another.)
+fn references(git: &Path) -> Result<Vec<PathBuf>, String> {
     let mut out = Vec::new();
-    let mut in_include = false;
-    for line in text.lines() {
-        let l = line.trim();
-        if l.starts_with('[') {
-            let sect = l.trim_start_matches('[').to_ascii_lowercase();
-            in_include = sect.starts_with("include");
-            continue;
+    let mut name = "HEAD".to_string();
+    // (git follows five)
+    for _ in 0..=5 {
+        let file = git.join(&name);
+        out.push(file.clone());
+        match std::fs::symlink_metadata(&file) {
+            Ok(md) if md.is_file() => {}
+            Ok(_) => return Err(format!("{name} is no plain file")),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(out),
+            Err(e) => return Err(format!("{name}: {e}")),
         }
-        if !in_include {
-            continue;
-        }
-        let Some((k, v)) = l.split_once('=') else {
-            continue;
+        let text = std::fs::read_to_string(&file).map_err(|e| format!("{name}: {e}"))?;
+        let Some(next) = text.strip_prefix("ref:") else {
+            return Ok(out);
         };
-        if !k.trim().eq_ignore_ascii_case("path") {
-            continue;
+        name = next.trim().to_string();
+        let plain = |c: &str| !matches!(c, "" | "." | "..");
+        if !name.starts_with("refs/") || !name.split('/').all(plain) {
+            return Err(format!("a reference named {name}"));
         }
-        let v = v.trim().trim_matches('"');
-        let p = if let Some(rest) = v.strip_prefix("~/") {
-            match home {
-                Some(h) => h.join(rest),
-                None => continue,
-            }
-        } else if Path::new(v).is_absolute() {
-            PathBuf::from(v)
-        } else {
-            at.parent().unwrap_or(Path::new("/")).join(v)
-        };
-        out.push(p);
     }
-    out
+    Err("references that lead to one another".into())
+}
+
+/// The configuration git reads in `dir`, as git lists it: its files, with those they include or would
+/// (one that is not there, one under a condition), and the attributes files it names. An error for a
+/// setting under which the answers depend on more than [`repository`] observes.
+fn configuration(dir: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
+    let list = asked(dir, &["config", "--list", "--show-origin", "-z"])
+        .ok_or("a configuration git does not list")?;
+    let home = homes().0;
+    // A path as git takes one in a configuration, relative to `base`.
+    let path = |value: &[u8], base: &Path| -> Option<PathBuf> {
+        let value = value.strip_prefix(b":(optional)").unwrap_or(value);
+        match value {
+            [b'~', b'/', rest @ ..] => Some(home.as_ref()?.join(path_of(rest))),
+            [b'~', ..] => None,
+            v if v.starts_with(b"%(") => None,
+            v => Some(base.join(path_of(v))),
+        }
+    };
+    let (mut files, mut attributes) = (std::collections::BTreeSet::new(), Vec::new());
+    let mut fields = list.split(|&b| b == 0);
+    while let (Some(origin), Some(entry)) = (fields.next(), fields.next()) {
+        let end = entry.iter().position(|&b| b == b'\n');
+        let (key, value) = entry.split_at(end.unwrap_or(entry.len()));
+        let (key, value) = (String::from_utf8_lossy(key), value.get(1..));
+        let shown = || {
+            format!(
+                "{key} = {}",
+                String::from_utf8_lossy(value.unwrap_or_default())
+            )
+        };
+        let base = match origin.strip_prefix(b"file:") {
+            Some(file) => {
+                let file = dir.join(path_of(file));
+                let base = file.parent().unwrap_or(dir).to_path_buf();
+                files.insert(file);
+                base
+            }
+            // (a variable's or an argument's: relative paths are errors there)
+            None if origin == b"command line:" => dir.to_path_buf(),
+            None => return Err(format!("{}: {}", String::from_utf8_lossy(origin), shown())),
+        };
+        let value_is = |v: &str| value.is_some_and(|x| x.eq_ignore_ascii_case(v.as_bytes()));
+        match key.as_ref() {
+            k if k == "include.path" || k.starts_with("includeif.") && k.ends_with(".path") => {
+                let file = value.and_then(|v| path(v, &base)).ok_or_else(shown)?;
+                files.insert(file);
+            }
+            "core.attributesfile" => {
+                attributes.push(value.and_then(|v| path(v, dir)).ok_or_else(shown)?);
+            }
+            "core.worktree" => return Err(shown()),
+            "extensions.partialclone" | "extensions.preciousobjects" => {}
+            "extensions.objectformat" if value_is("sha1") => {}
+            "extensions.refstorage" if value_is("files") => {}
+            "extensions.worktreeconfig" if value_is("false") => {}
+            k if k.starts_with("extensions.") => return Err(shown()),
+            _ => {}
+        }
+    }
+    // (one git does not take for a repository has the user's configuration only)
+    if !files.contains(&dir.join(".git/config")) {
+        return Err("no repository to git".into());
+    }
+    Ok((files.into_iter().collect(), attributes))
 }
 
 /// The paths a git index (versions 2 to 4, SHA-1) tracks; an index this cannot read in full (a
