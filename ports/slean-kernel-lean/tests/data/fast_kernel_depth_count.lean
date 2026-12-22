@@ -73,4 +73,4 @@ run_meta do
     -- `fun x => succ (… x) + succ (… ((fun y => succ (… y)) 0))`: another variable, another term
     sizes "a term of another variable" depth [187, 188] toNat fun n =>
       .lam `x nat (add (body 0) (succs n (under `y (body 0)))) .default
-  sizes "`let`s and lambdas by turns" 512 [500, 6000] natT alternating
+  sizes "`let`s and lambdas by turns" 100 [228, 229, 6000] natT alternating

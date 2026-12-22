@@ -1,9 +1,9 @@
 import Lean
 /-!
-spec 014 FR41: kernel checks whose outcome a speculative check (on unless `SLEAN_OFF=par-kernel`) must not
-change. The oracle runs slean's tests with and without the switch against the reference:
+spec 014 FR41: the kernel's checks of the declarations a file adds in tasks, each made after the one
+before it, against what that one left:
 - a declaration the kernel rejects, then declarations that use it (the rejected one becomes an
-  axiom, and its message comes from the real check);
+  axiom);
 - a deterministic timeout inside the kernel, at the same point;
 - chains of theorems and definitions that use the ones before them, and a definition the kernel
   must unfold;
@@ -25,9 +25,8 @@ theorem usesBad : 1 = 2 := bad.elim
 
 -- A check that times out in the kernel, and one within the limit: the kernel's check of
 -- `sumUpTo 30000` is far past `maxHeartbeats 264` (slean's kernel does not count Lean's heartbeats,
--- spec 014 DEC-16, so no check near the limit), `sumUpTo 3000`'s within 265. `slowFirst`'s long
--- check comes first, so that the speculative checks of the two finish before their real checks
--- start (the one at 265 is used, the one at 264 times out and the real check reports it).
+-- spec 014 DEC-16, so no check near the limit), `sumUpTo 3000`'s within 265. Both wait behind
+-- `slowFirst`'s long check, and count from zero.
 def addKernelDecide (n : Name) (len : Nat) : Elab.Term.TermElabM Unit := do
   let total := len * (len - 1) / 2
   let type ← Elab.Term.elabType (← `((List.range $(quote len)).foldl (· + ·) 0 = $(quote total)))

@@ -1,10 +1,10 @@
 //! spec 010 FR58: the process's one budget of threads for the work it spreads over threads (an
-//! import's maps and its packs' parts, a pack's sections, a store's chunks, the speculative kernel
-//! checks, ahead-of-time compilation, Lake's module workers): `budget()` threads, the calling
-//! thread included, and, for work whose helpers each hold memory, what the process's memory has
-//! room for now (`memory_headroom`). Work says how much it has (its items, and for memory-heavy
-//! work the bytes a worker holds); the budget decides how many threads take it: no caller names a
-//! thread count of its own. A request never blocks: it lends what is left, possibly no helper,
+//! import's maps and its packs' parts, a pack's sections, a store's chunks, ahead-of-time
+//! compilation, Lake's module workers): `budget()` threads, the calling thread included, and, for
+//! work whose helpers each hold memory, what the process's memory has room for now
+//! (`memory_headroom`). Work says how much it has (its items, and for memory-heavy work the bytes a
+//! worker holds); the budget decides how many threads take it: no caller names a thread count of
+//! its own. A request never blocks: it lends what is left, possibly no helper,
 //! and the work then runs on the asking thread. A burst's helpers are threads started for it, only
 //! while they raise its throughput, and ending with it (spec 044 FR28): rayon's global pool, which
 //! `start_pool` sizes to the budget, runs only the crates' own parallel iterators.
@@ -57,8 +57,8 @@ impl Budget {
     /// divided among the sessions running ([`Budget::occupying`]), the whole budget without any
     /// (spec 010 FR58: a burst's helpers and a long-lived pool's workers take at most this many, so
     /// that one session's import does not take the places the others' ask for next; in a Lake
-    /// process running many sessions, helpers and speculation workers on every free place cost 5%
-    /// more CPU and 10% more memory for no time).
+    /// process running many sessions, helpers on every free place cost 5% more CPU and 10% more
+    /// memory for no time).
     pub fn share(&self) -> usize {
         (self.cap / self.sessions.load(Ordering::Relaxed).max(1)).max(1)
     }

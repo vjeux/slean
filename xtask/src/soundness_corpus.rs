@@ -716,8 +716,7 @@ impl Rng {
 /// P1-6: Continuous adversarial differential fuzz generators (`cargo xtask oracle soundness-fuzz`).
 ///
 /// Covers all four adversarial families:
-/// 1. Speculation rollback + same-name redefinition + heavy closed constant + `decide +kernel`
-///    across `par-kernel-workers=1, 2, 8`.
+/// 1. A heavy closed constant, a proof by `decide +kernel` over it and a wrong one after it.
 /// 2. Name & codec fuzzing (NUL bytes, `\0anonymous`, `dontcare`, multi-component prefixes).
 /// 3. Inductive / `MData` / `Proj` / `Quot.lift` / deep-delta / `Prop`-eta shapes verified by
 ///    official stock `leanchecker`.
@@ -740,9 +739,9 @@ pub fn run_fuzz(
 
     let active_seed = seed.unwrap_or(0x51ea_a500_2026_1221u64 ^ (rounds as u64));
     let mut rng = Rng(active_seed);
-    let mut generated: Vec<(String, PathBuf, Vec<(String, String)>, usize)> = Vec::new();
+    let mut generated: Vec<(String, PathBuf, usize)> = Vec::new();
 
-    // 1. Speculation rollback stress across worker counts 1, 2, 8
+    // 1. A heavy closed constant, a right proof over it and a wrong one
     for r in 0..rounds {
         let spin = 2000 + rng.range(2500);
         let target = rng.range(17);
@@ -760,19 +759,9 @@ pub fn run_fuzz(
             spin + target,
             spin + target + 1
         );
-        let p = tmp_root.join(format!("fuzz_spec_{r}.lean"));
+        let p = tmp_root.join(format!("fuzz_heavy_{r}.lean"));
         std::fs::write(&p, src).map_err(|e| e.to_string())?;
-        for workers in ["1", "2", "8"] {
-            generated.push((
-                format!("spec_r{r}_w{workers}"),
-                p.clone(),
-                vec![(
-                    "SLEAN_TUNE".to_string(),
-                    format!("par-kernel-workers={workers}"),
-                )],
-                3,
-            ));
-        }
+        generated.push((format!("heavy_{r}"), p, 3));
     }
 
     // 2. Codec & sentinel-shaped name fuzzing
@@ -795,7 +784,7 @@ pub fn run_fuzz(
         );
         let p = tmp_root.join(format!("fuzz_codec_{i}.lean"));
         std::fs::write(&p, src).map_err(|e| e.to_string())?;
-        generated.push((format!("codec_{i}"), p, vec![], 1));
+        generated.push((format!("codec_{i}"), p, 1));
     }
 
     // 3. Inductive / MData / Proj / Quot.lift / deep-delta shapes (verified by stock leanchecker!)
@@ -832,7 +821,7 @@ pub fn run_fuzz(
         }
         let p = tmp_root.join(format!("fuzz_ind_{r}.lean"));
         std::fs::write(&p, src).map_err(|e| e.to_string())?;
-        generated.push((format!("ind_d{depth}_k{kind}_r{r}"), p, vec![], 1));
+        generated.push((format!("ind_d{depth}_k{kind}_r{r}"), p, 1));
     }
 
     // 4. Universe-polymorphic cache-key fuzzing
@@ -857,7 +846,7 @@ pub fn run_fuzz(
         );
         let p = tmp_root.join(format!("fuzz_univ_{r}.lean"));
         std::fs::write(&p, src).map_err(|e| e.to_string())?;
-        generated.push((format!("univ_r{r}"), p, vec![], 1));
+        generated.push((format!("univ_r{r}"), p, 1));
     }
 
     let threads = jobs.unwrap_or_else(|| {
@@ -875,26 +864,14 @@ pub fn run_fuzz(
         generated
             .par_iter()
             .enumerate()
-            .map(|(idx, (label, path, env_owned, rep))| {
-                let env_refs: Vec<(&str, &str)> = env_owned
-                    .iter()
-                    .map(|(k, v)| (k.as_str(), v.as_str()))
-                    .collect();
+            .map(|(idx, (label, path, rep))| {
                 let sub_tmp = tmp_root.join(format!("run_{idx}_{label}"));
                 let _ = std::fs::create_dir_all(&sub_tmp);
-                verify_lean_case(
-                    &slean,
-                    &stock,
-                    stock_ver,
-                    path,
-                    &sub_tmp,
-                    &env_refs,
-                    Some(*rep),
-                )
-                .map_err(|mut f| {
-                    f.name = label.clone();
-                    f
-                })
+                verify_lean_case(&slean, &stock, stock_ver, path, &sub_tmp, &[], Some(*rep))
+                    .map_err(|mut f| {
+                        f.name = label.clone();
+                        f
+                    })
             })
             .collect()
     });
