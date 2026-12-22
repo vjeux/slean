@@ -14,7 +14,6 @@ use lean_types::lean::data::s_map::SMapApi as _;
 use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi as _};
 use lean_types::lean::linter::env_linter::basic::{NamedEnvLinter, NamedEnvLinterApi as _};
 use lean_types::lean::message::{MessageData, MessageDataApi as _};
 use lean_types::monad::CoreM;
@@ -148,28 +147,6 @@ pub(crate) fn add_message_context_partial(m: &CoreM<'_>, msg: MessageData) -> Me
     MessageData::with_context(ctx, msg)
 }
 
-/// `mkConstWithLevelParams declName` at `CoreM`: the constant at its universe parameters, or
-/// `throwUnknownConstant` through `getConstVal`.
-fn mk_const_with_level_params(m: &mut CoreM<'_>, n: &Name) -> R<Expr> {
-    use lean_types::lean::declaration::ConstantValApi as _;
-    let env = core_env(m);
-    match crate::env::environment::find_const_val_q(env, n.clone(), false).get() {
-        Some(v) => {
-            let us: Vec<lean_types::lean::level::Level> = v
-                .level_params()
-                .iter()
-                .map(|p| lean_types::lean::level::Level::param(p.clone()))
-                .collect();
-            Ok(Expr::r#const(n.clone(), lean_types::List::from_vec(us)))
-        }
-        None => crate::elab::info_tree::main::throw_unknown_constant_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(n.clone())),
-        )
-        .map(|_| unreachable!("throwUnknownConstant returned")),
-    }
-}
-
 /// `findDeclarationRanges? declName` at `CoreM` (Lean/DeclarationRange.lean): the ranges of the
 /// declaration (of the declaration an auxiliary recursor, `noConfusion` or recursor belongs to),
 /// at the exported level then the server level, else the builtin ranges.
@@ -232,15 +209,7 @@ fn find_declaration_ranges_q(m: &CoreM<'_>, decl: &Name) -> Option<DeclarationRa
 fn find_module_of_q(m: &mut CoreM<'_>, decl: &Name) -> R<Option<Name>> {
     let env = core_env(m);
     // `discard <| getConstInfo declName`.
-    if crate::env::environment::find_q(env.clone(), decl.clone(), false)
-        .get()
-        .is_none()
-    {
-        crate::elab::info_tree::main::throw_unknown_constant_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(decl.clone())),
-        )?;
-    }
+    crate::core::rt::monad_env::get_const_info(m, decl.clone())?;
     Ok(crate::env::environment::get_module_idx_for_q(&env, decl)
         .get()
         .map(|i| {
@@ -340,7 +309,7 @@ pub fn print_warning(
     if use_error_format {
         if let Some(range) = find_declaration_ranges_q(m, decl) {
             let pos = range.range().pos().clone();
-            let e = mk_const_with_level_params(m, decl)?;
+            let e = crate::core::rt::monad_env::mk_const_with_level_params(m, decl)?;
             let fp = crate::data::vocab::message::message_of_format(Format::text(
                 file_path.to_string().clone(),
             ));
@@ -359,7 +328,7 @@ pub fn print_warning(
             return Ok(add_message_context_partial(m, text));
         }
     }
-    let e = mk_const_with_level_params(m, decl)?;
+    let e = crate::core::rt::monad_env::mk_const_with_level_params(m, decl)?;
     let text = cat(vec![
         msg("#check "),
         crate::data::vocab::message_format::of_expr_port(e),

@@ -615,20 +615,21 @@ pub(crate) fn add_panel_widget_env(
     env: lean_types::lean::environment::LeanEnvironment,
     h: u64,
     n: Name,
-    kind: u8,
+    kind: lean_types::lean::attributes::AttributeKind,
     ns: Name,
 ) -> lean_types::lean::environment::LeanEnvironment {
+    use lean_types::lean::attributes::AttributeKind;
     let entry: Prod<Hash, Name> = Prod::new(Boxed::new(h), n);
     match kind {
-        0 => {
+        AttributeKind::Global => {
             crate::env::scoped_env_extension::add_entry(panel_widgets_ext(), env, entry.into_obj())
         }
-        1 => crate::env::scoped_env_extension::add_local_entry(
+        AttributeKind::Local => crate::env::scoped_env_extension::add_local_entry(
             panel_widgets_ext(),
             env,
             entry.into_obj(),
         ),
-        _ => crate::env::scoped_env_extension::add_scoped_entry(
+        AttributeKind::Scoped => crate::env::scoped_env_extension::add_scoped_entry(
             panel_widgets_ext(),
             env,
             ns,

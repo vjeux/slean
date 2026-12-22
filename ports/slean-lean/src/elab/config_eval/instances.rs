@@ -716,8 +716,7 @@ pub fn eval_list_expr(m: &mut MetaM<'_>, ev: &Obj, e: &Expr, did_whnf: bool) -> 
             .into_iter()
             .reduce(MessageData::compose)
             .unwrap();
-            super::basic::imports::throw_error_meta(m, msg)?;
-            unreachable!("throwError returned");
+            return crate::core::rt::monad_env::throw_error(m, msg);
         }
         e = crate::meta::whnf::exports::whnf_imp(m, e)?;
         did_whnf = true;

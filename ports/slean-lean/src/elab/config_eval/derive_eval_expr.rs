@@ -432,7 +432,7 @@ fn meta_eval_instance_cmd(
             .into_iter()
             .reduce(MessageData::compose)
             .expect("parts");
-            return crate::elab::throw::throw_error_at(t, type_ref, msg);
+            return crate::elab::log::throw_error_at(t, type_ref, msg);
         }
     };
     use crate::core::rt::core_m::CoreOps as _;

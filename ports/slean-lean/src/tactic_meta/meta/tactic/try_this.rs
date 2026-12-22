@@ -118,7 +118,7 @@ pub fn add_suggestions(
     footer: MessageData,
 ) -> CoreResult<()> {
     if suggestions.is_empty() {
-        return crate::tactic_meta::helpers::throw_error_at(
+        return crate::core::rt::monad_env::throw_error_at(
             c,
             r#ref,
             crate::core::rt::message::of_str("No suggestions available"),

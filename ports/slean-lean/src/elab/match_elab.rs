@@ -195,18 +195,6 @@ fn trace_match<'a, M: crate::core::rt::trace::TraceM<'a>>(
     crate::core::rt::trace::trace(m, ELAB_MATCH.get(), msg)
 }
 
-/// `throwError msg` at a monad at or above `MetaM`.
-fn throw_error_m<'a, M: crate::core::rt::trace::TraceM<'a>, T>(
-    m: &mut M,
-    msg: MessageData,
-) -> Result<T> {
-    use crate::core::rt::CoreOps;
-    use lean_types::lean::exception::ExceptionApi;
-    let r = m.trace_core().ref_();
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(r, msg))
-}
-
 fn has_loose_bvars(e: &Expr) -> bool {
     use lean_types::expr_data::ExprDataApi;
     e.loose_bvar_range() > 0
@@ -455,7 +443,7 @@ pub fn elab_discrs_with_match_type(
                     discr_stxs.len(),
                     " expected"
                 );
-                return throw_error_m(m, msg);
+                return crate::core::rt::monad_env::throw_error(m, msg);
             }
         }
     }
@@ -874,7 +862,7 @@ pub fn throw_invalid_pattern(m: &mut MetaM<'_>, e: Expr) -> Result<Obj> {
         mtext("Invalid pattern"),
         crate::data::vocab::message_format::indent_expr_port(e),
     );
-    throw_error_m(m, msg)
+    crate::core::rt::monad_env::throw_error(m, msg)
 }
 
 /// `ToDepElimPattern.isExplicitPatternVar e`: `e` is a pattern variable the user wrote.
@@ -1004,7 +992,7 @@ pub fn normalize(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<Expr> {
         if !(is_fvar(&crate::data::vocab::expr::consume_mdata(&x))
             && is_fvar(&crate::data::vocab::expr::consume_mdata(&h)))
         {
-            return throw_error_m(
+            return crate::core::rt::monad_env::throw_error(
                 m,
                 mtext("Unexpected occurrence of auxiliary declaration 'namedPattern'"),
             );
@@ -1247,7 +1235,7 @@ pub fn to_pattern(m: &mut MetaM<'_>, e: Expr) -> Result<Pattern> {
             (ExprView::Fvar { fvar_id: x }, ExprView::Fvar { fvar_id: h }) => {
                 Ok(Pattern::r#as(x.clone(), p, h.clone()))
             }
-            _ => throw_error_m(
+            _ => crate::core::rt::monad_env::throw_error(
                 m,
                 mtext("Unexpected occurrence of auxiliary declaration 'namedPattern'"),
             ),
@@ -1470,7 +1458,7 @@ pub fn main(
                 ),
                 crate::data::vocab::message::indent_d(joined),
             );
-            return with_in_pattern(m, |m| throw_error_m(m, msg));
+            return with_in_pattern(m, |m| crate::core::rt::monad_env::throw_error(m, msg));
         }
     }
     let packed = crate::elab::match_elab::main_pack(m.inner_mut(), pattern_vars, ps, match_type)?;
@@ -2307,7 +2295,7 @@ pub fn elab_match_aux(
         let mut generalizing_q = generalizing_q;
         if !is_none_stx(&match_opt_motive) {
             if generalizing_q.get().map(|g| g.get()) == Some(true) {
-                return throw_error_m(
+                return crate::core::rt::monad_env::throw_error(
                     m,
                     mtext(
                         "The '(generalizing := true)' parameter is not supported when the 'match' motive is explicitly provided",
@@ -2719,7 +2707,7 @@ pub fn elab_match_default(
     if !is_none_stx(&match_opt_motive) && discrs.iter().any(|d| !is_none_stx(&arg(d, 0))) {
         let mo = match_opt_motive.clone();
         return tem::with_ref(m, &mo, |m| {
-            throw_error_m(
+            crate::core::rt::monad_env::throw_error(
                 m,
                 mtext(
                     "match motive should not be provided when discriminants with equality proofs are used",
@@ -2849,7 +2837,7 @@ pub fn elab_patterns(
                     idx,
                     " discriminants, but more were found"
                 );
-                return throw_error_m(m, msg);
+                return crate::core::rt::monad_env::throw_error(m.inner_mut(), msg);
             };
             let (d, b) = (binder_type.clone(), body.clone());
             let s = crate::elab::term::term_elab_m::save_state(m)?;
@@ -3262,7 +3250,10 @@ fn elab_alt_rhs_body(
             LOption::none(),
             &LArray::new(),
         )?;
-        return throw_error_m(m, mcat(mtext("Type mismatch: Alternative "), msg));
+        return crate::core::rt::monad_env::throw_error(
+            m,
+            mcat(mtext("Type mismatch: Alternative "), msg),
+        );
     }
     let mut xs: Vec<Expr> = alt_lhs
         .fvar_decls()

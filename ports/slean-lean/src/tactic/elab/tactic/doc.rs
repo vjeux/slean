@@ -70,11 +70,11 @@ fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LStrin
 }
 
 fn throw_at<T>(c: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> MetaResult<T> {
-    crate::elab::syntax::throw_error_at_cmd(c, r, msg)
+    crate::elab::log::throw_error_at(c, r, msg)
 }
 
 fn throw<T>(c: &mut CommandM<'_>, msg: &str) -> MetaResult<T> {
-    crate::elab::syntax::throw_error_cmd(c, crate::tactic::calls::string_to_message_data(msg))
+    crate::elab::log::throw_error(c, crate::tactic::calls::string_to_message_data(msg))
 }
 
 fn env(c: &CommandM<'_>) -> LeanEnvironment {
@@ -725,7 +725,7 @@ fn get_doc_string_text(
     if let Some(text) = crate::parser::safe::doc_extension::extract_doc_string_text(&raw) {
         return Ok(text);
     }
-    crate::elab::syntax::throw_error_at_cmd(
+    crate::elab::log::throw_error_at(
         c,
         &raw,
         crate::m!(

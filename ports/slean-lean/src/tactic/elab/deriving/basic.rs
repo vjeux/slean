@@ -329,7 +329,7 @@ pub fn apply_deriving_handlers(
                         .map(|hs| visible_handlers(&env, class_name, hs))
                         .filter(|hs| !hs.is_empty());
                     let Some(handlers) = handlers else {
-                        return crate::elab::syntax::throw_error_cmd(
+                        return crate::elab::log::throw_error(
                             m,
                             crate::m!(
                                 "No deriving handlers have been implemented for class `",
@@ -362,7 +362,7 @@ pub fn apply_deriving_handlers(
                             )
                         })
                         .collect();
-                    crate::elab::syntax::throw_error_cmd(
+                    crate::elab::log::throw_error(
                         m,
                         crate::m!(
                             "None of the deriving handlers for class `",
@@ -808,7 +808,7 @@ mod delta {
                 "`, not a class:",
                 indent_expr(&class_expr)
             );
-            return crate::tactic::meta::tactic::util::throw_error(m.inner_mut(), msg);
+            return crate::core::rt::monad_env::throw_error(m, msg);
         };
         let mut inst_mvars = Vec::new();
         for (x, bi) in xs.iter().zip(&bis) {
@@ -1123,7 +1123,7 @@ mod process {
     }
 
     fn throw<T>(m: &mut TermM<'_>, msg: lean_types::lean::message::MessageData) -> R<T> {
-        crate::tactic::meta::tactic::util::throw_error(m.inner_mut(), msg)
+        crate::core::rt::monad_env::throw_error(m, msg)
     }
 
     /// `withReader` on the `MetaM` layer: `k` under the `Meta.Context` `ctx`.
@@ -1316,13 +1316,10 @@ mod process {
             {
                 Some(c) => c,
                 None => {
-                    return match crate::meta::imports::throw_unknown_constant::<Obj>(
-                        m.inner_mut(),
+                    return crate::core::rt::monad_env::throw_unknown_constant(
+                        m,
                         decl_name.clone(),
-                    ) {
-                        Err(e) => Err(e),
-                        Ok(_) => unreachable!("throwUnknownConstant throws"),
-                    };
+                    );
                 }
             };
             let value = match info.view() {
@@ -1764,7 +1761,7 @@ mod def_deriving {
                                 msg,
                             );
                         }
-                        crate::elab::info_tree::main::mk_const_with_level_params(
+                        crate::core::rt::monad_env::mk_const_with_level_params(
                             m.inner_mut().inner_mut(),
                             &decl_name,
                         )?

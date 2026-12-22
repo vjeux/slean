@@ -2,7 +2,10 @@
 //! names built once per process (spec 002 FR16), messages and `throwError` as Lean's
 //! `MonadError` instances compose them, traces, and `unreachable!` panics as Lean reports them.
 
-use crate::core::rt::CoreOps;
+pub(crate) use crate::core::rt::monad_env::{
+    get_const_info_ctor, get_const_info_defn, get_const_info_induct, mk_const_with_level_params,
+    throw_error, throw_error_at,
+};
 pub(crate) use crate::core::rt::names::name_dotted as name_of;
 use crate::core::rt::trace::TraceM;
 use lean_obj::{HashEq, LArray, LString, Nat, Obj, Value};
@@ -189,25 +192,6 @@ pub(crate) fn replace_ref(r: &Syntax, old: &Syntax) -> Syntax {
     slean_init::core_data::init::prelude::replace_ref(r, old)
 }
 
-/// `throwError msg` in a monad at or above `MetaM` (its `MonadError` instance:
-/// `throw (.error (← getRef) (← addMessageContext msg))`).
-pub(crate) fn throw_error<'a, M: TraceM<'a>, T>(m: &mut M, msg: MessageData) -> R<T> {
-    let r = m.trace_core().ref_();
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(r, msg))
-}
-
-/// `throwErrorAt ref msg` (`withRef ref (throwError msg)`).
-pub(crate) fn throw_error_at<'a, M: TraceM<'a>, T>(
-    m: &mut M,
-    r: &Syntax,
-    msg: MessageData,
-) -> R<T> {
-    let r = replace_ref(r, &m.trace_core().ref_());
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(r, msg))
-}
-
 /// `trace[cls] msg`: `msg` built only when the class is enabled.
 pub(crate) fn trace<'a, M: TraceM<'a>>(
     m: &mut M,
@@ -281,89 +265,6 @@ pub(crate) fn pack_captures(objs: Vec<lean_obj::Obj>) -> Vec<lean_obj::Obj> {
 pub(crate) fn captured<T: lean_obj::Value>(caps: &[lean_obj::Obj], i: usize) -> T {
     let packed = lean_obj::LArray::<lean_obj::Obj>::cast_ref(&caps[0]);
     T::from_obj(packed.get(i).expect("a packed capture").clone())
-}
-
-/// `getConstInfoCtor`/`getConstInfoInduct`/`getConstInfoDefn c` in a monad at or above `CoreM`:
-/// the constant when it is of the kind (`isCtor?` and the like, on `Environment.find?`), else
-/// `throwError "`c` is not <what>"` (Lean source: src/Lean/MonadEnv.lean).
-fn const_info_of<'a, M: TraceM<'a>, T>(
-    m: &mut M,
-    c: Name,
-    what: &str,
-    pick: impl Fn(&lean_types::lean::declaration::ConstantInfo) -> Option<T>,
-) -> R<T> {
-    let env = m.trace_core().env();
-    let found = crate::env::environment::find_q(env, c.clone(), false);
-    if let Some(v) = found.get().and_then(&pick) {
-        return Ok(v);
-    }
-    let msg = crate::m!(
-        "`",
-        crate::data::vocab::message_format::of_const_name_port(c, false),
-        what
-    );
-    throw_error(m, msg)
-}
-
-/// `getConstInfoCtor c`.
-pub(crate) fn get_const_info_ctor<'a, M: TraceM<'a>>(
-    m: &mut M,
-    c: Name,
-) -> R<lean_types::lean::declaration::ConstructorVal> {
-    use lean_types::lean::declaration::ConstantInfoView;
-    const_info_of(m, c, "` is not a constructor", |i| match i.view() {
-        ConstantInfoView::CtorInfo { val } => Some(val.clone()),
-        _ => None,
-    })
-}
-
-/// `getConstInfoInduct c`.
-pub(crate) fn get_const_info_induct<'a, M: TraceM<'a>>(
-    m: &mut M,
-    c: Name,
-) -> R<lean_types::lean::declaration::InductiveVal> {
-    use lean_types::lean::declaration::ConstantInfoView;
-    const_info_of(m, c, "` is not an inductive type", |i| match i.view() {
-        ConstantInfoView::InductInfo { val } => Some(val.clone()),
-        _ => None,
-    })
-}
-
-/// `getConstInfoDefn c`.
-pub(crate) fn get_const_info_defn<'a, M: TraceM<'a>>(
-    m: &mut M,
-    c: Name,
-) -> R<lean_types::lean::declaration::DefinitionVal> {
-    use lean_types::lean::declaration::ConstantInfoView;
-    const_info_of(m, c, "` is not a definition", |i| match i.view() {
-        ConstantInfoView::DefnInfo { val } => Some(val.clone()),
-        _ => None,
-    })
-}
-
-/// `mkConstWithLevelParams c` at `MetaM` (or the `MetaM` under `TermElabM`): `getConstVal c`
-/// (`Environment.findConstVal?`, else `throwUnknownConstant`), the constant at its level
-/// parameters (Lean source: src/Lean/MonadEnv.lean).
-pub(crate) fn mk_const_with_level_params(
-    m: &mut lean_types::monad::MetaM<'_>,
-    c: Name,
-) -> R<lean_types::lean::expr::Expr> {
-    use lean_types::lean::declaration::ConstantValApi as _;
-    use lean_types::lean::level::{Level, LevelApi as _};
-    let env = m.inner().env();
-    let val = match crate::env::environment::find_const_val_q(env, c.clone(), false).get() {
-        Some(v) => v.clone(),
-        None => return crate::core::rt::monad_env::throw_unknown_constant(m, c),
-    };
-    let levels: Vec<Level> = val
-        .level_params()
-        .iter()
-        .map(|p| Level::param(p.clone()))
-        .collect();
-    Ok(lean_types::lean::expr::Expr::r#const(
-        c,
-        lean_types::List::from_vec(levels),
-    ))
 }
 
 /// `setReducibilityStatus declName s` (`modifyEnv fun env => setReducibilityStatusCore env

@@ -217,16 +217,6 @@ pub(crate) fn command_add_message_context(
     ))
 }
 
-/// `throwError msg` at `CommandElabM`: at the current reference.
-pub fn throw_error_cmd<T>(
-    m: &mut CommandM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> Result<T, Exception> {
-    let r = crate::elab::command::get_ref(m)?;
-    let msg = command_add_message_context(m, msg)?;
-    Err(Exception::error(r, msg))
-}
-
 /// `addTrace cls msg` at `CommandElabM`: the message with its context at the current reference,
 /// pushed on the command state's traces (not collapsed, no result or times; Lean source:
 /// src/Lean/Util/Trace.lean). Added by elab-decl for MutualInductive's port.
@@ -257,18 +247,6 @@ pub fn add_trace_cmd(
         s.with_trace_state(ts.with_traces(traces))
     });
     Ok(())
-}
-
-/// `throwErrorAt ref msg` at `CommandElabM`: `withRef ref (throwError msg)`.
-pub fn throw_error_at_cmd<T>(
-    m: &mut CommandM<'_>,
-    r#ref: &Syntax,
-    msg: lean_types::lean::message::MessageData,
-) -> Result<T, Exception> {
-    let old = crate::elab::command::get_ref(m)?;
-    let r = slean_init::core_data::init::prelude::replace_ref(r#ref, &old);
-    let msg = command_add_message_context(m, msg)?;
-    Err(Exception::error(r, msg))
 }
 
 /// `inferMacroRulesAltKind alt`: the kind of the alternative's quoted pattern.
@@ -323,7 +301,7 @@ pub fn expand_no_kind_macro_rules_aux(
         .into_iter()
         .reduce(lean_types::lean::message::MessageData::compose)
         .unwrap();
-        return throw_error_at_cmd(m, &first, msg);
+        return crate::elab::log::throw_error_at(m, &first, msg);
     }
     let mut alts_k = Vec::new();
     for alt in alts {
@@ -402,7 +380,7 @@ pub fn resolve_syntax_kind(m: &mut CommandM<'_>, k: &Name) -> Result<Name, Excep
     let ns = crate::elab::command::get_scope(m)?.curr_namespace().clone();
     match check_syntax_node_kind_at_namespaces(&env, k, &ns) {
         Some(k) => Ok(k),
-        None => throw_error_cmd(
+        None => crate::elab::log::throw_error(
             m,
             crate::m!(
                 "invalid syntax node kind `",
@@ -480,34 +458,6 @@ mod pd_imports {
     pub fn lift_macro_m(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> R {
         crate::elab::util::lift_macro_m(m, &x)
     }
-
-    /// `throwErrorAt ref msg` at `TermElabM` (`elabParserName?`'s specialization).
-    pub fn throw_error_at(
-        m: &mut lean_types::monad::TermM<'_>,
-        r#ref: lean_types::init::prelude::Syntax,
-        msg: lean_types::lean::message::MessageData,
-    ) -> R {
-        crate::elab::term::term_elab_m::with_ref(m, &r#ref, |m| {
-            crate::elab::term::term_elab_m::throw_error(m, msg)
-        })
-    }
-
-    /// `throwError msg` at `TermElabM` (`elabParserName?`'s specialization).
-    pub fn throw_error(
-        m: &mut lean_types::monad::TermM<'_>,
-        msg: lean_types::lean::message::MessageData,
-    ) -> R {
-        crate::elab::term::term_elab_m::throw_error(m, msg)
-    }
-}
-
-fn throw_at_term<T>(
-    m: &mut TermM<'_>,
-    r: &Syntax,
-    msg: lean_types::lean::message::MessageData,
-) -> Result<T, Exception> {
-    pd_imports::throw_error_at(m, r.clone(), msg)?;
-    unreachable!("throwErrorAt returned")
 }
 
 fn md(t: &str) -> lean_types::lean::message::MessageData {
@@ -748,7 +698,7 @@ pub fn check_left_rec(
             crate::data::vocab::message::message_of_name(cat),
             md("`, parser algorithm does not allow this form of left recursion"),
         ]);
-        return throw_at_term(m, &arg(stx, 3), msg);
+        return crate::elab::log::throw_error_at(m.inner_mut(), &arg(stx, 3), msg);
     }
     mark_as_trailing_parser(st, prec.get().cloned().unwrap_or_else(|| Nat::small(0)));
     Ok(true)
@@ -814,7 +764,7 @@ pub fn pd_process(
                         md("unexpected syntax kind of category `syntax`: "),
                         crate::data::vocab::message::message_of_name(kind),
                     ]);
-                    throw_at_term(m, &stx, msg)
+                    crate::elab::log::throw_error_at(m.inner_mut(), &stx, msg)
                 }
             }
         }
@@ -830,7 +780,11 @@ fn pd_process_seq(
     let a = args(stx);
     if check_left_rec(m, ctx, st, &arg(stx, 0))? {
         if a.len() == 1 {
-            return throw_at_term(m, stx, md("invalid atomic left recursive syntax"));
+            return crate::elab::log::throw_error_at(
+                m.inner_mut(),
+                stx,
+                md("invalid atomic left recursive syntax"),
+            );
         }
         let mut ds = Vec::new();
         for x in a.into_iter().skip(1) {
@@ -851,7 +805,11 @@ fn pd_process_seq(
 
 fn ensure_no_prec(m: &mut TermM<'_>, stx: &Syntax) -> Result<(), Exception> {
     if !is_none(&arg(stx, 1)) {
-        return throw_at_term(m, &arg(stx, 1), md("unexpected precedence"));
+        return crate::elab::log::throw_error_at(
+            m.inner_mut(),
+            &arg(stx, 1),
+            md("unexpected precedence"),
+        );
     }
     Ok(())
 }
@@ -865,7 +823,11 @@ fn pd_process_parser_category(
         &crate::elab::quot::get_id(&arg(stx, 0)),
     );
     if ctx.first && cat == ctx.cat_name {
-        return throw_at_term(m, stx, md("invalid atomic left recursive syntax"));
+        return crate::elab::log::throw_error_at(
+            m.inner_mut(),
+            stx,
+            md("invalid atomic left recursive syntax"),
+        );
     }
     let p = pd_imports::lift_macro_m(
         m,
@@ -1065,8 +1027,7 @@ fn pd_process_nullary_or_cat(
                 crate::data::vocab::message::message_of_name(id),
                 md("`"),
             ]);
-            pd_imports::throw_error(m, msg)?;
-            unreachable!("throwError returned")
+            crate::elab::log::throw_error(m.inner_mut(), msg)
         }
     }
 }
@@ -1133,7 +1094,7 @@ fn valid_atom(m: &mut TermM<'_>, stx: &Syntax) -> Result<LString, Exception> {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     };
     if !is_valid_atom(atom.as_str()) {
-        return throw_at_term(m, stx, md("invalid atom"));
+        return crate::elab::log::throw_error_at(m.inner_mut(), stx, md("invalid atom"));
     }
     Ok(atom)
 }
@@ -1522,7 +1483,7 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
                             crate::data::vocab::message::message_of_name(cat_id.clone()),
                             md("`, must be imported publicly"),
                         ]);
-                        return throw_error_at_cmd(m, &sc.cat, msg);
+                        return crate::elab::log::throw_error_at(m, &sc.cat, msg);
                     }
                     es_imports::record_extra_mod_use_from_decl(m, decl, true)?;
                 }
@@ -1532,7 +1493,7 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
                         crate::data::vocab::message::message_of_name(cat_id.clone()),
                         md("`"),
                     ]);
-                    return throw_error_at_cmd(m, &sc.cat, msg);
+                    return crate::elab::log::throw_error_at(m, &sc.cat, msg);
                 }
             }
             crate::elab::macro_arg_util::imports::lift_term_elab_m(
@@ -2299,8 +2260,7 @@ pub fn elab_parser_name_q(
                                 crate::data::vocab::message::message_of_name(cat_id.clone()),
                                 md("`, must be imported publicly"),
                             ]);
-                            pd_imports::throw_error(m, msg)?;
-                            unreachable!("throwError returned");
+                            return crate::elab::log::throw_error(m, msg);
                         }
                         crate::elab::term_ops::record_extra_mod_use_from_decl(
                             m,
@@ -2323,8 +2283,7 @@ pub fn elab_parser_name_q(
                             ),
                             md("` must be marked or imported as `meta` to be used as parser"),
                         ]);
-                        pd_imports::throw_error(m, msg)?;
-                        unreachable!("throwError returned");
+                        return crate::elab::log::throw_error(m, msg);
                     }
                     crate::elab::term_ops::record_extra_mod_use_from_decl(m, parser.clone(), true)?;
                     add_term_info_const(m, stx, &parser)?;
@@ -2337,7 +2296,7 @@ pub fn elab_parser_name_q(
                     md("ambiguous parser "),
                     crate::data::vocab::message_format::of_syntax(stx.clone()),
                 ]);
-                throw_at_term(m, stx, msg)
+                crate::elab::log::throw_error_at(m, stx, msg)
             }
         }
     }
@@ -2355,7 +2314,7 @@ pub fn elab_parser_name(
                 md("unknown parser "),
                 crate::data::vocab::message_format::of_syntax(stx.clone()),
             ]);
-            throw_at_term(m, stx, msg)
+            crate::elab::log::throw_error_at(m, stx, msg)
         }
     }
 }

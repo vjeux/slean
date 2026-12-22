@@ -4,6 +4,7 @@
 //! the user's functions defined from it with their unfolding equations.
 
 use crate::core::rt::CoreOps;
+use crate::core::rt::monad_env::throw_error;
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use crate::elab::pre_definition::basic::DocCtx;
@@ -44,12 +45,6 @@ fn msg_cat(parts: Vec<MessageData>) -> MessageData {
 /// `trace[Elab.definition.wf] msg`.
 fn trace_wf(m: &mut TermM<'_>, msg: impl FnOnce() -> MessageData) -> R<()> {
     crate::core::rt::trace::trace(m, &name_of(&["Elab", "definition", "wf"]), msg)
-}
-
-/// `throwError msg` in `TermElabM` (message context and macro stack).
-fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> R<T> {
-    crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
-    unreachable!("throwError returned")
 }
 
 /// `withoutModifyingEnv x` in `TermElabM`: `x` runs on the environment with its asynchronous

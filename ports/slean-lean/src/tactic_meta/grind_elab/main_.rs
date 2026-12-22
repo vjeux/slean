@@ -1584,8 +1584,8 @@ pub fn elab_grind_pattern_find_lhs(
             return Ok((decl, Nat::small(xs.len() - i - 1)));
         }
     }
-    crate::tactic::calls::throw_error_at(
-        m.inner_mut(),
+    crate::core::rt::monad_env::throw_error_at(
+        m,
         lhs,
         crate::m!(
             "invalid constraint, `",
@@ -1619,8 +1619,8 @@ pub fn elab_grind_pattern_elab_cnstr_rhs(
     )?;
     let e = m.inner_mut().instantiate_mvars(e);
     if crate::data::util::sorry::has_synthetic_sorry(&e) {
-        return crate::tactic::calls::throw_error_at(
-            m.inner_mut(),
+        return crate::core::rt::monad_env::throw_error_at(
+            m,
             rhs,
             crate::m!("invalid constraint, rhs contains a synthetic `sorry`"),
         );
@@ -1647,15 +1647,15 @@ pub fn elab_grind_pattern_elab_prop(
     )?;
     let e = m.inner_mut().instantiate_mvars(e);
     if crate::data::util::sorry::has_synthetic_sorry(&e) {
-        return crate::tactic::calls::throw_error_at(
-            m.inner_mut(),
+        return crate::core::rt::monad_env::throw_error_at(
+            m,
             term,
             crate::m!("invalid proposition, it contains a synthetic `sorry`"),
         );
     }
     if crate::core::rt::views::ExprExt::has_mvar(&e) {
-        return crate::tactic::calls::throw_error_at(
-            m.inner_mut(),
+        return crate::core::rt::monad_env::throw_error_at(
+            m,
             term,
             crate::m!(
                 "invalid proposition, it contains metavariables",
@@ -1739,8 +1739,8 @@ pub fn elab_grind_pattern_elab_cnstrs(
         } else if &k == C_GUARD.get() {
             Constraint::guard(elab_grind_pattern_elab_prop(m, xs, &arg(c, 1))?)
         } else {
-            return crate::tactic::calls::throw_error_at(
-                m.inner_mut(),
+            return crate::core::rt::monad_env::throw_error_at(
+                m,
                 c,
                 crate::m!("unexpected constraint"),
             );

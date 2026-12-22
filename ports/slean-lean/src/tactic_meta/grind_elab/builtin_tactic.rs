@@ -1823,21 +1823,13 @@ pub fn eval_instantiate_elab_thm(
     boxed
 )]
 pub fn elab_set_option(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
-    let (options, decl) = crate::elab::set_option::elab_set_option(
-        &mut crate::tactic_meta::grind_elab::runtime::InfoHandle(t),
-        &arg(stx, 1),
-        &arg(stx, 3),
-    )?;
+    let (options, decl) = crate::elab::set_option::elab_set_option(t, &arg(stx, 1), &arg(stx, 3))?;
     let id = arg(stx, 1);
     let name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
         &crate::tactic::syntax::get_id(&id),
     );
     with_ref(t, &id, |t| {
-        crate::elab::set_option::check_deprecated_option(
-            &mut crate::tactic_meta::grind_elab::runtime::InfoHandle(t),
-            &name,
-            &decl,
-        )
+        crate::elab::set_option::check_deprecated_option(t, &name, &decl)
     })?;
     let tac = arg(stx, 5);
     crate::tactic_meta::grind_elab::runtime::with_options(

@@ -239,7 +239,7 @@ pub fn register_cbv_simproc(c: &mut CoreM<'_>, decl_name: &Name, keys: Keys) -> 
         .get()
         .is_some()
     {
-        return crate::tactic_meta::helpers::throw_error_core(
+        return crate::core::rt::monad_env::throw_error(
             c,
             m!(
                 "Invalid cbv simproc declaration `",
@@ -249,7 +249,7 @@ pub fn register_cbv_simproc(c: &mut CoreM<'_>, decl_name: &Name, keys: Keys) -> 
         );
     }
     if is_cbv_simproc(c, decl_name)? {
-        return crate::tactic_meta::helpers::throw_error_core(
+        return crate::core::rt::monad_env::throw_error(
             c,
             m!(
                 "Invalid cbv simproc declaration `",
@@ -304,7 +304,7 @@ pub fn erase_cbv_simproc_attr(c: &mut CoreM<'_>, decl_name: &Name) -> CoreResult
         c.env(),
     );
     if !PersistentHashSet::<Name>::cast_ref(s.simproc_names()).contains(decl_name) {
-        return crate::tactic_meta::helpers::throw_error_core(
+        return crate::core::rt::monad_env::throw_error(
             c,
             m!(
                 "`",
@@ -550,7 +550,7 @@ fn add_cbv_simproc_attr_core(
             crate::data::vocab::message_format::of_const_name_port(decl_name, false),
             "` is not a cbv simproc"
         );
-        return crate::tactic_meta::helpers::throw_error_core(c, msg);
+        return crate::core::rt::monad_env::throw_error(c, msg);
     };
     let entry = CbvSimprocEntry::mk(CbvSimprocOLeanEntry::mk(decl_name, phase, keys), proc);
     crate::tactic_meta::helpers::scoped_env_extension_add_core(

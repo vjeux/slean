@@ -4,10 +4,10 @@
 
 #![forbid(unsafe_code)]
 
-use lean_obj::{LString, Obj};
+use lean_obj::LString;
 use lean_types::init::prelude::{Name, NameView, Syntax};
 use lean_types::lean::declaration::{
-    ConstantInfo, ConstantInfoView, ConstantValApi as _, InductiveVal, InductiveValApi as _,
+    ConstantInfoView, ConstantValApi as _, InductiveVal, InductiveValApi as _,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprApi as _};
@@ -17,27 +17,12 @@ use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
-/// `getConstInfo n` at `TermElabM` (`ensureEvalExpr.getIndType`'s specialization).
-fn get_const_info(m: &mut TermM<'_>, n: Name) -> Result<ConstantInfo, Exception> {
-    crate::elab::term_ops::get_const_info(m, n)
-}
-
-/// `throwError msg` at `TermElabM` (`ensureEvalExpr.getIndType`'s specialization).
-fn throw_error(m: &mut TermM<'_>, msg: MessageData) -> Result<Obj, Exception> {
-    crate::elab::term::term_elab_m::throw_error(m, msg)
-}
-
 fn md(t: &str) -> MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 fn cat(parts: Vec<MessageData>) -> MessageData {
     parts.into_iter().reduce(MessageData::compose).unwrap()
-}
-
-fn fail<T>(m: &mut TermM<'_>, msg: MessageData) -> R<T> {
-    throw_error(m, msg)?;
-    unreachable!("throwError returned")
 }
 
 fn const_msg(n: &Name, rest: &str) -> MessageData {
@@ -55,7 +40,7 @@ pub fn get_ind_type(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<Induct
     crate::elab::term::term_elab_m::with_ref(m, type_ref, |m| {
         let w = crate::meta::meta_basic::exports::whnf_r(m.inner_mut(), ty.clone())?;
         let Some(n) = crate::data::vocab::expr::const_name_q(&w).get().cloned() else {
-            return fail(
+            return crate::core::rt::monad_env::throw_error(
                 m,
                 cat(vec![
                     md("`"),
@@ -64,9 +49,12 @@ pub fn get_ind_type(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<Induct
                 ]),
             );
         };
-        let info = get_const_info(m, n.clone())?;
+        let info = crate::core::rt::monad_env::get_const_info(m, n.clone())?;
         let ConstantInfoView::InductInfo { val } = info.view() else {
-            return fail(m, const_msg(&n, "` is not an inductive type"));
+            return crate::core::rt::monad_env::throw_error(
+                m,
+                const_msg(&n, "` is not an inductive type"),
+            );
         };
         let ival = val.clone();
         if !(ival
@@ -78,13 +66,16 @@ pub fn get_ind_type(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<Induct
             && ival.num_params().to_small() == Some(0)
             && ival.num_indices().to_small() == Some(0))
         {
-            return fail(
+            return crate::core::rt::monad_env::throw_error(
                 m,
                 const_msg(&n, "` has universe parameters, parameters, or indices"),
             );
         }
         if ival.num_nested().to_small() != Some(0) || ival.is_reflexive() {
-            return fail(m, const_msg(&n, "` has unsupported recursion"));
+            return crate::core::rt::monad_env::throw_error(
+                m,
+                const_msg(&n, "` has unsupported recursion"),
+            );
         }
         Ok(ival)
     })
@@ -138,7 +129,7 @@ pub fn extra_deps(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<Vec<Expr
                     crate::data::vocab::message_format::of_const_name_port(ctor.clone(), false),
                     md("` must be explicit"),
                 ]);
-                return fail(m, msg);
+                return crate::core::rt::monad_env::throw_error(m, msg);
             }
             for x in xs {
                 let x_ty =
@@ -151,7 +142,7 @@ pub fn extra_deps(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<Vec<Expr
                         crate::data::vocab::message_format::of_const_name_port(ctor.clone(), false),
                         md("` is dependent"),
                     ]);
-                    return fail(m, msg);
+                    return crate::core::rt::monad_env::throw_error(m, msg);
                 }
                 if x_ty == ty {
                     continue;

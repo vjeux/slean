@@ -1871,7 +1871,6 @@ pub fn open(m: &mut DocM<'_>, n: TSyntax, scoped: u8, only: &Obj) -> R<Blk> {
     let nss = crate::env::resolve_name::direct::resolve_namespace(
         crate::doc::elab::doc_string::term(m),
         n.raw(),
-        &mut crate::elab::log::term_add_error_message_context,
     )?;
     if only.is_empty() {
         for ns in nss.iter() {

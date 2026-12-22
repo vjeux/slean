@@ -89,7 +89,7 @@ fn larray<T: Value + Clone>(xs: &[T]) -> LArray<T> {
 }
 
 fn throw<T>(m: &mut MetaM<'_>, msg: MessageData) -> MetaResult<T> {
-    crate::tactic_meta::helpers::throw_error_meta(m, msg)
+    crate::core::rt::monad_env::throw_error(m, msg)
 }
 
 fn panic_at<T>(m: &mut MetaM<'_>, decl: &str, line: usize, col: usize, msg: &str) -> MetaResult<T> {
@@ -1753,69 +1753,24 @@ pub fn abstract_independent_mvars(
 }
 
 use lean_types::lean::declaration::{
-    ConstantInfo, ConstantInfoView, ConstantValApi, Declaration, DeclarationApi, DefinitionVal,
-    DefinitionValApi, InductiveVal, RecursorVal, TheoremValApi,
+    ConstantValApi, Declaration, DeclarationApi, DefinitionVal, DefinitionValApi, TheoremValApi,
 };
 use lean_types::lean::elab::pre_definition::fixed_params::{FixedParamPerms, FixedParamPermsApi};
 use lean_types::lean::meta::tactic::fun_ind_info::{FunIndInfo, FunIndInfoApi, FunIndParamKind};
 
-/// `getConstInfo n` in `MetaM`.
-fn get_const_info(m: &mut MetaM<'_>, n: &Name) -> MetaResult<ConstantInfo> {
-    crate::core::rt::monad_env::get_const_info(m, n.clone())
-}
-
-/// `(← getEnv).find? n`.
-fn env_find(m: &MetaM<'_>, n: &Name) -> Option<ConstantInfo> {
-    crate::env::environment::find_q(m.env(), n.clone(), false)
-        .get()
-        .cloned()
-}
+use crate::core::rt::monad_env::mk_const_with_level_params;
+use crate::core::rt::monad_env::{
+    get_const_info, get_const_info_defn, get_const_info_induct, get_const_info_rec,
+};
 
 fn of_const_name(n: &Name) -> MessageData {
     crate::data::vocab::message_format::of_const_name_port(n.clone(), false)
-}
-
-/// `getConstInfoDefn n`.
-fn get_const_info_defn(m: &mut MetaM<'_>, n: &Name) -> MetaResult<DefinitionVal> {
-    if let Some(ci) = env_find(m, n) {
-        if let ConstantInfoView::DefnInfo { val } = ci.view() {
-            return Ok(val.clone());
-        }
-    }
-    throw(m, m!("`", of_const_name(n), "` is not a definition"))
-}
-
-/// `getConstInfoInduct n`.
-fn get_const_info_induct(m: &mut MetaM<'_>, n: &Name) -> MetaResult<InductiveVal> {
-    if let Some(ci) = env_find(m, n) {
-        if let ConstantInfoView::InductInfo { val } = ci.view() {
-            return Ok(val.clone());
-        }
-    }
-    throw(m, m!("`", of_const_name(n), "` is not an inductive type"))
-}
-
-/// `getConstInfoRec n`.
-fn get_const_info_rec(m: &mut MetaM<'_>, n: &Name) -> MetaResult<RecursorVal> {
-    if let Some(ci) = env_find(m, n) {
-        if let ConstantInfoView::RecInfo { val } = ci.view() {
-            return Ok(val.clone());
-        }
-    }
-    throw(m, m!("`", of_const_name(n), "` is not a recursor"))
 }
 
 /// `mkConst n (lps.map mkLevelParam)`.
 fn mk_const_level_params(n: &Name, lps: &List<Name>) -> Expr {
     let us: Vec<Level> = lps.iter().map(|p| Level::param(p.clone())).collect();
     Expr::r#const(n.clone(), List::from_vec(us))
-}
-
-/// `mkConstWithLevelParams n`.
-fn mk_const_with_level_params(m: &mut MetaM<'_>, n: &Name) -> MetaResult<Expr> {
-    let ci = get_const_info(m, n)?;
-    let lps = crate::data::vocab::declaration::level_params(&ci);
-    Ok(mk_const_level_params(n, &lps))
 }
 
 /// `realizeConst forConst constName realize`, `realize` a Rust function.
@@ -1933,7 +1888,7 @@ fn derive_unary_induction_do_realize(
     name: &Name,
     induct_name: &Name,
 ) -> MetaResult<()> {
-    let info = get_const_info_defn(m, name)?;
+    let info = get_const_info_defn(m, name.clone())?;
     let info_type = info.to_constant_val().r#type().clone();
     let var_names = forall_telescope(m, info_type.clone(), |m, xs, _| {
         xs.iter()
@@ -2233,7 +2188,7 @@ pub fn project_mutual_induct(
         );
         realize_const(m, &names[0], &induct_name, move |m| {
             let mutual = mi(m)?;
-            let ci = get_const_info(m, &mutual)?;
+            let ci = get_const_info(m, mutual.clone())?;
             let level_params = crate::data::vocab::declaration::level_params(&ci);
             let ci_name = crate::data::vocab::declaration::ci_name(&ci);
             let ci_type = crate::data::vocab::declaration::ci_type(&ci);
@@ -2518,7 +2473,7 @@ fn unpack_mutual_induction_do_realize(
         " (please report this issue)"
     );
     prepend_error(m, msg, |m| {
-        let ci = get_const_info(m, &unary_induct_name)?;
+        let ci = get_const_info(m, unary_induct_name.clone())?;
         let us = crate::data::vocab::declaration::level_params(&ci);
         let ci_name = crate::data::vocab::declaration::ci_name(&ci);
         let ci_type = crate::data::vocab::declaration::ci_type(&ci);
@@ -2786,7 +2741,7 @@ fn derive_induction_structural_do_realize(
 ) -> MetaResult<()> {
     let infos = names
         .iter()
-        .map(|n| get_const_info_defn(m, n))
+        .map(|n| get_const_info_defn(m, n.clone()))
         .collect::<MetaResult<Vec<DefinitionVal>>>()?;
     if infos.is_empty() {
         let _: MetaResult<()> = panic_at(
@@ -2901,12 +2856,12 @@ fn derive_induction_structural_body(
                 );
             }
         };
-        let ind_info = get_const_info_induct(m, &ind_name)?;
+        let ind_info = get_const_info_induct(m, ind_name.clone())?;
         // A `.brecOn` application: the length of the fixed prefix, from the `.rec`'s info (`.brecOn`
         // has a similar structure).
         let rec_info = get_const_info_rec(
             m,
-            &crate::data::vocab::declaration::mk_rec_name(ind_name.clone()),
+            crate::data::vocab::declaration::mk_rec_name(ind_name.clone()),
         )?;
         let np = crate::tactic::calls::nat_to_usize(rec_info.num_params());
         let nm = crate::tactic::calls::nat_to_usize(rec_info.num_motives());
@@ -3611,7 +3566,7 @@ fn derive_cases_do_realize(
     name: &Name,
     cases_name: &Name,
 ) -> MetaResult<()> {
-    let info = get_const_info(m, name)?;
+    let info = get_const_info(m, name.clone())?;
     let info_type = crate::data::vocab::declaration::ci_type(&info);
     let info_lps = crate::data::vocab::declaration::level_params(&info);
     let Some(unfold_eqn_name) =
@@ -3625,7 +3580,7 @@ fn derive_cases_do_realize(
         );
     };
     let value = {
-        let eq_info = get_const_info(m, &unfold_eqn_name)?;
+        let eq_info = get_const_info(m, unfold_eqn_name.clone())?;
         let ty = crate::data::vocab::declaration::ci_type(&eq_info);
         forall_telescope(m, ty, |m, xs, body| {
             let Some((_, _, rhs)) = crate::tactic::calls::eq_q(&body) else {

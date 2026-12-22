@@ -3,8 +3,7 @@
 //! monad at or above `MetaM`, and the `MetaM` binders whose compiled implementation only extends
 //! the local context (their continuation then runs in Rust under the context they built).
 
-use crate::core::rt::CoreOps;
-use crate::core::rt::trace::TraceM;
+pub(crate) use crate::core::rt::monad_env::{throw_error, throw_error_at};
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::exception::{Exception, ExceptionApi};
@@ -27,25 +26,6 @@ pub(crate) fn text(s: &str) -> MessageData {
 pub(crate) fn coerced_text(s: &str) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     crate::data::vocab::message::message_of_format(Format::text(LString::new(s)))
-}
-
-/// `throwError msg` in a monad at or above `MetaM` (its `MonadError` instance:
-/// `throw (.error (← getRef) (← addMessageContext msg))`).
-pub(crate) fn throw_error<'a, M: TraceM<'a>, T>(m: &mut M, msg: MessageData) -> R<T> {
-    let r = m.trace_core().ref_();
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(r, msg))
-}
-
-/// `throwErrorAt ref msg` (`withRef ref (throwError msg)`).
-pub(crate) fn throw_error_at<'a, M: TraceM<'a>, T>(
-    m: &mut M,
-    r: &Syntax,
-    msg: MessageData,
-) -> R<T> {
-    let r = slean_init::core_data::init::prelude::replace_ref(r, &m.trace_core().ref_());
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(r, msg))
 }
 
 /// The Meta context and variable a compiled one-variable binder (`run`, given its continuation)

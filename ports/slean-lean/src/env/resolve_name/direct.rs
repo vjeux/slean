@@ -5,12 +5,11 @@
 //! instance dictionaries (PLAN Phase 1 #5). `getEnv`, `getOptions`, `getCurrNamespace` and
 //! `getOpenDecls` read the `CoreM` state and context, as these monads' instances (lifted from
 //! `CoreM`) do; `MonadLCtx` is the local context the caller passes; `checkPrivateInPublic`'s
-//! warning goes through slean-core's log. The ones that throw take the monad's
-//! `AddErrorMessageContext.add` ([`AddErrorContext`]; `CoreM`'s and `MetaM`'s is slean-core's
-//! `monad_env::default_add`, `TermElabM`'s adds the macro stack).
+//! warning goes through slean-core's log. The ones that throw do so as the handle's monad does
+//! (`core::rt::monad_env::throw_error`).
 
 use crate::core::rt::core_m::CoreResult;
-pub use crate::core::rt::monad_env::AddErrorContext;
+use crate::core::rt::monad_env::throw_error_at;
 use crate::core::rt::trace::{MetaStack, TraceM};
 use crate::data::data::name::{components_rev, get_prefix, is_prefix_of};
 use crate::data::vocab::local_context as ld;
@@ -21,7 +20,6 @@ use lean_types::init::prelude::{
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
 use lean_types::lean::data::persistent_array::PersistentArrayApi as _;
 use lean_types::lean::environment::LeanEnvironmentApi as _;
-use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::local_context::{LocalContext, LocalContextApi as _, LocalDecl};
 use lean_types::lean::message::MessageData;
@@ -521,18 +519,6 @@ fn with_ref_of<'a, H: TraceM<'a>>(h: &H, r: &Syntax) -> Syntax {
     slean_init::core_data::init::prelude::replace_ref(r, h.trace_core().ctx().r#ref())
 }
 
-/// `throwErrorAt r msg`: at `replaceRef r (← getRef)`, through `add`.
-fn throw_error_at<'a, H: TraceM<'a>, T>(
-    h: &mut H,
-    r: &Syntax,
-    msg: MessageData,
-    add: AddErrorContext<'_, H>,
-) -> CoreResult<T> {
-    let r = with_ref_of(h, r);
-    let (r, msg) = add(h, r, msg)?;
-    Err(Exception::error(r, msg))
-}
-
 /// `resolveNamespaceCore id allowEmpty` under `withRef r`: `ResolveName.resolveNamespace` over the
 /// environment, the current namespace and the open declarations; "unknown namespace" when empty
 /// unless `allowEmpty`.
@@ -541,7 +527,6 @@ fn resolve_namespace_core_at<'a, H: TraceM<'a>>(
     r: &Syntax,
     id: &Name,
     allow_empty: bool,
-    add: AddErrorContext<'_, H>,
 ) -> CoreResult<List<Name>> {
     let core = h.trace_core();
     let env = core.with_state(|s| s.env().clone());
@@ -556,18 +541,14 @@ fn resolve_namespace_core_at<'a, H: TraceM<'a>>(
         let id =
             slean_init::core_data::init::data::to_string::name::name_to_string(id.clone(), true);
         let msg = text_msg(&format!("unknown namespace `{}`", id.as_str()));
-        return throw_error_at(h, r, msg, add);
+        return throw_error_at(h, r, msg);
     }
     Ok(nss)
 }
 
 /// `resolveNamespace id`: the identifier's preresolved namespaces, else `resolveNamespaceCore` of
 /// its name under `withRef id`; "expected identifier" for any other syntax.
-pub fn resolve_namespace<'a, H: TraceM<'a>>(
-    h: &mut H,
-    stx: &Syntax,
-    add: AddErrorContext<'_, H>,
-) -> CoreResult<List<Name>> {
+pub fn resolve_namespace<'a, H: TraceM<'a>>(h: &mut H, stx: &Syntax) -> CoreResult<List<Name>> {
     match stx.view() {
         SyntaxView::Ident {
             val, preresolved, ..
@@ -581,12 +562,12 @@ pub fn resolve_namespace<'a, H: TraceM<'a>>(
                 .collect();
             if pre.is_empty() {
                 let val = val.clone();
-                resolve_namespace_core_at(h, stx, &val, false, add)
+                resolve_namespace_core_at(h, stx, &val, false)
             } else {
                 Ok(List::from_vec(pre))
             }
         }
-        _ => throw_error_at(h, stx, text_msg("expected identifier"), add),
+        _ => throw_error_at(h, stx, text_msg("expected identifier")),
     }
 }
 
@@ -594,11 +575,7 @@ pub fn resolve_namespace<'a, H: TraceM<'a>>(
 /// identifier's preresolved declarations without fields, else under `withRef stx` the
 /// interpretations of its name without fields (`resolveGlobalName`, then `filterFieldList`'s
 /// "unknown constant" when none is left); "expected identifier" for any other syntax.
-pub fn resolve_global_const<'a, H: TraceM<'a>>(
-    h: &mut H,
-    stx: &Syntax,
-    add: AddErrorContext<'_, H>,
-) -> CoreResult<List<Name>> {
+pub fn resolve_global_const<'a, H: TraceM<'a>>(h: &mut H, stx: &Syntax) -> CoreResult<List<Name>> {
     match stx.view() {
         SyntaxView::Ident {
             val, preresolved, ..
@@ -624,11 +601,11 @@ pub fn resolve_global_const<'a, H: TraceM<'a>>(
                 .map(|p| p.fst().clone())
                 .collect();
             if cs.is_empty() {
-                return crate::core::rt::monad_env::throw_unknown_constant_at_with(h, &r, val, add);
+                return crate::core::rt::monad_env::throw_unknown_constant_at(h, &r, val);
             }
             Ok(List::from_vec(cs))
         }
-        _ => throw_error_at(h, stx, text_msg("expected identifier"), add),
+        _ => throw_error_at(h, stx, text_msg("expected identifier")),
     }
 }
 
@@ -638,7 +615,6 @@ pub fn ensure_non_ambiguous<'a, H: TraceM<'a>>(
     h: &mut H,
     id: &Syntax,
     cs: &List<Name>,
-    add: AddErrorContext<'_, H>,
 ) -> CoreResult<Name> {
     let mut it = cs.iter();
     match (it.next(), it.next()) {
@@ -677,7 +653,7 @@ pub fn ensure_non_ambiguous<'a, H: TraceM<'a>>(
                 s.as_str(),
                 items.join(", ")
             );
-            throw_error_at(h, id, text_msg(&text), add)
+            throw_error_at(h, id, text_msg(&text))
         }
     }
 }
@@ -687,10 +663,9 @@ pub fn ensure_non_ambiguous<'a, H: TraceM<'a>>(
 pub fn resolve_global_const_no_overload<'a, H: TraceM<'a>>(
     h: &mut H,
     id: &Syntax,
-    add: AddErrorContext<'_, H>,
 ) -> CoreResult<Name> {
-    let cs = resolve_global_const(h, id, &mut *add)?;
-    ensure_non_ambiguous(h, id, &cs, add)
+    let cs = resolve_global_const(h, id)?;
+    ensure_non_ambiguous(h, id, &cs)
 }
 
 /// `ensureReservedNameAvailable declName suffix`: "failed to declare …" (at the current reference)
@@ -699,13 +674,12 @@ pub fn ensure_reserved_name_available<'a, H: TraceM<'a>>(
     h: &mut H,
     decl_name: &Name,
     suffix: &str,
-    add: AddErrorContext<'_, H>,
 ) -> CoreResult<()> {
     let reserved = Name::str(decl_name.clone(), LString::new(suffix));
     let env = h.trace_core().with_state(|s| s.env().clone());
     if crate::env::environment::contains(env, reserved.clone(), true) {
         let msg = super::reserved::reserved_name_not_available_msg(decl_name.clone(), reserved);
-        return crate::core::rt::monad_env::throw_error_with(h, msg, add);
+        return crate::core::rt::monad_env::throw_error(h, msg);
     }
     Ok(())
 }
@@ -716,7 +690,6 @@ pub fn filter_field_list<'a, H: TraceM<'a>>(
     h: &mut H,
     n: &Name,
     cs: &List<Resolution>,
-    add: AddErrorContext<'_, H>,
 ) -> CoreResult<List<Name>> {
     let kept: Vec<Name> = cs
         .iter()
@@ -724,7 +697,7 @@ pub fn filter_field_list<'a, H: TraceM<'a>>(
         .map(|p| p.fst().clone())
         .collect();
     if kept.is_empty() {
-        return crate::core::rt::monad_env::throw_unknown_constant_with(h, n.clone(), add);
+        return crate::core::rt::monad_env::throw_unknown_constant(h, n.clone());
     }
     Ok(List::from_vec(kept))
 }
@@ -735,14 +708,13 @@ pub fn ensure_no_overload<'a, H: TraceM<'a>>(
     h: &mut H,
     n: &Name,
     cs: &List<Name>,
-    add: AddErrorContext<'_, H>,
 ) -> CoreResult<Name> {
     let mut it = cs.iter();
     if let (Some(c), None) = (it.next(), it.next()) {
         return Ok(c.clone());
     }
     let msg = super::consts::ambiguous_identifier_msg(n.clone(), cs);
-    crate::core::rt::monad_env::throw_error_with(h, msg, add)
+    crate::core::rt::monad_env::throw_error(h, msg)
 }
 
 /// `preprocessSyntaxAndResolve stx k`: an identifier's preresolved declarations without fields,
@@ -752,7 +724,6 @@ pub fn preprocess_syntax_and_resolve<'a, H: TraceM<'a>>(
     h: &mut H,
     stx: &Syntax,
     k: &mut dyn FnMut(&mut H, &Syntax, Name) -> CoreResult<List<Name>>,
-    add: AddErrorContext<'_, H>,
 ) -> CoreResult<List<Name>> {
     match stx.view() {
         SyntaxView::Ident {
@@ -773,6 +744,6 @@ pub fn preprocess_syntax_and_resolve<'a, H: TraceM<'a>>(
             let r = with_ref_of(h, stx);
             k(h, &r, val.clone())
         }
-        _ => throw_error_at(h, stx, text_msg("expected identifier"), add),
+        _ => throw_error_at(h, stx, text_msg("expected identifier")),
     }
 }

@@ -4,6 +4,7 @@
 
 pub mod with_weak_namespace;
 
+pub use crate::core::rt::monad_env::throw_error;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
@@ -2807,36 +2808,6 @@ pub fn wrap_async_as_snapshot(
     wrap_async_as_snapshot_red_arg(m, act, cancel_tk_q.into_obj(), desc.into_obj())
 }
 
-/// `throwError msg` in `CommandElabM` (`Lean.throwError` through
-/// `instAddErrorMessageContextCommandElabM`): the reference improved by the macro stack
-/// (`getBetterRef`), the message given the partial context (`addMessageContextPartial`) and the
-/// macro stack (`addMacroStack`).
-pub fn throw_error<T>(
-    m: &mut CommandM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> CommandResult<T> {
-    use lean_types::init::prelude::InhabitedApi as _;
-    use lean_types::lean::exception::ExceptionApi as _;
-    use lean_types::lean::message::{
-        MessageData, MessageDataApi as _, MessageDataContext, MessageDataContextApi as _,
-    };
-    let ctx = m.ctx().clone();
-    let r = crate::elab::util::get_better_ref(ctx.r#ref(), ctx.macro_stack());
-    let opts = get_scope(m)?.opts().clone();
-    // The environment not recording dependencies (`addMessageContextPartial`: rendering only).
-    let env = crate::env::environment::set_recording_deps(m.with_state(|s| s.env().clone()), false);
-    let mctx = crate::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
-        .get()
-        .default()
-        .clone();
-    let lctx = crate::lean_globals::lean::local_context::EMPTY
-        .get()
-        .clone();
-    let msg = MessageData::with_context(MessageDataContext::mk(env, mctx, lctx, opts.clone()), msg);
-    let msg = crate::elab::util::add_macro_stack_msg(&opts, msg, ctx.macro_stack());
-    Err(Exception::error(r, msg))
-}
-
 /// `logException ex` in `CommandElabM` (Lean.Elab.Util): an error logged at its reference
 /// (`logErrorAt`), an internal exception logged by name unless it is an abort or an interrupt.
 pub fn log_exception(m: &mut CommandM<'_>, ex: Exception) -> CommandResult<()> {
@@ -2867,7 +2838,7 @@ pub fn is_incremental_elab(m: &mut CommandM<'_>, decl: &Name) -> CommandResult<b
     ))
 }
 
-/// `Lean.throwError` specialized at `elabCommandUsing` (`CommandElabM`): [`throw_error`].
+/// `Lean.throwError` specialized at `elabCommandUsing` (`CommandElabM`).
 /// Over any view of the message (spec 016: callers hold a `MessageData`, the glue an `Obj`).
 #[lean_obj::lean_export("Lean.throwError._at_._private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommandUsing.spec_0", erased = [0], via = "Lean.Elab.Command.CommandElabM", boxed, types(x1 = "lean_obj::Obj"))]
 pub fn throw_error_spec<M: lean_obj::Value>(m: &mut CommandM<'_>, msg: M) -> CommandResult<Obj> {
@@ -2962,7 +2933,9 @@ impl crate::elab::util::MacroLiftM for lean_types::monad::CommandM<'_> {
         // `withRef r (throwError msg)`
         let r = slean_init::core_data::init::prelude::replace_ref(&r, self.ctx().r#ref());
         let ctx = self.ctx().clone().with_ref(r);
-        match self.with_ctx(&ctx, |m| crate::elab::command::throw_error::<()>(m, msg)) {
+        match self.with_ctx(&ctx, |m| {
+            crate::core::rt::monad_env::throw_error::<_, ()>(m, msg)
+        }) {
             Err(e) => e,
             Ok(()) => unreachable!("throwError returns no value"),
         }

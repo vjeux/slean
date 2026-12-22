@@ -21,8 +21,7 @@ use lean_types::{List, ListApi, Option as LOption, OptionApi};
 type Result<T> = core::result::Result<T, Exception>;
 
 fn throw_error<T>(m: &mut TermM<'_>, msg: &str) -> Result<T> {
-    crate::elab::term::term_elab_m::throw_error_spec(m, text(msg))
-        .map(|_| unreachable!("throwError returns no value"))
+    crate::core::rt::monad_env::throw_error(m, text(msg))
 }
 
 fn name_beq(a: &Name, b: &Name) -> bool {
@@ -504,8 +503,7 @@ pub fn check_let_recs_to_lift_types(
             );
             let r = to_lift.r#ref().clone();
             return crate::elab::term::term_elab_m::with_ref(m, &r, |m| {
-                crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-                    .map(|_| unreachable!("throwError returns no value"))
+                crate::core::rt::monad_env::throw_error(m, msg)
             });
         }
     }
@@ -693,7 +691,7 @@ pub fn push_main(
                 text("` is not a proposition"),
                 crate::data::vocab::message_format::indent_expr_port(ty),
             ];
-            crate::elab::log::term_throw_error_at::<lean_obj::Obj>(
+            crate::elab::log::throw_error_at::<_, lean_obj::Obj>(
                 m,
                 view.r#ref(),
                 parts
@@ -748,7 +746,7 @@ pub fn check_all_decl_names_distinct(
             );
             let dup_stx = dup_stx.clone();
             crate::core::rt::log::log_error_at(m, &dup_stx, msg.clone())?;
-            crate::elab::log::term_throw_error_at::<lean_obj::Obj>(m, pre_def.r#ref(), msg)?;
+            crate::elab::log::throw_error_at::<_, lean_obj::Obj>(m, pre_def.r#ref(), msg)?;
             unreachable!("throwErrorAt returns no value");
         }
         match names
@@ -1110,7 +1108,7 @@ pub fn with_header_sec_vars(
                         crate::data::vocab::expr::mk_fvar(id),
                         "`"
                     );
-                    return crate::elab::port_util::throw_error(m, msg);
+                    return crate::elab::port_util::throw_error(m.inner_mut(), msg);
                 }
             }
         }
@@ -2532,7 +2530,7 @@ pub fn command_elab_mutual_def(
             is_example,
         )?;
         if ds.len() > 1 && crate::elab::decl_modifiers::modifiers_is_nonrec(&modifiers) {
-            crate::elab::syntax::throw_error_at_cmd::<()>(
+            crate::elab::log::throw_error_at::<_, ()>(
                 m,
                 &d,
                 text("invalid use of 'nonrec' modifier in 'mutual' block"),

@@ -16,7 +16,7 @@ static NAMED_PATTERN: LeanLazy<Name> =
 static CHOICE: LeanLazy<Name> = LeanLazy::new(|| name(&["choice"]));
 
 fn fail<T>(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> Result<T, Exception> {
-    crate::elab::log::term_throw_error_at(m, r, msg)
+    crate::elab::log::throw_error_at(m, r, msg)
 }
 
 /// `for stx in stx.topDown (firstChoiceOnly := true)`: the nodes in pre-order, a choice node's

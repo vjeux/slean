@@ -8,7 +8,7 @@ use super::macro_rules::attributes;
 use super::macro_rules::match_alt_parts;
 use crate::elab::macro_arg_util::command_quot;
 use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name, set_arg};
-use crate::elab::syntax::{check_rule_kind, expand_no_kind_macro_rules_aux, throw_error_at_cmd};
+use crate::elab::syntax::{check_rule_kind, expand_no_kind_macro_rules_aux};
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax, SyntaxApi};
@@ -53,7 +53,7 @@ fn s(t: &str) -> MessageData {
 
 /// `throwError msg` at `CommandElabM`.
 fn throw_error<T>(m: &mut CommandM<'_>, mm: MessageData) -> R<T> {
-    crate::elab::syntax::throw_error_cmd(m, mm)
+    crate::elab::log::throw_error(m, mm)
 }
 
 fn opt(q: &Quot, x: Option<Syntax>) -> Syntax {
@@ -90,7 +90,7 @@ fn check_alts(m: &mut CommandM<'_>, k: &Name, alts: &[Syntax]) -> R<Vec<Syntax>>
                         crate::data::vocab::message::message_of_name(k.clone()),
                         s("`"),
                     ]);
-                    return throw_error_at_cmd(m, alt, mm);
+                    return crate::elab::log::throw_error_at(m, alt, mm);
                 }
                 Some(qd) => {
                     let pat = set_arg(pat, 1, qd);
@@ -111,7 +111,7 @@ fn check_alts(m: &mut CommandM<'_>, k: &Name, alts: &[Syntax]) -> R<Vec<Syntax>>
                 crate::data::vocab::message::message_of_name(k2),
                 s("`"),
             ]);
-            return throw_error_at_cmd(m, alt, mm);
+            return crate::elab::log::throw_error_at(m, alt, mm);
         }
     }
     Ok(out)
@@ -296,7 +296,7 @@ pub fn elab_elab_rules_aux(
             crate::data::vocab::message::message_of_name(cat_name),
             s("` does not support expected type specification"),
         ]);
-        return throw_error_at_cmd(m, exp_id, mm);
+        return crate::elab::log::throw_error_at(m, exp_id, mm);
     }
     if is("term") {
         let attrs = mk_attrs(m, &["term_elab"]);

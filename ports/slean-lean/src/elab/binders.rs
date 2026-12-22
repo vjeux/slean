@@ -35,8 +35,7 @@ fn kind_is(stx: &Syntax, k: &Name) -> bool {
 /// `throwErrorAt ref msg` in `TermElabM`.
 fn throw_at<T>(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> TermResult<T> {
     crate::elab::term::term_elab_m::with_ref(m, r, |m| {
-        crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"))
+        crate::core::rt::monad_env::throw_error(m, msg)
     })
 }
 
@@ -486,8 +485,7 @@ pub fn check_local_instance_parameters(m: &mut TermM<'_>, r#type: Expr) -> TermR
                 "\ndoes not have forward dependencies, type class resolution cannot use this kind of local instance because it will not be able to infer a value for this parameter.",
             ),
         );
-        return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return crate::core::rt::monad_env::throw_error(m, msg);
     }
     let b = body.clone();
     let k = Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
@@ -886,11 +884,10 @@ pub fn elab_let_decl_aux(
     use lean_types::ProdApi;
     if config.generalize() {
         if config.postpone_value() {
-            return crate::elab::term::term_elab_m::throw_error_spec(
+            return crate::core::rt::monad_env::throw_error(
                 m,
                 text("`+postponeValue` and `+generalize` are incompatible"),
-            )
-            .map(|_| unreachable!("throwError returns no value"));
+            );
         }
         crate::elab::term::term_elab_m::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
     }
@@ -1059,11 +1056,10 @@ pub fn elab_let_decl_aux(
                     val3.clone(),
                     v,
                 )? {
-                    return crate::elab::term::term_elab_m::throw_error_spec(
+                    return crate::core::rt::monad_env::throw_error(
                         m,
                         text("unexpected error when elaborating 'let'"),
-                    )
-                    .map(|_| ());
+                    );
                 }
                 Ok(())
             }
@@ -1089,8 +1085,7 @@ fn let_elab_body(
         let no_type =
             || text("failed to elaborate with `+generalize`, expected type is not available");
         let Some(expected_type) = expected_type_q.get().cloned() else {
-            return crate::elab::term::term_elab_m::throw_error_spec(m, no_type())
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::core::rt::monad_env::throw_error(m, no_type());
         };
         let expected_type =
             crate::elab::term::term_elab_m::instantiate_mvars_spec(m, expected_type)?;
@@ -1098,8 +1093,7 @@ fn let_elab_body(
             crate::data::vocab::expr::get_app_fn(&expected_type).view(),
             lean_types::lean::expr::ExprView::Mvar { .. }
         ) {
-            return crate::elab::term::term_elab_m::throw_error_spec(m, no_type())
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::core::rt::monad_env::throw_error(m, no_type());
         }
         let v = crate::elab::term::term_elab_m::instantiate_mvars_spec(m, val.clone())?;
         use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
@@ -1121,8 +1115,7 @@ fn let_elab_body(
                     crate::data::vocab::message_format::of_expr_port(motive),
                 ),
             );
-            return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::core::rt::monad_env::throw_error(m, msg);
         }
         expected_type_q = LOption::some(motive);
     }
@@ -2578,11 +2571,10 @@ pub fn elab_let_decl_core(
             return elab_let_decl_aux(m, id, LArray::new(), ty, val, body, expected_type_q, config);
         }
         let throw = |m: &mut TermM<'_>, s: &str| -> TermResult<Expr> {
-            crate::elab::term::term_elab_m::throw_error_spec(
+            return crate::core::rt::monad_env::throw_error(
                 m,
                 crate::data::vocab::message_format::string_to_message_data_port(LString::new(s)),
-            )?;
-            unreachable!("throwError returns no value")
+            );
         };
         if config.postpone_value() {
             return throw(m, "`+deferValue` with patterns is not allowed");

@@ -82,8 +82,8 @@ pub fn elab_triple(
         let (mon, alpha) = match crate::data::vocab::expr::consume_mdata(&ty).view() {
             ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
             _ => {
-                return crate::tactic::meta::tactic::util::throw_error(
-                    m.inner_mut(),
+                return crate::core::rt::monad_env::throw_error(
+                    m,
                     m!(
                         "Type of ",
                         x_e.clone(),
@@ -95,17 +95,11 @@ pub fn elab_triple(
         };
         let lu = crate::tactic::calls::get_level(m.inner_mut(), alpha.clone())?;
         let Some(u) = crate::data::vocab::level::dec(&lu).get().cloned() else {
-            return crate::tactic::meta::tactic::util::throw_error(
-                m.inner_mut(),
-                m!("Wrong level 0 ", ty.clone()),
-            );
+            return crate::core::rt::monad_env::throw_error(m, m!("Wrong level 0 ", ty.clone()));
         };
         let lv = crate::tactic::calls::get_level(m.inner_mut(), ty.clone())?;
         let Some(v) = crate::data::vocab::level::dec(&lv).get().cloned() else {
-            return crate::tactic::meta::tactic::util::throw_error(
-                m.inner_mut(),
-                m!("Wrong level 0 ", ty.clone()),
-            );
+            return crate::core::rt::monad_env::throw_error(m, m!("Wrong level 0 ", ty.clone()));
         };
         let ps = crate::tactic::calls::mk_fresh_expr_mvar(
             m.inner_mut(),

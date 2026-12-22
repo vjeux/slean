@@ -313,7 +313,7 @@ pub fn elab_do_assertion(
     };
     if !crate::env::environment::contains(env, ASSERT_GADGET.get().clone(), true) {
         return crate::core::rt::monad_env::throw_error_at(
-            m.inner_mut(),
+            m,
             &tk,
             m!(
                 "the `assert` element elaborates to a `vcgen` gadget; add `import Std.WP` to use it."
@@ -1017,8 +1017,9 @@ pub mod exports {
         _unused: &lean_obj::Obj,
     ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
         use lean_obj::Value as _;
+        // `DoElabM`'s instance, the default one: the `TermElabM` handle's own adds the macro stack.
         crate::core::rt::monad_env::throw_error_at(
-            m,
+            m.inner_mut(),
             lean_types::init::prelude::Syntax::cast_ref(r#ref),
             lean_types::lean::message::MessageData::from_obj(msg),
         )

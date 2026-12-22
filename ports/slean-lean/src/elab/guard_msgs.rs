@@ -819,7 +819,7 @@ fn get_doc_string_text_cmd(
             stx.clone()
         ))
     );
-    crate::elab::syntax::throw_error_at_cmd(m, stx, msg)
+    crate::elab::log::throw_error_at(m, stx, msg)
 }
 
 lean_obj::import! {
