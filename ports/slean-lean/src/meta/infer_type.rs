@@ -319,9 +319,9 @@ pub fn infer_type_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 // `isProp`, `isProof`, `isType`.
 
 // ---------------------------------------------------------------------------------------------
-// The quick approximations (Lean v4.36.0 `src/Lean/Meta/InferType.lean`): `isPropQuick` and
-// `isProofQuick` answer from a head's declared type, without inference; `isProp` and `isProof`
-// ask the native engine only where they are `undef` (spec 027 FR41).
+// The quick approximations (Lean v4.36.0 `src/Lean/Meta/InferType.lean`): `isPropQuick`,
+// `isProofQuick` and `isTypeQuick` answer from a head's declared type, without inference; `isProp`,
+// `isProof` and `isType` ask the native engine only where they are `undef` (spec 027 FR41).
 
 /// The declared type of a constant at its levels (`inferConstType`), a free variable
 /// (`inferFVarType`) or a metavariable (`inferMVarType`); `None` for any other term.
@@ -543,14 +543,75 @@ pub fn is_proof(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     }
 }
 
+/// `isArrowType type n`.
+fn is_arrow_type(e: &Expr, n: usize) -> LBool {
+    match (e.view(), n) {
+        (ExprView::Sort { .. }, 0) => LBool::True,
+        (ExprView::ForallE { .. }, 0) => LBool::False,
+        (ExprView::ForallE { body, .. }, n) => is_arrow_type(body, n - 1),
+        (ExprView::LetE { body, .. }, n) => is_arrow_type(body, n),
+        (ExprView::Mdata { expr, .. }, n) => is_arrow_type(expr, n),
+        _ => LBool::Undef,
+    }
+}
+
+/// `isTypeQuickApp f n`.
+fn is_type_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<LBool> {
+    if let Some(t) = head_type(m, e)? {
+        return Ok(is_arrow_type(&t, arity));
+    }
+    match e.view() {
+        ExprView::App { r#fn, .. } => is_type_quick_app(m, r#fn, arity + 1),
+        ExprView::Mdata { expr, .. } => is_type_quick_app(m, expr, arity),
+        ExprView::LetE { body, .. } => is_type_quick_app(m, body, arity),
+        ExprView::Lam { .. } if arity == 0 => Ok(LBool::False),
+        ExprView::Lam { body, .. } => is_type_quick_app(m, body, arity - 1),
+        _ => Ok(LBool::Undef),
+    }
+}
+
+/// `isTypeQuick e`.
+fn is_type_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
+    match e.view() {
+        ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
+        ExprView::Lit { .. } | ExprView::Lam { .. } => Ok(LBool::False),
+        ExprView::Sort { .. } | ExprView::ForallE { .. } => Ok(LBool::True),
+        ExprView::LetE { body, .. } => is_type_quick(m, body),
+        ExprView::Mdata { expr, .. } => is_type_quick(m, expr),
+        ExprView::App { r#fn, .. } => is_type_quick_app(m, r#fn, 1),
+        _ => {
+            let t = head_type(m, e)?.expect("a constant, a free variable or a metavariable");
+            Ok(is_arrow_type(&t, 0))
+        }
+    }
+}
+
 /// `isType e`.
 pub fn is_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
-    crate::meta::arena::is_type_native(m, e)
+    match is_type_quick(m, e)? {
+        LBool::True => Ok(true),
+        LBool::False => Ok(false),
+        LBool::Undef => crate::meta::arena::is_type_native(m, e),
+    }
+}
+
+/// `typeFormerTypeLevelQuick type`.
+fn type_former_type_level_quick(mut ty: &Expr) -> Option<&Level> {
+    loop {
+        match ty.view() {
+            ExprView::ForallE { body, .. } => ty = body,
+            ExprView::Sort { u } => return Some(u),
+            _ => return None,
+        }
+    }
 }
 
 /// `typeFormerTypeLevel type`: `u` when `type` is `Sort u` or `As → Sort u`.
 pub fn type_former_type_level(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Option<Level>> {
-    crate::meta::arena::type_former_type_level_native(m, ty)
+    match type_former_type_level_quick(ty) {
+        Some(u) => Ok(Some(u.clone())),
+        None => crate::meta::arena::type_former_type_level_native(m, ty),
+    }
 }
 
 /// `isTypeFormerType type`.

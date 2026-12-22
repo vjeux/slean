@@ -2134,6 +2134,11 @@ thread_local! {
 /// Boxed: a store is taken and given back at every check (each Step 3 question too), and moving
 /// a box moves a pointer, not the store.
 ///
+/// One lock over the stores is enough while Meta answers its quick cases itself (spec 027 FR42).
+/// lean-bench's library-search (30 searches over `import Mathlib`, 192 processors) asks 0.8 M
+/// questions then and waits for this lock about 26,000 times. A place for each store, held without a
+/// lock over them all, was tried where it asked 3.3 M: 1.1 s less of 17.4 s, and 1.8 GB more memory.
+///
 /// spec 044 FR3: each session has its own (the process's outside any session), dropped with the
 /// session: a store holds one set of imports' constants and starts afresh for another
 /// ([`adopt_imports`]), so the sessions of one process (a Lake worker's 8 files at once, each of its
