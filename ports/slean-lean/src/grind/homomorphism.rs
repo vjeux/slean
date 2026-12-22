@@ -693,7 +693,7 @@ pub fn mk_rewriter_lam_0(
     e: Obj,
 ) -> Res<Obj> {
     let e = Expr::from_obj(e);
-    use lean_types::lean::meta::sym::simp::eval_ground::EvalStepConfig;
+
     use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi as _};
     let thms = lean_types::lean::meta::sym::simp::theorems::Theorems::cast_ref(thms);
     let r = crate::sym::simp::rewrite::theorems_rewrite(d, thms, &discharge, &e)?;

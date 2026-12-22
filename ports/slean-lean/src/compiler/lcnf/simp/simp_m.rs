@@ -30,11 +30,6 @@ fn modify(s: &mut LcnfSimpM<'_>, f: impl FnOnce(State) -> State) {
     s.state().update(f)
 }
 
-/// `markSimplified`.
-pub fn mark_simplified(s: &mut LcnfSimpM<'_>) {
-    modify(s, |st| st.with_simplified(true))
-}
-
 fn nat_succ(n: &Nat) -> Nat {
     Nat::from_u64(n.to_u64().unwrap_or(u64::MAX).saturating_add(1))
 }

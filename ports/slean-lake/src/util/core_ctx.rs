@@ -33,7 +33,7 @@ pub fn empty_trace_state(traces: Obj) -> Obj {
 pub fn core_state(env: Obj) -> Obj {
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
     use lean_types::lean::core_m::{
-        Cache, CacheApi as _, DeclNameGenerator, DeclNameGeneratorApi as _, State, StateApi as _,
+        Cache, CacheApi as _, DeclNameGenerator, DeclNameGeneratorApi as _, StateApi as _,
     };
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
     let next_macro_scope = slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE

@@ -191,14 +191,3 @@ pub fn propagate_inj(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         crate::meta::app_builder::exports::mk_of_eq_true_core_e(e, h),
     )
 }
-
-/// `getInvFor?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.PropagateInj.0.Lean.Meta.Grind.getInvFor?",
-    boxed
-)]
-pub fn entry_get_inv_for_q(g: &mut GoalM<'_>, f: Expr, a: Expr) -> Res<LOption<Prod<Expr, Expr>>> {
-    Ok(LOption::from_option(
-        get_inv_for_q(g, &f, &a)?.map(|(i, h)| Prod::new(i, h)),
-    ))
-}

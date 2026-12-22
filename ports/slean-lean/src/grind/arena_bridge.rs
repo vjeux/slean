@@ -14,7 +14,6 @@ use lean_obj::{HashEq, LArray, Obj, Value};
 use lean_types::OptionApi as _;
 use lean_types::expr_data::ExprDataApi as _;
 use lean_types::init::prelude::Name;
-use lean_types::lean::core_m::ContextApi as CoreContextApi;
 use lean_types::lean::data::options::OptionsApi as _;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::expr::{Expr, ExprApi as _, ExprView, FVarId};

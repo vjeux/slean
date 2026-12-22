@@ -2691,9 +2691,6 @@ pub(crate) fn name_hash(n: &Name) -> u64 {
     n.as_obj().ctor().map_or(1723, |c| c.u64(0))
 }
 
-/// Whether a module's `[init]` declarations ran in this process ([`running_inits_of`]).
-static RAN_INITS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
 /// spec 011 FR30: `f`, run as the `[init]` declarations of the module `module`: the persistent
 /// extensions they register are that module's ([`defined_outside`]), and so is what they add to
 /// another registry ([`initializing_module`]).
@@ -2702,14 +2699,6 @@ pub fn running_inits_of<R>(module: &Name, f: impl FnOnce() -> R) -> R {
     let r = f();
     INIT_MODULE.with(|m| m.set(prev));
     r
-}
-
-/// spec 011: whether a module's `[init]` declarations ran in this process. An import image's
-/// initializers' state, which replaces the cells' values with what they held in the saving
-/// process, is then not restored: the image's modules' initializers run instead (those that ran
-/// are skipped, `interpretedModInits`), and what they register is tagged as it is.
-pub fn module_inits_ran() -> bool {
-    RAN_INITS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// spec 011: the module whose `[init]` declarations this thread runs, by the hash of its name
@@ -2869,29 +2858,6 @@ impl ListTags {
     }
 }
 
-/// spec 011: declares a static [`ListTags`] named `$tags`, saved with import images'
-/// initializers' state as `$label`.
-macro_rules! list_tags {
-    ($vis:vis static $tags:ident = $label:literal;) => {
-        $vis static $tags: $crate::env::environment::ListTags = $crate::env::environment::ListTags::new(
-            $label,
-            {
-                fn save() -> Vec<u8> {
-                    $tags.save_bytes()
-                }
-                save
-            },
-            {
-                fn restore(b: &[u8]) -> bool {
-                    $tags.restore_bytes(b)
-                }
-                restore
-            },
-        );
-    };
-}
-pub(crate) use list_tags;
-
 /// spec 011: a registry keyed by names: for each key, whether the binary's builtin
 /// initialization registered it and the modules whose initializers did (a key may be registered
 /// several times: a builtin derivable class a module registers a handler for again), by the
@@ -2964,34 +2930,6 @@ impl KeyedTags {
         r.modules.iter().any(|m| ranks.contains_key(m))
     }
 }
-
-/// spec 011: declares a static [`KeyedTags`] named `$tags`, saved with import images'
-/// initializers' state as `$label`.
-macro_rules! keyed_tags {
-    ($vis:vis static $tags:ident = $label:literal;) => {
-        $vis static $tags: $crate::env::environment::KeyedTags = $crate::env::environment::KeyedTags::new(
-            $label,
-            {
-                fn save() -> Vec<u8> {
-                    $tags.save_bytes()
-                }
-                save
-            },
-            {
-                fn restore(b: &[u8]) -> bool {
-                    $tags.restore_bytes(b)
-                }
-                restore
-            },
-        );
-    };
-}
-pub(crate) use keyed_tags;
-
-/// spec 011: [`DEFINED_BY`] kept in an import image's initializers' state, so that a
-/// hit, which registers the image's persistent extensions without running their initializers,
-/// knows their modules too.
-fn defined_by_participant() {}
 
 /// spec 011 FR30, spec 044 FR3: [`DEFINED_BY`] as the registries' scope sees it: empty in process
 /// scope. A session's registry (a global cell) holds its own imports' extensions, registered in
@@ -3224,9 +3162,6 @@ pub fn register_persistent_env_extension_unsafe(
     );
     // spec 011: the module whose initializers registered it (kept when registered again
     // outside a module's)
-    // registered with the builtin extensions, before any import saves or restores an image's state
-    static PARTICIPATES: std::sync::Once = std::sync::Once::new();
-    PARTICIPATES.call_once(defined_by_participant);
     // spec 044 FR3: a session's registry is its own; its positions' modules would be another
     // session's
     if lean_obj::session::bound() {

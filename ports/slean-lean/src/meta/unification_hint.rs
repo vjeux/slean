@@ -177,23 +177,6 @@ pub(crate) fn recorded_hints_tree(
     hints.discr_tree().clone()
 }
 
-/// `unificationHintExtension.ext.toEnvExtension`.
-pub(crate) fn hints_env_extension() -> lean_types::lean::environment::EnvExtension<lean_obj::Obj> {
-    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
-    use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
-    let ext: ScopedEnvExtension<
-        lean_obj::Obj,
-        lean_types::lean::meta::unification_hint::UnificationHintEntry,
-        lean_types::lean::meta::unification_hint::UnificationHints,
-    > = lean_obj::Value::from_obj(
-        crate::lean_globals::lean::meta::unification_hint::UNIFICATION_HINT_EXTENSION
-            .get()
-            .clone(),
-    );
-    let env_ext = ext.ext().to_env_extension().clone();
-    lean_types::lean::environment::EnvExtension::from_obj(lean_obj::Value::into_obj(env_ext))
-}
-
 /// `decodeUnificationHint e` (private, UnificationHint.lean:52) with Lean's error messages:
 /// constraints are `Eq` premises (`e.eq?`) that the rest of the statement does not depend on, and
 /// the conclusion is the pattern.

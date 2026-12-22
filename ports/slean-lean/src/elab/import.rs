@@ -1231,7 +1231,6 @@ pub(crate) fn stale_file(
     files: &[Option<ReadFrom>],
     arts: &Obj,
 ) -> Option<(String, bool)> {
-    use lean_types::lean::environment::EnvironmentHeaderApi as _;
     if let Some(changed) = changed_file(env, files) {
         return Some(changed);
     }
@@ -1272,7 +1271,6 @@ pub fn frozen_get(key: Digest, arts: &Obj) -> Option<LeanEnvironment> {
 
 /// The number of modules `env` imports (`SLEAN_LOG=env-loader`'s lines).
 fn modules_of(env: &LeanEnvironment) -> usize {
-    use lean_types::lean::environment::EnvironmentHeaderApi as _;
     lean_types::compat::env_header_module_names(&crate::env::environment::header(env)).len()
 }
 
