@@ -49,7 +49,7 @@ pub(crate) fn intercept(dir: &Path, args: &[&str]) -> Option<Result<Outcome, Str
     // push tests' `git push origin HEAD:main` reached the real repository, which refused them
     // only because their histories are unrelated).
     if cfg!(test) {
-        return scratch_only(dir, args);
+        return Some(scratch_only(dir, args));
     }
     let (bin, repo) = relay()?;
     let (sub, opts, specs) = network_to_origin(args)?;
@@ -206,30 +206,43 @@ const NETWORK: [&str; 6] = ["clone", "fetch", "ls-remote", "pull", "push", "remo
 /// spec 004 FR69: a git command of a test. One that contacts a remote runs only when the remote,
 /// as git resolves it (`insteadOf`, `pushurl` and the rest applied), is a local path in the test's
 /// own scratch directory: the directory right under the system's temporary one that holds `dir`.
-/// It then runs with `GIT_ALLOW_PROTOCOL=file`, so git itself refuses every other transport. Any
-/// other remote, or one that cannot be resolved, is an error and nothing runs. `None` (a command
-/// that contacts none) runs git as usual.
-fn scratch_only(dir: &Path, args: &[&str]) -> Option<Result<Outcome, String>> {
+/// Any other remote, or one that cannot be resolved, is an error and nothing runs, and so is an option
+/// before the command other than `-c`. Every command runs with `GIT_ALLOW_PROTOCOL=file`, so that git
+/// itself refuses every other transport to one that this doesn't take for a command of a remote
+/// (`remote add -f`).
+fn scratch_only(dir: &Path, args: &[&str]) -> Result<Outcome, String> {
+    let run = || {
+        outcome(
+            Command::new("git")
+                .args(crate::push::both_names(args))
+                .current_dir(dir)
+                .env("GIT_ALLOW_PROTOCOL", "file"),
+            args,
+        )
+    };
     let mut i = 0;
     while i + 1 < args.len() && args[i] == "-c" {
         i += 2;
     }
-    let sub = *args.get(i)?;
-    if !NETWORK.contains(&sub) {
-        return None;
+    let refused = |why: String| {
+        Err(format!(
+            "git {}: refused in a test: {why} (spec 004 FR69: a test's remotes are in its own temporary directory)",
+            shown(args)
+        ))
+    };
+    let sub = args.get(i).copied().unwrap_or_default();
+    if sub.starts_with('-') {
+        return refused(format!("`{sub}` before the command is not checked"));
     }
-    let rest = &args[i + 1..];
+    if !NETWORK.contains(&sub) {
+        return run();
+    }
+    let rest = &args[(i + 1).min(args.len())..];
     let first = rest.iter().find(|a| !a.starts_with('-')).copied();
     // `git remote` contacts a remote only to update, prune or show one.
     if sub == "remote" && !matches!(first, Some("update" | "prune" | "show")) {
-        return None;
+        return run();
     }
-    let refused = |why: String| {
-        Some(Err(format!(
-            "git {}: refused in a test: {why} (spec 004 FR69: a test's remotes are in its own temporary directory)",
-            shown(args)
-        )))
-    };
     if matches!(sub, "remote" | "pull") {
         return refused(format!("`git {sub}` is not checked"));
     }
@@ -269,13 +282,7 @@ fn scratch_only(dir: &Path, args: &[&str]) -> Option<Result<Outcome, String>> {
             return refused(format!("{name} is {url}"));
         }
     }
-    Some(outcome(
-        Command::new("git")
-            .args(args)
-            .current_dir(dir)
-            .env("GIT_ALLOW_PROTOCOL", "file"),
-        args,
-    ))
+    run()
 }
 
 /// The directory right under the system's temporary one that holds `path` (symbolic links
@@ -457,9 +464,12 @@ mod tests {
             .unwrap()
             .unwrap();
         assert!(ok && out.contains("refs/heads/main"), "{out}");
-        // Not a network command: git runs as usual.
-        assert!(intercept(&a, &["log", "origin/main"]).is_none());
-        assert!(intercept(&a, &["remote", "get-url", "origin"]).is_none());
+        // Not a network command: git runs it.
+        assert!(intercept(&a, &["log", "origin/main"]).unwrap().unwrap().0);
+        let (ok, out, _) = intercept(&a, &["remote", "get-url", "origin"])
+            .unwrap()
+            .unwrap();
+        assert!(ok && out.trim() == origin, "{out}");
 
         let refused = |args: &[&str], what: &str| {
             let e = intercept(&a, args).unwrap().unwrap_err();
@@ -470,6 +480,15 @@ mod tests {
         refused(&["fetch", "-q", "nowhere"], "an unknown name");
         refused(&["clone", "-q", elsewhere, "c"], "a clone");
         refused(&["pull", "-q", "origin"], "a pull");
+        let before = ["-C", ".", "push", "-q", &origin, "HEAD:main"];
+        refused(&before, "an option before the command");
+        // One that isn't taken for a command of a remote: git has no transport to go there.
+        let add = ["remote", "add", "-f", "new", elsewhere];
+        let (ok, _, err) = intercept(&a, &add).unwrap().unwrap();
+        assert!(
+            !ok && err.contains("transport 'https' not allowed"),
+            "{err}"
+        );
         let checkout = crate::util::repo_root().to_string_lossy().to_string();
         let theirs = other.0.join("o.git").to_string_lossy().to_string();
         for url in [elsewhere, "ext::false %S x", &checkout, &theirs] {

@@ -1339,7 +1339,7 @@ fn waiting(dir: &Path, all: &[Branch], missing: Option<&str>) -> Vec<Listed> {
             all,
             &read_list("lander-checked.txt"),
             |b| docs_only(dir, b),
-            |b| needs_reader(dir, b),
+            |b| to_read(dir, b),
         ))
         .collect();
     for l in more {
@@ -1407,14 +1407,14 @@ fn listed(holder: &str, why: &str) -> Listed {
 }
 
 /// spec 004 FR79: the branches of `all` whose head is not one that passed its full checks, by itself or
-/// in a union that holds it, or needs a reader (`needs_reader` says why) and was read by nobody.
-/// `lander-checked.txt` names each as `<holder> <commit> [<reader>]`, the reader not being the holder, so a later push of the branch
+/// in a union that holds it, or that nobody but its holder has read (`what` says what the reader looks
+/// at). `lander-checked.txt` names each as `<holder> <commit> <reader>`, so a later push of the branch
 /// waits for checks of its own. One that changes only documentation (`docs`) needs none.
 fn unchecked(
     all: &[Branch],
     checked: &[Listed],
     docs: impl Fn(&Branch) -> bool,
-    needs_reader: impl Fn(&Branch) -> Option<String>,
+    what: impl Fn(&Branch) -> String,
 ) -> Vec<Listed> {
     let waits_for = |b: &Branch| {
         let readers: Vec<Option<&str>> = checked
@@ -1429,7 +1429,7 @@ fn unchecked(
         if readers.is_empty() {
             Some("is not listed as checked".to_string())
         } else if readers.iter().all(Option::is_none) {
-            needs_reader(b).map(|why| format!("{why}, and is listed without who read it"))
+            Some(format!("{}, and is listed without who read it", what(b)))
         } else {
             None
         }
@@ -1443,16 +1443,17 @@ fn unchecked(
         .collect()
 }
 
-/// spec 004 FR79: why `b` lands only once somebody other than its author has read it: it says that it
-/// fixes a soundness bug (spec 035 FR35's `Soundness-Fix:` line), or it changes or takes out lines of a
-/// check there is, which could make a wrong answer pass. What cannot be read needs a reader.
-fn needs_reader(dir: &Path, b: &Branch) -> Option<String> {
+/// spec 004 FR79: what somebody other than its author looks at in `b` before it lands. Every change of code
+/// is read; the reader tries to break one that says it fixes a soundness bug (spec 035 FR35's
+/// `Soundness-Fix:` line), or that changes or takes out lines of a check there is, which could make a
+/// wrong answer pass.
+fn to_read(dir: &Path, b: &Branch) -> String {
     let messages = git(
         dir,
         &["log", "--format=%B", &format!("origin/main..{}", b.tip)],
     );
     if !matches!(messages, Ok((true, m)) if !crate::release_gate::is_soundness_fix(&m)) {
-        return Some("fixes a soundness bug".to_string());
+        return "fixes a soundness bug".to_string();
     }
     let since = format!("origin/main...{}", b.tip);
     let checks = [
@@ -1471,7 +1472,11 @@ fn needs_reader(dir: &Path, b: &Branch) -> Option<String> {
         Ok((true, numstat)) => weakened(&numstat),
         _ => vec!["checks that cannot be read".to_string()],
     };
-    (!changed.is_empty()).then(|| format!("changes {}", changed.join(", ")))
+    if changed.is_empty() {
+        "changes code".to_string()
+    } else {
+        format!("changes checks ({})", changed.join(", "))
+    }
 }
 
 /// The files of a `git diff --numstat` of checks that may ask for less than before: one that loses
@@ -2386,9 +2391,9 @@ mod main_fault_tests {
     }
 
     /// spec 004 FR79: a branch lands only when its head is listed as checked: another holder's line, an
-    /// earlier head's and a commit cut too short are not its own; documentation needs no line. One that
-    /// needs a reader lands only when its line says who that was; what does is a line taken out of a check
-    /// there is, not a new check.
+    /// earlier head's and a commit cut too short are not its own; documentation needs no line. The line
+    /// says who read it, somebody other than its holder. What the reader tries to break is a line taken
+    /// out of a check there is, not a new check.
     #[test]
     fn only_a_checked_commit_lands() {
         let mut all = [branch("a"), branch("b"), branch("docs")];
@@ -2398,8 +2403,8 @@ mod main_fault_tests {
         let tip = &all[0].tip;
         let checks = |list: &str| {
             let docs = |b: &super::Branch| b.holder == "docs";
-            let reader = |b: &super::Branch| (b.holder == "a").then(|| "changes x".to_string());
-            let waiting = super::unchecked(&all, &super::parse_list(list), docs, reader);
+            let what = |_: &super::Branch| "changes code".to_string();
+            let waiting = super::unchecked(&all, &super::parse_list(list), docs, what);
             waiting.into_iter().map(|l| l.holder).collect::<Vec<_>>()
         };
         assert_eq!(checks(""), ["a", "b"]);
@@ -2410,7 +2415,8 @@ mod main_fault_tests {
         );
         assert_eq!(checks(&format!("{line}  # read by nobody\n")), ["a", "b"]);
         assert_eq!(checks(&format!("{line}\n{line} someone\n")), ["b"]);
-        assert_eq!(checks(&format!("b {}\n", all[1].tip)), ["a"]);
+        assert_eq!(checks(&format!("b {}\n", all[1].tip)), ["a", "b"]);
+        assert_eq!(checks(&format!("b {} someone\n", all[1].tip)), ["a"]);
         assert_eq!(checks(&format!("b {tip} x\nc {tip} x\n")), ["a", "b"]);
         assert_eq!(checks(&format!("a {} x\na\n", &tip[..8])), ["a", "b"]);
         assert_eq!(checks(&format!("{line} a\n")), ["a", "b"], "its own holder");

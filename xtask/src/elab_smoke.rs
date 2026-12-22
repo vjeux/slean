@@ -89,12 +89,15 @@ fn asked_too_often(asked: &BTreeMap<String, u64>) -> Vec<String> {
 
 /// The sources whose changes the check guards: ports/slean-meta-arena, and these directories of
 /// slean-lean's sources.
-const ELAB_DIRS: [&str; 7] = [
+const ELAB_DIRS: [&str; 10] = [
     "elab",
     "elab_decl",
     "meta",
+    "meta_match",
     "simp",
+    "sym",
     "tactic",
+    "tactic_do",
     "tactic_meta",
     "grind",
 ];
@@ -357,7 +360,7 @@ mod tests {
     use super::*;
 
     /// spec 004 DEC-12: the commits that get the smoke check are those touching the meta arena or
-    /// slean-lean's elaborator, meta, simp, tactic and grind sources; others do not.
+    /// slean-lean's elaborator, meta, match, simp, sym, tactic and grind sources; others do not.
     #[test]
     fn elaborator_changes_get_the_smoke_check() {
         assert!(touches_elab(&["ports/slean-meta-arena/src/defeq.rs"]));
@@ -368,6 +371,7 @@ mod tests {
         assert!(touches_elab(&[
             "ports/slean-lean/src/tactic_meta/elab/tactic/try.rs"
         ]));
+        assert!(touches_elab(&["ports/slean-lean/src/meta_match/mod.rs"]));
         assert!(!touches_elab(&["ports/slean-lean/src/env/pack_read.rs"]));
         assert!(!touches_elab(&["ports/slean-lean/src/metaprogram.rs"]));
         assert!(!touches_elab(&[

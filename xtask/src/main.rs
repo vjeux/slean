@@ -123,7 +123,6 @@ mod tcb;
 mod unsafe_report;
 mod upstream_audit;
 mod util;
-mod verify;
 mod verify_batch;
 mod win_dll;
 
@@ -151,7 +150,6 @@ fn usage() -> String {
         lean_export::VERIFY_USAGE,
         prepush::USAGE,
         stage5_ratchet::USAGE,
-        verify::USAGE,
         push::USAGE,
         internal_names::USAGE,
         lander::USAGE,
@@ -257,15 +255,14 @@ const ACTING: &[&str] = &[
     "sessions-shuffled",
     "stage5-ratchet",
     "submit",
-    "verify",
 ];
 
 /// The tasks whose parser (clap's) answers `--help` and refuses an unknown flag itself.
 const CLAP: &[&str] = &["kbench", "oracle", "perf"];
 
 /// spec 004 FR73: what `task` answers before it does anything: its usage to `--help` or `-h`, and an
-/// error to a flag its usage does not name when it is one of [`ACTING`] (Dec 21: `verify --help` ran
-/// every suite). What follows a lone `--` is not the task's.
+/// error to a flag its usage does not name when it is one of [`ACTING`] (Dec 21: a task asked for
+/// `--help` ran every suite). What follows a lone `--` is not the task's.
 fn before(task: &str, args: &[String], usage: &str) -> Option<Result<String, String>> {
     if CLAP.contains(&task) {
         return None;
@@ -351,7 +348,6 @@ fn main() {
         Some("merge-lines") => merge_lines::run(args),
         Some("upstream-audit") => upstream_audit::run(args),
         Some("stage5-ratchet") => stage5_ratchet::run(args),
-        Some("verify") => verify::run(args),
         Some("startup") => startup::run(args),
         Some("byname-check") => byname::run(args),
         Some("stock-names") => stock_names::run(args),
@@ -468,15 +464,14 @@ mod tests {
             assert_eq!(before(task, &args(&["--", "--x"]), &usage), None, "{task}");
         }
         assert!(
-            before("verify", &args(&["--dry"]), &usage)
+            before("pre-push", &args(&["--no-fet"]), &usage)
                 .unwrap()
                 .is_err()
         );
         for (task, known) in [
-            ("verify", &["--base", "HEAD~1", "--dry-run"][..]),
             (
                 "pre-push",
-                &["--no-fetch", "--base", "x", "--retry-incoming", "a..b"],
+                &["--no-fetch", "--base", "x", "--retry-incoming", "a..b"][..],
             ),
             ("push", &["--tries", "3"]),
             ("submit", &["--no-check"]),

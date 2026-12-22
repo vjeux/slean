@@ -169,7 +169,6 @@ pub(crate) const TABLE: Table = &[
         "perf-tests",
         No("it measures speed, on an idle machine; `perf` watches the same code"),
     ),
-    ("verify", No("on hold (FR67)")),
     // What makes, measures or pushes something.
     ("abi-gen", Tool),
     ("cdn", Tool),
