@@ -992,6 +992,8 @@ fn compile_module_with(
         funcs: FxMap::default(),
         rt: FxMap::default(),
         defined: FxMap::default(),
+        named: FxMap::default(),
+        caller: None,
         inline_rc: true,
         counts_runs: false,
         counter: None,

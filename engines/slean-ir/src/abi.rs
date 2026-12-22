@@ -1342,6 +1342,21 @@ fn object_of(addr: *const c_void) -> Option<(PathBuf, usize)> {
     }
 }
 
+/// spec 015 FR75: whether `a` and `b` are addresses in one library: in one file, or in a package's
+/// ahead-of-time library and its overlay (spec 015 FR7).
+pub fn same_library(a: usize, b: usize) -> bool {
+    let library = |addr: usize| {
+        let file = object_file_of(addr)?;
+        let name = file.file_name()?.to_str()?;
+        let suffix = format!(".slean{}", std::env::consts::DLL_SUFFIX);
+        match name.strip_suffix(&format!(".overlay{suffix}")) {
+            Some(package) => Some(file.with_file_name(format!("{package}{suffix}"))),
+            None => Some(file),
+        }
+    };
+    library(a).is_some_and(|l| library(b) == Some(l))
+}
+
 /// Whether `addr` is code of an ahead-of-time library slean built (`*.slean.so`, `.slean.dylib` on
 /// macOS).
 pub fn in_aot_library(addr: usize) -> bool {

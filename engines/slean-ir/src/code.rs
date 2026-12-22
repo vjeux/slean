@@ -964,6 +964,13 @@ pub struct Body {
 pub struct Code {
     pub name: Name,
     pub id: FnId,
+    /// spec 015 FR75: a number no other code has or ever will: what is kept about a declaration past
+    /// its code is known by it, never by its name, which another declaration has once this one is
+    /// taken back (each `#eval`'s `_eval`), nor by the code's address, which another code gets once
+    /// this one is dropped.
+    pub number: u64,
+    /// spec 015 FR73: the world of its module, [`HERE`] for the module being elaborated.
+    pub world: World,
     pub params: Box<[ParamInfo]>,
     pub ret: Ty,
     pub sorry_dep: Option<Name>,
@@ -996,7 +1003,27 @@ pub struct Code {
     source: Option<BodySource>,
 }
 
+/// A number not given before ([`Code::number`]).
+pub(crate) fn new_number() -> u64 {
+    static GIVEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    GIVEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
+}
+
 impl Code {
+    /// spec 015 FR75: whether `other` is the same declaration's code: this one, or one made again:
+    /// an imported declaration's of the same name in the same world (from its `Decl` object, or
+    /// from its pack row), or, for the module being elaborated, whose codes are dropped when there
+    /// are many, one from the `Decl` object this one keeps alive.
+    pub fn is(&self, other: &Code) -> bool {
+        self.number == other.number
+            || self.world == other.world
+                && match self.world {
+                    ALONE => false,
+                    HERE => self.origin > PACK_ORIGIN && self.origin == other.origin,
+                    _ => self.id == other.id,
+                }
+    }
+
     /// Whether this code is an imported declaration's (read from its module's file), not one of the
     /// module being elaborated: compiled from a persistent `Decl` object, or decoded from its
     /// module's pack row ([`PACK_ORIGIN`]).
@@ -1080,6 +1107,8 @@ impl Code {
             is_extern,
             body_is_unreachable,
             origin,
+            number: new_number(),
+            world: HERE,
             library,
             native: Default::default(),
             jit: slean_base::sync::OnceLock::new(),
@@ -1389,6 +1418,8 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
             is_extern: true,
             body_is_unreachable: false,
             origin: 0,
+            number: new_number(),
+            world: HERE,
             library: false,
             native: Default::default(),
             jit: slean_base::sync::OnceLock::new(),
@@ -1409,6 +1440,8 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
                 is_extern: false,
                 body_is_unreachable: unreachable,
                 origin: 0,
+                number: new_number(),
+                world: HERE,
                 library: false,
                 native: Default::default(),
                 jit: slean_base::sync::OnceLock::new(),

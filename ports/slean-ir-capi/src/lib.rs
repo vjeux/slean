@@ -444,7 +444,8 @@ fn decl_code(d: &LObj, known: Option<FnId>, world: World, library: bool) -> Arc<
 
 /// `code`, new, for the world `world`: marked as tried by the just-in-time compiler in [`ALONE`],
 /// so that it is never compiled there.
-fn kept_apart(code: Code, world: World) -> Arc<Code> {
+fn kept_apart(mut code: Code, world: World) -> Arc<Code> {
+    code.world = world;
     if world == ALONE {
         let _ = code.jit.set(None);
     }
@@ -1186,6 +1187,10 @@ impl<O: Objects> Env for LeanEnv<O> {
 
     fn identity(&self) -> (usize, usize) {
         (raw(self.env()) as usize, raw(self.opts()) as usize)
+    }
+
+    fn imports(&self) -> usize {
+        self.env().base().private().header().as_obj().addr()
     }
 
     fn closure_ctx(&self) -> (Obj, Obj) {

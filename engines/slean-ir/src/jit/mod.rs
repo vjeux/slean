@@ -28,7 +28,7 @@ use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, default
 
 use crate::abi::{self, Obj};
 use crate::code::{FnId, intern, name_of};
-use crate::interp::{self, Env, SharedEnv};
+use crate::interp::{self, Env, Named, SharedEnv};
 use crate::name::{Name, mangled_boxed_name};
 use crate::types::*;
 
@@ -482,7 +482,9 @@ pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> O
         return None;
     }
     let compiled = slean_base::panic::catching(|| {
-        Jit::new_tier(env.clone(), env.clone(), false).and_then(|mut jit| {
+        let interp_env: Arc<SharedEnv> = env.clone();
+        let interp_env = interp::kept_env(&interp_env, code.id, code);
+        Jit::new_tier(env.clone(), interp_env, false).and_then(|mut jit| {
             let addr = jit.compile_one_unregistered(&b)?;
             Ok((jit, addr))
         })
@@ -613,19 +615,19 @@ mod rt {
         pub consts: slean_base::sync::RwLock<crate::code::FxMap<u32, u64>>,
     }
 
-    /// The environment of the session that compiled the code: held outside sessions; in a
-    /// process running sessions only referenced (spec 044 OQ1, OQ2): the code lives as long as
-    /// the process and runs in every session, so it keeps no session's environment alive, and its
-    /// calls back into the interpreter use the calling session's ([`interp::session_env`]).
+    /// The environment the code was compiled in: held outside sessions; in a session only
+    /// referenced (spec 044 OQ1, OQ2): the code lives as long as the process and runs in every
+    /// session, so it keeps no session's environment alive, which that session does itself until it
+    /// ends ([`interp::kept_env`]).
     pub enum HandleEnv {
         Held(Arc<SharedEnv>),
         Referenced(std::sync::Weak<SharedEnv>),
     }
 
     impl HandleEnv {
-        /// The handle's environment for `env`, compiled code's in this process.
+        /// The handle's environment for `env`, compiled code's in this process ([`interp::kept_env`]).
         pub fn of(env: Arc<SharedEnv>) -> HandleEnv {
-            if abi::session_hooks().is_some() {
+            if abi::session_id() != 0 {
                 HandleEnv::Referenced(Arc::downgrade(&env))
             } else {
                 HandleEnv::Held(env)
@@ -633,19 +635,9 @@ mod rt {
         }
     }
 
-    /// The environment compiled code with handle `h` calls back into the interpreter with, when
-    /// no interpreter is active on the thread: the bound session's, else the compiling one's, else
-    /// (both gone, or the bound session recorded none) the one a session recorded last.
-    unsafe fn env(h: *const Handle) -> Arc<SharedEnv> {
-        // SAFETY: as `env_of`'s.
-        unsafe { env_of(h) }.unwrap_or_else(|| {
-            interp::throw("compiled code called the interpreter after its session ended")
-        })
-    }
-
-    /// The environment compiled code's call back starts from ([`env`]), if any: the code's own,
-    /// else (code every session runs) the bound session's, the one it was compiled in while that
-    /// lives, or the one a session recorded last.
+    /// The environment compiled code's call back starts from, when no interpreter is active on the
+    /// thread, if any: the code's own, else (code every session runs) the bound session's, the one
+    /// it was compiled in while that lives, or the one a session recorded last.
     unsafe fn env_of(h: *const Handle) -> Option<Arc<SharedEnv>> {
         // SAFETY: `h` is the handle compiled code was built with, alive as long as that code.
         match unsafe { &(*h).env } {
@@ -656,87 +648,68 @@ mod rt {
         }
     }
 
-    /// spec 044 FR27: `run` on an interpreter whose environment holds `f`: the thread's active one
-    /// or [`env`]'s, else, when that lacks `f`, one on the compiling session's environment or on
-    /// one a session recorded that holds it, else (none does) [`env`]'s, whose lookup raises
-    /// `unknown declaration`. The environment a session recorded last is another module's, whose
-    /// imports may lack the declaration (`Real.termπ._closed_2`, read by a notation's compiled
-    /// parser): its interpreter raised, which no release build can unwind through compiled
-    /// code, and the session server aborted with every session it ran.
-    unsafe fn with_interpreter_for<R>(
-        h: *const Handle,
-        f: u32,
-        run: impl FnOnce(&interp::Interp) -> R,
-    ) -> R {
-        let mut run = Some(run);
-        // spec 044 FR33: the thread's active interpreter, or one on the environment the call back
-        // starts from, not recorded as the bound session's: that environment may be the compiling
-        // session's or another session's, and recorded as the bound session's it sent the
-        // session's later call backs to an environment that lacks their declarations. With none
-        // (no session recorded one), the search below runs, where `env` raised at once.
-        // SAFETY: `h` is the handle compiled code was built with, alive as long as that code.
-        let first = match unsafe { env_of(h) } {
-            Some(e) => interp::with_active_unrecorded(e, Some(f), |i| {
-                i.knows(f).then(|| (run.take().expect("runs once"))(i))
-            }),
-            None => interp::with_active_if_it_knows(f, |i| (run.take().expect("runs once"))(i)),
-        };
-        if let Some(r) = first {
-            return r;
-        }
-        // SAFETY: as above.
-        let compiling = match unsafe { &(*h).env } {
+    /// The environment the code with handle `h` was compiled in ([`interp::kept_env`]), while it
+    /// lives.
+    unsafe fn own_env(h: *const Handle) -> Option<Arc<SharedEnv>> {
+        // SAFETY: as `env_of`'s.
+        match unsafe { &(*h).env } {
             HandleEnv::Held(env) => Some(env.clone()),
             HandleEnv::Referenced(weak) => weak.upgrade(),
-        };
-        // spec 044 FR33: then every environment the process keeps ([`interp::holder_of`]).
-        let holder = compiling
-            .into_iter()
-            .chain(interp::recorded_session_envs())
-            .find(|e| interp::holds(&**e, f))
-            .or_else(|| interp::holder_of(f));
-        match holder {
-            // (an interpreter of its own: the environment is not the bound session's to record)
-            Some(e) => {
-                interp::with_interpreter_of(e, Some(f), |i| (run.take().expect("runs once"))(i))
-            }
-            None => {
-                interp::log_no_holder("compiled code's call back", f);
-                // SAFETY: as above.
-                interp::with_active_interpreter(unsafe { env(h) }, Some(f), |i| {
-                    (run.take().expect("runs once"))(i)
-                })
-            }
         }
     }
 
-    /// Calls `f`, which has no native code, with its arguments as slot values.
-    pub unsafe extern "C-unwind" fn call(h: *const Handle, f: u32, args: *const u64) -> u64 {
-        // SAFETY: called by compiled code with its handle and `arity(f)` slot values.
+    /// spec 044 FR27, FR33, spec 015 FR75: `run` on an interpreter whose environment gives the
+    /// declaration `d` that the compiled code with handle `h` names
+    /// ([`interp::with_interpreter_giving`]). The environment a session recorded last is another
+    /// module's, whose imports may lack the declaration (`Real.termπ._closed_2`, read by a
+    /// notation's compiled parser): its interpreter raised, which no release build can unwind through
+    /// compiled code, and the session server aborted with every session it ran.
+    unsafe fn with_interpreter_for<R>(
+        h: *const Handle,
+        d: &Named,
+        run: impl FnOnce(&interp::Interp) -> R,
+    ) -> R {
+        // SAFETY: `h` is the handle compiled code was built with, alive as long as that code.
+        let (own, start) = unsafe { (|| own_env(h), || env_of(h)) };
+        interp::with_interpreter_giving(d, "compiled code's call back", own, start, run)
+    }
+
+    /// Calls `d`, which has no native code, with its arguments as slot values.
+    pub unsafe extern "C-unwind" fn call(
+        h: *const Handle,
+        d: *const Named,
+        args: *const u64,
+    ) -> u64 {
+        // SAFETY: called by compiled code with its handle, a declaration it names (never freed) and
+        // that declaration's `arity` slot values.
         unsafe {
-            with_interpreter_for(h, f, |i| {
-                let n = i.arity(f);
-                i.call_values(f, std::slice::from_raw_parts(args, n))
+            let d = &*d;
+            with_interpreter_for(h, d, |i| {
+                let n = i.arity(d.f);
+                i.call_values(d.f, std::slice::from_raw_parts(args, n))
             })
         }
     }
 
-    /// The value of the nullary function `f`, which has no native code (borrowed, as the
+    /// The value of the nullary function `d`, which has no native code (borrowed, as the
     /// interpreter's constants are: IR increments a constant before any owned use), also stored
     /// into the calling code's `cell` (`[initialized, value]`). The handle's cache holds a
     /// reference of its own, so the value outlives the interpreter that computed it, and the value
     /// is marked multi-threaded, since compiled code on any thread reads it through `cell`. It is
     /// not marked persistent: that would wait for every task the value holds (`lean_task_get`),
     /// a deadlock when one is still pending.
-    pub unsafe extern "C-unwind" fn load(h: *const Handle, f: u32, cell: *mut u64) -> u64 {
-        // SAFETY: called by compiled code with its handle and the two-word cell of the constant
-        // `f` (aligned for atomic access); the cached value holds a reference of its own.
+    pub unsafe extern "C-unwind" fn load(h: *const Handle, d: *const Named, cell: *mut u64) -> u64 {
+        // SAFETY: called by compiled code with its handle, a constant it names (never freed) and
+        // that constant's two-word cell (aligned for atomic access); the cached value holds a
+        // reference of its own.
         unsafe {
+            let d = &*d;
+            let f = d.f;
             let cached = (*h).consts.read().unwrap().get(&f).copied();
             let v = match cached {
                 Some(v) => v,
                 None => {
-                    let v = with_interpreter_for(h, f, |i| {
+                    let v = with_interpreter_for(h, d, |i| {
                         let v = i.load_const(f);
                         if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
                             abi::lean_inc(v as Obj);
@@ -755,41 +728,32 @@ mod rt {
         }
     }
 
-    /// The value of the nullary function `f`, which has no native code, for the bound session
+    /// The value of the nullary function `d`, which has no native code, for the bound session
     /// (spec 044 OQ1: in a process running sessions, where compiled code reads its constants
     /// through this rather than through a cell of its own): computed by the interpreter the first
-    /// time each session reads it ([`interp::session_const`]), borrowed as [`load`]'s, marked
+    /// time each session reads it ([`interp::session_constant`]), borrowed as [`load`]'s, marked
     /// multi-threaded, and held by the session, which releases it when it ends.
-    pub unsafe extern "C-unwind" fn session_load(h: *const Handle, f: u32) -> u64 {
-        interp::session_const(f, || {
-            // SAFETY: called by compiled code with its handle.
-            unsafe {
-                with_interpreter_for(h, f, |i| {
-                    let v = i.load_const(f);
-                    if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
-                        // (the interpreter's borrowed constant: a reference of the session's own,
-                        // which the session releases when it ends; none outside any session: the
-                        // value then lives as long as the process)
-                        abi::lean_inc(v as Obj);
-                        abi::lean_mark_mt(v as Obj);
-                        if abi::session_id() != 0
-                            && let Some(hooks) = abi::session_hooks()
-                        {
-                            (hooks.hold)(v as usize);
-                        }
-                    }
-                    v
-                })
-            }
-        })
+    pub unsafe extern "C-unwind" fn session_load(h: *const Handle, d: *const Named) -> u64 {
+        // SAFETY: called by compiled code with its handle and a constant it names (never freed).
+        unsafe {
+            let site = "a session's constant read by compiled code";
+            interp::session_constant(&*d, site, || own_env(h), || env_of(h))
+        }
     }
 
-    /// A partial application of `f`, which has no native code, to `n` (owned) arguments.
-    pub unsafe extern "C-unwind" fn pap(h: *const Handle, f: u32, args: *mut Obj, n: u32) -> Obj {
-        // SAFETY: called by compiled code with its handle and `n` owned arguments.
+    /// A partial application of `d`, which has no native code, to `n` (owned) arguments.
+    pub unsafe extern "C-unwind" fn pap(
+        h: *const Handle,
+        d: *const Named,
+        args: *mut Obj,
+        n: u32,
+    ) -> Obj {
+        // SAFETY: called by compiled code with its handle, a declaration it names (never freed) and
+        // `n` owned arguments.
         unsafe {
-            with_interpreter_for(h, f, |i| {
-                i.pap(f, std::slice::from_raw_parts_mut(args, n as usize))
+            let d = &*d;
+            with_interpreter_for(h, d, |i| {
+                i.pap(d.f, std::slice::from_raw_parts_mut(args, n as usize))
             })
         }
     }
@@ -988,6 +952,10 @@ pub struct Jit {
     rt: FxMap<&'static str, FuncId>,
     /// Functions defined by this compiler, with their symbols and declarations.
     defined: FxMap<FnId, (FuncId, String)>,
+    /// The declarations the code names to the runtime (just in time only).
+    named: FxMap<FnId, &'static Named>,
+    /// The first function of a batch, by its id: what its code names belongs to ([`Named`]).
+    caller: Option<(FnId, Arc<crate::code::Code>)>,
     /// Whether reference counting is compiled inline, as in object code, rather than as calls
     /// of the shared helpers ([`rc_inline_for`]: large JIT batches).
     inline_rc: bool,
@@ -1352,6 +1320,8 @@ impl Jit {
             funcs: FxMap::default(),
             rt: FxMap::default(),
             defined: FxMap::default(),
+            named: FxMap::default(),
+            caller: None,
             inline_rc: true,
             counts_runs: quick,
             counter: None,
@@ -1400,10 +1370,10 @@ impl Jit {
     fn declare_runtime(&mut self) -> Result<(), String> {
         use types::{I32, I64};
         let sigs: &[(&'static str, &[ir::Type], &[ir::Type])] = &[
-            ("slean_ir_rt_call", &[I64, I32, I64], &[I64]),
-            ("slean_ir_rt_load", &[I64, I32, I64], &[I64]),
-            ("slean_ir_rt_session_load", &[I64, I32], &[I64]),
-            ("slean_ir_rt_pap", &[I64, I32, I64, I32], &[I64]),
+            ("slean_ir_rt_call", &[I64, I64, I64], &[I64]),
+            ("slean_ir_rt_load", &[I64, I64, I64], &[I64]),
+            ("slean_ir_rt_session_load", &[I64, I64], &[I64]),
+            ("slean_ir_rt_pap", &[I64, I64, I64, I32], &[I64]),
             ("slean_ir_rt_unreachable", &[], &[]),
             ("slean_ir_rt_incomplete_case", &[], &[]),
             ("slean_ir_rt_throw", &[I64, I64], &[]),
@@ -3918,6 +3888,27 @@ impl Translator<'_, '_> {
         }
     }
 
+    /// The declaration `f` as compiled code passes it to the runtime (spec 015 FR75).
+    fn named(&mut self, f: &Name) -> ir::Value {
+        let f_id = self.jit.env.id(f);
+        let d = match self.jit.named.get(&f_id) {
+            Some(&d) => d,
+            None => {
+                // (not asked of an environment that does not give it now: spec 015 FR10)
+                let given = self.jit.env.signature(f);
+                let code = given.and_then(|_| interp::given(&*self.jit.env, f_id));
+                // Never freed: the code refers to it.
+                let d = Named::new(f_id, code, self.jit.caller.clone());
+                let d: &'static Named = Box::leak(Box::new(d));
+                self.jit.named.insert(f_id, d);
+                d
+            }
+        };
+        self.b
+            .ins()
+            .iconst(types::I64, std::ptr::from_ref(d) as i64)
+    }
+
     fn handle(&mut self) -> ir::Value {
         let h = match &self.jit.backend {
             Backend::Jit { handle, .. } => *handle as i64,
@@ -4431,8 +4422,8 @@ impl Translator<'_, '_> {
                 }
                 let arr = self.spill(&slots);
                 let h = self.handle();
-                let fid = self.b.ins().iconst(types::I32, self.jit.env.id(f) as i64);
-                let r = self.call_rt("slean_ir_rt_call", &[h, fid, arr]).unwrap();
+                let d = self.named(f);
+                let r = self.call_rt("slean_ir_rt_call", &[h, d, arr]).unwrap();
                 let r = self.of_slot_bits(r, ty);
                 Ok(match join {
                     Some(join) => {
@@ -4454,8 +4445,8 @@ impl Translator<'_, '_> {
                 }
                 let arr = self.spill(&slots);
                 let h = self.handle();
-                let fid = self.b.ins().iconst(types::I32, self.jit.env.id(f) as i64);
-                let r = self.call_rt("slean_ir_rt_call", &[h, fid, arr]).unwrap();
+                let d = self.named(f);
+                let r = self.call_rt("slean_ir_rt_call", &[h, d, arr]).unwrap();
                 Ok(self.of_slot_bits(r, cl_ty(t)))
             }
             Callee::Missing(msg) | Callee::Unknown(msg) => {
@@ -4514,8 +4505,8 @@ impl Translator<'_, '_> {
         // hold that session's `[init]` values), which the runtime keeps by session.
         if abi::session_hooks().is_some() {
             let h = self.handle();
-            let fid = self.b.ins().iconst(types::I32, self.jit.env.id(f) as i64);
-            let v = self.call_rt("slean_ir_rt_session_load", &[h, fid]).unwrap();
+            let d = self.named(f);
+            let v = self.call_rt("slean_ir_rt_session_load", &[h, d]).unwrap();
             return Ok(self.of_slot_bits(v, ty));
         }
         // Otherwise its value is computed once, by the interpreter, into a cell of this code:
@@ -4535,8 +4526,8 @@ impl Translator<'_, '_> {
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(slow);
         let h = self.handle();
-        let fid = self.b.ins().iconst(types::I32, self.jit.env.id(f) as i64);
-        let v = self.call_rt("slean_ir_rt_load", &[h, fid, addr]).unwrap();
+        let d = self.named(f);
+        let v = self.call_rt("slean_ir_rt_load", &[h, d, addr]).unwrap();
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
         Ok(self.of_slot_bits(r, ty))
@@ -4679,9 +4670,9 @@ impl Translator<'_, '_> {
                         let vals: Vec<ir::Value> = ys.iter().map(|a| self.arg(a)).collect();
                         let arr = self.spill(&vals);
                         let h = self.handle();
-                        let fid = self.b.ins().iconst(types::I32, self.jit.env.id(c) as i64);
+                        let d = self.named(c);
                         let n = self.b.ins().iconst(types::I32, ys.len() as i64);
-                        return Ok(self.call_rt("slean_ir_rt_pap", &[h, fid, arr, n]).unwrap());
+                        return Ok(self.call_rt("slean_ir_rt_pap", &[h, d, arr, n]).unwrap());
                     }
                     Callee::Unknown(msg) => {
                         let msg = msg.clone();
@@ -5567,7 +5558,14 @@ fn compile_batch(
     quick: bool,
 ) -> Result<(Jit, Vec<(Name, usize)>), String> {
     slean_base::panic::catching(|| {
-        Jit::new_tier(env.clone(), env.clone(), quick).and_then(|mut jit| {
+        let mut interp_env: Arc<SharedEnv> = env.clone();
+        let root = env.id(&names[0]);
+        let caller = interp::given(&*interp_env, root).map(|code| (root, code));
+        if let Some((_, code)) = &caller {
+            interp_env = interp::kept_env(&interp_env, root, code);
+        }
+        Jit::new_tier(env.clone(), interp_env, quick).and_then(|mut jit| {
+            jit.caller = caller;
             jit.inline_rc = rc_inline_for(size);
             let compiled = jit.compile_unregistered(names)?;
             Ok((jit, compiled))

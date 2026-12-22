@@ -267,6 +267,7 @@ slean-ir	code	REGIONS_GENERATION	once	immutable	a property of the binary or a ho
 slean-ir	code	RELEASED_HERE	atomic	process	how many times the process released regions, which the code caches follow, right for every session
 slean-ir	code::interner	I	lock	immutable	function names interned by content: the same id for the same name whatever ran before
 slean-ir	code::worlds	MET	lock	process	spec 015 FR73: the number of each module's world this process met, by the whole key, emptied when a region is released: numbers are only compared, and two are equal when the keys are
+slean-ir	code::new_number	GIVEN	atomic	process	spec 015 FR75: the numbers given to codes, never one twice: only compared with each other
 slean-ir	decode::persistent_names	C	lock	immutable	decoded names of persistent objects by address, forgotten when their regions are released: the same name whatever ran before
 slean-ir	exe_link::library_symbols	CACHE	lock	immutable	the symbols of the toolchain's libraries, by path: the toolchain's files, the same whatever ran before
 slean-ir	fileenv::package_packs	FOUND	lock	immutable	the packs of the toolchain's package directories (init!'s environments, the pristine phase): the same whatever ran before
@@ -2801,7 +2802,7 @@ slean-rt-core	session	LAST_SESSION	thread-local	thread	the session whose task th
 slean-rt-core	session	LOCALS	thread-local	immutable	spec 003 FR22: each session-local's value this thread used last, with the session it is of (a session's id is never reused), used only for that session: the same value whatever ran before
 slean-rt-core	session	THREAD_TRACKING	thread-local	thread	a flag of this thread, set and cleared around its own work: the pristine phase's tracking of new cells
 slean-ir	abi	slean_aot_sessions	atomic	process	whether this process runs sessions, a flag set once; holds no Lean object or session state (IR, Dec 20)
-slean-ir	interp::slean_aot_session_const	IDS	lock	process	by pointer, the FnId of a package constant compiled code reads through the session: ids only (IR, Dec 20)
+slean-ir	interp::slean_aot_session_const	READ	lock	process	spec 015 FR75: by where a package's library has a constant's name, its function id and the number its values are kept by: ids only
 slean-ir	interp::slean_ir_add_heartbeats	ADD	once	immutable	the address of lean_add_heartbeats, set once (IR, Dec 20)
 slean-ir	jit::aot	RETIRED	atomic	process	whether a loaded ahead-of-time library was retired, a flag (IR, Dec 20)
 slean-ir	jit::nat_op	OPS	once	immutable	five (FnId, NatOp) pairs, set once (IR, Dec 20)

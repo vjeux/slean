@@ -341,6 +341,11 @@ pub trait Env {
     /// [`Env::closure_ctx`]). An active interpreter is reused for an environment with the same
     /// identity (`is_eqp` on the environment and options objects in C++).
     fn identity(&self) -> (usize, usize);
+    /// What tells the imports of this environment from others': the same number in every
+    /// environment that extends one import, while one of them lives.
+    fn imports(&self) -> usize {
+        self.identity().0
+    }
     /// New references to the two objects that stub closures store to find this environment
     /// again: either the environment and options objects of the C ABI (see
     /// [`set_lean_env_factory`]), or `(box(i), box(0))` for an environment registered with
@@ -546,11 +551,11 @@ mod reuse_tests {
         let env = |i| Arc::new(Numbered(i, made.clone())) as Arc<dyn Env>;
         with_interpreter(env(11), None, |outer| {
             let before = made.load(SeqCst);
-            with_active_interpreter(env(12), None, |inner| assert!(std::ptr::eq(outer, inner)));
+            with_active_unrecorded(env(12), None, |inner| assert!(std::ptr::eq(outer, inner)));
             assert_eq!(made.load(SeqCst), before, "no interpreter made for env 12");
         });
         let before = made.load(SeqCst);
-        with_active_interpreter(env(13), None, |_| ());
+        with_active_unrecorded(env(13), None, |_| ());
         assert_eq!(
             made.load(SeqCst),
             before + 1,
@@ -923,69 +928,97 @@ pub fn forget_natives_in(file: &std::path::Path) {
 /// spec 015 FR4, spec 044 OQ1: the value (slot bits, borrowed) of the package constant named
 /// `name` (a NUL-terminated name as `Name::to_string_escaped` spells it) for the bound session,
 /// which object code of an ahead-of-time library reads in a process running sessions rather than
-/// its module's variable (`slean_aot_sessions`): computed the first time each session reads it, by
-/// the interpreter active on the thread or one on an environment the session recorded that holds
-/// it, held by the session (released when it ends), as [`jit`]'s `session_load` for code compiled
-/// just in time.
+/// its module's variable (`slean_aot_sessions`): computed the first time each session reads it, and
+/// held by the session (released when it ends), as [`jit`]'s `session_load` for code compiled just in
+/// time. spec 015 FR75: the library's constant, not another module's of that name: what an
+/// environment gives whose constant's native variable is the library's; once the library is retired
+/// (a module of it was built again) no environment tells, and it is the one of that name the
+/// environments that ran its code give.
 ///
 /// # Safety
 /// `name` must be a NUL-terminated UTF-8 string that lives as long as the process (object code's
 /// read-only data).
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn slean_aot_session_const(name: *const std::ffi::c_char) -> u64 {
-    static IDS: OnceLock<RwLock<FxMap<usize, FnId>>> = OnceLock::new();
-    let ids = IDS.get_or_init(Default::default);
-    let known = ids.read().unwrap().get(&(name as usize)).copied();
-    let f = match known {
-        Some(f) => f,
-        None => {
-            // SAFETY: the caller's NUL-terminated string.
-            let s = unsafe { std::ffi::CStr::from_ptr(name) }.to_string_lossy();
-            let f = intern(&Name::parse_escaped(&s));
-            ids.write().unwrap().insert(name as usize, f);
-            f
-        }
-    };
-    session_const(f, || {
-        let run = |i: &Interp| {
-            let v = i.load_const(f);
-            if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
-                // SAFETY: the interpreter's borrowed constant, a reference of the session's own
-                // (or the process's, outside any session).
-                unsafe {
-                    abi::lean_inc(v as Obj);
-                    abi::lean_mark_mt(v as Obj);
-                }
-                if abi::session_id() != 0
-                    && let Some(hooks) = abi::session_hooks()
-                {
-                    // SAFETY: an owned reference, which the session releases when it ends.
-                    unsafe { (hooks.hold)(v as usize) };
-                }
-            }
-            v
+    // Each library's constant, by where the library has its name (no other library's is ever there):
+    // its function id, and the number its values are kept by.
+    static READ: OnceLock<RwLock<FxMap<usize, (FnId, u64)>>> = OnceLock::new();
+    let read = READ.get_or_init(Default::default);
+    let at = name as usize;
+    let known = read.read().unwrap().get(&at).copied();
+    let (f, number) = known.unwrap_or_else(|| {
+        // SAFETY: the caller's NUL-terminated string.
+        let s = unsafe { std::ffi::CStr::from_ptr(name) }.to_string_lossy();
+        let f = intern(&Name::parse_escaped(&s));
+        let mut read = read.write().unwrap();
+        *read
+            .entry(at)
+            .or_insert_with(|| (f, crate::code::new_number()))
+    });
+    session_const(number, || {
+        let the_library_s = |i: &Interp| {
+            let native = i.slot(f).ok().and_then(|(_, native)| native);
+            native.is_some_and(|n| abi::same_library(n.addr as usize, at))
         };
-        let cur = CURRENT.with(|c| c.get());
-        // SAFETY: CURRENT points to an interpreter alive further up this thread's stack.
-        if !cur.is_null() && unsafe { &*cur }.knows(f) {
-            return run(unsafe { &*cur });
-        }
-        // spec 044 FR33: then every environment the process keeps ([`holder_of`]).
-        match recorded_session_envs()
-            .into_iter()
-            .find(|e| e.code(f).is_some())
-            .or_else(|| holder_of(f))
-        {
-            Some(e) => with_interpreter_of(e, Some(f), run),
-            None => {
+        let envs = || session_env().into_iter().chain(session_import_env_list());
+        let value = |i: &Interp| session_value(i, f);
+        with_active_if(the_library_s, value)
+            .or_else(|| {
+                envs().find_map(|e| {
+                    with_interpreter_of(e, Some(f), |i| the_library_s(i).then(|| value(i)))
+                })
+            })
+            .or_else(|| with_active_if(|i| i.knows(f), value))
+            .or_else(|| {
+                let e = envs().chain(kept_envs()).find(|e| holds(&**e, f))?;
+                Some(with_interpreter_of(e, Some(f), value))
+            })
+            .unwrap_or_else(|| {
                 log_no_holder("a session's constant read by object code", f);
-                throw(format!(
-                    "(interpreter) unknown declaration '{}'",
-                    name_of(f).display_cpp()
-                ))
-            }
-        }
+                raise_unknown(f)
+            })
     })
+}
+
+/// spec 044 OQ1, spec 015 FR75: the value (slot bits, borrowed) of the constant `d` for the bound
+/// session ([`session_const`]), computed on an environment that gives it
+/// ([`with_interpreter_giving`]): what `site`, code compiled just in time, reads.
+pub fn session_constant(
+    d: &Named,
+    site: &str,
+    own: impl Fn() -> Option<Arc<SharedEnv>>,
+    start: impl FnOnce() -> Option<Arc<SharedEnv>>,
+) -> u64 {
+    if let Some(code) = d.code.get()
+        && let Some(v) = known_session_const(code.number)
+    {
+        return v;
+    }
+    with_interpreter_giving(d, site, own, start, |i| {
+        let code = i.given(d.f).unwrap_or_else(|| raise_unknown(d.f));
+        session_const(code.number, || session_value(i, d.f))
+    })
+}
+
+/// The value of the constant `f` for the bound session, computed on `i`: the interpreter's borrowed
+/// constant, marked multi-threaded, with a reference of the session's own, which the session releases
+/// when it ends (none outside any session: the value then lives as long as the process).
+fn session_value(i: &Interp, f: FnId) -> u64 {
+    let v = i.load_const(f);
+    if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
+        // SAFETY: a live object the interpreter holds, then an owned reference to it.
+        unsafe {
+            abi::lean_inc(v as Obj);
+            abi::lean_mark_mt(v as Obj);
+        }
+        if abi::session_id() != 0
+            && let Some(hooks) = abi::session_hooks()
+        {
+            // SAFETY: an owned reference, which the session releases when it ends.
+            unsafe { (hooks.hold)(v as usize) };
+        }
+    }
+    v
 }
 
 /// Values of `[init]` declarations without native code, set by [`run_init`] (`g_init_globals`), by
@@ -1166,7 +1199,7 @@ pub fn any_session_env() -> Option<Arc<SharedEnv>> {
 /// spec 044 FR34: the environments each session's imports made ([`note_bound_session_env`]), which
 /// its interpreter's later runs at top level never replace, unlike its environment
 /// ([`session_envs`], the one it last ran on): compiled code calling back for a declaration of the
-/// session's imports finds it there ([`holder_of`]). A session extending an import base had its
+/// session's imports finds it there ([`kept_envs`]). A session extending an import base had its
 /// environment replaced by the base's, which lacks the modules the extension read, after its import
 /// recorded the extension: a cold in-process Lake build of Mathlib v4.37 aborted on `unknown
 /// declaration 'Mathlib.Linter.declTypeLinter._lam_0._boxed'` (the session's environment base
@@ -1229,6 +1262,24 @@ fn unknown(f: FnId) -> Box<InterpError> {
     ))
 }
 
+/// spec 015 FR75: the environment for the call backs of code that `env` compiled, `code` (its `f`)
+/// the first of it: outside sessions `env`; in a session one that gives `code` too, kept with those
+/// of its stub closures ([`stub_envs`]) until it ends: its imports' when `code` is an imported
+/// declaration's, else `env`. A closure over the code can be called when the session's work has gone
+/// on to other environments, which give other declarations under the same names.
+pub fn kept_env(env: &Arc<SharedEnv>, f: FnId, code: &Code) -> Arc<SharedEnv> {
+    let s = abi::session_id();
+    if s == 0 {
+        return env.clone();
+    }
+    let imports = session_import_env_list()
+        .into_iter()
+        .find(|e| given(&**e, f).is_some_and(|c| c.is(code)));
+    let own = imports.unwrap_or_else(|| env.clone());
+    let kept = stub_env_id(s, &*own).and_then(stub_env);
+    kept.unwrap_or(own)
+}
+
 /// The code of `f` when `f` is `g._boxed`, found through `g` in `env` ([`Interp::boxed_via_base`]).
 fn boxed_via_base(env: &dyn Env, f: FnId) -> Option<Arc<Code>> {
     let name = name_of(f);
@@ -1238,27 +1289,139 @@ fn boxed_via_base(env: &dyn Env, f: FnId) -> Option<Arc<Code>> {
     env.code_boxed(intern_beside(f, &name.prefix()))
 }
 
-/// spec 044 FR27: whether an interpreter on `env` finds `f`'s code, as its first call of `f` looks
-/// it up: under `f`'s own name, or, for `g._boxed`, through `g` ([`Interp::boxed_via_base`]).
+/// The code of `f` an interpreter on `env` finds, as its first call of `f` looks it up: under `f`'s
+/// own name, or, for `g._boxed`, through `g` ([`Interp::boxed_via_base`]).
+pub fn given(env: &dyn Env, f: FnId) -> Option<Arc<Code>> {
+    env.code(f).or_else(|| boxed_via_base(env, f))
+}
+
+/// spec 044 FR27: whether an interpreter on `env` finds a declaration named `f` ([`given`]).
 pub fn holds(env: &dyn Env, f: FnId) -> bool {
-    env.code(f).is_some() || boxed_via_base(env, f).is_some()
+    given(env, f).is_some()
+}
+
+/// spec 015 FR75: a declaration that compiled code names to the runtime, which calls it, reads it as
+/// a constant or closes over it: the one the environment that compiled the code gives, known by its
+/// code. An environment that runs the code can give another one under the same name: another
+/// module's of the same name, for a closure over code of modules it does not import; or, in the
+/// module being elaborated, one made once the first was taken back, as each `#eval`'s `_eval` is and
+/// what an alternative of `first` that failed declared.
+pub struct Named {
+    pub f: FnId,
+    /// Empty while it was not looked up (spec 015 FR10: a batch looks up only what the interpreter
+    /// resolved): found the first time the code runs into it ([`Named::find`]).
+    code: OnceLock<Arc<Code>>,
+    /// The first function of the code naming it, by its id.
+    caller: Option<(FnId, Arc<Code>)>,
+}
+
+impl Named {
+    pub fn new(f: FnId, code: Option<Arc<Code>>, caller: Option<(FnId, Arc<Code>)>) -> Named {
+        Named {
+            f,
+            code: code.map_or_else(OnceLock::new, OnceLock::from),
+            caller,
+        }
+    }
+
+    /// Its code: what `own`, the environment that compiled the code naming it, gives; with that gone
+    /// (an ended session's, the code an imported function's), what one that gives the function
+    /// naming it does, whose module has the same imports there (spec 015 FR73).
+    fn find(&self, own: Option<&Arc<SharedEnv>>) -> Option<Arc<Code>> {
+        if let Some(code) = self.code.get() {
+            return Some(code.clone());
+        }
+        let (id, caller) = match &self.caller {
+            Some((id, caller)) => (Some(*id), Some(caller)),
+            None => (None, None),
+        };
+        let gives_the_caller = |e: &Arc<SharedEnv>| {
+            let given = id.and_then(|id| given(&**e, id));
+            given.zip(caller).is_some_and(|(c, caller)| c.is(caller))
+        };
+        let code = match own {
+            Some(own) => given(&**own, self.f)?,
+            None => given(&*kept_envs().find(gives_the_caller)?, self.f)?,
+        };
+        // (code of every session: what the module being elaborated gives stays that session's)
+        if code.world > HERE || caller.is_none_or(|c| c.world == HERE) {
+            let _ = self.code.set(code.clone());
+        }
+        Some(code)
+    }
+}
+
+/// spec 015 FR75: `run` on an interpreter whose environment gives the very declaration `d` that
+/// compiled code (`site`, for the log) names: the thread's active one or one on `start`, the
+/// environment the code's call back starts from; else one on `own`, the environment the code was
+/// compiled in, whose declaration of that name it is, or on any this process keeps ([`kept_envs`]).
+/// Raises `unknown declaration` when none does: never another declaration of that name.
+pub fn with_interpreter_giving<R>(
+    d: &Named,
+    site: &str,
+    own: impl Fn() -> Option<Arc<SharedEnv>>,
+    start: impl FnOnce() -> Option<Arc<SharedEnv>>,
+    run: impl FnOnce(&Interp) -> R,
+) -> R {
+    let f = d.f;
+    let own = own();
+    let Some(code) = d.find(own.as_ref()) else {
+        log_no_holder(site, f);
+        raise_unknown(f)
+    };
+    let mut run = Some(run);
+    let mut go = |i: &Interp| (run.take().expect("runs once"))(i);
+    let gives = |i: &Interp| i.given(f).is_some_and(|c| c.is(&code));
+    let first = match start() {
+        // spec 044 FR33: not recorded as the bound session's: that environment may be the compiling
+        // session's or another session's, and recorded as the bound session's it sent the session's
+        // later call backs to an environment that lacks their declarations.
+        Some(e) => with_active_unrecorded(e, Some(f), |i| gives(i).then(|| go(i))),
+        None => with_active_if(gives, &mut go),
+    };
+    if let Some(r) = first {
+        return r;
+    }
+    let holder = own
+        .filter(|e| holds(&**e, f))
+        .or_else(|| kept_envs().find(|e| given(&**e, f).is_some_and(|c| c.is(&code))));
+    if let Some(t) = slean_base::log("interp-env") {
+        let found = if holder.is_some() { "found" } else { "none" };
+        t.write(&format!(
+            "{site}: {} asked of every environment kept: {found}\n",
+            name_of(f).display_cpp()
+        ));
+    }
+    match holder {
+        // (an interpreter of its own: the environment is not the bound session's to record)
+        Some(e) => with_interpreter_of(e, Some(f), go),
+        None => {
+            log_no_holder(site, f);
+            raise_unknown(f)
+        }
+    }
+}
+
+/// Raises the interpreter's error for a declaration `f` no environment gives.
+fn raise_unknown(f: FnId) -> ! {
+    reraise(unknown(f))
 }
 
 /// spec 044 FR27: the environments sessions recorded ([`session_envs`], [`last_session_env`]),
 /// for compiled code's call back for a declaration the environment it would use lacks.
-pub fn recorded_session_envs() -> Vec<Arc<SharedEnv>> {
+fn recorded_session_envs() -> Vec<Arc<SharedEnv>> {
     let mut out: Vec<Arc<SharedEnv>> = session_envs().read().unwrap().values().cloned().collect();
     out.extend(any_session_env());
     out
 }
 
-/// spec 044 FR33: an environment holding `f` ([`holds`]) among every one this process keeps: the
-/// bound session's, those the sessions recorded, those the sessions' stub closures hold (FR32) and
-/// those registered for the rest of the process ([`register_env`]). For compiled code's call back
-/// and a stub closure's call once the environment they would use lacks `f`: they then raised
-/// `unknown declaration` inside compiled code, which nothing unwinds, and the process ended (a
-/// cold in-process Lake build of Mathlib, `Mathlib.Linter.declTypeLinter._lam_0._boxed`).
-pub fn holder_of(f: FnId) -> Option<Arc<SharedEnv>> {
+/// spec 044 FR33: every environment this process keeps: the bound session's, those the sessions
+/// recorded, those the sessions' stub closures hold (FR32) and those registered for the rest of the
+/// process ([`register_env`]). For compiled code's call back and a stub closure's call once the
+/// environment they would use does not give the declaration: they then raised `unknown declaration`
+/// inside compiled code, which nothing unwinds, and the process ended (a cold in-process Lake build
+/// of Mathlib, `Mathlib.Linter.declTypeLinter._lam_0._boxed`).
+pub fn kept_envs() -> impl Iterator<Item = Arc<SharedEnv>> {
     let stubs: Vec<Arc<SharedEnv>> = stub_envs()
         .read()
         .unwrap()
@@ -1273,7 +1436,6 @@ pub fn holder_of(f: FnId) -> Option<Arc<SharedEnv>> {
         .chain(recorded_session_envs())
         .chain(stubs)
         .chain(registered)
-        .find(|e| holds(&**e, f))
 }
 
 /// spec 044 FR33: `SLEAN_LOG=interp-env`: what `site` searched when no environment held `f` and it
@@ -1319,39 +1481,44 @@ pub fn log_no_holder(site: &str, f: FnId) {
 }
 
 /// spec 044 OQ1: the values of constants compiled code read in a process running sessions, by
-/// session (0 for none bound) and declaration: a session's constants are its own, since they may
-/// hold its `[init]` values (FR5), and code compiled in one session runs in every other.
-fn session_consts() -> &'static RwLock<FxMap<(u64, FnId), u64>> {
-    static C: OnceLock<RwLock<FxMap<(u64, FnId), u64>>> = OnceLock::new();
+/// session (0 for none bound) and the constant's number ([`Code::number`], or a library's constant's:
+/// spec 015 FR75): a session's constants are its own, since they may hold its `[init]` values (FR5),
+/// and code compiled in one session runs in every other.
+fn session_consts() -> &'static RwLock<FxMap<(u64, u64), u64>> {
+    static C: OnceLock<RwLock<FxMap<(u64, u64), u64>>> = OnceLock::new();
     C.get_or_init(Default::default)
 }
 
 slean_base::session_cache! {
     /// This thread's copy of the bound session's [`session_consts`] (spec 003 FR22: starting over
     /// in each session).
-    static SESSION_CONSTS: RefCell<FxMap<FnId, u64>> = RefCell::new(FxMap::default());
+    static SESSION_CONSTS: RefCell<FxMap<u64, u64>> = RefCell::new(FxMap::default());
 }
 
-/// The value (borrowed) of the constant `f` for the bound session ([`session_consts`]), computed
-/// by `compute` the first time: an owned slot value the session takes (`SessionHooks::hold`: it
-/// is released when the session ends), or which lives as long as the process outside any session.
+/// The value of the constant of number `n` for the bound session ([`session_consts`]), if compiled
+/// code read it there already.
+fn known_session_const(n: u64) -> Option<u64> {
+    let cached = SESSION_CONSTS.with(|c| c.fresh().borrow().get(&n).copied());
+    cached.or_else(|| {
+        let key = (abi::session_id(), n);
+        let v = session_consts().read().unwrap().get(&key).copied()?;
+        SESSION_CONSTS.with(|c| c.fresh().borrow_mut().insert(n, v));
+        Some(v)
+    })
+}
+
+/// The value (borrowed) of the constant of number `n` for the bound session ([`session_consts`]),
+/// computed by `compute` the first time: an owned slot value the session takes (`SessionHooks::hold`:
+/// it is released when the session ends), or which lives as long as the process outside any session.
 /// A value two threads of a session compute at once is the first one's; the other's stays held.
-pub fn session_const(f: FnId, compute: impl FnOnce() -> u64) -> u64 {
-    let s = abi::session_id();
-    let cached = SESSION_CONSTS.with(|c| c.fresh().borrow().get(&f).copied());
-    if let Some(v) = cached {
-        return v;
-    }
-    let shared = session_consts().read().unwrap().get(&(s, f)).copied();
-    let v = match shared {
-        Some(v) => v,
-        None => {
-            let v = compute();
-            *session_consts().write().unwrap().entry((s, f)).or_insert(v)
-        }
-    };
-    SESSION_CONSTS.with(|c| c.fresh().borrow_mut().insert(f, v));
-    v
+fn session_const(n: u64, compute: impl FnOnce() -> u64) -> u64 {
+    known_session_const(n).unwrap_or_else(|| {
+        let v = compute();
+        let key = (abi::session_id(), n);
+        let v = *session_consts().write().unwrap().entry(key).or_insert(v);
+        SESSION_CONSTS.with(|c| c.fresh().borrow_mut().insert(n, v));
+        v
+    })
 }
 
 /// spec 015 FR30: the values [`run_init`] stored for `[init]` declarations without native code, by
@@ -1397,6 +1564,8 @@ const MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.36.0/";
 
 struct Slot {
     code: Arc<Code>,
+    /// The signature the environment gave, where `code` is its module's body (spec 015 FR60).
+    signature: Option<Arc<Code>>,
     native: Option<Native>,
     /// The value of a nullary function, once computed (`m_constant_cache`).
     constant: Option<u64>,
@@ -1463,6 +1632,9 @@ pub struct Interp {
     /// spec 044 FR32: the session and number its environment has in [`stub_envs`], once a stub
     /// closure made in that session needed it; `(0, 0)` before.
     stub_env: Cell<(u64, u64)>,
+    /// Whether the import its environment extends is kept for the session
+    /// ([`Interp::jit_native`]).
+    kept_imports: Cell<bool>,
 }
 
 thread_local! {
@@ -1539,24 +1711,14 @@ pub fn with_interpreter_of<R>(
 }
 
 /// Runs `f` on the interpreter active on this thread, whatever its environment, or else as
-/// [`with_interpreter`] on `env`'s. For compiled code's calls back into the interpreter
-/// (functions without native code, partial applications, constants): compiled code belongs to
-/// the declaration, so every interpreter of the process runs it, and the environment it was
-/// compiled in may be another session's, in use on another thread (its objects' reference counts
-/// are not atomic: 16 REPL sessions of one server corrupted the heap), or an older environment
-/// of this session, which got a fresh interpreter at every call.
-pub fn with_active_interpreter<R>(
-    env: Arc<dyn Env>,
-    decl: Option<FnId>,
-    f: impl FnOnce(&Interp) -> R,
-) -> R {
-    enter(env, true, true, decl, f)
-}
-
-/// spec 044 FR33: [`with_active_interpreter`] without recording `env` as the bound session's: for
-/// compiled code's call back, whose environment is derived (the compiling session's, another
-/// session's), not the session's own.
-pub fn with_active_unrecorded<R>(
+/// [`with_interpreter`] on `env`'s, which is not recorded as the bound session's (spec 044 FR33). For
+/// compiled code's calls back into the interpreter (functions without native code, partial
+/// applications, constants): compiled code belongs to the declaration, so every interpreter whose
+/// environment gives what it names runs them ([`with_interpreter_giving`]), and the environment it
+/// was compiled in may be another session's, in use on another thread (its objects' reference
+/// counts are not atomic: 16 REPL sessions of one server corrupted the heap), or an older
+/// environment of this session, which got a fresh interpreter at every call.
+fn with_active_unrecorded<R>(
     env: Arc<dyn Env>,
     decl: Option<FnId>,
     f: impl FnOnce(&Interp) -> R,
@@ -1564,14 +1726,17 @@ pub fn with_active_unrecorded<R>(
     enter(env, true, false, decl, f)
 }
 
-/// spec 044 FR33: `f` on the thread's active interpreter when it finds `g`'s code, else nothing.
-pub fn with_active_if_it_knows<R>(g: FnId, f: impl FnOnce(&Interp) -> R) -> Option<R> {
+/// spec 044 FR33: `f` on the thread's active interpreter when `wanted` takes it, else nothing.
+fn with_active_if<R>(
+    wanted: impl FnOnce(&Interp) -> bool,
+    f: impl FnOnce(&Interp) -> R,
+) -> Option<R> {
     let cur = CURRENT.with(|c| c.get());
     // SAFETY: CURRENT points to an interpreter alive further up this thread's stack.
-    (!cur.is_null() && unsafe { &*cur }.knows(g)).then(|| f(unsafe { &*cur }))
+    (!cur.is_null() && wanted(unsafe { &*cur })).then(|| f(unsafe { &*cur }))
 }
 
-/// [`with_interpreter`], or with `any_active` [`with_active_interpreter`]. `decl` is the function
+/// [`with_interpreter`], or with `any_active` [`with_active_unrecorded`]. `decl` is the function
 /// run, for the profiler's "interpretation of `decl` took ..." (C++'s `with_interpreter(env, opts,
 /// fn, ...)`). With `record`, a top-level run's environment is recorded as the bound session's
 /// (spec 044 FR27); a stub closure's is not ([`stub_entry`]).
@@ -1834,11 +1999,30 @@ impl Interp {
             }),
             session: abi::session_id(),
             stub_env: Cell::new((0, 0)),
+            kept_imports: Cell::new(false),
         }
     }
 
     pub fn env(&self) -> &Arc<dyn Env> {
         &self.env
+    }
+
+    /// [`jit_native`], for this interpreter to enter: spec 015 FR75: with it, the import that this
+    /// environment extends is kept until the session ends (with its stub closures' environments):
+    /// the code can have been compiled in another session, and a closure over it called once this
+    /// one has made other imports.
+    fn jit_native(&self, code: &Code) -> Option<Native> {
+        let native = jit_native(code)?;
+        if self.session != 0 && !self.kept_imports.replace(true) {
+            let imports = self.env.imports();
+            let import = session_import_env_list()
+                .into_iter()
+                .find(|e| e.imports() == imports);
+            if let Some(e) = import {
+                stub_env_id(self.session, &*e);
+            }
+        }
+        Some(native)
     }
 
     /// Runs `f`, turning interpreter errors into `Err` and dropping the frames the error
@@ -1930,17 +2114,22 @@ impl Interp {
         };
         let native = self
             .resolve_native(&code, self.st().frames.last().copied())
-            .or_else(|| jit_native(&code));
+            .or_else(|| self.jit_native(&code));
         // spec 015 FR60: a signature without native code runs its module's body.
-        let code = match native {
-            None if code.is_extern => self.env.ir_body(f).unwrap_or(code),
-            _ => code,
+        let body = match native {
+            None if code.is_extern => self.env.ir_body(f),
+            _ => None,
+        };
+        let (code, signature) = match body {
+            Some(body) => (body, Some(code)),
+            None => (code, None),
         };
         let ptr = Arc::as_ptr(&code);
         self.st().slots.insert(
             f,
             Slot {
                 code,
+                signature,
                 native,
                 constant: None,
             },
@@ -2115,7 +2304,7 @@ impl Interp {
                         // compiled, the loop goes on in its native code: a tail call returns the
                         // callee's result.
                         self.note_run(code);
-                        if let Some(nat) = jit_native(code) {
+                        if let Some(nat) = self.jit_native(code) {
                             let n = code.params.len();
                             return self
                                 .call_native(code.id, code, nat, n, |i| self.get(bp, i as u32));
@@ -2367,6 +2556,13 @@ impl Interp {
         self.slot(f).is_ok()
     }
 
+    /// The code this interpreter's environment gives for `f` ([`given`]), if any.
+    fn given(&self, f: FnId) -> Option<&Arc<Code>> {
+        self.slot(f).ok()?;
+        let s = self.st().slots.get(f)?;
+        Some(s.signature.as_ref().unwrap_or(&s.code))
+    }
+
     /// The value of the nullary function `f`, borrowed from this interpreter's cache.
     pub fn load_const(&self, f: FnId) -> u64 {
         self.try_load_const(f).unwrap_or_else(|e| reraise(e))
@@ -2521,7 +2717,7 @@ impl Interp {
             // Calls from now on, in this interpreter, go to the native code compiled.
             for s in self.st().slots.iter_mut() {
                 if s.native.is_none()
-                    && let Some(n) = jit_native(&s.code)
+                    && let Some(n) = self.jit_native(&s.code)
                 {
                     s.native = Some(n);
                 }
@@ -2535,7 +2731,7 @@ impl Interp {
     fn invoke(&self, code: &Code, new_bp: usize) -> IResult<u64> {
         if jit_enabled() {
             self.note_run(code);
-            if let Some(nat) = jit_native(code) {
+            if let Some(nat) = self.jit_native(code) {
                 let n = code.params.len();
                 let mut vals = [0u64; abi::LEAN_CLOSURE_MAX_ARGS];
                 let heap: Vec<u64>;
@@ -3076,7 +3272,9 @@ unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
                     if !cur.is_null() && holds(&*(*cur).env, f) {
                         return run(&*cur);
                     }
-                    holder_of(f).map(|e| e as Arc<dyn Env>)
+                    kept_envs()
+                        .find(|e| holds(&**e, f))
+                        .map(|e| e as Arc<dyn Env>)
                 }
                 None => {
                     // A declaration object (`closure_decl` of an environment over Lean's objects),

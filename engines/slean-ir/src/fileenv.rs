@@ -1296,8 +1296,9 @@ impl Env for FileEnv {
                 });
             Arc::new(compile(&decl).unwrap_or_else(|e| crate::interp::throw(e)))
         });
-        self.codes.write().unwrap().insert(f, code.clone());
-        code
+        // (the first of two threads that decoded it: a declaration has one code)
+        let mut codes = self.codes.write().unwrap();
+        codes.entry(f).or_insert(code).clone()
     }
 
     fn symbol_stem(&self, f: &Name) -> String {
