@@ -1088,6 +1088,7 @@ dependencies = [
  "slean-driver",
  "slean-kernel",
  "slean-rt",
+ "slean-test-env",
 ]
 
 [[package]]

@@ -50,7 +50,6 @@ env:
     --skip abi::tests_safe_views::hot_views_are_inline
     --skip abi::tests_safe_views::in_place_updates_on_request
     --skip abi::tests_safe_views::prop_inductives_get_no_views
-    --skip serve_uses_slean_setup_file
     --skip aot_libraries_bind_lazily_and_interpose
     --skip literals_are_built_at_first_use_without_the_initializer
     --skip compile_pile

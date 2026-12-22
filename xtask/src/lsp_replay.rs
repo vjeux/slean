@@ -956,13 +956,41 @@ mod tests {
 
     /// spec 031 FR98: `--maps` shows a process's anonymous memory by kind of mapping, the
     /// largest first, each group at least 1 MiB, adding up to no more than the process's
-    /// anonymous resident memory (positive control: a fresh 64 MiB block shows up).
+    /// anonymous resident memory (positive control: a fresh 64 MiB block shows up). The process is
+    /// this test alone, run again to hold the block: no other test moves its memory between the reads.
     #[test]
     fn a_process_s_anonymous_memory_is_grouped_by_kind_of_mapping() {
-        let block = vec![1u8; 64 << 20];
-        let groups = super::map_groups(std::process::id());
+        use std::io::{BufRead, BufReader, Read};
+        use std::process::{Command, Stdio};
+        const HOLDER: &str = "XTASK_TEST_HOLDS_A_BLOCK";
+        if std::env::var_os(HOLDER).is_some() {
+            let block = vec![1u8; 64 << 20];
+            println!("\nholding");
+            let _ = std::io::stdin().read_to_string(&mut String::new());
+            assert_eq!(block.iter().map(|&b| b as usize).sum::<usize>(), 64 << 20);
+            return;
+        }
+        let own = "lsp_replay::tests::a_process_s_anonymous_memory_is_grouped_by_kind_of_mapping";
+        let mut holder = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", own, "--nocapture"])
+            .env(HOLDER, "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut said = BufReader::new(holder.stdout.take().unwrap()).lines();
+        assert!(said.any(|l| l.is_ok_and(|l| l == "holding")));
+        let groups = super::map_groups(holder.id());
+        let status = std::fs::read_to_string(format!("/proc/{}/status", holder.id())).unwrap();
+        drop(holder.stdin.take());
+        assert_eq!(
+            said.map_while(Result::ok)
+                .filter(|l| l.contains("1 passed"))
+                .count(),
+            1
+        );
+        assert!(holder.wait().unwrap().success());
         let total: u64 = groups.iter().map(|g| g.1).sum();
-        let status = std::fs::read_to_string("/proc/self/status").unwrap();
         let anon: u64 = status
             .lines()
             .find_map(|l| l.strip_prefix("RssAnon:"))
@@ -976,7 +1004,6 @@ mod tests {
         );
         assert!(groups.windows(2).all(|w| w[0].1 >= w[1].1), "{groups:?}");
         assert!(groups.iter().all(|g| g.1 >= 1024), "{groups:?}");
-        assert_eq!(block.iter().map(|&b| b as usize).sum::<usize>(), 64 << 20);
     }
 
     /// spec 031 FR99: scenario files (tests/lsp-edits) split into their versions, the marked ones apart.

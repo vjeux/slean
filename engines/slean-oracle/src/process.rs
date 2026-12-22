@@ -1122,6 +1122,18 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// spec 040 FR62: reading a killed program's stacks waits for no symbol server.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn reading_stacks_asks_no_symbol_server() {
+        let c = super::eu_stack(7);
+        assert_eq!(c.get_args().collect::<Vec<_>>(), ["-p", "7"]);
+        let removed = c
+            .get_envs()
+            .any(|(k, v)| k == "DEBUGINFOD_URLS" && v.is_none());
+        assert!(removed, "{c:?}");
+    }
+
     /// spec 040 FR89: a measured run whose processes gain no CPU time and write nothing for its
     /// stall limit stops as deadlocked, leaving its stacks in its working directory (where
     /// eu-stack exists); one that keeps computing, or keeps writing, runs into its timeout
@@ -1323,6 +1335,15 @@ mod tests {
 /// directory (the oracle reports them with the timeout).
 pub const TIMEOUT_STACKS_FILE: &str = ".oracle-timeout-stacks";
 
+/// `eu-stack` on `pid`, asking no debuginfod server for symbols: a machine whose `DEBUGINFOD_URLS`
+/// names one that does not answer would hold it past its time (Dec 21).
+fn eu_stack(pid: i32) -> Command {
+    let mut c = Command::new("eu-stack");
+    c.args(["-p", &pid.to_string()])
+        .env_remove("DEBUGINFOD_URLS");
+    c
+}
+
 /// spec 040 FR62: the stacks of the processes of group `pgid` (`eu-stack -p`, at most four
 /// processes, shells last, 80 lines each; empty without eu-stack or off Linux), so that a hang
 /// names its spinning frame (runtime, Dec 15: a rare 99%-CPU hang of a test could not be
@@ -1347,8 +1368,7 @@ pub fn group_stacks(pgid: i32) -> String {
     procs.sort();
     let mut out = String::new();
     for (_, pid) in procs.into_iter().take(4) {
-        let Ok(mut child) = Command::new("eu-stack")
-            .args(["-p", &pid.to_string()])
+        let Ok(mut child) = eu_stack(pid)
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::null())
             .spawn()
