@@ -87,6 +87,7 @@ pub(crate) fn check_point<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: impl FnOnce(&mut Checker<'_, C>) -> R<bool>,
 ) -> R<bool> {
+    chk.ctx.charge_heartbeats(crate::beats::CHECKPOINT);
     // `checkpointDefEq` empties the transient cache and isolates newly postponed level constraints.
     chk.ctx.mctx_mut().def_eq_trans.clear();
     let saved_postponed = chk.ctx.mctx_mut().take_postponed();
@@ -163,7 +164,7 @@ fn full_reduction(mut cfg: Config) -> Config {
 /// `unfoldDefinition? e`.
 pub fn unfold_definition<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
     use crate::ctx::Delta;
-    Ok(match C::delta(chk, e)? {
+    let next = match C::delta(chk, e)? {
         // The context's `unfoldDefinition?` (its `deltaBetaDefinition`, smart unfolding): the
         // result as it is, beta-reduced once already (a `fun` an argument brings stays applied).
         Delta::To(next) => Some(next),
@@ -173,7 +174,11 @@ pub fn unfold_definition<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<
         Delta::Kernel => chk
             .unfold_definition_parts(e)
             .map(|(f, args)| crate::beta_rev(chk, f, &args, false)),
-    })
+    };
+    if next.is_some() {
+        chk.ctx.charge_heartbeats(crate::beats::UNFOLD);
+    }
+    Ok(next)
 }
 
 /// `whnfCore e`
@@ -897,6 +902,7 @@ fn is_expr_def_eq_expensive<C: ArenaCtx>(
     t: ExprId,
     s: ExprId,
 ) -> R<bool> {
+    chk.ctx.charge_heartbeats(crate::beats::UNIFY_EXPENSIVE);
     when_undef!(is_def_eq_eta(chk, t, s)?);
     when_undef!(is_def_eq_eta(chk, s, t)?);
     if is_def_eq_proj(chk, t, s)? {

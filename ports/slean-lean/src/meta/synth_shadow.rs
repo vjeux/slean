@@ -17,20 +17,6 @@ crate::static_name! {
     N_EXPONENTIATION_THRESHOLD = "exponentiation.threshold";
 }
 
-/// Heartbeats charged per term the native search makes (spec 001 FR5's heuristic): Lean's search
-/// allocates about 9 heartbeats per term the native one makes (Mathlib's Order/Field/Basic: 6.1M
-/// heartbeats, 690K terms), and charging less than half of it keeps a search's count below Lean's
-/// while a runaway one, whose terms grow, still meets `synthInstance.maxHeartbeats` in step.
-const HEARTBEATS_PER_TERM: u64 = 4;
-
-/// Heartbeats charged per step besides those for its terms: a search whose terms are all shared
-/// (e.g. an infinite typeclass loop like `tcloop.lean`) meets `synthInstance.maxHeartbeats`
-/// natively in linear time without needing an Obj fallback (spec 023 FR39, spec 001 FR5). Below
-/// what a Lean step allocates besides its terms: in a chain of instance applications (`A 20050`
-/// from `instance [A n] : A n.succ`, two steps a link) Lean spends about 528 heartbeats a link,
-/// and 500 a step made the native search twice as dear, a timeout where Lean fails cleanly.
-const HEARTBEATS_PER_STEP: u64 = 150;
-
 crate::static_name! {
     TR_SYNTH = "Meta.synthInstance";
     TR_INSTANCES = "Meta.synthInstance.instances";
@@ -79,8 +65,6 @@ pub(crate) struct SynthState {
     steps: u64,
     /// `synthInstance.maxHeartbeats` (times 1000; 0: no limit).
     max_heartbeats: u64,
-    /// The overlay's terms at the last step (the terms made since are charged).
-    terms: usize,
     /// `synthInstance.maxSize`: a nested resolution's maximum answer size.
     max_size: usize,
     /// The nested resolutions' answers whose keys have metavariables (this resolution's only).
@@ -487,14 +471,9 @@ impl SynthHost for MetaCtx<'_> {
 
     fn check_system(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
         // `SynthInstance.checkSystem` (spec 023 FR39), its heartbeats charged natively.
+        lean_obj::charge(slean_meta_arena::beats::SEARCH);
         let s = state(chk);
         s.steps += 1;
-        let terms = chk.st.num_local_exprs();
-        let s = state(chk);
-        lean_obj::charge(
-            HEARTBEATS_PER_STEP + HEARTBEATS_PER_TERM * terms.saturating_sub(s.terms) as u64,
-        );
-        s.terms = terms;
         let max = s.max_heartbeats;
         let stop = if chk.ctx.interrupted() {
             slean_meta_arena::DefEqStop::Interrupted
@@ -888,7 +867,6 @@ pub(crate) fn native_main(
         tree: None,
         steps: 0,
         max_heartbeats: opts.max_heartbeats.unwrap_or(0),
-        terms: 0,
         max_size: opts.max_size,
         nested_open: Default::default(),
         nested_telescope: Default::default(),
@@ -1056,7 +1034,6 @@ pub(crate) fn native_main(
                     s.user_names = user_names;
                     s.tree = Some(tree);
                 }
-                state(chk).terms = chk.st.num_local_exprs();
                 let prev_unfolds = if diag_on {
                     chk.unfolds.replace(Default::default())
                 } else {
@@ -1730,7 +1707,6 @@ pub(super) fn with_base_synth<R>(
         tree: Some(InstTree::new(&globals, memo)),
         steps: 0,
         max_heartbeats: seed.opts.max_heartbeats.unwrap_or(0),
-        terms: chk.st.num_local_exprs(),
         max_size: seed.opts.max_size,
         nested_open: Default::default(),
         nested_telescope: std::mem::take(&mut seed.nested_telescope),
@@ -1787,7 +1763,6 @@ pub(super) fn synth_pending_outside(
         if let Some(d) = chk.ctx.arena.decl(m).cloned() {
             if *d.lctx == *s.scope {
                 s.steps = 0;
-                s.terms = chk.st.num_local_exprs();
                 return synth(chk);
             }
             if d.lctx.iter().all(|k| s.scope.contains(k)) {
@@ -1801,7 +1776,6 @@ pub(super) fn synth_pending_outside(
                 });
                 s.scope = d.lctx;
                 s.steps = 0;
-                s.terms = chk.st.num_local_exprs();
                 let res = synth(chk);
                 if let Some(s2) = chk.ctx.synth.as_mut() {
                     s2.local_insts = saved_insts;
@@ -2018,7 +1992,6 @@ fn resolution_in<T>(
             tree: Some(InstTree::new(&globals, memo)),
             steps: 0,
             max_heartbeats: seed.opts.max_heartbeats.unwrap_or(0),
-            terms: chk.st.num_local_exprs(),
             max_size: seed.opts.max_size,
             nested_open: Default::default(),
             nested_telescope: std::mem::take(&mut seed.nested_telescope),

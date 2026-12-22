@@ -256,13 +256,18 @@ fn native_elab_rewrite(
         return Ok(None);
     }
     // `elabTermAux`'s `withFreshMacroScope`: the rule takes one macro scope, current while it is
-    // lowered (its macros expand under it); a rule left to Meta gives it back.
+    // lowered (its macros expand under it); a rule left to Meta gives it back, and the heartbeats too.
     let scope = arena_elab::next_macro_scope(t.inner());
+    let heartbeats = slean_leanobj::abi::heartbeats();
+    let left_to_meta = |t: &mut TacticM<'_>| {
+        arena_elab::restore_macro_scope(t.inner_mut(), scope.clone());
+        crate::meta::arena::take_back_heartbeats(meta(t), heartbeats);
+    };
     let Some(lowered) = t.with_ref_tactic(stx, |t| {
         tem::with_fresh_macro_scope_r(t.inner_mut(), |m| arena_elab::lower_term(m, stx, &kind, 1))
     })?
     else {
-        arena_elab::restore_macro_scope(t.inner_mut(), scope);
+        left_to_meta(t);
         return Ok(None);
     };
     let native = crate::meta::arena::rewrite_rule(
@@ -277,7 +282,7 @@ fn native_elab_rewrite(
         lowered.scope(),
     )?;
     let Some(rr) = native else {
-        arena_elab::restore_macro_scope(t.inner_mut(), scope);
+        left_to_meta(t);
         return Ok(None);
     };
     lowered.commit(

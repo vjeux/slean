@@ -1776,6 +1776,7 @@ impl Synth {
 
     /// `resume`: the answer on top of the resume stack solves its consumer's next subgoal.
     fn resume<C: SynthHost>(&mut self, chk: &mut Checker<'_, C>) -> R<()> {
+        chk.ctx.charge_heartbeats(crate::beats::RESUME);
         let (c, answer) = self.resume_stack.pop().expect("resume stack");
         let Some(&mvar) = c.subgoals.first() else {
             panic!("resume found no remaining subgoals");

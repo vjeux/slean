@@ -18,6 +18,7 @@
 #![warn(missing_docs)]
 
 pub mod assign;
+pub mod beats;
 pub use assign::checked_assign;
 pub mod check;
 pub mod checker;

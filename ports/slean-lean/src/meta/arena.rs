@@ -1294,9 +1294,9 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn check_heartbeats(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
-        // One per step, not per term the step made: what the overlay already holds from earlier
+        // By the step, not by the terms it made: what the overlay already holds from earlier
         // questions on the thread (which the scheduling decides) would decide the count.
-        lean_obj::charge(1);
+        lean_obj::charge(slean_meta_arena::beats::UNIFY);
         if chk.ctx.past_heartbeat_limit() {
             chk.ctx
                 .defeq_stop
@@ -2839,7 +2839,7 @@ impl ReduceCtx for MetaCtx<'_> {
     }
 
     fn check_whnf(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
-        lean_obj::charge(8);
+        lean_obj::charge(slean_meta_arena::beats::WHNF);
         if chk.ctx.past_heartbeat_limit() {
             chk.ctx
                 .defeq_stop
@@ -4686,8 +4686,10 @@ pub fn check(
         return f(m);
     }
     let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
+    let heartbeats = slean_leanobj::abi::heartbeats();
     let (out, left) = asking(|| shadow_at(m, Class::DefEqMVars, e, Want::Check(e), mctx, ngen));
     let Some(Promotion::Answer(true, Some(wb))) = out else {
+        take_back_heartbeats(m, heartbeats);
         return f(m);
     };
     settle(m, left)?;
@@ -4986,6 +4988,19 @@ pub(crate) fn rewrite_rule(
         name_telescope(m, &r.rewritten);
     }
     Ok(r)
+}
+
+/// spec 001 FR5: Lean does once what a native attempt began and leaves to the port, so the
+/// heartbeats counted since `mark` are taken back. Not past the elaboration's limit: that ended the
+/// attempt, and the port's first check ends the elaboration.
+pub(crate) fn take_back_heartbeats(m: &MetaM<'_>, mark: u64) {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let cold = m.inner().ctx().to_cold();
+    let limit = cold.max_heartbeats().to_u64().unwrap_or(u64::MAX);
+    let start = cold.init_heartbeats().to_u64().unwrap_or(0);
+    if limit == 0 || slean_leanobj::abi::heartbeats().saturating_sub(start) <= limit {
+        slean_leanobj::abi::set_heartbeats(mark);
+    }
 }
 
 /// Fast pre-check before lowering a syntax tree for Stage 4c native-arena elaboration: returns

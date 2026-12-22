@@ -749,6 +749,21 @@ pub(crate) fn try_elab_term(
     if !is_eligible_root_kind(kind) {
         return Ok(None);
     }
+    let heartbeats = slean_leanobj::abi::heartbeats();
+    let elaborated = elab_natively(m, stx, kind, expected_type_q)?;
+    if elaborated.is_none() {
+        crate::meta::arena::take_back_heartbeats(m.inner(), heartbeats);
+    }
+    Ok(elaborated)
+}
+
+/// [`try_elab_term`] of an eligible term.
+fn elab_natively(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    kind: &Name,
+    expected_type_q: &LOption<Expr>,
+) -> TermResult<Option<Expr>> {
     let Some(lowered) = lower_term(m, stx, kind, 4)? else {
         return Ok(None);
     };
