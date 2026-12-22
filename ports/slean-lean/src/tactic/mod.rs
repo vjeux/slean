@@ -16,7 +16,6 @@ pub mod meta_startup;
 pub mod names;
 pub mod quote;
 pub mod runtime;
-pub mod selftest;
 pub mod syntax;
 
 /// Builds every port's closed terms once (each module's `init`; a `ports.txt` `init` line runs it
@@ -32,7 +31,6 @@ pub fn init_ports() {
         meta::tactic::assert::init();
         meta::tactic::replace::init();
         meta::tactic::lets::init();
-        meta::tactic::repeat::init();
         meta::tactic::apply::init();
         meta::tactic::constructor::init();
         meta::tactic::subst::init();

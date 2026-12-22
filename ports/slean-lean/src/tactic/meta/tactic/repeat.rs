@@ -1,40 +1,24 @@
-//! `Lean.Meta.Tactic.Repeat` (`Lean/Meta/Tactic/Repeat.lean`): `repeat'Core`, `repeat'` and
-//! `repeat1'`, generic over `[Monad m] [MonadExcept ε m] [MonadBacktrack s m] [MonadMCtx m]`.
+//! The generic `repeat'` of `Lean/Meta/Tactic/Repeat.lean`, over `[Monad m] [MonadExcept ε m]
+//! [MonadBacktrack s m] [MonadMCtx m]`.
 //!
-//! Compiled code (Mathlib) calls the generic symbols with instance dictionaries, so the port
-//! builds the computation as a value of `m` through them ([`crate::tactic::generic`]): each step after a
-//! monadic call is a continuation (spec 023 FR50: the same binds in the same order as Lean's
-//! compiled generic code). Lean's own callers (`Lean.Elab.Tactic.Repeat`,
-//! `Lean.Meta.Tactic.SolveByElim`) get specialized copies, so they never reach this code; a
-//! direct-style form for Rust callers comes with the first of their ports.
+//! Compiled code calls the generic symbol with instance dictionaries (Mathlib's `coherence` does), so
+//! the port builds the computation as a value of `m` through them ([`crate::tactic::generic`]): each
+//! step after a monadic call is a continuation (spec 023 FR50: the same binds in the same order as
+//! Lean's compiled generic code). Most callers get a copy the compiler made for their instances and
+//! never reach this code. `repeat'Core` and `repeat1'`, which nothing calls so, have no port of their own.
 //!
-//! The three calls into compiled generic code (`MVarId.isAssigned`, `observing?`, `throwError`)
-//! run at the caller's dictionaries; the entries are generated `export!`
-//! (`ports.txt`, `(unchecked)`: dictionary forms are checked by the differential test instead,
-//! spec 023 DEC-6).
+//! The calls into generic code (`MVarId.isAssigned`, `observing?`) run at the caller's dictionaries.
 
 use crate::tactic::generic::Monad;
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, LeanStatic, Nat, Obj, Value};
+use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::containers::ListView;
 use lean_types::init::prelude::MonadExcept;
-use lean_types::lean::exception::MonadError;
 use lean_types::lean::expr::MVarId;
-use lean_types::lean::message::MessageData;
 use lean_types::lean::metavar_context::MonadMCtx;
 use lean_types::lean::util::monad_backtrack::MonadBacktrack;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
-
-/// Lean's closed term ``m!"`repeat1'` made no progress"``.
-static NO_PROGRESS: LeanStatic<MessageData> = LeanStatic::new();
-
-/// The module's closed terms, built once at initialization.
-pub fn init() {
-    NO_PROGRESS.set(crate::tactic::calls::string_to_message_data(
-        "`repeat1'` made no progress",
-    ));
-}
 
 /// The dictionaries `repeat'Core` takes, in its order (`MonadExcept`'s and `MonadBacktrack`'s are
 /// only passed on to `observing?`).
@@ -291,51 +275,6 @@ pub fn repeat_generic(d: Dicts, f: Obj, goals: List<MVarId>, max_iters: Nat) -> 
     })
 }
 
-/// `repeat1' f goals maxIters`: `repeat'Core`, failing with "`repeat1'` made no progress" when
-/// `f` never succeeded.
-pub fn repeat1_generic(
-    d: Dicts,
-    error: MonadError<Obj>,
-    f: Obj,
-    goals: List<MVarId>,
-    max_iters: Nat,
-) -> Obj {
-    let core = repeat_core_generic(d.clone(), f, goals, max_iters);
-    let mut caps = d.caps();
-    caps.push(error.into_obj());
-    d.monad.bind_with(core, caps, |c, r| {
-        let r = Prod::<Obj, Obj>::from_obj(r);
-        let d = Dicts::of_caps(c);
-        if is_true(r.fst()) {
-            d.monad.pure(r.snd().clone())
-        } else {
-            let error = MonadError::<Obj>::cast_ref(&c[4]).clone();
-            crate::env::exception::throw_error(d.monad.0.clone(), error, NO_PROGRESS.get().clone())
-        }
-    })
-}
-
-// The generated entries' signatures (ports.txt; the erased type arguments are not passed on).
-
-/// `repeat'Core` for compiled callers.
-pub fn repeat_core_export(
-    monad: lean_types::init::prelude::Monad<Obj>,
-    except: MonadExcept<Obj>,
-    backtrack: MonadBacktrack<Obj>,
-    mctx: MonadMCtx<Obj>,
-    f: Obj,
-    goals: List<MVarId>,
-    max_iters: Nat,
-) -> Obj {
-    let d = Dicts {
-        monad: Monad(monad),
-        except,
-        backtrack,
-        mctx,
-    };
-    repeat_core_generic(d, f, goals, max_iters)
-}
-
 /// `repeat'` for compiled callers.
 #[lean_obj::lean_export("Lean.Meta.repeat'", erased = [0, 1, 2], red_arg(x3, x4, x5, x6, x7, x8, x9))]
 pub fn repeat_export(
@@ -354,26 +293,4 @@ pub fn repeat_export(
         mctx,
     };
     repeat_generic(d, f, goals, max_iters)
-}
-
-/// `repeat1'` for compiled callers (its closed term built first: the init hook is not wired yet).
-#[allow(clippy::too_many_arguments)]
-pub fn repeat1_export(
-    monad: lean_types::init::prelude::Monad<Obj>,
-    error: MonadError<Obj>,
-    except: MonadExcept<Obj>,
-    backtrack: MonadBacktrack<Obj>,
-    mctx: MonadMCtx<Obj>,
-    f: Obj,
-    goals: List<MVarId>,
-    max_iters: Nat,
-) -> Obj {
-    crate::tactic::init_ports();
-    let d = Dicts {
-        monad: Monad(monad),
-        except,
-        backtrack,
-        mctx,
-    };
-    repeat1_generic(d, error, f, goals, max_iters)
 }

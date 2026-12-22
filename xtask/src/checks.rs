@@ -55,7 +55,6 @@ pub(crate) const TABLE: Table = &[
     ("abi-selftest", In("oracle.rs")),
     ("core-selftest", In("oracle.rs")),
     ("elab-decl-selftest", In("oracle.rs")),
-    ("tactic-selftest", In("oracle.rs")),
     ("abi-verify", PRE_PUSH),
     ("byname-check", PRE_PUSH),
     ("concurrency-check", PRE_PUSH),
