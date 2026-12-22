@@ -20,7 +20,8 @@ even calls (so that it may change them in place) and by the caller too in odd on
 where a machine number, an index or a decoder ends (`table`), and values built of them, so that some cancel each
 other. Every condition on them is one that Lean decides, and holds. A type parameter is `TYPE`, or another type where
 that one lacks an instance (`others`). A type class in place of a result is called by its methods, a function by what it
-gives for some values, an iterator by its elements.
+gives for some values, an iterator by its elements. What of an answer cannot be shown is named at its end,
+`⟪not shown: <what>; <what>⟫`: another value there would look the same.
 -/
 
 open Lean Meta Elab
@@ -65,6 +66,22 @@ unsafe def exprNow (s : String) : Expr := match unsafeIO given.get with
 
 /-- The term `s` of `exprs`, elaborated among `variables`. -/
 @[implemented_by exprNow, noinline] opaque expr (s : String) : Expr
+
+/-- The fields that types of later fields speak of, each at its place. -/
+initialize fieldValues : IO.Ref (Array Any) ← IO.mkRef #[]
+
+unsafe def fieldNow (α : Type) [Nonempty α] (place : Nat) : α := match unsafeIO fieldValues.get with
+  | .ok vs => unsafeCast vs[place]!
+  | _ => unsafeCast ()
+
+/-- The field at `place`, in the types of those after it: the value it has in the one being shown. -/
+@[implemented_by fieldNow, noinline] opaque field (α : Type) [Nonempty α] (place : Nat) : α
+
+/-- What of the answer being shown is not shown. -/
+initialize unseen : IO.Ref (Array String) ← IO.mkRef #[]
+
+def notShown (what : String) : BaseIO Unit :=
+  unseen.modify fun a => if a.contains what then a else a.push what
 
 /-- The variables and hypotheses the actions run among. -/
 def variables : LocalContext := Id.run do
@@ -262,6 +279,20 @@ def damage : List (String × List String) := [
   ("String → String", ["id", "id", "(· ++ \"x\")", "(\" \" ++ ·)", "(\"-\" ++ ·)", "(\"0\" ++ ·)", "fun s => String.ofList (s.toList.drop 1)",
     "fun s => s ++ s", "fun s => String.ofList s.toList.dropLast"])]
 
+/-- What a field of a constructor is to one who shows it. -/
+inductive Field where
+  /-- A proof or a type: there is nothing when the program runs. -/
+  | nothing
+  /-- A value of `type`, the object `at_`. Where the type speaks of fields before it, it has `field`s in their place;
+  `needs`: each one's place, and which object it is. -/
+  | value (type : Expr) (at_ : Nat) (needs : Array (Nat × Nat))
+  | notShown (what : String)
+  deriving Inhabited
+
+/-- What takes a value of a type apart (its constructor's index, and the fields that are objects), and each constructor's
+fields. -/
+abbrev Viewer := (Any → Nat × Array Any) × Array (Name × Array Field)
+
 structure State where
   /-- what a decoder gets, by its argument's type and its result's -/
   encoded : Std.HashMap (ExprStructEq × ExprStructEq) (Array Expr) := {}
@@ -277,7 +308,7 @@ structure State where
   -- (by its variables' names too)
   texts : Std.HashMap ExprStructEq String := {}
   shows : Std.HashMap Expr (Option (Any → String)) := {}
-  views : Std.HashMap Expr (Option ((Any → Nat × Array Any) × Array (Name × Array (Option Expr)))) := {}
+  views : Std.HashMap Expr (Option Viewer) := {}
   truths : Std.HashMap Expr (Option Bool) := {}
   /-- why functions were left out -/
   missing : Std.HashMap String Nat := {}
@@ -424,9 +455,8 @@ unsafe def lister (t : Expr) : M (Option ((Any → Any) × Expr)) := do
   modify fun s => { s with lists := s.lists.insert t r }
   return r
 
-/-- What takes a value of an inductive type apart, and its fields' types by constructor (`none`: a type, a
-proof, or a type that depends on an earlier field). -/
-unsafe def viewer (t : Expr) : M (Option ((Any → Nat × Array Any) × Array (Name × Array (Option Expr)))) := do
+/-- What shows a value of the inductive type `t` by its constructors. -/
+unsafe def viewer (t : Expr) : M (Option Viewer) := do
   let some n := t.getAppFn.constName? | return none
   let some (.inductInfo info) := (← getEnv).find? n | return none
   if info.numIndices != 0 || info.isUnsafe then return none
@@ -437,19 +467,43 @@ unsafe def viewer (t : Expr) : M (Option ((Any → Nat × Array Any) × Array (N
     let mut minors := #[]
     for c in info.ctors do
       let cty ← whnf (← inferType (mkAppN (mkConst c us) params))
-      let (tys, minor) ← forallTelescopeReducing cty fun xs _ => do
-        let mut tys := #[]
+      let (fields, minor) ← forallTelescopeReducing cty fun xs _ => do
+        let mut fields := #[]
         let mut parts := #[]
+        -- what stands for each field in the types after it, and where the objects among them are
+        let mut stand := #[]
+        let mut needs := #[]
         for x in xs do
-          let ty ← inferType x
-          if ty.hasFVar || (← isProp ty) || (← isType x) || (← isClass? ty).isSome then tys := tys.push none
+          let own ← inferType x
+          let before := xs.extract 0 stand.size
+          let speaks := before.any fun y => own.containsFVar y.fvarId!
+          let ty := own.replaceFVars before stand
+          let after ← (xs.extract (stand.size + 1) xs.size).anyM fun y => return (← inferType y).containsFVar x.fvarId!
+          if ← isProp ty then
+            fields := fields.push .nothing
+            stand := stand.push (.app (mkConst ``proof) ty)
+          else if ← isType x then
+            fields := fields.push .nothing
+            stand := stand.push x
+          else if ty.hasFVar then
+            -- (the type is a field itself, or made of one)
+            fields := fields.push (.notShown "a value whose type is a field")
+            stand := stand.push x
           else
-            tys := tys.push (some ty)
-            parts := parts.push (mkApp3 (mkConst ``unsafeCast [.succ .zero, .succ .zero]) ty (mkConst ``Nat) x)
+            let instance? := (← isClass? ty).isSome
+            fields := fields.push (if instance? then .notShown "an instance" else .value ty parts.size (if speaks then needs else #[]))
+            if after then
+              let place ← fieldValues.modifyGet fun vs => (vs.size, vs.push 0)
+              let some' := .app (mkConst ``proof) (.app (mkConst ``Nonempty [.succ .zero]) ty)
+              needs := needs.push (place, parts.size)
+              stand := stand.push (mkApp3 (mkConst ``field) ty some' (mkRawNatLit place))
+            else stand := stand.push x
+            if after || !instance? then
+              parts := parts.push (mkApp3 (mkConst ``unsafeCast [.succ .zero, .succ .zero]) own (mkConst ``Nat) x)
         let arr ← mkListLit (mkConst ``Nat) parts.toList
         let v := mkApp4 (mkConst ``Prod.mk [.zero, .zero]) (mkConst ``Nat) (mkApp (mkConst ``Array [.zero]) (mkConst ``Nat)) (mkRawNatLit ctors.size) (mkApp2 (mkConst ``List.toArray [.zero]) (mkConst ``Nat) arr)
-        return (tys, ← mkLambdaFVars xs v)
-      ctors := ctors.push (c, tys)
+        return (fields, ← mkLambdaFVars xs v)
+      ctors := ctors.push (c, fields)
       minors := minors.push minor
     let f ← withLocalDeclD `x t fun x => do
       let motive ← mkLambdaFVars #[x] (mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``Nat) (mkApp (mkConst ``Array [.zero]) (mkConst ``Nat)))
@@ -549,7 +603,9 @@ unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any
       modify fun s' => { s' with shows := s'.shows.insert type s }
       pure s
   if let some sh := sh then return sh x
-  if type.isConstOf ``Environment then return "an environment"
+  if type.isConstOf ``Environment then
+    notShown "an environment"
+    return "an environment"
   if type.isConstOf ``Parser.Parser then
     -- what it makes of each text
     let env ← getEnv
@@ -559,9 +615,13 @@ unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any
       out := out.push s!"{s.pos} {s.stxStack.toSubarray.toArray.map repr}{(s.errorMsg.map toString).getD ""}"
     return "\n; ".intercalate out.toList
   -- (the elaborator's own: what it keeps from question to question, and how many names it has made)
-  if [``Core.State, ``Meta.State, ``Term.State, ``Command.State].any type.isConstOf then return "a state"
+  if [``Core.State, ``Meta.State, ``Term.State, ``Command.State].any type.isConstOf then
+    notShown "a state"
+    return "a state"
   -- (any object, which Lean calls a number)
-  if type.isConstOf ``NonScalar then return "an object"
+  if type.isConstOf ``NonScalar then
+    notShown "an object"
+    return "an object"
   let t ← whnf type
   if t != type then
     let s ← showIt t x (fuel - 1)
@@ -590,14 +650,26 @@ unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any
       modify fun s => { s with views := s.views.insert t v }
       pure v
   let some (g, ctors) := v | throwError "no way to show: {t.getAppFn.constName?.getD (if t.isForall then `function else `other)}"
-  let (ctor, fields) := g x
-  let (c, tys) := ctors[ctor]!
+  let (ctor, objects) := g x
+  let (c, fields) := ctors[ctor]!
   let mut out := s!"({c}"
-  let mut k := 0
-  for ty in tys do
-    match ty with
-    | none => out := out ++ " _"
-    | some ty => out := out ++ " " ++ (← showIt ty fields[k]! (fuel - 1)); k := k + 1
+  for f in fields do
+    match f with
+    | .nothing => out := out ++ " _"
+    | .notShown what =>
+      notShown what
+      out := out ++ " _"
+    | .value ty i needs =>
+      if needs.isEmpty then
+        out := out ++ " " ++ (← showIt ty objects[i]! (fuel - 1))
+      else
+        -- (what a field in it shows may be a value of this type again: the places are its own while it is shown)
+        let old ← needs.mapM fun (place, _) => return (place, (← fieldValues.get)[place]!)
+        for (place, j) in needs do fieldValues.modify (·.set! place objects[j]!)
+        let shown ← try some <$> showIt ty objects[i]! (fuel - 1) catch _ => pure none
+        for (place, v) in old do fieldValues.modify (·.set! place v)
+        if shown.isNone then notShown s!"a value whose type speaks of another field: {ty.getAppFn.constName?.getD `other}"
+        out := out ++ " " ++ shown.getD "_"
   return out ++ ")"
 
 def leave {α : Type} (why : String) : M α := do
@@ -1159,9 +1231,13 @@ unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
       objs := objs.push (← if ← isTypeFormer a <||> isProof a then pure (hide 0 : Any) else do let t ← thunk a; pure (t ()))
     out.putStrLn s!"> {call}\t{line}"; out.flush
     let kept := if n % 2 == 1 then objs else #[]
+    unseen.set #[]
     let answer ← showIt (fun t n => return (← valuesOf t).extract 0 n) ty (applyAll fn objs)
     let answer := answer.replace (← toolchain) "<toolchain>"
     let answer := if answer.length > 4000 then s!"{answer.take 4000}… {answer.length} {hash answer}" else answer
+    let answer := match ← unseen.get with
+      | #[] => answer
+      | what => s!"{answer}⟪not shown: {"; ".intercalate what.toList}⟫"
     out.putStrLn s!"< {call}\t{(answer.replace "\\" "\\\\").replace "\n" "\\n"}"; out.flush
     if (hide kept).size > 1000 then out.putStrLn "never"
 
