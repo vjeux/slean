@@ -183,7 +183,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "ir-damage",
-        "Each function of an executable that writes new objects into cells it frees, before and after, and copies of it damaged on purpose, with what slean's checks say of each, for the proved ones to say the same (spec 048 FR4).",
+        "Each function of an executable whose loop keeps its state in variables, or that writes new objects into cells it frees, before and after, and copies of it damaged on purpose, with what slean's checks say of each, for the proved ones to say the same (spec 048 FR4, FR8).",
     ),
     e(
         "jit",
@@ -317,8 +317,8 @@ pub const OFF_FEATURES: &[Entry] = &[];
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.
 pub const TUNE_KEYS: &[Entry] = &[
     e(
-        "reuse-cells",
-        "`1`: in an executable, a function writes a new object into a cell it has just emptied (spec 048 FR5). Unset (the default) while every cycle compares its checks with the proved ones; the change that turns it on removes this key.",
+        "proved-passes",
+        "`1`: in an executable, a loop keeps its state in variables (spec 048 FR7), and a function writes a new object into a cell it has just emptied (FR5). Unset (the default) while every cycle compares their checks with the proved ones; the change that turns them on removes this key.",
     ),
     e(
         "omega-fresh-big-literals",

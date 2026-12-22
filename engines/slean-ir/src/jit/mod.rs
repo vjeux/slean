@@ -30,6 +30,7 @@ use crate::abi::{self, Obj};
 use crate::code::{FnId, Scope, intern, intern_in, name_of};
 use crate::interp::{self, Env, Named, SharedEnv};
 use crate::name::{Name, mangled_boxed_name};
+use crate::opt::loops::{self, Unpacked};
 use crate::opt::reuse::{Outcome, Reused};
 use crate::types::*;
 
@@ -2079,11 +2080,47 @@ impl Jit {
         crate::opt::own::sig(&self.env.signature(f)?)
     }
 
+    /// `d` with its loop's state in variables, in an executable, unless it has objects in its frame or returns
+    /// one in registers, which the checks do not cover.
+    fn unpack_loop(&self, d: &Decl) -> Option<Unpacked> {
+        if !self.proved_passes()
+            || !self.stack_ctors.is_empty()
+            || !self.alloc_charges.is_empty()
+            || self.mv_returns.is_some()
+        {
+            return None;
+        }
+        let sigs = |f: &Name| self.called(f);
+        let c_alone = |f: &Name| {
+            let s = self.env.signature(f);
+            s.is_some_and(|s| s.c_symbol().is_some_and(loops::runs_alone))
+        };
+        let logged = |new: &Unpacked| {
+            if let Some(log) = slean_base::log("ir-damage") {
+                let body_of = |f: &Name| self.env.body(f);
+                log.write(&ir_dump::damaged_loop(d, new, &body_of, &sigs, &c_alone));
+            }
+        };
+        match loops::unpack(d, &sigs, &c_alone) {
+            loops::Outcome::Nothing => None,
+            loops::Outcome::Unpacked(new) => {
+                slean_base::logln!("jit", "loop: {}: {}", d.name(), new.state().text());
+                logged(&new);
+                Some(new)
+            }
+            loops::Outcome::Refused(new, why) => {
+                slean_base::logln!("jit", "loop: {} refused: {why}", d.name());
+                logged(&new);
+                None
+            }
+        }
+    }
+
     /// `d` with new objects written into the cells it frees, in an executable, unless it has objects
     /// in its frame or returns one in registers, which the checks do not cover.
     fn reuse_cells(&mut self, d: &Decl) -> Option<Reused> {
         self.cells.clear();
-        if !self.reuses_cells() || !self.stack_ctors.is_empty() || self.mv_returns.is_some() {
+        if !self.proved_passes() || !self.stack_ctors.is_empty() || self.mv_returns.is_some() {
             return None;
         }
         let sigs = |f: &Name| self.called(f);
@@ -2106,7 +2143,9 @@ impl Jit {
 
     /// Defines `func` (signature `sig`) with the body of `d`.
     fn define_as(&mut self, d: &Decl, func: FuncId, sig: ir::Signature) -> Result<(), String> {
-        // spec 048 FR5: the last change to a function's code: what the checks saw is what is lowered.
+        // spec 048 FR5, FR7: the last changes to a function's code: what the checks saw is what is lowered.
+        let unpacked = self.unpack_loop(d);
+        let d = unpacked.as_ref().map_or(d, Unpacked::decl);
         let reused = self.reuse_cells(d);
         let d = reused.as_ref().map_or(d, Reused::decl);
         let Decl::Fdecl {

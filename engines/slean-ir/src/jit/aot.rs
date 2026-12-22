@@ -38,8 +38,8 @@ pub struct Unit {
     /// other modules the linker binds, rather than a shared library's, which binds them lazily
     /// (spec 015 FR13); the module defining Lean's `main` also defines C's ([`main_fn`]).
     executable: bool,
-    /// spec 048 FR5: `SLEAN_TUNE=reuse-cells=1`, for an executable.
-    reuses_cells: bool,
+    /// spec 048 FR5, FR7: `SLEAN_TUNE=proved-passes=1`, for an executable.
+    proved_passes: bool,
     /// Constants of this module that compiled code reads.
     consts: FxMap<FnId, LocalConst>,
     /// Data objects declared, by symbol.
@@ -323,9 +323,9 @@ impl Jit {
         matches!(&self.backend, Backend::Aot(u) if u.executable)
     }
 
-    /// spec 048 FR5: whether a function's new objects are written into the cells it frees.
-    pub(super) fn reuses_cells(&self) -> bool {
-        matches!(&self.backend, Backend::Aot(u) if u.reuses_cells)
+    /// spec 048 FR5, FR7: whether the passes run whose every result is checked.
+    pub(super) fn proved_passes(&self) -> bool {
+        matches!(&self.backend, Backend::Aot(u) if u.proved_passes)
     }
 
     /// How object code calls `f`, which this module does not define: by its C symbol, which
@@ -979,7 +979,7 @@ fn compile_module_with(
         backend: Backend::Aot(Box::new(Unit {
             module,
             executable,
-            reuses_cells: executable && slean_base::tune("reuse-cells") == Some(1u32),
+            proved_passes: executable && slean_base::tune("proved-passes") == Some(1u32),
             consts: FxMap::default(),
             data: FxMap::default(),
             cstrings: FxMap::default(),

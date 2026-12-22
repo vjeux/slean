@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use crate::name::Name;
+use crate::opt::loops::{Shapes, Unpacked};
 use crate::opt::reuse::{Reused, Waiting, join_numbers, second_check};
 use crate::types::{
     Alt, Arg, CtorInfo, Decl, Expr, ExternEntry, FnBody, Instr, IrType, LitVal, Param, Terminal,
@@ -374,6 +375,74 @@ pub(super) fn damaged(
             waiting.insert(*j, xs);
             say(&waiting, body.clone());
         }
+    }
+    out
+}
+
+/// How many bytes [`damaged_loop`] writes of one function's damaged copies, about.
+const DAMAGE: usize = 6 << 20;
+
+/// `old`, the state the copy of its loop is for, and what the check says of `new`, made of it, and of copies damaged on
+/// purpose: of the new code, of the old, and of the state, each with what was done to it (spec 048 FR8).
+pub(super) fn damaged_loop(
+    old: &Decl,
+    new: &Unpacked,
+    body_of: &dyn Fn(&Name) -> Option<std::sync::Arc<Decl>>,
+    sigs: &Sigs,
+    c_alone: &dyn Fn(&Name) -> bool,
+) -> String {
+    let (Decl::Fdecl { body: was, .. }, Decl::Fdecl { body: now, .. }) = (old, new.decl()) else {
+        return String::new();
+    };
+    let with = |d: &Decl, body: &FnBody| {
+        let mut d = d.clone();
+        if let Decl::Fdecl { body: b, .. } = &mut d {
+            *b = body.clone();
+        }
+        d
+    };
+    let notes = Notes::default();
+    let written = |d: &Decl| line(d, Path::Executable, &notes, body_of);
+    let mut alone = Out("alone".into());
+    let mut called = Vec::new();
+    was.callees(&mut called);
+    for f in called.iter().filter(|f| c_alone(f)) {
+        alone.word(&f.to_string());
+    }
+    let mut out = String::new();
+    let from = |out: &mut String, old: &Decl, state: &Shapes| {
+        *out += &format!("was {}\n{}\n{}\n", written(old), state.text(), alone.0);
+    };
+    let say = |out: &mut String, what: &str, old: &Decl, d: &Decl, state: &Shapes| {
+        let verdict = match new.verdict(old, d, state, sigs, c_alone) {
+            Ok(()) => "yes".to_string(),
+            Err(e) => format!("no {e}"),
+        };
+        *out += &format!("loop {}\nsays {what}: {verdict}\n", written(d));
+    };
+    from(&mut out, old, new.state());
+    say(&mut out, "nothing", old, new.decl(), new.state());
+    let is_element = |f: &Name| sigs(f).is_some_and(|s| s.element);
+    // (of a long function some)
+    let mut room = DAMAGE;
+    let copies = super::damage::loop_copies(now, &is_element);
+    let some = (room / written(new.decl()).len()).max(8);
+    for (what, b) in copies.iter().step_by(copies.len().div_ceil(some)) {
+        say(&mut out, what, old, &with(new.decl(), b), new.state());
+    }
+    room /= 2;
+    let some = (room / (written(new.decl()).len() + written(old).len())).max(4);
+    let copies = super::damage::loop_copies(was, &is_element);
+    for (what, b) in copies.iter().step_by(copies.len().div_ceil(some)) {
+        let old = with(old, b);
+        from(&mut out, &old, new.state());
+        let what = format!("in the old code, {what}");
+        say(&mut out, &what, &old, new.decl(), new.state());
+    }
+    let states = new.state().damaged();
+    for (what, state) in states.iter().step_by(states.len().div_ceil(some)) {
+        from(&mut out, old, state);
+        say(&mut out, what, old, new.decl(), state);
     }
     out
 }

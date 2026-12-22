@@ -296,7 +296,7 @@ theorem safe {P : Prog} (hP : ProgOk P) {n c r} (hr : Run P n c r) : Safe P c r 
       obtain ⟨hl, F1, s1, a1, f1, d1, _, hpre⟩ := call_ok (tidy_ok h).1 h2
       refine ⟨F1, p1, by simpa using hl, hpre, fun H' v hp hv => ?_⟩
       obtain ⟨F2, top2, L, s2, a2⟩ := after_ok s1 f1 d1 hp
-      obtain ⟨α', s3, hw⟩ := result_ok s2 hv
+      obtain ⟨α', s3, hw, _⟩ := result_ok s2 hv
       exact ⟨F2, top2, L, α', bind_env s3 hw, h.trans' a1 a2⟩
   induction hr with
   | @stop c =>
@@ -343,7 +343,7 @@ theorem safe {P : Prog} (hP : ProgOk P) {n c r} (hr : Run P n c r) : Safe P c r 
     obtain ⟨q, h1⟩ := first hq
     obtain ⟨q1, w, h2, e1⟩ := letq h1
     subst e1
-    obtain ⟨F1, top1, α1, s1, a1, hw⟩ := (eval_ok (tidy_ok h).1 (tidy_nodeps p) h2 hx).2 _ _ rfl ho
+    obtain ⟨F1, top1, α1, s1, a1, hw, _⟩ := (eval_ok (tidy_ok h).1 (tidy_nodeps p) h2 hx).2 _ _ rfl ho
     exact next0 hg h ih hq h1 (bind_env s1 hw) a1
   | callBad _ ih =>
     intro cert F top W α p hg h hq
@@ -377,7 +377,7 @@ theorem safe {P : Prog} (hP : ProgOk P) {n c r} (hr : Run P n c r) : Safe P c r 
       fun a => by rw [ownedV_given]; simp
     have hpre := s2.pre (tidy_nodeps p1) fun a ha => by rw [borrowedV_given] at ha; cases ha
     obtain ⟨F2, top2, L, s3, a3⟩ := after_ok s2 ((f0.same m1).same m2) (tidy_nodeps p1) (hP.world.apply hx hpre)
-    obtain ⟨α', s4, hw⟩ := result_ok s3 ho
+    obtain ⟨α', s4, hw, _⟩ := result_ok s3 ho
     exact next hg h ih hq h1 (bind_env s4 hw) (h.trans' a1 a3)
   | @applyDangling fn H e x o y ys is t a hf hn =>
     intro cert F top W α p hg h hq

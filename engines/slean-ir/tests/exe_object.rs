@@ -2574,7 +2574,7 @@ def main (args : List String) : IO Unit := do
   count "shared items" fun _ => (total (walk xs) + total xs).toNat
   count "a loop" fun _ => let s := loop (1000000 + n) ⟨n + 1, 2, 3⟩; s.a + s.b + s.n.toNat
 "#;
-    const ON: &str = "reuse-cells=1";
+    const ON: &str = "proved-passes=1";
     // (a process of its own, where the pass is on)
     if std::env::var("SLEAN_TUNE").as_deref() != Ok(ON) {
         let out = Command::new(std::env::current_exe().unwrap())

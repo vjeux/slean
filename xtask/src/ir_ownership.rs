@@ -4,9 +4,9 @@
 //! lowers for `Init`, as a library, as an executable and just in time, and the IR of known bugs, which
 //! it must refuse. It is not proved: its "yes" is evidence. A "no" is one instruction to look at.
 //!
-//! The second one and its companion are proved (`proofs/ir-ownership/Own/`), and slean has them in
-//! Rust: here the two versions must say the same, down to the certificate, of every function of
-//! `Init` and of copies damaged on purpose of those whose cells it reuses.
+//! The other three are proved (`proofs/ir-ownership/Own/`), and slean has them in Rust: here the two
+//! versions must say the same, down to the certificate, of every function of `Init`, and of copies
+//! damaged on purpose of those whose cells it reuses and of those whose loops it unpacks.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -150,7 +150,7 @@ struct Checkers {
 }
 
 /// How many theorems the proofs end in, each printed with the axioms it rests on.
-const THEOREMS: usize = 3;
+const THEOREMS: usize = 5;
 
 /// Copies the project's sources from `from` to `to`, refusing a proof that is none.
 fn copy_sources(from: &Path, to: &Path) -> Result<(), String> {
@@ -210,6 +210,9 @@ struct Tied {
     /// How often the second check was asked, and how often both checks said yes.
     asked: usize,
     both: usize,
+    /// How often the loops' check was asked, and how often it said yes.
+    loops: usize,
+    loops_yes: usize,
 }
 
 /// Reads `tie`'s output: an error when the two versions differ on anything, or nothing was compared.
@@ -232,9 +235,14 @@ fn tied(out: &str) -> Result<Tied, String> {
     let &[asked, _, both, different2] = second.as_slice() else {
         return Err(format!("no comparison of the second check:\n{out}"));
     };
-    if different + different2 > 0 {
+    let third = numbers("loop check: ").unwrap_or_else(|| vec![0; 5]);
+    let &[loops, loops_yes, _, _, different3] = third.as_slice() else {
+        return Err(format!("no comparison of the loops' check:\n{out}"));
+    };
+    if different + different2 + different3 > 0 {
         return Err(format!(
-            "slean's checks and the proved ones differ on {different} functions, the second on {different2}: {}",
+            "slean's checks and the proved ones differ on {different} functions, the second on {different2}, \
+             the loops' on {different3}: {}",
             differ()
         ));
     }
@@ -246,6 +254,8 @@ fn tied(out: &str) -> Result<Tied, String> {
         yes,
         asked,
         both,
+        loops,
+        loops_yes,
     })
 }
 
@@ -268,16 +278,28 @@ fn tie(checkers: &Checkers, file: &Path, dir: &Path) -> Result<Tied, String> {
 /// written): below it, the pass no longer applies where it did.
 const REUSES: usize = 12;
 
-/// Whether slean reused cells in enough functions of `Init` (`damage` begins with `was ` for each), and the
-/// comparison of the checks on the damaged copies of those, which must refuse most.
-fn reuse_as_expected(damage: &Path, t: Result<Tied, String>) -> Result<String, String> {
+/// The fewest functions of `Init` whose loop is unpacked (15 when this was written).
+const LOOPS: usize = 12;
+
+/// Whether slean changed enough functions of `Init` (`damage` has a `waits ` for the damaged copies of each that
+/// reuses a cell, and `says nothing: yes` for each whose loop is unpacked), and the comparison of the checks on
+/// the damaged copies of those, which must refuse most.
+fn passes_as_expected(damage: &Path, t: Result<Tied, String>) -> Result<String, String> {
     let text = std::fs::read_to_string(damage)
-        .map_err(|e| format!("no function reuses a cell: {}: {e}", damage.display()))?;
-    let changed = text.lines().filter(|l| l.starts_with("was ")).count();
+        .map_err(|e| format!("no function was changed: {}: {e}", damage.display()))?;
+    let count = |start: &str| text.lines().filter(|l| l.starts_with(start)).count();
+    let unpacked = count("says nothing: yes");
+    // (each `was ` of a loop is followed by what its copy is for)
+    let changed = count("was ") - count("shapes ");
     let t = t?;
-    if changed < REUSES {
+    if changed < REUSES || unpacked < LOOPS {
         return Err(format!(
-            "{changed} functions reuse a cell, {REUSES} at least expected"
+            "{changed} functions reuse a cell and {unpacked} unpack a loop, {REUSES} and {LOOPS} at least expected"
+        ));
+    }
+    if t.loops_yes < unpacked || t.loops_yes * 4 > t.loops {
+        return Err(format!(
+            "{unpacked} functions unpack a loop, and of {t:?} damaged copies the wrong number is accepted"
         ));
     }
     if t.asked != t.functions || t.both < changed || t.both * 4 > t.asked {
@@ -286,8 +308,9 @@ fn reuse_as_expected(damage: &Path, t: Result<Tied, String>) -> Result<String, S
         ));
     }
     Ok(format!(
-        "{changed} functions reuse a cell; both versions of both checks agree on {} damaged copies, {} accepted",
-        t.asked, t.both
+        "{changed} functions reuse a cell and {unpacked} unpack a loop; the two versions of the checks agree on \
+         {} and {} damaged copies, {} and {} accepted",
+        t.asked, t.loops, t.both, t.loops_yes
     ))
 }
 
@@ -364,19 +387,19 @@ pub fn run(stock: &Path) -> Result<(), String> {
     let target = std::env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target"));
-    // (the last with the reuse of cells, spec 048 FR6)
+    // (the last with the passes the proved checks watch, spec 048 FR6)
     for (name, path) in [
         ("lib", "lib"),
         ("exe", "exe"),
         ("jit", "jit"),
-        ("reuse", "exe"),
+        ("passes", "exe"),
     ] {
         let dump = dir.join(format!("{name}.dump"));
         let damage = dir.join(format!("{name}.damage"));
         let mut cmd = Command::new(target.join("release").join("slean-ir"));
         let mut log = format!("ir-dump={}", dump.display());
-        if name == "reuse" {
-            cmd.env("SLEAN_TUNE", "reuse-cells=1");
+        if name == "passes" {
+            cmd.env("SLEAN_TUNE", "proved-passes=1");
             log += &format!(",ir-damage={}", damage.display());
         }
         cmd.args(["lower", path, "Init"])
@@ -405,8 +428,8 @@ pub fn run(stock: &Path) -> Result<(), String> {
             ),
             Err(e) => red.push(e),
         }
-        if name == "reuse" {
-            match reuse_as_expected(&damage, tie(&checkers, &damage, &dir)) {
+        if name == "passes" {
+            match passes_as_expected(&damage, tie(&checkers, &damage, &dir)) {
                 Ok(told) => println!("ir-ownership: {told}"),
                 Err(e) => red.push(e),
             }
@@ -450,38 +473,47 @@ mod tests {
     /// is in, and so does a comparison of nothing, or a pass that stopped applying.
     #[test]
     fn a_difference_from_the_proved_checks_fails() {
-        let out = |differ: usize, differ2: usize| {
+        let out = |differ: usize, differ2: usize, differ3: usize| {
             format!(
                 "90 functions: 60 yes, 20 no, 10 not in the proof; {differ} differ\n\
-                 second check: 90 asked, 16 yes, 15 with a yes of both; {differ2} differ\n"
+                 second check: 90 asked, 16 yes, 15 with a yes of both; {differ2} differ\n\
+                 loop check: 80 asked, 14 yes, 3 refused by slean alone, 2 earlier; {differ3} differ\n"
             )
         };
-        let all = tied(&out(0, 0)).unwrap();
+        let all = tied(&out(0, 0, 0)).unwrap();
         assert_eq!(
             (all.functions, all.yes, all.asked, all.both),
             (90, 60, 90, 15)
         );
-        assert!(tied(&out(1, 0)).unwrap_err().contains("on 1 functions"));
-        assert!(tied(&out(0, 2)).unwrap_err().contains("the second on 2"));
+        assert_eq!((all.loops, all.loops_yes), (80, 14));
+        assert!(tied(&out(1, 0, 0)).unwrap_err().contains("on 1 functions"));
+        assert!(tied(&out(0, 2, 0)).unwrap_err().contains("the second on 2"));
+        assert!(tied(&out(0, 0, 3)).unwrap_err().contains("the loops' on 3"));
         assert!(tied("").is_err());
         let nothing = "0 functions: 0 yes, 0 no, 0 not in the proof; 0 differ\n";
         assert!(tied(nothing).unwrap_err().contains("nothing was compared"));
 
         let file = std::env::temp_dir().join(format!("slean-iro-damage-{}", std::process::id()));
-        let expected = |changed: usize, t: Result<Tied, String>| {
-            std::fs::write(&file, "was fn f\nfn f\n".repeat(changed)).unwrap();
-            reuse_as_expected(&file, t)
+        let expected = |changed: usize, unpacked: usize, t: Result<Tied, String>| {
+            let text = "was fn f\nfn f\n".repeat(changed)
+                + &"was fn g\nshapes 0\nalone\nloop fn g\nsays nothing: yes\n".repeat(unpacked);
+            std::fs::write(&file, text).unwrap();
+            passes_as_expected(&file, t)
         };
-        assert!(expected(REUSES, tied(&out(0, 0))).is_ok());
-        assert!(expected(REUSES - 1, tied(&out(0, 0))).is_err());
-        assert!(expected(REUSES, tied(&out(1, 0))).is_err());
+        let agree = || tied(&out(0, 0, 0));
+        assert!(expected(REUSES, LOOPS, agree()).is_ok());
+        assert!(expected(REUSES - 1, LOOPS, agree()).is_err());
+        assert!(expected(REUSES, LOOPS - 1, agree()).is_err());
+        assert!(expected(REUSES, LOOPS, tied(&out(1, 0, 0))).is_err());
         // a check that accepts everything, or not even what the pass made
-        let accepts = |both: usize| Tied {
-            both,
-            ..tied(&out(0, 0)).unwrap()
-        };
-        assert!(expected(REUSES, Ok(accepts(90))).is_err());
-        assert!(expected(REUSES, Ok(accepts(3))).is_err());
+        for (both, loops_yes) in [(90, 14), (3, 14), (15, 80), (15, 3)] {
+            let accepts = Tied {
+                both,
+                loops_yes,
+                ..agree().unwrap()
+            };
+            assert!(expected(REUSES, LOOPS, Ok(accepts)).is_err());
+        }
         let _ = std::fs::remove_file(&file);
     }
 
