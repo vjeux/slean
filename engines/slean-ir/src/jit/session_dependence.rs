@@ -23,7 +23,7 @@ use crate::types::*;
 /// it; Lean's own constants are the process's.
 pub(super) struct SessionDependence<'e> {
     pub decl: &'e dyn Fn(&Name) -> Option<Arc<Decl>>,
-    /// Whether a declaration is a package's (its C symbol has the packages' prefix).
+    /// Whether a declaration is a package's (whatever symbol `@[export]` gives it).
     pub package: &'e dyn Fn(&Decl) -> bool,
     /// Whether a constant is a package's `[init]` declaration.
     pub regular_init: &'e dyn Fn(&Name) -> bool,
