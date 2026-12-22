@@ -923,6 +923,25 @@ fn is_private_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut n: NameId) -> bool
     true
 }
 
+/// How many of the fields of the constructor `ctor` are explicit (`elabAnonymousCtor`'s
+/// `numExplicitFields`).
+fn num_explicit_fields<C: ArenaCtx>(chk: &mut Checker<'_, C>, ctor: NameId) -> Option<usize> {
+    let ci = chk.find_or_load_const(ctor)?;
+    let ConstantInfo::Ctor(cv) = &*ci else {
+        return None;
+    };
+    let (mut ty, mut params, mut explicit) = (cv.cval.ty, cv.num_params, 0);
+    while let ExprView::Pi(_, _, b, bi) = chk.st.expr_view(ty) {
+        if params > 0 {
+            params -= 1;
+        } else if bi == BinderInfo::Default {
+            explicit += 1;
+        }
+        ty = b;
+    }
+    Some(explicit)
+}
+
 /// Whether `term` blocks implicit lambda introduction (`Lean.Elab.Term.blockImplicitLambda`,
 /// `src/Lean/Elab/Term/TermElabM.lean`).
 #[inline]
@@ -1186,6 +1205,13 @@ fn elab_term_inner<C: ArenaCtx>(
             // Lean's elaborator decides.
             if is_private_name(chk, ctor_name) {
                 return decline("elab_anonymous_ctor: a private constructor");
+            }
+            // Fewer arguments are an error, and those past the last explicit field go into a `⟨…⟩` of their
+            // own: Lean's elaborator does both.
+            if num_explicit_fields(chk, ctor_name) != Some(args.len()) {
+                return decline(
+                    "elab_anonymous_ctor: another number of arguments than of explicit fields",
+                );
             }
             let ctor = elab_const_head(chk, ctor_name, None)?;
             // `withMacroExpansion stx (Ctor args) (elabTerm (Ctor args))`: the application's node
