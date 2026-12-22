@@ -235,6 +235,12 @@ macro_rules! session_cache {
 mod tests {
     use super::*;
 
+    /// One test at a time: a region that one frees starts the others' caches over.
+    fn alone() -> std::sync::MutexGuard<'static, ()> {
+        static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        ONE.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     crate::session_cache! {
         static SEEN: RefCell<Vec<u64>> = RefCell::new(Vec::new());
         static LAST: Cell<u64> = Cell::new(7);
@@ -258,6 +264,7 @@ mod tests {
     /// leaves it alone).
     #[test]
     fn a_session_cache_read_with_fresh_starts_over_in_another_session() {
+        let _one = alone();
         use super::Fresh as _;
         follow(0);
         KEPT_AT_EXIT.with_fresh(|c| c.borrow_mut().push(3));
@@ -276,6 +283,7 @@ mod tests {
     /// and starts over, at its initial value, when the thread runs another's.
     #[test]
     fn a_session_cache_starts_over_when_its_thread_changes_session() {
+        let _one = alone();
         follow(0);
         see(1);
         LAST.with(|c| c.fresh().set(1));
@@ -295,6 +303,7 @@ mod tests {
     /// dropped; another thread's values are forgotten, at their next use or at its end.
     #[test]
     fn a_freed_region_starts_session_caches_over() {
+        let _one = alone();
         use std::sync::Arc;
         thread_local! {
             static HELD: SessionCache<RefCell<Option<Arc<()>>>> =
@@ -344,6 +353,7 @@ mod tests {
     /// is freed, on its thread or another, until its thread runs another session's work.
     #[test]
     fn a_computations_state_stays_when_a_region_is_freed() {
+        let _one = alone();
         crate::session_cache! {
             state static STEPS: RefCell<Vec<u64>> = RefCell::new(Vec::new());
         }
@@ -364,6 +374,7 @@ mod tests {
     /// use resets it.
     #[test]
     fn a_borrowed_session_cache_resets_at_its_next_use() {
+        let _one = alone();
         follow(0);
         see(1);
         SEEN.with(|c| {
