@@ -3298,6 +3298,15 @@ pub fn inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     r
 }
 
+/// What a trace shows of `e`: its instantiation, no value saved (`MessageData` instantiates in a
+/// metavariable context of its own).
+pub(crate) fn inst_shown<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    let before = chk.ctx.mctx().checkpoint();
+    let r = inst(chk, e);
+    chk.ctx.mctx_mut().rollback(before);
+    r
+}
+
 /// The value of the metavariable `m` as this pass leaves it, saved as its value; `None` when it has none.
 fn inst_value<C: ArenaCtx, const DELAYED: bool>(
     chk: &mut Checker<'_, C>,

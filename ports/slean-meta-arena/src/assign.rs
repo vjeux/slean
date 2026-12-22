@@ -76,32 +76,40 @@ fn charge_visited<C: ArenaCtx>(chk: &Checker<'_, C>, n: usize) {
     chk.ctx.charge_heartbeats(2 * n as u64);
 }
 
-/// `occursCheck mvar e`: `mvar` does not occur in `e` (assigned metavariables instantiated).
-fn occurs_check<C: ArenaCtx>(chk: &mut Checker<'_, C>, mvar: ExprId, e: ExprId) -> bool {
-    if !chk.st.expr(e).has_expr_mvar() {
-        return true;
-    }
-    let e = inst(chk, e);
-    !mentions_mvar(chk, e, mvar)
-}
-
-/// Whether the metavariable `x` occurs in `e` (only terms with metavariables are visited).
-fn mentions_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, x: ExprId) -> bool {
+/// `occursCheck mvar e`: whether `mvar` occurs neither in `e` nor in what the assigned and
+/// delayed-assigned metavariables of `e` stand for. The term is walked as it is: `?α` occurs in
+/// `(fun _ : ?α => s) a`, though not in the `s` it instantiates to.
+pub(crate) fn occurs_check<C: ArenaCtx>(chk: &mut Checker<'_, C>, mvar: ExprId, e: ExprId) -> bool {
     let mut stack = vec![e];
     let mut seen = crate::LazySeen::new();
     let mut visited = 0;
-    let r = loop {
+    let r = 'walk: loop {
         let Some(y) = stack.pop() else {
-            break false;
-        };
-        if y == x {
             break true;
-        }
+        };
         if !chk.st.expr(y).has_expr_mvar() || !seen.first(y) {
             continue;
         }
         visited += 1;
         match chk.st.expr_view(y) {
+            ExprView::MVar(_) => {
+                let mut m = y;
+                loop {
+                    if m == mvar {
+                        break 'walk false;
+                    }
+                    crate::ensure_mvar(chk, m);
+                    let mctx = chk.ctx.mctx();
+                    if let Some(v) = mctx.value(m) {
+                        stack.push(v);
+                        break;
+                    }
+                    match mctx.delayed(m) {
+                        Some(d) => m = d.pending,
+                        None => break,
+                    }
+                }
+            }
             ExprView::App(f, a) => {
                 stack.push(f);
                 stack.push(a);
@@ -212,12 +220,11 @@ fn check_assignment<C: ArenaCtx>(
             None => return Ok(Checked::Fail),
         }
     };
-    // `typeOccursCheck`: `?m` in the type of none of `v`'s metavariables.
+    // `typeOccursCheck`: `?m` in the type of none of `v`'s metavariables, each of them declared.
     for m in mvars_of(chk, v) {
         crate::ensure_mvar(chk, m);
-        if let Some(ty) = chk.ctx.mctx().decl(m).map(|d| d.ty)
-            && !occurs_check(chk, mvar, ty)
-        {
+        let ty = chk.ctx.mctx().decl(m).map(|d| d.ty);
+        if !ty.is_some_and(|ty| occurs_check(chk, mvar, ty)) {
             return Ok(Checked::Fail);
         }
     }
@@ -467,9 +474,19 @@ fn local_decl_depends_on<C: ArenaCtx>(
                 }
             }
             ExprView::MData(_, z) | ExprView::Proj(_, _, z) => stack.push(z),
-            ExprView::App(f, a) => {
+            ExprView::App(..) => {
+                // `DependsOn.visitMain`: at a metavariable applied, what it is instantiated to.
+                let mut args = Vec::new();
+                let f = chk.st.app_spine(y, &mut args);
+                if matches!(chk.st.expr_view(f), ExprView::MVar(_)) {
+                    let y2 = inst(chk, y);
+                    if chk.st.app_head(y2) != f {
+                        stack.push(y2);
+                        continue;
+                    }
+                }
                 stack.push(f);
-                stack.push(a);
+                stack.append(&mut args);
             }
             ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
                 stack.push(t);
@@ -1080,9 +1097,9 @@ fn check_types_and_assign<C: ArenaCtx>(
         .unwrap_or_else(|| chk.st.mk_sort(slean_term::LevelId::ZERO));
     let vty = crate::infer::infer_type(chk, v)
         .unwrap_or_else(|_| chk.st.mk_sort(slean_term::LevelId::ZERO));
-    let mvar_ty = inst(chk, mty);
-    let val = inst(chk, v);
-    let val_ty = inst(chk, vty);
+    let mvar_ty = crate::inst_shown(chk, mty);
+    let val = crate::inst_shown(chk, v);
+    let val_ty = crate::inst_shown(chk, vty);
     C::defeq_trace_push(
         chk,
         crate::trace::DefEqTraceEvent::CheckTypesEnter {

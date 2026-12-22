@@ -232,8 +232,8 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
         }
         if C::defeq_tracing(chk) {
             let tr = chk.ctx.config().transparency;
-            let ti = inst(chk, t);
-            let si = inst(chk, s);
+            let ti = crate::inst_shown(chk, t);
+            let si = crate::inst_shown(chk, s);
             C::defeq_trace_push(
                 chk,
                 crate::trace::DefEqTraceEvent::Enter {
@@ -712,7 +712,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
                     return None;
                 };
                 let d = chk.local_decl(x)?;
-                Some((fv.0, d.name, inst(chk, d.ty)))
+                Some((fv.0, d.name, crate::inst_shown(chk, d.ty)))
             })
             .collect();
         C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingEnter { binders });
@@ -1238,7 +1238,7 @@ fn unstuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<Ex
         crate::trace(|| format!("stuck on {}", chk.pp(m)));
         if C::defeq_tracing(chk) {
             let ty = crate::infer::infer_type(chk, m)?;
-            let ty = inst(chk, ty);
+            let ty = crate::inst_shown(chk, ty);
             C::defeq_trace_push(
                 chk,
                 crate::trace::DefEqTraceEvent::StuckMVar { mvar: m, ty },
@@ -1438,8 +1438,8 @@ fn try_hint_candidate<C: ArenaCtx>(
         Ok(true)
     });
     if tracing {
-        let ta = inst(chk, t);
-        let sa = inst(chk, s);
+        let ta = crate::inst_shown(chk, t);
+        let sa = crate::inst_shown(chk, s);
         C::defeq_trace_push(
             chk,
             crate::trace::DefEqTraceEvent::HintCandExit {

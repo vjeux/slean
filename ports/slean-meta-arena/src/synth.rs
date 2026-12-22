@@ -2088,21 +2088,19 @@ fn check_may_have_side_effects<C: SynthHost>(chk: &mut Checker<'_, C>, r: ExprId
     if chk.st.expr(r).has_mvar() {
         return Ok(true);
     }
-    let mut seen = FxHashSet::default();
-    collect_fvars(chk, r, &mut seen);
-    let mut todo: Vec<ExprId> = seen.iter().copied().collect();
-    while let Some(x) = todo.pop() {
+    let mut fvars = fvars_in_order(chk, r);
+    let mut i = 0;
+    while let Some(&x) = fvars.get(i) {
+        i += 1;
         let d = crate::infer::fvar_decl(chk, x)?;
         for e in [Some(d.ty), d.value].into_iter().flatten() {
             let e = inst(chk, e);
             if chk.st.expr(e).has_mvar() {
                 return Ok(true);
             }
-            let mut more = FxHashSet::default();
-            collect_fvars(chk, e, &mut more);
-            for y in more {
-                if seen.insert(y) {
-                    todo.push(y);
+            for y in fvars_in_order(chk, e) {
+                if !fvars.contains(&y) {
+                    fvars.push(y);
                 }
             }
         }
@@ -2119,7 +2117,7 @@ fn assign_out_params<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId, r: Expr
     cfg.assign_synthetic_opaque = true;
     let eq = C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, ty, rt))?;
     if !eq && C::tracing(chk) {
-        let (result_ty, ty) = (inst(chk, rt), inst(chk, ty));
+        let (result_ty, ty) = (crate::inst_shown(chk, rt), crate::inst_shown(chk, ty));
         C::trace_push(chk, SynthTraceEvent::ResultMismatch { result_ty, ty });
     }
     Ok(eq)

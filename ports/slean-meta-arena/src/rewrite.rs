@@ -588,7 +588,7 @@ pub fn rewrite_rule<C: SynthHost>(
     crate::elab::synthesize_pending_insts(chk, &mut es, 0, false)?;
     let pending = es.pending_insts();
     let heq = crate::inst(chk, heq);
-    if occurs_mvar(chk, goal, heq) {
+    if !crate::assign::occurs_check(chk, goal, heq) {
         return decline("elabRewrite: the goal occurs in the rule");
     }
     let rewritten = rewrite(chk, heq, e, symm, cfg)?;
@@ -602,26 +602,4 @@ pub fn rewrite_rule<C: SynthHost>(
         skipped_hole_scopes: es.skipped_hole_scopes(),
         rewritten,
     })
-}
-
-/// `occursCheck mvarId e`'s question: whether the metavariable `m` occurs in `e` (instantiated).
-fn occurs_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, m: ExprId, e: ExprId) -> bool {
-    let mut todo = vec![e];
-    let mut seen = FxHashSet::default();
-    while let Some(x) = todo.pop() {
-        if x == m {
-            return true;
-        }
-        if !chk.st.expr(x).has_expr_mvar() || !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::App(f, a) => todo.extend([f, a]),
-            ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => todo.extend([d, b]),
-            ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => todo.push(y),
-            _ => {}
-        }
-    }
-    false
 }
