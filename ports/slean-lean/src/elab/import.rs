@@ -52,7 +52,7 @@ pub(crate) fn import_modules_kept(
     arts: Obj,
 ) -> Result<LeanEnvironment, IoError> {
     // spec 044 FR22: what earlier imports saw of the files is checked again
-    let _import = crate::env::fs_view::begin_import();
+    crate::env::fs_view::begin_import();
     let session_opts = lean_obj::session::current().map(|_| opts.clone());
     crate::env::session_base::begin_import();
     let tasks_before = lean_obj::session::acts().0;
@@ -1013,7 +1013,7 @@ pub fn parse_imports(
 pub fn print_imports(input: LString, file_name: LOption<LString>) -> Result<Obj, IoError> {
     let deps = parse_imports(input, file_name)?;
     for dep in deps.fst().iter() {
-        let fname = crate::data::util::path::find_olean(dep.module().clone())?;
+        let fname = crate::data::util::path::find_olean_seen(dep.module().clone())?;
         let fname = crate::env::native_slean::deps_file(dep.module(), &fname);
         crate::elab::parse_imports_fast::println(fname.to_string().clone())?;
     }
@@ -1257,7 +1257,7 @@ pub(crate) fn stale_file(
         {
             return None;
         }
-        let now = crate::data::util::path::find_olean(m.clone())
+        let now = crate::data::util::path::find_olean_seen(m.clone())
             .ok()
             .and_then(|olean| {
                 let file = crate::env::native_slean::deps_file(m, &olean);
