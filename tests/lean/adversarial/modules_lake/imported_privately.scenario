@@ -1,0 +1,338 @@
+Terms that name what a `module` imports privately, or keeps to itself, in its public declarations.
+An elaborator makes them, since a name in the source would be refused at once. The public view of the
+module does not have those constants, so stock Lean refuses the declarations with `Unknown constant`;
+the native engine must too, whatever step meets the constant first (spec 027 FR50).
+
+--! file Adv/Hidden.lean
+module
+public section
+@[expose] def Hid := Nat
+@[expose, reducible] def HidR := Nat
+@[expose] def hid (n : Nat) : Nat := n + 1
+@[expose] def mkHid (n : Nat) : Hid := n
+structure HS where
+  a : Nat
+  b : Nat
+class HCls (α : Type) where
+  val : α
+@[expose] instance : HCls Nat := ⟨7⟩
+@[expose] instance : Inhabited Hid := ⟨(3 : Nat)⟩
+@[expose] instance hidOfNat (n : Nat) : OfNat Hid n := ⟨n⟩
+@[expose] instance hidCoe : Coe Hid Nat := ⟨fun x => x⟩
+@[simp] theorem hid_simp (n : Nat) : hid n = n + 1 := rfl
+@[simp] theorem weird (n : Nat) : n - n + 0 = 0 := by simp
+end
+--! file Adv/Shown.lean
+module
+public section
+@[expose] def Seen := Nat
+@[expose] def seen (n : Nat) : Nat := n + 2
+class Num (α : Type) where
+  zero : α
+  unit : Unit := ()
+unif_hint seen_hint (n m : Nat) where
+  n ≟ m |- seen n ≟ n + 2
+end
+--! file Adv/Terms.lean
+module
+public meta import Lean.Elab.Command
+public meta import Lean.Elab.Tactic
+public meta section
+open Lean Meta Elab Command Term
+-- terms with constants of a module the user imports privately, which only the names tell
+elab "hid%" n:num : term => return .app (.const `hid []) (mkRawNatLit n.getNat)
+elab "Hid%" : term => return .const `Hid []
+elab "HidR%" : term => return .const `HidR []
+elab "HS%" : term => return mkApp2 (.const `HS.mk []) (mkRawNatLit 1) (mkRawNatLit 2)
+elab "fn%" : term => return .lam `x (.const `Hid []) (.bvar 0) .default
+elab "all%" : term => return .forallE `x (.const `Hid []) (.const ``True []) .default
+elab "const%" n:ident : term => do
+  let env := (← getEnv).setExporting false
+  let c := (env.constants.map₂.toList.map (·.1)).find? (fun c => privateToUserName c == n.getId)
+  return .const (c.getD n.getId) []
+end
+--! file Adv/High.lean
+module
+
+import Adv.Hidden
+public import Adv.Shown
+import Adv.Terms
+meta import Adv.Terms
+/- The private part of the module has them. -/
+example : hid% 3 = 4 := by decide
+theorem inPrivate (n : Nat) (h : n = hid% 3) : n < 5 := by subst h; decide
+def privately : Fin (hid% 3) := ⟨2, by decide⟩
+public def Adv.high : Nat := hid% 3 + privately
+--! file Main.lean
+import Adv.High
+def main : IO Unit := IO.println s!"{Adv.high}"
+--! probe
+#eval Adv.high
+#print Adv.high
+--! step in types, values, instances and fields
+--! fails
+--! file Adv/High.lean
+module
+
+import Adv.Hidden
+public import Adv.Shown
+import Adv.Terms
+meta import Adv.Terms
+public def d1 : Nat := hid% 3
+@[expose] public def d2 : Nat := hid% 3
+public theorem t1 : hid% 3 = 4 := rfl
+public theorem t2 : hid% 3 = 4 := by decide
+public theorem t3 : hid% 3 = 4 := by simp
+public theorem t4 (x : Hid%) : x = x := rfl
+public theorem t5 (x : HidR%) : x = x := rfl
+@[expose] public def d3 : Hid% := (3 : Nat)
+@[expose] public def d4 : HidR% := (3 : Nat)
+@[expose] public def d5 : Nat := (3 : Hid%)
+@[expose] public def d6 (x : Hid%) : Nat := x
+@[expose] public def d7 (x : HidR%) : Nat := x + 1
+@[expose] public def d8 : Nat := (HS%).a
+public abbrev D9 := Hid%
+public abbrev D10 : Type := HidR%
+public theorem t6 : (HS%).1 = 1 := rfl
+@[expose] public def d11 (x : HidR%) : Nat := match x with | 0 => 1 | n+1 => n
+@[expose] public def d12 : Nat := by exact hid% 3
+@[expose] public def d13 : { n : Nat // n = hid% 3 } := ⟨4, rfl⟩
+@[expose] public def d14 : Vector Nat (hid% 3) := #v[1,2,3,4]
+@[expose] public def d15 : Fin (hid% 3) := 2
+@[expose] public def d16 : Fin (hid% 3) := ⟨2, by decide⟩
+public instance : Inhabited (Hid%) := ⟨(3 : Nat)⟩
+public instance i17 : Add (HidR%) := inferInstance
+@[expose] public def d18 : Fin (hid% 3) := ⟨2, by omega⟩
+public structure S19 where
+  x : Hid%
+  y : Nat := hid% 3
+public inductive I20 where
+  | mk (x : Hid%)
+public theorem t21 (h : hid% 3 = 5) : False := by simp at h
+public def d22 (n : Nat) (h : n < hid% 3) : Nat := #[1,2,3,4][n]
+@[expose] public def d23 (n : Nat) (h : n < hid% 3) : Nat := #[1,2,3,4][n]
+@[simp] public theorem t24 (n : Nat) : n + hid% 3 = n + 4 := rfl
+public theorem t25 (n : Nat) (h : n = hid% 3) : n = 4 := h
+public theorem t26 (n : Nat) (h : n = hid% 3) : n = 4 := by rw [h]; rfl
+--! step in proofs, by tactics, with constants of the module's own
+--! fails
+--! file Adv/High.lean
+module
+
+import Adv.Hidden
+public import Adv.Shown
+import Adv.Terms
+meta import Adv.Terms
+def own : Nat := 3
+def OwnT := Nat
+theorem own_pos : 0 < own := by decide
+public def notExposed (n : Nat) : Nat := n + 1
+@[expose] public def exposed (n : Nat) : Nat := n + 1
+
+@[expose] public def e1 := fn%
+public theorem e2 : fn% = fn% := rfl
+public theorem e3 : all% := fun _ => trivial
+public theorem e4 : const% own = 3 := by decide
+public theorem e5 : const% own = 3 := by simp [own]
+public theorem e6 : const% own = 3 := rfl
+@[expose] public def e7 (n : Fin (const% own)) : Nat := n
+public theorem e8 (x : const% OwnT) : x = x := rfl
+public theorem e9 : const% own_pos = const% own_pos := rfl
+public theorem e10 : (const% notExposed) 1 = 2 := by decide
+public theorem e11 : (const% notExposed) 1 = 2 := rfl
+public theorem e12 : (const% notExposed) 1 = 2 := by simp [notExposed]
+@[expose] public def e13 : Fin (notExposed 1) := ⟨0, by decide⟩
+@[expose] public def e14 : Fin (notExposed 1) := 0
+@[expose] public def e15 : Fin (exposed 1) := 0
+@[expose] public def e16 (h : notExposed 1 = 3) : Nat := by simp [notExposed] at h
+@[expose] public def e17 (h : exposed 1 = 3) : Nat := by simp [exposed] at h
+@[expose] public def e18 (x : Nat) (h : x - x + 0 = 1) : Nat := by simp at h
+@[expose] public def e19 : { n : Nat // n = 2 } := by refine ⟨?_, ?_⟩; exact notExposed 1; rfl
+@[expose] public def e20 : { n : Nat // n = 2 } := by refine ⟨?_, ?_⟩; exact const% own; rfl
+@[expose] public def e21 : Nat := by have h : hid% 3 = 4 := by decide; exact 3
+@[expose] public def e22 (n m : Nat) (h : seen n = m + 2) : n = n := by have : seen n = n + 2 := rfl; rfl
+@[expose] public def e23 : Nat := match hid% 3 with | 0 => 1 | _ => 2
+@[expose] public def e24 : Nat := if hid% 3 = 4 then 1 else 2
+@[expose] public def e25 : Nat := Id.run do let mut x := hid% 3; for i in [0:3] do x := x + i; return x
+@[expose] public def e26 : Bool := hid% 3 == 4
+@[expose] public def e27 : Nat → Nat := (hid% 3 + ·)
+@[expose] public def e28 : List Nat := [hid% 3, 1]
+@[expose] public def e29 : String := s!"{hid% 3}"
+@[expose] public def e30 : Nat × Nat := (hid% 3, 1)
+@[expose] public def e31 : Nat := (hid% 3, 1).1
+@[expose] public def e32 := hid% 3
+public theorem e33 (n : Nat) (h : n < hid% 3) : n < 4 := by omega
+public theorem e34 (n : Nat) (h : n = hid% 3) : n < 5 := by grind
+public theorem e35 (n : Nat) (h : n = hid% 3) : n < 5 := by subst h; decide
+public theorem e36 : ∃ n, n = hid% 3 := ⟨_, rfl⟩
+public theorem e37 (p : Nat → Prop) (h : p (hid% 3)) : p 4 := h
+public theorem e38 (p : Nat → Prop) (h : p (hid% 3)) : p 4 := by simpa using h
+public theorem e39 (p : Nat → Prop) (h : p (hid% 3)) : p (hid% 3) := by assumption
+public theorem e40 (p : Nat → Prop) (h : p (hid% 3)) : p (hid% 3) := by exact h
+@[expose] public def e41 : (n : Nat) → n = hid% 3 → Nat | _, rfl => 1
+@[expose] public def e42 (x : Hid%) : Hid% := x
+public inductive E43 (n : Nat) : Prop where | mk (h : n = hid% 3) : E43 n
+public structure E44 extends HS% where
+  z : Nat
+public class E45 (n : Nat) where
+  h : n = hid% 3
+public instance e46 : Decidable (hid% 3 = 4) := inferInstance
+public opaque e47 : Fin (hid% 3)
+public axiom e48 : hid% 3 = 5
+@[expose] public noncomputable def e49 : Nat := Classical.choice ⟨hid% 3⟩
+public theorem e50 : (hid% 3) + 0 = 4 := by rw [Nat.add_zero]; rfl
+variable (v : Fin (hid% 3)) in
+public theorem e51 : v = v := rfl
+public abbrev e52 : Nat := hid% 3
+@[expose] public def e53 (n : Nat) : Nat := n + e52
+#check (hid% 3 : Nat)
+#eval hid% 3
+#reduce hid% 3
+example : hid% 3 = 4 := by decide
+example : const% own = 3 := by decide
+theorem priv1 : hid% 3 = 4 := by decide
+def priv2 : Fin (hid% 3) := 2
+--! step each question of `MetaM` in both views
+--! file Adv/High.lean
+module
+import Adv.Hidden
+public import Adv.Shown
+import Lean
+meta import Lean
+open Lean Meta
+
+/- The same questions in the private and in the public view of the module. -/
+def own : Nat := 3
+inductive Own where
+  | a | b (n : Nat)
+structure OwnS where
+  x : Nat
+  y : x = x
+public def notExposed (n : Nat) : Nat := n + 1
+@[expose] public def exposed (n : Nat) : Nat := n + 1
+@[expose] public def exposedM (n : Nat) : Nat := match n with | 0 => 1 | n+1 => n
+public def notExposedM (n : Nat) : Nat := match n with | 0 => 1 | n+1 => n
+public theorem notExposed_eq (n : Nat) : notExposed n = n + 1 := by rw [notExposed]
+@[simp] theorem own_eq : own = 3 := rfl
+
+meta def n1 : Expr := mkRawNatLit 1
+meta def terms : MetaM (Array (String × Expr)) := do
+  let nat := mkConst ``Nat
+  let c (n : Name) := mkConst n
+  let sk ← mkFreshExprMVar nat
+  let u ← mkFreshExprMVar (mkConst `Hid)
+  return #[
+    ("hid 3", mkApp (c `hid) (mkRawNatLit 3)),
+    ("hid ?", mkApp (c `hid) sk),
+    ("hid", c `hid),
+    ("Hid", c `Hid),
+    ("HidR", c `HidR),
+    ("HS.mk 1 2", mkApp2 (c `HS.mk) n1 (mkRawNatLit 2)),
+    ("HS.a (HS.mk 1 2)", mkApp (c `HS.a) (mkApp2 (c `HS.mk) n1 (mkRawNatLit 2))),
+    ("(HS.mk 1 2).1", .proj `HS 0 (mkApp2 (c `HS.mk) n1 (mkRawNatLit 2))),
+    ("HS.rec", mkConst `HS.rec [.zero]),
+    ("mkHid 1", mkApp (c `mkHid) n1),
+    ("?:Hid", u),
+    ("fun x:Hid => x", .lam `x (c `Hid) (.bvar 0) .default),
+    ("∀ x:Hid, True", .forallE `x (c `Hid) (c ``True) .default),
+    ("hid 3 = 4", ← withExporting (isExporting := false) <| mkEq (mkApp (c `hid) (mkRawNatLit 3)) (mkNatLit 4)),
+    ("HCls Hid", mkApp (c `HCls) (c `Hid)),
+    ("HCls.val Nat", mkApp2 (c `HCls.val) nat (c `instHClsNat)),
+    ("hid_simp 1", mkApp (c `hid_simp) n1),
+    ("own", c ``own),
+    ("Own", c ``Own),
+    ("Own.b 1", mkApp (c ``Own.b) n1),
+    ("Own.casesOn", mkConst ``Own.casesOn [.succ .zero]),
+    ("OwnS.x (OwnS.mk 1 rfl)", mkApp (c ``OwnS.x) (mkApp2 (c ``OwnS.mk) n1 (← mkEqRefl n1))),
+    ("own_eq", c ``own_eq),
+    ("notExposed 1", mkApp (c `notExposed) n1),
+    ("notExposed", c `notExposed),
+    ("notExposedM 1", mkApp (c `notExposedM) n1),
+    ("notExposed_eq", c `notExposed_eq),
+    ("exposed 1", mkApp (c `exposed) n1),
+    ("exposedM 1", mkApp (c `exposedM) n1),
+    ("1 + own", ← withExporting (isExporting := false) <| mkAppM ``HAdd.hAdd #[mkNatLit 1, c ``own])]
+
+meta def say (what : String) (x : MetaM MessageData) : MetaM Unit := do
+  let s ← saveState
+  let r ← try let d ← addMessageContextFull (← x); d.toString catch ex => do let t ← ex.toMessageData.toString; pure s!"throws {t}"
+  s.restore
+  logInfo m!"{what}: {r.replace "\n" " | "}"
+
+meta def questions : List (String × (Expr → MetaM MessageData)) := [
+  ("inferType", fun e => return m!"{← inferType e}"),
+  ("whnf", fun e => return m!"{← whnf e}"),
+  ("whnfR", fun e => return m!"{← whnfR e}"),
+  ("whnfI", fun e => return m!"{← whnfI e}"),
+  ("whnfD", fun e => return m!"{← whnfD e}"),
+  ("whnfAll", fun e => return m!"{← withTransparency .all <| whnf e}"),
+  ("whnfCore", fun e => return m!"{← whnfCore e}"),
+  ("isProp", fun e => return m!"{← isProp e}"),
+  ("isProof", fun e => return m!"{← isProof e}"),
+  ("isType", fun e => return m!"{← isType e}"),
+  ("isTypeFormer", fun e => return m!"{← isTypeFormer e}"),
+  ("getLevel", fun e => return m!"{← getLevel e}"),
+  ("check", fun e => return m!"{← (do check e; return "ok")}"),
+  ("isTypeCorrect", fun e => return m!"{← isTypeCorrect e}"),
+  ("isDefEq self copy", fun e => return m!"{← isDefEq e (.mdata {} e)}"),
+  ("isDefEq 4", fun e => return m!"{← isDefEq e (mkNatLit 4)}"),
+  ("isDefEq 2", fun e => return m!"{← isDefEq (mkNatLit 2) e}"),
+  ("isDefEq Nat", fun e => return m!"{← isDefEq e (mkConst ``Nat)}"),
+  ("isDefEq exposed 3", fun e => return m!"{← isDefEq e (mkApp (mkConst `exposed) (mkRawNatLit 3))}"),
+  ("isDefEq hid 1", fun e => return m!"{← isDefEq e (mkApp (mkConst `hid) n1)}"),
+  ("isDefEq ?m", fun e => do let m ← mkFreshExprMVar none; let b ← isDefEq m e; return m!"{b} {← instantiateMVars m}"),
+  ("isDefEq ?f 1", fun e => do let m ← mkFreshExprMVar (← mkArrow (mkConst ``Nat) (mkConst ``Nat)); let b ← isDefEq (.app m n1) e; return m!"{b} {← instantiateMVars m}"),
+  ("unfoldDefinition?", fun e => return m!"{← unfoldDefinition? e}"),
+  ("delta?", fun e => return m!"{← delta? e}"),
+  ("reduceMatcher?", fun e => do match ← reduceMatcher? e with
+    | .reduced r => return m!"reduced {r}" | .stuck r => return m!"stuck {r}" | .partialApp => return m!"partial" | .notMatcher => return m!"not"),
+  ("reduce", fun e => return m!"{← reduce e}"),
+  ("reduceProj?", fun e => return m!"{← reduceProj? e}"),
+  ("reduceNat?", fun e => return m!"{← reduceNat? e}"),
+  ("getFunInfo", fun e => return m!"{(← getFunInfo e.getAppFn).paramInfo.size}"),
+  ("isConstructorApp?", fun e => return m!"{(← isConstructorApp? e).map (·.name)}"),
+  ("constructorApp?", fun e => return m!"{(← constructorApp? e).map (·.1.name)}"),
+  ("synthInstance? Inhabited", fun e => do return m!"{← synthInstance? (← mkAppM ``Inhabited #[e])}"),
+  ("synthInstance? Inhabited (raw)", fun e => do return m!"{← synthInstance? (mkApp (mkConst ``Inhabited [1]) e)}"),
+  ("synthInstance? e", fun e => return m!"{← synthInstance? e}"),
+  ("isClass?", fun e => return m!"{← isClass? e}"),
+  ("mkEqRefl", fun e => return m!"{← mkEqRefl e}"),
+  ("mkAppM id", fun e => return m!"{← mkAppM ``id #[e]}"),
+  ("mkCongrArg", fun e => do return m!"{← mkCongrArg (.lam `x (mkConst ``Nat) (.bvar 0) .default) (← mkEqRefl e)}"),
+  ("mkDecide", fun e => return m!"{← mkDecide e}"),
+  ("evalNat", fun e => return m!"{← evalNat e}"),
+  ("simp", fun e => do
+    let ctx ← Simp.mkContext {} #[← getSimpTheorems] (← getSimpCongrTheorems)
+    return m!"{(← simp e ctx #[← Simp.getSimprocs]).1.expr}"),
+  ("dsimp", fun e => do
+    let ctx ← Simp.mkContext {} #[← getSimpTheorems] (← getSimpCongrTheorems)
+    return m!"{(← dsimp e ctx).1}"),
+  ("simp ground", fun e => do
+    let ctx ← Simp.mkContext { ground := true } #[← getSimpTheorems] (← getSimpCongrTheorems)
+    return m!"{(← simp e ctx).1.expr}"),
+  ("simp unfold", fun e => do
+    let mut thms : SimpTheorems := {}
+    for n in [`notExposed, `exposed, `hid, ``own] do
+      thms := thms.addDeclToUnfoldCore n
+    let ctx ← Simp.mkContext {} #[thms] (← getSimpCongrTheorems)
+    return m!"{(← simp e ctx).1.expr}"),
+  ("simp autoUnfold", fun e => do
+    let ctx ← Simp.mkContext { autoUnfold := true } #[← getSimpTheorems] (← getSimpCongrTheorems)
+    return m!"{(← simp e ctx).1.expr}"),
+  ("kabstract", fun e => return m!"{(← kabstract (← mkArrow e e) e)}"),
+  ("DiscrTree", fun e => return m!"{← DiscrTree.mkPath e}"),
+  ("instantiateMVars", fun e => return m!"{← instantiateMVars e}"),
+  ("mkConstWithFreshMVarLevels", fun e => return m!"{← mkConstWithFreshMVarLevels (e.getAppFn.constName?.getD `none)}"),
+  ("getUnfoldEqnFor?", fun e => return m!"{← getUnfoldEqnFor? (e.getAppFn.constName?.getD `none)}"),
+  ("getEqnsFor?", fun e => return m!"{← getEqnsFor? (e.getAppFn.constName?.getD `none)}"),
+  ("lambdaTelescope value", fun e => do
+    let i ← getConstInfo (e.getAppFn.constName?.getD `none)
+    return m!"{i.hasValue} {match i with | .axiomInfo _ => "axiom" | .defnInfo _ => "def" | .thmInfo _ => "thm" | .ctorInfo _ => "ctor" | .inductInfo _ => "induct" | .recInfo _ => "rec" | .opaqueInfo _ => "opaque" | .quotInfo _ => "quot"}")]
+
+run_meta do
+  let mut out := ""
+  for exp in [true, false] do
+    for (what, q) in questions do
+      for (n, e) in ← terms do
+        say s!"{if exp then "public" else "private"} {what} ({n})" (withExporting (isExporting := exp) (q e))
+public def Adv.high : Nat := 1
