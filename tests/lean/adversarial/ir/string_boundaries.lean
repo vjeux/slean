@@ -1,3 +1,4 @@
+-- min-lean: 4.34.0 (stock Lean v4.33.1 ends with a segmentation fault)
 /-!
 Adversarial IR test (spec 006 FR16, spec 015 FR51, spec 010): the boundary values of the string operations.
 Every operation runs over strings of every width of character, NUL and the last code point of each width

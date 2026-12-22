@@ -114,6 +114,7 @@ impl Corpus for SleanTests {
         let mut files = vec![];
         lean_files(&root.join("tests").join("lean"), &mut files)?;
         files.sort();
+        let (files, mut left_out) = of_this_lean(files, &root)?;
         let mut items = vec![];
         for f in files {
             let id = f
@@ -158,6 +159,8 @@ impl Corpus for SleanTests {
         let mut scenarios = vec![];
         files_named(&root.join("tests").join("lean"), "scenario", &mut scenarios)?;
         scenarios.sort();
+        let (scenarios, also) = of_this_lean(scenarios, &root)?;
+        left_out.extend(also);
         for f in scenarios {
             for form in [Form::Pack, Form::Olean, Form::Eager] {
                 let id = format!(
@@ -178,16 +181,59 @@ impl Corpus for SleanTests {
                 }
             }
         }
-        let notes = vec![format!(
+        let mut notes = vec![format!(
             "the files of {}: each run as `lean -o F.olean F.lean` in a fresh copy of its directory, output and .olean bytes compared; those of {EXECUTABLES} also built with `lake build` and run as executables",
             root.join("tests").join("lean").display()
         )];
+        notes.extend(left_out);
         Ok(Prepared {
             items,
             script_tree: None,
             notes,
         })
     }
+}
+
+/// A Lean version as numbers that compare (`4.36.0`).
+pub type Version = (u32, u32, u32);
+
+/// The version that `text` begins with, and what follows it.
+fn version(text: &str) -> Option<(Version, &str)> {
+    let (v, rest) = text.split_once(' ').unwrap_or((text, ""));
+    let mut parts = v.split('.').map(|p| p.parse().ok());
+    let (major, minor) = (parts.next()??, parts.next()??);
+    let patch = parts.next().unwrap_or(Some(0))?;
+    Some(((major, minor, patch), rest.trim()))
+}
+
+/// spec 040 FR106: the first Lean version a test runs with and why, from a comment before its first line of
+/// code: `-- min-lean: 4.34.0 (stock Lean v4.33.1 ends with a segmentation fault)`.
+pub fn min_lean(text: &str) -> Option<(Version, &str)> {
+    text.lines()
+        .map(str::trim)
+        .take_while(|l| l.is_empty() || l.starts_with("--"))
+        .find_map(|l| l.strip_prefix("-- min-lean:"))
+        .and_then(|l| version(l.trim()))
+}
+
+/// The files of `files` that run with the Lean of this branch, and a note on each other one ([`min_lean`]).
+fn of_this_lean(files: Vec<PathBuf>, root: &Path) -> Result<(Vec<PathBuf>, Vec<String>), String> {
+    let (this, _) = version(slean_base::lean_release::VERSION).ok_or("no version of Lean")?;
+    let (mut kept, mut left_out) = (vec![], vec![]);
+    for f in files {
+        let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+        match min_lean(&text) {
+            Some((from, why)) if this < from => left_out.push(format!(
+                "left out, for Lean v{}.{}.{} or later: {} {why}",
+                from.0,
+                from.1,
+                from.2,
+                f.strip_prefix(root).unwrap_or(&f).display()
+            )),
+            _ => kept.push(f),
+        }
+    }
+    Ok((kept, left_out))
 }
 
 /// The trace options that make a test a type class or unifier trace test.
@@ -238,6 +284,35 @@ impl Corpus for TcUnifierTraces {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR106: a test names the first Lean it runs with, and why, before its first line of code; one
+    /// that says it later, or no version, runs with every Lean.
+    #[test]
+    fn a_test_says_from_which_lean_on_it_runs() {
+        let crash = "(stock Lean v4.33.1 crashes)";
+        let asking = format!("-- check-output\n\n-- min-lean: 4.34.0 {crash}\nimport Lean\n");
+        assert_eq!(min_lean(&asking), Some(((4, 34, 0), crash)));
+        assert_eq!(
+            min_lean("-- min-lean: 4.37\n--! file A.lean\n"),
+            Some(((4, 37, 0), ""))
+        );
+        assert_eq!(min_lean("import Lean\n-- min-lean: 4.37.0\n"), None);
+        assert_eq!(min_lean("-- min-lean: the next one\n"), None);
+        let dir = std::env::temp_dir().join(format!("slean-min-lean-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let [old, new] = ["old", "new"].map(|n| dir.join(n).with_extension("lean"));
+        std::fs::write(&old, "-- min-lean: 4.1.0\n").unwrap();
+        std::fs::write(&new, format!("-- min-lean: 99.0.0 {crash}\n")).unwrap();
+        let (kept, left_out) = of_this_lean(vec![old.clone(), new], &dir).unwrap();
+        assert_eq!(kept, [old]);
+        assert_eq!(
+            left_out,
+            [format!(
+                "left out, for Lean v99.0.0 or later: new.lean {crash}"
+            )]
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     /// spec 040 FR92: an executable item is a Lake package of the file alone, built, then run
     /// within its time limit; preparing it again leaves the package's files as they are.

@@ -22,7 +22,8 @@ verdict, but for those that `EXPORTS_APART` in `xtask/src/soundness_corpus.rs` l
 
 ## Optional `.lean` header directives
 
-- `-- min-lean: X.Y.Z`: skip when the reference Lean version is older than `X.Y.Z`.
+- `-- min-lean: X.Y.Z why`: skip when the reference Lean version is older than `X.Y.Z` (the files of `tests/lean`
+  too, in `slean-tests`).
 - `-- repeat: N`: run `slean` `N` times with fresh environments (for race/speculation repros).
 - `-- skip-leanchecker`: skip official `leanchecker` `.olean` replay (for files that only run `#eval` meta probes).
 

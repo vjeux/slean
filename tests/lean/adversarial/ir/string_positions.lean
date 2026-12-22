@@ -1,3 +1,4 @@
+-- min-lean: 4.34.0 (stock Lean v4.33.1 ends with a segmentation fault)
 /-!
 Every function on a string's or a slice's positions, at every position there is and at those there are
 not (spec 002 FR29, FR35): strings and inner slices with characters of one to four bytes, positions

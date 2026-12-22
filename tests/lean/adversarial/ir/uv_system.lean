@@ -1,3 +1,4 @@
+-- min-lean: 4.35.0 (stock Lean v4.34.1 ends in `getProcessTitle`, out of memory)
 import Std.Internal.UV.System
 /-! Every function of `Std.Internal.UV.System` (stock's src/runtime/uv/system.cpp): the process's title, its
 directory, its environment with names and values no variable has, users and groups, priorities, sizes of random

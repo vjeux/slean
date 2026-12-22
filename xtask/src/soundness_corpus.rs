@@ -122,6 +122,7 @@ fn detect_lean_version(lean: &Path) -> Result<(u32, u32, u32), String> {
 fn parse_directives(src: &str) -> LeanDirectives {
     let mut d = LeanDirectives {
         repeat: 1,
+        min_lean: slean_oracle::corpora::derived::min_lean(src).map(|(v, _)| v),
         ..LeanDirectives::default()
     };
     for line in src.lines() {
@@ -133,17 +134,7 @@ fn parse_directives(src: &str) -> LeanDirectives {
             continue;
         };
         let body = body.trim();
-        if let Some(v) = body.strip_prefix("min-lean:") {
-            let v = v.trim();
-            let mut parts = v.split('.');
-            if let (Some(a), Some(b)) = (
-                parts.next().and_then(|x| x.parse().ok()),
-                parts.next().and_then(|x| x.parse().ok()),
-            ) {
-                let c = parts.next().and_then(|x| x.parse().ok()).unwrap_or(0);
-                d.min_lean = Some((a, b, c));
-            }
-        } else if let Some(n) = body.strip_prefix("repeat:") {
+        if let Some(n) = body.strip_prefix("repeat:") {
             if let Ok(k) = n.trim().parse::<usize>()
                 && k >= 1
             {
