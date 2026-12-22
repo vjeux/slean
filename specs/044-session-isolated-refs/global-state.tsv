@@ -317,7 +317,6 @@ slean-ir	probe::first_miss	SEEN	lock	process	names already logged (SLEAN_LOG), f
 slean-ir	probe::target	T	once	immutable	slean's own debug, log or tuning switch (slean_base::log("probe""): read once from the process environment
 slean-ir-capi	crate	FOUND_BY_IMPORTS	static	session-scoped	a SessionLocal: each session's answers of a function's code by imports, its imports its own (FR3)
 slean-ir-capi	crate	LOCAL_CODES	static	session-scoped	a SessionLocal: each session's code of its non-persistent Decl objects (FR3)
-slean-ir-capi	LeanEnv::module_has_native_code	CACHE	lock	immutable	answers by persistent module name objects, forgotten when their regions are released: the same answer whatever ran before
 slean-ir-capi	LeanEnv::start_interpreter	PREFER	once	immutable	the interpreter option's name, interned once
 slean-ir-capi	persistent_codes	C	lock	immutable	code compiled from persistent (imported) Decl objects, by address: the same code for every session reading those objects, forgotten with their regions
 slean-ir-capi	decoded_decl	CACHE	lock	immutable	decoded declarations of persistent objects by address, forgotten when their regions are released: the same whatever ran before
