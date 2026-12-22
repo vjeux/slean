@@ -594,6 +594,75 @@ mod reuse_tests {
         }
     }
 
+    /// `Numbered` with the one declaration `.1`, whose module has native code or not (`.2`).
+    struct One(Numbered, Arc<Code>, bool);
+
+    impl Env for One {
+        fn code(&self, f: FnId) -> Option<Arc<Code>> {
+            (f == self.1.id).then(|| self.1.clone())
+        }
+        fn symbol_stem(&self, _: &Name) -> String {
+            "fr70_one_name".to_string()
+        }
+        fn export_name(&self, f: &Name) -> Option<String> {
+            self.0.export_name(f)
+        }
+        fn has_init_attr(&self, f: &Name) -> bool {
+            self.0.has_init_attr(f)
+        }
+        fn module_has_native_code(&self, _: &Name) -> bool {
+            self.2
+        }
+        fn regular_init_fn_name(&self, f: &Name) -> Option<Name> {
+            self.0.regular_init_fn_name(f)
+        }
+        fn sorry_dep(&self, f: &Name) -> Option<Name> {
+            self.0.sorry_dep(f)
+        }
+        fn main_returns_uint32(&self) -> bool {
+            false
+        }
+        fn identity(&self) -> (usize, usize) {
+            self.0.identity()
+        }
+        fn closure_ctx(&self) -> (Obj, Obj) {
+            self.0.closure_ctx()
+        }
+    }
+
+    /// spec 015 FR73: two functions of one name, of two modules no environment imports together,
+    /// each run their own module's native code: found for the one whose module has it, never for
+    /// the other, whichever ran first.
+    #[test]
+    fn native_code_is_a_codes_not_its_names() {
+        use crate::types::{Arg, Decl, DeclInfo, FnBody, IrType, Terminal};
+        abi::register_symbol("fr70_one_name", 0x1000);
+        let made = Arc::new(AtomicUsize::new(0));
+        let of = |i, native| {
+            let d = Decl::Fdecl {
+                name: Name::from_dotted("FR73.oneName"),
+                params: Vec::new(),
+                ty: IrType::Object,
+                body: FnBody {
+                    instrs: Vec::new(),
+                    term: Terminal::Ret(Arg::Erased),
+                },
+                info: DeclInfo {
+                    sorry_dep: None,
+                    max_jp: 0,
+                    max_var: 0,
+                },
+            };
+            let code = Arc::new(crate::code::compile(&d).unwrap());
+            let id = code.id;
+            let i = Interp::new(Arc::new(One(Numbered(i, made.clone()), code, native)));
+            i.slot(id).unwrap().1.map(|n| n.addr as usize)
+        };
+        assert_eq!(of(31, true), Some(0x1000));
+        assert_eq!(of(32, false), None);
+        assert_eq!(of(33, true), Some(0x1000));
+    }
+
     /// spec 015 FR30: an `[init]` value stored by name is listed by name (an image saves the list
     /// and restores it on a hit), and a second value for the name is refused.
     #[test]
@@ -785,21 +854,10 @@ struct Native {
 unsafe impl Send for Native {}
 unsafe impl Sync for Native {}
 
-/// Native symbol lookups, successes and failures (`g_native_symbol_cache`), by function id, read
-/// without a lock ([`FnSlots`]): 0 for none yet, 1 for a lookup that found nothing, else the
-/// address shifted left once and whether it is the boxed version (a symbol is never at address
-/// 0). Native code is never unloaded once the interpreter runs.
-fn native_cache() -> &'static FnSlots<std::sync::atomic::AtomicU64> {
-    static C: OnceLock<FnSlots<std::sync::atomic::AtomicU64>> = OnceLock::new();
-    C.get_or_init(Default::default)
-}
-
-/// The lookup of `f` [`native_cache`] holds, if any.
-fn cached_native(f: FnId) -> Option<Option<Native>> {
-    let v = native_cache()
-        .get(f)?
-        .load(std::sync::atomic::Ordering::Acquire);
-    match v {
+/// What the lookup of `code`'s native symbol found, if it was looked up ([`Code::native`]). Native
+/// code is never unloaded once the interpreter runs.
+fn looked_up_native(code: &Code) -> Option<Option<Native>> {
+    match code.native.load(std::sync::atomic::Ordering::Acquire) {
         0 => None,
         1 => Some(None),
         v => Some(Some(Native {
@@ -809,18 +867,24 @@ fn cached_native(f: FnId) -> Option<Option<Native>> {
     }
 }
 
-/// Records the lookup of `f` in [`native_cache`].
-fn cache_native(f: FnId, n: Option<Native>) {
-    let v = n.map_or(1, |n| ((n.addr as usize as u64) << 1) | u64::from(n.boxed));
-    if let Some(s) = native_cache().slot(f) {
-        s.store(v, std::sync::atomic::Ordering::Release);
-    }
-}
+/// The codes whose native code an object other than the executable holds, which may be retired
+/// ([`forget_natives_in`]). Nothing is called while its lock is held: a caller may hold others.
+static NATIVE_ELSEWHERE: std::sync::Mutex<Vec<Arc<Code>>> = std::sync::Mutex::new(Vec::new());
 
 /// Held while a native symbol is looked up, so that each is looked up once.
-fn native_lookups() -> &'static std::sync::Mutex<()> {
+fn native_lookups() -> std::sync::MutexGuard<'static, ()> {
     static L: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    &L
+    L.lock().unwrap()
+}
+
+/// Records in `code` what the lookup of its native symbol, for which `lookups` is held, found.
+fn note_native(lookups: std::sync::MutexGuard<'static, ()>, code: &Arc<Code>, n: Option<Native>) {
+    let v = n.map_or(1, |n| ((n.addr as usize as u64) << 1) | u64::from(n.boxed));
+    code.native.store(v, std::sync::atomic::Ordering::Release);
+    drop(lookups);
+    if n.is_some_and(|n| !abi::in_executable(n.addr as usize)) {
+        NATIVE_ELSEWHERE.lock().unwrap().push(code.clone());
+    }
 }
 
 /// spec 015 FR4, spec 044 OQ1: whether the native variable at `addr` is an ahead-of-time
@@ -831,16 +895,24 @@ fn session_scoped_native(addr: usize) -> bool {
     abi::session_hooks().is_some() && abi::in_aot_library(addr)
 }
 
-/// spec 015 FR4, spec 044 OQ1: forgets every native lookup [`native_cache`] holds into the object
+/// spec 015 FR4, spec 044 OQ1: forgets every native lookup ([`Code::native`]) that found the object
 /// `file` (an ahead-of-time library taken out of the native objects: [`abi::retire_native_object`]),
-/// so the next lookup of each finds what the native objects hold then.
+/// so the next lookup of each finds what the native objects hold then. A lookup under way keeps what
+/// it found: the object is current for the imports of its code (spec 015 FR73).
 pub fn forget_natives_in(file: &std::path::Path) {
-    native_cache().for_each(|s| {
-        let v = s.load(std::sync::atomic::Ordering::Acquire);
-        if v > 1 && abi::object_file_of((v >> 1) as usize).as_deref() == Some(file) {
-            s.store(0, std::sync::atomic::Ordering::Release);
+    let elsewhere = NATIVE_ELSEWHERE.lock().unwrap().clone();
+    for code in elsewhere {
+        let there = looked_up_native(&code)
+            .flatten()
+            .is_some_and(|n| abi::object_file_of(n.addr as usize).as_deref() == Some(file));
+        if there {
+            code.native.store(0, std::sync::atomic::Ordering::Release);
         }
-    });
+    }
+    NATIVE_ELSEWHERE
+        .lock()
+        .unwrap()
+        .retain(|code| looked_up_native(code).is_some());
 }
 
 /// spec 015 FR4, spec 044 OQ1: the value (slot bits, borrowed) of the package constant named
@@ -1869,13 +1941,13 @@ impl Interp {
 
     /// The native code of `code`, called by the function `caller` (none at an entry point), if
     /// this process has it.
-    fn resolve_native(&self, code: &Code, caller: Option<FnId>) -> Option<Native> {
-        if let Some(n) = cached_native(code.id) {
+    fn resolve_native(&self, code: &Arc<Code>, caller: Option<FnId>) -> Option<Native> {
+        if let Some(n) = looked_up_native(code) {
             return n;
         }
         crate::jit::aot::ensure_loaded();
-        let mut lookups = native_lookups().lock().unwrap();
-        if let Some(n) = cached_native(code.id) {
+        let mut lookups = native_lookups();
+        if let Some(n) = looked_up_native(code) {
             return n;
         }
         let mut r = None;
@@ -1940,8 +2012,8 @@ impl Interp {
             if r.is_some() {
                 missed = None;
             }
-            lookups = native_lookups().lock().unwrap();
-            if let Some(n) = cached_native(code.id) {
+            lookups = native_lookups();
+            if let Some(n) = looked_up_native(code) {
                 return n;
             }
         }
@@ -1956,8 +2028,7 @@ impl Interp {
                 "interp",
             );
         }
-        cache_native(code.id, r);
-        drop(lookups);
+        note_native(lookups, code, r);
         r
     }
 

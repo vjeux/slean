@@ -253,6 +253,12 @@ pub fn interp_decl_row(
     Some(found)
 }
 
+/// spec 015 FR73: each imported module's IR declarations, by its index, as imported
+/// ([`crate::env::environment::imported_ir_entries`]).
+pub fn imported_ir_entries(env: &LeanEnvironment) -> LArray<LArray<Obj>> {
+    crate::env::environment::imported_ir_entries(decl_map_ext(), env)
+}
+
 /// `declMapExt.getState env` (the `DeclMap` of the simple extension).
 fn decl_map(env: LeanEnvironment) -> PersistentHashMap<Name, Decl> {
     let ext = crate::lean_globals::lean::compiler::ir::compiler_m::DECL_MAP_EXT.get();

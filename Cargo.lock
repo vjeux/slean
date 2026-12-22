@@ -1210,6 +1210,8 @@ dependencies = [
  "slean-init",
  "slean-ir",
  "slean-lean",
+ "slean-olean",
+ "slean-pack",
  "slean-rt",
 ]
 

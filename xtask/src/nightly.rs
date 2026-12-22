@@ -4,6 +4,8 @@
 //! reported and the next one still runs):
 //! - `slean` (the toolchain under test, from the stock release: spec 002 FR28), `slean build --aot` in the oracle's
 //!   Mathlib (the ahead-of-time library, loaded by default: spec 015 FR4);
+//! - `stale-code-check` (a process that imports more than once runs each version's own code: spec
+//!   015 FR73);
 //! - `oracle mathlib` (Mathlib's export: kernel and declarations);
 //! - `oracle mathlib-modules` (every module recompiled, messages and outputs; AOT on), then its
 //!   interpreter variant (`--variant SLEAN_JIT=0`: no code compiled just in time, the modules
@@ -30,6 +32,7 @@ pub const USAGE: &str = "  nightly [--skip STEP]... [--only STEP]... [--list] [-
 const STEPS: &[(&str, &[&str])] = &[
     // the release and benchmark toolchain (spec 004 FR21): profile-guided
     ("slean", &["slean", "--pgo"]),
+    ("stale-code", &["stale-code-check", "--slean", "{lean}"]),
     (
         "mathlib",
         &["oracle", "mathlib", "--slean", "{lean}", "--strict"],

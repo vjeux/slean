@@ -1,0 +1,518 @@
+//! `cargo xtask stale-code-check`: a process that imports more than once runs each function's code
+//! for the versions of the modules it imported (spec 015 FR73): a REPL's commands, an editor's file
+//! workers. Runs of `lean`, each a process of its own, are held to the same answers.
+//!
+//! In each case three loops of module `X`, hot enough to be compiled just in time, call the function
+//! `g` and read the constant `c` of module `M`, and call the function `gn` of module `N`, which calls
+//! `g`. `X` imports `N`, which imports `M`. `M` is then edited, twice, and the workspace built again:
+//! `X`'s and `N`'s own contents stay what they were, so only what they import tells the loops' and
+//! `gn`'s new code from the old.
+
+use crate::lsp_replay::Lsp;
+use crate::util::{Args, reference_sysroot, repo_root};
+use serde_json::json;
+use std::io::{BufRead as _, BufReader, Write as _};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::time::{Duration, Instant};
+
+pub const USAGE: &str = "  stale-code-check [--slean BIN]
+      After an edit of a module, no process runs code compiled from its old version (spec 015
+      FR73). Loops compiled just in time call a function and read a constant of a module two imports
+      below theirs, and call one of the module between that calls the function; the function and the
+      constant are edited twice, the workspace built each time, and each run after must print
+      what stock Lean's `lean` prints and reject, as it does, a `native_decide` proof of the old
+      value, from which the new definition proves `False`: runs of `lean`, commands of one `repl`,
+      and a file reopened in one `lean --server`; with plain modules, and with `module` files, where
+      the edit is of bodies that no importer sees; the modules built as `.slean` files, and as
+      `.olean` ones (`SLEAN_PACK=0`). Then many versions of the module, one after the other, through
+      one `repl`; and in one `repl`, a function named as one of Lean's that its importers do not
+      import, after commands that ran Lean's. BIN is a slean toolchain's lean (default
+      target/slean-toolchain/bin/lean).
+";
+
+/// The loop's iterations: past the just-in-time compiler's thresholds.
+const N: usize = 200_000;
+
+pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args = Args::parse(args, &["slean"])?;
+    let toolchain = match args.value("slean") {
+        Some(lean) => std::fs::canonicalize(lean)
+            .map_err(|e| format!("{lean}: {e}"))?
+            .ancestors()
+            .nth(2)
+            .ok_or("--slean: not a toolchain's bin/lean")?
+            .to_path_buf(),
+        None => repo_root().join("target/slean-toolchain"),
+    };
+    let stock = reference_sysroot()?;
+    let scratch = repo_root().join("target/stale-code-check");
+    let _ = std::fs::remove_dir_all(&scratch);
+    let mut failures = Vec::new();
+    let cases = [
+        ("lean", runs as Case),
+        ("repl", repl as Case),
+        ("editor", editor as Case),
+        ("many versions", versions as Case),
+        (
+            "another module's function of the same name",
+            same_name as Case,
+        ),
+    ];
+    let kinds = [(false, true), (true, true), (false, false), (true, false)];
+    for (k, (modules, packs)) in kinds.into_iter().enumerate() {
+        for (c, (name, case)) in cases.into_iter().enumerate() {
+            let what = format!(
+                "{name}, {} built as {}",
+                if modules { "module files" } else { "files" },
+                if packs { ".slean" } else { ".olean" }
+            );
+            // A socket's path holds at most 107 bytes.
+            let runtime =
+                std::env::temp_dir().join(format!("slean-stale-{}-{k}{c}", std::process::id()));
+            std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
+            let w = Workspace {
+                dir: scratch.join(format!("{k}{c}")),
+                runtime,
+                modules,
+                packs,
+                toolchain: toolchain.clone(),
+                stock: stock.clone(),
+            };
+            let r = w.write_all().and_then(|()| case(&w));
+            let _ = std::fs::remove_dir_all(&w.runtime);
+            match r {
+                Ok(()) => println!("stale-code-check: ok: {what}"),
+                Err(e) => {
+                    println!("stale-code-check: FAILED: {what}\n{e}");
+                    failures.push(what);
+                }
+            }
+        }
+    }
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("stale-code-check: {}", failures.join("; ")))
+    }
+}
+
+type Case = fn(&Workspace) -> Result<(), String>;
+
+/// A generated workspace, built with slean, and its copy built with stock Lean.
+struct Workspace {
+    dir: PathBuf,
+    /// Its processes' runtime directory (`XDG_RUNTIME_DIR`).
+    runtime: PathBuf,
+    /// Whether its modules are `module` files, the edited bodies private to theirs.
+    modules: bool,
+    /// Whether they are built as `.slean` files, not `.olean` ones.
+    packs: bool,
+    toolchain: PathBuf,
+    stock: PathBuf,
+}
+
+/// The file that prints the loops' values.
+const EVAL: &str = "C.lean";
+/// The file that proves the first loop's value before any edit, and once edited `False` from it.
+const PROOF: &str = "P.lean";
+/// The same two, themselves `module` files: they import the public part of `X` and the code it
+/// needs, not its private definitions (of which they prove nothing).
+const MODULE_EVAL: &str = "ME.lean";
+const MODULE_PROOF: &str = "MP.lean";
+
+impl Workspace {
+    fn write_all(&self) -> Result<(), String> {
+        for root in [self.dir.join("slean"), self.dir.join("stock")] {
+            let write = |p: &str, s: &str| -> Result<(), String> {
+                let p = root.join(p);
+                let d = p.parent().ok_or("no parent")?;
+                std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+                std::fs::write(&p, s).map_err(|e| format!("{}: {e}", p.display()))
+            };
+            write(
+                "lakefile.toml",
+                "name = \"stale\"\ndefaultTargets = [\"Stale\"]\n[[lean_lib]]\nname = \"Stale\"\n\
+                 globs = [\"Stale.+\"]\n",
+            )?;
+            let (module, import, public) = if self.modules {
+                ("module\n", "public import", "public ")
+            } else {
+                ("", "import", "")
+            };
+            write(
+                "Stale/N.lean",
+                &format!(
+                    "{module}{import} Stale.M\n\
+                     @[noinline] {public}def gn (n : Nat) : Nat := g n\n"
+                ),
+            )?;
+            write(
+                "Stale/X.lean",
+                &format!(
+                    "{module}{import} Stale.N\n\
+                     @[noinline] {public}def h (n acc : Nat) : Nat := match n with\n  \
+                       | 0 => acc\n  | k + 1 => h k (g acc)\n\
+                     @[noinline] {public}def hc (n acc : Nat) : Nat := match n with\n  \
+                       | 0 => acc\n  | k + 1 => hc k (acc + c)\n\
+                     @[noinline] {public}def hn (n acc : Nat) : Nat := match n with\n  \
+                       | 0 => acc\n  | k + 1 => hn k (gn acc)\n"
+                ),
+            )?;
+            let eval = format!("import Stale.X\n#eval (h {N} 0, hc {N} 0, hn {N} 0)\n");
+            if self.modules {
+                write(MODULE_EVAL, &format!("module\nmeta {eval}"))?;
+                write(
+                    MODULE_PROOF,
+                    &format!("module\npublic meta import Stale.X\n{}", old_value()),
+                )?;
+            }
+            write(EVAL, &eval)?;
+        }
+        self.set_step(1)
+    }
+
+    /// Writes `M`, its `g` adding `s` to its argument and its `c` being `s`, and [`PROOF`].
+    fn set_step(&self, s: usize) -> Result<(), String> {
+        let (module, public) = if self.modules {
+            ("module\n", "public ")
+        } else {
+            ("", "")
+        };
+        let m = format!(
+            "{module}@[noinline] {public}def g (n : Nat) : Nat := n + {s}\n\
+             @[noinline] {public}def c : Nat := (List.range {s}).length\n"
+        );
+        let mut proof = format!("import Stale.X\n{}", old_value());
+        if s > 1 && !self.modules {
+            proof.push_str(&format!(
+                "theorem new (n acc : Nat) : h n acc = acc + {s} * n := by\n  \
+                   induction n generalizing acc with\n  \
+                   | zero => simp [h]\n  \
+                   | succ k ih => rw [h, ih]; simp only [g]; omega\n\
+                 theorem boom : False := by\n  \
+                   have a := new {N} 0\n  \
+                   have b := old\n  \
+                   omega\n"
+            ));
+        }
+        for root in ["slean", "stock"] {
+            for (p, text) in [("Stale/M.lean", &m), (PROOF, &proof)] {
+                let p = self.dir.join(root).join(p);
+                std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// `exe args` of the toolchain `slean` or stock Lean's, in its copy: exit code and output.
+    fn run(&self, slean: bool, exe: &str, args: &[&str]) -> Result<(i32, String), String> {
+        let o = self
+            .command(slean, exe)
+            .args(args)
+            .output()
+            .map_err(|e| format!("{exe}: {e}"))?;
+        let mut out = String::from_utf8_lossy(&o.stdout).into_owned();
+        out.push_str(&String::from_utf8_lossy(&o.stderr));
+        Ok((o.status.code().unwrap_or(-1), out))
+    }
+
+    fn command(&self, slean: bool, exe: &str) -> Command {
+        let (root, toolchain) = if slean {
+            ("slean", &self.toolchain)
+        } else {
+            ("stock", &self.stock)
+        };
+        let bin = toolchain.join("bin");
+        let mut c = Command::new(bin.join(exe));
+        c.current_dir(self.dir.join(root));
+        c.env_remove("SLEAN_OFF").env_remove("SLEAN_PACK");
+        c.envs(self.env(toolchain));
+        c
+    }
+
+    /// The environment of the commands of `toolchain`.
+    fn env(&self, toolchain: &Path) -> Vec<(String, String)> {
+        let path = std::env::var("PATH").unwrap_or_default();
+        let bin = toolchain.join("bin");
+        let packs = if self.packs { "1" } else { "0" };
+        [
+            ("PATH", format!("{}:{path}", bin.display())),
+            ("LEAN_SYSROOT", toolchain.display().to_string()),
+            ("SLEAN_PACK", packs.to_string()),
+            ("LEAN_PATH", ".lake/build/lib/lean".to_string()),
+            ("XDG_RUNTIME_DIR", self.runtime.display().to_string()),
+            (
+                "XDG_CACHE_HOME",
+                self.dir.join("cache").display().to_string(),
+            ),
+            ("SLEAN_CDN", "0".to_string()),
+            ("SLEAN_LAKE_SHARE", "0".to_string()),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect()
+    }
+
+    /// Sets the step to `s` and builds both copies.
+    fn build(&self, s: usize) -> Result<(), String> {
+        self.set_step(s)?;
+        self.lake_build(true)?;
+        self.lake_build(false)
+    }
+
+    /// `lake build` in slean's copy or stock Lean's.
+    fn lake_build(&self, slean: bool) -> Result<(), String> {
+        match self.run(slean, "lake", &["build"])? {
+            (0, _) => Ok(()),
+            (code, out) => Err(format!("lake build: exit {code}\n{out}")),
+        }
+    }
+
+    /// The files that print the loops' values, and those that prove one before any edit.
+    fn files(&self) -> (&'static [&'static str], &'static [&'static str]) {
+        if self.modules {
+            (&[EVAL, MODULE_EVAL], &[PROOF, MODULE_PROOF])
+        } else {
+            (&[EVAL], &[PROOF])
+        }
+    }
+
+    /// What stock Lean's `lean` prints for the files that print the loops' values, having checked
+    /// that it accepts the others exactly before any edit.
+    fn expected(&self, s: usize) -> Result<String, String> {
+        let want = values(s);
+        let (evals, proofs) = self.files();
+        for f in evals {
+            let (code, out) = self.run(false, "lean", &[f])?;
+            if code != 0 || out.trim() != want {
+                return Err(format!("stock lean {f} (g adds {s}): exit {code}\n{out}"));
+            }
+        }
+        for f in proofs {
+            let (code, out) = self.run(false, "lean", &[f])?;
+            if (code == 0) != (s == 1) || out.contains(REJECTED) != (s > 1) {
+                return Err(format!("stock lean {f} (g adds {s}): exit {code}\n{out}"));
+            }
+        }
+        Ok(want)
+    }
+}
+
+/// The loops' values with the step `s`, as `#eval` prints them.
+fn values(s: usize) -> String {
+    format!("({0}, {0}, {0})", s * N)
+}
+
+/// The theorem that the first loop has the value it had before any edit.
+fn old_value() -> String {
+    format!("theorem old : h {N} 0 = {N} := by native_decide\n")
+}
+
+/// The message of a `native_decide` whose proposition its evaluation found false.
+const REJECTED: &str = "evaluated that the proposition";
+
+/// Runs of `lean`, each a process of its own.
+fn runs(w: &Workspace) -> Result<(), String> {
+    for s in 1..=3 {
+        w.build(s)?;
+        let want = w.expected(s)?;
+        let (evals, proofs) = w.files();
+        for f in evals {
+            let (code, out) = w.run(true, "lean", &[f])?;
+            if code != 0 || out.trim() != want {
+                return Err(format!(
+                    "g adds {s}, {f}: exit {code}, printed\n{out}not {want}"
+                ));
+            }
+        }
+        for f in proofs {
+            let (code, out) = w.run(true, "lean", &[f])?;
+            if (code == 0) != (s == 1) || out.contains(REJECTED) != (s > 1) {
+                return Err(format!("g adds {s}, {f}: exit {code}\n{out}"));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// One `repl` process, whose every command imports the modules again.
+struct Repl {
+    child: Child,
+    input: ChildStdin,
+    output: BufReader<ChildStdout>,
+}
+
+impl Repl {
+    fn start(w: &Workspace) -> Result<Repl, String> {
+        let mut child = w
+            .command(true, "repl")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("repl: {e}"))?;
+        let input = child.stdin.take().ok_or("no input")?;
+        let output = BufReader::new(child.stdout.take().ok_or("no output")?);
+        Ok(Repl {
+            child,
+            input,
+            output,
+        })
+    }
+
+    /// The messages of the text of `file`, of slean's copy, as a command (which cannot start with
+    /// `module`).
+    fn ask(&mut self, w: &Workspace, file: &str) -> Result<String, String> {
+        let p = w.dir.join("slean").join(file);
+        let cmd = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+        write!(self.input, "{}\n\n", json!({ "cmd": cmd }))
+            .and_then(|()| self.input.flush())
+            .map_err(|e| format!("repl: {e}"))?;
+        // An answer ends with an empty line.
+        let mut answer = String::new();
+        loop {
+            let mut line = String::new();
+            let n = self.output.read_line(&mut line);
+            if n.map_err(|e| e.to_string())? == 0 {
+                return Err(format!("{file}: the repl ended: {answer}"));
+            }
+            if line.trim().is_empty() && !answer.is_empty() {
+                break;
+            }
+            answer.push_str(line.trim_end());
+        }
+        let v: serde_json::Value =
+            serde_json::from_str(&answer).map_err(|e| format!("{e}: {answer}"))?;
+        let messages = v["messages"].as_array().into_iter().flatten();
+        Ok(messages
+            .filter_map(|m| m["data"].as_str())
+            .map(|m| format!("{m}\n"))
+            .collect())
+    }
+}
+
+impl Drop for Repl {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Commands of one `repl` process.
+fn repl(w: &Workspace) -> Result<(), String> {
+    w.build(1)?;
+    let mut repl = Repl::start(w)?;
+    for s in 1..=3 {
+        if s > 1 {
+            w.build(s)?;
+        }
+        let want = w.expected(s)?;
+        for k in 0..3 {
+            let a = repl.ask(w, EVAL)?;
+            if a.trim() != want {
+                return Err(format!("g adds {s}, command {k}: {a}\nnot {want}"));
+            }
+        }
+        let a = repl.ask(w, PROOF)?;
+        if a.contains(REJECTED) != (s > 1) {
+            return Err(format!("g adds {s}, {PROOF}: {a}"));
+        }
+    }
+    Ok(())
+}
+
+/// Many versions of a module, one after the other, through one `repl`: no version's code is taken
+/// for a later one's, whose objects could be where an earlier one's were.
+fn versions(w: &Workspace) -> Result<(), String> {
+    w.lake_build(true)?;
+    let mut repl = Repl::start(w)?;
+    for s in 1..=24 {
+        w.set_step(s)?;
+        w.lake_build(true)?;
+        let a = repl.ask(w, EVAL)?;
+        if a.trim() != values(s) {
+            return Err(format!("g adds {s}: {a}\nnot {}", values(s)));
+        }
+    }
+    Ok(())
+}
+
+/// A function named as one of Lean's, in a module whose importers do not import Lean's: in one
+/// `repl`, the commands that import Lean's run Lean's native code, the others the module's own.
+fn same_name(w: &Workspace) -> Result<(), String> {
+    let theirs = "import Lean\n#eval Lean.Json.compress (Lean.Json.num 3)\n";
+    let own = "def Lean.Json.compress (n : Nat) : String := s!\"own {n}\"\n";
+    let own_eval = "import Stale.Own\n#eval Lean.Json.compress 3\n";
+    for root in ["slean", "stock"] {
+        for (p, text) in [
+            ("Stale/Own.lean", own),
+            ("Theirs.lean", theirs),
+            ("Own.lean", own_eval),
+        ] {
+            let p = w.dir.join(root).join(p);
+            std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))?;
+        }
+    }
+    w.build(1)?;
+    let mut repl = Repl::start(w)?;
+    for f in ["Theirs.lean", "Theirs.lean", "Own.lean", "Theirs.lean"] {
+        let (code, want) = w.run(false, "lean", &[f])?;
+        let got = repl.ask(w, f)?;
+        if code != 0 || got.trim() != want.trim() {
+            return Err(format!(
+                "{f}: {got}\nstock Lean: exit {code}, printed\n{want}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// A file closed, and opened again after each build, in one `lean --server`.
+fn editor(w: &Workspace) -> Result<(), String> {
+    w.build(1)?;
+    let root = w.dir.join("slean");
+    let bin = w.toolchain.join("bin");
+    let mut lsp = Lsp::start(&bin.join("lean"), &[], &root, &w.env(&w.toolchain), None)?;
+    let timeout = Duration::from_secs(120);
+    let r = (|| {
+        lsp.initialize(&root, timeout)?;
+        for s in 1..=3 {
+            if s > 1 {
+                w.build(s)?;
+            }
+            let want = w.expected(s)?;
+            let (evals, proofs) = w.files();
+            let opened = [evals, evals, proofs].concat();
+            for (version, file) in (1..).zip(opened) {
+                let p = root.join(file);
+                let text = std::fs::read_to_string(&p).map_err(|e| e.to_string())?;
+                let uri = format!("file://{}", p.display());
+                let since = Instant::now();
+                lsp.notify(
+                    "textDocument/didOpen",
+                    json!({ "textDocument": {
+                        "uri": uri, "languageId": "lean4", "version": version, "text": text
+                    } }),
+                )?;
+                let (_, diagnostics) = lsp.processed(&uri, version, since, timeout)?;
+                lsp.notify(
+                    "textDocument/didClose",
+                    json!({ "textDocument": { "uri": uri } }),
+                )?;
+                let said = diagnostics.to_string();
+                let right = if evals.contains(&file) {
+                    said.contains(&format!("\"{want}\"")) || said.contains(&format!("\"{want}\\n"))
+                } else {
+                    said.contains(REJECTED) == (s > 1)
+                };
+                if !right {
+                    return Err(format!("g adds {s}, {file} opened: {said}\nnot {want}"));
+                }
+            }
+        }
+        Ok(())
+    })();
+    lsp.stop();
+    r
+}

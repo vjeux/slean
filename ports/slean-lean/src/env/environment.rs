@@ -769,6 +769,27 @@ pub fn imported_module_ir_entries(
     ));
     imported_entries(&state, m).unwrap_or_else(|| LArray::from_vec(Vec::new()))
 }
+/// spec 015 FR73: every imported module's IR entries of `ext`, by its index, as imported (a
+/// pack-held module's a deferred marker). Not recorded as a read: they are looked at only to tell
+/// one version of a module from another.
+pub fn imported_ir_entries(
+    ext: &PersistentEnvExtension<Obj, Obj, Obj>,
+    env: &LeanEnvironment,
+) -> LArray<LArray<Obj>> {
+    let state = ext.to_env_extension().idx().to_u64().and_then(|i| {
+        let exts = env.base().private().ir_base_exts();
+        exts.get(usize::try_from(i).ok()?).cloned()
+    });
+    state.map_or_else(
+        || LArray::from_vec(Vec::new()),
+        |s| {
+            PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s)
+                .imported_entries()
+                .clone()
+        },
+    )
+}
+
 /// `PersistentEnvExtension.getState ext env asyncMode asyncDecl genRecorded`: the state part of
 /// `EnvExtension.getState` (recorded there).
 pub fn persistent_get_state(

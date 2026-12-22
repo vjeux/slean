@@ -532,6 +532,57 @@ fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 015 FR73: every part of a pack-held module an import reads (its data, public and private,
+/// its IR, the marker of its IR declarations) names the pack it was read from, so imports reading
+/// different parts of it know the same build: one number for a pack's content, wherever the file
+/// is, another for a pack of another content, none for an object read from no pack.
+#[test]
+fn every_part_of_a_module_names_the_pack_it_was_read_from() {
+    let _serial = PRELUDE_IR.lock().unwrap_or_else(|e| e.into_inner());
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::ModuleDataApi as _;
+    use slean_lean::env::pack_read::{is_deferred_marker, pack_numbers, read_package};
+    let pack_number = |o: &lean_obj::Obj| pack_numbers(&[o])[0];
+    let dir = std::env::temp_dir().join(format!("slean-pack-number-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let two = [("Init.Prelude", "Init/Prelude"), ("Init.Coe", "Init/Coe")];
+    let one = [("Init.Prelude", "Init/Prelude")];
+    let numbers = |sub: &str, modules: &[(&str, &str)]| {
+        let dir = dir.join(sub);
+        std::fs::create_dir_all(&dir).unwrap();
+        core_pack_of(&dir, modules)?;
+        let read = |ir| {
+            read_package(&dir, &name("Init.Prelude"), ir, 3)
+                .expect("the pack holds it")
+                .expect("its parts")
+        };
+        let mut numbers = std::collections::BTreeSet::new();
+        for part in read(false).iter().chain(read(true).iter()) {
+            numbers.insert(pack_number(part.fst().as_obj()).expect("a pack's data"));
+            for e in part.fst().entries().iter() {
+                if is_deferred_marker(e.snd()) {
+                    numbers.insert(pack_number(e.snd().as_obj()).expect("a pack's marker"));
+                }
+            }
+        }
+        Some(Vec::from_iter(numbers))
+    };
+    let Some(a) = numbers("a", &two) else {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    };
+    assert_eq!(a.len(), 1, "one pack: {a:?}");
+    assert_eq!(numbers("copy", &two), Some(a.clone()));
+    let b = numbers("b", &one).expect("another pack");
+    assert_eq!(b.len(), 1, "one pack: {b:?}");
+    assert_ne!(a, b, "another content");
+    assert_eq!(
+        pack_number(lean_obj::LArray::<lean_obj::Obj>::new().as_obj()),
+        None
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 015 FR64: the code the interpreter decodes from a pack-held module's pack, no `Decl` object
 /// built, is the code of the declaration built from it: every IR declaration of `Init.Prelude`
 /// decodes from its row of the pack (`pack_decl_code`: its name checked there, an imported
