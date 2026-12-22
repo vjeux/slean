@@ -35,6 +35,7 @@ const NAT_TINY: &str = "fast_kernel_nat_tiny.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
 const DEPTH_COUNT: &str = "fast_kernel_depth_count.lean";
 const WRONG_RECURSION: &str = "fast_kernel_wrong_recursion.lean";
+const MANY_ARGUMENTS: &str = "fast_kernel_many_arguments.lean";
 const SORRY: &str = "fast_kernel_sorry.lean";
 const INNER_EXCEPTIONS: &str = "fast_kernel_inner_exceptions.lean";
 
@@ -1122,6 +1123,19 @@ fn a_check_never_computes_with_a_definition_no_check_accepted() {
     assert_eq!(
         run_within(&lean, WRONG_RECURSION, 60, 6),
         expected(WRONG_RECURSION)
+    );
+}
+
+/// spec 014 FR88: a check of an axiom applied to 300,000 arguments, one whose stuck term takes 100,000
+/// arguments, one after another, and one that extends each of 60,000 such terms in two ways answer as
+/// Lean's kernel does, in seconds and under 6 GiB: with each environment and each term's arguments
+/// copied whole, they took over 250 GB, 20 GB and 14 GB.
+#[test]
+fn arguments_and_environments_are_shared_not_copied() {
+    let Some(lean) = lean() else { return };
+    assert_eq!(
+        run_within(&lean, MANY_ARGUMENTS, 60, 6),
+        expected(MANY_ARGUMENTS)
     );
 }
 
