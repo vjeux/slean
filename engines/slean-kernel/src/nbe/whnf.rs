@@ -409,7 +409,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Whether the terms this check reduces to are shown: by a query's answer, or an exception.
-    fn shown(&self) -> bool {
+    pub(super) fn shown(&self) -> bool {
         self.query || self.holes_off
     }
 
