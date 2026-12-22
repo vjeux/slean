@@ -6,15 +6,12 @@
 //!   `Sym.synthInstance?`, validated with Lean's exact environment dependency stamp
 //!   (`trackedGen` + `checkDeclChangeLog`) and released on worker idle / thread exit
 //!   (spec 003 FR17, spec 010 FR24).
-//! - [`scan_obj_preprocess_flags`]: single borrowed DAG walk computing all five structural
-//!   preprocessing flags (`MData` outside `Lam`/`Let`, `Proj`, unnormalized `Level`,
-//!   `PreMatchCond`, `simpMatchDiscrsOnly`) so `preprocessImpl` and `preprocessLight` skip
-//!   untouched passes in O(1).
 
 use crate::core::rt::core_m::CoreOps as _;
 use crate::grind::handles::Res;
 use crate::meta::basic::MetaOps as _;
 use lean_obj::{HashEq, LArray, Obj, Value};
+use lean_types::OptionApi as _;
 use lean_types::expr_data::ExprDataApi as _;
 use lean_types::init::prelude::Name;
 use lean_types::lean::core_m::ContextApi as CoreContextApi;
@@ -24,7 +21,6 @@ use lean_types::lean::expr::{Expr, ExprApi as _, ExprView, FVarId};
 use lean_types::lean::local_context::{LocalContextApi as _, LocalDeclView};
 use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi as _};
 use lean_types::monad::MetaM;
-use lean_types::{ListApi as _, OptionApi as _};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_rt::containers::PersistentHashMapExt as _;
 use slean_rt::containers::regions::Kept;
@@ -551,132 +547,4 @@ pub fn synth_instance_cached(
     });
     drop(stale);
     Ok(result)
-}
-
-/// Metadata outside `fun` and `let` bodies (`eraseIrrelevantMData` has work to do).
-pub(crate) const FLAG_MDATA_OUTSIDE_BINDER: u8 = 1 << 0;
-/// Term contains an `Expr::Proj` node (so `foldProjs` has work to do).
-pub(crate) const FLAG_PROJ: u8 = 1 << 1;
-/// Term contains a `Sort` or `Const` whose universe level is not cheaply normalized.
-pub(crate) const FLAG_UNNORM_LEVEL: u8 = 1 << 2;
-/// Term contains a `Lean.Grind.PreMatchCond _` application.
-pub(crate) const FLAG_PRE_MATCH_COND: u8 = 1 << 3;
-/// Term contains a `Lean.Grind.simpMatchDiscrsOnly _ _` application.
-pub(crate) const FLAG_SIMP_MATCH_DISCRS: u8 = 1 << 4;
-
-/// Single borrowed DAG walk computing all five structural preprocessing flags on an `Obj` `Expr`
-/// (zero cloning, zero arena crossing):
-/// - [`FLAG_MDATA_OUTSIDE_BINDER`]: `MData` reachable outside `Lam`/`Let` bodies
-/// - [`FLAG_PROJ`]: any `Proj`
-/// - [`FLAG_UNNORM_LEVEL`]: any `Sort`/`Const` with a non-cheaply-normalized universe level
-/// - [`FLAG_PRE_MATCH_COND`]: any `Lean.Grind.PreMatchCond _` application
-/// - [`FLAG_SIMP_MATCH_DISCRS`]: any `Lean.Grind.simpMatchDiscrsOnly _ _` application
-pub fn scan_obj_preprocess_flags(root: &Expr) -> u8 {
-    let mut flags = 0u8;
-    const ALL: u8 = FLAG_MDATA_OUTSIDE_BINDER
-        | FLAG_PROJ
-        | FLAG_UNNORM_LEVEL
-        | FLAG_PRE_MATCH_COND
-        | FLAG_SIMP_MATCH_DISCRS;
-    let pmc = PRE_MATCH_COND.get();
-    let smd = SIMP_MATCH_DISCRS_ONLY.get();
-    let mut seen_out: FxHashSet<usize> = FxHashSet::default();
-    let mut seen_in: FxHashSet<usize> = FxHashSet::default();
-    let mut stack: Vec<(&Expr, bool)> = vec![(root, false)];
-    while let Some((e, inside)) = stack.pop() {
-        if flags == ALL {
-            return flags;
-        }
-        if !e.as_obj().is_likely_unshared() {
-            let addr = e.as_obj().addr();
-            if inside {
-                if !seen_in.insert(addr) || seen_out.contains(&addr) {
-                    continue;
-                }
-            } else if !seen_out.insert(addr) {
-                continue;
-            }
-        }
-        match e.view() {
-            ExprView::Sort { u } => {
-                if flags & FLAG_UNNORM_LEVEL == 0
-                    && !crate::data::vocab::level::is_already_normalized_cheap(u)
-                {
-                    flags |= FLAG_UNNORM_LEVEL;
-                }
-            }
-            ExprView::Const { us, .. } => {
-                if flags & FLAG_UNNORM_LEVEL == 0
-                    && us
-                        .iter()
-                        .any(|u| !crate::data::vocab::level::is_already_normalized_cheap(u))
-                {
-                    flags |= FLAG_UNNORM_LEVEL;
-                }
-            }
-            ExprView::Mdata { expr, .. } => {
-                if !inside {
-                    flags |= FLAG_MDATA_OUTSIDE_BINDER;
-                }
-                stack.push((expr, inside));
-            }
-            ExprView::Proj { r#struct, .. } => {
-                flags |= FLAG_PROJ;
-                stack.push((r#struct, inside));
-            }
-            ExprView::App { r#fn, arg } => {
-                if flags & (FLAG_PRE_MATCH_COND | FLAG_SIMP_MATCH_DISCRS)
-                    != (FLAG_PRE_MATCH_COND | FLAG_SIMP_MATCH_DISCRS)
-                {
-                    let mut f = r#fn;
-                    while let ExprView::Mdata { expr, .. } = f.view() {
-                        f = expr;
-                    }
-                    match f.view() {
-                        ExprView::Const { decl_name, .. } if decl_name == pmc => {
-                            flags |= FLAG_PRE_MATCH_COND;
-                        }
-                        ExprView::App { r#fn: ff, .. } => {
-                            let mut ff = ff;
-                            while let ExprView::Mdata { expr, .. } = ff.view() {
-                                ff = expr;
-                            }
-                            if let ExprView::Const { decl_name, .. } = ff.view()
-                                && decl_name == smd
-                            {
-                                flags |= FLAG_SIMP_MATCH_DISCRS;
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                stack.push((arg, inside));
-                stack.push((r#fn, inside));
-            }
-            ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                stack.push((body, inside));
-                stack.push((binder_type, inside));
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            } => {
-                stack.push((body, true));
-                stack.push((binder_type, true));
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                stack.push((body, true));
-                stack.push((value, true));
-                stack.push((r#type, true));
-            }
-            _ => {}
-        }
-    }
-    flags
 }
