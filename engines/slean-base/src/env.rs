@@ -350,11 +350,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "nbe-heavy-budget-mib",
-        "The MiB a fast-kernel run's heavy workers (128 MiB or more each) hold together before the next one's declaration is deferred (spec 014 FR28; default three quarters of the memory available to the process when the run starts).",
-    ),
-    e(
-        "check-order",
-        "`file`: an export's check (`leanchecker --from-export`, slean-kcheck) checks declarations in file order rather than by dependencies.",
+        "The MiB a fast-kernel run's heavy workers (128 MiB or more each) hold together before a later one's declaration is put off (spec 014 FR28; default three quarters of the memory available to the process when the run starts).",
     ),
     e(
         "check-show",

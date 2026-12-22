@@ -377,8 +377,7 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
     let nnested = res.aux2nested.len() as u32;
     if nnested > 0 {
         // spec 014 FR9: the auxiliary block declares the block's types and constructors again,
-        // with its nested occurrences replaced: what the checker learnt about those names (from
-        // a check of a later declaration, which saw the block as the export states it) is not
+        // with its nested occurrences replaced: what the checker knows about those names is not
         // about these.
         tc.forget();
     }
