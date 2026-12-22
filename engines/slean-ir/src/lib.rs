@@ -8,6 +8,7 @@ pub mod code;
 pub mod conv;
 pub mod decode;
 pub mod facts;
+pub mod field_reads;
 pub mod fileenv;
 pub mod format;
 pub mod harness;

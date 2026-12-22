@@ -320,7 +320,10 @@ pub fn changes(
         (Some(a), Some(b)) if same(&a, &b) => {}
         _ => return Err("linter states changed".into()),
     }
-    let mut changed = Changed::default();
+    let mut changed = Changed {
+        foreign: slean_base::natives::foreign_code(),
+        ..Changed::default()
+    };
     let mut dedup_changed = false;
     let (oenv, nenv) = (old.env(), new.env());
     // Constants.

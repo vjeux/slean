@@ -150,6 +150,16 @@ mod tests {
         assert!(conflict(&rec, &Changed::default()).is_some());
     }
 
+    /// spec 043 FR20: once a package's native code is loaded, no command stands.
+    #[test]
+    fn no_command_stands_beside_foreign_code() {
+        let changed = Changed {
+            foreign: true,
+            ..Changed::default()
+        };
+        assert!(conflict(&read(Read::Option { name: 3 }), &changed).is_some());
+    }
+
     /// spec 031 FR99: a later command keeps its quotation context unless its text's hash is a
     /// context the edit traded, or its search could run into one (the context below is taken).
     #[test]

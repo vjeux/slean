@@ -2765,6 +2765,7 @@ slean-lean	data::util::path	SOURCE_LOOKUPS	thread-local	thread	the state of the 
 slean-lean	data::vocab::mk_binding	EXPR_SET_POOL	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (mkBinding's expression sets)
 slean-lean	elab::arena_elab	DEPTH_SKIP	thread-local	thread	a countdown over the nested elab_term_aux frames running on this thread
 slean-lean	elab::term::term_elab_m	TLS_DIRECT_TERM_ELABS	thread-local	immutable	spec 003 FR22: this thread's copy of the process-wide registry of builtin term elaborators (refreshed when its generation moves), keyed by the closure objects' addresses, which the builtin attribute holds for the process's life: the same result whatever ran before
+slean-lean	env::environment::raw_fields	WATCH	once	immutable	registered once by the interpreter's crate, before any session: the same whatever ran before (spec 043 FR20)
 slean-lean	env::pack_read	DEFERRED_OPEN	thread-local	immutable	spec 003 FR22: the packs this thread builds deferred entries from, by content id: the same pack whatever ran before
 slean-lean	env::pack_read	OPEN_AT	thread-local	immutable	spec 003 FR22: the opened packs by path, each with the file identity it was opened at and used only while the file still has it: the same pack whatever ran before
 slean-lean	grind::arena_bridge	AT_THREAD_END	thread-local	thread	a flag of this thread, set and cleared around its own work: the synthesis cache's release registered
@@ -2793,6 +2794,7 @@ slean-rt-core	refs	ON	thread-local	thread	a flag of this thread, set and cleared
 slean-rt-core	refs	RECORDS	thread-local	thread	this thread's reference-write records and open journals, each closed by its scope
 slean-rt-core	refs	UNWATCHED	thread-local	thread	how many spawns_unwatched scopes this thread is in
 slean-base	mem::footprints_registry	R	lock	immutable	the import census's registry of process-wide structures' footprints: their names and functions (function pointers, each registered once), no value of any session
+slean-base	natives	FOREIGN	atomic	process	a library loaded is the whole process's, its code run by any session: set once one is, never cleared (spec 043 FR20)
 slean-base	session_cache	CACHE_CLEARERS	thread-local	immutable	spec 003 FR22's bookkeeping: the reset functions of the session caches this thread used (function pointers, no value of any session)
 slean-base	session_cache	CACHE_OWNER	thread-local	immutable	spec 003 FR22's bookkeeping: the session whose work this thread's session caches hold values of, and how often it changed; a cache read gives the bound session's value whatever ran before
 slean-rt-core	session	CURRENT	thread-local	thread	the session bound to this thread: the binding itself (spec 044)
@@ -2800,6 +2802,10 @@ slean-rt-core	session	LAST_SESSION	thread-local	thread	the session whose task th
 slean-rt-core	session	LOCALS	thread-local	immutable	spec 003 FR22: each session-local's value this thread used last, with the session it is of (a session's id is never reused), used only for that session: the same value whatever ran before
 slean-rt-core	session	THREAD_TRACKING	thread-local	thread	a flag of this thread, set and cleared around its own work: the pristine phase's tracking of new cells
 slean-ir	abi	slean_aot_sessions	atomic	process	whether this process runs sessions, a flag set once; holds no Lean object or session state (IR, Dec 20)
+slean-ir	field_reads	FIELDS	atomic	process	the fields whose reads are told, set once with the hook, the same whatever ran before (spec 043 FR20)
+slean-ir	field_reads	SHAPE	atomic	process	the shape of the objects whose fields' reads are told, set once with the hook (spec 043 FR20)
+slean-ir	field_reads	TOLD	once	immutable	registered once, the same function whatever ran before: it records into the current frame only (spec 043 FR20)
+slean-ir	field_reads	UNTOLD	atomic	process	the fields that code compiled before the hook was set reads untold: compiled code is the process's (spec 043 FR20)
 slean-ir	interp::slean_aot_session_const	READ	lock	process	spec 015 FR75: by where a package's library has a constant's name, its function id and the number its values are kept by: ids only
 slean-ir	interp::slean_ir_add_heartbeats	ADD	once	immutable	the address of lean_add_heartbeats, set once (IR, Dec 20)
 slean-ir	jit::aot	RETIRED	atomic	process	whether a loaded ahead-of-time library was retired, a flag (IR, Dec 20)
