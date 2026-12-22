@@ -2471,14 +2471,6 @@ pub trait ArenaCtx: ReduceCtx {
     /// records them for its answers (spec 023 FR38, FR10). Nothing by default.
     fn note_recorded_read(&self, _read: RecordedRead) {}
 
-    /// The reads noted so far ([`ArenaCtx::note_recorded_read`]), as [`RecordedRead`] bits.
-    fn recorded_reads(&self) -> u8 {
-        0
-    }
-
-    /// Replaces the reads noted so far (a nested resolution records its own).
-    fn set_recorded_reads(&self, _reads: u8) {}
-
     /// The unification hints whose pattern may match `t`: `getMatch` of the hints' tree
     /// (`tryUnificationHints`' candidates, in Lean's order).
     fn unification_hint_candidates(chk: &mut Checker<'_, Self>, t: ExprId) -> R<Vec<NameId>>;

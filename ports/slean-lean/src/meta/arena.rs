@@ -288,8 +288,8 @@ pub(crate) fn throw_infer_failed<T>(
 
 /// What a native question leaves for Meta's state besides its answer ([`settle`]).
 struct Left {
-    /// What it read that a search's cache entry records ([`NATIVE_READS`]).
-    reads: u8,
+    /// What it rests on that a search's cache entry records ([`NATIVE_DEPS`]).
+    deps: synth_shadow::LeanDeps,
     eff: Option<NativeEffects>,
     /// The name generator's index past the names it took ([`NATIVE_NGEN`]).
     ngen: u64,
@@ -299,12 +299,12 @@ struct Left {
 /// so far (`ask` can run code that asks again) is kept aside.
 fn asking<T>(ask: impl FnOnce() -> T) -> (T, Left) {
     let ngen = NATIVE_NGEN.with(|c| c.replace(0));
-    let reads = NATIVE_READS.with(|r| r.replace(0));
+    let deps = NATIVE_DEPS.take();
     let eff = NATIVE_EFFECTS.with(|e| e.borrow_mut().take());
     let r = ask();
     let left = Left {
         ngen: NATIVE_NGEN.with(|c| c.replace(ngen)),
-        reads: NATIVE_READS.with(|r| r.replace(reads)),
+        deps: NATIVE_DEPS.replace(deps),
         eff: NATIVE_EFFECTS.with(|e| std::mem::replace(&mut *e.borrow_mut(), eff)),
     };
     (r, left)
@@ -315,7 +315,7 @@ fn asking<T>(ask: impl FnOnce() -> T) -> (T, Left) {
 /// effects. Then the exception it ended with is thrown, as Lean's code throws it: after what it
 /// recorded until there.
 fn settle(m: &mut MetaM<'_>, left: Left) -> crate::meta::imports::MetaResult<()> {
-    synth_shadow::record_search_deps(m.inner_mut(), left.reads)?;
+    synth_shadow::record_search_deps(m.inner_mut(), left.deps)?;
     synth_shadow::LeanTiers::flush_kept(m)?;
     meta_tiers::MetaTiers::flush_kept(m);
     advance_ngen(m, left.ngen);
@@ -748,8 +748,9 @@ struct MetaCtx<'a> {
     sunfold_values: RefCell<FxHashMap<(NameId, slean_term::LevelsId), ExprId>>,
     /// Lean's names by object (kept alive: the address is the key), as the checker's names.
     name_ids: RefCell<FxHashMap<usize, (Obj, NameId)>>,
-    /// The reads a resolution's cache entry records, noted as the engine makes them (spec 023 FR38).
-    recorded_reads: std::cell::Cell<u8>,
+    /// What the running resolution's cache entry records, else the question's own searches', noted as
+    /// the engine reads it (`Core.State.recordedDeps`; spec 023 FR38).
+    deps: RefCell<synth_shadow::Deps>,
     /// This file's constants the session loaded, with the objects they were decoded from
     /// ([`continue_session`]).
     session_locals: RefCell<FxHashMap<NameId, Obj>>,
@@ -1330,16 +1331,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn note_recorded_read(&self, read: slean_meta_arena::RecordedRead) {
-        self.recorded_reads
-            .set(self.recorded_reads.get() | read as u8);
-    }
-
-    fn recorded_reads(&self) -> u8 {
-        self.recorded_reads.get()
-    }
-
-    fn set_recorded_reads(&self, reads: u8) {
-        self.recorded_reads.set(reads);
+        self.deps.borrow_mut().note_read(read);
     }
 
     fn unification_hint_candidates(
@@ -5320,7 +5312,7 @@ fn run_arena_term<U, T>(
     let mut too_big = false;
     let mut lean_out: Option<Box<synth_shadow::LeanTiers>> = None;
     let mut meta_out: Option<Box<meta_tiers::MetaTiers>> = None;
-    NATIVE_READS.with(|r| r.set(0));
+    NATIVE_DEPS.take();
 
     let res: Option<(T, WriteBack)> = {
         let mut persist = take_persist(&lctx);
@@ -5508,9 +5500,9 @@ fn run_arena_term<U, T>(
                     let run_out = run_res.ok()?;
 
                     // Phase 3: encode the answer once and produce `WriteBack`.
+                    NATIVE_DEPS.set(synth_shadow::LeanDeps::noted(chk));
                     {
                         use slean_meta_arena::ArenaCtx as _;
-                        NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
                         NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
                     }
                     let answer = out(chk, run_out)?;
@@ -5537,7 +5529,7 @@ fn run_arena_term<U, T>(
         out
     };
 
-    let reads = NATIVE_READS.with(|r| r.replace(0));
+    let deps = NATIVE_DEPS.take();
     if let Some((out, wb)) = res {
         if let Some(l) = lean_out {
             l.keep();
@@ -5546,7 +5538,7 @@ fn run_arena_term<U, T>(
             t.keep();
         }
         let left = Left {
-            reads,
+            deps,
             eff: None,
             ngen: wb.ngen,
         };
@@ -5573,9 +5565,9 @@ const NATIVE_FRESH_MAX: usize = 4096;
 const COLLECT_MAX: usize = 8192;
 
 thread_local! {
-    /// The reads the last promoted answer noted ([`slean_meta_arena::RecordedRead`] bits): Meta
-    /// records them as its own reads would, for an enclosing type class search's cache entry.
-    static NATIVE_READS: Cell<u8> = const { Cell::new(0) };
+    /// What the last promoted answer rests on: Meta records it as its own code would, for an
+    /// enclosing type class search's cache entry.
+    static NATIVE_DEPS: Cell<synth_shadow::LeanDeps> = Cell::default();
     /// Trace, diagnostics, and `trackZetaDelta` side effects recorded by the last promoted
     /// native `is_def_eq` answer (spec 023 FR79).
     static NATIVE_EFFECTS: RefCell<Option<NativeEffects>> = const { RefCell::new(None) };
@@ -5739,7 +5731,7 @@ fn finish_native<T>(
         .then(|| std::mem::replace(&mut chk.unfolds, prev))
         .flatten();
     use slean_meta_arena::ArenaCtx as _;
-    NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
+    NATIVE_DEPS.set(synth_shadow::LeanDeps::noted(chk));
     NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
     stash_native_effects(chk, unfolds);
 }
@@ -6764,7 +6756,7 @@ fn new_meta_ctx<'a>(
         facts: RefCell::new(FxHashMap::default()),
         sunfold_values: RefCell::new(FxHashMap::default()),
         name_ids: RefCell::new(FxHashMap::default()),
-        recorded_reads: std::cell::Cell::new(0),
+        deps: RefCell::default(),
         imported: RefCell::new(ImportedMemo::default()),
         zeta_delta_set: m.context().zeta_delta_set().clone(),
         zeta_fvars: RefCell::new(FxHashMap::default()),
@@ -7301,7 +7293,7 @@ fn in_realization<'c, T>(
         track_zeta_delta = false,
         cache_infer_type = true,
         max_heartbeats = 0,
-        recorded_reads = Cell::new(0),
+        deps = RefCell::default(),
         cache_sets = Vec::new(),
         env = env,
     };
@@ -7841,7 +7833,7 @@ fn shadow_question(
         let res = slean_meta_arena::check::check(chk, id, slean_meta_arena::Transparency::All);
         {
             use slean_meta_arena::ArenaCtx as _;
-            NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
+            NATIVE_DEPS.set(synth_shadow::LeanDeps::noted(chk));
             NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
         }
         // not a Lean exception: the native engine's.

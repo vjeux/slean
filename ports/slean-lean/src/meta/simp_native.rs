@@ -1444,8 +1444,8 @@ pub(crate) struct Promoted {
     /// Under simp's trace classes, the messages the call traced.
     traces: Option<Box<Traces>>,
     num_steps: u64,
-    /// The reads the engine noted for an enclosing type class search's cache entry.
-    reads: u8,
+    /// What the run rests on, for an enclosing type class search's cache entry.
+    deps: synth_shadow::LeanDeps,
     /// The `let` variables of the call's local context its reductions unfolded under
     /// `trackZetaDelta` (`whnfEasyCases`' `zetaDeltaFVarIds`), in their order.
     zeta_delta: Vec<lean_types::lean::expr::FVarId>,
@@ -1715,13 +1715,13 @@ fn apply_answer(
         diag,
         traces,
         num_steps,
-        reads,
+        deps,
         zeta_delta,
         refused,
     } = *p;
     {
         let m = sm.meta_m();
-        synth_shadow::record_search_deps(m.inner_mut(), reads)?;
+        synth_shadow::record_search_deps(m.inner_mut(), deps)?;
         synth_shadow::LeanTiers::flush_kept(m)?;
         meta_tiers::MetaTiers::flush_kept(m);
         // The messages, in the context they were traced in: before the run's assignments.
@@ -2451,10 +2451,7 @@ fn promoted(
         diag,
         traces,
         num_steps: s.num_steps,
-        reads: {
-            use slean_meta_arena::ArenaCtx as _;
-            chk.ctx.recorded_reads()
-        },
+        deps: synth_shadow::LeanDeps::noted(chk),
         zeta_delta: super::take_zeta_delta_fvars(chk),
         refused: std::mem::take(&mut *chk.ctx.refused.borrow_mut()),
     }))

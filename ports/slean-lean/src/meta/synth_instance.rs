@@ -1112,6 +1112,11 @@ pub mod cache {
                 ))
     }
 
+    /// Whether an entry with the dependencies `deps` holds in `env` under `opts`.
+    pub(crate) fn holds(env: &Environment, opts: &Options, deps: &RecordedDeps) -> bool {
+        valid_option_accesses(opts, deps) && valid_env_deps(env, deps)
+    }
+
     /// `RecordedDeps.mergeInto child parent`: the child's dependencies added to the parent's (a
     /// lookup the parent's base answers differently was served by a write the parent opened, and is
     /// none of its dependencies; the parent keeps its earlier generations and change lists).
@@ -1192,7 +1197,7 @@ pub mod cache {
     }
 
     /// `a == b` on `SynthInstanceRelevantLocalInsts` (its derived `BEq`).
-    fn relevant_beq(
+    pub(crate) fn relevant_beq(
         a: &SynthInstanceRelevantLocalInsts,
         b: &SynthInstanceRelevantLocalInsts,
     ) -> bool {
@@ -1243,7 +1248,7 @@ pub mod cache {
 
     /// `SynthInstanceCache.insertShared c key entry`: like [`insert_raw`] in `c.shared`, replacing
     /// only the entries for the same local instances, and keeping the newest `maxSharedEntries`.
-    fn insert_shared(
+    pub(crate) fn insert_shared(
         c: SynthInstanceCache,
         key: SynthInstanceCacheKey,
         entry: SynthInstanceSharedEntry,
@@ -1268,7 +1273,7 @@ pub mod cache {
         })
     }
 
-    fn same_names(a: &LArray<Name>, b: &LArray<Name>) -> bool {
+    pub(crate) fn same_names(a: &LArray<Name>, b: &LArray<Name>) -> bool {
         a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x == y)
     }
 
@@ -1321,7 +1326,7 @@ pub mod cache {
             c.raw()
                 .find(&key)?
                 .iter()
-                .find(|e| valid_option_accesses(&opts, e.deps()) && valid_env_deps(&env, e.deps()))
+                .find(|e| holds(&env, &opts, e.deps()))
                 .cloned()
         };
         let transient = m.with_state(|s| s.cache().synth_instance().clone());
@@ -1502,6 +1507,23 @@ pub mod cache {
         )))
     }
 
+    /// The entries under `base_key`, whether they hold or not: the transient tier's, then the
+    /// environment's.
+    pub(crate) fn shared_candidates(
+        transient: &SynthInstanceCache,
+        env: &Environment,
+        base_key: &SynthInstanceCacheKey,
+    ) -> Vec<SynthInstanceSharedEntry> {
+        let persistent = crate::meta::cache_keys::environment_synth_cache(env);
+        let mut out = Vec::new();
+        for c in [transient, &persistent] {
+            if let Some(es) = c.shared().find(base_key) {
+                out.extend(es.iter().cloned());
+            }
+        }
+        out
+    }
+
     /// `findRelevantResult? baseKey typeSt type localInsts`: an entry for `baseKey` (the query keyed
     /// by its type alone) whose relevant local instances match the current context's, with the
     /// joint normalization of the current context its result is abstracted against. Entries for
@@ -1516,18 +1538,11 @@ pub mod cache {
         let opts = m.options().clone();
         let env = m.env();
         let transient = m.with_state(|s| s.cache().synth_instance().clone());
-        let persistent = crate::meta::cache_keys::environment_synth_cache(&env);
-        let mut candidates: Vec<SynthInstanceSharedEntry> = Vec::new();
-        for c in [&transient, &persistent] {
-            if let Some(es) = c.shared().find(base_key) {
-                candidates.extend(es.iter().cloned());
-            }
-        }
+        let candidates = shared_candidates(&transient, &env, base_key);
         let mut ctxs: Vec<(LArray<Name>, Option<SynthNormContext>)> = Vec::new();
         for e in candidates {
             let rel = e.relevant().clone();
-            let deps = e.to_synth_instance_cache_entry().deps();
-            if !(valid_option_accesses(&opts, deps) && valid_env_deps(&env, deps)) {
+            if !holds(&env, &opts, e.to_synth_instance_cache_entry().deps()) {
                 continue;
             }
             let ctx = match ctxs.iter().find(|(c, _)| same_names(c, rel.classes())) {
@@ -1584,7 +1599,7 @@ pub mod cache {
     /// `entryDeps log`: the dependencies stored with an entry, with sorted option names and `base`
     /// restricted to them (equal logs then record the same lookups with the same answers, and an
     /// entry does not keep the full options alive).
-    fn entry_deps(log: &RecordedDeps) -> RecordedDeps {
+    pub(crate) fn entry_deps(log: &RecordedDeps) -> RecordedDeps {
         let mut names: Vec<Name> = log.options().iter().cloned().collect();
         sort_quick_lt(&mut names);
         let mut base = crate::data::data::options::get_empty(Obj::boxed(0));
@@ -1596,6 +1611,20 @@ pub mod cache {
         log.clone()
             .with_options(LArray::from_vec(names))
             .with_base(base)
+    }
+
+    /// Whether [`cache_result`] keeps `value` in the environment too.
+    pub(crate) fn raw_persists(
+        kind: u8,
+        key: &SynthInstanceCacheKey,
+        value: &lean_types::Option<AbstractMVarsResult>,
+    ) -> bool {
+        kind == PreprocessKind::NoMVars as u8
+            && key.local_insts().len() == 0
+            && !key.r#type().has_fvar()
+            && value
+                .get()
+                .is_none_or(|r| closed_abst(r) && !r.expr().has_fvar())
     }
 
     /// `cacheResult cacheKey log kind abstResult? result?`: the result under the raw key. Only
@@ -1611,12 +1640,7 @@ pub mod cache {
         result: lean_types::Option<Expr>,
     ) -> MetaResult<()> {
         let value = cache_value_q(kind, abst, result);
-        let persist = kind == PreprocessKind::NoMVars as u8
-            && cache_key.local_insts().len() == 0
-            && !cache_key.r#type().has_fvar()
-            && value
-                .get()
-                .is_none_or(|r| closed_abst(r) && !r.expr().has_fvar());
+        let persist = raw_persists(kind, &cache_key, &value);
         let entry = SynthInstanceCacheEntry::mk(entry_deps(log), value);
         modify_synth_cache(m, persist, |c| {
             insert_raw(c, cache_key.clone(), entry.clone())
@@ -1675,25 +1699,7 @@ pub mod cache {
         Ok(())
     }
 
-    /// [`insert_raw`], for the native engine's nested resolutions.
-    pub(crate) fn insert_entry(
-        c: SynthInstanceCache,
-        key: SynthInstanceCacheKey,
-        entry: SynthInstanceCacheEntry,
-    ) -> SynthInstanceCache {
-        insert_raw(c, key, entry)
-    }
-
-    pub(crate) fn insert_cache_entry(
-        m: &mut MetaM<'_>,
-        key: SynthInstanceCacheKey,
-        entry: SynthInstanceCacheEntry,
-        persist: bool,
-    ) -> MetaResult<()> {
-        modify_synth_cache(m, persist, |c| insert_raw(c, key.clone(), entry.clone()));
-        Ok(())
-    }
-
+    /// `findCachedResult? key` in the tiers `transient` and `env`'s, without the new stamp.
     pub(crate) fn find_entry(
         transient: &SynthInstanceCache,
         env: &Environment,
@@ -1704,55 +1710,10 @@ pub mod cache {
             c.raw()
                 .find(key)?
                 .iter()
-                .find(|e| valid_option_accesses(opts, e.deps()) && valid_env_deps(env, e.deps()))
+                .find(|e| holds(env, opts, e.deps()))
                 .cloned()
         };
         find(transient).or_else(|| find(&crate::meta::cache_keys::environment_synth_cache(env)))
-    }
-
-    pub(crate) fn cache_entries_of(
-        log: RecordedDeps,
-        raw: Option<(
-            SynthInstanceCacheKey,
-            lean_types::Option<AbstractMVarsResult>,
-        )>,
-        norm: Option<(
-            SynthInstanceCacheKey,
-            lean_types::Option<AbstractMVarsResult>,
-        )>,
-        kind: u8,
-    ) -> Vec<(SynthInstanceCacheKey, SynthInstanceCacheEntry, bool)> {
-        let mut out = Vec::with_capacity(2);
-        let deps = entry_deps(&log);
-        let closed = |v: &lean_types::Option<AbstractMVarsResult>| match v.get() {
-            None => true,
-            Some(r) => closed_abst(r) && !r.expr().has_fvar(),
-        };
-        match norm {
-            Some((cache_key, value)) => {
-                if let Some((raw_key, raw_value)) = raw {
-                    out.push((
-                        raw_key,
-                        SynthInstanceCacheEntry::mk(deps.clone(), raw_value),
-                        false,
-                    ));
-                }
-                if !value.get().is_some_and(|r| r.expr().has_fvar()) {
-                    let persist = closed(&value);
-                    out.push((cache_key, SynthInstanceCacheEntry::mk(deps, value), persist));
-                }
-            }
-            None => {
-                if let Some((cache_key, value)) = raw {
-                    let persist = kind == PreprocessKind::NoMVars as u8
-                        && cache_key.local_insts().len() == 0
-                        && !cache_key.r#type().has_fvar()
-                        && closed(&value);
-                    out.push((cache_key, SynthInstanceCacheEntry::mk(deps, value), persist));
-                }
-            }
-        }
-        out
     }
 
     /// `names.qsort Name.quickLt`: the recorded names are distinct and `Name.quickLt` orders distinct

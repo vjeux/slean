@@ -39,6 +39,13 @@ pub struct AbstractResult {
     pub expr: ExprId,
 }
 
+impl AbstractResult {
+    /// `numMVars == 0 && paramNames.isEmpty`.
+    pub fn is_closed(&self) -> bool {
+        self.num_mvars == 0 && self.param_names.is_empty()
+    }
+}
+
 /// An entry of the instance index (`InstanceEntry`) as `getInstances` reads it.
 #[derive(Clone, Debug)]
 pub struct InstanceEntry {
@@ -239,6 +246,20 @@ pub enum SynthTraceEvent {
 
 /// What type class resolution needs from whoever decoded the question, beyond [`ArenaCtx`].
 pub trait SynthHost: ArenaCtx {
+    /// What a query's answer rests on, as its cache entry records it (`RecordedDeps`): what
+    /// [`ArenaCtx::note_recorded_read`] and [`SynthHost::note_class`] noted.
+    type Deps: Clone;
+
+    /// `recordLocalInstClass class` and `recordInstClassChanges class _`: `getInstances` reads the
+    /// instances of `class`, local and global.
+    fn note_class(chk: &mut Checker<'_, Self>, class: NameId);
+
+    /// The running log of dependencies, an empty one started (`synthInstanceCore?` records its own).
+    fn take_deps(chk: &mut Checker<'_, Self>) -> Self::Deps;
+
+    /// `deps.mergeInto log`: `deps` added to the running log.
+    fn merge_deps(chk: &mut Checker<'_, Self>, deps: &Self::Deps);
+
     /// `synthInstanceCore?` starts: `Environment.markRecordingStart`, from which Lean logs the
     /// changes to declarations an answer may rest on (a definition made reducible, say).
     fn query_starts(chk: &mut Checker<'_, Self>);
@@ -332,7 +353,7 @@ pub trait SynthHost: ArenaCtx {
     fn nested_cache<'c>(
         chk: &'c mut Checker<'_, Self>,
         tier: NestedTier,
-    ) -> &'c mut FxHashMap<NestedKey, (Option<AbstractResult>, u8)>;
+    ) -> &'c mut FxHashMap<NestedKey, (Option<AbstractResult>, Self::Deps)>;
 
     /// Records a resolution's answer in [`SynthHost::nested_cache`] (a question the engine declines
     /// drops the answers it recorded: Lean answers it, filling its own cache).
@@ -340,29 +361,29 @@ pub trait SynthHost: ArenaCtx {
         chk: &mut Checker<'_, Self>,
         tier: NestedTier,
         key: NestedKey,
-        v: (Option<AbstractResult>, u8),
+        v: (Option<AbstractResult>, Self::Deps),
     );
 
-    /// `findCachedResult?` in Meta's resolution cache for a nested query of kind `kind` whose key
-    /// `key` mentions the question's variables only: the entry for its raw key, else, for a query
-    /// without metavariables, for its `SynthNorm` key (whose entries outlive the declaration that
-    /// made them), as its value and the reads it rests on; `None` where Meta's cache has none (or
-    /// the host no such cache).
+    /// `findCachedResult?`, then `findRelevantResult?`, in Meta's resolution cache for a nested query of kind `kind`
+    /// and key type `key`: the entry for its raw key, else, for a query without metavariables, one for its type alone
+    /// whose search consulted local instances that agree with the current ones (such an entry outlives the declaration
+    /// that made it), as its value and what it rests on; `None` where Meta's cache has none (or the host no such
+    /// cache).
     fn lean_cache_find(
         _chk: &mut Checker<'_, Self>,
         _key: ExprId,
         _kind: PreprocessKind,
-    ) -> R<Option<(Option<AbstractResult>, u8)>> {
+    ) -> R<Option<(Option<AbstractResult>, Self::Deps)>> {
         Ok(None)
     }
 
-    /// `cacheResult` for the answer `r` (resting on the reads `reads`) of such a query, missing from
-    /// Meta's cache: Meta's cache gets it with the question's answer.
+    /// `cacheResult` and `cacheRelevantResult` for the answer to such a query, missing from Meta's cache: `value`,
+    /// as [`cache_value`] makes it, resting on `deps`. Meta's cache gets it with the question's answer.
     fn lean_cache_add(
         _chk: &mut Checker<'_, Self>,
         _key: ExprId,
-        _r: &Option<AbstractResult>,
-        _reads: u8,
+        _value: &Option<AbstractResult>,
+        _deps: &Self::Deps,
     ) {
     }
 }
@@ -915,6 +936,7 @@ fn instances_of<C: SynthHost>(
     locals: Vec<(NameId, ExprId)>,
 ) -> R<Vec<Instance>> {
     {
+        C::note_class(chk, class_name);
         let mut entries = C::global_instances(chk, ty)?;
         // `insertionSort fun e₁ e₂ => e₁.priority < e₂.priority`: stable.
         for i in 1..entries.len() {
@@ -1888,6 +1910,13 @@ pub fn main<C: SynthHost>(
     })
 }
 
+/// The running query's log of dependencies, which goes on (`(← getThe Core.State).recordedDeps`).
+fn deps_so_far<C: SynthHost>(chk: &mut Checker<'_, C>) -> C::Deps {
+    let deps = C::take_deps(chk);
+    C::merge_deps(chk, &deps);
+    deps
+}
+
 /// [`main`] for a question asked from outside, through the cache of the resolutions nested in
 /// questions ([`SynthHost::nested_cache`], [`synth_instance`]): Lean's `synthInstance?` keeps every
 /// query's answer in one cache, the outermost queries' and the nested ones', so a question finds
@@ -1921,8 +1950,8 @@ pub fn main_cached<C: SynthHost>(
     // Meta's cache was asked first (the question is one it does not hold): the answer only goes
     // in, as Meta's does.
     let r = main(chk, ty, max_result_size)?;
-    let reads = chk.ctx.recorded_reads();
-    C::nested_insert(chk, NestedTier::Closed, nkey, (r.clone(), reads));
+    let deps = deps_so_far(chk);
+    C::nested_insert(chk, NestedTier::Closed, nkey, (r.clone(), deps));
     Ok(r)
 }
 
@@ -2145,6 +2174,34 @@ fn apply_abstract_result<C: SynthHost>(
     Ok(Some(r))
 }
 
+/// `applyCachedAbstractResult? type abstResult?`: an answer without metavariables needs no `check` again.
+fn apply_cached_abstract_result<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+    a: Option<AbstractResult>,
+) -> R<Option<ExprId>> {
+    match a {
+        Some(a) if a.is_closed() => Ok(assign_out_params(chk, ty, a.expr)?.then_some(a.expr)),
+        a => apply_abstract_result(chk, ty, a),
+    }
+}
+
+/// `cacheValue? kind abstResult? result?`: what is kept of the search's answer `a` that [`apply_abstract_result`] made
+/// `result` of: an answer without metavariables as the result itself.
+fn cache_value(
+    kind: PreprocessKind,
+    a: Option<AbstractResult>,
+    result: Option<ExprId>,
+) -> Option<AbstractResult> {
+    a.and_then(|a| {
+        if a.is_closed() && kind != PreprocessKind::MVarsOutputParams {
+            result.map(|expr| AbstractResult { expr, ..a })
+        } else {
+            Some(a)
+        }
+    })
+}
+
 /// `synthInstance? type` for a nested resolution.
 pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
     if !C::nested_ready(chk) {
@@ -2179,10 +2236,25 @@ fn synth_instance_inner<C: SynthHost>(
     ty: ExprId,
     tracing: bool,
 ) -> R<Option<ExprId>> {
-    C::query_starts(chk);
-    let (ty, key, kind) = preprocess(chk, ty)?;
     // `getRecordedOption synthInstance.maxSize`, by the enclosing search.
     chk.ctx.note_recorded_read(crate::RecordedRead::MaxSize);
+    C::query_starts(chk);
+    // The query's own log, however it ends merged into the enclosing search's.
+    let outer = C::take_deps(chk);
+    let r = synth_instance_recorded(chk, ty, tracing);
+    let own = C::take_deps(chk);
+    C::merge_deps(chk, &outer);
+    C::merge_deps(chk, &own);
+    r
+}
+
+/// [`synth_instance_inner`]'s query, what it rests on going into the running log.
+fn synth_instance_recorded<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+    tracing: bool,
+) -> R<Option<ExprId>> {
+    let (ty, key, kind) = preprocess(chk, ty)?;
     let max = C::max_result_size(chk);
     // `findCachedResult?` with the raw key: the local instances, the key type (output parameters
     // erased), `synthPendingDepth` and `maxResultSize`.
@@ -2210,11 +2282,10 @@ fn synth_instance_inner<C: SynthHost>(
         max_result_size: max,
         fvars,
     };
-    // A kept answer brings the reads it rests on to the enclosing search (`findCachedResult?`
-    // merges the entry's dependencies), and a new one records its own.
-    if cached && let Some((r, reads)) = C::nested_cache(chk, tier).get(&nkey).cloned() {
-        chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
-        let out = apply_abstract_result(chk, ty, r)?;
+    // A kept answer brings what it rests on (`serve` merges the entry's dependencies).
+    if cached && let Some((r, deps)) = C::nested_cache(chk, tier).get(&nkey).cloned() {
+        C::merge_deps(chk, &deps);
+        let out = apply_cached_abstract_result(chk, ty, r)?;
         if tracing {
             C::trace_push(
                 chk,
@@ -2227,15 +2298,14 @@ fn synth_instance_inner<C: SynthHost>(
         return Ok(out);
     }
     // Meta's cache, which keeps the answers of Lean's queries for the questions and the
-    // declarations after: under every query's raw key, and a query without metavariables'
-    // `SynthNorm` key in its persistent tier (which names variables by position: the search's own
-    // variables too), for a query the kept answers above do not hold.
-    if let Some((r, reads)) = C::lean_cache_find(chk, key, kind)? {
-        chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
+    // declarations after, for a query the kept answers above do not hold: under every query's raw key, and those of a
+    // query without metavariables under its type alone (variables named by position: the search's own too).
+    if let Some((r, deps)) = C::lean_cache_find(chk, key, kind)? {
+        C::merge_deps(chk, &deps);
         if cached {
-            C::nested_insert(chk, tier, nkey, (r.clone(), reads));
+            C::nested_insert(chk, tier, nkey, (r.clone(), deps));
         }
-        let out = apply_abstract_result(chk, ty, r)?;
+        let out = apply_cached_abstract_result(chk, ty, r)?;
         if tracing {
             C::trace_push(
                 chk,
@@ -2247,8 +2317,6 @@ fn synth_instance_inner<C: SynthHost>(
         }
         return Ok(out);
     }
-    let outer_reads = chk.ctx.recorded_reads();
-    chk.ctx.set_recorded_reads(0);
     // `withNewMCtxDepth (allowLevelAssignments := true)`: a deeper context, restored after. The
     // context so far is frozen meanwhile ([`MCtx::freeze`]): the search's snapshots copy only what
     // it assigns.
@@ -2266,14 +2334,14 @@ fn synth_instance_inner<C: SynthHost>(
     // The state before moved back in (the search's dropped, its metavariables with it): no copy.
     mctx(chk).thaw(frozen);
     mctx(chk).depth = depth;
-    let reads = chk.ctx.recorded_reads();
-    chk.ctx.set_recorded_reads(outer_reads | reads);
     let r = r?;
+    let out = apply_abstract_result(chk, ty, r.clone())?;
+    let deps = deps_so_far(chk);
+    let r = cache_value(kind, r, out);
+    C::lean_cache_add(chk, key, &r, &deps);
     if cached {
-        C::nested_insert(chk, tier, nkey, (r.clone(), reads));
+        C::nested_insert(chk, tier, nkey, (r, deps));
     }
-    C::lean_cache_add(chk, key, &r, reads);
-    let out = apply_abstract_result(chk, ty, r)?;
     if tracing {
         C::trace_push(
             chk,
@@ -2534,55 +2602,64 @@ fn checker_fvar_decls<C: ArenaCtx>(
     )
 }
 
-/// `SynthNorm.normalizeContext?` on the arena: the free-variable-normalized cache context of a
-/// `.noMVars` query ([`synth_norm`]).
+/// `SynthNorm.Context` on the arena: the free-variable normalization of a `.noMVars` query's type and of the local
+/// instances its answer rests on ([`NormSt::extend_joint`]).
 pub struct Norm {
-    /// The closure's free variables by canonical position, each after the variables its type
-    /// mentions (`idx2fvar`).
+    /// The free variables by canonical position, each after the variables its type mentions (`idx2fvar`).
     pub idx2fvar: Vec<ExprId>,
     /// Their types, each abstracted over the variables before it (`fvarTypes`).
     pub types: Vec<ExprId>,
-    /// The key type abstracted over the closure (`normType`).
+    /// The key type abstracted over them (`normType`).
     pub norm_type: ExprId,
-    /// The local instances, their variables abstracted over the closure (`canonLocalInsts`).
+    /// The local instances, their variables abstracted over them (`canonLocalInsts`).
     pub canon_local_insts: Vec<(NameId, ExprId)>,
 }
 
-/// `SynthNorm.normalizeContext? key insts`: the free variables of the local instances `insts`,
-/// then of `key`, and transitively of their types, each after those its type mentions; `None`
-/// where Lean bails (a let-bound variable, or a type with an unassigned metavariable) or the
-/// closure is empty (the key is context-free as it is).
-pub fn synth_norm<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    key: ExprId,
-    insts: &[(NameId, ExprId)],
-) -> Option<Norm> {
-    let mut st = NormSt::default();
-    for &(_, f) in insts {
-        norm_add_fvars(chk, &mut st, f)?;
-    }
-    norm_add_fvars(chk, &mut st, key)?;
-    if st.idx2fvar.is_empty() {
-        return None;
-    }
-    let norm_type = chk.abstract_fvars(key, &st.idx2fvar);
-    let canon_local_insts = insts
-        .iter()
-        .map(|&(c, f)| (c, chk.abstract_fvars(f, &st.idx2fvar)))
-        .collect();
-    Some(Norm {
-        idx2fvar: st.idx2fvar,
-        types: st.types,
-        norm_type,
-        canon_local_insts,
-    })
-}
-
-#[derive(Default)]
-struct NormSt {
+/// `SynthNorm.State`: the free variables numbered so far.
+#[derive(Clone, Default)]
+pub struct NormSt {
     set: FxHashSet<ExprId>,
     idx2fvar: Vec<ExprId>,
     types: Vec<ExprId>,
+}
+
+impl NormSt {
+    /// `SynthNorm.normalizeType? ty`: the free variables of `ty` and, transitively, of their types, each after those
+    /// its type mentions; `None` where Lean bails (a let-bound variable, or a type with an unassigned metavariable).
+    pub fn of_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> Option<NormSt> {
+        let mut st = NormSt::default();
+        norm_add_fvars(chk, &mut st, ty)?;
+        Some(st)
+    }
+
+    /// `SynthNorm.extendJoint? typeSt ty rel`, `self` that of `ty` ([`NormSt::of_type`]): the variables of the local
+    /// instances `rel` numbered after its own, so that none gives a key for `ty` alone; `None` where Lean bails (a
+    /// local instance that is no variable, too).
+    pub fn extend_joint<C: ArenaCtx>(
+        &self,
+        chk: &mut Checker<'_, C>,
+        ty: ExprId,
+        rel: &[(NameId, ExprId)],
+    ) -> Option<Norm> {
+        let mut st = self.clone();
+        for &(_, f) in rel {
+            if !matches!(chk.st.expr_view(f), ExprView::FVar(_)) {
+                return None;
+            }
+            norm_add_fvars(chk, &mut st, f)?;
+        }
+        let norm_type = chk.abstract_fvars(ty, &st.idx2fvar);
+        let canon_local_insts = rel
+            .iter()
+            .map(|&(c, f)| (c, chk.abstract_fvars(f, &st.idx2fvar)))
+            .collect();
+        Some(Norm {
+            idx2fvar: st.idx2fvar,
+            types: st.types,
+            norm_type,
+            canon_local_insts,
+        })
+    }
 }
 
 /// `SynthNorm.addFVars e` (`None`: bail).
