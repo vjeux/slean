@@ -485,15 +485,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.unit_like(t_n, s_n)
     }
 
-    /// Whether a value is certainly not a proof, so that proof irrelevance needs no type
-    /// inference (nano-lean's `statically_not_proof`): a sort, a Pi type or a literal; an
-    /// application of a constant whose type, past its arguments, is a sort (a type); or
-    /// one whose type's head is a constant of a sort above `Prop` (data); or a local of
-    /// such a type.
+    /// Whether a value is certainly not a proof, found where Lean's `is_def_eq_proof_irrel` finds it by
+    /// inferring its type and that type's without reducing anything, so that skipping them leaves
+    /// nothing out: a sort or a literal; an application of a constant whose type, past its arguments,
+    /// is a sort as it is written (a type); or one whose type's head is a constant of a sort above
+    /// `Prop` so written (data); or a local of such a type. (A Pi is not one: inferring its sort may
+    /// reduce its domain's type, which a later comparison sees.)
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn statically_not_proof(&self, v: V) -> bool {
         match self.tag(v) {
-            Tag::Sort | Tag::Pi | Tag::PiTyped | Tag::Nat | Tag::NatBig | Tag::Str => true,
+            Tag::Sort | Tag::Nat | Tag::NatBig | Tag::Str => true,
             Tag::Const | Tag::App => {
                 let Some((c, _, k)) = self.const_head(v) else {
                     return false;
@@ -812,35 +813,29 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// Lean's `is_def_eq_args`: the arguments of two applications, as many on each side, pairwise,
-    /// last to first.
+    /// Lean's `is_def_eq_args`: the arguments of two applications pairwise, last to first, then whether
+    /// there are as many on each side.
     fn def_eq_args(&mut self, t: V, s: V) -> R<bool> {
         let (ta, sa) = (self.args(t), self.args(s));
-        if ta.len() != sa.len() {
-            return Ok(false);
-        }
-        for (i, (&a, &b)) in ta.iter().zip(&sa).enumerate().rev() {
+        for (&a, &b) in ta.iter().rev().zip(sa.iter().rev()) {
             if !self.def_eq(a, b)? {
                 if crate::trace_delta() {
-                    eprintln!(
-                        "args: arg {i} differs: {} =?= {}",
-                        self.pp(a, 3),
-                        self.pp(b, 3)
-                    );
+                    eprintln!("args: one differs: {} =?= {}", self.pp(a, 3), self.pp(b, 3));
                 }
                 return Ok(false);
             }
         }
-        Ok(true)
+        Ok(ta.len() == sa.len())
     }
 
-    /// Lean's `is_def_eq_app`: equal heads and pairwise equal arguments, first to last.
+    /// Lean's `is_def_eq_app`: equal heads and as many arguments, pairwise equal, first to last.
     fn def_eq_app(&mut self, t: V, s: V) -> R<bool> {
         let (nt, ns) = (self.node(t), self.node(s));
-        if nt.tag != Tag::App || ns.tag != Tag::App || nt.c != ns.c {
+        if nt.tag != Tag::App || ns.tag != Tag::App {
             return Ok(false);
         }
-        if !self.def_eq(V::of_field(nt.a), V::of_field(ns.a))? {
+        // The heads before the numbers of arguments: what comparing them finds stays.
+        if !self.def_eq(V::of_field(nt.a), V::of_field(ns.a))? || nt.c != ns.c {
             return Ok(false);
         }
         let (ta, sa) = (self.args(t), self.args(s));
@@ -852,7 +847,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(true)
     }
 
-    /// Lambda eta: `t` a lambda, `s` not.
+    /// Lean's `try_eta_expansion_core`: `t` a lambda, `s` not, compared with `fun x => s x`, whose binder
+    /// has the domain of `s`'s type. (The lambda is no value: what it would be compared as is.)
     fn eta(&mut self, t: V, s: V) -> R<bool> {
         if self.tag(t) != Tag::Lam || self.tag(s) == Tag::Lam {
             return Ok(false);
@@ -863,15 +859,22 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(false);
         }
         let d = V::of_field(self.node(s_type).d);
+        if self.eta_equal.contains(&(t, s, d)) {
+            return Ok(true);
+        }
         let dt = self.dom(t)?;
         if dt != d && !self.def_eq(dt, d)? {
             return Ok(false);
         }
-        self.with_local(d, V::NONE, |k, x| {
+        let equal = self.with_local(d, V::NONE, |k, x| {
             let a = k.inst(t, x)?;
             let b = k.apply(s, &[x])?;
             k.def_eq(a, b)
-        })
+        })?;
+        if equal {
+            self.eta_equal.insert((t, s, d));
+        }
+        Ok(equal)
     }
 
     /// Structure eta: `s` a constructor application of a non-recursive structure.
@@ -893,7 +896,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let args = self.args(s);
         for (i, &a) in args.iter().enumerate().skip(np) {
-            let p = self.proj(induct, (i - np) as u32, t);
+            let p = self.mk_proj(induct, (i - np) as u32, t);
             if !self.def_eq(p, a)? {
                 return Ok(false);
             }

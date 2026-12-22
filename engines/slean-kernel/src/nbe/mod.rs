@@ -802,6 +802,9 @@ pub(crate) struct Vk<
     /// The pairs compared before: found equal, which Lean's kernel never forgets in a check
     /// (`m_success`), or not, and the turn it was ([`Vk::remembered`]).
     deq_memo: MemoMap<(u32, u32), u32>,
+    /// The lambdas found equal to the eta-expansion of another value, with that value and the domain
+    /// it was expanded over: a pair found equal like any other ([`Vk::eta`]).
+    eta_equal: rustc_hash::FxHashSet<(V, V, V)>,
     /// What [`Vk::whnf_core_cheap`] makes of a value a projection stops it on ([`CHEAP`]), by the
     /// value, and the turn it was found in (spec 014 FR37, FR85).
     cheap_core: MemoMap<u32, (V, u32)>,
@@ -1222,6 +1225,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             keep: b.keep,
             session: b.session,
             deq_memo: b.memos.deq,
+            eta_equal: Default::default(),
             support_memo: FxHashMap::default(),
             support_local: FxHashMap::default(),
             wide_sets: Vec::new(),
@@ -1386,6 +1390,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         self.asked_vals = self.vals.len() as u32;
         self.deq_memo.reset(self.keep / 2);
+        self.eta_equal.clear();
         self.deq_fail.reset(self.keep / 4);
         self.cheap_core.reset(self.keep / 4);
     }
@@ -1452,6 +1457,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.env_index.reset(keep);
         self.eval_memo.reset(keep / 2);
         self.deq_memo.reset(keep / 2);
+        self.eta_equal.clear();
         for e in self.trim_cache.iter_mut() {
             e.0 = u32::MAX;
         }

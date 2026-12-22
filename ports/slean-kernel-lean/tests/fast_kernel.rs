@@ -1377,6 +1377,13 @@ fn an_argument_is_inferred_before_its_type_is_compared() {
     verdicts_are_lean_s("infer");
 }
 
+/// spec 014 FR86: the steps of Lean's kernel that change nothing by themselves are taken all the same,
+/// where it takes them: a comparison after them sees what they found.
+#[test]
+fn a_step_that_settles_nothing_is_taken_as_lean_s_kernel_takes_it() {
+    verdicts_are_lean_s("order");
+}
+
 /// spec 014 FR85: one theorem given to the kernel again and again gets one verdict, though it names a
 /// constant whose value takes thousands of steps (kept from the third check on, the value's fields
 /// were no longer as the constant's definition writes them, and the comparison failed).
