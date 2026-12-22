@@ -397,8 +397,31 @@ pub fn fill_slot(path: &Path, kind: SectionKind, bytes: &[u8], rows: u64) -> Res
 /// The records in the `LakeTraces` section of the raw pack at `path`; `None` when it is not a raw
 /// pack or has no such section.
 pub fn read_pack(path: &Path) -> Option<Records> {
-    // Bytes that do not decode (a fill cut short) hold no record.
-    read_slot(path, SectionKind::LakeTraces).map(|b| decode(&b).unwrap_or_default())
+    let read = || read_slot(path, SectionKind::LakeTraces).map(|b| decode(&b));
+    match read()? {
+        Some(records) => Some(records),
+        // Another process is filling the section, or one was cut short: then there is no record.
+        None => {
+            let _filled = lock(path, std::fs::File::lock_shared);
+            read().map(Option::unwrap_or_default)
+        }
+    }
+}
+
+/// The pack at `path` locked (by `how`) against the other processes that fill its records, as long
+/// as the file is open; against none where the file system has no locks. (Windows' locks keep every
+/// other handle from the file's bytes, this process's own too.)
+fn lock(path: &Path, how: fn(&std::fs::File) -> std::io::Result<()>) -> Option<std::fs::File> {
+    if cfg!(windows) {
+        return None;
+    }
+    let pack = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(path)
+        .ok()?;
+    how(&pack).ok()?;
+    Some(pack)
 }
 
 /// `records` written into the `LakeTraces` slot of the raw pack at `path`, in place ([`fill_slot`]).
@@ -621,6 +644,22 @@ fn records_of(pack: &Path, shared: bool) -> Option<Cell> {
     has_slot.then_some(cell)
 }
 
+/// Has the module's own pack at `own` read again at its next use, and which of the module's files say
+/// what it is asked again.
+fn read_again(own: &Path) {
+    let cell = PACKS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_mut()
+        .and_then(|p| {
+            p.own.remove(own);
+            p.by_path.get(own).cloned()
+        });
+    if let Some(cell) = cell {
+        *cell.lock().unwrap_or_else(|e| e.into_inner()) = State::Unread;
+    }
+}
+
 fn path_of(h: &Holder) -> &Path {
     match h {
         Holder::Own(p) | Holder::Package(p) => p,
@@ -700,16 +739,15 @@ pub fn clear(path: &Path) -> bool {
     write(path, None)
 }
 
+/// The records are read, changed and written with the pack's one cell locked, and its file against
+/// other processes: a module's jobs write theirs at once (its two objects), each into the pack that
+/// holds them all.
 fn write(path: &Path, record: Option<Record>) -> bool {
     // The module's own `.slean` may have been written again since it was read (a build).
     if let Some((build, _, rel)) = split(path)
         && let Some(module) = module_of(&rel)
     {
-        let own = build.join("lib/lean").join(format!("{module}.slean"));
-        if let Some(p) = PACKS.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
-            p.by_path.remove(&own);
-            p.own.remove(&own);
-        }
+        read_again(&build.join("lib/lean").join(format!("{module}.slean")));
     }
     let Some((h, key)) = holder(path) else {
         return false;
@@ -725,12 +763,13 @@ fn write(path: &Path, record: Option<Record>) -> bool {
     let Holder::Own(pack) = &h else {
         return true;
     };
-    // A fresh cell: the own `.slean` written again since is another file.
-    let cell: Cell = Arc::new(Mutex::new(read_pack(pack).into()));
-    if let Some(p) = PACKS.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
-        p.by_path.insert(pack.clone(), cell.clone());
-    }
+    let Some(cell) = records_of(pack, false) else {
+        return false;
+    };
     let mut state = cell.lock().unwrap_or_else(|e| e.into_inner());
+    let _alone = lock(pack, std::fs::File::lock);
+    let now = read_slot(pack, SectionKind::LakeTraces);
+    *state = now.map(|b| decode(&b).unwrap_or_default()).into();
     let State::Held(r) = &mut *state else {
         return false;
     };
@@ -1134,6 +1173,69 @@ mod tests {
         std::fs::write(lib.join("A/D.slean"), old).unwrap();
         assert!(!held(&lib.join("A/D.trace")) && !put(&lib.join("A/D.trace"), b"{}"));
         forget();
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 017 FR60: the records written at once into the pack that holds them all, by the threads of
+    /// two processes, are all there, at every moment. Red first: each writer read the pack's records and
+    /// wrote them back with its own; one lost the other's, or the section's bytes were one's and its
+    /// directory entry the other's, which holds no record, and Lake built the module again.
+    #[test]
+    fn records_written_at_once_are_all_there() {
+        const WRITER: &str = "RECORDS_WRITER";
+        const ROUNDS: usize = 200;
+        let records = [
+            ["lib/lean/A.trace", "lib/lean/A.olean.hash"],
+            ["ir/A.c.hash", "ir/A.c.o.export.hash"],
+        ];
+        if let Ok(what) = std::env::var(WRITER) {
+            let (process, build) = what.split_once(':').unwrap();
+            let build = Path::new(build);
+            let pack = build.join("lib/lean/A.slean");
+            slean_base::sync::scope(|s| {
+                for key in records[process.parse::<usize>().unwrap()] {
+                    let pack = &pack;
+                    s.spawn(move || {
+                        for round in 0..ROUNDS {
+                            let data = round.to_string().repeat(1 + round % 50).into_bytes();
+                            assert!(put(&build.join(key), &data), "{key}, round {round}");
+                            let there = read_pack(pack).unwrap().remove(key).map(|r| r.data);
+                            assert_eq!(there, Some(data), "{key}, round {round}");
+                        }
+                    });
+                }
+            });
+            return;
+        }
+        let d = std::env::temp_dir().join(format!("slean-pack-at-once-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let build = d.join("ws/.lake/build");
+        std::fs::create_dir_all(build.join("lib/lean")).unwrap();
+        std::fs::write(build.join("lib/lean/A.slean"), module_pack_bytes()).unwrap();
+        // (Windows has no lock that leaves the file's bytes to other handles.)
+        let processes = if cfg!(windows) { 1 } else { records.len() };
+        let writers: Vec<_> = (0..processes)
+            .map(|i| {
+                std::process::Command::new(std::env::current_exe().unwrap())
+                    .args([
+                        "--exact",
+                        "lake_traces::tests::records_written_at_once_are_all_there",
+                    ])
+                    .env(WRITER, format!("{i}:{}", build.display()))
+                    .stdout(std::process::Stdio::piped())
+                    .stderr(std::process::Stdio::piped())
+                    .spawn()
+                    .unwrap()
+            })
+            .collect();
+        for w in writers {
+            let w = w.wait_with_output().unwrap();
+            assert!(w.status.success(), "{}", String::from_utf8_lossy(&w.stdout));
+        }
+        let there = read_pack(&build.join("lib/lean/A.slean")).unwrap();
+        let mut keys = records[..processes].concat();
+        keys.sort_unstable();
+        assert_eq!(there.keys().collect::<Vec<_>>(), keys);
         let _ = std::fs::remove_dir_all(d);
     }
 
