@@ -224,9 +224,10 @@ pub unsafe fn new_state(
 }
 
 /// Write `bytes` to `path` through a temporary file renamed into place, as Lean does (so that a
-/// partially written or still-mapped file is never exposed or modified).
+/// partially written or still-mapped file is never exposed or modified). One for each write (spec 044
+/// FR49): the modules of a build are threads of one process here.
 fn write_atomically(path: &str, bytes: &[u8]) -> Result<(), String> {
-    let tmp = format!("{path}.tmp.{}", std::process::id());
+    let tmp = slean_base::replace::beside(path.as_ref());
     let written = std::fs::File::create(&tmp).and_then(|mut f| {
         f.write_all(bytes)?;
         f.flush()

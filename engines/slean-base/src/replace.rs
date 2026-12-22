@@ -1,6 +1,19 @@
 //! A file written whole under its name: through a file of its own beside it, renamed into place.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+/// A name beside `path` for one write of it, to be renamed into place. Each write has its own (the process
+/// and a count), so that several threads (the modules a build runs at once) or processes may write the same
+/// file at once, the last rename winning; with one name per process, one thread's rename took the file
+/// another was about to rename (spec 015 FR21: "writing the native imports: No such file or directory";
+/// spec 017 FR69: "failed to write E.c").
+pub fn beside(path: &Path) -> PathBuf {
+    static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let mut part = path.as_os_str().to_owned();
+    part.push(format!(".{}.{n}.part", std::process::id()));
+    part.into()
+}
 
 /// `bytes` written as the file at `path`: [`replace_with`].
 pub fn replace_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
@@ -8,24 +21,16 @@ pub fn replace_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 /// The file `write` makes under the name it is given, put at `path` (its directory created when
-/// missing): made beside it and renamed into place, so that a reader meanwhile reads the old file or
-/// the new one whole. Each write has a name of its own (the process and a count), so that several
-/// threads (the modules a build runs at once) or processes may write the same file at once, the last
-/// rename winning; with one name per process, one thread's rename took the file another was about to
-/// rename (spec 015 FR21: "writing the native imports: No such file or directory"; spec 017 FR69:
-/// "failed to write E.c").
+/// missing): made [`beside`] it and renamed into place, so that a reader meanwhile reads the old file or
+/// the new one whole.
 pub fn replace_with(
     path: &Path,
     write: impl FnOnce(&Path) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
-    static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir)?;
     }
-    let n = WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let mut part = path.as_os_str().to_owned();
-    part.push(format!(".{}.{n}.part", std::process::id()));
-    let part = Path::new(&part);
+    let part = &beside(path);
     write(part)
         .and_then(|()| std::fs::rename(part, path))
         .inspect_err(|_| {

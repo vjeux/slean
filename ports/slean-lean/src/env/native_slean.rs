@@ -267,7 +267,7 @@ pub fn save_object(path: &Path, key: &Name, data: lean_obj::Obj) -> Result<(), I
     let pack =
         slean_pack::adapter::module_pack(&dotted(key).unwrap_or_default(), &img, None, vec![])
             .map_err(|e| fail(e.to_string()))?;
-    let tmp = PathBuf::from(format!("{}.tmp.{}", path.display(), std::process::id()));
+    let tmp = slean_base::replace::beside(path);
     std::fs::write(&tmp, pack).map_err(|e| fail(e.to_string()))?;
     std::fs::rename(&tmp, path).map_err(|e| fail(e.to_string()))
 }
