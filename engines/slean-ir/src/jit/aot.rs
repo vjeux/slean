@@ -21,6 +21,7 @@ use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, default_libcall_names};
 use cranelift_object::{ObjectBuilder, ObjectModule};
 
+use super::reads::{Reads, Recording};
 use super::session_dependence::SessionDependence;
 use super::{
     Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_params, cl_ty, ops,
@@ -322,8 +323,8 @@ impl Jit {
 
     /// How object code calls `f`, which this module does not define: by its C symbol, which
     /// the module defining it, the runtime or Lean's libraries provide when the code is loaded.
-    pub(super) fn aot_callee(&mut self, f: &Name, decl: Arc<Decl>) -> Result<Callee, String> {
-        if let Decl::Extern { ext, .. } = &*decl {
+    pub(super) fn aot_callee(&mut self, f: &Name, decl: Signature) -> Result<Callee, String> {
+        if let Some(ext) = decl.ext() {
             match c_extern_entry(ext) {
                 Some(ExternEntry::Standard(_, sym)) => {
                     if ops::has_inline(sym) {
@@ -518,7 +519,7 @@ impl Jit {
     /// may be a session's ([`Jit::session_dependent`]; the others are computed by their once-cell
     /// at their first use, the same for every session).
     pub(super) fn read_in_session(&mut self, f: &Name) -> bool {
-        let Some(d) = self.env.decl(f) else {
+        let Some(d) = self.env.signature(f) else {
             return true;
         };
         if !self.c_name(&d).starts_with(PACKAGE_SYMBOL_PREFIX) {
@@ -536,11 +537,13 @@ impl Jit {
     /// only a constant that is the same in every session.
     pub(super) fn session_dependent(&mut self, f: &Name) -> bool {
         let env = self.env.clone();
-        let decl = |g: &Name| env.decl(g);
-        let package = |d: &Decl| super::c_name_of(&*env, d).starts_with(PACKAGE_SYMBOL_PREFIX);
+        let signature = |g: &Name| env.signature(g);
+        let body = |g: &Name| env.body(g);
+        let package = |d: &Signature| super::c_name_of(&*env, d).starts_with(PACKAGE_SYMBOL_PREFIX);
         let regular_init = |g: &Name| env.regular_init_fn_name(g).is_some();
         let analysis = SessionDependence {
-            decl: &decl,
+            signature: &signature,
+            body: &body,
             package: &package,
             regular_init: &regular_init,
         };
@@ -550,8 +553,8 @@ impl Jit {
         r
     }
 
-    pub(super) fn reference_native(&mut self, decl: &Decl) -> bool {
-        if matches!(decl, Decl::Extern { .. }) {
+    pub(super) fn reference_native(&mut self, decl: &impl Callable) -> bool {
+        if decl.ext().is_some() {
             return true;
         }
         let stem = self.env.symbol_stem(decl.name());
@@ -577,7 +580,7 @@ fn heap_boxed(t: &IrType) -> bool {
 
 /// The allocations the interpreter makes calling native `decl` through its boxed wrapper: one
 /// per argument boxed on the heap, and one for such a result (boxed by the wrapper).
-pub(super) fn boxing_heartbeats(decl: &Decl) -> (usize, usize) {
+pub(super) fn boxing_heartbeats(decl: &impl Callable) -> (usize, usize) {
     (
         decl.params().iter().filter(|p| heap_boxed(&p.ty)).count(),
         heap_boxed(decl.result_type()) as usize,
@@ -663,7 +666,7 @@ impl Translator<'_, '_> {
             };
             return Ok(self.once_local(c.value, once, &c.ty));
         }
-        let Some(decl) = self.jit.env.decl(f) else {
+        let Some(decl) = self.jit.env.signature(f) else {
             // `load` in ir_interpreter.cpp: `lookup_symbol` raises the error.
             self.throw_in_object(&format!("(interpreter) unknown declaration '{f}'"))?;
             // Not reached: the error unwinds.
@@ -847,104 +850,13 @@ impl Translator<'_, '_> {
     }
 }
 
-/// Statistics of a compiled module, and what its compilation read from other modules.
+/// Statistics of a compiled module, and what its compilation read of other modules.
 #[derive(Debug, Default, Clone)]
 pub struct Stats {
     pub functions: usize,
     pub constants: usize,
-    /// The declarations of other modules the code refers to, with a hash of everything about
-    /// them the object code depends on ([`signature_hash`]); the object is up to date while its
-    /// module's IR and these hashes are.
-    pub reads: Vec<(Name, u64)>,
-}
-
-/// A hash of what object code referring to `f` depends on: its kind, C signature, `extern`
-/// entries, symbol, export name, initializer attribute and kernel type facts, but not its body.
-/// `None` if `f` is unknown.
-pub fn signature_hash(env: &dyn JitEnv, f: &Name) -> Option<u64> {
-    use std::hash::{Hash, Hasher};
-    let d = env.decl(f)?;
-    let ext = match &*d {
-        Decl::Extern { ext, .. } => format!("{ext:?}"),
-        Decl::Fdecl { .. } => String::new(),
-    };
-    let mut h = crate::code::FxHasher::default();
-    (
-        format!("{:?}", d.params()),
-        format!("{:?}", d.result_type()),
-        ext,
-        env.symbol_stem(f),
-        env.export_name(f),
-        env.has_init_attr(f),
-        env.regular_init_fn_name(f).map(|n| n.to_string()),
-        // spec 047 FR6: the bounds its kernel type gives its parameters and result.
-        format!("{:?}", env.facts(f)),
-    )
-        .hash(&mut h);
-    Some(h.finish())
-}
-
-/// An environment that records the declarations of other modules the compiler looks up.
-struct Recording {
-    inner: Arc<dyn JitEnv>,
-    local: crate::code::FxSet<Name>,
-    reads: slean_base::sync::Mutex<std::collections::BTreeSet<Name>>,
-}
-
-impl Recording {
-    fn read(&self, f: &Name) {
-        if !self.local.contains(f) {
-            self.reads.lock().unwrap().insert(f.clone());
-        }
-    }
-}
-
-impl crate::interp::Env for Recording {
-    fn code(&self, f: FnId) -> Option<Arc<crate::code::Code>> {
-        self.inner.code(f)
-    }
-    fn symbol_stem(&self, f: &Name) -> String {
-        self.read(f);
-        self.inner.symbol_stem(f)
-    }
-    fn export_name(&self, f: &Name) -> Option<String> {
-        self.read(f);
-        self.inner.export_name(f)
-    }
-    fn has_init_attr(&self, f: &Name) -> bool {
-        self.read(f);
-        self.inner.has_init_attr(f)
-    }
-    fn regular_init_fn_name(&self, f: &Name) -> Option<Name> {
-        self.read(f);
-        self.inner.regular_init_fn_name(f)
-    }
-    fn sorry_dep(&self, f: &Name) -> Option<Name> {
-        self.inner.sorry_dep(f)
-    }
-    fn main_returns_uint32(&self) -> bool {
-        self.inner.main_returns_uint32()
-    }
-    fn identity(&self) -> (usize, usize) {
-        self.inner.identity()
-    }
-    fn closure_ctx(&self) -> (crate::abi::Obj, crate::abi::Obj) {
-        self.inner.closure_ctx()
-    }
-}
-
-impl JitEnv for Recording {
-    fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
-        self.read(f);
-        self.inner.decl(f)
-    }
-
-    fn facts(&self, f: &Name) -> Option<Arc<crate::facts::DeclFacts>> {
-        // spec 047 FR6: the object depends on the facts it was compiled with, its own module's
-        // declarations' too (their kernel types can change while their IR stays the same).
-        self.reads.lock().unwrap().insert(f.clone());
-        self.inner.facts(f)
-    }
+    /// spec 015 FR7: the object is up to date while its own module is unchanged and these hold.
+    pub reads: Reads,
 }
 
 /// Compiles the IR of module `info` (declarations from `env`) to an ELF object file at `out`.
@@ -976,17 +888,12 @@ fn compile_module_opts(
     summary: Option<Arc<super::escape::Summary>>,
     executable: bool,
 ) -> Result<Stats, String> {
-    let rec = Arc::new(Recording {
-        inner: env.clone(),
-        local: info.decls.iter().cloned().collect(),
-        reads: Default::default(),
-    });
+    let own = info.decls.iter().cloned().collect();
+    // spec 047 FR6: an executable's object is built again when any part of a module it imports
+    // changes, its types included; the packages' library is not.
+    let rec = Arc::new(Recording::new(env, own, executable));
     let mut stats = compile_module_with(rec.clone(), info, out, summary, executable)?;
-    let reads = std::mem::take(&mut *rec.reads.lock().unwrap());
-    stats.reads = reads
-        .into_iter()
-        .filter_map(|f| signature_hash(&*env, &f).map(|h| (f, h)))
-        .collect();
+    stats.reads = rec.reads();
     Ok(stats)
 }
 
@@ -1003,7 +910,7 @@ fn closure_specialize(
     let mut round: Vec<Arc<Decl>> = funcs.clone();
     for _ in 0..3 {
         let spec = crate::conv::closure_spec::plan(&round, &|f: &Name| {
-            overlay.get(f).cloned().or_else(|| env.decl(f))
+            overlay.get(f).cloned().or_else(|| env.body(f))
         });
         if spec.rewritten.is_empty() && spec.copies.is_empty() {
             break;
@@ -1037,8 +944,19 @@ fn closure_specialize(
     }
 }
 
+/// The signature of `f` as the unit has it now (the first of `made` holding it: a pass's rewrite of a
+/// function, or a copy it made), else as `env` gives it.
+fn signature_in(made: &[&FxMap<Name, Arc<Decl>>], f: &Name, env: &dyn JitEnv) -> Option<Signature> {
+    match made.iter().find_map(|m| m.get(f)) {
+        Some(d) => Some(Signature::new(d.clone())),
+        None => env.signature(f),
+    }
+}
+
+/// The object of module `info` at `out`. Its passes are given a [`Recording`], not an environment:
+/// what they read of other modules is on record (spec 015 FR7).
 fn compile_module_with(
-    env: Arc<dyn JitEnv>,
+    env: Arc<Recording>,
     info: Arc<ModuleInfo>,
     out: &Path,
     batch_summary: Option<Arc<super::escape::Summary>>,
@@ -1111,11 +1029,11 @@ fn compile_module_with(
             if inits.contains(n) || grounds.contains_key(&intern(n)) {
                 continue;
             }
-            let Some(d) = env.decl(n) else {
+            let Some(d) = env.body(n) else {
                 continue;
             };
             if let Some((nodes, root)) = ground_body(&d, &grounds) {
-                let sym = jit.c_name(&d);
+                let sym = jit.c_name(&*d);
                 let g = emit_ground(&mut jit, &sym, &nodes, root)?;
                 grounds.insert(intern(n), g);
                 added = true;
@@ -1127,14 +1045,14 @@ fn compile_module_with(
     }
     for n in &info.decls {
         let d = env
-            .decl(n)
+            .body(n)
             .ok_or_else(|| format!("{}: no IR for {n}", info.name))?;
         if !matches!(&*d, Decl::Fdecl { .. }) {
             continue;
         }
         if d.params().is_empty() {
             let ty = d.result_type().clone();
-            let sym = jit.c_name(&d);
+            let sym = jit.c_name(&*d);
             let closed = is_closed_term(n);
             let linkage = if closed {
                 Linkage::Local
@@ -1217,7 +1135,7 @@ fn compile_module_with(
     // spec 046 FR11: a read of a constant whose value is a small scalar built from literals is
     // that literal.
     for d in funcs.iter_mut() {
-        if let Some(rw) = crate::conv::scalar_const::fold(d, &|f: &Name| env.decl(f)) {
+        if let Some(rw) = crate::conv::scalar_const::fold(d, &|f: &Name| env.body(f)) {
             *d = Arc::new(rw);
             overlay_decls.insert(d.name().clone(), d.clone());
         }
@@ -1245,11 +1163,11 @@ fn compile_module_with(
         s
     } else {
         Arc::new(super::escape::analyze(&funcs, &|f: &Name| {
-            overlay_decls.get(f).cloned().or_else(|| env.decl(f))
+            signature_in(&[&overlay_decls], f, &*env)
         }))
     };
     // Each function's body as the passes above left it, for `inline_calls_charging` and
-    // `stack_alloc::plan` (`env.decl` gives it as Lean compiled it).
+    // `stack_alloc::plan` (`env.body` gives it as Lean compiled it).
     let all_funcs_map: FxMap<Name, Arc<Decl>> = funcs
         .iter()
         .map(|d| (d.name().clone(), d.clone()))
@@ -1269,7 +1187,7 @@ fn compile_module_with(
             if !module_fns.contains(f) {
                 return None;
             }
-            env.decl(f)
+            env.body(f)
         };
         let inlined = super::inline::inline_calls_charging(d, &callee);
         let alloc_charges = inlined
@@ -1278,11 +1196,7 @@ fn compile_module_with(
             .unwrap_or_default();
         let d_inlined: &Decl = inlined.as_ref().map_or(&**d, |(d, _)| d);
         let planned = super::stack_alloc::plan(d_inlined, &summary, &|f: &Name| {
-            all_funcs_map
-                .get(f)
-                .cloned()
-                .or_else(|| overlay_decls.get(f).cloned())
-                .or_else(|| env.decl(f))
+            signature_in(&[&all_funcs_map, &overlay_decls], f, &*env)
         });
         let mut stack_ctors = crate::code::FxSet::default();
         let mut stack_checks = crate::code::FxSet::default();
@@ -1331,9 +1245,10 @@ fn compile_module_with(
             .map(|pf| (pf.decl.name().clone(), pf.decl.clone()))
             .collect();
         let inline = |g: &Name| {
-            matches!(jit.env.decl(g).as_deref(), Some(Decl::Extern { ext, .. })
-                if matches!(c_extern_entry(ext), Some(ExternEntry::Standard(_, sym))
-                    if ops::has_inline(sym)))
+            jit.env.signature(g).is_some_and(|d| {
+                matches!(d.ext().and_then(c_extern_entry), Some(ExternEntry::Standard(_, sym))
+                    if ops::has_inline(sym))
+            })
         };
         let versioned = std::cell::RefCell::new(FxMap::<Name, bool>::default());
         let callee = |f: &Name| {
@@ -1364,7 +1279,7 @@ fn compile_module_with(
             overlay_decls
                 .get(f)
                 .cloned()
-                .or_else(|| env.decl(f))
+                .or_else(|| env.body(f))
                 .and_then(|d| crate::conv::mv::constant_ctor(&d))
         };
         let plans = crate::conv::mv::plans(&decls, &|d| jit.mv_eligible(d), &constant);
@@ -1745,7 +1660,7 @@ impl InitFn<'_, '_> {
             .t
             .jit
             .env
-            .decl(f)
+            .signature(f)
             .ok_or_else(|| format!("unknown initializer '{f}'"))?;
         if !c_params(decl.params(), false).is_empty() {
             return Err(format!("initializer {f} takes parameters"));
@@ -1839,7 +1754,7 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     let main = Name::from_dotted("main");
     let decl = jit
         .env
-        .decl(&main)
+        .signature(&main)
         .ok_or_else(|| format!("{}: no IR for main", info.name))?;
     let takes_args = match decl.params().len() {
         1 => false,
@@ -1993,7 +1908,7 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
 /// Emits `initialize_<phase><pkg>_<Module>` (`emitInitFn`).
 fn init_fn(
     jit: &mut Jit,
-    env: &Arc<dyn JitEnv>,
+    env: &Recording,
     info: &ModuleInfo,
     phases: IrPhases,
 ) -> Result<(), String> {
@@ -2389,7 +2304,7 @@ pub fn compile_modules(
         let mut own = vec![];
         for m in mods {
             for n in &m.decls {
-                if let Some(d) = env.decl(n)
+                if let Some(d) = env.body(n)
                     && matches!(&*d, Decl::Fdecl { .. })
                     && !d.params().is_empty()
                 {
@@ -2397,7 +2312,7 @@ pub fn compile_modules(
                 }
             }
         }
-        Arc::new(super::escape::analyze(&own, &|f: &Name| env.decl(f)))
+        Arc::new(super::escape::analyze(&own, &|f: &Name| env.signature(f)))
     });
     let results = slean_base::sync::Mutex::new(Vec::new());
     std::thread::scope(|s| {
@@ -2775,22 +2690,37 @@ pub fn compiler_key() -> String {
 /// without Lake's records (the core's), the holding pack's identity, which changes with the module
 /// (slean-pack's `held_ir_hash`, which looks the pack up once).
 pub fn ir_hash(ir: &Path) -> Result<String, String> {
-    let mut h = ir.as_os_str().to_owned();
+    // A module a pack holds: Lake's hash of its `.ir` part when it has one (the module system's
+    // IR), else of the part `ir` names, as its `.hash` file would hold it, so the update and the
+    // loader agree whichever path they name. It stays the same when the module pack is compacted
+    // into its package pack, whose identity (for a pack without Lake's records) changes with each
+    // of its modules.
+    file_hash(ir, slean_pack::adapter::held_ir_hash)
+}
+
+/// spec 015 FR71: what tells an update whether a module changed at all since its object was found
+/// current, before anything of it is read: the hashes of its IR and of its `.olean`, which holds
+/// what the compiler reads and a module system's `.ir` lacks (export names, builtin initializers,
+/// `meta` marks). `ir` is the file holding its IR, or its `.olean`, as [`ir_hash`]'s.
+pub fn module_key(ir: &Path) -> Result<String, String> {
+    let olean = file_hash(&ir.with_extension("olean"), |p| {
+        let part = slean_pack::adapter::held_part_hash(p).map(|h| h.to_string());
+        part.or_else(|| slean_pack::adapter::held_ir_hash(p))
+    })?;
+    Ok(format!("{} {olean}", ir_hash(ir)?))
+}
+
+/// Lake's hash of the file `path` (`<path>.hash`), else a hash of its bytes, else, with no file
+/// there, what `held` says of the pack holding it.
+fn file_hash(path: &Path, held: impl Fn(&Path) -> Option<String>) -> Result<String, String> {
+    let mut h = path.as_os_str().to_owned();
     h.push(".hash");
     if let Ok(s) = std::fs::read_to_string(&h) {
         return Ok(s.trim().to_string());
     }
-    let bytes = match std::fs::read(ir) {
+    let bytes = match std::fs::read(path) {
         Ok(b) => b,
-        Err(e) => {
-            // A module a pack holds: Lake's hash of its `.ir` part when it has one (the module
-            // system's IR), else of the part `ir` names, as its `.hash` file would hold it, so
-            // the update and the loader agree whichever path they name. It stays the same when
-            // the module pack is compacted into its package pack, whose identity (below, for a
-            // pack without Lake's records) changes with each of its modules.
-            return slean_pack::adapter::held_ir_hash(ir)
-                .ok_or_else(|| format!("{}: {e}", ir.display()));
-        }
+        Err(e) => return held(path).ok_or_else(|| format!("{}: {e}", path.display())),
     };
     use std::hash::Hasher;
     let mut f = crate::code::FxHasher::default();

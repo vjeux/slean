@@ -4790,10 +4790,17 @@ fn ir_name(n: &Name) -> slean_ir::name::Name {
 /// object stands for both variants (`export`). Built once its IR artifacts are (`<mod>:irArts`,
 /// whose job completes with the module's build), unless the object is up to date with its trace
 /// (`<mod> (o)`: the module's importAll trace, its setup's, the toolchain's and the C compiler's
-/// arguments), kept beside it (`<mod>.c.o.export.trace`, `<mod>.c.o.noexport.trace`). A module the
-/// AOT compiler refuses (a declaration with no code it emits, such as an `@[extern]` it has no C
-/// implementation for) compiles its C (`compile_c`) with the toolchain's cc instead, as without
-/// it. The job's trace is the object's, as `buildO`'s.
+/// arguments, and what it is compiled from, below), kept beside it (`<mod>.c.o.export.trace`,
+/// `<mod>.c.o.noexport.trace`). A module the AOT compiler refuses (a declaration with no code it
+/// emits, such as an `@[extern]` it has no C implementation for) compiles its C (`compile_c`) with
+/// the toolchain's cc instead, as without it. The job's trace is the object's, as `buildO`'s.
+///
+/// spec 017 FR64: the module's C holds none of its imports' code, so the setup's trace covers, for a
+/// module of the module system, only what its imports show (their public `.olean`s): stock Lake's
+/// object needs no more. This one is compiled from the module's IR and its imports', whose functions
+/// and constants it holds copies of (spec 046), however far away the module defining them is and
+/// whatever kind of import reaches it: its trace has the module's `.ir` and every part of every module
+/// it imports (`legacyTransTrace`).
 #[allow(clippy::too_many_arguments)]
 fn rec_build_ir_to_o(
     m: Obj,
@@ -4824,6 +4831,8 @@ fn rec_build_ir_to_o(
         let m = ms.get();
         let pj = jm.fetch_info(infos::presetup(m.clone()))?;
         let presetup = jm.await_job(pj)?;
+        let ij = jm.fetch_info(infos::module_import_info(m.clone()))?;
+        let import_info = jm.await_job(ij)?;
         let iat = import_all_trace(jm, m, &arts)?;
         let weak: Vec<String> = strings(&md::module_weak_leanc_args(m.clone()));
         let mut leanc: Vec<String> = md::module_leanc_args(m)
@@ -4840,10 +4849,17 @@ fn rec_build_ir_to_o(
             );
             crate::build::trace::hash_mix(acc, h)
         });
+        let mut code = tmix(iat, field(&import_info, 5).clone());
+        if let Some(ir) = some_art(arts.ctor().expect("a ModuleOutputArtifacts").field(5)) {
+            code = tmix(code, art_trace(&ir));
+        }
+        // The files it is compiled from, whose newest one `--old` compares its age with, as
+        // `buildO` the C file's.
+        let newest = lean_types::init::system::io::SystemTime::cast_ref(field(&code, 2)).clone();
         let dep_trace = tmix(
             tmix(
                 tmix(
-                    tmix(nil_t(&format!("{} (o)", mod_name_str(m))), iat),
+                    tmix(nil_t(&format!("{} (o)", mod_name_str(m))), code),
                     field(&presetup, 1).clone(),
                 ),
                 jm.lean_trace(),
@@ -4865,7 +4881,6 @@ fn rec_build_ir_to_o(
             o_file.clone(),
             &LString::new("trace"),
         );
-        let old = lean_types::init::system::io::SystemTime::cast_ref(field(&presetup, 2)).clone();
         let (ms2, arts2, o2) = (
             lean_obj::Shared::new(m.clone()),
             lean_obj::Shared::new(arts.clone()),
@@ -4944,7 +4959,7 @@ fn rec_build_ir_to_o(
         })
         .into_obj();
         let art = crate::build::common::build_file_artifact_in(
-            jm, &o_file, "o", &dep_trace, &o_trace, build, &old,
+            jm, &o_file, "o", &dep_trace, &o_trace, build, &newest,
         )?;
         jm.set_trace(art_trace(&art));
         Ok(field(&art, 1).clone())

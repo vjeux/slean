@@ -29,7 +29,7 @@ pub const MAX_SMALL: u128 = (1 << 63) - 1;
 /// An inclusive range of natural numbers; `hi == None` stands for unbounded (`+∞`), enforced by
 /// type so arithmetic (`sub`, `div`, `mod`, `shiftRight`, `log2`, `refine`) can never treat an
 /// unbounded upper bound as a finite number `2^128 - 1` (spec 047 FR2, FR11).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub struct Range {
     pub lo: u128,
     pub hi: Option<u128>,
@@ -120,7 +120,7 @@ fn pow2_minus_1(w: u128) -> Option<u128> {
 }
 
 /// What a value of a declaration's parameter or result is known to be from its kernel type.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum ValFact {
     /// Nothing.
     Any,
@@ -155,7 +155,7 @@ impl ValFact {
 
 /// The facts the kernel type of a declaration gives its IR declaration: one per IR parameter, in
 /// order, and the result's.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DeclFacts {
     pub params: Vec<ValFact>,
     pub ret: ValFact,

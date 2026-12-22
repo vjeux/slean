@@ -22,9 +22,10 @@ use crate::types::*;
 /// and constants that are not is the same in every session, so its module's once-cell may keep
 /// it; Lean's own constants are the process's.
 pub(super) struct SessionDependence<'e> {
-    pub decl: &'e dyn Fn(&Name) -> Option<Arc<Decl>>,
+    pub signature: &'e dyn Fn(&Name) -> Option<Signature>,
+    pub body: &'e dyn Fn(&Name) -> Option<Arc<Decl>>,
     /// Whether a declaration is a package's (its C symbol has the packages' prefix).
-    pub package: &'e dyn Fn(&Decl) -> bool,
+    pub package: &'e dyn Fn(&Signature) -> bool,
     /// Whether a constant is a package's `[init]` declaration.
     pub regular_init: &'e dyn Fn(&Name) -> bool,
 }
@@ -43,14 +44,14 @@ impl SessionDependence<'_> {
         }
         // (a constant cannot depend on itself; the provisional answer is the safe one)
         memo.insert(id, true);
-        let r = match (self.decl)(f) {
+        let r = match (self.signature)(f) {
             None => true,
             Some(d) if !(self.package)(&d) => false,
-            Some(d) => {
+            Some(_) => {
                 (self.regular_init)(f)
-                    || match &*d {
-                        Decl::Fdecl { body, .. } => self.body(body, memo),
-                        Decl::Extern { .. } => true,
+                    || match (self.body)(f).as_deref() {
+                        Some(Decl::Fdecl { body, .. }) => self.body(body, memo),
+                        _ => true,
                     }
             }
         };
@@ -62,13 +63,13 @@ impl SessionDependence<'_> {
     fn body(&self, b: &FnBody, memo: &mut FxMap<FnId, bool>) -> bool {
         for i in &b.instrs {
             let dependent = match i {
-                Instr::Vdecl(_, _, Expr::Fap(g, ys)) => match (self.decl)(g) {
+                Instr::Vdecl(_, _, Expr::Fap(g, ys)) => match (self.signature)(g) {
                     None => true,
                     Some(_) if ys.is_empty() => self.constant(g, memo),
                     Some(d) if (self.package)(&d) => true,
                     Some(_) => self.effectful(g, memo, &mut Vec::new()),
                 },
-                Instr::Vdecl(_, _, Expr::Pap(g, _)) => match (self.decl)(g) {
+                Instr::Vdecl(_, _, Expr::Pap(g, _)) => match (self.signature)(g) {
                     None => true,
                     Some(d) => (self.package)(&d),
                 },
@@ -98,7 +99,7 @@ impl SessionDependence<'_> {
         if on.contains(&id) {
             return false;
         }
-        let r = match (self.decl)(g).as_deref() {
+        let r = match (self.body)(g).as_deref() {
             None => true,
             Some(Decl::Extern { ext, .. }) => match c_extern_entry(ext) {
                 Some(ExternEntry::Standard(_, sym) | ExternEntry::Inline(_, sym)) => {
@@ -120,7 +121,7 @@ impl SessionDependence<'_> {
     fn body_effectful(&self, b: &FnBody, memo: &mut FxMap<FnId, bool>, on: &mut Vec<FnId>) -> bool {
         for i in &b.instrs {
             let effectful = match i {
-                Instr::Vdecl(_, _, Expr::Fap(g, _)) => match (self.decl)(g) {
+                Instr::Vdecl(_, _, Expr::Fap(g, _)) => match (self.signature)(g) {
                     Some(d) if (self.package)(&d) => false,
                     _ => self.effectful(g, memo, on),
                 },
@@ -220,11 +221,13 @@ mod tests {
         ]
         .into_iter()
         .collect();
-        let decl = |g: &Name| decls.get(g).cloned();
-        let package = |d: &Decl| d.name().to_string().starts_with("Pkg.");
+        let body = |g: &Name| decls.get(g).cloned();
+        let signature = |g: &Name| body(g).map(Signature::new);
+        let package = |d: &Signature| d.name().to_string().starts_with("Pkg.");
         let regular_init = |g: &Name| g.to_string() == "Pkg.initVal";
         let analysis = SessionDependence {
-            decl: &decl,
+            signature: &signature,
+            body: &body,
             package: &package,
             regular_init: &regular_init,
         };

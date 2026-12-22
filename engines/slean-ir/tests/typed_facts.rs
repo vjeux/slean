@@ -55,7 +55,7 @@ impl Env for Decls {
 }
 
 impl JitEnv for Decls {
-    fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
+    fn body(&self, f: &Name) -> Option<Arc<Decl>> {
         self.decls.get(f).cloned()
     }
     fn facts(&self, f: &Name) -> Option<Arc<DeclFacts>> {
@@ -348,35 +348,29 @@ fn literal_divisors_drop_the_zero_test() {
     assert!(abi::lean_is_scalar(lie), "a scalar under a false proof");
 }
 
-/// spec 047 FR6: an object compiled with a declaration's facts depends on them, its own module's
-/// declarations' included: the signature hash its staleness check compares changes with the facts
-/// alone (the IR the same), and compiling the module records the facts it read.
+/// spec 047 FR6, spec 015 FR7: an executable's object records the facts it was compiled with, its
+/// own module's declarations' included, and is not current once they change, the IR the same. An
+/// object of the packages' library is compiled without them: what loads it compares its modules' IR
+/// alone, so it would go on running code made for a bound the module no longer has.
 #[test]
-fn object_code_depends_on_the_facts_it_read() {
+fn an_object_is_not_current_once_the_facts_it_was_compiled_with_change() {
     setup();
     let f = Name::from_dotted("Test.add");
-    let with = |facts: Option<DeclFacts>| {
+    let with = |n: u128| {
+        let facts = DeclFacts {
+            params: vec![below(n), below(n)],
+            ret: ValFact::Any,
+            lens: vec![],
+            insts: vec![],
+        };
         Arc::new(Decls {
             decls: decls(),
-            facts: facts
-                .map(|d| HashMap::from([(f.clone(), Arc::new(d))]))
-                .unwrap_or_default(),
+            facts: HashMap::from([(f.clone(), Arc::new(facts))]),
         })
     };
-    let fin = |n: u128| DeclFacts {
-        params: vec![below(n), below(n)],
-        ret: ValFact::Any,
-        lens: vec![],
-        insts: vec![],
-    };
-    let hash = |env: Arc<Decls>| slean_ir::jit::aot::signature_hash(&*env, &f).unwrap();
-    assert_ne!(hash(with(None)), hash(with(Some(fin(256)))));
-    assert_ne!(hash(with(Some(fin(256)))), hash(with(Some(fin(512)))));
-    assert_eq!(hash(with(Some(fin(256)))), hash(with(Some(fin(256)))));
-
     let dir = std::env::temp_dir().join(format!("slean-typed-facts-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let info = slean_ir::fileenv::ModuleInfo {
+    let info = Arc::new(slean_ir::fileenv::ModuleInfo {
         name: Name::from_dotted("Test"),
         package: None,
         is_module: false,
@@ -385,14 +379,24 @@ fn object_code_depends_on_the_facts_it_read() {
         inits: vec![],
         meta: Default::default(),
         uses_lean: false,
+    });
+    use slean_ir::jit::{aot, reads};
+    let current = |r: &reads::Reads, env: Arc<Decls>| r.hold(|n, q| reads::answer(&*env, n, q));
+    let program = aot::compile_executable_module(with(256), info.clone(), &dir.join("p.o"))
+        .expect("compiled")
+        .reads;
+    assert!(current(&program, with(256)));
+    assert!(!current(&program, with(512)), "its own function's bound");
+    let library = |n: u128| {
+        let out = dir.join(format!("l{n}.o"));
+        let stats = aot::compile_module(with(n), info.clone(), &out).expect("compiled");
+        (stats.reads, std::fs::read(&out).unwrap())
     };
-    let stats =
-        slean_ir::jit::aot::compile_module(with(Some(fin(256))), Arc::new(info), &dir.join("t.o"))
-            .expect("compiled");
+    let (reads, code) = library(256);
+    assert!(current(&reads, with(512)));
     assert!(
-        stats.reads.iter().any(|(n, _)| *n == f),
-        "the module's own facts are among its reads: {:?}",
-        stats.reads
+        code == library(1 << 100).1,
+        "the same code whatever the bound"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

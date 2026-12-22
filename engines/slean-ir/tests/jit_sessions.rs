@@ -94,7 +94,7 @@ impl Env for Decls {
 static SHARED_COPIES: AtomicUsize = AtomicUsize::new(0);
 
 impl JitEnv for Decls {
-    fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
+    fn body(&self, f: &Name) -> Option<Arc<Decl>> {
         self.decls.get(f).cloned()
     }
 }

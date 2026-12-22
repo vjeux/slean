@@ -37,6 +37,7 @@ pub(crate) mod escape;
 mod inline;
 mod ops;
 mod perf_map;
+pub mod reads;
 pub mod seal;
 pub(crate) mod session_dependence;
 pub mod shim;
@@ -46,8 +47,15 @@ mod stack_alloc;
 /// spec 003 FR21: `Send + Sync`: compiled batches and their compile threads keep it, so an
 /// environment over a thread's objects is no `JitEnv` (a shared copy of it is: [`Env::shared`]).
 pub trait JitEnv: Env + Send + Sync {
-    /// The IR declaration of `f`.
-    fn decl(&self, f: &Name) -> Option<Arc<Decl>>;
+    /// The IR declaration of `f`, its body included. spec 015 FR7: for what is compiled from the
+    /// body; code that only calls `f` asks for its [`JitEnv::signature`], and is not compiled again
+    /// when the body changes.
+    fn body(&self, f: &Name) -> Option<Arc<Decl>>;
+
+    /// The IR declaration of `f` but its body.
+    fn signature(&self, f: &Name) -> Option<Signature> {
+        self.body(f).map(Signature::new)
+    }
 
     /// spec 047 FR1: the facts the kernel type of `f`'s constant gives its IR declaration (none
     /// when `f` has no constant, its type says nothing, or the environment cannot read types).
@@ -309,7 +317,7 @@ fn hot_batch(
                 continue;
             }
         }
-        let Some(d) = env.decl(&n) else {
+        let Some(d) = env.body(&n) else {
             if id == code.id {
                 return Ok(None);
             }
@@ -326,7 +334,7 @@ fn hot_batch(
         // safely once it is.
         let b = n.str("_boxed");
         let bid = intern(&b);
-        let with_boxed = !in_batch.contains(&bid) && env.decl(&b).is_some();
+        let with_boxed = !in_batch.contains(&bid) && env.signature(&b).is_some();
         // Compiled by another batch now (or its boxed wrapper): left to it (the root too,
         // counted again from zero).
         let ids: &[FnId] = if with_boxed { &[id, bid] } else { &[id] };
@@ -427,18 +435,15 @@ fn keep(jit: Jit) {
 /// so it never calls itself. `None` for an extern without a C function this process has, or
 /// without a boxed version.
 pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> Option<usize> {
-    let d = env.decl(&code.name)?;
-    let Decl::Extern { ext, .. } = &*d else {
-        return None;
-    };
-    let Some(ExternEntry::Standard(_, sym)) = c_extern_entry(ext) else {
+    let d = env.signature(&code.name)?;
+    let Some(ExternEntry::Standard(_, sym)) = c_extern_entry(d.ext()?) else {
         return None;
     };
     if !ops::has_inline(sym) && abi::lookup_native(sym).is_null() {
         return None;
     }
     let b = code.name.str("_boxed");
-    if !matches!(env.decl(&b).as_deref(), Some(Decl::Fdecl { .. })) {
+    if env.signature(&b).is_none_or(|d| d.ext().is_some()) {
         return None;
     }
     let compiled = slean_base::panic::catching(|| {
@@ -876,23 +881,23 @@ enum Callee {
     /// A function of this module or a native one, by symbol, with its declaration.
     Direct {
         func: FuncId,
-        decl: Arc<Decl>,
+        decl: Signature,
         extern_c: bool,
     },
     /// A native function reached through its boxed wrapper (`f._boxed`, every parameter an
     /// owned object), as the interpreter calls native code.
-    Boxed { func: FuncId, decl: Arc<Decl> },
+    Boxed { func: FuncId, decl: Signature },
     /// An `extern` whose C function `lean.h` defines inline, emitted inline ([`ops`]).
-    Inline { cname: String, decl: Arc<Decl> },
+    Inline { cname: String, decl: Signature },
     /// A function only the interpreter can run.
-    Interp(Arc<Decl>),
+    Interp(Signature),
     /// A function compiled just in time earlier, at this address (its C signature), or, when it may
     /// be compiled again (spec 015 FR12's two tiers), at the address its entry slot holds then;
     /// a function of the batch being compiled through its slot, or `direct` while the slot is
     /// still empty. A slot read as empty falls back to `addr` or `direct`: never a call of 0.
     Absolute {
         addr: usize,
-        decl: Arc<Decl>,
+        decl: Signature,
         slot: Option<usize>,
         direct: Option<FuncId>,
     },
@@ -907,7 +912,7 @@ enum Callee {
     Unresolved,
     /// In object code, a function of another module of the library (spec 015 FR13): called
     /// through this object's lazy slot for its C symbol, resolved at its first use.
-    Lazy { sym: String, decl: Arc<Decl> },
+    Lazy { sym: String, decl: Signature },
 }
 
 /// Where compiled code goes.
@@ -1379,7 +1384,7 @@ impl Jit {
         Ok(())
     }
 
-    fn signature(&self, d: &Decl, extern_c: bool) -> ir::Signature {
+    fn signature(&self, d: &impl Callable, extern_c: bool) -> ir::Signature {
         let mut s = self.m_ref().make_signature();
         let ps = c_params(d.params(), extern_c);
         if takes_array(d.name(), ps.len()) {
@@ -1413,19 +1418,14 @@ impl Jit {
 
     /// The C symbol of a function: its `@[export]` name, else its symbol stem (the name the
     /// interpreter's native lookup uses; Lean's C backend also names `main` `_lean_main`).
-    fn c_name(&self, d: &Decl) -> String {
+    fn c_name(&self, d: &impl Callable) -> String {
         c_name_of(&*self.env, d)
-    }
-
-    /// The IR declaration of `f`, if the environment gives it.
-    fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
-        self.env.decl(f)
     }
 
     /// How to call `f`, declaring it in the module if needed; `caller` calls it (the probe log names
     /// it with a miss, spec 015 FR17).
     fn callee(&mut self, f: &Name, caller: FnId) -> Result<Callee, String> {
-        let Some(decl) = self.env.decl(f) else {
+        let Some(decl) = self.env.signature(f) else {
             // Just in time, a declaration the environment does not give now (spec 015 FR10) is
             // called through the interpreter, which raises the error when it is unknown.
             if !self.is_aot() {
@@ -1460,7 +1460,7 @@ impl Jit {
         if self.is_aot() {
             return self.aot_callee(f, decl);
         }
-        if let Decl::Extern { ext, .. } = &*decl {
+        if let Some(ext) = decl.ext() {
             // An `extern` with a C function: inline when `lean.h` defines it inline and we have
             // its lowering, else call it directly if this process has it as a symbol
             // (static-inline functions of `lean.h` are not symbols), else through the boxed
@@ -1613,7 +1613,7 @@ impl Jit {
     /// [`Jit::compile`] skips: [`compile_extern_boxed`]), local to this module and unregistered:
     /// its address.
     fn compile_one_unregistered(&mut self, n: &Name) -> Result<usize, String> {
-        let Some(d) = self.decl(n) else {
+        let Some(d) = self.env.body(n) else {
             return Err(format!("(interpreter) unknown declaration '{n}'"));
         };
         self.declare_defined(&d, Linkage::Local)?;
@@ -1644,12 +1644,12 @@ impl Jit {
         let batch: crate::code::FxSet<&Name> = todo.iter().map(|d| d.name()).collect();
         let lookup = |f: &Name| -> Option<Arc<Decl>> {
             if batch.contains(f) {
-                self.decl(f)
+                self.env.body(f)
             } else {
                 None
             }
         };
-        let summary = escape::analyze(todo, &|f: &Name| self.decl(f));
+        let summary = escape::analyze(todo, &|f: &Name| self.env.signature(f));
         todo.iter()
             .map(|d| {
                 let (inlined, charges) = match inline::inline_calls_charging(d, &lookup) {
@@ -1657,7 +1657,7 @@ impl Jit {
                     None => (None, Default::default()),
                 };
                 let cur: &Decl = inlined.as_ref().unwrap_or(d);
-                let planned = stack_alloc::plan(cur, &summary, &|f: &Name| self.decl(f));
+                let planned = stack_alloc::plan(cur, &summary, &|f: &Name| self.env.signature(f));
                 match planned {
                     Some((pd, s)) => (Some(pd), charges, s),
                     None => (inlined, charges, Default::default()),
@@ -1673,7 +1673,7 @@ impl Jit {
     ) -> Result<Vec<(Name, usize)>, String> {
         let mut todo = Vec::new();
         for n in names {
-            let Some(d) = self.decl(n) else {
+            let Some(d) = self.env.body(n) else {
                 return Err(format!("(interpreter) unknown declaration '{n}'"));
             };
             if !matches!(&*d, Decl::Fdecl { .. }) || d.params().is_empty() {
@@ -1683,7 +1683,8 @@ impl Jit {
             // wrapper compiled with the extern's implementation, if any. Compiling it here would
             // make it the extern's implementation (and call itself).
             if n.last_str() == Some("_boxed")
-                && matches!(self.decl(&n.prefix()).as_deref(), Some(Decl::Extern { .. }))
+                && let Some(d) = self.env.signature(&n.prefix())
+                && d.ext().is_some()
             {
                 continue;
             }
@@ -1880,7 +1881,7 @@ impl Jit {
     /// spec 046 FR3: the signature of `d`'s internal entry returning a constructor in registers:
     /// its standard entry's parameters, in the `tail` convention, returning the tag and `leaves`
     /// objects.
-    fn mv_signature(&self, d: &Decl, leaves: usize) -> ir::Signature {
+    fn mv_signature(&self, d: &impl Callable, leaves: usize) -> ir::Signature {
         let mut s = self.signature(d, false);
         s.call_conv = CallConv::Tail;
         s.returns = vec![AbiParam::new(types::I64); 1 + leaves];
@@ -1900,7 +1901,9 @@ impl Jit {
         plans: FxMap<Name, crate::conv::mv::Layout>,
     ) -> Result<(), String> {
         for (n, layout) in plans {
-            let Some(d) = self.decl(&n) else { continue };
+            let Some(d) = self.env.signature(&n) else {
+                continue;
+            };
             let sym = format!("{}$mv", self.c_name(&d));
             let sig = self.mv_signature(&d, layout.leaves);
             let id = self
@@ -2931,7 +2934,7 @@ impl Translator<'_, '_> {
             .env
             .code(self.self_id)
             .map(|c| entry_slot(&c).addr.as_ptr() as usize);
-        let decl = self.jit.decl(&name_of(self.self_id));
+        let decl = self.jit.env.signature(&name_of(self.self_id));
         match (slot, decl) {
             (Some(slot), Some(decl)) => {
                 let mut args = Vec::new();
@@ -3919,7 +3922,7 @@ impl Translator<'_, '_> {
         let Some((func, layout)) = self.jit.mv.get(&intern(f)).cloned() else {
             return Ok(false);
         };
-        let Some(decl) = self.jit.decl(f) else {
+        let Some(decl) = self.jit.env.signature(f) else {
             return Ok(false);
         };
         let same = self
@@ -4314,12 +4317,11 @@ impl Translator<'_, '_> {
             Callee::Interp(decl) => {
                 // Its entry slot, which holds its native code once it is compiled (spec 015
                 // FR10): called directly then, through the interpreter before.
-                let slot = match &*decl {
-                    Decl::Fdecl { .. } if !self.jit.is_aot() => {
-                        self.jit.env.code(intern(f)).map(|c| entry_slot(&c))
-                    }
-                    _ => None,
-                };
+                let code = decl.ext().is_none() && !self.jit.is_aot();
+                let slot = code
+                    .then(|| self.jit.env.code(intern(f)))
+                    .flatten()
+                    .map(|c| entry_slot(&c));
                 let ty = cl_ty(t);
                 let join = slot.map(|slot| {
                     let native = self.b.create_block();
@@ -4422,7 +4424,7 @@ impl Translator<'_, '_> {
         // A constant whose declaration the environment does not give now (spec 015 FR10) is
         // computed by the interpreter, below, which finds its native variable if it has one and
         // raises the error when it is unknown.
-        if let Some(decl) = self.jit.decl(f) {
+        if let Some(decl) = self.jit.env.signature(f) {
             let sym = self.jit.c_name(&decl);
             let p = abi::lookup_native(&sym);
             // (in a process running sessions, an ahead-of-time library's variable, which its
@@ -4557,9 +4559,11 @@ impl Translator<'_, '_> {
                 // A nullary `extern` with a C implementation is a C function call. Other nullary
                 // declarations are loaded as the interpreter loads them (`load`, `[init]` globals
                 // first), including `[init]`/`meta` declarations, which IR stores as opaque externs.
-                let is_extern = ys.is_empty()
-                    && matches!(self.jit.decl(c).as_deref(),
-                        Some(Decl::Extern { ext, .. }) if c_extern_entry(ext).is_some());
+                let is_extern =
+                    ys.is_empty()
+                        && self.jit.env.signature(c).is_some_and(|d| {
+                            d.ext().is_some_and(|ext| c_extern_entry(ext).is_some())
+                        });
                 if ys.is_empty() && !is_extern {
                     self.constant(c, t)?
                 } else {
@@ -5509,7 +5513,7 @@ fn compile_batch(
 }
 
 /// The C symbol of `d` in `env`: its `@[export]` name, else its symbol stem.
-pub(super) fn c_name_of(env: &dyn JitEnv, d: &Decl) -> String {
+pub(super) fn c_name_of(env: &dyn JitEnv, d: &impl Callable) -> String {
     let n = d.name();
     if let Some(e) = env.export_name(n)
         && !refused_symbol(&e)
@@ -5575,7 +5579,7 @@ mod test_env {
     }
 
     impl JitEnv for Decls {
-        fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
+        fn body(&self, f: &Name) -> Option<Arc<Decl>> {
             self.0.get(f).cloned()
         }
     }
