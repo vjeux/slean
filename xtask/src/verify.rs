@@ -652,7 +652,7 @@ fn run_suites(root: &Path, suites: &[String], files: &[&str]) -> Result<Vec<Stri
         match s.as_str() {
             "elab-smoke" => {
                 ensure_toolchain(root)?;
-                crate::elab_smoke::pre_push(root, files)?;
+                crate::elab_smoke::pre_push(root, files)?.map_or(Ok(()), Err)?;
             }
             "lake-smoke" => crate::lake_smoke::run(root)?,
             "executables" => {
@@ -731,7 +731,7 @@ fn run_suites(root: &Path, suites: &[String], files: &[&str]) -> Result<Vec<Stri
                     continue;
                 }
             },
-            "proof-check" => crate::proof_check::pre_push(root, files)?,
+            "proof-check" => crate::proof_check::pre_push(root, files)?.map_or(Ok(()), Err)?,
             other => return Err(format!("verify: unknown suite {other}")),
         }
         plan.push(format!("- {s}: PASS"));

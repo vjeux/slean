@@ -407,6 +407,9 @@ fn tcb_checks() -> Result<(), String> {
     Ok(())
 }
 
+/// What the last whole `pre-push` left out, when it left out something.
+pub(crate) const NOT_RUN: &str = "target/prepush-not-run.txt";
+
 /// The seconds each pre-push phase took, written to `target/prepush-timings.txt` when the run
 /// ends (a failed run too: `failed=<phase>`), for push's summary line in the push-log (spec 004
 /// FR13; the coordinator, Dec 10: the share of gen-check, build and tests in a landing).
@@ -502,6 +505,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // `cargo xtask push`'s retry after a clean rebase: the full checks passed on the previous
     // base; rerun only what the incoming commits (RANGE) can affect.
     let incoming = args.value("retry-incoming").map(String::from);
+    if incoming.is_none() && !args.has("batch-sides") {
+        let _ = std::fs::remove_file(repo_root().join(NOT_RUN));
+    }
     // The merge queue's check of a batch (spec 004 FR13): its sides (the commits landed since the
     // oldest pusher's check, then each queued push, as ranges) each passed the full pre-push;
     // rerun only what two sides can affect together.
@@ -747,7 +753,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             crate::lake_smoke::run(&root)?;
             let changed = changed?;
             let files: Vec<&str> = changed.lines().collect();
-            crate::elab_smoke::pre_push(&root, &files)
+            // (With that toolchain both always run.)
+            crate::elab_smoke::pre_push(&root, &files)?.map_or(Ok(()), Err)?;
+            crate::proof_check::pre_push(&root, &files)?.map_or(Ok(()), Err)
         })
     });
     // Agents' submissions type-check too (vjeux, Dec 20 15:10 PT: "I thought I said to have less
@@ -772,11 +780,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .map_err(|_| "pre-push: the Lake smoke check panicked".to_string())??;
     }
     phases.start("elab-smoke");
+    let mut not_run: Vec<String> = Vec::new();
     if !check_only && incoming.is_none() && sides.is_none() {
         let changed = git(&["diff", "--name-only", &format!("{base_ref}..HEAD")])?;
         let files: Vec<&str> = changed.lines().collect();
-        crate::elab_smoke::pre_push(&repo_root(), &files)?;
-        crate::proof_check::pre_push(&repo_root(), &files)?;
+        not_run.extend(crate::elab_smoke::pre_push(&repo_root(), &files)?);
+        not_run.extend(crate::proof_check::pre_push(&repo_root(), &files)?);
     }
     // spec 004 FR66 (DEC-7's one exception): a push touching the trusted kernel runs the kernel's
     // tests before it lands, the lander's union included; every other push runs none.
@@ -806,6 +815,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     phases.finish();
     println!("pre-push: OK, {ahead} commit(s) ({head}) ready to push onto origin/main {main}");
+    // Last, where it is read: twice on Dec 22 "all checks passed" was said of a run that had left one out.
+    // (A push's later runs, after a rebase, check less: `push` says it again at its end.)
+    if !not_run.is_empty() {
+        let left = not_run.join("; ");
+        std::fs::write(repo_root().join(NOT_RUN), &left).map_err(|e| format!("{NOT_RUN}: {e}"))?;
+        println!("pre-push: NOT RUN: {left}");
+    }
     Ok(())
 }
 

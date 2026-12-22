@@ -1591,6 +1591,13 @@ fn script_key(
     for (addr, name) in &t.hosts {
         k.str(addr).str(name);
     }
+    // What a test says of its machine, addresses and users, is of no use on another. (A container's
+    // `machine-id` is empty.)
+    for file in ["/etc/machine-id", "/proc/sys/kernel/hostname"] {
+        k.str(&std::fs::read_to_string(file).unwrap_or_default());
+    }
+    #[cfg(unix)]
+    k.u64(nix::unistd::getuid().as_raw().into());
     // The supplied tools are part of the environment.
     if side.shim_bin.is_some() {
         k.str("diff-shim").u64(crate::diff_shim::VERSION);
@@ -1760,8 +1767,10 @@ fn run_script_once(
     let mut spec = toolchain::clean_env(spec)
         .timeout(t.timeout)
         .env("PATH", path);
-    // spec 040 FR101: what it costs, whatever else the machine does.
-    spec.perf = process::perf_here();
+    // spec 040 FR101: what it costs, whatever else the machine does. (`perf stat` starts a program with
+    // SIGWINCH blocked, which Lean's tests of signals send themselves: they are not counted.)
+    let of_signals = |i: &PathBuf| names_a_signal(&side.tree.join(i));
+    spec.perf = process::perf_here() && !t.inputs.iter().any(of_signals);
     if matches!(t.kind, ScriptKind::Lake { .. }) {
         spec = spec.env("LAKE", "lake");
     }
@@ -1891,6 +1900,11 @@ fn run_script_once(
         ctx.cache.put(ns, &key, &r)?;
     }
     Ok(r)
+}
+
+/// Whether the file `p` speaks of signals.
+fn names_a_signal(p: &Path) -> bool {
+    std::fs::read_to_string(p).is_ok_and(|t| t.to_lowercase().contains("signal"))
 }
 
 /// Whether a slean script run crashed: killed by a signal, a child the script reports killed by one
@@ -3259,6 +3273,22 @@ mod tests {
         assert!(!reusable(true, &run(Exit::Code(1))));
         assert!(reusable(false, &run(Exit::Code(1))));
         assert!(reusable(false, &run(Exit::Code(0))));
+    }
+
+    /// spec 040 FR101: a test that speaks of signals runs without `perf stat`, which blocks one of them
+    /// (Dec 22: three of Lean's tests failed under it, with stock Lean too).
+    #[test]
+    fn a_test_of_signals_is_not_counted() {
+        let file = std::env::temp_dir().join(format!("slean-signals-{}.lean", std::process::id()));
+        for (text, signals) in [
+            ("let waiter ← Signal.Waiter.mk .sigwinch", true),
+            ("#eval 1", false),
+        ] {
+            std::fs::write(&file, text).unwrap();
+            assert_eq!(names_a_signal(&file), signals, "{text}");
+        }
+        std::fs::remove_file(&file).unwrap();
+        assert!(!names_a_signal(&file));
     }
 
     /// spec 040 FR34: a crashed slean run (a signal, a child killed by one, a crash message) is a
