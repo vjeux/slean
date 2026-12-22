@@ -135,7 +135,8 @@ fn an_external_is_read_by_its_class_and_dropped_once() {
     // SAFETY: a live object, borrowed for the reads.
     let b = unsafe { Borrowed::from_c(o) };
     assert!(b.external::<Counted>().is_some());
-    assert!(b.external::<slean_rt_core::mutex::BaseMutex>().is_none());
+    use slean_rt_core::mutex::{BaseMutex, Made};
+    assert!(b.external::<Made<BaseMutex>>().is_none());
     // SAFETY: a scalar, borrowed.
     assert!(
         unsafe { Borrowed::from_c(lean_box(3)) }

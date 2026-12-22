@@ -2658,10 +2658,8 @@ slean-rt-core	memcheck	BUSY	thread-local	thread	a flag of this thread, set and c
 slean-rt-core	memcheck	QUARANTINE	lock	process	memory checking's quarantine (`--memcheck` builds), below sessions
 slean-rt-core	memcheck	SITES	lock	process	memory checking's allocation sites (`--memcheck` builds), below sessions
 slean-rt-core	memcheck::config	CONFIG	once	immutable	memory checking's settings, read once from the process environment or configuration, before any session
-slean-rt-core	mutex::BaseCondvar::class	C	once	immutable	an external class, registered once: the same descriptor whatever ran before
-slean-rt-core	mutex::BaseMutex::class	C	once	immutable	an external class, registered once: the same descriptor whatever ran before
-slean-rt-core	mutex::BaseRecursiveMutex::class	C	once	immutable	an external class, registered once: the same descriptor whatever ran before
-slean-rt-core	mutex::BaseSharedMutex::class	C	once	immutable	an external class, registered once: the same descriptor whatever ran before
+slean-rt-core	mutex	OWN	lock	session-scoped	a SessionLocal: a session's own instances of the locks made before any session was (FR6)
+slean-rt-core	mutex::Made::class	C	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-rt-core	mutex::thread_token	NEXT	atomic	process	a counter giving each thread its token, which only needs to be unique
 slean-rt-core	mutex::thread_token	TOKEN	thread-local	thread	this thread's token for the runtime's reentrant mutexes: the runtime's machinery
 slean-rt-core	object	BACKTRACE_DEMANGLER	once	immutable	registered once at start-up, before any session: the same whatever ran before

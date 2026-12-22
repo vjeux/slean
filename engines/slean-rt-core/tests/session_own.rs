@@ -326,6 +326,89 @@ fn what_a_session_starts_is_its_own() {
     });
 }
 
+/// spec 044 FR6: a lock made before any session was (Lean has one, `eligibleHeaderDeclsMutex`) is each
+/// session's own: what one holds for ever, another takes at once, and the process's own code too. The
+/// threads of one session share it, and a lock that a session made is one lock wherever it goes.
+#[test]
+fn a_global_lock_is_each_session_s_own() {
+    use slean_rt_core::mutex::*;
+    in_a_child("a_global_lock_is_each_session_s_own", || {
+        /// Each kind of lock: how one is made, taken, taken unless somebody has it, and let go.
+        type Kind = (
+            unsafe extern "C-unwind" fn() -> *mut lean_object,
+            fn(usize),
+            fn(usize) -> bool,
+            fn(usize),
+        );
+        macro_rules! kind {
+            ($new:ident, $lock:ident, $try:ident, $unlock:ident) => {{
+                // SAFETY: a lock of this kind, alive to the end of the process.
+                let kind: Kind = (
+                    $new,
+                    |l| unsafe { drop($lock(l as *mut lean_object)) },
+                    |l| unsafe { $try(l as *mut lean_object) != 0 },
+                    |l| unsafe { drop($unlock(l as *mut lean_object)) },
+                );
+                kind
+            }};
+        }
+        let kinds = [
+            kind!(
+                lean_io_basemutex_new,
+                lean_io_basemutex_lock,
+                lean_io_basemutex_try_lock,
+                lean_io_basemutex_unlock
+            ),
+            kind!(
+                lean_io_baserecmutex_new,
+                lean_io_baserecmutex_lock,
+                lean_io_baserecmutex_try_lock,
+                lean_io_baserecmutex_unlock
+            ),
+            kind!(
+                lean_io_basesharedmutex_new,
+                lean_io_basesharedmutex_write,
+                lean_io_basesharedmutex_try_write,
+                lean_io_basesharedmutex_unlock_write
+            ),
+        ];
+        let make = |new: unsafe extern "C-unwind" fn() -> *mut lean_object| {
+            // SAFETY: an owned object, never released, which threads share.
+            unsafe {
+                let l = new();
+                slean_rt_core::object::lean_mark_mt(l);
+                l as usize
+            }
+        };
+        for (new, lock, try_lock, unlock) in kinds {
+            let global = session::run_pristine_tracking(|| make(new));
+            let elsewhere = move |l: usize| {
+                let there = session::carry(move || try_lock(l));
+                std::thread::spawn(there).join().unwrap()
+            };
+            for _ in 0..2 {
+                let held = run_apart(&sharing(false), move || {
+                    assert!(try_lock(global), "no other session holds it");
+                    let own = make(new);
+                    lock(own);
+                    (elsewhere(global), elsewhere(own), own)
+                });
+                let (again, own_again, own) = held.unwrap().unwrap();
+                assert!(!again && !own_again, "a lock is held");
+                assert!(!try_lock(own), "it is held here too");
+            }
+            assert!(elsewhere(global), "no session holds the process's own");
+            assert!(!elsewhere(global));
+            let free = run_apart(&sharing(false), move || {
+                lock(global);
+                unlock(global);
+                elsewhere(global)
+            });
+            assert!(free.unwrap().unwrap(), "let go");
+        }
+    });
+}
+
 /// spec 044 FR43: code of the process's own that loads a native library waits until the runs that share
 /// the process are over, whose tasks go on meanwhile: it waits on the only worker, whose place another
 /// waiting task was given already. None starts there from then on.
