@@ -27,7 +27,7 @@ use lean_types::lean::elab::term::term_elab_m::{
     TermSavedState, TermSavedStateApi as _, TermStateApi as _,
 };
 use lean_types::lean::expr::{Expr, MVarId};
-use lean_types::lean::meta::basic::{SavedStateApi as _, StateApi as _};
+use lean_types::lean::meta::basic::{PostponedEntryApi as _, SavedStateApi as _, StateApi as _};
 use lean_types::lean::metavar_context::MetavarContextApi as _;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
@@ -295,8 +295,8 @@ fn where_differs(cmp: &Cmp, a: &Obj, b: &Obj, depth: usize) -> String {
 /// `text` with generated ids numbered by first appearance, each kind on its own (DEC-9); a child
 /// generator's id is its whole path (`_uniq.7.12`, a proof elaborated on its own thread).
 fn normalize_ids(text: &str) -> String {
-    const KINDS: [&str; 4] = ["?m.", "?u.", "_uniq.", "_fvar."];
-    let mut maps: [HashMap<String, usize>; 4] = Default::default();
+    const KINDS: [&str; 5] = ["?m.", "?u.", "_uniq.", "_fvar.", "_mvar."];
+    let mut maps: [HashMap<String, usize>; 5] = Default::default();
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     'outer: while !rest.is_empty() {
@@ -416,7 +416,8 @@ struct Snapshot {
     pending: usize,
     error_infos: Vec<String>,
     level_error_infos: usize,
-    postponed: usize,
+    /// The postponed universe constraints, `lhs =?= rhs` each, in order.
+    postponed: Vec<String>,
     level_names: Obj,
     let_recs: usize,
     macro_scope: Obj,
@@ -577,7 +578,22 @@ impl Snapshot {
             pending,
             error_infos,
             level_error_infos: list_elems(el.level_m_var_error_infos().as_obj()).len(),
-            postponed: parray_elems(ms.postponed().as_obj()).len(),
+            postponed: parray_elems(ms.postponed().as_obj())
+                .iter()
+                .map(|p| {
+                    let p = lean_types::lean::meta::basic::PostponedEntry::cast_ref(p);
+                    let level = |l: &lean_types::lean::level::Level| {
+                        crate::core::rt::imports::message_data_to_string(
+                            crate::data::vocab::message_format::of_level(l.clone()),
+                        )
+                    };
+                    format!(
+                        "{} =?= {}",
+                        level(p.lhs()).as_str(),
+                        level(p.rhs()).as_str()
+                    )
+                })
+                .collect(),
             level_names: el.level_names().as_obj().clone(),
             let_recs: list_elems(el.let_recs_to_lift().as_obj()).len(),
             macro_scope: core.next_macro_scope().as_obj().clone(),
@@ -880,8 +896,8 @@ fn compare(m: &TermM<'_>, stx: &Syntax, kind: &Name, a: &Snapshot, b: &Snapshot)
     );
     check(
         "postponed universe constraints",
-        a.postponed.to_string(),
-        b.postponed.to_string(),
+        normalize_ids(&a.postponed.join("\n")),
+        normalize_ids(&b.postponed.join("\n")),
     );
     check(
         "let recs to lift",
