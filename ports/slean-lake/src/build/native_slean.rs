@@ -157,7 +157,7 @@ pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<String, P
     // pool from a worker that is one of its threads may run another build job meanwhile, one that
     // waits for this one (a deadlock when the workers were rayon's: Lake's tests/lake/tests/trace,
     // a numeric trace).
-    let files = std::thread::scope(|s| {
+    let files = slean_base::sync::scope(|s| {
         s.spawn(|| slean_pack::held::module_files(held, name))
             .join()
             .map_err(|_| "decoding panicked".to_string())

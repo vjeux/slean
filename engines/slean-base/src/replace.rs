@@ -32,7 +32,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         let file = d.join("sub/f");
         let writes: Vec<Vec<u8>> = (0..32u8).map(|i| vec![i; 4096 + usize::from(i)]).collect();
-        std::thread::scope(|s| {
+        crate::sync::scope(|s| {
             for w in &writes {
                 let file = &file;
                 s.spawn(move || {

@@ -168,7 +168,7 @@ fn key(ws: &Obj) -> Result<(String, String), String> {
         return Err("no dependency".into());
     }
     // The checkouts, at once.
-    let results: Vec<Result<(), String>> = std::thread::scope(|s| {
+    let results: Vec<Result<(), String>> = slean_base::sync::scope(|s| {
         let hs: Vec<_> = checks
             .iter()
             .map(|(dir, rev)| s.spawn(move || clean_at(dir, rev)))

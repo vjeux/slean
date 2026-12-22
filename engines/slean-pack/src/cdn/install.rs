@@ -816,7 +816,7 @@ fn unpack_lake_files(
     };
     let ileans: slean_base::sync::Mutex<Vec<(String, Vec<u8>, crate::ilean::Prepared)>> =
         slean_base::sync::Mutex::new(Vec::new());
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         for _ in 0..writers {
             s.spawn(|| {
                 loop {
