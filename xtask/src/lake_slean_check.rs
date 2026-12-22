@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod left_tasks;
+mod one_limit;
 
 /// `cargo xtask lake-slean-check [--slean BIN]`.
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -6028,6 +6029,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a file ends as `lean`'s process does, whatever tasks it leaves (spec 044 FR39)",
         left_wrong.is_empty(),
         left_wrong.join("\n"),
+    );
+    // 101. A build runs at most `LEAN_NUM_THREADS` modules at once: see [`one_limit`].
+    let limit_wrong = one_limit::wrong(&scratch.join("limit"), &lake, native_env[0])?;
+    step(
+        101,
+        "a build runs at most `LEAN_NUM_THREADS` modules at once, whatever runs them (spec 031 FR66)",
+        limit_wrong.is_empty(),
+        limit_wrong.join("\n"),
     );
     // 89. A package configuration elaborated in one workspace is taken by a fresh one with the
     // same trace (spec 031 FR120): the second workspace's `lakefile.olean` holds the bytes the
