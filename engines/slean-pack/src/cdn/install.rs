@@ -182,7 +182,7 @@ pub fn hydrated(object: &Path, entry: &Entry, cache: &Path) -> Result<PathBuf, S
             ) else {
                 return Ok(());
             };
-            let file = tmp.join(format!("{}{suffix}", name.replace('.', "/")));
+            let file = tmp.join(format!("{}{suffix}", slean_base::modname::stem(name)));
             let fail = |p: &Path, e: std::io::Error| crate::adapter::Error::Write(at(p, &e));
             if let Some(parent) = file.parent() {
                 std::fs::create_dir_all(parent).map_err(|e| fail(parent, e))?;
