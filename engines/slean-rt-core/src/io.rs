@@ -319,12 +319,30 @@ fn crt_to_uv_err(err: c_int) -> c_int {
     }
 }
 
-unsafe fn decode_uv_error_impl(code: c_int, posix: c_int, fname: b_lean_obj_arg) -> lean_obj_res {
+/// The C library's message for `errno` (`strerror`), which Lean v4.33.1's `lean_decode_io_error`
+/// reports.
+fn strerror(errnum: c_int) -> String {
+    // SAFETY: `strerror` returns a NUL-terminated string, valid until the next call on some thread;
+    // it is copied at once (glibc's texts for known errors are static).
+    unsafe {
+        core::ffi::CStr::from_ptr(libc::strerror(errnum))
+            .to_string_lossy()
+            .into_owned()
+    }
+}
+
+/// The `IO.Error` of the kind libuv's `code` has, holding `posix` as its code and `details`.
+unsafe fn decode_uv_error_impl(
+    code: c_int,
+    posix: c_int,
+    details: &str,
+    fname: b_lean_obj_arg,
+) -> lean_obj_res {
     use libc::*;
     // SAFETY: O2: the borrowed file name (or null) gets a reference for each error built with it;
     // the details string is fresh and passes on owned to Lean's error constructors.
     unsafe {
-        let details = crate::string::mk_string(&uv_strerror(code));
+        let details = crate::string::mk_string(details);
         let e = posix as u32;
         let has_f = !fname.is_null();
         let f = || {
@@ -403,7 +421,14 @@ pub unsafe extern "C-unwind" fn lean_decode_io_error(
     fname: b_lean_obj_arg,
 ) -> lean_obj_res {
     // SAFETY: the borrowed file name (or null) passes on borrowed.
-    unsafe { decode_uv_error_impl(crt_to_uv_err(errnum), errnum, fname) }
+    // Lean v4.33.1 takes `EBADMSG` for a wrong type of file, where libuv's `EPROTO` is a protocol
+    // error; the other kinds are those of the closest libuv code.
+    let kind = if errnum == libc::EBADMSG {
+        -libc::EISDIR
+    } else {
+        crt_to_uv_err(errnum)
+    };
+    unsafe { decode_uv_error_impl(kind, errnum, &strerror(errnum), fname) }
 }
 
 #[abi]
@@ -412,7 +437,8 @@ pub unsafe extern "C-unwind" fn lean_decode_uv_error(
     fname: b_lean_obj_arg,
 ) -> lean_obj_res {
     // SAFETY: as `lean_decode_io_error`.
-    unsafe { decode_uv_error_impl(errnum, -errnum, fname) }
+    // Lean v4.33.1 reports libuv's own (negative) code, as an unsigned number.
+    unsafe { decode_uv_error_impl(errnum, errnum, &uv_strerror(errnum), fname) }
 }
 
 pub(crate) fn errno() -> c_int {

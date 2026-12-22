@@ -305,6 +305,10 @@ fn child_environment(inherit: bool, vars: &[(CString, Option<CString>)]) -> Opti
         Vec::new()
     };
     for (k, v) in vars {
+        // `setenv` and `unsetenv` refuse an empty name and one holding `=`, which Lean's child ignores
+        if k.as_bytes().is_empty() || k.as_bytes().contains(&b'=') {
+            continue;
+        }
         env.retain(|(ek, _)| ek.as_slice() != k.as_bytes());
         if let Some(v) = v {
             env.push((k.as_bytes().to_vec(), v.as_bytes().to_vec()));
