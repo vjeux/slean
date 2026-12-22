@@ -276,19 +276,29 @@ def exchange (e : Expr) : M Expr := do
     | .proj n i b => if k == 0 && other n != n then some (.proj (other n) i b) else none
     | _ => none
 
-/-- Whether either kernel would count from a large number down to zero: one that a recursion goes through,
-or the second operand of an operation on what is no number. -/
-def counts (e : Expr) : Bool :=
+/-- Whether a kernel could count from a large number of the two terms down to zero: one that a recursion goes
+through, or an operand of an operation that is unfolded, for the other operand is no number in one of the
+terms, or it has a third one. -/
+def counts (env : Environment) (a b : Expr) : Bool :=
   let large (e : Expr) := (e.find? fun
     | .lit (.natVal n) => n > 1000
     | _ => false).isSome
-  (e.find? fun
-    | .app (.app (.app (.app (.const ``Nat.rec _) _) _) (.lam _ _ (.lam _ _ (.bvar 0) _) _)) k => large k
-    | .app (.app (.const op _) a) k => [``Nat.sub, ``Nat.div, ``Nat.mod, ``Nat.add].contains op && large k && !a.isRawNatLit
+  let arity (c : Name) := (env.find? c).elim 0 (·.type.getForallBinderNames.length)
+  let unfolds (e : Expr) := (e.find? fun
+    | .app (.app (.app (.app (.const ``Nat.rec _) _) _) (.lam _ _ (.lam _ _ (.bvar 0) _) _)) _ => true
+    | e@(.app f x) =>
+      (match f with
+        | .app (.const op _) a => [``Nat.sub, ``Nat.div, ``Nat.mod, ``Nat.add].contains op && !(a.isRawNatLit && x.isRawNatLit)
+        | _ => false)
+      || e.getAppNumArgs > match e.getAppFn with
+        | .const c _ => arity c
+        | .lam .. => e.getAppFn.getNumHeadLambdas
+        | _ => 0
     | _ => false).isSome
+  (large a || large b) && (unfolds a || unfolds b)
 
 /-- Two terms to ask about. -/
-partial def questions : M (Expr × Expr) := do
+partial def questions (env : Environment) : M (Expr × Expr) := do
   let a ← term (← choose [1, 1, 2, 2, 3])
   let b ← match ← rnd 14 with
     | 0 | 1 => term (← choose [0, 1, 1, 2])
@@ -307,7 +317,7 @@ partial def questions : M (Expr × Expr) := do
     | 10 | 11 => choose [mkConst ``Bool.true, mkConst ``Bool.false, mkConst ``True, lit 0, lit 1, mkConst ``True.intro]
     | 12 => atom
     | _ => pure a
-  if counts a || counts b then questions
+  if counts env a b then questions env
   else if ← oneIn 2 then return (b, a)
   else return (a, b)
 
@@ -360,7 +370,7 @@ run_meta do
     | .deterministicTimeout | .deepRecursion => "limit"
     | e => s!"({holds e})"
   for i in [first : first + count] do
-    let (a, b) := (questions.run { s := UInt64.ofNat (i * 2654435761 + 88172645463325252) }).1
+    let (a, b) := ((questions env).run { s := UInt64.ofNat (i * 2654435761 + 88172645463325252) }).1
     if show? then
       IO.println s!"  {a}\n  {b}"
       (← IO.getStdout).flush
