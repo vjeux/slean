@@ -3,6 +3,7 @@
 
 use crate::leantar::ltar;
 use crate::leantar::ltar::UnpackError;
+use rayon::ThreadPoolBuilder;
 use rayon::prelude::*;
 use std::borrow::Cow;
 use std::ffi::OsString;

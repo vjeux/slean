@@ -547,7 +547,7 @@ fn constants_by_module(
     let mut groups: std::collections::BTreeMap<(String, bool), (Name, Vec<Name>)> =
         Default::default();
     for d in decls {
-        let is_constant = JitEnv::decl(env, d)
+        let is_constant = (env.body(d))
             .is_some_and(|decl| matches!(&*decl, Decl::Fdecl { .. }) && decl.params().is_empty());
         if !is_constant || crate::jit::aot::is_closed_term(d) {
             continue;

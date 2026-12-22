@@ -580,7 +580,6 @@ fn format_offset_x(offset: &Exact, x: OffsetX) -> String {
         OffsetX::HourMinuteSecond => iso_offset(offset, false),
         OffsetX::HourMinuteSecondColon => iso_offset(offset, true),
     }
-    out
 }
 
 /// An offset's sign and the hour, minute and second of its magnitude (`PlainTime.ofSeconds`, which

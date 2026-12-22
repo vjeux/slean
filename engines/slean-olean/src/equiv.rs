@@ -10,12 +10,9 @@ use crate::image::{Image, Ptr};
 use crate::module::ModuleData;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-/// `ConstantInfo.thmInfo`'s constructor index (src/Lean/Declaration.lean).
+/// The constructor indices of `ConstantInfo.defnInfo` and `.thmInfo` (src/Lean/Declaration.lean).
 const DEFN_INFO: u8 = 1;
 const THM_INFO: u8 = 2;
-
-/// `ConstantInfo.defnInfo`'s constructor index.
-const DEFN_INFO: u8 = 1;
 
 /// `Expr.lit`'s constructor index (src/Lean/Expr.lean).
 const EXPR_LIT: u8 = 9;

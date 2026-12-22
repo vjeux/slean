@@ -1192,6 +1192,9 @@ fn compile_module(
     if executable && info.decls.contains(&Name::from_dotted("main")) {
         main_fn(&mut jit, &info)?;
     }
+    if !info.constants_of.is_empty() {
+        module_constants_table(&mut jit, &info)?;
+    }
     let add_heartbeats = jit.define_heartbeats_helper()?;
     let throw = jit.define_throw_helper()?;
     jit.one_meaning()?;
@@ -2101,58 +2104,17 @@ fn module_constants_table(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String
     for (i, (module, meta, decls)) in info.constants_of.iter().enumerate() {
         let sym = format!("_slean_module_constants_{i}");
         let sig = jit.m().make_signature();
-        let func = jit
-            .m()
-            .declare_function(&sym, Linkage::Local, &sig)
-            .map_err(|e| format!("{sym}: {e}"))?;
-        let target = jit.m_ref().target_config();
-        let mut fctx = std::mem::take(&mut jit.fctx);
-        let fresh = jit.m_ref().make_context();
-        let mut ctx = std::mem::replace(&mut jit.ctx, fresh);
-        ctx.func.signature = sig;
-        ctx.func.name = ir::UserFuncName::user(0, func.as_u32());
-        {
-            let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
-            let entry = b.create_block();
-            b.switch_to_block(entry);
-            let mut t = Translator {
-                jit: &mut *jit,
-                b,
-                vars: HashMap::new(),
-                self_id: intern(&info.name),
-                params: Vec::new(),
-                header: None,
-                callees: HashMap::new(),
-                defs: HashMap::new(),
-                facts: Facts::default(),
-                ranges: Default::default(),
-                versions: None,
-                hb: 0,
-                versioned: 0,
-                virt: Default::default(),
-                multi: HashMap::new(),
-            };
+        let func = define_c_fn(jit, info, &sym, Linkage::Local, sig, |t, _| {
             for d in decls {
-                let Some(c) = t.jit.unit().consts.get(&intern(d)).cloned() else {
-                    return Err(format!("{}: {d} is not a constant it defines", info.name));
-                };
-                if let (Some((cell, init)), false) = (c.once, c.closed) {
-                    let value = t.data_addr(c.value);
-                    t.once(value, cell, init, &c.ty);
+                if !t.jit.unit().consts.contains_key(&intern(d)) {
+                    return Err(format!("{d} is not a constant it defines"));
                 }
+                // (one built from literals has its value from the start)
+                t.once_constant_value(d);
             }
             t.b.ins().return_(&[]);
-            let Translator { mut b, .. } = t;
-            b.seal_all_blocks();
-            b.finalize(target);
-        }
-        jit.m()
-            .define_function(func, &mut ctx)
-            .map_err(|e| format!("{sym}: {e:?}"))?;
-        jit.record_unwind(func, &ctx)?;
-        jit.m().clear_context(&mut ctx);
-        jit.ctx = ctx;
-        jit.fctx = fctx;
+            Ok(())
+        })?;
         entries.push((jit.cstring(&module.to_string())?, *meta, func));
     }
     let sym = super::shim::EXE_SHIM_CONSTANTS;

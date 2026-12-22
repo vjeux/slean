@@ -4,7 +4,7 @@
 
 use super::duration::{BILLION, of_nanos, to_nanos};
 use super::exact::{Exact, bounded};
-use super::format::{days_in_month, is_leap, to_epoch_day};
+use super::format::to_epoch_day;
 use lean_obj::{Int, LThunk, Obj, Value as _};
 use lean_types::init::system::io_error::Error;
 use lean_types::lean_std::time::date::plain_date::{PlainDate, PlainDateApi as _};

@@ -321,29 +321,40 @@ fn plain_time_plus(pt: &Obj, nanos: &Exact) -> Obj {
     plain_time_of_nanos(&(nanos + time)).into_obj()
 }
 
+/// The `Nat` object `n`.
+fn nat(n: &Obj) -> Exact {
+    Exact::of(Int::of_nat(Nat::cast_ref(n)).as_obj())
+}
+
+/// `Duration.ofNanoseconds (d.toNanoseconds.val.tdiv i)`: rounded toward zero, by any number.
+fn duration_tdiv(d: &Obj, i: &Int) -> Obj {
+    let nanos = to_nanos(d).to_int().div(i);
+    of_nanos(&Exact::of(nanos.as_obj())).into_obj()
+}
+
 /// `instance : HMul Nat Duration Duration`'s `hMul i d` (Lean v4.37, Duration.lean), as above.
 #[lean_obj::lean_export("Std.Time.Duration.instHMulNat._lam_0", boxed)]
 pub fn duration_inst_hmul_nat_lam_0(i: Obj, d: &Obj) -> Obj {
-    duration_of_nanos(duration_nanos(d).mul(&Int::of_nat(Nat::cast_ref(&i))))
+    of_nanos(&(to_nanos(d) * nat(&i))).into_obj()
 }
 
 /// `instance : HMul Duration Nat Duration`'s `hMul d i` (Lean v4.37, Duration.lean), as above.
 #[lean_obj::lean_export("Std.Time.Duration.instHMulNat_1._lam_0", boxed)]
 pub fn duration_inst_hmul_nat_1_lam_0(d: &Obj, i: Obj) -> Obj {
-    duration_of_nanos(duration_nanos(d).mul(&Int::of_nat(Nat::cast_ref(&i))))
+    of_nanos(&(to_nanos(d) * nat(&i))).into_obj()
 }
 
 /// `instance : HDiv Duration Int Duration`'s `hDiv d i := Duration.ofNanoseconds
 /// (d.toNanoseconds.val.tdiv i)` (Lean v4.37, Duration.lean): rounded toward zero.
 #[lean_obj::lean_export("Std.Time.Duration.instHDivInt._lam_0", boxed)]
 pub fn duration_inst_hdiv_int_lam_0(d: &Obj, i: &Obj) -> Obj {
-    duration_of_nanos(duration_nanos(d).div(int(i)))
+    duration_tdiv(d, Int::cast_ref(i))
 }
 
 /// `instance : HDiv Duration Nat Duration`'s `hDiv d i` (Lean v4.37, Duration.lean), as above.
 #[lean_obj::lean_export("Std.Time.Duration.instHDivNat._lam_0", boxed)]
 pub fn duration_inst_hdiv_nat_lam_0(d: &Obj, i: Obj) -> Obj {
-    duration_of_nanos(duration_nanos(d).div(&Int::of_nat(Nat::cast_ref(&i))))
+    duration_tdiv(d, &Int::of_nat(Nat::cast_ref(&i)))
 }
 
 /// `instance : HAdd PlainTime Duration PlainTime`'s `hAdd pt d := PlainTime.ofNanoseconds
