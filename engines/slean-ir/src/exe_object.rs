@@ -14,9 +14,10 @@ use crate::name::Name;
 /// Compiles the IR of `module` (read with its imports', each where `dirs` says: their `.ir`/`.olean`
 /// files, or the packs holding them) to the object file `out` of an executable. A declaration
 /// this compiler emits no code for (an `@[extern]` with no C implementation it knows) is an
-/// error: the module's C file is compiled instead. `c`: the module's C, for the order of its
-/// initializers, which without it is an error too where the module's files do not say it (spec 015
-/// FR82).
+/// error: the module's C file is compiled instead. So is a name that two modules of these declare
+/// (spec 015 FR81): the C file has the symbols Lean's compiler gave each when the module was built. `c`:
+/// the module's C, for the order of its initializers, which without it is an error too where the module's
+/// files do not say it (FR82).
 pub fn module_object(
     module: &Name,
     dirs: &(impl ModuleDirs + ?Sized),
@@ -27,6 +28,10 @@ pub fn module_object(
     // scalar literals the code computes.
     crate::abi::load_process()?;
     let env = FileEnv::open_executable(module, dirs)?;
+    if let Some((f, by)) = env.declared_twice()?.first() {
+        let by: Vec<String> = by.iter().map(Name::to_string).collect();
+        return Err(format!("{f} is declared by {}", by.join(" and ")));
+    }
     let own = std::iter::once(module.clone()).collect();
     let info = env
         .module_infos_of(&own, &|_| true)?

@@ -36,6 +36,48 @@ fn outcome(exe: &Path, args: &[&str]) -> (Option<i32>, String, String) {
     )
 }
 
+/// spec 015 FR81: no object is made from the IR of a module where two modules among its own and those it
+/// imports declare one name, which the IR does not tell apart: `A`'s helper for `A.f`, and `B`'s
+/// function of that name. Each of the two alone has an object. Red first: `Main`'s object called `B`'s
+/// for `A`'s.
+#[test]
+fn a_module_whose_imports_share_a_name_is_compiled_from_its_c() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-one-name-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for (m, text) in [
+        (
+            "A",
+            "@[noinline] def A.f {α : Type} (x : α) (n : Nat) : Nat := if n = 0 then 1 else (fun (_ : α) => n * 2) x\n",
+        ),
+        ("B", "def A.f._redArg (n : Nat) : Nat := 700 + n\n"),
+        (
+            "Main",
+            "import A\nimport B\ndef main : IO Unit := IO.println s!\"{A.f \"x\" 3}\"\n",
+        ),
+    ] {
+        std::fs::write(dir.join(format!("{m}.lean")), text).unwrap();
+        run(Command::new(sysroot.join("bin").join("lean"))
+            .args(["-o", &format!("{m}.olean"), &format!("{m}.lean")])
+            .current_dir(&dir)
+            .env("LEAN_PATH", &dir));
+    }
+    let search = vec![dir.clone(), sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let object = |m: &str| {
+        let name = slean_ir::name::Name::from_dotted(m);
+        slean_ir::exe_object::module_object(&name, &search, &dir.join(format!("{m}.o")), None)
+    };
+    assert!(object("A").is_ok() && object("B").is_ok());
+    let refused = object("Main")
+        .map(|_| ())
+        .expect_err("two modules declare A.f._redArg");
+    assert!(refused.starts_with("A.f._redArg"), "{refused}");
+    assert!(refused.ends_with("is declared by A and B"), "{refused}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// spec 017 DEC-10: `lean_exe`'s objects made from the modules' IR, no C file and no C compiler:
 /// the program runs as the reference build's, its command line's arguments passed to `main`, its
 /// `UInt32` the exit code, and an uncaught error reported with exit code 1 (Lean's C backend's
