@@ -1,6 +1,6 @@
 //! spec 015 FR76, for `cargo xtask lake-precompile-check`: a module whose imports are precompiled
 //! is built again whenever the code that runs for it changes, as with stock Lake. One workspace is
-//! built in turns by slean's `lake`, by it with `SLEAN_TUNE=precompile=clang` and by stock's, while
+//! built in turns by slean's `lake`, by it with `SLEAN_TUNE=precompile=memory` and by stock's, while
 //! `precompileModules` is turned on and off and the sources are edited; after each step the values
 //! the build reports must be those stock computes for the same files from nothing.
 
@@ -39,11 +39,11 @@ const FIRST: Files = Files {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum By {
     Slean,
-    /// slean, the libraries' C compiled by a C compiler.
-    Clang,
+    /// slean, the libraries run from their modules' IR (spec 015 FR85).
+    Memory,
     Stock,
 }
-use By::{Clang, Slean, Stock};
+use By::{Memory, Slean, Stock};
 
 /// A step: who builds, what changes first, and what is built.
 type Step = (By, fn(&mut Files), &'static str);
@@ -119,20 +119,29 @@ const SEQUENCES: &[(&str, &[Step])] = &[
         ],
     ),
     (
-        "clang, native, clang",
+        "from the IR, from files, from the IR",
         &[
-            (Clang, |f| f.p = true, "U"),
+            (Memory, |f| f.p = true, "U"),
             (Slean, |f| f.r_by = 20, "U"),
-            (Clang, |f| f.r_by = 30, "U"),
+            (Memory, |f| f.r_by = 30, "U"),
             (Slean, |_| (), "U"),
         ],
     ),
     (
-        "clang, an edit while off, native",
+        "from the IR, an edit while off, from files",
         &[
-            (Clang, |f| f.p = true, "U"),
+            (Memory, |f| f.p = true, "U"),
             (Slean, |f| (f.p, f.r_by) = (false, 20), "P"),
             (Slean, |f| f.p = true, "U"),
+        ],
+    ),
+    (
+        "from the IR on, off, on",
+        &[
+            (Memory, |f| f.p = true, "U"),
+            (Memory, |f| (f.p, f.r_by) = (false, 20), "U"),
+            (Memory, |f| (f.p, f.d) = (true, true), "U"),
+            (Memory, |f| (f.p_by, f.r_by) = (20, 10), "U"),
         ],
     ),
 ];
@@ -227,8 +236,8 @@ impl Lakes<'_> {
             .env_remove("SLEAN_OFF")
             .env_remove("SLEAN_LOG")
             .env_remove("SLEAN_TUNE");
-        if by == Clang {
-            cmd.env("SLEAN_TUNE", "precompile=clang");
+        if by == Memory {
+            cmd.env("SLEAN_TUNE", "precompile=memory");
         }
         let o = cmd
             .output()
