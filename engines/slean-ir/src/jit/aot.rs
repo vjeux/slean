@@ -538,11 +538,11 @@ impl Jit {
         let env = self.env.clone();
         let decl = |g: &Name| env.decl(g);
         let package = |d: &Decl| of_package(&*env, d);
-        let regular_init = |g: &Name| env.regular_init_fn_name(g).is_some();
+        let initialized = |g: &Name| env.has_init_attr(g);
         let analysis = SessionDependence {
             decl: &decl,
             package: &package,
-            regular_init: &regular_init,
+            initialized: &initialized,
         };
         let mut memo = std::mem::take(&mut self.unit().session_dependent);
         let r = analysis.constant(f, &mut memo);
