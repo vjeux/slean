@@ -1,4 +1,5 @@
-//! What a process has one of, for a run that shares its process with others (spec 044 FR43, FR48).
+//! What a process has one of, for a run that shares its process with others (spec 044 FR7, FR9, FR43, FR44, FR48,
+//! FR49).
 //! Each test is a child process, whose sessions are its own.
 #![cfg(all(feature = "abi", target_os = "linux"))]
 
@@ -8,13 +9,13 @@ use slean_init as _;
 use slean_rt as _;
 
 use slean_rt_core::frame::Owned;
-use slean_rt_core::io;
 use slean_rt_core::lean::*;
 use slean_rt_core::session::{self, Ended, Session};
 use slean_rt_core::stop::run_apart;
+use slean_rt_core::{io, uv};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Runs `test` of this binary, whose body is `body`, as a child.
@@ -235,6 +236,132 @@ fn a_library_of_the_process_waits_for_the_runs_that_share_it() {
                 }
             }
             assert!(LOADED.load(Ordering::SeqCst) && session::share_process().is_none());
+        },
+    );
+}
+
+/// A timer that fires in `ms` milliseconds: the task that ends then, with `then` to run at once.
+fn timer(ms: u64, then: &[fn()]) -> *mut lean_object {
+    // SAFETY: owned results; the promise and its timer are released, held by the loop until
+    // it fires; the tasks of `then` are kept alive by the manager.
+    unsafe {
+        let value = |r: *mut lean_object| {
+            assert!(lean_io_result_is_ok(r));
+            let v = lean_io_result_get_value(r);
+            lean_inc(v);
+            lean_dec(r);
+            v
+        };
+        let t = value(uv::timer::lean_uv_timer_mk(ms, 0));
+        let p = value(uv::timer::lean_uv_timer_next(t));
+        lean_dec(t);
+        let fired = slean_rt_core::task::lean_io_promise_result_opt(p);
+        lean_dec(p);
+        for f in then {
+            lean_inc(fired);
+            let next = slean_rt_core::task::lean_io_map_task;
+            lean_dec(next(closure(*f), fired, lean_box(0), 1));
+        }
+        fired
+    }
+}
+
+/// spec 044 FR44: what a session's code does when a timer fires is done on no thread the others need: a
+/// continuation (`sync := true`) that never ends keeps no other session's timer from firing, nor does one
+/// of the process's own code (a lakefile's). Those of one session run one after the other, in the order
+/// the loop's thread has them (of one timer's, the last added first).
+#[test]
+fn a_continuation_keeps_no_other_session_from_the_event_loop() {
+    in_a_child(
+        "a_continuation_keeps_no_other_session_from_the_event_loop",
+        || {
+            static STARTED: AtomicUsize = AtomicUsize::new(0);
+            static ENDS: AtomicBool = AtomicBool::new(false);
+            static ORDER: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+            fn fires(then: &[fn()]) {
+                // SAFETY: the owned task's value is read once it is there, and the task released.
+                unsafe {
+                    let t = timer(5, then);
+                    slean_rt_core::task::lean_task_get(t);
+                    lean_dec(t);
+                }
+            }
+            let endless = || {
+                STARTED.fetch_add(1, Ordering::Relaxed);
+                while !ENDS.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            };
+            fires(&[endless]);
+            assert!(wait(|| STARTED.load(Ordering::Relaxed) == 1));
+            let r = run_apart(&sharing(false), move || {
+                fires(&[endless]);
+                assert!(wait(|| STARTED.load(Ordering::Relaxed) == 2));
+            });
+            r.unwrap().unwrap();
+            let fired = std::thread::spawn(|| {
+                let note = |n: u32| ORDER.lock().unwrap().push(n);
+                run_apart(&sharing(false), move || {
+                    fires(&[
+                        || {
+                            std::thread::sleep(Duration::from_millis(30));
+                            ORDER.lock().unwrap().push(2);
+                        },
+                        || ORDER.lock().unwrap().push(1),
+                    ]);
+                    assert!(wait(|| ORDER.lock().unwrap().len() == 2));
+                    note(3);
+                })
+            });
+            assert!(
+                wait(|| fired.is_finished()),
+                "the other session's timer fires"
+            );
+            fired.join().unwrap().unwrap().unwrap();
+            assert_eq!(*ORDER.lock().unwrap(), [1, 2, 3]);
+            ENDS.store(true, Ordering::Relaxed);
+        },
+    );
+}
+
+/// spec 044 FR44: `Loop.alive` is about the session's own timers and sockets, as in a process of its own: a
+/// timer of another session doesn't count.
+#[test]
+fn the_loop_is_alive_for_the_session_that_has_work_in_it() {
+    in_a_child(
+        "the_loop_is_alive_for_the_session_that_has_work_in_it",
+        || {
+            static STARTED: AtomicBool = AtomicBool::new(false);
+            static ENDS: AtomicBool = AtomicBool::new(false);
+            // SAFETY: no argument.
+            let alive = || unsafe { uv::event_loop::lean_uv_event_loop_alive() } != 0;
+            let long = std::thread::spawn(move || {
+                run_apart(&sharing(false), move || {
+                    assert!(!alive());
+                    // SAFETY: the owned task of a timer that never fires here.
+                    unsafe { lean_dec(timer(3_600_000, &[])) };
+                    STARTED.store(true, Ordering::Relaxed);
+                    while !ENDS.load(Ordering::Relaxed) {
+                        assert!(alive());
+                        std::thread::sleep(Duration::from_millis(1));
+                    }
+                })
+            });
+            assert!(wait(|| STARTED.load(Ordering::Relaxed)));
+            let short = run_apart(&sharing(false), move || {
+                assert!(!alive(), "the other session's timer");
+                let fired = timer(20, &[]);
+                assert!(alive());
+                // SAFETY: the owned task's value is read once it is there, and the task released.
+                unsafe {
+                    slean_rt_core::task::lean_task_get(fired);
+                    lean_dec(fired);
+                }
+                assert!(wait(|| !alive()), "it fired");
+            });
+            short.unwrap().unwrap();
+            ENDS.store(true, Ordering::Relaxed);
+            long.join().unwrap().unwrap().unwrap();
         },
     );
 }
