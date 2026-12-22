@@ -109,9 +109,11 @@ pub(crate) fn record_counts(m: &mut MetaM<'_>, counts: Vec<(Counted, Name, u64)>
     }
 }
 
-/// `recordSynthPendingFailure type`: with diagnostics on, the type's message (with its full
-/// context, since type class resolution changes metavariable and local contexts) recorded once.
-pub fn record_synth_pending_failure(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<()> {
+/// `recordSynthPendingFailure ty`: with diagnostics on, the type's message (with its full context,
+/// since type class resolution changes metavariable and local contexts) recorded once. `shown` is
+/// what the message prints: `ty`, or for a failure the native engine met, `ty` as the search's
+/// metavariable context instantiated it then (spec 023 FR105).
+pub fn record_synth_pending_failure(m: &mut MetaM<'_>, ty: Expr, shown: &Expr) -> MetaResult<()> {
     use lean_types::lean::message::MessageData;
     if !m.inner().is_diagnostics_enabled() {
         return Ok(());
@@ -126,7 +128,7 @@ pub fn record_synth_pending_failure(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<(
     }
     let msg = crate::core::rt::trace::TraceM::add_message_context(
         m,
-        crate::m!(crate::core::rt::message::of_expr(&ty)),
+        crate::m!(crate::core::rt::message::of_expr(shown)),
     )?;
     modify_diag(m, |d| {
         let f: PersistentHashMap<Expr, MessageData> =
@@ -304,7 +306,7 @@ pub fn config_with_key_set_transparency(
 pub mod exports {
 
     pub fn record_synth_pending_failure(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<()> {
-        super::record_synth_pending_failure(m, ty)
+        super::record_synth_pending_failure(m, ty.clone(), &ty)
     }
 
     #[lean_obj::lean_export("Lean.Meta.saveState", boxed, red_arg(x1 borrowed, x3 borrowed, void), red_arg_boxed)]

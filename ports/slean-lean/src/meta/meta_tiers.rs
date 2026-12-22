@@ -98,12 +98,8 @@ fn heartbeats_allowed(m: &MetaM<'_>) -> u64 {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let question = m.inner().ctx().to_cold().max_heartbeats().to_u64();
     let search = synth_shadow::synth_options(&m.inner().options()).max_heartbeats;
-    [question, search]
-        .into_iter()
-        .flatten()
-        .filter(|&n| n != 0)
-        .min()
-        .unwrap_or(u64::MAX)
+    let limits = question.into_iter().chain([search]);
+    limits.filter(|&n| n != 0).min().unwrap_or(u64::MAX)
 }
 
 /// The tier of a cache of terms: by the configuration and the term.
