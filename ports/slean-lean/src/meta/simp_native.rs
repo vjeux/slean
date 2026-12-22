@@ -1528,15 +1528,15 @@ struct Thrown {
     num_steps: u64,
 }
 
-/// What a promoted call under `diagnostics` adds to the counters (`modifyDiag`, `recordUnfold`,
-/// `recordInstance`), each in the order the call recorded it.
+/// What a promoted call under `diagnostics` adds to the counters (`modifyDiag`, `recordInstance`), each
+/// in the order the call recorded it.
 struct Diag {
     /// `recordSimpTheorem`'s: a failed discharger's included.
     used: Vec<Origin>,
     tried: Vec<Origin>,
     congr: Vec<Name>,
-    /// The declarations the run's reductions unfolded, and how many times.
-    unfolds: Vec<(Name, u64)>,
+    /// What the run's reductions counted.
+    counts: Vec<(slean_meta_arena::Counted, Name, u64)>,
     /// The instances the nested type class searches used.
     instances: Vec<Name>,
     /// The theorems the index would not have found (`index := false`).
@@ -1802,11 +1802,7 @@ fn apply_records(
             crate::simp::types::record_theorem_with_bad_keys(sm, t)?;
         }
         let m = sm.meta_m();
-        for (n, count) in d.unfolds {
-            for _ in 0..count {
-                crate::meta::basic_state::record_unfold(m, n.clone());
-            }
-        }
+        crate::meta::basic_state::record_counts(m, d.counts);
         for n in d.instances {
             crate::meta::imports::record_instance(m, n)?;
         }
@@ -2149,10 +2145,8 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 s.diag = diag_on;
                 s.traces = traces;
                 s.seval = seval;
-                // `diagnostics`: the declarations the run's reductions unfold are counted
-                // (`recordUnfold`), for Meta's counter.
                 if diag_on {
-                    chk.unfolds = Some(Default::default());
+                    chk.counts = Some(Default::default());
                 }
                 let cache_start = cache.len();
                 for (k, v, p, c) in cache {
@@ -2299,7 +2293,7 @@ fn native_stop(
         trace_mvars: Vec::new(),
         trace_mvar_names: Vec::new(),
         trace_lmvars: Vec::new(),
-        diag_unfolds: Vec::new(),
+        diag_counts: Vec::new(),
         diag_instances: Vec::new(),
         unfold_axioms: Vec::new(),
         zeta_delta_fvars: Vec::new(),
@@ -2506,13 +2500,10 @@ fn records(
                     .iter()
                     .map(|&n| chk.ctx.name_obj(&chk.st, n))
                     .collect(),
-                unfolds: chk
-                    .unfolds
-                    .take()
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(|(n, c)| (chk.ctx.name_obj(&chk.st, n), c))
-                    .collect(),
+                counts: {
+                    let counts = chk.counts.take();
+                    counts_of(chk, counts)
+                },
                 instances: std::mem::take(&mut *chk.ctx.diag_instances.borrow_mut())
                     .into_iter()
                     .map(|n| chk.ctx.name_obj(&chk.st, n))

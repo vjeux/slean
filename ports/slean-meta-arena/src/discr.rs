@@ -812,10 +812,14 @@ fn match_loop<C: ArenaCtx, S: TrieSource<C>>(
             let Some((e, todo)) = todo.pop() else {
                 return Ok(());
             };
-            if *key == Key::Star {
+            // Lean works out the key all the same, which `diagnostics` counts the unfoldings of.
+            if *key == Key::Star && chk.counts.is_none() {
                 return match_loop(chk, d, todo, child, result);
             }
             let (k, e) = get_key(chk, e, false, true)?;
+            if *key == Key::Star {
+                return match_loop(chk, d, todo, child, result);
+            }
             if k == *key {
                 let todo = todo.with_key_args(chk, &k, e);
                 match_loop(chk, d, todo, child, result)?;

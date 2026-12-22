@@ -152,18 +152,22 @@ run_elab run do
       n := n + 1
       case s!"`{t}` / {name}" do evalTactic (← parseTactic t'); return ""
 
-/-! `try?` runs a tactic registered with it through an evaluator of its own. -/
+/-! `try?` runs a tactic suggested to it through an evaluator of its own. (The suggestions for one goal run side by
+side, so each goal here has one.) -/
 
 elab "reads" : tactic => do
   IO.println s!"recover={(← read).recover} elaborator={(← read).elaborator}"
   (← getMainGoal).assign (← mkSorry (← getMainTarget) false)
-register_try?_tactic reads
 macro "readsTwice" : tactic => `(tactic| (skip; reads))
-register_try?_tactic (priority := 500) readsTwice
 @[try_tactic tacticReads] def evalReads : Tactic.Try.TryTactic := fun tac => do
   IO.println s!"try?'s own: elaborator={(← readThe Tactic.Context).elaborator}"
   evalTactic tac
   return tac
+@[try_suggestion] def suggestReads (goal : MVarId) (_ : Try.Info) : MetaM (Array (TSyntax `tactic)) := do
+  if (← goal.getType).isFVar then return #[← `(tactic| reads)]
+  return #[← `(tactic| readsTwice)]
 
 set_option Elab.async false in
 example (p : Prop) : p := by try?
+set_option Elab.async false in
+example (p q : Prop) : p ∨ q := by try?
