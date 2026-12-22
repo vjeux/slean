@@ -722,20 +722,6 @@ fn elab_async(m: &mut CommandM<'_>) -> R<bool> {
     Ok(get_bool(&options(m)?, ELAB_ASYNC.get(), false))
 }
 
-/// `withoutModifyingEnv x`: `withEnv (← getEnv).unlockAsync x`, the environment put back whatever
-/// `x` does (`try … finally`).
-fn without_modifying_env<T>(
-    m: &mut CommandM<'_>,
-    x: impl FnOnce(&mut CommandM<'_>) -> R<T>,
-) -> R<T> {
-    let saved = m.with_state(|s| s.env().clone());
-    let unlocked = crate::env::environment::unlock_async(saved.clone());
-    m.state().update(|s| s.with_env(unlocked));
-    let r = x(m);
-    m.state().update(|s| s.with_env(saved));
-    r
-}
-
 /// `promise.resultD dflt` (`promise.result?.map (sync := true) (·.getD dflt)`).
 fn promise_result_d<T: Value>(promise: &Promise<T>, dflt: T) -> lean_types::Task<T> {
     let f = Closure::from_fn_with(vec![dflt.into_obj()], 2, |caps, args| {
@@ -913,7 +899,7 @@ pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     let cq_promise: Promise<LArray<CodeQualityLogEntry>> =
         lean_types::externs::init::system::promise::new();
     if !elab_async(m)? {
-        without_modifying_env(m, |m| {
+        crate::env::monad_env::without_modifying_env(m, |m| {
             run_linters(
                 m,
                 stx.clone(),
@@ -1000,7 +986,7 @@ pub fn run_linters_async_le_4_35(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray
     let mod_cq_promise: Promise<LArray<CodeQualityLogEntry>> =
         lean_types::externs::init::system::promise::new();
     if !elab_async(m)? {
-        without_modifying_env(m, |m| {
+        crate::env::monad_env::without_modifying_env(m, |m| {
             run_linters(
                 m,
                 stx.clone(),
@@ -1110,7 +1096,7 @@ pub fn run_module_linters_async(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R
         lean_types::externs::init::system::promise::new();
     push_code_quality_task(m, promise_result_d(&cq_promise, LArray::new()));
     if !elab_async(m)? {
-        without_modifying_env(m, |m| {
+        crate::env::monad_env::without_modifying_env(m, |m| {
             run_module_linters(
                 m,
                 cmds.clone(),
@@ -1172,7 +1158,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         // Blocks only when `Elab.async` is switched off in the middle of a file.
         let prev_q = m.with_state(|s| s.prev_linter_states().clone());
         let prev = prev_linter_states_task(&prev_q).get().clone();
-        let post_st = without_modifying_env(m, |m| {
+        let post_st = crate::env::monad_env::without_modifying_env(m, |m| {
             run_stateful_linters(m, stx.clone(), prev, lean_types::Option::none(), cq_opt())
         })?;
         m.state().update(|s| {

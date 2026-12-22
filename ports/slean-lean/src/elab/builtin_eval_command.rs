@@ -1408,20 +1408,6 @@ fn collect_f_vars_init() -> lean_types::lean::util::collect_f_vars::State {
     )
 }
 
-/// `withoutModifyingEnv x` in CommandElabM (`withEnv (← getEnv).unlockAsync x`).
-fn cmd_without_modifying_env<T>(
-    m: &mut CommandM<'_>,
-    x: impl FnOnce(&mut CommandM<'_>) -> R<T>,
-) -> R<T> {
-    use lean_types::lean::elab::command::StateApi as _;
-    let saved = m.with_state(|s| s.env().clone());
-    let env = crate::env::environment::unlock_async(saved.clone());
-    m.state().update(|s| s.with_env(env));
-    let r = x(m);
-    m.state().update(|s| s.with_env(saved));
-    r
-}
-
 /// `#eval`'s action in CommandElabM: the `EvalAction` made without modifying the environment,
 /// then run; `Sum.inl ex` for a non-interrupt exception, `Sum.inr (res, printVal?)` otherwise.
 fn eval_try(
@@ -1447,7 +1433,7 @@ fn eval_try(
                         .map_err(|e| e.into_obj())
                 },
             );
-        let act = cmd_without_modifying_env(m, |m| {
+        let act = crate::env::monad_env::without_modifying_env(m, |m| {
             crate::elab::command::run_term_elab_m(m, elab_fn.into_obj())
         })?;
         let c = act.ctor().expect("an EvalAction").clone();

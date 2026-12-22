@@ -992,20 +992,9 @@ pub fn elab_synth(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
             .map_err(|e| e.into_obj())
         },
     );
-    let elab_fn = lean_obj::Shared::new(lean_obj::Value::into_obj(elab_fn));
-    let run = crate::elab::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
-        0,
-        move |m, _args| {
-            crate::elab::command::run_term_elab_m(m, elab_fn.get().clone())
-                .map_err(|e| e.into_obj())
-        },
-    );
-    let env = m.with_state(|s| s.env().clone());
-    crate::elab::log::with_env(
-        m,
-        crate::env::environment::unlock_async(env),
-        lean_obj::Value::into_obj(run),
-    )?;
+    crate::env::monad_env::without_modifying_env(m, |m| {
+        crate::elab::command::run_term_elab_m(m, lean_obj::Value::into_obj(elab_fn))
+    })?;
     Ok(())
 }
 
@@ -1138,20 +1127,9 @@ pub fn elab_check_core(
             .map_err(|e| e.into_obj())
         },
     );
-    let elab_fn = lean_obj::Shared::new(lean_obj::Value::into_obj(elab_fn));
-    let run = crate::elab::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
-        0,
-        move |m, _args| {
-            crate::elab::command::run_term_elab_m(m, elab_fn.get().clone())
-                .map_err(|e| e.into_obj())
-        },
-    );
-    let env = m.with_state(|s| s.env().clone());
-    crate::elab::log::with_env(
-        m,
-        crate::env::environment::unlock_async(env),
-        lean_obj::Value::into_obj(run),
-    )?;
+    crate::env::monad_env::without_modifying_env(m, |m| {
+        crate::elab::command::run_term_elab_m(m, lean_obj::Value::into_obj(elab_fn))
+    })?;
     Ok(())
 }
 
@@ -3746,20 +3724,9 @@ fn elab_reduce_go(
             .map_err(|e| e.into_obj())
         },
     );
-    let elab_fn = lean_obj::Shared::new(elab_fn.into_obj());
-    let run = crate::elab::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
-        0,
-        move |m, _args| {
-            crate::elab::command::run_term_elab_m(m, elab_fn.get().clone())
-                .map_err(|e| e.into_obj())
-        },
-    );
-    let env = m.with_state(|s| s.env().clone());
-    crate::elab::log::with_env(
-        m,
-        crate::env::environment::unlock_async(env),
-        run.into_obj(),
-    )?;
+    crate::env::monad_env::without_modifying_env(m, |m| {
+        crate::elab::command::run_term_elab_m(m, elab_fn.into_obj())
+    })?;
     Ok(())
 }
 

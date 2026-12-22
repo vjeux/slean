@@ -143,15 +143,6 @@ fn msg(parts: Vec<MessageData>) -> MessageData {
     it.fold(first, MessageData::compose)
 }
 
-/// `withoutModifyingEnv x` in `CommandElabM`: [`crate::elab::recall::without_modifying_env`] (the
-/// environment unlocked for `x`, as Lean's `withEnv (← getEnv).unlockAsync x`).
-fn without_modifying_env(
-    m: &mut lean_types::monad::CommandM<'_>,
-    x: impl FnOnce(&mut lean_types::monad::CommandM<'_>) -> TermResult<lean_obj::Obj>,
-) -> TermResult<lean_obj::Obj> {
-    crate::elab::recall::without_modifying_env(m, x)
-}
-
 /// `runTermElabM fun _ => body` for a Rust `body` (run synchronously).
 fn run_term_elab_m(
     m: &mut lean_types::monad::CommandM<'_>,
@@ -232,7 +223,7 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
     let (t, result, tac) = (arg(&stx, 1), arg(&stx, 3), arg(&stx, 5));
-    without_modifying_env(m, move |m| {
+    crate::env::monad_env::without_modifying_env(m, move |m| {
         run_term_elab_m(m, move |m| {
             use crate::meta::basic::MetaOps as _;
             use lean_types::ListApi as _;
@@ -345,7 +336,7 @@ pub fn elab_check_tactic_failure(
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
     let (t, tactic) = (arg(&stx, 1), arg(&stx, 3));
-    without_modifying_env(m, move |m| {
+    crate::env::monad_env::without_modifying_env(m, move |m| {
         run_term_elab_m(m, move |m| {
             use lean_types::ProdApi as _;
             use lean_types::lean::elab::term::term_elab_m::ContextApi as _;

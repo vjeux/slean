@@ -2,7 +2,7 @@
 //! and their monad-generic forms over any `MonadEnv`, through the instances' `bind`, `pure`,
 //! `getEnv` and `modifyEnv` closures, as compiled code calls them. The forms whose errors build
 //! `MessageData` (`getConstInfoDefn` and friends), `withEnv` (`MonadFinally`) and `evalConst` stay
-//! Lean's.
+//! Lean's. And `withoutModifyingEnv` in the elaborator's monads, for the ports that use it.
 
 use crate::data::monad::Dict;
 use crate::env::environment::{find_async_q, find_const_val_q, find_q};
@@ -85,6 +85,51 @@ pub fn is_inductive_core_q(env: LeanEnvironment, n: Name) -> LOption<InductiveVa
         Ok(v) => LOption::from_option(v),
         Err(()) => unreachable_none("Lean.isInductiveCore?", 105),
     }
+}
+
+// ----- `withoutModifyingEnv` -----
+
+/// `MonadEnv` in the elaborator's monads, for Rust callers.
+pub trait EnvM<'a> {
+    /// `getEnv`.
+    fn get_env(&self) -> LeanEnvironment;
+    /// `setEnv env`: the monad's `modifyEnv`, with the caches it empties.
+    fn set_env(&mut self, env: LeanEnvironment);
+}
+
+impl<'a, M: crate::core::rt::trace::TraceM<'a>> EnvM<'a> for M {
+    fn get_env(&self) -> LeanEnvironment {
+        crate::core::rt::CoreOps::env(self.trace_core())
+    }
+    fn set_env(&mut self, env: LeanEnvironment) {
+        self.modify_env_m(|_| env);
+    }
+}
+
+impl<'a> EnvM<'a> for lean_types::monad::CommandM<'a> {
+    fn get_env(&self) -> LeanEnvironment {
+        use lean_types::lean::elab::command::StateApi as _;
+        self.with_state(|s| s.env().clone())
+    }
+    fn set_env(&mut self, env: LeanEnvironment) {
+        use lean_types::lean::elab::command::StateApi as _;
+        self.state().update(|s| s.with_env(env));
+    }
+}
+
+/// `withoutModifyingEnv x`: `withEnv (← getEnv).unlockAsync x`. `x` may add declarations and change
+/// extensions outside the asynchronous prefix, a theorem's name while its proof is elaborated: the
+/// environment is put back whatever `x` does (`tryFinally`: when it is interrupted or meets a limit
+/// too), so nothing of it stays.
+pub fn without_modifying_env<'a, M: EnvM<'a>, T, E>(
+    m: &mut M,
+    x: impl FnOnce(&mut M) -> Result<T, E>,
+) -> Result<T, E> {
+    let saved = m.get_env();
+    m.set_env(crate::env::environment::unlock_async(saved.clone()));
+    let r = x(m);
+    m.set_env(saved);
+    r
 }
 
 // ----- Monad-generic forms -----

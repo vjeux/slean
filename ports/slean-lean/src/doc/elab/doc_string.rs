@@ -604,19 +604,6 @@ pub fn with_save_restore_term_state<T>(
     r
 }
 
-/// `withoutModifyingEnv x` at `TermElabM`: `withEnv (← getEnv).unlockAsync x` (`setEnv` is
-/// `MetaM`'s, so both sets reset the Core and Meta caches).
-pub fn without_modifying_env<T>(t: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
-    use crate::core::rt::CoreOps;
-    let env = t.inner().inner().env();
-    let saved = env.clone();
-    let env = crate::env::environment::unlock_async(env);
-    crate::meta::imports::meta_modify_env(t.inner_mut(), |_| env);
-    let r = x(t);
-    crate::meta::imports::meta_modify_env(t.inner_mut(), |_| saved);
-    r
-}
-
 /// `[{header := "", isPublic := true}]`: the fresh top-level scope docstring commands run in.
 static TOP_SCOPES: LeanLazy<List<lean_types::lean::elab::command::scope::Scope>> =
     LeanLazy::new(|| {
@@ -684,7 +671,7 @@ pub fn doc_m_exec_for_module<T: Value>(
 ) -> R<Prod<T, LArray<DeferredCheck>>> {
     use lean_types::lean::core_m::ColdApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
-    without_modifying_env(t, |t| {
+    crate::env::monad_env::without_modifying_env(t, |t| {
         with_save_restore_term_state(t, |t| {
             let open_decls = t.inner().inner().ctx().to_cold().open_decls().clone();
             let lctx = t.inner().ctx().lctx().clone();
@@ -734,7 +721,7 @@ pub fn doc_m_exec<T: Value>(
     use crate::core::rt::CoreOps;
     use lean_types::lean::core_m::ColdApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
-    without_modifying_env(t, |t| {
+    crate::env::monad_env::without_modifying_env(t, |t| {
         let env = t.inner().inner().env();
         let Some(ci) = find_const(env, &decl_name) else {
             let msg = m!(

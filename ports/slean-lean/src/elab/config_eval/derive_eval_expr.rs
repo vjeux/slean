@@ -126,22 +126,16 @@ pub fn eval_meta_eval(
     lean_obj::except::try_catch(
         m,
         |m| {
-            // `withoutModifyingEnv` (`withEnv (← getEnv).unlockAsync`): MetaM's `setEnv` before
-            // and after, each resetting the meta cache too.
-            let env = m.inner().env();
-            crate::elab::port_util::meta_modify_env(m, |e| {
-                crate::env::environment::unlock_async(e)
-            });
-            // `DefinitionSafety.partial` is 2.
-            let r = crate::meta::eval::exports::eval_expr_prime(
-                m,
-                type_name.clone(),
-                e.clone(),
-                lean_types::lean::declaration::DefinitionSafety::from_repr(2),
-                true,
-            );
-            crate::elab::port_util::meta_modify_env(m, |_| env);
-            r
+            crate::env::monad_env::without_modifying_env(m, |m| {
+                // `DefinitionSafety.partial` is 2.
+                crate::meta::eval::exports::eval_expr_prime(
+                    m,
+                    type_name.clone(),
+                    e.clone(),
+                    lean_types::lean::declaration::DefinitionSafety::from_repr(2),
+                    true,
+                )
+            })
         },
         |m, ex| {
             let msg = m!(
