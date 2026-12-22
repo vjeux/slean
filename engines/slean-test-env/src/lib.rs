@@ -21,7 +21,7 @@ pub const MAY_SKIP: &str = "SLEAN_TESTS_MAY_SKIP";
 pub const SKIPPED: &str = "target/skipped-tests.txt";
 
 /// The version of stock Lean the tests compare with.
-const LEAN_VERSION: &str = "4.36.0";
+const LEAN_VERSION: &str = slean_base::lean_release::VERSION;
 
 /// The file in a slean toolchain that `cargo xtask slean` writes last, naming the sources it was
 /// built from (spec 040 FR19): a failed build leaves none, and the oracle refuses a toolchain
