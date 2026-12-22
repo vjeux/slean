@@ -29,7 +29,8 @@ pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE
       dependency whose meta section registers a linter over `withSetOptionIn` (Batteries' under
       Aesop), and one importing a dependency with C code, must build with both lakes; a precompiled library mixing `builtin_initialize` and
       `initialize` must give both the same values: in an importer, in an executable, and loaded with
-      `lean --load-dynlib` and `--plugin`; and so must one that has Lean only through another. BIN is a slean toolchain's lake (default
+      `lean --load-dynlib` and `--plugin`; and so must one that has Lean only through another, also
+      with no home or one that cannot be made (spec 007 FR11). BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake), LAKE Lean's (default $LEAN_SYSROOT/bin/lake), DIR Lean's
       source tree (default target/lean4).
 ";
@@ -52,8 +53,12 @@ pub(crate) fn run_in(
     args: &[&str],
     env: &[(&str, &Path)],
 ) -> Result<Outcome, String> {
-    let o = Command::new(exe)
-        .args(args)
+    outcome(&mut command_in(dir, exe, args, env))
+}
+
+fn command_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &Path)]) -> Command {
+    let mut c = Command::new(exe);
+    c.args(args)
         .current_dir(dir)
         // No CDN (spec 035 FR16: on by default): these checks build everything themselves; and no
         // proof-term cache (spec 017 DEC-8), whose hits and misses would make builds compared here
@@ -63,9 +68,14 @@ pub(crate) fn run_in(
         .env_remove("SLEAN_TUNE")
         .env_remove("SLEAN_OFF")
         .env_remove("SLEAN_LOG")
-        .envs(env.iter().copied())
+        .envs(env.iter().copied());
+    c
+}
+
+fn outcome(c: &mut Command) -> Result<Outcome, String> {
+    let o = c
         .output()
-        .map_err(|e| format!("{}: {e}", exe.display()))?;
+        .map_err(|e| format!("{}: {e}", c.get_program().to_string_lossy()))?;
     Ok(Outcome {
         code: o.status.code().unwrap_or(-1),
         out: String::from_utf8_lossy(&o.stdout).into_owned(),
@@ -307,6 +317,75 @@ const THROUGH: &[(&str, &str)] = &[
     ),
     ("U.lean", "import L\n#eval L.see {}\n"),
 ];
+
+/// spec 007 FR11: [`THROUGH`]'s package with a program that calls functions of Lean's which slean's library lacks,
+/// built and run by `lake` in `dir` where nothing can be kept for the user: with no home, or one that cannot be
+/// made (`HOME` below a file: a container's user, a build of Nix). What each build says and the program prints,
+/// and what slean left among the temporary files that others could change.
+#[cfg(unix)]
+fn without_a_home(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
+    use std::os::unix::fs::PermissionsExt as _;
+    let mut files = THROUGH.to_vec();
+    let lakefile = files[0].1.replace("[\"U\"]", "[\"U\", \"w\"]");
+    let lakefile = format!("{lakefile}\n[[lean_exe]]\nname = \"w\"\nroot = \"Main\"\n");
+    files[0].1 = &lakefile;
+    files.push((
+        "Main.lean",
+        "import L\nopen Lean\ndef main : IO Unit := do\n  let m := (({} : NameMap Nat).insert `a 1).insert `b 2\n  IO.println s!\"{m.toList} {L.see {}}\"\n",
+    ));
+    let mut seen = Vec::new();
+    for homes in [None, Some("a-file/home")] {
+        let ws = dir.join(if homes.is_some() {
+            "cannot-be-made"
+        } else {
+            "none"
+        });
+        let temp = dir.join(format!(
+            "{}-tmp",
+            ws.file_name().unwrap_or_default().to_string_lossy()
+        ));
+        let at = |e: std::io::Error| format!("{}: {e}", ws.display());
+        for d in [&ws, &temp] {
+            std::fs::create_dir_all(d).map_err(at)?;
+        }
+        std::fs::write(dir.join("a-file"), "").map_err(at)?;
+        for (name, text) in &files {
+            std::fs::write(ws.join(name), text).map_err(at)?;
+        }
+        std::fs::write(ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE).map_err(at)?;
+        let run = |exe: &Path, args: &[&str]| -> Result<Outcome, String> {
+            let mut c = command_in(&ws, exe, args, env);
+            for k in ["HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"] {
+                c.env_remove(k);
+            }
+            c.env("TMPDIR", &temp);
+            if let Some(home) = homes {
+                c.env("HOME", dir.join(home));
+            }
+            outcome(&mut c)
+        };
+        let built = run(lake, &["build"])?;
+        seen.push(format!("home {homes:?}: exit {}", built.code));
+        seen.extend(messages(&built.out, &ws));
+        let ran = run(&ws.join(".lake/build/bin/w"), &[])?;
+        seen.push(format!(
+            "exit {}, {}{}",
+            ran.code,
+            ran.out.trim(),
+            ran.err.trim()
+        ));
+        for left in std::fs::read_dir(&temp).map_err(at)?.flatten() {
+            let mode = left.metadata().map_err(at)?.permissions().mode() & 0o777;
+            if mode != 0o700 {
+                seen.push(format!(
+                    "left with mode {mode:o}: {}",
+                    left.path().display()
+                ));
+            }
+        }
+    }
+    Ok(seen)
+}
 
 /// spec 015 FR83: constants that a library exports under names that this process has for functions of its
 /// own, read by the interpreter and by compiled code, and what they are.
@@ -595,16 +674,18 @@ pub fn run(args: &Args) -> Result<(), String> {
     println!(" 0. precompiling on, off   {wrong}");
     failures.extend(turns);
     // spec 015 FR82, FR18: the order of `builtin_initialize` and `initialize`, and a library that has
-    // Lean through another, with each lake.
+    // Lean through another, also for a user without a home (spec 007 FR11), with each lake.
     let slean_env = [("LEAN_SYSROOT", sysroot.as_path())];
     type Values = fn(&Path, &Path, &[(&str, &Path)]) -> Result<Vec<String>, String>;
-    let packages: [(&str, &str, Values); 4] = [
+    let packages: &[(&str, &str, Values)] = &[
         ("initializers' order", "initorder", initializers),
         ("the same, in memory", IN_MEMORY, initializers_in_memory),
         ("Lean through another", "through", through),
         ("one of two plugins", "plugins", two_plugins),
+        #[cfg(unix)]
+        ("without a home", "homeless", without_a_home),
     ];
-    for (what, dir, values) in packages {
+    for &(what, dir, values) in packages {
         let mine = values(&scratch.join(format!("{dir}-slean")), &lake, &slean_env);
         let lean = values(&scratch.join(format!("{dir}-lean")), &reference, &[]);
         let same = mine.is_ok() && mine == lean;
@@ -702,8 +783,11 @@ pub fn run(args: &Args) -> Result<(), String> {
     copy_tree(&test, &ours)?;
     copy_tree(&test, &theirs)?;
     // spec 015 FR21, spec 044 FR8: the modules importing precompiled code run in lake's process as
-    // sessions of their own, each with the libraries it loads (`SLEAN_LOG=lake-worker` names each run)
+    // sessions of their own, each with the libraries it loads (`SLEAN_LOG=lake-worker` names each run); spec
+    // 007 FR11: and nothing of it is said in a file that lies where others can write
     let (mut in_process, mut declined) = (0, Vec::new());
+    let temp = scratch.join("tmp");
+    std::fs::create_dir_all(&temp).map_err(|e| format!("{}: {e}", temp.display()))?;
     for (k, target) in TARGETS.iter().enumerate() {
         let mine = run_in(
             &ours,
@@ -712,6 +796,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &[
                 ("LEAN_SYSROOT", &sysroot),
                 ("SLEAN_LOG", Path::new("lake-worker")),
+                ("TMPDIR", &temp),
             ],
         )?;
         in_process += mine
@@ -839,6 +924,22 @@ pub fn run(args: &Args) -> Result<(), String> {
             importers.join("\n"),
             rebuilt.join("\n")
         ));
+    }
+    let left: Vec<String> = std::fs::read_dir(&temp)
+        .map_err(|e| format!("{}: {e}", temp.display()))?
+        .filter_map(|e| Some(e.ok()?.file_name().to_string_lossy().into_owned()))
+        .collect();
+    println!(
+        " {}. temporary files       {}",
+        TARGETS.len() + 4,
+        if left.is_empty() {
+            "none left"
+        } else {
+            "WRONG"
+        }
+    );
+    if !left.is_empty() {
+        failures.push(format!("left among the temporary files: {left:?}"));
     }
     if failures.is_empty() {
         Ok(())

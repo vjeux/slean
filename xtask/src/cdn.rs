@@ -358,7 +358,7 @@ fn get(args: &Args) -> Result<(), String> {
         .canonicalize()
         .map_err(|e| format!("{}: {e}", ws.display()))?;
     let packages = slean_pack::cdn::install::packages(&ws)?;
-    let fetcher = slean_pack::cdn::Fetcher::new(base);
+    let fetcher = slean_pack::cdn::Fetcher::new(base)?;
     let index = fetcher.fetch_index()?;
     // By name, or (DEC-5) the object for the revisions the workspace's manifest pins.
     let entry = match args.value("project") {

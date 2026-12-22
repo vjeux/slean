@@ -341,12 +341,12 @@ pub struct Fetcher {
 
 impl Fetcher {
     /// A fetcher of `base_url` into the default cache (FR4).
-    pub fn new(base_url: &str) -> Fetcher {
-        Fetcher {
+    pub fn new(base_url: &str) -> Result<Fetcher, String> {
+        Ok(Fetcher {
             base_url: base_url.trim_end_matches('/').to_string(),
-            cache: default_cache(),
+            cache: default_cache()?,
             curl: PathBuf::from("curl"),
-        }
+        })
     }
 
     /// Where `entry`'s object is (or will be) in the cache.
@@ -722,9 +722,14 @@ pub fn gc_cache(cache: &Path, keep: &Path) {
 }
 
 /// slean-config's cache `cdn` (FR4: `$XDG_CACHE_HOME/slean/cdn`, else `~/.cache/slean/cdn`;
-/// spec 007 FR1), else the temporary directory's `slean/cdn`.
-pub fn default_cache() -> PathBuf {
-    slean_base::cache_dir("cdn").unwrap_or_else(|| std::env::temp_dir().join("slean").join("cdn"))
+/// spec 007 FR1), or where there is none and none can be made a directory of the user's own among the temporary
+/// files: what lies there is believed by its name, so nobody else may put it there (spec 007 FR11).
+pub fn default_cache() -> Result<PathBuf, String> {
+    let cache = slean_base::cache_dir("cdn").filter(|d| std::fs::create_dir_all(d).is_ok());
+    let temp = || slean_olean::archive::own_temp_dir("slean-cdn");
+    cache.or_else(temp).ok_or_else(|| {
+        "no directory of this user's own to download to (set XDG_CACHE_HOME)".to_string()
+    })
 }
 
 #[cfg(test)]

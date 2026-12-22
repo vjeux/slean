@@ -232,7 +232,7 @@ fn compile_main_module(
 fn shim(args: &[String]) -> Result<u32, String> {
     let mut plugin = None;
     let mut lack = slean_ir::code::FxSet::default();
-    let mut out = std::env::temp_dir().join("slean-plugin-shims");
+    let mut out = slean_ir::jit::shim::cache_dir().ok_or("no cache directory: --out DIR")?;
     // `--exports FILE`: the symbols the target process defines, one per line, instead of this
     // process's.
     let mut exports: Option<slean_ir::code::FxSet<String>> = None;
