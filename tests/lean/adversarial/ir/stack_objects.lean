@@ -3,7 +3,8 @@ import Std.Data.HashMap
 Adversarial IR test (spec 006 FR16, spec 015 FR24, FR25): objects that a function makes, hands to others and then
 needs no more. Compiled code keeps such an object in the function's stack frame when nobody can hold it
 afterwards. Here somebody does: each function below is lent an object (`@&`) and lets it out, in every way a
-program has. The object is read again when its maker has returned and the stack was written over.
+program has; or its maker does, once that function has returned. The object is read again when its maker has
+returned and the stack was written over.
 -/
 
 /-- An object whose fields are objects, but for a small number (one with a field of a few bytes isn't kept in
@@ -231,6 +232,61 @@ structure Box' where
   let y := changed x 5
   (y, itself x, look x)
 
+/-! Let out by its maker itself, once the function that it was lent to has returned. -/
+
+/-- Reads an item, and is too long to become a part of its caller. -/
+@[noinline] def lend (x : @& Item) : Nat := if busy x then 0 else look x
+
+@[noinline] def lentReturned (i : Nat) : Item :=
+  let x := item i
+  if lend x == 1000000 then default else x
+@[noinline] def lentWithin (i : Nat) : Item × Nat :=
+  let x := item i
+  let n := lend x
+  (x, n)
+@[noinline] def lentClosure (i : Nat) : (Nat → Item) × Nat :=
+  let x := item i
+  let n := lend x
+  (fun k => if k == n then default else x, n)
+@[noinline] def lentGiven (f : Item → Nat → Item) (i : Nat) : Item :=
+  let x := item i
+  let n := lend x
+  f x n
+@[noinline] def lentOwned (i : Nat) : Array Item :=
+  let x := item i
+  let n := lend x
+  if n == 1000000 then #[] else #[default].push x
+@[noinline] def lentEither (i n : Nat) : Item × Nat :=
+  let x := item i
+  let y := item (i + 1)
+  let (a, b) := (lend x, lend y)
+  let z := if n % 2 == 0 then x else y
+  let c := lend z
+  (z, a + b + c)
+@[noinline] def lentLoop (i n : Nat) : Item := Id.run do
+  let mut b := item i
+  let mut s := 0
+  for j in [0:n] do
+    let y := item (i + j)
+    s := s + lend y + lend b
+    if j + 1 == n then b := y
+  return if s == 1 then default else b
+@[noinline] partial def lentTurn (i n : Nat) (x : Item) : Item :=
+  if n == 0 then x
+  else
+    let y := item (i + 1)
+    if lend y == lend x + 1000000 then x else lentTurn (i + 1) (n - 1) y
+@[noinline] def lentThrown (i : Nat) : StateT Nat (Except Item) Nat := do
+  let x := item i
+  modify (· + lend x)
+  if (← get) > 0 then throw x
+  return lend x
+/-- Changed in its own place. -/
+@[noinline] def lentChanged (i : Nat) : Item :=
+  let x := item (i + 1)
+  let n := lend x
+  { x with id := i, name := toString i, next := some (i + 1, "after"), code := if n == 0 then 0 else 2 ^ 80 + i }
+
 def times := 200
 
 /-- Lets out one item in each of many calls, and reads them all afterwards. -/
@@ -257,6 +313,11 @@ def memory : IO Nat := do
 @[noinline] def large (i : Nat) (text : String) : Nat :=
   let x : Item := { id := i, name := text.push 'x', next := some (i, text.push 'y'), code := 0 }
   look x + (part x).1.length + look x
+/-- The same, of which another one is made in its place. -/
+@[noinline] def largeChanged (i : Nat) (text : String) : Item :=
+  let x : Item := { id := i, name := text.push 'x', next := some (i, text.push 'y'), code := 0 }
+  let n := lend x
+  { x with name := "", next := none, code := n }
 
 def main : IO Unit := do
   round "returned" fun i => return let (x, _) := makeItself i; fun _ => x
@@ -293,6 +354,20 @@ def main : IO Unit := do
   round "marked as never freed" fun i => do let (x, _) ← makeMarked i; return fun _ => x
   round "in another one" fun i => return let (x, _) := makeInner i; fun _ => x
   round "beside its copy" fun i => return let (_, x, _) := makeChanged i; fun _ => x
+  round "lent, then returned" fun i => return let x := lentReturned i; fun _ => x
+  round "lent, then in an object" fun i => return let (x, _) := lentWithin i; fun _ => x
+  round "lent, then in a function" fun i => return let (f, _) := lentClosure i; fun _ => f 1000000
+  round "lent, then given to a function" fun i =>
+    return let x := lentGiven (fun x n => if n == 1000000 then default else x) i; fun _ => x
+  round "lent, then pushed" fun i => return let xs := lentOwned i; fun _ => xs[1]!
+  round "lent, then one of two" (fun i => return let (x, _) := lentEither i i; fun _ => x)
+    fun i => if i % 2 == 0 then i else i + 1
+  round "lent, then a loop's" (fun i => return let x := lentLoop i 5; fun _ => x) (· + 4)
+  round "lent, then a turn's" (fun i => return let x := lentTurn i 5 (item i); fun _ => x) (· + 5)
+  round "lent, then thrown" fun i => return match (lentThrown i).run 1 with
+    | .ok _ => fun _ => default
+    | .error x => fun _ => x
+  round "lent, then changed" fun i => return let x := lentChanged i; fun _ => x
   IO.println s!"the same object: {(List.range 5).map fun i => (makeSame i).1}"
   IO.println s!"held once: {← (List.range 3).mapM fun i => return (← makeAlone r i).1}"
   IO.println s!"a copy: {(List.range 3).map fun i => let (x, _, _) := makeChanged i; (x.id, x.name, x.next)}"
@@ -308,7 +383,7 @@ def main : IO Unit := do
   let mut n := 0
   let mut early := 0
   for i in [0:2000] do
-    n := n + large i text
+    n := n + large i text + (largeChanged i text).code
     if i == 200 then early ← memory
   IO.println s!"2,000 large ones: {n}, the memory stays: {decide ((← memory) < early + 64)}"
 

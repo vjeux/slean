@@ -177,7 +177,7 @@ def longs : Array Nat := Id.run do
     out := out ++ #[scattered n n, 2^(64 * n) - 1, 2^(64 * n - 1) + 1, 2^(64 * n) - half, 2^(64 * n - 1) + half - 1]
   for (m, n) in [(100, 100), (96, 200), (200, 96), (130, 97)] do
     let (a, b) := (scattered m 7, scattered n 9)
-    out := out ++ #[a * b - 1, a * b, a * b + b - 1]
+    out := out ++ #[b, a * b - 1, a * b, a * b + b - 1]
   return out
 
 def test12 : IO Unit := do
