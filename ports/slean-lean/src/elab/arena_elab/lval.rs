@@ -90,7 +90,7 @@ pub(super) fn lower_proj(
     stx: &Syntax,
     depth: u32,
 ) -> TermResult<Option<LoweredTerm>> {
-    if !dot_completions_elided(ctx) {
+    if ctx.info_enabled {
         return Ok(None);
     }
     let Some((base, lvals)) = lower_head(m, ctx, stx, depth, Vec::new())? else {
@@ -113,7 +113,7 @@ pub(super) fn lower_pipe_proj(
     stx: &Syntax,
     depth: u32,
 ) -> TermResult<Option<LoweredTerm>> {
-    if !dot_completions_elided(ctx) {
+    if ctx.info_enabled {
         return Ok(None);
     }
     // Explicit `.{u}` on `|>.f` stays on `app.rs`.
@@ -273,7 +273,7 @@ pub(super) fn lower_ident_fields(
     head: LoweredHead,
     n_fields: usize,
 ) -> Option<LoweredTerm> {
-    if !dot_completions_elided(ctx) {
+    if ctx.info_enabled {
         return None;
     }
     let comps = crate::data::vocab::syntax::ident_components(
@@ -307,13 +307,6 @@ pub(super) fn lower_ident_fields(
         univ_checkpoint: false,
         info_idx,
     })
-}
-
-/// Each field access adds a `CompletionInfo.dot` (`addDotCompletionInfo`), which the native path
-/// does not make: only where the info tree has no such leaves (info off, or batch mode eliding
-/// them).
-fn dot_completions_elided(ctx: &LowerCtx) -> bool {
-    !ctx.info_enabled || crate::elab::info_tree::batch::elide_lsp_only_leaves()
 }
 
 /// The head of an identifier with fields.
