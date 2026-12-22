@@ -957,3 +957,133 @@ fn calls_a_loop_does_not_reach_never_run() {
     assert!(wrong.is_empty(), "{wrong:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 015 FR1: a loop keeps its state whatever its type is: a structure of three fields of which
+/// the loop reads two (while it builds pairs) comes back whole, and a state that is a machine word
+/// or a pair for one value of a flag, and a number or a string for the other, is read as what it
+/// is. The program prints what the C-built one prints. (A pass that kept a loop's state in
+/// registers took its shape from the reads on any path of the loop: the third field was lost, and
+/// a number was read as an object.)
+#[test]
+fn a_loops_state_is_read_as_what_it_is() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-state-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"statepkg\"\ndefaultTargets = [\"tstate\"]\n\n[[lean_exe]]\nname = \"tstate\"\nroot = \"Main\"\n",
+    );
+    write(
+        "Main.lean",
+        r#"structure P3 where
+  a : Nat
+  b : Nat
+  c : Nat
+
+@[noinline] def whole (p : P3) (n : Nat) (acc : List (Nat × Nat)) : P3 × List (Nat × Nat) :=
+  match n with
+  | 0 => (p, acc)
+  | n+1 => whole p n ((p.a + n, p.b) :: acc)
+
+def many (k : Nat) : List (P3 × List (Nat × Nat)) :=
+  (List.range k).map fun i => whole ⟨i, i + 1, 42⟩ 2 []
+
+def Word : Bool → Type
+  | true => UInt64
+  | false => Nat
+
+@[noinline] def word (f : Bool) (x : Word f) (n : Nat) : Nat :=
+  match f, x with
+  | true, (x : UInt64) => match n with
+    | 0 => x.toNat
+    | n+1 => word true (show UInt64 from x * 3 + 1) n
+  | false, (x : Nat) => x + n
+
+def Text : Bool → Type
+  | true => UInt64
+  | false => String
+
+@[noinline] def text (f : Bool) (x : Text f) (n : Nat) : String :=
+  match f, x with
+  | true, (x : UInt64) => match n with
+    | 0 => toString x
+    | n+1 => text true (show UInt64 from x * 3 + 1) n
+  | false, (x : String) => x ++ "!"
+
+def Two : Bool → Type
+  | true => Nat × Nat
+  | false => Nat
+
+@[noinline] def two (f : Bool) (x : Two f) (n : Nat) : Nat :=
+  match f, x with
+  | true, ((a, b) : Nat × Nat) => match n with
+    | 0 => a * 1000 + b
+    | n+1 => two true (show Nat × Nat from (a + 1, b + 2)) n
+  | false, (x : Nat) => x + n
+
+def main (args : List String) : IO Unit := do
+  let out ← IO.getStdout
+  match args.head? with
+  | some "lost" => out.putStrLn s!"{(many 6).all fun (p, _) => p.c == 42}"
+  | some "print" => out.putStrLn s!"{(many 3).map fun (p, l) => (p.a, p.b, p.c, l)}"
+  | some "word" =>
+    out.putStrLn s!"{word true (show UInt64 from 5) 3} {word false (show Nat from 5) 3} {word false (show Nat from 2 ^ 100) 3}"
+  | some "text" => out.putStrLn s!"{text true (show UInt64 from 5) 3} {text false (show String from "hello") 3}"
+  | _ => out.putStrLn s!"{two true (show Nat × Nat from (7, 7)) 3} {two false (show Nat from 7) 3}"
+"#,
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let object = dir.join("Main.o");
+    slean_ir::exe_object::module_object(
+        &slean_ir::name::Name::from_dotted("Main"),
+        &search,
+        &object,
+    )
+    .unwrap();
+    let exe = dir.join("tstate");
+    run(Command::new(sysroot.join("bin").join("leanc"))
+        .arg("-o")
+        .arg(&exe)
+        .arg(&object)
+        .env("PATH", &path));
+    let reference = dir.join(".lake").join("build").join("bin").join("tstate");
+    let limit = std::time::Duration::from_secs(20);
+    let mut wrong = Vec::new();
+    for (f, out) in [
+        ("lost", "true\n"),
+        (
+            "print",
+            "[(0, (1, (42, [(0, 1), (1, 1)]))), (1, (2, (42, [(1, 2), (2, 2)]))), (2, (3, (42, [(2, 3), (3, 3)])))]\n",
+        ),
+        ("word", "148 8 1267650600228229401496703205379\n"),
+        ("text", "148 hello!\n"),
+        ("two", "10013 10\n"),
+    ] {
+        let want = Some((Some(0), out.to_owned(), String::new()));
+        assert_eq!(
+            outcome_within(&reference, &[f], limit),
+            want,
+            "the reference: {f}"
+        );
+        let got = outcome_within(&exe, &[f], limit);
+        if got != want {
+            wrong.push((f, got));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -102,7 +102,7 @@ pub enum FlatArrayOp {
 /// Result of Part 3B (`flatten_monomorphic_arrays`).
 #[derive(Default)]
 pub struct FlatArrayPlan {
-    /// Rewritten original functions (e.g. `runArrayVec3`, `spec_0._slean_loop`).
+    /// Rewritten original functions (e.g. `runArrayVec3`).
     pub rewritten: HashMap<Name, Decl>,
     /// Newly created `Linkage::Local` clones (`<f>._slean_flat`) preserving exported ABI.
     pub clones: Vec<Arc<Decl>>,

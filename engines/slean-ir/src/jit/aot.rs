@@ -910,7 +910,7 @@ fn compile_module_with(
         }
     }
     // Deliverable 2 (`opt::cross_inline`): whole-module & cross-module `.slean` IR small-callee
-    // inlining, known-ctor Case folding, self-tail-loop state unpacking (`<f>._slean_loop`), and
+    // inlining, known-ctor Case folding, and
     // constant-arg monomorphic cloning (`<f>._slean_mono_N`). Runs BEFORE `opt::rc_opt`!
     let mut overlay_decls: HashMap<Name, Arc<Decl>> = HashMap::new();
     let cross_plan = if executable {
