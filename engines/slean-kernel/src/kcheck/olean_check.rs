@@ -154,7 +154,6 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
         keep_going: true,
         theorem_values: values,
         session_budget: Some(OLEAN_SESSION_BUDGET),
-        names_only_earlier: false,
     };
     Ok(match make {
         Some(make) => crate::nbe::check_nbe_with_loader(store, &env, decls, &opts, make),
@@ -317,8 +316,6 @@ pub fn main(args: &[String]) -> i32 {
     };
     let todo = &todo;
     let t3 = Instant::now();
-    // The evaluation-based checker's own schedule: namespace order, a part of the declarations
-    // per worker.
     let opts = crate::CheckOptions {
         threads,
         only: Some(todo.to_vec()),
@@ -327,7 +324,6 @@ pub fn main(args: &[String]) -> i32 {
         keep_going: true,
         theorem_values: values.clone(),
         session_budget: Some(OLEAN_SESSION_BUDGET),
-        names_only_earlier: false,
     };
     let report = crate::nbe::check_nbe_with_env(store, &env, decls, &opts);
     let mut failures: Vec<(usize, Failure, String)> = report

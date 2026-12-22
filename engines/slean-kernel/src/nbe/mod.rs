@@ -54,13 +54,15 @@ mod memomap;
 mod prelude;
 mod quot;
 mod rules;
+mod run;
 mod same;
 mod terms;
 mod value;
 mod whnf;
 
 pub use self::Buffers as WorkerBuffers;
-pub use decl::{Worker, check_export_nbe, check_nbe_with_env, check_nbe_with_loader};
+pub use decl::Worker;
+pub use run::{check_export_nbe, check_nbe_with_env, check_nbe_with_loader};
 pub use terms::{Query, QueryAnswer, QueryTerms, Stranger};
 
 use hashbrown::HashTable;
@@ -111,16 +113,16 @@ pub fn reversed_checks() -> u64 {
 /// What bounds a check ([`Vk::set_limits`]). One that runs out of steps or is stopped declines, and the
 /// kernel on `addDecl` reports the limit as Lean's kernel does (spec 014 FR15, FR31).
 #[derive(Clone, Copy)]
-pub struct Limits {
+pub struct Limits<'a> {
     /// The most counted steps it takes: whnf, unfolding, definitional-equality and inference misses.
     pub steps: Option<u64>,
     /// Asked at each poll whether the check stops, and why ([`CANCELLED`], [`OUT_OF_MEMORY`]).
-    pub stop: Option<fn() -> Option<&'static str>>,
+    pub stop: Option<&'a (dyn Fn() -> Option<&'static str> + Sync)>,
     /// The counted steps from one poll to the next ([`Vk::poll`]).
     pub poll_every: u32,
 }
 
-impl Default for Limits {
+impl Default for Limits<'_> {
     fn default() -> Self {
         Limits {
             steps: None,
@@ -310,302 +312,8 @@ fn session_values() -> usize {
 /// A memo key: a term, an environment and a substitution.
 type MemoKey = (u32, u32, u32);
 
-/// The constants each expression names, as one more than the largest declaration order
-/// among them (1: none; 0 in the table: not computed yet), shared by the workers. A
-/// worker that checks a declaration after a later one keeps what it learnt only if the
-/// declaration names no constant from its own position on ([`check_export_nbe`]). A literal
-/// names its type, `Nat` or `String`, which its declaration must see (spec 014 FR20).
-pub struct ConstOrders {
-    /// By expression id; empty for [`ConstOrders::sparse`].
-    table: Vec<std::sync::atomic::AtomicU32>,
-    nat: NameId,
-    string: NameId,
-}
-
-/// What [`ConstOrders::walk`] keeps of the expressions it walked: their order, 0 for none yet.
-trait OrderMemo {
-    fn get(&self, e: ExprId) -> u32;
-    /// Keeps `e`'s order; `false` for an expression it cannot keep (outside the table).
-    fn set(&mut self, e: ExprId, order: u32) -> bool;
-}
-
-impl OrderMemo for &[std::sync::atomic::AtomicU32] {
-    fn get(&self, e: ExprId) -> u32 {
-        <[_]>::get(self, e.0 as usize).map_or(0, |a| a.load(std::sync::atomic::Ordering::Relaxed))
-    }
-    fn set(&mut self, e: ExprId, order: u32) -> bool {
-        match <[_]>::get(self, e.0 as usize) {
-            Some(a) => {
-                a.store(order, std::sync::atomic::Ordering::Relaxed);
-                true
-            }
-            None => false,
-        }
-    }
-}
-
-impl OrderMemo for FxHashMap<u32, u32> {
-    fn get(&self, e: ExprId) -> u32 {
-        FxHashMap::get(self, &e.0).copied().unwrap_or(0)
-    }
-    fn set(&mut self, e: ExprId, order: u32) -> bool {
-        self.insert(e.0, order);
-        true
-    }
-}
-
-impl ConstOrders {
-    /// An empty table for the expressions of `store`.
-    pub fn new(store: &Frozen) -> ConstOrders {
-        Self::with_table(store, store.expr_capacity() as usize)
-    }
-
-    /// No table, for a check that knows its declarations name only constants before them, but
-    /// an inductive block its own (`CheckOptions::names_only_earlier`, spec 014 FR57): only a
-    /// block's terms are looked up then, each walked on its own ([`ConstOrders::of`]). A table of
-    /// every expression is written up front (`zeroed_atomics`): 428 MB on the Mathlib export,
-    /// resident for the run, for a few blocks' terms.
-    pub fn sparse(store: &Frozen) -> ConstOrders {
-        Self::with_table(store, 0)
-    }
-
-    fn with_table(store: &Frozen, n: usize) -> ConstOrders {
-        let mut l = slean_term::Local::new(store);
-        ConstOrders {
-            table: slean_term::zeroed_atomics(n),
-            nat: l.mk_name_from_dotted("Nat"),
-            string: l.mk_name_from_dotted("String"),
-        }
-    }
-
-    /// Fills the table in id order (a node's children have lower ids): one sequential pass,
-    /// run beside the workers, so that their lookups mostly find the entry.
-    pub fn fill(&self, store: &Frozen, env: &crate::env::Env) {
-        // Read straight from the store's block when it has one.
-        let exprs = store.expr_table();
-        match exprs.flat() {
-            Some(flat) => self.fill_from(store, |e| flat.get(e), env),
-            None => self.fill_from(store, |e| exprs.get(e), env),
-        }
-    }
-
-    /// [`ConstOrders::fill`] with the nodes `node` reads. An entry a worker filled meanwhile
-    /// ([`ConstOrders::of`]) is written again with the same order.
-    #[inline(always)]
-    fn fill_from<'a>(
-        &self,
-        store: &Frozen,
-        node: impl Fn(ExprId) -> &'a ExprNode,
-        env: &crate::env::Env,
-    ) {
-        use std::sync::atomic::Ordering::Relaxed;
-        let t = &self.table;
-        let order = |c: NameId| env.get(c).map_or(u32::MAX, |c| c.order.saturating_add(1));
-        let get = |x: ExprId| t.get(x.0 as usize).map_or(u32::MAX, |a| a.load(Relaxed));
-        for (i, slot) in t.iter().enumerate() {
-            let node = node(ExprId(i as u32));
-            // Applications and binders (nine nodes in ten) read their children off the node.
-            let m = match node.kind() {
-                ExprKind::App => get(node.app_fn()).max(get(node.app_arg())),
-                ExprKind::Lam | ExprKind::Pi => {
-                    get(node.binder_type()).max(get(node.binder_body()))
-                }
-                _ if node.is_hole() => continue,
-                _ => match node.shape() {
-                    Shape::Const(c, _) => order(c),
-                    Shape::Let(ty, v) => {
-                        let b = store.let_body(ExprId(i as u32));
-                        get(ty).max(get(v)).max(get(b))
-                    }
-                    Shape::Proj(_, y) => order(store.proj_struct(ExprId(i as u32))).max(get(y)),
-                    Shape::MData(_, y) => get(y),
-                    Shape::NatSmall(_) | Shape::NatBig(_) => order(self.nat),
-                    Shape::Str(_) => order(self.string),
-                    _ => 1,
-                },
-            };
-            // Children come first in id order, so none is unfilled (0) here.
-            slot.store(m.max(1), Relaxed);
-        }
-    }
-
-    /// spec 014 FR57: whether no declaration's terms name a constant declared at or after it,
-    /// but for an inductive block's terms its own constants (which [`ConstOrders::of`] still
-    /// checks): then a worker checking any other declaration after a later one keeps what it
-    /// learnt without the table. One pass over the store's nodes in id order finds the first
-    /// node naming each constant (a literal names its type, a projection its structure), and a
-    /// declaration's terms hold no node past the largest of their roots (a node's children come
-    /// before it): a constant first named past every root of the declarations up to its own (for
-    /// a block's, up to the one before) is named by none of them. A fifth of what filling the
-    /// table costs (spec 014 FR20's pass).
-    pub fn names_only_earlier(
-        &self,
-        store: &Frozen,
-        env: &crate::env::Env,
-        decls: &[slean_term::decl::ExportDecl],
-    ) -> bool {
-        let exprs = store.expr_table();
-        let first = match exprs.flat() {
-            Some(flat) => self.first_named(store, |e| flat.get(e)),
-            None => self.first_named(store, |e| exprs.get(e)),
-        };
-        let Some(first) = first else {
-            return false;
-        };
-        let first_of = |c: NameId| first.get(c.0 as usize).copied().unwrap_or(u32::MAX);
-        // The largest root of the declarations so far.
-        let mut upto = 0u32;
-        for d in decls {
-            let roots = crate::nbe::decl::decl_terms(d);
-            let before = upto;
-            for e in roots {
-                if e.0 & LOCAL_BIT != 0 {
-                    return false;
-                }
-                upto = upto.max(e.0);
-            }
-            match d {
-                slean_term::decl::ExportDecl::Constant(c) => {
-                    if first_of(c.name()) <= upto {
-                        return false;
-                    }
-                }
-                slean_term::decl::ExportDecl::Inductive { types, ctors, recs } => {
-                    let names = types
-                        .iter()
-                        .map(|t| t.cval.name)
-                        .chain(ctors.iter().map(|c| c.cval.name))
-                        .chain(recs.iter().map(|r| r.cval.name));
-                    for n in names {
-                        if first_of(n) <= before {
-                            return false;
-                        }
-                    }
-                }
-            }
-        }
-        // Every constant named is declared.
-        first
-            .iter()
-            .enumerate()
-            .all(|(c, &i)| i == u32::MAX || env.get(NameId(c as u32)).is_some())
-    }
-
-    /// The id of the first node naming each constant, by name id (`u32::MAX`: none); `None`
-    /// for a name past the dense ids.
-    #[inline(always)]
-    #[allow(clippy::indexing_slicing)] // positions of the names this table was built from
-    fn first_named<'a>(
-        &self,
-        store: &Frozen,
-        node: impl Fn(ExprId) -> &'a ExprNode,
-    ) -> Option<Vec<u32>> {
-        let mut first: Vec<u32> = Vec::new();
-        let mut note = |c: NameId, i: u32| -> bool {
-            let c = c.0 as usize;
-            if c >= FIRST_NAMED_MAX {
-                return false;
-            }
-            if c >= first.len() {
-                first.resize((c + 1).next_power_of_two(), u32::MAX);
-            }
-            if first[c] == u32::MAX {
-                first[c] = i;
-            }
-            true
-        };
-        for i in 0..self.table.len() as u32 {
-            let n = node(ExprId(i));
-            // Applications and binders (nine nodes in ten) name nothing themselves.
-            let named = match n.kind() {
-                ExprKind::App | ExprKind::Lam | ExprKind::Pi | ExprKind::BVar => continue,
-                _ if n.is_hole() => continue,
-                _ => match n.shape() {
-                    Shape::Const(c, _) => c,
-                    Shape::Proj(..) => store.proj_struct(ExprId(i)),
-                    Shape::NatSmall(_) | Shape::NatBig(_) => self.nat,
-                    Shape::Str(_) => self.string,
-                    _ => continue,
-                },
-            };
-            if !note(named, i) {
-                return None;
-            }
-        }
-        Some(first)
-    }
-
-    /// One more than the largest order of a constant `e` names (1: none), `u32::MAX` for
-    /// an unknown constant.
-    pub fn of(&self, store: &Frozen, env: &crate::env::Env, e: ExprId) -> u32 {
-        if e == ExprId::NONE {
-            return u32::MAX;
-        }
-        if self.table.is_empty() {
-            return self.walk(store, env, e, &mut FxHashMap::<u32, u32>::default());
-        }
-        self.walk(store, env, e, &mut &self.table[..])
-    }
-
-    /// [`ConstOrders::of`] with what it walked kept in `memo`.
-    fn walk(
-        &self,
-        store: &Frozen,
-        env: &crate::env::Env,
-        e: ExprId,
-        memo: &mut impl OrderMemo,
-    ) -> u32 {
-        if memo.get(e) != 0 {
-            return memo.get(e);
-        }
-        let order = |n: NameId| env.get(n).map_or(u32::MAX, |c| c.order.saturating_add(1));
-        let mut stack = vec![e];
-        while let Some(&x) = stack.last() {
-            if memo.get(x) != 0 {
-                stack.pop();
-                continue;
-            }
-            let (own, kids): (u32, [Option<ExprId>; 3]) = match store.expr_view(x) {
-                ExprView::Const(n, _) => (order(n), [None; 3]),
-                ExprView::App(f, a) => (1, [Some(f), Some(a), None]),
-                ExprView::Lam(_, ty, b, _) | ExprView::Pi(_, ty, b, _) => {
-                    (1, [Some(ty), Some(b), None])
-                }
-                ExprView::Let(_, ty, v, b, _) => (1, [Some(ty), Some(v), Some(b)]),
-                ExprView::Proj(s, _, y) => (order(s), [Some(y), None, None]),
-                ExprView::MData(_, y) => (1, [Some(y), None, None]),
-                ExprView::NatSmall(_) | ExprView::NatBig(_) => (order(self.nat), [None; 3]),
-                ExprView::Str(_) => (order(self.string), [None; 3]),
-                _ => (1, [None; 3]),
-            };
-            let mut pending = false;
-            let mut m = own;
-            for k in kids.into_iter().flatten() {
-                let v = memo.get(k);
-                if v == 0 {
-                    stack.push(k);
-                    pending = true;
-                } else {
-                    m = m.max(v);
-                }
-            }
-            if !pending {
-                // A term outside the table (none in a frozen export): unknown.
-                if !memo.set(x, m) {
-                    return u32::MAX;
-                }
-                stack.pop();
-            }
-        }
-        memo.get(e)
-    }
-}
-
 /// Entries of the direct-mapped cache in front of the support memos ([`Vk::support`]).
 const SUPPORT_CACHE: usize = 1 << 10;
-
-/// The name ids [`ConstOrders::names_only_earlier`] indexes (a store's are dense).
-const FIRST_NAMED_MAX: usize = 1 << 26;
 
 /// Entries of the direct-mapped cache of trimmed environments.
 const TRIM_CACHE: usize = 1 << 13;
@@ -996,13 +704,13 @@ pub(crate) struct Vk<
     poll_left: u32,
     poll_interval: u32,
     steps: u64,
-    limits: Limits,
+    limits: Limits<'a>,
     /// The session about to start keeps the overlay's universe levels and their caches.
     keep_levels: bool,
     /// The run's heavy-declaration gate and this worker's claim on it (spec 014 FR28).
     heavy: Option<Box<heavy::Claim>>,
-    /// The ticket and bytes of the declaration whose check the gate deferred.
-    heavy_deferred: Option<(u64, usize)>,
+    /// The bytes the declaration whose check the gate put off had reached.
+    heavy_put_off: Option<usize>,
 }
 
 /// Values the checker refers to.
@@ -1393,7 +1101,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             limits: Limits::default(),
             keep_levels: false,
             heavy: None,
-            heavy_deferred: None,
+            heavy_put_off: None,
             cheap_core: b.memos.cheap_core,
             cheap_left: false,
             k_refused: false,
@@ -1797,7 +1505,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Bounds the checks that follow.
-    pub fn set_limits(&mut self, limits: Limits) {
+    pub fn set_limits(&mut self, limits: Limits<'a>) {
         self.steps = 0;
         self.limits = limits;
         self.next_poll();
@@ -1867,12 +1575,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.poll_interval -= sooner;
     }
 
+    /// Why the check stops now, if it does ([`Limits::stop`]).
+    fn stopped(&self) -> Option<&'static str> {
+        self.limits.stop.and_then(|stop| stop())
+    }
+
     #[cold]
     #[inline(never)]
     fn poll(&mut self) -> R<()> {
         self.steps = self.steps.saturating_add(u64::from(self.poll_interval));
         self.next_poll();
-        if let Some(why) = self.limits.stop.and_then(|stop| stop()) {
+        if let Some(why) = self.stopped() {
             return decline(why);
         }
         if self.steps > self.step_budget() {
@@ -1900,10 +1613,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// spec 014 FR28: registers this worker's growth past its heavy threshold
-    /// ([`heavy::heavy_from`] of its session) with the run's
-    /// gate, in steps of [`heavy::HEAVY_STEP`]; declines, deferring the declaration, when the
-    /// run's heavy workers then hold more than its budget and this declaration is not the
-    /// oldest of theirs.
+    /// ([`heavy::heavy_from`] of its session) with the run's gate, in steps of
+    /// [`heavy::HEAVY_STEP`]; declines, putting the declaration off, when the run's heavy workers
+    /// then hold more than its budget and one of them checks an earlier declaration.
     #[cold]
     #[inline(never)]
     fn heavy_poll(&mut self) -> R<()> {
@@ -1918,7 +1630,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let more = held - claim.held;
         // Registered at once: the worker holds those bytes already.
         claim.held = held;
-        if claim.gate.grow(&mut claim.ticket, more) {
+        if claim.gate.grow(claim.decl, more) {
             return Ok(());
         }
         // Past the budget: this check stops, its session gives its bytes back, and the
@@ -1926,38 +1638,28 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let (used, n) = claim.gate.held();
         slean_base::logln!(
             "nbe-heavy",
-            "nbe-heavy: a worker holding {} MiB defers its declaration ({} of {} MiB, {n} heavy declarations)",
+            "nbe-heavy: a worker holding {} MiB puts its declaration off ({} of {} MiB, {n} heavy declarations)",
             held >> 20,
             used >> 20,
             claim.gate.budget() >> 20
         );
-        self.heavy_deferred = Some((claim.ticket, held));
-        decline("deferred: the run's heavy declarations hold its memory budget")
+        self.heavy_put_off = Some(held);
+        decline("put off: the run's heavy declarations hold its memory budget")
     }
 
-    /// The ticket and bytes of the declaration whose check [`Vk::heavy_poll`] deferred.
-    pub(crate) fn take_deferral(&mut self) -> Option<(u64, usize)> {
-        self.heavy_deferred.take()
-    }
-
-    /// Resumes, for a deferred declaration checked again, the claim of `ticket` whose `bytes`
-    /// the gate reserved ([`heavy::HeavyGate::try_reserve`]).
-    pub(crate) fn heavy_resume(&mut self, ticket: u64, bytes: usize) {
+    /// Notes for the run's gate that declaration `k` is checked now, with the `bytes` reserved for it
+    /// ([`heavy::HeavyGate::reserve`]; 0 but for one put off before).
+    pub(crate) fn heavy_begin(&mut self, k: usize, bytes: usize) {
         self.heavy_release();
         if let Some(claim) = self.heavy.as_deref_mut() {
-            claim.ticket = ticket;
+            claim.decl = k;
             claim.held = bytes;
         }
     }
 
-    /// The run's heavy-declaration gate, if any.
-    pub(crate) fn heavy_gate(&self) -> Option<&heavy::HeavyGate> {
-        self.heavy.as_deref().map(|c| &*c.gate)
-    }
-
     /// Whether this worker holds room of its run's heavy gate (spec 014 FR28).
     pub(crate) fn holds_heavy(&self) -> bool {
-        self.heavy.as_deref().is_some_and(|c| c.ticket != 0)
+        self.heavy.as_deref().is_some_and(|c| c.held != 0)
     }
 
     /// Gives back what this worker registered with the run's heavy-declaration gate (spec 014
@@ -1978,8 +1680,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.heavy = gate.map(|gate| {
             Box::new(heavy::Claim {
                 gate,
+                decl: 0,
                 held: 0,
-                ticket: 0,
             })
         });
     }
@@ -4194,7 +3896,7 @@ mod buffers_tests {
         assert!(declines(w.poll().expect_err("past seven eighths")));
     }
 
-    /// spec 014 FR28: a worker holding room of the heavy gate (a deferred declaration checked
+    /// spec 014 FR28: a worker holding room of the heavy gate (a declaration put off and checked
     /// again) gives it back with its session.
     #[test]
     fn a_resumed_declaration_gives_its_room_back_with_its_session() {
@@ -4204,12 +3906,34 @@ mod buffers_tests {
         let gate = std::sync::Arc::new(super::heavy::HeavyGate::new(1 << 30));
         w.set_heavy_gate(Some(gate.clone()));
         assert!(!w.holds_heavy());
-        assert!(gate.try_reserve(7, 64 << 20));
-        w.heavy_resume(7, 64 << 20);
+        assert!(gate.grow(7, 64 << 20));
+        w.heavy_begin(7, 64 << 20);
         assert!(w.holds_heavy());
         w.reset_session();
         assert!(!w.holds_heavy());
         assert_eq!(gate.held(), (0, 0), "its room is back");
+    }
+
+    /// spec 014 FR4, FR63: the check of the native operations' definitions, cut short with a
+    /// declaration its run gave up, is made before the next one, never in the middle of its check.
+    #[test]
+    fn a_check_of_the_operations_cut_short_is_made_before_the_next_declaration() {
+        use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+        let text = include_bytes!("../../tests/data/bad-prelude/nat-add-native.ndjson");
+        let ex = slean_olean::ndjson::read_bytes(text, 1).expect("read the export");
+        let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
+        let given_up = AtomicBool::new(true);
+        let stop = || given_up.load(Relaxed).then_some(CANCELLED);
+        let mut w: Vk<'_> = Vk::new(&ex.store, &env);
+        w.set_limits(Limits {
+            stop: Some(&stop),
+            ..Default::default()
+        });
+        w.begin_session();
+        assert!(!w.verified_first);
+        given_up.store(false, Relaxed);
+        w.begin_session();
+        assert!(w.verified_first && w.verified.is_some());
     }
 
     /// spec 014 FR28: a session's big numbers count in its bytes by their digits, until the
