@@ -2140,12 +2140,10 @@ pub const PERF_ITEMS: &[&str] = &[
     "mathlib/tactics",
 ];
 
-/// spec 004 FR6: the measured runs' environment: the JIT and the parallel kernel off, so each
-/// item does the same work in every run (Dec 14, one build, four runs each: with them, core/grind
-/// counted 31.07 or 33.67 G and core/structural 69.0 or 80.6-83.2 G, as the JIT's background
-/// compiles and the kernel threads' interleaving fell; without them, 31.06-31.07 G and 68.97-68.98
-/// G). Changing it starts a new baseline.
-pub const PERF_ENV: &[&str] = &["SLEAN_JIT=0", "SLEAN_TUNE=par-kernel-workers=0"];
+/// spec 004 FR6: the measured runs' environment: the JIT off, so each item does the same work in
+/// every run (Dec 14, one build, four runs each: core/grind counted 31.07 or 33.67 G as the JIT's
+/// background compiles fell; without it, 31.06-31.07 G). Changing it starts a new baseline.
+pub const PERF_ENV: &[&str] = &["SLEAN_JIT=0"];
 
 /// spec 004 FR6: rounds per item, the best kept: a run that read its files from disk (more than
 /// 100 major faults) gives no measure, and on a busy box the first run of mathlib/startup often
@@ -2844,15 +2842,12 @@ mod tests {
         assert_eq!(best["a"], (1001, 900));
     }
 
-    /// spec 004 FR6: the measured runs keep the JIT and the parallel kernel off, a baseline
-    /// carries the environment it was measured in, and one measured otherwise is not compared
-    /// with (positive control: the same environment is).
+    /// spec 004 FR6: the measured runs keep the JIT off, a baseline carries the environment it was
+    /// measured in, and one measured otherwise is not compared with (positive control: the same
+    /// environment is).
     #[test]
     fn perf_baselines_are_kept_per_environment() {
-        assert_eq!(
-            super::PERF_ENV,
-            ["SLEAN_JIT=0", "SLEAN_TUNE=par-kernel-workers=0"]
-        );
+        assert_eq!(super::PERF_ENV, ["SLEAN_JIT=0"]);
         assert_eq!(super::PERF_RUNS, "2");
         let env = super::PERF_ENV.join(" ");
         let base = super::PerfBase {
