@@ -101,18 +101,6 @@ pub(crate) struct SynthState {
     /// ([`SynthHost::lean_cache_find`]), and what it gets with the question's answer; `None` for a
     /// resolution inside another question ([`synth_pending_outside`]).
     pub(super) lean: Option<Box<LeanTiers>>,
-    /// Whether `diagnostics` is enabled (record tried global instance declarations).
-    diag: bool,
-    /// Global instance names tried during this query (flushed to `Meta.recordInstance`).
-    diag_instances: Vec<NameId>,
-    /// Whether `trace.Meta.synthInstance*` event recording is enabled for this query.
-    tracing: bool,
-    /// Whether `trace.Meta.isDefEq*` / `trace.Meta.isLevelDefEq*` recording is enabled.
-    pub(super) defeq_tracing: bool,
-    /// Recorded chronological `SynthInstance` / `isDefEq` / `isLevelDefEq` trace events.
-    pub(super) trace: Vec<slean_meta_arena::trace::ArenaTraceEvent>,
-    /// The first type `getInstances` was asked for that is not a class ([`SynthHost::not_a_class`]).
-    not_a_class: Option<ExprId>,
 }
 
 /// Meta's resolution cache for a question's nested queries (`findCachedResult?`, `cacheResult`):
@@ -487,10 +475,9 @@ impl SynthHost for MetaCtx<'_> {
 
     fn check_system(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
         // `SynthInstance.checkSystem` (spec 023 FR39), its heartbeats charged natively.
-        let s = state(chk);
-        s.steps += 1;
         let terms = chk.st.num_local_exprs();
         let s = state(chk);
+        s.steps += 1;
         lean_obj::charge(
             HEARTBEATS_PER_STEP + HEARTBEATS_PER_TERM * terms.saturating_sub(s.terms) as u64,
         );
@@ -577,10 +564,30 @@ impl SynthHost for MetaCtx<'_> {
         h
     }
 
-    fn not_a_class(chk: &mut slean_meta_arena::Checker<'_, Self>, ty: ExprId) {
-        if let Some(s) = chk.ctx.synth.as_mut() {
-            s.not_a_class.get_or_insert(ty);
+    fn not_a_class(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        ty: ExprId,
+    ) -> Box<slean_kernel::KernelError> {
+        let goal = EngineTerm::of(chk, ty);
+        chk.ctx.search_error = Some(Box::new(SearchError { limit: None, goal }));
+        slean_meta_arena::lean_exception(false)
+    }
+
+    fn search_threw(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        goal: ExprId,
+        e: Box<slean_kernel::KernelError>,
+    ) -> Box<slean_kernel::KernelError> {
+        // No limit pending: the search ended stuck, or with an exception that is no runtime one
+        // (the innermost search's error among them).
+        let limit = chk.ctx.defeq_stop.get().filter(|stop| stop.is_runtime());
+        if limit.is_none() {
+            return e;
         }
+        chk.ctx.defeq_stop.set(None);
+        let goal = EngineTerm::of(chk, goal);
+        chk.ctx.search_error = Some(Box::new(SearchError { limit, goal }));
+        slean_meta_arena::lean_exception(false)
     }
 
     fn scope(chk: &mut slean_meta_arena::Checker<'_, Self>) -> std::rc::Rc<[u32]> {
@@ -687,29 +694,38 @@ impl SynthHost for MetaCtx<'_> {
         chk.ctx.arena.level_depth(l) == chk.ctx.arena.depth
     }
 
+    fn record_synth_pending_failure(chk: &mut slean_meta_arena::Checker<'_, Self>, ty: ExprId) {
+        if chk.ctx.diag_on {
+            let key = encode_trace_expr(chk, ty, &mut FxHashMap::default());
+            // Recorded once by type, as Lean does.
+            if chk
+                .ctx
+                .diag_synth_pending
+                .borrow()
+                .iter()
+                .all(|(k, _)| *k != key)
+            {
+                let shown = EngineTerm::of(chk, ty);
+                chk.ctx.diag_synth_pending.borrow_mut().push((key, shown));
+            }
+        }
+    }
+
     fn record_instance(chk: &mut slean_meta_arena::Checker<'_, Self>, name: NameId) {
         if chk.ctx.diag_on {
             chk.ctx.diag_instances.borrow_mut().push(name);
         }
-        let s = state(chk);
-        if s.diag {
-            s.diag_instances.push(name);
-        }
     }
 
     fn tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
-        chk.ctx.synth_tracing || chk.ctx.synth.as_ref().is_some_and(|s| s.tracing)
+        chk.ctx.synth_tracing
     }
 
     fn trace_push(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ev: slean_meta_arena::synth::SynthTraceEvent,
     ) -> usize {
-        let v = if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
-            dt
-        } else {
-            &mut state(chk).trace
-        };
+        let v = chk.ctx.defeq_trace.get_or_insert_default();
         let idx = v.len();
         v.push(slean_meta_arena::trace::ArenaTraceEvent::Synth(ev));
         idx
@@ -720,12 +736,9 @@ impl SynthHost for MetaCtx<'_> {
         idx: usize,
         f: impl FnOnce(&mut slean_meta_arena::synth::SynthTraceEvent),
     ) {
-        let v = if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
-            dt
-        } else {
-            &mut state(chk).trace
-        };
-        if let Some(slean_meta_arena::trace::ArenaTraceEvent::Synth(ev)) = v.get_mut(idx) {
+        if let Some(slean_meta_arena::trace::ArenaTraceEvent::Synth(ev)) =
+            chk.ctx.defeq_trace.as_mut().and_then(|v| v.get_mut(idx))
+        {
             f(ev);
         }
     }
@@ -791,7 +804,7 @@ pub(crate) fn native_main(
     max_result_size: usize,
     before: lean_types::lean::metavar_context::MetavarContext,
     ngen_before: lean_types::init::meta_types::NameGenerator,
-) -> crate::meta::imports::MetaResult<Native> {
+) -> crate::meta::imports::MetaResult<Option<lean_types::lean::meta::basic::AbstractMVarsResult>> {
     use lean_types::init::meta_types::NameGeneratorApi as _;
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
     use lean_types::lean::metavar_context::MetavarContextApi as _;
@@ -801,40 +814,6 @@ pub(crate) fn native_main(
         let marker = super::top_synth_marker();
         marker.is_some_and(|k| m.with_state(|s| s.cache().synth_instance().contains(&k)))
     };
-    let (synth_tracing, defeq_tracing) = {
-        use crate::core::rt::trace::is_tracing_enabled_for;
-        use lean_types::lean::data::options::OptionsApi as _;
-        if !m.inner().options().has_trace() {
-            (false, false)
-        } else {
-            let synth_tr = is_tracing_enabled_for(m.inner(), TR_SYNTH.get())
-                || is_tracing_enabled_for(m.inner(), TR_INSTANCES.get())
-                || is_tracing_enabled_for(m.inner(), TR_APPLY.get())
-                || is_tracing_enabled_for(m.inner(), TR_TRY_RESOLVE.get())
-                || is_tracing_enabled_for(m.inner(), TR_ANSWER.get())
-                || is_tracing_enabled_for(m.inner(), TR_NEW_ANSWER.get())
-                || is_tracing_enabled_for(m.inner(), TR_UNUSED_ARGS.get())
-                || is_tracing_enabled_for(m.inner(), TR_RESUME.get());
-            let defeq_tr = is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_ON_FAILURE.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_DELTA.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_UNFOLD_L.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_UNFOLD_R.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_UNFOLD_LR.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_ASSIGN.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_TRANSPARENCY.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_STUCK.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_STUCK_MVAR.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_FO_APPROX.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_CONST_APPROX.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_HINT.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_LEVEL_DEF_EQ.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_LEVEL_DEF_EQ_STEP.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_LEVEL_DEF_EQ_STUCK.get());
-            (synth_tr, defeq_tr)
-        }
-    };
-    let diag_on = m.inner().is_diagnostics_enabled();
     let ngen_after = m.inner().with_state(|s| s.ngen().idx().clone());
     let globals = crate::meta::imports::get_global_instances_index(m.inner_mut())?;
     let erased = crate::meta::imports::get_erased_instances(m.inner_mut())?;
@@ -870,7 +849,8 @@ pub(crate) fn native_main(
     let lean_tiers = LeanTiers::of(m, lean_key.clone());
     // spec 001 DEC-9: a search follows Meta's inference cache only for the types whose inference
     // takes names; under `diagnostics`, the caches whose misses count unfoldings (spec 027 FR43).
-    ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, false, diag_on));
+    ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, false, ctx.diag_on));
+    ctx.trace_events(arena_trace_flags(m));
     let local_insts: Vec<(Name, Expr)> = m
         .local_instances()
         .iter()
@@ -887,47 +867,34 @@ pub(crate) fn native_main(
         globals: globals.clone(),
         tree: None,
         steps: 0,
-        max_heartbeats: opts.max_heartbeats.unwrap_or(0),
+        max_heartbeats: opts.max_heartbeats,
         terms: 0,
         max_size: opts.max_size,
         nested_open: Default::default(),
         nested_telescope: Default::default(),
         nested_new: Vec::new(),
         lean: Some(lean_tiers),
-        diag: diag_on,
-        diag_instances: Vec::new(),
-        tracing: synth_tracing,
-        defeq_tracing,
-        trace: Vec::new(),
-        not_a_class: None,
     }));
     let fallback = ctx.constants();
     enum Out {
-        Answered,
-        Declined(String),
+        /// The search's answer, encoded.
+        Answered(Option<lean_types::lean::meta::basic::AbstractMVarsResult>),
+        /// It ended stuck (`isDefEqStuck`).
+        Stuck,
+        /// An inference of it failed.
+        InferFailed(super::InferFailed),
+        /// It ended with an exception the question's effects hold; else the engine declined, for
+        /// this reason.
+        Threw(String),
         Skipped,
     }
     let _locals_guard = super::guard_persist_locals(meta_locals);
-    // The native answer, encoded (when promoted).
-    let mut promoted: Option<Option<lean_types::lean::meta::basic::AbstractMVarsResult>> = None;
-    let mut promoted_stuck = false;
-    let mut promoted_stop: Option<slean_meta_arena::DefEqStop> = None;
-    let mut promoted_failed: Option<super::InferFailed> = None;
-    // `getInstances` threw `type class instance expected` on the question's own goal.
-    let mut promoted_not_a_class = false;
-    // The search met a constant the environment does not have (`getUnfoldableConst?` throws).
-    let mut promoted_thrown: Option<Native> = None;
-    // The generator's index after the native search, where its answer stands (or it ended stuck).
+    let prev_eff = NATIVE_EFFECTS.with(|e| e.borrow_mut().take());
+    // The generator's index after the search.
     let mut native_ngen: Option<u64> = None;
     let mut too_big = false;
-    let mut diag_names: Vec<Name> = Vec::new();
-    let mut diag_unfolds: Vec<(Name, u64)> = Vec::new();
-    let mut axiom_names: Vec<Name> = Vec::new();
-    let mut trace_out: Vec<EncodedArenaTrace> = Vec::new();
-    let mut trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)> = Vec::new();
-    let mut trace_lmvars: Vec<lean_types::lean::level::LevelMVarId> = Vec::new();
     let mut reads = 0u8;
-    // What the native answer leaves in Meta's resolution cache, and the options its entries read.
+    // What the search leaves in Meta's resolution cache, and the options its entries read.
     let mut lean_out: Option<Box<LeanTiers>> = None;
     let mut meta_out: Option<Box<meta_tiers::MetaTiers>> = None;
     let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
@@ -1057,122 +1024,55 @@ pub(crate) fn native_main(
                     s.tree = Some(tree);
                 }
                 state(chk).terms = chk.st.num_local_exprs();
-                let prev_unfolds = if diag_on {
+                let prev_unfolds = if chk.ctx.diag_on {
                     chk.unfolds.replace(Default::default())
                 } else {
                     None
                 };
                 let r = slean_meta_arena::synth::main_cached(chk, kid, tid, max_result_size);
-                if diag_on {
-                    let cur = chk.unfolds.take();
-                    chk.unfolds = prev_unfolds;
-                    if let Some(map) = cur {
-                        diag_unfolds = map
-                            .into_iter()
-                            .map(|(n, c)| (chk.ctx.name_obj(&chk.st, n), c))
-                            .collect();
-                    }
-                }
-                let r = match r {
-                    Ok(r) => r,
-                    Err(e) => {
-                        if slean_meta_arena::is_stuck(&e) {
-                            promoted_stuck = true;
-                            native_ngen = Some(chk.ctx.arena.ngen.idx);
-                            return Out::Answered;
-                        }
-                        promoted_stop = chk.ctx.defeq_stop.take();
-                        promoted_failed = super::infer_throw(chk, &e);
-                        if promoted_stop.is_some() || promoted_failed.is_some() {
-                            native_ngen = Some(chk.ctx.arena.ngen.idx);
-                            return Out::Answered;
-                        }
-                        if state(chk).not_a_class == Some(tid) {
-                            promoted_not_a_class = true;
-                            native_ngen = Some(chk.ctx.arena.ngen.idx);
-                            return Out::Answered;
-                        }
-                        super::note_unknown_constant(chk, &e);
-                        promoted_thrown = super::take_thrown(chk)
-                            .map(Native::Thrown)
-                            .or_else(|| super::infer_throw(chk, &e).map(Native::InferFailed));
-                        if promoted_thrown.is_some() {
-                            native_ngen = Some(chk.ctx.arena.ngen.idx);
-                            return Out::Answered;
-                        }
-                        return Out::Declined(e.msg.clone());
-                    }
+                let unfolds = if chk.ctx.diag_on {
+                    std::mem::replace(&mut chk.unfolds, prev_unfolds)
+                } else {
+                    None
                 };
-                let Some(enc) = encode_result(chk, &r) else {
-                    return Out::Declined("encode: the answer".to_string());
-                };
-                promoted = Some(enc);
                 native_ngen = Some(chk.ctx.arena.ngen.idx);
-                Out::Answered
+                if let Err(e) = &r {
+                    super::note_unknown_constant(chk, e);
+                }
+                super::stash_native_effects(chk, unfolds);
+                match r {
+                    Ok(r) => match encode_result(chk, &r) {
+                        Some(r) => Out::Answered(r),
+                        None => Out::Threw("encode: the answer".to_string()),
+                    },
+                    Err(e) if slean_meta_arena::is_stuck(&e) => Out::Stuck,
+                    Err(e) => match super::infer_throw(chk, &e) {
+                        Some(t) => Out::InferFailed(t),
+                        None => Out::Threw(e.msg.clone()),
+                    },
+                }
             })();
             *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
             reads = chk.ctx.recorded_reads.get();
-            let (diag_ids, trace_evs) = if let Some(s) = chk.ctx.synth.as_mut() {
-                let steps = s.steps;
-                with_counts(|c| c.max_steps = c.max_steps.max(steps));
-                (
-                    std::mem::take(&mut s.diag_instances),
-                    std::mem::take(&mut s.trace),
-                )
-            } else {
-                (Vec::new(), Vec::new())
-            };
-            if !diag_ids.is_empty() {
-                diag_names = diag_ids
-                    .into_iter()
-                    .map(|n| chk.ctx.name_obj(&chk.st, n))
-                    .collect();
-            }
-            {
-                let ax = std::mem::take(&mut *chk.ctx.unfold_axioms.borrow_mut());
-                if !ax.is_empty() {
-                    axiom_names = ax
-                        .into_iter()
-                        .map(|n| chk.ctx.name_obj(&chk.st, n))
-                        .collect();
-                }
-            }
-            if !trace_evs.is_empty() {
-                trace_out = encode_arena_trace(chk, &trace_evs);
-                trace_mvars = encode_trace_mvars(chk);
-                trace_lmvars = chk
-                    .ctx
-                    .arena
-                    .all_lmvars()
-                    .iter()
-                    .filter_map(|d| match chk.st.level_view(d.level) {
-                        TLevelView::MVar(n) => Some(lean_types::lean::level::LevelMVarId::mk(
-                            chk.ctx.name_obj(&chk.st, n),
-                        )),
-                        _ => None,
-                    })
-                    .collect();
-            }
             if ran {
                 *session = Some(GlueSession::take(chk));
             }
-            let answered = matches!(out, Out::Answered);
-            lean_out = chk.ctx.synth.as_mut().and_then(|s| s.lean.take());
-            meta_out = chk.ctx.meta_tiers.take();
-            if let Some(s) = chk.ctx.synth.as_mut() {
-                let new = std::mem::take(&mut s.nested_new);
-                if !answered && let Some(t) = s.tree.as_mut() {
-                    for k in &new {
-                        t.memo.nested.remove(k);
+            let answered = matches!(out, Out::Answered(_) | Out::Stuck);
+            if let Some(mut s) = chk.ctx.synth.take() {
+                with_counts(|c| c.max_steps = c.max_steps.max(s.steps));
+                lean_out = s.lean.take();
+                if let Some(mut t) = s.tree {
+                    if answered {
+                        t.memo.marker = Some(lean_key.clone());
+                    } else {
+                        for k in &s.nested_new {
+                            t.memo.nested.remove(k);
+                        }
                     }
+                    *synth_memo = Some(t.memo);
                 }
             }
-            if let Some(mut t) = chk.ctx.synth.as_mut().and_then(|s| s.tree.take()) {
-                if answered {
-                    t.memo.marker = Some(lean_key.clone());
-                }
-                *synth_memo = Some(t.memo);
-            }
+            meta_out = chk.ctx.meta_tiers.take();
             too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
                 || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
             out
@@ -1182,43 +1082,11 @@ pub(crate) fn native_main(
     if !too_big {
         super::put_persist(persist);
     }
-    let declined = match &out {
-        Out::Answered => None,
-        Out::Declined(why) => Some(why.clone()),
-        Out::Skipped => Some("its question is not one the arena decodes".to_string()),
-    };
-    with_counts(|c| match out {
-        Out::Answered => c.answered += 1,
-        Out::Declined(why) => {
-            c.declined += 1;
-            *c.decline_reasons.entry(why).or_insert(0) += 1;
-        }
-        Out::Skipped => c.skipped += 1,
-    });
-    // spec 023 FR83: the Obj search engine is deleted, so a resolution the engine declines has no
-    // other answer: an internal error, not `none` (a failure to synthesize, without a word).
-    if let Some(why) = declined {
-        let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(&format!(
-            "internal error: the native type class resolution declined: {why} (spec 023 FR83)"
-        )));
-        return crate::meta::imports::throw_error_meta(m, msg);
-    }
-    // What the search recorded, however it ended: an exception is thrown after it, below.
+    let eff = NATIVE_EFFECTS.with(|e| std::mem::replace(&mut *e.borrow_mut(), prev_eff));
+    // Meta's state as Lean's search leaves it, whatever ended it (spec 023 FR105): the dependencies
+    // it read, the cache entries of its nested queries and of its reductions, the names it took,
+    // then its traces and diagnostics, and the exception it met.
     record_search_deps(m.inner_mut(), reads)?;
-    for name in diag_names {
-        crate::meta::imports::record_instance(m, name)?;
-    }
-    for (name, count) in diag_unfolds {
-        for _ in 0..count {
-            crate::meta::basic_state::record_unfold(m, name.clone());
-        }
-    }
-    for name in axiom_names {
-        crate::meta::basic_state::record_unfold_axiom(m, name);
-    }
-    if !trace_out.is_empty() {
-        replay_arena_trace_with_mvars(m, &trace_out, trace_mvars, trace_lmvars, &[])?;
-    }
     if let Some(l) = lean_out {
         l.flush(m)?;
     }
@@ -1233,22 +1101,38 @@ pub(crate) fn native_main(
             s.with_ngen(g)
         });
     }
-    if let Some(stop) = promoted_stop {
-        super::throw_stop(m, stop)?;
-    }
-    if let Some((t, lctx)) = promoted_failed {
-        return m.with_lctx(lctx, |m| super::throw_infer(m, t));
-    }
-    if promoted_stuck {
-        return Ok(Native::Stuck);
-    }
-    if promoted_not_a_class {
-        return Ok(Native::NotAClass);
-    }
-    if let Some(t) = promoted_thrown {
-        return Ok(t);
-    }
-    Ok(Native::Answer(promoted.flatten()))
+    super::flush_native_effects(m, eff)?;
+    let declined = match out {
+        Out::Answered(r) => {
+            with_counts(|c| c.answered += 1);
+            return Ok(r);
+        }
+        Out::Stuck => {
+            with_counts(|c| c.answered += 1);
+            return crate::meta::basic_misc::throw_is_def_eq_stuck();
+        }
+        Out::InferFailed(t) => {
+            with_counts(|c| c.answered += 1);
+            return super::throw_infer_failed(m, t);
+        }
+        Out::Threw(why) => {
+            with_counts(|c| {
+                c.declined += 1;
+                *c.decline_reasons.entry(why.clone()).or_insert(0) += 1;
+            });
+            why
+        }
+        Out::Skipped => {
+            with_counts(|c| c.skipped += 1);
+            "its question is not one the arena decodes".to_string()
+        }
+    };
+    // spec 023 FR83: the Obj search engine is deleted, so a resolution the engine declines has no
+    // other answer: an internal error, not `none` (a failure to synthesize, without a word).
+    let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(&format!(
+        "internal error: the native type class resolution declined: {declined} (spec 023 FR83)"
+    )));
+    crate::meta::imports::throw_error_meta(m, msg)
 }
 
 /// Lean's universe level for `l` (the inverse of the decoding: names as Lean's).
@@ -1419,18 +1303,152 @@ fn encode_result(
     ))
 }
 
-/// A promoted question's native outcome.
-pub(crate) enum Native {
-    Answer(Option<lean_types::lean::meta::basic::AbstractMVarsResult>),
-    /// `isDefEqStuck`, thrown as Lean's.
-    Stuck,
-    /// The goal's type is not a class: `getInstances` throws Lean's `type class instance
-    /// expected`.
-    NotAClass,
-    /// The search met a constant where Meta throws.
-    Thrown(super::Thrown<Name>),
-    /// An inference of the search failed.
-    InferFailed(super::InferFailed),
+/// The exception a type class search ended with, which Meta throws after the question (spec 023
+/// FR106).
+pub(crate) struct SearchError {
+    /// The limit that stopped the search (`SynthInstance.main`'s handler: `failed to
+    /// synthesize`), or `None` where `getInstances` met a goal that is not a class.
+    limit: Option<slean_meta_arena::DefEqStop>,
+    goal: EngineTerm,
+}
+
+impl SearchError {
+    pub(super) fn throw<T>(self, m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<T> {
+        use crate::meta::imports as lean;
+        let SearchError { limit, goal } = self;
+        goal.within(m, |m, goal| {
+            let goal = crate::core::rt::message::indent_expr(&goal);
+            let msg = match limit.map(|stop| super::throw_stop(m, stop)) {
+                Some(Err(ex)) => crate::m!(
+                    "failed to synthesize",
+                    goal,
+                    "\n",
+                    crate::core::rt::imports::exception_to_message_data(ex),
+                    lean::use_diagnostic_msg()
+                ),
+                _ => crate::m!("type class instance expected", goal),
+            };
+            lean::throw_error_meta(m, msg)
+        })
+    }
+}
+
+/// A term of the engine's in a message of Meta's, with what declares the free variables and
+/// metavariables of the engine's own it mentions.
+pub(crate) struct EngineTerm {
+    e: Expr,
+    /// The free variables (id, name, type), each after those its type mentions.
+    locals: Vec<(u32, Name, Expr)>,
+    mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
+    lmvars: Vec<lean_types::lean::level::LevelMVarId>,
+}
+
+impl EngineTerm {
+    /// `e` as the metavariable context instantiates it now.
+    fn of(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> EngineTerm {
+        let e = slean_meta_arena::inst(chk, e);
+        let mut memo = FxHashMap::default();
+        let mut t = EngineTerm {
+            e: encode_trace_expr(chk, e, &mut memo),
+            locals: Vec::new(),
+            mvars: Vec::new(),
+            lmvars: Vec::new(),
+        };
+        t.declare(chk, e, &mut memo, &mut Default::default());
+        t
+    }
+
+    fn declare(
+        &mut self,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+        e: ExprId,
+        memo: &mut FxHashMap<ExprId, Expr>,
+        seen: &mut rustc_hash::FxHashSet<ExprId>,
+    ) {
+        use lean_types::lean::expr::MVarIdApi as _;
+        let x = chk.st.expr(e);
+        if !(x.has_fvar() || x.has_mvar()) || !seen.insert(e) {
+            return;
+        }
+        match chk.st.expr_view(e) {
+            TExprView::FVar(FVarId(i))
+                if i & (FOREIGN_FVAR | slean_meta_arena::synth::TC_FVAR) == 0 =>
+            {
+                if let Some(d) = chk.local_decl(e) {
+                    let ty = slean_meta_arena::inst(chk, d.ty);
+                    self.declare(chk, ty, memo, seen);
+                    let ty = encode_trace_expr(chk, ty, memo);
+                    self.locals.push((i, chk.ctx.name_obj(&chk.st, d.name), ty));
+                }
+            }
+            TExprView::MVar(n) => {
+                let made = chk.ctx.arena.created_mvar_indices();
+                if let Some(&(_, idx, ty)) = made.iter().find(|(m, ..)| *m == e) {
+                    self.declare(chk, ty, memo, seen);
+                    let ty = encode_trace_expr(chk, ty, memo);
+                    let id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
+                    self.mvars.push((id, idx, ty));
+                }
+            }
+            TExprView::Const(_, ls) => {
+                for l in chk.st.levels(ls).to_vec() {
+                    self.declare_level(chk, l);
+                }
+            }
+            TExprView::Sort(l) => self.declare_level(chk, l),
+            TExprView::App(a, b) | TExprView::Lam(_, a, b, _) | TExprView::Pi(_, a, b, _) => {
+                self.declare(chk, a, memo, seen);
+                self.declare(chk, b, memo, seen);
+            }
+            TExprView::Let(_, a, b, c, _) => {
+                self.declare(chk, a, memo, seen);
+                self.declare(chk, b, memo, seen);
+                self.declare(chk, c, memo, seen);
+            }
+            TExprView::MData(_, a) | TExprView::Proj(_, _, a) => self.declare(chk, a, memo, seen),
+            _ => {}
+        }
+    }
+
+    fn declare_level(&mut self, chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, l: LevelId) {
+        use lean_types::lean::level::LevelMVarIdApi as _;
+        match chk.st.level_view(l) {
+            TLevelView::MVar(n) => {
+                let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
+                if !self.lmvars.contains(&id) {
+                    self.lmvars.push(id);
+                }
+            }
+            TLevelView::Succ(a) => self.declare_level(chk, a),
+            TLevelView::Max(a, b) | TLevelView::IMax(a, b) => {
+                self.declare_level(chk, a);
+                self.declare_level(chk, b);
+            }
+            _ => {}
+        }
+    }
+
+    /// Runs `k` on the term where Meta's contexts declare what it mentions of the engine's.
+    pub(super) fn within<R>(
+        self,
+        m: &mut MetaM<'_>,
+        k: impl FnOnce(&mut MetaM<'_>, Expr) -> R,
+    ) -> R {
+        let mctx = trace_mctx(m, self.mvars, self.lmvars, &[]);
+        let mut lctx = m.lctx().clone();
+        for (i, name, ty) in self.locals {
+            lctx = crate::data::vocab::local_context::mk_local_decl(
+                lctx,
+                trace_fvar_id(i),
+                name,
+                ty,
+                lean_types::lean::expr::BinderInfo::Default,
+                lean_types::lean::local_context::LocalDeclKind::Default,
+            );
+        }
+        let e = self.e;
+        m.with_mctx(mctx, |m| m.with_lctx(lctx, |m| k(m, e)))
+    }
 }
 
 /// Whether `e` is Meta's `isDefEqStuck` exception.
@@ -1612,13 +1630,12 @@ impl LeanTiers {
 }
 
 /// The options a resolution reads: `instances.canon`, `synthInstance.maxSize`, and
-/// `synthInstance.maxHeartbeats` (times 1000; `None` when below Lean's default: Lean's search
-/// runs under it, spec 023 FR39).
+/// `synthInstance.maxHeartbeats` (times 1000; 0: no limit).
 #[derive(Clone, Copy)]
 pub(crate) struct SynthOptions {
     pub(crate) canon: bool,
     pub(crate) max_size: usize,
-    pub(crate) max_heartbeats: Option<u64>,
+    pub(crate) max_heartbeats: u64,
 }
 
 /// The resolution options under `opts` (kept for the last options object: a question reads them
@@ -1645,8 +1662,7 @@ pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> 
     let r = SynthOptions {
         canon,
         max_size: max_size.saturating_usize(),
-        // `0` in Lean means unlimited heartbeats; all budgets run natively (FR39).
-        max_heartbeats: Some(hb.to_u64().unwrap_or(u64::MAX)),
+        max_heartbeats: hb.to_u64().unwrap_or(u64::MAX),
     };
     LAST.with_fresh(|l| *l.borrow_mut() = Some((opts.as_obj().clone(), r)));
     r
@@ -1663,8 +1679,7 @@ pub(super) fn with_base_synth<R>(
     let Some(mut seed) = chk.ctx.synth_seed.take() else {
         return f(chk);
     };
-    let can_open = seed.opts.max_heartbeats.is_some() && seed.base_local_instances.is_some();
-    if !can_open {
+    if seed.base_local_instances.is_none() {
         chk.ctx.synth_seed = Some(seed);
         return f(chk);
     }
@@ -1729,19 +1744,13 @@ pub(super) fn with_base_synth<R>(
         globals: globals.clone(),
         tree: Some(InstTree::new(&globals, memo)),
         steps: 0,
-        max_heartbeats: seed.opts.max_heartbeats.unwrap_or(0),
+        max_heartbeats: seed.opts.max_heartbeats,
         terms: chk.st.num_local_exprs(),
         max_size: seed.opts.max_size,
         nested_open: Default::default(),
         nested_telescope: std::mem::take(&mut seed.nested_telescope),
         nested_new: Vec::new(),
         lean: seed.lean.take(),
-        diag: false,
-        diag_instances: Vec::new(),
-        tracing: false,
-        defeq_tracing: false,
-        trace: Vec::new(),
-        not_a_class: None,
     }));
     let r = f(chk);
     if let Some(mut s) = chk.ctx.synth.take() {
@@ -1864,11 +1873,6 @@ fn resolution_in<T>(
         ));
     }
     let r = (|| {
-        if seed.opts.max_heartbeats.is_none() {
-            return slean_meta_arena::decline(
-                "synthPending: synthInstance.maxHeartbeats below Lean's default",
-            );
-        }
         // Lean's declaration of a metavariable the question came with. One made since is not in the
         // question's context, known to Lean's code or not (a closure the native `simp` calls sees
         // the engine's, and makes some): the engine's declaration says where it was made.
@@ -2017,7 +2021,7 @@ fn resolution_in<T>(
             globals: globals.clone(),
             tree: Some(InstTree::new(&globals, memo)),
             steps: 0,
-            max_heartbeats: seed.opts.max_heartbeats.unwrap_or(0),
+            max_heartbeats: seed.opts.max_heartbeats,
             terms: chk.st.num_local_exprs(),
             max_size: seed.opts.max_size,
             nested_open: Default::default(),
@@ -2025,12 +2029,6 @@ fn resolution_in<T>(
             nested_new: Vec::new(),
             // Meta's cache, its entries kept across the question's resolutions.
             lean: seed.lean.take(),
-            diag: false,
-            diag_instances: Vec::new(),
-            tracing: false,
-            defeq_tracing: false,
-            trace: Vec::new(),
-            not_a_class: None,
         }));
         let r = k(chk);
         if let Some(mut s) = chk.ctx.synth.take() {
@@ -2492,6 +2490,8 @@ pub(super) fn arena_trace_flags(m: &MetaM<'_>) -> (bool, bool) {
         TR_NEW_ANSWER.get(),
         TR_UNUSED_ARGS.get(),
         TR_RESUME.get(),
+        crate::meta::synth_instance::C_CACHE.get(),
+        crate::meta::synth_instance::C_SYNTH_PENDING.get(),
     ]
     .into_iter()
     .any(|cls| crate::core::rt::trace::is_tracing_enabled_for(c, cls));
@@ -2582,6 +2582,16 @@ pub(super) enum EncodedArenaTrace {
         outcome: slean_meta_arena::synth::SynthTraceOutcome,
     },
     ResumeExit,
+    Cache {
+        ty: Expr,
+        cached: bool,
+    },
+    ResultMismatch {
+        result_ty: Expr,
+        ty: Expr,
+    },
+    SynthPending(Expr),
+    SynthPendingTooDeep,
     // --- isDefEq ---
     DefEqEnter {
         t: Expr,
@@ -2903,6 +2913,18 @@ pub(super) fn encode_arena_trace(
                 },
                 E::NestedExit { outcome } => EncodedArenaTrace::NestedExit { outcome: *outcome },
                 E::ResumeExit => EncodedArenaTrace::ResumeExit,
+                E::Cache { ty, cached } => EncodedArenaTrace::Cache {
+                    ty: encode_trace_expr(chk, *ty, &mut memo),
+                    cached: *cached,
+                },
+                E::ResultMismatch { result_ty, ty } => EncodedArenaTrace::ResultMismatch {
+                    result_ty: encode_trace_expr(chk, *result_ty, &mut memo),
+                    ty: encode_trace_expr(chk, *ty, &mut memo),
+                },
+                E::SynthPending(m) => {
+                    EncodedArenaTrace::SynthPending(encode_trace_expr(chk, *m, &mut memo))
+                }
+                E::SynthPendingTooDeep => EncodedArenaTrace::SynthPendingTooDeep,
             },
             A::DefEq(ev) => match ev {
                 D::Enter { t, s, transparency } => EncodedArenaTrace::DefEqEnter {
@@ -3432,6 +3454,40 @@ pub(super) fn replay_arena_trace(
                         m!("result ", vmsg)
                     };
                     add_trace(m, TR_SYNTH.get(), msg)?;
+                }
+            }
+            EncodedArenaTrace::Cache { ty, cached } => {
+                let (ty, cached) = (ty.clone(), *cached);
+                *idx += 1;
+                let cls = crate::meta::synth_instance::C_CACHE.get();
+                if is_tracing_enabled_for(m.inner(), cls) {
+                    add_trace(m, cls, m!(if cached { "cached: " } else { "new: " }, ty))?;
+                }
+            }
+            EncodedArenaTrace::ResultMismatch { result_ty, ty } => {
+                let (result_ty, ty) = (indent_expr(result_ty), indent_expr(ty));
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_SYNTH.get()) {
+                    let cross = message::of_text_string(crate::meta::imports::cross_emoji());
+                    let msg = m!(
+                        cross,
+                        " result type",
+                        result_ty,
+                        "\nis not definitionally equal to",
+                        ty
+                    );
+                    add_trace(m, TR_SYNTH.get(), msg)?;
+                }
+            }
+            EncodedArenaTrace::SynthPending(_) | EncodedArenaTrace::SynthPendingTooDeep => {
+                let msg = match &evs[*idx] {
+                    EncodedArenaTrace::SynthPending(e) => m!("synthPending ", e.clone()),
+                    _ => m!("too many nested synthPending invocations"),
+                };
+                *idx += 1;
+                let cls = crate::meta::synth_instance::C_SYNTH_PENDING.get();
+                if is_tracing_enabled_for(m.inner(), cls) {
+                    add_trace(m, cls, msg)?;
                 }
             }
             EncodedArenaTrace::DefEqEnter { t, s, transparency } => {
