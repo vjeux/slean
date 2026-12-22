@@ -1,0 +1,92 @@
+diff --git a/engines/slean-rt-core/src/open_files.rs b/engines/slean-rt-core/src/open_files.rs
+index 9a99dacb..6b63a784 100644
+--- a/engines/slean-rt-core/src/open_files.rs
++++ b/engines/slean-rt-core/src/open_files.rs
+@@ -127,10 +127,16 @@ pub(crate) fn forget(fd: c_int) {
+     {
+         COUNT.fetch_sub(1, Ordering::Release);
+         // (not a wait for a lock: the program may take its time, FR42)
+-        while s.open_files().lock().get(&fd).is_some_and(|o| o.writing) {
++        loop {
++            let mut files = s.open_files().lock();
++            if !files.get(&fd).is_some_and(|o| o.writing) {
++                // under the same lock as the look: [`let_go`] can't start writing it in between
++                files.remove(&fd);
++                break;
++            }
++            drop(files);
+             std::thread::sleep(std::time::Duration::from_millis(1));
+         }
+-        s.open_files().lock().remove(&fd);
+     }
+ }
+ 
+diff --git a/engines/slean-rt-core/tests/session_open.rs b/engines/slean-rt-core/tests/session_open.rs
+index dedd81d3..987136a9 100644
+--- a/engines/slean-rt-core/tests/session_open.rs
++++ b/engines/slean-rt-core/tests/session_open.rs
+@@ -273,3 +273,64 @@ fn a_program_that_reads_late_holds_up_only_its_session() {
+     ));
+     end(&dir);
+ }
++
++/// review of 318eb14b1: sessions that end while another of their threads closes files with text still
++/// buffered. `forget` looks whether the stream is being written and takes it off the list in two
++/// steps; a session that ends in between writes a stream that is closed and freed.
++#[test]
++fn review_a_session_ends_while_a_thread_closes_its_files() {
++    if std::env::var("REVIEW").is_err() {
++        return;
++    }
++    slean_base::panic::install_hook();
++    // SAFETY: once, before any Lean code runs in this process.
++    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
++    slean_rt_core::session::enable();
++    slean_rt_core::session::freeze();
++    slean_rt_core::task::lean_init_task_manager_using(2);
++    let dir = std::env::temp_dir().join(format!("slean-race-{}", std::process::id()));
++    std::fs::create_dir_all(&dir).unwrap();
++    let rounds: usize = std::env::var("REVIEW").unwrap().parse().unwrap();
++    std::thread::scope(|t| {
++        for w in 0..16 {
++            let dir = &dir;
++            t.spawn(move || {
++                for r in 0..rounds {
++                    let s = Session::new();
++                    let paths: Vec<PathBuf> = (0..40).map(|i| dir.join(format!("{w}-{i}"))).collect();
++                    let (tx, rx) = std::sync::mpsc::channel();
++                    run_apart(&s, move || {
++                        let hs: Vec<usize> = paths
++                            .iter()
++                            .map(|p| {
++                                let h = write_to(p);
++                                put(h, "some text");
++                                h as usize
++                            })
++                            .collect();
++                        let (go, went) = std::sync::mpsc::channel();
++                        let closer = std::thread::spawn(move || {
++                            for (i, h) in hs.into_iter().enumerate() {
++                                if i == 2 {
++                                    go.send(()).unwrap();
++                                }
++                                // SAFETY: the handle opened above, which nobody else has.
++                                unsafe { lean_dec(h as *mut lean_object) };
++                            }
++                        });
++                        tx.send(closer).unwrap();
++                        went.recv().unwrap();
++                        for _ in 0..(r % 200) {
++                            std::hint::spin_loop();
++                        }
++                    })
++                    .unwrap()
++                    .unwrap();
++                    rx.recv().unwrap().join().unwrap();
++                }
++            });
++        }
++    });
++    std::fs::remove_dir_all(&dir).unwrap();
++    println!("all well");
++}
