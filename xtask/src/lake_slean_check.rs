@@ -4474,6 +4474,8 @@ pub fn run(args: &Args) -> Result<(), String> {
                 .current_dir(dir)
                 .env("SLEAN_CDN", "0")
                 .env("SLEAN_PROOF_CACHE", "0")
+                // As `run_in`: a module another workspace had built was restored, not "Built".
+                .env("SLEAN_LAKE_SHARE", "0")
                 .env_remove("SLEAN_PACK")
                 .env_remove("SLEAN_OFF")
                 .env_remove("LAKE_INVALID_CONFIG")
@@ -6274,6 +6276,198 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a module of the version its source has is restored (FR60)",
         versions_wrong.is_empty(),
         versions_wrong.join("\n"),
+    );
+    // 92. A `lean` run, and a file opened in an editor, after what it imports changed answer as
+    // stock Lean's do (spec 044 FR23), from packs and from `.olean` files:
+    // - `h` calls `g`, which calls `f`, a module each, and a file calls `h` 5,000 times (compiled just
+    //   in time); `f` adds 10, then 20, then 10, the workspace built after each edit. A server's later
+    //   run went on with `g` as compiled before the edit, and `native_decide` proved the old value.
+    // - Another workspace's source and build are copied over a workspace's, the files overwritten in
+    //   place (`cp -r other/.lake/. .lake/`). A server's later run read the old build, or ended (exit
+    //   137).
+    let now = scratch.join("as-built-now");
+    let _ = std::fs::remove_dir_all(&now);
+    let now_runtime = std::env::temp_dir().join(format!("slean-lsc-now-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&now_runtime);
+    let _ = std::fs::create_dir_all(&now_runtime);
+    let now_runtime_s = now_runtime.to_string_lossy();
+    let stock_root = crate::util::reference_sysroot()?;
+    let stock_root = stock_root.to_string_lossy();
+    // What each run after each change exits with and prints, and each file opened says, in the
+    // directory `side`: `form` is slean's modules' form, or `REFERENCE` for stock Lean.
+    let answers = |side: &str, form: (&str, &str)| -> Result<Vec<(String, String)>, String> {
+        let dir = now.join(side);
+        let cache = dir.join("cache").to_string_lossy().into_owned();
+        let root = if form == REFERENCE {
+            stock_root.as_ref()
+        } else {
+            sysroot.as_str()
+        };
+        let env = [
+            ("LEAN_SYSROOT", root),
+            ("XDG_RUNTIME_DIR", now_runtime_s.as_ref()),
+            ("XDG_CACHE_HOME", cache.as_str()),
+            form,
+        ];
+        let workspace = |ws: &Path, root: &str| -> Result<(), String> {
+            self::write(
+                &ws.join("lakefile.toml"),
+                "name = \"w\"\ndefaultTargets = [\"W\"]\n[[lean_lib]]\nname = \"W\"\n",
+            )?;
+            self::write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            self::write(&ws.join("W.lean"), &format!("import {root}\n"))
+        };
+        let build = |ws: &Path| -> Result<(), String> {
+            let o = run_in(ws, &lake, &["build"], &env)?;
+            if o.code == 0 {
+                Ok(())
+            } else {
+                Err(format!(
+                    "lake build in {}: {}{}",
+                    ws.display(),
+                    o.out,
+                    o.err
+                ))
+            }
+        };
+        // One language server for a workspace's whole life, its files opened again after each build.
+        let editor = |ws: &Path| -> Result<crate::lsp_replay::Lsp, String> {
+            let mut vars: Vec<(String, String)> = env
+                .iter()
+                .filter(|&&kv| kv != REFERENCE)
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect();
+            vars.push((
+                "LEAN_PATH".into(),
+                ws.join(".lake/build/lib/lean").display().to_string(),
+            ));
+            vars.push(("SLEAN_PROOF_CACHE".into(), "0".into()));
+            let lean =
+                Path::new(root)
+                    .join("bin")
+                    .join(if cfg!(windows) { "lean.exe" } else { "lean" });
+            let mut lsp = crate::lsp_replay::Lsp::start(&lean, &[], ws, &vars, None)?;
+            lsp.initialize(ws, std::time::Duration::from_secs(120))?;
+            Ok(lsp)
+        };
+        let mut got = Vec::new();
+        let mut look = |ws: &Path,
+                        lsp: &mut crate::lsp_replay::Lsp,
+                        when: &str,
+                        file: &str|
+         -> Result<(), String> {
+            for k in 1..=3 {
+                let o = run_in(ws, &lake, &["env", "lean", file], &env)?;
+                got.push((
+                    format!("{when}, {file}, run {k}"),
+                    format!("exit {}\n{}{}", o.code, o.out, o.err),
+                ));
+            }
+            let path = ws.join(file);
+            let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+            let uri = format!("file://{}", path.display());
+            for k in 1..=2 {
+                lsp.notify(
+                    "textDocument/didOpen",
+                    serde_json::json!({"textDocument": {
+                        "uri": uri, "languageId": "lean4", "version": k, "text": text
+                    }}),
+                )?;
+                let (_, said) = lsp.processed(
+                    &uri,
+                    k,
+                    std::time::Instant::now(),
+                    std::time::Duration::from_secs(120),
+                )?;
+                lsp.notify(
+                    "textDocument/didClose",
+                    serde_json::json!({"textDocument": {"uri": uri}}),
+                )?;
+                got.push((format!("{when}, {file}, opened {k}"), said.to_string()));
+            }
+            Ok(())
+        };
+        let chain = dir.join("chain");
+        workspace(&chain, "W.H")?;
+        self::write(
+            &chain.join("W/G.lean"),
+            "import W.F\n\ndef g (n : Nat) : Nat := f n + 1\n",
+        )?;
+        self::write(
+            &chain.join("W/H.lean"),
+            "import W.G\n\ndef h (n : Nat) : Nat := g n + 1\n",
+        )?;
+        let calls = "import W.H\n\ndef calls : Nat → Nat → Nat\n  | 0, a => a\n  | n + 1, a => calls n (a + h (n % 2))\n\n";
+        self::write(
+            &chain.join("Calls.lean"),
+            &format!("{calls}#eval calls 5000 0\n"),
+        )?;
+        let mut lsp = editor(&chain)?;
+        for adds in [10, 20, 10] {
+            self::write(
+                &chain.join("W/F.lean"),
+                &format!("def f (n : Nat) : Nat := n + {adds}\n"),
+            )?;
+            // The value with the other version of `f`.
+            let other = 5000 * (30 - adds + 2) + 2500;
+            self::write(
+                &chain.join("Other.lean"),
+                &format!("{calls}theorem t : calls 5000 0 = {other} := by native_decide\n"),
+            )?;
+            build(&chain)?;
+            for file in ["Calls.lean", "Other.lean"] {
+                look(&chain, &mut lsp, &format!("`f` adds {adds}"), file)?;
+            }
+        }
+        lsp.stop();
+        let (one, two) = (dir.join("one"), dir.join("two"));
+        for (ws, version) in [(&one, 101), (&two, 202)] {
+            workspace(ws, "W.V")?;
+            self::write(
+                &ws.join("W/V.lean"),
+                &format!("def version : Nat := {version}\n"),
+            )?;
+            self::write(&ws.join("Version.lean"), "import W.V\n\n#eval version\n")?;
+            build(ws)?;
+        }
+        let mut lsp = editor(&one)?;
+        look(&one, &mut lsp, "before the copy", "Version.lean")?;
+        copy_tree_into(&two.join("W"), &one.join("W"))?;
+        copy_tree_into(&two.join(".lake"), &one.join(".lake"))?;
+        look(&one, &mut lsp, "after the copy", "Version.lean")?;
+        lsp.stop();
+        Ok(got)
+    };
+    let stock = answers("stock", REFERENCE)?;
+    let mut now_wrong = Vec::new();
+    // (stock Lean's answers are the right ones, so that no two wrong ones pass as equal)
+    for (when, right) in [
+        ("`f` adds 10, Calls.lean", "62500"),
+        ("`f` adds 20, Calls.lean", "112500"),
+        ("`f` adds 10, Other.lean", "evaluated that the proposition"),
+        ("`f` adds 20, Other.lean", "evaluated that the proposition"),
+        ("before the copy", "101"),
+        ("after the copy", "202"),
+    ] {
+        for (what, said) in stock.iter().filter(|(what, _)| what.starts_with(when)) {
+            if !said.contains(right) {
+                now_wrong.push(format!("stock Lean: {what}: {said:?} without {right:?}"));
+            }
+        }
+    }
+    for (form, var) in [("packs", ("SLEAN_CDN", "0")), ("olean", olean_env[0])] {
+        for ((what, own), (_, right)) in answers(form, var)?.iter().zip(&stock) {
+            if own != right {
+                now_wrong.push(format!("{form}: {what}: {own:?}, stock Lean {right:?}"));
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&now_runtime);
+    step(
+        92,
+        "a `lean` run or an editor's file after an edit, or another build copied over its own, answers as stock Lean's (spec 044 FR23)",
+        now_wrong.is_empty(),
+        now_wrong.join("\n"),
     );
     if failures.is_empty() {
         Ok(())

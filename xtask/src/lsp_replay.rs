@@ -229,7 +229,7 @@ impl Lsp {
 
     /// Waits until the file worker reports `uri` at `version` processed; the time it took and
     /// the last diagnostics published for that version.
-    fn processed(
+    pub(crate) fn processed(
         &mut self,
         uri: &str,
         version: u64,
