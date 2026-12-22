@@ -291,6 +291,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     return Err(e);
                 }
             };
+            if let Some(r) = self.reduce_native(t1)? {
+                break r;
+            }
             if let Some(r) = self.reduce_nat(t1)? {
                 break r;
             }
@@ -535,13 +538,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 KMajor::Other => {}
             }
         }
-        // Stock Lean v4.36.0's single `inductive_reduce_rec` order (`src/kernel/inductive.h`) for
-        // both checks and queries: reduce the major premise to WHNF first, then structure-eta for
-        // non-literal non-`Prop` structures (spec 014 FR29).
+        // Lean's order (`inductive_reduce_rec`, src/kernel/inductive.h) for both checks and queries: the
+        // major premise reduced, then structure eta for one that is no literal (spec 014 FR29).
         if self.debug {
             self.debug_ctx.push("iota-major");
         }
-        let mw = self.whnf(major);
+        let mw = self.major_for_its_rule(major);
         if self.debug {
             self.debug_ctx.pop();
         }
@@ -674,12 +676,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// `to_cnstr_when_structure`: eta-expands a major premise of a non-`Prop` structure type,
-    /// matching stock Lean v4.36.0 (`src/kernel/inductive.h:to_cnstr_when_structure`). Propositions
-    /// (including `And`) are never eta-expanded, so default slean acceptance and generated `.olean`
-    /// files match stock Lean and stock `leanchecker` 100% (spec 014 DEC-13 reverted).
+    /// `to_cnstr_when_structure` (src/kernel/inductive.h): eta-expands a major premise of a structure type,
+    /// where the Lean version does ([`Vk::expands_major`]).
     #[allow(clippy::indexing_slicing)] // sliced to at most the spine's length
-    fn ctor_when_structure(&mut self, _r: &RecursorVal, induct: NameId, e: V) -> R<V> {
+    fn ctor_when_structure(&mut self, r: &RecursorVal, induct: NameId, e: V) -> R<V> {
         let Some(cv) = self.structure_ctor(induct) else {
             return Ok(e);
         };
@@ -697,17 +697,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if i != induct {
             return Ok(e);
         }
-        if self.is_prop(e_type)? {
+        if !self.expands_major(r, e_type)? {
             return Ok(e);
         }
         let targs = self.args(e_type);
         let c = self.mk_const(ctor, ls);
-        let mut r = self.mk_apps(c, &targs[..(np as usize).min(targs.len())]);
+        let mut mk = self.mk_apps(c, &targs[..(np as usize).min(targs.len())]);
         for k in 0..nf {
             let p = self.mk_proj(induct, k, e);
-            r = self.mk_app(r, p);
+            mk = self.mk_app(mk, p);
         }
-        Ok(r)
+        Ok(mk)
     }
 
     // -------------------------------------------------------------------------------------

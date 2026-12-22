@@ -354,6 +354,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 return Ok(true);
             }
         }
+        if let Some(r) = self.def_eq_unreduced(t, s)? {
+            return Ok(r);
+        }
         // Without unfolding the structure of a projection (Lean's `cheap_proj`).
         let mut t_n = super::dbg_scope!(self, "whnf_core1", self.whnf_core_cheap(t))?;
         let mut s_n = self.whnf_core_cheap(s)?;
@@ -362,7 +365,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         {
             return Ok(r);
         }
-        if let Some(r) = self.proof_irrel(t_n, s_n)? {
+        if let Some(r) = self.def_eq_reduced(t_n, s_n)? {
             return Ok(r);
         }
         if let Some(r) = self.lazy_delta(&mut t_n, &mut s_n)? {
@@ -501,7 +504,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    fn proof_irrel(&mut self, t: V, s: V) -> R<Option<bool>> {
+    pub(super) fn proof_irrel(&mut self, t: V, s: V) -> R<Option<bool>> {
         // A query's terms are checked by none before it is asked: Lean's kernel can refuse one here.
         if !self.query && self.statically_not_proof(t) {
             return Ok(None);
@@ -710,6 +713,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     return Ok(Some(self.def_eq_core(*t_n, sv)?));
                 }
             }
+            if let Some(tv) = self.reduce_native(*t_n)? {
+                return Ok(Some(self.def_eq_core(tv, *s_n)?));
+            }
+            if let Some(sv) = self.reduce_native(*s_n)? {
+                return Ok(Some(self.def_eq_core(*t_n, sv)?));
+            }
             match self.lazy_delta_step(t_n, s_n, &mut sides)? {
                 Status::Continue => {}
                 Status::Unknown => return Ok(None),
@@ -817,10 +826,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let ConstantInfo::Ctor(cv) = self.get(c)? else {
             return Ok(false);
         };
-        if k as usize != cv.num_params as usize + cv.num_fields as usize
-            || self.structure_ctor(cv.induct).is_none()
-        {
+        let all = cv.num_params as usize + cv.num_fields as usize;
+        if k as usize > all || self.structure_ctor(cv.induct).is_none() {
             return Ok(false);
+        }
+        if (k as usize) < all {
+            return self.eta_struct_short(t, s, cv);
         }
         let (np, induct) = (cv.num_params as usize, cv.induct);
         let tt = self.type_of(t)?;
