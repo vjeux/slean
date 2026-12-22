@@ -17,3 +17,7 @@ root = "Cost"
 
 [[lean_lib]]
 name = "Main"
+
+[[lean_exe]]
+name = "rate"
+root = "Rate"
