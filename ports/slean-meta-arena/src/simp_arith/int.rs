@@ -427,7 +427,7 @@ fn is_inst_int<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &'static str, i: Ex
             chk.st.mk_apps(f, &[int, b])
         }
     };
-    is_def_eq_i(chk, i, inst)
+    crate::rules::is_def_eq_i(chk, i, inst)
 }
 
 /// `ToLinear.toLinearExpr e`

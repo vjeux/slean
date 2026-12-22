@@ -33,6 +33,7 @@ pub mod infer;
 pub mod level;
 pub mod offset;
 pub mod rewrite;
+pub mod rules;
 pub mod simp;
 pub mod simp_arith;
 pub mod synth;

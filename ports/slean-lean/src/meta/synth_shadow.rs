@@ -1872,7 +1872,7 @@ pub(super) fn synth_instance_outside(
     }
     resolution_in(chk, None, |chk| {
         use slean_meta_arena::ArenaCtx as _;
-        let cfg = slean_meta_arena::synth::synth_instance_config(chk.ctx.config());
+        let cfg = slean_meta_arena::rules::synth_instance_config(chk.ctx.config());
         match MetaCtx::with_config(chk, cfg, |chk| {
             slean_meta_arena::synth::synth_instance(chk, ty)
         }) {

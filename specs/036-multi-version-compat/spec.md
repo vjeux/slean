@@ -38,6 +38,7 @@ The architecture is **100% pure branches — zero version parameters anywhere in
   2. Cut `lean-4.36.0` from that clean pure-Rust `main`.
   3. Bring up every required release branch (`lean-4.35.0`, `lean-4.34.1`, `lean-4.34.0`, `lean-4.33.1`, `lean-4.33.0`, and advance `main` to `v4.37.0`), editing `ports/` and vendored `stdlib/` cleanly in place for each exact release tag and verifying every branch against FR5.
 - **FR10 — Version-specific source positions follow the branch's stdlib.** A panic message a port writes names the position Lean bakes into it when it compiles the declaration (`mkPanicMessageWithDecl module decl line col msg`), and every release moves those positions. `cargo xtask panic-positions` MUST check every position written in `ports/`, `engines/` and `crates/` (a `PANIC at D M:L:C` literal, or a call passing a declaration, a module and a line and column) against the branch's vendored `stdlib/`: line and column, in codepoints from 0, start a `panic!`, `unreachable!` or `assert!` of the declaration, and a message the port spells out is the source's. `--fix` moves each drifted position to the declaration's one matching panic and fails on an ambiguous or missing one rather than guessing. `cargo xtask submit`'s pre-push runs the check on every branch.
+- **FR11 — The Meta engine's version-specific rules are in one file.** Where supported Lean releases have a rule of `isDefEq`, `whnf`, `inferType` or instance search differently, `slean-meta-arena` MUST have it in `src/rules.rs`. `main` and every version branch have that file, each with its own release's rules (no version conditionals: FR3, DEC-4), and call them from the same places. A merge of `main` then conflicts there instead of replacing a branch's rule unseen. Each rule MUST have a Lean test on which stock Lean's releases on the two sides of the change differ.
 
 ## Verification plan
 
@@ -53,6 +54,7 @@ The architecture is **100% pure branches — zero version parameters anywhere in
 | FR8 | `every_workspace_crate_is_classified`; `classifies_engine_only_port_only_and_mixed_commits`; `sync_engines_refuses_mixed_commits_and_propagates_engine_only`; `xtask sync-engines` | unit, integration |
 | FR9 | `zero_port_compat_files_overlays_or_version_macros` | unit, integration |
 | FR10 | xtask `panic_positions::tests::literal_and_call_positions_are_found`, `positions_are_checked_and_moved_by_declaration_and_message`; `cargo xtask panic-positions` (pre-push) | unit, CI |
+| FR11 | `oracle slean-tests` (tests/lean/meta/: `def_eq_first_pass_transparency.lean`, `def_eq_stuck_after_app.lean`, `nested_instance_config.lean`, `instance_comparison_transparency.lean`, `def_eq_proof_irrel_applied_motive.lean`, `instance_search_at_matcher.lean`) | integration |
 
 ## Decision log
 

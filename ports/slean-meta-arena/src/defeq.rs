@@ -1543,13 +1543,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
                 return Ok(false);
             }
         } else if is_eta_unassigned_mvar(chk, x) || is_eta_unassigned_mvar(chk, y) {
-            let ok = if respect && (p.bi == BinderInfo::InstImplicit || bump) {
-                let cfg = implicit_config_traced(chk);
-                C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))?
-            } else {
-                is_expr_def_eq_aux(chk, x, y)?
-            };
-            if !ok {
+            if !crate::rules::first_pass_mvar_arg(chk, p.bi, x, y)? {
                 return Ok(false);
             }
         } else {

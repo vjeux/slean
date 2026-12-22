@@ -732,13 +732,6 @@ pub(crate) fn int_ediv_emod(a: BigInt, b: BigInt) -> (BigInt, BigInt) {
     (q, r)
 }
 
-/// `isDefEqI t s`: at transparency `instances` on v4.35 (spec 036 FR5).
-fn is_def_eq_i<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
-    let mut cfg = chk.ctx.config();
-    cfg.transparency = crate::Transparency::Instances;
-    C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, t, s))
-}
-
 /// `Structural.isInst*Nat` then `isDefEqI` with Lean's instance (`DefEq.isInst*Nat`).
 fn is_inst_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &'static str, i: ExprId) -> R<bool> {
     let structural = match which {
@@ -769,7 +762,7 @@ fn is_inst_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &'static str, i: Ex
         }
         _ => return Ok(false),
     };
-    is_def_eq_i(chk, i, inst)
+    crate::rules::is_def_eq_i(chk, i, inst)
 }
 
 /// `ToLinear.toLinearExpr e`
@@ -793,7 +786,7 @@ fn to_linear_visit<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: Exp
         }
         let f = cnst(chk, "instOfNatNat", &[]);
         let inst = chk.st.mk_app(f, n);
-        if is_def_eq_i(chk, i, inst)? {
+        if crate::rules::is_def_eq_i(chk, i, inst)? {
             return to_linear_expr(chk, st, n);
         }
         return add_as_var(chk, st, e);
