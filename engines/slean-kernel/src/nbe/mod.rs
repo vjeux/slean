@@ -809,6 +809,11 @@ pub(crate) struct Vk<
     cheap_core: MemoMap<u32, (V, u32)>,
     /// Whether a projection stopped the [`Vk::whnf_core_cheap`] under way.
     cheap_left: bool,
+    /// The `whnf_core` that just ended is a K-like recursor's application left as it was because its
+    /// major premise's type was not found equal to the constructor's: not kept (Lean keeps the form
+    /// of no recursor's application, type_checker.cpp, v4.36.0, lines 520 to 532), as the two may be
+    /// found equal later in the declaration, under `eagerReduce`.
+    k_refused: bool,
     /// Moves when a comparison made before may now find otherwise (spec 014 FR85): a value it met
     /// stopped at a projection has been reduced in full since, or a pair has been found equal under
     /// `eagerReduce`. What depends on neither is remembered with its turn, and answers in it alone.
@@ -1313,6 +1318,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             undo: Vec::new(),
             cheap_core: b.memos.cheap_core,
             cheap_left: false,
+            k_refused: false,
             turn: 0,
             asked_vals: 0,
             asked: Vec::new(),
@@ -1398,6 +1404,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn start_session(&mut self) {
         self.used = false;
         self.turn = 0;
+        self.cheap_left = false;
+        self.k_refused = false;
         self.asked_vals = 0;
         self.asked.clear();
         self.session_key = SESSIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

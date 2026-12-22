@@ -348,6 +348,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// definitional equality was asked of them ([`Vk::def_eq_miss`]), which is not asked again.
     fn def_eq_core_in(&mut self, t: V, s: V, missed: bool) -> R<bool> {
         let q = if missed {
+            if self.same_term(t, s)? {
+                return Ok(true);
+            }
             self.quick_shapes(t, s)?
         } else {
             self.quick(t, s)?

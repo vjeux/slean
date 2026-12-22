@@ -14,6 +14,16 @@ use crate::error::R;
 
 use crate::limits::{nat_bytes, nat_max_size};
 
+/// What a K-like recursor makes of its major premise ([`Vk::ctor_when_k`]).
+enum KMajor {
+    /// The type's constructor without fields.
+    Ctor(V),
+    /// The major premise's type was not found equal to that constructor's.
+    Unequal,
+    /// The major premise's type is not the recursor's.
+    Other,
+}
+
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
@@ -37,7 +47,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn whnf_core_fill(&mut self, v: V) -> R<V> {
         self.guard()?;
         let r = self.whnf_core_miss(v, false)?;
-        self.set_whnf_core(v, r);
+        if !std::mem::take(&mut self.k_refused) {
+            self.set_whnf_core(v, r);
+        }
         Ok(r)
     }
 
@@ -86,6 +98,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let left = self.cheap_left;
         self.cheap_left = outer || left;
         let r = r?;
+        if std::mem::take(&mut self.k_refused) {
+            return Ok(r);
+        }
         if !left {
             // No projection stopped it: the full result.
             self.set_whnf_core(v, r);
@@ -542,8 +557,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let args = self.args(v);
         let mut major = args[major_idx];
+        // Whether the major premise's type was found not to be the constructor's.
+        let mut refused = false;
         if r.k {
-            major = self.ctor_when_k(r, major)?;
+            match self.ctor_when_k(r, major)? {
+                KMajor::Ctor(c) => major = c,
+                KMajor::Unequal => refused = true,
+                KMajor::Other => {}
+            }
         }
         // Stock Lean v4.36.0's single `inductive_reduce_rec` order (`src/kernel/inductive.h`) for
         // both checks and queries: reduce the major premise to WHNF first, then structure-eta for
@@ -584,12 +605,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Some(Some(_)) => (self.names.nat_succ, 1),
             None => {
                 let Some((ctor, _, k)) = self.const_head(major) else {
+                    self.k_refused = refused;
                     return Ok(None);
                 };
                 (ctor, k)
             }
         };
         let Some(ri) = self.rule_index(r, ctor) else {
+            self.k_refused = refused;
             return Ok(None);
         };
         let rule = &r.rules[ri];
@@ -639,33 +662,33 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// `to_cnstr_when_K`: for a K-like recursor, the major premise becomes the nullary
     /// constructor when its type agrees.
     #[allow(clippy::indexing_slicing)] // `targs.len() >= num_params`, checked above
-    fn ctor_when_k(&mut self, r: &RecursorVal, e: V) -> R<V> {
+    fn ctor_when_k(&mut self, r: &RecursorVal, e: V) -> R<KMajor> {
         let t = self.type_of(e)?;
         let app_type = self.whnf(t)?;
         let Some((i, ls, _)) = self.const_head(app_type) else {
-            return Ok(e);
+            return Ok(KMajor::Other);
         };
         if Some(i) != self.major_induct(r) {
-            return Ok(e);
+            return Ok(KMajor::Other);
         }
         let ctor = match self.decl(i) {
             Some(ConstantInfo::Induct(iv)) => match iv.ctors.first() {
                 Some(&c) => c,
-                None => return Ok(e),
+                None => return Ok(KMajor::Other),
             },
-            _ => return Ok(e),
+            _ => return Ok(KMajor::Other),
         };
         let targs = self.args(app_type);
         if targs.len() < r.num_params as usize {
-            return Ok(e);
+            return Ok(KMajor::Other);
         }
         let c = self.mk_const(ctor, ls);
         let new_ctor = self.mk_apps(c, &targs[..r.num_params as usize]);
         let new_type = self.type_of(new_ctor)?;
         if !self.def_eq(app_type, new_type)? {
-            return Ok(e);
+            return Ok(KMajor::Unequal);
         }
-        Ok(new_ctor)
+        Ok(KMajor::Ctor(new_ctor))
     }
 
     /// Lean's `is_non_rec_structure`... as `is_structure_like` with no recursion.
