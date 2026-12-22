@@ -2256,8 +2256,6 @@ lean_run_init!(_world: Obj);
 /// Called by Lean's compiled code with a valid borrowed string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
-    // Imports are read: load the ahead-of-time libraries of the imported modules, if current.
-    slean_ir::jit::aot::ensure_loaded();
     // SAFETY: a valid borrowed string (Lean's C++ entry point's signature); the symbol is a
     // module initializer `lean_object *(uint8_t)` returning an owned IO result.
     unsafe {
@@ -2266,14 +2264,13 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
         let name = lean_obj::ffi::borrow::<LString>(&sp).as_str().to_string();
         let p = abi::lookup_initializer(&name);
         // (a module without one runs `runInitAttrForMod`'s interpreted path)
-        if p.is_null() || !abi::runs_initializer(p as usize) {
+        if p.is_null() {
             return abi::lean_io_result_mk_ok(abi::lean_box(0));
         }
         let f =
             std::mem::transmute::<*mut std::ffi::c_void, unsafe extern "C-unwind" fn(u8) -> Obj>(p);
         let r = f(0);
         if abi::lean_io_result_is_ok(r) {
-            abi::note_initializer_run(p as usize);
             abi::lean_dec(r);
             abi::lean_io_result_mk_ok(abi::lean_box(1))
         } else {
@@ -2342,20 +2339,17 @@ pub unsafe extern "C-unwind" fn slean_module_initializers(
 /// The addresses of the C entry points, for binaries that link Lean's C code statically: a
 /// reference from code the binary uses makes the linker keep them (they replace the C++
 /// definitions, which the link renames out of the way).
-pub fn entry_points() -> [*const (); 11] {
+pub fn entry_points() -> [*const (); 8] {
     [
         lean_eval_const as *const (),
         lean_eval_main as *const (),
         lean_run_init as *const (),
         lean_run_mod_init_core as *const (),
         slean_module_initializers as *const (),
-        // Called by object code (`--aot` libraries) only.
+        // Called by object code only.
         slean_ir::interp::slean_ir_throw as *const (),
-        slean_ir::jit::aot::slean_aot_resolve as *const (),
         slean_ir::interp::slean_ir_rt_stack_escape as *const (),
         slean_ir::interp::slean_ir_add_heartbeats as *const (),
-        slean_ir::interp::slean_aot_session_const as *const (),
-        &raw const slean_ir::abi::slean_aot_sessions as *const (),
     ]
 }
 

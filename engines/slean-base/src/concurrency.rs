@@ -1,5 +1,5 @@
 //! spec 010 FR58: the process's one budget of threads for the work it spreads over threads (an
-//! import's maps and its packs' parts, a pack's sections, a store's chunks, ahead-of-time
+//! import's maps and its packs' parts, a pack's sections, a store's chunks, a shim's
 //! compilation, Lake's module workers): `budget()` threads, the calling thread included, and, for
 //! work whose helpers each hold memory, what the process's memory has room for now
 //! (`memory_headroom`). Work says how much it has (its items, and for memory-heavy work the bytes a

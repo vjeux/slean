@@ -379,9 +379,8 @@ impl Callable for Decl {
     }
 }
 
-/// spec 015 FR7: a declaration without its body: what [`crate::jit::JitEnv::signature`] gives. No
-/// method reaches the body, which only [`crate::jit::JitEnv::body`] hands out, so that a pass
-/// cannot compile another module's code into an object that does not say so.
+/// A declaration without its body: what [`crate::jit::JitEnv::signature`] gives. No method reaches
+/// the body, which only [`crate::jit::JitEnv::body`] hands out.
 #[derive(Clone)]
 pub struct Signature(Arc<Decl>);
 

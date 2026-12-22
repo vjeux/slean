@@ -68,7 +68,7 @@ fn an_opened_object_s_table_agrees_with_dlsym() {
     let Some(libm) = slean_test_env::need("glibc's libm", found) else {
         return;
     };
-    // RTLD_NOW | RTLD_GLOBAL: its symbols are the process's, as an ahead-of-time library's are
+    // RTLD_NOW | RTLD_GLOBAL: its symbols are the process's, as a plugin's are
     // SAFETY: a NUL-terminated path; the library stays loaded.
     let h = unsafe { dlopen(c"/lib64/libm.so.6".as_ptr(), 0x2 | 0x100) };
     assert!(!h.is_null());

@@ -109,13 +109,12 @@ struct OracleArgs {
     #[arg(long)]
     variant: Vec<String>,
     /// The baseline's environment for `--variant` (`KEY=VALUE`, repeatable; default: none),
-    /// e.g. `--variant-base SLEAN_JIT=0 --variant SLEAN_AOT=1`.
+    /// e.g. `--variant-base SLEAN_JIT=0 --variant SLEAN_TUNE=jit-threshold=1`.
     #[arg(long)]
     variant_base: Vec<String>,
-    /// A log the variant writes, by its `SLEAN_LOG` area (e.g. `jit`, `aot`; spec 007 FR4): the
-    /// variant run gets `SLEAN_LOG=<area>=<a fresh file>`, and the run fails when the variant
-    /// logged no success (`… functions)` for the JIT, `slean: loaded …` for AOT
-    /// libraries), so a variant that silently did nothing cannot pass.
+    /// A log the variant writes, by its `SLEAN_LOG` area (e.g. `jit`; spec 007 FR4): the variant run
+    /// gets `SLEAN_LOG=<area>=<a fresh file>`, and the run fails when the variant logged no success
+    /// (`… functions)` for the JIT), so a variant that silently did nothing cannot pass.
     #[arg(long)]
     variant_log: Option<String>,
     /// Only run the reference (and check it against the corpus's own expectations).
@@ -971,7 +970,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if let Some((v, path)) = &log {
             let text = std::fs::read_to_string(path).unwrap_or_default();
             let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
-            let ok = |l: &str| l.ends_with("functions)") || l.starts_with("slean: loaded");
+            let ok = |l: &str| l.ends_with("functions)");
             let good = lines.iter().filter(|l| ok(l)).count();
             let other: Vec<&&str> = lines.iter().filter(|l| !ok(l)).collect();
             println!(

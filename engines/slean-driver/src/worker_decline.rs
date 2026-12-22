@@ -27,11 +27,8 @@ pub const PROCESS_WIDE: &[&str] = &[
     "-Dmax_memory",
 ];
 
-/// spec 043 FR8: the snapshot options, which the session server declines: a snapshot's closures
-/// are relocated against the AOT library (spec 015 FR37) that the run saving it loaded, which the
-/// session server does not load, so a served `--incr-load` failed to map the snapshot and
-/// elaborated the whole file again, as if it had no cut-off. Lake runs them by themselves too
-/// (its workers' sessions load snapshots without libraries: `xtask incr-check`'s sessions pass).
+/// spec 043 FR8: the snapshot options, which the session server declines: such a run is a process of
+/// its own, as Lake runs it.
 const SNAPSHOTS: &[&str] = &["--incr-load", "--incr-save"];
 
 /// Why the command line `argv` (run in `cwd`) cannot run here, if it cannot: an option that
@@ -73,9 +70,7 @@ pub fn served(argv: &[String], cwd: &Path) -> Result<(), String> {
             .iter()
             .any(|o| *a == o || a.strip_prefix(o).is_some_and(|r| r.starts_with('=')))
     }) {
-        return Err(format!(
-            "{a} needs the run's AOT library, which the server does not load"
-        ));
+        return Err(format!("a run with {a} is a process of its own"));
     }
     let argv: Vec<String> = argv.iter().filter(|a| *a != "--worker").cloned().collect();
     declined(&argv, cwd).map_or(Ok(()), Err)
