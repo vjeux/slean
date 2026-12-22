@@ -1,0 +1,16 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+a constructor: equal, equal
+a definition: equal, equal
+a theorem: equal, equal
+a redex: equal, equal
+a projection: equal, equal
+a definition, in an inductive type: accept
+a constructor, in an inductive type: accept
+# Lean 4.37.0
+a constructor: equal, equal
+a definition: different, different
+a theorem: different, different
+a redex: different, different
+a projection: different, different
+a definition, in an inductive type: refuse (arg #1 of 'T.mk' contains a non valid occurrence of the datatypes being declared)
+a constructor, in an inductive type: accept
