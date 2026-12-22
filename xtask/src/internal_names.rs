@@ -17,6 +17,9 @@ pub const USAGE: &str = "  push-branch <lean version branch>
 /// has no list of them. `who` starts the message.
 pub(crate) fn refuse(dir: &Path, base: &str, tip: &str, who: &str) -> Result<(), String> {
     let terms = crate::lander::refused_terms().map_err(|e| format!("{who}: {e}"))?;
+    if let Some(why) = outputs(dir, base, tip)? {
+        return Err(format!("{who}: refused, nothing pushed: {why}"));
+    }
     let at = crate::lander::range_deny_hits(dir, base, tip, &[], &terms)?;
     if at.is_empty() {
         return Ok(());
@@ -25,6 +28,50 @@ pub(crate) fn refuse(dir: &Path, base: &str, tip: &str, who: &str) -> Result<(),
         "{who}: refused, nothing pushed: the commits hold names the public repository must not (spec 004 FR72; edit the line, or the message, a cherry-picked one's too), at:\n  {}",
         at.join("\n  ")
     ))
+}
+
+/// spec 004 FR83: what is wrong with the files the commits `base..tip` add, when a build or a test's run
+/// left them: a module's outputs, a compiler's, or what a test wrote beside itself (`<test>_dir/`).
+/// The ones the readers of such files are tested with are the exception (a crate's `tests/`).
+pub(crate) fn outputs(dir: &Path, base: &str, tip: &str) -> Result<Option<String>, String> {
+    let range = format!("{base}..{tip}");
+    let added = crate::push::git_out(dir, &["diff", "--name-only", "--diff-filter=A", &range])?;
+    let left: Vec<&str> = added.lines().filter(|f| is_output(f)).collect();
+    Ok(match left[..] {
+        [] => None,
+        [first, ..] => Some(format!(
+            "{} added file(s) are what a build or a test's run left, {first} the first (spec 004 FR83): take them out of the commit",
+            left.len()
+        )),
+    })
+}
+
+fn is_output(file: &str) -> bool {
+    const ENDS: [&str; 17] = [
+        ".olean",
+        ".olean.server",
+        ".olean.private",
+        ".ilean",
+        ".ir",
+        ".ir.sig",
+        ".slean",
+        ".c",
+        ".o",
+        ".so",
+        ".a",
+        ".export",
+        ".trace",
+        ".hash",
+        ".setup.json",
+        ".seal",
+        ".packs",
+    ];
+    let mut parts = file.split('/');
+    let of_a_crate = matches!(parts.next(), Some("engines" | "ports" | "crates"))
+        && parts.nth(1) == Some("tests");
+    let beside_a_test =
+        file.starts_with("tests/lean/") && file.rsplit('/').skip(1).any(|d| d.ends_with("_dir"));
+    !of_a_crate && (beside_a_test || ENDS.iter().any(|e| file.ends_with(e)))
 }
 
 /// `cargo xtask push-branch <branch>`: pushes HEAD to `origin`'s `branch`, a fast-forward, after
@@ -186,17 +233,64 @@ mod tests {
             let e = refuse(&w, base, tip, "x").unwrap_err();
             assert!(e.starts_with("git diff "), "{e}");
         }
-        std::fs::write(w.join("a.olean"), b"olean\0\xff/srv/quiet/A.lean").unwrap();
+        std::fs::write(w.join("a.bin"), b"bytes\0\xff/srv/quiet/A.lean").unwrap();
         git(&w, &["add", "-A"]);
         git(&w, &["commit", "-q", "-m", "a build's file"]);
         assert!(refuse(&w, "HEAD~1", "HEAD", "x").is_ok());
-        let mut bytes = b"olean\0\xff/srv/".to_vec();
+        let mut bytes = b"bytes\0\xff/srv/".to_vec();
         bytes.extend(TEST_TERM.to_uppercase().bytes());
-        std::fs::write(w.join("b.olean"), bytes).unwrap();
+        std::fs::write(w.join("b.bin"), bytes).unwrap();
         git(&w, &["add", "-A"]);
         git(&w, &["commit", "-q", "-m", "another"]);
         let e = refuse(&w, "HEAD~1", "HEAD", "x").unwrap_err();
         assert!(e.contains("changed file #1, a binary one"), "{e}");
+    }
+
+    /// spec 004 FR83: a commit that adds what a build or a test's run left is refused, naming the first
+    /// file; a test, its expected output and a reader's own input are not (positive controls).
+    #[test]
+    fn a_builds_files_are_refused() {
+        let r = Repo::new("outputs");
+        let w = r.dir();
+        let adds = |file: &str| {
+            let at = w.join(file);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, "x\n").unwrap();
+            git(&w, &["add", "-f", file]);
+            git(&w, &["commit", "-q", "-m", "one more file"]);
+            let pushed = refuse(&w, "HEAD~1", "HEAD", "x");
+            let branch = crate::lander::Branch {
+                holder: "x".into(),
+                tip: git(&w, &["rev-parse", "HEAD"]),
+                time: 0,
+            };
+            let queued = crate::lander::refused(&w, &branch, &[]);
+            let submitted = crate::lander::pre_submit_checks(&w, false, "x");
+            assert_eq!(
+                (pushed.is_err(), queued.is_some()),
+                (submitted.is_err(), submitted.is_err()),
+                "{file}"
+            );
+            git(&w, &["reset", "-q", "--hard", "HEAD~1"]);
+            pushed.map_err(|e| assert!(e.contains(file), "{e}"))
+        };
+        for left in [
+            "tests/lean/elab/A.olean",
+            "tests/lean/elab/A.olean.private",
+            "tests/lean/elab/A.ir.sig",
+            "tests/lean/meta/simp_steps_dir/Steps.lean",
+            "tests/lsp-edits/a.c",
+            "engines/slean-olean/src/A.olean",
+        ] {
+            assert!(adds(left).is_err(), "{left}");
+        }
+        for kept in [
+            "tests/lean/elab/a.lean",
+            "tests/lean/elab/a.lean.expected",
+            "engines/slean-olean/tests/data/b.olean",
+        ] {
+            assert!(adds(kept).is_ok(), "{kept}");
+        }
     }
 
     /// spec 004 FR72: push-branch only moves a branch forward: a HEAD without the branch's commits is

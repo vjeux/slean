@@ -490,6 +490,9 @@ pub(crate) fn refused(dir: &Path, b: &Branch, terms: &[String]) -> Option<String
     let base = git(dir, &["merge-base", "origin/main", &b.tip])
         .map(|(_, s)| s.trim().to_string())
         .unwrap_or_default();
+    if let Ok(Some(why)) = crate::internal_names::outputs(dir, &base, &b.tip) {
+        return Some(why);
+    }
     let land = format!("land/{}", b.holder);
     match range_deny_hits(dir, &base, &b.tip, &[&land], terms) {
         Ok(h) if !h.is_empty() => Some(format!("it holds a refused name at {}", h.join(", "))),
@@ -590,6 +593,9 @@ pub(crate) fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Res
             "submit: refused, nothing pushed: kernel bug-fix commit(s) missing a `Soundness-Fix:` line (spec 035 FR35; amend the commit message with `Soundness-Fix: #<issue>` for a soundness fix, which every release must then carry, or `Soundness-Fix: none`):\n  {}",
             missing.join("\n  ")
         ));
+    }
+    if let Some(why) = crate::internal_names::outputs(dir, &base, "HEAD")? {
+        return Err(format!("submit: refused, nothing pushed: {why}"));
     }
     // spec 004 FR32, FR72: this machine's list of refused terms, over the same commits and the branch
     // names. The lander has the list too: a machine without one says that it did not check.
