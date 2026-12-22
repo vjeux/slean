@@ -20,6 +20,13 @@ pub(crate) struct ToolchainBins {
     lib_dir: Option<PathBuf>,
 }
 
+/// Whether the package `dir` cannot pass with the toolchain `slean`, whose library is a pack for each module
+/// (`xtask slean --library-from-source`), not the core pack that releases have.
+fn needs_core_pack(slean: &ToolchainBins, dir: &Path) -> bool {
+    let from_source = |lib: &PathBuf| lib.join(crate::library_src::FROM_SOURCE).exists();
+    dir.ends_with("library_helpers") && slean.lib_dir.as_ref().is_some_and(from_source)
+}
+
 /// Optional header directives parsed from leading `-- ...` comments of a `.lean` file.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct LeanDirectives {
@@ -632,6 +639,16 @@ pub fn run_corpus(
             )
         })
         .collect();
+    let (packages, left_out): (Vec<PathBuf>, Vec<PathBuf>) = packages
+        .into_iter()
+        .partition(|p| !needs_core_pack(&slean, p));
+    for p in &left_out {
+        println!(
+            "soundness-corpus: SKIPPED {}: this toolchain's library was built from source and is no core pack, where \
+             the helpers of Lean's own functions are found (spec 015 FR74); a release has one",
+            p.display()
+        );
+    }
     let package_results: Vec<Result<(), CaseFailure>> = pool.install(|| {
         packages
             .par_iter()
