@@ -529,8 +529,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
             }
         }
-        let mut t_n = super::dbg_scope!(self, "whnf_core1", self.whnf_core(t))?;
-        let mut s_n = self.whnf_core(s)?;
+        // Without unfolding the structure of a projection (Lean's `cheap_proj`).
+        let mut t_n = super::dbg_scope!(self, "whnf_core1", self.whnf_core_cheap(t))?;
+        let mut s_n = self.whnf_core_cheap(s)?;
         if (t_n != t || s_n != s)
             && let Some(r) = self.quick(t_n, s_n)?
         {
@@ -561,20 +562,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         {
             return Ok(true);
         }
-        // spec 014 FR38: a side left a projection or a recursor application unreduced by lazy
-        // delta's cheap reduction (FR37) is compared argument by argument before `whnf_core2`
-        // reduces it in full: `dG.1 (coe (dG * dG) x) =?= dG.1 (coe dG (coe dG x))` holds by its
-        // arguments, where reducing `dG.1` computed a 68,177-element array (a CFSG certificate).
-        let stuck = self.reduces_at_head(t_n) || self.reduces_at_head(s_n);
-        if stuck && self.def_eq_app(t_n, s_n)? {
-            return Ok(true);
-        }
         let t_nn = super::dbg_scope!(self, "whnf_core2", self.whnf_core(t_n))?;
         let s_nn = self.whnf_core(s_n)?;
         if t_nn != t_n || s_nn != s_n {
             return self.def_eq_core(t_nn, s_nn);
         }
-        if !stuck && self.def_eq_app(t_n, s_n)? {
+        if self.def_eq_app(t_n, s_n)? {
             return Ok(true);
         }
         if self.eta(t_n, s_n)? || self.eta(s_n, t_n)? {
@@ -883,22 +876,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// Lean's `try_unfold_proj_app`: an applied projection reduced with its structure in `whnf`,
-    /// when that takes under [`super::whnf::PROJ_PROBE`] steps (spec 014 FR37). A bare
-    /// projection, which `whnf_core_cheap` left, and an applied one whose structure computes at
-    /// length wait for the other side to unfold instead (`List.brecOn.go … cbT ….1 0 =?=
-    /// Function.comp …`, where one step of the right side lands on the left side's earlier form,
-    /// evaluated `cbT` for over 7 minutes and 98 GiB, a CFSG certificate, gruszka-verify). Once
-    /// neither side unfolds, `whnf_core2` reduces them.
+    /// Lean's `try_unfold_proj_app`: a projection, bare or applied, reduced with its structure in
+    /// `whnf`.
     fn unfold_proj_app(&mut self, v: V) -> R<Option<V>> {
-        let (h, k) = self.head(v);
-        if k > 0
-            && self.tag(h) == Tag::Proj
-            && let Some(n) = self.probe(super::whnf::PROJ_PROBE, |c| c.whnf_core(v))?
-        {
-            return Ok((n != v).then_some(n));
+        if self.tag(self.head(v).0) != Tag::Proj {
+            return Ok(None);
         }
-        Ok(None)
+        let n = self.whnf_core(v)?;
+        Ok((n != v).then_some(n))
     }
 
     /// `v` unfolded and in `whnf_core`'s cheap form; `known`: the declaration of its head, when the
@@ -1533,23 +1518,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         })
     }
 
-    /// Whether `v` is an application of a projection or of a recursor or quotient constant: what
-    /// `whnf_core` reduces past its head, and `whnf_core_cheap` may leave (spec 014 FR38).
-    fn reduces_at_head(&self, v: V) -> bool {
-        let (h, k) = self.head(v);
-        match self.tag(h) {
-            Tag::Proj => k > 0,
-            Tag::Const => {
-                k > 0
-                    && matches!(
-                        self.decl(NameId(self.node(h).a)),
-                        Some(ConstantInfo::Rec(_) | ConstantInfo::Quot(_))
-                    )
-            }
-            _ => false,
-        }
-    }
-
     /// `is_def_eq_app`: same head and pairwise equal arguments.
     #[allow(clippy::indexing_slicing)] // `i` runs below both spines' lengths, checked equal
     fn def_eq_app(&mut self, t: V, s: V) -> R<bool> {
@@ -1828,29 +1796,6 @@ mod tests {
         assert_eq!(past.len(), 1, "an abbreviation's application is remembered");
         let other = w.mk_nat_small(9);
         assert!(w.met_past(p, other, &past).expect("no error"));
-    }
-
-    /// spec 014 FR37: a bare projection left in `whnf_core` is not forced while the other side
-    /// unfolds (`try_unfold_proj_app` forces only applied projections), and `whnf_core_cheap`
-    /// leaves a projection of a structure it cannot reduce as it is.
-    #[test]
-    fn a_cheap_projection_waits_for_a_structure_that_computes_at_length() {
-        let store = slean_term::Store::new().freeze();
-        let env = crate::build_env(&store, &[]).expect("an empty environment");
-        let mut w: Vk<'_> = Vk::new(&store, &env);
-        let ty = w.mk_sort(LevelId::ZERO);
-        let x = w.open_local(ty, super::super::value::V::NONE);
-        let p = w.intern(super::super::value::Node::new(
-            super::super::value::Tag::Proj,
-            true,
-            0,
-            0,
-            x.0,
-            0,
-        ));
-        assert_eq!(w.unfold_proj_app(p).expect("no error"), None, "not forced");
-        assert_eq!(w.whnf_core_cheap(p).expect("no error"), p);
-        w.close(x);
     }
 
     /// spec 014 FR38: the arguments of a shallow regular head are compared on a budget, a deep

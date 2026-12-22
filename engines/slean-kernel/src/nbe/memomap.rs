@@ -19,6 +19,13 @@ impl Key for (u32, u32, u32) {
     }
 }
 
+impl Key for u32 {
+    #[inline(always)]
+    fn hash32(&self) -> u32 {
+        ((mix2(u64::from(*self), 0) >> 32) as u32) | 1
+    }
+}
+
 impl Key for (u32, u32) {
     #[inline(always)]
     fn hash32(&self) -> u32 {

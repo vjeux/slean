@@ -940,8 +940,10 @@ pub(crate) struct Vk<
     region_from: usize,
     region_kept: u32,
     undo: Vec<region::Undo>,
-    /// Whether a `whnf_core_cheap` under way left a projection's structure or a recursor's major
-    /// premise unreduced (spec 014 FR37): its result is then not the full one, and not memoized.
+    /// What [`Vk::whnf_core_cheap`] makes of a value it does not leave as it is, by the value, and
+    /// whether a projection stopped it (its result is then not `whnf_core`'s; spec 014 FR37).
+    cheap_core: MemoMap<u32, (V, bool)>,
+    /// Whether a projection stopped the [`Vk::whnf_core_cheap`] under way.
     cheap_left: bool,
     pub(crate) region_rollbacks: u64,
     pub(crate) region_freed: u64,
@@ -1059,6 +1061,7 @@ struct MemoMaps {
     deq: MemoMap<(u32, u32), bool>,
     deq_fail: MemoMap<(u32, u32), ()>,
     same_terms: MemoMap<(u32, u32), bool>,
+    cheap_core: MemoMap<u32, (V, bool)>,
 }
 
 impl MemoMaps {
@@ -1068,6 +1071,7 @@ impl MemoMaps {
             deq: MemoMap::with_capacity(1 << 10),
             deq_fail: MemoMap::with_capacity(1 << 8),
             same_terms: MemoMap::with_capacity(1 << 8),
+            cheap_core: MemoMap::with_capacity(1 << 8),
         }
     }
 }
@@ -1364,6 +1368,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             region_from: region::region_from(),
             region_kept: 0,
             undo: Vec::new(),
+            cheap_core: b.memos.cheap_core,
             cheap_left: false,
             region_rollbacks: 0,
             region_freed: 0,
@@ -1457,6 +1462,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.dirty[D_INST].clear(&mut self.inst_cache[..], |e| e.0 = u32::MAX);
         self.deq_fail.reset(self.keep / 4);
         self.same_terms.reset(self.keep / 4);
+        self.cheap_core.reset(self.keep / 4);
         self.loaded.clear();
         // The overlay's ids are handed out again from the first.
         self.support_local.clear();
@@ -1631,6 +1637,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 deq: self.deq_memo,
                 deq_fail: self.deq_fail,
                 same_terms: self.same_terms,
+                cheap_core: self.cheap_core,
             },
             verified: self.verified,
         }
@@ -1674,6 +1681,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + self.deq_memo.bytes()
             + self.deq_fail.bytes()
             + self.same_terms.bytes()
+            + self.cheap_core.bytes()
             + map(&self.sub_index)
             + map(&self.canon)
             + map(&self.support_memo)
@@ -1739,6 +1747,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             ("def-eq", self.deq_memo.bytes()),
             ("def-eq-fail", self.deq_fail.bytes()),
             ("same-terms", self.same_terms.bytes()),
+            ("whnf-core-cheap", self.cheap_core.bytes()),
             ("subst", map(&self.sub_index)),
             ("canon", map(&self.canon)),
             ("support", map(&self.support_memo)),
