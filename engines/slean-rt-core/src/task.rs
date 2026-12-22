@@ -641,6 +641,11 @@ impl TaskManager {
             let ctx = crate::task_context::enter(t as usize);
             let bound = crate::session::task_enter(session.as_ref());
             let v = lean_apply_1(c, lean_box(0));
+            if ctx != 0 && !v.is_null() {
+                // spec 043 FR19: a reference in the task's answer becomes shared as the work of whoever is
+                // recorded, not of nobody (the answer is marked anyway once it is there)
+                lean_mark_mt(v);
+            }
             drop(bound);
             crate::task_context::exit(ctx);
             // If deactivation was delayed by `m_keep_alive`, deactivate after the final execution.

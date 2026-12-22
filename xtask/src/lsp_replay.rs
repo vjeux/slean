@@ -150,7 +150,12 @@ impl Lsp {
     }
 
     /// The document `uri`'s version `version`: opened with `text` (the first), or changed to it.
-    fn send_version(&mut self, uri: &str, version: u64, text: &str) -> Result<(), String> {
+    pub(crate) fn send_version(
+        &mut self,
+        uri: &str,
+        version: u64,
+        text: &str,
+    ) -> Result<(), String> {
         if version == 1 {
             self.notify(
                 "textDocument/didOpen",
@@ -450,7 +455,7 @@ fn same_answer(a: &Value, b: &Value) -> bool {
 }
 
 /// Diagnostics in a canonical order (the server publishes them in processing order).
-fn sorted(d: &Value) -> Vec<String> {
+pub(crate) fn sorted(d: &Value) -> Vec<String> {
     let mut v: Vec<String> = d
         .as_array()
         .map(|a| a.iter().map(Value::to_string).collect())

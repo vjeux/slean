@@ -9,7 +9,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::command::scope::{Scope, ScopeApi};
-use lean_types::lean::elab::command::{ContextApi, StateApi};
+use lean_types::lean::elab::command::{ContextApi, State, StateApi};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 use lean_types::{List, ListApi};
@@ -2679,16 +2679,18 @@ fn top_level_quot_hint(stx: &Syntax) -> lean_types::Option<lean_types::Boxed<u64
 /// promise resolved after it (also when it throws), then the linters (not for `#guard_msgs`).
 #[lean_obj::lean_export("Lean.Elab.Command.elabCommandTopLevel", boxed)]
 pub fn elab_command_top_level(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
-    elab_command_top_level_with_cmds(m, stx, lean_obj::LArray::new())
+    elab_command_top_level_with(m, stx, lean_obj::LArray::new(), None)
 }
 
 /// `elabCommandTopLevel stx cmds` (`<= v4.35` takes `cmds` for module linters inside
 /// `runLintersAsync`, spec 036 FR4; `>= v4.36` ignores `cmds` here and runs
-/// `runModuleLintersAsync` in `Language.Lean.doElab`).
-pub fn elab_command_top_level_with_cmds(
+/// `runModuleLintersAsync` in `Language.Lean.doElab`). spec 043 FR21: with `given`, what `elabCommand stx` left
+/// in an earlier version of the file, only its linters run.
+pub(crate) fn elab_command_top_level_with(
     m: &mut CommandM<'_>,
     stx: Syntax,
     cmds: lean_obj::LArray<Syntax>,
+    given: Option<State>,
 ) -> CommandResult<()> {
     use lean_types::init::prelude::NameApi as _;
     use lean_types::lean::elab::command::{ContextApi as _, scope::ScopeApi as _};
@@ -2701,7 +2703,7 @@ pub fn elab_command_top_level_with_cmds(
         let stx2 = stx.clone();
         let cmds2 = cmds.clone();
         let act = Closure::from_monadic_fn_local::<CommandFamily>(0, move |m, _| {
-            elab_command_top_level_profiled(m, &stx2, &cmds2)
+            elab_command_top_level_profiled(m, &stx2, &cmds2, &given)
                 .map(|()| Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         });
@@ -2715,6 +2717,7 @@ fn elab_command_top_level_profiled(
     m: &mut CommandM<'_>,
     stx: &Syntax,
     cmds: &lean_obj::LArray<Syntax>,
+    given: &Option<State>,
 ) -> CommandResult<()> {
     use lean_types::lean::elab::command::{ContextApi as _, scope::ScopeApi as _};
     use lean_types::monad::CommandFamily;
@@ -2725,9 +2728,9 @@ fn elab_command_top_level_profiled(
     m.with_ctx(&ctx, |m| {
         let hint = top_level_quot_hint(stx);
         let stx2 = stx.clone();
-        let cmds2 = cmds.clone();
+        let (cmds2, given2) = (cmds.clone(), given.clone());
         let act = Closure::from_monadic_fn_local::<CommandFamily>(0, move |m, _| {
-            elab_command_top_level_body(m, &stx2, &cmds2)
+            elab_command_top_level_body(m, &stx2, &cmds2, &given2)
                 .map(|()| Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         });
@@ -2740,6 +2743,7 @@ fn elab_command_top_level_body(
     m: &mut CommandM<'_>,
     stx: &Syntax,
     _cmds: &lean_obj::LArray<Syntax>,
+    given: &Option<State>,
 ) -> CommandResult<()> {
     use lean_types::OptionApi as _;
     use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
@@ -2747,29 +2751,34 @@ fn elab_command_top_level_body(
     use lean_types::lean::language::basic::SnapshotBundleApi as _;
     use slean_rt::containers::PersistentHashMapExt as _;
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;
-    // `{ st with messages := {}, infoState := { enabled := st.infoState.enabled } }`
-    m.state().update(|s| {
-        let enabled = s.info_state().enabled();
-        s.with_messages(crate::lean_globals::lean::message::EMPTY.get().clone())
-            .with_info_state(InfoState::mk(
-                enabled,
-                lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-                lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-                lean_types::lean::data::persistent_array::PersistentArray::empty(),
-            ))
-    });
-    // `try elabCommand stx finally …`: the finalizer's exception replaces `elabCommand`'s.
-    let r = elab_command(m, stx.clone());
-    record_used_syntax_kinds(m, stx.clone())?;
-    if let Some(snap) = m.ctx().snap_q().get().cloned() {
-        use lean_types::init::prelude::InhabitedApi as _;
-        let default = crate::lean_globals::lean::language::basic::INST_INHABITED_DYNAMIC_SNAPSHOT
-            .get()
-            .default()
-            .clone();
-        lean_types::externs::init::system::promise::resolve(default, snap.new());
+    if let Some(given) = given {
+        m.state().set(given.clone());
+    } else {
+        // `{ st with messages := {}, infoState := { enabled := st.infoState.enabled } }`
+        m.state().update(|s| {
+            let enabled = s.info_state().enabled();
+            s.with_messages(crate::lean_globals::lean::message::EMPTY.get().clone())
+                .with_info_state(InfoState::mk(
+                    enabled,
+                    lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+                    lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+                    lean_types::lean::data::persistent_array::PersistentArray::empty(),
+                ))
+        });
+        // `try elabCommand stx finally …`: the finalizer's exception replaces `elabCommand`'s.
+        let r = elab_command(m, stx.clone());
+        record_used_syntax_kinds(m, stx.clone())?;
+        if let Some(snap) = m.ctx().snap_q().get().cloned() {
+            use lean_types::init::prelude::InhabitedApi as _;
+            let default =
+                crate::lean_globals::lean::language::basic::INST_INHABITED_DYNAMIC_SNAPSHOT
+                    .get()
+                    .default()
+                    .clone();
+            lean_types::externs::init::system::promise::resolve(default, snap.new());
+        }
+        r?;
     }
-    r?;
     if contains_kind(stx, GUARD_MSGS_CMD.get()) {
         return Ok(());
     }
