@@ -22,6 +22,20 @@ use crate::packobj::{PackObj, PackSrc};
 use crate::types::Decl;
 use slean_pack::format::Ref;
 
+/// Where a module's files are looked for: the directories, in order. A search path is the same for every
+/// module. A build knows each module's own package, and so its one directory: two packages may each
+/// have a module of one name (an executable's root is `Main` by default), and a package's directory may
+/// hold what is left of a module it no longer has.
+pub trait ModuleDirs {
+    fn of(&self, m: &Name) -> &[PathBuf];
+}
+
+impl<T: AsRef<[PathBuf]> + ?Sized> ModuleDirs for T {
+    fn of(&self, _: &Name) -> &[PathBuf] {
+        self.as_ref()
+    }
+}
+
 /// spec 017 FR54: the pack holding module `m`, as every reader finds it (`slean_pack::held::find`:
 /// the module's own, its last build's, before its package's), and its row: the first search-path
 /// directory's that has one, opened by `open`.
@@ -721,13 +735,16 @@ fn name_obj_is<V: View>(mut o: V, n: &Name) -> bool {
 }
 
 impl FileEnv {
-    /// Loads the IR of the modules `roots` and of all their imports, found under `search_path`.
-    pub fn open_modules(roots: &[Name], search_path: &[PathBuf]) -> Result<FileEnv, String> {
+    /// Loads the IR of the modules `roots` and of all their imports, each found where `dirs` says.
+    pub fn open_modules(
+        roots: &[Name],
+        dirs: &(impl ModuleDirs + ?Sized),
+    ) -> Result<FileEnv, String> {
         let mut env = FileEnv::empty();
         let mut dec = Decoder::new();
         let mut seen = FxSet::default();
         for m in roots {
-            env.load_module(m, search_path, &mut seen, &mut dec)?;
+            env.load_module(m, dirs, &mut seen, &mut dec)?;
         }
         env.by_hash.sort_unstable();
         Ok(env)
@@ -736,12 +753,15 @@ impl FileEnv {
     /// spec 017 DEC-10: [`FileEnv::open_modules`] for an executable's root module `root` (loaded
     /// last, after its imports), with whether its `main` returns `IO UInt32`: from its `.olean`, or
     /// the pack holding it.
-    pub fn open_executable(root: &Name, search_path: &[PathBuf]) -> Result<FileEnv, String> {
-        let mut env = FileEnv::open_modules(std::slice::from_ref(root), search_path)?;
+    pub fn open_executable(
+        root: &Name,
+        dirs: &(impl ModuleDirs + ?Sized),
+    ) -> Result<FileEnv, String> {
+        let mut env = FileEnv::open_modules(std::slice::from_ref(root), dirs)?;
         let m = env
             .mods
             .last()
-            .ok_or_else(|| format!("module {root} not found in the search path"))?;
+            .ok_or_else(|| format!("module {root} not found"))?;
         let returns = match &m.olean {
             Olean::Pack(src, row) => src.main_returns_uint32(*row)?,
             Olean::Path(p) => {
@@ -879,15 +899,16 @@ impl FileEnv {
     fn load_module(
         &mut self,
         m: &Name,
-        search_path: &[PathBuf],
+        dirs: &(impl ModuleDirs + ?Sized),
         seen: &mut FxSet<Name>,
         dec: &mut Decoder,
     ) -> Result<(), String> {
         if !seen.insert(m.clone()) {
             return Ok(());
         }
-        let olean = find_module_file(search_path, m, "olean");
-        let ir = find_module_file(search_path, m, "ir");
+        let own = dirs.of(m);
+        let olean = find_module_file(own, m, "olean");
+        let ir = find_module_file(own, m, "ir");
         // The `.olean` is opened for its attributes when they are first asked for; it is the IR
         // too for a file outside the module system (no `.ir`). A module no file holds may be
         // a pack's (spec 017 FR54): its IR and attributes read from the pack's rows.
@@ -902,12 +923,12 @@ impl FileEnv {
         };
         if olean.is_none()
             && ir.is_none()
-            && let Some((src, row)) = held_by_pack(search_path, m, &mut open)
+            && let Some((src, row)) = held_by_pack(own, m, &mut open)
         {
             let img = Src::Pack(src.clone(), row);
             let imports = img.with_md(|md| md.imports_with_meta(dec))?;
             for (i, _) in imports {
-                self.load_module(&i, search_path, seen, dec)?;
+                self.load_module(&i, dirs, seen, dec)?;
             }
             return self.add_module(m.clone(), img, Olean::Pack(src, row), dec);
         }
@@ -923,11 +944,11 @@ impl FileEnv {
             })?;
             (img, Olean::Path(p.clone()))
         } else {
-            return Err(format!("module {m} not found in the search path"));
+            return Err(format!("module {m} not found in {own:?}"));
         };
         let md = ModuleData::read(&img, img.root()).map_err(|e| format!("{m}: {e}"))?;
         for i in Self::imports(&img, &md, dec)? {
-            self.load_module(&i, search_path, seen, dec)?;
+            self.load_module(&i, dirs, seen, dec)?;
         }
         self.add_module(m.clone(), Src::Image(img), olean, dec)
     }
@@ -1393,6 +1414,54 @@ mod tests {
             insts += from_pack.map_or(0, |f| f.insts.iter().filter(|i| **i).count());
         }
         assert!(insts > 0, "some declaration takes an instance");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 017 FR64: a module whose directory the caller knows is read there and nowhere else, whatever
+    /// else the other directories have under its name: two packages' `Main`, and one that is gone.
+    #[test]
+    fn a_module_is_read_from_its_own_directory() {
+        struct Dirs(PathBuf, Vec<PathBuf>);
+        impl ModuleDirs for Dirs {
+            fn of(&self, m: &Name) -> &[PathBuf] {
+                if m.to_string() == "Main" {
+                    std::slice::from_ref(&self.0)
+                } else {
+                    &self.1
+                }
+            }
+        }
+        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+            return;
+        };
+        let lib = sysroot.join("lib").join("lean");
+        let d = std::env::temp_dir().join(format!("slean-ir-own-dir-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        // The first package's `Main` holds what `Init.Coe` does, the second's what
+        // `Init.Data.Fin.Basic` does; the third has none.
+        for (package, olean) in [
+            ("a", Some("Coe.olean")),
+            ("b", Some("Data/Fin/Basic.olean")),
+            ("c", None),
+        ] {
+            std::fs::create_dir_all(d.join(package)).unwrap();
+            if let Some(olean) = olean {
+                let img = Image::open_chain(&[&lib.join("Init").join(olean)]).unwrap();
+                let pack = slean_pack::adapter::module_pack("Main", &img, None, vec![]).unwrap();
+                std::fs::write(d.join(package).join("Main.slean"), pack).unwrap();
+            }
+        }
+        let main = Name::from_dotted("Main");
+        let search = vec![d.join("a"), d.join("b"), lib.clone()];
+        let opened = |package: &str| {
+            let dirs = Dirs(d.join(package), search.clone());
+            FileEnv::open_modules(std::slice::from_ref(&main), &dirs)
+        };
+        let adds =
+            |env: FileEnv| crate::jit::JitEnv::body(&env, &Name::from_dotted("Fin.add")).is_some();
+        assert!(!adds(opened("a").unwrap()));
+        assert!(adds(opened("b").unwrap()));
+        assert!(opened("c").is_err());
         let _ = std::fs::remove_dir_all(&d);
     }
 

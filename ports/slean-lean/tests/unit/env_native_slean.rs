@@ -40,3 +40,18 @@ fn deps_name_the_file_that_holds_a_module() {
     assert_eq!(named(&deps_file(&m, &fp(&olean))), olean.to_string_lossy());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// spec 044 FR3, spec 017 FR48: a run's module stores the proofs its own elaboration added, and none of
+/// another run's in the process, whose module may have the same name (two packages' `Main`, built at once).
+#[test]
+fn a_run_stores_its_own_proofs() {
+    use lean_obj::session::Session;
+    use slean_lean::env::native_slean::{add_proof_entries, take_proof_entries};
+    let (a, b) = (Session::new(), Session::new());
+    let (of_a, of_b) = (([1; 32], b"a".to_vec()), ([2; 32], b"b".to_vec()));
+    a.run(|| add_proof_entries(vec![of_a.clone()])).unwrap();
+    b.run(|| add_proof_entries(vec![of_b.clone()])).unwrap();
+    assert_eq!(a.run(take_proof_entries).unwrap(), [of_a]);
+    assert_eq!(b.run(take_proof_entries).unwrap(), [of_b]);
+    assert!(a.run(take_proof_entries).unwrap().is_empty(), "taken once");
+}

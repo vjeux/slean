@@ -319,7 +319,7 @@ fn pack_bytes(
         .ok_or_else(|| at(&"no .olean part was saved"))?;
     let ir = image(&slean_pack::records::IR_SUFFIXES)?;
     // spec 017 FR48 tier 2: the proof-term cache entries its elaboration stored.
-    let proofs = crate::env::native_slean::take_proof_entries(main);
+    let proofs = crate::env::native_slean::take_proof_entries();
     // spec 017 FR50: Lake's hashes of its part files, which a build's checks of the modules
     // importing it read instead of making the files again from the pack to hash them.
     let mut extra = vec![slean_pack::adapter::part_hashes_section(

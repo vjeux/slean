@@ -6404,6 +6404,22 @@ pub fn run(args: &Args) -> Result<(), String> {
         over_wrong.is_empty(),
         over_wrong.join("\n"),
     );
+    // 104. Two packages with a module of one name, built at once: see [`one_name_in_two_packages`].
+    let mut one_name_wrong = Vec::new();
+    for (side, env) in [
+        ("stock", &[REFERENCE][..]),
+        ("slean", &native_env[..]),
+        ("olean", &olean_env[..]),
+    ] {
+        let ws = scratch.join(format!("one-name-{side}"));
+        one_name_wrong.extend(one_name_in_two_packages(&ws, &lake, side, env)?);
+    }
+    step(
+        104,
+        "two packages' modules of one name, built at once, each in its own program and library (spec 017 FR64)",
+        one_name_wrong.is_empty(),
+        one_name_wrong.join("\n"),
+    );
     // 91. A build restores from the artifact cache the version of a module its source has (spec
     // 031 FR60), whatever other version shares its public part: see [`restored_versions`].
     let versions_wrong = restored_versions(&scratch.join("versions"), &lake, native_env[0])?;
@@ -6939,6 +6955,77 @@ fn another_build(sysroot: &Path, dir: &Path) -> Result<(), String> {
 /// `#eval` printed, when that module was built or replayed (one restored from the cache prints
 /// nothing, stock Lake's neither, which happens only with the setting on). What differs or is wrong.
 ///
+/// Step 104: a workspace whose two packages have a program each, both with the root `Main`, and a library
+/// `Shared` each. All built by one `lake build`, each program prints what its own package's `Main` says
+/// and each library's archive holds its own `Shared`. (Programs built one after the other, and edited:
+/// tests/lean/adversarial/modules_lake/programs_of_one_name.scenario.)
+fn one_name_in_two_packages(
+    ws: &Path,
+    lake: &Path,
+    side: &str,
+    env: &[(&str, &str)],
+) -> Result<Vec<String>, String> {
+    let _ = std::fs::remove_dir_all(ws);
+    let dirs = [("app", ws.to_path_buf()), ("tool", ws.join("tool"))];
+    write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    for (package, dir) in &dirs {
+        let require = if *package == "app" {
+            "[[require]]\nname = \"tool\"\npath = \"tool\"\n"
+        } else {
+            ""
+        };
+        let lakefile = format!(
+            "name = \"{package}\"\n{require}[[lean_lib]]\nname = \"Shared\"\n\
+             [[lean_exe]]\nname = \"{package}\"\nroot = \"Main\"\n"
+        );
+        write(&dir.join("lakefile.toml"), &lakefile)?;
+        let main = format!("def main : IO Unit := IO.println \"Main of {package}\"\n");
+        write(&dir.join("Main.lean"), &main)?;
+        let shared = format!("def shared : String := \"Shared of {package}\"\n");
+        write(&dir.join("Shared.lean"), &shared)?;
+    }
+    let args = [
+        "build",
+        "app",
+        "tool",
+        "@app/Shared:static",
+        "@tool/Shared:static",
+    ];
+    let b = run_in(ws, lake, &args, env)?;
+    if b.code != 0 {
+        return Ok(vec![format!("{side}: exit {}\n{}{}", b.code, b.out, b.err)]);
+    }
+    let mut wrong = Vec::new();
+    for (package, dir) in &dirs {
+        let build = dir.join(".lake").join("build");
+        let ran = run_in(ws, &build.join("bin").join(package), &[], &[])?;
+        if ran.out.trim() != format!("Main of {package}") {
+            wrong.push(format!("{side}: `{package}` prints {}", ran.out.trim()));
+        }
+        let mut archive = Vec::new();
+        for e in std::fs::read_dir(build.join("lib")).map_err(|e| e.to_string())? {
+            let p = e.map_err(|e| e.to_string())?.path();
+            if p.extension().is_some_and(|x| x == "a") {
+                archive.extend(std::fs::read(&p).map_err(|e| e.to_string())?);
+            }
+        }
+        let holds: Vec<&str> = dirs
+            .iter()
+            .map(|(whose, _)| *whose)
+            .filter(|whose| {
+                let text = format!("Shared of {whose}").into_bytes();
+                archive.windows(text.len()).any(|w| w == text)
+            })
+            .collect();
+        if holds != [*package] {
+            wrong.push(format!(
+                "{side}: `{package}`'s archive holds the `Shared` of {holds:?}"
+            ));
+        }
+    }
+    Ok(wrong)
+}
+
 /// Red first: the cache's copy was named by the public part's hash alone, so a version was not
 /// saved when another one with the same public part was, and that one was restored in its place:
 /// the build of 20 after 10, 20 and 10 printed 10.

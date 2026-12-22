@@ -4654,6 +4654,51 @@ fn ir_name(n: &Name) -> slean_ir::name::Name {
     slean_ir::name::Name::from_comps(comps)
 }
 
+/// spec 017 FR64: the library directory of each module an object is compiled from, the module's and its
+/// imports': their own packages', as Lake resolved them. A name does not say which module it is: every
+/// package's executable may have the root `Main`. A module that is none of the workspace's (Lean's own)
+/// is looked for by its name, as `lean` does: in the workspace's directories, then in Lean's.
+struct LibDirs {
+    own: std::collections::HashMap<slean_ir::name::Name, std::path::PathBuf>,
+    others: Vec<std::path::PathBuf>,
+}
+
+impl LibDirs {
+    /// Those of the module `m` and of `imports`, its transitive ones, in the workspace `ws` with the
+    /// Lean whose library directory is `lean_lib`.
+    fn of(ws: &Obj, lean_lib: &Obj, m: &Obj, imports: &Obj) -> LibDirs {
+        use lean_types::containers::ListApi;
+        use lean_types::init::system::file_path::FilePath;
+        let path = |p: &FilePath| std::path::PathBuf::from(p.to_string().as_str());
+        let own = LArray::<Obj>::cast_ref(imports)
+            .iter()
+            .chain([m])
+            .map(|m| {
+                let pkg = crate::config::module::m_pkg(m).clone();
+                (
+                    ir_name(Name::cast_ref(field(m, 1))),
+                    path(&crate::config::package::lean_lib_dir(pkg)),
+                )
+            })
+            .collect();
+        let mut others: Vec<_> = crate::config::workspace::lean_path(ws)
+            .iter()
+            .map(path)
+            .collect();
+        others.push(path(FilePath::cast_ref(lean_lib)));
+        LibDirs { own, others }
+    }
+}
+
+impl slean_ir::fileenv::ModuleDirs for LibDirs {
+    fn of(&self, m: &slean_ir::name::Name) -> &[std::path::PathBuf] {
+        match self.own.get(m) {
+            Some(d) => std::slice::from_ref(d),
+            None => &self.others,
+        }
+    }
+}
+
 /// spec 017 DEC-10 (item 3 step B): in native mode, a module's `c.o` (what an executable links)
 /// compiled from its IR by slean-ir's AOT compiler (`slean_ir::exe_object`), no C file and no C
 /// compiler: its symbols are visible as `-DLEAN_EXPORTING` makes C's on ELF and Mach-O, so the
@@ -4751,10 +4796,13 @@ fn rec_build_ir_to_o(
             o_file.clone(),
             &LString::new("trace"),
         );
-        let (ms2, arts2, o2) = (
+        let tj = jm.fetch_info(infos::trans_imports(m.clone()))?;
+        let imports = jm.await_job(tj)?;
+        let (ms2, arts2, o2, imports2) = (
             lean_obj::Shared::new(m.clone()),
             lean_obj::Shared::new(arts.clone()),
             lean_obj::Shared::new(o_file.clone()),
+            lean_obj::Shared::new(imports),
         );
         let build = Closure::from_fn(7, move |args| {
             let pkg_q = LOption::<Obj>::cast_ref(&args[1]).clone();
@@ -4773,22 +4821,11 @@ fn rec_build_ir_to_o(
                     .io(crate::util::io::create_parent_dirs(o_file.clone()))?;
                 let lean = lean_install(&jm);
                 let l = lean.ctor().expect("a LeanInstall");
-                // The module's IR and its imports': the workspace's libraries, then Lean's.
-                let ws = field(jm.ctx, 1).clone();
-                use lean_types::containers::ListApi;
-                let mut search: Vec<std::path::PathBuf> = crate::config::workspace::lean_path(&ws)
-                    .iter()
-                    .map(|p| std::path::PathBuf::from(p.to_string().as_str()))
-                    .collect();
-                search.push(std::path::PathBuf::from(
-                    lean_types::init::system::file_path::FilePath::cast_ref(l.field(3))
-                        .to_string()
-                        .as_str(),
-                ));
+                let dirs = LibDirs::of(field(jm.ctx, 1), l.field(3), m, imports2.get());
                 let out = std::path::PathBuf::from(o_file.to_string().as_str());
                 let refused = match slean_ir::exe_object::module_object(
                     &ir_name(Name::cast_ref(field(m, 1))),
-                    &search,
+                    &dirs,
                     &out,
                 ) {
                     Ok(_) => {
