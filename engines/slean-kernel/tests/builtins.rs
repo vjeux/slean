@@ -212,7 +212,7 @@ fn the_quotient_refuses_an_eq_written_with_annotations() {
     let refused = |text: &str| {
         let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
         let r = check_export_nbe(&ex.store, &ex.decls, &Default::default()).result;
-        r.err().map(|e| (e.name, e.error.msg))
+        r.err().map(|e| (e.name, e.error.msg().to_string()))
     };
     assert_eq!(refused(text), None);
     // Metadata around expression `of` where the first lines holding `ats` have it as their type.
@@ -293,7 +293,7 @@ fn a_quotient_constant_without_its_universe_parameters_is_refused() {
         let r = check(&text.replacen(old, new, 1));
         assert!(
             r.as_ref()
-                .is_err_and(|e| e.error.failure == slean_kernel::Failure::Reject),
+                .is_err_and(|e| e.error.failure() == slean_kernel::Failure::Reject),
             "{new}: {r:?}"
         );
     }

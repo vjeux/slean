@@ -296,7 +296,7 @@ fn a_declaration_its_loader_holds_is_declared_already() {
                     let d = ExportDecl::Constant(c.clone());
                     vec![d.clone(), d]
                 })
-                .map_err(|e| e.msg)
+                .map_err(|e| e.msg().to_string())
             })
             .expect("spawn")
             .join()
@@ -304,6 +304,30 @@ fn a_declaration_its_loader_holds_is_declared_already() {
     });
     let e = r.expect_err("a duplicate");
     assert!(e.contains("already been declared"), "{e}");
+}
+
+/// spec 014 FR80: a check given no declaration (none, or only the entry no check looks at) accepts none.
+#[test]
+fn a_check_of_no_declaration_gives_no_acceptance() {
+    let store = Store::new();
+    let axiom = {
+        let mut b = store.builder();
+        ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+            cval: ConstantVal {
+                name: b.mk_name_from_dotted("p"),
+                level_params: Vec::new(),
+                ty: b.mk_sort(slean_term::LevelId::ZERO),
+            },
+            is_unsafe: false,
+        }))
+    };
+    let (frozen, env) = (store.freeze(), Env::new());
+    let loading = Loading::new(slean_kernel::NoLoader);
+    let mut w = Worker::<true, false>::with_loader(&frozen, &env, Buffers::small(), &loading);
+    for given in 0..3 {
+        let r = w.check_decoded(|_| vec![axiom.clone(); given]);
+        assert_eq!(r.is_ok(), given == 2, "{given}: {r:?}");
+    }
 }
 
 /// spec 014 FR20: a constant may have the anonymous name (Lean's parser recovery makes one, and
@@ -967,9 +991,9 @@ fn a_declaration_without_an_expression_is_rejected_without_panicking() {
             let r = check_export_nbe(&frozen, &decls, &opts).result;
             let err = r.expect_err("ExprId::NONE declaration must be rejected");
             assert!(
-                err.error.msg.contains("missing a required expression"),
+                err.error.msg().contains("missing a required expression"),
                 "expected clean rejection without panic, got: {}",
-                err.error.msg
+                err.error.msg().to_string()
             );
         }
     }
@@ -2411,10 +2435,10 @@ fn const_with_fewer_universe_levels_is_rejected_without_panicking() {
                 .expect_err("mismatched universe level arity must be rejected without panicking");
             assert!(
                 err.error
-                    .msg
+                    .msg()
                     .contains("incorrect number of universe levels parameters"),
                 "unexpected error message: {}",
-                err.error.msg
+                err.error.msg().to_string()
             );
         }
     }
@@ -2606,11 +2630,12 @@ fn inductive_with_loose_bvar_is_rejected() {
             Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
         let err = w
             .add_inductive_decoded(|_| decl)
+            .map(|(cs, _)| cs)
             .expect_err("loose bvar in inductive declaration must be rejected");
         assert!(
-            err.msg.contains("loose bound variable"),
+            err.msg().contains("loose bound variable"),
             "unexpected error: {}",
-            err.msg
+            err.msg()
         );
     }
 }
@@ -2648,7 +2673,7 @@ fn a_kernel_question_with_the_wrong_number_of_terms_is_refused() {
         let n = args.len();
         let r = ask(q, args);
         assert!(
-            r.as_ref().is_err_and(|e| e.failure == Failure::Reject),
+            r.as_ref().is_err_and(|e| e.failure() == Failure::Reject),
             "{n} terms: {r:?}"
         );
     }

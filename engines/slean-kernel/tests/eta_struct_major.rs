@@ -52,7 +52,11 @@ fn a_proof_major_without_a_weak_head_normal_form_is_expanded() {
             w.set_stack_room(64 << 20);
             w.set_limits(Some(50_000), None);
             (0..ex.decls.len())
-                .map(|k| w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
+                .map(|k| {
+                    w.check(&ex.decls, k)
+                        .map(drop)
+                        .map_err(|e| (e.failure(), e.msg().to_string()))
+                })
                 .find(|r| r.is_err())
                 .unwrap_or(Ok(()))
         })

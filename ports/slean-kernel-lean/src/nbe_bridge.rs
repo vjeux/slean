@@ -54,9 +54,10 @@ use slean_term::{Frozen, Terms};
 use std::time::Instant;
 
 /// The fast kernel's verdict on a declaration.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub(crate) enum Verdict {
-    Accept,
+    /// Accepted by the kernel's check, which gave this (spec 014 FR80).
+    Accept(slean_kernel::Accepted),
     /// Rejected by the kernel's check, with its message.
     Reject(String),
     /// Rejected by the bridge's own checks of the declaration before the kernel's (its names, a
@@ -71,7 +72,7 @@ pub(crate) enum Verdict {
 impl Verdict {
     fn label(&self) -> String {
         match self {
-            Verdict::Accept => "accept".into(),
+            Verdict::Accept(_) => "accept".into(),
             Verdict::Reject(m) => format!("reject ({})", one_line(m)),
             Verdict::Refused(m) => format!("refuse ({})", one_line(m)),
             Verdict::Decline(m) => format!("decline ({})", one_line(m)),
@@ -347,13 +348,13 @@ fn decide_cached(
         (v, counts) = counted_check_on_big_stack(env, d, diag);
     }
     match v {
-        Verdict::Accept => (
+        Verdict::Accept(accepted) => (
             match counts {
                 Some(counts) => {
                     let diag = with_unfolds(env, &counts);
-                    env.add_unchecked(d).map(|e| e.set_diag(&diag))
+                    env.add_checked(d, &accepted).map(|e| e.set_diag(&diag))
                 }
-                None => env.add_unchecked(d),
+                None => env.add_checked(d, &accepted),
             },
             Decided::Accepted,
         ),
@@ -476,15 +477,15 @@ fn fresh_check_in(env: &Environment, d: &LDecl) -> Fresh {
         };
     }
     let mut known = Known::new(false);
-    let v = match check_with::<cache_access::FreshCache>(&mut known, env, d, kind) {
+    let v = match check_with::<cache_access::FreshCache>(&mut known, env, d) {
         Verdict::Reject(_) => {
             let mut known = Known::new(true);
-            check_with::<cache_access::FreshCache>(&mut known, env, d, kind)
+            check_with::<cache_access::FreshCache>(&mut known, env, d)
         }
         v => v,
     };
     match v {
-        Verdict::Accept => Fresh::Accept,
+        Verdict::Accept(_) => Fresh::Accept,
         Verdict::Reject(_) | Verdict::Refused(_) => Fresh::Reject,
         other => Fresh::Undecided(other.label()),
     }
@@ -2313,28 +2314,25 @@ impl Known {
 
 /// The fast kernel's verdict on adding `d` to `env` under cache policy `P`.
 fn check_with_policy<P: cache_access::CachePolicy>(env: &Environment, d: &LDecl) -> Verdict {
-    let kind = decl_kind(d);
-    if kind == DeclKind::Quot && env.is_quot_initialized() {
-        return Verdict::Accept;
-    }
-    let v = with_known_for(env, |known| check_with::<P>(known, env, d, kind));
+    let v = with_known_for(env, |known| check_with::<P>(known, env, d));
     match v {
         // A check without the values of theorems can miss an unfolding Lean's kernel does: a
         // rejection is checked again with every value (once, from scratch; rejections are rare).
         Verdict::Reject(_) => {
             with_known_in(&KNOWNS_THEOREMS.get(), true, None, Some(env), |known| {
-                check_with::<P>(known, env, d, kind)
+                check_with::<P>(known, env, d)
             })
         }
         v => v,
     }
 }
 
+/// slean-kernel's check of `d`, a definition, theorem, axiom or opaque constant (an inductive block
+/// and the quotient package are [`nbe_inductive_in`]'s), on `known`'s store under cache policy `P`.
 fn check_with<P: cache_access::CachePolicy>(
     known: &mut Known,
     env: &Environment,
     d: &LDecl,
-    kind: DeclKind,
 ) -> Verdict {
     let t0 = Instant::now();
     let decoded = prepare(known, env, d);
@@ -2363,7 +2361,6 @@ fn check_with<P: cache_access::CachePolicy>(
     );
     loader.own_kvs = Some(&own_kvs);
     let loading = slean_kernel::Loading::new(loader);
-    let quot = kind == DeclKind::Quot;
     // Whether Lean's kernel's check goes past the recursion depth (spec 014 FR31).
     let too_deep = std::cell::Cell::new(false);
     UNSUPPORTED.with(|c| c.set(None));
@@ -2373,36 +2370,10 @@ fn check_with<P: cache_access::CachePolicy>(
     // needs more stack than is left declines.
     let room =
         crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
-    let run = || -> (slean_kernel::R<()>, Option<slean_kernel::nbe::Buffers>, Option<String>) {
+    let run = || -> (slean_kernel::R<slean_kernel::Accepted>, slean_kernel::nbe::Buffers) {
                     if room < slean_kernel::limits::STACK_MARGIN {
-                        return (
-                            slean_kernel::error::decline(slean_kernel::nbe::OUT_OF_STACK),
-                            Some(buffers),
-                            None,
-                        );
-                    }
-                    if kind == DeclKind::Inductive || quot {
-                        // spec 014 FR9: the worker's block checker builds what the block
-                        // generates, on the evaluation-based kernel.
-                        let mut w =
-                            slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
-                                frozen, env_ref, buffers, &loading,
-                            );
-                        w.set_stack_room(room);
-                        w.set_limits(
-                            crate::interrupt::heartbeat_budget().map(|h| h as u64),
-                            Some(crate::interrupt::cancel_requested),
-                        );
-                        let r = if quot {
-                            w.add_quot()
-                        } else {
-                            w.add_inductive_decoded(|local| {
-                                decode_own_into(d, theorems, known, &own_kvs, local)
-                                    .1
-                                    .expect("an inductive block")
-                            })
-                        };
-                        return (r.map(|_| ()), Some(w.into_buffers()), None);
+                        let none = slean_kernel::error::decline(slean_kernel::nbe::OUT_OF_STACK);
+                        return (none, buffers);
                     }
                     let t1 = Instant::now();
                     let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
@@ -2435,9 +2406,8 @@ fn check_with<P: cache_access::CachePolicy>(
                             UNSUPPORTED.with(|c| c.set(Some(why)));
                         }
                         fvars = dec.m.fvars.iter().map(|(&n, &i)| (i, n)).collect();
-                        let mut decls = vec![own[0].clone()];
-                        decls.extend(own);
-                        decls
+                        let unchecked = own.first().cloned();
+                        unchecked.into_iter().chain(own).collect()
                     });
                     if count {
                         let mut named = Vec::new();
@@ -2451,15 +2421,15 @@ fn check_with<P: cache_access::CachePolicy>(
                     // terms encoded now: a program can match on its kind (Lean v4.37's
                     // tests/elab/12520_1).
                     if let Err(e) = &r
-                        && e.failure == slean_kernel::Failure::Reject
-                        && let Some(rej) = e.detail.as_deref()
+                        && e.failure() == slean_kernel::Failure::Reject
+                        && let Some(rej) = e.detail()
                     {
                         let parts = (FxHashMap::default(), &known.kvt, &own_kvs);
                         let lean =
-                            encode_rejection(env, Some(d), w.terms(), &e.msg, rej, parts, None, &fvars);
+                            encode_rejection(env, Some(d), w.terms(), e.msg(), rej, parts, None, &fvars);
                         REJECTION.with(|r| *r.borrow_mut() = lean);
                     }
-                    (r, Some(w.into_buffers()), None)
+                    (r, w.into_buffers())
     };
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
     let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
@@ -2483,15 +2453,9 @@ fn check_with<P: cache_access::CachePolicy>(
     drop(loading);
     P::record_loaded(known, imported, fresh, asked);
     let r = match r {
-        Ok((r, buffers, mismatch)) => {
+        Ok((r, buffers)) => {
             // What one large check grew the buffers to is not kept for every check after it.
-            P::checkin(known, buffers);
-            if let Some(m) = mismatch {
-                log_line(&format!(
-                    "slean-kernel inductive mismatch: {}: {m}",
-                    decl_label(d)
-                ));
-            }
+            P::checkin(known, Some(buffers));
             r
         }
         Err(p) => std::panic::resume_unwind(p),
@@ -2503,10 +2467,10 @@ fn check_with<P: cache_access::CachePolicy>(
         return Verdict::Unsupported(why);
     }
     match r {
-        Ok(()) => Verdict::Accept,
-        Err(e) => match e.failure {
-            slean_kernel::Failure::Reject => Verdict::Reject(e.msg.clone()),
-            slean_kernel::Failure::Decline => Verdict::Decline(e.msg.clone()),
+        Ok(accepted) => Verdict::Accept(accepted),
+        Err(e) => match e.failure() {
+            slean_kernel::Failure::Reject => Verdict::Reject(e.msg().to_string()),
+            slean_kernel::Failure::Decline => Verdict::Decline(e.msg().to_string()),
         },
     }
 }
@@ -2688,30 +2652,6 @@ impl<B: TermsMut> Dec<'_, B> {
         terms.retain(|&e| e != ExprId::NONE);
         crate::depth::past_limit(self.b, &terms, limit)
     }
-}
-
-/// [`decode_own`] into a checker's overlay.
-#[allow(clippy::type_complexity)]
-fn decode_own_into(
-    d: &LDecl,
-    theorems: bool,
-    known: &Known,
-    own_kvs: &OwnKvTable,
-    local: &mut slean_term::Local<'_>,
-) -> (
-    Vec<ExportDecl>,
-    Option<slean_kernel::nbe::inductive::IndDecl>,
-) {
-    let mut dec = Dec::new(local, Memo::scratch(), theorems, &known.kvt);
-    dec.scratch = true;
-    dec.base = Some(&known.memo);
-    dec.own_kvs = Some((own_kvs, true));
-    let r = decode_own(d, &mut dec);
-    if let Some(why) = dec.unsupported {
-        UNSUPPORTED.with(|c| c.set(Some(why)));
-    }
-    std::mem::take(&mut dec.m).give_back();
-    r
 }
 
 /// Why a check whose terms hold a natural number literal with a negative number is refused
@@ -3501,7 +3441,8 @@ fn adopt_imports(known: &mut Known, imports: Obj) {
 
 /// What slean-kernel makes of an inductive declaration when it decides.
 enum IndOutcome {
-    /// Checked, and its generated constants added to the environment.
+    /// Checked, and its generated constants added to the environment (none of the quotient package's
+    /// when the environment has them: Lean's `add_quot`).
     Added(Environment),
     /// Rejected, with Lean's exception from the check (spec 014 FR31).
     Rejected(Box<crate::exception::KernelError>),
@@ -3618,14 +3559,14 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
                 r
             };
             let outcome = match r {
-                Ok(generated) => {
+                Ok((generated, accepted)) => {
                     let mut enc = Enc::new(st);
                     enc.kvs = Some((&known.kvt, &own_kvs));
                     let mut out = env.clone();
                     let mut all = true;
                     for c in &generated {
                         match enc.constant(c) {
-                            Some(ci) => out.add_core(&ci),
+                            Some(ci) => out.add_generated(&ci, &accepted),
                             None => {
                                 all = false;
                                 break;
@@ -3646,19 +3587,19 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
                 }
                 // spec 014 FR31: Lean's exception, its kind and terms from this check; else its
                 // message.
-                Err(e) if e.failure == slean_kernel::Failure::Reject => {
-                    let lean = e.detail.as_deref().and_then(|rej| {
+                Err(e) if e.failure() == slean_kernel::Failure::Reject => {
+                    let lean = e.detail().and_then(|rej| {
                         let parts = (FxHashMap::default(), &known.kvt, &own_kvs);
-                        encode_rejection(env, Some(d), st, &e.msg, rej, parts, None, &fvars)
+                        encode_rejection(env, Some(d), st, e.msg(), rej, parts, None, &fvars)
                     });
                     IndOutcome::Rejected(
-                        lean.unwrap_or_else(|| crate::exception::other(env, &e.msg)),
+                        lean.unwrap_or_else(|| crate::exception::other(env, e.msg())),
                     )
                 }
                 // spec 014 FR31: past one of the checkers' limits, Lean's kernel's exception.
                 Err(e) => match stopped_at_limit(&e) {
                     Some(ex) => IndOutcome::Stopped(ex),
-                    None => IndOutcome::Declined(one_line(&e.msg)),
+                    None => IndOutcome::Declined(one_line(e.msg())),
                 },
             };
             (outcome, w.into_buffers())
@@ -3702,11 +3643,15 @@ fn nbe_inductive_caught(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutco
 /// inductive block and the quotient package, which Lean's kernel checks and generates the constants
 /// of either way (`add_inductive`, `add_quot`): slean-kernel does, as on `addDecl` (spec 014 FR15),
 /// counting the definitions it unfolds under `diagnostics`.
-pub(crate) fn add_unchecked(env: &Environment, d: &LDecl) -> R<Environment> {
+pub(crate) fn add_unchecked(
+    env: &Environment,
+    d: &LDecl,
+    requested: crate::ffi::WithoutChecking,
+) -> R<Environment> {
     if matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot) {
         return inductive(env, d, env.get_diag().is_enabled());
     }
-    env.add_unchecked(d)
+    env.add_unchecked(d, requested)
 }
 
 /// What `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` ask of the kernel (spec 014 FR29).
@@ -3845,18 +3790,18 @@ pub(crate) fn kernel_query(
                     // spec 014 FR31: the evaluation-based kernel's rejection, as Lean's exception
                     // where it reported one (in the query's local context with the binders
                     // opened after it), else with its message.
-                    Err(e) if e.failure == slean_kernel::Failure::Reject => match e.detail.as_deref() {
+                    Err(e) if e.failure() == slean_kernel::Failure::Reject => match e.detail() {
                         Some(rej) => {
                             let base = Some((lctx, fvars));
-                            encode_rejection(env, None, w.terms(), &e.msg, rej, (by_id, kvt, &own_kvs), base, &[])
+                            encode_rejection(env, None, w.terms(), e.msg(), rej, (by_id, kvt, &own_kvs), base, &[])
                                 .map(Err)
                                 .ok_or_else(|| "a term not given back".into())
                         }
-                        None => Ok(Err(crate::exception::other(env, &e.msg))),
+                        None => Ok(Err(crate::exception::other(env, e.msg()))),
                     },
                     Err(e) => match stopped_at_limit(&e) {
                         Some(ex) => Ok(Err(ex)),
-                        None => Err(format!("declined: {}", e.msg)),
+                        None => Err(format!("declined: {}", e.msg())),
                     },
                 }
             };
@@ -3992,8 +3937,8 @@ fn limit_exception(why: &str) -> Option<Box<crate::exception::KernelError>> {
 fn stopped_at_limit(
     e: &slean_kernel::error::KernelError,
 ) -> Option<Box<crate::exception::KernelError>> {
-    (e.failure == slean_kernel::Failure::Decline)
-        .then(|| limit_exception(&e.msg))
+    (e.failure() == slean_kernel::Failure::Decline)
+        .then(|| limit_exception(e.msg()))
         .flatten()
 }
 
@@ -4057,11 +4002,6 @@ fn encode_rejection<T: Terms>(
         let n = enc.name(n);
         enc.fvars.insert(i, Expr::fvar(lean_obj::retype(n)));
     }
-    let mut ex_env = if rej.in_value {
-        env.add_unchecked(d?).ok()?
-    } else {
-        env.clone()
-    };
     // An inductive block's types, constructors and recursors declared by then (the overlay holds
     // a checked definition's own constants too): Lean's kernel's environment at the rejection,
     // where the names its exception prints are resolved, in the order it declares them.
@@ -4088,9 +4028,10 @@ fn encode_rejection<T: Terms>(
         ConstantInfo::Ctor(v) => (1, place(v.induct), v.cidx),
         _ => (2, usize::MAX, 0),
     });
-    for c in declared {
-        ex_env.add_core(&enc.constant(c)?);
-    }
+    let made = declared.into_iter().map(|c| enc.constant(c));
+    let made = made.collect::<Option<Vec<_>>>()?;
+    let added = if rej.in_value { Some(d?) } else { None };
+    let ex_env = env.of_exception(added, &made).ok()?;
     // A query's local context holds the variables of the binders it opened after its own (spec 014
     // FR29), a declaration's only those.
     let mut lctx = match &base {
@@ -4151,21 +4092,20 @@ fn encode_rejection<T: Terms>(
         D::ThmTypeIsNotProp(n, ty) => {
             K::theorem_type_is_not_prop(&ex_env, enc.name(n).obj(), &o(enc.expr(ty)?))
         }
-        D::Other => crate::exception::other(&ex_env, msg),
+        D::Other => crate::exception::other(env, msg),
     })
 }
 
-/// With the fast kernel deciding, slean-kernel's speculative check of `d` against a speculative
-/// environment (spec 014 FR41, spec 014 FR15), with the recursion budget of the speculation's
-/// scope: whether it accepts.
-pub(crate) fn speculate_check(env: &Environment, d: &LDecl) -> bool {
-    if decl_kind(d) == DeclKind::Inductive {
-        return false;
-    }
+/// With the fast kernel deciding, slean-kernel's speculative check of `d` (`spec::speculable`: no
+/// inductive block, nor the quotient package) against a speculative environment (spec 014 FR41, spec
+/// 014 FR15), with the recursion budget of the speculation's scope: its acceptance, if it accepts.
+pub(crate) fn speculate_check(env: &Environment, d: &LDecl) -> Option<slean_kernel::Accepted> {
     // Compile-time cache policy: speculative checks cannot write into `locals_next` or
     // `values_next` (spec 014 FR41).
-    let v = check_caught::<cache_access::SpeculativeCache>(env, d);
-    matches!(v, Verdict::Accept)
+    match check_caught::<cache_access::SpeculativeCache>(env, d) {
+        Verdict::Accept(accepted) => Some(accepted),
+        _ => None,
+    }
 }
 
 #[cfg(test)]

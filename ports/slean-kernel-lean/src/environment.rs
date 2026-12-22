@@ -127,7 +127,7 @@ impl Environment {
             if crate::spec::recording() {
                 crate::spec::record_find(n, None);
             }
-            return Err(KernelError::unknown_constant(self, n.obj()));
+            return Err(KernelError::unknown_constant(self.obj(), n.obj()));
         };
         if crate::spec::recording() {
             crate::spec::record_find(n, Some(r.obj()));
@@ -147,21 +147,60 @@ impl Environment {
     }
 
     /// `add_core`.
-    pub(crate) fn add_core(&mut self, info: &ConstantInfo) {
+    fn add_core(&mut self, info: &ConstantInfo) {
         let old = std::mem::replace(&mut self.0, Obj::boxed(0));
         self.0 = lean_environment_add(old, info.obj().clone());
     }
 
     /// `add(constant_info)`.
-    pub(crate) fn add_info(&self, info: &ConstantInfo) -> Environment {
+    fn add_info(&self, info: &ConstantInfo) -> Environment {
         Environment(lean_environment_add(self.0.clone(), info.obj().clone()))
+    }
+
+    /// `add(declaration, true)` of a declaration slean-kernel's check accepted (spec 014 FR80).
+    pub(crate) fn add_checked(
+        &self,
+        d: &Declaration,
+        _: &slean_kernel::Accepted,
+    ) -> R<Environment> {
+        self.add_declaration(d)
+    }
+
+    /// Adds a constant of an inductive block or the quotient package slean-kernel's check accepted
+    /// (spec 014 FR9, FR80).
+    pub(crate) fn add_generated(&mut self, info: &ConstantInfo, _: &slean_kernel::Accepted) {
+        self.add_core(info);
+    }
+
+    /// `add(declaration, false)`, for Lean's `addDeclWithoutChecking` alone (spec 014 FR80).
+    pub(crate) fn add_unchecked(
+        &self,
+        d: &Declaration,
+        _: crate::ffi::WithoutChecking,
+    ) -> R<Environment> {
+        self.add_declaration(d)
+    }
+
+    /// The environment a kernel exception holds (spec 014 FR31): this one, with the declaration `d`
+    /// where Lean's kernel had added it by then, and the constants it had `made` of an inductive
+    /// declaration. An object, and no `Environment`, so that no check gives it as its result (spec
+    /// 014 FR80).
+    pub(crate) fn of_exception(&self, d: Option<&Declaration>, made: &[ConstantInfo]) -> R<Obj> {
+        let mut env = match d {
+            Some(d) => self.add_declaration(d)?,
+            None => self.clone(),
+        };
+        for info in made {
+            env.add_core(info);
+        }
+        Ok(env.into_obj())
     }
 
     /// `add(declaration, false)`: `d` added without checking, as Lean's kernel's `add_axiom` ...
     /// `add_mutual` add it with `check` false (a mutual block's own shape is checked all the same).
     /// An inductive block and the quotient package, which Lean's kernel checks and generates the
     /// constants of either way, are slean-kernel's ([`crate::nbe_bridge::add_unchecked`]).
-    pub(crate) fn add_unchecked(&self, d: &Declaration) -> R<Environment> {
+    fn add_declaration(&self, d: &Declaration) -> R<Environment> {
         match d.view() {
             DeclarationView::MutualDefnDecl { defns } => self.add_mutual_unchecked(defns),
             DeclarationView::QuotDecl | DeclarationView::InductDecl { .. } => Err(exception(

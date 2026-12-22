@@ -1,0 +1,6 @@
+plain, unsafe false: refused #[T, T.a, T.b, T.rec], changed #[]
+plain, unsafe true: refused #[T, T.a, T.b, T.rec], changed #[]
+nested, unsafe false: refused #[T, T.a, T.rec, T.rec_1, T.rec_2], changed #[]
+nested, unsafe true: refused #[T, T.a, T.rec, T.rec_1, T.rec_2], changed #[]
+mutual, unsafe false: refused #[T, T.a, T.b, T.rec, U, U.a, U.rec], changed #[]
+mutual, unsafe true: refused #[T, T.a, T.b, T.rec, U, U.a, U.rec], changed #[]

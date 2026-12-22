@@ -85,7 +85,7 @@ impl CheckState {
     fn ensure_type<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, ty: ExprId) -> R<bool> {
         match get_level(chk, ty) {
             Ok(_) => Ok(true),
-            Err(e) if e.msg.ends_with("getLevel: type expected") => Ok(false),
+            Err(e) if e.msg().ends_with("getLevel: type expected") => Ok(false),
             Err(e) => Err(e),
         }
     }
@@ -115,7 +115,7 @@ impl CheckState {
         let st = chk.whnf(st)?;
         let pt = match infer_type(chk, proj) {
             Ok(t) => t,
-            Err(e) if e.msg.ends_with("inferType: invalid projection") => return Ok(false),
+            Err(e) if e.msg().ends_with("inferType: invalid projection") => return Ok(false),
             Err(e) => return Err(e),
         };
         // `if (← isProp structType) && !(← isProp projType)`: do-notation runs both actions

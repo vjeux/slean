@@ -684,9 +684,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Checks declaration `k` of an export whose constants are all in the environment (or
-    /// come from the worker's loader, [`Worker::with_loader`]).
+    /// come from the worker's loader, [`Worker::with_loader`]): its acceptance (spec 014 FR80).
+    pub fn check(&mut self, decls: &[ExportDecl], k: usize) -> R<crate::Accepted> {
+        self.check_at(decls, k)
+            .map(|()| crate::Accepted::of_check())
+    }
+
+    /// [`Worker::check`]'s check.
     #[allow(clippy::indexing_slicing)] // `k` is a declaration of `decls` (the caller's contract)
-    pub fn check(&mut self, decls: &[ExportDecl], k: usize) -> R<()> {
+    fn check_at(&mut self, decls: &[ExportDecl], k: usize) -> R<()> {
         crate::decline_if_too_deep(&self.vk.st, &decls[k])?;
         if handled(&decls[k]) {
             self.vk.begin_session();
@@ -712,9 +718,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             // With a loader, a rejection that followed a lookup the loader did not answer is no
             // verdict (spec 014 FR15).
             let r = match r {
-                Err(mut e) if L::LOADS && e.failure != Failure::Decline && self.vk.missed.get() => {
-                    e.failure = Failure::Decline;
-                    Err(e)
+                Err(e) if L::LOADS && e.failure != Failure::Decline && self.vk.missed.get() => {
+                    Err(e.after_missed_lookup())
                 }
                 r => r,
             };
@@ -769,12 +774,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Lean's `add_inductive` for the inductive declaration `decode` writes into the block
     /// checker's overlay (spec 014 FR9, FR15): the constants the block generates, checked, their
-    /// terms the block checker's ([`Worker::block_terms`]). Needs a loader
-    /// ([`Worker::with_loader`]).
+    /// terms the block checker's ([`Worker::block_terms`]), with the check's acceptance (spec 014
+    /// FR80). Needs a loader ([`Worker::with_loader`]).
     pub fn add_inductive_decoded(
         &mut self,
         decode: impl FnOnce(&mut slean_term::Local<'a>) -> super::inductive::IndDecl,
-    ) -> R<Vec<ConstantInfo>> {
+    ) -> R<(Vec<ConstantInfo>, crate::Accepted)> {
         let loading = self
             .vk
             .loading
@@ -787,11 +792,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let r = super::inductive::add_inductive(&mut tc, &d);
         let r = tc.finish(r);
         self.blk_settle(r)
+            .map(|cs| (cs, crate::Accepted::of_check()))
     }
 
     /// Lean's `add_quot` (spec 014 FR15): the quotient package's constants, checked, their terms
-    /// the block checker's ([`Worker::block_terms`]). Needs a loader ([`Worker::with_loader`]).
-    pub fn add_quot(&mut self) -> R<Vec<ConstantInfo>> {
+    /// the block checker's ([`Worker::block_terms`]), with the check's acceptance (spec 014 FR80).
+    /// Needs a loader ([`Worker::with_loader`]).
+    pub fn add_quot(&mut self) -> R<(Vec<ConstantInfo>, crate::Accepted)> {
         let loading = self
             .vk
             .loading
@@ -802,6 +809,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let r = super::quot::add_quot(&mut tc);
         let r = tc.finish(r);
         self.blk_settle(r)
+            .map(|cs| (cs, crate::Accepted::of_check()))
     }
 
     /// `r`, the block checker's session ended after a decline (it may be mid-way through an
@@ -826,7 +834,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// definitions, whose types Lean checks with one `type_checker` and whose values, the block
     /// added, with a second (`environment::add_mutual`, environment.cpp, v4.36.0, lines 235 and
     /// 259).
+    ///
+    /// Gives the check's acceptance (spec 014 FR80), and none when `decode` writes no declaration to
+    /// check.
     pub fn check_decoded(
+        &mut self,
+        decode: impl FnMut(&mut slean_term::Local<'a>) -> Vec<ExportDecl>,
+    ) -> R<crate::Accepted> {
+        self.check_decoded_at(decode)
+            .map(|()| crate::Accepted::of_check())
+    }
+
+    /// [`Worker::check_decoded`]'s check.
+    fn check_decoded_at(
         &mut self,
         mut decode: impl FnMut(&mut slean_term::Local<'a>) -> Vec<ExportDecl>,
     ) -> R<()> {
@@ -853,6 +873,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             // Decoded terms last until the session ends (a declined declaration ends it).
             if vk_epoch != Some(self.vk.epoch) {
                 decls = decode(&mut self.vk.st);
+                if decls.len() < 2 {
+                    r = crate::error::decline("no declaration to check");
+                    break;
+                }
                 self.vk.set_own(&decls, loading);
                 vk_epoch = Some(self.vk.epoch);
             }
@@ -933,9 +957,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.vk.missed.set(false);
             self.vk.missed_names.borrow_mut().clear();
             let r = match self.vk.check_constant_part(c, part) {
-                Err(mut e) if e.failure != Failure::Decline && self.vk.missed.get() => {
-                    e.failure = Failure::Decline;
-                    Err(e)
+                Err(e) if e.failure != Failure::Decline && self.vk.missed.get() => {
+                    Err(e.after_missed_lookup())
                 }
                 r => r,
             };
@@ -1618,7 +1641,7 @@ fn recheck_export<const OVERLAY: bool, const FLAT: bool, L, F>(
                         w.set_theorem_values(opts.theorem_values.clone());
                         w.set_stack_room(crate::limits::STACK_SIZE);
                         let (fresh, why) = match w.check(decls, k) {
-                            Ok(()) => (Said::Accept, String::new()),
+                            Ok(_) => (Said::Accept, String::new()),
                             Err(e) if e.failure == Failure::Reject => (Said::Reject, e.msg.clone()),
                             Err(e) => (Said::Nothing, e.msg.clone()),
                         };
@@ -2214,7 +2237,7 @@ mod tests {
             ],
             is_unsafe: false,
         };
-        let generated = w
+        let (generated, _) = w
             .add_inductive_decoded(|_| block(good))
             .expect("a redex of the first type's parameter type matches it");
         assert_eq!(generated.len(), 4);

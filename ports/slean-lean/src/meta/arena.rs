@@ -256,7 +256,7 @@ fn infer_throw(
 ) -> Option<InferFailed> {
     use slean_meta_arena::{ArenaCtx as _, InferFailure as F};
     let (f, why) = chk.ctx.mctx().infer_failure?;
-    if e.msg != why {
+    if e.msg() != why {
         return None;
     }
     let mut memo = FxHashMap::default();
@@ -5746,7 +5746,7 @@ pub(super) fn note_unknown_constant(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: &slean_kernel::KernelError,
 ) {
-    if let Some(r) = &e.detail
+    if let Some(r) = e.detail()
         && let slean_kernel::error::Detail::UnknownConstant(n) = r.detail
         && chk.ctx.unknown_const.is_none()
     {
@@ -7919,7 +7919,7 @@ fn shadow_question(
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
             Ok(false) => Promotion::Fallback("a type error: Meta's check reports it".to_string()),
-            Err(e) => Promotion::Fallback(e.msg.clone()),
+            Err(e) => Promotion::Fallback(e.msg().to_string()),
         };
         return Outcome::Native {
             decode_ns,

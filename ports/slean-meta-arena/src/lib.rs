@@ -418,21 +418,13 @@ pub(crate) fn trace(msg: impl FnOnce() -> String) {
 /// run time: the caller answers it the Lean way.
 pub fn decline_with<T>(why: String) -> R<T> {
     trace(|| format!("DECLINE {why}"));
-    Err(Box::new(KernelError {
-        failure: Failure::Decline,
-        msg: why,
-        detail: None,
-    }))
+    slean_kernel::error::decline(why)
 }
 
 /// [`decline_with`] with a fixed reason.
 pub fn decline<T>(why: &'static str) -> R<T> {
     trace(|| format!("DECLINE {why}"));
-    Err(Box::new(KernelError {
-        failure: Failure::Decline,
-        msg: why.to_string(),
-        detail: None,
-    }))
+    slean_kernel::error::decline(why)
 }
 
 /// The constants the `Nat` offset and literal reductions look at, by name ([`ArenaCtx::nat_heads`]),
@@ -485,23 +477,19 @@ pub const STUCK: &str = "isDefEqStuck";
 /// catches it ([`is_stuck`]): `isDefEqApp`'s fallback, `trySynthInstance`.
 pub fn throw_stuck<T>() -> R<T> {
     trace(|| "STUCK".to_string());
-    Err(Box::new(KernelError {
-        failure: Failure::Decline,
-        msg: STUCK.to_string(),
-        detail: None,
-    }))
+    slean_kernel::error::decline(STUCK)
 }
 
 /// Whether `e` is Meta's `isDefEqStuck` exception ([`throw_stuck`]).
 pub fn is_stuck(e: &KernelError) -> bool {
-    e.failure == Failure::Decline && e.msg == STUCK
+    e.failure() == Failure::Decline && e.msg() == STUCK
 }
 
 /// Whether `e` stands for an exception of Meta's own that a `try … catch` of Meta's catches: an
 /// inference that failed (its record dropped), or a stuck `isDefEq`.
 pub(crate) fn caught<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &KernelError) -> bool {
     let failure = &mut chk.ctx.mctx_mut().infer_failure;
-    failure.take_if(|(_, why)| *why == e.msg).is_some() || is_stuck(e)
+    failure.take_if(|(_, why)| *why == e.msg()).is_some() || is_stuck(e)
 }
 
 /// The marker of a Lean exception that code of Lean's the engine ran (a closure) threw: its host
@@ -513,19 +501,15 @@ const THROWN_RUNTIME: &str = "a Lean runtime exception";
 /// [`THROWN`]'s error, a runtime exception's under `runtime`.
 pub fn throw_lean<T>(runtime: bool) -> R<T> {
     trace(|| "THROWN".to_string());
-    Err(Box::new(KernelError {
-        failure: Failure::Decline,
-        msg: if runtime { THROWN_RUNTIME } else { THROWN }.to_string(),
-        detail: None,
-    }))
+    slean_kernel::error::decline(if runtime { THROWN_RUNTIME } else { THROWN })
 }
 
 /// `Some(runtime)` where `e` is a Lean exception code of Lean's threw ([`throw_lean`]).
 pub fn thrown(e: &KernelError) -> Option<bool> {
-    if e.failure != Failure::Decline {
+    if e.failure() != Failure::Decline {
         return None;
     }
-    match e.msg.as_str() {
+    match e.msg() {
         THROWN => Some(false),
         THROWN_RUNTIME => Some(true),
         _ => None,

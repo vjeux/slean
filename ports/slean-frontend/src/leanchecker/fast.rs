@@ -397,7 +397,7 @@ pub fn check(
             "the fast kernel does not accept {} (in {}): {}",
             e.name,
             module(module_of.get(e.decl).copied().unwrap_or(0)),
-            e.error.msg
+            e.error.msg()
         )
         .replace('\n', " ")
     };

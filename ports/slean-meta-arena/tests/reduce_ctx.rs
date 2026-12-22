@@ -214,7 +214,7 @@ fn terms(st: &mut Local<'_>) -> (ExprId, ExprId, ExprId, NameId) {
 }
 
 fn declines<T: std::fmt::Debug>(r: slean_kernel::R<T>) -> bool {
-    matches!(r, Err(e) if e.failure == Failure::Decline)
+    matches!(r, Err(e) if e.failure() == Failure::Decline)
 }
 
 /// spec 027 FR22: the kernel's context unfolds every definition; a context's transparency

@@ -275,7 +275,7 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
                 "{:w$}=> {r:?}",
                 "",
                 w = d as usize,
-                r = r.as_ref().map_err(|e| e.msg.clone())
+                r = r.as_ref().map_err(|e| e.msg())
             )
         });
         return r;

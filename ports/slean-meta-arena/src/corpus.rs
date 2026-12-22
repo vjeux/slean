@@ -496,8 +496,8 @@ pub fn replay(
                             render(&chk.st, inputs[0], 160),
                             render(&chk.st, inputs[1], 160)
                         )),
-                        Err(e) if e.failure == Failure::Decline => Outcome::Declined,
-                        Err(e) => Outcome::Failed(e.msg),
+                        Err(e) if e.failure() == Failure::Decline => Outcome::Declined,
+                        Err(e) => Outcome::Failed(e.msg().to_string()),
                     }
                 }
                 _ => {
@@ -515,8 +515,8 @@ pub fn replay(
                             render(&chk.st, want, 200),
                             render(&chk.st, e, 200)
                         )),
-                        Err(e) if e.failure == Failure::Decline => Outcome::Declined,
-                        Err(e) => Outcome::Failed(e.msg),
+                        Err(e) if e.failure() == Failure::Decline => Outcome::Declined,
+                        Err(e) => Outcome::Failed(e.msg().to_string()),
                     }
                 }
             };

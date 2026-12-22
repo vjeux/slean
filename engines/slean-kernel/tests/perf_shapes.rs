@@ -278,7 +278,11 @@ fn a_check_declines_past_its_step_budget_or_when_cancelled() {
                 w.set_stack_room(512 << 20);
                 w.set_limits(steps, cancel);
                 (0..ex.decls.len())
-                    .map(|k| w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
+                    .map(|k| {
+                        w.check(&ex.decls, k)
+                            .map(drop)
+                            .map_err(|e| (e.failure(), e.msg().to_string()))
+                    })
                     .find(|r| r.is_err())
                     .unwrap_or(Ok(()))
             })
@@ -355,7 +359,11 @@ fn a_term_nested_past_the_stack_is_declined() {
                 );
                 w.set_stack_room(64 << 20);
                 (0..ex.decls.len())
-                    .map(|k| w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
+                    .map(|k| {
+                        w.check(&ex.decls, k)
+                            .map(drop)
+                            .map_err(|e| (e.failure(), e.msg().to_string()))
+                    })
                     .find(|r| r.is_err())
                     .unwrap_or(Ok(()))
             })
@@ -400,10 +408,19 @@ fn flat_and_table_reads_give_the_same_verdicts() {
                 table.set_stack_room(64 << 20);
                 let n = ex.decls.len();
                 let a: Vec<_> = (0..n)
-                    .map(|k| flat.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
+                    .map(|k| {
+                        flat.check(&ex.decls, k)
+                            .map(drop)
+                            .map_err(|e| (e.failure(), e.msg().to_string()))
+                    })
                     .collect();
                 let b: Vec<_> = (0..n)
-                    .map(|k| table.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
+                    .map(|k| {
+                        table
+                            .check(&ex.decls, k)
+                            .map(drop)
+                            .map_err(|e| (e.failure(), e.msg().to_string()))
+                    })
                     .collect();
                 (a, b)
             })

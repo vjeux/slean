@@ -115,9 +115,8 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
         self.vk.block_defs.clear();
         self.vk.exceptions = false;
         match r {
-            Err(mut e) if L::LOADS && e.failure != Failure::Decline && self.vk.missed.get() => {
-                e.failure = Failure::Decline;
-                Err(e)
+            Err(e) if L::LOADS && e.failure != Failure::Decline && self.vk.missed.get() => {
+                Err(e.after_missed_lookup())
             }
             r => r,
         }

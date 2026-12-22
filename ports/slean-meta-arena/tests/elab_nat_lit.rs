@@ -233,10 +233,10 @@ fn a_literal_whose_type_lives_in_a_universe_max_declines() {
         };
         let t = konst(chk, "T", &["u", "v"]);
         let err = elab_term(chk, &lit, Some(t), false).expect_err("declines");
-        assert!(err.msg.contains("universe `max`"), "{}", err.msg);
+        assert!(err.msg().contains("universe `max`"), "{}", err.msg());
         let u = konst(chk, "U", &["u"]);
         if let Err(e) = elab_term(chk, &lit, Some(u), false) {
-            assert!(!e.msg.contains("universe `max`"), "{}", e.msg);
+            assert!(!e.msg().contains("universe `max`"), "{}", e.msg());
         }
     });
 }

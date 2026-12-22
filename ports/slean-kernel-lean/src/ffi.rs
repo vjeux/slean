@@ -32,6 +32,10 @@ lean_obj::export! {
 /// `LEAN_BELIEVER_TRUST_LEVEL`.
 const BELIEVER_TRUST_LEVEL: u32 = 1024;
 
+/// What `lean_add_decl_without_checking` and `lean_elab_add_decl_without_checking` alone make (spec 014
+/// FR80): Lean asks for a declaration to be added without a check.
+pub(crate) struct WithoutChecking(());
+
 /// `catch_kernel_exceptions`: `Except.ok r` or `Except.error ex`.
 fn catch(r: R<Obj>) -> Obj {
     match r {
@@ -72,7 +76,7 @@ fn elab_add(
                 crate::spec::consume(&k, d, max_heartbeat, max_rec_depth, cancel_tk)
             })?
         } else {
-            crate::nbe_bridge::add_unchecked(&k, Declaration::cast_ref(d))?
+            crate::nbe_bridge::add_unchecked(&k, Declaration::cast_ref(d), WithoutChecking(()))?
         }
     };
     Ok(lean_elab_environment_update_base_after_kernel_add(
@@ -97,7 +101,7 @@ fn add_decl(
         let r = if check {
             crate::nbe_bridge::add_checked(&e, &d, || None)
         } else {
-            crate::nbe_bridge::add_unchecked(&e, &d)
+            crate::nbe_bridge::add_unchecked(&e, &d, WithoutChecking(()))
         }
         .map(Environment::into_obj);
         drop(d);

@@ -62,16 +62,51 @@ pub struct Rejection {
     pub declared: Vec<ConstantInfo>,
 }
 
-/// A kernel error.
+/// A kernel error: a rejection or a decline. Other crates make one ([`reject`], [`reject_other`],
+/// [`reject_as`], [`reject_with`], [`decline`]) and read it, and cannot change one (spec 014 FR80).
 #[derive(Clone, Debug)]
 pub struct KernelError {
+    pub(crate) failure: Failure,
+    pub(crate) msg: String,
+    pub(crate) detail: Option<Box<Rejection>>,
+}
+
+impl KernelError {
     /// Rejection or decline.
-    pub failure: Failure,
+    pub fn failure(&self) -> Failure {
+        self.failure
+    }
+
     /// What went wrong.
-    pub msg: String,
+    pub fn msg(&self) -> &str {
+        &self.msg
+    }
+
     /// Lean's exception for a rejection whose report is Lean's (spec 014 FR31); `None` when the
     /// rejection is slean's own or not yet reported as Lean reports it.
-    pub detail: Option<Box<Rejection>>,
+    pub fn detail(&self) -> Option<&Rejection> {
+        self.detail.as_deref()
+    }
+
+    /// A rejection that followed a lookup the loader did not answer is no verdict yet: a decline, the
+    /// check made again once the constant is loaded (spec 014 FR15). No error changes its kind in
+    /// another way.
+    pub(crate) fn after_missed_lookup(mut self: Box<Self>) -> Box<Self> {
+        self.failure = Failure::Decline;
+        self
+    }
+}
+
+/// What a check of [`crate::nbe::Worker`]'s gives when it accepts, and nothing else makes (spec 014
+/// FR80): whoever adds a checked declaration to an environment holds one.
+#[derive(Debug)]
+pub struct Accepted(());
+
+impl Accepted {
+    /// What a check that ends now accepts.
+    pub(crate) fn of_check() -> Accepted {
+        Accepted(())
+    }
 }
 
 impl std::fmt::Display for KernelError {
@@ -110,6 +145,15 @@ pub fn reject_as<T>(msg: impl Into<String>, detail: Detail, in_value: bool) -> R
             in_value,
             declared: Vec::new(),
         })),
+    }))
+}
+
+/// A rejection with all Lean's exception holds (spec 014 FR31), for a checker of another crate.
+pub fn reject_with<T>(msg: impl Into<String>, rejection: Rejection) -> R<T> {
+    Err(Box::new(KernelError {
+        failure: Failure::Reject,
+        msg: msg.into(),
+        detail: Some(Box::new(rejection)),
     }))
 }
 
