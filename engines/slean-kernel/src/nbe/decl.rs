@@ -10,7 +10,7 @@ use slean_term::*;
 use super::Vk;
 use super::value::*;
 use crate::env::Env;
-use crate::error::{Detail, Failure, KernelError, R, reject, reject_as};
+use crate::error::{Detail, Failure, KernelError, R, reject, reject_as, reject_other};
 use crate::{CheckError, CheckOptions, CheckReport};
 
 /// Whether `SLEAN_LOG=nbe-stats-decl` asks for the operation counts of each declaration.
@@ -51,35 +51,19 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.eager = false;
     }
 
+    /// Lean's `check_constant_val` (environment.cpp, v4.36.0).
     #[allow(clippy::indexing_slicing)] // `i` is a position in the list it slices
     fn check_header(&mut self, cv: &ConstantVal) -> R<LevelId> {
-        // A constant the loader holds is declared already, though the check holds its own copy
-        // of the declaration (spec 014 FR20).
-        if L::LOADS
-            && self.env.get(cv.name).is_none()
-            && let Some(loading) = self.loading
-        {
-            match loading.loader().load(cv.name, &mut self.st) {
-                Ok(Some(_)) => {
-                    return reject(format!(
-                        "constant has already been declared '{}'",
-                        self.name_str(cv.name)
-                    ));
-                }
-                Ok(None) => {}
-                Err(m) => {
-                    return crate::error::decline(format!(
-                        "constant '{}' could not be loaded: {m}",
-                        self.name_str(cv.name)
-                    ));
-                }
-            }
-        }
-        if self.decl(cv.name).is_some() {
-            return reject(format!(
-                "constant has already been declared '{}'",
-                self.name_str(cv.name)
-            ));
+        self.ensure_const(cv.name)?;
+        if self.own_taken.contains(&cv.name) || self.decl(cv.name).is_some() {
+            return reject_as(
+                format!(
+                    "constant has already been declared '{}'",
+                    self.name_str(cv.name)
+                ),
+                Detail::AlreadyDeclared(cv.name),
+                false,
+            );
         }
         for (i, p) in cv.level_params.iter().enumerate() {
             if cv.level_params[..i].contains(p) {
@@ -123,11 +107,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 false,
             );
         }
+        // The first thing `infer_type_core` asks of it.
         if node.loose_bvar_range() > 0 {
-            return reject(format!(
-                "declaration '{}' has loose bound variables",
-                self.name_str(n)
-            ));
+            return reject_other(super::terms::LOOSE_BVARS);
         }
         Ok(())
     }
@@ -184,34 +166,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.query_rb = Some(super::terms::ReadBack::new(Default::default()));
         }
         let exceptions = std::mem::replace(&mut self.exceptions, true);
-        let holed = std::mem::replace(&mut self.holed, false);
-        let mut r = self.check_constant_inner(c, part);
-        #[cfg(test)]
-        if self.first_rejects {
-            self.holed = true;
-            r = reject_as("rejected for the test", Detail::Other, false);
-        }
-        if self.holed
-            && let Err(first) = &r
-            && first.detail.is_some()
-        {
-            // spec 014 FR31: Lean's kernel opens a local for every binder, and its exception's
-            // local context holds them all (one whose body does not read it still shadows another
-            // of its name: `x✝`). The check that built the exception is made again with a local
-            // for every binder ([`Vk::with_binder_var`]); a rejection is rare. From nothing, as the
-            // first time (spec 014 FR85): what the check found by the time it failed could settle the
-            // comparison that failed. Its verdict is the declaration's, a whole check's.
-            let first = first.msg.clone();
-            self.forget_values();
-            self.holes_off = true;
-            r = self.check_constant_inner(c, part);
-            self.holes_off = false;
-            // A rejection after a lookup the loader had not answered was no verdict (spec 014 FR15).
-            if r.is_ok() && !self.missed.get() {
-                self.note_reversed(c.cval().name, &first);
-            }
-        }
-        self.holed |= holed;
+        let r = self.with_whole_context(Some(c.cval().name), |k| k.check_constant_inner(c, part));
         if own_rb {
             self.query_rb = None;
         }
@@ -250,16 +205,58 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         r
     }
 
+    /// What `check` gives, a check from nothing of the declaration `n` (or of a query's terms).
+    ///
+    /// spec 014 FR31: Lean's kernel opens a local for every binder, and its exception's local context
+    /// holds them all (one whose body does not read it still shadows another of its name: `x✝`). A check
+    /// that left one out ([`Vk::holed`]) and built an exception is made again with them all
+    /// ([`Vk::holes_off`]); a rejection is rare. From nothing, as the first time (spec 014 FR85): what
+    /// the check found by the time it failed could settle the comparison that failed. Its verdict is
+    /// the one that stands, a whole check's.
+    pub(super) fn with_whole_context<T>(
+        &mut self,
+        n: Option<NameId>,
+        mut check: impl FnMut(&mut Self) -> R<T>,
+    ) -> R<T> {
+        let holed = std::mem::replace(&mut self.holed, false);
+        let mut r = check(self);
+        #[cfg(test)]
+        if self.first_rejects {
+            self.holed = true;
+            r = reject_as("rejected for the test", Detail::Other, false);
+        }
+        if self.holed
+            && let Err(first) = &r
+            && first.failure == Failure::Reject
+            && first.detail.is_some()
+        {
+            let first = first.msg.clone();
+            self.forget_values();
+            self.holes_off = true;
+            r = check(self);
+            self.holes_off = false;
+            // A rejection after a lookup the loader had not answered was no verdict (spec 014 FR15).
+            if r.is_ok() && !self.missed.get() {
+                self.note_reversed(n, &first);
+            }
+        }
+        self.holed |= holed;
+        r
+    }
+
     /// Reports that `n` was rejected (`first`), then accepted when it was checked again
-    /// ([`Vk::check_constant_part`]): the two checks differ in the locals of binders nothing reads
+    /// ([`Vk::with_whole_context`]): the two checks differ in the locals of binders nothing reads
     /// alone, so one of them is wrong. A build with debug assertions stops.
     #[cold]
     #[inline(never)]
-    fn note_reversed(&self, n: NameId, first: &str) {
+    fn note_reversed(&self, n: Option<NameId>, first: &str) {
         super::REVERSED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let n = n.map_or_else(
+            || "a question".into(),
+            |n| format!("'{}'", self.name_str(n)),
+        );
         let what = format!(
-            "slean-kernel: '{}' was rejected ({first}), then accepted when it was checked again",
-            self.name_str(n)
+            "slean-kernel: {n} was rejected ({first}), then accepted when it was checked again"
         );
         assert!(!cfg!(debug_assertions), "{what}");
         slean_base::eprintln!("{what}");
@@ -414,12 +411,35 @@ enum Part {
     Value,
 }
 
-/// Whether `decls[1..]` are the definitions of a partial or unsafe block ([`Part`]).
-fn is_block(decls: &[ExportDecl]) -> bool {
-    decls.len() > 2
-        && decls.iter().skip(1).all(|d| {
-            matches!(d, ExportDecl::Constant(ConstantInfo::Defn(d)) if d.safety != DefinitionSafety::Safe)
-        })
+/// The checks `add_mutual` makes of a block's definition `d` before its header's (environment.cpp,
+/// v4.36.0), `before` being the definitions before it in the block.
+fn check_member<T: Terms>(st: &T, before: &[&DefinitionVal], d: &DefinitionVal) -> R<()> {
+    let first = before.first().unwrap_or(&d);
+    if d.safety != first.safety {
+        return reject_other(
+            "invalid mutual definition, declarations must have the same safety annotation",
+        );
+    }
+    if d.cval.level_params != first.cval.level_params {
+        return reject_other(
+            "invalid mutual definition, declarations must have the same universe level parameters",
+        );
+    }
+    if before.iter().any(|b| b.cval.name == d.cval.name) {
+        return reject_other(format!(
+            "invalid mutual definition, duplicate declaration name '{}'",
+            st.name_to_string(d.cval.name)
+        ));
+    }
+    Ok(())
+}
+
+/// The definition `d` is.
+fn definition(d: &ExportDecl) -> Option<&DefinitionVal> {
+    match d {
+        ExportDecl::Constant(ConstantInfo::Defn(d)) => Some(d),
+        _ => None,
+    }
 }
 
 /// Whether the worker's evaluation-based checker decides a declaration itself: every axiom,
@@ -602,57 +622,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let terms = decode(&mut self.vk.st);
         self.vk.query = true;
         self.vk.exceptions = true;
-        let mut opened: Vec<super::value::V> = Vec::with_capacity(terms.locals.len());
-        let r = self.query_in(q, &terms, &mut opened);
-        for &x in opened.iter().rev() {
-            self.vk.close(x);
-        }
+        let r = self
+            .vk
+            .with_whole_context(None, |k| k.query_terms(q, &terms));
         self.vk.query = false;
         self.vk.exceptions = false;
         r
-    }
-
-    /// [`Worker::query`] once decoded: the locals opened go to `opened`.
-    fn query_in(
-        &mut self,
-        q: super::Query,
-        terms: &super::QueryTerms,
-        opened: &mut Vec<super::value::V>,
-    ) -> R<super::QueryAnswer> {
-        use super::value::{EnvId, Sub, V};
-        let mut env = EnvId::EMPTY;
-        let mut fvars: Vec<ExprId> = Vec::with_capacity(terms.locals.len());
-        let mut locals: rustc_hash::FxHashMap<u32, ExprId> = rustc_hash::FxHashMap::default();
-        // The variables of no declaration first: locals of no known type.
-        for &fv in &terms.outside {
-            let x = self.vk.open_local(V::NONE, V::NONE);
-            opened.push(x);
-            locals.insert(self.vk.node(x).a, fv);
-            env = self.vk.push(env, x)?;
-            fvars.push(fv);
-        }
-        for &(fv, ty, val) in &terms.locals {
-            let ty = crate::expr::abstract_fvars(&mut self.vk.st, ty, &fvars);
-            let ty = self.vk.eval(ty, env, Sub::ID)?;
-            let val = match val {
-                Some(v) => {
-                    let v = crate::expr::abstract_fvars(&mut self.vk.st, v, &fvars);
-                    self.vk.eval(v, env, Sub::ID)?
-                }
-                None => V::NONE,
-            };
-            let x = self.vk.open_local(ty, val);
-            opened.push(x);
-            locals.insert(self.vk.node(x).a, fv);
-            env = self.vk.push(env, x)?;
-            fvars.push(fv);
-        }
-        let args: Vec<ExprId> = terms
-            .args
-            .iter()
-            .map(|&a| crate::expr::abstract_fvars(&mut self.vk.st, a, &fvars))
-            .collect();
-        self.vk.answer(q, &args, env, locals)
     }
 
     /// Uses `values` for the theorem values left out of the store (spec 014 FR12).
@@ -783,9 +758,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         b.begin_session();
         let d = decode(&mut b.st);
         // The block is the check's only own declaration, after every constant of the environment.
-        let mut tc = super::block::BlockTc::new(b, loading, u32::MAX);
-        let r = super::inductive::add_inductive(&mut tc, &d);
-        let r = tc.finish(r);
+        let r = b.with_whole_context(d.types.first().map(|t| t.name), |b| {
+            let mut tc = super::block::BlockTc::new(b, loading, u32::MAX);
+            let r = super::inductive::add_inductive(&mut tc, &d);
+            tc.finish(r)
+        });
         self.blk_settle(r)
     }
 
@@ -822,12 +799,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// declarations each time. Stops at the first failure. Needs a loader
     /// ([`Worker::with_loader`]).
     ///
-    /// Each is checked from an empty state (spec 014 FR85), but for a block of partial or unsafe
-    /// definitions, whose types Lean checks with one `type_checker` and whose values, the block
-    /// added, with a second (`environment::add_mutual`, environment.cpp, v4.36.0, lines 235 and
-    /// 259).
+    /// Each is checked from an empty state (spec 014 FR85), but for the definitions of a block
+    /// (`mutual`), whose types Lean checks with one `type_checker`, none of them visible, and whose
+    /// values, the block added, with a second (`environment::add_mutual`, environment.cpp, v4.36.0,
+    /// lines 235 and 259).
     pub fn check_decoded(
         &mut self,
+        mutual: bool,
         mut decode: impl FnMut(&mut slean_term::Local<'a>) -> Vec<ExportDecl>,
     ) -> R<()> {
         self.vk.begin_session();
@@ -842,7 +820,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let mut r = Ok(());
         let (mut k, mut retries) = (1, 0);
         // The part checked now of the definitions of a block, or of each declaration.
-        let mut part = None;
+        let mut now = if mutual { Part::Type } else { Part::Whole };
         // Cumulative missed constant names across retries (spec 014 FR15): preserved across
         // `reset_session()` so a second retry never forgets constants loaded by an earlier retry,
         // and overlay-local `NameId`s are captured as owned paths before `reset_session()` drops
@@ -853,21 +831,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             // Decoded terms last until the session ends (a declined declaration ends it).
             if vk_epoch != Some(self.vk.epoch) {
                 decls = decode(&mut self.vk.st);
-                self.vk.set_own(&decls, loading);
+                r = self.vk.set_own(&decls, loading);
+                if r.is_err() {
+                    break;
+                }
                 vk_epoch = Some(self.vk.epoch);
             }
-            let now = *part.get_or_insert_with(|| {
-                if is_block(&decls) {
-                    Part::Type
-                } else {
-                    Part::Whole
-                }
-            });
             if k >= decls.len() {
                 if now != Part::Type {
                     break;
                 }
-                (part, k) = (Some(Part::Value), 1);
+                (now, k) = (Part::Value, 1);
                 self.vk.forget_values();
                 vk_epoch = Some(self.vk.epoch);
                 continue;
@@ -926,10 +900,18 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     ) -> R<()> {
         crate::decline_if_too_deep(&self.vk.st, &decls[k])?;
         if handled(&decls[k]) {
-            self.vk.limit = k as u32;
+            // No definition of a block is visible to its types.
+            self.vk.limit = if part == Part::Type { 1 } else { k as u32 };
             let ExportDecl::Constant(c) = &decls[k] else {
                 unreachable!()
             };
+            if part == Part::Type
+                && let ConstantInfo::Defn(d) = c
+            {
+                let before: Vec<&DefinitionVal> =
+                    decls[1..k].iter().filter_map(definition).collect();
+                check_member(&self.vk.st, &before, d)?;
+            }
             self.vk.missed.set(false);
             self.vk.missed_names.borrow_mut().clear();
             let r = match self.vk.check_constant_part(c, part) {
@@ -950,7 +932,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         } else {
             b.begin_session();
             let d = decode(&mut b.st);
-            b.set_own(&d, loading);
+            b.set_own(&d, loading)?;
             *port = Some((d, 0));
         }
         let (d, epoch) = port.as_mut().expect("decoded just above");
@@ -2112,8 +2094,8 @@ mod tests {
             for _ in 0..2 {
                 w.query(super::super::Query::Check, |_| super::super::QueryTerms {
                     locals: vec![],
-                    outside: vec![],
                     args: vec![prop],
+                    ..Default::default()
                 })
                 .expect("Prop is a type");
                 assert!(

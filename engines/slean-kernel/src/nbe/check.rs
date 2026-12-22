@@ -36,6 +36,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         stat!(self.infer_misses);
         self.count_step()?;
         self.guard()?;
+        self.refuse_loose(v)?;
         let (mark, mode_mark) = (self.scoped, self.mode_uses);
         let t = self.check_node(v)?;
         // A check that used a constant only the declaration's safety mode or block allows holds
@@ -124,13 +125,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.lit_type(true, false)
             }
             Tag::Str => self.lit_type(false, false),
-            Tag::FVar => {
-                let t = self.lctx[n.a as usize].ty;
-                if t.is_none() {
-                    return reject("unknown free variable");
-                }
-                Ok(t)
-            }
+            Tag::FVar => self.local_type(v),
             Tag::App => self.check_app_v(v),
             Tag::Lam => self.lambda_type(v, false),
             Tag::Pi => self.check_pi_v(v),
