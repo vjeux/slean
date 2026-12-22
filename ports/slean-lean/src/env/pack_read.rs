@@ -799,6 +799,12 @@ impl PackMat {
         Ok(p)
     }
 
+    /// [`PackMat::open`] of `path`, when the pack there is the one of content id `id`.
+    fn open_as(path: &Path, id: [u8; 32]) -> Option<Rc<PackMat>> {
+        let pack = PackMat::open(path).ok();
+        pack.filter(|p| p.pack.content_id == id)
+    }
+
     /// The pack at `path`, mapped read-only, nothing built yet. Package packs share a single
     /// process-wide [`SharedMemo`] keyed by `content_id` so concurrent sessions never duplicate
     /// multi-GiB memo tables; module packs use a short-lived local [`Lazy`] memo.
@@ -1996,7 +2002,7 @@ fn preloaded() -> &'static crate::sync::Mutex<Preloaded> {
 /// The content id in the header of the pack at `path` (bytes 48..80, after the magic), read
 /// alone: what a process's built parts and open packs are keyed by, so that a pack replaced
 /// since (a rebuilt module, an updated toolchain) is read again.
-fn pack_id(path: &Path) -> Option<[u8; 32]> {
+pub(crate) fn pack_id(path: &Path) -> Option<[u8; 32]> {
     crate::env::fs_view::pack_header(path)?.id
 }
 
@@ -2057,15 +2063,25 @@ fn extend_kept(
     Ok(parts)
 }
 
-/// spec 015 FR73: the number standing for the content id `id` of a pack: given once, never to
-/// another content.
+/// spec 015 FR73: the content ids of the packs read, each with the number standing for it: its place
+/// in the list, given once, never to another content.
+#[derive(Default)]
+struct Numbers {
+    of: HashMap<[u8; 32], u64>,
+    ids: Vec<[u8; 32]>,
+}
+
+static NUMBERS: slean_base::sync::LazyLock<slean_base::sync::Mutex<Numbers>> =
+    slean_base::sync::LazyLock::new(Default::default);
+
+/// spec 015 FR73: the number standing for the content id `id` of a pack ([`Numbers`]).
 fn number_of(id: [u8; 32]) -> u64 {
-    static NUMBERS: slean_base::sync::Mutex<Option<HashMap<[u8; 32], u64>>> =
-        slean_base::sync::Mutex::new(None);
     let mut numbers = NUMBERS.lock().unwrap_or_else(|e| e.into_inner());
-    let numbers = numbers.get_or_insert_default();
-    let next = numbers.len() as u64;
-    *numbers.entry(id).or_insert(next)
+    let Numbers { of, ids } = &mut *numbers;
+    *of.entry(id).or_insert_with(|| {
+        ids.push(id);
+        ids.len() as u64 - 1
+    })
 }
 
 /// spec 015 FR73: the number ([`number_of`]) of the pack each kept part's data ([`keep_parts`]) was
@@ -2099,6 +2115,32 @@ pub fn pack_numbers(objects: &[&Obj]) -> Vec<Option<u64>> {
         }
     }
     numbers
+}
+
+/// spec 044 FR22: for each of `objects` as in [`pack_numbers`], the content id of the pack an import read it
+/// from.
+pub fn packs_read(objects: &[&Obj]) -> Vec<Option<[u8; 32]>> {
+    let read = pack_numbers(objects);
+    let numbers = NUMBERS.lock().unwrap_or_else(|e| e.into_inner());
+    let id = |n: u64| numbers.ids.get(n as usize).copied();
+    read.into_iter().map(|n| n.and_then(id)).collect()
+}
+
+/// spec 044 FR22: notes that the modules of a loaded snapshot's environment, by its regions, were read from
+/// the packs the snapshot names, each by its path and its content id ([`packs_read`]). (Their data lies in
+/// the snapshot's own region, which is never unmapped: nothing else is ever at its addresses.)
+pub fn note_packs_read(regions: &LArray<CompactedRegion>, packs: &[(PathBuf, [u8; 32])]) {
+    use lean_types::lean::compacted_region::CompactedRegionApi as _;
+    let numbers = packs.iter().map(|(p, id)| (p.as_path(), number_of(*id)));
+    let numbers: HashMap<&Path, u64> = numbers.collect();
+    let of_pack = |r: &CompactedRegion| {
+        let path = r.file_path().to_string();
+        let number = numbers.get(Path::new(path.as_str()))?;
+        Some((r.root().as_obj().addr(), *number))
+    };
+    let read: Vec<(usize, u64)> = regions.iter().filter_map(of_pack).collect();
+    let mut data = data_packs().write().unwrap_or_else(|e| e.into_inner());
+    data.extend(read);
 }
 
 /// Keeps `parts` (the module's chain, `complete` when it is all of it) for later imports,
@@ -2565,9 +2607,10 @@ pub fn row_object(row: &slean_pack::PackRow) -> Result<Obj, IoError> {
 
 /// The packs of the snapshot this thread saves or loads ([`snapshot_packs`]), and when it saves,
 /// the reference ([`slean_olean_abi::live::pack_ref`]) of each object their memos hold, by address
-/// (made at the save's first question).
+/// (made at the save's first question). `None` for a pack that isn't where it was any more, or is
+/// another: a save refers to none of its rows.
 struct SnapshotState {
-    packs: Vec<Rc<PackMat>>,
+    packs: Vec<Option<Rc<PackMat>>>,
     refs: Option<Refs>,
     /// The references a save wrote, to rows and to deferred markers, and a load resolved (for
     /// `SLEAN_LOG=incr`).
@@ -2615,33 +2658,24 @@ impl Drop for SnapshotPacks {
 /// compactor writes a reference for an object one of their memos holds (kept by [`keep_memos`],
 /// on before the import or since the process started) and for a module's deferred entries (spec
 /// 017 FR59); a load builds a referred row again (or takes the one built already) and makes a
-/// deferred marker again. Each pack is opened (as an import opens it), `Err` naming one that
-/// cannot be.
-pub fn snapshot_packs(packs: &[PathBuf]) -> Result<SnapshotPacks, String> {
+/// deferred marker again. Each pack is opened (as an import opens it), by its path, and is one of the
+/// content id given with it or none.
+pub fn snapshot_packs(packs: &[(PathBuf, [u8; 32])]) -> SnapshotPacks {
     slean_olean_abi::live::set_pack_ref_hook(snapshot_ref);
     slean_olean_abi::reader::set_pack_resolve_hook(snapshot_resolve);
     slean_olean_abi::reader::set_pack_prebuild_hook(snapshot_prebuild);
-    let mut list = Vec::with_capacity(packs.len());
-    for p in packs {
-        let mat = PackMat::open(p).map_err(|e| {
-            format!(
-                "{}: {}",
-                p.display(),
-                slean_init::system::init::system::io_error::to_string(e).as_str()
-            )
-        })?;
-        list.push(mat);
-    }
+    let packs = packs.iter().map(|(p, id)| PackMat::open_as(p, *id));
+    let packs = packs.collect();
     let prev = SNAPSHOT.with(|s| {
         s.replace(Some(SnapshotState {
-            packs: list,
+            packs,
             refs: None,
             rows: 0,
             markers: 0,
             resolved: 0,
         }))
     });
-    Ok(SnapshotPacks { prev })
+    SnapshotPacks { prev }
 }
 
 /// The shards of a snapshot's references by address ([`snapshot_refs`]), built on threads.
@@ -2687,7 +2721,7 @@ fn shared_refs<T: Value>(
 
 /// The references of the objects the memos of `packs` hold (the kept memo of each, read on
 /// threads, and its own), by address: `pack_ref(index in packs, table, row)`.
-fn snapshot_refs(packs: &[Rc<PackMat>]) -> Refs {
+fn snapshot_refs(packs: &[Option<Rc<PackMat>>]) -> Refs {
     type Job<'a> = Box<dyn FnOnce() -> Vec<Vec<(usize, u64)>> + Send + 'a>;
     let kept: Vec<(u16, Arc<SharedMemo>)> = packs
         .iter()
@@ -2696,7 +2730,7 @@ fn snapshot_refs(packs: &[Rc<PackMat>]) -> Refs {
             let k = kept_memos()
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
-                .get(&mat.pack.content_id)
+                .get(&mat.as_ref()?.pack.content_id)
                 .cloned()?;
             Some((u16::try_from(dep).ok()?, k))
         })
@@ -2755,6 +2789,7 @@ fn snapshot_refs(packs: &[Rc<PackMat>]) -> Refs {
         let Ok(dep) = u16::try_from(dep) else {
             break;
         };
+        let Some(mat) = mat else { continue };
         let m = mat.memo.borrow();
         fn add(refs: &mut Refs, dep: u16, table: u8) -> impl FnMut(usize, usize) + '_ {
             move |row: usize, addr: usize| {
@@ -2784,17 +2819,21 @@ fn snapshot_refs(packs: &[Rc<PackMat>]) -> Refs {
 /// fixup of each finds it built (one thread building an `import Lean` snapshot's 525,000 constants
 /// and their names one by one took 3.7 s).
 fn snapshot_prebuild(data: &[u8]) {
-    let Some(paths) = SNAPSHOT.with(|s| {
+    let named = |m: &Option<Rc<PackMat>>| {
+        let m = m.as_ref()?;
+        Some((m.path.clone(), m.pack.content_id))
+    };
+    let Some(packs) = SNAPSHOT.with(|s| {
         s.borrow()
             .as_ref()
-            .map(|st| st.packs.iter().map(|m| m.path.clone()).collect::<Vec<_>>())
+            .map(|st| st.packs.iter().map(named).collect::<Vec<_>>())
     }) else {
         return;
     };
     let mut refs = le(data, u64::from_le_bytes);
     refs.retain(|&w| {
         slean_olean_abi::live::pack_ref_parts(w)
-            .is_some_and(|(dep, t, _)| (dep as usize) < paths.len() && t < DEFERRED_TABLE)
+            .is_some_and(|(dep, t, _)| (dep as usize) < packs.len() && t < DEFERRED_TABLE)
     });
     refs.sort_unstable();
     refs.dedup();
@@ -2810,7 +2849,9 @@ fn snapshot_prebuild(data: &[u8]) {
     // On the threads the process's budget lends as the build gains from them (spec 010 FR58),
     // each opening the packs itself.
     slean_base::concurrency::spread(refs.len().div_ceil(BATCH), |worker| {
-        let mats: Vec<Option<Rc<PackMat>>> = paths.iter().map(|p| PackMat::open(p).ok()).collect();
+        let open =
+            |p: &Option<(PathBuf, _)>| p.as_ref().and_then(|(p, id)| PackMat::open_as(p, *id));
+        let mats: Vec<Option<Rc<PackMat>>> = packs.iter().map(open).collect();
         loop {
             let at = next.fetch_add(BATCH, std::sync::atomic::Ordering::Relaxed);
             if at >= refs.len() {
@@ -2857,7 +2898,9 @@ fn snapshot_ref(addr: usize) -> Option<u64> {
                 .get(&addr)
                 .map(|d| (d.pack.content_id, d.row));
             if let Some((id, row)) = d {
-                let dep = st.packs.iter().position(|m| m.pack.content_id == id)?;
+                let of =
+                    |m: &Option<Rc<PackMat>>| m.as_ref().is_some_and(|m| m.pack.content_id == id);
+                let dep = st.packs.iter().position(of)?;
                 st.markers += 1;
                 return Some(slean_olean_abi::live::pack_ref(
                     u16::try_from(dep).ok()?,
@@ -2901,7 +2944,7 @@ fn snapshot_resolve(dep: u16, table: u8, row: u32) -> Result<usize, String> {
             let mut s = s.borrow_mut();
             let st = s.as_mut()?;
             st.resolved += 1;
-            st.packs.get(dep as usize).cloned()
+            st.packs.get(dep as usize).cloned().flatten()
         })
         .ok_or_else(|| {
             format!("a reference to a row of pack {dep}, which the reader was not given")

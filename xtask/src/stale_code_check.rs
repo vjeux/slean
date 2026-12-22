@@ -26,8 +26,9 @@ pub const USAGE: &str = "  stale-code-check [--slean BIN]
       and a file reopened in one `lean --server`; with plain modules, and with `module` files, where
       the edit is of bodies that no importer sees; the modules built as `.slean` files, and as
       `.olean` ones (`SLEAN_PACK=0`). Then many versions of the module, one after the other, through
-      one `repl`; and in one `repl`, a function named as one of Lean's that its importers do not
-      import, after commands that ran Lean's. BIN is a slean toolchain's lean (default
+      one `repl`; in one `repl`, a function named as one of Lean's that its importers do not
+      import, after commands that ran Lean's; and a `repl` that imports the module while a build
+      replaces it (spec 044 FR22). BIN is a slean toolchain's lean (default
       target/slean-toolchain/bin/lean).
 ";
 
@@ -54,6 +55,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         ("repl", repl as Case),
         ("editor", editor as Case),
         ("many versions", versions as Case),
+        ("replaced while imported", replaced as Case),
         (
             "another module's function of the same name",
             same_name as Case,
@@ -433,6 +435,48 @@ fn versions(w: &Workspace) -> Result<(), String> {
         let a = repl.ask(w, EVAL)?;
         if a.trim() != values(s) {
             return Err(format!("g adds {s}: {a}\nnot {}", values(s)));
+        }
+    }
+    Ok(())
+}
+
+/// A module replaced while one `repl` imports it (spec 044 FR22): the next version's files are moved into
+/// place by an `initialize` of another module, which the import runs once it has read them all. That
+/// command has the version before, the later ones the next. Red first: an import was kept under what its
+/// files were at its end, and the process had the version before for good.
+fn replaced(w: &Workspace) -> Result<(), String> {
+    let root = w.dir.join("slean");
+    let lib = root.join(".lake/build/lib/lean/Stale");
+    let (aside, next) = (root.join("aside"), root.join("next"));
+    let at = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    let hook = "import Stale.X\n\
+        initialize do\n  \
+          let dir : System.FilePath := \"next\"\n  \
+          if ← dir.pathExists then\n    \
+            for f in ← dir.readDir do\n      \
+              let to : System.FilePath := \".lake/build/lib/lean/Stale\"\n      \
+              IO.FS.rename f.path (to / f.fileName)\n    \
+            IO.FS.removeDir dir\n";
+    let eval = format!("import Stale.X\nimport Stale.Hook\n#eval (h {N} 0, hc {N} 0, hn {N} 0)\n");
+    for (file, text) in [("Stale/Hook.lean", hook), ("Hooked.lean", &eval)] {
+        let p = root.join(file);
+        std::fs::write(&p, text).map_err(|e| at(&p, e))?;
+    }
+    w.set_step(2)?;
+    w.lake_build(true)?;
+    std::fs::create_dir(&aside).map_err(|e| at(&aside, e))?;
+    for f in std::fs::read_dir(&lib).map_err(|e| at(&lib, e))? {
+        let f = f.map_err(|e| at(&lib, e))?;
+        std::fs::copy(f.path(), aside.join(f.file_name())).map_err(|e| at(&aside, e))?;
+    }
+    w.set_step(1)?;
+    w.lake_build(true)?;
+    let mut repl = Repl::start(w)?;
+    std::fs::rename(&aside, &next).map_err(|e| at(&next, e))?;
+    for s in [1, 2, 2] {
+        let a = repl.ask(w, "Hooked.lean")?;
+        if a.trim() != values(s) {
+            return Err(format!("{a}\nnot {}", values(s)));
         }
     }
     Ok(())

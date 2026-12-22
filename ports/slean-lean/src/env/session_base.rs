@@ -33,7 +33,7 @@ type IoError = lean_types::init::system::io_error::Error;
 struct Base {
     key: u64,
     env: lean_obj::Shared<LeanEnvironment>,
-    files: std::sync::Arc<Vec<Option<slean_olean::archive::FileId>>>,
+    files: std::sync::Arc<Vec<Option<crate::elab::import::ReadFrom>>>,
     registry: u64,
     /// The cells its slots held when it was made, and those of the bases it extends ([`facts`]).
     cells: Vec<usize>,
@@ -180,7 +180,7 @@ pub(crate) fn start_for(
     let candidates: Vec<(
         bool,
         LeanEnvironment,
-        std::sync::Arc<Vec<Option<slean_olean::archive::FileId>>>,
+        std::sync::Arc<Vec<Option<crate::elab::import::ReadFrom>>>,
         Start,
     )> = {
         let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
@@ -826,7 +826,7 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
         }
         bases.iter().flat_map(|b| b.cells.iter().copied()).collect()
     };
-    // What only the bound session can read: its registries and the files' identities.
+    // What only the bound session can read: its registries and what its files were.
     let registry = registry();
     let registries = registries();
     let files = crate::elab::import::module_files(&env);

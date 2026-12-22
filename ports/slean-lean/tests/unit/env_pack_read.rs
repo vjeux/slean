@@ -110,6 +110,40 @@ fn an_own_pack_overrides_the_package_pack() {
     });
 }
 
+/// spec 044 FR22: what a module was read from is told by the pack read, not by what is at its path since: two
+/// imports of one module, its pack replaced between them, are each of their own pack's content.
+#[test]
+fn a_module_is_known_by_the_pack_it_was_read_from() {
+    use lean_obj::Value as _;
+    use slean_lean::env::pack_read::{packs_read, read_parts};
+    let dir = std::env::temp_dir().join(format!("slean-pack-read-from-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let content = |path: &Path| {
+        let pack = slean_pack::raw::Pack::open(Arc::new(std::fs::read(path).unwrap())).unwrap();
+        pack.content_id
+    };
+    // (one path, two modules' packs: another module's is as good as another version's)
+    let own = dir.join("Own.slean");
+    let mut read = Vec::new();
+    for (m, rel) in [("Init.Coe", "Init/Coe"), ("Init.Dynamic", "Init/Dynamic")] {
+        let pack = own_pack(&dir, m, rel).expect("the module's own pack");
+        std::fs::rename(pack, &own).unwrap();
+        crate::env_fs_view::in_session(|| {
+            slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
+            let parts = read_parts(&own, false, 1).unwrap_or_else(|_| panic!("{m}'s parts"));
+            read.push((parts, content(&own)));
+        });
+    }
+    let data: Vec<_> = read
+        .iter()
+        .map(|(p, _)| p.get(0).unwrap().fst().as_obj())
+        .collect();
+    let ids: Vec<_> = read.iter().map(|(_, id)| Some(*id)).collect();
+    assert_eq!(packs_read(&data), ids);
+    assert_ne!(ids[0], ids[1]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR45: a module's own pack serves the part files the module has, each at its stock path
 /// (`pathExists`, `IO.FS.metadata`, `IO.FS.realPath`), as its package's pack does, and only those:
 /// TorchLean keeps its proofs of rounding errors when the `.olean` of a module of its own is there,

@@ -441,26 +441,24 @@ pub fn read_module_artifact_regions(
     Ok(LArray::from_vec(all))
 }
 
-/// spec 017 FR54: the packs a snapshot of an environment imported with `module_arts` may refer
-/// to the rows of: each module's first `.olean` part that is a pack, once, in order, with its
-/// content id (a pack without one is left out: its objects are copied).
+/// spec 017 FR54: the packs a snapshot of `env` may refer to the rows of: those its modules were read
+/// from, each once, in order, by its path and its content id as the import read it (one replaced since
+/// is another: a load of the snapshot is refused, [`read_snapshot_packs`]).
 fn snapshot_pack_list(
-    module_arts: &LArray<lean_types::lean::setup::ModuleArtifacts>,
+    env: &lean_types::lean::environment::LeanEnvironment,
 ) -> Vec<(std::path::PathBuf, [u8; 32])> {
-    let mut out: Vec<(std::path::PathBuf, [u8; 32])> = Vec::new();
-    for arts in module_arts.iter() {
-        let Some(first) = olean_parts(arts).into_iter().next() else {
-            continue;
-        };
-        let p = std::path::PathBuf::from(first.to_string().as_str());
-        if out.iter().any(|(q, _)| *q == p) {
-            continue;
+    let mut seen = rustc_hash::FxHashSet::default();
+    let regions = crate::env::environment::header(env).regions().clone();
+    let read = crate::elab::import::module_files(env);
+    let pack = |(r, read): (&lean_types::lean::compacted_region::CompactedRegion, _)| match read {
+        Some(crate::elab::import::ReadFrom::Pack(id)) => {
+            let path = r.file_path().to_string();
+            Some((std::path::PathBuf::from(path.as_str()), id))
         }
-        if let Some(id) = crate::env::fs_view::pack_header(&p).and_then(|h| h.id) {
-            out.push((p, id));
-        }
-    }
-    out
+        _ => None,
+    };
+    let packs = regions.iter().zip(read).filter_map(pack);
+    packs.filter(|p| seen.insert(p.clone())).collect()
 }
 
 /// The file naming a snapshot's packs: `<snapshot>.packs`.
@@ -491,7 +489,9 @@ fn write_snapshot_packs(
 /// spec 017 FR54: the packs the snapshot at `snapshot` refers to the rows of, in its order, each
 /// checked to be the pack it was saved over (its content id): a pack changed since is no snapshot.
 /// A snapshot without the file refers to no pack.
-fn read_snapshot_packs(snapshot: &FilePath) -> Result<Vec<std::path::PathBuf>, IoError> {
+fn read_snapshot_packs(
+    snapshot: &FilePath,
+) -> Result<Vec<(std::path::PathBuf, [u8; 32])>, IoError> {
     let path = snapshot_packs_file(snapshot.to_string().as_str());
     let Ok(text) = std::fs::read_to_string(&path) else {
         return Ok(Vec::new());
@@ -504,14 +504,14 @@ fn read_snapshot_packs(snapshot: &FilePath) -> Result<Vec<std::path::PathBuf>, I
         };
         let p = std::path::PathBuf::from(p);
         let now = crate::env::fs_view::pack_header(&p).and_then(|h| h.id);
-        let now: Option<String> = now.map(|id| id.iter().map(|b| format!("{b:02x}")).collect());
-        if now.as_deref() != Some(hex) {
+        let is = |id: &[u8; 32]| id.iter().map(|b| format!("{b:02x}")).collect::<String>() == hex;
+        let Some(id) = now.filter(is) else {
             return Err(err(format!(
                 "the pack {} changed since the snapshot was saved",
                 p.display()
             )));
-        }
-        out.push(p);
+        };
+        out.push((p, id));
     }
     Ok(out)
 }
@@ -624,13 +624,26 @@ pub fn load_incr_snapshot(
     // The snapshot region itself references every loaded dep region, and the rows of the packs
     // its `.packs` names (spec 017 FR54), each still the pack it was saved over.
     let packs = read_snapshot_packs(&fname)?;
-    let _packs = crate::env::pack_read::snapshot_packs(&packs)
-        .map_err(|e| IoError::user_error(LString::new(&e)))?;
+    let _packs = crate::env::pack_read::snapshot_packs(&packs);
     let r = region_imports::compacted_region_read(&fname, &LArray::from_vec(dep_regions))?;
     // spec 043 FR4: a slean snapshot's root also holds its commands' recordings.
-    Ok(Value::from_obj(crate::reuse::batch::unwrap_root(
-        r.fst().clone(),
-    )))
+    let incr: lean_types::lean::elab::frontend::IncrSnapshot =
+        Value::from_obj(crate::reuse::batch::unwrap_root(r.fst().clone()));
+    // Its environment's modules were read from those packs: a snapshot saved after it names them.
+    if let Some(env) = header_env(incr.snap()) {
+        let header = crate::env::environment::header(&env);
+        crate::env::pack_read::note_packs_read(header.regions(), &packs);
+    }
+    Ok(incr)
+}
+
+/// The environment `snap`'s header made, when it was read without an error.
+fn header_env(
+    snap: &HeaderParsedSnapshot,
+) -> Option<lean_types::lean::environment::LeanEnvironment> {
+    let parsed = snap.result_q().get()?;
+    let processed = parsed.processed_snap().task().get();
+    Some(processed.result_q().get()?.cmd_state().env().clone())
 }
 
 /// `runFrontend`'s `unsafe loadIncrSnapshot incrFile` (its `_unsafe_1`).
@@ -1235,11 +1248,9 @@ pub(crate) fn run_frontend_with_c(
             regions_to_module_artifacts(crate::env::environment::header(&env).regions());
         // spec 017 FR54: the objects built from the imports' packs are referred to by their rows,
         // the packs named beside the snapshot with their content ids.
-        let packs = snapshot_pack_list(&module_arts);
+        let packs = snapshot_pack_list(&env);
         let compactor = {
-            let paths: Vec<std::path::PathBuf> = packs.iter().map(|(p, _)| p.clone()).collect();
-            let _packs = crate::env::pack_read::snapshot_packs(&paths)
-                .map_err(|e| IoError::user_error(LString::new(&e)))?;
+            let _packs = crate::env::pack_read::snapshot_packs(&packs);
             run_frontend_unsafe_12(&env, incr_file, &root)?
         };
         write_snapshot_packs(incr_file, &packs)?;
