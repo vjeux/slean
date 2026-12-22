@@ -41,7 +41,7 @@ inductive Expr where
   /-- A number the IR does not say (a small number boxed). -/
   | any (x : Nat)
   | isShared (x : Nat)
-  deriving Repr, Inhabited
+  deriving DecidableEq, Repr, Inhabited
 
 mutual
 inductive Instr where
@@ -196,6 +196,11 @@ def argsOk : List Param → List V → Bool
   | p :: ps, v :: vs => (!isPtr v || p.obj) && argsOk ps vs
   | _, _ => true
 
+/-- The addresses one gets to from the values `vs`, through the objects' fields. -/
+inductive From (H : Heap) (vs : List V) : Nat → Prop where
+  | root {a} : V.ptr a ∈ vs → From H vs a
+  | step {b a c} : From H vs b → H b = some c → V.ptr a ∈ c.fields → From H vs a
+
 /-- What runs: code of a function, or a call of one by name. -/
 inductive Conf where
   | code (fn : Fn) (H : Heap) (e : Env) (is : List Instr) (t : Term)
@@ -208,9 +213,13 @@ inductive Run (P : Prog) : Conf → Out → Prop where
   | fn {f H vs g r} : P.fns f = some g → g.sig.params.length = vs.length → argsOk (P.sig f).params vs = true →
       Run P (code g H (bindAll (fun _ => .imm 0) g.sig.params vs) g.body.is g.body.tm) r →
       Run P (call f H vs) r
+  /-- Something is given from which one gets to an object that is not there. -/
+  | dangling {f H vs a} : argsOk (P.sig f).params vs = true → (P.sig f).params.length = vs.length →
+      From H vs a → H a = none → Run P (call f H vs) .bad
   /-- An object given where the signature says a number. -/
   | misgiven {f H vs} : argsOk (P.sig f).params vs = false → Run P (call f H vs) .confused
-  | extern {f H vs H' v} : P.fns f = none → argsOk (P.sig f).params vs = true → P.extern f H vs H' v →
+  | extern {f H vs H' v} : P.fns f = none → argsOk (P.sig f).params vs = true →
+      (P.sig f).params.length = vs.length → P.extern f H vs H' v →
       Run P (call f H vs) (.ok H' v)
   -- `let x := e`
   | bad {fn H e x o ex is t} : Eval P H e ex .bad → Run P (code fn H e (.vdecl x o ex :: is) t) .bad
@@ -232,6 +241,8 @@ inductive Run (P : Prog) : Conf → Out → Prop where
       P.apply H ((Arg.var y :: ys).map (Env.arg e)) H' v →
       (isPtr v = true → o = true) → Run P (code fn H' (upd e x v) is t) r →
       Run P (code fn H e (.vdecl x o (.ap y ys) :: is) t) r
+  | applyDangling {fn H e x o y ys is t a} : From H ((Arg.var y :: ys).map (Env.arg e)) a → H a = none →
+      Run P (code fn H e (.vdecl x o (.ap y ys) :: is) t) .bad
   | applyMistyped {fn H e x y ys is t H' v} : P.apply H ((Arg.var y :: ys).map (Env.arg e)) H' v →
       isPtr v = true → Run P (code fn H e (.vdecl x false (.ap y ys) :: is) t) .confused
   /-- An object where the IR's type says a number. -/

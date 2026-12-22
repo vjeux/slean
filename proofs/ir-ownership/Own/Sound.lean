@@ -317,8 +317,12 @@ theorem safe {P : Prog} (hP : ProgOk P) {c r} (hr : Run P c r) : Safe P c r := b
     obtain ⟨α', s1⟩ := start_ok s0 hl ha hpre.borrowed fun a ha => (hpre.priv a ha).2.2.2.2
     rw [chkB_mk] at h1
     exact ih cert F top W α' _ hg s1 h1
+  | dangling ha hl hf hn =>
+    intro F top W _ hpre
+    obtain ⟨c, hc⟩ := hpre.closed hl ha hf
+    rw [hn] at hc; cases hc
   | misgiven => intro F top W _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
-  | extern hf ha hx =>
+  | extern hf ha _ hx =>
     intro F top W hl hpre
     refine ⟨by simp, fun H' v e => ?_⟩
     cases e; exact hP.world.extern hf hl hx hpre
@@ -369,6 +373,28 @@ theorem safe {P : Prog} (hP : ProgOk P) {c r} (hr : Run P c r) : Safe P c r := b
     obtain ⟨F2, top2, L, s3, a3⟩ := after_ok s2 ((f0.same m1).same m2) (tidy_nodeps p1) (hP.world.apply hx hpre)
     obtain ⟨α', s4, hw⟩ := result_ok s3 ho
     exact next hg h ih hq h1 (bind_env s4 hw) (h.trans' a1 a3)
+  | @applyDangling fn H e x o y ys is t a hf hn =>
+    intro cert F top W α p hg h hq
+    obtain ⟨q, h1⟩ := first hq
+    obtain ⟨q1, w, h2, e1⟩ := letq h1
+    simp only [expr] at h2
+    obtain ⟨ws, h3, h2⟩ := bind_ok h2
+    obtain ⟨p1, h4, h2⟩ := bind_ok h2
+    have h0 := (tidy_ok h).1
+    have hws := args_ok h0 h3
+    obtain ⟨s0, f0, o0⟩ := noFlags_ok h0
+    obtain ⟨F1, s1, a1, m1⟩ := consumeAll_ok (by rw [o0]; exact hws) s0 h4
+    obtain ⟨s2, m2⟩ := tidy_ok s1
+    have s2 := s2.gv_congr (gv' := ownedV (given ((Arg.var y :: ys).map e.arg)) ((Arg.var y :: ys).map e.arg))
+      fun a => by rw [ownedV_given]; simp
+    have hpre := s2.pre (tidy_nodeps p1) fun a ha => by rw [borrowedV_given] at ha; cases ha
+    obtain ⟨c, hc⟩ := hpre.closed (by simp [given]) (by
+      have : ∀ vs : List V, argsOk (given vs) vs = true := by
+        intro vs; induction vs with
+        | nil => rfl
+        | cons v vs ih => simp only [given, List.map_cons, argsOk] at ih ⊢; simp [ih]
+      exact this _) hf
+    rw [hn] at hc; cases hc
   | applyMistyped => intro _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
   | mistyped => intro _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
   | jdecl _ ih =>

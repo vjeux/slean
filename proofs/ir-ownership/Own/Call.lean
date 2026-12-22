@@ -164,6 +164,56 @@ theorem Sat.pre (h : Sat P H F top W (ownedV ps vs) α e q) (hd : NoDeps q)
         have hst : s ≠ t := fun e => by subst e; rw [ht] at h8; cases h8
         exact (h.far hd ht ha h6 hst h7).1 rfl
 
+theorem argsOk_mem {ps : List Param} {vs : List V} (hl : ps.length = vs.length) (ha : argsOk ps vs = true) {a}
+    (hm : V.ptr a ∈ vs) : V.ptr a ∈ ownedV ps vs ∨ V.ptr a ∈ borrowedV ps vs := by
+  induction ps generalizing vs with
+  | nil => cases vs with
+    | nil => cases hm
+    | cons _ _ => cases hl
+  | cons p ps ih =>
+    cases vs with
+    | nil => cases hm
+    | cons v vs =>
+      simp only [argsOk, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at ha
+      have hl : ps.length = vs.length := by simpa using hl
+      rcases List.mem_cons.1 hm with e | hm
+      · subst e
+        have ho : p.obj = true := by
+          rcases ha.1 with h1 | h1
+          · cases h1
+          · exact h1
+        cases hb : p.borrow with
+        | true => right; simp [borrowedV, ho, hb]
+        | false => left; simp [ownedV, ho, hb]
+      · rcases ih hl ha.2 hm with h1 | h1
+        · left; simp only [ownedV]; split
+          · exact List.mem_cons_of_mem _ h1
+          · exact h1
+        · right; simp only [borrowedV]; split
+          · exact List.mem_cons_of_mem _ h1
+          · exact h1
+
+/-- Everything a function gets to from its arguments is there. -/
+theorem Pre.closed {ps vs} (h : Pre P H F top W ps vs) (hl : ps.length = vs.length) (ha : argsOk ps vs = true) {a}
+    (hf : From H vs a) : ∃ c, H a = some c := by
+  have key : ¬ W.priv a ∧ Prot H F (fun a => W.rest a + cnt a (ownedV ps vs)) a := by
+    induction hf with
+    | @root a hm =>
+      rcases argsOk_mem hl ha hm with h1 | h1
+      · exact ⟨fun h2 => (h.priv a h2).2.2.2.1 h1,
+          a, .inl (by have := cnt_pos.2 h1; show 0 < W.rest a + _; omega), .refl a⟩
+      · exact ⟨fun h2 => (h.priv a h2).2.2.2.2 h1, (h.borrowed a h1).mono fun _ => Nat.le_add_right _ _⟩
+    | @step b a c _ hb hm ih =>
+      obtain ⟨h1, h2⟩ := ih
+      have h3 : F b = c.fields := by
+        by_cases e : F b = c.fields
+        · exact e
+        · exact absurd (h.full b c hb e) h1
+      have hm : V.ptr a ∈ F b := by rw [h3]; exact hm
+      refine ⟨fun h4 => ?_, h2.reach (.step (.refl b) hm)⟩
+      have := refs_pos (h.inv.lt hb) hm; have := (h.priv a h4).1; omega
+  exact key.2.live h.inv
+
 /-- After the call, the function has what it had, and `v`. -/
 theorem after_ok (h : Sat P H F top W gv α e q) (hflag : NoFlags q) (hd : NoDeps q) {v}
     (hp : Post H F (inner W α q) H' v) :
