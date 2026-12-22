@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [--no-session-stress] [--no-tsan] [--no-executables] [--no-soundness] [--no-crates] [--no-lake] [--no-mathlib-edits] [--no-lake-tests] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [--no-session-stress] [--no-tsan] [--no-executables] [--no-soundness] [--no-crates] [--no-lake] [--no-mathlib-edits] [--no-lake-tests] [--no-checks] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -42,7 +42,8 @@ pub const USAGE: &str =
       crate whose tests do not build failing too (FR74; `--no-crates`), and slean's `lake` against
       stock Lake step by step (`lake-slean-check`, FR75; `--no-lake`), and builds Mathlib with
       one `lake build` and again after each of six edits (`mathlib-edit-check`, FR76; `--no-mathlib-edits`),
-      and Lean's own tests as one package (`lake-tests-check`, FR78; `--no-lake-tests`). Exits 1 on new
+      and Lean's own tests as one package (`lake-tests-check`, FR78; `--no-lake-tests`), and runs
+      each other check that is due (FR82's table, `xtask/src/checks.rs`; `--no-checks`). Exits 1 on new
       failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
@@ -100,6 +101,11 @@ struct State {
     /// before its first cycle).
     #[serde(default)]
     exe_failing: Option<Vec<String>>,
+    /// spec 004 FR82: how many cycles there were, and the last run of each check of the table's own.
+    #[serde(default)]
+    cycles: u64,
+    #[serde(default)]
+    checks: std::collections::BTreeMap<String, crate::checks::Ran>,
 }
 
 /// spec 004 FR6: the lean-tests line's verdict: the tests' own (a startup gate failing is reported
@@ -1730,6 +1736,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             r
         })
         .collect();
+    // spec 004 FR82: every other check of xtask's and the oracle's, by its table.
+    state.cycles += 1;
+    let table = if args.iter().any(|a| a == "--no-checks") {
+        vec![]
+    } else {
+        crate::checks::run_due(&root, &head, state.cycles, &mut state.checks)
+    };
     if now.saturating_sub(state.last_mathlib_unix) >= hours * 3600 {
         let t = std::time::Instant::now();
         let mm_report = state_path().with_file_name("post-merge-mathlib.json");
@@ -1801,7 +1814,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             fresh.len()
         ));
     }
-    for r in own {
+    for r in own.into_iter().chain(table) {
         r?;
     }
     perf?;

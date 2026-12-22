@@ -5,7 +5,7 @@
 //!   (messages and every output, see `crate::modules`);
 //! - kernel: the export of the whole project (every module its build compiled), checked by
 //!   `leanchecker --from-export`;
-//! - decls: `slean export` of the same modules against the reference export.
+//! - decls: slean's `leanexport` of the same modules against the reference export.
 
 use super::{Corpus, Options, Prepared};
 use crate::corpus::{Ctx, DeclsTask, Item, KernelTask, Outcome, Task};

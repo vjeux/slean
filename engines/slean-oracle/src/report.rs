@@ -245,9 +245,12 @@ impl Report {
             .collect()
     }
 
-    /// `--strict`'s verdict (spec 040 FR20): every item passes, else how many did not and the
-    /// first few of them.
+    /// `--strict`'s verdict (spec 040 FR20): there are items, and every one passes; else how many did
+    /// not and the first few of them.
     pub fn strict_verdict(&self) -> Result<(), String> {
+        if self.results.is_empty() {
+            return Err(format!("{}: no item was checked", self.corpus));
+        }
         let bad = self.not_passing();
         if bad.is_empty() {
             return Ok(());
@@ -314,6 +317,10 @@ mod tests {
                 "{e}"
             );
         }
+        let none = std::mem::take(&mut r.results);
+        let e = r.strict_verdict().unwrap_err();
+        assert_eq!(e, "mathlib-modules: no item was checked");
+        r.results = none;
         r.results[1] = item("B", Status::NotRun);
         assert!(
             r.strict_verdict().is_ok(),

@@ -13,6 +13,7 @@ mod canary;
 mod catch_check;
 mod cdn;
 mod cdn_consumer_check;
+mod checks;
 mod ci_watch;
 mod compiler_diff;
 mod concurrency_check;

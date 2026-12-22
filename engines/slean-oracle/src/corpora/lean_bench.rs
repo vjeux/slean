@@ -8,7 +8,7 @@
 //! - kernel mode: each program exported like `lean-bench kernels export` does (the constants
 //!   of its own modules, examples given names, and their dependency closure), for
 //!   `leanchecker --from-export`.
-//! - decls mode: the same constants exported by `slean export` from the same `.olean` files,
+//! - decls mode: the same constants exported by slean's `leanexport` from the same `.olean` files,
 //!   compared declaration by declaration.
 //!
 //! The export steps are ported from lean-bench's `runner/src/kernels.rs` (Apache-2.0,
@@ -562,7 +562,8 @@ fn build_export(
                 std::fs::write(&p, name_examples(&text)).map_err(|e| e.to_string())?;
             }
             process::run_checked(
-                &tool("lake", &pdir).arg("build"),
+                // (`leanexport` of stock Lean's, which reads what is built here, reads no `.slean`)
+                &tool("lake", &pdir).arg("build").env("SLEAN_PACK", "0"),
                 &dir.join("compile.log"),
                 &format!("lake build for {}", b.name),
             )?;
