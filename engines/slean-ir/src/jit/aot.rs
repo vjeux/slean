@@ -521,7 +521,7 @@ impl Jit {
         let Some(d) = self.env.decl(f) else {
             return true;
         };
-        if !self.c_name(&d).starts_with(PACKAGE_SYMBOL_PREFIX) {
+        if !of_package(&*self.env, &d) {
             return false;
         }
         if self.unit().consts.contains_key(&intern(f)) {
@@ -537,7 +537,7 @@ impl Jit {
     pub(super) fn session_dependent(&mut self, f: &Name) -> bool {
         let env = self.env.clone();
         let decl = |g: &Name| env.decl(g);
-        let package = |d: &Decl| super::c_name_of(&*env, d).starts_with(PACKAGE_SYMBOL_PREFIX);
+        let package = |d: &Decl| of_package(&*env, d);
         let regular_init = |g: &Name| env.regular_init_fn_name(g).is_some();
         let analysis = SessionDependence {
             decl: &decl,
@@ -2508,6 +2508,14 @@ pub fn compile_modules(
 /// The prefix of the C symbols of packages' declarations (`mkPackageSymbolPrefix`: `lp_<pkg>_`),
 /// which only an ahead-of-time library defines (spec 015 FR13).
 const PACKAGE_SYMBOL_PREFIX: &str = "lp_";
+
+/// Whether a package declares `d`, not Lean: the package of the module that declares it, as the
+/// symbol of its name says (`JitEnv::symbol_stem`), not the symbol `@[export]` gives it. By that
+/// one an exported constant, or one an exported function computes, counted as Lean's own, the
+/// same for every session (spec 015 FR48).
+fn of_package(env: &dyn JitEnv, d: &Decl) -> bool {
+    env.symbol_stem(d.name()).starts_with(PACKAGE_SYMBOL_PREFIX)
+}
 
 /// Whether object code reaches the library's definition `sym` only through lazy slots (spec 015
 /// FR13): a package's declaration, or a module initializer of any phase (a package module's:

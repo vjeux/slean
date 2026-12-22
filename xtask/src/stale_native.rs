@@ -180,21 +180,25 @@ unsafe def main : IO Unit := do
 /// `Co.B` imports `Co.X` first, whose extension takes the index `mine` has in `Co.A`. Code of the
 /// library reads `mine` through the constant `data`: with `Co.A`'s in `Co.B` too, it counted in
 /// `Co.X`'s extension, a state of the same type (10040 stored for `b`, stock's 70), and
-/// `native_decide` proved of `at0` what it disproves of the index `at0` is by definition.
-fn extensions_numbered_apart() -> Vec<Step> {
+/// `native_decide` proved of `indexIs` what it disproves of the index it compares by definition.
+/// `data` is written each way the library must still know for a package's own: named as one of
+/// Lean's declarations, exported under a C name, or made by a function exported so.
+fn extensions_numbered_apart(data: &str) -> Vec<Step> {
     let x = "import Lean\nopen Lean\n\
              initialize other : SimplePersistentEnvExtension Nat Nat ←\n  \
              registerSimplePersistentEnvExtension {\n    \
              addEntryFn := (· + ·), addImportedFn := fun _ => 1000 }\n";
-    let e = "import Lean\nopen Lean Elab Command Term\n\
-             structure Data where\n  ext : SimplePersistentEnvExtension Nat Nat\n  scale : Nat\n\
-             initialize mine : SimplePersistentEnvExtension Nat Nat ←\n  \
-             registerSimplePersistentEnvExtension {\n    addEntryFn := (· + ·)\n    \
-             addImportedFn := fun es => es.foldl (fun n a => a.foldl (· + ·) n) 0 }\n\
-             def data : Data where\n  ext := mine\n  scale := 10\n\
-             def indexIs (n : Nat) : Bool := data.ext.toEnvExtension.idx == n\n\
-             elab \"add \" n:num : command => modifyEnv (data.ext.addEntry · n.getNat)\n\
-             elab \"total\" : term => return mkNatLit (data.ext.getState (← getEnv) * data.scale)\n";
+    let e = format!(
+        "import Lean\nopen Lean Elab Command Term\n\
+         structure Data where\n  ext : SimplePersistentEnvExtension Nat Nat\n  scale : Nat\n\
+         initialize mine : SimplePersistentEnvExtension Nat Nat ←\n  \
+         registerSimplePersistentEnvExtension {{\n    addEntryFn := (· + ·)\n    \
+         addImportedFn := fun es => es.foldl (fun n a => a.foldl (· + ·) n) 0 }}\n{data}\n\
+         def indexIs (n : Nat) : Bool := Lean.data.ext.toEnvExtension.idx == n\n\
+         elab \"add \" n:num : command => modifyEnv (Lean.data.ext.addEntry · n.getNat)\n\
+         elab \"total\" : term => \
+         return mkNatLit (Lean.data.ext.getState (← getEnv) * Lean.data.scale)\n"
+    );
     let a = |edit: u32| {
         let text = format!(
             "import Dep\nimport Co.E\nadd 3\ndef a : Nat := total\n\
@@ -212,7 +216,7 @@ fn extensions_numbered_apart() -> Vec<Step> {
     let probe = "import Co.B\n#print a\n#print b\n#eval indexIs mine.toEnvExtension.idx\n";
     vec![
         Write("Co/X.lean", x.into()),
-        Write("Co/E.lean", e.into()),
+        Write("Co/E.lean", e),
         a(1),
         b(1),
         Write("Probe.lean", probe.into()),
@@ -259,7 +263,20 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
         ("a process that imports twice", imports_twice()),
         (
             "a constant made from an `initialize` value, in two modules of one build",
-            extensions_numbered_apart(),
+            extensions_numbered_apart("def Lean.data : Data := { ext := mine, scale := 10 }"),
+        ),
+        (
+            "such a constant, exported",
+            extensions_numbered_apart(
+                "@[export co_data] def Lean.data : Data := { ext := mine, scale := 10 }",
+            ),
+        ),
+        (
+            "such a constant, made by an exported function",
+            extensions_numbered_apart(
+                "@[export co_make] def make (scale : Nat) : Data := { ext := mine, scale }\n\
+                 def Lean.data : Data := make 10",
+            ),
         ),
     ]
 }
