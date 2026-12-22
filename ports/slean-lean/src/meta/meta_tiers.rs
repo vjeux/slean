@@ -297,6 +297,8 @@ pub(super) fn lean_mark(
         ],
         names: [names, misses],
         heartbeats: slean_leanobj::abi::heartbeats(),
+        // (The checker's.)
+        unkeyed: 0,
     }
 }
 
@@ -317,7 +319,7 @@ pub(super) fn lean_forget_since(
     chk.ctx.arena.rewind_names(mark.names);
     slean_leanobj::abi::set_heartbeats(mark.heartbeats);
     for (_, c) in &mut chk.ctx.cache_sets {
-        c.forget_unkeyed();
+        c.forget_unkeyed(mark.unkeyed);
     }
 }
 
