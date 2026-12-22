@@ -315,6 +315,8 @@ fn crt_to_uv_err(err: c_int) -> c_int {
         ETIME => -ETIMEDOUT,
         ENOMSG => -ENODATA,
         ENOEXEC => -EINVAL,
+        // (one number on Linux, two on Darwin)
+        EOPNOTSUPP => -ENOTSUP,
         _ => -err,
     }
 }
@@ -463,9 +465,15 @@ pub fn lean_io_result_show_error(r: Borrowed<'_>) {
     // `EStateM.Result.error`'s error (field 0), shown by `IO.Error.toString`
     let s = io_error_to_string(r.field(0).to_owned());
     let mut msg = b"uncaught exception: ".to_vec();
-    msg.extend_from_slice(s.borrow().str_bytes().expect("a String"));
+    msg.extend_from_slice(c_text(s.borrow()));
     msg.push(b'\n');
     crate::object::cerr(&msg);
+}
+
+/// spec 010 FR72: what C++ reads of the string `s` through a `char *`: its bytes up to a NUL.
+pub(crate) fn c_text(s: Borrowed<'_>) -> &[u8] {
+    let bytes = s.str_bytes().expect("a String");
+    bytes.split(|&b| b == 0).next().unwrap_or_default()
 }
 
 /// `IO.Error.toString e` (Init's, exported).
@@ -1177,8 +1185,13 @@ fn steady_now() -> std::time::Duration {
             tv_sec: 0,
             tv_nsec: 0,
         };
+        // libc++'s steady clock
+        #[cfg(target_vendor = "apple")]
+        let clock = libc::CLOCK_MONOTONIC_RAW;
+        #[cfg(not(target_vendor = "apple"))]
+        let clock = libc::CLOCK_MONOTONIC;
         // SAFETY: `clock_gettime` writes the local `timespec`.
-        unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) };
+        unsafe { libc::clock_gettime(clock, &mut ts) };
         std::time::Duration::new(ts.tv_sec as u64, ts.tv_nsec as u32)
     }
     #[cfg(windows)]
@@ -1213,14 +1226,17 @@ pub fn lean_io_mono_nanos_now() -> Owned {
 
 #[abi(frame)]
 pub fn lean_get_current_time() -> Owned {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos() as i128)
-        .unwrap_or(0);
-    // `Std.Time.Timestamp`'s seconds and nanoseconds
-    let secs = Owned::int((now / 1_000_000_000) as i64);
-    let nanos = Owned::int((now % 1_000_000_000) as i64);
-    Owned::io_ok(Owned::ctor(0, vec![secs, nanos], &[]))
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    // `Std.Time.Timestamp`'s seconds and nanoseconds, both negative before 1970; whole microseconds
+    // (libc++'s system clock)
+    let (since, sign) = match now {
+        Ok(after) => (after, 1),
+        Err(before) => (before.duration(), -1),
+    };
+    let secs = i64::try_from(since.as_secs()).expect("a year that a clock has");
+    let nanos = i64::from(since.subsec_micros()) * 1000;
+    let parts = vec![Owned::int(sign * secs), Owned::int(sign * nanos)];
+    Owned::io_ok(Owned::ctor(0, parts, &[]))
 }
 
 #[abi(frame)]
@@ -1379,7 +1395,7 @@ pub fn lean_io_timeit(msg: Borrowed<'_>, f: Owned) -> Owned {
     let start = steady_now();
     let r = f.apply_unit();
     let diff = (steady_now() - start).as_secs_f64();
-    let m = String::from_utf8_lossy(msg.str_bytes().expect("a String"));
+    let m = String::from_utf8_lossy(c_text(msg));
     let line = if diff < 1.0 {
         format!("{} {}ms", m, fmt_g3(diff * 1000.0))
     } else {
@@ -1457,7 +1473,11 @@ pub fn tool_named<'a>(program: &std::ffi::OsStr, tools: &[&'a str]) -> Option<&'
 
 #[abi(frame)]
 pub fn lean_io_app_path() -> Owned {
-    match std::env::current_exe() {
+    let exe = std::env::current_exe();
+    // Darwin names the path the program was started through; Linux's is resolved
+    #[cfg(target_vendor = "apple")]
+    let exe = exe.and_then(std::fs::canonicalize);
+    match exe {
         Ok(p) => {
             let p = app_path_as(p, APP_NAME.get().map(|n| n.as_os_str()));
             if slean_base::observe::on() {
@@ -1916,7 +1936,19 @@ pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
         (Ok(o), Ok(l)) => (o, l),
         (Err(e), _) | (_, Err(e)) => return e,
     };
+    #[cfg(not(target_vendor = "apple"))]
     let r = std::fs::hard_link(o.as_ref(), l.as_ref());
+    // `link`, which follows a symbolic link on Darwin; std's `linkat` does not
+    #[cfg(target_vendor = "apple")]
+    let r = {
+        let c = |p: &str| std::ffi::CString::new(p).expect("no NUL (`fs_path`)");
+        let (o, l) = (c(&o), c(&l));
+        // SAFETY: two C strings, read only.
+        match unsafe { libc::link(o.as_ptr(), l.as_ptr()) } {
+            0 => Ok(()),
+            _ => Err(std::io::Error::last_os_error()),
+        }
+    };
     mutated("link", link.str_bytes().unwrap_or_default(), r.is_ok());
     match r {
         Ok(()) => Owned::io_unit(),
@@ -2223,7 +2255,7 @@ mod init_for_tests {
 #[abi(frame)]
 pub fn lean_io_allocprof(msg: Borrowed<'_>, f: Owned) -> Owned {
     let res = f.apply_unit();
-    let mut out = msg.str_bytes().expect("a String").to_vec();
+    let mut out = c_text(msg).to_vec();
     out.extend_from_slice(
         b"\nAllocation profiling data is not available, compile lean using `-D RUNTIME_STATS=ON`\n",
     );

@@ -1077,7 +1077,7 @@ pub fn lean_dbg_sleep(ms: u32, f: Owned) -> Owned {
 pub fn lean_dbg_trace_if_shared(s: Borrowed<'_>, a: Owned) -> Owned {
     if a.is_shared() {
         let mut msg = b"shared RC ".to_vec();
-        msg.extend_from_slice(s.str_bytes().expect("a String"));
+        msg.extend_from_slice(crate::io::c_text(s));
         crate::io::eprintln(Owned::string(&msg));
     }
     a
