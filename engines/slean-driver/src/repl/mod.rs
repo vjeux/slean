@@ -15,7 +15,6 @@ mod ext;
 mod infotree;
 mod infotree_json;
 mod pickle;
-mod pipeline;
 mod serve;
 mod share;
 mod snapshots;
@@ -593,6 +592,38 @@ fn read_proof_cache() {
     slean_lean::elab::proof_cache::set_read_only();
 }
 
+/// The read-eval-print loop (`repl.loop`) on the process's stdin and stdout. A request starts once the
+/// one before it was answered, as in the reference REPL (spec 034 FR16): what it does to the world, and
+/// what it finds there, is what the order it was sent in says. (Requests are read as they come, so
+/// that a client that sends many at once is not held up.)
+fn repl_loop(state: &mut State) -> Result<(), Uncaught> {
+    let (tx, rx) = slean_base::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut r = std::io::BufReader::new(std::io::stdin());
+        loop {
+            let q = get_lines(&mut r).map_err(|e| e.to_string());
+            let last = q.as_ref().map_or(true, String::is_empty);
+            if tx.send(q).is_err() || last {
+                return;
+            }
+        }
+    });
+    for q in rx {
+        let q = q.map_err(Uncaught)?;
+        if q.is_empty() {
+            break;
+        }
+        if q.starts_with('#') || q.starts_with("--") {
+            continue;
+        }
+        let j = run_input(state, parse(&q)?)?;
+        let mut out = std::io::stdout().lock();
+        let _ = write!(out, "{}\n\n", pretty(&j));
+        let _ = out.flush();
+    }
+    Ok(())
+}
+
 /// The reference REPL's `main`: `initSearchPath (← Lean.findSysroot)`, then the loop. An
 /// uncaught error is an `IO.userError`, which the runtime reports as `uncaught exception: …`
 /// with exit code 1, as for the reference REPL.
@@ -603,8 +634,7 @@ fn repl_main(_args: Obj) -> Result<Obj, Obj> {
     slean_lean::data::util::path::init_search_path(sysroot, lean_types::List::nil())
         .map_err(|e| e.into_obj())?;
     let mut state = State::default();
-    // spec 034 FR6: requests read ahead, independent ones checked in parallel.
-    match pipeline::repl_loop(&mut state) {
+    match repl_loop(&mut state) {
         Ok(()) if ext::abandoned() => {
             // A computation stopped at its time limit that never stopped is still running; the
             // runtime would wait for it at exit (spec 034 FR9).

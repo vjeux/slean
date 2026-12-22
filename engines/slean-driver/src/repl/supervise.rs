@@ -1,7 +1,7 @@
 //! The front process of `slean repl` (spec 034 FR6, FR11). `slean repl` checks the requests in a
 //! worker process (`slean repl --worker`, the loop) behind this one, which runs no Lean code: it
-//! reads requests as the reference does (`getLines`), forwards them as they come so that the
-//! worker can check independent ones in parallel (FR6), and copies the responses in order.
+//! reads requests as the reference does (`getLines`), forwards them as they come (the
+//! worker runs one after another, FR16), and copies the responses in order.
 //!
 //! With `SLEAN_REPL_SERVER=SOCKET` the worker is a session of the server there (serve.rs), which runs
 //! it in a process of its own.
