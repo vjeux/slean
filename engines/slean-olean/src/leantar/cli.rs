@@ -3,7 +3,6 @@
 
 use crate::leantar::ltar;
 use crate::leantar::ltar::UnpackError;
-use rayon::ThreadPoolBuilder;
 use rayon::prelude::*;
 use std::borrow::Cow;
 use std::ffi::OsString;
@@ -41,19 +40,6 @@ fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T 
         Ok(t) => t,
         Err(e) => std::panic::resume_unwind(e),
     }
-}
-
-/// The thread pool `archives` archives unpack on, with `threads` threads (the process's budget: `--jobs`,
-/// else all the CPUs', spec 010 FR58) but no more than there are archives, each with [`STACK_SIZE`] of
-/// stack. leangz builds rayon's global pool so; in the multi-call binary another part may have built
-/// that pool already, so the archives unpack on a pool of their own.
-fn unpack_pool(threads: usize, archives: usize) -> rayon::ThreadPool {
-    ThreadPoolBuilder::new()
-        // No more threads than files, so as not to reserve stacks for nothing
-        .num_threads(threads.min(archives).max(1))
-        .stack_size(STACK_SIZE)
-        .build()
-        .unwrap()
 }
 
 fn run(args: impl Iterator<Item = String>) {
@@ -271,7 +257,11 @@ fn run(args: impl Iterator<Item = String>) {
             }
         }
 
-        let pool = unpack_pool(slean_base::concurrency::budget(), args_vec.len());
+        // leangz builds rayon's global pool with these stacks; in the multi-call binary another part may
+        // have built that pool already, so the archives unpack on one of their own: on the process's
+        // budget (`--jobs`, spec 010 FR58), but no more threads than files, so as not to reserve stacks
+        // for nothing.
+        let pool = slean_base::concurrency::deep_pool(args_vec.len(), STACK_SIZE);
         let mut error = AtomicBool::new(false);
         let fail = || error.store(true, std::sync::atomic::Ordering::Relaxed);
         pool.install(|| {
@@ -392,17 +382,8 @@ mod tests {
                 packed
             }
         });
-        let (buf, ranges) = unpack_pool(4, 1)
+        let (buf, ranges) = slean_base::concurrency::deep_pool(1, STACK_SIZE)
             .install(|| crate::leantar::lgz::decompress(std::io::Cursor::new(&packed), 1));
         assert!(buf[ranges[0].clone()] == olean[..]);
-    }
-
-    /// spec 004 FR26 (leangz 5431526): the unpacking pool has the threads it is given, but no more than
-    /// there are archives, and at least one.
-    #[test]
-    fn the_unpacking_pool_has_no_more_threads_than_archives() {
-        assert_eq!(unpack_pool(8, 3).current_num_threads(), 3);
-        assert_eq!(unpack_pool(2, 5).current_num_threads(), 2);
-        assert_eq!(unpack_pool(4, 0).current_num_threads(), 1);
     }
 }

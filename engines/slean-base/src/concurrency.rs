@@ -301,6 +301,18 @@ pub fn start_pool() {
     });
 }
 
+/// A rayon pool of its own for a crate's parallel iterators over `items` items that need `stack` bytes of
+/// stack a thread, which the global pool ([`start_pool`]) does not give: with as many threads as the budget
+/// has, and no more than there are items (leantar's, whose recursion is as deep as an object is long).
+pub fn deep_pool(items: usize, stack: usize) -> rayon::ThreadPool {
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(budget().min(items).max(1))
+        .stack_size(stack)
+        .thread_name(|i| format!("slean-deep-{i}"))
+        .build()
+        .expect("a thread pool")
+}
+
 /// One thread's part in a burst ([`spread`]): whether it is a helper (a thread started for the
 /// burst), so that it lets go of what it opened for it; and where it reports each item of the work
 /// it finished ([`Worker::done`]), which decides whether more helpers join.

@@ -22,7 +22,11 @@ fn position_beq(a: &Position, b: &Position) -> bool {
 /// in declaration order, the positions by `instBEqPosition`, the type by its constructor, the
 /// priority and the modifiers' bits by `Nat.decEq`. The modifiers' `BEq` is their `DecidableEq`'s,
 /// which no derive of the field's Rust type writes, so this instance is not derived.
-#[lean_obj::lean_export("Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken.beq", boxed)]
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken.beq",
+    boxed,
+    slot
+)]
 pub fn inst_beq_absolute_lsp_semantic_token_beq(
     a: &AbsoluteLspSemanticToken,
     b: &AbsoluteLspSemanticToken,

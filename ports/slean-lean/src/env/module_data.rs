@@ -352,9 +352,8 @@ fn pack_bytes(
     slean_pack::adapter::module_pack(&name, &img, ir.as_ref(), extra).map_err(|e| at(&e))
 }
 
-/// `writeModule`'s own parts: the `.olean` files Lean writes. v4.37 adds the constant tries to each
-/// part before saving (`ModuleData.setupTries`), which this port does not build: there Lean's
-/// compiled function runs (held by ports-compat).
+/// `writeModule`'s own parts: the `.olean` files Lean writes, each with its constants' prefix trees
+/// ([`setup_tries`]).
 fn write_module_parts(
     env: LeanEnvironment,
     fname: FilePath,
@@ -431,10 +430,16 @@ pub(crate) fn save_module_data_parts_own(
     m: &Name,
     parts: &LArray<Prod<FilePath, ModuleData>>,
 ) -> Result<Obj, IoError> {
+    // The tries go to every part before the first save: the chained compactor knows an object it has
+    // written by its address, so what the earlier parts hold has to live until the last save.
+    let parts: Vec<(FilePath, ModuleData)> = parts
+        .iter()
+        .map(|p| (p.fst().clone(), setup_tries(p.snd())))
+        .collect();
     let mut cs: LOption<Obj> = LOption::none();
-    for p in parts.iter() {
-        // `unsafe CompactedRegion.save fname mod data.setupTries #[] cs`
-        let c = region::save(p.fst(), m, &setup_tries(p.snd()), &LArray::new(), cs, 0)?;
+    for (fname, data) in &parts {
+        // `unsafe CompactedRegion.save fname mod data #[] cs`
+        let c = region::save(fname, m, data, &LArray::new(), cs, 0)?;
         cs = LOption::some(c);
     }
     Ok(Obj::boxed(0))

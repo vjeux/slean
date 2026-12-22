@@ -482,11 +482,10 @@ impl Symbols<'_> {
 }
 
 /// `FormatConfig`: whether leap seconds parse, and its `DateFormat`: the first day of the week (a
-/// `Weekday` tag, Monday 0), the minimal days of the first week, the symbols.
+/// `Weekday` tag, Monday 0) and the symbols.
 struct Config<'a> {
     allow_leap_seconds: bool,
     first_day_of_week: u8,
-    min_days: i64,
     symbols: Symbols<'a>,
 }
 
@@ -502,7 +501,6 @@ fn config(c: &Obj) -> Config<'_> {
     Config {
         allow_leap_seconds: scalar_u8(c, 0) != 0,
         first_day_of_week: scalar_u8(dateformat, 0),
-        min_days: Int::cast_ref(field(dateformat, 0)).to_i64().unwrap_or(0),
         symbols: Symbols(field(dateformat, 1)),
     }
 }

@@ -1462,6 +1462,7 @@ mod win_imp {
         use windows_sys::Win32::System::Console::GetConsoleTitleW;
         Ok(super::title_from_console(|buf| {
             // SAFETY: `buf` holds `buf.len()` writable `u16` elements.
+            // fits: `MAX_TITLE_LENGTH`
             unsafe { GetConsoleTitleW(buf.as_mut_ptr(), buf.len() as u32) as usize }
         }))
     }

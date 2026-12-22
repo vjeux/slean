@@ -293,7 +293,7 @@ pub fn update_lambda_binder_info_d(e: &Expr) -> Expr {
             crate::data::vocab::expr_consts::inst_inhabited_expr(),
             "Lean.Meta.MkIffOfInductiveProp",
             "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.updateLambdaBinderInfoD!",
-            96,
+            97,
             19,
             "lambda expected",
         ),

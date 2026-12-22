@@ -891,6 +891,7 @@ fn find_command(cmd: &str) -> Option<std::path::PathBuf> {
                 core::ptr::null(),
                 name.as_ptr(),
                 extension.as_ptr(),
+                // fits: a path's length, which Windows gave as a `u32`
                 buf.len() as u32,
                 buf.as_mut_ptr(),
                 core::ptr::null_mut(),
