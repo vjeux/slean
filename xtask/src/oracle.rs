@@ -875,10 +875,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             (v, _) => v,
         };
-        // spec 004 FR2: the whole lean-tests gate also runs the differential selftests (core,
-        // abi, tactic, elab-decl: Rust twins against the compiled originals) with the gated
-        // toolchain (the coordinator, Dec 12: the JIT default broke five core-selftest container
-        // tests and no gate ran them).
+        // spec 004 FR2: the whole lean-tests gate also runs the selftests (`core_selftest`) with the
+        // gated toolchain (the coordinator, Dec 12: no gate ran them, and the JIT broke five).
         let verdict = match (verdict, &bin) {
             (Ok(()), Some(b)) if corpus.name().starts_with("lean-tests") && core => {
                 let t = std::time::Instant::now();
