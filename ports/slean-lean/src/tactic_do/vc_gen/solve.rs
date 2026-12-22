@@ -945,8 +945,7 @@ pub fn solve(v: &mut VCGenM<'_>, scope: &Scope, goal: &MVarId) -> MetaResult<Sol
     })
 }
 
-tactic_do_name! {
-}
+tactic_do_name! {}
 
 /// `isFramedPost post`: whether `post` is the post a frame residual leaves,
 /// `fun a => PreservesSup.upperAdjoint (op frame) (Q a)`; such a program is already framed and is

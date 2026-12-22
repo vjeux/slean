@@ -193,4 +193,3 @@ pub fn propagate_inj(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         crate::meta::app_builder::exports::mk_of_eq_true_core_e(e, h),
     )
 }
-

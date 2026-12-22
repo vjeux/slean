@@ -160,7 +160,6 @@ pub fn map_ext_contains<T: Value>(
     crate::env::env_extension::map_contains_ref(::lean_obj::retype_ref(ext), &env, &decl_name)
 }
 
-
 /// `Lean.EnvExtension.modifyState ext env f asyncMode asyncDecl`.
 #[inline]
 pub fn env_ext_modify_state<T: Value>(

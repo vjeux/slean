@@ -16,11 +16,9 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 
-name! {
-}
+name! {}
 
-crate::name! {
-}
+crate::name! {}
 
 /// `mkHomoPredInstances e` (`Homo.lean`): the `[grind hom_pred]` theorems of `e`'s head, each
 /// applied to `e`'s trailing arguments (those that fail to elaborate skipped), with their types.

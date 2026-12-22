@@ -825,46 +825,41 @@ mod unplaced {
         })
     }
 }
-/// `setImportedIREntries states mods`: as `setImportedEntries` for every extension, leaving the
-/// entries of extensions without any in `mods` empty.
+/// `setImportedEntries states mods` for the modules' IR data: every extension gets one entry array per
+/// module, also one without entries in `mods` (one array for all of those), since v4.34.1's
+/// `getModuleIREntries` reads `importedEntries[m]!`.
 pub fn set_imported_ir_entries(
     states: LArray<Obj>,
     mods: LArray<ModuleData>,
 ) -> Result<LArray<Obj>, IoError> {
     let mut states = states;
     let ext_descrs = persistent_env_extensions();
+    let none = LArray::replicate(mods.len(), LArray::new());
+    for d in ext_descrs.iter() {
+        states =
+            crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
+                pees(s).with_imported_entries(none.clone()).into_obj()
+            });
+    }
     let ext_name_idx = ExtByName::new(&ext_descrs, 0);
     for (mod_idx, m) in mods.iter().enumerate() {
         for e in m.entries().iter() {
             if let Some(entry_idx) = ext_name_idx.get(e.fst()) {
-                // `importedEntries` one array per module once the extension has entries
                 let d = ext_descrs
                     .get(entry_idx)
                     .expect("an index of the extensions");
                 let entries = e.snd().clone();
-                let n = mods.len();
                 // spec 017 FR27: an empty array leaves the slot's shared empty array (as in
-                // `set_imported_entries`), but FR59's marker of deferred entries; the module-sized
-                // array is made all the same.
-                let empty =
-                    entries.is_empty() && !crate::env::pack_read::is_deferred_marker(&entries);
+                // `set_imported_entries`), but FR59's marker of deferred entries.
+                if entries.is_empty() && !crate::env::pack_read::is_deferred_marker(&entries) {
+                    continue;
+                }
                 states = crate::env::environment::modify_state_impl_port(
                     d.to_env_extension(),
                     states,
                     |s| {
                         pees(s)
-                            .update_imported_entries(|ie| {
-                                let ie = if ie.is_empty() {
-                                    LArray::replicate(n, LArray::new())
-                                } else {
-                                    ie
-                                };
-                                if empty {
-                                    ie
-                                } else {
-                                    array_set_bang(ie, mod_idx, entries)
-                                }
-                            })
+                            .update_imported_entries(|ie| array_set_bang(ie, mod_idx, entries))
                             .into_obj()
                     },
                 );

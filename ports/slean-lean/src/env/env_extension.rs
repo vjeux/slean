@@ -413,7 +413,7 @@ pub fn map_insert(
         return panic_env(
             environment,
             "Lean.MapDeclarationExtension.insert",
-            179,
+            159,
             4,
             &msg,
         );

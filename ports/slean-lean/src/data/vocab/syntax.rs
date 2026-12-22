@@ -1372,8 +1372,8 @@ pub fn ident_components(stx: Syntax, n_fields: &LOption<Nat>) -> List<Syntax> {
         info, raw_val, val, ..
     } = stx.view()
     else {
-        // `| _ => unreachable!` (Syntax.lean 377:9): `[]`
-        return syntax_unreachable("Lean.Syntax.identComponents", 377, 9, List::nil());
+        // `| _ => unreachable!` (Syntax.lean 342:9): `[]`
+        return syntax_unreachable("Lean.Syntax.identComponents", 342, 9, List::nil());
     };
     let k = n_fields_of(n_fields);
     let val = slean_init::core_data::init::prelude::name_erase_macro_scopes(val);
