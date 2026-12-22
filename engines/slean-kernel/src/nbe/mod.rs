@@ -49,6 +49,7 @@ mod eval;
 mod heavy;
 pub mod inductive;
 mod infer;
+mod locals;
 mod memomap;
 mod prelude;
 mod quot;
@@ -786,9 +787,7 @@ pub(crate) struct Vk<
     /// Each constant's universe parameters as a list of `Param` levels.
     lparams: FxHashMap<NameId, LevelsId>,
     // Free variables.
-    lctx: Vec<LocalDecl>,
-    /// The free variables in scope, innermost last.
-    scope: Vec<V>,
+    lctx: locals::Locals,
     /// Steps left to the innermost [`Vk::probe`] (`u64::MAX` outside one), and whether
     /// one ran out.
     budget: u64,
@@ -1232,8 +1231,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             sub_index: FxHashMap::default(),
             sub_args: Vec::new(),
             lparams: FxHashMap::default(),
-            lctx: Vec::new(),
-            scope: Vec::new(),
+            lctx: locals::Locals::default(),
             budget: u64::MAX,
             budget_hit: false,
             eval_memo: b.memos.eval,
@@ -1444,8 +1442,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         // By the constant's name, and another session's constant of the name may have others.
         self.lparams.clear();
-        self.lctx.clear();
-        self.scope.clear();
+        self.lctx.restart();
         self.budget = u64::MAX;
         self.budget_hit = false;
         self.dirty[D_EVAL_OPEN].clear(&mut self.eval_open[..], |e| e.0 = u32::MAX);
@@ -1546,8 +1543,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.envs.shrink_past(values / 2, false);
         vec(&mut self.big_nats, 1 << 10);
         vec(&mut self.big_hashes, 1 << 10);
-        vec(&mut self.lctx, 1 << 10);
-        vec(&mut self.scope, 1 << 10);
+        self.lctx.shrink(1 << 10);
         if self.big_index.capacity() > 1 << 18 {
             self.big_index = HashTable::with_capacity(1 << 16);
         }
@@ -1645,7 +1641,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + self.frame_vals.bytes()
             + self.env_index.bytes()
             + map(&self.collapsed);
-        let overlay = self.st.local_bytes() + vec(&self.lctx);
+        let overlay = self.st.local_bytes() + self.lctx.bytes();
         let caches = self.eval_memo.bytes()
             + self.deq_memo.bytes()
             + self.deq_fail.bytes()
@@ -2412,8 +2408,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.intern(Node::new(Tag::Str, false, s.0, 0, 0, 0))
     }
 
-    fn mk_fvar(&mut self, i: u32) -> V {
-        self.intern(Node::new(Tag::FVar, true, i, 0, 0, 0))
+    /// The value of a variable just made: there is one for each.
+    fn mk_fvar(&mut self, x: locals::New) -> V {
+        self.intern(Node::new(Tag::FVar, true, x.number(), 0, 0, 0))
     }
 
     /// The value of a term with metadata `m` around it, whose value is `x`.
@@ -3339,22 +3336,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn open_local(&mut self, ty: V, val: V) -> V {
         // A term read back names it by its number past `LOCAL_FVAR_BASE`, in 32 bits too.
         let most = self.most().min(u32::MAX - terms::LOCAL_FVAR_BASE);
-        let i = number_below(self.lctx.len(), most);
-        self.lctx.push(LocalDecl {
-            ty,
-            val,
-            name: NameId::ANONYMOUS,
-            bi: BinderInfo::Default,
-        });
-        let fv = self.mk_fvar(i);
-        self.scope.push(fv);
+        let new = self.lctx.add(ty, val, most);
+        let fv = self.mk_fvar(new);
+        self.lctx.open(fv);
         fv
     }
 
     fn close(&mut self, fv: V) {
-        debug_assert_eq!(self.tag(fv), Tag::FVar);
-        debug_assert_eq!(self.scope.last(), Some(&fv), "locals close in order");
-        self.scope.pop();
+        self.lctx.close(fv);
     }
 
     /// One step of a bounded computation ([`Vk::probe`]), and a counted step
@@ -3378,7 +3367,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn probe<T>(&mut self, ticks: u64, f: impl FnOnce(&mut Self) -> R<T>) -> R<Option<T>> {
         let outer = self.budget;
         let mine = ticks.min(outer);
-        let (depth, eager) = (self.scope.len(), self.eager);
+        let (depth, eager) = (self.lctx.opened().len(), self.eager);
         self.budget = mine;
         let r = f(self);
         let used = mine - self.budget;
@@ -3390,8 +3379,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         match r {
             Ok(v) => Ok(Some(v)),
             Err(e) if self.budget_hit => {
-                while self.scope.len() > depth {
-                    let fv = *self.scope.last().expect("nonempty");
+                while let Some(&fv) = self.lctx.opened().get(depth..).and_then(<[V]>::last) {
                     self.close(fv);
                 }
                 self.eager = eager;
@@ -3764,13 +3752,7 @@ mod buffers_tests {
             assert_eq!(w.push_big(num_bigint::BigUint::from(i), u64::from(i)), i);
         }
         assert!(ends(|| w.push_big(num_bigint::BigUint::from(1u8), 1)));
-        let local = LocalDecl {
-            ty: V::NONE,
-            val: V::NONE,
-            name: NameId::ANONYMOUS,
-            bi: BinderInfo::Default,
-        };
-        w.lctx.resize(w.most as usize, local);
+        w.lctx.fill(w.most);
         assert!(ends(|| w.open_local(V::NONE, V::NONE)));
         w.wide_sets.resize(w.most as usize, Box::new([]));
         assert!(ends(|| w.intern_wide(smallvec::smallvec![1, 1])));

@@ -4,7 +4,7 @@
 //! `instantiate` does (spec 014 FR86): the body's type is never inferred again.
 
 use rustc_hash::{FxHashMap, FxHashSet};
-use slean_term::{ExprId, Shape, Terms};
+use slean_term::{BinderInfo, ExprId, Shape, Terms};
 use smallvec::SmallVec;
 
 use super::Vk;
@@ -186,8 +186,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let y = self.open_local(d.0, d.1);
         self.close(y);
         let (i, j) = (self.node(x).a as usize, self.node(y).a as usize);
-        self.lctx[j].name = self.lctx[i].name;
-        self.lctx[j].bi = self.lctx[i].bi;
+        let old = self.lctx[i];
+        self.lctx.name(j, old.name, old.bi);
         let mut inner = Bound {
             done: FxHashMap::default(),
             ..b.clone()
@@ -404,7 +404,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             let x = self.open_local(tv, vv);
             let i = self.node(x).a as usize;
-            self.lctx[i].name = name;
+            self.lctx.name(i, name, BinderInfo::Default);
             lets.push((e, x));
             env = self.push(env, x)?;
             e = self.st.let_body(e);
@@ -424,7 +424,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let d = self.lctx[self.node(V::of_field(n.b)).a as usize];
         let (t, x) = self.with_local(d.ty, d.val, |k, x| {
             let i = k.node(x).a as usize;
-            k.lctx[i].name = d.name;
+            k.lctx.name(i, d.name, d.bi);
             let mut b = Bound::default();
             b.bind(V::of_field(n.b), x);
             let t = k.replace(V::of_field(n.c), &mut b)?;
