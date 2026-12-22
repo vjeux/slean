@@ -24,7 +24,6 @@ use crate::decode::{
 use crate::error::{Error, Result, corrupt};
 use crate::ndjson::write as w;
 use crate::term::TermsSink;
-use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::{
     BinderInfo, ExprId, ExprView, Frozen, LevelId, LevelView, Local, NameId, NameView, Store,
@@ -212,23 +211,27 @@ pub fn load(search: &SearchPath, modules: &[ModName]) -> Result<ExportEnv> {
         .map(|m| m.image.parts()[0].header().githash.clone())
         .unwrap_or_default();
     let store = Store::new();
-    let decoded: Vec<Vec<(NameId, CI)>> = closure
-        .par_iter()
-        .map_init(
-            || store.builder(),
-            |b, m| -> Result<Vec<(NameId, CI)>> {
-                let mut sink = TermsSink(b);
-                let mut dec = Decoder::new(&m.image, &mut sink);
-                let mut v = Vec::with_capacity(m.data.constants.len());
-                for (&n, &c) in m.data.const_names.iter().zip(&m.data.constants) {
-                    let name = dec.name(n).map_err(|e| e.in_file(&m.path))?;
-                    let ci = dec.constant(c).map_err(|e| e.in_file(&m.path))?;
-                    v.push((name, ci));
-                }
-                Ok(v)
-            },
-        )
-        .collect::<Result<_>>()?;
+    // On the threads the process's budget lends as the decoding gains from them (spec 010 FR58),
+    // not on rayon's global pool, which sized itself from the processors.
+    let decoded: Vec<Vec<(NameId, CI)>> = slean_base::concurrency::par_map_init_with_mem(
+        closure.len(),
+        0,
+        || store.builder(),
+        |b, i| -> Result<Vec<(NameId, CI)>> {
+            let m = &closure[i];
+            let mut sink = TermsSink(b);
+            let mut dec = Decoder::new(&m.image, &mut sink);
+            let mut v = Vec::with_capacity(m.data.constants.len());
+            for (&n, &c) in m.data.const_names.iter().zip(&m.data.constants) {
+                let name = dec.name(n).map_err(|e| e.in_file(&m.path))?;
+                let ci = dec.constant(c).map_err(|e| e.in_file(&m.path))?;
+                v.push((name, ci));
+            }
+            Ok(v)
+        },
+    )
+    .into_iter()
+    .collect::<Result<_>>()?;
     let store = store.freeze();
     let capacity: usize = decoded.iter().map(|v| v.len()).sum();
     let nbuckets = (capacity * 4 / 3).next_power_of_two();
@@ -1007,7 +1010,7 @@ pub fn export(
             lookup("Quot.ind"),
         ],
     };
-    ex.emit(|o| w::meta(o, "4.34.1", &env.githash))?;
+    ex.emit(|o| w::meta(o, slean_base::lean_release::VERSION, &env.githash))?;
     let all: Vec<NameId> = match constants {
         Some(cs) => cs.to_vec(),
         None => env

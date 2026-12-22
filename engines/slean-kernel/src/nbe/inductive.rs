@@ -88,6 +88,7 @@ enum NamePart {
 /// `Name.hasMacroScopes` and `extractMacroScopes`, as `Name.modifyBase` uses them: a name whose
 /// last string component is `_hyg` splits into its base (the components before the `_@` nearest
 /// that `_hyg`) and the rest, from that `_@` on.
+#[allow(clippy::indexing_slicing)] // positions found in the lists they index (`ids` and `parts` grow together)
 fn split_macro_scopes<T: TermsMut>(st: &T, n: NameId) -> Option<(NameId, Vec<NamePart>)> {
     let mut parts = Vec::new();
     let mut ids = Vec::new();
@@ -238,6 +239,7 @@ pub(crate) fn check_no_mvar_no_fvar<const FLAT: bool, L: crate::loader::EnvLoade
 }
 
 /// `check_duplicated_univ_params`
+#[allow(clippy::indexing_slicing)] // `i` is a position of the list it slices
 pub(crate) fn check_duplicated_univ_params<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc: &mut BlockTc<'_, '_, FLAT, L>,
     ls: &[NameId],
@@ -394,7 +396,12 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc.forget();
     let aux_get = |n: NameId| aux_env.get(&n).cloned();
     let all_ind_names: Vec<NameId> = d.types.iter().map(|t| t.name).collect();
-    let main_name = d.types[0].name;
+    let Some(main) = d.types.first() else {
+        return reject(
+            "invalid empty (mutual) inductive datatype declaration, it must contain at least one inductive type.",
+        );
+    };
+    let main_name = main.name;
     let main_all = match aux_get(main_name).as_deref() {
         Some(ConstantInfo::Induct(v)) => v.all.clone(),
         _ => return reject("failed to restore nested inductive types"),
@@ -498,7 +505,7 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
     }
     for &ar in &aux_rec_names {
         process_rec(tc, &mut ctor_out, ar)?;
-        new_rec_names.push(aux_rec_map[&ar]);
+        new_rec_names.push(aux_rec_map.get(&ar).copied().unwrap_or(ar));
     }
     // Type check the nested occurrences and everything restore rewrote.
     let saved_safety = tc.set_safety(safety);
@@ -506,27 +513,32 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
         // In the local context of the parameters, as Lean's kernel checks them (spec 014 FR31:
         // its exception's), then in an empty one.
         tc.set_ambient(&res.params);
-        for &(_, nested) in &res.aux2nested {
-            tc.check(nested, &d.lparams)?;
-        }
+        tc.with_one_checker(|tc| {
+            for &(_, nested) in &res.aux2nested {
+                tc.check(nested, &d.lparams)?;
+            }
+            Ok(())
+        })?;
         tc.set_ambient(&[]);
-        for t in &d.types {
-            for c in &t.ctors {
-                let ty = tc.get_const(c.name)?.cval().ty;
-                tc.check(ty, &d.lparams)?;
+        tc.with_one_checker(|tc| {
+            for t in &d.types {
+                for c in &t.ctors {
+                    let ty = tc.get_const(c.name)?.cval().ty;
+                    tc.check(ty, &d.lparams)?;
+                }
             }
-        }
-        for &rn in &new_rec_names {
-            let info = tc.get_const(rn)?;
-            let ConstantInfo::Rec(rv) = &*info else {
-                return reject("recursor expected");
-            };
-            tc.check(rv.cval.ty, &rv.cval.level_params)?;
-            for rule in &rv.rules {
-                tc.check(rule.rhs, &rv.cval.level_params)?;
+            for &rn in &new_rec_names {
+                let info = tc.get_const(rn)?;
+                let ConstantInfo::Rec(rv) = &*info else {
+                    return reject("recursor expected");
+                };
+                tc.check(rv.cval.ty, &rv.cval.level_params)?;
+                for rule in &rv.rules {
+                    tc.check(rule.rhs, &rv.cval.level_params)?;
+                }
             }
-        }
-        Ok(())
+            Ok(())
+        })
     })();
     tc.set_safety(saved_safety);
     r?;
@@ -635,6 +647,7 @@ impl<'d> AddInductive<'d> {
         self.mk_local_decl(tc, n, d, bi)
     }
 
+    #[allow(clippy::indexing_slicing)] // `i` is one of the block's parameters (the caller's contract)
     fn param_type<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -653,6 +666,7 @@ impl<'d> AddInductive<'d> {
         }
     }
 
+    #[allow(clippy::indexing_slicing)] // `i` runs below the block's parameter count
     fn check_inductive_types<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -777,6 +791,7 @@ impl<'d> AddInductive<'d> {
         false
     }
 
+    #[allow(clippy::indexing_slicing)] // a type of the block indexes its per-type lists
     fn declare_inductive_types<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -805,6 +820,7 @@ impl<'d> AddInductive<'d> {
         Ok(())
     }
 
+    #[allow(clippy::indexing_slicing)] // a type of the block indexes its per-type lists; the arguments' count is checked first
     fn is_valid_ind_app_idx<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -890,6 +906,7 @@ impl<'d> AddInductive<'d> {
         }
     }
 
+    #[allow(clippy::indexing_slicing)] // `i` runs below the block's parameter count
     fn check_constructors<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -999,18 +1016,16 @@ impl<'d> AddInductive<'d> {
         if self.is_not_zero {
             return Ok(false);
         }
-        if self.d.types.len() > 1 {
-            return Ok(true);
-        }
-        let n = self.d.types[0].ctors.len();
-        if n > 1 {
-            return Ok(true);
-        }
-        if n == 0 {
-            return Ok(false);
-        }
+        let [t] = self.d.types.as_slice() else {
+            return Ok(self.d.types.len() > 1);
+        };
+        let ctor = match t.ctors.as_slice() {
+            [] => return Ok(false),
+            [c] => c,
+            _ => return Ok(true),
+        };
         // spec 014 FR54: each domain instantiated with the locals before it, the result type once.
-        let mut ty = self.d.types[0].ctors[0].ty;
+        let mut ty = ctor.ty;
         let mut i = 0;
         let mut to_check = Vec::new();
         let mut crossed: Vec<ExprId> = Vec::new();
@@ -1056,6 +1071,7 @@ impl<'d> AddInductive<'d> {
         Ok(())
     }
 
+    #[allow(clippy::indexing_slicing)] // one type and one constructor, checked above
     fn init_k_target<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1079,6 +1095,7 @@ impl<'d> AddInductive<'d> {
         }
     }
 
+    #[allow(clippy::indexing_slicing)] // an application of the block's type, checked to have its parameters and indices
     fn get_i_indices<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1101,6 +1118,7 @@ impl<'d> AddInductive<'d> {
     /// constructor of `n` fields rebuilt its type `n` times). Which fields are recursive is
     /// found once per constructor (`is_rec_argument` brings each field's type to weak head
     /// normal form, and the recursor's infos and its rules both ask).
+    #[allow(clippy::indexing_slicing)] // below the block's parameter count; positions found in the fields they index
     fn ctor_fields<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1167,6 +1185,7 @@ impl<'d> AddInductive<'d> {
         Ok((xs, it_idx, it_indices))
     }
 
+    #[allow(clippy::indexing_slicing)] // a type of the block indexes its per-type lists; parameters below their count
     fn mk_rec_infos<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1275,6 +1294,7 @@ impl<'d> AddInductive<'d> {
         (cs, minors)
     }
 
+    #[allow(clippy::indexing_slicing)] // a type of the block indexes its per-type lists; a minor premise per constructor, in order
     fn mk_rec_rules<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1321,6 +1341,7 @@ impl<'d> AddInductive<'d> {
         Ok(rules)
     }
 
+    #[allow(clippy::indexing_slicing)] // a type of the block indexes its per-type lists
     fn declare_recursors<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1365,6 +1386,7 @@ impl<'d> AddInductive<'d> {
         Ok(())
     }
 
+    #[allow(clippy::indexing_slicing)] // a type of the block indexes its per-type lists
     fn check_recursors<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1424,6 +1446,7 @@ struct ElimState<'d> {
 }
 
 impl ElimNested {
+    #[allow(clippy::indexing_slicing)] // a non-empty block (checked above) and its queue's positions
     fn run<const FLAT: bool, L: crate::loader::EnvLoader>(
         tc: &mut BlockTc<'_, '_, FLAT, L>,
         d: &IndDecl,
@@ -1512,6 +1535,7 @@ impl ElimNested {
         Ok(replace_prefix(tc.st(), cname, aux_i, i_name))
     }
 
+    #[allow(clippy::indexing_slicing)] // an application to all the parameters, checked above
     fn restore_nested<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1667,6 +1691,7 @@ impl ElimState<'_> {
         Ok(instantiate_rev(tc.st(), e, args))
     }
 
+    #[allow(clippy::indexing_slicing)] // `np <= args.len()`, checked above
     fn is_nested_inductive_app<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1715,6 +1740,7 @@ impl ElimState<'_> {
         Ok(Some(iv))
     }
 
+    #[allow(clippy::indexing_slicing)] // an application to all the parameters (`is_nested_inductive_app`)
     fn replace_if_nested<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1893,6 +1919,7 @@ mod name_tests {
 /// Checks an inductive block as an export states it: the block's types and constructors are
 /// checked as Lean's kernel does, and every constant the kernel generates must equal (up to binder
 /// names and binder infos) the one the export states, with no extra constants.
+#[allow(clippy::indexing_slicing)] // a position found in the constructors, and their marks
 pub(crate) fn check_inductive_block<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc: &mut BlockTc<'_, '_, FLAT, L>,
     types: &[InductiveVal],

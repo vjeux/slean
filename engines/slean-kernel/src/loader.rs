@@ -30,70 +30,30 @@ pub trait EnvLoader {
 
     /// A token for constant `name`, one [`EnvLoader::load`] returned this session, that stays
     /// the same while it is the same constant: equal tokens mean the same constant, elaborated
-    /// once in an environment that holds everything it depends on, so what a computation found
-    /// from it in an earlier check still holds (spec 014 FR23). `None` (the default): the loader
-    /// cannot vouch for it, and nothing found from it is carried to a later check.
+    /// once in an environment that holds everything it depends on, so what an earlier check found
+    /// of its definition still holds (spec 014 FR63). `None` (the default): the loader cannot vouch
+    /// for it, and nothing found of it is carried to a later check.
     fn serial(&self, name: NameId) -> Option<u64> {
         let _ = name;
         None
     }
-    /// spec 014 FR43: the value the compiled code of the constant `name` computes, for Lean
-    /// v4.34.1's in-kernel native reduction (`reduce_native`, src/kernel/type_checker.cpp): a `Bool`
-    /// for `Lean.reduceBool name`, a `Nat` for `Lean.reduceNat name` (`nat`). The names in `local`
-    /// are the worker's. The default: no compiled code to run (an export's check, the arena): no
-    /// verdict.
+
+    /// spec 014 FR43: the value the compiled code of the constant `name` computes, for this Lean
+    /// version's in-kernel native reduction ([`crate::nbe::native`]): a `Bool` for `Lean.reduceBool
+    /// name`, a `Nat` for `Lean.reduceNat name` (`nat`). The names in `local` are the worker's. The
+    /// default: no compiled code to run (an export's check, the arena): no verdict.
     fn eval_native(
         &self,
         name: NameId,
         nat: bool,
         local: &Local<'_>,
-    ) -> Result<NativeValue, NativeError> {
+    ) -> Result<crate::NativeValue, crate::NativeError> {
         let _ = (name, nat, local);
-        Err(NativeError::Unavailable(
-            "no compiled code to run for `Lean.reduceBool` or `Lean.reduceNat`".into(),
-        ))
-    }
-
-    /// The constants of the file the current check loaded (its imports' excepted, which
-    /// [`EnvLoader::serial`] fixes for the process), each with its [`EnvLoader::serial`]: what a
-    /// value the check keeps for later ones may have been computed from, besides the constant
-    /// itself (spec 014 FR23, FR77). A later check uses the value only while every one of them is
-    /// still the constant it was. `None` (the default) when the loader cannot vouch for one of
-    /// them: nothing the check found is carried to a later check.
-    fn loaded_locals(&self) -> Option<Vec<(NameId, u64)>> {
-        None
-    }
-
-    /// Whether constant `name` of the current check's environment is still the one
-    /// [`EnvLoader::loaded_locals`] gave `serial` for in an earlier check, asked without loading
-    /// it (spec 014 FR77): a kept value's dependency the current check has not needed yet. Names
-    /// are read in `local` (the worker's overlay). The default: never.
-    fn holds(&self, name: NameId, serial: u64, local: &Local<'_>) -> bool {
-        let _ = (name, serial, local);
-        false
+        Err(crate::nbe::native::unavailable())
     }
 }
 
-/// What a constant's compiled code computed ([`EnvLoader::eval_native`]).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum NativeValue {
-    /// The value of `Lean.reduceBool c`.
-    Bool(bool),
-    /// The value of `Lean.reduceNat c`.
-    Nat(num_bigint::BigUint),
-}
-
-/// Why a native evaluation gave no value ([`EnvLoader::eval_native`]).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum NativeError {
-    /// Lean's kernel refuses the declaration with this message (`Kernel.Exception.other`): the
-    /// interpreter's error, or "type checker failure, unexpected result value for 'Lean.reduceBool'".
-    Refused(String),
-    /// No compiled code to run here: the check declines.
-    Unavailable(String),
-}
-
-/// Loads nothing: the environment holds every constant (`slean check`, the arena,
+/// Loads nothing: the environment holds every constant (an export's check, the arena,
 /// `leanchecker`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NoLoader;

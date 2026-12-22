@@ -81,7 +81,7 @@ pub trait Terms {
     }
 
     /// The content hash of the leaf `e`: its names, levels and literals by their content, not
-    /// their ids, so that stores built in different orders agree on it (`slean check
+    /// their ids, so that stores built in different orders agree on it (`slean-kcheck
     /// --digest`); 0 for a compound term, whose children an id names.
     fn expr_leaf_hash(&self, e: ExprId) -> u64 {
         match self.expr(e).shape() {

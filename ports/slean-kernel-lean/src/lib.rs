@@ -13,10 +13,13 @@
 pub mod cases_on;
 pub mod environment;
 pub mod exception;
+/// An export file's constants as Lean's objects (`lake check`'s and `lake comparator`'s).
+pub mod exported_env;
 pub mod ffi;
 pub mod interrupt;
 pub mod local_ctx;
 pub mod name;
+pub mod native_reduction;
 pub mod nbe_bridge;
 pub mod spec;
 

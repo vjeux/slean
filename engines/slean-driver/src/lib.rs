@@ -516,6 +516,8 @@ fn check(args: &[String]) -> i32 {
         keep_going: false,
         theorem_values: None,
         session_budget: None,
+        checked: None,
+        names_only_earlier: false,
     };
     // The workers' reference port (for inductive blocks) looks terms up in the store's expression
     // index: it is built beside the workers, and a lookup before it is done waits for it.

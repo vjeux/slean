@@ -1,0 +1,15 @@
+alone: accept
+alone_sym: accept
+reduced_alone: accept
+after_reduced: accept
+after_reduced_sym: accept
+before_reduced: accept
+between: accept
+between_other_body: accept
+closed_side_reduced: accept
+closed_side_reduced_first: reject
+closed_side_reduced_other_body: reject
+closed_side_reduced_other_body_sym: reject
+other_body_first: reject
+two_bodies: accept
+both_bodies_reduced: accept

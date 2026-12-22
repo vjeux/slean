@@ -634,9 +634,12 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
             crate::env::environment::eval_const_check(chk.ctx.env.clone(), opts, ty.clone(), c),
         );
         match r.view() {
-            ExceptView::Ok { a0 } if nat => Ok(slean_kernel::NativeValue::Nat(
-                slean_kernel_lean::nbe_bridge::big_of_nat(lean_obj::Nat::cast_ref(a0)),
-            )),
+            ExceptView::Ok { a0 } if nat => {
+                match slean_kernel_lean::native_reduction::big_of_nat(lean_obj::Nat::cast_ref(a0)) {
+                    Some(n) => Ok(slean_kernel::NativeValue::Nat(n)),
+                    None => slean_meta_arena::decline("reduceNative?: not a natural number"),
+                }
+            }
             ExceptView::Ok { a0 } => Ok(slean_kernel::NativeValue::Bool(a0.unbox() == Some(1))),
             ExceptView::Error { a0 } => {
                 chk.ctx.eval_error = Some(EvalError::Message(a0.clone()));
@@ -1486,7 +1489,8 @@ fn decode_hint_key(
         }
         KeyView::Lit { a0 } => match a0.view() {
             lean_types::lean::expr::LiteralView::NatVal { val } => {
-                Key::Lit(LitKey::Nat(slean_kernel_lean::nbe_bridge::big_of_nat(val)))
+                let n = slean_kernel_lean::native_reduction::big_of_nat(val);
+                Key::Lit(LitKey::Nat(n.expect("a literal's number")))
             }
             lean_types::lean::expr::LiteralView::StrVal { val } => {
                 Key::Lit(LitKey::Str(chk.st.intern_str(val.as_str())))

@@ -9,6 +9,7 @@
 //!   per-user secret kept apart from the caches, in [`config_root`]`/key`.
 #![forbid(unsafe_code)]
 
+pub mod concurrency;
 pub mod env;
 pub mod fsgate;
 pub mod hash;

@@ -33,6 +33,27 @@ pub(crate) fn shard_of(hash: u64) -> usize {
     ((hash >> 32) as usize) & (SHARDS - 1)
 }
 
+/// spec 014 FR26: a new file of `dir` that no name reaches (`O_TMPFILE`: gone with its last
+/// descriptor); `None` on another system than Linux, or when the directory refuses it.
+fn unnamed_file(dir: &std::path::Path) -> Option<std::fs::File> {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(libc::O_TMPFILE | libc::O_CLOEXEC)
+            .mode(0o600)
+            .open(dir)
+            .ok()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = dir;
+        None
+    }
+}
+
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub(crate) struct StrEntry {
@@ -231,6 +252,10 @@ pub(crate) struct Data {
     pub(crate) colds: Chunked<Cold>,
     /// The cold fields of the bulk load's expressions, by id, until the store is frozen.
     pub(crate) bulk_colds: std::sync::RwLock<hashbrown::HashMap<u32, Cold>>,
+    /// Whether a bulk load keeps binders' names and infos ([`Store::bulk_exprs`]): without them
+    /// no cold field is a binder's, which [`Data::freeze_colds`] then knows without reading the
+    /// nodes.
+    pub(crate) bulk_binders: std::sync::atomic::AtomicBool,
     /// The cold fields of the bulk load's (or a pack's) expressions once frozen, by rank: kept
     /// through thaws, beside the cold fields of what is interned after.
     pub(crate) cold_table: Option<crate::cold::ColdTable>,
@@ -246,6 +271,17 @@ pub(crate) struct Data {
     /// Bulk loading: the leaves built so far (the deferred index's entries, found as the
     /// builders pass rather than by a walk of every expression).
     pub(crate) bulk_leaves: std::sync::Mutex<Vec<u32>>,
+    /// spec 014 FR26: the expressions from this id on are kept in a file
+    /// ([`Store::reserve_exprs_backing_from`]; `u32::MAX`: none), and the deferred index of the
+    /// leaves ([`Store::freeze_deferring_expr_index`]) leaves theirs out: an overlay's equal leaf
+    /// gets an id of its own, as its compound terms do (spec 014 DEC-15), and building the index
+    /// reads no page of the file.
+    pub(crate) file_from: AtomicU32,
+    /// spec 014 FR26: the bulk load's ids from `file_from` below these are written and built
+    /// (the others' are `bulk_written` and `bulk_built`): the two parts are written and built
+    /// side by side, a chunk's part in the file once the held chunks up to it are built.
+    pub(crate) bulk_written_file: AtomicU32,
+    pub(crate) bulk_built_file: AtomicU32,
 }
 
 // SAFETY: the raw pointers in the entries point to heap objects owned by the store;
@@ -263,6 +299,7 @@ impl Data {
             exprs: Chunked::new(),
             colds: Chunked::new(),
             bulk_colds: Default::default(),
+            bulk_binders: std::sync::atomic::AtomicBool::new(true),
             cold_table: None,
             nats: Chunked::new(),
             mdatas: Chunked::new(),
@@ -271,6 +308,9 @@ impl Data {
             bulk_written: AtomicU32::new(0),
             bulk_built: AtomicU32::new(0),
             bulk_leaves: Default::default(),
+            file_from: AtomicU32::new(u32::MAX),
+            bulk_written_file: AtomicU32::new(0),
+            bulk_built_file: AtomicU32::new(0),
         }
     }
 
@@ -323,14 +363,19 @@ impl Data {
             return;
         }
         let mut all: Vec<(u32, Cold)> = bulk.into_iter().collect();
+        let mut had_binders = false;
         if let Some(t) = self.cold_table.take() {
+            had_binders = t.binders;
             all.extend(t.iter());
         }
         all.sort_unstable_by_key(|&(id, _)| id);
         let exprs = &self.exprs;
-        let binders = all
-            .iter()
-            .any(|&(id, _)| matches!(exprs.get(id).kind(), ExprKind::Lam | ExprKind::Pi));
+        // Reading every cold field's node faulted back in the pages a file holds of them (spec
+        // 014 FR26: 0.7 GB of the arena Mathlib export's file, the peak of its read at -j 4).
+        let binders = (had_binders || self.bulk_binders.load(Ordering::Relaxed))
+            && all
+                .iter()
+                .any(|&(id, _)| matches!(exprs.get(id).kind(), ExprKind::Lam | ExprKind::Pi));
         self.cold_table = Some(crate::cold::ColdTable::from_sorted(n, binders, all));
     }
 }
@@ -416,20 +461,74 @@ impl Terms for Data {
     }
 }
 
-/// A shard of a concurrent hash index, on its own cache line.
+/// A shard of a hash index, on its own cache line: its table, which a mutable store's
+/// interning reads and writes under the shard's lock ([`Shard::lock`]), and which a frozen
+/// store's lookups read without it ([`Shard::frozen`]). Both states keep the same shards, so
+/// that freezing and thawing a store move its index rather than rebuild it (spec 014 FR15: a
+/// file's elaboration thaws and freezes its store around each of its kernel checks, 347 for
+/// `Lean.Data.JsonRpc`, and rebuilding the 2,048 shards of the eight kinds cost 64 K
+/// instructions a check).
 #[repr(align(64))]
-pub(crate) struct Shard(Mutex<HashTable<u32>>);
+pub(crate) struct Shard {
+    lock: Mutex<()>,
+    table: std::cell::UnsafeCell<HashTable<u32>>,
+}
+
+// SAFETY: a shard's table is written only through `Shard::lock`, with the lock held, and only
+// by a mutable `Store`; it is read without the lock only through `Shard::frozen`, which only a
+// `Frozen` store calls, and nothing writes a frozen store's shards. `Store::freeze` and
+// `Frozen::thaw` take the store by value, so a store's shards are never read as a frozen
+// store's while a mutable store's borrow could still write them, nor the other way round.
+unsafe impl Sync for Shard {}
+
+/// A shard's table, its lock held ([`Shard::lock`]).
+pub(crate) struct ShardGuard<'a> {
+    _lock: MutexGuard<'a, ()>,
+    table: &'a mut HashTable<u32>,
+}
+
+impl std::ops::Deref for ShardGuard<'_> {
+    type Target = HashTable<u32>;
+    fn deref(&self) -> &HashTable<u32> {
+        self.table
+    }
+}
+
+impl std::ops::DerefMut for ShardGuard<'_> {
+    fn deref_mut(&mut self) -> &mut HashTable<u32> {
+        self.table
+    }
+}
 
 impl Shard {
-    pub(crate) fn lock(&self) -> MutexGuard<'_, HashTable<u32>> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    fn new() -> Shard {
+        Shard {
+            lock: Mutex::new(()),
+            table: std::cell::UnsafeCell::new(HashTable::new()),
+        }
+    }
+
+    /// The table, for a mutable store's interning.
+    pub(crate) fn lock(&self) -> ShardGuard<'_> {
+        let lock = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        // SAFETY: the guard holds the lock for as long as the reference lives, and every other
+        // reference to a mutable store's table is made under the lock (see `impl Sync for
+        // Shard`).
+        let table = unsafe { &mut *self.table.get() };
+        ShardGuard { _lock: lock, table }
+    }
+
+    /// The table, for a frozen store's lookups.
+    #[inline(always)]
+    pub(crate) fn frozen(&self) -> &HashTable<u32> {
+        // SAFETY: only a frozen store calls this, and nothing writes a frozen store's shards
+        // (see `impl Sync for Shard`).
+        unsafe { &*self.table.get() }
     }
 }
 
 fn new_shards() -> Box<[Shard]> {
-    (0..SHARDS)
-        .map(|_| Shard(Mutex::new(HashTable::new())))
-        .collect()
+    (0..SHARDS).map(|_| Shard::new()).collect()
 }
 
 /// A concurrent, append-only store of interned names, levels and expressions.
@@ -491,11 +590,157 @@ impl Store {
         self.data.exprs.reserve_contiguous(n.min(LOCAL_BIT));
     }
 
-    /// Makes room in the index for about `names` names and `strs` strings, spread over the
-    /// shards, so that interning that many grows no table (an export's reader knows roughly how
-    /// many from its size).
-    pub fn reserve_index(&self, names: usize, strs: usize) {
+    /// spec 014 FR26: [`Store::reserve_exprs`] for `n` expressions, those from `from` to go to a
+    /// file of `dir` that no name reaches (gone with the store) once built
+    /// ([`Store::move_exprs_to_file`]), so that [`Frozen::evict_exprs`] can drop them from memory
+    /// once read. False if no file takes them (another system than Linux, a directory that
+    /// refuses the file): the block is then the usual one.
+    pub fn reserve_exprs_backing_from(&self, n: u32, from: u32, dir: &std::path::Path) -> bool {
+        let n = n.min(LOCAL_BIT);
+        self.data.exprs.reserve_contiguous(n);
+        self.data.file_from.store(from, Ordering::Relaxed);
+        self.data.bulk_written_file.store(from, Ordering::Relaxed);
+        self.data.bulk_built_file.store(from, Ordering::Relaxed);
+        match unnamed_file(dir) {
+            Some(file) => self.data.exprs.attach_file(from, n, file),
+            None => false,
+        }
+    }
+
+    /// spec 014 FR26: renumbers the bulk load's expressions `0..n` (all built, none indexed yet,
+    /// all in the block [`Store::reserve_exprs`] reserved) by `new_id`, which numbers `held` of
+    /// them first (`0..held`) and the others after them (`held..n`), and gives the latter to a
+    /// file of `dir` that no name reaches (gone with the store), whose pages
+    /// [`Frozen::evict_exprs`] drops from memory: the terms an expression holds, its cold fields
+    /// and the leaves the deferred index takes ([`Store::freeze_deferring_expr_index`], not those
+    /// in the file) follow. The old block's pages are freed as the renumbering passes them, and
+    /// the file's as it takes them. False, the store as it was, if no file takes them (another
+    /// system than Linux, a directory that refuses the file).
+    pub fn split_exprs_to_file(
+        &mut self,
+        n: u32,
+        held: u32,
+        new_id: &(impl Fn(u32) -> u32 + Sync),
+        dir: &std::path::Path,
+        threads: usize,
+    ) -> bool {
+        let d = &mut self.data;
+        if held > n || d.exprs.contiguous(n).is_none() {
+            return false;
+        }
+        let Some(file) = unnamed_file(dir) else {
+            return false;
+        };
+        let fresh = Chunked::new();
+        fresh.reserve_contiguous(n);
+        if fresh.contiguous(n).is_none() || !fresh.attach_file(held, n, file) {
+            return false;
+        }
+        let old = std::mem::replace(&mut d.exprs, fresh);
+        let colds = std::mem::take(d.bulk_colds.get_mut().unwrap_or_else(|p| p.into_inner()));
+        // Without binder names no binder has cold fields (spec 014 DEC-20).
+        let binders = d.bulk_binders.load(Ordering::Relaxed);
+        let Some(olds) = old.as_slice(n) else {
+            d.exprs = old;
+            return false;
+        };
+        let (fresh, old, colds) = (&d.exprs, &old, &colds);
+        // The ranges of old ids the threads take in turn, each renumbered in order: the old
+        // block's pages a range covers leave memory once it is done.
+        const RANGE: u32 = 1 << 18;
+        let next = std::sync::atomic::AtomicU32::new(0);
+        let renumbered: Vec<(u32, Cold)> = std::thread::scope(|sc| {
+            let parts: Vec<_> = (0..threads.max(1))
+                .map(|_| {
+                    let next = &next;
+                    sc.spawn(move || {
+                        let mut out = Vec::new();
+                        loop {
+                            let lo = next.fetch_add(RANGE, Ordering::Relaxed);
+                            if lo >= n {
+                                break out;
+                            }
+                            let hi = lo.saturating_add(RANGE).min(n);
+                            // A range's held expressions take consecutive ids, and so do its
+                            // others: each part written as one run.
+                            let (mut keep, mut cold) = (Vec::new(), Vec::new());
+                            let (mut keep_at, mut cold_at) = (u32::MAX, u32::MAX);
+                            for (i, node) in (lo..hi).zip(&olds[lo as usize..hi as usize]) {
+                                let j = new_id(i);
+                                let kind = node.kind();
+                                if node.has_cold()
+                                    && (binders || !matches!(kind, ExprKind::Lam | ExprKind::Pi))
+                                    && let Some(&c) = colds.get(&i)
+                                {
+                                    out.push((j, c.renumbered(kind, new_id)));
+                                }
+                                let (run, at) = if j < held {
+                                    (&mut keep, &mut keep_at)
+                                } else {
+                                    (&mut cold, &mut cold_at)
+                                };
+                                if run.is_empty() {
+                                    *at = j;
+                                }
+                                run.push(node.renumbered(new_id));
+                            }
+                            if !keep.is_empty() {
+                                fresh.write_run(keep_at, keep.into_iter());
+                            }
+                            if !cold.is_empty() {
+                                fresh.write_run(cold_at, cold.into_iter());
+                            }
+                            old.discard(lo..hi);
+                        }
+                    })
+                })
+                .collect();
+            parts
+                .into_iter()
+                .flat_map(|p| p.join().expect("a renumbering thread"))
+                .collect()
+        });
+        if fresh.move_to_file(u32::MAX) {
+            fresh.evict(held..n);
+        }
+        *d.bulk_colds.get_mut().unwrap_or_else(|p| p.into_inner()) =
+            renumbered.into_iter().collect();
+        let leaves = d.bulk_leaves.get_mut().unwrap_or_else(|p| p.into_inner());
+        for id in leaves.iter_mut() {
+            *id = new_id(*id);
+        }
+        leaves.retain(|&id| id < held);
+        d.file_from.store(held, Ordering::Relaxed);
+        d.bulk_written_file.store(n, Ordering::Release);
+        d.bulk_built_file.store(n, Ordering::Release);
+        true
+    }
+
+    /// spec 014 FR26: drops from memory the expressions of `range` the file holds
+    /// ([`Store::move_exprs_to_file`]), whole pages of them: reading one later reads it again
+    /// from the file.
+    pub fn evict_exprs(&self, range: std::ops::Range<u32>) {
+        self.data.exprs.evict(range);
+    }
+
+    /// spec 014 FR26: hands the file ([`Store::reserve_exprs_backing_from`]) the whole pages of
+    /// expressions below `upto` (`u32::MAX`: all it takes) it does not hold yet: every one of
+    /// them built, nothing writes them any more. Their memory is freed, and a read of one finds
+    /// it in the file. False if the system refused: they stay in memory.
+    pub fn move_exprs_to_file(&self, upto: u32) -> bool {
+        self.data.exprs.move_to_file(upto)
+    }
+
+    /// Makes room in the index for about `names` names, `strs` strings and `exprs` expressions,
+    /// spread over the shards, so that interning that many grows no table (an export's reader
+    /// knows roughly how many from its size, a package merge from its module packs' rows).
+    pub fn reserve_index(&self, names: usize, strs: usize, exprs: usize) {
         let d = &self.data;
+        for shard in self.index[K_EXPR].iter() {
+            shard
+                .lock()
+                .reserve(exprs / SHARDS + 1, |&id| d.exprs.get(id).hash());
+        }
         for shard in self.index[K_NAME].iter() {
             shard
                 .lock()
@@ -542,13 +787,6 @@ impl Store {
         data.mdatas.allocate_chunks_below(data.len(K_MDATA));
         data.syntaxes.allocate_chunks_below(data.len(K_SYNTAX));
         data.freeze_colds(data.len(K_EXPR));
-        let index = index.map(|shards| {
-            shards
-                .into_vec()
-                .into_iter()
-                .map(|s| s.0.into_inner().unwrap_or_else(|e| e.into_inner()))
-                .collect::<Box<[_]>>()
-        });
         Frozen {
             data,
             index,
@@ -650,7 +888,7 @@ impl Store {
     /// may hold both compares terms structurally where Lean does (spec 014 DEC-15).
     pub fn freeze_deferring_expr_index(self, n: u32, threads: usize) -> Frozen {
         // The bulk load's builders found the leaves when they built every expression.
-        let built = self.data.bulk_built.load(Ordering::Acquire) == n;
+        let built = self.bulk_built_all() == n;
         let mut ids = std::mem::take(
             &mut *self
                 .data
@@ -938,7 +1176,7 @@ impl TermsMut for Builder<'_> {
     fn intern_expr(&mut self, v: ExprView) -> ExprId {
         let d = &self.store.data;
         let (node, cold) = ExprNode::build(v, &Env(d));
-        let hash = node.hash();
+        let hash = node.hash_cold(|| cold);
         let mut t = self.store.index[K_EXPR][shard_of(hash)].lock();
         if let Some(&id) = t.find(hash, |&id| d.exprs.get(id).same(|| d.cold(id), &node, cold)) {
             return ExprId(id);
@@ -948,7 +1186,7 @@ impl TermsMut for Builder<'_> {
         if node.has_cold() {
             d.colds.write(id, cold);
         }
-        t.insert_unique(hash, id, |&id| d.exprs.get(id).hash());
+        t.insert_unique(hash, id, |&id| d.exprs.get(id).hash_cold(|| d.cold(id)));
         ExprId(id)
     }
 
@@ -1104,10 +1342,16 @@ impl<'a> FlatExprTable<'a> {
     }
 }
 
-/// How a frozen store finds existing nodes: the sharded tables of the store it came from.
-pub(crate) type FrozenIndex = [Box<[HashTable<u32>]>; KINDS];
+/// How a frozen store finds existing nodes: the shards of the store it came from, read without
+/// their locks ([`Shard::frozen`]).
+pub(crate) type FrozenIndex = [Box<[Shard]>; KINDS];
 
 impl Frozen {
+    /// spec 014 FR26: [`Store::evict_exprs`] once frozen: a checked declaration's proof.
+    pub fn evict_exprs(&self, range: std::ops::Range<u32>) {
+        self.data.exprs.evict(range);
+    }
+
     /// A slot for one value a client computes from the store once, which the store itself never
     /// reads (the kernel's well-known names, spec 014 FR58). Thawing and freezing the store keep
     /// it, as they keep every id: a value made of ids stays valid, but one that says what the
@@ -1126,17 +1370,7 @@ impl Frozen {
         let Frozen {
             data, index, memo, ..
         } = self;
-        Ok(Store {
-            data,
-            memo,
-            index: index.map(|tables| {
-                tables
-                    .into_vec()
-                    .into_iter()
-                    .map(|t| Shard(Mutex::new(t)))
-                    .collect()
-            }),
-        })
+        Ok(Store { data, memo, index })
     }
 
     /// A fresh per-worker overlay on this store.
@@ -1210,6 +1444,7 @@ impl Frozen {
         eq: impl Fn(&T) -> bool,
     ) -> Option<u32> {
         self.index[kind][shard_of(hash)]
+            .frozen()
             .find(hash, |&id| eq(table.get(id)))
             .copied()
     }
@@ -1235,6 +1470,7 @@ impl Frozen {
         }
         let d = &self.data;
         self.index[K_EXPR][shard_of(hash)]
+            .frozen()
             .find(hash, |&id| d.exprs.get(id).same(|| d.cold(id), node, cold))
             .copied()
             .map(ExprId)
