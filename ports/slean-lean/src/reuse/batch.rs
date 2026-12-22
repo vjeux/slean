@@ -50,8 +50,8 @@ fn log(what: &str) {
 
 /// The reads slean's ports do not make themselves, from now on: the files a run reads through I/O
 /// and the processes it spawns ([`record_effect`]), and what Lean code reads of global references,
-/// and of the environment through its tasks and its fields (spec 031 FR88, spec 043 FR19, FR20; FR13:
-/// for a run that sinks its reads of its imports' state too). Before the process compiles any code.
+/// and of the environment through its tasks and its fields (spec 031 FR88, spec 043 FR19, FR20).
+/// Before the process compiles any code.
 pub fn install_read_hooks() {
     static ON: crate::sync::Once = crate::sync::Once::new();
     ON.call_once(|| {
@@ -90,20 +90,16 @@ pub fn begin_recording() {
 /// spawned or anything else it reached outside Lean: a read of the command's recording that its
 /// text and imports do not determine, so that it is elaborated again when it stands after the edit.
 fn record_effect(e: Effect<'_>) {
-    if !slean_record::recording_enabled() && !slean_record::import_reads::on() {
+    if !slean_record::recording_enabled() {
         return;
     }
     match e {
-        Effect::Read(p) => {
-            // spec 043 FR13: a file is recorded by what the run saw of it.
-            slean_record::import_reads::record_file(p);
-            slean_record::record(
-                Read::IoFile {
-                    path: slean_base::hash::murmur64a(p, 0) as slean_record::Fp,
-                },
-                0,
-            );
-        }
+        Effect::Read(p) => slean_record::record(
+            Read::IoFile {
+                path: slean_base::hash::murmur64a(p, 0) as slean_record::Fp,
+            },
+            0,
+        ),
         Effect::Spawn => slean_record::record(Read::Volatile, 0),
         // What a run reaches outside its commands (its options' environment variables, the clock
         // its profile reads) is no command's.

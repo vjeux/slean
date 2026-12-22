@@ -85,12 +85,8 @@ fn imported(env: &LeanEnvironment, n: &Name) -> bool {
         .is_some()
 }
 
-/// Records a read of the constant `n`'s `part` when the file may have added it, and sinks it as
-/// a read of the imports' state (spec 043 FR13: an absent constant may be one an import adds).
+/// Records a read of the constant `n`'s `part` when the file may have added it.
 fn record_local(env: &LeanEnvironment, n: &Name, part: ConstPart) {
-    if slean_record::import_reads::on() {
-        slean_record::import_reads::record_imported(keyed::name_fp(n), part);
-    }
     if slean_record::active() && !imported(env, n) {
         slean_record::record_local(keyed::name_fp(n), part);
     }
@@ -99,82 +95,15 @@ fn record_local(env: &LeanEnvironment, n: &Name, part: ConstPart) {
 /// Records a read of the constant `n`'s `part` in the kernel environment `kenv` (as
 /// [`record_local`]).
 fn record_kernel(kenv: &KernelEnvironment, n: &Name, part: ConstPart) {
-    if slean_record::import_reads::on() {
-        slean_record::import_reads::record_imported(keyed::name_fp(n), part);
-    }
     if slean_record::active() && kenv.constants_unrecorded().imported_get(n).is_none() {
         slean_record::record_local(keyed::name_fp(n), part);
     }
 }
 
-/// spec 043 FR13: a read of extension `ext` at the key `key` of an imported module's entries,
-/// sunk as a read of the imports' state (a frame records only the file's own entries).
-pub(crate) fn sink_ext_key(ext: &EnvExtension<Obj>, key: &Name) {
-    if slean_record::import_reads::on() {
-        slean_record::import_reads::sink(slean_record::Read::ExtKey {
-            ext: ext_key(ext),
-            key: keyed::name_fp(key),
-        });
-    }
-}
-
-/// spec 043 FR13: the extensions whose state holds the file's own entries alone (a map or tag
-/// declaration extension: their imported entries are read module by module, through
-/// `getModuleEntries`, which records them), by recording key (the fingerprint of the
-/// extension's name, the declaration that registers it: the same extension in every session,
-/// whatever index a session gives it).
-static LOCAL_ONLY: crate::sync::RwLock<rustc_hash::FxHashSet<Fp>> = crate::sync::RwLock::new(
-    rustc_hash::FxHashSet::with_hasher(rustc_hash::FxBuildHasher),
-);
-
-/// spec 043 FR13: `ext`'s state holds the file's own entries alone (its imported entries are
-/// not folded into it at import).
-pub(crate) fn mark_local_only(ext: &EnvExtension<Obj>) {
-    LOCAL_ONLY
-        .write()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(ext_key(ext));
-}
-
-fn local_only(ext: &EnvExtension<Obj>) -> bool {
-    let k = ext_key(ext);
-    LOCAL_ONLY
-        .read()
-        .unwrap_or_else(|e| e.into_inner())
-        .contains(&k)
-}
-
-/// A read of `ext`'s state: recorded in the current frame (spec 031 FR88) and, unless it is a
-/// persistent extension's folded state (`persistent`: `PersistentEnvExtension.getState`, not its
-/// imported entries) that holds the file's own entries alone, sunk as a read of the imports'
-/// state (spec 043 FR13).
-fn record_state_read(ext: &EnvExtension<Obj>, persistent: bool) {
-    if !slean_record::wants_reads() {
-        return;
-    }
-    if slean_record::import_reads::on() && !(persistent && local_only(ext)) {
-        slean_record::record_ext(ext_key(ext));
-    } else if slean_record::active() {
-        slean_record::record_ext_frame(ext_key(ext));
-    }
-}
-
-/// A lookup of `key` in extension `ext` (its imported modules' entries and its state), which the
-/// caller makes under `unrecorded`: recorded in the current frame as a read of the state (the
-/// file's own entries may be any), sunk as a read of that key of the imports' state (spec 043
-/// FR13).
-pub(crate) fn keyed_lookup(ext: &EnvExtension<Obj>, key: &Name) {
+/// A read of `ext`'s state, recorded in the current frame (spec 031 FR88).
+pub(crate) fn record_state_read(ext: &EnvExtension<Obj>) {
     if slean_record::active() {
-        slean_record::record_ext_frame(ext_key(ext));
-    }
-    sink_ext_key(ext, key);
-}
-
-/// spec 043 FR13: a read of extension `ext`'s imported entries, whole, sunk as a read of the
-/// imports' state (a keyed caller sinks its key and reads them under `unrecorded`).
-fn sink_ext(ext: &EnvExtension<Obj>) {
-    if slean_record::import_reads::on() {
-        slean_record::import_reads::sink(slean_record::Read::Ext { ext: ext_key(ext) });
+        slean_record::record_ext(ext_key(ext));
     }
 }
 
@@ -269,7 +198,7 @@ pub fn get_state_unsafe(
     async_decl: Name,
     gen_recorded: bool,
 ) -> Obj {
-    record_state_read(ext, false);
+    record_state_read(ext);
     get_state_port(ext, &env, async_mode, &async_decl, gen_recorded)
         .unwrap_or_else(|| state_panic(inst, ext, &env, gen_recorded))
 }
@@ -346,7 +275,7 @@ pub(crate) fn env_state_ref(
     async_decl: &Name,
     gen_recorded: bool,
 ) -> Obj {
-    record_state_read(ext, false);
+    record_state_read(ext);
     get_state_port(ext, env, async_mode, async_decl, gen_recorded)
         .unwrap_or_else(|| state_panic(&Inhabited::mk(default()), ext, env, gen_recorded))
 }
@@ -742,11 +671,7 @@ pub fn imported_module_entries(
         Some((i, s)) => crate::env::lazy_import::force(i, s.clone()),
         None => get_state_impl_panic(&default_persistent_state(&inst)),
     };
-    let entries = imported_entries(&state, m).unwrap_or_else(array_get_panic);
-    sink_ext(EnvExtension::<Obj>::cast_ref(
-        ext.to_env_extension().as_obj(),
-    ));
-    entries
+    imported_entries(&state, m).unwrap_or_else(array_get_panic)
 }
 /// `PersistentEnvExtension.getModuleIREntries ext env m`: the interpreter's, `#[]` past the end.
 pub fn get_module_ir_entries(
@@ -778,9 +703,6 @@ pub fn imported_module_ir_entries(
         Some(s) => s.clone(),
         None => get_state_impl_panic(&default_persistent_state(&inst)),
     };
-    sink_ext(EnvExtension::<Obj>::cast_ref(
-        ext.to_env_extension().as_obj(),
-    ));
     imported_entries(&state, m).unwrap_or_else(|| LArray::from_vec(Vec::new()))
 }
 /// spec 015 FR73: every imported module's IR entries of `ext`, by its index, as imported (a
@@ -840,7 +762,7 @@ pub(crate) fn persistent_export_state(
         && let Some(raw) = get_slot(e, env, async_mode, &Name::anonymous(), false)
         && let Some(r) = crate::env::lazy_import::unmodified_export_state(idx, &raw, e.mk_initial())
     {
-        record_state_read(e, true);
+        record_state_read(e);
         return r;
     }
     Ok(persistent_state_ref(
@@ -862,7 +784,7 @@ pub(crate) fn persistent_state_ref(
     gen_recorded: bool,
 ) -> Obj {
     let e = EnvExtension::<Obj>::cast_ref(ext.to_env_extension().as_obj());
-    record_state_read(e, true);
+    record_state_read(e);
     let s = match get_state_port(e, env, async_mode, async_decl, gen_recorded) {
         Some(s) => s,
         None => {
@@ -890,10 +812,6 @@ pub(crate) fn persistent_state_ref(
 pub fn register_const_added(env: LeanEnvironment, n: Name) -> LeanEnvironment {
     if slean_record::recording_enabled() {
         slean_record::const_added(keyed::name_fp(&n));
-    }
-    // spec 043 FR13: the file's constant depends on no import adding one of its name.
-    if slean_record::import_reads::on() {
-        slean_record::import_reads::record_imported(keyed::name_fp(&n), ConstPart::Exists);
     }
     let _ = &n;
 
@@ -1384,10 +1302,8 @@ pub fn aci_to_constant_info(c: AsyncConstantInfo) -> ConstantInfo {
 /// an import's: it is recorded in the frame whichever it is (no edit of the file changes an
 /// imported one).
 pub(crate) fn record_info(n: &Name) {
-    if slean_record::wants_reads() {
-        let name = keyed::name_fp(n);
-        slean_record::import_reads::record_imported(name, ConstPart::Body);
-        slean_record::record_local(name, ConstPart::Body);
+    if slean_record::active() {
+        slean_record::record_local(keyed::name_fp(n), ConstPart::Body);
     }
 }
 /// spec 031 FR88, spec 043 FR5: records what compiled code can read of the environment through the
@@ -1396,7 +1312,7 @@ pub(crate) fn record_info(n: &Name) {
 /// task's value, whichever code projected the task from its structure: a value of another shape is
 /// neither.
 fn record_task_value(v: &Obj) {
-    if !slean_record::wants_reads() {
+    if !slean_record::active() {
         return;
     }
     if is_kernel_env(v) {
@@ -1447,7 +1363,7 @@ pub mod raw_fields {
 
     /// Lean code reads the object field `i` of `o`, an object with as many as a `Kernel.Environment`.
     pub fn record(o: &Obj, i: u32) {
-        if !slean_record::wants_reads() || !is_kernel_env(o) {
+        if !slean_record::active() || !is_kernel_env(o) {
             return;
         }
         match i {
@@ -1999,10 +1915,6 @@ pub fn has_exposed_body(env: LeanEnvironment, n: Name) -> bool {
 /// module index of `constants.map₁` and `importedExtraConsts` (`findConstModIdxCached?`,
 /// `findExtraModIdxCached?`), the latter first for a name that looks like the code generator's.
 pub(crate) fn module_idx_for(env: &LeanEnvironment, n: &Name) -> Option<Nat> {
-    // spec 043 FR13: which module holds `n`, whether any does, is a read of the imports.
-    if slean_record::import_reads::on() {
-        slean_record::import_reads::record_imported(keyed::name_fp(n), ConstPart::Exists);
-    }
     base_get(env).const2_mod_idx().get(n).cloned()
 }
 /// `Environment.getModuleIdxFor? env declName`.

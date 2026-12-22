@@ -70,9 +70,6 @@ pub fn name_parts_fp(parts: &[NamePart<'_>]) -> Fp {
 #[forbid(unsafe_code)]
 pub mod keyed;
 
-/// spec 043 FR13: a run's reads of the state its imports hold.
-pub mod import_reads;
-
 /// spec 043 FR19: what commands do with reference cells they did not make.
 pub mod cells;
 
@@ -496,59 +493,16 @@ pub fn active() -> bool {
     CURRENT.with(|c| !c.borrow().is_empty()) && SUPPRESSED.with(|s| s.get() == 0)
 }
 
-/// Whether a read made now is recorded anywhere: in the current frame ([`active`]) or in the
-/// bound session's reads of imported state (spec 043 FR13, [`import_reads::on`]). The choke points
-/// of reads that may see imported state check it; memos that a frame bypasses check [`active`].
-#[inline]
-pub fn wants_reads() -> bool {
-    import_reads::on() || active()
-}
-
-/// Whose reads are recorded now: the number of the current frame, outside any the number of the
-/// bound session when it sinks its reads of its imports, 0 for no one's (two relaxed loads in a
+/// Whose reads are recorded now: the number of the current frame, 0 for no one's (a relaxed load in a
 /// process that records nothing). What a memo that outlives a command computed from reads it answers
 /// to the reader that made them only: another would have the answer, and not the reads in its
 /// recording (spec 031 FR88).
 #[inline]
 pub fn reader() -> u64 {
-    if !RECORDING.load(std::sync::atomic::Ordering::Relaxed) && !import_reads::sinking() {
+    if !RECORDING.load(std::sync::atomic::Ordering::Relaxed) || SUPPRESSED.with(|s| s.get() != 0) {
         return 0;
     }
-    if !not_suppressed() {
-        return 0;
-    }
-    let frame = CURRENT.with(|c| c.borrow().last().map(|f| f.1));
-    match frame {
-        Some(n) => n,
-        None if import_reads::sinking() => 1 << 63 | slean_rt_core::session::bound_session_id(),
-        None => 0,
-    }
-}
-
-/// Whether this thread records at all (not under [`unrecorded`]).
-#[inline]
-fn not_suppressed() -> bool {
-    SUPPRESSED.with(|s| s.get() == 0)
-}
-
-/// Whether a read can see what a module's imports hold (spec 043 FR13): the reads the bound
-/// session's import reads keep. A constant's reads are sunk by their own choke point, which knows
-/// whether the constant is imported ([`import_reads::record_imported`]).
-#[inline]
-fn crosses_imports(read: &Read) -> bool {
-    matches!(
-        read,
-        Read::Ext { .. }
-            | Read::ExtKey { .. }
-            | Read::Index { .. }
-            | Read::IndexAll { .. }
-            | Read::Consts { .. }
-            | Read::Realized { .. }
-            | Read::IoFile { .. }
-            | Read::IoEnv { .. }
-            | Read::Global { .. }
-            | Read::Volatile
-    )
+    CURRENT.with(|c| c.borrow().last().map_or(0, |f| f.1))
 }
 
 /// Runs `f` in a new frame and returns its result with what it read. Frames nest: the reads of
@@ -936,16 +890,9 @@ fn mix(a: Fp, b: Fp, c: Fp) -> Fp {
 
 /// Records a read of the extension `ext`'s state in the current frame.
 pub fn record_ext(ext: Fp) {
-    import_reads::sink(Read::Ext { ext });
-    record_ext_frame(ext);
-}
-
-/// [`record_ext`] in the current frame only: a read of a state that holds the file's own
-/// entries alone (spec 043 FR13: no read of its imports, whose entries are read apart).
-pub fn record_ext_frame(ext: Fp) {
     if active() {
         trace_whole_read(ext);
-        record_frame_with(Read::Ext { ext }, || ext_version(ext));
+        record_with(Read::Ext { ext }, || ext_version(ext));
     }
 }
 
@@ -980,7 +927,6 @@ fn key_version(ext: Fp, key: Fp) -> Fp {
 /// tag lookup by declaration name, say): it depends on that key's value only, so writes of other
 /// keys do not invalidate it.
 pub fn record_ext_key(ext: Fp, key: Fp) {
-    import_reads::sink(Read::ExtKey { ext, key });
     if active() {
         record_with(Read::ExtKey { ext, key }, || key_fp(ext, key));
     }
@@ -1466,7 +1412,7 @@ pub fn record_local(name: Fp, part: ConstPart) {
 /// changed constants), never by a version.
 pub fn record_consts(part: ConstPart) {
     if active() {
-        record_frame_with(Read::Consts { part }, || ABSENT);
+        record_with(Read::Consts { part }, || ABSENT);
     }
 }
 
@@ -1491,15 +1437,6 @@ pub fn record(read: Read, fp: Fp) {
 /// or wrote), under the frame's lock: the versions behind it are looked up once a key.
 #[inline]
 pub fn record_with(read: Read, fp: impl FnOnce() -> Fp) {
-    if crosses_imports(&read) {
-        import_reads::sink(read);
-    }
-    record_frame_with(read, fp);
-}
-
-/// [`record_with`] in the current frame only.
-#[inline]
-fn record_frame_with(read: Read, fp: impl FnOnce() -> Fp) {
     CURRENT.with(|c| {
         let c = c.borrow();
         let Some(frame) = c.last() else { return };

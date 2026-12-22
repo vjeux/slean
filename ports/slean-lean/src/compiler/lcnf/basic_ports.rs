@@ -1532,14 +1532,11 @@ pub mod entries {
                     .apply(vec![a, decl_name.clone().into_obj()]),
             )
         };
-        // A lookup of `declName` only: spec 043 FR13, sunk as a read of that key of the imports'
-        // state (a frame records the state's read, as before).
-        crate::env::environment::keyed_lookup(
-            lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
-                ext.to_env_extension().as_obj(),
-            ),
-            &decl_name,
-        );
+        crate::env::environment::record_state_read(lean_types::lean::environment::EnvExtension::<
+            Obj,
+        >::cast_ref(
+            ext.to_env_extension().as_obj()
+        ));
         slean_record::unrecorded(|| {
             if let Some(idx) = crate::env::environment::get_module_idx_for_q(&env, &decl_name).get()
             {
