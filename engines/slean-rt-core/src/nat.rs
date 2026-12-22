@@ -891,9 +891,14 @@ pub unsafe extern "C-unwind" fn lean_cstr_to_nat(n: *const c_char) -> lean_obj_r
     }
 }
 
+/// `base ^ e` for a `base` of 1 or more: its odd part by repeated squaring, and a shift for the powers of
+/// two, however big (as GMP's `mpz_pow_ui` does).
 pub fn pow_mag(base: &[u64], mut e: usize) -> Vec<u64> {
+    let zeros = base.iter().take_while(|&&w| w == 0).count();
+    let twos = 64 * zeros + base[zeros].trailing_zeros() as usize;
+    let shift = twos * e;
     let mut result = vec![1u64];
-    let mut b = base.to_vec();
+    let mut b = shr_mag(base, twos);
     while e > 0 {
         if e & 1 == 1 {
             result = mul_mag(&result, &b);
@@ -904,7 +909,7 @@ pub fn pow_mag(base: &[u64], mut e: usize) -> Vec<u64> {
         }
     }
     trim(&mut result);
-    result
+    shl_mag(&result, shift)
 }
 
 /// `gcd a b` of magnitudes: Lehmer's algorithm (Knuth, TAOCP vol. 2, 4.5.2, Algorithm L; HAC
