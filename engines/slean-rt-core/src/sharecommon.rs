@@ -403,35 +403,16 @@ impl Hasher for PassHasher {
 
 type Pass = BuildHasherDefault<PassHasher>;
 
-/// This table's hash of a constructor object of header `(tag, other)` whose data past the header
-/// is `len` bytes read as `words` (the last one zero past `len`): FxHash's word step, then a final
-/// mix for the table's top bits. A constructor is only ever compared with constructors, so it
-/// need not agree with `lean_sharecommon_hash`.
-#[inline]
-fn ctor_hash(tag: u8, other: u32, words: &[u64], len: usize) -> u64 {
-    const K: u64 = 0x517c_c1b7_2722_0a95;
-    let mut h = ((tag as u64) | (other as u64) << 8 | (len as u64) << 40).wrapping_mul(K);
-    for &w in &words[..len.div_ceil(8)] {
-        h = (h.rotate_left(5) ^ w).wrapping_mul(K);
-    }
-    h ^ (h >> 29)
-}
-
 /// An array or constructor object whose copy waits for its children's shared versions: the walk's own
 /// stack, not the thread's (spec 010 FR74), so that a list of any length can be shared.
 struct Waiting {
     /// The object.
     a: *mut lean_object,
-    /// Where its copy's data starts in [`ShareCommonQuick::words`]: the data as it will lie past the
-    /// copy's header for a constructor (spec 010 FR40: a member of the set equal to the copy is found
-    /// without allocating it, which most visited nodes of a term with repeated subterms would free
-    /// again right away), the elements alone for an array.
-    base: usize,
-    /// Its children, how many it has and how many of their shared versions are there.
+    /// Its children, and how many it has.
     children: *const *mut lean_object,
     count: usize,
-    done: usize,
-    array: bool,
+    /// Where the shared versions of those done start in [`ShareCommonQuick::shared`].
+    base: usize,
 }
 
 /// Takes a reference to a single-threaded object of the cache or the set; overflowing the count
@@ -453,15 +434,11 @@ unsafe fn inc_st(o: *mut lean_object) {
 #[derive(Default)]
 pub struct ShareCommonQuick {
     cache: HashMap<usize, *mut lean_object, Pass>,
-    /// The hash-consed objects with their structural hashes (`lean_sharecommon_hash`), each
-    /// computed once: neither a lookup followed by an insertion nor the table's growth hashes an
-    /// object again.
+    /// The hash-consed objects with their structural hashes (`lean_sharecommon_hash`).
     set: hashbrown::HashTable<(u64, *mut lean_object)>,
-    /// Also look `a` up in the set (when the input may contain already hash-consed terms).
-    pub check_set: bool,
-    /// The objects being copied, outermost first, and their copies' data.
+    /// The objects being copied, outermost first, and their children's shared versions, owned.
     waiting: Vec<Waiting>,
-    words: Vec<u64>,
+    shared: Vec<*mut lean_object>,
 }
 
 impl ShareCommonQuick {
@@ -485,36 +462,14 @@ impl ShareCommonQuick {
 
     /// # Safety
     /// `a` is a live heap object reached from the argument being shared (borrowed).
-    unsafe fn check_cache(&mut self, a: *mut lean_object) -> Option<*mut lean_object> {
+    unsafe fn check_cache(&self, a: *mut lean_object) -> Option<*mut lean_object> {
         unsafe {
             if lean_is_exclusive(a) {
                 return None;
             }
-            if let Some(&r) = self.cache.get(&(a as usize)) {
-                inc_st(r);
-                return Some(r);
-            }
-            if self.check_set {
-                // The hash `a` has in the table: `ctor_hash` of its data for a constructor.
-                let tag = lean_ptr_tag(a);
-                let h = if tag > LeanMaxCtorTag {
-                    lean_sharecommon_hash(a)
-                } else {
-                    let len = crate::object::lean_object_data_byte_size(a) - HEADER;
-                    let mut data = vec![0u64; len.div_ceil(8)];
-                    core::ptr::copy_nonoverlapping(
-                        (a as *const u8).add(HEADER),
-                        data.as_mut_ptr() as *mut u8,
-                        len,
-                    );
-                    ctor_hash(tag, lean_ptr_other(a), &data, len)
-                };
-                if let Some(r) = self.find(h, a) {
-                    inc_st(r);
-                    return Some(r);
-                }
-            }
-            None
+            let &r = self.cache.get(&(a as usize))?;
+            inc_st(r);
+            Some(r)
         }
     }
 
@@ -562,85 +517,30 @@ impl ShareCommonQuick {
         }
     }
 
-    /// The copy of the array `w.a` over its shared elements, now all there.
+    /// The shared version of the array or constructor object `w.a`, whose children's are all there: its
+    /// copy over them, or the object of the set that equals it.
     ///
     /// # Safety
-    /// `w` is the innermost waiting object, an array, taken off the stack.
-    unsafe fn finish_array(&mut self, w: Waiting) -> *mut lean_object {
-        // SAFETY: `w.a` is live and unmodified ([`Self::visit`]'s contract); the elements' shared
+    /// `w` is the innermost waiting object, taken off the stack.
+    unsafe fn finish(&mut self, w: Waiting) -> *mut lean_object {
+        // SAFETY: `w.a` is live and unmodified ([`Self::visit`]'s contract); the children's shared
         // versions, owned, move into the copy.
         unsafe {
-            let new_a = lean_alloc_array(w.count, w.count);
-            for (i, c) in self.words.drain(w.base..).enumerate() {
-                lean_array_set_core(new_a, i, c as usize as *mut lean_object);
+            let array = lean_ptr_tag(w.a) == LeanArray;
+            let new_a = if array {
+                lean_alloc_array(w.count, w.count)
+            } else {
+                copy_ctor_shell(w.a)
+            };
+            for (i, c) in self.shared.drain(w.base..).enumerate() {
+                if array {
+                    lean_array_set_core(new_a, i, c);
+                } else {
+                    // fits: a constructor's fields
+                    lean_ctor_set(new_a, i as u32, c);
+                }
             }
             self.save(w.a, new_a)
-        }
-    }
-
-    /// The copy of the constructor object `w.a` over its shared children, now all there, built only
-    /// when the set has no equal object: its data is hashed, then compared byte for byte with the
-    /// set's members of that hash, as `lean_sharecommon_eq` compares them with the copy (same tag,
-    /// field count and size: a constructor object holds no big number).
-    ///
-    /// # Safety
-    /// `w` is the innermost waiting object, a constructor, taken off the stack.
-    unsafe fn finish_ctor(&mut self, w: Waiting) -> *mut lean_object {
-        // SAFETY: `w.a` is live and unmodified ([`Self::visit`]'s contract), and so are the set's
-        // members; the children's shared versions, owned, move into the copy or are released.
-        unsafe {
-            let (a, n) = (w.a, w.count);
-            let sz = crate::object::lean_object_data_byte_size(a);
-            let (tag, other) = (lean_ptr_tag(a), lean_ptr_other(a));
-            let len = sz - HEADER;
-            let words = &self.words[w.base..];
-            let h = ctor_hash(tag, other, words, len);
-            let found = self
-                .set
-                .find(h, |&(h2, b)| {
-                    // Same header and size, then the data a word at a time, the tail byte by byte
-                    // (the object may end before its last word does): `lean_sharecommon_eq`'s
-                    // relation for constructors.
-                    if h2 != h
-                        || lean_ptr_tag(b) != tag
-                        || lean_ptr_other(b) != other
-                        || crate::object::lean_object_data_byte_size(b) != sz
-                    {
-                        return false;
-                    }
-                    let p = (b as *const u8).add(HEADER);
-                    let (full, rem) = (len / 8, len % 8);
-                    (0..full).all(|i| (p.add(8 * i) as *const u64).read_unaligned() == words[i])
-                        && (rem == 0
-                            || core::slice::from_raw_parts(p.add(8 * full), rem)
-                                == &words[full].to_le_bytes()[..rem])
-                })
-                .map(|&(_, b)| b);
-            let children = words[..n].iter().map(|&c| c as usize as *mut lean_object);
-            let result = match found {
-                Some(r) => {
-                    // The copy would have held these references and been freed at once.
-                    for c in children {
-                        lean_dec(c);
-                    }
-                    inc_st(r);
-                    r
-                }
-                None => {
-                    let new_a = copy_ctor_shell(a);
-                    for (i, c) in children.enumerate() {
-                        // fits: a constructor's fields
-                        lean_ctor_set(new_a, i as u32, c);
-                    }
-                    self.insert(h, new_a);
-                    new_a
-                }
-            };
-            self.words.truncate(w.base);
-            if !lean_is_exclusive(a) {
-                self.cache.insert(a as usize, result);
-            }
-            result
         }
     }
 
@@ -668,34 +568,16 @@ impl ShareCommonQuick {
             if let Some(r) = self.check_cache(a) {
                 return Some(r);
             }
-            let base = self.words.len();
-            let array = tag == LeanArray;
-            let (children, count) = if array {
-                let n = lean_array_size(a);
-                self.words.resize(base + n, 0);
-                (lean_array_cptr(a), n)
+            let (children, count) = if tag == LeanArray {
+                (lean_array_cptr(a), lean_array_size(a))
             } else {
-                let n = lean_ctor_num_objs(a) as usize;
-                let len = crate::object::lean_object_data_byte_size(a) - HEADER;
-                // room for the fields, then the scalars as they are, a word at a time
-                self.words.resize(base + n, 0);
-                let scalars = (a as *const u8).add(HEADER + 8 * n);
-                let bytes = len - 8 * n;
-                for at in (0..bytes).step_by(8) {
-                    let mut word = [0; 8];
-                    let k = (bytes - at).min(8);
-                    core::ptr::copy_nonoverlapping(scalars.add(at), word.as_mut_ptr(), k);
-                    self.words.push(u64::from_ne_bytes(word));
-                }
-                (lean_ctor_obj_cptr(a), n)
+                (lean_ctor_obj_cptr(a), lean_ctor_num_objs(a) as usize)
             };
             self.waiting.push(Waiting {
                 a,
-                base,
                 children,
                 count,
-                done: 0,
-                array,
+                base: self.shared.len(),
             });
             None
         }
@@ -707,8 +589,8 @@ impl ShareCommonQuick {
     /// `a` is a scalar or a live object (borrowed) that stays alive and unmodified while `self` is
     /// used (the cache keys its sub-objects by address).
     pub unsafe fn visit(&mut self, a: *mut lean_object) -> *mut lean_object {
-        // SAFETY: `a` and all it reaches are live and unmodified (the caller's); a waiting object's
-        // `done` child is one of its children.
+        // SAFETY: `a` and all it reaches are live and unmodified (the caller's); a waiting object has as
+        // many children as it says.
         unsafe {
             let outer = self.waiting.len();
             if let Some(r) = self.enter(a) {
@@ -716,27 +598,24 @@ impl ShareCommonQuick {
             }
             'object: loop {
                 let at = self.waiting.len() - 1;
-                let w = &self.waiting[at];
-                let (base, children, count) = (w.base, w.children, w.count);
-                for i in w.done..count {
+                let &Waiting {
+                    children,
+                    count,
+                    base,
+                    ..
+                } = &self.waiting[at];
+                for i in self.shared.len() - base..count {
                     let Some(r) = self.enter(*children.add(i)) else {
-                        self.waiting[at].done = i;
                         continue 'object;
                     };
-                    self.words[base + i] = r as usize as u64;
+                    self.shared.push(r);
                 }
                 let w = self.waiting.pop().expect("the object");
-                let r = if w.array {
-                    self.finish_array(w)
-                } else {
-                    self.finish_ctor(w)
-                };
+                let r = self.finish(w);
                 if at == outer {
                     return r;
                 }
-                let parent = self.waiting.last_mut().expect("what it is a child of");
-                self.words[parent.base + parent.done] = r as usize as u64;
-                parent.done += 1;
+                self.shared.push(r);
             }
         }
     }
