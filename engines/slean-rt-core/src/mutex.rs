@@ -8,7 +8,10 @@
 
 use crate::abi;
 use crate::frame::{Borrowed, External, Owned, class_once};
-use slean_base::sync::{Condvar, Mutex, MutexGuard, OnceLock};
+use crate::session::{self, SessionLocal};
+use slean_base::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
+use std::any::Any;
+use std::collections::HashMap;
 use std::sync::atomic::{
     AtomicBool, AtomicIsize, AtomicU64, AtomicUsize,
     Ordering::{Relaxed, SeqCst},
@@ -64,6 +67,55 @@ impl Parking {
     }
 }
 
+/// What an external object of one of these types holds.
+pub struct Made<L> {
+    lock: L,
+    /// Whether it was made before any session of this process was, by a `builtin_initialize`: every
+    /// session's code reaches it.
+    global: bool,
+}
+
+/// A new object holding an `L` that nobody has. A global one is never freed, so that no later one gets its
+/// address ([`OWN`]).
+fn made<L: Default>() -> Owned
+where
+    Made<L>: External,
+{
+    let global = session::tracking();
+    let made = Owned::external(Made {
+        lock: L::default(),
+        global,
+    });
+    if global {
+        made.mark_persistent();
+    }
+    made
+}
+
+/// spec 044 FR6: a session's own instances of the global locks it used, by the global one's address.
+static OWN: SessionLocal<Mutex<HashMap<usize, Arc<dyn Any + Send + Sync>>>> = SessionLocal::new();
+
+/// `f` on what the object `o` holds: on the bound session's own instance of a global one, made on first
+/// use, so that no session waits for another.
+fn with<L, R>(o: Borrowed<'_>, f: impl FnOnce(&L) -> R) -> R
+where
+    L: Default + Send + Sync + 'static,
+    Made<L>: External,
+{
+    let made: &Made<L> = o.external().expect("an object of Std.Sync's");
+    if !made.global || !session::bound() {
+        return f(&made.lock);
+    }
+    let at = made as *const Made<L> as usize;
+    let own = OWN.with(|own| {
+        state(own)
+            .entry(at)
+            .or_insert_with(|| Arc::new(L::default()))
+            .clone()
+    });
+    f(own.downcast_ref().expect("one type at an address"))
+}
+
 /// `Std.BaseMutex`: locked or not.
 #[derive(Default)]
 pub struct BaseMutex {
@@ -88,7 +140,7 @@ impl BaseMutex {
     }
 }
 
-impl External for BaseMutex {
+impl External for Made<BaseMutex> {
     fn class() -> *mut crate::lean::lean_external_class {
         static C: OnceLock<usize> = OnceLock::new();
         class_once::<Self>(&C)
@@ -105,7 +157,16 @@ pub struct BaseCondvar {
     cv: Condvar,
 }
 
-impl External for BaseCondvar {
+impl BaseCondvar {
+    /// Counts a notification: whether somebody waits for one.
+    fn notified(&self) -> bool {
+        let mut n = state(&self.counts);
+        n.0 += 1;
+        n.1 > 0
+    }
+}
+
+impl External for Made<BaseCondvar> {
     fn class() -> *mut crate::lean::lean_external_class {
         static C: OnceLock<usize> = OnceLock::new();
         class_once::<Self>(&C)
@@ -149,9 +210,26 @@ impl BaseRecursiveMutex {
         }
         taken
     }
+    fn lock(&self) {
+        let me = thread_token();
+        if !self.try_take(me) {
+            self.parking.wait_until(|| self.try_take(me));
+        }
+    }
+    /// Only its owner unlocks it (another thread's unlock does nothing).
+    fn unlock(&self) {
+        if self.owner.load(SeqCst) == thread_token() {
+            let depth = self.depth.load(Relaxed) - 1;
+            self.depth.store(depth, Relaxed);
+            if depth == 0 {
+                self.owner.store(0, SeqCst);
+                self.parking.wake_one();
+            }
+        }
+    }
 }
 
-impl External for BaseRecursiveMutex {
+impl External for Made<BaseRecursiveMutex> {
     fn class() -> *mut crate::lean::lean_external_class {
         static C: OnceLock<usize> = OnceLock::new();
         class_once::<Self>(&C)
@@ -181,54 +259,58 @@ impl BaseSharedMutex {
         }
         false
     }
+    fn write(&self) {
+        if !self.try_write() {
+            self.parking.wait_until(|| self.try_write());
+        }
+    }
+    fn unlock_write(&self) {
+        self.holders.store(0, SeqCst);
+        self.parking.wake_all();
+    }
+    fn read(&self) {
+        if !self.try_read() {
+            self.parking.wait_until(|| self.try_read());
+        }
+    }
+    fn unlock_read(&self) {
+        if self.holders.fetch_sub(1, SeqCst) == 1 {
+            // the last reader: a writer may wait
+            self.parking.wake_all();
+        }
+    }
 }
 
-impl External for BaseSharedMutex {
+impl External for Made<BaseSharedMutex> {
     fn class() -> *mut crate::lean::lean_external_class {
         static C: OnceLock<usize> = OnceLock::new();
         class_once::<Self>(&C)
     }
 }
 
-fn mutex(m: Borrowed<'_>) -> &BaseMutex {
-    m.external().expect("a Std.Mutex")
-}
-
-fn condvar(c: Borrowed<'_>) -> &BaseCondvar {
-    c.external().expect("a Std.Condvar")
-}
-
-fn rec_mutex(m: Borrowed<'_>) -> &BaseRecursiveMutex {
-    m.external().expect("a Std.RecursiveMutex")
-}
-
-fn shared_mutex(m: Borrowed<'_>) -> &BaseSharedMutex {
-    m.external().expect("a Std.SharedMutex")
-}
-
 #[abi(frame)]
 pub fn lean_io_basemutex_new() -> Owned {
-    Owned::external(BaseMutex::default())
+    made::<BaseMutex>()
 }
 
 #[abi(frame)]
 pub fn lean_io_basemutex_lock(m: Borrowed<'_>) {
-    mutex(m).lock()
+    with(m, BaseMutex::lock)
 }
 
 #[abi(frame)]
 pub fn lean_io_basemutex_try_lock(m: Borrowed<'_>) -> bool {
-    mutex(m).try_lock()
+    with(m, BaseMutex::try_lock)
 }
 
 #[abi(frame)]
 pub fn lean_io_basemutex_unlock(m: Borrowed<'_>) {
-    mutex(m).unlock()
+    with(m, BaseMutex::unlock)
 }
 
 #[abi(frame)]
 pub fn lean_io_condvar_new() -> Owned {
-    Owned::external(BaseCondvar::default())
+    made::<BaseCondvar>()
 }
 
 /// `Condvar.wait c m`: releases `m` (which the caller holds), waits for a notification and takes `m`
@@ -236,118 +318,91 @@ pub fn lean_io_condvar_new() -> Owned {
 /// notifier takes too, so a notification made once `m` is free is not missed.
 #[abi(frame)]
 pub fn lean_io_condvar_wait(c: Borrowed<'_>, m: Borrowed<'_>) {
-    let (c, m) = (condvar(c), mutex(m));
-    crate::task::waiting(|| {
-        let mut n = state(&c.counts);
-        let seen = n.0;
-        n.1 += 1;
-        m.unlock();
-        while n.0 == seen {
-            n = wait(&c.cv, n);
-        }
-        n.1 -= 1;
-    });
-    m.lock();
+    let wait = |c: &BaseCondvar, m: &BaseMutex| {
+        crate::task::waiting(|| {
+            let mut n = state(&c.counts);
+            let seen = n.0;
+            n.1 += 1;
+            m.unlock();
+            while n.0 == seen {
+                n = wait(&c.cv, n);
+            }
+            n.1 -= 1;
+        });
+        m.lock();
+    };
+    with(c, |c| with(m, |m| wait(c, m)))
 }
 
 #[abi(frame)]
 pub fn lean_io_condvar_notify_one(c: Borrowed<'_>) {
-    let c = condvar(c);
-    let mut n = state(&c.counts);
-    n.0 += 1;
-    if n.1 > 0 {
-        drop(n);
-        c.cv.notify_one();
-    }
+    with(c, |c: &BaseCondvar| {
+        if c.notified() {
+            c.cv.notify_one();
+        }
+    })
 }
 
 #[abi(frame)]
 pub fn lean_io_condvar_notify_all(c: Borrowed<'_>) {
-    let c = condvar(c);
-    let mut n = state(&c.counts);
-    n.0 += 1;
-    if n.1 > 0 {
-        drop(n);
-        c.cv.notify_all();
-    }
+    with(c, |c: &BaseCondvar| {
+        if c.notified() {
+            c.cv.notify_all();
+        }
+    })
 }
 
 #[abi(frame)]
 pub fn lean_io_baserecmutex_new() -> Owned {
-    Owned::external(BaseRecursiveMutex::default())
+    made::<BaseRecursiveMutex>()
 }
 
 #[abi(frame)]
 pub fn lean_io_baserecmutex_lock(m: Borrowed<'_>) {
-    let m = rec_mutex(m);
-    let me = thread_token();
-    if !m.try_take(me) {
-        m.parking.wait_until(|| m.try_take(me));
-    }
+    with(m, BaseRecursiveMutex::lock)
 }
 
 #[abi(frame)]
 pub fn lean_io_baserecmutex_try_lock(m: Borrowed<'_>) -> bool {
-    rec_mutex(m).try_take(thread_token())
+    with(m, |m: &BaseRecursiveMutex| m.try_take(thread_token()))
 }
 
 #[abi(frame)]
 pub fn lean_io_baserecmutex_unlock(m: Borrowed<'_>) {
-    let m = rec_mutex(m);
-    // only its owner unlocks it (another thread's unlock does nothing)
-    if m.owner.load(SeqCst) == thread_token() {
-        let depth = m.depth.load(Relaxed) - 1;
-        m.depth.store(depth, Relaxed);
-        if depth == 0 {
-            m.owner.store(0, SeqCst);
-            m.parking.wake_one();
-        }
-    }
+    with(m, BaseRecursiveMutex::unlock)
 }
 
 #[abi(frame)]
 pub fn lean_io_basesharedmutex_new() -> Owned {
-    Owned::external(BaseSharedMutex::default())
+    made::<BaseSharedMutex>()
 }
 
 #[abi(frame)]
 pub fn lean_io_basesharedmutex_write(m: Borrowed<'_>) {
-    let m = shared_mutex(m);
-    if !m.try_write() {
-        m.parking.wait_until(|| m.try_write());
-    }
+    with(m, BaseSharedMutex::write)
 }
 
 #[abi(frame)]
 pub fn lean_io_basesharedmutex_try_write(m: Borrowed<'_>) -> bool {
-    shared_mutex(m).try_write()
+    with(m, BaseSharedMutex::try_write)
 }
 
 #[abi(frame)]
 pub fn lean_io_basesharedmutex_unlock_write(m: Borrowed<'_>) {
-    let m = shared_mutex(m);
-    m.holders.store(0, SeqCst);
-    m.parking.wake_all();
+    with(m, BaseSharedMutex::unlock_write)
 }
 
 #[abi(frame)]
 pub fn lean_io_basesharedmutex_read(m: Borrowed<'_>) {
-    let m = shared_mutex(m);
-    if !m.try_read() {
-        m.parking.wait_until(|| m.try_read());
-    }
+    with(m, BaseSharedMutex::read)
 }
 
 #[abi(frame)]
 pub fn lean_io_basesharedmutex_try_read(m: Borrowed<'_>) -> bool {
-    shared_mutex(m).try_read()
+    with(m, BaseSharedMutex::try_read)
 }
 
 #[abi(frame)]
 pub fn lean_io_basesharedmutex_unlock_read(m: Borrowed<'_>) {
-    let m = shared_mutex(m);
-    if m.holders.fetch_sub(1, SeqCst) == 1 {
-        // the last reader: a writer may wait
-        m.parking.wake_all();
-    }
+    with(m, BaseSharedMutex::unlock_read)
 }
