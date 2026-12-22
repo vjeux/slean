@@ -9,6 +9,7 @@ fn within(s: &Arc<Session>, f: impl FnOnce()) {
         Ok(()) => {}
         Err(Ended::Panic(m)) => panic!("{m}"),
         Err(Ended::Exit(c)) => panic!("exit {c}"),
+        Err(Ended::Stopped(how)) => panic!("exit {}", how.code()),
     }
 }
 

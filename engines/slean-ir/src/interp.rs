@@ -84,10 +84,9 @@ fn raise(msg: String, kind: ErrorKind) -> ! {
     }
     #[cfg(panic = "abort")]
     {
-        eprintln!(
+        slean_base::panic::abort_with(&format!(
             "slean: an interpreter error in a closure called from compiled code, which a release build cannot unwind to its handler: {msg}"
-        );
-        std::process::abort()
+        ))
     }
     #[cfg(not(panic = "abort"))]
     std::panic::resume_unwind(Box::new(InterpError(msg, kind)))
@@ -238,8 +237,9 @@ pub mod cxx {
         };
         let Some(abi) = abi() else {
             // As libstdc++'s `std::terminate` reports an uncaught exception.
-            eprintln!("terminate called after throwing an instance of '{class}'\n  what():  {msg}");
-            std::process::abort()
+            slean_base::panic::abort_with(&format!(
+                "terminate called after throwing an instance of '{class}'\n  what():  {msg}"
+            ))
         };
         let c = CString::new(msg.replace('\0', " ")).unwrap_or_default();
         // SAFETY: the C++ ABI: storage from `__cxa_allocate_exception`, constructed by

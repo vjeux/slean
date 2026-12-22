@@ -414,8 +414,7 @@ pub fn decl_pap(boxed: &str, arity: u32, fixed: Vec<Obj>) -> crate::closure::Clo
     let name = CString::new(boxed).expect("a C symbol");
     let f = crate::dynsym::dlsym_addr(&name) as *const c_void;
     if f.is_null() {
-        eprintln!("slean: {boxed} is not linked");
-        std::process::abort();
+        slean_base::panic::abort_with(&format!("slean: {boxed} is not linked"));
     }
     // SAFETY: `dlsym_addr` searches the executable/loaded modules; a found boxed entry takes
     // `arity` boxed arguments, of which `fixed` (owned objects, fewer than `arity`, checked by
@@ -431,8 +430,7 @@ pub fn decl_global(global: &str) -> Obj {
         crate::dynsym::dlsym_addr(&std::ffi::CString::new(global).expect("a C symbol"))
     });
     if addr == 0 {
-        eprintln!("slean: {global} is not linked");
-        std::process::abort();
+        slean_base::panic::abort_with(&format!("slean: {global} is not linked"));
     }
     // SAFETY: `addr` is a `lean_object*` variable of the executable, a constant's global, which
     // its module's initializer set before the module's registrations run (Lean's order); the

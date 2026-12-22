@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod left_tasks;
+mod one_ends;
 
 /// `cargo xtask lake-slean-check [--slean BIN]`.
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -6034,6 +6035,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a file ends as `lean`'s process does, whatever tasks it leaves (spec 044 FR39)",
         left_wrong.is_empty(),
         left_wrong.join("\n"),
+    );
+    // 105. Modules whose `lean` ends in the middle, beside healthy ones: see [`one_ends`].
+    let ends_wrong = one_ends::wrong(&scratch.join("one-ends"), &lake, native_env[0])?;
+    step(
+        105,
+        "a module whose `lean` ends in the middle fails alone (spec 044 FR10)",
+        ends_wrong.is_empty(),
+        ends_wrong.join("\n"),
     );
     // 89. Each workspace elaborates its own configuration (spec 031 FR120): see
     // [`configurations_of_their_workspaces`].

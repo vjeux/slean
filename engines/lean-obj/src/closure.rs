@@ -92,11 +92,10 @@ fn local_class() -> *mut lean_external_class {
     unsafe impl Sync for Class {}
     static CLASS: OnceLock<Class> = OnceLock::new();
     unsafe extern "C-unwind" fn foreach(_: *mut c_void, _: *mut lean_object) {
-        eprintln!(
+        slean_base::panic::abort_with(
             "slean: a thread-local Rust closure (Closure::from_fn_local) was marked multi-threaded \
-             or persistent; capture its Lean values through Closure::from_fn_with (spec 003 FR13)"
-        );
-        std::process::abort()
+             or persistent; capture its Lean values through Closure::from_fn_with (spec 003 FR13)",
+        )
     }
     CLASS
         .get_or_init(|| Class(lean_register_external_class(Some(finalize), Some(foreach))))
@@ -799,8 +798,9 @@ fn abort_on_panic(e: Box<dyn std::any::Any + Send>) -> ! {
         .map(|s| s.to_string())
         .or_else(|| e.downcast_ref::<String>().cloned())
         .unwrap_or_else(|| "a non-string panic payload".to_string());
-    eprintln!("slean: a Rust panic reached compiled Lean code through a closure: {msg}");
-    std::process::abort()
+    slean_base::panic::abort_with(&format!(
+        "slean: a Rust panic reached compiled Lean code through a closure: {msg}"
+    ))
 }
 
 /// A monadic closure's own arguments split as its function takes them: the own arguments, the
