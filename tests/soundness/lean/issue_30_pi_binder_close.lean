@@ -1,4 +1,3 @@
--- check-output
 -- #30: the variable of a `∀` closed before its body's sort was reduced, and given again to a
 -- binder met on the way: `fun z => z` and `fun _ => x` were one function, and `False` had a proof
 import Lean

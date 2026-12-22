@@ -12,8 +12,12 @@
 //!    language server and the REPL of step 2. Stock Lean comes without a REPL: slean's must agree with
 //!    stock `lean`.
 
-use crate::soundness_corpus::{CaseFailure, ToolchainBins, extract_axiom_lines};
+use crate::soundness_corpus::{
+    CaseFailure, RUN_TIMEOUT, ToolchainBins, extract_axiom_lines, run_ended, two_verdicts,
+};
 use serde_json::{Value, json};
+use slean_oracle::process::Spec;
+use slean_oracle::toolchain::clean_env;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -283,15 +287,16 @@ impl Environment {
 
     /// Runs `lake` with `args` in `work`: its exit code and its output.
     fn lake(&self, work: &Path, args: &[&str]) -> Result<(i32, String), String> {
-        let out = self
-            .command(work, args)
-            .output()
-            .map_err(|e| format!("{}: {e}", self.bin.join("lake").display()))?;
-        let text = [&out.stdout, &out.stderr].map(|b| String::from_utf8_lossy(b).into_owned());
-        let text = text.concat();
-        match crate::soundness_corpus::two_verdicts(&text) {
+        let mut spec = clean_env(Spec::new(self.bin.join("lake"), work))
+            .args(args)
+            .timeout(RUN_TIMEOUT);
+        for (k, v) in &self.vars {
+            spec = spec.env(k, v);
+        }
+        let (code, said) = run_ended(spec, &work.join(".run"))?;
+        match two_verdicts(&said) {
             Some(l) => Err(l),
-            None => Ok((out.status.code().unwrap_or(CRASHED), text)),
+            None => Ok((code, said)),
         }
     }
 }

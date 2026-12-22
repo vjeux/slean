@@ -617,7 +617,7 @@ fn write_verdict(out: &Path, name: &str, v: &Verdict) -> Result<PathBuf, String>
 }
 
 /// Runs `cmd`, its output passed through; `Err` with its exit status when it fails.
-fn run_check(mut cmd: Command) -> Result<(), String> {
+pub(crate) fn run_check(mut cmd: Command) -> Result<(), String> {
     let st = cmd.status().map_err(|e| format!("{cmd:?}: {e}"))?;
     if st.success() {
         Ok(())

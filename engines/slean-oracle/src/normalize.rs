@@ -180,7 +180,8 @@ pub use slean_olean::equiv::alpha_ids;
 pub use slean_olean::equiv::same_up_to_ids as same_messages;
 
 /// `text` without the native stacks panics print after their messages (`backtrace:`, then a line for
-/// each frame, ending in its address): no two builds have the same.
+/// each frame, ending in its address): no two builds have the same. Threads that panic at once write between
+/// each other's lines.
 fn without_backtraces(text: &str) -> String {
     // (a frame in code of no file, as compiled at run time, is its address alone)
     let address = |l: &str| {
@@ -188,14 +189,23 @@ fn without_backtraces(text: &str) -> String {
         let digits = last.strip_prefix("[0x").and_then(|d| d.strip_suffix(']'));
         digits.is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_hexdigit()))
     };
-    let frame = |l: &&str| *l == "(stack trace unavailable)" || address(l);
+    let frame = |l: &str| l == "(stack trace unavailable)" || address(l);
+    let starts = |l: &str| l.trim_end() == "backtrace:";
+    let panic = |l: &str| l.starts_with("PANIC at ");
     let mut lines = text.split('\n').peekable();
     let mut out = Vec::new();
     while let Some(l) = lines.next() {
-        if l.trim_end() == "backtrace:" && lines.peek().is_some_and(frame) {
-            while lines.next_if(frame).is_some() {}
-        } else {
+        let next = lines
+            .peek()
+            .is_some_and(|n| frame(n) || starts(n) || panic(n));
+        if !(starts(l) && next) {
             out.push(l);
+            continue;
+        }
+        while let Some(l) = lines.next_if(|l| frame(l) || starts(l) || panic(l)) {
+            if panic(l) {
+                out.push(l);
+            }
         }
     }
     out.join("\n")
@@ -727,6 +737,13 @@ mod tests {
             assert!(!same_output(a, b), "one side alone panics");
         }
         assert!(!same_output("backtrace:\nx", "backtrace:\ny"), "no stack");
+        // Two threads at once, then one after the other; and one panic too few.
+        let one = "PANIC at f M:1:2: no\n";
+        let (start, frame) = ("backtrace:\n", "/lib/a.so(f+0x6e) [0x7f3e]\n");
+        let at_once = [one, start, one, frame, start, frame, frame, "b"].concat();
+        let in_turn = [one, start, frame, frame, one, start, frame, "b"].concat();
+        assert!(same_output(&at_once, &in_turn));
+        assert!(!same_output(&at_once, &[one, start, frame, "b"].concat()));
         let compiled = slean.replace(
             "(stack trace unavailable)",
             "[0x7f84]\n/bin/lean(+0x3c) [0x56]",
