@@ -1562,7 +1562,7 @@ pub(crate) fn verdicts_agree(cached: Said, fresh: Said) -> bool {
 /// spec 014 FR81: under `SLEAN_DEBUG=recheck`, each declaration of `todo` the check gave a verdict
 /// (every one when it ran to its end, `complete`; else its failures) is checked again by a worker
 /// of its own: its own buffers and session, closed values off, nothing learnt from another
-/// declaration (no session memo, constant cache or derived rule of an earlier check). A different
+/// declaration (no session memo or constant cache of an earlier check). A different
 /// verdict panics, naming the declaration and both verdicts; a fresh check that reaches a limit
 /// the cached one did not is reported on standard error.
 #[allow(clippy::too_many_arguments)]

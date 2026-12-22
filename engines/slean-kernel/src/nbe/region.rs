@@ -25,7 +25,7 @@
 //!
 //! A region is kept (its log stays for the regions around it) when it made little, when its
 //! result is a closure or a neutral term over what it made, after an error, or when it did
-//! something the log cannot undo (a derived rule, spec 014 FR22, or a free variable still in
+//! something the log cannot undo (a free variable still in
 //! scope, or a free variable of a local declaration from before it that it opened and that is
 //! still in scope): then none of the regions around it rolls back either. `debug_assertions` builds check
 //! after each rollback that no table, cache, memo or node names a value, environment or
@@ -154,7 +154,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             && (self.region_from == usize::MAX || self.big_bytes < REGION_BIG_FROM))
             || self.regions >= MAX_REGIONS
             || self.debug
-            || self.derived.exploring
             || self.open(v)
         {
             return None;
