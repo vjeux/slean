@@ -2656,3 +2656,42 @@ fn a_kernel_question_with_the_wrong_number_of_terms_is_refused() {
     assert!(ask(Query::Check, vec![prop]).is_ok());
     assert!(ask(Query::IsDefEq, vec![prop, prop]).is_ok());
 }
+
+/// spec 002 FR38: `slean-kcheck --only NAME` picks the declaration of that name as Lean writes it: a name of one
+/// component that holds a `.` is another constant than that of its parts, and a private declaration's name has
+/// a number.
+#[test]
+fn a_declaration_is_found_by_the_name_lean_writes() {
+    use slean_term::LevelId;
+    let store = Store::new();
+    let mut b = store.builder();
+    let prop = b.mk_sort(LevelId::ZERO);
+    let root = NameId::ANONYMOUS;
+    let nat = b.mk_name_str(root, "Nat");
+    let private = b.mk_name_str(root, "_private");
+    let module = b.mk_name_str(private, "M");
+    let zero = b.mk_name_num(module, 0);
+    let names = [
+        b.mk_name_str(root, "Nat.add"),
+        b.mk_name_str(nat, "add"),
+        b.mk_name_str(zero, "f"),
+    ];
+    let decls = names.map(|name| {
+        ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+            cval: ConstantVal {
+                name,
+                level_params: vec![],
+                ty: prop,
+            },
+            is_unsafe: false,
+        }))
+    });
+    let frozen = store.freeze();
+    let find = |name: &str| slean_kernel::find_decl(&frozen, &decls, name);
+    assert_eq!(find("«Nat.add»"), Some(0));
+    assert_eq!(find("Nat.add"), Some(1));
+    assert_eq!(find("_private.M.0.f"), Some(2));
+    for other in ["add", "f", "Nat", "M.0.f", "x.Nat.add", ""] {
+        assert_eq!(find(other), None, "{other}");
+    }
+}

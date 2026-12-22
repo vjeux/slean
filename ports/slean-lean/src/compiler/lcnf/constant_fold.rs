@@ -7,6 +7,7 @@
 //! `registerFolder` runs as its Lean closure.
 
 use crate::core::rt::names::name;
+use crate::data::names::lean_constant_text;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::Name;
@@ -1665,7 +1666,7 @@ pub(crate) fn folder_kind(decl_name: &Name, folders: &Obj) -> Option<bool> {
     let is_builtin = builtins.find(decl_name).is_some_and(|b| b.ptr_eq(folder));
     Some(
         is_builtin
-            && name_to_string(decl_name)
+            && lean_constant_text(decl_name)
                 .and_then(|s| builtin_folder(&s))
                 .is_some(),
     )
@@ -1691,7 +1692,7 @@ pub fn apply_folders(
     let builtins = SMap::<Name, Obj>::from_obj(BUILTIN_FOLDERS.get().clone());
     let is_builtin = builtins.find(decl_name).is_some_and(|b| b.ptr_eq(&folder));
     let rust_folder = if is_builtin {
-        name_to_string(decl_name).and_then(|s| builtin_folder(&s))
+        lean_constant_text(decl_name).and_then(|s| builtin_folder(&s))
     } else {
         None
     };
@@ -1734,26 +1735,6 @@ pub mod entries {
     fn _c(c: Closure) -> Closure {
         c
     }
-}
-
-/// The dotted string of a name with string components only.
-fn name_to_string(n: &Name) -> Option<String> {
-    use lean_types::init::prelude::NameView;
-    let mut parts = Vec::new();
-    let mut cur = n.clone();
-    loop {
-        let next = match cur.view() {
-            NameView::Anonymous => break,
-            NameView::Str { pre, str } => {
-                parts.push(str.as_str().to_string());
-                pre.clone()
-            }
-            _ => return None,
-        };
-        cur = next;
-    }
-    parts.reverse();
-    Some(parts.join("."))
 }
 
 lean_obj::import! {

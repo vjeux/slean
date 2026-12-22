@@ -6,11 +6,32 @@
 //! the cache was slean-core's `rt::names::name`, perf-rt).
 
 use lean_obj::LString;
-use lean_types::init::prelude::{Name, NameApi as _};
+use lean_types::init::prelude::{Name, NameApi as _, NameView};
 use rustc_hash::FxHashMap;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::mem::ManuallyDrop;
+
+/// The text of the name `n` of a constant of Lean's: its components joined by dots. `None` for a name that
+/// is not such a constant's: one with a number, or with a component that holds a `.` itself (`«Nat.add»`,
+/// one component, is another constant than `Nat.add`, and any file can declare it).
+pub fn lean_constant_text(n: &Name) -> Option<String> {
+    let mut parts = Vec::new();
+    let mut cur = n.clone();
+    loop {
+        let next = match cur.view() {
+            NameView::Anonymous => break,
+            NameView::Str { pre, str } if !str.as_str().contains('.') => {
+                parts.push(str.as_str().to_string());
+                pre.clone()
+            }
+            _ => return None,
+        };
+        cur = next;
+    }
+    parts.reverse();
+    Some(parts.join("."))
+}
 
 /// The name with these string components (`a.b.c` is `&["a", "b", "c"]`), built once per thread.
 /// Ports use it for Lean's closed terms (syntax kinds, trace classes, options, declarations),

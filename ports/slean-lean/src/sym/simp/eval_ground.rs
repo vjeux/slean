@@ -6,6 +6,7 @@
 //! (`d_simp::eval_ground`); `EvalM`'s `EvalStepConfig` is a plain argument. Safe code over
 //! lean-types handles; its C entry (`evalGround`) is generated (by its `#[lean_export]` attributes).
 
+use crate::data::names::lean_constant_text;
 use crate::name;
 use crate::sym::d_simp::eval_ground::{
     BinOp, Ty, Val, beq, bin_op, complement, get_val, neg, pow_nat, to_expr, ty_of, type_expr,
@@ -1512,7 +1513,7 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
     let ExprView::Const { decl_name, .. } = f.view() else {
         return Ok(rfl());
     };
-    let Some(head) = name_string(decl_name) else {
+    let Some(head) = lean_constant_text(decl_name) else {
         return Ok(rfl());
     };
     let k = args.len();
@@ -1875,24 +1876,4 @@ pub fn entry_eval_ground_core_red(
         eval_ground_core(d, config, Expr::from_obj(e))
     })
     .map(lean_obj::Value::into_obj)
-}
-
-/// The dotted string of a name of string components (`None` with a numeric one).
-fn name_string(n: &Name) -> Option<String> {
-    use lean_types::init::prelude::NameView;
-    let mut parts = Vec::new();
-    let mut cur = n.clone();
-    loop {
-        let next = match cur.view() {
-            NameView::Anonymous => break,
-            NameView::Str { pre, str } => {
-                parts.push(str.as_str().to_string());
-                pre.clone()
-            }
-            NameView::Num { .. } => return None,
-        };
-        cur = next;
-    }
-    parts.reverse();
-    Some(parts.join("."))
 }

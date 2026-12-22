@@ -35,6 +35,7 @@
 //! already elaborated ([`forced_so_far`]). A REPL command whose answer reads its info trees
 //! (`allTactics`, `rootGoals`, `infotree`) turns the hits off ([`hits_option`]).
 
+use crate::compiler::lcnf::arena::simp::NameKey;
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, SyntaxView};
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView, KVMap, KVMapApi};
@@ -203,19 +204,25 @@ fn log(what: &str, decl: &Name, us: u128) {
     }
 }
 
+/// The text of a name, for messages.
 fn name_string(n: &Name) -> String {
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+        .as_str()
+        .to_string()
+}
+
+/// A set of names, compared as Lean compares them (two names can have one text).
+type Names = std::collections::HashSet<NameKey>;
+
+fn name_key(n: &Name) -> NameKey {
+    NameKey(n.clone())
+}
+
+/// The text of an atom, which [`Shape::Atom`] holds as a name of one component.
+fn atom_text(n: &Name) -> LString {
     match n.view() {
-        NameView::Anonymous => String::new(),
-        NameView::Str { pre, str } => {
-            let p = name_string(pre);
-            if p.is_empty() {
-                str.as_str().to_string()
-            } else {
-                format!("{p}.{}", str.as_str())
-            }
-        }
-        NameView::Num { pre, i } => format!("{}.{}", name_string(pre), i),
-        _ => String::new(),
+        NameView::Str { str, .. } => str.clone(),
+        _ => LString::new(""),
     }
 }
 
@@ -1058,18 +1065,18 @@ fn entry_sources(
     env: &lean_types::lean::environment::LeanEnvironment,
     header_ty: &Expr,
     terms: &[&Expr],
-    own: &std::collections::HashSet<String>,
+    own: &Names,
 ) -> (Vec<Source>, Vec<Expr>) {
     let mut sources = vec![Source::Header];
     let mut roots = vec![header_ty.clone()];
     let mut names = Vec::new();
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = Names::default();
     constants_of(header_ty, &mut names, &mut seen);
     for t in terms {
         constants_of(t, &mut names, &mut seen);
     }
     for n in names {
-        if own.contains(&name_string(&n)) {
+        if own.contains(&name_key(&n)) {
             continue;
         }
         if let Some((ty, val)) = source_terms(env, &n) {
@@ -2485,7 +2492,7 @@ impl Probe {
             use crate::core::rt::CoreOps as _;
             let env = m.inner_mut().inner_mut().env();
             let mut names = Vec::new();
-            let mut seen = std::collections::HashSet::new();
+            let mut seen = Names::default();
             constants_of(&val, &mut names, &mut seen);
             if let Some(n) = names
                 .iter()
@@ -2508,11 +2515,11 @@ impl Probe {
         // records a definition's body and a theorem's interface; the auxiliary theorems' terms
         // come from the stored elaboration, so no command of this file read what they name.
         {
-            let own: std::collections::HashSet<String> = entry
+            let own: Names = entry
                 .aux
                 .iter()
                 .filter_map(|a| match a {
-                    Aux::Thm { name, .. } => Some(name_string(name)),
+                    Aux::Thm { name, .. } => Some(name_key(name)),
                     _ => None,
                 })
                 .collect();
@@ -2538,7 +2545,7 @@ impl Probe {
             // read too.
             if slean_record::wants_reads() {
                 for n in &names {
-                    if own.contains(&name_string(n)) {
+                    if own.contains(&name_key(n)) {
                         continue;
                     }
                     let core = m.inner_mut().inner_mut();
@@ -2617,12 +2624,12 @@ impl Probe {
             use lean_types::lean::extra_mod_uses::{ExtraModUse, ExtraModUseApi as _};
             let core = m.inner_mut().inner_mut();
             let now: Vec<Obj> = mod_uses(&core.env()).iter().cloned().collect();
-            let replayed: Vec<(String, bool, bool)> = now
+            let replayed: Vec<(NameKey, bool, bool)> = now
                 .iter()
                 .take(now.len().saturating_sub(mod_uses_at_start))
                 .map(|o| {
                     let u = ExtraModUse::from_obj(o.clone());
-                    (name_string(u.module()), u.is_exported(), u.is_meta())
+                    (name_key(u.module()), u.is_exported(), u.is_meta())
                 })
                 .collect();
             let local: Vec<(Name, bool, bool)> = entry
@@ -2639,7 +2646,7 @@ impl Probe {
             ] {
                 let mut done = replayed.clone();
                 for (module, exported, meta) in uses {
-                    let k = (name_string(module), *exported, *meta);
+                    let k = (name_key(module), *exported, *meta);
                     if let Some(i) = done.iter().position(|d| *d == k) {
                         done.swap_remove(i);
                         continue;
@@ -2827,7 +2834,7 @@ impl Probe {
             use crate::core::rt::CoreOps as _;
             let env = m.inner_mut().inner_mut().env();
             let mut names = Vec::new();
-            let mut seen = std::collections::HashSet::new();
+            let mut seen = Names::default();
             constants_of(val, &mut names, &mut seen);
             if names
                 .iter()
@@ -2878,9 +2885,9 @@ impl Probe {
         // What the elaboration realized (equation and congruence lemmas, in order), then the
         // theorems it added (auxiliary lemmas, in order), then the module uses it recorded.
         let mut aux: Vec<Aux> = Vec::new();
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = Names::default();
         for n in realized {
-            if !seen.insert(name_string(n)) {
+            if !seen.insert(name_key(n)) {
                 continue;
             }
             if !crate::env::resolve_name::is_reserved_name(env_after.clone(), n.clone()) {
@@ -2933,10 +2940,10 @@ impl Probe {
         }
         let (sources, roots) = {
             use crate::core::rt::CoreOps as _;
-            let own: std::collections::HashSet<String> = aux
+            let own: Names = aux
                 .iter()
                 .filter_map(|a| match a {
-                    Aux::Thm { name, .. } => Some(name_string(name)),
+                    Aux::Thm { name, .. } => Some(name_key(name)),
                     _ => None,
                 })
                 .collect();
@@ -3051,14 +3058,14 @@ fn named_constants(core: &mut lean_types::monad::CoreM<'_>, terms: &[&Expr]) -> 
     use lean_types::OptionApi as _;
     use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi as _};
     let mut names = Vec::new();
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = Names::default();
     let mut structs = Vec::new();
     for t in terms {
         constants_of(t, &mut names, &mut seen);
         proj_structs_of(t, &mut structs);
     }
     for s in structs {
-        if seen.insert(name_string(&s)) {
+        if seen.insert(name_key(&s)) {
             names.push(s.clone());
         }
         let ctors: Vec<Name> = match crate::env::environment::find_q(core.env(), s, true).get() {
@@ -3069,7 +3076,7 @@ fn named_constants(core: &mut lean_types::monad::CoreM<'_>, terms: &[&Expr]) -> 
             None => Vec::new(),
         };
         for c in ctors {
-            if seen.insert(name_string(&c)) {
+            if seen.insert(name_key(&c)) {
                 names.push(c);
             }
         }
@@ -3103,7 +3110,7 @@ fn proj_structs_of(e: &Expr, out: &mut Vec<Name>) {
 fn missing_constants(
     core: &mut lean_types::monad::CoreM<'_>,
     names: &[Name],
-    own: &std::collections::HashSet<String>,
+    own: &Names,
     uncaught: &mut Option<Exception>,
 ) -> Option<Vec<String>> {
     use crate::core::rt::CoreOps as _;
@@ -3113,7 +3120,7 @@ fn missing_constants(
             continue;
         }
         let s = name_string(n);
-        if own.contains(&s) {
+        if own.contains(&name_key(n)) {
             continue;
         }
         if crate::env::resolve_name::is_reserved_name(core.env(), n.clone()) {
@@ -3158,7 +3165,7 @@ fn exception_summary(e: &lean_types::lean::environment::Exception) -> String {
 }
 
 /// The constants `e` names, each once, in the order met.
-fn constants_of(e: &Expr, out: &mut Vec<Name>, seen: &mut std::collections::HashSet<String>) {
+fn constants_of(e: &Expr, out: &mut Vec<Name>, seen: &mut Names) {
     let mut stack = vec![e.clone()];
     let mut visited: FxHashMap<usize, ()> = FxHashMap::default();
     let mut keep: Vec<Expr> = Vec::new();
@@ -3169,7 +3176,7 @@ fn constants_of(e: &Expr, out: &mut Vec<Name>, seen: &mut std::collections::Hash
         keep.push(e.clone());
         match e.view() {
             ExprView::Const { decl_name, .. } => {
-                if seen.insert(name_string(decl_name)) {
+                if seen.insert(name_key(decl_name)) {
                     out.push(decl_name.clone());
                 }
             }
@@ -3279,7 +3286,7 @@ fn scratch_kernel_env(
     let mut s = Scratch {
         env,
         kenv: env.base().private().clone(),
-        seen: std::collections::HashSet::new(),
+        seen: Names::default(),
     };
     for a in aux {
         if let Aux::Thm {
@@ -3295,7 +3302,7 @@ fn scratch_kernel_env(
                 s.need(name)?;
                 continue;
             }
-            s.seen.insert(name_string(name));
+            s.seen.insert(name_key(name));
             s.need_expr(ty)?;
             s.need_expr(val)?;
             if !s.has(name) {
@@ -3324,7 +3331,7 @@ struct Scratch<'a> {
     env: &'a lean_types::lean::environment::LeanEnvironment,
     kenv: lean_types::lean::environment::KernelEnvironment,
     // Names added or being added (a mutual block, a definition naming itself through another).
-    seen: std::collections::HashSet<String>,
+    seen: Names,
 }
 
 impl Scratch<'_> {
@@ -3349,7 +3356,7 @@ impl Scratch<'_> {
 
     fn need_expr(&mut self, e: &Expr) -> Result<(), String> {
         let mut names = Vec::new();
-        let mut local = std::collections::HashSet::new();
+        let mut local = Names::default();
         constants_of(e, &mut names, &mut local);
         for n in names {
             self.need(&n)?;
@@ -3368,7 +3375,7 @@ impl Scratch<'_> {
         use lean_types::lean::environment::{
             AsyncConstApi as _, AsyncConstantInfoApi as _, ConstantKind,
         };
-        if self.has(n) || !self.seen.insert(name_string(n)) {
+        if self.has(n) || !self.seen.insert(name_key(n)) {
             return Ok(());
         }
         // A theorem or axiom of this file: its statement, without waiting for its proof.
@@ -3435,7 +3442,7 @@ impl Scratch<'_> {
         let mut needed = Vec::new();
         let mut header: Option<(List<Name>, Nat, bool)> = None;
         for t in all.iter() {
-            self.seen.insert(name_string(t));
+            self.seen.insert(name_key(t));
             let info = crate::env::environment::find_q(self.env.clone(), t.clone(), false);
             let Some(info) = info.get() else {
                 return Err(format!("reject-scratch-unknown({})", name_string(t)));
@@ -3454,7 +3461,7 @@ impl Scratch<'_> {
             needed.push(cv.r#type().clone());
             let mut ctors = Vec::new();
             for c in val.ctors().iter() {
-                self.seen.insert(name_string(c));
+                self.seen.insert(name_key(c));
                 let ci = crate::env::environment::find_q(self.env.clone(), c.clone(), false);
                 let Some(ci) = ci.get() else {
                     return Err(format!("reject-scratch-unknown({})", name_string(c)));
@@ -3472,7 +3479,8 @@ impl Scratch<'_> {
                 List::from_vec(ctors),
             ));
             // The recursor too: the kernel makes it, under this name.
-            self.seen.insert(format!("{}.rec", name_string(t)));
+            self.seen
+                .insert(name_key(&Name::str(t.clone(), LString::new("rec"))));
         }
         for e in &needed {
             self.need_expr(e)?;
@@ -3619,7 +3627,7 @@ fn stx_key(stx: &Syntax) -> Option<StxKey> {
     let r = crate::data::vocab::syntax::get_range_q(stx, false);
     let r = r.get()?;
     let tag = match stx.view() {
-        SyntaxView::Node { kind, .. } => name_string(kind),
+        SyntaxView::Node { kind, .. } => format!("node:{}", name_string(kind)),
         SyntaxView::Atom { val, .. } => format!("atom:{}", val.as_str()),
         SyntaxView::Ident { val, .. } => format!("ident:{}", name_string(val)),
         _ => return None,
@@ -3643,7 +3651,7 @@ fn ref_syntax(shape: &Shape, pos: u64, end: u64) -> Syntax {
     let info = SourceInfo::original(empty(pos), at(pos), empty(end), at(end));
     match shape {
         Shape::Ident(n) => Syntax::ident(info, empty(0), n.clone(), List::nil()),
-        Shape::Atom(n) => Syntax::atom(info, LString::new(&name_string(n))),
+        Shape::Atom(n) => Syntax::atom(info, atom_text(n)),
         Shape::Node(k) => Syntax::node(info, k.clone(), LArray::new()),
     }
 }
