@@ -48,7 +48,7 @@ theorem lookup_filter {β} {l : List (Nat × β)} {i j w} (h : lookup j (l.filte
     · rename_i hk
       have hk : k = i := by simpa using hk
       obtain ⟨h1, h2⟩ := ih h
-      exact ⟨h1, by simp only [lookup]; rw [ite_eq_right (by omega)]; exact h2⟩
+      exact ⟨h1, by simp only [lookup]; rw [if_neg (by omega)]; exact h2⟩
 
 theorem Lent.set_le {m m' : List Nat} {fs : List V} {i : Nat} {v} (hi : i ∈ m') (h : ∀ j, j ≠ i → (j ∈ m' ↔ j ∈ m))
     (b) : cnt b (Lent m' (fs.set i v)) ≤ cnt b (Lent m fs) := by
@@ -124,7 +124,7 @@ theorem set_ok (h : Sat P H F top W [] α e p) {x i y a c} (hq : step sigs find 
     · obtain ⟨h3, h4⟩ := lookup_filter hj
       obtain ⟨b, d, v, hb, hd, h5, h6, h7⟩ := okS.slot aliveS j w' h4
       rw [ha] at hb; cases hb; rw [hc] at hd; cases hd
-      exact ⟨v, by simp only [List.getElem?_set]; rw [ite_eq_right (fun e => h3 e.symm)]; exact h5, h6, h7⟩
+      exact ⟨v, by simp only [List.getElem?_set]; rw [if_neg (fun e => h3 e.symm)]; exact h5, h6, h7⟩
 
 theorem setTag_ok (h : Sat P H F top W [] α e p) {x k a c} (hq : step sigs find p (.setTag x k) = .ok q)
     (hx : e x = .ptr a) (hc : H a = some c) :
