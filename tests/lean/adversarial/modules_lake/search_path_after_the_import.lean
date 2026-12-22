@@ -57,3 +57,22 @@ def read (f : FilePath) : IO Unit := do
   IO.FS.removeFile f
   try read f catch e => IO.println (e.toString.replace dir.toString "<dir>")
   save f 4; read f
+
+-- Files made one by one and each asked for at once, while another thread of the program imports.
+#eval show IO Unit from do
+  initSearchPath (← findSysroot)
+  IO.FS.withTempDir fun dir => do
+    let done ← IO.mkRef false
+    let imports ← IO.asTask (prio := .dedicated) do
+      try
+        for _ in [0:4] do discard <| importModules #[{ module := `Lean }] {}
+      finally done.set true
+    let sp : Lean.SearchPath := [dir]
+    let mut (asked, missed) := (0, 0)
+    while !(← done.get) do
+      let m := Name.mkSimple s!"M{asked}"
+      IO.FS.writeFile (dir / s!"{m}.olean") "x"
+      if (← sp.findModuleWithExt "olean" m).isNone then missed := missed + 1
+      asked := asked + 1
+    IO.ofExcept imports.get
+    IO.println s!"asked while importing: {decide (asked > 0)}, missed: {missed}"
