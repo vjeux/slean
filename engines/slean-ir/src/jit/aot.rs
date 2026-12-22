@@ -38,6 +38,8 @@ pub struct Unit {
     /// other modules the linker binds, rather than a shared library's, which binds them lazily
     /// (spec 015 FR13); the module defining Lean's `main` also defines C's ([`main_fn`]).
     executable: bool,
+    /// spec 048 FR5: `SLEAN_TUNE=reuse-cells=1`, for an executable.
+    reuses_cells: bool,
     /// Constants of this module that compiled code reads.
     consts: FxMap<FnId, LocalConst>,
     /// Data objects declared, by symbol.
@@ -319,6 +321,11 @@ impl Jit {
     /// Whether this compiles an executable's object (spec 017 DEC-10, [`Unit::executable`]).
     pub(super) fn executable(&self) -> bool {
         matches!(&self.backend, Backend::Aot(u) if u.executable)
+    }
+
+    /// spec 048 FR5: whether a function's new objects are written into the cells it frees.
+    pub(super) fn reuses_cells(&self) -> bool {
+        matches!(&self.backend, Backend::Aot(u) if u.reuses_cells)
     }
 
     /// How object code calls `f`, which this module does not define: by its C symbol, which
@@ -974,6 +981,7 @@ fn compile_module_with(
         backend: Backend::Aot(Box::new(Unit {
             module,
             executable,
+            reuses_cells: executable && slean_base::tune("reuse-cells") == Some(1u32),
             consts: FxMap::default(),
             data: FxMap::default(),
             cstrings: FxMap::default(),
@@ -1006,6 +1014,7 @@ fn compile_module_with(
         stack_ctors: Default::default(),
         stack_checks: Default::default(),
         alloc_charges: Default::default(),
+        cells: Default::default(),
     };
     let mut stats = Stats::default();
     let regular_init: crate::code::FxSet<&Name> = info
@@ -1724,6 +1733,7 @@ pub(super) fn define_with(
             ranges: Default::default(),
             versions: None,
             hb: 0,
+            in_cell: false,
             versioned: 0,
             virt: Default::default(),
             multi: FxMap::default(),
@@ -1981,6 +1991,7 @@ fn init_fn(
             ranges: Default::default(),
             versions: None,
             hb: 0,
+            in_cell: false,
             versioned: 0,
             virt: Default::default(),
             multi: FxMap::default(),
@@ -2167,6 +2178,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             ranges: Default::default(),
             versions: None,
             hb: 0,
+            in_cell: false,
             versioned: 0,
             virt: Default::default(),
             multi: FxMap::default(),
@@ -2244,6 +2256,7 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             ranges: Default::default(),
             versions: None,
             hb: 0,
+            in_cell: false,
             versioned: 0,
             virt: Default::default(),
             multi: FxMap::default(),

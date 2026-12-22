@@ -5,7 +5,9 @@
 //! - [`rc_opt`]: `isShared` constant folding after an `inc`, and reference counts that cancel within
 //!   a function.
 
+pub mod own;
 pub mod rc_opt;
+pub mod reuse;
 
 use crate::code::{FxMap, FxSet};
 use std::sync::Arc;
