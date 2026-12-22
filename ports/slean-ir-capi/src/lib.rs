@@ -742,7 +742,7 @@ pub struct LeanEnv<O: Objects = Borrowed> {
     /// The last function whose module [`LeanEnv::imported_module`] found, and that module: a
     /// symbol lookup asks it twice in a row (`module_has_native_code`, then `native_names`),
     /// and the search costs a query of the imports' map (spec 015 FR34).
-    module_memo: slean_base::sync::Mutex<Option<(FnId, Option<(usize, ImportedModule)>)>>,
+    module_memo: slean_base::sync::Mutex<Option<(FnId, Option<ImportedModule>)>>,
     /// What the modules it imports are, once asked for ([`LeanEnv::imports`]).
     imports: OnceLock<Arc<Imports>>,
 }
@@ -784,9 +784,8 @@ impl<O: Objects> LeanEnv<O> {
         }
     }
 
-    /// The imported module that declares `f`, if any: a key (its name's object, which the imports
-    /// keep alive) and the module.
-    fn imported_module(&self, f: &Name) -> Option<(usize, ImportedModule)> {
+    /// The imported module that declares `f`, if any.
+    fn imported_module(&self, f: &Name) -> Option<ImportedModule> {
         let id = intern(f);
         let mut memo = self.module_memo.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((g, m)) = &*memo
@@ -800,13 +799,10 @@ impl<O: Objects> LeanEnv<O> {
             let i = idx.to_u64()?;
             let names = slean_lean::env::environment::all_imported_module_names(env);
             let name = names.get(i as usize)?;
-            Some((
-                as_raw(name) as usize,
-                ImportedModule {
-                    idx: i,
-                    name: name_id(name.as_obj()),
-                },
-            ))
+            Some(ImportedModule {
+                idx: i,
+                name: name_id(name.as_obj()),
+            })
         });
         *memo = Some((id, found.clone()));
         found
@@ -860,7 +856,7 @@ impl<O: Objects> LeanEnv<O> {
     /// then theirs, looked the module up twice for every declaration the interpreter loads).
     fn find_decl(&self, f: FnId, boxed: bool) -> Option<IrDecl> {
         let module = self.imported_module(&name_of(f));
-        self.find_decl_at(f, boxed, module.as_ref().map(|(_, m)| m.idx))
+        self.find_decl_at(f, boxed, module.as_ref().map(|m| m.idx))
     }
 
     /// [`LeanEnv::find_decl`] in the imported module `idx`, or the current module without one.
@@ -1111,7 +1107,7 @@ impl<O: Objects> LeanEnv<O> {
     /// names this environment has in part, by their IR.
     fn modules_with(&self, f: &Name, m: u32, saw: &Saw) -> Vec<u32> {
         let mut with = Vec::new();
-        if let Some((_, here)) = self.imported_module(f) {
+        if let Some(here) = self.imported_module(f) {
             let here = here.idx as u32;
             with.push(here);
             if self.imports().taken {
@@ -1172,7 +1168,7 @@ impl<O: Objects> LeanEnv<O> {
     /// Whose function this environment gives the name `f`; `None` for the current module's, or no
     /// one's.
     fn owner_here(&self, f: &Name) -> Option<Owner> {
-        let (_, m) = self.imported_module(f)?;
+        let m = self.imported_module(f)?;
         Some(match self.imports().scopes[m.idx as usize] {
             Scope::Library => Owner::Library,
             _ => Owner::Module(m.idx as u32),
@@ -1201,7 +1197,7 @@ impl<O: Objects> LeanEnv<O> {
             None => {
                 let imports = self.imports();
                 let name = name_of(f);
-                let here = || self.imported_module(&name).map(|(_, m)| m.idx as u32);
+                let here = || self.imported_module(&name).map(|m| m.idx as u32);
                 let found = match scoped(f) {
                     None => match here() {
                         Some(m) => Found::Imported(self.code_in(m, f, boxed)),
@@ -1316,7 +1312,7 @@ impl<O: Objects> Env for LeanEnv<O> {
         };
         // Lean's binary has the library's functions, and no other module's: a package's needs a
         // library of its own (`precompileModules`), and is an error without one.
-        let (_, m) = self
+        let m = self
             .imported_module(&base)
             .filter(|_| self.gives(Scope::Library, &base))?;
         self.library_code(&name_of(f))
@@ -1340,7 +1336,7 @@ impl<O: Objects> Env for LeanEnv<O> {
         // FR34).
         use slean_lean::compiler_ir::compiler::mod_pkg_ext;
         let pkg = match self.imported_module(f) {
-            Some((_, m)) => mod_pkg_ext::environment_get_module_package_by_idx_q(
+            Some(m) => mod_pkg_ext::environment_get_module_package_by_idx_q(
                 self.env(),
                 &Nat::from_u64(m.idx),
             ),
@@ -1365,8 +1361,8 @@ impl<O: Objects> Env for LeanEnv<O> {
     fn gives(&self, scope: Scope, f: &Name) -> bool {
         let here = self.imported_module(f);
         match scope {
-            Scope::Module(m) => here.is_some_and(|(_, here)| here.name == m),
-            _ => here.map_or(Scope::Env, |(_, m)| self.imports().scopes[m.idx as usize]) == scope,
+            Scope::Module(m) => here.is_some_and(|here| here.name == m),
+            _ => here.map_or(Scope::Env, |m| self.imports().scopes[m.idx as usize]) == scope,
         }
     }
 
@@ -1379,22 +1375,13 @@ impl<O: Objects> Env for LeanEnv<O> {
     }
 
     fn module_has_native_code(&self, f: &Name) -> bool {
-        let Some((key, module)) = self.imported_module(f) else {
-            // The module being elaborated, or no module at all.
-            return true;
-        };
-        static CACHE: OnceLock<RwLock<ByAddr<bool>>> = OnceLock::new();
-        let cache = CACHE.get_or_init(Default::default);
-        if let Some(&b) = cache.read().unwrap().get(key) {
-            return b;
-        }
-        let b = !abi::lookup_initializer(&self.module_init_symbol(&module).1).is_null();
-        cache.write().unwrap().insert(key, b);
-        b
+        // (the module being elaborated, or no module at all, may have)
+        self.imported_module(f)
+            .is_none_or(|m| !abi::lookup_initializer(&self.module_init_symbol(&m).1).is_null())
     }
 
     fn native_module(&self, f: &Name) -> Option<slean_ir::probe::NativeModule> {
-        let (_, module) = self.imported_module(f)?;
+        let module = self.imported_module(f)?;
         let (module, init_symbol) = self.module_init_symbol(&module);
         Some(slean_ir::probe::NativeModule {
             has_native: !abi::lookup_initializer(&init_symbol).is_null(),
@@ -1491,7 +1478,7 @@ impl<O: Objects> Env for LeanEnv<O> {
             let f = intern(&base);
             let found = self
                 .imported_module(&base)
-                .and_then(|(_, m)| self.find_decl_at(f, boxed, Some(m.idx)));
+                .and_then(|m| self.find_decl_at(f, boxed, Some(m.idx)));
             let Some(d) = found else {
                 interp::throw(format!(
                     "(interpreter) unknown declaration '{}'",
@@ -1655,7 +1642,7 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
 
     fn id(&self, f: &Name) -> FnId {
         let module = self.imported_module(f);
-        let scope = |(_, m): (_, ImportedModule)| self.imports().scopes[m.idx as usize];
+        let scope = |m: ImportedModule| self.imports().scopes[m.idx as usize];
         intern_in(module.map_or(Scope::Env, scope), f)
     }
 
@@ -1665,7 +1652,7 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
         };
         let mut used = Vec::new();
         body.callees(&mut used);
-        let Some((_, m)) = self.imported_module(name) else {
+        let Some(m) = self.imported_module(name) else {
             return true;
         };
         match self.imports().scopes[m.idx as usize] {
