@@ -589,10 +589,7 @@ fn core_with_exporting<T>(
 /// `unfoldDeclsFrom biggerEnv e`: the definitions and theorems of `e` missing from the current
 /// environment unfolded from `biggerEnv` (not exporting), under `withoutModifyingEnv`.
 pub fn unfold_decls_from(m: &mut CoreM<'_>, bigger_env: Environment, e: &Expr) -> CoreResult<Expr> {
-    let saved = m.env();
-    let r = unfold_decls_from_core(m, bigger_env, e);
-    m.modify_env(|_| saved);
-    r
+    crate::env::monad_env::without_modifying_env(m, |m| unfold_decls_from_core(m, bigger_env, e))
 }
 
 fn unfold_decls_from_core(

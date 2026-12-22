@@ -9,6 +9,7 @@ use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use crate::elab::pre_definition::basic::DocCtx;
 use crate::elab::term::term_elab_m::with_meta_ctx;
+use crate::env::monad_env::without_modifying_env;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::{InhabitedApi, Name, Syntax};
 use lean_types::lean::elab::attributes::AttributeView;
@@ -47,18 +48,8 @@ fn trace_wf(m: &mut TermM<'_>, msg: impl FnOnce() -> MessageData) -> R<()> {
     crate::core::rt::trace::trace(m, &name_of(&["Elab", "definition", "wf"]), msg)
 }
 
-/// `withoutModifyingEnv x` in `TermElabM`: `x` runs on the environment with its asynchronous
-/// prefix unlocked, the environment restored afterwards whatever happens.
-fn without_modifying_env<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
-    let saved = m.inner().inner().env().clone();
-    let unlocked = crate::env::environment::unlock_async(saved.clone());
-    crate::elab::port_util::meta_modify_env(m.inner_mut(), |_| unlocked);
-    let r = x(m);
-    crate::elab::port_util::meta_modify_env(m.inner_mut(), |_| saved);
-    r
-}
-
-/// `withoutModifyingEnv' x` in `TermElabM`: also the environment `x` left.
+/// `withoutModifyingEnv' x` in `TermElabM`: also the environment `x` left (which keeps the
+/// asynchronous context, as Lean's does).
 fn without_modifying_env_prime<T>(
     m: &mut TermM<'_>,
     x: impl FnOnce(&mut TermM<'_>) -> R<T>,

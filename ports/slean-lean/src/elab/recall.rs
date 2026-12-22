@@ -26,26 +26,6 @@ static K_RECALL_QUESTION: LeanLazy<Name> =
     LeanLazy::new(|| crate::elab::quot::name(&["Lean", "Parser", "Command", "recallQuestionCmd"]));
 static K_IDENT: LeanLazy<Name> = LeanLazy::new(|| crate::elab::quot::name(&["ident"]));
 
-fn env(m: &CommandM<'_>) -> lean_types::lean::environment::LeanEnvironment {
-    use lean_types::lean::elab::command::StateApi as _;
-    m.with_state(|s| s.env().clone())
-}
-
-/// `withoutModifyingEnv x` at `CommandElabM` (Lean/MonadEnv.lean): `withEnv (← getEnv).unlockAsync
-/// x`, the environment put back whatever `x` does.
-pub(crate) fn without_modifying_env<T>(
-    m: &mut CommandM<'_>,
-    x: impl FnOnce(&mut CommandM<'_>) -> R<T>,
-) -> R<T> {
-    use lean_types::lean::elab::command::StateApi as _;
-    let saved = env(m);
-    let unlocked = crate::env::environment::unlock_async(saved.clone());
-    m.state().update(|s| s.with_env(unlocked));
-    let r = x(m);
-    m.state().update(|s| s.with_env(saved));
-    r
-}
-
 /// `liftTermElabM x` for a Rust `x` run at the term level.
 fn lift_term_elab_m<T: Value>(
     m: &mut CommandM<'_>,
@@ -120,7 +100,7 @@ pub fn elab_recall_q(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     }
     let tk = arg(&stx, 0);
     let decl_name = get_id(&id);
-    without_modifying_env(m, |m| {
+    crate::env::monad_env::without_modifying_env(m, |m| {
         crate::elab::log::add_const_info(m, &id, &decl_name, lean_types::Option::none())?;
         crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
         let n = decl_name.clone();
@@ -649,6 +629,10 @@ pub fn elab_recall(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     with_scope_opts(
         m,
         |o| crate::data::data::options::set_bool(o, LINTER_UNUSED_VARIABLES.get().clone(), false),
-        move |m| without_modifying_env(m, move |m| elab_recall_core(m, id, sig, val_q)),
+        move |m| {
+            crate::env::monad_env::without_modifying_env(m, move |m| {
+                elab_recall_core(m, id, sig, val_q)
+            })
+        },
     )
 }

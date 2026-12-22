@@ -51,9 +51,7 @@ pub fn eval_expr_core(
     safety: u8,
     check_meta: bool,
 ) -> R<Obj> {
-    // `withoutModifyingEnv do …`.
-    let env0 = m.env();
-    let r = (|| -> R<Obj> {
+    crate::env::monad_env::without_modifying_env(m, |m| {
         let env = m.env();
         let consts = crate::data::util::fold_consts::get_used_constants(value.clone());
         if consts
@@ -115,9 +113,7 @@ pub fn eval_expr_core(
                 })
             })
         })
-    })();
-    crate::meta::imports::meta_modify_env(m, |_| env0);
-    r
+    })
 }
 
 /// `evalExpr' α typeName value safety checkMeta`.

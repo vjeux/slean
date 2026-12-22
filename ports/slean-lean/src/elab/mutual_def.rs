@@ -2904,23 +2904,17 @@ pub fn term_elab_mutual_def(
             return elab_mutual_def_go(m, vars, sc, views);
         }
         // `withoutModifyingEnv do withSaveInfoContext do try go finally reportDiag`
-        use crate::core::rt::CoreOps;
-        let saved_env = m.inner().inner().env();
-        let env = crate::env::environment::unlock_async(saved_env.clone());
-        // `withEnv env x`: `setEnv env`, then `x`, then `setEnv saved` (also when `x` fails), each a
-        // `MetaM` `modifyEnv` that resets Meta's caches as well as Core's
-        crate::meta::imports::meta_modify_env(m.inner_mut(), |_| env);
-        let r = crate::elab::info_tree::main::with_save_info_context_term(m, |m| {
-            let r = elab_mutual_def_go(m, vars, sc, views);
-            let d = crate::meta::diagnostics::exports::report_diag(m.inner_mut());
-            match (r, d) {
-                (_, Err(e)) => Err(e),
-                (Err(e), Ok(_)) => Err(e),
-                (Ok(()), Ok(_)) => Ok(()),
-            }
-        });
-        crate::meta::imports::meta_modify_env(m.inner_mut(), |_| saved_env);
-        r
+        crate::env::monad_env::without_modifying_env(m, |m| {
+            crate::elab::info_tree::main::with_save_info_context_term(m, |m| {
+                let r = elab_mutual_def_go(m, vars, sc, views);
+                let d = crate::meta::diagnostics::exports::report_diag(m.inner_mut());
+                match (r, d) {
+                    (_, Err(e)) => Err(e),
+                    (Err(e), Ok(_)) => Err(e),
+                    (Ok(()), Ok(_)) => Ok(()),
+                }
+            })
+        })
     }
 }
 

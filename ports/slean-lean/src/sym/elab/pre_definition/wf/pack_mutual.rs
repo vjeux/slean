@@ -193,7 +193,7 @@ pub fn pre_defs_from_unary_non_rec(
     pre_defs: &LArray<PreDefinition>,
     unary: &PreDefinition,
 ) -> Res<LArray<PreDefinition>> {
-    crate::sym::elab::pre_definition::util::without_modifying_env(m, |m| {
+    crate::env::monad_env::without_modifying_env(m, |m| {
         let us = unary
             .level_params()
             .iter()

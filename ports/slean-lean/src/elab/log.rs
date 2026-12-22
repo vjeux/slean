@@ -28,23 +28,7 @@ use lean_types::prelude::*;
 type CommandResult<T> = Result<T, Exception>;
 
 // ---------------------------------------------------------------------------------------------
-// `withEnv` (`src/Lean/MonadEnv.lean`) and `withExporting` (`src/Lean/Environment.lean`) at
-// `CommandElabM`, over a monadic closure.
-
-/// `withEnv env x` at `CommandElabM`: `x` under `env`, the environment restored after (also on
-/// error).
-pub fn with_env(
-    m: &mut CommandM<'_>,
-    env: lean_types::lean::environment::LeanEnvironment,
-    x: lean_obj::Obj,
-) -> CommandResult<lean_obj::Obj> {
-    use lean_types::lean::elab::command::StateApi as _;
-    let saved = m.with_state(|s| s.env().clone());
-    m.state().update(|s| s.with_env(env));
-    let r = crate::elab::command::run(m, &x);
-    m.state().update(|s| s.with_env(saved));
-    r
-}
+// `withExporting` (`src/Lean/Environment.lean`) at `CommandElabM`, over a monadic closure.
 
 /// `withExporting x isExporting` at `CommandElabM`: `x` with the environment's exporting flag set,
 /// restored after (also on error); `x` alone outside a module or when the flag is already so.
