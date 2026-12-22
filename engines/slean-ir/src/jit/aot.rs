@@ -351,7 +351,7 @@ impl Jit {
                         // DEC-10); one named as `lean.h`'s (`lean_`), which may be a static inline
                         // function with no symbol, is left to the C compiler.
                         let linked = self.unit().executable && !sym.starts_with("lean_");
-                        if !crate::abi::lookup_native(&bsym).is_null() {
+                        if !crate::abi::lookup_declared(&bsym).is_null() {
                             let n = decl.params().len();
                             let mut sig = self.m().make_signature();
                             if n > crate::abi::LEAN_CLOSURE_MAX_ARGS {
@@ -569,8 +569,8 @@ impl Jit {
             return r;
         }
         let boxed = crate::name::mangled_boxed_name(&stem);
-        let r = !crate::abi::lookup_native(&boxed).is_null()
-            || !crate::abi::lookup_native(&self.c_name(decl)).is_null();
+        let r = !crate::abi::lookup_declared(&boxed).is_null()
+            || !crate::abi::lookup_declared(&self.c_name(decl)).is_null();
         self.unit().reference_native.insert(stem, r);
         r
     }

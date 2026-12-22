@@ -67,9 +67,17 @@ pub trait JitEnv: Env + Send + Sync {
         intern(f)
     }
 
-    /// spec 015 FR74: the native code whose symbol is `sym`, the declaration `f`'s or that of the C
-    /// function it stands for: slean's own when `f` is Lean's library's here.
+    /// spec 015 FR74: the native code of the declaration `f` whose symbol is `sym`: slean's own when `f`
+    /// is Lean's library's here.
     fn native(&self, f: &Name, sym: &str) -> *mut std::ffi::c_void {
+        match self.gives(Scope::Library, f) {
+            true => abi::lookup_library(sym),
+            false => abi::lookup_declared(sym),
+        }
+    }
+
+    /// [`JitEnv::native`] of the C function `sym` that the extern `f` stands for.
+    fn native_c(&self, f: &Name, sym: &str) -> *mut std::ffi::c_void {
         match self.gives(Scope::Library, f) {
             true => abi::lookup_library(sym),
             false => abi::lookup_native(sym),
@@ -1507,7 +1515,7 @@ impl Jit {
                         decl,
                     });
                 }
-                if !self.env.native(f, sym).is_null() {
+                if !self.env.native_c(f, sym).is_null() {
                     // A C function with the declaration's own symbol takes every parameter, as
                     // the declarations Lean compiles do and as the interpreter calls it (spec 015
                     // FR1); any other C function takes Lean's C convention, without the
@@ -5326,7 +5334,8 @@ mod frame_tests {
 
 /// spec 003 FR14 (gap 6): whether `name`, an `@[export]` name a file chose, is a function or
 /// variable of the C library or the system's other libraries, which [`abi::lookup_native`]
-/// refuses (`system`, `getpid`, ...). Code under such a name would be bound there: object code's
+/// refuses (`system`, `getpid`, ...), or one that slean's program has and stock Lean's has not, which
+/// [`abi::lookup_declared`] refuses (spec 003 FR25: `lean_nat_lxor`). Code under such a name would be bound there: object code's
 /// references to exported names stay preemptible (spec 015 FR13), so the dynamic loader would
 /// resolve them to the system library's definition, which comes first in the process's scope,
 /// and run it. Such a declaration is compiled under its own symbol instead.
@@ -5338,7 +5347,7 @@ fn refused_symbol(name: &str) -> bool {
     if let Some(&r) = c.read().unwrap().get(name) {
         return r;
     }
-    let r = !abi::lookup_symbol(name).is_null() && abi::lookup_native(name).is_null();
+    let r = !abi::lookup_symbol(name).is_null() && abi::lookup_declared(name).is_null();
     c.write().unwrap().insert(name.to_string(), r);
     r
 }

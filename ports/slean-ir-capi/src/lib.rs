@@ -1388,7 +1388,7 @@ impl<O: Objects> Env for LeanEnv<O> {
         if let Some(&b) = cache.read().unwrap().get(key) {
             return b;
         }
-        let b = !abi::lookup_symbol(&self.module_init_symbol(&module).1).is_null();
+        let b = !abi::lookup_initializer(&self.module_init_symbol(&module).1).is_null();
         cache.write().unwrap().insert(key, b);
         b
     }
@@ -1397,7 +1397,7 @@ impl<O: Objects> Env for LeanEnv<O> {
         let (_, module) = self.imported_module(f)?;
         let (module, init_symbol) = self.module_init_symbol(&module);
         Some(slean_ir::probe::NativeModule {
-            has_native: !abi::lookup_symbol(&init_symbol).is_null(),
+            has_native: !abi::lookup_initializer(&init_symbol).is_null(),
             module,
             init_symbol,
         })
@@ -1913,7 +1913,7 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
         init();
         let sp = sym as RawLean;
         let name = lean_obj::ffi::borrow::<LString>(&sp).as_str().to_string();
-        let p = abi::lookup_symbol(&name);
+        let p = abi::lookup_initializer(&name);
         // (a module without one runs `runInitAttrForMod`'s interpreted path)
         if p.is_null() || !abi::runs_initializer(p as usize) {
             return abi::lean_io_result_mk_ok(abi::lean_box(0));

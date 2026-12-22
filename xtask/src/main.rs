@@ -111,6 +111,7 @@ mod stale_native;
 mod startup;
 mod stdlib;
 mod stock_lean;
+mod stock_names;
 mod symbols;
 mod sync_engines;
 mod tactic_prof;
@@ -134,6 +135,7 @@ const EXTERNS_USAGE: &str =
 fn usage() -> String {
     let tasks = [
         lean_src::USAGE,
+        stock_names::USAGE,
         compiler_diff::USAGE,
         export_diff::USAGE,
         stdlib::USAGE,
@@ -347,6 +349,7 @@ fn main() {
         Some("verify") => verify::run(args),
         Some("startup") => startup::run(args),
         Some("byname-check") => byname::run(args),
+        Some("stock-names") => stock_names::run(args),
         Some("submit") => lander::submit(args),
         Some("lander") => lander::lander(args),
         Some("fast-gate") => fast_gate::run(args),
