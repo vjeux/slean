@@ -26,9 +26,10 @@ const LEAN_VERSION: &str = "4.36.0";
 /// without it or built from other sources.
 pub const BUILD_STAMP: &str = "slean-build.json";
 
-/// The tree's root.
+/// The tree's root, as a process started from it names it: a test compares such names.
 pub fn root() -> PathBuf {
-    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+    let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    root.canonicalize().unwrap_or_else(|_| root.to_path_buf())
 }
 
 /// What `found` holds. When it is missing the calling test fails, or, where a run allows it

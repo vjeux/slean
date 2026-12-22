@@ -424,12 +424,42 @@ fn range_deny_hits_with(
     if terms.is_empty() {
         return Ok(vec![]);
     }
+    let mut hits = range_hits(dir, base, tip, branches, terms, stdlib_digest)?;
+    if !hits.is_empty() {
+        return Ok(hits);
+    }
+    // What one commit adds and a later one takes out is not in the range's diff, but is pushed.
+    let range = format!("{base}..{tip}");
+    let commits = asked(dir, &["log", "--no-merges", "--format=%H", &range])?;
+    let commits: Vec<&str> = commits.lines().filter(|c| !c.is_empty()).collect();
+    if commits.len() > 1 {
+        for c in commits {
+            let of = range_hits(dir, &format!("{c}^"), c, &[], terms, stdlib_digest)?;
+            let of = of
+                .into_iter()
+                .map(|h| format!("{h} in {}", &c[..c.len().min(9)]));
+            hits.extend(of);
+        }
+    }
+    Ok(hits)
+}
+
+/// The places where `base..tip` matches a rule, by what it changes from the one to the other.
+fn range_hits(
+    dir: &Path,
+    base: &str,
+    tip: &str,
+    branches: &[&str],
+    terms: &[String],
+    stdlib_digest: &str,
+) -> Result<Vec<String>, String> {
     let range = format!("{base}..{tip}");
     let diff = asked(dir, &["diff", "-U0", "--no-color", &range])?;
     let names = asked(dir, &["diff", "--name-only", "--diff-filter=AMRC", &range])?;
     let messages = asked(dir, &["log", "--format=%B", &range])?;
     let prefix = format!("{}/", crate::lean_src::STDLIB);
-    let (diff, names) = if vendored_is_upstream(dir, tip, stdlib_digest) {
+    let vendored = names.lines().any(|n| n.starts_with(&prefix));
+    let (diff, names) = if vendored && vendored_is_upstream(dir, tip, stdlib_digest) {
         let names: Vec<&str> = names.lines().filter(|n| !n.starts_with(&prefix)).collect();
         (without_files_under(&diff, &prefix), names.join("\n"))
     } else {

@@ -14,5 +14,13 @@ ports/*/port-context/
 *.hash
 *.seal
 *.packs
+*.snapshot
+*.o
+*.so
+*.a
+*.export
+*.setup.json
 /tests/lean/**/*_dir/
 !/engines/*/tests/**
+!/ports/*/tests/**
+!/crates/*/tests/**
