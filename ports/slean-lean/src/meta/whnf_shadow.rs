@@ -8101,7 +8101,9 @@ struct Dec {
     lmvars: Vec<LMVarInfo>,
     eassigned: FxHashMap<ExprId, ExprId>,
     lassigned: FxHashMap<LevelId, LevelId>,
-    /// The object each term was first decoded from: what a promoted answer writes back for it.
+    /// The object each term was last met as: what an answer hands back for it. Two equal terms can be
+    /// two objects, and Lean hands back the one its question holds, whose address `Sym` and `grind`
+    /// compare. (Only the outermost known object of a term is met again, not the ones inside it.)
     /// Local overlay ids (`LOCAL_BIT`) live in the dense `rev_local` vec to avoid per-node hashing.
     rev: FxHashMap<ExprId, Obj>,
     rev_local: Vec<Option<Obj>>,
@@ -9282,11 +9284,12 @@ impl Dec {
             if idx >= self.rev_local.len() {
                 self.rev_local.resize(idx + 1, None);
             }
-            if self.rev_local[idx].is_none() {
-                self.rev_local[idx] = Some(o.clone());
+            let slot = &mut self.rev_local[idx];
+            if !slot.as_ref().is_some_and(|p| p.ptr_eq(o)) {
+                *slot = Some(o.clone());
             }
         } else {
-            self.rev.entry(id).or_insert_with(|| o.clone());
+            self.rev.insert(id, o.clone());
         }
     }
 
@@ -9365,6 +9368,7 @@ impl Dec {
     /// dispatch per node), falling back to an explicit stack only for deeply nested terms.
     fn expr(&mut self, st: &mut Local<'_>, root: &Obj) -> Option<ExprId> {
         if let Some(&id) = self.exprs.get(&root.addr()) {
+            self.record_rev(id, root);
             return Some(id);
         }
         self.roots.push(root.clone());
@@ -9374,6 +9378,7 @@ impl Dec {
     #[inline]
     fn expr_rec(&mut self, st: &mut Local<'_>, o: &Obj, depth: u32) -> Option<ExprId> {
         if let Some(&id) = self.exprs.get(&o.addr()) {
+            self.record_rev(id, o);
             return Some(id);
         }
         if depth >= 96 {
@@ -9493,6 +9498,7 @@ impl Dec {
             let e = <Expr as Value>::cast_ref(o);
             if !expanded {
                 if let Some(&id) = self.exprs.get(&o.addr()) {
+                    self.record_rev(id, o);
                     done.push(id);
                     continue;
                 }
@@ -9623,7 +9629,7 @@ impl Dec {
         done.pop()
     }
 
-    /// The object term `e` was first decoded from, if the decoder decoded it.
+    /// The object term `e` was last met as, if the decoder met it.
     pub(crate) fn original(&self, e: ExprId) -> Option<Expr> {
         let raw = e.raw();
         if raw & slean_term::LOCAL_BIT != 0 {
