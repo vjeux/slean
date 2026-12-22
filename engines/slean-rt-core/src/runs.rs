@@ -45,9 +45,12 @@ mod imp {
         None
     }
     pub fn note_served(_: &crate::session::Session, _: usize) {}
-    pub fn effect() {}
+    pub fn effect() -> bool {
+        true
+    }
     pub fn set_up(_: fn()) {}
     pub(crate) fn fatal(_: i32, _: bool) {}
+    pub fn out_of_memory(_: &crate::session::Session) {}
     #[cfg(unix)]
     pub(crate) fn needs(_: i32) {}
     #[cfg(unix)]
@@ -55,7 +58,9 @@ mod imp {
 }
 
 pub(crate) use imp::fatal;
-pub use imp::{Run, effect, note_served, read_environment, run, set_up, worker_variable};
+pub use imp::{
+    Run, effect, note_served, out_of_memory, read_environment, run, set_up, worker_variable,
+};
 #[cfg(unix)]
 pub(crate) use imp::{before_reaping, needs};
 
@@ -154,8 +159,7 @@ pub(crate) fn made_temporary(path: &[u8]) {
 
 /// spec 044 FR41: the calling thread is about to change the file or directory `path`: an [`effect`],
 /// unless it is one of the run's own.
-pub(crate) fn effect_on(path: &str) {
-    if !own_files(|own| own.has(path.as_bytes())) {
-        effect()
-    }
+#[must_use]
+pub(crate) fn effect_on(path: &str) -> bool {
+    own_files(|own| own.has(path.as_bytes())) || effect()
 }

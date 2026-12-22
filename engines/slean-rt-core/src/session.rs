@@ -14,7 +14,7 @@
 //! streams (FR7), and how it ended: `IO.Process.exit` called in it ends only it (FR10), with the
 //! code [`Session::run`] returns.
 
-pub use crate::ended::{free_one as free_an_ended_session, on_session_end, to_free};
+pub use crate::ended::{free_one as free_an_ended_session, last_sizes, on_session_end, to_free};
 use crate::lean::*;
 use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::any::Any;
@@ -249,7 +249,13 @@ pub struct Session {
     /// spec 044 FR48: [`STAYS`], [`MAY_LEAVE`] or [`LEFT`].
     place: AtomicU8,
     /// What it left for.
-    left_for: slean_base::sync::OnceLock<&'static str>,
+    left_for: slean_base::sync::OnceLock<(&'static str, std::time::Instant)>,
+    /// spec 044 FR52: [`Session::freed`].
+    freed: Arc<AtomicU64>,
+    /// spec 044 FR52: [`Session::taken`].
+    taken: AtomicU64,
+    /// spec 044 FR52: whether it waits before it takes more memory ([`crate::pace::hold_back`]).
+    waits: AtomicBool,
     /// spec 044 FR41: where its effects are noted ([`crate::runs`]; 0: nowhere).
     #[cfg(target_os = "linux")]
     effects_at: AtomicUsize,
@@ -317,6 +323,9 @@ impl Session {
             shares: AtomicBool::new(false),
             place: AtomicU8::new(STAYS),
             left_for: slean_base::sync::OnceLock::new(),
+            freed: Default::default(),
+            taken: AtomicU64::new(0),
+            waits: AtomicBool::new(false),
             #[cfg(target_os = "linux")]
             effects_at: AtomicUsize::new(0),
             own_files: crate::runs::OwnFiles::new(),
@@ -802,6 +811,7 @@ impl Drop for Session {
             objects: self.let_go(),
             locals: std::mem::take(&mut *lock(&self.locals)),
             heaps: std::mem::replace(&mut self.heaps, crate::alloc::SessionHeaps::new()),
+            freed: self.freed.clone(),
         });
     }
 }
@@ -969,31 +979,65 @@ pub fn end_by_exit(code: i32) -> bool {
 /// has the process to itself, it changed something outside already, or nobody can run it elsewhere
 /// ([`shares_process`] tells the first from the others).
 pub fn leave(what: &'static str) -> bool {
-    let Some(s) = current() else {
-        return false;
-    };
-    match s
-        .place
-        .compare_exchange(MAY_LEAVE, LEFT, Ordering::AcqRel, Ordering::Acquire)
-    {
-        Ok(_) => {
-            let _ = s.left_for.set(what);
-            s.drop_output();
-            s.end_input();
-            s.interrupt();
-            s.stop.leave();
-            #[cfg(unix)]
-            s.open_files.let_go(false);
-            true
-        }
-        Err(place) => place == LEFT,
-    }
+    current().is_some_and(|s| s.leave(what))
 }
 
 impl Session {
+    /// spec 044 FR48: the session's run leaves for `what` ([`leave`]). Its host has it leave from another
+    /// thread, to start over once there is more memory (FR52): its code ends at its next check for
+    /// cancellation, and all the session holds is freed then.
+    pub fn leave(&self, what: &'static str) -> bool {
+        let left =
+            self.place
+                .compare_exchange(MAY_LEAVE, LEFT, Ordering::AcqRel, Ordering::Acquire);
+        if let Err(place) = left {
+            return place == LEFT;
+        }
+        let _ = self.left_for.set((what, std::time::Instant::now()));
+        if !self.stop.leave() {
+            // (from another thread: its run was over just now, and what it printed counts)
+            return false;
+        }
+        self.drop_output();
+        self.end_input();
+        self.interrupt();
+        #[cfg(unix)]
+        self.open_files.let_go(false);
+        true
+    }
+
     /// spec 044 FR48: what the run left the process for ([`leave`]).
     pub fn left_for(&self) -> &'static str {
-        self.left_for.get().copied().unwrap_or("?")
+        self.left_for.get().map_or("?", |(what, _)| what)
+    }
+
+    /// How long ago the run left, if it did.
+    pub(crate) fn left_since(&self) -> Option<std::time::Duration> {
+        Some(self.left_for.get()?.1.elapsed())
+    }
+
+    /// spec 044 FR52: the bytes the session took for its small blocks so far, which it has until its end.
+    pub fn taken(&self) -> u64 {
+        self.taken.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn waits(&self) -> bool {
+        self.waits.load(Ordering::Relaxed)
+    }
+
+    /// Whether that is another than it was.
+    pub(crate) fn is_to_wait(&self, waits: bool) -> bool {
+        self.waits.swap(waits, Ordering::Relaxed) != waits
+    }
+
+    pub(crate) fn takes(&self, bytes: u64) {
+        self.taken.fetch_add(bytes, Ordering::Relaxed);
+    }
+
+    /// spec 044 FR52: what is 0 until the session is freed, its memory given back, and then one more than the
+    /// bytes it held in small blocks.
+    pub fn freed(&self) -> Arc<AtomicU64> {
+        self.freed.clone()
     }
 }
 

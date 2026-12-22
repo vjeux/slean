@@ -217,18 +217,23 @@ pub fn note_served(s: &crate::session::Session, index: usize) {
 
 /// spec 044 FR41: the calling thread is about to change something outside the process (a file,
 /// another process, the network), with the system call that follows: noted in the run it works for.
-/// A thread of a session that was stopped or left, or of a build that ends, stays here: its process
-/// would be gone.
-pub fn effect() {
+/// A thread of a session that was stopped, or of a build that ends, stays here: its process
+/// would be gone. `false` when the run left ([`crate::session::leave`]): it changes nothing, the run that
+/// takes its place will.
+#[must_use]
+pub fn effect() -> bool {
     let at = match crate::stop::session_here() {
         Some(s) => {
-            // (`stays`: from now on its run can't start over elsewhere, FR48)
-            if s.stop().how().is_some() || !s.stays() {
+            if s.stop().how().is_some() {
                 crate::stop::stay()
+            }
+            // (`stays`: from now on its run can't start over, FR48)
+            if !s.stays() {
+                return false;
             }
             if s.stop().gone() {
                 // its run was over, and has no place in the table any more
-                return;
+                return true;
             }
             s.effects_at()
         }
@@ -241,6 +246,7 @@ pub fn effect() {
             .effects
             .store(1, Ordering::SeqCst);
     }
+    true
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -306,6 +312,18 @@ extern "C" fn on_signal(signal: c_int) {
 /// returns, and the process ends as it would: it is not set up for that, or no run is going on. May
 /// run in a signal handler, on a thread stopped anywhere: allocates nothing, takes no lock.
 pub(crate) fn fatal(signal: c_int, own: bool) {
+    let here = || crate::stop::session_here().map(|s| s.effects_at());
+    end_by(signal, if own { here() } else { None })
+}
+
+/// spec 044 FR52: the session `s` needs more memory than there is: the build ends by the name of its run, as by
+/// [`fatal`].
+pub fn out_of_memory(s: &crate::session::Session) {
+    end_by(libc::SIGKILL, Some(s.effects_at()))
+}
+
+/// [`fatal`], because of the run whose effects are noted `at`.
+fn end_by(signal: c_int, at: Option<usize>) {
     if !READY.load(Ordering::Acquire) || GOING_ON.load(Ordering::Acquire) == 0 {
         return;
     }
@@ -316,8 +334,8 @@ pub(crate) fn fatal(signal: c_int, own: bool) {
         }
         crate::stop::stay()
     }
-    if own && let Some(s) = crate::stop::session_here() {
-        CRASHED.store(s.effects_at(), Ordering::Release);
+    if let Some(at) = at {
+        CRASHED.store(at, Ordering::Release);
     }
     SIGNAL.store(signal, Ordering::Release);
     // SAFETY: the semaphore `set_up` made.
@@ -455,12 +473,17 @@ fn say_and_exit() -> ! {
         write(unsafe { core::ffi::CStr::from_ptr(name) }.to_bytes());
         write(b": ");
     }
-    write(b"a module's run ended this build (signal ");
     let signal = SIGNAL.load(Ordering::Acquire);
-    // fits: digits
-    let digits = [b'0' + (signal / 10 % 10) as u8, b'0' + (signal % 10) as u8];
-    write(&digits[usize::from(signal < 10)..]);
-    write(b"). What was left isn't built: the next `lake build` goes on from here.\n");
+    if signal == libc::SIGKILL {
+        write(b"this module needs more memory than there is, which ended this build");
+    } else {
+        write(b"a module's run ended this build (signal ");
+        // fits: digits
+        let digits = [b'0' + (signal / 10 % 10) as u8, b'0' + (signal % 10) as u8];
+        write(&digits[usize::from(signal < 10)..]);
+        write(b")");
+    }
+    write(b". What was left isn't built: the next `lake build` goes on from here.\n");
     end_programs();
     // SAFETY: ends the process at once.
     unsafe { libc::_exit(1) }

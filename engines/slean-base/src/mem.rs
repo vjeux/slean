@@ -3,8 +3,8 @@
 //! Linux's files (elsewhere, unknown).
 
 /// The bytes the machine has available (`MemAvailable`) or, when less, the room under the
-/// memory limits of the process's cgroup and its ancestors (cgroup v2: `memory.max` less
-/// `memory.current`); `None` when neither is known.
+/// memory limits of the process's cgroup and its ancestors ([`cgroup_room`]); `None` when neither is
+/// known.
 pub fn available() -> Option<u64> {
     let machine = meminfo("MemAvailable:");
     let cgroup = std::fs::read_to_string("/proc/self/cgroup")
@@ -58,6 +58,16 @@ pub fn total() -> Option<u64> {
         (Some(a), Some(b)) => Some(a.min(b)),
         (a, b) => a.or(b),
     }
+}
+
+/// The bytes the system can still swap out for this process (`SwapFree`, or less under the limits of its cgroup
+/// and its ancestors): 0 when that isn't known.
+pub fn swap_free() -> u64 {
+    let cgroup = std::fs::read_to_string("/proc/self/cgroup")
+        .ok()
+        .and_then(|s| cgroup_swap(&s, &|p| std::fs::read_to_string(p).ok()));
+    let machine = meminfo("SwapFree:").unwrap_or(0);
+    cgroup.map_or(machine, |c| c.min(machine))
 }
 
 /// A /proc/meminfo field in bytes.
@@ -116,9 +126,21 @@ fn cgroup_dirs(proc_cgroup: &str) -> Vec<(Vec<String>, &'static str, &'static st
 }
 
 /// The room under the memory limits of the process's cgroups in `proc_cgroup` and their
-/// ancestors ([`cgroup_dirs`]), their files read with `read`: the least of those that have one.
+/// ancestors ([`cgroup_dirs`]), their files read with `read`: the least of those that have one. The
+/// pages of files count in a cgroup's use, but the system takes them back when it needs memory: they are
+/// room, as in `MemAvailable`.
 pub fn cgroup_room(proc_cgroup: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<u64> {
     let num = |p: String| read(&p).and_then(|s| s.trim().parse::<u64>().ok());
+    let of_files = |dir: &str| {
+        let stat = read(&format!("{dir}/memory.stat")).unwrap_or_default();
+        let field = |name: &str| {
+            let mut fields = stat.lines().filter_map(|l| l.split_once(' '));
+            fields.find(|f| f.0 == name)?.1.trim().parse::<u64>().ok()
+        };
+        // (v1's fields of these names leave out the cgroups below, its `total_` ones don't)
+        let of = |name: &str| field(&format!("total_{name}")).or_else(|| field(name));
+        of("active_file").unwrap_or(0) + of("inactive_file").unwrap_or(0)
+    };
     cgroup_dirs(proc_cgroup)
         .into_iter()
         .flat_map(|(dirs, limit, usage)| {
@@ -126,11 +148,25 @@ pub fn cgroup_room(proc_cgroup: &str, read: &dyn Fn(&str) -> Option<String>) -> 
                 .filter_map(|dir| {
                     let max = num(format!("{dir}/{limit}"))?;
                     let current = num(format!("{dir}/{usage}"))?;
+                    let current = current.saturating_sub(of_files(&dir));
                     Some(max.saturating_sub(current))
                 })
                 .collect::<Vec<_>>()
         })
         .min()
+}
+
+/// What the limits on swap of the process's cgroups in `proc_cgroup` and their ancestors leave (cgroup v2's
+/// `memory.swap.max` less `memory.swap.current`), their files read with `read`: the least of those that
+/// have one.
+fn cgroup_swap(proc_cgroup: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<u64> {
+    let num = |p: String| read(&p).and_then(|s| s.trim().parse::<u64>().ok());
+    let dirs = cgroup_dirs(proc_cgroup).into_iter().flat_map(|c| c.0);
+    dirs.filter_map(|dir| {
+        let max = num(format!("{dir}/memory.swap.max"))?;
+        Some(max.saturating_sub(num(format!("{dir}/memory.swap.current"))?))
+    })
+    .min()
 }
 
 /// The tightest memory limit of the process's cgroups in `proc_cgroup` and their ancestors
@@ -180,6 +216,18 @@ mod tests {
                 "/sys/fs/cgroup/memory/v1/memory.usage_in_bytes" => "500",
                 "/sys/fs/cgroup/memory/memory.limit_in_bytes" => "9223372036854771712",
                 "/sys/fs/cgroup/memory/memory.usage_in_bytes" => "7000",
+                "/sys/fs/cgroup/f/memory.max" => "1000",
+                "/sys/fs/cgroup/f/memory.current" => "900",
+                "/sys/fs/cgroup/f/memory.stat" => {
+                    "anon 200\nfile 650\nshmem 50\ninactive_file 400\nactive_file 200\n"
+                }
+                "/sys/fs/cgroup/f/memory.swap.max" => "80",
+                "/sys/fs/cgroup/f/memory.swap.current" => "30",
+                "/sys/fs/cgroup/memory/f/memory.limit_in_bytes" => "2000",
+                "/sys/fs/cgroup/memory/f/memory.usage_in_bytes" => "1900",
+                "/sys/fs/cgroup/memory/f/memory.stat" => {
+                    "inactive_file 10\nactive_file 10\ntotal_inactive_file 300\ntotal_active_file 500\n"
+                }
                 _ => return None,
             }
             .to_string(),
@@ -206,6 +254,16 @@ mod tests {
             cgroup_limit("4:memory:/v1\n1:cpuset:/\n", &files),
             Some(2000)
         );
+    }
+
+    /// spec 044 FR52: the pages of files a cgroup holds are room in it, which the system takes back;
+    /// what may still be swapped out is what its limit leaves.
+    #[test]
+    fn the_pages_of_files_are_room_in_a_cgroup() {
+        assert_eq!(cgroup_room("0::/f\n", &files), Some(700));
+        assert_eq!(cgroup_room("4:memory:/f\n", &files), Some(900));
+        assert_eq!(cgroup_swap("0::/f\n", &files), Some(50));
+        assert_eq!(cgroup_swap("0::/a/b\n", &files), None);
     }
 
     /// spec 044 FR35: a process's anonymous memory counts its swapped-out pages.

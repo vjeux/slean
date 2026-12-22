@@ -668,6 +668,12 @@ unsafe fn huge_pages_for(heap: *mut Heap, seg: *mut Segment) {
 }
 
 unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
+    // spec 044 FR52 (nothing of the heap is changed yet: this is a thread that gets no turn for a while)
+    // SAFETY: I2: the calling thread's heap.
+    #[cfg(feature = "runtime")]
+    if unsafe { (*heap).kind } == HeapKind::Session {
+        crate::pace::before_taking(SEG_SIZE);
+    }
     // SAFETY: I1, I2: an empty segment of the pool (every page free, on its free page list, no
     // heap's: `sweep_heap` put it there under the pool's lock) or a fresh zeroed one, for `heap`,
     // this thread's: its header and page headers are set before the segment goes on the heap's
@@ -1919,6 +1925,31 @@ impl SessionHeaps {
     }
 }
 
+impl SessionHeaps {
+    /// spec 044 FR52: the bytes of blocks these heaps ever carved in the pages they hold now: what the session holds
+    /// in small blocks, and what of it is free between them.
+    pub(crate) fn held(&self) -> usize {
+        let head = self.0.lock();
+        let mut heap = head.get() as *mut Heap;
+        let mut held = 0;
+        while !heap.is_null() {
+            // SAFETY: I2, I3: the heaps of the list are no thread's while its lock is held, and only threads that
+            // own a heap write the fields read here.
+            unsafe {
+                for_each_segment(heap, |seg| {
+                    for page in &(*seg).pages {
+                        if page.assigned {
+                            held += page.bump as usize - page.start as usize;
+                        }
+                    }
+                });
+                heap = (*heap).abandoned_next;
+            }
+        }
+        held
+    }
+}
+
 impl Drop for SessionHeaps {
     /// The session is gone, and what it held with it: the free pages of its heaps go back to the system, their empty
     /// segments to the pool, past its reserve with their memory given back too. The heaps are the next
@@ -2121,6 +2152,10 @@ fn internal_panic(msg: &[u8]) -> ! {
 // ---------------------------------------------------------------------------------------------
 // Entry points
 
+/// spec 044 FR52: a block this big is waited for while little memory is left ([`crate::pace`]).
+#[cfg(feature = "runtime")]
+const PACED: usize = 1 << 20;
+
 /// A fresh block of at least `sz` bytes (any size: this allocator's up to `MEDIUM_MAX`, the C
 /// library's above), uninitialized; never null.
 #[cfg(feature = "runtime")]
@@ -2131,6 +2166,10 @@ fn raw_alloc(sz: usize) -> *mut lean_object {
         if sz <= MEDIUM_MAX {
             alloc_block(sz) as *mut lean_object
         } else {
+            if sz >= PACED {
+                // (not counted: what it holds in big blocks may be free again at once)
+                crate::pace::before_taking(0);
+            }
             let p = libc::malloc(sz) as *mut lean_object;
             if p.is_null() {
                 out_of_memory(sz, last_error());

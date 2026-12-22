@@ -10,6 +10,7 @@ mod after_an_edit;
 mod git_answers;
 mod kept_pages;
 mod left_tasks;
+mod little_memory;
 mod names_of_lake;
 mod native_reads;
 mod one_ends;
@@ -6113,6 +6114,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a library a module loads is that module's alone (spec 044 FR43)",
         own_wrong.is_empty(),
         own_wrong.join("\n"),
+    );
+    // 120. Modules that need more memory together than there is: see [`little_memory`].
+    let memory_wrong = little_memory::wrong(&scratch.join("memory"), &lake, native_env[0])?;
+    step(
+        120,
+        "modules that need more memory than there is wait, and start over, unseen (spec 044 FR52)",
+        memory_wrong.is_empty(),
+        memory_wrong.join("\n"),
     );
     // 111. An edit reaches every job it reaches in stock Lake's build (spec 031 FR112): see
     // [`after_an_edit`].

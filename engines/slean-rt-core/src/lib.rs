@@ -66,6 +66,7 @@ pub(crate) mod os;
 pub use os::{lookup_process_symbol, process_exited};
 pub mod heap_sites;
 #[cfg(feature = "runtime")]
+pub mod pace;
 pub mod process;
 #[cfg(feature = "runtime")]
 pub(crate) mod rc_census;

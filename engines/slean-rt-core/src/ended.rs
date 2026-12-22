@@ -6,7 +6,7 @@
 //! help it ([`free_one`]) when more sessions end than it can free.
 
 use crate::lean::{lean_dec, lean_object};
-use core::sync::atomic::{AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use slean_base::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::any::Any;
 use std::collections::{HashMap, VecDeque};
@@ -20,11 +20,21 @@ pub(crate) struct Left {
     pub(crate) locals: HashMap<usize, Arc<dyn Any + Send + Sync>>,
     /// spec 044 FR51: where its memory came from.
     pub(crate) heaps: crate::alloc::SessionHeaps,
+    /// [`crate::session::Session::freed`].
+    pub(crate) freed: Arc<AtomicU64>,
 }
 
 impl Left {
     /// Frees it, and what other crates keep for the session ([`on_session_end`]).
     fn free(self) {
+        let held = self.heaps.held() as u64;
+        {
+            let mut last = HELD.lock().unwrap_or_else(|e| e.into_inner());
+            if last.len() == HELD_BY_LAST {
+                last.pop_front();
+            }
+            last.push_back(held);
+        }
         if let Some(forget) = FORGET.get() {
             forget(self.id);
         }
@@ -32,6 +42,7 @@ impl Left {
         drop(self.locals);
         // (after all that is in them)
         drop(self.heaps);
+        self.freed.store(held + 1, Ordering::Release);
         TO_FREE.fetch_sub(1, Ordering::AcqRel);
     }
 }
@@ -42,6 +53,16 @@ pub(crate) fn release(objects: Vec<usize>) {
         // SAFETY: a reference that the session held, taken out of it once and released once.
         unsafe { lean_dec(o as *mut lean_object) };
     }
+}
+
+/// What each of the last [`HELD_BY_LAST`] sessions that ended held at its end, in bytes ([`last_sizes`]).
+static HELD: Mutex<VecDeque<u64>> = Mutex::new(VecDeque::new());
+const HELD_BY_LAST: usize = 64;
+
+/// spec 044 FR52: what the last sessions that ended held at their end, in bytes of small blocks.
+pub fn last_sizes() -> Vec<u64> {
+    let held = HELD.lock().unwrap_or_else(|e| e.into_inner());
+    held.iter().copied().collect()
 }
 
 /// The sessions to free, the first to end first.

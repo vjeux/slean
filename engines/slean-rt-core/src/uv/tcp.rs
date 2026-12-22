@@ -1055,7 +1055,9 @@ impl<'a> SocketRef<'a> {
 #[abi(frame)]
 pub fn lean_uv_tcp_new() -> Owned {
     crate::observe::outside();
-    crate::runs::effect();
+    if let Some(e) = crate::io::effect() {
+        return e;
+    }
     // SAFETY: the raw entry's contract: none beyond the runtime's (Lean's `IO` ABI).
     unsafe { Owned::from_raw(tcp_new_raw()) }
 }

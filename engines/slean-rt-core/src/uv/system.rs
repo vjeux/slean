@@ -321,7 +321,9 @@ fn priority_of(pid: u64) -> Result<i32, i32> {
 fn set_priority_of(pid: u64, priority: i32) -> Result<(), i32> {
     let own = of_this_process(pid).filter(|_| crate::session::has_own_process());
     let Some(id) = own else {
-        crate::runs::effect();
+        if !crate::runs::effect() {
+            return Err(-libc::ECANCELED);
+        }
         return sys::setpriority(pid as i32, priority);
     };
     // spec 044 FR8: the session's process is this one, whose other sessions keep theirs: the system is asked

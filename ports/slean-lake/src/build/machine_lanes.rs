@@ -4,9 +4,9 @@
 //! (`$XDG_CACHE_HOME/slean/lake-lanes`) for as long as it runs. Its first module `lean` at a time
 //! runs in a lane of its own; each other one runs holding one of the machine's `lane-<i>` lock
 //! files, and takes one only while the build holds less than its share of them (the machine's
-//! lanes divided among the builds registered) and while the memory available, less what the
-//! build's lanes that started in the last [`RAMP`] will still take, leaves a lane's
-//! [`LANE_RESERVE`] and a [`MARGIN`]. One build alone takes every lane; two builds in two
+//! lanes divided among the builds registered) and while the memory left, less what the
+//! build's lanes that started in the last [`RAMP`] will still take, holds what a module is expected
+//! to need and a margin ([`Memory`]). One build alone takes every lane; two builds in two
 //! worktrees take half each, rather than each sizing itself to the whole machine. The operating
 //! system releases a build's locks when it ends, however it ends. Std only.
 
@@ -17,24 +17,33 @@ use std::time::{Duration, Instant};
 
 /// The builds that register at once; one more runs unregistered, counted as one.
 pub const MAX_BUILDS: usize = 64;
-/// The memory a lane is expected to take while it starts (the pages a forked child faults in).
-pub const LANE_RESERVE: u64 = 1280 << 20;
-/// How long a started lane's reserve lasts, decaying linearly as its pages fault in and show in
-/// the memory used.
+/// How long what a module is expected to need stays set aside once it started, less and less as it takes it
+/// and that shows in the memory used.
 pub const RAMP: Duration = Duration::from_secs(10);
-/// The memory admission leaves free beyond a lane's reserve.
-pub const MARGIN: u64 = 1536 << 20;
+/// What is left free beyond the memory that counts as short (spec 044 FR52).
+pub const SPARE: u64 = 512 << 20;
 /// How long a build's count of the registered builds stays fresh.
 const BUILDS_FRESH: Duration = Duration::from_millis(500);
 /// How long a lane that cannot start waits before it tries again: a lane another build holds
 /// frees without telling this one.
 const POLL: Duration = Duration::from_millis(20);
 
+/// What a lane needs of the machine's memory, in bytes, asked anew each time.
+#[derive(Clone, Copy)]
+pub struct Memory {
+    /// What is left (`None`, unknown: there is enough).
+    pub left: fn() -> Option<u64>,
+    /// What the next module is expected to need.
+    pub expected: fn() -> u64,
+    /// What stays free beyond that.
+    pub margin: fn() -> u64,
+}
+
 /// The machine's lanes, as one build sees them.
 pub struct MachineLanes {
     dir: PathBuf,
     lanes: usize,
-    available: fn() -> Option<u64>,
+    memory: Memory,
     /// This build's registration: `build-<k>`, locked while the build runs.
     registration: Option<(usize, File)>,
     state: Mutex<State>,
@@ -76,8 +85,8 @@ impl Drop for Lane<'_> {
 
 impl MachineLanes {
     /// The `lanes` lanes of the machine whose builds register in `dir`, this build registered
-    /// among them, the memory available read with `available`; `None` when `dir` cannot be made.
-    pub fn open(dir: &Path, lanes: usize, available: fn() -> Option<u64>) -> Option<MachineLanes> {
+    /// among them, within its `memory`; `None` when `dir` cannot be made.
+    pub fn open(dir: &Path, lanes: usize, memory: Memory) -> Option<MachineLanes> {
         std::fs::create_dir_all(dir).ok()?;
         let registration = (0..MAX_BUILDS).find_map(|k| {
             let f = lock_file(&dir.join(format!("build-{k}")))?;
@@ -86,7 +95,7 @@ impl MachineLanes {
         Some(MachineLanes {
             dir: dir.to_path_buf(),
             lanes: lanes.max(1),
-            available,
+            memory,
             registration,
             state: Mutex::new(State {
                 own: false,
@@ -140,19 +149,21 @@ impl MachineLanes {
         Some(Lane::Machine(self, file, now))
     }
 
-    /// Whether another lane fits the memory available at `now`: it leaves [`LANE_RESERVE`] and
-    /// [`MARGIN`] beyond what the lanes `started` in the last [`RAMP`] will still take. Unknown
+    /// Whether another lane fits the memory left at `now`: what a module is expected to need, and the margin,
+    /// beyond what the lanes `started` in the last [`RAMP`] will still take. Unknown
     /// memory admits.
     fn admits(&self, started: &[Instant], now: Instant) -> bool {
-        let Some(available) = (self.available)() else {
+        let Some(left) = (self.memory.left)() else {
             return true;
         };
+        let expected = (self.memory.expected)();
         let pending: u64 = started
             .iter()
             .filter_map(|t| RAMP.checked_sub(now.duration_since(*t)))
-            .map(|left| (LANE_RESERVE as f64 * left.as_secs_f64() / RAMP.as_secs_f64()) as u64)
+            // fits: at most what one is expected to need
+            .map(|left| (expected as f64 * left.as_secs_f64() / RAMP.as_secs_f64()) as u64)
             .sum();
-        available.saturating_sub(pending) >= LANE_RESERVE + MARGIN
+        left.saturating_sub(pending) >= expected + (self.memory.margin)()
     }
 
     /// The builds registered now, this one included (as one when it could not register).

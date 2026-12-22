@@ -933,8 +933,10 @@ pub fn process_parse_cmd(
         }
     }
     // check for cancellation, most likely during elaboration of previous command, before
-    // starting processing of next command
-    if slean_init::system::init::system::cancel_token::is_set(&parse_cancel_tk) {
+    // starting processing of next command (spec 044 FR9: the session's too)
+    if slean_init::system::init::system::cancel_token::is_set(&parse_cancel_tk)
+        || slean_rt::session::interrupted()
+    {
         if let Some(old) = &old_q {
             // all of `old` is discarded, so cancel all of it
             let tree = SnapshotTree::from_obj(

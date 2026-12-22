@@ -54,6 +54,11 @@ pub fn start_over() {
     }
 }
 
+/// The session whose work the thread runs (0: the process's own), as [`follow`] was told.
+pub(crate) fn owner() -> u64 {
+    CACHE_OWNER.try_with(|o| o.get().0).unwrap_or(0)
+}
+
 /// The epoch of this thread's caches ([`CACHE_OWNER`]).
 fn epoch() -> u64 {
     CACHE_OWNER.with(|o| o.get().1)

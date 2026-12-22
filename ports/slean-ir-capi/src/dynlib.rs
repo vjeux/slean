@@ -169,7 +169,9 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
             handle
         } else {
             // spec 044 FR41: native code may do anything
-            slean_rt::runs::effect();
+            if !slean_rt::runs::effect() {
+                return io_error("the run of this file is over");
+            }
             // spec 043 FR20: before the library's own initializers run
             slean_base::natives::note_foreign_code();
             slean_rt::session::alone(|| {

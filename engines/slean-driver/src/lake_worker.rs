@@ -494,23 +494,18 @@ pub fn freeze_in_process_sessions() {
 
 /// spec 044 DEC-8 / spec 017 DEC-13: runs one module's `lean` directly in-process as an isolated
 /// session inside `slean-lake` (zero worker subprocesses, zero JSON pipes). Returns `None` to fall
-/// back to a worker/subprocess when declined, when `lean` is another binary, or past RSS budget.
+/// back to a worker/subprocess when declined, or when `lean` is another binary.
 pub fn run_in_process(
     lean: &str,
     args: &[String],
     env: &[(String, String)],
     noted: Option<&slean_rt::runs::Run>,
 ) -> Option<slean_lake::build::lake_workers::Here> {
-    use slean_lake::build::lake_workers::{Here, Ran, is_own_binary};
+    use slean_lake::build::lake_workers::{Here, Ran, is_own_binary, memory};
     if !slean_rt::session::enabled() || !is_own_binary(lean) {
         return None;
     }
     slean_lake::lake_main::ensure_in_process_frontend();
-    // spec 044 FR35: the build's one budget, which the Lake process's sessions and its workers share
-    use slean_lake::build::lake_workers::{build_anon_mib, build_budget_mib};
-    if build_anon_mib() > build_budget_mib() {
-        return None;
-    }
     let cwd = std::env::current_dir().ok()?;
     let file = args
         .iter()
@@ -573,6 +568,8 @@ pub fn run_in_process(
     for (i, f) in [(0, &null), (1, &out), (2, &err)] {
         dup(f).and_then(|fd| session.capture(i, fd)).ok()?;
     }
+    // spec 044 FR52: while it runs, it may have to wait for memory, or to leave
+    let running = memory::running(&session, file);
     let argv_owned = args.to_vec();
     // spec 044 FR10: on a thread of its own, which this one waits for: a module that overflows its
     // stack, say, stops there, and this thread, Lake's, reports it
@@ -590,12 +587,16 @@ pub fn run_in_process(
             return None;
         }
     };
-    let left_for = session.left_for();
+    drop(running);
+    let (left_for, freed) = (session.left_for(), session.freed());
     drop(session);
     let exit = match ended {
         Ok(code) => code,
         Err(slean_rt::session::Ended::Exit(code)) => code,
         Err(slean_rt::session::Ended::Stopped(how)) => how.code(),
+        Err(slean_rt::session::Ended::Left) if left_for == memory::FOR_MEMORY => {
+            return Some(Here::LeftForMemory(freed));
+        }
         Err(slean_rt::session::Ended::Left) => {
             slean_base::logln!("own-process", "{file}: {left_for}");
             return Some(Here::Left);

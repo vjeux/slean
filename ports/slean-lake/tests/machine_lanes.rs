@@ -6,7 +6,7 @@
 #[path = "../src/build/machine_lanes.rs"]
 mod machine_lanes;
 
-use machine_lanes::{LANE_RESERVE, MARGIN, MachineLanes};
+use machine_lanes::{MachineLanes, Memory};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -17,13 +17,25 @@ fn dir(name: &str) -> PathBuf {
     d
 }
 
-fn plenty() -> Option<u64> {
-    Some(1 << 50)
+/// A module is expected to need 1 GiB, and 2 GiB stay free.
+const NEEDS: u64 = 1 << 30;
+const FREE: u64 = 2 << 30;
+
+fn memory(left: fn() -> Option<u64>) -> Memory {
+    Memory {
+        left,
+        expected: || NEEDS,
+        margin: || FREE,
+    }
 }
 
-/// Room for one lane past the margin and the half of another's reserve.
-fn scarce() -> Option<u64> {
-    Some(LANE_RESERVE + MARGIN + LANE_RESERVE / 2)
+fn plenty() -> Memory {
+    memory(|| Some(1 << 50))
+}
+
+/// Room for one lane past the margin and for half of another.
+fn scarce() -> Memory {
+    memory(|| Some(NEEDS + FREE + NEEDS / 2))
 }
 
 /// Past the time a build's count of the registered builds stays fresh.
@@ -38,13 +50,13 @@ fn recount() {
 #[test]
 fn concurrent_builds_share_the_machines_lanes() {
     let d = dir("share");
-    let a = MachineLanes::open(&d, 8, plenty).unwrap();
+    let a = MachineLanes::open(&d, 8, plenty()).unwrap();
     assert_eq!(a.count_builds(), 1);
     let mut lanes_a: Vec<_> = (0..9).map(|_| a.try_acquire().expect("free")).collect();
     assert!(a.try_acquire().is_none(), "every lane runs");
     assert_eq!(a.held(), 8);
 
-    let b = MachineLanes::open(&d, 8, plenty).unwrap();
+    let b = MachineLanes::open(&d, 8, plenty()).unwrap();
     assert_eq!(b.count_builds(), 2);
     let own_b = b.try_acquire().expect("a build's own lane");
     assert!(
@@ -79,13 +91,13 @@ fn concurrent_builds_share_the_machines_lanes() {
     assert_eq!(a.held(), 0);
 }
 
-/// spec 031 FR104: past its own lane, a build starts a lane only while the memory available, less
-/// the reserve of its lanes still starting, leaves a lane's reserve and the margin; a lane that
-/// ends takes its reserve with it.
+/// spec 031 FR104: past its own lane, a build starts a lane only while the memory left, less
+/// what its lanes still starting will take, holds what a module is expected to need and the margin; a lane that
+/// ends takes what was set aside for it with it.
 #[test]
 fn a_lane_waits_for_the_memory_its_start_needs() {
     let d = dir("memory");
-    let a = MachineLanes::open(&d, 8, scarce).unwrap();
+    let a = MachineLanes::open(&d, 8, scarce()).unwrap();
     let _own = a.try_acquire().expect("a build's own lane needs no memory");
     let first = a.try_acquire().expect("room for one lane");
     assert!(
@@ -101,7 +113,7 @@ fn a_lane_waits_for_the_memory_its_start_needs() {
 fn a_build_past_the_registrations_counts_as_one() {
     let d = dir("many");
     let builds: Vec<_> = (0..machine_lanes::MAX_BUILDS + 1)
-        .map(|_| MachineLanes::open(&d, 4, plenty).unwrap())
+        .map(|_| MachineLanes::open(&d, 4, plenty()).unwrap())
         .collect();
     assert_eq!(builds[0].count_builds(), machine_lanes::MAX_BUILDS);
     assert_eq!(

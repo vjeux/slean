@@ -22,6 +22,7 @@ slean-base	sync	SPUN	atomic	process	how long a thread that spins has spun (spec 
 slean-base	sync	TAKEN	atomic	process	which places among the waits a thread has (spec 044 FR38), the process's machinery
 slean-base	sync	UNSEEN	thread-local	thread	how many locks this thread holds whose waits nobody sees (spec 044 FR10): a number, no Lean object
 slean-base	sync	WAITS	atomic	process	since when each waiting thread waits (spec 044 FR38), the process's machinery
+slean-base	sync	WHOSE	atomic	process	for which session each noted wait is (spec 044 FR52): read by the build that shares out memory
 slean-base	threads	KEPT	once	process	the threads kept for the process's life, its machinery
 slean-ir	abi	SESSION_HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-ir	interp	JIT	once	immutable	whether the JIT runs, read once from the process environment or configuration, before any session
@@ -2658,6 +2659,7 @@ slean-rt-core	object	TAKEN	thread-local	thread	the references this thread took t
 slean-rt-core	observe	EFFECT_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	observe	OWN	thread-local	thread	the state of the call running on this thread, set on entry and restored when it returns (a call slean's own code makes of a function of the runtime, own)
 slean-rt-core	os::lookup_process_symbol	SYMTAB	once	immutable	the executable's symbol table (Windows), read once
+slean-rt-core	pace	WAITING	atomic	process	how many threads wait for memory (spec 044 FR52)
 slean-rt-core	process	environ	static-mut	process	the C library's environment, the process's; a session's environment overrides stand in for it (spec 044 FR8)
 slean-rt-core	process::addchdir_np	F	once	immutable	the C library's posix_spawn_file_actions_addchdir_np, looked up once
 slean-rt-core	process::win_handles	M	lock	process	process handles by pid (Windows), the process's machinery
@@ -2706,6 +2708,7 @@ slean-rt-core	ended	FORGET	once	immutable	registered once at start-up, before an
 slean-rt-core	ended	ONE_ENDED	lock	process	wakes the thread that frees what ended sessions left (spec 044 FR47)
 slean-rt-core	ended	TO_FREE	atomic	process	how many sessions ended and aren't freed yet (spec 044 FR47), a count no session reads
 slean-rt-core	ended::keep	FREEING	once	process	the thread that frees what ended sessions left, started once (spec 044 FR47)
+slean-rt-core	ended	HELD	lock	process	what the last sessions that ended held, in bytes, for the build that decides how many begin (spec 044 FR52)
 slean-rt-core	stop	MAIN	thread-local	thread	whether this thread was made to run a session (spec 044 FR10): a flag
 slean-rt-core	runs	OWN_FILES	static	process	the files a process that is one module's run is there to write (spec 044 FR41); a session has its own
 slean-rt-core	runs::imp*	*	*	process	what a build's runs changed outside, and how the build ends when one breaks its process (spec 044 FR40, FR41): the process's machinery
@@ -2743,6 +2746,7 @@ slean-kernel-lean	nbe_bridge	SCRATCH_MEMO	thread-local	thread	emptied tables thi
 slean-lake	build::lake_workers	OUT_OF_PROCESS	thread-local	immutable	spec 044 FR29: a bool flag set and restored across one out-of-process compile_c call (holds no Lean objects)
 slean-lake	build::lake_workers::lean_runner	ON_RUNNER	thread-local	thread	a flag of this thread, set and cleared around its own work: the thread is one of the runner pool's
 slean-lake	build::lake_workers::schedule	CURRENT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the priority of the job's next process, with_priority)
+slean-lake	build::lake_workers::memory	STATE	lock	process	the build's modules that run in this process, and which leave or wait for memory (spec 044 FR52)
 slean-lake	plan::record	UNOBSERVED	thread-local	thread	a flag of this thread, set and cleared around its own work: a replay's own run, what it observes not the plan's
 slean-lean	data::names	BY_ADDR	thread-local	immutable	spec 003 FR22: the literals' names this thread asked for, by the address and length of their Rust string literal, their components compared: the same name whatever ran before
 slean-lean	data::names	DOTTED_BY_ADDR	thread-local	immutable	spec 003 FR22: the same for dotted literals

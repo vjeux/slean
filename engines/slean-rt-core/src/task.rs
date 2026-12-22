@@ -88,12 +88,16 @@ struct State {
     idle_tick: u64,
     /// spec 010 FR47: the workers [`blocking`] lends now, at most `std_workers_limit`.
     lent: u32,
+    /// spec 044 FR52: the workers [`more_workers`] lends now.
+    more: u32,
     /// The standard workers the manager was made with (`LEAN_NUM_THREADS`).
     std_workers_limit: u32,
     /// spec 044 FR39: the queued tasks of sessions that ended, which `leftover_threads` threads of their
     /// own run ([`TaskManager::leave_over`]).
     leftovers: VecDeque<*mut lean_task_object>,
     leftover_threads: u32,
+    /// spec 044 FR52: the queued tasks of sessions that wait for memory, which came up ([`take_up`]).
+    aside: VecDeque<*mut lean_task_object>,
 }
 
 /// spec 010 FR37: an idle standard worker's own wait: the task that wakes it sets `woken` (under
@@ -528,8 +532,14 @@ impl TaskManager {
                     continue;
                 }
                 let t = self.dequeue();
-                self.st().idle_std_workers -= 1;
                 let session = crate::session::of_task(t as usize);
+                if session.as_ref().is_some_and(|s| crate::pace::holds(s)) && !self.shutting_down()
+                {
+                    // spec 044 FR52: it would wait for memory, on a worker that others' tasks need
+                    self.st().aside.push_back(t);
+                    continue;
+                }
+                self.st().idle_std_workers -= 1;
                 if let Some(s) = &session {
                     s.on_pool(true);
                 }
@@ -1017,9 +1027,11 @@ pub extern "C-unwind" fn lean_init_task_manager_using(num_workers: u32) {
             idle_stack: Vec::new(),
             idle_tick: 0,
             lent: 0,
+            more: 0,
             std_workers_limit: num_workers,
             leftovers: VecDeque::new(),
             leftover_threads: 0,
+            aside: VecDeque::new(),
         }),
         shutting_down: AtomicBool::new(false),
         queue_cv: Condvar::new(),
@@ -1144,8 +1156,7 @@ pub(crate) fn end_session(s: &std::sync::Arc<crate::session::Session>) {
     // tasks are unfinished.
     unsafe {
         let mut its = Vec::new();
-        let st = m.st();
-        for q in &mut st.queues {
+        let mut take_its = |q: &mut VecDeque<*mut lean_task_object>| {
             q.retain(|&t| {
                 let its_own = crate::session::of_task(t as usize)
                     .is_some_and(|of| std::sync::Arc::ptr_eq(&of, s));
@@ -1154,9 +1165,12 @@ pub(crate) fn end_session(s: &std::sync::Arc<crate::session::Session>) {
                 }
                 !its_own
             });
-        }
+        };
+        let st = m.st();
+        take_its(&mut st.aside);
+        st.queues.iter_mut().for_each(take_its);
         // fits: a part of `queues_size`
-        st.queues_size -= its.len() as u32;
+        st.queues_size = st.queues.iter().map(|q| q.len() as u32).sum();
         st.max_prio = st.queues.iter().rposition(|q| !q.is_empty()).unwrap_or(0) as u32;
         for t in its {
             if s.stop().stuck() {
@@ -1613,6 +1627,60 @@ fn lending<R>(always: bool, f: impl FnOnce(bool) -> R) -> R {
     };
     let _lent = lent.then(|| Lent(tm));
     f(!lent)
+}
+
+/// spec 044 FR52: `n` standard workers more than the manager was made with may run the queued tasks, at most as many again,
+/// until this is called with another number: for `n` whose tasks wait for memory ([`crate::pace`]).
+pub fn more_workers(n: u32) {
+    let Some(tm) = tm() else {
+        return;
+    };
+    let mut lock = Lock::new(&tm.mutex);
+    // SAFETY: T1: with the lock held.
+    unsafe {
+        let n = n.min(tm.st().std_workers_limit);
+        while tm.st().more < n {
+            tm.st().more += 1;
+            tm.lend_worker(&mut lock);
+        }
+        while tm.st().more > n {
+            tm.st().more -= 1;
+            tm.take_back_worker(&mut lock);
+        }
+    }
+}
+
+/// spec 044 FR52: the tasks put aside whose sessions don't wait for memory any more are queued again, before
+/// the others.
+pub(crate) fn take_up() {
+    let Some(m) = tm() else {
+        return;
+    };
+    let _lock = Lock::new(&m.mutex);
+    // SAFETY: T1, T3: the queues are read and written with the lock held; the queued tasks are unfinished.
+    unsafe {
+        let st = m.st();
+        let mut taken_up = 0;
+        for t in core::mem::take(&mut st.aside).into_iter().rev() {
+            if crate::session::of_task(t as usize).is_some_and(|s| crate::pace::holds(&s)) {
+                st.aside.push_front(t);
+                continue;
+            }
+            let prio = (*imp_of(t)).m_prio;
+            st.queues[prio as usize].push_front(t);
+            st.queues_size += 1;
+            st.max_prio = st.max_prio.max(prio);
+            taken_up += 1;
+        }
+        for _ in 0..taken_up.min(st.max_std_workers) {
+            // fits: the pool's threads
+            if st.idle_std_workers == 0 && (st.std_workers.len() as u32) < st.max_std_workers {
+                m.spawn_worker();
+            } else {
+                TaskManager::wake_one(st, &m.queue_cv);
+            }
+        }
+    }
 }
 
 /// spec 010 FR24: functions that release what the calling thread keeps for itself (per-thread

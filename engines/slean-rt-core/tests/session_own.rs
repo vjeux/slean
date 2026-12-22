@@ -158,7 +158,161 @@ fn a_run_leaves_while_it_has_changed_nothing() {
     });
 }
 
+/// spec 044 FR52: a run that its host has leave from another thread, while it is about to change something outside:
+/// either it leaves, and changes nothing from then on, or it doesn't, and changed that. Never neither, never both. What it
+/// holds is freed once its code has returned, and its host learns how much that was.
+#[test]
+fn a_run_told_to_leave_changes_all_or_nothing() {
+    in_a_child("a_run_told_to_leave_changes_all_or_nothing", || {
+        // how many left and stayed, of those that make a directory and of those that only print
+        let mut n = [[0; 2]; 2];
+        for k in 0..1200 {
+            let prints = k % 2 == 1;
+            let s = sharing(true);
+            let (dir, said) = (scratch(&format!("told-{k}")), scratch(&format!("said-{k}")));
+            let captured = std::fs::File::create(&said).unwrap();
+            s.capture(2, captured.into()).unwrap();
+            let begun = Arc::new(AtomicBool::new(false));
+            let runner = {
+                let (s, dir, begun) = (s.clone(), dir.clone(), begun.clone());
+                std::thread::spawn(move || {
+                    run_apart(&s, move || {
+                        // SAFETY: a fresh object of 8 bytes, freed as it is.
+                        let held = unsafe { lean_alloc_ctor(0, 0, 8) } as usize;
+                        begun.store(true, Ordering::SeqCst);
+                        let did = if prints {
+                            // SAFETY: an owned result that holds an error, lent and released.
+                            unsafe {
+                                let r = Owned::io_user_error("said").into_raw();
+                                io::lean_io_result_show_error(r);
+                                lean_dec(r);
+                            }
+                            true
+                        } else {
+                            create_dir(&dir)
+                        };
+                        // SAFETY: as above.
+                        unsafe { lean_dec(held as *mut lean_object) };
+                        did
+                    })
+                })
+            };
+            while !begun.load(Ordering::SeqCst) {
+                std::hint::spin_loop();
+            }
+            // (before, while and after it does it, and after its end)
+            let late = Instant::now() + Duration::from_micros(k / 2 % 100);
+            while Instant::now() < late {
+                std::hint::spin_loop();
+            }
+            let leaves = s.leave("a test");
+            let r = runner.join().unwrap().unwrap();
+            let ends = if leaves { Err(Ended::Left) } else { Ok(true) };
+            assert_eq!(r, ends, "{k}");
+            n[usize::from(prints)][usize::from(leaves)] += 1;
+            let freed = s.freed();
+            drop(s);
+            assert!(
+                wait(|| freed.load(Ordering::Acquire) > 0),
+                "{k}: it is freed"
+            );
+            assert_eq!(dir.exists(), !prints && !leaves, "{k}");
+            if prints && !leaves {
+                let said = std::fs::read_to_string(&said).unwrap();
+                assert!(said.contains("said"), "{k}: {said:?}");
+            }
+            let _ = (std::fs::remove_dir_all(&dir), std::fs::remove_file(&said));
+        }
+        println!("stayed and left: {n:?}");
+        assert!(n.as_flattened().iter().all(|&n| n > 0));
+    });
+}
+
+/// spec 044 FR52: while memory is short a run held back takes no more of it than 4 MiB a second for each of its
+/// threads, and the run before it takes what it needs; enough again, it goes on.
+#[test]
+fn a_run_held_back_takes_little_memory_and_the_one_before_it_all_it_needs() {
+    in_a_child(
+        "a_run_held_back_takes_little_memory_and_the_one_before_it_all_it_needs",
+        || {
+            use std::sync::atomic::AtomicUsize;
+            static TOOK: [AtomicUsize; 2] = [AtomicUsize::new(0), AtomicUsize::new(0)];
+            const ALL: usize = 64 << 20;
+            let sessions = [sharing(true), sharing(true)];
+            let second = sessions[1].clone();
+            slean_rt_core::pace::hold_back([(&*second, true)]);
+            let runs = [0, 1].map(|i| {
+                let s = sessions[i].clone();
+                std::thread::spawn(move || {
+                    run_apart(&s, move || {
+                        let mut all = Vec::new();
+                        while TOOK[i].load(Ordering::SeqCst) < ALL {
+                            // SAFETY: fresh objects of 4,000 bytes, freed below.
+                            all.push(unsafe { lean_alloc_ctor(0, 0, 4000) } as usize);
+                            TOOK[i].fetch_add(4008, Ordering::SeqCst);
+                        }
+                        for o in all {
+                            // SAFETY: as above.
+                            unsafe { lean_dec(o as *mut lean_object) };
+                        }
+                    })
+                    .unwrap()
+                    .unwrap()
+                })
+            });
+            let took = |i: usize| TOOK[i].load(Ordering::SeqCst);
+            assert!(wait(|| took(0) >= ALL), "the first takes all it needs");
+            std::thread::sleep(Duration::from_millis(500));
+            assert!(took(1) < ALL / 2, "the second took {}", took(1));
+            assert_eq!(slean_rt_core::pace::waiting(), 1);
+            slean_rt_core::pace::hold_back([(&*second, false)]);
+            for run in runs {
+                run.join().unwrap();
+            }
+            assert_eq!((took(1) >= ALL, slean_rt_core::pace::waiting()), (true, 0));
+        },
+    );
+}
+
 /// A closure that runs `f` once (its argument the unit value), for a task.
+/// spec 044 FR52: the queued tasks of a run held back leave the workers to the run before it, and
+/// run once it goes on.
+#[test]
+fn the_tasks_of_a_run_held_back_give_way() {
+    in_a_child("the_tasks_of_a_run_held_back_give_way", || {
+        use std::sync::atomic::AtomicUsize;
+        static RAN: AtomicUsize = AtomicUsize::new(0);
+        static QUEUED: AtomicBool = AtomicBool::new(false);
+        let [first, second] = [sharing(true), sharing(true)];
+        slean_rt_core::pace::hold_back([(&*second, true)]);
+        let runs = second.clone();
+        let run = std::thread::spawn(move || {
+            run_apart(&runs, || {
+                // SAFETY: owned closures; each task's value is read once it is there, and the task released.
+                unsafe {
+                    let ran = || {
+                        RAN.fetch_add(1, Ordering::SeqCst);
+                    };
+                    let tasks = [0; 3]
+                        .map(|_| slean_rt_core::task::lean_task_spawn_core(closure(ran), 0, false));
+                    QUEUED.store(true, Ordering::SeqCst);
+                    for t in tasks {
+                        slean_rt_core::task::lean_task_get(t);
+                        lean_dec(t);
+                    }
+                }
+            })
+        });
+        assert!(wait(|| QUEUED.load(Ordering::SeqCst)));
+        // (the one worker comes to the second's tasks first)
+        let done = run_apart(&first, || on_the_worker(|| ())).unwrap();
+        assert_eq!((done, RAN.load(Ordering::SeqCst)), (Ok(()), 0));
+        slean_rt_core::pace::hold_back([(&*second, false)]);
+        assert_eq!(run.join().unwrap().unwrap(), Ok(()));
+        assert_eq!(RAN.load(Ordering::SeqCst), 3);
+    });
+}
+
 fn closure(f: fn()) -> *mut lean_object {
     unsafe extern "C-unwind" fn run(f: *mut lean_object, _: *mut lean_object) -> *mut lean_object {
         // SAFETY: the address of a `fn()`, boxed below.

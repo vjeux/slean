@@ -241,19 +241,6 @@ pub fn capacity(items: usize, bytes_per_worker: u64) -> usize {
     n.max(1)
 }
 
-/// How many workers the machine runs at once for every process on it (lanes several builds share),
-/// each holding `bytes_per_worker` bytes: its processors and, at most, what its memory holds
-/// (slean-base's `mem::total`: the machine's, or less under the cgroup's limit), at least 1.
-pub fn machine_capacity(bytes_per_worker: u64) -> usize {
-    let mut n = processors();
-    if bytes_per_worker > 0
-        && let Some(total) = crate::mem::total()
-    {
-        n = n.min(usize::try_from(total / bytes_per_worker).unwrap_or(usize::MAX));
-    }
-    n.max(1)
-}
-
 /// [`Budget::acquire`] on the process's budget: helpers for `items` items, each worker holding
 /// `bytes_per_worker` bytes, within the memory's room now.
 pub fn acquire_for_work(items: usize, bytes_per_worker: u64) -> Permits<'static> {

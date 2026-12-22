@@ -106,12 +106,15 @@ impl State {
         self.end(OVER) == OVER
     }
 
-    /// The session's run starts over in another process, unless it ended before.
-    pub(crate) fn leave(&self) {
-        self.end(LEFT);
+    /// The session's run starts over in another process, or later: `false` when it ended before.
+    pub(crate) fn leave(&self) -> bool {
+        if self.end(LEFT) != LEFT {
+            return false;
+        }
         if let Some(runner) = self.runner.get() {
             runner.unpark();
         }
+        true
     }
 
     /// Whether the session's run starts over in another process.

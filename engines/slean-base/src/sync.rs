@@ -27,15 +27,21 @@ pub use std::sync::{
 /// How many threads can note a wait at once (past that, a wait goes unnoted).
 const SLOTS: usize = 1 << 14;
 
-/// The threads that wait, a slot each: 0, or 1 + the [`NOW`] at which the thread began to wait.
+/// The threads that wait, a slot each: 0, or 1 + the [`NOW`] at which the thread began to wait, with the
+/// number of the thread's wait above it ([`lasting`]).
 static WAITS: [AtomicU64; SLOTS] = [const { AtomicU64::new(0) }; SLOTS];
+/// The session whose work the thread of each slot did when it began to wait last.
+static WHOSE: [AtomicU64; SLOTS] = [const { AtomicU64::new(0) }; SLOTS];
 /// Which slots of [`WAITS`] a thread has.
 static TAKEN: [AtomicBool; SLOTS] = [const { AtomicBool::new(false) }; SLOTS];
 /// The seconds [`seconds_waited`] counted.
 static NOW: AtomicU64 = AtomicU64::new(0);
 
-/// A thread's slot, given back when the thread ends.
-struct Slot(Cell<Option<usize>>);
+/// Where the number of a wait begins in [`WAITS`].
+const NTH: u32 = 40;
+
+/// A thread's slot, given back when the thread ends, and how many waits it noted there.
+struct Slot(Cell<Option<usize>>, Cell<u64>);
 
 impl Slot {
     /// The thread's slot, taken on its first wait.
@@ -59,7 +65,7 @@ impl Drop for Slot {
 }
 
 thread_local! {
-    static SLOT: Slot = const { Slot(Cell::new(None)) };
+    static SLOT: Slot = const { Slot(Cell::new(None), Cell::new(0)) };
 }
 
 /// The calling thread waits for something another thread holds or is making, until this is dropped.
@@ -73,10 +79,16 @@ struct Waiting {
 #[cold]
 fn waiting() -> Waiting {
     // (a thread that waits while its thread-locals go away notes nothing)
-    let slot = SLOT.try_with(Slot::get).ok().flatten();
-    let before = slot.map_or(0, |i| {
-        WAITS[i].swap(NOW.load(Ordering::Relaxed) + 1, Ordering::Relaxed)
+    let slot = SLOT.try_with(|s| {
+        s.1.set(s.1.get() + 1);
+        Some((s.get()?, s.1.get() << NTH))
     });
+    let slot = slot.ok().flatten();
+    let before = slot.map_or(0, |(i, nth)| {
+        WHOSE[i].store(crate::session_cache::owner(), Ordering::Relaxed);
+        WAITS[i].swap(nth | (NOW.load(Ordering::Relaxed) + 1), Ordering::Relaxed)
+    });
+    let slot = slot.map(|(i, _)| i);
     Waiting { slot, before }
 }
 
@@ -155,11 +167,24 @@ pub fn seconds_waited() -> u64 {
     WAITS
         .iter()
         .map(|w| w.load(Ordering::Relaxed))
-        .filter(|&since| since != 0)
-        .map(|since| now + 1 - since)
+        .filter(|&w| w != 0)
+        .map(|w| now + 1 - (w & ((1 << NTH) - 1)))
         .max()
         .unwrap_or(0)
         .max(SPUN.swap(0, Ordering::Relaxed))
+}
+
+/// Whether a thread of a session that `of` picks by its number waits for what another holds or is making, and has
+/// since this was last asked: `before` is what was noted then, and what is noted now afterwards.
+pub fn lasting(before: &mut Vec<u64>, of: impl Fn(u64) -> bool) -> bool {
+    before.resize(SLOTS, 0);
+    let mut lasts = false;
+    for (i, (w, then)) in WAITS.iter().zip(before).enumerate() {
+        let now = w.load(Ordering::Relaxed);
+        lasts |= now != 0 && now == *then && of(WHOSE[i].load(Ordering::Relaxed));
+        *then = now;
+    }
+    lasts
 }
 
 /// The longest a thread that spins now has spun, in seconds, as they said since it was last asked.

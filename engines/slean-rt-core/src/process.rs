@@ -852,7 +852,9 @@ pub fn lean_io_process_spawn(args: Owned) -> Owned {
         slean_base::fsgate::wait_bytes(cmd);
     }
     let seen = crate::observe::spawn();
-    crate::runs::effect();
+    if let Some(e) = crate::io::effect() {
+        return e;
+    }
     match spawn(&a, seen) {
         Ok(r) => r,
         Err(e) => Owned::io_os_error(e, None),

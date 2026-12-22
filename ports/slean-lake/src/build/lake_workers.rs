@@ -17,6 +17,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 #[path = "machine_lanes.rs"]
 mod machine_lanes;
+#[path = "memory.rs"]
+pub mod memory;
 #[path = "schedule.rs"]
 pub mod schedule;
 
@@ -467,7 +469,7 @@ pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
 }
 
 /// spec 031 FR104: the machine's lanes, which this build shares with the slean builds running
-/// beside it ([`machine_lanes`]): [`machine_count`] of them, the builds registered under
+/// beside it ([`machine_lanes`]): one for each processor, the builds registered under
 /// `$XDG_CACHE_HOME/slean/lake-lanes`; `None` without a cache directory. Tests register in a
 /// directory of their own, with the memory unknown (admitting every lane).
 fn machine() -> Option<&'static machine_lanes::MachineLanes> {
@@ -476,16 +478,21 @@ fn machine() -> Option<&'static machine_lanes::MachineLanes> {
     MACHINE
         .get_or_init(|| {
             #[cfg(not(test))]
-            let (dir, available): (_, fn() -> Option<u64>) = (
+            let (dir, left): (_, fn() -> Option<u64>) = (
                 slean_base::cache_dir("lake-lanes")?,
-                slean_base::mem::available,
+                memory::left_for_another,
             );
             #[cfg(test)]
-            let (dir, available): (_, fn() -> Option<u64>) = (
+            let (dir, left): (_, fn() -> Option<u64>) = (
                 std::env::temp_dir().join(format!("slean-lake-lanes-{}", std::process::id())),
                 || None,
             );
-            machine_lanes::MachineLanes::open(&dir, machine_count(), available)
+            let memory = machine_lanes::Memory {
+                left,
+                expected: memory::expected,
+                margin: || memory::short() + machine_lanes::SPARE,
+            };
+            machine_lanes::MachineLanes::open(&dir, slean_base::concurrency::processors(), memory)
         })
         .as_ref()
 }
@@ -505,26 +512,15 @@ pub fn threads() -> usize {
     slean_base::concurrency::budget()
 }
 
-/// What a module's build holds at most, as the workers' sizing counts it: 4 GiB.
-const MODULE_BYTES: u64 = 4 << 30;
-
-/// How many modules a build runs at once in its workers: as many as the process's thread budget
-/// and its memory's room for [`MODULE_BYTES`] each allow (spec 010 FR58); its workers are
-/// `ceil(count / AT_ONCE)`.
+/// How many modules a build runs at once: as many as it uses threads (spec 010 FR58), while there is
+/// memory for them ([`memory`]). Its workers are `ceil(count / AT_ONCE)`.
 pub fn count() -> usize {
-    slean_base::concurrency::capacity(usize::MAX, MODULE_BYTES)
+    threads()
 }
 
-/// spec 031 FR104: the machine's lanes, the same for every build on it: one per processor, and at
-/// most one per [`MODULE_BYTES`] of its memory (spec 010 FR58).
-pub fn machine_count() -> usize {
-    slean_base::concurrency::machine_capacity(MODULE_BYTES)
-}
-
-/// spec 044 FR35: the build's memory budget (MiB): half the machine's memory (its cgroup's limit
-/// when less), at least 4 GiB, shared by the Lake process's own sessions and its workers. A module
-/// runs as a session of the Lake process while the two hold less ([`build_anon_mib`]); a worker
-/// gets, as it starts, what they leave ([`worker_budget_mib`]). Each had half the machine before:
+/// spec 044 FR35: the memory budget (MiB) of the build's workers and the Lake process together: half the
+/// machine's memory (its cgroup's limit when less), at least 4 GiB. A worker gets, as it starts, what they
+/// leave of it ([`worker_budget_mib`]). Each had half the machine before:
 /// a Lake process grown to its half started workers budgeted for the other half, and filled the
 /// machine (an OpenAI BSD build: 140 GiB resident and 98 GiB swapped out on a 313 GiB host).
 pub fn build_budget_mib() -> u64 {
@@ -566,6 +562,9 @@ pub enum Here {
     Ran(Ran),
     /// spec 044 FR48: it needs a process of its own, and starts over there: here it changed nothing.
     Left,
+    /// spec 044 FR52: it starts over here once there is memory for it, until then having changed nothing. What it
+    /// holds is freed when this is no more 0 ([`slean_rt::session::Session::freed`]).
+    LeftForMemory(slean_base::sync::Arc<std::sync::atomic::AtomicU64>),
 }
 
 /// spec 044 DEC-8: hook installed by the multi-call `slean` driver to run eligible module builds
@@ -631,15 +630,20 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
         let noted = noted.as_ref();
         if !OUT_OF_PROCESS.with(|c| c.get())
             && let Some((runner, _)) = IN_PROCESS.get()
-            // spec 010 FR58: the session's thread holds a place in the process's thread budget,
-            // which the helpers of the sessions running beside it leave room for.
-            && let Some(here) =
-                slean_base::concurrency::occupying(|| runner(lean, args, &env, noted))
         {
-            return match here {
-                Here::Ran(ran) => Some(ran),
-                Here::Left => None,
-            };
+            for times in 1.. {
+                // spec 010 FR58: the session's thread holds a place in the process's thread budget,
+                // which the helpers of the sessions running beside it leave room for.
+                match slean_base::concurrency::occupying(|| runner(lean, args, &env, noted)) {
+                    Some(Here::Ran(ran)) => return Some(ran),
+                    Some(Here::Left) => return None,
+                    Some(Here::LeftForMemory(freed)) => {
+                        memory::wait_to_start_over(times, &freed);
+                        wait_if_ending();
+                    }
+                    None => break,
+                }
+            }
         }
         muxed::run(lean, args, &env, noted, count(), AT_ONCE).or_else(|| {
             let broken = noted.is_some_and(|run| run.had_effects());

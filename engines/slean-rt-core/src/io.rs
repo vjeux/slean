@@ -799,7 +799,23 @@ fn handle_of(
 /// spec 044 FR39: the error of an effect outside the process that a session which is over asks for
 /// ([`crate::session::over`]): a `lean` process of its own would be gone, and would not have it.
 pub(crate) fn refused() -> Option<Owned> {
-    crate::session::over().then(|| Owned::io_user_error("the run of this file is over"))
+    crate::session::over().then(over)
+}
+
+fn over() -> Owned {
+    Owned::io_user_error("the run of this file is over")
+}
+
+/// spec 044 FR41: [`crate::runs::effect`], and the error of a call of a run that was given up.
+#[must_use]
+pub(crate) fn effect() -> Option<Owned> {
+    (!crate::runs::effect()).then(over)
+}
+
+/// [`effect`], of changing the file or directory `path` ([`crate::runs::effect_on`]).
+#[must_use]
+fn effect_on(path: &str) -> Option<Owned> {
+    (!crate::runs::effect_on(path)).then(over)
 }
 
 /// spec 031 FR106: what opening `name` in Lean's `mode` saw or did, `opened` being what came of it: a
@@ -877,8 +893,10 @@ pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
         3 => opts.read(true).write(true),
         _ => opts.append(true).create(true),
     };
-    if mode != 0 {
-        crate::runs::effect_on(p.as_ref());
+    if mode != 0
+        && let Some(e) = effect_on(p.as_ref())
+    {
+        return e;
     }
     let opened = opts.open(p.as_ref());
     // spec 017 FR45: a file slean serves, the file system lacking it.
@@ -1228,7 +1246,9 @@ pub fn lean_io_prim_handle_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
-    crate::runs::effect();
+    if let Some(e) = effect() {
+        return e;
+    }
     io_unit_of(Stream::of(h).lock(exclusive != 0, true).map(|_| ()))
 }
 
@@ -1238,7 +1258,9 @@ pub fn lean_io_prim_handle_try_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
-    crate::runs::effect();
+    if let Some(e) = effect() {
+        return e;
+    }
     match Stream::of(h).lock(exclusive != 0, false) {
         Ok(got) => Owned::io_ok(Owned::boxed(got as usize)),
         Err(e) => Owned::io_os_error(e, None),
@@ -2064,7 +2086,9 @@ pub fn lean_io_create_dir(p: Borrowed<'_>) -> Owned {
         Err(e) => return e,
     };
     // `mkdir` with mode 0777 on Unix (std's `create_dir`)
-    crate::runs::effect_on(path.as_ref());
+    if let Some(e) = effect_on(path.as_ref()) {
+        return e;
+    }
     let r = std::fs::create_dir(path.as_ref());
     match &r {
         // what stands there already: an observation of it
@@ -2091,7 +2115,9 @@ pub fn lean_io_remove_dir(p: Borrowed<'_>) -> Owned {
         Ok(path) => path,
         Err(e) => return e,
     };
-    crate::runs::effect_on(path.as_ref());
+    if let Some(e) = effect_on(path.as_ref()) {
+        return e;
+    }
     let r = std::fs::remove_dir(path.as_ref());
     saw_change(seen, "remove", p, Some(&*path), &r);
     match r {
@@ -2111,8 +2137,12 @@ pub fn lean_io_rename(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
         (Err(e), _) | (_, Err(e)) => return e,
     };
     // `rename` on Unix, `MoveFileExW` replacing an existing file on Windows (std's `rename`)
-    crate::runs::effect_on(f.as_ref());
-    crate::runs::effect_on(t.as_ref());
+    if let Some(e) = effect_on(f.as_ref()) {
+        return e;
+    }
+    if let Some(e) = effect_on(t.as_ref()) {
+        return e;
+    }
     let r = std::fs::rename(f.as_ref(), t.as_ref());
     saw_change(crate::observe::outside(), "rename", from, Some(&*f), &r);
     saw_change(seen, "rename", to, Some(&*f), &r);
@@ -2155,7 +2185,9 @@ pub unsafe fn rename_if_new(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_ob
         if let Some(e) = refused() {
             return e.into_raw();
         }
-        crate::runs::effect();
+        if let Some(e) = effect() {
+            return e.into_raw();
+        }
         let Some(f) = c_path(from) else {
             return Owned::io_embedded_nul(Borrowed::from_c(from)).into_raw();
         };
@@ -2209,7 +2241,9 @@ pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
         (Ok(o), Ok(l)) => (o, l),
         (Err(e), _) | (_, Err(e)) => return e,
     };
-    crate::runs::effect_on(l.as_ref());
+    if let Some(e) = effect_on(l.as_ref()) {
+        return e;
+    }
     #[cfg(not(target_vendor = "apple"))]
     let r = std::fs::hard_link(o.as_ref(), l.as_ref());
     // `link`, which follows a symbolic link on Darwin; std's `linkat` does not
@@ -2392,7 +2426,9 @@ pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
         Ok(p) => p,
         Err(e) => return e,
     };
-    crate::runs::effect_on(p.as_ref());
+    if let Some(e) = effect_on(p.as_ref()) {
+        return e;
+    }
     let r = std::fs::remove_file(p.as_ref());
     saw_change(seen, "remove", filename, Some(&*p), &r);
     match r {
@@ -2412,7 +2448,9 @@ pub fn lean_chmod(filename: Borrowed<'_>, mode: u32) -> Owned {
         Ok(p) => p,
         Err(e) => return e,
     };
-    crate::runs::effect_on(p.as_ref());
+    if let Some(e) = effect_on(p.as_ref()) {
+        return e;
+    }
     // `chmod` (std's `set_permissions`); on Windows only the owner's write bit, as the C
     // library's `_chmod` (a file without it is read-only)
     #[cfg(unix)]
