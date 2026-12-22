@@ -1455,9 +1455,9 @@ impl Jit {
     /// interpreter makes boxing scalars at calls into its native code ([`aot::boxing_heartbeats`]):
     /// a library's object code, which `lean` loads where the reference interprets the package. Not
     /// an executable's (spec 017 DEC-10), whose reference is the program compiled from C, which boxes
-    /// nothing there; nor the JIT's, whose code the reference runs natively too.
+    /// nothing there; nor the JIT's or a shim's, whose code the reference runs natively too.
     fn charges_interpreter_boxing(&self) -> bool {
-        self.is_aot() && !self.executable()
+        matches!(&self.backend, Backend::Aot(u) if u.library)
     }
 
     fn declare_runtime(&mut self) -> Result<(), String> {

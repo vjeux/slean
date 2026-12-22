@@ -41,7 +41,7 @@ pub struct Unit {
     reuses_cells: bool,
     /// spec 015 FR4: a workspace library's object, whose module `lean` would interpret without it.
     /// Any other stands for the object of the module's C file.
-    library: bool,
+    pub(super) library: bool,
     /// Constants of this module that compiled code reads.
     consts: FxMap<FnId, LocalConst>,
     /// Data objects declared, by symbol.
@@ -2394,12 +2394,14 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
 }
 
 /// Compiles the modules `mods` of `env` into object files under `dir` (`<Module>.o`), on
-/// `jobs` threads. Returns the object files, in the order of `mods`, and the total statistics.
+/// `jobs` threads, their initializers in the order `order` says ([`compile_module`]'s for a workspace's
+/// library). Returns the object files, in the order of `mods`, and the total statistics.
 pub fn compile_modules(
     env: Arc<dyn JitEnv>,
     mods: &[Arc<ModuleInfo>],
     dir: &Path,
     jobs: usize,
+    order: Order<'_>,
 ) -> Result<(Vec<PathBuf>, Stats), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let next = std::sync::atomic::AtomicUsize::new(0);
@@ -2429,7 +2431,7 @@ pub fn compile_modules(
                     let out = dir.join(format!("{}.o", m.name));
                     let r = slean_base::panic::catching(|| {
                         let (env, summary) = (env.clone(), summary.clone());
-                        compile_module_opts(env, m.clone(), &out, summary, false, Order::Files)
+                        compile_module_opts(env, m.clone(), &out, summary, false, order)
                     })
                     .unwrap_or_else(|p| {
                         Err(p

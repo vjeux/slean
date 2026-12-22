@@ -511,7 +511,8 @@ pub fn compile_objects(
     }));
     let env: Arc<dyn JitEnv> = Arc::new(env);
     let jobs = slean_base::concurrency::budget();
-    crate::jit::aot::compile_modules(env, &mods, dir, jobs).map(|(objs, _)| objs)
+    super::aot::compile_modules(env, &mods, dir, jobs, super::aot::Order::Files)
+        .map(|(objs, _)| objs)
 }
 
 /// Where the IR of a shim comes from: the toolchain's `lib/lean` alone (`$LEAN_SYSROOT`'s, else that

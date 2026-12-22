@@ -1109,8 +1109,9 @@ fn names_symbol(path: &Path, name: &str) -> bool {
 /// no heartbeat entry, nor for
 /// the allocations its code removes (`Tpkg.twice`'s two pairs, on its stack frame: spec 015 FR25,
 /// which a library charges): an executable links no slean-ir entry (a program of the core's
-/// archives once failed to link, `undefined reference to slean_ir_add_heartbeats`). And the
-/// executable's object calls the runtime directly, the library's through the GOT.
+/// archives once failed to link, `undefined reference to slean_ir_add_heartbeats`). A shim's object
+/// charges none of the boxing either: its functions are of Lean's library, which the reference runs
+/// natively too. And the executable's object calls the runtime directly, the library's through the GOT.
 #[test]
 fn an_executables_object_charges_no_interpreter_boxing() {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
@@ -1127,6 +1128,10 @@ fn an_executables_object_charges_no_interpreter_boxing() {
         "@[noinline] def Tpkg.h (n : Nat) : UInt64 := n.toUInt64 * 3\n@[noinline] def Tpkg.k (x : UInt64) : Nat := (x + 1).toNat\n\
          @[noinline] def Tpkg.sum (p : Nat × Nat) : Nat := p.1 + p.2\n\
          @[noinline] def Tpkg.twice (n : Nat) : Nat := Tpkg.sum (n, n + 1) + Tpkg.sum (n + 2, n)\n",
+    );
+    write(
+        "Tpkg/Shim.lean",
+        "@[noinline] def Tpkg.three (n : Nat) : UInt64 := n.toUInt64 * 3\n",
     );
     let path = format!(
         "{}:{}",
@@ -1163,6 +1168,21 @@ fn an_executables_object_charges_no_interpreter_boxing() {
         !names_symbol(&exe, "lean_inc_heartbeat") && !names_symbol(&exe, "slean_ir_add_heartbeats"),
         "the executable's object charges no heartbeat"
     );
+    let object = |shim: bool| {
+        let name = slean_ir::name::Name::from_dotted("Tpkg.Shim");
+        let env = slean_ir::fileenv::FileEnv::open_modules(&[name], &search).unwrap();
+        let info = std::sync::Arc::new(env.module_infos().unwrap().pop().unwrap());
+        let order = match shim {
+            true => slean_ir::jit::aot::Order::Files,
+            false => slean_ir::jit::aot::Order::Interpreted,
+        };
+        let env = std::sync::Arc::new(env);
+        slean_ir::jit::aot::compile_modules(env, &[info], &dir, 1, order).unwrap();
+        let out = dir.join("Tpkg.Shim.o");
+        ["lean_add_heartbeats", "lean_inc_heartbeat"].map(|s| names_symbol(&out, s))
+    };
+    assert!(object(false)[0], "a library's object charges the boxing");
+    assert_eq!(object(true), [false; 2], "a shim's does not");
     // spec 017 DEC-10: the executable's object calls the runtime directly, where the library's
     // loads each function's address from the GOT (x86-64 ELF).
     if cfg!(all(target_arch = "x86_64", target_os = "linux")) {
