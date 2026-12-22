@@ -915,6 +915,31 @@ pub fn check_with_kernel(m: &mut MetaM<'_>, e: Expr) -> MetaResult<()> {
     }
 }
 
+/// `throwLetTypeMismatchMessage`'s error for the `let` (or `have`) of the value `v`, declared of type `t`.
+pub fn throw_let_type_mismatch<T>(
+    m: &mut MetaM<'_>,
+    v: Expr,
+    t: Expr,
+    nondep: bool,
+) -> MetaResult<T> {
+    let v_type = m.infer_type(v.clone())?;
+    let (v_type, t) = add_pp_explicit_to_expose_diff(m, v_type, t)?;
+    let kind = if nondep { "have" } else { "let" };
+    crate::meta::imports::throw_error_meta(
+        m,
+        m!(
+            "invalid ",
+            kind,
+            " declaration, term",
+            crate::core::rt::message::indent_expr(&v),
+            "\nhas type",
+            crate::core::rt::message::indent_expr(&v_type),
+            "\nbut is expected to have type",
+            crate::core::rt::message::indent_expr(&t)
+        ),
+    )
+}
+
 /// The compiled entries.
 pub mod exports {
 
@@ -936,22 +961,7 @@ pub mod exports {
             } = decl.view()
         {
             let (t, v, nondep) = (r#type.clone(), value.clone(), nondep);
-            let v_type = m.infer_type(v.clone())?;
-            let (v_type, t) = super::add_pp_explicit_to_expose_diff(m, v_type, t)?;
-            let kind = if nondep { "have" } else { "let" };
-            return crate::meta::imports::throw_error_meta(
-                m,
-                m!(
-                    "invalid ",
-                    kind,
-                    " declaration, term",
-                    crate::core::rt::message::indent_expr(&v),
-                    "\nhas type",
-                    crate::core::rt::message::indent_expr(&v_type),
-                    "\nbut is expected to have type",
-                    crate::core::rt::message::indent_expr(&t)
-                ),
-            );
+            return super::throw_let_type_mismatch(m, v, t, nondep);
         }
         use lean_types::init::prelude::InhabitedApi as _;
         let _: Nat = lean_types::externs::init::prelude::panic_core(

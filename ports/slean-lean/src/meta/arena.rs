@@ -158,6 +158,11 @@ pub(crate) enum InferThrow {
     UnknownFVar(Expr),
     UnknownMVar(Expr),
     InvalidMotive(&'static str, Expr),
+    AppTypeMismatch(Expr, Expr),
+    LetTypeMismatch(Expr, Expr, bool),
+    ResultHasMVars(&'static str, Expr),
+    /// `throwError` with a text that names no term.
+    Text(&'static str),
 }
 
 /// What Meta throws where a question stops at a constant, of the names `N`.
@@ -190,9 +195,23 @@ fn take_thrown(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Option<T
     })
 }
 
-/// What Meta's `inferType` throws, and the local context it throws in: the question's, and the
-/// engine's binders the message mentions.
-pub(crate) type InferFailed = (InferThrow, lean_types::lean::local_context::LocalContext);
+/// Where a question ends with an exception of Meta's.
+pub(crate) struct InferFailed {
+    throw: InferThrow,
+    /// The local context it's thrown in: the question's, and the engine's binders the message mentions.
+    lctx: lean_types::lean::local_context::LocalContext,
+    /// What the question made and assigned until there: an exception takes nothing back.
+    values: Option<WriteBack>,
+    /// The metavariables the message shows of a depth that ended with the exception.
+    shown: Shown,
+}
+
+/// Metavariables to declare while a message is made.
+#[derive(Default)]
+struct Shown {
+    mvars: Vec<(lean_types::lean::expr::MVarId, Name, Expr)>,
+    lmvars: Vec<lean_types::lean::level::LevelMVarId>,
+}
 
 /// Meta's `inferType` error for `t` (Lean v4.36.0 `src/Lean/Meta/InferType.lean`:
 /// `throwFunctionExpected`, `throwIncorrectNumberOfLevels`, `inferProjType`'s, `throwTypeExpected`,
@@ -211,6 +230,19 @@ fn throw_infer<T>(m: &mut MetaM<'_>, t: InferThrow) -> crate::meta::imports::Met
         InferThrow::TypeExpected(ty) => crate::m!("type expected", indent_expr(&ty)),
         InferThrow::InvalidMotive(op, x) => {
             crate::m!("AppBuilder for `", op, "`, invalid motive", indent_expr(&x))
+        }
+        InferThrow::Text(text) => crate::m!(text),
+        InferThrow::ResultHasMVars(op, x) => crate::m!(
+            "AppBuilder for `",
+            op,
+            "`, result contains metavariables",
+            indent_expr(&x)
+        ),
+        InferThrow::AppTypeMismatch(f, a) => {
+            return crate::meta::check::throw_app_type_mismatch(m, &f, &a);
+        }
+        InferThrow::LetTypeMismatch(v, ty, nondep) => {
+            return crate::meta::check::throw_let_type_mismatch(m, v, ty, nondep);
         }
         InferThrow::LooseBVar(b) => crate::m!("unexpected bound variable ", b),
         InferThrow::UnknownConstant(n) => {
@@ -249,18 +281,48 @@ fn engine_error(
 fn infer_failed<T>(
     m: &mut MetaM<'_>,
     left: Left,
-    (t, lctx): InferFailed,
+    f: InferFailed,
 ) -> crate::meta::imports::MetaResult<T> {
     settle(m, left)?;
-    throw_infer_failed(m, (t, lctx))
+    throw_infer_failed(m, f)
 }
 
 /// Meta's `inferType` exception, its message's context the binders the engine was under.
 pub(crate) fn throw_infer_failed<T>(
     m: &mut MetaM<'_>,
-    (t, lctx): InferFailed,
+    f: InferFailed,
 ) -> crate::meta::imports::MetaResult<T> {
-    m.with_lctx(lctx, |m| throw_infer(m, t))
+    if let Some(wb) = f.values {
+        apply_write_back(m, None, wb);
+    }
+    let mctx = m.mctx();
+    m.with_lctx(f.lctx, |m| {
+        use crate::data::vocab::metavar_context as vocab;
+        let (lctx, insts) = (m.lctx().clone(), m.local_instances().clone());
+        for (id, name, ty) in f.shown.mvars {
+            let (lctx, insts) = (lctx.clone(), insts.clone());
+            let kind = lean_types::lean::metavar_context::MetavarKind::Natural;
+            m.modify_mctx(|mctx| {
+                vocab::add_expr_mvar_decl(
+                    mctx,
+                    id,
+                    name,
+                    lctx,
+                    insts,
+                    ty,
+                    kind,
+                    lean_obj::Nat::small(0),
+                )
+            });
+        }
+        for id in f.shown.lmvars {
+            m.modify_mctx(|mctx| vocab::add_level_mvar_decl(mctx, id));
+        }
+        let r = throw_infer(m, f.throw);
+        // (The message keeps the context it was made in.)
+        m.modify_mctx(|_| mctx);
+        r
+    })
 }
 
 /// What a native question leaves for Meta's state besides its answer ([`settle`]).
@@ -326,18 +388,29 @@ fn infer_throw(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: &slean_kernel::KernelError,
 ) -> Option<InferFailed> {
-    use slean_meta_arena::{ArenaCtx as _, InferFailure as F};
+    use slean_meta_arena::ArenaCtx as _;
     let (f, why) = chk.ctx.mctx().infer_failure?;
     if e.msg != why {
         return None;
     }
+    infer_failure(chk, f)
+}
+
+/// The exception `f` of Meta's, as Lean's terms.
+fn infer_failure(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    f: slean_meta_arena::InferFailure,
+) -> Option<InferFailed> {
+    use slean_meta_arena::InferFailure as F;
     let mut memo = FxHashMap::default();
     let mut lctx = chk.ctx.dec.lctx.clone();
+    let mut terms = Vec::new();
     let mut enc = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, x| {
+        terms.push(x);
         declare_binders(chk, x, &mut lctx)?;
         encode(chk, x, &mut memo)
     };
-    let t = match f {
+    let throw = match f {
         F::FunctionExpected(x) => InferThrow::FunctionExpected(enc(chk, x)?),
         F::IncorrectLevels(x) => InferThrow::IncorrectLevels(enc(chk, x)?),
         F::InvalidProjection(p, st) => {
@@ -350,8 +423,87 @@ fn infer_throw(
         F::UnknownFVar(x) => InferThrow::UnknownFVar(enc(chk, x)?),
         F::UnknownMVar(x) => InferThrow::UnknownMVar(enc(chk, x)?),
         F::InvalidMotive(op, x) => InferThrow::InvalidMotive(op, enc(chk, x)?),
+        F::AppTypeMismatch(f, a) => {
+            let f = enc(chk, f)?;
+            InferThrow::AppTypeMismatch(f, enc(chk, a)?)
+        }
+        F::LetTypeMismatch(v, ty, nondep) => {
+            let v = enc(chk, v)?;
+            InferThrow::LetTypeMismatch(v, enc(chk, ty)?, nondep)
+        }
+        F::ResultHasMVars(op, x) => InferThrow::ResultHasMVars(op, enc(chk, x)?),
+        F::Text(text) => InferThrow::Text(text),
     };
-    Some((t, lctx))
+    let values = write_back(chk, Some(&terms)).ok();
+    let shown = shown_mvars(chk, &terms);
+    Some(InferFailed {
+        throw,
+        lctx,
+        values,
+        shown,
+    })
+}
+
+/// The metavariables in `terms`, and in their types, that neither the question found nor its answer
+/// makes: those of a depth that ended.
+fn shown_mvars(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, terms: &[ExprId]) -> Shown {
+    let mut shown = Shown::default();
+    let mut memo = FxHashMap::default();
+    let (mut seen, mut seen_levels) = (FxHashSet::default(), FxHashSet::default());
+    let mut todo = terms.to_vec();
+    let mut levels: Vec<LevelId> = Vec::new();
+    while let Some(e) = todo.pop() {
+        if !chk.st.expr(e).has_mvar() || !seen.insert(e) {
+            continue;
+        }
+        match chk.st.expr_view(e) {
+            TExprView::MVar(n) => {
+                let a = &chk.ctx.arena;
+                if chk.ctx.dec.mvar_ids.contains_key(&n) || a.created_mvars().any(|d| d.term == e) {
+                    continue;
+                }
+                let Some((ty, name)) = a.decl(e).map(|d| (d.ty, d.user_name)) else {
+                    continue;
+                };
+                todo.push(ty);
+                let Some(ty) = encode(chk, ty, &mut memo) else {
+                    continue;
+                };
+                let id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
+                shown.mvars.push((id, chk.ctx.name_obj(&chk.st, name), ty));
+            }
+            TExprView::Sort(l) => levels.push(l),
+            TExprView::Const(_, ls) => levels.extend_from_slice(chk.st.levels(ls)),
+            TExprView::App(f, a) => todo.extend([f, a]),
+            TExprView::Lam(_, t, b, _) | TExprView::Pi(_, t, b, _) => todo.extend([t, b]),
+            TExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
+            TExprView::MData(_, x) | TExprView::Proj(_, _, x) => todo.push(x),
+            _ => {}
+        }
+    }
+    while let Some(l) = levels.pop() {
+        if !seen_levels.insert(l) {
+            continue;
+        }
+        match chk.st.level_view(l) {
+            TLevelView::Succ(a) => levels.push(a),
+            TLevelView::Max(a, b) | TLevelView::IMax(a, b) => levels.extend([a, b]),
+            TLevelView::MVar(n) => {
+                let a = &chk.ctx.arena;
+                if chk.ctx.dec.lmvar_ids.contains_key(&n)
+                    || a.created_lmvars().any(|d| d.level == l)
+                {
+                    continue;
+                }
+                let id = chk.ctx.name_obj(&chk.st, n);
+                shown
+                    .lmvars
+                    .push(lean_types::lean::level::LevelMVarId::mk(id));
+            }
+            _ => {}
+        }
+    }
+    shown
 }
 
 /// The `FVarId` Lean's code and messages get for the engine's own variable `i`: the one Meta's
@@ -448,7 +600,7 @@ pub enum RewriteOutcome {
     /// A metavariable pattern (the pattern, the equality).
     PatternMVar(Expr, Expr),
     /// A motive that is not type correct.
-    MotiveNotTypeCorrect(Expr),
+    MotiveNotTypeCorrect(Expr, Option<InferFailed>),
     /// A dependent motive (the motive, the target, the pattern).
     MotiveDependent(Expr, Expr, Expr),
 }
@@ -4928,7 +5080,7 @@ pub fn check(
 
 /// A native rewrite's write-back ([`write_back`]) and result as Lean's terms.
 fn rewritten(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     r: slean_meta_arena::rewrite::Rewritten,
 ) -> Result<(WriteBack, Rewritten), &'static str> {
     use slean_meta_arena::rewrite::Outcome as O;
@@ -4942,7 +5094,7 @@ fn rewritten(
         O::NoInstance { pattern, target } => reach.extend([*pattern, *target]),
         O::NotEq { heq, ty } => reach.extend([*heq, *ty]),
         O::PatternMVar { lhs, ty } => reach.extend([*lhs, *ty]),
-        O::MotiveNotTypeCorrect { motive } => reach.push(*motive),
+        O::MotiveNotTypeCorrect { motive, .. } => reach.push(*motive),
         O::MotiveDependent { motive, e, lhs } => reach.extend([*motive, *e, *lhs]),
     }
     let wb = write_back(chk, Some(&reach))?;
@@ -4953,13 +5105,20 @@ fn rewritten(
 
 /// A native rewrite's result as Lean's terms.
 fn encode_rewritten(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     r: slean_meta_arena::rewrite::Rewritten,
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Rewritten> {
     use lean_types::lean::expr::BinderInfo as LBI;
-    let mut enc = |e: ExprId| encode(chk, e, memo);
     use slean_meta_arena::rewrite::Outcome as O;
+    let why = match r.outcome {
+        O::MotiveNotTypeCorrect { why: Some(f), .. } => Some(InferFailed {
+            values: None,
+            ..infer_failure(chk, f)?
+        }),
+        _ => None,
+    };
+    let mut enc = |e: ExprId| encode(chk, e, memo);
     let result = match r.outcome {
         O::Done {
             e_new,
@@ -4971,7 +5130,9 @@ fn encode_rewritten(
         }
         O::NotEq { heq, ty } => RewriteOutcome::NotEq(enc(heq)?, enc(ty)?),
         O::PatternMVar { lhs, ty } => RewriteOutcome::PatternMVar(enc(lhs)?, enc(ty)?),
-        O::MotiveNotTypeCorrect { motive } => RewriteOutcome::MotiveNotTypeCorrect(enc(motive)?),
+        O::MotiveNotTypeCorrect { motive, .. } => {
+            RewriteOutcome::MotiveNotTypeCorrect(enc(motive)?, why)
+        }
         O::MotiveDependent { motive, e, lhs } => {
             RewriteOutcome::MotiveDependent(enc(motive)?, enc(e)?, enc(lhs)?)
         }
@@ -5469,7 +5630,7 @@ fn run_arena_term<U, T>(
         Option<ExprId>,
         &[ExprId],
     ) -> slean_kernel::R<U>,
-    out: impl FnOnce(&slean_meta_arena::Checker<'_, MetaCtx<'_>>, U) -> Option<T>,
+    out: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, U) -> Option<T>,
 ) -> crate::meta::imports::MetaResult<Option<T>> {
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
     if !arena_elab_ready(m) {
@@ -5817,8 +5978,8 @@ fn flush_native_effects(
     if let Some(t) = eff.thrown {
         return t.throw(m);
     }
-    if let Some((t, lctx)) = eff.infer_throw {
-        return m.with_lctx(lctx, |m| throw_infer(m, t));
+    if let Some(f) = eff.infer_throw {
+        return throw_infer_failed(m, f);
     }
     if let Some(e) = eff.search_error {
         return e.throw(m);
@@ -7880,11 +8041,10 @@ fn shadow_question(
         }
         // not a Lean exception: the native engine's.
         let promotion = match res {
-            Ok(true) => match write_back(chk, Some(&[])) {
+            Ok(()) => match write_back(chk, Some(&[])) {
                 Ok(wb) => Promotion::Answer(true, Some(wb)),
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
-            Ok(false) => Promotion::Fallback("a type error: Meta's check reports it".to_string()),
             Err(e) => Promotion::Fallback(e.msg.clone()),
         };
         return Outcome::Native {

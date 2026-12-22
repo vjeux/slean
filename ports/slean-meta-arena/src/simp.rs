@@ -14,9 +14,10 @@
 //! `arith` and `ground`.
 
 use crate::Checker;
+use crate::infer::{app_type_mismatch, fail};
 use crate::mk_binding::{Binding, Var, mk_binding, mk_forall_fvars, mk_lambda_fvars};
 use crate::synth::SynthHost;
-use crate::{ArenaCtx, Config, Transparency, decline, inst};
+use crate::{ArenaCtx, Config, InferFailure, Transparency, decline, inst, inst_shown};
 use rustc_hash::FxHashMap;
 use slean_kernel::R;
 use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
@@ -947,7 +948,11 @@ pub(crate) fn mk_const_app_m<C: ArenaCtx>(
     xs: &[ExprId],
 ) -> R<ExprId> {
     let Some(info) = chk.find_or_load_const(n) else {
-        return decline("mkAppM: an unknown constant");
+        return fail(
+            chk,
+            InferFailure::UnknownConstant(n),
+            "mkAppM: an unknown constant",
+        );
     };
     let nlv = info.cval().level_params.len();
     crate::with_new_mctx_depth(chk, |chk| {
@@ -961,7 +966,7 @@ pub(crate) fn mk_const_app_m<C: ArenaCtx>(
         let (mut i, mut j) = (0, 0);
         while i < xs.len() {
             match chk.st.expr_view(ty) {
-                ExprView::Pi(_, d, b, bi) => {
+                ExprView::Pi(binder, d, b, bi) => {
                     let d = chk.instantiate_rev(d, &args[j..]);
                     match bi {
                         slean_term::BinderInfo::Default => {
@@ -974,7 +979,9 @@ pub(crate) fn mk_const_app_m<C: ArenaCtx>(
                             }
                             if !C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, d, xt))?
                             {
-                                return decline("mkAppM: an argument's type");
+                                let f = chk.st.mk_apps(f, &args);
+                                let why = "mkAppM: an argument's type";
+                                return app_type_mismatch(chk, f, x, why);
                             }
                             args.push(x);
                             i += 1;
@@ -991,6 +998,7 @@ pub(crate) fn mk_const_app_m<C: ArenaCtx>(
                                 scope,
                                 0,
                             );
+                            chk.ctx.mctx_mut().name_last_mvar(binder);
                             args.push(m);
                         }
                     }
@@ -1011,7 +1019,11 @@ pub(crate) fn mk_const_app_m<C: ArenaCtx>(
         let e = chk.st.mk_apps(f, &args);
         let e = inst(chk, e);
         if has_assignable_mvar(chk, e) {
-            return decline("mkAppM: a metavariable left");
+            return fail(
+                chk,
+                InferFailure::ResultHasMVars("mkAppM", e),
+                "mkAppM: a metavariable left",
+            );
         }
         Ok(e)
     })
@@ -2201,9 +2213,8 @@ fn depends_on<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, x: ExprId) -> bo
 
 /// `simpProj e`: `reduceProj?`; else, when the projection's type is free of the structure
 /// (`withLocalDeclD `s`, `dependsOn`), the structure simplified with the proof through
-/// `Eq.ndrec` at the motive `fun s => e = s.i` (`mkEqNDRec`); else `dsimp e`. The motive is
-/// type correct there (`isTypeCorrect`): both sides have the field's type, which mentions no
-/// structure.
+/// `Eq.ndrec` at the motive `fun s => e = s.i` (`mkEqNDRec`), if that is type correct
+/// (`isTypeCorrect`); else `dsimp e`.
 fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
     let ExprView::Proj(sn, i, st) = chk.st.expr_view(e) else {
         unreachable!("a projection")
@@ -2215,7 +2226,7 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
     let sty = crate::infer::infer_type(chk, st)?;
     let open = chk.ctx.mctx().open_locals.len();
     let insts = chk.ctx.mctx().open_insts.len();
-    let motive = (|| {
+    let motive = (|| -> R<Option<ExprId>> {
         let n = name(chk, "s");
         let x = open_binder(chk, n, sty, slean_term::BinderInfo::Default)?;
         let p = chk.st.mk_proj(sn, i, x);
@@ -2225,7 +2236,9 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
             return Ok(None);
         }
         let eq = mk_eq(chk, e, p)?;
-        mk_lambda_fvars(chk, &[x], eq, false).map(Some)
+        let motive = mk_lambda_fvars(chk, &[x], eq, false)?;
+        // (The check may unify the type of a metavariable in `e` with the one it is used at.)
+        Ok(crate::check::is_type_correct(chk, motive)?.then_some(motive))
     })();
     chk.ctx.mctx_mut().open_insts.truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
@@ -3147,7 +3160,7 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
             Some(e2) => {
                 if trace_unfold {
                     let f = chk.st.app_head(e);
-                    let (e, e2) = (inst(chk, e), inst(chk, e2));
+                    let (e, e2) = (inst_shown(chk, e), inst_shown(chk, e2));
                     C::simp_trace(chk, SimpTrace::Unfold { f, e, e2 });
                 }
                 Ok(e2)
@@ -3607,7 +3620,7 @@ fn seval_ground<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) 
         for thm in eqns {
             if let Some(r) = try_theorem(chk, s, e, &thm)? {
                 if s.traces.ground {
-                    let (e, r) = (inst(chk, e), inst(chk, r.expr));
+                    let (e, r) = (inst_shown(chk, e), inst_shown(chk, r.expr));
                     C::simp_trace(chk, SimpTrace::GroundUnfolded { e, r });
                 }
                 return Ok(Step::Visit(r));
@@ -3640,7 +3653,7 @@ fn seval_ground<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) 
     let body = crate::level::instantiate_level_params(chk, value, &lps, &us);
     let e2 = crate::beta_rev(chk, body, &args, true);
     if s.traces.ground {
-        let (ei, e2i) = (inst(chk, e), inst(chk, e2));
+        let (ei, e2i) = (inst_shown(chk, e), inst_shown(chk, e2));
         C::simp_trace(chk, SimpTrace::GroundDelta { e: ei, e2: e2i });
     }
     Ok(Step::Visit(Res::of(e2)))
@@ -3748,7 +3761,7 @@ fn rewrite<C: SimpHost>(
         }
         if let Some(r) = try_theorem_with_extra_args(chk, s, e, &thm, extra as usize)? {
             if s.traces.backward_defeq && rfl_only && !thm.rfl && thm.backward_rfl {
-                let e = inst(chk, e);
+                let e = inst_shown(chk, e);
                 let origin = thm.origin;
                 C::simp_trace(chk, SimpTrace::BackwardDefEq { origin, e });
             }
@@ -3825,7 +3838,7 @@ fn rewrite_no_index<C: SimpHost>(
             continue;
         };
         if s.traces.backward_defeq && rfl_only && !thm.rfl && thm.backward_rfl {
-            let e = inst(chk, e);
+            let e = inst_shown(chk, e);
             let origin = thm.origin;
             C::simp_trace(chk, SimpTrace::BackwardDefEq { origin, e });
         }
@@ -4052,7 +4065,7 @@ fn try_theorem_core<C: SimpHost>(
     let unified = with_meta_cfg(chk, s, |chk| crate::defeq::is_def_eq(chk, lhs, e))?;
     if !unified {
         if s.traces.unify && !matches!(chk.st.expr_view(lhs), ExprView::MVar(_)) {
-            let (lhs, e) = (inst(chk, lhs), inst(chk, e));
+            let (lhs, e) = (inst_shown(chk, lhs), inst_shown(chk, e));
             let thm = TracedThm::of(thm);
             C::simp_trace(chk, SimpTrace::Unify { thm, lhs, e });
         }
@@ -4190,7 +4203,7 @@ fn discharge_prime<C: SimpHost>(
     // `withTraceNode `Meta.Tactic.simp.discharge`, its message built after the discharger.
     C::simp_trace(chk, SimpTrace::DischargeEnter);
     let outcome = discharge_prime_core(chk, s, x, ty)?;
-    let ty = inst(chk, ty);
+    let ty = inst_shown(chk, ty);
     C::simp_trace(
         chk,
         SimpTrace::DischargeExit {
@@ -4343,7 +4356,7 @@ pub fn discharge_rfl<C: SimpHost>(
             return Ok(None);
         }
         if trace_discharge {
-            let e = inst(chk, body);
+            let e = inst_shown(chk, body);
             C::simp_trace(chk, SimpTrace::DischargeRfl { e });
         }
         let u = get_level(chk, t)?;
@@ -4367,7 +4380,7 @@ fn synthesize_instance<C: SimpHost>(
 ) -> R<bool> {
     let Some(val) = C::simp_synth_instance(chk, ty)? else {
         if s.traces.discharge {
-            let ty = inst(chk, ty);
+            let ty = inst_shown(chk, ty);
             C::simp_trace(chk, SimpTrace::InstanceFailed { origin, ty });
         }
         return Ok(false);
@@ -4376,7 +4389,11 @@ fn synthesize_instance<C: SimpHost>(
     cfg.transparency = Transparency::Instances;
     let ok = with_cfg(chk, cfg, |chk| crate::defeq::is_def_eq(chk, x, val))?;
     if !ok && s.traces.discharge {
-        let (ty, val, x) = (inst(chk, ty), inst(chk, val), inst(chk, x));
+        let (ty, val, x) = (
+            inst_shown(chk, ty),
+            inst_shown(chk, val),
+            inst_shown(chk, x),
+        );
         C::simp_trace(chk, SimpTrace::InstanceNotDefEq { origin, ty, val, x });
     }
     Ok(ok)

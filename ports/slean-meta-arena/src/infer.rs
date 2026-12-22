@@ -29,6 +29,18 @@ pub fn fail<C: ArenaCtx, T>(
     decline(why)
 }
 
+/// `throwAppTypeMismatch f a`, the metavariables' values in the terms: the message reads them where
+/// it's thrown, in a metavariable context a new depth's end would take from it.
+pub(crate) fn app_type_mismatch<C: ArenaCtx, T>(
+    chk: &mut Checker<'_, C>,
+    f: ExprId,
+    a: ExprId,
+    why: &'static str,
+) -> R<T> {
+    let (f, a) = (crate::inst_shown(chk, f), crate::inst_shown(chk, a));
+    fail(chk, InferFailure::AppTypeMismatch(f, a), why)
+}
+
 /// `inferType e` (`inferTypeImp`: a frame of Meta's recursion, under `withInferTypeConfig`: at least
 /// `default` transparency, `all` staying `all`, with every reduction and structure eta on).
 pub fn infer_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {

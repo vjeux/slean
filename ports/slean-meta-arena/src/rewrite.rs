@@ -289,6 +289,8 @@ pub enum Outcome {
     MotiveNotTypeCorrect {
         /// The motive.
         motive: ExprId,
+        /// What `check` throws, if the engine can say it.
+        why: Option<crate::InferFailure>,
     },
     /// The motive is dependent: Meta throws "Motive is dependent" for the target `e`, whose type
     /// depends on the pattern `lhs`.
@@ -516,8 +518,15 @@ pub fn rewrite<C: SynthHost>(
         binder_names: names.clone(),
         outcome,
     };
-    if !crate::check::is_type_correct(chk, motive)? {
-        return Ok(failed(Outcome::MotiveNotTypeCorrect { motive }));
+    if let Err(err) = crate::check::check(chk, motive, crate::Transparency::All) {
+        let why = chk.ctx.mctx().infer_failure.filter(|f| f.1 == err.msg);
+        if !crate::caught(chk, &err) {
+            return Err(err);
+        }
+        return Ok(failed(Outcome::MotiveNotTypeCorrect {
+            motive,
+            why: why.map(|f| f.0),
+        }));
     }
     // The motive must not be dependent: `withLocalDecl `_a .default α fun a => isDefEq (←
     // inferType (eAbst.instantiate1 a)) eType`.

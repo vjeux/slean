@@ -1142,7 +1142,8 @@ fn process_const_approx<C: ArenaCtx>(
     }
     let mut prefix: Vec<ExprId> = args[..pattern_prefix].to_vec();
     let Some(ty2) = instantiate_forall(chk, ty, &prefix)? else {
-        return decline("processConstApprox: instantiateForall: too many parameters");
+        let text = "invalid instantiateForall, too many parameters";
+        return crate::infer::fail(chk, crate::InferFailure::Text(text), text);
     };
     let suffix = args.len() - prefix.len();
     forall_bounded_telescope(chk, ty2, suffix, |chk, xs, _| {

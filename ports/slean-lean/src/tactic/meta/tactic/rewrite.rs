@@ -109,8 +109,8 @@ pub(crate) fn finish_native(
         O::NoInstance(lhs, e) => return throw_no_instance(m, mvar_id, config, &e, &lhs),
         O::NotEq(heq, ty) => return throw_not_eq(m, &heq, &ty),
         O::PatternMVar(lhs, ty) => return throw_pattern_mvar(m, &lhs, &ty),
-        O::MotiveNotTypeCorrect(motive) => {
-            return match motive_check_error(m, &motive)? {
+        O::MotiveNotTypeCorrect(motive, why) => {
+            return match motive_check_error(m, &motive, why)? {
                 Some(msg) => throw_tactic_ex(m, NAME_REWRITE.get(), mvar_id, Some(&msg)),
                 None => throw_declined(
                     m,
@@ -171,16 +171,18 @@ fn throw_pattern_mvar<T>(m: &mut MetaM<'_>, lhs: &Expr, heq_type: &Expr) -> Meta
 }
 
 /// `MVarId.rewrite`'s `try check motive catch ex => ..`: the message of its error when Meta's
-/// `check` rejects `motive`.
+/// `check` rejects `motive`, for the reason `why` where the engine has said it.
 fn motive_check_error(
     m: &mut MetaM<'_>,
     motive: &Expr,
+    why: Option<crate::meta::arena::InferFailed>,
 ) -> MetaResult<Option<lean_types::lean::message::MessageData>> {
     lean_obj::except::try_catch(
         m,
-        |m| {
-            crate::meta::check::exports::check(m, motive.clone(), TransparencyMode::All)
-                .map(|_| None)
+        |m| match why {
+            Some(f) => crate::meta::arena::throw_infer_failed(m, f),
+            None => crate::meta::check::exports::check(m, motive.clone(), TransparencyMode::All)
+                .map(|_| None),
         },
         |_, ex| {
             Ok(Some(m!(

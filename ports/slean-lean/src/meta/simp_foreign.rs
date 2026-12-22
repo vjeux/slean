@@ -1350,7 +1350,7 @@ fn exports_of(
                 continue;
             }
             let d = chk.ctx.mctx().decl(m)?.clone();
-            let ty = slean_meta_arena::inst(chk, d.ty);
+            let ty = slean_meta_arena::inst_shown(chk, d.ty);
             todo.push(ty);
             found.push((m, d, ty));
         }
@@ -1475,7 +1475,7 @@ fn level_exports_of(
     let mut terms = vec![e];
     for x in exports {
         let ty = chk.ctx.mctx().decl(x.term)?.ty;
-        terms.push(slean_meta_arena::inst(chk, ty));
+        terms.push(slean_meta_arena::inst_shown(chk, ty));
     }
     let mut lacking: Vec<NameId> = Vec::new();
     for t in terms {

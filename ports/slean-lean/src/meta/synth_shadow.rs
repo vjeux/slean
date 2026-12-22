@@ -1181,7 +1181,7 @@ pub(crate) struct EngineTerm {
 impl EngineTerm {
     /// `e` as the metavariable context instantiates it now.
     fn of(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> EngineTerm {
-        let e = slean_meta_arena::inst(chk, e);
+        let e = slean_meta_arena::inst_shown(chk, e);
         let mut memo = FxHashMap::default();
         let mut t = EngineTerm {
             e: encode_trace_expr(chk, e, &mut memo),
@@ -1210,7 +1210,7 @@ impl EngineTerm {
                 if i & (FOREIGN_FVAR | slean_meta_arena::synth::TC_FVAR) == 0 =>
             {
                 if let Some(d) = chk.local_decl(e) {
-                    let ty = slean_meta_arena::inst(chk, d.ty);
+                    let ty = slean_meta_arena::inst_shown(chk, d.ty);
                     self.declare(chk, ty, memo, seen);
                     let ty = encode_trace_expr(chk, ty, memo);
                     self.locals.push((i, chk.ctx.name_obj(&chk.st, d.name), ty));

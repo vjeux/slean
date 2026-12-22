@@ -1189,6 +1189,15 @@ pub enum InferFailure {
     /// `throwAppBuilderException op "invalid motive"` (`mkEqNDRec`, `mkEqRec`): the constant to
     /// apply and the motive.
     InvalidMotive(&'static str, ExprId),
+    /// `throwAppTypeMismatch f a`: the function and the argument.
+    AppTypeMismatch(ExprId, ExprId),
+    /// `throwLetTypeMismatchMessage`: the value, the type it hasn't got, and whether the binding is
+    /// a `have`.
+    LetTypeMismatch(ExprId, ExprId, bool),
+    /// `throwAppBuilderException op "result contains metavariables"`: the builder and the result.
+    ResultHasMVars(&'static str, ExprId),
+    /// `throwError` with a text that names no term.
+    Text(&'static str),
 }
 
 /// [`inst`]'s memo: each term's instantiation with the generation it holds for
@@ -2251,6 +2260,11 @@ impl MCtx {
         self.mk_fresh_level_mvar_in(&mut chk.st)
     }
 
+    /// Names the metavariable just made `n` (`mkFreshExprMVar ty kind n`).
+    pub(crate) fn name_last_mvar(&mut self, n: NameId) {
+        self.mvars.last_mut().expect("a metavariable").user_name = n;
+    }
+
     pub(crate) fn mk_fresh_level_mvar_in(&mut self, st: &mut slean_term::Local<'_>) -> LevelId {
         let (prefix, depth) = (self.ngen.prefix, self.depth);
         let idx = self.reserve_names(1);
@@ -3191,7 +3205,7 @@ pub fn inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
 
 /// What a trace shows of `e`: its instantiation, no value saved (`MessageData` instantiates in a
 /// metavariable context of its own).
-pub(crate) fn inst_shown<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+pub fn inst_shown<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     let before = chk.ctx.mctx().checkpoint();
     let r = inst(chk, e);
     chk.ctx.mctx_mut().rollback(before);
