@@ -574,7 +574,7 @@ pub fn main(args: &[String]) -> i32 {
         slean_frontend::set_up();
         read_proof_cache();
         crate::aot::load_from_env();
-        slean_olean_abi::externs::set_olean_read_hook(crate::aot::note_import);
+        slean_olean_abi::externs::set_module_read_hook(crate::aot::note_import);
         let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
         return lean_obj::lean_main::run_lean_main_with_args(
             cargs,
@@ -591,7 +591,7 @@ pub fn main(args: &[String]) -> i32 {
     read_proof_cache();
     // Native code of the packages, as the frontend loads it (spec 015 FR4).
     crate::aot::load_from_env();
-    slean_olean_abi::externs::set_olean_read_hook(crate::aot::note_import);
+    slean_olean_abi::externs::set_module_read_hook(crate::aot::note_import);
     let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
     lean_obj::lean_main::run_lean_main_with_args(cargs, crate::verify_batch::init, repl_main)
 }
