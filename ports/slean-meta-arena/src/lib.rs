@@ -2536,6 +2536,17 @@ pub trait ArenaCtx: ReduceCtx {
         default_synth_inst_value(chk, m)
     }
 
+    /// `annotation?`'s test of the metadata `m`: `kind := true` and nothing else. A context that
+    /// holds Lean's metadata otherwise than by its entries reads it itself.
+    fn is_annotation(
+        chk: &mut Checker<'_, Self>,
+        m: slean_term::MDataId,
+        kind: &'static str,
+    ) -> bool {
+        let kind = Self::static_name(chk, kind);
+        matches!(&chk.st.mdata(m).0[..], [(k, slean_term::DataValue::Bool(true))] if *k == kind)
+    }
+
     /// Whether the metadata map `m` is a pattern annotation (`patternAnnotation?`:
     /// `_inaccessible`, `_patWithRef`).
     fn is_pattern_annotation(chk: &mut Checker<'_, Self>, m: slean_term::MDataId) -> bool;

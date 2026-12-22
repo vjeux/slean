@@ -12,7 +12,7 @@ use crate::Checker;
 use crate::discr::{Key, LitKey};
 use crate::{Transparency, decline};
 use slean_kernel::R;
-use slean_term::{BigUint, DataValue, ExprId, ExprView, NameId, Terms as _, TermsMut as _};
+use slean_term::{BigUint, ExprId, ExprView, NameId, Terms as _, TermsMut as _};
 
 /// `SimpTheoremsArray.addTheorem (.fvar x) x (config := ctx.indexConfig)`: the theorems of the
 /// proof `x` (`preprocessProof`, then `mkSimpTheoremCore` with `noIndexAtArgs`) inserted into the
@@ -222,8 +222,7 @@ fn has_noindex_annotation<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> b
     let ExprView::MData(m, _) = chk.st.expr_view(e) else {
         return false;
     };
-    let noindex = name(chk, "noindex");
-    matches!(&chk.st.mdata(m).0[..], [(k, DataValue::Bool(true))] if *k == noindex)
+    C::is_annotation(chk, m, "noindex")
 }
 
 /// `isPerm lhs rhs`: the same shape, two metavariables `isDefEq` (which may assign them), binders
