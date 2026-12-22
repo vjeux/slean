@@ -1260,6 +1260,7 @@ pub(crate) fn synth_pending_declines<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: E
         return Ok(false);
     }
     let cfg = chk.ctx.config();
+    chk.ctx.note_unkeyed(crate::ctx::UnkeyedReads::OPTION);
     if cfg.synth_pending_depth > cfg.max_synth_pending_depth {
         return Ok(false);
     }

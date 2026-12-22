@@ -938,15 +938,9 @@ pub struct MCtx {
     snap_etrail: usize,
     snap_ltrail: usize,
     snap_itrail: usize,
-    /// The `inferType` results Meta's cache gets during the question (configuration key, term):
-    /// a later inference of the term hits there ([`ArenaCtx::lean_infer_cached`]).
-    pub(crate) lean_infer_seen: FxHashSet<(u64, ExprId)>,
-    /// The `getFunInfoNArgs` results Meta's cache gets during the question (configuration key,
-    /// function, arguments) ([`ArenaCtx::lean_fun_info_cached`]).
-    pub(crate) lean_fun_info_seen: FxHashSet<(u64, ExprId, u32)>,
     /// Inside a computation Meta does not make (what Meta's cache holds, worked out again): its
     /// telescopes take no names ([`MCtx::skip_name`]).
-    pub silent: u32,
+    pub(crate) silent: u32,
     /// Inside a computation Meta makes on a miss of one of its caches ([`lean_miss`]): the depth,
     /// and the names the outermost ones took.
     pub(crate) miss_depth: u32,
@@ -1295,8 +1289,6 @@ impl MCtx {
         self.snap_etrail = 0;
         self.snap_ltrail = 0;
         self.snap_itrail = 0;
-        clear_map!(self.lean_infer_seen);
-        clear_map!(self.lean_fun_info_seen);
         self.silent = 0;
         self.miss_depth = 0;
         self.miss_names = 0;
@@ -1908,6 +1900,12 @@ impl MCtx {
         )
     }
 
+    /// Gives back the names taken since the counts were `names` ([`MCtx::name_counter`]).
+    pub fn rewind_names(&mut self, [idx, misses]: [u64; 2]) {
+        self.ngen.idx = idx;
+        self.miss_names = misses;
+    }
+
     /// Takes `n` names again ([`MCtx::skip_name`] each): a cached reduction Meta recomputes.
     pub fn replay_names(&mut self, n: u32) {
         for _ in 0..n {
@@ -2351,10 +2349,10 @@ pub trait ArenaCtx: ReduceCtx {
         true
     }
 
-    /// Whether Meta's `inferType` cache holds `e` under the current configuration
-    /// (`checkInferTypeCache`'s lookup), as the question found it.
-    fn lean_infer_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> bool {
-        false
+    /// The type Meta's `inferType` cache holds for `e` under the current configuration
+    /// (`checkInferTypeCache`'s lookup), as the question found it and with what it filed since.
+    fn lean_infer_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> Option<ExprId> {
+        None
     }
 
     /// Records that Meta's `inferType` cache gets `e ↦ ty` under the current configuration
@@ -2372,10 +2370,15 @@ pub trait ArenaCtx: ReduceCtx {
         true
     }
 
-    /// Whether Meta's `getFunInfoNArgs` cache holds `f` with `n` arguments under the current
-    /// configuration (`checkFunInfoCache`'s lookup), as the question found it.
-    fn lean_fun_info_cached(_chk: &mut Checker<'_, Self>, _f: ExprId, _n: usize) -> bool {
-        false
+    /// What Meta's `getFunInfoNArgs` cache holds for `f` with `n` arguments under the current
+    /// configuration (`checkFunInfoCache`'s lookup), as the question found it and with what it
+    /// filed since.
+    fn lean_fun_info_cached(
+        _chk: &mut Checker<'_, Self>,
+        _f: ExprId,
+        _n: usize,
+    ) -> Option<std::rc::Rc<funinfo::FunInfo>> {
+        None
     }
 
     /// Records that Meta's `getFunInfoNArgs` cache gets `info` for `f` with `n` arguments under
@@ -2384,7 +2387,7 @@ pub trait ArenaCtx: ReduceCtx {
         _chk: &mut Checker<'_, Self>,
         _f: ExprId,
         _n: usize,
-        _info: &funinfo::FunInfo,
+        _info: &std::rc::Rc<funinfo::FunInfo>,
     ) {
     }
 

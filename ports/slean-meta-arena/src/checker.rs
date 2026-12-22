@@ -16,7 +16,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::decl::*;
 use slean_term::*;
 
-use crate::ctx::{FOREIGN_FVAR, Kernel, ReduceCtx};
+use crate::ctx::{FOREIGN_FVAR, Kernel, LeanMark, ReduceCtx, UnkeyedReads};
 use slean_kernel::builtins::STRING_EXPANSION;
 use slean_kernel::env::Env;
 use slean_kernel::error::*;
@@ -62,6 +62,9 @@ pub(crate) enum Unfolded {
 #[derive(Default)]
 pub struct Caches {
     infer: [FxHashMap<u32, ExprId>; 2],
+    /// `whnfCore` and `whnf`: each result with the names its computation took, what it read that is
+    /// not in a key in the two highest bits ([`UnkeyedReads::since`]: with an option read it holds
+    /// for this question), and its heartbeats.
     whnf_core: FxHashMap<u32, (ExprId, u32, u64)>,
     whnf: FxHashMap<u32, (ExprId, u32, u64)>,
     /// spec 027 FR32: `whnf` of terms with metavariables, each result with the state it holds
@@ -71,13 +74,15 @@ pub struct Caches {
     success: FxHashSet<u64>,
     failure: FxHashSet<u64>,
     /// Meta's `inferType` ([`crate::infer`]) of terms without metavariables, none in the type
-    /// either (`Meta.Cache.inferType`).
-    meta_infer: FxHashMap<u32, ExprId>,
+    /// either (`Meta.Cache.inferType`), and what working it out read that is not in a key
+    /// ([`UnkeyedReads::since`]): with a read it holds for this question, Meta's cache giving it
+    /// to the next.
+    meta_infer: FxHashMap<u32, (ExprId, u32)>,
     /// `getFunInfoNArgs` ([`crate::funinfo`]) by function and number of arguments
     /// (`Meta.Cache.funInfo`).
     fun_info: FxHashMap<(u32, u32), Rc<crate::funinfo::FunInfo>>,
     /// Bitmask of maps above that currently contain at least one open (`has_fvar || has_mvar`)
-    /// entry: bit 0=`infer[0]`, 1=`infer[1]`, 2=`whnf_core`, 3=`whnf`, 4=`success`, 5=`failure`,
+    /// entry, or one that holds for its question: bit 0=`infer[0]`, 1=`infer[1]`, 2=`whnf_core`, 3=`whnf`, 4=`success`, 5=`failure`,
     /// 6=`meta_infer`, 7=`fun_info`.
     /// Lets `retain_closed` skip every untouched or closed-only map in O(1).
     dirty_open_mask: u8,
@@ -111,9 +116,29 @@ impl Caches {
         self.dirty_open_mask = 0;
     }
 
+    /// Drops the results that read what no key holds ([`UnkeyedReads`]).
+    pub fn forget_unkeyed(&mut self) {
+        let mask = self.dirty_open_mask;
+        if mask & (1 << 2) != 0 {
+            self.whnf_core.retain(|_, v| v.1 & UnkeyedReads::ANY == 0);
+        }
+        if mask & (1 << 3) != 0 {
+            self.whnf.retain(|_, v| v.1 & UnkeyedReads::ANY == 0);
+        }
+        self.whnf_mvars
+            .retain(|_, v| v.names & UnkeyedReads::ANY == 0);
+        if mask & (1 << 6) != 0 {
+            self.meta_infer.retain(|_, v| v.1 == 0);
+        }
+        if mask & (1 << 7) != 0 {
+            self.fun_info.retain(|_, i| i.reads == 0);
+        }
+    }
+
     /// Keeps only the facts about closed terms (no free variable, no metavariable of either
-    /// kind): what a later session on the same overlay, environment and settings may still
-    /// read (free variables are numbered per session, metavariables get assigned).
+    /// kind) that Meta's caches need not give ([`UnkeyedReads`]): what a later session on the same
+    /// overlay, environment and settings may still read (free variables are numbered per session,
+    /// metavariables get assigned).
     pub fn retain_closed(&mut self, st: &impl slean_term::Terms) {
         self.whnf_mvars.clear();
         let mask = self.dirty_open_mask;
@@ -132,10 +157,12 @@ impl Caches {
             self.infer[1].retain(|&k, _| closed(k));
         }
         if mask & (1 << 2) != 0 {
-            self.whnf_core.retain(|&k, _| closed(k));
+            self.whnf_core
+                .retain(|&k, v| closed(k) && v.1 & UnkeyedReads::OPTION == 0);
         }
         if mask & (1 << 3) != 0 {
-            self.whnf.retain(|&k, _| closed(k));
+            self.whnf
+                .retain(|&k, v| closed(k) && v.1 & UnkeyedReads::OPTION == 0);
         }
         if mask & (1 << 4) != 0 {
             self.success
@@ -146,10 +173,10 @@ impl Caches {
                 .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
         }
         if mask & (1 << 6) != 0 {
-            self.meta_infer.retain(|&k, _| closed(k));
+            self.meta_infer.retain(|&k, v| closed(k) && v.1 == 0);
         }
         if mask & (1 << 7) != 0 {
-            self.fun_info.retain(|&(f, _), _| closed(f));
+            self.fun_info.retain(|&(f, _), i| closed(f) && i.reads == 0);
         }
     }
 
@@ -704,25 +731,31 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// Meta's `inferType e` kept for the configuration.
     #[inline]
     pub(crate) fn kept_meta_infer(&self, e: ExprId) -> Option<ExprId> {
-        self.caches.meta_infer.get(&e.raw()).copied()
+        let &(ty, reads) = self.caches.meta_infer.get(&e.raw())?;
+        self.ctx.note_unkeyed(reads);
+        Some(ty)
     }
 
-    /// Keeps `ty` as Meta's `inferType e`.
-    pub(crate) fn keep_meta_infer(&mut self, e: ExprId, ty: ExprId) {
-        self.caches.dirty_open_mask |= (self.st.expr(e).has_fvar() as u8) << 6;
-        self.caches.meta_infer.insert(e.raw(), ty);
+    /// Keeps `ty` as Meta's `inferType e`, with what working it out read
+    /// ([`UnkeyedReads::since`]).
+    pub(crate) fn keep_meta_infer(&mut self, e: ExprId, ty: ExprId, reads: u32) {
+        self.caches.dirty_open_mask |= ((reads != 0 || self.st.expr(e).has_fvar()) as u8) << 6;
+        self.caches.meta_infer.insert(e.raw(), (ty, reads));
     }
 
     /// `getFunInfoNArgs f n` kept for the configuration.
     #[inline]
     pub(crate) fn kept_fun_info(&self, f: ExprId, n: usize) -> Option<Rc<crate::funinfo::FunInfo>> {
-        self.caches.fun_info.get(&(f.raw(), n as u32)).cloned()
+        let info = self.caches.fun_info.get(&(f.raw(), n as u32)).cloned()?;
+        self.ctx.note_unkeyed(info.reads);
+        Some(info)
     }
 
     /// Keeps `info` as `getFunInfoNArgs f n`.
     pub(crate) fn keep_fun_info(&mut self, f: ExprId, n: usize, info: Rc<crate::funinfo::FunInfo>) {
         let node = self.st.expr(f);
-        self.caches.dirty_open_mask |= ((node.has_fvar() || node.has_mvar()) as u8) << 7;
+        self.caches.dirty_open_mask |=
+            ((info.reads != 0 || node.has_fvar() || node.has_mvar()) as u8) << 7;
         self.caches.fun_info.insert((f.raw(), n as u32), info);
     }
 
@@ -1553,12 +1586,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if cacheable && let Some(&r) = self.caches.infer[infer_only as usize].get(&e.raw()) {
             return Ok(r);
         }
-        let reads = self.mvar_reads;
+        let reads = self.reads();
         self.enter()?;
         let r = self.infer_uncached(e, node, infer_only);
         self.depth -= 1;
         let r = r?;
-        if cacheable && self.mvar_reads == reads {
+        if cacheable && self.reads() == reads {
             if node.has_fvar() || node.has_mvar() {
                 self.caches.dirty_open_mask |= 1 << (infer_only as u8);
             }
@@ -1943,6 +1976,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             // replaying `beats` on closed `whnf_core` hits causes exponential `2^d` heartbeat
             // blowups on DAG `decide` proofs (`PhysProofOS/BootProof.lean`). Only replay
             // heartbeats for open (`has_fvar`) terms, matching `whnf` below (spec 001 FR5).
+            let names = self.kept_names(names);
             if names != 0 {
                 self.ctx.replay_names(names);
             }
@@ -1954,6 +1988,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         let before = self.ctx.name_counter();
         let (mark, reads) = (self.beats_mark(), self.mvar_reads);
+        let unkeyed = self.ctx.unkeyed_reads();
         self.enter()?;
         let r = self.whnf_core_uncached(e, cheap_rec, cheap_proj);
         self.depth -= 1;
@@ -1966,13 +2001,43 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && let Some(names) = self.names_since(before)
         {
             let beats = self.beats_again(mark);
+            let names = names | self.ctx.unkeyed_reads().since(unkeyed);
             let n = self.st.expr(e);
-            if n.has_fvar() || n.has_mvar() {
+            if n.has_fvar() || n.has_mvar() || names & UnkeyedReads::OPTION != 0 {
                 self.caches.dirty_open_mask |= 1 << 2;
             }
             self.caches.whnf_core.insert(e.raw(), (r, names, beats));
         }
         Ok(r)
+    }
+
+    /// How often a computation read what no key of the engine's caches holds: metavariables and
+    /// options. (What unfolds is one thing for a question, and those of a custom predicate keep
+    /// nothing for the next.)
+    fn reads(&self) -> (u64, u64) {
+        (self.mvar_reads, self.ctx.unkeyed_reads().options)
+    }
+
+    /// Where the question stands before a computation whose answer Meta's cache may turn out to
+    /// hold ([`Self::forget_since`]).
+    pub(crate) fn lean_mark(&self) -> (LeanMark, u64) {
+        (C::lean_mark(self), self.cached_beats)
+    }
+
+    /// Undoes what was done since `mark`: Meta's cache had the answer, and Meta would have done
+    /// none of it. The entries for Meta's caches, warnings, names and heartbeats go, and with the
+    /// entries the results that rest on them.
+    pub(crate) fn forget_since(&mut self, (mark, cached_beats): (LeanMark, u64)) {
+        C::lean_forget_since(self, mark);
+        self.caches.forget_unkeyed();
+        self.cached_beats = cached_beats;
+    }
+
+    /// The names a kept result took, its unkeyed reads counted.
+    #[inline]
+    fn kept_names(&self, names: u32) -> u32 {
+        self.ctx.note_unkeyed(names & UnkeyedReads::ANY);
+        names & !UnkeyedReads::ANY
     }
 
     /// The heartbeat counts at the start of a computation: the thread's, and
@@ -2014,7 +2079,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if !counting {
             return None;
         }
-        u32::try_from(taken.saturating_sub(m1.saturating_sub(m0))).ok()
+        u32::try_from(taken.saturating_sub(m1.saturating_sub(m0)))
+            .ok()
+            .filter(|&n| n & UnkeyedReads::ANY == 0)
     }
 
     /// Whether a fact about the pair `t`, `s` may be cached: always without metavariables;
@@ -2148,6 +2215,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             // heartbeats for fvar terms (`useWHNFCache`, spec 001 FR5). A context that does not
             // follow Meta's caches replays the names of every hit, its cache's hits and misses
             // being its own ([`ReduceCtx::replays_every_hit`]).
+            let names = self.kept_names(names);
             if names != 0 && (self.st.expr(e).has_fvar() || self.ctx.replays_every_hit()) {
                 self.ctx.replay_names(names);
             }
@@ -2160,13 +2228,18 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(r);
         }
         // spec 027 FR43: Meta's own `whnf` cache answers a closed term with universe metavariables,
-        // whose result it keeps whatever was assigned since (`whnfImp`'s `cached?`), and under
-        // `diagnostics` every closed term: reduced again its unfoldings would count again. There
-        // the engine's caches do not answer: they also keep what Meta works out in caches apart
-        // (`realizeValue`'s) or has dropped since.
+        // whose result it keeps whatever was assigned since (`whnfImp`'s `cached?`), one whose
+        // reduction reads an option, whose result it keeps whatever the options are since, and
+        // under `diagnostics` every closed term: reduced again its unfoldings would count again.
+        // There the engine's caches do not answer: they also keep what Meta works out in caches
+        // apart (`realizeValue`'s) or has dropped since.
         let closed = cacheable && !self.st.expr(e).has_fvar();
         let lean_cache = closed && (diag || self.st.expr(e).has_mvar());
-        if lean_cache && let Some(r) = C::lean_whnf_cached(self, e) {
+        let reads_unkeyed = closed && !lean_cache && self.ctx.reads_unkeyed(e);
+        if (lean_cache || reads_unkeyed)
+            && let Some(r) = C::lean_whnf_cached(self, e)
+        {
+            self.ctx.note_unkeyed(UnkeyedReads::OPTION);
             return Ok(r);
         }
         // spec 027 FR32: a term with metavariables, its own or its variables', which Meta reduces
@@ -2188,8 +2261,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             if self.max_ticks > 0 && self.ticks > self.max_ticks {
                 return decline(slean_kernel::nbe::OUT_OF_STEPS);
             }
-            if k.names != 0 {
-                self.ctx.replay_names(k.names);
+            let names = self.kept_names(k.names);
+            if names != 0 {
+                self.ctx.replay_names(names);
             }
             if k.heartbeats != 0 {
                 self.ctx.replay_heartbeats(k.heartbeats);
@@ -2198,14 +2272,27 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         let before = self.ctx.name_counter();
         let (ticks0, mark, reads) = (self.ticks, self.beats_mark(), self.mvar_reads);
+        let unkeyed = self.ctx.unkeyed_reads();
+        let lean_mark = (closed && !lean_cache && !reads_unkeyed).then(|| self.lean_mark());
         self.enter()?;
         let saved_whnf_depth = self.whnf_depth;
         self.whnf_depth += 1;
         let r = C::whnf_enter(self, self.whnf_depth).and_then(|()| self.whnf_loop(e));
         self.whnf_depth = saved_whnf_depth;
         self.depth -= 1;
+        let unkeyed = self.ctx.unkeyed_reads().since(unkeyed);
+        let read_option = unkeyed & UnkeyedReads::OPTION != 0;
+        if let Some(mark) = lean_mark
+            && read_option
+        {
+            self.ctx.note_reads_unkeyed(e);
+            if let Some(r) = C::lean_whnf_cached(self, e) {
+                self.forget_since(mark);
+                return Ok(r);
+            }
+        }
         let r = r?;
-        if lean_cache {
+        if lean_cache || closed && read_option {
             // `cache useCache e r`.
             C::lean_whnf_insert(self, e, r);
         }
@@ -2226,10 +2313,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if by_term && let Some(names) = names {
             let beats = again;
             let n = self.st.expr(e);
-            if n.has_fvar() || n.has_mvar() {
+            if n.has_fvar() || n.has_mvar() || read_option {
                 self.caches.dirty_open_mask |= 1 << 3;
             }
-            self.caches.whnf.insert(e.raw(), (r, names, beats));
+            self.caches
+                .whnf
+                .insert(e.raw(), (r, names | unkeyed, beats));
         }
         if let Some(g) = generation
             && !by_term
@@ -2244,7 +2333,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 KeptWhnf {
                     result: r,
                     generation: g,
-                    names,
+                    names: names | unkeyed,
                     ticks: self.ticks - ticks0,
                     heartbeats: again,
                 },
@@ -3280,11 +3369,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         else {
                             unreachable!()
                         };
-                        let reads = self.mvar_reads;
+                        let reads = self.reads();
                         if self.levels_def_eq(lt, ls) && self.is_def_eq_args(*t_n, *s_n)? {
                             return Ok(Status::Equal);
                         }
-                        if self.cacheable_pair(*t_n, *s_n) && self.mvar_reads == reads {
+                        if self.cacheable_pair(*t_n, *s_n) && self.reads() == reads {
                             let nt = self.st.expr(*t_n);
                             let ns = self.st.expr(*s_n);
                             if nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar() {
@@ -3427,12 +3516,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// Definitional equality (`is_def_eq`).
     pub fn is_def_eq(&mut self, t: ExprId, s: ExprId) -> R<bool> {
-        let reads = self.mvar_reads;
+        let reads = self.reads();
         self.enter()?;
         let r = self.is_def_eq_core(t, s);
         self.depth -= 1;
         let r = r?;
-        if r && self.cacheable_pair(t, s) && self.mvar_reads == reads {
+        if r && self.cacheable_pair(t, s) && self.reads() == reads {
             let nt = self.st.expr(t);
             let ns = self.st.expr(s);
             if nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar() {

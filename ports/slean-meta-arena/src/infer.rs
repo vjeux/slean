@@ -8,6 +8,7 @@
 //! (`inferProjType`). Telescopes take fresh names from the generator.
 
 use crate::Checker;
+use crate::ctx::UnkeyedReads;
 use rustc_hash::FxHashMap;
 use slean_kernel::R;
 use slean_term::decl::ConstantInfo;
@@ -571,23 +572,26 @@ fn check_cache<C: ArenaCtx>(
     }
     // A telescope's inference takes the generator's names (`mkFreshFVarId`), and `diagnostics`
     // counts what an inference unfolds, when Meta computes it, on a miss of Meta's cache
-    // (`checkInferTypeCache`): a hit there takes none and counts nothing, the type worked out
-    // from the engine's own caches or again without names.
+    // (`checkInferTypeCache`): a hit there takes none and counts nothing.
     if chk.ctx.mctx().silent == 0
         && (chk.ctx.follows_lean_caches() && takes_names(chk, e)
             || chk.unfolds.is_some() && chk.ctx.follows_lean_fun_info())
     {
-        let key = (chk.ctx.config().lean_key(), e);
-        if !chk.ctx.mctx().lean_infer_seen.contains(&key) && !C::lean_infer_cached(chk, e) {
-            let r = crate::lean_miss(chk, k)?;
-            if !chk.st.expr(r).has_mvar() {
-                chk.ctx.mctx_mut().lean_infer_seen.insert(key);
-                C::lean_infer_insert(chk, e, r);
-                chk.keep_meta_infer(e, r);
-            }
-            return Ok(r);
+        if let Some(ty) = C::lean_infer_cached(chk, e) {
+            chk.ctx.note_unkeyed(UnkeyedReads::ANY);
+            return Ok(ty);
         }
-        return crate::silently(chk, |chk| engine_cache(chk, e, k));
+        let unkeyed = chk.ctx.unkeyed_reads();
+        let r = crate::lean_miss(chk, k)?;
+        if !chk.st.expr(r).has_mvar() {
+            let reads = chk.ctx.unkeyed_reads().since(unkeyed);
+            if reads != 0 {
+                chk.ctx.note_reads_unkeyed(e);
+            }
+            C::lean_infer_insert(chk, e, r);
+            chk.keep_meta_infer(e, r, reads);
+        }
+        return Ok(r);
     }
     // A type without free variables the engine keeps from question to question: worked out
     // without names, which must not depend on what it kept (spec 001 DEC-9).
@@ -633,7 +637,8 @@ pub fn matcher_names<C: ArenaCtx>(chk: &mut Checker<'_, C>, aux: ExprId, num_alt
     Ok(())
 }
 
-/// The engine's own `inferType` cache.
+/// The engine's own `inferType` cache, and Meta's for a type whose inference reads what no key
+/// holds ([`UnkeyedReads`]): Meta's keeps it whatever that is since (spec 027 FR43).
 fn engine_cache<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
@@ -642,9 +647,31 @@ fn engine_cache<C: ArenaCtx>(
     if let Some(ty) = chk.kept_meta_infer(e) {
         return Ok(ty);
     }
-    let r = k(chk)?;
+    let filed = chk.ctx.cache_infer_type();
+    let reads_unkeyed = filed && chk.ctx.reads_unkeyed(e);
+    if reads_unkeyed && let Some(ty) = C::lean_infer_cached(chk, e) {
+        chk.ctx.note_unkeyed(UnkeyedReads::ANY);
+        chk.keep_meta_infer(e, ty, UnkeyedReads::ANY);
+        return Ok(ty);
+    }
+    let (unkeyed, mark) = (chk.ctx.unkeyed_reads(), chk.lean_mark());
+    let r = k(chk);
+    let reads = chk.ctx.unkeyed_reads().since(unkeyed);
+    if reads != 0 && filed && !reads_unkeyed {
+        chk.ctx.note_reads_unkeyed(e);
+        if let Some(ty) = C::lean_infer_cached(chk, e) {
+            chk.forget_since(mark);
+            chk.ctx.note_unkeyed(UnkeyedReads::ANY);
+            chk.keep_meta_infer(e, ty, UnkeyedReads::ANY);
+            return Ok(ty);
+        }
+    }
+    let r = r?;
     if !chk.st.expr(r).has_mvar() {
-        chk.keep_meta_infer(e, r);
+        if reads != 0 && filed {
+            C::lean_infer_insert(chk, e, r);
+        }
+        chk.keep_meta_infer(e, r, reads);
     }
     Ok(r)
 }

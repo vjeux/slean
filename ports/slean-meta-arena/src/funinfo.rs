@@ -2,6 +2,7 @@
 //! Corporation, Apache 2.0) on the checker: what `isDefEqArgs` reads of each parameter.
 
 use crate::Checker;
+use crate::ctx::UnkeyedReads;
 use crate::{ArenaCtx, Transparency};
 use slean_kernel::R;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelView, Terms as _, TermsMut as _};
@@ -46,6 +47,8 @@ pub struct FunInfo {
     pub result_deps: Vec<u32>,
     /// Whether every field was worked out.
     pub full: bool,
+    /// What that read that is not in a key ([`UnkeyedReads::since`]).
+    pub reads: u32,
 }
 
 /// Meta's whole `ParamInfo`.
@@ -83,24 +86,30 @@ pub(crate) fn full_fun_info<C: ArenaCtx>(
 /// else `realizeValue`'s, for a constant whose information it works out ([`realized`]); else
 /// worked out here. Where the engine follows Meta's caches ([`ArenaCtx::follows_lean_fun_info`])
 /// and Meta's lacks it, the telescopes take the generator's names as Meta's do, and the answer is
-/// filed for Meta's cache; `realizeValue`'s take none.
+/// filed for Meta's cache; `realizeValue`'s take none. An answer whose computation read what no key
+/// holds ([`UnkeyedReads`]) is Meta's cache's to give (spec 027 FR43).
 fn check_cache<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: ExprId,
     n: usize,
     full: bool,
 ) -> R<std::rc::Rc<FunInfo>> {
+    let unkeyed = chk.ctx.unkeyed_reads();
+    let own = f;
     if chk.ctx.follows_lean_fun_info() && chk.ctx.mctx().silent == 0 && realized(chk, f).is_none() {
-        let lkey = (chk.ctx.config().lean_key(), f, n as u32);
-        if !chk.ctx.mctx().lean_fun_info_seen.contains(&lkey) && !C::lean_fun_info_cached(chk, f, n)
-        {
-            let info = crate::lean_miss(chk, |chk| fun_info_at(chk, f, n, true))?;
-            let info = std::rc::Rc::new(info);
-            chk.ctx.mctx_mut().lean_fun_info_seen.insert(lkey);
-            C::lean_fun_info_insert(chk, f, n, &info);
-            chk.keep_fun_info(f, n, info.clone());
+        if let Some(info) = C::lean_fun_info_cached(chk, f, n) {
+            chk.ctx.note_unkeyed(UnkeyedReads::ANY);
             return Ok(info);
         }
+        let mut info = crate::lean_miss(chk, |chk| fun_info_at(chk, f, n, true))?;
+        info.reads = chk.ctx.unkeyed_reads().since(unkeyed);
+        if info.reads != 0 {
+            chk.ctx.note_reads_unkeyed(f);
+        }
+        let info = std::rc::Rc::new(info);
+        C::lean_fun_info_insert(chk, f, n, &info);
+        chk.keep_fun_info(f, n, info.clone());
+        return Ok(info);
     }
     let f = level_generic(chk, f);
     if let Some(info) = chk.kept_fun_info(f, n)
@@ -109,12 +118,39 @@ fn check_cache<C: ArenaCtx>(
         return Ok(info);
     }
     crate::trace(|| format!("  funInfo {} {n}", chk.pp(f)));
-    let info = crate::silently(chk, |chk| match realized(chk, f) {
-        Some(c) => C::realize_fun_info(chk, c, (f, n as u32), full, |chk| {
-            fun_info_at(chk, f, n, full)
-        }),
-        None => fun_info_at(chk, f, n, full).map(std::rc::Rc::new),
-    })?;
+    if let Some(c) = realized(chk, f) {
+        let info = crate::silently(chk, |chk| {
+            C::realize_fun_info(chk, c, (f, n as u32), full, |chk| {
+                fun_info_at(chk, f, n, full)
+            })
+        })?;
+        chk.keep_fun_info(f, n, info.clone());
+        return Ok(info);
+    }
+    let mark = chk.lean_mark();
+    if !chk.ctx.reads_unkeyed(own) {
+        let info = crate::silently(chk, |chk| fun_info_at(chk, f, n, full))?;
+        if chk.ctx.unkeyed_reads() == unkeyed {
+            let info = std::rc::Rc::new(info);
+            chk.keep_fun_info(f, n, info.clone());
+            return Ok(info);
+        }
+        chk.ctx.note_reads_unkeyed(own);
+    }
+    let info = match C::lean_fun_info_cached(chk, own, n) {
+        Some(info) => {
+            chk.forget_since(mark);
+            chk.ctx.note_unkeyed(UnkeyedReads::ANY);
+            info
+        }
+        None => {
+            let mut info = crate::silently(chk, |chk| fun_info_at(chk, own, n, true))?;
+            info.reads = chk.ctx.unkeyed_reads().since(unkeyed);
+            let info = std::rc::Rc::new(info);
+            C::lean_fun_info_insert(chk, own, n, &info);
+            info
+        }
+    };
     chk.keep_fun_info(f, n, info.clone());
     Ok(info)
 }
@@ -298,6 +334,7 @@ fn fun_info_params<C: ArenaCtx>(
         params: infos,
         result_deps,
         full,
+        reads: 0,
     })
 }
 
