@@ -626,8 +626,7 @@ pub fn get(path: &Path) -> Option<Record> {
     };
     drop(state);
     // A record written for a module a package's pack holds (read only) is Lake's file ([`put`]):
-    // read there once it is newer than the pack's (spec 043 FR16: a module whose outputs a build
-    // kept gets a trace of its own, its module still in the package's pack).
+    // read there once it is newer than the pack's.
     if matches!(h, Holder::Package(_))
         && let Ok(meta) = slean_base::observe::metadata(path)
         && let Ok(m) = meta.modified()

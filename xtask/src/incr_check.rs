@@ -22,13 +22,11 @@ pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] <file or d
       second version is loaded again, all of them at once as sessions of one `lean
       --lake-worker` (spec 044), each compared with its run without a snapshot. --keep leaves
       the scratch directory. BIN defaults to target/slean-toolchain/bin/lean.
-      --lake: Lake's cut-off across files instead (spec 043 FR17), over the workspace scenarios
+      --lake: `lake build` after an edit instead (spec 043 FR17), over the workspace scenarios
       given (default tests/incr-lake): their files after `-- incr-lake: <path>` lines, their
-      edits after `-- incr-lake: edit <path> [cut=<module>,…] [rebuilt=<module>,…]` lines (the
-      other files an edit writes after `-- incr-lake: also <path>` lines). Each
-      edit is built with the toolchain's `lake` (BIN's sibling): the modules `cut=` lists must
-      keep their outputs without elaboration, those `rebuilt=` lists must be elaborated, and
-      every output must be byte for byte a clean build's in the same directory.
+      edits after `-- incr-lake: edit <path>` lines (the other files an edit writes after
+      `-- incr-lake: also <path>` lines). Each edit is built with the toolchain's `lake` (BIN's
+      sibling): every output must be byte for byte a clean build's in the same directory.
 ";
 
 /// What a version's marker asks of the cut-off.

@@ -337,22 +337,14 @@ fn probe(ctx: &Ctx, slean: bool) -> Run {
     }
 }
 
-/// The differences of slean's run from stock's, by what they are. A job that succeeded without
-/// messages (`✔ [n/N] Built M`) is left out: slean's Lake keeps a module that read nothing a
-/// change made (spec 043 FR16, DIFFERENCES.md), where stock builds it again; the probe reads its
-/// value back.
+/// The differences of slean's run from stock's, by what they are: the exit code, the messages, or
+/// the modules built.
 fn compare(what: &str, ctx: &Ctx, s: &Run, t: &Run) -> Option<String> {
     if s.code != t.code {
         return Some(format!("{what}: exit code {} (stock {})", s.code, t.code));
     }
-    let lines = |b: &[u8], ws: &Path| -> Vec<String> {
-        normalized(b, ws)
-            .into_iter()
-            .filter(|l| !l.starts_with("✔ "))
-            .collect()
-    };
-    if lines(&s.out, &ctx.s) != lines(&t.out, &ctx.t)
-        || lines(&s.err, &ctx.s) != lines(&t.err, &ctx.t)
+    if normalized(&s.out, &ctx.s) != normalized(&t.out, &ctx.t)
+        || normalized(&s.err, &ctx.s) != normalized(&t.err, &ctx.t)
     {
         return Some(format!(
             "{what}: output differs from stock's:\n--- slean\n{}{}--- stock\n{}{}",

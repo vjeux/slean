@@ -22,8 +22,8 @@ public import Ws.MA
 module
 public import Ws.MB
 public def mc : Nat := 8 + mb
--- incr-lake: edit Ws/A.lean rebuilt=Ws.B,Ws.C
+-- incr-lake: edit Ws/A.lean
 def a : Nat := 9
--- incr-lake: edit Ws/MA.lean rebuilt=Ws.MB,Ws.MC
+-- incr-lake: edit Ws/MA.lean
 module
 @[expose] public def ma : Nat := 9

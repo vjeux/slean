@@ -91,7 +91,7 @@ pub const INTERNAL_VARS: &[Entry] = &[
     ),
     e(
         "SLEAN_INTERNAL_IMPORT_READS",
-        "A directory, which Lake gives a module's `lean` for the run to leave there what it read of its imports' state and the digest of what its importers can read of it (spec 043 FR13): Lake's cut-off across files.",
+        "Set, a module's `lean` leaves in the module's cache directory what it read of its imports' state and the digest of what its importers can read of it (spec 043 FR13).",
     ),
     e(
         "SLEAN_INTERNAL_NO_SESSION_SERVER",
@@ -292,10 +292,7 @@ pub const LOG_AREAS: &[Entry] = &[
 ];
 
 /// spec 007 FR5: the features of `SLEAN_OFF`.
-pub const OFF_FEATURES: &[Entry] = &[e(
-    "xfile-cutoff",
-    "Lake's cut-off across files (spec 043 FR16): every module whose imports changed is elaborated again, as Lake does.",
-)];
+pub const OFF_FEATURES: &[Entry] = &[];
 
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.
 pub const TUNE_KEYS: &[Entry] = &[

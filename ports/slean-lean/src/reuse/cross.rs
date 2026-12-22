@@ -1,16 +1,16 @@
-//! spec 043 phase 3 (FR13–FR17): `lake build`'s cut-off across files. A module whose build trace
-//! changed only through its imports keeps its outputs, without being elaborated again, when none
-//! of what its last build read of its imports' state (FR13, slean-record's import reads) is
+//! spec 043 FR13–FR15: what a cut-off across files would decide with. A module whose build trace
+//! changed only through its imports could keep its outputs, without being elaborated again, when
+//! none of what its last build read of its imports' state (FR13, slean-record's import reads) is
 //! what their rebuild changed (FR14, the import delta: the difference between an import's exports
-//! before and after).
+//! before and after). `lake build` does not: these records miss some of what a run depends on
+//! (FR16, DEC-8).
 //!
-//! A `lean` run Lake gives a directory ([`VAR`]) sinks the reads (begun by [`begin`] before the
+//! A `lean` run asked for them ([`VAR`]) sinks the reads (begun by [`begin`] before the
 //! header is processed: the import itself evaluates declarations) and leaves two files there when
 //! it succeeds ([`finish`]): `reads`, what the run read of its imports' state with the text it
 //! elaborated, and `exports`, the digest of what its importers can read of it ([`ExportDigest`]:
 //! each constant's kind, interface and whole value, each extension's entries, its imports).
-//! Lake (slean-lake's `build::cutoff`) diffs an import's exports before and after its rebuild
-//! ([`delta`]) and decides with [`conflict`].
+//! [`delta`] diffs an import's exports before and after its rebuild, and [`conflict`] decides.
 
 use crate::reuse::fast::Changed;
 use lean_obj::{Obj, Value};
@@ -22,12 +22,11 @@ use slean_record::{ConstPart, Fp, Read, keyed};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-/// Set (to `1`) by Lake for a module's `lean`: the run leaves its reads and exports in the
-/// module's directory ([`module_dir`]). A flag, not the directory: Lake's trace logs the command
-/// with its variables, the same in every build of the module whatever the cache's home.
+/// Set (to `1`) for a module's `lean`: the run leaves its reads and exports in the module's
+/// directory ([`module_dir`]).
 pub const VAR: &str = "SLEAN_INTERNAL_IMPORT_READS";
 
-/// Whether Lake asked the bound session's run for its reads and exports (spec 044 FR8: a
+/// Whether the bound session's run was asked for its reads and exports (spec 044 FR8: a
 /// session's own variable first, as a Lake worker runs several modules' `lean` in one process).
 fn requested() -> bool {
     if let Some(v) = slean_rt::session::env_var(VAR) {
@@ -37,8 +36,7 @@ fn requested() -> bool {
 }
 
 /// The cache directory of the module whose source is `lean_file`: `$XDG_CACHE_HOME/slean/xfile/`
-/// and the fingerprint of the file's canonical path (Lake's `build::cutoff` keeps its own files
-/// for the module there too).
+/// and the fingerprint of the file's canonical path.
 pub fn module_dir(lean_file: &str) -> Option<PathBuf> {
     let canonical = std::fs::canonicalize(lean_file).ok()?;
     let fp = text_fp(canonical.to_string_lossy().as_bytes());
@@ -401,7 +399,7 @@ fn decl_entry_key(ext: Fp, entry: &Obj) -> Option<Fp> {
 }
 
 /// Saves the exports digest of the module being written (its private level's data) for
-/// [`finish`], when Lake asked for one.
+/// [`finish`], when the run was asked for one.
 pub fn note_exports(data: &lean_types::lean::environment::ModuleData) {
     if dir().is_none() {
         return;

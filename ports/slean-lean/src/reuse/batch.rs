@@ -81,7 +81,7 @@ fn record_effect(path: Option<&[u8]>) {
     if !slean_record::recording_enabled() && !slean_record::import_reads::on() {
         return;
     }
-    // spec 043 FR13: a file Lake's cut-off keeps by what the run saw of it.
+    // spec 043 FR13: a file is recorded by what the run saw of it.
     if let Some(p) = path {
         slean_record::import_reads::record_file(p);
     }

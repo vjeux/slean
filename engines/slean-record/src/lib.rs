@@ -70,7 +70,7 @@ pub fn name_parts_fp(parts: &[NamePart<'_>]) -> Fp {
 #[forbid(unsafe_code)]
 pub mod keyed;
 
-/// spec 043 FR13: a run's reads of the state its imports hold, for Lake's cut-off across files.
+/// spec 043 FR13: a run's reads of the state its imports hold.
 pub mod import_reads;
 
 /// BLAKE3-128 of `bytes`: the first 16 bytes of the BLAKE3 hash, little-endian.
