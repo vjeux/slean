@@ -20,7 +20,7 @@
 use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, FVarId, Local};
 
-use crate::checker::Checker;
+use crate::checker::{CRef, Checker};
 use slean_kernel::error::{LocalDecl, R};
 
 /// What a context decides about unfolding the head of a term `whnf` reached
@@ -309,6 +309,18 @@ pub trait ReduceCtx: Sized {
     /// Counts the reads of a kept result that is used ([`UnkeyedReads::since`]).
     #[inline(always)]
     fn note_unkeyed(&self, _reads: u32) {}
+
+    /// The constant `n`, which the kernel's environment holds as `c`, as the context's shows it:
+    /// a module's public view, which Meta's `env.find?` reads there, lacks what the module imports
+    /// privately, and has a definition whose body is not exposed as an axiom (spec 027 FR50).
+    #[inline(always)]
+    fn const_in_view<'a>(
+        _chk: &Checker<'a, Self>,
+        _n: slean_term::NameId,
+        c: CRef<'a>,
+    ) -> Option<CRef<'a>> {
+        Some(c)
+    }
 
     /// Whether `e`'s `whnf`, type or argument information read something unkeyed when it was
     /// worked out before, so that Meta's cache is asked before it is worked out again. A hint:

@@ -401,12 +401,17 @@ fn head_beta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
 }
 
 /// `isClassQuick? e`: `Some(Some c)`, `Some(None)` (`.none`) or `None` (`.undef`).
-fn is_class_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Option<NameId>> {
-    let quick_const = |chk: &mut Checker<'_, C>, n: NameId| -> Option<Option<NameId>> {
+fn is_class_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<Option<NameId>>> {
+    let quick_const = |chk: &mut Checker<'_, C>, n: NameId| -> R<Option<Option<NameId>>> {
         if C::is_class(chk, n) {
-            return Some(Some(n));
+            return Ok(Some(Some(n)));
         }
-        match chk.find_or_load_const(n) {
+        Ok(match chk.find_or_load_const(n) {
+            // `getConstTemp?` throws.
+            None => {
+                let unknown = crate::InferFailure::UnknownConstant(n);
+                return crate::infer::fail(chk, unknown, "isClassQuick?: an unknown constant");
+            }
             // `getConstTemp?`'s `getDefInfoTemp`: a definition may unfold at `default` and `all`,
             // below them only a reducible one.
             Some(c) if matches!(*c, slean_term::decl::ConstantInfo::Defn(_)) => {
@@ -419,9 +424,9 @@ fn is_class_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Op
                 }
             }
             _ => Some(None),
-        }
+        })
     };
-    match chk.st.expr_view(e) {
+    Ok(match chk.st.expr_view(e) {
         ExprView::BVar(_)
         | ExprView::NatSmall(_)
         | ExprView::NatBig(_)
@@ -430,49 +435,57 @@ fn is_class_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Op
         | ExprView::Sort(_)
         | ExprView::Lam(..) => Some(None),
         ExprView::Let(..) | ExprView::Proj(..) => None,
-        ExprView::Pi(_, _, b, _) => is_class_quick(chk, b),
-        ExprView::MData(_, x) => is_class_quick(chk, x),
-        ExprView::Const(n, _) => quick_const(chk, n),
+        ExprView::Pi(_, _, b, _) => is_class_quick(chk, b)?,
+        ExprView::MData(_, x) => is_class_quick(chk, x)?,
+        ExprView::Const(n, _) => quick_const(chk, n)?,
         ExprView::MVar(_) => {
             crate::ensure_mvar(chk, e);
             match chk.ctx.mctx().value(e) {
-                Some(v) => is_class_quick(chk, v),
+                Some(v) => is_class_quick(chk, v)?,
                 None => Some(None),
             }
         }
         ExprView::App(..) => {
             let f = chk.st.app_head(e);
             match chk.st.expr_view(f) {
-                ExprView::Const(n, _) => quick_const(chk, n),
+                ExprView::Const(n, _) => quick_const(chk, n)?,
                 ExprView::Lam(..) => None,
                 ExprView::MVar(_) => {
                     crate::ensure_mvar(chk, f);
                     let Some(v) = chk.ctx.mctx().value(f) else {
-                        return Some(None);
+                        return Ok(Some(None));
                     };
                     let vf = chk.st.app_head(v);
                     match chk.st.expr_view(vf) {
-                        ExprView::Const(n, _) => quick_const(chk, n),
+                        ExprView::Const(n, _) => quick_const(chk, n)?,
                         _ => None,
                     }
                 }
                 _ => Some(None),
             }
         }
+    })
+}
+
+/// `isClass? type`: [`is_class_imp`], its exceptions `none`.
+pub fn is_class<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<NameId>> {
+    match is_class_imp(chk, ty) {
+        Err(e) if crate::caught(chk, &e) => Ok(None),
+        r => r,
     }
 }
 
-/// `isClass? type` (its exceptions are `none`), for any checker context: the free variables of
-/// `isClassExpensive?`'s telescope take their names as Lean's do (its local instances are not
-/// kept: nothing in it reads them).
-pub fn is_class<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<NameId>> {
-    match is_class_quick(chk, ty) {
+/// `isClassImp? type`, for any checker context: the free variables of `isClassExpensive?`'s
+/// telescope take their names as Lean's do (its local instances are not kept: nothing in it reads
+/// them).
+fn is_class_imp<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<NameId>> {
+    match is_class_quick(chk, ty)? {
         Some(r) => Ok(r),
         None => {
             // `isClassExpensive?`: at reducible, the telescope of `whnf`s, its body's head.
             let mut cfg = chk.ctx.config();
             cfg.transparency = Transparency::Reducible;
-            let r = C::with_config(chk, cfg, |chk| {
+            C::with_config(chk, cfg, |chk| {
                 telescope_reducing(chk, ty, true, |chk, _, body| {
                     let f = chk.st.app_head(body);
                     Ok(match chk.st.expr_view(f) {
@@ -480,19 +493,9 @@ pub fn is_class<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<N
                         _ => None,
                     })
                 })
-            });
-            match r {
-                Ok(c) => Ok(c),
-                // `try … catch _ => return none`; a step outside the engine's subset declines.
-                Err(e) if is_decline(&e) => Err(e),
-                Err(_) => Ok(None),
-            }
+            })
         }
     }
-}
-
-fn is_decline(e: &slean_kernel::KernelError) -> bool {
-    matches!(e.failure, slean_kernel::Failure::Decline)
 }
 
 /// `withNewLocalInstancesImp fvars j`: each of `fvars[j..]` whose type is a class becomes a
@@ -506,7 +509,7 @@ pub fn with_new_local_instances<C: ArenaCtx>(
     let before = C::local_instances(chk).len();
     for &x in &fvars[j..] {
         let ty = chk.local_decl(x).expect("a telescope's variable").ty;
-        if let Some(c) = is_class(chk, ty)? {
+        if let Some(c) = is_class_imp(chk, ty)? {
             // `isImplementationDetail` names (`_`-prefixed internal ones) are never a binder's.
             C::local_instances(chk).push((c, x));
         }

@@ -18,7 +18,7 @@ use crate::{ArenaCtx, InferFailure, beta_rev, decline};
 
 /// Meta's `inferType` failing at `failure`: the question declines with `why`, what Meta throws
 /// there recorded ([`crate::MCtx::infer_failure`]).
-pub(crate) fn fail<C: ArenaCtx, T>(
+pub fn fail<C: ArenaCtx, T>(
     chk: &mut Checker<'_, C>,
     failure: InferFailure,
     why: &'static str,
