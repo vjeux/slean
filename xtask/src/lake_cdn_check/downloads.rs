@@ -342,6 +342,14 @@ fn within(limit: Duration, mut cmd: Command, ws: &Path) -> Result<(i32, String),
     Ok((code, std::fs::read_to_string(&said).unwrap_or_default()))
 }
 
+/// The toolchain of the program `lake`: its own, not the one the check's environment names (stock Lean, whose
+/// `lean` would write the modules, and never as `.slean` files).
+fn toolchain_of(lake: &Path) -> Result<String, String> {
+    let dir = lake.parent().and_then(Path::parent);
+    let dir = dir.ok_or_else(|| format!("{}: in no toolchain", lake.display()))?;
+    Ok(dir.display().to_string())
+}
+
 impl Setting<'_> {
     fn workspace(&self, name: &str) -> Result<PathBuf, String> {
         let d = self.scratch.join("downloads").join(name);
@@ -362,7 +370,11 @@ impl Setting<'_> {
         let _ = std::fs::remove_file(&log);
         let log_s = format!("cdn={}", log.display());
         let cache = cache.display().to_string();
-        let mut env = vec![("XDG_CACHE_HOME", cache.as_str())];
+        let sysroot = toolchain_of(lake)?;
+        let mut env = vec![
+            ("XDG_CACHE_HOME", cache.as_str()),
+            ("LEAN_SYSROOT", sysroot.as_str()),
+        ];
         if let Some(url) = url {
             env.extend([("SLEAN_CDN", url), ("SLEAN_LOG", log_s.as_str())]);
         }
@@ -623,8 +635,10 @@ fn at_once(s: &Setting<'_>, stock: &Built) -> Result<Vec<String>, String> {
         let ws = s.workspace(&format!("killed-{ms}"))?;
         let fresh = s.workspace(&format!("killed-{ms}-fresh"))?;
         let cache_s = cache.display().to_string();
+        let sysroot = toolchain_of(s.lake)?;
         let env = [
             ("SLEAN_CDN", url.as_str()),
+            ("LEAN_SYSROOT", sysroot.as_str()),
             ("XDG_CACHE_HOME", cache_s.as_str()),
             ("SLEAN_PACK", "0"),
         ];
@@ -686,7 +700,12 @@ fn begun(s: &Setting<'_>, stock: &Built) -> Result<Vec<String>, String> {
         let mut run = |ws: &Path, what: &str, args: &[&str], compiled: bool, told: bool| {
             let env = if pack { "1" } else { "0" };
             if !args.is_empty() {
-                let env = [("SLEAN_CDN", url.as_str()), ("SLEAN_PACK", env)];
+                let sysroot = toolchain_of(s.lake)?;
+                let env = [
+                    ("SLEAN_CDN", url.as_str()),
+                    ("LEAN_SYSROOT", sysroot.as_str()),
+                    ("SLEAN_PACK", env),
+                ];
                 let o = run_in(ws, s.lake, args, &env)?;
                 if o.code != 0 {
                     return Err(format!("lake {}: {}{}", args.join(" "), o.out, o.err));
