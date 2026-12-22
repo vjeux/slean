@@ -250,7 +250,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 } else {
                     self.w.dummy
                 };
-                tenv = self.push(tenv, x);
+                tenv = self.push(tenv, x)?;
                 i += 1;
                 if i < xs.len() && bn.kind() == ExprKind::Pi {
                     t = body;
@@ -276,7 +276,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let Some(ConstantInfo::Induct(i_val)) = self.decl(i_name) else {
             return reject("invalid projection");
         };
-        if i_val.ctors.len() != 1 || nargs != i_val.num_params + i_val.num_indices {
+        if i_val.ctors.len() != 1
+            || nargs as usize != i_val.num_params as usize + i_val.num_indices as usize
+        {
             return reject("invalid projection");
         }
         let nparams = i_val.num_params as usize;

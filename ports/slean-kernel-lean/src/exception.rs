@@ -76,6 +76,7 @@ pub(crate) enum KernelError {
     Other(String),
     DeterministicTimeout,
     DeepRecursion,
+    ExcessiveMemory,
     Interrupted,
 }
 
@@ -274,6 +275,7 @@ impl KernelError {
             Other(msg) => Exception::other(LString::new(&msg)),
             DeterministicTimeout => Exception::deterministic_timeout(),
             DeepRecursion => Exception::deep_recursion(),
+            ExcessiveMemory => Exception::excessive_memory(),
             Interrupted => Exception::interrupted(),
         };
         Except::<Exception, Obj>::error(ex).into_obj()

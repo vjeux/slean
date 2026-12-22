@@ -1254,3 +1254,24 @@ fn the_reader_finds_whether_terms_name_only_earlier_constants() {
         }
     }
 }
+
+/// spec 014 FR82: a line of as many bytes as its strings' places have no number is an error, and one
+/// a chunk's end or the file's cuts short of that is read to its end.
+#[test]
+fn a_line_too_long_for_its_places_is_an_error() {
+    const MIB: usize = 1 << 20;
+    let end = |line: usize, more: usize, most: u32| {
+        let mut text = vec![b'x'; line];
+        text.push(b'\n');
+        text.extend(vec![b'y'; more]);
+        let (src, mut rb) = (SliceSource(&text), ReadBuf::default());
+        line_end(&src, text.len() as u64, &mut rb, 0, 0, most)
+    };
+    // (The buffer grows by 1 MiB: a line is refused once as many bytes of it are read.)
+    let most = 2 * MIB as u32;
+    assert_eq!(end(10, 5, most), Ok(10));
+    assert_eq!(end(2 * MIB - 1, 5, most), Ok(2 * MIB - 1));
+    assert!(end(2 * MIB, 5, most).is_err());
+    assert!(end(5 * MIB, 0, most).is_err());
+    assert_eq!(end(2 * MIB, 5, most + 1), Ok(2 * MIB));
+}

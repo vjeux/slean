@@ -694,15 +694,9 @@ fn parse_chunk(
             continue;
         }
         // Find the end of the line, reading more if it runs past the buffer.
-        let line_end = loop {
-            if let Some(i) = memchr(b'\n', rb.bytes(), pos) {
-                break i;
-            }
-            let have = read_start + rb.len as u64;
-            if have >= size {
-                break rb.len;
-            }
-            if let Err(e) = read_range(src, rb, have, 1 << 20) {
+        let line_end = match line_end(src, size, rb, read_start, pos, LINE_MOST) {
+            Ok(i) => i,
+            Err(e) => {
                 chunk.err = Some((chunk.lines, e));
                 return chunk;
             }
@@ -842,6 +836,37 @@ fn decl_names(r: &Rec, ar: &Arenas, mut f: impl FnMut(u64)) {
             }
         },
         _ => {}
+    }
+}
+
+/// The bytes a line has at most, and some 1 MiB: the strings and lists of a chunk's lines (16 MiB,
+/// then what is left of its last line) have 32-bit places in its [`Arenas`], and one past them would
+/// be read as another (spec 014 FR82).
+const LINE_MOST: u32 = u32::MAX - (64 << 20);
+
+/// Where the line at `pos` of `rb`, which holds the file from `read_start` on, ends: at its newline
+/// or the file's end, reading more as it runs past the buffer. An error for one of `most` bytes or
+/// more.
+fn line_end(
+    src: &dyn Source,
+    size: u64,
+    rb: &mut ReadBuf,
+    read_start: u64,
+    pos: usize,
+    most: u32,
+) -> Result<usize, String> {
+    loop {
+        if let Some(i) = memchr(b'\n', rb.bytes(), pos) {
+            return Ok(i);
+        }
+        let have = read_start + rb.len as u64;
+        if have >= size {
+            return Ok(rb.len);
+        }
+        if slean_term::number(rb.len - pos, most).is_none() {
+            return Err(format!("a line of {most} bytes or more"));
+        }
+        read_range(src, rb, have, 1 << 20)?;
     }
 }
 

@@ -60,7 +60,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let met = m.whnf_core == CHEAP;
         m.whnf_core = r;
         if met && r != v {
-            self.turn += 1;
+            self.next_turn();
         }
     }
 
@@ -436,7 +436,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// a recursor of many binders before it (one per minor premise: the `casesOn` of a type of
     /// 350 constructors walked 352 binders at each step of a recursion on it).
     pub(super) fn major_induct(&mut self, r: &RecursorVal) -> Option<NameId> {
-        let n = r.num_params + r.num_motives + r.num_minors + r.num_indices;
+        let n = r.major_idx();
         if n <= RECURSOR_SCAN {
             return self.major_induct_of_type(r, n);
         }
@@ -449,7 +449,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// [`Vk::major_induct`], from the recursor's type past its `n` binders before the major.
-    fn major_induct_of_type(&self, r: &RecursorVal, n: u32) -> Option<NameId> {
+    fn major_induct_of_type(&self, r: &RecursorVal, n: usize) -> Option<NameId> {
         let mut t = r.cval.ty;
         for _ in 0..n {
             match self.ex(t).shape() {
@@ -468,7 +468,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     #[allow(clippy::indexing_slicing)] // the major premise below the spine's length, a rule found among the recursor's, and its fields below the constructor's arguments, checked above
     fn reduce_ind_rec(&mut self, r: &RecursorVal, ls: LevelsId, nargs: u32, v: V) -> R<Option<V>> {
-        let major_idx = (r.num_params + r.num_motives + r.num_minors + r.num_indices) as usize;
+        let major_idx = r.major_idx();
         if major_idx >= nargs as usize {
             return Ok(None);
         }
@@ -545,9 +545,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 f
             }
         };
-        let nprefix = (r.num_params + r.num_motives + r.num_minors) as usize;
         let mut all: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
-        all.extend_from_slice(&args[..nprefix]);
+        all.extend_from_slice(&args[..r.first_index_idx()]);
         match lit {
             Some(Some(p)) if rule.nfields == 1 => all.push(p),
             Some(_) => {}
@@ -563,7 +562,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The position of `ctor`'s rule among `r`'s: once a session for a recursor of many rules
     /// (a step of a recursion on a type of 350 constructors compared 175 of them on average).
     pub(super) fn rule_index(&mut self, r: &RecursorVal, ctor: NameId) -> Option<usize> {
-        if r.rules.len() <= RECURSOR_SCAN as usize {
+        if r.rules.len() <= RECURSOR_SCAN {
             return r.rules.iter().position(|x| x.ctor == ctor);
         }
         if let Some(&i) = self.rec_rules.get(&(r.cval.name, ctor)) {

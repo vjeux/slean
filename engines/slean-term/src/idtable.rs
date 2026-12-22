@@ -24,6 +24,11 @@ fn size_for(n: usize) -> usize {
     (n.max(8) * 2).next_power_of_two()
 }
 
+/// The slots written of an empty table of `size` slots: recorded when 32 bits number them all.
+fn none_written(size: usize) -> Option<Vec<u32>> {
+    (size <= 1 << 32).then(Vec::new)
+}
+
 impl Default for IdTable {
     fn default() -> Self {
         IdTable::with_capacity(0)
@@ -55,7 +60,7 @@ impl IdTable {
         IdTable {
             slots: vec![[0, 0]; size],
             len: 0,
-            written: Some(Vec::new()),
+            written: none_written(size),
         }
     }
 
@@ -66,6 +71,7 @@ impl IdTable {
         if let Some(w) = &mut self.written {
             // Past an eighth of the table, emptying it whole is as cheap.
             if w.len() * 8 < self.slots.len() {
+                // (In 32 bits: `none_written`.)
                 w.push(i as u32);
             } else {
                 self.written = None;
@@ -172,7 +178,7 @@ impl IdTable {
             }
         }
         if self.written.is_none() {
-            self.written = Some(Vec::new());
+            self.written = none_written(self.slots.len());
         }
         self.len = 0;
     }
@@ -184,7 +190,7 @@ impl IdTable {
         if self.slots.len() > size {
             self.slots = vec![[0, 0]; size];
             self.len = 0;
-            self.written = Some(Vec::new());
+            self.written = none_written(size);
         }
     }
 

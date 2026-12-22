@@ -64,6 +64,11 @@ const MAX_SLOTS: usize = 1 << 24;
 #[cfg(test)]
 const MAX_SLOTS: usize = 1 << 13;
 
+/// Whether an empty map of `size` slots records those it fills: when 32 bits number them all.
+fn tracks(size: usize) -> bool {
+    size <= 1 << 32
+}
+
 /// Slots for `n` entries: twice as many, a power of two.
 fn size_for(n: usize) -> usize {
     (n.max(8) * 2).next_power_of_two()
@@ -78,7 +83,7 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
             mask: size - 1,
             len: 0,
             filled: Vec::new(),
-            tracked: true,
+            tracked: tracks(size),
             most: MAX_SLOTS,
         }
     }
@@ -158,6 +163,7 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
     #[inline(always)]
     fn note_filled(&mut self, i: usize) {
         if self.filled.len() < self.slots.len() / 8 {
+            // (In 32 bits: `tracks`.)
             self.filled.push(i as u32);
         } else {
             self.tracked = false;
@@ -176,7 +182,7 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
             self.slots.fill((0, K::default(), V::default()));
         }
         self.filled.clear();
-        self.tracked = true;
+        self.tracked = tracks(self.slots.len());
         self.len = 0;
     }
 
@@ -217,7 +223,7 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
             self.slots = vec![(0, K::default(), V::default()); size];
             self.mask = size - 1;
             self.filled.clear();
-            self.tracked = true;
+            self.tracked = tracks(size);
         } else if self.len > 0 || !self.tracked {
             self.clear_slots();
         }

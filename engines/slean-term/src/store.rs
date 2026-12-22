@@ -87,7 +87,8 @@ impl StrEntry {
 
     pub(crate) fn new(s: &str) -> StrEntry {
         let b: Box<str> = s.into();
-        let len = b.len() as u32;
+        // Cut to 32 bits, two strings would be one.
+        let len = u32::try_from(b.len()).expect("a string of less than 4 GiB");
         StrEntry {
             ptr: Box::into_raw(b) as *const u8,
             len,
@@ -139,7 +140,7 @@ impl ListEntry {
 
     pub(crate) fn new(ls: &[LevelId], hash: u64, flags: u8) -> ListEntry {
         let b: Box<[LevelId]> = ls.into();
-        let len = b.len() as u32;
+        let len = u32::try_from(b.len()).expect("a list of fewer than 2^32 levels");
         ListEntry {
             ptr: Box::into_raw(b) as *const LevelId,
             len,

@@ -197,7 +197,7 @@ impl Envs {
 }
 
 impl Values {
-    /// Adds a value: its id.
+    /// Adds a value: its id, which the caller has checked it has (`Vk::number_of`).
     #[inline(always)]
     pub fn push(&mut self, n: Node) -> V {
         let id = self.0.len() as u32;
@@ -239,7 +239,7 @@ impl Memos {
 }
 
 impl Envs {
-    /// Adds an environment: its id.
+    /// Adds an environment: its id, which the caller has checked it has (`Vk::number`).
     #[inline(always)]
     pub fn push(&mut self, n: EnvNode) -> EnvId {
         let id = self.0.len() as u32;

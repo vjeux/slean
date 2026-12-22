@@ -210,7 +210,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 } else {
                     self.w.dummy
                 };
-                tenv = self.push(tenv, x);
+                tenv = self.push(tenv, x)?;
                 i += 1;
                 if i < len && bn.kind() == ExprKind::Pi {
                     tn = bn;
@@ -240,7 +240,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let r = self.def_eq(at, d);
                 self.eager = saved;
                 // The pairs it found equal answer comparisons that failed before.
-                self.turn += 1;
+                self.next_turn();
                 if !r? {
                     return reject("application type mismatch");
                 }
@@ -273,7 +273,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         };
         let body = self.ex(e).binder_body();
         let w = self.with_binder_var(e, d, |k, x| {
-            let env2 = k.push(env, x);
+            let env2 = k.push(env, x)?;
             let bv = k.eval(body, env2, sub)?;
             let s2 = k.check_v(bv)?;
             match k.ensure_sort(s2) {

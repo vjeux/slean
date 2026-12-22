@@ -73,7 +73,7 @@ enum Under {
     Type(V, Box<super::bind::Bound>),
 }
 
-/// What [`Vk::deq_memo`] holds of a pair found equal: no turn ([`Vk::turn`]) reaches it.
+/// What [`Vk::deq_memo`] holds of a pair found equal: no turn ([`Vk::next_turn`]) reaches it.
 const EQUAL: u32 = u32::MAX;
 
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
@@ -259,7 +259,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
         let body = self.st.let_body(e);
-        let env = self.push(env, x);
+        let env = self.push(env, x)?;
         self.eval(body, env, sub)
     }
 
@@ -366,7 +366,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn under_next(&mut self, u: &mut Under, x: V, kind: ExprKind) -> R<bool> {
         match u {
             Under::Term(e, env, _) => {
-                *env = self.push(*env, x);
+                *env = self.push(*env, x)?;
                 *e = self.ex(*e).binder_body();
                 Ok(self.ex(*e).kind() == kind)
             }
@@ -882,7 +882,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let Some(ConstantInfo::Ctor(cv)) = self.decl(c) else {
             return Ok(false);
         };
-        if k != cv.num_params + cv.num_fields || self.structure_ctor(cv.induct).is_none() {
+        if k as usize != cv.num_params as usize + cv.num_fields as usize
+            || self.structure_ctor(cv.induct).is_none()
+        {
             return Ok(false);
         }
         let (np, induct) = (cv.num_params as usize, cv.induct);
@@ -1037,7 +1039,7 @@ mod tests {
             let closure = w.intern(Node::new(Tag::Lam, false, lam.raw(), env.0, 0, 0));
             w.mk_app(f, closure)
         };
-        let (x_is_c, x_is_d) = (w.push(EnvId::EMPTY, c), w.push(EnvId::EMPTY, d));
+        let [x_is_c, x_is_d] = [c, d].map(|v| w.push(EnvId::EMPTY, v).expect("room"));
         let instantiated = applied(&mut w, over_x, x_is_c);
         let written = applied(&mut w, over_c, EnvId::EMPTY);
         let other = applied(&mut w, over_x, x_is_d);

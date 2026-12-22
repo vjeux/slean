@@ -86,5 +86,12 @@ pub use subst_memo::{Subst, SubstMemo};
 pub use terms::{Terms, TermsMut, big_nat_hash, levels_hash_flags_with, nat_from_limbs};
 pub use zeroed::{ZeroAtomic, zeroed_atomics};
 
+/// The number of entry `at` of an array whose entries have 32-bit numbers below `most`: `None` from
+/// `most` on, where a cast would give it another entry's number (spec 014 FR82).
+#[inline(always)]
+pub fn number(at: usize, most: u32) -> Option<u32> {
+    u32::try_from(at).ok().filter(|&n| n < most)
+}
+
 #[cfg(test)]
 mod tests;

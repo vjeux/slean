@@ -206,7 +206,8 @@ pub fn lift_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> E
         if let Shape::BVar(i) = n.shape()
             && i >= s1
         {
-            return Some(st.mk_bvar(i + d));
+            let i = i.checked_add(d).expect("a variable's index in 32 bits");
+            return Some(st.mk_bvar(i));
         }
         None
     })
@@ -341,11 +342,14 @@ pub(crate) fn abstract_fvars_with<T: TermsMut>(
             let Some(i) = pos(st, m) else {
                 return Some(m);
             };
-            let k = (off + n - i - 1) as usize;
+            let v = (n - i - 1)
+                .checked_add(off)
+                .expect("a variable's index in 32 bits");
+            let k = v as usize;
             if bvars.len() <= k {
                 bvars.resize(k + 1, None);
             }
-            return Some(*bvars[k].get_or_insert_with(|| st.mk_bvar(k as u32)));
+            return Some(*bvars[k].get_or_insert_with(|| st.mk_bvar(v)));
         }
         None
     })

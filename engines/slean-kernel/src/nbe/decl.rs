@@ -628,7 +628,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let x = self.vk.open_local(V::NONE, V::NONE);
             opened.push(x);
             locals.insert(self.vk.node(x).a, fv);
-            env = self.vk.push(env, x);
+            env = self.vk.push(env, x)?;
             fvars.push(fv);
         }
         for &(fv, ty, val) in &terms.locals {
@@ -644,7 +644,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let x = self.vk.open_local(ty, val);
             opened.push(x);
             locals.insert(self.vk.node(x).a, fv);
-            env = self.vk.push(env, x);
+            env = self.vk.push(env, x)?;
             fvars.push(fv);
         }
         let args: Vec<ExprId> = terms
@@ -1663,8 +1663,10 @@ const HEAD_START: std::time::Duration = std::time::Duration::from_millis(3);
 struct Chunk(std::sync::atomic::AtomicU64);
 
 fn pack(next: usize, end: usize) -> u64 {
-    debug_assert!(next <= end && end <= u32::MAX as usize);
-    ((next as u64) << 32) | end as u64
+    debug_assert!(next <= end);
+    // Cut to 32 bits, the end would leave declarations unchecked.
+    let half = |i| u64::from(u32::try_from(i).expect("fewer than 2^32 declarations to check"));
+    (half(next) << 32) | half(end)
 }
 
 fn unpack(w: u64) -> (usize, usize) {

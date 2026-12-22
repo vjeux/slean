@@ -246,6 +246,7 @@ pub(crate) fn add_checked(
         Err(e) => match **e {
             crate::exception::KernelError::DeterministicTimeout
             | crate::exception::KernelError::DeepRecursion
+            | crate::exception::KernelError::ExcessiveMemory
             | crate::exception::KernelError::Interrupted => "stop",
             _ => "reject",
         },
@@ -988,6 +989,25 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         })
     }
 
+    /// `s`, of fewer than `most` bytes: a longer one is not one the store holds, whose strings have
+    /// 32-bit lengths ([`Dec::unsupported`]).
+    fn string<'t>(&mut self, s: &'t str, most: u32) -> &'t str {
+        if slean_term::number(s.len(), most).is_none() {
+            self.unsupported.get_or_insert(BIG_STRING);
+            return "";
+        }
+        s
+    }
+
+    /// The number of the next free variable of a declaration, a query or its context, below
+    /// [`OUTSIDE_FVARS`]: past it, the declaration or the query is refused ([`Dec::unsupported`]).
+    fn next_fvar(&mut self, at: usize) -> u32 {
+        slean_term::number(at, OUTSIDE_FVARS).unwrap_or_else(|| {
+            self.unsupported.get_or_insert(BIG_INDEX);
+            0
+        })
+    }
+
     /// A projection's index; from 2^32 - 1 on, [`BIG_PROJ`], which no structure reaches (Lean
     /// v4.36's kernel takes 32-bit indices and refuses the others as invalid projections, as it
     /// refuses one past a structure's fields; [`Enc`] gives such a projection back only as the
@@ -1032,7 +1052,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     // prepended (`\0...` -> `\0\0...`, length >= 2), leaving the 1-byte marker
                     // `"\0"` (`ANON_CONST_MARKER`) exclusively for `Dec::const_name(Name.anonymous)`.
                     // No user-authored Lean `Name` can ever collide with the anonymous constant.
-                    let raw = str.as_str();
+                    let raw = self.string(str.as_str(), u32::MAX);
                     let sid = if id == NameId::ANONYMOUS {
                         let enc = encode_root_str(raw);
                         self.b.intern_str(&enc)
@@ -1281,11 +1301,11 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     // A variable the query's context does not declare: one the checker knows
                     // nothing of, as Lean's kernel takes it (reduced around, reported when its
                     // type is needed).
-                    let id = OUTSIDE_FVARS + self.m.fvars.len() as u32;
+                    let id = OUTSIDE_FVARS + self.next_fvar(self.m.fvars.len());
                     self.outside.push((id, e.clone()));
                     self.m.fvars.insert(n, id);
                 }
-                let next = self.m.fvars.len() as u32;
+                let next = self.next_fvar(self.m.fvars.len());
                 ExprView::FVar(FVarId(*self.m.fvars.entry(n).or_insert(next)))
             }
             LExprView::Mvar { mvar_id } => {
@@ -1326,7 +1346,10 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     Some(&[v]) => ExprView::NatSmall(v),
                     Some(limbs) => ExprView::NatBig(self.b.intern_big_nat(big_of_limbs(limbs))),
                 },
-                LiteralView::StrVal { val } => ExprView::Str(self.b.intern_str(val.as_str())),
+                LiteralView::StrVal { val } => {
+                    let s = self.string(val.as_str(), u32::MAX);
+                    ExprView::Str(self.b.intern_str(s))
+                }
                 _ => unreachable!("a literal"),
             },
             _ => unreachable!("a leaf expression"),
@@ -2706,6 +2729,9 @@ const BIG_PROJ: u32 = u32::MAX;
 /// Why a check whose terms hold an index or a count past 2^32 is refused
 /// ([`Dec::unsupported`], DIFFERENCES.md).
 const BIG_INDEX: &str = "an index or a count past 2^32";
+/// Why a check whose terms hold a string of 2^32 - 1 bytes or more is refused
+/// ([`Dec::unsupported`], DIFFERENCES.md).
+const BIG_STRING: &str = "a string of 4 GiB or more";
 /// Single-byte marker reserved exclusively for `Dec::const_name(Name.anonymous)` (spec 014 FR20).
 /// Every non-anonymous Lean `Name` whose root string segment starts with `'\0'` is encoded by
 /// [`Dec::name`] with an extra leading `'\0'` (length >= 2), forming a total collision-free
@@ -3791,7 +3817,7 @@ pub(crate) fn kernel_query(
                     let ty = dec.expr(d.get_type());
                     let value = d.get_value().map(|v| dec.expr(&v));
                     let fv = dec.name(d.get_name());
-                    let i = i as u32;
+                    let i = dec.next_fvar(i);
                     dec.m.fvars.insert(fv, i);
                     let t = dec.b.mk_fvar(slean_term::FVarId(i));
                     terms.locals.push((t, ty, value));
@@ -3947,7 +3973,7 @@ fn decode_query(
 /// declaration's own term nested past the scope's recursion depth, `deepRecursion`.
 fn limit_exception(why: &str) -> Option<Box<crate::exception::KernelError>> {
     use crate::exception::KernelError as K;
-    use slean_kernel::nbe::{CANCELLED, OUT_OF_STACK, OUT_OF_STEPS};
+    use slean_kernel::nbe::{CANCELLED, OUT_OF_NUMBERS, OUT_OF_STACK, OUT_OF_STEPS};
     if why == OUT_OF_STEPS {
         if let Some(max) = crate::interrupt::heartbeat_budget() {
             crate::interrupt::set_ticks(crate::interrupt::ticks().max(max));
@@ -3957,6 +3983,8 @@ fn limit_exception(why: &str) -> Option<Box<crate::exception::KernelError>> {
         Some(Box::new(K::Interrupted))
     } else if why == OUT_OF_STACK || why == TOO_DEEP {
         Some(Box::new(K::DeepRecursion))
+    } else if why == OUT_OF_NUMBERS {
+        Some(Box::new(K::ExcessiveMemory))
     } else {
         None
     }
@@ -4391,7 +4419,7 @@ mod tests {
     #[test]
     fn the_checkers_limits_are_lean_s_exceptions() {
         use crate::exception::KernelError as K;
-        use slean_kernel::nbe::{CANCELLED, OUT_OF_STACK, OUT_OF_STEPS};
+        use slean_kernel::nbe::{CANCELLED, OUT_OF_NUMBERS, OUT_OF_STACK, OUT_OF_STEPS};
         let e = |r: slean_kernel::R<()>| r.expect_err("an error");
         let stop = |r| stopped_at_limit(&e(r)).map(|b| *b);
         assert!(matches!(
@@ -4409,6 +4437,10 @@ mod tests {
         assert!(matches!(
             stop(slean_kernel::error::decline(TOO_DEEP)),
             Some(K::DeepRecursion)
+        ));
+        assert!(matches!(
+            stop(slean_kernel::error::decline(OUT_OF_NUMBERS)),
+            Some(K::ExcessiveMemory)
         ));
         assert!(stop(slean_kernel::error::decline("unsupported")).is_none());
         assert!(stop(slean_kernel::error::reject(OUT_OF_STACK)).is_none());
@@ -4434,6 +4466,14 @@ mod tests {
         assert_eq!(dec.count(&lean_obj::Nat::small(3)), 3);
         assert!(dec.unsupported.is_none());
         dec.count(&two_64);
+        assert_eq!(dec.unsupported, Some(BIG_INDEX));
+        dec.unsupported = None;
+        assert_eq!(dec.string("abc", 4), "abc");
+        assert_eq!(dec.next_fvar(OUTSIDE_FVARS as usize - 1), OUTSIDE_FVARS - 1);
+        assert!(dec.unsupported.is_none());
+        dec.string("abcd", 4);
+        assert_eq!(dec.unsupported.take(), Some(BIG_STRING));
+        dec.next_fvar(OUTSIDE_FVARS as usize);
         assert_eq!(dec.unsupported, Some(BIG_INDEX));
         drop(dec);
         b.give_back();

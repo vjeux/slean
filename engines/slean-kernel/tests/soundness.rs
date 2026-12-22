@@ -71,6 +71,29 @@ fn the_audits_proofs_of_false_are_rejected() {
     }
 }
 
+/// spec 014 FR82: the counts of a recursor's record are not summed in 32 bits. In 32 bits these put
+/// the major premise at 4, its true position, and more arguments before the indices than there are:
+/// the theorem that computes with the recursor read past its arguments, and the check ended in a
+/// panic. The export is rejected for its recursor, which is not the one Lean generates.
+#[test]
+fn a_recursor_s_counts_are_not_summed_in_32_bits() {
+    let text = include_str!("data/eta-struct-major-and.ndjson");
+    let counts = r#""numIndices":0,"numMinors":1,"numMotives":1,"numParams":2,"rules":[{"ctor":4,"#;
+    let past =
+        r#""numIndices":5,"numMinors":1,"numMotives":1,"numParams":4294967293,"rules":[{"ctor":4,"#;
+    assert_eq!(text.matches(counts).count(), 1);
+    let text = text.replace(counts, past);
+    let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+    let opts = CheckOptions {
+        threads: 1,
+        keep_going: true,
+        ..CheckOptions::default()
+    };
+    let report = check_export_nbe(&ex.store, &ex.decls, &opts);
+    let failed: Vec<usize> = report.errors.iter().map(|e| e.decl).collect();
+    assert_eq!(failed, [0], "{:?}", report.errors);
+}
+
 /// A partial definition whose `all` names an axiom: `all` is not the kernel's (Lean's replay
 /// adds each definition alone), so its other names are not of the definition's block.
 /// Mathlib's `compile_inductive` gives its partial definitions their inductive types' `all`

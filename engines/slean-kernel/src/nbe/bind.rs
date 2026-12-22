@@ -239,7 +239,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 if same {
                     v
                 } else {
-                    let env = self.push_all(EnvId::EMPTY, &vals);
+                    let env = self.push_all(EnvId::EMPTY, &vals)?;
                     self.eval(e, env, Sub(n.c))?
                 }
             }
@@ -302,7 +302,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     return Ok(v);
                 }
                 let unread: SmallVec<[V; 8]> = SmallVec::from_elem(self.w.dummy, i);
-                let env = self.push_all(EnvId::of_field(n.b), &unread);
+                let env = self.push_all(EnvId::of_field(n.b), &unread)?;
                 Some(self.eval(e, env, Sub(n.c))?)
             }
         };
@@ -346,7 +346,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             let x = self.open_binder_var(e, d);
             chain.push((e, x, d));
-            env = self.push(env, x);
+            env = self.push(env, x)?;
             e = b;
         }
         let body = self.eval(e, env, sub)?;
@@ -402,7 +402,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let i = self.node(x).a as usize;
             self.lctx[i].name = name;
             lets.push((e, x));
-            env = self.push(env, x);
+            env = self.push(env, x)?;
             e = self.st.let_body(e);
         }
         let body = self.eval(e, env, sub)?;

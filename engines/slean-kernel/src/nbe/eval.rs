@@ -163,19 +163,19 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.mk_apps(fv, &vs[..k])
             }
             Shape::Lam(..) => {
-                let env = self.trim_node(env, e, n);
+                let env = self.trim_node(env, e, n)?;
                 let open = self.env_open(env);
                 self.intern(Node::new(Tag::Lam, open, e.0, env.0, sub.0, 0))
             }
             Shape::Pi(t, _) => {
                 let d = self.eval(t, env, sub)?;
-                let env = self.trim_node(env, e, n);
+                let env = self.trim_node(env, e, n)?;
                 let open = self.open(d) || self.env_open(env);
                 self.intern(Node::new(Tag::Pi, open, e.0, env.0, sub.0, d.0))
             }
             Shape::Let(..) => {
                 // spec 014 DEC-21: a `let` stays one, reduced in weak head normal form.
-                let env = self.trim_node(env, e, n);
+                let env = self.trim_node(env, e, n)?;
                 let open = self.env_open(env);
                 self.intern(Node::new(Tag::Let, open, e.0, env.0, sub.0, 0))
             }
@@ -247,7 +247,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                         i += 1;
                         body = b.binder_body();
                     }
-                    let env = self.push_all(env, &args[from..i]);
+                    let env = self.push_all(env, &args[from..i])?;
                     // Beta reduction is where a runaway evaluation spends itself.
                     self.count_step()?;
                     f = self.eval(body, env, sub)?;
@@ -290,7 +290,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             b.bind(V::of_field(n.b), x);
             self.replace(V::of_field(n.c), &mut b)?
         } else {
-            let env = self.push(EnvId::of_field(n.b), x);
+            let env = self.push(EnvId::of_field(n.b), x)?;
             let body = self.ex(ExprId(n.a)).binder_body();
             self.eval(body, env, Sub(n.c))?
         };
@@ -361,7 +361,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         };
         let body = self.st.let_body(e);
         let x = self.eval(val, env, sub)?;
-        let env2 = self.push(env, x);
+        let env2 = self.push(env, x)?;
         // Not a step, as an eager evaluation's `let` is none (beta reduction is).
         self.eval(body, env2, sub)
     }

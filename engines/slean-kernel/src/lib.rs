@@ -68,6 +68,27 @@ pub(crate) fn decl_name(d: &ExportDecl) -> Option<NameId> {
 /// The environment of an export: every constant, with the index of its declaration as
 /// its order.
 pub fn build_env<'d>(store: &Frozen, decls: &'d [ExportDecl]) -> Result<Env<'d>, CheckError> {
+    build_env_below(env::OWNED as usize, store, decls)
+}
+
+/// [`build_env`] of fewer than `most` declarations, whose index is their constants' order and place:
+/// an export of more is declined (spec 014 FR82).
+fn build_env_below<'d>(
+    most: usize,
+    store: &Frozen,
+    decls: &'d [ExportDecl],
+) -> Result<Env<'d>, CheckError> {
+    if let Some(d) = decls.get(most - 1) {
+        return Err(CheckError {
+            decl: most - 1,
+            name: decl_name(d).map_or_else(String::new, |n| store.name_to_string(n)),
+            error: KernelError {
+                failure: Failure::Decline,
+                msg: format!("an export of {most} declarations or more"),
+                detail: None,
+            },
+        });
+    }
     let mut env = Env::of_decls(decls);
     for (k, d) in decls.iter().enumerate() {
         let mut add = |info: Option<ConstantInfo>| -> Result<(), CheckError> {

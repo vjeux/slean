@@ -162,7 +162,7 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
             let ty = self.vk.eval(ty, self.env, Sub::ID)?;
             let x = self.vk.open_local(ty, V::NONE);
             self.locals.push(x);
-            self.env = self.vk.push(self.env, x);
+            self.env = self.vk.push(self.env, x)?;
         }
         Ok(())
     }
@@ -549,7 +549,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         ls: LevelsId,
         args: &[ExprId],
     ) -> R<Option<ExprId>> {
-        let major_idx = (r.num_params + r.num_motives + r.num_minors + r.num_indices) as usize;
+        let major_idx = r.major_idx();
         if major_idx >= args.len() {
             return Ok(None);
         }
@@ -627,9 +627,8 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
             &lvls,
             false,
         );
-        let nprefix = (r.num_params + r.num_motives + r.num_minors) as usize;
         let mut all: smallvec::SmallVec<[ExprId; 16]> = smallvec::SmallVec::new();
-        all.extend_from_slice(&args[..nprefix]);
+        all.extend_from_slice(&args[..r.first_index_idx()]);
         all.extend_from_slice(&fields[fields.len() - rule.nfields as usize..]);
         all.extend_from_slice(&args[major_idx + 1..]);
         Ok(Some(self.vk.st.mk_apps(rhs, &all)))
@@ -774,7 +773,9 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
     }
 
     pub(crate) fn mk_local_decl(&mut self, name: NameId, ty: ExprId, bi: BinderInfo) -> ExprId {
-        let i = self.lctx.len() as u32;
+        // Below the numbers of the evaluation-based kernel's own variables, in the terms it reads back.
+        let most = self.vk.most().min(super::terms::LOCAL_FVAR_BASE);
+        let i = super::number_below(self.lctx.len(), most);
         self.lctx.push(LocalDecl {
             name,
             ty,

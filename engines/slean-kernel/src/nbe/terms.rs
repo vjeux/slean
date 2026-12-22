@@ -504,7 +504,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
 /// The free variable indices the terms read back for a lambda's body or a `let` use for its
 /// local, above any query's context.
-const LOCAL_FVAR_BASE: u32 = 1 << 30;
+pub(super) const LOCAL_FVAR_BASE: u32 = 1 << 30;
 
 /// The type of an application's function where an argument does not fit it, for its exception:
 /// a value, or a `Pi` term in an environment and substitution.
