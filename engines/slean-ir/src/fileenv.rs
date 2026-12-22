@@ -743,34 +743,61 @@ impl FileEnv {
     }
 
     /// The `extern` declarations of the module `m` of the library directory `dir`, as
-    /// [`FileEnv::open_modules`] finds it there; none when it is not built.
-    pub fn externs_of(dir: &Path, m: &Name) -> Result<Vec<Decl>, String> {
+    /// [`FileEnv::open_modules`] finds it there, and those it exports, each with its name in C; none when
+    /// it is not built.
+    pub fn externs_and_exports_of(
+        dir: &Path,
+        m: &Name,
+    ) -> Result<(Vec<Decl>, Vec<(String, Decl)>), String> {
         let dirs = [dir.to_path_buf()];
         let file = |ext| find_module_file(&dirs, m, ext);
-        let img = if let Some(ir) = file("ir") {
-            Src::Image(Arc::new(open_ir(&ir)?))
-        } else if let Some(olean) = file("olean") {
-            Src::Image(Arc::new(Image::open_chain(&[&olean]).map_err(err(&olean))?))
+        let (ir, olean) = (file("ir"), file("olean"));
+        let (img, olean) = if let Some(ir) = ir {
+            let olean = olean.map_or(Olean::Missing, Olean::Path);
+            (Src::Image(Arc::new(open_ir(&ir)?)), olean)
+        } else if let Some(olean) = olean {
+            let img = Image::open_chain(&[&olean]).map_err(err(&olean))?;
+            (Src::Image(Arc::new(img)), Olean::Path(olean))
         } else if let Some((src, row, _)) = held_by_pack(&dirs, m, &mut |p| PackSrc::open(p).ok()) {
-            Src::Pack(src, row)
+            (Src::Pack(src.clone(), row), Olean::Pack(src, row))
         } else {
-            return Ok(Vec::new());
+            return Ok(Default::default());
         };
-        let externs = img.with_md(|md| {
+        let attrs = olean.with(m, false, Module::attrs_in)?;
+        let exported = attrs.unwrap_or_default().exports;
+        let read = img.with_md(|md| {
             let mut dec = Decoder::new();
-            let mut out = Vec::new();
+            let (mut externs, mut exports) = (Vec::new(), Vec::new());
             for at in md.entries("Lean.IR.declMapExt")? {
-                let d = md.obj(at, |o| match o.tag() {
-                    // `Decl.extern`
-                    Ok(1) => dec.decl(o, None).map(Some),
-                    Ok(_) => Ok(None),
-                    Err(e) => Err(e),
+                let d = md.obj(at, |o| {
+                    let name = match exported.is_empty() {
+                        true => None,
+                        false => exported.get(&o.field(0).and_then(|n| dec.name(n))?),
+                    };
+                    // (the tag of a `Decl.extern`)
+                    let is_extern = o.tag()? == 1;
+                    let d = (is_extern || name.is_some()).then(|| dec.decl(o, None));
+                    Ok((is_extern, name, d.transpose()?))
                 })?;
-                out.extend(d.map_err(|e| e.to_string())?);
+                let (is_extern, name, d) =
+                    d.map_err(|e: crate::decode::DecodeError| e.to_string())?;
+                if let (Some(name), Some(d)) = (name, &d) {
+                    exports.push((name.clone(), d.clone()));
+                }
+                externs.extend(d.filter(|_| is_extern));
             }
-            Ok(out)
+            Ok((externs, exports))
         });
-        externs.map_err(|e| format!("{m}: {e}"))
+        read.map_err(|e| format!("{m}: {e}"))
+    }
+
+    /// The names in C under which modules export definitions, but for those of Lean's library.
+    pub fn users_exports(&self) -> Result<Vec<String>, String> {
+        let mut names = Vec::new();
+        for m in self.mods.iter().filter(|m| !m.library) {
+            names.extend(m.attrs()?.exports.values().cloned());
+        }
+        Ok(names)
     }
 
     fn empty() -> FileEnv {

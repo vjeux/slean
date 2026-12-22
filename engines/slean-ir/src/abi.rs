@@ -913,6 +913,35 @@ fn is_own(p: *const c_void) -> bool {
     }
 }
 
+/// Whether slean's own program defines `name`.
+pub fn is_sleans(name: &str) -> bool {
+    let p = lookup_symbol(name);
+    !p.is_null() && is_own(p)
+}
+
+/// Whether `sym` is a C function that code calls without a declaration of Lean's naming it.
+pub fn is_called_anywhere(sym: &str) -> bool {
+    crate::c_types::in_header(sym).is_some()
+        || LIBM_NATIVES.contains(&sym)
+        || ["memcpy", "memmove", "memset", "memcmp"].contains(&sym)
+}
+
+/// Whether `sym` is a function of a library that slean's own program is linked with, the C library before
+/// all, or a name that C keeps for its compiler and library, which begins with `__`.
+fn is_the_systems(sym: &str) -> bool {
+    let found = || !lookup_symbol(sym).is_null() && lookup_native(sym).is_null();
+    sym.starts_with("__") || found()
+}
+
+/// spec 003 FR25: whether any code may call something else by the name `sym` than the definition that is
+/// exported under it: a function of Lean's runtime or library, a module's initializer, or a function of the C
+/// library's other than [`LIBM_NATIVES`]. (A C compiler makes calls of those that no source has: gcc one of
+/// `sincos` of `sin x` and `cos x`, clang one of `ldexp` of `exp2` of an integer.)
+pub fn is_called_by_any(sym: &str) -> bool {
+    let c = is_called_anywhere(sym) || stock_defines(sym) || is_sleans(sym) || is_the_systems(sym);
+    c && !LIBM_NATIVES.contains(&sym) || sym.starts_with("l_") || sym.contains("initialize_")
+}
+
 /// `p`, found under `name`, unless it is slean's own and stock Lean has nothing of that name.
 fn unless_only_sleans(name: &str, p: *mut c_void) -> *mut c_void {
     let registered = || registered_symbols().read().unwrap().contains_key(name);

@@ -199,8 +199,59 @@ struct Imports {
     /// spec 003 FR25: the objects that have each one's native code, once asked for, with the generation of
     /// the process's initializers then ([`LeanEnv::objects_of`]).
     objects: slean_base::sync::Mutex<FxMap<u32, (u64, ModuleObjects)>>,
-    /// spec 003 FR25: those that export a function under the name of a module's initializer, by that name.
-    exporters: OnceLock<FxMap<String, Vec<u32>>>,
+    /// spec 003 FR25: what those of users' export definitions under, once asked for ([`LeanEnv::exports`]).
+    exports: OnceLock<Exports>,
+    /// spec 003 FR25: the functions found to call nothing by a name that is another's too
+    /// ([`LeanEnv::calls_by_a_shared_name`]).
+    clear: slean_base::sync::Mutex<slean_ir::code::FxSet<FnId>>,
+}
+
+/// spec 003 FR25: the names under which imported modules, but for those of Lean's library, export definitions.
+#[derive(Default)]
+struct Exports {
+    /// The modules that export one under the name of a module's initializer, by that name.
+    initializers: FxMap<String, Vec<u32>>,
+    /// One of the names that any code may call something else by ([`abi::is_called_by_any`]), if any.
+    anyones: Option<String>,
+    /// One that is a function's of the math library ([`abi::LIBM_NATIVES`]), if any: what calls another of those
+    /// may call this one, as a C compiler makes one of them of another (`roundf` of `round`).
+    maths: Option<String>,
+    /// Those that are another declaration's too: a second definition is exported under it, or it is a
+    /// function's of a package (`lp_…`).
+    shared: slean_ir::code::FxSet<String>,
+}
+
+impl Exports {
+    /// Tells the log why libraries' code is not used, if some is not.
+    fn log(&self) {
+        if let Some(name) = &self.anyones {
+            slean_base::logln!(
+                "native-names",
+                "a definition is exported as `{name}`: every function runs by its definition, not by its library's code"
+            );
+            return;
+        }
+        if let Some(name) = &self.maths {
+            slean_base::logln!(
+                "native-names",
+                "a definition is exported as `{name}`: every function that calls one of the math library runs by its definition, not by its library's code"
+            );
+        }
+        if !self.shared.is_empty() {
+            let mut names: Vec<&str> = self.shared.iter().map(String::as_str).collect();
+            names.sort_unstable();
+            slean_base::logln!(
+                "native-names",
+                "`{}`: every function that calls one of that name runs by its definition, not by its library's code",
+                names.join("`, `")
+            );
+        }
+    }
+
+    /// Whether the function with the name `c` in C may be another one where it is called.
+    fn may_be_anothers(&self, c: &str) -> bool {
+        self.shared.contains(c) || self.maths.is_some() && abi::LIBM_NATIVES.contains(&c)
+    }
 }
 
 /// spec 003 FR25: the objects of this process with the native code of an imported module.
@@ -866,7 +917,7 @@ impl<O: Objects> LeanEnv<O> {
         let init = self.module_init_symbol(m).1;
         let mut objects = abi::Object::with(&init);
         if !objects.iter().all(|o| o.is_program())
-            && let Some(others) = self.exporters().get(&init)
+            && let Some(others) = self.exports().initializers.get(&init)
         {
             let init_of = |&idx: &u32| {
                 let names = slean_lean::env::environment::all_imported_module_names(self.env());
@@ -889,12 +940,12 @@ impl<O: Objects> LeanEnv<O> {
         objects
     }
 
-    /// spec 003 FR25: the imported modules that export a function under a name such as a module's initializer
-    /// has, by that name.
-    fn exporters(&self) -> &FxMap<String, Vec<u32>> {
+    /// spec 003 FR25: what the modules it imports export definitions under.
+    fn exports(&self) -> &Exports {
         let imports = self.imports();
-        imports.exporters.get_or_init(|| {
-            let mut of: FxMap<String, Vec<u32>> = FxMap::default();
+        imports.exports.get_or_init(|| {
+            let mut exports = Exports::default();
+            let mut once = slean_ir::code::FxSet::default();
             let users = |(i, scope): (usize, &Scope)| (*scope != Scope::Library).then_some(i);
             for i in imports.scopes.iter().enumerate().filter_map(users) {
                 let names = slean_lean::compiler_ir::compiler::export_attr::exported_by(
@@ -905,12 +956,88 @@ impl<O: Objects> LeanEnv<O> {
                     let name = name_of(name_id(name.as_obj()));
                     let name = name.last_str().unwrap_or_default();
                     if name.contains("initialize_") {
-                        of.entry(name.to_string()).or_default().push(i as u32);
+                        let of = exports.initializers.entry(name.to_string());
+                        of.or_default().push(i as u32);
+                    }
+                    if abi::LIBM_NATIVES.contains(&name) {
+                        exports.maths.get_or_insert_with(|| name.to_string());
+                    } else if !once.insert(name.to_string()) || name.starts_with("lp_") {
+                        exports.shared.insert(name.to_string());
+                    }
+                    if exports.anyones.is_none() && abi::is_called_by_any(name) {
+                        exports.anyones = Some(name.to_string());
                     }
                 }
             }
-            of
+            exports.log();
+            exports
         })
+    }
+
+    /// spec 003 FR25: whether the code of the imported declaration `f`, or code that it calls, calls something by a
+    /// name that is another's too ([`Exports::may_be_anothers`]), as far as the definitions here say: `true` where they
+    /// do not, or where two modules declare one name. (Lean's library calls nothing by such a name; an `[init]`
+    /// constant is only read.)
+    fn calls_by_a_shared_name(&self, f: &Name) -> bool {
+        use slean_ir::types::{Callable as _, Decl};
+        let imports = self.imports();
+        if imports.taken {
+            return true;
+        }
+        let known = |g: FnId| imports.clear.lock().unwrap().contains(&g);
+        let mut todo = Vec::from_iter((!known(intern(f))).then(|| f.clone()));
+        let mut seen: slean_ir::code::FxSet<FnId> = todo.iter().map(intern).collect();
+        while let Some(g) = todo.pop() {
+            let module = self.imported_module(&g);
+            let (Some(module), Some(d)) = (module, self.decoded(&g)) else {
+                return true;
+            };
+            if imports.scopes[module.idx as usize] == Scope::Library || self.has_init_attr(&g) {
+                continue;
+            }
+            let mut used = Vec::new();
+            match &*d {
+                Decl::Fdecl { body, .. } => body.callees(&mut used),
+                // (C code of its own, or a function of a module read without its definitions)
+                Decl::Extern { .. } if d.c_symbol().is_none() => return true,
+                Decl::Extern { .. } => {}
+            }
+            for h in used {
+                let h = match h.last_str() {
+                    Some("_boxed") => h.prefix(),
+                    _ => h,
+                };
+                if !seen.insert(intern(&h)) {
+                    continue;
+                }
+                if self.goes_by_a_shared_name(&h) {
+                    return true;
+                }
+                if !known(intern(&h)) {
+                    todo.push(h);
+                }
+            }
+        }
+        imports.clear.lock().unwrap().extend(seen);
+        false
+    }
+
+    /// spec 003 FR25: whether the name in C of the declaration `f` or of its boxed version is another's too
+    /// ([`Exports::may_be_anothers`]).
+    fn goes_by_a_shared_name(&self, f: &Name) -> bool {
+        use slean_ir::types::Callable as _;
+        let stem = self.symbol_stem(f);
+        let boxed = slean_ir::name::mangled_boxed_name(&stem);
+        let c = self
+            .decoded(f)
+            .and_then(|d| d.c_symbol().map(str::to_string));
+        let c = c.or_else(|| self.export_name(f)).unwrap_or(stem);
+        [c, boxed].iter().any(|c| self.exports().may_be_anothers(c))
+    }
+
+    /// The declaration of `f`, decoded.
+    fn decoded(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
+        decoded_decl(self.find_decl(intern(f), false)?.as_obj())
     }
 
     /// This environment holding its own references, for this thread ([`Owned`]).
@@ -992,7 +1119,8 @@ impl<O: Objects> LeanEnv<O> {
                     listed: OnceLock::new(),
                     saw: Default::default(),
                     objects: Default::default(),
-                    exporters: Default::default(),
+                    exports: Default::default(),
+                    clear: Default::default(),
                 })
             })
         })
@@ -1541,15 +1669,29 @@ impl<O: Objects> Env for LeanEnv<O> {
         // An extern's wrapper, as Lean finds it: a file may declare one of the library's again.
         let wrapped = || {
             use slean_ir::types::Callable as _;
-            let d = self.find_decl(intern(f), false);
-            let d = d.and_then(|d| decoded_decl(d.as_obj()));
+            let d = self.decoded(f);
             d.is_some_and(|d| d.ext().and_then(slean_ir::jit::c_extern_entry).is_some())
         };
         let is_signature = matches!(kind, Kind::Signature | Kind::Variable);
         if object.is_none() && is_signature && wrapped() {
             return None;
         }
-        Some(object)
+        // What a library's code calls by a name is what the linkers found for it. Where that may be another
+        // function than the one meant, the definition runs instead. An extern's C function and what an `[init]`
+        // constant was set to have none here.
+        let undefined = || match kind.is_constant() {
+            true => self.has_init_attr(f),
+            false => is_signature && wrapped(),
+        };
+        let its_own = |o: &abi::Object| {
+            let clear = || {
+                let exports = self.exports();
+                let none = exports.shared.is_empty() && exports.maths.is_none();
+                exports.anyones.is_none() && (none || !self.calls_by_a_shared_name(f))
+            };
+            o.is_program() || clear() || undefined()
+        };
+        Some(object.filter(its_own))
     }
 
     fn native_module(&self, f: &Name) -> Option<slean_ir::probe::NativeModule> {
