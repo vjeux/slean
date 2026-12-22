@@ -904,6 +904,12 @@ impl ArenaCtx for LevelOnlyCtx {
     fn aux_parent_projection_info(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<(u32, bool)> {
         None
     }
+    fn float_of_scientific(_m: &num_bigint::BigUint, _s: bool, _e: &num_bigint::BigUint) -> f64 {
+        unreachable!("no float literal here")
+    }
+    fn float32_of_scientific(_m: &num_bigint::BigUint, _s: bool, _e: &num_bigint::BigUint) -> f32 {
+        unreachable!("no float literal here")
+    }
 }
 
 /// Builds a lightweight [`Checker`] over [`LevelOnlyCtx`] for standalone `isLevelDefEqAuxImpl`, on
@@ -1324,6 +1330,20 @@ mod tests {
             _c: NameId,
         ) -> Option<(u32, bool)> {
             None
+        }
+        fn float_of_scientific(
+            _m: &num_bigint::BigUint,
+            _s: bool,
+            _e: &num_bigint::BigUint,
+        ) -> f64 {
+            unreachable!("no float literal here")
+        }
+        fn float32_of_scientific(
+            _m: &num_bigint::BigUint,
+            _s: bool,
+            _e: &num_bigint::BigUint,
+        ) -> f32 {
+            unreachable!("no float literal here")
         }
     }
 

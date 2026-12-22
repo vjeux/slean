@@ -3210,6 +3210,20 @@ mod tests {
         ) -> Option<(u32, bool)> {
             None
         }
+        fn float_of_scientific(
+            _m: &num_bigint::BigUint,
+            _s: bool,
+            _e: &num_bigint::BigUint,
+        ) -> f64 {
+            unreachable!("no float literal here")
+        }
+        fn float32_of_scientific(
+            _m: &num_bigint::BigUint,
+            _s: bool,
+            _e: &num_bigint::BigUint,
+        ) -> f32 {
+            unreachable!("no float literal here")
+        }
         fn charge_heartbeats(&self, _n: u64) {}
 
         fn check_heartbeats(_chk: &mut Checker<'_, Self>) -> R<()> {

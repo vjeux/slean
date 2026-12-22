@@ -155,6 +155,12 @@ impl ArenaCtx for Host {
     fn aux_parent_projection_info(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<(u32, bool)> {
         None
     }
+    fn float_of_scientific(_m: &slean_term::BigUint, _s: bool, _e: &slean_term::BigUint) -> f64 {
+        unreachable!("no float literal here")
+    }
+    fn float32_of_scientific(_m: &slean_term::BigUint, _s: bool, _e: &slean_term::BigUint) -> f32 {
+        unreachable!("no float literal here")
+    }
     fn charge_heartbeats(&self, _n: u64) {}
     fn check_heartbeats(_chk: &mut Checker<'_, Self>) -> R<()> {
         Ok(())

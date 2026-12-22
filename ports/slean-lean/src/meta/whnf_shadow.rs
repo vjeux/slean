@@ -602,6 +602,11 @@ fn of_arena_transparency(
     }
 }
 
+/// `n` as Lean's `Nat`.
+fn nat(n: &slean_term::BigUint) -> lean_obj::Nat {
+    lean_obj::Nat::from_limbs(&n.to_u64_digits())
+}
+
 impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn mctx(&self) -> &slean_meta_arena::MCtx {
         self.arena
@@ -1382,6 +1387,14 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
                 .min(u32::MAX as u64) as u32,
             i.from_class(),
         ))
+    }
+
+    fn float_of_scientific(m: &slean_term::BigUint, s: bool, e: &slean_term::BigUint) -> f64 {
+        crate::meta::lit_values::float_of_scientific(nat(m), u8::from(s), nat(e))
+    }
+
+    fn float32_of_scientific(m: &slean_term::BigUint, s: bool, e: &slean_term::BigUint) -> f32 {
+        crate::meta::lit_values::float32_of_scientific(nat(m), u8::from(s), nat(e))
     }
 
     fn decode_mvar(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> bool {

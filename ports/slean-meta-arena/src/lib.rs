@@ -27,6 +27,7 @@ pub mod discr;
 pub mod elab;
 pub mod elab_binders;
 pub mod elab_lval;
+mod float_lit;
 pub mod funinfo;
 pub mod grind;
 pub mod infer;
@@ -2420,6 +2421,12 @@ pub trait ArenaCtx: ReduceCtx {
     /// `getAuxParentProjectionInfo? c`: the child structure's number of parameters, and whether
     /// it is a class.
     fn aux_parent_projection_info(chk: &mut Checker<'_, Self>, c: NameId) -> Option<(u32, bool)>;
+
+    /// `Float.ofScientific m s e`, the runtime's own.
+    fn float_of_scientific(m: &num_bigint::BigUint, s: bool, e: &num_bigint::BigUint) -> f64;
+
+    /// `Float32.ofScientific m s e`, the runtime's own.
+    fn float32_of_scientific(m: &num_bigint::BigUint, s: bool, e: &num_bigint::BigUint) -> f32;
 
     /// Resolves dotted identifier notation `.field` (`resolveDottedIdentFn`, `src/Lean/Elab/App.lean`)
     /// against an expected type headed by `type_name`: returns `Some(const_name)` when

@@ -217,6 +217,7 @@ enum Reason<'a> {
     ForwardProjectionProp(&'a FVarId),
     BackwardProjectionProp(&'a FVarId),
     FunctionCallResult(&'a FVarId),
+    LiteralResult(&'a FVarId),
     FunctionCallArg(&'a FVarId),
     FvarCall(&'a FVarId),
     PartialApplication(&'a FVarId),
@@ -224,6 +225,17 @@ enum Reason<'a> {
     JpArgPropagation(&'a FVarId),
     JpTailCallPreservation(&'a FVarId),
     OwnedAnnotation,
+}
+
+/// `LitValue.isPossibleRef` (src/Lean/Compiler/LCNF/Basic.lean): a string, or a `Nat` past
+/// `2^31 - 1` (`Nat.isPossibleRef`), which are allocated at run time.
+fn lit_value_is_possible_ref(v: &lean_types::lean::compiler::lcnf::basic::LitValue) -> bool {
+    use lean_types::lean::compiler::lcnf::basic::LitValueView;
+    match v.view() {
+        LitValueView::Str { .. } => true,
+        LitValueView::Nat { val } => *val > lean_obj::Nat::from_u64((1 << 31) - 1),
+        _ => false,
+    }
 }
 
 /// `PP.run (PP.ppFVar fvarId)`: the binder name, else (`try .. catch _`) the variable's name.
@@ -243,6 +255,7 @@ impl Reason<'_> {
             ForwardProjectionProp(f) => format!("fwd projection propagation {}", pp_fvar(m, f)?),
             BackwardProjectionProp(f) => format!("bkwd projection propagation {}", pp_fvar(m, f)?),
             FunctionCallResult(f) => format!("result of function call {}", pp_fvar(m, f)?),
+            LiteralResult(f) => format!("allocated literal {}", pp_fvar(m, f)?),
             FunctionCallArg(f) => format!("owned function argument {}", pp_fvar(m, f)?),
             FvarCall(f) => format!("argument to closure call {}", pp_fvar(m, f)?),
             PartialApplication(f) => format!("argument to pap {}", pp_fvar(m, f)?),
@@ -320,6 +333,7 @@ enum FReason {
     ForwardProjectionProp(Var),
     BackwardProjectionProp(Var),
     FunctionCallResult(Var),
+    LiteralResult(Var),
     FunctionCallArg(Var),
     FvarCall(Var),
     PartialApplication(Var),
@@ -777,6 +791,14 @@ impl Flat {
                     len,
                 });
             }
+            // `.lit val => if val.isPossibleRef then ownFVar z (.literalResult z)`: nothing releases
+            // a literal a jump passes to a borrowed join point parameter.
+            LetValueView::Lit { value } if lit_value_is_possible_ref(value) => {
+                self.ops.push(Op::Own {
+                    v: zv,
+                    r: FReason::LiteralResult(zv),
+                });
+            }
             _ => {}
         }
     }
@@ -825,6 +847,7 @@ impl Flat {
             FReason::ForwardProjectionProp(x) => Reason::ForwardProjectionProp(v(x)),
             FReason::BackwardProjectionProp(x) => Reason::BackwardProjectionProp(v(x)),
             FReason::FunctionCallResult(x) => Reason::FunctionCallResult(v(x)),
+            FReason::LiteralResult(x) => Reason::LiteralResult(v(x)),
             FReason::FunctionCallArg(x) => Reason::FunctionCallArg(v(x)),
             FReason::FvarCall(x) => Reason::FvarCall(v(x)),
             FReason::PartialApplication(x) => Reason::PartialApplication(v(x)),
