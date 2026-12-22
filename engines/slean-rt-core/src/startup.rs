@@ -188,33 +188,33 @@ unsafe fn initialize_impl(minimal: bool) {
         if minimal {
             initialize_minimal_core(builtin);
         } else {
-            // Initializing `Lean` registers the builtin elaborators and attributes, which live in
-            // leaf modules nothing imports. spec 035 FR33: a program linked against slean's
-            // `libleanshared` initializes the core the runtime calls here and its own imports from
-            // its initializer, the rest of `Lean` when it first needs it.
-            if LEAN_DEFERRED.load(Ordering::SeqCst) {
-                initialize_minimal_core(builtin);
-            } else {
-                consume_io_result(initialize_Lean(builtin));
-            }
             // spec 035 FR10: in a program linked against slean's libleanshared, the shims of the
             // Lean functions the library's Rust ports never define, compiled from IR: the stock
             // toolchain's bundled programs' (linked into the library, exported as
             // `slean_bundled_shim_initialize`) and the program's own (slean-ir's `exe_link`, beside
             // it, `slean_exe_shim_initialize`), initialized once Lean is (absent from every other
             // process).
-            for name in [
+            let shims = [
                 c"slean_bundled_shim_initialize",
                 c"slean_exe_shim_initialize",
-            ] {
-                let shim = crate::os::lookup_process_symbol(name);
-                if !shim.is_null() {
-                    let init = std::mem::transmute::<
-                        *mut core::ffi::c_void,
-                        unsafe extern "C" fn(u8) -> lean_obj_res,
-                    >(shim);
-                    consume_io_result(init(builtin));
-                }
+            ]
+            .map(|name| crate::os::lookup_process_symbol(name));
+            // Initializing `Lean` registers the builtin elaborators and attributes, which live in
+            // leaf modules nothing imports. spec 035 FR33: a program linked against slean's
+            // `libleanshared` initializes the core the runtime calls here and its own imports from
+            // its initializer, the rest of `Lean` when it first needs it. Not one with a shim: the
+            // shim's constants are computed next, before those imports, and read other modules'.
+            if LEAN_DEFERRED.load(Ordering::SeqCst) && shims.iter().all(|s| s.is_null()) {
+                initialize_minimal_core(builtin);
+            } else {
+                consume_io_result(initialize_Lean(builtin));
+            }
+            for shim in shims.into_iter().filter(|s| !s.is_null()) {
+                let init = std::mem::transmute::<
+                    *mut core::ffi::c_void,
+                    unsafe extern "C" fn(u8) -> lean_obj_res,
+                >(shim);
+                consume_io_result(init(builtin));
             }
         }
         register_interpreter_prefer_native();
