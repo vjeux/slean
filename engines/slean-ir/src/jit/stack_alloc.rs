@@ -4,11 +4,10 @@
 //! exclusive, and nothing frees it; its release releases the fields it owned instead.
 
 use crate::code::FxSet;
-use std::sync::Arc;
 
 use super::escape::{Summary, arg_escapes};
 use crate::name::Name;
-use crate::types::{Alt, Arg, Decl, Expr, FnBody, Instr, Terminal, VarId};
+use crate::types::{Alt, Arg, Decl, Expr, FnBody, Instr, Signature, Terminal, VarId};
 
 /// The largest constructor kept on the stack, in object fields.
 const MAX_FIELDS: u32 = 8;
@@ -18,7 +17,7 @@ const MAX_FIELDS: u32 = 8;
 pub(super) fn plan(
     d: &Decl,
     s: &Summary,
-    callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+    callee: &dyn Fn(&Name) -> Option<Signature>,
 ) -> Option<(Decl, FxSet<VarId>)> {
     let Decl::Fdecl {
         name,
@@ -50,7 +49,7 @@ pub(super) fn plan(
 fn visit(
     b: FnBody,
     s: &Summary,
-    callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+    callee: &dyn Fn(&Name) -> Option<Signature>,
     found: &mut FxSet<VarId>,
 ) -> FnBody {
     let mut instrs: Vec<Instr> = Vec::with_capacity(b.instrs.len());
@@ -108,7 +107,7 @@ fn uses_ok(
     b: &FnBody,
     p: VarId,
     s: &Summary,
-    callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+    callee: &dyn Fn(&Name) -> Option<Signature>,
     passed: &mut bool,
 ) -> bool {
     let is_p = |a: &Arg| *a == Arg::Var(p);
@@ -198,6 +197,7 @@ fn release_fields(b: FnBody, p: VarId, fields: &[Arg]) -> FnBody {
 mod tests {
     use super::*;
     use crate::types::{CtorInfo, DeclInfo, IrType, Param};
+    use std::sync::Arc;
 
     /// spec 015 FR25: a pair passed only to a parameter that does not escape, then released, is a
     /// stack object whose release releases its fields; passed to an unknown function it stays on

@@ -17,7 +17,7 @@ use crate::fileenv::{FileEnv, ModuleInfo};
 use crate::interp::Env;
 use crate::jit::JitEnv;
 use crate::name::{IrPhases, Name};
-use crate::types::Decl;
+use crate::types::{Callable, Decl};
 
 /// The symbols a shared object or executable `path` imports, by their C names: an ELF file's
 /// undefined dynamic symbols, a Mach-O file's undefined symbols without the leading underscore
@@ -110,7 +110,7 @@ pub fn shim_decls(
         if !seen.insert(f.clone()) {
             continue;
         }
-        let decl = JitEnv::decl(env, &f).ok_or_else(|| format!("{f}: no IR"))?;
+        let decl = JitEnv::body(env, &f).ok_or_else(|| format!("{f}: no IR"))?;
         let Decl::Fdecl { body, .. } = &*decl else {
             if own {
                 return Err(format!("{f}: an extern this process lacks"));
@@ -126,7 +126,7 @@ pub fn shim_decls(
                 let b = f.str("_boxed");
                 if !seen.contains(&b)
                     && !whole.contains(&b)
-                    && matches!(JitEnv::decl(env, &b).as_deref(), Some(Decl::Fdecl { .. }))
+                    && JitEnv::signature(env, &b).is_some_and(|d| d.ext().is_none())
                     && !has(&symbol(env, &b))
                 {
                     queue.push((b, true));
@@ -139,10 +139,12 @@ pub fn shim_decls(
             if seen.contains(&c) || whole.contains(&c) {
                 continue;
             }
-            match JitEnv::decl(env, &c).as_deref() {
-                Some(Decl::Fdecl { .. }) if !has(&symbol(env, &c)) => queue.push((c, true)),
-                Some(_) => {}
+            let has_body = match JitEnv::signature(env, &c) {
+                Some(d) => d.ext().is_none(),
                 None => return Err(format!("{c}, called by {f}: no IR")),
+            };
+            if has_body && !has(&symbol(env, &c)) {
+                queue.push((c, true));
             }
         }
     }
