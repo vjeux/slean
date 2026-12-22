@@ -1239,17 +1239,6 @@ pub fn run_frontend(
         ));
         let recordings = crate::reuse::batch::encode(&input_text, &snap);
         save_snap(incr_file, snap.clone(), recordings)?;
-        // spec 043 FR8: Lake's background save names the snapshot it wrote as the current one
-        // (`SLEAN_INTERNAL_INCR_PUBLISH=<pointer file>:<slot>`), now that it is whole.
-        if let Some(v) = std::env::var_os("SLEAN_INTERNAL_INCR_PUBLISH") {
-            let v = v.to_string_lossy();
-            if let Some((pointer, slot)) = v.rsplit_once(':') {
-                let tmp = format!("{pointer}.tmp.{}", std::process::id());
-                if std::fs::write(&tmp, slot).is_ok() {
-                    let _ = std::fs::rename(&tmp, pointer);
-                }
-            }
-        }
     }
     // save header-only snapshot (skips elaborated command bodies)
     if let Some(incr_file) = incr_header_save_file_name_q.get() {

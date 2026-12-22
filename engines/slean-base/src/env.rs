@@ -78,10 +78,6 @@ pub const USER_VARS: &[Entry] = &[
 /// spec 007 FR7: what slean passes to its own processes and tests (not knobs).
 pub const INTERNAL_VARS: &[Entry] = &[
     e(
-        "SLEAN_INTERNAL_INCR_PUBLISH",
-        "`<file>:<slot>`: set by Lake on its background `--incr-save` (spec 043 FR8): once the snapshot is saved, `lean` writes `<slot>` to `<file>` (through a renamed temporary file), naming it the module's current snapshot.",
-    ),
-    e(
         "SLEAN_INTERNAL_SESSION_SERVER",
         "The session server's socket, which the language server gives the workers it spawns: such a `lean --worker` runs as a session of the server (spec 044 FR23).",
     ),
@@ -328,10 +324,6 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The fewest modules an import needs to be kept as such a base (default 500; spec 044 FR17).",
     ),
     e(
-        "incr-max-bytes",
-        "The size the elaboration snapshots' directory (`incr/`, the workspace modules' snapshots Lake keeps) is kept under (default: its share of the caches' budget, 2 GiB of 25; spec 043 FR8).",
-    ),
-    e(
         "memcheck-quarantine-mib",
         "The MiB of newer frees before a freed block leaves memcheck's quarantine (default 256).",
     ),
@@ -437,7 +429,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "cache-max-gb",
-        "The caches' total budget in GiB (default 11.25), shared as slean-config's lru::SHARES say (spec 007 FR9).",
+        "The caches' total budget in GiB (default 9.25), shared as slean-config's lru::SHARES say (spec 007 FR9).",
     ),
     e(
         "cdn-max-bytes",

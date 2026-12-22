@@ -233,8 +233,7 @@ fn item_spec(
             "PATH".into(),
             Some(std::env::join_paths(dirs).unwrap_or_default()),
         ),
-        // Its own caches: kept from run to run (warm after a binary's first round), early cut-off
-        // snapshots (spec 043) dropped before each run.
+        // Its own caches: kept from run to run (warm after a binary's first round).
         ("XDG_CACHE_HOME".into(), Some(cache_home.into())),
         (
             "SLEAN_INTERNAL_NO_SESSION_SERVER".into(),
@@ -316,7 +315,6 @@ pub fn measure(
     let mut rounds_of: BTreeMap<String, Vec<Measure>> = BTreeMap::new();
     for round in 0..rounds.unwrap_or(ROUNDS) {
         for id in ids {
-            let _ = slean_oracle::fetch::remove_tree(&cache_home.join("slean").join("incr"));
             let dir = root.join("runs").join(id);
             let Some(spec) = item_spec(id, lean, &bench, &mathlib, &dir, &cache_home, false)?
             else {
@@ -336,7 +334,6 @@ pub fn measure(
                 ));
             }
             let alone_wall_s = if SERVED.contains(&id.as_str()) {
-                let _ = slean_oracle::fetch::remove_tree(&cache_home.join("slean").join("incr"));
                 let alone = item_spec(id, lean, &bench, &mathlib, &dir, &cache_home, true)?
                     .ok_or_else(|| format!("canary: {id}: no run by itself"))?;
                 let alog = logs.join(format!("{id}-alone-{}.log", round + 1));
