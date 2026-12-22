@@ -12,6 +12,7 @@
 
 use crate::format::SectionKind;
 use crate::raw::{Error, Pack};
+use crate::tables::{Most, number};
 use crate::write::Section;
 use slean_term::{
     BigUint, DataValue, ExprId, ExprView, KVMap, LevelId, LevelNode, LevelView, LevelsId, MDataId,
@@ -31,12 +32,17 @@ fn put_var(b: &mut Vec<u8>, mut v: u64) {
     b.push(v as u8);
 }
 
-fn offsets_section(kind: SectionKind, items: impl Iterator<Item = Vec<u8>>) -> Section {
+/// The table `kind` of `items`, each item's end below `most.places` (spec 017 FR71).
+fn offsets_section(
+    kind: SectionKind,
+    most: &Most,
+    items: impl Iterator<Item = Vec<u8>>,
+) -> Result<Section, Error> {
     let mut offs = vec![0u32];
     let mut data = Vec::new();
     for it in items {
         data.extend_from_slice(&it);
-        offs.push(data.len() as u32);
+        offs.push(number(kind, data.len(), most.places)?);
     }
     let rows = (offs.len() - 1) as u64;
     let mut b = Vec::with_capacity(offs.len() * 4 + data.len());
@@ -44,12 +50,12 @@ fn offsets_section(kind: SectionKind, items: impl Iterator<Item = Vec<u8>>) -> S
         put_u32(&mut b, o);
     }
     b.extend_from_slice(&data);
-    Section {
+    Ok(Section {
         kind,
         level: 0,
         rows,
         bytes: b,
-    }
+    })
 }
 
 /// The ids in use of a kind: slean-term reserves ids by chunk, the unused tail is holes.
@@ -196,8 +202,13 @@ pub fn encode_syntax(s: &SyntaxNode) -> Vec<u8> {
     b
 }
 
-/// The term sections of `t`: one builder's store, so its ids are children first.
-pub fn sections<T: Terms>(t: &T, counts: slean_term::TermCounts) -> Vec<Section> {
+/// The term sections of `t`: one builder's store, so its ids are children first; an error for a
+/// table whose offsets would not stay below `most` (spec 017 FR71).
+pub fn sections<T: Terms>(
+    t: &T,
+    counts: slean_term::TermCounts,
+    most: &Most,
+) -> Result<Vec<Section>, Error> {
     let names = live(counts.names, |i| t.name(NameId(i)).to_le_bytes()[0] == 0);
     let levels = live(counts.levels, |i| {
         t.level(LevelId(i)).kind() == slean_term::LevelKind::Hole
@@ -210,7 +221,7 @@ pub fn sections<T: Terms>(t: &T, counts: slean_term::TermCounts) -> Vec<Section>
         }
         b
     };
-    vec![
+    Ok(vec![
         Section {
             kind: SectionKind::Name,
             level: 0,
@@ -231,30 +242,35 @@ pub fn sections<T: Terms>(t: &T, counts: slean_term::TermCounts) -> Vec<Section>
         },
         offsets_section(
             SectionKind::Str,
+            most,
             (0..counts.strs).map(|i| t.str(StrId(i)).as_bytes().to_vec()),
-        ),
+        )?,
         offsets_section(
             SectionKind::Levels,
+            most,
             (0..counts.level_lists).map(|i| {
                 t.levels(LevelsId(i))
                     .iter()
                     .flat_map(|l| l.0.to_le_bytes())
                     .collect()
             }),
-        ),
+        )?,
         offsets_section(
             SectionKind::Nat,
+            most,
             (0..counts.nats).map(|i| t.nat(NatId(i)).to_bytes_le()),
-        ),
+        )?,
         offsets_section(
             SectionKind::MData,
+            most,
             (0..counts.mdatas).map(|i| encode_mdata(t.mdata(MDataId(i)))),
-        ),
+        )?,
         offsets_section(
             SectionKind::Syntax,
+            most,
             (0..counts.syntaxes).map(|i| encode_syntax(t.syntax(SyntaxId(i)))),
-        ),
-    ]
+        )?,
+    ])
 }
 
 /// The order a store's rows are written in, by kind: `store[k]` the store's id of each row written
@@ -299,7 +315,11 @@ impl RowOrder {
 /// spec 017 DEC-13: [`sections`] of the store `t` with its rows in the order `o` (each written
 /// under its new id, the ids it holds renumbered): the sections of the store that holds the same
 /// rows under the new ids.
-pub fn sections_renumbered<T: Terms + Sync>(t: &T, o: &RowOrder) -> Vec<Section> {
+pub fn sections_renumbered<T: Terms + Sync>(
+    t: &T,
+    o: &RowOrder,
+    most: &Most,
+) -> Result<Vec<Section>, Error> {
     use slean_base::concurrency::par_map;
     use slean_base::sync::Mutex;
     use slean_term::{Cold, ExprKind};
@@ -383,7 +403,7 @@ pub fn sections_renumbered<T: Terms + Sync>(t: &T, o: &RowOrder) -> Vec<Section>
         cold.extend(cs.into_iter().map(|(i, k)| (start + i, k)));
     }
     slean_term::rows::push_cold_table(&mut expr_bytes, n, &cold);
-    vec![
+    Ok(vec![
         Section {
             kind: SectionKind::Name,
             level: 0,
@@ -406,37 +426,42 @@ pub fn sections_renumbered<T: Terms + Sync>(t: &T, o: &RowOrder) -> Vec<Section>
         },
         offsets_section(
             SectionKind::Str,
+            most,
             items(strs, &|x| t.str(StrId(x)).as_bytes().to_vec()),
-        ),
+        )?,
         offsets_section(
             SectionKind::Levels,
+            most,
             items(lists, &|x| {
                 t.levels(LevelsId(x))
                     .iter()
                     .flat_map(|l| o.of(O_LEVEL, l.0).to_le_bytes())
                     .collect()
             }),
-        ),
+        )?,
         offsets_section(
             SectionKind::Nat,
+            most,
             items(nats, &|x| t.nat(NatId(x)).to_bytes_le()),
-        ),
+        )?,
         offsets_section(
             SectionKind::MData,
+            most,
             items(mdatas, &|x| {
                 encode_mdata(&ids.kvmap(t.mdata(MDataId(x)).clone()).unwrap_or_else(never))
             }),
-        ),
+        )?,
         offsets_section(
             SectionKind::Syntax,
+            most,
             items(syntaxes, &|x| {
                 encode_syntax(
                     &ids.syntax(t.syntax(SyntaxId(x)).clone())
                         .unwrap_or_else(never),
                 )
             }),
-        ),
-    ]
+        )?,
+    ])
 }
 
 /// The ids a metadata map or a syntax tree holds, mapped by kind: a pack's own ids to a store's
@@ -560,14 +585,21 @@ struct Offsets<'a> {
 impl<'a> Offsets<'a> {
     fn of(pack: &'a Pack, kind: SectionKind) -> Result<Offsets<'a>, Error> {
         let (b, n) = pack.section(kind)?;
-        let n = u32::try_from(n).map_err(|_| Error::Truncated("offsets"))?;
+        let n = u32::try_from(n).map_err(|_| Error::Cut { table: kind })?;
         let off_len = (n as usize + 1) * 4;
         if off_len > b.len() {
             return Err(Error::Truncated("offsets"));
         }
+        let (offsets, data) = b.split_at(off_len);
+        // spec 017 FR71: the last row's end is the data's: offsets cut to 32 bits, those of a
+        // table past 4 GiB, are of other bytes and look like any others.
+        let end = u32::from_le_bytes(offsets[off_len - 4..].try_into().expect("4 bytes"));
+        if end as usize != data.len() {
+            return Err(Error::Cut { table: kind });
+        }
         Ok(Offsets {
-            offsets: &b[..off_len],
-            data: &b[off_len..],
+            offsets,
+            data,
             len: n,
             kind,
         })
@@ -618,6 +650,10 @@ impl Rec<'_> {
         let mut v = 0u64;
         for shift in (0..64).step_by(7) {
             let c = self.byte()?;
+            // (the tenth byte holds the 64th bit alone)
+            if shift == 63 && c > 1 {
+                break;
+            }
             v |= ((c & 0x7f) as u64) << shift;
             if c & 0x80 == 0 {
                 return Ok(v);
@@ -1265,4 +1301,128 @@ pub struct TermMap {
     pub syntaxes: Vec<SyntaxId>,
     pub mdatas: Vec<MDataId>,
     pub exprs: Vec<ExprId>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slean_term::{Frozen, Store};
+
+    /// The tables whose rows are bytes behind offsets.
+    const TABLES: [SectionKind; 5] = [
+        SectionKind::Str,
+        SectionKind::Levels,
+        SectionKind::Nat,
+        SectionKind::MData,
+        SectionKind::Syntax,
+    ];
+
+    /// A store in which `kind`'s is the longest of [`TABLES`].
+    fn longest(kind: SectionKind) -> Frozen {
+        let store = Store::new();
+        let mut b = store.builder();
+        let n = b.mk_name_from_dotted("n");
+        match kind {
+            SectionKind::Str => {
+                b.intern_str(&"s".repeat(400));
+            }
+            SectionKind::Levels => {
+                b.intern_levels(&[LevelId::ZERO; 100]);
+            }
+            SectionKind::Nat => {
+                b.intern_big_nat(BigUint::from_bytes_le(&[1; 400]));
+            }
+            SectionKind::MData => {
+                b.intern_mdata(KVMap(vec![(n, DataValue::Bool(true)); 200]));
+            }
+            _ => {
+                let missing = b.intern_syntax(SyntaxNode::Missing);
+                b.intern_syntax(SyntaxNode::Node {
+                    info: SourceInfo::None,
+                    kind: n,
+                    args: vec![missing; 400],
+                });
+            }
+        }
+        b.give_back();
+        drop(b);
+        store.freeze()
+    }
+
+    /// spec 017 FR71: a table of strings, level lists, big naturals, metadata or syntax that ends
+    /// past the largest offset is an error naming it, for a module's pack and for a package's;
+    /// with one byte more it is written as ever.
+    #[test]
+    fn a_term_table_out_of_offsets_is_an_error() {
+        for kind in TABLES {
+            let f = longest(kind);
+            let c = f.counts();
+            // The rows in the store's own order.
+            let ids = [
+                c.strs,
+                c.names,
+                c.levels,
+                c.level_lists,
+                c.nats,
+                c.syntaxes,
+                c.mdatas,
+                c.exprs,
+            ]
+            .map(|n| (0..n).collect::<Vec<u32>>());
+            let order = RowOrder {
+                store: ids.clone(),
+                new: ids,
+            };
+            let all = sections(&f, c, &Most::PACK).unwrap();
+            let len = |k| {
+                let s = all.iter().find(|s| s.kind == k).unwrap();
+                (s.bytes.len() - 4 * (s.rows as usize + 1)) as u32
+            };
+            let end = len(kind);
+            assert!(TABLES.iter().all(|&k| k == kind || len(k) < end));
+            for places in [end + 1, end] {
+                let most = Most {
+                    places,
+                    ..Most::PACK
+                };
+                for got in [
+                    sections(&f, c, &most),
+                    sections_renumbered(&f, &order, &most),
+                ] {
+                    if places == end {
+                        let full = Error::Full {
+                            table: kind,
+                            most: end,
+                        };
+                        assert_eq!(got.err(), Some(full));
+                        continue;
+                    }
+                    let got = got.unwrap();
+                    assert_eq!(got.len(), all.len());
+                    for (a, b) in got.iter().zip(&all) {
+                        assert!(a.kind == b.kind && a.bytes == b.bytes, "{:?}", a.kind);
+                    }
+                }
+            }
+        }
+    }
+
+    /// spec 017 FR71: a varint of more than 64 bits is an error: its value would lose the bits
+    /// past them.
+    #[test]
+    fn a_varint_past_64_bits_is_an_error() {
+        let read = |last: u8| {
+            let mut b = vec![0xff; 9];
+            b.push(last);
+            let mut r = Rec {
+                b: &b,
+                at: 0,
+                table: SectionKind::MData,
+                id: 0,
+            };
+            r.var()
+        };
+        assert_eq!(read(1), Ok(u64::MAX));
+        assert!(read(2).is_err() && read(0x81).is_err());
+    }
 }

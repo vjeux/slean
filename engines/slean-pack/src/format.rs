@@ -160,8 +160,14 @@ impl Ref {
     const STR: u64 = 5;
     const NAT: u64 = 6;
 
+    /// The boxed scalar `v`, if it is one: a word keeps its low 63 bits (spec 017 FR71: a number
+    /// of 2^63 or more would read as another).
+    pub fn scalar(v: u64) -> Option<Ref> {
+        (v < 1 << 63).then_some(Ref::Scalar(v))
+    }
+
     /// The 64-bit encoding: a scalar is its 63-bit value with the top bit set (a boxed Lean
-    /// scalar is below 2^63); any other space is in bits 56..63, the index below.
+    /// scalar is below 2^63: [`Ref::scalar`]); any other space is in bits 56..63, the index below.
     pub fn encode(self) -> u64 {
         let (space, v) = match self {
             Ref::Scalar(v) => {
@@ -366,23 +372,25 @@ pub mod ref32 {
     pub const MAX_INDEX: u32 = (1 << PAYLOAD_BITS) - 1;
     pub const WIDE: u32 = 7;
 
-    /// The word for `r`, pushing a wide scalar to `wide` when it needs one.
-    pub fn encode(r: Ref, wide: &mut Vec<u64>) -> u32 {
-        let (space, v) = match r {
-            Ref::Scalar(v) if v <= MAX_INDEX as u64 => (0, v as u32),
+    /// The word for `r`, pushing a wide scalar to `wide` when it needs one; an error for an index
+    /// not below `most` (spec 017 FR71; at most [`MAX_INDEX`]` + 1`), naming its table.
+    pub fn encode(r: Ref, wide: &mut Vec<u64>, most: u32) -> Result<u32, crate::raw::Error> {
+        use super::SectionKind as K;
+        let (space, v, table) = match r {
+            Ref::Scalar(v) if v <= MAX_INDEX as u64 => return Ok(v as u32),
             Ref::Scalar(v) => {
                 wide.push(v);
-                (WIDE, (wide.len() - 1) as u32)
+                (WIDE, wide.len() - 1, K::ValueRefs)
             }
-            Ref::Value(i) => (1, i),
-            Ref::Name(i) => (2, i),
-            Ref::Level(i) => (3, i),
-            Ref::Expr(i) => (4, i),
-            Ref::Str(i) => (5, i),
-            Ref::Nat(i) => (6, i),
+            Ref::Value(i) => (1, i as usize, K::Value),
+            Ref::Name(i) => (2, i as usize, K::Name),
+            Ref::Level(i) => (3, i as usize, K::Level),
+            Ref::Expr(i) => (4, i as usize, K::Expr),
+            Ref::Str(i) => (5, i as usize, K::Str),
+            Ref::Nat(i) => (6, i as usize, K::Value),
         };
-        assert!(v <= MAX_INDEX, "a table past 2^29 rows");
-        (space << PAYLOAD_BITS) | v
+        let v = crate::tables::number(table, v, most.min(MAX_INDEX + 1))?;
+        Ok((space << PAYLOAD_BITS) | v)
     }
 
     /// Decodes [`encode`]'s word; `None` for a wide index past `wide`.

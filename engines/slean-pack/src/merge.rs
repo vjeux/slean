@@ -10,7 +10,7 @@ use crate::adapter::{self, Error, PartInfo, part_infos};
 use crate::format::*;
 use crate::index::Last;
 use crate::raw::{Error as PackError, Pack};
-use crate::tables::{DeclTables, ListTable, ValueTable};
+use crate::tables::{DeclTables, ListTable, Most, PART_BITS, ValueTable, number, rows_fit};
 use crate::terms::{O_EXPR, O_LEVEL, O_LIST, O_MDATA, O_NAME, O_NAT, O_STR, O_SYNTAX};
 use crate::terms::{RowOrder, TermMap, TermTables};
 use crate::write;
@@ -68,8 +68,19 @@ impl Map {
             .ok_or_else(|| bad(SectionKind::Expr, id, self.terms.exprs.len()))
     }
 
-    fn range(&self, (start, end): (u32, u32)) -> (u32, u32) {
-        (start + self.consts, end + self.consts)
+    /// Rows `start..end` of the pack's constants in the package's.
+    fn range(&self, (start, end): (u32, u32), most: &Most) -> Result<(u32, u32)> {
+        let at = |c: u32| {
+            let row = c as usize + self.consts as usize;
+            number(SectionKind::Const, row, most.rows)
+        };
+        Ok((at(start)?, at(end)?))
+    }
+
+    /// The pack's module `m` in the package's.
+    fn module(&self, m: u32, most: &Most) -> Result<u32> {
+        let row = m as usize + self.modules as usize;
+        Ok(number(SectionKind::Module, row, most.rows)?)
     }
 }
 
@@ -121,7 +132,7 @@ fn thaw_pack_tables(
     for v in 0..vs.len() {
         let row = vs.get(v)?;
         value_words(&row, &terms, &ids, words)?;
-        ids.push(values.intern_encoded(row.kind, row.tag, words, row.scalars));
+        ids.push(values.intern_encoded(row.kind, row.tag, words, row.scalars)?);
     }
     let lists = thaw_lists(p, &terms, lists, list_buf)?;
     Ok(Map {
@@ -185,7 +196,7 @@ fn thaw_lists(
         for n in ls.get(l)? {
             list_buf.push(get_id(&terms.names, SectionKind::Name, n, |n| n.0)?);
         }
-        ids.push(lists.intern(list_buf));
+        ids.push(lists.intern(list_buf)?);
     }
     Ok(ids)
 }
@@ -193,13 +204,24 @@ fn thaw_lists(
 /// spec 017 DEC-13: the value rows of `packs` (their terms' ids `terms`) interned on threads into
 /// tables sharded by content, then numbered as one table interning the packs in order would have
 /// ([`first_occurrence`]): that table, and each pack's value ids in it.
-fn thaw_values(packs: &[&Pack], terms: &[TermMap]) -> Result<(ValueTable, Vec<Vec<u32>>)> {
+fn thaw_values(
+    packs: &[&Pack],
+    terms: &[TermMap],
+    most: &Most,
+) -> Result<(ValueTable, Vec<Vec<u32>>)> {
     use slean_base::concurrency::par_map;
     use slean_base::sync::Mutex;
-    // A row's provisional id: its shard's index above `LOCAL`, its row there below.
-    const SHARD_BITS: u32 = 8;
-    const LOCAL: u32 = 32 - SHARD_BITS;
-    let shards: Vec<Mutex<ValueTable>> = (0..1 << SHARD_BITS).map(|_| Mutex::default()).collect();
+    // A row's provisional id: its shard's index above `LOCAL`, its row there below. (spec 017
+    // FR71: a shard whose rows did not fit there would give rows of the shards after it.)
+    const LOCAL: u32 = PART_BITS;
+    const SHARD_BITS: u32 = 32 - LOCAL;
+    let shard = Most {
+        rows: most.part,
+        ..*most
+    };
+    let shards: Vec<Mutex<ValueTable>> = (0..1 << SHARD_BITS)
+        .map(|_| Mutex::new(ValueTable::below(shard)))
+        .collect();
     let ids = par_map(packs.len(), |j| -> Result<Vec<u32>> {
         let vs = packs[j].values()?;
         let (mut ids, mut words) = (Vec::with_capacity(vs.len() as usize), Vec::new());
@@ -209,7 +231,7 @@ fn thaw_values(packs: &[&Pack], terms: &[TermMap]) -> Result<(ValueTable, Vec<Ve
             let h = ValueTable::content_hash(row.kind, row.tag, &words, row.scalars);
             let s = (h >> (64 - SHARD_BITS)) as u32;
             let mut t = shards[s as usize].lock().unwrap_or_else(|e| e.into_inner());
-            let i = t.intern_hashed(h, row.kind, row.tag, &words, row.scalars);
+            let i = t.intern_hashed(h, row.kind, row.tag, &words, row.scalars)?;
             ids.push((s << LOCAL) | i);
         }
         Ok(ids)
@@ -219,7 +241,10 @@ fn thaw_values(packs: &[&Pack], terms: &[TermMap]) -> Result<(ValueTable, Vec<Ve
         .into_iter()
         .map(|t| t.into_inner().unwrap_or_else(|e| e.into_inner()))
         .collect();
-    // Provisional ids made dense: the shards' rows one after the other.
+    // Provisional ids made dense: the shards' rows one after the other (all of them at most the
+    // rows of the table they make, so each of these fits too).
+    let rows = shards.iter().map(ValueTable::len).sum();
+    rows_fit(SectionKind::Value, rows, most.rows)?;
     let mut base = Vec::with_capacity(shards.len());
     let mut n = 0;
     for t in &shards {
@@ -231,8 +256,8 @@ fn thaw_values(packs: &[&Pack], terms: &[TermMap]) -> Result<(ValueTable, Vec<Ve
     let (new, order) = first_occurrence(&ids, |v| v.len(), |v, r| v[r], n, 0);
     // The rows in their new order, renumbered: built in chunks on threads, then joined.
     const CHUNK: usize = 1 << 16;
-    let chunks = par_map(order.len().div_ceil(CHUNK), |c| {
-        let mut part = ValueTable::default();
+    let chunks = par_map(order.len().div_ceil(CHUNK), |c| -> Result<ValueTable> {
+        let mut part = ValueTable::below(*most);
         let mut words = Vec::new();
         for &d in &order[c * CHUNK..((c + 1) * CHUNK).min(order.len())] {
             let s = base.partition_point(|&b| b <= d) - 1;
@@ -244,13 +269,13 @@ fn thaw_values(packs: &[&Pack], terms: &[TermMap]) -> Result<(ValueTable, Vec<Ve
             };
             words.clear();
             words.extend(t.row_refs(i).iter().map(|&w| renumber(w)));
-            part.push_unique(t.rows[i].kind, t.rows[i].tag, &words, t.row_scalars(i));
+            part.push_unique(t.rows[i].kind, t.rows[i].tag, &words, t.row_scalars(i))?;
         }
-        part
+        Ok(part)
     });
-    let mut table = ValueTable::default();
-    for part in &chunks {
-        table.append_unique(part);
+    let mut table = ValueTable::below(*most);
+    for part in chunks {
+        table.append_unique(&part?)?;
     }
     let ids = par_map(ids.len(), |j| {
         ids[j].iter().map(|&d| new[d as usize]).collect()
@@ -389,6 +414,15 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
     sources: &[P],
     opts: &MergeOptions<'_>,
 ) -> Result<Vec<u8>> {
+    merge_on_threads(sources, opts, &Most::PACK)
+}
+
+/// [`package_with_overrides`], the package's numbers below `most` (spec 017 FR71).
+fn merge_on_threads<P: std::borrow::Borrow<Pack>>(
+    sources: &[P],
+    opts: &MergeOptions<'_>,
+    most: &Most,
+) -> Result<Vec<u8>> {
     use rustc_hash::FxHashMap;
     // Pass 1: resolve the winning `(src_idx, old_mod_row)` for each dotted module name (last wins).
     let mut winner: FxHashMap<String, (usize, u32)> = FxHashMap::default();
@@ -419,9 +453,9 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
         .map(|i| sources[i].borrow())
         .collect();
     let (frozen, order, maps) = thaw_terms(&kept)?;
-    let (values, value_ids) = thaw_values(&kept, &maps)?;
+    let (values, value_ids) = thaw_values(&kept, &maps, most)?;
     let (mut maps, mut value_ids) = (maps.into_iter(), value_ids.into_iter());
-    let mut lists = ListTable::new();
+    let mut lists = ListTable::below(*most);
     let mut decls = DeclTables::default();
     let mut parts: Vec<PartInfo> = Vec::new();
     let mut part_hashes_buf: Vec<u8> = Vec::new();
@@ -443,8 +477,8 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
             lists: thaw_lists(p, &terms, &mut lists, &mut list_buf)?,
             terms,
             values: value_ids.next().expect("a kept pack's value ids"),
-            consts: decls.consts.len() as u32,
-            modules: decls.modules.len() as u32,
+            consts: decls.next_const(most)?,
+            modules: decls.next_module(most)?,
         };
 
         let cs = p.consts()?;
@@ -465,7 +499,7 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
         };
 
         for &old_mod in keep {
-            let new_mod = decls.modules.len() as u32;
+            let new_mod = decls.next_module(most)?;
             let r = ms.get(old_mod)?;
             let mod_parts = std::mem::take(&mut parts_by_mod[old_mod as usize]);
             let data = mod_parts
@@ -487,7 +521,7 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
                 row.ir[l] = opt(&m.values, SectionKind::Value, r.ir[l])?;
             }
             for q in mod_parts {
-                let c_start = decls.consts.len() as u32;
+                let c_start = decls.next_const(most)?;
                 for c in q.consts.0..q.consts.1 {
                     let cr = cs.get(c)?;
                     decls.consts.push(ConstRow {
@@ -504,7 +538,7 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
                         ..cr
                     });
                 }
-                let c_end = decls.consts.len() as u32;
+                let c_end = decls.next_const(most)?;
                 if (q.level as usize) < 3 {
                     row.consts[q.level as usize] = (c_start, c_end);
                 }
@@ -619,9 +653,9 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
         },
         &|n| Ok(frozen.name(NameId(order.store[O_NAME][n as usize])).hash()),
     )?;
-    let mut sections = crate::terms::sections_renumbered(&frozen, &order);
+    let mut sections = crate::terms::sections_renumbered(&frozen, &order, most)?;
     drop(frozen);
-    sections.extend(write::value_sections(&values));
+    sections.extend(write::value_sections(&values)?);
     drop(values);
     sections.push(write::list_section(&lists));
     drop(lists);
@@ -686,10 +720,18 @@ pub fn package(modules: &[&Pack]) -> Result<Vec<u8>> {
 pub fn package_of<P: std::borrow::Borrow<Pack>>(
     modules: impl IntoIterator<Item = P>,
 ) -> Result<Vec<u8>> {
+    merge_in_order(modules, &Most::PACK)
+}
+
+/// [`package_of`], the package's numbers below `most` (spec 017 FR71).
+fn merge_in_order<P: std::borrow::Borrow<Pack>>(
+    modules: impl IntoIterator<Item = P>,
+    most: &Most,
+) -> Result<Vec<u8>> {
     let store = Store::new();
     let mut b = store.builder();
-    let mut values = ValueTable::default();
-    let mut lists = ListTable::new();
+    let mut values = ValueTable::below(*most);
+    let mut lists = ListTable::below(*most);
     let mut decls = DeclTables::default();
     let mut parts: Vec<PartInfo> = Vec::new();
     let mut words: Vec<u64> = Vec::new();
@@ -702,8 +744,8 @@ pub fn package_of<P: std::borrow::Borrow<Pack>>(
             terms,
             &mut values,
             &mut lists,
-            decls.consts.len() as u32,
-            decls.modules.len() as u32,
+            decls.next_const(most)?,
+            decls.next_module(most)?,
             &mut words,
             &mut list_buf,
         )?;
@@ -720,7 +762,7 @@ pub fn package_of<P: std::borrow::Borrow<Pack>>(
                     m.expr(r.value)?
                 },
                 extra: opt(&m.values, SectionKind::Value, r.extra)?,
-                module: r.module + m.modules,
+                module: m.module(r.module, most)?,
                 ..r
             });
         }
@@ -736,7 +778,7 @@ pub fn package_of<P: std::borrow::Borrow<Pack>>(
             };
             // A module row's levels past its data parts hold nothing (their defaults stay).
             for l in 0..data.min(3) {
-                row.consts[l] = m.range(r.consts[l]);
+                row.consts[l] = m.range(r.consts[l], most)?;
                 row.entries[l] = opt(&m.values, SectionKind::Value, r.entries[l])?;
             }
             if data > 0 {
@@ -752,8 +794,8 @@ pub fn package_of<P: std::borrow::Borrow<Pack>>(
                 imports: opt(&m.values, SectionKind::Value, q.imports)?,
                 entries: opt(&m.values, SectionKind::Value, q.entries)?,
                 extra: opt(&m.lists, SectionKind::List, q.extra)?,
-                consts: m.range(q.consts),
-                module: q.module + m.modules,
+                consts: m.range(q.consts, most)?,
+                module: m.module(q.module, most)?,
                 ..q
             });
         }
@@ -798,9 +840,9 @@ pub fn package_of<P: std::borrow::Borrow<Pack>>(
         },
         &|n| Ok(frozen.name(NameId(n)).hash()),
     )?;
-    let mut sections = crate::terms::sections(&frozen, frozen.counts());
+    let mut sections = crate::terms::sections(&frozen, frozen.counts(), most)?;
     drop(frozen);
-    sections.extend(write::value_sections(&values));
+    sections.extend(write::value_sections(&values)?);
     drop(values);
     sections.push(write::list_section(&lists));
     drop(lists);
@@ -827,4 +869,172 @@ pub fn package_of<P: std::borrow::Borrow<Pack>>(
     });
     let toolchain = parts.first().map_or("", |p| p.lean_version.as_str());
     Ok(write::to_bytes(Profile::Package, toolchain, &sections).0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slean_term::{LevelId, TermsMut};
+    use std::sync::Arc;
+
+    /// How many constants a [`module`] has.
+    const VALUES: u32 = 300;
+
+    /// The module pack of module `m`: `VALUES` constants, each with a name, a list and a value of
+    /// its own.
+    fn module(m: &str) -> Pack {
+        let store = Store::new();
+        let mut b = store.builder();
+        let name = b.mk_name_from_dotted(m);
+        let ty = b.mk_sort(LevelId::ZERO);
+        let mut values = ValueTable::default();
+        let mut lists = ListTable::new();
+        let mut decls = DeclTables::default();
+        let none = values.intern(value_kind::ARRAY, 0, &[], &[]).unwrap();
+        let empty = lists.intern(&[]).unwrap();
+        let mut all = Vec::new();
+        for i in 0..VALUES {
+            let c = b.mk_name_str(name, &format!("c{i}"));
+            let refs = [Ref::Name(c.0), Ref::Scalar(i.into())];
+            let v = values.intern(value_kind::CTOR, 0, &refs, &[1; 2]).unwrap();
+            all.push(Ref::Value(v));
+            decls.consts.push(ConstRow {
+                name: c.0,
+                kind: const_kind::AXIOM,
+                flags: 0,
+                level: 0,
+                level_params: lists.intern(&[c.0]).unwrap(),
+                ty: ty.0,
+                value: NONE,
+                extra: v,
+                module: 0,
+            });
+        }
+        let entries = values.intern(value_kind::ARRAY, 0, &all, &[]).unwrap();
+        decls.modules.push(ModuleRow {
+            name: name.0,
+            imports: none,
+            consts: [(0, VALUES), (0, 0), (0, 0)],
+            extra_const_names: empty,
+            entries: [entries, NONE, NONE],
+            ir: [NONE, NONE],
+            ..Default::default()
+        });
+        let part = PartInfo {
+            level: 0,
+            version: 2,
+            flags: 0,
+            base_addr: 0x1000_0000,
+            lean_version: "4.36.0".into(),
+            githash: String::new(),
+            is_module: false,
+            imports: none,
+            entries,
+            extra: empty,
+            consts: (0, VALUES),
+            module: 0,
+        };
+        b.give_back();
+        drop(b);
+        let f = store.freeze();
+        let mut s = crate::terms::sections(&f, f.counts(), &Most::PACK).unwrap();
+        s.extend(write::value_sections(&values).unwrap());
+        s.push(write::list_section(&lists));
+        s.extend(write::decl_sections(&decls));
+        s.push(adapter::parts_section(&[part]));
+        Pack::open(Arc::new(write::to_bytes(Profile::Module, "test", &s).0)).unwrap()
+    }
+
+    /// spec 017 FR71: whatever the largest numbers of a pack are (its rows, its places, the
+    /// indexes its references hold), a merge of module packs either writes the pack it writes
+    /// without a limit or is an error, on one thread and on many: an error up to the last number
+    /// the pack needs, and that pack from there on.
+    #[test]
+    fn a_merge_out_of_numbers_is_an_error_never_another_pack() {
+        let packs = [module("A"), module("B.C")];
+        let refs: Vec<&Pack> = packs.iter().collect();
+        let opts = MergeOptions::default();
+        let want = package(&refs).unwrap();
+        assert!(package_with_overrides(&refs, &opts).unwrap() == want);
+        type Limit = (&'static str, fn(u32) -> Most);
+        let limits: [Limit; 3] = [
+            ("rows", |rows| Most { rows, ..Most::PACK }),
+            ("places", |places| Most {
+                places,
+                ..Most::PACK
+            }),
+            ("refs", |refs| Most { refs, ..Most::PACK }),
+        ];
+        for (name, most) in limits {
+            let enough = |n: u32| {
+                let merged = [
+                    merge_on_threads(&refs, &opts, &most(n)),
+                    merge_in_order(refs.iter().copied(), &most(n)),
+                ];
+                let [a, b] = merged.map(|r| match r {
+                    Ok(b) => {
+                        assert!(b == want, "{name} below {n}: another pack");
+                        true
+                    }
+                    Err(Error::Pack(PackError::Full { most, .. })) => {
+                        assert_eq!(most, n, "{name}");
+                        false
+                    }
+                    Err(e) => panic!("{name} below {n}: {e}"),
+                });
+                assert_eq!(a, b, "{name} below {n}: on threads, in order");
+                a
+            };
+            let (mut lo, mut hi) = (0, 1 << 20);
+            assert!(!enough(lo) && enough(hi), "{name}");
+            while hi - lo > 1 {
+                let mid = (lo + hi) / 2;
+                *if enough(mid) { &mut hi } else { &mut lo } = mid;
+            }
+            match name {
+                // The values: each constant's, each module's array of them, and the empty array.
+                "rows" => assert_eq!(hi, 2 * VALUES + 3),
+                // The names: each constant's, `A`, `B`, `B.C` and the anonymous one.
+                "refs" => assert_eq!(hi, 2 * VALUES + 4),
+                _ => {}
+            }
+            // Around the first that is enough, and where the numbers are small.
+            for n in (1..12).chain(hi - 8..hi + 8) {
+                assert_eq!(enough(n), n >= hi, "{name} below {n}");
+            }
+        }
+    }
+
+    /// spec 017 FR71: a merge one of whose 256 parts of values gets a row more than it has
+    /// numbers for is an error: the row's number would be a row of another part.
+    #[test]
+    fn a_merge_that_overfills_a_part_is_an_error() {
+        let packs = [module("A"), module("B.C")];
+        let refs: Vec<&Pack> = packs.iter().collect();
+        let (_, _, terms) = thaw_terms(&refs).unwrap();
+        let merge = |part| thaw_values(&refs, &terms, &Most { part, ..Most::PACK });
+        let (want, want_ids) = merge(1 << PART_BITS).unwrap();
+        let rows = 2 * VALUES + 3;
+        assert_eq!(want.len(), rows as usize);
+        // One part gets three of the 603 rows at least, none gets all of them. (The part a
+        // module's array goes to depends on which thread was first, so the least number that is
+        // enough may differ by it from one merge to the next.)
+        for part in (1..40).chain([rows]) {
+            match merge(part) {
+                Ok((got, ids)) => {
+                    assert!(part > 2, "a part of {part}");
+                    assert_eq!((&got.rows, &got.refs), (&want.rows, &want.refs));
+                    assert_eq!((&got.scalars, &ids), (&want.scalars, &want_ids));
+                }
+                Err(e) => {
+                    let full = PackError::Full {
+                        table: SectionKind::Value,
+                        most: part,
+                    };
+                    assert!(matches!(&e, Error::Pack(p) if *p == full), "{e}");
+                    assert!(part < rows, "a part of {part}");
+                }
+            }
+        }
+    }
 }

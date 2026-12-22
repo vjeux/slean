@@ -23,8 +23,9 @@ fn put_u64(b: &mut Vec<u8>, v: u64) {
     b.extend_from_slice(&v.to_le_bytes());
 }
 
-/// The value table's three sections.
-pub fn value_sections(v: &ValueTable) -> [Section; 3] {
+/// The value table's three sections; an error for a reference to a row past the 29 bits a
+/// reference has ([`ref32`], spec 017 FR71).
+pub fn value_sections(v: &ValueTable) -> Result<[Section; 3], crate::raw::Error> {
     // 12-byte rows: kind, tag, 0 u16, refs_at, scalars_at. A row's references run to the next
     // row's `refs_at` (the reference count for the last one), its scalars likewise.
     let mut rows = Vec::with_capacity(v.rows.len() * VALUE_ROW_LEN);
@@ -39,12 +40,12 @@ pub fn value_sections(v: &ValueTable) -> [Section; 3] {
     let mut refs = Vec::with_capacity(v.refs.len() * 4);
     for &w in &v.refs {
         let r = Ref::decode(w).expect("a ref");
-        put_u32(&mut refs, ref32::encode(r, &mut wide));
+        put_u32(&mut refs, ref32::encode(r, &mut wide, v.most.refs)?);
     }
     for w in wide {
         put_u64(&mut refs, w);
     }
-    [
+    Ok([
         Section {
             kind: SectionKind::Value,
             level: 0,
@@ -63,7 +64,7 @@ pub fn value_sections(v: &ValueTable) -> [Section; 3] {
             rows: v.scalars.len() as u64,
             bytes: v.scalars.clone(),
         },
-    ]
+    ])
 }
 
 /// The list table's section: `len + 1` u32 offsets, then the ids.

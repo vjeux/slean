@@ -16,7 +16,7 @@
 
 use crate::format::*;
 use crate::raw::{Error as PackError, Pack};
-use crate::tables::{DeclTables, ListTable, ValueTable};
+use crate::tables::{DeclTables, ListTable, Most, ValueTable};
 use crate::terms::TermTables;
 use crate::write::{self, Section};
 use rustc_hash::FxHashMap;
@@ -373,22 +373,25 @@ fn value(
         }
         let refs: Vec<Ref> = kids.iter().map(|&c| ref_of(memo, c)).collect();
         let r = if o.is_ctor() {
-            Ref::Value(enc.values.intern(value_kind::CTOR, tag, &refs, o.scalars()))
+            Ref::Value(
+                enc.values
+                    .intern(value_kind::CTOR, tag, &refs, o.scalars())?,
+            )
         } else if tag == TAG_ARRAY {
-            Ref::Value(enc.values.intern(value_kind::ARRAY, 0, &refs, &[]))
+            Ref::Value(enc.values.intern(value_kind::ARRAY, 0, &refs, &[])?)
         } else if tag == TAG_SCALAR_ARRAY {
             let (elem, bytes) = o.sarray()?;
             let elem = u8::try_from(elem)
                 .map_err(|_| Error::Unstorable(format!("scalar array element size {elem}")))?;
-            Ref::Value(enc.values.intern(value_kind::SARRAY, elem, &[], bytes))
+            Ref::Value(enc.values.intern(value_kind::SARRAY, elem, &[], bytes)?)
         } else if tag == TAG_STRING {
             Ref::Str(b.intern_str(o.str()?).0)
         } else if tag == TAG_MPZ {
             let (neg, limbs) = o.mpz_limbs()?;
             let bytes: Vec<u8> = limbs.iter().flat_map(|l| l.to_le_bytes()).collect();
-            Ref::Nat(enc.values.intern(value_kind::NAT, neg as u8, &[], &bytes))
+            Ref::Nat(enc.values.intern(value_kind::NAT, neg as u8, &[], &bytes)?)
         } else if tag == TAG_THUNK || tag == TAG_TASK || tag == TAG_REF {
-            Ref::Value(enc.values.intern(value_kind::THUNK, tag, &refs, &[]))
+            Ref::Value(enc.values.intern(value_kind::THUNK, tag, &refs, &[])?)
         } else {
             return Err(Error::Unstorable(format!(
                 "an object of tag {tag} at {p:?}"
@@ -407,17 +410,29 @@ fn hints_scalar(h: &ReducibilityHints) -> u64 {
     }
 }
 
-fn name_array(v: &mut ValueTable, ns: &[NameId]) -> Ref {
+fn name_array(v: &mut ValueTable, ns: &[NameId]) -> Result<Ref> {
     let refs: Vec<Ref> = ns.iter().map(|n| Ref::Name(n.0)).collect();
-    Ref::Value(v.intern(value_kind::ARRAY, 0, &refs, &[]))
+    Ok(Ref::Value(v.intern(value_kind::ARRAY, 0, &refs, &[])?))
+}
+
+/// A number of a constant (its parameters, its fields), stored as the boxed scalar it is; Lean
+/// stores one of 2^63 or more otherwise, and a pack none (spec 017 FR71).
+fn count(n: u64) -> Result<Ref> {
+    Ref::scalar(n)
+        .ok_or_else(|| Error::Unstorable(format!("a constant's number past 63 bits: {n}")))
 }
 
 /// A constant's row: its kind's own fields in one value row (`extra`).
-fn const_row(enc: &mut Enc, ci: &ConstantInfo<NameId, ExprId>, level: u8, module: u32) -> ConstRow {
+fn const_row(
+    enc: &mut Enc,
+    ci: &ConstantInfo<NameId, ExprId>,
+    level: u8,
+    module: u32,
+) -> Result<ConstRow> {
     use const_kind::*;
     let cv = ci.cv();
     let lp: Vec<u32> = cv.level_params.iter().map(|n| n.0).collect();
-    let level_params = enc.lists.intern(&lp);
+    let level_params = enc.lists.intern(&lp)?;
     let v = &mut enc.values;
     let ctor = |v: &mut ValueTable, k: u8, refs: &[Ref]| v.intern(value_kind::CTOR, k, refs, &[]);
     let (kind, flags, value, extra) = match ci {
@@ -429,18 +444,18 @@ fn const_row(enc: &mut Enc, ci: &ConstantInfo<NameId, ExprId>, level: u8, module
             all,
             ..
         } => {
-            let all = name_array(v, all);
+            let all = name_array(v, all)?;
             let s = match safety {
                 DefinitionSafety::Unsafe => 0,
                 DefinitionSafety::Safe => 1,
                 DefinitionSafety::Partial => 2,
             };
-            let x = ctor(v, DEFN, &[all, Ref::Scalar(hints_scalar(hints))]);
+            let x = ctor(v, DEFN, &[all, Ref::Scalar(hints_scalar(hints))])?;
             (DEFN, s, value.0, x)
         }
         ConstantInfo::Thm { value, all, .. } => {
-            let all = name_array(v, all);
-            (THM, 0, value.0, ctor(v, THM, &[all]))
+            let all = name_array(v, all)?;
+            (THM, 0, value.0, ctor(v, THM, &[all])?)
         }
         ConstantInfo::Opaque {
             value,
@@ -448,8 +463,8 @@ fn const_row(enc: &mut Enc, ci: &ConstantInfo<NameId, ExprId>, level: u8, module
             all,
             ..
         } => {
-            let all = name_array(v, all);
-            (OPAQUE, *is_unsafe as u8, value.0, ctor(v, OPAQUE, &[all]))
+            let all = name_array(v, all)?;
+            (OPAQUE, *is_unsafe as u8, value.0, ctor(v, OPAQUE, &[all])?)
         }
         ConstantInfo::Quot { kind, .. } => {
             let k = match kind {
@@ -471,18 +486,18 @@ fn const_row(enc: &mut Enc, ci: &ConstantInfo<NameId, ExprId>, level: u8, module
             is_reflexive,
             ..
         } => {
-            let (all, ctors) = (name_array(v, all), name_array(v, ctors));
+            let (all, ctors) = (name_array(v, all)?, name_array(v, ctors)?);
             let x = ctor(
                 v,
                 INDUCT,
                 &[
                     all,
                     ctors,
-                    Ref::Scalar(*num_params),
-                    Ref::Scalar(*num_indices),
-                    Ref::Scalar(*num_nested),
+                    count(*num_params)?,
+                    count(*num_indices)?,
+                    count(*num_nested)?,
                 ],
-            );
+            )?;
             let fl = (*is_rec as u8) | (*is_unsafe as u8) << 1 | (*is_reflexive as u8) << 2;
             (INDUCT, fl, NONE, x)
         }
@@ -499,11 +514,11 @@ fn const_row(enc: &mut Enc, ci: &ConstantInfo<NameId, ExprId>, level: u8, module
                 CTOR,
                 &[
                     Ref::Name(induct.0),
-                    Ref::Scalar(*cidx),
-                    Ref::Scalar(*num_params),
-                    Ref::Scalar(*num_fields),
+                    count(*cidx)?,
+                    count(*num_params)?,
+                    count(*num_fields)?,
                 ],
-            );
+            )?;
             (CTOR, *is_unsafe as u8, NONE, x)
         }
         ConstantInfo::Rec {
@@ -517,38 +532,31 @@ fn const_row(enc: &mut Enc, ci: &ConstantInfo<NameId, ExprId>, level: u8, module
             is_unsafe,
             ..
         } => {
-            let all = name_array(v, all);
+            let all = name_array(v, all)?;
             let rules: Vec<Ref> = rules
                 .iter()
                 .map(|r| {
-                    Ref::Value(ctor(
-                        v,
-                        0,
-                        &[
-                            Ref::Name(r.ctor.0),
-                            Ref::Scalar(r.nfields),
-                            Ref::Expr(r.rhs.0),
-                        ],
-                    ))
+                    let refs = [Ref::Name(r.ctor.0), count(r.nfields)?, Ref::Expr(r.rhs.0)];
+                    Ok(Ref::Value(ctor(v, 0, &refs)?))
                 })
-                .collect();
-            let rules = Ref::Value(v.intern(value_kind::ARRAY, 0, &rules, &[]));
+                .collect::<Result<_>>()?;
+            let rules = Ref::Value(v.intern(value_kind::ARRAY, 0, &rules, &[])?);
             let x = ctor(
                 v,
                 REC,
                 &[
                     all,
                     rules,
-                    Ref::Scalar(*num_params),
-                    Ref::Scalar(*num_indices),
-                    Ref::Scalar(*num_motives),
-                    Ref::Scalar(*num_minors),
+                    count(*num_params)?,
+                    count(*num_indices)?,
+                    count(*num_motives)?,
+                    count(*num_minors)?,
                 ],
-            );
+            )?;
             (REC, (*k as u8) | (*is_unsafe as u8) << 1, NONE, x)
         }
     };
-    ConstRow {
+    Ok(ConstRow {
         name: cv.name.0,
         kind,
         flags,
@@ -558,7 +566,7 @@ fn const_row(enc: &mut Enc, ci: &ConstantInfo<NameId, ExprId>, level: u8, module
         value,
         extra,
         module,
-    }
+    })
 }
 
 /// What one part chain gives its module row: per part its constants' range, its imports, its
@@ -613,13 +621,13 @@ fn encode_chain(
     let mut out = Vec::new();
     for (i, md) in datas.iter().enumerate() {
         let level = first_level + i as u8;
-        let start = enc.decls.consts.len() as u32;
+        let start = enc.decls.next_const(&Most::PACK)?;
         for ci in &const_infos[i] {
-            let row = const_row(enc, ci, level, module);
+            let row = const_row(enc, ci, level, module)?;
             enc.decls.consts.push(row);
         }
-        let end = enc.decls.consts.len() as u32;
-        let extra = enc.lists.intern(&extras[i]);
+        let end = enc.decls.next_const(&Most::PACK)?;
+        let extra = enc.lists.intern(&extras[i])?;
         let o = img.ctor(md.ptr, "ModuleData")?;
         let as_value = |r: Ref| match r {
             Ref::Value(v) => v,
@@ -718,8 +726,8 @@ pub fn module_pack(
     b.give_back();
     drop(b);
     let frozen = store.freeze();
-    let mut sections = crate::terms::sections(&frozen, frozen.counts());
-    sections.extend(write::value_sections(&enc.values));
+    let mut sections = crate::terms::sections(&frozen, frozen.counts(), &Most::PACK)?;
+    sections.extend(write::value_sections(&enc.values)?);
     sections.push(write::list_section(&enc.lists));
     sections.extend(write::decl_sections(&enc.decls));
     sections.push(parts_section(&enc.parts));
@@ -1800,11 +1808,13 @@ mod tests {
             };
             let frozen = store.freeze();
             let mut values = ValueTable::default();
-            let imports = values.intern(value_kind::ARRAY, 0, &[], &[]);
-            let entries = values.intern(value_kind::ARRAY, 0, &[Ref::Name(val_name)], &[]);
+            let imports = values.intern(value_kind::ARRAY, 0, &[], &[]).unwrap();
+            let entries = values
+                .intern(value_kind::ARRAY, 0, &[Ref::Name(val_name)], &[])
+                .unwrap();
             let mut lists = ListTable::new();
-            let empty_lp = lists.intern(&[]);
-            let extra = lists.intern(&[extra_name]);
+            let empty_lp = lists.intern(&[]).unwrap();
+            let extra = lists.intern(&[extra_name]).unwrap();
             let mut decls = DeclTables::default();
             decls.consts.push(ConstRow {
                 name: const_name,
@@ -1831,8 +1841,10 @@ mod tests {
                 consts: (0, 1),
                 module: 0,
             };
-            let mut sections: Vec<Section> = crate::terms::sections(&frozen, frozen.counts());
-            sections.extend(write::value_sections(&values));
+            let mut sections: Vec<Section> =
+                crate::terms::sections(&frozen, frozen.counts(), &crate::tables::Most::PACK)
+                    .unwrap();
+            sections.extend(write::value_sections(&values).unwrap());
             sections.push(write::list_section(&lists));
             sections.extend(write::decl_sections(&decls));
             sections.push(parts_section(&[part]));
@@ -1848,5 +1860,18 @@ mod tests {
         assert!(module_files(&build_pack(1, 999_999, 1, 1)).is_err());
         assert!(module_files(&build_pack(1, 0, 999_999, 1)).is_err());
         assert!(module_files(&build_pack(1, 0, 1, 999_999)).is_err());
+    }
+
+    /// spec 017 FR71: a constant's number of 2^63 or more (a crafted file's) is an error: a boxed
+    /// scalar would keep its low 63 bits.
+    #[test]
+    fn a_constant_s_number_past_63_bits_is_an_error() {
+        let top = (1 << 63) - 1;
+        assert_eq!(count(top).unwrap(), Ref::Scalar(top));
+        assert_eq!(
+            Ref::decode(count(top).unwrap().encode()),
+            Some(Ref::Scalar(top))
+        );
+        assert!(matches!(count(top + 1), Err(Error::Unstorable(_))));
     }
 }
