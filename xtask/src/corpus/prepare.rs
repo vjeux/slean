@@ -486,6 +486,9 @@ pub struct SideRun {
     pub log: NormalizedLog,
     /// Every file the build created, restamped or deleted, with its content hash.
     pub outputs: BTreeMap<String, String>,
+    /// The modules the package packs among the outputs hold (FR94).
+    #[serde(default)]
+    pub packs: Option<super::modules::Packs>,
     /// The no-op rebuild that followed a successful build (FR9).
     #[serde(default)]
     pub noop: Option<NoopRun>,
@@ -506,6 +509,18 @@ pub struct SideRun {
     pub stderr: PathBuf,
     /// Seconds since the epoch when it started.
     pub started_unix: u64,
+}
+
+impl SideRun {
+    /// What the build gave, as compared.
+    pub fn compared(&self) -> compare::Side<'_> {
+        compare::Side {
+            exit: self.exit,
+            log: &self.log,
+            outputs: &self.outputs,
+            packs: self.packs.as_ref(),
+        }
+    }
 }
 
 /// A no-op rebuild: `lake build` again in the built tree (FR9).
@@ -791,6 +806,8 @@ pub fn build_side(
     let o = process::run_split(&spec, &stdout, &stderr)?;
     let reps = replacements(&tc, &work, &prepared.base);
     let outputs = compare::outputs(base_listing, &work, &reps)?;
+    // Before the no-op rebuilds, whose Lake may merge packs again.
+    let packs = Some(super::modules::read_packs(&work, &outputs));
     let text = format!(
         "{}\n{}",
         std::fs::read_to_string(&stdout).unwrap_or_default(),
@@ -873,6 +890,7 @@ pub fn build_side(
         usage: o.usage,
         log,
         outputs,
+        packs,
         noop,
         probes,
         tree: Some(tree),
@@ -1269,6 +1287,7 @@ mod reuse_tests {
             },
             log: NormalizedLog::default(),
             outputs: BTreeMap::new(),
+            packs: None,
             noop: None,
             probes: None,
             tree: None,
