@@ -1869,7 +1869,9 @@ pub(crate) fn compute_artifact_in(
 }
 
 /// The file `file` as an artifact, built by `build` unless its trace `trace_file` says it is up to
-/// date with `dep_trace` (under `--old`, unless it is newer than `old`). A file built has its hash
+/// date with `dep_trace` (under `--old`, unless it is newer than `old`). One that stands there is removed
+/// first, as `buildArtifactUnlessUpToDate` does: stock Lake may have restored it as a link to a file of
+/// its cache, which nobody but root may write, and root writes every project's. A file built has its hash
 /// taken anew, before that trace is written: the one recorded beside it is of the file it replaces,
 /// whoever built that one (stock Lake's object of the module, from its C: with its `.hash` still
 /// believed, the program of a project stock Lake had built was never linked again, Dec 21).
@@ -1891,10 +1893,12 @@ pub(crate) fn build_file_artifact_in(
         let pkg = LOption::<Obj>::cast_ref(&args[1]);
         let store = Store::cast_ref(&args[3]);
         let mut m = JobM::of(&args[0], pkg, &args[2], store, &args[4], args[5].clone());
-        let r = m.run(build.get()).and_then(|_| {
+        let r = (|| {
+            m.log.io(remove_file_if_exists(built.get()))?;
+            m.run(build.get())?;
             m.log.io(cache_file_hash(built.get().clone(), false))?;
             Ok(Obj::boxed(0))
-        });
+        })();
         m.finish(r)
     })
     .into_obj();
