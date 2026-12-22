@@ -25,11 +25,13 @@ axiom all : ∀ A : Nat → Prop, (∀ n, A n) → True
 /-- `P` of a `let`, whose value the argument gives. -/
 axiom ofS : ∀ s : S, P (S.a (let x := s; x))
 axiom hS : ∀ (s : S), P (S.a (let y := s; y)) → True
+/-- `s3` with a universe level in it. -/
+def s3u.{u} (_ : PUnit.{u+1}) (p : Acc R ()) : S := ⟨Acc.rec (motive := fun _ _ => Nat) (fun _ _ _ => 2) p, 0⟩
 end
 
 def probe (env : Environment) (label : String) (type value : Expr) : CoreM Unit := do
   match env.addDeclCore 200000000 10000 (.thmDecl
-      { name := (`Probe).str label, levelParams := [], type, value }) none with
+      { name := (`Probe).str label, levelParams := [`u], type, value }) none with
   | .ok _ => IO.println s!"{label}: accept"
   | .error _ => IO.println s!"{label}: reject"
 
@@ -92,3 +94,15 @@ run_meta do
   seq "argument_found_equal_before" [eq (L `x p) (L `y q), eq (L `x q) (wrap (L `x q)),
     (pn (L `y q), mkApp (mkConst ``ofS) (s3 p))]
   seq "argument_twice" [(mkConst ``True, given p), (mkConst ``True, given q)]
+  -- `max u u`, written so in a statement, and in the type of an axiom used at `u`, which makes it `u`
+  let mm := mkLevelMax (mkLevelParam `u) (mkLevelParam `u)
+  let atLevel (l : Level) (m : Expr) :=
+    mkApp (mkConst ``Nat.succ) (field (mkApp2 (mkConst ``s3u [l]) (mkConst ``PUnit.unit [.succ l]) m))
+  let type := mkForall `p .default (← Meta.inferType q) (pn (atLevel mm p))
+  addDecl (.axiomDecl { name := `axu, levelParams := [`u], type, isUnsafe := false })
+  let (l, r) := (atLevel mm p, atLevel mm q)
+  let used := (pn r, mkApp (mkConst `axu [mkLevelParam `u]) p)
+  let zero (m : Expr) := eq (atLevel mm m) (wrap (wrap (atLevel mm m)))
+  seq "level" [used]
+  seq "level_found_equal_as_written" [eq l r, zero q, eq l r]
+  seq "level_found_equal_then_made_again" [eq l r, zero q, used]
