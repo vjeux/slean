@@ -982,8 +982,8 @@ fn bad(m: String) -> Error {
 }
 
 impl PackMat {
-    /// The pack at `path`, opened once a thread and kept (a package pack: its modules share the
-    /// rows they reach; an import runs on one thread).
+    /// The pack at `path`: a package's opened once a thread and kept (its modules share the rows they reach; an
+    /// import runs on one thread); a module's own, which shares nothing, the caller's alone ([`PackMat::done`]).
     pub fn open(path: &Path) -> Result<Rc<PackMat>, IoError> {
         let identity = identity(path)?;
         let at = OPEN_AT.with(|o| {
@@ -1002,6 +1002,9 @@ impl PackMat {
             Some(p) => p,
             None => {
                 let p = Rc::new(PackMat::load(path)?);
+                if p.pack.profile == slean_pack::format::Profile::Module as u8 {
+                    return Ok(p);
+                }
                 OPEN.with(|o| o.borrow_mut().insert(p.pack.key(), p.clone()));
                 p
             }
@@ -1011,6 +1014,14 @@ impl PackMat {
                 .insert(path.to_path_buf(), (identity, p.clone()))
         });
         Ok(p)
+    }
+
+    /// The end of the last handle's use: the tables go. What they hold isn't released, which would look at each
+    /// object: it's the parts' (only the rows they reach are built), which are kept persistent.
+    fn done(self: Rc<PackMat>) {
+        if let Some(p) = Rc::into_inner(self) {
+            p.memo.into_inner().forget();
+        }
     }
 
     /// [`PackMat::open`] of `path`, when the pack there is `id`.
@@ -1513,18 +1524,14 @@ pub fn read_package(
     None
 }
 
-/// The parts of the module's own pack at `path` ([`PackMat::parts_of`] of its one module, [`Pack::open`]), the
-/// pack unmapped afterwards (a module pack shares nothing with another).
+/// The parts of the module's own pack at `path` ([`PackMat::parts_of`] of its one module, [`Pack::open`]).
 pub fn read_parts(path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError> {
-    let _flight = if let Some(id) = pack_id(path) {
-        match claim_or_wait_part((id, 0, ir), limit) {
-            Ok(p) => return Ok(p),
-            Err(g) => Some(g),
-        }
-    } else {
-        None
+    let _flight = match pack_id(path).map(|id| claim_or_wait_part((id, 0, ir), limit)) {
+        Some(Ok(p)) => return Ok(p),
+        Some(Err(g)) => Some(g),
+        None => None,
     };
-    let p = PackMat::load(path)?;
+    let p = PackMat::open(path)?;
     if p.pack.profile != slean_pack::format::Profile::Module as u8 {
         return Err(fail(path, &"a package's pack, no module's own"));
     }
@@ -1532,9 +1539,7 @@ pub fn read_parts(path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError>
     let total = p.part_count(0, ir);
     let need = limit.min(total);
     let parts = parts_to(&p, path, 0, ir, need, total);
-    // Every object built is the parts' (only the rows they reach were built), kept persistent:
-    // the memo's references are let go of without releasing each (its tables themselves freed).
-    p.memo.into_inner().forget();
+    p.done();
     let parts = parts?;
     Ok(preloaded_parts(p_id, 0, ir, need).unwrap_or(parts))
 }
@@ -2677,6 +2682,7 @@ pub fn build_ahead(path: &Path, row: u32, level: OLeanLevel) -> Result<[usize; 2
         extend_kept(&held, row, ir, ahead, total).map_err(|e| fail(path, &e))?;
         built[usize::from(ir)] = ahead.saturating_sub(from);
     }
+    held.done();
     Ok(built)
 }
 
@@ -3248,13 +3254,7 @@ pub fn open_packs() -> usize {
 /// that hold them (kept for the process's later imports), and their mappings.
 pub fn release_open() {
     OPEN_AT.with(|o| o.borrow_mut().clear());
-    OPEN.with(|o| {
-        for (_, p) in o.borrow_mut().drain() {
-            if let Ok(p) = Rc::try_unwrap(p) {
-                p.memo.into_inner().forget();
-            }
-        }
-    });
+    OPEN.with(|o| o.borrow_mut().drain().for_each(|(_, p)| p.done()));
     // (released, not forgotten: a build that failed leaves rows that nothing holds)
     DEFERRED_OPEN.with(|o| o.borrow_mut().clear());
     prune_shared_memos();

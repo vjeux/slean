@@ -544,6 +544,27 @@ fn the_build_ahead_extends_a_chain_kept_in_part() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR58: a module's own pack is the caller's alone, and gone once the module is built, as no other module
+/// reads it: kept until the import's end, the tables of Mathlib's 8,731 took 2 GB.
+#[test]
+fn the_build_ahead_lets_go_of_a_module_s_own_pack() {
+    use lean_types::lean::environment::OLeanLevel;
+    use slean_lean::env::pack_read::{PackMat, build_ahead, open_packs, release_open};
+    let dir = std::env::temp_dir().join(format!("slean-pack-ahead-own-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let Some(own) = own_pack(&dir, "Init.Coe", "Init/Coe") else {
+        return;
+    };
+    release_open();
+    let [data, _] = build_ahead(&own, 0, OLeanLevel::Private).expect("the build ahead");
+    assert_eq!(data, 3, "its three data parts");
+    assert_eq!(open_packs(), 0);
+    let alone = PackMat::open(&own).expect("the pack opens");
+    assert_eq!((std::rc::Rc::strong_count(&alone), open_packs()), (1, 0));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR65: the build ahead (FR58) builds the parts its import reads: the exported part for
 /// a `module`'s import, the server's too in the server, and every part at the private level (a
 /// file that is not a `module` imports everything, its imports' proofs included).
