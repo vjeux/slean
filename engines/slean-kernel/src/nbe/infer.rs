@@ -145,7 +145,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// The type of a value.
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn type_of(&mut self, v: V) -> R<V> {
-        let m = self.memo(v).ty;
+        let k = self.key(v)?;
+        let m = self.memo(k).ty;
         if !m.is_none() {
             return Ok(m);
         }
@@ -209,7 +210,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 }
             }
         };
-        self.memo_mut(v).ty = t;
+        self.memo_mut(k).ty = t;
         Ok(t)
     }
 

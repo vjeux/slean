@@ -73,6 +73,9 @@ pub(crate) struct Node {
     pub tag: Tag,
     /// The value mentions a free variable (closures: through their environment).
     pub open: bool,
+    /// The value is a binder or a `let`, or a part of it is: another value may be the same term
+    /// ([`super::Vk::key`]).
+    pub binds: bool,
     pub a: u32,
     pub b: u32,
     pub c: u32,
@@ -85,11 +88,21 @@ impl Node {
         Node {
             tag,
             open,
+            binds: matches!(
+                tag,
+                Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::Let | Tag::LetTyped
+            ),
             a,
             b,
             c,
             d,
         }
+    }
+
+    /// The node with `binds`: an application's or a projection's, from its parts'.
+    #[inline(always)]
+    pub fn with_binds(self, binds: bool) -> Node {
+        Node { binds, ..self }
     }
 
     /// A 32-bit hash of every field, computed from the fields one by one (the node is
@@ -126,6 +139,9 @@ pub(crate) struct Memo {
     /// spec 014 DEC-21, FR79: whether `ty` is the type of a check of the value (lazy values,
     /// [`super::Vk::check_v`]), in which mode, and for which declarations.
     pub checked: CheckedTag,
+    /// The value of the same term everything found about it is kept under ([`super::Vk::key`]),
+    /// `V::NONE` if not looked for.
+    pub key: V,
 }
 
 /// What a value's memo says of its checks (spec 014 DEC-21, FR79): none, a kernel query's
@@ -186,6 +202,7 @@ impl Memo {
         ty: V::NONE,
         unfold: V::NONE,
         checked: CheckedTag::UNCHECKED,
+        key: V::NONE,
     };
 }
 

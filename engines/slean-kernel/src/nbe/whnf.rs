@@ -34,7 +34,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if !self.may_reduce_at_head(v) {
             return Ok(v);
         }
-        let m = self.memo(v).whnf_core;
+        let k = self.key(v)?;
+        let m = self.memo(k).whnf_core;
         if m.is_value() {
             return Ok(m);
         }
@@ -48,7 +49,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.guard()?;
         let r = self.whnf_core_miss(v, false)?;
         if !std::mem::take(&mut self.k_refused) {
-            self.set_whnf_core(v, r);
+            let k = self.key(v)?;
+            self.set_whnf_core(k, r);
         }
         Ok(r)
     }
@@ -76,12 +78,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if !self.may_reduce_at_head(v) {
             return Ok(v);
         }
-        let m = self.memo(v).whnf_core;
+        let k = self.key(v)?;
+        let m = self.memo(k).whnf_core;
         if m.is_value() {
             return Ok(m);
         }
         if m == CHEAP
-            && let Some(&(r, turn)) = self.cheap_core.get(&v.0)
+            && let Some(&(r, turn)) = self.cheap_core.get(&k.0)
             && turn == self.turn
         {
             self.cheap_left = true;
@@ -101,12 +104,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if std::mem::take(&mut self.k_refused) {
             return Ok(r);
         }
+        let k = self.key(v)?;
         if !left {
             // No projection stopped it: the full result.
-            self.set_whnf_core(v, r);
-        } else if !self.memo(v).whnf_core.is_value() {
-            self.memo_mut(v).whnf_core = CHEAP;
-            self.cheap_core.insert(v.0, (r, self.turn));
+            self.set_whnf_core(k, r);
+        } else if !self.memo(k).whnf_core.is_value() {
+            self.memo_mut(k).whnf_core = CHEAP;
+            self.cheap_core.insert(k.0, (r, self.turn));
         }
         Ok(r)
     }
@@ -142,7 +146,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             // form for every application of it.
             Tag::Let | Tag::LetTyped | Tag::FVar | Tag::Proj if k > 0 => {
                 let f = self.whnf_core_again(h, cheap)?;
-                if f == h {
+                if self.key(f)? == self.key(h)? {
                     return Ok(v);
                 }
                 let args = self.args(v);
@@ -228,7 +232,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             _ => return Ok(v),
         }
-        let m = self.memo(v).whnf;
+        let k = self.key(v)?;
+        let m = self.memo(k).whnf;
         stat!(self.whnfs);
         if !m.is_none() {
             return Ok(m);
@@ -269,7 +274,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.debug_stack.pop();
         }
         // Kept for `v` alone, as Lean's `m_whnf`, not for the terms on the way.
-        self.memo_mut(v).whnf = r;
+        let k = self.key(v)?;
+        self.memo_mut(k).whnf = r;
         Ok(r)
     }
 

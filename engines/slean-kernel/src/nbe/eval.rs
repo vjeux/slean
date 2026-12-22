@@ -338,8 +338,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// The projection `s.i` of `x`, as it is written (Lean's `mk_proj`): it reduces in weak head normal
     /// form alone (spec 014 DEC-21).
     pub(super) fn mk_proj(&mut self, s: NameId, i: u32, x: V) -> V {
-        let open = self.open(x);
-        self.intern(Node::new(Tag::Proj, open, s.0, i, x.0, 0))
+        let n = self.node(x);
+        self.intern(Node::new(Tag::Proj, n.open, s.0, i, x.0, 0).with_binds(n.binds))
     }
 
     /// spec 014 DEC-21: the body of the `let` value `v` with its variable bound to the value
