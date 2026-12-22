@@ -113,6 +113,8 @@ pub(crate) struct SimpSeed {
     local_origins: Vec<(u64, ExprId)>,
     /// The call's `Simp.State`.
     state: state::RunState,
+    /// Lean's terms for the run's.
+    encoded: FxHashMap<ExprId, Expr>,
     /// Under `diagnostics`, what the call recorded for the counters (`modifyDiag`).
     diag: Option<SeedDiag>,
     /// Under a `trace.Meta.Tactic.simp.*` class, the messages the call traced, in order, each
@@ -1648,7 +1650,7 @@ fn run(
     e: &Expr,
     before: Before,
     entry: &Entry,
-    end: state::For,
+    end: state::For<'_>,
 ) -> Ran {
     use crate::simp::runtime::SimpOps as _;
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
@@ -1775,6 +1777,7 @@ fn run(
         erased: FxHashMap::default(),
         local_origins: Vec::new(),
         state: run_state,
+        encoded: FxHashMap::default(),
         diag: diag_on.then(SeedDiag::default),
         trace: traces_on(&traces).then(Vec::new),
         trace_names: Vec::new(),
@@ -1956,16 +1959,16 @@ fn run(
 
 /// The run threw: what it did to the state until then stays there, as in Lean (a `StateRefT` keeps
 /// what was written before an exception; `checkLoops` reads the used theorems after the one it
-/// catches, `Simp.main`'s `reportDiag` the diagnostics), and the messages it traced. (Lean gets no
-/// metavariables of such a run's, nor the caches' entries that name them.)
+/// catches, `Simp.main`'s `reportDiag` the diagnostics), and the messages it traced.
 fn threw(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    end: state::For,
+    end: state::For<'_>,
 ) -> Option<Box<Traces>> {
-    let end = if end == state::For::End {
-        state::For::Call
-    } else {
-        end
+    let re = seed(chk).reentry.clone();
+    let locals = re.and_then(|re| foreign::Locals::of(chk, &re));
+    let end = match (end, &locals) {
+        (state::For::End, Some(l)) => state::For::Call(l),
+        _ => state::For::Stats,
     };
     if let Err(ex) = state::hand_over(chk, end) {
         foreign::keep_thrown(ex);
@@ -2012,7 +2015,7 @@ fn native_stop(
 fn promoted(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     answer: Answer,
-    end: state::For,
+    end: state::For<'_>,
 ) -> Result<Box<Promoted>, &'static str> {
     use lean_types::lean::meta::tactic::simp::types::{Step as LStep, StepApi as _};
     use slean_meta_arena::simp::Step;
@@ -2041,7 +2044,7 @@ fn promoted(
     {
         reach.push(x);
     }
-    if end == state::For::End {
+    if matches!(end, state::For::End) {
         reach.extend(state::reach(chk));
     }
     // Each value the run assigned, instantiated as `instantiateMVars` saves it (`MCtx::compress`):

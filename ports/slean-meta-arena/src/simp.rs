@@ -3895,7 +3895,8 @@ fn forall_meta_telescope_reducing<C: SimpHost>(
                 .ctx
                 .mctx_mut()
                 .mk_fresh_expr_mvar_in(&mut chk.st, d, kind, scope, 0);
-            // `mkFreshExprMVar d k n`: a traced message names it by its binder.
+            chk.ctx.mctx_mut().name_last_mvar(n);
+            // A traced message outlives the declaration.
             if named {
                 C::simp_trace_mvar_name(chk, m, n);
             }

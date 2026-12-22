@@ -825,6 +825,8 @@ pub struct MVarDecl {
     pub num_scope_args: u32,
     /// Its type is a class (`MVarId.isInstanceTyped`).
     pub instance_typed: bool,
+    /// `MetavarDecl.userName`: the binder of a telescope's.
+    pub user_name: NameId,
 }
 
 /// A delayed metavariable assignment (`DelayedMetavarAssignment` in `Lean.MetavarContext`):
@@ -2010,8 +2012,14 @@ impl MCtx {
             depth: self.depth,
             num_scope_args,
             instance_typed: false,
+            user_name: NameId::ANONYMOUS,
         });
         term
+    }
+
+    /// Names the metavariable just made `n` (`mkFreshExprMVar ty kind n`).
+    pub(crate) fn name_last_mvar(&mut self, n: NameId) {
+        self.mvars.last_mut().expect("a metavariable").user_name = n;
     }
 
     /// `mkFreshLevelMVar` at the current depth.
@@ -2190,6 +2198,11 @@ impl MCtx {
     /// Whether universe metavariable `l` is already declared on this `MCtx`.
     pub fn has_level_decl(&self, l: LevelId) -> bool {
         self.by_level.contains_key(&l)
+    }
+
+    /// The declaration of universe metavariable `l`, once known, and its place among them.
+    pub fn level_decl(&self, l: LevelId) -> Option<(usize, LMVarDecl)> {
+        self.by_level.get(&l).map(|&i| (i, self.lmvars[i]))
     }
 
     /// The depth of universe metavariable `l` (0 when unknown).

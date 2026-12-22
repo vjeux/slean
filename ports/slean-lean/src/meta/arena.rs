@@ -1943,6 +1943,7 @@ impl MetaCtx<'_> {
         let depth = |n: &lean_obj::Nat| n.to_u64().unwrap_or(0) as u32;
         let (at, levels) = (depth(mctx.depth()), depth(mctx.level_assign_depth()));
         self.arena.reset_for_question(at, levels, base_lctx, ngen);
+        self.arena.mvar_counter = mctx.mvar_counter().to_u64().unwrap_or(0);
         self.arena.has_lazy_expr_assigns = !self.dec.e_assign_empty.1 || !self.dec.d_assign_empty.1;
         self.arena.has_lazy_level_assigns = !self.dec.l_assign_empty.1;
     }
@@ -2038,6 +2039,7 @@ impl MetaCtx<'_> {
                             depth,
                             num_scope_args,
                             instance_typed,
+                            user_name,
                         },
                         base_val,
                     );
@@ -2495,6 +2497,7 @@ impl ReduceCtx for MetaCtx<'_> {
                         depth: i.depth,
                         num_scope_args: i.num_scope_args,
                         instance_typed: i.instance_typed,
+                        user_name: i.user_name,
                     },
                     base_val,
                 );
@@ -5425,6 +5428,7 @@ fn run_arena_term<U, T>(
                             depth: i.depth,
                             num_scope_args: i.num_scope_args,
                             instance_typed: i.instance_typed,
+                            user_name: i.user_name,
                         });
                         ids.push((i.term, i.id));
                     }
@@ -7715,6 +7719,7 @@ fn shadow_question(
             depth: i.depth,
             num_scope_args: i.num_scope_args,
             instance_typed: i.instance_typed,
+            user_name: i.user_name,
         });
         ids.push((i.term, i.id));
     }
@@ -8069,6 +8074,7 @@ pub(super) fn ensure_local_insts_collected(
                     depth: i.depth,
                     num_scope_args: i.num_scope_args,
                     instance_typed: i.instance_typed,
+                    user_name: i.user_name,
                 },
                 base_val,
             );

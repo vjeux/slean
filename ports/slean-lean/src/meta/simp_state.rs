@@ -10,7 +10,9 @@
 //! `congrCache` stays the engine's own ([`slean_meta_arena::simp::Simp`]): Lean's code finds what it
 //! filed there itself, and computes again what the run did.
 
-use super::foreign::{Reentry, decode_term, known_to_lean, open_names};
+use super::foreign::{
+    Locals, Reentry, decode_term, encoded, open_names, share_mvars, update_field,
+};
 use super::*;
 use lean_types::lean::meta::tactic::simp::types::UsedSimps;
 use slean_meta_arena::simp::Res;
@@ -37,8 +39,6 @@ pub(super) struct RunState {
     marks: Vec<UsedMark>,
     /// `numSteps`
     pub(super) num_steps: u64,
-    /// Lean's terms for the run's.
-    encoded: FxHashMap<ExprId, Expr>,
 }
 
 /// A cache of [`RunState::cache`].
@@ -50,7 +50,7 @@ struct Layer {
     found: FxHashMap<ExprId, Res>,
     /// The terms filed since the last hand-over, in order.
     order: Vec<ExprId>,
-    /// The terms among them that name a metavariable Lean does not know: the run's end hands them
+    /// The terms among them that name a metavariable Lean cannot have yet: the run's end hands them
     /// over.
     later: Vec<ExprId>,
     /// Lean's cache where the layer starts, once Lean's state has the layer: what its end puts back.
@@ -118,42 +118,14 @@ fn reentry(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Rc<Reentry> 
     seed(chk).reentry.clone().expect("a simp run's SimpM")
 }
 
-/// `modify fun s => { s with cache := f s.cache }`, the cache moved out of the state, so that `f`
-/// updates it in place.
+/// `modify fun s => { s with cache := f s.cache }`.
 fn update_cache(re: &Reentry, f: impl FnOnce(Cache) -> Cache) {
-    update_field(re, 0, |c| f(Cache::from_obj(c)).into_obj());
+    update_field(&re.simp_st, 0, |c| f(Cache::from_obj(c)).into_obj());
 }
 
-/// `modify fun s => { s with dsimpCache := f s.dsimpCache }`, likewise.
+/// `modify fun s => { s with dsimpCache := f s.dsimpCache }`.
 fn update_dsimp_cache(re: &Reentry, f: impl FnOnce(Obj) -> Obj) {
-    update_field(re, 2, f);
-}
-
-fn update_field(re: &Reentry, i: usize, f: impl FnOnce(Obj) -> Obj) {
-    re.simp_st.modify(|s| {
-        let mut o = s.into_obj();
-        let mut c = o.make_mut().expect("Simp.State: a constructor");
-        let field = c.take(i);
-        c.set(i, f(field));
-        Value::from_obj(o)
-    });
-}
-
-/// The names of the binders the engine is under, for [`decoded`]; [`encoded`] has them too from here
-/// on.
-fn binders(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> FxHashMap<NameId, ExprId> {
-    let mut memo = std::mem::take(&mut seed(chk).state.encoded);
-    let names = open_names(chk, &mut memo);
-    seed(chk).state.encoded = memo;
-    names
-}
-
-/// Lean's term for `e`.
-fn encoded(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> Option<Expr> {
-    let mut memo = std::mem::take(&mut seed(chk).state.encoded);
-    let x = encode(chk, e, &mut memo);
-    seed(chk).state.encoded = memo;
-    x
+    update_field(&re.simp_st, 2, f);
 }
 
 /// `x`, of Lean's state, as the engine's term.
@@ -190,7 +162,7 @@ pub(super) fn cached(
         return None;
     }
     let re = reentry(chk);
-    let names = binders(chk);
+    let names = open_names(chk);
     let x = encoded(chk, e)?;
     let r = Cache::cast_ref(re.simp_st.get().cache()).find(&x)?.clone();
     let expr = decoded(chk, &re, &names, r.expr())?;
@@ -272,7 +244,7 @@ pub(super) fn dsimp_cached(
     if slean_rt::containers::hash_map::raw::size(&map) == 0 {
         return None;
     }
-    let names = binders(chk);
+    let names = open_names(chk);
     let x = encoded(chk, e)?;
     let r = crate::simp::dsimp::dsimp_cache_find(&map, &x)?;
     let r = decoded(chk, &re, &names, &r)?;
@@ -321,11 +293,12 @@ pub(super) fn unmark_used(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, 
 }
 
 /// What a hand-over is for.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum For {
-    /// Code of Lean's the run calls.
-    Call,
-    /// The run's end, for whoever goes on with the state.
+#[derive(Clone, Copy)]
+pub(super) enum For<'a> {
+    /// Code of Lean's, the run being under the binders of `Locals`.
+    Call(&'a Locals),
+    /// The run's end, for whoever goes on with the state ([`promoted`] declares the metavariables the
+    /// caches name).
     End,
     /// The run's end where the caller keeps the used theorems and the diagnostics only.
     Stats,
@@ -335,11 +308,10 @@ pub(super) enum For {
 /// step count.
 pub(super) fn hand_over(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    to: For,
+    to: For<'_>,
 ) -> crate::meta::imports::MetaResult<()> {
     let re = reentry(chk);
-    if to != For::Stats {
-        binders(chk);
+    if !matches!(to, For::Stats) {
         hand_over_cache(chk, &re, to);
         hand_over_dsimp(chk, &re, to);
     }
@@ -402,7 +374,11 @@ pub(super) fn reach(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Vec
     out
 }
 
-fn hand_over_cache(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry, to: For) {
+fn hand_over_cache(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    re: &Reentry,
+    to: For<'_>,
+) {
     let mut layers = std::mem::take(&mut seed(chk).state.cache);
     let mut lean_empty = seed(chk).state.lean_empty;
     let mut clean = rustc_hash::FxHashSet::default();
@@ -415,23 +391,22 @@ fn hand_over_cache(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Re
             lean_empty |= l.fresh;
         }
         let mut terms = std::mem::take(&mut l.order);
-        if to == For::End {
+        if matches!(to, For::End) {
             terms.splice(0..0, std::mem::take(&mut l.later));
         }
         let mut new = Vec::with_capacity(terms.len());
         for e in terms {
             // An entry under a binder that ended is found by no later term.
-            if to == For::End && has_local_fvar(chk, e, &mut clean) {
+            if matches!(to, For::End) && has_local_fvar(chk, e, &mut clean) {
                 continue;
             }
             let k = slean_meta_arena::simp::eqv_key(chk, e);
             let Some(&r) = l.found.get(&k) else { continue };
-            let known = to == For::End
-                || [Some(e), Some(r.expr), r.proof]
-                    .into_iter()
-                    .flatten()
-                    .all(|x| known_to_lean(chk, re, x));
-            if !known {
+            let mut mentioned = vec![e, r.expr];
+            mentioned.extend(r.proof);
+            if let For::Call(locals) = to
+                && !share_mvars(chk, re, locals, &mentioned)
+            {
                 l.later.push(e);
                 continue;
             }
@@ -458,7 +433,11 @@ fn hand_over_cache(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Re
     st.lean_empty = lean_empty;
 }
 
-fn hand_over_dsimp(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry, to: For) {
+fn hand_over_dsimp(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    re: &Reentry,
+    to: For<'_>,
+) {
     let empty = || slean_rt::containers::hash_map::raw::empty(8);
     let st = &mut seed(chk).state;
     for l in &mut st.dsimps {
@@ -476,7 +455,7 @@ fn hand_over_dsimp(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Re
         Below::Taken(m) => update_dsimp_cache(re, |_| m),
     }
     let mut terms = std::mem::take(&mut l.order);
-    if to == For::End {
+    if matches!(to, For::End) {
         terms.splice(0..0, std::mem::take(&mut l.later));
     }
     // From here on the state's map has them, and what the code does to it counts.
@@ -484,7 +463,9 @@ fn hand_over_dsimp(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Re
     let mut new = Vec::with_capacity(terms.len());
     for e in terms.into_iter().chain(std::mem::take(&mut l.later)) {
         let Some(&r) = found.get(&e) else { continue };
-        if to != For::End && !(known_to_lean(chk, re, e) && known_to_lean(chk, re, r)) {
+        if let For::Call(locals) = to
+            && !share_mvars(chk, re, locals, &[e, r])
+        {
             l.later.push(e);
             l.found.insert(e, r);
         } else if let (Some(x), Some(y)) = (encoded(chk, e), encoded(chk, r)) {

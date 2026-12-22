@@ -872,6 +872,7 @@ pub(crate) fn native_main(
                         depth: i.depth,
                         num_scope_args: i.num_scope_args,
                         instance_typed: i.instance_typed,
+                        user_name: i.user_name,
                     });
                     ids.push((i.term, i.id));
                 }
