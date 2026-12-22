@@ -2981,28 +2981,10 @@ fn unpack_ltar_in(
         "-".into(),
     ];
     let cmd = leantar(jm);
-    run_proc(jm, cmd, args, Some(input))?;
-    // spec 031 FR117, FR118: the trace leantar wrote as a file goes to the restored `.slean`, which
-    // holds the module's records (or holds it already); the `.ilean` it wrote is removed when the
-    // restored `.slean` holds the module's.
-    let lib = std::path::PathBuf::from(path_s(&md::module_lean_lib_dir(m.clone())));
-    let trace = lib.join(md::module_file_name(&LString::new("trace"), m).as_str());
-    if slean_pack::lake_traces::held(&trace)
-        && let Ok(bytes) = std::fs::read(&trace)
-    {
-        if slean_pack::lake_traces::get(&trace).is_none() {
-            slean_pack::lake_traces::put(&trace, &bytes);
-        } else {
-            crate::plan::obs::mutate("remove", &trace);
-            let _ = std::fs::remove_file(&trace);
-        }
-    }
-    let ilean = lib.join(md::module_file_name(&LString::new("ilean"), m).as_str());
-    if ilean.exists() && slean_pack::ilean::held(&ilean) {
-        crate::plan::obs::mutate("remove", &ilean);
-        let _ = std::fs::remove_file(&ilean);
-    }
-    Ok(())
+    let unpacked = run_proc(jm, cmd, args, Some(input));
+    let trace = md::trace_file(m.clone());
+    slean_pack::lake_traces::written_elsewhere(std::path::Path::new(&path_s(&trace)));
+    unpacked
 }
 
 /// `Module.unpackLtar self ltar inputHash`.
@@ -3421,6 +3403,8 @@ fn fetch_from_cache(
                     Ok(FetchState::Complete(a))
                 }
             }
+            // (an archive of another slean's: spec 017 FR73)
+            None if made == By::Another => Ok(FetchState::Incomplete((saved2, made), None)),
             None => {
                 let ltar = if restore_all {
                     restore_art(jm, md::module_ltar_file(m.clone()), ltar)?
@@ -3835,10 +3819,80 @@ pub fn module_rec_build_elab_arts(
 
 // ----- Packing archives (`packLtar`, `recBuildLtar`) and the IR build (`recBuildIRArts`).
 
+/// spec 031 FR132: the files that stock Lean keeps a module in, made of the pack that holds it, for `leantar` to
+/// read. They lie in a directory of their own, which goes when this does: beside the pack, an importer would take
+/// them for the module.
+struct Lent(std::path::PathBuf);
+
+impl Lent {
+    /// The parts, the `.ilean` and the trace of the module `name` that `held` holds, whose record of a build is at
+    /// `trace` and whose C is the artifact `c`, in a directory beside its archive `ltar`; `file` gives a file's name
+    /// for its extension.
+    fn new(
+        (held, name): (&crate::slean_files::Held, &str),
+        trace: &std::path::Path,
+        c: &str,
+        ltar: &std::path::Path,
+        file: impl Fn(&str) -> String,
+    ) -> Result<Lent, String> {
+        let lent = Lent(slean_base::replace::beside(ltar));
+        let write = |ext: &str, bytes: &[u8]| {
+            let f = lent.0.join(file(ext));
+            std::fs::write(&f, bytes).map_err(|e| format!("{}: {e}", f.display()))
+        };
+        crate::plan::obs::mutate("write", &lent.0);
+        std::fs::create_dir_all(&lent.0).map_err(|e| format!("{}: {e}", lent.0.display()))?;
+        // (on a thread of its own: [`crate::build::native_slean::part_hashes`])
+        let parts = slean_base::sync::scope(|s| {
+            s.spawn(|| slean_pack::held::module_files(held, name))
+                .join()
+                .map_err(|_| "decoding panicked".to_string())
+        })??;
+        for (suffix, bytes) in &parts {
+            write(&suffix[1..], bytes)?;
+        }
+        let ilean = trace.with_extension("ilean");
+        let bytes = slean_pack::ilean::get(&ilean).map_or_else(|| std::fs::read(&ilean), Ok);
+        write(
+            "ilean",
+            &bytes.map_err(|e| format!("{}: {e}", ilean.display()))?,
+        )?;
+        let record = slean_pack::lake_traces::get(trace).map(|r| r.data);
+        let bytes = record.map_or_else(|| std::fs::read(trace), Ok);
+        let bytes = bytes.map_err(|e| format!("{}: {e}", trace.display()))?;
+        // (what a pack holds has its number in the pack: spec 017 FR73)
+        let text = slean_base::made::signed(&with_c(&String::from_utf8_lossy(&bytes), c));
+        write("trace", text.as_bytes())?;
+        Ok(lent)
+    }
+}
+
+/// The trace `text` of a module with its C, the artifact `c`, among the outputs, as stock Lake's `lean` writes it
+/// with the others; not where it lists no IR either, which `leanir` made after (`compiler.postponeCompile`).
+fn with_c(text: &str, c: &str) -> String {
+    let Ok(mut trace) = serde_json::from_str::<serde_json::Value>(text) else {
+        return text.to_string();
+    };
+    let outputs = trace.get_mut("outputs").and_then(|o| o.as_object_mut());
+    if let Some(o) = outputs
+        && (o.get("m") != Some(&true.into()) || o.contains_key("r"))
+    {
+        o.entry("c").or_insert_with(|| c.into());
+    }
+    trace.to_string()
+}
+
+impl Drop for Lent {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 /// `Module.packLtar self arts` within a job: the artifacts (restored first when missing)
 /// archived by `leantar -s -C <lib> -C <ir> <ltar> <name>.trace -i <idx> <file>...` (index 0 for
 /// the oleans, ilean and IR, 1 for the C and bitcode); the archive saved to the cache when it is
-/// writable, else hashed.
+/// writable, else hashed. Of a module that a pack holds, `<lib>` is a directory with the files stock Lean keeps it
+/// in ([`Lent`]).
 fn pack_ltar_in(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
@@ -3853,52 +3907,65 @@ fn pack_ltar_in(
         } else {
             restore_all_in(jm, m, arts.clone())?
         };
+    // Natively a module's C is a file only where a target asks for it (spec 017 FR63), as its archive does.
+    let held = crate::build::native_slean::held(m);
+    let arts = match &held {
+        Some(_) if some_art(field(&arts, 6)).is_none() => {
+            let c = compile_c(jm, m, arts.clone())?;
+            let mut arts = arts;
+            let mut its = arts.make_mut().expect("a ModuleOutputArtifacts");
+            its.set(6, LOption::some(c).into_obj());
+            arts
+        }
+        _ => arts,
+    };
     let ac = arts.ctor().expect("a ModuleOutputArtifacts");
     let fname = |ext: &str| {
         md::module_file_name(&LString::new(ext), m)
             .as_str()
             .to_string()
     };
+    let std_path = |f| std::path::PathBuf::from(path_s(&f));
+    let lent = match held {
+        Some((held, name, _)) => {
+            let trace = std_path(md::trace_file(m.clone()));
+            let c = some_art(ac.field(6)).expect("its C");
+            let c = crate::config::artifact::rel_path(field(&c, 0));
+            let ltar = std_path(md::module_ltar_file(m.clone()));
+            let lent = Lent::new((&held, &name), &trace, &path_s(&c), &ltar, fname);
+            Some(lent.map_err(|e| jm.log.error(&e))?)
+        }
+        None => None,
+    };
+    let lib = match &lent {
+        Some(Lent(dir)) => dir.to_string_lossy().into_owned(),
+        None => path_s(&md::module_lean_lib_dir(m.clone())),
+    };
     let mut args = vec![
         "-s".to_string(),
         "-C".into(),
-        path_s(&md::module_lean_lib_dir(m.clone())),
+        lib,
         "-C".into(),
         path_s(&md::module_ir_dir(m.clone())),
         path_s(&md::module_ltar_file(m.clone())),
         fname("trace"),
     ];
-    // spec 017 FR45: a module held as its own `.slean` (native mode) is archived as that file, in
-    // place of its `.olean` and IR files (which it holds), and restored as it.
-    let own = matches!(
-        crate::build::native_slean::held(m),
-        Some((crate::slean_files::Held::Own(_), _, _))
-    );
-    if own {
-        args.push("-i".into());
-        args.push("0".into());
-        args.push(fname("slean"));
-    }
     let mut add = |idx: &str, art: &Obj| {
         let (_, ext) = crate::config::artifact::descr_fields_pub(field(art, 0));
         args.push("-i".into());
         args.push(idx.into());
         args.push(fname(ext.as_str()));
     };
-    if own {
-        add("0", ac.field(3));
-    } else {
-        add("0", ac.field(0));
-        for i in [1, 2] {
-            if let Some(a) = some_art(ac.field(i)) {
-                add("0", &a);
-            }
+    add("0", ac.field(0));
+    for i in [1, 2] {
+        if let Some(a) = some_art(ac.field(i)) {
+            add("0", &a);
         }
-        add("0", ac.field(3));
-        for i in [4, 5] {
-            if let Some(a) = some_art(ac.field(i)) {
-                add("0", &a);
-            }
+    }
+    add("0", ac.field(3));
+    for i in [4, 5] {
+        if let Some(a) = some_art(ac.field(i)) {
+            add("0", &a);
         }
     }
     if let Some(a) = some_art(ac.field(6)) {
@@ -3914,30 +3981,9 @@ fn pack_ltar_in(
             }
         }
     }
-    // spec 031 FR117, FR118: leantar reads the module's trace and `.ilean` as files; those its pack
-    // holds are written for it beside the module's files, and removed after.
-    let lib = std::path::PathBuf::from(path_s(&md::module_lean_lib_dir(m.clone())));
-    let trace = lib.join(fname("trace"));
-    let ilean = lib.join(fname("ilean"));
-    let mut lent = Vec::new();
-    for (file, held) in [
-        (&trace, slean_pack::lake_traces::get(&trace).map(|r| r.data)),
-        (&ilean, slean_pack::ilean::get(&ilean)),
-    ] {
-        if let Some(bytes) = held.filter(|_| !file.exists()) {
-            crate::plan::obs::mutate("write", file);
-            if std::fs::write(file, bytes).is_ok() {
-                lent.push(file.clone());
-            }
-        }
-    }
     let cmd = leantar(jm);
-    let packed = run_proc(jm, cmd, args, None);
-    for file in lent {
-        crate::plan::obs::mutate("remove", &file);
-        let _ = std::fs::remove_file(&file);
-    }
-    packed?;
+    run_proc(jm, cmd, args, None)?;
+    drop(lent);
     let p = field(field(m, 0), 0).clone();
     let ltar_file = md::module_ltar_file(m.clone());
     if crate::build::common::artifact_cache_writable(jm, &p) {

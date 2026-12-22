@@ -510,10 +510,7 @@ fn elab_config(
     .finish();
     let text = json_pretty(trace_to_json(trace), &Obj::boxed(80));
     // spec 017 FR73: with the number of the slean that elaborates it.
-    let text = match text.as_str().strip_prefix('{') {
-        Some(rest) => LString::new(&format!("{}{rest}", slean_base::made::trace_start())),
-        None => text,
-    };
+    let text = LString::new(&slean_base::made::signed(text.as_str()));
     log.io(slean_init::system::init::system::io::handle_put_str_ln(
         h, text,
     ))?;

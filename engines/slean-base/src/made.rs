@@ -55,6 +55,14 @@ pub fn trace_start() -> &'static str {
 /// How [`trace_start`] begins, of whichever slean.
 const ANY_START: &str = "{\"slean\": \"";
 
+/// `text`, Lake's trace of what this slean's `lean` wrote, saying so ([`trace_start`]).
+pub fn signed(text: &str) -> String {
+    match text.strip_prefix('{') {
+        Some(rest) if numbered(text) == By::Stock => format!("{}{rest}", trace_start()),
+        _ => text.to_string(),
+    }
+}
+
 /// Whether a slean from before there was a number wrote `text`, the trace of a module it kept as `.olean`
 /// files, or of code compiled apart from its module: Lake logs there the command that ran. It set variables of
 /// slean's own, or its program was one of a toolchain with slean in its name, as elan has them.
@@ -96,7 +104,50 @@ pub fn numbered(text: &str) -> By {
     match (text.starts_with(trace_start()), text.starts_with(ANY_START)) {
         (true, _) => By::Us,
         (_, true) => By::Another,
+        // (`leantar` writes the trace of a module's archive anew, its properties in another order)
+        _ if text.contains("\"slean\"") => match property(text, "slean") {
+            Some(n) if n == hex() => By::Us,
+            Some(_) => By::Another,
+            None => By::Stock,
+        },
         _ => By::Stock,
+    }
+}
+
+/// The text between the quotes of the string that the property `name` of the JSON object `text` is, if it is one.
+fn property<'a>(text: &'a str, name: &str) -> Option<&'a str> {
+    /// A string's text and what follows its end, `text` being what follows its start.
+    fn string(text: &str) -> Option<(&str, &str)> {
+        let mut at = 0;
+        loop {
+            at += text[at..].find(['"', '\\'])?;
+            if text[at..].starts_with('"') {
+                return Some((&text[..at], &text[at + 1..]));
+            }
+            // (a backslash and what it escapes, an ASCII character in JSON)
+            at += 2;
+            text.get(at..)?;
+        }
+    }
+    let (mut depth, mut rest) = (0usize, text);
+    loop {
+        let at = rest.find(['"', '{', '[', '}', ']'])?;
+        let (found, after) = rest[at..].split_at(1);
+        rest = after;
+        match found {
+            "{" | "[" => depth += 1,
+            "}" | "]" => depth = depth.checked_sub(1)?,
+            _ => {
+                let (own, after) = string(after)?;
+                rest = after;
+                if depth == 1
+                    && own == name
+                    && let Some(value) = after.trim_start().strip_prefix(':')
+                {
+                    return Some(string(value.trim_start().strip_prefix('"')?)?.0);
+                }
+            }
+        }
     }
 }
 
@@ -134,8 +185,24 @@ mod tests {
     #[test]
     fn a_trace_says_who_wrote_its_module() {
         let stock = "{\"synthetic\": false,\n \"depHash\": \"3143573bcda4e95d\"}";
-        let ours = format!("{}{}", trace_start(), &stock[1..]);
-        assert!(ours.contains(&hex()) && ours.ends_with("3143573bcda4e95d\"}"));
+        let ours = signed(stock);
+        assert!(ours.starts_with(trace_start()) && ours.ends_with("3143573bcda4e95d\"}"));
+        assert_eq!(signed(&ours), ours);
+        // As `leantar` writes the trace of an archive; and what only looks like it.
+        let last = format!(
+            "{{\"log\":[{{\"message\":\"a \\\\\\\"{{\"}}],\"slean\":\"{}\"}}",
+            hex()
+        );
+        assert_eq!(by(&last), By::Us);
+        assert_eq!(by(&last.replace(&hex(), &"0".repeat(32))), By::Another);
+        for other in [
+            format!("{{\"outputs\": {{\"slean\": \"{}\"}}}}", hex()),
+            format!("{{\"log\": \"\\\"slean\\\": \\\"{}\\\"\"}}", hex()),
+            "{\"inputs\": [\"slean\", \"x\"]}".to_string(),
+            "{\"slean\"".to_string(),
+        ] {
+            assert_eq!(by(&other), By::Stock, "{other}");
+        }
         assert_eq!(by(stock), By::Stock);
         assert_eq!(by(&ours), By::Us);
         assert_eq!(by(&ours.replace(&hex(), &"0".repeat(32))), By::Another);
@@ -166,11 +233,6 @@ mod tests {
             assert_eq!(by(&ran(slean)), By::Another);
             assert_eq!(numbered(&ran(slean)), By::Stock);
         }
-        let ours = format!(
-            "{}{}",
-            trace_start(),
-            &logged(" SLEAN_INTERNAL_OBSERVE=/w")[1..]
-        );
-        assert_eq!(by(&ours), By::Us);
+        assert_eq!(by(&signed(&logged(" SLEAN_INTERNAL_OBSERVE=/w"))), By::Us);
     }
 }

@@ -530,6 +530,8 @@ fn parse_metadata_fast(text: &str) -> Option<Obj> {
         let k = r.string()?;
         r.eat(b':')?;
         match k.as_ref() {
+            // (who wrote it, [`slean_base::made`]: stock Lake passes over it)
+            "slean" => drop(r.string()?),
             "synthetic" if synthetic.is_none() => synthetic = Some(r.boolean()?),
             "schemaVersion" if schema.is_none() => schema = Some(r.string()?),
             "outputs" if outputs.is_none() => outputs = Some(r.value()?),
@@ -580,7 +582,7 @@ pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
 /// [`read_trace_file`], and who wrote the module when it is a module's trace (`module`): one that a slean with
 /// another number wrote has none (spec 017 FR73).
 pub(crate) fn read_trace(p: FilePath, log: Obj, module: bool) -> (Obj, slean_base::made::By) {
-    use slean_base::made::{By, by, numbered, trace_start};
+    use slean_base::made::{By, by, numbered};
     let mut log = Log::of(log);
     if slean_pack::lake_traces::another_s(std::path::Path::new(p.to_string().as_str())) {
         return (log.finish(Ok(Obj::boxed(0))), By::Another);
@@ -604,10 +606,7 @@ pub(crate) fn read_trace(p: FilePath, log: Obj, module: bool) -> (Obj, slean_bas
     };
     let r = match read {
         Ok(_) if made == By::Another => Ok(Obj::boxed(0)),
-        Ok(contents) => match parse_metadata(match contents.as_str().strip_prefix(trace_start()) {
-            Some(rest) => LString::new(&format!("{{{rest}")),
-            None => contents,
-        }) {
+        Ok(contents) => match parse_metadata(contents) {
             Ok(data) => Ok(Obj::new_ctor(2, [data], 0).finish()),
             Err(e) => {
                 log.push(2, &format!("{}: {e}", path_string(&p)));
@@ -645,9 +644,9 @@ fn write_metadata_by(p: FilePath, data: Obj, made: bool) -> Result<(), IoError> 
         return Ok(());
     }
     create_parent_dirs(p.clone())?;
-    let text = match text.strip_prefix('{') {
-        Some(rest) if made => format!("{}{rest}", slean_base::made::trace_start()),
-        _ => text,
+    let text = match made {
+        true => slean_base::made::signed(&text),
+        false => text,
     };
     slean_init::system::init::system::io::write_file(&p, &LString::new(&text)).map(|_| ())
 }

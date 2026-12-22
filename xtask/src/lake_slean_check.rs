@@ -9,6 +9,7 @@ use std::process::Command;
 mod after_an_edit;
 mod another_lean;
 mod another_slean;
+mod archives;
 mod git_answers;
 mod gone_directory;
 mod left_tasks;
@@ -767,7 +768,7 @@ fn steps_from_7(check: &Check) -> Result<(), String> {
             l3.out, l3.err, l4.out, l4.err
         ),
     );
-    // 9. A module's artifact archive (`:ltar`) holds its `.slean`, and restores it.
+    // 9. A module's artifact archive (`:ltar`), and the module built again without its `.slean`.
     let l5 = run_in(&lake_ws, &lake, &["build", "+Foo.Basic:ltar"], &native_env)?;
     let ltar = lake_ws.join(".lake/build/ir/Foo/Basic.ltar");
     let own = lake_ws.join(".lake/build/lib/lean/Foo/Basic.slean");
@@ -777,7 +778,7 @@ fn steps_from_7(check: &Check) -> Result<(), String> {
     let restored = l6.code == 0 && own.is_file();
     step(
         9,
-        "an archive (:ltar) holds and restores the .slean",
+        "an archive (:ltar), and its module built again without its .slean",
         packed && restored,
         format!(
             "pack (archive {}):\n{}{}\nrestore (.slean {}):\n{}{}",
@@ -5227,11 +5228,23 @@ fn step_72(check: &Check) -> Result<(), String> {
         }
         let rn = run_in(&ln, &lake, args, &[native_env[0]])?;
         let ro = run_in(&lo, &lake, args, &[native_env[0], REFERENCE])?;
-        // (A module's `.slean`, spec 017 FR45, named as stock Lake names its `.olean`.)
+        // (A module's `.slean`, spec 017 FR45, named as stock Lake names its `.olean`; and where `leantar` reads
+        // its parts, spec 031 FR132, as where stock Lean keeps them.)
+        let lib = format!("-C {}", ln.join(".lake/build/lib/lean").display());
+        let lent = format!("-C {}/A.ltar.", ln.join(".lake/build/ir").display());
+        let as_stock = |s: &str| {
+            let mut out = s.replace(".slean", ".olean");
+            while let Some(at) = out.find(&lent)
+                && let Some(end) = out[at + lent.len()..].find(' ')
+            {
+                out.replace_range(at..at + lent.len() + end, &lib);
+            }
+            out
+        };
         let rn = Outcome {
             code: rn.code,
-            out: rn.out.replace(".slean", ".olean"),
-            err: rn.err.replace(".slean", ".olean"),
+            out: as_stock(&rn.out),
+            err: as_stock(&rn.err),
         };
         let (rn, mut ro) = (without_durations(&rn, &ln), without_durations(&ro, &lo));
         // Natively a module's artifacts all live in its `.slean` (its records and `.ilean`; no C:
@@ -7271,6 +7284,19 @@ fn step_120(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 121 of [`run`].
+fn step_121(check: &Check) -> Result<(), String> {
+    // 121. Archives of modules between slean's Lake and stock Lake (spec 031 FR132): see [`archives`].
+    let dir = check.scratch.join("archives");
+    let wrong = archives::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        121,
+        "a module's archive is one stock Lake takes, and says who built it (spec 031 FR132)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
 
 
 /// Step 98 of [`run`].
@@ -7743,6 +7769,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     #[cfg(unix)]
     (119, step_119),
     (120, step_120),
+    (121, step_121),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),

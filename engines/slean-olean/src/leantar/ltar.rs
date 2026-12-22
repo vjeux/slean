@@ -309,6 +309,9 @@ const fn true_fn() -> bool {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct BuildTraceV3 {
+    /// The number of the slean that wrote the module (`slean_base::made`), which its archive keeps (spec 031 FR132).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    slean: Option<String>,
     schema_version: TraceVersion,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     log: Vec<Message>,
@@ -324,6 +327,7 @@ struct BuildTraceV3 {
 impl BuildTraceV3 {
     fn from_hash(hash: Option<u64>, outputs: Option<Outputs>) -> Self {
         Self {
+            slean: None,
             schema_version: TraceVersion::V3,
             log: vec![],
             dep_hash: hash.map(Hash),
@@ -332,7 +336,7 @@ impl BuildTraceV3 {
         }
     }
     fn is_simple(&self) -> bool {
-        if !self.log.is_empty() {
+        if !self.log.is_empty() || self.slean.is_some() {
             return false;
         }
         match self.outputs.as_ref() {
