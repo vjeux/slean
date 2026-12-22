@@ -294,6 +294,70 @@ const EXPORTED: &[(&str, &str)] = &[
 ];
 const EXPORTED_ARE: &str = "info: U.lean:6:0: (5, [1, 2, 3], 800000)";
 
+/// spec 015 FR84: a library with two roots, whose initializers an import runs only with `meta`, and modules
+/// that import it without: what they read of its constants, and what they may not use.
+const WITHOUT_META: &[(&str, &str)] = &[
+    (
+        "lakefile.toml",
+        "name = \"m\"\n\n[[lean_lib]]\nname = \"D\"\nroots = [\"D.One\", \"D.Two\"]\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"Use\"\nglobs = [\"Use.+\"]\n",
+    ),
+    (
+        "D/One.lean",
+        "module\npublic import Lean\npublic meta import Lean\npublic section\nopen Lean Parser\ninitialize registerBuiltinAttribute { name := `d_mark, descr := \"d\", add := fun _ _ _ => pure () }\ninitialize d_ext : SimplePersistentEnvExtension Nat (Array Nat) ← registerSimplePersistentEnvExtension { addEntryFn := Array.push, addImportedFn := fun _ => #[] }\n@[builtin_term_parser] def d_parser : Parser := leading_parser \"d⊢ \" >> termParser\ninitialize count : IO.Ref UInt64 ← IO.mkRef 47\ninitialize count.modify (· + 1)\ninitialize number : UInt64 ← count.get\ndef list : List Nat := (List.range 3).map (· + 1)\n",
+    ),
+    (
+        "D/Two.lean",
+        "module\npublic import D.One\npublic def two : Nat := list.length\n",
+    ),
+    (
+        "Use/Constants.lean",
+        "module\npublic import D.One\npublic import D.Two\ndef read (_ : Unit) := (number, list)\n#eval read ()\ntheorem read_eq : read () = (48, [1, 2, 3]) := by native_decide\n",
+    ),
+    (
+        "Use/Both.lean",
+        "module\npublic import D.One\npublic meta import D.Two\ndef read (_ : Unit) := (number, list)\n#eval read ()\n",
+    ),
+    (
+        "Use/Attribute.lean",
+        "module\npublic import D.One\n@[d_mark] def x := 1\n",
+    ),
+    (
+        "Use/Parser.lean",
+        "module\npublic import D.One\npublic meta import Lean\nopen Lean in\nmeta def q (s : Syntax) : Bool := match s with | `(d⊢ $_) => true | _ => false\n",
+    ),
+    (
+        "Use/Extension.lean",
+        "module\npublic import D.One\npublic meta import Lean\nopen Lean in\nmeta def e : CoreM Nat := return (d_ext.getState (← getEnv)).size\n",
+    ),
+];
+
+/// What `lake` in `dir` says of [`WITHOUT_META`]'s modules `uses`: whether each is built, and its messages.
+fn without_meta(
+    dir: &Path,
+    lake: &Path,
+    env: &[(&str, &Path)],
+    uses: &[&str],
+) -> Result<Vec<String>, String> {
+    let write = |(name, text): &(&str, &str)| {
+        let p = dir.join(name);
+        std::fs::create_dir_all(p.parent().unwrap_or(dir))?;
+        std::fs::write(&p, text)
+    };
+    (WITHOUT_META.iter())
+        .try_for_each(write)
+        .map_err(|e| format!("{}: {e}", dir.display()))?;
+    let cache = dir.join(".cache");
+    let mut env = env.to_vec();
+    env.push(("XDG_CACHE_HOME", &cache));
+    let mut said = Vec::new();
+    for u in uses {
+        let o = run_in(dir, lake, &["build", &format!("Use.{u}")], &env)?;
+        said.push(format!("{u}: exit {}", o.code));
+        said.extend(messages(&o.out, dir));
+    }
+    Ok(said)
+}
+
 /// The messages of `U` in [`THROUGH`]'s package, built by `lake` in `dir`.
 fn through(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
     build_package(dir, THROUGH, ".", lake, env)?;
@@ -456,6 +520,31 @@ pub fn run(args: &Args) -> Result<(), String> {
     println!(" 0. exported constants     {shown}");
     if !same {
         failures.push(format!("exported constants: {mine:?}, not {EXPORTED_ARE}"));
+    }
+    // spec 015 FR84: a library's constants and what it registers, imported without `meta`.
+    let refused = ["Attribute", "Parser", "Extension"];
+    let dir = scratch.join("nometa-slean");
+    let read = without_meta(&dir, &lake, &slean_env, &["Constants", "Both"]);
+    let mine = without_meta(&dir, &lake, &slean_env, &refused);
+    let lean = without_meta(&scratch.join("nometa-lean"), &reference, &[], &refused);
+    let are = [
+        "Constants: exit 0",
+        "info: Use/Constants.lean:5:0: (48, [1, 2, 3])",
+        "Both: exit 0",
+        "info: Use/Both.lean:5:0: (48, [1, 2, 3])",
+    ];
+    let same = read.as_ref().is_ok_and(|r| r[..] == are) && mine.is_ok() && mine == lean;
+    println!(
+        " 0. imported without meta  {}",
+        match same {
+            true => "constants have their values, the rest is refused, as Lean's",
+            false => "WRONG",
+        }
+    );
+    if !same {
+        failures.push(format!(
+            "imported without `meta`: {read:?}, not {are:?}\n{mine:?}\nLean's:\n{lean:?}"
+        ));
     }
     let lean_src = args
         .value("lean-src")
