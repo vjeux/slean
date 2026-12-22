@@ -1675,13 +1675,6 @@ fn is_def_eq_singleton<C: ArenaCtx>(
     process_assignment_prime(chk, s, app)
 }
 
-/// `projectCore? e i`: the field of a constructor application.
-fn project_core<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, i: u32) -> Option<ExprId> {
-    let (f, args) = spine(chk, e);
-    let (cv, _) = ctor_of(chk, f)?;
-    args.get(cv.num_params as usize + i as usize).copied()
-}
-
 /// What `isDefEqDeltaStep` answers.
 enum DeltaStep {
     Eq,
@@ -1718,7 +1711,7 @@ fn is_def_eq_proj_delta<C: ArenaCtx>(
         }
     }
     // `tryReduceProjs`
-    match (project_core(chk, t, i), project_core(chk, s, i)) {
+    match (chk.project_core(t, i)?, chk.project_core(s, i)?) {
         (Some(a), Some(b)) => is_expr_def_eq_aux(chk, a, b),
         _ => is_expr_def_eq_aux(chk, t, s),
     }
