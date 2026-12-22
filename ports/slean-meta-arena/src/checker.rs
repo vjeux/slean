@@ -34,6 +34,8 @@ use slean_kernel::names::Names;
 pub struct Session {
     loaded: FxHashMap<NameId, ExprId>,
     loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
+    /// The names among them that no constant has.
+    missing: Vec<NameId>,
     ensured: crate::IdBits,
     unfold: FxHashMap<u32, ExprId>,
 }
@@ -41,13 +43,10 @@ pub struct Session {
 impl Session {
     /// Forgets the names it found no constant for: another environment may declare them.
     pub fn forget_missing(&mut self) {
-        let ensured = &mut self.ensured;
-        self.loaded_consts.retain(|&n, c| {
-            if c.is_none() {
-                ensured.remove(n);
-            }
-            c.is_some()
-        });
+        for n in self.missing.drain(..) {
+            self.loaded_consts.remove(&n);
+            self.ensured.remove(n);
+        }
     }
 }
 
@@ -444,6 +443,8 @@ pub struct Checker<'a, C = Kernel> {
     /// this session loaded (`None`: no such constant).
     pub(crate) loader: Option<&'a dyn slean_kernel::loader::DynLoading>,
     loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
+    /// The names in `loaded_consts` that no constant has.
+    missing: Vec<NameId>,
     /// The names [`Checker::ensure`] is done with this session: the constants held (by `env` or
     /// the block) whose related constants it made sure of, and those the loader was asked for
     /// (`loaded_consts`'s names): one bit each, its fast path a load.
@@ -610,6 +611,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             loaded: FxHashMap::default(),
             loader: None,
             loaded_consts: FxHashMap::default(),
+            missing: Vec::new(),
             ensured: crate::IdBits::default(),
             builtins: None,
             own_consts: FxHashMap::default(),
@@ -720,6 +722,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.overlay.clear();
         self.loaded.clear();
         self.loaded_consts.clear();
+        self.missing.clear();
         self.ensured.clear();
         self.own_consts.clear();
         self.epoch += 1;
@@ -770,6 +773,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         Session {
             loaded: std::mem::take(&mut self.loaded),
             loaded_consts: std::mem::take(&mut self.loaded_consts),
+            missing: std::mem::take(&mut self.missing),
             ensured: std::mem::take(&mut self.ensured),
             unfold: std::mem::take(&mut self.unfold_cache),
         }
@@ -779,6 +783,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     pub fn put_session(&mut self, s: Session) {
         self.loaded = s.loaded;
         self.loaded_consts = s.loaded_consts;
+        self.missing = s.missing;
         self.ensured = s.ensured;
         self.unfold_cache = s.unfold;
     }
@@ -934,6 +939,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         // The anonymous name never resolves (spec 014 FR20, [`slean_kernel::Env::add`]).
         if n == NameId::ANONYMOUS {
             self.loaded_consts.insert(n, None);
+            self.missing.push(n);
             self.ensured.insert(n);
             return Ok(());
         }
@@ -949,6 +955,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.loaded_consts.insert(n, c.clone());
         self.ensured.insert(n);
         let Some(c) = c else {
+            self.missing.push(n);
             return Ok(());
         };
         let mut terms = vec![c.cval().ty];

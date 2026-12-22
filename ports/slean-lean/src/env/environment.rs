@@ -1625,6 +1625,58 @@ fn async_consts_find_rec(ac: &AsyncConsts, n: &Name) -> Option<AsyncConst> {
     let nested = aconsts_get(&c);
     async_consts_find_rec(&nested, n)
 }
+/// The file's constants an environment lists (`asyncConstsMap`), for [`Listed::in_common`].
+pub(crate) struct Listed(AsyncConsts);
+
+impl Listed {
+    pub(crate) fn of(env: &LeanEnvironment) -> Listed {
+        Listed(async_consts(env).clone())
+    }
+
+    /// How many there are.
+    pub(crate) fn len(&self) -> usize {
+        self.0.size().saturating_usize()
+    }
+
+    /// `c` as the list has it under `n`.
+    pub(crate) fn has(&self, n: &Name, c: &Obj) -> bool {
+        async_consts_find(&self.0, n).is_some_and(|l| {
+            l.const_info()
+                .const_info_unrecorded()
+                .get()
+                .as_obj()
+                .ptr_eq(c)
+        })
+    }
+
+    /// How many constants the two lists have in common from their beginning: a branch of the environment goes
+    /// on from the list it began with, a constant in front of the others for each it declares. The cost
+    /// is that of what they don't have in common.
+    pub(crate) fn in_common(&self, other: &Listed) -> usize {
+        use lean_types::containers::ListView;
+        let tail = |l: &List<AsyncConst>| match l.view() {
+            ListView::Cons { tail, .. } => Some(tail.clone()),
+            ListView::Nil => None,
+        };
+        let (mut a, mut b) = (self.0.rev_list().clone(), other.0.rev_list().clone());
+        let (mut n, mut m) = (self.len(), other.len());
+        loop {
+            if n == m && a.as_obj().ptr_eq(b.as_obj()) {
+                return n;
+            }
+            let (from_a, from_b) = (n >= m, m >= n);
+            if from_a {
+                let Some(t) = tail(&a) else { return 0 };
+                (a, n) = (t, n - 1);
+            }
+            if from_b {
+                let Some(t) = tail(&b) else { return 0 };
+                (b, m) = (t, m - 1);
+            }
+        }
+    }
+}
+
 /// `env.asyncConstsMap.get env`.
 fn async_consts(env: &LeanEnvironment) -> &AsyncConsts {
     let m = env.async_consts_map();

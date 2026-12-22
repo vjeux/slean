@@ -765,7 +765,7 @@ struct MetaCtx<'a> {
     recorded_reads: std::cell::Cell<u8>,
     /// This file's constants the session loaded, with the objects they were decoded from
     /// ([`continue_session`]).
-    session_locals: RefCell<FxHashMap<NameId, Obj>>,
+    session_locals: RefCell<SessionLocals>,
     /// The simp theorems' discrimination trees the session decoded nodes of, by object (kept
     /// alive: the address is the key).
     simp_trees: RefCell<FxHashMap<usize, (Obj, simp_native::TreeMemo)>>,
@@ -6708,7 +6708,7 @@ fn new_meta_ctx<'a>(
         imported: RefCell::new(ImportedMemo::default()),
         zeta_delta_set: m.context().zeta_delta_set().clone(),
         zeta_fvars: RefCell::new(FxHashMap::default()),
-        session_locals: RefCell::new(FxHashMap::default()),
+        session_locals: RefCell::default(),
         simp_trees: RefCell::new(FxHashMap::default()),
         cache_sets: Vec::new(),
         spare_caches: Vec::new(),
@@ -7116,6 +7116,17 @@ fn keep_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> KeptCach
     }
 }
 
+/// This file's constants a session loaded, each with the object it was loaded from.
+#[derive(Default)]
+struct SessionLocals {
+    /// Those the environment lists ([`crate::env::environment::Listed`]), each with the length the list had when
+    /// it was found there, which only grows from one to the next.
+    listed: Vec<(usize, NameId, Obj)>,
+    /// The others: a realized constant's, one the kernel's environment alone has, and what no
+    /// environment was asked about yet.
+    others: Vec<(NameId, Obj)>,
+}
+
 /// What the checker and the context loaded in one question that the next one may keep while the
 /// arena and Meta's environment stay the same: the constants the loader decoded, the names of
 /// the checker's constants. Reduction caches are not kept ([`slean_meta_arena::Session`]).
@@ -7127,12 +7138,13 @@ struct GlueSession {
     unfold: FxHashMap<(u8, bool, NameId), UnfoldCached>,
     facts: FxHashMap<NameId, std::rc::Rc<ConstFacts>>,
     sunfold_values: FxHashMap<(NameId, slean_term::LevelsId), ExprId>,
-    locals: FxHashMap<NameId, Obj>,
+    locals: SessionLocals,
     name_ids: FxHashMap<usize, (Obj, NameId)>,
     simp_trees: FxHashMap<usize, (Obj, simp_native::TreeMemo)>,
     env: Obj,
     base: Obj,
     async_consts_map: Obj,
+    listed: crate::env::environment::Listed,
     local_realization_ctx_map: Obj,
     all_realizations: Obj,
     is_exporting: bool,
@@ -7158,6 +7170,7 @@ impl GlueSession {
             env: chk.ctx.env.as_obj().clone(),
             base: chk.ctx.env.base().as_obj().clone(),
             async_consts_map: chk.ctx.env.async_consts_map().as_obj().clone(),
+            listed: crate::env::environment::Listed::of(&chk.ctx.env),
             local_realization_ctx_map: chk.ctx.env.local_realization_ctx_map().as_obj().clone(),
             all_realizations: chk.ctx.env.all_realizations().as_obj().clone(),
             is_exporting: chk.ctx.env.is_exporting(),
@@ -7220,7 +7233,7 @@ fn in_realization<'c, T>(
             let r = k(chk);
             let mut own = GlueSession::take(chk);
             let loaded = slean_kernel_lean::nbe_bridge::swap_meta_locals(locals);
-            own.locals.extend(loaded);
+            own.locals.others.extend(loaded);
             let kept = (own, keep_caches(chk));
             chk.ctx.imported.borrow_mut().realizations[local as usize] = Some(kept);
             $(chk.ctx.$field = $field;)*
@@ -7261,7 +7274,8 @@ fn in_realization<'c, T>(
 /// In another environment, what it decoded holds while each of this file's constants it loaded is
 /// the same object there (a constant declared again, as after backtracking, is another): the
 /// decoded constants, values and facts about them carry over, attributes (reducibility, classes)
-/// are asked again.
+/// are asked again. A constant both environments list since before they parted is; the others are
+/// looked up. Looking up all of them for each declaration was quadratic in a file's length.
 fn continue_session(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     session: &mut Option<GlueSession>,
@@ -7271,6 +7285,7 @@ fn continue_session(
         return false;
     };
     prev.locals
+        .others
         .extend(slean_kernel_lean::nbe_bridge::take_meta_locals());
     if prev.reader != slean_record::reader() {
         return false;
@@ -7295,29 +7310,42 @@ fn continue_session(
         {
             prev.env = chk.ctx.env.as_obj().clone();
         } else {
-            // Each constant's name from the session's own names when it has it: the question's
-            // context starts without them (they come back with `put`), and rebuilding each name
-            // for each constant was a fifth of this check.
-            let same = prev.locals.iter().all(|(&n, o)| {
-                // The constant's own name, else the session's name for its id: an id of the
-                // session's overlay may be one this checker's overlay does not hold (a new session
-                // drops the overlay's ids).
-                let name = match prev.names.get(&n) {
-                    Some(name) => name.clone(),
-                    None => {
-                        use lean_types::lean::declaration::ConstantValApi as _;
-                        let c = <lean_types::lean::declaration::ConstantInfo as Value>::cast_ref(o);
-                        crate::env::environment::constant_val_ref(c).name().clone()
+            let listed = crate::env::environment::Listed::of(&chk.ctx.env);
+            let kept = listed.in_common(&prev.listed);
+            while let Some((_, n, o)) = prev.locals.listed.pop_if(|(at, ..)| *at > kept) {
+                prev.locals.others.push((n, o));
+            }
+            let same = std::mem::take(&mut prev.locals.others)
+                .into_iter()
+                .all(|(n, o)| {
+                    // The constant's own name, else the session's name for its id: an id of the
+                    // session's overlay may be one this checker's overlay does not hold (a new session
+                    // drops the overlay's ids).
+                    let name = match prev.names.get(&n) {
+                        Some(name) => name.clone(),
+                        None => {
+                            use lean_types::lean::declaration::ConstantValApi as _;
+                            let c =
+                                <lean_types::lean::declaration::ConstantInfo as Value>::cast_ref(
+                                    &o,
+                                );
+                            crate::env::environment::constant_val_ref(c).name().clone()
+                        }
+                    };
+                    if listed.has(&name, &o) {
+                        prev.locals.listed.push((listed.len(), n, o));
+                        return true;
                     }
-                };
-                // `skipRealize`: a reserved name's predicate reads environment extensions, which a
-                // realization's environment forbids reading unrecorded; Meta asks none here. What
-                // the session read of the constant was recorded when it loaded it.
-                slean_record::unrecorded(|| {
-                    crate::env::environment::find(&chk.ctx.env, &name, true)
-                        .is_some_and(|c| c.as_obj().ptr_eq(o))
-                })
-            });
+                    // `skipRealize`: a reserved name's predicate reads environment extensions, which a
+                    // realization's environment forbids reading unrecorded; Meta asks none here. What
+                    // the session read of the constant was recorded when it loaded it.
+                    let same = slean_record::unrecorded(|| {
+                        crate::env::environment::find(&chk.ctx.env, &name, true)
+                            .is_some_and(|c| c.as_obj().ptr_eq(&o))
+                    });
+                    prev.locals.others.push((n, o));
+                    same
+                });
             if !same {
                 return false;
             }
@@ -7330,6 +7358,7 @@ fn continue_session(
             prev.env = chk.ctx.env.as_obj().clone();
             prev.base = cur_base.clone();
             prev.async_consts_map = cur_ac.clone();
+            prev.listed = listed;
             prev.local_realization_ctx_map = cur_lrc.clone();
             prev.all_realizations = cur_ar.clone();
             prev.is_exporting = cur_exp;
