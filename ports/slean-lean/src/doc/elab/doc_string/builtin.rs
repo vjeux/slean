@@ -90,8 +90,8 @@ pub fn get_qualified(m: &mut DocM<'_>, x: &Name) -> R<LArray<Name>> {
         return Ok(LArray::new());
     }
     let env = ds::get_env(m);
-    let consts = crate::env::environment::constants(env);
-    let names = crate::doc::elab::doc_string::smap_const_list(&consts.into_obj());
+    let consts = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
+    let names = crate::doc::elab::doc_string::smap_const_list(consts.as_obj());
     let mut out = Vec::new();
     for p in names.iter() {
         let y = p.fst();

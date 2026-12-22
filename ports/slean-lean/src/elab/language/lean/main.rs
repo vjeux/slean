@@ -874,24 +874,44 @@ pub fn process_parse_cmd(
         let ps = old.parser_state().clone();
         return parse_cmd_unchanged(old.clone(), ps, &prom, sync, &rev_cmds, ctx);
     }
-    // spec 043 FR1: the later commands of a run loading a snapshot, from the snapshot when none
-    // of them reads what the edited commands changed.
+    let ictx = ctx.to_processing_context().to_input_context().clone();
+    // spec 043 FR1: the later commands of a run loading a snapshot, from the snapshot up to the
+    // first that reads what the edited commands changed, which is elaborated after them.
     // A run being cancelled (the language server moved past its version) splices nothing.
-    if old_q.is_none()
-        && !slean_init::system::init::system::cancel_token::is_set(&parse_cancel_tk)
-        && let Some(spliced) = crate::reuse::batch::try_splice(
+    if old_q.is_none() && !slean_init::system::init::system::cancel_token::is_set(&parse_cancel_tk)
+    {
+        let mut next = None;
+        let spliced = crate::reuse::batch::try_splice(
             parser_state.pos().byte_idx().to_u64().unwrap_or(0) as usize,
             &cmd_state,
-            ctx.to_processing_context()
-                .to_input_context()
-                .input_string(),
+            ictx.file_map(),
             &rev_cmds,
-        )
-    {
-        resolve(&prom, spliced);
-        return;
+            |start| {
+                let prom = next.insert(new_promise::<CommandParsedSnapshot>());
+                snapshot_task(
+                    LOption::none(),
+                    reporting_range_some(start.clone(), ictx.end_pos().clone()),
+                    promise_result(prom),
+                    LOption::some(parse_cancel_tk.clone()),
+                )
+            },
+        );
+        if let (Some(s), Some(next)) = (spliced, next) {
+            resolve(&prom, s.head);
+            // the parse made ahead was the first spliced command's
+            crate::parser::ahead::NEXT.set(None);
+            return process_parse_cmd(
+                LOption::none(),
+                s.parser_state,
+                s.cmd_state,
+                next,
+                sync,
+                parse_cancel_tk,
+                s.rev_cmds,
+                ctx,
+            );
+        }
     }
-    let ictx = ctx.to_processing_context().to_input_context().clone();
     let begin_pos = parser_state.pos().clone();
     // spec 045 FR12: the parse made while the command before elaborated, when it holds
     let r = crate::parser::ahead::take(&ictx, &parser_state, &cmd_state);

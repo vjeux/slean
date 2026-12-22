@@ -211,7 +211,7 @@ impl ObjGraph for LiveGraph<'_> {
                         Node::Thunk(self.child(lean_thunk_get(o)))
                     }
                 }
-                LeanTask => Node::Task(self.child(lean_task_get(o))),
+                LeanTask => Node::Task(self.child(slean_rt::task::task_value(o))),
                 LeanPromise => {
                     Node::Promise(self.child((*lean_to_promise(o)).m_result as *mut lean_object))
                 }

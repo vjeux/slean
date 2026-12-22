@@ -433,6 +433,7 @@ pub(crate) fn proof_cache_flag<S: AsRef<std::ffi::OsStr>>(args: Vec<S>) -> Vec<S
 pub fn carry_frames_to_tasks() -> bool {
     #[cfg(feature = "slean-runtime")]
     {
+        slean_lean::reuse::batch::install_read_hooks();
         let (capture, enter, exit, release) = slean_record::task_context_hooks();
         slean_rt::task_context::set_task_context_hooks(slean_rt::task_context::TaskContextHooks {
             capture,

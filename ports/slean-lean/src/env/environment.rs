@@ -93,6 +93,17 @@ fn record_local(env: &LeanEnvironment, n: &Name, part: ConstPart) {
     }
 }
 
+/// Records a read of the constant `n`'s `part` in the kernel environment `kenv` (as
+/// [`record_local`]).
+fn record_kernel(kenv: &KernelEnvironment, n: &Name, part: ConstPart) {
+    if slean_record::import_reads::on() {
+        slean_record::import_reads::record_imported(keyed::name_fp(n), part);
+    }
+    if slean_record::active() && kenv.constants().imported_get(n).is_none() {
+        slean_record::record_local(keyed::name_fp(n), part);
+    }
+}
+
 /// spec 043 FR13: a read of extension `ext` at the key `key` of an imported module's entries,
 /// sunk as a read of the imports' state (a frame records only the file's own entries).
 pub(crate) fn sink_ext_key(ext: &EnvExtension<Obj>, key: &Name) {
@@ -1187,13 +1198,14 @@ pub fn find_meta(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<
 /// environment has and its kernel environment lacks: typed by its signature, as `inferType` types
 /// a constant (`getConstVal`: Lean v4.36.0's `src/Lean/Meta/InferType.lean`, `inferConstType`).
 /// A theorem whose proof failed is `theorem c : sorry := sorry` to `find?`, its statement kept in
-/// its signature.
+/// its signature. Whether the engine reads a theorem's proof, its loader records when it asks for it
+/// (spec 031 FR88: slean-kernel-lean's `nbe_bridge`).
 pub fn find_for_engine(env: &LeanEnvironment, n: &Name, meta: bool) -> Option<ConstantInfo> {
     use lean_types::lean::declaration::{ConstantValApi as _, TheoremValApi as _};
     let c = if meta {
         find_meta(env, n, false)?
     } else {
-        find(env, n, false)?
+        find_info(env, n, false)?
     };
     Some(match (c.view(), find_const_val_info(env, n, false)) {
         (ConstantInfoView::ThmInfo { val }, Some(sig))
@@ -1237,10 +1249,22 @@ type NameNatMap = PersistentHashMap<Name, Nat>;
 /// `Kernel.Environment.find? env n` (`lean_environment_find`): up to v4.36 `constants.find?'`,
 /// the imported map first (imported declarations are never overwritten); v4.37's
 /// `constants.find?`, the current module's map first (a local name would walk a trie path).
+/// Records a read of the constant's body: `collectAxioms` reads the proofs it walks here, and not
+/// through `Environment.find?` (spec 043 FR5). The kernel's own lookups are slean-kernel-lean's,
+/// which record what each check uses.
 #[lean_obj::lean_export("Lean.Kernel.Environment.find?", symbol = "lean_environment_find")]
 pub fn kernel_find_q(env: KernelEnvironment, n: Name) -> LOption<ConstantInfo> {
-    let c = env.constants().find_prime(&n);
-    LOption::from_option(c.cloned())
+    LOption::from_option(kernel_find(&env, &n, ConstPart::Body).cloned())
+}
+/// `env.find? n` for Rust callers, lent: a read of the constant's `part`, which the caller looks at
+/// no further than.
+pub fn kernel_find<'a>(
+    env: &'a KernelEnvironment,
+    n: &Name,
+    part: ConstPart,
+) -> Option<&'a ConstantInfo> {
+    record_kernel(env, n, part);
+    env.constants().find_prime(n)
 }
 /// `Kernel.Environment.markQuotInit env` (`lean_environment_mark_quot_init`).
 #[lean_obj::lean_export(
@@ -1346,10 +1370,91 @@ pub fn constant_kind_of(c: &ConstantInfo) -> ConstantKind {
 pub fn aci_to_constant_val(c: AsyncConstantInfo) -> ConstantVal {
     c.sig().get().clone()
 }
-/// `AsyncConstantInfo.toConstantInfo c`: its info (blocks until it is there).
+/// `AsyncConstantInfo.toConstantInfo c`: its info (blocks until it is there), all of which its
+/// caller has ([`record_info`]).
 #[lean_obj::lean_export("Lean.AsyncConstantInfo.toConstantInfo")]
 pub fn aci_to_constant_info(c: AsyncConstantInfo) -> ConstantInfo {
+    record_info(c.name());
     c.const_info().get().clone()
+}
+/// spec 043 FR5: records a read of all of the constant `n`, a theorem's proof included, by code that
+/// takes its info from its `AsyncConstantInfo`: what gave that may have recorded less of it
+/// ([`kind_read_part`], [`get_local_constant_infos`]). No environment is at hand to tell whether it is
+/// an import's: it is recorded in the frame whichever it is (no edit of the file changes an
+/// imported one).
+pub(crate) fn record_info(n: &Name) {
+    if slean_record::wants_reads() {
+        let name = keyed::name_fp(n);
+        slean_record::import_reads::record_imported(name, ConstPart::Body);
+        slean_record::record_local(name, ConstPart::Body);
+    }
+}
+/// spec 031 FR88, spec 043 FR5: records what compiled code can read of the environment through the
+/// value `v` it takes out of a task: every constant through the kernel's environment
+/// (`env.checked.get`), all of one through its info (`c.constInfo.get`). The runtime tells of every
+/// task's value, whichever code projected the task from its structure: a value of another shape is
+/// neither.
+fn record_task_value(v: &Obj) {
+    use lean_types::lean::data::s_map::kinds::SMap;
+    use lean_types::lean::environment::kinds::KernelEnvironment;
+    if !slean_record::wants_reads() {
+        return;
+    }
+    let kenv = v.downcast::<KernelEnvironment>().is_some_and(|k| {
+        k.constants()
+            .as_obj()
+            .downcast::<SMap<Obj, Obj>>()
+            .is_some()
+    });
+    if kenv {
+        slean_record::record_consts(ConstPart::Body);
+    } else if let Some(n) = info_name(v) {
+        record_info(n);
+    }
+}
+/// The name of the constant whose `ConstantInfo` the object `v` is, `None` for any other object.
+fn info_name(v: &Obj) -> Option<&Name> {
+    use lean_types::lean::declaration::{ConstantValApi as _, kinds};
+    // One field, the kind's value, which begins with its `ConstantVal`.
+    let [val] = v
+        .downcast::<kinds::ConstantInfo>()?
+        .as_obj()
+        .ctor()?
+        .fields()
+    else {
+        return None;
+    };
+    let sig = val.ctor()?.fields().first()?;
+    let name = sig.downcast::<kinds::ConstantVal>()?.name();
+    is_name(name.as_obj()).then_some(name)
+}
+/// Whether the object `o` is a `Name`: every one of its components is one's.
+fn is_name(mut o: &Obj) -> bool {
+    use lean_types::init::prelude::kinds::Name;
+    while o.unbox() != Some(0) {
+        let Some(c) = o.downcast::<Name>().and_then(|n| n.as_obj().ctor()) else {
+            return false;
+        };
+        let [pre, part] = c.fields() else {
+            return false;
+        };
+        // `str`, or `num` (a `Nat`: a scalar or a big number)
+        let is_part = if c.tag() == 1 {
+            part.is_string()
+        } else {
+            part.is_scalar() || part.tag() == Some(slean_rt::lean::LeanMPZ as u8)
+        };
+        if !is_part {
+            return false;
+        }
+        o = pre;
+    }
+    true
+}
+/// Has the runtime tell [`record_task_value`] what compiled code takes out of tasks: before a
+/// process records its first read.
+pub fn record_task_reads() {
+    lean_obj::containers::on_compiled_task_read(record_task_value);
 }
 fn aci_of(c: ConstantInfo) -> AsyncConstantInfo {
     let kind = constant_kind_of(&c);
@@ -1652,12 +1757,16 @@ fn module_names_memo(header: &EnvironmentHeader) -> LArray<Name> {
         names
     })
 }
-/// `Environment.toKernelEnv env` (`lean_elab_environment_to_kernel_env`): `checked.get`.
+/// `Environment.toKernelEnv env` (`lean_elab_environment_to_kernel_env`): `checked.get`, for
+/// compiled code: a read of every constant, whole, since the code's own lookups in it are not
+/// recorded (spec 043 FR5). A Rust caller reads `env.checked().get()` and records what it looks at
+/// ([`kernel_find`], [`constants_up_to`]).
 #[lean_obj::lean_export(
     "Lean.Environment.toKernelEnv",
     symbol = "lean_elab_environment_to_kernel_env"
 )]
 pub fn to_kernel_env(env: LeanEnvironment) -> KernelEnvironment {
+    slean_record::record_consts(ConstPart::Body);
     env.checked().get().clone()
 }
 /// `Environment.setExporting env isExporting`: ignored outside the module system.
@@ -1762,10 +1871,17 @@ pub fn import_env_q(env: LeanEnvironment) -> LOption<LeanEnvironment> {
 pub fn unlock_async(env: LeanEnvironment) -> LeanEnvironment {
     env.with_async_ctx_q(LOption::from_option(None))
 }
-/// `Environment.constants env`: the kernel's (blocks on `checked`).
+/// `Environment.constants env`: the kernel's (blocks on `checked`), for compiled code: a read of
+/// every constant, whole (as [`to_kernel_env`]).
 #[lean_obj::lean_export("Lean.Environment.constants")]
 pub fn constants(env: LeanEnvironment) -> ConstMap {
-    env.checked().get().constants().clone()
+    constants_up_to(&env, ConstPart::Body).clone()
+}
+/// `env.constants` for Rust callers, lent: a read of every constant, each up to its `part`, which
+/// the caller looks at no further than.
+pub fn constants_up_to(env: &LeanEnvironment, part: ConstPart) -> &ConstMap {
+    slean_record::record_consts(part);
+    env.checked().get().constants()
 }
 
 /// `Environment.const2ModIdx env`: the kernel's (blocks on `checked`; v4.37 has
@@ -2119,7 +2235,9 @@ fn find_rec_and_parent(
 
 /// `Environment.getLocalConstantInfos env skipTheoremSubDecls`: the branch's constants in the order
 /// they were added, each nested set after its constant (unless a theorem's under
-/// `skipTheoremSubDecls`), each name once.
+/// `skipTheoremSubDecls`), each name once. A read of every constant's interface: an unfinished one's
+/// value is behind its task, whose readers record it ([`aci_to_constant_info`], and compiled code's
+/// `Task.get`, [`record_task_value`]).
 #[lean_obj::lean_export("Lean.Environment.getLocalConstantInfos", world, boxed)]
 pub fn get_local_constant_infos(
     env: &LeanEnvironment,
@@ -2144,6 +2262,7 @@ pub fn get_local_constant_infos(
             }
         }
     }
+    slean_record::record_consts(ConstPart::Interface);
     let mut acc = Vec::new();
     let mut seen = std::collections::HashSet::new();
     go(
@@ -2535,11 +2654,8 @@ pub fn add_decl_core(
     };
     for n in crate::data::vocab::declaration::get_names(decl.clone()).iter() {
         env = register_const_added(env, n.clone());
-        let kenv = env.checked().get().clone();
-        let Some(info) = crate::env::environment::kernel_find_q(kenv, n.clone())
-            .get()
-            .cloned()
-        else {
+        let kenv = env.checked().get();
+        let Some(info) = kenv.constants().find_prime(n).cloned() else {
             continue;
         };
         env = add_sync_async_const(env, info);
@@ -3293,7 +3409,7 @@ pub fn promise_checked_result_commit_checked(
         return Obj::boxed(0);
     }
     lean_types::externs::init::system::promise::resolve(
-        to_kernel_env(env),
+        env.checked().get().clone(),
         res.checked_env_promise(),
     );
     Obj::boxed(0)
@@ -3363,9 +3479,15 @@ lean_obj::import! {
 
 lean_obj::import! {
     /// `Task.map f t prio sync` (lean.h's `lean_task_map`: not kept alive).
-    fn task_map_core_e(f: Obj, t: Obj, prio: u32, sync: u8, keep_alive: u8) -> Obj = "lean_task_map_core";
+    fn task_map_core(f: Obj, t: Obj, prio: u32, sync: u8, keep_alive: u8) -> Obj = "lean_task_map_core";
     pap fn kernel_reset_diag_pap() -> Closure = "l_Lean_Kernel_Environment_resetDiag" / 1;
     pap fn set_main_module_lam_0_pap(m: Obj) -> Closure = "l_Lean_Environment_setMainModule___lam__0" / 2;
+}
+
+/// `Task.map` of a port's own closure over one of the environment's tasks: no read of its value by
+/// compiled code ([`record_task_value`]).
+fn task_map_core_e(f: Obj, t: Obj, prio: u32, sync: u8, keep_alive: u8) -> Obj {
+    slean_rt::task_reads::by_ports(|| task_map_core(f, t, prio, sync, keep_alive))
 }
 
 /// `modifyCheckedAsync env f` (private): `f` over the checked environment (a synchronous task
@@ -3676,7 +3798,7 @@ pub fn set_def_height_override(
 
 lean_obj::import! {
     /// `Task.bind x f prio sync` (lean.h's `lean_task_bind`: not kept alive).
-    fn task_bind_core_e(x: Obj, f: Obj, prio: u32, sync: u8, keep_alive: u8) -> Obj = "lean_task_bind_core";
+    fn task_bind_core(x: Obj, f: Obj, prio: u32, sync: u8, keep_alive: u8) -> Obj = "lean_task_bind_core";
     pap fn pc_lam_0_pap(env: Obj) -> Closure = "l_Lean_Environment_promiseChecked___lam__0___boxed" / 2;
     pap fn pea_lam_0_pap(add: Obj, b: Obj) -> Closure =
         "l_Lean_PersistentEnvExtension_addEntry___redArg___lam__0" / 3;
@@ -3755,6 +3877,11 @@ lean_obj::global! {
     /// `TypeName AsyncConsts` (the `deriving TypeName` instance), packed with `.mk` into `Dynamic`.
     pub static ASYNC_CONSTS_TYPE_NAME: Obj =
         "l___private_Lean_Environment_0__Lean_instTypeNameAsyncConsts";
+}
+
+/// [`task_map_core_e`] for `Task.bind`.
+fn task_bind_core_e(x: Obj, f: Obj, prio: u32, sync: u8, keep_alive: u8) -> Obj {
+    slean_rt::task_reads::by_ports(|| task_bind_core(x, f, prio, sync, keep_alive))
 }
 
 fn task_map_sync(f: Obj, t: Obj) -> Obj {
@@ -4282,12 +4409,14 @@ pub fn commit_check_env(
     )) {
         commit_const(res.clone(), env.clone(), LOption::none(), LOption::none())?;
     }
-    slean_init::system::init::system::io::base_io_chain_task(
-        ::lean_obj::retype(env.checked().clone()),
-        chain.into_obj(),
-        Nat::small(0),
-        true,
-    );
+    slean_rt::task_reads::by_ports(|| {
+        slean_init::system::init::system::io::base_io_chain_task(
+            ::lean_obj::retype(env.checked().clone()),
+            chain.into_obj(),
+            Nat::small(0),
+            true,
+        )
+    });
     Ok(())
 }
 
@@ -5206,15 +5335,17 @@ pub fn realize_const(
             rc_lam_5_pap(ex_promise.clone().into_obj(), res.replay_kernel().clone()),
             rc_lam_6_pap(new_priv.into_obj()),
         );
-        let checked = lean_types::externs::init::system::io::base_io_bind_task::<
-            KernelEnvironment,
-            KernelEnvironment,
-        >(
-            env1.checked().clone(),
-            bind_fn.into_obj(),
-            Nat::small(0),
-            true,
-        );
+        let checked = slean_rt::task_reads::by_ports(|| {
+            lean_types::externs::init::system::io::base_io_bind_task::<
+                KernelEnvironment,
+                KernelEnvironment,
+            >(
+                env1.checked().clone(),
+                bind_fn.into_obj(),
+                Nat::small(0),
+                true,
+            )
+        });
         let all = task_map_core_e(
             all_fn.into_obj(),
             env1.all_realizations().clone().into_obj(),
@@ -5354,10 +5485,10 @@ pub fn replay_kernel_port(
     }
     for c in consts.iter() {
         let name = c.const_info().name().clone();
-        if skip_existing && kernel_find_q(kenv.clone(), name.clone()).get().is_some() {
+        if skip_existing && kenv.constants().contains(&name) {
             continue;
         }
-        let info = crate::env::environment::aci_to_constant_info(c.const_info().clone());
+        let info = c.const_info().const_info().get().clone();
         if crate::data::vocab::declaration::is_unsafe(&info) {
             // unsafe declarations need no check (nor survive one, from the old code generator)
             kenv = kernel_add(kenv, info);

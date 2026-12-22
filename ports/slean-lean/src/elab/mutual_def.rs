@@ -4124,10 +4124,12 @@ pub fn elab_mutual_def_elab_async(
             .clone()
             .into_obj()
     });
-    let ktask = lean_types::externs::init::system::io::base_io_map_task::<
-        lean_types::lean::environment::KernelEnvironment,
-        lean_types::lean::language::basic::SnapshotTree,
-    >(f.into_obj(), checked, Nat::from_u64(0), false);
+    let ktask = slean_rt::task_reads::by_ports(|| {
+        lean_types::externs::init::system::io::base_io_map_task::<
+            lean_types::lean::environment::KernelEnvironment,
+            lean_types::lean::language::basic::SnapshotTree,
+        >(f.into_obj(), checked, Nat::from_u64(0), false)
+    });
     crate::env::core_m_ops::log_snapshot_task(
         m.inner_mut().inner_mut(),
         SnapshotTask::mk(

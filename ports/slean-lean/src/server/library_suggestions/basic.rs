@@ -719,7 +719,8 @@ pub fn current_file(
     use lean_types::lean::data::s_map::SMapApi as _;
     let env = m.env();
     let max = max_count(&cfg);
-    let constants = crate::env::environment::constants(env.clone());
+    let constants =
+        crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
     let mut names: Vec<Name> = Vec::new();
     // `for (name, _) in env.constants.map₂`, in the map's order.
     slean_rt::containers::phash_map::raw::foldl(constants.map2(), (), |(), k, _| {

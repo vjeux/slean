@@ -136,6 +136,8 @@ struct NormQueryKey {
 /// Per-thread `Sym.synthInstance?` fast cache (spec 027 FR26).
 struct SymSynthCache {
     session_id: u64,
+    /// Whose reads its answers were found with ([`slean_record::reader`]).
+    reader: u64,
     header_addr: usize,
     header_obj: Option<Obj>,
     tracked_gen: u64,
@@ -162,6 +164,7 @@ impl Default for SymSynthCache {
     fn default() -> Self {
         Self {
             session_id: 0,
+            reader: 0,
             header_addr: 0,
             header_obj: None,
             tracked_gen: 0,
@@ -196,6 +199,7 @@ impl SymSynthCache {
         self.by_norm.clear();
         self.kept_objs.clear();
         self.session_id = slean_rt::session::bound_session_id();
+        self.reader = slean_record::reader();
         let header = crate::env::environment::header(env).into_obj();
         self.header_addr = header.addr();
         self.header_obj = Some(header);
@@ -224,7 +228,8 @@ impl SymSynthCache {
         let env_addr = env.as_obj().addr();
         let opts_addr = opts.addr();
         let sid = slean_rt::session::bound_session_id();
-        if self.session_id == sid
+        let same_reader = self.session_id == sid && self.reader == slean_record::reader();
+        if same_reader
             && self.last_env_addr == env_addr
             && self.opts_addr == opts_addr
             && self.config_key == config_key
@@ -237,7 +242,7 @@ impl SymSynthCache {
         let tracked_gen = crate::env::environment::tracked_gen(env)
             .to_u64()
             .unwrap_or(u64::MAX);
-        let log_ok = self.session_id == sid
+        let log_ok = same_reader
             && self.header_addr == header_addr
             && self.tracked_gen == tracked_gen
             && self.opts_addr == opts_addr

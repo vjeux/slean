@@ -1692,6 +1692,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         // spec 043 FR13: the check depends on the constant, whatever the environment holds of it.
         sink_const(&n);
         let Some(ci) = self.find(&n) else {
+            record_read(&n, None, false);
             return Ok(None);
         };
         // Only a constant literally present in `constants.map₁` (`env.is_imported_const`) is an
@@ -1709,7 +1710,13 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             if let Some(&s) = self.serials.get(&name) {
                 self.vouched.borrow_mut().insert(name, s);
             }
+            // With its value, when an earlier check asked for it: this one unfolds the constant
+            // without asking.
+            record_read(&n, Some(&ci), has_value(c));
             return Ok(Some(c.clone()));
+        }
+        if local_const {
+            record_read(&n, Some(&ci), self.theorems);
         }
         // A memo of this load's own: the overlay's ids may not outlive the session. What the
         // store's memo holds has the store's ids, which every session's overlay has.
@@ -1776,13 +1783,20 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         if let Some(&s) = self.vouched.borrow().get(&name) {
             return s == serial;
         }
-        let (Some((o, _)), Some(&s)) = (self.held.get(&name), self.serials.get(&name)) else {
+        let (Some((o, c)), Some(&s)) = (self.held.get(&name), self.serials.get(&name)) else {
             return false;
         };
-        s == serial
-            && self
-                .find(&lean_name(name, local, self.names))
-                .is_some_and(|ci| o.get().ptr_eq(ci.obj()))
+        if s != serial {
+            return false;
+        }
+        let n = lean_name(name, local, self.names);
+        let Some(ci) = self.find(&n).filter(|ci| o.get().ptr_eq(ci.obj())) else {
+            return false;
+        };
+        // The value kept from an earlier check was computed from the constant, and from its value
+        // if a check asked for that.
+        record_read(&n, Some(&ci), has_value(c));
+        true
     }
 
     /// The value of the definition, theorem or opaque constant `name` the kernel unfolds, which
@@ -1809,6 +1823,9 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         }
         self.values.set(self.values.get() + 1);
         let local_const = !self.env.is_imported_const(&n, &ci);
+        if local_const {
+            record_read(&n, Some(&ci), true);
+        }
         let ci = ci.into_obj();
         if local_const {
             self.locals_loaded.borrow_mut().push((name, ci.clone()));
@@ -1827,6 +1844,41 @@ fn sink_const(n: &lean_types::init::prelude::Name) {
             slean_record::keyed::name_fp(n),
             slean_record::ConstPart::Body,
         );
+    }
+}
+
+/// spec 031 FR88, spec 043 FR5: records what a check reads of `n`, one of the file's constants
+/// (`None`: a constant the environment lacks): all of it, or a theorem's statement alone unless the
+/// check has its proof (`value`), which it asks for only to unfold the theorem. In the frame of the
+/// command whose declaration is checked; a speculative check, which runs in none, keeps it for the
+/// check it stands in for ([`crate::spec::consume`]).
+fn record_read(n: &Name, ci: Option<&LInfo>, value: bool) {
+    if crate::spec::recording() {
+        if value {
+            crate::spec::record_value(n);
+        }
+    } else if slean_record::active() {
+        slean_record::record_local(slean_record::keyed::name_fp(n), part_read(ci, value));
+    }
+}
+
+/// The part of the constant `ci` a check reads, with its value or without ([`record_read`]).
+pub(crate) fn part_read(ci: Option<&LInfo>, value: bool) -> slean_record::ConstPart {
+    use slean_record::ConstPart;
+    match ci.map(LInfo::view) {
+        None => ConstPart::Kind,
+        Some(LInfoView::ThmInfo { .. }) if !value => ConstPart::Interface,
+        Some(_) => ConstPart::Body,
+    }
+}
+
+/// Whether a definition's, theorem's or opaque constant's record holds its value.
+fn has_value(c: &ConstantInfo) -> bool {
+    match c {
+        ConstantInfo::Defn(d) => d.value != ExprId::NONE,
+        ConstantInfo::Thm(t) => t.value != ExprId::NONE,
+        ConstantInfo::Opaque(o) => o.value != ExprId::NONE,
+        _ => false,
     }
 }
 

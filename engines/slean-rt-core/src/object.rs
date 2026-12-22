@@ -626,7 +626,7 @@ unsafe fn push_children(
                 }
                 lean_dec(f);
             }
-            LeanTask => push(lean_task_get(o)),
+            LeanTask => push(crate::task::task_value(o)),
             LeanPromise => push((*lean_to_promise(o)).m_result as *mut lean_object),
             LeanClosure => {
                 let it = lean_closure_arg_cptr(o);

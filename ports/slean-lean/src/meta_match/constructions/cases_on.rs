@@ -126,7 +126,8 @@ pub fn mk_cases_on(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
             let decl = match via_projs {
                 Some(d) => Declaration::defn_decl(d),
                 None => {
-                    let kenv = crate::env::environment::to_kernel_env(m.env().clone());
+                    // `toKernelEnv`; the inductive type was read by the attempt above.
+                    let kenv = m.env().checked().get().clone();
                     let r =
                         lean_types::externs::lean::meta::constructions::cases_on::mk_cases_on_imp(
                             kenv, decl_name,

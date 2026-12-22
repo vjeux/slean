@@ -9,6 +9,7 @@
 //! final diagnostics are published when it ends, and a difference from the fast report turns the
 //! fast path off for the worker's life. The decisions are slean-reuse's.
 
+use crate::reuse::batch::{Recordings, merged, settled_recordings};
 use crate::reuse::{fast, lean as rl};
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
@@ -42,7 +43,7 @@ struct Kept {
     text: String,
     file_map: Shared<lean_types::lean::data::position::FileMap>,
     snap: Shared<HeaderParsedSnapshot>,
-    recs: Arc<HashMap<u64, Recording>>,
+    recs: Arc<Recordings>,
     /// The references the reporter sent the watchdog for the version (its `.ilean` data), once
     /// computed: the reporter keeps the version first, so that the next version's decision finds
     /// it at once, and computes them after.
@@ -66,6 +67,8 @@ struct Fast {
     /// Why the fast path was turned off for the rest of the worker's life.
     off: Mutex<Option<String>>,
     kept: Mutex<Option<Kept>>,
+    /// The latest version the worker started.
+    latest: std::sync::atomic::AtomicU64,
     /// The latest version's decision: an earlier one still running stops waiting.
     generation: std::sync::atomic::AtomicU64,
 }
@@ -83,6 +86,7 @@ pub fn begin() {
     if FAST.with(|f| f.enabled.swap(true, Ordering::Relaxed)) {
         return;
     }
+    crate::reuse::batch::install_read_hooks();
     let (capture, enter, exit, release) = slean_record::task_context_hooks();
     slean_rt::task_context::set_task_context_hooks(slean_rt::task_context::TaskContextHooks {
         capture,
@@ -110,11 +114,12 @@ pub fn turn_off(why: String) {
     FAST.with(|f| *lock(&f.off) = Some(why));
 }
 
-/// The recording collected for `cmd`: its own elaboration's frame, once settled. The frame is
-/// matched by the command's syntax itself: a version cancelled midway may have left a frame for
-/// the same text at the same position, missing the reads it never made, and another version's
-/// elaboration of it read another environment.
-fn collected_for(cmd: &CommandParsedSnapshot) -> Option<Recording> {
+/// The recording collected for `cmd`: its own elaboration's frame, once settled, or, when its run
+/// spliced it from an earlier version (spec 043 FR12), that version's. The frame is matched by the
+/// command's syntax itself: a version cancelled midway may have left a frame for the same text at
+/// the same position, missing the reads it never made, and another version's elaboration of it
+/// read another environment.
+fn collected_for(cmd: &CommandParsedSnapshot) -> Option<Arc<Recording>> {
     crate::reuse::batch::with_stash(|stash| {
         stash
             .iter()
@@ -134,9 +139,8 @@ fn collected_unsettled(cmd: &CommandParsedSnapshot) -> bool {
 }
 
 /// Keeps the version whose report just ended (`snap` processing the text of `file_map`), with its
-/// commands' recordings: collected during its run, kept from the last version for the commands that
-/// end before the first difference (the same text after the same text), or, for the commands its
-/// run spliced from the last version (spec 043 FR12), those commands' recordings. A command whose
+/// commands' recordings: collected during its run ([`collected_for`]), or kept from the last version
+/// for the commands that end before the first difference (the same text after the same text). A command whose
 /// frame a task still holds (a kernel check, a linter ending after the report) is waited for, up to
 /// 300 ms. Commands without one are left out, and an edit whose decision needs them declines.
 pub(crate) fn keep(
@@ -174,15 +178,13 @@ pub(crate) fn keep(
     let collect = || {
         let mut recs = HashMap::new();
         let mut unsettled = 0usize;
-        for (n, (c, &(start, end))) in cmds.cmds.iter().zip(&spans).enumerate() {
+        for (c, &(start, end)) in cmds.cmds.iter().zip(&spans) {
             let pos = start as u64;
-            let r = collected_for(c)
-                .or_else(|| {
-                    prev.as_ref()
-                        .filter(|_| end as u64 <= reused_below)
-                        .and_then(|(_, recs)| recs.get(&pos).cloned())
-                })
-                .or_else(|| crate::reuse::batch::spliced_recording(&cmds.cmds, n, pos));
+            let r = collected_for(c).or_else(|| {
+                prev.as_ref()
+                    .filter(|_| end as u64 <= reused_below)
+                    .and_then(|(_, recs)| recs.get(&pos).cloned())
+            });
             match r {
                 Some(r) => {
                     recs.insert(pos, r);
@@ -203,14 +205,16 @@ pub(crate) fn keep(
         return;
     }
     // The stash keeps what a later version may still claim: the frames of this version's commands
-    // that have not settled, and those of commands of versions still running (a later version's
-    // edited command, which this keep must not take from its decision). It drops this version's
-    // settled frames (their recordings are kept) and every frame no snapshot holds the syntax of
-    // any more (a cancelled version's).
+    // that have not settled, those of commands of versions still running (a later version's edited
+    // command), and, while one runs, those of the commands it took from this version: its decision
+    // is against an earlier kept version, whose edited commands they are. It drops this version's
+    // settled frames otherwise (their recordings are kept) and every frame no snapshot holds the
+    // syntax of any more (a cancelled version's).
+    let last = f.latest.load(Ordering::Relaxed) <= version;
     crate::reuse::batch::with_stash(|stash| {
         stash.retain(|c| {
-            !c.orphaned()
-                && !(c.settled() && cmds.cmds.iter().any(|cmd| c.is_for(cmd.stx().as_obj())))
+            let mine = || cmds.cmds.iter().any(|cmd| c.is_for(cmd.stx().as_obj()));
+            !c.orphaned() && !(last && c.settled() && mine())
         })
     });
     dlog(&format!(
@@ -249,6 +253,7 @@ pub(crate) fn arm_splice(new_file_map: &lean_types::lean::data::position::FileMa
         return;
     }
     let f = FAST.get();
+    f.latest.store(version, Ordering::Relaxed);
     let kept = lock(&f.kept);
     let Some(k) = kept.as_ref() else {
         return;
@@ -372,21 +377,6 @@ pub(crate) fn start(
     })
 }
 
-/// The recordings of several commands as one.
-fn merged<'a>(recs: impl Iterator<Item = &'a Recording>) -> Recording {
-    let mut m = Recording::default();
-    for r in recs {
-        m.reads.extend(r.reads.iter().cloned());
-        m.writes.extend(r.writes.iter().cloned());
-        m.added.extend(r.added.iter().cloned());
-        m.entries.extend(r.entries.iter().cloned());
-        m.opaque.extend(r.opaque.iter().cloned());
-        m.key_writes.extend(r.key_writes.iter().cloned());
-        m.whole.extend(r.whole.iter().cloned());
-    }
-    m
-}
-
 fn line_of(text: &str, at: usize) -> u64 {
     text.as_bytes()[..at]
         .iter()
@@ -399,7 +389,7 @@ fn line_of(text: &str, at: usize) -> u64 {
 fn decide(
     old_text: &str,
     old_snap: &HeaderParsedSnapshot,
-    old_recs: &HashMap<u64, Recording>,
+    old_recs: &Recordings,
     new_text: &str,
     new_snap: &HeaderParsedSnapshot,
     opts: &Options,
@@ -414,17 +404,19 @@ fn decide(
     if j >= last {
         return Err("no command after the edit".into());
     }
-    let recorded = |range: &[(usize, usize)], what: &str| -> Result<Vec<&Recording>, String> {
+    let recorded = |range: &[(usize, usize)], what: &str| -> Result<Vec<Arc<Recording>>, String> {
         range
             .iter()
             .map(|s| {
                 old_recs
                     .get(&(s.0 as u64))
+                    .cloned()
                     .ok_or_else(|| format!("{what} was not recorded"))
             })
             .collect()
     };
-    let later = recorded(&spans[j..last], "a later command")?;
+    // The end of the input among them: its module linters read what they like.
+    let later = recorded(&spans[j..=last], "a later command")?;
     let replaced = recorded(&spans[i..j], "an edited command")?;
     let cut = (spans[j].0 + new_text.len())
         .checked_sub(old_text.len())
@@ -439,7 +431,6 @@ fn decide(
     // it elaborated, so this waits for the edited commands only, not for the later commands (nor
     // for the splice that may give them, spec 043 FR12).
     let nc = rl::commands_to(new_snap, cut).ok_or("no commands after the edit")?;
-    let nspans = nc.spans(new_text.len());
     let k = nc.cmds.len();
     let ends_at_cut = match nc.cmds.last() {
         Some(c) => rl::byte_pos(c.parser_state().pos()) == cut,
@@ -455,30 +446,17 @@ fn decide(
     for c in i..k {
         let _ = nc.state_after(c);
     }
-    let deadline = Instant::now() + Duration::from_secs(2);
-    let mut new_recs = Vec::new();
-    // the decision runs in a task of the worker's session, whose collected commands it reads
-    for (c, &(_start, _)) in nc.cmds[i..k].iter().zip(&nspans[i..k]) {
-        let r = loop {
-            if let Some(r) = collected_for(c) {
-                break r;
-            }
-            if Instant::now() > deadline {
-                return Err("an edited command's new recording did not settle".into());
-            }
-            // A newer version's decision started, or the client went away: no one waits for this
-            // one.
-            if FAST.get().generation.load(Ordering::Relaxed) != generation
-                || slean_rt::session::interrupted()
-            {
-                return Err("a newer version superseded it".into());
-            }
-            std::thread::sleep(Duration::from_millis(2));
-        };
-        new_recs.push(r);
-    }
-    let old_rec = merged(replaced.iter().copied());
-    let new_rec = merged(new_recs.iter());
+    let stxs: Vec<Obj> = nc.cmds[i..k]
+        .iter()
+        .map(|c| c.stx().as_obj().clone())
+        .collect();
+    // A newer version's decision started, or the client went away: no one waits for this one.
+    let new_recs = settled_recordings(&stxs, Duration::from_secs(2), || {
+        FAST.get().generation.load(Ordering::Relaxed) != generation
+            || slean_rt::session::interrupted()
+    })?;
+    let old_rec = merged(&replaced);
+    let new_rec = merged(&new_recs);
     let effects = rl::changes(
         &oc.state_before(i),
         &oc.state_before(j),

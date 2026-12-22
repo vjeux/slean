@@ -13,7 +13,6 @@ use lean_types::prelude::*;
 
 lean_obj::import! {
     fn lean_environment_add(env: Obj, info: Obj) -> Obj = "lean_environment_add";
-    fn lean_environment_find(env: Obj, n: Obj) -> Obj = "lean_environment_find";
     fn lean_environment_mark_quot_init(env: Obj) -> Obj = "lean_environment_mark_quot_init";
     fn lean_kernel_record_unfold(d: Obj, n: Obj) -> Obj = "lean_kernel_record_unfold";
     fn lean_kernel_get_diag(env: Obj) -> Obj = "lean_kernel_get_diag";
@@ -136,12 +135,14 @@ impl Environment {
         Ok(r)
     }
 
-    /// The constant `lean_environment_find` answers, copied, its `Option` cell released
-    /// (`to_optional`).
+    /// `Kernel.Environment.find?` (`lean_environment_find`), which records nothing here: what of the
+    /// constant a check reads, its statement or its value, is the check's to record
+    /// ([`crate::nbe_bridge`]'s loader).
     fn lookup(&self, n: &Name) -> Option<ConstantInfo> {
-        let o = lean_environment_find(self.0.clone(), n.obj().clone());
-        lean_types::Option::<ConstantInfo>::cast_ref(&o)
-            .get()
+        use slean_rt::containers::const_map::ConstMapExt as _;
+        KernelEnvironment::cast_ref(&self.0)
+            .constants()
+            .find_prime(n)
             .cloned()
     }
 

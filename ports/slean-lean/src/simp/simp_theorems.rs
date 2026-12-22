@@ -201,7 +201,9 @@ fn is_rfl_theorem_core(
     if ci.kind() != ConstantKind::Thm {
         return Ok(false);
     }
-    // `let .thmInfo info ← traceBlock "isRflTheorem theorem body" constInfo | return false`.
+    // `let .thmInfo info ← traceBlock "isRflTheorem theorem body" constInfo | return false`: a
+    // read of its proof (spec 043 FR5).
+    crate::env::environment::record_info(decl_name);
     let info = crate::env::core_m_ops::trace_block(
         m,
         lean_obj::LString::new("isRflTheorem theorem body"),

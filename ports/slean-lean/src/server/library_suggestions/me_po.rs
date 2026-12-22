@@ -104,7 +104,8 @@ fn mepo_core(
     let mut accepted: Vec<Suggestion> = Vec::new();
     // `for (n, ci) in env.constants`: `map₁`, then `map₂` (v4.36's `SMap` and v4.37's `ConstMap`, whose
     // `map₁` holds the imported constants in tries).
-    let constants = crate::env::environment::constants(env.clone());
+    let constants =
+        crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Interface);
     let all: Vec<(Name, ConstantInfo)> = {
         use slean_rt::containers::const_map::ConstMapExt as _;
         constants.fold(Vec::new(), |mut v, n, ci| {

@@ -151,7 +151,7 @@ pub fn mk_module_data(
             .clone()
         }
     };
-    let kenv = crate::env::environment::to_kernel_env(env.clone());
+    let kenv = env.checked().get().clone();
     let constants: LArray<ConstantInfo> = if level == OLeanLevel::Private {
         fold_stage2(&kenv, LArray::new(), |cs: LArray<ConstantInfo>, _, c| {
             cs.push(ConstantInfo::cast_ref(c).clone())

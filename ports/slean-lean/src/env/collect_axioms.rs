@@ -70,9 +70,9 @@ impl M<'_> {
             c.clone(),
             LArray::from_vec(Vec::new()),
         );
+        // A read of the constant's proof or value (spec 043 FR5).
         let info: Option<ConstantInfo> =
-            crate::env::environment::kernel_find_q(self.kenv.clone(), c.clone())
-                .get()
+            crate::env::environment::kernel_find(self.kenv, c, slean_record::ConstPart::Body)
                 .cloned();
         if let Some(info) = info {
             match info.view() {

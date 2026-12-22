@@ -919,12 +919,7 @@ impl<O: Objects> Env for LeanEnv<O> {
 
     fn main_returns_uint32(&self) -> bool {
         // Reading the `ConstantInfo` of `main` in the kernel environment.
-        let kenv = slean_lean::env::environment::to_kernel_env(self.env().clone());
-        let o = slean_lean::env::environment::kernel_find_q(
-            kenv,
-            name_obj(intern(&Name::from_dotted("main"))),
-        );
-        o.get()
+        self.checked_constant(&name_obj(intern(&Name::from_dotted("main"))))
             .is_some_and(|ci| type_returns_uint32(LiveObj(raw(ci))).unwrap_or(false))
     }
 
@@ -976,13 +971,15 @@ impl<O: Objects> LeanEnv<O> {
             self.imported_module(f).is_some(),
             lean_types::externs::init::system::io::get_task_state(&self.env().checked()),
             || slean_lean::env::environment::find_imported(self.env(), &n),
-            || {
-                let kenv = slean_lean::env::environment::to_kernel_env(self.env().clone());
-                slean_lean::env::environment::kernel_find_q(kenv, n.clone())
-                    .get()
-                    .cloned()
-            },
+            || self.checked_constant(&n).cloned(),
         )
+    }
+
+    /// `env.checked.get.find? n`, which records no read: what a program computes does not depend on
+    /// what its compiler reads of a constant's type.
+    fn checked_constant(&self, n: &LName) -> Option<&lean_types::lean::declaration::ConstantInfo> {
+        use slean_rt::containers::const_map::ConstMapExt as _;
+        self.env().checked().get().constants().find_prime(n)
     }
 }
 

@@ -198,7 +198,7 @@ fn compute_imported_relevant_constants(
 ) -> R<LArray<lean_types::Prod<Name, LArray<Name>>>> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let env = c.env();
-    let constants = crate::env::environment::constants(env.clone());
+    let constants = env.checked().get().constants();
     // `env.constants.map₁.keysArray.filter`; from v4.37 `env.constants.map₁.foldl (fun cs n _ =>
     // cs.push n) #[] |>.filter` (the imported constants in their tries' order).
     let keys: Vec<Name> = {

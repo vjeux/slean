@@ -36,7 +36,7 @@ fn env(m: &mut CoreM<'_>) -> LeanEnvironment {
 
 /// The declarations of the current module, in `map₂`'s fold order.
 fn decls_in_curr_module(env: &LeanEnvironment) -> Vec<Name> {
-    let consts = crate::env::environment::constants(env.clone());
+    let consts = crate::env::environment::constants_up_to(env, slean_record::ConstPart::Exists);
     let map2 = PersistentHashMap::<Name, ConstantInfo>::from_obj(consts.map2().clone());
     map2.foldl(Vec::new(), |mut r, k, _| {
         r.push(k.clone());
@@ -57,7 +57,7 @@ pub fn get_decls_in_curr_module(m: &mut CoreM<'_>) -> Vec<Name> {
 pub fn get_all_decls(m: &mut CoreM<'_>) -> Vec<Name> {
     let env = env(m);
     let init = decls_in_curr_module(&env);
-    let consts = crate::env::environment::constants(env);
+    let consts = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
     consts.map1().fold(init, |mut r, k, _| {
         r.push(k.clone());
         r
@@ -75,7 +75,7 @@ pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
         .map(|n| crate::data::data::name::is_prefix_of(pkg, n))
         .collect();
     let c2m = crate::env::environment::const2_mod_idx(env.clone());
-    let consts = crate::env::environment::constants(env);
+    let consts = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
     consts.map1().fold(init, |mut decls, k, _| {
         // `modules[env.const2ModIdx[declName]?.get!]!`.
         let idx = c2m.get(k).cloned().unwrap_or_else(|| Nat::small(0));
