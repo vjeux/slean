@@ -27,10 +27,6 @@ pub const PROCESS_WIDE: &[&str] = &[
     "-Dmax_memory",
 ];
 
-/// spec 043 FR8: the snapshot options, which the session server declines: such a run is a process of
-/// its own, as Lake runs it.
-const SNAPSHOTS: &[&str] = &["--incr-load", "--incr-save"];
-
 /// Why the command line `argv` (run in `cwd`) cannot run here, if it cannot: an option that
 /// changes the process ([`PROCESS_WIDE`]), or a setup file (`--setup FILE`, as Lake passes a
 /// module's plugins and dynamic libraries) that loads plugins or dynamic libraries, which would
@@ -59,21 +55,6 @@ pub fn declined(argv: &[String], cwd: &Path) -> Option<String> {
                 .is_some_and(|a| !a.is_empty())
         })
         .map(|k| format!("its setup file loads {k}"))
-}
-
-/// spec 044 FR23: why the session server cannot run the command line `argv` (run in `cwd`) as a
-/// session, if it cannot: what a lake worker declines ([`declined`]), but `--worker`, a language
-/// server's file worker, whose standard streams are its session's.
-pub fn served(argv: &[String], cwd: &Path) -> Result<(), String> {
-    if let Some(a) = argv.iter().find(|a| {
-        SNAPSHOTS
-            .iter()
-            .any(|o| *a == o || a.strip_prefix(o).is_some_and(|r| r.starts_with('=')))
-    }) {
-        return Err(format!("a run with {a} is a process of its own"));
-    }
-    let argv: Vec<String> = argv.iter().filter(|a| *a != "--worker").cloned().collect();
-    declined(&argv, cwd).map_or(Ok(()), Err)
 }
 
 /// The setup file of the command line `argv` run in `cwd` (`--setup FILE` or `--setup=FILE`).

@@ -2407,13 +2407,11 @@ struct Bar {
 }
 
 /// The bars of the runs of `import Lean` (spec 017 DEC-7, `import_runs`), the Lean core one package
-/// pack (spec 035 FR8). By itself (no session server), an import of the core pack builds the whole
-/// closure's environment, on eight threads (spec 017 FR58): 6.8-7.3 s user (1.2-1.3 s wall) and
+/// pack (spec 035 FR8). An import of the core pack builds the whole closure's environment, on eight threads (spec 017 FR58): 6.8-7.3 s user (1.2-1.3 s wall) and
 /// 3.2 GB at its peak on Linux x86_64 (176 threads; perf-db, Dec 18, v4.36.0-slean.1.6.0's
 /// candidate); the first run of a release (its cold bar) pays the same, its core unpacked by the
-/// bootstrapper. Served by the session server (Linux), it is a session's import of the parts the
-/// server built for its first run (spec 044 FR23). The 1.5.0 release's image hit, which a core
-/// pack has no use for, was 0.07 s and 433 MB on macOS; no release does worse than its bars.
+/// bootstrapper. The 1.5.0 release's image hit, which a core pack has no use for, was 0.07 s and
+/// 433 MB on macOS; no release does worse than its bars.
 const COLD_IMPORT_BAR: Bar = Bar {
     user_s: 70.0,
     rss_mib: 4608,
@@ -2437,17 +2435,13 @@ const BY_ITSELF_IMPORT_BAR_INTEL_MAC: Bar = Bar {
     user_s: 32.0,
     rss_mib: 4608,
 };
-const WARM_IMPORT_BAR: Bar = Bar {
-    user_s: 1.0,
-    rss_mib: 2048,
-};
 
-/// The bars of the three `import Lean` runs of the toolchain `tc` (cold, image save, image load) on
+/// The bars of the two `import Lean` runs of the toolchain `tc` (the first, and again) on
 /// `platform` (the machine verifying it): those of a release's Lean core held as a value store (spec
 /// 038 DEC-2). A toolchain without one
 /// (a gate build smoked by hand) decodes the core's .olean files on every import, warm or not, and
 /// is not barred.
-fn import_bars(tc: &Path, platform: Option<Platform>) -> [Option<Bar>; 3] {
+fn import_bars(tc: &Path, platform: Option<Platform>) -> [Option<Bar>; 2] {
     if tc
         .join("lib/lean")
         .join(slean_pack::install::CORE)
@@ -2464,10 +2458,9 @@ fn import_bars(tc: &Path, platform: Option<Platform>) -> [Option<Bar>; 3] {
             } else {
                 BY_ITSELF_IMPORT_BAR
             }),
-            Some(WARM_IMPORT_BAR),
         ]
     } else {
-        [None; 3]
+        [None; 2]
     }
 }
 
@@ -2527,43 +2520,23 @@ fn machine() -> String {
     format!("{model}, {threads} threads")
 }
 
-/// The variable that makes a `lean` run by itself what it would ask the session server for
-/// (slean-driver's `session_server::OFF`): a platform without the server's path (spec 044 FR23).
-const SERVER_OFF: &str = "SLEAN_INTERNAL_NO_SESSION_SERVER";
-
-/// What a `lean` that the session server served logs (`SLEAN_LOG=session-server`): `the server
-/// used <user> s user, <system> s system while the run ran, peak <kb> KB`, the server's usage over
-/// the run's session.
-const SERVER_USED: &str = "the server used ";
-
-/// spec 035 FR8, spec 044 FR23, spec 017 DEC-7: the runs of `import Lean` a release's smoke bars,
-/// its Lean core one package pack, with a cache of their own (`cache_env`: a HOME, and on Windows a
-/// LOCALAPPDATA, of their own), on every platform: two by themselves (`SERVER_OFF`: the only path
-/// off Linux, and any `lean` no server serves), the first under the cold bar, on Unix (`unix`)
-/// under a shell's open-file limit (256, launchd's default on macOS: a fill once kept a file open
-/// per module and failed with "Too many open files", olean/db, Dec 14), the second under the
-/// by-itself bar; with a session server (`served`: Linux's, on by default there), three more in its
-/// environment (`SLEAN_LOG=session-server`): the environment's first run, by itself (its server
-/// starting beside it, spec 044 FR23), then two served, each expecting the server's usage, the
-/// second under the warm bar, the server's user time counted. `lean` is the toolchain's,
-/// `lean_path` its path for the shell.
+/// spec 035 FR8, spec 017 DEC-7: the runs of `import Lean` a release's smoke bars, its Lean core one
+/// package pack, with a cache of their own (`cache_env`: a HOME, and on Windows a LOCALAPPDATA, of
+/// their own), on every platform: the first under the cold bar, on Unix (`unix`) under a shell's
+/// open-file limit (256, launchd's default on macOS: a fill once kept a file open per module and
+/// failed with "Too many open files", olean/db, Dec 14), the second under the by-itself bar. `lean`
+/// is the toolchain's, `lean_path` its path for the shell.
 fn import_runs<'a>(
     unix: bool,
-    served: bool,
     lean: PathBuf,
     lean_path: &'a str,
     elab: &'a Path,
     cache_env: &[(&'a str, &'a str)],
-    [cold_bar, by_itself_bar, warm_bar]: [Option<Bar>; 3],
+    [cold_bar, by_itself_bar]: [Option<Bar>; 2],
 ) -> Vec<SmokeStep<'a>> {
-    let with = |k: &'a str, v: &'a str| {
-        let mut env = cache_env.to_vec();
-        env.push((k, v));
-        env
-    };
     let (cold_label, cold_exe, cold_args): (&str, PathBuf, Vec<&str>) = if unix {
         (
-            "lean ImportLean.lean (by itself, at most 256 open files)",
+            "lean ImportLean.lean (at most 256 open files)",
             PathBuf::from("/bin/sh"),
             vec![
                 "-c",
@@ -2574,72 +2547,31 @@ fn import_runs<'a>(
         )
     } else {
         (
-            "lean ImportLean.lean (by itself)",
+            "lean ImportLean.lean",
             lean.clone(),
             vec!["ImportLean.lean"],
         )
     };
-    let mut runs: Vec<SmokeStep<'a>> = vec![
+    vec![
         (
             cold_label,
             cold_exe,
             cold_args,
             elab,
             vec![],
-            with(SERVER_OFF, "1"),
+            cache_env.to_vec(),
             cold_bar,
         ),
         (
-            "lean ImportLean.lean (by itself, again)",
+            "lean ImportLean.lean (again)",
             lean.clone(),
             vec!["ImportLean.lean"],
             elab,
             vec![],
-            with(SERVER_OFF, "1"),
+            cache_env.to_vec(),
             by_itself_bar,
         ),
-    ];
-    if served {
-        runs.push((
-            "lean ImportLean.lean (its environment's first run, by itself, starting its session server)",
-            lean.clone(),
-            vec!["ImportLean.lean"],
-            elab,
-            vec![],
-            with("SLEAN_LOG", "session-server"),
-            None,
-        ));
-        runs.push((
-            "lean ImportLean.lean (served by the session server its first run started)",
-            lean.clone(),
-            vec!["ImportLean.lean"],
-            elab,
-            vec![SERVER_USED.into()],
-            with("SLEAN_LOG", "session-server"),
-            None,
-        ));
-        runs.push((
-            "lean ImportLean.lean (served by its session server)",
-            lean,
-            vec!["ImportLean.lean"],
-            elab,
-            vec![SERVER_USED.into()],
-            with("SLEAN_LOG", "session-server"),
-            warm_bar,
-        ));
-    }
-    runs
-}
-
-/// spec 044 FR23: the session server's user time over a run's session, from what its `lean`
-/// logged (`SLEAN_LOG=session-server`'s `the server used <user> s user, ...`); 0 when it logged
-/// none.
-fn server_user_s(stderr: &str) -> f64 {
-    stderr
-        .lines()
-        .filter_map(|l| l.split(SERVER_USED).nth(1))
-        .filter_map(|r| r.split(' ').next()?.parse::<f64>().ok())
-        .sum()
+    ]
 }
 
 /// spec 035 FR5: a failing smoke step's error `e`, followed by the lines of the steps that `passed`
@@ -2746,7 +2678,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         bin_tool("lean").display().to_string(),
         home256.display().to_string(),
     );
-    let [cold_bar, by_itself_bar, warm_bar] = import_bars(tc, Platform::host());
+    let [cold_bar, by_itself_bar] = import_bars(tc, Platform::host());
     let machine = machine();
     let mut steps: Vec<SmokeStep> = vec![(
         "lean --version",
@@ -2763,13 +2695,11 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     }
     steps.extend(import_runs(
         cfg!(unix),
-        // No session server runs a `lean` (spec 044 FR23).
-        false,
         bin_tool("lean"),
         &lean_path,
         elab.as_path(),
         &cache_env,
-        [cold_bar, by_itself_bar, warm_bar],
+        [cold_bar, by_itself_bar],
     ));
     if cfg!(unix) {
         steps.push((
@@ -2825,11 +2755,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
                 "slean smoke jit: 11997".into(),
                 "slean smoke tasks: 48028 12004".into(),
             ],
-            vec![
-                ("LEAN_PATH", proj_lib_s.as_str()),
-                ("SLEAN_LOG", "jit"),
-                (SERVER_OFF, "1"),
-            ],
+            vec![("LEAN_PATH", proj_lib_s.as_str()), ("SLEAN_LOG", "jit")],
             None,
         ),
         (
@@ -3003,8 +2929,6 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
                 "smoke `{label}`: {st}, missing {missing:?}\nstdout:\n{stdout}\nstderr:\n{stderr}"
             ));
         }
-        // spec 044 FR23: a served run's user time is its session's in the server too.
-        let user_s = user_s + server_user_s(&stderr);
         let secs = t0.elapsed().as_secs_f64();
         out.push(match bar {
             None => format!("ok: {label} ({secs:.1} s)"),
@@ -3045,7 +2969,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
                 vec!["ReadMany.lean"],
                 projc.as_path(),
                 vec![format!("slean smoke many: {answer}")],
-                vec![("LEAN_PATH", projc_lib_s.as_str()), (SERVER_OFF, "1")],
+                vec![("LEAN_PATH", projc_lib_s.as_str())],
                 None,
             )
         };
@@ -4633,14 +4557,14 @@ mod tests {
                 .all(Option::is_none)
         );
         std::fs::write(tc.join("lib/lean").join(slean_pack::install::CORE), b"").unwrap();
-        let [cold, by_itself, warm] = import_bars(&tc, Some(Platform::Linux));
+        let [cold, by_itself] = import_bars(&tc, Some(Platform::Linux));
         assert_eq!(cold.map(|b| b.user_s), Some(COLD_IMPORT_BAR.user_s));
         // Intel macOS runners take twice the user time (56-74 s for a fill, Dec 16): their own
         // cold and by-itself bars.
-        let [intel, intel_by_itself, _] = import_bars(&tc, Some(Platform::Darwin));
+        let [intel, intel_by_itself] = import_bars(&tc, Some(Platform::Darwin));
         assert_eq!(intel.map(|b| b.user_s), Some(100.0));
         assert_eq!(intel_by_itself.map(|b| b.user_s), Some(32.0));
-        let [arm, arm_by_itself, _] = import_bars(&tc, Some(Platform::DarwinAarch64));
+        let [arm, arm_by_itself] = import_bars(&tc, Some(Platform::DarwinAarch64));
         assert_eq!(arm.map(|b| b.user_s), Some(COLD_IMPORT_BAR.user_s));
         assert_eq!(
             arm_by_itself.map(|b| b.user_s),
@@ -4650,7 +4574,6 @@ mod tests {
             by_itself.map(|b| b.user_s),
             Some(BY_ITSELF_IMPORT_BAR.user_s)
         );
-        assert_eq!(warm.map(|b| b.rss_mib), Some(WARM_IMPORT_BAR.rss_mib));
         let _ = std::fs::remove_dir_all(&tc);
     }
 
@@ -4702,74 +4625,38 @@ mod tests {
             "{big}"
         );
         assert!(COLD_IMPORT_BAR.user_s > BY_ITSELF_IMPORT_BAR.user_s);
-        assert!(BY_ITSELF_IMPORT_BAR.user_s > WARM_IMPORT_BAR.user_s);
     }
 
-    /// spec 035 FR8, spec 044 FR23, spec 017 DEC-7: `release verify` runs `import Lean` of the core
-    /// pack twice by itself on every platform, Windows included (the cold bar, then the by-itself
-    /// bar: the import's whole cost with no session server), and, with a session server, three
-    /// times more in its environment: the environment's first run by itself (its server starting
-    /// beside it, spec 044 FR23: `release verify` failed on a run that expected to start it), then
-    /// twice through the server (the second under the warm bar), each served run expecting the
-    /// server's usage; all with the same cache of their own. No run expects an import image's event
-    /// (a core pack has no image: v4.36.0-slean.1.6.0's first dry run waited for one, Dec 18).
+    /// spec 035 FR8, spec 017 DEC-7: `release verify` runs `import Lean` of the core pack twice on
+    /// every platform, Windows included (the cold bar, then the by-itself bar: the import's whole
+    /// cost), with the same cache of their own. No run expects an import image's event (a core pack
+    /// has no image: v4.36.0-slean.1.6.0's first dry run waited for one, Dec 18).
     #[test]
     fn every_platform_bars_its_imports_of_the_core_pack() {
-        let bars = [
-            Some(COLD_IMPORT_BAR),
-            Some(BY_ITSELF_IMPORT_BAR),
-            Some(WARM_IMPORT_BAR),
-        ];
+        let bars = [Some(COLD_IMPORT_BAR), Some(BY_ITSELF_IMPORT_BAR)];
         let env = [("HOME", "h"), ("LOCALAPPDATA", "h")];
-        for (unix, served) in [(true, true), (true, false), (false, false)] {
+        for unix in [true, false] {
             let runs = import_runs(
                 unix,
-                served,
                 PathBuf::from("lean"),
                 "lean",
                 Path::new("elab"),
                 &env,
                 bars,
             );
-            let got: Vec<(Vec<String>, Option<f64>, Vec<(&str, &str)>)> = runs
+            let got: Vec<(Vec<String>, Option<f64>)> = runs
                 .iter()
-                .map(|r| {
-                    let own: Vec<(&str, &str)> =
-                        r.5.iter().filter(|e| !env.contains(e)).copied().collect();
-                    (r.4.clone(), r.6.map(|b| b.user_s), own)
-                })
+                .map(|r| (r.4.clone(), r.6.map(|b| b.user_s)))
                 .collect();
-            let mut want = vec![
-                (vec![], Some(70.0), vec![(SERVER_OFF, "1")]),
-                (vec![], Some(16.0), vec![(SERVER_OFF, "1")]),
-            ];
-            if served {
-                want.push((vec![], None, vec![("SLEAN_LOG", "session-server")]));
-                want.push((
-                    vec![SERVER_USED.to_string()],
-                    None,
-                    vec![("SLEAN_LOG", "session-server")],
-                ));
-                want.push((
-                    vec![SERVER_USED.to_string()],
-                    Some(WARM_IMPORT_BAR.user_s),
-                    vec![("SLEAN_LOG", "session-server")],
-                ));
-            }
-            assert_eq!(got, want, "unix: {unix}, served: {served}");
-            assert!(runs.iter().all(|r| env.iter().all(|e| r.5.contains(e))));
+            assert_eq!(
+                got,
+                [(vec![], Some(70.0)), (vec![], Some(16.0))],
+                "unix: {unix}"
+            );
+            assert!(runs.iter().all(|r| r.5 == env));
             // Only Unix limits the first run's open files, through a shell.
             assert_eq!(runs[0].1 == Path::new("/bin/sh"), unix);
         }
-    }
-
-    /// spec 044 FR23: a served run's user time adds the server's over its session, as its `lean`
-    /// logged it; a run that logged none adds nothing.
-    #[test]
-    fn a_served_run_counts_the_server_s_user_time() {
-        let log = "slean: something\nthe server used 0.207 s user, 0.176 s system while the run ran, peak 2328400 KB\n";
-        assert!((server_user_s(log) - 0.207).abs() < 1e-9);
-        assert_eq!(server_user_s("miss ad7f 364306\n"), 0.0);
     }
 
     /// spec 035 FR5: a smoke failure is followed by the steps that passed before it, with their

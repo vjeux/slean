@@ -51,9 +51,8 @@ enum Step {
     /// `lake build main` and the program it links from the modules' objects: stock's exit codes and
     /// output.
     Program,
-    /// `lake env lean ARGS`, in a process of its own and through the session server: stock's exit
-    /// code and output. When slean's build stored `.olean` files, stock's `lean` reads what they
-    /// hold too.
+    /// `lake env lean ARGS`: stock's exit code and output. When slean's build stored `.olean` files,
+    /// stock's `lean` reads what they hold too.
     Lean(&'static [&'static str]),
 }
 use Step::{Build, Lake, Lean, Program, Write};
@@ -507,13 +506,9 @@ pub fn check(slean: &Path, stock: &Path, scratch: &Path) -> Vec<String> {
             slean,
             stock,
             dir: scratch.join(&id),
-            // (short: a socket's path has a limit)
-            runtime: std::env::temp_dir().join(format!("ssn-{}-{id}", std::process::id())),
             packs,
         };
         let r = w.run(steps);
-        // Its socket gone, the session server ends when idle.
-        let _ = std::fs::remove_dir_all(&w.runtime);
         println!("  {} {what}", if r.is_ok() { "ok  " } else { "FAIL" });
         r.err().map(|e| format!("{what}: {e}"))
     };
@@ -524,8 +519,6 @@ struct Workspace<'a> {
     slean: &'a Path,
     stock: &'a Path,
     dir: PathBuf,
-    /// The session server's directory.
-    runtime: PathBuf,
     /// slean's build writes `.slean` files, its default; else `.olean` files (`SLEAN_PACK=0`).
     packs: bool,
 }
@@ -563,8 +556,7 @@ impl Workspace<'_> {
         c.env(
             "XDG_CACHE_HOME",
             self.dir.join(if slean { "cache" } else { "stock-cache" }),
-        )
-        .env("XDG_RUNTIME_DIR", &self.runtime);
+        );
         for (k, v) in env {
             c.env(k, v);
         }
@@ -583,7 +575,6 @@ impl Workspace<'_> {
         let lakefile = lakefile(None);
         let dep = "name = \"dep\"\ndefaultTargets = [\"Dep\"]\n\n[[lean_lib]]\nname = \"Dep\"\n";
         let _ = std::fs::remove_dir_all(&self.dir);
-        std::fs::create_dir_all(&self.runtime).map_err(io)?;
         for slean in [true, false] {
             let ws = self.ws(slean);
             for (path, text) in [
@@ -644,19 +635,12 @@ impl Workspace<'_> {
                 Lean(args) => {
                     let args = [&["lake", "env", "lean"], *args].concat();
                     let t = self.exec(false, &self.ws(false), &args, &[])?;
-                    let alone: &[(&str, &Path)] =
-                        &[("SLEAN_INTERNAL_NO_SESSION_SERVER", Path::new("1"))];
-                    let s = self.exec(true, &self.ws(true), &args, alone)?;
+                    let s = self.exec(true, &self.ws(true), &args, &[])?;
                     if s != t {
                         return differ(&args.join(" "), &s, &t);
                     }
                     if args.contains(&"--run") {
                         continue;
-                    }
-                    // (the environment's first run starts its server, and runs by itself)
-                    let s = self.exec(true, &self.ws(true), &args, &[])?;
-                    if s != t {
-                        return differ(&format!("{}, served", args.join(" ")), &s, &t);
                     }
                     if !self.packs {
                         let ws = self.ws(true);
