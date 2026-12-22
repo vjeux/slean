@@ -326,20 +326,11 @@ fn ir_sig(a: &Obj) -> Option<Obj> {
 fn ir(a: &Obj) -> Option<Obj> {
     opt(arts_field(5)(a))
 }
+/// The module's C (`ModuleOutputArtifacts.c`); none for the placeholder of a module without a C
+/// file, whose `:c` then compiles it (spec 017 FR63, spec 031 FR127).
 fn c_file(a: &Obj) -> Option<Obj> {
-    use lean_obj::Value as _;
     let art = arts_field(6)(a);
-    // spec 017 FR63 (DEC-10): in native mode, `ModuleOutputArtifacts.c` (non-optional in v4.35)
-    // holds a zero-hash placeholder while `.c` has not yet been written; returning `None` triggers
-    // on-demand `compile_c` when a `:c` / `:c.o` / executable target needs C.
-    let path = art.ctor()?.field(1);
-    if slean_init::system::init::system::io::path_exists(
-        lean_types::init::system::file_path::FilePath::cast_ref(path),
-    ) {
-        Some(art)
-    } else {
-        None
-    }
+    (!crate::build::module_imports::is_placeholder_c(&art)).then_some(art)
 }
 fn bc_file(a: &Obj) -> Option<Obj> {
     opt(arts_field(7)(a))
@@ -1209,6 +1200,9 @@ mod tests {
         let written = dir.join("Written.c");
         std::fs::write(&written, "/* C */").unwrap();
         assert!(super::c_file(&arts_with_c(&written, 7)).is_some());
+        // spec 031 FR127: a placeholder stands for no C, whatever file is there (it was taken for the
+        // module's C, and every module's C then had one hash).
+        assert!(super::c_file(&arts_with_c(&written, 0)).is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

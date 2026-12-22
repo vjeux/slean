@@ -2361,9 +2361,30 @@ pub fn resolve_module_outputs(
     jm.finish(r)
 }
 
-/// Placeholder `Artifact` for `ModuleOutputArtifacts.c` (non-optional in Lean v4.35) when native
-/// mode skipped emitting `.c` (spec 017 FR63 / DEC-10). Its hash is 0 and its file is absent, so
-/// `facet_lambdas::c_file` returns `None` and triggers on-demand [`compile_c`].
+/// spec 031 FR127: module `m`'s C artifact in native mode, `with` giving that of the C file its build
+/// wrote (named by its content, as Lake names it); without a C file (a module a CDN installed, one
+/// restored from a cache entry that has none), the placeholder.
+fn c_artifact_in(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    m: &Obj,
+    with: impl FnOnce(
+        &mut crate::build::job_m::JobM<'_>,
+        lean_types::init::system::file_path::FilePath,
+    ) -> Result<Obj, crate::util::elog::Failed>,
+) -> Result<Obj, crate::util::elog::Failed> {
+    let file = crate::config::module::c_file(m.clone());
+    if eager_c() || slean_init::system::init::system::io::path_exists(&file) {
+        with(jm, file)
+    } else {
+        Ok(placeholder_c_artifact(m))
+    }
+}
+
+/// What `ModuleOutputArtifacts.c`, which Lean before v4.36 requires, holds in native mode for a
+/// module without a C file (spec 017 FR63, DEC-10): an artifact with no hash (0, no file's). It
+/// stands for no C, and nothing may restore it or take it for one ([`is_placeholder_c`]; the
+/// module's `:c` compiles its C, [`compile_c`]): it is the same for every module, and a job whose
+/// trace held it had one input for all of them.
 fn placeholder_c_artifact(m: &Obj) -> Obj {
     let file = crate::config::module::c_file(m.clone());
     let descr = crate::config::artifact::artifact_with_ext(0, LString::new("c"));
@@ -2375,7 +2396,7 @@ fn placeholder_c_artifact(m: &Obj) -> Obj {
     )
 }
 
-fn is_placeholder_c(art: &Obj) -> bool {
+pub(crate) fn is_placeholder_c(art: &Obj) -> bool {
     art.ctor()
         .and_then(|c| c.field(0).ctor())
         .is_some_and(|d| d.u64(0) == 0)
@@ -2435,11 +2456,7 @@ fn cache_output_artifacts_in(
     let ir_sig = opt(jm, is_module, md::ir_sig_file(m.clone()), "ir.sig")?;
     let ir = opt(jm, is_module, md::ir_file(m.clone()), "ir")?;
     let ilean = save(jm, md::ilean_file(m.clone()), "ilean")?;
-    let c = if eager_c() {
-        save(jm, md::c_file(m.clone()), "c")?
-    } else {
-        placeholder_c_artifact(m)
-    };
+    let c = c_artifact_in(jm, m, |jm, file| save(jm, file, "c"))?;
     let bc = opt(jm, has_llvm(), md::module_bc_file(m.clone()), "bc")?;
     let ltar_file = md::module_ltar_file(m.clone());
     let has_ltar = slean_init::system::init::system::io::path_exists(&ltar_file);
@@ -2638,11 +2655,7 @@ fn compute_artifacts_in(
     let ilean = comp(jm, md::ilean_file(m.clone()), "ilean")?;
     let ir_sig = opt(jm, is_module, md::ir_sig_file(m.clone()), "ir.sig")?;
     let ir = opt(jm, is_module, md::ir_file(m.clone()), "ir")?;
-    let c = if eager_c() {
-        comp(jm, md::c_file(m.clone()), "c")?
-    } else {
-        placeholder_c_artifact(m)
-    };
+    let c = c_artifact_in(jm, m, |jm, file| comp(jm, file, "c"))?;
     let bc = opt(jm, has_llvm(), md::module_bc_file(m.clone()), "bc")?;
     let ltar = Obj::boxed(0);
     Ok(Obj::new_ctor(
@@ -3034,11 +3047,7 @@ fn cache_native_artifacts_in(
         ))
     };
     let ilean = save(jm, md::ilean_file(m.clone()), "ilean")?;
-    let c = if eager_c() {
-        save(jm, md::c_file(m.clone()), "c")?
-    } else {
-        placeholder_c_artifact(m)
-    };
+    let c = c_artifact_in(jm, m, |jm, file| save(jm, file, "c"))?;
     let bc = if has_llvm() {
         Some(save(jm, md::module_bc_file(m.clone()), "bc")?)
     } else {
@@ -3382,9 +3391,11 @@ fn restore_all_in(
         md::module_ltar_file(m.clone()),
     ];
     for (i, file) in files.into_iter().enumerate() {
-        if i == 0 || i == 3 || i == 6 {
+        if i == 0 || i == 3 || (i == 6 && !is_placeholder_c(&f[i])) {
             f[i] = restore_in(jm, file, f[i].clone())?;
-        } else if let Some(a) = LOption::<Obj>::cast_ref(&f[i]).get().cloned() {
+        } else if i != 6
+            && let Some(a) = LOption::<Obj>::cast_ref(&f[i]).get().cloned()
+        {
             f[i] = LOption::some(restore_in(jm, file, a)?).into_obj();
         }
     }
@@ -3812,7 +3823,9 @@ fn pack_ltar_in(
             }
         }
     }
-    add("1", ac.field(6));
+    if !is_placeholder_c(ac.field(6)) {
+        add("1", ac.field(6));
+    }
     if has_llvm() {
         match some_art(ac.field(7)) {
             Some(a) => add("1", &a),
@@ -5650,16 +5663,9 @@ fn native_artifacts_in(
     )?;
     let ir_sig = opt(jm, is_module, ".ir.sig")?;
     let ir = opt(jm, is_module, ".ir")?;
-    let c = if eager_c() {
-        crate::build::common::compute_artifact_in(
-            jm,
-            &md::c_file(m.clone()),
-            &LString::new("c"),
-            false,
-        )?
-    } else {
-        placeholder_c_artifact(m)
-    };
+    let c = c_artifact_in(jm, m, |jm, file| {
+        crate::build::common::compute_artifact_in(jm, &file, &LString::new("c"), false)
+    })?;
     let bc = file_opt(jm, has_llvm(), md::module_bc_file(m.clone()), "bc")?;
     let ltar = Obj::boxed(0);
     Ok(Obj::new_ctor(
