@@ -1030,6 +1030,53 @@ impl WritableMap {
     }
 }
 
+/// Makes `file`, new and opened to write, `len` bytes long, all of them its own on the disk: a write
+/// through a mapping ([`map_writable`]) finds no disk full, which would end the process.
+pub fn set_len_reserved(file: &std::fs::File, len: u64) -> std::io::Result<()> {
+    file.set_len(len)?;
+    #[cfg(target_os = "linux")]
+    if let Ok(n) = i64::try_from(len)
+        && n > 0
+    {
+        nix::fcntl::posix_fallocate(file, 0, n)?;
+    }
+    Ok(())
+}
+
+/// The directory `<name>-<user>` in the system's directory for temporary files, this user's alone: made
+/// now, or found so (no link, no other user's, open to no one else). `None` where there is none to
+/// have.
+pub fn own_temp_dir(name: &str) -> Option<PathBuf> {
+    let temp = std::env::temp_dir();
+    own_dir_in(&temp, name).filter(|d| d.is_absolute())
+}
+
+fn own_dir_in(temp: &Path, name: &str) -> Option<PathBuf> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _};
+        let me = nix::unistd::geteuid().as_raw();
+        let dir = temp.join(format!("{name}-{me}"));
+        let _ = std::fs::DirBuilder::new().mode(0o700).create(&dir);
+        let found = std::fs::symlink_metadata(&dir).ok()?;
+        (found.is_dir() && found.uid() == me && found.mode() & 0o077 == 0).then_some(dir)
+    }
+    #[cfg(not(unix))]
+    {
+        // (each user has a directory for temporary files)
+        let dir = temp.join(name);
+        std::fs::create_dir_all(&dir).ok()?;
+        Some(dir)
+    }
+}
+
+/// A new empty file in memory, opened to read and write, which goes with its last descriptor.
+#[cfg(target_os = "linux")]
+pub fn memory_file() -> std::io::Result<std::fs::File> {
+    use nix::sys::memfd::{MFdFlags, memfd_create};
+    Ok(memfd_create("slean", MFdFlags::MFD_CLOEXEC)?.into())
+}
+
 /// `file` mapped shared and writable, whole: a file this process created under a name of its own,
 /// opened to read and write and already of the length mapped, renamed into place only once the
 /// mapping is dropped (spec 017 FR67: a compact pack decoded into the file it is unpacked to, its
@@ -1424,6 +1471,33 @@ pub fn win_process_exited(pid: u32) -> bool {
 #[cfg(test)]
 mod refresh_tests {
     use super::*;
+
+    /// spec 017 FR52: the user's directory among the temporary files is made for the user alone and found
+    /// again; one that others may write, or a link in its place, is not taken.
+    #[cfg(unix)]
+    #[test]
+    fn the_users_own_temporary_directory_is_no_one_elses() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let temp = std::env::temp_dir().join(format!("slean-own-dir-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).unwrap();
+        let mode = |m| std::fs::Permissions::from_mode(m);
+        let dir = own_dir_in(&temp, "packs").unwrap();
+        assert_eq!(
+            std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        assert_eq!(own_dir_in(&temp, "packs").as_ref(), Some(&dir));
+        std::fs::set_permissions(&dir, mode(0o770)).unwrap();
+        assert_eq!(own_dir_in(&temp, "packs"), None);
+        std::fs::set_permissions(&dir, mode(0o700)).unwrap();
+        let moved = temp.join("moved");
+        std::fs::rename(&dir, &moved).unwrap();
+        std::os::unix::fs::symlink(&moved, &dir).unwrap();
+        assert_eq!(own_dir_in(&temp, "packs"), None);
+        assert_eq!(own_dir_in(&temp.join("missing"), "packs"), None);
+        std::fs::remove_dir_all(&temp).unwrap();
+    }
 
     /// spec 017 FR49: a directory is written since a time when one of its region files was modified
     /// at that time or later; files that are not regions, and region files from before, do not count.

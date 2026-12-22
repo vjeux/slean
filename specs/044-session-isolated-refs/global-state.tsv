@@ -2555,6 +2555,7 @@ slean-pack	format::schema	VALUE	static	immutable	constant data, no interior muta
 slean-pack	held::contents	MEMO	lock	immutable	packs' module contents (Lake's hashes of their part files, spec 017 FR48) by path and file identity: the same contents whatever ran before
 slean-pack	ilean	HELD	lock	immutable	the .ilean sections read, by pack path, each with its file's stamp (read again when it changed): the same sections whatever ran before
 slean-pack	ilean::held_of	LOADING	lock	process	one .ilean reader at a time
+slean-pack	install::in_memory	KEPT	lock	immutable	raw packs in the process's memory by content id, kept for its life: the same bytes whatever ran before
 slean-pack	install::write_into	WRITES	atomic	process	a counter naming each write's temporary file, which only needs to be unique
 slean-pack	lake_traces	PACKS	lock	immutable	packs' records by path, a package pack's by its file's identity: the same records whatever ran before
 slean-pack	local_pack	TMP_SEQ	atomic	process	a counter naming temporary files, which only needs to be unique
