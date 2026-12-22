@@ -42,6 +42,28 @@ fn setup_files_loading_plugins_or_dynlibs_are_declined() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 014 FR31: a run with a limit on its process's memory (`lean -M`, in every form `lean` takes)
+/// gets a process of its own: a worker holds other runs' memory, and one limit for all of them.
+#[test]
+fn a_run_with_a_memory_limit_is_declined() {
+    let dir = std::env::temp_dir();
+    let forms: [&[&str]; 6] = [
+        &["-M", "4096"],
+        &["-M4096"],
+        &["--memory=4096"],
+        &["--memory", "4096"],
+        &["-Dmax_memory=4096"],
+        &["-D", "max_memory=4096"],
+    ];
+    for f in forms {
+        let argv: Vec<String> = f.iter().chain(&["A.lean"]).map(|a| a.to_string()).collect();
+        assert!(declined(&argv, &dir).is_some(), "{f:?}");
+        assert!(worker_decline::served(&argv, &dir).is_err(), "{f:?}");
+    }
+    let argv = ["-DmaxHeartbeats=4096", "A.lean"].map(String::from);
+    assert_eq!(declined(&argv, &dir), None);
+}
+
 /// spec 043 FR8: the session server declines a run that loads or saves a snapshot (it loads no
 /// AOT library to relocate the snapshot's closures against); a lake worker's sessions take it
 /// (`xtask incr-check`'s sessions pass loads snapshots in one worker at once).
