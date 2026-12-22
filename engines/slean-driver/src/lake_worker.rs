@@ -556,6 +556,7 @@ pub fn run_in_process(
     };
     let (mut out, mut err) = (capture("stdout")?, capture("stderr")?);
     let session = slean_rt::session::Session::new();
+    session.run_as("lean");
     if let Some(run) = noted {
         run.notes(&session);
     }

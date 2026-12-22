@@ -1542,6 +1542,13 @@ pub fn app_path_as(exe: std::path::PathBuf, name: Option<&std::ffi::OsStr>) -> s
     }
 }
 
+/// The path of the program that the calling thread runs in, `exe` being the process's executable: that of
+/// the tool its session is a run of (spec 044 FR8), or of the one the process was started as.
+pub fn program_path(exe: std::path::PathBuf) -> std::path::PathBuf {
+    let tool = crate::session::tool().map(std::ffi::OsStr::new);
+    app_path_as(exe, tool.or_else(|| APP_NAME.get().map(|n| n.as_os_str())))
+}
+
 /// The tool among `tools` that a multi-call binary's program name (`argv[0]`, a path or a bare
 /// name) names by its file name, if any (spec 004 FR26; strips `.exe` on Windows, spec 035 FR11).
 pub fn tool_named<'a>(program: &std::ffi::OsStr, tools: &[&'a str]) -> Option<&'a str> {
@@ -1570,7 +1577,7 @@ pub fn lean_io_app_path() -> Owned {
     let exe = exe.and_then(std::fs::canonicalize);
     match exe {
         Ok(p) => {
-            let p = app_path_as(p, APP_NAME.get().map(|n| n.as_os_str()));
+            let p = program_path(p);
             if slean_base::observe::on() {
                 slean_base::observe::emit(&slean_base::observe::Event::AppPath {
                     path: Some(p.as_os_str().as_encoded_bytes()),

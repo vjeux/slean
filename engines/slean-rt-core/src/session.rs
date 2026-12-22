@@ -206,6 +206,8 @@ pub struct Session {
     /// spec 044 FR8: the session's own current directory, once it set one
     /// (`IO.Process.setCurrentDir`); until then the process's, which it starts in (FR23).
     cwd: Mutex<Option<std::path::PathBuf>>,
+    /// spec 044 FR8: the tool the session is a run of ([`Session::run_as`]).
+    tool: OnceLock<&'static str>,
     /// spec 044 FR9: whether the session is canceled ([`Session::interrupt`]).
     interrupted: AtomicBool,
     /// spec 044 FR10: how the session was stopped, if it was ([`crate::stop`]).
@@ -260,6 +262,7 @@ impl Session {
             held: Mutex::new(Vec::new()),
             env: Mutex::new(HashMap::new()),
             cwd: Mutex::new(None),
+            tool: OnceLock::new(),
             interrupted: AtomicBool::new(false),
             stop: crate::stop::State::new(),
             #[cfg(target_os = "linux")]
@@ -268,6 +271,12 @@ impl Session {
             #[cfg(unix)]
             open_files: Default::default(),
         })
+    }
+
+    /// spec 044 FR8: the session is a run of `tool`, another of the toolchain's than the process: a
+    /// module that Lake elaborates in its own process is one of `lean`. `IO.appPath` is that tool's.
+    pub fn run_as(&self, tool: &'static str) {
+        let _ = self.tool.set(tool);
     }
 
     /// Marks this session as the process's own top-level CLI session so `IO.Process.exit` exits
@@ -725,6 +734,12 @@ pub fn bind(s: Arc<Session>) -> impl Drop {
 /// Whether a session is bound to the calling thread.
 pub fn bound() -> bool {
     CURRENT.with(|c| c.borrow().is_some())
+}
+
+/// The tool the calling thread's session is a run of, when that is not the process's own
+/// ([`Session::run_as`]).
+pub fn tool() -> Option<&'static str> {
+    current()?.tool.get().copied()
 }
 
 /// The session bound to the calling thread.
@@ -1379,6 +1394,18 @@ mod tests {
         lake.set_pass_through_exit();
         assert_eq!(lake.run(|| end_by_exit(5)), Ok(false));
         assert_eq!(lake.exit_code(), None);
+    }
+
+    /// spec 044 FR8: a session that is a run of another tool than the process has that tool's path; one
+    /// that is not (Lake's own), and the process, the process's.
+    #[test]
+    fn a_session_runs_as_its_own_tool() {
+        let path = || crate::io::program_path("/toolchain/bin/lake".into());
+        let (module, lakes) = (Session::new(), Session::new());
+        module.run_as("lean");
+        assert_eq!(module.run(path), Ok("/toolchain/bin/lean".into()));
+        assert_eq!(lakes.run(path), Ok("/toolchain/bin/lake".into()));
+        assert_eq!(path(), std::path::Path::new("/toolchain/bin/lake"));
     }
 
     /// spec 044 FR9: a session's cancellation is its own: interrupting one session cancels its
