@@ -1,0 +1,16 @@
+# Two precompiled libraries that export functions under one name. Each one's own code calls its function by
+# that name; the importing file calls it by its Lean name, often enough to be compiled.
+name = "exported_names"
+defaultTargets = ["Exported", "Other"]
+
+[[lean_lib]]
+name = "Exported"
+precompileModules = true
+
+[[lean_lib]]
+name = "Other"
+precompileModules = true
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckOften"]
