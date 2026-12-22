@@ -1115,6 +1115,35 @@ pub fn run_init_attrs_for_modules(
             run_init_attr_for_mod(env.clone(), opts, m.clone(), idx)?;
         }
     }
+    run_left_initializers(&env, opts)
+}
+
+/// spec 015 FR84: runs the initializers that an import by a module leaves alone, those of a module it has
+/// for its runtime only ([`runs_runtime_inits`]), where a loaded library has the module's code: that code
+/// runs for the importer all the same, and reads the constants they set. Called once the import has read
+/// all that initializers register, so that the importer gets no attribute, parser or extension by it.
+/// (One that ran before does nothing. Lean's own modules are asked too: a package can have a `Std.Extra`.)
+pub fn run_left_initializers(
+    env: &LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+) -> Result<(), IoError> {
+    let header = crate::env::environment::header(env);
+    if !slean_base::natives::foreign_code()
+        || !header.is_module()
+        || !crate::data::util::importing_flag::is_initializer_execution_enabled()
+    {
+        return Ok(());
+    }
+    for (i, m) in header.modules().iter().enumerate() {
+        if !runs_runtime_inits(opts, m) {
+            let i = Nat::from_u64(i as u64);
+            let package =
+                crate::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
+                    env, &i,
+                );
+            run_mod_init(m.to_import().module().clone(), &package, IRPhases::Runtime)?;
+        }
+    }
     Ok(())
 }
 
