@@ -1522,6 +1522,9 @@ pub mod cache {
         bail: bool,
         stuck_type: Option<Expr>,
         decls: Vec<LocalDecl>,
+        /// Each declaration's type with its assigned metavariables replaced, `None` for one
+        /// without metavariables.
+        inst_types: Vec<Option<Expr>>,
         /// spec 023 FR84: the metavariables of the current depth as `mkTableKey` names them, in
         /// the free variables' types too (`None`: a type with a metavariable bails, as Lean's
         /// `SynthNorm` does).
@@ -1659,13 +1662,15 @@ pub mod cache {
     }
 
     /// spec 023 FR84: the local instances' closure as [`normalize_mvars_q`] last normalized it
-    /// on the thread (the declarations it read, its variables and types, and the universe
-    /// metavariables it named), which holds while the instances, those declarations and the
-    /// metavariables' being unassigned do: a command's queries share their local instances, whose
-    /// closure each normalization walked again (as `getClosure?` keeps Lean's in the context).
+    /// on the thread (the declarations it read, their types with the metavariables assigned then
+    /// replaced, its variables and types, and the universe metavariables it named), which holds
+    /// while the instances, those declarations and what their types' metavariables stand for do: a
+    /// command's queries share their local instances, whose closure each normalization walked
+    /// again. Lean's own memo (`getClosure?`) is in the metavariable context, and goes back with it.
     struct ClosureMemo {
         local_insts: LArray<LocalInstance>,
         decls: Vec<LocalDecl>,
+        inst_types: Vec<Option<Expr>>,
         fvar_set: lean_types::lean::data::persistent_hash_set::PersistentHashSet<FVarId>,
         idx2fvar: Vec<Expr>,
         types: Vec<Expr>,
@@ -1680,7 +1685,7 @@ pub mod cache {
     }
 
     fn closure_memo_get(
-        m: &MetaM<'_>,
+        m: &mut MetaM<'_>,
         mctx: &MetavarContext,
         local_insts: &LArray<LocalInstance>,
     ) -> Option<NormState> {
@@ -1689,10 +1694,16 @@ pub mod cache {
             let c = c.borrow();
             let x = c.as_ref()?;
             let same_decl =
-                |d: &LocalDecl| match crate::meta::meta_basic::lctx_find(&lctx, d.fvar_id()) {
+                |(d, inst): (&LocalDecl, &Option<Expr>)| match crate::meta::meta_basic::lctx_find(
+                    &lctx,
+                    d.fvar_id(),
+                ) {
                     Some(d2) => {
                         d2.type_() == d.type_()
                             && decl_value(d2).is_some() == decl_value(d).is_some()
+                            && inst
+                                .as_ref()
+                                .is_none_or(|t| m.instantiate_mvars(d.type_().clone()) == *t)
                     }
                     None => false,
                 };
@@ -1701,15 +1712,13 @@ pub mod cache {
                     .iter()
                     .zip(local_insts.iter())
                     .all(|(a, b)| a == b)
-                && x.decls.iter().all(same_decl)
-                && x.lmap
-                    .keys()
-                    .all(|id| mctx.l_assignment().find(id).is_none());
+                && std::iter::zip(&x.decls, &x.inst_types).all(same_decl);
             holds.then(|| NormState {
                 fvar_set: x.fvar_set.clone(),
                 idx2fvar: x.idx2fvar.clone(),
                 types: x.types.clone(),
                 decls: x.decls.clone(),
+                inst_types: x.inst_types.clone(),
                 lvl: Some(MVarNorm {
                     mctx: mctx.clone(),
                     lmap: x.lmap.clone(),
@@ -1729,6 +1738,7 @@ pub mod cache {
             *c.borrow_mut() = Some(ClosureMemo {
                 local_insts: local_insts.clone(),
                 decls: st.decls.clone(),
+                inst_types: st.inst_types.clone(),
                 fvar_set: st.fvar_set.clone(),
                 idx2fvar: st.idx2fvar.clone(),
                 types: st.types.clone(),
@@ -1747,6 +1757,7 @@ pub mod cache {
                 bail: false,
                 stuck_type: None,
                 decls: Vec::new(),
+                inst_types: Vec::new(),
                 lvl: None,
             }
         }
@@ -1779,8 +1790,12 @@ pub mod cache {
                 return Ok(());
             }
             let mut ty = decl.type_().clone();
-            if ty.has_mvar() {
+            let has_mvar = ty.has_mvar();
+            if has_mvar {
                 ty = m.instantiate_mvars(ty);
+            }
+            st.inst_types.push(has_mvar.then(|| ty.clone()));
+            if has_mvar {
                 if let Some(l) = st.lvl.as_mut().filter(|_| !ty.has_expr_mvar()) {
                     ty = l.norm(&ty);
                 }
