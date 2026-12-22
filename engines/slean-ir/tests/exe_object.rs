@@ -2796,3 +2796,49 @@ def main (args : List String) : IO Unit := do
     assert_eq!(want.1.matches(" heartbeats\n").count(), 5, "{want:?}");
     assert_eq!(got, want);
 }
+
+/// spec 046 FR3: a wrapper of more than 16 parameters takes them as one array, and has no internal entry
+/// that returns its constructor in registers. `f`'s is called by its name, as `g` is made for the known
+/// `f`, and `g` takes its result apart. It is no small function, so it is not put into `g`, and `f` is, so its
+/// constructor is made in the wrapper. (The wrapper got such an entry, `g` passed it 18 arguments where it
+/// takes one, and the compiler ended.)
+#[test]
+fn a_wrapper_taking_an_array_returns_its_constructor_in_memory() {
+    let words = 4..12;
+    let ty = |i: usize| ["Nat", "UInt64"][usize::from(words.contains(&i))];
+    let each =
+        |f: &dyn Fn(usize) -> String, sep: &str| (0..18).map(f).collect::<Vec<_>>().join(sep);
+    let params = each(&|i| format!("(a{i} : {})", ty(i)), " ");
+    let types = each(&|i| ty(i).to_string(), " → ");
+    let sum = each(
+        &|i| {
+            format!(
+                "a{i}{} * {}",
+                [".toNat", ""][usize::from(ty(i) == "Nat")],
+                i + 1
+            )
+        },
+        " + ",
+    );
+    let args = each(
+        &|i| {
+            format!(
+                "(k{} + {i})",
+                ["", ".toUInt64"][usize::from(ty(i) != "Nat")]
+            )
+        },
+        " ",
+    );
+    let names = each(&|i| format!("a{i}"), " ");
+    let src = format!(
+        "@[noinline] def sum {params} : Nat := {sum}\n\
+         @[noinline] def f {params} : Option Nat := some (sum {names})\n\
+         @[noinline] def g (h : {types} → Option Nat) (k : Nat) : Nat :=\n  \
+           match h {args} with | some s => s + 1 | none => 0\n\
+         def main (args : List String) : IO Unit :=\n  \
+           IO.println s!\"{{g f args.length}} {{g f (args.length + 5)}}\"\n"
+    );
+    let [want, got] = reference_and_ir_outcomes("array-entry", &src);
+    assert_eq!(want.1, "1939 2794\n");
+    assert_eq!(got, want);
+}
