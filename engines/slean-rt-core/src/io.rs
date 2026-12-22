@@ -821,6 +821,9 @@ pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
         3 => opts.read(true).write(true),
         _ => opts.append(true).create(true),
     };
+    if mode != 0 {
+        crate::runs::effect_on(p.as_ref());
+    }
     let opened = opts.open(p.as_ref());
     #[cfg(unix)]
     if slean_base::observe::on() {
@@ -1139,12 +1142,14 @@ fn io_unit_of(r: Result<(), c_int>) -> Owned {
 #[abi(frame)]
 pub fn lean_io_prim_handle_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
     crate::observe::outside();
+    crate::runs::effect();
     io_unit_of(Stream::of(h).lock(exclusive != 0, true).map(|_| ()))
 }
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_try_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
     crate::observe::outside();
+    crate::runs::effect();
     match Stream::of(h).lock(exclusive != 0, false) {
         Ok(got) => Owned::io_ok(Owned::boxed(got as usize)),
         Err(e) => Owned::io_os_error(e, None),
@@ -1938,6 +1943,7 @@ pub fn lean_io_create_dir(p: Borrowed<'_>) -> Owned {
         Err(e) => return e,
     };
     // `mkdir` with mode 0777 on Unix (std's `create_dir`)
+    crate::runs::effect_on(path.as_ref());
     let r = std::fs::create_dir(path.as_ref());
     mutated("create-dir", p.str_bytes().unwrap_or_default(), r.is_ok());
     match r {
@@ -1956,6 +1962,7 @@ pub fn lean_io_remove_dir(p: Borrowed<'_>) -> Owned {
         Ok(path) => path,
         Err(e) => return e,
     };
+    crate::runs::effect_on(path.as_ref());
     let r = std::fs::remove_dir(path.as_ref());
     mutated("remove", p.str_bytes().unwrap_or_default(), r.is_ok());
     match r {
@@ -1975,6 +1982,8 @@ pub fn lean_io_rename(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
         (Err(e), _) | (_, Err(e)) => return e,
     };
     // `rename` on Unix, `MoveFileExW` replacing an existing file on Windows (std's `rename`)
+    crate::runs::effect_on(f.as_ref());
+    crate::runs::effect_on(t.as_ref());
     let r = std::fs::rename(f.as_ref(), t.as_ref());
     mutated("rename", from.str_bytes().unwrap_or_default(), r.is_ok());
     mutated("rename", to.str_bytes().unwrap_or_default(), r.is_ok());
@@ -2013,6 +2022,10 @@ unsafe fn rename_error(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_obj_res
 /// `from` and `to` are live strings (borrowed).
 pub unsafe fn rename_if_new(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
+        if let Some(e) = refused() {
+            return e.into_raw();
+        }
+        crate::runs::effect();
         mutated("rename", lean_string_bytes(from), true);
         mutated("rename", lean_string_bytes(to), true);
         let Some(f) = c_path(from) else {
@@ -2068,6 +2081,7 @@ pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
         (Ok(o), Ok(l)) => (o, l),
         (Err(e), _) | (_, Err(e)) => return e,
     };
+    crate::runs::effect_on(l.as_ref());
     #[cfg(not(target_vendor = "apple"))]
     let r = std::fs::hard_link(o.as_ref(), l.as_ref());
     // `link`, which follows a symbolic link on Darwin; std's `linkat` does not
@@ -2169,6 +2183,7 @@ pub fn lean_io_create_tempfile() -> Owned {
         };
         match handle_of(file, c"r+", 0) {
             Ok(h) => {
+                crate::runs::made_temporary(&path[..path.len() - 1]);
                 let name = Owned::string(&path[..path.len() - 1]);
                 Owned::io_ok(Owned::ctor(0, vec![h, name], &[]))
             }
@@ -2220,7 +2235,10 @@ pub fn lean_io_create_tempdir() -> Owned {
             Err(e) => return Owned::io_uv_error(e, None),
         };
         match crate::os::make_temp_dir(&mut path) {
-            Ok(()) => Owned::io_ok(Owned::string(&path[..path.len() - 1])),
+            Ok(()) => {
+                crate::runs::made_temporary(&path[..path.len() - 1]);
+                Owned::io_ok(Owned::string(&path[..path.len() - 1]))
+            }
             Err(e) => Owned::io_uv_error(-e, None),
         }
     }
@@ -2248,6 +2266,7 @@ pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
         Ok(p) => p,
         Err(e) => return e,
     };
+    crate::runs::effect_on(p.as_ref());
     let r = std::fs::remove_file(p.as_ref());
     mutated(
         "remove",
@@ -2271,6 +2290,7 @@ pub fn lean_chmod(filename: Borrowed<'_>, mode: u32) -> Owned {
         Ok(p) => p,
         Err(e) => return e,
     };
+    crate::runs::effect_on(p.as_ref());
     // `chmod` (std's `set_permissions`); on Windows only the owner's write bit, as the C
     // library's `_chmod` (a file without it is read-only)
     #[cfg(unix)]

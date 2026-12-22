@@ -1,7 +1,9 @@
 //! Step 105 (spec 044 FR10): modules whose `lean` ends in the middle (a stack that overflows, a call of a
 //! function nobody defined, a size no machine has), beside healthy ones, as in stock Lean's build: each
-//! fails alone, with its exit code.
+//! fails alone, with its exit code. And a module that breaks Lake's process (FR40): the build ends, names
+//! it, and the next one goes on from there.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
 
@@ -26,6 +28,9 @@ const MODULES: &[(&str, &str)] = &[
     ("Once", "import X.Elab\ndef w : Nat := once_value\n"),
     ("Often", "import X.Elab\ndef w : Nat := often_value\n"),
 ];
+
+/// A module that raises a segmentation fault after 1.5 seconds.
+const CRASHES: &str = "unsafe def boom (n : Nat) : IO Unit := do\n  IO.sleep 1500\n  let p : Nat × Nat := unsafeCast n\n  IO.println s!\"{p.1}\"\n#eval boom 0x200000000000\n";
 
 /// What `lake build` gives: its exit code, and each module that failed with the code its `lean` ended with.
 fn build(dir: &Path, lake: &Path, env: &[(&str, &str)]) -> Result<String, String> {
@@ -66,6 +71,105 @@ fn build(dir: &Path, lake: &Path, env: &[(&str, &str)]) -> Result<String, String
     ))
 }
 
+/// The files under `dir`'s `.lake/build`, by name.
+fn built(dir: &Path) -> BTreeSet<String> {
+    fn walk(top: &Path, dir: &Path, out: &mut BTreeSet<String>) {
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(top, &p, out);
+            } else {
+                out.insert(p.strip_prefix(top).unwrap_or(&p).display().to_string());
+            }
+        }
+    }
+    let mut out = BTreeSet::new();
+    let top = dir.join(".lake/build");
+    walk(&top, &top, &mut out);
+    out
+}
+
+/// What is wrong with a build that a module ends with a segmentation fault, and with the next one: the first
+/// ends with status 1 and names the module, no file says that it or the one running beside it is
+/// done, a target's command ends with it, and a program that a target started and left goes on;
+/// the next one, the module repaired, leaves what a build from nothing does.
+fn crash_wrong(dir: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<String>, String> {
+    super::write(
+        &dir.join("lakefile.lean"),
+        "import Lake\nopen Lake DSL\npackage crash\ntarget server : Unit := do\n  Job.async do\n    let _ ← IO.Process.spawn { cmd := \"sh\", args := #[\"-c\", \"sleep 4; echo alive >> alive\"], stdin := .null, stdout := .null, stderr := .null }\ntarget command : Unit := do\n  Job.async do\n    proc { cmd := \"sh\", args := #[\"-c\", \"echo start >> command.log; sleep 3; echo end >> command.log\"] }\n@[default_target] lean_lib Crash\n@[default_target] lean_lib Fine\n@[default_target] lean_lib Slow\n@[default_target] target all : Unit := do return (← server.fetch).mix (← command.fetch)\n",
+    )?;
+    super::write(&dir.join("Crash.lean"), CRASHES)?;
+    super::write(&dir.join("Fine.lean"), "theorem fine : 1 + 1 = 2 := rfl\n")?;
+    super::write(
+        &dir.join("Slow.lean"),
+        "theorem slow : 1 + 1 = 2 := rfl\n#eval show IO Unit from do\n  let h ← IO.FS.Handle.mk \"slow.log\" .append\n  h.putStrLn \"ran\"\n  h.flush\n  IO.sleep 3000\n",
+    )?;
+    let run = || {
+        let out = Command::new(lake)
+            .arg("build")
+            .current_dir(dir)
+            .env("SLEAN_CDN", "0")
+            .envs([sysroot])
+            .output()
+            .map_err(|e| format!("{}: {e}", lake.display()))?;
+        let text = String::from_utf8_lossy(&out.stdout).into_owned()
+            + &String::from_utf8_lossy(&out.stderr);
+        Ok::<_, String>((out.status.code(), text))
+    };
+    let mut wrong = Vec::new();
+    let (code, text) = run()?;
+    let named = text
+        .lines()
+        .any(|l| l.contains("Crash.lean: a module's run ended this build (signal 11)"));
+    if code != Some(1) || !named {
+        wrong.push(format!("the first build: exit {code:?}: {text}"));
+    }
+    for name in built(dir) {
+        if ["Crash", "Slow"].iter().any(|m| name.contains(m))
+            && [".trace", ".olean", ".slean", ".ilean"]
+                .iter()
+                .any(|e| name.ends_with(e))
+        {
+            wrong.push(format!("after the first build there is {name}"));
+        }
+    }
+    std::thread::sleep(std::time::Duration::from_secs(4));
+    if !dir.join("alive").exists() {
+        wrong.push("the program a target started was killed".into());
+    }
+    super::write(
+        &dir.join("Crash.lean"),
+        "theorem crash : 1 + 1 = 2 := rfl\n",
+    )?;
+    // (their packs hold the times of Lake's records too)
+    let modules = ["Crash", "Fine", "Slow"].map(String::from);
+    let left = || Ok::<_, String>((built(dir), crate::session_stress::outputs(dir, &modules)?));
+    let (code, text) = run()?;
+    let next = left()?;
+    if code != Some(0) {
+        wrong.push(format!("the next build: exit {code:?}: {text}"));
+    }
+    let _ = std::fs::remove_dir_all(dir.join(".lake"));
+    let (code, text) = run()?;
+    let fresh = left()?;
+    if code != Some(0) || next != fresh {
+        let files = (next.0, fresh.0);
+        wrong.push(format!(
+            "a fresh build: exit {code:?}: {text}; it left other modules than the one before, in {files:?}"
+        ));
+    }
+    let command = std::fs::read_to_string(dir.join("command.log")).unwrap_or_default();
+    if command != "start\nstart\nend\nstart\nend\n" {
+        wrong.push(format!("the target's command in three builds: {command:?}"));
+    }
+    // (once for each build: the one that ended had it going on)
+    let ran = std::fs::read_to_string(dir.join("slow.log")).unwrap_or_default();
+    if ran != "ran\n".repeat(3) {
+        wrong.push(format!("the module beside it ran {ran:?} in three builds"));
+    }
+    Ok(wrong)
+}
+
 /// What differs from stock Lean's Lake, whose modules have a process each.
 pub(super) fn wrong(
     scratch: &Path,
@@ -74,7 +178,7 @@ pub(super) fn wrong(
 ) -> Result<Vec<String>, String> {
     let _ = std::fs::remove_dir_all(scratch);
     let right = build(&scratch.join("stock"), &super::reference_lake()?, &[])?;
-    let mut wrong = Vec::new();
+    let mut wrong = crash_wrong(&scratch.join("crash"), lake, sysroot)?;
     for (name, threads) in [("slean", None), ("one-thread", Some("1"))] {
         let mut env = vec![sysroot];
         env.extend(threads.map(|n| ("LEAN_NUM_THREADS", n)));

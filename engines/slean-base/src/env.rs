@@ -86,6 +86,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "The session server's socket, which the language server gives the workers it spawns: such a `lean --worker` runs as a session of the server (spec 044 FR23).",
     ),
     e(
+        "SLEAN_INTERNAL_RUNS",
+        "`<process>:<descriptor>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there (spec 044 FR41).",
+    ),
+    e(
         "SLEAN_INTERNAL_OBSERVE",
         "The workspace's directory, which Lake gives a module's `lean` for the run to record what it observes of it and leave the record under the workspace's build directory (spec 031 FR105).",
     ),

@@ -173,6 +173,7 @@ pub(crate) fn zeroed<T: Zeroable>() -> T {
 pub(crate) fn wait_child(pid: libc::pid_t, block: bool) -> Result<Option<c_int>, c_int> {
     let mut status = 0;
     let flags = if block { 0 } else { libc::WNOHANG };
+    crate::runs::before_reaping(pid, block);
     // SAFETY: `waitpid` writes the local status.
     match unsafe { libc::waitpid(pid, &mut status, flags) } {
         -1 => Err(crate::io::errno()),
