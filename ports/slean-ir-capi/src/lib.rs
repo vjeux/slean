@@ -1165,6 +1165,25 @@ impl<O: Objects> LeanEnv<O> {
         })
     }
 
+    /// The name of the module being elaborated.
+    fn here(&self) -> FnId {
+        name_id(slean_lean::env::environment::main_module(self.env()).as_obj())
+    }
+
+    /// spec 015 FR73: whether the name `f` is two functions': `g._boxed`, the boxed version of a function `g`
+    /// of an imported module or of the one being elaborated, and a function that another imported module
+    /// declares. The module of `g`, and that other one.
+    fn boxed_twice(&self, f: &Name) -> Option<(FnId, ImportedModule)> {
+        let g = (f.last_str() == Some("_boxed")).then(|| f.prefix())?;
+        let other = self.imported_module(f)?;
+        let of = self.imported_module(&g);
+        let idx = of.as_ref().map(|m| m.idx);
+        if idx == Some(other.idx) || self.find_decl_at(intern(&g), true, idx).is_none() {
+            return None;
+        }
+        Some((of.map_or_else(|| self.here(), |m| m.name), other))
+    }
+
     /// Whose function this environment gives the name `f`; `None` for the current module's, or no
     /// one's.
     fn owner_here(&self, f: &Name) -> Option<Owner> {
@@ -1205,13 +1224,19 @@ impl<O: Objects> LeanEnv<O> {
                     },
                     // spec 015 FR78: a name a precompiled library uses is the one it was linked to,
                     // whichever module has it here, or the current one.
-                    Some((Scope::Module(m), _)) => {
-                        let owner = self.place(m).and_then(|m| self.owner(m, &name));
-                        Found::Imported(owner.and_then(|owner| match owner {
-                            Owner::Library => self.find(intern_in(Scope::Library, &name), boxed),
-                            Owner::Module(m) => self.code_in(m, f, boxed),
-                        }))
-                    }
+                    Some((Scope::Module(m), _)) => match self.place(m) {
+                        // spec 015 FR73: the module being elaborated's own ([`Env::closed_over`]).
+                        None if m == self.here() => Found::Local,
+                        m => {
+                            let owner = m.and_then(|m| self.owner(m, &name));
+                            Found::Imported(owner.and_then(|owner| match owner {
+                                Owner::Library => {
+                                    self.find(intern_in(Scope::Library, &name), boxed)
+                                }
+                                Owner::Module(m) => self.code_in(m, f, boxed),
+                            }))
+                        }
+                    },
                     // spec 015 FR74: a name Lean's library uses is the library's.
                     Some(_) => Found::Imported(
                         match here().filter(|&m| imports.scopes[m as usize] == Scope::Library) {
@@ -1299,6 +1324,29 @@ impl<O: Objects> Env for LeanEnv<O> {
 
     fn code_boxed(&self, f: FnId) -> Option<Arc<Code>> {
         self.find(f, true)
+    }
+
+    fn closed_over(&self, f: FnId) -> Result<FnId, String> {
+        let name = name_of(f);
+        if scoped(f).is_some() {
+            return Ok(f);
+        }
+        let Some((of, other)) = self.boxed_twice(&name) else {
+            return Ok(f);
+        };
+        // A closure over the other module's function runs that one's own boxed version, if it has one.
+        if self
+            .find_decl_at(intern(&name), true, Some(other.idx))
+            .is_some()
+        {
+            return Ok(intern_in(Scope::Module(of), &name));
+        }
+        Err(format!(
+            "(interpreter) a closure over '{}', which is a function of {} and the boxed version of '{}'",
+            name.display_cpp(),
+            name_of(other.name),
+            name.prefix().display_cpp()
+        ))
     }
 
     fn ir_body(&self, f: FnId) -> Option<Arc<Code>> {
@@ -1471,14 +1519,16 @@ impl<O: Objects> Env for LeanEnv<O> {
         // the next `lean`), where a function's number names nothing or another function (it was
         // the number: tests/pkg/rebuild's worker indexed an empty table of names).
         if code.origin == slean_ir::code::PACK_ORIGIN {
-            let (base, boxed) = match code.name.last_str() {
-                Some("_boxed") => (code.name.prefix(), true),
-                _ => (code.name.clone(), false),
+            // (spec 015 FR73: `g._boxed` is in `g`'s module, or a function of that name in another one)
+            let at = |f: &Name, boxed| {
+                let m = self.imported_module(f)?;
+                let its = self.imports().worlds[m.idx as usize] == code.world;
+                its.then(|| self.find_decl_at(intern(f), boxed, Some(m.idx)))?
             };
-            let f = intern(&base);
-            let found = self
-                .imported_module(&base)
-                .and_then(|m| self.find_decl_at(f, boxed, Some(m.idx)));
+            let found = at(&code.name, false).or_else(|| match code.name.last_str() {
+                Some("_boxed") => at(&code.name.prefix(), true),
+                _ => None,
+            });
             let Some(d) = found else {
                 interp::throw(format!(
                     "(interpreter) unknown declaration '{}'",
@@ -1623,18 +1673,28 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
         // kernel-checked environment, which the running code may itself be producing (a
         // tactic's code, say): the compiler waits for none of them, leaving such a function to
         // the interpreter until that environment is ready.
-        if self.imported_module(f).is_none()
-            && lean_types::externs::init::system::io::get_task_state(&self.env().checked()) != 2
-        {
+        let ready =
+            || lean_types::externs::init::system::io::get_task_state(&self.env().checked()) == 2;
+        let listed = self.imported_module(f).is_some();
+        if !listed && !ready() {
             return None;
         }
-        // spec 015 FR74, FR78: the boxed version of a library's function is the library's: another
-        // module's declaration of that name is not compiled as it, nor it as the other's.
-        if f.last_str() == Some("_boxed")
-            && !self.gives(Scope::Env, &f.prefix())
-            && self.owner_here(&f.prefix()) != self.owner_here(f)
-        {
-            return None;
+        // spec 015 FR73, FR74, FR78: the boxed version of a function is in its module. Another module's
+        // declaration of that name is not compiled as it, nor it as the other's: a call of the name, and
+        // a closure over it, are left to the interpreter, which tells them apart.
+        if f.last_str() == Some("_boxed") {
+            let g = f.prefix();
+            let of = self.imported_module(&g);
+            if of.is_none() && !ready()
+                || !self.gives(Scope::Env, &g) && self.owner_here(&g) != self.owner_here(f)
+                || self.boxed_twice(f).is_some()
+            {
+                return None;
+            }
+            if !listed && let Some(m) = of {
+                let d = self.find_decl_at(intern(&g), true, Some(m.idx));
+                return d.and_then(|d| decoded_decl(d.as_obj()));
+            }
         }
         self.find_decl(intern(f), false)
             .and_then(|d| decoded_decl(d.as_obj()))
