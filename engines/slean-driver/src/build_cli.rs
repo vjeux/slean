@@ -9,8 +9,8 @@ use std::time::Instant;
 const USAGE: &str = "usage: slean build [<target>...] [options]
 
 Builds Lake targets (libraries `Lib`, `pkg/Lib`, packages `@pkg`, modules `+Mod`) with slean's
-`lake build`, then compiles the packages' modules to native code (the AOT library). Without
-targets, builds the root package's default targets.
+`lake build`, then, with `SLEAN_AOT=1`, compiles the packages' modules to native code (the AOT
+library). Without targets, builds the root package's default targets.
 
 options:
   -d, --dir <dir>   the workspace (default: the current directory)
@@ -19,9 +19,9 @@ options:
   --no-build        fail if anything is out of date
   --aot             compile the packages' modules to native code (slean-ir, Cranelift) into
                     `<root>/.lake/build/slean/lib<root>.slean.so` (`.dylib` on macOS) now, and wait for it; without
-                    it, the library is updated in the background after the build (its log:
-                    `aot.log` beside it). slean loads it while every imported module's IR is
-                    unchanged
+                    it, `SLEAN_AOT=1` has the library updated in the background after the build
+                    (its log: `aot.log` beside it). slean loads it with `SLEAN_AOT=1` alone, while
+                    every imported module's IR is unchanged
   -v, --verbose     Lake's verbose output
   -h, --help        this message";
 
@@ -50,7 +50,8 @@ fn run_lake(toolchain: &Toolchain, dir: &Path, args: &[String], jobs: Option<usi
 }
 
 /// `slean build`: the targets built by slean's `lake build` (spec 031 FR84), then the AOT library
-/// brought up to date (spec 015 FR4, FR7: in the background unless `--aot`).
+/// brought up to date when asked for (spec 015 FR4, FR7: by `--aot` now, else by `SLEAN_AOT=1` in
+/// the background).
 pub fn main(args: &[String]) -> i32 {
     let mut dir = PathBuf::from(".");
     let mut targets = Vec::new();
@@ -105,7 +106,8 @@ pub fn main(args: &[String]) -> i32 {
     build.extend(lake_args);
     build.extend(targets.iter().cloned());
     let code = run_lake(&toolchain, &dir, &build, jobs);
-    if code != 0 || no_build {
+    let used = slean_ir::jit::aot::asked_for();
+    if code != 0 || no_build || !(aot_now || used) {
         return code;
     }
     let ws = match AotWorkspace::scan(&dir, &toolchain.sysroot) {
@@ -132,6 +134,9 @@ pub fn main(args: &[String]) -> i32 {
                 if r.linked { "linked" } else { "up to date" },
                 t.elapsed().as_secs_f64()
             );
+            if !used {
+                eprintln!("aot: nothing loads this library without SLEAN_AOT=1");
+            }
             0
         }
         Err(e) => {

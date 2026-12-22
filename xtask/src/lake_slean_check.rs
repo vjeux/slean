@@ -5961,11 +5961,13 @@ pub fn run(args: &Args) -> Result<(), String> {
         own_configs.is_empty(),
         own_configs.join("\n"),
     );
-    // 90. A package's ahead-of-time library is what is built now (spec 015 FR4, FR37): a workspace
-    // requiring `dep` (a dependency is what makes `lake` link a library) whose module holds
-    // `initialize counter : IO.Ref Nat` and a command bumping it. With the library linked (`lean
-    // build --aot`), each run counts 1 then 2: a run's `[init]` values are its own. Once `dep`'s
-    // command changed and was built again, the next run prints the new message.
+    // 90. A package's ahead-of-time library, asked for with `SLEAN_AOT=1`, is what is built now
+    // (spec 015 FR4, FR37): a workspace requiring `dep` (a dependency is what makes `lake` link a
+    // library, which leaves the update's log) whose module holds `initialize counter : IO.Ref Nat`
+    // and a command bumping it. With the library linked (`lean build --aot`), each run counts 1
+    // then 2: a run's `[init]` values are its own. Once `dep`'s command changed and was built
+    // again, the next run prints the new message.
+    let aot_env = [native_env[0], ("SLEAN_AOT", "1")];
     let sa = scratch.join("session-aot");
     let _ = std::fs::remove_dir_all(&sa);
     let mut sa_wrong = Vec::new();
@@ -5989,11 +5991,13 @@ pub fn run(args: &Args) -> Result<(), String> {
     self::write(&sa.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
     self::write(&sa.join("M.lean"), "import Dep\n")?;
     self::write(&sa.join("U.lean"), "import Dep\n\n#bump\n#bump\n")?;
-    let built = run_in(&sa, &lake, &["build"], &native_env)?;
-    let linked = run_in(&sa, &lean, &["build", "--aot"], &native_env)?;
-    if built.code != 0 || linked.code != 0 {
+    let built = run_in(&sa, &lake, &["build"], &aot_env)?;
+    let updates = sa.join(".lake/build/slean/aot.log").exists();
+    let linked = run_in(&sa, &lean, &["build", "--aot"], &aot_env)?;
+    if built.code != 0 || linked.code != 0 || !updates {
         sa_wrong.push(format!(
-            "lake build: exit {}\n{}{}\nlean build --aot: exit {}\n{}{}",
+            "lake build: exit {}, the library's update started: {updates}\n{}{}\nlean build --aot: \
+             exit {}\n{}{}",
             built.code, built.out, built.err, linked.code, linked.out, linked.err
         ));
     } else {
@@ -6004,7 +6008,7 @@ pub fn run(args: &Args) -> Result<(), String> {
                 && !o.out.contains("counter 3")
         };
         let runs: Vec<Outcome> = (0..3)
-            .map(|_| run_in(&sa, &lake, &["env", "lean", "U.lean"], &native_env))
+            .map(|_| run_in(&sa, &lake, &["env", "lean", "U.lean"], &aot_env))
             .collect::<Result<_, _>>()?;
         for (i, o) in runs.iter().enumerate() {
             if !counts(o, 1) {
@@ -6012,8 +6016,8 @@ pub fn run(args: &Args) -> Result<(), String> {
             }
         }
         self::write(&sa.join("dep/Dep.lean"), &dep_src(2))?;
-        let rebuilt = run_in(&sa, &lake, &["build"], &native_env)?;
-        let again = run_in(&sa, &lake, &["env", "lean", "U.lean"], &native_env)?;
+        let rebuilt = run_in(&sa, &lake, &["build"], &aot_env)?;
+        let again = run_in(&sa, &lake, &["env", "lean", "U.lean"], &aot_env)?;
         if rebuilt.code != 0 || !counts(&again, 2) {
             sa_wrong.push(format!(
                 "after Dep changed: build exit {}\nrun: exit {}\n{}{}",

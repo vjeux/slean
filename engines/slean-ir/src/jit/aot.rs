@@ -2086,9 +2086,19 @@ static REGISTERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool
 /// Some library with an imported member is undecided.
 static PENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// At startup: notes the Lean library directories of `search_path` that have an ahead-of-time
-/// library (one `stat` each). Nothing is read or loaded unless modules from them are imported.
+/// spec 015 FR4, DEC-6: whether Lake builds a workspace's ahead-of-time library and anything loads
+/// it: only when asked for, with `SLEAN_AOT=1`.
+pub fn asked_for() -> bool {
+    std::env::var_os("SLEAN_AOT").is_some_and(|v| v == "1")
+}
+
+/// At startup, when asked for ([`asked_for`]): notes the Lean library directories of `search_path`
+/// that have an ahead-of-time library (one `stat` each). Nothing is read or loaded unless modules
+/// from them are imported.
 pub fn register(search_path: &[PathBuf]) {
+    if !asked_for() {
+        return;
+    }
     let dirs: Vec<LazyDir> = search_path
         .iter()
         .filter_map(|d| {
