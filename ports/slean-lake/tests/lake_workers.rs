@@ -67,10 +67,10 @@ fn a_freed_slot_goes_to_the_highest_priority() {
     let running = Arc::new(AtomicUsize::new(0));
     let (release, released) = channel::<()>();
     let released = Arc::new(Mutex::new(released));
-    let mut threads = vec![];
+    let mut holders = vec![];
     for _ in 0..n {
         let (running, released) = (running.clone(), released.clone());
-        threads.push(std::thread::spawn(move || {
+        holders.push(std::thread::spawn(move || {
             with_slot(Kind::Lean, || {
                 running.fetch_add(1, Ordering::SeqCst);
                 released.lock().unwrap().recv().unwrap();
@@ -80,6 +80,7 @@ fn a_freed_slot_goes_to_the_highest_priority() {
     while running.load(Ordering::SeqCst) < n {
         std::thread::yield_now();
     }
+    let mut threads = vec![];
     let order = Arc::new(Mutex::new(vec![]));
     let asked = slots_asked(Kind::Lean);
     for (i, p) in [1u32, 3, 2, 3].into_iter().enumerate() {
@@ -93,11 +94,17 @@ fn a_freed_slot_goes_to_the_highest_priority() {
             std::thread::yield_now();
         }
     }
-    for _ in 0..n {
-        release.send(()).unwrap();
-    }
+    // One slot freed: the waiting modules run in it one after the other. (All freed at once, two of
+    // them ran at once, and either could note itself first.)
+    release.send(()).unwrap();
     for t in threads {
         t.join().unwrap();
+    }
+    for _ in 1..n {
+        release.send(()).unwrap();
+    }
+    for h in holders {
+        h.join().unwrap();
     }
     // The highest first, the first to ask among equals.
     assert_eq!(*order.lock().unwrap(), vec![(3, 1), (3, 3), (2, 2), (1, 0)]);
@@ -302,20 +309,81 @@ fn enqueue_lean_job_respects_priority_and_runs_off_caller_thread() {
             done_tx.send(prio).unwrap();
         });
     }
-    // Release one runner at a time so the queued jobs drain strictly in priority order.
+    // One runner released: the queued jobs run in its slot one after the other.
+    let done = |k: usize| {
+        for _ in 0..k {
+            done_rx
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .expect("all enqueued lean jobs must complete");
+        }
+    };
     release.send(()).unwrap();
+    done(4);
     for _ in 1..n {
         release.send(()).unwrap();
     }
-    for _ in 0..(n + 3) {
-        done_rx
-            .recv_timeout(std::time::Duration::from_secs(10))
-            .expect("all enqueued lean jobs must complete");
-    }
-    let got = order.lock().unwrap().clone();
-    assert_eq!(got.len(), 3);
-    assert_eq!(got[0], 10, "highest-priority job runs first: {got:?}");
+    done(n - 1);
+    assert_eq!(*order.lock().unwrap(), [10, 5, 1], "by priority");
     lake_workers::shutdown();
+}
+
+/// spec 031 FR66: one limit for every module a build runs, whatever runs it: with every slot held by
+/// `lean`s that jobs run themselves, no runner starts a module; one freed, one does. Red first: the
+/// runners had as many slots again, and 2N modules ran at once.
+#[test]
+fn a_runner_and_a_job_share_the_builds_slots() {
+    let _g = SLOTS_TAKEN.lock().unwrap_or_else(|e| e.into_inner());
+    let n = count().max(1);
+    let (release, released) = channel::<()>();
+    let released = Arc::new(Mutex::new(released));
+    let running = Arc::new(AtomicUsize::new(0));
+    let most = Arc::new(AtomicUsize::new(0));
+    let module = {
+        let (running, most) = (running.clone(), most.clone());
+        move || {
+            let now = running.fetch_add(1, Ordering::SeqCst) + 1;
+            most.fetch_max(now, Ordering::SeqCst);
+        }
+    };
+    let jobs: Vec<_> = (0..n)
+        .map(|_| {
+            let (module, running, released) = (module.clone(), running.clone(), released.clone());
+            std::thread::spawn(move || {
+                with_slot(Kind::Lean, || {
+                    module();
+                    released.lock().unwrap().recv().unwrap();
+                    running.fetch_sub(1, Ordering::SeqCst);
+                })
+            })
+        })
+        .collect();
+    while running.load(Ordering::SeqCst) < n {
+        std::thread::yield_now();
+    }
+    let (ran, did_run) = channel::<()>();
+    for _ in 0..n {
+        let (module, running, ran) = (module.clone(), running.clone(), ran.clone());
+        lake_workers::enqueue_lean_job(1, move || {
+            module();
+            running.fetch_sub(1, Ordering::SeqCst);
+            ran.send(()).unwrap();
+        });
+    }
+    let early = did_run.recv_timeout(std::time::Duration::from_millis(300));
+    for _ in 0..n {
+        release.send(()).unwrap();
+    }
+    for j in jobs {
+        j.join().unwrap();
+    }
+    for _ in 0..n {
+        did_run
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("the runners' modules run once the jobs' ended");
+    }
+    lake_workers::shutdown();
+    assert!(early.is_err(), "a runner's module ran beside {n} `lean`s");
+    assert_eq!(most.load(Ordering::SeqCst), n);
 }
 
 /// The in-process runner's calls ([`a_c_only_run_is_never_a_session_of_this_process`]).
