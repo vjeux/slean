@@ -1360,30 +1360,18 @@ fn in_memory_base(
     best
 }
 
-/// `env` as a new import leaves it: its import realization context with a new, empty map of
-/// realized constants (`finalizeImport` makes one per import; Lean/Environment.lean).
+/// `env` as a new import leaves it: its import realization context with nothing realized
+/// (`finalizeImport` makes one per import; Lean/Environment.lean).
 pub fn fresh_realizations(env: LeanEnvironment) -> LeanEnvironment {
-    use lean_types::lean::environment::{
-        LeanEnvironmentApi as _, RealizationContext, RealizationContextApi as _,
-    };
+    use lean_types::lean::environment::{LeanEnvironmentApi as _, RealizationContextApi as _};
     let Some(ctx) = env.import_realization_ctx_q().get().cloned() else {
         return env;
     };
-    let map = lean_types::externs::init::system::st::prim_mk_ref::<Obj, _>(
-        <lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj> as slean_rt::containers::TreeMapExt<
-            Name,
-            Obj,
-        >>::empty(),
-    );
     // Realizations run in `env` itself, as `finalizeImport` makes the context (the environment it
     // holds has none of its own): a taking session's, whose refreshed extension slots its
     // realizations read, not the base maker's (spec 044 FR19).
     let own = env.clone().with_import_realization_ctx_q(LOption::none());
-    let ctx = RealizationContext::mk(
-        lean_types::init::core::NonScalar::from_obj(own.into_obj()),
-        ctx.opts().clone(),
-        map.into_obj(),
-    );
+    let ctx = crate::env::environment::imports_context(own, ctx.opts().clone());
     env.with_import_realization_ctx_q(LOption::some(ctx))
 }
 

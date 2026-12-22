@@ -4586,20 +4586,19 @@ pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoEr
 
 // ----- `Environment.realizeValue` (Lean source: src/Lean/Environment.lean) -----
 
-/// The values realized in the imported constants' realization context, in place of Lean's
-/// `NameMap (PHashMap α (Task Dynamic))` in its `realizeMapRef`, which only `realizeValue`
-/// reads ("there are no other accesses to `private realizeMapRef` outside this function",
-/// Environment.lean): 64 parts by the key's hash, each locked on its own. Lean's map is one
-/// value behind one reference, taken for every key realized; with 40 threads building
-/// `exact?`'s tree, each realizing `getFunInfo` for the heads it meets (56% of 80,000
-/// `realizeValue` calls on `import Mathlib` were keys seen for the first time), the threads
-/// spent 43% of all cycles yielding on that reference.
+/// The values slean realizes in the imported constants' realization context: 64 parts by the key's
+/// hash, each locked on its own. Lean's `NameMap (PHashMap α (Task Dynamic))` is one value behind
+/// one reference, taken for every key realized; with 40 threads building `exact?`'s tree, each
+/// realizing `getFunInfo` for the heads it meets (56% of 80,000 `realizeValue` calls on `import
+/// Mathlib` were keys seen for the first time), the threads spent 43% of all cycles yielding on
+/// that reference.
 ///
-/// The reference holds the parts as an external object (`lean_obj::external`, spec 003 FR15),
-/// which a compactor (`--incr-save`'s snapshots, import images) writes as Lean's map of the same
-/// keys and tasks ([`RealizeParts::lean_map`]). A thread finds the parts of a reference through
-/// its own [`REALIZE_PARTS`] entry (the reference is read once), so a lookup touches neither the
-/// reference nor any object other threads count.
+/// They are an external object (`lean_obj::external`, spec 003 FR15) in a field of the context that
+/// Lean's structure does not have, after its three ([`imports_context`]): Lean code finds a field by
+/// its number, so none sees it. The reference holds a map of Lean's, for the compiled code of
+/// `realizeValue` that a module has for a key type of its own, which reads and fills it there. A
+/// compactor (`--incr-save`'s snapshots) writes the parts as Lean's map of the same keys and tasks
+/// ([`RealizeParts::lean_map`]), which the context then has in that field.
 struct RealizeParts {
     parts: Box<[crate::sync::Mutex<RealizePart>]>,
     /// The maps this command keeps in place of the ones its environment's own constants have
@@ -4779,67 +4778,36 @@ fn realize_class() -> lean_obj::external::ExternalClass<RealizeParts> {
     *CLASS
 }
 
-use slean_base::session_cache::Fresh as _;
-slean_base::session_cache! {
-    /// This thread's last realization context with parts: its reference and the parts' object
-    /// (held, so that neither address is reused while the entry lives). A `Kept` (spec 003 FR17:
-    /// forgotten, not released, once regions were unmapped since), released when the cache resets
-    /// for another session's work and when the worker goes idle; its thread's end leaves it alone,
-    /// as the Lean runtime may be finalized by then (`ManuallyDrop`, spec 003 FR22).
-    static REALIZE_PARTS: std::mem::ManuallyDrop<
-        std::cell::RefCell<slean_rt::containers::regions::Kept<(Obj, Obj)>>,
-    > = std::mem::ManuallyDrop::new(std::cell::RefCell::new(
-        slean_rt::containers::regions::Kept::empty(),
-    ));
+/// The number of [`RealizeParts`]' field in an [`imports_context`]: past those of Lean's structure.
+const REALIZE_PARTS_FIELD: usize = 3;
+
+/// The realization context of an import's constants, `{ env, opts, realizeMapRef := ← IO.mkRef {} }`,
+/// with slean's own [`RealizeParts`] behind Lean's fields, nothing realized in either.
+pub fn imports_context(
+    env: LeanEnvironment,
+    opts: lean_types::lean::data::options::Options,
+) -> lean_types::lean::environment::RealizationContext {
+    let fields = [
+        env.into_obj(),
+        opts.into_obj(),
+        st_mk_ref_e(NameMapOf::<Obj>::empty().into_obj()),
+        realize_class().wrap(RealizeParts::new()),
+    ];
+    lean_types::lean::environment::RealizationContext::from_obj(
+        Obj::new_ctor(0, fields, 0).finish(),
+    )
 }
 
-/// spec 010 FR24: releases this thread's realization entry (the last realization context it used,
-/// which keeps that context's realized constants alive), as a task manager worker goes idle.
-fn release_thread_realize_parts() {
-    let old = REALIZE_PARTS
-        .try_with_fresh(|c| c.try_borrow_mut().ok().map(|mut c| std::mem::take(&mut *c)))
-        .ok()
-        .flatten();
-    // a `Kept`: released, or forgotten if regions were unmapped since
-    drop(old);
+/// What `ctx` has behind Lean's fields ([`imports_context`]).
+fn behind_lean_s_fields(ctx: &lean_types::lean::environment::RealizationContext) -> Option<&Obj> {
+    let ctx = ctx.as_obj().ctor().expect("a structure");
+    (ctx.num_objs() > REALIZE_PARTS_FIELD).then(|| ctx.field(REALIZE_PARTS_FIELD))
 }
 
-/// Installs parts in the realization reference `r` if it holds Lean's empty map, and makes them
-/// this thread's entry; `None` when it holds a map Lean's code filled (`realizeValue` then works
-/// on that map).
-pub fn realize_parts_of(r: &lean_types::init::system::st::Ref<Obj, Obj>) -> Option<()> {
-    let class = realize_class();
-    let v = lean_types::externs::init::system::st::r_ref_get_(r);
-    let carrier = if class.get(&v).is_some() {
-        v
-    } else if v.unbox() == Some(1) {
-        // Lean's empty `NameMap` (`Std.DTreeMap.Internal.Impl.leaf`): parts are put in its place
-        drop(v);
-        let taken = lean_types::externs::init::system::st::r_ref_take(r);
-        if class.get(&taken).is_some() {
-            // installed by another thread meanwhile
-            lean_types::externs::init::system::st::r_ref_put_(r, taken.clone());
-            taken
-        } else if taken.unbox() == Some(1) {
-            let carrier = class.wrap(RealizeParts::new());
-            lean_types::externs::init::system::st::r_ref_put_(r, carrier.clone());
-            carrier
-        } else {
-            lean_types::externs::init::system::st::r_ref_put_(r, taken);
-            return None;
-        }
-    } else {
-        return None;
-    };
-    static IDLE: crate::sync::Once = crate::sync::Once::new();
-    IDLE.call_once(|| slean_rt::task::on_worker_idle(release_thread_realize_parts));
-    let old = REALIZE_PARTS.with_fresh(|c| {
-        let mut c = c.try_borrow_mut().ok()?;
-        Some(c.replace((r.as_obj().clone(), carrier)))
-    });
-    // released (or forgotten) outside the borrow
-    drop(old);
-    Some(())
+/// slean's own table of what is realized in `ctx`; `None` in a constant's own context, and in one
+/// Lean code made or a snapshot brought back.
+fn realize_parts(ctx: &lean_types::lean::environment::RealizationContext) -> Option<&RealizeParts> {
+    realize_class().get(behind_lean_s_fields(ctx)?)
 }
 
 /// What a key's part gives: the task realized or being realized for it, and whether this call
@@ -4847,30 +4815,6 @@ pub fn realize_parts_of(r: &lean_types::init::system::st::Ref<Obj, Obj>) -> Opti
 enum RealizeSlot {
     Found(Obj),
     Inserted(lean_types::init::system::promise::Promise<Obj>),
-}
-
-/// [`RealizeParts::slot`] in the parts of `r` (this thread's [`REALIZE_PARTS`] entry); `None`
-/// when this thread has no parts for `r`.
-fn realize_slot(
-    r: &lean_types::init::system::st::Ref<Obj, Obj>,
-    inst_beq: &lean_types::init::prelude::BEq<Obj>,
-    inst_hashable: &lean_types::init::prelude::Hashable<Obj>,
-    type_name: &Name,
-    key: &Obj,
-) -> Option<RealizeSlot> {
-    REALIZE_PARTS
-        .try_with_fresh(|c| {
-            // borrowed while looking up only (a `Task.get` may run other code on this thread)
-            let c = c.try_borrow().ok()?;
-            let (r0, carrier) = c.current()?;
-            if !r0.ptr_eq(r.as_obj()) {
-                return None;
-            }
-            let parts = realize_class().get(carrier)?;
-            Some(parts.slot(inst_beq, inst_hashable, type_name, key))
-        })
-        .ok()
-        .flatten()
 }
 
 /// spec 034 FR15: whether each command keeps its own derived facts ([`set_own_realizations`]).
@@ -4886,15 +4830,12 @@ pub fn set_own_realizations() {
 /// `env` with a table of derived facts of its own, empty: none that another command on the same
 /// environment left is seen. (Those this environment holds as constants stay.)
 pub fn own_realizations(env: LeanEnvironment) -> LeanEnvironment {
-    use lean_types::lean::environment::{RealizationContext, RealizationContextApi as _};
-    let Some(ctx) = env.import_realization_ctx_q().get().cloned() else {
+    use lean_types::lean::environment::RealizationContextApi as _;
+    let Some(ctx) = env.import_realization_ctx_q().get() else {
         return env;
     };
-    let ctx = RealizationContext::mk(
-        ctx.env().clone(),
-        ctx.opts().clone(),
-        st_mk_ref_e(NameMapOf::<Obj>::empty().into_obj()),
-    );
+    let of = LeanEnvironment::from_obj(ctx.env().as_obj().clone());
+    let ctx = imports_context(of, ctx.opts().clone());
     env.with_import_realization_ctx_q(LOption::some(ctx))
 }
 
@@ -4910,12 +4851,7 @@ fn own_local_map(
     if !OWN_REALIZATIONS.load(std::sync::atomic::Ordering::Relaxed) {
         return None;
     }
-    let imports = env.import_realization_ctx_q().get()?;
-    let r =
-        lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(imports.realize_map_ref().as_obj());
-    realize_parts_of(r)?;
-    let carrier = lean_types::externs::init::system::st::r_ref_get_(r);
-    let parts = realize_class().get(&carrier)?;
+    let parts = realize_parts(env.import_realization_ctx_q().get()?)?;
     let shared = ctx.realize_map_ref().as_obj();
     let mut locals = parts
         .locals
@@ -5012,50 +4948,34 @@ pub fn realize_value(
         let r = lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(
             own.as_ref().unwrap_or(ctx.realize_map_ref().as_obj()),
         );
-        // The imported constants' context keeps its values in parts (`RealizeParts`), unless Lean's
-        // code already filled its map. (Lean's `realizeValue` is the reference's only reader in the
-        // source; the copies of its compiled code in other specializations ran only with a port
-        // switched off or cross-checked, both deleted with the hybrid build, PLAN Phase 1 #4.)
-        if imported {
-            let slot = match realize_slot(r, &inst_beq, &inst_hashable, &type_name, &key) {
-                Some(s) => Some(s),
-                None => realize_parts_of(r)
-                    .and_then(|()| realize_slot(r, &inst_beq, &inst_hashable, &type_name, &key)),
+        // slean's own table for the imports' constants
+        if let Some(parts) = realize_parts(&ctx) {
+            let res = match parts.slot(&inst_beq, &inst_hashable, &type_name, &key) {
+                RealizeSlot::Found(t) => lean_obj::LTask::<Obj>::cast_ref(&t).get().clone(),
+                RealizeSlot::Inserted(prom) => {
+                    run_realization(&env, for_const, &ctx, &realize, &prom)
+                }
             };
-            // parts this thread's entry could not hold (borrowed further up this thread's stack):
-            // read through the reference
-            let slot = slot.or_else(|| {
-                let v = lean_types::externs::init::system::st::r_ref_get_(r);
-                realize_class()
-                    .get(&v)
-                    .map(|p| p.slot(&inst_beq, &inst_hashable, &type_name, &key))
-            });
-            if let Some(slot) = slot {
-                let res = match slot {
-                    RealizeSlot::Found(t) => lean_obj::LTask::<Obj>::cast_ref(&t).get().clone(),
-                    RealizeSlot::Inserted(prom) => {
-                        run_realization(&env, for_const, &ctx, &realize, &prom)
-                    }
-                };
-                lean_types::externs::init::system::io::set_num_heartbeats(heartbeats);
-                return Ok(res);
-            }
+            lean_types::externs::init::system::io::set_num_heartbeats(heartbeats);
+            return Ok(res);
         }
         let typed = |m: &Obj| -> Option<PersistentHashMap<Obj, Obj>> {
             NameMapOf::<Obj>::cast_ref(m)
                 .get(quick_cmp, &type_name)
                 .map(|v| PersistentHashMap::<Obj, Obj>::from_obj(v.clone()))
         };
-        // First the key, non-atomically: (de)allocating the promise is expensive.
+        // First the key, non-atomically: (de)allocating the promise is expensive. What slean's
+        // table held when a snapshot was taken is Lean's map in its place.
         let snapshot = lean_types::externs::init::system::st::r_ref_get_(r);
-        if let Some(m2) = typed(&snapshot) {
-            if let Some(t) = crate::data::data::persistent_hash_map::find_q(
-                inst_beq.clone(),
-                inst_hashable.clone(),
-                &m2,
-                key.clone(),
-            )
-            .get()
+        for m in [Some(&snapshot), behind_lean_s_fields(&ctx)] {
+            if let Some(m2) = m.and_then(&typed)
+                && let Some(t) = crate::data::data::persistent_hash_map::find_q(
+                    inst_beq.clone(),
+                    inst_hashable.clone(),
+                    &m2,
+                    key.clone(),
+                )
+                .get()
             {
                 let res = lean_obj::LTask::<Obj>::cast_ref(t).get().clone();
                 lean_types::externs::init::system::io::set_num_heartbeats(heartbeats);

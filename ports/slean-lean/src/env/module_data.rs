@@ -2507,8 +2507,7 @@ fn assemble_import(
     use lean_types::lean::data::s_map::{SMap, SMapApi};
     use lean_types::lean::environment::{
         Diagnostics, DiagnosticsApi, EffectiveImport, EffectiveImportApi, ImportedModuleApi,
-        LeanEnvironmentApi, RealizationContext, RealizationContextApi, VisibilityMap,
-        VisibilityMapApi,
+        LeanEnvironmentApi, VisibilityMap, VisibilityMapApi,
     };
     use slean_rt::containers::PersistentHashMapExt;
     let ImportParts {
@@ -2646,16 +2645,8 @@ fn assemble_import(
         ms(t_server - t_ir),
         ms(t0.elapsed() - t_server)
     );
-    let r = fi_mk_ref(
-        <lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj> as slean_rt::containers::TreeMapExt<Name, Obj>>::empty()
-            .into_obj(),
-    );
     crate::env::import_census::report(&env);
-    let ctx = RealizationContext::mk(
-        lean_types::init::core::NonScalar::from_obj(env.clone().into_obj()),
-        opts,
-        r,
-    );
+    let ctx = crate::env::environment::imports_context(env.clone(), opts);
     Ok(env.with_import_realization_ctx_q(LOption::some(ctx)))
 }
 
