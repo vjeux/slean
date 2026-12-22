@@ -1906,13 +1906,20 @@ pub fn are_realizations_enabled_for_const(env: &LeanEnvironment, c: &Name) -> bo
     is_imported_const(env, c) || local_realization_ctxs(env).contains(quick_cmp, c)
 }
 /// `forConst`'s realization context: the imports' for an imported constant, else the one
-/// `enableRealizationsForConst` gave it.
+/// `enableRealizationsForConst` gave it. An environment made of a kernel's (a kernel exception's,
+/// `Environment.ofKernelEnv`) has none for its imported constants, where `realizeValue` throws
+/// ([`no_import_realizations`]).
 pub(crate) fn realization_ctx(env: &LeanEnvironment, c: &Name) -> Option<RealizationContext> {
     if is_imported_const(env, c) {
         env.import_realization_ctx_q().get().cloned()
     } else {
         local_realization_ctxs(env).get(quick_cmp, c).cloned()
     }
+}
+/// What `Environment.realizeValue` throws for an imported constant in an environment without the
+/// imports' realization context.
+pub(crate) fn no_import_realizations() -> ExtIoError {
+    ext_io_user_error("Environment.realizeConst: `realizedImportedConsts` is empty")
 }
 /// The environment `realizeValue` works in for a constant of context `ctx`: the one it was
 /// declared in (its extensions' states then), or the imports', nothing exported
@@ -4851,11 +4858,7 @@ pub fn realize_value(
         } else {
             match env.import_realization_ctx_q().get() {
                 Some(c) => c.clone(),
-                None => {
-                    return Err(ext_io_user_error(
-                        "Environment.realizeConst: `realizedImportedConsts` is empty",
-                    ));
-                }
+                None => return Err(no_import_realizations()),
             }
         };
         let r =

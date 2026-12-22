@@ -547,11 +547,9 @@ fn synth_instance_search(
                     Native::Stop(stop) => throw_synth_stop(m, &t, stop),
                     // spec 023 FR34: Lean's own `getInstances` throws it, with its message.
                     Native::NotAClass => get_instances(m, t.clone()).map(|_| None),
-                    // spec 023 FR34: `getUnfoldableConst?`'s exception, where the search met
-                    // the constant.
-                    Native::UnknownConstant(n) => {
-                        crate::core::rt::monad_env::throw_unknown_constant(m, n)
-                    }
+                    // spec 023 FR34: `getUnfoldableConst?`'s exception, or `getFunInfo`'s, where
+                    // the search met the constant.
+                    Native::Thrown(t) => t.throw(m),
                 }
             })
         };

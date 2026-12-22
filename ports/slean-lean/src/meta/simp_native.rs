@@ -2399,7 +2399,7 @@ fn run(
 }
 
 /// The stop the engine recorded before its decline (`DefEqStop`: the maximum recursion depth, the
-/// heartbeats, an interrupt; an unknown constant; a failed inference), as the effects
+/// heartbeats, an interrupt; [`super::Thrown`] at a constant; a failed inference), as the effects
 /// [`flush_native_effects`] throws as Lean's exception: Meta's run of the call would have thrown it
 /// where the engine stopped.
 fn native_stop(
@@ -2407,12 +2407,8 @@ fn native_stop(
     infer_throw: Option<super::InferFailed>,
 ) -> Option<Box<NativeEffects>> {
     let defeq_stop = chk.ctx.defeq_stop.take();
-    let unknown_const = chk
-        .ctx
-        .unknown_const
-        .take()
-        .map(|c| chk.ctx.name_obj(&chk.st, c));
-    if defeq_stop.is_none() && unknown_const.is_none() && infer_throw.is_none() {
+    let thrown = super::take_thrown(chk);
+    if defeq_stop.is_none() && thrown.is_none() && infer_throw.is_none() {
         return None;
     }
     Some(Box::new(NativeEffects {
@@ -2427,7 +2423,7 @@ fn native_stop(
         defeq_stop,
         exponent_warnings: Vec::new(),
         custom_unfold_err: None,
-        unknown_const,
+        thrown,
         infer_throw,
     }))
 }

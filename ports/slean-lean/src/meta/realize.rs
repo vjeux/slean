@@ -126,7 +126,7 @@ crate::static_name! {
 
 /// An I/O error lifted into `MetaM` (`liftIOCore`): an error at the current reference with the
 /// error's text.
-fn io_error_exception(
+pub(super) fn io_error_exception(
     m: &MetaM<'_>,
     err: lean_types::init::system::io_error::Error,
 ) -> lean_types::lean::exception::Exception {

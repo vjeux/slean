@@ -170,6 +170,36 @@ enum InferThrow {
     InvalidMotive(&'static str, Expr),
 }
 
+/// What Meta throws where a question stops at a constant, of the names `N`.
+#[derive(Clone, Copy)]
+pub(crate) enum Thrown<N> {
+    /// `throwUnknownConstant`: the environment's view lacks it.
+    UnknownConstant(N),
+    /// `realizeValue`'s: an imported one, in an environment without the imports' realization
+    /// context.
+    NoImportRealizations,
+}
+
+impl Thrown<Name> {
+    pub(crate) fn throw<T>(self, m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<T> {
+        match self {
+            Thrown::UnknownConstant(n) => crate::core::rt::monad_env::throw_unknown_constant(m, n),
+            Thrown::NoImportRealizations => {
+                let e = crate::env::environment::no_import_realizations();
+                Err(crate::meta::realize::io_error_exception(m, e))
+            }
+        }
+    }
+}
+
+/// What the question on `chk` stopped at, taken, its constant by Lean's name.
+fn take_thrown(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Option<Thrown<Name>> {
+    Some(match chk.ctx.thrown.take()? {
+        Thrown::UnknownConstant(c) => Thrown::UnknownConstant(chk.ctx.name_obj(&chk.st, c)),
+        Thrown::NoImportRealizations => Thrown::NoImportRealizations,
+    })
+}
+
 /// What Meta's `inferType` throws, and the local context it throws in: the question's, and the
 /// engine's binders the message mentions.
 type InferFailed = (InferThrow, lean_types::lean::local_context::LocalContext);
@@ -719,9 +749,9 @@ struct MetaCtx<'a> {
     cache_infer_type: bool,
     /// Custom `canUnfold?` Lean closure (`withCanUnfoldPred` / `withCbvOpaqueGuard`), when set.
     custom_can_unfold: Option<CustomCanUnfold>,
-    /// A constant `unfoldDefinition?` met at a head that the environment does not have: Meta's
-    /// `getUnfoldableConst?` throws `throwUnknownConstant` there, after the question.
-    unknown_const: Option<NameId>,
+    /// What Meta throws where the question stopped at a constant (`getUnfoldableConst?` of one the
+    /// environment does not have, `getFunInfo` of one it cannot realize for), after the question.
+    thrown: Option<Thrown<NameId>>,
     /// Runtime stop condition (`maxRecDepth` / `maxHeartbeats` / `interrupted`) hit during native `isDefEq`.
     defeq_stop: Cell<Option<slean_meta_arena::DefEqStop>>,
     /// Exponents that exceeded `exponentiation.threshold` during native `reduce_nat` / `eval_nat`,
@@ -854,8 +884,12 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     ) -> slean_kernel::R<std::rc::Rc<slean_meta_arena::funinfo::FunInfo>> {
         let name = chk.ctx.name_obj(&chk.st, c);
         let env = &chk.ctx.env;
-        let rc = crate::env::environment::realization_ctx(env, &name)
-            .expect("a constant whose realizations are enabled");
+        let Some(rc) = crate::env::environment::realization_ctx(env, &name) else {
+            chk.ctx.thrown = Some(Thrown::NoImportRealizations);
+            return slean_meta_arena::decline(
+                "getFunInfo: the imports have no realization context",
+            );
+        };
         if let Some((o, info)) = chk.ctx.imported.borrow().fun_infos.get(&key)
             && o.ptr_eq(rc.as_obj())
             && (info.full || !full)
@@ -5652,7 +5686,7 @@ struct NativeEffects {
     defeq_stop: Option<slean_meta_arena::DefEqStop>,
     exponent_warnings: Vec<Vec<u64>>,
     custom_unfold_err: Option<lean_types::lean::exception::Exception>,
-    unknown_const: Option<Name>,
+    thrown: Option<Thrown<Name>>,
     /// What Meta's `inferType` throws where a native `simp` run's inference failed.
     infer_throw: Option<InferFailed>,
 }
@@ -5671,8 +5705,8 @@ fn flush_native_effects(
     if let Some(ex) = eff.custom_unfold_err {
         return Err(ex);
     }
-    if let Some(c) = eff.unknown_const {
-        return crate::core::rt::monad_env::throw_unknown_constant(m, c);
+    if let Some(t) = eff.thrown {
+        return t.throw(m);
     }
     if let Some((t, lctx)) = eff.infer_throw {
         return m.with_lctx(lctx, |m| throw_infer(m, t));
@@ -5757,9 +5791,9 @@ pub(super) fn note_unknown_constant(
 ) {
     if let Some(r) = &e.detail
         && let slean_kernel::error::Detail::UnknownConstant(n) = r.detail
-        && chk.ctx.unknown_const.is_none()
+        && chk.ctx.thrown.is_none()
     {
-        chk.ctx.unknown_const = Some(n);
+        chk.ctx.thrown = Some(Thrown::UnknownConstant(n));
     }
 }
 
@@ -5812,14 +5846,10 @@ fn stash_native_effects(
     let zeta_delta_fvars = take_zeta_delta_fvars(chk);
     let has_zd = !zeta_delta_fvars.is_empty();
     let has_exp_warn = !chk.ctx.exponent_warnings.borrow().is_empty();
-    let unknown_const = chk
-        .ctx
-        .unknown_const
-        .take()
-        .map(|c| chk.ctx.name_obj(&chk.st, c));
+    let thrown = take_thrown(chk);
     if defeq_stop.is_some()
         || custom_unfold_err.is_some()
-        || unknown_const.is_some()
+        || thrown.is_some()
         || has_trace
         || has_diag
         || has_axioms
@@ -5887,7 +5917,7 @@ fn stash_native_effects(
                 defeq_stop,
                 exponent_warnings,
                 custom_unfold_err,
-                unknown_const,
+                thrown,
                 infer_throw: None,
             });
         });
@@ -6753,7 +6783,7 @@ fn new_meta_ctx<'a>(
         diag_instances: RefCell::new(Vec::new()),
         track_zeta_delta: m.context().track_zeta_delta(),
         cache_infer_type: m.context().cache_infer_type(),
-        unknown_const: None,
+        thrown: None,
         custom_can_unfold: m
             .context()
             .custom_can_unfold_predicate_q()
@@ -10045,7 +10075,7 @@ fn unknown_constant(
             return Ok(());
         }
     }
-    chk.ctx.unknown_const = Some(c);
+    chk.ctx.thrown = Some(Thrown::UnknownConstant(c));
     slean_meta_arena::decline("getUnfoldableConst?: an unknown constant")
 }
 

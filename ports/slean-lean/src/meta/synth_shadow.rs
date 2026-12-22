@@ -1017,7 +1017,7 @@ pub(crate) fn native_main(
     // `getInstances` threw `type class instance expected` on the question's own goal.
     let mut promoted_not_a_class = false;
     // The search met a constant the environment does not have (`getUnfoldableConst?` throws).
-    let mut promoted_unknown_constant: Option<Name> = None;
+    let mut promoted_thrown: Option<super::Thrown<Name>> = None;
     // The generator's index after the native search, where its answer stands (or it ended stuck).
     let mut native_ngen: Option<u64> = None;
     let mut too_big = false;
@@ -1194,8 +1194,8 @@ pub(crate) fn native_main(
                             return Out::Answered;
                         }
                         super::note_unknown_constant(chk, &e);
-                        if let Some(c) = chk.ctx.unknown_const.take() {
-                            promoted_unknown_constant = Some(chk.ctx.name_obj(&chk.st, c));
+                        promoted_thrown = super::take_thrown(chk);
+                        if promoted_thrown.is_some() {
                             native_ngen = Some(chk.ctx.arena.ngen.idx);
                             return Out::Answered;
                         }
@@ -1302,11 +1302,7 @@ pub(crate) fn native_main(
         )));
         return crate::meta::imports::throw_error_meta(m, msg);
     }
-    if promoted.is_some()
-        || promoted_stuck
-        || promoted_not_a_class
-        || promoted_unknown_constant.is_some()
-    {
+    if promoted.is_some() || promoted_stuck || promoted_not_a_class || promoted_thrown.is_some() {
         record_search_deps(m.inner_mut(), reads)?;
         for name in diag_names {
             crate::meta::imports::record_instance(m, name)?;
@@ -1346,8 +1342,8 @@ pub(crate) fn native_main(
     if promoted_not_a_class {
         return Ok(Native::NotAClass);
     }
-    if let Some(n) = promoted_unknown_constant {
-        return Ok(Native::UnknownConstant(n));
+    if let Some(t) = promoted_thrown {
+        return Ok(Native::Thrown(t));
     }
     Ok(Native::Answer(promoted.flatten()))
 }
@@ -1538,8 +1534,8 @@ pub(crate) enum Native {
     /// The goal's type is not a class: `getInstances` throws Lean's `type class instance
     /// expected`.
     NotAClass,
-    /// The search met a constant the environment does not have: Lean's `Unknown constant`.
-    UnknownConstant(Name),
+    /// The search met a constant where Meta throws.
+    Thrown(super::Thrown<Name>),
 }
 
 /// Whether `e` is Meta's `isDefEqStuck` exception.
