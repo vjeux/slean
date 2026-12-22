@@ -331,6 +331,9 @@ fn eval_pow(
     b: &Expr,
 ) -> Res<SResult> {
     let mx = cfg.max_exponent().clone();
+    // `match_expr β with`, `match_expr α with`
+    let mut value = |ty| crate::meta::offset::instantiate_mvars_if_mvar_app(meta(d), ty);
+    let (alpha, beta) = (&value(alpha), &value(beta));
     match ty_of(beta) {
         Some(Nat) => {
             let tys = [Nat, Int, Rat, U8, U16, U32, U64, I8, I16, I32, I64];

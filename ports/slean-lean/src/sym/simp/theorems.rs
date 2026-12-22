@@ -10,7 +10,7 @@
 use crate::core::rt::core_m::CoreOps;
 use crate::meta::basic::MetaOps;
 use crate::name;
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use crate::sym::pattern::{mk_pattern_from_decl_with_key, mk_pattern_from_expr_with_key};
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::Name;
@@ -202,8 +202,8 @@ enum EqAdaptation {
 }
 
 /// `selectEqKey type` (private): the sides of the equation a theorem of type `type` proves.
-fn select_eq_key(ty: &Expr) -> (Expr, (Expr, EqAdaptation)) {
-    let (f, args) = spine(ty);
+fn select_eq_key(m: &mut MetaM<'_>, ty: &Expr) -> (Expr, (Expr, EqAdaptation)) {
+    let (f, args) = spine_m(m, ty);
     if let Some([_, lhs, rhs]) = app_of(&f, &args, EQ.get(), 3) {
         return (lhs.clone(), (rhs.clone(), EqAdaptation::Eq));
     }
@@ -333,7 +333,7 @@ pub fn mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Theorem>
         .clone();
     ensure_prop_type(m, &ty, Some(decl_name))?;
     let (pattern, (rhs, adaptation)) =
-        mk_pattern_from_decl_with_key(m, decl_name, |_m, t| Ok(select_eq_key(t)), true)?;
+        mk_pattern_from_decl_with_key(m, decl_name, |m, t| Ok(select_eq_key(m, t)), true)?;
     let expr = wrap_proof(
         m,
         &pattern,
@@ -354,7 +354,7 @@ pub fn mk_theorem_from_expr(m: &mut MetaM<'_>, e: &Expr) -> Res<Theorem> {
         m,
         e,
         &lean_types::List::nil(),
-        |_m, t| Ok(select_eq_key(t)),
+        |m, t| Ok(select_eq_key(m, t)),
         true,
     )?;
     let expr = wrap_proof(m, &pattern, e.clone(), adaptation)?;

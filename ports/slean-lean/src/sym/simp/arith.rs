@@ -8,7 +8,7 @@
 use crate::data::vocab::expr::app_arg_bang as app_arg;
 use crate::data::vocab::expr::app_fn_bang as app_fn;
 use crate::name;
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use crate::sym::lit_values::get_nat_value;
 use crate::sym::simp::simp_m::{Res, mk_app_n, mk_const, sym};
 use crate::sym::sym_m::{get_false_expr, get_true_expr};
@@ -56,9 +56,7 @@ fn is_nat_const(e: &Expr) -> bool {
 /// `simpNatRel e`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpNatRel", boxed, red_arg(x0, x4 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn simp_nat_rel(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    // A `match_expr` `do` element: on `instantiateMVarsIfMVarApp e`.
-    let em = crate::meta::offset::instantiate_mvars_if_mvar_app(sym(d).inner_mut(), &e);
-    let (f, args) = spine(&em);
+    let (f, args) = spine_m(sym(d).inner_mut(), &e);
     if let Some([alpha, lhs, rhs]) = app_of(&f, &args, EQ.get(), 3) {
         if !is_nat_const(alpha) {
             return Ok(SResult::rfl(false, false));

@@ -94,6 +94,14 @@ pub mod safe {
         (f, args)
     }
 
+    /// [`spine`] of `instantiateMVarsIfMVarApp e`: what a `match_expr e with` that is a `do`
+    /// element (`meta := true`, the default) matches its patterns on.
+    pub fn spine_m(m: &mut crate::meta::basic::MetaM<'_>, e: &Expr) -> (Expr, Vec<Expr>) {
+        spine(&crate::meta::offset::instantiate_mvars_if_mvar_app_ref(
+            m, e,
+        ))
+    }
+
     /// Whether `head` is the constant `name` (`Expr.isConstOf`).
     pub fn is_const_of(head: &Expr, name: &Name) -> bool {
         matches!(head.view(), ExprView::Const { decl_name, .. } if decl_name == name)
