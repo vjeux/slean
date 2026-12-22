@@ -128,12 +128,46 @@ pub struct Unpacked {
     pub bytes: u64,
 }
 
+/// Makes a link to a target (first) at a path (second).
+type MakeLink = fn(&Path, &Path) -> std::io::Result<()>;
+
+/// Gives the file `target`, beside `link`, the name `link` too without a symbolic link: a hard link,
+/// else a copy.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn hard_link_or_copy(target: &Path, link: &Path) -> std::io::Result<()> {
+    let file = link.with_file_name(target);
+    std::fs::hard_link(&file, link).or_else(|_| std::fs::copy(&file, link).map(drop))
+}
+
+/// How the bootstrapper makes an archive's links (spec 035 FR38).
+#[cfg(unix)]
+const LINK: MakeLink = |target, link| std::os::unix::fs::symlink(target, link);
+
+/// How the bootstrapper makes an archive's links (spec 035 FR38): a standard Windows user may make
+/// no symbolic link (os error 1314), and the archives up to 1.9.0 hold nine.
+#[cfg(windows)]
+const LINK: MakeLink = |target, link| {
+    std::os::windows::fs::symlink_file(target, link).or_else(|_| hard_link_or_copy(target, link))
+};
+
 /// Unpacks a tar stream into `dest` the way elan 4.5.0's `unpack_without_first_dir` does, and
 /// checks what elan does not: every entry under the one directory `top`, only files,
 /// directories and symlinks (spec 035 FR3).
 pub fn unpack_like_elan<R: Read>(r: R, dest: &Path, top: &str) -> Result<Unpacked, String> {
+    unpack(r, dest, top, None)
+}
+
+/// [`unpack_like_elan`], but with the links made by `link` where it is given, once every file they
+/// may name is there (an archive is sorted: `cadical.exe` comes before `lean.exe`).
+fn unpack<R: Read>(
+    r: R,
+    dest: &Path,
+    top: &str,
+    link: Option<MakeLink>,
+) -> Result<Unpacked, String> {
     let mut archive = tar::Archive::new(r);
     let mut u = Unpacked::default();
+    let mut links = Vec::new();
     let e = |e: std::io::Error| format!("tar: {e}");
     for entry in archive.entries().map_err(e)? {
         let mut entry = entry.map_err(e)?;
@@ -156,11 +190,16 @@ pub fn unpack_like_elan<R: Read>(r: R, dest: &Path, top: &str) -> Result<Unpacke
             ));
         }
         if kind.is_symlink() {
-            let target = entry.link_name().map_err(e)?;
-            if !target.as_ref().is_some_and(|t| symlink_is_contained(t)) {
-                return Err(format!("invalid symlink in archive: '{}'", rel.display()));
-            }
+            let target = entry
+                .link_name()
+                .map_err(e)?
+                .filter(|t| symlink_is_contained(t))
+                .ok_or_else(|| format!("invalid symlink in archive: '{}'", rel.display()))?;
             u.symlinks += 1;
+            if let Some(link) = link {
+                links.push((link, target.into_owned(), stripped));
+                continue;
+            }
         } else if kind.is_dir() {
             u.dirs += 1;
         } else if kind.is_file() {
@@ -179,11 +218,16 @@ pub fn unpack_like_elan<R: Read>(r: R, dest: &Path, top: &str) -> Result<Unpacke
             .unpack(&full)
             .map_err(|err| format!("{}: {err}", rel.display()))?;
     }
+    for (link, target, rel) in links {
+        link(&target, &dest.join(&rel))
+            .map_err(|e| format!("{}: a link to {}: {e}", rel.display(), target.display()))?;
+    }
     Ok(u)
 }
 
-/// Unpacks a `.tar.zst` archive as [`unpack_like_elan`] does, decompressing with the libzstd linked
-/// in (a machine need not have the `zstd` program).
+/// Unpacks a `.tar.zst` archive as [`unpack_like_elan`] does, but for the links a standard Windows
+/// user may not make ([`LINK`]), decompressing with the libzstd linked in (a machine need not have
+/// the `zstd` program).
 pub fn unpack_archive(archive: &Path, dest: &Path, top: &str) -> Result<Unpacked, String> {
     let f = std::fs::File::open(archive).map_err(|e| format!("{}: {e}", archive.display()))?;
     let r = std::io::BufReader::with_capacity(1 << 20, f);
@@ -192,7 +236,12 @@ pub fn unpack_archive(archive: &Path, dest: &Path, top: &str) -> Result<Unpacked
     // Any window `zstd --long` writes.
     z.window_log_max(31)
         .map_err(|e| format!("{}: {e}", archive.display()))?;
-    unpack_like_elan(std::io::BufReader::with_capacity(1 << 20, z), dest, top)
+    unpack(
+        std::io::BufReader::with_capacity(1 << 20, z),
+        dest,
+        top,
+        Some(LINK),
+    )
 }
 
 /// Where a release's assets are: `https://github.com/<repo>/releases/download/<tag>`, or a
@@ -463,6 +512,82 @@ mod tests {
             );
             let _ = std::fs::remove_dir_all(d);
         }
+    }
+
+    /// A tar stream of `top` holding, in this order, `bin/cadical` (a link to `target`), `bin/lean`
+    /// and `lib/libz` (a link to a file beside it).
+    fn linked_archive(target: &str) -> Vec<u8> {
+        let mut b = tar::Builder::new(Vec::new());
+        let link = |b: &mut tar::Builder<_>, at: &str, to: &str| {
+            let mut h = tar::Header::new_gnu();
+            h.set_size(0);
+            h.set_mode(0o777);
+            h.set_entry_type(tar::EntryType::Symlink);
+            b.append_link(&mut h, at, to).unwrap();
+        };
+        let file = |b: &mut tar::Builder<_>, at: &str, body: &[u8]| {
+            let mut h = tar::Header::new_gnu();
+            h.set_size(body.len() as u64);
+            h.set_mode(0o755);
+            h.set_entry_type(tar::EntryType::Regular);
+            b.append_data(&mut h, at, body).unwrap();
+        };
+        link(&mut b, "top/bin/cadical", target);
+        file(&mut b, "top/bin/lean", b"the binary");
+        file(&mut b, "top/lib/libz.1", b"z");
+        link(&mut b, "top/lib/libz", "libz.1");
+        b.into_inner().unwrap()
+    }
+
+    /// spec 035 FR38 (issue #29): where the user may make no symbolic link, the bootstrapper gives a
+    /// link of an archive its file under both names, even one that comes before the file it names;
+    /// a target that leaves the directory is refused as before, and so is one that is not there.
+    #[test]
+    fn the_bootstrapper_installs_links_a_user_may_not_make() {
+        let d = scratch("no-links");
+        std::fs::create_dir_all(d.join("bin")).unwrap();
+        std::fs::create_dir_all(d.join("lib")).unwrap();
+        let u = unpack(
+            &linked_archive("lean")[..],
+            &d,
+            "top",
+            Some(hard_link_or_copy),
+        )
+        .unwrap();
+        assert_eq!((u.files, u.symlinks), (2, 2));
+        for (at, body) in [("bin/cadical", "the binary"), ("lib/libz", "z")] {
+            let p = d.join(at);
+            assert!(std::fs::symlink_metadata(&p).unwrap().is_file(), "{at}");
+            assert_eq!(std::fs::read_to_string(&p).unwrap(), body);
+        }
+        let refused = |archive: Vec<u8>, what: &str| {
+            let d = scratch("no-links-bad");
+            std::fs::create_dir_all(d.join("bin")).unwrap();
+            let e = unpack(&archive[..], &d, "top", Some(hard_link_or_copy)).unwrap_err();
+            assert!(e.contains(what), "{e}");
+            let _ = std::fs::remove_dir_all(d);
+        };
+        refused(linked_archive("../../lean"), "invalid symlink in archive");
+        refused(linked_archive("lake"), "cadical: a link to lake");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 035 FR3, FR38: where links can be made, the bootstrapper makes those of the archive.
+    #[cfg(unix)]
+    #[test]
+    fn the_bootstrapper_keeps_links_where_they_can_be_made() {
+        let d = scratch("links");
+        let tar = linked_archive("lean");
+        let archive = d.join("a.tar.zst");
+        std::fs::write(&archive, zstd::encode_all(&tar[..], 1).unwrap()).unwrap();
+        let (ours, elans) = (d.join("ours"), d.join("elans"));
+        let u = unpack_archive(&archive, &ours, "top").unwrap();
+        assert_eq!(u, unpack_like_elan(&tar[..], &elans, "top").unwrap());
+        for dir in [ours, elans] {
+            let to = std::fs::read_link(dir.join("bin/cadical")).unwrap();
+            assert_eq!(to, Path::new("lean"));
+        }
+        let _ = std::fs::remove_dir_all(d);
     }
 
     /// spec 035 FR19: names follow spec 035's archives and elan's toolchain directories.
