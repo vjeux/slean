@@ -277,6 +277,48 @@ unsafe extern "C" fn dummy_fn(x: *mut lean_object) -> *mut lean_object {
     x
 }
 
+/// spec 044 FR49: modules of one build that save data under one name at once each succeed, as modules in
+/// processes of their own do, and the file is one of their writes. (With one temporary file for the
+/// process, saves failed: "No such file or directory".)
+#[test]
+fn one_file_saved_from_many_threads_at_once() {
+    init();
+    let dir = temp_dir("at-once");
+    let file = dir.join("shared.olean");
+    slean_base::sync::scope(|s| {
+        for i in 0..16usize {
+            let file = &file;
+            s.spawn(move || {
+                // SAFETY: each thread's own objects, passed through the extern.
+                unsafe {
+                    let text = mk_str(&i.to_string().repeat(1000));
+                    let (key, deps) = (mk_name("Shared"), mk_array(&[]));
+                    let name = mk_str(file.to_str().unwrap());
+                    for _ in 0..50 {
+                        let saved =
+                            lean_compacted_region_save(name, key, text, deps, lean_box(0), 0);
+                        lean_dec(io_value(saved).unwrap());
+                    }
+                    for o in [text, key, deps, name] {
+                        lean_dec(o);
+                    }
+                }
+            });
+        }
+    });
+    // SAFETY: the file the threads wrote.
+    let text = unsafe {
+        let root = read_chain(&[file])[0].0;
+        CStr::from_ptr(lean_string_cstr(root) as *const _)
+            .to_str()
+            .unwrap()
+            .to_string()
+    };
+    assert!((0..16).any(|i| text == i.to_string().repeat(1000)));
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "nothing left");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Fresh objects of every kind round-trip; closures need `allowClosures` (format v3).
 #[test]
 fn fresh_objects_round_trip() {
