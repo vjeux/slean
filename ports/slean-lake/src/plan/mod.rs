@@ -86,12 +86,11 @@ pub fn try_replay(args: &[CString]) -> Option<i32> {
     let t0 = std::time::Instant::now();
     let plan = slean_base::plan_file::read(&plan_path(&cmd.root))?;
     let read = t0.elapsed();
-    // spec 031 FR106: a replay when every observation holds; FR112: else the plan's jobs reused
-    // when only root sources changed (their headers checked once Lean runs).
+    // spec 031 FR106: a replay when every observation holds; else every job runs (FR112).
     let checked = check::holds(&plan, &cmd).and_then(|changed| {
         if changed.is_empty() && plan.replay {
             Ok(None)
-        } else if plan.jobs.is_some() {
+        } else if jobs::KEPT && plan.jobs.is_some() {
             Ok(Some(changed))
         } else {
             Err("not a replay, and no jobs kept".to_string())

@@ -104,7 +104,9 @@ pub(super) fn begin(cmd: Command) {
     let ttys = u8::from(std::io::stdout().is_terminal())
         | (u8::from(std::io::stderr().is_terminal()) << 1);
     let watched = watched_now();
-    super::jobs::start_recording();
+    if super::jobs::KEPT {
+        super::jobs::start_recording();
+    }
     let rec = Recorder {
         cmd,
         start: std::time::SystemTime::now(),
@@ -487,7 +489,9 @@ impl Recorder {
             && MAX_ACTION.load(Ordering::Relaxed) <= REPLAY
             && !BUILT.load(Ordering::Relaxed);
         // spec 031 FR112: the jobs of a run that ended well.
-        let jobs = if code == 0 || super::jobs::active() {
+        let jobs = if !super::jobs::KEPT {
+            Err("none are".to_string())
+        } else if code == 0 || super::jobs::active() {
             super::jobs::capture(code == 0)
         } else {
             Err(format!("exit code {code}"))
