@@ -102,6 +102,9 @@ enum NativeArg<'a> {
 enum Want<'a> {
     /// The native engine answers `isDefEq input other` for Meta ([`is_def_eq_native`]).
     Native(&'a Expr),
+    /// The native engine answers `isExprDefEqAux input other`, asked by itself: no checkpoint is
+    /// around it, so what it wrote into Meta's state stays, whatever it answers ([`Left::written`]).
+    Aux(&'a Expr),
     /// The native engine runs `MVarId.rewrite`'s core for Meta ([`rewrite`]): the rule's proof
     /// `input` rewriting `other` (right to left when the flag is set).
     Rewrite(&'a Expr, &'a slean_meta_arena::rewrite::RewriteConfig, bool),
@@ -267,6 +270,8 @@ struct Left {
     eff: Option<NativeEffects>,
     /// The name generator's index past the names it took ([`NATIVE_NGEN`]).
     ngen: u64,
+    /// What it wrote besides, however it ended ([`Want::Aux`], [`NATIVE_WRITTEN`]).
+    written: Option<WriteBack>,
 }
 
 /// Asks the native question `ask`: its answer, and what it leaves. What a question around it left
@@ -275,11 +280,13 @@ fn asking<T>(ask: impl FnOnce() -> T) -> (T, Left) {
     let ngen = NATIVE_NGEN.with(|c| c.replace(0));
     let reads = NATIVE_READS.with(|r| r.replace(0));
     let eff = NATIVE_EFFECTS.with(|e| e.borrow_mut().take());
+    let written = NATIVE_WRITTEN.take();
     let r = ask();
     let left = Left {
         ngen: NATIVE_NGEN.with(|c| c.replace(ngen)),
         reads: NATIVE_READS.with(|r| r.replace(reads)),
         eff: NATIVE_EFFECTS.with(|e| std::mem::replace(&mut *e.borrow_mut(), eff)),
+        written: NATIVE_WRITTEN.replace(written),
     };
     (r, left)
 }
@@ -293,6 +300,9 @@ fn settle(m: &mut MetaM<'_>, left: Left) -> crate::meta::imports::MetaResult<()>
     synth_shadow::LeanTiers::flush_kept(m)?;
     meta_tiers::MetaTiers::flush_kept(m);
     advance_ngen(m, left.ngen);
+    if let Some(wb) = left.written {
+        apply_write_back(m, None, wb);
+    }
     flush_native_effects(m, left.eff)
 }
 
@@ -3438,7 +3448,12 @@ impl Said {
                 let sname = Name::str(facts.name.clone(), lean_obj::LString::new("_sunfold"));
                 crate::env::environment::find(env, &sname, true).and_then(|ci| match ci.view() {
                     ConstantInfoView::DefnInfo { val } => Some(Sunfold {
-                        params: val.to_constant_val().level_params().iter().cloned().collect(),
+                        params: val
+                            .to_constant_val()
+                            .level_params()
+                            .iter()
+                            .cloned()
+                            .collect(),
                         value: val.value().clone(),
                         imported: crate::env::environment::is_imported_const(env, &sname),
                     }),
@@ -3513,6 +3528,8 @@ pub(crate) struct ImportedMemo {
     placeholders: u32,
     placeholder_decl: Option<LocalDecl>,
     facts: FxHashMap<(NameId, bool), std::rc::Rc<ConstFacts>>,
+    /// What the last questions left in Meta's `isDefEq` caches.
+    answers: def_eq_answers::Answers,
     matchers: FxHashMap<(NameId, slean_term::LevelsId, bool, bool), (ExprId, ExprId)>,
     sunfold_values: FxHashMap<(NameId, slean_term::LevelsId, bool), ExprId>,
     /// Lean's terms for the arena's closed terms ([`encode`]): a matcher's value, a function a
@@ -4778,12 +4795,22 @@ fn unanswered<T>(
     }
 }
 
+/// Which of Meta's functions asks whether two terms are definitionally equal.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum DefEq {
+    /// `isExprDefEq` (`isDefEq`): the caches emptied, a checkpoint around the comparison.
+    Whole,
+    /// `isExprDefEqAux`: the comparison alone, as a program calls it itself.
+    Aux,
+}
+
 /// Native expression definitional equality (`Lean.Meta.isExprDefEq` / `lean_is_expr_def_eq`,
 /// spec 027 FR20, spec 006 FR11): the old Obj `ExprDefEq` engine is deleted; every call runs on
 /// `slean-meta-arena::defeq`, but where the answer is at hand and nothing is traced
 /// ([`is_def_eq_at_hand`]): equal terms, two sorts, two literals, two bound variables.
 pub fn is_def_eq_native(
     m: &mut MetaM<'_>,
+    question: DefEq,
     t: Expr,
     s: Expr,
 ) -> crate::meta::imports::MetaResult<bool> {
@@ -4795,12 +4822,16 @@ pub fn is_def_eq_native(
     };
     let (synth_tr, defeq_tr) = synth_shadow::arena_trace_flags(m);
     if !(synth_tr || defeq_tr)
-        && let Some(answer) = is_def_eq_at_hand(m, &t, &s)
+        && let Some(answer) = is_def_eq_at_hand(m, question, &t, &s)
     {
         return answer;
     }
     let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
-    let (out, left) = asking(|| shadow_at(m, class, &t, Want::Native(&s), mctx, ngen));
+    let want = match question {
+        DefEq::Whole => Want::Native(&s),
+        DefEq::Aux => Want::Aux(&s),
+    };
+    let (out, left) = asking(|| shadow_at(m, class, &t, want, mctx, ngen));
     match out {
         Some(Promotion::Answer(b, wb)) => {
             settle_answer(m, left, Some((&t, &s)), wb)?;
@@ -4819,6 +4850,7 @@ pub fn is_def_eq_native(
 /// engine's to answer.
 fn is_def_eq_at_hand(
     m: &mut MetaM<'_>,
+    question: DefEq,
     t: &Expr,
     s: &Expr,
 ) -> Option<crate::meta::imports::MetaResult<bool>> {
@@ -4831,11 +4863,15 @@ fn is_def_eq_at_hand(
         (ExprView::Bvar { de_bruijn_index: a }, ExprView::Bvar { de_bruijn_index: b }) => a == b,
         _ => return None,
     };
+    if question == DefEq::Whole {
+        // `resetDefEqPermCaches`, `checkpointDefEq`
+        def_eq_answers::write(m, [Some(None); 2]);
+    }
     Some(m.with_inc_rec_depth(|m| {
         m.check_system("isDefEq")?;
         match (t.view(), s.view()) {
             (ExprView::Sort { u }, ExprView::Sort { u: v }) if !known => {
-                sorts_def_eq(m, t, s, u, v)
+                sorts_def_eq(m, question, t, s, u, v)
             }
             _ => Ok(known),
         }
@@ -4843,9 +4879,10 @@ fn is_def_eq_at_hand(
 }
 
 /// `isDefEqQuick (.sort u) (.sort v)`: `isLevelDefEqAux u v`, in the context of the question `t =?= s`
-/// (`isExprDefEq`'s `withReader`), which a postponed level constraint keeps.
+/// where that is `isExprDefEq`'s (its `withReader`), which a postponed level constraint keeps.
 fn sorts_def_eq(
     m: &mut MetaM<'_>,
+    question: DefEq,
     t: &Expr,
     s: &Expr,
     u: &Level,
@@ -4853,7 +4890,7 @@ fn sorts_def_eq(
 ) -> crate::meta::imports::MetaResult<bool> {
     use crate::meta::level_def_eq::is_level_def_eq_aux_impl;
     use lean_types::lean::meta::basic::{ContextApi as _, DefEqContext, DefEqContextApi as _};
-    if m.context().def_eq_ctx_q().get().is_some() {
+    if question == DefEq::Aux || m.context().def_eq_ctx_q().get().is_some() {
         return is_level_def_eq_aux_impl(m, u.clone(), v.clone());
     }
     let question = DefEqContext::mk(
@@ -5632,7 +5669,7 @@ fn run_arena_term<U, T>(
 
                 *session = Some(GlueSession::take(chk));
                 lean_out = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take());
-                meta_out = chk.ctx.meta_tiers.take();
+                meta_out = meta_tiers::MetaTiers::leave(chk);
                 *synth_memo = chk.ctx.synth_memo.take();
                 *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
                 *kept_caches = Some(keep_caches(chk));
@@ -5658,6 +5695,7 @@ fn run_arena_term<U, T>(
             reads,
             eff: None,
             ngen: wb.ngen,
+            written: None,
         };
         settle(m, left)?;
         apply_write_back(m, None, wb);
@@ -6082,6 +6120,14 @@ fn advance_ngen(m: &mut MetaM<'_>, idx: u64) {
 thread_local! {
     /// The name generator's index after the last promoted question ([`advance_ngen`]).
     static NATIVE_NGEN: Cell<u64> = const { Cell::new(0) };
+    /// What the last question wrote into Meta's state however it ended ([`Want::Aux`]).
+    static NATIVE_WRITTEN: Cell<Option<WriteBack>> = const { Cell::new(None) };
+}
+
+/// Leaves what the question on `chk` wrote into Meta's state for [`settle`], whatever it answered.
+fn leave_written(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Result<(), &'static str> {
+    NATIVE_WRITTEN.set(Some(write_back(chk, Some(&[]))?));
+    Ok(())
 }
 
 /// What a native `true` writes into Meta's state ([`WriteBack`]), or why it cannot be written:
@@ -6852,7 +6898,7 @@ fn shadow_at(
         ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, infer, fun_info));
         if matches!(
             want,
-            Want::Native(_) | Want::Rewrite(..) | Want::KAbstract(..)
+            Want::Native(_) | Want::Aux(_) | Want::Rewrite(..) | Want::KAbstract(..)
         ) {
             ctx.trace_events(synth_shadow::arena_trace_flags(m));
         }
@@ -6917,7 +6963,7 @@ fn shadow_at(
                 );
                 *session = Some(GlueSession::take(chk));
                 lean_out = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take());
-                meta_out = chk.ctx.meta_tiers.take();
+                meta_out = meta_tiers::MetaTiers::leave(chk);
                 *synth_memo = chk.ctx.synth_memo.take();
                 *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
                 session_kept = chk.ctx.session_kept;
@@ -7621,6 +7667,7 @@ fn shadow_question(
     let other = match &want {
         Want::NativeTerm(_, NativeArg::Value(v)) => v,
         Want::Native(out)
+        | Want::Aux(out)
         | Want::Rewrite(out, ..)
         | Want::Check(out)
         | Want::NativeTerm(out, _)
@@ -7641,7 +7688,8 @@ fn shadow_question(
     // Fast path: hash-consing already proved `input` and `other` are structurally identical,
     // so `isDefEq` is unconditionally `true` with no assignments — skip `dec.collect` and
     // context setup entirely.
-    if id == rid && matches!(want, Want::Native(_)) && chk.ctx.defeq_trace.is_none() {
+    if id == rid && matches!(want, Want::Native(_) | Want::Aux(_)) && chk.ctx.defeq_trace.is_none()
+    {
         return Outcome::Native {
             decode_ns: t0.map_or(0, |s| s.elapsed().as_nanos() as u64),
             native_ns: 0,
@@ -7650,7 +7698,11 @@ fn shadow_question(
     }
     let lazy_all = matches!(
         want,
-        Want::Native(_) | Want::NativeTerm(..) | Want::Rewrite(..) | Want::KAbstract(..)
+        Want::Native(_)
+            | Want::Aux(_)
+            | Want::NativeTerm(..)
+            | Want::Rewrite(..)
+            | Want::KAbstract(..)
     );
     let mvar_free_whnf = matches!(want, Want::NativeTerm(..))
         && chk.ctx.custom_can_unfold.is_none()
@@ -7758,6 +7810,11 @@ fn shadow_question(
         }
     }
     lap(6, &mut t);
+    if matches!(want, Want::Aux(_)) || class == Class::CheckedAssign {
+        // (Any other question empties the caches before it asks one.)
+        let had = chk.ctx.meta_tiers.as_ref().map(|t| t.def_eq_had);
+        def_eq_answers::begin(chk, had.unwrap_or_default());
+    }
     chk.ctx.mvar_ids = ids;
     let decode_ns = t0.map_or(0, |t| t.elapsed().as_nanos() as u64);
     let t1 = std::time::Instant::now();
@@ -7952,12 +8009,22 @@ fn shadow_question(
             promotion,
         };
     }
-    // `Want::Native`: the native engine answers for Meta, its effects written back on `true`.
+    // `Want::Native`: the native engine answers for Meta, its effects written back on `true`; those of
+    // `Want::Aux` always.
+    let aux = matches!(want, Want::Aux(_));
     let prev = begin_native(chk);
-    let res = slean_meta_arena::defeq::is_def_eq_question(chk, id, rid);
+    let res = if aux {
+        slean_meta_arena::defeq::is_expr_def_eq_aux(chk, id, rid)
+    } else {
+        slean_meta_arena::defeq::is_def_eq_question(chk, id, rid)
+    };
     finish_native(chk, &res, prev);
     // not a Lean exception: the native engine's.
     let promotion = match res {
+        Ok(_) | Err(_) if aux && let Err(why) = leave_written(chk) => {
+            Promotion::Fallback(why.to_string())
+        }
+        Ok(r) if aux => Promotion::Answer(r, None),
         Ok(false) => Promotion::Answer(false, None),
         Ok(true) => match write_back(chk, Some(&[])) {
             Ok(wb) => Promotion::Answer(true, Some(wb)),
@@ -9781,6 +9848,9 @@ pub(crate) mod synth_shadow;
 #[path = "meta_tiers.rs"]
 pub(crate) mod meta_tiers;
 
+#[path = "def_eq_answers.rs"]
+mod def_eq_answers;
+
 #[path = "simp_native.rs"]
 pub(crate) mod simp_native;
 
@@ -9802,7 +9872,7 @@ pub mod exports {
     /// `isExprDefEqAuxImpl t s` (`@[export lean_is_expr_def_eq]`, spec 027 FR20).
     #[lean_obj::lean_export("Lean.Meta.isExprDefEqAuxImpl", symbol = "lean_is_expr_def_eq", owned_slots = [0, 1, 2, 3], boxed)]
     pub fn is_expr_def_eq_aux_impl(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
-        super::is_def_eq_native(m, t, s)
+        super::is_def_eq_native(m, super::DefEq::Aux, t, s)
     }
 
     /// `checkedAssignImpl mvarId val` (`@[export lean_checked_assign]`, spec 027 FR42).

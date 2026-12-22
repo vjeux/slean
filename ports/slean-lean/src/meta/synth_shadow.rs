@@ -910,7 +910,7 @@ pub(crate) fn native_main(
                 lean_out = s.lean.take();
                 *synth_memo = s.tree.map(|t| t.memo);
             }
-            meta_out = chk.ctx.meta_tiers.take();
+            meta_out = meta_tiers::MetaTiers::leave(chk);
             left = arena_left(chk);
             out
         },

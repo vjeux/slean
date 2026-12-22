@@ -116,6 +116,10 @@ pub(crate) struct MetaTiers {
     pub(crate) infer_follow: bool,
     /// Whether it follows the `funInfo` cache ([`ArenaCtx::follows_lean_fun_info`]).
     pub(crate) fun_info_follow: bool,
+    /// What Meta's `isDefEq` caches had when the question started, and what it left there
+    /// ([`def_eq_answers`]).
+    pub(super) def_eq_had: [Option<u64>; 2],
+    def_eq_left: [Option<Option<u64>>; 2],
     /// Lean's terms for the engine's ([`encode`]).
     memo: FxHashMap<ExprId, Expr>,
 }
@@ -138,9 +142,21 @@ impl MetaTiers {
                 fun_info: Tier::of(s.cache().fun_info().clone()),
                 infer_follow,
                 fun_info_follow,
+                def_eq_had: def_eq_answers::numbers(s),
+                def_eq_left: [None; 2],
                 memo: FxHashMap::default(),
             })
         })
+    }
+
+    /// The question on `chk` ends: its tiers, with what it left in Meta's `isDefEq` caches.
+    pub(super) fn leave(
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    ) -> Option<Box<MetaTiers>> {
+        let left = def_eq_answers::end(chk);
+        let mut t = chk.ctx.meta_tiers.take()?;
+        t.def_eq_left = left;
+        Some(t)
     }
 
     /// Keeps `self` for [`MetaTiers::flush_kept`].
@@ -169,6 +185,7 @@ impl MetaTiers {
         self.fun_info.flush(m, im::CACHE_FUN_INFO, &room);
         self.infer.flush(m, im::CACHE_INFER_TYPE, &room);
         self.whnf.flush(m, im::CACHE_WHNF, &room);
+        def_eq_answers::write(m, std::mem::take(&mut self.def_eq_left));
     }
 
     /// Meta's caches as code of Lean's that the question ran left them.

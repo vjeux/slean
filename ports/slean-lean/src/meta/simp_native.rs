@@ -2179,7 +2179,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             // The answer stands for Lean's: the entries its inferences and nested resolutions
             // left in Meta's caches go there, as Meta's own would.
             if let Ran::Answer(_) = out {
-                if let Some(t) = chk.ctx.meta_tiers.take() {
+                if let Some(t) = meta_tiers::MetaTiers::leave(chk) {
                     t.keep();
                 }
                 if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take()) {

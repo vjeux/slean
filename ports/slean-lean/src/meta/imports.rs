@@ -861,6 +861,7 @@ pub const CACHE_FUN_INFO: usize = 1;
 pub const CACHE_SYNTH_INSTANCE: usize = 2;
 pub const CACHE_WHNF: usize = 3;
 pub const CACHE_DEF_EQ_TRANS: usize = 4;
+pub const CACHE_DEF_EQ_PERM: usize = 5;
 
 /// `modifyCache fun c => { c with <field i> := f c.<field i> }`: each level moved out of its
 /// parent, so that exclusive objects are updated in place as Lean's compiled code updates them.

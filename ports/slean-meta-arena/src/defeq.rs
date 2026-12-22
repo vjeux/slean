@@ -88,7 +88,7 @@ pub(crate) fn check_point<C: ArenaCtx>(
     f: impl FnOnce(&mut Checker<'_, C>) -> R<bool>,
 ) -> R<bool> {
     // `checkpointDefEq` empties the transient cache and isolates newly postponed level constraints.
-    chk.ctx.mctx_mut().def_eq_trans.clear();
+    chk.ctx.mctx_mut().def_eq_trans.empty();
     let saved_postponed = chk.ctx.mctx_mut().take_postponed();
     let saved = save_state(chk);
     let r = (|| -> R<bool> {
@@ -214,7 +214,7 @@ pub fn is_def_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) ->
 /// [`is_def_eq`] as a question of its own: a constraint it postpones names no sides
 /// ([`crate::Postponed::ctx`]), the question's own.
 pub fn is_def_eq_question<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
-    chk.ctx.mctx_mut().def_eq_perm.clear();
+    chk.ctx.mctx_mut().def_eq_perm.empty();
     check_point(chk, |chk| is_expr_def_eq_aux(chk, t, s))
 }
 
@@ -281,9 +281,9 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     };
     let k = pair(chk, t, s);
     let cached = if permanent {
-        chk.ctx.mctx().def_eq_perm.get(&k).copied()
+        chk.ctx.mctx().def_eq_perm.get(&k)
     } else {
-        chk.ctx.mctx().def_eq_trans.get(&k).copied()
+        chk.ctx.mctx().def_eq_trans.get(&k)
     };
     if let Some(r) = cached {
         crate::trace(|| format!("  cache {r}"));

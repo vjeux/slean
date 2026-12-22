@@ -990,6 +990,61 @@ pub struct Postponed {
     pub ctx: Option<(ExprId, ExprId)>,
 }
 
+/// The answers in one of Meta's `isDefEq` caches: by the two terms (up to `Expr.eqv`, the one with the
+/// smaller number first) and the configuration's key.
+pub type DefEqAnswers = FxHashMap<(ExprId, ExprId, u64), bool>;
+
+/// One of Meta's `isDefEq` caches as a question finds and leaves it (spec 027 FR59).
+#[derive(Default, Debug)]
+pub struct DefEqCache {
+    /// What the question put there since it last emptied it.
+    own: DefEqAnswers,
+    /// What earlier questions left there, until this one empties it.
+    before: Option<std::rc::Rc<DefEqAnswers>>,
+    /// Whether the question changed it.
+    changed: bool,
+}
+
+impl DefEqCache {
+    /// The question starts with what earlier ones left there.
+    pub fn begin(&mut self, before: Option<std::rc::Rc<DefEqAnswers>>) {
+        self.before = before;
+    }
+
+    /// The question ends: what is there now, `None` where it changed nothing. `table` gives an empty
+    /// table for the next one.
+    pub fn end(&mut self, table: impl FnOnce() -> DefEqAnswers) -> Option<DefEqAnswers> {
+        let before = self.before.take();
+        if !std::mem::take(&mut self.changed) {
+            return None;
+        }
+        if self.own.is_empty() && before.is_none() {
+            return Some(DefEqAnswers::default());
+        }
+        let mut left = std::mem::replace(&mut self.own, table());
+        for (&k, &r) in before.iter().flat_map(|b| b.iter()) {
+            left.entry(k).or_insert(r);
+        }
+        Some(left)
+    }
+
+    fn get(&self, k: &(ExprId, ExprId, u64)) -> Option<bool> {
+        let r = self.own.get(k);
+        r.or_else(|| self.before.as_ref()?.get(k)).copied()
+    }
+
+    fn insert(&mut self, k: (ExprId, ExprId, u64), r: bool) {
+        self.changed = true;
+        self.own.insert(k, r);
+    }
+
+    fn empty(&mut self) {
+        self.changed = true;
+        self.before = None;
+        self.own.clear();
+    }
+}
+
 /// The metavariable context of one question: its metavariables (append-only), what was assigned
 /// before the engine ran (the base) and what the engine assigned, newest last.
 #[derive(Default, Debug)]
@@ -1045,11 +1100,11 @@ pub struct MCtx {
     pub ngen: NameGen,
     /// `mvarCounter`, restored with a snapshot (a `MetavarContext` field).
     pub mvar_counter: u64,
-    /// `Meta.Cache.defEqPerm` (the pair ordered by id, and the configuration key): it outlives
-    /// rollbacks and snapshots, and every `isDefEq` empties it (`resetDefEqPermCaches`).
-    pub(crate) def_eq_perm: FxHashMap<(ExprId, ExprId, u64), bool>,
+    /// `Meta.Cache.defEqPerm`: it outlives rollbacks and snapshots, and every `isDefEq` empties it
+    /// (`resetDefEqPermCaches`).
+    pub(crate) def_eq_perm: DefEqCache,
     /// `Meta.Cache.defEqTrans`: emptied by every `checkpointDefEq`.
-    pub(crate) def_eq_trans: FxHashMap<(ExprId, ExprId, u64), bool>,
+    pub(crate) def_eq_trans: DefEqCache,
     /// The question's local context (codes, [`MVarDecl::lctx`]): with the binders the engine
     /// opened since ([`MCtx::current_lctx`]), a new metavariable's at the current position.
     pub base_lctx: Lctx,
@@ -1394,6 +1449,11 @@ impl MCtx {
         }
     }
 
+    /// Meta's `isDefEq` caches, `defEqPerm` and `defEqTrans`.
+    pub fn def_eq_caches(&mut self) -> [&mut DefEqCache; 2] {
+        [&mut self.def_eq_perm, &mut self.def_eq_trans]
+    }
+
     /// Resets this `MCtx` for a fresh question while reusing its warm heap buffers (capped so one
     /// huge question never pins excess memory) and issuing a brand-new `MCtxId`.
     pub fn reset_for_question(
@@ -1449,8 +1509,11 @@ impl MCtx {
         self.ngen = ngen.unwrap_or_default();
         self.mvar_counter = 0;
         self.infer_failure = None;
-        clear_map!(self.def_eq_perm);
-        clear_map!(self.def_eq_trans);
+        for cache in [&mut self.def_eq_perm, &mut self.def_eq_trans] {
+            clear_map!(cache.own);
+            cache.before = None;
+            cache.changed = false;
+        }
         self.base_lctx = base_lctx;
         clear_vec!(self.open_locals);
         clear_vec!(self.open_insts);
