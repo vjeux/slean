@@ -91,7 +91,12 @@ Under `set_option diagnostics true`, Meta's counters of what reductions unfold (
 
 ## Errors in interpreted code called from compiled code
 
-Release builds are compiled with `panic = "abort"`. An interpreter error (a `sorry`, an unknown declaration, an incomplete `case`) reaches its handler as in stock Lean: `#eval` and `native_decide` report it. One case differs: when the error happens inside an interpreted closure that compiled code called (a library function such as `List.map` applying an interpreted function), stock Lean's C++ exception unwinds through that compiled code to the handler, while a release build of slean reports the error and ends the process. Without any handler, both end the process.
+Release builds are compiled with `panic = "abort"`. An interpreter error (a `sorry`, an unknown declaration, an incomplete `case`) reaches its handler as in stock Lean: `#eval` and `native_decide` report it, and the file goes on. That includes the functions of the library that take a function (`List.map`, `Array.qsort`). Two cases differ: stock Lean's C++ exception unwinds to the handler there, while a release build of slean reports the error and ends the file (`lean` with status 134; in a `lake build`, that module alone fails).
+
+- The runtime's own code called the function that fails: a thunk that is forced (`Thunk.get`, `Thunk.map`), `dbgTrace`, `dbgSleep`, and `Task.map`, `Task.bind` and `BaseIO.mapTask` with `sync := true`.
+- A loop that ran long enough to be compiled just in time called it, directly or as a closure.
+
+Without any handler (an action of `#eval`'s, a macro, a tactic, a task), both end the process.
 
 ## Runtime
 

@@ -979,7 +979,7 @@ pub fn gate(args: &Args) -> Result<(), String> {
                     run_check(cmd).map(|_| "the soundness corpus matches stock Lean".into())
                 }),
                 "errors-alone" => timed(c, || {
-                    crate::errors_alone::check(&dest, &work.join("errors-alone"))
+                    crate::errors_alone::check(&dest, &stock, &work.join("errors-alone"))
                 }),
                 _ => {
                     let name = match shard {
