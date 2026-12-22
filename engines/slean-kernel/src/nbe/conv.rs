@@ -74,9 +74,6 @@ enum Under {
     Type(V, Box<super::bind::Bound>),
 }
 
-/// What [`Vk::deq_memo`] holds of a pair found equal: no turn ([`Vk::next_turn`]) reaches it.
-const EQUAL: u32 = u32::MAX;
-
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
@@ -91,8 +88,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(true);
         }
         stat!(self.def_eqs);
-        if let Some(r) = self.remembered(kt, ks) {
-            return Ok(r);
+        if self.equal_before(kt, ks) {
+            return Ok(true);
         }
         self.def_eq_miss(t, s, (kt, ks))
     }
@@ -101,41 +98,21 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// (`quick_is_def_eq`), which answers either way round and in every mode.
     #[inline(always)]
     fn equal_before(&self, kt: V, ks: V) -> bool {
-        self.deq_memo.get(&pair(kt, ks)) == Some(&EQUAL)
+        self.deq_memo.contains_key(&pair(kt, ks))
     }
 
-    /// What an earlier comparison of `kt` with `ks` found (spec 014 FR83). One that failed, which Lean
-    /// does not remember, answers only where asking it again must fail: the same way round (turned, the
-    /// variable of a comparison of binders has the type of the other side's), in its turn ([`Vk::turn`]),
-    /// and outside `eagerReduce`, whose evaluation of open terms could make it succeed.
-    #[inline(always)]
-    fn remembered(&self, kt: V, ks: V) -> Option<bool> {
-        let r = self.deq_memo.get(&pair(kt, ks));
-        if r == Some(&EQUAL) {
-            return Some(true);
-        }
-        let failed = if kt.0 < ks.0 {
-            r
-        } else {
-            self.deq_memo.get(&(kt.0, ks.0))
-        };
-        (failed == Some(&self.turn) && !self.eager).then_some(false)
-    }
-
-    /// [`Vk::def_eq`] of two values of the keys `kt` and `ks`, neither identical nor remembered: the
-    /// comparison, out of line, so that the callers' code keeps only the identity and memo tests.
+    /// [`Vk::def_eq`] of two values of the keys `kt` and `ks`, neither identical nor found equal
+    /// before: the comparison, out of line, so that the callers' code keeps only the identity and memo tests.
     #[inline(never)]
     fn def_eq_miss(&mut self, t: V, s: V, (kt, ks): (V, V)) -> R<bool> {
         stat!(self.def_eq_misses);
         self.guard()?;
         self.tick()?;
-        let turn = self.turn;
         let r = self.def_eq_core_in(t, s, true)?;
-        // As Lean's `is_def_eq`, which calls `cache_success` in every mode (spec 014 FR83).
+        // As Lean's `is_def_eq`, which calls `cache_success` in every mode, and remembers nothing of two
+        // that differ: a part of them may be found equal later, the other way round (spec 014 FR83).
         if r {
-            self.deq_memo.insert(pair(kt, ks), EQUAL);
-        } else if !self.eager && self.turn == turn && !self.equal_before(kt, ks) {
-            self.deq_memo.insert((kt.0, ks.0), turn);
+            self.deq_memo.insert(pair(kt, ks), ());
         }
         Ok(r)
     }
@@ -996,7 +973,7 @@ mod tests {
         assert_ne!(key(&mut w, other), key(&mut w, written));
         // As if they had been found equal: remembered whichever value asks.
         let found = super::pair(key(&mut w, other), key(&mut w, written));
-        w.deq_memo.insert(found, super::EQUAL);
+        w.deq_memo.insert(found, ());
         assert!(w.def_eq(other, instantiated).expect("no error"));
     }
 
