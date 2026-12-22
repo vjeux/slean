@@ -190,66 +190,9 @@ fn smart_unfolding_match_q(e: &Expr) -> Option<Expr> {
 }
 
 /// `isAuxDef constName`.
-///
-/// spec 027 FR14: whnfCore asks it of every definition at an application's head, and for an
-/// imported constant the answer (`auxRecExt`'s tag, read from the imported module's sorted
-/// entries, or one of the `Eq.ndrec` names) never changes. Such answers are kept per thread, by
-/// name object (held, so its address is not reused), for the environment header they were read under (also
-/// held): a header change clears them. Names of the current module are always asked.
 fn is_aux_def(m: &MetaM<'_>, n: &Name) -> bool {
-    // the environment and the name borrowed (kernel-perf's borrowed `isAuxRecursor`)
-    m.with_env_ref(|env| {
-        let header = crate::env::environment::header_ref(env).as_obj();
-        let exporting = env.is_exporting();
-        let slot = ((n.as_obj().addr() >> 4) as usize) & (AUX_DEF_SLOTS - 1);
-        let known = AUX_DEF.with(|c| {
-            let mut c = c.borrow_mut();
-            if c.header.as_ref().map(|h| h.addr()) != Some(header.addr())
-                || c.is_exporting != exporting
-            {
-                c.header = Some(header.clone());
-                c.is_exporting = exporting;
-                c.slots.iter_mut().for_each(|s| *s = None);
-            }
-            match &c.slots[slot] {
-                Some((k, v)) if k.as_obj().addr() == n.as_obj().addr() => Some(*v),
-                _ => None,
-            }
-        });
-        if let Some(v) = known {
-            return v;
-        }
-        let v = crate::meta::completion_name::is_aux_recursor(env, n);
-        if crate::env::environment::get_module_idx_for_q(env, n)
-            .get()
-            .is_some()
-        {
-            AUX_DEF.with(|c| c.borrow_mut().slots[slot] = Some((n.clone(), v)));
-        }
-        v
-    })
+    m.with_env_ref(|env| crate::meta::completion_name::is_aux_recursor(env, n))
 }
-
-const AUX_DEF_SLOTS: usize = 4096;
-
-struct AuxDefMemo {
-    header: Option<lean_obj::Obj>,
-    is_exporting: bool,
-    slots: Vec<Option<(Name, bool)>>,
-}
-
-impl Default for AuxDefMemo {
-    fn default() -> Self {
-        AuxDefMemo {
-            header: None,
-            is_exporting: false,
-            slots: vec![None; AUX_DEF_SLOTS],
-        }
-    }
-}
-
-const AUX_DEF: crate::session::Field<std::cell::RefCell<AuxDefMemo>> =
-    crate::session::Field(|s| &s.whnf.aux_def);
 
 // ---------------------------------------------------------------------------------------------
 // Recursors.
@@ -785,18 +728,6 @@ pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
             }
         })
     })
-}
-
-/// `whnf`'s part of this thread's elaboration session ([`crate::session::ElabSession`]).
-#[derive(Default)]
-pub(crate) struct Session {
-    aux_def: std::cell::RefCell<AuxDefMemo>,
-}
-
-impl Session {
-    pub(crate) fn reset(&self) {
-        crate::session::clear(&self.aux_def);
-    }
 }
 
 /// The compiled entries (signatures as the IR has them).

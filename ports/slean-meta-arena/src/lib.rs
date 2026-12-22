@@ -495,13 +495,6 @@ pub fn is_stuck(e: &KernelError) -> bool {
     e.failure == Failure::Decline && e.msg == STUCK
 }
 
-/// Whether `e` stands for an exception of Meta's own that a `try … catch` of Meta's catches: an
-/// inference that failed (its record dropped), or a stuck `isDefEq`.
-pub(crate) fn caught<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &KernelError) -> bool {
-    let failure = &mut chk.ctx.mctx_mut().infer_failure;
-    failure.take_if(|(_, why)| *why == e.msg).is_some() || is_stuck(e)
-}
-
 /// The marker of a Lean exception that code of Lean's the engine ran (a closure) threw: its host
 /// keeps the exception. It unwinds the engine as a decline does, but Lean's `try … catch` points
 /// catch it, a runtime exception (`maxHeartbeats`, `maxRecDepth`) apart ([`thrown`]).
@@ -509,16 +502,16 @@ const THROWN: &str = "a Lean exception";
 const THROWN_RUNTIME: &str = "a Lean runtime exception";
 
 /// [`THROWN`]'s error, a runtime exception's under `runtime`.
-pub fn throw_lean<T>(runtime: bool) -> R<T> {
+pub fn lean_exception(runtime: bool) -> Box<KernelError> {
     trace(|| "THROWN".to_string());
-    Err(Box::new(KernelError {
+    Box::new(KernelError {
         failure: Failure::Decline,
         msg: if runtime { THROWN_RUNTIME } else { THROWN }.to_string(),
         detail: None,
-    }))
+    })
 }
 
-/// `Some(runtime)` where `e` is a Lean exception code of Lean's threw ([`throw_lean`]).
+/// `Some(runtime)` where `e` is a Lean exception its host keeps ([`lean_exception`]).
 pub fn thrown(e: &KernelError) -> Option<bool> {
     if e.failure != Failure::Decline {
         return None;
@@ -528,6 +521,18 @@ pub fn thrown(e: &KernelError) -> Option<bool> {
         THROWN_RUNTIME => Some(true),
         _ => None,
     }
+}
+
+/// Whether `try … catch _` catches `e`: a Lean exception that is no runtime one (the host forgets the
+/// one it kept), an inference that failed (its record dropped), or a stuck `isDefEq`. The engine's
+/// own declines are no exceptions of Lean's.
+pub fn caught<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &KernelError) -> bool {
+    if thrown(e) == Some(false) {
+        C::forget_exception(chk);
+        return true;
+    }
+    let failure = &mut chk.ctx.mctx_mut().infer_failure;
+    failure.take_if(|(_, why)| *why == e.msg).is_some() || is_stuck(e)
 }
 
 /// A traversal's record of the terms it visited, made only after its first visits: most
@@ -998,9 +1003,6 @@ pub enum InferFailure {
     /// `throwAppBuilderException op "invalid motive"` (`mkEqNDRec`, `mkEqRec`): the constant to
     /// apply and the motive.
     InvalidMotive(&'static str, ExprId),
-    /// `SynthInstance.main`'s "failed to synthesize": the type whose search met a limit, an
-    /// ordinary error (`tryCatchRuntimeEx` makes it of the limit's).
-    FailedToSynthesize(ExprId, DefEqStop),
 }
 
 /// [`inst`]'s memo: each term's instantiation with the generation it holds for
@@ -2440,6 +2442,10 @@ pub trait ArenaCtx: ReduceCtx {
     /// message), so that a runaway comparison stops as Lean's does.
     fn check_heartbeats(chk: &mut Checker<'_, Self>) -> R<()>;
 
+    /// A `try … catch _` of Lean's caught the Lean exception ([`lean_exception`]) the host keeps:
+    /// forget it.
+    fn forget_exception(_chk: &mut Checker<'_, Self>) {}
+
     /// Notes a read Lean records as a dependency of a type class resolution's cache entry
     /// (`getRecordedOption`, `getRecordedHints`), where Lean reads it: a host answering resolutions
     /// records them for its answers (spec 023 FR38, FR10). Nothing by default.
@@ -2568,11 +2574,6 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// Runtime stop condition hit inside native `isDefEq` (spec 023 FR39, spec 027 FR20).
     fn record_defeq_stop(_chk: &mut Checker<'_, Self>, _stop: DefEqStop) {}
-
-    /// The stop recorded, taken.
-    fn take_defeq_stop(_chk: &mut Checker<'_, Self>) -> Option<DefEqStop> {
-        None
-    }
 
     /// Whether `let` declarations lie between the free variables `a` and `b` in the local
     /// context (`mkLambdaFVarsWithLetDeps.hasLetDeclsInBetween`).
@@ -2769,15 +2770,17 @@ pub(crate) fn eqv_key_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Ex
     k
 }
 
-/// `f.betaRev args.reverse (useZeta := zeta)` (`Expr.betaRev`, Lean/Expr.lean; metadata dropped):
-/// `f`'s own leading `fun`s (and its `let`s among them, with `zeta`) instantiated with `args`
-/// at once, the rest applied. A `fun` an argument brings in is not reduced: `(fun f => f) g a`
-/// is `g a` with `g` a `fun`.
+/// `f.betaRev args.reverse (useZeta := zeta) (preserveMData := preserve_mdata)` (`Expr.betaRev`,
+/// Lean/Expr.lean): `f`'s own leading `fun`s (and its `let`s among them, with `zeta`; under
+/// metadata, dropped, unless `preserve_mdata`) instantiated with `args` at once, the rest applied.
+/// A `fun` an argument brings in is not reduced: `(fun f => f) g a` is `g a` with `g` a `fun`; nor
+/// is an application `f`: `((fun x y => x) a).betaRev #[b]` is `(fun x y => x) a b`.
 pub fn beta_rev<C: ReduceCtx>(
     chk: &mut Checker<'_, C>,
     f: ExprId,
     args: &[ExprId],
     zeta: bool,
+    preserve_mdata: bool,
 ) -> ExprId {
     if args.is_empty() {
         return f;
@@ -2797,12 +2800,43 @@ pub fn beta_rev<C: ReduceCtx>(
                 }
             }
             ExprView::Let(_, _, v, b, _) if zeta => e = chk.instantiate_body(b, v),
-            ExprView::MData(_, x) => e = x,
+            ExprView::MData(_, x) if !preserve_mdata => e = x,
             _ => {
                 let h = chk.instantiate_rev(e, &args[..i]);
                 return chk.st.mk_apps(h, &args[i..]);
             }
         }
+    }
+}
+
+/// `f.beta args` (`Expr.beta`): [`beta_rev`] with its defaults.
+pub fn beta<C: ReduceCtx>(chk: &mut Checker<'_, C>, f: ExprId, args: &[ExprId]) -> ExprId {
+    beta_rev(chk, f, args, false, false)
+}
+
+/// `f.isHeadBetaTargetFn false`: a `fun`, under metadata or not.
+pub fn is_head_beta_target_fn<C: ReduceCtx>(chk: &Checker<'_, C>, f: ExprId) -> bool {
+    chk.st.expr(consume_mdata(chk, f)).kind() == slean_term::ExprKind::Lam
+}
+
+/// `e.headBeta`, the engine's only one.
+pub fn head_beta<C: ReduceCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    if !is_head_beta_target_fn(chk, chk.st.app_head(e)) {
+        return e;
+    }
+    let (f, args) = app_spine_small(&chk.st, e);
+    beta(chk, f, &args)
+}
+
+/// `e.consumeMData` (reads the 16-byte node only).
+#[inline]
+pub fn consume_mdata<C: ReduceCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
+    loop {
+        let n = chk.st.expr(e);
+        if n.kind() != slean_term::ExprKind::MData {
+            return e;
+        }
+        e = ExprId(n.raw_b());
     }
 }
 
@@ -2948,7 +2982,7 @@ fn elim_app<C: ArenaCtx>(
             for a in args.iter_mut() {
                 *a = elim_rec(chk, *a, memo);
             }
-            let b = beta_rev(chk, new_f, &args, false);
+            let b = beta(chk, new_f, &args);
             return elim_rec(chk, b, memo);
         }
         head = new_f;
@@ -3126,7 +3160,7 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
                 if w != v {
                     chk.ctx.mctx_mut().compress(f, w);
                 }
-                beta_rev(chk, w, &args, true)
+                beta_rev(chk, w, &args, true, false)
             } else if let Some(d) = chk.ctx.mctx().delayed(f).cloned()
                 && d.fvars.len() <= args.len()
             {

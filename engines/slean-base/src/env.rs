@@ -246,10 +246,6 @@ pub const LOG_AREAS: &[Entry] = &[
         "The language server's fast reports: each version's decision and why (spec 031 FR100).",
     ),
     e(
-        "exact-index",
-        "Each library-search index lookup (hit, miss, refused) and save (saved, skipped, removed).",
-    ),
-    e(
         "simp-journal",
         "A native `simp` run whose closures spawned a task before it declined: its rollback could not put back what the task may have written (spec 027 FR27).",
     ),
@@ -401,22 +397,6 @@ pub const TUNE_KEYS: &[Entry] = &[
         "Stuck snapshot candidates before a worker refuses branch requests (default: half the threads).",
     ),
     e(
-        "exact-index-dir",
-        "A directory of library-search indexes, read and saved from every process (20 GiB budget).",
-    ),
-    e(
-        "exact-index-save",
-        "`all`: every process saves to the cache's index directory, not only long-lived ones (20 GiB budget).",
-    ),
-    e(
-        "exact-index-max-bytes",
-        "The library-search index directory's budget (default 5 GiB, 20 GiB when every process saves).",
-    ),
-    e(
-        "exact-index-min-build-ms",
-        "The tree build time below which an index is not saved (default 2000).",
-    ),
-    e(
         "proof-cache-max-gb",
         "The proof-term cache directory's bound in GiB, a decimal (default 8; 0: none).",
     ),
@@ -430,7 +410,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "cache-max-gb",
-        "The caches' total budget in GiB (default 9.25), shared as slean-config's lru::SHARES say (spec 007 FR9).",
+        "The caches' total budget in GiB (default 4.25), shared as slean-config's lru::SHARES say (spec 007 FR9).",
     ),
     e(
         "cdn-max-bytes",

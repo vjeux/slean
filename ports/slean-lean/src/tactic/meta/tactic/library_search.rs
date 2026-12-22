@@ -164,19 +164,16 @@ pub fn lib_search_find_decls(
     .into_obj();
     // `droppedKeys` (Rewrites' are the same keys).
     let dropped_keys = crate::tactic::meta::tactic::rewrites::dropped_keys();
-    let r =
-        crate::meta::exact_index::with_role("Lean.Meta.LibrarySearch.libSearchFindDecls", || {
-            crate::meta::lazy_discr_tree::find_matches(
-                m,
-                LIB_SEARCH_EXT.get(),
-                &add,
-                &dropped_keys,
-                // `constantsPerImportTask`
-                &lean_obj::Nat::small(6500),
-                &lean_types::Option::some(STAR_LEMMAS_EXT.get().clone()),
-                &ty,
-            )
-        })?;
+    let r = crate::meta::lazy_discr_tree::find_matches(
+        m,
+        LIB_SEARCH_EXT.get(),
+        &add,
+        &dropped_keys,
+        // `constantsPerImportTask`
+        &lean_obj::Nat::small(6500),
+        &lean_types::Option::some(STAR_LEMMAS_EXT.get().clone()),
+        &ty,
+    )?;
     Ok(LArray::from_obj(r.into_obj()))
 }
 

@@ -1028,10 +1028,6 @@ impl SimpHost for MetaCtx<'_> {
         seed(chk).trace_names.push((m, n));
     }
 
-    fn simp_thrown_caught(_chk: &mut slean_meta_arena::Checker<'_, Self>) {
-        foreign::forget_thrown();
-    }
-
     fn simp_throw(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         what: slean_meta_arena::simp::SimpThrow,
@@ -1140,12 +1136,9 @@ impl SimpHost for MetaCtx<'_> {
     ) -> slean_kernel::R<Option<ExprId>> {
         // At the current position: under the engine's binders, their local context and local
         // instances. Meta's `trySynthInstance` answers under a trace option (its search traces
-        // as Lean's); for a query naming one of the engine's own variables, whose answer the
-        // native search does not keep (the variable's id is reused by a later binder) where
-        // Meta's cache keys it by the variable's `FVarId` (each query under the same binder
-        // answered once, as in Lean); and where the native search declines (a
-        // `synthInstance.maxHeartbeats` of its own), from the state before the native search
-        // and with its heartbeats taken back.
+        // as Lean's); for a query naming one of the engine's own variables, which Meta's cache
+        // keys by the variable's `FVarId`; and where the native search declines, from the state
+        // before the native search and with its heartbeats taken back.
         if seed(chk).has_trace || slean_meta_arena::synth::names_checker_fvar(chk, ty) {
             return match foreign::synth_instance(chk, ty)? {
                 Some(r) => Ok(r),
@@ -1587,6 +1580,8 @@ struct Diag {
     unfolds: Vec<(Name, u64)>,
     /// The instances the nested type class searches used.
     instances: Vec<Name>,
+    /// The `recordSynthPendingFailure`s of their `synthPending`s (spec 023 FR105).
+    synth_pending_failures: Vec<(Expr, synth_shadow::EngineTerm)>,
     /// The theorems the index would not have found (`index := false`).
     bad_keys: Vec<SimpTheorem>,
 }
@@ -1658,6 +1653,11 @@ fn run_op(
             engine::rewrite_extra(chk, s, id, *rfl_only).map(Answer::OptResult)
         }
     }
+}
+
+/// Forgets the exception a closure of the run threw.
+pub(super) fn forget_thrown() {
+    foreign::forget_thrown();
 }
 
 /// [`promote`] for a `Simp.dsimpMain` call.
@@ -1858,6 +1858,11 @@ fn apply_records(
         for n in d.instances {
             crate::meta::imports::record_instance(m, n)?;
         }
+        for (ty, shown) in d.synth_pending_failures {
+            shown.within(m, |m, shown| {
+                crate::meta::basic_state::record_synth_pending_failure(m, ty, &shown)
+            })?;
+        }
     }
     for o in used {
         crate::simp::types::record_used_theorem(sm, o)?;
@@ -1944,17 +1949,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             crate::lean_globals::lean::meta::tactic::simp::simp_theorems::USE_DEF_EQ_ATTR.get();
         crate::data::data::options::get_bool(&m.options(), opt.name(), opt.def_value().get())
     };
-    let kenv = m.inner().with_state(|s| {
-        let base = s
-            .env()
-            .as_obj()
-            .ctor()
-            .expect("an environment")
-            .field(0)
-            .clone();
-        base.ctor().expect("a visibility map").field(0).clone()
-    });
-    let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
+    let kenv = m.with_env_ref(super::kernel_env);
     let lctx = m.lctx().clone();
     let mut persist = super::take_persist(&lctx);
     let Persist {
@@ -1981,8 +1976,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         opts: synth_shadow::synth_options(&m.inner().options()),
         lean: Some(before.lean),
         lazy_lean: None,
-        nested_telescope: Default::default(),
-        id: synth_shadow::SynthSeed::next_id(),
+        answers: Default::default(),
         base_local_instances: Some(m.local_instances().clone()),
     }));
     // `SimpTheoremsArray.addTheorem` adds a hypothesis to the first set, a new one where there is
@@ -2362,8 +2356,9 @@ fn native_stop(
     infer_throw: Option<super::InferFailed>,
 ) -> Option<Box<NativeEffects>> {
     let defeq_stop = chk.ctx.defeq_stop.take();
+    let search_error = chk.ctx.search_error.take();
     let thrown = super::take_thrown(chk);
-    if defeq_stop.is_none() && thrown.is_none() && infer_throw.is_none() {
+    if defeq_stop.is_none() && search_error.is_none() && thrown.is_none() && infer_throw.is_none() {
         return None;
     }
     Some(Box::new(NativeEffects {
@@ -2373,9 +2368,11 @@ fn native_stop(
         trace_lmvars: Vec::new(),
         diag_unfolds: Vec::new(),
         diag_instances: Vec::new(),
+        synth_pending_failures: std::mem::take(&mut *chk.ctx.diag_synth_pending.borrow_mut()),
         unfold_axioms: Vec::new(),
         zeta_delta_fvars: Vec::new(),
         defeq_stop,
+        search_error,
         exponent_warnings: Vec::new(),
         custom_unfold_err: None,
         thrown,
@@ -2589,6 +2586,9 @@ fn records(
                     .into_iter()
                     .map(|n| chk.ctx.name_obj(&chk.st, n))
                     .collect(),
+                synth_pending_failures: std::mem::take(
+                    &mut *chk.ctx.diag_synth_pending.borrow_mut(),
+                ),
             }))
         }
     };
