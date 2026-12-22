@@ -195,7 +195,7 @@ pub const ENV_SLOTS: usize = 24;
 /// proof never stands in for one the run would build; and the CDN off (`SLEAN_CDN=0`; spec 006
 /// FR9, spec 035 DEC-15 turn it on by default), so that no run fetches objects over the network
 /// and every run builds what it checks (the coordinator, Dec 13); and Lake's sharing of modules
-/// across checkouts off (`SLEAN_LAKE_SHARE=0`; spec 031 FR105 turns it on by default), so that a
+/// across checkouts off (`SLEAN_LAKE_SHARE=0`; spec 031 FR105, off by default), so that a
 /// test's build restores no module another test's built, and prints what stock Lake prints.
 pub const PARITY_DEFAULTS: &[(&str, &str)] = &[
     ("SLEAN_CDN", "0"),
