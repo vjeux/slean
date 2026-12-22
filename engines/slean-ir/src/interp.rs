@@ -1082,15 +1082,16 @@ pub fn session_constant(
     own: impl Fn() -> Option<Arc<SharedEnv>>,
     start: impl FnOnce() -> Option<Arc<SharedEnv>>,
 ) -> u64 {
-    if let Some(code) = d.code.get()
-        && let Some(v) = known_session_const(code.number)
-    {
+    let named = d.code.get().map(|code| code.number);
+    if let Some(v) = named.and_then(known_session_const) {
         return v;
     }
-    with_interpreter_giving(d, site, own, start, |i| {
+    let v = with_interpreter_giving(d, site, own, start, |i| {
         let code = i.given(d.f).unwrap_or_else(|| raise_unknown(d.f));
         session_const(code.number, || session_value(i, d.f))
-    })
+    });
+    // (the session's environment can give the declaration as another code: [`Code::is`])
+    named.map_or(v, |named| session_const(named, || v))
 }
 
 /// The value of the constant `f` for the bound session, computed on `i`: the interpreter's borrowed
@@ -1429,20 +1430,24 @@ impl Named {
         if let Some(code) = self.code.get() {
             return Some(code.clone());
         }
-        let (id, caller) = match &self.caller {
-            Some((id, caller)) => (Some(*id), Some(caller)),
-            None => (None, None),
+        let caller = self.caller.as_ref();
+        let the_callers = |e: Arc<SharedEnv>| {
+            let (id, caller) = caller?;
+            let code = given(&*e, *id).filter(|c| c.is(caller))?;
+            Some((e, code.world == caller.world))
         };
-        let gives_the_caller = |e: &Arc<SharedEnv>| {
-            let given = id.and_then(|id| given(&**e, id));
-            given.zip(caller).is_some_and(|(c, caller)| c.is(caller))
+        let (code, same_imports) = match own {
+            Some(own) => (given(&**own, self.f)?, true),
+            None => {
+                let (env, same_imports) = kept_envs().find_map(the_callers)?;
+                (given(&*env, self.f)?, same_imports)
+            }
         };
-        let code = match own {
-            Some(own) => given(&**own, self.f)?,
-            None => given(&*kept_envs().find(gives_the_caller)?, self.f)?,
-        };
-        // (code of every session: what the module being elaborated gives stays that session's)
-        if code.world > HERE || caller.is_none_or(|c| c.world == HERE) {
+        // (code of every session: what the module being elaborated gives stays that session's, and so
+        // does what an environment gives where the calling code's module has an import more)
+        let every_sessions =
+            code.world > HERE || caller.is_none_or(|(_, caller)| caller.world == HERE);
+        if same_imports && every_sessions {
             let _ = self.code.set(code.clone());
         }
         Some(code)
@@ -1513,12 +1518,23 @@ fn recorded_session_envs() -> Vec<Arc<SharedEnv>> {
     out
 }
 
-/// spec 044 FR33: every environment this process keeps: the bound session's, those the sessions
-/// recorded, those the sessions' stub closures hold (FR32) and those registered for the rest of the
-/// process ([`register_env`]). For compiled code's call back and a stub closure's call once the
-/// environment they would use does not give the declaration: they then raised `unknown declaration`
-/// inside compiled code, which nothing unwinds, and the process ended (a cold in-process Lake build
-/// of Mathlib, `Mathlib.Linter.declTypeLinter._lam_0._boxed`).
+/// spec 044 FR33, FR34: the environments of sessions, for a closure whose session ended, which knows its
+/// declaration by the name: first the imports the bound session made, which took or extended the kept import
+/// that such a closure comes with; then the one the session last ran on, which can be one that a program
+/// imported for itself, with another module's function of the name or none; then those of other sessions.
+fn sessions_envs() -> impl Iterator<Item = Arc<SharedEnv>> {
+    session_import_env_list()
+        .into_iter()
+        .chain(session_env())
+        .chain(recorded_session_envs())
+}
+
+/// spec 044 FR33: every environment this process keeps: the bound session's and those the sessions
+/// recorded ([`sessions_envs`]), those the sessions' stub closures hold (FR32) and those registered for
+/// the rest of the process ([`register_env`]). For compiled code's call back and a stub closure's call
+/// once the environment they would use does not give the declaration: they then raised `unknown
+/// declaration` inside compiled code, which nothing unwinds, and the process ended (a cold in-process
+/// Lake build of Mathlib, `Mathlib.Linter.declTypeLinter._lam_0._boxed`).
 pub fn kept_envs() -> impl Iterator<Item = Arc<SharedEnv>> {
     let stubs: Vec<Arc<SharedEnv>> = stub_envs()
         .read()
@@ -1528,12 +1544,7 @@ pub fn kept_envs() -> impl Iterator<Item = Arc<SharedEnv>> {
         .map(|(_, e)| e.clone())
         .collect();
     let registered: Vec<Arc<SharedEnv>> = env_registry().read().unwrap().clone();
-    session_env()
-        .into_iter()
-        .chain(session_import_env_list())
-        .chain(recorded_session_envs())
-        .chain(stubs)
-        .chain(registered)
+    sessions_envs().chain(stubs).chain(registered)
 }
 
 /// spec 044 FR33: `SLEAN_LOG=interp-env`: what `site` searched when no environment held `f` and it
@@ -3576,9 +3587,7 @@ unsafe fn stub_entry(args: *mut Obj, n: Option<usize>) -> Obj {
                     if !cur.is_null() && held(&*(*cur).env) {
                         return run(&*cur);
                     }
-                    session_env()
-                        .into_iter()
-                        .chain(recorded_session_envs())
+                    sessions_envs()
                         .find(|e| held(&**e))
                         .map(|e| e as Arc<dyn Env>)
                 }
@@ -3690,22 +3699,26 @@ pub unsafe fn stub_of_compiled(o: Obj) -> Option<Obj> {
     unsafe {
         let c = &*(o as *const abi::lean_closure_object);
         let (code, own) = crate::jit::compiled_at(c.m_fun as usize)?;
-        let gives = |env: &dyn Env| given(env, code.id).is_some_and(|c| c.is(&code));
-        let make = |interp: &Interp| {
+        // (an environment's own code for the function: [`Env::closure_decl`])
+        let its = |env: &dyn Env| given(env, code.id).filter(|c| c.is(&code));
+        let make = |interp: &Interp, code: &Code| {
             let arg = |i| {
                 let x = abi::lean_closure_get(o, i);
                 abi::lean_inc(x);
                 x
             };
             let mut args: Vec<Obj> = (0..c.m_num_fixed as usize).map(arg).collect();
-            interp.stub_closure(&code, &mut args)
+            interp.stub_closure(code, &mut args)
         };
         let cur = CURRENT.with(|c| c.get());
-        if !cur.is_null() && gives(&*(*cur).env) {
-            return Some(make(&*cur));
+        if !cur.is_null()
+            && let Some(code) = its(&*(*cur).env)
+        {
+            return Some(make(&*cur, &code));
         }
-        let env = own.into_iter().chain(kept_envs()).find(|e| gives(&**e))?;
-        Some(enter(env, false, false, None, make))
+        let mut envs = own.into_iter().chain(kept_envs());
+        let (env, code) = envs.find_map(|e| its(&*e).map(|code| (e, code)))?;
+        Some(enter(env, false, false, None, |i| make(i, &code)))
     }
 }
 

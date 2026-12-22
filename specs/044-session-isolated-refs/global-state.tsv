@@ -270,7 +270,7 @@ slean-ir	c_types::in_header	FUNCTIONS	once	immutable	the functions of lean.h, pa
 slean-ir	code	REGIONS_GENERATION	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	code	RELEASED_HERE	atomic	process	how many times the process released regions, which the code caches follow, right for every session
 slean-ir	code::interner	I	lock	immutable	function names interned by content: the same id for the same name whatever ran before
-slean-ir	code::worlds	MET	lock	process	spec 015 FR73: the number of each module's world this process met, by the whole key, emptied when a region is released: numbers are only compared, and two are equal when the keys are
+slean-ir	code::met_worlds	MET	lock	process	spec 015 FR73: the number of each module's world this process met, by the whole key: numbers are only compared, by themselves and by their keys, and two are equal when the keys are
 slean-ir	code::new_number	GIVEN	atomic	process	spec 015 FR75: the numbers given to codes, never one twice: only compared with each other
 slean-ir	decode::persistent_names	C	lock	immutable	decoded names of persistent objects by address, forgotten when their regions are released: the same name whatever ran before
 slean-ir	exe_link::library_symbols	CACHE	lock	immutable	the symbols of the toolchain's libraries, by path: the toolchain's files, the same whatever ran before

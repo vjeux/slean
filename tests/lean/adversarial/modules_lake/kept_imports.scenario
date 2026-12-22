@@ -1,0 +1,122 @@
+Modules of one build whose imports extend those of modules built before them, with a module more that one
+of the first ones imports privately; after code that freed an environment it imported; and after tasks that
+import another environment. The notation's macro ran often enough for slean to compile it, in the run of a
+module that is over by then; the later ones expand it with that code, or as a closure of that run's (spec
+015 FR73, spec 044 FR21, FR33): "unknown declaration `term_+≃[_]_._closed_1`" and "a closure's environment
+ended with its session" ended them. Then the module imported privately changes, the one that has the
+notation, and the notation itself.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv", "Free"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_lib]]
+name = "Free"
+globs = ["Free.+"]
+--! file Adv/Private.lean
+module
+public section
+def Adv.three : Nat := 3
+end
+--! file Adv/Notation.lean
+module
+import Adv.Private
+public section
+def Adv.add (a b : Nat) : Nat := a + b
+notation:65 a " +≃[" b "] " c => Adv.add (Adv.add a b) c
+def Adv.six : Nat := Adv.three + 3
+end
+--! file Adv/Often.lean
+module
+public import Adv.Notation
+public meta import Lean.Elab.Command
+public section
+open Lean in
+macro "often" : command => do
+  let used ← (Array.range 600).mapM fun i => do
+    let f := mkIdent (.mkSimple s!"often{i}")
+    `(def $f (x : Nat) : Nat := x +≃[1] (x +≃[2] (x +≃[3] x)))
+  return ⟨mkNullNode used⟩
+often
+end
+--! file Adv/First.lean
+module
+public import Adv.Notation
+import Adv.Often
+public section
+def Adv.first (x : Nat) : Nat := x +≃[1] x
+end
+--! file Adv/Second.lean
+module
+public import Adv.Notation
+import Adv.Often
+public section
+def Adv.second (x : Nat) : Nat := x +≃[2] x
+end
+--! file Adv/Third.lean
+module
+public import Adv.Notation
+import Adv.Often
+import Adv.Private
+import Adv.First
+import Adv.Second
+public section
+def Adv.third (x : Nat) : Nat := x +≃[Adv.three] (Adv.second x +≃[1] x)
+example (x : Nat) : (x +≃[1] x) = Adv.add (Adv.add x 1) x := rfl
+end
+--! file Free/Used.lean
+import Adv.Third
+import Adv.Often
+def Free.used (x : Nat) : Nat := x +≃[4] Adv.third x
+--! file Free/Frees.lean
+import Adv.Third
+import Adv.Often
+import Lean
+open Lean
+def Free.frees : IO Bool := do
+  initSearchPath (← findSysroot)
+  unsafe withImportModules #[{ module := `Adv.Private }] {} fun env => return env.contains `Adv.three
+#eval Free.frees
+--! file Free/After.lean
+import Adv.Third
+import Adv.Often
+import Free.Used
+import Free.Frees
+def Free.after (x : Nat) : Nat := x +≃[5] Free.used x
+example (x : Nat) : (x +≃[1] x) = Adv.add (Adv.add x 1) x := rfl
+--! file Free/Tasks.lean
+import Adv.Third
+import Adv.Often
+import Free.Used
+import Lean
+open Lean
+unsafe def Free.imports (_ : Nat) : IO Bool := do
+  initSearchPath (← findSysroot)
+  enableInitializersExecution
+  let env ← importModules #[{ module := `Adv.Private }] {} (loadExts := true)
+  return env.contains `Adv.three
+unsafe def Free.onTasks : IO Bool := do
+  let mut all := true
+  for i in [0:4] do
+    let t ← IO.asTask (Free.imports i)
+    all := (← IO.ofExcept t.get) && all
+  return all
+#eval Free.onTasks
+def Free.tasks (x : Nat) : Nat := x +≃[6] Free.used x
+--! probe
+import Free.After
+import Free.Tasks
+#eval (Adv.six, Adv.first 1, Adv.second 1, Adv.third 1, Free.used 1, Free.after 1, Free.tasks 1)
+example (x : Nat) : (x +≃[1] x) = Adv.add (Adv.add x 1) x := rfl
+--! step the module imported privately
+--! edit Adv/Private.lean: Nat := 3 ==> Nat := 4
+--! step the module with the notation
+--! edit Adv/Notation.lean: Adv.three + 3 ==> Adv.three + 5
+--! step the notation
+--! edit Adv/Notation.lean: Adv.add (Adv.add a b) c ==> Adv.add a (Adv.add b (c + 1))
+--! edit Adv/Third.lean: Adv.add (Adv.add x 1) x := rfl ==> Adv.add x (Adv.add 1 (x + 1)) := rfl
+--! edit Free/After.lean: Adv.add (Adv.add x 1) x := rfl ==> Adv.add x (Adv.add 1 (x + 1)) := rfl
