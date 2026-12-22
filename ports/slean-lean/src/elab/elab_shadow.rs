@@ -878,10 +878,6 @@ pub(crate) fn shadow_elab_term(
             catch_ex_postpone,
         )
     };
-    // Both runs record every info leaf. A batch run elides the completions no linter reads, by a
-    // flag of the command the main thread is at: a proof elaborated on its own thread saw it
-    // change between its two runs.
-    let _full_info = crate::elab::info_tree::batch::enter_full_info();
     let s0 = crate::elab::term::term_elab_m::save_state(m)?;
     let trace0 = m.inner().inner().with_state(|st| st.trace_state().clone());
     let b = base(&s0);

@@ -157,11 +157,7 @@ pub fn with_tactic_info_context<R>(
         let _ = get_unsolved_goal_mvar_ids(t)?;
         return Ok(r);
     }
-    let mctx_before = if crate::elab::info_tree::batch::elide_tactic_before_state() {
-        crate::core::rt::imports::metavar_context_default()
-    } else {
-        meta(t).mctx()
-    };
+    let mctx_before = meta(t).mctx();
     let stx = stx.clone();
     with_info_context(t, x, move |t| {
         mk_tactic_info(t, mctx_before, goals_before, stx)
