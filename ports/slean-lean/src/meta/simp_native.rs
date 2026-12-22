@@ -722,7 +722,7 @@ impl SimpHost for MetaCtx<'_> {
     }
 
     fn reducible_class_field(chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
-        chk.ctx.reducible_class_field
+        chk.ctx.opts.flags.reducible_class_field
     }
 
     fn simp_erased(chk: &mut slean_meta_arena::Checker<'_, Self>, i: usize, o: OriginRef) -> bool {
@@ -1288,7 +1288,7 @@ impl SimpHost for MetaCtx<'_> {
     }
 
     fn simp_smart_unfolding(chk: &mut slean_meta_arena::Checker<'_, Self>, n: NameId) -> bool {
-        chk.ctx.smart_unfolding && Self::simp_has_smart_unfolding_decl(chk, n)
+        chk.ctx.opts.smart_unfolding && Self::simp_has_smart_unfolding_decl(chk, n)
     }
 
     fn simp_has_smart_unfolding_decl(

@@ -181,6 +181,9 @@ pub(crate) struct SynthMemo {
     /// `getUnify`'s candidates by [`unify_key`] (they depend on the key, the tree and the
     /// unfolding decisions recorded with them).
     unify: FxHashMap<ExprId, UnifyEntry>,
+    /// The option values `unify` and `instances` were found under: the reductions that make a key
+    /// for the tree follow them (spec 023 FR97).
+    opts: Option<super::OptionValues>,
     /// The erased-instances set object the hidden answers are for.
     erased: Option<Obj>,
     hidden: FxHashMap<NameId, bool>,
@@ -194,17 +197,20 @@ pub(crate) struct SynthMemo {
         ExprId,
         (std::rc::Rc<[slean_meta_arena::synth::GlobalInstance]>, Obj),
     >,
-    /// The nested resolutions' answers ([`SynthHost::nested_cache`]) while `nested_stamp` holds
-    /// (by address): kept across questions, as Meta's resolution cache keeps them.
+    /// The nested resolutions' answers ([`SynthHost::nested_cache`]) while `nested_stamp` and
+    /// `nested_options` hold: kept across questions, as Meta's resolution cache keeps them.
     nested: slean_meta_arena::FxHashMap<
         slean_meta_arena::synth::NestedKey,
         (Option<AbstractResult>, u8),
     >,
     /// The environment's `trackedGen` and `declChangeLog` size (while they stay, no environment
-    /// dependency of an answer changed: `validEnvDeps`), and the options the answers read that the
-    /// keys do not hold (`canonInstances`, `maxSynthPendingDepth`), and whether the environment
-    /// is exporting (which instances are visible, a key component of Lean's).
-    nested_stamp: Option<(u64, u64, bool, u32, bool)>,
+    /// dependency of an answer changed: `validEnvDeps`), and whether the environment is exporting
+    /// (which instances are visible, a key component of Lean's).
+    nested_stamp: Option<(u64, u64, bool)>,
+    /// The options object the nested answers were found under (kept alive: its address tells it).
+    /// Lean's keys hold the option flags and whether the search is traced, and its entries every
+    /// other option the search read (spec 023 FR97).
+    nested_options: Option<Obj>,
     /// Meta's resolution cache key of the last question answered here, which Meta's cache holds
     /// after it: a question whose Meta state does not hold it has another resolution cache (a new
     /// command's, which starts empty, an elaboration task's, which has its own copy, or one
@@ -218,40 +224,40 @@ pub(crate) struct SynthMemo {
 }
 
 impl SynthMemo {
-    /// What holds for a question with the erased instances `erased` and the stamp `stamp`
-    /// ([`SynthMemo::nested_stamp`]): hidden answers and `getInstances`' candidates stay while the
-    /// erased set is the same, nested answers while the stamp is and the question's Meta state is the
-    /// one they were kept with (`same_meta`: [`SynthMemo::marker`]).
-    fn refresh(&mut self, erased: &Obj, stamp: (u64, u64, bool, u32, bool), same_meta: bool) {
+    /// What holds for a question in `ctx` with the erased instances `erased`: hidden answers stay
+    /// while the erased set is the same, the instance candidates while the option values are too, and
+    /// nested answers while the environment and the options object are and the question's Meta state
+    /// is the one they were kept with (`same_meta`: [`SynthMemo::marker`]).
+    fn refresh(&mut self, ctx: &MetaCtx<'_>, erased: &Obj, same_meta: bool) {
         if self.erased.as_ref().map(|e| e.addr()) != Some(erased.addr()) {
             self.hidden.clear();
             self.hidden_exported.clear();
             self.instances.clear();
             self.erased = Some(erased.clone());
         }
-        if self.nested_stamp != Some(stamp) || !same_meta {
+        if self.opts != Some(ctx.opts) {
+            self.unify.clear();
+            self.instances.clear();
+            self.opts = Some(ctx.opts);
+        }
+        let env = &ctx.env;
+        let stamp = (
+            crate::env::environment::tracked_gen(env)
+                .to_u64()
+                .unwrap_or(u64::MAX),
+            env.decl_change_log().size().to_u64().unwrap_or(u64::MAX),
+            env.is_exporting(),
+        );
+        let same_options = self
+            .nested_options
+            .as_ref()
+            .is_some_and(|o| o.ptr_eq(&ctx.options));
+        if !same_meta || !same_options || self.nested_stamp != Some(stamp) {
             self.nested.clear();
             self.nested_stamp = Some(stamp);
+            self.nested_options = Some(ctx.options.clone());
         }
     }
-}
-
-/// [`SynthMemo::nested_stamp`] for a question in `chk`'s environment and options.
-fn nested_stamp(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    canon: bool,
-) -> (u64, u64, bool, u32, bool) {
-    use slean_meta_arena::ArenaCtx as _;
-    let env = &chk.ctx.env;
-    (
-        crate::env::environment::tracked_gen(env)
-            .to_u64()
-            .unwrap_or(u64::MAX),
-        env.decl_change_log().size().to_u64().unwrap_or(u64::MAX),
-        canon,
-        chk.ctx.config().max_synth_pending_depth,
-        env.is_exporting(),
-    )
 }
 
 slean_base::session_cache! {
@@ -1148,8 +1154,7 @@ pub(crate) fn native_main(
                 // What earlier questions on this exact arena overlay decoded of the instance tree.
                 let mut memo = synth_memo.take().filter(|_| kept).unwrap_or_default();
                 let erased = state(chk).erased.clone();
-                let stamp = nested_stamp(chk, opts.canon);
-                memo.refresh(&erased, stamp, same_meta);
+                memo.refresh(&chk.ctx, &erased, same_meta);
                 let tree = InstTree::new(&globals, memo);
                 {
                     let s = state(chk);
@@ -1807,7 +1812,6 @@ pub(super) fn with_base_synth<R>(
         (s.discr_tree().clone(), s.erased().clone())
     };
     let mut memo = chk.ctx.synth_memo.take().unwrap_or_default();
-    let stamp = nested_stamp(chk, seed.opts.canon);
     // The nested answers this question's earlier resolutions kept hold too.
     let same_meta = memo.question == Some(seed.id) || {
         use slean_rt::containers::PersistentHashMapExt as _;
@@ -1816,7 +1820,7 @@ pub(super) fn with_base_synth<R>(
             _ => false,
         }
     };
-    memo.refresh(&erased, stamp, same_meta);
+    memo.refresh(&chk.ctx, &erased, same_meta);
     memo.question = Some(seed.id);
     let exporting = env.is_exporting();
     chk.ctx.synth = Some(Box::new(SynthState {
@@ -2104,7 +2108,6 @@ fn resolution_in<T>(
             (s.discr_tree().clone(), s.erased().clone())
         };
         let mut memo = chk.ctx.synth_memo.take().unwrap_or_default();
-        let stamp = nested_stamp(chk, seed.opts.canon);
         // The kept nested answers hold while the question's Meta cache is the one they were kept
         // with ([`SynthMemo::marker`]).
         // The nested answers this question's earlier resolutions kept hold too.
@@ -2115,7 +2118,7 @@ fn resolution_in<T>(
                 _ => false,
             }
         };
-        memo.refresh(&erased, stamp, same_meta);
+        memo.refresh(&chk.ctx, &erased, same_meta);
         memo.question = Some(seed.id);
         let exporting = env.is_exporting();
         chk.ctx.synth = Some(Box::new(SynthState {

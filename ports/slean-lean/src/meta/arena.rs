@@ -35,8 +35,6 @@ crate::static_name! {
     N_INACCESSIBLE = "_inaccessible";
     N_PAT_WITH_REF = "_patWithRef";
     N_SLEAN_KV = "_sleanKV";
-    N_SMART_UNFOLDING = "smartUnfolding";
-    N_REDUCIBLE_CLASS_FIELD = "backward.whnf.reducibleClassField";
     N_ACC_REC = "Acc.rec";
     N_WF_REC = "WellFounded.rec";
     N_EXPONENT_THRESHOLD = "exponentiation.threshold";
@@ -604,7 +602,7 @@ struct MetaCtx<'a> {
     )>,
     /// Meta's configuration and option flags as the native engine reads them.
     acfg: slean_meta_arena::Config,
-    aflags: slean_meta_arena::Flags,
+    opts: OptionValues,
     /// The head constants unification hints start with, and whether one starts otherwise;
     /// Meta's `unificationHints` setting.
     /// The unification hints' tree (Lean's), and its root decoded on the first candidates'
@@ -616,13 +614,8 @@ struct MetaCtx<'a> {
     iota: bool,
     /// Meta's `etaStruct` by constructor index: 0 `all`, 1 `notClasses`, 2 `none`.
     eta_struct: u8,
-    /// The `smartUnfolding` option, and the local context smart unfolding bodies are decoded
-    /// under (they are closed).
-    smart_unfolding: bool,
+    /// The local context smart unfolding bodies are decoded under (they are closed).
     lctx: lean_types::lean::local_context::LocalContext,
-    /// `backward.whnf.reducibleClassField`: at `reducible`, a class field unfolded goes on
-    /// through its instance's projection (`unfoldDefault`).
-    reducible_class_field: bool,
     /// The checker's constant names as Lean's.
     names: RefCell<FxHashMap<NameId, Name>>,
     /// Whether a constant unfolds (`canUnfold`) by transparency and matcher reduction, for the
@@ -645,8 +638,6 @@ struct MetaCtx<'a> {
     /// A `let` variable whose value has metavariables was unfolded: no reduction fact is cached
     /// for the rest of the question ([`slean_meta_arena::ctx::ReduceCtx::caches_reliable`]).
     mvar_lets: Cell<bool>,
-    /// `exponentiation.threshold` ([`slean_meta_arena::ArenaCtx::exponent_threshold`]).
-    exponent_threshold: u64,
     /// Where dot notation resolves methods (`findMethod?`: the options and open declarations),
     /// for native elaboration ([`run_arena_elab`]).
     lval_scope: Option<(
@@ -888,7 +879,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn flags(&self) -> slean_meta_arena::Flags {
-        self.aflags
+        self.opts.flags
     }
 
     fn is_reducible(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> bool {
@@ -1247,7 +1238,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn exponent_threshold(chk: &mut slean_meta_arena::Checker<'_, Self>) -> u64 {
         chk.ctx
             .note_recorded_read(slean_meta_arena::RecordedRead::ExponentiationThreshold);
-        chk.ctx.exponent_threshold
+        chk.ctx.opts.exponent_threshold
     }
 
     fn warn_exponent(chk: &mut slean_meta_arena::Checker<'_, Self>, exp_limbs: &[u64]) {
@@ -2552,7 +2543,7 @@ impl ReduceCtx for MetaCtx<'_> {
             return Ok(Delta::Kernel);
         }
         let facts = const_facts(chk, c);
-        if !chk.ctx.smart_unfolding {
+        if !chk.ctx.opts.smart_unfolding {
             return unfold_default(chk, e, &facts, has_args);
         }
         let Some((params, value)) = facts.sunfold(&chk.ctx.env) else {
@@ -3436,7 +3427,7 @@ fn unfold_default(
     use crate::meta::basic::TransparencyMode as T;
     use slean_meta_arena::ctx::Delta;
     if !has_args
-        || !chk.ctx.reducible_class_field
+        || !chk.ctx.opts.flags.reducible_class_field
         || chk.ctx.transparency != T::Reducible
         || !facts.projection(chk).is_some_and(|p| p.from_class)
     {
@@ -6505,14 +6496,13 @@ fn current_ngen(m: &MetaM<'_>) -> (Name, u64) {
 }
 
 /// The Meta context of the question `m` is at (its configuration, options and environment).
-/// What the engine reads of Meta's options: `maxSynthPendingDepth`, the option flags,
-/// `smartUnfolding`, `backward.reducibleClassField`.
-#[derive(Clone, Copy)]
+/// What the engine reads of Meta's options.
+#[derive(Clone, Copy, PartialEq)]
 struct OptionValues {
     max_synth_pending_depth: u32,
     flags: slean_meta_arena::Flags,
     smart_unfolding: bool,
-    reducible_class_field: bool,
+    /// `exponentiation.threshold` ([`slean_meta_arena::ArenaCtx::exponent_threshold`]).
     exponent_threshold: u64,
 }
 
@@ -6542,16 +6532,7 @@ fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionVa
                 lazy_whnf_core: b & 0x040 != 0,
                 throw_on_stuck_after_app: b & 0x100 != 0,
             },
-            smart_unfolding: crate::data::data::options::get_bool(
-                opts,
-                N_SMART_UNFOLDING.get(),
-                true,
-            ),
-            reducible_class_field: crate::data::data::options::get_bool(
-                opts,
-                N_REDUCIBLE_CLASS_FIELD.get(),
-                true,
-            ),
+            smart_unfolding: b & 0x080 != 0,
             exponent_threshold: crate::core::rt::options::get_nat(
                 opts,
                 N_EXPONENT_THRESHOLD.get(),
@@ -6663,7 +6644,7 @@ fn new_meta_ctx<'a>(
     arena: &'a mut slean_meta_arena::MCtx,
 ) -> MetaCtx<'a> {
     use lean_types::lean::meta::basic::ContextApi as _;
-    let ov = option_values_of(&m.inner().options());
+    let opts = option_values_of(&m.inner().options());
     let cv = config_values(m);
     let mut acfg = cv.acfg;
     acfg.in_type_class_resolution = m.context().in_type_class_resolution();
@@ -6674,7 +6655,7 @@ fn new_meta_ctx<'a>(
         .to_u64()
         .unwrap_or(u64::MAX)
         .min(u32::MAX as u64) as u32;
-    acfg.max_synth_pending_depth = ov.max_synth_pending_depth;
+    acfg.max_synth_pending_depth = opts.max_synth_pending_depth;
     let heartbeat_limit = {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         let cold = m.inner().ctx().to_cold();
@@ -6708,17 +6689,14 @@ fn new_meta_ctx<'a>(
         mvar_ids: Vec::new(),
         mvar_lctxs: Vec::new(),
         acfg,
-        aflags: ov.flags,
+        opts,
         hints: None,
         hint_tree: None,
         proj: cv.proj,
         beta: acfg.beta,
         iota: acfg.iota,
         eta_struct: acfg.eta_struct,
-        smart_unfolding: ov.smart_unfolding,
         lctx: m.lctx().clone(),
-        reducible_class_field: ov.reducible_class_field,
-        exponent_threshold: ov.exponent_threshold,
         lval_scope: None,
         native_locals: Default::default(),
         native_scopes: Default::default(),
@@ -7310,10 +7288,7 @@ fn in_realization<'c, T>(
     }
     let r = aside! {
         options = rc.opts().as_obj().clone(),
-        aflags = opts.flags,
-        smart_unfolding = opts.smart_unfolding,
-        reducible_class_field = opts.reducible_class_field,
-        exponent_threshold = opts.exponent_threshold,
+        opts = opts,
         custom_can_unfold = None,
         hints = Some(crate::meta::unification_hint::recorded_hints_tree(&env)),
         hint_tree = None,
