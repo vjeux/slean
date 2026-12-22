@@ -10,7 +10,7 @@ use crate::terms::{Env, Terms, TermsMut, big_nat_hash, levels_hash_flags};
 use hashbrown::HashTable;
 use num_bigint::BigUint;
 use slean_base::sync::{Mutex, MutexGuard};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 pub(crate) const K_NAME: usize = 0;
 pub(crate) const K_STR: usize = 1;
@@ -243,6 +243,8 @@ impl<T> Hashed for BoxEntry<T> {
 
 /// The arrays of a store, shared by [`Store`] and [`Frozen`].
 pub(crate) struct Data {
+    /// [`Frozen::id`].
+    pub(crate) id: u64,
     pub(crate) names: Chunked<NameNode>,
     pub(crate) strs: Chunked<StrEntry>,
     pub(crate) levels: Chunked<LevelNode>,
@@ -292,7 +294,9 @@ unsafe impl Sync for Data {}
 
 impl Data {
     fn new() -> Data {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
         Data {
+            id: NEXT.fetch_add(1, Ordering::Relaxed),
             names: Chunked::new(),
             strs: Chunked::new(),
             levels: Chunked::new(),
@@ -1338,6 +1342,13 @@ impl<'a> FlatExprTable<'a> {
 pub(crate) type FrozenIndex = [Box<[Shard]>; KINDS];
 
 impl Frozen {
+    /// The store's own number, never 0, which no other store of the process has. A store that is thawed,
+    /// grown and frozen again keeps it, as it keeps every id: what is known of its terms by their ids holds
+    /// for a store of this number and for no other.
+    pub fn id(&self) -> u64 {
+        self.data.id
+    }
+
     /// spec 014 FR26: [`Store::evict_exprs`] once frozen: a checked declaration's proof.
     pub fn evict_exprs(&self, range: std::ops::Range<u32>) {
         self.data.exprs.evict(range);
