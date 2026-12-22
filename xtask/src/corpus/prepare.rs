@@ -806,7 +806,7 @@ pub fn build_side(
     let o = process::run_split(&spec, &stdout, &stderr)?;
     let reps = replacements(&tc, &work, &prepared.base);
     let outputs = compare::outputs(base_listing, &work, &reps)?;
-    // Before the no-op rebuilds, whose Lake may merge packs again.
+    // Before the no-op rebuilds: what this build left.
     let packs = Some(super::modules::read_packs(&work, &outputs));
     let text = format!(
         "{}\n{}",
