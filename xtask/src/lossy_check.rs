@@ -5,9 +5,10 @@
 //!   two numbers one: they read `x.«2^64»` as `x.0` (the correctness postmortem's F8), or a
 //!   record's count past the scalar range as 0 (F9). The trusted core's crates and the runtime's
 //!   refuse such a number instead: an `unsupported` decoding, an error, a `None` the caller
-//!   answers. The check finds a number read (`to_u64`, `to_u32`, `to_usize`, `to_i64`, `unbox`)
-//!   followed by `unwrap_or` or `unwrap_or_default` in their sources, a call chain split across
-//!   lines included.
+//!   answers. `Std.Time`'s port computes it exactly (spec 002 FR37): it read a year past 64 bits as
+//!   0, and `native_decide` proved `False` with the answer. The check finds a number read (`to_u64`,
+//!   `to_u32`, `to_usize`, `to_i64`, `to_small`, `unbox`) followed by `unwrap_or` or
+//!   `unwrap_or_default` in their sources, a call chain split across lines included.
 //! - **A length narrowed** (the runtime's crates): `n as i32` wrote the length of a number of 2^31
 //!   words as a negative one, and the number became another. A cast of a length, a count or an
 //!   index to 32 bits or fewer must be a checked conversion (`u32::try_from`), or say why the value
@@ -15,7 +16,8 @@
 
 use std::path::Path;
 
-/// The trusted core (AGENTS.md rule #1.2) and the runtime ([`RUNTIME`]).
+/// The trusted core (AGENTS.md rule #1.2), the runtime ([`RUNTIME`]), and the ports whose numbers are
+/// exact (spec 002 FR37).
 const TRUSTED: &[&str] = &[
     "engines/slean-kernel",
     "ports/slean-kernel-lean",
@@ -25,6 +27,7 @@ const TRUSTED: &[&str] = &[
     "engines/slean-rt-core",
     "engines/slean-rt",
     "engines/lean-obj",
+    "ports/slean-init/src/system/lean_std/time",
 ];
 
 /// The runtime's crates: Lean's objects, whose length fields are of 8, 16 and 32 bits.
@@ -35,7 +38,9 @@ const RUNTIME: &[&str] = &[
 ];
 
 /// The reads of a number that can fail.
-const READS: &[&str] = &["to_u64", "to_u32", "to_usize", "to_i64", "unbox"];
+const READS: &[&str] = &[
+    "to_u64", "to_u32", "to_usize", "to_i64", "to_small", "unbox",
+];
 
 /// The defaults that swallow the failure.
 const DEFAULTS: &[&str] = &["unwrap_or(", "unwrap_or_default("];
