@@ -1,6 +1,8 @@
 //! The libraries loaded in this process, for closure code pointers (`get_loaded_libs`, lean4
 //! `src/runtime/compact.cpp`).
 
+use slean_base::stamp::Stamp;
+
 /// A loaded library: its load address, where it ends and the loader's name for it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LibInfo {
@@ -157,26 +159,26 @@ fn loaded_libs_unsorted() -> Vec<LibInfo> {
 /// saved against the one before: its closures' code moved by the base address alone would land
 /// elsewhere in the new code. The program itself (an empty name) is the running executable: a
 /// snapshot saved by another build of slean is refused rather than read with its closures pointing
-/// into other code (it crashed `--incr-load`). None for a file that cannot be read.
+/// into other code (it crashed `--incr-load`). A library's file is the one this process loaded, and the
+/// program's the one that runs, not what is at their paths by now. None for a file that cannot be read.
 pub fn library_identity(id: &str) -> Option<String> {
-    let path = if id.is_empty() {
-        std::env::current_exe().ok()?
+    let file = if !id.is_empty() {
+        slean_base::natives::library_file(id)
+    } else if cfg!(target_os = "linux") {
+        // (the running file, also once another was moved to its path)
+        Stamp::at(std::path::Path::new("/proc/self/exe"), true)
     } else {
-        std::path::PathBuf::from(id)
-    };
-    let m = std::fs::metadata(path).ok()?;
-    let mtime = m
-        .modified()
-        .ok()?
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?
-        .as_nanos();
-    #[cfg(unix)]
-    let ino = std::os::unix::fs::MetadataExt::ino(&m);
-    #[cfg(not(unix))]
-    let ino = 0u64;
-    Some(format!("{}:{mtime}:{ino}", m.len()))
+        Stamp::at(&std::env::current_exe().ok()?, true)
+    }?;
+    let Stamp {
+        size, mtime, ino, ..
+    } = file;
+    Some(format!("{size}:{mtime}.{:09}:{ino}", file.mtime_nsec))
 }
+
+/// The identity a region's table gives a library whose own is not known ([`library_identity`]): no
+/// library's, so that a read of the region is refused.
+pub const UNKNOWN_IDENTITY: &str = "?";
 
 /// A library table's name ([`library_identity`]): the library's path, then, for a region saved
 /// since spec 043 FR10, a NUL and its identity.

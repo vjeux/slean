@@ -593,6 +593,7 @@ pub fn bindable(name: &str) -> bool {
 /// noted among the objects whose functions may implement declarations ([`lookup_native`]).
 pub fn load_library(path: &Path) -> Result<(), String> {
     let c = CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+    slean_base::natives::note_library(&path.to_string_lossy());
     dl_open(&c, RTLD_NOW | RTLD_GLOBAL)
         .map_err(|e| format!("cannot load {}: {e}", path.display()))?;
     allow_native_object(path);

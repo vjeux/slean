@@ -1415,16 +1415,15 @@ unsafe fn finish(
             }
             // spec 043 FR10: a library linked again since the save refuses the region (its code
             // moved by the base address alone would land elsewhere), before anything is loaded.
-            for (_, path, identity) in &table {
-                if let Some(identity) = identity
-                    && crate::libs::library_identity(path).as_deref() != Some(identity.as_str())
-                {
-                    return fail(if path.is_empty() {
-                        "saved by another build of slean (its code is elsewhere)".to_string()
-                    } else {
-                        format!("library changed since the region was saved: '{path}'")
-                    });
-                }
+            let mut other = table.iter().filter(|(_, path, saved)| {
+                let now = crate::libs::library_identity(path);
+                saved.is_some() && *saved != now
+            });
+            if let Some((_, path, _)) = other.next() {
+                return fail(match path.as_str() {
+                    "" => "saved by another build of slean (its code is elsewhere)".to_string(),
+                    path => format!("library changed since the region was saved: '{path}'"),
+                });
             }
             let current = loaded_libs();
             for (old, path, _) in &table {

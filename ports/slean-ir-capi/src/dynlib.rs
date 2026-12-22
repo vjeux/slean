@@ -164,6 +164,7 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
             slean_base::natives::note_foreign_code();
             slean_rt::session::alone(|| {
                 prepare(CStr::from_ptr(file));
+                slean_base::natives::note_library(&name);
                 #[cfg(unix)]
                 let handle = dlopen(file, RTLD_LAZY | RTLD_GLOBAL);
                 #[cfg(windows)]
