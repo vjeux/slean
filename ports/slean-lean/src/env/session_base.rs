@@ -18,6 +18,7 @@
 //!   `LibraryRewrite` cache (`registerEnvExtension (IO.mkRef none)`) is the one such slot of
 //!   Data/Matrix/Basic's imports.
 
+use crate::env::digest_of::{Digest, DigestOf};
 use crate::env::environment::header;
 use lean_obj::graph::{Node, node};
 use lean_obj::{LArray, Obj, Value};
@@ -31,10 +32,10 @@ type IoError = lean_types::init::system::io_error::Error;
 /// its modules were read from (a changed file is another import), its maker's registries, and
 /// its walk ([`Lazy`]).
 struct Base {
-    key: u64,
+    key: Digest,
     env: lean_obj::Shared<LeanEnvironment>,
     files: std::sync::Arc<Vec<Option<crate::elab::import::ReadFrom>>>,
-    registry: u64,
+    registry: Digest,
     /// The cells its slots held when it was made, and those of the bases it extends ([`facts`]).
     cells: Vec<usize>,
     /// What [`facts`] needs, read in the maker session, and its result once a session first
@@ -402,7 +403,7 @@ pub fn keep_bases(n: usize) {
 static REPEATED_ONLY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// How many sessions of the process made each import, by key, while [`REPEATED_ONLY`].
-static SEEN: crate::sync::LazyLock<crate::sync::Mutex<std::collections::HashMap<u64, u32>>> =
+static SEEN: crate::sync::LazyLock<crate::sync::Mutex<std::collections::HashMap<Digest, u32>>> =
     crate::sync::LazyLock::new(Default::default);
 
 /// FR17: the process keeps `n` bases, each an import that at least two of its sessions made: the
@@ -441,7 +442,7 @@ pub(crate) fn extension_function<R>(whose: impl Fn() -> String, f: impl FnOnce()
 
 /// Whether the import `key` the bound session made is to be offered as a base under
 /// [`offer_repeated_imports`]: another session made it before.
-fn repeated(key: u64) -> bool {
+fn repeated(key: Digest) -> bool {
     if !REPEATED_ONLY.load(std::sync::atomic::Ordering::Relaxed) {
         return true;
     }
@@ -470,20 +471,17 @@ fn min_modules() -> usize {
 /// environment extensions (each carries its name) and the persistent ones, by index. A base's
 /// extension states are indexed so; a taking session whose initializers registered another
 /// extension at an index the base uses would read another extension's state there.
-pub fn registry() -> u64 {
+pub fn registry() -> Digest {
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    use std::hash::{Hash as _, Hasher as _};
-    // within one process (the fingerprints compared are this process's): fixed keys
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    for e in crate::env::environment::registered_extensions() {
-        crate::env::module_data::name_string(e.name()).hash(&mut h);
+    let mut d = DigestOf::default();
+    let extensions = crate::env::environment::registered_extensions();
+    d.number(extensions.len() as u64);
+    extensions.iter().for_each(|e| d.value(e.name().as_obj()));
+    for e in crate::env::module_data::persistent_env_extensions().iter() {
+        d.value(e.name().as_obj());
+        d.value(e.to_env_extension().idx().as_obj());
     }
-    1u8.hash(&mut h);
-    for d in crate::env::module_data::persistent_env_extensions().iter() {
-        crate::env::module_data::name_string(d.name()).hash(&mut h);
-        d.to_env_extension().idx().to_u64().hash(&mut h);
-    }
-    h.finish()
+    d.digest()
 }
 
 /// The bound session's extensions, as [`facts`] names and classes the slots: every extension's
@@ -784,7 +782,7 @@ fn mutable_in<'a>(
 /// multi-threaded (`Runtime.markMultiThreaded`, a few milliseconds) and kept, the least recently
 /// used base going past [`max_bases`]; its states are walked ([`facts`], under a second for 2,800
 /// modules) before the session goes on with it.
-pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
+pub fn offer(key: Digest, env: LeanEnvironment) -> LeanEnvironment {
     use lean_types::lean::environment::{
         KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
     };
@@ -905,7 +903,7 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
 
 /// The slots a taking session refreshes, the base's walk done once ([`facts`]); an error when the
 /// base holds what no session may share (the base is then dropped).
-fn walked(key: u64, env: &LeanEnvironment, lazy: &Lazy) -> Result<Vec<usize>, String> {
+fn walked(key: Digest, env: &LeanEnvironment, lazy: &Lazy) -> Result<Vec<usize>, String> {
     lazy.facts
         .get_or_init(|| {
             let t0 = std::time::Instant::now();
@@ -933,7 +931,7 @@ fn walked(key: u64, env: &LeanEnvironment, lazy: &Lazy) -> Result<Vec<usize>, St
 /// FR17: the import a session of the process is making now (under [`offer_repeated_imports`]),
 /// which the sessions making the same import meanwhile wait for ([`take`]): its waiters wake when
 /// it drops, once the import was offered as a base or failed.
-pub struct Making(Option<u64>);
+pub struct Making(Option<Digest>);
 
 impl Drop for Making {
     fn drop(&mut self) {
@@ -960,7 +958,7 @@ struct InFlight {
 
 /// The imports sessions are making now, by key ([`Making`]).
 static IN_FLIGHT: crate::sync::LazyLock<
-    crate::sync::Mutex<std::collections::HashMap<u64, std::sync::Arc<InFlight>>>,
+    crate::sync::Mutex<std::collections::HashMap<Digest, std::sync::Arc<InFlight>>>,
 > = crate::sync::LazyLock::new(Default::default);
 
 /// The longest a session waits for another session making the same import ([`take`]) before
@@ -973,7 +971,7 @@ const MAKER_WAIT: std::time::Duration = std::time::Duration::from_secs(300);
 /// takes: the import is a repeated one, which the other offers as a base (Lake's modules starting
 /// together, 8 at once, each made the header they share cold).
 pub fn take(
-    key: u64,
+    key: Digest,
     opts: &lean_types::lean::data::options::Options,
     arts: &Obj,
 ) -> Result<Result<LeanEnvironment, Making>, IoError> {
@@ -1039,7 +1037,7 @@ enum Took {
 /// [`Took::Declined`] when the registries differ (the import is then made cold, its initializers
 /// already run in the session).
 fn take_base(
-    key: u64,
+    key: Digest,
     opts: &lean_types::lean::data::options::Options,
     arts: &Obj,
 ) -> Result<Took, IoError> {
@@ -1208,9 +1206,9 @@ pub fn refreshed_states<E>(
 pub struct Prefix {
     pub env: LeanEnvironment,
     pub modules: usize,
-    key: u64,
+    key: Digest,
     lazy: std::sync::Arc<Lazy>,
-    registry: u64,
+    registry: Digest,
     /// spec 044 FR26: a pinned base, which goes once the import extended it.
     pinned: bool,
 }

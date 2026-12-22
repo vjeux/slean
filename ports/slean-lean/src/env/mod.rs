@@ -19,6 +19,7 @@ pub mod core_m_ops;
 pub mod core_m_startup;
 pub mod declaration_range;
 pub mod deprecated_module;
+pub mod digest_of;
 pub mod env_extension;
 pub mod env_startup;
 pub mod environment;

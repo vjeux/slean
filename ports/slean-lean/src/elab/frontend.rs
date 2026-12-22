@@ -939,6 +939,32 @@ fn run_frontend_setup(
     )
 }
 
+/// spec 011 FR32: an error unless the environment that `snap`, the processed file, was given for its header is
+/// one of the imports that the text `input` names, read from it again (or of those that the setup `setup_q`
+/// gives instead). What the file's own code made of that environment is its own.
+fn check_imports(
+    snap: &HeaderParsedSnapshot,
+    input: &InputContext,
+    setup_q: &LOption<lean_types::lean::setup::ModuleSetup>,
+) -> Result<(), IoError> {
+    use lean_types::lean::setup::ModuleSetupApi as _;
+    let given = setup_q.get().and_then(|s| s.imports_q().get().cloned());
+    let asked = match given {
+        Some(imports) => imports,
+        None => {
+            let header = crate::parser::safe::module::parse_header(input.clone())?;
+            let header = lean_types::init::prelude::TSyntax::mk(header.fst().clone());
+            crate::elab::import::header_to_imports(header, true)
+        }
+    };
+    let result =
+        crate::elab::language::lean::types::header_parsed_snapshot_processed_result(snap.clone());
+    match task_get(&result).get() {
+        Some(r) => crate::elab::import::check_is_of(r.cmd_state().env(), &asked),
+        None => Ok(()),
+    }
+}
+
 /// `runFrontend input opts fileName mainModuleName …`: the `lean` executable's driver — the
 /// file processed by the Lean language processor (from a loaded incremental snapshot when
 /// given), its messages reported, the snapshots saved when asked, and the `.olean`, `.ilean`
@@ -1083,7 +1109,7 @@ pub(crate) fn run_frontend_with_c(
     let ctx = lean_types::lean::language::basic::ProcessingContext::mk(input_ctx.clone());
     let setup = lean_obj::closure::Closure::from_fn_with(
         vec![
-            setup_q.into_obj(),
+            setup_q.clone().into_obj(),
             Obj::boxed(trust_level as usize),
             plugins.into_obj(),
             opts.clone().into_obj(),
@@ -1307,6 +1333,7 @@ pub(crate) fn run_frontend_with_c(
     if !slean_rt::session::writes_result() {
         return Ok(LOption::none());
     }
+    check_imports(&snap, &input_ctx, &setup_q)?;
     let ilean_json = if let Some(ilean_file_name) = ilean_file_name_q.get() {
         // spec 043 FR2: the info trees a run without the snapshot reports (`ilean_info_trees`);
         // those of the commands a cut-off spliced hold the loaded text's positions, which the
