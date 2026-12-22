@@ -2545,8 +2545,44 @@ impl ReduceCtx for MetaCtx<'_> {
     }
 }
 
-/// `reduceRec` on the checker (Lean/Meta/WHNF.lean): the major premise reduced (`whnf`, at
-/// `all` for `Acc.rec` and `WellFounded.rec` at `default`), turned into a constructor
+/// `isMajorProof` (v4.37.0's Lean/Meta/WHNF.lean): whether a recursor's major premise is a proof, where
+/// `isProofQuick` cannot tell from the recursor's levels `rls`: a type `induct` with as many universe
+/// parameters has only proofs, and else its own type at the levels past the motive's says it.
+fn is_major_proof(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    induct: Option<NameId>,
+    rls: slean_term::LevelsId,
+    major: ExprId,
+) -> slean_kernel::R<bool> {
+    if let Some(proof) = slean_meta_arena::infer::is_proof_quickly(chk, major)? {
+        return Ok(proof);
+    }
+    let Some(info) = induct.and_then(|c| chk.find_or_load_const(c)) else {
+        return slean_meta_arena::decline("isMajorProof: no type of the major premise");
+    };
+    let (ty, ps) = (info.cval().ty, info.cval().level_params.clone());
+    let ls: Vec<LevelId> = chk.st.levels(rls).to_vec();
+    if ps.len() == ls.len() {
+        return Ok(true);
+    }
+    // `recLvls.tail!` of no levels panics, and a type reducing to a sort is opened by names of the
+    // generator: the port on Lean's terms does both.
+    let ls = match ls.split_first() {
+        Some((_, ls)) if ls.len() == ps.len() => ls,
+        _ => return slean_meta_arena::decline("isMajorProof: other levels than the type's"),
+    };
+    let mut ty = chk.instantiate_level_params(ty, &ps, ls);
+    loop {
+        match chk.st.expr_view(ty) {
+            TExprView::Pi(_, _, b, _) => ty = b,
+            TExprView::Sort(u) => return Ok(slean_meta_arena::infer::is_always_zero(chk, u)),
+            _ => return slean_meta_arena::decline("isMajorProof: a type that is no telescope"),
+        }
+    }
+}
+
+/// `reduceRec` on the checker (Lean/Meta/WHNF.lean): the major premise reduced unless it is a proof
+/// (`whnf`, at `all` for `Acc.rec` and `WellFounded.rec` at `default`), turned into a constructor
 /// application when it can be (`toCtorWhenK`, `toCtorIfLit`, `cleanupNatOffsetMajor`,
 /// `toCtorWhenStructure`), then the rule of its constructor.
 fn reduce_rec(
@@ -2566,14 +2602,16 @@ fn reduce_rec(
     };
     let rname = chk.ctx.name_obj(&chk.st, rec_name);
     let wf = rname == *N_ACC_REC.get() || rname == *N_WF_REC.get();
+    let induct = major_induct(chk, rv);
     let mut major = if wf && chk.ctx.transparency == T::Default {
         let m = chk.ctx.at_matcher;
         let x = args[major_idx];
         MetaCtx::with_transparency(chk, T::All, m, |chk| chk.whnf(x))?
-    } else {
+    } else if !is_major_proof(chk, induct, rls, args[major_idx])? {
         chk.whnf(args[major_idx])?
+    } else {
+        args[major_idx]
     };
-    let induct = major_induct(chk, rv);
     if rv.k
         && let Some(induct) = induct
     {
@@ -2589,7 +2627,7 @@ fn reduce_rec(
     };
     major = cleanup_nat_offset_major(chk, major)?;
     if let Some(induct) = induct {
-        major = to_ctor_when_structure(chk, induct, major)?;
+        major = to_ctor_when_structure(chk, rv, induct, major)?;
     }
     let mut margs = Vec::new();
     let mh = chk.st.app_spine(major, &mut margs);
@@ -2857,12 +2895,14 @@ fn eval_nat(
     }
 }
 
-/// `toCtorWhenStructure inductName major`: a major premise of a non-recursive structure
+/// `toCtorWhenStructure recVal major`: a major premise of a non-recursive structure
 /// that is no constructor application becomes `C.mk params (proj₁ major) ...`, the fields
 /// through the structure's projection functions where it has them (`mkProjFn`), with eta for
-/// structures on (`etaStruct`) and not for a proposition.
+/// structures on (`etaStruct`) and for a recursor that eliminates into every sort: one with
+/// another number of universe parameters than the first type of its block (GitHub #33).
 fn to_ctor_when_structure(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    rv: &slean_term::decl::RecursorVal,
     induct: NameId,
     major: ExprId,
 ) -> slean_kernel::R<ExprId> {
@@ -2889,6 +2929,18 @@ fn to_ctor_when_structure(
         TExprView::NatSmall(_) | TExprView::NatBig(_) | TExprView::Str(_) => return Ok(major),
         _ => {}
     }
+    // `recVal.all.head!` of an empty list panics: the port on Lean's terms does.
+    let Some(first) = rv
+        .all
+        .first()
+        .copied()
+        .and_then(|c| chk.find_or_load_const(c))
+    else {
+        return slean_meta_arena::decline("toCtorWhenStructure: a recursor of no type");
+    };
+    if rv.cval.level_params.len() == first.cval().level_params.len() {
+        return Ok(major);
+    }
     // `instantiateMVars (← whnf majorType)`: the projections get the type's parameters and
     // universe levels with its assigned metavariables replaced (a local's declared type keeps the
     // metavariables assigned after it was declared).
@@ -2901,16 +2953,6 @@ fn to_ctor_when_structure(
         return Ok(major);
     };
     if d != induct {
-        return Ok(major);
-    }
-    let sort = slean_meta_arena::infer::infer_type(chk, ty)?;
-    let sort = MetaCtx::with_transparency(
-        chk,
-        crate::meta::basic::TransparencyMode::Default,
-        false,
-        |chk| chk.whnf(sort),
-    )?;
-    if matches!(chk.st.expr_view(sort), TExprView::Sort(l) if l == LevelId::ZERO) {
         return Ok(major);
     }
     let Some(ctor) = first_ctor(chk, d) else {

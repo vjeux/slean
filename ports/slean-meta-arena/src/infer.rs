@@ -545,7 +545,7 @@ fn engine_cache<C: ArenaCtx>(
 use crate::defeq::LB;
 
 /// `isAlwaysZero u`
-fn is_always_zero<C: ArenaCtx>(chk: &Checker<'_, C>, u: LevelId) -> bool {
+pub fn is_always_zero<C: ArenaCtx>(chk: &Checker<'_, C>, u: LevelId) -> bool {
     use slean_term::LevelView as L;
     match chk.st.level_view(u) {
         L::Zero => true,
@@ -730,6 +730,15 @@ fn is_proof_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize
         ExprView::Lam(_, _, b, _) => is_proof_quick_app(chk, b, n - 1),
         _ => Ok(LB::Undef),
     }
+}
+
+/// `isProofQuick e`: `None` where it cannot tell.
+pub fn is_proof_quickly<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<bool>> {
+    Ok(match is_proof_quick(chk, e)? {
+        LB::True => Some(true),
+        LB::False => Some(false),
+        LB::Undef => None,
+    })
 }
 
 /// `isProofQuick e`
