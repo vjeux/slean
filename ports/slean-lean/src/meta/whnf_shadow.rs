@@ -1122,12 +1122,24 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
             || kv.0.iter().any(|(k, _)| *k == pat)
     }
 
-    fn env_mark(chk: &mut slean_meta_arena::Checker<'_, Self>) -> usize {
-        synth_shadow::env_mark(chk)
+    fn state_mark(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::StateMark {
+        slean_meta_arena::StateMark {
+            cache_entries: synth_shadow::env_mark(chk),
+            warnings: chk.ctx.unevaluated.borrow().len(),
+            zeta_delta: chk.ctx.tracked_zeta_delta.borrow().len(),
+        }
     }
 
-    fn env_rollback(chk: &mut slean_meta_arena::Checker<'_, Self>, mark: usize) {
-        synth_shadow::env_rollback(chk, mark)
+    fn state_rollback(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        mark: slean_meta_arena::StateMark,
+    ) {
+        synth_shadow::env_rollback(chk, mark.cache_entries);
+        chk.ctx.unevaluated.borrow_mut().truncate(mark.warnings);
+        chk.ctx
+            .tracked_zeta_delta
+            .borrow_mut()
+            .truncate(mark.zeta_delta);
     }
 
     fn is_nondep_let(chk: &mut slean_meta_arena::Checker<'_, Self>, x: ExprId) -> bool {

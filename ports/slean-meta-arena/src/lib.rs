@@ -2107,6 +2107,18 @@ pub enum RecordedRead {
     ShiftLeftThreshold = 32,
 }
 
+/// What Meta's `saveState` holds besides the metavariable context, as numbers of entries a host
+/// has recorded ([`ArenaCtx::state_mark`]).
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct StateMark {
+    /// Resolution cache entries filed for the environment.
+    pub cache_entries: usize,
+    /// Warnings for the message log ([`ArenaCtx::warn_unevaluated`]).
+    pub warnings: usize,
+    /// `zetaDeltaFVarIds`.
+    pub zeta_delta: usize,
+}
+
 /// A checker context with a native metavariable context and Meta's configuration: what the
 /// engine needs from whoever decoded the question.
 /// Runtime stop condition hit inside native `isDefEq` (throws Lean's exact runtime exception).
@@ -2402,16 +2414,18 @@ pub trait ArenaCtx: ReduceCtx {
     /// `checkAssignment` does not unfold it).
     fn is_nondep_let(chk: &mut Checker<'_, Self>, x: ExprId) -> bool;
 
-    /// A mark of Meta's environment as it is now, for [`ArenaCtx::env_rollback`]
-    /// (`checkpointDefEq`'s `saveState`).
-    fn env_mark(_chk: &mut Checker<'_, Self>) -> usize {
-        0
+    /// `saveState`, the metavariable context apart: a mark of Meta's state as it is now, for
+    /// [`ArenaCtx::state_rollback`].
+    fn state_mark(_chk: &mut Checker<'_, Self>) -> StateMark {
+        StateMark::default()
     }
 
-    /// `checkpointDefEq`'s `s.restore`, when it answers `false` or throws: Meta's environment back
-    /// to `mark`. The persistent resolution cache entries filed since leave it; Meta's transient
-    /// cache, which `restore` keeps, still holds them.
-    fn env_rollback(_chk: &mut Checker<'_, Self>, _mark: usize) {}
+    /// `s.restore` (`checkpointDefEq`'s, when it answers `false` or throws), the metavariable
+    /// context apart: Meta's state back to `mark`. The persistent resolution cache entries filed
+    /// since leave the environment (Meta's transient cache, which `restore` keeps, still holds
+    /// them), the warnings logged since leave the message log, and the `let` variables unfolded
+    /// since leave `zetaDeltaFVarIds`.
+    fn state_rollback(_chk: &mut Checker<'_, Self>, _mark: StateMark) {}
 
     /// Runtime stop condition hit inside native `isDefEq` (spec 023 FR39, spec 027 FR20).
     fn record_defeq_stop(_chk: &mut Checker<'_, Self>, _stop: DefEqStop) {}
