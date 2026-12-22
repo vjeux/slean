@@ -2416,8 +2416,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.st.mk_app(self.e.nat_succ, p)
     }
 
+    /// `Expr.toCtorIfLit` of the string literal `e`, or the context's error
+    /// ([`ReduceCtx::string_lit_to_ctor`]).
+    pub fn expand_string_lit(&mut self, e: ExprId) -> R<ExprId> {
+        C::string_lit_to_ctor(self)?;
+        Ok(self.string_lit_to_constructor(e))
+    }
+
     /// `string_lit_to_constructor`
-    pub fn string_lit_to_constructor(&mut self, e: ExprId) -> ExprId {
+    fn string_lit_to_constructor(&mut self, e: ExprId) -> ExprId {
         let ExprView::Str(s) = self.view(e) else {
             unreachable!("a string literal")
         };
@@ -2535,7 +2542,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             if !self.builtins().string_expand {
                 return decline(STRING_EXPANSION);
             }
-            let k = self.string_lit_to_constructor(c);
+            let k = self.expand_string_lit(c)?;
             c = self.whnf(k)?;
         }
         let (mk, args) = self.spine(c);

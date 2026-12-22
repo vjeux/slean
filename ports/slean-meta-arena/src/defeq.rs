@@ -1104,11 +1104,11 @@ fn is_def_eq_string_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Exp
     let is_of_list =
         |chk: &Checker<'_, C>, e: ExprId| const_head(chk, e).is_some_and(|(c, _)| c == of_list);
     if is_str(chk, t) && is_of_list(chk, s) {
-        let t2 = chk.string_lit_to_constructor(t);
+        let t2 = chk.expand_string_lit(t)?;
         return Ok(LB::of(is_expr_def_eq_aux(chk, t2, s)?));
     }
     if is_of_list(chk, t) && is_str(chk, s) {
-        let s2 = chk.string_lit_to_constructor(s);
+        let s2 = chk.expand_string_lit(s)?;
         return Ok(LB::of(is_expr_def_eq_aux(chk, t, s2)?));
     }
     Ok(LB::Undef)

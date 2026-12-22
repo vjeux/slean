@@ -755,3 +755,79 @@ pub(crate) fn is_proof_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -
         }
     }
 }
+
+/// `isPropFormerType type`: `Prop`, or a function type ending in it.
+fn is_prop_former_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<bool> {
+    // `typeFormerTypeLevelQuick`
+    let mut t = ty;
+    loop {
+        match chk.st.expr_view(t) {
+            ExprView::Pi(_, _, b, _) => t = b,
+            ExprView::Sort(l) => return Ok(is_always_zero(chk, l)),
+            _ => break,
+        }
+    }
+    // `typeFormerTypeLevel.go`: the binders opened, what is under them reduced by `whnfD`.
+    let mut xs: smallvec::SmallVec<[ExprId; 4]> = smallvec::SmallVec::new();
+    let open = chk.ctx.mctx().open_locals.len();
+    let mut cur = ty;
+    let r = loop {
+        match chk.st.expr_view(cur) {
+            ExprView::Sort(l) => break Ok(is_always_zero(chk, l)),
+            ExprView::Pi(n, d, b, bi) => {
+                let d = chk.instantiate_rev(d, &xs);
+                chk.ctx.mctx_mut().skip_name();
+                let x = chk.mk_local_decl(n, d, bi);
+                let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
+                chk.ctx.mctx_mut().open_locals.push(c);
+                xs.push(x);
+                cur = b;
+            }
+            _ => {
+                let t = chk.instantiate_rev(cur, &xs);
+                let t = match crate::funinfo::default_whnf(chk, t) {
+                    Ok(t) => t,
+                    Err(e) => break Err(e),
+                };
+                match chk.st.expr_view(t) {
+                    ExprView::Sort(l) => break Ok(is_always_zero(chk, l)),
+                    ExprView::Pi(..) => {
+                        xs.clear();
+                        cur = t;
+                    }
+                    _ => break Ok(false),
+                }
+            }
+        }
+    };
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    r
+}
+
+/// `isMajorProof recVal recLvls major` (`src/Lean/Meta/WHNF.lean`), `induct` the type of the
+/// recursor's major premise: whether `major` is a proof. Where `isProofQuick` cannot tell, the
+/// major's sort is read from the recursor: a type without large elimination (as many universes as
+/// the recursor) has only proofs, else the type former's type at the recursor's levels
+/// (`recLvls.tail!`) is asked whether it forms propositions.
+pub fn is_major_proof<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    induct: NameId,
+    rec_lvls: &[LevelId],
+    major: ExprId,
+) -> R<bool> {
+    match is_proof_quick(chk, major)? {
+        LB::True => return Ok(true),
+        LB::False => return Ok(false),
+        LB::Undef => {}
+    }
+    let Some(info) = chk.find_or_load_const(induct) else {
+        return Ok(false);
+    };
+    let cval = info.cval();
+    if cval.level_params.len() == rec_lvls.len() {
+        return Ok(true);
+    }
+    let lvls = rec_lvls.get(1..).unwrap_or_default();
+    let ty = chk.instantiate_level_params(cval.ty, &cval.level_params, lvls);
+    is_prop_former_type(chk, ty)
+}

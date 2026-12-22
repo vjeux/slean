@@ -3362,6 +3362,7 @@ mod tests {
                 is_def_eq_stuck_ex: false,
                 unification_hints: false,
                 offset_cnstrs: true,
+                string_lit_to_ctor: true,
                 config_univ_approx: true,
                 in_type_class_resolution: false,
                 univ_approx: true,

@@ -3110,11 +3110,9 @@ pub fn handle_did_change_watched_files(
 
 /// `Lean.Server.Watchdog.startLoadingReferences referenceData` (IO): the .ileans of the search
 /// path loaded in a task (load errors ignored), the task recorded as the loading task.
-///
-/// version-diff 4.36..4.37 (V4_37): from v4.37 an .ilean reached twice through the search path
-/// (the same real path) is loaded once. v4.37's experimental memory-backed .ileans
-/// (`LEAN_EXPERIMENTAL_CHECK_FOR_MEMORY_BACKED_ILEANS`) are not read: the .ilean itself is, with the
-/// same references (DIFFERENCES.md).
+/// An .ilean reached twice through the search path (the same real path) is loaded once. The
+/// experimental memory-backed .ileans (`LEAN_EXPERIMENTAL_CHECK_FOR_MEMORY_BACKED_ILEANS`) are not
+/// read: the .ilean itself is, with the same references (DIFFERENCES.md).
 #[lean_obj::lean_export(
     "Lean.Server.Watchdog.startLoadingReferences",
     io,
@@ -3140,7 +3138,6 @@ pub fn start_loading_references(
                     .get(),
                 );
             use lean_types::init::system::file_path::FilePathApi as _;
-            let mut visited_paths = std::collections::HashSet::<std::path::PathBuf>::new();
             let mut paths: Vec<lean_types::init::system::file_path::FilePath> =
                 crate::data::util::path::find_all_with_ext(
                     &olean_search_path,
@@ -3149,11 +3146,18 @@ pub fn start_loading_references(
                 .iter()
                 .cloned()
                 .collect();
-            // spec 031 FR118: and the `.ilean` files the search path's packs hold.
-            // Each once: a search path naming a directory twice (the toolchain's) lists its
-            // `.ilean` files twice, and a second load replaces the first with the same data.
-            let mut seen = std::collections::HashSet::new();
-            paths.retain(|p| seen.insert(p.to_string().as_str().to_owned()));
+            // An `.ilean` reached twice through the search path (the same real path) is loaded once;
+            // `FS.realPath` failing is a load error like any other: skipped.
+            let mut visited = std::collections::HashSet::<std::path::PathBuf>::new();
+            paths.retain(|p| {
+                std::fs::canonicalize(p.to_string().as_str()).is_ok_and(|real| visited.insert(real))
+            });
+            // spec 031 FR118: and the `.ilean` files the search path's packs hold, each once and not
+            // where the file is on disk too.
+            let mut seen: std::collections::HashSet<String> = paths
+                .iter()
+                .map(|p| p.to_string().as_str().to_owned())
+                .collect();
             for dir in olean_search_path.iter() {
                 for p in slean_pack::ilean::under(std::path::Path::new(dir.to_string().as_str())) {
                     let s = p.to_string_lossy().into_owned();
@@ -3169,13 +3173,6 @@ pub fn start_loading_references(
             crate::data::util::path::with_source_lookups(src, || {
                 for path in paths.iter() {
                     let loaded: Result<(), IoError> = (|| {
-                        // `FS.realPath` failing is a load error like any other: skipped.
-                        let Ok(real) = std::fs::canonicalize(path.to_string().as_str()) else {
-                            return Ok(());
-                        };
-                        if !visited_paths.insert(real) {
-                            return Ok(());
-                        }
                         let ilean = crate::server::server::references::ilean_load(path)?;
                         atomically(rd_mutex.get(), |r| {
                             let rd = r.get();

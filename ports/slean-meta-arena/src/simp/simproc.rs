@@ -1084,15 +1084,14 @@ fn checked_u32_exponent(m: &BigUint, threshold: u64) -> Option<u32> {
 }
 
 /// `checkExponent m (warning := warn)`: `m` within `exponentiation.threshold` and fitting in
-/// `u32` (never truncating `m` mod `2^32`), else `None`, with `warn_exponent` when `m` exceeds the
-/// threshold under `warn`.
+/// `u32` (never truncating `m` mod `2^32`), else `None`, with Meta's warning under `warn`.
 fn checked_exponent<C: SimpHost>(chk: &mut Checker<'_, C>, m: &BigUint, warn: bool) -> Option<u32> {
     let threshold = C::exponent_threshold(chk);
     match checked_u32_exponent(m, threshold) {
         Some(k) => Some(k),
         None => {
-            if warn && *m > BigUint::from(threshold) {
-                C::warn_exponent(chk, &m.to_u64_digits());
+            if warn {
+                C::warn_unevaluated(chk, crate::Unevaluated::Exponent, &m.to_u64_digits());
             }
             None
         }

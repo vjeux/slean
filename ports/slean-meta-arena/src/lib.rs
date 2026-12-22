@@ -115,6 +115,9 @@ pub struct Config {
     pub unification_hints: bool,
     /// `offsetCnstrs`
     pub offset_cnstrs: bool,
+    /// `stringLitToCtor`: a reduction step that needs the constructor of a string literal makes it.
+    /// Without it, the step throws the internal exception `stringLitToCtor`.
+    pub string_lit_to_ctor: bool,
     /// `univApprox` (the configuration's: whether `processPostponed` may approximate; the
     /// context's own is [`Config::univ_approx`]).
     pub config_univ_approx: bool,
@@ -162,6 +165,7 @@ impl Config {
             | (self.proj as u64) << 19
             | b(self.zeta_have) << 21
             | b(self.zeta_unused) << 22
+            | b(self.string_lit_to_ctor) << 24
     }
 
     /// What `withConfigWithKey c` sees: it replaces the whole `Meta.Config`, so every field of it
@@ -187,6 +191,7 @@ impl Config {
             is_def_eq_stuck_ex: false,
             unification_hints: true,
             offset_cnstrs: true,
+            string_lit_to_ctor: true,
             config_univ_approx: true,
             ..self
         }
@@ -212,6 +217,7 @@ impl Config {
             | (self.is_def_eq_stuck_ex as u32) << 18
             | (self.offset_cnstrs as u32) << 19
             | (self.assign_synthetic_opaque as u32) << 20
+            | (self.string_lit_to_ctor as u32) << 21
     }
 
     /// The context's `univApprox`.
@@ -2097,6 +2103,8 @@ pub enum RecordedRead {
     ExponentiationThreshold = 8,
     /// The unification hints' generation (`getRecordedHints`).
     UnificationHints = 16,
+    /// `shiftLeft.threshold`.
+    ShiftLeftThreshold = 32,
 }
 
 /// A checker context with a native metavariable context and Meta's configuration: what the
@@ -2112,8 +2120,20 @@ pub enum DefEqStop {
     MaxHeartbeatsWhnf,
     /// `CancelToken` set (`interrupted`).
     Interrupted,
-    /// `Nat.shiftLeft` on a nonzero base with shift past 32 bits or `MAX_META_NAT_BYTES`.
+    /// `Nat.shiftLeft` on a nonzero base whose value passes `MAX_META_NAT_BYTES`.
     NatShiftLeftTooBig,
+    /// A step needs a string literal's constructor under `stringLitToCtor := false` (the internal
+    /// exception `stringLitToCtor`).
+    StringLitToCtor,
+}
+
+/// A `Nat` operation Meta leaves unevaluated, with a warning, for its second literal's size.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unevaluated {
+    /// An exponent past `exponentiation.threshold` or 32 bits (`checkExponent`).
+    Exponent,
+    /// A shift amount past `shiftLeft.threshold` or 32 bits (`checkShiftLeft`).
+    ShiftLeft,
 }
 
 /// Host callbacks required by `slean-meta-arena` (`defeq`, `assign`, `infer`, `synth`, `simp`, `elab`).
@@ -2349,9 +2369,14 @@ pub trait ArenaCtx: ReduceCtx {
         256
     }
 
-    /// Records a `Nat.pow` exponent (little-endian `u64` limbs) that exceeded
-    /// `exponentiation.threshold` (`checkExponent`), so the host emits Lean's warning.
-    fn warn_exponent(_chk: &mut Checker<'_, Self>, _exp_limbs: &[u64]) {}
+    /// `getRecordedOption shiftLeft.threshold` (`checkShiftLeft`), recorded likewise.
+    fn shift_left_threshold(_chk: &mut Checker<'_, Self>) -> u64 {
+        65536
+    }
+
+    /// Records the literal `limbs` (little-endian `u64` limbs) that left `op` unevaluated, so the
+    /// host emits Lean's warning.
+    fn warn_unevaluated(_chk: &mut Checker<'_, Self>, _op: Unevaluated, _limbs: &[u64]) {}
 
     /// `Meta.synthPending m` (`synthPendingImp`): instance synthesis for a stuck metavariable,
     /// `true` when it assigned `m`. The default declines whenever Lean would run a resolution (the

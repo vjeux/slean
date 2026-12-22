@@ -41,6 +41,7 @@ crate::static_name! {
     N_ACC_REC = "Acc.rec";
     N_WF_REC = "WellFounded.rec";
     N_EXPONENT_THRESHOLD = "exponentiation.threshold";
+    N_SHIFT_LEFT_THRESHOLD = "shiftLeft.threshold";
 }
 
 /// What a foreign free variable's declaration says of its unfolding ([`MetaCtx::zeta_delta_fvar`]).
@@ -465,6 +466,8 @@ struct MetaCtx<'a> {
     mvar_lets: Cell<bool>,
     /// `exponentiation.threshold` ([`slean_meta_arena::ArenaCtx::exponent_threshold`]).
     exponent_threshold: u64,
+    /// `shiftLeft.threshold` ([`slean_meta_arena::ArenaCtx::shift_left_threshold`]).
+    shift_left_threshold: u64,
     /// Where dot notation resolves methods (`findMethod?`: the options and open declarations),
     /// for native elaboration ([`run_arena_elab`]).
     lval_scope: Option<(
@@ -551,9 +554,8 @@ struct MetaCtx<'a> {
     unknown_const: Option<NameId>,
     /// Runtime stop condition (`maxRecDepth` / `maxHeartbeats` / `interrupted`) hit during native `isDefEq`.
     defeq_stop: Cell<Option<slean_meta_arena::DefEqStop>>,
-    /// Exponents that exceeded `exponentiation.threshold` during native `reduce_nat` / `eval_nat`,
-    /// flushed through `check_exponent` to emit Lean's warning.
-    exponent_warnings: RefCell<Vec<Vec<u64>>>,
+    /// The literals that left a `Nat` operation unevaluated ([`warn_unevaluated`]).
+    unevaluated: RefCell<Vec<UnevaluatedNat>>,
     /// Maximum recursion depth for native `isDefEq` (`Core.Context.maxRecDepth`).
     max_rec_depth: u32,
     /// Remaining recursion budget for `whnf` unfolding chains (`maxRecDepth - currRecDepth`, or
@@ -1087,10 +1089,23 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk.ctx.exponent_threshold
     }
 
-    fn warn_exponent(chk: &mut slean_meta_arena::Checker<'_, Self>, exp_limbs: &[u64]) {
-        let mut ws = chk.ctx.exponent_warnings.borrow_mut();
-        if !ws.iter().any(|prev| prev.as_slice() == exp_limbs) {
-            ws.push(exp_limbs.to_vec());
+    fn shift_left_threshold(chk: &mut slean_meta_arena::Checker<'_, Self>) -> u64 {
+        chk.ctx
+            .note_recorded_read(slean_meta_arena::RecordedRead::ShiftLeftThreshold);
+        chk.ctx.shift_left_threshold
+    }
+
+    fn warn_unevaluated(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        op: slean_meta_arena::Unevaluated,
+        limbs: &[u64],
+    ) {
+        let mut ws = chk.ctx.unevaluated.borrow_mut();
+        if !ws
+            .iter()
+            .any(|(o, prev)| *o == op && prev.as_slice() == limbs)
+        {
+            ws.push((op, limbs.to_vec()));
         }
     }
 
@@ -1886,6 +1901,15 @@ impl ReduceCtx for MetaCtx<'_> {
     const KERNEL_RECURSORS: bool = false;
     const MVARS: bool = true;
 
+    fn string_lit_to_ctor(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
+        use slean_meta_arena::ArenaCtx as _;
+        if chk.ctx.config().string_lit_to_ctor {
+            return Ok(());
+        }
+        Self::record_defeq_stop(chk, slean_meta_arena::DefEqStop::StringLitToCtor);
+        slean_meta_arena::decline("a string literal's constructor")
+    }
+
     /// The room below the caller on Lean's thread (spec 027 FR20): 1 GiB stacks
     /// (`slean_rt::init::thread_stack_size`), less what the elaboration holds above.
     fn stack_room() -> Option<usize> {
@@ -2559,9 +2583,9 @@ impl ReduceCtx for MetaCtx<'_> {
 }
 
 /// `reduceRec` on the checker (Lean/Meta/WHNF.lean): the major premise reduced (`whnf`, at
-/// `all` for `Acc.rec` and `WellFounded.rec` at `default`), turned into a constructor
-/// application when it can be (`toCtorWhenK`, `toCtorIfLit`, `cleanupNatOffsetMajor`,
-/// `toCtorWhenStructure`), then the rule of its constructor.
+/// `all` for `Acc.rec` and `WellFounded.rec` at `default`) unless it is a proof (`isMajorProof`),
+/// turned into a constructor application when it can be (`toCtorWhenK`, `toCtorIfLit`,
+/// `cleanupNatOffsetMajor`, `toCtorWhenStructure`), then the rule of its constructor.
 fn reduce_rec(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     rec_name: NameId,
@@ -2577,16 +2601,21 @@ fn reduce_rec(
     let TExprView::Const(_, rls) = chk.st.expr_view(chk.st.app_head(e)) else {
         return Ok(None);
     };
+    let lvls: Vec<LevelId> = chk.st.levels(rls).to_vec();
+    let induct = major_induct(chk, rv);
     let rname = chk.ctx.name_obj(&chk.st, rec_name);
     let wf = rname == *N_ACC_REC.get() || rname == *N_WF_REC.get();
     let mut major = if wf && chk.ctx.transparency == T::Default {
         let m = chk.ctx.at_matcher;
         let x = args[major_idx];
         MetaCtx::with_transparency(chk, T::All, m, |chk| chk.whnf(x))?
+    } else if let Some(induct) = induct
+        && slean_meta_arena::infer::is_major_proof(chk, induct, &lvls, args[major_idx])?
+    {
+        args[major_idx]
     } else {
         chk.whnf(args[major_idx])?
     };
-    let induct = major_induct(chk, rv);
     if rv.k
         && let Some(induct) = induct
     {
@@ -2595,14 +2624,14 @@ fn reduce_rec(
     major = match chk.st.expr_view(major) {
         TExprView::NatSmall(_) | TExprView::NatBig(_) => chk.nat_lit_to_constructor(major),
         TExprView::Str(_) => {
-            let c = chk.string_lit_to_constructor(major);
+            let c = chk.expand_string_lit(major)?;
             chk.whnf(c)?
         }
         _ => major,
     };
     major = cleanup_nat_offset_major(chk, major)?;
     if let Some(induct) = induct {
-        major = to_ctor_when_structure(chk, induct, major)?;
+        major = to_ctor_when_structure(chk, rv, induct, major)?;
     }
     let mut margs = Vec::new();
     let mh = chk.st.app_spine(major, &mut margs);
@@ -2612,7 +2641,6 @@ fn reduce_rec(
     let Some(rule) = rv.rules.iter().find(|r| r.ctor == ctor) else {
         return Ok(None);
     };
-    let lvls: Vec<LevelId> = chk.st.levels(rls).to_vec();
     if lvls.len() != rv.cval.level_params.len() || margs.len() < rule.nfields as usize {
         return Ok(None);
     }
@@ -2870,12 +2898,14 @@ fn eval_nat(
     }
 }
 
-/// `toCtorWhenStructure inductName major`: a major premise of a non-recursive structure
+/// `toCtorWhenStructure recVal major`: a major premise of a non-recursive structure
 /// that is no constructor application becomes `C.mk params (proj₁ major) ...`, the fields
 /// through the structure's projection functions where it has them (`mkProjFn`), with eta for
-/// structures on (`etaStruct`) and not for a proposition.
+/// structures on (`etaStruct`) and for a large-eliminating recursor only (a non-singleton
+/// proposition has no eta, as in the kernel).
 fn to_ctor_when_structure(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    rv: &slean_term::decl::RecursorVal,
     induct: NameId,
     major: ExprId,
 ) -> slean_kernel::R<ExprId> {
@@ -2902,6 +2932,13 @@ fn to_ctor_when_structure(
         TExprView::NatSmall(_) | TExprView::NatBig(_) | TExprView::Str(_) => return Ok(major),
         _ => {}
     }
+    // Whether the recursor eliminates into large types: one with as many universes as the first
+    // type of its block does not (not `induct`: a nested type's auxiliary recursor eliminates
+    // another block's type).
+    let non_nested = rv.all.first().and_then(|&n| chk.find_or_load_const(n));
+    if non_nested.is_none_or(|i| i.cval().level_params.len() == rv.cval.level_params.len()) {
+        return Ok(major);
+    }
     // `instantiateMVars (← whnf majorType)`: the projections get the type's parameters and
     // universe levels with its assigned metavariables replaced (a local's declared type keeps the
     // metavariables assigned after it was declared).
@@ -2914,16 +2951,6 @@ fn to_ctor_when_structure(
         return Ok(major);
     };
     if d != induct {
-        return Ok(major);
-    }
-    let sort = slean_meta_arena::infer::infer_type(chk, ty)?;
-    let sort = MetaCtx::with_transparency(
-        chk,
-        crate::meta::basic::TransparencyMode::Default,
-        false,
-        |chk| chk.whnf(sort),
-    )?;
-    if matches!(chk.st.expr_view(sort), TExprView::Sort(l) if l == LevelId::ZERO) {
         return Ok(major);
     }
     let Some(ctor) = first_ctor(chk, d) else {
@@ -5189,9 +5216,33 @@ struct NativeEffects {
     unfold_axioms: Vec<Name>,
     zeta_delta_fvars: Vec<lean_types::lean::expr::FVarId>,
     defeq_stop: Option<slean_meta_arena::DefEqStop>,
-    exponent_warnings: Vec<Vec<u64>>,
+    unevaluated: Vec<UnevaluatedNat>,
     custom_unfold_err: Option<lean_types::lean::exception::Exception>,
     unknown_const: Option<Name>,
+}
+
+/// A literal that left a `Nat` operation unevaluated, and the operation.
+pub(crate) type UnevaluatedNat = (slean_meta_arena::Unevaluated, Vec<u64>);
+
+/// `checkExponent`'s and `checkShiftLeft`'s warnings for the literals the engine met, logged as
+/// Meta's run logs them (each kind once, `logMessageKind`).
+pub(crate) fn warn_unevaluated(
+    m: &mut MetaM<'_>,
+    nats: Vec<UnevaluatedNat>,
+) -> crate::meta::imports::MetaResult<()> {
+    use crate::env::safe_exponentiation::{check_exponent, check_shift_left};
+    use slean_meta_arena::Unevaluated;
+    for (op, limbs) in nats {
+        let n = lean_obj::Nat::from_limbs(&limbs);
+        match op {
+            Unevaluated::Exponent => check_exponent(m.inner_mut(), n, true)?,
+            // Only a nonzero value's shift is refused.
+            Unevaluated::ShiftLeft => {
+                check_shift_left(m.inner_mut(), &lean_obj::Nat::small(1), n, true)?
+            }
+        };
+    }
+    Ok(())
 }
 
 fn flush_native_effects(
@@ -5201,10 +5252,7 @@ fn flush_native_effects(
     let Some(eff) = eff else {
         return Ok(());
     };
-    for limbs in eff.exponent_warnings {
-        let nat = lean_obj::Nat::from_limbs(&limbs);
-        let _ = crate::env::safe_exponentiation::check_exponent(m.inner_mut(), nat, true)?;
-    }
+    warn_unevaluated(m, eff.unevaluated)?;
     if let Some(ex) = eff.custom_unfold_err {
         return Err(ex);
     }
@@ -5233,6 +5281,9 @@ fn flush_native_effects(
                     "Nat.shiftLeft exponent is too big",
                 ));
                 return crate::meta::imports::throw_error_meta(m, msg);
+            }
+            slean_meta_arena::DefEqStop::StringLitToCtor => {
+                return crate::meta::basic_misc::throw_string_lit_to_ctor();
             }
         }
     }
@@ -5281,7 +5332,7 @@ fn stash_native_effects(
             || !chk.ctx.diag_instances.borrow().is_empty());
     let has_axioms = !chk.ctx.unfold_axioms.borrow().is_empty();
     let has_zd = chk.ctx.track_zeta_delta && !chk.ctx.tracked_zeta_delta.borrow().is_empty();
-    let has_exp_warn = !chk.ctx.exponent_warnings.borrow().is_empty();
+    let has_unevaluated = !chk.ctx.unevaluated.borrow().is_empty();
     let unknown_const = chk
         .ctx
         .unknown_const
@@ -5294,7 +5345,7 @@ fn stash_native_effects(
         || has_diag
         || has_axioms
         || has_zd
-        || has_exp_warn
+        || has_unevaluated
     {
         let trace_evs = chk.ctx.defeq_trace.take().unwrap_or_default();
         let trace = if trace_evs.is_empty() {
@@ -5356,7 +5407,7 @@ fn stash_native_effects(
                     .map(|o| <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
             })
             .collect();
-        let exponent_warnings = std::mem::take(&mut *chk.ctx.exponent_warnings.borrow_mut());
+        let unevaluated = std::mem::take(&mut *chk.ctx.unevaluated.borrow_mut());
         NATIVE_EFFECTS.with(|e| {
             *e.borrow_mut() = Some(NativeEffects {
                 trace,
@@ -5368,7 +5419,7 @@ fn stash_native_effects(
                 unfold_axioms,
                 zeta_delta_fvars,
                 defeq_stop,
-                exponent_warnings,
+                unevaluated,
                 custom_unfold_err,
                 unknown_const,
             });
@@ -5986,6 +6037,7 @@ struct OptionValues {
     smart_unfolding: bool,
     reducible_class_field: bool,
     exponent_threshold: u64,
+    shift_left_threshold: u64,
 }
 
 /// [`OptionValues`] of Meta's options, read again only when the options object changes.
@@ -6028,6 +6080,11 @@ fn option_values(m: &MetaM<'_>) -> OptionValues {
                 &opts,
                 N_EXPONENT_THRESHOLD.get(),
                 256,
+            ) as u64,
+            shift_left_threshold: crate::core::rt::options::get_nat(
+                &opts,
+                N_SHIFT_LEFT_THRESHOLD.get(),
+                65536,
             ) as u64,
         };
         *l.borrow_mut() = Some((opts.as_obj().clone(), v));
@@ -6120,6 +6177,7 @@ fn arena_config_fields(cfg: &lean_types::lean::meta::basic::Config) -> slean_met
         is_def_eq_stuck_ex: cfg.is_def_eq_stuck_ex(),
         unification_hints: cfg.unification_hints(),
         offset_cnstrs: cfg.offset_cnstrs(),
+        string_lit_to_ctor: cfg.string_lit_to_ctor(),
         config_univ_approx: cfg.univ_approx(),
         // The context's own fields ([`new_meta_ctx`]).
         in_type_class_resolution: false,
@@ -6188,6 +6246,7 @@ fn new_meta_ctx<'a>(
         lctx: m.lctx().clone(),
         reducible_class_field: ov.reducible_class_field,
         exponent_threshold: ov.exponent_threshold,
+        shift_left_threshold: ov.shift_left_threshold,
         lval_scope: None,
         native_locals: Default::default(),
         native_scopes: Default::default(),
@@ -6238,7 +6297,7 @@ fn new_meta_ctx<'a>(
                 error: RefCell::new(None),
             }),
         defeq_stop: Cell::new(None),
-        exponent_warnings: RefCell::new(Vec::new()),
+        unevaluated: RefCell::new(Vec::new()),
         max_rec_depth: {
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
             let max = m

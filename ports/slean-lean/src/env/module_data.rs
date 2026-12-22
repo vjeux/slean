@@ -165,15 +165,9 @@ pub fn mk_module_data(
         let mut cs: Vec<ConstantInfo> = names
             .into_iter()
             .filter_map(|n| {
-                let found = crate::env::environment::find_q(env.clone(), n.clone(), false)
+                crate::env::environment::find_q(env.clone(), n, false)
                     .get()
-                    .cloned();
-                // Up to v4.35 an old code generator's auxiliary constant (`_cstage`, `_spec_`,
-                // `_elambda`) the exporting view hides is taken from the kernel environment.
-                {
-                    let _ = n;
-                    found
-                }
+                    .cloned()
             })
             .collect();
         // Distinct names: any sort by `Name.quickCmp` gives `qsort`'s order.
@@ -195,9 +189,15 @@ pub fn mk_module_data(
         header.imports().clone(),
         const_names,
         constants,
+        // Every olean part of a module carries the same IR (`declMapExt`): the exported level's
+        // extra constants, the `.ir` part listing the rest.
         crate::compiler_ir::compiler::ir::compiler_m::get_ir_extra_const_names(
             env.clone(),
-            lean_types::lean::environment::OLeanLevel::from_repr(level as u8),
+            if header.is_module() {
+                OLeanLevel::Exported
+            } else {
+                OLeanLevel::Private
+            },
             false,
         ),
         entries,

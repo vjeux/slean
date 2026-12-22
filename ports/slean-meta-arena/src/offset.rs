@@ -193,8 +193,7 @@ pub(crate) fn is_inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &str, i: Exp
     }
 }
 
-/// `evalNat e` (structural instance tests). An exponent above `exponentiation.threshold`
-/// (`checkExponent`) makes Meta warn: declined, so that Meta answers and warns.
+/// `evalNat e` (structural instance tests): none past an exponent `checkExponent` refuses.
 pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<BigUint>> {
     let mut over = false;
     let v = eval_nat_core(chk, e, &mut over);
@@ -204,7 +203,29 @@ pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Op
     Ok(v)
 }
 
-/// [`eval_nat`]'s evaluation: `over` set when an exponent passes the threshold.
+/// `checkExponent n`: `n` within `exponentiation.threshold` and 32 bits, else `None` and Meta's
+/// warning.
+fn check_exponent<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: &BigUint) -> Option<u32> {
+    let th = C::exponent_threshold(chk);
+    let k = u32::try_from(n).ok().filter(|&k| u64::from(k) <= th);
+    if k.is_none() {
+        C::warn_unevaluated(chk, crate::Unevaluated::Exponent, &n.to_u64_digits());
+    }
+    k
+}
+
+/// `checkShiftLeft a n` for a nonzero `a`: `n` within `shiftLeft.threshold` and 32 bits, else
+/// `None` and Meta's warning.
+fn check_shift_left<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: &BigUint) -> Option<u32> {
+    let th = C::shift_left_threshold(chk);
+    let k = u32::try_from(n).ok().filter(|&k| u64::from(k) <= th);
+    if k.is_none() {
+        C::warn_unevaluated(chk, crate::Unevaluated::ShiftLeft, &n.to_u64_digits());
+    }
+    k
+}
+
+/// [`eval_nat`]'s evaluation: `over` set when an exponent is refused.
 fn eval_nat_core<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
@@ -244,15 +265,11 @@ fn eval_nat_core<C: ArenaCtx>(
     let rem = |x: BigUint, y: BigUint| Some(if y == BigUint::from(0u32) { x } else { x % y });
     let pow = |chk: &mut Checker<'_, C>, over: &mut bool, b: ExprId, n: ExprId| {
         let n = eval_nat_core(chk, n, over)?;
-        if n > BigUint::from(C::exponent_threshold(chk)) {
-            *over = true;
-            return None;
-        }
-        let b = eval_nat_core(chk, b, over)?;
-        let Ok(k) = u32::try_from(&n) else {
+        let Some(k) = check_exponent(chk, &n) else {
             *over = true;
             return None;
         };
+        let b = eval_nat_core(chk, b, over)?;
         if b > BigUint::from(1u32)
             && k != 0
             && (b.bits() as usize).div_ceil(8) > MAX_META_NAT_BYTES / (k as usize)
@@ -678,15 +695,10 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
             }
         }
         "Nat.pow" => {
-            // `checkExponent`: above `exponentiation.threshold` Meta warns and leaves unreduced;
-            // past 32 bits or `MAX_META_NAT_BYTES`, leaves unreduced without hanging or OOMing.
-            let th = C::exponent_threshold(chk);
-            let Some(k) = u32::try_from(&b).ok().filter(|&k| u64::from(k) <= th) else {
-                if b > BigUint::from(th) {
-                    C::warn_exponent(chk, &b.to_u64_digits());
-                }
+            let Some(k) = check_exponent(chk, &b) else {
                 return Ok(None);
             };
+            // Past `MAX_META_NAT_BYTES`, left unreduced without hanging or OOMing.
             if a > BigUint::from(1u32)
                 && k != 0
                 && (a.bits() as usize).div_ceil(8) > MAX_META_NAT_BYTES / (k as usize)
@@ -705,12 +717,13 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
             if a == zero {
                 zero
             } else {
-                let Some(k) = u32::try_from(&b).ok().filter(|&k| {
-                    (a.bits() as usize).div_ceil(8) + (k as usize) / 8 < MAX_META_NAT_BYTES
-                }) else {
+                let Some(k) = check_shift_left(chk, &b) else {
+                    return Ok(None);
+                };
+                if (a.bits() as usize).div_ceil(8) + (k as usize) / 8 >= MAX_META_NAT_BYTES {
                     C::record_defeq_stop(chk, crate::DefEqStop::NatShiftLeftTooBig);
                     return slean_kernel::error::decline("Nat.shiftLeft exponent is too big");
-                };
+                }
                 a << (k as usize)
             }
         }

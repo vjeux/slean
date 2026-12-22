@@ -15,6 +15,7 @@ use slean_meta_arena::synth::{AbstractResult, InstanceEntry, SynthHost};
 
 crate::static_name! {
     N_EXPONENTIATION_THRESHOLD = "exponentiation.threshold";
+    N_SHIFT_LEFT_THRESHOLD = "shiftLeft.threshold";
 }
 
 /// Heartbeats charged per term the native search makes (spec 001 FR5's heuristic): Lean's search
@@ -2376,6 +2377,9 @@ pub(crate) fn record_search_deps(
     if read(Read::ExponentiationThreshold) {
         names.push(N_EXPONENTIATION_THRESHOLD.get().clone());
     }
+    if read(Read::ShiftLeftThreshold) {
+        names.push(N_SHIFT_LEFT_THRESHOLD.get().clone());
+    }
     for name in names {
         crate::meta::synth_instance::get_recorded_option_raw(c, &name)?;
     }
@@ -2675,6 +2679,9 @@ fn nested_deps(
     if read(Read::ExponentiationThreshold) {
         names.push(N_EXPONENTIATION_THRESHOLD.get().clone());
     }
+    if read(Read::ShiftLeftThreshold) {
+        names.push(N_SHIFT_LEFT_THRESHOLD.get().clone());
+    }
     let mut exts = vec![crate::meta::imports::instance_extension_env_extension()];
     if read(Read::UnificationHints) {
         exts.push(crate::meta::unification_hint::hints_env_extension());
@@ -2723,6 +2730,8 @@ fn deps_reads(extra: &mut Vec<Name>, deps: &lean_types::lean::core_m::RecordedDe
             Read::MaxSynthPendingDepth
         } else if n == N_EXPONENTIATION_THRESHOLD.get() {
             Read::ExponentiationThreshold
+        } else if n == N_SHIFT_LEFT_THRESHOLD.get() {
+            Read::ShiftLeftThreshold
         } else {
             if !extra.contains(n) {
                 extra.push(n.clone());

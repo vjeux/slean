@@ -1054,6 +1054,9 @@ fn compile_module_with(
     } else {
         init_fn(&mut jit, &env, &info, IrPhases::All)?;
     }
+    if !info.constants_of.is_empty() {
+        module_constants_table(&mut jit, &info)?;
+    }
     if executable && info.decls.contains(&Name::from_dotted("main")) {
         main_fn(&mut jit, &info)?;
     }

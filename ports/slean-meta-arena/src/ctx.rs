@@ -95,6 +95,13 @@ pub trait ReduceCtx: Sized {
         Ok(())
     }
 
+    /// `Expr.toCtorIfLit` of a string literal (`src/Lean/Meta/WHNF.lean`): an error where the
+    /// configuration forbids the step (Meta's `stringLitToCtor := false`).
+    #[inline(always)]
+    fn string_lit_to_ctor(_chk: &mut Checker<'_, Self>) -> R<()> {
+        Ok(())
+    }
+
     /// The declaration of a free variable with [`FOREIGN_FVAR`]. Asked only with
     /// [`ReduceCtx::FOREIGN_FVARS`]. Takes `&mut self` and `&mut Local<'_>` so a host may decode
     /// and register the variable's declaration lazily on demand.
