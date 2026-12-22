@@ -4557,7 +4557,10 @@ pub fn run(args: &Args) -> Result<(), String> {
     // through when their disambiguation hashes agree (the same module; a module system one whose
     // exported part is the same); otherwise the importer's job (or `setup-file`'s, with the file
     // named as given or by its `relLeanFile`) fails with Lake's error listing each provider's hash.
-    // Each with stock Lake's output and exit code (spec 031 FR46).
+    // Each with stock Lake's output and exit code (spec 031 FR46), the hashes by their order: they are
+    // of the providers' `.olean` files, whose bytes can differ from stock Lean's (DIFFERENCES.md). So
+    // that no other difference hides there, each of those files is held to stock Lean's: the same
+    // module (spec 001 DEC-7, DEC-9).
     let mc = scratch.join("mod-clash");
     let _ = std::fs::remove_dir_all(&mc);
     let mut mc_wrong = Vec::new();
@@ -4654,12 +4657,21 @@ pub fn run(args: &Args) -> Result<(), String> {
                 .iter()
                 .fold(s, |s, p| s.replace(p, ".olean\""))
             };
+            let one = |s: String| provider_hashes_by_order(&one(s));
             (code, one(out), one(err))
         };
         let rn = parts(without_durations(&rn, &mn));
         let ro = parts(without_durations(&ro, &mo));
         if rn != ro {
             mc_wrong.push(format!("{label}: slean {rn:?}, stock Lake {ro:?}"));
+        }
+    }
+    for dep in ["depA", "depB"] {
+        for module in ["Same", "Similar", "Diff"] {
+            let dir = |ws: &Path| ws.join(dep).join(".lake/build/lib/lean");
+            if let Err(e) = same_module(&dir(&mn), &dir(&mo), module, &mc.join("parts").join(dep)) {
+                mc_wrong.push(format!("{dep}'s {module} is not stock Lean's: {e}"));
+            }
         }
     }
     step(
@@ -6603,6 +6615,64 @@ fn a_new_package(scratch: &Path, lake: &Path) -> Result<String, String> {
     Ok(log)
 }
 
+/// `s` with each hash Lake prints of a module's provider (`(hash: <16 hex digits>)`) named by the order
+/// it first appears in: one hash has one name, another hash another.
+fn provider_hashes_by_order(s: &str) -> String {
+    const MARK: &str = "(hash: ";
+    let mut seen: Vec<&str> = Vec::new();
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some((before, after)) = rest.split_once(MARK) {
+        out.push_str(before);
+        out.push_str(MARK);
+        let end = after
+            .find(|c: char| !c.is_ascii_hexdigit())
+            .unwrap_or(after.len());
+        let (hash, tail) = after.split_at(end);
+        if hash.len() == 16 {
+            let at = seen.iter().position(|h| *h == hash).unwrap_or_else(|| {
+                seen.push(hash);
+                seen.len() - 1
+            });
+            out.push_str(&format!("#{}", at + 1));
+        } else {
+            out.push_str(hash);
+        }
+        rest = tail;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Whether the module `module` that slean left in the library directory `ours`, as `.olean` files or in
+/// its `.slean`, is the one stock Lean left in `theirs`: the same module, whatever its bytes (spec 001
+/// DEC-7, DEC-9), as slean-oracle compares them. A `.slean`'s parts are written under `tmp`.
+fn same_module(ours: &Path, theirs: &Path, module: &str, tmp: &Path) -> Result<(), String> {
+    use slean_olean::image::Image;
+    std::fs::create_dir_all(tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    for part in ["", ".server", ".private"] {
+        let name = format!("{module}.olean{part}");
+        let bytes = std::fs::read(ours.join(&name))
+            .ok()
+            .or_else(|| slean_pack::adapter::held_part_file(&ours.join(&name)));
+        if bytes.is_some() != theirs.join(&name).is_file() {
+            return Err(format!("one side alone has {name}"));
+        }
+        if let Some(bytes) = bytes {
+            let to = tmp.join(&name);
+            std::fs::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
+        }
+    }
+    let open = |dir: &Path| {
+        let f = dir.join(format!("{module}.olean"));
+        Image::open_module(&f).map_err(|e| format!("{}: {e}", f.display()))
+    };
+    let same = &slean_oracle::olean_store::ir_same;
+    slean_olean::equiv::equivalent_with(&open(theirs)?, &open(tmp)?, same)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 /// Step 85 (spec 031 FR105): with no artifact cache setting, `lake build` shares nothing between a
 /// package's checkouts, as stock Lake's: each checkout builds its modules itself, and nothing is
 /// written in Lake's artifact cache. Two checkouts of one package, whose modules write a file, and
@@ -8237,6 +8307,19 @@ fn unordered_jobs(log: &str) -> String {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+
+    /// spec 031 FR46: a provider's hash is compared by its order, so that two providers of one hash
+    /// and two of different ones stay apart.
+    #[test]
+    fn provider_hashes_are_named_by_their_order() {
+        let two = |a: &str, b: &str| format!("dep (hash: {a})\nother (hash: {b}) end");
+        let (x, y) = ("761ccfdf84f3285a", "bd4adf8184d174a3");
+        let by_order = |a: &str, b: &str| super::provider_hashes_by_order(&two(a, b));
+        assert_eq!(by_order(x, y), two("#1", "#2"));
+        assert_eq!(by_order(y, x), by_order(x, y));
+        assert_eq!(by_order(x, x), two("#1", "#1"));
+        assert_eq!(super::provider_hashes_by_order("(hash: 7)"), "(hash: 7)");
+    }
 
     /// spec 031 FR128: every file of a cache slean wrote in is compared with those stock Lake leaves:
     /// slean's entries under Lake's names, any other as it is, and what is neither is refused.
