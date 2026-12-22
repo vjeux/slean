@@ -40,29 +40,35 @@ const MODULES: &[(&str, &str)] = &[
 ];
 
 /// Modules that leave a task waiting for a promise: forgotten with the promise, waited for in a thread
-/// of its own, or let run, by the promise's value or its end.
-const PROMISES: &[(&str, &str)] = &[
+/// of its own, or let run, by the promise's value or its end; and what each does before it ends: it waits
+/// for the file of a task that runs, or gives one that must not a moment to show itself.
+const PROMISES: &[(&str, &str, &str)] = &[
     (
         "Forgotten",
         "  let p ← IO.Promise.new (α := Nat)\n  let _ ← IO.mapTask (t := p.result?) fun r => IO.FS.writeFile \"@/Forgotten\" s!\"{r}\"\n  Runtime.forget p\n",
+        "IO.sleep 300",
     ),
     (
         "Awaited",
         "  let p ← IO.Promise.new (α := Nat)\n  Runtime.forget p\n  let _ ← IO.asTask (prio := .dedicated) do\n    let r ← IO.wait p.result?\n    IO.FS.writeFile \"@/Awaited\" s!\"{r}\"\n",
+        "IO.sleep 300",
     ),
     (
         "Dropped",
         "  let p ← IO.Promise.new (α := Nat)\n  let _ ← IO.mapTask (t := p.result?) fun r => IO.FS.writeFile \"@/Dropped\" s!\"{r}\"\n  if (← IO.monoMsNow) == 0 then p.resolve 1\n",
+        "show IO Unit from do\n  while !(← System.FilePath.pathExists \"@/Dropped\") do IO.sleep 20",
     ),
     (
         "Resolved",
         "  let p ← IO.Promise.new (α := Nat)\n  let _ ← IO.mapTask (t := p.result?) fun r => IO.FS.writeFile \"@/Resolved\" s!\"{r}\"\n  p.resolve 7\n",
+        "show IO Unit from do\n  while !(← System.FilePath.pathExists \"@/Resolved\") do IO.sleep 20",
     ),
 ];
 
 /// Initializers of modules that others import. What they print is the importing module's, and what the
 /// functions of the extensions they register print, and the tasks that their values or the extensions'
-/// states hold, for which stock Lean's import waits. `%` prints late.
+/// states hold, for which stock Lean's import waits. `%` prints late. The task that nothing holds goes on
+/// when its importing file has ended ([`LAST`]); the last module, which imports it too, starts none.
 const INITIALIZERS: &[(&str, &str)] = &[
     (
         "Held",
@@ -84,7 +90,10 @@ const INITIALIZERS: &[(&str, &str)] = &[
         "Mapped",
         "initialize mapped : Task Bool ← do\n  let t ← IO.asTask %\n  return t.map fun | .ok _ => true | _ => false",
     ),
-    ("NotHeld", "initialize\n  let _ ← IO.asTask %"),
+    (
+        "NotHeld",
+        "initialize\n  unless ← System.FilePath.pathExists \"@.started\" do\n    IO.FS.writeFile \"@.started\" \"\"\n    let _ ← IO.asTask $ do\n      while !(← System.FilePath.pathExists \"@.go\") do IO.sleep 50\n      IO.FS.writeFile \"@/NotHeld\" \"late\"",
+    ),
     ("NoTask", "initialize do %"),
     (
         "Extension",
@@ -190,12 +199,8 @@ pub(super) fn wrong(
                     names.push(name);
                 }
             }
-            for (name, body) in PROMISES {
-                // (the time a task that can run needs)
-                let body = format!(
-                    "#eval show IO Unit from do\n{}#eval IO.sleep 300\n",
-                    text(body)
-                );
+            for (name, body, end) in PROMISES {
+                let body = text(&format!("#eval show IO Unit from do\n{body}#eval {end}\n"));
                 super::write(&ws.join(format!("L/{name}.lean")), &body)?;
                 names.push(name.to_string());
             }
@@ -204,7 +209,7 @@ pub(super) fn wrong(
                 let print = format!("(do IO.sleep 700; IO.eprintln \"INIT {name}\")");
                 super::write(
                     &ws.join(format!("L/{name}.lean")),
-                    &format!("{}\n", body.replace('%', &print)),
+                    &format!("{}\n", text(&body.replace('%', &print).replace('$', ""))),
                 )?;
                 // (with all of Lean, an import large enough to be shared: the second module's is, and the
                 // third one takes it)
@@ -220,7 +225,6 @@ pub(super) fn wrong(
                     )?;
                 }
             }
-            let imports: String = names.iter().map(|n| format!("import L.{n}\n")).collect();
             let env: Vec<(&str, &str)> = match side {
                 "stock" => env.iter().copied().filter(|v| v.0 != sysroot.0).collect(),
                 _ => env.clone(),
@@ -239,6 +243,8 @@ pub(super) fn wrong(
                     &ws.join("lakefile.toml"),
                     "name = \"w\"\ndefaultTargets = [\"L\"]\n\n[[lean_lib]]\nname = \"L\"\nglobs = [\"L.+\"]\n",
                 )?;
+                let first = names.iter().map(String::as_str).chain(["ImportsNotHeld"]);
+                let imports: String = first.map(|n| format!("import L.{n}\n")).collect();
                 super::write(
                     &ws.join("L/ZLast.lean"),
                     &format!("{imports}{}", text(LAST)),
