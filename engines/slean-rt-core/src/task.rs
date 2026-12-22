@@ -948,20 +948,15 @@ pub fn init_or_resize_task_manager(num_workers: u32) -> bool {
 }
 
 fn get_lean_num_threads() -> u32 {
-    lean_num_threads(std::env::var("LEAN_NUM_THREADS").ok().as_deref())
+    lean_num_threads(std::env::var_os("LEAN_NUM_THREADS").as_deref())
 }
 
 /// spec 031 FR37: the task pool's thread count, which bounds a Lake build's jobs at once:
-/// `LEAN_NUM_THREADS` read as Lean's runtime reads it (`atoi`: leading digits, 0 if none), else
-/// the machine's parallelism.
-fn lean_num_threads(var: Option<&str>) -> u32 {
+/// `LEAN_NUM_THREADS` read as Lean's runtime reads it (`atoi`: 0 without a number, and -1 is 2^32 - 1),
+/// else the machine's parallelism.
+fn lean_num_threads(var: Option<&std::ffi::OsStr>) -> u32 {
     if let Some(n) = var {
-        let digits: String = n
-            .trim_start()
-            .chars()
-            .take_while(|c| c.is_ascii_digit())
-            .collect();
-        return digits.parse().unwrap_or(0);
+        return crate::init::c_atoi(n).cast_unsigned();
     }
     std::thread::available_parallelism()
         .map(|n| n.get() as u32)
@@ -970,14 +965,33 @@ fn lean_num_threads(var: Option<&str>) -> u32 {
 
 #[cfg(test)]
 mod lean_num_threads_tests {
-    /// spec 031 FR37: `LEAN_NUM_THREADS` as Lean's runtime reads it (`atoi`), else the machine's
-    /// parallelism.
+    /// spec 031 FR37, spec 010 FR71: `LEAN_NUM_THREADS` as Lean's runtime reads it (`atoi`, of glibc),
+    /// else the machine's parallelism.
     #[test]
     fn lean_num_threads_reads_as_leans_atoi() {
-        assert_eq!(super::lean_num_threads(Some("8")), 8);
-        assert_eq!(super::lean_num_threads(Some("  3x")), 3);
-        assert_eq!(super::lean_num_threads(Some("x")), 0);
-        assert_eq!(super::lean_num_threads(Some("")), 0);
+        for (text, threads) in [
+            ("8", 8),
+            ("  3x", 3),
+            ("\t\u{b}\r\n3", 3),
+            ("x", 0),
+            ("", 0),
+            ("-", 0),
+            ("+4", 4),
+            ("-1", u32::MAX),
+            ("+-1", 0),
+            ("4294967296", 0),
+            ("4294967297", 1),
+            ("99999999999999999999", u32::MAX),
+            ("-99999999999999999999", 0),
+            ("9223372036854775807", u32::MAX),
+            ("-9223372036854775808", 0),
+        ] {
+            assert_eq!(
+                super::lean_num_threads(Some(text.as_ref())),
+                threads,
+                "{text:?}"
+            );
+        }
         assert!(super::lean_num_threads(None) >= 1);
     }
 }

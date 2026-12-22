@@ -257,7 +257,7 @@ where
 }
 
 fn set_thread_stack_size(sz: usize) {
-    THREAD_STACK_SIZE.store(sz + STACK_BUFFER_SPACE, Ordering::Relaxed);
+    THREAD_STACK_SIZE.store(sz.wrapping_add(STACK_BUFFER_SPACE), Ordering::Relaxed);
 }
 
 /// `setThreadStackSize (sz : USize) : BaseIO Unit`
@@ -267,16 +267,53 @@ pub fn lean_internal_set_thread_stack_size(sz: usize) {
 }
 
 pub(crate) fn set_thread_stack_size_from_env() {
-    if let Ok(v) = std::env::var("LEAN_STACK_SIZE_KB") {
-        let digits: String = v
-            .trim_start()
-            .chars()
-            .take_while(|c| c.is_ascii_digit())
-            .collect();
-        let sz = digits.parse::<usize>().unwrap_or(0) / 4 * 4 * 1024;
+    if let Some(v) = std::env::var_os("LEAN_STACK_SIZE_KB") {
+        let sz = (c_strtoull(&v) as usize / 4 * 4).wrapping_mul(1024);
         if sz > 0 {
             set_thread_stack_size(sz);
         }
+    }
+}
+
+/// The decimal number C's `strtoll` and `strtoull` find at the start of `text`, after white space and
+/// a sign: whether the sign is minus, and the digits' value (0 without one, `None` past 2^64 - 1).
+fn c_leading_number(text: &std::ffi::OsStr) -> (bool, Option<u64>) {
+    let text = text.as_encoded_bytes();
+    // (`isspace`, which has the vertical tab too)
+    let space = |b: &u8| matches!(b, b' ' | b'\t'..=b'\r');
+    let text = &text[text.iter().take_while(|b| space(b)).count()..];
+    let (minus, text) = match text {
+        [b'-', rest @ ..] => (true, rest),
+        [b'+', rest @ ..] => (false, rest),
+        _ => (false, text),
+    };
+    let digits = text.iter().take_while(|b| b.is_ascii_digit());
+    let value = digits.fold(Some(0u64), |n, b| {
+        n?.checked_mul(10)?.checked_add(u64::from(b - b'0'))
+    });
+    (minus, value)
+}
+
+/// spec 010 FR71: C's `atoi`, which Lean's runtime reads `LEAN_NUM_THREADS` with: `strtoll` (a number
+/// out of its range is the nearest in it), of which the low 32 bits stay.
+pub(crate) fn c_atoi(text: &std::ffi::OsStr) -> i32 {
+    let (minus, value) = c_leading_number(text);
+    let n = match (minus, value.map(i64::try_from)) {
+        (false, Some(Ok(n))) => n,
+        (true, Some(Ok(n))) => -n,
+        (false, _) => i64::MAX,
+        (true, _) => i64::MIN,
+    };
+    // fits: cut to its low 32 bits as C's `atoi` cuts it
+    n as i32
+}
+
+/// spec 010 FR71: C's `strtoull`, which Lean's runtime reads `LEAN_STACK_SIZE_KB` with.
+fn c_strtoull(text: &std::ffi::OsStr) -> u64 {
+    match c_leading_number(text) {
+        (true, Some(n)) => n.wrapping_neg(),
+        (false, Some(n)) => n,
+        (_, None) => u64::MAX,
     }
 }
 
@@ -523,6 +560,43 @@ mod stack_tests {
         let local = 0u8;
         let here = std::hint::black_box(&local) as *const u8 as usize;
         super::current_thread_stack_low().is_some_and(|low| low < here)
+    }
+
+    /// spec 010 FR71: C's own functions give the same for each text.
+    #[test]
+    fn numbers_of_the_environment_are_read_as_c_reads_them() {
+        for text in [
+            "0",
+            "8192",
+            " 12kb",
+            "+7",
+            "-7",
+            "- 7",
+            "",
+            "x1",
+            "\u{c}5",
+            "18446744073709551615",
+            "18446744073709551616",
+            "-18446744073709551615",
+            "-18446744073709551616",
+            "9223372036854775808",
+            "-9223372036854775809",
+            "2147483648",
+            "-2147483649",
+        ] {
+            let c = std::ffi::CString::new(text).unwrap();
+            // SAFETY: a C string, read only.
+            let (int, long) = unsafe {
+                (
+                    libc::atoi(c.as_ptr()),
+                    libc::strtoull(c.as_ptr(), core::ptr::null_mut(), 10),
+                )
+            };
+            assert_eq!(super::c_strtoull(text.as_ref()), long, "{text:?}");
+            #[cfg(target_os = "linux")]
+            assert_eq!(super::c_atoi(text.as_ref()), int, "{text:?}");
+            let _ = int;
+        }
     }
 
     /// spec 014 FR31: the kernel's stack check stops a recursion a buffer above its thread's
