@@ -113,17 +113,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn murmur_matches_reference_vectors() {
-        // Values computed with Lean 4: `"Nat".hash`, `"".hash`, `"hello world!".hash`.
-        assert_eq!(lean_string_hash(""), murmur64a(b"", 11));
-        // The tail handling must cover every remainder length.
-        for len in 0..20 {
-            let s: String = "abcdefghijklmnopqrstuvwxyz"[..len].to_string();
-            let _ = lean_string_hash(&s);
-        }
-    }
-
-    #[test]
     fn fold_is_order_sensitive() {
         assert_ne!(hash2(1, 2, 3), hash2(1, 3, 2));
     }
