@@ -923,11 +923,6 @@ fn cell_of_global(r: *mut lean_object) -> *mut lean_object {
     }
 }
 
-/// Whether a session is currently bound to the calling thread.
-pub(crate) fn is_bound() -> bool {
-    CURRENT.with(|c| c.borrow().is_some())
-}
-
 /// spec 044 FR10: `IO.Process.exit` or `IO.Process.forceExit` called by Lean code in a session
 /// (that is not its process's own command, [`Session::set_pass_through_exit`]): the session ends
 /// as a process would, without unwinding (Rust's unwinding stops at the Lean ABI's `extern "C"`
@@ -944,7 +939,6 @@ pub fn end_by_exit(code: i32) -> bool {
     if s.pass_through_exit.load(Ordering::Relaxed) {
         return false;
     }
-    crate::observe::finish();
     lock(&s.exit).get_or_insert(code);
     s.close();
     s.interrupt();

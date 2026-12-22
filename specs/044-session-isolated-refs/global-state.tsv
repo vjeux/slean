@@ -10,7 +10,7 @@ slean-base	fsgate	DIRS	lock	process	the directories the install's file gate hold
 slean-base	fsgate	OPENED	lock	process	signals the install's file gate opening
 slean-base	natives	GENERATION	atomic	process	how many times the process's native libraries changed, which caches follow, right for every session
 slean-base	observe	HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
-slean-base	observe	ON	atomic	process	whether the workspace observation runs (spec 031 FR105, SLEAN_INTERNAL_OBSERVE), the run's, which the session server's runs don't set
+slean-base	observe	ON	atomic	process	whether `lake build` records what it sees for its plan (spec 031 FR106): lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-base	olean_only	O	once	immutable	a setting read once from the process environment or configuration, before any session
 slean-base	printed	NOTED	thread-local	thread	the proof-term cache keys this thread stored inside the isolated actions it is running (spec 017 FR48), each action's dropped when it ends: plain bytes, no Lean object
 slean-base	printed	PRINTED	lock	process	the keys of bodies stored inside an isolated action that printed (spec 017 FR48), each taken by the store that would write it: plain bytes, content keys (another session storing the same body only misses)
@@ -41,7 +41,6 @@ slean-lake	build::local_pack	FLUSHED	atomic	process	lake's own orchestration of 
 slean-lake	build::local_pack	FLUSHING	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::local_pack	SIGNALS_INSTALLED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::local_pack	TOUCHED_PACKAGES	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::path_free::content_hash	SEEN	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	DECIDED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	DECIDED_CV	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	STAGED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
@@ -2657,10 +2656,7 @@ slean-rt-core	object	PANIC_MESSAGES	atomic	process	panic messages on or off, set
 slean-rt-core	object	SHELL_CATCHES	atomic	immutable	set once when the process sets up Lean's shell (set_up_shell)
 slean-rt-core	object	TAKEN	thread-local	thread	the references this thread took the value out of (spec 010 FR61: `modify`'s take), each removed by the put that follows on the same thread: the addresses of cells the call in progress holds, no Lean object kept
 slean-rt-core	observe	EFFECT_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
-slean-rt-core	observe	NEXT_TMP	atomic	process	a counter naming temporary files, which only needs to be unique
 slean-rt-core	observe	OWN	thread-local	thread	the state of the call running on this thread, set on entry and restored when it returns (a call slean's own code makes of a function of the runtime, own)
-slean-rt-core	observe	STATE	once	process	the workspace observation (spec 031 FR105) of a build without slean's runtime, whose process runs no session
-slean-rt-core	observe	STATE	static	session-scoped	each session's workspace observation (spec 031 FR105): a SessionLocal with the runtime; a process's own without it
 slean-rt-core	os::lookup_process_symbol	SYMTAB	once	immutable	the executable's symbol table (Windows), read once
 slean-rt-core	process	environ	static-mut	process	the C library's environment, the process's; a session's environment overrides stand in for it (spec 044 FR8)
 slean-rt-core	process::addchdir_np	F	once	immutable	the C library's posix_spawn_file_actions_addchdir_np, looked up once
@@ -2747,7 +2743,6 @@ slean-kernel-lean	nbe_bridge	SCRATCH_MEMO	thread-local	thread	emptied tables thi
 slean-lake	build::lake_workers	OUT_OF_PROCESS	thread-local	immutable	spec 044 FR29: a bool flag set and restored across one out-of-process compile_c call (holds no Lean objects)
 slean-lake	build::lake_workers::lean_runner	ON_RUNNER	thread-local	thread	a flag of this thread, set and cleared around its own work: the thread is one of the runner pool's
 slean-lake	build::lake_workers::schedule	CURRENT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the priority of the job's next process, with_priority)
-slean-lake	build::path_free	OBSERVING	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the workspace whose module the thread builds while observing, observing_in)
 slean-lake	plan::record	UNOBSERVED	thread-local	thread	a flag of this thread, set and cleared around its own work: a replay's own run, what it observes not the plan's
 slean-lean	data::names	AT_THREAD_END	thread-local	thread	a flag of this thread, set and cleared around its own work: release_at_thread_end registered
 slean-lean	data::names	BY_ADDR	thread-local	immutable	spec 003 FR22: built names by the address and length of their Rust string literal (static, never reused): the same name whatever ran before

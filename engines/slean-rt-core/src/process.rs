@@ -851,8 +851,7 @@ pub fn lean_io_process_spawn(args: Owned) -> Owned {
         // spec 035 FR21: a program under a build directory being installed waits for it.
         slean_base::fsgate::wait_bytes(cmd);
     }
-    // spec 031 FR105: a process a lake worker's run spawned.
-    let seen = crate::observe::spawn(cmd.unwrap_or_default());
+    let seen = crate::observe::spawn();
     crate::runs::effect();
     match spawn(&a, seen) {
         Ok(r) => r,

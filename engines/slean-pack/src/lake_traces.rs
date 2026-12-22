@@ -281,13 +281,9 @@ fn slot(f: &mut std::fs::File, kind: SectionKind) -> Option<Slot> {
 
 /// The byte offset in `bytes` where a raw pack's module output sections end and its trailing
 /// [`SectionKind::LakeTraces`] slot begins, or `bytes.len()` when `bytes` is not a raw pack with a
-/// `LakeTraces` slot (`spec 031 FR105`, `spec 017 FR60`).
-///
-/// Lake's path-independence scan (`path_free::shareable`) scans `&bytes[..module_payload_end(&bytes)]`
-/// so Lake's own build trace (whose `cmd_log` holds a `LEAN_PATH` naming the workspace) stored in
-/// the `LakeTraces` slot — plus any un-truncated stale tail past it — is excluded just as stock
-/// Lake's separate `<Mod>.trace` file is, while every compiled section and `SectionKind::Ilean` are
-/// still scanned in full.
+/// `LakeTraces` slot (`spec 017 FR60`): what two builds of one module are compared by. Lake's own build
+/// trace in that slot (whose `cmd_log` holds a `LEAN_PATH` naming the workspace), and any stale tail past
+/// it, are left out, as stock Lake's separate `<Mod>.trace` file is.
 pub fn module_payload_end(bytes: &[u8]) -> usize {
     if bytes.len() < HEADER_LEN
         || bytes[..8] != PACK_MAGIC
@@ -1285,7 +1281,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
-    /// spec 031 FR105, spec 017 FR60: `module_payload_end` excludes a raw module pack's trailing
+    /// spec 017 FR60: `module_payload_end` excludes a raw module pack's trailing
     /// `LakeTraces` slot (and any un-truncated tail past a shorter refill) while keeping every
     /// compiled section and `SectionKind::Ilean` inside the scanned prefix.
     #[test]

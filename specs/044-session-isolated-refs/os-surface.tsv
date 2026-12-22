@@ -325,17 +325,6 @@ engines/slean-rt-core/src/io.rs	handle_of	libc::fdopen	process	a C stream the ru
 engines/slean-rt-core/src/io.rs	lean_chmod	std::fs::Permissions::from_mode	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_chmod	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_chmod	std::fs::set_permissions	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
-engines/slean-rt-core/src/observe.rs	arm	std::fs::canonicalize	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/observe.rs	content_hash	std::fs::read	process	absolute paths under the workspace Lake names (spec 031 FR105): the run's own record, no state of the process's
-engines/slean-rt-core/src/observe.rs	content_hash	std::fs::read_dir	process	absolute paths under the workspace Lake names (spec 031 FR105): the run's own record, no state of the process's
-engines/slean-rt-core/src/observe.rs	finish	std::fs::create_dir_all	process	absolute paths under the workspace Lake names (spec 031 FR105): the run's own record, no state of the process's
-engines/slean-rt-core/src/observe.rs	finish	std::fs::remove_file	process	absolute paths under the workspace Lake names (spec 031 FR105): the run's own record, no state of the process's
-engines/slean-rt-core/src/observe.rs	finish	std::fs::rename	process	absolute paths under the workspace Lake names (spec 031 FR105): the run's own record, no state of the process's
-engines/slean-rt-core/src/observe.rs	finish	std::fs::write	process	absolute paths under the workspace Lake names (spec 031 FR105): the run's own record, no state of the process's
-engines/slean-rt-core/src/observe.rs	finish	std::process::id	process	absolute paths under the workspace Lake names (spec 031 FR105): the run's own record, no state of the process's
-engines/slean-rt-core/src/observe.rs	observe_root_from_env	std::env::var_os	session	env: the session's override first (FR8), else the process's
-engines/slean-rt-core/src/observe.rs	open_read	std::fs::canonicalize	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/observe.rs	result_file	std::fs::canonicalize	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
 engines/slean-rt-core/src/os.rs	fill_random	libc::getentropy	process	the system's entropy (`IO.getRandomBytes`): fresh bytes, no state of a session's
 engines/slean-rt-core/src/os.rs	fill_random	libc::getrandom	process	the system's entropy (`IO.getRandomBytes`): fresh bytes, no state of a session's
 engines/slean-rt-core/src/os.rs	make_temp_dir	libc::mkdtemp	process	a new file or directory in the temporary directory, by absolute path

@@ -163,7 +163,6 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         // No CDN (spec 035 FR16: on by default): these checks build everything themselves.
         .env("SLEAN_CDN", "0")
         .env_remove("SLEAN_PROOF_CACHE")
-        .env_remove("SLEAN_LAKE_SHARE")
         .env_remove("SLEAN_PACK")
         .env_remove("SLEAN_OFF")
         .envs(env.iter().copied())
@@ -6620,7 +6619,6 @@ pub fn run(args: &Args) -> Result<(), String> {
                 .env("XDG_CACHE_HOME", ws.join("cache"))
                 .env("SLEAN_CDN", "0")
                 .env("SLEAN_PROOF_CACHE", "0")
-                .env("SLEAN_LAKE_SHARE", "0")
                 .env("ONCE", var)
                 // (`CI` turned the second run off)
                 .env_remove("CI")
@@ -6824,10 +6822,6 @@ fn same_module(ours: &Path, theirs: &Path, module: &str, tmp: &Path) -> Result<(
 /// written in Lake's artifact cache. Two checkouts of one package, whose modules write a file, and
 /// hold whether a file is there, an environment variable's value and the content of a file outside
 /// the workspace: all differ between the two, and each checkout gets its own. What is wrong.
-///
-/// Red first: slean saved in that cache each module whose build it had not seen depend on the
-/// workspace, for the package's other checkouts, and it saw none of these four. The second checkout
-/// got the first one's values, and no file.
 fn checkouts_share_nothing(
     scratch: &Path,
     lake: &Path,
