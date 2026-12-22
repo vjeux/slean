@@ -58,7 +58,7 @@ const START: Duration = Duration::from_secs(300);
 /// The same for slean, over a call stock Lean answered: a busy machine is no difference, nor is twice
 /// the memory.
 const SLACK: Limits = Limits {
-    time: Duration::from_secs(20),
+    time: Duration::from_secs(5),
     memory_kb: 2 * PATIENCE.memory_kb,
 };
 
@@ -66,7 +66,7 @@ const SLACK: Limits = Limits {
 const LOOK: Duration = Duration::from_millis(50);
 
 /// How many functions a process calls.
-const CHUNK: usize = 20;
+const CHUNK: usize = 10;
 
 /// After how many calls that end the process, or never come back, a function's other calls are not made.
 const ENDS: usize = 3;
@@ -114,6 +114,8 @@ enum Said {
     Ended,
     /// No answer in time.
     Silent,
+    /// Another one the next time: an address, the time, which of two tasks was done first.
+    Varies,
 }
 
 /// What a side says of the functions of a run: each call's arguments and answer, and why a function
@@ -333,6 +335,7 @@ fn to_text(side: &Side) -> String {
             Said::Answer(a) => ("answer", a.as_str()),
             Said::Ended => ("ended", ""),
             Said::Silent => ("silent", ""),
+            Said::Varies => ("varies", ""),
         };
         out.push_str(&format!("{kind}\t{c}\t{f}\t{args}\t{answer}\n"));
     }
@@ -352,6 +355,7 @@ fn of_text(text: &str) -> Option<Side> {
             "answer" => Said::Answer(answer.to_string()),
             "ended" => Said::Ended,
             "silent" => Said::Silent,
+            "varies" => Said::Varies,
             "out" => {
                 side.left_out.insert(f, args);
                 continue;
@@ -361,6 +365,31 @@ fn of_text(text: &str) -> Option<Side> {
         side.calls.insert((f, c.parse().ok()?), (args, said));
     }
     Some(side)
+}
+
+/// Marks what `again`, the same side asked a second time, says otherwise than `side`; whether there is any.
+fn varying(side: &mut Side, again: &Side) -> bool {
+    let mut any = false;
+    for (call, (_, said)) in &mut side.calls {
+        let second = again.calls.get(call).map(|(_, s)| s);
+        if matches!(said, Said::Answer(_)) && second.is_some_and(|s| s != said) {
+            *said = Said::Varies;
+            any = true;
+        }
+    }
+    any
+}
+
+/// What slean said in two runs of the same calls: a wrong answer of the first counts, whatever the second says;
+/// a process that ended or gave no answer may have had too little of the machine.
+fn first_wrong(stock: &Side, first: Side, mut second: Side) -> Side {
+    for (call, (args, said)) in first.calls {
+        let right = stock.calls.get(&call).map(|(_, s)| s) == Some(&said);
+        if matches!(said, Said::Answer(_)) && !right {
+            second.calls.insert(call, (args, said));
+        }
+    }
+    second
 }
 
 /// How the sides differ, by function: a text for each call that stock Lean answers and slean does not
@@ -375,6 +404,7 @@ fn differences(stock: &Side, slean: &Side) -> BTreeMap<String, Vec<String>> {
             Some((_, Said::Answer(s))) => format!("slean: {s}"),
             Some((_, Said::Ended)) => "slean: the process ended".to_string(),
             Some((_, Said::Silent)) => "slean: no answer".to_string(),
+            Some((_, Said::Varies)) => "slean: another answer each time".to_string(),
             None => match slean.left_out.get(f) {
                 Some(why) => format!("slean: not called: {why}"),
                 // Not made after [`ENDS`] others that ended the process: those are listed.
@@ -388,9 +418,27 @@ fn differences(stock: &Side, slean: &Side) -> BTreeMap<String, Vec<String>> {
     out
 }
 
-/// Why functions were left out: how many for each reason, the most first.
-fn reasons(left_out: &BTreeMap<String, String>) -> String {
-    let mut n: BTreeMap<&str, usize> = BTreeMap::new();
+/// The names to call that hold `filter`, and how many other definitions there are, by why they are not called:
+/// the lines `# <number>\t<why>`.
+fn parse_names(text: &str, filter: &str) -> (Vec<String>, BTreeMap<String, usize>) {
+    let mut names = Vec::new();
+    let mut others = BTreeMap::new();
+    for l in text.lines() {
+        match l.strip_prefix("# ").and_then(|l| l.split_once('\t')) {
+            Some((n, why)) => {
+                *others.entry(why.to_string()).or_default() += n.parse::<usize>().unwrap_or(0);
+            }
+            None if l.contains(filter) => names.push(l.to_string()),
+            None => {}
+        }
+    }
+    (names, others)
+}
+
+/// Why functions were left out: how many for each reason, the most first; `others`: definitions that were not
+/// tried, by why.
+fn reasons(left_out: &BTreeMap<String, String>, others: &BTreeMap<String, usize>) -> String {
+    let mut n: BTreeMap<&str, usize> = others.iter().map(|(w, n)| (w.as_str(), *n)).collect();
     for why in left_out.values() {
         *n.entry(why).or_default() += 1;
     }
@@ -466,12 +514,8 @@ pub fn check(
         }
         std::fs::rename(&part, &list).map_err(|e| format!("{}: {e}", list.display()))?;
     }
-    let names: Vec<String> = std::fs::read_to_string(&list)
-        .map_err(|e| format!("{}: {e}", list.display()))?
-        .lines()
-        .filter(|n| n.contains(&opts.filter))
-        .map(str::to_string)
-        .collect();
+    let listed = std::fs::read_to_string(&list).map_err(|e| format!("{}: {e}", list.display()))?;
+    let (names, not_called) = parse_names(&listed, &opts.filter);
 
     let jobs: Vec<Job<(&str, &[String])>> = opts
         .types
@@ -490,43 +534,63 @@ pub fn check(
         let kept = dir.join(format!("stock-{id}.txt"));
         // (its own names: another run may be in the same directory)
         let stem = |side: &str| format!("{ty}-{id}-{side}");
-        let stock = match std::fs::read_to_string(&kept)
+        let keep = |s: &Side| {
+            std::fs::write(&kept, to_text(s)).map_err(|e| format!("{}: {e}", kept.display()))
+        };
+        let index = |f: &str| names.iter().position(|n| n == f);
+        let unanswered = |s: &Side| -> BTreeSet<(usize, usize)> {
+            let calls = s.calls.iter();
+            calls
+                .filter(|(_, (_, said))| !matches!(said, Said::Answer(_)))
+                .filter_map(|((f, c), _)| Some((index(f)?, *c)))
+                .collect()
+        };
+        let ask_stock = |skip: &BTreeSet<_>| {
+            let stem = stem("stock");
+            call(
+                &stock_program,
+                &dir,
+                &stem,
+                names,
+                (ty, opts),
+                skip,
+                PATIENCE,
+            )
+        };
+        let ask_slean = |stock: &Side, limits: Limits| {
+            let (stem, skip) = (stem("slean"), unanswered(stock));
+            call(
+                &slean_program,
+                &dir,
+                &stem,
+                names,
+                (ty, opts),
+                &skip,
+                limits,
+            )
+        };
+        let kept_side = std::fs::read_to_string(&kept)
             .ok()
-            .and_then(|t| of_text(&t))
-        {
+            .and_then(|t| of_text(&t));
+        let mut stock = match kept_side {
             Some(s) if !opts.rerun => s,
             _ => {
-                let none = BTreeSet::new();
-                let s = call(
-                    &stock_program,
-                    &dir,
-                    &stem("stock"),
-                    names,
-                    (ty, opts),
-                    &none,
-                    PATIENCE,
-                )?;
-                std::fs::write(&kept, to_text(&s))
-                    .map_err(|e| format!("{}: {e}", kept.display()))?;
+                let s = ask_stock(&BTreeSet::new())?;
+                keep(&s)?;
                 s
             }
         };
-        let index = |f: &str| names.iter().position(|n| n == f);
-        let skip = stock
-            .calls
-            .iter()
-            .filter(|(_, (_, said))| !matches!(said, Said::Answer(_)))
-            .filter_map(|((f, c), _)| Some((index(f)?, *c)))
-            .collect();
-        let ours = call(
-            &slean_program,
-            &dir,
-            &stem("slean"),
-            names,
-            (ty, opts),
-            &skip,
-            SLACK,
-        )?;
+        let mut ours = ask_slean(&stock, SLACK)?;
+        if !differences(&stock, &ours).is_empty() {
+            // Both asked again. What stock Lean itself says otherwise is not compared, and slean gets longer: a
+            // loaded machine is no answer.
+            let again = ask_stock(&unanswered(&stock))?;
+            if varying(&mut stock, &again) {
+                keep(&stock)?;
+            }
+            let time = 12 * SLACK.time;
+            ours = first_wrong(&stock, ours, ask_slean(&stock, Limits { time, ..SLACK })?);
+        }
         // (named at once: a run cut short has said what it found)
         for f in differences(&stock, &ours).keys() {
             if !allowed.contains_key(f) {
@@ -556,11 +620,11 @@ pub fn check(
     }
     left_out.retain(|f, _| !called.contains(f));
     let compared = format!(
-        "calls: {} functions of {} called ({} left out), {answered} answers compared, {unanswered} calls stock Lean \
-         does not answer; {} functions differ, {} of them listed; {} s",
+        "calls: {} of {} definitions of {} called, {answered} answers compared, {unanswered} calls stock Lean does \
+         not answer or not twice the same; {} functions differ, {} of them listed; {} s",
         called.len(),
+        called.len() + left_out.len() + not_called.values().sum::<usize>(),
         opts.modules,
-        left_out.len(),
         wrong.len(),
         wrong.keys().filter(|f| allowed.contains_key(*f)).count(),
         started.elapsed().as_secs(),
@@ -591,7 +655,7 @@ pub fn check(
         .collect();
     let found = work.join("calls-differences.txt");
     std::fs::write(&found, all).map_err(|e| format!("{}: {e}", found.display()))?;
-    let why = reasons(&left_out);
+    let why = reasons(&left_out, &not_called);
     if text.is_empty() {
         return Ok(format!("{compared}\n{why}"));
     }
@@ -682,18 +746,50 @@ mod tests {
         assert_eq!(of_text(&to_text(&stock)), Some(stock));
     }
 
-    /// spec 040 FR102: a run says why functions were left out, the most frequent reason first, and how
-    /// many it does not name.
+    /// spec 040 FR102: what stock Lean itself says otherwise the next time is not compared.
+    #[test]
+    fn an_answer_that_varies_is_not_compared() {
+        let mut stock = side(STOCK);
+        assert!(!varying(&mut stock, &side(STOCK)));
+        assert!(varying(
+            &mut stock,
+            &side(&STOCK.replace("< 1\t3", "< 1\t4"))
+        ));
+        assert_eq!(stock.calls[&("A.f".to_string(), 1)].1, Said::Varies);
+        assert!(differences(&stock, &side(&STOCK.replace("< 1\t3", "< 1\t5"))).is_empty());
+        assert_eq!(of_text(&to_text(&stock)), Some(stock));
+    }
+
+    /// spec 040 FR102: a wrong answer counts though the next one is right, and a process that ended does not when
+    /// it answers the next time.
+    #[test]
+    fn a_wrong_answer_counts_once_given() {
+        let stock = side(STOCK);
+        let wrong = side(&STOCK.replace("< 1\t3", "< 1\t4"));
+        let ended = side(&STOCK.replace("< 1\t3\n", ""));
+        assert_eq!(differences(&stock, &ended).len(), 1);
+        let counted = |first: Side, second: Side| {
+            differences(&stock, &first_wrong(&stock, first, second)).len()
+        };
+        assert_eq!(counted(wrong.clone(), side(STOCK)), 1);
+        assert_eq!(counted(ended.clone(), side(STOCK)), 0);
+        assert_eq!(counted(ended.clone(), ended.clone()), 1);
+        assert_eq!(counted(ended, wrong), 1);
+    }
+
+    /// spec 040 FR102: a run says why functions were left out, the most frequent reason first, and how many
+    /// definitions there are beside those it tried.
     #[test]
     fn the_reasons_for_leaving_functions_out_are_counted() {
-        let mut left_out: BTreeMap<String, String> = (0..REASONS + 2)
-            .map(|i| (format!("f{i}"), format!("why {i}")))
-            .collect();
-        left_out.insert("g".into(), "why 31".into());
-        let text = reasons(&left_out);
-        assert_eq!(text.lines().nth(1), Some("      2  why 31"));
-        assert_eq!(text.lines().last(), Some("      2  for 2 other reasons"));
-        assert_eq!(text.lines().count(), REASONS + 2);
+        let left_out: BTreeMap<String, String> = [("a", "x"), ("b", "y"), ("c", "y")]
+            .map(|(f, w)| (f.to_string(), w.to_string()))
+            .into();
+        let (names, others) = parse_names("A.f\nB.g\n# 7\tunsafe\n# 2\tx\n", "A");
+        assert_eq!(names, ["A.f"]);
+        assert_eq!(
+            reasons(&left_out, &others),
+            "left out:\n      7  unsafe\n      3  x\n      2  y"
+        );
     }
 
     /// spec 040 FR102: the tracked list parses, and an entry needs a reason.

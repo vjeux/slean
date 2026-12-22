@@ -34,9 +34,6 @@ abbrev Any := Nat
 
 axiom proof (p : Prop) : p
 
-/-- The library's environment, as a term. -/
-axiom env : Environment
-
 set_option linter.unusedVariables false
 
 /-- What the terms `parse` and `expr` stand for need: the environment, and the terms of `exprs` elaborated. -/
@@ -51,6 +48,13 @@ unsafe def parseNow (cat : Name) (s : String) : Syntax :=
   match unsafeIO given.get with
   | .ok { env? := some env, .. } => (Parser.runParserCategory env cat s).toOption.getD .missing
   | _ => .missing
+
+unsafe def envNow (_ : Unit) : Environment := match unsafeIO given.get with
+  | .ok { env? := some env, .. } => env
+  | _ => unsafeCast ()
+
+/-- The library's environment. -/
+@[implemented_by envNow, noinline] opaque env (_ : Unit) : Environment
 
 /-- The syntax `s` is. -/
 @[implemented_by parseNow, noinline] opaque parse (cat : Name) (s : String) : Syntax
@@ -82,6 +86,32 @@ def exprs : List String := goals.map (·.2) ++ ["x + 1", "fun a : Nat => a + x",
   "\"a\" ++ \"b\"", "'a'", "x ^ 3 * 2 - y / 2 % 5", "¬ p ∨ False", "∃ a, a = x", "let w := x; w + 1", "match x with | 0 => 1 | n + 1 => n",
   "@Eq.rec Nat x (fun _ _ => Nat) 3 y h", "decide (x = 1)", "x == 1", "And.intro h hp", "fun n : Nat => Nat.succ_pos n", "(x : Int) - 3", "2 ^ 100 % 7",
   "BitVec.ofNat 8 x", "Nat.lt_irrefl 5", "z", "Sort 0 → Type", "fun q : Prop => q", "ST.Ref IO.RealWorld Nat"]
+
+/-- What simprocs act on: operations on literals of each type of numbers, and on other literals. -/
+def operations : List String := Id.run do
+  let numbers := [("Nat", "7", "300"), ("Int", "7", "-3"), ("Fin 5", "3", "4"), ("Rat", "7", "-3")]
+    ++ ["UInt8", "UInt16", "UInt32", "UInt64", "USize"].map ((·, "200", "100")) ++ ["Int8", "Int16", "Int32", "Int64", "ISize"].map ((·, "100", "-28"))
+  let mut out := []
+  for (t, a, b) in numbers ++ [("BitVec 8", "200#8", "100#8")] do
+    for op in ["+", "-", "*", "/", "%", "<", "≤", "=", "≠", "==", "!=", ">", "≥", "&&&", "|||", "^^^", "<<<", ">>>", "∣"] do
+      out := out ++ [s!"({a} : {t}) {op} ({b} : {t})"]
+    out := out ++ [s!"({a} : {t}) / 0", s!"({a} : {t}) % 0", s!"({b} : {t}) = {b}", s!"-({b} : {t})", s!"~~~({a} : {t})", s!"({b} : {t}) ^ 3", s!"({b} : {t}).toNat",
+      s!"({b} : {t}).toInt", s!"(({b} : {t}) : Int)", s!"decide (({a} : {t}) < {b})", s!"max ({a} : {t}) {b}", s!"min ({a} : {t}) {b}", s!"({a} : {t}) <<< 3", s!"({a} : {t}) >>> 2",
+      s!"Nat.gcd ({a} : {t}) {b}", s!"({a} : {t}) + x", s!"x + ({a} : {t})", s!"({a} : {t}).toFin", s!"({a} : {t}).toBitVec", s!"({a} : {t}).toUInt8", s!"({a} : {t}).natAbs",
+      s!"({b} : {t}).neg", s!"({b} : {t}).succ", s!"({b} : {t}).pred", s!"({b} : {t}).toNat?", s!"({b} : {t}).ofNat 5", s!"({a} : {t}).tdiv {b}", s!"({a} : {t}).fmod {b}", s!"({a} : {t}).bmod 7"]
+  return out ++ ["x + 2 + 3", "x + 5 = 7", "x + 7 = 5", "x + 2 ≤ 3 + x", "x + 5 - 2", "x + 2 - 5", "2 + x = y + 5", "Nat.succ x", "Nat.succ x = Nat.succ y", "Nat.succ (x + 2)", "x < x + 1",
+    "(200#8).setWidth 4", "(200#8).zeroExtend 16", "(200#8).signExtend 16", "(200#8).extractLsb 5 2", "(200#8).extractLsb' 2 3", "(200#8) ++ (5#3)", "(200#8).getLsbD 3", "(200#8).getMsbD 3",
+    "(200#8)[3]", "(200#8).rotateLeft 3", "(200#8).rotateRight 11", "(200#8).slt 5#8", "(200#8).sle 5#8", "(200#8).ult 5#8", "(200#8).ule 5#8", "(200#8).udiv 7#8", "(200#8).umod 7#8", "(200#8).sdiv 7#8",
+    "(200#8).srem 7#8", "(200#8).smod 7#8", "(200#8).smtUDiv 0#8", "(200#8).smtSDiv 0#8", "(200#8).sshiftRight 3", "(200#8).shiftLeft 3", "(200#8).ushiftRight 3", "(200#8).replicate 2", "BitVec.allOnes 8",
+    "BitVec.ofInt 8 (-3)", "BitVec.ofFin (3 : Fin 256)", "(200#8).cpop", "(200#8).clz", "(200#8).toInt",
+    "\"a\" ++ \"b\"", "\"ab\" = \"ab\"", "\"ab\" < \"b\"", "\"ab\" == \"b\"", "\"ab\" != \"b\"", "\"ab\" ≤ \"b\"", "\"ab\".toList", "String.ofList ['a', 'b']", "\"ab\".push 'c'", "String.singleton 'c'", "\"ab\".length",
+    "'a'.toNat", "'a' = 'b'", "'a' < 'b'", "'a' == 'b'", "'a'.val", "'a'.toUpper", "'a'.isDigit", "Char.ofNat 97", "Char.ofNatAux 97 (by decide)", "'a'.toString", "toString 'a'", "'a' ≤ 'b'", "'a' ≠ 'b'",
+    "[1, 2, 3][1]", "[1, 2, 3][5]?", "[1, 2, 3][5]!", "#[1, 2, 3][1]", "#[1, 2, 3][5]?", "#[1, 2, 3][5]!", "#[1, 2, 3].size", "#[1, 2].push 3", "[1, 2, 3].length", "List.replicate 3 x", "List.range 3", "#[1, 2, 3].getD 5 0",
+    "if 1 = 1 then x else y", "if h : 1 = 2 then x else y", "if x = x then 1 else 2", "true && false", "!true", "true = false", "(true : Prop)", "decide True", "(True ∧ p)", "(p ↔ p)", "(p → p)", "x = x", "HEq x x", "¬ True", "True → p",
+    "∃ a, a = 3 ∧ p", "∃ a, a + 1 = 5", "∃ a b, a = b ∧ b = 3", "∀ a, a = 3 → p", "fun a => a + (2 + 3)", "Option.some 3 = none", "(1, 2) = (1, 3)", "(1, 2).2", "Sum.inl 3 = (Sum.inr 4 : Nat ⊕ Nat)",
+    "Nat.gcd 12 18", "Nat.lcm 4 6", "Nat.log2 300", "Nat.sqrt 300", "2 ^ 10", "2 ^ 100000", "Int.emod (-7) 2", "Int.ediv (-7) 2", "Int.toNat (-7)", "Int.natAbs (-7)", "Int.sign (-7)", "Int.negSucc 3", "Int.ofNat 3", "Int.pow (-2) 5",
+    "Fin.val (3 : Fin 5)", "Fin.last 4", "Fin.castSucc (3 : Fin 5)", "Fin.succ (3 : Fin 5)", "Fin.rev (3 : Fin 5)", "Fin.castLE (by decide) (3 : Fin 5) = (3 : Fin 7)", "Fin.natAdd 2 (3 : Fin 5)", "Fin.addNat (3 : Fin 5) 2",
+    "Fin.subNat 2 (3 : Fin 5) (by decide)", "Fin.pred (3 : Fin 5) (by decide)", "Fin.xor (3 : Fin 5) 4", "Fin.ofNat 5 12", "Fin.mk 3 (by decide : 3 < 5)", "(3 : Fin 5) = 4", "x ∣ 0", "3 ∣ 9", "3 ∣ 10", "(3 : Int) ∣ -9"]
 
 /-- Text by syntax category. -/
 def syntaxes : List (Name × String) := ["x + 1", "fun a => a", "h.symm", "by simp", "⟨x, h⟩", "(x : Nat)", "[x, 2]", "f x", "if x = 1 then 2 else 3",
@@ -129,6 +159,10 @@ def table : List (String × List String) := [
   ("FloatArray", ["⟨#[]⟩", "⟨#[1.5, -2.0, 0.1]⟩"]),
   ("String.Pos.Raw", ["⟨0⟩", "⟨1⟩", "⟨2⟩", "⟨3⟩", "⟨5⟩", "⟨100⟩", "⟨2147483648⟩", "⟨4294967296⟩", "⟨9223372036854775807⟩",
     "⟨9223372036854775808⟩", "⟨18446744073709551615⟩", "⟨18446744073709551616⟩", "⟨18446744073709551617⟩"]),
+  ("Lean.Parser.ParserFn", ["Lean.Parser.identFn", "Lean.Parser.numLitFn", "Lean.Parser.whitespace", "Lean.Parser.errorFn \"no\"",
+    "(Lean.Parser.termParser).fn"]),
+  ("Lean.Parser.Parser", ["Lean.Parser.ident", "Lean.Parser.numLit", "Lean.Parser.termParser", "Lean.Parser.symbol \"+\"", "Lean.Parser.many Lean.Parser.ident",
+    "Lean.Parser.optional Lean.Parser.strLit", "Lean.Parser.Tactic.tacticSeq"]),
   ("Lean.MVarId", ["⟨`g⟩", "⟨`g2⟩", "⟨`g3⟩", "⟨`g4⟩", "⟨`g5⟩", "⟨`g6⟩", "⟨`m⟩", "⟨`none⟩"]),
   ("Lean.FVarId", ["⟨`h⟩", "⟨`x⟩", "⟨`xs⟩", "⟨`hp⟩", "⟨`z⟩", "⟨`none⟩"]),
   ("Lean.LocalContext", ["Calls.variables", "{}"]),
@@ -187,7 +221,7 @@ def table : List (String × List String) := [
   ("Std.Sat.AIG Nat", ["Std.Sat.AIG.empty", "(Std.Sat.AIG.empty.mkAtomCached 3).aig",
     "((Std.Sat.AIG.empty.mkAtomCached 3).aig.mkAtomCached 18446744073709551616).aig"]),
   ("Std.Http.Config", ["{}"]),
-  ("Lean.Environment", ["Calls.env"]),
+  ("Lean.Environment", ["Calls.env ()"]),
   ("Std.TreeMap Nat Nat compare", ["{}", "Std.TreeMap.ofList [(1, 2), (3, 4), (18446744073709551616, 5)] compare"]),
   ("Std.TreeSet Nat compare", ["{}", "Std.TreeSet.ofList [1, 3, 18446744073709551616] compare"]),
   ("Lean.PersistentArray Nat", ["{}", "(List.range 40).toPArray'", "(List.range 1100).toPArray'"]),
@@ -235,6 +269,8 @@ structure State where
   lists : Std.HashMap Expr (Option ((Any → Any) × Expr)) := {}
   /-- whether the function's result is an action: a bound variable outside its binder is no term to act on -/
   acts : Bool := false
+  /-- those of `operations` that are terms, once a simproc is called -/
+  operations? : Option (Array Expr) := none
   /-- a type's values, by how deep their constructors go: another order of calls finds the same ones -/
   values : Std.HashMap (ExprStructEq × Nat × Bool) (Array Expr) := {}
   thunks : Std.HashMap Expr (Unit → Any) := {}
@@ -258,7 +294,9 @@ structure Ctx where
 abbrev M := ReaderT Ctx (StateRefT State MetaM)
 
 /-- The monads whose actions this program runs: Lean's own, whose steps are no input or output. -/
-def monads : List Name := [``CoreM, ``MetaM, ``Term.TermElabM, ``Tactic.TacticM, ``Command.CommandElabM]
+def monads : List Name := [``CoreM, ``MetaM, ``Term.TermElabM, ``Tactic.TacticM, ``Command.CommandElabM, ``MacroM, ``Meta.Simp.SimpM, ``Meta.Sym.SymM,
+  ``Meta.Sym.Simp.SimpM, ``Meta.Sym.DSimp.DSimpM, ``Meta.Grind.GrindM, ``Meta.Grind.GoalM, ``Tactic.Grind.GrindTacticM, ``Elab.Do.DoElabM,
+  ``PrettyPrinter.Delaborator.DelabM, ``PrettyPrinter.FormatterM, ``PrettyPrinter.ParenthesizerM]
 
 /-- `t`, unfolded until it is an action of one of `monads`, or of one with a context or a state above it; `none`: it
 is none. -/
@@ -296,12 +334,20 @@ def renumber (s : String) : String := Id.run do
     s := out
   return s
 
-/-- `act` among `variables`, with `goals`. -/
+/-- `act` among `variables`, with `goals`, from a state that nothing done before has a part in: which names, macro
+scopes and metavariables this program took by then is not what is compared. -/
 def among {α : Type} (act : MetaM α) : MetaM α := do
   let exprs := (← given.get).exprs
-  modifyMCtx fun m => goals.foldl (init := (m.addExprMVarDecl ⟨`m⟩ .anonymous variables #[] (mkConst ``Nat)).addLevelMVarDecl ⟨`m⟩)
-    fun m (n, t) => m.addExprMVarDecl ⟨n⟩ n variables #[] (exprs.getD t default) .syntheticOpaque
-  withLCtx variables #[] act
+  modifyThe Core.State fun s => { s with ngen := {}, nextMacroScope := 1000, infoState := {}, traceState := {}, messages := {}, cache := {} }
+  let empty := (({} : MetavarContext).addExprMVarDecl ⟨`m⟩ .anonymous variables #[] (mkConst ``Nat)).addLevelMVarDecl ⟨`m⟩
+  let mctx := goals.foldl (init := empty) fun m (n, t) => m.addExprMVarDecl ⟨n⟩ n variables #[] (exprs.getD t default) .syntheticOpaque
+  set ({ mctx } : Meta.State)
+  withCurrHeartbeats <| withTheReader Core.Context (fun c => { c with currMacroScope := 999 }) <| withLCtx variables #[] act
+
+/-- The directory of the Lean that runs this. -/
+def toolchain : MetaM String := do
+  let lean ← (IO.appPath : IO _)
+  return ((lean.parent.bind (·.parent)).getD lean).toString
 
 /-- `value`, compiled and run. -/
 unsafe def eval (value : Expr) : M Any :=
@@ -316,10 +362,7 @@ def closed (e : Expr) : MetaM Expr := do
 /-- A function that makes `e` anew at each call. -/
 unsafe def thunk (e : Expr) : M (Unit → Any) := do
   if let some t := (← get).thunks[e]? then return t
-  let t : Unit → Any ← if e.isConstOf ``env then do
-      let env ← getEnv
-      pure fun _ => unsafeCast env
-    else pure (unsafeCast (← eval (.lam `u (mkConst ``Unit) e .default)))
+  let t : Unit → Any := unsafeCast (← eval (.lam `u (mkConst ``Unit) e .default))
   modify fun s => { s with thunks := s.thunks.insert e t }
   return t
 
@@ -423,15 +466,27 @@ unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any
   if let some t ← action? type then
     -- an action: what it gives or throws and what it logs, run from the same state each time
     let a := t.appArg!
-    let run (act : MetaM Any) : M String := do
+    let say (act : MetaM String) : M String := do
       let core ← getThe Core.State
       let known ← getThe Meta.State
-      set { core with messages := {} }
-      let said ← tryCatchRuntimeEx (do showIt a (← among act) (fuel - 1)) fun e => return s!"throws {← e.toMessageData.toString}"
+      let said ← tryCatchRuntimeEx (among act) fun e => return s!"throws {← e.toMessageData.toString}"
       let logged ← (← getThe Core.State).messages.toList.mapM (·.toString)
       set core
       set known
       return renumber (", logs ".intercalate (said :: logged))
+    let ctx ← read
+    let run (act : MetaM Any) : M String := do
+      let state ← get
+      say do return (← ((showIt a (← act) (fuel - 1) : M String).run ctx).run' state)
+    -- the same on several terms or texts
+    let each {α : Type} (xs : List α) (f : α → MetaM String) : MetaM String := do
+      let state ← saveState
+      let mut out := #[]
+      for x in xs do
+        state.restore
+        out := out.push (← tryCatchRuntimeEx (f x) fun e => return s!"throws {← e.toMessageData.toString}")
+      return "\n; ".intercalate out.toList
+    let stxs := syntaxes.map fun (cat, s) => parse cat s
     let first (t : Expr) : M Any := do
       let v ← match ← try some <$> closed (← mkDefault t) catch _ => pure none with
         | some v => pure v
@@ -447,12 +502,40 @@ unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any
       let (v, _) ← (unsafeCast x : Tactic.TacticM Any) { elaborator := .anonymous } |>.run { goals := goals.map fun (n, _) => ⟨n⟩ }
       return v
     | ``Command.CommandElabM, _ => return ← run do
-      let ctx : Command.Context := { fileName := "calls", fileMap := default, snap? := none, cancelTk? := none }
-      match ← liftM (m := BaseIO) ((unsafeCast x : Command.CommandElabM Any) ctx |>.run (Command.mkState (← getEnv))).toBaseIO with
+      let ctx : Command.Context := { fileName := "calls", fileMap := default, snap? := none, cancelTk? := none, currMacroScope := 999 }
+      let state := { Command.mkState (← getEnv) with nextMacroScope := 1000 }
+      match ← liftM (m := BaseIO) ((unsafeCast x : Command.CommandElabM Any) ctx |>.run state).toBaseIO with
       | .ok (v, s) =>
         modifyThe Core.State fun c => { c with env := s.env, messages := s.messages }
         return v
       | .error e => throw e
+    | ``MacroM, _ => return ← run <| Term.TermElabM.run' (liftMacroM (unsafeCast x : MacroM Any))
+    | ``Simp.SimpM, _ => return ← run do
+      let ctx ← Simp.mkContext (simpTheorems := #[← getSimpTheorems]) (congrTheorems := ← getSimpCongrTheorems)
+      return (← Simp.SimpM.run ctx (k := (unsafeCast x : Simp.SimpM Any))).1
+    | ``Sym.SymM, _ => return ← run <| Sym.SymM.run (unsafeCast x : Sym.SymM Any)
+    | ``Sym.Simp.SimpM, _ => return ← run <| Sym.SymM.run <| Sym.Simp.SimpM.run' (unsafeCast x : Sym.Simp.SimpM Any)
+    | ``Sym.DSimp.DSimpM, _ => return ← run <| Sym.SymM.run <| Sym.DSimp.DSimpM.run' (unsafeCast x : Sym.DSimp.DSimpM Any)
+    | ``Grind.GrindM, _ => return ← run do Grind.GrindM.run (unsafeCast x : Grind.GrindM Any) (← Grind.mkDefaultParams {})
+    | ``Grind.GoalM, _ => return ← run do
+      Grind.GrindM.runAtGoal ⟨`g⟩ (← Grind.mkDefaultParams {}) fun goal => return (← (unsafeCast x : Grind.GoalM Any).run goal).1
+    | ``Tactic.Grind.GrindTacticM, _ => return ← run <| Term.TermElabM.run' do
+      let act : Tactic.TacticM Any := do
+        return (← Tactic.Grind.GrindTacticM.runAtGoal ⟨`g⟩ (← Grind.mkDefaultParams {}) (unsafeCast x : Tactic.Grind.GrindTacticM Any)).1
+      let (v, _) ← act { elaborator := .anonymous } |>.run { goals := [⟨`g⟩] }
+      return v
+    | ``Elab.Do.DoElabM, _ => return ← run <| Term.TermElabM.run' do
+      (unsafeCast x : Elab.Do.DoElabM Any).run (← Elab.Do.mkContext (some (.app (mkConst ``Option [.zero]) (mkConst ``Nat))))
+    | ``PrettyPrinter.Delaborator.DelabM, _ => return ← say do
+      let known := (← given.get).exprs
+      let state := {}
+      each exprs fun e => do
+        let (v, _) ← PrettyPrinter.delabCore (known.getD e default) {} (unsafeCast x : PrettyPrinter.Delaborator.DelabM Any)
+        ((showIt a v (fuel - 1) : M String).run ctx).run' state
+    | ``PrettyPrinter.FormatterM, _ => return ← say <| each stxs fun s => do
+      return (← PrettyPrinter.format (do let _ ← (unsafeCast x : PrettyPrinter.FormatterM Any)) s).pretty
+    | ``PrettyPrinter.ParenthesizerM, _ => return ← say <| each stxs fun s => do
+      return toString (repr (← PrettyPrinter.parenthesize (do let _ ← (unsafeCast x : PrettyPrinter.ParenthesizerM Any)) s))
     | ``ReaderT, #[r, m, a] => return ← showIt (.app m a) ((unsafeCast x : Any → Any) (← first r)) (fuel - 1)
     | _, args =>
       let ref ← IO.mkRef (← first args[1]!)
@@ -467,6 +550,14 @@ unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any
       pure s
   if let some sh := sh then return sh x
   if type.isConstOf ``Environment then return "an environment"
+  if type.isConstOf ``Parser.Parser then
+    -- what it makes of each text
+    let env ← getEnv
+    let mut out := #[]
+    for t in "" :: "x" :: "0x1F \"a\" 'b' `c 1.5e3" :: "-- a comment\n/- b -/ y" :: "x\n  + y" :: syntaxes.map (·.2) do
+      let s := (unsafeCast x : Parser.Parser).fn.run (Parser.mkInputContext t "<input>") { env, options := {} } (Parser.getTokenTable env) (Parser.mkParserState t)
+      out := out.push s!"{s.pos} {s.stxStack.toSubarray.toArray.map repr}{(s.errorMsg.map toString).getD ""}"
+    return "\n; ".intercalate out.toList
   -- (the elaborator's own: what it keeps from question to question, and how many names it has made)
   if [``Core.State, ``Meta.State, ``Term.State, ``Command.State].any type.isConstOf then return "a state"
   -- (any object, which Lean calls a number)
@@ -517,25 +608,42 @@ partial def strip (t : Expr) : Expr :=
   let t := t.cleanupAnnotations
   if t.isAppOfArity ``optParam 2 || t.isAppOfArity ``autoParam 2 then strip t.appFn!.appArg! else t
 
-/-- The definitions of `Init` and `Std` (or of the modules below `root`) whose results are plain values. -/
-def callable (roots : List Name) : MetaM (Array Name) := do
+/-- Why nobody calls `n` by its name: Lean made it from a type or from a `match`, and puts it into its users' code. -/
+def made? (env : Environment) (n : Name) : Bool :=
+  isMatcherCore env n || isAuxRecursor env n || isNoConfusion env n || isRecCore env n || match n with
+    | .str p s => s == "splitter" || s == "_sizeOf_inst" || s == "_default" || s == "_inhabitedDefault" || s == "noConfusionType" || s == "ctorIdx"
+      || s == "ctorElim" || s == "ctorElimType" || s == "elim" && env.isConstructor p || s.startsWith "match_" || s.startsWith "_sizeOf_" || s.startsWith "_sparseCasesOn"
+      || s.startsWith "brecOn" || s.startsWith "below" || s.startsWith "casesOn" || (match p with | .str _ s => s.startsWith "brecOn" || s.startsWith "match_" | _ => false)
+    | _ => false
+
+/-- The definitions of the modules below `roots` to call, and how many others there are, by why. -/
+def callable (roots : List Name) : MetaM (Array Name × Std.HashMap String Nat) := do
   let outside := [``EIO, ``BaseIO, ``IO, ``ST, ``EST]
   let env ← getEnv
   let mut out := #[]
+  let mut others : Std.HashMap String Nat := {}
   for m in env.header.moduleNames, d in env.header.moduleData do
     unless roots.any (·.isPrefixOf m) do continue
     for n in d.constNames, c in d.constants do
-      if n.isInternalDetail && !isPrivateName n then continue
       unless c matches .defnInfo _ | .opaqueInfo _ do continue
-      if c.isUnsafe || isNoncomputable env n then continue
-      let ok ← try forallBoundedTelescope c.type (← arity c.type) fun _ r => do
-          if (← action? r).isSome then return true
-          if r.isSort then return false
-          if ← isProp r then return false
-          return !outside.contains (r.getAppFn.constName?.getD .anonymous)
-        catch _ => pure false
-      if ok then out := out.push n
-  return out
+      let why? ← do
+        if made? env n then pure (some "made from a type or a match, and put into its users' code")
+        else if n.isInternalDetail && !isPrivateName n then pure (some "a part of another definition")
+        else if c.isUnsafe then pure (some "unsafe")
+        else if isNoncomputable env n then pure (some "noncomputable")
+        else try forallBoundedTelescope c.type (← arity c.type) fun xs r => do
+          if (← action? r).isSome then return none
+          if r.isSort then return some "makes a type"
+          if ← isProp r then return some "a proof"
+          if outside.contains (r.getAppFn.constName?.getD .anonymous) then return some "input or output"
+          -- (an action's own argument)
+          if ← xs.anyM fun x => return (← inferType x).isAppOf ``Void then return some "input or output"
+          return none
+        catch _ => pure (some "a type that is none")
+      match why? with
+      | some why => others := others.insert why (others.getD why 0 + 1)
+      | none => out := out.push n
+  return (out, others)
 
 /-- The table's values of type `t`. -/
 def listed? (t : Expr) : M (Option (Array Expr)) := do
@@ -898,6 +1006,24 @@ def next (ps : Array Place) (choice : Array Nat) (of : Array Nat) : Option (Arra
     choice := choice.set! i 0
   return none
 
+/-- What a simproc of type `type` is called with, beside the usual terms; `none`: it is no simproc. -/
+unsafe def simprocTerms? (type : Expr) : M (Option (Array Expr)) := do
+  let .forallE _ d r _ ← whnfForall type | return none
+  unless d.isConstOf ``Expr && [``Simp.SimpM, ``Sym.Simp.SimpM, ``Sym.DSimp.DSimpM].any r.isAppOf do return none
+  if let some es := (← get).operations? then return some es
+  let mut out := #[]
+  for o in operations do
+    let .ok stx := Parser.runParserCategory (← getEnv) `term o | continue
+    let e ← try withLCtx variables #[] do some <$> (Term.elabTermAndSynthesize stx none).run' catch _ => pure none
+    let some e := e | continue
+    let e ← instantiateMVars e
+    if e.hasSorry || e.hasMVar then continue
+    given.modify fun g => { g with exprs := g.exprs.insert o e }
+    out := out.push (mkApp (mkConst ``expr) (mkStrLit o))
+  modifyThe Core.State fun s => { s with messages := {} }
+  modify ({ · with operations? := some out })
+  return some out
+
 /-- The arguments of one call, and its type. `odd`: values written by hand, and instances that keep no law. -/
 unsafe def pick (type : Expr) (ps : Array Place) (choice : Array Nat) (seed : UInt64) (call : Nat) (odd : Bool := false) :
     M (Except Lack (Array Expr × Expr)) := do
@@ -953,7 +1079,7 @@ unsafe def pick (type : Expr) (ps : Array Place) (choice : Array Nat) (seed : UI
           return .error { why := s!"no value: {a.getAppFn.constName?.getD (if a.isForall then `function else `other)}", types := place.uses }
         let h := mixHash (mixHash seed (hash i)) (hash (call * 7919 + i))
         -- the first calls go through the longest list in order
-        pure (if call < vs.size && i % 2 == call % 2 then vs[(call + i) % vs.size]! else vs[h.toNat % vs.size]!)
+        pure (if call < vs.size && (i % 2 == call % 2 || ps.size == 1) then vs[(call + i) % vs.size]! else vs[h.toNat % vs.size]!)
     args := args.push v
     ty ← next (ty.bindingBody!.instantiate1 v)
     i := i + 1
@@ -1010,6 +1136,9 @@ unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
     choice := c
   if choices.isEmpty then leave why
   let fn ← eval (← closed f)
+  let terms := (← simprocTerms? type).getD #[]
+  -- (without a parameter, the same again and again)
+  let calls := if ps.isEmpty then min calls 2 else calls + terms.size
   for n in [from_ - base:calls] do
     let call := base + n
     if skip.contains call then continue
@@ -1017,7 +1146,10 @@ unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
     let hand ← if n % 3 == 1 then
         try pick type ps types seed n (odd := true) catch _ => pure (.error { why := "" })
       else pure (.error { why := "" })
-    let .ok (args, ty) ← if hand matches .ok _ then pure hand else pick type ps types seed n | continue
+    let own ← match terms[n]? with
+      | some e => pure (.ok (#[e], (← whnfForall type).bindingBody!.instantiate1 e))
+      | none => if hand matches .ok _ then pure hand else pick type ps types seed n
+    let .ok (args, ty) := own | continue
     let line := s!"{name} #{call} {" ".intercalate (← args.toList.mapM fun a => do return s!"({← text a})")}"
     let mut objs := #[]
     for a in args do
@@ -1025,6 +1157,7 @@ unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
     out.putStrLn s!"> {call}\t{line}"; out.flush
     let kept := if n % 2 == 1 then objs else #[]
     let answer ← showIt (fun t n => return (← valuesOf t).extract 0 n) ty (applyAll fn objs)
+    let answer := answer.replace (← toolchain) "<toolchain>"
     let answer := if answer.length > 4000 then s!"{answer.take 4000}… {answer.length} {hash answer}" else answer
     out.putStrLn s!"< {call}\t{(answer.replace "\\" "\\\\").replace "\n" "\\n"}"; out.flush
     if (hide kept).size > 1000 then out.putStrLn "never"
@@ -1083,7 +1216,9 @@ unsafe def run : Command.CommandElabM Unit := do
   let out := IO.FS.Stream.ofHandle (← IO.FS.Handle.mk "/dev/stdout" .write)
   let args := ((← IO.getEnv "CALLS").getD "").splitOn "\t"
   if let ["list", roots] := args then
-    for n in ← Command.liftTermElabM (callable ((roots.splitOn ",").map String.toName)) do out.putStrLn (toString n)
+    let (names, others) ← Command.liftTermElabM (callable ((roots.splitOn ",").map String.toName))
+    for n in names do out.putStrLn (toString n)
+    for (why, k) in others do out.putStrLn s!"# {k}\t{why}"
     out.flush
     return
   let ["run", list, param, calls, seed, first, from_, skip] := args | throwError "CALLS: {args}"
