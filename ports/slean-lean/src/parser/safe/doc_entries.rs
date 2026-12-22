@@ -104,23 +104,6 @@ pub fn block_ctxt_for_doc_string(
         pos_usize(&end),
     )
 }
-<<<<<<< branch
-/// `blockTrailingWs`.
-#[lean_obj::lean_export(
-    "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockTrailingWs",
-    boxed
-)]
-pub fn block_trailing_ws(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState {
-    d::block_trailing_ws(ctxt, c, s)
-}
-/// `blockSepFallback`.
-#[lean_obj::lean_export(
-    "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockSepFallback",
-    boxed
-)]
-pub fn block_sep_fallback(base: &Nat, c: ParserContext, s: ParserState) -> ParserState {
-    d::block_sep_fallback(usize_of(base), &c, s)
-}
 /// `minContentIndent?`.
 #[lean_obj::lean_export("Lean.Doc.Parser.minContentIndent?")]
 pub fn min_content_indent_q(text: FileMap, start: PosRaw, end: PosRaw) -> lean_types::Option<Nat> {
@@ -138,107 +121,6 @@ pub fn doc_string_base_column(text: FileMap, open_pos: &PosRaw, start: PosRaw, e
         pos_usize(&end),
     ))
 }
-/// `atDocStart`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atDocStart", boxed)]
-pub fn at_doc_start(ctxt: &BlockCtxt, c: ParserContext, p: &PosRaw) -> bool {
-    d::at_doc_start(ctxt, &c, pos_usize(p))
-}
-/// `atBolAt`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBolAt", boxed)]
-pub fn at_bol_at(ctxt: &BlockCtxt, c: ParserContext, p: PosRaw) -> bool {
-    d::at_bol_at(ctxt, &c, pos_usize(&p))
-}
-/// `atBol`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBol", boxed)]
-pub fn at_bol(ctxt: &BlockCtxt, c: ParserContext, s: ParserState) -> bool {
-    d::at_bol(ctxt, &c, &s)
-}
-/// `atBaseColumn`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBaseColumn", boxed)]
-pub fn at_base_column(ctxt: &BlockCtxt, c: ParserContext, p: &PosRaw) -> bool {
-    d::at_base_column(ctxt, &c, pos_usize(p))
-}
-/// `bol`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.bol", boxed)]
-pub fn bol(ctxt: &BlockCtxt, c: ParserContext, s: ParserState) -> ParserState {
-    d::bol(ctxt, &c, s)
-}
-/// `bolThen`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.bolThen", boxed)]
-pub fn bol_then(
-    ctxt: &BlockCtxt,
-    p: Obj,
-    description: LString,
-    c: ParserContext,
-    s: ParserState,
-) -> ParserState {
-    d::bol_then(ctxt, &cl(&p), &description, &c, s)
-}
-||||||| base
-/// `blockTrailingWs`.
-#[lean_obj::lean_export(
-    "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockTrailingWs",
-    boxed
-)]
-pub fn block_trailing_ws(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState {
-    d::block_trailing_ws(ctxt, c, s)
-}
-/// `blockSepFallback`.
-#[lean_obj::lean_export(
-    "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockSepFallback",
-    boxed
-)]
-pub fn block_sep_fallback(base: &Nat, c: ParserContext, s: ParserState) -> ParserState {
-    d::block_sep_fallback(usize_of(base), &c, s)
-}
-/// `minContentIndent`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.minContentIndent")]
-pub fn min_content_indent(text: FileMap, start: PosRaw, end: PosRaw, init: Nat) -> Nat {
-    Nat::small(d::min_content_indent(
-        &text,
-        pos_usize(&start),
-        pos_usize(&end),
-        usize_of(&init),
-    ))
-}
-/// `atDocStart`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atDocStart", boxed)]
-pub fn at_doc_start(ctxt: &BlockCtxt, c: ParserContext, p: &PosRaw) -> bool {
-    d::at_doc_start(ctxt, &c, pos_usize(p))
-}
-/// `atBolAt`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBolAt", boxed)]
-pub fn at_bol_at(ctxt: &BlockCtxt, c: ParserContext, p: PosRaw) -> bool {
-    d::at_bol_at(ctxt, &c, pos_usize(&p))
-}
-/// `atBol`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBol", boxed)]
-pub fn at_bol(ctxt: &BlockCtxt, c: ParserContext, s: ParserState) -> bool {
-    d::at_bol(ctxt, &c, &s)
-}
-/// `atBaseColumn`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBaseColumn", boxed)]
-pub fn at_base_column(ctxt: &BlockCtxt, c: ParserContext, p: &PosRaw) -> bool {
-    d::at_base_column(ctxt, &c, pos_usize(p))
-}
-/// `bol`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.bol", boxed)]
-pub fn bol(ctxt: &BlockCtxt, c: ParserContext, s: ParserState) -> ParserState {
-    d::bol(ctxt, &c, s)
-}
-/// `bolThen`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.bolThen", boxed)]
-pub fn bol_then(
-    ctxt: &BlockCtxt,
-    p: Obj,
-    description: LString,
-    c: ParserContext,
-    s: ParserState,
-) -> ParserState {
-    d::bol_then(ctxt, &cl(&p), &description, &c, s)
-}
-=======
->>>>>>> main
 
 // Part 7.
 

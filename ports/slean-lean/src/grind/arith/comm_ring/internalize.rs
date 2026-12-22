@@ -140,27 +140,6 @@ pub fn get_type_q(e: &Expr) -> LOption<Expr> {
     LOption::none()
 }
 
-<<<<<<< branch
-/// The export of `getType?`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.getType?",
-    boxed
-)]
-pub fn entry_get_type_q(e: &Expr) -> LOption<Expr> {
-    get_type_q(e)
-}
-
-||||||| base
-/// The export of `getType?` (the term owned).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.getType?"
-)]
-pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
-    get_type_q(&e)
-}
-
-=======
->>>>>>> main
 /// `isForbiddenParent parent?` (private): a parent that is itself an operation the solver
 /// handles, or a division or modulus.
 #[lean_obj::lean_export(

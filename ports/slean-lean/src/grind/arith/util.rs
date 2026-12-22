@@ -156,12 +156,15 @@ pub fn is_inst_add_nat(e: &Expr) -> bool {
         _ => false,
     }
 }
-
-/// `isInstLENat e`: `e.isConstOf ``instLENat`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isInstLENat", boxed)]
-pub fn is_inst_le_nat(e: &Expr) -> bool {
-    is_const_of(e, INST_LE_NAT.get())
+||||||| base
+/// `isInstAddNat e`: `e` is `@instHAdd Nat instAddNat`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isInstAddNat", boxed)]
+pub fn is_inst_add_nat(e: Expr) -> bool {
+    inst_add_nat(&e)
 }
+=======
+>>>>>>> main
+<<<<<<< branch
 
 /// `isNatAdd? e`: `some (a, b)` when `e` is `@HAdd.hAdd Nat Nat Nat (instHAdd Nat instAddNat) a b`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNatAdd?", boxed)]
@@ -174,53 +177,7 @@ pub fn is_nat_add_q(e: &Expr) -> LOption<Prod<Expr, Expr>> {
         _ => LOption::none(),
     }
 }
-
-/// `isNatAdd e`: `e` is `@HAdd.hAdd _ _ _ (instHAdd Nat instAddNat) _ _`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNatAdd", boxed)]
-pub fn is_nat_add(e: &Expr) -> bool {
-    let (head, args) = spine(e);
-    matches!(app_of(&head, &args, HADD.get(), 6), Some([_, _, _, i, _, _]) if is_inst_add_nat(i))
-}
-
-/// `isNatNum? e`: `some k` when `e` is `@OfNat.ofNat Nat _ (instOfNatNat k)` with `k` a literal.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNatNum?", boxed)]
-pub fn is_nat_num_q(e: &Expr) -> LOption<Nat> {
-    let Some(inst) = of_nat_inst(e) else {
-        return LOption::none();
-    };
-    let (head, args) = spine(&inst);
-    let Some([k]) = app_of(&head, &args, INST_OF_NAT_NAT.get(), 1) else {
-        return LOption::none();
-    };
-    match k.view() {
-        ExprView::Lit { a0 } => match a0.view() {
-            LiteralView::NatVal { val } => LOption::some(val.clone()),
-            _ => LOption::none(),
-        },
-        _ => LOption::none(),
-    }
-}
-
 ||||||| base
-/// `isInstAddNat e`: `e` is `@instHAdd Nat instAddNat`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isInstAddNat", boxed)]
-pub fn is_inst_add_nat(e: Expr) -> bool {
-    inst_add_nat(&e)
-}
-
-fn inst_add_nat(e: &Expr) -> bool {
-    let (head, args) = spine(e);
-    match app_of(&head, &args, INST_HADD.get(), 2) {
-        Some([a, b]) => is_nat_type(a) && is_const_of(b, INST_ADD_NAT.get()),
-        _ => false,
-    }
-}
-
-/// `isInstLENat e`: `e.isConstOf ``instLENat`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isInstLENat", boxed)]
-pub fn is_inst_le_nat(e: &Expr) -> bool {
-    is_const_of(e, INST_LE_NAT.get())
-}
 
 /// `isNatAdd? e`: `some (a, b)` when `e` is `@HAdd.hAdd Nat Nat Nat (instHAdd Nat instAddNat) a b`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNatAdd?")]
@@ -233,6 +190,17 @@ pub fn is_nat_add_q(e: Expr) -> LOption<Prod<Expr, Expr>> {
         _ => LOption::none(),
     }
 }
+=======
+>>>>>>> main
+<<<<<<< branch
+
+/// `isNatAdd e`: `e` is `@HAdd.hAdd _ _ _ (instHAdd Nat instAddNat) _ _`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNatAdd", boxed)]
+pub fn is_nat_add(e: &Expr) -> bool {
+    let (head, args) = spine(e);
+    matches!(app_of(&head, &args, HADD.get(), 6), Some([_, _, _, i, _, _]) if is_inst_add_nat(i))
+}
+||||||| base
 
 /// `isNatAdd e`: `e` is `@HAdd.hAdd _ _ _ (instHAdd Nat instAddNat) _ _`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNatAdd", boxed)]
@@ -240,26 +208,6 @@ pub fn is_nat_add(e: Expr) -> bool {
     let (head, args) = spine(&e);
     matches!(app_of(&head, &args, HADD.get(), 6), Some([_, _, _, i, _, _]) if inst_add_nat(i))
 }
-
-/// `isNatNum? e`: `some k` when `e` is `@OfNat.ofNat Nat _ (instOfNatNat k)` with `k` a literal.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNatNum?")]
-pub fn is_nat_num_q(e: Expr) -> LOption<Nat> {
-    let Some(inst) = of_nat_inst(&e) else {
-        return LOption::none();
-    };
-    let (head, args) = spine(&inst);
-    let Some([k]) = app_of(&head, &args, INST_OF_NAT_NAT.get(), 1) else {
-        return LOption::none();
-    };
-    match k.view() {
-        ExprView::Lit { a0 } => match a0.view() {
-            LiteralView::NatVal { val } => LOption::some(val.clone()),
-            _ => LOption::none(),
-        },
-        _ => LOption::none(),
-    }
-}
-
 =======
 >>>>>>> main
 /// `isArithTerm e`: `e` is an application of an arithmetic operation, a numeral or a cast.

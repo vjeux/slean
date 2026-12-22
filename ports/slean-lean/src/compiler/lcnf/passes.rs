@@ -8,14 +8,8 @@ use crate::core::rt::core_m::CoreOps;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
-<<<<<<< branch
-use lean_types::init::prelude::NameApi as _;
-use lean_types::lean::compiler::lcnf::basic::{Decl, Purity};
-||||||| base
-use lean_types::lean::compiler::lcnf::basic::{Decl, Purity};
-=======
 use lean_types::lean::compiler::lcnf::basic::Decl;
->>>>>>> main
+use lean_types::init::prelude::NameApi as _;
 use lean_types::lean::compiler::lcnf::compiler_m::Phase;
 use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi, PassManager, PassManagerApi};
 use lean_types::lean::compiler::lcnf::simp::config::{Config, ConfigApi};

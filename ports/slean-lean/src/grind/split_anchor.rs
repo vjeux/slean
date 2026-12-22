@@ -272,7 +272,6 @@ pub fn get_false_proof_eager_q(
     })
 }
 
-<<<<<<< branch
 /// `Action.getFalseProofEager?`'s C entry signature.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.Action.getFalseProofEager?",
@@ -285,21 +284,6 @@ pub fn entry_get_false_proof_eager_q(
     Ok(LOption::from_option(get_false_proof_eager_q(m, &mvar_id)?))
 }
 
-||||||| base
-/// `Action.getFalseProof?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.Action.getFalseProof?",
-    boxed
-)]
-pub fn entry_get_false_proof_q(
-    m: &mut lean_types::monad::MetaM<'_>,
-    mvar_id: lean_types::lean::expr::MVarId,
-) -> Res<LOption<Expr>> {
-    Ok(LOption::from_option(get_false_proof_q(m, &mvar_id)?))
-}
-
-=======
->>>>>>> main
 /// `getLocalTheoremAnchors goal` (`EMatchTheoremParam.lean`): the anchors of the goal's local
 /// (non-declaration) E-matching theorems, one per origin, active theorems first.
 pub fn get_local_theorem_anchors(

@@ -23,6 +23,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub const URL: &str = "https://github.com/leanprover-community/mathlib4";
+pub use slean_base::lean_release::MATHLIB as REV;
 <<<<<<< branch
 /// Tag `v4.37.0` (its `lean-toolchain`: `leanprover/lean4:v4.37.0`).
 pub const REV: &str = "b19a33db3379b26e9dd8e640ee93c4f0548fca0a";
@@ -30,7 +31,6 @@ pub const REV: &str = "b19a33db3379b26e9dd8e640ee93c4f0548fca0a";
 /// Tag `v4.36.0`.
 pub const REV: &str = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842";
 =======
-pub use slean_base::lean_release::MATHLIB as REV;
 >>>>>>> main
 
 pub struct Mathlib;

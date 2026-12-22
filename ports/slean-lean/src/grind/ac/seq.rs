@@ -491,31 +491,6 @@ mod seq_paps {
         pub pap fn seq_compare() -> lean_obj::closure::Closure = "l_Lean_Grind_AC_Seq_compare___boxed" / 2;
     }
 }
-<<<<<<< branch
-
-/// `instOrdSeq` (`AC/Seq.lean`: `⟨Seq.compare⟩`, a one-field class: its closure), built once.
-#[lean_obj::lean_export(
-    "Lean.Grind.AC.instOrdSeq_lean",
-    module = "Lean.Meta.Tactic.Grind.AC.Seq"
-)]
-pub fn inst_ord_seq() -> lean_obj::Obj {
-    use lean_obj::Value;
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| seq_paps::seq_compare().into_obj());
-    V.get().clone()
-}
-
-/// `instAppendSeq` (`AC/Seq.lean`: `⟨Seq.concat⟩`), built once.
-#[lean_obj::lean_export(
-    "Lean.Grind.AC.instAppendSeq_lean",
-    module = "Lean.Meta.Tactic.Grind.AC.Seq"
-)]
-pub fn inst_append_seq() -> lean_obj::Obj {
-    use lean_obj::Value;
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| seq_paps::seq_concat().into_obj());
-    V.get().clone()
-}
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
@@ -682,30 +657,3 @@ pub mod lean_consts {
         x_3
     } }
 }
-||||||| base
-
-/// `instOrdSeq` (`AC/Seq.lean`: `⟨Seq.compare⟩`, a one-field class: its closure), built once.
-#[lean_obj::lean_export(
-    "Lean.Grind.AC.instOrdSeq_lean",
-    module = "Lean.Meta.Tactic.Grind.AC.Seq"
-)]
-pub fn inst_ord_seq() -> lean_obj::Obj {
-    use lean_obj::Value;
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| seq_paps::seq_compare().into_obj());
-    V.get().clone()
-}
-
-/// `instAppendSeq` (`AC/Seq.lean`: `⟨Seq.concat⟩`), built once.
-#[lean_obj::lean_export(
-    "Lean.Grind.AC.instAppendSeq_lean",
-    module = "Lean.Meta.Tactic.Grind.AC.Seq"
-)]
-pub fn inst_append_seq() -> lean_obj::Obj {
-    use lean_obj::Value;
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| seq_paps::seq_concat().into_obj());
-    V.get().clone()
-}
-=======
->>>>>>> main

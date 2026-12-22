@@ -5,13 +5,7 @@
 //!
 //! Safe code over lean-types handles; entries from export!.
 
-<<<<<<< branch
-use crate::core::rt::message::indent_expr;
 use crate::data::vocab::expr::{consume_mdata, get_app_fn, is_raw_nat_lit};
-||||||| base
-use crate::core::rt::message::indent_expr;
-=======
->>>>>>> main
 use crate::grind::goal_types::{goal_get_target_q, mark_as_inconsistent};
 use crate::grind::handles::{Res, config, get_goal, meta, sym};
 use crate::m;
@@ -480,29 +474,6 @@ pub fn inst_hashable_congr_theorem_cache_key() -> lean_obj::Obj {
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(congr_key_hash_closure()));
     V.get().clone()
 }
-<<<<<<< branch
-
-/// `instBEqSplitInfo` (`beq := SplitInfo.beq`).
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.instBEqSplitInfo",
-    module = "Lean.Meta.Tactic.Grind.Types"
-)]
-pub fn inst_beq_split_info() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(split_info_beq_closure()));
-    V.get().clone()
-}
-
-/// `instHashableSplitInfo` (`hash := SplitInfo.hash`).
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.instHashableSplitInfo",
-    module = "Lean.Meta.Tactic.Grind.Types"
-)]
-pub fn inst_hashable_split_info() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(split_info_hash_closure()));
-    V.get().clone()
-}
 
 // `isSIntValueInRange`, `LitKind`, `getLitKind` and `isInterpreted` (Types.lean).
 
@@ -771,28 +742,3 @@ pub fn is_interpreted(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
     }
     Ok(false)
 }
-||||||| base
-
-/// `instBEqSplitInfo` (`beq := SplitInfo.beq`).
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.instBEqSplitInfo",
-    module = "Lean.Meta.Tactic.Grind.Types"
-)]
-pub fn inst_beq_split_info() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(split_info_beq_closure()));
-    V.get().clone()
-}
-
-/// `instHashableSplitInfo` (`hash := SplitInfo.hash`).
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.instHashableSplitInfo",
-    module = "Lean.Meta.Tactic.Grind.Types"
-)]
-pub fn inst_hashable_split_info() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(split_info_hash_closure()));
-    V.get().clone()
-}
-=======
->>>>>>> main

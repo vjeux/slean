@@ -92,12 +92,6 @@ pub fn get_parser_category(x0: LeanEnvironment, x1: &Name) -> LOption<ParserCate
     x::get_parser_category_env(&x0, x1)
 }
 
-<<<<<<< branch
-/// `Lean.Parser.isParserCategory`.
-#[lean_obj::lean_export("Lean.Parser.isParserCategory", boxed)]
-pub fn is_parser_category(x0: LeanEnvironment, x1: &Name) -> bool {
-    x::is_parser_category(&x0, x1)
-}
 
 /// `Lean.Parser.getSyntaxNodeKindCategories`.
 #[lean_obj::lean_export("Lean.Parser.getSyntaxNodeKindCategories")]
@@ -105,15 +99,6 @@ pub fn get_syntax_node_kind_categories(x0: LeanEnvironment, x1: Name) -> lean_ob
     x::get_syntax_node_kind_categories(&x0, &x1)
 }
 
-||||||| base
-/// `Lean.Parser.isParserCategory`.
-#[lean_obj::lean_export("Lean.Parser.isParserCategory", boxed)]
-pub fn is_parser_category(x0: LeanEnvironment, x1: &Name) -> bool {
-    x::is_parser_category(&x0, x1)
-}
-
-=======
->>>>>>> main
 /// `Lean.Parser.leadingIdentBehavior`.
 pub fn leading_ident_behavior(x0: LeanEnvironment, x1: &Name) -> LeadingIdentBehavior {
     x::leading_ident_behavior_env(&x0, x1)

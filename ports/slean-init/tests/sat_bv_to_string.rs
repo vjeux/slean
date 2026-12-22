@@ -28,13 +28,7 @@ use lean_obj::{Nat, Obj, Value};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
     BVLogicalExpr, BVLogicalExprApi as _,
 };
-<<<<<<< branch
 use slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::bv_logical_expr_to_string;
-use std::path::PathBuf;
-||||||| base
-use std::path::PathBuf;
-=======
->>>>>>> main
 
 const DRIVER: &str = r#"import Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
 open Std.Tactic.BVDecide

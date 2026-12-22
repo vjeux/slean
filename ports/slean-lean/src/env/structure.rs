@@ -8,18 +8,8 @@ use crate::env::environment::{contains, find_q, get_module_entries, get_module_i
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name, NameApi};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-<<<<<<< branch
-use lean_types::lean::declaration::{
-    ConstantInfoView, ConstructorVal, ConstructorValApi, InductiveValApi,
-};
-use lean_types::lean::environment::WriteLogApi as _;
-||||||| base
-use lean_types::lean::declaration::{
-    ConstantInfoView, ConstructorVal, ConstructorValApi, InductiveValApi,
-};
-=======
 use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal, InductiveValApi};
->>>>>>> main
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     EnvExtensionApi, LeanEnvironment, OLeanLevel, PersistentEnvExtension, PersistentEnvExtensionApi,
 };

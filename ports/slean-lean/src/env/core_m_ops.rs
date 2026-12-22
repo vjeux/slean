@@ -2033,40 +2033,6 @@ pub fn modify_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
     Ok(())
 }
 
-<<<<<<< branch
-/// `modifyRecordedDeps f`: `{ s with recordedDeps := f s.recordedDeps }`, in place.
-#[lean_obj::lean_export("Lean.Core.modifyRecordedDeps", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-pub fn core_modify_recorded_deps(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
-    let _ = (&m, &f);
-
-    modify_recorded_deps(m, |d| {
-        lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(d.into_obj()))
-    });
-
-    Ok(())
-}
-
-/// `modifyInstLevelTypeCache f`: `modifyCache fun ⟨c₁, c₂⟩ => ⟨f c₁, c₂⟩`, in place.
-#[lean_obj::lean_export("Lean.Core.modifyInstLevelTypeCache", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-pub fn modify_inst_level_type_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
-    update_cache(m, |c| {
-        c.update_inst_level_type(|c1| {
-            lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(c1.into_obj()))
-        })
-    });
-    Ok(())
-}
-
-/// `modifyInstLevelValueCache f`: `modifyCache fun ⟨c₁, c₂⟩ => ⟨c₁, f c₂⟩`, in place.
-#[lean_obj::lean_export("Lean.Core.modifyInstLevelValueCache", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-pub fn modify_inst_level_value_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
-    update_cache(m, |c| {
-        c.update_inst_level_value(|c2| {
-            lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(c2.into_obj()))
-        })
-    });
-    Ok(())
-}
 
 /// `Core.shouldCheckDeprecated ref`: whether deprecated constants and syntax are reported at `ref`
 /// (`Context.checkDeprecated`: always, only at syntax written by the user, or never).
@@ -2123,43 +2089,6 @@ pub fn entry_check_deprecated_at(
     check_deprecated_at(m, &r, &decl_name)
 }
 
-||||||| base
-/// `modifyRecordedDeps f`: `{ s with recordedDeps := f s.recordedDeps }`, in place.
-#[lean_obj::lean_export("Lean.Core.modifyRecordedDeps", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-pub fn core_modify_recorded_deps(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
-    let _ = (&m, &f);
-
-    modify_recorded_deps(m, |d| {
-        lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(d.into_obj()))
-    });
-
-    Ok(())
-}
-
-/// `modifyInstLevelTypeCache f`: `modifyCache fun ⟨c₁, c₂⟩ => ⟨f c₁, c₂⟩`, in place.
-#[lean_obj::lean_export("Lean.Core.modifyInstLevelTypeCache", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-pub fn modify_inst_level_type_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
-    update_cache(m, |c| {
-        c.update_inst_level_type(|c1| {
-            lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(c1.into_obj()))
-        })
-    });
-    Ok(())
-}
-
-/// `modifyInstLevelValueCache f`: `modifyCache fun ⟨c₁, c₂⟩ => ⟨c₁, f c₂⟩`, in place.
-#[lean_obj::lean_export("Lean.Core.modifyInstLevelValueCache", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-pub fn modify_inst_level_value_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
-    update_cache(m, |c| {
-        c.update_inst_level_value(|c2| {
-            lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(c2.into_obj()))
-        })
-    });
-    Ok(())
-}
-
-=======
->>>>>>> main
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "core_m_ops/derived.rs"]
 pub mod derived;

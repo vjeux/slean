@@ -112,27 +112,6 @@ pub fn get_type_q(e: &Expr) -> Option<Expr> {
     None
 }
 
-<<<<<<< branch
-/// `getType?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.getType?",
-    boxed
-)]
-pub fn entry_get_type_q(e: &Expr) -> LOption<Expr> {
-    LOption::from_option(get_type_q(e))
-}
-
-||||||| base
-/// `getType?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.getType?"
-)]
-pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
-    LOption::from_option(get_type_q(&e))
-}
-
-=======
->>>>>>> main
 /// `isForbiddenParent parent?`: linarith's virtual parent, an arithmetic parent other than an
 /// equality, or `•`/casts/`OfNatModule.toQ`.
 <<<<<<< branch

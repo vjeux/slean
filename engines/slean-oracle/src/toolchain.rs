@@ -5,18 +5,22 @@ use crate::process::{self, Spec};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+pub use slean_base::lean_release::{GITHASH, TAG, TOOLCHAIN};
 <<<<<<< branch
 /// The toolchain slean is compared against: the stock toolchain of the branch's release.
 pub const TOOLCHAIN: &str = slean_base::lean_release::TOOLCHAIN;
-/// Its commit (`Lean.githash`), checked so that a different build is never used by accident.
-pub const GITHASH: &str = slean_base::lean_release::GITHASH;
 ||||||| base
 /// The toolchain slean is compared against.
 pub const TOOLCHAIN: &str = "leanprover/lean4:v4.36.0";
+=======
+>>>>>>> main
+<<<<<<< branch
+/// Its commit (`Lean.githash`), checked so that a different build is never used by accident.
+pub const GITHASH: &str = slean_base::lean_release::GITHASH;
+||||||| base
 /// Its commit (`Lean.githash`), checked so that a different build is never used by accident.
 pub const GITHASH: &str = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
 =======
-pub use slean_base::lean_release::{GITHASH, TAG, TOOLCHAIN};
 >>>>>>> main
 
 /// Variables of the oracle's environment that would change what a Lean tool does; they are

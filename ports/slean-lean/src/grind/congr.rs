@@ -119,28 +119,6 @@ pub fn congr_hash(enodes: &Obj, e: &Expr) -> u64 {
     }
 }
 
-<<<<<<< branch
-/// `congrHash`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.congrHash",
-    boxed
-)]
-pub fn entry_congr_hash(enodes: &Obj, e: &Expr) -> u64 {
-    congr_hash(enodes, e)
-}
-
-||||||| base
-/// `congrHash`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.congrHash",
-    boxed
-)]
-pub fn entry_congr_hash(enodes: &Obj, e: Expr) -> u64 {
-    congr_hash(enodes, &e)
-}
-
-=======
->>>>>>> main
 /// `isCongruent enodes e₁ e₂` (private): `e₁` and `e₂` are congruent under the current roots.
 pub fn is_congruent(enodes: &Obj, e1: &Expr, e2: &Expr) -> bool {
     if let ExprView::ForallE {

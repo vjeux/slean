@@ -186,7 +186,6 @@ pub fn pp_q(
     })
 }
 
-<<<<<<< branch
 /// `ringStepsReached goal c` (Lean v4.37.0): the ring solver used up its `ringSteps` in `goal`
 /// (`getThresholdsReached` reports it).
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.ringStepsReached", io, boxed)]
@@ -205,70 +204,6 @@ pub fn ring_steps_reached(
     );
     Ok(s.steps() >= c.ring_steps())
 }
-
-/// The export of `push`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.push"
-)]
-pub fn entry_push(
-    msgs: LArray<MessageData>,
-    msg: lean_types::Option<MessageData>,
-) -> LArray<MessageData> {
-    match msg.get().cloned() {
-        Some(m) => msgs.push(m),
-        None => msgs,
-    }
-}
-
-||||||| base
-/// `addThresholdMessage goal c msgs`: the note that the ring step limit was reached.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.addThresholdMessage", io, boxed)]
-pub fn add_threshold_message(
-    goal: &Goal,
-    c: Config,
-    msgs: LArray<MessageData>,
-) -> Result<LArray<MessageData>, lean_types::init::system::io_error::Error> {
-    let ext = crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
-        .get()
-        .clone();
-    let s: State = ::lean_obj::retype(
-        crate::grind::solver_ext::entry_solver_extension_get_state_core(
-            ::lean_obj::retype_ref(&ext),
-            goal,
-        )?,
-    );
-    if s.steps() >= c.ring_steps() {
-        let msg = m!(
-            "maximum number of ring steps has been reached, threshold: `(ringSteps := ",
-            crate::core::rt::message::of_text(&c.ring_steps().to_string()),
-            ")`"
-        );
-        Ok(msgs.push(MessageData::trace(
-            trace_data(LIMIT.get()),
-            msg,
-            LArray::new(),
-        )))
-    } else {
-        Ok(msgs)
-    }
-}
-
-/// The export of `push`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.push"
-)]
-pub fn entry_push(
-    msgs: LArray<MessageData>,
-    msg: lean_types::Option<MessageData>,
-) -> LArray<MessageData> {
-    match msg.get().cloned() {
-        Some(m) => msgs.push(m),
-        None => msgs,
-    }
-}
-
-=======
->>>>>>> main
 /// `toTraceElem e cls` (`Lean/Message.lean`): `.trace { cls } (toMessageData e) #[]`.
 fn to_trace_elem(e: lean_types::lean::expr::Expr, cls: &Name) -> MessageData {
     MessageData::trace(

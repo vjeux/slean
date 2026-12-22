@@ -18,13 +18,9 @@ mod cdn_consumer_check;
 mod checks;
 mod ci_watch;
 mod compiler_diff;
-<<<<<<< branch
+mod concurrency_check;
 mod const_check;
 mod const_emit;
-||||||| base
-=======
-mod concurrency_check;
->>>>>>> main
 mod core_modules;
 mod core_selftest;
 mod corpus;

@@ -405,73 +405,6 @@ pub fn mbtc(m: &mut GrindM<'_>, goal: Goal, kna: &Obj, kp: &Obj) -> Res<ActionRe
 
 // C entry signatures (the closures owned, as the compiled code passes them).
 
-<<<<<<< branch
-/// `saveStateIfTracing`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.saveStateIfTracing", boxed, red_arg(x1 borrowed, x2 borrowed, x6 borrowed, x8 borrowed, void), red_arg_boxed)]
-pub fn entry_save_state_if_tracing(m: &mut GrindM<'_>) -> Res<LOption<SavedState>> {
-    Ok(LOption::from_option(save_state_if_tracing(m)?))
-}
-
-/// `closeWith`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.closeWith", boxed)]
-pub fn entry_close_with(m: &mut GrindM<'_>, mk: Obj) -> Res<ActionResult> {
-    close_with(m, &mk)
-}
-
-/// `concatTactic`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.concatTactic", boxed)]
-pub fn entry_concat_tactic(m: &mut GrindM<'_>, r: ActionResult, mk: Obj) -> Res<ActionResult> {
-    concat_tactic(m, r, &mk)
-}
-
-/// `terminalAction`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.terminalAction", boxed)]
-pub fn entry_terminal_action(
-    m: &mut GrindM<'_>,
-    check: Obj,
-    mk_tac: Obj,
-    goal: Goal,
-    kna: Obj,
-    kp: Obj,
-) -> Res<ActionResult> {
-    terminal_action(m, &check, &mk_tac, goal, &kna, &kp)
-}
-
-||||||| base
-/// `saveStateIfTracing`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.saveStateIfTracing", boxed, red_arg(x1 borrowed, x2 borrowed, x6 borrowed, x8 borrowed, void), red_arg_boxed)]
-pub fn entry_save_state_if_tracing(m: &mut GrindM<'_>) -> Res<LOption<SavedState>> {
-    Ok(LOption::from_option(save_state_if_tracing(m)?))
-}
-
-/// `closeWith`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.closeWith", boxed)]
-pub fn entry_close_with(m: &mut GrindM<'_>, mk: Obj) -> Res<ActionResult> {
-    close_with(m, &mk)
-}
-
-/// `concatTactic`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.concatTactic", boxed)]
-pub fn entry_concat_tactic(m: &mut GrindM<'_>, r: ActionResult, mk: Obj) -> Res<ActionResult> {
-    concat_tactic(m, r, &mk)
-}
-
-/// `terminalAction`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.terminalAction", boxed)]
-pub fn entry_terminal_action(
-    m: &mut GrindM<'_>,
-    check: Obj,
-    mk_tac: Obj,
-    goal: Goal,
-    kna: Obj,
-    kp: Obj,
-) -> Res<ActionResult> {
-    // v4.37's change is gated in `terminal_action` (`if_else_ge_4_37!`).
-    terminal_action(m, &check, &mk_tac, goal, &kna, &kp)
-}
-
-=======
->>>>>>> main
 /// `solverAction`'s C entry signature.
 pub fn entry_solver_action(
     m: &mut GrindM<'_>,
@@ -626,41 +559,6 @@ pub fn entry_mk_grind_next(m: &mut lean_types::monad::CoreM<'_>, s: List<TSyntax
     Ok(mk_grind_next(m, s))
 }
 
-<<<<<<< branch
-/// `mkGrindParen`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Action.0.Lean.Meta.Grind.Action.mkGrindParen", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-pub fn entry_mk_grind_paren(
-    m: &mut lean_types::monad::CoreM<'_>,
-    s: List<TSyntax>,
-) -> Res<TSyntax> {
-    Ok(mk_grind_paren(m, s))
-}
-
-/// `Action.group`'s C entry signature (`kna` unused).
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.group", boxed, red_arg(x0, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_group(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> Res<ActionResult> {
-    group(m, goal, &kp)
-}
-
-||||||| base
-/// `mkGrindParen`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Action.0.Lean.Meta.Grind.Action.mkGrindParen", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-pub fn entry_mk_grind_paren(
-    m: &mut lean_types::monad::CoreM<'_>,
-    s: List<TSyntax>,
-) -> Res<TSyntax> {
-    Ok(mk_grind_paren(m, s))
-}
-
-/// `Action.group`'s C entry signature (`kna` unused).
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.group", boxed, red_arg(x0, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_group(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> Res<ActionResult> {
-    // v4.37's change is gated in `group` (`if_else_ge_4_37!`).
-    group(m, goal, &kp)
-}
-
-=======
->>>>>>> main
 crate::name! {
     K_NEXT = "Lean.Parser.Tactic.Grind.next",
 }

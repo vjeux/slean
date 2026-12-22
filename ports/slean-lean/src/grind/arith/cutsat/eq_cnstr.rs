@@ -1656,7 +1656,6 @@ fn assert_nat_defn(g: &mut GoalM<'_>, h: Expr, e2: LinExpr, x: Nat) -> Res<()> {
     eq_assert(g, c)
 }
 
-<<<<<<< branch
 /// `reactivateVar x` (`reactivateVarImpl`, exported as `lean_grind_cutsat_reactivate_var`): the
 /// inactive variable `x`, which a refuted case created and backtracking kept, made active, and the
 /// constraints asserted when it was created (its facts, its definition, the `div`/`mod` facts, its
@@ -1714,24 +1713,6 @@ pub fn reactivate_var(g: &mut GoalM<'_>, x: Nat) -> Res<()> {
     let e2 = to_linear_expr(g, eh.fst().clone(), Nat::small(0))?;
     assert_nat_defn(g, eh.snd().clone(), e2, x)
 }
-
-/// `isEmbeddingApp? e`: the argument of `Fin.val a`, `BitVec.toNat a` and `BitVec.toInt a`, a
-/// fixed-width integer's `toBitVec` looked through.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isEmbeddingApp?", boxed)]
-pub fn is_embedding_app_q(e: &Expr) -> LOption<Expr> {
-    LOption::from_option(embedding_arg(e))
-}
-
-||||||| base
-/// `isEmbeddingApp? e`: the argument of `Fin.val a`, `BitVec.toNat a` and `BitVec.toInt a`, a
-/// fixed-width integer's `toBitVec` looked through.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isEmbeddingApp?")]
-pub fn is_embedding_app_q(e: Expr) -> LOption<Expr> {
-    LOption::from_option(embedding_arg(&e))
-}
-
-=======
->>>>>>> main
 fn embedding_arg(e: &Expr) -> Option<Expr> {
     let (head, args) = spine(e);
     if let Some([_, a]) = app_of(&head, &args, FIN_VAL.get(), 2) {
@@ -1873,43 +1854,3 @@ pub fn propagate_to_nat(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     }
     Ok(())
 }
-<<<<<<< branch
-
-/// `propagateNatAbs`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.propagateNatAbs",
-    boxed
-)]
-pub fn entry_propagate_nat_abs(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
-    propagate_nat_abs(g, e)
-}
-
-/// `propagateToNat`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.propagateToNat",
-    boxed
-)]
-pub fn entry_propagate_to_nat(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
-    propagate_to_nat(g, e)
-}
-||||||| base
-
-/// `propagateNatAbs`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.propagateNatAbs",
-    boxed
-)]
-pub fn entry_propagate_nat_abs(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    propagate_nat_abs(g, &e)
-}
-
-/// `propagateToNat`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.propagateToNat",
-    boxed
-)]
-pub fn entry_propagate_to_nat(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    propagate_to_nat(g, &e)
-}
-=======
->>>>>>> main

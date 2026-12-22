@@ -330,80 +330,6 @@ fn intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
-<<<<<<< branch
-/// `mkBaseName`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.mkBaseName",
-    boxed
-)]
-pub fn entry_mk_base_name(m: &mut lean_types::monad::MetaM<'_>, name: Name, ty: Expr) -> Res<Name> {
-    mk_base_name(m, &name, &ty)
-}
-
-/// `mkCleanName`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.mkCleanName",
-    boxed
-)]
-pub fn entry_mk_clean_name(g: &mut GoalM<'_>, name: Name, ty: Expr) -> Res<Name> {
-    mk_clean_name(g, name, &ty)
-}
-
-/// `intro1`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.intro1",
-    boxed
-)]
-pub fn entry_intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
-    intro1(g)
-}
-
-/// `isAlreadyNorm?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.isAlreadyNorm?",
-    boxed
-)]
-pub fn entry_is_already_norm_q(e: &Expr) -> lean_types::Option<Expr> {
-    lean_types::Option::from_option(is_already_norm_q(e))
-}
-
-||||||| base
-/// `mkBaseName`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.mkBaseName",
-    boxed
-)]
-pub fn entry_mk_base_name(m: &mut lean_types::monad::MetaM<'_>, name: Name, ty: Expr) -> Res<Name> {
-    mk_base_name(m, &name, &ty)
-}
-
-/// `mkCleanName`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.mkCleanName",
-    boxed
-)]
-pub fn entry_mk_clean_name(g: &mut GoalM<'_>, name: Name, ty: Expr) -> Res<Name> {
-    mk_clean_name(g, name, &ty)
-}
-
-/// `intro1`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.intro1",
-    boxed
-)]
-pub fn entry_intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
-    // v4.37's change is gated in `intro1` (`if_ge_4_37!`).
-    intro1(g)
-}
-
-/// `isAlreadyNorm?`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.isAlreadyNorm?")]
-pub fn entry_is_already_norm_q(e: Expr) -> lean_types::Option<Expr> {
-    lean_types::Option::from_option(is_already_norm_q(&e))
-}
-
-=======
->>>>>>> main
 // ---------------------------------------------------------------------------------------------
 // `introNext`: the next binder of the goal's target introduced (a non-proposition as a local, a
 // proposition preprocessed, a `let` zeta-expanded or introduced).
@@ -660,37 +586,6 @@ pub fn intro_next(
     }
 }
 
-<<<<<<< branch
-/// `introNext`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.introNext",
-    boxed
-)]
-pub fn entry_intro_next(
-    m: &mut lean_types::monad::GrindM<'_>,
-    goal: lean_types::lean::meta::tactic::grind::types::Goal,
-    generation: Nat,
-) -> Res<IntroResult> {
-    intro_next(m, goal, &generation)
-}
-
-||||||| base
-/// `introNext`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.introNext",
-    boxed
-)]
-pub fn entry_intro_next(
-    m: &mut lean_types::monad::GrindM<'_>,
-    goal: lean_types::lean::meta::tactic::grind::types::Goal,
-    generation: Nat,
-) -> Res<IntroResult> {
-    // v4.37's `registerFVarAnchor` is gated in `intro_next_step` (`if_ge_4_37!`).
-    intro_next(m, goal, &generation)
-}
-
-=======
->>>>>>> main
 // ---------------------------------------------------------------------------------------------
 // `Action.intro`: the next binder introduced, eager cases applied to the new hypothesis, the
 // hypothesis asserted.

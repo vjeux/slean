@@ -27,12 +27,8 @@ use super::core_m::CoreResult;
 use super::log::LogM;
 use super::trace::TraceM;
 use lean_obj::LString;
-<<<<<<< branch
-use lean_types::init::prelude::NameApi as _;
-||||||| base
-=======
 use lean_types::List;
->>>>>>> main
+use lean_types::init::prelude::NameApi as _;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::declaration::{ConstantInfo, ConstantValApi as _};
 use lean_types::lean::environment::{

@@ -211,43 +211,11 @@ pub fn needs_mathlib_cache(ws: &Path) -> bool {
             .is_some_and(|a| a.iter().any(|p| p["name"].as_str() == Some("mathlib")))
 }
 
-<<<<<<< branch
+/// Mathlib's commit for the branch's Lean, the revision whose cache its builds can use.
+pub use slean_base::lean_release::MATHLIB as MATHLIB_REV;
 /// Mathlib's tag of the branch's release (the oracle's `mathlib` corpus revision), whose cache the
 /// release's builds can use.
 pub const MATHLIB_RELEASE: &str = slean_oracle::corpora::mathlib::REV;
-
-/// The `lean-toolchain` line of the reference toolchain's version (`leanprover/lean4:v4.37.0-rc2`
-/// from `Lean (version 4.37.0-rc2, …)`), the branch's release's when its version cannot be read
-/// (FR80: runs with another Lean version's reference and slean).
-pub fn reference_toolchain(reference: &Reference) -> String {
-    reference
-        .version
-        .split("version ")
-        .nth(1)
-        .and_then(|r| r.split([',', ')']).next())
-        .map(|v| format!("leanprover/lean4:v{}", v.trim()))
-        .unwrap_or_else(|| super::manifest::TOOLCHAIN.to_string())
-}
-||||||| base
-/// Mathlib's v4.36.0 tag, the revision whose cache Lean v4.36.0 builds can use.
-pub const MATHLIB_V436: &str = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842";
-
-/// The `lean-toolchain` line of the reference toolchain's version (`leanprover/lean4:v4.37.0-rc2`
-/// from `Lean (version 4.37.0-rc2, …)`), v4.36.0's when its version cannot be read (FR20: runs
-/// with another Lean version's reference and slean).
-pub fn reference_toolchain(reference: &Reference) -> String {
-    reference
-        .version
-        .split("version ")
-        .nth(1)
-        .and_then(|r| r.split([',', ')']).next())
-        .map(|v| format!("leanprover/lean4:v{}", v.trim()))
-        .unwrap_or_else(|| super::manifest::TOOLCHAIN.to_string())
-}
-=======
-/// Mathlib's commit for the branch's Lean, the revision whose cache its builds can use.
-pub use slean_base::lean_release::MATHLIB as MATHLIB_REV;
->>>>>>> main
 
 /// The Mathlib revision a workspace's `lake-manifest.json` pins, if it depends on Mathlib.
 pub fn mathlib_pin(ws: &Path) -> Option<String> {

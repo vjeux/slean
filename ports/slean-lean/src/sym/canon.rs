@@ -237,16 +237,10 @@ fn mk_const0(n: &Name) -> Expr {
 /// Object-field indices (as the generated `with_*` setters number them): `Sym.State.canon`, and
 /// `Canon.State`'s two caches.
 const SYM_STATE_CANON: usize = 11;
-const CANON_CACHE: usize = 0;
-const CANON_CACHE_IN_TYPE: usize = 1;
-
 ||||||| base
 /// Object-field indices (as the generated `with_*` setters number them): `Sym.State.canon`, and
 /// `Canon.State`'s two caches.
 const SYM_STATE_CANON: usize = 10;
-const CANON_CACHE: usize = 0;
-const CANON_CACHE_IN_TYPE: usize = 1;
-
 =======
 >>>>>>> main
 /// `withCaching e k`: `k`'s result, cached by `e` (structurally) in the cache of the context.

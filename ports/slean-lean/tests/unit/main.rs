@@ -13,14 +13,8 @@ mod compiler_ir_compiler_ir_emit_util;
 mod compiler_ir_compiler_ir_llvm_natives;
 mod compiler_ir_compiler_name_mangling;
 mod compiler_lcnf_lctx_store;
-<<<<<<< branch
-||||||| base
-mod core_rt_compat;
-=======
-mod core_rt_compat;
 mod core_rt_defaults;
 mod data_big_numbers;
->>>>>>> main
 mod data_data_json_parse;
 mod data_data_json_pretty;
 mod data_names;
@@ -37,12 +31,8 @@ mod elab_linter_registries;
 mod elab_parse_imports_fast;
 mod elab_proof_cache;
 mod elab_scoped;
-<<<<<<< branch
-mod env_const_trie;
-||||||| base
-=======
 mod env_digest_of;
->>>>>>> main
+mod env_const_trie;
 mod env_fs_view;
 mod env_lazy_import;
 mod env_native_slean;

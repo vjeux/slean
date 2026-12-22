@@ -2075,39 +2075,6 @@ pub fn is_safe_definition(env: LeanEnvironment, n: Name) -> bool {
 pub fn get_module_idx_q(env: &LeanEnvironment, m: &Name) -> LOption<Nat> {
     LOption::from_option(header_ref(env).module_name2_idx().get(m).cloned())
 }
-<<<<<<< branch
-/// `ConstantVal.instantiateTypeLevelParams c ls` (v4.37's compiled form borrows both).
-#[lean_obj::lean_export(
-    "Lean.ConstantVal.instantiateTypeLevelParams",
-    boxed,
-    types(
-        x0 = "&lean_types::lean::declaration::ConstantVal",
-        x1 = "&lean_types::List<lean_types::lean::level::Level>"
-    )
-)]
-pub fn constant_val_instantiate_type_level_params(
-    c: impl std::borrow::Borrow<ConstantVal>,
-    ls: impl std::borrow::Borrow<List<Level>>,
-) -> Expr {
-    instantiate_val_type(c.borrow(), ls.borrow())
-}
-||||||| base
-/// `ConstantVal.instantiateTypeLevelParams c ls` (v4.37's compiled form borrows both).
-#[lean_obj::lean_export(
-    "Lean.ConstantVal.instantiateTypeLevelParams",
-    types(
-        x0 = "lean_types::lean::declaration::ConstantVal",
-        x1 = "lean_types::List<lean_types::lean::level::Level>"
-    )
-)]
-pub fn constant_val_instantiate_type_level_params(
-    c: impl std::borrow::Borrow<ConstantVal>,
-    ls: impl std::borrow::Borrow<List<Level>>,
-) -> Expr {
-    instantiate_val_type(c.borrow(), ls.borrow())
-}
-=======
->>>>>>> main
 fn instantiate_val_type(c: &ConstantVal, ls: &List<Level>) -> Expr {
     instantiate_level_params_call(c.r#type(), c.level_params(), ls)
 }

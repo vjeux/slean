@@ -163,46 +163,6 @@ pub fn is_opaque_for_indexing(decl_name: &Name) -> bool {
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
-<<<<<<< branch
-/// `isOffsetPattern?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.isOffsetPattern?", boxed)]
-pub fn entry_is_offset_pattern_q(pat: &Expr) -> LOption<Prod<Expr, Nat>> {
-    is_offset_pattern_q(pat)
-}
-
-/// `isGenPattern?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.isGenPattern?", boxed)]
-pub fn entry_is_gen_pattern_q(pat: &Expr) -> LOption<Prod<GenPatternInfo, Expr>> {
-    is_gen_pattern_q(pat)
-}
-
-/// `isEqBwdPattern?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.isEqBwdPattern?", boxed)]
-pub fn entry_is_eq_bwd_pattern_q(e: &Expr) -> LOption<Prod<Expr, Expr>> {
-    is_eq_bwd_pattern_q(e)
-}
-
-||||||| base
-/// `isOffsetPattern?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.isOffsetPattern?")]
-pub fn entry_is_offset_pattern_q(pat: Expr) -> LOption<Prod<Expr, Nat>> {
-    is_offset_pattern_q(&pat)
-}
-
-/// `isGenPattern?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.isGenPattern?")]
-pub fn entry_is_gen_pattern_q(pat: Expr) -> LOption<Prod<GenPatternInfo, Expr>> {
-    is_gen_pattern_q(&pat)
-}
-
-/// `isEqBwdPattern?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.isEqBwdPattern?")]
-pub fn entry_is_eq_bwd_pattern_q(e: Expr) -> LOption<Prod<Expr, Expr>> {
-    is_eq_bwd_pattern_q(&e)
-}
-
-=======
->>>>>>> main
 /// `Core.transform input pre` at `MetaM` (Lean's `detectOffsets` runs it in `MetaM`): `pre` sees
 /// subterms with loose bound variables, binders are not instantiated (no fresh free variables),
 /// results are cached by `ExprStructEq`, and `post` is `.done`.

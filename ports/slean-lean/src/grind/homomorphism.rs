@@ -77,6 +77,20 @@ pub fn mk_nat_div(a: Expr, b: Expr) -> Expr {
         &[nat_ty(), nat_ty(), nat_ty(), inst, a, b],
     )
 }
+=======
+/// `mkNatDiv a b` (private).
+pub fn mk_nat_div(a: Expr, b: Expr) -> Expr {
+    let inst = crate::lean_globals::lean::expr::NAT_MK_INST_H_DIV
+        .get()
+        .clone();
+    app_n(
+        Expr::r#const(HDIV_HDIV.get().clone(), levels(3)),
+        &[nat_ty(), nat_ty(), nat_ty(), inst, a, b],
+    )
+}
+>>>>>>> main
+<<<<<<< branch
+||||||| base
 
 /// `mkNatMod a b` (private).
 #[lean_obj::lean_export(
@@ -93,16 +107,6 @@ pub fn mk_nat_mod(a: Expr, b: Expr) -> Expr {
 }
 
 =======
-/// `mkNatDiv a b` (private).
-pub fn mk_nat_div(a: Expr, b: Expr) -> Expr {
-    let inst = crate::lean_globals::lean::expr::NAT_MK_INST_H_DIV
-        .get()
-        .clone();
-    app_n(
-        Expr::r#const(HDIV_HDIV.get().clone(), levels(3)),
-        &[nat_ty(), nat_ty(), nat_ty(), inst, a, b],
-    )
-}
 
 /// `mkNatMod a b` (private).
 pub fn mk_nat_mod(a: Expr, b: Expr) -> Expr {

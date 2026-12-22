@@ -16,14 +16,8 @@ use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::init::system::file_path::FilePathApi;
-<<<<<<< branch
-use lean_types::lean::environment::OLeanLevel;
-use std::sync::{Arc, Mutex};
-||||||| base
-use std::sync::{Arc, Mutex};
-=======
 use slean_base::sync::{Arc, Mutex};
->>>>>>> main
+use lean_types::lean::environment::OLeanLevel;
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
@@ -4046,135 +4040,6 @@ fn elab_fetch_prepare(
     }
 }
 
-<<<<<<< branch
-/// spec 043 FR16: whether the module whose dependencies' trace changed keeps its outputs (the
-/// cut-off across files, [`crate::build::cutoff`]): when it does, its trace is written for its new
-/// inputs (`dep_trace`) with the saved trace's outputs and log, and its log replayed.
-#[allow(clippy::too_many_arguments)]
-fn cut_off_in(
-    jm: &mut crate::build::job_m::JobM<'_>,
-    m: &Obj,
-    presetup: &Obj,
-    dep_trace: &Obj,
-    saved: &Obj,
-    is_module: bool,
-    postpone: bool,
-) -> Result<bool, crate::util::elog::Failed> {
-    use crate::config::module as md;
-    let pc = presetup.ctor().expect("a ModulePreSetup");
-    let src = lean_types::init::system::file_path::FilePath::cast_ref(pc.field(3))
-        .to_string()
-        .as_str()
-        .to_owned();
-    if crate::build::cutoff::xdir(&src).is_none() {
-        return Ok(false);
-    }
-    let Some(c) = saved.ctor().filter(|c| c.tag() == 2) else {
-        return Ok(false);
-    };
-    let data = c.field(0).ctor().expect("a BuildMetadata");
-    let Some(outputs) =
-        LOption::<lean_types::lean::data::json::basic::Json>::cast_ref(data.field(1))
-            .get()
-            .cloned()
-    else {
-        return Ok(false);
-    };
-    if !crate::build::module_misc::check_artifacts_exist(m.clone(), is_module, postpone) {
-        return Ok(false);
-    }
-    let saved_log = data.field(2).clone();
-    let trace_file = md::trace_file(m.clone());
-    let trace = std::path::PathBuf::from(trace_file.to_string().as_str());
-    let setup = std::path::PathBuf::from(md::setup_file(m.clone()).to_string().as_str());
-    let new_meta =
-        crate::build::common::of_build_core(dep_trace.clone(), outputs, saved_log.clone());
-    let text =
-        crate::build::common::pretty(&crate::build::common::metadata_to_json(new_meta.clone()));
-    let closure = match crate::build::cutoff::may_cut(&trace, &src, &setup, &text) {
-        Ok(closure) => closure,
-        Err(why) => {
-            slean_base::logln!("incr", "slean incr: {src}: elaborated again: {why}");
-            return Ok(false);
-        }
-    };
-    // Its setup file stays its last build's (Lake's input for its `lean` run, which Lake writes
-    // again before every run): it names the artifacts that build read.
-    jm.log
-        .io(crate::build::common::write_metadata(trace_file, new_meta))?;
-    crate::build::cutoff::after_cut(&trace, &src, closure);
-    jm.update_action(crate::build::job_m::REPLAY);
-    for e in LArray::<Obj>::cast_ref(&saved_log).iter() {
-        jm.log.push_entry(e.clone());
-    }
-    Ok(true)
-}
-
-||||||| base
-/// spec 043 FR16: whether the module whose dependencies' trace changed keeps its outputs (the
-/// cut-off across files, [`crate::build::cutoff`]): when it does, its trace is written for its new
-/// inputs (`dep_trace`) with the saved trace's outputs and log, and its log replayed.
-#[allow(clippy::too_many_arguments)]
-fn cut_off_in(
-    jm: &mut crate::build::job_m::JobM<'_>,
-    m: &Obj,
-    presetup: &Obj,
-    dep_trace: &Obj,
-    saved: &Obj,
-    is_module: bool,
-    postpone: bool,
-) -> Result<bool, crate::util::elog::Failed> {
-    use crate::config::module as md;
-    let pc = presetup.ctor().expect("a ModulePreSetup");
-    let src = lean_types::init::system::file_path::FilePath::cast_ref(pc.field(3))
-        .to_string()
-        .as_str()
-        .to_owned();
-    if crate::build::cutoff::xdir(&src).is_none() {
-        return Ok(false);
-    }
-    let Some(c) = saved.ctor().filter(|c| c.tag() == 2) else {
-        return Ok(false);
-    };
-    let data = c.field(0).ctor().expect("a BuildMetadata");
-    let Some(outputs) =
-        LOption::<lean_types::lean::data::json::basic::Json>::cast_ref(data.field(1))
-            .get()
-            .cloned()
-    else {
-        return Ok(false);
-    };
-    if !crate::build::module_misc::check_artifacts_exist(m.clone(), is_module, postpone) {
-        return Ok(false);
-    }
-    let saved_log = data.field(2).clone();
-    let trace_file = md::trace_file(m.clone());
-    let trace = std::path::PathBuf::from(trace_file.to_string().as_str());
-    let setup = std::path::PathBuf::from(md::setup_file(m.clone()).to_string().as_str());
-    let new_meta = crate::build::common::of_build_core(dep_trace, outputs, saved_log.clone());
-    let text =
-        crate::build::common::pretty(&crate::build::common::metadata_to_json(new_meta.clone()));
-    let closure = match crate::build::cutoff::may_cut(&trace, &src, &setup, &text) {
-        Ok(closure) => closure,
-        Err(why) => {
-            slean_base::logln!("incr", "slean incr: {src}: elaborated again: {why}");
-            return Ok(false);
-        }
-    };
-    // Its setup file stays its last build's (Lake's input for its `lean` run, which Lake writes
-    // again before every run): it names the artifacts that build read.
-    jm.log
-        .io(crate::build::common::write_metadata(trace_file, new_meta))?;
-    crate::build::cutoff::after_cut(&trace, &src, closure);
-    jm.update_action(crate::build::job_m::REPLAY);
-    for e in LArray::<Obj>::cast_ref(&saved_log).iter() {
-        jm.log.push_entry(e.clone());
-    }
-    Ok(true)
-}
-
-=======
->>>>>>> main
 /// Slow phase of `recBuildElabArts.fetchCore`: runs [`build_lean_in`] and its post-compile
 /// cache actions on a dedicated `lake_workers` runner thread.
 fn elab_run_compile(

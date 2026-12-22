@@ -53,44 +53,6 @@ fn files_named(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) -> Result<(), Stri
     Ok(())
 }
 
-<<<<<<< branch
-/// The modules `file` imports that are files of `dir` (`import M.N` with `dir/M/N.lean`), each
-/// after the ones it imports itself, every one once: what a test compiles before it runs
-/// (spec 040 FR88). Paths are relative to `dir`, as the test's copy of it runs them.
-pub fn local_imports(dir: &Path, file: &Path) -> Vec<PathBuf> {
-    fn visit(dir: &Path, file: &Path, seen: &mut Vec<PathBuf>, out: &mut Vec<PathBuf>) {
-        let Ok(text) = std::fs::read_to_string(file) else {
-            return;
-        };
-        for line in text.lines() {
-            // `import M`, `public import M`, `meta import M`, `public meta import M`.
-            let mut words = line.split_whitespace();
-            let Some(module) = words
-                .by_ref()
-                .find(|w| !matches!(*w, "public" | "meta" | "private"))
-            else {
-                continue;
-            };
-            if module != "import" {
-                continue;
-            }
-            let Some(m) = words.next() else { continue };
-            let rel = PathBuf::from(format!("{}.lean", m.replace('.', "/")));
-            if seen.contains(&rel) || !dir.join(&rel).is_file() {
-                continue;
-            }
-            seen.push(rel.clone());
-            visit(dir, &dir.join(&rel), seen, out);
-            out.push(rel);
-        }
-    }
-    let (mut seen, mut out) = (vec![], vec![]);
-    visit(dir, file, &mut seen, &mut out);
-    out
-}
-
-||||||| base
-=======
 /// spec 040 FR92: the directory whose files are also built and run as executables: the
 /// optimizations of compiled code in an executable (whole-module inlining, unboxed layouts,
 /// reference counts left out) run on no other path.
@@ -145,7 +107,41 @@ fn executable_item(id: String, file: &Path, stem: &str, packages: &Path) -> Resu
     })
 }
 
->>>>>>> main
+/// The modules `file` imports that are files of `dir` (`import M.N` with `dir/M/N.lean`), each
+/// after the ones it imports itself, every one once: what a test compiles before it runs
+/// (spec 040 FR88). Paths are relative to `dir`, as the test's copy of it runs them.
+pub fn local_imports(dir: &Path, file: &Path) -> Vec<PathBuf> {
+    fn visit(dir: &Path, file: &Path, seen: &mut Vec<PathBuf>, out: &mut Vec<PathBuf>) {
+        let Ok(text) = std::fs::read_to_string(file) else {
+            return;
+        };
+        for line in text.lines() {
+            // `import M`, `public import M`, `meta import M`, `public meta import M`.
+            let mut words = line.split_whitespace();
+            let Some(module) = words
+                .by_ref()
+                .find(|w| !matches!(*w, "public" | "meta" | "private"))
+            else {
+                continue;
+            };
+            if module != "import" {
+                continue;
+            }
+            let Some(m) = words.next() else { continue };
+            let rel = PathBuf::from(format!("{}.lean", m.replace('.', "/")));
+            if seen.contains(&rel) || !dir.join(&rel).is_file() {
+                continue;
+            }
+            seen.push(rel.clone());
+            visit(dir, &dir.join(&rel), seen, out);
+            out.push(rel);
+        }
+    }
+    let (mut seen, mut out) = (vec![], vec![]);
+    visit(dir, file, &mut seen, &mut out);
+    out
+}
+
 pub struct SleanTests;
 
 impl Corpus for SleanTests {
