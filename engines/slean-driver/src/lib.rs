@@ -220,6 +220,8 @@ pub fn main() {
     // spec 004 FR37: `bv_decide`'s in-process CaDiCaL search (spec 028 FR5), which slean-lean's
     // port calls through this registration rather than depending on CaDiCaL's C++ build.
     slean_lean::sym::bv_decide::external_in_process::set_search(cadical_search::run);
+    // Lean's end of a stack overflow, not Rust's
+    slean_rt::stack_overflow::replace_rust_handler();
     run_as_tool();
     slean_base::panic::install_hook();
     // `init!` steps compute some constants with the interpreter (spec 002 FR5); registered before
@@ -353,7 +355,7 @@ pub fn main() {
     // spec 031 FR66: the worker slean's `lake build` runs its modules in.
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
     if args.get(1).is_some_and(|a| a == lake_worker::FLAG) {
-        std::process::exit(lake_worker::main());
+        slean_rt::io::process_exit(lake_worker::main());
     }
     // spec 031 FR66: a `lean` without the worker (not Linux, or without slean's runtime) says so,
     // and its `lake build` runs each module in a `lean` of its own (GitHub #2: asked anyway, macOS

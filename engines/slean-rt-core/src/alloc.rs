@@ -261,6 +261,15 @@ pub const PURGE_DELAY_MS: u32 = 5000;
 /// (an LSP file worker's free pages, spread over partly used segments).
 pub const FRAGMENT_DELAYS: u32 = 6;
 
+/// Reads the allocator's settings, which it otherwise reads as it first needs each.
+#[cfg(feature = "runtime")]
+pub(crate) fn read_settings() {
+    purge_delay_ms();
+    now_ms();
+    pool_reserve_segments();
+    burst_segments();
+}
+
 /// The pages of a 2 MiB range, the transparent huge page a segment's memory is made of.
 const RANGE_PAGES: usize = (2 << 20) / PAGE_SIZE;
 
@@ -1134,6 +1143,7 @@ impl WordLock {
     }
 
     pub(crate) fn lock(&self) -> WordGuard<'_> {
+        LOCKS_HERE.with(|n| n.set(n.get() + 1));
         let mut spinning = slean_base::sync::Spinning::new();
         // spec 010 FR69: the swap is tried only when the lock reads free
         while self.locked.load(Ordering::Relaxed)
@@ -1163,7 +1173,20 @@ impl WordGuard<'_> {
 impl Drop for WordGuard<'_> {
     fn drop(&mut self) {
         self.0.locked.store(false, Ordering::Release);
+        LOCKS_HERE.with(|n| n.set(n.get() - 1));
     }
+}
+
+thread_local! {
+    /// How many [`WordLock`]s this thread holds, or is about to.
+    static LOCKS_HERE: Cell<u32> = const { Cell::new(0) };
+}
+
+/// spec 044 FR10: whether this thread may hold one of the allocator's locks, which every thread comes
+/// for: one that stops for good then ([`crate::stop`]) would stop them all. For a signal handler
+/// too.
+pub fn locked_here() -> bool {
+    LOCKS_HERE.try_with(Cell::get).unwrap_or(0) != 0
 }
 
 static ABANDONED: WordLock = WordLock::new(0);
@@ -1832,13 +1855,22 @@ fn last_error() -> i32 {
     std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
 }
 
+/// A block of this many bytes (1 GiB) or more that the system refuses says nothing of the smaller ones
+/// other sessions ask for: it is one program's own request.
+#[cfg(feature = "runtime")]
+const OWN_REQUEST: usize = 1 << 30;
+
 /// The system refused a block of `size` bytes with the error `error` (spec 010 FR14):
 /// [`end_out_of_memory`], the log of a process that runs sessions saying so, since the message
 /// alone fits a machine out of memory, a limit and a garbage size alike.
 #[cold]
 #[inline(never)]
 fn out_of_memory(size: usize, error: i32) -> ! {
-    end_out_of_memory(|| {
+    #[cfg(feature = "runtime")]
+    let alone = size >= OWN_REQUEST;
+    #[cfg(not(feature = "runtime"))]
+    let alone = false;
+    end_out_of_memory(alone, || {
         write_stderr(b"slean: the system refused ");
         write_number(size);
         write_stderr(b" bytes (system error ");
@@ -1853,7 +1885,9 @@ fn out_of_memory(size: usize, error: i32) -> ! {
 #[cold]
 #[inline(never)]
 pub fn size_too_big() -> ! {
-    end_out_of_memory(|| write_stderr(b"slean: a number that is no size (2^63 or more)\n"))
+    end_out_of_memory(true, || {
+        write_stderr(b"slean: a number that is no size (2^63 or more)\n")
+    })
 }
 
 /// Writes `n` in decimal straight to file descriptor 2 (no allocation, no lock).
@@ -1879,15 +1913,22 @@ fn write_number(mut n: usize) {
 /// lock or unwinds: an allocation that fails while a lock is held (the task manager's; std's
 /// backtrace lock while a panic symbolizes its backtrace, which allocates) would otherwise wait
 /// forever for that same lock, and so would every thread after it. `why` writes to the log of a
-/// process that runs sessions, and nowhere else: a program's standard error is Lean's.
-fn end_out_of_memory(why: impl FnOnce()) -> ! {
-    write_stderr(b"INTERNAL PANIC: out of memory\n");
+/// process that runs sessions, and nowhere else: a program's standard error is Lean's. The request
+/// of one program `alone` ends only its session (spec 044 FR10).
+fn end_out_of_memory(alone: bool, why: impl FnOnce()) -> ! {
+    const MESSAGE: &[u8] = b"INTERNAL PANIC: out of memory\n";
     #[cfg(feature = "runtime")]
-    if crate::session::enabled() {
-        why();
+    {
+        if crate::session::enabled() {
+            why();
+        }
+        if alone {
+            crate::stop::stop(crate::object::internal_panic_end(), MESSAGE);
+        }
     }
     #[cfg(not(feature = "runtime"))]
-    let _ = why;
+    let _ = (alone, why);
+    write_stderr(MESSAGE);
     // SAFETY: `getenv` reads the environment in place; `_exit` ends the process without running
     // anything else.
     unsafe {
@@ -1907,6 +1948,8 @@ fn end_out_of_memory(why: impl FnOnce()) -> ! {
 fn internal_panic(msg: &[u8]) -> ! {
     #[cfg(feature = "runtime")]
     {
+        // spec 044 FR10: this thread's heap is not whole
+        crate::stop::fatal();
         crate::object::internal_panic(msg)
     }
     #[cfg(not(feature = "runtime"))]

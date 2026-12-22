@@ -79,6 +79,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// spec 044: this process runs sessions. Called before the builtin initialization, whose cells
 /// become the global ones.
 pub fn enable() {
+    crate::stop::prepare();
     ENABLED.store(true, Ordering::Relaxed);
     CARRY.store(true, Ordering::Relaxed);
     TRACKING.store(true, Ordering::Relaxed);
@@ -197,9 +198,6 @@ pub struct Session {
     life: Mutex<Life>,
     /// Signalled when none of the session's tasks is queued or runs any more.
     idle: std::sync::Condvar,
-    /// spec 044 FR39: whether a process of its own would be gone ([`Session::end`],
-    /// [`end_by_exit`]): the session changes nothing outside it any more ([`over`]).
-    over: AtomicBool,
     /// The references handed to the session ([`hold`]), released when it ends.
     held: Mutex<Vec<usize>>,
     /// spec 044 FR8: per-session environment variable overrides (`Some(v)` set, `None` unset);
@@ -210,6 +208,8 @@ pub struct Session {
     cwd: Mutex<Option<std::path::PathBuf>>,
     /// spec 044 FR9: whether the session is canceled ([`Session::interrupt`]).
     interrupted: AtomicBool,
+    /// spec 044 FR10: how the session was stopped, if it was ([`crate::stop`]).
+    stop: crate::stop::State,
 }
 
 thread_local! {
@@ -238,11 +238,11 @@ impl Session {
             ],
             life: Mutex::new(Life::default()),
             idle: std::sync::Condvar::new(),
-            over: AtomicBool::new(false),
             held: Mutex::new(Vec::new()),
             env: Mutex::new(HashMap::new()),
             cwd: Mutex::new(None),
             interrupted: AtomicBool::new(false),
+            stop: crate::stop::State::new(),
         })
     }
 
@@ -279,7 +279,18 @@ impl Session {
     /// ([`crate::task::end_session`]); after the last of them, or here, the session lets go of what it holds
     /// ([`Session::release`]).
     pub fn end(self: &Arc<Self>) {
-        self.close();
+        if self.close() {
+            crate::task::end_session(self);
+        }
+    }
+
+    /// spec 044 FR10: ends a session that was stopped, by the thread that waited for it. What it
+    /// buffered was written by the thread that stopped it, or is lost with it
+    /// ([`Session::last_words`]).
+    pub(crate) fn end_stopped(self: &Arc<Self>) {
+        self.interrupt();
+        self.drop_output();
+        self.end_input();
         crate::task::end_session(self);
     }
 
@@ -309,23 +320,32 @@ impl Session {
     }
 
     /// spec 044 FR39: from now on the session changes nothing outside it: what it wrote stays, what it
-    /// writes goes nowhere, its input ends, and its other effects fail ([`over`]).
-    fn close(&self) {
+    /// writes goes nowhere, its input ends, and its other effects fail ([`over`]). `false`, when it
+    /// was stopped before: whoever waits for it ends it ([`Session::end_stopped`]).
+    fn close(&self) -> bool {
+        if self.stop.how().is_some() {
+            return false;
+        }
         self.flush_streams();
-        self.over.store(true, Ordering::Release);
-        self.drop_output();
-        self.end_input();
+        let over = self.stop.set_over();
+        if over {
+            self.drop_output();
+            self.end_input();
+        }
+        over
     }
 
     /// The session ended ([`Session::end`]): how many of its tasks are queued or run, and how many of
-    /// them standard workers run.
-    pub(crate) fn set_ended(&self) -> (usize, usize) {
+    /// them standard workers run. `None` when it had ended.
+    pub(crate) fn set_ended(&self) -> Option<(usize, usize)> {
         let mut life = lock(&self.life);
-        life.ended = true;
+        if std::mem::replace(&mut life.ended, true) {
+            return None;
+        }
         if life.active > 0 {
             LEFT_OVER.fetch_add(1, Ordering::AcqRel);
         }
-        (life.active, life.on_pool)
+        Some((life.active, life.on_pool))
     }
 
     /// One of the session's tasks can run now: whether the session has ended.
@@ -338,8 +358,8 @@ impl Session {
         life.ended
     }
 
-    /// One of the session's tasks ran: whether the session ended and it was the last ([`Session::release`] is
-    /// the caller's to call then).
+    /// One of the session's tasks ran, or never will: whether the session ended, it was the last, and
+    /// no thread is stuck in it ([`Session::release`] is the caller's to call then).
     pub(crate) fn task_ran(&self) -> bool {
         let mut life = lock(&self.life);
         life.active -= 1;
@@ -350,7 +370,7 @@ impl Session {
         if life.ended {
             LEFT_OVER.fetch_sub(1, Ordering::AcqRel);
         }
-        life.ended
+        life.ended && !self.stop.stuck()
     }
 
     /// Whether any of the session's tasks is queued or runs.
@@ -504,6 +524,38 @@ impl Session {
         }
     }
 
+    /// spec 044 FR10: how the session was stopped, and who waits for it ([`crate::stop`]).
+    pub(crate) fn stop(&self) -> &crate::stop::State {
+        &self.stop
+    }
+
+    /// spec 044 FR10: the last a stopped session prints: `message` to its standard error, then, when
+    /// its process would have exited, what its standard output buffers (an abort loses it). No
+    /// lock is waited for and nothing allocated: a buffer another thread holds is left alone.
+    pub(crate) fn last_words(&self, mut message: &[u8], flush: bool) {
+        let file = |i: usize| self.files[i].load(Ordering::Acquire) as *mut libc::FILE;
+        // SAFETY: C streams the session's handle objects keep open while the session lives; the
+        // error's is unbuffered ([`Session::capture`]), so that its descriptor is written straight;
+        // `message` is read within its length.
+        unsafe {
+            let fd = if file(2).is_null() {
+                2
+            } else {
+                libc::fileno(file(2))
+            };
+            while !message.is_empty() {
+                let n = libc::write(fd, message.as_ptr().cast(), message.len() as _);
+                if n <= 0 {
+                    break;
+                }
+                message = &message[n as usize..];
+            }
+            if flush && !file(1).is_null() {
+                crate::io::flush_without_waiting(file(1));
+            }
+        }
+    }
+
     /// The session's standard stream `i` (borrowed: the session holds it while it lives), or
     /// `None` for the process's.
     pub(crate) fn stream(&self, i: usize) -> Option<*mut lean_object> {
@@ -547,8 +599,7 @@ impl Session {
     /// Runs `f` with this session bound to the calling thread (and to the tasks `f` creates):
     /// `Ok` with its result, or the panic that ended it early, which ends only the session (spec
     /// 044 FR10; an exit ends it without unwinding, [`end_by_exit`]). Fires [`on_session_switch`] hooks when this thread last ran
-    /// another session (spec 044 FR3, matching `task_enter` for reused pool threads such as
-    /// `lake-lean-*`).
+    /// another session (spec 044 FR3, matching `task_enter` for reused pool threads).
     pub fn run<R>(self: &Arc<Session>, f: impl FnOnce() -> R) -> Result<R, Ended> {
         CARRY.store(true, Ordering::Relaxed);
         switch_thread_to(self.id);
@@ -577,6 +628,8 @@ pub enum Ended {
     Exit(i32),
     /// A panic, with its message.
     Panic(String),
+    /// What would have ended its process ([`crate::stop::stop`]): its message is written.
+    Stopped(crate::stop::Stop),
 }
 
 impl Drop for Session {
@@ -596,19 +649,25 @@ pub(crate) struct Bound(Option<Arc<Session>>);
 
 impl Bound {
     fn new(s: Option<Arc<Session>>) -> Bound {
-        let id = s.as_ref().map_or(0, |s| s.id);
-        let old = CURRENT.with(|c| std::mem::replace(&mut *c.borrow_mut(), s));
-        slean_base::session_cache::follow(id);
-        Bound(old)
+        Bound(rebind(s))
     }
+}
+
+/// Binds `s`, or no session, to the calling thread: the binding it replaces.
+fn rebind(s: Option<Arc<Session>>) -> Option<Arc<Session>> {
+    let id = s.as_ref().map_or(0, |s| s.id);
+    // spec 044 FR10: what a signal handler reads names a session `CURRENT` holds, or none
+    crate::stop::bound(std::ptr::null());
+    let here = s.as_ref().map_or(std::ptr::null(), Arc::as_ptr);
+    let old = CURRENT.with(|c| std::mem::replace(&mut *c.borrow_mut(), s));
+    crate::stop::bound(here);
+    slean_base::session_cache::follow(id);
+    old
 }
 
 impl Drop for Bound {
     fn drop(&mut self) {
-        let s = self.0.take();
-        let id = s.as_ref().map_or(0, |s| s.id);
-        CURRENT.with(|c| *c.borrow_mut() = s);
-        slean_base::session_cache::follow(id);
+        drop(rebind(self.0.take()));
     }
 }
 
@@ -703,11 +762,7 @@ pub fn end_by_exit(code: i32) -> bool {
 /// spec 044 FR39: whether the session bound to this thread is over ([`Session::end`], [`end_by_exit`]): a
 /// process of its own would be gone, so what its tasks still do changes nothing outside it.
 pub fn over() -> bool {
-    CURRENT.with(|c| {
-        c.borrow()
-            .as_ref()
-            .is_some_and(|s| s.over.load(Ordering::Acquire))
-    })
+    CURRENT.with(|c| c.borrow().as_ref().is_some_and(|s| s.stop.gone()))
 }
 
 /// spec 044 FR39: how many sessions ended with tasks that still run ([`left_over`]).
@@ -845,16 +900,6 @@ fn switch_thread_to(id: u64) {
         for f in SWITCH_HOOKS.get().into_iter().flatten() {
             f();
         }
-    }
-}
-
-/// spec 044 FR3: immediately runs the registered [`on_session_switch`] hooks on the calling
-/// thread and clears `LAST_SESSION` (called when a reused runner thread finishes a session so no
-/// session-scoped thread-local caches outlive the session).
-pub fn run_switch_hooks() {
-    LAST_SESSION.with(|l| l.set(0));
-    for f in SWITCH_HOOKS.get().into_iter().flatten() {
-        f();
     }
 }
 
@@ -1517,18 +1562,14 @@ mod tests {
             a.run(|| ()).unwrap();
             assert_eq!(LOCAL_SWITCHES.with(core::cell::Cell::get), 0);
             b.run(|| ()).unwrap();
-            let after_b = LOCAL_SWITCHES.with(core::cell::Cell::get);
-            run_switch_hooks();
-            let after_explicit = LOCAL_SWITCHES.with(core::cell::Cell::get);
-            (after_b, after_explicit)
+            LOCAL_SWITCHES.with(core::cell::Cell::get)
         })
         .join()
         .unwrap();
         if ours {
             assert_eq!(
-                count,
-                (1, 2),
-                "switching A -> B in Session::run fires hooks once, and run_switch_hooks() fires once more"
+                count, 1,
+                "switching A -> B in Session::run fires hooks once"
             );
         }
 

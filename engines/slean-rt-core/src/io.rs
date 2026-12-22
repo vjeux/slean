@@ -670,9 +670,17 @@ pub fn flush_std_streams() {
 /// (`alloc::out_of_memory`): nothing when another thread holds the stream (one blocked writing to
 /// it, say).
 pub(crate) fn flush_stdout_without_waiting() {
-    // SAFETY: the C library's own `stdout`, open for the process; released only when taken here.
+    // SAFETY: the C library's own `stdout`, open for the process.
+    unsafe { flush_without_waiting(stdio_out()) }
+}
+
+/// [`flush_stdout_without_waiting`] of the C stream `out`.
+///
+/// # Safety
+/// `out` is an open C stream.
+pub(crate) unsafe fn flush_without_waiting(out: *mut libc::FILE) {
+    // SAFETY: an open stream (the caller's contract), released only when taken here.
     unsafe {
-        let out = stdio_out();
         #[cfg(unix)]
         {
             unsafe extern "C" {
@@ -1373,6 +1381,16 @@ pub fn force_exit(code: i32) -> ! {
     exit_impl(code, false, false)
 }
 
+/// Ends the process with `code` after writing what its streams buffer, without the [`at_exit`]
+/// hooks: the runtime's own end, after its message.
+pub(crate) fn exit_after_message(code: i32) -> ! {
+    if crate::stop::any() {
+        crate::stop::exit(code)
+    }
+    flush_std_streams();
+    std::process::exit(code)
+}
+
 fn exit_impl(code: i32, run_hooks: bool, flush: bool) -> ! {
     if run_hooks {
         let hooks = std::mem::take(&mut *EXIT_HOOKS.lock().unwrap_or_else(|e| e.into_inner()));
@@ -1381,6 +1399,10 @@ fn exit_impl(code: i32, run_hooks: bool, flush: bool) -> ! {
         }
     }
     if flush {
+        if crate::stop::any() {
+            // spec 044 FR10: `exit` could wait for a thread that never runs again
+            crate::stop::exit(code)
+        }
         use std::io::Write as _;
         let _ = std::io::stdout().flush();
         let _ = std::io::stderr().flush();

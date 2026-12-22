@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::sync::OnceLock;
 use std::cell::Cell;
 use std::io::Write;
 
@@ -14,6 +15,50 @@ thread_local! {
     static CATCHING: Cell<u32> = const { Cell::new(0) };
     /// Tests capture the report here instead of stderr.
     static SINK: std::cell::RefCell<Option<Vec<u8>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// spec 044 FR10: how a process that runs sessions ends only the session of a thread that fails.
+#[derive(Clone, Copy)]
+pub struct SessionEnd {
+    /// Writes a report to the standard error of the session the thread runs (`false`: it runs none),
+    /// given the source file a panic names, or none.
+    pub report: fn(&[u8], &str) -> bool,
+    /// Ends the session the thread runs as an abort ends a process, and never returns; returns when
+    /// it runs none that can end alone.
+    pub aborts: fn(),
+}
+
+static SESSION_END: OnceLock<SessionEnd> = OnceLock::new();
+
+/// Sets [`SessionEnd`] (once; later calls do nothing).
+pub fn set_session_end(end: SessionEnd) {
+    let _ = SESSION_END.set(end);
+}
+
+/// Writes `report` to the session's standard error, or to the process's.
+fn write_report(report: &[u8], file: &str) {
+    if SESSION_END.get().is_some_and(|s| (s.report)(report, file)) {
+        return;
+    }
+    let mut err = std::io::stderr().lock();
+    let _ = err.write_all(report);
+    let _ = err.flush();
+}
+
+/// `std::process::abort()`, for a check of slean's own that failed: in a process that runs sessions
+/// it ends only the session of the calling thread (spec 044 FR10).
+pub fn abort() -> ! {
+    if let Some(s) = SESSION_END.get() {
+        (s.aborts)();
+    }
+    std::process::abort()
+}
+
+/// [`abort`], after `message` and a line break on standard error.
+#[cold]
+pub fn abort_with(message: &str) -> ! {
+    write_report(format!("{message}\n").as_bytes(), "");
+    abort()
 }
 
 /// Installs the hook (slean's and slean's lake's `main`, first thing).
@@ -32,12 +77,10 @@ pub fn install_hook() {
                 .is_some()
         });
         if !captured {
-            let mut err = std::io::stderr().lock();
-            let _ = err.write_all(report.as_bytes());
-            let _ = err.flush();
+            write_report(report.as_bytes(), info.location().map_or("", |l| l.file()));
         }
         if CATCHING.with(|c| c.get()) == 0 {
-            std::process::abort();
+            abort();
         }
     }));
 }
