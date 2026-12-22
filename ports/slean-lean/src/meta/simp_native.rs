@@ -752,11 +752,18 @@ impl SimpHost for MetaCtx<'_> {
         chk.ctx.fvar_index((i & !FOREIGN_FVAR) as usize)
     }
 
-    fn simp_cached(chk: &mut slean_meta_arena::Checker<'_, Self>, e: ExprId) -> Option<Res> {
+    fn simp_cached(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        e: ExprId,
+    ) -> Option<slean_meta_arena::simp::Res> {
         state::cached(chk, e)
     }
 
-    fn simp_cache(chk: &mut slean_meta_arena::Checker<'_, Self>, e: ExprId, r: Res) {
+    fn simp_cache(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        e: ExprId,
+        r: slean_meta_arena::simp::Res,
+    ) {
         state::cache(chk, e, r);
     }
 
@@ -1471,7 +1478,11 @@ fn promote_at(
         foreign::forget_thrown();
     }
     let before = Before::of(sm);
-    let end = if keep { state::For::End } else { state::For::Stats };
+    let end = if keep {
+        state::For::End
+    } else {
+        state::For::Stats
+    };
     match run(sm, e, before, &entry, end) {
         Ran::Answer(p) => Ok(p),
         Ran::Threw { why, traces, stop } => {
@@ -1588,7 +1599,7 @@ fn apply_answer(
 /// used, its diagnostics, its step count.
 fn apply_records(
     sm: &mut crate::simp::runtime::SimpM<'_>,
-    used: Vec<Origin>,
+    used: impl Iterator<Item = Origin>,
     diag: Option<Box<Diag>>,
     num_steps: u64,
 ) -> crate::meta::imports::MetaResult<()> {
@@ -1879,10 +1890,10 @@ fn run(
                     // caller to throw: [`foreign::take_thrown`]), stopped, or declined.
                     // not a Lean exception: the engine's own error (`slean_kernel::R`)
                     Err(err) => {
-                        let threw = slean_meta_arena::thrown(&err).is_some();
+                        let lean_threw = slean_meta_arena::thrown(&err).is_some();
                         let infer_throw = super::infer_throw(chk, &err);
                         let stop = native_stop(chk, infer_throw);
-                        if threw || stop.is_some() {
+                        if lean_threw || stop.is_some() {
                             Ran::Threw {
                                 why: err.msg.clone(),
                                 traces: threw(chk, end),

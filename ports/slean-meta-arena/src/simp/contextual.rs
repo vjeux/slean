@@ -5,8 +5,8 @@
 //! (Lean v4.36.0, Copyright Microsoft Corporation, Apache 2.0).
 
 use super::{
-    Simp, SimpHost, SimpThm, ThmRef, eq_q, is_app_of_arity, mk_app_m,
-    mk_const, name, spine, with_cfg,
+    Simp, SimpHost, SimpThm, ThmRef, eq_q, is_app_of_arity, mk_app_m, mk_const, name, spine,
+    with_cfg,
 };
 use crate::Checker;
 use crate::discr::{Key, LitKey};

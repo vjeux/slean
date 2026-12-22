@@ -12,7 +12,7 @@
 
 use super::foreign::{Reentry, decode_term, known_to_lean, open_names};
 use super::*;
-use lean_types::lean::meta::tactic::simp::types::{StateApi as _, UsedSimps};
+use lean_types::lean::meta::tactic::simp::types::UsedSimps;
 use slean_meta_arena::simp::Res;
 use slean_rt::containers::smap::SMapExt as _;
 use std::rc::Rc;
@@ -137,6 +137,15 @@ fn update_field(re: &Reentry, i: usize, f: impl FnOnce(Obj) -> Obj) {
     });
 }
 
+/// The names of the binders the engine is under, for [`decoded`]; [`encoded`] has them too from here
+/// on.
+fn binders(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> FxHashMap<NameId, ExprId> {
+    let mut memo = std::mem::take(&mut seed(chk).state.encoded);
+    let names = open_names(chk, &mut memo);
+    seed(chk).state.encoded = memo;
+    names
+}
+
 /// Lean's term for `e`.
 fn encoded(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> Option<Expr> {
     let mut memo = std::mem::take(&mut seed(chk).state.encoded);
@@ -149,12 +158,12 @@ fn encoded(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> O
 fn decoded(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     re: &Reentry,
+    names: &FxHashMap<NameId, ExprId>,
     x: &Expr,
 ) -> Option<ExprId> {
     use lean_types::lean::meta::basic::StateApi as _;
-    let names = open_names(chk);
     let mctx = re.meta_st.get().mctx().clone();
-    decode_term(chk, &mctx, &names, x)
+    decode_term(chk, &mctx, names, x)
 }
 
 /// `cache.find? e`
@@ -179,12 +188,13 @@ pub(super) fn cached(
         return None;
     }
     let re = reentry(chk);
+    let names = binders(chk);
     let x = encoded(chk, e)?;
     let r = Cache::cast_ref(re.simp_st.get().cache()).find(&x)?.clone();
-    let expr = decoded(chk, &re, r.expr())?;
+    let expr = decoded(chk, &re, &names, r.expr())?;
     let proof = match r.proof_q().get() {
         None => None,
-        Some(p) => Some(decoded(chk, &re, p)?),
+        Some(p) => Some(decoded(chk, &re, &names, p)?),
     };
     Some(Res {
         expr,
@@ -194,11 +204,7 @@ pub(super) fn cached(
 }
 
 /// `cache.insert e r`
-pub(super) fn cache(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-    r: Res,
-) {
+pub(super) fn cache(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId, r: Res) {
     let k = slean_meta_arena::simp::eqv_key(chk, e);
     let layer = seed(chk).state.cache.last_mut();
     let l = layer.expect("the state's own cache");
@@ -222,7 +228,7 @@ pub(super) fn leave_cache(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) 
     let re = reentry(chk);
     let mut empty = false;
     update_cache(&re, |c| {
-        let c = if l.fresh { before } else { c.preserved(&before) };
+        let c = if l.fresh { before } else { c.back_to(&before) };
         empty = c.is_empty();
         c
     });
@@ -264,9 +270,10 @@ pub(super) fn dsimp_cached(
     if slean_rt::containers::hash_map::raw::size(&map) == 0 {
         return None;
     }
+    let names = binders(chk);
     let x = encoded(chk, e)?;
     let r = crate::simp::dsimp::dsimp_cache_find(&map, &x)?;
-    let r = decoded(chk, &re, &r)?;
+    let r = decoded(chk, &re, &names, &r)?;
     let l = seed(chk).state.dsimps.last_mut()?;
     l.found.insert(e, r);
     Some(r)
@@ -330,6 +337,7 @@ pub(super) fn hand_over(
 ) -> crate::meta::imports::MetaResult<()> {
     let re = reentry(chk);
     if to != For::Stats {
+        binders(chk);
         hand_over_cache(chk, &re, to);
         hand_over_dsimp(chk, &re);
     }
@@ -391,11 +399,7 @@ pub(super) fn reach(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Vec
     out
 }
 
-fn hand_over_cache(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    re: &Reentry,
-    to: For,
-) {
+fn hand_over_cache(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry, to: For) {
     let mut layers = std::mem::take(&mut seed(chk).state.cache);
     let mut lean_empty = seed(chk).state.lean_empty;
     let mut clean = rustc_hash::FxHashSet::default();
@@ -503,16 +507,14 @@ fn records(
     };
     let unfolds = chk.unfolds.as_mut().map(std::mem::take);
     let unfolds = unfolds.unwrap_or_default();
+    let instances = chk.ctx.diag_instances.take();
     let name = |n: NameId| chk.ctx.name_obj(&chk.st, n);
     let diag = Diag {
         bad_keys,
         congr: d.congr.iter().map(|&n| name(n)).collect(),
         unfolds: unfolds.into_iter().map(|(n, c)| (name(n), c)).collect(),
-        instances: std::mem::take(&mut *chk.ctx.diag_instances.borrow_mut())
-            .into_iter()
-            .map(name)
-            .collect(),
-        synth_pending_failures: std::mem::take(&mut *chk.ctx.diag_synth_pending.borrow_mut()),
+        instances: instances.into_iter().map(name).collect(),
+        synth_pending_failures: chk.ctx.diag_synth_pending.take(),
         used: origins_of(chk, &d.used),
         tried: origins_of(chk, &d.tried),
     };

@@ -1943,8 +1943,7 @@ impl MetaCtx<'_> {
         let depth = |n: &lean_obj::Nat| n.to_u64().unwrap_or(0) as u32;
         let (at, levels) = (depth(mctx.depth()), depth(mctx.level_assign_depth()));
         self.arena.reset_for_question(at, levels, base_lctx, ngen);
-        self.arena.has_lazy_expr_assigns =
-            !self.dec.e_assign_empty.1 || !self.dec.d_assign_empty.1;
+        self.arena.has_lazy_expr_assigns = !self.dec.e_assign_empty.1 || !self.dec.d_assign_empty.1;
         self.arena.has_lazy_level_assigns = !self.dec.l_assign_empty.1;
     }
 
@@ -8240,8 +8239,7 @@ struct Dec {
     /// (a `do` block's every `let` makes a new local context whose earlier declarations are the
     /// same objects).
     fvar_closures: Vec<Option<std::rc::Rc<FVarClosure>>>,
-    /// Whether every free variable of a term (a simp cache entry's key, result or proof) is in a
-@@@    /// The local context ([`Dec::lctx_epoch`]) under which each closure was last computed or
+    /// The local context ([`Dec::lctx_epoch`]) under which each closure was last computed or
     /// checked: the same context object has the same declarations.
     closure_checked: Vec<u32>,
     /// Counts the questions' local contexts: a new number whenever a question's local context is

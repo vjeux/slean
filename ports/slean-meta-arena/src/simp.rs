@@ -544,7 +544,6 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// The question's declaration index (`LocalDecl.index`) of the foreign free variable `x`.
     fn simp_fvar_index(chk: &mut Checker<'_, Self>, x: slean_term::FVarId) -> Option<u64>;
 
-
     /// `Simp.State.cache`'s entry for `e`, by `Expr.eqv` ([`eqv_key`]): the call's `Simp.State` is
     /// the host's, which shares it with the code of Lean's the call runs.
     fn simp_cached(chk: &mut Checker<'_, Self>, e: ExprId) -> Option<Res>;
@@ -4213,7 +4212,10 @@ fn discharge_prime_core<C: SimpHost>(
         Some(proof) if crate::defeq::is_def_eq(chk, x, proof)? => Ok(DischargeOutcome::Proved),
         Some(_) => Ok(DischargeOutcome::FailedAssign),
     });
-    let failed = matches!(r, Ok(DischargeOutcome::NotProved | DischargeOutcome::FailedAssign));
+    let failed = matches!(
+        r,
+        Ok(DischargeOutcome::NotProved | DischargeOutcome::FailedAssign)
+    );
     C::simp_used_unmark(chk, failed);
     r
 }

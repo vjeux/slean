@@ -37,6 +37,12 @@ pub(crate) fn dsimp_cache_insert(cache: Obj, e: &Expr, r: &Expr) -> Obj {
     )
 }
 
+/// `cache[e]?` there.
+pub(crate) fn dsimp_cache_find(cache: &Obj, e: &Expr) -> Option<Expr> {
+    slean_rt::containers::hash_map::raw::find_entry(&ExprStructEqOps, cache, e.as_obj())
+        .map(|(_, r)| Expr::cast_ref(r).clone())
+}
+
 /// The compiled entries.
 pub mod exports {
     use super::*;
@@ -47,7 +53,7 @@ pub mod exports {
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpImpl", symbol = "lean_dsimp", monad = MetaSimpM, owned_slots = [0, 1, 2, 3, 4, 5, 6], boxed)]
     pub fn dsimp_impl(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
         use crate::meta::arena::simp_native;
-        let p = simp_native::promote_dsimp(m, &e)?;
+        let p = simp_native::promote_dsimp(m, &e, true)?;
         simp_native::apply_dsimp(m, p)
     }
 }
