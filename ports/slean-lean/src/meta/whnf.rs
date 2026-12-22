@@ -619,9 +619,49 @@ pub fn unfold_proj_inst_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr
     crate::meta::arena::unfold_proj_inst_native(m, e)
 }
 
-/// `unfoldDefinition? e ignoreTransparency`.
+/// `unfoldDefinition? e ignoreTransparency`: `none` where Lean finds it from the head alone
+/// ([`head_stays_folded`]), else on the native engine (spec 027 FR42).
 pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaResult<Option<Expr>> {
+    if !ignore && head_stays_folded(m, e) {
+        return Ok(None);
+    }
     crate::meta::arena::unfold_definition_native(m, e, ignore)
+}
+
+/// Whether `unfoldDefinition? e` is `none` by its first cases (Lean/Meta/WHNF.lean:
+/// `matchConstAux`, `getConstInfoNoEx?`; Lean/Meta/GetUnfoldableConst.lean: `getUnfoldableConst?`):
+/// the head of `e` is no constant, a constant that is no definition, or a definition the
+/// transparency leaves folded. `DiscrTree.reduce` asks it of every node, and nearly every head is
+/// one of these. `false` where Lean does more than say `none`: an unknown constant (it throws), one
+/// whose body this module does not see (`recordUnfoldAxiom` counts it), a custom `canUnfold?`
+/// predicate (a Lean function), and an application of a definition at `instances` or `implicit`
+/// (`unfoldProjInstWhenInstances?` unfolds a class projection to its instance's field).
+fn head_stays_folded(m: &MetaM<'_>, e: &Expr) -> bool {
+    let ExprView::Const { decl_name, .. } = e.get_app_fn().view() else {
+        return true;
+    };
+    if m.context().custom_can_unfold_predicate_q().get().is_some() {
+        return false;
+    }
+    match head_const(m, decl_name) {
+        HeadConst::Other | HeadConst::Rec | HeadConst::Quot => true,
+        HeadConst::Missing | HeadConst::Axiom => false,
+        HeadConst::Defn => {
+            let mode = transparency(m);
+            let tries_the_instance = matches!(e.view(), ExprView::App { .. })
+                && matches!(
+                    mode,
+                    TransparencyMode::Instances | TransparencyMode::Implicit
+                );
+            let at_matcher = m.config_ref().can_unfold_predicate_config();
+            !tries_the_instance
+                && !m.with_env_ref(|env| {
+                    crate::meta::get_unfoldable_const::can_unfold_name_env(
+                        env, mode, at_matcher, decl_name,
+                    )
+                })
+        }
+    }
 }
 
 /// `unfoldDefinition e`.
