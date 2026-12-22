@@ -157,6 +157,45 @@ def litDiv (n : Nat) : List Nat := [n / 0, n % 0, n / 1, n % 1, n / 2^63, n % 2^
 def test11 : IO Unit := IO.println (repr (
   vals.toList.map litDiv))
 
+/-! Numbers of 40 to 400 words. Up to 95 words of divisor or quotient a division goes digit by digit, from 96
+on by halves: every pair of lengths around that, with the digits that make a first guess of a quotient wrong
+(all ones, a one after zeros), and dividends one off a multiple of the divisor. -/
+
+/-- A number of `n` words, whose digits have no pattern. -/
+def scattered (n seed : Nat) : Nat := Id.run do
+  let mut s := seed
+  let mut x := 1
+  for _ in [0:n - 1] do
+    s := (s * 6364136223846793005 + 1442695040888963407) % 2^64
+    x := x * 2^64 + s
+  return x
+
+def longs : Array Nat := Id.run do
+  let mut out := #[]
+  for n in [40, 95, 96, 97, 100, 191, 193, 200, 400] do
+    let half := 2^(64 * (n / 2))
+    out := out ++ #[scattered n n, 2^(64 * n) - 1, 2^(64 * n - 1) + 1, 2^(64 * n) - half, 2^(64 * n - 1) + half - 1]
+  for (m, n) in [(100, 100), (96, 200), (200, 96), (130, 97)] do
+    let (a, b) := (scattered m 7, scattered n 9)
+    out := out ++ #[a * b - 1, a * b, a * b + b - 1]
+  return out
+
+def test12 : IO Unit := do
+  let mut broken := 0
+  for a in longs do
+    let mut h := 7
+    for b in longs do
+      let (q, r) := (opDiv a b, opMod a b)
+      unless opAdd (opMul q b) r = a ∧ r < b do broken := broken + 1
+      h := mix (mix h q) r
+      let (x, y) : Int × Int := (-a, b)
+      h := mix (mix h (x.tdiv y).natAbs) (x.tmod y).natAbs
+      h := mix (mix h (x / y).natAbs) (x % y).natAbs
+      h := mix (mix h (x.fdiv y).natAbs) (y.fmod x).natAbs
+    IO.println s!"{a.log2 / 64 + 1} words: {h}"
+  IO.println s!"{longs.size * longs.size} long divisions, {broken} wrong"
+  IO.println s!"{(longs.extract 0 20).foldl (fun h a => longs.foldl (fun h b => mix (mix h (opMul a b)) (opGcd a b)) h) 7}"
+
 theorem native_big : opAdd (2^63 - 1) 1 = 2^63 ∧ opSub 3 5 = 0 ∧ opMul (2^32) (2^32) = 2^64 := by
   native_decide
 theorem native_table : table opGcd = table (fun a b => Nat.gcd b a) := by native_decide
@@ -173,5 +212,6 @@ def main : IO Unit := do
   test9
   test10
   test11
+  test12
 
 #eval main
