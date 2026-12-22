@@ -275,8 +275,11 @@ impl Environment {
             .output()
             .map_err(|e| format!("{}: {e}", self.bin.join("lake").display()))?;
         let text = [&out.stdout, &out.stderr].map(|b| String::from_utf8_lossy(b).into_owned());
-
-        Ok((out.status.code().unwrap_or(CRASHED), text.concat()))
+        let text = text.concat();
+        match crate::soundness_corpus::two_verdicts(&text) {
+            Some(l) => Err(l),
+            None => Ok((out.status.code().unwrap_or(CRASHED), text)),
+        }
     }
 }
 
