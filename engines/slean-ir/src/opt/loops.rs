@@ -174,6 +174,21 @@ fn uses(b: &FnBody, l: JoinPointId, ps: &[Param], used: &mut FxSet<VarId>) {
     }
 }
 
+/// How often the code reads or writes memory of the program's objects.
+fn work(b: &FnBody) -> usize {
+    let one = |i: &Instr| match i {
+        Instr::Vdecl(_, _, Expr::Proj(..) | Expr::IsShared(_)) => 1,
+        Instr::Set(..) | Instr::Inc { .. } | Instr::Dec { .. } => 1,
+        Instr::Jdecl(_, _, b) => work(b),
+        _ => 0,
+    };
+    let below = match &b.term {
+        Terminal::Case { alts, .. } => alts.iter().map(|a| work(a.body())).sum(),
+        _ => 0,
+    };
+    b.instrs.iter().map(one).sum::<usize>() + below
+}
+
 /// The most instructions the copies may have, all together.
 const MAX_OUT: usize = 4000;
 
@@ -811,7 +826,7 @@ pub fn unpack(d: &Decl) -> Option<(Decl, usize)> {
         Some((b, ps, p.next, p.met, p.jumps))
     };
     let cells = |s: &[Shape]| s.iter().map(Shape::cells).sum::<usize>();
-    let (_, _, _, met, _) = run(next, None, false)?;
+    let (plain, _, _, met, _) = run(next, None, false)?;
     let fields = |s: &[Shape]| s.iter().map(Shape::fields).sum::<usize>();
     let mut want = met.iter().max_by_key(|m| cells(m))?.clone();
     // (one path has made a cell, another has only read it: what both know, if that isn't less)
@@ -853,6 +868,10 @@ pub fn unpack(d: &Decl) -> Option<(Decl, usize)> {
         if better != want {
             want = better;
             continue;
+        }
+        // (nothing to gain: the state says nothing the code asks for)
+        if work(&hot) >= work(&plain) {
+            return None;
         }
         let (first, _, n, _, entries) = run(n, Some((l, want.clone())), false)?;
         if entries == 0 {
