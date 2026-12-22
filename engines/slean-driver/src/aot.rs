@@ -151,7 +151,7 @@ fn units_of(
             let pkg = &plan.packages[plan.modules[*i].pkg];
             (ir.clone(), pkg.build_dir.join("slean"))
         } else if info.package.is_none() && lake.is_prefix_of(&info.name) {
-            let ir = core_lib.join(module_path(&info.name, "ir"));
+            let ir = slean_ir::load::module_file(&core_lib, &info.name, "ir");
             (ir, root_dir(plan).join("core"))
         } else {
             continue;
@@ -168,18 +168,6 @@ fn units_of(
         });
     }
     Ok(units)
-}
-
-fn module_path(m: &Name, ext: &str) -> PathBuf {
-    let mut p = PathBuf::new();
-    for c in m.comps() {
-        match c {
-            Comp::Str(s) => p.push(&**s),
-            Comp::Num(i) => p.push(i.to_string()),
-        }
-    }
-    p.set_extension(ext);
-    p
 }
 
 fn with_suffix(p: &Path, suffix: &str) -> PathBuf {

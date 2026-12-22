@@ -6372,6 +6372,23 @@ pub fn run(args: &Args) -> Result<(), String> {
         one_name_wrong.is_empty(),
         one_name_wrong.join("\n"),
     );
+    // 107. A module named with a `.` beside one named as what stands before it: see
+    // [`a_dot_in_a_module_name`].
+    let mut dot_wrong = Vec::new();
+    for (side, first, then) in [
+        ("stock", REFERENCE, REFERENCE),
+        ("slean", native_env[0], native_env[0]),
+        ("slean, after stock", REFERENCE, native_env[0]),
+    ] {
+        let ws = scratch.join(format!("dot-{}", side.replace(", ", "-").replace(' ', "-")));
+        dot_wrong.extend(a_dot_in_a_module_name(&ws, &lake, side, first, then)?);
+    }
+    step(
+        107,
+        "a module named `«V1.2»` is never read from the files of `V1` (spec 017 FR45)",
+        dot_wrong.is_empty(),
+        dot_wrong.join("\n"),
+    );
     // 91. A build restores from the artifact cache the version of a module its source has (spec
     // 031 FR60), whatever other version shares its public part: see [`restored_versions`].
     let versions_wrong = restored_versions(&scratch.join("versions"), &lake, native_env[0])?;
@@ -7144,6 +7161,61 @@ fn one_name_in_two_packages(
                 "{side}: `{package}`'s archive holds the `Shared` of {holds:?}"
             ));
         }
+    }
+    Ok(wrong)
+}
+
+/// Step 107: `«V1.2»`, a module named with a `.`, beside `V1`, named as what stands before it. Both define
+/// `Ver.step`; only the first is imported. `first` builds `V1` alone, `then` the rest: a theorem that
+/// `native_decide` proves with the native libraries of `«V1.2»` and of `Twice`, which calls it, and a
+/// program, all of whose objects may hold `Ver.step`'s code. `leanchecker` reads both modules. Then the same
+/// once `«V1.2»` is edited.
+///
+/// Red first: the modules an object is compiled from were looked for with their extension in the place
+/// of what follows the last `.`, so `V1.olean`, there from stock's build, was read for `«V1.2»`: the
+/// program printed 2 for 4, and `native_decide` proved it.
+fn a_dot_in_a_module_name(
+    ws: &Path,
+    lake: &Path,
+    side: &str,
+    first: (&str, &str),
+    then: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let _ = std::fs::remove_dir_all(ws);
+    let add = |n: u32| format!("def Ver.step (x : UInt32) : UInt32 := x + {n}\n");
+    let lakefile = "import Lake\nopen Lake DSL\npackage app\n\
+                    lean_lib Old where roots := #[`V1]\n\
+                    lean_lib New where roots := #[`«V1.2», `Twice]\n\
+                    lean_lib Use where dynlibs := #[`+«V1.2»:dynlib, `+Twice:dynlib]\n\
+                    lean_exe says where root := `Main\n";
+    let twice = "import «V1.2»\ndef Ver.twice (x : UInt32) : UInt32 := Ver.step (Ver.step x)\n";
+    let main = "import Twice\ndef main : IO Unit := IO.println (Ver.twice 0)\n";
+    write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    write(&ws.join("lakefile.lean"), lakefile)?;
+    write(&ws.join("V1.lean"), &add(1))?;
+    write(&ws.join("Twice.lean"), twice)?;
+    write(&ws.join("Main.lean"), main)?;
+    let mut wrong = Vec::new();
+    let mut run = |args: &[&str], env: (&str, &str), wants: &str| -> Result<(), String> {
+        let r = run_in(ws, lake, args, &[env])?;
+        if r.code != 0 || !r.out.trim_end().ends_with(wants) {
+            let what = args.join(" ");
+            wrong.push(format!(
+                "{side}: `lake {what}` exits with {}, not printing {wants:?}:\n{}{}",
+                r.code, r.out, r.err
+            ));
+        }
+        Ok(())
+    };
+    run(&["build", "Old"], first, "")?;
+    for n in [2, 3] {
+        let value = 2 * n;
+        let theorem = format!("theorem t : Ver.twice 0 = {value} := by native_decide\n");
+        write(&ws.join("V1.2.lean"), &add(n))?;
+        write(&ws.join("Use.lean"), &format!("import Twice\n{theorem}"))?;
+        run(&["build", "Use"], then, "")?;
+        run(&["exe", "says"], then, &value.to_string())?;
+        run(&["env", "leanchecker", "«V1.2»", "Twice"], then, "")?;
     }
     Ok(wrong)
 }
