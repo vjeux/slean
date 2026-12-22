@@ -916,7 +916,7 @@ pub(crate) fn native_main(
     // `getInstances` threw `type class instance expected` on the question's own goal.
     let mut promoted_not_a_class = false;
     // The search met a constant the environment does not have (`getUnfoldableConst?` throws).
-    let mut promoted_thrown: Option<super::Thrown<Name>> = None;
+    let mut promoted_thrown: Option<Native> = None;
     // The generator's index after the native search, where its answer stands (or it ended stuck).
     let mut native_ngen: Option<u64> = None;
     let mut too_big = false;
@@ -1093,7 +1093,9 @@ pub(crate) fn native_main(
                             return Out::Answered;
                         }
                         super::note_unknown_constant(chk, &e);
-                        promoted_thrown = super::take_thrown(chk);
+                        promoted_thrown = super::take_thrown(chk)
+                            .map(Native::Thrown)
+                            .or_else(|| super::infer_throw(chk, &e).map(Native::InferFailed));
                         if promoted_thrown.is_some() {
                             native_ngen = Some(chk.ctx.arena.ngen.idx);
                             return Out::Answered;
@@ -1244,7 +1246,7 @@ pub(crate) fn native_main(
         return Ok(Native::NotAClass);
     }
     if let Some(t) = promoted_thrown {
-        return Ok(Native::Thrown(t));
+        return Ok(t);
     }
     Ok(Native::Answer(promoted.flatten()))
 }
@@ -1427,6 +1429,8 @@ pub(crate) enum Native {
     NotAClass,
     /// The search met a constant where Meta throws.
     Thrown(super::Thrown<Name>),
+    /// An inference of the search failed.
+    InferFailed(super::InferFailed),
 }
 
 /// Whether `e` is Meta's `isDefEqStuck` exception.

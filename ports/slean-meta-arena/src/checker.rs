@@ -799,9 +799,16 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     // Environment access
     // -----------------------------------------------------------------------------
 
-    /// The constant named `n`, if visible.
+    /// The constant named `n`, if visible, as the context's environment shows it
+    /// ([`ReduceCtx::const_in_view`]).
     #[inline]
     pub fn find_const(&self, n: NameId) -> Option<CRef<'a>> {
+        C::const_in_view(self, n, self.held_const(n)?)
+    }
+
+    /// The constant named `n`, if visible, as the kernel's environment holds it.
+    #[inline]
+    fn held_const(&self, n: NameId) -> Option<CRef<'a>> {
         if !self.overlay.is_empty()
             && let Some(c) = self.overlay.get(&n)
         {
@@ -2957,12 +2964,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     pub fn find_or_load_const(&mut self, n: NameId) -> Option<CRef<'a>> {
         self.ensure(n).ok()?;
         self.find_const(n)
-    }
-
-    /// Whether the context's loader looked `n` up and its environment does not have it (not a
-    /// failed load).
-    pub fn loaded_absent(&self, n: NameId) -> bool {
-        self.loaded_consts.get(&n).is_some_and(|c| c.is_none())
     }
 
     /// `e` with the universe parameters `ps` replaced by the levels `ls` (as Meta's
