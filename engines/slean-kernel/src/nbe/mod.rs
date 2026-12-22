@@ -3199,9 +3199,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 ps
             }
         };
-        if ps == values {
-            return Ok(Sub::ID);
-        }
+        // A constant used at its own parameters is substituted too: Lean's `instantiate_lparams` makes
+        // its `max`es and `imax`es again, simplified (`update_max`, level.cpp).
         let e = SubEntry { params: ps, values };
         if let Some(&s) = self.sub_index.get(&e) {
             return Ok(Sub(s));

@@ -32,3 +32,6 @@ argument_reduced_before: reject
 argument_reduced_before_sym: reject
 argument_found_equal_before: accept
 argument_twice: accept
+level: accept
+level_found_equal_as_written: accept
+level_found_equal_then_made_again: reject
