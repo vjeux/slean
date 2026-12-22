@@ -85,8 +85,6 @@ slean-lean	env::fs_view	IMPORTS	static	session-scoped	a SessionLocal: each sessi
 slean-lean	env::fs_view	STAMP_FILES	static	immutable	(directory identity, file identity) pairs by path, checked against the directory's identity: the same answers whatever ran before
 slean-lean	env::fs_view::begin_import_in	READER	once	immutable	installs the reader's hook once
 slean-lean	env::fs_view::pack_header	HEADERS	static	immutable	packs' headers by path, checked against the file's identity: the same headers whatever ran before
-slean-lean	env::lazy_import	PRISTINE_EXTS	atomic	immutable	the number of extensions when the pristine phase ended (spec 044 FR3), set once
-slean-lean	env::lazy_import	SESSION_MARKS	static	session-scoped	a SessionLocal: each session's lazy-import marks (FR3)
 slean-lean	env::native_slean::texts	E	lock	process	the .ilean data and the C of the modules the process writes, by the path of the module's .slean (each run's own module)
 slean-lean	env::native_slean::read_package_held	ANY_PACK	once	immutable	whether some search-path directory has a package pack, read once
 slean-lean	env::pack_read	BUILD_HELPERS	atomic	process	how many helper threads build pack parts, the process's machinery
@@ -125,6 +123,7 @@ lean-obj	closure	SPARE	thread-local	thread	a consumed EST.Out cell this thread's
 lean-obj	closure::class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 lean-obj	closure::local_class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 lean-obj	closure::unboxed_trampolines	T	once	immutable	the binary's trampolines' addresses, read once: the same whatever ran before
+lean-obj	containers::LArray<Obj>::fill	ONE_AT_A_TIME	lock	immutable	guards nothing kept: one array is filled at a time (spec 017 FR72)
 lean-obj	dynsym::table	T	once	immutable	the executable's own symbol table, read once: the same whatever ran before
 lean-obj	external	CLASSES	lock	immutable	external classes the binary registers (each once, by its descriptor): the same descriptor whatever ran before
 lean-obj	ffi	FORCERS	lock	immutable	the forcers of the globals defined in Rust, registered at start-up by slot address (spec 002 FR5): the same whatever ran before
@@ -1060,12 +1059,6 @@ slean-lean	env::extra_mod_uses	INST_BEQ_EXTRA_MOD_USE	static	immutable	global! r
 slean-lean	env::internal_exception_id	INTERNAL_EXCEPTIONS_REF	static	session-scoped	a Lean global cell (l_Lean_internalExceptionsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	env::keyed_decls_attribute	KEYED	lock	immutable	the scoped extensions the builtin initialization registered (spec 011 FR31), the pristine phase's
 slean-lean	env::keyed_decls_attribute	PENDING	lock	immutable	builtin entries waiting for their table's first read (spec 017 FR24), added by builtin initializers only and flushed before the pristine phase ends (spec 044 FR2)
-slean-lean	env::lazy_import	EXPORT_LOCAL	atomic	immutable	which extension indices export only their local entries, a property of the extensions computed once
-slean-lean	env::lazy_import	LAZY	atomic	immutable	which extension indices import lazily, a property of the extensions computed once
-slean-lean	env::lazy_import	LAZY_SCOPED	atomic	immutable	which extension indices are pure scoped extensions, a property of the extensions computed once
-slean-lean	env::lazy_import::lazy_descrs	D	lock	immutable	the extension descriptors importing lazily, by name: a property of the extensions
-slean-lean	env::lazy_import::lazy_thunks	S	lock	immutable	spec 017 FR54: the lazy imported states made while snapshots may be saved, by address (persistent): written unevaluated whatever ran before
-slean-lean	env::lazy_import::mode	M	once	immutable	a mode read once from the process environment or configuration, before any session
 slean-lean	env::module_data::ir_decl_hashes	CACHE	lock	immutable	IR declarations' hashes by the array's address and its file's identity (another file mapped there misses): the same hashes whatever ran before
 slean-lean	env::module_data::unplaced	UNPLACED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the first pass's unplaced entries while finalize_import runs, restored by its guard)
 slean-lean	env::native_slean::proof_entries	E	lock	process	spec 017 FR48 tier 2: the proof entries of the modules the process elaborates, by main module (each run's own module)
@@ -2538,7 +2531,6 @@ slean-olean-abi	externs	REGION_LIBRARY_HOOK	once	immutable	registered once at st
 slean-olean-abi	externs::state_class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-olean-abi	import::taken_in_maps	T	lock	immutable	spec 015 FR73: the names of an import's modules another module took, by the address of the map the import made, noted anew by every import that makes one there: the same whatever ran before
 slean-olean-abi	live	EMPTY_ARRAY_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
-slean-olean-abi	live	LAZY_THUNK_HOOK	once	immutable	registered once, before any snapshot is saved: the same whatever ran before
 slean-olean-abi	live	PACK_REF_HOOK	once	immutable	registered once, before any snapshot is saved: the same whatever ran before
 slean-olean-abi	reader	PACK_PREBUILD_HOOK	once	immutable	registered once, before any snapshot is read: the same whatever ran before
 slean-olean-abi	reader	PACK_RESOLVE_HOOK	once	immutable	registered once, before any snapshot is read: the same whatever ran before
@@ -2624,6 +2616,7 @@ slean-rt-core	alloc::now_ms	BASE	once	immutable	the process's start instant, set
 slean-rt-core	alloc::pool_reserve_segments	RESERVE	once	immutable	an allocator setting read once from the process environment or configuration, before any session
 slean-rt-core	alloc::purge_delay_ms	DELAY	once	immutable	an allocator setting read once from the process environment or configuration, before any session
 slean-rt-core	cell_reads	HOOKS	once	immutable	registered once, the same functions whatever ran before: they record into the current frame and its session only (spec 043 FR19)
+slean-rt-core	cell_reads	SETTLE	once	immutable	registered once, the same function whatever ran before (spec 017 FR72)
 slean-rt-core	heap_sites	DROPPED	atomic	process	the live-heap census by allocation site (SLEAN_LOG=heap-sites), a statistic read only for a log
 slean-rt-core	heap_sites	ENTRY_LOCKS	static	process	the live-heap census by allocation site (SLEAN_LOG=heap-sites): the locks of its tables of live samples, read only for a log
 slean-rt-core	heap_sites	ON	atomic	process	whether the live-heap census runs (read once from the process environment or configuration, before any session)
@@ -2767,9 +2760,18 @@ slean-lean	data::util::path	SOURCE_LOOKUPS	thread-local	thread	the state of the 
 slean-lean	data::vocab::mk_binding	EXPR_SET_POOL	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (mkBinding's expression sets)
 slean-lean	elab::arena_elab	DEPTH_SKIP	thread-local	thread	a countdown over the nested elab_term_aux frames running on this thread
 slean-lean	elab::term::term_elab_m	TLS_DIRECT_TERM_ELABS	thread-local	immutable	spec 003 FR22: this thread's copy of the process-wide registry of builtin term elaborators (refreshed when its generation moves), keyed by the closure objects' addresses, which the builtin attribute holds for the process's life: the same result whatever ran before
-slean-lean	env::environment::raw_fields	WATCH	once	immutable	registered once by the interpreter's crate, before any session: the same whatever ran before (spec 043 FR20)
+slean-lean	env::environment	MOVING	lock	immutable	guards nothing kept: one environment's realized values move at a time (spec 017 FR72)
+slean-lean	env::environment	READ_BY_LEAN	lock	process	a command's own table of derived facts, by the address of its reference, which it holds (spec 034 FR15): found through that command's environments alone
 slean-lean	env::pack_read	DEFERRED_OPEN	thread-local	immutable	spec 003 FR22: the packs this thread builds deferred entries from, by content id: the same pack whatever ran before
 slean-lean	env::pack_read	OPEN_AT	thread-local	immutable	spec 003 FR22: the opened packs by path, each with the file identity it was opened at and used only while the file still has it: the same pack whatever ran before
+slean-lean	env::pack_read	READING	thread-local	thread	a flag of this thread, set and cleared around its own import's reads (spec 017 FR72)
+slean-lean	env::pack_read	WAITING	atomic	process	how many arrays of the process's modules still wait for their entries, the same content whoever builds them (spec 017 FR59)
+slean-lean	env::pack_read::build_module_entries	MODULES	atomic	process	how many modules' entries Lean code read: it decides only how many are built at once (spec 017 FR72)
+slean-lean	env::pack_read::defers_entries_of	INDICES	once	immutable	the indices of six extensions of Lean's own, a property of the extensions computed once
+slean-lean	env::parallel_import	PRISTINE_EXTS	atomic	immutable	the number of extensions when the pristine phase ended (spec 044 FR3), set once
+slean-lean	env::raw_fields	ALWAYS	static	immutable	a table of fields and functions, constant (spec 017 FR72)
+slean-lean	env::raw_fields	RECORDING	static	immutable	a table of fields and functions, constant (spec 043 FR20)
+slean-lean	env::raw_fields	WATCH_RECORDING	once	immutable	registered once by the interpreter's crate, before any session: the same whatever ran before (spec 043 FR20)
 slean-lean	grind::arena_bridge	AT_THREAD_END	thread-local	thread	a flag of this thread, set and cleared around its own work: the synthesis cache's release registered
 slean-lean	meta::level_def_eq	LEVEL_OVERLAY	thread-local	immutable	spec 003 FR22: the overlay of names and well-known terms the last level checker interned over the process-wide frozen base (content, not a session's objects): the same answers whatever ran before
 slean-lean	meta::arena	NATIVE_EFFECTS	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the side effects of the last promoted native answer, which its caller files)
@@ -2796,7 +2798,9 @@ slean-rt-core	refs	ON	thread-local	thread	a flag of this thread, set and cleared
 slean-rt-core	refs	RECORDS	thread-local	thread	this thread's reference-write records and open journals, each closed by its scope
 slean-rt-core	refs	UNWATCHED	thread-local	thread	how many spawns_unwatched scopes this thread is in
 slean-base	mem::footprints_registry	R	lock	immutable	the import census's registry of process-wide structures' footprints: their names and functions (function pointers, each registered once), no value of any session
+slean-base	natives	BEFORE_FOREIGN	once	immutable	registered once at the start, the same function whatever ran before (spec 017 FR72)
 slean-base	natives	FOREIGN	atomic	process	a library loaded is the whole process's, its code run by any session: set once one is, never cleared (spec 043 FR20)
+slean-base	natives::note_foreign_code	ONCE	once	process	a library loaded is the whole process's: what waited for its code is made once, for every session (spec 017 FR72)
 slean-base	session_cache	CACHE_CLEARERS	thread-local	immutable	spec 003 FR22's bookkeeping: the reset functions of the session caches this thread used (function pointers, no value of any session)
 slean-base	session_cache	CACHE_OWNER	thread-local	immutable	spec 003 FR22's bookkeeping: the session whose work this thread's session caches hold values of, and how often it changed; a cache read gives the bound session's value whatever ran before
 slean-rt-core	session	CURRENT	thread-local	thread	the session bound to this thread: the binding itself (spec 044)
@@ -2804,15 +2808,16 @@ slean-rt-core	session	LAST_SESSION	thread-local	thread	the session whose task th
 slean-rt-core	session	LOCALS	thread-local	immutable	spec 003 FR22: each session-local's value this thread used last, with the session it is of (a session's id is never reused), used only for that session: the same value whatever ran before
 slean-rt-core	session	THREAD_TRACKING	thread-local	thread	a flag of this thread, set and cleared around its own work: the pristine phase's tracking of new cells
 slean-ir	abi	slean_aot_sessions	atomic	process	whether this process runs sessions, a flag set once; holds no Lean object or session state (IR, Dec 20)
-slean-ir	field_reads	FIELDS	atomic	process	the fields whose reads are told, set once with the hook, the same whatever ran before (spec 043 FR20)
-slean-ir	field_reads	SHAPE	atomic	process	the shape of the objects whose fields' reads are told, set once with the hook (spec 043 FR20)
-slean-ir	field_reads	TOLD	once	immutable	registered once, the same function whatever ran before: it records into the current frame only (spec 043 FR20)
-slean-ir	field_reads	UNTOLD	atomic	process	the fields that code compiled before the hook was set reads untold: compiled code is the process's (spec 043 FR20)
+slean-ir	field_reads	COMPILED	atomic	process	the fields that code compiled so far reads: compiled code is the process's (spec 043 FR20)
+slean-ir	field_reads	HEADERS	atomic	process	the shapes and fields whose reads are told, set at the start and once when recording begins, the same whatever ran before (spec 017 FR72)
+slean-ir	field_reads	TOLD	once	immutable	registered once, the same function whatever ran before
 slean-ir	interp::slean_aot_session_const	READ	lock	process	spec 015 FR75: by where a package's library has a constant's name, its function id and the number its values are kept by: ids only
 slean-ir	interp::slean_ir_add_heartbeats	ADD	once	immutable	the address of lean_add_heartbeats, set once (IR, Dec 20)
 slean-ir	jit::aot	RETIRED	atomic	process	whether a loaded ahead-of-time library was retired, a flag (IR, Dec 20)
 slean-ir	jit::nat_op	OPS	once	immutable	five (FnId, NatOp) pairs, set once (IR, Dec 20)
 lean-obj	ffi	UNSET_HOOK	once	immutable	registered once at start-up, before any session, by a program that deferred some modules' initializers (spec 031 FR85): the same whatever ran before
+lean-obj	monad::LeanRef<T>::unsettled::of	BUILTIN_ENTRIES	once	immutable	registered once, the same function whatever ran before (spec 017 FR72)
+lean-obj	monad::LeanRef<T>::unsettled::of	REALIZED_VALUES	once	immutable	registered once, the same function whatever ran before (spec 017 FR72)
 slean-driver	deferred_init	DEFERRED	atomic	process	a deferring process's own start-up (the watchdog, spec 031 FR124; a program, spec 035 FR33), outside any session
 slean-driver	deferred_init::ensure_frontend	DONE	atomic	process	a deferring process's own start-up (the watchdog, spec 031 FR124; a program, spec 035 FR33), outside any session
 slean-driver	deferred_init::ensure_frontend	LOCK	lock	process	a deferring process's own start-up (the watchdog, spec 031 FR124; a program, spec 035 FR33), outside any session

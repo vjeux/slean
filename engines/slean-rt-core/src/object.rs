@@ -2013,7 +2013,10 @@ pub fn lean_st_mk_ref(a: Owned) -> Owned {
 #[abi(frame)]
 pub fn lean_st_ref_get(r: Borrowed<'_>) -> Owned {
     // SAFETY: a live reference cell (the function's Lean signature).
-    unsafe { crate::cell_reads::read(r.obj()) };
+    unsafe {
+        crate::cell_reads::settle(r.obj());
+        crate::cell_reads::read(r.obj());
+    }
     r.st_ref_get()
 }
 
@@ -2058,11 +2061,15 @@ pub unsafe fn cell_put(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
 
 #[abi(frame)]
 pub fn lean_st_ref_take(r: Borrowed<'_>) -> Owned {
+    // SAFETY: a live reference cell (the function's Lean signature).
+    unsafe { crate::cell_reads::settle(r.obj()) };
     r.st_ref_take()
 }
 
 #[abi(frame)]
 pub fn lean_st_ref_put(r: Borrowed<'_>, a: Owned) -> Owned {
+    // SAFETY: a live reference cell (the function's Lean signature).
+    unsafe { crate::cell_reads::settle(r.obj()) };
     let u = r.st_ref_put(a);
     // SAFETY: a live reference cell (the function's Lean signature).
     unsafe { crate::cell_reads::written(r.obj(), false) };
@@ -2071,6 +2078,8 @@ pub fn lean_st_ref_put(r: Borrowed<'_>, a: Owned) -> Owned {
 
 #[abi(frame)]
 pub fn lean_st_ref_swap(r: Borrowed<'_>, a: Owned) -> Owned {
+    // SAFETY: a live reference cell (the function's Lean signature).
+    unsafe { crate::cell_reads::settle(r.obj()) };
     let old = r.st_ref_swap(a);
     // SAFETY: a live reference cell (the function's Lean signature).
     unsafe { crate::cell_reads::written(r.obj(), false) };

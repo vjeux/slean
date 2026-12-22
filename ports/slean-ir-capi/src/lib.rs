@@ -627,7 +627,7 @@ fn pack_code_at(
 fn module_ir_body(module: FnId, f: FnId) -> Option<Arc<Code>> {
     use lean_types::ProdApi as _;
     use lean_types::lean::environment::ModuleDataApi as _;
-    use slean_lean::env::pack_read::{deferred_entries, find_deferred};
+    use slean_lean::env::pack_read::{built, find_deferred};
     static DECL_MAP_EXT: OnceLock<FnId> = OnceLock::new();
     let ext = DECL_MAP_EXT.get_or_init(|| intern(&Name::from_dotted("Lean.IR.declMapExt")));
     let parts = slean_lean::env::module_data::read_ir_parts_of_mod(name_obj(module)).ok()?;
@@ -647,8 +647,7 @@ fn module_ir_body(module: FnId, f: FnId) -> Option<Arc<Code>> {
                 pack_code_at(&path, id, d, name_of(f), ALONE, Scope::Library)?
             }
             None => {
-                let built = deferred_entries(&entries).unwrap_or(entries);
-                let decls = lean_obj::LArray::<IrDecl>::from_obj(built.into_obj());
+                let decls = lean_obj::LArray::<IrDecl>::from_obj(built(entries).into_obj());
                 let d = slean_lean::compiler_ir::compiler::ir::compiler_m::find_at_sorted_q_ref(
                     &decls, &decl_name,
                 )?;
@@ -1790,23 +1789,30 @@ pub fn install() {
     slean_ir::code::set_regions_generation(slean_rt::containers::regions::generation);
     // spec 010 FR24: an idle worker releases its cached interpreter and the environment it holds
     slean_rt::task::on_worker_idle(slean_ir::interp::release_thread_interpreter);
-    // spec 043 FR20: a process that records what commands read has the code it compiles tell of the
-    // fields it reads itself.
-    slean_lean::env::environment::raw_fields::set_watch(watch_environment_fields);
+    // spec 043 FR20, spec 017 FR59: the code this process interprets and compiles tells of the fields of
+    // the environment it reads itself: of all that matter once the process records what commands
+    // read. Native code tells nothing: what an import left to be built is built before any runs.
+    use slean_lean::env::raw_fields;
+    watch_fields(&raw_fields::ALWAYS);
+    raw_fields::set_watch_recording(|| watch_fields(&raw_fields::RECORDING));
+    slean_base::natives::before_foreign_code(slean_lean::env::pack_read::build_all);
     // spec 044 FR19: a base's walk tells a stub closure's context from what its code receives
     slean_lean::env::session_base::set_stub_test(slean_ir::interp::is_stub_fn);
 }
 
-/// spec 043 FR20: has slean-ir tell slean-lean of the reads that `raw_fields` records. Code compiled
-/// before that reads such a field tells nothing: the process then counts as one with foreign code.
-fn watch_environment_fields() {
-    use slean_lean::env::environment::raw_fields;
+/// Has slean-ir tell slean-lean's `raw_fields` of the reads of `fields`. Code compiled before that reads
+/// such a field tells nothing: the process then counts as one with foreign code.
+fn watch_fields(fields: &'static [slean_lean::env::raw_fields::Field]) {
+    use slean_lean::env::raw_fields::{before_read, watched};
     let told = |o: Obj, i: u32| {
         let p = o as RawLean;
         // SAFETY: a live object, borrowed for the call (`field_reads`).
-        raw_fields::record(unsafe { lean_obj::ffi::borrow::<LObj>(&p) }, i);
+        before_read(unsafe { lean_obj::ffi::borrow::<LObj>(&p) }, i);
     };
-    if !slean_ir::field_reads::watch(raw_fields::OBJECT_FIELDS, raw_fields::FIELDS, told) {
+    let reads: Vec<_> = watched(fields)
+        .map(|(i, (objs, scalars))| (i, slean_ir::field_reads::header(objs, scalars)))
+        .collect();
+    if !slean_ir::field_reads::watch(&reads, told) {
         slean_base::natives::note_foreign_code();
     }
 }

@@ -538,10 +538,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "Checks each name unresolve answer against the one MetaM computes (a panic on a difference).",
     ),
     e(
-        "lazy-import-check",
-        "Each lazily imported state also computed at import and compared (a report on stderr).",
-    ),
-    e(
         "parallel-import-check",
         "Each state a worker computed also computed in the loop and compared (a report on stderr).",
     ),

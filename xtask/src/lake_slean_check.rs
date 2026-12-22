@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod left_tasks;
+mod native_reads;
 mod one_ends;
 mod one_limit;
 
@@ -6052,6 +6053,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a build runs at most `LEAN_NUM_THREADS` modules at once, whatever runs them (spec 031 FR66)",
         limit_wrong.is_empty(),
         limit_wrong.join("\n"),
+    );
+    // 101. Native code that reads the imported entries itself finds them all (spec 017 FR72): see
+    // [`native_reads`].
+    let reads_wrong = native_reads::wrong(&scratch.join("native-reads"), &lake, native_env[0])?;
+    step(
+        101,
+        "native code that reads the imported entries, or a builtin table, itself finds them all (spec 017 FR72)",
+        reads_wrong.is_empty(),
+        reads_wrong.join("\n"),
     );
     // 89. Each workspace elaborates its own configuration (spec 031 FR120): see
     // [`configurations_of_their_workspaces`].

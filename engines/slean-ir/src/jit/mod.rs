@@ -2499,10 +2499,11 @@ type JpScope = FxMap<JoinPointId, (ir::Block, Vec<VarId>)>;
 #[derive(Clone, Default)]
 struct Facts {
     /// spec 015 FR42: the variables whose constructor is known (Lean's RC pass's `ctorInfo`,
-    /// `ExplicitRC.addDec`), with that constructor's number of object fields: one a heap
-    /// constructor made (`ctor`, `reuse`), and a `case`'s discriminant in its constructor's
-    /// alternative.
-    ctors: FxMap<VarId, u32>,
+    /// `ExplicitRC.addDec`), with that constructor's number of object fields and the second half of its
+    /// objects' header: one a heap constructor made (`ctor`, `reuse`), and a `case`'s discriminant in
+    /// its constructor's alternative. A `setTag` takes its variable out: the object is another
+    /// constructor's then, with another header even where the number of fields is the same.
+    ctors: FxMap<VarId, (u32, u32)>,
     /// spec 015 FR46: the variables known to be small natural numbers, each with its headroom
     /// `h`: the number plus `h` is still small (at most `LEAN_MAX_SMALL_NAT`).
     small: FxMap<VarId, u64>,
@@ -3013,22 +3014,34 @@ impl Translator<'_, '_> {
         ok
     }
 
-    /// spec 043 FR20: tells of the read of field `i` of `o` ([`crate::field_reads`]) when `o` has the
-    /// shape asked for, in a process that asked for one: other just-in-time code, and all
-    /// ahead-of-time code, has no test.
-    fn tell_field_read(&mut self, o: ir::Value, i: u32) {
+    /// spec 043 FR20, spec 017 FR72: tells of the read of field `i` of `o` ([`crate::field_reads`]) when `o`
+    /// has a shape someone watches. No test where the code knows the second half of `o`'s header
+    /// (`known`), another's: under a `case` on it, as every loop over a tree or a list is (binarytrees
+    /// was 14% slower with one). Ahead-of-time code has none.
+    fn tell_field_read(&mut self, o: ir::Value, i: u32, known: Option<u32>) {
         if self.jit.is_aot() {
             return;
         }
-        let Some(shape) = crate::field_reads::shape_to_test(i) else {
+        let mut watched = None;
+        for header in crate::field_reads::headers_to_test(i) {
+            if known.is_some_and(|k| k != header) {
+                continue;
+            }
+            // The header's second half.
+            let (head, is) = watched.unwrap_or_else(|| {
+                let head = self.b.ins().load(types::I32, NOTRAP, o, 4);
+                (head, None)
+            });
+            let same = self
+                .b
+                .ins()
+                .icmp_imm_u(IntCC::Equal, head, i64::from(header));
+            let is = is.map_or(same, |is| self.b.ins().bor(is, same));
+            watched = Some((head, Some(is)));
+        }
+        let Some((_, Some(is))) = watched else {
             return;
         };
-        // The number of fields and the tag, the header's last two bytes.
-        let head = self.b.ins().load(types::I16, NOTRAP, o, 6);
-        let is = self
-            .b
-            .ins()
-            .icmp_imm_u(IntCC::Equal, head, i64::from(shape));
         let told = self.b.create_block();
         let read = self.b.create_block();
         self.b.set_cold_block(told);
@@ -3208,7 +3221,8 @@ impl Translator<'_, '_> {
                     if let Expr::Ctor(i, _) | Expr::Reuse(_, i, _, _) = e
                         && i.is_ref()
                     {
-                        self.facts.ctors.insert(*x, i.size);
+                        let header = crate::field_reads::header_of(i);
+                        self.facts.ctors.insert(*x, (i.size, header));
                     }
                 }
                 Instr::Jdecl(j, xs, v) => {
@@ -3278,7 +3292,7 @@ impl Translator<'_, '_> {
                     match self.facts.ctors.get(x) {
                         // spec 015 FR46: a small number has no reference count.
                         _ if self.facts.small.contains_key(x) => {}
-                        Some(&objs) if *n == 1 && self.jit.inline_rc => {
+                        Some(&(objs, _)) if *n == 1 && self.jit.inline_rc => {
                             let o = self.get(*x);
                             self.dec_ref_known(o, objs);
                         }
@@ -3351,7 +3365,8 @@ impl Translator<'_, '_> {
                             && object
                             && i.is_ref()
                         {
-                            f.ctors.insert(*x, i.size);
+                            let header = crate::field_reads::header_of(i);
+                            f.ctors.insert(*x, (i.size, header));
                         }
                         f
                     })
@@ -4723,7 +4738,8 @@ impl Translator<'_, '_> {
             Expr::Proj(i, x) | Expr::UProj(i, x) => {
                 let o = self.get(*x);
                 if matches!(e, Expr::Proj(..)) {
-                    self.tell_field_read(o, *i);
+                    let known = self.facts.ctors.get(x).map(|&(_, header)| header);
+                    self.tell_field_read(o, *i, known);
                 }
                 self.b.ins().load(types::I64, NOTRAP, o, (8 + 8 * i) as i32)
             }

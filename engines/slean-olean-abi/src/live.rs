@@ -49,39 +49,26 @@ pub fn set_pack_ref_hook(hook: fn(usize) -> Option<u64>) {
     let _ = PACK_REF_HOOK.set(hook);
 }
 
-/// spec 017 FR54: whether the unevaluated thunk at an address is written as it is, its closure
-/// with it (slean-lean's lazy imported states, whose closures hold only Lean objects): a snapshot
-/// then holds the state to compute, not the state computed (forcing every lazy imported state of
-/// an `import Lean` header snapshot built 18.5 million objects). Any other thunk is forced, as
-/// Lean's compactor does.
-static LAZY_THUNK_HOOK: slean_base::sync::OnceLock<fn(usize) -> bool> =
-    slean_base::sync::OnceLock::new();
-
-/// Sets the hook a compactor asks whether to keep a thunk unevaluated ([`LAZY_THUNK_HOOK`]).
-pub fn set_lazy_thunk_hook(hook: fn(usize) -> bool) {
-    let _ = LAZY_THUNK_HOOK.set(hook);
-}
-
 /// The replacements of the external objects met so far (spec 003 FR15), by the external's
 /// address: made once per external, and held as long as the compactor that wrote them, whose
 /// table keys objects by address across the parts of a file.
 pub type Replacements =
     std::cell::RefCell<rustc_hash::FxHashMap<usize, lean_obj::Shared<lean_obj::Obj>>>;
 
-/// spec 017 FR59: what an empty array stands for when it is written, if anything: the entries a
-/// pack-held module's import deferred (slean-lean's `pack_read`), by the array's address.
-static EMPTY_ARRAY_HOOK: slean_base::sync::OnceLock<fn(usize) -> Option<lean_obj::Obj>> =
-    slean_base::sync::OnceLock::new();
+/// spec 017 FR59: what gives an empty array about to be written the elements it stands for, in place,
+/// if it stands for any: the entries a pack-held module's import deferred (slean-lean's `pack_read`),
+/// by the array's address.
+static EMPTY_ARRAY_HOOK: slean_base::sync::OnceLock<fn(usize)> = slean_base::sync::OnceLock::new();
 
-/// Sets the hook a compactor asks what an empty array it writes stands for ([`EMPTY_ARRAY_HOOK`]).
-pub fn set_empty_array_hook(hook: fn(usize) -> Option<lean_obj::Obj>) {
+/// Sets the hook a compactor calls with each empty array it writes ([`EMPTY_ARRAY_HOOK`]).
+pub fn set_empty_array_hook(hook: fn(usize)) {
     let _ = EMPTY_ARRAY_HOOK.set(hook);
 }
 
 impl LiveGraph<'_> {
     /// The child at `o`, an external object with a replacement (`lean_obj::external`) being
     /// that replacement, written in the external's place; an empty array that stands for
-    /// deferred entries ([`EMPTY_ARRAY_HOOK`]), those entries.
+    /// deferred entries ([`EMPTY_ARRAY_HOOK`]), with those entries.
     fn child(&self, o: *mut lean_object) -> Child<usize> {
         if lean_is_scalar(o) {
             return Child::Scalar(o as usize as u64);
@@ -96,30 +83,16 @@ impl LiveGraph<'_> {
             // spec 017 FR54: an empty array a snapshot refers to (a module's deferred entries, by
             // their row) is written as that reference ([`LiveGraph::external`]), its entries
             // never built.
-            if PACK_REF_HOOK.get().is_some_and(|h| h(o as usize).is_some()) {
-                return Child::Obj(o as usize);
-            }
-            if let Some(r) = self.array_replacement(o as usize) {
-                return r;
+            if !PACK_REF_HOOK.get().is_some_and(|h| h(o as usize).is_some())
+                && let Some(give) = EMPTY_ARRAY_HOOK.get()
+            {
+                give(o as usize);
             }
         }
         if tag != LeanExternal {
             return Child::Obj(o as usize);
         }
         self.replacement(o).unwrap_or(Child::Obj(o as usize))
-    }
-
-    /// The entries the empty array at `addr` stands for, if it stands for any.
-    fn array_replacement(&self, addr: usize) -> Option<Child<usize>> {
-        let hook = EMPTY_ARRAY_HOOK.get()?;
-        let mut reps = self.replacements.borrow_mut();
-        let r = match reps.entry(addr) {
-            std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
-            std::collections::hash_map::Entry::Vacant(e) => {
-                e.insert(lean_obj::Shared::new(hook(addr)?))
-            }
-        };
-        Some(Child::Obj(r.get().addr()))
     }
 
     /// The replacement of the external object `o`, if its value gives one.
@@ -195,24 +168,8 @@ impl ObjGraph for LiveGraph<'_> {
                     let limbs = std::slice::from_raw_parts(m.m_digits, n).to_vec();
                     Node::Mpz(m.m_size < 0, limbs)
                 }
-                // Compacting a thunk forces it, and a task waits for it, as in Lean; a lazy imported
-                // state is written unevaluated ([`LAZY_THUNK_HOOK`]).
-                LeanThunk => {
-                    let t = lean_to_thunk(o);
-                    let unforced = (*t)
-                        .m_value
-                        .load(std::sync::atomic::Ordering::Acquire)
-                        .is_null();
-                    let closure = (*t).m_closure.load(std::sync::atomic::Ordering::Acquire);
-                    if unforced
-                        && !closure.is_null()
-                        && LAZY_THUNK_HOOK.get().is_some_and(|h| h(o as usize))
-                    {
-                        Node::LazyThunk(self.child(closure))
-                    } else {
-                        Node::Thunk(self.child(lean_thunk_get(o)))
-                    }
-                }
+                // Compacting a thunk forces it, and a task waits for it, as in Lean.
+                LeanThunk => Node::Thunk(self.child(lean_thunk_get(o))),
                 LeanTask => Node::Task(self.child(slean_rt::task::task_value(o))),
                 LeanPromise => {
                     Node::Promise(self.child((*lean_to_promise(o)).m_result as *mut lean_object))

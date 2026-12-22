@@ -98,7 +98,7 @@ pub(crate) fn set_up() -> Result<usize, String> {
     // tables' parked entries (spec 017 FR24), which their first reader would otherwise insert into
     // one session's copy only
     slean_lean::env::keyed_decls_attribute::flush_all_pending();
-    slean_lean::env::lazy_import::keep_pristine();
+    slean_lean::env::parallel_import::keep_pristine();
     // spec 044 FR3: a worker thread drops its caches when it moves to another session's tasks
     slean_rt::session::on_session_switch(vec![
         slean_lean::session::reset_thread,
@@ -499,7 +499,7 @@ pub fn init_in_process_lean() {
 /// Lake's CLI session and module sessions begin.
 pub fn freeze_in_process_sessions() {
     slean_lean::env::keyed_decls_attribute::flush_all_pending();
-    slean_lean::env::lazy_import::keep_pristine();
+    slean_lean::env::parallel_import::keep_pristine();
     let global = slean_rt::session::freeze();
     slean_lean::data::util::importing_flag::enable_initializers_execution();
     slean_base::logln!("lake-worker", "in-process sessions: {global} global cells");
