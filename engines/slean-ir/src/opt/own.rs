@@ -1,4 +1,4 @@
-//! spec 048 FR4: the ownership checker proved in Lean, in Rust: `proofs/ownership/Own/Check.lean`,
+//! spec 048 FR4: the ownership checker proved in Lean, in Rust: `proofs/ir-ownership/Own/Check.lean`,
 //! `Body.lean` and `Explore.lean`, function by function, under their names. What the proof says of a
 //! function accepted there (`Own.never_bad`): no run of it touches an object that is not there,
 //! releases one that is not there, or changes one that something else holds.
@@ -114,19 +114,22 @@ pub struct Sig {
     pub params: Vec<Param>,
     /// Compiled from C, where a constant is a call and gives what C makes.
     pub c: bool,
+    /// A read of an array's element that does not count it: the element stays the array's.
+    pub element: bool,
 }
-
-/// The reads of an array's element that do not count it: the element stays the array's.
-const ELEMENT_READS: [&str; 2] = ["Array.getInternalBorrowed", "Array.ugetBorrowed"];
 
 /// What the signature `d` of a function called says; none for a read whose result is another's.
 pub fn sig(d: &Signature) -> Option<Sig> {
-    let name = d.name().to_string();
-    let borrowed = ELEMENT_READS.contains(&&*name) || name == "Array.get!InternalBorrowed";
-    (!borrowed).then(|| Sig {
+    let c = d.c_symbol();
+    let element = matches!(
+        c,
+        Some("lean_array_fget_borrowed" | "lean_array_uget_borrowed")
+    );
+    (c != Some("lean_array_get_borrowed")).then(|| Sig {
         params: d.params().to_vec(),
         c: d.ext()
             .is_some_and(|e| crate::jit::c_extern_entry(e).is_some()),
+        element,
     })
 }
 
@@ -433,7 +436,6 @@ struct Checker<'a> {
     at: FxMap<JoinPointId, usize>,
     sigs: &'a dyn Fn(&Name) -> Option<Sig>,
     known: std::cell::RefCell<FxMap<Name, Option<std::rc::Rc<Sig>>>>,
-    element_reads: [Name; 2],
 }
 
 impl<'a> Checker<'a> {
@@ -506,6 +508,11 @@ impl<'a> Checker<'a> {
                     return self.element(p, x, obj);
                 }
                 let sig = self.sig(f)?;
+                if sig.element {
+                    return Err(format!(
+                        "{f} is given something else than an array's element"
+                    ));
+                }
                 p.call(&sig, ys)?;
                 let own = Obj {
                     own: 1,
@@ -568,7 +575,7 @@ impl<'a> Checker<'a> {
     /// The array one of whose elements `f` reads without counting it.
     fn element_of(&self, f: &Name, ys: &[Arg]) -> Option<VarId> {
         match ys {
-            [_, Arg::Var(x), _, _] if self.element_reads.contains(f) => Some(*x),
+            [_, Arg::Var(x), _, _] if self.sig(f).is_ok_and(|s| s.element) => Some(*x),
             _ => None,
         }
     }
@@ -1185,7 +1192,6 @@ pub fn certify(d: &Decl, sigs: &dyn Fn(&Name) -> Option<Sig>) -> Result<Certific
         at,
         sigs,
         known: Default::default(),
-        element_reads: ELEMENT_READS.map(Name::from_dotted),
     };
     // Finds the states (`Own.explore`; not proved, and need not be).
     let frees = c.frees();

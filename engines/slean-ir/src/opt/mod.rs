@@ -112,13 +112,6 @@ impl JitEnv for OverlayEnv {
         }
         self.base.jitted(f)
     }
-
-    fn facts(&self, f: &Name) -> Option<Arc<crate::facts::DeclFacts>> {
-        if self.extra.contains_key(f) {
-            return None;
-        }
-        self.base.facts(f)
-    }
 }
 
 /// Computes `max_var` and `max_jp` present in `params` and `b` so `DeclInfo` stays accurate after

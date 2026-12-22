@@ -26,7 +26,8 @@ use super::{alpha_rename_body, bind_args, recompute_max_ids, subst_vars};
 /// 3. known-scalar `inc`/`dec` deletion, `box`/`unbox` round trips, adjacent `inc`/`dec`
 ///    cancellation,
 /// 4. boxed 64-bit scalars written in place where they are not shared, asked at run time.
-pub fn optimize_rc(decl: &Decl) -> Decl {
+/// `symbols` says which C function a callee is.
+pub fn optimize_rc(decl: &Decl, symbols: &crate::facts::Symbols) -> Decl {
     let Decl::Fdecl {
         name,
         params,
@@ -70,18 +71,26 @@ pub fn optimize_rc(decl: &Decl) -> Decl {
         }
     }
 
+    let calls = Calls::of(&cur_body, symbols);
+
     // Round B2: `Inc` sinking into `Case` arms + multi-thread-safe `Inc`/`Dec` cancellation across
     // RC-transparent instructions (eliminates Lean's speculative `inc child` before `match`
     // followed by immediate `dec child` on non-matching `default` arms, e.g. `Lean.RBNode.ins`
     // balance checks).
-    cur_body = sink_inc_and_cancel_pairs(cur_body);
+    cur_body = sink_inc_and_cancel_pairs(cur_body, &calls);
 
     // Round C: known-scalar counts, `Box`/`Unbox` round trips, adjacent `inc`/`dec`.
     cur_body = clean_rc_body(cur_body, &mut CleanCtx::default());
 
     // Round D: In-place `Box(UInt64|USize|Float|Float32)` reuse (`Unbox(old); ...; Box + Dec(old, 1)`
     // -> `if !isShared(old) { SSet(old, 0, 0, new_val, ty) } else { Dec(old); Box(ty, new_val) }`).
-    cur_body = fuse_scalar_box_reuse(cur_body, &mut FxMap::default(), &mut next_var, &mut next_jp);
+    cur_body = fuse_scalar_box_reuse(
+        cur_body,
+        &mut FxMap::default(),
+        &mut next_var,
+        &mut next_jp,
+        &calls,
+    );
 
     // Cleanup any dead `Vdecl` of unused literals or unused `SProj`/`Proj` left behind (safe only
     // for pure expressions).
@@ -1075,123 +1084,150 @@ fn only_unboxed_or_dec(b: &FnBody, target: VarId, bt: &IrType) -> bool {
     }
 }
 
-/// Returns `true` iff `f` is a pure Lean primitive that borrows all arguments, never inspects any
-/// object's `m_rc`, never decrements any object, and returns either an unboxed scalar or a fresh
-/// `Nat` (scalar or mpz with ZERO heap object children).
-fn is_pure_nat_or_scalar_prim(f: &Name) -> bool {
-    matches!(
-        f.to_string().as_str(),
-        "Nat.add"
-            | "Nat.sub"
-            | "Nat.mul"
-            | "Nat.div"
-            | "Nat.mod"
-            | "Nat.pow"
-            | "Nat.gcd"
-            | "Nat.land"
-            | "Nat.lor"
-            | "Nat.xor"
-            | "Nat.shiftLeft"
-            | "Nat.shiftRight"
-            | "Nat.decEq"
-            | "Nat.decLe"
-            | "Nat.decLt"
-            | "Nat.beq"
-            | "Nat.ble"
-            | "Nat.blt"
-            | "UInt8.add"
-            | "UInt8.sub"
-            | "UInt8.mul"
-            | "UInt8.div"
-            | "UInt8.mod"
-            | "UInt8.land"
-            | "UInt8.lor"
-            | "UInt8.xor"
-            | "UInt8.decEq"
-            | "UInt8.decLt"
-            | "UInt8.decLe"
-            | "UInt16.add"
-            | "UInt16.sub"
-            | "UInt16.mul"
-            | "UInt16.decEq"
-            | "UInt16.decLt"
-            | "UInt16.decLe"
-            | "UInt32.add"
-            | "UInt32.sub"
-            | "UInt32.mul"
-            | "UInt32.land"
-            | "UInt32.lor"
-            | "UInt32.xor"
-            | "UInt32.shiftLeft"
-            | "UInt32.shiftRight"
-            | "UInt32.decEq"
-            | "UInt32.decLt"
-            | "UInt32.decLe"
-            | "UInt64.add"
-            | "UInt64.sub"
-            | "UInt64.mul"
-            | "UInt64.div"
-            | "UInt64.mod"
-            | "UInt64.land"
-            | "UInt64.lor"
-            | "UInt64.xor"
-            | "UInt64.shiftLeft"
-            | "UInt64.shiftRight"
-            | "UInt64.decEq"
-            | "UInt64.decLt"
-            | "UInt64.decLe"
-            | "USize.add"
-            | "USize.sub"
-            | "USize.mul"
-            | "USize.land"
-            | "USize.lor"
-            | "USize.xor"
-            | "USize.shiftLeft"
-            | "USize.shiftRight"
-            | "USize.decEq"
-            | "USize.decLt"
-            | "USize.decLe"
-            | "Float.add"
-            | "Float.sub"
-            | "Float.mul"
-            | "Float.div"
-            | "Float.neg"
-            | "Float.beq"
-            | "Float.decLt"
-            | "Float.decLe"
-    )
+/// What is known of the functions a body calls, by the C function each is
+/// ([`crate::types::Callable::c_symbol`]).
+#[derive(Default)]
+struct Calls {
+    /// C functions that borrow all their arguments, never read any object's `m_rc`, never decrement any
+    /// object, and return an unboxed scalar or a fresh `Nat`.
+    pure: FxSet<Name>,
+    /// Those of `pure` that return a fresh `Nat` (a scalar, or a big number, which holds no object), so
+    /// that a later `Dec` of it can never reach another object.
+    leaf_nat: FxSet<Name>,
 }
 
-/// True iff `f` produces a freshly allocated `Nat` (scalar or mpz with ZERO child object pointers),
-/// so a subsequent `Dec` on its result can NEVER transitively decrement `target` or any alias!
-fn is_fresh_leaf_nat_prim(f: &Name) -> bool {
-    matches!(
-        f.to_string().as_str(),
-        "Nat.add"
-            | "Nat.sub"
-            | "Nat.mul"
-            | "Nat.div"
-            | "Nat.mod"
-            | "Nat.pow"
-            | "Nat.gcd"
-            | "Nat.land"
-            | "Nat.lor"
-            | "Nat.xor"
-            | "Nat.shiftLeft"
-            | "Nat.shiftRight"
-    )
+impl Calls {
+    fn of(b: &FnBody, symbols: &crate::facts::Symbols) -> Calls {
+        let mut calls = Calls::default();
+        calls.add(b, symbols);
+        calls
+    }
+
+    fn add(&mut self, b: &FnBody, symbols: &crate::facts::Symbols) {
+        for i in &b.instrs {
+            match i {
+                Instr::Vdecl(_, _, Expr::Fap(f, ys))
+                    if !ys.is_empty() && !self.pure.contains(f) =>
+                {
+                    let Some(symbol) = symbols(f) else { continue };
+                    let leaf = LEAF_NAT_PRIMS.contains(&&*symbol);
+                    if leaf {
+                        self.leaf_nat.insert(f.clone());
+                    }
+                    if leaf || SCALAR_PRIMS.contains(&&*symbol) {
+                        self.pure.insert(f.clone());
+                    }
+                }
+                Instr::Jdecl(_, _, b) => self.add(b, symbols),
+                _ => {}
+            }
+        }
+        if let Terminal::Case { alts, .. } = &b.term {
+            for a in alts {
+                self.add(a.body(), symbols);
+            }
+        }
+    }
 }
+
+/// [`Calls::leaf_nat`].
+const LEAF_NAT_PRIMS: [&str; 12] = [
+    "lean_nat_add",
+    "lean_nat_sub",
+    "lean_nat_mul",
+    "lean_nat_div",
+    "lean_nat_mod",
+    "lean_nat_pow",
+    "lean_nat_gcd",
+    "lean_nat_land",
+    "lean_nat_lor",
+    "lean_nat_lxor",
+    "lean_nat_shiftl",
+    "lean_nat_shiftr",
+];
+
+/// The others of [`Calls::pure`], which return an unboxed scalar.
+const SCALAR_PRIMS: [&str; 63] = [
+    "lean_nat_dec_eq",
+    "lean_nat_dec_le",
+    "lean_nat_dec_lt",
+    "lean_uint8_add",
+    "lean_uint8_sub",
+    "lean_uint8_mul",
+    "lean_uint8_div",
+    "lean_uint8_mod",
+    "lean_uint8_land",
+    "lean_uint8_lor",
+    "lean_uint8_xor",
+    "lean_uint8_dec_eq",
+    "lean_uint8_dec_lt",
+    "lean_uint8_dec_le",
+    "lean_uint16_add",
+    "lean_uint16_sub",
+    "lean_uint16_mul",
+    "lean_uint16_dec_eq",
+    "lean_uint16_dec_lt",
+    "lean_uint16_dec_le",
+    "lean_uint32_add",
+    "lean_uint32_sub",
+    "lean_uint32_mul",
+    "lean_uint32_land",
+    "lean_uint32_lor",
+    "lean_uint32_xor",
+    "lean_uint32_shift_left",
+    "lean_uint32_shift_right",
+    "lean_uint32_dec_eq",
+    "lean_uint32_dec_lt",
+    "lean_uint32_dec_le",
+    "lean_uint64_add",
+    "lean_uint64_sub",
+    "lean_uint64_mul",
+    "lean_uint64_div",
+    "lean_uint64_mod",
+    "lean_uint64_land",
+    "lean_uint64_lor",
+    "lean_uint64_xor",
+    "lean_uint64_shift_left",
+    "lean_uint64_shift_right",
+    "lean_uint64_dec_eq",
+    "lean_uint64_dec_lt",
+    "lean_uint64_dec_le",
+    "lean_usize_add",
+    "lean_usize_sub",
+    "lean_usize_mul",
+    "lean_usize_land",
+    "lean_usize_lor",
+    "lean_usize_xor",
+    "lean_usize_shift_left",
+    "lean_usize_shift_right",
+    "lean_usize_dec_eq",
+    "lean_usize_dec_lt",
+    "lean_usize_dec_le",
+    "lean_float_add",
+    "lean_float_sub",
+    "lean_float_mul",
+    "lean_float_div",
+    "lean_float_negate",
+    "lean_float_beq",
+    "lean_float_decLt",
+    "lean_float_decLe",
+];
 
 /// True iff `instr` neither observes `target->m_rc`, nor decrements/mutates any object reference
 /// count that could reach `target`, nor invokes any opaque function/closure, nor frees `target`.
 ///
 /// Updates `fresh_nats` with any locally created leaf `Nat` (which has zero object children, so a
 /// subsequent `Dec` on it cannot reach `target` or observe `target->m_rc`).
-fn is_rc_transparent_step(instr: &Instr, target: VarId, fresh_nats: &mut FxSet<VarId>) -> bool {
+fn is_rc_transparent_step(
+    instr: &Instr,
+    target: VarId,
+    fresh_nats: &mut FxSet<VarId>,
+    calls: &Calls,
+) -> bool {
     match instr {
         Instr::Vdecl(x, _, Expr::Fap(f, args)) => {
-            if is_pure_nat_or_scalar_prim(f) && !args.iter().any(|a| *a == Arg::Var(target)) {
-                if is_fresh_leaf_nat_prim(f) && *x != target {
+            if calls.pure.contains(f) && !args.iter().any(|a| *a == Arg::Var(target)) {
+                if calls.leaf_nat.contains(f) && *x != target {
                     fresh_nats.insert(*x);
                 }
                 true
@@ -1226,11 +1262,12 @@ fn tail_always_jmps_rc_transparent(
     jp: JoinPointId,
     target: VarId,
     fresh_nats: &FxSet<VarId>,
+    calls: &Calls,
 ) -> bool {
     let mut f = fresh_nats.clone();
     for i in instrs {
         // Disallow nested `Jdecl`s in the continuation so no control-flow escape can bypass `jp`.
-        if matches!(i, Instr::Jdecl(..)) || !is_rc_transparent_step(i, target, &mut f) {
+        if matches!(i, Instr::Jdecl(..)) || !is_rc_transparent_step(i, target, &mut f, calls) {
             return false;
         }
     }
@@ -1245,6 +1282,7 @@ fn tail_always_jmps_rc_transparent(
                         jp,
                         target,
                         &f,
+                        calls,
                     )
                 })
         }
@@ -1254,7 +1292,7 @@ fn tail_always_jmps_rc_transparent(
 
 /// Finds the index of a leading `Instr::Dec { x: target, n: 1 }` inside `jb` reachable across
 /// ONLY `Jdecl`s and `is_rc_transparent_step(_, target, _)` instructions.
-fn find_leading_dec_in_jp(jb: &FnBody, target: VarId) -> Option<usize> {
+fn find_leading_dec_in_jp(jb: &FnBody, target: VarId, calls: &Calls) -> Option<usize> {
     let mut fresh = FxSet::default();
     for (idx, ins) in jb.instrs.iter().enumerate() {
         if let Instr::Dec { x, n: 1, .. } = ins
@@ -1262,7 +1300,7 @@ fn find_leading_dec_in_jp(jb: &FnBody, target: VarId) -> Option<usize> {
         {
             return Some(idx);
         }
-        if !is_rc_transparent_step(ins, target, &mut fresh) {
+        if !is_rc_transparent_step(ins, target, &mut fresh, calls) {
             return None;
         }
     }
@@ -1271,7 +1309,13 @@ fn find_leading_dec_in_jp(jb: &FnBody, target: VarId) -> Option<usize> {
 
 /// Checks whether sinking `Inc { x, n: 1 }` through `b` (up to `depth` nested `Case`s) can cancel
 /// a matching `Dec { x, n: 1 }` on at least one reachable arm across purely RC-transparent ops.
-fn body_can_cancel_inc(b: &FnBody, target: VarId, depth: usize, fresh_nats: &FxSet<VarId>) -> bool {
+fn body_can_cancel_inc(
+    b: &FnBody,
+    target: VarId,
+    depth: usize,
+    fresh_nats: &FxSet<VarId>,
+    calls: &Calls,
+) -> bool {
     let mut f = fresh_nats.clone();
     for instr in &b.instrs {
         if let Instr::Dec { x, n: 1, .. } = instr
@@ -1279,7 +1323,7 @@ fn body_can_cancel_inc(b: &FnBody, target: VarId, depth: usize, fresh_nats: &FxS
         {
             return true;
         }
-        if !is_rc_transparent_step(instr, target, &mut f) {
+        if !is_rc_transparent_step(instr, target, &mut f, calls) {
             return false;
         }
     }
@@ -1291,7 +1335,7 @@ fn body_can_cancel_inc(b: &FnBody, target: VarId, depth: usize, fresh_nats: &FxS
     {
         return alts
             .iter()
-            .any(|a| body_can_cancel_inc(a.body(), target, depth - 1, &f));
+            .any(|a| body_can_cancel_inc(a.body(), target, depth - 1, &f, calls));
     }
     false
 }
@@ -1306,7 +1350,7 @@ fn body_can_cancel_inc(b: &FnBody, target: VarId, depth: usize, fresh_nats: &FxS
 /// aliasing `target`), nothing between `Inc(x, 1)` and `Dec(x, 1)` can observe `x->m_rc` or drop
 /// any alias's refcount to 0; before `Inc(x, 1)` `x` is already live (`m_rc == 0` persistent or
 /// `>= 1`), so skipping the `+1` followed by `-1` preserves exact memory safety and semantics.
-fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
+fn sink_inc_and_cancel_pairs(mut b: FnBody, calls: &Calls) -> FnBody {
     // 1. Cancel local `Inc { x, n: 1 }; <RC-transparent>; Dec { x, n: 1 }` pairs to fixpoint
     //    (cancelling an earlier pair can remove a blocking `Dec` for an outer `Inc`!).
     loop {
@@ -1324,7 +1368,7 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
                         removed = true;
                         break 'outer;
                     }
-                    if !is_rc_transparent_step(&b.instrs[j], x, &mut fresh) {
+                    if !is_rc_transparent_step(&b.instrs[j], x, &mut fresh, calls) {
                         break;
                     }
                 }
@@ -1357,8 +1401,9 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
                                 *j,
                                 x,
                                 &fresh,
+                                calls,
                             )
-                            && let Some(dec_idx) = find_leading_dec_in_jp(jb, x)
+                            && let Some(dec_idx) = find_leading_dec_in_jp(jb, x, calls)
                         {
                             if let Instr::Jdecl(_, _, jb_mut) = &mut b.instrs[k] {
                                 jb_mut.instrs.remove(dec_idx);
@@ -1368,7 +1413,7 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
                             break 'jp_outer;
                         }
                     }
-                    if !is_rc_transparent_step(&b.instrs[k], x, &mut fresh) {
+                    if !is_rc_transparent_step(&b.instrs[k], x, &mut fresh, calls) {
                         break;
                     }
                 }
@@ -1390,8 +1435,9 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
                             *j,
                             x,
                             &empty_fresh,
+                            calls,
                         )
-                        && let Some(dec_idx) = find_leading_dec_in_jp(jb, x)
+                        && let Some(dec_idx) = find_leading_dec_in_jp(jb, x, calls)
                     {
                         if let Instr::Jdecl(_, _, jb_mut) = &mut b.instrs[k] {
                             jb_mut.instrs.remove(dec_idx);
@@ -1421,11 +1467,11 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
                 let mut fresh = FxSet::default();
                 let tail_ok = b.instrs[idx + 1..]
                     .iter()
-                    .all(|ins| is_rc_transparent_step(ins, x, &mut fresh));
+                    .all(|ins| is_rc_transparent_step(ins, x, &mut fresh, calls));
                 if tail_ok
                     && alts
                         .iter()
-                        .any(|a| body_can_cancel_inc(a.body(), x, 6, &fresh))
+                        .any(|a| body_can_cancel_inc(a.body(), x, 6, &fresh, calls))
                 {
                     sunk.push(b.instrs.remove(idx));
                 }
@@ -1451,7 +1497,7 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
         .instrs
         .into_iter()
         .map(|i| match i {
-            Instr::Jdecl(j, ps, jb) => Instr::Jdecl(j, ps, sink_inc_and_cancel_pairs(jb)),
+            Instr::Jdecl(j, ps, jb) => Instr::Jdecl(j, ps, sink_inc_and_cancel_pairs(jb, calls)),
             other => other,
         })
         .collect();
@@ -1463,8 +1509,8 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
             alts: alts
                 .into_iter()
                 .map(|a| match a {
-                    Alt::Ctor(ci, ab) => Alt::Ctor(ci, sink_inc_and_cancel_pairs(ab)),
-                    Alt::Default(ab) => Alt::Default(sink_inc_and_cancel_pairs(ab)),
+                    Alt::Ctor(ci, ab) => Alt::Ctor(ci, sink_inc_and_cancel_pairs(ab, calls)),
+                    Alt::Default(ab) => Alt::Default(sink_inc_and_cancel_pairs(ab, calls)),
                 })
                 .collect(),
         },
@@ -1684,7 +1730,7 @@ fn update_unboxed_types(i: &Instr, unboxed_types: &mut FxMap<VarId, IrType>) {
     }
 }
 
-fn body_has_matching_box(b: &FnBody, bty: &IrType, old_box: VarId) -> bool {
+fn body_has_matching_box(b: &FnBody, bty: &IrType, old_box: VarId, calls: &Calls) -> bool {
     for i in &b.instrs {
         if let Instr::Vdecl(new_box, _, Expr::Box(ebty, new_val)) = i
             && ebty == bty
@@ -1693,7 +1739,7 @@ fn body_has_matching_box(b: &FnBody, bty: &IrType, old_box: VarId) -> bool {
         {
             return true;
         }
-        if !is_pure_box_reuse_between(i, &[old_box]) {
+        if !is_pure_box_reuse_between(i, &[old_box], calls) {
             return false;
         }
     }
@@ -1702,7 +1748,7 @@ fn body_has_matching_box(b: &FnBody, bty: &IrType, old_box: VarId) -> bool {
     {
         return alts
             .iter()
-            .any(|a| body_has_matching_box(a.body(), bty, old_box));
+            .any(|a| body_has_matching_box(a.body(), bty, old_box, calls));
     }
     false
 }
@@ -1710,7 +1756,7 @@ fn body_has_matching_box(b: &FnBody, bty: &IrType, old_box: VarId) -> bool {
 /// Pure, non-aliasing step allowed between `Box(bty, new_val)` and `Dec(old_box, 1)` (either order)
 /// during [`fuse_scalar_box_reuse`]: never mutates RC, never calls arbitrary functions, never
 /// creates a `Jdecl`, and never mentions any variable in `forbid`.
-fn is_pure_box_reuse_between(i: &Instr, forbid: &[VarId]) -> bool {
+fn is_pure_box_reuse_between(i: &Instr, forbid: &[VarId], calls: &Calls) -> bool {
     let mentions_forbid = |v: VarId| forbid.contains(&v);
     let args_ok = |args: &[Arg]| {
         args.iter()
@@ -1726,7 +1772,7 @@ fn is_pure_box_reuse_between(i: &Instr, forbid: &[VarId]) -> bool {
                 Expr::Proj(_, y) | Expr::SProj(_, _, y) | Expr::UProj(_, y) | Expr::Unbox(y) => {
                     !mentions_forbid(*y)
                 }
-                Expr::Fap(f, a) => is_pure_nat_or_scalar_prim(f) && args_ok(a),
+                Expr::Fap(f, a) => calls.pure.contains(f) && args_ok(a),
                 _ => false,
             }
         }
@@ -1756,6 +1802,7 @@ fn fuse_scalar_box_reuse(
     unboxed_types: &mut FxMap<VarId, IrType>,
     next_var: &mut VarId,
     next_jp: &mut JoinPointId,
+    calls: &Calls,
 ) -> FnBody {
     let mut out: Vec<Instr> = Vec::with_capacity(b.instrs.len());
     let instrs = b.instrs;
@@ -1781,9 +1828,9 @@ fn fuse_scalar_box_reuse(
                     && old_box != new_val
                     && unboxed_types.get(&old_box) == Some(&bty)
                 {
-                    let between_ok = instrs[idx + 1..j]
-                        .iter()
-                        .all(|ins| is_pure_box_reuse_between(ins, &[old_box, new_box, new_val]));
+                    let between_ok = instrs[idx + 1..j].iter().all(|ins| {
+                        is_pure_box_reuse_between(ins, &[old_box, new_box, new_val], calls)
+                    });
                     if between_ok {
                         let tail_check = FnBody {
                             instrs: instrs[j + 1..].to_vec(),
@@ -1795,7 +1842,7 @@ fn fuse_scalar_box_reuse(
                         }
                     }
                 }
-                if !is_pure_box_reuse_between(&instrs[j], &[new_box, new_val]) {
+                if !is_pure_box_reuse_between(&instrs[j], &[new_box, new_val], calls) {
                     break;
                 }
             }
@@ -1815,6 +1862,7 @@ fn fuse_scalar_box_reuse(
                     &mut tail_types,
                     next_var,
                     next_jp,
+                    calls,
                 );
                 return emit_scalar_box_reuse_split(
                     out, old_box, check, persistent, new_box, new_ty, bty, new_val, tail, next_var,
@@ -1850,7 +1898,7 @@ fn fuse_scalar_box_reuse(
                         break;
                     }
                 }
-                if !is_pure_box_reuse_between(&instrs[j], &[old_box]) {
+                if !is_pure_box_reuse_between(&instrs[j], &[old_box], calls) {
                     break;
                 }
             }
@@ -1870,6 +1918,7 @@ fn fuse_scalar_box_reuse(
                     &mut tail_types,
                     next_var,
                     next_jp,
+                    calls,
                 );
                 return emit_scalar_box_reuse_split(
                     out, old_box, check, persistent, new_box, new_ty, bty, new_val, tail, next_var,
@@ -1890,11 +1939,11 @@ fn fuse_scalar_box_reuse(
                 && !alts.is_empty()
                 && instrs[idx + 1..]
                     .iter()
-                    .all(|ins| is_pure_box_reuse_between(ins, &[old_box]))
+                    .all(|ins| is_pure_box_reuse_between(ins, &[old_box], calls))
                 && !alts.iter().any(|a| var_mentioned(a.body(), old_box))
                 && alts
                     .iter()
-                    .any(|a| body_has_matching_box(a.body(), &bty, old_box))
+                    .any(|a| body_has_matching_box(a.body(), &bty, old_box, calls))
             {
                 for ins in &instrs[idx + 1..] {
                     update_unboxed_types(ins, unboxed_types);
@@ -1914,7 +1963,7 @@ fn fuse_scalar_box_reuse(
                             },
                         );
                         let mut child = unboxed_types.clone();
-                        let arm2 = fuse_scalar_box_reuse(arm, &mut child, next_var, next_jp);
+                        let arm2 = fuse_scalar_box_reuse(arm, &mut child, next_var, next_jp, calls);
                         match a {
                             Alt::Ctor(c, _) => Alt::Ctor(c.clone(), arm2),
                             Alt::Default(_) => Alt::Default(arm2),
@@ -1940,7 +1989,7 @@ fn fuse_scalar_box_reuse(
                 for p in &ps {
                     jtypes.remove(&p.x);
                 }
-                let jb2 = fuse_scalar_box_reuse(jb, &mut jtypes, next_var, next_jp);
+                let jb2 = fuse_scalar_box_reuse(jb, &mut jtypes, next_var, next_jp, calls);
                 out.push(Instr::Jdecl(j, ps, jb2));
             }
             other => {
@@ -1961,12 +2010,13 @@ fn fuse_scalar_box_reuse(
                 .map(|a| {
                     let mut child = unboxed_types.clone();
                     match a {
-                        Alt::Ctor(c, ab) => {
-                            Alt::Ctor(c, fuse_scalar_box_reuse(ab, &mut child, next_var, next_jp))
-                        }
-                        Alt::Default(ab) => {
-                            Alt::Default(fuse_scalar_box_reuse(ab, &mut child, next_var, next_jp))
-                        }
+                        Alt::Ctor(c, ab) => Alt::Ctor(
+                            c,
+                            fuse_scalar_box_reuse(ab, &mut child, next_var, next_jp, calls),
+                        ),
+                        Alt::Default(ab) => Alt::Default(fuse_scalar_box_reuse(
+                            ab, &mut child, next_var, next_jp, calls,
+                        )),
                     }
                 })
                 .collect(),
@@ -2250,6 +2300,15 @@ mod tests {
     use crate::types::DeclInfo;
     use std::sync::Arc;
 
+    /// The C functions of the names these tests call, all of Lean's.
+    fn c(f: &Name) -> Option<slean_base::sync::Arc<str>> {
+        let f = f
+            .to_string()
+            .replace("decLt", "dec_lt")
+            .replace("decEq", "dec_eq");
+        Some(format!("lean_{}", f.to_lowercase().replace('.', "_")).into())
+    }
+
     fn mk_fdecl(name: &str, params: Vec<Param>, ty: IrType, body: FnBody) -> Arc<Decl> {
         let (mv, mj) = recompute_max_ids(&params, &body);
         Arc::new(Decl::Fdecl {
@@ -2317,7 +2376,10 @@ mod tests {
                 ],
             },
         };
-        let pos2 = sink_inc_and_cancel_pairs(pos);
+        let pos2 = {
+            let calls = Calls::of(&pos, &c);
+            sink_inc_and_cancel_pairs(pos, &calls)
+        };
         assert!(pos2.instrs.is_empty(), "inc should sink into Case arms");
         let Terminal::Case { alts, .. } = pos2.term else {
             panic!("expected Case");
@@ -2360,7 +2422,10 @@ mod tests {
             ],
             term: Terminal::Ret(Arg::Var(3)),
         };
-        let neg2 = sink_inc_and_cancel_pairs(neg);
+        let neg2 = {
+            let calls = Calls::of(&neg, &c);
+            sink_inc_and_cancel_pairs(neg, &calls)
+        };
         assert_eq!(
             neg2.instrs.len(),
             3,
@@ -2512,7 +2577,10 @@ mod tests {
                 panic!();
             };
             let (b, _) = fold_is_shared_and_cases(body, &mut FoldEnv::default());
-            sink_inc_and_cancel_pairs(b)
+            {
+                let calls = Calls::of(&b, &c);
+                sink_inc_and_cancel_pairs(b, &calls)
+            }
         };
         let (good_body, bad_body) = (simplified(&good), simplified(&bad));
 
@@ -2695,7 +2763,7 @@ mod tests {
                 },
             },
         );
-        let opt_case = optimize_rc(&f_case);
+        let opt_case = optimize_rc(&f_case, &c);
         let dbg_case = format!("{opt_case:?}");
         assert!(
             dbg_case.contains("IsShared(1)") && dbg_case.contains("SSet(1, 0, 0, 6, UInt64)"),
@@ -2721,7 +2789,7 @@ mod tests {
                 term: Terminal::Ret(Arg::Var(6)),
             },
         );
-        let opt_mis = optimize_rc(&f_mismatch);
+        let opt_mis = optimize_rc(&f_mismatch, &c);
         assert!(
             !format!("{opt_mis:?}").contains("SSet("),
             "mismatched Float vs UInt64 box MUST NOT reuse in place: {opt_mis:?}"
@@ -2745,7 +2813,7 @@ mod tests {
                 term: Terminal::Ret(Arg::Var(6)),
             },
         );
-        let opt_nu = optimize_rc(&f_nounbox);
+        let opt_nu = optimize_rc(&f_nounbox, &c);
         assert!(
             !format!("{opt_nu:?}").contains("SSet("),
             "un-unboxed object parameter MUST NOT assume heap UInt64 box: {opt_nu:?}"

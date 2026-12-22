@@ -5,7 +5,7 @@
 //!
 //! [`reuse_cells`] proposes; two checks, each proved in Lean, decide. [`moved`]: the new code is the
 //! old one with frees moved later, some to a constructor that writes the cell, so it returns what
-//! the old code could return and ends when it does (`proofs/ownership/Own/Same.lean`, for a new
+//! the old code could return and ends when it does (`proofs/ir-ownership/Own/Same.lean`, for a new
 //! object that starts with whatever its memory held; [`numbers`] is for the numbers in it).
 //! [`super::own::certify`]: a cell written is the function's alone, of that constructor's layout, and
 //! nothing reads it after. A function either says no to is compiled as it was.
@@ -692,6 +692,7 @@ mod tests {
             Some(own::Sig {
                 params: vec![param(1)],
                 c: false,
+                element: false,
             })
         })
     }

@@ -193,7 +193,7 @@ pub(super) enum ArrayDefault {
 }
 
 /// spec 047 FR3: what is known of a natural number argument of an inline primitive: its range,
-/// with the bounds the kernel types give, and its value when the IR defines it as a literal.
+/// and its value when the IR defines it as a literal.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Known {
     pub range: Range,
@@ -206,9 +206,7 @@ impl Known {
         literal: None,
     };
 
-    /// A small number, so a scalar: its tag test can go (spec 047 FR4: a value only a false proof
-    /// makes a big number then gives a wrong number, never a pointer, as every result such code
-    /// makes is a scalar).
+    /// A small number, so a scalar: its tag test can go.
     fn scalar(&self) -> bool {
         self.range.small()
     }
@@ -715,7 +713,7 @@ impl Translator<'_, '_> {
             let ge = t.b.ins().icmp(IntCC::UnsignedGreaterThanOrEqual, a, b);
             let d = t.b.ins().isub(a, b);
             let r = t.b.ins().iadd_imm_s(d, 1);
-            // A scalar even for operands only types say are (spec 047 FR4).
+            // A scalar whatever the operands are (spec 047 FR4).
             let r = if scalars {
                 t.b.ins().bor_imm_u(r, 1)
             } else {
@@ -821,8 +819,7 @@ impl Translator<'_, '_> {
     }
 
     /// spec 047 FR3/FR5: by a nonzero literal divisor, no zero test (a power of two: a shift or a
-    /// mask); a divisor only a type says is nonzero keeps the branch-free test, so a false proof
-    /// never divides by zero.
+    /// mask); any other divisor keeps the branch-free test.
     fn nat_div_mod(
         &mut self,
         a: ir::Value,
@@ -875,7 +872,7 @@ impl Translator<'_, '_> {
                 let r = t.b.ins().urem(x, d);
                 let br = t.box_usize_small(r);
                 let r = t.b.ins().select(zero, a, br);
-                // `x % 0 = x`: a scalar even for an `x` only types say is (spec 047 FR4).
+                // `x % 0 = x`: a scalar whatever `x` is (spec 047 FR4).
                 if scalars {
                     t.b.ins().bor_imm_u(r, 1)
                 } else {
@@ -1028,8 +1025,7 @@ impl Translator<'_, '_> {
     }
 
     /// `lean_array_get` / `lean_array_get_borrowed`; `small`: the index is known small (spec 047
-    /// FR3: no tag test; a big index a false proof let through is out of bounds, as its address
-    /// halved is past any size). `def` is read in the out-of-bounds path alone (spec 015 FR48).
+    /// FR3: no tag test). `def` is read in the out-of-bounds path alone (spec 015 FR48).
     pub(super) fn array_get(
         &mut self,
         def: ArrayDefault,
