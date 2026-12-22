@@ -481,6 +481,14 @@ fn big_of_limbs(limbs: &[u64]) -> num_bigint::BigUint {
     num_bigint::BigUint::new(digits)
 }
 
+/// The value of the `Nat` object `n`.
+pub fn big_of_nat(n: &lean_obj::Nat) -> num_bigint::BigUint {
+    match n.limbs() {
+        Some(limbs) => big_of_limbs(limbs),
+        None => num_bigint::BigUint::from(n.as_obj().unbox().unwrap_or(0)),
+    }
+}
+
 /// A small natural number as a `u32`; `None` past it.
 fn nat_u32(o: &lean_obj::Nat) -> Option<u32> {
     o.as_obj().unbox().and_then(|v| u32::try_from(v).ok())
@@ -1569,14 +1577,10 @@ fn eval_native(
             None => unexpected("Lean.reduceBool"),
         };
     }
-    match v.unbox() {
-        Some(k) => Ok(NativeValue::Nat(num_bigint::BigUint::from(k))),
-        None if v.tag() == Some(MPZ_TAG) => match lean_obj::Nat::cast_ref(v).limbs() {
-            Some(limbs) => Ok(NativeValue::Nat(big_of_limbs(limbs))),
-            None => unexpected("Lean.reduceNat"),
-        },
-        None => unexpected("Lean.reduceNat"),
+    if v.unbox().is_none() && v.tag() != Some(MPZ_TAG) {
+        return unexpected("Lean.reduceNat");
     }
+    Ok(NativeValue::Nat(big_of_nat(lean_obj::Nat::cast_ref(v))))
 }
 
 impl slean_kernel::EnvLoader for Loader<'_> {

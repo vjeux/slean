@@ -33,6 +33,7 @@ pub mod infer;
 pub mod level;
 pub mod offset;
 pub mod rewrite;
+pub mod rules;
 pub mod simp;
 pub mod simp_arith;
 pub mod synth;
@@ -2413,6 +2414,16 @@ pub trait ArenaCtx: ReduceCtx {
         let mut cfg = chk.ctx.config();
         cfg.transparency = Transparency::Default;
         Self::with_config(chk, cfg, f)
+    }
+
+    /// `evalConstCheck` of the constant `c` at `Bool`, or at `Nat` (`nat`): what its compiled code
+    /// computes (`reduceNative?`). A host with no code to run declines.
+    fn eval_native(
+        _chk: &mut Checker<'_, Self>,
+        _c: NameId,
+        _nat: bool,
+    ) -> R<slean_kernel::NativeValue> {
+        decline("reduceNative?: no compiled code to run")
     }
 
     /// Whether `trace.Meta.isDefEq*` / `trace.Meta.isLevelDefEq*` event recording is enabled for
