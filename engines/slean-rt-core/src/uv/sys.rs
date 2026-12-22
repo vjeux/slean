@@ -145,6 +145,10 @@ mod unix_imp {
     }
 
     pub fn getenv(name: &CStr) -> Result<Vec<u8>, c_int> {
+        // spec 044 FR8: what the bound session set, or unset, wins
+        if let Some(own) = name.to_str().ok().and_then(crate::session::env_var) {
+            return own.map(String::into_bytes).ok_or(UV_ENOENT);
+        }
         // SAFETY: `name` is NUL-terminated; the returned pointer is copied immediately.
         unsafe {
             let v = libc::getenv(name.as_ptr());
@@ -280,6 +284,7 @@ mod unix_imp {
         }
     }
 
+    /// `uv_os_tmpdir`: `$TMPDIR`, `$TMP`, `$TEMP`, `$TEMPDIR`, else `/tmp`, without a trailing slash.
     pub fn tmpdir() -> Vec<u8> {
         let mut v = [c"TMPDIR", c"TMP", c"TEMP", c"TEMPDIR"]
             .iter()
@@ -827,7 +832,12 @@ mod unix_imp {
                 let e = &*ent;
                 if up(e) && (*e.ifa_addr).sa_family as c_int != LINK {
                     let (family, address) = sockaddr_ip(e.ifa_addr);
-                    let (_, netmask) = sockaddr_ip(e.ifa_netmask);
+                    // an interface without one (Darwin's tunnels) has zeros, as libuv gives it
+                    let netmask = if e.ifa_netmask.is_null() {
+                        vec![0; address.len()]
+                    } else {
+                        sockaddr_ip(e.ifa_netmask).1
+                    };
                     out.push(InterfaceAddress {
                         name: cstr_bytes(e.ifa_name),
                         phys_addr: [0; 6],
@@ -1024,6 +1034,10 @@ mod win_imp {
 
     pub fn getenv(name: &CStr) -> Result<Vec<u8>, c_int> {
         let k = String::from_utf8_lossy(name.to_bytes());
+        // spec 044 FR8: what the bound session set, or unset, wins
+        if let Some(own) = crate::session::env_var(&k) {
+            return own.map(String::into_bytes).ok_or(UV_ENOENT);
+        }
         match std::env::var(k.as_ref()) {
             Ok(v) => Ok(v.into_bytes()),
             Err(_) => Err(UV_ENOENT),
@@ -1075,14 +1089,10 @@ mod win_imp {
     }
 
     pub fn homedir() -> Result<Vec<u8>, c_int> {
-        for k in ["USERPROFILE", "HOME"] {
-            if let Ok(v) = std::env::var(k)
-                && !v.is_empty()
-            {
-                return Ok(v.into_bytes());
-            }
-        }
-        Err(UV_ENOENT)
+        [c"USERPROFILE", c"HOME"]
+            .iter()
+            .find_map(|k| getenv(k).ok().filter(|v| !v.is_empty()))
+            .ok_or(UV_ENOENT)
     }
 
     pub fn tmpdir() -> Vec<u8> {

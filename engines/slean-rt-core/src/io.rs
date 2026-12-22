@@ -1990,29 +1990,10 @@ pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
     }
 }
 
-/// libuv's `uv_os_tmpdir`: `$TMPDIR`, `$TMP`, `$TEMP`, `$TEMPDIR`, else `/tmp`, without a
-/// trailing slash.
-#[cfg(unix)]
-fn uv_os_tmpdir() -> Vec<u8> {
-    // spec 044 FR8: the session's environment first (an override set, or unset, wins)
-    let var = |k: &str| match crate::session::env_var(k) {
-        Some(over) => over.map(|v| v.into_bytes()),
-        None => std::env::var_os(k).map(|v| v.into_encoded_bytes()),
-    };
-    let mut dir = ["TMPDIR", "TMP", "TEMP", "TEMPDIR"]
-        .iter()
-        .find_map(|k| var(k))
-        .unwrap_or_else(|| b"/tmp".to_vec());
-    if dir.len() > 1 && dir.last() == Some(&b'/') {
-        dir.pop();
-    }
-    dir
-}
-
 /// The `tmp.XXXXXXXX` template in the temporary directory.
 #[cfg(unix)]
 fn temp_template() -> Result<Vec<u8>, c_int> {
-    let mut path = uv_os_tmpdir();
+    let mut path = crate::uv::sys::tmpdir();
     if path.is_empty() {
         return Err(-libc::ENOENT);
     }
@@ -2496,11 +2477,11 @@ mod tmpdir_tests {
     fn a_session_s_temporary_directory_is_its_environment_s() {
         let s = crate::session::Session::new();
         s.set_env([("TMPDIR".to_string(), "/session/tmp/".to_string())]);
-        assert_eq!(s.run(super::uv_os_tmpdir), Ok(b"/session/tmp".to_vec()));
+        assert_eq!(s.run(crate::uv::sys::tmpdir), Ok(b"/session/tmp".to_vec()));
         let t = crate::session::Session::new();
         t.unset_env("TMPDIR");
         t.set_env([("TMP".to_string(), "/session/tmp2".to_string())]);
-        assert_eq!(t.run(super::uv_os_tmpdir), Ok(b"/session/tmp2".to_vec()));
+        assert_eq!(t.run(crate::uv::sys::tmpdir), Ok(b"/session/tmp2".to_vec()));
     }
 }
 
