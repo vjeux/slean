@@ -1616,6 +1616,7 @@ impl Builder<'_> {
                     DataValue::of_int(if neg { i.neg() } else { i })
                 }
                 slean_term::DataValue::Syntax(s) => DataValue::of_syntax(self.syntax(s.0)?),
+                slean_term::DataValue::Kept(..) => return Err(bad("metadata".into())),
             };
             entries.push(Prod::new(self.name(k.0)?, v));
         }

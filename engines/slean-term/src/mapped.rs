@@ -142,6 +142,8 @@ impl Frozen {
                         DataValue::Name(n) => names.has(n.0),
                         DataValue::Nat(v) | DataValue::Int { mag: v, .. } => nat_ok(v),
                         DataValue::Syntax(s) => syntaxes.has(s.0),
+                        // (No file has one.)
+                        DataValue::Kept(..) => false,
                     }
             });
             if !good {

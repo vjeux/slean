@@ -744,7 +744,7 @@ struct Dec<'a> {
     b: &'a [u8],
     at: usize,
     objs: Vec<Obj>,
-    // The `T_FOREIGN` records read so far (source, path, hash); each stands as a placeholder.
+    // The `T_FOREIGN` records read so far.
     foreign: Vec<Foreign>,
 }
 
@@ -900,9 +900,17 @@ impl Dec<'_> {
                 let source = u32::try_from(self.var()?).ok()?;
                 let path = self.bytes()?.to_vec();
                 let hash = self.var()?;
-                let k = self.foreign.len();
-                self.foreign.push(Foreign { source, path, hash });
-                placeholder(k).into_obj()
+                let stand_in = {
+                    use lean_types::lean::expr::{MVarId, MVarIdApi as _};
+                    Expr::mvar(MVarId::mk(Name::anonymous()))
+                };
+                self.foreign.push(Foreign {
+                    source,
+                    path,
+                    hash,
+                    stand_in: stand_in.clone(),
+                });
+                stand_in.into_obj()
             }
             _ => return None,
         })
@@ -915,34 +923,9 @@ struct Foreign {
     source: u32,
     path: Vec<u8>,
     hash: u64,
-}
-
-/// The metavariable standing for the `k`-th foreign object of a decoded entry until its source is
-/// at hand ([`Probe::hit`]): stored bodies hold no metavariable.
-fn placeholder(k: usize) -> Expr {
-    use lean_types::lean::expr::MVarIdApi as _;
-    Expr::mvar(lean_types::lean::expr::MVarId::mk(Name::num(
-        Name::str(Name::anonymous(), LString::new("_sleanForeign")),
-        Nat::from_u64(k as u64),
-    )))
-}
-
-/// The index of a placeholder (`placeholder`).
-fn placeholder_index(e: &Expr) -> Option<usize> {
-    use lean_types::lean::expr::MVarIdApi as _;
-    let ExprView::Mvar { mvar_id } = e.view() else {
-        return None;
-    };
-    let NameView::Num { pre, i } = mvar_id.name().view() else {
-        return None;
-    };
-    let NameView::Str { str, .. } = pre.view() else {
-        return None;
-    };
-    if str.as_str() != "_sleanForeign" {
-        return None;
-    }
-    usize::try_from(i.to_u64()?).ok()
+    /// What the decoded terms have in the object's place until its source is at hand
+    /// ([`Probe::hit`]), known by its address: a metavariable, which no stored term has.
+    stand_in: Expr,
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1175,14 +1158,16 @@ fn resolve_foreign(
     Some(out)
 }
 
-/// `e` with each placeholder replaced by its foreign object (`objs`); the nodes above one are
-/// made anew, the rest kept.
-fn fill_foreign(e: &Expr, objs: &[Expr]) -> Option<Expr> {
+/// `e` with the object of each foreign record (`objs`, in their order) in its stand-in's place; the nodes
+/// above one are made anew, the rest kept.
+fn fill_foreign(e: &Expr, foreign: &[Foreign], objs: &[Expr]) -> Option<Expr> {
     use lean_types::expr_data::ExprDataApi as _;
     if !e.has_expr_mvar() {
         return Some(e.clone());
     }
-    let mut done: FxHashMap<usize, Expr> = FxHashMap::default();
+    let mut done: FxHashMap<usize, Expr> = std::iter::zip(foreign, objs)
+        .map(|(f, o)| (f.stand_in.obj().addr(), o.clone()))
+        .collect();
     let mut keep: Vec<Expr> = Vec::new();
     let mut stack: Vec<(Expr, bool)> = vec![(e.clone(), false)];
     while let Some((x, expanded)) = stack.pop() {
@@ -1193,11 +1178,6 @@ fn fill_foreign(e: &Expr, objs: &[Expr]) -> Option<Expr> {
         if !x.has_expr_mvar() {
             keep.push(x.clone());
             done.insert(addr, x);
-            continue;
-        }
-        if let Some(k) = placeholder_index(&x) {
-            keep.push(x.clone());
-            done.insert(addr, objs.get(k)?.clone());
             continue;
         }
         if !expanded {
@@ -1289,7 +1269,7 @@ struct Entry {
     checked_uses: Vec<(Name, bool, bool)>,
     /// The terms the foreign records point into (`entry_sources`).
     sources: Vec<Source>,
-    /// The foreign records of a decoded entry, in placeholder order.
+    /// The foreign records of a decoded entry.
     foreign: Vec<Foreign>,
     /// spec 017 FR48: what the elaboration depended on ([`read_kept`]), with the fingerprint
     /// each read saw: a hit needs each to see the same now.
@@ -2456,7 +2436,7 @@ impl Probe {
             };
             let filled = resolve_foreign(m.inner_mut().inner_mut(), &entry, &header, uncaught)
                 .and_then(|objs| {
-                    let body = fill_foreign(&entry.body, &objs)?;
+                    let body = fill_foreign(&entry.body, &entry.foreign, &objs)?;
                     let mut aux = Vec::with_capacity(entry.aux.len());
                     for a in &entry.aux {
                         aux.push(match a {
@@ -2469,8 +2449,8 @@ impl Probe {
                             } => Aux::Thm {
                                 name: name.clone(),
                                 lparams: lparams.clone(),
-                                ty: fill_foreign(ty, &objs)?,
-                                val: fill_foreign(val, &objs)?,
+                                ty: fill_foreign(ty, &entry.foreign, &objs)?,
+                                val: fill_foreign(val, &entry.foreign, &objs)?,
                                 side: *side,
                             },
                             Aux::Realize(n) => Aux::Realize(n.clone()),

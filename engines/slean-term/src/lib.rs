@@ -71,8 +71,8 @@ pub use idtable::IdTable;
 pub use local::{Local, LocalParts};
 pub use mapped::{Backing, TermCounts};
 pub use mdata::{
-    ContentHashes, DataValue, KVMap, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode,
-    kvmap_hash, syntax_hash,
+    ContentHashes, DataValue, KVMap, Keeper, NatValue, Preresolved, SourceInfo, Substring,
+    SyntaxNode, kvmap_hash, syntax_hash,
 };
 pub use node::{
     Cold, ExprKind, ExprNode, ExprView, HAS_EXPR_MVAR, HAS_FVAR, HAS_LEVEL_MVAR, HAS_LEVEL_PARAM,

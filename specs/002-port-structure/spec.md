@@ -88,7 +88,7 @@ Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, comp
 | FR35 | `oracle slean-tests` (tests/lean/runtime/numbers_past_64_bits.lean: positions, levels, applications, syntax, local contexts, diffs, profiles and universe constraints with numbers around 2^63 and 2^64); slean-lean `steps_past_the_end_of_a_text_are_counted_exactly` (counts Lean would step through one by one) | integration, unit |
 | FR37 | `oracle slean-tests` (tests/lean/runtime/std_time_numbers.lean: every family of Std.Time functions that takes a number, at twelve numbers on both sides of 2^53, 2^62, 2^63, 2^64, 2^127 and 2^128, zones with rules and offsets of that size included, and the parsers' private functions at counts and bounds past 2^64; the three false equations native_decide proved are refused, as in stock) | integration |
 | FR37 | slean-init `exact_arithmetic_is_ints` (sums, products, quotients, remainders, order and digits are Int's around every machine integer's limits); `xtask lossy-check` (pre-push) | unit, every push |
-| FR38 | `xtask oracle` (slean-tests: tests/lean/elab/names_that_read_as_leans.lean); `a_declaration_is_found_by_the_name_lean_writes` (slean-kernel tests/soundness.rs); `components_joined_with_dots_are_found` (xtask byname.rs), `xtask byname-check --check` (pre-push) | integration |
+| FR38 | `xtask oracle` (slean-tests: tests/lean/elab/names_that_read_as_leans.lean, tests/lean/simp/simprocs_by_their_procedure.lean); `a_declaration_is_found_by_the_name_lean_writes` (slean-kernel tests/soundness.rs); `components_joined_with_dots_are_found` (xtask byname.rs), `xtask byname-check --check` (pre-push) | integration |
 
 ## Decision log
 

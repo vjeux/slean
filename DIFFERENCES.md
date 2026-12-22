@@ -46,10 +46,6 @@ The numbers in the `?m.N`, `?u.N`, `_uniq.N` and `_fvar.N` names that messages p
 
 slean's native meta engines (spec 027) hold terms in a hash-consed arena, where structurally equal subterms are one term, and the terms they hand back to Lean's code (the results of `whnf`, which `Meta.reduce` and `#reduce` call on every subterm, `simp`'s results, `isDefEq`'s assignments) are built from it. They are the terms stock Lean gives, but structurally equal parts that stock Lean builds as distinct objects can be one object in slean. Only a program that observes pointer identity sees it: Lean's test `tests/elab/KyleAlg.lean` prints the DAG sizes (distinct objects, counted by address) of `Meta.reduce`'s results, and slean prints 37, 47, 51, 55, 59, 63 and 67 where stock Lean prints 43, 51, 57, 63, 69, 75 and 81, for the same printed terms. The oracle lists that test as this difference.
 
-## Type class resolutions with metavariables kept across commands
-
-A type class query whose metavariables are all the elaborator's current ones (`Module R M` while a declaration's header still has `R : Type ?u`) keeps its answer, and a search that ended stuck keeps that it did, under the query with its metavariables abstracted, beyond its command: a later query the same up to its metavariables reads it back, where stock Lean keeps it for the command only and searches again in each declaration. The answers are the same; slean skips searches Lean makes, which changes the fresh names taken and the heartbeats used. Not while a trace option or diagnostics are on.
-
 ## Opt-in proof shortcuts
 
 
