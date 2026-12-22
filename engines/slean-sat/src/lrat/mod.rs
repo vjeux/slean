@@ -25,14 +25,15 @@
 //! - Deleting an id that names no clause (yet) does nothing. The proof is valid exactly when the
 //!   first empty-clause step is reached and passes; steps after it are not read.
 //!
-//! Numbers that do not fit the buffer (an atom beyond [`MAX_ATOM`], an input literal or count
-//! beyond `u32`) make [`Problem`]'s builder return [`Unsupported`], and the caller falls back to
-//! Lean's own checker. Ids past `u32::MAX` are kept as `u32::MAX`, which names no clause: no
-//! formula has 2^32 clauses.
+//! An atom may be any number: large ones get the next free numbers in the buffer, as only whether two
+//! atoms are the same matters. A problem of 2^31 atoms, 2^32 clauses or 2^32 literals in different clauses
+//! is [`Unsupported`], and gets no verdict. Ids past `u32::MAX` are kept as `u32::MAX`, which names no
+//! clause: no formula has 2^32.
 
 mod check;
 mod dimacs;
 pub mod format;
+mod limbs;
 pub mod model;
 mod parse;
 mod problem;
@@ -41,8 +42,8 @@ pub mod random;
 mod tests;
 pub mod trim;
 
-pub use check::{Verdict, check};
+pub use check::{Checker, Verdict, check};
 pub use dimacs::{Atom, DimacsWriter};
 pub use parse::{Reject, Sink, parse};
-pub use problem::{Int, MAX_ATOM, Nat, Problem, Unsupported};
+pub use problem::{Held, Int, Nat, Problem, Unsupported};
 pub use trim::{Cert, IdProof, cert_of_lrat};

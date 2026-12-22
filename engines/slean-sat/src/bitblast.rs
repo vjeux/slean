@@ -32,20 +32,23 @@ pub enum BinOp {
     Umod,
 }
 
-/// `Std.Tactic.BVDecide.BVUnOp`; a rotation's distance reduced modulo the width, a constant
-/// shift's distance saturated at `u64::MAX` (both give the original's circuits).
+/// `Std.Tactic.BVDecide.BVUnOp`: `n` its distance as the expression says it, `by` a rotation's reduced
+/// modulo the width. (Two rotations that turn alike are two expressions of `BVExpr.Cache`.)
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum UnOp {
     Not,
-    RotateLeft(u64),
-    RotateRight(u64),
-    ArithShiftRightConst(u64),
+    RotateLeft { by: u64, n: u64 },
+    RotateRight { by: u64, n: u64 },
+    ArithShiftRightConst { n: u64 },
     Reverse,
     Clz,
     Cpop,
 }
 
-/// `Std.Tactic.BVDecide.BVExpr`, its widths as the constructor holds them and its operands by id.
+/// `Std.Tactic.BVDecide.BVExpr`, its widths as the constructor holds them and its operands by id. A
+/// number no width bounds (a variable's index, a distance, a start, a count) is itself below 2^63;
+/// one past that is a number from 2^63 on that the reader gave it, another for another
+/// (slean-sat-lean's `Reader`): no vector is that long, and only equality tells such numbers apart.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum BvNode {
     Var {
@@ -57,7 +60,6 @@ pub enum BvNode {
         w: u64,
         limbs: Vec<u64>,
     },
-    /// `start` saturated at `u64::MAX`.
     Extract {
         w: u64,
         start: u64,
@@ -200,7 +202,7 @@ impl Problem {
         if let Some(&id) = self.bv_ids.get(&node) {
             return id;
         }
-        let id = self.bv.len() as BvId;
+        let id = BvId::try_from(self.bv.len()).expect("fewer than 2^32 expressions");
         self.bv.push(node.clone());
         self.bv_ids.insert(node, id);
         id
@@ -208,7 +210,7 @@ impl Problem {
 
     /// A new boolean node.
     pub fn bool(&mut self, node: BoolNode) -> BoolId {
-        let id = self.bools.len() as BoolId;
+        let id = BoolId::try_from(self.bools.len()).expect("fewer than 2^32 formulas");
         self.bools.push(node);
         id
     }
@@ -433,9 +435,9 @@ impl<'p, 'a, G: AigOps<Atom = BvBit>, C: ExprCache> Blaster<'p, 'a, G, C> {
                 let aig = &mut *self.aig;
                 match op {
                     UnOp::Not => blast_not(&e),
-                    UnOp::RotateLeft(d) => blast_rotate_left(&e, d),
-                    UnOp::RotateRight(d) => blast_rotate_right(&e, d),
-                    UnOp::ArithShiftRightConst(d) => blast_arith_shift_right_const(&e, d),
+                    UnOp::RotateLeft { by, .. } => blast_rotate_left(&e, by),
+                    UnOp::RotateRight { by, .. } => blast_rotate_right(&e, by),
+                    UnOp::ArithShiftRightConst { n } => blast_arith_shift_right_const(&e, n),
                     UnOp::Reverse => e.iter().rev().copied().collect(),
                     UnOp::Clz => blast_clz(aig, &e),
                     UnOp::Cpop => blast_cpop(aig, &e),
@@ -449,11 +451,9 @@ impl<'p, 'a, G: AigOps<Atom = BvBit>, C: ExprCache> Blaster<'p, 'a, G, C> {
             }
             BvNode::Replicate { n, expr, .. } => {
                 let e = self.operand(expr);
-                let mut v = Vec::with_capacity(e.len() * n as usize);
-                for _ in 0..n {
-                    v.extend_from_slice(e);
-                }
-                v
+                // No bits, however many times.
+                let n = if e.is_empty() { 0 } else { n as usize };
+                e.repeat(n)
             }
             BvNode::Extract {
                 start, len, expr, ..

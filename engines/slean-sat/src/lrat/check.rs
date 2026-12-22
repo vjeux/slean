@@ -3,7 +3,9 @@
 //! `extendOfClauseWithout`), with the formula as records in one compact arena and the assignment as
 //! one byte per atom, undone through a trail.
 
-use super::problem::{NO_LIT, Problem, TAG_DEL, TAG_EMPTY, TAG_RAT, TAG_RUP};
+use super::problem::{
+    Clauses, DEAD, NO_LIT, Problem, TAG_DEL, TAG_EMPTY, TAG_RAT, TAG_RUP, Unsupported,
+};
 
 /// The result of [`check`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,11 +16,7 @@ pub struct Verdict {
     pub work: u64,
 }
 
-/// A deleted clause's entry in [`Clauses::starts`]: no record starts at `u32::MAX` (the arena is
-/// shorter).
-const DEAD: u32 = u32::MAX;
-
-/// No atom: atoms are at most `MAX_ATOM`.
+/// No atom: atoms stay below 2^31.
 const NO_ATOM: u32 = u32::MAX;
 
 /// An atom's value in [`Assign::vals`]: `0` unassigned, `1` false, `2` true. The value making `l`
@@ -42,41 +40,8 @@ enum Propagated {
     Error,
 }
 
-/// Lean's `State.formula`: every clause so far, input then added, as `[len, lit...]` records in one
-/// arena (only clauses, so hint clauses are read from dense memory), by number minus one.
-struct Clauses {
-    arena: Vec<u32>,
-    /// The position of each clause's record, or [`DEAD`] once deleted (`Option.none` in Lean's
-    /// array).
-    starts: Vec<u32>,
-}
-
-impl Clauses {
-    #[inline(always)]
-    fn record(&self, start: u32) -> &[u32] {
-        let s = start as usize;
-        &self.arena[s + 1..s + 1 + self.arena[s] as usize]
-    }
-
-    /// `State.get? id`: the live clause `id` names (`formula.getD (id - 1) none`, so id `0` names
-    /// clause `1`).
-    #[inline(always)]
-    fn get(&self, id: u32) -> Option<&[u32]> {
-        match self.starts.get(id.saturating_sub(1) as usize) {
-            Some(&s) if s != DEAD => Some(self.record(s)),
-            _ => None,
-        }
-    }
-
-    /// `State.add`: the clause takes the next number.
-    fn push(&mut self, clause: &[u32]) {
-        self.starts.push(self.arena.len() as u32);
-        self.arena.push(clause.len() as u32);
-        self.arena.extend_from_slice(clause);
-    }
-}
-
 /// The assignment: a value per atom ([`true_val`]) and the atoms assigned, in order, for undoing.
+#[derive(Default)]
 struct Assign {
     vals: Vec<u8>,
     trail: Vec<u32>,
@@ -241,7 +206,7 @@ impl Assign {
         groups: &[u32],
         ng: usize,
     ) -> bool {
-        let n = f.starts.len();
+        let n = f.starts().len();
         if covered.len() < n {
             covered.resize(n, false);
         }
@@ -257,7 +222,7 @@ impl Assign {
         };
         mark(covered, true);
         let mut ok = true;
-        for (j, &s) in f.starts.iter().enumerate() {
+        for (j, &s) in f.starts().iter().enumerate() {
             if s == DEAD || covered[j] {
                 continue;
             }
@@ -297,82 +262,111 @@ impl Assign {
     }
 }
 
-/// Checks the proof in `p` against its formula, with the verdict of Lean's
-/// `Std.Tactic.BVDecide.LRAT.check proof cnf`.
-pub fn check(p: &Problem) -> Verdict {
-    let w = &p.words[..];
-    // The input clauses' records are already compact: they start the arena.
-    let mut f = Clauses {
-        arena: Vec::with_capacity(p.formula_end + (w.len() - p.formula_end) / 2),
-        starts: Vec::with_capacity(p.formula_clauses + p.added),
-    };
-    f.arena.extend_from_slice(&w[..p.formula_end]);
-    let mut pos = 0;
-    while pos < p.formula_end {
-        f.starts.push(pos as u32);
-        pos += 1 + w[pos] as usize;
-    }
-    let mut a = Assign {
-        vals: vec![0; p.atoms],
-        trail: Vec::new(),
-        work: 0,
-    };
-    let mut covered = Vec::new();
-    // A step's `[len, lit...]` clause record at `c`.
-    let record = |c: usize| &w[c + 1..c + 1 + w[c] as usize];
-    let valid = loop {
-        let Some(&tag) = w.get(pos) else {
-            // The proof ended before an empty-clause step.
-            break false;
-        };
-        match tag {
-            TAG_EMPTY => {
-                let nh = w[pos + 1] as usize;
-                break a.check_rup(&f, &[], &w[pos + 2..pos + 2 + nh]);
-            }
-            TAG_RUP => {
-                let clause = record(pos + 1);
-                let h = pos + 2 + clause.len();
-                let nh = w[h] as usize;
-                if !a.check_rup(&f, clause, &w[h + 1..h + 1 + nh]) {
-                    break false;
-                }
-                f.push(clause);
-                pos = h + 1 + nh;
-            }
-            TAG_RAT => {
-                let clause = record(pos + 1);
-                let pivot = w[pos + 2 + clause.len()];
-                let h = pos + 3 + clause.len();
-                let nh = w[h] as usize;
-                let hints = &w[h + 1..h + 1 + nh];
-                let gs = h + 1 + nh;
-                let ng = w[gs] as usize;
-                let mut end = gs + 1;
-                for _ in 0..ng {
-                    end += 2 + w[end + 1] as usize;
-                }
-                if !a.check_rat(&f, &mut covered, clause, pivot, hints, &w[gs + 1..end], ng) {
-                    break false;
-                }
-                f.push(clause);
-                pos = end;
-            }
-            TAG_DEL => {
-                let n = w[pos + 1] as usize;
-                for &id in &w[pos + 2..pos + 2 + n] {
-                    // `formula.setIfInBounds (id - 1) none`.
-                    if let Some(s) = f.starts.get_mut(id.saturating_sub(1) as usize) {
-                        *s = DEAD;
-                    }
-                }
-                pos += 2 + n;
-            }
-            _ => unreachable!("not a step tag: {tag}"),
+/// Lean's checker (`check.go`) on its way through a proof: the clauses so far, by the steps it has
+/// checked.
+pub struct Checker {
+    p: Problem,
+    a: Assign,
+    covered: Vec<bool>,
+}
+
+impl Checker {
+    /// The checker of the formula in `p`, before the first step.
+    pub fn new(p: Problem) -> Checker {
+        Checker {
+            p,
+            a: Assign::default(),
+            covered: Vec::new(),
         }
-    };
-    Verdict {
-        valid,
-        work: a.work,
     }
+
+    /// The problem, to push the next steps to.
+    pub fn problem(&mut self) -> &mut Problem {
+        &mut self.p
+    }
+
+    /// Checks the steps pushed since the last time, in order: Lean's verdict, at the first step that
+    /// fails or adds the empty clause (no step after it is read), or `None` when every one passed. A
+    /// proof that ends there is not valid.
+    pub fn steps(&mut self) -> Result<Option<Verdict>, Unsupported> {
+        let proof = std::mem::take(&mut self.p.proof);
+        if self.a.vals.is_empty() {
+            self.a.vals = vec![0; self.p.atoms];
+        } else if self.a.vals.len() < self.p.atoms {
+            self.a.vals.resize(self.p.atoms, 0);
+        }
+        let valid = self.run(&proof)?;
+        // Its room for the next ones.
+        self.p.proof = proof;
+        self.p.proof.clear();
+        Ok(valid.map(|valid| Verdict {
+            valid,
+            work: self.a.work,
+        }))
+    }
+
+    fn run(&mut self, w: &[u32]) -> Result<Option<bool>, Unsupported> {
+        let (f, a) = (&mut self.p.clauses, &mut self.a);
+        // A step's `[len, lit...]` clause record at `c`.
+        let record = |c: usize| &w[c + 1..c + 1 + w[c] as usize];
+        let mut pos = 0;
+        while let Some(&tag) = w.get(pos) {
+            match tag {
+                TAG_EMPTY => {
+                    let nh = w[pos + 1] as usize;
+                    return Ok(Some(a.check_rup(f, &[], &w[pos + 2..pos + 2 + nh])));
+                }
+                TAG_RUP => {
+                    let clause = record(pos + 1);
+                    let h = pos + 2 + clause.len();
+                    let nh = w[h] as usize;
+                    if !a.check_rup(f, clause, &w[h + 1..h + 1 + nh]) {
+                        return Ok(Some(false));
+                    }
+                    f.push(clause)?;
+                    pos = h + 1 + nh;
+                }
+                TAG_RAT => {
+                    let clause = record(pos + 1);
+                    let pivot = w[pos + 2 + clause.len()];
+                    let h = pos + 3 + clause.len();
+                    let nh = w[h] as usize;
+                    let hints = &w[h + 1..h + 1 + nh];
+                    let gs = h + 1 + nh;
+                    let ng = w[gs] as usize;
+                    let mut end = gs + 1;
+                    for _ in 0..ng {
+                        end += 2 + w[end + 1] as usize;
+                    }
+                    let groups = &w[gs + 1..end];
+                    if !a.check_rat(f, &mut self.covered, clause, pivot, hints, groups, ng) {
+                        return Ok(Some(false));
+                    }
+                    f.push(clause)?;
+                    pos = end;
+                }
+                TAG_DEL => {
+                    let n = w[pos + 1] as usize;
+                    for &id in &w[pos + 2..pos + 2 + n] {
+                        f.delete(id);
+                    }
+                    pos += 2 + n;
+                }
+                _ => unreachable!("not a step tag: {tag}"),
+            }
+        }
+        Ok(None)
+    }
+}
+
+/// Checks the proof in `p` against its formula, with the verdict of Lean's
+/// `Std.Tactic.BVDecide.LRAT.check proof cnf`; [`Unsupported`], which is no verdict, when the clauses
+/// it adds are too many.
+pub fn check(p: Problem) -> Result<Verdict, Unsupported> {
+    let mut c = Checker::new(p);
+    // Without an empty clause added, it proves nothing.
+    Ok(c.steps()?.unwrap_or(Verdict {
+        valid: false,
+        work: c.a.work,
+    }))
 }

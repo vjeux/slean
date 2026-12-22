@@ -46,7 +46,7 @@ fn lrat_random_cases_match_lean() {
     let mut rng = Rng::new(0x1ea4_d1ff);
     let cases: Vec<Case> = (0..n).map(|_| random_case(&mut rng)).collect();
     let lean_says = lean_verdicts(&lean, &cases);
-    let (mut yes, mut no, mut declined) = (0, 0, 0);
+    let (mut yes, mut no) = (0, 0);
     for (c, &l) in cases.iter().zip(&lean_says) {
         assert_eq!(
             model::check(c),
@@ -56,18 +56,16 @@ fn lrat_random_cases_match_lean() {
         match c.encode() {
             Ok(p) => {
                 assert_eq!(
-                    slean_sat::lrat::check(&p).valid,
+                    slean_sat::lrat::check(p).expect("a small problem").valid,
                     l,
                     "the flat checker disagrees with Lean on {c:#?}"
                 );
                 if l { yes += 1 } else { no += 1 }
             }
-            Err(_) => declined += 1,
+            Err(e) => panic!("no verdict on {c:#?}: {e:?}"),
         }
     }
-    eprintln!(
-        "{n} cases: Lean valid {yes}, invalid {no}; declined by the flat encoding {declined}"
-    );
+    eprintln!("{n} cases: Lean valid {yes}, invalid {no}");
     assert!(yes > n / 10 && no > n / 10);
 }
 
