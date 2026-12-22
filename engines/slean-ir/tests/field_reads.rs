@@ -1,16 +1,19 @@
-//! spec 043 FR20: the interpreter and just-in-time code tell of the reads of the fields someone
-//! watches, of objects of the shape they watch. Its own process: what is watched is the process's.
+//! spec 043 FR20, spec 017 FR72: the interpreter and just-in-time code tell of the reads of the fields
+//! someone watches, of objects of the shapes they watch. Its own process: what is watched is the
+//! process's.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use slean_ir::abi::{self, Obj};
 use slean_ir::code::{Code, FnId, intern, name_of};
-use slean_ir::field_reads::watch;
+use slean_ir::field_reads::{header, watch};
 use slean_ir::interp::{Env, run_boxed, with_interpreter};
 use slean_ir::jit::{Jit, JitEnv};
 use slean_ir::name::Name;
-use slean_ir::types::{Arg, Decl, DeclInfo, Expr, FnBody, Instr, IrType, Param, Terminal};
+use slean_ir::types::{
+    Alt, Arg, CtorInfo, Decl, DeclInfo, Expr, FnBody, Instr, IrType, Param, Terminal,
+};
 
 struct Decls(HashMap<Name, Arc<Decl>>);
 
@@ -56,11 +59,41 @@ fn field(i: u32) -> Name {
     Name::from_dotted(&format!("Test.field{i}"))
 }
 
-/// `Test.field<i> (x_1 : @& obj) : tobj := proj[i] x_1`, for fields that hold scalars.
+/// The number of [`decls`]' function that reads field 3 under a `case`.
+const MATCHED: u32 = 100;
+
+/// `Test.field<i> (x_1 : @& obj) : tobj := proj[i] x_1`, for fields that hold scalars; and
+/// `Test.field100`, `proj[3] x_1` in each alternative of a `case` on `x_1`, whose constructors have 8
+/// fields and a byte.
 fn decls() -> Arc<Decls> {
+    let read = |i, x| FnBody {
+        instrs: vec![Instr::Vdecl(x, IrType::TObject, Expr::Proj(i, 1))],
+        term: Terminal::Ret(Arg::Var(x)),
+    };
+    let alt = |cidx| {
+        let i = CtorInfo {
+            name: Name::from_dotted(&format!("Test.T.c{cidx}")),
+            cidx,
+            size: 8,
+            usize: 0,
+            ssize: 1,
+        };
+        Alt::Ctor(i, read(3, 2 + cidx))
+    };
+    let matched = FnBody {
+        instrs: vec![],
+        term: Terminal::Case {
+            tid: Name::from_dotted("Test.T"),
+            x: 1,
+            x_ty: IrType::Object,
+            alts: vec![alt(0), alt(1)],
+        },
+    };
+    let bodies = (0..8).map(|i| (i, read(i, 2)));
     Arc::new(Decls(
-        (0..8)
-            .map(|i| {
+        bodies
+            .chain([(MATCHED, matched)])
+            .map(|(i, body)| {
                 let d = Decl::Fdecl {
                     name: field(i),
                     params: vec![Param {
@@ -69,14 +102,11 @@ fn decls() -> Arc<Decls> {
                         ty: IrType::Object,
                     }],
                     ty: IrType::TObject,
-                    body: FnBody {
-                        instrs: vec![Instr::Vdecl(2, IrType::TObject, Expr::Proj(i, 1))],
-                        term: Terminal::Ret(Arg::Var(2)),
-                    },
+                    body,
                     info: DeclInfo {
                         sorry_dep: None,
                         max_jp: 0,
-                        max_var: 2,
+                        max_var: 3,
                     },
                 };
                 (field(i), Arc::new(d))
@@ -95,11 +125,11 @@ fn tell(o: Obj, i: u32) {
     TOLD.lock().unwrap().push((o as usize, i));
 }
 
-/// A constructor object with fields 100, 101, ….
-fn object(tag: u32, fields: u32) -> Obj {
+/// A constructor object with fields 100, 101, … and `scalars` bytes of others.
+fn object(tag: u32, fields: u32, scalars: u32) -> Obj {
     // SAFETY: a fresh object, each of its fields set.
     unsafe {
-        let o = abi::lean_alloc_ctor(tag, fields, 1);
+        let o = abi::lean_alloc_ctor(tag, fields, scalars);
         for i in 0..fields as usize {
             abi::lean_ctor_set(o, i, abi::lean_box(100 + i));
         }
@@ -125,16 +155,22 @@ fn reads_of_a_watched_field_are_told() {
         // SAFETY: the function takes a borrowed object and returns a scalar; the JIT outlives it.
         unsafe { std::mem::transmute(addr) }
     };
-    let (watched, same_fields, same_tag) = (object(0, 8), object(1, 8), object(0, 7));
+    let (eight, seven) = (object(0, 8, 1), object(0, 7, 2));
+    // Others that differ from the first in the tag alone, in the number of fields, in the size.
+    let others = [object(1, 8, 1), object(0, 9, 1), object(0, 8, 0)];
 
     // Compiled before anyone watched, and run after.
     let before = compile(5);
-    assert!(watch(8, 1 << 3 | 1, tell), "no code reads fields 0 and 3");
-    assert_eq!(abi::lean_unbox(before(watched)), 105);
+    let (h8, h7) = (header(8, 1), header(7, 2));
+    assert!(
+        watch(&[(0, h8), (3, h8), (3, h7)], tell),
+        "no code reads fields 0 and 3"
+    );
+    assert_eq!(abi::lean_unbox(before(eight)), 105);
     assert_eq!(told(), []);
 
     // Just-in-time code and the interpreter alike.
-    let compiled = [0, 1, 3, 6].map(|i| (i, compile(i)));
+    let compiled = [0, 1, 3, 6, MATCHED].map(|i| (i, compile(i)));
     let runs: [&dyn Fn(u32, Obj) -> Obj; 2] = [
         &|i, o| {
             let (_, f) = compiled.iter().find(|(j, _)| *j == i).expect("compiled");
@@ -148,15 +184,25 @@ fn reads_of_a_watched_field_are_told() {
     ];
     for run in runs {
         for i in [0, 1, 3, 6] {
-            for o in [watched, same_fields, same_tag] {
+            for o in [eight, seven].into_iter().chain(others) {
                 assert_eq!(abi::lean_unbox(run(i, o)), 100 + i as usize);
-                let tells = o == watched && (i == 0 || i == 3);
+                let tells = i == 3 && (o == eight || o == seven) || i == 0 && o == eight;
                 let expected = if tells { vec![(o as usize, i)] } else { vec![] };
                 assert_eq!(told(), expected, "field {i}");
             }
         }
+        // Where the code knows the constructor: told of the watched one's, and not of the other's, which
+        // differs in its tag.
+        for (o, expected) in [(eight, vec![(eight as usize, 3)]), (others[0], vec![])] {
+            assert_eq!(abi::lean_unbox(run(MATCHED, o)), 103);
+            assert_eq!(told(), expected, "under a case");
+        }
     }
 
-    // A field that code compiled before reads untold: whoever watches it now is told so.
-    assert!(!watch(8, 1 << 5, tell));
+    // Watched again: nothing new.
+    assert!(watch(&[(0, h8), (3, h7)], tell));
+    // A field that code compiled before reads untold, of this shape or at all: whoever watches it now is
+    // told so.
+    assert!(!watch(&[(0, h7)], tell));
+    assert!(!watch(&[(5, h8)], tell));
 }
