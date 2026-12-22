@@ -283,6 +283,8 @@ pub(crate) fn watch() {
         eprintln!(
             "slean: a thread has waited {STALL} seconds for what a stopped session holds: the process ends"
         );
+        // SIGABRT, as `abort` raises it
+        crate::runs::fatal(6, false);
         std::process::abort()
     };
     let _ = std::thread::Builder::new()

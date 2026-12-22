@@ -8,6 +8,7 @@
 use crate::util::elog::{self, Failed, INFO, Log, TRACE, trim_ascii};
 use lean_obj::{LString, Obj, Value};
 use lean_types::Option as LOption;
+use lean_types::Prod;
 use lean_types::containers::{OptionApi, ProdApi};
 use lean_types::init::system::file_path::FilePathApi;
 use lean_types::init::system::io::{
@@ -67,6 +68,34 @@ fn exited(args: &SpawnArgs, out: &Output) -> String {
     )
 }
 
+/// `args`, a module's `lean`, told where to note the run's effects (spec 044 FR41): slean's own.
+/// Another program's can't be known.
+fn note_effects(args: &SpawnArgs) -> Option<(SpawnArgs, slean_rt::runs::Run)> {
+    use crate::build::lake_workers::{is_own_binary, module_file};
+    let argv = args.args().iter().map(|a| a.as_str().to_string());
+    let run = slean_rt::runs::run(module_file(&argv.collect::<Vec<_>>()))?;
+    if !is_own_binary(args.cmd().as_str()) {
+        run.is_unknown();
+        return Some((args.clone(), run));
+    }
+    let (name, value) = run.variable();
+    let value = LOption::some(LString::new(&value));
+    let env = args
+        .env()
+        .clone()
+        .push(Prod::new(LString::new(name), value));
+    let args = SpawnArgs::mk(
+        args.to_stdio_config().clone(),
+        args.cmd().clone(),
+        args.args().clone(),
+        args.cwd().clone(),
+        env,
+        args.inherit_env(),
+        args.setsid(),
+    );
+    Some((args, run))
+}
+
 lean_obj::import! {
     /// `IO.Process.Child.pid`
     fn child_pid(cfg: &Obj, child: &Obj) -> u32 = "lean_io_process_child_pid";
@@ -82,6 +111,9 @@ fn io_output(
     use slean_init::system::init::system::io::{output_of, spawn_for_output};
     let kind = Kind::of(args.cmd().as_str());
     with_slot(kind, || {
+        // spec 044 FR41: what a module's own process changes outside is noted too
+        let noted = (kind == Kind::Lean).then(|| note_effects(&args)).flatten();
+        let args = noted.as_ref().map_or(args, |(args, _)| args.clone());
         let child = spawn_for_output(args, input)?;
         // spec 031 FR125: a module's `lean` ends with the build a signal ends.
         let _running = (kind == Kind::Lean)

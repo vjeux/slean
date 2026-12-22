@@ -113,8 +113,10 @@ extern "C" fn segv_handler(signum: i32, info: *mut libc::siginfo_t, context: *mu
                 crate::stop::stop(crate::stop::ABORTED, msg);
             }
             libc::write(2, msg.as_ptr() as *const c_void, msg.len());
+            crate::runs::fatal(libc::SIGABRT, true);
             libc::abort();
         } else {
+            crate::runs::fatal(signum, true);
             // reset the signal handler and return: the fault happens again with the default action
             let mut action: libc::sigaction = core::mem::zeroed();
             action.sa_sigaction = libc::SIG_DFL;

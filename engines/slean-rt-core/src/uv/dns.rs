@@ -115,6 +115,7 @@ unsafe impl<T> Send for SendPtr<T> {}
 #[abi(frame)]
 pub fn lean_uv_dns_get_info(name: Borrowed<'_>, service: Borrowed<'_>, family: u8) -> Owned {
     crate::observe::outside();
+    crate::runs::effect();
     let name = name.str_bytes().expect("a String");
     let service = service.str_bytes().expect("a String");
     if !is_safe_ascii(name) {
@@ -203,6 +204,7 @@ fn get_info(host: Vec<u8>, serv: Vec<u8>, family: u8) -> Owned {
 #[abi(frame)]
 pub fn lean_uv_dns_get_name(addr: Borrowed<'_>) -> Owned {
     crate::observe::outside();
+    crate::runs::effect();
     Owned::io_ok(get_name(addr))
 }
 

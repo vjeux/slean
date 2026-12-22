@@ -53,6 +53,46 @@ impl Drop for ModuleProcess {
     }
 }
 
+/// Returns `true` iff `lean` resolves to the exact same binary file as this running `slean`/`lake`
+/// process (so `LEAN_OVERRIDE_LEAN` or another toolchain is never hijacked).
+pub fn is_own_binary(lean: &str) -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    let lean_path = std::path::Path::new(lean);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        if let (Ok(a), Ok(b)) = (std::fs::metadata(&exe), std::fs::metadata(lean_path)) {
+            return a.dev() == b.dev() && a.ino() == b.ino();
+        }
+    }
+    match (
+        std::fs::canonicalize(&exe),
+        std::fs::canonicalize(lean_path),
+    ) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
+/// The file a module's command line `args` builds.
+pub(crate) fn module_file(args: &[String]) -> &str {
+    let file = args.iter().find(|a| a.ends_with(".lean"));
+    file.map_or("", String::as_str)
+}
+
+/// spec 044 FR41: what a module's run gave whose worker died: it is not run again, since it had changed
+/// something outside.
+fn not_again() -> Ran {
+    let why = "slean: the process this module's run was in ended, after the run had changed files, started programs or used the network: it is not run again in this build";
+    Ran {
+        exit: 1,
+        stdout: Vec::new(),
+        stderr: why.as_bytes().to_vec(),
+    }
+}
+
 /// spec 031 FR125: a signal ends the build: from now on it starts nothing ([`wait_if_ending`]), and
 /// the processes running its modules are killed. Called once more right before the process ends,
 /// for one that was starting.
@@ -443,8 +483,10 @@ fn mem_total_mib() -> Option<u64> {
 pub const AT_ONCE: usize = 8;
 
 /// spec 044 DEC-8: hook installed by the multi-call `slean` driver to run eligible module builds
-/// directly as in-process sessions inside `lake` (zero worker subprocesses, zero JSON pipes).
-pub type InProcessRunner = fn(&str, &[String], &[(String, String)]) -> Option<Ran>;
+/// directly as in-process sessions inside `lake` (zero worker subprocesses, zero JSON pipes); the
+/// last argument is where the run's effects are noted (spec 044 FR41).
+pub type InProcessRunner =
+    fn(&str, &[String], &[(String, String)], Option<&slean_rt::runs::Run>) -> Option<Ran>;
 
 static IN_PROCESS: slean_base::sync::OnceLock<InProcessRunner> = slean_base::sync::OnceLock::new();
 
@@ -469,29 +511,43 @@ pub fn out_of_process<R>(f: impl FnOnce() -> R) -> R {
 /// `lean args` (the module's command line) with the variables `env` set, run as a session of this
 /// process (spec 044 DEC-8) or of a worker; `None` when the caller must spawn `lean` itself:
 /// another `lean` or environment than the workers', no worker could start, or the worker declined,
-/// died or answered wrongly.
+/// died or answered wrongly before the module's run had changed anything outside (spec 044 FR41).
 pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
+    let file = module_file(args);
     let env: Vec<(String, String)> = env
         .iter()
         .map(|(k, v)| (k.to_string(), v.clone()))
         .collect();
     with_slot(Kind::Lean, || {
+        let noted = slean_rt::runs::run(file);
+        let noted = noted.as_ref();
         if !OUT_OF_PROCESS.with(|c| c.get())
             && let Some(runner) = IN_PROCESS.get()
             // spec 010 FR58: the session's thread holds a place in the process's thread budget,
             // which the helpers of the sessions running beside it leave room for.
-            && let Some(ran) = slean_base::concurrency::occupying(|| runner(lean, args, &env))
+            && let Some(ran) =
+                slean_base::concurrency::occupying(|| runner(lean, args, &env, noted))
         {
             return Some(ran);
         }
-        muxed::run(lean, args, &env, count(), AT_ONCE)
+        muxed::run(lean, args, &env, noted, count(), AT_ONCE).or_else(|| {
+            let broken = noted.is_some_and(|run| run.had_effects());
+            broken.then(not_again)
+        })
     })
 }
 
-/// A request's line: `{"id", "argv", "cwd", "env": [[name, value], ...]}`.
-pub fn request(id: u64, args: &[String], cwd: &str, env: &[(String, String)]) -> String {
+/// A request's line: `{"id", "argv", "cwd", "env": [[name, value], ...], "run"}`, the last where
+/// the run's effects are noted (spec 044 FR41), or null.
+pub fn request(
+    id: u64,
+    args: &[String],
+    cwd: &str,
+    env: &[(String, String)],
+    run: Option<usize>,
+) -> String {
     let env: Vec<[&str; 2]> = env.iter().map(|(k, v)| [k.as_str(), v.as_str()]).collect();
-    serde_json::json!({"id": id, "argv": args, "cwd": cwd, "env": env}).to_string()
+    serde_json::json!({"id": id, "argv": args, "cwd": cwd, "env": env, "run": run}).to_string()
 }
 
 enum Exchange {
@@ -605,6 +661,7 @@ mod muxed {
         lean: &str,
         args: &[String],
         env: &[(String, String)],
+        noted: Option<&slean_rt::runs::Run>,
         slots: usize,
         at_once: usize,
     ) -> Option<Ran> {
@@ -612,7 +669,8 @@ mod muxed {
         let (tx, rx) = mpsc::channel();
         lock(&w.pending).insert(id, tx);
         let cwd = std::env::current_dir().ok()?;
-        let req = request(id, args, &cwd.to_string_lossy(), env);
+        let run = noted.map(|run| run.index());
+        let req = request(id, args, &cwd.to_string_lossy(), env, run);
         let sent = lock(&w.stdin)
             .as_mut()
             .is_some_and(|s| writeln!(s, "{req}").and_then(|()| s.flush()).is_ok());
@@ -752,6 +810,7 @@ mod muxed {
             .arg(rss_budget_mib.to_string())
             .arg(at_once.to_string())
             .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
+            .envs(slean_rt::runs::worker_variable())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())

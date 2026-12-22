@@ -2719,6 +2719,9 @@ slean-rt-core	stop	*	atomic	process	how a session is stopped without ending the 
 slean-rt-core	stop::watch	WATCHES	atomic	process	whether the thread that looks for waits without an end runs (spec 044 FR42), the process's machinery
 slean-rt-core	alloc	LOCKS_HERE	thread-local	thread	how many of the allocator's locks this thread holds (spec 044 FR10): a number
 slean-rt-core	stop	MAIN	thread-local	thread	whether this thread was made to run a session (spec 044 FR10): a flag
+slean-rt-core	runs	OWN_FILES	static	process	the files a process that is one module's run is there to write (spec 044 FR41); a session has its own
+slean-rt-core	runs::imp*	*	*	process	what a build's runs changed outside, and how the build ends when one breaks its process (spec 044 FR40, FR41): the process's machinery
+slean-rt-core	runs::imp	ENDER	thread-local	thread	whether this thread is the one that ends the build (spec 044 FR40)
 slean-rt-core	stop	HERE	thread-local	thread	the session bound to this thread, as a signal handler reads it: the binding itself (spec 044 FR10)
 slean-rt-core	stack_overflow	STACK_LOW	thread-local	thread	where this thread's stack ends, read by the signal handler (spec 044 FR10): a number
 slean-rt-core	task_context	CONTEXTS	lock	process	the contexts tasks captured, by task: each task carries its own

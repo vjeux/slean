@@ -194,6 +194,8 @@ fn record_invocation() {
 /// The `slean` binary's `main` (the multi-call `lean`, spec 004 FR26).
 pub fn main() {
     SLEAN_BINARY.store(true, std::sync::atomic::Ordering::SeqCst);
+    // spec 044 FR41: where the build that started this process has its runs noted
+    slean_rt::runs::read_environment();
     // spec 042 FR6: the language server (`lean --server`, the watchdog) and every process it
     // starts (its session server, whose sessions the workers are, and the workers' shims; the
     // flag is inherited) map no transparent huge page.

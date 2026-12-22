@@ -210,6 +210,10 @@ pub struct Session {
     interrupted: AtomicBool,
     /// spec 044 FR10: how the session was stopped, if it was ([`crate::stop`]).
     stop: crate::stop::State,
+    /// spec 044 FR41: where its effects are noted ([`crate::runs`]; 0: nowhere).
+    #[cfg(target_os = "linux")]
+    effects_at: AtomicUsize,
+    own_files: crate::runs::OwnFiles,
 }
 
 thread_local! {
@@ -243,6 +247,9 @@ impl Session {
             cwd: Mutex::new(None),
             interrupted: AtomicBool::new(false),
             stop: crate::stop::State::new(),
+            #[cfg(target_os = "linux")]
+            effects_at: AtomicUsize::new(0),
+            own_files: crate::runs::OwnFiles::new(),
         })
     }
 
@@ -527,6 +534,20 @@ impl Session {
     /// spec 044 FR10: how the session was stopped, and who waits for it ([`crate::stop`]).
     pub(crate) fn stop(&self) -> &crate::stop::State {
         &self.stop
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(crate) fn effects_at(&self) -> usize {
+        self.effects_at.load(Ordering::Acquire)
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(crate) fn note_effects_at(&self, at: usize) {
+        self.effects_at.store(at, Ordering::Release);
+    }
+
+    pub(crate) fn own_files(&self) -> &crate::runs::OwnFiles {
+        &self.own_files
     }
 
     /// spec 044 FR10: the last a stopped session prints: `message` to its standard error, then, when

@@ -688,6 +688,9 @@ fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
             return Err(errno());
         }
 
+        if modes[1] == PIPED || modes[2] == PIPED {
+            crate::runs::needs(pid);
+        }
         let mut handles = [lean_box(0); 3];
         for (i, p) in pipes.iter().enumerate() {
             if let Some(p) = p {
@@ -841,6 +844,7 @@ pub fn lean_io_process_spawn(args: Owned) -> Owned {
     }
     // spec 031 FR105: a process a lake worker's run spawned.
     crate::observe::spawn(cmd.unwrap_or_default());
+    crate::runs::effect();
     match spawn(&a) {
         Ok(r) => r,
         Err(e) => Owned::io_os_error(e, None),
