@@ -764,7 +764,7 @@ impl Side<'_> {
             };
             let files = crate::corpus::collect_artifacts(
                 &from,
-                std::time::UNIX_EPOCH,
+                &crate::corpus::Written::new(),
                 "",
                 Some((own.as_bytes(), theirs.as_bytes())),
             );
