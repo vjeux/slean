@@ -44,8 +44,8 @@
 //! After every build, a scenario looks at the build's messages and exit code; at the program's
 //! output (`main`, when the workspace has a `Main.lean`); at the workspace's modules through the
 //! *probe*, a file importing them all that prints every constant they hold, with its type and
-//! value, and runs the scenario's own commands: by `lake env lean`, twice (slean's second run is
-//! served by its session server), in the REPL (slean's; its messages are held to stock `lean`'s),
+//! value, and runs the scenario's own commands: by `lake env lean`, twice (slean's second run finds
+//! what the first left in its caches), in the REPL (slean's; its messages are held to stock `lean`'s),
 //! and in the editor (one language server for the whole scenario, and per workspace, the probe
 //! opened again after each build); and, at the scenario's end, at what `leanchecker` says of them. The
 //! workspace's own files
@@ -541,27 +541,12 @@ struct Side<'a> {
     bin: PathBuf,
     slean: bool,
     form: Form,
-    /// The scenario's copy, its caches, and its session servers' directory.
+    /// The scenario's copy and its caches.
     dir: PathBuf,
     cache: PathBuf,
-    runtime: PathBuf,
     logs: PathBuf,
     /// The channel prebuilt packages come from (`SLEAN_CDN`), when the scenario has any.
     cdn: Option<String>,
-    /// Whether the session servers its runs started end with it.
-    servers: bool,
-}
-
-/// Ends the session servers a side's runs started, however the side ends.
-impl Drop for Side<'_> {
-    fn drop(&mut self) {
-        if !self.servers {
-            return;
-        }
-        #[cfg(target_os = "linux")]
-        crate::tree::end(&self.runtime.join("slean"), &Default::default());
-        let _ = std::fs::remove_dir_all(&self.runtime);
-    }
 }
 
 impl Side<'_> {
@@ -580,10 +565,8 @@ impl Side<'_> {
             form,
             dir: self.dir.clone(),
             cache: self.cache.clone(),
-            runtime: self.runtime.clone(),
             logs: self.logs.clone(),
             cdn: slean.then(|| self.cdn.clone()).flatten(),
-            servers: false,
         }
     }
 
@@ -616,7 +599,6 @@ impl Side<'_> {
         // what one side or one run saved there would be another's outputs.
         spec.env("XDG_CACHE_HOME", &self.cache)
             .env("LAKE_CACHE_DIR", self.cache.join("lake"))
-            .env("XDG_RUNTIME_DIR", &self.runtime)
             .env("LEAN_NUM_THREADS", THREADS)
     }
 
@@ -685,20 +667,6 @@ impl Side<'_> {
                 _ => out,
             };
             seen.see(line, Some(exit), out);
-        }
-        // The package's native library, which the REPL and the editor run, is updated in the
-        // background once a build ends (spec 015 FR7): waited for, or a run before its end
-        // interprets the modules and says nothing of the library.
-        let library = at.join(".lake/build/slean");
-        if self.slean && library.is_dir() {
-            let generation = std::fs::read_to_string(library.join("aot.gen"));
-            let generation = generation.map_or("0".to_string(), |g| g.trim().to_string());
-            let args = ["build", "--aot-update", &generation, "-d", "."];
-            let update = self.spec(&at, self.bin.join("lean"), &args);
-            let (exit, out) = self.run(&format!("{n}-native-library"), &update)?;
-            if built && exit != Exit::Code(0) {
-                seen.see("native library", Some(exit), out);
-            }
         }
         if let Some(editors) = editors.as_deref_mut()
             && !editors.contains_key(root)
@@ -1406,11 +1374,7 @@ fn run_side(
         .join(ns)
         .join(if slean { t.form.directory() } else { STOCK })
         .join(&safe);
-    // A socket's path holds at most 107 bytes.
-    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let runtime = std::env::temp_dir().join(format!("slean-rb-{}-{n}", std::process::id()));
-    for d in [&dir, &logs, &runtime, &top.join("cache")] {
+    for d in [&dir, &logs, &top.join("cache")] {
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
     let dir = dir.canonicalize().map_err(|e| e.to_string())?;
@@ -1421,10 +1385,8 @@ fn run_side(
         form: if slean { t.form } else { Form::Pack },
         dir: dir.clone(),
         cache: top.join("cache"),
-        runtime,
         logs,
         cdn: None,
-        servers: true,
     };
     let write = |path: &str, text: &str, keep: bool| -> Result<(), String> {
         let p = dir.join(path);
@@ -1659,7 +1621,7 @@ fn differences(
 }
 
 /// Waits until fewer sides of scenarios run than the machine's memory has room for: each holds a language server, a worker per open
-/// file and their session servers, about twice what a worker of [`crate::workers`] does.
+/// file, about twice what a worker of [`crate::workers`] does.
 fn slot(jobs: usize) -> impl Drop {
     static RUNNING: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
     static ENDED: std::sync::Condvar = std::sync::Condvar::new();

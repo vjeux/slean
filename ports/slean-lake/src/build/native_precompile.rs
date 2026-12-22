@@ -127,13 +127,14 @@ pub fn set_native_imports(setup_file: &str, modules: Vec<NativeImport>) {
     }
 }
 
-/// What is wrong with the externs of the modules that [`checked_native_imports`] looked at.
+/// What is wrong with the externs and exports of the modules that [`checked_native_imports`] looked at.
 static MISDECLARED: LazyLock<Mutex<HashMap<NativeImport, Vec<String>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// The modules [`set_native_imports`] recorded for the module whose setup file is `setup_file`, all of
 /// them built now, as its `lean` is told them (their keys). spec 003 FR26: an error where one has an
-/// extern that the C compiler refuses, in stock Lean: it then has no library for that `lean` to load.
+/// extern, or exports a definition, that the C compiler refuses, in stock Lean: it then has no library for
+/// that `lean` to load.
 pub fn checked_native_imports(setup_file: &str) -> Result<Vec<String>, String> {
     let checked = || MISDECLARED.lock().unwrap_or_else(|e| e.into_inner());
     let mut names = Vec::new();
@@ -142,7 +143,7 @@ pub fn checked_native_imports(setup_file: &str) -> Result<Vec<String>, String> {
         let wrong = match known {
             Some(wrong) => wrong,
             None => {
-                let wrong = slean_ir::misdeclared_externs(&import.0, &import.1)?;
+                let wrong = slean_ir::misdeclared(&import.0, &import.1)?;
                 checked().insert(import.clone(), wrong.clone());
                 wrong
             }
@@ -171,12 +172,13 @@ pub fn native_imports(setup_file: &str) -> Vec<NativeImport> {
 /// left one per module run: bench-1.6.0's precompile-tactics, Dec 18, 12 modules importing one
 /// precompiled library).
 pub fn write_native_imports(names: &[String]) -> std::io::Result<std::path::PathBuf> {
-    use std::hash::{Hash, Hasher};
     let text: String = names.iter().map(|n| format!("{n}\n")).collect();
-    // `DefaultHasher::new` hashes with fixed keys: the same name in every process.
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    text.hash(&mut h);
-    let file = std::env::temp_dir().join(format!("slean-native-imports-{:016x}", h.finish()));
+    // (a list's own: a module's imports, and so what a list says, are for a package to choose)
+    let name = format!(
+        "slean-native-imports-{}",
+        blake3::hash(text.as_bytes()).to_hex()
+    );
+    let file = std::env::temp_dir().join(name);
     if std::fs::read_to_string(&file).is_ok_and(|t| t == text) {
         return Ok(file);
     }

@@ -10,7 +10,8 @@
 //! imports from that library, checking an entry when it looks the entry up. Each entry is sealed with keyed BLAKE3 under a key derived from the user's secret (spec 007 FR2), as
 //! the record of validated files is: whoever can write the cache directory cannot make an import
 //! read other modules than the files name. An entry is found by the file's whole identity
-//! ([`FileId`]), so a file rewritten or replaced (its change time moves) is summarized again. Tests keep
+//! ([`FileId`]), so a file rewritten or replaced (its change time moves) is summarized again; one that can
+//! change and keep it is not recorded. Tests keep
 //! their own logs through `XDG_CACHE_HOME`; without a cache directory none is kept.
 
 use crate::archive::FileId;
@@ -168,8 +169,9 @@ fn record_at(b: &[u8], at: usize) -> Option<(usize, &[u8])> {
 /// ([`IrDecls`]). Version 4: an entry's payload starts with its file path's hash, so that a
 /// library's log keeps only each path's last summary when it is compacted ([`shard`]). Version 5:
 /// an IR file's declarations are kept in a log of their own ([`ir_library`]). Version 6: a library is a
-/// package's modules under a `lib/lean` directory ([`library_of`]).
-const VERSION: u32 = 6;
+/// package's modules under a `lib/lean` directory ([`library_of`]). Version 7: only a file whose
+/// identity tells all of its later changes ([`crate::archive::told`]) is recorded.
+const VERSION: u32 = 7;
 /// The log's first bytes.
 const MAGIC: &[u8; 8] = b"SLMSUM01";
 /// Past this size a log is started afresh (summaries are made again as files are read).
@@ -553,7 +555,9 @@ fn shard<'r>(r: &'r mut Record, library: &[u8]) -> &'r mut Shard {
                 .iter()
                 .map(|b| format!("{b:02x}"))
                 .collect();
-            d.join(format!("{name}.v{VERSION}.log"))
+            // (spec 017 FR73: what a slean with another number read is read again)
+            let number = &slean_base::made::hex()[..8];
+            d.join(format!("{name}.v{VERSION}.{number}.log"))
         });
         let opened = file.as_ref().and_then(|f| Log::open(f));
         if let (None, Some(f)) = (&opened, &file) {
@@ -705,6 +709,28 @@ pub fn lookup(path: &[u8], id: &FileId) -> Option<std::sync::Arc<Summary>> {
         return Some(k.clone());
     }
     s.logged(&w).map(std::sync::Arc::new)
+}
+
+/// Whether the summary of the module file `path` is recorded, once its identity tells of every change: its
+/// `.olean` parts' are, where they are kept ([`enabled`]). An IR file's imports, which few imports ask for, are
+/// read of its data.
+pub fn records(path: &[u8]) -> bool {
+    let parts = [&b".olean"[..], b".olean.server", b".olean.private"];
+    enabled() && parts.iter().any(|x| path.ends_with(x))
+}
+
+/// Whether what is to be recorded of the file `path`, of identity `id`, is ([`lookup`]).
+pub fn recorded(path: &[u8], id: &FileId) -> bool {
+    if !records(path) {
+        return true;
+    }
+    let w = words(id);
+    let mut r = record().lock().unwrap();
+    if r.key.is_none() {
+        return false;
+    }
+    let s = shard(&mut r, library_of(path));
+    s.known.contains_key(&w) || s.logged(&w).is_some()
 }
 
 /// Records `s` as the summary of the module file `path` of identity `id`, written to its library's

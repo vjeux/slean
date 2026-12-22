@@ -15,48 +15,6 @@ use slean_meta_arena::simp::{OriginRef, SimpCand, SimpConfig, SimpHost, SimpThm,
 #[path = "simp_foreign.rs"]
 pub(crate) mod foreign;
 
-use slean_base::session_cache::Fresh as _;
-slean_base::session_cache! {
-    /// The methods `mkMethods` made (`Methods` object, its simprocs, whether its discharger is
-    /// `dischargeDefault?`), newest last: a `Simp.main` call with one of them runs
-    /// `preDefault`/`postDefault` over those simprocs.
-    static METHODS: RefCell<Vec<(Obj, lean_obj::LArray<Simprocs>, bool, bool)>> = const { RefCell::new(Vec::new()) };
-}
-
-/// Records `methods`, made by `mkMethods simprocs` (`mkDefaultMethodsCore` when
-/// `default_discharge`).
-pub(crate) fn register_methods(
-    methods: &Methods,
-    simprocs: &lean_obj::LArray<Simprocs>,
-    default_discharge: bool,
-    seval: bool,
-) {
-    METHODS.with_fresh(|d| {
-        let mut d = d.borrow_mut();
-        if d.len() >= 64 {
-            d.remove(0);
-        }
-        d.push((
-            methods.as_obj().clone(),
-            simprocs.clone(),
-            default_discharge,
-            seval,
-        ));
-    });
-}
-
-/// The simprocs of `methods`, whether its discharger is the default one, and whether they are
-/// `mkSEvalMethods`' (else `mkMethods`'), when one of them made them.
-fn registered_methods(methods: &Methods) -> Option<(lean_obj::LArray<Simprocs>, bool, bool)> {
-    METHODS.with_fresh(|d| {
-        d.borrow()
-            .iter()
-            .rev()
-            .find(|(o, ..)| o.ptr_eq(methods.as_obj()))
-            .map(|(_, s, dd, se)| (s.clone(), *dd, *se))
-    })
-}
-
 /// The state a `Simp.main` call started from.
 pub(crate) struct Before {
     mctx: lean_types::lean::metavar_context::MetavarContext,
@@ -514,9 +472,7 @@ fn decode_proof_node(
             r#struct,
         } => {
             let n = chk.ctx.name_id(&mut chk.st, type_name);
-            let Some(i) = chk.ctx.dec.proj_idx(idx) else {
-                return slean_meta_arena::decline("simp: a theorem's proof term");
-            };
+            let i = chk.ctx.dec.proj_idx(idx);
             let b = decode_proof(chk, r#struct, memo)?;
             chk.st.mk_proj(n, i, b)
         }
@@ -725,13 +681,9 @@ impl SimpHost for MetaCtx<'_> {
         // Metavariables, universe metavariables or metadata: the question's single decoder decodes
         // the proof as it decoded the input (its metavariables and `_sleanKV` metadata registered
         // directly in `chk.ctx.dec`).
-        match chk.ctx.dec.expr(&mut chk.st, thm.proof().as_obj()) {
-            Some(p) => {
-                seed(chk).thm_proofs.insert(t.0, p);
-                Ok(p)
-            }
-            None => slean_meta_arena::decline("simp: a theorem's proof term"),
-        }
+        let p = chk.ctx.dec.expr(&mut chk.st, thm.proof().as_obj());
+        seed(chk).thm_proofs.insert(t.0, p);
+        Ok(p)
     }
 
     fn with_ignore_transparency<T>(
@@ -1164,7 +1116,7 @@ impl SimpHost for MetaCtx<'_> {
         }
         let ty = super::encode(chk, ty, &mut FxHashMap::default())?;
         let inst = crate::sym::synth_instance::get_builtin_instance_q(&ty);
-        chk.ctx.dec.expr(&mut chk.st, inst.get()?.as_obj())
+        Some(chk.ctx.dec.expr(&mut chk.st, inst.get()?.as_obj()))
     }
 
     fn simp_skip_assigned_instances(chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
@@ -1860,7 +1812,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
     // Methods `mkMethods` did not make (a tactic's own: `norm_num`'s, `ring_nf`'s, ...) are
     // Lean's to run, on the terms the engine hands over ([`foreign::methods_step`]).
     let (simprocs, default_discharge, custom_methods, seval) =
-        match (registered_methods(&methods), entry) {
+        match (crate::simp::rewrite::made_over(&methods), entry) {
             // A default method's step runs over its own simprocs; what it recurses into (a
             // simproc's `simp`, `discharge?'`) runs the call's methods, a tactic's own included.
             (
@@ -2045,27 +1997,14 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             let mut ran = false;
             let out = (|| {
                 chk.ctx.dec.begin(lctx.clone(), Some(before.mctx.clone()));
-                // A variable no local context of the question declares (one a `let` value of the
-                // context names after the context lost it) is decoded without a declaration, as
-                // in the native questions: the engine fails where it needs one, as Meta throws.
-                chk.ctx.dec.allow_foreign_fvars = true;
-                let Some(id) = chk.ctx.dec.expr(&mut chk.st, e.as_obj()) else {
-                    return Ran::Declined("decoding the term".to_string());
-                };
-                let parent = match &parent {
-                    None => None,
-                    Some(p) => match chk.ctx.dec.expr(&mut chk.st, p.as_obj()) {
-                        Some(p) => Some(p),
-                        None => return Ran::Declined("decoding the context's parent".to_string()),
-                    },
-                };
+                let id = chk.ctx.dec.expr(&mut chk.st, e.as_obj());
+                let parent = parent.as_ref();
+                let parent = parent.map(|p| chk.ctx.dec.expr(&mut chk.st, p.as_obj()));
                 // The local context's variables, decoded.
                 let mut scope_fvars: rustc_hash::FxHashSet<slean_term::ExprId> =
                     rustc_hash::FxHashSet::default();
                 for x in &lctx_fvars {
-                    if let Some(f) = chk.ctx.dec.expr(&mut chk.st, x.as_obj()) {
-                        scope_fvars.insert(f);
-                    }
+                    scope_fvars.insert(chk.ctx.dec.expr(&mut chk.st, x.as_obj()));
                 }
                 // The cache the call starts with, decoded (its entries answer as in Lean).
                 let mut cache = Vec::with_capacity(before.cache.len());
@@ -2089,25 +2028,16 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     // A key the question cannot decode, or with a variable not in this local
                     // context (an earlier call's binder: its id is never made again), matches no
                     // term of this call.
-                    let Some(dk) = chk.ctx.dec.expr(&mut chk.st, k.as_obj()) else {
-                        continue;
-                    };
+                    let dk = chk.ctx.dec.expr(&mut chk.st, k.as_obj());
                     if !in_scope(chk, dk) {
                         continue;
                     }
                     // A result with a variable out of this local context (an earlier call's
                     // hypothesis, where calls share their state) answers a hit as it is, as in
                     // Lean.
-                    let Some(dv) = chk.ctx.dec.expr(&mut chk.st, v.expr().as_obj()) else {
-                        return Ran::Declined("decoding the cache".to_string());
-                    };
-                    let dp = match v.proof_q().get() {
-                        Some(p) => match chk.ctx.dec.expr(&mut chk.st, p.as_obj()) {
-                            Some(p) => Some(p),
-                            None => return Ran::Declined("decoding the cache".to_string()),
-                        },
-                        None => None,
-                    };
+                    let dv = chk.ctx.dec.expr(&mut chk.st, v.expr().as_obj());
+                    let dp = v.proof_q().get();
+                    let dp = dp.map(|p| chk.ctx.dec.expr(&mut chk.st, p.as_obj()));
                     cache.push((dk, dv, dp, v.cache()));
                 }
                 let mut roots = vec![id];
@@ -2125,9 +2055,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     }
                 }
                 roots.extend(scope_fvars.iter().copied());
-                if chk.ctx.dec.collect(&mut chk.st, &roots).is_none() {
-                    return Ran::Declined("collecting the context".to_string());
-                }
+                chk.ctx.dec.collect(&mut chk.st, &roots);
                 chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
                     &chk.ctx.env,
                 ));

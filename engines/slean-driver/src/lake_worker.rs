@@ -65,13 +65,14 @@ pub fn main() -> i32 {
     serve_sessions(&input, &mut out, at_once())
 }
 
-/// spec 044 FR1, FR23: sets up a process whose runs are sessions (a lake worker, the session
-/// server): Lean's runtime as `lean` sets it up, the builtin initialization once, then its
-/// reference cells frozen as the global cells every session copies on first use (FR2, FR3).
+/// spec 044 FR1: sets up a process whose runs are sessions (a lake worker): Lean's runtime as `lean`
+/// sets it up, the builtin initialization once, then its reference cells frozen as the global cells
+/// every session copies on first use (FR2, FR3).
 /// Returns how many cells are global.
 pub(crate) fn set_up() -> Result<usize, String> {
     // spec 044 FR2: cells created from here to `freeze` are global ones
     slean_rt::session::enable();
+    slean_rt::own_pid::set_idle(idle_process);
     // spec 044 OQ2: the interpreter forgets a session's values and environment when it is freed
     slean_rt::session::on_session_end(slean_ir::interp::forget_session);
     // spec 044 FR5, FR27: before anything is interpreted or compiled, so that compiled code reads
@@ -85,11 +86,6 @@ pub(crate) fn set_up() -> Result<usize, String> {
     slean_olean_abi::reader::share_regions();
     // What `lean` sets up before its shell (the kernel's heartbeat reset among it).
     slean_frontend::set_up_shell();
-    // spec 015 FR4, FR37: the packages' native code, as `lean` takes it (spec 044 OQ1: each
-    // session runs a package module's `[init]` declarations itself and reads its package
-    // constants through `slean_aot_session_const`, since a module's initializer and variables are
-    // the process's; a library a session finds a module of rebuilt since is retired)
-    crate::aot::set_up();
     // Each run returns its exit code here instead of ending the process (`lean` ends at the end of
     // its shell without collecting its garbage).
     slean_lean::meta_match::shell::return_at_the_end();
@@ -98,7 +94,7 @@ pub(crate) fn set_up() -> Result<usize, String> {
     // tables' parked entries (spec 017 FR24), which their first reader would otherwise insert into
     // one session's copy only
     slean_lean::env::keyed_decls_attribute::flush_all_pending();
-    slean_lean::env::lazy_import::keep_pristine();
+    slean_lean::env::parallel_import::keep_pristine();
     // spec 044 FR3: a worker thread drops its caches when it moves to another session's tasks
     slean_rt::session::on_session_switch(vec![
         slean_lean::session::reset_thread,
@@ -432,6 +428,19 @@ fn status_kib(field: &str) -> Option<u64> {
         .ok()
 }
 
+/// spec 044 FR49: this program as a process that does nothing, whose id is a run's. Linux finds the
+/// program so even where its file was replaced since it started.
+fn idle_process() -> std::process::Command {
+    let program = if cfg!(target_os = "linux") {
+        "/proc/self/exe".into()
+    } else {
+        std::env::current_exe().unwrap_or_default()
+    };
+    let mut idle = std::process::Command::new(program);
+    idle.arg(slean_rt::own_pid::IDLE_FLAG);
+    idle
+}
+
 /// spec 044 FR17: the bases Lake's in-process modules keep, each an import two of them made
 /// (`session_base::offer_repeated_imports`).
 const LAKE_BASES: usize = 8;
@@ -440,6 +449,7 @@ const LAKE_BASES: usize = 8;
 /// builds directly as in-process sessions (called before builtin initialization).
 pub fn prepare_in_process_sessions() {
     slean_rt::session::enable();
+    slean_rt::own_pid::set_idle(idle_process);
     // spec 044 FR40: a module's run that breaks the process ends the build, by name
     slean_rt::runs::set_up(slean_lake::build::lake_workers::abandon);
     // spec 044 FR17: the imports two of the build's modules made are shared, as bases
@@ -464,9 +474,6 @@ pub fn prepare_in_process_sessions() {
     ]);
     slean_frontend::set_up_shell();
     slean_lean::meta_match::shell::return_at_the_end();
-    // spec 015 FR4, FR37: the packages' native code (spec 044 OQ1, as in `set_up`); each module
-    // build's search path is noted as its session starts ([`run_in_process`])
-    crate::aot::set_up();
 }
 
 /// spec 044 DEC-8: initializes Lean's runtime, full builtin packages, and `run_shell` state during
@@ -482,7 +489,7 @@ pub fn init_in_process_lean() {
 pub fn freeze_in_process_sessions() {
     slean_lean::env::keyed_decls_attribute::flush_all_pending();
     slean_lean::env::environment::put_extensions_in_lean_s_order();
-    slean_lean::env::lazy_import::keep_pristine();
+    slean_lean::env::parallel_import::keep_pristine();
     let global = slean_rt::session::freeze();
     slean_lean::data::util::importing_flag::enable_initializers_execution();
     slean_base::logln!("lake-worker", "in-process sessions: {global} global cells");
@@ -557,12 +564,6 @@ pub fn run_in_process(
         .any(|(k, _)| k == "LEAN_PATH" || k == "LEAN_SYSROOT");
     if !env.is_empty() {
         session.set_env(env.iter().cloned());
-    }
-    // spec 015 FR4, FR37: the libraries beside the module build's search path, which the lake
-    // process's own environment may lack
-    if let Some((_, lp)) = env.iter().find(|(k, _)| k == "LEAN_PATH") {
-        let dirs: Vec<std::path::PathBuf> = std::env::split_paths(lp).collect();
-        slean_ir::jit::aot::note_search_path(&dirs);
     }
     let null = std::fs::File::open("/dev/null").ok()?;
     let dup = |f: &std::fs::File| f.try_clone().map(std::os::fd::OwnedFd::from);

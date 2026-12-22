@@ -125,17 +125,7 @@ fn not_here(name: &str) -> String {
     if slean_rt::session::leave("a native library") {
         return "the run of this file is over".into();
     }
-    let why = match slean_rt::runs::note_needs_own_process() {
-        true => {
-            "a module that loads one runs in a process of its own, and this one has already \
-             written a file or started a program. Run `lake build` again: it then runs in one from \
-             the start"
-        }
-        false => {
-            "this code runs in one process with others', and a library is its process's. `lean` \
-             loads it when it runs the file by itself"
-        }
-    };
+    let why = slean_rt::runs::too_late("loads a library");
     format!("error loading library, {name}: {why}")
 }
 

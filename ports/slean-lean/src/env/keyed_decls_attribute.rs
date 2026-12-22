@@ -3,6 +3,7 @@
 //! `erase` and `mkStateOfTable` stay Lean's.
 
 use crate::env::scoped_env_extension as scoped;
+use lean_obj::monad::Keeper;
 use lean_obj::{LeanLazy, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
@@ -115,21 +116,31 @@ pub fn add_builtin(
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::lean::keyed_decls_attribute::OLeanEntry;
     let v = Entry::mk(OLeanEntry::mk(key, decl_name), true, value);
-    let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
     let r = attr.table_ref();
-    let session = slean_rt::session::bound_session_id();
-    match pending
-        .iter_mut()
-        .find(|(s, t, _)| *s == session && t.get().ptr_eq(r))
-    {
-        Some((.., es)) => es.push(lean_obj::Shared::new(v)),
-        None => pending.push((
-            session,
-            lean_obj::Shared::new(r.clone()),
-            vec![lean_obj::Shared::new(v)],
-        )),
+    let table = table_of(r);
+    if lean_obj::session::bound() {
+        // (a session has a table of its own: no other may insert this)
+        flush_pending(r);
+        table.modify(|t| table_insert(Table::from_obj(t), v).into_obj());
+        return Ok(());
+    }
+    let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
+    match pending.iter_mut().find(|(t, _)| t.get().ptr_eq(r)) {
+        Some((_, es)) => es.push(lean_obj::Shared::new(v)),
+        None => {
+            pending.push((
+                lean_obj::Shared::new(r.clone()),
+                vec![lean_obj::Shared::new(v)],
+            ));
+            table.unsettled(Keeper::BuiltinEntries, flush_pending);
+        }
     }
     Ok(())
+}
+
+/// The reference holding an attribute's builtin table.
+fn table_of(table_ref: &Obj) -> lean_obj::monad::LeanRef<Obj> {
+    lean_obj::monad::LeanRef::new(table_ref.clone()).expect("tableRef: an IO.Ref")
 }
 
 /// Builtin entries added since their table was last read, by table reference (spec 017 FR24).
@@ -137,35 +148,32 @@ pub fn add_builtin(
 /// `builtin_initialize`'s), so that table is multi-threaded and never exclusive: each insertion
 /// would copy it (Lean's #17072: the hundreds of builtin elaborators, parenthesizers, … made it
 /// quadratic). The entries wait here instead, and are inserted together, in their order, when the
-/// table is read (`mkInitial`, its only reader): the table read is the one the insertions build
-/// one by one. Each entry keeps its reference alive, so the reference's address is never reused
-/// while it has entries waiting. Those a session added (Lake's modules add theirs in Lake's,
-/// spec 044 FR45) go to its own copy of the table: they wait under its number.
-static PENDING: crate::sync::Mutex<Vec<Waiting>> = crate::sync::Mutex::new(Vec::new());
-
-/// A session's number (0: none), a table's reference, and the entries waiting for it.
-type Waiting = (u64, lean_obj::Shared<Obj>, Vec<lean_obj::Shared<Entry>>);
+/// table is read, by `mkInitial` or by a program's own code (spec 017 FR72): the table read is the
+/// one the insertions build one by one. Each entry keeps its reference alive, so the reference's
+/// address is never reused while it has entries waiting. Those a session adds (Lake's modules add
+/// theirs in Lake's, spec 044 FR45) go to its own copy of the table at once, and none waits any more
+/// when the first session starts.
+static PENDING: crate::sync::Mutex<Vec<(lean_obj::Shared<Obj>, Vec<lean_obj::Shared<Entry>>)>> =
+    crate::sync::Mutex::new(Vec::new());
 
 /// Inserts the entries waiting for the table in `table_ref` (spec 017 FR24), in their order: the
 /// table taken out of the reference is copied by the first insertion only (the rest update the
 /// copy in place), then put back.
-fn flush_pending(table_ref: &Obj) {
-    let entries = {
-        let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
-        let session = slean_rt::session::bound_session_id();
-        let its = |(s, t, _): &Waiting| *s == session && t.get().ptr_eq(table_ref);
-        match pending.iter().position(its) {
-            Some(i) => pending.swap_remove(i).2,
-            None => return,
-        }
+pub(crate) fn flush_pending(table_ref: &Obj) {
+    // (held until the table has them: another reader waits for it)
+    let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(i) = pending.iter().position(|(t, _)| t.get().ptr_eq(table_ref)) else {
+        return;
     };
-    let r = lean_obj::monad::LeanRef::new(table_ref.clone()).expect("tableRef: an IO.Ref");
-    r.modify(|t| {
+    let (_, entries) = pending.swap_remove(i);
+    let table = table_of(table_ref);
+    table.modify(|t| {
         entries
             .into_iter()
             .fold(Table::from_obj(t), |t, e| table_insert(t, e.into_inner()))
             .into_obj()
     });
+    table.settled(Keeper::BuiltinEntries);
 }
 
 /// Inserts every builtin entry still waiting (spec 017 FR24) into its table, through the table's
@@ -177,7 +185,7 @@ pub fn flush_all_pending() {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .iter()
-        .map(|(_, t, _)| t.get().clone())
+        .map(|(t, _)| t.get().clone())
         .collect();
     for t in &tables {
         flush_pending(t);

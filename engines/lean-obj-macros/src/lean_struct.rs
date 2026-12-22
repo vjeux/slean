@@ -909,7 +909,7 @@ fn structure(
             fn matches(o: &::lean_obj::Obj) -> bool {
                 o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(#no, #ss))
             }
-            const STRUCTURE_FIELDS: u8 = #no as u8;
+            const STRUCTURE: (u8, usize) = (#no as u8, #ss);
             const STATE: u8 = #state;
             const CARRIES: bool = #carries #(|| <#gs as ::lean_obj::Value>::CARRIES)*;
             #leave

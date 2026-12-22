@@ -230,6 +230,9 @@ lean_obj::import! {
     /// `Lean.runModInitCore` (`@[extern "lean_run_mod_init_core"]`, the runtime's): runs the module
     /// initializer named `sym` if the binary has it.
     fn lean_run_mod_init_core(sym: &lean_obj::LString) -> core::result::Result<bool, lean_types::init::system::io_error::Error> = "lean_run_mod_init_core";
+    /// spec 015 FR82: what the native code of the precompiled module `module`, which the import read from the
+    /// file `read`, initializes, in its order: each declaration and its initializer (slean's).
+    fn slean_module_initializers(read: &LString, dirs: &LArray<LString>, module: &Name, package: &LOption<LString>) -> core::result::Result<LArray<lean_types::Prod<Name, Name>>, lean_types::init::system::io_error::Error> = "slean_module_initializers";
 }
 
 /// `attr.getParam? env fn`.
@@ -800,8 +803,7 @@ fn in_server(opts: &lean_types::lean::data::options::Options) -> bool {
 /// the importer is a module and whether the module is a native import of the run (spec 015 FR21: its
 /// `[builtin_init]` entries run only then, and a module found to do nothing in one of Lake's in-process
 /// sessions that did not import it natively ran none of them in one that did); cleared once a library was
-/// loaded or a module initializer registered (`slean_base::natives`), or regions were unmapped
-/// (`Environment.freeRegions`: another module's data can then be mapped at the same address). A
+/// loaded or a module initializer registered (`slean_base::natives`), or regions were freed. A
 /// session taking a base runs its modules' initializers again (FR18): 2,681 of a 2,802-module
 /// Mathlib base's modules have none, and asking each for its native initializer (its symbol
 /// name mangled and looked up) and its entries took 9.6 of the 28 ms.
@@ -925,9 +927,28 @@ fn exempt_scoped_registries() {
             // the record of the modules whose initializers ran, which this run keeps
             INTERPRETED_MOD_INITS.get(),
         ] {
-            let _ = cell;
+            lean_obj::init_watch::exempt(cell);
         }
     });
+}
+
+/// spec 015 FR82: what the native code of the precompiled module `module`, `env`'s import of index `idx`,
+/// initializes, in its order.
+fn native_initializers(
+    env: &LeanEnvironment,
+    idx: &Nat,
+    module: &Name,
+    package: &LOption<LString>,
+) -> Result<Vec<lean_types::Prod<Name, Name>>, IoError> {
+    let absolute = |p: &str| {
+        let p = crate::env::fs_view::resolve_path(std::path::Path::new(p));
+        LString::new(&p.to_string_lossy())
+    };
+    let read = absolute(&crate::elab::import::file_of_module(env, idx, module));
+    let dirs = crate::data::util::path::search_path_dirs();
+    let dirs = LArray::from_vec(dirs.iter().map(|d| absolute(d)).collect());
+    let inits = slean_module_initializers(&read, &dirs, module, package)?;
+    Ok(inits.iter().cloned().collect())
 }
 
 /// [`run_init_attr_for_mod`]'s initializers.
@@ -948,11 +969,10 @@ fn run_init_attr_for_mod_inits(
     // `@[builtin_term_parser]`s were never registered for its own `⊢` quotations).
     let native = is_native_import(&module);
     let init_runtime = runs_runtime_inits(opts, &m) || native;
+    let pkg = crate::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
+        &env, mod_idx,
+    );
     if !non_native_imp {
-        let pkg =
-            crate::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
-                &env, mod_idx,
-            );
         if crate::env::environment::header(&env).is_module() {
             let runtime = init_runtime && run_mod_init(module.clone(), &pkg, IRPhases::Runtime)?;
             let comptime = run_mod_init(module.clone(), &pkg, IRPhases::Comptime)?;
@@ -1019,16 +1039,16 @@ fn run_init_attr_for_mod_inits(
         }
         all
     };
-    // spec 015 FR21: a module whose native code stock Lake would have loaded here, run natively
-    // without it, runs its `[builtin_init]` initializers too, as its native initializer does.
-    let mut all = if native {
-        module_entries(crate::lean_globals::lean::compiler::init_attr::BUILTIN_INIT_ATTR.get())
-    } else {
-        Vec::new()
+    // spec 015 FR21, FR82: a module whose native code stock Lean would have loaded here, run without it, runs
+    // its `[builtin_init]` initializers too, both kinds in turn, in the order they were compiled, as its
+    // native initializer does: its files say that, not what the import has of them (of a module it reads for
+    // its IR alone, no `[builtin_init]` ones).
+    let all = match native {
+        true => native_initializers(&env, mod_idx, &module, &pkg)?,
+        false => {
+            module_entries(crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get())
+        }
     };
-    all.extend(module_entries(
-        crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get(),
-    ));
     let ran = if all.is_empty() {
         Ran::Nothing
     } else {
@@ -1102,19 +1122,6 @@ pub fn foreign_inits(closure: &dyn Fn(&str) -> bool) -> Option<String> {
         .iter()
         .find(|m| !closure(m))
         .cloned()
-}
-
-/// spec 011 FR32: the modules whose initializers ran in this process ([`INITIALIZED`]), sorted: a
-/// `lean --lake-worker` tells its build, which gives a module a worker whose modules its imports
-/// cover (spec 031 FR66).
-pub fn initialized_modules() -> Vec<String> {
-    INITIALIZED
-        .get()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .iter()
-        .cloned()
-        .collect()
 }
 
 /// [`foreign_inits`] of the imported environment `env`'s modules.

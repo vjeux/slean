@@ -372,9 +372,7 @@ pub fn mk_methods(
     discharge_q: Obj,
     well_behaved_discharge: bool,
 ) -> lean_types::lean::meta::tactic::simp::types::Methods {
-    let methods = methods_of(s.clone(), discharge_q, well_behaved_discharge);
-    crate::meta::arena::simp_native::register_methods(&methods, &s, false, false);
-    methods
+    methods_of(s, discharge_q, well_behaved_discharge)
 }
 
 /// `mkMethods s discharge? wellBehavedDischarge`'s structure.
@@ -398,9 +396,7 @@ fn methods_of(
 pub fn mk_default_methods_core(
     simprocs: SimprocsArray,
 ) -> lean_types::lean::meta::tactic::simp::types::Methods {
-    let methods = methods_of(simprocs.clone(), discharge_default_pap().into_obj(), true);
-    crate::meta::arena::simp_native::register_methods(&methods, &simprocs, true, false);
-    methods
+    methods_of(simprocs, discharge_default_pap().into_obj(), true)
 }
 
 /// `mkDefaultMethods`: the default methods over the `simp` simprocs, none when the `simprocs`
@@ -427,16 +423,57 @@ pub fn mk_seval_methods(
     use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
     let s = crate::simp::simproc::exports::get_seval_simprocs(m)?;
     let arr: SimprocsArray = LArray::new().push(s);
-    let methods = lean_types::lean::meta::tactic::simp::types::Methods::mk(
+    Ok(lean_types::lean::meta::tactic::simp::types::Methods::mk(
         pre_seval_pap(arr.clone()).into_obj(),
         post_seval_pap(arr.clone()).into_obj(),
         dpre_default_pap(arr.clone()).into_obj(),
-        dpost_default_pap(arr.clone()).into_obj(),
+        dpost_default_pap(arr).into_obj(),
         discharge_ground_pap().into_obj(),
         true,
-    );
-    crate::meta::arena::simp_native::register_methods(&methods, &arr, false, true);
-    Ok(methods)
+    ))
+}
+
+/// The simprocs `methods` steps over, whether it discharges as `mkDefaultMethodsCore`'s do, and
+/// whether it is `mkSEvalMethods`', when its steps are the ones that makes or `mkMethods`: read off
+/// them, each a step over those simprocs. `None`: a tactic's own.
+pub(crate) fn made_over(
+    methods: &lean_types::lean::meta::tactic::simp::types::Methods,
+) -> Option<(SimprocsArray, bool, bool)> {
+    use lean_obj::graph::{Node, node};
+    use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
+    /// What `f` holds, if it is the closure of `made`'s function.
+    fn held(f: &Obj, made: lean_obj::closure::Closure) -> Option<&[Obj]> {
+        match (node(f), node(&made.into_obj())) {
+            (Node::Closure { fun, fixed, .. }, Node::Closure { fun: its, .. }) if fun == its => {
+                Some(fixed)
+            }
+            _ => None,
+        }
+    }
+    let none = || SimprocsArray::new();
+    let (pre, post) = (methods.pre(), methods.post());
+    let (dpre, dpost) = (methods.dpre(), methods.dpost());
+    let (s, seval) = match held(&pre, pre_default_pap(none())) {
+        Some(s) => (s, false),
+        None => (held(&pre, pre_seval_pap(none()))?, true),
+    };
+    let its_post = match seval {
+        true => post_seval_pap(none()),
+        false => post_default_pap(none()),
+    };
+    let steps = [
+        held(&post, its_post)?,
+        held(&dpre, dpre_default_pap(none()))?,
+        held(&dpost, dpost_default_pap(none()))?,
+    ];
+    let [s] = s else { return None };
+    if !steps.iter().all(|t| matches!(t, [t] if t.ptr_eq(s))) {
+        return None;
+    }
+    let discharge = methods.discharge_q();
+    let default = methods.well_behaved_discharge()
+        && held(&discharge, discharge_default_pap()).is_some_and(<[Obj]>::is_empty);
+    Some((SimprocsArray::cast_ref(s).clone(), default, seval))
 }
 
 /// `mkSEvalContext`: the `seval` theorems and the congruence theorems, configuration

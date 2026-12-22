@@ -1610,6 +1610,16 @@ fn tool_identity(work: &Path, target: &Path) -> String {
         .to_string()
 }
 
+/// Adds this machine and its user to a key: what a test says of them, addresses and names, is of no use on
+/// another machine, where a cache was copied to. (A container's `machine-id` is empty.)
+fn this_machine(k: &mut KeyBuilder) {
+    for file in ["/etc/machine-id", "/proc/sys/kernel/hostname"] {
+        k.str(&std::fs::read_to_string(file).unwrap_or_default());
+    }
+    #[cfg(unix)]
+    k.u64(nix::unistd::getuid().as_raw().into());
+}
+
 fn script_key(
     ctx: &Ctx,
     side: &ScriptSide,
@@ -1637,13 +1647,7 @@ fn script_key(
     for (var, value) in &t.env {
         k.str("env").str(var).str(value);
     }
-    // What a test says of its machine, addresses and users, is of no use on another. (A container's
-    // `machine-id` is empty.)
-    for file in ["/etc/machine-id", "/proc/sys/kernel/hostname"] {
-        k.str(&std::fs::read_to_string(file).unwrap_or_default());
-    }
-    #[cfg(unix)]
-    k.u64(nix::unistd::getuid().as_raw().into());
+    this_machine(&mut k);
     // The supplied tools are part of the environment.
     if side.shim_bin.is_some() {
         k.str("diff-shim").u64(crate::diff_shim::VERSION);
@@ -2549,6 +2553,7 @@ fn run_cmd_side_with(
 ) -> Result<(CmdRun, bool), String> {
     let (bin, side_id) = cmd_side(ctx, slean_side)?;
     let mut k = harness_key("cmd", CMD_KEY_VERSION, side_id);
+    this_machine(&mut k);
     k.u64(if slean_side {
         TEST_BIN_LAYOUT
     } else {

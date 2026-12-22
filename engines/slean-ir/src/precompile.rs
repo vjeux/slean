@@ -6,7 +6,8 @@
 //! answers for the declarations: an extern whose C function stock Lean's process and slean's both have
 //! ([`c_types::runs`]) runs as compiled code calls it; any other C function, an `inline` C pattern, or an
 //! extern whose C name is its own mangled name needs the library's C, so a C compiler. That compiler also
-//! refuses an extern whose types are not its C function's: [`misdeclared_externs`].
+//! refuses an extern whose types are not its C function's, and a definition exported as a function of
+//! `lean.h`: [`misdeclared`].
 
 use std::path::{Path, PathBuf};
 
@@ -24,7 +25,7 @@ use crate::types::{Callable as _, Decl, ExternEntry};
 pub fn custom_externs(modules: &[(PathBuf, Name)]) -> Result<Vec<String>, String> {
     let mut out = Vec::new();
     for (dir, m) in modules {
-        for d in FileEnv::externs_of(dir, m)? {
+        for d in FileEnv::externs_and_exports_of(dir, m)?.0 {
             out.extend(needs_c(
                 &d.name().to_string(),
                 extern_c(d.ext().unwrap_or(&[])),
@@ -36,12 +37,16 @@ pub fn custom_externs(modules: &[(PathBuf, Name)]) -> Result<Vec<String>, String
     Ok(out)
 }
 
-/// spec 003 FR26: what a C compiler would say of the externs of the module `m`, built in the library
-/// directory `dir`, that it refuses ([`c_types::refused`]).
-pub fn misdeclared_externs(dir: &Path, m: &Name) -> Result<Vec<String>, String> {
-    let externs = FileEnv::externs_of(dir, m)?;
-    let refused = |d: &Decl| c_types::refused(d.c_symbol()?, d);
-    Ok(externs.iter().filter_map(refused).collect())
+/// spec 003 FR26, spec 015 FR80: what a C compiler would say of the externs of the module `m`, built in the
+/// library directory `dir`, and of the definitions it exports, where it refuses them ([`c_types::refused`]).
+pub fn misdeclared(dir: &Path, m: &Name) -> Result<Vec<String>, String> {
+    let (externs, exports) = FileEnv::externs_and_exports_of(dir, m)?;
+    let refused_extern = |d: &Decl| c_types::refused(d.c_symbol()?, d);
+    let refused_export = |(sym, d): &(String, Decl)| c_types::refused(sym, d);
+    let externs = externs.iter().filter_map(refused_extern);
+    Ok(externs
+        .chain(exports.iter().filter_map(refused_export))
+        .collect())
 }
 
 /// How an extern is implemented for the C backend.

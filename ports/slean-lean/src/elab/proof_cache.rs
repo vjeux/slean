@@ -1540,6 +1540,8 @@ fn hash_syntax(h: &mut blake3::Hasher, root: &Syntax) {
 fn key(ty: &Expr, stx: &Syntax, scope: &[u8]) -> Option<Key> {
     let mut h = blake3::Hasher::new();
     h.update(MAGIC);
+    // (spec 017 FR73: what a slean with another number elaborated is no answer)
+    h.update(slean_base::made::number());
     h.update(&structural_digest(ty)?);
     hash_syntax(&mut h, stx);
     h.update(&(scope.len() as u64).to_le_bytes());
@@ -1862,11 +1864,9 @@ fn write_entry(path: &Path, key: &Key, enc: &[u8]) -> bool {
     if std::fs::create_dir_all(parent).is_err() {
         return false;
     }
-    let tmp = parent.join(format!(
-        ".{}.{}.tmp",
-        path.file_name().and_then(|s| s.to_str()).unwrap_or("x"),
-        std::process::id()
-    ));
+    // (hidden: [`collect`] takes no such file for an entry)
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let tmp = slean_base::replace::beside(&parent.join(format!(".{name}")));
     let bytes = file_bytes(key, enc);
     let ok = std::fs::write(&tmp, &bytes).is_ok() && std::fs::rename(&tmp, path).is_ok();
     if ok {
@@ -4087,7 +4087,7 @@ fn replay_refs(
 }
 
 /// Whether the run writes its module's file: each run's own (spec 044 FR3), as each `lean`
-/// process's is; in a session server, one run's `-o` decided where another run's entries went.
+/// process's is; in a process of sessions, one run's `-o` decided where another run's entries went.
 static WRITES_MODULE: lean_obj::session::SessionLocal<std::sync::atomic::AtomicBool> =
     lean_obj::session::SessionLocal::new();
 

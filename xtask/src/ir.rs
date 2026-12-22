@@ -378,10 +378,7 @@ pub fn heartbeats(mut args: impl Iterator<Item = String>) -> Result<(), String> 
     // The release `lean` the heartbeats are compared with: --reference, else $LEAN_SYSROOT's.
     let reference = match reference {
         Some(r) => r,
-        None => PathBuf::from(std::env::var_os("LEAN_SYSROOT").ok_or_else(|| {
-            format!("--reference (a release `lean`) or $LEAN_SYSROOT is required\n{USAGE}")
-        })?)
-        .join("bin/lean"),
+        None => crate::util::lean_sysroot()?.join("bin/lean"),
     };
     let reference = canon(reference)?;
     let driver = canon(

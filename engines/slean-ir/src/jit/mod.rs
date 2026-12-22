@@ -40,9 +40,7 @@ mod inline;
 mod ir_dump;
 mod ops;
 mod perf_map;
-pub mod reads;
 pub mod seal;
-pub(crate) mod session_dependence;
 pub mod shim;
 mod stack_alloc;
 
@@ -50,9 +48,7 @@ mod stack_alloc;
 /// spec 003 FR21: `Send + Sync`: compiled batches and their compile threads keep it, so an
 /// environment over a thread's objects is no `JitEnv` (a shared copy of it is: [`Env::shared`]).
 pub trait JitEnv: Env + Send + Sync {
-    /// The IR declaration of `f`, its body included. spec 015 FR7: for what is compiled from the
-    /// body; code that only calls `f` asks for its [`JitEnv::signature`], and is not compiled again
-    /// when the body changes.
+    /// The IR declaration of `f`, its body included.
     fn body(&self, f: &Name) -> Option<Arc<Decl>>;
 
     /// The IR declaration of `f` but its body.
@@ -111,9 +107,9 @@ pub trait JitEnv: Env + Send + Sync {
 /// The most functions compiled in one batch ([`compile_hot`]).
 const HOT_BATCH_MAX: usize = 4096;
 
-/// spec 015 FR15: the C functions just-in-time and ahead-of-time code imports by name — resolved
-/// with `dlsym` when a batch is compiled (Cranelift's symbol lookup), and dynamic relocations of
-/// an ahead-of-time library — besides the declarations its IR calls (their own symbols, looked up
+/// spec 015 FR15: the C functions just-in-time and object code imports by name — resolved with
+/// `dlsym` when a batch is compiled (Cranelift's symbol lookup), and dynamic relocations of a
+/// shim — besides the declarations its IR calls (their own symbols, looked up
 /// as the IR names them): the runtime's slow paths and allocators, the inline primitives'
 /// big-number fallbacks, the module-initialization entry points, and slean-ir's own exports. Every
 /// binary running compiled code must export each one; `cargo xtask byname-check` lists them (spec
@@ -170,9 +166,6 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_uint8_of_big_nat",
     "lean_uint8_once_cold",
     "lean_usize_once_cold",
-    "slean_aot_resolve",
-    "slean_aot_session_const",
-    "slean_aot_sessions",
     "slean_ir_add_heartbeats",
     "slean_ir_rt_stack_escape",
 ];
@@ -249,6 +242,42 @@ fn entry_slot(code: &Arc<crate::code::Code>) -> &'static EntrySlot {
             addr: std::sync::atomic::AtomicUsize::new(addr),
         }))
     })
+}
+
+/// A function compiled just in time, and the environment its code calls back into ([`rt::Handle`]).
+type Compiled = (Arc<crate::code::Code>, rt::HandleEnv);
+
+/// The functions compiled just in time, by each entry their code has had ([`note_compiled`]): the code stays
+/// in memory as long as the process does.
+fn compiled() -> &'static slean_base::sync::RwLock<crate::code::FxMap<usize, Compiled>> {
+    static C: slean_base::sync::OnceLock<
+        slean_base::sync::RwLock<crate::code::FxMap<usize, Compiled>>,
+    > = slean_base::sync::OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// The function whose code, compiled just in time, starts at `addr`, and the environment that compiled it,
+/// while that lives.
+pub(crate) fn compiled_at(addr: usize) -> Option<(Arc<crate::code::Code>, Option<Arc<SharedEnv>>)> {
+    let compiled = compiled().read().unwrap();
+    let (code, env) = compiled.get(&addr)?;
+    Some((code.clone(), env.own()))
+}
+
+/// Notes that `addr` is the entry of `code`, compiled by `jit` ([`compiled_at`]).
+fn note_compiled(jit: &Jit, code: &Arc<crate::code::Code>, addr: usize) {
+    if let Backend::Jit { handle, .. } = &jit.backend {
+        // SAFETY: the handle that the code refers to, alive as long as the code.
+        let env = unsafe { (**handle).env.clone() };
+        let of = (code.clone(), env);
+        compiled().write().unwrap().insert(addr, of);
+    }
+}
+
+/// [`publish_entry`] of `code`, compiled by `jit` ([`note_compiled`]).
+fn publish(jit: &Jit, code: &Arc<crate::code::Code>, addr: usize) {
+    note_compiled(jit, code, addr);
+    publish_entry(code, addr);
 }
 
 /// Makes `addr`, the native code just compiled for `code` (before or after its [`Code::jit`] is
@@ -368,7 +397,7 @@ fn hot_batch(
                 continue;
             };
             scope = c.scope;
-            // Native code already (Lean's libraries, an ahead-of-time library): called directly.
+            // Native code already (Lean's libraries, a plugin's): called directly.
             if *native || c.calls.load(std::sync::atomic::Ordering::Relaxed) == 0 {
                 continue;
             }
@@ -467,7 +496,7 @@ fn hot_batch(
     // before its `Code::jit` is set below.
     for n in &names {
         if let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n))) {
-            publish_entry(&c, unboxed);
+            publish(&jit, &c, unboxed);
         }
     }
     // Functions compiled, a function and its boxed version counting once.
@@ -561,6 +590,10 @@ pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> O
     });
     match compiled {
         Ok(Ok((jit, addr))) => {
+            // spec 015 FR86: what a closure over it stands for
+            if let Some(boxed) = env.code_boxed(code.id) {
+                note_compiled(&jit, &boxed, addr);
+            }
             keep(jit);
             Some(addr)
         }
@@ -658,7 +691,7 @@ fn tier_up(slot: usize, f: FnId) -> bool {
                     addr.get(&n.str("_boxed")).copied()
                 };
                 let _ = c.tier2.set(crate::code::JitCode { unboxed, boxed });
-                publish_entry(&c, unboxed);
+                publish(&jit, &c, unboxed);
             }
             keep(jit);
             format!(
@@ -689,6 +722,7 @@ mod rt {
     /// referenced (spec 044 OQ1, OQ2): the code lives as long as the process and runs in every
     /// session, so it keeps no session's environment alive, which that session does itself until it
     /// ends ([`interp::kept_env`]).
+    #[derive(Clone)]
     pub enum HandleEnv {
         Held(Arc<SharedEnv>),
         Referenced(std::sync::Weak<SharedEnv>),
@@ -701,6 +735,14 @@ mod rt {
                 HandleEnv::Referenced(Arc::downgrade(&env))
             } else {
                 HandleEnv::Held(env)
+            }
+        }
+
+        /// The environment, while it lives.
+        pub fn own(&self) -> Option<Arc<SharedEnv>> {
+            match self {
+                HandleEnv::Held(env) => Some(env.clone()),
+                HandleEnv::Referenced(weak) => weak.upgrade(),
             }
         }
     }
@@ -722,10 +764,7 @@ mod rt {
     /// lives.
     unsafe fn own_env(h: *const Handle) -> Option<Arc<SharedEnv>> {
         // SAFETY: as `env_of`'s.
-        match unsafe { &(*h).env } {
-            HandleEnv::Held(env) => Some(env.clone()),
-            HandleEnv::Referenced(weak) => weak.upgrade(),
-        }
+        unsafe { &(*h).env }.own()
     }
 
     /// spec 044 FR27, FR33, spec 015 FR75: `run` on an interpreter whose environment gives the
@@ -733,7 +772,7 @@ mod rt {
     /// ([`interp::with_interpreter_giving`]). The environment a session recorded last is another
     /// module's, whose imports may lack the declaration (`Real.termπ._closed_2`, read by a
     /// notation's compiled parser): its interpreter raised, which no release build can unwind through
-    /// compiled code, and the session server aborted with every session it ran.
+    /// compiled code, and the process ended with every session it ran.
     unsafe fn with_interpreter_for<R>(
         h: *const Handle,
         d: &Named,
@@ -986,9 +1025,6 @@ enum Callee {
     /// In a batch of hot code, a function the interpreter has not resolved: called through the
     /// interpreter, by id, without looking its declaration up (spec 015 FR10).
     Unresolved,
-    /// In object code, a function of another module of the library (spec 015 FR13): called
-    /// through this object's lazy slot for its C symbol, resolved at its first use.
-    Lazy { sym: String, decl: Signature },
 }
 
 /// Where compiled code goes.
@@ -1010,12 +1046,12 @@ enum Backend {
         /// wait for their address: each one's code size and name.
         perf: Vec<(FuncId, usize, String)>,
     },
-    /// Into an object file, for a shared library loaded later ([`aot`]).
+    /// Into an object file ([`aot`]).
     Aot(Box<aot::Unit>),
 }
 
 /// A compiler of IR declarations to native code, just in time ([`Jit::new`]) or ahead of time
-/// ([`aot::compile_module`]).
+/// ([`aot::compile_executable_module`]).
 pub struct Jit {
     backend: Backend,
     ctx: Context,
@@ -1067,6 +1103,11 @@ pub struct Jit {
     /// The variables of the function in hand made in a cell it had emptied, where it allocated
     /// (spec 048 FR5).
     cells: crate::code::FxSet<VarId>,
+    /// spec 015 FR80: the C functions this object names, and whether each is one a declaration of the
+    /// user's is exported as, or one of Lean's ([`Jit::means`]).
+    meant: FxMap<String, bool>,
+    /// The first that is both.
+    two_meanings: Option<String>,
 }
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
@@ -1419,6 +1460,8 @@ impl Jit {
             stack_ctors: Default::default(),
             stack_checks: Default::default(),
             alloc_charges: Default::default(),
+            meant: Default::default(),
+            two_meanings: None,
             cells: Default::default(),
         };
         jit.declare_runtime()?;
@@ -1442,15 +1485,6 @@ impl Jit {
 
     fn is_aot(&self) -> bool {
         matches!(self.backend, Backend::Aot(_))
-    }
-
-    /// spec 015 FR2: whether this code charges the heartbeats of the allocations the reference's
-    /// interpreter makes boxing scalars at calls into its native code ([`aot::boxing_heartbeats`]):
-    /// a library's object code, which `lean` loads where the reference interprets the package. Not
-    /// an executable's (spec 017 DEC-10), whose reference is the program compiled from C, which boxes
-    /// nothing there; nor the JIT's, whose code the reference runs natively too.
-    fn charges_interpreter_boxing(&self) -> bool {
-        self.is_aot() && !self.executable()
     }
 
     fn declare_runtime(&mut self) -> Result<(), String> {
@@ -1515,13 +1549,46 @@ impl Jit {
     /// interpreter's native lookup uses; Lean's C backend also names `main` `_lean_main`). A user's
     /// function has its stem in code compiled just in time: that code calls the runtime's functions by
     /// name, whatever a function of its own is exported as, and other functions by their address.
+    ///
+    /// spec 015 FR80: an object that a linker binds has the exported name whatever this process has of the
+    /// name, as the module's C has it: an extern of that name, here or in another object, is this function.
     fn c_name(&self, d: &impl Callable) -> String {
         let f = d.name();
         let exported = self.env.export_name(f).filter(|e| match self.is_aot() {
-            true => !refused_symbol(e),
+            true => self.executable() || !refused_symbol(e),
             false => self.env.own_object(f, None, Kind::Function).is_none(),
         });
         exported.unwrap_or_else(|| self.env.symbol_stem(f))
+    }
+
+    /// spec 015 FR80: notes that this object calls the C function `sym` as Lean's own code means it, or, if
+    /// `users`, that it is the function a declaration of the user's is exported as. One symbol is one
+    /// function in a program: an object that means both cannot say so.
+    fn means(&mut self, sym: &str, users: bool) {
+        if !self.executable() {
+            return;
+        }
+        let known = self.meant.entry(sym.to_string()).or_insert(users);
+        if *known != users {
+            self.two_meanings.get_or_insert_with(|| sym.to_string());
+        }
+    }
+
+    /// [`Jit::means`] of `sym`, the symbol of the declaration `f`.
+    fn means_exported(&mut self, f: &Name, sym: &str) {
+        if !self.env.stock_links(f) && self.env.export_name(f).is_some_and(|e| e == sym) {
+            self.means(sym, true);
+        }
+    }
+
+    /// spec 015 FR80: the error of an object in which one symbol means two functions.
+    pub(crate) fn one_meaning(&self) -> Result<(), String> {
+        match &self.two_meanings {
+            None => Ok(()),
+            Some(sym) => Err(format!(
+                "`{sym}` is a function of Lean's here and the one a declaration is exported as"
+            )),
+        }
     }
 
     /// The native code of `f`, declared `d` and no extern, if this process has it, for a call: whether it is
@@ -1686,6 +1753,12 @@ impl Jit {
 
     fn declare_import(&mut self, sym: &str, sig: &ir::Signature) -> Result<FuncId, String> {
         if let Some(&id) = self.funcs.get(sym) {
+            // (the calling convention alone may differ)
+            let known = self.m_ref().declarations().get_function_decl(id);
+            let known = &known.signature;
+            if (&known.params, &known.returns) != (&sig.params, &sig.returns) {
+                return Err(format!("`{sym}` is two functions here, of two types"));
+            }
             return Ok(id);
         }
         let id = self
@@ -1710,6 +1783,7 @@ impl Jit {
     /// Declares the function `d` as defined by this compiler, under its C symbol.
     fn declare_defined(&mut self, d: &Decl, linkage: Linkage) -> Result<(), String> {
         let sym = self.c_name(d);
+        self.means_exported(d.name(), &sym);
         let sig = self.signature(d, false);
         let id = self
             .m()
@@ -2040,9 +2114,11 @@ impl Jit {
     }
 
     /// spec 046 FR3: whether `d` can have an internal entry returning in registers: a function of
-    /// the `tail` convention ([`Jit::tail_compatible`]).
+    /// the `tail` convention ([`Jit::tail_compatible`]), but for a wrapper that takes its parameters as one
+    /// array ([`takes_array`]): a call would have to make the array first.
     pub(super) fn mv_eligible(&self, d: &Decl) -> bool {
-        self.signature(d, false).call_conv == CallConv::Tail
+        !takes_array(d.name(), d.params().len())
+            && self.signature(d, false).call_conv == CallConv::Tail
     }
 
     /// spec 046 FR3: declares the internal entries of the unit's functions `plans` gives a layout
@@ -2595,10 +2671,11 @@ type JpScope = FxMap<JoinPointId, (ir::Block, Vec<VarId>)>;
 #[derive(Clone, Default)]
 struct Facts {
     /// spec 015 FR42: the variables whose constructor is known (Lean's RC pass's `ctorInfo`,
-    /// `ExplicitRC.addDec`), with that constructor's number of object fields: one a heap
-    /// constructor made (`ctor`, `reuse`), and a `case`'s discriminant in its constructor's
-    /// alternative.
-    ctors: FxMap<VarId, u32>,
+    /// `ExplicitRC.addDec`), with that constructor's number of object fields and the second half of its
+    /// objects' header: one a heap constructor made (`ctor`, `reuse`), and a `case`'s discriminant in
+    /// its constructor's alternative. A `setTag` takes its variable out: the object is another
+    /// constructor's then, with another header even where the number of fields is the same.
+    ctors: FxMap<VarId, (u32, u32)>,
     /// spec 015 FR46: the variables known to be small natural numbers, each with its headroom
     /// `h`: the number plus `h` is still small (at most `LEAN_MAX_SMALL_NAT`).
     small: FxMap<VarId, u64>,
@@ -2814,6 +2891,7 @@ impl Translator<'_, '_> {
         let add = match self.jit.funcs.get("lean_add_heartbeats") {
             Some(&id) => id,
             None => {
+                self.jit.means("lean_add_heartbeats", false);
                 let id = self
                     .jit
                     .m()
@@ -2862,6 +2940,7 @@ impl Translator<'_, '_> {
         let throw = match self.jit.funcs.get("slean_ir_throw") {
             Some(&id) => id,
             None => {
+                self.jit.means("slean_ir_throw", false);
                 let id = self
                     .jit
                     .m()
@@ -2909,27 +2988,39 @@ impl Translator<'_, '_> {
     /// A C function of the running process (resolved by symbol), with parameters `params` and
     /// result `ret` (`types::INVALID` for none).
     fn c_func(&mut self, name: &str, params: &[ir::Type], ret: ir::Type) -> ir::FuncRef {
-        let id = match self.jit.funcs.get(name) {
+        self.jit.means(name, false);
+        let ext = |t: ir::Type| {
+            if t == types::I8 || t == types::I16 {
+                AbiParam::new(t).uext()
+            } else {
+                AbiParam::new(t)
+            }
+        };
+        let mut sig = self.jit.m().make_signature();
+        sig.params.extend(params.iter().map(|t| ext(*t)));
+        if ret != types::INVALID {
+            sig.returns.push(ext(ret));
+        }
+        let mut sym = name.to_string();
+        if let Some(&id) = self.jit.funcs.get(name) {
+            let known = self.jit.m_ref().declarations().get_function_decl(id);
+            let known = &known.signature;
+            if (&known.params, &known.returns) == (&sig.params, &sig.returns) {
+                return self.func_ref(id);
+            }
+            // A function that the user exports under this name: the object is not written
+            // ([`Jit::one_meaning`]). (No C function has a name with a dot.)
+            sym.push('.');
+        }
+        let id = match self.jit.funcs.get(&sym) {
             Some(&id) => id,
             None => {
-                let ext = |t: ir::Type| {
-                    if t == types::I8 || t == types::I16 {
-                        AbiParam::new(t).uext()
-                    } else {
-                        AbiParam::new(t)
-                    }
-                };
-                let mut sig = self.jit.m().make_signature();
-                sig.params.extend(params.iter().map(|t| ext(*t)));
-                if ret != types::INVALID {
-                    sig.returns.push(ext(ret));
-                }
                 let id = self
                     .jit
                     .m()
-                    .declare_function(name, Linkage::Import, &sig)
+                    .declare_function(&sym, Linkage::Import, &sig)
                     .unwrap_or_else(|e| interp::throw(format!("{name}: {e}")));
-                self.jit.funcs.insert(name.to_string(), id);
+                self.jit.funcs.insert(sym, id);
                 id
             }
         };
@@ -3109,22 +3200,34 @@ impl Translator<'_, '_> {
         ok
     }
 
-    /// spec 043 FR20: tells of the read of field `i` of `o` ([`crate::field_reads`]) when `o` has the
-    /// shape asked for, in a process that asked for one: other just-in-time code, and all
-    /// ahead-of-time code, has no test.
-    fn tell_field_read(&mut self, o: ir::Value, i: u32) {
+    /// spec 043 FR20, spec 017 FR72: tells of the read of field `i` of `o` ([`crate::field_reads`]) when `o`
+    /// has a shape someone watches. No test where the code knows the second half of `o`'s header
+    /// (`known`), another's: under a `case` on it, as every loop over a tree or a list is (binarytrees
+    /// was 14% slower with one). Ahead-of-time code has none.
+    fn tell_field_read(&mut self, o: ir::Value, i: u32, known: Option<u32>) {
         if self.jit.is_aot() {
             return;
         }
-        let Some(shape) = crate::field_reads::shape_to_test(i) else {
+        let mut watched = None;
+        for header in crate::field_reads::headers_to_test(i) {
+            if known.is_some_and(|k| k != header) {
+                continue;
+            }
+            // The header's second half.
+            let (head, is) = watched.unwrap_or_else(|| {
+                let head = self.b.ins().load(types::I32, NOTRAP, o, 4);
+                (head, None)
+            });
+            let same = self
+                .b
+                .ins()
+                .icmp_imm_u(IntCC::Equal, head, i64::from(header));
+            let is = is.map_or(same, |is| self.b.ins().bor(is, same));
+            watched = Some((head, Some(is)));
+        }
+        let Some((_, Some(is))) = watched else {
             return;
         };
-        // The number of fields and the tag, the header's last two bytes.
-        let head = self.b.ins().load(types::I16, NOTRAP, o, 6);
-        let is = self
-            .b
-            .ins()
-            .icmp_imm_u(IntCC::Equal, head, i64::from(shape));
         let told = self.b.create_block();
         let read = self.b.create_block();
         self.b.set_cold_block(told);
@@ -3304,7 +3407,8 @@ impl Translator<'_, '_> {
                     if let Expr::Ctor(i, _) | Expr::Reuse(_, i, _, _) = e
                         && i.is_ref()
                     {
-                        self.facts.ctors.insert(*x, i.size);
+                        let header = crate::field_reads::header_of(i);
+                        self.facts.ctors.insert(*x, (i.size, header));
                     }
                 }
                 Instr::Jdecl(j, xs, v) => {
@@ -3374,7 +3478,7 @@ impl Translator<'_, '_> {
                     match self.facts.ctors.get(x) {
                         // spec 015 FR46: a small number has no reference count.
                         _ if self.facts.small.contains_key(x) => {}
-                        Some(&objs) if *n == 1 && self.jit.inline_rc => {
+                        Some(&(objs, _)) if *n == 1 && self.jit.inline_rc => {
                             let o = self.get(*x);
                             self.dec_ref_known(o, objs);
                         }
@@ -3447,7 +3551,8 @@ impl Translator<'_, '_> {
                             && object
                             && i.is_ref()
                         {
-                            f.ctors.insert(*x, i.size);
+                            let header = crate::field_reads::header_of(i);
+                            f.ctors.insert(*x, (i.size, header));
                         }
                         f
                     })
@@ -3868,7 +3973,7 @@ impl Translator<'_, '_> {
     }
 
     fn versioned_sum(&self, c: VarId, ty: &IrType) -> Option<(VarId, VarId, u64)> {
-        if self.jit.charges_interpreter_boxing() || *ty != IrType::UInt8 {
+        if *ty != IrType::UInt8 {
             return None;
         }
         let NatDef::Below(sum) = *self.defs.get(&c)? else {
@@ -3896,7 +4001,7 @@ impl Translator<'_, '_> {
         let Expr::Fap(f, ys) = e else {
             return None;
         };
-        if self.jit.charges_interpreter_boxing() || self.facts.small.is_empty() {
+        if self.facts.small.is_empty() {
             return None;
         }
         let op = nat_op(self.jit, f)?;
@@ -4256,15 +4361,6 @@ impl Translator<'_, '_> {
         if sig.call_conv != CallConv::Tail || sig.returns != self.b.func.signature.returns {
             return Ok(false);
         }
-        let (before, after) =
-            if self.jit.charges_interpreter_boxing() && self.jit.reference_native(&decl) {
-                aot::boxing_heartbeats(&decl)
-            } else {
-                (0, 0)
-            };
-        if after != 0 {
-            return Ok(false);
-        }
         let passed: Vec<&Arg> = decl
             .params()
             .iter()
@@ -4278,7 +4374,6 @@ impl Translator<'_, '_> {
         }
         let fr = self.func_ref(func);
         let args: Vec<ir::Value> = passed.into_iter().map(|a| self.arg(a)).collect();
-        self.charge_heartbeats(before)?;
         self.flush_heartbeats();
         self.b.ins().return_call(fr, &args);
         Ok(true)
@@ -4392,14 +4487,6 @@ impl Translator<'_, '_> {
                 decl,
                 extern_c,
             } => {
-                // In object code, what the reference interpreter would allocate calling a
-                // function it runs natively (`--aot`'s heartbeat charging).
-                let (before, after) =
-                    if self.jit.charges_interpreter_boxing() && self.jit.reference_native(&decl) {
-                        aot::boxing_heartbeats(&decl)
-                    } else {
-                        (0, 0)
-                    };
                 let fr = self.func_ref(func);
                 let mut args = Vec::new();
                 for (p, a) in decl.params().iter().zip(ys) {
@@ -4414,39 +4501,12 @@ impl Translator<'_, '_> {
                 } else {
                     args
                 };
-                self.charge_heartbeats(before)?;
                 self.flush_heartbeats();
                 let c = self.b.ins().call(fr, &args);
                 let r = self.b.inst_results(c)[0];
-                self.charge_heartbeats(after)?;
                 Ok(r)
             }
-            Callee::Lazy { sym, decl } => {
-                // A function the reference interprets (a package's): no boxing to charge.
-                let mut args = Vec::new();
-                for (p, a) in decl.params().iter().zip(ys) {
-                    if matches!(p.ty, IrType::Void) {
-                        continue;
-                    }
-                    args.push(self.arg(a));
-                }
-                let args = if takes_array(decl.name(), args.len()) {
-                    vec![self.spill(&args)]
-                } else {
-                    args
-                };
-                let target = self.lazy_addr(&sym)?;
-                let sig = self.jit.signature(&decl, false);
-                let sig = self.b.import_signature(sig);
-                let c = self.b.ins().call_indirect(sig, target, &args);
-                Ok(self.b.inst_results(c)[0])
-            }
             Callee::Inline { cname, decl } => {
-                let (before, after) = if self.jit.charges_interpreter_boxing() {
-                    aot::boxing_heartbeats(&decl)
-                } else {
-                    (0, 0)
-                };
                 let mut args = Vec::new();
                 let mut known = Vec::new();
                 let array_get =
@@ -4471,7 +4531,6 @@ impl Translator<'_, '_> {
                     }
                     known.push(self.known(a));
                 }
-                self.charge_heartbeats(before)?;
                 let r = match default {
                     Some(v) => self.array_get(
                         ops::ArrayDefault::Var(v),
@@ -4484,7 +4543,6 @@ impl Translator<'_, '_> {
                         .inline_extern(&cname, &args, &known)
                         .ok_or_else(|| format!("no inline code for `{cname}`"))?,
                 };
-                self.charge_heartbeats(after)?;
                 Ok(r)
             }
             Callee::Absolute {
@@ -4691,12 +4749,7 @@ impl Translator<'_, '_> {
             let own = self.jit.env.own_code(f, None, kind);
             let native = || self.jit.env.native(f, &self.jit.c_name(&decl));
             let p = own.map_or_else(native, |own| own.entry);
-            // (in a process running sessions, an ahead-of-time library's variable, which its
-            // module's initializer does not set there, is not one: spec 044 OQ1)
-            if !p.is_null()
-                && !self.jit.defined.contains_key(&intern(f))
-                && !(abi::session_hooks().is_some() && abi::in_aot_library(p as usize))
-            {
+            if !p.is_null() && !self.jit.defined.contains_key(&intern(f)) {
                 // A native constant: its global variable, initialized by its module.
                 let addr = self.b.ins().iconst(types::I64, p as i64);
                 return Ok(self.b.ins().load(ty, NOTRAP, addr, 0));
@@ -4821,7 +4874,8 @@ impl Translator<'_, '_> {
             Expr::Proj(i, x) | Expr::UProj(i, x) => {
                 let o = self.get(*x);
                 if matches!(e, Expr::Proj(..)) {
-                    self.tell_field_read(o, *i);
+                    let known = self.facts.ctors.get(x).map(|&(_, header)| header);
+                    self.tell_field_read(o, *i, known);
                 }
                 self.b.ins().load(types::I64, NOTRAP, o, (8 + 8 * i) as i32)
             }
@@ -4869,14 +4923,16 @@ impl Translator<'_, '_> {
                         let fr = self.func_ref(*func);
                         (self.b.ins().func_addr(types::I64, fr), decl.params().len())
                     }
-                    Callee::Lazy { sym, decl } => {
-                        let (sym, n) = (sym.clone(), decl.params().len());
-                        (self.lazy_addr(&sym)?, n)
+                    Callee::Absolute {
+                        addr,
+                        decl,
+                        slot,
+                        direct,
+                    } => {
+                        let (addr, slot, direct) = (*addr, *slot, *direct);
+                        (self.absolute_entry(addr, slot, direct), decl.params().len())
                     }
-                    Callee::Interp(_)
-                    | Callee::Inline { .. }
-                    | Callee::Absolute { .. }
-                    | Callee::Unresolved
+                    Callee::Interp(_) | Callee::Inline { .. } | Callee::Unresolved
                         if !self.jit.is_aot() =>
                     {
                         // A closure over an interpreter stub.
@@ -4976,6 +5032,31 @@ impl Translator<'_, '_> {
             }
             _ => v,
         }
+    }
+
+    /// spec 015 FR85: the entry of a function compiled just in time ([`Callee::Absolute`]), for a
+    /// closure over it: what its slot holds, and while that is empty the address the function had when
+    /// this code was compiled, or its code of this batch.
+    fn absolute_entry(
+        &mut self,
+        addr: usize,
+        slot: Option<usize>,
+        direct: Option<FuncId>,
+    ) -> ir::Value {
+        let known = match direct {
+            Some(func) => {
+                let fr = self.func_ref(func);
+                self.b.ins().func_addr(types::I64, fr)
+            }
+            None => self.b.ins().iconst(types::I64, addr as i64),
+        };
+        let Some(s) = slot else {
+            return known;
+        };
+        let cell = self.b.ins().iconst(types::I64, s as i64);
+        let p = self.b.ins().load(types::I64, NOTRAP, cell, 0);
+        let empty = self.b.ins().icmp_imm_u(IntCC::Equal, p, 0);
+        self.b.ins().select(empty, known, p)
     }
 
     /// `lean_alloc_closure(fptr, arity, fixed)`: the header and fields but the fixed arguments.
@@ -5476,10 +5557,9 @@ mod frame_tests {
 /// spec 003 FR14 (gap 6): whether `name`, an `@[export]` name a file chose, is a function or
 /// variable of the C library or the system's other libraries, which [`abi::lookup_native`]
 /// refuses (`system`, `getpid`, ...), or one that slean's program has and stock Lean's has not, which
-/// [`abi::lookup_declared`] refuses (spec 003 FR25: `lean_nat_lxor`). Code under such a name would be bound there: object code's
-/// references to exported names stay preemptible (spec 015 FR13), so the dynamic loader would
-/// resolve them to the system library's definition, which comes first in the process's scope,
-/// and run it. Such a declaration is compiled under its own symbol instead.
+/// [`abi::lookup_declared`] refuses (spec 003 FR25: `lean_nat_lxor`). Code under such a name would be
+/// bound there where a loader resolves it, the other definition coming first in the process's scope.
+/// Such a declaration is compiled under its own symbol instead.
 fn refused_symbol(name: &str) -> bool {
     static C: slean_base::sync::OnceLock<
         slean_base::sync::RwLock<crate::code::FxMap<String, bool>>,
@@ -5956,7 +6036,8 @@ mod extern_boxed_tests {
     /// spec 002 FR30, spec 015 FR1: an extern of Lean's libraries whose boxed wrapper only their
     /// compiled code defined runs its boxed version compiled just in time, which calls the
     /// extern's C function as Lean's C backend does: the irrelevant parameter left out, objects
-    /// passed through, a scalar result boxed.
+    /// passed through, a scalar result boxed. A closure over that code is saved as one over the boxed
+    /// version (spec 015 FR86).
     #[test]
     fn an_extern_without_its_wrapper_calls_its_c_function() {
         // Lean's runtime (the boxing and allocation the compiled code calls), as tests/live.rs
@@ -5989,6 +6070,8 @@ mod extern_boxed_tests {
         let code = |n: &str| env.code(intern(&Name::from_dotted(n))).unwrap();
         let add = compile_extern_boxed(env.clone(), &code("Init.TestExt.add"))
             .expect("the first extern's boxed version");
+        let (stands_for, _) = compiled_at(add).expect("what a closure over it stands for");
+        assert!(stands_for.is(&code("Init.TestExt.add._boxed")));
         let size_and = compile_extern_boxed(env.clone(), &code("Init.TestExt.sizeAnd"))
             .expect("the second extern's boxed version");
         // SAFETY: the boxed versions take and return objects.

@@ -93,6 +93,11 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
     }
     let inputs = inputs(args);
     let (undefined, defined, own) = object_symbols(&inputs)?;
+    if let Some(s) = OWN_WEAK.iter().find(|s| own.contains(**s)) {
+        return Err(format!(
+            "multiple definition of `{s}': the program's, and that of slean"
+        ));
+    }
     let needed: Vec<String> = undefined
         .iter()
         .filter(|s| !defined.contains(*s))
@@ -303,6 +308,10 @@ pub fn copy_shims(program: &Path, dir: &Path) -> Result<(), String> {
     }
     Ok(())
 }
+
+/// spec 015 FR80: what slean's object code calls where it is there and Lean's runtime lacks, by weak
+/// references: no function of a program's or a library's may take the name.
+const OWN_WEAK: [&str; 2] = ["lean_add_heartbeats", "slean_ir_throw"];
 
 /// leanc's [`plan`] (`cc` its C compiler): a command that compiles C sources and links them in one
 /// go has its sources compiled first, each to an object beside the output (`<output>.<stem>.o`,
@@ -666,6 +675,23 @@ mod tests {
         );
         let names = ["initialize_Helper", "initialize_Main", "l_Helper_f", "main"];
         assert_eq!(own.iter().collect::<Vec<_>>(), names);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 015 FR80: a program is not linked with what slean's object code calls by a weak reference.
+    #[test]
+    fn a_program_has_no_function_that_sleans_objects_call() {
+        let d = std::env::temp_dir().join(format!("slean-fr80-{}", std::process::id()));
+        let (lean, o) = (d.join("lib").join("lean"), d.join("program.o"));
+        std::fs::create_dir_all(&lean).unwrap();
+        std::fs::write(lean.join(SHARED), b"").unwrap();
+        object(&o, &["main", "slean_ir_throw"], &[]);
+        let (lean, o) = (lean.display().to_string(), o.display().to_string());
+        let why = plan(&strs(&[&o, "-o", "program", "-L", &lean, STATIC_MARK])).unwrap_err();
+        assert!(
+            why.starts_with("multiple definition of `slean_ir_throw': "),
+            "{why}"
+        );
         std::fs::remove_dir_all(&d).unwrap();
     }
 

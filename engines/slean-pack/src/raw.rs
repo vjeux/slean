@@ -19,6 +19,8 @@ pub enum Error {
     Truncated(&'static str),
     /// Not a pack, or a revision this reader does not know.
     Header(String),
+    /// spec 017 FR73: a pack a slean with another number made.
+    Made,
     /// A directory entry out of place (overlapping, misaligned, unknown codec).
     Directory(String),
     /// A table this read needs is missing.
@@ -54,6 +56,8 @@ impl fmt::Display for Error {
         match self {
             Error::Truncated(what) => write!(f, "pack truncated: {what}"),
             Error::Header(m) => write!(f, "pack header: {m}"),
+            // (stock Lean's words for an `.olean` another version wrote)
+            Error::Made => write!(f, "incompatible header"),
             Error::Directory(m) => write!(f, "pack directory: {m}"),
             Error::Missing(k) => write!(f, "pack has no {k:?} section"),
             Error::Row { table, id, len } => {
@@ -152,6 +156,12 @@ pub fn is_pack(b: &[u8]) -> bool {
     b.len() >= 8 && b[..8] == MAGIC
 }
 
+/// spec 017 FR73: whether the pack that begins with `head` is one this slean reads: a slean with its number
+/// made it.
+pub fn is_ours(head: &[u8]) -> bool {
+    head.get(MADE_AT..MADE_AT + 16) == Some(&slean_base::made::number()[..])
+}
+
 /// An open pack: its header and directory, checked.
 pub struct Pack {
     bytes: Backing,
@@ -168,8 +178,9 @@ impl Pack {
         self.bytes.clone()
     }
 
-    /// Checks the header and the directory: the magic, the revision, every section inside the
-    /// file, aligned, raw, and in increasing order without overlap. Reads nothing else.
+    /// Checks the header and the directory: the magic, the revision, the number of the slean that made
+    /// it, every section inside the file, aligned, raw, and in increasing order without overlap. Reads
+    /// nothing else.
     pub fn open(bytes: Backing) -> Result<Pack, Error> {
         Pack::open_with(bytes, Codec::Raw)
     }
@@ -194,6 +205,9 @@ impl Pack {
             return Err(Error::Header(format!(
                 "revision {rev}, this reader reads {REVISION}"
             )));
+        }
+        if !is_ours(b) {
+            return Err(Error::Made);
         }
         if b[13] != encoding as u8 {
             return Err(Error::Header(format!(

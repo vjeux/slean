@@ -68,7 +68,7 @@ fn run(args: &[String]) -> Result<u32, String> {
   --jit-verbose  list the compiled functions on stderr
   --dynlib       load the shared library LIB (from `slean-ir aot`) and run the main module's
                  native initializer before `main`; several are loaded in order, so that an
-                 earlier one's symbols interpose on a later one's (an overlay before its base)";
+                 earlier one's symbols interpose on a later one's";
     let mut args = args;
     let mut prefer_native = true;
     let mut jit = false;
@@ -120,15 +120,9 @@ fn run(args: &[String]) -> Result<u32, String> {
         None
     } else {
         for lib in &dynlibs {
-            // spec 015 FR18: the shim its note names first (the functions of Lean's own libraries
-            // it calls that this process lacks: on the all-Rust binary, Lean's specializations), as
-            // the loader of `lean` loads it.
-            if let Some(cache) = slean_ir::jit::shim::cache_dir() {
-                let key = slean_ir::jit::seal::key()?;
-                let has = |s: &str| abi::bindable(s);
-                let search = slean_ir::jit::shim::library_search_path();
-                slean_ir::jit::shim::load_library_shim(lib, &search, &cache, &has, &key)?;
-            }
+            // spec 015 FR18: with its shim (the functions of Lean's own libraries it calls that this
+            // process lacks: on the all-Rust binary, Lean's specializations), as `lean` loads it.
+            slean_ir::jit::shim::prepare(lib)?;
             abi::load_library(lib)?;
         }
         let info = env
@@ -270,7 +264,7 @@ fn shim(args: &[String]) -> Result<u32, String> {
     let plugin = plugin.ok_or("usage: slean-ir shim PLUGIN [--lack SYMBOL]... [--out DIR]")?;
     let dir = abi::toolchain_dir()?;
     abi::load_toolchain(&dir)?;
-    let search = slean_ir::jit::shim::library_search_path();
+    let search = slean_ir::jit::shim::search_path();
     let has = |s: &str| {
         !lack.contains(s)
             && match &exports {
@@ -426,29 +420,25 @@ fn lower(args: &[String]) -> Result<(), String> {
         println!("lowered {} modules, {n} functions", mods.len());
         return Ok(());
     }
-    use slean_ir::jit::aot::{Order, compile_executable_module, compile_module};
-    let executable = match path.as_str() {
-        "exe" => true,
-        "lib" => false,
-        _ => return Err(format!("unknown path {path}")),
-    };
+    use slean_ir::jit::aot::{Order, compile_executable_module, compile_modules};
     let tmp = std::env::temp_dir().join(format!("slean-ir-lower-{}", std::process::id()));
     std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-    let results = slean_base::concurrency::par_map(mods.len(), |i| {
-        let (env, info, out) = (env.clone(), mods[i].clone(), tmp.join(format!("{i}.o")));
-        let r = match executable {
-            true => compile_executable_module(env, info, &out, Order::Files),
-            false => compile_module(env, info, &out),
-        };
-        r.map(|s| s.functions)
-            .map_err(|e| format!("{}: {e}", mods[i].name))
-    });
+    let done = match path.as_str() {
+        "exe" => {
+            let results = slean_base::concurrency::par_map(mods.len(), |i| {
+                let (env, info, out) = (env.clone(), mods[i].clone(), tmp.join(format!("{i}.o")));
+                compile_executable_module(env, info, &out, Order::Files)
+                    .map(|s| s.functions)
+                    .map_err(|e| format!("{}: {e}", mods[i].name))
+            });
+            results.into_iter().sum::<Result<usize, String>>()
+        }
+        "lib" => compile_modules(env, &mods, &tmp, slean_base::concurrency::budget())
+            .map(|(_, stats)| stats.functions),
+        _ => Err(format!("unknown path {path}")),
+    };
     let _ = std::fs::remove_dir_all(&tmp);
-    let done: usize = results.iter().flatten().sum();
-    let failed: Vec<String> = results.into_iter().filter_map(Result::err).collect();
-    if !failed.is_empty() {
-        return Err(failed.join("\n"));
-    }
+    let done = done?;
     println!("lowered {} modules, {} functions", mods.len(), done);
     Ok(())
 }
@@ -456,11 +446,8 @@ fn lower(args: &[String]) -> Result<(), String> {
 fn main() -> ExitCode {
     // Keep the symbols object code calls (exported by build.rs) in the binary.
     std::hint::black_box(slean_ir::interp::slean_ir_throw as *const ());
-    std::hint::black_box(slean_ir::jit::aot::slean_aot_resolve as *const ());
     std::hint::black_box(slean_ir::interp::slean_ir_rt_stack_escape as *const ());
     std::hint::black_box(slean_ir::interp::slean_ir_add_heartbeats as *const ());
-    std::hint::black_box(slean_ir::interp::slean_aot_session_const as *const ());
-    std::hint::black_box(&raw const slean_ir::abi::slean_aot_sessions);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
         Some("dump") => dump(&args[1..]).map(|()| 0),

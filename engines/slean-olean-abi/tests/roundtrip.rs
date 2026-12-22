@@ -277,6 +277,48 @@ unsafe extern "C" fn dummy_fn(x: *mut lean_object) -> *mut lean_object {
     x
 }
 
+/// spec 044 FR49: modules of one build that save data under one name at once each succeed, as modules in
+/// processes of their own do, and the file is one of their writes. (With one temporary file for the
+/// process, saves failed: "No such file or directory".)
+#[test]
+fn one_file_saved_from_many_threads_at_once() {
+    init();
+    let dir = temp_dir("at-once");
+    let file = dir.join("shared.olean");
+    slean_base::sync::scope(|s| {
+        for i in 0..16usize {
+            let file = &file;
+            s.spawn(move || {
+                // SAFETY: each thread's own objects, passed through the extern.
+                unsafe {
+                    let text = mk_str(&i.to_string().repeat(1000));
+                    let (key, deps) = (mk_name("Shared"), mk_array(&[]));
+                    let name = mk_str(file.to_str().unwrap());
+                    for _ in 0..50 {
+                        let saved =
+                            lean_compacted_region_save(name, key, text, deps, lean_box(0), 0);
+                        lean_dec(io_value(saved).unwrap());
+                    }
+                    for o in [text, key, deps, name] {
+                        lean_dec(o);
+                    }
+                }
+            });
+        }
+    });
+    // SAFETY: the file the threads wrote.
+    let text = unsafe {
+        let root = read_chain(&[file])[0].0;
+        CStr::from_ptr(lean_string_cstr(root) as *const _)
+            .to_str()
+            .unwrap()
+            .to_string()
+    };
+    assert!((0..16).any(|i| text == i.to_string().repeat(1000)));
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "nothing left");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Fresh objects of every kind round-trip; closures need `allowClosures` (format v3).
 #[test]
 fn fresh_objects_round_trip() {
@@ -397,7 +439,6 @@ fn fresh_objects_round_trip() {
                 .unwrap(),
             "captured"
         );
-        slean_olean_abi::reader::release(l.buffer, l.size, l.is_mmap);
         lean_dec(clo);
         lean_dec(ctor);
         lean_dec(fname);
@@ -618,7 +659,6 @@ fn a_relocated_rust_closure_runs_its_own_code() {
         assert_eq!(lean_closure_get(root, 0) as usize, entry);
         lean_inc(root);
         assert_eq!(lean_apply_1(root, lean_box(41)), lean_box(42));
-        slean_olean_abi::reader::release(l.buffer, l.size, l.is_mmap);
         lean_dec(raw);
         lean_dec(fname);
         lean_dec(deps);
@@ -739,23 +779,11 @@ fn a_region_saved_by_another_build_is_refused() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-static HOOK_SAW: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-
-fn note_hook(files: &[&std::path::Path]) {
-    HOOK_SAW
-        .lock()
-        .unwrap()
-        .extend(files.iter().map(|f| f.display().to_string()));
-}
-
-/// spec 043 FR10: a region whose closures sit in a library this process has not loaded (an
-/// ahead-of-time library the saving import had loaded) asks the region-library hook to load it
-/// before reading; still not loaded after it, the region is refused (and the run reading the
-/// snapshot elaborates without it, spec 043 FR8).
+/// spec 043 FR10: a region whose closures sit in a library this process has not loaded is refused
+/// (and the run reading the snapshot elaborates without it, spec 043 FR8).
 #[test]
-fn a_region_needing_a_library_not_loaded_asks_the_hook() {
+fn a_region_needing_a_library_not_loaded_is_refused() {
     init();
-    slean_olean_abi::externs::set_region_library_hook(note_hook);
     let dir = temp_dir("libmissing");
     let lib = dir.join("libother.slean.so");
     std::fs::write(&lib, b"not loaded").unwrap();
@@ -778,10 +806,6 @@ fn a_region_needing_a_library_not_loaded_asks_the_hook() {
         Ok(_) => panic!("a region needing a library not loaded was read"),
         Err(e) => assert!(e.contains("is not loaded in this process"), "{e}"),
     }
-    assert!(
-        HOOK_SAW.lock().unwrap().contains(&path),
-        "the hook was asked for {path}"
-    );
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -998,15 +1022,20 @@ fn archived_regions_read_like_files() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
-/// spec 011 FR32: a module's parts read again in the same process, unchanged, with the same
-/// dependencies, are the first read's regions (the same roots and bytes, nothing read or fixed up
-/// again, counted as shared reads), held until every read freed them; a rewritten part, or the
-/// same file with other dependencies, is read afresh. From the files and through an archive.
+/// spec 011 FR32, spec 003 FR17: a module's parts read again in the same process, unchanged, with
+/// the same dependencies, are the first read's regions, freed or not (the same roots and bytes,
+/// nothing read or fixed up again, counted as shared reads): a freed region's bytes stay as they
+/// were, and nothing else is ever at their addresses. A rewritten part, or the same file with other
+/// dependencies, is read afresh. From the files and through an archive.
 #[test]
 fn unchanged_regions_are_shared_by_their_reads() {
     init();
-    // a process that imports several times shares its reads' regions
-    slean_olean_abi::reader::share_regions();
+    // (a file changed just before a read may change again and keep its identity)
+    let settled = || {
+        std::thread::sleep(
+            slean_olean_abi::archive::SETTLED + std::time::Duration::from_millis(100),
+        )
+    };
     let lib = lib_lean();
     let rel = "Init/Data/Array/Basic.olean";
     let originals = parts(&lib.join(rel));
@@ -1027,12 +1056,22 @@ fn unchanged_regions_are_shared_by_their_reads() {
         if archived {
             slean_olean_abi::archive::build(&dir).unwrap();
         }
-        // SAFETY: reads and frees regions through the externs.
+        settled();
+        // SAFETY: reads and frees regions through the externs; a freed region's bytes stay.
         unsafe {
             let shared = || slean_olean_abi::reader::read_counts().3;
             let buffer = |region: *mut lean_object| {
                 (lean_ctor_get(region, 1) as usize).wrapping_sub(lean_ctor_get_usize(region, 4))
                     as *mut u8
+            };
+            let bytes = |region: *mut lean_object| {
+                let size = lean_ctor_get_usize(region, 2);
+                std::slice::from_raw_parts(buffer(region), size).to_vec()
+            };
+            let free = |regions: Vec<(*mut lean_object, *mut lean_object)>| {
+                for (_, region) in regions.into_iter().rev() {
+                    io_value(lean_compacted_region_free(region)).unwrap();
+                }
             };
             let first = read_chain(&copies);
             let before = shared();
@@ -1041,7 +1080,6 @@ fn unchanged_regions_are_shared_by_their_reads() {
             for (a, b) in first.iter().zip(&second) {
                 assert_eq!(a.0, b.0, "the same root");
                 assert_eq!(buffer(a.1), buffer(b.1), "the same bytes");
-                assert_eq!(slean_olean_abi::reader::shared_holders(buffer(a.1)), 2);
             }
             // the same file with other dependencies (none): read afresh
             let name = mk_str(copies[1].to_str().unwrap());
@@ -1056,20 +1094,26 @@ fn unchanged_regions_are_shared_by_their_reads() {
                 lean_dec(pair);
                 io_value(lean_compacted_region_free(region)).unwrap();
             }
-            // the first reads freed: the regions stay (the second reads hold them)
-            let main = buffer(first[0].1);
-            for (_, region) in first.into_iter().rev() {
-                io_value(lean_compacted_region_free(region)).unwrap();
-            }
-            assert_eq!(slean_olean_abi::reader::shared_holders(main), 1);
-            for (_, region) in second.into_iter().rev() {
-                io_value(lean_compacted_region_free(region)).unwrap();
-            }
-            assert_eq!(slean_olean_abi::reader::shared_holders(main), 0);
-
-            // the main part rewritten in place (a new change time): read afresh, from its file
+            // every read freed: the bytes stay, and the next read is given them
+            let (main, was) = (buffer(first[0].1), bytes(first[0].1));
+            free(first);
+            free(second);
+            assert!(
+                std::slice::from_raw_parts(main, was.len()) == was,
+                "a freed region's bytes as they were"
+            );
+            let before = shared();
             let third = read_chain(&copies);
-            std::thread::sleep(std::time::Duration::from_millis(10));
+            assert_eq!(
+                shared() - before,
+                copies.len() as u64,
+                "every part shared again"
+            );
+            assert_eq!(buffer(third[0].1), main, "the freed region");
+            free(third);
+
+            // the main part rewritten in place (a new change time): read afresh, from its file, and
+            // never where the first one was, whose bytes stay readable
             std::fs::write(&copies[0], std::fs::read(&originals[0]).unwrap()).unwrap();
             let before = shared();
             let fourth = read_chain(&copies);
@@ -1078,10 +1122,12 @@ fn unchanged_regions_are_shared_by_their_reads() {
                 0,
                 "a rewritten part and its dependents read afresh"
             );
-            assert_ne!(buffer(third[0].1), buffer(fourth[0].1));
-            for (_, region) in third.into_iter().chain(fourth).rev() {
-                io_value(lean_compacted_region_free(region)).unwrap();
-            }
+            let (at, len) = (buffer(fourth[0].1) as usize, was.len());
+            assert!(
+                at + len <= main as usize || main as usize + len <= at,
+                "another region where a freed one was"
+            );
+            free(fourth);
         }
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -1118,5 +1164,61 @@ fn format_4_reserves_its_trailer_at_once() {
         assert_eq!(reserved, v4.len(), "the trailer reserved at once");
         lean_dec(data);
         lean_dec(key);
+    }
+}
+
+/// The closure of the test below that stands for another one, and that one.
+static STANDS_FOR: std::sync::Mutex<Option<(usize, usize)>> = std::sync::Mutex::new(None);
+
+fn test_closure(o: usize) -> Option<lean_obj::Obj> {
+    let (of, stands_for) = (*STANDS_FOR.lock().unwrap())?;
+    // SAFETY: the test's closure, alive for the test, with a reference for the caller.
+    (o == of).then(|| unsafe {
+        lean_inc(stands_for as *mut lean_object);
+        lean_obj::ffi::from_raw(stands_for as *mut lean_object)
+    })
+}
+
+/// spec 015 FR86: a closure over code that no loaded library has, as code compiled just in time, is
+/// refused: a file names a function by its library, and its address means nothing in another process. It
+/// was written as a function of the library that ends below it, and called there. One that stands
+/// for another closure is written as that one, wherever it is met.
+#[test]
+fn a_closure_over_code_of_no_library_is_not_written() {
+    init();
+    let dir = temp_dir("no-library");
+    // SAFETY: builds objects with slean-rt and passes them through the externs.
+    unsafe {
+        let code: &'static mut [u8] = Box::leak(vec![0; 64].into_boxed_slice());
+        let made = lean_alloc_closure(code.as_mut_ptr() as *mut c_void, 2, 1);
+        lean_closure_set(made, 0, mk_str("captured"));
+        let own = lean_alloc_closure(dummy_fn as *mut c_void, 2, 1);
+        lean_closure_set(own, 0, mk_str("captured"));
+        let (key, deps) = (mk_name("No.Library"), mk_array(&[]));
+        let save = |name: &str, o: lean_obj_arg| {
+            let fname = mk_str(dir.join(name).to_str().unwrap());
+            let saved = lean_compacted_region_save(fname, key, o, deps, lean_box(0), 1);
+            io_value(saved).map(|region| {
+                lean_dec(region);
+                let read = io_value(lean_compacted_region_read(fname, deps)).unwrap();
+                lean_ctor_get(read, 0)
+            })
+        };
+        let why = save("refused.olean", made).unwrap_err();
+        assert!(
+            why.contains("does not belong to any loaded library"),
+            "{why}"
+        );
+
+        *STANDS_FOR.lock().unwrap() = Some((made as usize, own as usize));
+        slean_olean_abi::live::set_closure_hook(test_closure);
+        lean_inc(made);
+        lean_inc(made);
+        let pair = mk_array(&[made, made]);
+        let runs_dummy = |c: *mut lean_object| lean_closure_fun(c) as usize == dummy_fn as usize;
+        assert!(runs_dummy(save("root.olean", made).unwrap()));
+        let pair = save("inside.olean", pair).unwrap();
+        let (a, b) = (lean_array_get_core(pair, 0), lean_array_get_core(pair, 1));
+        assert!(runs_dummy(a) && a == b, "one closure, as it was");
     }
 }

@@ -509,6 +509,11 @@ fn elab_config(
     .u64(0, hash)
     .finish();
     let text = json_pretty(trace_to_json(trace), &Obj::boxed(80));
+    // spec 017 FR73: with the number of the slean that elaborates it.
+    let text = match text.as_str().strip_prefix('{') {
+        Some(rest) => LString::new(&format!("{}{rest}", slean_base::made::trace_start())),
+        None => text,
+    };
     log.io(slean_init::system::init::system::io::handle_put_str_ln(
         h, text,
     ))?;
@@ -550,6 +555,7 @@ fn validate_trace(
     }
     log.io(crate::util::lock::lock(&h, false))?;
     let contents = log.io(slean_init::system::init::system::io::handle_read_to_end(&h))?;
+    let made = slean_base::made::by(contents.as_str());
     let parsed = json_parse(contents);
     let pc = parsed.ctor().expect("an Except");
     if pc.tag() != 1 {
@@ -568,7 +574,19 @@ fn validate_trace(
             && t.u64(0) == hash
             && LString::cast_ref(t.field(2)).as_str() == PLATFORM_TARGET.get().as_str()
             && LString::cast_ref(t.field(3)).as_str() == lean_githash(c.field(0)).as_str();
-        if up_to_date {
+        // spec 017 FR73: one of a slean with another number is elaborated again. So is one without a number,
+        // stock Lake's or that of a slean before there was one, where it can be written.
+        use slean_base::made::By;
+        let writable = || {
+            let f = p.trace_file.to_string();
+            std::fs::File::options().append(true).open(f.as_str())
+        };
+        let ours = match made {
+            By::Us => true,
+            By::Another => false,
+            By::Stock => writable().is_err(),
+        };
+        if up_to_date && ours {
             let env = log.io(import_config_file_core(&p.olean, c.field(13).clone()))?;
             log.io(crate::util::lock::unlock(&h))?;
             return Ok(env);

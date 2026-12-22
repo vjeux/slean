@@ -77,8 +77,14 @@ pub fn slean_toolchain() -> Option<PathBuf> {
     need("slean's toolchain of these sources", found.clone())
 }
 
-/// Stock Lean's toolchain, of the version slean targets: `$LEAN_SYSROOT`, else elan's.
+/// Stock Lean's toolchain, of the version slean targets ([`stock_toolchain`]).
 pub fn stock_lean() -> Option<PathBuf> {
+    need(&format!("stock Lean v{LEAN_VERSION}"), stock_toolchain())
+}
+
+/// Stock Lean's toolchain, of the version slean targets: `$LEAN_SYSROOT`, else elan's. Never slean's
+/// ([`refuse_slean`]).
+pub fn stock_toolchain() -> Result<PathBuf, String> {
     static FOUND: OnceLock<Result<PathBuf, String>> = OnceLock::new();
     let found = FOUND.get_or_init(|| {
         let dir = match std::env::var_os("LEAN_SYSROOT") {
@@ -87,21 +93,63 @@ pub fn stock_lean() -> Option<PathBuf> {
                 format!(".elan/toolchains/leanprover--lean4---v{LEAN_VERSION}"),
             ),
         };
-        let lean = dir
-            .join("bin")
-            .join(if cfg!(windows) { "lean.exe" } else { "lean" });
-        let out = Command::new(&lean)
-            .arg("--version")
-            .output()
-            .map_err(|e| format!("{}: {e} (set LEAN_SYSROOT)", lean.display()))?;
-        let version = String::from_utf8_lossy(&out.stdout);
-        if version.contains(&format!("version {LEAN_VERSION},")) {
-            Ok(dir)
-        } else {
-            Err(format!("{} says {}", lean.display(), version.trim()))
+        let (_, version) = ask(&dir, "--version").map_err(|e| format!("{e} (set LEAN_SYSROOT)"))?;
+        if !version.contains(&format!("version {LEAN_VERSION},")) {
+            return Err(format!("{} says {version}", lean_of(&dir).display()));
         }
+        refuse_slean(&dir).map(|()| dir)
     });
-    need(&format!("stock Lean v{LEAN_VERSION}"), found.clone())
+    found.clone()
+}
+
+/// An error where the toolchain at `dir` is slean's and stock Lean's is wanted: both say the same version, and a
+/// check that compares slean with itself finds everything equal. Its `lean` is asked: stock Lean's does
+/// not know `--slean-version`.
+pub fn refuse_slean(dir: &Path) -> Result<(), String> {
+    match ask(dir, "--slean-version")? {
+        (true, slean) => Err(format!(
+            "{} is slean's ({slean}): stock Lean's is wanted",
+            lean_of(dir).display()
+        )),
+        (false, _) => Ok(()),
+    }
+}
+
+/// The `lean` of the toolchain at `dir`.
+fn lean_of(dir: &Path) -> PathBuf {
+    let lean = if cfg!(windows) { "lean.exe" } else { "lean" };
+    dir.join("bin").join(lean)
+}
+
+/// Whether the `lean` of the toolchain at `dir` knows `option`, and what it prints.
+fn ask(dir: &Path, option: &str) -> Result<(bool, String), String> {
+    let lean = lean_of(dir);
+    let out = Command::new(&lean).arg(option).output();
+    let out = out.map_err(|e| format!("{}: {e}", lean.display()))?;
+    let said = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    Ok((out.status.success(), said))
+}
+
+/// Fails the calling test where `got` isn't what stock Lean prints for the program at `program` (from the
+/// tree's root), run with `lean --run`: asked each time, so that nothing recorded can be slean's own.
+pub fn as_in_stock(program: &str, got: &str) {
+    let Some(stock) = stock_lean() else {
+        return;
+    };
+    let out = Command::new(stock.join("bin").join("lean"))
+        .arg("--run")
+        .arg(root().join(program))
+        .env_remove("LEAN_PATH")
+        .output()
+        .expect("stock Lean runs");
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success() && said.is_empty(), "{program}: {said}");
+    let want = String::from_utf8_lossy(&out.stdout);
+    for (n, (g, w)) in got.lines().zip(want.lines()).enumerate() {
+        assert_eq!(g, w, "slean's and stock Lean's line {} of {program}", n + 1);
+    }
+    let lines = |text: &str| text.lines().count();
+    assert_eq!(lines(got), lines(&want), "the lines of {program}");
 }
 
 /// Lean's own sources, its test suite included, at `target/lean4`.
@@ -260,6 +308,20 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// spec 004 FR71: slean's toolchain is refused where stock Lean's is wanted, whatever its version says, and
+    /// stock Lean's is not.
+    #[test]
+    fn slean_is_not_stock_lean() {
+        let (Some(slean), Some(stock)) = (super::slean_toolchain(), super::stock_lean()) else {
+            return;
+        };
+        let version = |dir: &Path| super::ask(dir, "--version").unwrap().1;
+        assert_eq!(version(&slean), version(&stock));
+        let refused = super::refuse_slean(&slean).unwrap_err();
+        assert!(refused.contains("slean's"), "{refused}");
+        super::refuse_slean(&stock).unwrap();
     }
 
     /// spec 004 FR71: a test that does not find what it needs fails, saying what and how to skip it;

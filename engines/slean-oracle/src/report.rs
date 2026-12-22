@@ -298,61 +298,44 @@ pub fn is_slower(was: u64, n: u64) -> bool {
     n >= was + SLOWER_BY && n >= was + was / 4
 }
 
+/// The fewest user-space instructions slean's side of each item retired in a cycle so far, by mode and id.
+pub type Lowest = BTreeMap<String, u64>;
+
 /// spec 040 FR101: the items of `now` whose slean side retired a quarter more user-space instructions than
-/// in `before`, and [`SLOWER_BY`] more, the worst first: what each took, and what the reference takes.
-pub fn slower(before: &Report, now: &Report) -> Vec<String> {
-    let took = |r: &ItemResult| r.slean_usage.and_then(|u| u.instructions);
-    let of = |r: &ItemResult| (r.mode.name(), r.id.clone());
-    let earlier: BTreeMap<_, u64> = before
-        .results
-        .iter()
-        .filter_map(|r| Some((of(r), took(r)?)))
-        .collect();
+/// `lowest` has, and [`SLOWER_BY`] more, the worst first: what each took, and what the reference takes.
+/// `lowest` has the counts of `now` then: each lower one, a new item's, and that of an item named here, which
+/// is named once. An item this run leaves out or does not count keeps its count.
+pub fn slower(lowest: &mut Lowest, now: &Report) -> Vec<String> {
     let mut worse: Vec<(f64, String)> = Vec::new();
     for r in &now.results {
-        let (Some(n), Some(&was)) = (took(r), earlier.get(&of(r))) else {
+        let Some(n) = r.slean_usage.and_then(|u| u.instructions) else {
             continue;
         };
-        if !is_slower(was, n) {
-            continue;
+        let kept = lowest
+            .entry(format!("{} {}", r.mode.name(), r.id))
+            .or_insert(n);
+        let was = *kept;
+        if is_slower(was, n) {
+            let g = |n: u64| n as f64 / 1e9;
+            let reference = r.reference_usage.and_then(|u| u.instructions);
+            let reference =
+                reference.map_or(String::new(), |r| format!(", the reference {:.1}", g(r)));
+            worse.push((
+                n as f64 / was as f64,
+                format!(
+                    "{}: {:.1} to {:.1} G instructions{reference}",
+                    r.id,
+                    g(was),
+                    g(n)
+                ),
+            ));
+            *kept = n;
+        } else {
+            *kept = was.min(n);
         }
-        let g = |n: u64| n as f64 / 1e9;
-        let reference = r.reference_usage.and_then(|u| u.instructions);
-        let reference = reference.map_or(String::new(), |r| format!(", the reference {:.1}", g(r)));
-        let times = n as f64 / was as f64;
-        worse.push((
-            times,
-            format!(
-                "{}: {:.1} to {:.1} G instructions{reference}",
-                r.id,
-                g(was),
-                g(n)
-            ),
-        ));
     }
     worse.sort_by(|a, b| b.0.total_cmp(&a.0));
     worse.into_iter().map(|(_, line)| line).collect()
-}
-
-/// spec 040 FR101: `now` with the count of `before` where that was lower and `now`'s isn't told as slower
-/// ([`is_slower`]) or is missing: what the next run is compared with. Compared with the last run alone,
-/// an item that takes a fifth more each time would never be told.
-pub fn with_lowest(before: &Report, mut now: Report) -> Report {
-    let of = |r: &ItemResult| (r.mode.name(), r.id.clone());
-    let earlier: BTreeMap<_, u64> = before
-        .results
-        .iter()
-        .filter_map(|r| Some((of(r), r.slean_usage?.instructions?)))
-        .collect();
-    for r in &mut now.results {
-        if let (Some(&was), key) = (earlier.get(&of(r)), &mut r.slean_usage)
-            && let Some(u) = key
-            && u.instructions.is_none_or(|n| was < n && !is_slower(was, n))
-        {
-            u.instructions = Some(was);
-        }
-    }
-    now
 }
 
 fn indent(s: &str) -> String {
@@ -399,13 +382,15 @@ mod tests {
                 })
                 .collect(),
         };
-        let before = report(&[
+        let first = report(&[
             ("cbv", Some(23)),
             ("small", Some(4)),
             ("large", Some(100)),
             ("other", Some(20)),
             ("uncounted", None),
         ]);
+        let mut lowest = super::Lowest::new();
+        assert!(super::slower(&mut lowest, &first).is_empty());
         let now = report(&[
             ("small", Some(9)),
             ("large", Some(124)),
@@ -416,20 +401,27 @@ mod tests {
         ]);
         let cbv = "cbv: 23.0 to 56.0 G instructions, the reference 34.0";
         let other = "other: 20.0 to 26.0 G instructions, the reference 34.0";
-        assert_eq!(super::slower(&before, &now), [cbv, other]);
-        assert!(super::slower(&now, &now).is_empty());
-        // What the next run is compared with: the lowest, but for what was told.
-        let kept = super::with_lowest(&before, now);
-        let kept: Vec<_> = (kept.results.iter())
-            .map(|r| r.slean_usage.unwrap().instructions.unwrap() / 1_000_000_000)
+        assert_eq!(super::slower(&mut lowest, &now), [cbv, other]);
+        assert!(super::slower(&mut lowest, &now).is_empty(), "named once");
+        // A cycle that leaves an item out, or does not count it, forgets nothing: a fifth more each time
+        // is told against the lowest.
+        assert!(super::slower(&mut lowest, &report(&[("other", None)])).is_empty());
+        let later = report(&[("large", Some(148)), ("cbv", Some(50))]);
+        let large = "large: 100.0 to 148.0 G instructions, the reference 34.0";
+        assert_eq!(super::slower(&mut lowest, &later), [large]);
+        let kept: Vec<_> = lowest
+            .iter()
+            .map(|(k, n)| (&**k, n / 1_000_000_000))
             .collect();
-        assert_eq!(kept, [4, 100, 26, 56, 99, 99]);
-        let counts_nothing = report(&[("cbv", None)]);
-        let kept = super::with_lowest(&before, counts_nothing);
-        assert_eq!(
-            kept.results[0].slean_usage.unwrap().instructions,
-            Some(23_000_000_000)
-        );
+        let want = [
+            ("elab cbv", 50),
+            ("elab large", 148),
+            ("elab new", 99),
+            ("elab other", 26),
+            ("elab small", 4),
+            ("elab uncounted", 99),
+        ];
+        assert_eq!(kept, want);
     }
 
     /// spec 028 DEC-9: a passing item's explained differences are named as such ("pass

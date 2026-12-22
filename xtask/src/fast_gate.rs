@@ -246,7 +246,7 @@ pub const UNIT_TESTS_UNLINKED: &[(&str, &str)] = &[];
 /// (`lean_alloc_object`, `lean_mk_string_unchecked`, ...).
 pub const UNIT_TEST_FEATURES: &[(&str, &str)] = &[
     ("slean-rt-core", "abi"),
-    // its lib tests (the AOT library's among them) link Lean's runtime
+    // its lib tests link Lean's runtime
     ("slean-driver", "slean-runtime"),
     // tests/unit links the runtime as slean's binary does
     ("slean-lean", "test-runtime"),

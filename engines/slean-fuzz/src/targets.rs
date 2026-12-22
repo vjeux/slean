@@ -201,7 +201,7 @@ pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
 
 /// A built part's module data read as far as the pack's reader answers for it: its arrays, and
 /// each extension's entries built from the pack where they were deferred ([`slean_lean`]'s
-/// `deferred_entries`). The objects' types are the writer's: a pack whose rows are well formed but
+/// `pack_read::build`). The objects' types are the writer's: a pack whose rows are well formed but
 /// not the module data's shapes is no part of this boundary, as an `.olean`'s objects are not
 /// (validated, then trusted).
 fn read_module_data(md: &lean_types::lean::environment::ModuleData) {
@@ -224,9 +224,7 @@ fn read_module_data(md: &lean_types::lean::environment::ModuleData) {
             continue;
         }
         let es = lean_obj::LArray::<lean_obj::Obj>::from_obj(pair.field(1).clone());
-        if slean_lean::env::pack_read::is_deferred_marker(&es) {
-            let _ = slean_lean::env::pack_read::deferred_entries(&es);
-        }
+        let _ = slean_lean::env::pack_read::build(&es);
     }
 }
 

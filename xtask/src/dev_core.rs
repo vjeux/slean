@@ -32,7 +32,8 @@ pub(crate) enum Got {
 /// checked against it before any build, `lean_src::vendored`) with C headers whose tree digest is
 /// `headers` (the static archives' ABI): the Lean version, those digests, the pack format and the
 /// CDN's revision (a core, like the CDN's packs, serves every binary of its pack revision: a change
-/// that leaves older packs unreadable bumps one, spec 035 FR22), what the core pack holds
+/// that leaves older packs unreadable bumps one, spec 035 FR22), the number of what a slean writes (spec 017
+/// FR73: no other slean reads it), what the core pack holds
 /// (`release::CORE_PACK_LAYOUT`), the library build's definition (this module's and
 /// `library_src`'s code), and `compiler`, the key of the sources of the compiler that builds it ([`compiler_key`]).
 fn key_of(stdlib: &str, headers: &str, compiler: &str) -> String {
@@ -45,6 +46,7 @@ fn key_of(stdlib: &str, headers: &str, compiler: &str) -> String {
         &slean_pack::format::MAGIC,
         &slean_pack::format::REVISION.to_le_bytes(),
         &slean_pack::cdn::REVISION.to_le_bytes(),
+        slean_base::made::number(),
         &crate::release::CORE_PACK_LAYOUT.to_le_bytes(),
         include_str!("library_src.rs").as_bytes(),
         include_str!("dev_core.rs").as_bytes(),
@@ -56,7 +58,8 @@ fn key_of(stdlib: &str, headers: &str, compiler: &str) -> String {
 }
 
 /// spec 004 FR53: what a core shares with every toolchain that reads it: the Lean version, the
-/// vendored sources' and headers' digests, the pack format and the CDN's revision. [`key_of`] adds
+/// vendored sources' and headers' digests, the pack format, the CDN's revision and the number of what a
+/// slean writes (spec 017 FR73). [`key_of`] adds
 /// what changes what a core holds but not whether it reads: the compiler of the archives' objects,
 /// [`crate::release::CORE_PACK_LAYOUT`] (bumped for each elaborator change a core's modules show)
 /// and the library build's definition.
@@ -69,6 +72,7 @@ fn sources_of(stdlib: &str, headers: &str) -> String {
         &slean_pack::format::MAGIC,
         &slean_pack::format::REVISION.to_le_bytes(),
         &slean_pack::cdn::REVISION.to_le_bytes(),
+        slean_base::made::number(),
     ] {
         h = slean_base::hash::fnv1a(h, &(part.len() as u64).to_le_bytes());
         h = slean_base::hash::fnv1a(h, part);

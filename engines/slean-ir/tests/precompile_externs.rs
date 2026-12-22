@@ -68,8 +68,7 @@ fn built_modules_need_c_for_the_externs_slean_cannot_call() {
             "slean_fr21_ir_defined".to_string(),
         ])
     );
-    let misdeclared =
-        |m: &(std::path::PathBuf, Name)| slean_ir::misdeclared_externs(&m.0, &m.1).unwrap();
+    let misdeclared = |m: &(std::path::PathBuf, Name)| slean_ir::misdeclared(&m.0, &m.1).unwrap();
     assert!(misdeclared(&pure).is_empty() && misdeclared(&ffi).is_empty());
     let mut errors = misdeclared(&wrong);
     errors.sort();

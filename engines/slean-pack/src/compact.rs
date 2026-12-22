@@ -3025,7 +3025,7 @@ mod tests {
     /// byte the raw pack its decoding into memory gives, and the file is exactly that long.
     #[test]
     fn a_compact_pack_decodes_into_a_file_as_into_memory() {
-        let c = include_bytes!("../tests/data/pk2.1-sample.slean").to_vec();
+        let c = encode(&Pack::open(Arc::new(sample())).unwrap(), 3).unwrap();
         let in_memory = decode_owned(c.clone()).unwrap();
         let d = std::env::temp_dir().join(format!("slean-pack-decode-file-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
@@ -3060,32 +3060,20 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// spec 017 DEC-11, spec 035 FR22: a pk2.1 object (its expressions in the 24-byte rows of
-    /// the packs written before the split rows, compact-encoded before them) unpacks to the same
-    /// bytes however its rows are cut, and they are its raw pack's (its content id holds).
+    /// spec 017 FR73: a pack that a slean with another number made is not read, raw or compact.
     #[test]
-    fn a_pk2_1_object_decodes_the_same_however_its_rows_are_cut() {
-        let c = include_bytes!("../tests/data/pk2.1-sample.slean").to_vec();
-        let raw = decode(&c).unwrap();
-        let pack = Pack::open(Arc::new(raw.clone())).unwrap();
-        let (b, n) = pack.section(SectionKind::Expr).unwrap();
-        assert_eq!(b.len() as u64, 24 * n, "24-byte rows");
-        for rows in [1, 2, 5, 1 << 20] {
-            for depth in [1, 4, 1 << 14] {
-                for depth_run in [1, 3, usize::MAX] {
-                    let cut = Cut {
-                        rows,
-                        depth,
-                        depth_run,
-                    };
-                    assert_eq!(
-                        decode_cut(Arc::new(c.clone()), cut, false, in_memory).unwrap(),
-                        raw,
-                        "{rows} {depth} {depth_run}"
-                    );
-                }
-            }
-        }
+    fn a_pack_of_another_number_is_not_read() {
+        let raw = sample();
+        let c = encode(&Pack::open(Arc::new(raw.clone())).unwrap(), 3).unwrap();
+        let as_another = |bytes: &[u8]| {
+            let mut b = bytes.to_vec();
+            b[crate::format::MADE_AT] ^= 1;
+            Arc::new(b)
+        };
+        let made = Some(crate::raw::Error::Made);
+        assert_eq!(Pack::open(as_another(&raw)).err(), made);
+        assert_eq!(Pack::open_compact(as_another(&c)).err(), made);
+        assert!(decode(&as_another(&c)).is_err());
     }
 
     /// spec 017 FR52: the unpack gives the same bytes however its expression rows are cut for its

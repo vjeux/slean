@@ -328,7 +328,7 @@ fn compiled_code_runs_in_a_session_that_recorded_no_environment() {
 /// declaration the code reads (another module's environment: `Real.termπ._closed_2`, read by a
 /// notation's compiled parser) reads it with an environment that holds it, one another session
 /// recorded, instead of raising `unknown declaration` (which no release build unwinds through
-/// compiled code: a session server aborted with every session it ran); its value is still the
+/// compiled code: the process aborted with every session it ran); its value is still the
 /// running session's.
 #[test]
 fn compiled_code_reads_a_declaration_its_sessions_environment_lacks() {
@@ -688,8 +688,9 @@ fn an_import_whose_compiled_code_ran_is_kept() {
 }
 
 /// The test's declarations as an environment registered for the process (`register_env`, its
-/// number `.0`): a stub closure made on it carries that number, and runs on it.
-struct Registered(AtomicUsize, Decls);
+/// number `.0`): a stub closure made on it carries that number, and runs on it. How often it was asked
+/// for the function of one is counted in `.2`.
+struct Registered(AtomicUsize, Decls, Arc<AtomicUsize>);
 
 impl Registered {
     /// `decls` registered: the environment, its number set.
@@ -700,6 +701,7 @@ impl Registered {
                 decls,
                 codes: imported(),
             },
+            Default::default(),
         ));
         let i = slean_ir::interp::register_env(env.clone());
         env.0.store(i, Ordering::Relaxed);
@@ -746,7 +748,18 @@ impl Env for Registered {
                 decls: self.1.decls.clone(),
                 codes: self.1.codes.clone(),
             },
+            self.2.clone(),
         )))
+    }
+    unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
+        self.2.fetch_add(1, Ordering::Relaxed);
+        self.code(abi::lean_unbox(o) as FnId).unwrap()
+    }
+}
+
+impl JitEnv for Registered {
+    fn body(&self, f: &Name) -> Option<Arc<Decl>> {
+        self.1.body(f)
     }
 }
 
@@ -806,4 +819,108 @@ fn a_stub_closure_leaves_the_sessions_recorded_environment() {
         own.identity(),
         "the session's environment, not the closure's"
     );
+}
+
+/// The function a closure runs.
+fn function_of(closure: Obj) -> usize {
+    // SAFETY: a live closure.
+    unsafe { (*(closure as *const abi::lean_closure_object)).m_fun as usize }
+}
+
+/// The closure `c` applied to one more argument, the one it lacks.
+fn apply(c: Obj) -> usize {
+    // SAFETY: a live closure, with a reference for the call.
+    unsafe {
+        abi::lean_inc(c);
+        abi::lean_unbox(abi::lean_apply_n(c, 1, [abi::lean_box(1)].as_mut_ptr()))
+    }
+}
+
+/// `<name>.f x y := x` and `<name>.mk x := pap <name>.f x`, in an environment of their own.
+fn makes_closures(name: &str) -> (Arc<Registered>, [Name; 2]) {
+    let names = ["f", "mk"].map(|s| Name::from_dotted(&format!("{name}.{s}")));
+    let param = |x| Param {
+        x,
+        borrow: false,
+        ty: IrType::Object,
+    };
+    let decl = |name: &Name, params, instrs, result| {
+        let d = Decl::Fdecl {
+            name: name.clone(),
+            params,
+            ty: IrType::Object,
+            body: FnBody {
+                instrs,
+                term: Terminal::Ret(Arg::Var(result)),
+            },
+            info: info(2),
+        };
+        (name.clone(), Arc::new(d))
+    };
+    let pap = Expr::Pap(names[0].clone(), vec![Arg::Var(1)]);
+    let env = Registered::new(HashMap::from([
+        decl(&names[0], vec![param(1), param(2)], vec![], 1),
+        decl(
+            &names[1],
+            vec![param(1)],
+            vec![Instr::Vdecl(2, IrType::Object, pap)],
+            2,
+        ),
+    ]));
+    (env, names)
+}
+
+/// The entry of `f`, compiled as the interpreter compiles it once it ran often.
+fn entry_of(env: &Arc<Registered>, f: &Name) -> usize {
+    let code = env.code(intern(f)).unwrap();
+    slean_ir::jit::compile_hot(env.clone(), &code, &Default::default());
+    code.jit_code().expect("compiled").unboxed
+}
+
+/// spec 015 FR86: saved, a closure over code compiled just in time is the interpreter's own over the same
+/// function, with the same arguments, in the environment that compiled it.
+#[test]
+fn a_closure_over_compiled_code_is_saved_as_the_interpreters() {
+    setup();
+    bind(0);
+    let (env, [f, _]) = makes_closures("Saved");
+    let entry = entry_of(&env, &f);
+    let made = slean_ir::interp::with_interpreter(env, None, |i| {
+        i.pap(intern(&f), &mut [abi::lean_box(7)])
+    });
+    assert_eq!(function_of(made), entry);
+    // SAFETY: live closures.
+    let saved = |c| unsafe { slean_ir::interp::stub_of_compiled(c) };
+    let stub = saved(made).expect("a closure of the interpreter's");
+    assert!(slean_ir::interp::is_stub_fn(function_of(stub)));
+    assert_eq!((apply(stub), apply(made)), (7, 7));
+    assert!(saved(stub).is_none());
+}
+
+/// spec 015 FR85: a closure over a function runs its compiled code, whoever makes the closure and
+/// whenever: the interpreter, which found no native code for the function at first; compiled code; and one
+/// made before the function was compiled, whose stub looks its function up once.
+#[test]
+fn a_closure_runs_its_functions_compiled_code_whenever_it_was_made() {
+    setup();
+    bind(0);
+    let (env, [f, mk]) = makes_closures("Late");
+    slean_ir::interp::with_interpreter(env.clone(), None, |i| {
+        let make = |x: usize| i.call_values(intern(&mk), &[abi::lean_box(x) as u64]) as Obj;
+        let early = make(7);
+        assert!(slean_ir::interp::is_stub_fn(function_of(early)));
+        assert_eq!((apply(early), apply(early)), (7, 7));
+        let entry = entry_of(&env, &f);
+        let late = [make(8), i.pap(intern(&f), &mut [abi::lean_box(9)])];
+        assert_eq!(late.map(function_of), [entry; 2], "the interpreter's");
+        assert_eq!((apply(early), late.map(apply)), (7, [8, 9]));
+        assert_eq!(env.2.load(Ordering::Relaxed), 1, "looked up once");
+
+        // SAFETY: native code of a function taking and returning an object, kept for the process.
+        let native =
+            unsafe { std::mem::transmute::<usize, extern "C" fn(Obj) -> Obj>(entry_of(&env, &mk)) };
+        let of_native = native(abi::lean_box(10));
+        assert_eq!(function_of(of_native), entry, "compiled code's");
+        assert_eq!(apply(of_native), 10);
+    });
 }

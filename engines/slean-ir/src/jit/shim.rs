@@ -3,7 +3,7 @@
 //! among them specializations (`_spec_`) that Lean's own modules created and the plugin's
 //! compilation reused (the specializer's cache), which the all-Rust binary does not define.
 //! Before the plugin is loaded, the functions it imports that this process lacks are compiled
-//! ahead of time from their IR (the toolchain's `.ir` files), closed over their callees the
+//! from their IR (the toolchain's `.ir` files), closed over their callees the
 //! process lacks too, into a shared library loaded globally first, so that the plugin's
 //! references resolve to it. The library is cached, by the symbols it defines, the
 //! compiler and the IR it was compiled from.
@@ -22,8 +22,7 @@ use crate::types::{Callable, Decl};
 /// The symbols a shared object or executable `path` imports, by their C names: an ELF file's
 /// undefined dynamic symbols, a Mach-O file's undefined symbols without the leading underscore
 /// (spec 035 FR7, FR10). The file is mapped rather than read: its symbol tables are a small part
-/// of it, and every process loading an ahead-of-time library reads them (spec 015 FR18), a
-/// Mathlib-scale library's hundreds of megabytes included.
+/// of it.
 pub fn undefined_symbols(path: &Path) -> Result<Vec<String>, String> {
     use cranelift_object::object::BinaryFormat;
     use cranelift_object::object::read::{Object, ObjectSymbol};
@@ -403,7 +402,7 @@ fn build_for(
         &dir,
         exe.is_some(),
     )
-    .and_then(|objs| crate::jit::aot::link_shared_sealed_with(&objs, &lib, key, &extra));
+    .and_then(|objs| crate::jit::aot::link_shared_with(&objs, &lib, key, &extra));
     let _ = std::fs::remove_dir_all(&dir);
     built?;
     Ok(Some((lib, name)))
@@ -534,7 +533,7 @@ pub fn compile_objects(
     }));
     let env: Arc<dyn JitEnv> = Arc::new(env);
     let jobs = slean_base::concurrency::budget();
-    crate::jit::aot::compile_modules(env, &mods, dir, jobs).map(|(objs, _)| objs)
+    super::aot::compile_modules(env, &mods, dir, jobs).map(|(objs, _)| objs)
 }
 
 /// The constants among a shim's declarations `decls` (those without parameters, closed terms
@@ -573,7 +572,7 @@ fn constants_by_module(
 /// modules are files or held in its package pack (a release, spec 035 FR8), which [`FileEnv`] reads
 /// module by module. Never `$LEAN_PATH`: Lean's binary has the functions of its own modules, not of
 /// the user's, and a library that lacks those does not load there.
-pub(crate) fn search_path() -> Vec<PathBuf> {
+pub fn search_path() -> Vec<PathBuf> {
     let root = crate::abi::toolchain_dir_known();
     root.map(|r| r.join("lib").join("lean"))
         .into_iter()
@@ -662,103 +661,10 @@ pub fn soname_stub(dir: &Path, name: &str, key: &crate::jit::seal::Key) -> Resul
 fn load_soname_stubs(cache: &Path, key: &crate::jit::seal::Key) -> Result<(), String> {
     for name in LEAN_SONAMES {
         if !crate::abi::is_loaded(name) {
-            crate::jit::seal::open_with(key, &soname_stub(&cache.join("sonames"), name, key)?)?;
+            crate::jit::seal::load_with(key, &soname_stub(&cache.join("sonames"), name, key)?)?;
         }
     }
     Ok(())
-}
-
-/// The note next to the ahead-of-time library `lib` naming the shim it needs: `<lib>.shim`.
-pub fn library_note(lib: &Path) -> PathBuf {
-    let mut p = lib.as_os_str().to_owned();
-    p.push(".shim");
-    PathBuf::from(p)
-}
-
-/// spec 015 FR13 with FR18: when the ahead-of-time library `lib`, just linked, calls functions or
-/// module initializers of Lean's own libraries that this process (`has`, the slean that will load
-/// it) lacks natively, as it does those slean has ported to Rust and dropped from its binary, the
-/// library would not load: their shim is built in `cache` (from their IR in `search_path`, sealed
-/// under `key`) and the library's note names it. Otherwise the note is removed. Returns the shim.
-pub fn note_library_shim(
-    lib: &Path,
-    search_path: &[PathBuf],
-    cache: &Path,
-    has: &dyn Fn(&str) -> bool,
-    key: &crate::jit::seal::Key,
-) -> Result<Option<PathBuf>, String> {
-    let note = library_note(lib);
-    let _ = std::fs::remove_file(&note);
-    let Some((shim, name)) = build(lib, search_path, cache, has, key)? else {
-        return Ok(None);
-    };
-    std::fs::write(&note, format!("{name}\n")).map_err(|e| format!("{}: {e}", note.display()))?;
-    Ok(Some(shim))
-}
-
-/// This process's search path for the toolchain's IR ([`note_library_shim`], [`load_library_shim`]).
-pub fn library_search_path() -> Vec<PathBuf> {
-    search_path()
-}
-
-/// [`note_library_shim`] for this process, with the plugin shims' cache and search path.
-pub fn note_shim_for_library(lib: &Path, key: &crate::jit::seal::Key) -> Result<(), String> {
-    let cache = cache_dir().ok_or("no cache directory for shims")?;
-    // What the library can bind: not the functions the JIT compiled and registered here, which
-    // no symbol table holds (the shim compiles them again for it).
-    let has = |s: &str| crate::abi::bindable(s);
-    note_library_shim(lib, &search_path(), &cache, &has, key).map(|_| ())
-}
-
-/// Before the ahead-of-time library `lib` is loaded: the shim of what this process lacks of what
-/// the library imports, loaded from `cache` and initialized; nothing when it lacks nothing. What
-/// it lacks (`has`, of the functions and module initializers the library imports) names the shim
-/// ([`shim_name`]): the one the library's note names serves when it is that one and its seal
-/// holds (spec 003 FR14); otherwise it is built now (or found in `cache`, from the IR in
-/// `search_path`) and the note names it. What the process that linked the library lacked decided
-/// its note, and a process can lack more (bsd-further's library, noted without a shim, failed to
-/// load in `lean`: `undefined symbol: l_System_SearchPath_toString`). The library's symbol table is
-/// read once: a note checked by parsing the shim for every symbol the process could not bind,
-/// those the shim never defines among them (`__gmon_start__`), was never taken, and each `lean`
-/// built the shim's name again, reading the table twice (25 M instructions of a Mathlib-scale
-/// library's 31 M load).
-pub fn load_library_shim(
-    lib: &Path,
-    search_path: &[PathBuf],
-    cache: &Path,
-    has: &dyn Fn(&str) -> bool,
-    key: &crate::jit::seal::Key,
-) -> Result<(), String> {
-    // spec 003 FR14: what the library imports is read only from a library sealed under this user's
-    // key; one that is not is refused here, before any of it is read.
-    crate::jit::seal::verify_with(key, lib)?;
-    // The runtime functions its initializer's run needs, bound to this process's (the first native
-    // code of a process may be this library's).
-    crate::abi::load_process()?;
-    let undefined = undefined_symbols(lib)?;
-    let Some(name) = shim_name(&undefined, search_path, has, "SleanPluginShim")? else {
-        return Ok(());
-    };
-    let note = library_note(lib);
-    let mut shim = cache.join(format!("{name}{}", std::env::consts::DLL_SUFFIX));
-    let noted = std::fs::read_to_string(&note).is_ok_and(|t| t.trim() == name.to_string());
-    if !noted || crate::jit::seal::verify_with(key, &shim).is_err() {
-        let what = lib.display().to_string();
-        let Some((built, _)) = build_for(&undefined, &what, search_path, cache, has, key, None)?
-        else {
-            return Ok(());
-        };
-        std::fs::write(&note, format!("{name}\n"))
-            .map_err(|e| format!("{}: {e}", note.display()))?;
-        shim = built;
-    }
-    crate::jit::seal::load_with(key, &shim)?;
-    let init = crate::name::module_init_fn_name(&name, None, IrPhases::All);
-    match crate::abi::run_initializer(&init, true) {
-        None => Err(format!("{}: no {init}", shim.display())),
-        Some(false) => Err(format!("{}: its initializer failed", shim.display())),
-        Some(true) => Ok(()),
-    }
 }
 
 /// Before `plugin` is loaded: the SONAME-only stubs of Lean's shared libraries loaded, so that the
@@ -967,7 +873,7 @@ mod soname_tests {
         for _ in 0..3 {
             assert!(!crate::abi::is_loaded(&name));
         }
-        crate::abi::open_library(&lib).expect("it loads");
+        crate::abi::load_library(&lib).expect("it loads");
         assert!(crate::abi::is_loaded(&name));
         let _ = std::fs::remove_dir_all(&dir);
     }

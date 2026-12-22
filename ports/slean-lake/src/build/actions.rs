@@ -42,10 +42,8 @@ pub(crate) fn spawn(cmd: &str, args: Vec<String>, env: Vec<(&str, String)>) -> S
 }
 
 /// spec 031 FR66, spec 044 FR1: `lean args` with `env` run as a session of a worker, as
-/// `IO.Process.output` reports it; `None` when the module's `lean` must be spawned (on Linux, a
-/// session of the per-user session server of the build's environment, spec 044 FR23): no worker
-/// ran it, or its
-/// output is not UTF-8 (which `IO.Process.output` reports as an error, which the spawned `lean` then
+/// `IO.Process.output` reports it; `None` when the module's `lean` must be spawned: no worker ran
+/// it, or its output is not UTF-8 (which `IO.Process.output` reports as an error, which the spawned `lean` then
 /// gives).
 fn worker_output(
     lean: &str,

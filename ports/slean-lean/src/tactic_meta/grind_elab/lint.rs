@@ -93,7 +93,7 @@ pub(crate) fn ext_get_state(o: &Obj, env: LeanEnvironment) -> NameSet {
         .into_obj(),
     );
     let st = lean_obj::retype::<_, lean_types::Prod<lean_types::List<Name>, NameSet>>(
-        crate::env::environment::persistent_get_state_export(
+        crate::env::environment::persistent_get_state(
             lean_obj::retype(inst),
             lean_obj::retype_ref(&e),
             env,

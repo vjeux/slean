@@ -1,13 +1,13 @@
 //! spec 004 FR76: Mathlib built by one `lake build`, as a user of Mathlib does: its dependencies are the
 //! `.olean` files of Mathlib's cache, and its modules share Lake's process, many at a time. First all of
-//! it; then two of its modules are edited, several times in a row, with a build after each edit. Every
-//! module of the first build, and every one that stock Lean or slean built again after an edit, is
-//! compared with what stock Lean's `lake build` made of the same text.
+//! it, and a project that imports it; then two of its modules are edited, several times in a row, with a
+//! build after each edit. Every module of the first build, and every one that stock Lean or slean built
+//! again after an edit, is compared with what stock Lean's `lake build` made of the same text.
 //!
-//! Dec 21: from the second module on, a process read another extension's state through Mathlib's
-//! ahead-of-time library (it kept the first module's extension indexes), and `lake build` crashed on
-//! every edit of `Mathlib/Algebra/Group/Basic.lean`; a fix beside it deadlocked the first build. Every
-//! check of Mathlib's modules compiled each by a `lean` of its own.
+//! Dec 21: from the second module on, a process read another extension's state through native code of
+//! Mathlib's (it kept the first module's extension indexes), and `lake build` crashed on every edit of
+//! `Mathlib/Algebra/Group/Basic.lean`; a fix beside it deadlocked the first build. Every check of
+//! Mathlib's modules compiled each by a `lean` of its own.
 
 use crate::util::{Args, repo_root};
 use slean_oracle::process::{self, Exit, Spec, Usage};
@@ -19,11 +19,13 @@ use std::time::{Duration, Instant};
 pub const USAGE: &str = "  mathlib-edit-check [--toolchain DIR] [--edits-only]
       Builds all of Mathlib with the slean toolchain's `lake build` (default target/slean-toolchain),
       in a copy with the dependencies' .olean files of Mathlib's cache and an empty cache of its own,
-      then edits two of its modules six times in all and builds again after each edit (--edits-only
-      builds only what the edits need first). Fails when a build does or stands still, when a
-      module that slean or stock Lean built is not what stock Lean makes of the same text, when one
-      ran in a `lean` of its own, and when all of Mathlib costs a quarter more than its cheapest build
-      on this machine (spec 004 FR76). Needs the oracle's Mathlib (`cargo xtask oracle
+      and a project of 20 modules that import it, as stock Lean does too; then edits two of its
+      modules six times in all and builds again after each edit (--edits-only builds only what the
+      edits need first, and no project). Fails when a build does or stands still, when a module that
+      slean or stock Lean built is not what stock Lean makes of the same text, when one ran in a
+      `lean` of its own, when the project costs twice stock Lean's processor time, and when all of
+      Mathlib costs a quarter more than its cheapest build on this machine (spec 004 FR76). Needs
+      the oracle's Mathlib (`cargo xtask oracle
       mathlib-modules`, once).
 ";
 
@@ -36,9 +38,6 @@ const EDITS: &[(&str, usize)] = &[
     ("Mathlib.Algebra.Group.Basic", 4),
     ("Mathlib.Order.Basic", 2),
 ];
-
-/// Mathlib's ahead-of-time library, which `lake build` links in the background when it makes one.
-const LIBRARY: &str = "libmathlib.slean.so";
 
 /// The resident memory a `lake build` on every processor may take, in KiB: 128 GiB (the oracle's own limit,
 /// 16 GiB, is one `lean`'s; 192 threads took 30, Dec 21).
@@ -174,11 +173,11 @@ impl Check {
         if whole {
             let lowest = crate::oracle::work_dir(None).join("mathlib-first-build.json");
             also.extend(slower_than_the_lowest(&lowest, &usage)?);
+            also.extend(self.a_project()?);
         }
         compared += modules.len();
         wrong.extend(differ);
         self.build("stock-first", TARGET, false)?;
-        let library = self.wait_for_the_library()?;
         for (module, times) in EDITS {
             for _ in 0..*times {
                 edits += 1;
@@ -194,12 +193,6 @@ impl Check {
                 let name = format!("edit-{edits}");
                 let ours = built(&self.build(&name, TARGET, true)?.0);
                 let secs = t.elapsed().as_secs_f64();
-                let log = std::fs::read_to_string(self.scratch.join(format!("{name}-aot.log")));
-                if library && !loaded(&log.unwrap_or_default()) {
-                    return Err(format!(
-                        "edit {edits}, of {module}: built without {LIBRARY}: this checked nothing of it"
-                    ));
-                }
                 let theirs = built(&self.build(&format!("stock-{name}"), TARGET, false)?.0);
                 if !theirs.iter().any(|m| m == module) || ours.len() < 2 {
                     return Err(format!(
@@ -236,33 +229,76 @@ impl Check {
             return Err(also.join("\n"));
         }
         println!(
-            "mathlib-edit-check: ok: {compared} modules built by `lake build`, after {edits} edits too, all stock Lean's, {} an ahead-of-time library of Mathlib's",
-            if library { "with" } else { "without" }
+            "mathlib-edit-check: ok: {compared} modules built by `lake build`, after {edits} edits too, all stock Lean's"
         );
         Ok(())
     }
 
-    /// `lake build` of `target` in slean's workspace or stock Lean's, with a user's settings but for
-    /// downloads: what it said and what it cost, or how it failed.
+    /// spec 044 FR45: a project as Mathlib's users have one, built by slean and by stock Lean, each over the
+    /// Mathlib it built: 20 modules that import all of it, every other one with `module` at its top. What
+    /// is wrong with slean's: a module that ran in a `lean` of its own, or twice stock Lean's processor time.
+    /// (Dec 22: a package that `Mathlib.Init` imports has modules of Lake's, and each file of such a project
+    /// loaded Mathlib in a process of its own.)
+    fn a_project(&self) -> Result<Vec<String>, String> {
+        const MODULES: usize = 20;
+        let mut cpu = Vec::new();
+        for (name, mathlib, slean) in [
+            ("project", &self.own, true),
+            ("stock-project", &self.stock, false),
+        ] {
+            let ws = self.scratch.join(name);
+            write_project(&ws, mathlib, MODULES)?;
+            let (said, usage) = self.build_in(&ws, name, "P", slean)?;
+            let modules = built(&said);
+            if modules.len() != MODULES {
+                return Err(format!("{name}: {MODULES} modules, and built {modules:?}"));
+            }
+            cpu.push(usage.user_s + usage.sys_s);
+            println!(
+                "mathlib-edit-check: a project of {MODULES} modules over Mathlib, by {}: {:.1} s, {:.0} s of processor time",
+                if slean { "slean" } else { "stock Lean" },
+                usage.wall_s,
+                usage.user_s + usage.sys_s
+            );
+        }
+        let mut wrong = Vec::from_iter(self.shared_lakes_process("project").err());
+        if cpu[0] > 2.0 * cpu[1] {
+            wrong.push(format!(
+                "a project of {MODULES} modules over Mathlib takes {:.0} s of processor time, stock Lean's {:.0}",
+                cpu[0], cpu[1]
+            ));
+        }
+        Ok(wrong)
+    }
+
+    /// [`Check::build_in`] slean's Mathlib, or stock Lean's.
     fn build(&self, name: &str, target: &str, slean: bool) -> Result<(String, Usage), String> {
+        let ws = if slean { &self.own } else { &self.stock };
+        self.build_in(ws, name, target, slean)
+    }
+
+    /// `lake build` of `target` in the workspace `ws`, by slean or by stock Lean, with a user's settings but
+    /// for downloads: what it said and what it cost, or how it failed.
+    fn build_in(
+        &self,
+        ws: &Path,
+        name: &str,
+        target: &str,
+        slean: bool,
+    ) -> Result<(String, Usage), String> {
         let out = self.scratch.join(format!("{name}.log"));
-        let aot = self.scratch.join(format!("{name}-aot.log"));
         let bin = self.toolchain.join("bin");
         let lake = if slean {
             let search = format!("{}:/usr/bin:/bin", bin.display());
-            clean_env(Spec::new(bin.join("lake"), &self.own))
+            clean_env(Spec::new(bin.join("lake"), ws))
                 .env("PATH", search)
                 .env("SLEAN_CDN", "0")
                 .env(
                     "SLEAN_LOG",
-                    format!(
-                        "aot={},own-process={}",
-                        aot.display(),
-                        self.own_process_log(name).display()
-                    ),
+                    format!("own-process={}", self.own_process_log(name).display()),
                 )
         } else {
-            self.reference.spec("lake", &self.stock)
+            self.reference.spec("lake", ws)
         };
         let side = if slean { "own" } else { "stock" };
         let mut lake = lake
@@ -293,8 +329,8 @@ impl Check {
     }
 
     /// spec 044 FR45: an error that names each module which the build `name` ran in a `lean` of its own:
-    /// none of Mathlib's needs one, and a module they all import that did would have every one of
-    /// them, and of the projects that import Mathlib, load its imports anew.
+    /// none of Mathlib's needs one, nor one of a project over it, and a module they all import that did
+    /// would have every one of them load its imports anew.
     fn shared_lakes_process(&self, name: &str) -> Result<(), String> {
         let log = std::fs::read_to_string(self.own_process_log(name)).unwrap_or_default();
         let lines: Vec<&str> = log.lines().collect();
@@ -305,39 +341,6 @@ impl Check {
                 lines[..n.min(20)].join("\n")
             )),
         }
-    }
-
-    /// Until the first build's background update has linked [`LIBRARY`] and stopped writing it:
-    /// `true`; `false` when the build started none. An update that fails is started again by another
-    /// build, as a user's next one would, once.
-    fn wait_for_the_library(&self) -> Result<bool, String> {
-        let dir = self.own.join(".lake/build/slean");
-        if !dir.is_dir() {
-            return Ok(false);
-        }
-        let (library, log) = (dir.join(LIBRARY), dir.join("aot.log"));
-        let t = Instant::now();
-        let (mut before, mut failed) = (None, 0);
-        while t.elapsed() < Duration::from_secs(1800) {
-            let now = library.metadata().map(|m| m.len()).ok();
-            if now.is_some() && now == before {
-                return Ok(true);
-            }
-            before = now;
-            let said = std::fs::read_to_string(&log).unwrap_or_default();
-            let errors: Vec<&str> = said.lines().filter(|l| l.starts_with("error: ")).collect();
-            if errors.len() > failed {
-                failed = errors.len();
-                let what = format!("the update of {LIBRARY} failed: {}", errors[failed - 1]);
-                if failed > 1 {
-                    return Err(format!("{what} (twice)"));
-                }
-                println!("mathlib-edit-check: {what}; built again to start another");
-                self.build("again", TARGET, true)?;
-            }
-            std::thread::sleep(Duration::from_secs(3));
-        }
-        Err(format!("{}: never linked", library.display()))
     }
 
     /// The modules of `modules` that slean's workspace holds otherwise than stock Lean's, each with its
@@ -403,6 +406,59 @@ impl Check {
     }
 }
 
+/// Writes at `ws` a workspace of `n` modules that import all of the Mathlib at `mathlib`, whose packages it
+/// shares: no network is asked for one.
+fn write_project(ws: &Path, mathlib: &Path, n: usize) -> Result<(), String> {
+    let write = |name: &str, text: &str| {
+        let file = ws.join(name);
+        std::fs::create_dir_all(file.parent().unwrap_or(ws))
+            .and_then(|()| std::fs::write(&file, text))
+            .map_err(|e| at(&file, e))
+    };
+    let read = |name: &str| {
+        let file = mathlib.join(name);
+        std::fs::read_to_string(&file).map_err(|e| at(&file, e))
+    };
+    let dir = mathlib.display();
+    write("lean-toolchain", &read("lean-toolchain")?)?;
+    write(
+        "lakefile.toml",
+        &format!(
+            "name = \"project\"\n\n[[require]]\nname = \"mathlib\"\npath = \"{dir}\"\n\n[[lean_lib]]\nname = \"P\"\nglobs = [\"P.+\"]\n"
+        ),
+    )?;
+    let mut manifest: serde_json::Value = serde_json::from_str(&read("lake-manifest.json")?)
+        .map_err(|e| format!("{dir}/lake-manifest.json: {e}"))?;
+    let packages = manifest["packages"]
+        .as_array_mut()
+        .ok_or_else(|| format!("{dir}/lake-manifest.json: no packages"))?;
+    for p in packages.iter_mut() {
+        p["inherited"] = true.into();
+    }
+    packages.push(serde_json::json!({
+        "type": "path",
+        "name": "mathlib",
+        "scope": "",
+        "dir": mathlib,
+        "manifestFile": "lake-manifest.json",
+        "configFile": "lakefile.lean",
+        "inherited": false,
+    }));
+    manifest["name"] = "project".into();
+    manifest["packagesDir"] = format!("{dir}/.lake/packages").into();
+    write("lake-manifest.json", &manifest.to_string())?;
+    for i in 0..n {
+        let import = ["import Mathlib", "module\n\npublic import Mathlib"][i % 2];
+        write(
+            &format!("P/A{i}.lean"),
+            &format!(
+                "{import}\n\ntheorem a{i} (x : ℝ) (h : 0 < x) : 0 < x ^ 2 + {i} := by positivity\nexample : (2 : ℕ) ^ {i} * 3 < 5 ^ {i} * 4 := by norm_num\n"
+            ),
+        )?;
+    }
+    Ok(())
+}
+
 fn at(p: &Path, e: std::io::Error) -> String {
     format!("{}: {e}", p.display())
 }
@@ -443,21 +499,14 @@ fn built(said: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether a build's log says that Mathlib's library was loaded.
-fn loaded(log: &str) -> bool {
-    log.lines()
-        .any(|l| l.contains("loaded ") && l.trim_end().ends_with(LIBRARY))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     /// spec 004 FR76: the check compares the modules a build says it built, objects and libraries
-    /// left out, and counts a build only when its log says that Mathlib's library was loaded, not
-    /// another's or a declined one.
+    /// left out.
     #[test]
-    fn a_mathlib_edit_counts_what_was_built_and_loaded() {
+    fn a_mathlib_edit_counts_what_was_built() {
         let said = "✔ [1761/2462] Built Mathlib.Algebra.Group.Basic (2.5s)\n\
                     ✔ [1762/2462] Built Mathlib.Algebra.Group.Basic:c.o (1s)\n\
                     ⚠ [1763/2462] Built Mathlib.GroupTheory.GroupAction.DomAct.Basic (1.1s)\n\
@@ -469,16 +518,6 @@ mod tests {
         ];
         assert_eq!(built(said), modules);
         assert!(built("Build completed successfully (2462 jobs).\n").is_empty());
-        assert!(loaded(
-            "slean: loaded /w/.lake/build/slean/libmathlib.slean.so\n"
-        ));
-        assert!(!loaded(
-            "slean: loaded /w/.lake/packages/Qq/.lake/build/slean/libQq.slean.so\n"
-        ));
-        assert!(!loaded(
-            "slean: libmathlib.slean.so declined: a module changed\n"
-        ));
-        assert!(!loaded(""));
     }
 
     /// spec 004 FR76: a build of all of Mathlib that costs a quarter more than the cheapest so far is said

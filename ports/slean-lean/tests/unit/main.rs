@@ -34,7 +34,6 @@ mod elab_scoped;
 mod env_digest_of;
 mod env_const_trie;
 mod env_fs_view;
-mod env_lazy_import;
 mod env_native_slean;
 mod env_pack_read;
 mod env_session_base;

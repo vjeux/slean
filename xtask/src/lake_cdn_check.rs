@@ -5,6 +5,8 @@ use crate::util::{Args, repo_root};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod downloads;
+
 /// `cargo xtask lake-cdn-check [--slean BIN] [--reference LAKE]`.
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["slean", "reference"])?;
@@ -31,6 +33,8 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       again rather than building it (FR4), linking the raw pack the first install kept (FR24).
       The dependency edited in its clone, a module of it failing, repaired, built by stock Lake and by
       slean again, is read and run after each build as with stock Lake alone (spec 017 DEC-12).
+      A server that gives a file of the channel wrong, old, cut off, late or not at all, builds that
+      download at once and builds killed meanwhile leave every build right (FR39).
       BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake), LAKE Lean's
       (default $LEAN_SYSROOT/bin/lake).
 ";
@@ -41,9 +45,10 @@ struct Outcome {
     err: String,
 }
 
-fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<Outcome, String> {
-    let o = Command::new(exe)
-        .args(args)
+/// `exe` with `args` in `dir`, whose environment says nothing of slean but `env`.
+fn command_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Command {
+    let mut c = Command::new(exe);
+    c.args(args)
         .current_dir(dir)
         .env_remove("SLEAN_CDN")
         // No proof-term cache (spec 017 DEC-8), whose hits and misses would make the builds compared
@@ -55,7 +60,12 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         .env_remove("SLEAN_LOG")
         .env_remove("SLEAN_OFF")
         .env_remove("SLEAN_PACK")
-        .envs(env.iter().copied())
+        .envs(env.iter().copied());
+    c
+}
+
+fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<Outcome, String> {
+    let o = command_in(dir, exe, args, env)
         .output()
         .map_err(|e| format!("{}: {e}", exe.display()))?;
     Ok(Outcome {
@@ -179,10 +189,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         .to_path_buf();
     let reference = match args.value("reference") {
         Some(r) => PathBuf::from(r),
-        None => PathBuf::from(
-            std::env::var_os("LEAN_SYSROOT").ok_or("set LEAN_SYSROOT or pass --reference")?,
-        )
-        .join("bin/lake"),
+        None => crate::util::lean_sysroot()?.join("bin/lake"),
     };
     let scratch = repo_root().join("target/lake-cdn-check");
     let _ = std::fs::remove_dir_all(&scratch);
@@ -795,6 +802,38 @@ pub fn run(args: &Args) -> Result<(), String> {
         }
     );
     failures.extend(edited_wrong);
+    // 13. Downloads that come wrong, cut off, late or not at all (spec 035 FR39): see [`downloads`].
+    let old = downloads::old_channel(&scratch, &toolchain, &dep, &rev)?;
+    let now = mirror.join(&tag);
+    let swapped = downloads::swapped_channel(&scratch, &toolchain, &now, &extra)?;
+    let setting = downloads::Setting {
+        lake: &lake,
+        reference: &reference,
+        scratch: &scratch,
+        template: &template,
+        channel: downloads::Channel { now, old, swapped },
+    };
+    let wrong = downloads::wrong(&setting)?;
+    println!(
+        "13. downloads wrong, cut, late or none {}",
+        if wrong.is_empty() {
+            "each build right, and the next one from the channel"
+        } else {
+            "WRONG"
+        }
+    );
+    failures.extend(wrong);
+    // 14. A dependency another slean compiled or installed (spec 017 FR73): see [`downloads::another_slean`].
+    let wrong = downloads::another_slean::wrong(&setting)?;
+    println!(
+        "14. a dependency of another slean's    {}",
+        if wrong.is_empty() {
+            "from the channel again, or compiled again, and read as stock Lake's"
+        } else {
+            "WRONG"
+        }
+    );
+    failures.extend(wrong);
     if failures.is_empty() {
         Ok(())
     } else {

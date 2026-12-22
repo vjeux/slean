@@ -78,7 +78,8 @@ pub fn elan_dir_name(toolchain: &str) -> String {
 
 impl Reference {
     /// The toolchain in `explicit`, or elan's copy of [`TOOLCHAIN`] (installed with elan if
-    /// missing). Fails if its commit is not [`GITHASH`], unless `allow_other` is set.
+    /// missing). Fails if its commit is not [`GITHASH`] or it is slean's (spec 004 FR71), unless
+    /// `allow_other` is set.
     pub fn locate(
         explicit: Option<&Path>,
         allow_other: bool,
@@ -123,6 +124,9 @@ impl Reference {
                 "{} is not Lean {TAG} ({version}); pass --allow-other-reference to use it anyway",
                 dir.display()
             ));
+        }
+        if !allow_other {
+            slean_test_env::refuse_slean(&dir)?;
         }
         Ok(Reference {
             dir,

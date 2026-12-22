@@ -34,6 +34,31 @@ pub enum Own {
     Apart,
     /// Nothing: a package pack of its directory may hold it.
     Unsaid,
+    /// The module is its own `.slean`, but one that a slean with another number made (spec 017 FR73):
+    /// a build makes it again, and nothing else can read it.
+    Other(PathBuf),
+}
+
+/// What a `.slean` is ([`own_by`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Is {
+    /// A pack this slean reads.
+    Pack,
+    /// A pack of another number (spec 017 FR73).
+    Other,
+    /// No pack, or no file.
+    None,
+}
+
+impl Is {
+    /// What the file that begins with `head` (104 bytes, or the whole file) is.
+    pub fn of(head: &[u8]) -> Is {
+        match (crate::raw::is_pack(head), crate::raw::is_ours(head)) {
+            (false, _) => Is::None,
+            (true, true) => Is::Pack,
+            (true, false) => Is::Other,
+        }
+    }
 }
 
 /// The one place that says which of the files holding a module is the module, which every reader
@@ -47,46 +72,46 @@ pub enum Own {
 /// (Dec 21: slean-ir had the package's first: programs and native code kept the code from before
 /// every edit. All readers had it before the `.olean` files: what stock Lean had built since was
 /// never read.)
-pub fn own_by(
-    olean: &Path,
-    exists: impl Fn(&Path) -> bool,
-    is_pack: impl Fn(&Path) -> bool,
-) -> Own {
+pub fn own_by(olean: &Path, exists: impl Fn(&Path) -> bool, is: impl Fn(&Path) -> Is) -> Own {
     let own = olean.with_extension("slean");
     if exists(olean) {
-        Own::Apart
-    } else if is_pack(&own) {
-        Own::Pack(own)
-    } else if exists(&own) {
-        Own::Apart
-    } else {
-        Own::Unsaid
+        return Own::Apart;
+    }
+    match is(&own) {
+        Is::Pack => Own::Pack(own),
+        Is::Other => Own::Other(own),
+        Is::None if exists(&own) => Own::Apart,
+        Is::None => Own::Unsaid,
     }
 }
 
 /// [`own_by`] as the file system is, unobserved.
 pub(crate) fn own_of(olean: &Path) -> Own {
-    own_by(olean, Path::exists, |p| p.is_file() && starts_a_pack(p))
+    own_by(olean, Path::exists, is)
 }
 
 /// [`own_by`] as the file system is, what it asks observed (spec 031 FR106: what a recorded `lake
 /// build` looked for, absent files included), and with the modules held in RAM (spec 017 DEC-13's
 /// in-memory build mode).
 pub(crate) fn own_observed(olean: &Path) -> Own {
-    let is_pack = |p: &Path| {
-        crate::mem_store::is_enabled() && crate::mem_store::global().contains_path(p)
-            || slean_base::observe::is_file(p) && starts_a_pack(p)
+    let is = |p: &Path| {
+        if crate::mem_store::is_enabled() && crate::mem_store::global().contains_path(p) {
+            Is::Pack
+        } else if slean_base::observe::is_file(p) {
+            is(p)
+        } else {
+            Is::None
+        }
     };
-    own_by(olean, |p| slean_base::observe::exists(p), is_pack)
+    own_by(olean, |p| slean_base::observe::exists(p), is)
 }
 
-/// Whether the file at `path` starts as a pack does.
-fn starts_a_pack(path: &Path) -> bool {
-    let mut magic = [0u8; 8];
-    std::fs::File::open(path)
-        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut magic))
-        .is_ok()
-        && crate::raw::is_pack(&magic)
+/// What the file at `path` is.
+pub fn is(path: &Path) -> Is {
+    let mut head = [0u8; crate::format::MADE_AT + 16];
+    let read =
+        std::fs::File::open(path).and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head));
+    read.map_or(Is::None, |()| Is::of(&head))
 }
 
 /// The module with key `name` ([`slean_base::modname`]) of the search-path directory `dir`, as `lean`
@@ -100,7 +125,7 @@ pub fn find(dir: &Path, name: &str) -> Option<Held> {
 pub fn find_among(dir: &Path, name: &str, others: &[PathBuf]) -> Option<Held> {
     match own_observed(&slean_base::modname::path(dir, name, "olean")) {
         Own::Pack(own) => Some(Held::Own(own)),
-        Own::Apart => None,
+        Own::Apart | Own::Other(_) => None,
         Own::Unsaid => std::iter::once(dir)
             .chain(others.iter().map(PathBuf::as_path))
             .find_map(|d| adapter::package_pack_holding(d, name).map(Held::Package)),
@@ -108,10 +133,11 @@ pub fn find_among(dir: &Path, name: &str, others: &[PathBuf]) -> Option<Held> {
 }
 
 /// [`find`] for a reader whose questions are none of a recorded build's (the
-/// compiler of a module's IR, `leanchecker`): it asks the file system unobserved.
+/// compiler of a module's IR, `leanchecker`): it asks the file system unobserved. It is given a pack of
+/// another number too, whose reading says what it is.
 pub fn find_unobserved(dir: &Path, name: &str) -> Option<Held> {
     match own_of(&slean_base::modname::path(dir, name, "olean")) {
-        Own::Pack(own) => Some(Held::Own(own)),
+        Own::Pack(own) | Own::Other(own) => Some(Held::Own(own)),
         Own::Apart => None,
         Own::Unsaid => adapter::package_pack_holding(dir, name).map(Held::Package),
     }

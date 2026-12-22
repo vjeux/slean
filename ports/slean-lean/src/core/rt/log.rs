@@ -411,7 +411,7 @@ pub fn to_linter_options<'a, H: LogM<'a>>(
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::linter::init::LinterOptionsApi as _;
     let ext = crate::lean_globals::lean::linter::init::LINTER_SETS_EXT.get();
-    let state: lean_obj::Obj = crate::env::environment::persistent_get_state_export(
+    let state: lean_obj::Obj = crate::env::environment::persistent_get_state(
         ::lean_obj::retype(
             crate::lean_globals::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
                 .get()

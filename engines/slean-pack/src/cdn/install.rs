@@ -362,7 +362,8 @@ pub struct Staged {
     dirs: Vec<StagedDir>,
     modules: usize,
     pack: Option<PathBuf>,
-    committed: bool,
+    /// Held as long as this is there ([`staging_in`]).
+    lock: std::fs::File,
 }
 
 /// One package's part of a [`Staged`] install.
@@ -375,25 +376,36 @@ struct StagedDir {
     files: usize,
 }
 
-/// The staging directories' names in the workspace's `.lake`.
+/// The staging directories' names in the workspace's `.lake`, and those of their locks with `.lock` after
+/// them.
 const STAGING: &str = "slean-cdn.";
 
-/// Removes the staging directories of `lake_dir` (a workspace's `.lake`) that another process
-/// left over an hour ago (a build killed between its prefetch and its install).
-fn clear_stale(lake_dir: &Path) {
-    let Ok(rd) = std::fs::read_dir(lake_dir) else {
-        return;
-    };
-    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
-    for e in rd.flatten() {
-        let stale = e.file_name().to_string_lossy().starts_with(STAGING)
-            && e.metadata()
-                .and_then(|m| m.modified())
-                .is_ok_and(|t| t < old);
-        if stale {
-            let _ = std::fs::remove_dir_all(e.path());
+/// spec 035 FR39: a staging directory of this process's own in `lake_dir` (a workspace's `.lake`), not
+/// made yet, and its lock, held until the install is in place or given up. Those whose lock nobody
+/// holds, which killed builds left (a raw pack of gigabytes in each), are removed.
+fn staging_in(lake_dir: &Path) -> Result<(PathBuf, std::fs::File), String> {
+    let lock_of = |root: &Path| root.with_added_extension("lock");
+    for e in std::fs::read_dir(lake_dir).into_iter().flatten().flatten() {
+        let path = e.path();
+        if !e.file_name().to_string_lossy().starts_with(STAGING) || !path.is_dir() {
+            continue;
         }
+        // (The lock is there before the directory, and goes after it.)
+        let lock = std::fs::File::options().write(true).open(lock_of(&path));
+        if lock.is_ok_and(|l| l.try_lock().is_err()) {
+            continue;
+        }
+        let _ = std::fs::remove_dir_all(&path);
+        let _ = std::fs::remove_file(lock_of(&path));
     }
+    let root = lake_dir.join(format!("{STAGING}{}", std::process::id()));
+    let at = lock_of(&root);
+    std::fs::create_dir_all(lake_dir).map_err(|e| format!("{}: {e}", lake_dir.display()))?;
+    let lock = std::fs::File::create(&at).map_err(|e| format!("{}: {e}", at.display()))?;
+    // (On a file system without locks another build may take this one's staging for a killed one's: the
+    // install then fails, and the packages are built.)
+    let _ = lock.try_lock();
+    Ok((root, lock))
 }
 
 /// `from` moved to `to`: renamed, else (another file system) copied and removed.
@@ -415,7 +427,7 @@ impl Staged {
     /// directory when it has none (one rename, so that its pack and its traces appear together),
     /// else its pack first (replacing the one there), then each file moved where Lake wrote it
     /// unless one is there (a local build wins).
-    pub fn commit(mut self) -> Result<Installed, String> {
+    pub fn commit(self) -> Result<Installed, String> {
         let mut done = Installed {
             modules: self.modules,
             pack: self.pack.clone(),
@@ -424,6 +436,13 @@ impl Staged {
         for d in &self.dirs {
             if !d.staging.exists() {
                 continue;
+            }
+            // One whose modules are of another number goes: nothing in it would be read again.
+            if outdated(&d.build) {
+                let old = d.staging.with_added_extension("old");
+                if std::fs::rename(&d.build, &old).is_ok() {
+                    let _ = std::fs::remove_dir_all(&old);
+                }
             }
             // A build directory missing, or empty (made first so that a build going on sees the
             // package as having one): the staging renamed over it.
@@ -441,17 +460,15 @@ impl Staged {
             done.written += written;
             done.kept += kept;
         }
-        let _ = std::fs::remove_dir_all(&self.root);
-        self.committed = true;
         Ok(done)
     }
 }
 
 impl Drop for Staged {
     fn drop(&mut self) {
-        if !self.committed {
-            let _ = std::fs::remove_dir_all(&self.root);
-        }
+        let _ = std::fs::remove_dir_all(&self.root);
+        let _ = std::fs::remove_file(self.root.with_added_extension("lock"));
+        let _ = self.lock.unlock();
     }
 }
 
@@ -568,9 +585,7 @@ fn stage_from(
         .first()
         .and_then(|(_, build)| build.parent())
         .ok_or("a workspace with no package")?;
-    clear_stale(lake_dir);
-    let root = lake_dir.join(format!("{STAGING}{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+    let (root, lock) = staging_in(lake_dir)?;
     let mut staged = Staged {
         dirs: packages
             .iter()
@@ -584,7 +599,7 @@ fn stage_from(
         root,
         modules: 0,
         pack: None,
-        committed: false,
+        lock,
     };
     let targets: Vec<(String, PathBuf)> = packages
         .iter()
@@ -1179,12 +1194,52 @@ fn keep_raw(cache: &Path, entry: &Entry, holders: &[&Path]) {
     let _ = std::fs::remove_file(&part);
 }
 
-/// The packages whose build directory a local build wrote into (it is not empty).
+/// The packages whose build directory a local build wrote into (it is not empty), and whose files are read.
 fn local_builds(packages: &[(String, PathBuf)]) -> Vec<&(String, PathBuf)> {
+    let built = |build: &Path| std::fs::read_dir(build).is_ok_and(|mut rd| rd.next().is_some());
     packages
         .iter()
-        .filter(|(_, build)| std::fs::read_dir(build).is_ok_and(|mut rd| rd.next().is_some()))
+        .filter(|(_, build)| built(build) && !outdated(build))
         .collect()
+}
+
+/// spec 017 FR73: whether what was built in the build directory `build` is of another number, and will be
+/// built again or come from the channel: the pack an install left, else the first module there.
+pub fn outdated(build: &Path) -> bool {
+    use crate::held::{Is, is};
+    use slean_base::observe;
+    let mut dir = build.join("lib/lean");
+    let installed = dir.join(PACK_FILE);
+    if observe::is_file(&installed) {
+        return is(&installed) == Is::Other;
+    }
+    loop {
+        let mut names = observe::read_dir_names(&dir).unwrap_or_default();
+        names.sort();
+        for path in names.iter().map(|n| dir.join(n)) {
+            match path.extension().and_then(|x| x.to_str()) {
+                Some("slean") if observe::is_file(&path) => match is(&path) {
+                    // (one that holds nothing: `crate::held::hide`)
+                    Is::None => {}
+                    other => return other == Is::Other,
+                },
+                Some("olean") => {
+                    let trace = observe::read_to_string(path.with_extension("trace"));
+                    return trace
+                        .is_ok_and(|t| slean_base::made::by(&t) == slean_base::made::By::Another);
+                }
+                _ => {}
+            }
+        }
+        let Some(below) = names
+            .iter()
+            .map(|n| dir.join(n))
+            .find(|p| observe::is_dir(p))
+        else {
+            return false;
+        };
+        dir = below;
+    }
 }
 
 /// Whether the file `key` (`<package>/<path in its build directory>`) is not in the build
@@ -1816,6 +1871,7 @@ mod tests {
             lean_githash: "0".repeat(40),
             revision: 1,
             pack: 2,
+            made: "0123456789abcdef0123456789abcdef".into(),
         };
         for off in [
             Some("0"),
@@ -1830,8 +1886,10 @@ mod tests {
             assert_eq!(
                 base_url_for(on, &ch).as_deref(),
                 Some(
-                    format!("https://github.com/{OFFICIAL_REPO}/releases/download/v4.36.0-pk2.1")
-                        .as_str()
+                    format!(
+                        "https://github.com/{OFFICIAL_REPO}/releases/download/v4.36.0-pk2.1.01234567"
+                    )
+                    .as_str()
                 ),
                 "{on:?}"
             );

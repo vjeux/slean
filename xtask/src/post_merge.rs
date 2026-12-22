@@ -18,7 +18,7 @@ pub const USAGE: &str =
       hours (default 4) it also runs mathlib-modules --strict. Each cycle measures lean-bench's
       PERF_ITEMS (instructions:u and peak RSS) against the previous cycle and bisects an item over
       +5% instructions or +10% peak RSS (`--no-perf` skips it). Then the default-path canary (spec 004
-      FR49, `cargo xtask canary`: the session server on, each run watched whole), in the build's layout
+      FR49, `cargo xtask canary`: each run watched whole), in the build's layout
       and in the release's (lib/lean/core.slean, made from the build), against its last cycles, bisecting an item over +15% wall time or +20% whole-tree Pss_Anon (`--no-canary`
       skips it). Then the multi-session memory check (spec 004 FR52): lean-bench's 40-module
       lake-parallel built cold by the `--memcheck` toolchain, lake's in-process sessions on, failing on
@@ -107,6 +107,9 @@ struct State {
     cycles: u64,
     #[serde(default)]
     checks: std::collections::BTreeMap<String, crate::checks::Ran>,
+    /// spec 040 FR101: the lowest cost of each of Lean's tests and of Mathlib's modules so far.
+    #[serde(default)]
+    lowest: std::collections::BTreeMap<String, slean_oracle::report::Lowest>,
 }
 
 /// spec 004 FR6: the lean-tests line's verdict: the tests' own (a startup gate failing is reported
@@ -286,8 +289,8 @@ fn outputs_differ(a: &Path, b: &Path) -> Vec<String> {
 }
 
 /// spec 004 FR59: each of a cycle's files ([`determinism_files`] of stdlib's Init and Std sources)
-/// compiled twice by the cycle's toolchain, in-process (a runtime and cache directory of its own
-/// each, the session server off), all at once, its outputs (`.olean` and its parts, `.ilean`, `.c`)
+/// compiled twice by the cycle's toolchain, in-process (a cache directory of its own each), all at
+/// once, its outputs (`.olean` and its parts, `.ilean`, `.c`)
 /// compared byte for byte. The files checked, and each that differed with the outputs that did.
 fn determinism_check(root: &Path, rotation: u64) -> Result<(Vec<String>, Vec<String>), String> {
     let src = root.join("stdlib/src");
@@ -332,9 +335,7 @@ fn determinism_check(root: &Path, rotation: u64) -> Result<(Vec<String>, Vec<Str
                         .arg("-c")
                         .arg(dir.join("out/m.c"))
                         .arg(src.join(f))
-                        .env("XDG_RUNTIME_DIR", dir.join("run"))
                         .env("XDG_CACHE_HOME", dir.join("cache"))
-                        .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
                         .env_remove("LEAN_PATH")
                         .current_dir(&dir)
                         .output()
@@ -603,24 +604,24 @@ pub fn has_task(main_rs: &str, name: &str) -> bool {
     main_rs.contains(&format!("Some(\"{name}\") =>"))
 }
 
-/// spec 040 FR101: `what`'s items in the report `now` cost what they did in the last cycles', of which
-/// `before` has the lowest counts; an error names the slower ones. `now` has the lowest then.
-fn no_slower(head: &str, what: &str, before: Option<Report>, now: &Path) -> Result<String, String> {
+/// spec 040 FR101: `what`'s items in the report `now` cost what they did in the cycle that took least of
+/// each, which `state` keeps; an error names the slower ones.
+fn no_slower(head: &str, what: &str, state: &mut State, now: &Path) -> Result<String, String> {
     let line = |l: String| format!("post-merge: {head}: the cost of {what}: {l}");
     let report = Report::read(now).map_err(&line)?;
-    let Some(before) = before else {
+    let lowest = state.lowest.entry(what.to_string()).or_default();
+    if lowest.is_empty() {
+        slean_oracle::report::slower(lowest, &report);
         return Ok(line("no earlier cycle's to compare".into()));
-    };
-    let slower = slean_oracle::report::slower(&before, &report);
-    let lowest = slean_oracle::report::with_lowest(&before, report);
-    lowest.write(now).map_err(&line)?;
+    }
+    let slower = slean_oracle::report::slower(lowest, &report);
     if slower.is_empty() {
-        return Ok(line("as in the last cycle".into()));
+        return Ok(line("as in the last cycles".into()));
     }
     let more = slower.len().saturating_sub(20);
     let shown = slower[..slower.len() - more].join("; ");
     Err(line(format!(
-        "SLOWER than in the last cycle: {shown}; {more} more"
+        "SLOWER than in the last cycles: {shown}; {more} more"
     )))
 }
 
@@ -1450,7 +1451,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // This run's own report: the shared reports directory also holds every other gate's on the box.
     let report = state_path().with_file_name("post-merge-lean-tests.json");
     let report_s = report.to_string_lossy().to_string();
-    let last_report = Report::read(&report).ok();
     // A gate that stops before writing its report (a startup check) leaves no stale one behind
     // (Dec 14: cycle 90 read the previous cycle's report after its startup check failed).
     let _ = std::fs::remove_file(&report);
@@ -1761,7 +1761,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .collect();
     // spec 004 FR82: every other check of xtask's and the oracle's, by its table.
     state.cycles += 1;
-    let mut table = vec![no_slower(&head, "Lean's tests", last_report, &report)];
+    let mut table = vec![no_slower(&head, "Lean's tests", &mut state, &report)];
     if !args.iter().any(|a| a == "--no-checks") {
         let due = crate::checks::run_due(&root, &head, state.cycles, &mut state.checks);
         table.extend(due);
@@ -1770,7 +1770,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let t = std::time::Instant::now();
         let mm_report = state_path().with_file_name("post-merge-mathlib.json");
         let mm_report_s = mm_report.to_string_lossy().to_string();
-        let last_mm_report = Report::read(&mm_report).ok();
         let _ = std::fs::remove_file(&mm_report);
         let mut mm_args = vec![
             "oracle",
@@ -1793,7 +1792,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             t.elapsed().as_secs(),
             mm_failing.len()
         );
-        table.push(no_slower(&head, "Mathlib", last_mm_report, &mm_report));
+        table.push(no_slower(&head, "Mathlib", &mut state, &mm_report));
         // spec 004 FR6: Mathlib modules failing since its last pass are bisected too, on a few of
         // them (Dec 15: 136 modules' .ilean broke and were bisected by hand).
         let mm_fresh = new_failures(&mm_failing, &state.mathlib_failing);
@@ -2673,9 +2672,8 @@ fn release_layout(root: &Path) -> Result<std::path::PathBuf, String> {
 
 /// spec 004 FR49: the default-path canary ([`crate::canary`]) with the cycle's toolchain in
 /// `layout`, against the band of the last cycles' highs ([`band_check`]); each measurement's
-/// numbers are printed. The cycle's first measurement (returned) also holds the checks that need
-/// no history: a served program against its run by itself ([`crate::canary::parity`]) and, in the
-/// release layout, each program against its run in the build's layout (`build`,
+/// numbers are printed. The cycle's first measurement (returned) also holds the check that needs
+/// no history: in the release layout, each program against its run in the build's layout (`build`,
 /// [`crate::canary::layout_parity`]).
 fn canary_check(
     root: &Path,
@@ -2716,13 +2714,6 @@ fn canary_check(
     let first = first.take();
     let mut lines = vec![];
     if let Some(m) = &first {
-        let served = crate::canary::parity(m);
-        if !served.is_empty() {
-            lines.push(format!(
-                "post-merge: {head}: {name} parity: the default path costs more than a `lean` by itself: {}",
-                served.join("; ")
-            ));
-        }
         if let Some(b) = build {
             let packed = crate::canary::layout_parity(b, m);
             if !packed.is_empty() {
@@ -2850,7 +2841,6 @@ mod tests {
                 wall_s: 3.3004,
                 cpu_s: 12.0,
                 pss_anon_kb: 1000,
-                alone_wall_s: None,
             },
         )]);
         assert_eq!(

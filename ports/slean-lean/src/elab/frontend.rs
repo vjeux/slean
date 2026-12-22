@@ -952,21 +952,24 @@ fn check_imports(
     setup_q: &LOption<lean_types::lean::setup::ModuleSetup>,
 ) -> Result<(), IoError> {
     use lean_types::lean::setup::ModuleSetupApi as _;
+    let result =
+        crate::elab::language::lean::types::header_parsed_snapshot_processed_result(snap.clone());
+    let result = task_get(&result);
+    let Some(r) = result.get() else {
+        return Ok(());
+    };
+    let env = r.cmd_state().env();
     let given = setup_q.get().and_then(|s| s.imports_q().get().cloned());
     let asked = match given {
         Some(imports) => imports,
         None => {
-            let header = crate::parser::safe::module::parse_header(input.clone())?;
-            let header = lean_types::init::prelude::TSyntax::mk(header.fst().clone());
+            let header =
+                crate::parser::safe::module::parse_header_again(input.clone(), env.clone())?;
+            let header = lean_types::init::prelude::TSyntax::mk(header);
             crate::elab::import::header_to_imports(header, true)
         }
     };
-    let result =
-        crate::elab::language::lean::types::header_parsed_snapshot_processed_result(snap.clone());
-    match task_get(&result).get() {
-        Some(r) => crate::elab::import::check_is_of(r.cmd_state().env(), &asked),
-        None => Ok(()),
-    }
+    crate::elab::import::check_is_of(env, &asked)
 }
 
 /// `runFrontend input opts fileName mainModuleName …`: the `lean` executable's driver — the

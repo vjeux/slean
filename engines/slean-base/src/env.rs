@@ -50,10 +50,6 @@ pub const USER_VARS: &[Entry] = &[
         "`0`: interpreted code is never compiled to native code just in time.",
     ),
     e(
-        "SLEAN_AOT",
-        "`1`: Lake compiles a workspace's packages ahead of time, in the background, and the Lean code that runs there uses that library; unset, neither (spec 015 FR4).",
-    ),
-    e(
         "SLEAN_REPL_SERVER",
         "A socket: `slean repl` sends its session to the shared REPL server there.",
     ),
@@ -78,10 +74,6 @@ pub const USER_VARS: &[Entry] = &[
 /// spec 007 FR7: what slean passes to its own processes and tests (not knobs).
 pub const INTERNAL_VARS: &[Entry] = &[
     e(
-        "SLEAN_INTERNAL_SESSION_SERVER",
-        "The session server's socket, which the language server gives the workers it spawns: such a `lean --worker` runs as a session of the server (spec 044 FR23).",
-    ),
-    e(
         "SLEAN_INTERNAL_RUNS",
         "`<process>:<descriptor>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there (spec 044 FR41).",
     ),
@@ -90,16 +82,8 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).",
     ),
     e(
-        "SLEAN_INTERNAL_NO_SESSION_SERVER",
-        "Set for a `lean` that runs by itself what it would ask the session server for (spec 044 FR23): Lake's background save of a module's snapshot (spec 043 FR7), which must not hold up the build's runs, and a measurement of the path of a platform without the server.",
-    ),
-    e(
         "SLEAN_INTERNAL_PRINT_PREFIX_PROBE",
         "Set in the `lean --print-prefix` slean-ir runs to find the toolchain, which then runs none in turn.",
-    ),
-    e(
-        "SLEAN_INTERNAL_IR_COMMIT",
-        "slean-ir's source hash, which its build script gives the compiler (AOT libraries record it).",
     ),
     e(
         "SLEAN_INTERNAL_LLVM_NATIVES_CHILD",
@@ -146,10 +130,6 @@ pub const LOG_AREAS: &[Entry] = &[
         "A run with `--incr-load`: the edit's commands, whether the commands after them were spliced from the snapshot or why not, and how each extension the edited commands changed was written in either run (spec 043 FR1).",
     ),
     e(
-        "session-server",
-        "The session server (spec 044 FR23): its global cells once set up; in a run's `lean`, the server's CPU time while the run ran and its peak memory.",
-    ),
-    e(
         "elab-shadow",
         "A build with the elab-shadow feature (spec 027 FR37): `compared <kind>` for each term the native elaborator answered and the ported elaborator elaborated again.",
     ),
@@ -182,8 +162,8 @@ pub const LOG_AREAS: &[Entry] = &[
         "When compiled code's call back or a stub closure finds no environment holding the declaration it runs and raises `unknown declaration` (spec 044 FR33): the site, the declaration, the bound session, the thread's active interpreter's and the session's recorded environment (whether each holds it), and how many recorded, stub-closure and registered environments there were and how many held it.",
     ),
     e(
-        "aot",
-        "Each ahead-of-time library: loaded, or why not; `slean build --aot`'s decisions.",
+        "native-names",
+        "Which names that imported modules export are something else's too, so that their libraries' code is not used (spec 003 FR25): for every function, or for those that call one of the names.",
     ),
     e(
         "lake-plan",
@@ -322,7 +302,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "session-bases",
-        "How many imports a `lake build` worker running sessions keeps frozen as bases that later sessions take or extend instead of importing again (default none: a server asks for some with `session_base::keep_bases`; each is never freed; spec 044 FR17).",
+        "How many imports a `lake build` worker running sessions keeps frozen as bases that later sessions take or extend instead of importing again (default none; Lake's own process: 8, of the imports two of its modules made; spec 044 FR17).",
     ),
     e(
         "session-pins",
@@ -530,10 +510,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "Checks each name unresolve answer against the one MetaM computes (a panic on a difference).",
     ),
     e(
-        "lazy-import-check",
-        "Each lazily imported state also computed at import and compared (a report on stderr).",
-    ),
-    e(
         "parallel-import-check",
         "Each state a worker computed also computed in the loop and compared (a report on stderr).",
     ),
@@ -722,12 +698,6 @@ pub fn retain_items(value: &std::ffi::OsStr, keep: impl Fn(&str) -> bool) -> Opt
     (!kept.is_empty()).then(|| kept.join(","))
 }
 
-/// spec 015 FR4, DEC-6: whether Lake builds a workspace's ahead-of-time library and anything loads
-/// it: only when asked for, with `SLEAN_AOT=1`.
-pub fn aot_asked_for() -> bool {
-    std::env::var_os("SLEAN_AOT").is_some_and(|v| v == "1")
-}
-
 /// spec 007 FR6: whether `SLEAN_DEBUG` sets `flag` (one of [`DEBUG_FLAGS`]).
 pub fn debug(flag: &str) -> bool {
     debug_assert!(
@@ -749,10 +719,10 @@ mod tests {
     /// areas not named; spaces and empty items are ignored.
     #[test]
     fn log_areas_go_to_stderr_or_their_file() {
-        let l = list(" jit , session-server=/tmp/s.log,,probe=");
+        let l = list(" jit , region-stats=/tmp/s.log,,probe=");
         assert_eq!(log_target(&l, "jit"), Some(LogTarget::Stderr));
         assert_eq!(
-            log_target(&l, "session-server"),
+            log_target(&l, "region-stats"),
             Some(LogTarget::File(PathBuf::from("/tmp/s.log")))
         );
         assert_eq!(log_target(&l, "probe"), Some(LogTarget::Stderr));
@@ -869,6 +839,7 @@ pub const RETIRED: &[&str] = &[
     "SLEAN_PAR_KERNEL",
     "SLEAN_PAR_KERNEL_LOG",
     "SLEAN_SPEC_FREEZE",
+    "SLEAN_AOT",
     "SLEAN_AOT_CHARGE",
     "SLEAN_AOT_LOG",
     "SLEAN_AOT_VERBOSE",

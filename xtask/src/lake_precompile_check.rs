@@ -215,6 +215,32 @@ const LATE: (&str, &str) = (
     "import Lean.Parser.Term\nopen Lean Parser\ndef late : Parser := leading_parser \"⊢⊢ \" >> termParser\ndef known : IO Bool := return (((← builtinTokenTable.get).find? \"⊢⊢\").isSome)\ninitialize before : Nat ← return (← known).toNat\nattribute [builtin_term_parser] late\ninitialize after : Nat ← return (← known).toNat\ndef main : IO Unit := IO.println s!\"{before} {after}\"\n",
 );
 
+/// The directories of [`initializers_in_memory`]'s package.
+const IN_MEMORY: &str = "initorder-memory";
+
+/// What the importers of [`INIT_ORDER`]'s libraries see where these are of Lean code alone, so that slean's
+/// `lake` makes no shared library of them (FR21); and a file of the module system, which imports one module.
+fn initializers_in_memory(
+    dir: &Path,
+    lake: &Path,
+    env: &[(&str, &Path)],
+) -> Result<Vec<String>, String> {
+    let mut files = INIT_ORDER.to_vec();
+    let lakefile = files[0].1.replace("moreLinkArgs = [\"-lm\"]\n", "");
+    let lakefile = lakefile.replace("defaultFacets = [\"shared\"]\n", "");
+    let lakefile = lakefile.replace(", \"main\", \"late\", \"P\"]", ", \"W\"]");
+    let lakefile = format!("{lakefile}\n[[lean_lib]]\nname = \"W\"\n");
+    files[0].1 = &lakefile;
+    files.push((
+        "W.lean",
+        "module\npublic meta import M\n#eval return (← m.get, marked)\n",
+    ));
+    build_package(dir, &files, ".", lake, env)?;
+    // (the messages, replayed)
+    let again = run_in(dir, lake, &["build", "U", "V", "W"], env)?;
+    Ok(messages(&again.out, dir))
+}
+
 /// What [`INIT_ORDER`]'s package, built by `lake` in `dir`, computes: in the importer, in its two
 /// programs, and in a `lean` that loads the library's shared library (`dynlib`) either way.
 fn initializers(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
@@ -504,8 +530,9 @@ pub fn run(args: &Args) -> Result<(), String> {
     // Lean through another, with each lake.
     let slean_env = [("LEAN_SYSROOT", sysroot.as_path())];
     type Values = fn(&Path, &Path, &[(&str, &Path)]) -> Result<Vec<String>, String>;
-    let packages: [(&str, &str, Values); 2] = [
+    let packages: [(&str, &str, Values); 3] = [
         ("initializers' order", "initorder", initializers),
+        ("the same, in memory", IN_MEMORY, initializers_in_memory),
         ("Lean through another", "through", through),
     ];
     for (what, dir, values) in packages {
@@ -521,6 +548,18 @@ pub fn run(args: &Args) -> Result<(), String> {
         );
         if !same {
             failures.push(format!("{what}:\n{mine:?}\nLean's:\n{lean:?}"));
+        }
+        // (and from the files of stock Lake's build, which has each module's C beside them)
+        if dir == IN_MEMORY {
+            let built = scratch.join(format!("{dir}-lean"));
+            let mine = run_in(&built, &lake, &["build", "U", "V", "W"], &slean_env)?;
+            let mine = messages(&mine.out, &built);
+            let same = lean.is_ok_and(|lean| lean == mine);
+            let shown = if same { "as Lean's" } else { "DIFFERENT" };
+            println!(" 0. after Lake's own build {shown}");
+            if !same {
+                failures.push(format!("{what}, after stock Lake's build:\n{mine:?}"));
+            }
         }
     }
     // spec 015 FR83: a library's constants with the names of other functions.
@@ -669,7 +708,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let o = run_in(&lakeown, &reference, &["build", target], &[])?;
         first.push((o.code, messages(&o.out, &lakeown)));
     }
-    let mut slean = || {
+    let slean = || {
         let (mut ran, mut rebuilt) = (Vec::new(), Vec::new());
         for target in TARGETS {
             let o = run_in(

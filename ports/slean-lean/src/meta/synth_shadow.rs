@@ -248,7 +248,7 @@ slean_base::session_cache! {
     /// What [`LeanTiers::keep`] kept for [`LeanTiers::flush_kept`]: its question's environment.
     /// spec 003 FR22: the bound session's (a question ending without a flush left it in a plain
     /// thread-local, its session's environment kept by an idle worker).
-    static KEPT_TIERS: std::cell::RefCell<Option<Box<LeanTiers>>> = std::cell::RefCell::new(None);
+    state static KEPT_TIERS: std::cell::RefCell<Option<Box<LeanTiers>>> = std::cell::RefCell::new(None);
 }
 
 pub(super) fn decode_key(
@@ -980,18 +980,11 @@ pub(crate) fn native_main(
             *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
             let out = (|| {
                 chk.ctx.dec.begin(lctx.clone(), Some(before.clone()));
-                chk.ctx.dec.allow_foreign_fvars = true;
-                let Some(tid) = chk.ctx.dec.expr(&mut chk.st, ty.as_obj()) else {
-                    return Out::Skipped;
-                };
-                let Some(kid) = chk.ctx.dec.expr(&mut chk.st, key_ty.as_obj()) else {
-                    return Out::Skipped;
-                };
+                let tid = chk.ctx.dec.expr(&mut chk.st, ty.as_obj());
+                let kid = chk.ctx.dec.expr(&mut chk.st, key_ty.as_obj());
                 let mut li = Vec::new();
                 for (c, fv) in &local_insts {
-                    let Some(fid) = chk.ctx.dec.expr(&mut chk.st, fv.as_obj()) else {
-                        return Out::Skipped;
-                    };
+                    let fid = chk.ctx.dec.expr(&mut chk.st, fv.as_obj());
                     let cid = chk.ctx.name_id(&mut chk.st, c);
                     li.push((cid, fid));
                 }
@@ -999,11 +992,7 @@ pub(crate) fn native_main(
                 if !lazy {
                     let mut roots = vec![tid];
                     roots.extend(li.iter().map(|&(_, f)| f));
-                    chk.ctx.dec.collect_limit = None;
-                    let collected = chk.ctx.dec.collect(&mut chk.st, &roots);
-                    if collected.is_none() {
-                        return Out::Skipped;
-                    }
+                    chk.ctx.dec.collect(&mut chk.st, &roots);
                 }
                 // The unification hints' tree (cached by `env.base()` pointer).
                 chk.ctx.hints = Some(chk.ctx.dec.hints_tree(&chk.ctx.env));
@@ -2324,18 +2313,12 @@ fn lean_cache_find(
         let n = chk.ctx.name_id(&mut chk.st, id.name());
         chk.ctx.dec.fvar_names.contains_key(&n)
     });
-    let e = if known {
-        chk.ctx.dec.expr(&mut chk.st, r.expr().as_obj())
-    } else {
-        None
-    };
-    let mvars: Option<Vec<ExprId>> = r
-        .mvars()
-        .iter()
-        .map(|m| chk.ctx.dec.expr(&mut chk.st, m.as_obj()))
-        .collect();
+    let e = known.then(|| chk.ctx.dec.expr(&mut chk.st, r.expr().as_obj()));
+    let mvars = r.mvars();
+    let mvars = mvars.iter();
+    let mvars = mvars.map(|m| chk.ctx.dec.expr(&mut chk.st, m.as_obj()));
+    let mvars: Vec<ExprId> = mvars.collect();
     let mut e = e?;
-    let mvars = mvars?;
     if normalized {
         e = chk.instantiate_rev(e, &idx2fvar);
     }
