@@ -185,6 +185,9 @@ struct Imports {
     library: Vec<bool>,
     /// spec 015 FR73: whether one has a name that is another's ([`slean_ir::code::Taken`]).
     taken: bool,
+    /// spec 015 FR74: the pack the library was read from, its path and content id; `None` where it
+    /// is in none.
+    pack: Option<(Arc<std::path::Path>, [u8; 32])>,
 }
 
 impl Default for FoundByImports {
@@ -272,20 +275,6 @@ fn seen_versions(modules: &[Option<ReadModule<'_>>]) -> Vec<(Option<(usize, usiz
         }
     }
     seen
-}
-
-/// spec 015 FR74: where `Init.Prelude`, the first module of Lean's library, is among `modules`, when
-/// it was read from a pack that holds more of them: the toolchain's. (Its own when the library is
-/// being built, each module in one of its own.)
-fn packed_prelude(modules: &[SeenModule]) -> Option<usize> {
-    static PRELUDE: OnceLock<FnId> = OnceLock::new();
-    let prelude = *PRELUDE.get_or_init(|| intern(&Name::from_dotted("Init.Prelude")));
-    let data = |m: &SeenModule| m.version.map(|(data, _)| data);
-    let i = modules.iter().position(|m| m.name == prelude)?;
-    // (a pack's number is odd in a version, an address is not: [`seen_versions`])
-    let pack = data(&modules[i]).filter(|data| data & 1 == 1)?;
-    let more = modules.iter().filter(|m| data(m) == Some(pack)).nth(1);
-    more.map(|_| i)
 }
 
 /// Interned function ids by the hash Lean caches in `Name` objects (its `hash` computed field).
@@ -539,9 +528,9 @@ fn pack_code_at(
 /// there, whose native code stock's binary has for every `Init`, `Std` and `Lean` declaration and
 /// slean's for some), decoded from its pack row when a pack holds the module (spec 015 FR64).
 /// `None` when that IR holds no body of it (a C function's `@[extern]`) or cannot be read.
-/// spec 015 FR73: in the world [`ALONE`], as the file is read now, not by the import. `library`:
-/// `module` is Lean's library's ([`Code::library`]).
-fn module_ir_body(module: FnId, f: FnId, library: bool) -> Option<Arc<Code>> {
+/// spec 015 FR73: in the world [`ALONE`], as the file is read now, not by the import. For a library
+/// in no pack: [`LeanEnv::library_code`] finds it in one.
+fn module_ir_body(module: FnId, f: FnId) -> Option<Arc<Code>> {
     use lean_types::ProdApi as _;
     use lean_types::lean::environment::ModuleDataApi as _;
     use slean_lean::env::pack_read::{deferred_entries, find_deferred};
@@ -561,7 +550,7 @@ fn module_ir_body(module: FnId, f: FnId, library: bool) -> Option<Arc<Code>> {
         let code = match find_deferred(&entries, &decl_name) {
             Some(found) => {
                 let (path, id, d) = found?;
-                pack_code_at(&path, id, d, name_of(f), ALONE, library)?
+                pack_code_at(&path, id, d, name_of(f), ALONE, true)?
             }
             None => {
                 let built = deferred_entries(&entries).unwrap_or(entries);
@@ -569,7 +558,7 @@ fn module_ir_body(module: FnId, f: FnId, library: bool) -> Option<Arc<Code>> {
                 let d = slean_lean::compiler_ir::compiler::ir::compiler_m::find_at_sorted_q_ref(
                     &decls, &decl_name,
                 )?;
-                found_code(d, f, false, ALONE, library)
+                found_code(d, f, false, ALONE, true)
             }
         };
         (!code.is_extern).then_some(code)
@@ -804,41 +793,61 @@ impl<O: Objects> LeanEnv<O> {
             });
             known.unwrap_or_else(|| {
                 let modules = self.seen_modules();
+                let (library, pack) = self.library_modules();
                 Arc::new(Imports {
                     worlds: slean_ir::code::worlds(&modules),
-                    library: self.library_modules(&modules),
+                    library,
+                    pack,
                     taken: modules.iter().any(|m| !m.taken.is_empty()),
                 })
             })
         })
     }
 
-    /// spec 015 FR74: which of `modules`, those this environment imports, are Lean's own library's:
-    /// named `Init`, `Std` or `Lean`, or below them, and read from the pack that holds
-    /// `Init.Prelude`, the toolchain's; or, where the library is in no pack of its own, of no
-    /// package (a package's `Std.Extra` is the package's).
-    fn library_modules(&self, modules: &[SeenModule]) -> Vec<bool> {
-        use slean_lean::compiler_ir::compiler::mod_pkg_ext;
-        let toolchain = packed_prelude(modules).and_then(|i| modules[i].version);
+    /// spec 015 FR74: which of the modules this environment imports are Lean's own library's, and the
+    /// pack the library was read from (its path and content id): those named `Init`, `Std` or `Lean`,
+    /// or below them, and read from the pack that holds `Init.Prelude` with other modules, the
+    /// toolchain's. Where there is no such pack (the library as files, or being built, each module in
+    /// one of its own), those of no package: a package's `Std.Extra` is the package's.
+    fn library_modules(&self) -> (Vec<bool>, Option<(Arc<std::path::Path>, [u8; 32])>) {
+        use lean_types::lean::environment::EnvironmentHeaderApi as _;
+        use slean_lean::compiler_ir::compiler::{ir::compiler_m, mod_pkg_ext};
+        use slean_lean::env::pack_read;
+        static PRELUDE: OnceLock<FnId> = OnceLock::new();
+        let prelude = *PRELUDE.get_or_init(|| intern(&Name::from_dotted("Init.Prelude")));
+        let env = self.env();
+        let names: Vec<FnId> = slean_lean::env::environment::all_imported_module_names(env)
+            .iter()
+            .map(|n| name_id(n.as_obj()))
+            .collect();
+        let header = slean_lean::env::environment::header(env);
+        let data: Vec<&LObj> = header.module_data().iter().map(|m| m.as_obj()).collect();
+        let packs = pack_read::pack_numbers(&data);
+        let first = names.iter().position(|&m| m == prelude);
+        let toolchain = first
+            .and_then(|i| *packs.get(i)?)
+            .filter(|pack| packs.iter().filter(|p| **p == Some(*pack)).count() > 1);
         let of_no_package = |i: usize| {
-            mod_pkg_ext::environment_get_module_package_by_idx_q(
-                self.env(),
-                &Nat::from_u64(i as u64),
-            )
-            .get()
-            .is_none()
+            mod_pkg_ext::environment_get_module_package_by_idx_q(env, &Nat::from_u64(i as u64))
+                .get()
+                .is_none()
         };
-        let read_with_it = |i: usize, m: &SeenModule| match (toolchain, m.version) {
-            (Some((pack, _)), Some((data, _))) => data == pack,
-            _ => of_no_package(i),
-        };
-        modules
+        let library = names
             .iter()
             .enumerate()
-            .map(|(i, m)| {
-                slean_ir::interp::stock_library_module(&name_of(m.name)) && read_with_it(i, m)
+            .map(|(i, &m)| {
+                slean_ir::interp::stock_library_module(&name_of(m))
+                    && match toolchain {
+                        Some(pack) => packs.get(i) == Some(&Some(pack)),
+                        None => of_no_package(i),
+                    }
             })
-            .collect()
+            .collect();
+        let source = toolchain.and(first).and_then(|i| {
+            let ir = compiler_m::imported_ir_entries(env);
+            pack_read::deferred_source(ir.get(i)?)
+        });
+        (library, source)
     }
 
     /// spec 015 FR73: the modules this environment imports, each in the version it reads
@@ -898,7 +907,10 @@ impl<O: Objects> LeanEnv<O> {
                                 .map(|d| found_code(&d, f, boxed, world, library))
                         }))
                     }
-                    _ if used => Found::Imported(None),
+                    _ if used => Found::Imported(self.library_code(&match boxed {
+                        true => name_of(f).str("_boxed"),
+                        false => name_of(f),
+                    })),
                     _ => Found::Local,
                 };
                 FOUND_BY_IMPORTS.with(|c| {
@@ -921,15 +933,19 @@ impl<O: Objects> LeanEnv<O> {
         }
     }
 
+    /// spec 015 FR74: the code of the function `f` of Lean's library as the toolchain's pack has it,
+    /// body included: for one this environment has the signature of, or no trace (a helper no other
+    /// module sees), or whose name it gives a user's function. `None` where the library is in no
+    /// pack. spec 015 FR73: in the world [`ALONE`], as the pack is read now, not by the import.
+    fn library_code(&self, f: &Name) -> Option<Arc<Code>> {
+        let (path, id) = self.imports().pack.as_ref()?;
+        let row = decoded_pack(path, *id)?.ir_row(f)?;
+        pack_code_at(path, *id, row, f.clone(), ALONE, true)
+    }
+
     /// spec 015 FR74: whether `m` is one of Lean's own library's modules.
     fn is_library(&self, m: &ImportedModule) -> bool {
         self.imports().library[m.idx as usize]
-    }
-
-    /// spec 015 FR74: whether this environment gives the name `f` a function of Lean's library.
-    fn gives_librarys(&self, f: &Name) -> bool {
-        self.imported_module(f)
-            .is_some_and(|(_, m)| self.is_library(&m))
     }
 
     /// spec 015 FR64: the code of `f` (or of `f._boxed`) decoded from its pack row, when module `idx`
@@ -989,13 +1005,14 @@ impl<O: Objects> Env for LeanEnv<O> {
         } else {
             name
         };
-        let (_, m) = self.imported_module(&base)?;
-        let library = self.is_library(&m);
-        // (a name Lean's library uses is the library's alone: spec 015 FR74)
-        if library_use(f).is_some() && !library {
-            return None;
-        }
-        module_ir_body(m.name, f, library)
+        // Lean's binary has the library's functions, and no other module's: a package's needs a
+        // library of its own (`precompileModules`), and is an error without one.
+        let (_, m) = self
+            .imported_module(&base)
+            .filter(|(_, m)| self.is_library(m))?;
+        self.library_code(&name_of(f))
+            .or_else(|| module_ir_body(m.name, f))
+            .filter(|code| !code.is_extern)
     }
 
     fn symbol_stem(&self, f: &Name) -> String {
@@ -1034,6 +1051,11 @@ impl<O: Objects> Env for LeanEnv<O> {
             f,
         )
         .map(|n| n.last_str().unwrap_or_default().to_string())
+    }
+
+    fn gives_librarys(&self, f: &Name) -> bool {
+        self.imported_module(f)
+            .is_some_and(|(_, m)| self.is_library(&m))
     }
 
     fn has_init_attr(&self, f: &Name) -> bool {
@@ -1132,6 +1154,11 @@ impl<O: Objects> Env for LeanEnv<O> {
     }
 
     fn closure_decl(&self, code: &Code) -> Obj {
+        // spec 015 FR74: a function of Lean's library is that of its name in every environment, one
+        // of the next process's included: the closure holds the name.
+        if code.library {
+            return into_raw(name_obj(intern(&code.name))) as Obj;
+        }
         // spec 015 FR64: a code decoded from its pack row has no `Decl` object. Its closure holds
         // the declaration's object, built from the pack as the lookup without FR64 builds it: a
         // closure outlives the process that made it (an import base written to disk and mapped by
@@ -1160,13 +1187,32 @@ impl<O: Objects> Env for LeanEnv<O> {
         code.origin as Obj
     }
 
+    unsafe fn library_stub(&self, o: Obj) -> Option<FnId> {
+        let p = o as RawLean;
+        // SAFETY: a `Decl` or `Name` object stored by `closure_decl`, alive while the closure is.
+        let d = unsafe { lean_obj::ffi::borrow::<LObj>(&p) };
+        // A name has a prefix and a last component; a `Decl` has four fields or more.
+        let named = !abi::lean_is_scalar(o) && d.ctor().is_some_and(|c| c.num_objs() == 2);
+        named.then(|| intern_library(&name_of(name_id(d))))
+    }
+
     unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
         if abi::lean_is_scalar(o) {
             return interp::numbered_stub_code(self, abi::lean_unbox(o) as FnId);
         }
         let p = o as RawLean;
-        // SAFETY: a `Decl` object stored by `closure_decl`, alive while the closure is.
+        // SAFETY: a `Decl` or `Name` object stored by `closure_decl`, alive while the closure is.
         let d = unsafe { lean_obj::ffi::borrow::<LObj>(&p) };
+        // SAFETY: this function's argument.
+        if let Some(f) = unsafe { self.library_stub(o) } {
+            let code = self.code(f).or_else(|| interp::boxed_via_base(self, f));
+            return match code {
+                // spec 015 FR60: a signature runs its body
+                Some(code) if code.is_extern => self.ir_body(f).unwrap_or(code),
+                Some(code) => code,
+                None => interp::throw_unknown(f),
+            };
+        }
         // spec 015 FR73: an imported declaration's code is its module's here, found as any call of
         // it finds it.
         let name = name_of(name_id(decl_name_obj(d)));

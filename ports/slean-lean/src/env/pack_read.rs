@@ -314,6 +314,13 @@ fn deferred_unbuilt(entries: &LArray<Obj>) -> Option<(Arc<Path>, Rc<PackMat>, u3
     Some((pack.0.clone(), deferred_pack(pack)?, row))
 }
 
+/// spec 015 FR74: the pack that holds the entries of the deferred marker `entries`, built or not:
+/// its path as the import found it, and its content id.
+pub fn deferred_source(entries: &LArray<Obj>) -> Option<(Arc<Path>, [u8; 32])> {
+    let ((path, pack), _, _) = deferred_at(entries.as_obj().addr())?;
+    Some((path, pack.content_id))
+}
+
 /// The value row of the entry named `name` among the deferred entries at row `row` of `b`'s pack (a
 /// module's entries sorted by `Name.quickCmp`): a binary search on the hashes the pack's name table
 /// keeps, building only the name whose hash is `name`'s (the entry's, which its build reads again).

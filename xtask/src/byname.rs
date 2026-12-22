@@ -61,6 +61,7 @@ const CALLS: &[(&str, usize)] = &[
     ("dynsym::find", 0),
     ("lookup_symbol", 0),
     ("lookup_native", 0),
+    ("lookup_library", 0),
     ("port::resolve", 0),
     ("register_init_constant", 1),
     ("eval_constant", 1),
@@ -125,6 +126,16 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "engines/slean-ir/src/jit/mod.rs",
         "lookup_native",
         "the JIT: C symbols of the declarations its IR calls (extern names, boxed wrappers, mangled compiled names), found only where spec 003 FR14 allows",
+    ),
+    (
+        "engines/slean-ir/src/interp.rs",
+        "lookup_library",
+        "the IR interpreter: `lookup_native`'s names, for a function of Lean's own library: found only in slean's own code (spec 015 FR74)",
+    ),
+    (
+        "engines/slean-ir/src/jit/mod.rs",
+        "lookup_library",
+        "the JIT: `lookup_native`'s names, for a function of Lean's own library: found only in slean's own code (spec 015 FR74)",
     ),
     (
         "engines/slean-ir/src/jit/aot.rs",

@@ -288,7 +288,8 @@ pub trait Env {
     /// alone, whose IR entries are each declaration's signature (Lean's `exportIREntries`: a
     /// `def` is an `extern` there), and stock runs such a declaration's native code, which
     /// slean's binary has for some only. `None` when the IR holds no body (a C function's
-    /// `@[extern]`).
+    /// `@[extern]`), and for a function that is not Lean's own library's: its native code is in a
+    /// library of its package's, or nowhere.
     fn ir_body(&self, _f: FnId) -> Option<Arc<Code>> {
         None
     }
@@ -301,6 +302,12 @@ pub trait Env {
         let stem = self.symbol_stem(f);
         let boxed = boxed.then(|| mangled_boxed_name(&stem));
         (stem, boxed)
+    }
+    /// spec 015 FR74: whether `f` is a function of Lean's own library's here. What this environment
+    /// says of a name (its module, its attributes) is about the library's function of that name only
+    /// then: the name can be a user's function here, or no one's.
+    fn gives_librarys(&self, _f: &Name) -> bool {
+        false
     }
     /// `getExportNameFor?`.
     fn export_name(&self, f: &Name) -> Option<String>;
@@ -363,6 +370,14 @@ pub trait Env {
     /// `o` is a value [`Env::closure_decl`] of this environment returned.
     unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
         numbered_stub_code(self, abi::lean_unbox(o) as FnId)
+    }
+    /// spec 015 FR74: the function of Lean's library that a stub closure's third fixed argument `o`
+    /// names: such a closure is over the library's function in every environment.
+    ///
+    /// # Safety
+    /// `o` is a value [`Env::closure_decl`] of an environment of this one's kind returned.
+    unsafe fn library_stub(&self, _o: Obj) -> Option<FnId> {
+        None
     }
 
     /// Compiles `code`, which ran often in the interpreter, and the interpreted code it calls,
@@ -1254,6 +1269,11 @@ pub fn note_bound_session_env(env: &Arc<dyn Env>) {
     }
 }
 
+/// Raises the error for a function `f` the environment does not have.
+pub fn throw_unknown(f: FnId) -> ! {
+    reraise(unknown(f))
+}
+
 /// The error for a function `f` the environment does not have.
 fn unknown(f: FnId) -> Box<InterpError> {
     fail(format!(
@@ -1281,7 +1301,7 @@ pub fn kept_env(env: &Arc<SharedEnv>, f: FnId, code: &Code) -> Arc<SharedEnv> {
 }
 
 /// The code of `f` when `f` is `g._boxed`, found through `g` in `env` ([`Interp::boxed_via_base`]).
-fn boxed_via_base(env: &dyn Env, f: FnId) -> Option<Arc<Code>> {
+pub fn boxed_via_base(env: &dyn Env, f: FnId) -> Option<Arc<Code>> {
     let name = name_of(f);
     if name.last_str() != Some("_boxed") {
         return None;
@@ -2149,6 +2169,12 @@ impl Interp {
         (stem, boxed)
     }
 
+    /// Whether what the environment says of the name `f`, `code`'s or its unboxed version's, is about
+    /// that function ([`Env::gives_librarys`]).
+    fn told_of(&self, code: &Code, f: &Name) -> bool {
+        !code.library || self.env.gives_librarys(f)
+    }
+
     /// The native code of `code`, called by the function `caller` (none at an entry point), if
     /// this process has it.
     fn resolve_native(&self, code: &Arc<Code>, caller: Option<FnId>) -> Option<Native> {
@@ -2161,8 +2187,14 @@ impl Interp {
             return n;
         }
         let mut r = None;
-        let wants_native =
-            code.is_extern || self.prefer_native || self.env.has_init_attr(&code.name);
+        // (an `[init]` constant's body is unreachable, whoever sees the attribute)
+        let told = self.told_of(code, &code.name);
+        let wants_native = code.is_extern
+            || self.prefer_native
+            || match told {
+                true => self.env.has_init_attr(&code.name),
+                false => code.body_is_unreachable,
+            };
         // spec 015 FR74: `g._boxed` of Lean's library is in `g`'s module, whichever module has the
         // boxed name here.
         let declared = match code.name.last_str() {
@@ -2173,14 +2205,20 @@ impl Interp {
         let mut missed = None;
         // An extern's implementation may live anywhere; any other declaration's native code is
         // its module's, compiled with the module's initializer.
-        if code.is_extern || (wants_native && self.env.module_has_native_code(&declared)) {
+        if code.is_extern
+            || (wants_native
+                && (!self.told_of(code, &declared) || self.env.module_has_native_code(&declared)))
+        {
             // `ExplicitBoxing.requiresBoxedVersion`: a declaration without parameters has no
             // boxed version, so only its own symbol is looked up (spec 015 FR34: the lookup of a
             // symbol no process defines costs the dynamic linker a scan of every object).
             let (mut mangled, boxed) = self.native_names(code, !code.params.is_empty());
-            let p = boxed
-                .as_deref()
-                .map_or(std::ptr::null_mut(), abi::lookup_native);
+            // spec 015 FR74: slean's own code for a function of Lean's library.
+            let lookup = |sym: &str| match code.library {
+                true => abi::lookup_library(sym),
+                false => abi::lookup_native(sym),
+            };
+            let p = boxed.as_deref().map_or(std::ptr::null_mut(), lookup);
             if !p.is_null() {
                 r = Some(Native {
                     addr: p,
@@ -2188,12 +2226,13 @@ impl Interp {
                 });
             } else {
                 // `@[export]` affects only the unboxed symbol name.
-                if declared == code.name
+                if told
+                    && declared == code.name
                     && let Some(e) = self.env.export_name(&code.name)
                 {
                     mangled = e;
                 }
-                let p = abi::lookup_native(&mangled);
+                let p = lookup(&mangled);
                 r = entry(code, None, p);
                 if r.is_none() {
                     // An extern's own symbol is its boxed wrapper's, the one Lean compiles.
@@ -2221,7 +2260,7 @@ impl Interp {
         // Init's or Std's compiled code defined runs its boxed version compiled just in time,
         // which calls the extern's C function directly (outside the lock: compiling looks up
         // other symbols).
-        if r.is_none() && code.is_extern && self.env.stock_links(&code.name) {
+        if r.is_none() && code.is_extern && (code.library || self.env.stock_links(&code.name)) {
             drop(lookups);
             r = self.env.extern_boxed(code).map(|addr| Native {
                 addr: addr as *mut c_void,
@@ -2766,10 +2805,12 @@ impl Interp {
         {
             return Ok(v);
         }
-        // spec 015 FR74: once found as Lean's library uses it, it is the function its own name
-        // gives here: one value for both.
-        if let Some(own) = library_use(f) {
-            self.slot(f)?;
+        // spec 015 FR74: when the name gives the library's function here too, one value for both.
+        if let Some(own) = library_use(f)
+            && let used = std::ptr::from_ref(self.slot(f)?.0)
+            && let Ok((code, _)) = self.slot(own)
+            && std::ptr::eq(code, used)
+        {
             let v = self.load(own, t)?;
             if let Some(s) = self.st().slots.get_mut(f) {
                 if !s.code.ret.is_scalar() {
@@ -2814,7 +2855,7 @@ impl Interp {
             return Ok(variable(n.addr));
         }
         // No native code, so it might be part of the current module.
-        if self.env.regular_init_fn_name(&code.name).is_some() {
+        if self.told_of(code, &code.name) && self.env.regular_init_fn_name(&code.name).is_some() {
             // spec 015 FR72: or of an imported one a library retired since initialized.
             if let Some(m) = self.env.native_module(&code.name) {
                 let (symbol, _) = self.native_names(code, false);
@@ -3277,16 +3318,21 @@ unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
                         .map(|e| e as Arc<dyn Env>)
                 }
                 None => {
-                    // A declaration object (`closure_decl` of an environment over Lean's objects),
-                    // which such an environment's `stub_code` decodes without a lookup: its number
-                    // is no unboxing of the object (a toolchain's library build panicked on one).
-                    if !cur.is_null() && holds(&*(*cur).env, (*cur).env.stub_code(d).id) {
+                    // An object (`closure_decl` of an environment over Lean's objects), whose
+                    // number is no unboxing of it (a toolchain's library build panicked on one):
+                    // such an environment's `stub_code` decodes a declaration without a lookup, and
+                    // a name of Lean's library's is looked up without raising (spec 015 FR74).
+                    let held = |e: &dyn Env| {
+                        let f = e.library_stub(d).unwrap_or_else(|| e.stub_code(d).id);
+                        holds(e, f)
+                    };
+                    if !cur.is_null() && held(&*(*cur).env) {
                         return run(&*cur);
                     }
                     session_env()
                         .into_iter()
                         .chain(recorded_session_envs())
-                        .find(|e| holds(&**e, e.stub_code(d).id))
+                        .find(|e| held(&**e))
                         .map(|e| e as Arc<dyn Env>)
                 }
             };

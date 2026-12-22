@@ -72,6 +72,15 @@ pub trait JitEnv: Env + Send + Sync {
         intern(f)
     }
 
+    /// spec 015 FR74: the native code whose symbol is `sym`, the declaration `f`'s or that of the C
+    /// function it stands for: slean's own when `f` is Lean's library's here.
+    fn native(&self, f: &Name, sym: &str) -> *mut std::ffi::c_void {
+        match self.gives_librarys(f) {
+            true => abi::lookup_library(sym),
+            false => abi::lookup_native(sym),
+        }
+    }
+
     /// Whether the code of `d` may be compiled here: not when a name in its body gives a function its
     /// module cannot mean, for a declaration of Lean's library one of the user's (spec 015 FR74), for
     /// an imported module's one of the module being elaborated, or none (FR73).
@@ -474,7 +483,12 @@ pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> O
     let Some(ExternEntry::Standard(_, sym)) = c_extern_entry(d.ext()?) else {
         return None;
     };
-    if !ops::has_inline(sym) && abi::lookup_native(sym).is_null() {
+    // (the library's by its code: this environment need not have its name)
+    let native = match code.library {
+        true => abi::lookup_library(sym),
+        false => abi::lookup_native(sym),
+    };
+    if !ops::has_inline(sym) && native.is_null() {
         return None;
     }
     let b = code.name.str("_boxed");
@@ -1480,7 +1494,7 @@ impl Jit {
                         decl,
                     });
                 }
-                if !abi::lookup_native(sym).is_null() {
+                if !self.env.native(f, sym).is_null() {
                     // A C function with the declaration's own symbol takes every parameter, as
                     // the declarations Lean compiles do and as the interpreter calls it (spec 015
                     // FR1); any other C function takes Lean's C convention, without the
@@ -1496,7 +1510,7 @@ impl Jit {
                 }
             }
             let bsym = mangled_boxed_name(&self.env.symbol_stem(f));
-            if !abi::lookup_native(&bsym).is_null() {
+            if !self.env.native(f, &bsym).is_null() {
                 let n = decl.params().len();
                 let mut sig = self.m().make_signature();
                 if n > abi::LEAN_CLOSURE_MAX_ARGS {
@@ -1512,7 +1526,7 @@ impl Jit {
             return Ok(Callee::Interp(decl));
         }
         let sym = self.c_name(&decl);
-        if !abi::lookup_native(&sym).is_null() {
+        if !self.env.native(f, &sym).is_null() {
             let sig = self.signature(&decl, false);
             let func = self.declare_import(&sym, &sig)?;
             return Ok(Callee::Direct {
@@ -4489,7 +4503,7 @@ impl Translator<'_, '_> {
         // raises the error when it is unknown.
         if let Some(decl) = self.jit.env.signature(f) {
             let sym = self.jit.c_name(&decl);
-            let p = abi::lookup_native(&sym);
+            let p = self.jit.env.native(f, &sym);
             // (in a process running sessions, an ahead-of-time library's variable, which its
             // module's initializer does not set there, is not one: spec 044 OQ1)
             if !p.is_null()

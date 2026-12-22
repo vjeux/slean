@@ -109,6 +109,18 @@ impl PackSrc {
         })
     }
 
+    /// spec 015 FR74: the value row of the IR declaration `f` of a package pack, with its body,
+    /// whichever of the pack's modules declares it and whoever sees it (found through the pack's
+    /// IRINDEX by the name's hash).
+    pub fn ir_row(&self, f: &Name) -> Option<u32> {
+        let (tt, values) = self.views().ok()?;
+        let index = slean_pack::index::IrIndex::of(&self.pack).ok()?;
+        index.decls(f.lean_hash()).find(|&row| {
+            matches!(values.get(row).and_then(|d| d.field(0)),
+                Ok(Ref::Name(n)) if name_is(&tt, n, f).unwrap_or(false))
+        })
+    }
+
     /// The part of module `row` that holds its IR: its last IR part (a module of the module
     /// system's `.ir`), else its first data part (a module outside it keeps its IR in its
     /// `.olean`).
