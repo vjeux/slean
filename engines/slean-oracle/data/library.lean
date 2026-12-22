@@ -10,7 +10,6 @@ writes a line for:
 - each module's imports;
 - each extension that stores entries in a module: how many;
 - each compiled function: its parameters by name, with their types and borrow marks, and its result.
-  `function` is one that other modules' compiled code can call, `internal function` any other.
 
 The constants, imports and entries are written again as `public`: what a file that starts with `module`
 sees of the library. There a definition whose body is not exposed is an axiom, and a private one is absent.
@@ -82,13 +81,11 @@ def line (s : String) : String := (s.replace "\n" "\\n")
 
 /-- The compiled functions of module `i`. -/
 def functions (env : Environment) (i : Nat) (module : Name) : String := Id.run do
-  let called := (IR.declMapExt.getModuleEntries env i).foldl (init := NameSet.empty) (·.insert ·.name)
   let mut text := ""
   for s in Compiler.LCNF.impureSigExt.getModuleEntries env i do
     let params := s.params.toList.map fun p =>
       s!"{if p.borrow then "@& " else ""}{p.binderName} : {p.type}"
-    let kind := if called.contains s.name then "function" else "internal function"
-    text := text ++ line s!"{kind} {s.name}\t{module} ({", ".intercalate params}) : {s.type}" ++ "\n"
+    text := text ++ line s!"function {s.name}\t{module} ({", ".intercalate params}) : {s.type}" ++ "\n"
   return text
 
 /-- A line of `kind` for each constant of `env`, a few thousand a task. -/
