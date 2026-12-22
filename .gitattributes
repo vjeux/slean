@@ -8,6 +8,12 @@ engines/slean-oracle/data/mathlib-canary.txt merge=slean-lines
 crates/*/src/lib.rs merge=slean-lines
 engines/*/src/lib.rs merge=slean-lines
 ports/*/src/lib.rs merge=slean-lines
+# Every line of these stands for itself, a requirement, a table's row, a paragraph: two branches that each
+# add one at the same place, or beside one the other edits, merge (spec 004 FR13, `merge_rows`).
+specs/**/*.md merge=slean-lines
+specs/**/*.tsv merge=slean-lines
+perf/*.md merge=slean-lines
+DIFFERENCES.md merge=slean-lines
 # Lean v4.36.0's own sources, vendored byte for byte (spec 036 FR7): not this project's code, and
 # never converted on checkout (`-text`: Git for Windows' `core.autocrlf` would write CRLF line ends,
 # and the tree would no longer be Lean's, `lean_src::STDLIB_DIGEST`).
