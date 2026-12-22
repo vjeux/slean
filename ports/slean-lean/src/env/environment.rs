@@ -2838,28 +2838,76 @@ thread_local! {
     static INIT_MODULE: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
 }
 
-/// By position among the persistent extensions, the hash of the name of the module whose
+/// By position among the persistent extensions, the number ([`name_number`]) of the module whose
 /// initializers registered each one; `None` for one registered outside a module's initializers
 /// (while the binary initialized: a builtin, part of every import closure).
 static DEFINED_BY: crate::sync::Mutex<Vec<Option<u64>>> = crate::sync::Mutex::new(Vec::new());
 
-/// `Name.hash n`: the cached hash at scalar offset 0 (the anonymous name hashes to 1723).
-pub(crate) fn name_hash(n: &Name) -> u64 {
-    n.as_obj().ctor().map_or(1723, |c| c.u64(0))
+/// spec 011 FR32: the number by which the process's registries know the name `n`: the same for equal names, and
+/// no other name's. (Not its hash: a package chooses its modules' names, and two can have one `Name.hash`; the
+/// hash finds a name among those numbered, and Lean's `==` decides.)
+pub fn name_number(n: &Name) -> u64 {
+    /// A component of a name, in memory of the table's own (a name's objects can be in a module's file,
+    /// which a program may free).
+    #[derive(PartialEq, Eq)]
+    enum Part {
+        Str(Box<str>),
+        Num(Box<str>),
+    }
+    type Numbered = rustc_hash::FxHashMap<u64, Vec<(Box<[Part]>, u64)>>;
+    static NUMBERED: crate::sync::RwLock<Option<(Numbered, u64)>> = crate::sync::RwLock::new(None);
+    let hash = n.as_obj().ctor().map_or(1723, |c| c.u64(0));
+    // Its components, the last first.
+    let mut parts = Vec::new();
+    let mut rest = n.clone();
+    loop {
+        use lean_types::init::prelude::NameView;
+        rest = match rest.view() {
+            NameView::Anonymous => break,
+            NameView::Str { pre, str } => {
+                parts.push(Part::Str(str.as_str().into()));
+                pre.clone()
+            }
+            NameView::Num { pre, i } => {
+                parts.push(Part::Num(i.to_string().into()));
+                pre.clone()
+            }
+        };
+    }
+    let find = |numbered: &Option<(Numbered, u64)>| {
+        let (by_hash, _) = numbered.as_ref()?;
+        let same = |(m, _): &&(Box<[Part]>, u64)| **m == *parts;
+        by_hash.get(&hash)?.iter().find(same).map(|(_, k)| *k)
+    };
+    if let Some(k) = find(&NUMBERED.read().unwrap_or_else(|e| e.into_inner())) {
+        return k;
+    }
+    let mut numbered = NUMBERED.write().unwrap_or_else(|e| e.into_inner());
+    if let Some(k) = find(&numbered) {
+        return k;
+    }
+    let (by_hash, next) = numbered.get_or_insert_with(Default::default);
+    *next += 1;
+    let number = *next;
+    by_hash
+        .entry(hash)
+        .or_default()
+        .push((parts.into(), number));
+    number
 }
 
 /// spec 011 FR30: `f`, run as the `[init]` declarations of the module `module`: the persistent
 /// extensions they register are that module's ([`defined_outside`]), and so is what they add to
 /// another registry ([`initializing_module`]).
 pub fn running_inits_of<R>(module: &Name, f: impl FnOnce() -> R) -> R {
-    let prev = INIT_MODULE.with(|m| m.replace(Some(name_hash(module))));
+    let prev = INIT_MODULE.with(|m| m.replace(Some(name_number(module))));
     let r = f();
     INIT_MODULE.with(|m| m.set(prev));
     r
 }
 
-/// spec 011 FR32: the module whose `[init]` declarations this thread runs, by the hash of its name
-/// (`Name.hash`), or `None` outside them (the binary's builtin initialization, part of every
+/// spec 011 FR32: the module whose `[init]` declarations this thread runs, by its name's number
+/// ([`name_number`]), or `None` outside them (the binary's builtin initialization, part of every
 /// import closure). A process-wide registry that `initialize` declarations fill tags each entry
 /// with it, so that each environment sees the entries of its own imports ([`closure_rank`]), as a
 /// fresh process importing them would have registered them.
@@ -2902,7 +2950,7 @@ fn process_scope() -> bool {
     PROCESS_SCOPE.load(std::sync::atomic::Ordering::Relaxed) || lean_obj::session::bound()
 }
 
-/// `env`'s modules by the hash of their names, with their indices, kept for the latest
+/// `env`'s modules by their names' numbers ([`name_number`]), with their indices, kept for the latest
 /// environments' module lists (each held, so that its address names it while kept).
 fn module_ranks(env: &LeanEnvironment) -> std::sync::Arc<rustc_hash::FxHashMap<u64, usize>> {
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
@@ -2924,7 +2972,7 @@ fn module_ranks(env: &LeanEnvironment) -> std::sync::Arc<rustc_hash::FxHashMap<u
     let ranks: rustc_hash::FxHashMap<u64, usize> = names
         .iter()
         .enumerate()
-        .map(|(i, n)| (name_hash(n), i))
+        .map(|(i, n)| (name_number(n), i))
         .collect();
     let ranks = std::sync::Arc::new(ranks);
     let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
@@ -3012,7 +3060,7 @@ impl ListTags {
 /// spec 011 FR32: a registry keyed by names: for each key, whether the binary's builtin
 /// initialization registered it and the modules whose initializers did (a key may be registered
 /// several times: a builtin derivable class a module registers a handler for again), by the
-/// hashes of the names.
+/// names' numbers ([`name_number`]).
 pub struct KeyedTags {
     any: std::sync::atomic::AtomicBool,
     keys: crate::sync::RwLock<Option<rustc_hash::FxHashMap<u64, KeyRegistrations>>>,
@@ -3049,7 +3097,7 @@ impl KeyedTags {
         let mut keys = self.keys.write().unwrap_or_else(|e| e.into_inner());
         let r = keys
             .get_or_insert_with(Default::default)
-            .entry(name_hash(key))
+            .entry(name_number(key))
             .or_default();
         match initializing_module() {
             None => r.builtin = true,
@@ -3070,7 +3118,7 @@ impl KeyedTags {
             return true;
         }
         let keys = self.keys.read().unwrap_or_else(|e| e.into_inner());
-        let Some(r) = keys.as_ref().and_then(|k| k.get(&name_hash(key))) else {
+        let Some(r) = keys.as_ref().and_then(|k| k.get(&name_number(key))) else {
             return true;
         };
         if r.builtin || r.modules.is_empty() {
@@ -3107,7 +3155,7 @@ pub fn defined_outside(
     let closure: std::collections::HashSet<u64> = if defined.iter().any(Option::is_some) {
         modules
             .iter()
-            .map(|m| name_hash(m.to_import().module()))
+            .map(|m| name_number(m.to_import().module()))
             .collect()
     } else {
         Default::default()
