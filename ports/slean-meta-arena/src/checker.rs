@@ -192,6 +192,40 @@ pub fn stack_budget<C: ReduceCtx>() -> usize {
     }
 }
 
+/// `Meta.State.zetaDeltaFVarIds`: the `let` variables that reduced to their values, in the order
+/// they first did, for a step that fails to take its own back (`SavedState.restore`).
+#[derive(Default)]
+pub struct ZetaDeltaFVars {
+    set: rustc_hash::FxHashSet<u32>,
+    order: Vec<u32>,
+}
+
+impl ZetaDeltaFVars {
+    /// `addZetaDeltaFVarId x`
+    pub fn insert(&mut self, x: FVarId) {
+        if self.set.insert(x.0) {
+            self.order.push(x.0);
+        }
+    }
+
+    /// Whether `x` reduced to its value.
+    pub fn contains(&self, x: FVarId) -> bool {
+        self.set.contains(&x.0)
+    }
+
+    /// The variables, in order.
+    pub fn as_slice(&self) -> &[u32] {
+        &self.order
+    }
+
+    /// Takes back all but the first `n`.
+    pub(crate) fn truncate(&mut self, n: usize) {
+        for x in self.order.drain(n..) {
+            self.set.remove(&x);
+        }
+    }
+}
+
 /// A constant found in the environment or in the overlay of an inductive block being
 /// added.
 pub enum CRef<'e> {
@@ -304,9 +338,8 @@ pub struct Checker<'a, C = Kernel> {
     /// of the run a question repeats under `diagnostics`, which Meta's cache would hold (spec 027
     /// FR43).
     pub repeats_run: bool,
-    /// The `let` variables that reduced to their values while `Some` (Meta's
-    /// `withTrackingZetaDelta`'s `zetaDeltaFVarIds`, for `letToHave`).
-    pub zeta_track: Option<rustc_hash::FxHashSet<u32>>,
+    /// `zetaDeltaFVarIds`, while Meta tracks them (`trackZetaDelta`).
+    pub zeta_track: Option<ZetaDeltaFVars>,
     eager_reduce: bool,
     /// The reduction facts of the context's current rule set: inferred types, `whnf_core` and
     /// `whnf` results (each with the names its computation took, [`ReduceCtx::name_counter`]),
@@ -452,6 +485,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 (names, e)
             }
         };
+        let zeta_track = ctx.tracks_zeta_delta().then(ZetaDeltaFVars::default);
         let mut c = Checker {
             ctx,
             st,
@@ -472,7 +506,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             max_ticks: 0,
             unfolds: None,
             repeats_run: false,
-            zeta_track: None,
+            zeta_track,
             eager_reduce: false,
             caches: Box::default(),
             unfold_cache: FxHashMap::default(),
@@ -1273,7 +1307,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return false;
         }
         if let Some(t) = self.zeta_track.as_mut() {
-            t.insert(fv.0);
+            t.insert(fv);
         }
         true
     }
@@ -1911,10 +1945,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// Whether a fact about `e` may be cached by `e` alone: always without metavariables;
     /// with them ([`ReduceCtx::MVARS`]), not for a term with an expression metavariable,
-    /// which an assignment can change.
+    /// which an assignment can change. Nor, while [`Checker::zeta_track`] is on, for a term with a
+    /// free variable: Meta reduces it again each time, noting the `let` variables it unfolds.
     #[inline(always)]
     fn cacheable(&self, e: ExprId) -> bool {
-        !C::MVARS || !self.st.expr(e).has_expr_mvar()
+        let n = self.st.expr(e);
+        (!C::MVARS || !n.has_expr_mvar()) && (self.zeta_track.is_none() || !n.has_fvar())
     }
 
     /// Whether a result computed for `e` may be cached now (spec 027 FR22). Always for a term with
@@ -2113,7 +2149,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         // hit taking again the names, steps and heartbeats the computation took
         // (`getStuckMVar?`'s and the projections' `whnf` of the same instance terms, pass after
         // pass of `isDefEqArgs`, were a fifth of FLT's `NumberField.AdeleRing`).
-        let generation = if cacheable || diag {
+        let generation = if cacheable || diag || self.zeta_track.is_some() {
             None
         } else {
             self.ctx.reduction_generation()

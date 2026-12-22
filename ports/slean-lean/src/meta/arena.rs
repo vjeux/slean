@@ -720,8 +720,6 @@ struct MetaCtx<'a> {
     track_zeta_delta: bool,
     /// `Meta.Context.cacheInferType` for this question.
     cache_infer_type: bool,
-    /// Foreign free-variable ordinals whose `let` value unfolded while `track_zeta_delta` was true.
-    tracked_zeta_delta: RefCell<Vec<u32>>,
     /// Custom `canUnfold?` Lean closure (`withCanUnfoldPred` / `withCbvOpaqueGuard`), when set.
     custom_can_unfold: Option<CustomCanUnfold>,
     /// A constant `unfoldDefinition?` met at a head that the environment does not have: Meta's
@@ -2181,10 +2179,11 @@ impl ReduceCtx for MetaCtx<'_> {
         if b && mvars {
             self.mvar_lets.set(true);
         }
-        if b && self.track_zeta_delta {
-            self.tracked_zeta_delta.borrow_mut().push(k);
-        }
         b
+    }
+
+    fn tracks_zeta_delta(&self) -> bool {
+        self.track_zeta_delta
     }
 
     fn caches_reliable(&self) -> bool {
@@ -5734,6 +5733,22 @@ fn flush_native_effects(
     Ok(())
 }
 
+/// The question's `zetaDeltaFVarIds` ([`slean_meta_arena::Checker::zeta_track`]), taken: the
+/// variables of Meta's local context among them.
+fn take_zeta_delta_fvars(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+) -> Vec<lean_types::lean::expr::FVarId> {
+    let Some(z) = chk.zeta_track.take() else {
+        return Vec::new();
+    };
+    let foreign = z.as_slice().iter().filter(|&x| x & FOREIGN_FVAR != 0);
+    let objs = &chk.ctx.dec.fvar_objs;
+    foreign
+        .filter_map(|x| objs.get((x & !FOREIGN_FVAR) as usize))
+        .map(|o| <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
+        .collect()
+}
+
 /// Encodes the trace, diagnostics, hidden definitions' axioms, tracked zeta-delta free variables
 /// and stop conditions a native question recorded (while `fvar_objs`/`kv_objs` are lent) into
 /// [`NATIVE_EFFECTS`], for its caller to flush into Meta's state ([`flush_native_effects`]).
@@ -5799,7 +5814,8 @@ fn stash_native_effects(
         && (unfolds_map.as_ref().is_some_and(|m| !m.is_empty())
             || !chk.ctx.diag_instances.borrow().is_empty());
     let has_axioms = !chk.ctx.unfold_axioms.borrow().is_empty();
-    let has_zd = chk.ctx.track_zeta_delta && !chk.ctx.tracked_zeta_delta.borrow().is_empty();
+    let zeta_delta_fvars = take_zeta_delta_fvars(chk);
+    let has_zd = !zeta_delta_fvars.is_empty();
     let has_exp_warn = !chk.ctx.exponent_warnings.borrow().is_empty();
     let unknown_const = chk
         .ctx
@@ -5861,19 +5877,6 @@ fn stash_native_effects(
             .borrow_mut()
             .drain(..)
             .map(|n| chk.ctx.name_obj(&chk.st, n))
-            .collect();
-        let zeta_delta_fvars = chk
-            .ctx
-            .tracked_zeta_delta
-            .borrow_mut()
-            .drain(..)
-            .filter_map(|k| {
-                chk.ctx
-                    .dec
-                    .fvar_objs
-                    .get(k as usize)
-                    .map(|o| <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
-            })
             .collect();
         let exponent_warnings = std::mem::take(&mut *chk.ctx.exponent_warnings.borrow_mut());
         NATIVE_EFFECTS.with(|e| {
@@ -6756,7 +6759,6 @@ fn new_meta_ctx<'a>(
         diag_instances: RefCell::new(Vec::new()),
         track_zeta_delta: m.context().track_zeta_delta(),
         cache_infer_type: m.context().cache_infer_type(),
-        tracked_zeta_delta: RefCell::new(Vec::new()),
         unknown_const: None,
         custom_can_unfold: m
             .context()
