@@ -34,6 +34,11 @@ inductive S (α : Sort u) : Sort u where
 abbrev Q := Quot (fun _ _ : True => True)
 opaque s : S.{1} Nat := S.mk 0
 
+-- Whether a `Bar` is a proof shows only once its type's type is unfolded.
+def Family (α : Type) := α → Type
+inductive Bar : Family Nat
+  | mk : Bar 0
+
 /-- Whether `term` reduces to `expansion`, and `rfl` and `simp` prove `term = expansion`. -/
 def ask (what : String) (term expansion : TermElabM Expr) : CommandElabM Unit := liftTermElabM do
   let term ← instantiateMVars (← term)
@@ -66,3 +71,5 @@ def ask (what : String) (term expansion : TermElabM Expr) : CommandElabM Unit :=
 #eval ask "a value, only into `Prop`"
   (do elabTerm (← `(S.rec (motive := fun _ => Q) (fun _ => Quot.mk _ trivial) s)) none)
   (do elabTerm (← `((Quot.mk _ trivial : Q))) none)
+#eval ask "of a type whose type is a definition"
+  (do elabTerm (← `(Bar.rec (motive := fun _ _ => Nat) 3 Bar.mk)) none) (do elabTerm (← `((3 : Nat))) none)

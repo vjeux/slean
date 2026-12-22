@@ -4,7 +4,9 @@
 //! unseen (spec 036 FR11): a rule that starts to differ moves here.
 
 use crate::defeq::{LB, implicit_config_traced, is_expr_def_eq_aux};
-use crate::infer::{ArrowProp, is_always_zero, is_never_zero, is_proof_quick};
+use crate::infer::{
+    ArrowProp, is_always_zero, is_never_zero, is_proof_quick, type_former_type_level,
+};
 use crate::simp::{self, SimpHost};
 use crate::simp_arith::{from_expr, match_app_meta, of_nat_value};
 use crate::synth::SynthHost;
@@ -247,24 +249,19 @@ fn is_major_proof<C: ArenaCtx>(
     let Some(info) = induct.and_then(|c| chk.find_or_load_const(c)) else {
         return crate::decline("isMajorProof: no type of the major premise");
     };
-    let (mut ty, params) = (info.cval().ty, info.cval().level_params.clone());
+    let (ty, params) = (info.cval().ty, info.cval().level_params.clone());
     let ls = chk.st.levels(ls).to_vec();
     if params.len() == ls.len() {
         return Ok(true);
     }
-    // `recLvls.tail!` of no levels panics, and a type that reduces to a sort is opened with names of the
-    // generator (`isPropFormerType`): the port on Lean's terms does both.
+    // `recLvls.tail!` of no levels panics: the port on Lean's terms does.
     let Some(ls) = ls.get(1..).filter(|ls| ls.len() == params.len()) else {
         return crate::decline("isMajorProof: other levels than the type's");
     };
-    ty = chk.instantiate_level_params(ty, &params, ls);
-    loop {
-        match chk.st.expr_view(ty) {
-            ExprView::Pi(_, _, b, _) => ty = b,
-            ExprView::Sort(u) => return Ok(is_always_zero(chk, u)),
-            _ => return crate::decline("isMajorProof: a type that is no telescope"),
-        }
-    }
+    // `isPropFormerType`
+    let ty = chk.instantiate_level_params(ty, &params, ls);
+    let level = type_former_type_level(chk, ty)?;
+    Ok(level.is_some_and(|u| is_always_zero(chk, u)))
 }
 
 /// `reduceRec` (v4.37.0's `src/Lean/Meta/WHNF.lean`): what recursor `rv`, at the levels `ls`, finds its rule by, of
