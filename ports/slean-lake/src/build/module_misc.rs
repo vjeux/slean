@@ -191,7 +191,26 @@ pub fn clear_ir_output_artifacts(m: Obj) -> Result<(), IoError> {
 }
 
 fn clear_hashes(files: Vec<FilePath>) -> Result<(), IoError> {
+    clear_hashes_of(files, true)
+}
+
+/// As [`clear_hashes`], but for a module that was never built (`built_before` false) a `.hash`
+/// file whose name no filesystem takes is one that isn't there. Stock Lake clears those hashes
+/// before it makes the module's directories, so on a first build the missing directory answers
+/// first and a module with 237 characters in its name builds; here the job has made the
+/// directories before the module's turn (spec 031 FR66), a sibling module may have made the
+/// shared one in any case, and the same removal would fail on the name alone. Once the module
+/// has been built the error is stock Lake's own, which refuses to rebuild such a module, and it
+/// stays.
+fn clear_hashes_of(files: Vec<FilePath>, built_before: bool) -> Result<(), IoError> {
+    use lean_types::init::system::file_path::FilePathApi as _;
     for f in files {
+        let long = std::path::Path::new(f.to_string().as_str())
+            .file_name()
+            .is_some_and(|n| n.len() + ".hash".len() > 255);
+        if long && !built_before {
+            continue;
+        }
         crate::build::common::clear_file_hash(f)?;
     }
     Ok(())
@@ -214,8 +233,14 @@ fn all_outputs(m: &Obj) -> Vec<FilePath> {
 /// `Lake.Module.clearOutputHashes`: every output's `.hash` file removed.
 #[lean_obj::lean_export("Lake.Module.clearOutputHashes", io, boxed)]
 pub fn clear_output_hashes(m: Obj) -> Result<(), IoError> {
+    clear_output_hashes_of(m, true)
+}
+
+/// As [`clear_output_hashes`], for the build of a module that may never have been built (see
+/// [`clear_hashes_of`]).
+pub(crate) fn clear_output_hashes_of(m: Obj, built_before: bool) -> Result<(), IoError> {
     wrap(
-        clear_hashes(all_outputs(&m)),
+        clear_hashes_of(all_outputs(&m), built_before),
         "failed to remove output hashes",
     )
 }

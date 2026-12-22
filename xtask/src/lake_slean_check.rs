@@ -11,6 +11,7 @@ mod another_lean;
 mod another_slean;
 mod archives;
 mod artifact_cache;
+mod directories;
 mod git_answers;
 mod gone_directory;
 mod left_tasks;
@@ -7313,6 +7314,20 @@ fn step_122(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 123 of [`run`].
+fn step_123(check: &Check) -> Result<(), String> {
+    // 123. A module's directories, before it's its turn (spec 031 FR66): see [`directories`].
+    let dir = check.scratch.join("directories");
+    let wrong = directories::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        123,
+        "a module's directories are there before it's its turn (spec 031 FR66)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -7785,6 +7800,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (120, step_120),
     (121, step_121),
     (122, step_122),
+    (123, step_123),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),

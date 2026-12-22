@@ -2842,10 +2842,19 @@ fn build_lean_in(
             let arts =
                 crate::build::module_misc::mk_artifacts(m.clone(), src.clone(), pc.u8(0) != 0);
             crate::cdn::compiling(Name::cast_ref(field(field(field(m, 0), 0), 1)));
+            // spec 031 FR131: whether this module was built before, which is what says
+            // whether a `.hash` name too long for the filesystem is an error.
+            let built_before = crate::build::native_slean::held(m).is_some()
+                || slean_init::system::init::system::io::path_exists(
+                    &crate::config::module::trace_file(m.clone()),
+                );
             jm.log
                 .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
             jm.log
-                .io(crate::build::module_misc::clear_output_hashes(m.clone()))?;
+                .io(crate::build::module_misc::clear_output_hashes_of(
+                    m.clone(),
+                    built_before,
+                ))?;
             let ws = field(jm.ctx, 1).clone();
             let lean_path = crate::config::workspace::lean_path(&ws);
             let lean = lean_types::init::system::file_path::FilePath::cast_ref(field(
@@ -3579,6 +3588,19 @@ fn module_trace(
     Ok((crate::build::common::adopt_log(jm, r)?, made))
 }
 
+/// spec 031 FR66: the directories that module `m` is built into, made as its job comes to it, where stock Lake
+/// makes them too, and not once it's the module's turn to run: another job may write into one (`meow`, a target
+/// of Lean's tests/lake/tests/targets, found none in 24 of 100 builds, with stock Lake in 1). An error is the
+/// build's own to say, which makes them again.
+fn make_directories(m: &Obj) {
+    for file in [
+        crate::config::module::olean_file(m.clone()),
+        crate::config::module::setup_file(m.clone()),
+    ] {
+        let _ = crate::util::io::create_parent_dirs(file);
+    }
+}
+
 /// `recBuildElabArts.fetchCore presetup` — fast phase (trace replay, cache lookup, `ltar` unpack).
 /// Returns [`ElabPlan::Compile`] whenever `build_lean_in` is required so the caller can hand off to
 /// `lake_workers::enqueue_lean_job` and free its `TaskManager` worker immediately (spec 044 DEC-8).
@@ -3754,6 +3776,9 @@ pub fn module_rec_build_elab_arts(
                 let next_state = c.with_job_m(state, |jm| {
                     jm.set_trace(field(&presetup, 0).clone());
                     ready = elab_fetch_prepare(jm, &m, &presetup);
+                    if matches!(ready, Ok(ElabPlan::Compile(_))) && !jm.no_build() {
+                        make_directories(&m);
+                    }
                     jm.take_state()
                 });
                 match ready {
