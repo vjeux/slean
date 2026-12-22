@@ -14,7 +14,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Instant;
 
-use crate::soundness_corpus::{Rng, resolve_pair};
+use crate::soundness_corpus::{Rng, ToolchainBins, resolve_pair};
 
 /// Shared cross-module helper library imported by generated cases to exercise cross-module
 /// inlining, cross-module `DeclFacts`, `FileEnv`, and calling-convention boundaries.
@@ -1958,14 +1958,67 @@ pub fn run_ir_fuzz(
     let num_cases = cases.unwrap_or(20).max(1);
     let active_seed = seed.unwrap_or(0x51ea_1a00_2026_1221u64 ^ (num_cases as u64));
     let mut rng = Rng(active_seed);
+    let mut failures = 0;
+    for round in rounds(num_cases) {
+        let of = format!("programs {}..{}", round.start, round.end);
+        let dir = std::env::temp_dir().join(format!(
+            "slean-ir-fuzz-{}-{active_seed}-{}",
+            std::process::id(),
+            round.start
+        ));
+        // What keeps a whole package from running is a finding too, and the others run all the same.
+        let found = run_round(&slean, &stock, jobs, &mut rng, round, family, &dir)
+            .unwrap_or_else(|e| vec![e]);
+        if found.is_empty() {
+            let _ = std::fs::remove_dir_all(&dir);
+        } else {
+            eprintln!("ir-fuzz: {of}, kept in {}:", dir.display());
+        }
+        for f in &found {
+            eprintln!("  FAIL {f}");
+        }
+        failures += found.len();
+        if num_cases > ROUND {
+            println!("ir-fuzz: {of} of {num_cases} run, {failures} failure(s) so far");
+        }
+    }
 
-    let tmp_root = std::env::temp_dir().join(format!(
-        "slean-ir-fuzz-{}-{}",
-        std::process::id(),
-        active_seed
-    ));
-    let _ = std::fs::remove_dir_all(&tmp_root);
-    std::fs::create_dir_all(&tmp_root).map_err(|e| e.to_string())?;
+    let elapsed = t0.elapsed().as_secs_f64();
+    if failures > 0 {
+        return Err(format!(
+            "ir-fuzz (seed={active_seed}): {failures} failure(s) in {num_cases} programs, in {elapsed:.1}s"
+        ));
+    }
+    println!(
+        "ir-fuzz: OK (seed={active_seed}) — {num_cases}/{num_cases} random programs print what stock Lean's do, in slean's interpreter, just-in-time compiler, executables and libraries, in {elapsed:.1}s"
+    );
+    Ok(())
+}
+
+/// How many programs a package holds: Lake reads it whole, and builds it in one directory.
+const ROUND: usize = 500;
+
+/// Programs 0 to `cases`, in packages of [`ROUND`].
+fn rounds(cases: usize) -> impl Iterator<Item = std::ops::Range<usize>> {
+    (0..cases)
+        .step_by(ROUND)
+        .map(move |k| k..cases.min(k + ROUND))
+}
+
+/// Runs the programs `round` of a run, in a package of their own in `tmp_root`: what is wrong with each
+/// that does not do as stock Lean's.
+fn run_round(
+    slean: &ToolchainBins,
+    stock: &ToolchainBins,
+    jobs: Option<usize>,
+    rng: &mut Rng,
+    round: std::ops::Range<usize>,
+    family: Option<usize>,
+    tmp_root: &Path,
+) -> Result<Vec<String>, String> {
+    let (first, num_cases) = (round.start, round.len());
+    let _ = std::fs::remove_dir_all(tmp_root);
+    std::fs::create_dir_all(tmp_root).map_err(|e| e.to_string())?;
 
     // The programs, the module of helpers of each that imports it (its own copy: `lean` loads the
     // libraries of all a module imports, and one program's defines `main` as another's does), and
@@ -1974,7 +2027,7 @@ pub fn run_ir_fuzz(
     let library_root = tmp_root.join("library");
     std::fs::create_dir_all(&library_root).map_err(|e| e.to_string())?;
     let write = |name: &str, text: &str| -> Result<(), String> {
-        for dir in [&tmp_root, &library_root] {
+        for dir in [tmp_root, &library_root] {
             std::fs::write(dir.join(format!("{name}.lean")), text).map_err(|e| e.to_string())?;
         }
         Ok(())
@@ -1990,7 +2043,7 @@ pub fn run_ir_fuzz(
     for idx in 0..num_cases {
         let mod_name = format!("Case{idx:03}");
         let exe_name = format!("case{idx:03}");
-        let mut src = generate(&mut rng, idx, family);
+        let mut src = generate(rng, first + idx, family);
         let mut roots = format!("\"{mod_name}\"");
         if src.contains("import IrFuzzHelper\n") {
             let helper = format!("Help{idx:03}");
@@ -2121,7 +2174,7 @@ pub fn run_ir_fuzz(
         }
         Ok((log, unbuilt))
     };
-    let (lake_log, mut unbuilt) = build_each(&tmp_root, &exe_names)?;
+    let (lake_log, mut unbuilt) = build_each(tmp_root, &exe_names)?;
     for (idx, mod_name) in case_names.iter().enumerate() {
         if unbuilt.contains_key(&idx) {
             continue;
@@ -2156,7 +2209,7 @@ pub fn run_ir_fuzz(
         }
         let out = Command::new(&stock.lean)
             .arg("-R")
-            .arg(&tmp_root)
+            .arg(tmp_root)
             .arg("-o")
             .arg(stock_lib.join(format!("Help{idx:03}.olean")))
             .arg(&helper)
@@ -2183,7 +2236,7 @@ pub fn run_ir_fuzz(
         .build()
         .map_err(|e| e.to_string())?;
 
-    let failures: Vec<String> = pool.install(|| {
+    Ok(pool.install(|| {
         (0..num_cases)
             .into_par_iter()
             .filter_map(|idx| {
@@ -2203,7 +2256,7 @@ pub fn run_ir_fuzz(
 
                 let (sc, sout, serr) = match run_lean_file(
                     &stock.lean,
-                    &tmp_root,
+                    tmp_root,
                     &file,
                     &stock_lib,
                     &[],
@@ -2227,7 +2280,7 @@ pub fn run_ir_fuzz(
                 // Engine 1: slean interpreter (`SLEAN_JIT=0`)
                 let (ic, iout, ierr) = match run_lean_file(
                     &slean.lean,
-                    &tmp_root,
+                    tmp_root,
                     &file,
                     &slean_lib,
                     &[("SLEAN_JIT", "0")],
@@ -2245,7 +2298,7 @@ pub fn run_ir_fuzz(
                 // Engine 2: slean Cranelift JIT (`SLEAN_TUNE=jit-threshold=1`)
                 let (jc, jout, jerr) = match run_lean_file(
                     &slean.lean,
-                    &tmp_root,
+                    tmp_root,
                     &file,
                     &slean_lib,
                     &[("SLEAN_TUNE", "jit-threshold=1")],
@@ -2311,29 +2364,7 @@ pub fn run_ir_fuzz(
                 None
             })
             .collect()
-    });
-
-    let elapsed = t0.elapsed().as_secs_f64();
-    if failures.is_empty() {
-        let _ = std::fs::remove_dir_all(&tmp_root);
-        println!(
-            "ir-fuzz: OK (seed={active_seed}) — {num_cases}/{num_cases} random programs print what stock Lean's do, in slean's interpreter, just-in-time compiler, executables and libraries, in {elapsed:.1}s"
-        );
-        Ok(())
-    } else {
-        eprintln!(
-            "ir-fuzz: FAILED (seed={active_seed}) — {}/{num_cases} failures in {elapsed:.1}s (repros kept in {})",
-            failures.len(),
-            tmp_root.display()
-        );
-        for f in &failures {
-            eprintln!("  FAIL {f}");
-        }
-        Err(format!(
-            "ir-fuzz (seed={active_seed}): {} failure(s)",
-            failures.len()
-        ))
-    }
+    }))
 }
 
 #[cfg(test)]
@@ -2352,5 +2383,16 @@ mod tests {
         assert_eq!(first, programs(7));
         assert_ne!(first, programs(8));
         assert!(first.iter().all(|p| p.contains("def main")));
+    }
+
+    /// spec 040 FR98: a long run is every program once, in packages of a size Lake can read.
+    #[test]
+    fn a_long_run_is_every_program_once() {
+        for n in [1, ROUND - 1, ROUND, ROUND + 1, 3 * ROUND + 7] {
+            let all: Vec<_> = rounds(n).collect();
+            assert!(all.iter().all(|r| !r.is_empty() && r.len() <= ROUND));
+            let programs: Vec<usize> = all.into_iter().flatten().collect();
+            assert_eq!(programs, (0..n).collect::<Vec<_>>());
+        }
     }
 }
