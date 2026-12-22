@@ -791,7 +791,7 @@ fn builds(
 
 /// The line `l` of Lake's monitor, `[_/total]` without its total: how many jobs there are is known only
 /// as they start.
-fn without_total(l: &str) -> String {
+pub(super) fn without_total(l: &str) -> String {
     match l
         .split_once("[_/")
         .and_then(|(a, b)| Some((a, b.split_once(']')?.1)))

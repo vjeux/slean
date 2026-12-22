@@ -6485,13 +6485,13 @@ pub fn run(args: &Args) -> Result<(), String> {
         versions_wrong.is_empty(),
         versions_wrong.join("\n"),
     );
-    // 108. A target that runs at every build sees the world as it is at each (spec 031 FR129): see
+    // 113. A target that runs at every build sees the world as it is at each (spec 031 FR129): see
     // [`reads_of_the_world`].
     #[cfg(target_os = "linux")]
     {
         let world = reads_of_the_world::wrong(&scratch.join("world"), &lake, native_env[0])?;
         step(
-            108,
+            113,
             "a target sees the world as it is at each build, whatever it reads, as stock Lake's (FR129)",
             world.is_empty(),
             world.join("\n"),
