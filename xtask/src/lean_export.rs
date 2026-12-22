@@ -2588,35 +2588,6 @@ pub fn verify_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-<<<<<<< branch
-    /// spec 016: the symbols abi-verify checks against the IR's declarations: every `import!`
-    /// item's (a `pap` too) and every `global!` static's, inside a module, a function or an item
-    /// macro.
-    #[test]
-    fn imports_and_globals_name_their_symbols() {
-        let src = "mod m {\n    lean_obj::import! {\n        fn f(a: Obj) -> Obj = \"l_A_f\";\n        pap fn g() -> Closure = \"l_A_g___boxed\" / 2;\n    }\n    lean_obj::global! {\n        pub static X: lean_obj::Obj = \"l_A_x\";\n    }\n}\nfn h() {\n    lean_obj::global! { static Y: lean_obj::Obj = \"l_A_y\"; }\n}\nlean_items! {\n    lean_obj::global! { static Z: lean_obj::Obj = \"l_A_z\"; }\n}\n";
-        let parsed = syn::parse_file(src).unwrap();
-        let (mut sites, mut globals, mut errors) = (Vec::new(), Vec::new(), Vec::new());
-        walk_imports(
-            &parsed.items,
-            Path::new("m.rs"),
-            &mut sites,
-            &mut globals,
-            &mut errors,
-        );
-        assert!(errors.is_empty(), "{errors:?}");
-        let imports: Vec<(&str, bool)> = sites
-            .iter()
-            .map(|s| (s.symbol.as_str(), s.passed.is_err()))
-            .collect();
-        assert_eq!(imports, [("l_A_f", false), ("l_A_g___boxed", true)]);
-        let globals: Vec<(usize, &str)> =
-            globals.iter().map(|(_, l, s)| (*l, s.as_str())).collect();
-        assert_eq!(globals, [(7, "l_A_x"), (11, "l_A_y"), (14, "l_A_z")]);
-    }
-
-||||||| base
-=======
     /// spec 016 FR8: a `#[slot]` import of a symbol whose `#[lean_export]` has no `slot` is an
     /// error naming both sites; one whose export has it, or whose symbol no export defines (a
     /// runtime C function, an `export!` block's port), is not.
@@ -2648,7 +2619,32 @@ mod tests {
         assert!(errors[0].contains("b.rs:10"), "{errors:?}");
     }
 
->>>>>>> main
+    /// spec 016: the symbols abi-verify checks against the IR's declarations: every `import!`
+    /// item's (a `pap` too) and every `global!` static's, inside a module, a function or an item
+    /// macro.
+    #[test]
+    fn imports_and_globals_name_their_symbols() {
+        let src = "mod m {\n    lean_obj::import! {\n        fn f(a: Obj) -> Obj = \"l_A_f\";\n        pap fn g() -> Closure = \"l_A_g___boxed\" / 2;\n    }\n    lean_obj::global! {\n        pub static X: lean_obj::Obj = \"l_A_x\";\n    }\n}\nfn h() {\n    lean_obj::global! { static Y: lean_obj::Obj = \"l_A_y\"; }\n}\nlean_items! {\n    lean_obj::global! { static Z: lean_obj::Obj = \"l_A_z\"; }\n}\n";
+        let parsed = syn::parse_file(src).unwrap();
+        let (mut sites, mut globals, mut errors) = (Vec::new(), Vec::new(), Vec::new());
+        walk_imports(
+            &parsed.items,
+            Path::new("m.rs"),
+            &mut sites,
+            &mut globals,
+            &mut errors,
+        );
+        assert!(errors.is_empty(), "{errors:?}");
+        let imports: Vec<(&str, bool)> = sites
+            .iter()
+            .map(|s| (s.symbol.as_str(), s.passed.is_err()))
+            .collect();
+        assert_eq!(imports, [("l_A_f", false), ("l_A_g___boxed", true)]);
+        let globals: Vec<(usize, &str)> =
+            globals.iter().map(|(_, l, s)| (*l, s.as_str())).collect();
+        assert_eq!(globals, [(7, "l_A_x"), (11, "l_A_y"), (14, "l_A_z")]);
+    }
+
     /// spec 016: a closed constant (`lean_obj::lean_const!`, lean-obj's exported macro) in its
     /// module's `lean_consts` is scanned from its expansion: the function it defines, with its
     /// attributes.

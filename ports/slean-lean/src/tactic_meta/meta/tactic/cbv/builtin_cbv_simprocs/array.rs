@@ -92,29 +92,6 @@ pub fn simp_array_get_elem_q(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
 pub mod exports {
     use super::*;
 
-<<<<<<< branch
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.Array.0.Lean.Meta.Tactic.Cbv.getArrayLitElems?",
-        boxed
-    )]
-    pub fn get_array_lit_elems_q(e: &Expr) -> lean_types::Option<lean_obj::LArray<Expr>> {
-        lean_types::Option::from_option(
-            super::get_array_lit_elems_q(e).map(lean_obj::LArray::from_vec),
-        )
-    }
-
-||||||| base
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.Array.0.Lean.Meta.Tactic.Cbv.getArrayLitElems?"
-    )]
-    pub fn get_array_lit_elems_q(e: Expr) -> lean_types::Option<lean_obj::LArray<Expr>> {
-        lean_types::Option::from_option(
-            super::get_array_lit_elems_q(&e).map(lean_obj::LArray::from_vec),
-        )
-    }
-
-=======
->>>>>>> main
     #[lean_obj::builtin_cbv_simproc(
         decl = "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.Array.0.Lean.Meta.Tactic.Cbv.simpArrayGetElem",
         lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/Array.lean:26",

@@ -3189,36 +3189,6 @@ fn build_lean_in(
             ))
             .clone();
             let log = jm.log.take();
-<<<<<<< branch
-            let r = crate::build::path_free::observing_in(observe, || {
-                crate::build::actions::compile_lean_module(
-                    src.clone(),
-                    rel,
-                    lean_types::lean::setup::ModuleSetup::from_obj(setup.clone()),
-                    crate::config::module::setup_file(m.clone()),
-                    lean_types::lean::setup::ModuleArtifacts::from_obj(arts.into_obj()),
-                    LArray::from_vec(largs.into_iter().map(LString::from_obj).collect()),
-                    lean_path,
-                    lean,
-                    log,
-                )
-            });
-
-||||||| base
-            let r = crate::build::path_free::observing_in(observe, || {
-                crate::build::actions::compile_lean_module(
-                    src,
-                    rel,
-                    lean_types::lean::setup::ModuleSetup::from_obj(setup.clone()),
-                    crate::config::module::setup_file(m.clone()),
-                    lean_types::lean::setup::ModuleArtifacts::from_obj(arts.into_obj()),
-                    LArray::from_vec(largs.into_iter().map(LString::from_obj).collect()),
-                    lean_path,
-                    lean,
-                    log,
-                )
-            });
-=======
             let r = crate::build::actions::compile_lean_module(
                 src,
                 rel,
@@ -3230,7 +3200,6 @@ fn build_lean_in(
                 lean,
                 log,
             );
->>>>>>> main
             let c = r.ctor().expect("an EResult");
             jm.log = crate::util::elog::Log::of(c.field(1).clone());
             if c.tag() != 0 {

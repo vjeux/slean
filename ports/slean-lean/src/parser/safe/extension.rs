@@ -2242,18 +2242,6 @@ pub fn olean_entry_to_entry(
 pub mod olean_entries {
     use super::*;
 
-<<<<<<< branch
-    /// `mkParserOfConstant`.
-    #[lean_obj::lean_export("Lean.Parser.mkParserOfConstant", io, boxed)]
-    pub fn mk_parser_of_constant(
-        categories: ParserCategories,
-        const_name: Name,
-        ctx: &lean_types::lean::environment::Context,
-    ) -> IoResult<Prod<lean_types::Boxed<bool>, Parser>> {
-        use lean_types::BoxedApi as _;
-        let (leading, p) = super::mk_parser_of_constant(&categories, &const_name, ctx)?;
-        Ok(Prod::new(lean_types::Boxed::new(leading), p))
-    }
 
     /// `mkParserOfConstantCore`.
     #[lean_obj::lean_export("Lean.Parser.mkParserOfConstantCore")]
@@ -2357,20 +2345,6 @@ pub mod olean_entries {
             Err(e) => super::super::types::mk_unexpected_error(s, e.clone(), List::nil(), true),
         }
     }
-||||||| base
-    /// `mkParserOfConstant`.
-    #[lean_obj::lean_export("Lean.Parser.mkParserOfConstant", io, boxed)]
-    pub fn mk_parser_of_constant(
-        categories: ParserCategories,
-        const_name: Name,
-        ctx: &lean_types::lean::environment::Context,
-    ) -> IoResult<Prod<lean_types::Boxed<bool>, Parser>> {
-        use lean_types::BoxedApi as _;
-        let (leading, p) = super::mk_parser_of_constant(&categories, const_name, ctx.as_obj())?;
-        Ok(Prod::new(lean_types::Boxed::new(leading), p))
-    }
-=======
->>>>>>> main
     /// `ParserExtension.OLeanEntry.toEntry` (private).
     #[lean_obj::lean_export(
         "_private.Lean.Parser.Extension.0.Lean.Parser.ParserExtension.OLeanEntry.toEntry",

@@ -685,23 +685,6 @@ pub mod exports {
             &aux_fun_name,
         )?))
     }
-<<<<<<< branch
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.Repr.mkAuxFunction", boxed)]
-    pub fn mk_aux_function(
-        t: &mut TermM<'_>,
-        ctx: &Context,
-        i: &Nat,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_aux_function(meta(t), ctx, nat(i))?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.Repr.mkMutualBlock", boxed)]
-    pub fn mk_mutual_block(t: &mut TermM<'_>, ctx: &Context) -> MetaResult<Syntax> {
-        crate::tactic::init_ports();
-        super::mk_mutual_block(meta(t), ctx)
-    }
 
     #[lean_obj::lean_export(
         "_private.Lean.Elab.Deriving.Repr.0.Lean.Elab.Deriving.Repr.mkReprInstanceCmds",
@@ -715,34 +698,4 @@ pub mod exports {
         let names: Vec<Name> = decl_names.iter().cloned().collect();
         Ok(LArray::from_vec(super::mk_repr_instance_cmds(t, &names)?))
     }
-||||||| base
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.Repr.mkAuxFunction", boxed)]
-    pub fn mk_aux_function(
-        t: &mut TermM<'_>,
-        ctx: &Context,
-        i: &Nat,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_aux_function(meta(t), ctx, nat(i))?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.Repr.mkMutualBlock", boxed)]
-    pub fn mk_mutual_block(t: &mut TermM<'_>, ctx: &Context) -> MetaResult<Syntax> {
-        crate::tactic::init_ports();
-        super::mk_mutual_block(meta(t), ctx)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Repr.0.Lean.Elab.Deriving.Repr.mkReprInstanceCmd",
-        boxed
-    )]
-    pub fn mk_repr_instance_cmd(t: &mut TermM<'_>, decl_name: Name) -> MetaResult<LArray<Syntax>> {
-        crate::tactic::init_ports();
-        Ok(LArray::from_vec(super::mk_repr_instance_cmd(
-            t, &decl_name,
-        )?))
-    }
-=======
->>>>>>> main
 }

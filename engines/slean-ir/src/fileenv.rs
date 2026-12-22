@@ -1210,7 +1210,11 @@ impl FileEnv {
         env
     }
 
-<<<<<<< branch
+    /// The module that declares `f`, if `f` is known.
+    pub fn declared_by(&self, f: &Name) -> Option<&Name> {
+        self.module_of(f).map(|m| &m.name)
+    }
+
     /// The module declaring `f`, and whether `f` is `meta` there (`Lean.metaExt`), if `f` is
     /// known: only that module's attributes are read.
     pub fn declaring_module(&self, f: &Name) -> Result<Option<(Name, bool)>, String> {
@@ -1220,14 +1224,6 @@ impl FileEnv {
         Ok(Some((m.name.clone(), m.attrs()?.meta.contains(f))))
     }
 
-||||||| base
-=======
-    /// The module that declares `f`, if `f` is known.
-    pub fn declared_by(&self, f: &Name) -> Option<&Name> {
-        self.module_of(f).map(|m| &m.name)
-    }
-
->>>>>>> main
     /// The package of the module defining `f`, if `f` is known.
     fn package_of(&self, f: &Name) -> Option<&str> {
         self.module_of(f).and_then(|m| m.package.as_deref())

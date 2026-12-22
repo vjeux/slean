@@ -586,64 +586,6 @@ pub mod exports {
         Ok(tstx(super::mk_let(meta(t), &decls, raw(body))))
     }
 
-<<<<<<< branch
-    #[lean_obj::lean_export("Lean.Elab.Deriving.mkInstanceCmds", boxed)]
-    pub fn mk_instance_cmds(
-        t: &mut TermM<'_>,
-        ctx: &Context,
-        class_name: Name,
-        type_names: &LArray<Name>,
-        use_anon_ctor: bool,
-    ) -> MetaResult<LArray<lean_types::init::prelude::TSyntax>> {
-        crate::tactic::init_ports();
-        Ok(stx(super::mk_instance_cmds(
-            t,
-            ctx,
-            &class_name,
-            &names(type_names),
-            use_anon_ctor,
-        )?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.mkDiscr", boxed, red_arg(x0, x5 borrowed, void), red_arg_boxed)]
-    pub fn mk_discr(
-        t: &mut TermM<'_>,
-        var_name: Name,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_discr(meta(t), &var_name)))
-    }
-
-||||||| base
-    #[lean_obj::lean_export("Lean.Elab.Deriving.mkInstanceCmds", boxed)]
-    pub fn mk_instance_cmds(
-        t: &mut TermM<'_>,
-        ctx: Context,
-        class_name: Name,
-        type_names: &LArray<Name>,
-        use_anon_ctor: bool,
-    ) -> MetaResult<LArray<lean_types::init::prelude::TSyntax>> {
-        crate::tactic::init_ports();
-        Ok(stx(super::mk_instance_cmds(
-            meta(t),
-            &ctx,
-            &class_name,
-            &names(type_names),
-            use_anon_ctor,
-        )?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.mkDiscr", boxed, red_arg(x0, x5 borrowed, void), red_arg_boxed)]
-    pub fn mk_discr(
-        t: &mut TermM<'_>,
-        var_name: Name,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_discr(meta(t), &var_name)))
-    }
-
-=======
->>>>>>> main
     #[lean_obj::lean_export("Lean.Elab.Deriving.mkHeader", boxed)]
     pub fn mk_header(
         t: &mut TermM<'_>,

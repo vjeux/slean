@@ -373,37 +373,6 @@ mod tests {
         .unwrap()
     }
 
-<<<<<<< branch
-    /// spec 028 DEC-9: a passing item's explained differences are named as such ("pass
-    /// (explained: …)"), and a strict run stays green on it.
-    #[test]
-    fn explained_passes_are_named() {
-        let mut explained = item("tests/verif", Status::Pass);
-        explained.explained = Some("Verif/runtime/RC: bv_decide certificates …".into());
-        let r = Report {
-            corpus: "lean-tests".into(),
-            started: 0,
-            wall_s: 0.0,
-            reference: String::new(),
-            slean: None,
-            cache: vec![],
-            notes: vec![],
-            results: vec![item("A", Status::Pass), explained],
-        };
-        let s = r.summary(10);
-        assert!(
-            s.contains("1 item(s) pass with explained differences:"),
-            "{s}"
-        );
-        assert!(
-            s.contains("- tests/verif: pass (explained: Verif/runtime/RC: bv_decide certificates"),
-            "{s}"
-        );
-        assert!(r.strict_verdict().is_ok());
-    }
-
-||||||| base
-=======
     /// spec 040 FR101: an item is slower when it took a quarter more instructions and two seconds' worth.
     #[test]
     fn an_item_is_slower_by_a_quarter_and_two_seconds() {
@@ -463,7 +432,34 @@ mod tests {
         );
     }
 
->>>>>>> main
+    /// spec 028 DEC-9: a passing item's explained differences are named as such ("pass
+    /// (explained: …)"), and a strict run stays green on it.
+    #[test]
+    fn explained_passes_are_named() {
+        let mut explained = item("tests/verif", Status::Pass);
+        explained.explained = Some("Verif/runtime/RC: bv_decide certificates …".into());
+        let r = Report {
+            corpus: "lean-tests".into(),
+            started: 0,
+            wall_s: 0.0,
+            reference: String::new(),
+            slean: None,
+            cache: vec![],
+            notes: vec![],
+            results: vec![item("A", Status::Pass), explained],
+        };
+        let s = r.summary(10);
+        assert!(
+            s.contains("1 item(s) pass with explained differences:"),
+            "{s}"
+        );
+        assert!(
+            s.contains("- tests/verif: pass (explained: Verif/runtime/RC: bv_decide certificates"),
+            "{s}"
+        );
+        assert!(r.strict_verdict().is_ok());
+    }
+
     /// spec 040 FR20: under `--strict`, a single item that does not pass turns the run red (a
     /// Mathlib run with 22 failing modules was reported "ok" by batch-check).
     #[test]

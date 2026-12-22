@@ -94,60 +94,6 @@ fn kernel_check_started(
 }
 =======
 >>>>>>> main
-<<<<<<< branch
-
-/// `Kernel.Environment.addDecl env opts decl cancelTk?`: the kernel's check, or no check under
-/// `debug.skipKernelTC`.
-#[lean_obj::lean_export("Lean.Kernel.Environment.addDecl", boxed)]
-pub fn kernel_environment_add_decl(
-    env: KernelEnvironment,
-    opts: &Options,
-    decl: &Declaration,
-    cancel_tk_q: &LOption<CancelToken>,
-) -> Except<Exception, KernelEnvironment> {
-    if skip_kernel_tc(opts) {
-        ::lean_obj::retype(slean_kernel_lean::ffi::add_decl_without_checking(
-            ::lean_obj::retype(env),
-            ::lean_obj::retype_ref(decl),
-        ))
-    } else {
-        ::lean_obj::retype(slean_kernel_lean::ffi::add_decl_checked(
-            ::lean_obj::retype(env),
-            max_heartbeats(opts),
-            kernel_max_rec_depth(opts),
-            ::lean_obj::retype_ref(decl),
-            ::lean_obj::retype_ref(cancel_tk_q),
-        ))
-    }
-}
-||||||| base
-
-/// `Kernel.Environment.addDecl env opts decl cancelTk?`: the kernel's check, or no check under
-/// `debug.skipKernelTC`.
-#[lean_obj::lean_export("Lean.Kernel.Environment.addDecl", boxed)]
-pub fn kernel_environment_add_decl(
-    env: KernelEnvironment,
-    opts: &Options,
-    decl: &Declaration,
-    cancel_tk_q: &LOption<CancelToken>,
-) -> Except<Exception, KernelEnvironment> {
-    if skip_kernel_tc(opts) {
-        ::lean_obj::retype(slean_kernel_lean::ffi::add_decl_without_checking(
-            ::lean_obj::retype(env),
-            ::lean_obj::retype_ref(decl),
-        ))
-    } else {
-        ::lean_obj::retype(slean_kernel_lean::ffi::add_decl_checked(
-            ::lean_obj::retype(env),
-            max_heartbeats(opts),
-            max_rec_depth(opts),
-            ::lean_obj::retype_ref(decl),
-            ::lean_obj::retype_ref(cancel_tk_q),
-        ))
-    }
-}
-=======
->>>>>>> main
 /// `Environment.addDeclAux env opts decl cancelTk?`.
 pub fn add_decl_aux(
     env: LeanEnvironment,
