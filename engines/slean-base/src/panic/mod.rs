@@ -56,6 +56,9 @@ mod tests {
     /// spec 010 FR45: a deliberate catch unwinds instead of aborting.
     #[test]
     fn catching_lets_the_panic_unwind() {
+        if !crate::goes_on_alone("panic::tests::catching_lets_the_panic_unwind") {
+            return;
+        }
         super::install_hook();
         let r = super::catching(|| panic!("expected in this test"));
         assert!(r.is_err());
@@ -68,6 +71,10 @@ mod report_tests {
     /// spec 010 FR43: the report names the thread, the message and the location, with a backtrace.
     #[test]
     fn the_hook_reports_message_location_and_backtrace() {
+        let test = "panic::report_tests::the_hook_reports_message_location_and_backtrace";
+        if !crate::goes_on_alone(test) {
+            return;
+        }
         super::install_hook();
         super::SINK.with(|s| *s.borrow_mut() = Some(Vec::new()));
         let r = super::catching(|| panic!("boom from the test"));
@@ -79,7 +86,7 @@ mod report_tests {
             "{report}"
         );
         assert!(report.contains("boom from the test"), "{report}");
-        assert!(report.contains("src/lib.rs:"), "{report}");
+        assert!(report.contains("src/panic/mod.rs:"), "{report}");
         assert!(report.contains("backtrace:"), "{report}");
     }
 }
@@ -96,27 +103,17 @@ mod export_tests {
     }
 
     /// spec 003 FR9: a panic in an exported function never unwinds into C: the process aborts,
-    /// having reported the panic's message, its location and a backtrace. The test runs itself in
-    /// a child process, which calls the export with the hook a binary installs.
+    /// having reported the panic's message, its location and a backtrace. The test's own process calls
+    /// the export with the hook a binary installs.
     #[test]
     fn a_panic_in_an_export_aborts_with_its_message() {
-        const CHILD: &str = "SLEAN_INTERNAL_PANIC_EXPORT_CHILD";
-        if std::env::var_os(CHILD).is_some() {
+        let test = "panic::export_tests::a_panic_in_an_export_aborts_with_its_message";
+        let Some(out) = crate::alone(test) else {
             super::install_hook();
             let f: extern "C" fn(u8) -> u8 = an_export;
             std::hint::black_box(f)(std::hint::black_box(1));
             unreachable!("the export returned");
-        }
-        let out = std::process::Command::new(std::env::current_exe().unwrap())
-            .args([
-                "--exact",
-                "export_tests::a_panic_in_an_export_aborts_with_its_message",
-                "--nocapture",
-                "--test-threads=1",
-            ])
-            .env(CHILD, "1")
-            .output()
-            .unwrap();
+        };
         let err = String::from_utf8_lossy(&out.stderr);
         assert!(!out.status.success(), "the child returned: {err}");
         #[cfg(unix)]
@@ -126,7 +123,7 @@ mod export_tests {
         }
         assert!(err.contains("slean: Rust panic in thread"), "{err}");
         assert!(err.contains("the export's panic"), "{err}");
-        assert!(err.contains("src/lib.rs:"), "{err}");
+        assert!(err.contains("src/panic/mod.rs:"), "{err}");
         assert!(err.contains("backtrace:"), "{err}");
         assert!(!err.contains("unreachable"), "{err}");
     }

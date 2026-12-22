@@ -398,9 +398,13 @@ mod tests {
     /// spec 044 FR38: a thread that waits for a lock another holds, for either side of a
     /// read-write lock, or for another's initialization is counted while it waits, and not before
     /// or after; the thread that initializes is not, however long it takes, and neither is one
-    /// that takes a free lock. (One test: the waits are the process's.)
+    /// that takes a free lock. (One test, in a process of its own: the waits are the process's.)
     #[test]
     fn a_thread_that_waits_for_another_is_noted_while_it_waits() {
+        let test = "sync::tests::a_thread_that_waits_for_another_is_noted_while_it_waits";
+        if !crate::goes_on_alone(test) {
+            return;
+        }
         let (m, rw) = (Arc::new(Mutex::new(0)), Arc::new(RwLock::new(0)));
         let (once, call) = (Arc::new(OnceLock::<u32>::new()), Arc::new(Once::new()));
         assert_eq!(waits(), 0);

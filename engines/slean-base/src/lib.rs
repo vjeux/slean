@@ -323,3 +323,33 @@ mod pack_tests {
         assert!(!super::packs_off(None));
     }
 }
+
+/// The test `test` (the caller's full name) in a process of its own, for a test of what a process
+/// shares: the panic hook, which ends the process at any panic it is not told of, or the count of
+/// the threads that wait. `None` in that process, where the test goes on; in the tests' own, what
+/// the other one said and how it ended.
+#[cfg(test)]
+fn alone(test: &str) -> Option<std::process::Output> {
+    const ALONE: &str = "SLEAN_INTERNAL_TEST_ALONE";
+    if std::env::var_os(ALONE).is_some() {
+        return None;
+    }
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", test, "--nocapture", "--test-threads=1"])
+        .env(ALONE, "1")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(said.contains("running 1 test"), "no test {test}: {said}");
+    Some(out)
+}
+
+/// Whether a test that passes [`alone`] is in the process of its own; the tests' own process has
+/// its result when this is false.
+#[cfg(test)]
+fn goes_on_alone(test: &str) -> bool {
+    let Some(out) = alone(test) else { return true };
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{test}: {said}");
+    false
+}
