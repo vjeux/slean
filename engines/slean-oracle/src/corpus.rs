@@ -226,6 +226,9 @@ pub enum OutputMode {
     Exact,
     /// Lake's output: build times removed and lines sorted (jobs finish in any order).
     Lake,
+    /// The traces of `lean --json`, as trees of steps (spec 040 FR94): of the run a trace option
+    /// gives, or, `on_user_path`, of the path slean takes without one.
+    Traces { on_user_path: bool },
 }
 
 /// One command run on both sides, its exit code and output compared (lean-bench's
@@ -2275,6 +2278,10 @@ struct CmdRun {
     /// command run in place.
     #[serde(default)]
     artifacts: BTreeMap<String, String>,
+    /// The answers of slean's engines, of a run that records the steps of a user's path (spec 040
+    /// FR93).
+    #[serde(default)]
+    answers: String,
 }
 
 /// Lake's output with build times removed and its lines sorted: jobs finish in any order.
@@ -2498,8 +2505,15 @@ fn run_cmd_side_with(
         .join(format!("{}-{key}.txt", std::process::id()));
     std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(&trace);
+    let answers = trace.with_extension("answers");
+    let _ = std::fs::remove_file(&answers);
+    let on_user_path = t.output == OutputMode::Traces { on_user_path: true };
     let mk = |s: &Step| -> Result<Spec, String> {
-        let spec = cmd_step_spec(t, s, &bin, &dir)?;
+        let mut spec = cmd_step_spec(t, s, &bin, &dir)?;
+        if on_user_path {
+            let to = format!("engine-answers={}", answers.display());
+            spec = spec.env("SLEAN_LOG", to);
+        }
         Ok(match (&ctx.slean, slean_side) {
             (Some(sl), true) => {
                 // The item's own variables take padding slots (`Slean::apply_with`).
@@ -2545,6 +2559,7 @@ fn run_cmd_side_with(
                 usage: o.usage,
                 output,
                 exercised: exercised(()),
+                answers: std::fs::read_to_string(&answers).unwrap_or_default(),
                 artifacts: BTreeMap::new(),
             });
             break;
@@ -2561,10 +2576,11 @@ fn run_cmd_side_with(
                 exit: o.exit,
                 usage: o.usage,
                 output: match t.output {
-                    OutputMode::Exact => raw,
+                    OutputMode::Exact | OutputMode::Traces { .. } => raw,
                     OutputMode::Lake => normalize_lake(&raw),
                 },
                 exercised: exercised(()),
+                answers: std::fs::read_to_string(&answers).unwrap_or_default(),
                 artifacts: if t.copy {
                     collect_artifacts(&dir, started, "", None)
                 } else {
@@ -2574,6 +2590,7 @@ fn run_cmd_side_with(
         }
     };
     let _ = std::fs::remove_file(&trace);
+    let _ = std::fs::remove_file(&answers);
     if !run.exit.limit() {
         ctx.cache.put(ns, &key, &run)?;
     }
@@ -2629,10 +2646,17 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
     // it fails the item, so a failure of one run (another run's interference, a loaded box)
     // isn't served again for the same binary (runtime and compiler-ir, Dec 13: two slean-tests
     // kept failing from a cached 02:57 result while every fresh run passed).
-    if from_cache && !same(&s) {
+    let traces = match t.output {
+        OutputMode::Traces { on_user_path } => Some(on_user_path),
+        _ => None,
+    };
+    if from_cache && traces.is_none() && !same(&s) {
         s = run_cmd_side_with(ctx, item, t, true, true)?.0;
     }
     res.slean_usage = Some(s.usage);
+    if let Some(on_user_path) = traces {
+        return check_traces(ctx, item, t, res, &r, &s, on_user_path);
+    }
     let declined = decline_marker(&s.output);
     res.status = if s.exit.limit() {
         Status::Timeout
@@ -2706,6 +2730,92 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
     Ok(res)
 }
 
+/// A trace run's comparison (spec 040 FR94): the item passes when slean takes stock Lean's steps;
+/// every difference goes to a log, the first and the counts to the report.
+///
+/// `on_user_path`, slean runs once more without the traces: the switch that records the path must
+/// not change it, so the two runs have the same engines answer the same number of questions, print
+/// the same messages and write the same files.
+fn check_traces(
+    ctx: &Ctx,
+    item: &Item,
+    t: &CmdTask,
+    mut res: ItemResult,
+    r: &CmdRun,
+    s: &CmdRun,
+    on_user_path: bool,
+) -> Result<ItemResult, String> {
+    use crate::traces;
+    let late = |res: &mut ItemResult, who: &str| {
+        res.status = Status::Timeout;
+        res.detail = format!("{who} ran out of time with the traces on");
+    };
+    if r.exit.limit() || s.exit.limit() {
+        late(
+            &mut res,
+            if r.exit.limit() {
+                "the reference"
+            } else {
+                "slean"
+            },
+        );
+        return Ok(res);
+    }
+    let (a, b) = (traces::parse(&r.output), traces::parse(&s.output));
+    // Two runs that did not end alike took other steps for that reason: comparing them would say
+    // nothing about the steps.
+    if r.exit != s.exit || a.other.len() != b.other.len() {
+        res.status = Status::Error;
+        res.detail = format!(
+            "the two runs did not end alike: the reference {} with {} other message(s), slean {} with {}",
+            r.exit,
+            a.other.len(),
+            s.exit,
+            b.other.len()
+        );
+        return Ok(res);
+    }
+    if on_user_path {
+        let mut plain = t.clone();
+        plain.step.args.retain(|a| !a.starts_with("-Dtrace."));
+        let u = run_cmd_side(ctx, item, &plain, true)?;
+        if u.exit.limit() {
+            late(&mut res, "slean without the traces");
+            return Ok(res);
+        }
+        if let Some(why) = traces::another_path((&u.output, &u.answers), (&s.output, &s.answers))
+            .or_else(|| (u.artifacts != s.artifacts).then(|| "other files written".to_string()))
+        {
+            res.status = Status::Error;
+            res.detail = format!("recording the traces changed slean's path: {why}");
+            return Ok(res);
+        }
+    }
+    let ds = if on_user_path {
+        traces::differences_anywhere(&a, &b)
+    } else {
+        traces::differences(&a, &b)
+    };
+    res.status = if ds.is_empty() {
+        Status::Pass
+    } else {
+        Status::Fail
+    };
+    let wrong = traces::disagreements(&a, &b);
+    res.detail = traces::describe(&a, &b, &ds, &wrong);
+    let log = ctx.log(
+        if on_user_path {
+            "traces-user-path"
+        } else {
+            "traces"
+        },
+        &item.id,
+    );
+    std::fs::create_dir_all(log.parent().expect("a log's directory")).map_err(|e| e.to_string())?;
+    let all: String = ds.iter().map(|d| format!("{d}\n")).collect();
+    std::fs::write(log, format!("{}\n{all}", res.detail)).map_err(|e| e.to_string())?;
+    Ok(res)
+}
 // ---------------------------------------------------------------------------------------------
 // Olean items: the declarations of the .olean files slean writes
 // ---------------------------------------------------------------------------------------------

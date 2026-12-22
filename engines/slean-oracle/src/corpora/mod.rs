@@ -11,6 +11,7 @@ pub mod lean_core;
 pub mod lean_tests;
 pub mod mathlib;
 pub mod mathlib_slice;
+pub mod traced;
 
 use crate::corpus::{Ctx, Item};
 use std::path::PathBuf;

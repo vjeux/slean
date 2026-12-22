@@ -23,6 +23,11 @@ fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
+/// slean's own tests.
+pub(super) fn own_tests() -> PathBuf {
+    repo_root().join("tests").join("lean")
+}
+
 fn lean_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
     let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     for e in entries.flatten() {
@@ -50,7 +55,7 @@ impl Corpus for SleanTests {
     fn prepare(&self, _ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
         let root = repo_root();
         let mut files = vec![];
-        lean_files(&root.join("tests").join("lean"), &mut files)?;
+        lean_files(&own_tests(), &mut files)?;
         files.sort();
         let mut items = vec![];
         for f in files {

@@ -45,6 +45,18 @@ struct OracleArgs {
     /// Skip items whose id contains one of these substrings.
     #[arg(long)]
     exclude: Vec<String>,
+    /// Compare the steps the two sides take, not their answers: the corpus's `.lean` tests run with
+    /// these trace classes on (`Meta.isDefEq,Meta.synthInstance`), the traces compared as trees
+    /// (spec 040 FR94; lean-tests and slean-tests). Reported as `<corpus>-traces`.
+    #[arg(long, value_delimiter = ',')]
+    traces: Vec<String>,
+    /// With --traces: slean records the steps of the path it takes without a trace option (its
+    /// native elaborator, quick and kept answers), which a trace option otherwise leaves for Lean's.
+    /// Questions are compared wherever they are, and every test is run a third time without the
+    /// traces, to check that recording them changed no engine's answers. Reported as
+    /// `<corpus>-traces-user-path`.
+    #[arg(long, requires = "traces")]
+    user_path: bool,
     /// Only shard `I/N` of the corpus (1 <= I <= N; spec 040 FR91): N parallel runs with I = 1..N
     /// check every item exactly once, split by a stable hash of each item's id; the report
     /// names its shard.
@@ -416,6 +428,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             names.join(", ")
         )
     })?;
+    let corpus = if a.traces.is_empty() {
+        corpus
+    } else {
+        Box::new(corpora::traced::Traced::new(
+            corpus,
+            a.traces.clone(),
+            a.user_path,
+        )?)
+    };
     // spec 040 FR29: Lean's tests run in place in the corpus's run tree (`runs/<corpus>/side-*`),
     // so a second run of it in the same work directory would delete and overwrite a running one's
     // files (Dec 9: the nightly's memcheck pass got 124 errors and another binary's output from a
@@ -956,7 +977,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             ))
         };
     }
-    let ctx = make_ctx(vec![])?;
+    let ctx = make_ctx(if a.user_path {
+        vec![var("SLEAN_DEBUG", "trace-user-path")]
+    } else {
+        vec![]
+    })?;
     let report = run::run(&ctx, corpus.as_ref(), &opts, &modes)?;
     let latest = work
         .join("reports")
@@ -973,6 +998,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "{}",
             slean_oracle::corpora::heartbeats::aggregate(&report.results)
         );
+    }
+    if !a.traces.is_empty() {
+        println!("{}", slean_oracle::traces::aggregate(&report.results)?);
     }
     println!("report: {}", latest.display());
     if let Some(b) = &a.baseline {
