@@ -228,12 +228,6 @@ pub(crate) fn check_no_mvar_no_fvar<const FLAT: bool, L: crate::loader::EnvLoade
         );
         return Err(tc.rejection(msg, crate::error::Detail::DeclHasFVars(n, e)));
     }
-    if node.loose_bvar_range() > 0 {
-        return crate::error::reject(format!(
-            "declaration '{}' contains loose bound variables",
-            tc.st().name_to_string(n)
-        ));
-    }
     Ok(())
 }
 
