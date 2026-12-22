@@ -9,7 +9,7 @@
 //! Every case runs on stock Lean first, and one whose error does not show there is refused: what fails for another
 //! reason on both sides (an argument that a function does not have) is no case, though both do the same.
 
-use crate::util::{Args, reference_sysroot, repo_root};
+use crate::util::{Args, repo_root};
 use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus};
@@ -19,7 +19,8 @@ pub const USAGE: &str = "  errors-alone --toolchain DIR [--stock DIR]
       --lto`, or an unpacked release): `lake build` of 24 healthy modules beside 7 whose run ends in the
       middle, each in a way of its own (an error of the interpreter's in a thunk, an action, a macro and a
       compiled loop, a string that is no UTF-8, a stack that overflows, a size no machine has): the 24 are
-      built, and each of the others says its own error. Then files that call a function without an
+      built, and each of the others says its own error. Beside them, modules with an error in a function
+      that interpreted code is given: each reports it and goes on. Then files that call a function without an
       implementation from the library's functions, tactics, tasks and loops: each goes on or ends as stock
       Lean's, but for the known differences. Every case runs on stock Lean first (--stock DIR, default:
       elan's), and is refused if its error does not show.
@@ -85,6 +86,36 @@ const ENDING: &[Ending] = &[
         slean: "INTERNAL PANIC: out of memory",
     },
 ];
+
+/// Modules in which an interpreted function gets another one and calls it, whose error stock Lean reports before
+/// it goes on: the text of each, after `import X.Cell` ([`CELL`]) and [`MISSING`], and what both say. In a
+/// `lake build` a module is a session, where a function value holds its environment's number, and an earlier
+/// command's another one's (spec 015 FR29).
+const GOES_ON: &[(&str, &str, &str)] = &[
+    (
+        "Given",
+        "@[noinline] def twice (f : Nat → Nat) (n : Nat) : Nat := f (f n)\n#eval twice missing 3\n",
+        CALLED,
+    ),
+    (
+        "GivenInAProof",
+        "@[noinline] def twice (f : Nat → Nat) (n : Nat) : Nat := f (f n)\nexample : twice (fun n => missing n + 1) 3 = 3 := by native_decide\n",
+        CALLED,
+    ),
+    (
+        "Initialized",
+        "initialize own : Nat ← pure 4\n@[noinline] def twice (f : Nat → Nat) (n : Nat) : Nat := f (f n)\n#eval twice (fun n => n + own) 3\n",
+        "cannot evaluate `[init]` declaration 'own' in the same module",
+    ),
+    (
+        "GivenEarlier",
+        "#eval cell.set (fun n => missing n + 1)\nunsafe def keptU (n : Nat) : Nat := (unsafeBaseIO cell.get) n\n@[implemented_by keptU] def kept (n : Nat) : Nat := n\nexample : kept 3 = 3 := by native_decide\n",
+        CALLED,
+    ),
+];
+
+/// A module with a place for a function, for [`GOES_ON`]'s.
+const CELL: &str = "import Lean\ninitialize cell : IO.Ref (Nat → Nat) ← IO.mkRef id\n";
 
 const ACTION: &str = "#eval show IO Unit from do IO.println s!\"{missing 3}\"\n";
 const MACRO: &str = "open Lean in\nmacro \"one\" : term => do\n  let xs := (List.range 3).map fun x => x + missing x\n  return Syntax.mkNatLit xs.length\n#check one\n";
@@ -218,7 +249,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .map_err(|e| format!("{toolchain}: {e}"))?;
     let stock = args
         .value("stock")
-        .map_or_else(reference_sysroot, |d| Ok(PathBuf::from(d)))?;
+        .map_or_else(slean_test_env::stock_toolchain, |d| Ok(PathBuf::from(d)))?;
     let said = check(&toolchain, &stock, &repo_root().join("target/errors-alone"))?;
     println!("errors-alone: OK, {said}");
     Ok(())
@@ -290,6 +321,11 @@ fn in_a_build(toolchain: &Path, stock: &Path, dir: &Path) -> Result<String, Stri
             let text = format!("import Lean\n{MISSING}\n{}", e.text);
             write(&dir.join(format!("X/{}.lean", e.name)), &text)?;
         }
+        write(&dir.join("X/Cell.lean"), CELL)?;
+        for (name, text, _) in GOES_ON {
+            let text = format!("import X.Cell\n{MISSING}\n{text}#eval {LAST}\n");
+            write(&dir.join(format!("X/{name}.lean")), &text)?;
+        }
         for i in 0..HEALTHY {
             let text = format!("#eval IO.sleep {}\ntheorem h : {i} = {i} := rfl\n", 100 * i);
             write(&dir.join(format!("X/Healthy{i}.lean")), &text)?;
@@ -309,13 +345,15 @@ fn in_a_build(toolchain: &Path, stock: &Path, dir: &Path) -> Result<String, Stri
     match wrong(&ours, |e| e.slean) {
         Some(wrong) => Err(format!("{wrong}\n{}", ours.text)),
         None => Ok(format!(
-            "{HEALTHY} healthy modules built beside {} that ended in the middle",
-            ENDING.len()
+            "{HEALTHY} healthy modules built beside {} that ended in the middle and {} that reported an error and went on",
+            ENDING.len(),
+            GOES_ON.len()
         )),
     }
 }
 
-/// What is wrong with a build in which each of [`ENDING`]'s modules should say `says`.
+/// What is wrong with a build in which each of [`ENDING`]'s modules should say `says`, and each of [`GOES_ON`]'s its
+/// error and its last command's answer.
 fn wrong(build: &Ran, says: impl Fn(&Ending) -> &str) -> Option<String> {
     // each module's part: `✖ [3/20] Building X.Thunk (2s)` or `✔ [4/20] Built X.Healthy1 (1s)`, and what follows
     let mut parts: Vec<(&str, String)> = Vec::new();
@@ -354,6 +392,14 @@ fn wrong(build: &Ran, says: impl Fn(&Ending) -> &str) -> Option<String> {
     for e in ENDING {
         if !of(e.name).is_some_and(|part| part.contains(says(e))) {
             wrong.push(format!("X.{} does not say \"{}\"", e.name, says(e)));
+        }
+    }
+    for (name, _, error) in GOES_ON {
+        let part = of(name).map_or("", String::as_str);
+        for says in [*error, LAST] {
+            if !part.contains(says) {
+                wrong.push(format!("X.{name} does not say `{says}`"));
+            }
         }
     }
     (!wrong.is_empty()).then(|| wrong.join("\n"))
@@ -470,6 +516,9 @@ mod tests {
         for e in ENDING {
             text += &format!("✖ [30/31] Building X.{} (1s)\nerror: {}\n", e.name, e.slean);
         }
+        for (name, _, error) in GOES_ON {
+            text += &format!("✖ [31/31] Building X.{name} (1s)\nerror: {error}\ninfo: {LAST}\n");
+        }
         Ran {
             code: Some(1),
             text,
@@ -498,6 +547,11 @@ mod tests {
         assert_eq!(
             of(Some(1), silent),
             "X.Size does not say \"INTERNAL PANIC: out of memory\""
+        );
+        let ended = right.text.replacen(&format!("info: {LAST}\n"), "", 1);
+        assert_eq!(
+            of(Some(1), ended),
+            format!("X.{} does not say `{LAST}`", GOES_ON[0].0)
         );
         // (slean's words for an overflow are not stock Lean's)
         assert_eq!(

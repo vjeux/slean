@@ -2401,11 +2401,15 @@ impl Interp {
         }
     }
 
-    /// Runs `f`, turning interpreter errors into `Err` and dropping the frames the error
-    /// abandoned, so this interpreter stays usable.
+    /// Runs `f`, turning interpreter errors into `Err`; this interpreter stays usable ([`Interp::clean`]).
     pub fn catch<R>(&self, f: impl FnOnce() -> IResult<R>) -> Result<R, String> {
+        self.clean(|| catch(f))
+    }
+
+    /// `f`'s result; the frames an error abandoned are dropped.
+    fn clean<R, E>(&self, f: impl FnOnce() -> Result<R, E>) -> Result<R, E> {
         let (stack, frames) = (self.st().stack.len(), self.st().frames.len());
-        let r = catch(f);
+        let r = f();
         if r.is_err() {
             let st = self.st();
             st.stack.truncate(stack);
@@ -3350,10 +3354,9 @@ impl Interp {
         }
     }
 
-    /// `lean_apply_n(f, args)`, `f` and `args` owned. A stub closure of this interpreter's
-    /// environment given at least its arity runs here (as its stub would: [`stub_entry`]), so that
-    /// its errors return to this interpreter's `catch` (spec 015 FR29); anything else goes through
-    /// the runtime.
+    /// `lean_apply_n(f, args)`, `f` and `args` owned. A stub closure given at least its arity runs as its
+    /// stub would ([`run_closure`]), so that its errors return to this interpreter's `catch` (spec 015
+    /// FR29); anything else goes through the runtime.
     ///
     /// # Safety
     /// `f` is a closure (or object `lean_apply_n` takes) and `args` owned objects.
@@ -3374,41 +3377,21 @@ impl Interp {
             if !is_stub_fn(c.m_fun as usize) || fixed < 3 || fixed + args.len() < arity {
                 return through_runtime(args);
             }
-            let (a, b) = (abi::lean_closure_get(f, 0), abi::lean_closure_get(f, 1));
-            if is_library_ctx(a, b) {
-                // spec 015 FR77: a loaded library's: its errors return here too.
-                let of = crate::library::closure_of(abi::lean_closure_get(f, 2));
-                let (library, _) = of.map_err(fail)?;
-                if library != self.library {
-                    return with_library(library, |i| i.apply(f, args));
-                }
-            } else if self.env.identity() != (a as usize, b as usize) {
-                // (of the module being elaborated, called by a loaded library's code)
-                let cur = CURRENT.with(|c| c.get());
-                if self.library != 0
-                    && !cur.is_null()
-                    && (*cur).env.identity() == (a as usize, b as usize)
-                {
-                    return (*cur).apply(f, args);
-                }
-                return through_runtime(args);
-            }
             let take = arity - fixed;
-            let mut all: Vec<Obj> = Vec::with_capacity(arity);
-            for i in 0..fixed {
-                let o = abi::lean_closure_get(f, i);
-                abi::lean_inc(o);
-                all.push(o);
+            let mut buf = ArgBuf::new(arity);
+            let all = buf.slice();
+            for (i, a) in all[..fixed].iter_mut().enumerate() {
+                *a = abi::lean_closure_get(f, i);
+                abi::lean_inc(*a);
             }
             abi::lean_dec(f);
-            all.extend_from_slice(&args[..take]);
-            // The context and declaration arguments are released when the call ends, as the stub
-            // releases them.
-            let r = self.run_stub(all[2], |_| arity, all.as_mut_ptr());
-            for o in &all[..3] {
-                abi::lean_dec(*o);
-            }
-            let r = match r {
+            all[fixed..].copy_from_slice(&args[..take]);
+            // (spec 015 FR77: a loaded library's interpreter is never the active one)
+            let cur = match self.library {
+                0 => Some(self),
+                _ => CURRENT.with(|c| c.get()).as_ref(),
+            };
+            let r = match run_closure(cur, all.as_mut_ptr(), Some(arity)) {
                 Ok(r) => r,
                 // The arguments past the stub's arity were for its result, which the failed call
                 // never gave: released, as they are owned (alloc-proof's bug IR-3: they leaked).
@@ -3762,13 +3745,24 @@ fn env_from_closure(a: Obj, b: Obj) -> Arc<dyn Env> {
     }
 }
 
-/// The entry of every stub closure: `args` holds the closure context, the declaration (see
-/// [`Env::closure_decl`]), then the function's arguments, all owned; `n` is their total number
-/// when the stub knows it statically (`stub_m_aux`).
+/// The entry of every stub closure, for compiled code, through which its error cannot return: `args` and `n`
+/// are [`run_closure`]'s.
 unsafe fn stub_entry(args: *mut Obj, n: Option<usize>) -> Obj {
     // spec 015 FR31: a stub closure can be the process's first evaluation, before any initializer
     // or C entry point bound the runtime (an OnceLock check).
     abi::load_process().expect("the Lean runtime symbols of this process");
+    // SAFETY: a stub closure's arguments; CURRENT points to an interpreter alive further up this thread's
+    // stack.
+    unsafe {
+        let cur = CURRENT.with(|c| c.get()).as_ref();
+        run_closure(cur, args, n).unwrap_or_else(|e| reraise(e))
+    }
+}
+
+/// Runs the function of a stub closure: `args` holds the closure context, the declaration (see
+/// [`Env::closure_decl`]), then the function's arguments, all owned; `n` is their total number
+/// when the stub knows it statically (`stub_m_aux`). `cur` is the interpreter that runs now, if one does.
+unsafe fn run_closure(cur: Option<&Interp>, args: *mut Obj, n: Option<usize>) -> IResult<Obj> {
     // The context and declaration arguments are released when the call ends, as the C++ stub's
     // object wrappers do.
     struct Release([Obj; 3]);
@@ -3786,89 +3780,102 @@ unsafe fn stub_entry(args: *mut Obj, n: Option<usize>) -> Obj {
         let _release = Release([a, b, d]);
         let run = |interp: &Interp| {
             let arity = |code: &Code| n.unwrap_or(3 + code.params.len());
-            // Compiled code called the stub: its error cannot return through that code.
-            interp
-                .run_stub(d, arity, args)
-                .unwrap_or_else(|e| reraise(e))
+            interp.clean(|| interp.run_stub(d, arity, args))
         };
-        // spec 015 FR77: a loaded library's, which runs in the library's environment.
-        if is_library_ctx(a, b) {
-            let (library, _) = crate::library::closure_of(d).unwrap_or_else(|e| throw(e));
-            return with_library(library, run);
-        }
-        let cur = CURRENT.with(|c| c.get());
-        // spec 044 FR32: a closure made in a session, which holds its environment's number: that
-        // environment while the session lives, else one that gives this very function (a closure
-        // that a shared state kept past the session that made it): [`Code::is_closures`].
-        if abi::lean_is_scalar(a) && abi::lean_unbox(b) != 0 {
-            // (the environment that runs already: no number is given twice)
-            if !cur.is_null() && (*cur).stub_env.get().1 == abi::lean_unbox(a) as u64 {
-                return run(&*cur);
+        match home_of(cur, a, b, d)? {
+            Home::Here(interp) => run(interp),
+            Home::Library(library) => with_library(library, run),
+            // C++'s `with_interpreter(env, opts, decl_fun_id(decl), ...)`. spec 044 FR27: the
+            // environment the closure was made in, not recorded as the session's: a closure in a
+            // shared state (a macro table of an import base) holds the environment of another
+            // session, or of an import's first modules, which lacks the declarations of the session's
+            // own imports, and compiled code calling back then raised `unknown declaration`.
+            Home::There(env) => {
+                let decl = env.stub_code(d).id;
+                enter(env, false, false, Some(decl), run)
             }
-            let env: Option<Arc<dyn Env>> = match stub_env(abi::lean_unbox(a) as u64) {
-                Some(e) => {
-                    if !cur.is_null() && (*cur).env.identity() == e.identity() {
-                        return run(&*cur);
-                    }
-                    Some(e)
-                }
-                None => {
-                    let world = (abi::lean_unbox(b) - 1) as World;
-                    // spec 044 FR33: asked without a lookup that raises where the function is missing
-                    // (`unknown declaration`)
-                    let gives = |e: &dyn Env| {
-                        // the default `closure_decl`: the declaration's number
-                        if abi::lean_is_scalar(d) {
-                            return given(e, abi::lean_unbox(d) as FnId)
-                                .is_some_and(|code| code.is_closures(world));
-                        }
-                        // An object (`closure_decl` of an environment over Lean's objects), whose
-                        // number is no unboxing of it (a toolchain's library build panicked on
-                        // one): a library's function, by its name in every environment (spec 015
-                        // FR74), or a declaration, which `stub_code` decodes.
-                        e.scoped_stub(d).map_or_else(
-                            || {
-                                let code = e.stub_code(d);
-                                code.is_closures(world) && holds(e, code.id)
-                            },
-                            |f| holds(e, f),
-                        )
-                    };
-                    if !cur.is_null() && gives(&*(*cur).env) {
-                        return run(&*cur);
-                    }
-                    let env = if abi::lean_is_scalar(d) {
-                        kept_envs().find(|e| gives(&**e))
-                    } else {
-                        sessions_envs().find(|e| gives(&**e))
-                    };
-                    env.map(|e| e as Arc<dyn Env>)
-                }
-            };
-            let Some(env) = env else {
-                if abi::lean_is_scalar(d) {
-                    log_no_holder(
-                        "a stub closure whose session ended",
-                        abi::lean_unbox(d) as FnId,
-                    );
-                }
-                throw("(interpreter) a closure's environment ended with its session");
-            };
-            let decl = env.stub_code(d).id;
-            return enter(env, false, false, Some(decl), run);
         }
-        if !cur.is_null() && (*cur).env.identity() == (a as usize, b as usize) {
-            return run(&*cur);
-        }
-        // C++'s `with_interpreter(env, opts, decl_fun_id(decl), ...)`. spec 044 FR27: the
-        // environment the closure was made in, not recorded as the session's: a closure in a
-        // shared state (a macro table of an import base) holds the environment of another
-        // session, or of an import's first modules, which lacks the declarations of the session's
-        // own imports, and compiled code calling back then raised `unknown declaration`.
-        let env = env_from_closure(a, b);
-        let decl = env.stub_code(d).id;
-        enter(env, false, false, Some(decl), run)
     }
+}
+
+/// Where a stub closure's function runs.
+enum Home<'a> {
+    /// On the interpreter that runs now.
+    Here(&'a Interp),
+    /// On one of this environment.
+    There(Arc<dyn Env>),
+    /// spec 015 FR77: on this thread's of the loaded library of this number.
+    Library(u32),
+}
+
+/// Where the function of the stub closure over the context `a` and `b` and the declaration `d` runs: in the
+/// environment the closure was made in.
+unsafe fn home_of(cur: Option<&Interp>, a: Obj, b: Obj, d: Obj) -> IResult<Home<'_>> {
+    if is_library_ctx(a, b) {
+        // SAFETY: the declaration of such a closure is one of its objects.
+        let of = unsafe { crate::library::closure_of(d) };
+        return Ok(Home::Library(of.map_err(fail)?.0));
+    }
+    if !abi::lean_is_scalar(a) || abi::lean_unbox(b) == 0 {
+        let is_home = |i: &&Interp| i.env.identity() == (a as usize, b as usize);
+        return Ok(match cur.filter(is_home) {
+            Some(cur) => Home::Here(cur),
+            None => Home::There(env_from_closure(a, b)),
+        });
+    }
+    // spec 044 FR32: a closure made in a session, which holds its environment's number: that
+    // environment while the session lives, else one that gives this very function (a closure
+    // that a shared state kept past the session that made it): [`Code::is_closures`].
+    let number = abi::lean_unbox(a) as u64;
+    // (the environment that runs already: no number is given twice)
+    if let Some(cur) = cur.filter(|i| i.stub_env.get().1 == number) {
+        return Ok(Home::Here(cur));
+    }
+    if let Some(env) = stub_env(number) {
+        let is_home = |i: &&Interp| i.env.identity() == env.identity();
+        return Ok(match cur.filter(is_home) {
+            Some(cur) => Home::Here(cur),
+            None => Home::There(env),
+        });
+    }
+    let world = (abi::lean_unbox(b) - 1) as World;
+    // spec 044 FR33: asked without a lookup that raises where the function is missing
+    // (`unknown declaration`)
+    let gives = |e: &dyn Env| {
+        // the default `closure_decl`: the declaration's number
+        if abi::lean_is_scalar(d) {
+            return given(e, abi::lean_unbox(d) as FnId)
+                .is_some_and(|code| code.is_closures(world));
+        }
+        // An object (`closure_decl` of an environment over Lean's objects), whose
+        // number is no unboxing of it (a toolchain's library build panicked on
+        // one): a library's function, by its name in every environment (spec 015
+        // FR74), or a declaration, which `stub_code` decodes.
+        // SAFETY: the caller's declaration.
+        unsafe {
+            e.scoped_stub(d).map_or_else(
+                || {
+                    let code = e.stub_code(d);
+                    code.is_closures(world) && holds(e, code.id)
+                },
+                |f| holds(e, f),
+            )
+        }
+    };
+    if let Some(cur) = cur.filter(|i| gives(&*i.env)) {
+        return Ok(Home::Here(cur));
+    }
+    let env = if abi::lean_is_scalar(d) {
+        kept_envs().find(|e| gives(&**e))
+    } else {
+        sessions_envs().find(|e| gives(&**e))
+    };
+    if env.is_none() && abi::lean_is_scalar(d) {
+        let f = abi::lean_unbox(d) as FnId;
+        log_no_holder("a stub closure whose session ended", f);
+    }
+    let ended = || fail("(interpreter) a closure's environment ended with its session");
+    env.map(|env| Home::There(env)).ok_or_else(ended)
 }
 
 /// spec 003 FR14: the stubs are exported under Lean-style `l_` names, so that an import image (whose
@@ -4082,7 +4089,7 @@ mod stub_codes_tests {
 #[cfg(test)]
 mod session_stub_tests {
     use super::*;
-    use crate::types::{Arg, Decl, DeclInfo, FnBody, IrType, Param, Terminal};
+    use crate::types::{Arg, Decl, DeclInfo, Expr, FnBody, Instr, IrType, Param, Terminal};
 
     thread_local! {
         static SESSION: Cell<u64> = const { Cell::new(0) };
@@ -4104,7 +4111,8 @@ mod session_stub_tests {
 
     /// An environment whose environment and options objects are two objects of the test, holding
     /// references to them when `owning` (its shared copy); its declarations, every one or those
-    /// whose names begin with `only`, take one parameter and return it. With `decl_objects`, its
+    /// whose names begin with `only`, take one parameter and return it, but `….fails`, which calls a
+    /// function there is not. With `decl_objects`, its
     /// stub closures hold a declaration object (a constructor of the declaration's number), as an
     /// environment over Lean's objects holds its `Decl`, rather than the boxed number.
     struct ObjEnv {
@@ -4135,6 +4143,9 @@ mod session_stub_tests {
             {
                 return None;
             }
+            let fails = name_of(f).last_str() == Some("fails");
+            let missing = Expr::Fap(Name::from_dotted("Nowhere.missing"), vec![Arg::Var(1)]);
+            let calls = fails.then(|| Instr::Vdecl(2, IrType::Object, missing));
             let d = Decl::Fdecl {
                 name: name_of(f),
                 params: vec![Param {
@@ -4144,13 +4155,13 @@ mod session_stub_tests {
                 }],
                 ty: IrType::Object,
                 body: FnBody {
-                    instrs: Vec::new(),
-                    term: Terminal::Ret(Arg::Var(1)),
+                    instrs: calls.into_iter().collect(),
+                    term: Terminal::Ret(Arg::Var(if fails { 2 } else { 1 })),
                 },
                 info: DeclInfo {
                     sorry_dep: None,
                     max_jp: 0,
-                    max_var: 1,
+                    max_var: 2,
                 },
             };
             Some(Arc::new(crate::code::compile(&d).unwrap()))
@@ -4285,6 +4296,69 @@ mod session_stub_tests {
             assert_eq!((*e).m_rc, 1);
             abi::lean_dec(e);
             abi::lean_dec(o);
+        }
+    }
+
+    /// spec 015 FR29: the error of a closure comes back as a value to the interpreter that applies it: the
+    /// one that made it, another of its environment, and one of another environment; also when the closure
+    /// was made in a session and holds its environment's number, and once that session is over. (No `catch`
+    /// is around them: a raised error ends the process.)
+    #[test]
+    fn a_closure_returns_its_error_to_whoever_applies_it() {
+        let _turn = alone();
+        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+            .expect("the toolchain's runtime");
+        abi::set_session_hooks(abi::SessionHooks {
+            id: session,
+            hold,
+            hold_init: hold,
+        });
+        // SAFETY: fresh objects standing for two environments and their options, and stub closures of an
+        // interpreter over the first, each applied to an owned argument.
+        unsafe {
+            let obj = || abi::lean_alloc_ctor(0, 0, 0);
+            let (e, o, e2, o2) = (obj(), obj(), obj(), obj());
+            let over = |env: Obj, opts: Obj| {
+                Interp::new(Arc::new(ObjEnv {
+                    env: env as usize,
+                    opts: opts as usize,
+                    owning: false,
+                    only: Some("fr29Fails."),
+                    decl_objects: false,
+                }))
+            };
+            let (made, same, other) = (over(e, o), over(e, o), over(e2, o2));
+            let f = intern(&Name::from_dotted("fr29Fails.fails"));
+            let closure = || {
+                let (code, _) = made.slot(f).unwrap();
+                made.stub_closure(code, &mut [])
+            };
+            let error_of = |i: &Interp, c: Obj| {
+                let r = i.apply(c, &mut [abi::lean_box(5)]);
+                let e = r.map_err(|e| e.0).expect_err("an error");
+                assert_eq!(e, "(interpreter) unknown declaration 'Nowhere.missing'");
+                assert_eq!((i.st().stack.len(), i.st().frames.len()), (0, 0));
+            };
+            SESSION.with(|s| s.set(13));
+            for i in [&made, &same, &other] {
+                let c = closure();
+                assert!(abi::lean_is_scalar(abi::lean_closure_get(c, 0)));
+                error_of(i, c);
+            }
+            let kept = closure();
+            release_thread_interpreter();
+            forget_session(13);
+            error_of(&other, kept);
+            SESSION.with(|s| s.set(0));
+            for i in [&made, &same] {
+                error_of(i, closure());
+            }
+            release_thread_interpreter();
+            drop((made, same, other));
+            assert_eq!((*e).m_rc, 1, "nothing of the failed calls is left");
+            for x in [e, o, e2, o2] {
+                abi::lean_dec(x);
+            }
         }
     }
 
