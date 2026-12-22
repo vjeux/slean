@@ -577,7 +577,7 @@ fn merge_on_threads<P: std::borrow::Borrow<Pack>>(
                 let mut kept_keys: rustc_hash::FxHashSet<String> = rustc_hash::FxHashSet::default();
                 for &old_mod in keep {
                     if let Some(name) = src_names.get(old_mod as usize) {
-                        let rel = name.replace('.', "/");
+                        let rel = slean_base::modname::stem(name);
                         kept_keys.insert(format!("{pkg}/lib/lean/{rel}.ilean"));
                     }
                 }
@@ -593,7 +593,7 @@ fn merge_on_threads<P: std::borrow::Borrow<Pack>>(
                 && let Some(first_key) = sec.keys().next()
                 && let Some(bytes) = sec.get(first_key)
             {
-                let rel = name.replace('.', "/");
+                let rel = slean_base::modname::stem(name);
                 merged_ileans.insert(format!("{pkg}/lib/lean/{rel}.ilean"), bytes);
             }
         }

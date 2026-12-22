@@ -322,7 +322,8 @@ fn compact_skips_unreadable_overlays() {
 /// spec 017 FR61, FR62, DEC-13: `compact_package` merges `SectionKind::Ilean` alongside
 /// `LakeTraces` in trailing `[Ilean, LakeTraces]` order, drops shadowed modules' `.ilean`s on
 /// re-compaction, and serves both `.ilean` and `.trace` reads directly from `<Pkg>.package.slean`
-/// (with loose `<Mod>.slean` overlays taking precedence over `<Pkg>.package.slean`).
+/// (with loose `<Mod>.slean` overlays taking precedence over `<Pkg>.package.slean`), those of a module
+/// whose name holds a `.` (`MyPkg.«B.1»`, FR45) under its own file names.
 #[test]
 fn compact_package_preserves_ilean_and_lake_traces_and_serves_both() {
     let ws = tmp_dir("ilean-merge");
@@ -355,7 +356,7 @@ fn compact_package_preserves_ilean_and_lake_traces_and_serves_both() {
                 slean_pack::ilean::module_section(dotted, ilean_json),
             ];
             let raw = adapter::module_pack(dotted, &img, None, extra).unwrap();
-            let rel = dotted.replace('.', "/");
+            let rel = slean_base::modname::stem(dotted);
             let dst = lib.join(format!("{rel}.slean"));
             std::fs::create_dir_all(dst.parent().unwrap()).unwrap();
             std::fs::write(&dst, &raw).unwrap();
@@ -378,9 +379,9 @@ fn compact_package_preserves_ilean_and_lake_traces_and_serves_both() {
         };
 
     let ilean_a_v1 = br#"{"version":4,"module":"MyPkg.A","references":{}}"#;
-    let ilean_b = br#"{"version":4,"module":"MyPkg.B","references":{}}"#;
+    let ilean_b = br#"{"version":4,"module":"MyPkg.B.1","references":{}}"#;
     write_mod_with_ilean_and_trace("MyPkg.A", 1, ilean_a_v1, b"trace-a-v1");
-    write_mod_with_ilean_and_trace("MyPkg.B", 2, ilean_b, b"trace-b");
+    write_mod_with_ilean_and_trace("MyPkg.«B.1»", 2, ilean_b, b"trace-b");
 
     // Compact into MyPkg.package.slean: loose overlays are deleted, both .ilean and .trace are
     // served directly from MyPkg.package.slean!
@@ -389,9 +390,9 @@ fn compact_package_preserves_ilean_and_lake_traces_and_serves_both() {
     assert!(local_pack::list_loose_overlays(&lib).is_empty());
 
     let path_a_ilean = lib.join("MyPkg/A.ilean");
-    let path_b_ilean = lib.join("MyPkg/B.ilean");
+    let path_b_ilean = lib.join("MyPkg/B.1.ilean");
     let path_a_trace = lib.join("MyPkg/A.trace");
-    let path_b_trace = lib.join("MyPkg/B.trace");
+    let path_b_trace = lib.join("MyPkg/B.1.trace");
 
     assert_eq!(
         slean_pack::ilean::get(&path_a_ilean).as_deref(),
