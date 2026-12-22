@@ -281,30 +281,46 @@ pub fn is_slower(was: u64, n: u64) -> bool {
 /// The fewest user-space instructions slean's side of each item retired in a cycle so far, by mode and id.
 pub type Lowest = BTreeMap<String, u64>;
 
-/// spec 040 FR101: the items of `now` whose slean side retired a quarter more user-space instructions than
-/// `lowest` has, and [`SLOWER_BY`] more, the worst first: what each took, and what the reference takes.
-/// `lowest` has the counts of `now` then: each lower one, a new item's, and that of an item named here, which
-/// is named once. An item this run leaves out or does not count keeps its count.
+/// spec 040 FR101: the items of `now` whose slean side retired too many user-space instructions
+/// ([`too_many`]).
 pub fn slower(lowest: &mut Lowest, now: &Report) -> Vec<String> {
+    let count = |u: Option<crate::process::Usage>| u.and_then(|u| u.instructions);
+    let items = now.results.iter().map(|r| {
+        let key = format!("{} {}", r.mode.name(), r.id);
+        (
+            key,
+            r.id.clone(),
+            count(r.slean_usage),
+            count(r.reference_usage),
+        )
+    });
+    too_many(lowest, items)
+}
+
+/// spec 040 FR101: of `items`, each with its key, its name, and what slean and the reference took, those
+/// that took a quarter more user-space instructions than `lowest` has, and [`SLOWER_BY`] more, the worst first:
+/// what each took, and what the reference takes. `lowest` has these counts then: each lower one, a new
+/// item's, and that of an item named here, which is named once. An item left out or not counted keeps
+/// its count.
+pub fn too_many(
+    lowest: &mut Lowest,
+    items: impl IntoIterator<Item = (String, String, Option<u64>, Option<u64>)>,
+) -> Vec<String> {
     let mut worse: Vec<(f64, String)> = Vec::new();
-    for r in &now.results {
-        let Some(n) = r.slean_usage.and_then(|u| u.instructions) else {
+    for (key, name, slean, reference) in items {
+        let Some(n) = slean else {
             continue;
         };
-        let kept = lowest
-            .entry(format!("{} {}", r.mode.name(), r.id))
-            .or_insert(n);
+        let kept = lowest.entry(key).or_insert(n);
         let was = *kept;
         if is_slower(was, n) {
             let g = |n: u64| n as f64 / 1e9;
-            let reference = r.reference_usage.and_then(|u| u.instructions);
             let reference =
                 reference.map_or(String::new(), |r| format!(", the reference {:.1}", g(r)));
             worse.push((
                 n as f64 / was as f64,
                 format!(
-                    "{}: {:.1} to {:.1} G instructions{reference}",
-                    r.id,
+                    "{name}: {:.1} to {:.1} G instructions{reference}",
                     g(was),
                     g(n)
                 ),

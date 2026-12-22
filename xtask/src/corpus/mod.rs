@@ -188,6 +188,11 @@ struct CorpusArgs {
     /// results (exit status, failing targets, every module's messages), not output bytes.
     #[arg(long)]
     out_of_the_box: bool,
+    /// Fail on what takes too long, by name (FR103): a module or a package that takes slean more than twice
+    /// stock Lean's time, or a package that takes slean a quarter more instructions than ever before on this
+    /// machine (kept in the work directory). For a machine that does nothing else.
+    #[arg(long)]
+    times: bool,
     /// Accept a `--reference` toolchain of another Lean version (FR20): both sides build with that
     /// version (with `--slean` that version's slean).
     #[arg(long)]
@@ -692,7 +697,44 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
         "corpus: report written to {}",
         out.join("report.md").display()
     );
-    verdicts(&rep.packages)
+    let agree = verdicts(&rep.packages);
+    if !a.times {
+        return agree;
+    }
+    match (agree, in_time(&rep.packages, &cache.join("lowest.json"))) {
+        (Err(a), Err(b)) => Err(format!("{a}\n{b}")),
+        (a, b) => a.and(b),
+    }
+}
+
+/// spec 040 FR103: an error for what takes slean too long, by name: against stock Lean's time
+/// ([`PackageResult::too_slow`]), and against the fewest instructions each package took so far, which
+/// `lowest` keeps.
+fn in_time(packages: &[PackageResult], lowest: &Path) -> Result<(), String> {
+    let kept = std::fs::read(lowest).ok();
+    let mut kept: slean_oracle::report::Lowest = kept
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default();
+    let count = |runs: &[SideRun]| report::best(runs).and_then(|r| r.usage.instructions);
+    let items = packages.iter().map(|p| {
+        (
+            p.key.clone(),
+            p.label(),
+            count(&p.slean),
+            count(&p.reference),
+        )
+    });
+    let mut slow = slean_oracle::report::too_many(&mut kept, items);
+    let text = serde_json::to_vec_pretty(&kept).map_err(|e| e.to_string())?;
+    slean_oracle::cache::write_atomic(lowest, &text)?;
+    for p in packages {
+        let of = |what: String| format!("{}: {what}", p.label());
+        slow.extend(p.too_slow().into_iter().map(of));
+    }
+    match slow.is_empty() {
+        true => Ok(()),
+        false => Err(format!("corpus: too slow:\n{}", slow.join("\n"))),
+    }
 }
 
 /// Whether every package was built on both sides and they agree; what a run ends with. (Until Dec 22 it
@@ -872,12 +914,13 @@ fn run_package(
                 .and_then(|t| serde_json::from_str::<SideRun>(&t).ok())
                 // FR19, FR2: whether the cached result serves this run.
                 .filter(|c| {
-                    prepare::reference_reusable(
-                        c,
-                        a.out_of_the_box,
-                        a.instructions,
-                        prepare::resolved_work(cache, &pkg.key()).as_deref(),
-                    )
+                    (!a.times || !c.seconds.is_empty())
+                        && prepare::reference_reusable(
+                            c,
+                            a.out_of_the_box,
+                            a.instructions,
+                            prepare::resolved_work(cache, &pkg.key()).as_deref(),
+                        )
                 })
             {
                 res.reference.push(cached);
