@@ -2624,6 +2624,11 @@ impl ReduceCtx for MetaCtx<'_> {
         if facts.aux_recursor(&chk.ctx.env) {
             return Ok(unfold_head_beta(chk, e));
         }
+        // `| .axiomInfo val => recordUnfoldAxiom val.name; return e`
+        if facts.vis(&chk.ctx.env) == ConstVis::Axiom {
+            record_unfold_axiom(chk, c);
+            return Ok(None);
+        }
         let Some(info) = chk.find_or_load_const(c) else {
             return Ok(None);
         };
@@ -2682,7 +2687,11 @@ impl ReduceCtx for MetaCtx<'_> {
                 return Ok(Delta::Stop);
             }
             ConstVis::Axiom => {
-                chk.ctx.unfold_axioms.borrow_mut().push(c);
+                // `getUnfoldableConstNoEx?` (a constant alone) and `unfoldDefault` (under
+                // `ignoreTransparency`) record the attempt, `getUnfoldableConst?` does not.
+                if !has_args || ignore {
+                    record_unfold_axiom(chk, c);
+                }
                 return Ok(Delta::Stop);
             }
             ConstVis::Thm | ConstVis::Other => {
@@ -3424,6 +3433,13 @@ fn const_facts(
         chk.ctx.facts.borrow_mut().insert(c, f.clone());
     }
     f
+}
+
+/// `recordUnfoldAxiom c`, kept for the question's end when diagnostics are on.
+fn record_unfold_axiom(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, c: NameId) {
+    if chk.ctx.diag_on {
+        chk.ctx.unfold_axioms.borrow_mut().push(c);
+    }
 }
 
 /// `unfoldDefault` on the checker: the value applied to the arguments and beta-reduced
