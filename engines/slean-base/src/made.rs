@@ -51,6 +51,10 @@ pub fn trace_start() -> &'static str {
 /// How [`trace_start`] begins, of whichever slean.
 const ANY_START: &str = "{\"slean\": \"";
 
+/// What a slean from before there was a number left in the trace of a module it kept as `.olean` files: Lake
+/// logs there the command that built the module, which set variables of slean's own.
+const UNNUMBERED: &str = " SLEAN_INTERNAL_";
+
 /// Who wrote the module that a trace is of ([`by`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum By {
@@ -58,7 +62,7 @@ pub enum By {
     Stock,
     /// A slean with this one's number.
     Us,
-    /// Another.
+    /// Another, or one from before there was a number.
     Another,
 }
 
@@ -67,6 +71,7 @@ pub fn by(text: &str) -> By {
     match (text.starts_with(trace_start()), text.starts_with(ANY_START)) {
         (true, _) => By::Us,
         (_, true) => By::Another,
+        _ if text.contains(UNNUMBERED) => By::Another,
         _ => By::Stock,
     }
 }
@@ -105,5 +110,18 @@ mod tests {
         assert_eq!(by(&ours), By::Us);
         assert_eq!(by(&ours.replace(&hex(), &"0".repeat(32))), By::Another);
         assert_eq!(by(""), By::Stock);
+        let logged = |env: &str| {
+            format!(
+                "{{\"log\":\n [{{\"message\": \".> LEAN_PATH=/w/lib{env} /t/bin/lean /w/A.lean\"}}]}}"
+            )
+        };
+        assert_eq!(by(&logged("")), By::Stock);
+        assert_eq!(by(&logged(" SLEAN_INTERNAL_OBSERVE=/w")), By::Another);
+        let ours = format!(
+            "{}{}",
+            trace_start(),
+            &logged(" SLEAN_INTERNAL_OBSERVE=/w")[1..]
+        );
+        assert_eq!(by(&ours), By::Us);
     }
 }
