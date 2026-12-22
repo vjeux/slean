@@ -51,13 +51,6 @@ impl Session {
     }
 }
 
-/// A delta step's result ([`Checker::unfold_definition_ctx_parts`]): the context's term, or the
-/// kernel's unfolding apart (the head's value, the arguments).
-pub(crate) enum Unfolded {
-    Term(ExprId),
-    Parts(ExprId, crate::SpineArgs),
-}
-
 /// A set of the checker's caches of reduction facts ([`Checker::swap_caches`]).
 #[derive(Default)]
 pub struct Caches {
@@ -1304,30 +1297,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// `e.lowerLooseBVars s d`.
     pub fn lower_loose_bvars(&mut self, e: ExprId, s: u32, d: u32) -> ExprId {
         lower_loose_bvars(&mut self.st, e, s, d)
-    }
-
-    /// One delta step at the head of `e` under the context's rules ([`ReduceCtx::delta`], else
-    /// the kernel's unfolding when [`ReduceCtx::unfold_ok`] allows it): Meta's
-    /// `unfoldDefinition?` for a context that implements Meta's delta.
-    pub fn unfold_definition_ctx(&mut self, e: ExprId) -> R<Option<ExprId>> {
-        Ok(match C::delta(self, e)? {
-            crate::ctx::Delta::Kernel => self.unfold_definition(e),
-            crate::ctx::Delta::To(next) => Some(next),
-            crate::ctx::Delta::Stop => None,
-        })
-    }
-
-    /// [`Checker::unfold_definition_ctx`] with the kernel's unfolding given apart: its head's
-    /// value and `e`'s arguments ([`Checker::unfold_definition_parts`]), for a caller that
-    /// beta-reduces them at once.
-    pub(crate) fn unfold_definition_ctx_parts(&mut self, e: ExprId) -> R<Option<Unfolded>> {
-        Ok(match C::delta(self, e)? {
-            crate::ctx::Delta::Kernel => self
-                .unfold_definition_parts(e)
-                .map(|(f, args)| Unfolded::Parts(f, args)),
-            crate::ctx::Delta::To(next) => Some(Unfolded::Term(next)),
-            crate::ctx::Delta::Stop => None,
-        })
     }
 
     /// Ends the scopes of free variables opened by `open_binder`.
@@ -3018,7 +2987,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// [`Checker::unfold_definition`] apart: the head's value and `e`'s arguments, the arguments
     /// collected only once the head unfolds (most heads asked about do not).
-    fn unfold_definition_parts(&mut self, e: ExprId) -> Option<(ExprId, crate::SpineArgs)> {
+    pub(crate) fn unfold_definition_parts(
+        &mut self,
+        e: ExprId,
+    ) -> Option<(ExprId, crate::SpineArgs)> {
         let f0 = self.st.app_head(e);
         let f = self.unfold_definition_core(f0)?;
         let args = if f0 == e {
