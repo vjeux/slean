@@ -40,10 +40,9 @@ use store::SnapshotStore;
 
 pub use protocol::is_snapshot_method;
 
-/// A file worker's snapshots and their health. Each worker has its own, in its session (spec 044
-/// FR3): the language server's workers are sessions of one session server (spec 044 FR23), and
-/// one file's snapshot ids answered another file's requests, its captures evicted the other's and
-/// its stuck candidates degraded the other.
+/// A file worker's snapshots and their health. Each worker has its own, its session's where a
+/// process runs several (spec 044 FR3): shared, one file's snapshot ids answered another file's
+/// requests, its captures evicted the other's and its stuck candidates degraded the other.
 struct Snapshots {
     store: Mutex<SnapshotStore<Arc<ProofState>>>,
     /// Abandoned candidates whose tasks still run (each holds a thread and a core until it ends,

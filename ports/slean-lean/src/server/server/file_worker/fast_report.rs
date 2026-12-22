@@ -55,9 +55,9 @@ type KeptRefs = Arc<Mutex<Option<Shared<IleanInfo>>>>;
 /// A version's references, as the reporter sends them (`$/lean/ileanInfoFinal`).
 pub(crate) type IleanInfo = lean_types::lean::data::lsp::internal::LeanIleanInfoParams;
 
-/// A file worker's fast path. Each worker has its own, in its session (spec 044 FR3): the language
-/// server's workers are sessions of one session server (spec 044 FR23), and a fast report for one
-/// file decided against another file's kept version would publish that file's diagnostics.
+/// A file worker's fast path. Each worker has its own, its session's where a process runs several
+/// (spec 044 FR3): a fast report for one file decided against another file's kept version would
+/// publish that file's diagnostics.
 #[derive(Default)]
 struct Fast {
     /// Whether the worker records every command's reads: from the opening of its file on, so that

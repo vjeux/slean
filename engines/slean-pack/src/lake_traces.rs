@@ -705,7 +705,7 @@ pub fn get(path: &Path) -> Option<Record> {
 }
 
 /// [`get`] as the packs are now. This process knows what it read or wrote, which is all of it in
-/// Lake; a `lean` that outlives a build (a session server) asks here.
+/// Lake; a process that outlives a build (a REPL, a file's worker) asks here.
 pub fn get_now(path: &Path) -> Option<Record> {
     let (build, pkg, rel) = split(path)?;
     for h in packs_of(&build, &pkg, module_of(&rel)?) {

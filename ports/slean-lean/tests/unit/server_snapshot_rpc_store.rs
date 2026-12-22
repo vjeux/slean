@@ -24,8 +24,8 @@ mod tests {
         assert_eq!(s.get(&c), Some(3));
     }
 
-    /// spec 032 FR5, spec 044 FR3: each file worker's snapshot ids carry its session: the language
-    /// server's workers are sessions of one session server, whose files' snapshots are their own.
+    /// spec 032 FR5, spec 044 FR3: each file worker's snapshot ids carry its session: files that
+    /// share a process have snapshots of their own.
     #[test]
     fn snapshot_ids_of_two_sessions_differ() {
         use lean_obj::session::Session;

@@ -424,7 +424,7 @@ pub fn set_initializer(init: fn()) {
 }
 
 /// spec 010 FR33: `lean_main`'s first half, and the setup of a process running sessions (a lake
-/// worker, the session server, `lake` itself, spec 044): the runtime and the packages initialized,
+/// worker, `lake` itself, spec 044): the runtime and the packages initialized,
 /// the search path read from `LEAN_PATH`, initializers' execution enabled and the thread stack
 /// default read from the environment. No command line is read and no task manager starts (tasks
 /// run where they are spawned until one does), and `IO.initializing` stays true: each session then
