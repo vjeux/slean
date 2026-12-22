@@ -74,6 +74,7 @@ mod merge_lines;
 mod module_ab;
 mod module_init;
 mod nightly;
+mod op_bench;
 mod oracle;
 mod owners;
 mod pack;
@@ -222,6 +223,7 @@ fn usage() -> String {
         rt::USAGE,
         rt::BENCH_USAGE,
         aot_bench::USAGE,
+        op_bench::USAGE,
         rt::REGIONS_USAGE,
     ];
     format!(
@@ -237,6 +239,7 @@ fn usage() -> String {
 /// name stops them before they do anything.
 const ACTING: &[&str] = &[
     "aot-bench",
+    "op-bench",
     "core-modules",
     "coverage",
     "fast-gate",
@@ -414,6 +417,7 @@ fn main() {
         Some("rt-tests") => rt::run(args),
         Some("rt-bench") => rt::bench(args),
         Some("aot-bench") => aot_bench::run(args),
+        Some("op-bench") => op_bench::run(args),
         Some("regions-archive") => rt::regions_archive(args),
         Some("release") => release::run(args),
         Some("cdn") => cdn::run(args),
