@@ -11,6 +11,7 @@ use crate::core::rt::trace::{
     add_trace, default_trace_result, is_tracing_enabled_for, with_trace_node,
 };
 use crate::core::rt::views::*;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::app_builder::{mk_eq, mk_eq_heq};
 use crate::meta::basic::{MetaM, MetaOps};
@@ -150,13 +151,6 @@ fn mk_synthetic_opaque(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
         MetavarKind::SyntheticOpaque,
         Name::anonymous(),
     )
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a fresh metavariable"),
-    }
 }
 
 /// `mkAnd? args`.

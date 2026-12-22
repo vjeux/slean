@@ -4,13 +4,14 @@
 //! (with its assertion and panics), `getRecArgInfos`, `argsInGroup`, `findRecArgCandidates` and
 //! `tryCandidates` stay compiled for now.
 
+use crate::data::vocab::expr::fvar_id_bang as fvar_id;
 use crate::elab::port_util::text;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst;
 use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInfo, RecArgInfoApi};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprView, FVarId};
+use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::{MetaFamily, MetaM};
 use lean_types::prelude::*;
@@ -22,14 +23,6 @@ fn idx(n: &Nat) -> usize {
     n.to_u64()
         .and_then(|k| usize::try_from(k).ok())
         .unwrap_or(usize::MAX)
-}
-
-/// `e.fvarId!` on the telescope's free variables.
-fn fvar_id(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => panic!("fvarId!: not a free variable"),
-    }
 }
 
 fn expr_eq(a: &Expr, b: &Expr) -> bool {

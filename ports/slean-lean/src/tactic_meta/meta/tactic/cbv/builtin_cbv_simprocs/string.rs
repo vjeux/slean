@@ -3,6 +3,8 @@
 //!
 //! The `builtin_cbv_simproc` registrations stay the module's compiled initializer.
 
+use crate::data::vocab::expr::app_arg_bang as app_arg;
+use crate::data::vocab::expr::app_fn_bang as app_fn;
 use crate::sym::lit_values::{get_char_value, get_string_value};
 use crate::sym::simp::simp_m::{Res, sym};
 use lean_obj::{LString, Nat};
@@ -27,15 +29,6 @@ crate::const_exprs! {
 
 fn rfl() -> SResult {
     SResult::rfl(false, false)
-}
-
-/// `e.appFn!.appArg!` and `e.appArg!` (Lean's panics give the default expression).
-fn app_arg(e: &Expr) -> Expr {
-    crate::data::vocab::expr::app_arg_bang(e)
-}
-
-fn app_fn(e: &Expr) -> Expr {
-    crate::data::vocab::expr::app_fn_bang(e)
 }
 
 /// `toExpr s` for a string (`mkStrLit`).

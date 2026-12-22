@@ -1134,14 +1134,7 @@ pub mod handlers {
         )))
     }
 
-    /// `e.mvarId!`.
-    pub(crate) fn mvar_id_bang(e: &Expr) -> lean_types::lean::expr::MVarId {
-        match e.view() {
-            lean_types::lean::expr::ExprView::Mvar { mvar_id } => mvar_id.clone(),
-            _ => unreachable!("mkFreshExprMVar returns a metavariable"),
-        }
-    }
-
+    pub(crate) use crate::data::vocab::expr::mvar_id_bang;
     /// `handlePlainTermGoal p`: `getInteractiveTermGoal` rendered as text.
     #[lean_obj::lean_export("Lean.Server.FileWorker.handlePlainTermGoal", io, boxed)]
     pub fn handle_plain_term_goal(
