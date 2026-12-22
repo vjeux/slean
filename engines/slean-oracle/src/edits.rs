@@ -718,7 +718,7 @@ fn run_sequence(
             "lake update (writing the manifest)",
         )?;
     }
-    // `threads`: one thread for every Lean process (and for Lake's own jobs), or the default.
+    // `one_thread`: one module at a time (each one's `lean` runs on every processor all the same).
     let build_spec = |one_thread: bool| -> Spec {
         let spec = match (&ctx.slean, slean_side) {
             (Some(sl), true) => {

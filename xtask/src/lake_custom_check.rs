@@ -173,10 +173,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let lake = std::path::absolute(&lake).map_err(|e| format!("{}: {e}", lake.display()))?;
     let reference = match args.value("reference") {
         Some(r) => PathBuf::from(r),
-        None => PathBuf::from(
-            std::env::var_os("LEAN_SYSROOT").ok_or("set LEAN_SYSROOT or pass --reference")?,
-        )
-        .join("bin/lake"),
+        None => crate::util::lean_sysroot()?.join("bin/lake"),
     };
     let scratch = repo_root().join("target/lake-custom-check");
     let _ = std::fs::remove_dir_all(&scratch);
