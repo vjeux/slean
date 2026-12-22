@@ -224,8 +224,9 @@ fn closure_decls_refer_backwards() {
     use std::collections::HashSet;
     let search = SearchPath::new(vec![lib_lean()]);
     let closure = open_closure(&search, &[mod_name("Init.Core")]).unwrap();
-    let input = slean_olean::decls::closure_decls(&closure).unwrap();
-    let t = &input.store;
+    let infos = slean_olean::decls::closure_infos(&closure).unwrap();
+    let t = &infos.store;
+    let input = slean_olean::decls::order_decls(t, &infos.infos, &|_, _, _| {}).unwrap();
     let total: usize = closure.iter().map(|m| m.data.constants.len()).sum();
     let mut seen: HashSet<NameId> = HashSet::new();
     let mut count = 0;
