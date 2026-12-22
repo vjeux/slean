@@ -52,17 +52,7 @@ slean-lake	lake_main	INITIALIZING	thread-local	thread	a flag of this thread, set
 slean-lake	lake_main	LAKE_SESSION	once	process	Lake's own session, where its modules' initializers register what they do (FR45)
 slean-lake	lake_main::ensure_frontend	LAKE	static	process	whether Lake's modules' deferred initializers ran, in Lake's own session (FR45): lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	lake_main::ensure_in_process_frontend	LEAN	static	process	whether Lean's deferred initializers ran, in the pristine phase: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	plan::jobs	ANSWERED_REGS	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8): a count for its plan's log
-slean-lake	plan::jobs	CROSS_FACETS	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	plan::jobs	ACTIVE	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	plan::jobs	MEMO	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	plan::jobs	REC	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	plan::jobs	RECORDING	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	plan::jobs	ROOT_WS	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	plan::record	BUILT	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	plan::record	LAKES_SESSION	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8): which session is Lake's own
-slean-lake	plan::record	MAX_ACTION	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	plan::record	PREV	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	plan::record	REC	once	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	plan::record	STOPPED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lean	*	*	lazy	immutable	LeanLazy and LeanLazyWith closed terms (and expr3.rs's alias): built once from constants, persistent; every lazy item of the crate is one but the LazyLock lines below (Dec 18)
@@ -2765,8 +2755,6 @@ slean-lake	build::lake_workers	OUT_OF_PROCESS	thread-local	immutable	spec 044 FR
 slean-lake	build::lake_workers::lean_runner	ON_RUNNER	thread-local	thread	a flag of this thread, set and cleared around its own work: the thread is one of the runner pool's
 slean-lake	build::lake_workers::schedule	CURRENT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the priority of the job's next process, with_priority)
 slean-lake	build::path_free	OBSERVING	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the workspace whose module the thread builds while observing, observing_in)
-slean-lake	plan::jobs	CURRENT	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the keys whose build functions run
-slean-lake	plan::jobs	REGISTERING	thread-local	thread	a stack of this thread's module job registrations in progress (spec 031 FR112), innermost last, each popped when its guard drops: the module's name and the caption it registers
 slean-lake	plan::record	UNOBSERVED	thread-local	thread	a flag of this thread, set and cleared around its own work: a replay's own run, what it observes not the plan's
 slean-lean	data::names	AT_THREAD_END	thread-local	thread	a flag of this thread, set and cleared around its own work: release_at_thread_end registered
 slean-lean	data::names	BY_ADDR	thread-local	immutable	spec 003 FR22: built names by the address and length of their Rust string literal (static, never reused): the same name whatever ran before

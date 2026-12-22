@@ -1,7 +1,9 @@
-//! Step 108 (spec 031 FR129): a target that runs at every build sees the world as it is at each. When
+//! Step 113 (spec 031 FR129): a target that runs at every build sees the world as it is at each. When
 //! nothing it was seen to read changed, slean's `lake build` prints its last output again instead of
 //! running, so the run has to know all a target read. Each way a target has to read or change the world
-//! gets a workspace of its own, built with stock Lake and slean before and after the world changes.
+//! gets a workspace of its own, built with stock Lake and slean before and after the world changes: once as
+//! a target of the built package, and twice of a dependency, an edit before every build of the package or of
+//! the dependency.
 //!
 //! From adversarial-tests' program of 43 such ways (Dec 22 2026: 15 gave an old answer), and those that
 //! a reading of the runtime's own functions added.
@@ -363,6 +365,18 @@ fn git(dir: &Path, args: &[&str]) -> Result<(), String> {
     }
 }
 
+/// Whose the target of a way is, and what else is edited before each build.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Place {
+    /// The built package's, which has nothing else.
+    Own,
+    /// A dependency's, a module of the built package being edited.
+    EditedPackage,
+    /// A dependency's, a module of which is edited.
+    EditedDependency,
+}
+use Place::{EditedDependency, EditedPackage, Own};
+
 /// One side of a way: what each of its builds printed, and which of slean's gave its plan's answer.
 struct Side {
     builds: Vec<(i32, Vec<String>)>,
@@ -382,6 +396,7 @@ fn builds(
     lake: &Path,
     dir: &Path,
     reads: &str,
+    place: Place,
     sysroot: Option<(&str, &str)>,
     all: bool,
 ) -> Result<Side, String> {
@@ -390,7 +405,18 @@ fn builds(
     let io = |e: std::io::Error| format!("{}: {e}", w.display());
     let write = |f: &str, t: &str| super::write(&w.join(f), t);
     write("lean-toolchain", "leanprover/lean4:v4.36.0\n")?;
-    write("lakefile.lean", &lakefile(reads))?;
+    if place == Own {
+        write("lakefile.lean", &lakefile(reads))?;
+    } else {
+        write(
+            "lakefile.lean",
+            "import Lake\nopen Lake DSL\npackage w\nrequire p from \"dep\"\nlean_lib W\n",
+        )?;
+        write(
+            "dep/lakefile.lean",
+            &format!("{}lean_lib P\n", lakefile(reads)),
+        )?;
+    }
     write("file.txt", "one\n")?;
     write("quiet.txt", "nobody reads it\n")?;
     write("dir/a", "x")?;
@@ -416,7 +442,25 @@ fn builds(
         builds: Vec::new(),
         taken: Vec::new(),
     };
+    // A plan trusts no stamp younger than the time a file system takes to tell two changes apart.
+    let settle = || std::thread::sleep(Duration::from_millis(2_100));
+    let mut n = 0;
     let mut run = |more: &[(&str, &str)], input: &str| -> Result<(), String> {
+        n += 1;
+        let (w_n, p_n) = match place {
+            Own => (None, None),
+            EditedPackage => (Some(n), Some(1)),
+            EditedDependency => (Some(1), Some(n)),
+        };
+        if let (Some(w_n), Some(p_n)) = (w_n, p_n) {
+            if n == 1 || place == EditedPackage {
+                write("W.lean", &format!("import P\ndef w := {w_n}\n"))?;
+            }
+            if n == 1 || place == EditedDependency {
+                write("dep/P.lean", &format!("def p := {p_n}\n"))?;
+            }
+            settle();
+        }
         let mut env: Vec<(&str, &str)> = vec![
             ("XDG_CACHE_HOME", &cache),
             ("SLEAN_LOG", &log_to),
@@ -425,13 +469,23 @@ fn builds(
         env.extend(sysroot);
         env.extend(more);
         let _ = std::fs::remove_file(&log);
-        side.builds.push(build(lake, &w, &["build"], &env, input)?);
+        let args: &[&str] = match place {
+            Own => &["build"],
+            _ => &["build", "W", "p/t"],
+        };
+        let (code, mut lines) = build(lake, &w, args, &env, input)?;
+        if place != Own {
+            lines = lines
+                .iter()
+                .map(|l| super::after_an_edit::without_total(l))
+                .collect();
+            lines.sort();
+        }
+        side.builds.push((code, lines));
         let said = std::fs::read_to_string(&log).unwrap_or_default();
         side.taken.push(said.contains("lake plan: taken"));
         Ok(())
     };
-    // A plan trusts no stamp younger than the time a file system takes to tell two changes apart.
-    let settle = || std::thread::sleep(Duration::from_millis(2_100));
     settle();
     for _ in 0..3 {
         run(&[], "")?;
@@ -482,9 +536,21 @@ fn way(
     stock: &Path,
     sysroot: (&str, &str),
     (name, must, reads): (&str, Must, &str),
+    place: Place,
 ) -> Result<Vec<String>, String> {
+    let name = match place {
+        Own => name.to_string(),
+        _ => format!("{name}, in a dependency ({place:?})"),
+    };
     let mut wrong = Vec::new();
-    let own = builds(lake, &dir.join("slean"), reads, Some(sysroot), must != Run)?;
+    let own = builds(
+        lake,
+        &dir.join("slean"),
+        reads,
+        place,
+        Some(sysroot),
+        must != Run,
+    )?;
     if must == Run {
         for (i, taken) in own.taken.iter().enumerate() {
             if *taken {
@@ -500,7 +566,7 @@ fn way(
         }
         return Ok(wrong);
     }
-    let right = builds(stock, &dir.join("stock"), reads, None, true)?;
+    let right = builds(stock, &dir.join("stock"), reads, place, None, true)?;
     // The way itself: stock Lake's target reads, and sees what changes.
     let read = |b: &(i32, Vec<String>)| {
         b.0 == 0
@@ -526,66 +592,12 @@ fn way(
             ));
         }
     }
-    if matches!(must, Keep | KeepStill) && !own.taken[2] {
+    if place == Own && matches!(must, Keep | KeepStill) && !own.taken[2] {
         wrong.push(format!(
             "{name}: the third build, nothing changed, ran again: a plan holds this read"
         ));
     }
     Ok(wrong)
-}
-
-/// A dependency's target that reads what a variable, by libuv, and the clock are, in a workspace whose own
-/// module is edited: slean makes only the root package's jobs again then (spec 031 FR112). What is wrong.
-fn of_a_dependency(
-    dir: &Path,
-    lake: &Path,
-    stock: &Path,
-    sysroot: (&str, &str),
-) -> Result<Vec<String>, String> {
-    let reads = "return s!\"{← UV.System.osGetenv \"ADV_ONE\"} {(← IO.monoMsNow) > 0}\"";
-    let mut sides = Vec::new();
-    for (side, lake, sysroot) in [("slean", lake, Some(sysroot)), ("stock", stock, None)] {
-        let d = dir.join(side);
-        let _ = std::fs::remove_dir_all(&d);
-        let w = d.join("w");
-        let write = |f: &str, t: &str| super::write(&w.join(f), t);
-        write("lean-toolchain", "leanprover/lean4:v4.36.0\n")?;
-        write(
-            "lakefile.lean",
-            "import Lake\nopen Lake DSL\npackage w\nrequire p from \"dep\"\nlean_lib W\n",
-        )?;
-        write("dep/lakefile.lean", &lakefile(reads))?;
-        let (cache, log) = variables(&d);
-        let log_to = format!("lake-plan={}", log.display());
-        let mut builds = Vec::new();
-        for (value, one) in [("1", "1"), ("1", "1"), ("2", "2"), ("3", "2"), ("3", "3")] {
-            let text = format!("def w := {value}\n");
-            if std::fs::read_to_string(w.join("W.lean")).ok().as_deref() != Some(&*text) {
-                write("W.lean", &text)?;
-            }
-            std::thread::sleep(Duration::from_millis(2_100));
-            let mut env: Vec<(&str, &str)> = vec![
-                ("XDG_CACHE_HOME", &cache),
-                ("SLEAN_LOG", &log_to),
-                ("ADV_ONE", one),
-            ];
-            env.extend(sysroot);
-            builds.push(build(lake, &w, &["build", "W", "p/t"], &env, "")?);
-        }
-        sides.push(builds);
-    }
-    Ok(sides[0]
-        .iter()
-        .zip(&sides[1])
-        .enumerate()
-        .filter(|(_, (a, b))| a != b)
-        .map(|(i, (a, b))| {
-            format!(
-                "a dependency's target, build {}: slean {a:?}, stock Lake {b:?}",
-                i + 1
-            )
-        })
-        .collect())
 }
 
 /// The ways after which slean's `lake build` says what stock Lake's doesn't, or gives an answer of an
@@ -596,19 +608,25 @@ pub(super) fn wrong(
     sysroot: (&str, &str),
 ) -> Result<Vec<String>, String> {
     let stock = super::reference_lake()?;
+    let ways: Vec<_> = [Own, EditedPackage, EditedDependency]
+        .into_iter()
+        .flat_map(|place| READS.iter().map(move |w| (*w, place)))
+        .collect();
     let next = std::sync::atomic::AtomicUsize::new(0);
     let wrong = std::sync::Mutex::new(Vec::new());
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get().div_ceil(2));
     std::thread::scope(|s| {
-        for _ in 0..threads.min(READS.len()) {
+        for _ in 0..threads.min(ways.len()) {
             s.spawn(|| {
                 loop {
                     let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some(&w) = READS.get(i) else {
+                    let Some(&(w, place)) = ways.get(i) else {
                         break;
                     };
-                    let dir = scratch.join(w.0.replace([' ', ',', '\''], "-"));
-                    let found = way(&dir, lake, &stock, sysroot, w)
+                    let dir = scratch
+                        .join(format!("{place:?}"))
+                        .join(w.0.replace([' ', ',', '\''], "-"));
+                    let found = way(&dir, lake, &stock, sysroot, w, place)
                         .unwrap_or_else(|e| vec![format!("{}: {e}", w.0)]);
                     wrong
                         .lock()
@@ -620,11 +638,5 @@ pub(super) fn wrong(
     });
     let mut wrong = wrong.into_inner().unwrap_or_else(|e| e.into_inner());
     wrong.sort();
-    wrong.extend(of_a_dependency(
-        &scratch.join("dependency"),
-        lake,
-        &stock,
-        sysroot,
-    )?);
     Ok(wrong)
 }

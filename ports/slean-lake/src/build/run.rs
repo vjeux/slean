@@ -370,10 +370,6 @@ pub fn report_job(j: Obj, ctx: &Obj, st: Obj) -> Prod<PUnit, Obj> {
 
 fn drain_queue_core(ctx: &Ctx, s: &mut State) -> LArray<Obj> {
     let new = LArray::<Obj>::from_obj(st_ref_swap(ctx.jobs, LArray::<Obj>::new().into_obj()));
-    // spec 031 FR112: a reused plan's registrations counted once; the plan keeps every
-    // registered job, in the monitor's order.
-    let new = crate::plan::jobs::drained(new);
-    crate::plan::jobs::saw_drained(&new);
     s.total_jobs = s.total_jobs.add(&Nat::from_u64(new.len() as u64));
     new
 }
@@ -506,8 +502,7 @@ fn loop_core(mut new: LArray<Obj>, mut unfinished: LArray<Obj>, ctx: &Ctx, s: &m
             new = drain_queue_core(ctx, s);
         } else {
             new = drain_queue_core(ctx, s);
-            // spec 031 FR112, root keys: a reused plan's root package jobs no key registered.
-            if new.is_empty() && !crate::plan::jobs::ending(ctx.jobs) {
+            if new.is_empty() {
                 return;
             }
         }
@@ -942,9 +937,6 @@ pub fn start_build(bctx: &Obj, build: Obj, caption: LString) -> Obj {
     })
     .into_obj();
     let store = st_mk_ref_c(Obj::boxed(1));
-    // spec 031 FR112: the plan keeps the build's jobs; a reused plan's are registered first.
-    crate::plan::jobs::saw_build(&store, bctx);
-    crate::plan::jobs::preregister(bctx);
     crate::build::job_monad::job_async(
         Obj::boxed(0),
         act,
