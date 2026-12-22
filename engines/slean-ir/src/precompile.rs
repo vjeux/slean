@@ -84,36 +84,28 @@ fn needs_c(decl: &str, c: CExtern) -> Option<String> {
     }
 }
 
-/// [`custom_externs`] for modules not built yet, from their source files: the `@[extern ...]`
-/// (and `attribute [extern ...]`) attributes the text of `files` writes, outside comments and
-/// string literals, each prefixed with its file. An attribute written by a macro of another
-/// library is not seen: the built modules' IR, once there, is the answer.
-pub fn custom_externs_in_sources(files: &[PathBuf]) -> Result<Vec<String>, String> {
-    let mut out = Vec::new();
-    for f in files {
-        let src = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
-        for (decl, c) in source_externs(&src) {
-            let c = match &c {
+/// [`custom_externs`] for a module not built yet, from its source `src`: the `@[extern ...]` (and
+/// `attribute [extern ...]`) attributes the text writes, outside comments and string literals. An
+/// attribute written by a macro of another library is not seen: the built module's IR, once there, is the
+/// answer.
+pub fn custom_externs_in_source(src: &str) -> Vec<String> {
+    if !src.contains("extern") {
+        return Vec::new();
+    }
+    let mut out: Vec<String> = (source_externs(src).iter())
+        .filter_map(|(decl, c)| {
+            let c = match c {
                 SrcExtern::Function(s) => CExtern::Function(s),
                 SrcExtern::Inline => CExtern::Inline,
                 SrcExtern::Mangled => CExtern::Mangled,
                 SrcExtern::NoEntry => CExtern::NoEntry,
             };
-            if let Some(why) = needs_c(&decl, c) {
-                out.push(format!("{}: {why}", display_name(f)));
-            }
-        }
-    }
+            needs_c(decl, c)
+        })
+        .collect();
     out.sort();
     out.dedup();
-    Ok(out)
-}
-
-fn display_name(f: &Path) -> String {
-    f.file_name().map_or_else(
-        || f.display().to_string(),
-        |n| n.to_string_lossy().into_owned(),
-    )
+    out
 }
 
 /// An extern attribute read from source.
@@ -397,33 +389,21 @@ def x' := 'a'
     #[test]
     fn source_externs_need_c_unless_slean_may_call_them() {
         crate::abi::register_symbol("slean_fr21_defined", 0x1000);
-        let dir = std::env::temp_dir().join(format!("slean-ir-fr21-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let pure = dir.join("Pure.lean");
-        std::fs::write(
-            &pure,
-            "@[extern \"lean_nat_add\"] opaque P.g : Nat → Nat → Nat\ndef P.f (x : Nat) := x + 1\n",
-        )
-        .unwrap();
-        let ffi = dir.join("Ffi.lean");
-        std::fs::write(
-            &ffi,
-            "@[extern \"getpid\"] opaque F.pid : UInt32 → UInt32\n\
+        let pure =
+            "@[extern \"lean_nat_add\"] opaque P.g : Nat → Nat → Nat\ndef P.f (x : Nat) := x + 1\n";
+        let ffi = "@[extern \"getpid\"] opaque F.pid : UInt32 → UInt32\n\
              @[extern \"slean_fr21_defined\"] opaque F.u : Nat → Nat\n\
              @[extern c inline \"#1\"] opaque F.i : Nat → Nat\n\
-             @[extern] opaque F.a : Nat → Nat\n",
-        )
-        .unwrap();
-        assert_eq!(custom_externs_in_sources(&[pure.clone()]), Ok(vec![]));
+             @[extern] opaque F.a : Nat → Nat\n";
+        assert!(custom_externs_in_source(pure).is_empty());
         assert_eq!(
-            custom_externs_in_sources(&[pure, ffi]),
-            Ok(vec![
-                "Ffi.lean: F.a (C code by its mangled name)".to_string(),
-                "Ffi.lean: F.i (inline C)".to_string(),
-                "Ffi.lean: getpid".to_string(),
-                "Ffi.lean: slean_fr21_defined".to_string(),
-            ])
+            custom_externs_in_source(ffi),
+            [
+                "F.a (C code by its mangled name)",
+                "F.i (inline C)",
+                "getpid",
+                "slean_fr21_defined",
+            ]
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }
