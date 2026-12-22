@@ -757,11 +757,17 @@ pub fn run_init_attr_for_mod(
     // spec 011 FR32: a module whose initializers write a reference cell they did not create, outside
     // the registries slean scopes, left process-wide state behind (the covering rule's record)
     exempt_scoped_registries();
-    let (r, wrote) = lean_obj::init_watch::watching_writes(|| {
-        crate::env::environment::running_inits_of(&module, || {
-            run_init_attr_for_mod_inits(env, opts, m, mod_idx)
+    let ((r, wrote), acted) = crate::env::session_base::acting(|| {
+        lean_obj::init_watch::watching_writes(|| {
+            crate::env::environment::running_inits_of(&module, || {
+                run_init_attr_for_mod_inits(env, opts, m, mod_idx)
+            })
         })
     });
+    // spec 044 FR17: what they saw there may be in the extensions' states
+    if acted {
+        crate::env::session_base::note_acted(|| format!("an initializer of {}", dotted(&module)));
+    }
     if wrote {
         note_initialized(dotted(&module));
     }

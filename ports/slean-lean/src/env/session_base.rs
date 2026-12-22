@@ -396,8 +396,8 @@ pub fn offer_repeated_imports(n: usize) {
 }
 
 thread_local! {
-    /// Whether [`extension_function`] saw one do what each file's import does itself, in the import this thread
-    /// makes ([`begin_import`]).
+    /// Whether an initializer or an extension's function did what each file's import does itself, in the import
+    /// this thread makes ([`begin_import`], [`note_acted`]).
     static ACTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
@@ -424,8 +424,9 @@ pub(crate) fn acting<R>(f: impl FnOnce() -> R) -> (R, bool) {
     (r, lean_obj::session::acts() != before)
 }
 
-/// The import this thread makes is no base for what `whose`, an extension's function, did
-/// ([`extension_function`]; one that a worker ran for the import).
+/// The import this thread makes is no base for what `whose` did: an extension's function
+/// ([`extension_function`]; one that a worker ran for the import), or a module's initializer, whose values
+/// those functions read (a session that takes a base runs the initializers itself, and gets others).
 pub(crate) fn note_acted(whose: impl Fn() -> String) {
     if !ACTED.replace(true) {
         slean_base::logln!("env-loader", "no base: {} acts in each file", whose());
@@ -1022,8 +1023,8 @@ enum Took {
     Env(LeanEnvironment),
     /// No base holds the import (or a file it read changed since): nothing ran.
     NoBase,
-    /// A base holds it but cannot be taken: what it holds no session may share, or the
-    /// registries differ after the base's initializers ran in the session.
+    /// A base holds it but cannot be taken: what it holds no session may share, or, after the base's
+    /// initializers ran in the session, the registries differ or one reached outside Lean.
     Declined,
 }
 
@@ -1102,6 +1103,9 @@ fn take_base(
     );
     crate::data::util::importing_flag::with_importing(act.into_obj())?;
     crate::data::util::importing_flag::enable_initializers_execution();
+    if ACTED.get() {
+        return Ok(Took::Declined);
+    }
     if registry() != registry_then {
         slean_base::logln!(
             "env-loader",
