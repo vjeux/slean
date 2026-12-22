@@ -266,7 +266,6 @@ slean-ir	decode::persistent_names	C	lock	immutable	decoded names of persistent o
 slean-ir	exe_link::library_symbols	CACHE	lock	immutable	the symbols of the toolchain's libraries, by path: the toolchain's files, the same whatever ran before
 slean-ir	fileenv::package_packs	FOUND	lock	immutable	the packs of the toolchain's package directories (init!'s environments, the pristine phase): the same whatever ran before
 slean-ir	fileenv::shared_image	IMAGES	static	immutable	the IR images of module paths, kept while used and a few after (spec 015 FR55's open cache; the toolchain's files): the same image whatever ran before
-slean-ir	interp	CACHED	thread-local	immutable	spec 003 FR22: this thread's last top-level interpreter, reused only for an environment of the same identity (the objects its owned copy holds) in the same session: the same results whatever ran before
 slean-ir	interp	CACHED_FINALIZER	thread-local	thread	a flag of this thread, set and cleared around its own work: drop_cached registered as this thread's finalizer
 slean-ir	interp	CATCHES	thread-local	thread	how many interpreter catches enclose this thread's running code
 slean-ir	interp	CURRENT	thread-local	thread	the interpreter active on this thread, set and restored around each entry (Restore)

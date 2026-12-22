@@ -4937,10 +4937,16 @@ impl Translator<'_, '_> {
                         let (sym, n) = (sym.clone(), decl.params().len());
                         (self.lazy_addr(&sym)?, n)
                     }
-                    Callee::Interp(_)
-                    | Callee::Inline { .. }
-                    | Callee::Absolute { .. }
-                    | Callee::Unresolved
+                    Callee::Absolute {
+                        addr,
+                        decl,
+                        slot,
+                        direct,
+                    } => {
+                        let (addr, slot, direct) = (*addr, *slot, *direct);
+                        (self.absolute_entry(addr, slot, direct), decl.params().len())
+                    }
+                    Callee::Interp(_) | Callee::Inline { .. } | Callee::Unresolved
                         if !self.jit.is_aot() =>
                     {
                         // A closure over an interpreter stub.
@@ -5040,6 +5046,31 @@ impl Translator<'_, '_> {
             }
             _ => v,
         }
+    }
+
+    /// spec 015 FR85: the entry of a function compiled just in time ([`Callee::Absolute`]), for a
+    /// closure over it: what its slot holds, and while that is empty the address the function had when
+    /// this code was compiled, or its code of this batch.
+    fn absolute_entry(
+        &mut self,
+        addr: usize,
+        slot: Option<usize>,
+        direct: Option<FuncId>,
+    ) -> ir::Value {
+        let known = match direct {
+            Some(func) => {
+                let fr = self.func_ref(func);
+                self.b.ins().func_addr(types::I64, fr)
+            }
+            None => self.b.ins().iconst(types::I64, addr as i64),
+        };
+        let Some(s) = slot else {
+            return known;
+        };
+        let cell = self.b.ins().iconst(types::I64, s as i64);
+        let p = self.b.ins().load(types::I64, NOTRAP, cell, 0);
+        let empty = self.b.ins().icmp_imm_u(IntCC::Equal, p, 0);
+        self.b.ins().select(empty, known, p)
     }
 
     /// `lean_alloc_closure(fptr, arity, fixed)`: the header and fields but the fixed arguments.
