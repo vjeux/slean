@@ -202,14 +202,6 @@ pub fn lean_uv_os_getenv(name: Borrowed<'_>) -> Owned {
     let Some(n) = name.c_str() else {
         return Owned::io_ok(Owned::none());
     };
-    if let Ok(s) = n.to_str()
-        && let Some(ov) = crate::session::env_var(s)
-    {
-        return match ov {
-            Some(v) => Owned::io_ok(Owned::some(Owned::string(v.as_bytes()))),
-            None => Owned::io_ok(Owned::none()),
-        };
-    }
     match sys::getenv(n) {
         Ok(v) => Owned::io_ok(Owned::some(Owned::string(&v))),
         Err(e) if e == UV_ENOENT => Owned::io_ok(Owned::none()),
@@ -357,6 +349,27 @@ pub fn lean_uv_get_available_memory() -> Owned {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 044 FR8: `osHomedir` and `osTmpdir` read the bound session's environment, what it unset
+    /// included, as `osGetenv` does (they once read the process's).
+    #[test]
+    fn a_session_s_directories_are_those_it_set() {
+        let s = crate::session::Session::new();
+        s.set_env([("TMPDIR".to_string(), "/of the session/".to_string())]);
+        s.set_env([("TMP".to_string(), "/tmp of the session".to_string())]);
+        #[cfg(unix)]
+        {
+            s.set_env([("HOME".to_string(), "/home of the session".to_string())]);
+            let ask = || (sys::homedir().unwrap(), sys::tmpdir());
+            let (home, tmp) = s.run(ask).unwrap();
+            assert_eq!(home, b"/home of the session");
+            assert_eq!(tmp, b"/of the session");
+            s.unset_env("TMPDIR");
+            assert_eq!(s.run(ask).unwrap().1, b"/tmp of the session");
+        }
+        let get = |k: &core::ffi::CStr| s.run(|| sys::getenv(k)).unwrap();
+        assert_eq!(get(c"TMP"), Ok(b"/tmp of the session".to_vec()));
+    }
 
     /// spec 044 FR8: `osEnviron` lists the bound session's environment: its overrides set in
     /// place of the process's values, its unset variables left out; the process's without a

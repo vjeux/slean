@@ -93,6 +93,7 @@ A Rust panic inside slean is never silent. Unwinding cannot cross Lean's C frame
 - **FR72 — A text the runtime prints through a C string ends at a NUL.** The error of a program that ends with an uncaught exception, the messages of `timeit` and `allocprof` and `dbgTraceIfShared`'s text MUST be printed up to their first NUL character, as Lean's runtime prints them (`string_cstr`). What a program prints itself keeps every character.
 - **FR73 — A child runs the program its own environment names.** A command without a slash MUST be looked up as `execvp` does in the child Lean's runtime forks: in the directories of the `PATH` the child gets (`SpawnArgs.env` applied to the inherited environment, or alone when `inheritEnv` is false), in the system's own when it has none, a relative one from the child's directory. `posix_spawnp` looks in the parent's `PATH`: slean ran the program that found, where both had one, without a word. The child MUST get the variables `setenv` and `unsetenv` leave it: an entry whose name is empty or holds `=` changes nothing (slean's children got `A` = `B=c` for the name `A=B`), and a variable set again keeps its place.
 - **FR74 — Sharing goes as deep as the object.** `ShareCommon.shareCommon'` MUST NOT use the thread's stack in proportion to the depth of what it shares: Lean's recursion took a list of 12,000,000 elements on a thread's 1 GiB, slean's, with larger frames, overflowed the stack at 4,000,000.
+- **FR75 — A failed name lookup is libuv's error on every system.** The errors of `getaddrinfo` and `getnameinfo` MUST be translated by their names, as libuv does: each system numbers its own (`EAI_NONAME` is -2 in glibc and 8 on macOS). With glibc's numbers alone, `DNS.getAddrInfo` of a name that does not exist aborted the process on macOS.
 
 ## Verification plan
 
@@ -169,6 +170,7 @@ A Rust panic inside slean is never silent. Unwinding cannot cross Lean's C frame
 | FR72 | `oracle slean-tests` (tests/lean/runtime/nul_in_messages.lean) | oracle |
 | FR73 | slean-rt-core tests/process_spawn.rs `a_child_runs_the_program_its_own_path_names`; `oracle slean-tests` (tests/lean/adversarial/ir/child_programs.lean: 27 values of PATH, 21 commands, 6 lists of variables, each through output, spawn and run) | unit, oracle |
 | FR74 | slean-rt-core `a_deep_object_is_shared_on_a_small_stack` (tests/sharecommon_quick.rs) | unit |
+| FR75 | slean-rt-core `a_failed_lookup_has_libuv_s_error`; `oracle slean-tests` (tests/lean/adversarial/ir/uv_sockets.lean: 72 lookups) | unit, oracle |
 
 ## Decision log
 

@@ -56,23 +56,27 @@ pub(crate) unsafe fn run_completed() {
 }
 
 /// `uv__getaddrinfo_translate_error`: system `EAI_*` / `WSA*` codes to libuv's `UV_EAI_*` codes.
+/// Every system numbers its own; those `libc` does not name are glibc's and Darwin's.
 #[cfg(unix)]
 fn translate_eai(err: c_int) -> c_int {
+    const EAI_ADDRFAMILY: c_int = if cfg!(target_os = "macos") { 1 } else { -9 };
     match err {
         0 => 0,
-        -9 => -3000,              // EAI_ADDRFAMILY
-        -3 => -3001,              // EAI_AGAIN
-        -1 => -3002,              // EAI_BADFLAGS
-        -101 => -3003,            // EAI_CANCELED
-        -4 => -3004,              // EAI_FAIL
-        -6 => -3005,              // EAI_FAMILY
-        -10 => -3006,             // EAI_MEMORY
-        -5 => -3007,              // EAI_NODATA
-        -2 => -3008,              // EAI_NONAME
-        -12 => -3009,             // EAI_OVERFLOW
-        -8 => -3010,              // EAI_SERVICE
-        -7 => -3011,              // EAI_SOCKTYPE
-        -11 => super::uv_errno(), // EAI_SYSTEM
+        EAI_ADDRFAMILY => -3000,
+        libc::EAI_AGAIN => -3001,
+        libc::EAI_BADFLAGS => -3002,
+        -101 if cfg!(target_os = "linux") => -3003, // EAI_CANCELED
+        libc::EAI_FAIL => -3004,
+        libc::EAI_FAMILY => -3005,
+        libc::EAI_MEMORY => -3006,
+        libc::EAI_NODATA => -3007,
+        libc::EAI_NONAME => -3008,
+        libc::EAI_OVERFLOW => -3009,
+        libc::EAI_SERVICE => -3010,
+        libc::EAI_SOCKTYPE => -3011,
+        12 if cfg!(target_os = "macos") => -3013, // EAI_BADHINTS
+        13 if cfg!(target_os = "macos") => -3014, // EAI_PROTOCOL
+        libc::EAI_SYSTEM => super::uv_errno(),
         // libuv aborts on unknown codes
         _ => std::process::abort(),
     }
@@ -248,5 +252,45 @@ fn get_name(addr: Borrowed<'_>) -> Owned {
             },
         );
         Owned::from_raw(promise)
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    /// spec 010 FR75: the errors of this system's `getaddrinfo` are libuv's, whatever numbers the
+    /// system gives them: a name that does not exist, a service that does not, and flags none has.
+    #[test]
+    fn a_failed_lookup_has_libuv_s_error() {
+        let ask = |host: &core::ffi::CStr, serv: &core::ffi::CStr, flags: c_int| {
+            // SAFETY: NUL-terminated names, hints without pointers, and a list freed at once.
+            unsafe {
+                let mut hints: AddrInfo = core::mem::zeroed();
+                hints.ai_family = AF_INET;
+                hints.ai_flags = flags;
+                let mut res: *mut AddrInfo = core::ptr::null_mut();
+                let e = getaddrinfo_raw(host.as_ptr(), serv.as_ptr(), &hints, &mut res);
+                if !res.is_null() {
+                    freeaddrinfo_raw(res);
+                }
+                translate_eai(e)
+            }
+        };
+        assert_eq!(ask(c"127.0.0.1", c"80", 0), 0);
+        assert_eq!(ask(c"not an address", c"80", libc::AI_NUMERICHOST), -3008);
+        assert_eq!(ask(c"127.0.0.1", c"80", 1 << 30), -3002);
+        for (system, uv) in [
+            (libc::EAI_AGAIN, -3001),
+            (libc::EAI_FAIL, -3004),
+            (libc::EAI_FAMILY, -3005),
+            (libc::EAI_MEMORY, -3006),
+            (libc::EAI_NODATA, -3007),
+            (libc::EAI_OVERFLOW, -3009),
+            (libc::EAI_SERVICE, -3010),
+            (libc::EAI_SOCKTYPE, -3011),
+        ] {
+            assert_eq!(translate_eai(system), uv);
+        }
     }
 }
