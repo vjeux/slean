@@ -2575,10 +2575,6 @@ pub fn run_longest_match_parser(
     }
 }
 
-fn nat_usize(n: &Nat) -> usize {
-    n.to_small().unwrap_or(usize::MAX)
-}
-
 /// `longestMatchStep left? startSize startLhsPrec startPos prevPrio prio p c s`.
 #[allow(clippy::too_many_arguments)]
 pub fn longest_match_step(
@@ -2592,13 +2588,7 @@ pub fn longest_match_step(
     c: &ParserContext,
     s: ParserState,
 ) -> (ParserState, Nat) {
-    let score = |s: &ParserState, prio: &Nat| {
-        (
-            state_pos(s),
-            if has_error(s) { 0 } else { 1 },
-            nat_usize(prio),
-        )
-    };
+    let score = |s: &ParserState, prio: &Nat| (state_pos(s), !has_error(s), prio.clone());
     let previous_score = score(&s, prev_prio);
     let prev_error_msg = s.error_msg().clone();
     let prev_stop_pos = s.pos().clone();
@@ -2717,6 +2707,10 @@ pub fn any_of_fn(ps: &List<Parser>, c: &ParserContext, s: ParserState) -> Parser
 
 // ---------------------------------------------------------------------------------------------
 // Positions and forbidden tokens
+
+fn nat_usize(n: &Nat) -> usize {
+    n.to_small().unwrap_or(usize::MAX)
+}
 
 /// `(line, column)` of `c.fileMap.toPosition p`.
 fn to_position(c: &ParserContext, p: &lean_types::init::prelude::PosRaw) -> (usize, usize) {
