@@ -10,7 +10,8 @@ itself, through functions, containers and definitions that compute (on a theorem
 then a piece Lean's kernel refuses. It prints the verdict and, when it is accepted, a hash of every
 constant the kernel generated (binder names, binder infos and metadata included), then what the
 kernel says of two statements about the new types (structure eta, unit-like).
-`KP_SEED` (first seed), `KP_COUNT`, `KP_NOMDATA`, `KP_SHOW`, `KP_WHY` (the message of a rejection). -/
+`KP_SEED` (first seed), `KP_COUNT`, `KP_NOMDATA`, `KP_SHOW`, `KP_WHY` (the message of a
+rejection, `all` for the whole of it and what it carries). -/
 
 universe u v
 noncomputable section
@@ -401,13 +402,32 @@ partial def telescope (t : Expr) (k : List Expr → Expr → Expr) (n : Nat := 0
     mkForall nm bi d ((telescope (b.instantiate1 x) k (n+1) (xs ++ [x])).abstract #[x])
   | t => k xs t
 
+/-- An exception's constructor, and the names in the local context it carries. -/
+def kindOf : Kernel.Exception → String
+  | .unknownConstant .. => "unknownConstant" | .alreadyDeclared .. => "alreadyDeclared"
+  | .declTypeMismatch .. => "declTypeMismatch" | .declHasMVars .. => "declHasMVars"
+  | .declHasFVars .. => "declHasFVars" | .funExpected _ c _ => s!"funExpected {names c}"
+  | .typeExpected _ c _ => s!"typeExpected {names c}" | .letTypeMismatch _ c .. => s!"letTypeMismatch {names c}"
+  | .exprTypeMismatch _ c .. => s!"exprTypeMismatch {names c}" | .appTypeMismatch _ c .. => s!"appTypeMismatch {names c}"
+  | .invalidProj _ c _ => s!"invalidProj {names c}" | .thmTypeIsNotProp .. => "thmTypeIsNotProp"
+  | .other .. => "other" | .deterministicTimeout => "deterministicTimeout" | .excessiveMemory => "excessiveMemory"
+  | .deepRecursion => "deepRecursion" | .interrupted => "interrupted"
+where names (c : LocalContext) := c.decls.toList.filterMap fun d => d.map (·.userName)
+
+/-- What is printed of a rejection: nothing, the first line of its message (`KP_WHY=1`), or its kind, the
+names in its context and its whole message (`KP_WHY=all`). -/
+def whyOf (e : Kernel.Exception) : CoreM String := do
+  let some mode ← IO.getEnv "KP_WHY" | return ""
+  let text ← (e.toMessageData {}).toString
+  if mode == "all" then return s!" {kindOf e} {text.replace "\n" " / "}"
+  return " " ++ (text.splitOn "\n").head!
+
 run_meta do
   let env ← getEnv
   let num (n : String) (d : Nat) : IO Nat := return ((← IO.getEnv n).bind (·.toNat?)).getD d
   let first ← num "KP_SEED" 1
   let count ← num "KP_COUNT" 200
   let show? := (← IO.getEnv "KP_SHOW").isSome
-  let why? := (← IO.getEnv "KP_WHY").isSome
   let noMData := (← IO.getEnv "KP_NOMDATA").isSome
   for i in [first : first + count] do
     let d := (block.run { s := (UInt64.ofNat (i * 2654435761 + 88172645463325252)), noMData }).1
@@ -418,8 +438,7 @@ run_meta do
       let k := match e with
         | .deterministicTimeout | .deepRecursion => "limit"
         | _ => "reject"
-      let msg ← if why? then (e.toMessageData {}).toString else pure ""
-      IO.println s!"{i}: {k} {(msg.splitOn "\n").head!}"
+      IO.println s!"{i}: {k}{← whyOf e}"
     | .ok env' =>
       let mut h : UInt64 := 1
       let mut shown : Array String := #[]

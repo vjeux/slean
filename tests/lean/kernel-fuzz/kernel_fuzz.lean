@@ -688,6 +688,26 @@ def questions (env : Environment) (bad : Bool) : M (Expr × Expr) := do
   let (a, b) := (← form a, ← form b)
   if bad then return (← spoil a, ← if ← oneIn 2 then spoil b else pure b) else return (a, b)
 
+/-- An exception's constructor, and the names in the local context it carries. -/
+def kindOf : Kernel.Exception → String
+  | .unknownConstant .. => "unknownConstant" | .alreadyDeclared .. => "alreadyDeclared"
+  | .declTypeMismatch .. => "declTypeMismatch" | .declHasMVars .. => "declHasMVars"
+  | .declHasFVars .. => "declHasFVars" | .funExpected _ c _ => s!"funExpected {names c}"
+  | .typeExpected _ c _ => s!"typeExpected {names c}" | .letTypeMismatch _ c .. => s!"letTypeMismatch {names c}"
+  | .exprTypeMismatch _ c .. => s!"exprTypeMismatch {names c}" | .appTypeMismatch _ c .. => s!"appTypeMismatch {names c}"
+  | .invalidProj _ c _ => s!"invalidProj {names c}" | .thmTypeIsNotProp .. => "thmTypeIsNotProp"
+  | .other .. => "other" | .deterministicTimeout => "deterministicTimeout" | .excessiveMemory => "excessiveMemory"
+  | .deepRecursion => "deepRecursion" | .interrupted => "interrupted"
+where names (c : LocalContext) := c.decls.toList.filterMap fun d => d.map (·.userName)
+
+/-- What is printed of a rejection: nothing, the first line of its message (`KP_WHY=1`), or its kind, the
+names in its context and its whole message (`KP_WHY=all`). -/
+def whyOf (e : Kernel.Exception) : CoreM String := do
+  let some mode ← IO.getEnv "KP_WHY" | return ""
+  let text ← (e.toMessageData {}).toString
+  if mode == "all" then return s!" {kindOf e} {text.replace "\n" " / "}"
+  return " " ++ (text.splitOn "\n").head!
+
 run_meta do
   let q := mkConst ``Q
   let C := Expr.proj ``S 0 (c1 ``s4 q)
@@ -718,16 +738,15 @@ run_meta do
     | .ok _ => pure "accept"
     | .error .deterministicTimeout => pure "limit"
     | .error .deepRecursion => pure "limit"
-    | .error _ => pure "reject"
+    | .error e => return "reject" ++ (← whyOf e)
   if (← IO.getEnv "KP_ASK").isSome then
     let lctx := (LocalContext.empty.mkLocalDecl ⟨`p⟩ `p accE)
     let kind (e : Kernel.Exception) : CoreM String := do
       match e with
       | .deterministicTimeout | .deepRecursion => return "limit"
       | e =>
-        let m ← (e.toMessageData {}).toString
-        if (← IO.getEnv "KP_WHY").isSome then return "!" ++ ((m.splitOn "\n").head!.replace " " "_")
-        return "!" ++ toString (hash m)
+        if (← IO.getEnv "KP_WHY").isSome then return "!" ++ ((← whyOf e).trimAscii.toString.replace " " "_")
+        return "!" ++ toString (hash (← (e.toMessageData {}).toString))
     for i in [first : first + count] do
       let (a, b) := ((questions env bad?).run { s := (UInt64.ofNat (i * 2654435761 + 88172645463325252)), noMData, closed }).1
       let mut out := ""
