@@ -157,7 +157,7 @@ Lean's kernel; heartbeat counts and timeout boundaries are not held to stock Lea
 | FR69 | `constants_are_read_in_place_and_found_by_name` (slean-kernel env); review: Mathlib's peak resident memory and times at -j 4 before and after, in the commit message | unit, review |
 | FR71 | `a_name_only_binders_give_is_not_interned` (slean-olean ndjson::read); review: Mathlib's peak resident memory, read time and digest at -j 4 before and after, in the commit message | unit, review |
 | FR73 | `a_lazy_delta_side_is_looked_up_once_while_it_stays` (slean-kernel nbe/conv.rs) | unit |
-| FR74 | `every_constant_is_found_through_the_cache_as_itself` (slean-kernel nbe/mod.rs) | unit |
+| FR74 | `every_constant_is_found_through_the_cache_as_itself` (slean-kernel nbe/mod.rs); `a_constant_is_never_found_as_another_of_its_place` (slean-kernel-lean tests/fast_kernel.rs) | integration |
 | FR75 | `a_traversal_records_its_visits_once_it_is_long`, `abstracting_by_position_is_abstracting_by_list` (slean-kernel expr.rs); the arena's inductive tests | unit, integration |
 | FR76 | `lets_differing_only_in_their_bodies_hash_apart`; `oracle lean-tests` (tests/elab/sym_intro.lean, whose 70 nested let/have/forall levels' native inferType rebuilt such lets: seconds instead of a timeout) | unit, corpus |
 | FR78 | `numbers_past_a_store_s_range_are_refused_not_wrapped` (slean-kernel-lean nbe_bridge.rs); `a_number_read_with_a_default_is_found` (xtask lossy_check.rs); `xtask lossy-check` (pre-push) | unit, every push |
