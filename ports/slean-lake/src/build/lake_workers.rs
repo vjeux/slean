@@ -86,9 +86,10 @@ pub fn shutdown() {
 
 /// spec 044 DEC-8 / spec 031 FR66: dedicated OS runner pool for `Kind::Lean` module builds, so
 /// Lake jobs waiting for a slot or running an in-process `lean` session never hold a `TaskManager`
-/// worker (preventing pool starvation deadlocks at any `LEAN_NUM_THREADS >= 1`).
+/// worker (preventing pool starvation deadlocks at any `LEAN_NUM_THREADS >= 1`). A runner's module
+/// takes one of the build's slots ([`Slot`]) as a `lean` a job runs itself does.
 mod lean_runner {
-    use super::{count, machine};
+    use super::{Asker, Kind, Slot, count};
     use std::cmp::Ordering;
     use std::collections::BinaryHeap;
     use std::sync::{Condvar, Mutex};
@@ -180,24 +181,31 @@ mod lean_runner {
     }
 
     fn worker_loop() {
+        let state = || STATE.lock().unwrap_or_else(|e| e.into_inner());
         loop {
-            let entry = {
-                let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+            let first = {
+                let mut st = state();
                 loop {
-                    if let Some(e) = st.queue.pop() {
-                        st.busy += 1;
-                        break Some(e);
+                    if let Some(e) = st.queue.peek() {
+                        break e.priority;
                     }
                     if st.shutdown {
-                        break None;
+                        return;
                     }
                     st = WAKE.wait(st).unwrap_or_else(|e| e.into_inner());
                 }
             };
-            let Some(entry) = entry else {
-                return;
+            // The slot first: the module that then runs is the first one when it may start.
+            let _slot = Slot::take(Kind::Lean, first, Asker::Runner);
+            let entry = {
+                let mut st = state();
+                let e = st.queue.pop();
+                st.busy += usize::from(e.is_some());
+                e
             };
-            let _lane = machine().map(|m| m.acquire());
+            let Some(entry) = entry else {
+                continue; // another runner took it
+            };
             struct RunnerGuard;
             impl Drop for RunnerGuard {
                 fn drop(&mut self) {
@@ -238,14 +246,17 @@ pub fn enqueue_lean_job(priority: u32, job: impl FnOnce() + Send + 'static) {
     lean_runner::enqueue(priority, Box::new(job));
 }
 
-/// The build's external processes of one kind running at once ([`with_slot`]): at most `n`, the
-/// waiting asker with the highest priority taking the next free slot, the first to ask among
-/// equals.
+/// The build's processes of one kind running at once ([`Slot`]): at most `n`, the waiting asker with
+/// the highest priority taking the next free slot, the first to ask among equals. For
+/// [`Kind::Lean`], every module the build runs, whatever runs it: a session of this process or of a
+/// worker, a `lean` of its own.
 struct Slots {
     /// The slots asked for so far (granted or waiting), each asker's turn among equals.
     next: u64,
     /// The slots granted and not yet freed.
     running: u64,
+    /// Those of them granted to jobs ([`Asker::Job`]), whose `lean` is a process.
+    jobs: u64,
     /// The askers waiting: their priority ([`schedule::current`], 0 for other processes than
     /// modules' `lean`) and turn, the highest priority first, the earliest turn among equals.
     waiting: std::collections::BinaryHeap<(u32, std::cmp::Reverse<u64>)>,
@@ -254,7 +265,7 @@ struct Slots {
 /// spec 031 FR66: the kinds of the build's external processes, each with slots of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// A module's `lean`, in a worker or spawned: [`count`] slots.
+    /// A module's `lean`, whatever runs it: [`count`] slots.
     Lean = 0,
     /// The others (the C compiler, the linker, `git`, `curl`…): [`threads`] slots.
     Other = 1,
@@ -283,29 +294,103 @@ static SLOTS: [Mutex<Slots>; 2] = [
     Mutex::new(Slots {
         next: 0,
         running: 0,
+        jobs: 0,
         waiting: std::collections::BinaryHeap::new(),
     }),
     Mutex::new(Slots {
         next: 0,
         running: 0,
+        jobs: 0,
         waiting: std::collections::BinaryHeap::new(),
     }),
 ];
 static SLOT_FREED: [Condvar; 2] = [Condvar::new(), Condvar::new()];
 
-/// spec 031 FR66: runs `f`, which runs one of the build's external processes of the kind `kind`
-/// (a module's `lean`, in a worker or spawned; or the C compiler, `git`, `curl`…) and waits for it,
-/// in one of that kind's process slots, granted in the order they are asked for (a module's `lean`
-/// by its priority first, FR115: [`schedule::with_priority`]), while the task
-/// manager lends the queued tasks another worker (spec 010 FR47, at most `LEAN_NUM_THREADS` at
-/// once). Lake runs its jobs, their processes included, in the task manager's `LEAN_NUM_THREADS`
-/// workers, which bounded the processes running at once; but a job waiting for its process held
-/// its worker, so with every worker waiting for a module, the jobs that replay the dependencies'
-/// traces and find the remaining modules waited for whole modules to end (cslib: the replays of
-/// the Mathlib modules its critical path imports ran 25 s after its first modules; built first,
-/// they left its modules 47 s instead of 77 s). A module's `lean` waits for no other kind of
-/// process: modules waited behind C compilations of minutes that held every slot (LeanCert:
-/// 1-second modules waited 324 s behind `Mathlib.Tactic.Widget.StringDiagram:c.o`).
+/// Who asks for a slot.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Asker {
+    /// A thread of [`lean_runner`]'s: waiting, it holds nothing another needs.
+    Runner,
+    /// A job on a thread of the task manager's, or another thread.
+    Job {
+        /// Whether it holds, while it waits, a worker the queued tasks need (spec 010 FR47: as many
+        /// were lent as may be).
+        holds_worker: bool,
+    },
+}
+
+/// spec 031 FR66: one of the build's slots of a kind, until dropped, and for a module's `lean` a
+/// lane of the machine's, which the builds running on it share (spec 031 FR104).
+struct Slot {
+    kind: Kind,
+    asker: Asker,
+    lane: Option<machine_lanes::Lane<'static>>,
+}
+
+impl Slot {
+    /// A slot of `kind`, once one is free and no asker of a higher `priority`, nor an earlier one
+    /// among equals, waits. A job that holds a worker the queued tasks need waits for the other
+    /// jobs' processes only: the modules running as sessions of this process may need that worker to
+    /// end.
+    fn take(kind: Kind, priority: u32, asker: Asker) -> Slot {
+        let (slots, freed) = (&SLOTS[kind as usize], &SLOT_FREED[kind as usize]);
+        let n = kind.slots() as u64;
+        let mut s = slots.lock().unwrap_or_else(|e| e.into_inner());
+        let me = (priority, std::cmp::Reverse(s.next));
+        s.next += 1;
+        let holds_worker = kind == Kind::Lean && asker == (Asker::Job { holds_worker: true });
+        if holds_worker {
+            while s.jobs >= n {
+                s = freed.wait(s).unwrap_or_else(|e| e.into_inner());
+            }
+        } else {
+            s.waiting.push(me);
+            while s.running >= n || s.waiting.peek() != Some(&me) {
+                s = freed.wait(s).unwrap_or_else(|e| e.into_inner());
+            }
+            s.waiting.pop();
+        }
+        s.running += 1;
+        s.jobs += u64::from(asker != Asker::Runner);
+        // The next asker may take a slot still free.
+        freed.notify_all();
+        drop(s);
+        let lane = match kind {
+            // (the sessions of this process hold lanes too)
+            Kind::Lean if holds_worker => machine().and_then(|m| m.try_acquire()),
+            Kind::Lean => machine().map(|m| m.acquire()),
+            Kind::Other => None,
+        };
+        Slot { kind, asker, lane }
+    }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        // The lane first: the slot's next holder asks for one.
+        drop(self.lane.take());
+        let mut s = SLOTS[self.kind as usize]
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        s.running -= 1;
+        s.jobs -= u64::from(self.asker != Asker::Runner);
+        SLOT_FREED[self.kind as usize].notify_all();
+    }
+}
+
+/// spec 031 FR66: runs `f`, which runs one of the build's processes of the kind `kind` (a module's
+/// `lean`, or the C compiler, `git`, `curl`…) and waits for it, in one of that kind's slots
+/// ([`Slot`]), granted in the order they are asked for (a module's `lean` by its priority first,
+/// FR115: [`schedule::with_priority`]), while the task manager lends the queued tasks another
+/// worker (spec 010 FR47, at most `LEAN_NUM_THREADS` at once). Lake runs its jobs, their processes
+/// included, in the task manager's `LEAN_NUM_THREADS` workers, which bounded the processes running
+/// at once; but a job waiting for its process held its worker, so with every worker waiting for a
+/// module, the jobs that replay the dependencies' traces and find the remaining modules waited for
+/// whole modules to end (cslib: the replays of the Mathlib modules its critical path imports ran
+/// 25 s after its first modules; built first, they left its modules 47 s instead of 77 s). A
+/// module's `lean` waits for no other kind of process: modules waited behind C compilations of
+/// minutes that held every slot (LeanCert: 1-second modules waited 324 s behind
+/// `Mathlib.Tactic.Widget.StringDiagram:c.o`).
 pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
     // A `Kind::Lean` job running on `lean_runner` already owns its slot and machine lane without
     // occupying a `TaskManager` worker (spec 044 DEC-8).
@@ -313,41 +398,12 @@ pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
         wait_if_ending();
         return f();
     }
-    let (slots, freed) = (&SLOTS[kind as usize], &SLOT_FREED[kind as usize]);
-    slean_rt::task::blocking(|| {
-        let n = kind.slots() as u64;
+    slean_rt::task::blocking_told(|holds_worker| {
         let priority = match kind {
             Kind::Lean => schedule::current(),
             Kind::Other => 0,
         };
-        let mut s = slots.lock().unwrap_or_else(|e| e.into_inner());
-        let me = (priority, std::cmp::Reverse(s.next));
-        s.next += 1;
-        s.waiting.push(me);
-        while s.running >= n || s.waiting.peek() != Some(&me) {
-            s = freed.wait(s).unwrap_or_else(|e| e.into_inner());
-        }
-        s.waiting.pop();
-        s.running += 1;
-        // The next asker may take a slot still free.
-        freed.notify_all();
-        drop(s);
-        /// Frees the slot when `f` returns or unwinds.
-        struct Freed(&'static Mutex<Slots>, &'static Condvar);
-        impl Drop for Freed {
-            fn drop(&mut self) {
-                let mut s = self.0.lock().unwrap_or_else(|e| e.into_inner());
-                s.running -= 1;
-                self.1.notify_all();
-            }
-        }
-        let _freed = Freed(slots, freed);
-        // spec 031 FR104: a module's `lean` runs in a lane of the machine's, which the builds
-        // running on it share.
-        let _lane = match kind {
-            Kind::Lean => machine().map(|m| m.acquire()),
-            Kind::Other => None,
-        };
+        let _slot = Slot::take(kind, priority, Asker::Job { holds_worker });
         wait_if_ending();
         f()
     })
@@ -418,15 +474,21 @@ pub fn build_budget_mib() -> u64 {
     mem_total_mib().map_or(u64::MAX, |m| m / 2).max(4096)
 }
 
-/// spec 044 FR35: the anonymous memory, resident or swapped out (MiB), the Lake process and its
-/// live workers hold.
+/// spec 044 FR35: the anonymous memory, resident or swapped out (MiB), the Lake process and the
+/// processes running its modules hold ([`MODULE_PROCESSES`]: its workers, each `lean` of its own).
 pub fn build_anon_mib() -> u64 {
-    slean_base::mem::process_anon_mib(None).unwrap_or(0) + muxed::workers_anon_mib()
+    let anon = slean_base::mem::process_anon_mib;
+    let all: Vec<u32> = {
+        let all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
+        all.iter().copied().collect()
+    };
+    let held: u64 = all.into_iter().filter_map(|pid| anon(Some(pid))).sum();
+    anon(None).unwrap_or(0) + held
 }
 
 /// spec 044 FR35: the anonymous memory (MiB) past which a worker starting now retires after an
-/// answer: what the build's `budget` leaves past what is `held` (the Lake process and the live
-/// workers), shared among the `slots` workers left to start, at least 4 GiB (a worker holds up to
+/// answer: what the build's `budget` leaves past what is `held` ([`build_anon_mib`]), shared
+/// among the `slots` workers left to start, at least 4 GiB (a worker holds up to
 /// [`AT_ONCE`] modules' sessions and what ended sessions left, spec 044 OQ2);
 /// `SLEAN_TUNE=lake-worker-rss-mib` sets it.
 pub fn worker_budget_mib(budget: u64, held: u64, slots: usize) -> u64 {
@@ -549,8 +611,6 @@ mod muxed {
 
     struct Muxed {
         child: Mutex<Child>,
-        /// The worker's process id (its memory read from its /proc status, spec 044 FR35).
-        pid: u32,
         /// spec 031 FR125: until the worker was waited for.
         running: Mutex<Option<super::ModuleProcess>>,
         stdin: Mutex<Option<ChildStdin>>,
@@ -639,19 +699,6 @@ mod muxed {
         ran
     }
 
-    /// The anonymous memory, resident or swapped out (MiB), the pool's live workers hold.
-    fn anon_of(pool: &Pool) -> u64 {
-        pool.workers
-            .iter()
-            .filter_map(|w| slean_base::mem::process_anon_mib(Some(w.pid)))
-            .sum()
-    }
-
-    /// [`anon_of`] the build's pool (spec 044 FR35).
-    pub(super) fn workers_anon_mib() -> u64 {
-        lock(&POOL).as_ref().map_or(0, anon_of)
-    }
-
     /// A worker with room for one more request, and the request's id.
     fn checkout(
         lean: &str,
@@ -690,9 +737,11 @@ mod muxed {
                 .filter(|w| !w.draining.load(Ordering::Acquire))
                 .count();
             if live < max_workers {
-                let held = slean_base::mem::process_anon_mib(None).unwrap_or(0) + anon_of(pool);
-                let budget =
-                    super::worker_budget_mib(super::build_budget_mib(), held, max_workers - live);
+                let budget = super::worker_budget_mib(
+                    super::build_budget_mib(),
+                    super::build_anon_mib(),
+                    max_workers - live,
+                );
                 match start(lean, env, budget, at_once) {
                     Some(w) => {
                         w.in_flight.fetch_add(1, Ordering::AcqRel);
@@ -766,7 +815,6 @@ mod muxed {
             return None;
         }
         let w = Arc::new(Muxed {
-            pid: child.id(),
             running: Mutex::new(Some(super::ModuleProcess::new(child.id()))),
             child: Mutex::new(child),
             stdin: Mutex::new(Some(stdin)),

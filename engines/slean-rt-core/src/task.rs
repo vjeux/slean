@@ -1309,13 +1309,20 @@ pub extern "C-unwind" fn lean_io_check_canceled() -> u8 {
 /// slots, reached 24,000 threads and 19 GB in 3 s on a package of 24,000 jobs). Elsewhere (no task
 /// manager, the main thread, a dedicated task), `f` just runs.
 pub fn blocking<R>(f: impl FnOnce() -> R) -> R {
+    blocking_told(|_| f())
+}
+
+/// spec 010 FR47: [`blocking`], `f` told whether it holds one of the workers the queued tasks need
+/// (as many were lent as may be): it must then not wait for anything that needs a queued task to
+/// run.
+pub fn blocking_told<R>(f: impl FnOnce(bool) -> R) -> R {
     let Some(tm) = tm() else {
-        return f();
+        return f(false);
     };
     let cur = CURRENT_TASK.with(|c| c.get());
     // SAFETY: T5: the task running on this thread keeps its imp while it runs.
     if cur.is_null() || unsafe { (*imp_of(cur)).m_prio } > LEAN_MAX_PRIO {
-        return f();
+        return f(false);
     }
     /// Takes the lent worker back when `f` returns or unwinds.
     struct Lent(&'static TaskManager);
@@ -1343,7 +1350,7 @@ pub fn blocking<R>(f: impl FnOnce() -> R) -> R {
         }
     };
     let _lent = lent.then(|| Lent(tm));
-    f()
+    f(!lent)
 }
 
 /// spec 010 FR24: functions that release what the calling thread keeps for itself (per-thread
