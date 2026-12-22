@@ -138,8 +138,6 @@ pub(crate) struct SimpSeed {
     /// The binder names of the telescope metavariables the messages may print.
     trace_names: Vec<(ExprId, NameId)>,
     congr_none: Vec<ExprId>,
-    /// The caller's `currRecDepth` and the context's `maxRecDepth` ([`SimpHost::simp_rec_depth`]).
-    rec_depth: (u64, u64),
     /// Whether a trace option is set (`Options.hasTrace`): the type class searches are Lean's, as
     /// outside simp (spec 023 FR83), and trace as Lean's do.
     has_trace: bool,
@@ -1331,10 +1329,6 @@ impl SimpHost for MetaCtx<'_> {
         foreign::reduce_matcher(chk, e)
     }
 
-    fn simp_rec_depth(chk: &mut slean_meta_arena::Checker<'_, Self>) -> (u64, u64) {
-        seed(chk).rec_depth
-    }
-
     fn is_implementation_detail_fvar(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         x: ExprId,
@@ -1925,13 +1919,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         let opt = crate::lean_globals::lean::meta::tactic::simp::simproc::SIMPROCS.get();
         crate::data::data::options::get_bool(&m.options(), opt.name(), opt.def_value().get())
     };
-    let rec_depth = {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-        let ctx = m.inner().ctx();
-        let curr = ctx.curr_rec_depth().to_u64().unwrap_or(u64::MAX);
-        let max = ctx.to_cold().max_rec_depth().to_u64().unwrap_or(0);
-        (curr, max)
-    };
     let has_trace = {
         use lean_types::lean::data::options::OptionsApi as _;
         m.inner().options().has_trace()
@@ -2019,7 +2006,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         trace: traces_on(&traces).then(Vec::new),
         trace_names: Vec::new(),
         congr_none: Vec::new(),
-        rec_depth,
         has_trace,
         skip_assigned_instances,
         use_backward_defeq,

@@ -129,7 +129,8 @@ fn check_cache<C: ArenaCtx>(
     }
     let mark = chk.lean_mark();
     if !chk.ctx.reads_unkeyed(own) {
-        let info = crate::silently(chk, |chk| fun_info_at(chk, f, n, full))?;
+        let info =
+            chk.noting_depth(|chk| crate::silently(chk, |chk| fun_info_at(chk, f, n, full)))?;
         if chk.ctx.unkeyed_reads() == unkeyed {
             let info = std::rc::Rc::new(info);
             chk.keep_fun_info(f, n, info.clone());
