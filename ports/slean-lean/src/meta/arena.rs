@@ -6285,16 +6285,12 @@ fn mentions_any(
 }
 
 /// Lean's term for `e`: the object it was decoded from when it was ([`Dec::rev`]), else built
-/// from its parts (a free variable of the question's by its object, a metavariable by its
-/// name). `None`: a variable of the checker's, or metadata the decoder did not keep whole.
+/// from its parts ([`built`]).
 fn encode(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Expr> {
-    use lean_types::lean::expr::{
-        BinderInfo as LBI, ExprApi as _, Literal, LiteralApi as _, MVarIdApi as _,
-    };
     if let Some(o) = chk.ctx.dec.original(e) {
         return Some(o);
     }
@@ -6308,6 +6304,56 @@ fn encode(
     if closed && let Some(x) = chk.ctx.imported.borrow().encoded.get(&e) {
         return Some(x.clone());
     }
+    let r = built(chk, e, |x| encode(chk, x, memo))?;
+    memo.insert(e, r.clone());
+    if closed {
+        chk.ctx.imported.borrow_mut().encoded.insert(e, r.clone());
+    }
+    Some(r)
+}
+
+/// Lean's term for `e` as `Core.transform` leaves one (Lean v4.36.0's `src/Lean/Meta/Transform.lean`):
+/// one object per subterm, each with parts a new one (its `mkAppN`), never the object it was
+/// decoded from. grind's sharing table finds a term by its address, and can hold one whose
+/// argument it does not (`mkAppS` of an unshared argument): given that object back, grind has two
+/// nodes for one argument.
+fn encode_rebuilt(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+    memo: &mut FxHashMap<ExprId, Expr>,
+) -> Option<Expr> {
+    if let Some(x) = memo.get(&e) {
+        return Some(x.clone());
+    }
+    let has_parts = matches!(
+        chk.st.expr_view(e),
+        TExprView::App(..)
+            | TExprView::Lam(..)
+            | TExprView::Pi(..)
+            | TExprView::Let(..)
+            | TExprView::MData(..)
+            | TExprView::Proj(..)
+    );
+    let r = if has_parts {
+        built(chk, e, |x| encode_rebuilt(chk, x, memo))?
+    } else {
+        encode(chk, e, &mut FxHashMap::default())?
+    };
+    memo.insert(e, r.clone());
+    Some(r)
+}
+
+/// Lean's term for `e` built from its parts' (a free variable of the question's by its object, a
+/// metavariable by its name). `None`: a variable of the checker's, or metadata the decoder did
+/// not keep whole.
+fn built(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+    mut part: impl FnMut(ExprId) -> Option<Expr>,
+) -> Option<Expr> {
+    use lean_types::lean::expr::{
+        BinderInfo as LBI, ExprApi as _, Literal, LiteralApi as _, MVarIdApi as _,
+    };
     let bi = |b: TBinderInfo| match b {
         TBinderInfo::Default => LBI::Default,
         TBinderInfo::Implicit => LBI::Implicit,
@@ -6315,7 +6361,7 @@ fn encode(
         TBinderInfo::InstImplicit => LBI::InstImplicit,
     };
     let name = |n: NameId| chk.ctx.name_obj(&chk.st, n);
-    let r = match chk.st.expr_view(e) {
+    Some(match chk.st.expr_view(e) {
         TExprView::BVar(i) => Expr::bvar(lean_obj::Nat::small(i as usize)),
         TExprView::FVar(FVarId(i)) if i & FOREIGN_FVAR != 0 => {
             let o = chk.ctx.dec.fvar_objs.get((i & !FOREIGN_FVAR) as usize)?;
@@ -6341,7 +6387,7 @@ fn encode(
                 }
             }
         }
-        TExprView::MData(m, b) => Expr::mdata(encode_mdata(chk, m)?, encode(chk, b, memo)?),
+        TExprView::MData(m, b) => Expr::mdata(encode_mdata(chk, m)?, part(b)?),
         TExprView::MVar(n) => Expr::mvar(lean_types::lean::expr::MVarId::mk(name(n))),
         TExprView::Sort(l) => Expr::sort(encode_level(chk, l)),
         TExprView::Const(c, ls) => {
@@ -6353,33 +6399,20 @@ fn encode(
                 .collect();
             Expr::r#const(name(c), lean_types::List::from_vec(us))
         }
-        TExprView::App(f, a) => Expr::app(encode(chk, f, memo)?, encode(chk, a, memo)?),
-        TExprView::Lam(n, d, b, i) => {
-            Expr::lam(name(n), encode(chk, d, memo)?, encode(chk, b, memo)?, bi(i))
+        TExprView::App(f, a) => Expr::app(part(f)?, part(a)?),
+        TExprView::Lam(n, d, b, i) => Expr::lam(name(n), part(d)?, part(b)?, bi(i)),
+        TExprView::Pi(n, d, b, i) => Expr::forall_e(name(n), part(d)?, part(b)?, bi(i)),
+        TExprView::Let(n, t, v, b, nondep) => {
+            Expr::let_e(name(n), part(t)?, part(v)?, part(b)?, nondep)
         }
-        TExprView::Pi(n, d, b, i) => {
-            Expr::forall_e(name(n), encode(chk, d, memo)?, encode(chk, b, memo)?, bi(i))
-        }
-        TExprView::Let(n, t, v, b, nondep) => Expr::let_e(
-            name(n),
-            encode(chk, t, memo)?,
-            encode(chk, v, memo)?,
-            encode(chk, b, memo)?,
-            nondep,
-        ),
         TExprView::NatSmall(v) => Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v))),
         TExprView::NatBig(n) => {
             let limbs = chk.st.nat(n).to_u64_digits();
             Expr::lit(Literal::nat_val(lean_obj::Nat::from_limbs(&limbs)))
         }
         TExprView::Str(s) => Expr::lit(Literal::str_val(lean_obj::LString::new(chk.st.str(s)))),
-        TExprView::Proj(n, i, x) => Expr::proj(name(n), proj_index(chk, i)?, encode(chk, x, memo)?),
-    };
-    memo.insert(e, r.clone());
-    if closed {
-        chk.ctx.imported.borrow_mut().encoded.insert(e, r.clone());
-    }
-    Some(r)
+        TExprView::Proj(n, i, x) => Expr::proj(name(n), proj_index(chk, i)?, part(x)?),
+    })
 }
 
 /// Lean's universe for `l` (a metavariable by its name).

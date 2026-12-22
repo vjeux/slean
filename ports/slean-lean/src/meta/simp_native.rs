@@ -1476,6 +1476,8 @@ pub(crate) enum Op {
 /// What the engine answered: a call's result, or a step's.
 enum Answer {
     Result(slean_meta_arena::simp::Res),
+    /// A result whose term is Lean's as `Core.transform` leaves one ([`encode_rebuilt`]).
+    Rebuilt(slean_meta_arena::simp::Res),
     Step(slean_meta_arena::simp::Step),
     /// A `dsimp` step (`TransformStep`).
     DStep(slean_meta_arena::simp::DStep),
@@ -2289,7 +2291,7 @@ fn run(
                     s.cache_order.push(k);
                 }
                 let res = match entry {
-                    Entry::Simp => preprocess_host::simp(chk, &mut s, id).map(Answer::Result),
+                    Entry::Simp => preprocess_host::simp(chk, &mut s, id),
                     Entry::Dsimp => {
                         slean_meta_arena::simp::dsimp_main(chk, &mut s, id).map(Answer::Result)
                     }
@@ -2453,7 +2455,7 @@ fn promoted(
     // What is written besides the metavariables: the answer, the kept cache and dsimp entries.
     let mut clean = rustc_hash::FxHashSet::default();
     let answered: Option<slean_meta_arena::simp::Res> = match &answer {
-        Answer::Result(r) | Answer::OptResult(Some(r)) => Some(*r),
+        Answer::Result(r) | Answer::Rebuilt(r) | Answer::OptResult(Some(r)) => Some(*r),
         Answer::Step(Step::Done(r) | Step::Visit(r) | Step::Continue(Some(r))) => Some(*r),
         Answer::Step(Step::Continue(None))
         | Answer::OptResult(None)
@@ -2520,6 +2522,11 @@ fn promoted(
     };
     let answer = match answer {
         Answer::Result(r) => result_of(chk, r)?.into_obj(),
+        Answer::Rebuilt(r) => {
+            let expr = encode_rebuilt(chk, r.expr, &mut FxHashMap::default())
+                .ok_or("promotion: the preprocessed term")?;
+            result_of(chk, r)?.with_expr(expr).into_obj()
+        }
         Answer::Step(Step::Done(r)) => LStep::done(result_of(chk, r)?).into_obj(),
         Answer::Step(Step::Visit(r)) => LStep::visit(result_of(chk, r)?).into_obj(),
         Answer::Step(Step::Continue(r)) => {

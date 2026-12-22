@@ -105,7 +105,7 @@ pub(super) fn simp(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     s: &mut slean_meta_arena::simp::Simp,
     e: ExprId,
-) -> slean_kernel::R<slean_meta_arena::simp::Res> {
+) -> slean_kernel::R<Answer> {
     let d = depth();
     let Some((cfg, only)) = REQUEST.with(|r| {
         let r = r.borrow();
@@ -113,7 +113,7 @@ pub(super) fn simp(
             .filter(|r| r.depth == d)
             .map(|r| (r.cfg.clone(), r.only))
     }) else {
-        return slean_meta_arena::simp::simp(chk, s, e);
+        return slean_meta_arena::simp::simp(chk, s, e).map(Answer::Result);
     };
     let simped = match only {
         None => Some(slean_meta_arena::simp::simp(chk, s, e)?),
@@ -134,13 +134,18 @@ pub(super) fn simp(
             r.flags = Some(flags);
         }
     });
-    Ok(match simped {
+    let r = match simped {
         Some(r) => slean_meta_arena::simp::Res { expr, ..r },
         None => slean_meta_arena::simp::Res {
             expr,
             proof: None,
             cache: true,
         },
+    };
+    Ok(match only {
+        // `eraseIrrelevantMData` and `Sym.normalizeLevels` end these: each a `Core.transform`.
+        None | Some(Pass::PostSimp | Pass::Light) => Answer::Rebuilt(r),
+        Some(Pass::MarkProof | Pass::Mark) => Answer::Result(r),
     })
 }
 
