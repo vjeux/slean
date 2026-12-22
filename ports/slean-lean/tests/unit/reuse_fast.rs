@@ -108,7 +108,10 @@ mod tests {
         assert_eq!(conflict(&read(c(1, ConstPart::Interface)), &changed), None);
         assert!(conflict(&read(c(1, ConstPart::Body)), &changed).is_some());
         assert_eq!(conflict(&read(c(2, ConstPart::Body)), &changed), None);
-        assert_eq!(conflict(&read(Read::ConstSet { scope: 0 }), &changed), None);
+        // Every constant read: up to a part no constant's change reaches, or past it.
+        let all = |part| read(Read::Consts { part });
+        assert_eq!(conflict(&all(ConstPart::Interface), &changed), None);
+        assert!(conflict(&all(ConstPart::Body), &changed).is_some());
         assert_eq!(
             conflict(&read(Read::ExtKey { ext: 10, key: 101 }), &changed),
             None
@@ -122,7 +125,7 @@ mod tests {
         // A constant that came or went: its existence, and every iteration over constants.
         changed.constant(2, ConstPart::Exists);
         assert!(conflict(&read(c(2, ConstPart::Exists)), &changed).is_some());
-        assert!(conflict(&read(Read::ConstSet { scope: 0 }), &changed).is_some());
+        assert!(conflict(&all(ConstPart::Exists), &changed).is_some());
         // The earliest changed part wins; a whole-extension change covers every key.
         changed.constant(1, ConstPart::Kind);
         assert!(conflict(&read(c(1, ConstPart::Interface)), &changed).is_some());

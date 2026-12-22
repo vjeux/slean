@@ -123,7 +123,7 @@ fn fold_stage2<A>(
     init: A,
     f: impl FnMut(A, &Obj, &Obj) -> A,
 ) -> A {
-    let constants = kenv.constants();
+    let constants = kenv.constants_unrecorded();
     use slean_rt::containers::const_map::ConstMapExt as _;
     let m2 = constants.local().as_obj();
     slean_rt::containers::phash_map::raw::foldl(m2, init, f)
@@ -152,7 +152,7 @@ pub fn mk_module_data(
             .clone()
         }
     };
-    let kenv = crate::env::environment::to_kernel_env(env.clone());
+    let kenv = env.checked().get().clone();
     let constants: LArray<ConstantInfo> = if level == OLeanLevel::Private {
         fold_stage2(&kenv, LArray::new(), |cs: LArray<ConstantInfo>, _, c| {
             cs.push(ConstantInfo::cast_ref(c).clone())
@@ -2295,13 +2295,14 @@ fn extended_const_maps(
     }
     let (private, public) = (base.base().private(), base.base().public());
     let local = |k: &lean_types::lean::environment::KernelEnvironment| {
-        !PersistentHashMap::<Name, ConstantInfo>::cast_ref(k.constants().map2()).is_empty()
+        !PersistentHashMap::<Name, ConstantInfo>::cast_ref(k.constants_unrecorded().map2())
+            .is_empty()
     };
     if local(private) || local(public) {
         return declined(format_args!("local constants"));
     }
-    let mut private_map = private.constants().map1().clone();
-    let mut public_map = public.constants().map1().clone();
+    let mut private_map = private.constants_unrecorded().map1().clone();
+    let mut public_map = public.constants_unrecorded().map1().clone();
     let mut const2mod = private.const2_mod_idx().clone();
     // Each map as the cold import builds it, entry for entry and bucket for bucket (a fold over
     // one, `exact?`'s, visits its entries in that order): `base`'s has as many buckets as the cold

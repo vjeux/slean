@@ -180,11 +180,12 @@ fn try_candidate(m: &mut MetaM<'_>, t: &Expr, s: &Expr, candidate: &Name) -> Met
 
 thread_local! {
     /// Per thread, for a term without metavariables or free variables: the options under which
-    /// the hints' `getMatch` found no candidate for it, with the heartbeats the match counted, by
-    /// the identities of the environment and the term (see [`try_unification_hints`]).
+    /// the hints' `getMatch` found no candidate for it, with the heartbeats the match counted and
+    /// whose reads it made ([`slean_record::reader`]), by the identities of the environment and the
+    /// term (see [`try_unification_hints`]).
     static NO_HINT_MATCH: std::cell::RefCell<
         slean_rt::containers::id_memo::IdMemo<
-            std::rc::Rc<std::cell::RefCell<Option<(lean_obj::Obj, u64)>>>,
+            std::rc::Rc<std::cell::RefCell<Option<(lean_obj::Obj, u64, u64)>>>,
         >,
     > = const { std::cell::RefCell::new(slean_rt::containers::id_memo::IdMemo::new()) };
 }
@@ -227,9 +228,11 @@ pub fn try_unification_hints(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResul
         })
     };
     let options = m.options().obj().clone();
+    let reader = slean_record::reader();
     if let Some(rec) = &no_match
-        && let Some((o, cost)) = rec.borrow().as_ref()
+        && let Some((o, cost, by)) = rec.borrow().as_ref()
         && o.ptr_eq(&options)
+        && *by == reader
     {
         slean_leanobj::abi::add_heartbeats(*cost);
         return Ok(false);
@@ -253,7 +256,7 @@ pub fn try_unification_hints(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResul
         && let Some(rec) = no_match
     {
         let cost = slean_leanobj::abi::heartbeats().saturating_sub(h0);
-        *rec.borrow_mut() = Some((options, cost));
+        *rec.borrow_mut() = Some((options, cost, reader));
     }
     for c in candidates.iter() {
         if try_candidate(m, t, s, c)? {

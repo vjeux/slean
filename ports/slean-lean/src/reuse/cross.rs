@@ -70,7 +70,7 @@ pub fn begin(lean_file: &str) {
         return;
     };
     *DIR.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(d);
-    crate::reuse::batch::install_effect_hook();
+    crate::reuse::batch::install_read_hooks();
     slean_record::import_reads::start();
 }
 
@@ -130,7 +130,7 @@ pub const READS_FILE: &str = "reads";
 /// The exports file's name in the run's directory.
 pub const EXPORTS_FILE: &str = "exports";
 
-const READS_MAGIC: &[u8; 8] = b"SLNXRD01";
+const READS_MAGIC: &[u8; 8] = b"SLNXRD02";
 const EXPORTS_MAGIC: &[u8; 8] = b"SLNXEX03";
 
 /// A `reads` file: the fingerprint of the text elaborated, and the reads.

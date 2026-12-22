@@ -141,7 +141,7 @@ fn replay_file(
     use lean_types::lean::environment::KernelEnvironmentApi as _;
     use slean_rt::containers::hash_map::HashMapExt as _;
     let kenv = slean_lean::env::environment::to_kernel_env(after.clone());
-    let constants = kenv.constants();
+    let constants = kenv.constants_unrecorded();
     let new_constants = slean_rt::containers::phash_map::raw::foldl(
         constants.map2(),
         lean_types::lean_std::data::hash_map::basic::HashMap::<
@@ -1067,7 +1067,7 @@ fn file_axioms(env: &lean_types::lean::environment::LeanEnvironment) -> (Vec<Str
     use lean_types::lean::environment::KernelEnvironmentApi as _;
     const STANDARD: [&str; 4] = ["propext", "Classical.choice", "Quot.sound", "sorryAx"];
     let kenv = slean_lean::env::environment::to_kernel_env(env.clone());
-    let constants = kenv.constants();
+    let constants = kenv.constants_unrecorded();
     let names: Vec<Name> =
         slean_rt::containers::phash_map::raw::foldl(constants.map2(), Vec::new(), |mut v, n, _| {
             v.push(Name::cast_ref(n).clone());

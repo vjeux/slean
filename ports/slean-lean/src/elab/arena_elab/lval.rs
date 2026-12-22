@@ -397,7 +397,7 @@ pub(crate) fn lval_target(
         };
         let function = name_of(&["Function"]);
         let full = name_append(function.clone(), f.clone());
-        if crate::env::environment::find(env, &full, false).is_none() {
+        if !crate::env::environment::contains_name(env, &full, false) {
             return ObjLookup::NotFound;
         }
         return method(env, full, function);

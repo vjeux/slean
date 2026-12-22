@@ -4741,11 +4741,12 @@ pub fn add_aux_recs(m: &mut TermM<'_>, ind_types: &LList<InductiveType>) -> R<()
                 Nat::from_u64(i),
             );
             let env = m.inner().inner().env();
-            let kenv = crate::env::environment::to_kernel_env(env.clone());
-            let Some(c) = crate::env::environment::kernel_find_q(kenv, aux_rec_name.clone())
-                .get()
-                .cloned()
-            else {
+            let Some(c) = crate::env::environment::kernel_find(
+                env.checked().get(),
+                &aux_rec_name,
+                slean_record::ConstPart::Body,
+            )
+            .cloned() else {
                 break;
             };
             let kind = lean_types::lean::environment::ConstantKind::Recursor;

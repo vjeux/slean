@@ -33,7 +33,7 @@ pub fn report(
     let kafter = slean_lean::env::environment::to_kernel_env(after.clone());
     // The constants `after` holds beyond the imports that `before` does not.
     let mut added: Vec<(Name, ConstantInfo)> = slean_rt::containers::phash_map::raw::foldl(
-        slean_rt::containers::const_map::ConstMapExt::local(kafter.constants()).as_obj(),
+        slean_rt::containers::const_map::ConstMapExt::local(kafter.constants_unrecorded()).as_obj(),
         vec![],
         |mut v, n, c| {
             v.push((Name::cast_ref(n).clone(), ConstantInfo::cast_ref(c).clone()));

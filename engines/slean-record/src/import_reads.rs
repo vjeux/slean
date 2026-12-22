@@ -90,8 +90,8 @@ pub struct ReadsList {
     pub n_reads: u64,
     pub poisoned: Option<String>,
     pub files: Vec<(String, Option<Fp>)>,
-    /// Whether a set of constants was iterated ([`Read::ConstSet`]).
-    pub const_set: bool,
+    /// The last part of every constant read, when the run read them all ([`Read::Consts`]).
+    pub consts: Option<ConstPart>,
     /// Whether a read every check conflicts with was made ([`Read::Global`], [`Read::Volatile`],
     /// which poison the reads too).
     pub always: bool,
@@ -320,7 +320,7 @@ impl ReadsList {
             list.n_reads += 1;
             match r {
                 Read::Const { name, part } => keys.push(const_key(name, part)),
-                Read::ConstSet { .. } => list.const_set = true,
+                Read::Consts { part } => list.consts = list.consts.max(Some(part)),
                 Read::Ext { ext } => *exts.entry(ext).or_default() |= EXT_WHOLE,
                 Read::ExtKey { ext, key } => {
                     *exts.entry(ext).or_default() |= EXT_KEYED;
@@ -357,7 +357,7 @@ impl ReadsList {
     /// ([`KeySet`]), its module then elaborated again.
     pub fn conflict(
         &self,
-        consts: impl IntoIterator<Item = (Fp, ConstPart)>,
+        consts: impl IntoIterator<Item = (Fp, ConstPart)> + Clone,
         const_set: bool,
         ext_change: impl Fn(Fp) -> Option<Option<Vec<Fp>>>,
         positional: impl Fn(Fp) -> bool,
@@ -365,8 +365,10 @@ impl ReadsList {
         if self.always {
             return Some(Read::Volatile);
         }
-        if self.const_set && const_set {
-            return Some(Read::ConstSet { scope: 0 });
+        if let Some(part) = self.consts
+            && (const_set || consts.clone().into_iter().any(|(_, first)| part >= first))
+        {
+            return Some(Read::Consts { part });
         }
         for &(ext, how) in &self.exts {
             match ext_change(ext) {
@@ -420,8 +422,8 @@ impl ReadsList {
     }
 
     /// The reads as bytes ([`MAGIC`]): the poison reason (its length and its UTF-8 bytes, 0 for
-    /// none), the number of reads, the flags (bit 0 [`ReadsList::const_set`], bit 1
-    /// [`ReadsList::always`]), the extensions (their number, then each one's fingerprint and how
+    /// none), the number of reads, the flags (bit 0 [`ReadsList::always`], the others
+    /// [`ReadsList::consts`]: 0 for none, else the part and one), the extensions (their number, then each one's fingerprint and how
     /// it was read), the [`KeySet`], then the files.
     pub fn encode(&self) -> Vec<u8> {
         let mut out = Vec::with_capacity(64 + self.exts.len() * 17 + self.keys.len() * 3);
@@ -430,7 +432,7 @@ impl ReadsList {
         out.extend_from_slice(&(why.len() as u32).to_le_bytes());
         out.extend_from_slice(why.as_bytes());
         out.extend_from_slice(&self.n_reads.to_le_bytes());
-        out.push(u8::from(self.const_set) | (u8::from(self.always) << 1));
+        out.push(u8::from(self.always) | (self.consts.map_or(0, |p| p as u8 + 1) << 1));
         out.extend_from_slice(&(self.exts.len() as u32).to_le_bytes());
         for (e, how) in &self.exts {
             out.extend_from_slice(&e.to_le_bytes());
@@ -494,8 +496,11 @@ impl ReadsList {
             n_reads: u64::from_le_bytes(*n_reads),
             poisoned: (!why.is_empty()).then(|| why.to_string()),
             files,
-            const_set: flags & 1 != 0,
-            always: flags & 2 != 0,
+            consts: match flags >> 1 {
+                0 => None,
+                p => Some(ConstPart::of(u128::from(p) - 1)?),
+            },
+            always: flags & 1 != 0,
             exts,
             keys,
         })
@@ -537,11 +542,17 @@ pub fn take() -> Option<ImportReads> {
     r
 }
 
-/// Whether some session sinks its reads (one relaxed load), and this thread records at all
-/// (not under [`crate::unrecorded`]): callers check it before computing a read's key.
+/// Whether some session sinks its reads (one relaxed load).
+#[inline]
+pub(crate) fn sinking() -> bool {
+    SINKING.load(Ordering::Relaxed) != 0
+}
+
+/// Whether some session sinks its reads, and this thread records at all (not under
+/// [`crate::unrecorded`]): callers check it before computing a read's key.
 #[inline]
 pub fn on() -> bool {
-    SINKING.load(Ordering::Relaxed) != 0 && crate::not_suppressed()
+    sinking() && crate::not_suppressed()
 }
 
 /// Sinks `read` for the bound session, when it sinks.
@@ -641,7 +652,7 @@ pub fn poison_reason(read: &Read) -> Option<&'static str> {
 }
 
 /// The file's magic and its version.
-const MAGIC: &[u8; 8] = b"SLNIRD03";
+const MAGIC: &[u8; 8] = b"SLNIRD04";
 
 impl ImportReads {
     /// The reads as bytes, as a check across files reads them ([`ReadsList::encode`]): the same
@@ -674,6 +685,9 @@ mod tests {
     #[test]
     fn import_reads_are_sunk_once_and_round_trip() {
         start();
+        // Every read of the run is one reader's, outside a command too ([`crate::reader`]).
+        assert_ne!(crate::reader(), 0);
+        assert_eq!(crate::reader(), crate::reader());
         record_imported(7, ConstPart::Interface);
         record_imported(7, ConstPart::Interface);
         record_imported(7, ConstPart::Body);

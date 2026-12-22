@@ -514,7 +514,7 @@ pub fn facts(
     // with this one, and is not walked through them again (most of the walk's objects otherwise).
     let mut shared = Vec::new();
     for kenv in [env.base().private(), env.base().public()] {
-        shared.push(kenv.constants().as_obj().addr());
+        shared.push(kenv.constants_unrecorded().as_obj().addr());
         shared.push(kenv.const2_mod_idx().as_obj().addr());
         shared.push(kenv.header().as_obj().addr());
     }

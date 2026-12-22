@@ -101,7 +101,10 @@ mod tests {
             name: 12,
         };
         assert!(conflict(&reads(&[realized]), &c).is_some());
-        assert!(conflict(&reads(&[Read::ConstSet { scope: 1 }]), &c).is_none());
+        // Every constant read, up to a part: 10's value changed, no constant came or went.
+        let all = |part| conflict(&reads(&[Read::Consts { part }]), &c);
+        assert_eq!(all(ConstPart::Interface), None);
+        assert!(all(ConstPart::Body).is_some());
         let mut p = reads(&[iface, Read::Volatile]);
         p.poisoned = Some("it spawned a process or read the clock".into());
         assert_eq!(conflict(&p, &Changed::default()), Some(Read::Volatile));

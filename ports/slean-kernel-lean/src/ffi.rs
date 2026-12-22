@@ -13,10 +13,6 @@ use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
 
 lean_obj::import! {
-    fn lean_elab_environment_to_kernel_env(env: Obj) -> Obj = "lean_elab_environment_to_kernel_env";
-}
-
-lean_obj::import! {
     fn lean_elab_environment_update_base_after_kernel_add(env: Obj, kenv: Obj) -> Obj =
         "lean_elab_environment_update_base_after_kernel_add";
 }
@@ -49,9 +45,12 @@ fn cancel_tk(opt: &Obj) -> Option<&Obj> {
     lean_types::Option::<Obj>::cast_ref(opt).get()
 }
 
-/// `elab_environment::to_kernel_env`.
+/// `elab_environment::to_kernel_env` (`env.checked.get`): what a check or a query reads of it is
+/// recorded constant by constant ([`crate::nbe_bridge`]'s loader).
 fn to_kernel_env(elab_env: &Obj) -> Environment {
-    Environment::from_obj(lean_elab_environment_to_kernel_env(elab_env.clone()))
+    use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
+    let kenv = LeanEnvironment::cast_ref(elab_env).checked().get().clone();
+    Environment::from_obj(kenv.into_obj())
 }
 
 /// `elab_environment::add`. A checked addition may be stood in for by a valid speculative check

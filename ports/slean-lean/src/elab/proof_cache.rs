@@ -3318,10 +3318,9 @@ struct Scratch<'a> {
 
 impl Scratch<'_> {
     fn has(&self, n: &Name) -> bool {
-        use lean_types::OptionApi as _;
-        crate::env::environment::kernel_find_q(self.kenv.clone(), n.clone())
-            .get()
-            .is_some()
+        use lean_types::lean::environment::KernelEnvironmentApi as _;
+        use slean_rt::containers::const_map::ConstMapExt as _;
+        self.kenv.constants_unrecorded().contains(n)
     }
 
     fn add(&mut self, d: &Declaration) -> Result<(), String> {

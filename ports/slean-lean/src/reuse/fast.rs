@@ -139,6 +139,7 @@ pub fn read_name(r: &Read, changed: &Changed) -> String {
     let named = |fp: &u128| changed.names.get(fp).cloned().unwrap_or_default();
     match r {
         Read::Const { name, part } => format!("{part:?} of {}", named(name)),
+        Read::Consts { part } => format!("{part:?} of every constant"),
         Read::Ext { ext } => format!("extension {}", named(ext)),
         Read::ExtKey { ext, .. } => format!("a key of extension {}", named(ext)),
         other => format!("{other:?}")
@@ -156,7 +157,9 @@ pub fn conflicts(r: &Read, changed: &Changed) -> bool {
             .consts
             .get(&name)
             .is_some_and(|&first| part >= first),
-        Read::ConstSet { .. } => changed.const_set,
+        Read::Consts { part } => {
+            changed.const_set || changed.consts.values().any(|&first| part >= first)
+        }
         Read::Ext { ext } => match changed.exts.get(&ext) {
             Some(Some(_)) => !changed.positional.contains(&ext),
             Some(None) => true,

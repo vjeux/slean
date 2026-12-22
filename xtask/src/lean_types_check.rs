@@ -488,6 +488,16 @@ pub enum TraceResult { Success, Failure, Error }
                 "crate::Option<crate::Boxed<TraceResult,>,>",
             );
         verify_text("Lean.Message", view, &laid_out, "message.rs").unwrap();
+        // A field that writes its Lean name itself may say more in its Rust name than the derived
+        // one does; another name, or a longer one without the Lean name, is a difference.
+        let tag = "    tag: lean_obj::LString,\n";
+        let named = |new: &str| {
+            let file = file.replace(tag, new);
+            verify_text("Lean.Message", view, &file, "message.rs")
+        };
+        named("    #[lean(\"tag\")]\n    tag_unchecked: lean_obj::LString,\n").unwrap();
+        assert!(named("    #[lean(\"tag\")]\n    label: lean_obj::LString,\n").is_err());
+        assert!(named("    tag_unchecked: lean_obj::LString,\n").is_err());
     }
 }
 
@@ -1063,6 +1073,23 @@ fn verify_derives(module: &str, generated: &str, text: &str, file: &str) -> Resu
     }
 }
 
+/// A structure's field that writes its Lean name itself (`#[lean("constants")]`) may have a longer
+/// Rust name than the one derived from it (`constants_unrecorded`), which says what a caller of its
+/// accessor must know (spec 043 FR5): it is compared by the derived name.
+fn take_longer_names(want: &TypeDesc, have: &mut TypeDesc) {
+    let (TypeDesc::Struct { fields: want, .. }, TypeDesc::Struct { fields: have, .. }) =
+        (want, have)
+    else {
+        return;
+    };
+    for (w, h) in want.iter().zip(have) {
+        let longer = h.ident.strip_prefix(&w.ident);
+        if h.lean == w.lean && longer.is_some_and(|rest| rest.starts_with('_')) {
+            h.ident.clone_from(&w.ident);
+        }
+    }
+}
+
 /// [`verify`] on the migrated file's `text` (`file` for messages).
 fn verify_text(module: &str, generated: &str, text: &str, file: &str) -> Result<(), String> {
     let rel = crate::abi::types::module_path(module);
@@ -1085,9 +1112,12 @@ fn verify_text(module: &str, generated: &str, text: &str, file: &str) -> Result<
             }
         }
     }
-    let written = written_types(text, &pre).map_err(|e| format!("{file}: {e}"))?;
+    let mut written = written_types(text, &pre).map_err(|e| format!("{file}: {e}"))?;
     let mut diffs = Vec::new();
     for (lean, want) in &expected {
+        if let Some(have) = written.get_mut(lean) {
+            take_longer_names(want, have);
+        }
         match written.get(lean) {
             None => diffs.push(format!("{lean}: in the IR, not in {file}")),
             Some(have) if have != want => diffs.push(format!(

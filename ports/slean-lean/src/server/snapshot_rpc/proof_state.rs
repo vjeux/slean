@@ -779,7 +779,7 @@ fn replay_added(before: &LeanEnvironment, after: &LeanEnvironment) -> Result<(),
     use slean_rt::containers::hash_map::HashMapExt as _;
     let kbefore = crate::env::environment::to_kernel_env(before.clone());
     let kafter = crate::env::environment::to_kernel_env(after.clone());
-    let constants = kafter.constants();
+    let constants = kafter.constants_unrecorded();
     let mut added = 0usize;
     let new_constants = slean_rt::containers::phash_map::raw::foldl(
         constants.map2(),

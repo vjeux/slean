@@ -617,7 +617,7 @@ fn add_decl_core_body(
         // Checked early, so that no extension panics before the kernel's own check.
         if crate::env::environment::contains_on_branch(&env, &name) {
             let ex = lean_types::lean::environment::Exception::already_declared(
-                crate::env::environment::to_kernel_env(env),
+                env.checked().get().clone(),
                 name,
             );
             return ad_throw_kex(m, ex.into_obj());
@@ -726,12 +726,14 @@ fn add_decl_core_body(
                 LOption::some(tk.clone()),
                 desc,
             )?;
-            let t = lean_types::externs::init::system::io::base_io_map_task::<Obj, Obj>(
-                check_act,
-                lean_types::Task::from_obj(env.checked().clone().into_obj()),
-                Nat::small(0),
-                false,
-            );
+            let t = slean_rt::task_reads::by_ports(|| {
+                lean_types::externs::init::system::io::base_io_map_task::<Obj, Obj>(
+                    check_act,
+                    lean_types::Task::from_obj(env.checked().clone().into_obj()),
+                    Nat::small(0),
+                    false,
+                )
+            });
             if let Some(d) = hook_decl {
                 kernel_check_started(&env, &d, &tk, &opts);
             }

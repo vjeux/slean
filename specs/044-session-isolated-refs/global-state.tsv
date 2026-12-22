@@ -119,6 +119,7 @@ lean-obj	builtin	__stop_slean_builtins	static	immutable	a link-section marker, e
 lean-obj	builtin::_	ENTRY	static	immutable	a link-section marker, entry or descriptor: a constant
 lean-obj	builtin::_	SENTINEL	static	immutable	a link-section marker, entry or descriptor: a constant
 lean-obj	builtin::entries	ENTRIES	once	immutable	the binary's builtin entries, collected once: the same whatever ran before
+lean-obj	containers::on_compiled_task_read	READ	once	immutable	registered once, the same function whatever ran before (spec 043 FR5)
 lean-obj	builtin::find_key	INDEX	once	immutable	the builtin entries' sorted keys, built once from the binary: the same whatever ran before
 lean-obj	closure	SPARE	thread-local	thread	a consumed EST.Out cell this thread's next encoded result reuses (spec 023 FR20): no value, only its memory
 lean-obj	closure::class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
@@ -1308,12 +1309,11 @@ slean-lean	pp::direct::parenthesizers	M	lock	immutable	the direct parenthesizers
 slean-lean	pp::parser_compiler::lean_consts	G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedAttributeImpl_default: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	pp::unresolve::unresolve_avoiding_locals	IDLE	once	immutable	registers an idle hook once
 slean-lean	reuse::batch	ARMED	lock	session-scoped	a SessionLocal: each run's armed snapshot (spec 031 FR88)
-slean-lean	reuse::batch	LAST_SPLICE	lock	session-scoped	a SessionLocal: each language-server worker's last splice, its first spliced command and the recordings it came with (spec 043 FR12)
 slean-lean	reuse::batch	LOADED	lock	session-scoped	a SessionLocal: the recordings each run loaded (spec 031 FR88)
 slean-lean	reuse::batch	MINIMAL	atomic	session-scoped	a SessionLocal: whether each run's snapshot is minimal (spec 031 FR88)
 slean-lean	reuse::batch	STASH	lock	session-scoped	a SessionLocal: each run's collected commands (spec 031 FR88)
 slean-lean	reuse::batch::begin_recording	ON	atomic	process	whether the recording hooks are installed, once a process; each run's collection is its session's (slean-record's COLLECTING)
-slean-lean	reuse::batch::install_effect_hook	ON	once	immutable	installs the effect hook once (spec 043 FR13), which records into the bound session's own tables only
+slean-lean	reuse::batch::install_read_hooks	ON	once	immutable	installs the hooks of effects and of task values once (spec 043 FR3, FR5), which record into the bound session's own tables and the current frame only
 slean-lean	reuse::cross	DIR	lock	session-scoped	a SessionLocal: each run's module directory while it sinks its reads (spec 043 FR13)
 slean-lean	reuse::cross	EXPORTS	lock	session-scoped	a SessionLocal: each run's exports digest until its reads are written (spec 043 FR14)
 slean-lean	server::derive_rpc_rt	TYPE_NAME_CONTEXT_INFO	static	immutable	global! reader of l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_2318528980____hygCtx___hyg_3_: a builtin global its module initializer stores once, in the pristine phase
@@ -2595,6 +2595,7 @@ slean-record	crate	RECORDING	atomic	process	whether any frame was ever made curr
 slean-record	crate	SUPPRESSED	thread-local	thread	how many unrecorded calls run on this thread
 slean-record	crate	TASK_FRAMES	lock	process	the frames carried to tasks, by token: each task carries its own frame
 slean-record	crate	TYPED_NOOP_CHECK	once	immutable	registered once at start-up, before any session: the same whatever ran before
+slean-record	Frame::new	NEXT	atomic	process	a counter numbering the recording frames: no two of the process share one
 slean-record	frameless_fp	COUNT	atomic	process	a counter making frameless fingerprints unique
 slean-record	frameless_fp	NONCE	once	immutable	a nonce chosen once per process
 slean-record	hints_enabled	ON	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("record-names""): read once from the process environment
@@ -2719,6 +2720,8 @@ slean-rt-core	task	TASK_MANAGER	atomic	process	the task manager, the process's (
 slean-rt-core	task_context	CONTEXTS	lock	process	the contexts tasks captured, by task: each task carries its own
 slean-rt-core	task_context	HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	task_context	LIVE	atomic	process	how many task contexts are held, the machinery's count
+slean-rt-core	task_reads	BY_PORTS	thread-local	thread	how many by_ports scopes this thread is in
+slean-rt-core	task_reads	HOOK	once	immutable	registered once, the same function whatever ran before: it records into the current frame only (spec 043 FR5)
 slean-rt-core	time_task	CURRENT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the profiler's time task running on this thread)
 slean-rt-core	time_task	PROFILING	static	session-scoped	a SessionLocal: each run's profiling times and blocked-wait reporting (`lean --profile`), its own in a process of sessions (FR3)
 slean-rt-core	time_task::report_task_get_blocked_time	TRACE	lazy	immutable	a debug setting read once from the process environment or configuration, before any session
