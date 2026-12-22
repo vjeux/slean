@@ -2077,7 +2077,11 @@ impl Jit {
             && std::env::var_os("SLEAN_LOOPS").is_some()
             && self.stack_ctors.is_empty()
             && self.alloc_charges.is_empty()
-            && self.mv_returns.is_none())
+            && self.mv_returns.is_none()
+            && !std::env::var("SLEAN_LOOPS_SKIP").is_ok_and(|f| {
+                let me = d.name().mangle("lp_pile_");
+                std::fs::read_to_string(f).unwrap().lines().any(|l| l == me)
+            }))
         .then(|| crate::opt::loops::unpack(d))
         .flatten();
         if let Some((_, n)) = &unpacked {

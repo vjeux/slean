@@ -34,7 +34,7 @@ struct Known {
     alone: bool,
     /// Its fields, and whether the store of each still waits.
     slots: BTreeMap<u32, (Val, bool)>,
-    /// References the old code has taken and the new one has not, yet (or given back, below 0).
+    /// References the old code has taken and the new one has not, yet.
     delta: i64,
     check: bool,
 }
@@ -241,44 +241,37 @@ impl<'a> Pass<'a> {
         }
     }
 
-    /// Does the counting that waits.
+    /// Takes the references to `x` that wait to be taken.
+    fn sync_one(&mut self, s: &mut St, x: VarId, out: &mut Vec<Instr>) {
+        let Some(&Known { delta, check, .. }) = s.known.get(&x) else {
+            return;
+        };
+        if delta == 0 {
+            return;
+        }
+        // (its count is no longer one: what waits is done while the cell still is the function's)
+        self.flush(s, x, out);
+        self.shared(s, x);
+        out.push(Instr::Inc {
+            x,
+            n: delta as u32,
+            check,
+            persistent: false,
+        });
+        if let Some(k) = s.known.get_mut(&x) {
+            k.delta = 0;
+        }
+    }
+
+    /// [`Pass::sync_one`] for every object: something else may give references back.
     fn sync(&mut self, s: &mut St, out: &mut Vec<Instr>) {
-        let mut up: Vec<(VarId, i64, bool)> = Vec::new();
-        for (&v, k) in &s.known {
-            if k.delta != 0 {
-                up.push((v, k.delta, k.check));
-            }
-        }
+        let mut up: Vec<VarId> = (s.known.iter())
+            .filter(|(_, k)| k.delta != 0)
+            .map(|(&v, _)| v)
+            .collect();
         up.sort_unstable();
-        for &(x, d, check) in up.iter().filter(|u| u.1 > 0) {
-            // (its count is no longer one: what waits is done while the cell still is the function's)
-            self.flush(s, x, out);
-            self.shared(s, x);
-            out.push(Instr::Inc {
-                x,
-                n: d as u32,
-                check,
-                persistent: false,
-            });
-            if let Some(k) = s.known.get_mut(&x) {
-                k.delta = 0;
-            }
-        }
-        for &(x, d, check) in up.iter().filter(|u| u.1 < 0) {
-            self.flush(s, x, out);
-            out.push(Instr::Dec {
-                x,
-                n: (-d) as u32,
-                check,
-                persistent: false,
-            });
-            if s.known.get(&x).is_none_or(|k| k.alone) {
-                self.forget(s, x);
-            } else if let Some(k) = s.known.get_mut(&x) {
-                // (what still holds it, if anything does, can't change it while the code can see it)
-                k.delta = 0;
-                s.flags.retain(|_, o| *o != x);
-            }
+        for x in up {
+            self.sync_one(s, x, out);
         }
     }
 
@@ -450,8 +443,25 @@ impl<'a> Pass<'a> {
                 Instr::Dec { x, n, check, .. } => {
                     let v = self.var(s, *x, &mut out)?;
                     let k = self.known(s, v);
-                    k.delta -= i64::from(*n);
-                    k.check |= check;
+                    if k.delta >= i64::from(*n) {
+                        k.delta -= i64::from(*n);
+                        continue;
+                    }
+                    self.sync(s, &mut out);
+                    self.flush(s, v, &mut out);
+                    out.push(Instr::Dec {
+                        x: v,
+                        n: *n,
+                        check: *check,
+                        persistent: false,
+                    });
+                    if self.known(s, v).alone {
+                        self.forget(s, v);
+                    } else {
+                        // (what still holds it, if anything does, can't change it while the code can
+                        // see it)
+                        s.flags.retain(|_, o| *o != v);
+                    }
                 }
                 Instr::Set(x, i, y) => {
                     let v = self.var(s, *x, &mut out)?;
@@ -537,7 +547,7 @@ impl<'a> Pass<'a> {
         x: VarId,
         x_ty: &IrType,
         alts: &'a [Alt],
-        mut out: Vec<Instr>,
+        out: Vec<Instr>,
     ) -> Res<FnBody> {
         let pick = |n: u32| {
             let named = alts
@@ -553,11 +563,8 @@ impl<'a> Pass<'a> {
         if let Some(c) = s.known.get(&v).and_then(|k| k.info.clone()) {
             return self.body(pick(c.cidx)?.body(), s, out);
         }
-        // (the counting of each path stays on it)
+        // (what waits goes on waiting on each path)
         let flag = s.flags.get(&v).copied();
-        if flag.is_none() && s.known.get(&v).is_some_and(|k| k.delta != 0) {
-            self.sync(s, &mut out);
-        }
         let named: Vec<u32> = alts
             .iter()
             .filter_map(|a| match a {
@@ -611,7 +618,7 @@ impl<'a> Pass<'a> {
         e: &Expr,
         out: &mut Vec<Instr>,
     ) -> Res<()> {
-        let mut args = |p: &mut Self, s: &St, ys: &[Arg], out: &mut Vec<Instr>| {
+        let args = |p: &mut Self, s: &St, ys: &[Arg], out: &mut Vec<Instr>| {
             ys.iter()
                 .map(|y| p.arg_out(s, y, out))
                 .collect::<Res<Vec<_>>>()
@@ -636,7 +643,7 @@ impl<'a> Pass<'a> {
                     s.env.insert(x, Val::Num(0));
                     return Some(());
                 }
-                self.sync(s, out);
+                self.sync_one(s, v, out);
                 let n = self.fresh();
                 s.flags.insert(n, v);
                 s.env.insert(x, Val::Var(n));
