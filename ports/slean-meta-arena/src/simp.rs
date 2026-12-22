@@ -1175,7 +1175,7 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
         let mut rd = simp(chk, s, d)?;
         // Lean v4.37.0 (`Simp/Main.lean:377`): drop a proof of `d = d` so `h₁.substr a` does not
         // survive inside proof arguments and loop `visitPostContinue`.
-        if rd.expr == d {
+        if crate::defeq::eqv(chk, rd.expr, d) {
             rd.proof = None;
         }
         if let Some(h1) = rd.proof {

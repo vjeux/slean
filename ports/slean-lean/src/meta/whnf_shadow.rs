@@ -918,18 +918,9 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         c: NameId,
     ) -> slean_kernel::R<bool> {
         // spec 027 FR20: `getUnfoldableConst?` (`isDeltaCandidate?`) throws Lean's `Unknown
-        // constant` for a constant absent from the exporting view (either this module's own
-        // private declaration or a non-private constant from a private `import`).
+        // constant` for a constant the environment's current view lacks.
         match with_const_facts(chk, c, |f, env| f.vis(env)) {
-            ConstVis::Absent => {
-                if hidden_by_exporting(chk, c) {
-                    chk.ctx.unknown_const = Some(c);
-                    return slean_meta_arena::decline(
-                        "isDeltaCandidate?: a constant the exporting view hides",
-                    );
-                }
-                Ok(false)
-            }
+            ConstVis::Absent => unknown_constant(chk, c).map(|()| false),
             ConstVis::Defn | ConstVis::Thm => Ok(true),
             ConstVis::Axiom | ConstVis::Other => Ok(false),
         }
@@ -2377,17 +2368,14 @@ impl ReduceCtx for MetaCtx<'_> {
         let ignore = std::mem::take(&mut chk.ctx.ignore_transparency);
         // `getUnfoldableConst?` (an application's head; `unfoldDefinition?` looks a bare constant
         // up with `getUnfoldableConstNoEx?`, which does not throw) checks `env.findAsync?` under
-        // the current `is_exporting` view FIRST: a constant absent in `is_exporting` (either this
-        // module's own private decl or a non-private decl from a private `import`, even though
-        // `kenv` = `base.private` still holds it) throws `throwUnknownConstant`; an unexposed
-        // `Defn` appears as `Axiom` and records via `recordUnfoldAxiom`.
+        // the current `is_exporting` view FIRST: a constant that view lacks (one no import has, or
+        // while exporting this module's own private decl or a non-private decl from a private
+        // `import`, even though `kenv` = `base.private` holds it) throws `throwUnknownConstant`;
+        // an unexposed `Defn` appears as `Axiom` and records via `recordUnfoldAxiom`.
         match with_const_facts(chk, c, |f, env| f.vis(env)) {
             ConstVis::Absent => {
-                if has_args && hidden_by_exporting(chk, c) {
-                    chk.ctx.unknown_const = Some(c);
-                    return slean_meta_arena::decline(
-                        "unfoldDefinition?: a constant the exporting view hides",
-                    );
+                if has_args && !ignore {
+                    unknown_constant(chk, c)?;
                 }
                 return Ok(Delta::Stop);
             }
@@ -4166,12 +4154,18 @@ fn matcher_body(
 /// `Checker::whnf` / `Checker::whnf_core` on `Persist`'s persistent overlay (with `lazy_fvars`
 /// and zero-alloc return when unchanged). A question the engine declines throws Lean's exception
 /// its effects hold (`maxRecDepth`, `maxHeartbeats`, an interruption, `Unknown constant`), else is
-/// `none`: the caller's Obj engine (`meta/whnf.rs`) answers.
+/// `none`: the caller's Obj engine (`meta/whnf.rs`) answers. So is a term whose head is a free
+/// variable the local context lacks, for which `whnfEasyCases`' `getDecl` throws.
 pub fn whnf_native(
     m: &mut MetaM<'_>,
     e: &Expr,
     core: bool,
 ) -> crate::meta::imports::MetaResult<Option<Expr>> {
+    if let ExprView::Fvar { fvar_id } = head_past_mdata(e).view()
+        && crate::meta::meta_basic::lctx_find(m.lctx(), fvar_id).is_none()
+    {
+        return Ok(None);
+    }
     let class = if core { Class::WhnfCore } else { Class::Whnf };
     let prev_eff = NATIVE_EFFECTS.with(|c| c.borrow_mut().take());
     let prev_reads = NATIVE_READS.with(|r| r.replace(0));
@@ -4214,6 +4208,18 @@ pub fn whnf_native(
         _ => {
             flush_native_effects(m, eff)?;
             Ok(None)
+        }
+    }
+}
+
+/// The head of `e`'s application spine, metadata passed through.
+fn head_past_mdata(e: &Expr) -> &Expr {
+    let mut x = e;
+    loop {
+        x = match x.view() {
+            ExprView::App { r#fn, .. } => r#fn,
+            ExprView::Mdata { expr, .. } => expr,
+            _ => return x,
         }
     }
 }
@@ -9930,25 +9936,27 @@ pub(crate) mod meta_tiers;
 #[path = "simp_native.rs"]
 pub(crate) mod simp_native;
 
-/// Whether constant `c` is absent from the exporting view (`env.is_exporting()`) while present in
-/// the private view — either one of this module's own `_private.` declarations or a non-private
-/// declaration from a private `import` (e.g. `import Foo` rather than `public import Foo`).
-/// Imported `_private.` declarations (exported as-is under `backward.privateInPublic` in Lean, e.g.
-/// `IO.PromisePointed`) are excluded while slean's exporting view omits them.
-fn hidden_by_exporting(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, c: NameId) -> bool {
-    if !chk.ctx.env.is_exporting() {
-        return false;
-    }
+/// `getUnfoldableConst? c` for a constant the environment's current view lacks: Lean's `Unknown
+/// constant`. An imported `_private.` declaration only the private view has is let through: Lean's
+/// exporting view has it as it is (`backward.privateInPublic`, e.g. `IO.PromisePointed`), slean's
+/// omits it.
+fn unknown_constant(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    c: NameId,
+) -> slean_kernel::R<()> {
+    use crate::core::private_name::{is_private_name, private_prefix_q};
+    use crate::env::environment as env;
     let n = chk.ctx.name_obj(&chk.st, c);
-    if crate::core::private_name::is_private_name(&n) {
-        let own_prefix = crate::core::modifiers::mk_private_name(
-            &chk.ctx.env,
-            lean_types::init::prelude::Name::anonymous(),
-        );
-        if crate::core::private_name::private_prefix_q(&n).get() != Some(&own_prefix) {
-            return false;
+    let e = &chk.ctx.env;
+    if e.is_exporting() && is_private_name(&n) {
+        let anonymous = lean_types::init::prelude::Name::anonymous();
+        let own = crate::core::modifiers::mk_private_name(e, anonymous);
+        if private_prefix_q(&n).get() != Some(&own)
+            && env::find(&env::set_exporting(e.clone(), false), &n, false).is_some()
+        {
+            return Ok(());
         }
     }
-    let private = crate::env::environment::set_exporting(chk.ctx.env.clone(), false);
-    crate::env::environment::find(&private, &n, false).is_some()
+    chk.ctx.unknown_const = Some(c);
+    slean_meta_arena::decline("getUnfoldableConst?: an unknown constant")
 }

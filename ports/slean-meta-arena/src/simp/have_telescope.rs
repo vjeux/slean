@@ -270,7 +270,8 @@ fn aux<C: SimpHost>(
     if tel.fixed.get(i).copied().unwrap_or(true) {
         // A fixed `have`: its value `dsimp`ed, the body simplified.
         let val2 = dsimp(chk, s, val)?;
-        let v_modified = val != val2;
+        // `val != val'`: Lean's `==` on terms (`Expr.eqv`), binder names and infos aside.
+        let v_modified = !crate::defeq::eqv(chk, val, val2);
         let v2 = if v_modified {
             chk.abstract_fvars(val2, xs)
         } else {
@@ -307,7 +308,7 @@ fn aux<C: SimpHost>(
     }
     // A `have` that is not fixed: its value and the body simplified.
     let r = simp(chk, s, val)?;
-    let (v2, val_modified, vproof) = if r.expr == val {
+    let (v2, val_modified, vproof) = if unchanged(chk, &r, val) {
         (v, false, eq_refl(chk, hinfo.level, t, v))
     } else {
         let val2 = r.expr;
@@ -374,7 +375,7 @@ fn body<C: SimpHost>(
 ) -> R<SimpHaveResult> {
     let expr_type = chk.abstract_fvars(info.body_type, xs);
     let r = simp(chk, s, info.body)?;
-    if r.expr == info.body {
+    if unchanged(chk, &r, info.body) {
         let proof = eq_refl(chk, info.level, expr_type, e);
         return Ok(SimpHaveResult {
             expr: e,
@@ -456,6 +457,13 @@ fn detect_simp_have_lemma<C: SimpHost>(
     .iter()
     .any(|&l| c == super::name(chk, l));
     lemma.then_some((lhs, rhs, proof2))
+}
+
+/// `MonadSimp.simp e` is `.rfl` (Lean/Meta/Tactic/Simp/Main.lean: `r.expr == e`, `Expr.eqv`): the
+/// telescope then keeps `e` itself, its binder names included, where `r.expr` may be another term
+/// `==` to it (one the cache answered with).
+fn unchanged<C: SimpHost>(chk: &mut Checker<'_, C>, r: &Res, e: ExprId) -> bool {
+    crate::defeq::eqv(chk, r.expr, e)
 }
 
 /// `Meta.simpHaveTelescope e zetaUnusedMode` through Simp's adapter (`zetaUnusedMode` is
