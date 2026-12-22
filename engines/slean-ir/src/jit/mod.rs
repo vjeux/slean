@@ -941,9 +941,6 @@ pub struct Jit {
     /// spec 015 FR23: the placeholders of the constructors scalar replacement removed, where the
     /// allocation's heartbeat is still charged (as `lean_alloc_small` counts one per object).
     alloc_charges: std::collections::HashSet<VarId>,
-    /// Whole-program single-threadedness flag (no `Task` / `UV` / unknown extern reachable from
-    /// `main` or module `[init]`s): drops MT `slow`/`atomic` (`lock xadd`) paths in `inc`/`dec`.
-    single_threaded: bool,
 }
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
@@ -1031,16 +1028,9 @@ enum RcAmount {
 
 /// `lean_inc_n` (`check`: `o` may be a tagged scalar), as `lean.h`'s `lean_inc_ref_n`:
 /// single-threaded counts are incremented (wrapping into the sticky range on overflow),
-/// thread-shared counts above `LEAN_RC_STICKY` atomically decremented (omitted when
-/// `single_threaded` proves no MT object can exist in the program), persistent and stuck ones
-/// left alone.
-fn emit_inc(
-    b: &mut FunctionBuilder,
-    o: ir::Value,
-    n: RcAmount,
-    check: bool,
-    single_threaded: bool,
-) {
+/// thread-shared counts above `LEAN_RC_STICKY` atomically decremented, persistent and
+/// stuck ones left alone.
+fn emit_inc(b: &mut FunctionBuilder, o: ir::Value, n: RcAmount, check: bool) {
     let done = b.create_block();
     if check {
         let obj_blk = b.create_block();
@@ -1051,21 +1041,6 @@ fn emit_inc(
     let rc = b.ins().load(types::I32, NOTRAP, o, 0);
     let st = b.ins().icmp_imm_s(IntCC::SignedGreaterThan, rc, 0);
     let fast = b.create_block();
-    if single_threaded {
-        // Whole-program Task-free proof: no object ever enters the negative MT refcount range;
-        // `rc > 0` increments in place and `rc == 0` (persistent) / `rc < 0` (overflow-sticky)
-        // both jump straight to `done` with zero atomic RMW instructions.
-        b.ins().brif(st, fast, &[], done, &[]);
-        b.switch_to_block(fast);
-        let rc2 = match n {
-            RcAmount::Const(n) => b.ins().iadd_imm_s(rc, n as i64),
-            RcAmount::Var(n) => b.ins().iadd(rc, n),
-        };
-        b.ins().store(NOTRAP, rc2, o, 0);
-        b.ins().jump(done, &[]);
-        b.switch_to_block(done);
-        return;
-    }
     let slow = b.create_block();
     let atomic = b.create_block();
     b.set_cold_block(slow);
@@ -1221,7 +1196,7 @@ fn build_rc_helpers() -> Result<RcHelpers, String> {
         let o = b.block_params(entry)[0];
         if inc {
             let n = b.block_params(entry)[1];
-            emit_inc(&mut b, o, RcAmount::Var(n), check, false);
+            emit_inc(&mut b, o, RcAmount::Var(n), check);
         } else {
             emit_dec(&mut b, o, check, slow_ref);
         }
@@ -1299,7 +1274,6 @@ impl Jit {
             stack_ctors: Default::default(),
             stack_checks: Default::default(),
             alloc_charges: Default::default(),
-            single_threaded: false,
         };
         jit.declare_runtime()?;
         Ok(jit)
@@ -3289,13 +3263,7 @@ impl Translator<'_, '_> {
             self.b.ins().call_indirect(sig, f, &[o, nv]);
             return;
         }
-        emit_inc(
-            &mut self.b,
-            o,
-            RcAmount::Const(n),
-            check,
-            self.jit.single_threaded,
-        );
+        emit_inc(&mut self.b, o, RcAmount::Const(n), check);
     }
 
     /// `lean_dec` (`check`: `o` may be a tagged scalar): inline, or a call of the shared helper
@@ -3437,20 +3405,8 @@ impl Translator<'_, '_> {
         self.c_call("lean_free_object", &[types::I64], types::INVALID, &[o]);
         self.b.ins().jump(done, &[]);
         self.b.switch_to_block(shared);
-        if self.jit.single_threaded {
-            // Whole-program Task-free proof: `rc != 1` is either `rc > 1` (ST decrement) or
-            // `rc == 0` (persistent) / sticky (no-op) — zero second load, zero cold call.
-            let gt1 = self.b.ins().icmp_imm_s(IntCC::SignedGreaterThan, rc, 1);
-            let dec_st = self.b.create_block();
-            self.b.ins().brif(gt1, dec_st, &[], done, &[]);
-            self.b.switch_to_block(dec_st);
-            let rc2 = self.b.ins().iadd_imm_s(rc, -1);
-            self.b.ins().store(NOTRAP, rc2, o, 0);
-            self.b.ins().jump(done, &[]);
-        } else {
-            self.dec(o, false);
-            self.b.ins().jump(done, &[]);
-        }
+        self.dec(o, false);
+        self.b.ins().jump(done, &[]);
         self.b.switch_to_block(done);
     }
 
