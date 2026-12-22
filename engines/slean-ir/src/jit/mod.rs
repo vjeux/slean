@@ -35,6 +35,7 @@ use crate::types::*;
 pub mod aot;
 pub(crate) mod escape;
 mod inline;
+mod ir_dump;
 mod ops;
 mod perf_map;
 pub mod seal;
@@ -1969,6 +1970,29 @@ impl Jit {
         self.define_as(d, func, sig)
     }
 
+    /// spec 048 FR1: `d`, about to be defined, as `SLEAN_LOG=ir-dump` writes it.
+    fn ir_dump(&self, d: &Decl, mut jumps: Vec<VarId>) -> String {
+        let sorted = |xs: &crate::code::FxSet<VarId>| {
+            let mut v: Vec<VarId> = xs.iter().copied().collect();
+            v.sort_unstable();
+            v
+        };
+        jumps.sort_unstable();
+        let notes = ir_dump::Notes {
+            jumps,
+            stack: sorted(&self.stack_ctors),
+            returned: self.mv_returns.as_ref().map(|l| l.ctors.clone()),
+        };
+        let path = if !self.is_aot() {
+            ir_dump::Path::Jit
+        } else if self.executable() {
+            ir_dump::Path::Executable
+        } else {
+            ir_dump::Path::Library
+        };
+        ir_dump::line(d, path, &notes, &|f| self.decl(f))
+    }
+
     /// Defines `func` (signature `sig`) with the body of `d`.
     fn define_as(&mut self, d: &Decl, func: FuncId, sig: ir::Signature) -> Result<(), String> {
         let Decl::Fdecl {
@@ -2010,12 +2034,16 @@ impl Jit {
                 versioned: 0,
                 virt,
                 multi: FxMap::default(),
+                jumps: Vec::new(),
                 gvs: FxMap::default(),
                 frefs: FxMap::default(),
             };
             let r = t.function(body);
-            let Translator { mut b, .. } = t;
+            let Translator { mut b, jumps, .. } = t;
             r?;
+            if let Some(log) = slean_base::log("ir-dump") {
+                log.write(&format!("{}\n", self.ir_dump(d, jumps)));
+            }
             b.seal_all_blocks();
             b.finalize(target);
         }
@@ -2328,6 +2356,8 @@ struct Translator<'a, 'b> {
     /// declared once ([`Translator::data_addr`], [`Translator::func_ref`]), so that every read of
     /// one symbol's address is one value: a reference declared per read made each read's address a
     /// value of its own, which the optimizer hoisted out of the function's loop one by one.
+    /// spec 048 FR1: the calls that ended this function's frame, for the dump of its IR.
+    jumps: Vec<VarId>,
     gvs: FxMap<cranelift_module::DataId, ir::GlobalValue>,
     frefs: FxMap<FuncId, ir::FuncRef>,
 }
@@ -2984,6 +3014,7 @@ impl Translator<'_, '_> {
                         && !self.passes_stack_object(ys)
                     {
                         // Self tail call: evaluate the arguments, then rebind the parameters.
+                        self.jumps.push(*x);
                         let vals: Vec<ir::Value> = ys.iter().map(|a| self.arg(a)).collect();
                         let params = self.params.clone();
                         for (p, v) in params.iter().zip(vals) {
@@ -3013,6 +3044,7 @@ impl Translator<'_, '_> {
                         if self.multi.contains_key(x) {
                             continue;
                         }
+                        self.jumps.push(*x);
                         return Ok(());
                     }
                     if let Expr::Fap(c, ys) = e
@@ -3020,6 +3052,7 @@ impl Translator<'_, '_> {
                         && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == *x)
                         && self.tail_call(c, ys)?
                     {
+                        self.jumps.push(*x);
                         return Ok(());
                     }
                     if let Expr::Ap(f, ys) = e
@@ -3027,6 +3060,7 @@ impl Translator<'_, '_> {
                         && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == *x)
                         && self.tail_apply(*f, ys)?
                     {
+                        self.jumps.push(*x);
                         return Ok(());
                     }
                     if self.jit.alloc_charges.contains(x) {

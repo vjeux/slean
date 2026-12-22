@@ -166,6 +166,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "With each census of the object allocator's heaps (`import-census`'s): for each other thread's heap whose live blocks are under a quarter of its resident memory, its live blocks by object kind and block size, and the first of its strings (spec 010 FR34).",
     ),
     e(
+        "ir-dump",
+        "Each function slean-ir compiles, on one line: its final IR, the annotations its lowering follows and its callees' signatures, for the ownership checker (spec 048 FR1).",
+    ),
+    e(
         "jit",
         "Each batch slean-ir compiles just in time: its name, time, size and functions, or why it failed.",
     ),
