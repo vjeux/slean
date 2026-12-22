@@ -5,6 +5,7 @@
 
 use slean_olean_abi::externs::{
     lean_compacted_region_free, lean_compacted_region_read, lean_compacted_region_save,
+    slean_module_part_save,
 };
 // Lean's Init ports: what the runtime takes from Init.
 use slean_init as _;
@@ -308,6 +309,35 @@ fn one_file_saved_from_many_threads_at_once() {
     assert!((0..16).any(|i| text == i.to_string().repeat(1000)));
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "nothing left");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR75: a module's part holds equal big numbers once, however many objects they were in memory. A
+/// program's region holds one for each, as Lean's does.
+#[test]
+fn a_module_s_part_holds_equal_big_numbers_once() {
+    init();
+    let file = temp_dir("big-once").join("Big.olean");
+    let saved = |numbers: &[*mut lean_object], own: bool| {
+        // SAFETY: fresh objects, passed through the externs.
+        unsafe {
+            let (key, data, deps) = (mk_name("Big"), mk_array(numbers), mk_array(&[]));
+            let name = mk_str(file.to_str().unwrap());
+            io_value(match own {
+                true => slean_module_part_save(name, key, data, lean_box(0)),
+                false => lean_compacted_region_save(name, key, data, deps, lean_box(0), 0),
+            })
+            .unwrap();
+        }
+        std::fs::read(&file).unwrap()
+    };
+    // SAFETY: a string of digits.
+    let big = || unsafe { lean_cstr_to_nat(c"123456789012345678901234567890".as_ptr()) };
+    let (one, other) = (big(), big());
+    let once = saved(&[one, one], true);
+    assert_eq!(once, saved(&[one, other], true));
+    assert_eq!(once, saved(&[one, one], false));
+    assert!(once.len() < saved(&[one, other], false).len());
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
 }
 
 /// Fresh objects of every kind round-trip; closures need `allowClosures` (format v3).

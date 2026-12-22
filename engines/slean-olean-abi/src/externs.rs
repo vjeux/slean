@@ -259,12 +259,56 @@ pub unsafe extern "C" fn lean_compacted_region_save(
     prev: lean_obj_arg,
     allow_closures: u8,
 ) -> lean_obj_res {
+    // SAFETY: the function's contract.
+    unsafe {
+        save_region(
+            fname,
+            key,
+            data,
+            dep_regions(deps),
+            prev,
+            (allow_closures != 0, false),
+        )
+    }
+}
+
+/// spec 017 FR75: [`lean_compacted_region_save`] of a part of a module that slean writes: a file that holds equal big
+/// numbers once, as it does equal objects of every other kind. (Lean's holds one for each object that was in memory.
+/// How many these are isn't the module's to say, and here it isn't the same in every run: `Meta`'s engine may give an
+/// earlier question's term back.)
+///
+/// # Safety
+/// As [`lean_compacted_region_save`]'s.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_module_part_save(
+    fname: b_lean_obj_arg,
+    key: b_lean_obj_arg,
+    data: b_lean_obj_arg,
+    prev: lean_obj_arg,
+) -> lean_obj_res {
+    // SAFETY: the function's contract.
+    unsafe { save_region(fname, key, data, Vec::new(), prev, (false, true)) }
+}
+
+/// `data` saved at `fname`, after the parts of `prev`; whether closures may be in it, and whether equal big numbers
+/// become one.
+///
+/// # Safety
+/// As [`lean_compacted_region_save`]'s.
+unsafe fn save_region(
+    fname: b_lean_obj_arg,
+    key: b_lean_obj_arg,
+    data: b_lean_obj_arg,
+    deps: Vec<RegionView>,
+    prev: lean_obj_arg,
+    (allow, share_mpz): (bool, bool),
+) -> lean_obj_res {
     let seen = slean_rt::observe::outside();
     // SAFETY: the function's contract.
     unsafe {
-        let allow = allow_closures != 0;
         let handle = if lean_is_scalar(prev) {
-            let st = new_state(key, dep_regions(deps), allow);
+            let mut st = new_state(key, deps, allow);
+            st.compactor.share_mpz = share_mpz;
             lean_alloc_external(state_class(), Box::into_raw(Box::new(st)) as *mut c_void)
         } else {
             let h = lean_ctor_get(prev, 0);
@@ -391,41 +435,6 @@ pub unsafe extern "C" fn lean_compacted_region_read(
             ok => ok,
         };
         match read {
-            Ok(l) => {
-                let pair = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(pair, 0, l.root);
-                lean_ctor_set(
-                    pair,
-                    1,
-                    mk_compacted_region(fname, l.root, l.buffer, l.base_addr, l.size, l.is_mmap),
-                );
-                lean_io_result_mk_ok(pair)
-            }
-            Err(m) => io_error(&m),
-        }
-    }
-}
-
-/// spec 017 FR44: `CompactedRegion.read`, the region given as its file's bytes (`bytes`, a
-/// `ByteArray`: a part of a `.slean` decoded in memory) rather than read from `fname`, which only
-/// names it ([`read_bytes_with`]: nothing touches the disk).
-///
-/// # Safety
-/// `fname` a live string, `bytes` a live `ByteArray` and `deps` a live `Array CompactedRegion`
-/// (all borrowed); the world token unused.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn slean_compacted_region_read_bytes(
-    fname: b_lean_obj_arg,
-    bytes: b_lean_obj_arg,
-    deps: b_lean_obj_arg,
-    _world: lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: the function's contract (`bytes` holds `lean_sarray_size` bytes).
-    unsafe {
-        let path = str_of(fname);
-        let deps = dep_regions(deps);
-        let b = std::slice::from_raw_parts(lean_sarray_cptr(bytes), lean_sarray_size(bytes));
-        match crate::reader::read_bytes_with(&path, b, deps, crate::validate::Policy::DATA) {
             Ok(l) => {
                 let pair = lean_alloc_ctor(0, 2, 0);
                 lean_ctor_set(pair, 0, l.root);

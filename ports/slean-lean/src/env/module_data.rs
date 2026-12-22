@@ -404,20 +404,26 @@ pub fn save_module_data_parts(
     parts: &LArray<Prod<FilePath, ModuleData>>,
 ) -> Result<Obj, IoError> {
     slean_rt::observe::outside();
-    save_module_data_parts_own(m, parts)
+    save_parts(parts, |f, d, cs| {
+        region::save(f, m, d, &LArray::new(), cs, 0)
+    })
 }
 
-/// [`save_module_data_parts`], for slean's own code.
-pub(crate) fn save_module_data_parts_own(
+/// [`save_module_data_parts`], for the files of a module that slean writes (spec 017 FR75).
+pub fn save_module_data_parts_own(
     m: &Name,
     parts: &LArray<Prod<FilePath, ModuleData>>,
 ) -> Result<Obj, IoError> {
-    #[allow(unreachable_code)]
-    let mut cs: LOption<Obj> = LOption::none();
+    save_parts(parts, |f, d, cs| region::save_own(f, m, d, cs))
+}
+
+fn save_parts(
+    parts: &LArray<Prod<FilePath, ModuleData>>,
+    save: impl Fn(&FilePath, &ModuleData, LOption<Obj>) -> Result<Obj, IoError>,
+) -> Result<Obj, IoError> {
+    let mut cs = LOption::none();
     for p in parts.iter() {
-        // `unsafe CompactedRegion.save fname mod data #[] cs`
-        let c = region::save(p.fst(), m, p.snd(), &LArray::new(), cs, 0)?;
-        cs = LOption::some(c);
+        cs = LOption::some(save(p.fst(), p.snd(), cs)?);
     }
     Ok(Obj::boxed(0))
 }
@@ -447,16 +453,16 @@ pub(crate) fn read_module_data_parts_own(
 #[lean_obj::lean_export("Lean.saveModuleData", io, boxed, types(ret = "()"))]
 pub fn save_module_data(fname: &FilePath, m: &Name, data: &ModuleData) -> Result<Obj, IoError> {
     slean_rt::observe::outside();
-    save_module_data_own(fname, m, data)
+    region::save(fname, m, data, &LArray::new(), LOption::none(), 0).map(|_| Obj::boxed(0))
 }
 
-/// [`save_module_data`], for slean's own code.
+/// [`save_module_data`], for the file of a module that slean writes (spec 017 FR75).
 pub(crate) fn save_module_data_own(
     fname: &FilePath,
     m: &Name,
     data: &ModuleData,
 ) -> Result<Obj, IoError> {
-    region::save(fname, m, data, &LArray::new(), LOption::none(), 0).map(|_| Obj::boxed(0))
+    region::save_own(fname, m, data, LOption::none()).map(|_| Obj::boxed(0))
 }
 /// `readModuleData fname`.
 #[lean_obj::lean_export("Lean.readModuleData", io, boxed)]
@@ -482,6 +488,8 @@ pub(crate) mod region {
         pub fn array_set_panic(a: lean_obj::Obj, v: lean_obj::Obj) -> lean_obj::Obj = "lean_array_set_panic";
         /// `CompactedRegion.save fname key data depRegions prev allowClosures`.
         pub fn save(fname: &lean_types::init::system::file_path::FilePath, key: &lean_types::init::prelude::Name, data: &lean_types::lean::environment::ModuleData, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>, prev: lean_types::Option<lean_obj::Obj>, allow_closures: u8) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_compacted_region_save";
+        /// `save` of a module's part that slean writes (slean-olean-abi).
+        pub fn save_own(fname: &lean_types::init::system::file_path::FilePath, key: &lean_types::init::prelude::Name, data: &lean_types::lean::environment::ModuleData, prev: lean_types::Option<lean_obj::Obj>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "slean_module_part_save";
     }
 }
 

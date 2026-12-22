@@ -28,7 +28,7 @@ const SOURCES: [(&str, &str); 2] = [
     ),
     (
         "P",
-        "/-- Twice n. -/\ndef double (n : Nat) : Nat := 2 * n\n\ntheorem double_two : double 2 = 4 := rfl\n\ninstance : Inhabited Bool := ⟨true⟩\n",
+        "/-- Twice n. -/\ndef double (n : Nat) : Nat := 2 * n\n\ntheorem double_two : double 2 = 4 := rfl\n\ninstance : Inhabited Bool := ⟨true⟩\n\n/-- One big number twice. -/\ndef big : Nat := 36893488147419103232\n\ntheorem big_eq : big = 36893488147419103232 := rfl\n",
     ),
 ];
 
@@ -373,6 +373,17 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
                 names(&got),
                 names(&want)
             ));
+        }
+        // spec 017 FR75: these are the files whose hashes the pack records.
+        let recorded = slean_pack::adapter::part_hashes_of(&pack, 0).unwrap_or_default();
+        let hash =
+            |(e, b): &(String, Vec<u8>)| (format!(".{e}"), slean_pack::records::lake_hash(b));
+        let mut hashes: Vec<(String, u64)> = got.iter().map(hash).collect();
+        for (suffix, h) in recorded {
+            hashes.retain(|x| *x != (suffix.to_owned(), h));
+        }
+        if !hashes.is_empty() {
+            return Err(at(&format!("recorded with other hashes: {hashes:?}")));
         }
         let size = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
         println!(

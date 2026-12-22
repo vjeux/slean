@@ -218,7 +218,7 @@ pub(crate) fn run(
         Prod::new(ir_sig_file, mk_ir_sig_data(&env)?),
         Prod::new(FilePath::mk(LString::new(ir_file)), mk_ir_data(&env)?),
     ]);
-    slean_lean::env::module_data::save_module_data_parts(&main_ir, &parts)?;
+    slean_lean::env::module_data::save_module_data_parts_own(&main_ir, &parts)?;
     let out = match lean_types::externs::init::system::io::mk(
         &FilePath::mk(LString::new(c_file)),
         IO_MODE_WRITE,
