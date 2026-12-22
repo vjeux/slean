@@ -1034,24 +1034,25 @@ impl SimpHost for MetaCtx<'_> {
     fn simp_match_eqns(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         n: NameId,
-    ) -> slean_kernel::R<Option<Vec<SimpThm>>> {
+    ) -> slean_kernel::R<Vec<SimpThm>> {
         use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
         use lean_types::lean::meta::r#match::match_eqs_ext::{
             MatchEqns, MatchEqnsApi as _, MatchEqnsExtState, MatchEqnsExtStateApi as _,
         };
-        use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
-        if !seed(chk).use_def_eq_attr {
-            return Ok(None);
-        }
         let name = chk.ctx.name_obj(&chk.st, n);
+        let r = foreign::Realize::MatchEqns(name.clone());
+        let by_attr = seed(chk).use_def_eq_attr;
         let base = crate::core::modifiers::mk_private_name(&chk.ctx.env, name.clone());
         let splitter = crate::meta_match::match_::match_eqs::splitter_name(&base);
-        if !crate::env::environment::contains_on_branch(&chk.ctx.env, &splitter) {
+        if !crate::env::environment::contains_on_branch(&chk.ctx.env, &splitter)
+            || !by_attr && foreign::eqns_of(&r).is_none()
+        {
             // `Match.getEquationsFor` realizes them here (`realizeConst`), at each use while the
             // splitter is not on this branch, and then reads them from the extension's state: a
             // realization the matcher's own context made earlier leaves the splitter off a branch
             // that realizes it again (a `realizeConst` action's), the equations found all the same.
-            foreign::realize_here(chk, &foreign::Realize::MatchEqns(name.clone()))?;
+            // With `backward.dsimp.useDefEqAttr` off, `isRflTheorem` reads the proofs: there too.
+            foreign::realize_here(chk, &r)?;
         }
         let env = chk.ctx.env.clone();
         let ext = crate::lean_globals::lean::meta::r#match::match_eqs_ext::MATCH_EQNS_EXT.get();
@@ -1078,32 +1079,24 @@ impl SimpHost for MetaCtx<'_> {
             &map,
             name,
         );
-        let Some(eqns) = found.get().cloned() else {
-            return Ok(None);
+        let eqns = if by_attr {
+            use crate::lean_globals::lean::def_eq_attrib::{BACKWARD_DEFEQ_ATTR, DEFEQ_ATTR};
+            found.get().map(|eqns| -> foreign::Eqns {
+                let eqns = eqns.eqn_names().iter().map(|eqn| {
+                    let defeq =
+                        |attr| crate::env::attributes::has_tag(attr, env.clone(), eqn.clone());
+                    let rfl = defeq(DEFEQ_ATTR.get());
+                    (eqn.clone(), rfl, rfl || defeq(BACKWARD_DEFEQ_ATTR.get()))
+                });
+                eqns.collect()
+            })
+        } else {
+            foreign::eqns_of(&r).flatten()
         };
-        let mut out = Vec::new();
-        for eqn in eqns.eqn_names().iter() {
-            let defeq = |attr| crate::env::attributes::has_tag(attr, env.clone(), eqn.clone());
-            let rfl = defeq(crate::lean_globals::lean::def_eq_attrib::DEFEQ_ATTR.get());
-            let backward_rfl =
-                rfl || defeq(crate::lean_globals::lean::def_eq_attrib::BACKWARD_DEFEQ_ATTR.get());
-            let origin = Origin::decl(eqn.clone(), true, false);
-            let o = origin_ref(seed(chk), &origin);
-            let c = chk.ctx.name_id(&mut chk.st, eqn);
-            let ls = chk.st.intern_levels(&[]);
-            let proof = chk.st.mk_const(c, ls);
-            out.push(SimpThm {
-                thm: ThmRef(u32::MAX),
-                level_params: Vec::new(),
-                priority: slean_meta_arena::DEFAULT_PRIORITY,
-                perm: false,
-                rfl,
-                backward_rfl,
-                origin: OriginRef(o),
-                proof: Some(proof),
-            });
+        match eqns {
+            Some(eqns) => Ok(eqn_theorems(chk, eqns)),
+            None => slean_meta_arena::decline("simp: simpMatch's equation theorems"),
         }
-        Ok(Some(out))
     }
 
     fn simp_record_fvar(chk: &mut slean_meta_arena::Checker<'_, Self>, x: ExprId) {
@@ -1157,6 +1150,20 @@ impl SimpHost for MetaCtx<'_> {
             }
             r => r,
         }
+    }
+
+    fn simp_builtin_instance(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        ty: ExprId,
+    ) -> Option<ExprId> {
+        // (each of the table's classes is a closed term)
+        let t = chk.st.expr(ty);
+        if t.has_fvar() || t.has_mvar() {
+            return None;
+        }
+        let ty = super::encode(chk, ty, &mut FxHashMap::default())?;
+        let inst = crate::sym::synth_instance::get_builtin_instance_q(&ty);
+        chk.ctx.dec.expr(&mut chk.st, inst.get()?.as_obj())
     }
 
     fn simp_skip_assigned_instances(chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
@@ -1247,37 +1254,15 @@ impl SimpHost for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         n: NameId,
     ) -> slean_kernel::R<Option<Vec<SimpThm>>> {
-        use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
-        let name = chk.ctx.name_obj(&chk.st, n);
-        if foreign::ground_eqns(&name).is_none() {
+        let r = foreign::Realize::Eqns(chk.ctx.name_obj(&chk.st, n));
+        if foreign::eqns_of(&r).is_none() {
             // `getEqnsFor?` may make them.
-            foreign::realize_here(chk, &foreign::Realize::Eqns(name.clone()))?;
+            foreign::realize_here(chk, &r)?;
         }
-        let Some(known) = foreign::ground_eqns(&name) else {
+        let Some(known) = foreign::eqns_of(&r) else {
             return slean_meta_arena::decline("simp: sevalGround's equation theorems");
         };
-        let Some(eqns) = known else {
-            return Ok(None);
-        };
-        let mut out = Vec::with_capacity(eqns.len());
-        for (eqn, rfl, backward_rfl) in eqns {
-            let origin = Origin::decl(eqn.clone(), true, false);
-            let o = origin_ref(seed(chk), &origin);
-            let c = chk.ctx.name_id(&mut chk.st, &eqn);
-            let ls = chk.st.intern_levels(&[]);
-            let proof = chk.st.mk_const(c, ls);
-            out.push(SimpThm {
-                thm: ThmRef(u32::MAX),
-                level_params: Vec::new(),
-                priority: slean_meta_arena::DEFAULT_PRIORITY,
-                perm: false,
-                rfl,
-                backward_rfl,
-                origin: OriginRef(o),
-                proof: Some(proof),
-            });
-        }
-        Ok(Some(out))
+        Ok(known.map(|eqns| eqn_theorems(chk, eqns)))
     }
 
     fn simp_methods_dstep(
@@ -1671,7 +1656,7 @@ fn promote_at(
     // `sevalGround`'s equation theorems realized for an earlier top-level call are found again
     // (the environment may have moved on).
     if !foreign::in_closure() {
-        foreign::forget_ground_eqns();
+        foreign::forget_eqns();
         foreign::forget_congr_realized();
         // spec 044 FR3: a top-level call starts from nothing an unwound call left untaken
         foreign::forget_thrown();
@@ -3261,6 +3246,32 @@ fn fvars_within(
         }
     }
     true
+}
+
+/// Equation theorems as `simpMatchCore` and `sevalGround` make them simp theorems: `.decl eqn`, the
+/// constant as its proof.
+fn eqn_theorems(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    eqns: foreign::Eqns,
+) -> Vec<SimpThm> {
+    use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
+    let theorem = |(eqn, rfl, backward_rfl): (Name, bool, bool)| {
+        let o = origin_ref(seed(chk), &Origin::decl(eqn.clone(), true, false));
+        let c = chk.ctx.name_id(&mut chk.st, &eqn);
+        let ls = chk.st.intern_levels(&[]);
+        let proof = chk.st.mk_const(c, ls);
+        SimpThm {
+            thm: ThmRef(u32::MAX),
+            level_params: Vec::new(),
+            priority: slean_meta_arena::DEFAULT_PRIORITY,
+            perm: false,
+            rfl,
+            backward_rfl,
+            origin: OriginRef(o),
+            proof: Some(proof),
+        }
+    };
+    eqns.into_iter().map(theorem).collect()
 }
 
 /// The index of `origin` among the call's origins (`Origin`'s `BEq` among those of its hash),

@@ -1033,7 +1033,7 @@ fn subst_expr_mvars<C: ArenaCtx>(
 }
 
 /// `e.headBeta`
-pub(crate) fn head_beta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+pub fn head_beta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     if chk.st.expr(e).kind() != slean_term::ExprKind::App
         || !is_head_beta_target_fn(chk, chk.st.app_head(e))
     {
@@ -1044,7 +1044,7 @@ pub(crate) fn head_beta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Exp
 }
 
 /// `isHeadBetaTargetFn false f`
-fn is_head_beta_target_fn<C: ArenaCtx>(chk: &Checker<'_, C>, f: ExprId) -> bool {
+pub(crate) fn is_head_beta_target_fn<C: ArenaCtx>(chk: &Checker<'_, C>, f: ExprId) -> bool {
     match chk.st.expr_view(f) {
         ExprView::Lam(..) => true,
         ExprView::MData(_, b) => is_head_beta_target_fn(chk, b),

@@ -11,14 +11,13 @@ use lean_types::lean::meta::tactic::simp::types::State as SimpState;
 thread_local! {
     /// How many closures the engine is running: their resolutions are Lean's ([`realize_here`]).
     static IN_CLOSURE: Cell<u32> = const { Cell::new(0) };
-    /// `sevalGround`'s equation theorems (`getEqnsFor?`, each with `isRflTheorem` and
-    /// `isBackwardRflTheorem`), by constant, as their realization found them for the call
-    /// ([`Realize::Eqns`]), forgotten when the next top-level call starts ([`forget_ground_eqns`]).
     /// The `congr_simp` theorems whose reserved name action ran for the native simp's top-level
     /// call, made or not (`mkCongrSimpForConst?` is `none` where it threw or made nothing),
     /// forgotten when the next top-level call starts ([`forget_congr_realized`]).
     static CONGR_REALIZED: std::cell::RefCell<Vec<Name>> = const { std::cell::RefCell::new(Vec::new()) };
-    static GROUND_EQNS: std::cell::RefCell<Vec<(Name, Option<Vec<(Name, bool, bool)>>)>> =
+    /// The equation theorems of what was realized for the call ([`Realize::Eqns`],
+    /// [`Realize::MatchEqns`]), forgotten when the next top-level call starts ([`forget_eqns`]).
+    static EQNS: std::cell::RefCell<Vec<(Realize, Option<Eqns>)>> =
         const { std::cell::RefCell::new(Vec::new()) };
     /// The exception a closure the run called threw, which unwinds the engine
     /// (`slean_meta_arena::throw_lean`) to the run's caller, who throws it ([`take_thrown`]),
@@ -27,20 +26,36 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
-/// `sevalGround`'s equation theorems of `n` ([`GROUND_EQNS`]): `None` where not realized yet.
-pub(super) fn ground_eqns(n: &Name) -> Option<Option<Vec<(Name, bool, bool)>>> {
-    GROUND_EQNS.with(|g| {
-        g.borrow()
-            .iter()
-            .rev()
-            .find(|(m, _)| m == n)
-            .map(|(_, k)| k.clone())
+/// Equation theorems, each with `isRflTheorem` and `isBackwardRflTheorem`.
+pub(super) type Eqns = Vec<(Name, bool, bool)>;
+
+/// The equation theorems realizing `r` found ([`EQNS`]): `None` where it has not been yet for this
+/// call.
+pub(super) fn eqns_of(r: &Realize) -> Option<Option<Eqns>> {
+    EQNS.with(|k| {
+        let k = k.borrow();
+        let of = k.iter().rev().find(|(of, _)| of == r);
+        of.map(|(_, eqns)| eqns.clone())
     })
 }
 
-/// Forgets [`GROUND_EQNS`]: a top-level call starts (the environment may have moved on).
-pub(super) fn forget_ground_eqns() {
-    GROUND_EQNS.with(|g| g.borrow_mut().clear());
+/// Forgets [`EQNS`]: a top-level call starts (the environment may have moved on).
+pub(super) fn forget_eqns() {
+    EQNS.with(|k| k.borrow_mut().clear());
+}
+
+/// `eqns` with `isRflTheorem` and `isBackwardRflTheorem` of each.
+fn with_rfl(
+    m: &mut lean_types::monad::MetaM<'_>,
+    eqns: impl IntoIterator<Item = Name>,
+) -> crate::meta::imports::MetaResult<Eqns> {
+    use crate::simp::simp_theorems::{is_backward_rfl_theorem, is_rfl_theorem};
+    let eqns = eqns.into_iter().map(|eqn| {
+        let rfl = is_rfl_theorem(m.inner_mut(), &eqn)?;
+        let backward = is_backward_rfl_theorem(m.inner_mut(), &eqn)?;
+        Ok((eqn, rfl, backward))
+    });
+    eqns.collect()
 }
 
 /// Whether the reserved name action of `thm` (a `congr_simp` theorem) ran for this top-level
@@ -115,13 +130,15 @@ pub(super) fn keep_thrown(ex: lean_types::lean::exception::Exception) {
 
 /// A constant the engine needs where Meta's call realizes it (`realizeConst`), which the
 /// environment does not have yet.
+#[derive(Clone, PartialEq)]
 pub(crate) enum Realize {
     /// `mkCongrSimpForConst?`'s theorem (`f.congr_simp`), by its reserved name's action.
     CongrSimp(Name),
-    /// `Match.getEquationsFor`'s equation theorems and splitter of the matcher.
+    /// `Match.getEquationsFor`'s equation theorems and splitter of the matcher, the theorems kept
+    /// for the run ([`eqns_of`]).
     MatchEqns(Name),
     /// `withDefault <| getEqnsFor? n`'s equation theorems (`sevalGround`), kept for the run
-    /// ([`ground_eqns`]).
+    /// ([`eqns_of`]).
     Eqns(Name),
 }
 
@@ -149,28 +166,17 @@ pub(super) fn realize(
             CONGR_REALIZED.with(|c| c.borrow_mut().push(thm.clone()));
         }
         Realize::MatchEqns(matcher) => {
-            crate::meta_match::match_::match_eqs::get_equations_for_impl(m, matcher)?;
+            use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsApi as _;
+            let found = crate::meta_match::match_::match_eqs::get_equations_for_impl(m, matcher)?;
+            let eqns = with_rfl(m, found.eqn_names().iter().cloned())?;
+            EQNS.with(|k| k.borrow_mut().push((r.clone(), Some(eqns))));
         }
         Realize::Eqns(n) => {
             let eqns = m.with_transparency(crate::meta::basic::TransparencyMode::Default, |m| {
                 crate::meta::eqns::get_eqns_for_q(m, n)
             })?;
-            let known = match eqns {
-                None => None,
-                Some(eqns) => {
-                    let mut out = Vec::with_capacity(eqns.len());
-                    for eqn in eqns {
-                        let rfl = crate::simp::simp_theorems::is_rfl_theorem(m.inner_mut(), &eqn)?;
-                        let backward = crate::simp::simp_theorems::is_backward_rfl_theorem(
-                            m.inner_mut(),
-                            &eqn,
-                        )?;
-                        out.push((eqn, rfl, backward));
-                    }
-                    Some(out)
-                }
-            };
-            GROUND_EQNS.with(|g| g.borrow_mut().push((n.clone(), known)));
+            let eqns = eqns.map(|eqns| with_rfl(m, eqns)).transpose()?;
+            EQNS.with(|k| k.borrow_mut().push((r.clone(), eqns)));
         }
     }
     Ok(())
