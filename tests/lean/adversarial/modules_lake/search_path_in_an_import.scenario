@@ -1,0 +1,37 @@
+A module file that an initializer makes and removes while a file's import runs it: what the search path says
+of it there is what is there then.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Up"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_lib]]
+name = "Up"
+globs = ["Up.+"]
+--! file Adv/Early.lean
+import Lean
+open Lean System
+/-- What the search path said while the import ran. -/
+initialize Adv.said : Array String ← IO.FS.withTempDir fun dir => do
+  let sp : Lean.SearchPath := [dir]
+  let look (what : String) : IO String := do
+    let short (p : Option FilePath) := (p.bind (·.fileName)).getD "none"
+    let file ← sp.findModuleWithExt "olean" `Foo
+    let any ← sp.findWithExt "olean" `Foo
+    let all ← sp.findAllWithExt "olean"
+    return s!"{what}: {short file} {short any} {all.filterMap (·.fileName)}"
+  let nothing ← look "nothing"
+  IO.FS.writeFile (dir / "Foo.olean") "x"
+  let made ← look "made"
+  IO.FS.removeFile (dir / "Foo.olean")
+  return #[nothing, made, ← look "removed"]
+--! file Up/Use.lean
+import Adv.Early
+#eval Adv.said
+--! probe
+#eval Adv.said
+--! step nothing changed
