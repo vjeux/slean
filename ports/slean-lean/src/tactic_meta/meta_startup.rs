@@ -818,7 +818,6 @@ fn add_builtin_cbv_simproc(
     decl: lean_types::init::prelude::Name,
     stx: &lean_types::init::prelude::Syntax,
 ) -> CoreR<()> {
-    use lean_types::init::prelude::{Name, NameApi as _};
     use crate::core::rt::views::*;
     let phase = crate::tactic_meta::meta::tactic::cbv::cbv_simproc::parse_cbv_simproc_phase(
         &crate::tactic::syntax::arg(stx, 1),
@@ -837,7 +836,10 @@ fn add_builtin_cbv_simproc(
     run_meta(c, |m| {
         let init_decl_name = crate::env::core_m_ops::mk_fresh_user_name(
             m.inner_mut(),
-            Name::str(decl.clone(), lean_obj::LString::new("declare")),
+            slean_init::core_data::init::prelude::name_append(
+                decl.clone(),
+                crate::data::names::name(&["declare"]),
+            ),
         )?;
         crate::compiler_ir::compiler::init_attr::declare_builtin(m.inner_mut(), init_decl_name, val)
             .map(|_| ())
