@@ -102,7 +102,7 @@ pub fn version_cache_file(dir: &Path) -> PathBuf {
 /// The identity [`lean_version_line`] keeps the binary at `lean`'s line under: its device, inode,
 /// size, modification and change times, so another binary at the same path is asked again.
 pub fn version_key(lean: &Path) -> Option<String> {
-    let m = std::fs::metadata(lean).ok()?;
+    let m = slean_base::observe::metadata(lean).ok()?;
     let id = slean_olean::archive::FileId::of_metadata(&m);
     Some(format!(
         "{} {} {} {}.{} {}.{}",

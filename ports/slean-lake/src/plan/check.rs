@@ -8,7 +8,7 @@ use slean_base::sync::Mutex;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-fn path_of(bytes: &[u8]) -> &Path {
+pub(super) fn path_of(bytes: &[u8]) -> &Path {
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStrExt;
@@ -22,6 +22,25 @@ fn path_of(bytes: &[u8]) -> &Path {
 
 fn show(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
+}
+
+/// When the file at `path` was last read (`follow`: through a symbolic link).
+fn accessed(path: &Path, follow: bool) -> Option<(i64, i64)> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        let md = if follow {
+            std::fs::metadata(path)
+        } else {
+            std::fs::symlink_metadata(path)
+        };
+        md.ok().map(|md| (md.atime(), md.atime_nsec()))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (path, follow);
+        None
+    }
 }
 
 /// Whether every observation of `plan` still holds for `cmd` but changed root sources (spec 031
@@ -72,6 +91,11 @@ pub(super) fn holds(plan: &Plan, cmd: &Command) -> Result<Vec<Vec<u8>>, String> 
         let now = std::fs::canonicalize(path_of(path)).ok();
         if now.as_ref().map(|p| p.as_os_str().as_encoded_bytes()) != real.as_deref() {
             return Err(format!("{}'s real path changed", show(path)));
+        }
+    }
+    for (path, follow, at) in &plan.accessed {
+        if accessed(path_of(path), *follow) != Some(*at) {
+            return Err(format!("{} was read since", show(path)));
         }
     }
     for (path, names) in &plan.lists {
