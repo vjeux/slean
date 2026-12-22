@@ -1,7 +1,7 @@
 //! Derived Meta contexts, memoized by the identity of the context they derive from.
 //!
 //! `withConfig`-style combinators (`whnfCoreAtDefEq`'s projection mode, `withInferTypeConfig`,
-//! `isDefEq`'s β/ι/ζ/projection configuration, `tryUnificationHints`' configuration,
+//! `isDefEq`'s β/ι/ζ/projection configuration,
 //! `withTransparency`, `withIncRecDepth`) copy the Meta or Core context on every call to change
 //! one field. Lean compiles the same `withReader` to an allocation per call. Simp's rewriting runs
 //! these combinators millions of times under a handful of contexts: on core/simp, Meta.Context
@@ -41,8 +41,7 @@ macro_rules! site_memos {
 }
 
 site_memos!(
-    DERIVED_1, DERIVED_2, DERIVED_3, DERIVED_4, DERIVED_T0, DERIVED_T1, DERIVED_T2, DERIVED_T3,
-    DERIVED_T4, DERIVED_T5,
+    DERIVED_3, DERIVED_T0, DERIVED_T1, DERIVED_T2, DERIVED_T3, DERIVED_T4, DERIVED_T5,
 );
 
 thread_local! {
@@ -55,10 +54,7 @@ thread_local! {
 /// The memo of the Meta derivation `key` (see [`Site`] and [`transparency_key`]).
 fn site_memo(key: usize) -> Option<&'static std::thread::LocalKey<SiteMemo<MetaContext>>> {
     Some(match key {
-        1 => &DERIVED_1,
-        2 => &DERIVED_2,
         3 => &DERIVED_3,
-        4 => &DERIVED_4,
         16 => &DERIVED_T0,
         17 => &DERIVED_T1,
         18 => &DERIVED_T2,
@@ -81,8 +77,6 @@ fn counted<T>(derive: impl FnOnce() -> T) -> (T, u64) {
 pub(crate) enum Site {
     /// `withInferTypeConfig`: at least default transparency, then its configuration.
     InferTypeConfig = 3,
-    /// `tryUnificationHints`' `withConfig (fun _ => config)`.
-    UnificationHints = 4,
     /// `withIncRecDepth`'s Core context (`currRecDepth + 1`), in its own memo.
     IncRecDepth = 5,
 }
