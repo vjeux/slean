@@ -319,6 +319,15 @@ fn ir_size(b: &FnBody) -> usize {
     n
 }
 
+/// spec 015 FR79: whether `f` is an extern that the interpreter finds no native code of.
+fn lacks_native_code(env: &dyn JitEnv, f: &Name) -> bool {
+    !env.stock_links(f)
+        && env.signature(f).is_some_and(|d| d.ext().is_some())
+        && env
+            .native(f, &mangled_boxed_name(&env.symbol_stem(f)))
+            .is_null()
+}
+
 /// Compiles the batch of [`compile_hot`]: the number of functions compiled and their IR size, or
 /// `None` when the environment does not give the declaration of `code` now.
 fn hot_batch(
@@ -378,6 +387,16 @@ fn hot_batch(
         if !env.compiles(&d) {
             if id == code.id {
                 return Err("a name in its body is another module's here".into());
+            }
+            continue;
+        }
+        // spec 015 FR79: evaluating an extern without native code is an error, which goes back
+        // through the interpreter's frames to its handler and cannot through compiled ones.
+        let mut called = Vec::new();
+        body.callees(&mut called);
+        if let Some(f) = called.iter().find(|f| lacks_native_code(&**env, f)) {
+            if id == code.id {
+                return Err(format!("{f} has no native code"));
             }
             continue;
         }
@@ -496,11 +515,14 @@ fn keep(jit: Jit) {
 /// so it never calls itself. `None` for an extern without a C function this process has, or
 /// without a boxed version.
 pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> Option<usize> {
+    // spec 015 FR78: what is compiled is the function this environment gives the name, `code` itself.
+    if code.scope != Scope::Env && !env.gives(code.scope, &code.name) {
+        return None;
+    }
     let d = env.signature(&code.name)?;
     let Some(ExternEntry::Standard(_, sym)) = c_extern_entry(d.ext()?) else {
         return None;
     };
-    // (the library's by its code: this environment need not have its name)
     let native = match code.scope {
         Scope::Library => abi::lookup_library(sym),
         _ => abi::lookup_native(sym),
@@ -1465,6 +1487,14 @@ impl Jit {
         c_name_of(&*self.env, d)
     }
 
+    /// spec 015 FR79: the C function that a call of `f`, declared `d`, is in the code made here: in object
+    /// code the one its declaration names, which the program is linked with; in code compiled just in time
+    /// that one only for a declaration of Lean's library. Whatever computes something in place of such a
+    /// call asks this too, as the declaration's definition may say something else.
+    fn c_function<'d>(&self, f: &Name, d: &'d Signature) -> Option<&'d str> {
+        (d.c_symbol()).filter(|_| self.is_aot() || self.env.stock_links(f))
+    }
+
     /// How to call `f`, declaring it in the module if needed; `caller` calls it (the probe log names
     /// it with a miss, spec 015 FR17).
     fn callee(&mut self, f: &Name, caller: FnId) -> Result<Callee, String> {
@@ -1503,26 +1533,27 @@ impl Jit {
         if self.is_aot() {
             return self.aot_callee(f, decl);
         }
-        if let Some(ext) = decl.ext() {
+        if decl.ext().is_some() {
             // An `extern` with a C function: inline when `lean.h` defines it inline and we have
             // its lowering, else call it directly if this process has it as a symbol
             // (static-inline functions of `lean.h` are not symbols), else through the boxed
             // wrapper Lean compiled for it.
-            if let Some(ExternEntry::Standard(_, sym)) = c_extern_entry(ext) {
-                if ops::has_inline(sym) {
-                    return Ok(Callee::Inline {
-                        cname: sym.clone(),
-                        decl,
-                    });
+            //
+            // spec 015 FR79: for an extern of Lean's library ([`Jit::c_function`]). Any other is what the
+            // interpreter finds, a wrapper or nothing, whatever C function it names: its definition may say
+            // something else than the C function computes, which stock Lean never runs for it.
+            if let Some(sym) = self.c_function(f, &decl).map(str::to_string) {
+                if ops::has_inline(&sym) {
+                    return Ok(Callee::Inline { cname: sym, decl });
                 }
-                if !self.env.native_c(f, sym).is_null() {
+                if !self.env.native_c(f, &sym).is_null() {
                     // A C function with the declaration's own symbol takes every parameter, as
                     // the declarations Lean compiles do and as the interpreter calls it (spec 015
                     // FR1); any other C function takes Lean's C convention, without the
                     // irrelevant parameters.
-                    let extern_c = *sym != self.c_name(&decl);
+                    let extern_c = sym != self.c_name(&decl);
                     let sig = self.signature(&decl, extern_c);
-                    let func = self.declare_import(sym, &sig)?;
+                    let func = self.declare_import(&sym, &sig)?;
                     return Ok(Callee::Direct {
                         func,
                         decl,
@@ -2536,9 +2567,9 @@ enum NatOp {
     ByteGet,
 }
 
-/// The [`NatOp`] a call of `f` is, if any: by the C function its declaration says it is.
-fn nat_op(env: &dyn JitEnv, f: &Name) -> Option<NatOp> {
-    match env.signature(f)?.c_symbol()? {
+/// The [`NatOp`] a call of `f` is, if any: by the C function it is ([`Jit::c_function`]).
+fn nat_op(jit: &Jit, f: &Name) -> Option<NatOp> {
+    match jit.c_function(f, &jit.env.signature(f)?)? {
         "lean_nat_add" => Some(NatOp::Add),
         "lean_nat_dec_le" => Some(NatOp::DecLe),
         "lean_nat_dec_lt" => Some(NatOp::DecLt),
@@ -2549,14 +2580,14 @@ fn nat_op(env: &dyn JitEnv, f: &Name) -> Option<NatOp> {
 }
 
 /// The [`NatDef`] of a variable bound to `e`, if any.
-fn nat_def(env: &dyn JitEnv, e: &Expr) -> Option<NatDef> {
+fn nat_def(jit: &Jit, e: &Expr) -> Option<NatDef> {
     match e {
         Expr::Lit(LitVal::Num(n), _) => n.to_u64().filter(|&k| k < 1 << 62).map(NatDef::Lit),
         Expr::Fap(f, ys) => {
             let [Arg::Var(x), y] = ys.as_slice() else {
                 return None;
             };
-            match (nat_op(env, f)?, y) {
+            match (nat_op(jit, f)?, y) {
                 (NatOp::Add, Arg::Var(y)) => Some(NatDef::Add(*x, *y)),
                 (NatOp::DecLe | NatOp::DecLt, _) => Some(NatDef::Below(*x)),
                 _ => None,
@@ -2591,7 +2622,7 @@ impl Translator<'_, '_> {
             match i {
                 Instr::Vdecl(x, t, e) => {
                     self.var(*x, t);
-                    if let Some(d) = nat_def(&*self.jit.env, e) {
+                    if let Some(d) = nat_def(self.jit, e) {
                         self.defs.insert(*x, d);
                     }
                 }
@@ -3764,7 +3795,7 @@ impl Translator<'_, '_> {
         if self.jit.charges_interpreter_boxing() || self.facts.small.is_empty() {
             return None;
         }
-        let op = nat_op(&*self.jit.env, f)?;
+        let op = nat_op(self.jit, f)?;
         let small = |t: &Self, a: &Arg| match a {
             Arg::Var(v) => t.facts.small.get(v).copied(),
             Arg::Erased => None,
@@ -5677,11 +5708,18 @@ mod test_env {
     pub(super) struct Decls(
         FxMap<Name, Arc<Decl>>,
         slean_base::sync::Mutex<FxMap<FnId, Arc<Code>>>,
+        /// Whether they are of a library stock Lean's process has the native code of.
+        bool,
     );
 
     impl Decls {
         pub(super) fn new(decls: FxMap<Name, Arc<Decl>>) -> Self {
-            Decls(decls, Default::default())
+            Decls(decls, Default::default(), true)
+        }
+
+        /// Declarations of a module whose IR stock Lean interprets.
+        pub(super) fn interpreted(decls: FxMap<Name, Arc<Decl>>) -> Self {
+            Decls(decls, Default::default(), false)
         }
     }
 
@@ -5695,6 +5733,9 @@ mod test_env {
                     .or_insert_with(|| Arc::new(crate::code::compile(d).unwrap()))
                     .clone(),
             )
+        }
+        fn stock_links(&self, _: &Name) -> bool {
+            self.2
         }
         fn symbol_stem(&self, f: &Name) -> String {
             f.mangle("l_")
@@ -5855,6 +5896,40 @@ mod extern_boxed_tests {
             STRING.store(s as usize, std::sync::atomic::Ordering::SeqCst);
             let r = size_and(abi::lean_box(0), s, abi::lean_box(1));
             assert_eq!(abi::lean_unbox(r), 1001);
+        }
+    }
+
+    /// spec 015 FR79: compiled code calls the C function an extern names only where stock Lean's process
+    /// has the code of the extern's module; elsewhere it asks the interpreter, which has none. The C
+    /// function may be one the compiler has inline (an addition), or one of the process.
+    #[test]
+    fn an_extern_of_an_interpreted_module_is_not_its_c_function() {
+        abi::register_symbol("extern_test_add_small", add_small as *const () as usize);
+        for sym in ["lean_nat_add", "extern_test_add_small"] {
+            let f = Name::from_dotted("Own.f");
+            let decls = || {
+                let params = vec![p(1, IrType::Object), p(2, IrType::Object)];
+                extern_and_boxed("Own.f", sym, params, IrType::Object)
+                    .into_iter()
+                    .collect::<FxMap<_, _>>()
+            };
+            let callee = |env: Decls| {
+                let env = Arc::new(env);
+                let mut jit = Jit::new_tier(env.clone(), env, false).unwrap();
+                // (an addition is computed in place of its call, spec 015 FR46)
+                let adds = nat_op(&jit, &f).is_some();
+                match jit.callee(&f, intern(&f)).unwrap() {
+                    Callee::Interp(_) if !adds => "the interpreter",
+                    Callee::Inline { .. } | Callee::Direct { .. } => "the C function",
+                    _ => "something else",
+                }
+            };
+            assert_eq!(
+                callee(Decls::interpreted(decls())),
+                "the interpreter",
+                "{sym}"
+            );
+            assert_eq!(callee(Decls::new(decls())), "the C function", "{sym}");
         }
     }
 }

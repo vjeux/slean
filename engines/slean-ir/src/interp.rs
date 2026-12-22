@@ -396,11 +396,12 @@ pub trait Env {
         None
     }
 
-    /// Whether stock Lean's `lean` links the native code of the module declaring `f` (Init, Std
-    /// and Lean: [`stock_library_module`]), so that its interpreter finds the boxed wrapper of each
-    /// of the module's externs. Only such an extern runs its boxed version compiled just in time
-    /// when the wrapper is missing here ([`Env::extern_boxed`]); for any other, Lean reports the
-    /// missing native implementation, and so does slean (spec 015 FR1).
+    /// Whether `f` is a function of Lean's library, whose native code stock Lean's `lean` links, so that its
+    /// interpreter finds the boxed wrapper of each of its externs. Only such an extern is its C function
+    /// here: it runs its boxed version compiled just in time when the wrapper is missing
+    /// ([`Env::extern_boxed`]), and compiled code calls the C function ([`crate::jit`]). Any other is the
+    /// wrapper a loaded library has; without one Lean reports the missing native implementation, and so
+    /// does slean (spec 015 FR79).
     fn stock_links(&self, _f: &Name) -> bool {
         false
     }
@@ -2212,7 +2213,10 @@ impl Interp {
             true => self.env.module_has_native_code(&declared),
             false => code.scope == Scope::Library,
         };
-        if code.is_extern || (wants_native && may_have()) {
+        // (an extern's boxed wrapper has its name, spec 015 FR79: the one found is `code`'s only where
+        // the name is)
+        let wrapped = code.is_extern && (told || code.scope == Scope::Library);
+        if wrapped || (wants_native && may_have()) {
             // `ExplicitBoxing.requiresBoxedVersion`: a declaration without parameters has no
             // boxed version, so only its own symbol is looked up (spec 015 FR34: the lookup of a
             // symbol no process defines costs the dynamic linker a scan of every object).
@@ -2264,10 +2268,7 @@ impl Interp {
         // Init's or Std's compiled code defined runs its boxed version compiled just in time,
         // which calls the extern's C function directly (outside the lock: compiling looks up
         // other symbols).
-        if r.is_none()
-            && code.is_extern
-            && (code.scope == Scope::Library || self.env.stock_links(&code.name))
-        {
+        if r.is_none() && code.is_extern && self.env.stock_links(&code.name) {
             drop(lookups);
             r = self.env.extern_boxed(code).map(|addr| Native {
                 addr: addr as *mut c_void,

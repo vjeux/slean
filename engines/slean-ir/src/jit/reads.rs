@@ -187,6 +187,11 @@ impl Env for Recording {
         self.env.export_name(f)
     }
 
+    fn stock_links(&self, f: &Name) -> bool {
+        self.note(f, Question::Signature);
+        self.env.stock_links(f)
+    }
+
     fn has_init_attr(&self, f: &Name) -> bool {
         self.note(f, Question::Signature);
         self.env.has_init_attr(f)

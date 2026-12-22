@@ -1593,9 +1593,8 @@ impl<O: Objects> Env for LeanEnv<O> {
     }
 
     fn stock_links(&self, f: &Name) -> bool {
-        self.imported_module(f).is_some_and(|(_, m)| {
-            slean_ir::interp::stock_library_module(&self.module_init_symbol(&m).0)
-        })
+        // (by the module's place: a package may have a `Std.Extra`)
+        self.gives(Scope::Library, f)
     }
 
     fn owned(&self) -> Option<Arc<dyn Env>> {
