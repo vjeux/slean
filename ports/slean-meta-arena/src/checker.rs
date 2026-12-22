@@ -2461,7 +2461,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             match C::delta(self, t1)? {
                 crate::ctx::Delta::Kernel => {
                     if let Some(next) = self.unfold_definition(t1) {
-                        if self.unfolds.is_some() {
+                        if self.asks_cache_again(next) {
                             return self.whnf(next);
                         }
                         self.whnf_again()?;
@@ -2471,7 +2471,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     }
                 }
                 crate::ctx::Delta::To(next) => {
-                    if self.unfolds.is_some() {
+                    if self.asks_cache_again(next) {
                         return self.whnf(next);
                     }
                     self.whnf_again()?;
@@ -2480,6 +2480,17 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 crate::ctx::Delta::Stop => return Ok(t1),
             }
         }
+    }
+
+    /// Whether `whnfImp`, which calls itself on the unfolding `next`, looks for it in its cache there
+    /// and keeps its result (`useWHNFCache`: a term without variables, no predicate of the caller's
+    /// for what unfolds), so that a reduction that meets a term reduced before goes no deeper:
+    /// [`Checker::whnf`] does both. It also counts the unfoldings `diagnostics` shows.
+    fn asks_cache_again(&self, next: ExprId) -> bool {
+        self.unfolds.is_some()
+            || !self.st.expr(next).has_fvar()
+                && self.cacheable(next)
+                && !self.ctx.custom_can_unfold()
     }
 
     /// `whnfImp`'s call of itself on a definition's unfolding, which [`Checker::whnf_loop`] goes on
