@@ -1891,6 +1891,12 @@ mod tests {
     use std::cell::RefCell;
     use std::collections::HashMap;
 
+    /// Held by a test that collects commands, which are its session's, and all the tests' (they run in none).
+    fn collecting() -> slean_base::sync::MutexGuard<'static, ()> {
+        static COLLECTING: Mutex<()> = Mutex::new(());
+        COLLECTING.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// spec 031 FR96: a keyed read or write names a declaration by the fingerprint of its name
     /// (128-bit BLAKE3, node by node: `N\0` for the anonymous name, then each component over its
     /// parent's fingerprint), the one slean-leanobj's raw `name_fp` and every other recorder use
@@ -2460,6 +2466,7 @@ mod tests {
     /// only once every task released the frame.
     #[test]
     fn collected_commands_include_their_tasks_late_reads() {
+        let _turn = collecting();
         let (capture, enter, exit, release) = task_context_hooks();
         push_frame();
         record(Read::Option { name: 1 }, 7);
@@ -2494,6 +2501,7 @@ mod tests {
     #[test]
     fn a_collected_command_is_for_its_own_syntax_only() {
         use lean_obj::{LString, Value};
+        let _turn = collecting();
         let stx = LString::new("theorem t : True := trivial").into_obj();
         let equal = LString::new("theorem t : True := trivial").into_obj();
         push_frame();

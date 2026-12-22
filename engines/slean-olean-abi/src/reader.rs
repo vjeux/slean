@@ -2315,6 +2315,55 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// spec 011 FR32, spec 017 FR22: a file whose bytes change under each read of it, and whose identity doesn't
+    /// tell: what is used at last is walked, though the identity was recorded valid, and refused where it is
+    /// damaged. (Red first: the last read, whose beginning had changed too, was taken for what was recorded.)
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_file_that_never_stops_changing_is_walked() {
+        use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+        let shm = std::path::Path::new("/dev/shm");
+        let temp = std::env::temp_dir();
+        let dir = if shm.is_dir() { shm } else { &temp };
+        let path = dir.join(format!("slean-restless-{}.olean", std::process::id()));
+        std::fs::write(&path, region_of(b"x", 0x4000_0000)).unwrap();
+        let file = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .unwrap();
+        let mut map = slean_olean::archive::map_writable(&file).unwrap();
+        let path = path.to_str().unwrap();
+        import_ended();
+        let stop = AtomicBool::new(false);
+        let (begun, begins) = std::sync::mpsc::channel::<()>();
+        let taken = slean_base::sync::scope(|s| {
+            let stop = &stop;
+            s.spawn(move || {
+                map[HEADER_SIZE..].fill(0x12);
+                begun.send(()).unwrap();
+                while !stop.load(Relaxed) {
+                    for damage in [0x13, 0x12] {
+                        std::hint::black_box(&mut map)[HEADER_SIZE..].fill(damage);
+                    }
+                }
+            });
+            begins.recv().unwrap();
+            let read = |_: &u32| {
+                let id = FileId::of_path(path.as_bytes()).unwrap();
+                crate::valid_cache::note(&id, Policy::DATA, &crate::valid_cache::NO_DIGEST);
+                // SAFETY: a region of the test's own, which nothing looks into.
+                let r = unsafe { read_file_with(path, vec![], Policy::DATA) };
+                !r.is_err_and(|e| e.contains(REFUSED))
+            };
+            let taken = (0..5000).find(read);
+            stop.store(true, Relaxed);
+            taken
+        });
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(taken, None, "a read that was not walked");
+    }
+
     /// spec 044 FR22: what one import asked of a file, its identity or its bytes, answers for every import
     /// that had begun, and for no later one, nor for a read that is no import's.
     #[test]
