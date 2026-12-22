@@ -323,13 +323,12 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>, bool)> {
             extensions_numbered_apart("def Lean.data : Data := { ext := mine, scale := 10 }"),
             true,
         ),
-        // (with the library these four are wrong still, which is why it is off: DEC-6)
         (
             "such a constant, exported",
             extensions_numbered_apart(
                 "@[export co_data] def Lean.data : Data := { ext := mine, scale := 10 }",
             ),
-            false,
+            true,
         ),
         (
             "such a constant, made by an exported function",
@@ -337,8 +336,9 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>, bool)> {
                 "@[export co_make] def make (scale : Nat) : Data := { ext := mine, scale }\n\
                  def Lean.data : Data := make 10",
             ),
-            false,
+            true,
         ),
+        // (with the library these two are wrong still, which is why it is off: DEC-6)
         (
             "a dependency cleaned, then edited",
             dependency_left(vec![Lake(&["clean", "used"]), used("used/Used.lean", 5)]),
