@@ -669,15 +669,137 @@ pub fn abstract_mvars<C: SynthHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Ab
         mvars: Vec::new(),
         lmap: FxHashMap::default(),
         emap: FxHashMap::default(),
+        terms: FxHashMap::default(),
+        heartbeats: 0,
     };
-    let e = s.expr(chk, e)?;
+    let (e, heartbeats) = s.expr(chk, e)?;
     let expr = mk_lambda_fvars(chk, &s.fvars, e, false)?;
+    chk.ctx
+        .charge_heartbeats(heartbeats.saturating_add(s.heartbeats).min(1 << 40));
     Ok(AbstractResult {
         param_names: s.param_names,
         num_mvars: s.fvars.len(),
         mvars: s.mvars,
         expr,
     })
+}
+
+/// spec 001 FR5: the heartbeats Lean's `abstractMVars` pays for a node with metavariables, measured on
+/// terms of 100 and 1,100 of each: its walk's result, the node made anew, and again in `mkLambda`.
+fn abstract_heartbeats<C: SynthHost>(chk: &Checker<'_, C>, e: ExprId) -> u64 {
+    match chk.st.expr_view(e) {
+        ExprView::MVar(_) | ExprView::MData(..) | ExprView::Proj(..) => 2,
+        ExprView::Let(..) => 4,
+        ExprView::Const(_, ls) => {
+            let of = |&u: &LevelId| if chk.st.level(u).has_mvar() { 4 } else { 2 };
+            1 + chk.st.levels(ls).iter().map(of).sum::<u64>()
+        }
+        _ => 3,
+    }
+}
+
+/// A walk Lean makes over an answer as a tree (spec 001 FR5). `abstractMVars` keeps no memo, so
+/// its answer shares nothing, however much the term it came from shared; the engine hash-conses
+/// the same answer, and a walk over its graph would count a shared part once.
+#[derive(Clone, Copy, PartialEq)]
+enum TreeWalk {
+    /// `instantiateLevelParamsArray`: the nodes with a universe parameter.
+    Levels,
+    /// `instantiateRev`: the nodes with a loose bound variable to replace.
+    Loose,
+    /// An assignment's quick check and `typeOccursCheck`: the nodes with an expression
+    /// metavariable or a free variable.
+    Assignment,
+    /// The nodes of an answer's type that name one of its binders, which comparing the type
+    /// walks again for each metavariable it assigns.
+    Bound,
+}
+
+/// How many nodes [`TreeWalk`] visits in `e` as a tree, a shared part each time it occurs.
+fn tree_nodes<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, walk: TreeWalk) -> u64 {
+    fn go<C: ArenaCtx>(
+        chk: &Checker<'_, C>,
+        e: ExprId,
+        offset: u32,
+        walk: TreeWalk,
+        memo: &mut FxHashMap<(ExprId, u32), u64>,
+    ) -> u64 {
+        let n = chk.st.expr(e);
+        let visited = match walk {
+            TreeWalk::Levels => n.has_level_param(),
+            TreeWalk::Loose => n.loose_bvar_range() > offset,
+            TreeWalk::Assignment => n.has_expr_mvar() || n.has_fvar(),
+            TreeWalk::Bound => true,
+        };
+        if !visited {
+            return 0;
+        }
+        if let Some(&r) = memo.get(&(e, offset)) {
+            return r;
+        }
+        let mut r = match walk {
+            TreeWalk::Bound => u64::from(n.loose_bvar_range() > 0),
+            _ => 1,
+        };
+        let under = if walk == TreeWalk::Loose {
+            offset + 1
+        } else {
+            0
+        };
+        match chk.st.expr_view(e) {
+            ExprView::App(f, a) => {
+                r = r
+                    .saturating_add(go(chk, f, offset, walk, memo))
+                    .saturating_add(go(chk, a, offset, walk, memo));
+            }
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+                r = r
+                    .saturating_add(go(chk, t, offset, walk, memo))
+                    .saturating_add(go(chk, b, under, walk, memo));
+            }
+            ExprView::Let(_, t, v, b, _) => {
+                r = r
+                    .saturating_add(go(chk, t, offset, walk, memo))
+                    .saturating_add(go(chk, v, offset, walk, memo))
+                    .saturating_add(go(chk, b, under, walk, memo));
+            }
+            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => {
+                r = r.saturating_add(go(chk, x, offset, walk, memo));
+            }
+            _ => {}
+        }
+        memo.insert((e, offset), r);
+        r
+    }
+    go(chk, e, 0, walk, &mut FxHashMap::default())
+}
+
+/// The heartbeats of a telescope over the first `num` binders of `e` (spec 001 FR5): Lean
+/// instantiates each domain with the variables before it, and the body once, each walk a
+/// heartbeat a node with a loose bound variable (measured on stock Lean).
+fn telescope_heartbeats<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId, num: usize) -> u64 {
+    let mut r = 0u64;
+    let mut i = 0;
+    while i < num {
+        let ExprView::Lam(_, d, b, _) = chk.st.expr_view(e) else {
+            break;
+        };
+        if i > 0 {
+            r = r.saturating_add(tree_nodes(chk, d, TreeWalk::Loose));
+        }
+        e = b;
+        i += 1;
+    }
+    if i > 0 {
+        r = r.saturating_add(tree_nodes(chk, e, TreeWalk::Loose));
+    }
+    r
+}
+
+/// Charges `n` heartbeats for a walk over an answer as a tree, capped well past every limit:
+/// the counter itself wraps, so a term of 2^64 nodes would otherwise take heartbeats off it.
+fn charge_tree<C: ArenaCtx>(chk: &Checker<'_, C>, n: u64) {
+    chk.ctx.charge_heartbeats(n.min(1 << 40));
 }
 
 struct Abst {
@@ -689,6 +811,11 @@ struct Abst {
     mvars: Vec<ExprId>,
     lmap: FxHashMap<LevelId, LevelId>,
     emap: FxHashMap<ExprId, ExprId>,
+    /// Each term abstracted, and the heartbeats of its nodes with metavariables ([`abstract_heartbeats`]),
+    /// a shared one's each time it occurs: Lean walks it each time.
+    terms: FxHashMap<ExprId, (ExprId, u64)>,
+    /// The heartbeats of the abstracted metavariables' types.
+    heartbeats: u64,
 }
 
 impl Abst {
@@ -728,11 +855,24 @@ impl Abst {
         }
     }
 
-    fn expr<C: SynthHost>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
+    /// `abstractExprMVars e`, and its heartbeats ([`Abst::terms`]).
+    fn expr<C: SynthHost>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<(ExprId, u64)> {
         if !chk.st.expr(e).has_mvar() {
-            return Ok(e);
+            return Ok((e, 0));
         }
-        Ok(match chk.st.expr_view(e) {
+        if let ExprView::MVar(_) = chk.st.expr_view(e) {
+            return Ok((self.mvar(chk, e)?, abstract_heartbeats(chk, e)));
+        }
+        if let Some(&r) = self.terms.get(&e) {
+            return Ok(r);
+        }
+        let mut heartbeats = abstract_heartbeats(chk, e);
+        let mut part = |s: &mut Self, chk: &mut Checker<'_, C>, x: ExprId| -> R<ExprId> {
+            let (x, n) = s.expr(chk, x)?;
+            heartbeats = heartbeats.saturating_add(n);
+            Ok(x)
+        };
+        let r = match chk.st.expr_view(e) {
             ExprView::Sort(u) => {
                 let u = self.level(chk, u);
                 chk.st.mk_sort(u)
@@ -744,58 +884,64 @@ impl Abst {
                 chk.st.mk_const(c, ls)
             }
             ExprView::Proj(n, i, x) => {
-                let x = self.expr(chk, x)?;
+                let x = part(self, chk, x)?;
                 chk.st.mk_proj(n, i, x)
             }
             ExprView::App(f, a) => {
-                let (f, a) = (self.expr(chk, f)?, self.expr(chk, a)?);
+                let (f, a) = (part(self, chk, f)?, part(self, chk, a)?);
                 chk.st.mk_app(f, a)
             }
             ExprView::MData(m, x) => {
-                let x = self.expr(chk, x)?;
+                let x = part(self, chk, x)?;
                 chk.st.mk_mdata(m, x)
             }
             ExprView::Lam(n, d, b, bi) => {
-                let (d, b) = (self.expr(chk, d)?, self.expr(chk, b)?);
+                let (d, b) = (part(self, chk, d)?, part(self, chk, b)?);
                 chk.st.mk_lam(n, d, b, bi)
             }
             ExprView::Pi(n, d, b, bi) => {
-                let (d, b) = (self.expr(chk, d)?, self.expr(chk, b)?);
+                let (d, b) = (part(self, chk, d)?, part(self, chk, b)?);
                 chk.st.mk_pi(n, d, b, bi)
             }
             ExprView::Let(n, t, v, b, nd) => {
-                let (t, v, b) = (self.expr(chk, t)?, self.expr(chk, v)?, self.expr(chk, b)?);
+                let (t, v) = (part(self, chk, t)?, part(self, chk, v)?);
+                let b = part(self, chk, b)?;
                 chk.st.mk_let(n, t, v, b, nd)
             }
-            ExprView::MVar(_) => {
-                if !C::mvar_at_depth(chk, e) {
-                    return Ok(e);
-                }
-                if let Some(&x) = self.emap.get(&e) {
-                    return Ok(x);
-                }
-                crate::ensure_mvar(chk, e);
-                let Some(ty) = chk.ctx.mctx().decl(e).map(|d| d.ty) else {
-                    return decline("abstractMVars: a metavariable without a declaration");
-                };
-                let ty = inst(chk, ty);
-                let ty = self.expr(chk, ty)?;
-                let user = C::mvar_user_name(chk, e);
-                let name = if user == NameId::ANONYMOUS {
-                    // `(`x).appendIndexAfter fvars.size`
-                    append_index_after(chk, self.x, self.fvars.len() as u64)
-                } else {
-                    user
-                };
-                // `mkFreshFVarId`
-                let x = crate::fresh_local(chk, name, ty, BinderInfo::Default, None);
-                self.emap.insert(e, x);
-                self.fvars.push(x);
-                self.mvars.push(e);
-                x
-            }
             _ => e,
-        })
+        };
+        self.terms.insert(e, (r, heartbeats));
+        Ok((r, heartbeats))
+    }
+
+    /// The metavariable `e` abstracted: a free variable for each.
+    fn mvar<C: SynthHost>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
+        if !C::mvar_at_depth(chk, e) {
+            return Ok(e);
+        }
+        if let Some(&x) = self.emap.get(&e) {
+            return Ok(x);
+        }
+        crate::ensure_mvar(chk, e);
+        let Some(ty) = chk.ctx.mctx().decl(e).map(|d| d.ty) else {
+            return decline("abstractMVars: a metavariable without a declaration");
+        };
+        let ty = inst(chk, ty);
+        let (ty, heartbeats) = self.expr(chk, ty)?;
+        self.heartbeats = self.heartbeats.saturating_add(heartbeats);
+        let user = C::mvar_user_name(chk, e);
+        let name = if user == NameId::ANONYMOUS {
+            // `(`x).appendIndexAfter fvars.size`
+            append_index_after(chk, self.x, self.fvars.len() as u64)
+        } else {
+            user
+        };
+        // `mkFreshFVarId`
+        let x = crate::fresh_local(chk, name, ty, BinderInfo::Default, None);
+        self.emap.insert(e, x);
+        self.fvars.push(x);
+        self.mvars.push(e);
+        Ok(x)
     }
 }
 
@@ -824,7 +970,13 @@ pub fn open_abstract_mvars_result<C: SynthHost>(
         .iter()
         .map(|_| mk_fresh_level_mvar(chk))
         .collect();
+    // Lean's answer shares nothing ([`TreeWalk`]), so opening it walks the whole tree: a
+    // heartbeat a node with a universe parameter, then the telescope's.
+    if !a.param_names.is_empty() {
+        charge_tree(chk, tree_nodes(chk, a.expr, TreeWalk::Levels));
+    }
     let mut e = chk.instantiate_level_params(a.expr, &a.param_names, &us);
+    charge_tree(chk, telescope_heartbeats(chk, e, a.num_mvars));
     let lctx = chk.ctx.mctx().current_lctx();
     let mut mvars: Vec<ExprId> = Vec::new();
     while mvars.len() < a.num_mvars {
@@ -1386,6 +1538,18 @@ impl Synth {
     ) -> R<Option<Snap>> {
         with_mctx(chk, mctx, |chk| {
             let val = open_abstract_mvars_result(chk, &answer.result)?;
+            // Assigning the answer walks its tree again ([`TreeWalk`]): the quick check and
+            // `typeOccursCheck` over the nodes with a metavariable, some four heartbeats a node
+            // on stock Lean, and comparing its type over the nodes that name a binder of it.
+            // This is where a search whose answers grow spends most of a round, and where Lean
+            // crosses its limit; charged only for making the answer, the engine went on to one
+            // enormous answer Lean never makes.
+            charge_tree(
+                chk,
+                tree_nodes(chk, val, TreeWalk::Assignment)
+                    .saturating_mul(4)
+                    .saturating_add(tree_nodes(chk, answer.result_type, TreeWalk::Bound)),
+            );
             if crate::defeq::is_def_eq(chk, mvar, val)? {
                 Ok(Some(snapshot(chk)))
             } else {
@@ -1426,6 +1590,11 @@ impl Synth {
             C::trace_push(chk, SynthTraceEvent::NewAnswer { size: c.size, val });
         }
         let result = abstract_mvars(chk, val)?;
+        // Inferring the answer's type opens its telescope over the whole tree ([`TreeWalk`]).
+        charge_tree(
+            chk,
+            telescope_heartbeats(chk, result.expr, result.num_mvars),
+        );
         let result_type = crate::infer::infer_type(chk, result.expr)?;
         Ok(Answer {
             result,
