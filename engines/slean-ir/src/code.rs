@@ -224,6 +224,11 @@ impl<H, V: Clone> ByImports<H, V> {
             .and_then(|(_, answers)| answers.get(&(f, boxed)).cloned())
     }
 
+    /// What the imports at `key` hold, once recorded.
+    pub fn held(&self, key: usize) -> Option<&H> {
+        self.sets.get(key).map(|(h, _)| h)
+    }
+
     /// Records `v` for `f` (or its boxed version) in the imports at `key`, holding `hold()` for
     /// imports not yet recorded.
     pub fn insert(&mut self, key: usize, hold: impl FnOnce() -> H, f: FnId, boxed: bool, v: V) {
@@ -235,6 +240,274 @@ impl<H, V: Clone> ByImports<H, V> {
             .or_insert_with(|| (hold(), FxMap::default()))
             .1
             .insert((f, boxed), v);
+    }
+}
+
+/// spec 015 FR73: which versions of its module and of what that imports a function's code was
+/// compiled from ([`worlds`]). An imported declaration's code is kept by the declaration and its
+/// module's world: what is compiled from it (its callees' addresses, their inlined bodies, what
+/// their types say) is its module's and those of the modules it imports, so two environments share
+/// it only where all of these are the same.
+pub type World = u32;
+
+/// spec 015 FR73: the world of an imported declaration's code that is not compiled from the
+/// environment asking for it (a body read from its module's file now, spec 015 FR60): never
+/// compiled just in time.
+pub const ALONE: World = 0;
+
+/// spec 015 FR73: the world of the declarations of the module being elaborated: each is an object
+/// of that elaboration alone.
+pub const HERE: World = 1;
+
+/// An imported module as an environment lists it, for [`worlds`].
+pub struct SeenModule {
+    pub name: FnId,
+    /// What tells this version of the module from every other: where the environment read its data
+    /// and its IR declarations from, by the content of a pack or by the address of a persistent
+    /// object. `None` when either is neither (an address could then be another object's later).
+    pub version: Option<(usize, usize)>,
+    /// The modules it imports, as its own data lists them.
+    pub imports: std::sync::Arc<[FnId]>,
+}
+
+/// The worlds given in this process.
+struct MetWorlds {
+    /// [`regions_generation`] when they were given: a released region's addresses are others'
+    /// later, so none given before is given again.
+    generation: u64,
+    /// A module's world, by its name, its version and what it imports ([`worlds`]).
+    given: FxMap<Box<[u64]>, World>,
+    /// The last world given: no number stands for two.
+    last: World,
+}
+
+impl MetWorlds {
+    fn fresh(&mut self) -> World {
+        self.last = self
+            .last
+            .checked_add(1)
+            .expect("fewer than 2^32 worlds in a process");
+        self.last
+    }
+
+    fn of(&mut self, key: &[u64]) -> World {
+        if let Some(&w) = self.given.get(key) {
+            return w;
+        }
+        let w = self.fresh();
+        self.given.insert(key.into(), w);
+        w
+    }
+}
+
+/// spec 015 FR73: the world of each of the modules `modules` an environment imports, in the
+/// environment's order. Two environments give a module the same world only when it and every module
+/// it imports, transitively, are in the same versions in both: a world stands for the module's
+/// name, its version and its imports' worlds, compared whole. An import the environment does not
+/// have (a private one of a module it reads the public part of) counts as such: the code compiled
+/// there does not depend on it. A module whose version is not known has a world no other
+/// environment has, and so does each module importing it.
+pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
+    static MET: OnceLock<slean_base::sync::Mutex<MetWorlds>> = OnceLock::new();
+    let start = std::time::Instant::now();
+    let met = MET.get_or_init(|| {
+        slean_base::sync::Mutex::new(MetWorlds {
+            generation: regions_generation(),
+            given: FxMap::default(),
+            last: HERE,
+        })
+    });
+    let mut met = met.lock().unwrap_or_else(|e| e.into_inner());
+    let generation = regions_generation();
+    if met.generation != generation {
+        met.generation = generation;
+        met.given.clear();
+    }
+    let first_new = met.last;
+    let place: FxMap<FnId, usize> = modules
+        .iter()
+        .enumerate()
+        .map(|(i, m)| (m.name, i))
+        .collect();
+    // Each module's world once it has one, and whether another environment may have it.
+    let mut given: Vec<Option<(World, bool)>> = vec![None; modules.len()];
+    let mut on_path = vec![false; modules.len()];
+    let mut path = Vec::new();
+    let mut key: Vec<u64> = Vec::new();
+    for i in 0..modules.len() {
+        path.push(i);
+        while let Some(&k) = path.last() {
+            if given[k].is_some() {
+                path.pop();
+                continue;
+            }
+            on_path[k] = true;
+            let m = &modules[k];
+            key.clear();
+            let mut shared = m.version.is_some();
+            if let Some((a, b)) = m.version {
+                key.extend([u64::from(m.name), a as u64, b as u64]);
+            }
+            // An import listed after this module, whose world comes first.
+            let mut before = None;
+            for import in m.imports.iter() {
+                match place.get(import) {
+                    None => key.push(1 << 32 | u64::from(*import)),
+                    Some(&j) => match given[j] {
+                        Some((w, of_all)) => {
+                            shared &= of_all;
+                            key.push(u64::from(w));
+                        }
+                        // (modules that import each other: files of no one build)
+                        None if on_path[j] => shared = false,
+                        None => before = Some(j),
+                    },
+                }
+            }
+            if let Some(j) = before {
+                path.push(j);
+                continue;
+            }
+            let w = if shared { met.of(&key) } else { met.fresh() };
+            given[k] = Some((w, shared));
+            on_path[k] = false;
+            path.pop();
+        }
+    }
+    let new = met.last - first_new;
+    drop(met);
+    if let Some(t) = slean_base::log("jit") {
+        let unknown: Vec<String> = modules
+            .iter()
+            .filter(|m| m.version.is_none())
+            .map(|m| name_of(m.name).to_string())
+            .collect();
+        t.write(&format!(
+            "slean-ir jit: worlds of {} imported modules: {} new, {} no other import's ({:.2} ms){}{}\n",
+            modules.len(),
+            new,
+            given.iter().flatten().filter(|(_, shared)| !shared).count(),
+            start.elapsed().as_secs_f64() * 1e3,
+            if unknown.is_empty() { "" } else { ", of unknown versions: " },
+            unknown.join(" "),
+        ));
+    }
+    given
+        .into_iter()
+        .map(|g| g.expect("every module got its world").0)
+        .collect()
+}
+
+#[cfg(test)]
+mod worlds_tests {
+    use super::*;
+
+    fn id(s: &str) -> FnId {
+        intern(&Name::from_dotted(&format!("WorldsTests.{s}")))
+    }
+
+    fn module(name: &str, version: usize, imports: &[&str]) -> SeenModule {
+        SeenModule {
+            name: id(name),
+            version: Some((version, version + 1)),
+            imports: imports.iter().map(|i| id(i)).collect(),
+        }
+    }
+
+    /// spec 015 FR73: a module keeps its world in another environment while it and what it
+    /// imports are the same, whatever other modules that environment has and in whatever order,
+    /// and changes it when one it imports, directly or through another module, changes version;
+    /// the version coming back (an edit undone) has the first one's world.
+    #[test]
+    fn a_world_is_a_modules_and_its_imports_versions() {
+        let _regions = regions_test_lock();
+        let at = |m: usize, x: usize, y: usize| {
+            worlds(&[
+                module("O", 8, &[]),
+                module("M", m, &["O"]),
+                module("X", x, &["M"]),
+                module("Y", y, &["X"]),
+            ])
+        };
+        let first = at(16, 32, 64);
+        assert_eq!(first, at(16, 32, 64), "the same imports");
+        assert!(first.iter().all(|&w| w != ALONE && w != HERE));
+        // X's and Y's own data unchanged, M's not
+        let edited = at(18, 32, 64);
+        assert_eq!(edited[0], first[0], "O imports nothing that changed");
+        assert!(edited[1..].iter().all(|w| !first.contains(w)));
+        assert_eq!(edited, at(18, 32, 64), "the same edited imports");
+        let again = at(20, 32, 64);
+        assert!(
+            again[1..]
+                .iter()
+                .all(|w| !edited.contains(w) && !first.contains(w))
+        );
+        assert_eq!(at(16, 32, 64), first, "the edit undone");
+        // Other modules around them, and another order, change nothing.
+        let more = worlds(&[
+            module("X", 32, &["M"]),
+            module("N", 40, &["O"]),
+            module("M", 16, &["O"]),
+            module("O", 8, &[]),
+        ]);
+        assert_eq!([more[3], more[2], more[0]], [first[0], first[1], first[2]]);
+    }
+
+    /// spec 015 FR73: an import the environment does not have is part of the world as such: the
+    /// same in every environment without it, another where it is there, whatever its version.
+    #[test]
+    fn an_import_that_is_not_there_is_part_of_the_world() {
+        let _regions = regions_test_lock();
+        let without =
+            |x: usize| worlds(&[module("AM", 72, &["APrivate"]), module("AX", x, &["AM"])]);
+        let a = without(80);
+        assert_eq!(a, without(80));
+        assert_eq!(a[0], without(88)[0]);
+        let with = |p: usize| {
+            worlds(&[
+                module("AM", 72, &["APrivate"]),
+                module("AX", 80, &["AM"]),
+                module("APrivate", p, &[]),
+            ])
+        };
+        let b = with(96);
+        assert!(b.iter().all(|w| !a.contains(w)));
+        assert!(with(104).iter().all(|w| !a.contains(w) && !b.contains(w)));
+        assert_eq!(b, with(96));
+    }
+
+    /// spec 015 FR73: nothing is shared where a version is not known: a module whose objects are
+    /// not persistent, modules importing each other, and every module importing either, have
+    /// worlds no other environment has, the same imports again included; so has every module once
+    /// regions are released.
+    #[test]
+    fn a_module_of_an_unknown_version_shares_its_world_with_none() {
+        let _regions = regions_test_lock();
+        let list = || {
+            let mut unknown = module("U", 0, &[]);
+            unknown.version = None;
+            vec![
+                module("P", 8, &[]),
+                unknown,
+                module("UI", 16, &["P", "U"]),
+                module("UII", 24, &["UI"]),
+                module("C1", 40, &["C2"]),
+                module("C2", 48, &["C1"]),
+                module("Q", 56, &["P"]),
+            ]
+        };
+        let (a, b) = (worlds(&list()), worlds(&list()));
+        for k in 1..6 {
+            assert!(!b.contains(&a[k]), "module {k}");
+            assert_eq!(a.iter().filter(|&&w| w == a[k]).count(), 1, "module {k}");
+        }
+        for k in [0, 6] {
+            assert_eq!(a[k], b[k], "module {k}");
+        }
+        note_regions_released();
+        let c = worlds(&list());
+        assert!(c.iter().all(|w| !a.contains(w) && !b.contains(w)));
     }
 }
 
@@ -376,13 +649,6 @@ impl<S: Default> FnSlots<S> {
     pub fn get(&self, f: FnId) -> Option<&S> {
         let (c, i) = (f as usize / FN_SLOTS_CHUNK, f as usize % FN_SLOTS_CHUNK);
         self.chunks.get(c)?.get()?.get(i)
-    }
-
-    /// Calls `f` on every slot of the chunks made.
-    pub fn for_each(&self, mut f: impl FnMut(&S)) {
-        for chunk in self.chunks.iter().filter_map(OnceLock::get) {
-            chunk.iter().for_each(&mut f);
-        }
     }
 }
 
@@ -610,6 +876,12 @@ pub struct Code {
     /// [`PACK_ORIGIN`] for an imported declaration's code decoded from its pack row (spec 015 FR64),
     /// or 0 for code from IR files.
     pub origin: usize,
+    /// What the lookup of its native symbol found (the interpreter's, `g_native_symbol_cache`),
+    /// read without a lock: 0 for none yet, 1 for nothing, else the address shifted left once and
+    /// whether it is the boxed version's (a symbol is never at address 0). The code's, not its
+    /// name's (spec 015 FR73): a package's function may have the name of one of a module it does
+    /// not import.
+    pub(crate) native: std::sync::atomic::AtomicU64,
     /// Native code compiled for this declaration just in time (unless `SLEAN_JIT=0`), once it
     /// ran often enough in the interpreter (`calls`).
     pub jit: slean_base::sync::OnceLock<Option<JitCode>>,
@@ -704,6 +976,7 @@ impl Code {
             is_extern,
             body_is_unreachable,
             origin,
+            native: Default::default(),
             jit: slean_base::sync::OnceLock::new(),
             tier2: slean_base::sync::OnceLock::new(),
             calls: std::sync::atomic::AtomicU32::new(0),
@@ -1009,6 +1282,7 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
             is_extern: true,
             body_is_unreachable: false,
             origin: 0,
+            native: Default::default(),
             jit: slean_base::sync::OnceLock::new(),
             tier2: slean_base::sync::OnceLock::new(),
             calls: std::sync::atomic::AtomicU32::new(0),
@@ -1027,6 +1301,7 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
                 is_extern: false,
                 body_is_unreachable: unreachable,
                 origin: 0,
+                native: Default::default(),
                 jit: slean_base::sync::OnceLock::new(),
                 tier2: slean_base::sync::OnceLock::new(),
                 calls: std::sync::atomic::AtomicU32::new(0),

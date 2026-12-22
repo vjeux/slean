@@ -27,3 +27,6 @@ slean-init = { path = "../slean-init" }
 # (`lean_cadical_solver_*`), which the binary links from slean-driver's slean-cadical.
 slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
 slean-cadical = { path = "../../engines/slean-cadical" }
+# spec 015 FR73: a pack of core modules, read beside the lookups that tell their versions apart.
+slean-olean = { path = "../../engines/slean-olean" }
+slean-pack = { path = "../../engines/slean-pack" }

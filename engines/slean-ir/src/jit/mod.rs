@@ -177,6 +177,13 @@ struct EntrySlot {
     addr: std::sync::atomic::AtomicUsize,
 }
 
+impl EntrySlot {
+    /// The address of the entry, which compiled code reads: the slot's own, and so its code's.
+    fn key(&'static self) -> usize {
+        self.addr.as_ptr() as usize
+    }
+}
+
 /// The entry slots, by the address of their code; never freed (compiled code refers to them).
 fn entry_slots() -> &'static slean_base::sync::Mutex<crate::code::FxMap<usize, &'static EntrySlot>>
 {
@@ -401,9 +408,13 @@ fn hot_batch(
             size,
             started: std::sync::atomic::AtomicBool::new(false),
         });
+        let slots: Vec<usize> = names
+            .iter()
+            .filter_map(|n| Some(entry_slot(&env.code(intern(n))?).key()))
+            .collect();
         let mut batches = quick_batches().lock().unwrap();
-        for n in &names {
-            batches.insert(intern(n), batch.clone());
+        for s in slots {
+            batches.insert(s, batch.clone());
         }
     }
     keep(jit);
@@ -499,22 +510,25 @@ impl BatchEnv {
     }
 }
 
-/// The batches compiled quickly, by each of their functions.
-fn quick_batches() -> &'static slean_base::sync::Mutex<crate::code::FxMap<FnId, Arc<QuickBatch>>> {
+/// The batches compiled quickly, by the entry slot ([`EntrySlot::key`]) of each of their
+/// functions: a function's name alone would answer another version of its module, or of one it
+/// imports, with this one's batch (spec 015 FR73).
+fn quick_batches() -> &'static slean_base::sync::Mutex<crate::code::FxMap<usize, Arc<QuickBatch>>> {
     static B: slean_base::sync::OnceLock<
-        slean_base::sync::Mutex<crate::code::FxMap<FnId, Arc<QuickBatch>>>,
+        slean_base::sync::Mutex<crate::code::FxMap<usize, Arc<QuickBatch>>>,
     > = slean_base::sync::OnceLock::new();
     B.get_or_init(Default::default)
 }
 
-/// spec 015 FR12: compiles the batch of `f`, which ran [`tier2_runs`] times in code compiled
-/// quickly, again with the thorough register allocator, once; its functions' callers use the new
-/// code from then on (their entry slots, and [`Code::jit_code`](crate::code::Code::jit_code) for
-/// interpreters resolving them), while running frames finish in the old (kept, like all
-/// compiled code). A failure leaves the quick code in place. Logged as `tier 2: <f> (...)` like
-/// [`compile_hot`]'s batches. Returns whether `f` has its thorough code now.
-fn tier_up(f: FnId) -> bool {
-    let Some(batch) = quick_batches().lock().unwrap().get(&f).cloned() else {
+/// spec 015 FR12: compiles the batch of `f`, whose entry slot is `slot` and which ran
+/// [`tier2_runs`] times in code compiled quickly, again with the thorough register allocator, once;
+/// its functions' callers use the new code from then on (their entry slots, and
+/// [`Code::jit_code`](crate::code::Code::jit_code) for interpreters resolving them), while running
+/// frames finish in the old (kept, like all compiled code). A failure leaves the quick code in
+/// place. Logged as `tier 2: <f> (...)` like [`compile_hot`]'s batches. Returns whether `f` has its
+/// thorough code now.
+fn tier_up(slot: usize, f: FnId) -> bool {
+    let Some(batch) = quick_batches().lock().unwrap().get(&slot).cloned() else {
         return false;
     };
     let Some(env) = batch.env.get() else {
@@ -767,8 +781,8 @@ mod rt {
 
     /// Compiles the batch of `f`, which ran often in code compiled quickly, again thoroughly (spec
     /// 015 FR12), once; 1 if `f` has its thorough code now.
-    pub extern "C-unwind" fn tier_up(f: u32) -> u32 {
-        u32::from(super::tier_up(f))
+    pub extern "C-unwind" fn tier_up(slot: u64, f: u32) -> u32 {
+        u32::from(super::tier_up(slot as usize, f))
     }
 
     /// Symbol names and addresses of the entry points.
@@ -1364,7 +1378,7 @@ impl Jit {
             ("slean_ir_rt_unreachable", &[], &[]),
             ("slean_ir_rt_incomplete_case", &[], &[]),
             ("slean_ir_rt_throw", &[I64, I64], &[]),
-            ("slean_ir_rt_tier_up", &[I32], &[I32]),
+            ("slean_ir_rt_tier_up", &[I64, I32], &[I32]),
         ];
         for (name, ps, rs) in sigs {
             let mut s = self.m().make_signature();
@@ -2918,19 +2932,20 @@ impl Translator<'_, '_> {
         self.b.set_cold_block(tier_up);
         self.b.ins().brif(hot, tier_up, &[], body, &[]);
         self.b.switch_to_block(tier_up);
+        let slot = self
+            .jit
+            .env
+            .code(self.self_id)
+            .map(|c| entry_slot(&c).key());
+        let own = self.b.ins().iconst(types::I64, slot.unwrap_or(0) as i64);
         let f = self.b.ins().iconst(types::I32, i64::from(self.self_id));
-        let thorough = self.call_rt("slean_ir_rt_tier_up", &[f]).unwrap();
+        let thorough = self.call_rt("slean_ir_rt_tier_up", &[own, f]).unwrap();
         // The rest of this run, and of its loop, in the thorough code: called with the parameters
         // as they are now (owned ones passed on, borrowed ones still held by this frame).
         let rest = self.b.create_block();
         self.b.set_cold_block(rest);
         self.b.ins().brif(thorough, rest, &[], body, &[]);
         self.b.switch_to_block(rest);
-        let slot = self
-            .jit
-            .env
-            .code(self.self_id)
-            .map(|c| entry_slot(&c).addr.as_ptr() as usize);
         let decl = self.jit.decl(&name_of(self.self_id));
         match (slot, decl) {
             (Some(slot), Some(decl)) => {
