@@ -1397,7 +1397,6 @@ unsafe fn st_ref_put_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
     // spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
     unsafe {
         let r = crate::session::cell_of(r);
-        crate::refs::note_write(r);
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
             let slot = mt_ref_val(r);
@@ -1878,7 +1877,6 @@ impl Borrowed<'_> {
         unsafe {
             Owned::from_raw({
                 let r = crate::session::cell_of(r);
-                crate::refs::note_write(r);
                 if ref_maybe_mt(r) {
                     let v = mt_take(mt_ref_val(r));
                     // spec 010 FR61: this thread fills the slot again (`modify`'s put)
@@ -1916,7 +1914,6 @@ impl Borrowed<'_> {
         unsafe {
             Owned::from_raw('raw: {
                 let r = crate::session::cell_of(r);
-                crate::refs::note_write(r);
                 if ref_maybe_mt(r) {
                     lean_mark_mt(a);
                     let v = mt_ref_val(r);

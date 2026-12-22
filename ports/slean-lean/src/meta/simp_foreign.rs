@@ -190,8 +190,8 @@ fn unwind<T>(ex: lean_types::lean::exception::Exception) -> slean_kernel::R<T> {
 }
 
 /// `f`, code of Lean's, run where the engine is, in `re`'s `SimpM` at the contexts `meta_ctx` and
-/// `simp_ctx`, its names after the engine's: its answer or its exception, and the journal of what it
-/// wrote (the tasks it spawned are watched: a task's writes cannot be put back).
+/// `simp_ctx`, its names after the engine's: its answer or its exception. What it wrote stays, as in
+/// Lean.
 fn in_lean<T>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     re: &Reentry,
@@ -200,10 +200,7 @@ fn in_lean<T>(
     f: impl FnOnce(
         &mut crate::simp::runtime::SimpM<'_>,
     ) -> Result<T, lean_types::lean::exception::Exception>,
-) -> (
-    slean_rt::refs::Journal,
-    Result<T, lean_types::lean::exception::Exception>,
-) {
+) -> Result<T, lean_types::lean::exception::Exception> {
     MCtxScope::note(chk, re);
     let depth = chk.rec_depth;
     // It finds in Meta's caches what Lean's run would have filed there by now.
@@ -216,7 +213,6 @@ fn in_lean<T>(
         }
         lean.as_mut().map_or(Ok(()), |l| l.file(sm.meta_m()))
     });
-    let journal = slean_rt::refs::journal_begin();
     re.advance_ngen(chk.ctx.arena.ngen.idx);
     // Its Meta questions start sessions of their own, `Meta.check` and the elaborator the ported
     // code (`DEPTH`). spec 044 FR3: both counts are lowered when it returns or unwinds; left raised,
@@ -225,8 +221,7 @@ fn in_lean<T>(
         slean_base::scoped::raise(&IN_CLOSURE),
         slean_base::scoped::raise(&DEPTH),
     );
-    let out = filed.and_then(|()| re.run(meta_ctx, simp_ctx, depth, f));
-    (journal, out)
+    filed.and_then(|()| re.run(meta_ctx, simp_ctx, depth, f))
 }
 
 /// Lean's side of a `withNewMCtxDepth` the engine is under (`slean_meta_arena`'s
@@ -314,8 +309,7 @@ pub(super) fn realize_here(
     let Some(re) = seed(chk).reentry.clone() else {
         return slean_meta_arena::decline("simp: a constant to realize outside a call");
     };
-    let (journal, out) = in_lean(chk, &re, &re.meta_ctx, &re.simp_ctx, |sm| realize(sm, r));
-    journal.commit();
+    let out = in_lean(chk, &re, &re.meta_ctx, &re.simp_ctx, |sm| realize(sm, r));
     after_lean(chk, &re);
     out.or_else(unwind)
 }
@@ -722,8 +716,7 @@ pub(super) fn simp_ground(
 /// and the values the closure gave the metavariables the engine knows are the engine's too
 /// ([`known_assignments`]: Meta keeps them). Where the closure throws, what it wrote stays too, and
 /// its exception unwinds the engine ([`unwind`]) to the run's caller, unless a `try … catch`
-/// of Lean's simp catches it. Otherwise (an answer the engine cannot take) every reference cell the
-/// closure wrote is put back (its journal) and the answer is `None`.
+/// of Lean's simp catches it. `None` where the engine cannot take the answer: the run declines.
 fn call<T>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     f: &Obj,
@@ -818,7 +811,7 @@ fn call_with<T>(
         let m = chk.ctx.mctx();
         (m.depth, m.level_assign_depth)
     };
-    let (journal, out) = in_lean(chk, &re, &locals.meta_ctx, &simp_ctx, |sm| {
+    let out = in_lean(chk, &re, &locals.meta_ctx, &simp_ctx, |sm| {
         use crate::simp::runtime::SimpOps as _;
         // `numSteps` counts on from the engine's.
         if let Some(n) = num_steps {
@@ -842,8 +835,6 @@ fn call_with<T>(
                 take_exports(chk, &mctx, &locals.names, &exports).then_some((answer, known))
             });
             let Some((answer, known)) = taken else {
-                // (What a task the closure spawned wrote stays: nothing can put that back.)
-                let _ = journal.rollback();
                 return Ok(None);
             };
             known.assign(chk);
@@ -857,7 +848,6 @@ fn call_with<T>(
         Err(ex) => Err(ex),
     };
     let imported = import_state(chk, &mctx, &locals.names, &re, nested, num_steps);
-    journal.commit();
     if let Some(imp) = imported {
         let s = seed(chk);
         match &mut s.imported {
