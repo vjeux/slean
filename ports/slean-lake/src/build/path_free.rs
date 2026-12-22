@@ -11,17 +11,19 @@
 //! The workspace's files the run read (Mathlib's linters read `Mathlib.lean`, a widget's
 //! `include_str` its JavaScript) are saved beside the cache's entry, by relative path and content
 //! hash. A checkout restores the entry only when each of them has the same content in it.
-//! `SLEAN_LAKE_SHARE=0` saves no module and restores none saved so (the oracle's parity runs,
-//! spec 040 FR54).
+//! `SLEAN_LAKE_SHARE=1` asks for it: without it a build saves no module so and restores none saved
+//! so ([`enabled`]).
 
 #![forbid(unsafe_code)]
 
 use lean_obj::{Obj, Value as _};
 use lean_types::init::system::file_path::FilePathApi as _;
 
-/// Whether modules are shared across checkouts: unless `SLEAN_LAKE_SHARE=0`.
+/// Whether modules are shared across checkouts: only when asked for, with `SLEAN_LAKE_SHARE=1`. A
+/// module's build depends on what its run does not record (whether a file is there, a variable's
+/// value, a file outside the workspace, a file it wrote): a checkout got another's results.
 pub(crate) fn enabled() -> bool {
-    std::env::var_os("SLEAN_LAKE_SHARE").is_none_or(|v| v != "0")
+    std::env::var_os("SLEAN_LAKE_SHARE").is_some_and(|v| v == "1")
 }
 
 /// Whether the Lake cache at `cache` (its directory) takes this build's saves: its `artifacts`

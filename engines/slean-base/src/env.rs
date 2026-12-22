@@ -43,7 +43,7 @@ pub const USER_VARS: &[Entry] = &[
     ),
     e(
         "SLEAN_LAKE_SHARE",
-        "Lake's sharing of the modules it builds with a package's other checkouts (spec 031 FR105): `0` saves and restores none.",
+        "`1`: Lake shares the modules it builds with a package's other checkouts (spec 031 FR105); unset, as stock Lake, it shares none.",
     ),
     e(
         "SLEAN_PACK",
