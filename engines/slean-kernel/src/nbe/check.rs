@@ -88,7 +88,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let b = self.ex(e).binder_body();
         let bn = self.ex(b);
         if !self.holes_off && !self.reads_binder(b, &bn) {
-            self.holed = true;
             return self.w.dummy;
         }
         let x = self.open_local(d, V::NONE);

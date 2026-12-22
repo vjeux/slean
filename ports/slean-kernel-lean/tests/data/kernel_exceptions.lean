@@ -185,3 +185,34 @@ run_meta do
   ask (mkApp (x `g) (mkRawNatLit 2)) (mkApp (x `h) (mkRawNatLit 2)) c
   ask (x `z) (succ (.bvar 1)) c
   ask (x `z) (succ (.bvar 0)) c
+
+/-! The names of bound variables, of two terms that differ in them alone. The type of a part of an application
+is kept, and given to the other. What a term reduced to in a comparison is not kept, unless it reduced in
+full. -/
+
+set_option linter.unusedVariables false
+def R (_ _ : Unit) : Prop := False
+axiom ax : Acc R ()
+noncomputable def stuckX (p : Acc R ()) : Nat := Acc.rec (motive := fun x x' => Nat) (fun _ _ _ => 0) p
+noncomputable def stuckU (p : Acc R ()) : Nat := Acc.rec (motive := fun u u' => Nat) (fun _ _ _ => 0) p
+def first (x _y : Nat) : Nat := x
+run_meta do
+  let all (x : Name) := pi x nat (mkApp3 (mkConst ``Eq [1]) nat (.bvar 0) (.bvar 0))
+  let refl := lam `z nat (mkApp2 (mkConst ``Eq.refl [1]) nat (.bvar 0))
+  let eq (x : Name) (a b : Expr) := mkApp3 (mkConst ``Eq [0]) (all x) a b
+  tell "a part met before under other names" [`d] (.defnDecl (defn `d (mkSort 0) (mkApp2 (mkConst ``And) (eq `x refl refl) (eq `p tt refl))))
+  tell "a part met for the first time" [`d] (.defnDecl (defn `d (mkSort 0) (eq `p tt refl)))
+  let env ← getEnv
+  let some (.lam _ _ stuck _) := (env.find? ``stuckX).bind (·.value?) | throwError "no `Acc.rec`"
+  -- `stuckX ax` with a motive that is no type under its first binder, named `c`
+  let bad := lam `c (mkConst ``Unit) (lam `d (mkApp (.proj ``Prod 0 (mkRawNatLit 1)) (.bvar 0)) nat)
+  let L := mkAppN stuck.getAppFn ((stuck.instantiate1 (mkConst ``ax)).getAppArgs.set! 2 bad)
+  let on (n : Name) := mkApp (mkConst n) (mkConst ``ax)
+  let said (l : String) (a b : Expr) := do
+    let r := match Kernel.isDefEq env {} a b with
+      | .ok r => toString r
+      | .error e => kind e
+    IO.println s!"{l}: {r}"
+  said "compared with `stuckU ax`" L (on ``stuckU)
+  said "after `stuckX ax` was reduced in a comparison" (mkApp2 (mkConst ``first) L (on ``stuckX)) (mkApp2 (mkConst ``first) (on ``stuckU) (mkRawNatLit 0))
+  said "after `stuckX ax` was reduced in full" (mkApp2 (mkConst ``first) L (mkApp (mkConst ``Nat.succ) (.proj ``Prod 0 (mkApp4 (mkConst ``Prod.mk [0, 0]) nat nat (on ``stuckX) (on ``stuckX))))) (mkApp2 (mkConst ``first) (on ``stuckU) (mkRawNatLit 1))

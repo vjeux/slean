@@ -207,26 +207,23 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// What `check` gives, a check from nothing of the declaration `n` (or of a query's terms).
     ///
-    /// spec 014 FR31: Lean's kernel opens a local for every binder, and its exception's local context
-    /// holds them all (one whose body does not read it still shadows another of its name: `x✝`). A check
-    /// that left one out ([`Vk::holed`]) and built an exception is made again with them all
-    /// ([`Vk::holes_off`]); a rejection is rare. From nothing, as the first time (spec 014 FR85): what
-    /// the check found by the time it failed could settle the comparison that failed. Its verdict is
-    /// the one that stands, a whole check's.
+    /// spec 014 FR31: a check that rejected and built an exception is made again for the exception
+    /// ([`Vk::holes_off`]), and takes the steps of Lean's kernel that decide nothing but show there: it opens
+    /// a local for every binder (one whose body does not read it still shadows another of its name: `x✝`), and
+    /// checks an application argument by argument. A rejection is rare. From nothing, as the first time (spec
+    /// 014 FR85): what the check found by the time it failed could settle the comparison that failed. Its
+    /// verdict is the one that stands, a whole check's.
     pub(super) fn with_whole_context<T>(
         &mut self,
         n: Option<NameId>,
         mut check: impl FnMut(&mut Self) -> R<T>,
     ) -> R<T> {
-        let holed = std::mem::replace(&mut self.holed, false);
         let mut r = check(self);
         #[cfg(test)]
         if self.first_rejects {
-            self.holed = true;
             r = reject_as("rejected for the test", Detail::Other, false);
         }
-        if self.holed
-            && let Err(first) = &r
+        if let Err(first) = &r
             && first.failure == Failure::Reject
             && first.detail.is_some()
         {
@@ -240,7 +237,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.note_reversed(n, &first);
             }
         }
-        self.holed |= holed;
         r
     }
 

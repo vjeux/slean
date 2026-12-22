@@ -423,10 +423,9 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         self.fvar_index(fvar).map(|i| self.lctx[i])
     }
 
-    /// Whether this check is to open every local Lean's opens, for the local context of an exception; a
-    /// check that is not has it made again when it rejects ([`Vk::holed`]).
-    pub(crate) fn whole_context(&mut self) -> bool {
-        self.vk.holed |= !self.vk.holes_off;
+    /// Whether this check is to open every local Lean's opens, for the local context of an exception
+    /// ([`Vk::with_whole_context`]).
+    pub(crate) fn whole_context(&self) -> bool {
         self.vk.holes_off
     }
 

@@ -439,8 +439,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                             let x = self.open_binder_var(ExprId(n.a), d);
                             vars.push(x);
                             b.bind(y, x);
-                        } else {
-                            self.holed = true;
                         }
                         v = V::of_field(n.c);
                     }

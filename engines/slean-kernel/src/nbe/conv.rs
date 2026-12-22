@@ -232,7 +232,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     ///
     /// A term is only asked for its own variable and whether it names any other, which may be no
     /// binder's of these: the check is made again when an exception's local context depends on it
-    /// ([`Vk::holed`]).
+    /// ([`Vk::holes_off`]).
     fn under_reads(&mut self, u: &Under, opened: &[V]) -> R<bool> {
         let own = match u {
             Under::Term(e, ..) => {
@@ -249,7 +249,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(own);
         }
         if !self.holes_off {
-            self.holed = true;
             return Ok(false);
         }
         let x = self.w.dummy;

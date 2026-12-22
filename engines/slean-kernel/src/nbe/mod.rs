@@ -953,8 +953,6 @@ pub(crate) struct Vk<
     exceptions: bool,
     /// Every binder opens a local ([`Vk::open_binder_var`]): the check that builds an exception again.
     holes_off: bool,
-    /// A binder was checked under the placeholder since [`Vk::check_constant`] started.
-    holed: bool,
     /// The locals of a query that have no type ([`Vk::stranger`]).
     strangers: Vec<(V, Stranger)>,
     /// Bumped when a check depends on the universe parameters in scope.
@@ -1333,7 +1331,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             query_rb: None,
             exceptions: false,
             holes_off: false,
-            holed: false,
             strangers: Vec::new(),
             block_defs: smallvec::SmallVec::new(),
             safety: DefinitionSafety::Safe,
