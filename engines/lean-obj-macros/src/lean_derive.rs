@@ -158,7 +158,9 @@ fn carrier(d: &Derives, name: &Ident, gs: &[Ident], described: Tokens) -> Tokens
     }
 }
 
-/// A `#[lean_struct]`'s derives.
+/// A `#[lean_struct]`'s derives. `inductive`: the constructor (its full name) of a type that is an
+/// `inductive` of one constructor, whose handle is its only field: its `Repr` is the constructor
+/// applied; JSON and the like would name the constructor too, which no such type has.
 pub(crate) fn structure_carrier(
     d: &Derives,
     name: &Ident,
@@ -168,9 +170,17 @@ pub(crate) fn structure_carrier(
     fields: &[Field],
     trivial: bool,
     mk_fn: &Ident,
+    inductive: Option<&str>,
 ) -> syn::Result<Tokens> {
     if d.is_empty() {
         return Ok(Tokens::new());
+    }
+    let naming = ["ToJson", "FromJson", "RpcEncodable", "ToExpr", "LeanConfig"];
+    if inductive.is_some() && d.wants(&naming) {
+        return Err(syn::Error::new_spanned(
+            name,
+            "an inductive of one constructor, kept as its field, derives no class that names its constructor but `LeanRepr`",
+        ));
     }
     let rust = generic_ty(name, gs);
     // A trivial structure's configuration descriptor (`LeanConfig`) is its field's, under its own
@@ -203,7 +213,20 @@ pub(crate) fn structure_carrier(
                 described.extend(quote!(#[lean(raw = #g)]));
             }
         }
-        if d.wants(&["Repr"]) && !d.has("reprfield") {
+        if let Some(ctor) = inductive
+            && d.wants(&["Repr"])
+            && !d.has("reprctor")
+        {
+            let args = fields.iter().map(|f| {
+                let id = &f.ident;
+                if f.char {
+                    quote!(#id = char)
+                } else {
+                    quote!(#id)
+                }
+            });
+            described.extend(quote!(#[lean(reprctor = #ctor, args(#(#args),*))]));
+        } else if d.wants(&["Repr"]) && !d.has("reprfield") {
             for f in fields {
                 let (n, g) = (&f.lean, &f.ident);
                 if f.char {

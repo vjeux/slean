@@ -455,6 +455,7 @@ fn inductive(
             &[],
             false,
             &k.func,
+            None,
         )?
     } else {
         crate::lean_derive::inductive_carrier(&derives, &name, &api, &gs, &lean, &ctors)?

@@ -61,6 +61,7 @@ mod lean_export;
 mod lean_scan;
 mod lean_src;
 mod lean_types_check;
+mod lean_types_derives;
 mod library_src;
 mod lossy_check;
 mod lsp_replay;

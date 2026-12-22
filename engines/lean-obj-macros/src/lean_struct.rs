@@ -593,7 +593,7 @@ pub(crate) fn expand(opts: ItemOpts, mut item: ItemStruct) -> syn::Result<Tokens
         .api
         .clone()
         .unwrap_or_else(|| format_ident!("{}Api", name));
-    let derive_carrier = if opts.inductive {
+    let derive_carrier = if opts.inductive && !opts.trivial {
         // One constructor, described as an inductive's (`mk` and its fields).
         let short = match lean.split_once("._@.") {
             Some(_) => "mk".to_string(),
@@ -628,6 +628,7 @@ pub(crate) fn expand(opts: ItemOpts, mut item: ItemStruct) -> syn::Result<Tokens
             &fields,
             opts.trivial,
             &format_ident!("mk"),
+            opts.inductive.then_some(ctor.as_str()),
         )?
     };
     let body = if opts.trivial {
