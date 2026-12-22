@@ -3587,13 +3587,13 @@ pub fn simp_match_discrs<C: SimpHost>(
         };
         if simp_it {
             let a2 = simp(chk, s, arg)?;
-            if !slean_kernel::expr_eqv(&chk.st, a2.expr, arg) {
+            if !crate::defeq::eqv(chk, a2.expr, arg) {
                 modified = true;
             }
             r = res_mk_congr(chk, r, a2)?;
         } else {
             let a2 = dsimp(chk, s, arg)?;
-            if !slean_kernel::expr_eqv(&chk.st, a2, arg) {
+            if !crate::defeq::eqv(chk, a2, arg) {
                 modified = true;
             }
             r = res_mk_congr_fun(chk, r, a2)?;
