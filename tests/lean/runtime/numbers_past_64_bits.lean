@@ -174,6 +174,22 @@ def lctx : LocalContext :=
 #eval [0, 1, 3, 4, big].map fun start =>
   lctx.foldl (init := #[]) (start := start) fun acc d => acc.push d.userName
 
+/-! ### Matchers of any numbers of parameters, discriminants and fields -/
+
+open Meta Match in
+#eval [(0, 1), (3, 2), (2^63 - 1, 1), (2^63, 2^63), (big - 1, 0), (big, 1), (big - 1, big + 1)].map
+  fun (params, discrs) =>
+    let info : MatcherInfo := {
+      numParams := params, numDiscrs := discrs, uElimPos? := none, overlaps := {}
+      altInfos := #[⟨params, discrs, false⟩, ⟨discrs, big + 256, true⟩]
+      discrInfos := #[{ hName? := some `h }, {}, { hName? := some `h' }] }
+    let app : MatcherApp := { info with
+      matcherName := `m, matcherLevels := #[], params := #[], motive := default, discrs := #[]
+      alts := #[], remaining := #[] }
+    (info.arity, info.numAlts, info.getFirstDiscrPos, info.getFirstAltPos, info.getMotivePos,
+      info.getNumDiscrEqs, info.altNumParams, app.altNumParams,
+      [info.getDiscrRange, info.getAltRange].map fun (r : Std.Rco Nat) => (r.lower, r.upper))
+
 /-! ### Diffs, thresholds, profiles, universe constraints -/
 
 #eval
