@@ -6,7 +6,7 @@ use crate::level::LevelTraceEvent;
 use crate::synth::{SynthTraceEvent, SynthTraceOutcome};
 use crate::{ArenaCtx, Checker, Transparency};
 use slean_kernel::R;
-use slean_term::{ExprId, NameId};
+use slean_term::{ExprId, ExprView, NameId, Terms as _};
 use std::borrow::Cow;
 
 macro_rules! classes {
@@ -201,6 +201,32 @@ pub fn whnf_node<C: ArenaCtx>(chk: &mut Checker<'_, C>, end: Option<(ExprId, boo
         },
     };
     C::defeq_trace_push(chk, ev);
+}
+
+/// Runs `k` with the variables `xs` declared to what it records, which prints them by their binders'
+/// names.
+pub fn with_binders<C: ArenaCtx, T>(
+    chk: &mut Checker<'_, C>,
+    xs: &[ExprId],
+    k: impl FnOnce(&mut Checker<'_, C>) -> T,
+) -> T {
+    if xs.is_empty() || !(C::defeq_tracing(chk) || chk.whnf_traced) {
+        return k(chk);
+    }
+    let binders = xs
+        .iter()
+        .filter_map(|&x| {
+            let ExprView::FVar(fv) = chk.st.expr_view(x) else {
+                return None;
+            };
+            let d = chk.local_decl(x)?;
+            Some((fv.0, d.name, crate::inst(chk, d.ty)))
+        })
+        .collect();
+    C::defeq_trace_push(chk, DefEqTraceEvent::BindingEnter { binders });
+    let r = k(chk);
+    C::defeq_trace_push(chk, DefEqTraceEvent::BindingExit);
+    r
 }
 
 /// How a traced body ended.

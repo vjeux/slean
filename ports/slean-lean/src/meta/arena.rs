@@ -3908,6 +3908,10 @@ fn reduce_matcher_core(
     // `auxApp`: the value applied to the prefix; Meta infers its type and opens its alternatives'
     // telescope, taking the generator's names.
     let aux = chk.st.mk_apps(cval, &args[..prefix]);
+    if chk.whnf_traced {
+        // `trace.Meta.whnf` prints the reductions of Meta's own `mkAppN auxApp hs`.
+        return reduce_at_telescope(chk, aux, &args[prefix..], num_alts, t, at_matcher);
+    }
     slean_meta_arena::infer::matcher_names(chk, aux, num_alts)?;
     // The value with its alternatives' variables already in place ([`MatcherBody`]): applied
     // to the prefix, only the `casesOn` tree's spine is instantiated.
@@ -3922,7 +3926,7 @@ fn reduce_matcher_core(
             return Ok(Matched::Reduced(slean_meta_arena::head_beta(chk, res)));
         }
         if faithful {
-            return stuck_with_telescope(chk, aux, num_alts, t, at_matcher);
+            return reduce_at_telescope(chk, aux, &args[prefix..], num_alts, t, at_matcher);
         }
         return Ok(Matched::Stuck(r));
     }
@@ -3983,25 +3987,36 @@ fn reduce_matcher_core(
         }
     }
     if faithful {
-        return stuck_with_telescope(chk, aux, num_alts, t, at_matcher);
+        return reduce_at_telescope(chk, aux, &args[prefix..], num_alts, t, at_matcher);
     }
     Ok(Matched::Stuck(r))
 }
 
-/// `reduceMatcher?`'s `.stuck auxApp` as Meta builds it: `auxApp`'s type opened for the
-/// alternatives (`forallBoundedTelescope`, its variables named by the generator) and the
-/// application to them reduced (`whnfMatcher`).
-fn stuck_with_telescope(
+/// `reduceMatcher?`'s last step as Meta does it: `auxApp`'s type opened for the alternatives
+/// (`forallBoundedTelescope`, its variables named by the generator), the application to them reduced
+/// (`whnfMatcher`), and where its head is one of them that alternative, of `rest` (the matcher's
+/// arguments past its prefix), at its arguments.
+fn reduce_at_telescope(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     aux: ExprId,
+    rest: &[ExprId],
     num_alts: usize,
     t: crate::meta::basic::TransparencyMode,
     at_matcher: bool,
 ) -> slean_kernel::R<Matched> {
     let hs = slean_meta_arena::infer::matcher_alternatives(chk, aux, num_alts)?;
     let app = chk.st.mk_apps(aux, &hs);
-    let r = MetaCtx::with_transparency(chk, t, at_matcher, |chk| chk.whnf(app))?;
-    Ok(Matched::Stuck(r))
+    let r = slean_meta_arena::trace::with_binders(chk, &hs, |chk| {
+        MetaCtx::with_transparency(chk, t, at_matcher, |chk| chk.whnf(app))
+    })?;
+    let mut args = Vec::new();
+    let f = chk.st.app_spine(r, &mut args);
+    let Some(j) = hs.iter().position(|&h| h == f) else {
+        return Ok(Matched::Stuck(r));
+    };
+    args.extend_from_slice(&rest[num_alts..]);
+    let r = chk.st.mk_apps(rest[j], &args);
+    Ok(Matched::Reduced(slean_meta_arena::head_beta(chk, r)))
 }
 
 /// `unfoldNestedDIte e` (Lean/Meta/WHNF.lean): if `e` contains any `dite` application, replace

@@ -14,7 +14,6 @@ use lean_types::lean::meta::basic::ExprConfigCacheKey;
 use slean_rt::containers::PersistentHashMapExt;
 
 // `whnfImp`'s (held on v4.37).
-use crate::core::rt::trace::with_trace_node;
 
 use crate::core::rt::views::*;
 
@@ -539,15 +538,18 @@ fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
     }
 }
 
+/// Whether `trace.Meta.whnf` is on, whose lines the engine records: it is asked for every term then,
+/// also for one that is in normal form at a glance.
+fn whnf_traced(m: &MetaM<'_>) -> bool {
+    is_tracing_enabled_for(m.inner(), C_WHNF.get())
+}
+
 /// `whnfCore e` (Stage 5C): runs natively on `slean-meta-arena::Checker::whnf_core` behind the
 /// O(1) `whnf_easy_cases` + non-reducible head fast door; the superseded Obj `whnf_core_hard`
 /// engine is deleted (spec 006 FR11, spec 027 FR20).
 pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     whnf_easy_cases(m, e, &mut |m, e| {
-        if is_tracing_enabled_for(m.inner(), C_WHNF.get()) {
-            trace(m, C_WHNF.get(), |_| m!(e.clone()))?;
-        }
-        if is_trivially_whnf_after_easy(m, &e, true) {
+        if is_trivially_whnf_after_easy(m, &e, true) && !whnf_traced(m) {
             return Ok(e);
         }
         crate::meta::arena::whnf_native(m, &e, true)
@@ -697,7 +699,7 @@ fn cache(m: &mut MetaM<'_>, use_cache: bool, e: &Expr, r: Expr) -> MetaResult<Ex
 pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     m.with_inc_rec_depth(|m| {
         whnf_easy_cases(m, e, &mut |m, e| {
-            if is_trivially_whnf_after_easy(m, &e, false) {
+            if is_trivially_whnf_after_easy(m, &e, false) && !whnf_traced(m) {
                 return Ok(e);
             }
             let use_cache = use_whnf_cache(m, &e);
@@ -707,24 +709,9 @@ pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
                     return Ok(r);
                 }
             }
-            let run = |m: &mut MetaM<'_>| -> MetaResult<Expr> {
-                m.check_system("whnf")?;
-                let r = crate::meta::arena::whnf_native(m, &e, false)?;
-                cache(m, use_cache, &e, r)
-            };
-            if is_tracing_enabled_for(m.inner(), C_WHNF.get()) {
-                let e0 = e.clone();
-                with_trace_node(
-                    m,
-                    C_WHNF.get(),
-                    |_, _| Ok(m!("Non-easy whnf: ", e0.clone())),
-                    run,
-                    true,
-                    "",
-                )
-            } else {
-                run(m)
-            }
+            m.check_system("whnf")?;
+            let r = crate::meta::arena::whnf_native(m, &e, false)?;
+            cache(m, use_cache, &e, r)
         })
     })
 }

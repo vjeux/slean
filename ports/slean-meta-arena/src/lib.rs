@@ -2842,6 +2842,38 @@ pub fn consume_mdata<C: ReduceCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprI
     }
 }
 
+/// `expandLet e vs zetaHave` (Lean/Meta/WHNF.lean): the `let`s (and `have`s under `zetaHave`) at
+/// the head of `e` instantiated with their values, `vs` the outer ones'.
+pub(crate) fn expand_let<C: ReduceCtx>(
+    chk: &mut Checker<'_, C>,
+    mut e: ExprId,
+    mut vs: Vec<ExprId>,
+    zeta_have: bool,
+) -> ExprId {
+    loop {
+        match chk.st.expr_view(e) {
+            ExprView::Let(_, _, v, b, nondep) if !nondep || zeta_have => {
+                let v = chk.instantiate_rev(v, &vs);
+                vs.push(v);
+                e = b;
+            }
+            _ => return chk.instantiate_rev(e, &vs),
+        }
+    }
+}
+
+/// `consumeUnusedLet e (consumeNondep := false)` (Lean/Meta/WHNF.lean): the `let`s at the head of
+/// `e` whose bodies have no loose bound variable dropped (not `have`s).
+pub(crate) fn consume_unused_let<C: ReduceCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
+    while let ExprView::Let(_, _, _, b, nondep) = chk.st.expr_view(e) {
+        if chk.st.expr(b).loose_bvar_range() > 0 || nondep {
+            break;
+        }
+        e = b;
+    }
+    e
+}
+
 /// `instantiateLevelMVars` with the context's universe assignments (C++
 /// `lean_instantiate_level_mvars`, as `instantiateMVars` instantiates universes).
 pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId {

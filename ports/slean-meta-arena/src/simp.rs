@@ -3128,10 +3128,10 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         // a body that does not use the variable: `consumeUnusedLet b`.
         if let ExprView::Let(_, _, v, b, nondep) = chk.st.expr_view(e) {
             if cfg.zeta && (!nondep || cfg.zeta_have) {
-                return Ok(expand_let(chk, b, vec![v], cfg.zeta_have));
+                return Ok(crate::expand_let(chk, b, vec![v], cfg.zeta_have));
             }
             if cfg.zeta_unused && chk.st.expr(b).loose_bvar_range() == 0 {
-                return Ok(consume_unused_let(chk, b));
+                return Ok(crate::consume_unused_let(chk, b));
             }
         }
         match unfold(chk, &cfg, e)? {
@@ -3146,38 +3146,6 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
             None => fold_raw_nat_lit(chk, e),
         }
     })
-}
-
-/// `expandLet e vs zetaHave` (Lean/Meta/WHNF.lean): the `let`s (and `have`s under `zetaHave`) at
-/// the head of `e` instantiated with their values, `vs` the outer ones'.
-fn expand_let<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    mut e: ExprId,
-    mut vs: Vec<ExprId>,
-    zeta_have: bool,
-) -> ExprId {
-    loop {
-        match chk.st.expr_view(e) {
-            ExprView::Let(_, _, v, b, nondep) if !nondep || zeta_have => {
-                let v = chk.instantiate_rev(v, &vs);
-                vs.push(v);
-                e = b;
-            }
-            _ => return chk.instantiate_rev(e, &vs),
-        }
-    }
-}
-
-/// `consumeUnusedLet e (consumeNondep := false)` (Lean/Meta/WHNF.lean): the `let`s at the head of
-/// `e` whose bodies have no loose bound variable dropped (not `have`s).
-fn consume_unused_let<C: SimpHost>(chk: &mut Checker<'_, C>, mut e: ExprId) -> ExprId {
-    while let ExprView::Let(_, _, _, b, nondep) = chk.st.expr_view(e) {
-        if chk.st.expr(b).loose_bvar_range() > 0 || nondep {
-            break;
-        }
-        e = b;
-    }
-    e
 }
 
 /// `reduce e`

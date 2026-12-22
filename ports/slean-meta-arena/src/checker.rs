@@ -2216,35 +2216,45 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         let r = self.st.mk_apps(f, &args);
                         Ok((r, true))
                     }
-                } else if f == f0 {
-                    if !self.ctx.iota() {
-                        Ok((e, false))
+                } else {
+                    // `if f == f' then e else e.updateFn f'`, kept for `e` where the head moved.
+                    let moved = f != f0;
+                    let e = if moved {
+                        let args = self.spine(e).1;
+                        self.st.mk_apps(f, &args)
+                    } else {
+                        e
+                    };
+                    let r = if !self.ctx.iota() {
+                        None
                     } else if let Some(r) = C::reduce_app(self, e)? {
-                        Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, false))
+                        Some(r)
                     } else if !C::KERNEL_RECURSORS {
-                        Ok((e, false))
-                    } else if let Some(r) = self.reduce_recursor(e, cheap_rec, cheap_proj)? {
-                        if let Some(u) = self.unfolds.as_mut()
-                            && let Shape::Const(n, _) = self.st.expr(f0).shape()
+                        None
+                    } else {
+                        let r = self.reduce_recursor(e, cheap_rec, cheap_proj)?;
+                        if r.is_some()
+                            && let Some(u) = self.unfolds.as_mut()
+                            && let Shape::Const(n, _) = self.st.expr(f).shape()
                         {
                             *u.entry(n).or_insert(0) += 1;
                         }
-                        Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, false))
-                    } else {
-                        Ok((e, false))
+                        r
+                    };
+                    match r {
+                        Some(r) => Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, moved)),
+                        None => Ok((e, moved)),
                     }
-                } else {
-                    let args = self.spine(e).1;
-                    let r = self.st.mk_apps(f, &args);
-                    Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
                 }
             }
             ExprView::Let(_, _, v, b, nondep) => {
-                if self.ctx.zeta() && (!nondep || self.ctx.zeta_have()) {
-                    let r = instantiate1(&mut self.st, b, v);
+                let zeta_have = self.ctx.zeta_have();
+                if self.ctx.zeta() && (!nondep || zeta_have) {
+                    let r = crate::expand_let(self, b, vec![v], zeta_have);
                     Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
                 } else if self.ctx.zeta_unused() && self.st.expr(b).loose_bvar_range() == 0 {
-                    Ok((self.whnf_core(b, cheap_rec, cheap_proj)?, true))
+                    let r = crate::consume_unused_let(self, b);
+                    Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
                 } else {
                     Ok((e, true))
                 }
