@@ -463,7 +463,7 @@ fn add_eq_go_arena(
             to_propagate_down.push(eg.exprs[id.0 as usize].clone());
         }
         eg.core
-            .merge_classes(lhs_root_id, rhs_root_id, rhs_root.congr, is_heq);
+            .merge_classes(lhs_root_id, rhs_root_id, is_heq);
         let has_r = !matches!(
             eg.solver_terms[rhs_root_id.0 as usize].view(),
             lean_types::lean::meta::tactic::grind::types::SolverTermsView::Nil

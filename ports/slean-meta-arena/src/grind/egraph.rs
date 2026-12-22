@@ -874,17 +874,10 @@ impl EGraphCore {
     }
 
     /// Splices `lhs_root`'s circular `next` ring into `rhs_root`'s and updates `rhs_root`'s
-    /// `size`, `has_lambdas`, and `heq_proofs`. Its `congr` becomes `rhs_congr`, what it was before the
-    /// parents of `lhs_root` went into the congruence table again: `addEqStep.go` writes the root's
-    /// node back as it read it then, and with it takes back a congruence found for the root itself
-    /// (`¬x` in the class of `x`).
-    pub fn merge_classes(
-        &mut self,
-        lhs_root: NodeId,
-        rhs_root: NodeId,
-        rhs_congr: NodeId,
-        is_heq: bool,
-    ) {
+    /// `size`, `has_lambdas`, and `heq_proofs`. Its `congr` stays as it is now: the root may be a parent
+    /// of `lhs_root`, and one that got another congruence when these went into the congruence table
+    /// again (`addEqStep.go` reads the root's node after `reinsertParents`, Lean's #15871).
+    pub fn merge_classes(&mut self, lhs_root: NodeId, rhs_root: NodeId, is_heq: bool) {
         let lhs_next = self.nodes[lhs_root.0 as usize].next;
         let rhs_next = self.nodes[rhs_root.0 as usize].next;
         let lhs_size = self.nodes[lhs_root.0 as usize].size;
@@ -894,7 +887,6 @@ impl EGraphCore {
         self.node_mut(lhs_root).next = rhs_next;
         let r = self.node_mut(rhs_root);
         r.next = lhs_next;
-        r.congr = rhs_congr;
         r.size = r.size.saturating_add(lhs_size);
         if lhs_has_lam {
             r.set_flag(node_flag::HAS_LAMBDAS, true);
@@ -1060,12 +1052,12 @@ mod tests {
         assert!(!eg.is_eqv_addrs(0x1000, 0x2000));
 
         eg.update_roots(a, b, 0);
-        eg.merge_classes(a, b, b, false);
+        eg.merge_classes(a, b, false);
         assert!(eg.is_eqv_addrs(0x1000, 0x2000));
         assert_eq!(eg.node(b).size, 2);
 
         eg.update_roots(c, b, 0);
-        eg.merge_classes(c, b, b, true);
+        eg.merge_classes(c, b, true);
         assert_eq!(eg.node(b).size, 3);
         assert!(eg.node(b).has_flag(node_flag::HEQ_PROOFS));
 
@@ -1140,7 +1132,7 @@ mod tests {
         eg.remove_parents(a, &mut ps);
         assert_eq!(ps, vec![fa]);
         eg.update_roots(a, b, 0);
-        eg.merge_classes(a, b, b, false);
+        eg.merge_classes(a, b, false);
         assert_eq!(eg.congr_find_node(fa), Some(fb));
 
         // Symmetric `Eq a b` vs `Eq b a` query (non-internalized).
