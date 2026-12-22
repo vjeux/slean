@@ -4,7 +4,6 @@
 //! compiled helpers Lean's compiler splits them into.
 
 use crate::data::vocab::declaration::to_constant_val;
-use crate::env::native_slean::note_artifact;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
@@ -1300,8 +1299,6 @@ impl Core<'_> {
             .as_ref()
             .and_then(|a| crate::env::native_slean::setup_slean(art(a, 0, 0).as_ref()));
         let noted = slean.is_none();
-        arts.iter()
-            .for_each(|a| note_artifact(i.module(), art(a, 0, 0).as_ref()));
         // spec 017 FR65: the parts `getData` reads: the exported part, the server's in the server, and
         // the private part only for an import of it `all` (or at the importer's private level).
         let reads = |n: usize| {
@@ -1430,7 +1427,6 @@ impl Core<'_> {
         if ir.as_ref().is_some_and(|ir| ir.is_empty()) {
             return Ok(LArray::new());
         }
-        note_artifact(i.module(), ir.as_ref().and_then(|ir| ir.get(0)));
         match ir {
             // spec 017 FR44, FR45: the IR in the `.slean` its list names; `leanir`'s own files for a
             // module compiled later (`compiler.postponeCompile`), whatever holds its data.
@@ -2029,7 +2025,6 @@ pub fn finalize_import(
     // implementations registered (`lake` defers the frontend's until an import; an empty
     // environment, Lake's TOML parser's, needs none).
     slean_leanobj::port::frontend_needed();
-    leave_lakes_process_for(s)?;
     // spec 044 OQ2: a session's import is freed with the session, not leaked for the rest of the
     // process: neither its constant maps built persistent nor its environment marked so (a worker
     // kept every session's imported environment, 26 MiB a session, and its maps, 8.7 MiB)
@@ -2131,50 +2126,13 @@ pub fn is_a_tool_s(module: &Name) -> bool {
 /// spec 044 FR45: the run of the module `main` itself, in Lake's process, leaves it when the module is one
 /// of [`TOOLS`]': what it declares has the names of the compiled code there.
 pub fn leave_lakes_process_as(main: &Name) -> Result<(), IoError> {
-    leave_lakes_process(|| is_a_tool_s(main))
-}
-
-/// spec 044 FR45: a module's run in Lake's process finds none of the compiled code of [`TOOLS`] there. An
-/// ahead-of-time library's code does: where one is asked for, a run whose import closure `s` has a module
-/// of theirs that needs its initializer, which ran in Lake's session alone or didn't, leaves.
-fn leave_lakes_process_for(s: &ImportState) -> Result<(), IoError> {
-    use lean_types::lean::environment::ImportStateApi as _;
-    let needs =
-        |n: &Name| is_a_tool_s(n) && s.module_name_map().get(n).is_some_and(needs_initializer);
-    let asked = slean_base::env::aot_asked_for;
-    leave_lakes_process(|| asked() && s.module_names().iter().any(needs))
-}
-
-fn leave_lakes_process(needs: impl FnOnce() -> bool) -> Result<(), IoError> {
-    if slean_rt::session::may_leave() && needs() && slean_rt::session::leave("a module of Lake's") {
+    if slean_rt::session::may_leave()
+        && is_a_tool_s(main)
+        && slean_rt::session::leave("a module of Lake's")
+    {
         return Err(user_error("the run of this file is over"));
     }
     Ok(())
-}
-
-/// Whether the imported module `m` has something its initializer sets: a declaration of `initialize` or
-/// `builtin_initialize`, or a constant (a declaration without parameters). Not one that the compiler
-/// took out of a function, `f._closed_0`: `f`'s compiled code has that for itself.
-fn needs_initializer(m: &ImportedModule) -> bool {
-    use crate::compiler_ir::compiler::ir::basic::{decl_name_ref, decl_params_ref};
-    use lean_types::lean::compiler::ir::basic::Decl;
-    let constant = |d: &Obj| {
-        let d = Decl::cast_ref(d);
-        let name = name_string(decl_name_ref(d));
-        let part = name.rsplit('.').next().unwrap_or_default();
-        decl_params_ref(d).is_empty() && !part.starts_with("_closed_")
-    };
-    let ir = ir_data_q(m, false).get().cloned();
-    main_module(m).into_iter().chain(ir).any(|d| {
-        d.entries().iter().any(|e| {
-            let entries = crate::env::pack_read::built(e.snd().clone());
-            match name_string(e.fst()).as_str() {
-                "Lean.regularInitAttr" | "Lean.builtinInitAttr" => !entries.is_empty(),
-                "Lean.IR.declMapExt" => entries.iter().any(constant),
-                _ => false,
-            }
-        })
-    })
 }
 
 /// spec 011 FR31: an extension of a base to an import, decided ([`plan_extend`]) before anything
@@ -2202,7 +2160,6 @@ pub fn plan_extend(
     leak_env: bool,
 ) -> Result<Option<ExtendPlan>, IoError> {
     slean_leanobj::port::frontend_needed();
-    leave_lakes_process_for(s)?;
     let parts = import_parts(s, is_module, load_ir_sig)?;
     let maps = match extended_const_maps(base, &parts, is_module) {
         Some(Extended::Maps(maps)) => maps,

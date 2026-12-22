@@ -17,7 +17,7 @@
 //!   addresses, named with `addr2line` when a report prints them). It costs a stack walk per
 //!   allocation.
 //!
-//! Not covered: code the JIT or the ahead-of-time compiler emits (its reference counting is
+//! Not covered: code slean-ir's compiler emits (its reference counting is
 //! inline), reads of a freed object's fields that do not go through a reference count operation,
 //! and uses after a block left the quarantine.
 

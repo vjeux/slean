@@ -82,18 +82,6 @@ macro_rules! runtime_fns {
     };
 }
 
-/// The Lean runtime's module initialization (`lean_initialize_runtime_module`) for a process that
-/// runs Lean objects outside any Lean code's initialization (`slean build`'s AOT build, whose
-/// compiler builds the literals' objects). Safe: slean's runtime makes it idempotent (slean-rt-core
-/// `init.rs`), so a process that already initialized the runtime, or calls this twice, is not
-/// initialized again.
-pub fn initialize_runtime_module() -> Result<(), String> {
-    load_process()?;
-    // SAFETY: slean's runtime function of this name, idempotent; it takes no arguments.
-    unsafe { lean_initialize_runtime_module() };
-    Ok(())
-}
-
 runtime_fns! {
     lean_initialize_runtime_module();
     lean_initialize();
@@ -149,16 +137,7 @@ static SESSION_HOOKS: OnceLock<SessionHooks> = OnceLock::new();
 /// spec 044 FR5: sets [`SessionHooks`], once, before any session runs.
 pub fn set_session_hooks(hooks: SessionHooks) {
     let _ = SESSION_HOOKS.set(hooks);
-    slean_aot_sessions.store(1, std::sync::atomic::Ordering::Release);
 }
-
-/// spec 015 FR4, spec 044 OQ1: 1 in a process running sessions ([`set_session_hooks`]), where an
-/// ahead-of-time library's object code reads a package constant through
-/// `slean_aot_session_const` rather than its module's variable, which a session shares with
-/// every other; read by object code (a load and a branch), so exported by name (spec 015 FR15).
-#[unsafe(no_mangle)]
-#[allow(non_upper_case_globals)]
-pub static slean_aot_sessions: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 /// spec 044 FR5: the number of the session bound to the calling thread, 0 for none or in a process
 /// that runs no sessions.
@@ -386,29 +365,18 @@ pub fn run_initializer(sym: &str, builtin: bool) -> Option<bool> {
     if p.is_null() {
         return None;
     }
-    if !runs_initializer(p as usize) {
-        return None;
-    }
     // SAFETY: `p` is a module initializer, `lean_object *(uint8_t)` returning an owned `IO`
     // result; the runtime is initialized.
     unsafe {
         let f = std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn(u8) -> Obj>(p);
         let r = f(u8::from(builtin));
         let ok = lean_io_result_is_ok(r);
-        if ok {
-            note_initializer_run(p as usize);
-        } else {
+        if !ok {
             lean_io_result_show_error(r);
         }
         lean_dec(r);
         Some(ok)
     }
-}
-
-/// Opens the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`), and only that: no
-/// heartbeat switch, no listing among the ahead-of-time libraries ([`load_library`]).
-pub fn open_library(path: &Path) -> Result<(), String> {
-    open_global(path).map(|_| ())
 }
 
 /// Symbols defined at run time (code compiled by `slean-ir`), consulted before the process's own
@@ -621,20 +589,20 @@ pub fn bindable(name: &str) -> bool {
     !dynamic_symbol(name).is_null()
 }
 
-/// Opens the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`), noted among the objects
-/// whose functions may implement declarations ([`lookup_native`]).
-fn open_global(path: &Path) -> Result<*mut c_void, String> {
+/// Loads the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`, as Lean's `loadDynlib`),
+/// noted among the objects whose functions may implement declarations ([`lookup_native`]).
+pub fn load_library(path: &Path) -> Result<(), String> {
     let c = CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
-    let h = dl_open(&c, RTLD_NOW | RTLD_GLOBAL)
+    dl_open(&c, RTLD_NOW | RTLD_GLOBAL)
         .map_err(|e| format!("cannot load {}: {e}", path.display()))?;
     allow_native_object(path);
     note_initializers_changed();
-    Ok(h)
+    Ok(())
 }
 
 /// The objects besides the executable whose functions may implement declarations by name
-/// ([`lookup_native`]), by canonical path: the libraries slean-ir opened (sealed ahead-of-time
-/// libraries and shims, the toolchain's runtime library) and those the user named (`--plugin`,
+/// ([`lookup_native`]), by canonical path: the libraries slean-ir opened (sealed shims, the
+/// toolchain's runtime library) and those the user named (`--plugin`,
 /// `--load-dynlib`, `Lean.loadDynlib`).
 fn native_objects() -> &'static slean_base::sync::RwLock<crate::code::FxSet<PathBuf>> {
     static S: slean_base::sync::OnceLock<slean_base::sync::RwLock<crate::code::FxSet<PathBuf>>> =
@@ -647,78 +615,6 @@ fn native_objects() -> &'static slean_base::sync::RwLock<crate::code::FxSet<Path
 pub fn allow_native_object(path: &Path) {
     let p = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     native_objects().write().unwrap().insert(p);
-}
-
-/// spec 015 FR4, spec 044 OQ1: takes the loaded ahead-of-time library `path` out of the objects
-/// whose functions implement declarations, for good: an import found one of its modules changed
-/// since it was built (rebuilt while the process ran), so no later lookup ([`lookup_native`])
-/// returns its code, which may call the module's old version. Returns whether it was among them.
-/// The code stays mapped: what found it before keeps it (an older environment's compiled code,
-/// for whose imports it is current), and so do the values its initializers set
-/// ([`retired_variable`]).
-pub fn retire_native_object(path: &Path) -> bool {
-    let p = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    native_objects().write().unwrap().remove(&p)
-}
-
-/// The ahead-of-time library `addr` is in, when it was retired ([`retire_native_object`]).
-fn in_retired_library(addr: usize) -> bool {
-    let file = || {
-        mapped_file(addr, false).or_else(|| {
-            let (file, _) = object_of(addr as *const c_void)?;
-            Some(std::fs::canonicalize(&file).unwrap_or(file))
-        })
-    };
-    in_aot_library(addr) && file().is_some_and(|f| !native_objects().read().unwrap().contains(&f))
-}
-
-/// spec 015 FR72: the variable `name` of a retired library ([`retire_native_object`]) whose
-/// module's initializer (`init`: `initialize_…`, or one of its phases') ran before, null when there
-/// is none. A module's `[init]` declarations run once in a process, whatever version of the module
-/// it imports later (Lean's `interpretedModInits`): their values stay where they were set.
-pub fn retired_variable(name: &str, init: &str) -> *mut c_void {
-    let ran = |phase: &&str| {
-        let p = lookup_symbol(&format!("{phase}{init}")) as usize;
-        p != 0 && INITIALIZERS_RUN.lock().unwrap().contains(&p)
-    };
-    let p = lookup_symbol(name);
-    if p.is_null() || !in_retired_library(p as usize) || !["", "runtime_", "meta_"].iter().any(ran)
-    {
-        return std::ptr::null_mut();
-    }
-    p
-}
-
-/// The module initializers of ahead-of-time libraries that ran in this process, by address.
-static INITIALIZERS_RUN: slean_base::sync::Mutex<std::collections::BTreeSet<usize>> =
-    slean_base::sync::Mutex::new(std::collections::BTreeSet::new());
-
-/// Whether the module initializer at `p` is this process's to run; else its module counts as
-/// having no native one, and its `[init]` declarations are interpreted.
-///
-/// spec 015 FR72, spec 044 OQ1: in a process running sessions, a package module's initializer in an
-/// ahead-of-time library would set its `[init]` values and its initialized flag in the library's
-/// variables, for every session: each runs the module's `[init]` declarations itself, which keeps
-/// each session's values, calling the library's code for them. A retired library's initializers
-/// are an older version's, but those that ran before it was retired: their modules are
-/// initialized (running one again does nothing).
-pub fn runs_initializer(p: usize) -> bool {
-    !in_aot_library(p)
-        || session_hooks().is_none()
-            && (INITIALIZERS_RUN.lock().unwrap().contains(&p) || !in_retired_library(p))
-}
-
-/// Notes that the module initializer at `p` ran ([`runs_initializer`]).
-pub fn note_initializer_run(p: usize) {
-    if in_aot_library(p) {
-        INITIALIZERS_RUN.lock().unwrap().insert(p);
-    }
-}
-
-/// The file (canonical path) of the object holding `addr`, from `/proc/self/maps` (`None`
-/// without it: macOS, Windows).
-pub fn object_file_of(addr: usize) -> Option<PathBuf> {
-    mapped_file(addr, false)
 }
 
 /// The math functions of the C library that Lean's own `@[extern]` declarations name (`Float` and
@@ -766,8 +662,8 @@ pub fn set_native_symbols_lack(lacks: fn(&Path, &str) -> bool) {
 }
 
 /// spec 015 FR65: whether every native object surely lacks `name` (none opened, or each one's
-/// table says so): a lookup with ahead-of-time libraries loaded asked the dynamic linker for every
-/// declaration they do not define, each miss building its error message (6,121 misses importing
+/// table says so): a lookup with a library loaded asked the dynamic linker for every declaration
+/// it does not define, each miss building its error message (6,121 misses importing
 /// `Mathlib.Data.Set.Basic`).
 fn natives_lack(name: &str) -> bool {
     let objects = native_objects().read().unwrap();
@@ -1006,10 +902,6 @@ impl Object {
         }
         if let Some(i) = objects.iter().position(|o| Some(o.base) == here) {
             objects.swap(0, i);
-        }
-        // (an ahead-of-time library is slean's own work, a later version's before an older one's)
-        if in_aot_library(first as usize) {
-            objects.truncate(1);
         }
         objects
     }
@@ -1345,30 +1237,6 @@ fn dl_open(name: &std::ffi::CStr, flags: c_int) -> Result<*mut c_void, String> {
     }
 }
 
-/// The handles of the libraries [`load_library`] loaded, in load order.
-fn loaded_libraries() -> &'static slean_base::sync::RwLock<Vec<usize>> {
-    static L: slean_base::sync::RwLock<Vec<usize>> = slean_base::sync::RwLock::new(Vec::new());
-    &L
-}
-
-/// spec 015 FR13: the symbol `name` from the libraries [`load_library`] loaded, the first loaded
-/// first (an overlay, then its base: each handle's lookup covers its dependencies), else from the
-/// whole process: the binding the dynamic loader would give a symbol only those libraries
-/// define, without searching the executable's table first.
-pub fn lookup_loaded_symbol(name: &std::ffi::CStr) -> *mut c_void {
-    let libs = loaded_libraries().read().unwrap_or_else(|e| e.into_inner());
-    // SAFETY: dlsym with handles dlopen returned (never closed) and a valid C string.
-    unsafe {
-        for &h in libs.iter() {
-            let p = dlsym(h as *mut c_void, name.as_ptr());
-            if !p.is_null() {
-                return p;
-            }
-        }
-        dlsym(RTLD_DEFAULT, name.as_ptr())
-    }
-}
-
 /// Set in the environment of the `lean --print-prefix` that [`toolchain_dir`] runs: that process
 /// does not run one in turn.
 const PRINT_PREFIX_PROBE: &str = "SLEAN_INTERNAL_PRINT_PREFIX_PROBE";
@@ -1453,7 +1321,7 @@ pub fn load_toolchain(dir: &Path) -> Result<(), String> {
         .join("lib")
         .join("lean")
         .join(format!("libleanshared{}", std::env::consts::DLL_SUFFIX));
-    open_global(&lib)?;
+    load_library(&lib)?;
     load_process()
 }
 
@@ -1494,17 +1362,6 @@ pub fn is_slean_library(path: &Path) -> bool {
     });
     SEEN.lock().unwrap().push((real, own));
     own
-}
-
-/// Loads the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`, as Lean's
-/// `loadDynlib`), so that [`lookup_symbol`] finds its symbols.
-pub fn load_library(path: &Path) -> Result<(), String> {
-    let h = open_global(path)?;
-    loaded_libraries()
-        .write()
-        .unwrap_or_else(|e| e.into_inner())
-        .push(h as usize);
-    Ok(())
 }
 
 #[cfg(unix)]
@@ -1572,40 +1429,6 @@ fn object_of(addr: *const c_void) -> Option<(PathBuf, usize)> {
             ))
         }
     }
-}
-
-/// spec 015 FR75: whether `a` and `b` are addresses in one library: in one file, or in a package's
-/// ahead-of-time library and its overlay (spec 015 FR7).
-pub fn same_library(a: usize, b: usize) -> bool {
-    let library = |addr: usize| {
-        let file = object_file_of(addr)?;
-        let name = file.file_name()?.to_str()?;
-        let suffix = format!(".slean{}", std::env::consts::DLL_SUFFIX);
-        match name.strip_suffix(&format!(".overlay{suffix}")) {
-            Some(package) => Some(file.with_file_name(format!("{package}{suffix}"))),
-            None => Some(file),
-        }
-    };
-    library(a).is_some_and(|l| library(b) == Some(l))
-}
-
-/// Whether `addr` is code of an ahead-of-time library slean built (`*.slean.so`, `.slean.dylib` on
-/// macOS).
-pub fn in_aot_library(addr: usize) -> bool {
-    let is_library = |file: &Path| {
-        file.as_os_str()
-            .as_encoded_bytes()
-            .ends_with(format!(".slean{}", std::env::consts::DLL_SUFFIX).as_bytes())
-    };
-    if in_executable(addr) {
-        return false;
-    }
-    // The process's mappings, searched by address (`dladdr` scans the object's symbols: 14% of a
-    // session's work when sessions asked it of every constant they loaded, spec 044 OQ1).
-    if let Some(file) = mapped_file(addr, false) {
-        return is_library(&file);
-    }
-    object_of(addr as *const c_void).is_some_and(|(file, _)| is_library(&file))
 }
 
 /// Binds the runtime functions from the running process (the runtime is linked in or was loaded
@@ -2473,7 +2296,7 @@ mod native_object_shortcut_tests {
                 mode: std::ffi::c_int,
             ) -> *mut std::ffi::c_void;
         }
-        // RTLD_NOW | RTLD_GLOBAL, as an ahead-of-time library is opened
+        // RTLD_NOW | RTLD_GLOBAL, as a plugin is opened
         // SAFETY: a NUL-terminated path; the library stays loaded.
         assert!(!unsafe { dlopen(c"/lib64/libm.so.6".as_ptr(), 0x2 | 0x100) }.is_null());
         super::allow_native_object(libm);
@@ -2481,6 +2304,5 @@ mod native_object_shortcut_tests {
         assert!(!super::surely_not_native_given("fr65_both", lacks));
         assert!(!super::lookup_native("cos").is_null(), "libm's own cos");
         assert!(super::lookup_native("fr65_no_such_symbol").is_null());
-        assert!(super::retire_native_object(libm));
     }
 }

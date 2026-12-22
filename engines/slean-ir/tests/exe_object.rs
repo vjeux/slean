@@ -1100,20 +1100,14 @@ fn names_symbol(path: &Path, name: &str) -> bool {
     file.symbols().any(|s| s.name() == Ok(name))
 }
 
-/// spec 015 FR2, spec 017 DEC-10: an executable's object charges none of the heartbeats of the
-/// reference interpreter's boxing at its calls into native code (its reference is the program
-/// compiled from C, which boxes nothing there), where a library's object, which `lean` loads while
-/// the reference interprets the package, charges them: of one module calling native code on
-/// `UInt64`s, the library's object charges them (spec 015 FR2: each straight-line run's sum in one
-/// call of its helper, which calls the runtime's `lean_add_heartbeats`) and the executable's names
-/// no heartbeat entry, nor for
-/// the allocations its code removes (`Tpkg.twice`'s two pairs, on its stack frame: spec 015 FR25,
-/// which a library charges): an executable links no slean-ir entry (a program of the core's
-/// archives once failed to link, `undefined reference to slean_ir_add_heartbeats`). A shim's object
-/// charges none of the boxing either: its functions are of Lean's library, which the reference runs
-/// natively too. And the executable's object calls the runtime directly, the library's through the GOT.
+/// spec 015 FR2, spec 017 DEC-10: an executable's object charges no heartbeat, nor for the
+/// allocations its code removes (`Tpkg.twice`'s two pairs, on its stack frame: spec 015 FR25),
+/// which a shim's charges (each straight-line run's sum in one call of its helper, which calls the
+/// runtime's `lean_add_heartbeats`): an executable links no slean-ir entry (a program of the core's
+/// archives once failed to link, `undefined reference to slean_ir_add_heartbeats`). And the
+/// executable's object calls the runtime directly, the shim's through the GOT.
 #[test]
-fn an_executables_object_charges_no_interpreter_boxing() {
+fn an_executables_object_charges_no_heartbeat() {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-boxing-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -1152,38 +1146,17 @@ fn an_executables_object_charges_no_interpreter_boxing() {
     let env =
         slean_ir::fileenv::FileEnv::open_modules(std::slice::from_ref(&name), &search).unwrap();
     let info = env.module_infos().unwrap().pop().unwrap();
-    let library = dir.join("H.lib.o");
-    slean_ir::jit::aot::compile_module(
-        std::sync::Arc::new(env),
-        std::sync::Arc::new(info),
-        &library,
-    )
-    .unwrap();
+    let library = shims_object(env, info, &dir);
     assert!(
         names_symbol(&library, "lean_add_heartbeats")
             && !names_symbol(&library, "slean_ir_add_heartbeats"),
-        "the library's object charges the interpreter's boxing, naming no slean-ir entry"
+        "the shim's object charges its pairs, naming no slean-ir entry"
     );
     assert!(
         !names_symbol(&exe, "lean_inc_heartbeat") && !names_symbol(&exe, "slean_ir_add_heartbeats"),
         "the executable's object charges no heartbeat"
     );
-    let object = |shim: bool| {
-        let name = slean_ir::name::Name::from_dotted("Tpkg.Shim");
-        let env = slean_ir::fileenv::FileEnv::open_modules(&[name], &search).unwrap();
-        let info = std::sync::Arc::new(env.module_infos().unwrap().pop().unwrap());
-        let order = match shim {
-            true => slean_ir::jit::aot::Order::Files,
-            false => slean_ir::jit::aot::Order::Interpreted,
-        };
-        let env = std::sync::Arc::new(env);
-        slean_ir::jit::aot::compile_modules(env, &[info], &dir, 1, order).unwrap();
-        let out = dir.join("Tpkg.Shim.o");
-        ["lean_add_heartbeats", "lean_inc_heartbeat"].map(|s| names_symbol(&out, s))
-    };
-    assert!(object(false)[0], "a library's object charges the boxing");
-    assert_eq!(object(true), [false; 2], "a shim's does not");
-    // spec 017 DEC-10: the executable's object calls the runtime directly, where the library's
+    // spec 017 DEC-10: the executable's object calls the runtime directly, where the shim's
     // loads each function's address from the GOT (x86-64 ELF).
     if cfg!(all(target_arch = "x86_64", target_os = "linux")) {
         let (exe_kinds, lib_kinds) = (
@@ -1197,7 +1170,7 @@ fn an_executables_object_charges_no_interpreter_boxing() {
         );
         assert!(
             lib_kinds.contains(&object::elf::R_X86_64_GOTPCREL),
-            "the library's runtime calls: {lib_kinds:?}"
+            "the shim's runtime calls: {lib_kinds:?}"
         );
     }
     let _ = std::fs::remove_dir_all(&dir);
@@ -1335,13 +1308,12 @@ fn a_box_made_before_a_case_unboxes_in_its_alternatives() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 015 FR54: a library's object with an error path (here an `unreachable`, `nomatch` on
+/// spec 015 FR54: a shim's object with an error path (here an `unreachable`, `nomatch` on
 /// `Empty`) raises it through its own helper, which names `slean_ir_throw` weakly and falls back on
-/// the runtime's `lean_internal_panic`: an executable's shim, built as a library, links with
-/// slean's static runtime alone, which has no `slean_ir_throw` (the reference was strong, an
-/// undefined symbol there).
+/// the runtime's `lean_internal_panic`: an executable's shim links with slean's static runtime
+/// alone, which has no `slean_ir_throw` (the reference was strong, an undefined symbol there).
 #[test]
-fn a_librarys_object_raises_through_a_weak_reference() {
+fn a_shims_object_raises_through_a_weak_reference() {
     use object::{Object, ObjectSymbol};
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-throw-{}", std::process::id()));
@@ -1373,13 +1345,7 @@ fn a_librarys_object_raises_through_a_weak_reference() {
     let env =
         slean_ir::fileenv::FileEnv::open_modules(std::slice::from_ref(&name), &search).unwrap();
     let info = env.module_infos().unwrap().pop().unwrap();
-    let library = dir.join("U.lib.o");
-    slean_ir::jit::aot::compile_module(
-        std::sync::Arc::new(env),
-        std::sync::Arc::new(info),
-        &library,
-    )
-    .unwrap();
+    let library = shims_object(env, info, &dir);
     let bytes = std::fs::read(&library).unwrap();
     let file = object::File::parse(&*bytes).unwrap();
     let throw: Vec<_> = file
@@ -1401,9 +1367,22 @@ fn a_librarys_object_raises_through_a_weak_reference() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The object of module `Tpkg.T` (source `src`) for a shared library (`aot::compile_module`),
-/// built in a fresh Lake package; the package's directory and the object.
-fn library_object_of(tag: &str, src: &str) -> (PathBuf, PathBuf) {
+/// The object of module `info` for a shim (`aot::compile_modules`).
+fn shims_object(
+    env: slean_ir::fileenv::FileEnv,
+    info: slean_ir::fileenv::ModuleInfo,
+    dir: &Path,
+) -> PathBuf {
+    use std::sync::Arc;
+    let out = dir.join("shim");
+    let (mut objs, _) =
+        slean_ir::jit::aot::compile_modules(Arc::new(env), &[Arc::new(info)], &out, 1).unwrap();
+    objs.remove(0)
+}
+
+/// The object of module `Tpkg.T` (source `src`) for a shim, built in a fresh Lake package; the
+/// package's directory and the object.
+fn shims_object_of(tag: &str, src: &str) -> (PathBuf, PathBuf) {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-lib-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -1431,13 +1410,7 @@ fn library_object_of(tag: &str, src: &str) -> (PathBuf, PathBuf) {
     let env =
         slean_ir::fileenv::FileEnv::open_modules(std::slice::from_ref(&name), &search).unwrap();
     let info = env.module_infos().unwrap().pop().unwrap();
-    let object = dir.join("T.lib.o");
-    slean_ir::jit::aot::compile_module(
-        std::sync::Arc::new(env),
-        std::sync::Arc::new(info),
-        &object,
-    )
-    .unwrap();
+    let object = shims_object(env, info, &dir);
     (dir, object)
 }
 
@@ -1477,7 +1450,7 @@ fn holds_address_of(path: &Path, sym: &str, prefix: &str) -> bool {
 }
 
 /// spec 015 FR56: a constant built from literals alone is static data, read as its address, in a
-/// library's object and in an executable's: the object lays out `Tpkg.small`'s tree
+/// shim's object and in an executable's: the object lays out `Tpkg.small`'s tree
 /// (`_slean_ground_…`), its variable, which other modules read, holds the tree's address from the
 /// start, and it has no cold function, where a constant a call computes (`Tpkg.computed`) keeps
 /// its own. Its variable was zero-filled, which dropped the address' relocation: another module
@@ -1496,7 +1469,7 @@ fn a_ground_constant_is_static_data() {
             .any(|n| n.starts_with(prefix) && n.contains(of))
     };
     for (kind, (dir, object)) in [
-        ("library", library_object_of("ground", src)),
+        ("shim", shims_object_of("ground", src)),
         ("executable", module_object_of("ground", src)),
     ] {
         let names = symbol_names(&object);

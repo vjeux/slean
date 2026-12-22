@@ -55,8 +55,8 @@ unsafe def main : IO Unit := do
 "#;
 
 /// Modules that count, some with the library's native code as a plugin, some with the code this `lean`
-/// compiles, each importing more than the one before; the program; and a module again, with the
-/// workspace's ahead-of-time library (`lean build --aot`). What counts otherwise than stock Lean's.
+/// compiles, each importing more than the one before; and the program. What counts otherwise than stock
+/// Lean's.
 ///
 /// Red first (Dec 21): the program found none of the tables' entries (stock Lean's has 116 term
 /// elaborators), and it and each module 0 entries of the six extensions, of 1,004,488 on `import Lean`.
@@ -65,7 +65,6 @@ pub(super) fn wrong(
     lake: &Path,
     sysroot: (&str, &str),
 ) -> Result<Vec<String>, String> {
-    const AOT: (&str, &str) = ("SLEAN_AOT", "1");
     let mut said: Vec<Vec<String>> = Vec::new();
     for side in ["stock", "slean"] {
         let ws = scratch.join(side);
@@ -89,7 +88,7 @@ pub(super) fn wrong(
             }
             write(&ws.join(format!("{lib}.lean")), &all)?;
         }
-        let mut env = vec![sysroot, AOT];
+        let mut env = vec![sysroot];
         if side == "stock" {
             env.push(REFERENCE);
         }
@@ -117,19 +116,6 @@ pub(super) fn wrong(
         lines.sort();
         let printed = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned();
         lines.extend(printed.lines().map(|l| format!("the program: {l}")));
-        if side == "slean" {
-            let lean = lake.with_file_name(format!("lean{}", std::env::consts::EXE_SUFFIX));
-            let linked = run_in(&ws, &lean, &["build", "--aot"], &env)?;
-            if linked.code != 0 {
-                return Ok(vec![format!(
-                    "`lean build --aot`: exit {}\n{}{}",
-                    linked.code, linked.out, linked.err
-                )]);
-            }
-        }
-        let again = run_in(&ws, lake, &["env", "lean", "Plain/C.lean"], &env)?;
-        let again = format!("{}{}", again.out, again.err);
-        lines.extend(again.lines().map(|l| format!("with the library: {l}")));
         said.push(lines);
     }
     let [stock, slean] = &said[..] else {
@@ -142,7 +128,7 @@ pub(super) fn wrong(
         .map(|(a, b)| format!("{b}; stock Lean: {a}"))
         .collect();
     // (that no two empty answers pass as equal)
-    if stock.len() != slean.len() || stock.len() < 7 * 28 + 4 + 14 {
+    if stock.len() != slean.len() || stock.len() < 7 * 28 + 4 {
         wrong.push(format!(
             "{} lines; stock Lean: {}",
             slean.len(),

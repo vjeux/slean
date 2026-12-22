@@ -43,7 +43,6 @@ struct Rest {
     unrecordable: Option<String>,
     /// The earliest time an observed answer stops holding.
     expires: Option<u64>,
-    aot: Option<Vec<u8>>,
 }
 
 static REC: OnceLock<Recorder> = OnceLock::new();
@@ -64,20 +63,6 @@ fn runs_a_module() -> bool {
     s != 0 && s != LAKES_SESSION.load(Ordering::Relaxed)
 }
 
-thread_local! {
-    /// This thread runs what a replay runs again itself (the ahead-of-time update's decision):
-    /// what it observes is not the plan's.
-    static UNOBSERVED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// spec 031 FR106: `f` run unobserved on this thread: work a replay does again itself, against the
-/// world as it is then (the ahead-of-time update deciding whether to start, spec 015 FR37).
-pub fn unobserved<T>(f: impl FnOnce() -> T) -> T {
-    let was = UNOBSERVED.with(|u| u.replace(true));
-    let r = f();
-    UNOBSERVED.with(|u| u.set(was));
-    r
-}
 /// The run became unreplayable and stopped observing ([`Recorder::unrecordable`]).
 static STOPPED: AtomicBool = AtomicBool::new(false);
 
@@ -138,14 +123,6 @@ pub fn unrecordable(why: &str) {
 pub fn saw_job(action: u8, built: bool) {
     if action > REPLAY || built {
         unrecordable("a job fetched, unpacked or built something");
-    }
-}
-
-/// spec 031 FR106: the run started the ahead-of-time library update of the workspace at `dir`
-/// (spec 015 FR37), which its replay starts too.
-pub fn saw_aot_update(dir: &Path) {
-    if let Some(r) = recording() {
-        r.lock().aot = Some(dir.as_os_str().as_encoded_bytes().to_vec());
     }
 }
 
@@ -215,7 +192,7 @@ fn hook(e: &Event<'_>) {
     let Some(r) = REC.get() else {
         return;
     };
-    if UNOBSERVED.with(std::cell::Cell::get) || runs_a_module() {
+    if runs_a_module() {
         return;
     }
     match *e {
@@ -458,7 +435,6 @@ impl Recorder {
             start,
             code,
             ttys: self.ttys,
-            aot: rest.aot,
             expires: rest.expires,
             env,
             files: Vec::with_capacity(files.len()),

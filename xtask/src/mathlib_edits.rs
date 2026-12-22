@@ -4,10 +4,10 @@
 //! module of the first build, and every one that stock Lean or slean built again after an edit, is
 //! compared with what stock Lean's `lake build` made of the same text.
 //!
-//! Dec 21: from the second module on, a process read another extension's state through Mathlib's
-//! ahead-of-time library (it kept the first module's extension indexes), and `lake build` crashed on
-//! every edit of `Mathlib/Algebra/Group/Basic.lean`; a fix beside it deadlocked the first build. Every
-//! check of Mathlib's modules compiled each by a `lean` of its own.
+//! Dec 21: from the second module on, a process read another extension's state through native code of
+//! Mathlib's (it kept the first module's extension indexes), and `lake build` crashed on every edit of
+//! `Mathlib/Algebra/Group/Basic.lean`; a fix beside it deadlocked the first build. Every check of
+//! Mathlib's modules compiled each by a `lean` of its own.
 
 use crate::util::{Args, repo_root};
 use slean_oracle::process::{self, Exit, Spec, Usage};
@@ -36,9 +36,6 @@ const EDITS: &[(&str, usize)] = &[
     ("Mathlib.Algebra.Group.Basic", 4),
     ("Mathlib.Order.Basic", 2),
 ];
-
-/// Mathlib's ahead-of-time library, which `lake build` links in the background when it makes one.
-const LIBRARY: &str = "libmathlib.slean.so";
 
 /// The resident memory a `lake build` on every processor may take, in KiB: 128 GiB (the oracle's own limit,
 /// 16 GiB, is one `lean`'s; 192 threads took 30, Dec 21).
@@ -178,7 +175,6 @@ impl Check {
         compared += modules.len();
         wrong.extend(differ);
         self.build("stock-first", TARGET, false)?;
-        let library = self.wait_for_the_library()?;
         for (module, times) in EDITS {
             for _ in 0..*times {
                 edits += 1;
@@ -194,12 +190,6 @@ impl Check {
                 let name = format!("edit-{edits}");
                 let ours = built(&self.build(&name, TARGET, true)?.0);
                 let secs = t.elapsed().as_secs_f64();
-                let log = std::fs::read_to_string(self.scratch.join(format!("{name}-aot.log")));
-                if library && !loaded(&log.unwrap_or_default()) {
-                    return Err(format!(
-                        "edit {edits}, of {module}: built without {LIBRARY}: this checked nothing of it"
-                    ));
-                }
                 let theirs = built(&self.build(&format!("stock-{name}"), TARGET, false)?.0);
                 if !theirs.iter().any(|m| m == module) || ours.len() < 2 {
                     return Err(format!(
@@ -236,8 +226,7 @@ impl Check {
             return Err(also.join("\n"));
         }
         println!(
-            "mathlib-edit-check: ok: {compared} modules built by `lake build`, after {edits} edits too, all stock Lean's, {} an ahead-of-time library of Mathlib's",
-            if library { "with" } else { "without" }
+            "mathlib-edit-check: ok: {compared} modules built by `lake build`, after {edits} edits too, all stock Lean's"
         );
         Ok(())
     }
@@ -246,7 +235,6 @@ impl Check {
     /// downloads: what it said and what it cost, or how it failed.
     fn build(&self, name: &str, target: &str, slean: bool) -> Result<(String, Usage), String> {
         let out = self.scratch.join(format!("{name}.log"));
-        let aot = self.scratch.join(format!("{name}-aot.log"));
         let bin = self.toolchain.join("bin");
         let lake = if slean {
             let search = format!("{}:/usr/bin:/bin", bin.display());
@@ -255,11 +243,7 @@ impl Check {
                 .env("SLEAN_CDN", "0")
                 .env(
                     "SLEAN_LOG",
-                    format!(
-                        "aot={},own-process={}",
-                        aot.display(),
-                        self.own_process_log(name).display()
-                    ),
+                    format!("own-process={}", self.own_process_log(name).display()),
                 )
         } else {
             self.reference.spec("lake", &self.stock)
@@ -305,39 +289,6 @@ impl Check {
                 lines[..n.min(20)].join("\n")
             )),
         }
-    }
-
-    /// Until the first build's background update has linked [`LIBRARY`] and stopped writing it:
-    /// `true`; `false` when the build started none. An update that fails is started again by another
-    /// build, as a user's next one would, once.
-    fn wait_for_the_library(&self) -> Result<bool, String> {
-        let dir = self.own.join(".lake/build/slean");
-        if !dir.is_dir() {
-            return Ok(false);
-        }
-        let (library, log) = (dir.join(LIBRARY), dir.join("aot.log"));
-        let t = Instant::now();
-        let (mut before, mut failed) = (None, 0);
-        while t.elapsed() < Duration::from_secs(1800) {
-            let now = library.metadata().map(|m| m.len()).ok();
-            if now.is_some() && now == before {
-                return Ok(true);
-            }
-            before = now;
-            let said = std::fs::read_to_string(&log).unwrap_or_default();
-            let errors: Vec<&str> = said.lines().filter(|l| l.starts_with("error: ")).collect();
-            if errors.len() > failed {
-                failed = errors.len();
-                let what = format!("the update of {LIBRARY} failed: {}", errors[failed - 1]);
-                if failed > 1 {
-                    return Err(format!("{what} (twice)"));
-                }
-                println!("mathlib-edit-check: {what}; built again to start another");
-                self.build("again", TARGET, true)?;
-            }
-            std::thread::sleep(Duration::from_secs(3));
-        }
-        Err(format!("{}: never linked", library.display()))
     }
 
     /// The modules of `modules` that slean's workspace holds otherwise than stock Lean's, each with its
@@ -443,21 +394,14 @@ fn built(said: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether a build's log says that Mathlib's library was loaded.
-fn loaded(log: &str) -> bool {
-    log.lines()
-        .any(|l| l.contains("loaded ") && l.trim_end().ends_with(LIBRARY))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     /// spec 004 FR76: the check compares the modules a build says it built, objects and libraries
-    /// left out, and counts a build only when its log says that Mathlib's library was loaded, not
-    /// another's or a declined one.
+    /// left out.
     #[test]
-    fn a_mathlib_edit_counts_what_was_built_and_loaded() {
+    fn a_mathlib_edit_counts_what_was_built() {
         let said = "✔ [1761/2462] Built Mathlib.Algebra.Group.Basic (2.5s)\n\
                     ✔ [1762/2462] Built Mathlib.Algebra.Group.Basic:c.o (1s)\n\
                     ⚠ [1763/2462] Built Mathlib.GroupTheory.GroupAction.DomAct.Basic (1.1s)\n\
@@ -469,16 +413,6 @@ mod tests {
         ];
         assert_eq!(built(said), modules);
         assert!(built("Build completed successfully (2462 jobs).\n").is_empty());
-        assert!(loaded(
-            "slean: loaded /w/.lake/build/slean/libmathlib.slean.so\n"
-        ));
-        assert!(!loaded(
-            "slean: loaded /w/.lake/packages/Qq/.lake/build/slean/libQq.slean.so\n"
-        ));
-        assert!(!loaded(
-            "slean: libmathlib.slean.so declined: a module changed\n"
-        ));
-        assert!(!loaded(""));
     }
 
     /// spec 004 FR76: a build of all of Mathlib that costs a quarter more than the cheapest so far is said

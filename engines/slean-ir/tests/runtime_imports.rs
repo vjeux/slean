@@ -1,4 +1,4 @@
-//! spec 015 FR15: the C functions just-in-time and ahead-of-time code imports by name exist where
+//! spec 015 FR15: the C functions just-in-time and object code imports by name exist where
 //! compiled code runs.
 
 use slean_ir::abi;
