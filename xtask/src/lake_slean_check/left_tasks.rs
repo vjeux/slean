@@ -157,7 +157,8 @@ fn printed_by_initializers(out: &str) -> Vec<String> {
 
 /// What differs from stock Lean's after a build of modules that leave tasks, with one thread and with the
 /// machine's, and after each module's `lean`: the files their tasks wrote, whether one printed after its
-/// file's end, the exit code; and a build that takes 20 s longer than stock's.
+/// file's end, the exit code; and a build that takes 20 s longer than stock's, or more where the machine
+/// has more to do than it can at once.
 pub(super) fn wrong(
     scratch: &Path,
     lake: &Path,
@@ -273,7 +274,11 @@ pub(super) fn wrong(
         if own != right {
             wrong.push(format!("{what}: {own}; stock Lean: {right}"));
         }
-        if *own_time > *right_time + Duration::from_secs(20) {
+        let load = std::fs::read_to_string("/proc/loadavg").unwrap_or_default();
+        let load: f64 = load.split(' ').next().unwrap_or("").parse().unwrap_or(0.0);
+        let cpus = std::thread::available_parallelism().map_or(1, usize::from);
+        let busy = (load / cpus as f64).max(1.0);
+        if *own_time > *right_time + Duration::from_secs(20).mul_f64(busy) {
             wrong.push(format!("{what}: {own_time:?}; stock Lean: {right_time:?}"));
         }
     }
