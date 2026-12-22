@@ -14,7 +14,7 @@ use crate::image::Ptr;
 use crate::term::TermsSink;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::decl::{self, ExportDecl};
-use slean_term::{ExprId, ExprView, Frozen, NameId, Store, Terms};
+use slean_term::{ExprId, ExprView, Frozen, NameId, NameView, Store, Terms};
 
 type CI = OCI<NameId, ExprId>;
 
@@ -633,17 +633,17 @@ pub fn order_decls(
                     .collect();
                 // `T.rec` in the order of `all`, then `rec_1`, `rec_2`, ... by number.
                 let rec_rank = |r: &decl::RecursorVal| -> (usize, u64) {
-                    let n = store.name_to_string(r.cval.name);
-                    for (i, t) in all.iter().enumerate() {
-                        if n == format!("{}.rec", store.name_to_string(*t)) {
-                            return (0, i as u64);
-                        }
+                    let NameView::Str(of, last) = store.name_view(r.cval.name) else {
+                        return (1, u64::MAX);
+                    };
+                    let last = store.str(last);
+                    if last == "rec"
+                        && let Some(i) = all.iter().position(|&t| t == of)
+                    {
+                        return (0, i as u64);
                     }
-                    let k = n
-                        .rsplit_once(".rec_")
-                        .and_then(|(_, k)| k.parse::<u64>().ok())
-                        .unwrap_or(u64::MAX);
-                    (1, k)
+                    let k = last.strip_prefix("rec_").and_then(|k| k.parse().ok());
+                    (1, k.unwrap_or(u64::MAX))
                 };
                 rs.sort_by_key(|r| rec_rank(r));
                 recs.extend(rs.into_iter().cloned());

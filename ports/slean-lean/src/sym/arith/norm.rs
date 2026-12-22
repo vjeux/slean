@@ -7,6 +7,7 @@
 //! its C entries are generated (by its
 //! `#[lean_export]` attributes).
 
+use crate::data::names::lean_constant_text;
 use crate::sym::arith::types::{get_arith_state, modify_arith_state};
 use crate::sym::sym_m::{lean_panic, share_common};
 use lean_obj::{LArray, Nat, Value};
@@ -365,7 +366,7 @@ pub fn get_arith_type_q(e: &Expr) -> Option<Expr> {
     let lean_types::lean::expr::ExprView::Const { decl_name, .. } = f.view() else {
         return None;
     };
-    let n = name_str(decl_name)?;
+    let n = lean_constant_text(decl_name)?;
     let k = args.len();
     match (n.as_str(), k) {
         ("HAdd.hAdd" | "HSub.hSub" | "HMul.hMul" | "HDiv.hDiv", 6) => Some(args[0].clone()),
@@ -378,26 +379,6 @@ pub fn get_arith_type_q(e: &Expr) -> Option<Expr> {
         ("IntCast.intCast", 3) => get_int_value(&args[2]).map(|_| args[0].clone()),
         _ => None,
     }
-}
-
-/// The dotted string of a name of string components.
-pub(crate) fn name_str(n: &Name) -> Option<String> {
-    use lean_types::init::prelude::NameView;
-    let mut parts = Vec::new();
-    let mut cur = n.clone();
-    loop {
-        let next = match cur.view() {
-            NameView::Anonymous => break,
-            NameView::Str { pre, str } => {
-                parts.push(str.as_str().to_string());
-                pre.clone()
-            }
-            NameView::Num { .. } => return None,
-        };
-        cur = next;
-    }
-    parts.reverse();
-    Some(parts.join("."))
 }
 
 /// `isFieldKind kind` (private).

@@ -145,6 +145,21 @@ pub trait Terms {
         parts.join(".")
     }
 
+    /// The text of the name `n` of a constant of Lean's: its components joined with dots. `None` for a name
+    /// that is not such a constant's: one with a number, or with a component that holds a `.` itself
+    /// (`«Nat.add»`, one component, is another constant than `Nat.add`). To know a constant by its text, use
+    /// this; [`Terms::name_to_string`] gives both the same.
+    fn lean_constant_text(&self, n: NameId) -> Option<String> {
+        let mut cur = n;
+        while let NameView::Str(p, s) = self.name_view(cur) {
+            if self.str(s).contains('.') {
+                return None;
+            }
+            cur = p;
+        }
+        (cur == NameId::ANONYMOUS && n != cur).then(|| self.name_to_string(n))
+    }
+
     /// The function at the head of an application spine.
     #[inline]
     fn app_head(&self, mut e: ExprId) -> ExprId {
