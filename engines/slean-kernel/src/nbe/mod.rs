@@ -829,14 +829,6 @@ pub(crate) struct Vk<
     /// overlay this session (spec 014 FR12).
     theorem_values: Option<crate::TheoremSource>,
     loaded: FxHashMap<NameId, ExprId>,
-    /// The arguments two applications of a base constant must agree on, by (constant,
-    /// number of arguments) ([`Vk::relevant_args`]), keyed by [`StableConstId`] so overlay and
-    /// `own_consts` names cannot enter at compile time; kept across sessions (cleared by
-    /// [`Vk::forget_values`] when a block replaces constants).
-    arg_masks: FxHashMap<(StableConstId, u32), u64>,
-    /// [`Vk::arg_masks`] for overlay names (`LOCAL_BIT`) and `own_consts`: cleared on every
-    /// session reset and whenever `own_consts` changes (spec 014 FR17, FR20).
-    arg_masks_local: FxHashMap<(u32, u32), u64>,
     /// The type of a `PiTyped` value's lambda body when it mentions no free variable, found
     /// where the lambda was checked (its type for every argument), for the session.
     pi_typed_ty: FxHashMap<u32, V>,
@@ -1286,8 +1278,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             same_terms: b.memos.same_terms,
             theorem_values: None,
             loaded: FxHashMap::default(),
-            arg_masks: FxHashMap::default(),
-            arg_masks_local: FxHashMap::default(),
             pi_typed_ty: FxHashMap::default(),
             closed: b.closed,
             closed_noted: Vec::new(),
@@ -1411,7 +1401,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     pub(super) fn forget_values(&mut self) {
         stat!(self.sessions);
         self.epoch += 1;
-        self.arg_masks.clear();
         self.start_session();
     }
 
@@ -1463,7 +1452,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.loaded.clear();
         // The overlay's ids are handed out again from the first.
         self.support_local.clear();
-        self.arg_masks_local.clear();
         self.wide_sets.clear();
         self.wide_index.clear();
         self.wide_of.clear();
@@ -1534,7 +1522,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// maps a session clears keep their capacity, so a worker that once checked a heavy
     /// declaration held its memory for the rest of the run (gruszka-verify, FLT at 32 workers:
     /// 75 of slean-kcheck's 101.5 GiB), and the caches kept across sessions (the store terms'
-    /// support masks, the constants' argument masks, universe substitutions) grew without
+    /// support masks, universe substitutions) grew without
     /// bound. Called once the session's contents are cleared.
     fn give_back(&mut self, keep_levels: bool) {
         fn vec<T>(v: &mut Vec<T>, n: usize) {
@@ -1576,7 +1564,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         map(&mut self.rule_selects, entries);
         map(&mut self.loaded, entries);
         map(&mut self.support_local, entries);
-        map(&mut self.arg_masks_local, entries);
         map(&mut self.wide_index, entries);
         map(&mut self.wide_of, entries);
         vec(&mut self.wide_sets, entries);
@@ -1590,9 +1577,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // held 0.45 GB of the arena Mathlib export's peak at -j 64 (Dec 20), for no less time.
         if self.support_memo.len() > values {
             self.support_memo = FxHashMap::default();
-        }
-        if self.arg_masks.len() > values {
-            self.arg_masks = FxHashMap::default();
         }
         if self.sub_level.len() + self.sub_levels.len() + self.level_eq.len() > values {
             self.sub_level = FxHashMap::default();
@@ -1682,8 +1666,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + map(&self.support_memo)
             + map(&self.support_local)
             + map(&self.wide_of)
-            + map(&self.arg_masks)
-            + map(&self.arg_masks_local)
             + map(&self.pi_typed_ty)
             + map(&self.const_ty)
             + map(&self.delta)
@@ -1747,10 +1729,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             ("support", map(&self.support_memo)),
             ("support-local", map(&self.support_local)),
             ("wide", map(&self.wide_of)),
-            (
-                "arg-masks",
-                map(&self.arg_masks) + map(&self.arg_masks_local),
-            ),
             ("pi-typed", map(&self.pi_typed_ty)),
             ("const-type", map(&self.const_ty)),
             ("delta", map(&self.delta)),
@@ -2186,7 +2164,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// Forgets the own constants of the last [`Vk::set_own`].
     pub(crate) fn clear_own(&mut self) {
         self.own_consts.clear();
-        self.arg_masks_local.clear();
     }
 
     /// [`Vk::ensure_const`] of a name this session has not seen: a constant `env` holds brings
@@ -2891,13 +2868,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return u64::from(k);
         }
         self.support_slow(e, n, k)
-    }
-
-    /// Returns `Some` iff `c` is a base-store constant not shadowed by this session's `own_consts`,
-    /// making it safe to key cross-session caches such as `arg_masks` (spec 014 FR17, FR20).
-    #[inline(always)]
-    pub(super) fn stable_const(&self, c: NameId) -> Option<StableConstId> {
-        StableConstId::new(c, self.own_consts.contains_key(&c))
     }
 
     /// [`Vk::support`] of a term whose node does not keep it.
@@ -3956,23 +3926,17 @@ mod buffers_tests {
             (0..=w.session as u32)
                 .map(|i| (BaseExprId::new(ExprId(i)).expect("base expr"), u64::from(i))),
         );
-        w.arg_masks.insert(
-            (StableConstId::new(NameId(0), false).expect("base const"), 0),
-            1,
-        );
         w.reset_session();
         assert!(w.vals.capacity() <= 4 * values, "{}", w.vals.capacity());
         assert!(w.memo.capacity() <= 4 * values);
         assert!(w.envs.capacity() <= 4 * values);
         assert!(w.const_ty.capacity() <= w.session);
         assert!(w.support_memo.is_empty(), "past the bound: dropped");
-        assert_eq!(w.arg_masks.len(), 1, "under it: kept");
     }
 
     /// spec 014 FR20, FR23: cross-session cache keys (`BaseNameId`, `BaseLevelsId`, `BaseLevelId`,
-    /// `BaseExprId`, `StableConstId`) reject overlay `LOCAL_BIT` ids (and `own_consts` for
-    /// `StableConstId`) at construction, making overlay leaks into cross-session caches a compile
-    /// error.
+    /// `BaseExprId`) reject overlay `LOCAL_BIT` ids at construction, making overlay leaks into
+    /// cross-session caches a compile error.
     #[test]
     fn base_id_newtypes_reject_overlay_and_own_consts() {
         let base_n = NameId(42);
@@ -3998,11 +3962,6 @@ mod buffers_tests {
         assert_eq!(BaseExprId::new(base_e).map(BaseExprId::get), Some(base_e));
         assert_eq!(BaseExprId::new(local_e), None);
         assert_eq!(BaseExprId::new(ExprId::NONE), None);
-
-        assert!(StableConstId::new(base_n, false).is_some());
-        assert_eq!(StableConstId::new(base_n, true), None);
-        assert_eq!(StableConstId::new(local_n, false), None);
-        assert_eq!(StableConstId::new(local_n, true), None);
     }
 }
 

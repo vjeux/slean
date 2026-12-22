@@ -307,12 +307,11 @@ fn the_anonymous_name_is_declared_but_never_resolves() {
     }
 }
 
-/// spec 014 FR17, FR20: argument-relevance masks for overlay (`LOCAL_BIT`) constants must not
-/// survive a session reset that clears the overlay's names; otherwise a later session's constant
-/// reusing the same local `NameId` inherits an irrelevant-argument mask (0) and accepts
-/// `BoxMk 0 = BoxMk 1 := Eq.refl (BoxMk 0)`.
+/// spec 014 FR20, FR83: every argument of two applications is compared: a later session's constant
+/// that takes the overlay `NameId` of an earlier one's does not inherit that one's unread argument and
+/// accept `BoxMk 0 = BoxMk 1 := Eq.refl (BoxMk 0)`.
 #[test]
-fn overlay_arg_masks_do_not_survive_a_session_reset() {
+fn an_argument_of_a_reused_overlay_name_is_compared() {
     use slean_term::decl::{
         ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal, ReducibilityHints,
         TheoremVal,
@@ -561,7 +560,7 @@ fn overlay_arg_masks_do_not_survive_a_session_reset() {
     );
     assert!(
         r2.is_err(),
-        "stale arg_mask leaked across session reset and accepted `BoxMk 0 = BoxMk 1`"
+        "an argument was not compared: accepted `BoxMk 0 = BoxMk 1`"
     );
 }
 
