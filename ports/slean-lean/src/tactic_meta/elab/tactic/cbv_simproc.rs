@@ -231,7 +231,10 @@ pub fn command_elab_cbv_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: &Synt
             let core = t.inner_mut().inner_mut();
             let init_decl_name = crate::env::core_m_ops::mk_fresh_user_name(
                 core,
-                Name::str(decl_name, lean_obj::LString::new("declare")),
+                slean_init::core_data::init::prelude::name_append(
+                    decl_name,
+                    crate::data::names::name(&["declare"]),
+                ),
             )?;
             crate::compiler_ir::compiler::init_attr::declare_builtin(core, init_decl_name, val)
                 .map(drop)
