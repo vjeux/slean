@@ -688,7 +688,10 @@ impl Mk<'_> {
             to_revert.iter().map(fvar_id_bang).collect()
         };
         let first = smallest_idx_decl(lctx, to_revert);
-        let start = decl_index(&first).to_u64().unwrap_or(0) as usize;
+        // An index past every array starts after the last declaration.
+        let start = decl_index(&first)
+            .to_u64()
+            .map_or(usize::MAX, |i| i as usize);
         let decls = pa::elems(&pa_of(lctx));
         for d in decls.iter().skip(start) {
             let Some(decl) = LOption::<LocalDecl>::cast_ref(d).get() else {

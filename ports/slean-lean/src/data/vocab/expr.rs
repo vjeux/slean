@@ -525,17 +525,19 @@ pub fn mk_app_n(f: Expr, args: &LArray<Expr>) -> Expr {
 /// panics as `args[i]!` does and applies the default expression.
 #[lean_obj::lean_export("Lean.mkAppRange", boxed)]
 pub fn mk_app_range(f: Expr, i: Nat, j: &Nat, args: &LArray<Expr>) -> Expr {
-    let (lo, hi) = (
-        i.to_u64().unwrap_or(u64::MAX),
-        j.to_u64().unwrap_or(u64::MAX),
-    );
-    (lo..hi.max(lo)).fold(f, |e, k| {
-        let a = match usize::try_from(k).ok().and_then(|k| args.get(k)) {
-            Some(a) => a.clone(),
-            None => expr_out_of_bounds(),
-        };
-        Expr::app(e, a)
-    })
+    let (mut e, mut i) = (f, i);
+    while &i < j {
+        e = Expr::app(e, arg_bang(args, &i));
+        i = i.add(&nat(1));
+    }
+    e
+}
+/// `args[i]!`.
+pub(super) fn arg_bang(args: &LArray<Expr>, i: &Nat) -> Expr {
+    match i.to_u64().and_then(|i| args.get(i as usize)) {
+        Some(a) => a.clone(),
+        None => expr_out_of_bounds(),
+    }
 }
 /// `mkAppRangeAux n args i e` (private, Expr.lean; compiled code inlining `mkAppRange` calls it):
 /// `e` applied to `args[i]`, ..., `args[n-1]`.
@@ -1442,13 +1444,7 @@ pub fn app_fn_cleanup(e: impl std::borrow::Borrow<Expr>) -> Expr {
 /// subtraction truncating at zero.
 #[lean_obj::lean_export("Lean.Expr.getArg!'", boxed)]
 pub fn get_arg_bang_prime(e: &Expr, i: &Nat, n: &Nat) -> Expr {
-    // An index past `u64` names no argument of a real application: `getRevArg!'`'s panic.
-    let r = match (n.to_u64(), i.to_u64()) {
-        (Some(n), Some(i)) => n.saturating_sub(i).saturating_sub(1),
-        (Some(_), None) => 0,
-        (None, _) => u64::MAX,
-    };
-    get_rev_arg_bang_prime(e, Nat::from_u64(r))
+    get_rev_arg_bang_prime(e, n.sub(i).sub(&nat(1)))
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

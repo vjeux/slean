@@ -80,10 +80,5 @@ pub fn get_profiler(o: Options) -> bool {
 )]
 pub fn profiler_threshold_get_secs(o: Options) -> f64 {
     let n = crate::data::data::options::get_nat(&o, N_PROFILER_THRESHOLD.get(), 100);
-    // `Nat.toFloat`: exact below 2^53, else the nearest float (a decimal parse rounds to nearest).
-    let f = match n.to_u64() {
-        Some(x) => x as f64,
-        None => n.to_string().parse::<f64>().unwrap_or(f64::INFINITY),
-    };
-    f / 1000.0
+    slean_init::core_data::init::data::of_scientific::float_of_nat(n) / 1000.0
 }

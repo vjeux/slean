@@ -43,26 +43,22 @@ pub fn literal_lt(a: &Literal, b: &Literal) -> bool {
     }
 }
 
+/// `e`'s head, and `as` with the arguments of its spine written from index `i` down (`as.set! i a`,
+/// `i - 1` truncated at 0).
+fn spine_into(e: Expr, as_: LArray<Expr>, i: Nat) -> (Expr, LArray<Expr>) {
+    let (mut e, mut as_, mut i) = (e, as_, i);
+    while let ExprView::App { r#fn, arg } = e.view() {
+        let (f, a) = (r#fn.clone(), arg.clone());
+        as_ = set_bang(as_, i.to_u64().map_or(usize::MAX, |n| n as usize), a);
+        i = i.sub(&Nat::small(1));
+        e = f;
+    }
+    (e, as_)
+}
+
 /// `getAppArgsAux e as i`: the arguments of `e`'s spine written into `as` from index `i` down.
 pub fn get_app_args_aux(e: Expr, as_: LArray<Expr>, i: Nat) -> LArray<Expr> {
-    let mut v: Vec<Expr> = as_.iter().cloned().collect();
-    let mut i = i.to_u64().map(|i| i as i128).unwrap_or(i128::MAX);
-    let mut e = e;
-    loop {
-        let next = match e.view() {
-            ExprView::App { r#fn, arg } => {
-                // `as.set! i a` (out of range: unchanged); `i - 1` saturates at 0
-                if i >= 0 && (i as usize) < v.len() {
-                    v[i as usize] = arg.clone();
-                }
-                i = if i > 0 { i - 1 } else { 0 };
-                r#fn.clone()
-            }
-            _ => break,
-        };
-        e = next;
-    }
-    LArray::from_vec(v)
+    spine_into(e, as_, i).1
 }
 
 /// `getAppRevArgsAux e as`: `as` with the arguments of `e`'s spine pushed, last first.
@@ -110,8 +106,9 @@ pub fn get_app_args_n_loop(i: Nat, e: Expr, as_: LArray<Expr>) -> LArray<Expr> {
 /// `getAppArgsN e n`: the last `n` arguments of `e`.
 pub fn get_app_args_n(e: Expr, n: Nat) -> LArray<Expr> {
     let dummy = Expr::sort(lean_types::lean::level::Level::zero());
-    let k = n.to_u64().unwrap_or(0) as usize;
-    get_app_args_n_loop(n, e, LArray::from_vec(vec![dummy; k]))
+    // `Array.replicate n dummy`: a count no memory holds ends the process, as in Lean.
+    let as_ = slean_rt::array::mk_array(&n, dummy.into_obj());
+    get_app_args_n_loop(n, e, LArray::from_obj(as_.into_obj()))
 }
 
 /// `FVarIdSet.insert s fvarId`.
@@ -255,12 +252,7 @@ pub fn update_proj_bang_impl(e: Expr, new_expr: Expr) -> Expr {
 
 /// `getArg! e i n`: `getRevArg! e (n - i - 1)`.
 pub fn get_arg_bang(e: &Expr, i: &Nat, n: &Nat) -> Expr {
-    let (i, n) = (
-        i.to_u64().unwrap_or(u64::MAX),
-        n.to_u64().unwrap_or(u64::MAX),
-    );
-    let k = n.saturating_sub(i).saturating_sub(1);
-    super::expr::get_rev_arg_bang(e, Nat::from_u64(k))
+    super::expr::get_rev_arg_bang(e, n.sub(i).sub(&Nat::small(1)))
 }
 
 /// Port entries of the update/arg helpers.
@@ -480,18 +472,8 @@ pub mod app_spine_entries {
         as_: lean_obj::LArray<Expr>,
         i: lean_obj::Nat,
     ) -> lean_obj::Obj {
-        let mut e = e;
-        let mut as_ = as_;
-        let mut i = i;
-        while let ExprView::App { r#fn, arg } = e.view() {
-            let (f, a) = (r#fn.clone(), arg.clone());
-            let idx = i.to_u64().map_or(usize::MAX, |n| n as usize);
-            as_ = super::set_bang(as_, idx, a);
-            // `i - 1` on `Nat` (truncated at 0)
-            i = i.sub(&lean_obj::Nat::from_u64(1));
-            e = f;
-        }
-        lean_obj::closure::Closure::from_obj(k).apply2(e.into_obj(), as_.into_obj())
+        let (f, as_) = super::spine_into(e, as_, i);
+        lean_obj::closure::Closure::from_obj(k).apply2(f.into_obj(), as_.into_obj())
     }
 
     /// `updateApp!Impl e newFn newArg` (private): `e` itself when both parts are pointer-equal,

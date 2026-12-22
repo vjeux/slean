@@ -894,30 +894,8 @@ pub fn acc_level_state_push(acc: AccLevelState, u: Level, offset: lean_obj::Int)
     use slean_rt::containers::hash_map::HashMapExt;
     let levels = LHashMap::<Level, lean_obj::Int>::from_obj(acc.levels().clone());
     let prev = levels.get(&u).cloned().unwrap_or_else(|| offset.clone());
-    let offset = int_min(&prev, &offset);
+    let offset = prev.min(offset);
     AccLevelState::mk(levels.insert(u, offset).into_obj())
-}
-
-/// An `Int` of a level offset as an `i64` (offsets are small; larger ones saturate).
-fn int_i64(a: &lean_obj::Int) -> i64 {
-    a.to_i64()
-        .unwrap_or(if a.parts().map(|p| p.0).unwrap_or(false) {
-            i64::MIN
-        } else {
-            i64::MAX
-        })
-}
-
-fn int_min(a: &lean_obj::Int, b: &lean_obj::Int) -> lean_obj::Int {
-    if int_i64(a) <= int_i64(b) {
-        a.clone()
-    } else {
-        b.clone()
-    }
-}
-
-fn int_sub(a: &lean_obj::Int, b: &lean_obj::Int) -> lean_obj::Int {
-    lean_obj::Int::from_i64(int_i64(a).saturating_sub(int_i64(b)))
 }
 
 /// `isPropCandidate numParams indTypes indFVars`: whether the block is obviously meant to be an
@@ -1077,8 +1055,8 @@ pub fn infer_resulting_universe(
     let r_constraints: Vec<(Level, lean_obj::Int)> = {
         let mut parts: Vec<(Level, lean_obj::Int)> = Vec::new();
         levels.fold((), |(), l, k| {
-            let diff = int_sub(&r_off_i, k);
-            let added = crate::data::vocab::level::add_offset(l.clone(), int_to_nat(&diff));
+            let diff = r_off_i.sub(k);
+            let added = crate::data::vocab::level::add_offset(l.clone(), diff.to_nat());
             if !crate::data::vocab::level::geq(&u, &added) {
                 parts.push((l.clone(), k.clone()));
             }
@@ -1118,21 +1096,21 @@ pub fn infer_resulting_universe(
         |acc_u, (level, k)| {
             crate::data::vocab::level::mk_level_max_prime(
                 acc_u,
-                crate::data::vocab::level::add_offset(level.clone(), int_to_nat(&k.neg())),
+                crate::data::vocab::level::add_offset(level.clone(), k.neg().to_nat()),
             )
         },
     ));
     let u_inferred = crate::data::vocab::level::normalize(&level_replace_eq(&u, &r, &r_inferred));
-    let int_pos = |k: &lean_obj::Int| int_i64(k) > 0;
+    let int_pos = |k: &lean_obj::Int| *k > lean_obj::Int::from_i64(0);
     if r_constraints.iter().any(|(_, k)| int_pos(k)) {
         let u_at_zero = level_replace_eq(&u, &r, &Level::zero());
         let u_ideal = crate::data::vocab::level::normalize(&r_constraints.iter().fold(
             u_at_zero,
             |acc_u, (level, k)| {
-                let diff = int_sub(&r_off_i, k);
+                let diff = r_off_i.sub(k);
                 crate::data::vocab::level::mk_level_max_prime(
                     acc_u,
-                    crate::data::vocab::level::add_offset(level.clone(), int_to_nat(&diff)),
+                    crate::data::vocab::level::add_offset(level.clone(), diff.to_nat()),
                 )
             },
         ));
@@ -1147,7 +1125,7 @@ pub fn infer_resulting_universe(
                         bad.push(crate::data::vocab::message::indent_d(crate::m!(
                             level.clone(),
                             " ≤ ",
-                            crate::data::vocab::level::add_offset(r0.clone(), int_to_nat(k))
+                            crate::data::vocab::level::add_offset(r0.clone(), k.to_nat())
                         )));
                     }
                 }
@@ -1194,22 +1172,10 @@ pub fn infer_resulting_universe(
     ))
 }
 
-/// `Int.toNat`: negative integers are `0`.
-fn int_to_nat(i: &lean_obj::Int) -> Nat {
-    let v = int_i64(i);
-    if v <= 0 {
-        Nat::from_u64(0)
-    } else {
-        Nat::from_u64(v as u64)
-    }
-}
-
 /// `toMessageData (k : Int)` (`ofFormat (format k)`).
 fn int_msg(k: &lean_obj::Int) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(
-        &int_i64(k).to_string(),
-    )))
+    crate::data::vocab::message::message_of_format(Format::text(LString::new(&k.to_string())))
 }
 
 fn of_format_line() -> MessageData {
@@ -1341,7 +1307,7 @@ pub fn propagate_universes_to_constructors(
             term::assign_level_mvar(
                 m.inner_mut(),
                 id,
-                crate::data::vocab::level::add_offset(r.clone(), int_to_nat(&k2)),
+                crate::data::vocab::level::add_offset(r.clone(), k2.to_nat()),
             );
         }
     }
@@ -1370,7 +1336,7 @@ fn extract_constraints(
         LevelView::Zero | LevelView::Param { .. } => {}
         LevelView::Succ { .. } => {
             let off = lean_obj::Int::of_nat(&crate::data::vocab::level::get_offset(v));
-            let k2 = int_sub(&k, &off);
+            let k2 = k.sub(&off);
             extract_constraints(
                 acc,
                 los,
@@ -3938,7 +3904,7 @@ pub fn elab_param_info_updates_entry(
 }
 
 /// `accLevel u r rOffset typeLMVarIds`: the constraints of `u ≤ ?r + rOffset` on the state, or the
-/// message of an inconsistent one (offsets are small: they fit an `i64`).
+/// message of an inconsistent one.
 fn acc_level(
     u: &Level,
     r: &Level,
@@ -3949,14 +3915,15 @@ fn acc_level(
     use lean_types::lean::level::LevelView;
     fn go(
         u: &Level,
-        r_offset: i64,
+        r_offset: &lean_obj::Int,
         r: &Level,
         ids: &LArray<lean_types::lean::level::LevelMVarId>,
         acc: &mut AccLevelState,
     ) -> Result<(), MessageData> {
         let push = |acc: &mut AccLevelState, l: Level| {
-            *acc = acc_level_state_push(acc.clone(), l, lean_obj::Int::from_i64(r_offset));
+            *acc = acc_level_state_push(acc.clone(), l, r_offset.clone());
         };
+        let negative = *r_offset < lean_obj::Int::from_i64(0);
         match u.view() {
             LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } => {
                 let (a, b) = (a0.clone(), a1.clone());
@@ -3969,18 +3936,18 @@ fn acc_level(
             }
             LevelView::Succ { a0 } => {
                 let a = a0.clone();
-                go(&a, r_offset - 1, r, ids, acc)
+                go(&a, &r_offset.sub(&lean_obj::Int::from_i64(1)), r, ids, acc)
             }
             LevelView::Zero => {
-                if r_offset < 0 {
+                if negative {
                     push(acc, u.clone());
                 }
                 Ok(())
             }
             LevelView::Mvar { a0 } => {
                 if slean_leanobj::level::level_eq(u, r) {
-                    if r_offset < 0 {
-                        let n = Nat::from_u64(r_offset.unsigned_abs());
+                    if negative {
+                        let n = r_offset.nat_abs();
                         return Err(crate::m!(
                             "Level inequality `",
                             crate::data::vocab::message_format::of_level(
@@ -3993,7 +3960,7 @@ fn acc_level(
                     }
                 } else if ids.iter().any(|id| level_mvar_id_eq(id, a0)) {
                     push(acc, u.clone());
-                } else if r_offset < 0 {
+                } else if negative {
                     push(
                         acc,
                         crate::lean_globals::lean::level::LEVEL_ZERO.get().clone(),
@@ -4005,13 +3972,7 @@ fn acc_level(
         }
     }
     let n = crate::data::vocab::level::normalize(u);
-    go(
-        &n,
-        r_offset.to_u64().map_or(i64::MAX, |v| v as i64),
-        r,
-        type_lmvar_ids,
-        acc,
-    )
+    go(&n, &lean_obj::Int::of_nat(r_offset), r, type_lmvar_ids, acc)
 }
 
 fn level_mvar_id_eq(
@@ -4829,7 +4790,7 @@ pub fn simplify_resulting_universe(u: Level, param_const: bool) -> Level {
             }
             LevelView::Succ { .. } => {
                 let base = crate::data::vocab::level::get_level_offset(u);
-                let off = nat_add(&offset, &crate::data::vocab::level::get_offset(u));
+                let off = offset.add(&crate::data::vocab::level::get_offset(u));
                 simp(&base, off, acc, simp_acc, germ_max)
             }
             LevelView::Max { a0, a1 } => {
@@ -4864,9 +4825,7 @@ pub fn simplify_resulting_universe(u: Level, param_const: bool) -> Level {
                         }
                     });
                     if all {
-                        accb.fold(acc, |acc, l, n| {
-                            acc_insert(acc, l.clone(), nat_add(n, &offset))
-                        })
+                        accb.fold(acc, |acc, l, n| acc_insert(acc, l.clone(), n.add(&offset)))
                     } else {
                         let imax = crate::data::vocab::level::mk_level_imax(
                             germ_max(acca),
@@ -4887,13 +4846,6 @@ pub fn simplify_resulting_universe(u: Level, param_const: bool) -> Level {
         &germ_max,
     );
     germ_max(acc)
-}
-
-/// `a + b` on level offsets (small: they fit a `u64`).
-fn nat_add(a: &Nat, b: &Nat) -> Nat {
-    let x = a.to_u64().unwrap_or(u64::MAX);
-    let y = b.to_u64().unwrap_or(u64::MAX);
-    Nat::from_u64(x.saturating_add(y))
 }
 
 /// `collectUsed indTypes` (`StateRefT CollectFVars.State MetaM`, state `r`): the free variables of
