@@ -1,10 +1,10 @@
 //! spec 017 FR44, FR54 (DEC-9): modules read from `.slean` files, slean's packs: for each module,
-//! in the search-path directory `findOLean` resolved it to,
-//! - (a) a package pack of the directory (`lib/lean/core.slean`, a CDN install's), when it holds
-//!   the module;
-//! - (b) the module's own `<dir>/M.slean`, a module pack (`lean -o M.slean`), when its `.olean` does
-//!   not exist;
-//! - (c) its `.olean` files, as before.
+//! in the search-path directory `findOLean` resolved it to (`slean_pack::held::own_by`'s order),
+//! - (a) its `.olean` files, when they are there;
+//! - (b) the module's own `<dir>/M.slean`, a module pack (`lean -o M.slean`); none when that file
+//!   holds nothing (a build of the module that failed);
+//! - (c) a package pack of the directory (`lib/lean/core.slean`, a CDN install's), when it holds
+//!   the module.
 //!
 //! A module read from a pack is built from its rows ([`crate::env::pack_read`]): nothing is mapped
 //! from a region file and nothing is written beside the project's files. `SLEAN_PACK=0`
@@ -19,6 +19,7 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::CompactedRegion;
 use lean_types::lean::environment::ModuleData;
 use slean_base::sync::OnceLock;
+use slean_pack::held::Own;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -65,15 +66,8 @@ pub fn read_package_held(
         return None;
     }
     let olean = m_file.to_string();
-    // `SLEAN_PACK=0`: the module's `.olean`, when it exists, wins over the pack.
-    if crate::env::module_data::olean_forced()
-        && crate::env::fs_view::exists(Path::new(olean.as_str()))
-    {
-        return None;
-    }
-    // spec 017 DEC-12: the module's own `.slean` beside the package pack (an installed package's
-    // module edited in place) overrides it
-    if crate::env::pack_read::is_pack_file(&Path::new(olean.as_str()).with_extension("slean")) {
+    // spec 017 DEC-12: a module whose own files are there is none of the package pack's
+    if crate::env::pack_read::own_files(Path::new(olean.as_str())) != Own::Unsaid {
         return None;
     }
     let dir = search_dir(m, olean.as_str())?;
@@ -142,18 +136,16 @@ pub fn read_own_pack(m_file: &FilePath, ir: bool, limit: usize) -> Option<Result
 pub fn deps_file(_m: &Name, m_file: &FilePath) -> FilePath {
     let olean = m_file.to_string();
     let olean = Path::new(olean.as_str());
-    if olean.exists() {
-        return m_file.clone();
-    }
-    let own = olean.with_extension("slean");
-    if crate::env::pack_read::is_pack_file(&own) {
-        return FilePath::mk(lean_obj::LString::new(&own.to_string_lossy()));
-    }
-    // spec 017 FR54: a module a package pack holds is named by the pack (`lib/lean/core.slean`).
-    if let Some(p) = crate::env::pack_read::holder_of(olean) {
-        return FilePath::mk(lean_obj::LString::new(&p.to_string_lossy()));
-    }
-    m_file.clone()
+    let pack = match crate::env::pack_read::own_files(olean) {
+        Own::Pack(own) => Some(own),
+        Own::Apart => None,
+        // spec 017 FR54: a module a package pack holds is named by the pack (`lib/lean/core.slean`).
+        Own::Unsaid => crate::env::pack_read::holder_of(olean),
+    };
+    pack.map_or_else(
+        || m_file.clone(),
+        |p| FilePath::mk(lean_obj::LString::new(&p.to_string_lossy())),
+    )
 }
 
 /// The `.slean` or store `--setup` names for the module (its import artifacts' first path), if any.

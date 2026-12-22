@@ -1258,41 +1258,37 @@ fn core_place(path: &std::path::Path) -> Option<(std::path::PathBuf, String)> {
     None
 }
 
-/// The pack that would hold the `.ilean` at `path` and its key there (none: a module pack's own):
-/// the module's own `.slean` beside it (`lean -o M.slean -i M.ilean`, whatever the build directory
-/// is called: Lean's library built from source has its own), else the toolchain's core pack above
-/// it when that holds it ([`core_place`]), else, in a package's build directory, the next existing
-/// pack of [`crate::lake_traces::packs_of`].
+/// The pack that would hold the `.ilean` at `path` and its key there (none: a module pack's own),
+/// where its module is one's (`crate::held::own_by`'s order): the module's own `.slean` beside it
+/// (`lean -o M.slean -i M.ilean`, whatever the build directory is called: Lean's library built from
+/// source has its own), else the toolchain's core pack above it when that holds it ([`core_place`]),
+/// else, in a package's build directory, the first package pack of [`crate::lake_traces::packs_of`]
+/// that exists.
 fn place(path: &std::path::Path) -> Option<(std::path::PathBuf, Option<String>)> {
+    use crate::held::Own;
     use crate::lake_traces::Holder;
     if !is_ilean_path(path.to_str()?) {
         return None;
     }
-    // (Not observed: Lake's own look at the module's `.slean` is.)
-    let own = path.with_extension("slean");
-    if std::fs::metadata(&own).is_ok() {
-        return Some((own, None));
+    // (Not observed: Lake's own look at the module's files is.)
+    match crate::held::own_of(&path.with_extension("olean")) {
+        Own::Pack(own) => return Some((own, None)),
+        Own::Apart => return None,
+        Own::Unsaid => {}
     }
     if let Some((core, key)) = core_place(path) {
         return Some((core, Some(key)));
     }
     let (build, pkg, rel) = crate::lake_traces::split_if(path, is_ilean_path)?;
     let module = crate::lake_traces::module_of(&rel)?;
-    for h in crate::lake_traces::packs_of(&build, &pkg, module) {
-        match h {
-            Holder::Own(own) => {
-                if std::fs::metadata(&own).is_ok() {
-                    return Some((own, None));
-                }
+    crate::lake_traces::packs_of(&build, &pkg, module)
+        .into_iter()
+        .find_map(|h| match h {
+            Holder::Package(pack) if std::fs::metadata(&pack).is_ok() => {
+                Some((pack, Some(format!("{pkg}/{rel}"))))
             }
-            Holder::Package(pack) => {
-                if std::fs::metadata(&pack).is_ok() {
-                    return Some((pack, Some(format!("{pkg}/{rel}"))));
-                }
-            }
-        }
-    }
-    None
+            _ => None,
+        })
 }
 
 /// The bytes of the `.ilean` at `path` when a pack holds its module's (spec 031 FR118): as `lean`

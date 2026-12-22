@@ -2813,6 +2813,11 @@ fn compute_artifacts_in(
 ) -> Result<Obj, crate::util::elog::Failed> {
     use crate::config::module as md;
     if let Some((held, name, _)) = crate::build::native_slean::held(m) {
+        // spec 017 DEC-12: up to date in its pack, whatever build of stock Lake's failed on it since.
+        let olean = md::olean_file(m.clone());
+        let olean = olean.to_string();
+        slean_pack::held::settle(std::path::Path::new(olean.as_str()), held.path())
+            .map_err(|e| jm.log.error(&format!("{}: {e}", olean.as_str())))?;
         return native_artifacts_in(jm, m, is_module, skip_ir, &held, &name);
     }
     let comp = |jm: &mut crate::build::job_m::JobM<'_>,

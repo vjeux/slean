@@ -1560,11 +1560,14 @@ fn part_stem(s: &str) -> Option<(&str, u8)> {
 /// package pack of a directory above it holding the module by its name there.
 fn part_holder(path: &std::path::Path) -> Option<(std::sync::Arc<Pack>, u32, u8)> {
     let (stem, level) = part_stem(path.to_str()?)?;
-    let own = std::path::PathBuf::from(format!("{stem}.slean"));
-    if let Some(pack) = open_mapped(&own)
-        && pack.profile == Profile::Module as u8
-    {
-        return Some((std::sync::Arc::new(pack), 0, level));
+    let olean = std::path::PathBuf::from(format!("{stem}.olean"));
+    match crate::held::own_of(&olean) {
+        crate::held::Own::Pack(own) => {
+            let pack = open_mapped(&own).filter(|p| p.profile == Profile::Module as u8)?;
+            return Some((std::sync::Arc::new(pack), 0, level));
+        }
+        crate::held::Own::Apart => return None,
+        crate::held::Own::Unsaid => {}
     }
     let stem = std::path::Path::new(stem);
     for dir in stem.ancestors().skip(1) {

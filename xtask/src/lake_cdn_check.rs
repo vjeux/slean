@@ -12,7 +12,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
-      Checks spec 035 FR16 and FR17 in generated workspaces: a git dependency of two modules,
+      Checks spec 035 FR16 and FR17 in generated workspaces: a git dependency of three modules,
       published to a local mirror (`cdn build`'s object and Lake files, `cdn publish --mirror`),
       and a workspace requiring it, and a second git dependency no object holds, at those
       revisions, cloned unbuilt (`lake update`). With SLEAN_CDN naming the mirror and SLEAN_PACK=0, slean's
@@ -29,6 +29,8 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       cache: FR24), and a second build must fetch and build nothing; its first build prefetches the
       object while the workspace is described (FR9), and after `lake clean` a build installs it
       again rather than building it (FR4), linking the raw pack the first install kept (FR24).
+      The dependency edited in its clone, a module of it failing, repaired, built by stock Lake and by
+      slean again, is read and run after each build as with stock Lake alone (spec 017 DEC-12).
       BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake), LAKE Lean's
       (default $LEAN_SYSROOT/bin/lake).
 ";
@@ -147,6 +149,23 @@ fn lines(path: &Path) -> usize {
     std::fs::read_to_string(path).map_or(0, |t| t.lines().count())
 }
 
+/// The dependency's `Dep.Basic` and `Dep.Uses`, each stating what `Dep.limit` is: a build of the
+/// second fails when they differ.
+fn dep_basic(limit: u32) -> String {
+    format!(
+        "def Dep.greeting : String := \"hello from dep\"\n\ntheorem Dep.two : 1 + 1 = 2 := rfl\n\n\
+         def Dep.limit : Nat := {limit}\n\ntheorem Dep.limit_eq : Dep.limit = {limit} := rfl\n"
+    )
+}
+
+/// See [`dep_basic`].
+fn dep_uses(limit: u32) -> String {
+    format!(
+        "import Dep.Basic\n\ntheorem Dep.uses : Dep.limit = {limit} := Dep.limit_eq\n\n\
+         def Dep.next : Nat := Dep.limit + 1\n"
+    )
+}
+
 pub fn run(args: &Args) -> Result<(), String> {
     let lake = args
         .value("slean")
@@ -168,18 +187,16 @@ pub fn run(args: &Args) -> Result<(), String> {
     let scratch = repo_root().join("target/lake-cdn-check");
     let _ = std::fs::remove_dir_all(&scratch);
     let lean_toolchain = "leanprover/lean4:v4.36.0\n";
-    // The dependency: a git repository of two modules.
+    // The dependency: a git repository of three modules.
     let dep = scratch.join("dep");
     write(&dep.join("lean-toolchain"), lean_toolchain)?;
     write(
         &dep.join("lakefile.toml"),
         "name = \"dep\"\nversion = \"0.1.0\"\ndefaultTargets = [\"Dep\"]\n\n[[lean_lib]]\nname = \"Dep\"\n",
     )?;
-    write(
-        &dep.join("Dep/Basic.lean"),
-        "def Dep.greeting : String := \"hello from dep\"\n\ntheorem Dep.two : 1 + 1 = 2 := rfl\n",
-    )?;
-    write(&dep.join("Dep.lean"), "import Dep.Basic\n")?;
+    write(&dep.join("Dep/Basic.lean"), &dep_basic(3))?;
+    write(&dep.join("Dep/Uses.lean"), &dep_uses(3))?;
+    write(&dep.join("Dep.lean"), "import Dep.Basic\nimport Dep.Uses\n")?;
     git(&dep, &["init", "-q", "."])?;
     git(&dep, &["add", "-A"])?;
     git(&dep, &["commit", "-q", "-m", "dep"])?;
@@ -265,7 +282,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         && first.out.contains("Built Consumer")
         && first.out.contains("Built Extra")
         && !first.out.contains("Built Dep")
-        && installed.contains("installed 2 modules");
+        && installed.contains("installed 3 modules");
     println!(
         " 1. SLEAN_CDN, first build      exit {}  {}",
         first.code,
@@ -636,6 +653,101 @@ pub fn run(args: &Args) -> Result<(), String> {
             kept.1.out, kept.1.err, kept.2, taken.1.out, taken.1.err, taken.2
         ));
     }
+    // spec 017 DEC-12: the installed dependency edited in the workspace's clone. A module of it no
+    // longer builds, is repaired, is built by stock Lake, then by slean again: after each build, what
+    // `lean` reads of it and what the program runs, as with stock Lake alone. Red first: the module
+    // that failed was read from the install's pack, and proved `False` beside the edited one it
+    // imports, with no axiom; and what stock Lake had built was never read.
+    let edited = ["edited", "edited-lean"].map(|name| -> Result<PathBuf, String> {
+        let d = copy(name)?;
+        let lakefile = d.join("lakefile.toml");
+        let mut text = std::fs::read_to_string(&lakefile).map_err(|e| e.to_string())?;
+        text.push_str("\n[[lean_exe]]\nname = \"show\"\nroot = \"Show\"\n");
+        write(&lakefile, &text)?;
+        write(
+            &d.join("Show.lean"),
+            "import Dep.Uses\ndef main : IO Unit := IO.println s!\"{Dep.next}\"\n",
+        )?;
+        write(
+            &d.join("Probe.lean"),
+            "import Dep.Uses\n#eval (Dep.limit, Dep.next)\n\
+             theorem boom : False := absurd (Dep.uses.symm.trans Dep.limit_eq) (by decide)\n\
+             #print axioms boom\nexample : Dep.next = 4 := by native_decide\n",
+        )?;
+        Ok(d)
+    });
+    let [edited, edited_lean] = edited;
+    let (edited, edited_lean) = (edited?, edited_lean?);
+    let edited_log = scratch.join("edited.log");
+    let edited_log_s = format!("cdn={}", edited_log.display());
+    let edited_env = [
+        ("SLEAN_CDN", channel.as_str()),
+        ("SLEAN_LOG", edited_log_s.as_str()),
+        ("XDG_CACHE_HOME", cache_s.as_str()),
+        ("LEAN_SYSROOT", sysroot_s.as_str()),
+    ];
+    let mut edited_wrong = Vec::new();
+    // What the two modules state, and whether stock Lake builds the workspace installed from the CDN.
+    for (basic, uses, stock) in [
+        (3, 3, false),
+        (4, 3, false),
+        (4, 4, false),
+        (5, 5, true),
+        (5, 5, false),
+        (6, 5, false),
+        (6, 6, false),
+    ] {
+        let mut seen = Vec::new();
+        for (ws, own, env) in [
+            (&edited, stock, &edited_env[..]),
+            (&edited_lean, true, &[][..]),
+        ] {
+            let dep = ws.join(".lake/packages/dep/Dep");
+            write(&dep.join("Basic.lean"), &dep_basic(basic))?;
+            write(&dep.join("Uses.lean"), &dep_uses(uses))?;
+            let env = if own { &[][..] } else { env };
+            let builder = if own { &reference } else { &lake };
+            let built = run_in(ws, builder, &["build", "Consumer", "show"], env)?;
+            // (always slean's `lean` on the one, whoever built it)
+            let reader = if ws == &edited { &lake } else { &reference };
+            let env = if ws == &edited { &edited_env[..] } else { env };
+            let read = run_in(ws, reader, &["env", "lean", "Probe.lean"], env)?;
+            let ran = run_in(ws, &ws.join(".lake/build/bin/show"), &[], &[])?;
+            seen.push((built, read, ran));
+        }
+        let (ours, theirs) = (&seen[0], &seen[1]);
+        if ours.0.code != theirs.0.code
+            || !same(&ours.1, &edited, &theirs.1, &edited_lean)
+            || (ours.0.code == 0 && ours.2.out != theirs.2.out)
+        {
+            edited_wrong.push(format!(
+                "`Basic` at {basic}, `Uses` at {uses}, built by {}: exit {}, `lean`:\n{}{}the program: \
+                 {}stock Lake alone: exit {}, `lean`:\n{}{}the program: {}",
+                if stock { "stock Lake" } else { "slean" },
+                ours.0.code,
+                ours.1.out,
+                ours.1.err,
+                ours.2.out,
+                theirs.0.code,
+                theirs.1.out,
+                theirs.1.err,
+                theirs.2.out
+            ));
+        }
+    }
+    let installed = std::fs::read_to_string(&edited_log).unwrap_or_default();
+    if !installed.contains("installed") {
+        edited_wrong.push(format!("nothing installed:\n{installed}"));
+    }
+    println!(
+        "12. an installed package edited         {}",
+        if edited_wrong.is_empty() {
+            "read and run as built by stock Lake, after each of seven builds"
+        } else {
+            "WRONG"
+        }
+    );
+    failures.extend(edited_wrong);
     if failures.is_empty() {
         Ok(())
     } else {
