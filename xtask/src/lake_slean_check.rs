@@ -143,11 +143,9 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
     let o = Command::new(exe)
         .args(args)
         .current_dir(dir)
-        // No CDN (spec 035 FR16: on by default): these checks build everything themselves; and no
-        // proof-term cache (spec 017 DEC-8), whose hits and misses would make builds compared here
-        // differ (spec 040 FR54's parity defaults).
+        // No CDN (spec 035 FR16: on by default): these checks build everything themselves.
         .env("SLEAN_CDN", "0")
-        .env("SLEAN_PROOF_CACHE", "0")
+        .env_remove("SLEAN_PROOF_CACHE")
         .env_remove("SLEAN_LAKE_SHARE")
         .env_remove("SLEAN_PACK")
         .env_remove("SLEAN_OFF")
@@ -6235,6 +6233,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         programs_wrong.is_empty(),
         programs_wrong.join("\n"),
     );
+    // 95. A proof is the one its elaboration finds now (spec 017 FR48): see [`proofs_found_now`].
+    let kept_proofs = proofs_found_now(&scratch.join("proofs"), &lake, native_env[0])?;
+    step(
+        95,
+        "a proof is the one its elaboration finds now, as stock Lean's (spec 017 FR48)",
+        kept_proofs.is_empty(),
+        kept_proofs.join("\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
@@ -6326,6 +6332,69 @@ fn checkouts_share_nothing(
         let cached: Vec<String> = tree_bytes(&lake_cache).into_keys().collect();
         if !cached.is_empty() {
             wrong.push(format!("{side}'s artifact cache holds {cached:?}"));
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 95 (spec 017 FR48): a proof is the one its elaboration finds now, as stock Lean's. A proof
+/// by a tactic that reads an environment variable, whether a file is there and a file outside the
+/// workspace, and that writes a file: built, then built again from nothing once the three have
+/// changed. The axioms it rests on, and the file, after each build, against stock's. What is wrong.
+///
+/// Red first: slean kept each theorem's proof by default for its later elaborations, so the second
+/// build had the first one's proof and wrote no file.
+fn proofs_found_now(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    for side in ["slean", "stock"] {
+        let base = scratch.join(side);
+        let _ = std::fs::remove_dir_all(&base);
+        let (d, cache, outside) = (base.join("w"), base.join("xdg"), base.join("outside.txt"));
+        write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\ndefaultTargets = [\"M\"]\n\n[[lean_lib]]\nname = \"Pick\"\n\n[[lean_lib]]\nname = \"M\"\n",
+        )?;
+        write(
+            &d.join("Pick.lean"),
+            &format!(
+                "import Lean\n\naxiom one : 1 + 1 = 2\naxiom two : 1 + 1 = 2\n\nopen Lean Elab Tactic in\nelab \"pick\" : tactic => do\n  IO.FS.writeFile \"made.txt\" \"1\"\n  IO.sleep 100\n  let var := (← IO.getEnv \"LAKE_CHECK_VAR\").getD \"unset\"\n  let there ← System.FilePath.pathExists \"flag.txt\"\n  let outside ← IO.FS.readFile {outside:?}\n  let changed := var == \"two\" && there && outside == \"two\"\n  closeMainGoal `pick (mkConst (if changed then ``two else ``one))\n"
+            ),
+        )?;
+        write(
+            &d.join("M.lean"),
+            "import Pick\n\ntheorem t : 1 + 1 = 2 := by pick\n#print axioms t\n",
+        )?;
+        for value in ["one", "two"] {
+            write(&outside, value)?;
+            if value == "two" {
+                write(&d.join("flag.txt"), "")?;
+            }
+            let _ = std::fs::remove_file(d.join("made.txt"));
+            let _ = std::fs::remove_dir_all(d.join(".lake"));
+            let mut env = vec![
+                sysroot,
+                ("XDG_CACHE_HOME", cache.to_str().unwrap_or_default()),
+                ("LAKE_CHECK_VAR", value),
+            ];
+            if side == "stock" {
+                env.push(REFERENCE);
+            }
+            let o = run_in(&d, lake, &["build"], &env)?;
+            let made = d.join("made.txt").is_file();
+            let axioms = format!("'t' depends on axioms: [{value}]");
+            if o.code != 0 || !format!("{}{}", o.out, o.err).contains(&axioms) || !made {
+                wrong.push(format!(
+                    "{side}, everything read being {value}: exit {}, made.txt {}, expected {axioms}\n{}{}",
+                    o.code,
+                    if made { "written" } else { "missing" },
+                    o.out,
+                    o.err
+                ));
+            }
         }
     }
     Ok(wrong)
