@@ -189,10 +189,9 @@ pub unsafe fn save_part_as(
     let mut table = (libs.len() as u32).to_le_bytes().to_vec();
     for l in &libs {
         // spec 043 FR10: each library's name with its file's identity.
-        let id = match crate::libs::library_identity(&l.id) {
-            Some(identity) => format!("{}\0{identity}", l.id),
-            None => l.id.clone(),
-        };
+        let identity = crate::libs::library_identity(&l.id);
+        let identity = identity.as_deref().unwrap_or(crate::libs::UNKNOWN_IDENTITY);
+        let id = format!("{}\0{identity}", l.id);
         table.extend_from_slice(&(l.base_addr as u64).to_le_bytes());
         table.extend_from_slice(&(id.len() as u32).to_le_bytes());
         table.extend_from_slice(id.as_bytes());

@@ -955,16 +955,18 @@ unsafe fn finish(
             }
             // spec 043 FR10: a library linked again since the save refuses the region (its code
             // moved by the base address alone would land elsewhere), before anything is loaded.
-            for (_, path, identity) in &table {
-                if let Some(identity) = identity
-                    && crate::libs::library_identity(path).as_deref() != Some(identity.as_str())
-                {
-                    return fail(if path.is_empty() {
-                        "saved by another build of slean (its code is elsewhere)".to_string()
-                    } else {
-                        format!("library changed since the region was saved: '{path}'")
-                    });
-                }
+            let changed = || {
+                let mut other = table.iter().filter(|(_, path, saved)| {
+                    let now = crate::libs::library_identity(path);
+                    saved.is_some() && *saved != now
+                });
+                other.next().map(|(_, path, _)| match path.as_str() {
+                    "" => "saved by another build of slean (its code is elsewhere)".to_string(),
+                    path => format!("library changed since the region was saved: '{path}'"),
+                })
+            };
+            if let Some(why) = changed() {
+                return fail(why);
             }
             // The ones this process has not loaded: the packages' ahead-of-time libraries load as
             // for an import of their modules (`externs::set_region_library_hook`).
@@ -979,6 +981,10 @@ unsafe fn finish(
             {
                 hook(&missing);
                 current = loaded_libs();
+                // (one may have been linked again just before it was loaded)
+                if let Some(why) = changed() {
+                    return fail(why);
+                }
             }
             for (old, path, _) in &table {
                 let Some(lib) = current.iter().find(|l| l.id == *path) else {

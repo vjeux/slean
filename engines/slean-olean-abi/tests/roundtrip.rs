@@ -674,7 +674,8 @@ fn closure_snapshot_with_libraries(
 
 /// spec 043 FR10: a region's library table records each library's file identity; a library
 /// linked again at the same path since (its identity another) refuses the region before anything
-/// is loaded or moved, and a saved region names the libraries with their identities.
+/// is loaded or moved, and a saved region names the libraries with their identities, as they were when
+/// this process loaded them.
 #[test]
 fn a_region_whose_library_changed_since_is_refused() {
     init();
@@ -707,6 +708,15 @@ fn a_region_whose_library_changed_since_is_refused() {
             "{e}"
         ),
     }
+    // One this process loaded is the file it loaded, not what is at its path since: a region saved with
+    // the new one is refused. Two loaded from one path are neither.
+    let identity = || slean_olean_abi::libs::library_identity(&path);
+    slean_base::natives::note_library(&path);
+    std::fs::write(dir.join("linked"), b"linked again").unwrap();
+    std::fs::rename(dir.join("linked"), &lib).unwrap();
+    assert_eq!(identity(), Some(now));
+    slean_base::natives::note_library(&path);
+    assert_eq!(identity(), None);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
