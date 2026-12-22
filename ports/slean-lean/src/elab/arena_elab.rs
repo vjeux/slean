@@ -1299,7 +1299,8 @@ pub(crate) fn lower_term(
         env,
         ported: [None; ported::COUNT],
         info_enabled,
-        check_deprecated: true,
+        check_deprecated: m.inner().inner().ctx().check_deprecated()
+            != lean_types::lean::core_m::DeprecationCheck::None,
         save_rec_app_syntax: m.ctx().save_rec_app_syntax(),
         heed_elab_as_elim: m.ctx().heed_elab_as_elim(),
         synthetic_mvars_empty,

@@ -1,0 +1,18 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+word.eq_1: `Eq.refl`
+word.eq_2: `Eq.refl`
+both.eq_1: `Eq.refl`
+both.eq_2: `Eq.refl`
+number.eq_1: `Eq.refl`
+number.eq_2: `Eq.refl`
+_private.equations_of_string_matches.0.word.match_1.eq_1: `Eq.refl`
+_private.equations_of_string_matches.0.number.match_1.eq_1: `Eq.refl`
+# Lean 4.37.0
+word.eq_1: another proof
+word.eq_2: another proof
+both.eq_1: another proof
+both.eq_2: another proof
+number.eq_1: `Eq.refl`
+number.eq_2: `Eq.refl`
+_private.equations_of_string_matches.0.word.match_1.eq_1: another proof
+_private.equations_of_string_matches.0.number.match_1.eq_1: `Eq.refl`

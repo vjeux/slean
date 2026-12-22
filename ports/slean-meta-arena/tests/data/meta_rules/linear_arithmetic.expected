@@ -1,0 +1,48 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+a + 1 ≤ b + a + 1: True by #[Nat.Internal.Linear.ExprCnstr.eq_true_of_isValid]
+a + 2 + b + a = b + 1 + a: False by #[Nat.Internal.Linear.ExprCnstr.eq_false_of_isUnsat]
+a + 2 + b + a: 2 * a + b + 2 by #[Nat.Internal.Linear.Expr.eq_of_toNormPoly_eq]
+i + 1 ≤ j + i + 1: -1 * j ≤ 0 by #[Int.Internal.Linear.norm_le]
+2 ∣ 4 * i + 6: 1 ∣ 2 * i + 3 by #[Int.Internal.Linear.norm_dvd_gcd]
+i + -3 ≤ 0: left as it is by #[Int.Internal.Linear.norm_le]
+i + -3 = j: i + -1 * j + -3 = 0 by #[Int.Internal.Linear.norm_eq]
+i + -1 * j = 0: left as it is
+i + -3 = 0: i = 3 by #[Int.Internal.Linear.norm_eq_var_const]
+2 * i + 2 * j = 0: left as it is
+2 * i + 2 * j = 1: False by #[Int.Internal.Linear.eq_eq_false_of_divCoeff]
+a < a: False, nothing, nothing
+m < m: False, nothing, nothing
+m + 1 ≤ m: False, nothing, nothing
+m ≥ n + m: n ≤ 0, nothing, nothing
+m > n + m: False, nothing, nothing
+i < i: nothing, False, nothing
+k < k: nothing, False, nothing
+k + 1 ≤ k: nothing, False, nothing
+k ≥ l + k: nothing, l ≤ 0, nothing
+k > l + k: nothing, l + 1 ≤ 0, nothing
+2 ∣ 4 * i + 6: nothing, nothing, 1 ∣ 2 * i + 3
+2 ∣ 4 * k + 6: nothing, nothing, 1 ∣ 2 * k + 3
+# Lean 4.37.0
+a + 1 ≤ b + a + 1: True by #[Nat.Internal.Linear.ExprCnstr.eq_true_of_isValid_k]
+a + 2 + b + a = b + 1 + a: False by #[Nat.Internal.Linear.ExprCnstr.eq_false_of_isUnsat_k]
+a + 2 + b + a: 2 * a + b + 2 by #[Nat.Internal.Linear.Expr.eq_of_toNormPoly_eq_k]
+i + 1 ≤ j + i + 1: -1 * j ≤ 0 by #[Int.Internal.Linear.norm_le_k]
+2 ∣ 4 * i + 6: 1 ∣ 2 * i + 3 by #[Int.Internal.Linear.norm_dvd_gcd_k]
+i + -3 ≤ 0: left as it is
+i + -3 = j: i + -1 * j + -3 = 0 by #[Int.Internal.Linear.norm_eq_k]
+i + -1 * j = 0: i = j by #[Int.Internal.Linear.norm_eq_var_k]
+i + -3 = 0: i = 3 by #[Int.Internal.Linear.norm_eq_var_const_k]
+2 * i + 2 * j = 0: left as it is
+2 * i + 2 * j = 1: False by #[Int.Internal.Linear.eq_eq_false_of_divCoeff_k]
+a < a: False, nothing, nothing
+m < m: nothing, nothing, nothing
+m + 1 ≤ m: nothing, nothing, nothing
+m ≥ n + m: nothing, nothing, nothing
+m > n + m: nothing, nothing, nothing
+i < i: nothing, False, nothing
+k < k: nothing, nothing, nothing
+k + 1 ≤ k: nothing, nothing, nothing
+k ≥ l + k: nothing, nothing, nothing
+k > l + k: nothing, nothing, nothing
+2 ∣ 4 * i + 6: nothing, nothing, 1 ∣ 2 * i + 3
+2 ∣ 4 * k + 6: nothing, nothing, nothing

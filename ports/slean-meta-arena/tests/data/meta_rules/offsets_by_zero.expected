@@ -1,0 +1,14 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+0 + 0: none, none; `simp only` fails; `injection` fails
+0 + 1: (some Nat.succ), (some (Nat.succ, 1)); `simp only` fails; `injection` fails
+x + 0: none, none; `simp only` fails; `injection` fails
+x + 2: (some Nat.succ), (some (Nat.succ, 1)); `simp only` fails; `injection` fails
+(0 + 0) + 0: none, none; `simp only` fails; `injection` fails
+x: none, none; `simp only` fails; `injection` fails
+# Lean 4.37.0
+0 + 0: (some Nat.zero), (some (Nat.zero, 0)); `simp only` fails; `injection` fails
+0 + 1: (some Nat.succ), (some (Nat.succ, 1)); `simp only` fails; `injection` fails
+x + 0: none, none; `simp only` fails; `injection` fails
+x + 2: (some Nat.succ), (some (Nat.succ, 1)); `simp only` fails; `injection` fails
+(0 + 0) + 0: (some Nat.zero), (some (Nat.zero, 0)); `simp only` fails; `injection` fails
+x: none, none; `simp only` fails; `injection` fails

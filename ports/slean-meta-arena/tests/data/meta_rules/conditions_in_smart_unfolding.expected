@@ -1,0 +1,16 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+&&: stuck, false
+||: stuck, false
+cond: stuck, false
+ite: stuck, false
+dite: stuck, false
+&&, the match kept: stuck, false
+&&, the match reduced: the value, true
+# Lean 4.37.0
+&&: the value, true
+||: the value, true
+cond: the value, true
+ite: the value, true
+dite: the value, true
+&&, the match kept: stuck, false
+&&, the match reduced: the value, true
