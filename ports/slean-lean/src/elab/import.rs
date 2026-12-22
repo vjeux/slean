@@ -1172,6 +1172,28 @@ impl ReadNow {
     }
 }
 
+/// The file that the data of `env`'s module `m`, its import of index `idx`, was read from; for one that was
+/// read for its IR alone, the file an import made now would read.
+pub(crate) fn file_of_module(env: &LeanEnvironment, idx: &Nat, m: &Name) -> String {
+    use lean_types::lean::compacted_region::CompactedRegionApi as _;
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    let header = crate::env::environment::header(env);
+    let data = idx.to_u64();
+    let data = data.and_then(|i| header.module_data().get(i as usize));
+    let region = data.and_then(|data| {
+        let mut regions = header.regions().iter();
+        regions.find(|r| r.root().as_obj().ptr_eq(data.as_obj()))
+    });
+    if let Some(r) = region {
+        return r.file_path().to_string().as_str().to_owned();
+    }
+    let Ok(olean) = crate::data::util::path::find_olean(m.clone()) else {
+        return String::new();
+    };
+    let file = crate::env::native_slean::deps_file(m, &olean);
+    file.to_string().as_str().to_owned()
+}
+
 /// What each region of `env` was read from, in the order of the header's regions, whose paths
 /// [`stale_file`] reads again (not a copy of each path per kept import: 55,625 paths of an `import
 /// Mathlib` from its loose files); `None` when that isn't known (a part file made in memory from a
