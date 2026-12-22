@@ -24,8 +24,9 @@ pub fn module_object(
     // scalar literals the code computes.
     crate::abi::load_process()?;
     let env = FileEnv::open_executable(module, dirs)?;
+    let own = std::iter::once(module.clone()).collect();
     let info = env
-        .module_infos()?
+        .module_infos_of(&own, &|_| true)?
         .pop()
         .ok_or_else(|| format!("module {module} not found"))?;
     compile_executable_module(Arc::new(env), Arc::new(info), out)

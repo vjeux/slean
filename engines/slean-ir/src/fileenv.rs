@@ -1405,6 +1405,24 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    /// spec 017 DEC-10: the info of some modules alone is what [`FileEnv::module_infos`] gives for them.
+    #[test]
+    fn infos_of_some_modules_are_those_of_all() {
+        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+            return;
+        };
+        let dirs = [sysroot.join("lib").join("lean")];
+        let root = Name::from_dotted("Init.Data.Option.Basic");
+        let env = FileEnv::open_modules(std::slice::from_ref(&root), &dirs).unwrap();
+        let some = ["Init.Prelude", "Init.Data.Option.Basic"].map(Name::from_dotted);
+        let shown = |i: &ModuleInfo| format!("{i:?}");
+        let all = env.module_infos().unwrap();
+        let all: Vec<_> = (all.iter().filter(|i| some.contains(&i.name)).map(shown)).collect();
+        let of = env.module_infos_of(&some.into_iter().collect(), &|_| true);
+        assert_eq!(of.unwrap().iter().map(shown).collect::<Vec<_>>(), all);
+        assert_eq!(all.len(), 2);
+    }
+
     /// spec 015 FR71: an environment tells that a module it read was built again since: its IR, or
     /// the `.olean` it read the attributes from later, or the pack holding it, by the pack's
     /// contents (Lake fills its records into a pack in place). The library's update took a module
