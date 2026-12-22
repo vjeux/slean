@@ -1,9 +1,8 @@
 //! spec 015 FR21, DEC-3 (in slean-lake, the one Lake: spec 031 FR84): a pure-Lean library Lake
 //! precompiles (`precompileModules`, `precompileLibrary`, an importer's `precompileImports`) runs
 //! on slean's Cranelift JIT/AOT, with no `clang` and no shared library. Lake's import libraries of
-//! such a library are never built or loaded ([`never_loaded`]); when Lake built them before (Lake's
-//! own build, Lean's Lake), their recorded traces are mixed into importers' traces, as a downloaded
-//! archive's are (spec 031 FR18). An importer's `lean` gets the modules whose native initializers
+//! such a library are never built or loaded ([`never_loaded`]), and importers' traces have the
+//! library's modules in their place (FR76). An importer's `lean` gets the modules whose native initializers
 //! Lake would have loaded in `SLEAN_INTERNAL_NATIVE_IMPORTS` (perf-jit's contract: slean-compiler-ir
 //! runs their `[builtin_init]` initializers). `SLEAN_TUNE=precompile=clang` keeps Lake's
 //! precompilation with clang, stock Lake's `.so` files and traces (the oracle's Lake parity, spec

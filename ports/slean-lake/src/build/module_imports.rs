@@ -586,14 +586,6 @@ pub fn module_fetch_import_libs_traced(
             if precompile_modules && crate::build::native_precompile::native_lib(lib_of(imp)) {
                 let file = crate::config::module::module_dynlib_file(imp.clone());
                 crate::build::native_precompile::note_never_loaded(file.to_string().as_str());
-                if trace_archived {
-                    jobs.extend(archived_lib_job(
-                        DATA_KIND_DYNLIB_M.get().clone(),
-                        crate::config::module::module_dynlib_name(imp.clone()),
-                        file,
-                        true,
-                    ));
-                }
             } else if precompile_modules {
                 match parts(build_info_fetch(
                     infos::module_dynlib(imp.clone()),
@@ -614,17 +606,8 @@ pub fn module_fetch_import_libs_traced(
         } else if precompile_imports || crate::config::lean_lib::should_precompile(lib_of(imp)) {
             if crate::build::native_precompile::native_lib(lib_of(imp)) {
                 // spec 015 FR21: the library's shared library is never built or loaded.
-                let lib = lib_of(imp).clone();
-                let file = crate::config::lean_lib::shared_lib_file(lib.clone());
+                let file = crate::config::lean_lib::shared_lib_file(lib_of(imp).clone());
                 crate::build::native_precompile::note_never_loaded(file.to_string().as_str());
-                if trace_archived {
-                    jobs.extend(archived_lib_job(
-                        DATA_KIND_DYNLIB_M.get().clone(),
-                        crate::config::lean_lib::lib_name(lib.clone()),
-                        file,
-                        crate::config::lean_lib::is_plugin(lib),
-                    ));
-                }
                 libs.insert(ModKey(n));
                 continue;
             }
@@ -723,15 +706,8 @@ pub fn fetch_import_libs(
         if crate::config::lean_lib::should_precompile(lib_of(imp)) {
             if crate::build::native_precompile::native_lib(lib_of(imp)) {
                 // spec 015 FR21: the library's shared library is never built or loaded.
-                let lib = lib_of(imp).clone();
-                let file = crate::config::lean_lib::shared_lib_file(lib.clone());
+                let file = crate::config::lean_lib::shared_lib_file(lib_of(imp).clone());
                 crate::build::native_precompile::note_never_loaded(file.to_string().as_str());
-                jobs.extend(archived_lib_job(
-                    DATA_KIND_DYNLIB_M.get().clone(),
-                    crate::config::lean_lib::lib_name(lib.clone()),
-                    file,
-                    crate::config::lean_lib::is_plugin(lib),
-                ));
                 libs.insert(ModKey(n));
                 continue;
             }
@@ -1499,7 +1475,7 @@ pub fn module_rec_fetch_pre_setup(
             // spec 015 FR21: the imports whose native initializers Lake would load from their
             // libraries' shared libraries, for the libraries that run natively: `lean` runs them.
             let own = lib_name(&m);
-            let natives: Vec<String> = LArray::<Obj>::cast_ref(&pre_imps)
+            let natives: Vec<Obj> = LArray::<Obj>::cast_ref(&pre_imps)
                 .iter()
                 .filter(|imp| {
                     let wanted =
@@ -1514,13 +1490,18 @@ pub fn module_rec_fetch_pre_setup(
                         ))
                         && crate::build::native_precompile::native_lib(lib_of(imp))
                 })
-                .map(|imp| crate::build::native_precompile::dotted(Name::cast_ref(field(imp, 1))))
+                .cloned()
                 .collect();
             crate::build::native_precompile::set_native_imports(
                 crate::config::module::setup_file(m.clone())
                     .to_string()
                     .as_str(),
-                natives,
+                natives
+                    .iter()
+                    .map(|imp| {
+                        crate::build::native_precompile::dotted(Name::cast_ref(field(imp, 1)))
+                    })
+                    .collect(),
             );
             let r = module_fetch_import_libs_traced(
                 &m,
@@ -1592,10 +1573,63 @@ pub fn module_rec_fetch_pre_setup(
                 store,
                 ctx,
             );
+            // (as Lake leaves the libraries out of a platform-independent module's trace)
+            let independent = crate::config::module::module_platform_independent(&m)
+                .get()
+                .is_some_and(|b| lean_types::containers::BoxedApi::get(b));
+            if natives.is_empty() || independent {
+                return Ok(eresult(0, job, log));
+            }
+            let job = with_native_code(job, natives, &fetch, pkg, stack, store, ctx);
             Ok(eresult(0, job, log))
         };
         run().unwrap_or_else(|r| r)
     })
+}
+
+/// spec 015 FR76: the pre-setup `job` of a module with the native imports `natives`: their names
+/// and code are in the module's trace, where Lake has the shared libraries it loads. An import's
+/// code is all its artifacts and its imports' (`allArtsTrace`, `legacyTransTrace`), those the
+/// module does not import itself too: its initializers, and what they register, run from them.
+fn with_native_code(
+    job: Obj,
+    natives: Vec<Obj>,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+) -> Obj {
+    let natives: Vec<_> = natives.into_iter().map(lean_obj::Shared::new).collect();
+    let body = move |jm: &mut crate::build::job_m::JobM<'_>, pre: Obj, _: &LOption<Obj>| {
+        let mut code = nil_t("native imports");
+        for imp in &natives {
+            // (complete already: the module's import information waited for it)
+            let info = jm.fetch_info(infos::module_meta_export_info(imp.get().clone()))?;
+            let info = jm.await_job(info)?;
+            let name = crate::build::native_precompile::dotted(Name::cast_ref(field(imp.get(), 1)));
+            code = tmix(code, of_hash(string_hash(&name), &name));
+            code = tmix(code, field(&info, 4).clone());
+            code = tmix(code, field(&info, 7).clone());
+        }
+        let code = crate::build::trace::without_inputs(code);
+        let trace = tmix(field(&pre, 0).clone(), code);
+        let mut pre = pre;
+        pre.make_mut().expect("a ModulePreSetup").set(0, trace);
+        Ok(pre)
+    };
+    crate::build::common::map_job_kind_sync(
+        Obj::boxed(0),
+        job,
+        body,
+        false,
+        fetch.clone(),
+        pkg,
+        stack,
+        store,
+        ctx,
+        &nil_t("<nil>"),
+    )
 }
 
 /// The `bindM` chain of `recFetchPreSetup` over the input, import information, import
