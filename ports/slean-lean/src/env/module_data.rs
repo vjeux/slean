@@ -2394,6 +2394,26 @@ fn extended_const_maps(
         );
         return Some(Extended::Rebuild);
     }
+    let mut taken = slean_olean_abi::import::taken_in(const2mod.as_obj().addr())
+        .map_or_else(Vec::new, |t| t.to_vec());
+    // `n`, module `j`'s at `at` among its constants or its IR's names, is another module's
+    // ([`slean_olean_abi::import::Taken`]): `const2ModIdx` had it before
+    let mut take = |const2mod: &HashMap<Name, Nat>, n: &Name, j: usize, ir: bool, at: usize| {
+        let by = const2mod.get(n).and_then(|i| i.to_u64())? as usize;
+        let constant_there = || {
+            let there = parts.module_data.get(by).map(|d| d.const_names());
+            there.is_some_and(|names| names.iter().any(|m| m == n))
+        };
+        if by != j && (ir || !constant_there()) {
+            taken.push(slean_olean_abi::import::Taken {
+                module: j as u32,
+                ir,
+                at: at as u32,
+                by: by as u32,
+            });
+        }
+        Some(())
+    };
     for (j, (d, ir)) in parts
         .module_data
         .iter()
@@ -2402,7 +2422,8 @@ fn extended_const_maps(
         .skip(nb)
     {
         let idx = Nat::small(j);
-        for (n, c) in d.const_names().iter().zip(d.constants().iter()) {
+        let mut names = const2mod.size();
+        for (at, (n, c)) in d.const_names().iter().zip(d.constants().iter()).enumerate() {
             // a constant an earlier module defines too, settled as the cold import settles it
             // (`finalizeImport`, slean-olean-abi's `resolve`): replaced by this copy when it
             // subsumes the first (`subsumesInfo`, reading the map as it stands), kept when the
@@ -2419,11 +2440,20 @@ fn extended_const_maps(
                 None => private_map = private_map.insert(n.clone(), c.clone()),
             }
             const2mod = const2mod.insert_if_new(n.clone(), idx.clone());
+            if const2mod.size() == names {
+                take(&const2mod, n, j, false, at);
+            }
+            names = const2mod.size();
         }
-        for n in ir.extra_const_names().iter() {
+        for (at, n) in ir.extra_const_names().iter().enumerate() {
             const2mod = const2mod.insert_if_new(n.clone(), idx.clone());
+            if const2mod.size() == names {
+                take(&const2mod, n, j, true, at);
+            }
+            names = const2mod.size();
         }
     }
+    slean_olean_abi::import::note_taken(const2mod.as_obj().addr(), taken);
     if is_module {
         let exported = |m: &&ImportedModule| m.to_effective_import().to_import().is_exported();
         for d in parts.modules[nb..]

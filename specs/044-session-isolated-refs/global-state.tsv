@@ -23,7 +23,6 @@ slean-base	sync	WAITS	atomic	process	since when each waiting thread waits (spec 
 slean-base	threads	KEPT	once	process	the threads kept for the process's life, its machinery
 slean-ir	abi	SESSION_HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-ir	interp	JIT	once	immutable	whether the JIT runs, read once from the process environment or configuration, before any session
-slean-ir	interp::native_cache	C	atomic	process	native symbol lookups by function id: the process's own code (no session loads native code: FR12), never unloaded
 slean-ir	interp::native_lookups	L	lock	process	serializes native symbol lookups, so that each is looked up once
 slean-ir-capi	name_obj	C	once	immutable	each function id's Lean name, made once from its interned name: the same name whatever ran before
 slean-kernel-lean	nbe_bridge::Known::new	NEXT	atomic	process	a counter making stores' ids unique
@@ -267,6 +266,7 @@ slean-ir	abi::surely_not_native_given	OWN_IS_EXE	once	immutable	a property of th
 slean-ir	code	REGIONS_GENERATION	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	code	RELEASED_HERE	atomic	process	how many times the process released regions, which the code caches follow, right for every session
 slean-ir	code::interner	I	lock	immutable	function names interned by content: the same id for the same name whatever ran before
+slean-ir	code::worlds	MET	lock	process	spec 015 FR73: the number of each module's world this process met, by the whole key, emptied when a region is released: numbers are only compared, and two are equal when the keys are
 slean-ir	decode::persistent_names	C	lock	immutable	decoded names of persistent objects by address, forgotten when their regions are released: the same name whatever ran before
 slean-ir	exe_link::library_symbols	CACHE	lock	immutable	the symbols of the toolchain's libraries, by path: the toolchain's files, the same whatever ran before
 slean-ir	fileenv::package_packs	FOUND	lock	immutable	the packs of the toolchain's package directories (init!'s environments, the pristine phase): the same whatever ran before
@@ -278,6 +278,7 @@ slean-ir	interp	CURRENT	thread-local	thread	the interpreter active on this threa
 slean-ir	interp	LEAN_ENV_FACTORY	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	interp	LEAN_ENV_FACTORY_INIT	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	interp	STACK_THRESHOLD	thread-local	thread	this thread's stack limit for the interpreter's stack check, from the thread's own stack bounds
+slean-ir	interp	NATIVE_ELSEWHERE	lock	process	the codes whose native symbol was found outside the executable, asked again when that file is unloaded (spec 015 FR73)
 slean-ir	interp::cxx::abi	ABI	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	interp::env_registry	R	lock	process	environments loaded from files, registered for the process's life: stub closures name them by index
 slean-ir	interp::eval_constant_for_init	INTERPS	thread-local	immutable	spec 003 FR22: interpreters over the toolchain's own .ir files for init!'s constants, made while the initializers run (the pristine phase): the same values whatever ran before
@@ -318,6 +319,7 @@ slean-ir-capi	dynlib::classes	CLASSES	once	immutable	an external class, register
 slean-ir-capi	ids_by_lean_hash	C	lock	immutable	function ids by their names' hashes, each compared by name: the same answer whatever ran before
 slean-ir-capi	init	INIT	once	immutable	the C entry points' setup, once
 slean-ir-capi	name_id	C	lock	immutable	function ids of persistent name objects by address, forgotten when their regions are released: the same id whatever ran before
+slean-ir-capi	seen_versions	IMPORTS	lock	immutable	spec 015 FR73: what a module's data lists as its imports, by the data's address, dropped with its region: the same whatever ran before
 slean-kernel	alloc::trim_system_heap	NEXT_MS	atomic	process	when the kernel next gives the C library's free memory back: the process's memory, which no session observes
 slean-kernel	alloc::trim_system_heap	START	once	immutable	the process's start instant, set once
 slean-kernel	expr	MEMO_POOL	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (memo tables of the kernel's traversals)
@@ -2541,6 +2543,7 @@ slean-olean-abi	externs	CAPTURED	thread-local	thread	the state of the call runni
 slean-olean-abi	externs	OLEAN_READ_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-olean-abi	externs	REGION_LIBRARY_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-olean-abi	externs::state_class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
+slean-olean-abi	import::taken_in_maps	T	lock	immutable	spec 015 FR73: the names of an import's modules another module took, by the address of the map the import made, noted anew by every import that makes one there: the same whatever ran before
 slean-olean-abi	live	EMPTY_ARRAY_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-olean-abi	live	LAZY_THUNK_HOOK	once	immutable	registered once, before any snapshot is saved: the same whatever ran before
 slean-olean-abi	live	PACK_REF_HOOK	once	immutable	registered once, before any snapshot is saved: the same whatever ran before

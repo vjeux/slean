@@ -848,15 +848,27 @@ impl<O: Objects> LeanEnv<O> {
         let read: Vec<_> = (0..names.len())
             .map(|i| header.module_data().get(i).zip(ir.get(i)))
             .collect();
-        names
+        let mut modules: Vec<SeenModule> = names
             .iter()
             .zip(seen_versions(&read))
             .map(|(name, (version, imports))| SeenModule {
                 name: name_id(name.as_obj()),
                 version,
                 imports,
+                taken: Vec::new(),
             })
-            .collect()
+            .collect();
+        for t in slean_lean::env::environment::names_taken(env).iter() {
+            // (one of the module's names, by its place in the data or the IR this version of it is)
+            let name = u64::from(t.ir) << 32 | u64::from(t.at);
+            let by = t.by as usize;
+            if by < modules.len()
+                && let Some(m) = modules.get_mut(t.module as usize)
+            {
+                m.taken.push(slean_ir::code::Taken { name, by });
+            }
+        }
+        modules
     }
 
     /// The code of `f` (or of `f._boxed`): an imported declaration's from what the first lookup
@@ -1296,7 +1308,16 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
         };
         let mut used = Vec::new();
         body.callees(&mut used);
-        !self.gives_librarys(name) || used.iter().all(|f| self.gives_librarys(f))
+        if self.gives_librarys(name) {
+            return used.iter().all(|f| self.gives_librarys(f));
+        }
+        // spec 015 FR73: an imported function's code is that of every environment importing its
+        // module in the same version, whatever the module being elaborated declares.
+        let imported = |f: &Name| {
+            self.imported_module(f).is_some()
+                || f.last_str() == Some("_boxed") && self.imported_module(&f.prefix()).is_some()
+        };
+        !imported(name) || used.iter().all(imported)
     }
 
     fn facts(&self, f: &Name) -> Option<Arc<slean_ir::facts::DeclFacts>> {

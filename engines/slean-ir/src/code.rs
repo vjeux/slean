@@ -268,6 +268,19 @@ pub struct SeenModule {
     pub version: Option<(usize, usize)>,
     /// The modules it imports, as its own data lists them.
     pub imports: std::sync::Arc<[FnId]>,
+    /// Its names that are another module's in the environment ([`Taken`]).
+    pub taken: Vec<Taken>,
+}
+
+/// spec 015 FR73: a name of an imported module that the environment gives to another one, imported
+/// before it, so that code naming it runs that module's declaration.
+#[derive(Clone, Copy, Debug)]
+pub struct Taken {
+    /// Which of the module's names it is, the same in every environment that has the module in this
+    /// version (below 2^63).
+    pub name: u64,
+    /// The other module, by its place among those the environment imports.
+    pub by: usize,
 }
 
 /// The worlds given in this process.
@@ -305,8 +318,10 @@ impl MetWorlds {
 /// it imports, transitively, are in the same versions in both: a world stands for the module's
 /// name, its version and its imports' worlds, compared whole. An import the environment does not
 /// have (a private one of a module it reads the public part of) counts as such: the code compiled
-/// there does not depend on it. A module whose version is not known has a world no other
-/// environment has, and so does each module importing it.
+/// there does not depend on it. A name of its own that is another module's in the environment counts
+/// with that module's world: the code naming it, its own or that of a module importing it, runs that
+/// module's declaration there. A module whose version is not known has a world no other environment
+/// has, and so does each module importing it.
 pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
     static MET: OnceLock<slean_base::sync::Mutex<MetWorlds>> = OnceLock::new();
     let start = std::time::Instant::now();
@@ -364,6 +379,16 @@ pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
                     },
                 }
             }
+            for t in &m.taken {
+                match given[t.by] {
+                    Some((w, of_all)) => {
+                        shared &= of_all;
+                        key.extend([1 << 63 | t.name, u64::from(w)]);
+                    }
+                    None if on_path[t.by] => shared = false,
+                    None => before = Some(t.by),
+                }
+            }
             if let Some(j) = before {
                 path.push(j);
                 continue;
@@ -411,6 +436,35 @@ mod worlds_tests {
             name: id(name),
             version: Some((version, version + 1)),
             imports: imports.iter().map(|i| id(i)).collect(),
+            taken: Vec::new(),
+        }
+    }
+
+    /// spec 015 FR73: a module with a name that is another module's in the environment has a world of
+    /// its own, and so does each module importing it, the same one wherever the same module took the
+    /// same name; the module that took it keeps its own.
+    #[test]
+    fn a_module_whose_name_another_one_took_has_another_world() {
+        let _regions = regions_test_lock();
+        let at = |x: usize, taken: &[u64]| {
+            let mut p = module("TP", 20, &[]);
+            p.taken = taken.iter().map(|&name| Taken { name, by: 0 }).collect();
+            worlds(&[
+                module("TX", x, &[]),
+                p,
+                module("TM", 24, &["TP"]),
+                module("TO", 26, &[]),
+            ])
+        };
+        let (free, taken) = (at(30, &[]), at(30, &[7]));
+        assert_eq!((free[0], free[3]), (taken[0], taken[3]));
+        assert_ne!(free[1], taken[1], "the module whose name it is");
+        assert_ne!(free[2], taken[2], "a module importing it");
+        assert_eq!(at(30, &[7]), taken);
+        assert_eq!(at(30, &[]), free);
+        for other in [at(32, &[7]), at(30, &[8]), at(30, &[7, 8])] {
+            assert_ne!(other[1], taken[1], "another version, name, or one more");
+            assert_ne!(other[2], taken[2]);
         }
     }
 

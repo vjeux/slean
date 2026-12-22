@@ -1932,6 +1932,15 @@ pub fn constants_up_to(env: &LeanEnvironment, part: ConstPart) -> &ConstMap {
     env.checked().get().constants_unrecorded()
 }
 
+/// spec 015 FR73: the names of `env`'s imported modules that `const2ModIdx` gives to another of them
+/// ([`slean_olean_abi::import::Taken`]).
+pub fn names_taken(
+    env: &LeanEnvironment,
+) -> slean_base::sync::Arc<[slean_olean_abi::import::Taken]> {
+    let const2mod = env.base().private().const2_mod_idx().as_obj().addr();
+    slean_olean_abi::import::taken_in(const2mod).unwrap_or_default()
+}
+
 /// `Environment.const2ModIdx env`: the kernel's (blocks on `checked`; v4.37 has
 /// `importedExtraConsts` instead).
 pub fn const2_mod_idx(env: LeanEnvironment) -> HashMap<Name, Nat> {

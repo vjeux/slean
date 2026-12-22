@@ -72,9 +72,9 @@ pub trait JitEnv: Env + Send + Sync {
         intern(f)
     }
 
-    /// spec 015 FR74: whether each name in the body of `d` gives here the function its module means:
-    /// always, but for a declaration of Lean's library when a module of the user's has taken one of
-    /// those names.
+    /// Whether the code of `d` may be compiled here: not when a name in its body gives a function its
+    /// module cannot mean, for a declaration of Lean's library one of the user's (spec 015 FR74), for
+    /// an imported module's one of the module being elaborated, or none (FR73).
     fn compiles(&self, d: &Decl) -> bool {
         let _ = d;
         true
