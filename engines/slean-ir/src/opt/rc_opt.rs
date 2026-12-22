@@ -1,14 +1,8 @@
-//! Reference counts of executables: which can go, and how the others are written.
-//!
-//! 1. **Whole-program `Task`-freeness ([`is_single_threaded_exe`]):** walks the full reachable call
-//!    graph of an executable (starting from `main` and all module `[init]` initializers) and proves
-//!    that no `Task` / `Thread` / `Promise` / `UV` / `mark_mt` / unknown C extern is reachable.
-//!    When true, Cranelift lowers `inc` without the MT `slow`/`atomic` (`lock xadd`) blocks and
-//!    `dec_ref_known` without a redundant `rc` load or `lean_dec_ref_cold` fallback.
-//! 2. **Per function ([`optimize_rc`]):** folds an `isShared x` that follows an `inc x` to 1 and the
-//!    `case`s of known constants, threads join points, drops `inc`/`dec` of tagged scalars, cancels
-//!    `inc`/`dec` pairs and `box`/`unbox` round trips, and writes a boxed 64-bit scalar's new value
-//!    in the box of the old one where the box is not shared, asked at run time.
+//! Reference counts of executables: which can go. [`optimize_rc`], of one function, folds an
+//! `isShared x` that follows an `inc x` to 1 and the `case`s of known constants, threads join
+//! points, drops `inc`/`dec` of tagged scalars, cancels `inc`/`dec` pairs and `box`/`unbox` round
+//! trips, and writes a boxed 64-bit scalar's new value in the box of the old one where the box is
+//! not shared, asked at run time.
 //!
 //! No pass concludes that an object has one reference (spec 015 FR68): code that updates or frees
 //! one in place asks `isShared` first, as Lean's IR does.
@@ -16,275 +10,14 @@
 #![forbid(unsafe_code)]
 
 use crate::code::{FxMap, FxSet};
-use std::collections::VecDeque;
-use std::sync::Arc;
 
-use crate::fileenv::ModuleInfo;
 use crate::name::Name;
 use crate::types::{
-    Alt, Arg, CtorInfo, Decl, Expr, ExternEntry, FnBody, Instr, IrType, JoinPointId, LitObj,
-    LitVal, Nat, Param, Terminal, VarId,
+    Alt, Arg, CtorInfo, Decl, Expr, FnBody, Instr, IrType, JoinPointId, LitObj, LitVal, Nat, Param,
+    Terminal, VarId,
 };
 
 use super::{alpha_rename_body, recompute_max_ids, subst_vars};
-
-// -----------------------------------------------------------------------------
-// 1. Whole-program Task-freeness (`is_single_threaded_exe`)
-// -----------------------------------------------------------------------------
-
-/// Audited prefixes of C runtime primitives known never to spawn threads, create `Task`s, or mark
-/// objects multi-threaded (`m_rc < 0`). Any extern not matching this allowlist conservatively
-/// disqualifies single-threaded lowering.
-const ST_SAFE_PREFIXES: &[&str] = &[
-    "lean_nat_",
-    "lean_int_",
-    "lean_uint8_",
-    "lean_uint16_",
-    "lean_uint32_",
-    "lean_uint64_",
-    "lean_usize_",
-    "lean_float_",
-    "lean_float32_",
-    "lean_string_",
-    "lean_char_",
-    "lean_array_",
-    "lean_mk_empty_array",
-    "lean_mk_array",
-    "lean_byte_array_",
-    "lean_mk_empty_byte_array",
-    "lean_float_array_",
-    "lean_mk_empty_float_array",
-    "lean_sarray_",
-    "lean_copy_sarray",
-    "lean_name_",
-    "lean_box",
-    "lean_unbox",
-    "lean_panic_fn",
-    "lean_dbg_",
-    "lean_io_prim_put_str",
-    "lean_io_prim_handle_",
-    "lean_get_stdin",
-    "lean_get_stdout",
-    "lean_get_stderr",
-    "lean_get_set_stdin",
-    "lean_get_set_stdout",
-    "lean_get_set_stderr",
-    "lean_io_get_stdout",
-    "lean_io_get_stderr",
-    "lean_io_get_stdin",
-    "lean_io_get_random_bytes",
-    "lean_io_get_num_heartbeats",
-    "lean_io_set_heartbeats",
-    "lean_io_get_tid",
-    "lean_io_initializing",
-    "lean_io_mono_",
-    "lean_io_timeit",
-    "lean_io_allocprof",
-    "lean_io_getenv",
-    "lean_io_realpath",
-    "lean_io_current_dir",
-    "lean_io_app_path",
-    "lean_io_is_dir",
-    "lean_io_file_exists",
-    "lean_io_read_dir",
-    "lean_io_metadata",
-    "lean_io_symlink_metadata",
-    "lean_io_create_dir",
-    "lean_io_create_temp",
-    "lean_io_remove_file",
-    "lean_io_remove_dir",
-    "lean_io_rename",
-    "lean_io_hard_link",
-    "lean_io_exit",
-    "lean_io_force_exit",
-    "lean_io_process_get_pid",
-    "lean_io_process_get_current_dir",
-    "lean_io_process_set_current_dir",
-    "lean_io_check_canceled",
-    "lean_io_result_",
-    "lean_mk_io_",
-    // Audited against `engines/slean-rt-core/src/object.rs`: `st_mk_ref`, `st_ref_get`,
-    // `st_ref_take`, and `st_ref_ptr_eq` never call `lean_mark_mt`; `st_ref_put`/`st_ref_swap`
-    // and `lean_thunk_get_core` DO call `lean_mark_mt` and are intentionally excluded!
-    "lean_st_mk_ref",
-    "lean_st_ref_get",
-    "lean_st_ref_take",
-    "lean_st_ref_ptr_eq",
-    "lean_ptr_addr",
-    "lean_strict_and",
-    "lean_strict_or",
-    "lean_hashmap_",
-    "lean_format_",
-    "lean_system_",
-];
-
-/// Exact C extern names that are strictly single-threaded safe.
-const ST_SAFE_EXACT: &[&str] = &[
-    "lean_io_println",
-    "lean_io_eprintln",
-    "lean_io_print",
-    "lean_io_eprint",
-    "lean_io_result_mk_ok",
-    "lean_io_result_mk_error",
-    "lean_mk_io_user_error",
-    "lean_io_error_to_string",
-    "lean_expr_eqv",
-    "lean_expr_hash",
-];
-
-/// Names/prefixes that explicitly indicate multi-threading or task creation.
-const MT_FORBIDDEN_PREFIXES: &[&str] = &[
-    "lean_task_",
-    "lean_io_as_task",
-    "lean_io_map_task",
-    "lean_io_bind_task",
-    "lean_io_wait",
-    "lean_io_promise_",
-    "lean_mark_mt",
-    "lean_runtime_mark_multi_threaded",
-    "lean_uv_",
-    "lean_io_mutex_",
-    "lean_io_condvar_",
-    "lean_io_rwlock_",
-];
-
-fn is_st_safe_c_symbol(sym: &str) -> bool {
-    if MT_FORBIDDEN_PREFIXES.iter().any(|p| sym.starts_with(p)) {
-        return false;
-    }
-    ST_SAFE_EXACT.contains(&sym) || ST_SAFE_PREFIXES.iter().any(|p| sym.starts_with(p))
-}
-
-fn is_mt_lean_name(n: &Name) -> bool {
-    let s = n.to_string();
-    s.starts_with("Task.")
-        || s.starts_with("Thunk.")
-        || s.starts_with("IO.asTask")
-        || s.starts_with("IO.mapTask")
-        || s.starts_with("IO.bindTask")
-        || s.starts_with("IO.cancel")
-        || s.starts_with("IO.hasFinished")
-        || s.starts_with("EIO.asTask")
-        || s.starts_with("BaseIO.asTask")
-        || s.starts_with("BaseIO.mapTask")
-        || s.starts_with("BaseIO.bindTask")
-        || s.starts_with("IO.Promise.")
-        || s.starts_with("Std.Mutex.")
-        || s.starts_with("Std.Condvar.")
-        || s.starts_with("Std.Channel.")
-        || s.starts_with("Std.Internal.UV.")
-        || s.starts_with("Lean.Runtime.markMultiThreaded")
-        || s.starts_with("Lean.Server.")
-}
-
-/// Whole-program single-threadedness proof for an executable root module (`info` defining `main`).
-///
-/// Walks the full transitive call graph starting from `main`, every `[init]` initializer in `info`,
-/// and every caller-supplied extra root (such as imported modules' `[init]` initializers). Returns
-/// `true` iff every reachable declaration is resolved in `lookup` and every reachable `Extern` is
-/// in the audited single-threaded allowlist (and no `Task`/`Promise`/`Mutex`/`UV` declaration is
-/// reachable).
-pub fn is_single_threaded_exe(
-    info: &ModuleInfo,
-    extra_roots: &[Name],
-    lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
-) -> bool {
-    let main_name = Name::from_dotted("main");
-    if !info.decls.contains(&main_name) {
-        return false;
-    }
-    // Conservative: programs importing `Lean.*` call `lean_initialize()`, which initializes
-    // `libLean` globals outside `infos`.
-    if info.uses_lean {
-        return false;
-    }
-
-    let mut visited: FxSet<Name> = FxSet::default();
-    let mut queue: VecDeque<Name> = VecDeque::new();
-
-    let enqueue = |n: Name, visited: &mut FxSet<Name>, queue: &mut VecDeque<Name>| {
-        if visited.insert(n.clone()) {
-            queue.push_back(n);
-        }
-    };
-
-    // Track the set of `[init]`-initialized declarations whose initializer is audited in `queue`
-    // (such as `IO.stdGenRef` initialized by `Init.Data.Random.initFn`): an `ExternEntry::Opaque`
-    // with no C call is ONLY accepted if it is one of those audited `[init]` globals!
-    let mut init_decls: FxSet<Name> = FxSet::default();
-    enqueue(main_name, &mut visited, &mut queue);
-    for (decl, init, _) in &info.inits {
-        init_decls.insert(decl.clone());
-        enqueue(decl.clone(), &mut visited, &mut queue);
-        enqueue(init.clone(), &mut visited, &mut queue);
-    }
-    for r in extra_roots {
-        init_decls.insert(r.clone());
-        enqueue(r.clone(), &mut visited, &mut queue);
-    }
-
-    // Also include every exported non-boxed decl in `main`'s module if reachable from `main` or
-    // initializers — BFS handles transitive `Fap` and `Pap` edges.
-    let mut callees = Vec::new();
-    while let Some(name) = queue.pop_front() {
-        if is_mt_lean_name(&name) {
-            slean_base::logln!("jit", "rc-opt st=false: mt lean name {name}");
-            return false;
-        }
-        let Some(decl) = lookup(&name) else {
-            // Unresolved callee: could be an external task-spawning helper.
-            slean_base::logln!("jit", "rc-opt st=false: unresolved decl {name}");
-            return false;
-        };
-        match &*decl {
-            Decl::Fdecl { body, .. } => {
-                callees.clear();
-                body.callees(&mut callees);
-                for c in callees.drain(..) {
-                    enqueue(c, &mut visited, &mut queue);
-                }
-            }
-            Decl::Extern { ext, .. } => {
-                // Every C entry must be in the audited single-threaded allowlist; opaque/unknown
-                // externs conservatively disable single-threaded lowering unless backed by an
-                // audited `[init]` root with zero unknown C calls.
-                let mut found_c = false;
-                for e in ext {
-                    match e {
-                        ExternEntry::Standard(_, c) | ExternEntry::Inline(_, c) => {
-                            found_c = true;
-                            if !is_st_safe_c_symbol(c) {
-                                slean_base::logln!("jit", "rc-opt st=false: extern {name} -> {c}");
-                                return false;
-                            }
-                        }
-                        ExternEntry::Adhoc(_) => {
-                            slean_base::logln!("jit", "rc-opt st=false: adhoc extern {name}");
-                            return false;
-                        }
-                        ExternEntry::Opaque => {
-                            if !init_decls.contains(&name) {
-                                slean_base::logln!("jit", "rc-opt st=false: opaque extern {name}");
-                                return false;
-                            }
-                        }
-                    }
-                }
-                if !found_c && !init_decls.contains(&name) {
-                    slean_base::logln!("jit", "rc-opt st=false: empty extern {name}");
-                    return false;
-                }
-            }
-        }
-    }
-
-    slean_base::logln!("jit", "rc-opt st=true ({} reachable decls)", visited.len());
-    true
-}
-
-// -----------------------------------------------------------------------------
-// 2. Per function
-// -----------------------------------------------------------------------------
 
 /// `decl` with fewer reference counts:
 /// 1. `isShared` folding to 1 after an `inc`, constant-`case` elimination and join-point threading
@@ -1779,7 +1512,7 @@ fn body_can_cancel_inc(b: &FnBody, target: VarId, depth: usize, fresh_nats: &FxS
 /// matching `Instr::Dec { x, n: 1 }` on at least one arm, and cancels balanced
 /// `Inc { x, n: 1 }; <RC-transparent>; Dec { x, n: 1 }` pairs within each block.
 ///
-/// Soundness (multi-thread safe, zero `single_threaded` assumption):
+/// Soundness (whatever other threads do):
 /// Because `<RC-transparent>` contains zero `IsShared`, `Reset`, `Reuse`, `Ap`, or opaque `Fap`,
 /// and any allowed `Dec` is strictly on a freshly created leaf `Nat` (zero heap children, never
 /// aliasing `target`), nothing between `Inc(x, 1)` and `Dec(x, 1)` can observe `x->m_rc` or drop
@@ -2727,36 +2460,7 @@ fn elim_dead_pure_go(b: FnBody, used: &FxSet<VarId>) -> FnBody {
 mod tests {
     use super::*;
     use crate::types::DeclInfo;
-
-    fn mk_module_info(decls: &[&str]) -> ModuleInfo {
-        ModuleInfo {
-            name: Name::from_dotted("Main"),
-            package: None,
-            is_module: false,
-            imports: Vec::new(),
-            decls: decls.iter().map(|s| Name::from_dotted(s)).collect(),
-            inits: Vec::new(),
-            meta: Default::default(),
-            constants_of: Vec::new(),
-            uses_lean: false,
-        }
-    }
-
-    fn mk_extern(name: &str, c_sym: &str) -> Arc<Decl> {
-        Arc::new(Decl::Extern {
-            name: Name::from_dotted(name),
-            params: vec![Param {
-                x: 1,
-                borrow: true,
-                ty: IrType::Object,
-            }],
-            ty: IrType::Object,
-            ext: vec![ExternEntry::Standard(
-                Name::from_dotted("all"),
-                c_sym.into(),
-            )],
-        })
-    }
+    use std::sync::Arc;
 
     fn mk_fdecl(name: &str, params: Vec<Param>, ty: IrType, body: FnBody) -> Arc<Decl> {
         let (mv, mj) = recompute_max_ids(&params, &body);
@@ -2771,89 +2475,6 @@ mod tests {
                 max_var: mv,
             },
         })
-    }
-
-    /// Positive & negative control for whole-program `Task`-freeness:
-    /// a pure single-threaded executable calling `lean_nat_add` + `lean_io_println` returns `true`;
-    /// reaching `lean_task_spawn`, an unknown C extern, or `uses_lean = true` returns `false`.
-    #[test]
-    fn single_threaded_exe_detects_tasks_and_unknown_externs() {
-        let nat_add = mk_extern("Nat.add", "lean_nat_add");
-        let task_spawn = mk_extern("Task.spawn", "lean_task_spawn");
-        let unknown_ext = mk_extern("MyFFI.run", "my_custom_pthread_fn");
-
-        let main_pure = mk_fdecl(
-            "main",
-            vec![],
-            IrType::Object,
-            FnBody {
-                instrs: vec![
-                    Instr::Vdecl(
-                        1,
-                        IrType::Object,
-                        Expr::Lit(LitVal::Num(Nat::Small(1)), LitObj(0)),
-                    ),
-                    Instr::Vdecl(
-                        2,
-                        IrType::Object,
-                        Expr::Fap(Name::from_dotted("Nat.add"), vec![Arg::Var(1)]),
-                    ),
-                ],
-                term: Terminal::Ret(Arg::Var(2)),
-            },
-        );
-        let main_task = mk_fdecl(
-            "main",
-            vec![],
-            IrType::Object,
-            FnBody {
-                instrs: vec![Instr::Vdecl(
-                    1,
-                    IrType::Object,
-                    Expr::Fap(Name::from_dotted("Task.spawn"), vec![Arg::Erased]),
-                )],
-                term: Terminal::Ret(Arg::Var(1)),
-            },
-        );
-        let main_unknown = mk_fdecl(
-            "main",
-            vec![],
-            IrType::Object,
-            FnBody {
-                instrs: vec![Instr::Vdecl(
-                    1,
-                    IrType::Object,
-                    Expr::Fap(Name::from_dotted("MyFFI.run"), vec![Arg::Erased]),
-                )],
-                term: Terminal::Ret(Arg::Var(1)),
-            },
-        );
-
-        let info = mk_module_info(&["main"]);
-        let lookup_pure = |n: &Name| match n.to_string().as_str() {
-            "main" => Some(main_pure.clone()),
-            "Nat.add" => Some(nat_add.clone()),
-            _ => None,
-        };
-        assert!(is_single_threaded_exe(&info, &[], &lookup_pure));
-
-        let lookup_task = |n: &Name| match n.to_string().as_str() {
-            "main" => Some(main_task.clone()),
-            "Task.spawn" => Some(task_spawn.clone()),
-            _ => None,
-        };
-        assert!(!is_single_threaded_exe(&info, &[], &lookup_task));
-
-        let lookup_unknown = |n: &Name| match n.to_string().as_str() {
-            "main" => Some(main_unknown.clone()),
-            "MyFFI.run" => Some(unknown_ext.clone()),
-            _ => None,
-        };
-        assert!(!is_single_threaded_exe(&info, &[], &lookup_unknown));
-
-        let mut info_lean = mk_module_info(&["main"]);
-        info_lean.uses_lean = true;
-        assert!(!is_single_threaded_exe(&info_lean, &[], &lookup_pure));
     }
 
     #[test]

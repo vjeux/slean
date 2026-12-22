@@ -746,7 +746,7 @@ pub fn compile_module(
     info: Arc<ModuleInfo>,
     out: &Path,
 ) -> Result<Stats, String> {
-    compile_module_opts(env, info, out, None, false, &[])
+    compile_module_opts(env, info, out, None, false)
 }
 
 /// spec 017 DEC-10: [`compile_module`] for an executable (`lean_exe`): the linker binds the
@@ -757,18 +757,7 @@ pub fn compile_executable_module(
     info: Arc<ModuleInfo>,
     out: &Path,
 ) -> Result<Stats, String> {
-    compile_module_opts(env, info, out, None, true, &[])
-}
-
-/// [`compile_executable_module`], with the `[init]` roots of imported modules so whole-program
-/// `Task`-freeness inspects every initializer that runs before `main`.
-pub fn compile_executable_module_with_inits(
-    env: Arc<dyn JitEnv>,
-    info: Arc<ModuleInfo>,
-    extra_inits: &[Name],
-    out: &Path,
-) -> Result<Stats, String> {
-    compile_module_opts(env, info, out, None, true, extra_inits)
+    compile_module_opts(env, info, out, None, true)
 }
 
 /// [`compile_module`] with the escape summary of the batch it compiles in (spec 015 FR24), for an
@@ -779,14 +768,13 @@ fn compile_module_opts(
     out: &Path,
     summary: Option<Arc<super::escape::Summary>>,
     executable: bool,
-    extra_inits: &[Name],
 ) -> Result<Stats, String> {
     let rec = Arc::new(Recording {
         inner: env.clone(),
         local: info.decls.iter().cloned().collect(),
         reads: Default::default(),
     });
-    let mut stats = compile_module_with(rec.clone(), info, out, summary, executable, extra_inits)?;
+    let mut stats = compile_module_with(rec.clone(), info, out, summary, executable)?;
     let reads = std::mem::take(&mut *rec.reads.lock().unwrap());
     stats.reads = reads
         .into_iter()
@@ -801,10 +789,7 @@ fn compile_module_with(
     out: &Path,
     batch_summary: Option<Arc<super::escape::Summary>>,
     executable: bool,
-    extra_inits: &[Name],
 ) -> Result<Stats, String> {
-    let single_threaded = executable
-        && crate::opt::rc_opt::is_single_threaded_exe(&info, extra_inits, &|f: &Name| env.decl(f));
     let isa = super::host_isa(true)?;
     let mut builder = ObjectBuilder::new(isa, info.name.to_string(), default_libcall_names())
         .map_err(|e| e.to_string())?;
@@ -846,7 +831,6 @@ fn compile_module_with(
         stack_ctors: Default::default(),
         stack_checks: Default::default(),
         alloc_charges: Default::default(),
-        single_threaded,
     };
     let mut stats = Stats::default();
     let regular_init: std::collections::HashSet<&Name> = info
@@ -2134,14 +2118,7 @@ pub fn compile_modules(
                     let Some(m) = mods.get(i) else { break };
                     let out = dir.join(format!("{}.o", m.name));
                     let r = slean_base::panic::catching(|| {
-                        compile_module_opts(
-                            env.clone(),
-                            m.clone(),
-                            &out,
-                            summary.clone(),
-                            false,
-                            &[],
-                        )
+                        compile_module_opts(env.clone(), m.clone(), &out, summary.clone(), false)
                     })
                     .unwrap_or_else(|p| {
                         Err(p
