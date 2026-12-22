@@ -392,8 +392,8 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
         place: &'static str,
     ) -> R<()>;
 
-    /// The number of `SimpTheorems` in the context's array (`ctx.simpTheorems`; one, empty, where it has
-    /// none).
+    /// The number of `SimpTheorems` in the context's array (`ctx.simpTheorems`). Where it has none, the
+    /// host still gives an empty one at 0, for the hypotheses a call adds ([`theorem_sets`]).
     fn simp_tree_count(chk: &mut Checker<'_, Self>) -> usize;
 
     /// `getMatchWithExtra` on tree `i`'s `post` (or `pre`) discrimination tree, at the simp
@@ -1729,16 +1729,30 @@ pub fn discharge_step<C: SimpHost>(
 }
 
 /// `rewrite? e s erased tag rflOnly` as a call's entry point (a tactic's code rewriting with a
-/// theorem tree of its own): [`rewrite`] over the host's extra tree, whose index is
-/// [`SimpHost::simp_tree_count`] (past the call's theorem sets), both its sides that tree.
+/// theorem tree of its own): [`rewrite`] over the host's extra tree ([`OWN_TREE`]), both its sides that
+/// tree.
 pub fn rewrite_extra<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     e: ExprId,
     rfl_only: bool,
 ) -> R<Option<Res>> {
-    let i = C::simp_tree_count(chk);
-    rewrite(chk, s, e, i, false, rfl_only)
+    rewrite(chk, s, e, OWN_TREE, false, rfl_only)
+}
+
+/// The index of a step's own theorem tree, past every call's sets ([`rewrite_extra`]).
+const OWN_TREE: usize = usize::MAX;
+
+/// How many sets of theorems the call has: the context's, and a new one where it has none and a hypothesis
+/// was added (`SimpTheoremsArray.addTheorem`). With none, nothing is looked up, and so no term reduced for
+/// it.
+fn theorem_sets<C: SimpHost>(chk: &mut Checker<'_, C>, s: &Simp) -> usize {
+    let own = C::simp_tree_count(chk);
+    if s.local_hyps.is_empty() {
+        own
+    } else {
+        own.max(1)
+    }
 }
 
 /// `Simp.dsimp e` as a call's entry point (`dsimpMainCore`'s `dsimp e`): [`dsimp`]'s term, with no
@@ -1991,7 +2005,7 @@ fn dsimp_dpre_post_default<C: SimpHost>(
     post: bool,
 ) -> R<DStep> {
     let mut first = DStep::Continue(None);
-    for i in 0..C::simp_tree_count(chk) {
+    for i in 0..theorem_sets(chk, s) {
         if let Some(r) = rewrite(chk, s, e, i, post, true)? {
             first = DStep::Visit(r.expr);
             break;
@@ -3514,8 +3528,7 @@ fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step
 /// `preDefault s e` (`preSEval s e` under `seval`).
 fn pre_default<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
     // `rewritePre`
-    let n = C::simp_tree_count(chk);
-    for i in 0..n {
+    for i in 0..theorem_sets(chk, s) {
         if let Some(r) = rewrite(chk, s, e, i, false, false)? {
             return Ok(Step::Visit(r));
         }
@@ -3567,8 +3580,7 @@ fn post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Ste
 
 /// `postDefault s e` (`postSEval s e` under `seval`).
 fn post_default<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
-    let n = C::simp_tree_count(chk);
-    for i in 0..n {
+    for i in 0..theorem_sets(chk, s) {
         if let Some(r) = rewrite(chk, s, e, i, true, false)? {
             return Ok(Step::Visit(r));
         }

@@ -87,6 +87,8 @@ impl Before {
 /// What the engine reads of the call's Lean side ([`SimpHost`]).
 pub(crate) struct SimpSeed {
     trees: Vec<SimpTheorems>,
+    /// How many of `trees` the call's context has: `trees` holds an empty one where it has none.
+    own_trees: usize,
     /// A step's own theorem tree and erased set (`rewrite? e s erased`), past `trees`
     /// ([`slean_meta_arena::simp::rewrite_extra`]).
     extra_tree: Option<(Obj, Obj)>,
@@ -578,7 +580,7 @@ impl SimpHost for MetaCtx<'_> {
     }
 
     fn simp_tree_count(chk: &mut slean_meta_arena::Checker<'_, Self>) -> usize {
-        seed(chk).trees.len()
+        seed(chk).own_trees
     }
 
     fn simp_candidates(
@@ -1928,11 +1930,13 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
     // `SimpTheoremsArray.addTheorem` adds a hypothesis to the first set, a new one where there is
     // none.
     let mut trees: Vec<SimpTheorems> = ctx.simp_theorems().iter().cloned().collect();
+    let own_trees = trees.len();
     if trees.is_empty() {
         trees.push(crate::simp::simp_theorems::empty_simp_theorems());
     }
     mctx_new.simp = Some(Box::new(SimpSeed {
         trees,
+        own_trees,
         extra_tree: None,
         simprocs,
         simprocs_on,
