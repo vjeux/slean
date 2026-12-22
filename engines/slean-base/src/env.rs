@@ -50,10 +50,6 @@ pub const USER_VARS: &[Entry] = &[
         "`0`: interpreted code is never compiled to native code just in time.",
     ),
     e(
-        "SLEAN_AOT",
-        "`1`: Lake compiles a workspace's packages ahead of time, in the background, and the Lean code that runs there uses that library; unset, neither (spec 015 FR4).",
-    ),
-    e(
         "SLEAN_REPL_SERVER",
         "A socket: `slean repl` sends its session to the shared REPL server there.",
     ),
@@ -96,10 +92,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
     e(
         "SLEAN_INTERNAL_PRINT_PREFIX_PROBE",
         "Set in the `lean --print-prefix` slean-ir runs to find the toolchain, which then runs none in turn.",
-    ),
-    e(
-        "SLEAN_INTERNAL_IR_COMMIT",
-        "slean-ir's source hash, which its build script gives the compiler (AOT libraries record it).",
     ),
     e(
         "SLEAN_INTERNAL_LLVM_NATIVES_CHILD",
@@ -184,10 +176,6 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "native-names",
         "Which names that imported modules export are something else's too, so that their libraries' code is not used (spec 003 FR25): for every function, or for those that call one of the names.",
-    ),
-    e(
-        "aot",
-        "Each ahead-of-time library: loaded, or why not; `slean build --aot`'s decisions.",
     ),
     e(
         "lake-plan",
@@ -718,12 +706,6 @@ pub fn retain_items(value: &std::ffi::OsStr, keep: impl Fn(&str) -> bool) -> Opt
     (!kept.is_empty()).then(|| kept.join(","))
 }
 
-/// spec 015 FR4, DEC-6: whether Lake builds a workspace's ahead-of-time library and anything loads
-/// it: only when asked for, with `SLEAN_AOT=1`.
-pub fn aot_asked_for() -> bool {
-    std::env::var_os("SLEAN_AOT").is_some_and(|v| v == "1")
-}
-
 /// spec 007 FR6: whether `SLEAN_DEBUG` sets `flag` (one of [`DEBUG_FLAGS`]).
 pub fn debug(flag: &str) -> bool {
     debug_assert!(
@@ -865,6 +847,7 @@ pub const RETIRED: &[&str] = &[
     "SLEAN_PAR_KERNEL",
     "SLEAN_PAR_KERNEL_LOG",
     "SLEAN_SPEC_FREEZE",
+    "SLEAN_AOT",
     "SLEAN_AOT_CHARGE",
     "SLEAN_AOT_LOG",
     "SLEAN_AOT_VERBOSE",

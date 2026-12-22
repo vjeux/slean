@@ -6,9 +6,8 @@
 //! **Who tells:** the interpreter and just-in-time code (slean-ir's `field_reads`), before the read. A
 //! field here costs a comparison at every read of a field at its position, in every process.
 //!
-//! **What nobody tells of:** reads that native code makes, compiled from C, or by slean ahead of time: a
-//! compiled program's own, a plugin's, a `precompileModules` library's, a package's ahead-of-time
-//! library's. Whether there is such code in the process, or is about to be, `slean_base::natives` knows:
+//! **What nobody tells of:** reads that native code makes, compiled from C or from its IR: a compiled
+//! program's own, a plugin's, a `precompileModules` library's. Whether there is such code in the process, or is about to be, `slean_base::natives` knows:
 //! where [`foreign_code`](slean_base::natives::foreign_code) says so, Lean's own value has to be in the
 //! field from the start; what a process has kept elsewhere before the first library's code runs, it
 //! puts there first ([`before_foreign_code`](slean_base::natives::before_foreign_code)).

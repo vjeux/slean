@@ -32,8 +32,8 @@ pub fn before_foreign_code(f: fn()) {
 
 /// spec 043 FR20: native code that reads objects' fields without telling (slean-ir's `field_reads`) and may
 /// call C functions of its own is part of this process, or about to be: a library's that no one here
-/// compiled for it (a plugin, `Dynlib.load`, `precompileModules`, a package's ahead-of-time
-/// library), or the program's own that slean's `libleanshared` is linked into.
+/// compiled for it (a plugin, `Dynlib.load`, `precompileModules`), or the program's own that slean's
+/// `libleanshared` is linked into.
 pub fn note_foreign_code() {
     static ONCE: Once = Once::new();
     FOREIGN.store(true, Ordering::SeqCst);

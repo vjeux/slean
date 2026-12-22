@@ -1204,7 +1204,6 @@ dependencies = [
  "slean-pack",
  "slean-term",
  "slean-test-env",
- "toml",
  "windows-sys 0.61.2",
 ]
 

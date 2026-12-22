@@ -328,94 +328,6 @@ unsafe fn mk_compacted_region(
     }
 }
 
-/// A module an import read, as slean's choice of ahead-of-time libraries needs it
-/// ([`set_module_read_hook`]).
-pub struct ModuleRead<'a> {
-    /// The `.olean` path of what was read (a pack's: the path the module's `.olean` would have).
-    pub olean: &'a std::path::Path,
-    /// The module's key ([`slean_base::modname`]) when the reader knows it; else `olean` says it,
-    /// under its library directory.
-    pub module: Option<&'a str>,
-    /// Whether a library may load for the module's sake. One that loads for another must hold
-    /// this one as it is now either way (spec 015 FR4).
-    pub loads: bool,
-}
-
-/// Called with each module an import reads, before any module initializer runs: slean decides from
-/// the imported modules which ahead-of-time libraries to load (slean-driver's `aot::note_import`).
-/// Set once at startup.
-static MODULE_READ_HOOK: slean_base::sync::OnceLock<fn(&ModuleRead<'_>)> =
-    slean_base::sync::OnceLock::new();
-
-/// Sets the hook called with each module an import reads.
-pub fn set_module_read_hook(hook: fn(&ModuleRead<'_>)) {
-    let _ = MODULE_READ_HOOK.set(hook);
-}
-
-/// Calls the hook of [`set_module_read_hook`] for a module read from elsewhere than its `.olean`
-/// (spec 017 DEC-9: a pack), with the path its `.olean` would have: an ahead-of-time library of
-/// its package loads as for its `.olean` (spec 015), but for its IR alone (`ir`).
-pub fn note_olean_read(olean: &std::path::Path, ir: bool) {
-    if let Some(hook) = MODULE_READ_HOOK.get() {
-        hook(&ModuleRead {
-            olean,
-            module: None,
-            loads: !ir,
-        });
-    }
-}
-
-/// Calls the hook of [`set_module_read_hook`] for the module of key `module` read from `file`, the
-/// first of the files a setup file (`lean --setup`: a `lake build`'s module) names for its data or
-/// its IR, wherever they are (Lake's artifact cache too): its `.olean` or `.ir` files, its own
-/// `.slean`, or its directory's package pack. No library loads for it (spec 015 FR4).
-pub fn note_artifact_read(file: &std::path::Path, module: &str) {
-    let Some(hook) = MODULE_READ_HOOK.get() else {
-        return;
-    };
-    let package = slean_pack::local_pack::is_package_pack_name;
-    let olean = if file.file_name().is_some_and(package) {
-        let dir = file.parent().unwrap_or(std::path::Path::new(""));
-        slean_base::modname::path(dir, module, "olean")
-    } else {
-        olean_of(file)
-    };
-    hook(&ModuleRead {
-        olean: &olean,
-        module: Some(module),
-        loads: false,
-    });
-}
-
-/// The `.olean` path beside the module file `file` (`.ir.sig`, `.ir`, `.olean`, `.slean`).
-fn olean_of(file: &std::path::Path) -> std::path::PathBuf {
-    let sig = file.to_string_lossy().ends_with(".ir.sig");
-    let stem = if sig {
-        file.with_extension("")
-    } else {
-        file.to_path_buf()
-    };
-    stem.with_extension("olean")
-}
-
-/// spec 043 FR10: called with the libraries a region's closures sit in that this process has not
-/// loaded, before the region is read: slean loads the packages' ahead-of-time libraries among them
-/// as an import of their modules would (slean-driver's `aot::set_up`: the library's compiler and
-/// seal checked). A snapshot (`--incr-load`) is read instead of importing, so nothing else loads
-/// the libraries the process that saved it had loaded for its import. Set once at startup.
-static REGION_LIBRARY_HOOK: slean_base::sync::OnceLock<fn(&[&std::path::Path])> =
-    slean_base::sync::OnceLock::new();
-
-/// Sets the hook called with the libraries a region read needs and this process has not loaded.
-pub fn set_region_library_hook(hook: fn(&[&std::path::Path])) {
-    let _ = REGION_LIBRARY_HOOK.set(hook);
-}
-
-/// The hook of [`set_region_library_hook`], once set.
-pub(crate) fn region_library_hook() -> Option<fn(&[&std::path::Path])> {
-    REGION_LIBRARY_HOOK.get().copied()
-}
-
 thread_local! {
     /// The regions saved on this thread while [`capture_saves`] runs: their paths and bytes.
     static CAPTURED: std::cell::RefCell<Option<Vec<(String, Vec<u8>)>>> =
@@ -465,11 +377,6 @@ pub unsafe extern "C" fn lean_compacted_region_read(
             stamp: slean_base::observe::Stamp::at(std::path::Path::new(&path), true),
         });
         let deps = dep_regions(deps);
-        // A module's main `.olean`, or its IR's first file (read with no earlier parts).
-        let ir = [".ir.sig", ".ir"].iter().any(|e| path.ends_with(e));
-        if deps.is_empty() && (ir || path.ends_with(".olean")) {
-            note_olean_read(&olean_of(std::path::Path::new(&path)), ir);
-        }
         let read = match read_file_with(&path, deps.clone(), crate::validate::Policy::DATA) {
             // spec 017 FR57: a part file a pack holds, the file system none (a program compiled
             // against slean's runtime reading a pack-only build: its `.olean` paths, or a module

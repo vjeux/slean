@@ -40,9 +40,7 @@ mod inline;
 mod ir_dump;
 mod ops;
 mod perf_map;
-pub mod reads;
 pub mod seal;
-pub(crate) mod session_dependence;
 pub mod shim;
 mod stack_alloc;
 
@@ -50,9 +48,7 @@ mod stack_alloc;
 /// spec 003 FR21: `Send + Sync`: compiled batches and their compile threads keep it, so an
 /// environment over a thread's objects is no `JitEnv` (a shared copy of it is: [`Env::shared`]).
 pub trait JitEnv: Env + Send + Sync {
-    /// The IR declaration of `f`, its body included. spec 015 FR7: for what is compiled from the
-    /// body; code that only calls `f` asks for its [`JitEnv::signature`], and is not compiled again
-    /// when the body changes.
+    /// The IR declaration of `f`, its body included.
     fn body(&self, f: &Name) -> Option<Arc<Decl>>;
 
     /// The IR declaration of `f` but its body.
@@ -111,9 +107,9 @@ pub trait JitEnv: Env + Send + Sync {
 /// The most functions compiled in one batch ([`compile_hot`]).
 const HOT_BATCH_MAX: usize = 4096;
 
-/// spec 015 FR15: the C functions just-in-time and ahead-of-time code imports by name — resolved
-/// with `dlsym` when a batch is compiled (Cranelift's symbol lookup), and dynamic relocations of
-/// an ahead-of-time library — besides the declarations its IR calls (their own symbols, looked up
+/// spec 015 FR15: the C functions just-in-time and object code imports by name — resolved with
+/// `dlsym` when a batch is compiled (Cranelift's symbol lookup), and dynamic relocations of a
+/// shim — besides the declarations its IR calls (their own symbols, looked up
 /// as the IR names them): the runtime's slow paths and allocators, the inline primitives'
 /// big-number fallbacks, the module-initialization entry points, and slean-ir's own exports. Every
 /// binary running compiled code must export each one; `cargo xtask byname-check` lists them (spec
@@ -170,9 +166,6 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_uint8_of_big_nat",
     "lean_uint8_once_cold",
     "lean_usize_once_cold",
-    "slean_aot_resolve",
-    "slean_aot_session_const",
-    "slean_aot_sessions",
     "slean_ir_add_heartbeats",
     "slean_ir_rt_stack_escape",
 ];
@@ -404,7 +397,7 @@ fn hot_batch(
                 continue;
             };
             scope = c.scope;
-            // Native code already (Lean's libraries, an ahead-of-time library): called directly.
+            // Native code already (Lean's libraries, a plugin's): called directly.
             if *native || c.calls.load(std::sync::atomic::Ordering::Relaxed) == 0 {
                 continue;
             }
@@ -1032,9 +1025,6 @@ enum Callee {
     /// In a batch of hot code, a function the interpreter has not resolved: called through the
     /// interpreter, by id, without looking its declaration up (spec 015 FR10).
     Unresolved,
-    /// In object code, a function of another module of the library (spec 015 FR13): called
-    /// through this object's lazy slot for its C symbol, resolved at its first use.
-    Lazy { sym: String, decl: Signature },
 }
 
 /// Where compiled code goes.
@@ -1056,12 +1046,12 @@ enum Backend {
         /// wait for their address: each one's code size and name.
         perf: Vec<(FuncId, usize, String)>,
     },
-    /// Into an object file, for a shared library loaded later ([`aot`]).
+    /// Into an object file ([`aot`]).
     Aot(Box<aot::Unit>),
 }
 
 /// A compiler of IR declarations to native code, just in time ([`Jit::new`]) or ahead of time
-/// ([`aot::compile_module`]).
+/// ([`aot::compile_executable_module`]).
 pub struct Jit {
     backend: Backend,
     ctx: Context,
@@ -1495,15 +1485,6 @@ impl Jit {
 
     fn is_aot(&self) -> bool {
         matches!(self.backend, Backend::Aot(_))
-    }
-
-    /// spec 015 FR2: whether this code charges the heartbeats of the allocations the reference's
-    /// interpreter makes boxing scalars at calls into its native code ([`aot::boxing_heartbeats`]):
-    /// a library's object code, which `lean` loads where the reference interprets the package. Not
-    /// an executable's (spec 017 DEC-10), whose reference is the program compiled from C, which boxes
-    /// nothing there; nor the JIT's or a shim's, whose code the reference runs natively too.
-    fn charges_interpreter_boxing(&self) -> bool {
-        matches!(&self.backend, Backend::Aot(u) if u.library)
     }
 
     fn declare_runtime(&mut self) -> Result<(), String> {
@@ -3992,7 +3973,7 @@ impl Translator<'_, '_> {
     }
 
     fn versioned_sum(&self, c: VarId, ty: &IrType) -> Option<(VarId, VarId, u64)> {
-        if self.jit.charges_interpreter_boxing() || *ty != IrType::UInt8 {
+        if *ty != IrType::UInt8 {
             return None;
         }
         let NatDef::Below(sum) = *self.defs.get(&c)? else {
@@ -4020,7 +4001,7 @@ impl Translator<'_, '_> {
         let Expr::Fap(f, ys) = e else {
             return None;
         };
-        if self.jit.charges_interpreter_boxing() || self.facts.small.is_empty() {
+        if self.facts.small.is_empty() {
             return None;
         }
         let op = nat_op(self.jit, f)?;
@@ -4380,15 +4361,6 @@ impl Translator<'_, '_> {
         if sig.call_conv != CallConv::Tail || sig.returns != self.b.func.signature.returns {
             return Ok(false);
         }
-        let (before, after) =
-            if self.jit.charges_interpreter_boxing() && self.jit.reference_native(&decl) {
-                aot::boxing_heartbeats(&decl)
-            } else {
-                (0, 0)
-            };
-        if after != 0 {
-            return Ok(false);
-        }
         let passed: Vec<&Arg> = decl
             .params()
             .iter()
@@ -4402,7 +4374,6 @@ impl Translator<'_, '_> {
         }
         let fr = self.func_ref(func);
         let args: Vec<ir::Value> = passed.into_iter().map(|a| self.arg(a)).collect();
-        self.charge_heartbeats(before)?;
         self.flush_heartbeats();
         self.b.ins().return_call(fr, &args);
         Ok(true)
@@ -4516,14 +4487,6 @@ impl Translator<'_, '_> {
                 decl,
                 extern_c,
             } => {
-                // In object code, what the reference interpreter would allocate calling a
-                // function it runs natively (`--aot`'s heartbeat charging).
-                let (before, after) =
-                    if self.jit.charges_interpreter_boxing() && self.jit.reference_native(&decl) {
-                        aot::boxing_heartbeats(&decl)
-                    } else {
-                        (0, 0)
-                    };
                 let fr = self.func_ref(func);
                 let mut args = Vec::new();
                 for (p, a) in decl.params().iter().zip(ys) {
@@ -4538,39 +4501,12 @@ impl Translator<'_, '_> {
                 } else {
                     args
                 };
-                self.charge_heartbeats(before)?;
                 self.flush_heartbeats();
                 let c = self.b.ins().call(fr, &args);
                 let r = self.b.inst_results(c)[0];
-                self.charge_heartbeats(after)?;
                 Ok(r)
             }
-            Callee::Lazy { sym, decl } => {
-                // A function the reference interprets (a package's): no boxing to charge.
-                let mut args = Vec::new();
-                for (p, a) in decl.params().iter().zip(ys) {
-                    if matches!(p.ty, IrType::Void) {
-                        continue;
-                    }
-                    args.push(self.arg(a));
-                }
-                let args = if takes_array(decl.name(), args.len()) {
-                    vec![self.spill(&args)]
-                } else {
-                    args
-                };
-                let target = self.lazy_addr(&sym)?;
-                let sig = self.jit.signature(&decl, false);
-                let sig = self.b.import_signature(sig);
-                let c = self.b.ins().call_indirect(sig, target, &args);
-                Ok(self.b.inst_results(c)[0])
-            }
             Callee::Inline { cname, decl } => {
-                let (before, after) = if self.jit.charges_interpreter_boxing() {
-                    aot::boxing_heartbeats(&decl)
-                } else {
-                    (0, 0)
-                };
                 let mut args = Vec::new();
                 let mut known = Vec::new();
                 let array_get =
@@ -4595,7 +4531,6 @@ impl Translator<'_, '_> {
                     }
                     known.push(self.known(a));
                 }
-                self.charge_heartbeats(before)?;
                 let r = match default {
                     Some(v) => self.array_get(
                         ops::ArrayDefault::Var(v),
@@ -4608,7 +4543,6 @@ impl Translator<'_, '_> {
                         .inline_extern(&cname, &args, &known)
                         .ok_or_else(|| format!("no inline code for `{cname}`"))?,
                 };
-                self.charge_heartbeats(after)?;
                 Ok(r)
             }
             Callee::Absolute {
@@ -4815,12 +4749,7 @@ impl Translator<'_, '_> {
             let own = self.jit.env.own_code(f, None, kind);
             let native = || self.jit.env.native(f, &self.jit.c_name(&decl));
             let p = own.map_or_else(native, |own| own.entry);
-            // (in a process running sessions, an ahead-of-time library's variable, which its
-            // module's initializer does not set there, is not one: spec 044 OQ1)
-            if !p.is_null()
-                && !self.jit.defined.contains_key(&intern(f))
-                && !(abi::session_hooks().is_some() && abi::in_aot_library(p as usize))
-            {
+            if !p.is_null() && !self.jit.defined.contains_key(&intern(f)) {
                 // A native constant: its global variable, initialized by its module.
                 let addr = self.b.ins().iconst(types::I64, p as i64);
                 return Ok(self.b.ins().load(ty, NOTRAP, addr, 0));
@@ -4993,10 +4922,6 @@ impl Translator<'_, '_> {
                     Callee::Direct { func, decl, .. } | Callee::Boxed { func, decl } => {
                         let fr = self.func_ref(*func);
                         (self.b.ins().func_addr(types::I64, fr), decl.params().len())
-                    }
-                    Callee::Lazy { sym, decl } => {
-                        let (sym, n) = (sym.clone(), decl.params().len());
-                        (self.lazy_addr(&sym)?, n)
                     }
                     Callee::Absolute {
                         addr,
@@ -5632,10 +5557,9 @@ mod frame_tests {
 /// spec 003 FR14 (gap 6): whether `name`, an `@[export]` name a file chose, is a function or
 /// variable of the C library or the system's other libraries, which [`abi::lookup_native`]
 /// refuses (`system`, `getpid`, ...), or one that slean's program has and stock Lean's has not, which
-/// [`abi::lookup_declared`] refuses (spec 003 FR25: `lean_nat_lxor`). Code under such a name would be bound there: object code's
-/// references to exported names stay preemptible (spec 015 FR13), so the dynamic loader would
-/// resolve them to the system library's definition, which comes first in the process's scope,
-/// and run it. Such a declaration is compiled under its own symbol instead.
+/// [`abi::lookup_declared`] refuses (spec 003 FR25: `lean_nat_lxor`). Code under such a name would be
+/// bound there where a loader resolves it, the other definition coming first in the process's scope.
+/// Such a declaration is compiled under its own symbol instead.
 fn refused_symbol(name: &str) -> bool {
     static C: slean_base::sync::OnceLock<
         slean_base::sync::RwLock<crate::code::FxMap<String, bool>>,

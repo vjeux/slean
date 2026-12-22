@@ -1056,11 +1056,6 @@ fn looked_up_native(code: &Code) -> Option<Option<Native>> {
     }
 }
 
-/// The codes whose native code an object other than the executable holds, which may be retired
-/// ([`forget_natives_in`]). Nothing is called while its lock is held: a caller may hold others.
-static NATIVE_ELSEWHERE: slean_base::sync::Mutex<Vec<Arc<Code>>> =
-    slean_base::sync::Mutex::new(Vec::new());
-
 /// Held while a native symbol is looked up, so that each is looked up once.
 fn native_lookups() -> slean_base::sync::MutexGuard<'static, ()> {
     static L: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
@@ -1076,92 +1071,6 @@ fn note_native(
     let v = n.map_or(1, |n| ((n.addr as usize as u64) << 1) | u64::from(n.boxed));
     code.native.store(v, std::sync::atomic::Ordering::Release);
     drop(lookups);
-    if n.is_some_and(|n| !abi::in_executable(n.addr as usize)) {
-        NATIVE_ELSEWHERE.lock().unwrap().push(code.clone());
-    }
-}
-
-/// spec 015 FR4, spec 044 OQ1: whether the native variable at `addr` is an ahead-of-time
-/// library's in a process running sessions, where it is never initialized: its module's
-/// initializer, which would set it for every session, does not run there ([`abi::run_initializer`]),
-/// so each session computes the constant itself ([`slean_aot_session_const`] for object code).
-fn session_scoped_native(addr: usize) -> bool {
-    abi::session_hooks().is_some() && abi::in_aot_library(addr)
-}
-
-/// spec 015 FR4, spec 044 OQ1: forgets every native lookup ([`Code::native`]) that found the object
-/// `file` (an ahead-of-time library taken out of the native objects: [`abi::retire_native_object`]),
-/// so the next lookup of each finds what the native objects hold then. A lookup under way keeps what
-/// it found: the object is current for the imports of its code (spec 015 FR73).
-pub fn forget_natives_in(file: &std::path::Path) {
-    let elsewhere = NATIVE_ELSEWHERE.lock().unwrap().clone();
-    for code in elsewhere {
-        let there = looked_up_native(&code)
-            .flatten()
-            .is_some_and(|n| abi::object_file_of(n.addr as usize).as_deref() == Some(file));
-        if there {
-            code.native.store(0, std::sync::atomic::Ordering::Release);
-        }
-    }
-    NATIVE_ELSEWHERE
-        .lock()
-        .unwrap()
-        .retain(|code| looked_up_native(code).is_some());
-}
-
-/// spec 015 FR4, spec 044 OQ1: the value (slot bits, borrowed) of the package constant named
-/// `name` (a NUL-terminated name as `Name::to_string_escaped` spells it) for the bound session,
-/// which object code of an ahead-of-time library reads in a process running sessions rather than
-/// its module's variable (`slean_aot_sessions`): computed the first time each session reads it, and
-/// held by the session (released when it ends), as [`jit`]'s `session_load` for code compiled just in
-/// time. spec 015 FR75: the library's constant, not another module's of that name: what an
-/// environment gives whose constant's native variable is the library's; once the library is retired
-/// (a module of it was built again) no environment tells, and it is the one of that name the
-/// environments that ran its code give.
-///
-/// # Safety
-/// `name` must be a NUL-terminated UTF-8 string that lives as long as the process (object code's
-/// read-only data).
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn slean_aot_session_const(name: *const std::ffi::c_char) -> u64 {
-    // Each library's constant, by where the library has its name (no other library's is ever there):
-    // its function id, and the number its values are kept by.
-    static READ: OnceLock<RwLock<FxMap<usize, (FnId, u64)>>> = OnceLock::new();
-    let read = READ.get_or_init(Default::default);
-    let at = name as usize;
-    let known = read.read().unwrap().get(&at).copied();
-    let (f, number) = known.unwrap_or_else(|| {
-        // SAFETY: the caller's NUL-terminated string.
-        let s = unsafe { std::ffi::CStr::from_ptr(name) }.to_string_lossy();
-        let f = intern(&Name::parse_escaped(&s));
-        let mut read = read.write().unwrap();
-        *read
-            .entry(at)
-            .or_insert_with(|| (f, crate::code::new_number()))
-    });
-    session_const(number, || {
-        let the_library_s = |i: &Interp| {
-            let native = i.slot(f).ok().and_then(|(_, native)| native);
-            native.is_some_and(|n| abi::same_library(n.addr as usize, at))
-        };
-        let envs = || session_env().into_iter().chain(session_import_env_list());
-        let value = |i: &Interp| session_value(i, f);
-        with_active_if(the_library_s, value)
-            .or_else(|| {
-                envs().find_map(|e| {
-                    with_interpreter_of(e, Some(f), |i| the_library_s(i).then(|| value(i)))
-                })
-            })
-            .or_else(|| with_active_if(|i| i.knows(f), value))
-            .or_else(|| {
-                let e = envs().chain(kept_envs()).find(|e| holds(&**e, f))?;
-                Some(with_interpreter_of(e, Some(f), value))
-            })
-            .unwrap_or_else(|| {
-                log_no_holder("a session's constant read by object code", f);
-                raise_unknown(f)
-            })
-    })
 }
 
 /// spec 044 OQ1, spec 015 FR75: the value (slot bits, borrowed) of the constant `d` for the bound
@@ -2473,7 +2382,6 @@ impl Interp {
         if let Some(n) = looked_up_native(code) {
             return n;
         }
-        crate::jit::aot::ensure_loaded();
         let mut lookups = native_lookups();
         if let Some(n) = looked_up_native(code) {
             return n;
@@ -3145,10 +3053,6 @@ impl Interp {
             });
         }
         let (code, native) = self.slot(f)?;
-        // spec 015 FR4, spec 044 OQ1: in a process running sessions, an ahead-of-time library's
-        // variable is never initialized (its module's initializer does not run there): the
-        // session computes the constant from its body, as without native code.
-        let native = native.filter(|n| !session_scoped_native(n.addr as usize));
         // SAFETY: a symbol of a constant is the variable holding it, of type `t`.
         let variable = |p: *mut c_void| unsafe { variable(p, t) };
         if let Some(n) = native {
@@ -3158,14 +3062,6 @@ impl Interp {
         }
         // No native code, so it might be part of the current module.
         if self.told_of(code, &code.name) && self.env.regular_init_fn_name(&code.name).is_some() {
-            // spec 015 FR72: or of an imported one a library retired since initialized.
-            if let Some(m) = self.env.native_module(&code.name) {
-                let (symbol, _) = self.native_names(code, false);
-                let p = abi::retired_variable(&symbol, &m.init_symbol);
-                if !p.is_null() && (t != Ty::Obj || variable(p) != 0) {
-                    return Ok(variable(p));
-                }
-            }
             // We don't know whether `[init]` decls can be re-executed, so let's not.
             return Err(fail(format!(
                 "cannot evaluate `[init]` declaration '{}' in the same module",
@@ -3470,9 +3366,6 @@ pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
                 let o = abi::lean_io_result_get_value(r);
                 let (code, native) = interp.slot(decl)?;
                 let session = abi::session_id();
-                // spec 015 FR4, spec 044 OQ1: an ahead-of-time library's variable is every
-                // session's: a session keeps its value in the map, as without native code
-                let native = native.filter(|n| !session_scoped_native(n.addr as usize));
                 match abi::session_hooks() {
                     // spec 044 OQ2: a session's value, shared by its threads and released when
                     // the session ends (the map forgets it then, [`forget_session`]), once the tasks
