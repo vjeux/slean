@@ -437,7 +437,7 @@ pub fn check_rule_alt_kind(
                     crate::data::vocab::message::message_of_name(k.clone()),
                     md("`"),
                 ]);
-                throw_error_at_cmd(m, alt, msg)
+                crate::core::rt::monad_env::throw_error_at(m, alt, msg)
             }
             Some(quoted) => {
                 let pat = crate::elab::quot::set_arg(pat, 1, quoted);
@@ -460,7 +460,7 @@ pub fn check_rule_alt_kind(
         crate::data::vocab::message::message_of_name(k2),
         md("`"),
     ]);
-    throw_error_at_cmd(m, alt, msg)
+    crate::core::rt::monad_env::throw_error_at(m, alt, msg)
 }
 
 /// `adaptRulesExpander exp stx`: like `adaptExpander`, for commands that define rules for a syntax
@@ -1650,7 +1650,7 @@ pub fn get_syntax_deprecation_q(
             continue;
         };
         if let Some(id) = id_q {
-            return throw_error_at_cmd(
+            return crate::core::rt::monad_env::throw_error_at(
                 m,
                 &id,
                 md(

@@ -1123,8 +1123,9 @@ pub fn simp_module_summary_add_imported(
     use lean_types::lean::environment::KernelEnvironmentApi as _;
     use lean_types::lean::scoped_env_extension::EntryView;
     let idxs: Vec<&SimpModuleSummary> = mods.iter().filter_map(|(s, _)| s.as_ref()).collect();
+    // (the imports' alone, which no edit of the file changes: nothing to record)
     let consts = crate::env::environment::to_kernel_env(env.clone())
-        .constants()
+        .constants_unrecorded()
         .map1()
         .clone();
     let owned: Vec<(LArray<Origin>, LArray<lean_obj::Obj>)> = mods

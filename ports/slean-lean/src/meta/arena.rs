@@ -1870,15 +1870,15 @@ impl slean_meta_arena::discr::TrieSource<MetaCtx<'_>> for HintTree {
         chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
         n: &Obj,
     ) -> std::rc::Rc<slean_meta_arena::discr::TrieView<Obj, NameId>> {
-        use lean_types::compat::{CompatTrieView, discr_trie_force, discr_trie_view};
+        use crate::meta::discr_tree::types::{TrieCase, discr_trie_force, discr_trie_view};
         use slean_meta_arena::discr::TrieView;
         type T = lean_types::lean::meta::discr_tree::types::Trie<Name>;
         let t = discr_trie_force(<T as Value>::cast_ref(n));
         std::rc::Rc::new(match discr_trie_view(&t) {
-            CompatTrieView::Chain { key, child } => {
+            TrieCase::Chain { key, child } => {
                 TrieView::Chain(decode_hint_key(chk, key), child.as_obj().clone())
             }
-            CompatTrieView::Node { vs, children } => {
+            TrieCase::Node { vs, children } => {
                 let vs = vs.iter().map(|v| chk.ctx.name_id(&mut chk.st, v)).collect();
                 let cs = children
                     .iter()
@@ -1886,6 +1886,7 @@ impl slean_meta_arena::discr::TrieSource<MetaCtx<'_>> for HintTree {
                     .collect();
                 TrieView::Node(vs, cs)
             }
+            _ => unreachable!("discr_trie_force returns Chain or Node"),
         })
     }
 }
@@ -4327,9 +4328,18 @@ pub fn infer_type_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::M
     } else {
         None
     };
+    use crate::data::data::budgeted_cache as budgeted;
     if let Some(k) = &key {
-        if let Some(t) = m.with_state(|s| s.cache().infer_type().find(k).cloned()) {
-            return Ok(t);
+        let cache = m.with_state(|s| s.cache().infer_type().clone());
+        match budgeted::find(&cache, k, budgeted::DEFAULT_BUDGET) {
+            budgeted::Found::Hit(t) => return Ok(t),
+            budgeted::Found::Miss => {}
+            // `onEvict`: `modifyInferTypeCache fun _ => c`.
+            budgeted::Found::Evicted(c) => crate::meta::imports::modify_meta_cache_field(
+                m,
+                crate::meta::imports::CACHE_INFER_TYPE,
+                |_: InferTypeCache| c,
+            ),
         }
     }
     let ty = match x.view() {
@@ -4345,14 +4355,18 @@ pub fn infer_type_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::M
         crate::meta::imports::modify_meta_cache_field(
             m,
             crate::meta::imports::CACHE_INFER_TYPE,
-            |c: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
-                lean_types::lean::meta::basic::ExprConfigCacheKey,
-                Expr,
-            >| c.insert(k, t),
+            |c: InferTypeCache| budgeted::insert(c, k, t),
         );
     }
     Ok(ty)
 }
+
+/// `Meta.InferTypeCache`: one candidate per hash, verified by a budgeted comparison and taken out when the budget
+/// runs out.
+type InferTypeCache = lean_types::lean::data::budgeted_cache::BudgetedCache<
+    lean_types::lean::meta::basic::ExprConfigCacheKey,
+    Expr,
+>;
 
 /// A native question that answers a term (`whnf`, `whnfCore`, `inferType`, `getLevel`'s sort),
 /// its effects written back.
@@ -6480,7 +6494,8 @@ fn exponent_threshold(opts: &Options) -> lean_obj::Nat {
 /// `shiftLeft.threshold.get opts`.
 fn shift_left_threshold(opts: &Options) -> lean_obj::Nat {
     lean_obj::global! {
-        static THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_shiftLeft_threshold";
+        pub static THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> =
+            "l_Lean_shiftLeft_threshold";
     }
     crate::core::rt::options::nat_of(opts, THRESHOLD.get())
 }

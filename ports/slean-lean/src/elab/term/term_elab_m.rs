@@ -5319,12 +5319,7 @@ pub fn entry_expand_macros_reporting_deprecated(
 static ELABORATOR_STR: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("elaborator"));
 
-/// `elabTer                                    with_ref(m, &stx_new, |m| {
-                                        with_deprecation_context_for_syntax(m, &stx, |m| {
-                                        })
-                                    })
-Aux expectedType? catchExPo                    let result = match expand_macro_reporting_deprecated_q(m, &stx)? {
-tpone implicitLambda stx` (private in Lean): one step of
+/// `elabTermAux expectedType? catchExPostpone implicitLambda stx` (private in Lean): one step of
 /// term elaboration in a fresh macro scope: a macro expanded (and its result elaborated), an
 /// implicit lambda introduced, the elaboration postponed, or the term elaborators tried.
 #[lean_obj::lean_export(
@@ -5338,9 +5333,6 @@ pub fn elab_term_aux(
     implicit_lambda: bool,
     stx: Syntax,
 ) -> TermResult<Expr> {
-    // Deprecated syntax is reported by `expandMacroReportingDeprecated?` (a macro) or by
-    // `reportDeprecatedSyntax` (an elaborated node), and the expansion or the elaboration runs
-    // under `withDeprecationContextForSyntax`.
     {
         use lean_types::init::prelude::SyntaxView;
         use lean_types::lean::elab::term::term_elab_m::{
@@ -5363,26 +5355,7 @@ pub fn elab_term_aux(
                         ELABORATOR_STR.get().clone(),
                     )?;
                     let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
-                    let env = m.inner().inner().with_state(|s| s.env().clone());
-                    if m.ctx().check_deprecated() {
-                        let ms = m.ctx().macro_stack().clone();
-                        crate::elab::deprecated_syntax::check_deprecated_syntax_with_kind(
-                            env.clone(),
-                            &stx,
-                            &kind,
-                            &ms,
-                            |r, msg| {
-                                crate::core::rt::log::log_lint_if(
-                                    m,
-                                    crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX
-                                        .get(),
-                                    r,
-                                    msg,
-                                )
-                            },
-                        )?;
-                    }
-                    let result = match crate::elab::util::expand_macro_r(m, env, &stx, &kind)? {
+                    let result = match expand_macro_reporting_deprecated_q(m, &stx)? {
                         Some((decl, stx_new)) => with_term_info_context_r(
                             m,
                             decl,
@@ -5391,90 +5364,91 @@ pub fn elab_term_aux(
                             |m| {
                                 with_macro_expansion_r(m, stx.clone(), stx_new.clone(), |m| {
                                     with_ref(m, &stx_new, |m| {
-                                        elab_term_aux(
-                                            m,
-                                            expected_type_q.clone(),
-                                            catch_ex_postpone,
-                                            implicit_lambda,
-                                            stx_new.clone(),
-                                        )
+                                        with_deprecation_context_for_syntax(m, &stx, |m| {
+                                            elab_term_aux(
+                                                m,
+                                                expected_type_q.clone(),
+                                                catch_ex_postpone,
+                                                implicit_lambda,
+                                                stx_new.clone(),
+                                            )
+                                        })
                                     })
                                 })
                             },
                         )?,
                         None => {
                             report_deprecated_syntax(m, &stx)?;
-                            with_deprecation_context_for_syntax(m, &stx, |m| {
-                            let use_implicit = if implicit_lambda && m.ctx().implicit_lambda() {
-                                Some(use_implicit_lambda(
-                                    m,
-                                    stx.clone(),
-                                    expected_type_q.clone(),
-                                )?)
-                            } else {
-                                None
-                            };
-                            let r = match use_implicit.as_ref().map(|u| u.view()) {
-                                Some(UseImplicitLambdaResultView::Yes { expected_type }) => {
-                                    elab_implicit_lambda(
+                            with_deprecation_context_for_syntax(m, &stx, |m| -> TermResult<Expr> {
+                                let use_implicit = if implicit_lambda && m.ctx().implicit_lambda() {
+                                    Some(use_implicit_lambda(
                                         m,
                                         stx.clone(),
-                                        catch_ex_postpone,
-                                        expected_type.clone(),
-                                    )?
-                                }
-                                Some(UseImplicitLambdaResultView::Postpone) => {
-                                    if m.ctx().may_postpone() {
-                                        if catch_ex_postpone {
-                                            postpone_elab_term(
-                                                m,
-                                                stx.clone(),
-                                                expected_type_q.clone(),
-                                            )?
-                                        } else {
-                                            return Err(
-                                                crate::elab::exception::postpone_exception(),
-                                            );
-                                        }
-                                    } else {
-                                        elab_using_elab_fns_with_kind(
+                                        expected_type_q.clone(),
+                                    )?)
+                                } else {
+                                    None
+                                };
+                                Ok(match use_implicit.as_ref().map(|u| u.view()) {
+                                    Some(UseImplicitLambdaResultView::Yes { expected_type }) => {
+                                        elab_implicit_lambda(
                                             m,
                                             stx.clone(),
-                                            &kind,
-                                            expected_type_q.clone(),
                                             catch_ex_postpone,
+                                            expected_type.clone(),
                                         )?
                                     }
-                                }
-                                #[cfg(feature = "elab-shadow")]
-                                _ => crate::elab::elab_shadow::shadow_elab_term(
-                                    m,
-                                    &stx,
-                                    &kind,
-                                    &expected_type_q,
-                                    catch_ex_postpone,
-                                )?,
-                                #[cfg(not(feature = "elab-shadow"))]
-                                _ => {
-                                    if let Some(e) = crate::elab::arena_elab::try_elab_term(
+                                    Some(UseImplicitLambdaResultView::Postpone) => {
+                                        if m.ctx().may_postpone() {
+                                            if catch_ex_postpone {
+                                                postpone_elab_term(
+                                                    m,
+                                                    stx.clone(),
+                                                    expected_type_q.clone(),
+                                                )?
+                                            } else {
+                                                return Err(
+                                                    crate::elab::exception::postpone_exception(),
+                                                );
+                                            }
+                                        } else {
+                                            elab_using_elab_fns_with_kind(
+                                                m,
+                                                stx.clone(),
+                                                &kind,
+                                                expected_type_q.clone(),
+                                                catch_ex_postpone,
+                                            )?
+                                        }
+                                    }
+                                    #[cfg(feature = "elab-shadow")]
+                                    _ => crate::elab::elab_shadow::shadow_elab_term(
                                         m,
                                         &stx,
                                         &kind,
                                         &expected_type_q,
-                                    )? {
-                                        e
-                                    } else {
-                                        elab_using_elab_fns_with_kind(
+                                        catch_ex_postpone,
+                                    )?,
+                                    #[cfg(not(feature = "elab-shadow"))]
+                                    _ => {
+                                        if let Some(e) = crate::elab::arena_elab::try_elab_term(
                                             m,
-                                            stx.clone(),
+                                            &stx,
                                             &kind,
-                                            expected_type_q.clone(),
-                                            catch_ex_postpone,
-                                        )?
+                                            &expected_type_q,
+                                        )? {
+                                            e
+                                        } else {
+                                            elab_using_elab_fns_with_kind(
+                                                m,
+                                                stx.clone(),
+                                                &kind,
+                                                expected_type_q.clone(),
+                                                catch_ex_postpone,
+                                            )?
+                                        }
                                     }
-                                }
-                            };
-                            Ok(r)
+                                })
                             })?
                         }
                     };
@@ -8011,39 +7985,4 @@ pub mod lean_consts {
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.FixedTermElabRefPointed", module = "Lean.Elab.Term.TermElabM")] pub c_l_private_lean_elab_term_termelabm_0_lean_elab_term_fixedtermelabrefpointed "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.FixedTermElabRefPointed" = { boxed(0) } }
-}
-
-pub(crate) type DirectTermElab = fn(&mut TermM<'_>, Syntax, LOption<Expr>) -> TermResult<Expr>;
-
-static DIRECT_TERM_ELABS: std::sync::RwLock<rustc_hash::FxHashMap<usize, DirectTermElab>> =
-    std::sync::RwLock::new(rustc_hash::FxHashMap::with_hasher(
-        rustc_hash::FxBuildHasher,
-    ));
-static DIRECT_TERM_ELABS_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-std::thread_local! {
-    static TLS_DIRECT_TERM_ELABS: std::cell::RefCell<(u64, rustc_hash::FxHashMap<usize, DirectTermElab>)> =
-        std::cell::RefCell::new((0, rustc_hash::FxHashMap::default()));
-}
-
-/// Records the exact `Shared` closure object address of a built-in Rust `TermElab` so
-/// `elab_using_elab_fns_aux` can call it directly without packing monad args through `Closure::call`.
-pub(crate) fn register_direct_term_elab(closure_addr: usize, f: DirectTermElab) {
-    let mut map = DIRECT_TERM_ELABS.write().unwrap_or_else(|e| e.into_inner());
-    map.insert(closure_addr, f);
-    DIRECT_TERM_ELABS_GEN.fetch_add(1, std::sync::atomic::Ordering::Release);
-}
-
-#[inline]
-fn lookup_direct_term_elab(closure_addr: usize) -> Option<DirectTermElab> {
-    let ver = DIRECT_TERM_ELABS_GEN.load(std::sync::atomic::Ordering::Acquire);
-    TLS_DIRECT_TERM_ELABS.with(|cell| {
-        let mut guard = cell.borrow_mut();
-        if guard.0 != ver {
-            let map = DIRECT_TERM_ELABS.read().unwrap_or_else(|e| e.into_inner());
-            guard.1 = map.clone();
-            guard.0 = ver;
-        }
-        guard.1.get(&closure_addr).copied()
-    })
 }

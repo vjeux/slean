@@ -119,7 +119,7 @@ pub fn record_lints(
                 m.file_name().clone(),
             );
             let mode = ext.to_env_extension().async_mode().clone();
-            env = crate::core::rt::compat::persistent_ext_add_entry(
+            env = crate::env::typed::persistent_ext_add_entry(
                 ext.clone(),
                 env,
                 entry,

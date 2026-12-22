@@ -738,8 +738,9 @@ pub fn instance_module_summary_add_imported(
     let tree = lean_types::lean::meta::discr_tree::types::DiscrTree::<Entry>::from_obj(
         crate::meta::discr_tree::basic::of_module_roots(&beq, &roots).into_obj(),
     );
+    // (the imports' alone, which no edit of the file changes: nothing to record)
     let consts = crate::env::environment::to_kernel_env(env.clone())
-        .constants()
+        .constants_unrecorded()
         .map1()
         .clone();
     let owned: Vec<(LArray<Name>, LArray<Entry>)> = mods

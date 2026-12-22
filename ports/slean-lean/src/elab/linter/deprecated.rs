@@ -395,7 +395,8 @@ pub fn owner_type_q(
         .get()
         .cloned()
         && matches!(c.kind(), ConstantKind::Ctor)
-        && let ConstantInfoView::CtorInfo { val } = c.const_info().get().view()
+        && let ConstantInfoView::CtorInfo { val } =
+            crate::env::environment::aci_to_constant_info(c).view()
     {
         return Some(val.induct().clone());
     }
@@ -720,8 +721,8 @@ pub fn are_types_reducibly_def_eq(
         .collect();
     let levels: lean_types::List<lean_types::lean::level::Level> =
         lean_types::ListApi::from_vec(levels);
-    let t1 = crate::env::environment::constant_val_instantiate_type_level_params(d1, &levels);
-    let t2 = crate::env::environment::constant_val_instantiate_type_level_params(d2, &levels);
+    let t1 = crate::env::environment::instantiate_val_type(d1, &levels);
+    let t2 = crate::env::environment::instantiate_val_type(d2, &levels);
     m.with_reducible(|m| crate::meta::meta_basic::is_expr_def_eq_guarded(m, t1, t2))
 }
 

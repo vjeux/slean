@@ -236,7 +236,7 @@ impl TrieSource<MetaCtx<'_>> for LeanTree<'_> {
         chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
         n: &Obj,
     ) -> std::rc::Rc<TrieView<Obj, Obj>> {
-        use lean_types::compat::{CompatTrieView, discr_trie_force, discr_trie_view};
+        use crate::meta::discr_tree::types::{TrieCase, discr_trie_force, discr_trie_view};
         type T = lean_types::lean::meta::discr_tree::types::Trie<Obj>;
         if let Some((_, v)) = self
             .memo
@@ -248,11 +248,11 @@ impl TrieSource<MetaCtx<'_>> for LeanTree<'_> {
         }
         let t = discr_trie_force(<T as Value>::cast_ref(n));
         let v = match discr_trie_view(&t) {
-            CompatTrieView::Chain { key, child } => TrieView::Chain(
+            TrieCase::Chain { key, child } => TrieView::Chain(
                 synth_shadow::decode_key(chk, key, &mut self.unknown_fvars),
                 child.as_obj().clone(),
             ),
-            CompatTrieView::Node { vs, children } => {
+            TrieCase::Node { vs, children } => {
                 let vs = vs.iter().map(|v| v.clone()).collect();
                 let cs = children
                     .iter()
@@ -1012,7 +1012,7 @@ impl SimpHost for MetaCtx<'_> {
         let inst = crate::lean_globals::lean::meta::r#match::match_eqs_ext::INST_INHABITED_MATCH_EQNS_EXT_STATE
             .get();
         let mode = AsyncMode::r#async(AsyncBranch::AsyncEnv);
-        let st: MatchEqnsExtState = crate::core::rt::compat::env_ext_get_state_unsafe(
+        let st: MatchEqnsExtState = crate::env::typed::env_ext_get_state_unsafe(
             inst,
             ext,
             env.clone(),

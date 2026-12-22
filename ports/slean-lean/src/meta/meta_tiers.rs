@@ -16,6 +16,7 @@ use lean_types::lean::data::budgeted_cache::BudgetedCache;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::meta::basic::{ExprConfigCacheKey, FunInfo, InfoCacheKey};
 use slean_leanobj::abi::{heartbeats, set_heartbeats};
+use slean_rt::containers::PersistentHashMapExt;
 use slean_rt::containers::key::{Key, KeyOps, Static};
 use slean_rt::containers::phash_map::raw;
 use std::rc::Rc;

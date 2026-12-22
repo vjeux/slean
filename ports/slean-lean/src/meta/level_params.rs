@@ -25,6 +25,12 @@ lean_obj::export! {
     native fn lean_expr_instantiate_level_params(e: &lean_types::lean::expr::Expr, ps: &lean_types::List<lean_types::init::prelude::Name>, us: &lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr = crate::meta::level_params::instantiate_borrowed;
 }
 
+/// v4.37's `lean_expr_instantiate_level_params e ps us` (`instantiateLevelParamsImpl`, its
+/// arguments borrowed; called with both lists non-empty): [`instantiate`].
+pub fn instantiate_borrowed(e: &Expr, ps: &List<Name>, us: &List<Level>) -> Expr {
+    instantiate(e, ps.clone(), us.clone())
+}
+
 /// The substitution: `getParamSubst ps us`, or a Lean `Name → Option Level`.
 enum Subst<'a> {
     Lists(&'a List<Name>, &'a List<Level>),

@@ -98,6 +98,9 @@ impl Instance {
         }
         Ok(self.val.clone())
     }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Instances and goals.
 
 /// `getInstancesLazy type`: the global and local instances that may unify with `type`, in the
@@ -264,6 +267,7 @@ pub fn synth_instance_core(
         });
         r
     }
+}
 
 fn synth_instance_core_body(
     m: &mut MetaM<'_>,
@@ -1009,9 +1013,7 @@ pub mod cache {
             return Ok(true);
         }
         let mut s = crate::data::util::collect_fvars::collect_fvars(
-            crate::lean_globals::lean::util::collect_f_vars::DEFAULT
-                .get()
-                .clone(),
+            crate::data::util::collect_fvars::inst_empty_collection_state(),
             result.clone(),
         );
         let mut i = 0;
@@ -1414,9 +1416,7 @@ pub mod cache {
             return Ok(());
         }
         let ids = crate::data::util::collect_fvars::collect_fvars(
-            crate::lean_globals::lean::util::collect_f_vars::DEFAULT
-                .get()
-                .clone(),
+            crate::data::util::collect_fvars::inst_empty_collection_state(),
             e.clone(),
         );
         for id in ids.fvar_ids().iter() {
@@ -1822,4 +1822,3 @@ pub mod lean_consts {
         ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
     } }
 }
-

@@ -8,7 +8,7 @@
 //! `SLEAN_DEBUG=synth-shadow-steps` adds the engine's steps to the differing samples.
 
 use super::*;
-use lean_types::compat::{CompatTrieView as ObjTrieView, discr_trie_force, discr_trie_view};
+use crate::meta::discr_tree::types::{TrieCase as ObjTrieView, discr_trie_force, discr_trie_view};
 use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key as ObjKey, KeyView, Trie};
 use slean_meta_arena::discr::{Key, LitKey, TrieSource, TrieView};
 use slean_meta_arena::synth::{AbstractResult, InstanceEntry, SynthHost};
@@ -448,6 +448,7 @@ impl TrieSource<MetaCtx<'_>> for InstTree {
                     .collect();
                 TrieView::Node(vs, cs)
             }
+            _ => unreachable!("discr_trie_force returns Chain or Node"),
         };
         let v = std::rc::Rc::new(v);
         self.memo.nodes.insert(n.addr(), (n.clone(), v.clone()));
@@ -2303,9 +2304,7 @@ fn lean_cache_find(
     // abstracted one as an opening takes it: by its count), then instantiated with the closure's
     // variables where the entry is the normalized key's.
     let ids = crate::data::util::collect_fvars::collect_fvars(
-        crate::lean_globals::lean::util::collect_f_vars::DEFAULT
-            .get()
-            .clone(),
+        crate::data::util::collect_fvars::inst_empty_collection_state(),
         r.expr().clone(),
     );
     let known = ids.fvar_ids().iter().all(|id| {
@@ -2388,7 +2387,12 @@ fn lean_cache_add(
         });
         Some((k, value(encode_result(chk, &abstracted)?)))
     });
-    let classes: Vec<NameId> = state(chk).queried_classes.iter().skip(asked).copied().collect();
+    let classes: Vec<NameId> = state(chk)
+        .queried_classes
+        .iter()
+        .skip(asked)
+        .copied()
+        .collect();
     let classes = classes
         .into_iter()
         .map(|c| chk.ctx.name_obj(&chk.st, c))

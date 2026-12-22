@@ -3,7 +3,7 @@
 
 use crate::elab::port_util::text;
 use crate::elab::quot::{arg, is_of_kind, matches_null, name};
-use lean_obj::{LArray, LeanLazy};
+use lean_obj::{LArray, LString, LeanLazy};
 use lean_types::init::prelude::{Name, Syntax, SyntaxApi, SyntaxView, TSyntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi};

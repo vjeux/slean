@@ -1961,7 +1961,8 @@ pub fn is_safe_definition(env: LeanEnvironment, n: Name) -> bool {
 pub fn get_module_idx_q(env: &LeanEnvironment, m: &Name) -> LOption<Nat> {
     LOption::from_option(header_ref(env).module_name2_idx().get(m).cloned())
 }
-fn instantiate_val_type(c: &ConstantVal, ls: &List<Level>) -> Expr {
+/// `ConstantVal.instantiateTypeLevelParams c ls`.
+pub(crate) fn instantiate_val_type(c: &ConstantVal, ls: &List<Level>) -> Expr {
     instantiate_level_params_call(c.r#type(), c.level_params(), ls)
 }
 /// `Expr.instantiateLevelParams e ps us` through Lean's compiled function, which borrows the

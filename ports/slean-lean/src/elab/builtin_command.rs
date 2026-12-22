@@ -2111,7 +2111,7 @@ fn elab_deprecated_syntax_replacement(
                     if let Some((pat, _)) = single_pat(alt)
                         && !crate::data::vocab::syntax::is_quot(&pat)
                     {
-                        return crate::elab::syntax::throw_error_at_cmd(
+                        return throw_error_at(
                             m,
                             &pat,
                             sm(
