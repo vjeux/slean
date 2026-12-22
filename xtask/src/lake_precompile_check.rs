@@ -276,6 +276,24 @@ const THROUGH: &[(&str, &str)] = &[
     ("U.lean", "import L\n#eval L.see {}\n"),
 ];
 
+/// spec 015 FR83: constants that a library exports under names that this process has for functions of its
+/// own, read by the interpreter and by compiled code, and what they are.
+const EXPORTED: &[(&str, &str)] = &[
+    (
+        "lakefile.toml",
+        "name = \"e\"\ndefaultTargets = [\"U\"]\n\n[[lean_lib]]\nname = \"E\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"U\"\n",
+    ),
+    (
+        "E.lean",
+        "@[export lean_io_get_tid] def E.n : UInt32 := 5\n@[export lean_io_get_random_bytes] def E.l : List Nat := [1, 2, 3]\n",
+    ),
+    (
+        "U.lean",
+        "import E\ndef sum (k : Nat) : Nat := Id.run do\n  let mut s := 0\n  for _ in [0:k] do s := s + E.n.toNat + E.l.length\n  return s\n#eval (E.n, E.l, sum 100000)\n",
+    ),
+];
+const EXPORTED_ARE: &str = "info: U.lean:6:0: (5, [1, 2, 3], 800000)";
+
 /// The messages of `U` in [`THROUGH`]'s package, built by `lake` in `dir`.
 fn through(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
     build_package(dir, THROUGH, ".", lake, env)?;
@@ -427,6 +445,17 @@ pub fn run(args: &Args) -> Result<(), String> {
         if !same {
             failures.push(format!("{what}:\n{mine:?}\nLean's:\n{lean:?}"));
         }
+    }
+    // spec 015 FR83: a library's constants with the names of other functions.
+    let dir = scratch.join("exported");
+    let mine = build_package(&dir, EXPORTED, ".", &lake, &slean_env)
+        .and_then(|()| run_in(&dir, &lake, &["build"], &slean_env))
+        .map(|o| messages(&o.out, &dir));
+    let same = mine.as_ref().is_ok_and(|m| m[..] == [EXPORTED_ARE]);
+    let shown = if same { "their own values" } else { "WRONG" };
+    println!(" 0. exported constants     {shown}");
+    if !same {
+        failures.push(format!("exported constants: {mine:?}, not {EXPORTED_ARE}"));
     }
     let lean_src = args
         .value("lean-src")

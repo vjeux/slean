@@ -4627,6 +4627,8 @@ impl Translator<'_, '_> {
             // (in a process running sessions, an ahead-of-time library's variable, which its
             // module's initializer does not set there, is not one: spec 044 OQ1)
             if !p.is_null()
+                && (self.jit.env.gives(Scope::Library, f)
+                    || self.jit.env.is_variable(f, p) != Some(false))
                 && !self.jit.defined.contains_key(&intern(f))
                 && !(abi::session_hooks().is_some() && abi::in_aot_library(p as usize))
             {
