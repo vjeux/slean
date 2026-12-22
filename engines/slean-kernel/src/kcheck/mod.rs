@@ -118,6 +118,7 @@ pub fn check_export(
         keep_going: false,
         theorem_values: None,
         session_budget: None,
+        ..crate::CheckOptions::default()
     };
     // The store's expression index is built beside the workers, on a helper the process's thread
     // budget lends (spec 010 FR58), else first: a lookup before it is done waits for it.

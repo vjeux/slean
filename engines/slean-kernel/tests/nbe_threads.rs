@@ -309,17 +309,23 @@ fn a_check_that_panics_decides_nothing() {
 }
 
 /// spec 014 FR48: a check of few declarations that its first worker finishes in its head start
-/// runs on that worker alone, at any number of threads (one run of a few may be slowed past it on
-/// a loaded machine); a check of many starts every worker at once.
+/// runs on that worker alone, at any number of threads; one that takes longer has the others too;
+/// a check of many starts every worker at once.
 #[test]
 fn a_check_of_few_declarations_starts_its_other_workers_only_if_it_takes_time() {
     let few = File::new(0).done();
-    let workers: Vec<usize> = (0..5).map(|_| check(&few, on(4)).workers).collect();
-    assert!(workers.contains(&1), "{workers:?}");
-    assert!(workers.iter().all(|&w| (1..=4).contains(&w)), "{workers:?}");
+    let after = |head_start| CheckOptions {
+        head_start,
+        ..on(4)
+    };
+    // As long as the check takes, on a machine however busy.
+    let hour = std::time::Duration::from_secs(3600);
+    assert_eq!(check(&few, after(hour)).workers, 1);
+    let workers = check(&few, after(std::time::Duration::ZERO)).workers;
+    assert!((1..=4).contains(&workers), "{workers}");
     let mut s = File::new(0);
     for i in 0..400 {
         s.compare(&format!("right{i}"), 0, true);
     }
-    assert_eq!(check(&s.done(), on(4)).workers, 4);
+    assert_eq!(check(&s.done(), after(hour)).workers, 4);
 }

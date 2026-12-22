@@ -192,6 +192,9 @@ pub struct CheckOptions {
     /// restart ([`nbe::session_values_within`], spec 014 FR17); `None`: its default budget. A
     /// check of many small declarations (an `.olean` closure's) is as fast with less.
     pub session_budget: Option<usize>,
+    /// How long the first worker of a check of few declarations checks alone before the others start
+    /// (spec 014 FR48).
+    pub head_start: std::time::Duration,
 }
 
 /// Theorem values kept outside the store the declarations' terms are in (`leanchecker` and
@@ -237,6 +240,7 @@ impl Default for CheckOptions {
             keep_going: false,
             theorem_values: None,
             session_budget: None,
+            head_start: std::time::Duration::from_millis(3),
         }
     }
 }

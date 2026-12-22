@@ -82,12 +82,9 @@ pub fn check_nbe_with_loader<L: EnvLoader, F: Fn() -> L + Sync>(
 
 /// spec 014 FR48: a check of fewer declarations than this (most of the Lean Kernel Arena's
 /// tests) starts its workers past the first only once the first has checked for
-/// [`HEAD_START`] without finishing: starting three more workers, each with its tables, took longer
-/// than checking such an export.
+/// [`CheckOptions::head_start`] without finishing: starting three more workers, each with its tables,
+/// took longer than checking such an export.
 const FEW_DECLARATIONS: usize = 64;
-
-/// The time the first worker of a check of few declarations checks alone (spec 014 FR48).
-const HEAD_START: Duration = Duration::from_millis(3);
 
 /// No declaration.
 const NONE: usize = usize::MAX;
@@ -343,7 +340,7 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
             if let [first] = &handles[..]
                 && run.todo.len() < FEW_DECLARATIONS
             {
-                let until = Instant::now() + HEAD_START;
+                let until = Instant::now() + opts.head_start;
                 while !first.is_finished() && Instant::now() < until {
                     std::thread::sleep(Duration::from_micros(100));
                 }
