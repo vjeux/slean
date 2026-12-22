@@ -55,6 +55,7 @@ mod lake_precompile_turns;
 mod lake_ram_check;
 mod lake_slean_check;
 mod lake_smoke;
+mod lake_tests;
 mod lander;
 mod lean_export;
 mod lean_scan;
@@ -184,6 +185,7 @@ fn usage() -> String {
         stale_code_check::USAGE,
         stale_native::USAGE,
         mathlib_edits::USAGE,
+        lake_tests::USAGE,
         lake_smoke::USAGE,
         session_stress::USAGE,
         lake_plan_check::USAGE,
@@ -377,6 +379,7 @@ fn main() {
         Some("stale-code-check") => stale_code_check::run_cmd(args),
         Some("stale-native-check") => stale_native::run_cmd(args),
         Some("mathlib-edit-check") => mathlib_edits::run_cmd(args),
+        Some("lake-tests-check") => lake_tests::run_cmd(args),
         Some("lake-smoke") => lake_smoke::cli(args),
         Some("session-stress") => session_stress::run_cmd(args),
         Some("coverage") => coverage::run(args),

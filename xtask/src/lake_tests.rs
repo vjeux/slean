@@ -1,0 +1,460 @@
+//! spec 004 FR78: Lean's own `tests/elab` files as the modules of one package, built by one `lake
+//! build`, many at a time in Lake's process, as a user's modules are. What the build says of each module,
+//! and whether it fails, is compared with stock Lean's `lake build` of the same package.
+//!
+//! Dec 21: slean built 3,323 of the 3,338 in a minute and then stood still, and a file's second `#eval`
+//! printed its first one's value; both only in a process that builds many modules. The test corpus runs
+//! each file in a `lean` of its own.
+
+use crate::util::{Args, repo_root};
+use slean_oracle::normalize;
+use slean_oracle::process::{self, Exit, Spec};
+use slean_oracle::toolchain::{Reference, clean_env};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+pub const USAGE: &str = "  lake-tests-check [--toolchain DIR] [--filter TEXT]
+      Builds Lean's own tests/elab files that need nothing beside them (3,338) as the modules of one
+      package with the slean toolchain's `lake build` (default target/slean-toolchain), and compares what
+      it says of each with stock Lean's `lake build` of the same package, kept from run to run. Fails when
+      a module's messages or outcome are not stock's, or when the build does not end (spec 004 FR78).
+      --filter builds only the files whose names hold TEXT.
+";
+
+/// The library whose modules the files are.
+const LIB: &str = "T";
+
+const LAKEFILE: &str =
+    "name = \"tests\"\ndefaultTargets = [\"T\"]\n\n[[lean_lib]]\nname = \"T\"\nglobs = [\"T.+\"]\n";
+
+/// What a test has beside it when it needs more than a build of its module: a script, an input, a
+/// directory, or an output that its own check ignores.
+const BESIDE: &[&str] = &[
+    "init.sh",
+    "before.sh",
+    "after.sh",
+    "input",
+    "dir",
+    "serial",
+    "out.ignored",
+];
+
+/// Tests whose C stock Lean cannot write (an extern function without a C name), which fails its `lake
+/// build` of them, saying [`without_c`]'s lines. Slean's writes a module's `.c` file only for a target that
+/// compiles it (DIFFERENCES.md), so it builds them, and says everything else that stock Lean does.
+const NO_C: [&str; 2] = ["extern", "floatLetIn"];
+
+/// `text` without what stock Lean says when it cannot write a module's C.
+fn without_c(text: &str) -> String {
+    let Some((before, after)) =
+        text.split_once("info: stderr:\nfailed to emit extern application ")
+    else {
+        return text.to_string();
+    };
+    let rest = after.split_once("error: Lean exited with code 1\n");
+    before.to_string() + rest.map_or("", |(_, rest)| rest)
+}
+
+/// The resident memory the build of all of them may take, in KiB: 128 GiB (the oracle's own limit, 16
+/// GiB, is one `lean`'s).
+const BUILD_RSS_KB: u64 = 128 << 20;
+
+/// What a build said of a module.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Said {
+    failed: bool,
+    text: String,
+}
+
+pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args = Args::parse(args, &["toolchain", "filter"])?;
+    let root = repo_root();
+    let toolchain = match args.value("toolchain") {
+        Some(t) => std::path::absolute(t).map_err(|e| format!("{t}: {e}"))?,
+        None => root.join("target/slean-toolchain"),
+    };
+    let work = crate::oracle::work_dir(None);
+    let sources = work.join("src/lean4/tests/elab");
+    let files = tests(&sources, args.value("filter").unwrap_or(""))?;
+    if files.is_empty() {
+        return Err(format!("{}: no such test", sources.display()));
+    }
+    let scratch = root.join("target/lake-tests");
+    // Both sides build in one directory, one after the other: what a test prints of its path is the same.
+    let package = scratch.join("package");
+    let key = write_package(&package, &sources, &files)?;
+    let reference = Reference::locate(None, false, &scratch)?;
+    // Stock Lean's side, built twice: a test that prints the time, an address or a process id says
+    // something else each time.
+    let kept = work.join("cache/lake-tests").join(&key);
+    if !kept.join("done").is_file() {
+        let _ = std::fs::remove_dir_all(&kept);
+        std::fs::create_dir_all(&kept).map_err(|e| at(&kept, e))?;
+        let started = Instant::now();
+        for run in ["first.log", "second.log"] {
+            clear(&package)?;
+            build(
+                reference.spec("lake", &package),
+                &scratch,
+                &kept.join(run),
+                Duration::from_secs(3600),
+            )?;
+        }
+        let each = (started.elapsed().as_secs() / 2).to_string();
+        std::fs::write(kept.join("done"), each).map_err(|e| at(&kept, e))?;
+    }
+    let read = |f: PathBuf| std::fs::read_to_string(&f).map_err(|e| at(&f, e));
+    let stock_s: u64 = read(kept.join("done"))?.trim().parse().unwrap_or(0);
+    let stock = per_module(&read(kept.join("first.log"))?);
+    let again = per_module(&read(kept.join("second.log"))?);
+    let missing: Vec<&String> = files.iter().filter(|f| !stock.contains_key(*f)).collect();
+    if !missing.is_empty() {
+        return Err(format!(
+            "stock Lean's build ({}) says nothing of {missing:?}",
+            kept.join("first.log").display()
+        ));
+    }
+    clear(&package)?;
+    let bin = toolchain.join("bin");
+    let log = scratch.join("slean.log");
+    let started = Instant::now();
+    let ended = build(
+        clean_env(Spec::new(bin.join("lake"), &package))
+            .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+            .env("SLEAN_CDN", "0"),
+        &scratch,
+        &log,
+        Duration::from_secs(600.max(5 * stock_s)),
+    );
+    let secs = started.elapsed().as_secs();
+    let own = per_module(&std::fs::read_to_string(&log).unwrap_or_default());
+    if let Err(e) = ended {
+        let left: Vec<&String> = files.iter().filter(|f| !own.contains_key(*f)).collect();
+        return Err(format!(
+            "{e}\n{} of {} modules were not built: {left:?}",
+            left.len(),
+            files.len()
+        ));
+    }
+    let (approved, compared) = verdicts(&files, &stock, &again, &own);
+    println!(
+        "lake-tests-check: {} modules built by one `lake build` in {secs} s (stock Lean's: {stock_s} s); {} differ by an approved difference: {}",
+        files.len(),
+        approved.len(),
+        approved.join(", ")
+    );
+    let wrong: Vec<&(String, String)> = compared.iter().filter(|(_, d)| !d.is_empty()).collect();
+    if !wrong.is_empty() {
+        for (m, d) in &wrong {
+            println!("{m}:\n{d}");
+        }
+        let names: Vec<&str> = wrong.iter().map(|(m, _)| m.as_str()).collect();
+        return Err(format!(
+            "{} of {} modules are not built as by stock Lean: {} (the outputs: {} and {})",
+            wrong.len(),
+            files.len(),
+            names.join(", "),
+            log.display(),
+            kept.join("first.log").display()
+        ));
+    }
+    println!(
+        "lake-tests-check: ok: {} modules in one `lake build`, every message stock Lean's",
+        files.len()
+    );
+    Ok(())
+}
+
+/// The tests of `dir` whose names hold `filter`, without `.lean`: those with nothing beside them.
+fn tests(dir: &Path, filter: &str) -> Result<BTreeSet<String>, String> {
+    let entries = std::fs::read_dir(dir).map_err(|e| {
+        format!(
+            "{}: {e} (run `cargo xtask oracle lean-tests` once)",
+            dir.display()
+        )
+    })?;
+    let mut out = BTreeSet::new();
+    for e in entries {
+        let name = e.map_err(|e| at(dir, e))?.file_name();
+        let name = name.to_string_lossy();
+        let Some(test) = name.strip_suffix(".lean") else {
+            continue;
+        };
+        let alone = !BESIDE
+            .iter()
+            .any(|b| dir.join(format!("{name}.{b}")).exists());
+        if alone && test.contains(filter) {
+            out.insert(test.to_string());
+        }
+    }
+    Ok(out)
+}
+
+/// The package of `files` in `package`; its key, by which stock Lean's build of it is kept.
+fn write_package(
+    package: &Path,
+    sources: &Path,
+    files: &BTreeSet<String>,
+) -> Result<String, String> {
+    let _ = std::fs::remove_dir_all(package);
+    let modules = package.join(LIB);
+    std::fs::create_dir_all(&modules).map_err(|e| at(&modules, e))?;
+    std::fs::write(package.join("lakefile.toml"), LAKEFILE).map_err(|e| at(package, e))?;
+    let mut key = slean_base::hash::fnv1a(
+        slean_base::hash::FNV1A_OFFSET,
+        slean_oracle::toolchain::TAG.as_bytes(),
+    );
+    for f in files {
+        let name = format!("{f}.lean");
+        let text = std::fs::read(sources.join(&name)).map_err(|e| at(&sources.join(&name), e))?;
+        for part in [name.as_bytes(), &text] {
+            key = slean_base::hash::fnv1a(key, &(part.len() as u64).to_le_bytes());
+            key = slean_base::hash::fnv1a(key, part);
+        }
+        std::fs::write(modules.join(&name), text).map_err(|e| at(&modules, e))?;
+    }
+    Ok(format!("{key:016x}"))
+}
+
+/// Removes what an earlier build of the package left.
+fn clear(package: &Path) -> Result<(), String> {
+    for f in [".lake", "lake-manifest.json"] {
+        let f = package.join(f);
+        let gone = if f.is_dir() {
+            std::fs::remove_dir_all(&f)
+        } else {
+            std::fs::remove_file(&f)
+        };
+        if let Err(e) = gone
+            && f.exists()
+        {
+            return Err(at(&f, e));
+        }
+    }
+    Ok(())
+}
+
+/// `lake build` with the side's `lake` and an empty cache: `Err` when it does not end by itself. It exits
+/// 1 on either side, some of the tests being of errors.
+fn build(lake: Spec, scratch: &Path, log: &Path, limit: Duration) -> Result<(), String> {
+    let cache = scratch.join("cache");
+    let _ = std::fs::remove_dir_all(&cache);
+    let mut lake = lake
+        .args(["build"])
+        .env("CI", "1")
+        .env("XDG_CACHE_HOME", &cache)
+        .timeout(limit);
+    lake.max_rss_kb = BUILD_RSS_KB;
+    match process::run(&lake, log)?.exit {
+        Exit::Code(0 | 1) => Ok(()),
+        other => Err(format!(
+            "`lake build` of the package: {other} (its output: {})",
+            log.display()
+        )),
+    }
+}
+
+/// The modules an approved difference covers (spec 040 FR88; a deferred heartbeat count, FR8), and each
+/// other one with what its build says otherwise than stock Lean's: nothing when they agree. Where stock
+/// Lean itself says something else each time, only the outcomes are compared.
+fn verdicts(
+    files: &BTreeSet<String>,
+    stock: &BTreeMap<String, Said>,
+    again: &BTreeMap<String, Said>,
+    own: &BTreeMap<String, Said>,
+) -> (Vec<String>, Vec<(String, String)>) {
+    let listed = |list: &str, f: &str| {
+        let id = format!("tests/elab/{f}.lean");
+        slean_oracle::deferred::parse(list).contains_key(&("lean-tests".to_string(), id))
+    };
+    let (mut approved, mut compared) = (vec![], vec![]);
+    let nothing = Said::default();
+    for f in files {
+        let (theirs, ours) = (stock.get(f).unwrap_or(&nothing), own.get(f));
+        let difference = match ours {
+            None => "slean's build says nothing of it".to_string(),
+            Some(ours) if ours.failed != theirs.failed => format!(
+                "it {} with slean and {} with stock Lean\n{}",
+                outcome(ours),
+                outcome(theirs),
+                normalize::line_diff(&theirs.text, &ours.text, 12)
+            ),
+            Some(_) if again.get(f) != Some(theirs) => String::new(),
+            Some(ours) if normalize::same_output(&theirs.text, &ours.text) => String::new(),
+            Some(ours) => normalize::line_diff(&theirs.text, &ours.text, 12),
+        };
+        // Approved is the difference that is named, of a module slean built: another outcome only where a
+        // heartbeat count decides it (deferred, spec 040 FR8), and never an abort.
+        let approved_here = ours.is_some_and(|o| {
+            let no_c = NO_C.contains(&f.as_str())
+                && theirs.failed
+                && !o.failed
+                && normalize::same_output(&without_c(&theirs.text), &o.text);
+            let deferred = listed(slean_oracle::deferred::LIST, f);
+            let text = o.failed == theirs.failed && listed(slean_oracle::differences::LIST, f);
+            no_c || !o.text.contains("Rust panic") && (deferred || text)
+        });
+        if !difference.is_empty() && approved_here {
+            approved.push(f.clone());
+        } else {
+            compared.push((f.clone(), difference));
+        }
+    }
+    (approved, compared)
+}
+
+fn outcome(s: &Said) -> &'static str {
+    if s.failed { "fails" } else { "builds" }
+}
+
+/// What a `lake build` said of each module of [`LIB`], by its file's name: its messages up to the next
+/// job's line, normalized as the test corpus's are (`run_test.sh`), without the failed command (each
+/// side's own).
+fn per_module(log: &str) -> BTreeMap<String, Said> {
+    let mut out: BTreeMap<String, Said> = BTreeMap::new();
+    let mut now: Option<String> = None;
+    for line in log.split_inclusive('\n') {
+        if let Some((mark, target)) = job(line) {
+            now = target
+                .strip_prefix(LIB)
+                .and_then(|m| m.strip_prefix('.'))
+                .map(|m| m.replace(['«', '»'], ""));
+            if let Some(m) = &now {
+                out.entry(m.clone()).or_default().failed |= mark == '✖';
+            }
+        } else if line.starts_with("Some required targets logged failures")
+            || line.starts_with("Build completed successfully")
+        {
+            now = None;
+        } else if let Some(m) = &now
+            && !line.starts_with("trace: .> ")
+        {
+            out.entry(m.clone()).or_default().text.push_str(line);
+        }
+    }
+    for said in out.values_mut() {
+        said.text = normalize::measurements(&normalize::reference_urls(&normalize::mvar_suffixes(
+            &said.text,
+        )));
+    }
+    out
+}
+
+/// `⚠ [16/6110] Built T.«1022» (310ms)` as its mark and its target; `None` for another line.
+fn job(line: &str) -> Option<(char, &str)> {
+    let mark = line.chars().next().filter(|c| "✔⚠✖ℹ".contains(*c))?;
+    let (count, rest) = line[mark.len_utf8()..]
+        .strip_prefix(" [")?
+        .split_once("] ")?;
+    let (done, all) = count.split_once('/')?;
+    if ![done, all]
+        .iter()
+        .all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return None;
+    }
+    let target = rest.trim_end().split_once(' ')?.1;
+    Some((mark, target.split_once(" (").map_or(target, |(t, _)| t)))
+}
+
+fn at(p: &Path, e: std::io::Error) -> String {
+    format!("{}: {e}", p.display())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const STOCK: &str = "✔ [1/4] Built T.«1020» (20ms)\n⚠ [2/4] Built T.sorried (247ms)\nwarning: T/sorried.lean:1:0: declaration uses `sorry`\nℹ [3/4] Built T.evals (12ms)\ninfo: T/evals.lean:1:0: 5\ninfo: T/evals.lean:2:0: 6\n✖ [4/4] Building T.refused (3ms)\ntrace: .> LEAN_PATH=a lean refused.lean\nerror: T/refused.lean:1:0: type mismatch ?m.12\nerror: Lean exited with code 1\nSome required targets logged failures:\n- T.refused\nerror: build failed\n";
+
+    fn names() -> BTreeSet<String> {
+        ["1020", "sorried", "evals", "refused"]
+            .map(String::from)
+            .into()
+    }
+
+    /// The modules that differ in `own`, stock Lean having said [`STOCK`] twice.
+    fn differ(own: &str) -> Vec<String> {
+        let stock = per_module(STOCK);
+        let (approved, compared) = verdicts(&names(), &stock, &stock, &per_module(own));
+        assert!(approved.is_empty());
+        let wrong = compared.into_iter().filter(|(_, d)| !d.is_empty());
+        wrong.map(|(m, _)| m).collect()
+    }
+
+    /// spec 004 FR78: the messages compared are each module's own, whatever the order of the jobs, their
+    /// times and the command a failed one ran (each side's).
+    #[test]
+    fn a_builds_messages_are_read_by_module() {
+        let said = per_module(STOCK);
+        assert_eq!(said.len(), 4, "{said:?}");
+        assert!(said["refused"].failed && !said["sorried"].failed);
+        assert_eq!(said["1020"], Said::default());
+        assert!(!said["refused"].text.contains("trace"), "{said:?}");
+        assert!(!said["refused"].text.contains("?m.12"), "{said:?}");
+        let other_order = "ℹ [1/9] Built T.evals (1.2s)\ninfo: T/evals.lean:1:0: 5\ninfo: T/evals.lean:2:0: 6\n✖ [5/9] Building T.refused (3ms)\ntrace: .> LEAN_PATH=b slean refused.lean\nerror: T/refused.lean:1:0: type mismatch ?m.7\nerror: Lean exited with code 1\n✔ [6/9] Built T.«1020»\n⚠ [9/9] Built T.sorried (2ms)\nwarning: T/sorried.lean:1:0: declaration uses `sorry`\nerror: build failed\n";
+        let own = other_order.replace(
+            "error: build failed\n",
+            "Some required targets logged failures:\n- T.refused\nerror: build failed\n",
+        );
+        assert_eq!(differ(&own), Vec::<String>::new());
+    }
+
+    /// spec 004 FR78: a wrong value, another outcome and a module that was not built each fail the check;
+    /// where stock Lean says something else each time, its outcome still counts.
+    #[test]
+    fn a_module_built_otherwise_than_by_stock_lean_fails_the_check() {
+        assert_eq!(differ(&STOCK.replace("2:0: 6", "2:0: 5")), ["evals"]);
+        assert_eq!(
+            differ(&STOCK.replace("⚠ [2/4] Built", "✖ [2/4] Building")),
+            ["sorried"]
+        );
+        assert_eq!(
+            differ(&STOCK.replace("✔ [1/4] Built T.«1020» (20ms)\n", "")),
+            ["1020"]
+        );
+        let (stock, again) = (
+            per_module(STOCK),
+            per_module(&STOCK.replace("1:0: 5", "1:0: 7")),
+        );
+        let own = per_module(&STOCK.replace("1:0: 5", "1:0: 9"));
+        let (_, compared) = verdicts(&names(), &stock, &again, &own);
+        assert!(compared.iter().all(|(_, d)| d.is_empty()), "{compared:?}");
+        let own = per_module(&STOCK.replace("ℹ [3/4] Built", "✖ [3/4] Building"));
+        let (_, compared) = verdicts(&names(), &stock, &again, &own);
+        assert!(compared.iter().any(|(m, d)| m == "evals" && !d.is_empty()));
+        // An extern stock Lean cannot write C for: approved when slean builds it and says the rest as
+        // stock Lean does, not when it says another value, fails too or says nothing.
+        let extern_ = |mark: &str, value: u32, rest: &str| {
+            per_module(&format!(
+                "{mark} [1/1] Built T.extern (1ms)\ninfo: T/extern.lean:1:0: {value}\n{rest}"
+            ))
+        };
+        let no_c = "info: stderr:\nfailed to emit extern application 'foo'\ncompiling:\nfoo._boxed\nerror: Lean exited with code 1\n";
+        let (files, stock) = (["extern".to_string()].into(), extern_("✖", 1, no_c));
+        let approved = |own: &BTreeMap<String, Said>| verdicts(&files, &stock, &stock, own).0;
+        assert_eq!(approved(&extern_("✔", 1, "")), ["extern"]);
+        assert!(approved(&extern_("✔", 999, "")).is_empty());
+        assert!(approved(&extern_("✖", 1, "")).is_empty());
+        assert!(approved(&BTreeMap::new()).is_empty());
+        // A deferred heartbeat count may decide the outcome; an abort is no such thing.
+        let deferred = slean_oracle::deferred::parse(slean_oracle::deferred::LIST)
+            .into_keys()
+            .find_map(|(corpus, id)| {
+                let name = id.strip_prefix("tests/elab/")?.strip_suffix(".lean")?;
+                (corpus == "lean-tests").then(|| name.to_string())
+            })
+            .expect("a deferred test");
+        let said = |mark: &str, text: &str| {
+            per_module(&format!("{mark} [1/1] Built T.{deferred} (1ms)\n{text}"))
+        };
+        let (files, stock) = ([deferred.clone()].into(), said("✔", ""));
+        let approved = |own: &BTreeMap<String, Said>| verdicts(&files, &stock, &stock, own).0;
+        assert_eq!(
+            approved(&said("✖", "error: T/x.lean:1:0: heartbeats\n")),
+            [deferred.as_str()]
+        );
+        assert!(approved(&said("✖", "slean: Rust panic in thread 'x'\n")).is_empty());
+    }
+}

@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [--no-session-stress] [--no-tsan] [--no-executables] [--no-soundness] [--no-crates] [--no-lake] [--no-mathlib-edits] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [--no-session-stress] [--no-tsan] [--no-executables] [--no-soundness] [--no-crates] [--no-lake] [--no-mathlib-edits] [--no-lake-tests] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -40,7 +40,8 @@ pub const USAGE: &str =
       one (spec 004 FR68; `--no-soundness` skips them), every crate's tests, a
       crate whose tests do not build failing too (FR74; `--no-crates`), and slean's `lake` against
       stock Lake step by step (`lake-slean-check`, FR75; `--no-lake`), and builds Mathlib with
-      one `lake build` and again after each of six edits (`mathlib-edit-check`, FR76; `--no-mathlib-edits`). Exits 1 on new
+      one `lake build` and again after each of six edits (`mathlib-edit-check`, FR76; `--no-mathlib-edits`),
+      and Lean's own tests as one package (`lake-tests-check`, FR78; `--no-lake-tests`). Exits 1 on new
       failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
@@ -809,6 +810,12 @@ fn lake_check(root: &Path, head: &str) -> Result<String, String> {
 /// with the cycle's toolchain (`cargo xtask mathlib-edit-check`).
 fn mathlib_edits_check(root: &Path, head: &str) -> Result<String, String> {
     task_check(root, head, "mathlib-edits", "mathlib-edit-check", "FR76")
+}
+
+/// spec 004 FR78: Lean's own tests as the modules of one package, built by one `lake build` with the
+/// cycle's toolchain (`cargo xtask lake-tests-check`).
+fn lake_tests_check(root: &Path, head: &str) -> Result<String, String> {
+    task_check(root, head, "lake-tests", "lake-tests-check", "FR78")
 }
 
 /// The line `name` of an xtask `task` run with the cycle's toolchain, required by spec 004's `fr`: PASS
@@ -1692,10 +1699,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 004 FR68, FR74, FR75: the soundness corpus, fuzzers and exports; every crate's tests;
     // slean's Lake against stock Lake.
     type Check = fn(&Path, &str) -> Result<String, String>;
-    let own: [(&str, Check); 4] = [
+    let own: [(&str, Check); 5] = [
         ("--no-soundness", soundness_check),
         ("--no-crates", crates_check),
         ("--no-lake", lake_check),
+        ("--no-lake-tests", lake_tests_check),
         ("--no-mathlib-edits", mathlib_edits_check),
     ];
     let own: Vec<Result<String, String>> = own
