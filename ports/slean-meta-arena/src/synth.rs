@@ -249,6 +249,14 @@ pub trait SynthHost: ArenaCtx {
     /// (`synthInstance.maxHeartbeats`), its native steps counted deterministically.
     fn check_system(chk: &mut Checker<'_, Self>) -> R<()>;
 
+    /// `withCurrHeartbeats k`: the heartbeat limits count from here in `k`.
+    fn with_curr_heartbeats<T>(
+        chk: &mut Checker<'_, Self>,
+        k: impl FnOnce(&mut Checker<'_, Self>) -> T,
+    ) -> T {
+        k(chk)
+    }
+
     /// `synthInstance.canonInstances`, read as `getRecordedOption` reads it.
     fn canon_instances(chk: &mut Checker<'_, Self>) -> bool;
 
@@ -1875,12 +1883,24 @@ pub fn main<C: SynthHost>(
         redf,
     };
     let initial = snapshot(chk);
-    let r = (|| {
+    let r = C::with_curr_heartbeats(chk, |chk| {
         s.new_subgoal(chk, &initial, key, mvar, Waiter::Root)?;
         s.synth(chk)
-    })();
+    });
     chk.ctx.mctx_mut().switch_to(&initial);
-    r
+    // `tryCatchRuntimeEx`: a limit's error becomes the search's own.
+    r.or_else(|e| match C::take_defeq_stop(chk) {
+        Some(stop) if stop.is_runtime() => crate::infer::fail(
+            chk,
+            crate::InferFailure::FailedToSynthesize(ty, stop),
+            "synthInstance: a limit",
+        ),
+        Some(stop) => {
+            C::record_defeq_stop(chk, stop);
+            Err(e)
+        }
+        None => Err(e),
+    })
 }
 
 /// [`main`] for a question asked from outside, through the cache of the resolutions nested in
@@ -2284,7 +2304,7 @@ fn synth_instance_inner<C: SynthHost>(
 /// `synthPending m`: resolves the instance a synthetic metavariable `m` stands for, whether it
 /// was assigned.
 pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
-    synth_mvar(chk, m, true)
+    chk.with_inc_rec_depth(|chk| synth_mvar(chk, m, true))
 }
 
 /// `synthesizeInstMVarCore m` (the elaborator's `mkInstMVar`, `synthesizeAppInstMVars` and
@@ -2456,7 +2476,7 @@ pub fn names_checker_fvar<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) ->
 /// Whether `e` or the local instances `insts` mention a variable of the checker's own (a
 /// telescope's): a later telescope reuses its id, so a cache keyed by it would take one query for
 /// another, where Lean's variables are unique.
-fn mentions_checker_fvar<C: ArenaCtx>(
+pub(crate) fn mentions_checker_fvar<C: ArenaCtx>(
     chk: &Checker<'_, C>,
     e: ExprId,
     insts: &[(NameId, ExprId)],

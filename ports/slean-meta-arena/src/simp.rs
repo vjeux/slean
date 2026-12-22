@@ -646,9 +646,6 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
         ctx: CallCtx,
     ) -> R<Option<Option<ExprId>>>;
 
-    /// The caller's recursion depth and the context's limit (`currRecDepth`, `maxRecDepth`).
-    fn simp_rec_depth(chk: &mut Checker<'_, Self>) -> (u64, u64);
-
     /// `LocalDecl.isImplementationDetail` of the free variable `x`.
     fn is_implementation_detail_fvar(chk: &mut Checker<'_, Self>, x: ExprId) -> bool;
 
@@ -771,9 +768,6 @@ pub struct Simp {
     /// The methods are `mkSEvalMethods`' (the ground evaluator `seval` runs): `pre` without
     /// `simpUsingDecide`, `post` ending with `sevalGround`, `dischargeGround`.
     pub seval: bool,
-    /// `currRecDepth` of the call, and the most.
-    depth: u64,
-    max_depth: u64,
     /// `dischargeDepth`: the discharger calls this one is nested in (`withIncDischargeDepth`).
     discharge_depth: u32,
     /// `parent?`: the term whose arguments (`simpAppUsingCongr`) or body (`simpLambda`) are
@@ -867,8 +861,6 @@ impl Simp {
             diag: false,
             traces: SimpTraces::default(),
             seval: false,
-            depth: 0,
-            max_depth: u64::MAX,
             discharge_depth: 0,
             parent: None,
             in_dsimp_ctx: false,
@@ -880,27 +872,6 @@ impl Simp {
 
 fn name<C: ArenaCtx>(chk: &mut Checker<'_, C>, dotted: &'static str) -> NameId {
     C::static_name(chk, dotted)
-}
-
-/// `withIncRecDepth`: the call's depth, from the caller's (`currRecDepth`), throwing Lean's
-/// exception at the context's `maxRecDepth` (`0`: no limit).
-fn with_inc_rec_depth<C: SimpHost, T>(
-    chk: &mut Checker<'_, C>,
-    s: &mut Simp,
-    f: impl FnOnce(&mut Checker<'_, C>, &mut Simp) -> R<T>,
-) -> R<T> {
-    if s.max_depth == u64::MAX {
-        let (curr, max) = C::simp_rec_depth(chk);
-        s.depth = curr;
-        s.max_depth = if max == 0 { u64::MAX - 1 } else { max };
-    }
-    if s.depth == s.max_depth {
-        return Err(C::simp_throw(chk, SimpThrow::MaxRecDepth));
-    }
-    s.depth += 1;
-    let r = f(chk, s);
-    s.depth -= 1;
-    r
 }
 
 /// Runs `f` with Meta's configuration `cfg`.
@@ -1677,7 +1648,7 @@ fn mk_congr_prime<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, r1: Res, r2:
 
 /// `simp e` (`simpImpl`): the entry point.
 pub fn simp<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
-    with_inc_rec_depth(chk, s, |chk, s| {
+    chk.with_inc_rec_depth(|chk| {
         if is_proof(chk, e)? {
             return Ok(Res::of(e));
         }
@@ -1815,7 +1786,7 @@ fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
     if let Some(&r) = s.dsimp_work.last().and_then(|c| c.get(&e)) {
         return Ok(r);
     }
-    let r = with_inc_rec_depth(chk, s, |chk, s| {
+    let r = chk.with_inc_rec_depth(|chk| {
         C::simp_check_system(chk, STEP_HEARTBEATS, "simp")?;
         match dsimp_pre(chk, s, e)? {
             DStep::Done(e2) => Ok(e2),
@@ -2109,7 +2080,7 @@ pub fn eqv_key<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
 
 /// `simpLoop e`
 fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
-    with_inc_rec_depth(chk, s, |chk, s| {
+    chk.with_inc_rec_depth(|chk| {
         if let Some(imp) = C::simp_imported(chk) {
             s.import(chk, imp);
         }
@@ -3301,7 +3272,7 @@ fn consume_unused_let<C: SimpHost>(chk: &mut Checker<'_, C>, mut e: ExprId) -> E
 
 /// `reduce e`
 fn reduce<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
-    with_inc_rec_depth(chk, s, |chk, s| {
+    chk.with_inc_rec_depth(|chk| {
         let e2 = reduce_step(chk, s, e)?;
         if crate::defeq::eqv(chk, e2, e) {
             Ok(e2)

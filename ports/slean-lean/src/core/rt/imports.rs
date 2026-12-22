@@ -61,7 +61,7 @@ fn heartbeats_over(init: &Nat, max: &Nat) -> bool {
 }
 
 /// `throwMaxHeartbeat (.mkSimple moduleName) optionName max`.
-fn throw_max_heartbeat_at(
+pub fn throw_max_heartbeat_at(
     m: &mut CoreM<'_>,
     module: &str,
     option_name: &Name,
