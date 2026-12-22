@@ -511,6 +511,20 @@ fn is_class_imp<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<N
     }
 }
 
+/// Runs `k`, whose binders are gone afterwards, as after `withLocalDecl` and `forallTelescope`: from the local
+/// context of the metavariables made ([`crate::MCtx`]'s `open_locals`) and from the local instances.
+pub(crate) fn scoped<C: ArenaCtx, T>(
+    chk: &mut Checker<'_, C>,
+    k: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
+) -> R<T> {
+    let open = chk.ctx.mctx().open_locals.len();
+    let insts = C::local_instances(chk).len();
+    let r = k(chk);
+    C::local_instances(chk).truncate(insts);
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    r
+}
+
 /// `withNewLocalInstancesImp fvars j`: each of `fvars[j..]` whose type is a class becomes a
 /// local instance in [`ArenaCtx::local_instances`] (returning the length before, to restore on
 /// scope exit).

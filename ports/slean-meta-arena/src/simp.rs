@@ -996,9 +996,7 @@ fn simp_lambda<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
     // `withParent e`
     let parent = s.parent.replace(e);
     // The variables are in the local context of the metavariables made under them.
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = C::local_instances(chk).len();
-    let r = (|| {
+    let r = crate::synth::scoped(chk, |chk| {
         let mut xs = Vec::new();
         let mut t = e;
         while let ExprView::Lam(n, d, b, bi) = chk.st.expr_view(t) {
@@ -1009,9 +1007,7 @@ fn simp_lambda<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         }
         let r = with_new_lemmas(chk, s, &xs, |chk, s| simp(chk, s, t))?;
         add_lambdas(chk, r, &xs)
-    })();
-    C::local_instances(chk).truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
+    });
     s.parent = parent;
     r
 }
@@ -1030,9 +1026,7 @@ fn simp_forall_prop_domain<C: SimpHost>(
         unreachable!("a forall")
     };
     let q1 = chk.st.mk_lam(n, p1, b, bi);
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = C::local_instances(chk).len();
-    let r = (|| {
+    let r = crate::synth::scoped(chk, |chk| {
         let a = open_binder(chk, n, p2, bi)?;
         with_new_lemmas(chk, s, &[a], |chk, s| {
             let prop = chk.st.mk_sort(LevelId::ZERO);
@@ -1058,9 +1052,7 @@ fn simp_forall_prop_domain<C: SimpHost>(
                 cache: true,
             })
         })
-    })();
-    C::local_instances(chk).truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
+    });
     r
 }
 
@@ -1098,9 +1090,7 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
     }
     let d = dsimp(chk, s, d)?;
     // `withLocalDecl n bi domain fun x => withNewLemmas #[x] do …`
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = C::local_instances(chk).len();
-    let r = (|| {
+    let r = crate::synth::scoped(chk, |chk| {
         let x = open_binder(chk, n, d, bi)?;
         with_new_lemmas(chk, s, &[x], |chk, s| {
             let body = chk.instantiate_body(b, x);
@@ -1120,9 +1110,7 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
                 }
             }
         })
-    })();
-    C::local_instances(chk).truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
+    });
     r
 }
 
@@ -1139,9 +1127,7 @@ fn simp_arrow_contextual<C: SimpHost>(
     let ExprView::Pi(n, _, q, bi) = chk.st.expr_view(e) else {
         unreachable!("an arrow")
     };
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = C::local_instances(chk).len();
-    let r = (|| {
+    let r = crate::synth::scoped(chk, |chk| {
         let h = open_binder(chk, n, rp.expr, slean_term::BinderInfo::Default)?;
         with_new_lemmas(chk, s, &[h], |chk, s| {
             let rq = simp(chk, s, q)?;
@@ -1174,9 +1160,7 @@ fn simp_arrow_contextual<C: SimpHost>(
                 cache: true,
             })
         })
-    })();
-    C::local_instances(chk).truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
+    });
     r
 }
 
@@ -1774,9 +1758,7 @@ fn dsimp_visit_binders<C: SimpHost>(
     e: ExprId,
 ) -> R<ExprId> {
     let pi = matches!(chk.st.expr_view(e), ExprView::Pi(..));
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = C::local_instances(chk).len();
-    let r = (|| {
+    let r = crate::synth::scoped(chk, |chk| {
         let mut t = e;
         let mut xs = Vec::new();
         loop {
@@ -1799,9 +1781,7 @@ fn dsimp_visit_binders<C: SimpHost>(
         } else {
             mk_lambda_fvars(chk, &xs, body, false)
         }
-    })();
-    C::local_instances(chk).truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
+    });
     let e2 = r?;
     dsimp_visit_post(chk, s, e2)
 }
@@ -1812,9 +1792,7 @@ fn dsimp_visit_binders<C: SimpHost>(
 /// `have`'s variable is declared without its value, which `LocalDecl.value?` does not show for a
 /// nondependent `let`.
 fn dsimp_visit_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = C::local_instances(chk).len();
-    let r = (|| -> R<ExprId> {
+    let r = crate::synth::scoped(chk, |chk| -> R<ExprId> {
         let mut t = e;
         let mut xs = Vec::new();
         let mut decls = Vec::new();
@@ -1843,9 +1821,7 @@ fn dsimp_visit_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprI
             body,
             s.cfg.zeta || s.cfg.zeta_unused,
         ))
-    })();
-    C::local_instances(chk).truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
+    });
     let e2 = r?;
     dsimp_visit_post(chk, s, e2)
 }
@@ -2182,9 +2158,7 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         return Ok(Res::of(r));
     }
     let sty = crate::infer::infer_type(chk, st)?;
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = C::local_instances(chk).len();
-    let motive = (|| {
+    let motive = crate::synth::scoped(chk, |chk| {
         let n = name(chk, "s");
         let x = open_binder(chk, n, sty, slean_term::BinderInfo::Default)?;
         let p = chk.st.mk_proj(sn, i, x);
@@ -2195,9 +2169,7 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         }
         let eq = mk_eq(chk, e, p)?;
         mk_lambda_fvars(chk, &[x], eq, false).map(Some)
-    })();
-    C::local_instances(chk).truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
+    });
     let Some(motive) = motive? else {
         return Ok(Res::of(dsimp(chk, s, e)?));
     };
@@ -4287,11 +4259,9 @@ pub fn discharge_rfl<C: SimpHost>(
     s: &mut Simp,
     e: ExprId,
 ) -> R<Option<ExprId>> {
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = C::local_instances(chk).len();
     let meta_cfg = s.meta_cfg;
     let trace_discharge = s.traces.discharge;
-    let r = (|| {
+    let r = crate::synth::scoped(chk, |chk| {
         // `forallTelescope`: a variable for each `∀` (`withLocalDecl`).
         let mut xs = Vec::new();
         let mut body = e;
@@ -4321,9 +4291,7 @@ pub fn discharge_rfl<C: SimpHost>(
         let rfl = mk_const(chk, "rfl", &[u]);
         let p = chk.st.mk_apps(rfl, &[t, a]);
         mk_lambda_fvars(chk, xs, p, false).map(Some)
-    })();
-    C::local_instances(chk).truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
+    });
     r
 }
 

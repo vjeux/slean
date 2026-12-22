@@ -58,21 +58,20 @@ pub(super) fn add_theorems<C: SimpHost>(
 fn preprocess<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ty: ExprId) -> R<Vec<ExprId>> {
     let ty = chk.whnf(ty)?;
     if matches!(chk.st.expr_view(ty), ExprView::Pi(..)) {
-        let open = chk.ctx.mctx().open_locals.len();
-        let r = crate::synth::telescope_reducing(chk, ty, false, |chk, xs, body| {
-            for &x in xs {
-                let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
-                chk.ctx.mctx_mut().open_locals.push(c);
-            }
-            let ex = chk.st.mk_apps(e, xs);
-            let mut out = Vec::new();
-            for val in preprocess(chk, ex, body)? {
-                out.push(super::mk_lambda_fvars(chk, xs, val, false)?);
-            }
-            Ok(out)
+        return crate::synth::scoped(chk, |chk| {
+            crate::synth::telescope_reducing(chk, ty, false, |chk, xs, body| {
+                for &x in xs {
+                    let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
+                    chk.ctx.mctx_mut().open_locals.push(c);
+                }
+                let ex = chk.st.mk_apps(e, xs);
+                let mut out = Vec::new();
+                for val in preprocess(chk, ex, body)? {
+                    out.push(super::mk_lambda_fvars(chk, xs, val, false)?);
+                }
+                Ok(out)
+            })
         });
-        chk.ctx.mctx_mut().open_locals.truncate(open);
-        return r;
     }
     if eq_q(chk, ty).is_some() {
         return Ok(vec![e]);
@@ -257,9 +256,7 @@ fn is_perm_under<C: SimpHost>(
     b1: ExprId,
     b2: ExprId,
 ) -> R<bool> {
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = C::local_instances(chk).len();
-    let r = (|| {
+    let r = crate::synth::scoped(chk, |chk| {
         let x = super::fresh_local(chk, n, ty, slean_term::BinderInfo::Default, value);
         let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
         chk.ctx.mctx_mut().open_locals.push(c);
@@ -267,9 +264,7 @@ fn is_perm_under<C: SimpHost>(
         let t1 = chk.instantiate_body(b1, x);
         let t2 = chk.instantiate_body(b2, x);
         is_perm(chk, t1, t2)
-    })();
-    C::local_instances(chk).truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
+    });
     r
 }
 
