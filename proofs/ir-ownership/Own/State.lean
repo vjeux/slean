@@ -21,9 +21,14 @@ structure Param where
   deriving DecidableEq, Repr, Inhabited
 
 inductive Expr where
-  /-- A constructor: its tag, whether it has fields of any kind, its object fields. -/
-  | ctor (tag : Nat) (isRef : Bool) (ys : List Arg)
+  /-- A constructor: its kind, whether it has fields of any sort, its object fields. -/
+  | ctor (tag : Kind) (isRef : Bool) (ys : List Arg)
+  /-- A constructor with fields, written into the cell of `x`, which is given up; into a new one if `x`
+  is a tagged scalar. -/
+  | reuse (x : Nat) (tag : Kind) (ys : List Arg)
   | proj (i x : Nat)
+  /-- Some field of `x`, not said which: an array's element. -/
+  | elem (x : Nat)
   /-- A scalar read from an object (`uproj`, `sproj`, `unbox`). -/
   | scalar (x : Nat)
   | const (f : String)
@@ -50,7 +55,7 @@ inductive Instr where
   | dec (x n : Nat)
   | del (x : Nat)
 inductive Alt where
-  | ctor (tag : Nat) (isRef : Bool) (b : Body)
+  | ctor (tag : Kind) (isRef : Bool) (b : Body)
   | default (b : Body)
 inductive Term where
   | case (x : Nat) (alts : List Alt)
@@ -137,34 +142,44 @@ def isPtr : V → Bool
   | .ptr _ => true
   | .imm _ => false
 
-/-- The tag a `case` looks at, and whether it is an object's. -/
-def tagOf (H : Heap) : V → Option (Nat × Bool)
-  | .imm n => some (n, false)
+/-- The kind of a value, and whether it is an object. -/
+def tagOf (H : Heap) : V → Option (Kind × Bool)
+  | .imm n => some ((n, 0), false)
   | .ptr a => (H a).map fun c => (c.tag, true)
 
-/-- The alternative of tag `t`: the first that names it, else the default. -/
+/-- The alternative of index `t`: the first that names it, else the default. -/
 def pick (t : Nat) : List Alt → Option Alt
   | [] => none
-  | .ctor k r b :: as => if k = t then some (.ctor k r b) else pick t as
+  | .ctor k r b :: as => if k.1 = t then some (.ctor k r b) else pick t as
   | .default b :: as => (pick t as).orElse fun _ => some (.default b)
 
 /-- What evaluating an expression does, but for calls. -/
 inductive Eval (P : Prog) : Heap → Env → Expr → Out → Prop where
-  | imm {H e t ys} : Eval P H e (.ctor t false ys) (.ok H (.imm t))
+  | imm {H e t ys} : Eval P H e (.ctor t false ys) (.ok H (.imm t.1))
   | ctor {H e t ys a} : H a = none →
       Eval P H e (.ctor t true ys) (.ok (H.set a (some ⟨1, t, ys.map e.arg⟩)) (.ptr a))
+  | reuseNew {H e x t ys n a} : e x = .imm n → H a = none →
+      Eval P H e (.reuse x t ys) (.ok (H.set a (some ⟨1, t, ys.map e.arg⟩)) (.ptr a))
+  | reuse {H e x t ys a c} : e x = .ptr a → H a = some c → c.count = 1 → c.tag.2 = t.2 →
+      Eval P H e (.reuse x t ys) (.ok (H.set a (some ⟨1, t, ys.map e.arg⟩)) (.ptr a))
+  /-- A cell that is not there, that something else holds, or of another size. -/
+  | reuseBad {H e x t ys a} : e x = .ptr a → (∀ c, H a = some c → c.count = 1 → c.tag.2 ≠ t.2) →
+      Eval P H e (.reuse x t ys) .bad
   | proj {H e i x a c v} : e x = .ptr a → H a = some c → c.fields[i]? = some v →
       Eval P H e (.proj i x) (.ok H v)
   | projDead {H e i x a} : e x = .ptr a → H a = none → Eval P H e (.proj i x) .bad
   | projNone {H e i x a c} : e x = .ptr a → H a = some c → c.fields[i]? = none →
       Eval P H e (.proj i x) .confused
   | projImm {H e i x n} : e x = .imm n → Eval P H e (.proj i x) .confused
+  | elem {H e x a c v} : e x = .ptr a → H a = some c → v ∈ c.fields → Eval P H e (.elem x) (.ok H v)
+  | elemDead {H e x a} : e x = .ptr a → H a = none → Eval P H e (.elem x) .bad
+  | elemImm {H e x n} : e x = .imm n → Eval P H e (.elem x) .confused
   | scalar {H e x a c n} : e x = .ptr a → H a = some c → Eval P H e (.scalar x) (.ok H (.imm n))
   | scalarImm {H e x m n} : e x = .imm m → Eval P H e (.scalar x) (.ok H (.imm n))
   | scalarDead {H e x a} : e x = .ptr a → H a = none → Eval P H e (.scalar x) .bad
   | const {H e f} : Eval P H e (.const f) (.ok H (P.const f))
   | pap {H e f ys a} : H a = none →
-      Eval P H e (.pap f ys) (.ok (H.set a (some ⟨1, 245, ys.map e.arg⟩)) (.ptr a))
+      Eval P H e (.pap f ys) (.ok (H.set a (some ⟨1, (245, 0), ys.map e.arg⟩)) (.ptr a))
   | leaf {H e a t} : H a = none → Eval P H e .leaf (.ok (H.set a (some ⟨1, t, []⟩)) (.ptr a))
   | num {H e n} : Eval P H e (.num n) (.ok H (.imm n))
   | any {H e x n} : Eval P H e (.any x) (.ok H (.imm n))
@@ -233,7 +248,7 @@ inductive Run (P : Prog) : Conf → Out → Prop where
   | setConfused {fn H e x i y is t} : (∀ a c, e x = .ptr a → H a = some c → c.fields.length ≤ i) →
       Run P (code fn H e (.set x i y :: is) t) .confused
   | setTag {fn H e x k is t a c r} : e x = .ptr a → H a = some c → c.count = 1 →
-      Run P (code fn (H.set a (some { c with tag := k })) e is t) r →
+      Run P (code fn (H.set a (some { c with tag := (k, c.tag.2) })) e is t) r →
       Run P (code fn H e (.setTag x k :: is) t) r
   | setTagBad {fn H e x k is t a} : e x = .ptr a → (∀ c, H a = some c → c.count ≠ 1) →
       Run P (code fn H e (.setTag x k :: is) t) .bad
@@ -271,15 +286,15 @@ inductive Run (P : Prog) : Conf → Out → Prop where
       Run P (code fn H (bindAll e b.params (ys.map (Env.arg e))) b.body.is b.body.tm) r →
       Run P (code fn H e [] (.jmp j ys)) r
   | caseBad {fn H e x as a} : e x = .ptr a → H a = none → Run P (code fn H e [] (.case x as)) .bad
-  | caseCtor {fn H e x as t p k b r} : tagOf H (e x) = some (t, p) → pick t as = some (.ctor k p b) →
+  | caseCtor {fn H e x as p k b r} : tagOf H (e x) = some (k, p) → pick k.1 as = some (.ctor k p b) →
       Run P (code fn H e b.is b.tm) r → Run P (code fn H e [] (.case x as)) r
-  | caseDefault {fn H e x as t p b r} : tagOf H (e x) = some (t, p) → pick t as = some (.default b) →
+  | caseDefault {fn H e x as t p b r} : tagOf H (e x) = some (t, p) → pick t.1 as = some (.default b) →
       Run P (code fn H e b.is b.tm) r → Run P (code fn H e [] (.case x as)) r
   /-- No alternative for the tag. -/
-  | caseNone {fn H e x as t p} : tagOf H (e x) = some (t, p) → pick t as = none →
+  | caseNone {fn H e x as t p} : tagOf H (e x) = some (t, p) → pick t.1 as = none →
       Run P (code fn H e [] (.case x as)) .confused
-  /-- An alternative for the other kind of value. -/
-  | caseKind {fn H e x as t p k q b} : tagOf H (e x) = some (t, p) → pick t as = some (.ctor k q b) →
-      p ≠ q → Run P (code fn H e [] (.case x as)) .confused
+  /-- An alternative for another kind of value than its type says. -/
+  | caseKind {fn H e x as t p k q b} : tagOf H (e x) = some (t, p) → pick t.1 as = some (.ctor k q b) →
+      (t, p) ≠ (k, q) → Run P (code fn H e [] (.case x as)) .confused
 
 end Own

@@ -84,7 +84,7 @@ theorem ret_ok {c : Ctx} {a} (h : Sat P H F top W [] α e p) (hq : retOk c p a =
 
 /-! ## Alternatives -/
 
-theorem named_mem {k r b} : ∀ {as : List Alt}, Alt.ctor k r b ∈ as → k ∈ named as
+theorem named_mem {k r b} : ∀ {as : List Alt}, Alt.ctor k r b ∈ as → k.1 ∈ named as
   | .ctor .. :: as, h => by
     rcases List.mem_cons.1 h with e | h
     · cases e; exact List.mem_cons_self ..
@@ -94,7 +94,7 @@ theorem named_mem {k r b} : ∀ {as : List Alt}, Alt.ctor k r b ∈ as → k ∈
     · cases e
     · exact named_mem (as := as) h
 
-theorem pick_ctor {t k r b} : ∀ {as : List Alt}, pick t as = some (.ctor k r b) → k = t ∧ Alt.ctor k r b ∈ as
+theorem pick_ctor {t k r b} : ∀ {as : List Alt}, pick t as = some (.ctor k r b) → k.1 = t ∧ Alt.ctor k r b ∈ as
   | [], h => by cases h
   | .ctor k' r' b' :: as, h => by
     simp only [pick] at h
@@ -517,8 +517,7 @@ theorem safe {P : Prog} (hP : ProgOk P) {c r} (hr : Run P c r) : Safe P c r := b
     simp only [chkI, chkT] at hq
     obtain ⟨w, h1, hq⟩ := bind_ok hq
     split at hq
-    · obtain ⟨hk, hm⟩ := pick_ctor hp
-      subst hk
+    · obtain ⟨_, hm⟩ := pick_ctor hp
       obtain ⟨o, h2, h3⟩ := chkA_ctor hq hm
       obtain ⟨q, F1, e1, s1, a1⟩ := enter_ctor h (var_ok h h1) h2 ht
       have h4 := h3 q e1
@@ -531,7 +530,7 @@ theorem safe {P : Prog} (hP : ProgOk P) {c r} (hr : Run P c r) : Safe P c r := b
     simp only [chkI, chkT] at hq
     obtain ⟨w, h1, hq⟩ := bind_ok hq
     split at hq
-    · have hn : t ∉ named as := fun hn => by
+    · have hn : t.1 ∉ named as := fun hn => by
         obtain ⟨k, r, b, h2⟩ := pick_named hn; rw [hp] at h2; cases h2
       obtain ⟨o, h2, h3⟩ := chkA_default hq (pick_default hp)
       obtain ⟨q, F1, e1, s1, a1⟩ := enter_default h (var_ok h h1) h2 ht hn

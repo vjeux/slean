@@ -89,17 +89,17 @@ def alone (p : St) (s : Nat) : Bool :=
 
 def named : List Alt → List Nat
   | [] => []
-  | .ctor k _ _ :: as => k :: named as
+  | .ctor k _ _ :: as => k.1 :: named as
   | .default _ :: as => named as
 
 /-- What an alternative knows of `x`, in state `p`: a state, or that it is not entered. -/
-def enter (p : St) (x : Nat) (w : Val) (names : List Nat) : Option (Nat × Bool) → R (Option St)
+def enter (p : St) (x : Nat) (w : Val) (names : List Nat) : Option (Kind × Bool) → R (Option St)
   | some (k, isRef) => match w with
-    | .imm (some n) => .ok (if n = k && !isRef then some p else none)
-    | .imm none => .ok (if isRef then none else some (p.bind x (.imm (some k))))
+    | .imm (some n) => .ok (if (n, 0) = k && !isRef then some p else none)
+    | .imm none => .ok (if isRef then none else some (p.bind x (.imm (some k.1))))
     | .flag s =>
       if isRef then .ok none
-      else if k ≠ 0 then .ok (some (p.bind x (.imm (some k))))
+      else if k.1 ≠ 0 then .ok (some (p.bind x (.imm (some k.1))))
       else
         let o := p.get s
         let p := p.bind x (.imm (some 0))
@@ -129,11 +129,11 @@ def enter (p : St) (x : Nat) (w : Val) (names : List Nat) : Option (Nat × Bool)
       let o := p.get s
       if !alive p s then .error s!"x_{x} is read after it may have been freed"
       else match o.tag with
-        | some n => .ok (if names.contains n then none else some p)
+        | some n => .ok (if names.contains n.1 then none else some p)
         | none => .ok (some p)
     | .flag s =>
       if names.contains 0 && names.contains 1 then .ok none
-      else if names.contains 1 then enter p x (.flag s) names (some (0, false))
+      else if names.contains 1 then enter p x (.flag s) names (some ((0, 0), false))
       else .ok (some p)
     | .imm none => .ok (some p)
     | .gone => .error s!"case on x_{x}, given away"

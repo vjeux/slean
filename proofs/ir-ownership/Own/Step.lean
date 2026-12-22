@@ -32,15 +32,6 @@ theorem own1_ok (h : Sat P H F top W gv α e p) {x s} (hq : own1 p x = .ok s) :
     · cases hq
   · cases hq
 
-/-- The state in which an object is changed: nothing is said to depend on it. -/
-theorem quiet_ok (h : Sat P H F top W gv α e p) :
-    Sat P H F top W gv α e (tidy (noFlags p)) ∧ NoDeps (tidy (noFlags p)) ∧ NoFlags (tidy (noFlags p)) ∧
-      (tidy (noFlags p)).objs.length = p.objs.length ∧
-      ∀ s, ((tidy (noFlags p)).get s).opened = (p.get s).opened := by
-  obtain ⟨s0, f0, o0⟩ := noFlags_ok h
-  obtain ⟨s1, m1⟩ := tidy_ok s0
-  exact ⟨s1, tidy_nodeps _, f0.same m1, by rw [m1.len, o0], fun s => by rw [tidy_get]; rfl⟩
-
 theorem lookup_filter {β} {l : List (Nat × β)} {i j w} (h : lookup j (l.filter (·.1 != i)) = some w) :
     j ≠ i ∧ lookup j l = some w := by
   induction l with
@@ -94,12 +85,6 @@ theorem Lent.set_le {m m' : List Nat} {fs : List V} {i : Nat} {v} (hi : i ∈ m'
         · simp [e]
       rw [this]; exact Nat.le_refl _
 
-theorem not_immediate (h : Sat P H F top W gv α e p) {s a} (hs : s < p.objs.length) (ha : α s = .ptr a) :
-    (p.get s).immediate = false := by
-  cases h1 : (p.get s).immediate with
-  | false => rfl
-  | true => obtain ⟨n, hn, _⟩ := (h.objs s hs).imm h1; rw [ha] at hn; cases hn
-
 variable {sigs : List (String × Sig)} {find : String → List (String × Sig) → Option Sig}
 
 theorem set_ok (h : Sat P H F top W [] α e p) {x i y a c} (hq : step sigs find p (.set x i y) = .ok q)
@@ -143,8 +128,8 @@ theorem set_ok (h : Sat P H F top W [] α e p) {x i y a c} (hq : step sigs find 
 
 theorem setTag_ok (h : Sat P H F top W [] α e p) {x k a c} (hq : step sigs find p (.setTag x k) = .ok q)
     (hx : e x = .ptr a) (hc : H a = some c) :
-    ∃ F', Sat P (H.set a (some { c with tag := k })) F' top W [] α e q ∧
-      Adv W H F (H.set a (some { c with tag := k })) F' := by
+    ∃ F', Sat P (H.set a (some { c with tag := (k, c.tag.2) })) F' top W [] α e q ∧
+      Adv W H F (H.set a (some { c with tag := (k, c.tag.2) })) F' := by
   simp only [step] at hq
   obtain ⟨s, h1, hq⟩ := bind_ok hq
   cases hq
@@ -160,7 +145,11 @@ theorem setTag_ok (h : Sat P H F top W [] α e p) {x k a c} (hq : step sigs find
   generalize tidy (noFlags p) = p1 at *
   refine change_ok s1 d1 f1 hop1 ha hc rfl (fun b => ?_) rfl hop1 rfl rfl rfl rfl (fun t ht => ?_) (fun j w' hj => ?_)
   · rw [hF]; exact Nat.le_refl _
-  · simpa using ht
+  · simp only [Option.map_eq_some_iff] at ht
+    obtain ⟨t', ht', e'⟩ := ht
+    obtain ⟨b, d, hb, hd, h3⟩ := okS.tag aliveS (not_immediate s1 hs ha) t' ht'
+    rw [ha] at hb; cases hb; rw [hc] at hd; cases hd
+    rw [← e', ← h3]
   · obtain ⟨b, d, v, hb, hd, h5, h6, h7⟩ := okS.slot aliveS j w' hj
     rw [ha] at hb; cases hb; rw [hc] at hd; cases hd
     exact ⟨v, h5, h6, h7⟩

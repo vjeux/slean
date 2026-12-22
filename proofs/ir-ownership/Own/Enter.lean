@@ -22,7 +22,7 @@ theorem relabel_ok (h : Sat P H F top W gv α e p) {s o'} (hal : Alive p s)
     (h1 : ∀ a, α s = .ptr a → o'.own = (p.get s).own) (h2 : o'.lenders = (p.get s).lenders)
     (h3 : o'.outer = (p.get s).outer) (h4 : o'.persistent = (p.get s).persistent)
     (h5 : o'.opened = (p.get s).opened) (h6 : o'.masked = (p.get s).masked) (h7 : o'.slots = (p.get s).slots)
-    (himm : o'.immediate = true → ∃ n, α s = .imm n ∧ ∀ t, o'.tag = some t → n = t)
+    (himm : o'.immediate = true → ∃ n, α s = .imm n ∧ ∀ t, o'.tag = some t → (n, 0) = t)
     (htag : o'.immediate = false → ∀ t, o'.tag = some t → ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.tag = t) :
     Sat P H F top W gv α e (p.setObj s o') := by
   have hs := hal.lt
@@ -151,13 +151,14 @@ theorem enter_ctor (h : Sat P H F top W [] α e p) {x w names k r o} (hv : VRel 
     split at hq
     · cases hq
       refine ⟨_, F, rfl, rebind h ?_, .refl ..⟩
-      rcases hv with h1 | ⟨h1, _⟩ <;> rw [h1] at ht ⊢ <;> simp [tagOf] at ht <;> simp [VRel, ht]
+      rcases hv with h1 | ⟨h1, _⟩ <;> rw [h1] at ht ⊢ <;> simp only [tagOf, Option.some.injEq, Prod.mk.injEq] at ht <;>
+        simp [VRel, ← ht.1]
     · rename_i hk
-      have hk : k = 0 := by simpa using hk
-      subst hk
+      have hk : k.1 = 0 := by simpa using hk
       have hv : e x = .imm 0 ∧ ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.count = 1 := by
         rcases hv with h1 | h1
-        · rw [h1] at ht; simp [tagOf] at ht
+        · rw [h1] at ht; simp only [tagOf, Option.some.injEq, Prod.mk.injEq] at ht
+          rw [← ht.1] at hk; cases hk
         · exact h1
       obtain ⟨hx, a, c, ha, hc, h1⟩ := hv
       have h' := rebind h (x := x) (w := .imm (some 0)) (by simp [VRel, hx])
@@ -226,22 +227,25 @@ theorem enter_ctor (h : Sat P H F top W [] α e p) {x w names k r o} (hv : VRel 
           · rename_i hr
             have hr : r = false := by simpa using hr
             subst hr
-            have hn : α s = .imm k := by
+            have hn : α s = .imm k.1 ∧ k = (k.1, 0) := by
               rw [hv] at ht
               cases h2 : α s with
-              | imm n => rw [h2] at ht; simp [tagOf] at ht; rw [ht]
+              | imm n =>
+                rw [h2] at ht; simp only [tagOf, Option.some.injEq, Prod.mk.injEq] at ht
+                rw [← ht.1]; exact ⟨rfl, rfl⟩
               | ptr a => rw [h2] at ht; simp [tagOf] at ht
+            obtain ⟨hn, hk⟩ := hn
             split at hq
             · rename_i hop
               obtain ⟨a, _, ha, _⟩ := h.opened_one hop
               rw [hn] at ha; cases ha
             · cases hq
               exact ⟨_, F, rfl, relabel_ok h hal (fun a ha => by rw [hn] at ha; cases ha) rfl rfl rfl rfl rfl rfl
-                (fun _ => ⟨k, hn, fun t ht => by simpa using ht⟩) (fun h2 => by simp at h2), .refl ..⟩
+                (fun _ => ⟨k.1, hn, fun t ht => by rw [← hk]; simpa using ht⟩) (fun h2 => by simp at h2), .refl ..⟩
 
 /-- The state the default alternative is entered in: none of `names` is the tag. -/
 theorem enter_default (h : Sat P H F top W [] α e p) {x w names t r o} (hv : VRel H α p.objs.length w (e x))
-    (hq : enter p x w names none = .ok o) (ht : tagOf H (e x) = some (t, r)) (hn : t ∉ names) :
+    (hq : enter p x w names none = .ok o) (ht : tagOf H (e x) = some (t, r)) (hn : t.1 ∉ names) :
     ∃ q F', o = some q ∧ Sat P H F' top W [] α e q ∧ Adv W H F H F' := by
   have same : o = some p → ∃ q F', o = some q ∧ Sat P H F' top W [] α e q ∧ Adv W H F H F' :=
     fun e => ⟨p, F, e, h, .refl ..⟩
@@ -260,8 +264,9 @@ theorem enter_default (h : Sat P H F top W [] α e p) {x w names t r o} (hv : VR
       · cases hq; exact same rfl
   | flag s =>
     simp only [enter] at hq
-    have h01 : t = 0 ∧ r = false ∨ t = 1 ∧ r = false := by
-      obtain ⟨_, h1 | ⟨h1, _⟩⟩ := hv <;> rw [h1] at ht <;> simp [tagOf] at ht <;> simp [ht]
+    have h01 : t = (0, 0) ∧ r = false ∨ t = (1, 0) ∧ r = false := by
+      obtain ⟨_, h1 | ⟨h1, _⟩⟩ := hv <;> rw [h1] at ht <;> simp only [tagOf, Option.some.injEq, Prod.mk.injEq] at ht <;>
+        simp [← ht.1, ← ht.2]
     split at hq
     · rename_i h2
       simp only [Bool.and_eq_true, List.contains_eq_mem, decide_eq_true_eq] at h2

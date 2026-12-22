@@ -31,7 +31,7 @@ structure Obj where
   the references in them itself. -/
   opened : Bool := false
   masked : List Nat := []
-  tag : Option Nat := none
+  tag : Option Kind := none
   /-- The known fields. -/
   slots : List (Nat × Val) := []
   deriving DecidableEq, Repr, Inhabited
@@ -220,11 +220,22 @@ def slotsOf : Nat → List Val → List (Nat × Val)
 /-- What `let x := e` does, and what `x` then holds. -/
 def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) → Option Sig) (p : St) (obj : IsObj) :
     Expr → R (St × Val)
-  | .ctor t false _ => .ok (p, .imm (some t))
+  | .ctor t false _ => .ok (p, .imm (some t.1))
   | .ctor t true ys => do
     let vs ← args p ys
     .ok (p.push { own := 1, opened := true, masked := List.range vs.length, tag := some t, slots := slotsOf 0 vs },
       .ref p.objs.length)
+  | .reuse x t ys => do
+    let vs ← args p ys
+    let new : Obj := { own := 1, opened := true, masked := List.range vs.length, tag := some t, slots := slotsOf 0 vs }
+    match ← p.var x with
+    | .ref s =>
+      let o := p.get s
+      if o.immediate then .ok (p.push new, .ref p.objs.length)
+      else if !o.opened then .error s!"the cell of x_{x} is written, and something else may hold it"
+      else if o.tag.all fun k => k.2 ≠ t.2 then .error s!"the cell of x_{x} may be of another size"
+      else .ok (((tidy (noFlags p)).setObj s {}).push new, .ref p.objs.length)
+    | _ => .ok (p.push new, .ref p.objs.length)
   | .proj i x => do
     match ← p.var x with
     | .ref s =>
@@ -246,6 +257,17 @@ def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) �
             else if o.outer then .ok ((p.setObj s o').push { outer := true }, .ref n)
             else .ok ((p.setObj s o').push { lenders := [s] }, .ref n)
     | _ => .error s!"field {i} of x_{x}, not an object, is read"
+  | .elem x => do
+    match ← p.var x with
+    | .ref s => do
+      let p ← close (fuel p) p s
+      let p := tidy p
+      if !alive p s then .error s!"an element of x_{x} is read after it may have been freed"
+      else if !obj then .ok (p, .imm none)
+      else if (p.get s).persistent then .ok (p.push { persistent := true }, .ref p.objs.length)
+      else if (p.get s).outer then .ok (p.push { outer := true }, .ref p.objs.length)
+      else .ok (p.push { lenders := [s] }, .ref p.objs.length)
+    | _ => .error s!"an element of x_{x}, not an object, is read"
   | .scalar x => do
     if aliveV p (← p.var x) then .ok (p, .imm none)
     else .error s!"x_{x} is read after it may have been freed"
@@ -256,7 +278,7 @@ def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) �
   | .pap _ ys => do
     let vs ← args p ys
     let p ← consumeAll (noFlags p) vs
-    .ok ((tidy p).push { own := 1, tag := some 245 }, .ref p.objs.length)
+    .ok ((tidy p).push { own := 1, tag := some (245, 0) }, .ref p.objs.length)
   | .ap f ys => do
     let vs ← args p (.var f :: ys)
     let p ← consumeAll (noFlags p) vs
@@ -299,7 +321,7 @@ def step (sigs : List (String × Sig)) (find : String → List (String × Sig) �
   | .setTag x k => do
     let s ← own1 p x
     let p := tidy (noFlags p)
-    .ok (p.setObj s { p.get s with tag := some k })
+    .ok (p.setObj s { p.get s with tag := (p.get s).tag.map fun t => (k, t.2) })
   | .sset x => do let _ ← own1 p x; .ok p
   | .inc x n => do
     match ← p.var x with

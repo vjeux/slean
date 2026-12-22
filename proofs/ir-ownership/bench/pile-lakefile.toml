@@ -1,0 +1,105 @@
+name = "pile"
+
+[[lean_exe]]
+name = "binarytrees"
+root = "binarytrees"
+
+[[lean_exe]]
+name = "binarytrees_st"
+root = "binarytrees_st"
+
+[[lean_exe]]
+name = "const_fold"
+root = "const_fold"
+
+[[lean_exe]]
+name = "deriv"
+root = "deriv"
+
+[[lean_exe]]
+name = "hashmap"
+root = "hashmap"
+
+[[lean_exe]]
+name = "ilean_roundtrip"
+root = "ilean_roundtrip"
+
+[[lean_exe]]
+name = "io_compute"
+root = "io_compute"
+
+[[lean_exe]]
+name = "iterators"
+root = "iterators"
+
+[[lean_exe]]
+name = "liasolver"
+root = "liasolver"
+
+[[lean_exe]]
+name = "nat_repr"
+root = "nat_repr"
+
+[[lean_exe]]
+name = "parser"
+root = "parser"
+
+[[lean_exe]]
+name = "phashmap"
+root = "phashmap"
+
+[[lean_exe]]
+name = "qsort"
+root = "qsort"
+
+[[lean_exe]]
+name = "rbmap"
+root = "rbmap"
+
+[[lean_exe]]
+name = "rbmap_checkpoint"
+root = "rbmap_checkpoint"
+
+[[lean_exe]]
+name = "rbmap_checkpoint2"
+root = "rbmap_checkpoint2"
+
+[[lean_exe]]
+name = "rbmap_fbip"
+root = "rbmap_fbip"
+
+[[lean_exe]]
+name = "rbmap_library"
+root = "rbmap_library"
+
+[[lean_exe]]
+name = "select"
+root = "select"
+
+[[lean_exe]]
+name = "sigmaIterator"
+root = "sigmaIterator"
+
+[[lean_exe]]
+name = "treemap"
+root = "treemap"
+
+[[lean_exe]]
+name = "unionfind"
+root = "unionfind"
+
+[[lean_exe]]
+name = "xVec3"
+root = "Vec3"
+
+[[lean_exe]]
+name = "xParticle"
+root = "Particle"
+
+[[lean_exe]]
+name = "xLoopState"
+root = "LoopState"
+
+[[lean_exe]]
+name = "xFloatLit"
+root = "FloatLit"

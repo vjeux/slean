@@ -116,7 +116,7 @@ def held (p : St) (α : Nat → V) (a : Nat) : Nat :=
 /-- What the checker knows of object `s`, `o` in state `p`, is so. -/
 structure ObjOk (H : Heap) (F : Nat → List V) (rest : Nat → Nat) (α : Nat → V) (p : St) (s : Nat) (o : Obj) :
     Prop where
-  imm : o.immediate = true → ∃ n, α s = .imm n ∧ ∀ t, o.tag = some t → n = t
+  imm : o.immediate = true → ∃ n, α s = .imm n ∧ ∀ t, o.tag = some t → (n, 0) = t
   pers : o.persistent = true → ∀ a, α s = .ptr a → ∃ c, H a = some c ∧ c.count = 0
   outer : o.outer = true → ∀ a, α s = .ptr a → Prot H F rest a
   lend : ∀ l, l ∈ o.lenders → l < p.objs.length ∧

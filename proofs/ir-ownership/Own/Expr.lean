@@ -46,7 +46,7 @@ theorem push_zero (h : Sat P H F top W gv α e p) {v o} (ho : o.own = 0) (hv : �
   exact ⟨h4, hv a ha, h1⟩
 
 /-- A new object. -/
-theorem alloc_ok (h : Sat P H F top W gv α e p) {a t vs Fa o} (ha : H a = none) (hm : Masked Fa vs)
+theorem alloc_ok (h : Sat P H F top W gv α e p) {a vs Fa o} {t : Kind} (ha : H a = none) (hm : Masked Fa vs)
     (hcnt : ∀ b, cnt b gv' + cnt b Fa ≤ cnt b gv) (ho : o.own = 1) (hF : Fa ≠ vs → o.opened = true)
     (hobj : ObjOk (H.set a (some ⟨1, t, vs⟩)) (upd F a Fa) W.rest (upd α p.objs.length (.ptr a)) (p.push o)
       p.objs.length o) :
@@ -200,15 +200,13 @@ theorem VRel.refnf {n w v} (h : VRel H α n w v) (hw : ∀ t, w ≠ .flag t) (H'
   | gone => trivial
 
 /-- A field of a persistent object, of a borrowed one or of one that is there. -/
-theorem field_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) {s i o a c v} (hs : Alive p s)
-    (ha : α s = .ptr a) (hc : H a = some c) (hv : c.fields[i]? = some v)
+theorem elem_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) {s o a c v} (hs : Alive p s)
+    (ha : α s = .ptr a) (hc : H a = some c) (hmem : v ∈ c.fields)
     (ho : (p.get s).persistent = true ∧ o = { persistent := true } ∨
       (p.get s).opened = false ∧ (p.get s).outer = true ∧ o = { outer := true } ∨
       (p.get s).opened = false ∧ o = { lenders := [s] }) :
-    Sat P H F top W gv (upd α p.objs.length v) e
-      ((p.setObj s { p.get s with slots := (i, .ref p.objs.length) :: (p.get s).slots }).push o) := by
+    Sat P H F top W gv (upd α p.objs.length v) e (p.push o) := by
   have hsl := hs.lt
-  have hmem : v ∈ c.fields := List.mem_iff_getElem?.2 ⟨i, hv⟩
   have hpr : ∀ b, W.priv b → α s ≠ .ptr b := fun b hb => (h.priv b hb).2.2.2.2 s hsl
   -- its references are counted
   have full : (p.get s).opened = false → F a = c.fields := by
@@ -230,7 +228,8 @@ theorem field_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) {s i o a c v} (
     all_goals
       have := refs_pos (F := F) (h.inv.lt hc) (a := b) (by rw [full h2.1]; exact hmem); omega
   have hown : o.own = 0 := by rcases ho with h1 | h1 | h1 <;> simp [h1]
-  have s1 := push_zero h (v := v) (o := o) hown hvp (by
+  refine push_zero h (v := v) (o := o) hown hvp ?_
+  ·
     rcases ho with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2⟩
     · subst h2
       refine ⟨by simp, fun _ b hb => ?_, by simp, by simp, by simp, by simp, by simp [lookup]⟩
@@ -247,7 +246,18 @@ theorem field_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) {s i o a c v} (
       simp at hl; subst hl
       refine ⟨by simp; omega, fun _ b hb => ?_⟩
       simp at hb; subst hb
-      exact ⟨a, by rw [upd_ne _ _ (by omega)]; exact ha, .step (.refl a) (by rw [full h1]; exact hmem)⟩)
+      exact ⟨a, by rw [upd_ne _ _ (by omega)]; exact ha, .step (.refl a) (by rw [full h1]; exact hmem)⟩
+
+/-- The same, the field being remembered. -/
+theorem field_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) {s i o a c v} (hs : Alive p s)
+    (ha : α s = .ptr a) (hc : H a = some c) (hv : c.fields[i]? = some v)
+    (ho : (p.get s).persistent = true ∧ o = { persistent := true } ∨
+      (p.get s).opened = false ∧ (p.get s).outer = true ∧ o = { outer := true } ∨
+      (p.get s).opened = false ∧ o = { lenders := [s] }) :
+    Sat P H F top W gv (upd α p.objs.length v) e
+      ((p.setObj s { p.get s with slots := (i, .ref p.objs.length) :: (p.get s).slots }).push o) := by
+  have hsl := hs.lt
+  have s1 := elem_ok h hd hs ha hc (List.mem_iff_getElem?.2 ⟨i, hv⟩) ho
   rw [St.setObj_push _ _ _ hsl]
   have hg : (p.push o).get s = p.get s := by rw [St.get_push]; simp [Nat.ne_of_lt hsl]
   have := know_ok s1 (s := s) (sl := (i, .ref p.objs.length) :: (p.get s).slots) (by simp; omega) (by

@@ -65,10 +65,13 @@ inductive V where
   | ptr (a : Nat)
   deriving DecidableEq, Repr, Inhabited
 
-/-- An object: its count (0: persistent, never counted), its tag, and the values it holds. -/
+/-- What a cell was made as: the constructor's index, and the size of the cell. -/
+abbrev Kind := Nat × Nat
+
+/-- An object: its count (0: persistent, never counted), its kind, and the values it holds. -/
 structure Cell where
   count : Nat
-  tag : Nat
+  tag : Kind
   fields : List V
 
 abbrev Heap := Nat → Option Cell
@@ -332,7 +335,7 @@ theorem HInv.refs_alloc {H F top} {held : Nat → Nat} {a} (h : HInv H F top hel
   have h1 := refs_upd (F := F) (top := max top (a + 1)) (a := a) Fa (by omega) b
   rw [h.dead a ha, refs_top h (m := max top (a + 1)) (by omega)] at h1; simpa using h1
 
-theorem HInv.alloc {H F top} {held held' : Nat → Nat} {a t vs Fa} (h : HInv H F top held) (ha : H a = none)
+theorem HInv.alloc {H F top} {held held' : Nat → Nat} {a vs Fa} {t : Kind} (h : HInv H F top held) (ha : H a = none)
     (hm : Masked Fa vs) (hle : ∀ b, held' b + cnt b Fa ≤ held b)
     (hf : ∀ b d, H b = some d → F b ≠ d.fields → 0 < held' b) :
     HInv (H.set a (some ⟨1, t, vs⟩)) (upd F a Fa) (max top (a + 1))

@@ -6,12 +6,17 @@ namespace Dump
 def isObj (t : String) : Bool := t == "obj" || t == "tobj"
 def arg : IrOwnership.Arg → Arg | .var x => .var x | .erased => .erased
 def param (p : IrOwnership.Param) : Param := ⟨p.x, p.borrow, isObj p.ty⟩
+/-- The constructor's index, and the bytes of its cell (none for a tagged scalar). -/
+def kind (c : IrOwnership.Ctor) : Kind := (c.cidx, if c.isRef then 8 + 8 * (c.size + c.usize) + c.ssize else 0)
 def expr (t : String) : IrOwnership.Expr → Option Expr
-  | .ctor c ys => some (.ctor c.cidx c.isRef (ys.map arg))
-  | .reset .. | .reuse .. => none
+  | .ctor c ys => some (.ctor (kind c) c.isRef (ys.map arg))
+  | .reset .. => none
+  | .reuse x _ c ys => some (.reuse x (kind c) (ys.map arg))
   | .proj i x => some (.proj i x)
   | .uproj _ x | .sproj _ _ x | .unbox x => some (.scalar x)
   | .fap f [] => some (.const f)
+  -- a read of an array's element, which it does not count
+  | .fap "Array.getInternalBorrowed" [_, .var x, _, _] | .fap "Array.ugetBorrowed" [_, .var x, _, _] => some (.elem x)
   | .fap f ys => some (.call f (ys.map arg))
   | .pap f ys => some (.pap f (ys.map arg))
   | .ap f ys => some (.ap f (ys.map arg))
@@ -33,7 +38,7 @@ partial def instr : IrOwnership.Instr → Option Instr
   | .del x => some (.del x)
 partial def term : IrOwnership.Term → Option Term
   | .case x _ as => return .case x (← as.mapM fun
-      | .ctor c b => return .ctor c.cidx c.isRef (← body b)
+      | .ctor c b => return .ctor (kind c) c.isRef (← body b)
       | .default b => return .default (← body b))
   | .ret a => some (.ret (arg a))
   | .jmp j ys => some (.jmp j (ys.map arg))
