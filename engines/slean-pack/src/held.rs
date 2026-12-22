@@ -1,7 +1,7 @@
-//! spec 017 FR45, FR54 (DEC-9): where a module is held natively, as `lean` finds it (a package pack
-//! of its search-path directory, else its own `.slean`, a module pack, when its `.olean` does not
-//! exist), and what Lake's native builds read of it: its part files, its content id and Lake's
-//! hashes of its parts.
+//! spec 017 FR45, FR54 (DEC-9): where a module is held natively, as `lean` finds it ([`own_by`]'s
+//! order: its `.olean` files, its own `.slean`, a module pack, else a package pack of its
+//! search-path directory), and what Lake's native builds read of it: its part files, its content id
+//! and Lake's hashes of its parts.
 
 use crate::adapter;
 use std::path::{Path, PathBuf};
@@ -24,57 +24,160 @@ impl Held {
     }
 }
 
-/// The module with key `name` ([`slean_base::modname`]) of the search-path directory `dir`, as `lean`
-/// reads it: its own `.slean` when its `.olean` does not exist, else a package pack of `dir`
-/// holding it (spec 017 DEC-12: a module's own pack overrides the package pack of its directory,
-/// an installed package's module edited in place; spec 031 FR106: what a recorded `lake build`
-/// looked for observed, absent ones included).
-pub fn find(dir: &Path, name: &str) -> Option<Held> {
-    let exists = |p: &Path| slean_base::observe::exists(p);
-    find_by(dir, name, exists, |p| slean_base::observe::is_file(p))
+/// What the files beside a module's `.olean` path say of the packs that may hold it ([`own_by`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Own {
+    /// The module is its own `.slean`, a module pack.
+    Pack(PathBuf),
+    /// No pack is the module: its `.olean` files are there, or a `.slean` holding nothing
+    /// ([`hide`]).
+    Apart,
+    /// Nothing: a package pack of its directory may hold it.
+    Unsaid,
 }
 
-/// [`find`] for a reader whose questions are none of a recorded build's (the compiler of a module's
-/// IR, `leanchecker`): it asks the file system unobserved.
-pub fn find_unobserved(dir: &Path, name: &str) -> Option<Held> {
-    find_by(dir, name, Path::exists, Path::is_file)
-}
-
-/// The one place that says which of the packs holding a module is the module: a package pack holds
-/// the version its last compaction or install brought, the module's own pack the one its last build
-/// wrote. (slean-ir looked with an order of its own, the package's first. Past 64 modules a package's
-/// edits are packs of their own beside its package pack: its programs and its ahead-of-time
-/// library, and so `native_decide`, kept the code from before every edit, Dec 21.)
-fn find_by(
-    dir: &Path,
-    name: &str,
+/// The one place that says which of the files holding a module is the module, which every reader
+/// asks (with its own view of the file system): the last written.
+/// - Its `.olean` files, `olean` the first: a build that writes a pack removes them, so they are a
+///   later build's, stock Lean's or one under `SLEAN_PACK=0`.
+/// - Else its own `.slean`, which its last build wrote, or nothing, while it has no outputs
+///   ([`hide`]).
+/// - Else ([`Own::Unsaid`]) a package pack, which holds the version its install brought.
+///
+/// (Dec 21: slean-ir had the package's first: programs and native code kept the code from before
+/// every edit. All readers had it before the `.olean` files: what stock Lean had built since was
+/// never read.)
+pub fn own_by(
+    olean: &Path,
     exists: impl Fn(&Path) -> bool,
-    is_file: impl Fn(&Path) -> bool,
-) -> Option<Held> {
-    let olean = slean_base::modname::path(dir, name, "olean");
-    if !exists(&olean)
-        && let Some(own) = own_by(&olean, is_file)
-    {
-        return Some(own);
+    is_pack: impl Fn(&Path) -> bool,
+) -> Own {
+    let own = olean.with_extension("slean");
+    if exists(olean) {
+        Own::Apart
+    } else if is_pack(&own) {
+        Own::Pack(own)
+    } else if exists(&own) {
+        Own::Apart
+    } else {
+        Own::Unsaid
     }
-    adapter::package_pack_holding(dir, name).map(Held::Package)
 }
 
-/// The module pack beside the `.olean` path `olean`, when there is one (in RAM under spec 017
-/// DEC-13 in-memory build mode, or on disk).
-fn own_by(olean: &Path, is_file: impl Fn(&Path) -> bool) -> Option<Held> {
-    let own = olean.with_extension("slean");
-    if crate::mem_store::is_enabled() && crate::mem_store::global().contains_path(&own) {
-        return Some(Held::Own(own));
-    }
-    if !is_file(&own) {
-        return None;
-    }
+/// [`own_by`] as the file system is, unobserved.
+pub(crate) fn own_of(olean: &Path) -> Own {
+    own_by(olean, Path::exists, |p| p.is_file() && starts_a_pack(p))
+}
+
+/// [`own_by`] as the file system is, what it asks observed (spec 031 FR106: what a recorded `lake
+/// build` looked for, absent files included), and with the modules held in RAM (spec 017 DEC-13's
+/// in-memory build mode).
+pub(crate) fn own_observed(olean: &Path) -> Own {
+    let is_pack = |p: &Path| {
+        crate::mem_store::is_enabled() && crate::mem_store::global().contains_path(p)
+            || slean_base::observe::is_file(p) && starts_a_pack(p)
+    };
+    own_by(olean, |p| slean_base::observe::exists(p), is_pack)
+}
+
+/// Whether the file at `path` starts as a pack does.
+fn starts_a_pack(path: &Path) -> bool {
     let mut magic = [0u8; 8];
-    std::fs::File::open(&own)
+    std::fs::File::open(path)
         .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut magic))
-        .ok()?;
-    crate::raw::is_pack(&magic).then_some(Held::Own(own))
+        .is_ok()
+        && crate::raw::is_pack(&magic)
+}
+
+/// The module with key `name` ([`slean_base::modname`]) of the search-path directory `dir`, as `lean`
+/// reads it ([`own_by`]), when a pack holds it ([`own_observed`]).
+pub fn find(dir: &Path, name: &str) -> Option<Held> {
+    find_among(dir, name, &[])
+}
+
+/// [`find`], a package pack one of `dir`'s, else of `others`' (a CDN install's, in another package of
+/// the workspace).
+pub fn find_among(dir: &Path, name: &str, others: &[PathBuf]) -> Option<Held> {
+    match own_observed(&slean_base::modname::path(dir, name, "olean")) {
+        Own::Pack(own) => Some(Held::Own(own)),
+        Own::Apart => None,
+        Own::Unsaid => std::iter::once(dir)
+            .chain(others.iter().map(PathBuf::as_path))
+            .find_map(|d| adapter::package_pack_holding(d, name).map(Held::Package)),
+    }
+}
+
+/// [`find`] for a reader whose questions are none of a recorded build's (the
+/// compiler of a module's IR, `leanchecker`): it asks the file system unobserved.
+pub fn find_unobserved(dir: &Path, name: &str) -> Option<Held> {
+    match own_of(&slean_base::modname::path(dir, name, "olean")) {
+        Own::Pack(own) => Some(Held::Own(own)),
+        Own::Apart => None,
+        Own::Unsaid => adapter::package_pack_holding(dir, name).map(Held::Package),
+    }
+}
+
+/// spec 017 DEC-12: takes the module `name` of `dir` out of the package pack holding it, which
+/// nothing removes a module from: a `.slean` of its own that holds nothing hides it, from the
+/// removal of the module's outputs, before Lake builds it again, until the build writes the module
+/// there. (Its version before stayed there to be imported once the build had failed, beside the new
+/// version of what it imports: `False` followed from the two, with no axiom, Dec 21.)
+pub fn hide(dir: &Path, name: &str) -> std::io::Result<()> {
+    if adapter::package_pack_holding(dir, name).is_none() {
+        return Ok(());
+    }
+    let own = slean_base::modname::path(dir, name, "slean");
+    if let Some(parent) = own.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    slean_base::observe::mutate("write", &own);
+    // (a new file: one there may be mapped)
+    match std::fs::File::create_new(&own) {
+        Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// Whether stock Lake has tried to build the module whose `.olean` path is `olean` since `pack`,
+/// which holds it, was written: before it runs `lean`, it writes the module's `.setup.json`. With no
+/// `.olean` files there, that build failed, and stock Lean then has no such module: it removes
+/// every output it knows of first, and a pack is none. (An install writes setup files too, as old
+/// as the publisher's build.) A copy that keeps no times may say so of any module: only an import
+/// that also reads `.olean` files asks, and [`settle`] takes it back.
+pub fn tried_since(olean: &Path, pack: &Path) -> bool {
+    let at = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    match (setup_file(olean).and_then(|s| at(&s)), at(pack)) {
+        (Some(tried), Some(written)) => tried > written,
+        _ => false,
+    }
+}
+
+/// The module whose `.olean` path is `olean` is `pack`'s after all, its build up to date with its
+/// source and imports: its setup file, when it is newer ([`tried_since`]), is made as old.
+pub fn settle(olean: &Path, pack: &Path) -> std::io::Result<()> {
+    if tried_since(olean, pack)
+        && let Some(setup) = setup_file(olean)
+    {
+        let written = std::fs::metadata(pack)?.modified()?;
+        std::fs::File::options()
+            .append(true)
+            .open(setup)?
+            .set_modified(written)?;
+    }
+    Ok(())
+}
+
+/// Lake's `.setup.json` of the module whose `.olean` path is `olean`: `<build>/ir/A/B.setup.json`
+/// for `<build>/lib/lean/A/B.olean`.
+fn setup_file(olean: &Path) -> Option<PathBuf> {
+    let lib = olean.ancestors().find(|d| d.ends_with("lib/lean"))?;
+    let build = lib.parent()?.parent()?;
+    Some(
+        build
+            .join("ir")
+            .join(olean.strip_prefix(lib).ok()?)
+            .with_extension("setup.json"),
+    )
 }
 
 /// The part files of the module `name` where it is held, made from the pack's rows: `(suffix,

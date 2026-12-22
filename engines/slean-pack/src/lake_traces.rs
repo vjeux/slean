@@ -20,6 +20,7 @@
 
 use crate::format::{Codec, SectionKind};
 use crate::format::{DIR_ENTRY_LEN, HEADER_LEN, MAGIC as PACK_MAGIC, REVISION, SECTION_ALIGN};
+use crate::held::Own;
 use slean_base::sync::{Arc, Mutex};
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -436,8 +437,8 @@ impl From<Option<Records>> for State {
 struct Packs {
     by_path: HashMap<PathBuf, Cell>,
     by_file: HashMap<(u64, u64), Cell>,
-    /// Whether a module's own `.slean` exists, by its path.
-    own: HashMap<PathBuf, bool>,
+    /// What a module's own files say of the packs that may hold it, by its own `.slean`'s path.
+    own: HashMap<PathBuf, Own>,
 }
 
 /// A file's identity (its device and inode), where the platform has one.
@@ -539,32 +540,21 @@ pub(crate) fn invalidate_dir(lib_dir: &Path) {
     }
 }
 
-/// The pack holding the record at `path`, and its key there: the module's own `.slean` when it has
-/// one (with a slot), else the local `<pkg>.package.slean` or CDN `cdn.package.slean` (with a slot).
+/// The pack holding the record at `path`, and its key there: the module's own `.slean` when the
+/// module is that (with a slot), else the local `<pkg>.package.slean` or CDN `cdn.package.slean`
+/// (with a slot). None when the module is its `.olean` files (`crate::held::own_by`): the records of
+/// the build that wrote those are files too. (Read from the `.slean` an earlier build of slean's had
+/// left, they said that stock Lake's later files were up to date with that build's source, Dec 21.)
 fn holder(path: &Path) -> Option<(Holder, String)> {
     let (build, pkg, rel) = split(path)?;
     let module = module_of(&rel)?;
     for h in packs_of(&build, &pkg, module) {
         match h {
-            Holder::Own(own) => {
-                let known = PACKS
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .as_ref()
-                    .and_then(|p| p.own.get(&own).copied());
-                let exists = known.unwrap_or_else(|| {
-                    let exists = slean_base::observe::metadata(&own).is_ok();
-                    let mut packs = PACKS.lock().unwrap_or_else(|e| e.into_inner());
-                    packs
-                        .get_or_insert_with(Packs::default)
-                        .own
-                        .insert(own.clone(), exists);
-                    exists
-                });
-                if exists {
-                    return records_of(&own, false).map(|_| (Holder::Own(own), rel));
-                }
-            }
+            Holder::Own(own) => match own_files(&own) {
+                Own::Pack(own) => return records_of(&own, false).map(|_| (Holder::Own(own), rel)),
+                Own::Apart => return None,
+                Own::Unsaid => {}
+            },
             Holder::Package(pack) => {
                 if records_of(&pack, true).is_some() {
                     return Some((Holder::Package(pack), format!("{pkg}/{rel}")));
@@ -573,6 +563,20 @@ fn holder(path: &Path) -> Option<(Holder, String)> {
         }
     }
     None
+}
+
+/// What the files of the module whose own `.slean` would be `own` say of the packs that may hold it,
+/// asked once until its records are written again ([`write`]).
+fn own_files(own: &Path) -> Own {
+    let packs = || PACKS.lock().unwrap_or_else(|e| e.into_inner());
+    let known = packs().as_ref().and_then(|p| p.own.get(own).cloned());
+    known.unwrap_or_else(|| {
+        let says = crate::held::own_observed(&own.with_extension("olean"));
+        let mut packs = packs();
+        let packs = packs.get_or_insert_with(Packs::default);
+        packs.own.insert(own.to_path_buf(), says.clone());
+        says
+    })
 }
 
 /// The cell of a pack's records, read on first use (once for the links of one file when
@@ -1031,6 +1035,14 @@ mod tests {
                 (lib.join("A/C.trace"), b"cdn c".to_vec()),
             ]
         );
+        // Built again as `.olean` files, by stock Lake: its records are files, not those of the build
+        // before, in its own `.slean`.
+        std::fs::write(lib.join("A/B.olean"), b"stock Lean's").unwrap();
+        std::fs::write(&b_trace, b"stock Lake's").unwrap();
+        forget();
+        assert!(!held(&b_trace) && get(&b_trace).is_none());
+        assert!(!put(&b_trace, b"built") && !clear(&b_trace));
+        assert_eq!(std::fs::read(&b_trace).unwrap(), b"stock Lake's");
         // A module of no pack (the root package's, `.olean` files): Lake's files.
         let root = d.join("ws/.lake/build/lib/lean");
         std::fs::create_dir_all(&root).unwrap();

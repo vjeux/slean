@@ -6206,6 +6206,108 @@ pub fn run(args: &Args) -> Result<(), String> {
         turns_wrong.is_empty(),
         turns_wrong.join("\n"),
     );
+    // 94. A module with no outputs is not imported, whatever pack holds an older version of it, and
+    // one stock Lean built is read (spec 017 DEC-12, FR61). Red first, each: a module whose rebuild
+    // failed was read from its package's pack, and one stock Lake's failed on from its own; `boom`
+    // followed from its old version and the new one of what it imports, with no axiom. An edit
+    // built by stock Lean was never read, nor by slean's next build.
+    let removed = scratch.join("failed-rebuild");
+    let _ = std::fs::remove_dir_all(&removed);
+    self::write(
+        &removed.join("lakefile.toml"),
+        "name = \"fr\"\ndefaultTargets = [\"Fr\"]\n[[lean_lib]]\nname = \"Fr\"\nglobs = [\"Fr.+\"]\n",
+    )?;
+    self::write(
+        &removed.join("lean-toolchain"),
+        "leanprover/lean4:v4.36.0\n",
+    )?;
+    // (more modules than an earlier slean kept as files of their own)
+    for i in 1..=66 {
+        self::write(&removed.join(format!("Fr/M{i}.lean")), "prelude\n")?;
+    }
+    let removed_lib = removed.join(".lake/build/lib/lean");
+    let merged = slean_pack::local_pack::package_pack_path(&removed_lib, "failed-rebuild");
+    let mut removed_wrong = Vec::new();
+    // Each build: the values `Step` and `User` state (it fails when they differ), whether stock Lake
+    // runs it, and whether the package's modules are then merged into one pack.
+    for (step_value, user_value, stock, merge) in [
+        (3, 3, false, true),
+        (4, 3, false, false),
+        (4, 4, false, false),
+        (5, 5, true, false),
+        (5, 5, false, false),
+        (6, 5, false, false),
+        (6, 6, false, false),
+        (7, 6, true, false),
+        (6, 6, false, false),
+        // (each back at the text of its last build, after the other built an edited one)
+        (8, 8, true, false),
+        (9, 9, false, false),
+        (8, 8, true, false),
+        (9, 9, false, false),
+    ] {
+        let state = |module: &str, text: String| self::write(&removed.join(module), &text);
+        state(
+            "Fr/Step.lean",
+            format!(
+                "def Fr.limit : Nat := {step_value}\n\
+                 theorem Fr.limit_eq : Fr.limit = {step_value} := rfl\n"
+            ),
+        )?;
+        state(
+            "Fr/User.lean",
+            format!(
+                "import Fr.Step\nimport Fr.M1\n\
+                 theorem Fr.user : Fr.limit = {user_value} := Fr.limit_eq\n"
+            ),
+        )?;
+        state(
+            "Boom.lean",
+            "import Fr.User\n#eval Fr.limit\n\
+             theorem boom : False := absurd (Fr.user.symm.trans Fr.limit_eq) (by decide)\n\
+             #print axioms boom\n"
+                .to_string(),
+        )?;
+        let consistent = step_value == user_value;
+        let env = if stock { REFERENCE } else { native_env[0] };
+        let built = run_in(&removed, &lake, &["build"], &[env])?;
+        let one_pack = merged.exists();
+        let read = run_in(&removed, &lake, &["env", "lean", "Boom.lean"], &native_env)?;
+        // (stock Lean reads what stock Lake built, whatever slean had built before)
+        let theirs = if stock && consistent {
+            run_in(&removed, &lake, &["env", "lean", "Boom.lean"], &[REFERENCE])?.out
+        } else {
+            step_value.to_string()
+        };
+        let right = if consistent {
+            [&read.out, &theirs]
+                .iter()
+                .all(|said| said.lines().any(|l| l == step_value.to_string()))
+        } else {
+            read.out.contains("of module Fr.User does not exist")
+        };
+        let first = merge && one_pack;
+        if (built.code == 0) != consistent || !right || first || read.out.contains("any axioms") {
+            removed_wrong.push(format!(
+                "{} built `Step` at {step_value} with `User` at {user_value}: exit {}, one pack: \
+                 {one_pack}; slean's `lean`:\n{}{}",
+                if stock { "stock Lake" } else { "slean" },
+                built.code,
+                read.out,
+                read.err
+            ));
+        }
+        if merge {
+            let none = slean_pack::lake_traces::Records::new();
+            slean_pack::local_pack::compact_package(&removed_lib, "failed-rebuild", &[], &none)?;
+        }
+    }
+    step(
+        94,
+        "a module with no outputs is not imported, and stock Lean's are read (spec 017 DEC-12)",
+        removed_wrong.is_empty(),
+        removed_wrong.join("\n"),
+    );
     // 91. A build restores from the artifact cache the version of a module its source has (spec
     // 031 FR60), whatever other version shares its public part: see [`restored_versions`].
     let versions_wrong = restored_versions(&scratch.join("versions"), &lake, native_env[0])?;

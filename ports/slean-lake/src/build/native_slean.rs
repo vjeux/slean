@@ -111,6 +111,16 @@ pub fn held(m: &Obj) -> Option<(Held, String, Vec<PathBuf>)> {
     Some((h, name, dirs))
 }
 
+/// spec 017 DEC-12: module `m`, whose outputs were removed, out of the package pack holding it, if one
+/// does (`slean_pack::held::hide`).
+pub fn hide(m: &Obj) -> std::io::Result<()> {
+    let lib = path(&crate::config::package::lean_lib_dir(md::module_pkg(m)));
+    match dotted(&lib, &path(&md::olean_file(m.clone()))) {
+        Some(name) => slean_files::hide(&lib, &name),
+        None => Ok(()),
+    }
+}
+
 /// The `.slean` path `lean -o` writes module `m` to in native mode, in place of its `.olean`.
 pub fn output_file(olean: &FilePath) -> FilePath {
     FilePath::mk(LString::new(

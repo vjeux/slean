@@ -829,14 +829,19 @@ pub fn read_module_data_parts_of_mod(
         }
         // a part slean serves only as a file (spec 017 FR45), or none
         if !slean_init::system::init::system::io::path_exists(&m_file) {
-            return Err(user_error(&format!(
-                "object file '{}' of module {} does not exist",
-                m_file.to_string().as_str(),
-                name_string(&m)
-            )));
+            return Err(no_object_file(&m_file, &m));
         }
     }
     Ok(read_parts_summarized(&m_file, usize::MAX)?.0)
+}
+
+/// Lean's error for a module `m` whose `.olean` path `m_file` names no file.
+fn no_object_file(m_file: &FilePath, m: &Name) -> IoError {
+    user_error(&format!(
+        "object file '{}' of module {} does not exist",
+        m_file.to_string().as_str(),
+        name_string(m)
+    ))
 }
 
 /// spec 017 FR44: whether the file system itself has `p` (following symbolic links), the test
@@ -1205,6 +1210,8 @@ struct Core<'a> {
     /// spec 015 FR52: the modules in the closure only because a native import's code reaches them
     /// (their IR only): an import that reaches one gives it its flags as to a new module.
     closure_only: std::cell::RefCell<slean_leanobj::fx::FxHashSet<NameKey>>,
+    /// Whether a module was read from `.olean` files the import found ([`Core::refuse_failed`]).
+    oleans: std::cell::Cell<bool>,
 }
 
 /// A module name as a hash map key: its cached hash and `Name.beq`, without making a string of it.
@@ -1283,12 +1290,44 @@ impl Core<'_> {
                     .collect();
                 (parts, sums)
             }
-            _ => read_parts_of_mod_summarized(i.module().clone(), reads(3))?,
+            _ => {
+                let (parts, sums) = read_parts_of_mod_summarized(i.module().clone(), reads(3))?;
+                if !sums.is_empty() {
+                    self.oleans.set(true);
+                }
+                (parts, sums)
+            }
         };
         if noted {
             self.note_summaries(i.module(), sums);
         }
         Ok(parts)
+    }
+    /// spec 017 DEC-12: refuses, as stock Lean does, a module that stock Lake has tried to build
+    /// since the pack holding it was written, and failed to (`slean_pack::held::tried_since`): its
+    /// version there may be of an older version of an import (`False` followed from the two, with no
+    /// axiom, Dec 21). Stock Lake had built the modules it imports, so an import that reads no
+    /// `.olean` file asks nothing.
+    fn refuse_failed(&self) -> Result<(), IoError> {
+        if !self.oleans.get() {
+            return Ok(());
+        }
+        for m in self.st.get().module_names().iter() {
+            let Some(read) = self.lookup(m) else { continue };
+            let Some(part) = read.parts().iter().next() else {
+                continue;
+            };
+            let file = part.snd().file_path().to_string();
+            let pack = std::path::Path::new(file.as_str());
+            if pack.extension().is_none_or(|x| x != "slean") || self.find_arts(m).is_some() {
+                continue;
+            }
+            let olean = crate::data::util::path::find_olean(m.clone())?;
+            if slean_pack::held::tried_since(olean.to_string().as_str().as_ref(), pack) {
+                return Err(no_object_file(&olean, m));
+            }
+        }
+        Ok(())
     }
     fn note_summaries(&self, m: &Name, sums: PartSummaries) {
         self.summaries.borrow_mut().insert(NameKey(m.clone()), sums);
@@ -1713,8 +1752,10 @@ pub fn import_modules_core(
         stub: crate::env::session_base::prepare_stub(),
         ir_closure: Default::default(),
         closure_only: Default::default(),
+        oleans: Default::default(),
     };
     core.go(imports, true, is_exported, true, false, false)?;
+    core.refuse_failed()?;
     // spec 017 FR27: the summaries the walk made, to their libraries' logs.
     slean_olean::summary::flush();
     let [(t_data, n_data), (t_ir, n_ir)] = core.loads.get();

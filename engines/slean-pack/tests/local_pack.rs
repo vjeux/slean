@@ -1,5 +1,5 @@
 //! spec 017 DEC-13: local package pack compaction, module-override deduplication, record
-//! preservation (`PartHashes`, `LakeTraces`; no `ProofCache`), merges of overlays,
+//! preservation (`PartHashes`, `LakeTraces`; no `ProofCache`), which file of a module is the module,
 //! incremental tiny-overlay flushing, and memory-budget spilling.
 
 use slean_olean::image::{Image, Part};
@@ -868,4 +868,76 @@ fn a_module_s_contents_outlive_the_merge_into_a_package_pack() {
     assert!(held::contents(&other, [0; 5]).is_none());
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&lib);
+}
+
+/// spec 017 DEC-12: of the files holding a module, the last written is the module, for every reader:
+/// its `.olean` files, else its own `.slean`, else its package's pack; and once its outputs are
+/// removed to build it again, none is, its version in the package's pack neither.
+#[test]
+fn the_last_written_of_a_module_s_files_is_the_module() {
+    use slean_pack::held::{self, Held};
+    let lib = tmp_dir("order");
+    std::fs::create_dir_all(lib.join("P")).unwrap();
+    for (dotted, file) in [("P.M", "P/M.slean"), ("P.N", "P/N.slean")] {
+        let (raw, _) = make_module_pack(dotted, 1, None, None);
+        std::fs::write(lib.join(file), raw).unwrap();
+    }
+    let stats = local_pack::compact_package(&lib, "P", &[], &Records::new()).unwrap();
+    let (olean, own) = (lib.join("P/M.olean"), lib.join("P/M.slean"));
+    let found = |want: Option<Held>| {
+        assert_eq!(held::find(&lib, "P.M"), want);
+        assert_eq!(held::find_unobserved(&lib, "P.M"), want);
+        assert_eq!(
+            adapter::held_part_identity(&olean).is_some(),
+            want.is_some()
+        );
+    };
+    let package = Held::Package(stats.pack_path);
+    found(Some(package.clone()));
+    held::hide(&lib, "P.M").unwrap();
+    found(None);
+    assert_eq!(held::find(&lib, "P.N"), Some(package));
+    let (again, _) = make_module_pack("P.M", 2, None, None);
+    std::fs::write(&own, again).unwrap();
+    found(Some(Held::Own(own)));
+    std::fs::write(&olean, b"stock Lean's").unwrap();
+    found(None);
+    // Nothing is left for a module no package pack holds.
+    held::hide(&lib, "P.Q").unwrap();
+    assert!(!lib.join("P/Q.slean").exists());
+    let _ = std::fs::remove_dir_all(&lib);
+}
+
+/// spec 017 DEC-12: a build of stock Lake's that failed on a module a pack holds is told by the
+/// setup file it wrote, newer than the pack, until a build finds the pack's version up to date. An
+/// installed setup file, as old as the publisher's build, tells nothing.
+#[test]
+fn a_build_stock_lake_failed_is_told_by_its_setup_file() {
+    use slean_pack::held::{settle, tried_since};
+    let build = tmp_dir("tried");
+    let (olean, pack) = (
+        build.join("lib/lean/P/M.olean"),
+        build.join("lib/lean/P/M.slean"),
+    );
+    let setup = build.join("ir/P/M.setup.json");
+    for f in [&pack, &setup] {
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+    }
+    std::fs::write(&pack, make_module_pack("P.M", 1, None, None).0).unwrap();
+    assert!(!tried_since(&olean, &pack), "no setup file");
+    std::fs::write(&setup, "{}").unwrap();
+    let written = std::fs::metadata(&pack).unwrap().modified().unwrap();
+    let wrote_setup = |at| {
+        let f = std::fs::File::options().append(true).open(&setup).unwrap();
+        f.set_modified(at).unwrap();
+    };
+    let day = std::time::Duration::from_secs(86400);
+    wrote_setup(written - day);
+    assert!(!tried_since(&olean, &pack), "an install's");
+    wrote_setup(written + day);
+    assert!(tried_since(&olean, &pack));
+    settle(&olean, &pack).unwrap();
+    assert!(!tried_since(&olean, &pack), "settled");
+    assert_eq!(std::fs::read(&setup).unwrap(), b"{}");
+    let _ = std::fs::remove_dir_all(&build);
 }

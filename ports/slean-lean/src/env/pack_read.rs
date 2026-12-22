@@ -1042,6 +1042,12 @@ pub fn is_package_pack(path: &Path) -> bool {
     crate::env::fs_view::pack_header(path).is_some_and(|h| h.package)
 }
 
+/// What the files of the module whose `.olean` path is `olean` say of the packs that may hold it
+/// (spec 017 DEC-12, every reader's order), as the import sees the file system.
+pub fn own_files(olean: &Path) -> slean_pack::held::Own {
+    slean_pack::held::own_by(olean, crate::env::fs_view::exists, is_pack_file)
+}
+
 /// spec 017 FR54: the package pack that holds the module whose `.olean` path (as `findOLean` gives
 /// it) is `olean`: one of the packs of the nearest directory above it that has package packs, the
 /// module named by the path below that directory; `None` when none holds it.
@@ -1051,8 +1057,8 @@ pub fn holder_of(olean: &Path) -> Option<PathBuf> {
 
 /// [`holder_of`] with the module's row in the pack.
 fn holder_row(olean: &Path) -> Option<(PathBuf, u32)> {
-    // spec 017 DEC-12: no package pack holds a module whose own pack is beside its `.olean`
-    if !crate::env::fs_view::exists(olean) && is_pack_file(&olean.with_extension("slean")) {
+    // spec 017 DEC-12: no package pack holds a module whose own files are there
+    if own_files(olean) != slean_pack::held::Own::Unsaid {
         return None;
     }
     let mut dir = olean.parent();
@@ -2419,19 +2425,16 @@ slean_base::session_cache! {
     static WALKED: std::cell::RefCell<HashMap<String, Walked>> = Default::default();
 }
 
-/// The number of the process's threads (`/proc/self/task`), 1 where it cannot be read.
-/// The pack holding module `m` whose `.olean` path is `olean`, and its module row: its own `.slean`
-/// beside the `.olean` when there is no `.olean` file, else a package pack of the search-path
-/// directory its root resolves to (spec 017 FR54, DEC-12's order).
+/// The pack holding module `m` whose `.olean` path is `olean`, and its module row: its own, else a
+/// package pack of the search-path directory its root resolves to (spec 017 FR54, DEC-12's order).
 fn locate(m: &Name, olean: &Path) -> Option<(PathBuf, u32)> {
     let name = crate::env::native_slean::dotted(m)?;
     let s = olean.to_string_lossy();
     let dir = s.get(..s.len().checked_sub(name.len() + ".olean".len() + 1)?)?;
-    // spec 017 DEC-12: the module's own pack, when no `.olean` is beside it, overrides the package
-    // packs of its directory (an installed package's module edited in place)
-    let own = olean.with_extension("slean");
-    if !crate::env::fs_view::exists(olean) && is_pack_file(&own) {
-        return Some((own, 0));
+    match own_files(olean) {
+        slean_pack::held::Own::Pack(own) => return Some((own, 0)),
+        slean_pack::held::Own::Apart => return None,
+        slean_pack::held::Own::Unsaid => {}
     }
     for path in package_packs(Path::new(dir)).iter() {
         if let Ok(p) = PackMat::open(path)
