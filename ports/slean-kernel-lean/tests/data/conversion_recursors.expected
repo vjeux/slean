@@ -1,0 +1,17 @@
+control_same_term: accept
+control_false: reject
+control_reduces: reject
+same_regular_def: accept
+two_regular_defs: accept
+two_regular_defs_sym: accept
+same_abbrev: accept
+same_opaque_hints: accept
+direct_recursors: accept
+direct_recursors_sym: accept
+def_against_recursor: accept
+abbrev_against_def: accept
+proj_same_def: accept
+proj_two_defs: accept
+proj_same_abbrev: accept
+proj_direct: accept
+under_succ_two_defs: accept

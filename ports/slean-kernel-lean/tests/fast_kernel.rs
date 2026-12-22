@@ -903,11 +903,9 @@ fn the_fast_kernel_forgets_freed_regions() {
     }
 }
 
-/// spec 014 FR31: a declaration the fast kernel rejects is reported as its rejection, though Lean's
-/// kernel, counting its heartbeats, would stop with a deterministic timeout first (`fib_big`, Lean's
-/// tests/elab/kernel_maxheartbeats; spec 001 DEC-6: both reject, the oracle compares verdicts); an
-/// inductive block Lean's kernel times out on, whose field's type reduces `fib 10000`, is decided
-/// in time (FR39: no heartbeat parity).
+/// spec 014 FR31: a declaration Lean v4.37.0's kernel stops on with a deterministic timeout (`fib_big`,
+/// Lean's tests/elab/kernel_maxheartbeats, and an inductive block whose field's type reduces `fib
+/// 10000`) is one here too, with its message; one it decides in time is decided.
 #[test]
 fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
     let Some(lean) = lean() else {
@@ -924,14 +922,7 @@ fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
         HEARTBEATS,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    let reference = verdicts(&expected(HEARTBEATS));
-    let block = "fast_kernel_heartbeats.lean:27:0";
-    let want: Vec<&str> = reference.lines().filter(|l| *l != block).collect();
-    assert_eq!(verdicts(&nbe).lines().collect::<Vec<_>>(), want, "{nbe}");
-    assert!(
-        nbe.contains("heartbeats.lean:14:0: error: (kernel) declaration type mismatch, 'fib_big'"),
-        "{nbe}"
-    );
+    assert_eq!(nbe, expected(HEARTBEATS));
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
     for l in census_lines(&census) {
@@ -1217,4 +1208,82 @@ fn an_exception_on_the_checked_terms_prints_lean_s_terms() {
         ),
         expected
     );
+}
+
+/// The test files of spec 014 FR83, `conversion_<name>.lean`: each prints one line a declaration, its
+/// label and the kernel's verdict, and `<file>.expected` holds what stock Lean v4.37.0 prints.
+const CONVERSIONS: [&str; 5] = ["recursors", "projections", "closed", "lazy_delta", "shared"];
+
+/// The verdict (`accept` or `reject`) `lean`'s kernel gives declaration `label` of `conversion_<name>.lean`.
+fn conversion_verdict(lean: &PathBuf, name: &str, label: &str) -> String {
+    let out = run(lean, &format!("conversion_{name}.lean"), &[]);
+    out.lines()
+        .find_map(|l| l.strip_prefix(label)?.strip_prefix(": "))
+        .unwrap_or_else(|| panic!("no verdict on {label}:\n{out}"))
+        .to_string()
+}
+
+/// spec 014 FR83: on declarations whose verdict depends on the order in which definitional equality
+/// compares two terms (a proof that reduces on one side and is stuck on the other), the kernel's
+/// verdicts are stock Lean's, what it accepts and what it rejects alike. `conversion_differs.txt`
+/// names each declaration that still gets the other verdict, with Lean's.
+#[test]
+fn conversion_verdicts_are_lean_s() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let mut differs = String::new();
+    let mut seen = 0;
+    for name in CONVERSIONS {
+        let file = format!("conversion_{name}.lean");
+        let (lean_s, ours) = (expected(&file), run(&lean, &file, &[]));
+        assert_eq!(
+            lean_s.lines().count(),
+            ours.lines().count(),
+            "{file}:\n{ours}"
+        );
+        for (want, got) in lean_s.lines().zip(ours.lines()) {
+            seen += 1;
+            if want != got {
+                differs.push_str(&format!("{name} {want}\n"));
+            }
+        }
+    }
+    assert_eq!(seen, 276);
+    let known = std::fs::read_to_string(data("conversion_differs.txt")).expect("the known list");
+    assert_eq!(differs, known);
+}
+
+/// spec 014 FR83: a pair one comparison found equal is equal under `eagerReduce` too, as Lean's
+/// `quick_is_def_eq` reads `succeeded_before` in every mode: `⟨Eq.refl t, eagerReduce _ (Eq.refl
+/// t)⟩ : t = s ∧ t = s` is accepted (rejected before: a comparison under `eagerReduce` read none of
+/// what was found before). `⟨eagerReduce _ (Eq.refl t), Eq.refl t⟩`, whose first comparison is made
+/// under `eagerReduce`, is accepted by Lean v4.37.0, where v4.36.0 rejects it.
+#[test]
+fn a_pair_found_equal_answers_under_eager_reduce() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let verdict = |label| conversion_verdict(&lean, "projections", label);
+    assert_eq!(verdict("plain_then_eager"), "accept");
+    assert_eq!(verdict("eager_then_plain"), "accept");
+}
+
+/// spec 014 FR83: lazy delta reduction compares the arguments of a common head before it unfolds only
+/// for a regular definition, as Lean's (`d_t->get_hints().is_regular()`): `go p =?= go q`, `go` a
+/// definition of opaque hints that recurses on a proof, unfolds and differs (accepted before, by its
+/// arguments), where the same definition of regular hints is equal by them.
+#[test]
+fn the_arguments_of_a_head_of_opaque_hints_are_not_compared_first() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let verdict = |label| conversion_verdict(&lean, "recursors", label);
+    // Lean v4.37.0 asks proof irrelevance of the two sides before it reduces them, which settles this
+    // one; v4.36.0 rejects it.
+    assert_eq!(verdict("same_opaque_hints"), "accept");
+    assert_eq!(verdict("same_regular_def"), "accept");
 }

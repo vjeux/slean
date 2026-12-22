@@ -32,5 +32,5 @@ but function has type
 (a : Nat) →
   let n := a.add 1;
   Fin n → Fin n
-(Nat.brecOn.go (motive := fun x => Nat → Nat) x Nat.add._f).1 x
+error: (kernel) unknown free variable
 error: (kernel) unknown free variable
