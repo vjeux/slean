@@ -844,8 +844,9 @@ fn run_with(
             .min(d.saturating_duration_since(Instant::now())),
         None => spec.timeout,
     };
-    // spec 040 FR57: the watchdog also kills the group when the program's resident memory passes
-    // [`max_rss_kb`] (Linux, read from `/proc` twice a second).
+    // spec 040 FR57: the watchdog also kills the group when the resident memory of the program, or of
+    // a child of its (it is one of `perf stat`'s), passes [`max_rss_kb`] (Linux, read from `/proc` twice
+    // a second).
     let (mem_tx, mem_rx) = mpsc::channel::<u64>();
     let cap = spec.max_rss_kb;
     let what = spec.display().to_string();
@@ -897,10 +898,7 @@ fn run_with(
             if !cfg!(target_os = "linux") {
                 continue;
             }
-            let rss = std::fs::read_to_string(format!("/proc/{pid}/status"))
-                .ok()
-                .as_deref()
-                .and_then(rss_kb_of);
+            let rss = crate::workers::family_rss_kb(pid);
             if rss.is_some_and(|r| r > cap) {
                 let _ = mem_tx.send(rss.unwrap_or_default());
                 kill_group(pid);
@@ -1036,6 +1034,26 @@ fn run_with(
     })
 }
 
+/// Whether `perf stat` can run here: it counts, and it says how the program ended (some versions exit
+/// with 0 when a signal killed it).
+pub fn perf_here() -> bool {
+    static HERE: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
+    *HERE.get_or_init(|| {
+        let stat = |program: &[&str]| {
+            Command::new("perf")
+                .args(["stat", "-x,", "-e", "instructions:u"])
+                .args(program)
+                .stdin(Stdio::null())
+                .output()
+        };
+        let counts = stat(&["true"]).is_ok_and(|o| {
+            let counted = String::from_utf8_lossy(&o.stderr);
+            o.status.success() && parse_perf_instructions(&counted).is_some()
+        });
+        counts && stat(&["sh", "-c", "kill -ABRT $$"]).is_ok_and(|o| !o.status.success())
+    })
+}
+
 /// The `instructions:u` count from `perf stat -x,` output.
 pub fn parse_perf_instructions(text: &str) -> Option<u64> {
     parse_perf_count(text, "instructions")
@@ -1100,9 +1118,6 @@ mod tests {
         assert!(!Exit::Code(0).limit() && !Exit::Signal(9).limit());
     }
 
-    /// spec 040 FR57: a program past the memory limit has its group killed and reports so
-    /// (positive control: the same program under a generous limit exits normally).
-    #[cfg(target_os = "linux")]
     /// spec 040 FR62: a program killed at its timeout leaves the stacks of its processes in its
     /// working directory, naming where it was (positive control: a program that ends in time
     /// leaves none). Skipped without eu-stack.
@@ -1168,8 +1183,8 @@ mod tests {
             spec
         };
         let log = dir.join("log");
-        // Lake's monitor, which wakes ten times a second, beside threads that wait for each other.
-        let monitored = "while :; do sleep 0.1; done & sleep 60";
+        // A monitor that wakes twice a second, like Lake's, beside threads that wait for each other.
+        let monitored = "while :; do sleep 0.5; done & sleep 60";
         for still in ["sleep 60", monitored] {
             let o = run(&sh(still, 30), &log).unwrap();
             assert_eq!(o.exit, Exit::Deadlock, "{still}");
@@ -1230,20 +1245,29 @@ mod tests {
         let _ = child.wait();
     }
 
+    /// spec 040 FR57: a program past the memory limit, or a child of its, has its group killed and
+    /// reports so (positive control: the same under a generous limit exits normally).
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_program_past_the_memory_limit_is_killed() {
         let _l = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("slean-oracle-mem-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let run = |limit_kb: u64| {
-            let mut spec = Spec::new("sleep", &dir)
-                .arg("3")
-                .timeout(Duration::from_secs(30));
-            spec.max_rss_kb = limit_kb;
-            run(&spec, &dir.join("log")).unwrap().exit
-        };
-        assert_eq!(run(1), Exit::Memory);
-        assert_eq!(run(16 * 1024 * 1024), Exit::Code(0));
+        // The program itself, or a child of what is started, as under `perf stat`.
+        // (`true` last: a shell becomes its last command.)
+        let large = "x=$(head -c 60000000 /dev/zero | tr '\\0' x); sleep 4; true";
+        let child = format!("sh -c \"{large}\"; true");
+        for (args, perf) in [(large, false), (&child, false), (large, perf_here())] {
+            let run = |limit_kb: u64| {
+                let mut spec = Spec::new("sh", &dir)
+                    .args(["-c", args])
+                    .timeout(Duration::from_secs(30));
+                (spec.max_rss_kb, spec.perf) = (limit_kb, perf);
+                run(&spec, &dir.join("log")).unwrap().exit
+            };
+            assert_eq!(run(40 * 1024), Exit::Memory, "{args}");
+            assert_eq!(run(16 * 1024 * 1024), Exit::Code(0), "{args}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

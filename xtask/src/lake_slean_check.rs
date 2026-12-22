@@ -64,6 +64,25 @@ fn without_durations(o: &Outcome, dir: &Path) -> (i32, String, String) {
     (o.code, cut(&o.out), cut(&o.err))
 }
 
+/// What Lake printed without its count of the jobs (`✖ [2/5] Running Lib.B`): how many were done and known
+/// of when it printed the line, which changes with what else the machine does.
+fn without_job_numbers((code, out, err): (i32, String, String)) -> (i32, String, String) {
+    let cut = |l: &str| match l.split_once(" [").zip(l.split_once("] ")) {
+        Some(((mark, _), (numbers, job)))
+            if mark.chars().count() == 1
+                && numbers
+                    .rsplit('[')
+                    .next()
+                    .is_some_and(|n| n.split('/').all(|k| k.parse::<u32>().is_ok())) =>
+        {
+            format!("{mark} {job}")
+        }
+        _ => l.to_string(),
+    };
+    let lines = |s: String| s.lines().map(cut).collect::<Vec<_>>().join("\n");
+    (code, lines(out), lines(err))
+}
+
 /// A verbose log line `l` of a module's object file built as one line: stock Lake's C compiler run
 /// (`.> cc -c -o M.c.o.export M.c ...`) and slean's compile of the module's IR (`M: compiled from
 /// its IR to M.c.o.export`, spec 017 FR64) both `trace: built <object>`.
@@ -5148,6 +5167,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let rn = run_in(&dn, &lake, args, &env)?;
         let ro = run_in(&d_o, &lake, args, &[native_env[0], REFERENCE])?;
         let (rn, ro) = (without_durations(&rn, &dn), without_durations(&ro, &d_o));
+        let (rn, ro) = (without_job_numbers(rn), without_job_numbers(ro));
         if rn != ro {
             bi_wrong.push(format!(
                 "{label} (lake {}): slean {rn:?}, stock Lake {ro:?}",
@@ -5162,8 +5182,8 @@ pub fn run(args: &Args) -> Result<(), String> {
         let rn = run_in(&bi.join("n"), &lake, &args, &[native_env[0]])?;
         let ro = run_in(&bi.join("o"), &lake, &args, &[native_env[0], REFERENCE])?;
         let (rn, ro) = (
-            without_durations(&rn, &bi.join("n")),
-            without_durations(&ro, &bi.join("o")),
+            without_job_numbers(without_durations(&rn, &bi.join("n"))),
+            without_job_numbers(without_durations(&ro, &bi.join("o"))),
         );
         if rn != ro {
             bi_wrong.push(format!(
@@ -8990,6 +9010,15 @@ mod tests {
     /// archiver: its bundled clang and llvm-ar named as the host's, that clang's own flags dropped
     /// from command lines, `repr` lists (wrapped) and JSON lists, `customCc` and an empty `LEAN_CC`
     /// as the host's; everything else as it was.
+    /// Lake's count of its jobs is left out of what is compared, and nothing else.
+    #[test]
+    fn lakes_job_numbers_are_left_out() {
+        let out = "✖ [2/5] Running Lib.B\nerror: [1/2] is not one\n- [x] B [3/4]\n✔ [4/5] Built A.B [1/2]";
+        let cut = super::without_job_numbers((1, out.into(), "ℹ [1/3] c".into()));
+        let want = "✖ Running Lib.B\nerror: [1/2] is not one\n- [x] B [3/4]\n✔ Built A.B [1/2]";
+        assert_eq!(cut, (1, want.to_string(), "ℹ c".to_string()));
+    }
+
     #[test]
     fn stock_lakes_bundled_compiler_reads_as_the_hosts() {
         let tc = Path::new("/t/tc");

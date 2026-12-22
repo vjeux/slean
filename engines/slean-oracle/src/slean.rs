@@ -57,6 +57,9 @@ pub fn inherited_slean_vars() -> Vec<(String, String)> {
     v
 }
 
+/// The core library of a toolchain of slean's, as a path from its directory.
+const CORE_PACK: &str = "lib/lean/core.slean";
+
 impl Slean {
     pub fn new(bin: &Path) -> Result<Slean, String> {
         Slean::with_env(bin, vec![])
@@ -82,22 +85,25 @@ impl Slean {
             }
         }
         env.sort();
-        let bin_hash = hash::file(&bin)?;
-        let lake_hash = match &lake {
-            Some(l) => Some(hash::file(l)?),
-            None => None,
+        let mut parts = vec![("lean", hash::file(&bin)?)];
+        if let Some(l) = &lake {
+            parts.push(("lake", hash::file(l)?));
+        }
+        // Its library too: the same `lean` without one fails every test (Dec 22, a toolchain built with
+        // `--no-core`), and with it those failures were given back.
+        let library = bin.ancestors().nth(2).map(|tc| tc.join(CORE_PACK));
+        if let Some(l) = library.filter(|p| p.is_file()) {
+            parts.push(("library", hash::file(&l)?));
+        }
+        let of = |what: &str| {
+            let mut k = hash::KeyBuilder::new(what);
+            for (part, h) in &parts {
+                k.str(part).hash(*h);
+            }
+            k
         };
-        let mut b = hash::KeyBuilder::new("slean-binary");
-        b.hash(bin_hash);
-        if let Some(h) = lake_hash {
-            b.str("lake").hash(h);
-        }
-        let bin_id = b.finish();
-        let mut k = hash::KeyBuilder::new("slean");
-        k.hash(bin_hash);
-        if let Some(h) = lake_hash {
-            k.str("lake").hash(h);
-        }
+        let bin_id = of("slean-binary").finish();
+        let mut k = of("slean");
         for (key, v) in &env {
             k.str(key).str(v);
         }

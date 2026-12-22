@@ -3,6 +3,7 @@
 //! the rest run continuously on main instead; a failure is bisected to its commit, whose owner
 //! fixes forward or reverts).
 
+use slean_oracle::report::Report;
 use std::path::Path;
 use std::process::Command;
 
@@ -600,6 +601,25 @@ fn checkout(root: &Path, rev: &str) -> Result<bool, String> {
 /// Whether xtask's `main.rs` (its text) dispatches task `name`.
 pub fn has_task(main_rs: &str, name: &str) -> bool {
     main_rs.contains(&format!("Some(\"{name}\") =>"))
+}
+
+/// spec 040 FR101: `what`'s items in the report `now` cost what they did in the last cycle's, `before`; an
+/// error names the slower ones.
+fn no_slower(head: &str, what: &str, before: Option<Report>, now: &Path) -> Result<String, String> {
+    let line = |l: String| format!("post-merge: {head}: the cost of {what}: {l}");
+    let now = Report::read(now).map_err(&line)?;
+    let Some(before) = before else {
+        return Ok(line("no earlier cycle's to compare".into()));
+    };
+    let slower = slean_oracle::report::slower(&before, &now);
+    if slower.is_empty() {
+        return Ok(line("as in the last cycle".into()));
+    }
+    let more = slower.len().saturating_sub(20);
+    let shown = slower[..slower.len() - more].join("; ");
+    Err(line(format!(
+        "SLOWER than in the last cycle: {shown}; {more} more"
+    )))
 }
 
 /// spec 004 FR63: the cycle's executables check: `cargo xtask aot-bench --runs 1` over Lean's
@@ -1428,6 +1448,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // This run's own report: the shared reports directory also holds every other gate's on the box.
     let report = state_path().with_file_name("post-merge-lean-tests.json");
     let report_s = report.to_string_lossy().to_string();
+    let last_report = Report::read(&report).ok();
     // A gate that stops before writing its report (a startup check) leaves no stale one behind
     // (Dec 14: cycle 90 read the previous cycle's report after its startup check failed).
     let _ = std::fs::remove_file(&report);
@@ -1738,15 +1759,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .collect();
     // spec 004 FR82: every other check of xtask's and the oracle's, by its table.
     state.cycles += 1;
-    let table = if args.iter().any(|a| a == "--no-checks") {
-        vec![]
-    } else {
-        crate::checks::run_due(&root, &head, state.cycles, &mut state.checks)
-    };
+    let mut table = vec![no_slower(&head, "Lean's tests", last_report, &report)];
+    if !args.iter().any(|a| a == "--no-checks") {
+        let due = crate::checks::run_due(&root, &head, state.cycles, &mut state.checks);
+        table.extend(due);
+    }
     if now.saturating_sub(state.last_mathlib_unix) >= hours * 3600 {
         let t = std::time::Instant::now();
         let mm_report = state_path().with_file_name("post-merge-mathlib.json");
         let mm_report_s = mm_report.to_string_lossy().to_string();
+        let last_mm_report = Report::read(&mm_report).ok();
         let _ = std::fs::remove_file(&mm_report);
         let mut mm_args = vec![
             "oracle",
@@ -1769,6 +1791,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             t.elapsed().as_secs(),
             mm_failing.len()
         );
+        table.push(no_slower(&head, "Mathlib", last_mm_report, &mm_report));
         // spec 004 FR6: Mathlib modules failing since its last pass are bisected too, on a few of
         // them (Dec 15: 136 modules' .ilean broke and were bisected by hand).
         let mm_fresh = new_failures(&mm_failing, &state.mathlib_failing);
