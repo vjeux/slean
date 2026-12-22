@@ -2245,7 +2245,7 @@ impl Known {
         Known {
             id: NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             thaws: 0,
-            // With the kernel's names, which every checker on it then copies (spec 014 FR58).
+            // With the kernel's names, so that every checker on it finds them here.
             store: Some(slean_kernel::names::Names::new_store().freeze()),
             theorems,
             memo: Memo::default(),
