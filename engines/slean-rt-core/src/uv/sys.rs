@@ -424,7 +424,7 @@ mod unix_imp {
         {
             use std::os::unix::ffi::OsStringExt as _;
             let p = std::env::current_exe().map_err(|e| -e.raw_os_error().unwrap_or(libc::EIO))?;
-            let mut b = p.into_os_string().into_vec();
+            let mut b = crate::io::program_path(p).into_os_string().into_vec();
             b.truncate(libc::PATH_MAX as usize - 1);
             Ok(b)
         }
@@ -443,7 +443,9 @@ mod unix_imp {
                 return Err(uv_errno());
             }
             buf.truncate(n as usize);
-            Ok(buf)
+            use std::os::unix::ffi::OsStringExt as _;
+            let exe = std::ffi::OsString::from_vec(buf).into();
+            Ok(crate::io::program_path(exe).into_os_string().into_vec())
         }
     }
 
@@ -1290,7 +1292,7 @@ mod win_imp {
     }
 
     pub fn exepath() -> Result<Vec<u8>, c_int> {
-        let p = std::env::current_exe().map_err(err_of)?;
+        let p = crate::io::program_path(std::env::current_exe().map_err(err_of)?);
         Ok(p.to_string_lossy().into_owned().into_bytes())
     }
 
