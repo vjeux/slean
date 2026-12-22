@@ -1,5 +1,5 @@
 {
-  "description": "Smoke tier of Lean v4.35.0: public packages at the last commits their authors made for Lean v4.35 (October and November 2026), from a kernel checker and tactics to a C library, documentation, computer science and physics. Stock Lean v4.35.0 builds each but google/anneal, which was not built again; those on Mathlib with the release's tag of it. Light packages come first.",
+  "description": "Smoke tier of Lean v4.35.0: public packages at the last commits their authors made for Lean v4.35 (October and November 2026), from a kernel checker and tactics to a C library, documentation, computer science and physics. Stock Lean v4.35.0 builds each; those on Mathlib with the release's tag of it. (google/anneal, listed before, is left out until somebody has built it with stock Lean.) Light packages come first.",
   "toolchain": "leanprover/lean4:v4.35.0",
   "packages": [
     {
@@ -84,14 +84,6 @@
       "category": "physics",
       "pinned_toolchain": "leanprover/lean4:v4.35.0",
       "mathlib": "56a005855ea17e0b0958f73ec801ae140b0a1679"
-    },
-    {
-      "name": "google/anneal",
-      "url": "https://github.com/google/anneal",
-      "rev": "56aad5bb53ffd6bca927294d75f6df9f9c8f0486",
-      "category": "verification",
-      "pinned_toolchain": "leanprover/lean4:v4.35.0",
-      "notes": "Trusted Lean 4 MIR verification foundation at trusted/lean/ (36 prelude modules; 36/36 compile, 33/36 byte-identical on slean v4.35.0)"
     }
   ]
 }
