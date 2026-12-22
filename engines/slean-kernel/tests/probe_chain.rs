@@ -1,15 +1,12 @@
-//! spec 014 FR67: a chain of nested applications of one regular definition is compared in steps
-//! linear in its length, past the early argument probe's budget.
+//! spec 014 FR83: a chain of nested applications of one regular definition is compared in steps
+//! linear in its length.
 //!
 //! The export is made here: `T : Type`, `P : T → Prop`, `z : T`, `f (x y : T) : T := x`, and the
 //! theorem `∀ a b : T, P (chain a) → P (chain b)` proved by `fun a b h => h`, where `chain v` is
 //! `f (… (f (f z v) v) …) v` with `LINKS` applications of `f`. Checking it compares `chain a` with
-//! `chain b`: `f`'s second argument is not one it reads, so the comparison of each link's
-//! arguments is the comparison of the links under it, `LINKS` deep, past `EARLY_PROBE`'s steps.
-//! Before FR67 the probe at each link had a budget of its own: the links past it fell back to
-//! unfolding, and each of their comparisons probed the chain again, about `LINKS · EARLY_PROBE`
-//! steps (the Lean Kernel Arena's `perf/unit-like-eta-fail`, a chain of 20,000 `Nat.add`, took
-//! 18 s).
+//! `chain b`: each link's arguments differ in the last, so each link unfolds to the link under it,
+//! which Lean's kernel compares the same way (the Lean Kernel Arena's `perf/unit-like-eta-fail` is a
+//! chain of 20,000 `Nat.add`).
 
 use slean_kernel::CheckOptions;
 use slean_kernel::nbe::check_export_nbe;
@@ -105,7 +102,7 @@ fn chain_export(links: usize) -> String {
     s
 }
 
-/// spec 014 FR67: the chain's theorem is accepted, with one worker, in at most 60 seconds (in a
+/// spec 014 FR83: the chain's theorem is accepted, with one worker, in at most 60 seconds (in a
 /// debug build; about 0.1 s in a release one, where each link's own probe took minutes).
 #[test]
 fn a_chain_of_one_definition_compares_in_linear_steps() {

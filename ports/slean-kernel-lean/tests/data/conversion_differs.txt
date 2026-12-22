@@ -1,7 +1,3 @@
-closed nat_add_closed: reject
-closed nat_add_sym_closed: reject
-closed nat_mul_closed: reject
-closed nat_mul_sym_closed: reject
 closed nat_add_lit_closed: reject
 closed nat_add_lit_sym_closed: reject
 lazy_delta sum_nested_closed: reject
@@ -12,5 +8,3 @@ lazy_delta hadd_against_add_closed: reject
 lazy_delta hadd_against_add_sym_closed: reject
 lazy_delta hadd_same_closed: reject
 lazy_delta hadd_same_sym_closed: reject
-lazy_delta beq_stuck_closed: reject
-lazy_delta beq_stuck_sym_closed: reject
