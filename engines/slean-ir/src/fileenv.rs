@@ -21,75 +21,30 @@ use crate::packobj::{PackObj, PackSrc};
 use crate::types::Decl;
 use slean_pack::format::Ref;
 
-/// spec 017 FR54: the pack holding module `m` and its row: a package pack of the first
-/// search-path directory that has one holding it (the top-level `*.slean` files whose header says
-/// package pack), else the module's own pack beside where its `.olean` would be.
-fn held_by_pack(search_path: &[PathBuf], m: &Name) -> Option<(Arc<PackSrc>, u32)> {
-    for dir in search_path {
-        for path in package_packs(dir) {
-            if let Ok(src) = PackSrc::open(&path)
-                && let Some(row) = src.module_row(m)
-            {
-                return Some((src, row));
-            }
-        }
-        let mut own = dir.clone();
-        for c in m.comps() {
-            match c {
-                Comp::Str(s) => own.push(&**s),
-                Comp::Num(k) => own.push(k.to_string()),
-            }
-        }
-        own.set_extension("slean");
-        let mut magic = [0u8; 16];
-        let pack = std::fs::File::open(&own)
-            .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut magic))
-            .is_ok()
-            && slean_pack::raw::is_pack(&magic)
-            && magic[12] == slean_pack::format::Profile::Module as u8;
-        if pack
-            && let Ok(src) = PackSrc::open(&own)
-            && let Some(row) = src.module_row(m)
-        {
-            return Some((src, row));
-        }
-    }
-    None
+/// spec 017 FR54: the pack holding module `m`, as every reader finds it (`slean_pack::held::find`:
+/// the module's own, its last build's, before its package's), and its row: the first search-path
+/// directory's that has one, opened by `open`.
+fn held_by_pack(
+    search_path: &[PathBuf],
+    m: &Name,
+    open: &mut dyn FnMut(&Path) -> Option<Arc<PackSrc>>,
+) -> Option<(Arc<PackSrc>, u32)> {
+    let key = module_key_of(m);
+    search_path.iter().find_map(|dir| {
+        let held = slean_pack::held::find_unobserved(dir, &key)?;
+        let src = open(held.path())?;
+        let row = src.module_row(m)?;
+        Some((src, row))
+    })
 }
 
-/// The package packs of the search-path directory `dir` (its top-level `*.slean` files whose header
-/// says package pack), listed once a process.
-fn package_packs(dir: &Path) -> Vec<PathBuf> {
-    static FOUND: std::sync::Mutex<Option<HashMap<PathBuf, Vec<PathBuf>>>> =
-        std::sync::Mutex::new(None);
-    let mut found = FOUND.lock().unwrap_or_else(|e| e.into_inner());
-    let found = found.get_or_insert_with(HashMap::new);
-    if let Some(v) = found.get(dir) {
-        return v.clone();
-    }
-    let mut out = Vec::new();
-    if let Ok(rd) = std::fs::read_dir(dir) {
-        let mut files: Vec<PathBuf> = rd
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.extension().is_some_and(|x| x == "slean") && p.is_file())
-            .collect();
-        files.sort();
-        for f in files {
-            let mut head = [0u8; 16];
-            let ok = std::fs::File::open(&f)
-                .and_then(|mut h| std::io::Read::read_exact(&mut h, &mut head))
-                .is_ok();
-            if ok
-                && slean_pack::raw::is_pack(&head)
-                && head[12] == slean_pack::format::Profile::Package as u8
-            {
-                out.push(f);
-            }
-        }
-    }
-    found.insert(dir.to_path_buf(), out.clone());
-    out
+/// The key of module `m` ([`slean_base::modname`]), which names its files and its row in a pack.
+pub(crate) fn module_key_of(m: &Name) -> String {
+    let comp = |c: &Comp| match c {
+        Comp::Str(s) => s.to_string(),
+        Comp::Num(k) => k.to_string(),
+    };
+    slean_base::modname::join(&m.comps().iter().map(comp).collect::<Vec<_>>())
 }
 
 struct Module {
@@ -654,7 +609,7 @@ impl FileEnv {
     pub fn has_module(search_path: &[PathBuf], m: &Name) -> bool {
         find_module_file(search_path, m, "ir").is_some()
             || find_module_file(search_path, m, "olean").is_some()
-            || held_by_pack(search_path, m).is_some()
+            || held_by_pack(search_path, m, &mut |p| PackSrc::open(p).ok()).is_some()
     }
 
     fn empty() -> FileEnv {
@@ -771,7 +726,7 @@ impl FileEnv {
         // a pack's (spec 017 FR54): its IR and attributes read from the pack's rows.
         if olean.is_none()
             && ir.is_none()
-            && let Some((src, row)) = held_by_pack(search_path, m)
+            && let Some((src, row)) = held_by_pack(search_path, m, &mut |p| PackSrc::open(p).ok())
         {
             let img = Src::Pack(src.clone(), row);
             let imports = img.with_md(|md| md.imports_with_meta(dec))?;
@@ -1178,6 +1133,40 @@ impl Env for FileEnv {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 017 FR54, DEC-12: a module is its own pack, its last build's, though its package's pack
+    /// holds it too: past 64 modules a package's build puts them in one pack, and the next build of
+    /// an edited module writes one of its own beside it. (The package's was read first: programs and
+    /// ahead-of-time libraries kept the code from before the edit, Dec 21.)
+    #[test]
+    fn a_module_built_since_its_package_s_pack_is_its_own() {
+        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+            return;
+        };
+        let lib = sysroot.join("lib").join("lean");
+        let d = std::env::temp_dir().join(format!("slean-ir-own-pack-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        // Two versions of `P.M`: what `Init.Coe` holds, then what `Init.Data.Fin.Basic` does.
+        let version = |olean: &str| {
+            let img = Image::open_chain(&[&lib.join("Init").join(olean)]).unwrap();
+            slean_pack::adapter::module_pack("P.M", &img, None, vec![]).unwrap()
+        };
+        let first = slean_pack::raw::Pack::open(Arc::new(version("Coe.olean"))).unwrap();
+        let none = slean_pack::lake_traces::Records::new();
+        slean_pack::local_pack::compact_package(&d, "P", &[&first], &none).unwrap();
+        let m = Name::from_dotted("P.M");
+        let holds_the_second = || {
+            let search = [d.clone(), lib.clone()];
+            let env = FileEnv::open_modules(std::slice::from_ref(&m), &search).unwrap();
+            crate::jit::JitEnv::decl(&env, &Name::from_dotted("Fin.add")).is_some()
+        };
+        assert!(!holds_the_second());
+        std::fs::create_dir_all(d.join("P")).unwrap();
+        std::fs::write(d.join("P/M.slean"), version("Data/Fin/Basic.olean")).unwrap();
+        assert!(holds_the_second());
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     /// spec 035 FR10: environments of one process open at the same time share a module's image
     /// (one mapping, not one per executable's shim), and a module whose file changed is opened
