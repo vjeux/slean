@@ -750,6 +750,12 @@ impl Env for Registered {
     }
 }
 
+impl JitEnv for Registered {
+    fn body(&self, f: &Name) -> Option<Arc<Decl>> {
+        self.1.body(f)
+    }
+}
+
 /// spec 044 FR27: a stub closure run at top level runs on the environment it was made in, without
 /// recording that environment as the bound session's: a closure in a state sessions share (a macro
 /// table of an import base) holds another session's environment, or an import's first modules',
@@ -806,4 +812,80 @@ fn a_stub_closure_leaves_the_sessions_recorded_environment() {
         own.identity(),
         "the session's environment, not the closure's"
     );
+}
+
+/// The function a closure runs.
+fn function_of(closure: Obj) -> usize {
+    // SAFETY: a live closure.
+    unsafe { (*(closure as *const abi::lean_closure_object)).m_fun as usize }
+}
+
+/// The closure `c` applied to one more argument, the one it lacks.
+fn apply(c: Obj) -> usize {
+    // SAFETY: a live closure, with a reference for the call.
+    unsafe {
+        abi::lean_inc(c);
+        abi::lean_unbox(abi::lean_apply_n(c, 1, [abi::lean_box(1)].as_mut_ptr()))
+    }
+}
+
+/// `<name>.f x y := x` and `<name>.mk x := pap <name>.f x`, in an environment of their own.
+fn makes_closures(name: &str) -> (Arc<Registered>, [Name; 2]) {
+    let names = ["f", "mk"].map(|s| Name::from_dotted(&format!("{name}.{s}")));
+    let param = |x| Param {
+        x,
+        borrow: false,
+        ty: IrType::Object,
+    };
+    let decl = |name: &Name, params, instrs, result| {
+        let d = Decl::Fdecl {
+            name: name.clone(),
+            params,
+            ty: IrType::Object,
+            body: FnBody {
+                instrs,
+                term: Terminal::Ret(Arg::Var(result)),
+            },
+            info: info(2),
+        };
+        (name.clone(), Arc::new(d))
+    };
+    let pap = Expr::Pap(names[0].clone(), vec![Arg::Var(1)]);
+    let env = Registered::new(HashMap::from([
+        decl(&names[0], vec![param(1), param(2)], vec![], 1),
+        decl(
+            &names[1],
+            vec![param(1)],
+            vec![Instr::Vdecl(2, IrType::Object, pap)],
+            2,
+        ),
+    ]));
+    (env, names)
+}
+
+/// The entry of `f`, compiled as the interpreter compiles it once it ran often.
+fn entry_of(env: &Arc<Registered>, f: &Name) -> usize {
+    let code = env.code(intern(f)).unwrap();
+    slean_ir::jit::compile_hot(env.clone(), &code, &Default::default());
+    code.jit_code().expect("compiled").unboxed
+}
+
+/// spec 015 FR86: saved, a closure over code compiled just in time is the interpreter's own over the same
+/// function, with the same arguments, in the environment that compiled it.
+#[test]
+fn a_closure_over_compiled_code_is_saved_as_the_interpreters() {
+    setup();
+    bind(0);
+    let (env, [f, _]) = makes_closures("Saved");
+    let entry = entry_of(&env, &f);
+    let made = slean_ir::interp::with_interpreter(env, None, |i| {
+        i.pap(intern(&f), &mut [abi::lean_box(7)])
+    });
+    assert_eq!(function_of(made), entry);
+    // SAFETY: live closures.
+    let saved = |c| unsafe { slean_ir::interp::stub_of_compiled(c) };
+    let stub = saved(made).expect("a closure of the interpreter's");
+    assert!(slean_ir::interp::is_stub_fn(function_of(stub)));
+    assert_eq!((apply(stub), apply(made)), (7, 7));
+    assert!(saved(stub).is_none());
 }

@@ -251,6 +251,42 @@ fn entry_slot(code: &Arc<crate::code::Code>) -> &'static EntrySlot {
     })
 }
 
+/// A function compiled just in time, and the environment its code calls back into ([`rt::Handle`]).
+type Compiled = (Arc<crate::code::Code>, rt::HandleEnv);
+
+/// The functions compiled just in time, by each entry their code has had ([`note_compiled`]): the code stays
+/// in memory as long as the process does.
+fn compiled() -> &'static slean_base::sync::RwLock<crate::code::FxMap<usize, Compiled>> {
+    static C: slean_base::sync::OnceLock<
+        slean_base::sync::RwLock<crate::code::FxMap<usize, Compiled>>,
+    > = slean_base::sync::OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// The function whose code, compiled just in time, starts at `addr`, and the environment that compiled it,
+/// while that lives.
+pub(crate) fn compiled_at(addr: usize) -> Option<(Arc<crate::code::Code>, Option<Arc<SharedEnv>>)> {
+    let compiled = compiled().read().unwrap();
+    let (code, env) = compiled.get(&addr)?;
+    Some((code.clone(), env.own()))
+}
+
+/// Notes that `addr` is the entry of `code`, compiled by `jit` ([`compiled_at`]).
+fn note_compiled(jit: &Jit, code: &Arc<crate::code::Code>, addr: usize) {
+    if let Backend::Jit { handle, .. } = &jit.backend {
+        // SAFETY: the handle that the code refers to, alive as long as the code.
+        let env = unsafe { (**handle).env.clone() };
+        let of = (code.clone(), env);
+        compiled().write().unwrap().insert(addr, of);
+    }
+}
+
+/// [`publish_entry`] of `code`, compiled by `jit` ([`note_compiled`]).
+fn publish(jit: &Jit, code: &Arc<crate::code::Code>, addr: usize) {
+    note_compiled(jit, code, addr);
+    publish_entry(code, addr);
+}
+
 /// Makes `addr`, the native code just compiled for `code` (before or after its [`Code::jit`] is
 /// set), the entry compiled callers call.
 ///
@@ -467,7 +503,7 @@ fn hot_batch(
     // before its `Code::jit` is set below.
     for n in &names {
         if let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n))) {
-            publish_entry(&c, unboxed);
+            publish(&jit, &c, unboxed);
         }
     }
     // Functions compiled, a function and its boxed version counting once.
@@ -561,6 +597,10 @@ pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> O
     });
     match compiled {
         Ok(Ok((jit, addr))) => {
+            // spec 015 FR86: what a closure over it stands for
+            if let Some(boxed) = env.code_boxed(code.id) {
+                note_compiled(&jit, &boxed, addr);
+            }
             keep(jit);
             Some(addr)
         }
@@ -658,7 +698,7 @@ fn tier_up(slot: usize, f: FnId) -> bool {
                     addr.get(&n.str("_boxed")).copied()
                 };
                 let _ = c.tier2.set(crate::code::JitCode { unboxed, boxed });
-                publish_entry(&c, unboxed);
+                publish(&jit, &c, unboxed);
             }
             keep(jit);
             format!(
@@ -689,6 +729,7 @@ mod rt {
     /// referenced (spec 044 OQ1, OQ2): the code lives as long as the process and runs in every
     /// session, so it keeps no session's environment alive, which that session does itself until it
     /// ends ([`interp::kept_env`]).
+    #[derive(Clone)]
     pub enum HandleEnv {
         Held(Arc<SharedEnv>),
         Referenced(std::sync::Weak<SharedEnv>),
@@ -701,6 +742,14 @@ mod rt {
                 HandleEnv::Referenced(Arc::downgrade(&env))
             } else {
                 HandleEnv::Held(env)
+            }
+        }
+
+        /// The environment, while it lives.
+        pub fn own(&self) -> Option<Arc<SharedEnv>> {
+            match self {
+                HandleEnv::Held(env) => Some(env.clone()),
+                HandleEnv::Referenced(weak) => weak.upgrade(),
             }
         }
     }
@@ -722,10 +771,7 @@ mod rt {
     /// lives.
     unsafe fn own_env(h: *const Handle) -> Option<Arc<SharedEnv>> {
         // SAFETY: as `env_of`'s.
-        match unsafe { &(*h).env } {
-            HandleEnv::Held(env) => Some(env.clone()),
-            HandleEnv::Referenced(weak) => weak.upgrade(),
-        }
+        unsafe { &(*h).env }.own()
     }
 
     /// spec 044 FR27, FR33, spec 015 FR75: `run` on an interpreter whose environment gives the
@@ -6035,7 +6081,8 @@ mod extern_boxed_tests {
     /// spec 002 FR30, spec 015 FR1: an extern of Lean's libraries whose boxed wrapper only their
     /// compiled code defined runs its boxed version compiled just in time, which calls the
     /// extern's C function as Lean's C backend does: the irrelevant parameter left out, objects
-    /// passed through, a scalar result boxed.
+    /// passed through, a scalar result boxed. A closure over that code is saved as one over the boxed
+    /// version (spec 015 FR86).
     #[test]
     fn an_extern_without_its_wrapper_calls_its_c_function() {
         // Lean's runtime (the boxing and allocation the compiled code calls), as tests/live.rs
@@ -6068,6 +6115,8 @@ mod extern_boxed_tests {
         let code = |n: &str| env.code(intern(&Name::from_dotted(n))).unwrap();
         let add = compile_extern_boxed(env.clone(), &code("Init.TestExt.add"))
             .expect("the first extern's boxed version");
+        let (stands_for, _) = compiled_at(add).expect("what a closure over it stands for");
+        assert!(stands_for.is(&code("Init.TestExt.add._boxed")));
         let size_and = compile_extern_boxed(env.clone(), &code("Init.TestExt.sizeAnd"))
             .expect("the second extern's boxed version");
         // SAFETY: the boxed versions take and return objects.

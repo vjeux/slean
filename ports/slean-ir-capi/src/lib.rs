@@ -2034,6 +2034,12 @@ pub fn install() {
     slean_base::natives::before_foreign_code(slean_lean::env::pack_read::build_all);
     // spec 044 FR19: a base's walk tells a stub closure's context from what its code receives
     slean_lean::env::session_base::set_stub_test(slean_ir::interp::is_stub_fn);
+    // spec 015 FR86: a closure over code compiled just in time is saved as the interpreter's own
+    slean_olean_abi::live::set_closure_hook(|o| {
+        // SAFETY: a live closure the compactor writes; the stub made is a new reference.
+        let stub = unsafe { interp::stub_of_compiled(o as Obj) };
+        stub.map(|s| unsafe { lean_obj::ffi::from_raw::<LObj>(s as RawLean) })
+    });
 }
 
 /// Has slean-ir tell slean-lean's `raw_fields` of the reads of `fields`. Code compiled before that reads

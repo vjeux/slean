@@ -3680,6 +3680,36 @@ pub fn is_stub_fn(f: usize) -> bool {
         || (4..=16).any(|n| stub_closure_fn(n) as usize == f)
 }
 
+/// spec 015 FR86: a closure over the interpreter's stub that runs the function of `o`, a closure over
+/// code compiled just in time: what `o` would be, had the function not been compiled when it was made. `None`
+/// for any other closure, and where no environment of this process gives the function.
+///
+/// # Safety
+/// `o` is a live closure.
+pub unsafe fn stub_of_compiled(o: Obj) -> Option<Obj> {
+    // SAFETY: the caller's closure, whose fixed arguments get a reference of the new one's.
+    unsafe {
+        let c = &*(o as *const abi::lean_closure_object);
+        let (code, own) = crate::jit::compiled_at(c.m_fun as usize)?;
+        let gives = |env: &dyn Env| given(env, code.id).is_some_and(|c| c.is(&code));
+        let make = |interp: &Interp| {
+            let arg = |i| {
+                let x = abi::lean_closure_get(o, i);
+                abi::lean_inc(x);
+                x
+            };
+            let mut args: Vec<Obj> = (0..c.m_num_fixed as usize).map(arg).collect();
+            interp.stub_closure(&code, &mut args)
+        };
+        let cur = CURRENT.with(|c| c.get());
+        if !cur.is_null() && gives(&*(*cur).env) {
+            return Some(make(&*cur));
+        }
+        let env = own.into_iter().chain(kept_envs()).find(|e| gives(&**e))?;
+        Some(enter(env, false, false, None, make))
+    }
+}
+
 /// The stub function for a closure of arity `n` (3 extra arguments + the function's), `get_stub`.
 fn stub_closure_fn(n: usize) -> *mut c_void {
     let f: *mut c_void = match n {

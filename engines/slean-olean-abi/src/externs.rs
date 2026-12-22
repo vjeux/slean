@@ -11,7 +11,7 @@ use crate::reader::read_file_with;
 use crate::{FLAGS, LEAN_SHORT_VERSION, RegionView};
 use slean_base::sync::OnceLock;
 use slean_olean::header::Header;
-use slean_olean::writer::{Child, Compactor, base_address};
+use slean_olean::writer::{Compactor, base_address};
 use slean_rt::lean::*;
 use std::ffi::{CStr, c_void};
 use std::io::Write;
@@ -143,18 +143,14 @@ pub unsafe fn save_part_as(
     };
     // The part's layout: slean-olean's, as its own parts'.
     let p = c.begin_part(version);
-    let root = if lean_is_scalar(data) {
-        Child::Scalar(data as usize as u64)
-    } else {
-        Child::Obj(data as usize)
-    };
     let before = st.pack_refs.get();
     let graph = LiveGraph {
         deps: &st.deps,
         replacements: &st.replacements,
         pack_refs: &st.pack_refs,
     };
-    c.compact_root(&graph, root).map_err(|e| e.to_string())?;
+    c.compact_root(&graph, graph.root(data))
+        .map_err(|e| e.to_string())?;
     // spec 017 FR54: a part referring to pack-built objects says so: only a reader given the
     // packs reads it, and never at its base address untouched.
     let refs = st.pack_refs.get() > before;

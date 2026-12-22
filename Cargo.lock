@@ -1220,6 +1220,7 @@ dependencies = [
  "slean-ir",
  "slean-lean",
  "slean-olean",
+ "slean-olean-abi",
  "slean-pack",
  "slean-rt",
  "slean-test-env",
