@@ -11,7 +11,7 @@ rustc-hash = { workspace = true }
 smallvec = { workspace = true }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../../engines/slean-rt" }
-# The speculative checks (spec 014 FR41): `addDecl`'s kernel check hook and the handles it passes.
+# Lean's objects and their types.
 lean-obj = { path = "../../engines/lean-obj" }
 lean-types = { path = "../lean-types" }
 # slean-kernel on `addDecl` and the kernel queries (spec 014 FR15), its logs (`SLEAN_LOG`).

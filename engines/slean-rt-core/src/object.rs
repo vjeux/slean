@@ -705,10 +705,9 @@ pub unsafe fn lean_mark_persistent_node(o: *mut lean_object) -> bool {
 /// again by a reference taken or dropped, while other threads may hold any of them:
 /// - a single-threaded object is this thread's alone (every object a shared one reaches is
 ///   thread-shared): it gets the persistent count, 0;
-/// - a live multi-threaded one gets the sticky count, with one compare-and-swap as
-///   [`freeze_shared`] gives it. (Another thread that takes or drops a reference between a read and a
-///   store of 0 would leave the count at 1 or -1 on an object its holder no longer counts: freed
-///   while in use.)
+/// - a live multi-threaded one gets the sticky count, with one compare-and-swap ([`freeze_count`]).
+///   (Another thread that takes or drops a reference between a read and a store of 0 would leave the
+///   count at 1 or -1 on an object its holder no longer counts: freed while in use.)
 ///
 /// Both are walked whole, as Lean walks them, what a task computes included: it waits for a task still
 /// running. The cells other threads may change are read as any thread reads them ([`shared_cell`]).
@@ -762,8 +761,8 @@ unsafe fn mark_kept(o: *mut lean_object, cells: SharedCells) {
         SharedCells::Left => freeze_persistent_fn,
     };
     // SAFETY: the caller's contract. A single-threaded count is this thread's to write; a
-    // multi-threaded one is replaced as `freeze_shared` does, and never freed from then on, so what
-    // it holds for good stays live too. An external object is not changed once threads share it
+    // multi-threaded one is replaced by `freeze_count`, and never freed from then on, so what it
+    // holds for good stays live too. An external object is not changed once threads share it
     // (`lean_obj`'s `make_mut` copies it), so its class's `foreach` reads it beside them.
     unsafe {
         let mut todo = Todo::new(o);
@@ -862,44 +861,9 @@ unsafe extern "C-unwind" fn mark_mt_fn(o: lean_obj_arg) -> lean_obj_res {
     lean_box(0)
 }
 
-/// spec 010 FR17: freezes the immutable part of a thread-shared object graph. Every object reached
-/// from `o` whose count is a live multi-threaded one, through constructor fields, closure
-/// arguments and array elements, takes the sticky count (`LEAN_RC_STICKY`): it is never freed,
-/// and no thread's increments or decrements touch its cache line again. Threads that share a large
-/// immutable graph (speculative kernel checks over a file's declarations) otherwise bounce the
-/// lines of its counts between cores on every reference they take and drop: 8 checks instantiating
-/// one structure's types retired 0.2 G instructions in 24 G cycles.
-///
-/// Safe while other threads take and drop references to these objects: a count is replaced with
-/// one compare-and-swap, so an update that lands after it moves the sticky count within the margin
-/// below `LEAN_RC_STICKY_DROP`, which keeps the object never freed; no object can reach a zero
-/// count meanwhile, since the caller's reference to `o` keeps every reachable object referenced.
-/// Mutable cells (references, thunks, tasks, promises) and external objects are frozen themselves
-/// but not traversed: another thread may replace and release what they hold. Persistent, sticky
-/// and single-threaded objects are left as they are, and not traversed.
-///
-/// # Safety
-/// `o` is a scalar or a live object the caller holds a reference to, whose graph is thread-shared:
-/// every single-threaded object in it is owned by the calling thread.
-pub unsafe fn freeze_shared(o: *mut lean_object) {
-    // SAFETY: the caller's contract; see above for the counts other threads update meanwhile.
-    unsafe {
-        let mut todo = Todo::new(o);
-        while let Some(o) = todo.pop() {
-            if lean_is_scalar(o) || !freeze_count(lean_rc_atomic(o)) {
-                continue;
-            }
-            let tag = lean_ptr_tag(o);
-            let visit = |c: *mut lean_object| !lean_is_scalar(c) && lean_is_unstuck_mt(c);
-            if tag <= LeanMaxCtorTag || tag == LeanClosure || tag == LeanArray {
-                // (the external-object callback is never reached: externals are not traversed)
-                push_children(o, &mut todo, visit, mark_mt_fn);
-            }
-        }
-    }
-}
-
-/// Swaps a live multi-threaded count for the sticky one: whether this call froze its object.
+/// Swaps a live multi-threaded count for the sticky one: whether this call froze its object. Safe
+/// while other threads take and drop references to it: an update that lands after the swap moves the
+/// sticky count within the margin below `LEAN_RC_STICKY_DROP`, which keeps the object never freed.
 fn freeze_count(rc: &core::sync::atomic::AtomicI32) -> bool {
     let mut cur = rc.load(Ordering::Relaxed);
     loop {
