@@ -3,7 +3,9 @@
 //! slean's heap and the C library's), sampled about once per [`SAMPLE_BYTES`] allocated on each
 //! thread, each sample weighted by the bytes it stands for, its call stack recorded and its entry
 //! dropped when the block is freed; printed at each `task::collect_all` (a language server between
-//! document versions) and at exit, one line per site, so that two reports diff by site. The tables
+//! document versions) and at exit, one line per site, so that two reports diff by site. In a process that ran
+//! sessions it then names the sites whose blocks outlived the session they were made for on its pages
+//! (spec 044 FR51), each of which keeps 64 KiB. The tables
 //! are mapped at initialization, outside the heap they watch: recording a sample allocates nothing.
 //! Off, it costs a relaxed load on the paths that allocate or free a Rust block.
 
@@ -21,6 +23,13 @@ pub(crate) fn on() -> bool {
 /// On average one sample per this many bytes allocated on a thread (a countdown of bytes, so a
 /// block larger than it is always sampled, with its own size as its weight).
 pub const SAMPLE_BYTES: usize = 16 << 10;
+
+/// [`SAMPLE_BYTES`], or `SLEAN_TUNE=heap-sites-every=<bytes>`.
+static EVERY: AtomicUsize = AtomicUsize::new(SAMPLE_BYTES);
+
+pub(crate) fn sample_bytes() -> usize {
+    EVERY.load(Ordering::Relaxed)
+}
 
 /// Return addresses kept per sample: enough to get past the allocator's and the collections' own
 /// frames to the code that asked.
@@ -126,6 +135,9 @@ pub fn init() {
         filter,
     }));
     TABLES.store(t as *mut Tables as usize, Ordering::Release);
+    if let Some(every) = slean_base::tune::<usize>("heap-sites-every") {
+        EVERY.store(every.max(1), Ordering::Relaxed);
+    }
     // the unwinder loaded now, not while a sample is taken
     let _ = stack();
     #[cfg(unix)]
@@ -348,12 +360,15 @@ fn report_now(what: &str) {
     let Some(t) = tables() else {
         return;
     };
-    // what each site holds: the sum of its live samples' weights, and their number
-    let mut by_site: std::collections::HashMap<u32, (u64, u64)> = std::collections::HashMap::new();
+    // what each site holds: the sum of its live samples' weights, their number, and the pages of sessions
+    // that ended which have one of them
+    type Held = (u64, u64, std::collections::HashSet<usize>);
+    let mut by_site: std::collections::HashMap<u32, Held> = std::collections::HashMap::new();
     let mut total = 0u64;
+    let left = segments_sessions_left();
     // (reserved before any lock: nothing allocates while a shard is locked, as an allocation's
     // hook may lock one)
-    let mut live: Vec<(u32, u64)> = Vec::with_capacity(SHARD_SLOTS);
+    let mut live: Vec<(u32, u64, usize)> = Vec::with_capacity(SHARD_SLOTS);
     for shard in 0..SHARDS {
         live.clear();
         {
@@ -362,27 +377,32 @@ fn report_now(what: &str) {
                 // SAFETY: as in `sample`.
                 let e = unsafe { &*t.entries.add(shard * SHARD_SLOTS + i) };
                 if e.addr != EMPTY && e.addr != GONE {
-                    live.push((e.site, e.weight));
+                    live.push((e.site, e.weight, e.addr));
                 }
             }
         }
-        for &(site, w) in &live {
-            let s = by_site.entry(site).or_insert((0, 0));
+        for &(site, w, addr) in &live {
+            let s = by_site.entry(site).or_default();
             s.0 += w;
             s.1 += 1;
+            if left.binary_search(&segment_start(addr)).is_ok() {
+                s.2.insert(addr >> 16);
+            }
             total += w;
         }
     }
     // sites named alike (their first frames past the allocator's own) are one line
-    let mut by_name: std::collections::HashMap<String, (u64, u64)> =
-        std::collections::HashMap::new();
-    for (site, (w, n)) in by_site {
+    let mut by_name: std::collections::HashMap<String, Held> = std::collections::HashMap::new();
+    let mut stay = std::collections::HashSet::new();
+    for (site, (w, n, pages)) in by_site {
+        stay.extend(pages.iter().copied());
         if site == PAST_SITES {
             let e = by_name
                 .entry("(call stacks past the sites table)".to_string())
-                .or_insert((0, 0));
+                .or_default();
             e.0 += w;
             e.1 += n;
+            e.2.extend(pages);
             continue;
         }
         // SAFETY: a site index `site_of` returned, inside the sites table; its frames were written
@@ -395,24 +415,55 @@ fn report_now(what: &str) {
             .filter(|n| !plumbing(n))
             .take(4)
             .collect();
-        let e = by_name.entry(names.join(" <- ")).or_insert((0, 0));
+        let e = by_name.entry(names.join(" <- ")).or_default();
         e.0 += w;
         e.1 += n;
+        e.2.extend(pages);
     }
-    let mut v: Vec<(String, u64, u64)> = by_name.into_iter().map(|(k, (w, n))| (k, w, n)).collect();
+    let mut stays: Vec<(usize, String)> = (by_name.iter())
+        .filter(|(_, e)| !e.2.is_empty())
+        .map(|(name, e)| (e.2.len(), name.clone()))
+        .collect();
+    stays.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    let mut v: Vec<(String, u64, u64)> = (by_name.into_iter())
+        .map(|(k, (w, n, _))| (k, w, n))
+        .collect();
     v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     let mib = |b: u64| b as f64 / (1 << 20) as f64;
     let mut out = format!(
         "heap-sites [{what}]: {:.1} MiB live in Rust's allocations (sampled every {} KiB; {} samples dropped, {} past the sites table)\n",
         mib(total),
-        SAMPLE_BYTES >> 10,
+        sample_bytes() as f64 / 1024.0,
         DROPPED.load(Ordering::Relaxed),
         PAST.load(Ordering::Relaxed)
     );
     for (name, w, n) in v.into_iter().take(80) {
         out.push_str(&format!("  {:8.2} MiB {:>7} samples: {name}\n", mib(w), n));
     }
+    if !stays.is_empty() {
+        out.push_str(&format!(
+            "heap-sites [{what}]: {} pages of sessions that ended stay for samples; each site's:\n",
+            stay.len()
+        ));
+        for (n, name) in stays.into_iter().take(80) {
+            out.push_str(&format!("  {n:>7} stay: {name}\n"));
+        }
+    }
     slean_base::logln!("heap-sites", "{}", out.trim_end());
+}
+
+#[cfg(feature = "runtime")]
+use crate::alloc::{segment_start, segments_sessions_left};
+
+/// (the heap built alone runs no sessions)
+#[cfg(not(feature = "runtime"))]
+fn segments_sessions_left() -> Vec<usize> {
+    Vec::new()
+}
+
+#[cfg(not(feature = "runtime"))]
+fn segment_start(at: usize) -> usize {
+    at
 }
 
 /// A frame's function, as the reference-count census names it (the executable's symbols).

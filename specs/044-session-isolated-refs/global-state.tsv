@@ -2609,6 +2609,7 @@ slean-rt-core	cell_reads	HOOKS	once	immutable	registered once, the same function
 slean-rt-core	cell_reads	SETTLE	once	immutable	registered once, the same function whatever ran before (spec 017 FR72)
 slean-rt-core	heap_sites	DROPPED	atomic	process	the live-heap census by allocation site (SLEAN_LOG=heap-sites), a statistic read only for a log
 slean-rt-core	heap_sites	ENTRY_LOCKS	static	process	the live-heap census by allocation site (SLEAN_LOG=heap-sites): the locks of its tables of live samples, read only for a log
+slean-rt-core	heap_sites	EVERY	atomic	process	the live-heap census by allocation site (SLEAN_LOG=heap-sites): how many bytes it samples once (read once from the process environment or configuration, before any session)
 slean-rt-core	heap_sites	ON	atomic	process	whether the live-heap census runs (read once from the process environment or configuration, before any session)
 slean-rt-core	heap_sites	SITE_LOCKS	static	process	the live-heap census by allocation site (SLEAN_LOG=heap-sites): the locks of its table of call stacks, read only for a log
 slean-rt-core	heap_sites	TABLES	atomic	process	the live-heap census by allocation site (SLEAN_LOG=heap-sites): its tables, mapped once at initialization, read only for a log

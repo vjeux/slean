@@ -5,7 +5,8 @@
 #![cfg(all(target_os = "linux", feature = "abi", not(feature = "memcheck")))]
 
 use slean_rt_core::alloc::{
-    HeapKind, HeapUse, alloc_small, free_small, heap_stats, pool_reserve_segments, segment_count,
+    HeapKind, HeapUse, alloc_small, free_small, heap_stats, pages_sessions_left,
+    pool_reserve_segments, segment_count,
 };
 use slean_rt_core::session::{self, Session};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -142,6 +143,8 @@ fn a_session_s_memory_goes_back_when_it_ends_but_for_what_outlives_it() {
         assert!(left < most, "{left} bytes stay after the session's end");
         let u = sessions_heaps();
         assert_eq!((u.live, u.free_pages), (first.len() * 64, 0));
+        // (each on a page of its own)
+        assert_eq!(pages_sessions_left(), (first.len(), first.len() * 64));
         let session = Session::new();
         let second = session.run(|| work(3)).unwrap();
         end(session);

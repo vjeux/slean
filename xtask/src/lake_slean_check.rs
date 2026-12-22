@@ -8,6 +8,7 @@ use std::process::Command;
 
 mod after_an_edit;
 mod git_answers;
+mod kept_pages;
 mod left_tasks;
 mod names_of_lake;
 mod native_reads;
@@ -6130,6 +6131,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a dependency of any kind of repository, changed, is what git says of it, as stock Lake's (FR107)",
         git_wrong.is_empty(),
         git_wrong.join("\n"),
+    );
+    // 121. What stays of the memory of modules that ended: see [`kept_pages`].
+    let kept_wrong = kept_pages::wrong(&scratch.join("kept-pages"), &lake, native_env[0])?;
+    step(
+        121,
+        "no memory of a module stays once it ended, but what the build keeps (spec 044 FR51)",
+        kept_wrong.is_empty(),
+        kept_wrong.join("\n"),
     );
     // 89. Each workspace elaborates its own configuration (spec 031 FR120): see
     // [`configurations_of_their_workspaces`].

@@ -271,7 +271,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "heap-sites",
-        "The live heap by allocation site (spec 010 FR56): Rust's allocations (slean's heap and the C library's) sampled about once per 16 KiB, and the bytes still live reported by call site at each task collection and at exit, on standard error or in the file `heap-sites=<file>` names.",
+        "The live heap by allocation site (spec 010 FR56): Rust's allocations (slean's heap and the C library's) sampled about once per 16 KiB, and the bytes still live reported by call site at each task collection and at exit, on standard error or in the file `heap-sites=<file>` names; and, in a process that ran sessions, the sites whose allocations stay on pages of sessions that ended (spec 044 FR51).",
     ),
     e(
         "fast-kernel-all",
@@ -323,6 +323,10 @@ pub const TUNE_KEYS: &[Entry] = &[
     e(
         "session-bases",
         "How many imports a `lake build` worker running sessions keeps frozen as bases that later sessions take or extend instead of importing again (default none: a server asks for some with `session_base::keep_bases`; each is never freed; spec 044 FR17).",
+    ),
+    e(
+        "heap-sites-every",
+        "The bytes of Rust's allocations `SLEAN_LOG=heap-sites` samples about once (spec 010 FR56; default 16384; 1: every allocation).",
     ),
     e(
         "session-pins",

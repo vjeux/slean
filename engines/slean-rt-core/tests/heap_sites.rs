@@ -17,6 +17,17 @@ fn hold_eight_mebibytes() -> Vec<Vec<u8>> {
     v
 }
 
+/// Holds 4 MiB in 65,536 boxes of 64 bytes, allocated here.
+#[inline(never)]
+fn hold_past_the_session() -> Vec<Box<[u64; 8]>> {
+    let mut v = Vec::with_capacity(1 << 16);
+    for i in 0..1 << 16 {
+        v.push(Box::new([i; 8]));
+    }
+    std::hint::black_box(&mut v);
+    v
+}
+
 /// The estimated MiB of the report's line naming `f`, if any.
 fn mib_of(report: &str, f: &str) -> Option<f64> {
     report
@@ -59,5 +70,27 @@ fn live_allocations_are_reported_at_their_site_until_freed() {
         left < 0.5,
         "freed, the site holds nothing ({left} MiB):\n{second}"
     );
+    // spec 044 FR51: what a session made and somebody holds after it keeps the session's pages
+    slean_rt_core::session::enable();
+    let stay = |report: &str| {
+        let site = |l: &&str| l.contains(" stay: ") && l.contains("hold_past_the_session");
+        report.lines().filter(site).count()
+    };
+    let session = slean_rt_core::session::Session::new();
+    let held = session.run(hold_past_the_session).unwrap();
+    drop(session);
+    // (its memory goes back on a thread of its own)
+    while slean_rt_core::session::to_free() > 0 {
+        std::thread::yield_now();
+    }
+    slean_rt_core::heap_sites::report("held past its session");
+    let own = slean_rt_core::alloc::persistent(hold_past_the_session);
+    drop(held);
+    slean_rt_core::heap_sites::report("made apart");
+    drop(own);
+    let all = std::fs::read_to_string(&log).unwrap_or_default();
+    let (_, after) = all.split_once("[held past its session]").unwrap();
+    let (held, apart) = after.split_once("[made apart]").unwrap();
+    assert_eq!((stay(held), stay(apart)), (1, 0), "{after}");
     let _ = std::fs::remove_file(&log);
 }

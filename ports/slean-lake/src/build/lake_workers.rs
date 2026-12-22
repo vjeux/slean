@@ -122,6 +122,19 @@ fn wait_if_ending() {
 pub fn shutdown() {
     lean_runner::shutdown();
     muxed::shutdown();
+    if slean_base::log("lake-worker").is_some() {
+        // (the last modules' memory goes back on a thread of its own)
+        let since = std::time::Instant::now();
+        while slean_rt::session::to_free() > 0 && since.elapsed().as_secs() < 5 {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let (pages, bytes) = slean_rt::alloc::pages_sessions_left();
+        slean_base::logln!(
+            "lake-worker",
+            "{pages} pages of modules that ended stay, for {} KiB",
+            bytes >> 10
+        );
+    }
 }
 
 /// spec 044 DEC-8 / spec 031 FR66: dedicated OS runner pool for `Kind::Lean` module builds, so

@@ -360,9 +360,10 @@ fn sites_alloc(p: *mut u8, size: usize) {
             t.sample_left.set(left);
             return;
         }
-        t.sample_left.set(crate::heap_sites::SAMPLE_BYTES as isize);
+        let every = crate::heap_sites::sample_bytes();
+        t.sample_left.set(every as isize);
         t.in_sites.set(true);
-        crate::heap_sites::sample(p, size.max(crate::heap_sites::SAMPLE_BYTES));
+        crate::heap_sites::sample(p, size.max(every));
         t.in_sites.set(false);
     });
 }
@@ -2590,6 +2591,73 @@ impl core::fmt::Display for HeapStats {
     }
 }
 
+/// spec 044 FR51: the segments of the heaps of sessions that ended, which no session took since, by address: a block
+/// there outlived the session it was made for.
+#[cfg(feature = "runtime")]
+pub(crate) fn segments_sessions_left() -> Vec<usize> {
+    // (each list's room reserved before its lock, as in [`heap_stats`])
+    let mut heaps: Vec<usize> = Vec::with_capacity(64);
+    loop {
+        let list = ABANDONED[HeapKind::Session as usize].lock();
+        let (mut heap, mut n) = (list.get() as *mut Heap, 0);
+        while !heap.is_null() {
+            n += 1;
+            if heaps.len() < heaps.capacity() {
+                heaps.push(heap as usize);
+            }
+            // SAFETY: I3: a heap on the list, which is never freed, its link read under the list's lock.
+            heap = unsafe { (*heap).abandoned_next };
+        }
+        drop(list);
+        if heaps.len() == n {
+            break;
+        }
+        heaps.clear();
+        heaps.reserve(n + 16);
+    }
+    heaps.sort_unstable();
+    let mut left = Vec::new();
+    loop {
+        left.reserve(segment_count() + 16);
+        let head = SEGMENTS.lock();
+        if segment_count() > left.capacity() {
+            continue;
+        }
+        let mut seg = head.get() as *mut Segment;
+        while !seg.is_null() {
+            // SAFETY: I1: as in `heap_stats`: live segments.
+            unsafe {
+                if heaps.binary_search(&((*seg).heap as usize)).is_ok() {
+                    left.push(seg as usize);
+                }
+                seg = (*seg).registered_next;
+            }
+        }
+        break;
+    }
+    left.sort_unstable();
+    left
+}
+
+/// spec 044 FR51: how many pages of sessions that ended stay, for a block that outlived the session it was made
+/// for, and the bytes of such blocks.
+#[cfg(feature = "runtime")]
+pub fn pages_sessions_left() -> (usize, usize) {
+    let (mut pages, mut bytes) = (0, 0);
+    for seg in segments_sessions_left() {
+        // SAFETY: I1, I3: a live segment, its headers read as a census reads them.
+        for page in unsafe { &(*(seg as *mut Segment)).pages } {
+            let freed = page.thread_free.load(Ordering::Relaxed);
+            let used = (page.used as usize).saturating_sub(tf_count(freed) as usize);
+            if page.assigned && used > 0 {
+                pages += 1;
+                bytes += used * page.block_size as usize;
+            }
+        }
+    }
+    (pages, bytes)
+}
+
 /// spec 044 FR51: whether the live block of `size` bytes that holds the address `at`, which [`RustAlloc`] gave,
 /// is on a page of a session's: whoever holds it after the session keeps the page.
 ///
@@ -2600,6 +2668,12 @@ pub unsafe fn is_a_session_s(at: usize, size: usize) -> bool {
     // SAFETY: I1, I3: a block of at most `MEDIUM_MAX` bytes is in a segment, whose heap is never freed and
     // has the kind it was made with.
     size <= MEDIUM_MAX && unsafe { (*(*segment_of(at as *mut u8)).heap).kind == HeapKind::Session }
+}
+
+/// Where the segment begins that holds the address `at`, if one does.
+#[cfg(feature = "runtime")]
+pub(crate) fn segment_start(at: usize) -> usize {
+    at & !(SEG_SIZE - 1)
 }
 
 /// spec 010 FR34: a census of this allocator's memory: per heap (its thread's, and the heaps exited
