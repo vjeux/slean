@@ -42,7 +42,7 @@ pub mod simp_arith;
 pub mod synth;
 pub mod trace;
 
-pub use checker::{Caches, Checker, CheckerSeed, Session};
+pub use checker::{CRef, Caches, Checker, CheckerSeed, Session};
 pub use ctx::{Kernel, ReduceCtx};
 use num_bigint::BigUint;
 pub use rustc_hash::{FxHashMap, FxHashSet};
