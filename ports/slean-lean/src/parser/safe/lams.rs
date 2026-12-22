@@ -22,8 +22,10 @@ fn app1(f: &Obj, a: Obj) -> Obj {
 }
 
 thread_local! {
-    /// spec 023 FR90: the collectors the running [`collect`] applied, by address.
-    static COLLECTED: std::cell::RefCell<Option<rustc_hash::FxHashSet<usize>>> = Default::default();
+    /// spec 023 FR90: the collectors the running [`collect`] applied, each held: one made as it runs
+    /// (a parser whose kinds are those of parsers it builds when asked) is freed before the next is
+    /// made, at its address.
+    static COLLECTED: std::cell::RefCell<Option<lean_obj::PtrSet<Obj>>> = Default::default();
 }
 
 /// spec 023 FR90: `collectKinds init`, each collector it composes applied once (a parser reached
@@ -50,11 +52,7 @@ pub fn kinds_of<T: Value>(info: &ParserInfo, init: T) -> T {
 
 /// A part of a composed collector within [`collect`]: `s` itself when applied already.
 fn collect_part(f: &Obj, s: Obj) -> Obj {
-    let again = COLLECTED.with(|c| {
-        c.borrow_mut()
-            .as_mut()
-            .is_some_and(|set| !set.insert(f.addr()))
-    });
+    let again = COLLECTED.with(|c| c.borrow_mut().as_mut().is_some_and(|set| !set.insert(f)));
     if again { s } else { app1(f, s) }
 }
 
