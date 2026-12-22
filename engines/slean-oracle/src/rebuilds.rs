@@ -459,7 +459,8 @@ pub struct Seen {
     pub views: BTreeMap<String, String>,
     /// The files of every module, by name: the hash of what each holds.
     pub files: BTreeMap<String, String>,
-    /// Whether a limit cut something short: such a run is not kept.
+    /// Whether a limit cut something short, or stock Lean's checker crashed each time it was asked: such a
+    /// run is not kept.
     #[serde(default)]
     pub limited: bool,
 }
@@ -889,9 +890,19 @@ impl Side<'_> {
             seen.see(&format!("leanchecker {of}"), Some(exit), out);
             if let Some(paths) = &paths {
                 let spec = stock.spec(at, stock.bin.join("leanchecker"), &[module]);
+                let spec = spec.env("LEAN_PATH", paths);
                 let log = format!("{n}-stock-leanchecker-{module}");
-                let (exit, out) = stock.run(&log, &spec.env("LEAN_PATH", paths))?;
-                seen.see(&format!("stock leanchecker {of}"), Some(exit), out);
+                // (It crashes on stock Lean's own files too, one run in three of some: only a crash
+                // each time is an answer.)
+                let mut answer = stock.run(&log, &spec)?;
+                for _ in 0..CHECKER_RETRIES {
+                    if !matches!(answer.0, Exit::Signal(_)) {
+                        break;
+                    }
+                    answer = stock.run(&log, &spec)?;
+                }
+                seen.limited |= matches!(answer.0, Exit::Signal(_));
+                seen.see(&format!("stock leanchecker {of}"), Some(answer.0), answer.1);
             }
         }
         let together = match self.slean && passed.len() > 3 {
@@ -1576,6 +1587,9 @@ fn import_refused(answer: &str) -> bool {
         .iter()
         .any(|e| first.starts_with(e))
 }
+
+/// How often stock Lean's `leanchecker` is asked again after it was killed by a signal.
+const CHECKER_RETRIES: usize = 7;
 
 /// Whether what a view shows is a crash: its command's own, or that of what `lake env` ran.
 fn crashed(view: &str) -> bool {

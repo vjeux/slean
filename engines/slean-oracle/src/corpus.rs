@@ -1760,6 +1760,8 @@ fn run_script_once(
     let mut spec = toolchain::clean_env(spec)
         .timeout(t.timeout)
         .env("PATH", path);
+    // spec 040 FR101: what it costs, whatever else the machine does.
+    spec.perf = process::perf_here();
     if matches!(t.kind, ScriptKind::Lake { .. }) {
         spec = spec.env("LAKE", "lake");
     }
