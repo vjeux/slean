@@ -3,12 +3,14 @@
 //! elaborated from their sources (binder inference, `isDefEq`, `elabApp`; stdlib `simp`;
 //! `Init.Classical`, the array lemmas) and seven of Lean's tests (native `isDefEq` write-back,
 //! `binop%`, `Bool` simp lemmas, `conv` arguments, a type class loop that must end), in parallel,
-//! each within 15 seconds, with the toolchain the workspace built. `cargo xtask pre-push` runs it when the
+//! each within 15 seconds, with the toolchain the workspace built; and how often the stdlib modules
+//! ask the native engine, by kind of question ([`QUESTIONS`]). `cargo xtask pre-push` runs it when the
 //! commits it checks touch those crates' sources and a toolchain built from them is there; the
 //! lander runs it on such a union once the Lake smoke check built the union's toolchain (spec 004
 //! FR56), beside the type-check.
 
 use slean_oracle::process::{Exit, Spec, run};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -20,7 +22,8 @@ pub const USAGE: &str = "  elab-smoke [--lean BIN]
       elaborated from their sources (`--root=stdlib/src`), Lake/CLI/Main.lean from Lake's,
       and Lean's tests/elab grind_11545, grind_t1, hmul2, newfrontend5, bool_simp and conv_arg
       (from target/lean4, those present) succeed, and tests/elab_fail/tcloop ends, each within
-      15 s, all at once.
+      15 s, all at once. The modules' questions to the native engine, by kind, are at most a
+      quarter more than its table says (spec 027 FR42).
       pre-push runs it when the commits touch ports/slean-meta-arena or slean-lean's elab,
       elab_decl, meta, simp, tactic, tactic_meta or grind sources and the toolchain was built
       from the tree; the lander (--check-only) runs it after the Lake smoke check built the
@@ -29,6 +32,60 @@ pub const USAGE: &str = "  elab-smoke [--lean BIN]
 
 /// Each check's limit.
 const LIMIT: Duration = Duration::from_secs(15);
+
+/// spec 027 FR42: how many questions of each kind the modules from `stdlib/src` ask the native
+/// engine, all together (`SLEAN_DEBUG=defeq-native-stats`). Meta answers many of them from a term's
+/// head alone, before the engine, as Lean's own quick cases do. Without one, every answer stays
+/// right and only the time shows it: `unfoldDefinition?` asks 87,491 questions here without its
+/// quick case and `isType` 47,399, and `exact?` over all of Mathlib takes nearly twice as long.
+const QUESTIONS: [(&str, u64); 15] = [
+    ("inferType", 195_116),
+    ("isDefEq(mvars)", 94_222),
+    ("whnf", 75_248),
+    ("getLevel", 48_649),
+    ("isTypeFormer", 29_583),
+    ("isDefEq", 27_332),
+    ("isProp", 6_341),
+    ("unfoldDefinition?", 5_206),
+    ("typeFormerTypeLevel", 4_413),
+    ("isType", 1_534),
+    ("reduceRecMatcher?", 1_228),
+    ("isProof", 998),
+    ("checkedAssign", 815),
+    ("whnfCore", 340),
+    ("reduceMatcher?", 20),
+];
+
+/// The questions of one run, from what `defeq-native-stats` writes: `<kind>-native: answered <n>,
+/// stuck <n>, …`, again as the counts grow, the last line of a kind its total.
+fn questions(log: &str) -> BTreeMap<String, u64> {
+    let mut asked = BTreeMap::new();
+    for line in log.lines() {
+        let Some((kind, rest)) = line.split_once("-native: answered ") else {
+            continue;
+        };
+        let mut counts = rest.split(", ").take(2).map(|n| {
+            let digits = n.strip_prefix("stuck ").unwrap_or(n);
+            digits.parse::<u64>().unwrap_or(0)
+        });
+        let n = counts.next().unwrap_or(0) + counts.next().unwrap_or(0);
+        let most = asked.entry(kind.to_string()).or_insert(0);
+        *most = n.max(*most);
+    }
+    asked
+}
+
+/// The kinds of `asked` that are more than a quarter over [`QUESTIONS`] (and more than a thousand
+/// questions over it, for the rare kinds and for a new one).
+fn asked_too_often(asked: &BTreeMap<String, u64>) -> Vec<String> {
+    let known = |kind: &str| QUESTIONS.iter().find(|q| q.0 == kind).map_or(0, |q| q.1);
+    asked
+        .iter()
+        .map(|(kind, &n)| (kind, n, known(kind)))
+        .filter(|&(_, n, known)| n > known + known / 4 && n > known + 1_000)
+        .map(|(kind, n, known)| format!("`{kind}` {n} times, where the table says {known}"))
+        .collect()
+}
 
 /// The sources whose changes the check guards: ports/slean-meta-arena, and these directories of
 /// slean-lean's sources.
@@ -59,6 +116,8 @@ struct Check {
     cwd: PathBuf,
     args: Vec<String>,
     must_succeed: bool,
+    /// Its questions to the native engine count ([`QUESTIONS`]).
+    counted: bool,
 }
 
 /// The checks, those whose files exist under `root`; the stdlib ones run in `scratch` (where a
@@ -87,6 +146,7 @@ fn checks(root: &Path, scratch: &Path) -> Vec<Check> {
                     file.display().to_string(),
                 ],
                 must_succeed: true,
+                counted: true,
             });
         }
     }
@@ -103,6 +163,7 @@ fn checks(root: &Path, scratch: &Path) -> Vec<Check> {
                 cli.display().to_string(),
             ],
             must_succeed: true,
+            counted: true,
         });
     }
     // Lean's tests as tests/elab's run_test.sh runs them (tests/elab_fail's without the
@@ -141,6 +202,7 @@ fn checks(root: &Path, scratch: &Path) -> Vec<Check> {
                 cwd: d,
                 args,
                 must_succeed,
+                counted: false,
             });
         }
     }
@@ -159,7 +221,10 @@ pub fn smoke(root: &Path, lean: &Path) -> Result<(), String> {
             .map(|(i, c)| {
                 let log = logs.join(format!("{i}.log"));
                 s.spawn(move || {
-                    let spec = Spec::new(lean, &c.cwd).args(&c.args).timeout(LIMIT);
+                    let mut spec = Spec::new(lean, &c.cwd).args(&c.args).timeout(LIMIT);
+                    if c.counted {
+                        spec = spec.env("SLEAN_DEBUG", "defeq-native-stats");
+                    }
                     let r = run(&spec, &log).and_then(|o| {
                         let wall = format!("{:.1} s", o.usage.wall_s);
                         match o.exit {
@@ -214,17 +279,37 @@ pub fn smoke(root: &Path, lean: &Path) -> Result<(), String> {
             }
         }
     }
-    if failed.is_empty() {
-        eprintln!("elab-smoke: {} checks passed", results.len());
-        Ok(())
-    } else {
-        Err(format!(
+    if !failed.is_empty() {
+        return Err(format!(
             "elab-smoke (spec 004 DEC-12): {} of {} checks failed: {}",
             failed.len(),
             results.len(),
             failed.join(", ")
-        ))
+        ));
     }
+    let mut asked = BTreeMap::new();
+    for (i, _) in checks.iter().enumerate().filter(|(_, c)| c.counted) {
+        let log = logs.join(format!("{i}.log"));
+        let text = std::fs::read(&log).map_err(|e| format!("{}: {e}", log.display()))?;
+        for (kind, n) in questions(&String::from_utf8_lossy(&text)) {
+            *asked.entry(kind).or_insert(0) += n;
+        }
+    }
+    let often = asked_too_often(&asked);
+    if !often.is_empty() {
+        return Err(format!(
+            "elab-smoke (spec 027 FR42): stdlib's modules ask the native engine {}. If a quick case \
+             that Lean answers first is gone (ports/slean-lean/src/meta/whnf.rs, infer_type.rs), \
+             put it back; if the questions are meant, change QUESTIONS in xtask/src/elab_smoke.rs.",
+            often.join("; ")
+        ));
+    }
+    let all: u64 = asked.values().sum();
+    eprintln!(
+        "elab-smoke: {} checks passed, {all} questions to the native engine",
+        results.len()
+    );
+    Ok(())
 }
 
 pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -289,5 +374,42 @@ mod tests {
             "engines/slean-kernel/src/nbe/mod.rs",
             "specs/004/spec.md"
         ]));
+    }
+
+    /// spec 027 FR42: a question that lost its quick case is named: the counts the modules had
+    /// without `unfoldDefinition?`'s and `isType`'s. The table's own counts, a quarter more, and a
+    /// few hundred of a rare or a new kind pass.
+    #[test]
+    fn a_question_asked_too_often_is_named() {
+        let log = |n: &[(&str, u64)]| {
+            let line = |(k, n): &(&str, u64)| {
+                format!(
+                    "a message\n{k}-native: answered {}, stuck 0, Obj engine 0 (native 1.0 ms)\n\
+                     {k}-native: answered {}, stuck 2, Obj engine 0 (native 9.0 ms)\n",
+                    n / 2,
+                    n - 2
+                )
+            };
+            questions(&n.iter().map(line).collect::<String>())
+        };
+        assert_eq!(asked_too_often(&log(&QUESTIONS)), Vec::<String>::new());
+        let more: Vec<_> = QUESTIONS.iter().map(|&(k, n)| (k, n + n / 4)).collect();
+        assert_eq!(asked_too_often(&log(&more)), Vec::<String>::new());
+        let rare = log(&[("whnfCore", 900), ("a new kind", 900)]);
+        assert_eq!(asked_too_often(&rare), Vec::<String>::new());
+        let lost = log(&[
+            ("whnf", 75_234),
+            ("unfoldDefinition?", 87_491),
+            ("isType", 47_399),
+            ("a new kind", 5_000),
+        ]);
+        assert_eq!(
+            asked_too_often(&lost),
+            [
+                "`a new kind` 5000 times, where the table says 0",
+                "`isType` 47399 times, where the table says 1534",
+                "`unfoldDefinition?` 87491 times, where the table says 5206",
+            ]
+        );
     }
 }
