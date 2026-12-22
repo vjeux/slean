@@ -22,6 +22,7 @@ pub use assign::checked_assign;
 pub mod check;
 pub mod checker;
 pub mod corpus;
+pub mod ctor;
 pub mod ctx;
 pub mod defeq;
 pub mod discr;

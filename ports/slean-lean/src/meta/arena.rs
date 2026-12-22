@@ -3227,8 +3227,8 @@ fn first_ctor(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, d: NameId) -
     }
 }
 
-/// `toCtorWhenStructure inductName major`: a major premise of a non-recursive structure
-/// that is no constructor application becomes `C.mk params (proj₁ major) ...`, the fields
+/// `toCtorWhenStructure inductName major`: a major premise of a non-recursive structure that is no
+/// constructor application, nor a literal that stands for one (`isConstructorApp?`), becomes `C.mk params (proj₁ major) ...`, the fields
 /// through the structure's projection functions where it has them (`mkProjFn`), with eta for
 /// structures on (`etaStruct`) and where the Lean version expands it
 /// ([`slean_meta_arena::rules::expands_major`]).
@@ -3247,19 +3247,8 @@ fn to_ctor_when_structure(
     if !eta || !chk.is_non_rec_structure(induct) {
         return Ok(major);
     }
-    let mut margs = Vec::new();
-    let mh = chk.st.app_spine(major, &mut margs);
-    match chk.st.expr_view(mh) {
-        TExprView::Const(c, _)
-            if matches!(
-                chk.find_or_load_const(c).as_deref(),
-                Some(slean_term::decl::ConstantInfo::Ctor(_))
-            ) =>
-        {
-            return Ok(major);
-        }
-        TExprView::NatSmall(_) | TExprView::NatBig(_) | TExprView::Str(_) => return Ok(major),
-        _ => {}
+    if slean_meta_arena::ctor::constructor_app(chk, major)?.is_some() {
+        return Ok(major);
     }
     // `instantiateMVars (← whnf majorType)`: the projections get the type's parameters and
     // universe levels with its assigned metavariables replaced (a local's declared type keeps the

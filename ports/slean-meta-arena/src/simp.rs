@@ -3047,28 +3047,6 @@ fn reduce_proj<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<Exp
     }
 }
 
-/// `isConstructorApp e` (Lean/Meta/CtorRecognizer.lean) on a term that is not a literal (one is
-/// declined).
-fn is_constructor_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
-    let e = inst(chk, e);
-    if matches!(
-        chk.st.expr_view(e),
-        ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_)
-    ) {
-        return decline("simp: isConstructorApp of a literal");
-    }
-    let (h, args) = spine(chk, e);
-    let ExprView::Const(k, _) = chk.st.expr_view(h) else {
-        return Ok(false);
-    };
-    Ok(match chk.find_or_load_const(k).as_deref() {
-        Some(slean_term::decl::ConstantInfo::Ctor(cv)) => {
-            (cv.num_params + cv.num_fields) as usize == args.len()
-        }
-        _ => false,
-    })
-}
-
 /// `reduceProjFn? e` (Lean/Meta/Tactic/Simp/Main.lean)
 fn reduce_proj_fn<C: SimpHost>(
     chk: &mut Checker<'_, C>,
@@ -3108,7 +3086,7 @@ fn reduce_proj_fn<C: SimpHost>(
         if args.len() <= pi.num_params as usize {
             return Ok(None);
         }
-        if !is_constructor_app(chk, args[pi.num_params as usize])? {
+        if crate::ctor::constructor_app(chk, args[pi.num_params as usize])?.is_none() {
             return Ok(None);
         }
         // With `backward.whnf.reducibleClassField` the unfolding already reduced the projection.
