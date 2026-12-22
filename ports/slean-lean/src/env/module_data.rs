@@ -3,6 +3,7 @@
 //! `OLeanLevel.adjustFileName`. The `unsafe` blocks (`CompactedRegion.save`/`read`) stay the
 //! compiled helpers Lean's compiler splits them into.
 
+use crate::compiler_ir::compiler::init_attr::Natives;
 use crate::data::vocab::declaration::to_constant_val;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
@@ -2282,6 +2283,13 @@ type ConstMaps = (
     HashMap<Name, ConstantInfo>,
 );
 
+/// spec 015 FR78: the [`Natives`] of this run's import `s`.
+pub(crate) fn natives_in(s: &ImportState) -> Option<std::sync::Arc<Natives>> {
+    use lean_types::lean::environment::ImportStateApi as _;
+    let module = |n: &Name| Some((n.clone(), main_module(s.module_name_map().get(n)?)?));
+    Natives::of_run(|| s.module_names().iter().filter_map(module).collect())
+}
+
 /// The parts of the import `s` ([`ImportParts`]); an error for a module without its data file.
 fn import_parts(
     s: &ImportState,
@@ -2615,7 +2623,14 @@ fn assemble_import(
     let (modules, module_data, ir_data) = (modules.clone(), module_data.clone(), ir_data.clone());
     let (const2_mod_idx, private_map, public_map) = maps;
     let md_arr = LArray::from_vec(module_data.clone());
-    crate::compiler_ir::compiler::init_attr::note_native_imports(md_arr.as_obj());
+    let natives = Natives::of_run(|| {
+        let named = modules.iter().zip(&module_data).map(|(m, data)| {
+            let name = m.to_effective_import().to_import().module().clone();
+            (name, data.clone())
+        });
+        named.collect()
+    });
+    crate::compiler_ir::compiler::init_attr::note_natives(md_arr.as_obj(), natives);
     // its phases' times (`SLEAN_LOG=env-loader`)
     let t0 = std::time::Instant::now();
     let exts = crate::env::environment::env_ext_mk_initial_ext_states()?;

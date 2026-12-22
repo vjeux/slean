@@ -1359,6 +1359,7 @@ fn in_memory_base(
     let names = s.module_names();
     let frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
     let mut best: Option<(LeanEnvironment, usize)> = None;
+    let natives = std::cell::OnceCell::new();
     for f in frozen.iter() {
         let b = f.env.get();
         let header = crate::env::environment::header(b);
@@ -1382,7 +1383,8 @@ fn in_memory_base(
                 .zip(names.iter())
                 .all(|(a, n)| lean_types::externs::init::prelude::name_beq(a, n));
         // spec 015 FR78
-        if same && crate::compiler_ir::compiler::init_attr::same_natives(b) {
+        let ours = || natives.get_or_init(|| crate::env::module_data::natives_in(s));
+        if same && crate::compiler_ir::compiler::init_attr::same_natives(b, ours().as_deref()) {
             best = Some((b.clone(), nb));
         }
     }

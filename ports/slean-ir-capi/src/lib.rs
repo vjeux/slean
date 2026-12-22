@@ -1100,7 +1100,12 @@ impl<O: Objects> LeanEnv<O> {
             known.unwrap_or_else(|| {
                 let mut modules = self.seen_modules();
                 let (library, pack) = self.library_modules();
-                self.native_modules(&mut modules, &library);
+                // spec 015 FR78: those whose native code stock Lean loads, but for Lean's own library,
+                // which runs one way
+                let natives = slean_lean::compiler_ir::compiler::init_attr::natives_of(self.env());
+                for (i, m) in modules.iter_mut().enumerate() {
+                    m.native = !library[i] && natives.as_ref().is_some_and(|n| n.has(i));
+                }
                 let scopes =
                     modules
                         .iter()
@@ -1127,47 +1132,13 @@ impl<O: Objects> LeanEnv<O> {
     }
 
     /// spec 015 FR74: which of the modules this environment imports are Lean's own library's, and the
-    /// pack the library was read from (its path and content id): those named `Init`, `Std` or `Lean`,
-    /// or below them, and read from the pack that holds `Init.Prelude` with other modules, the
-    /// toolchain's. Where there is no such pack (the library as files, or being built, each module in
-    /// one of its own), those of no package: a package's `Std.Extra` is the package's.
+    /// pack the library was read from (its path and content id).
     fn library_modules(&self) -> (Vec<bool>, Option<(Arc<std::path::Path>, [u8; 32])>) {
-        use lean_types::lean::environment::EnvironmentHeaderApi as _;
-        use slean_lean::compiler_ir::compiler::{ir::compiler_m, mod_pkg_ext};
-        use slean_lean::env::pack_read;
-        static PRELUDE: OnceLock<FnId> = OnceLock::new();
-        let prelude = *PRELUDE.get_or_init(|| intern(&Name::from_dotted("Init.Prelude")));
-        let env = self.env();
-        let names: Vec<FnId> = slean_lean::env::environment::all_imported_module_names(env)
-            .iter()
-            .map(|n| name_id(n.as_obj()))
-            .collect();
-        let header = slean_lean::env::environment::header(env);
-        let data: Vec<&LObj> = header.module_data().iter().map(|m| m.as_obj()).collect();
-        let packs = pack_read::pack_numbers(&data);
-        let first = names.iter().position(|&m| m == prelude);
-        let toolchain = first
-            .and_then(|i| *packs.get(i)?)
-            .filter(|pack| packs.iter().filter(|p| **p == Some(*pack)).count() > 1);
-        let of_no_package = |i: usize| {
-            mod_pkg_ext::environment_get_module_package_by_idx_q(env, &Nat::from_u64(i as u64))
-                .get()
-                .is_none()
-        };
-        let library = names
-            .iter()
-            .enumerate()
-            .map(|(i, &m)| {
-                slean_ir::interp::stock_library_module(&name_of(m))
-                    && match toolchain {
-                        Some(pack) => packs.get(i) == Some(&Some(pack)),
-                        None => of_no_package(i),
-                    }
-            })
-            .collect();
-        let source = toolchain.and(first).and_then(|i| {
-            let ir = compiler_m::imported_ir_entries(env);
-            pack_read::deferred_source(ir.get(i)?)
+        use slean_lean::compiler_ir::compiler::{init_attr, ir::compiler_m};
+        let (library, prelude) = init_attr::library_modules(self.env());
+        let source = prelude.and_then(|i| {
+            let ir = compiler_m::imported_ir_entries(self.env());
+            slean_lean::env::pack_read::deferred_source(ir.get(i)?)
         });
         (library, source)
     }
@@ -1207,26 +1178,6 @@ impl<O: Objects> LeanEnv<O> {
             }
         }
         modules
-    }
-
-    /// spec 015 FR78: marks those of `modules` whose native code stock Lean loads: the precompiled
-    /// ones among the run's imports (their libraries), and what they import, which those libraries
-    /// are linked to, but for Lean's own library (`library`), which runs one way.
-    fn native_modules(&self, modules: &mut [SeenModule], library: &[bool]) {
-        use slean_lean::compiler_ir::compiler::init_attr::{is_native_in, natives_of};
-        let Some(natives) = natives_of(self.env()) else {
-            return;
-        };
-        let names = slean_lean::env::environment::all_imported_module_names(self.env());
-        let named = |i: &usize| names.get(*i).is_some_and(|n| is_native_in(&natives, n));
-        let mut work: Vec<usize> = (0..modules.len()).filter(named).collect();
-        let places = modules.iter().zip(0..).map(|(m, i)| (m.name, i));
-        let places: FxMap<FnId, usize> = places.collect();
-        while let Some(i) = work.pop() {
-            if !library[i] && !std::mem::replace(&mut modules[i].native, true) {
-                work.extend(modules[i].imports.iter().filter_map(|m| places.get(m)));
-            }
-        }
     }
 
     /// The index of the imported module `m`.

@@ -99,52 +99,161 @@ pub fn set_native_imports(modules: impl IntoIterator<Item = String>) {
     OF_SETUP.with(|n| *n.lock().unwrap_or_else(|e| e.into_inner()) = Some(given));
 }
 
-/// The native imports of each import this process made that had some, by the address of its list of
+/// spec 015 FR78: the modules of an import that stock Lean loads native code of ([`natives_of`]).
+pub struct Natives {
+    /// The precompiled ones, as Lake names them ([`is_native_import`]).
+    named: std::sync::Arc<std::collections::HashSet<String>>,
+    /// By place, whether a module is one of them, or one that they import, directly or through others:
+    /// theirs are linked to its library.
+    linked: Vec<bool>,
+}
+
+impl Natives {
+    /// Those of this run's import of `modules`, each with its name and data, in its order; `None` when there
+    /// are none.
+    pub(crate) fn of_run(
+        modules: impl FnOnce() -> Vec<(Name, lean_types::lean::environment::ModuleData)>,
+    ) -> Option<std::sync::Arc<Natives>> {
+        use lean_types::lean::environment::ModuleDataApi as _;
+        use lean_types::lean::setup::ImportApi as _;
+        let named = native_imports().filter(|n| !n.is_empty())?;
+        let modules = modules();
+        let places = modules.iter().zip(0..).map(|((name, _), i)| (name, i));
+        let places: rustc_hash::FxHashMap<&Name, usize> = places.collect();
+        let is_named = |i: &usize| is_native_in(&named, &modules[*i].0);
+        let mut work: Vec<usize> = (0..modules.len()).filter(is_named).collect();
+        let mut linked = vec![false; modules.len()];
+        while let Some(i) = work.pop() {
+            if !std::mem::replace(&mut linked[i], true) {
+                let imports = modules[i].1.imports().iter();
+                work.extend(imports.filter_map(|m| places.get(m.module())));
+            }
+        }
+        Some(std::sync::Arc::new(Natives { named, linked }))
+    }
+
+    /// Whether the import's module at `i` is one of them, or of Lean's own library and imported by one: the
+    /// library runs one way wherever it is ([`library_modules`]).
+    pub fn has(&self, i: usize) -> bool {
+        self.linked.get(i).is_some_and(|&l| l)
+    }
+}
+
+/// The [`Natives`] of each import this process made that had some, by the address of its list of
 /// module data, which all its environments share.
 static OF_IMPORTS: crate::sync::LazyLock<
-    crate::sync::RwLock<
-        std::collections::HashMap<usize, std::sync::Arc<std::collections::HashSet<String>>>,
-    >,
+    crate::sync::RwLock<std::collections::HashMap<usize, std::sync::Arc<Natives>>>,
 > = crate::sync::LazyLock::new(Default::default);
 
-/// spec 015 FR78: notes the run's native imports as those of the import whose modules' data is `data`.
-/// (Called for every import, so that a list at an address a freed one had has its own.)
-pub(crate) fn note_native_imports(data: &Obj) {
+/// spec 015 FR78: notes `natives` as those of the import whose modules' data is `data`. (Called for every
+/// import, so that a list at an address a freed one had has its own.)
+pub(crate) fn note_natives(data: &Obj, natives: Option<std::sync::Arc<Natives>>) {
     let mut of = OF_IMPORTS.write().unwrap_or_else(|e| e.into_inner());
-    match native_imports().filter(|n| !n.is_empty()) {
+    match natives {
         Some(natives) => of.insert(data.addr(), natives),
         None => of.remove(&data.addr()),
     };
 }
 
 /// spec 015 FR78: the modules of `env`'s imports whose native code stock Lean loaded for the run that
-/// imported them, if any ([`is_native_import`]): not this run's, which may be a later one of the
-/// process, calling a closure of the first.
+/// imported them, if any: not this run's, which may be a later one of the process, calling a
+/// closure of the first.
 pub fn natives_of(
     env: &lean_types::lean::environment::LeanEnvironment,
-) -> Option<std::sync::Arc<std::collections::HashSet<String>>> {
+) -> Option<std::sync::Arc<Natives>> {
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     let header = crate::env::environment::header(env);
     let of = OF_IMPORTS.read().unwrap_or_else(|e| e.into_inner());
     of.get(&header.module_data().as_obj().addr()).cloned()
 }
 
-/// Whether the import `env` has the native imports that this run's of its modules would have: only then
-/// may the run's import be `env`, or start from it. Its extensions' states are what those modules'
-/// functions answered, and more of such a module is read.
-pub(crate) fn same_natives(env: &lean_types::lean::environment::LeanEnvironment) -> bool {
+/// Whether the same ones of the import `env`'s modules were precompiled there as are for this run, which
+/// reads more of such a module: only then may the run's walk of its imports' files start from `env`'s.
+pub(crate) fn same_precompiled(env: &lean_types::lean::environment::LeanEnvironment) -> bool {
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     let (its, ours) = (natives_of(env), native_imports());
     if its.is_none() && ours.as_ref().is_none_or(|n| n.is_empty()) {
         return true;
     }
-    let native = |of: &Option<std::sync::Arc<_>>, m| native_import_in(of.as_deref(), m);
+    let its = its.as_ref().map(|n| &*n.named);
     let header = crate::env::environment::header(env);
     let mut modules = header.module_names().iter();
-    modules.all(|m| native(&its, m) == native(&ours, m))
+    modules.all(|m| native_import_in(its, m) == native_import_in(ours.as_deref(), m))
 }
 
-/// The run's native imports in order, part of what an import is asked for ([`same_natives`]).
+/// spec 015 FR78, spec 044 FR21: whether each module of the import `env` has native code there if it has some
+/// in this run's import, whose first modules those are and whose [`Natives`] are `ours`. Only then may the
+/// run's start from `env`, whose extensions hold what the modules' functions answered, and closures
+/// over them: they run where the modules do so the same way (spec 015 FR73).
+pub(crate) fn same_natives(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    ours: Option<&Natives>,
+) -> bool {
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    let its = natives_of(env);
+    if its.is_none() && ours.is_none() {
+        return true;
+    }
+    let has = |of: Option<&Natives>, i| of.is_some_and(|n| n.has(i));
+    let modules = crate::env::environment::header(env).module_names().len();
+    let mut differ = (0..modules).filter(|&i| has(its.as_deref(), i) != has(ours, i));
+    let Some(first) = differ.next() else {
+        return true;
+    };
+    let (library, _) = library_modules(env);
+    library[first] && differ.all(|i| library[i])
+}
+
+/// spec 015 FR74: which of the modules `env` imports are Lean's own library's, and the place of
+/// `Init.Prelude` where the library was read from a pack. They are those named `Init`, `Std` or
+/// `Lean`, or below them, and read from the pack that holds `Init.Prelude` with other modules, the
+/// toolchain's. Where there is no such pack (the library as files, or being built, each module in one
+/// of its own), those of no package: a package's `Std.Extra` is the package's.
+pub fn library_modules(
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> (Vec<bool>, Option<usize>) {
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    let header = crate::env::environment::header(env);
+    let data: Vec<&Obj> = header.module_data().iter().map(|m| m.as_obj()).collect();
+    let packs = crate::env::pack_read::pack_numbers(&data);
+    let names = crate::env::environment::all_imported_module_names(env);
+    let named_so: Vec<bool> = names.iter().map(is_named_as_the_library).collect();
+    let mut named = names.iter().zip(&named_so);
+    let prelude = named.position(|(n, so)| *so && dotted(n) == "Init.Prelude");
+    let toolchain = prelude
+        .and_then(|i| *packs.get(i)?)
+        .filter(|pack| packs.iter().filter(|p| **p == Some(*pack)).count() > 1);
+    let of_no_package = |i: usize| {
+        let package =
+            crate::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q;
+        package(env, &Nat::from_u64(i as u64)).get().is_none()
+    };
+    let library = named_so.into_iter().enumerate().map(|(i, named_so)| {
+        named_so
+            && match toolchain {
+                Some(pack) => packs.get(i) == Some(&Some(pack)),
+                None => of_no_package(i),
+            }
+    });
+    (library.collect(), toolchain.and(prelude))
+}
+
+/// Whether `module` is `Init`, `Std` or `Lean`, or below one of them.
+fn is_named_as_the_library(module: &Name) -> bool {
+    let mut n = module.clone();
+    loop {
+        let pre = match n.view() {
+            NameView::Str { pre, str } if matches!(pre.view(), NameView::Anonymous) => {
+                return matches!(str.as_str(), "Init" | "Std" | "Lean");
+            }
+            NameView::Str { pre, .. } | NameView::Num { pre, .. } => pre.clone(),
+            NameView::Anonymous => return false,
+        };
+        n = pre;
+    }
+}
+
+/// The run's native imports in order, part of what an import is asked for ([`same_precompiled`]).
 pub(crate) fn sorted_native_imports() -> Vec<String> {
     let natives = native_imports();
     let mut natives: Vec<String> = natives.iter().flat_map(|n| n.iter().cloned()).collect();
@@ -1216,4 +1325,23 @@ pub fn run_init_attrs(
 lean_obj::global! {
     /// `interpretedModInits : IO.Ref NameSet` (this module's own; its initFn is ported above).
     pub static INTERPRETED_MOD_INITS: Obj = "l_Lean_interpretedModInits";
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn name(dotted: &str) -> Name {
+        let parts = dotted.split('.');
+        parts.fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
+    }
+
+    /// spec 015 FR1: stock Lean's `lean` links Init, Std and Lean natively, and nothing else
+    /// (a module named like them included).
+    #[test]
+    fn stock_lean_links_init_std_and_lean() {
+        let m = |s: &str| is_named_as_the_library(&name(s));
+        assert!(m("Init") && m("Init.Data.Array.Basic") && m("Std.Time") && m("Lean.Elab.Term"));
+        assert!(!m("Lake.Build") && !m("Mathlib.Data.Nat") && !m("Initial.Thing") && !m("User"));
+    }
 }
