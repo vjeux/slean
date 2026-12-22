@@ -3145,27 +3145,10 @@ fn propagate_expected_type<C: ArenaCtx>(
     }
 }
 
-/// Best-effort synthesis pass over `es.inst_mvars[from..]`: resolves any ready instance
-/// metavariable without declining on those still waiting on outer arguments or `outParam`s.
-/// Follows any metavariable redirect chain (`m := ?n` created by `assign::check_mvar` when
-/// restricting a metavariable's local context) to the underlying unassigned metavariable, if any.
-#[inline]
-fn unassigned_target_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> Option<ExprId> {
-    let v = inst(chk, m);
-    if matches!(chk.st.expr_view(v), ExprView::MVar(_)) {
-        crate::ensure_mvar(chk, v);
-    }
-    if matches!(chk.st.expr_view(v), ExprView::MVar(_)) && chk.ctx.mctx().value(v).is_none() {
-        Some(v)
-    } else {
-        None
-    }
-}
-
 /// What [`synthesize_inst_core`] made of an instance metavariable.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum InstOutcome {
-    /// Synthesized (and unified with its value when it had one).
+    /// Synthesized, and unified with the metavariable.
     Resolved,
     /// The search is stuck: tried again later.
     Stuck,
@@ -3173,48 +3156,25 @@ enum InstOutcome {
     Failed,
 }
 
-/// `synthesizeInstMVarCore` (`TermElabM.lean:1232`) on the instance metavariable `m`. One still
-/// unassigned (or redirected, `?m := ?n` by `assign::check_mvar` restricting its local context:
-/// `?n`) is synthesized; one already assigned (by `propagateExpectedType` or an argument's
-/// unification, e.g. `?inst := @instProdMS β MyReal mβ ?mγ` in
-/// `Mathlib.Probability.Kernel.Disintegration.StandardBorel`, or by closing a binder, `?n x`) gets
-/// an instance synthesized for its type and unified with its value (`oldVal =?= val`), which solves
-/// the metavariables inside it, a non-defeq diamond declining to Lean's error.
+/// `synthesizeInstMVarCore` (Lean/Elab/Term/TermElabM.lean) on the instance metavariable `m`: an
+/// instance is synthesized for its type and unified with it (`?m =?= val`, whose check of the two
+/// types may postpone a universe constraint), or with its value when it has one already
+/// (`oldVal =?= val`, which solves the metavariables inside the value): `propagateExpectedType`, an
+/// argument's unification or closing a binder assigned it. Where they do not unify, Lean throws, or
+/// tries again later when either waits on a pending metavariable: declined.
 fn synthesize_inst_core<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<InstOutcome> {
-    if let Some(target) = unassigned_target_mvar(chk, m) {
-        let r = C::synth_inst_mvar_core(chk, target)?;
-        return Ok(
-            if r == crate::InstSynth::Assigned && unassigned_target_mvar(chk, target).is_none() {
-                InstOutcome::Resolved
-            } else if r == crate::InstSynth::Failed {
-                InstOutcome::Failed
-            } else {
-                InstOutcome::Stuck
-            },
+    let val = match C::synth_inst_value(chk, m)? {
+        crate::InstSynth::Found(val) => val,
+        crate::InstSynth::Stuck => return Ok(InstOutcome::Stuck),
+        crate::InstSynth::Failed => return Ok(InstOutcome::Failed),
+    };
+    let old_val = inst(chk, m);
+    if !defeq::is_def_eq(chk, old_val, val)? {
+        return decline(
+            "synthesizeInstMVarCore: the instance does not unify with its metavariable",
         );
     }
-    let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
-        return Ok(InstOutcome::Resolved);
-    };
-    let ty = inst(chk, d.ty);
-    if matches!(chk.st.expr_view(ty), ExprView::MVar(_)) {
-        return Ok(InstOutcome::Stuck);
-    }
-    let cp = chk.ctx.mctx().checkpoint();
-    if let (crate::InstSynth::Assigned, Some(val)) = C::synth_inst_value(chk, m)? {
-        let old_val = inst(chk, m);
-        let val = inst(chk, val);
-        if defeq::is_def_eq(chk, old_val, val)? {
-            return Ok(InstOutcome::Resolved);
-        }
-        chk.ctx.mctx_mut().rollback(cp);
-        if !chk.st.expr(old_val).has_mvar() && !chk.st.expr(val).has_mvar() {
-            return decline("synthesize_inst_mvars: synthesized instance not defeq to inferred");
-        }
-    } else {
-        chk.ctx.mctx_mut().rollback(cp);
-    }
-    Ok(InstOutcome::Stuck)
+    Ok(InstOutcome::Resolved)
 }
 
 /// [`synthesize_inst_core`] on the session's instance argument `es.inst_mvars[i]`, unless resolved:
@@ -4397,6 +4357,47 @@ mod tests {
             // With `expected_ty = Some(T)` and default `resolve_dot_ident -> None`, declines cleanly.
             assert!(elab_term(chk, &dot, Some(t_ty), false).is_err());
             assert_eq!(chk.ctx.mctx().created_mark(), before);
+        });
+    }
+
+    /// spec 027 FR28: an instance synthesized is unified with its metavariable
+    /// (`synthesizeInstMVarCore`'s `isDefEq (mkMVar instMVar) val`), whose check of their types may
+    /// postpone a universe constraint; one that does not unify with it is declined.
+    #[test]
+    fn a_synthesized_instance_is_unified_with_its_metavariable() {
+        with_test_checker(|chk| {
+            let p_nm = chk.st.mk_name_from_dotted("p");
+            let p = chk.st.mk_param(p_nm);
+            let sort_p = chk.st.mk_sort(p);
+            chk.ctx.mock_inst = Some(sort_p);
+            let mvar = |chk: &mut Checker<'_, TestCtx>, ty: ExprId| {
+                let lctx = chk.ctx.mctx().current_lctx();
+                let kind = MVarKind::Synthetic;
+                chk.ctx
+                    .mctx_mut()
+                    .mk_fresh_expr_mvar_in(&mut chk.st, ty, kind, lctx, 0)
+            };
+            // `?i : Sort (max ?u ?v) := Sort p`: `max ?u ?v =?= p + 1` is postponed. (The test
+            // host's search, which unifies a metavariable of its own, postpones it once already.)
+            let u = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
+            let v = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
+            let max = chk.st.mk_max(u, v);
+            let ty = chk.st.mk_sort(max);
+            let m = mvar(chk, ty);
+            let r = synthesize_inst_core(chk, m).expect("an instance");
+            assert!(r == InstOutcome::Resolved);
+            assert_eq!(inst(chk, m), sort_p);
+            assert_eq!(chk.ctx.mctx().num_postponed(), 2);
+            // A metavariable assigned `U` already, for which `T` is found.
+            let [t, u] = ["T", "U"].map(|n| {
+                let n = chk.st.mk_name_from_dotted(n);
+                chk.st.mk_const(n, LevelsId::EMPTY)
+            });
+            chk.ctx.mock_inst = Some(t);
+            let ty = infer::infer_type(chk, t).expect("`T`'s type");
+            let m = mvar(chk, ty);
+            chk.ctx.mctx_mut().assign(m, u);
+            assert!(synthesize_inst_core(chk, m).is_err());
         });
     }
 

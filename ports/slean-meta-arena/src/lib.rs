@@ -45,36 +45,33 @@ pub use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::{Failure, KernelError, R};
 use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
 
-/// What `synthesizeInstMVarCore` (Lean/Elab/Term/TermElabM.lean) makes of an instance
-/// metavariable: assigned, left for later (`trySynthInstance`'s `.undef`: a stuck search), or a
-/// `failed to synthesize` error (`.none`).
+/// What `synthesizeInstMVarCore`'s `trySynthInstance` (Lean/Elab/Term/TermElabM.lean) answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InstSynth {
-    /// An instance was found and assigned.
-    Assigned,
-    /// The search is stuck on metavariables: tried again later.
+    /// `.some`: the instance.
+    Found(ExprId),
+    /// `.undef`: the search is stuck on metavariables, tried again later.
     Stuck,
-    /// No instance: Lean's error.
+    /// `.none`: no instance, Lean's `failed to synthesize` error.
     Failed,
 }
 
 /// [`ArenaCtx::synth_inst_value`]'s default: the search through a fresh metavariable of `m`'s type
-/// ([`ArenaCtx::synth_inst_mvar_core`]), one more than Lean's `mvarCounter` counts.
-pub fn default_synth_inst_value<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    m: ExprId,
-) -> R<(InstSynth, Option<ExprId>)> {
+/// ([`ArenaCtx::synth_inst_mvar`]), one more than Lean's `mvarCounter` counts; it cannot tell a
+/// stuck search from a failed one: either is [`InstSynth::Failed`].
+pub fn default_synth_inst_value<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<InstSynth> {
     let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
-        return Ok((InstSynth::Failed, None));
+        return Ok(InstSynth::Failed);
     };
     let ty = inst(chk, d.ty);
     let probe =
         chk.ctx
             .mctx_mut()
             .mk_fresh_expr_mvar_in(&mut chk.st, ty, MVarKind::Synthetic, d.lctx, 0);
-    Ok(match C::synth_inst_mvar_core(chk, probe)? {
-        InstSynth::Assigned => (InstSynth::Assigned, Some(inst(chk, probe))),
-        r => (r, None),
+    Ok(if C::synth_inst_mvar(chk, probe)? {
+        InstSynth::Found(inst(chk, probe))
+    } else {
+        InstSynth::Failed
     })
 }
 
@@ -2501,21 +2498,10 @@ pub trait ArenaCtx: ReduceCtx {
     }
 
     /// The instance `synthesizeInstMVarCore` synthesizes for the type of the instance metavariable
-    /// `m`, already assigned (its caller unifies the two), without assigning `m`. The default
-    /// searches through a fresh metavariable of that type, one more than Lean's `mvarCounter`
-    /// counts.
-    fn synth_inst_value(chk: &mut Checker<'_, Self>, m: ExprId) -> R<(InstSynth, Option<ExprId>)> {
+    /// `m` (its caller unifies the two), without assigning `m`. The default searches through a fresh
+    /// metavariable of that type ([`default_synth_inst_value`]).
+    fn synth_inst_value(chk: &mut Checker<'_, Self>, m: ExprId) -> R<InstSynth> {
         default_synth_inst_value(chk, m)
-    }
-
-    /// [`ArenaCtx::synth_inst_mvar`] with what Lean's search answered ([`InstSynth`]). The default
-    /// cannot tell a stuck search from a failed one: either is [`InstSynth::Failed`].
-    fn synth_inst_mvar_core(chk: &mut Checker<'_, Self>, m: ExprId) -> R<InstSynth> {
-        Ok(if Self::synth_inst_mvar(chk, m)? {
-            InstSynth::Assigned
-        } else {
-            InstSynth::Failed
-        })
     }
 
     /// Whether the metadata map `m` is a pattern annotation (`patternAnnotation?`:

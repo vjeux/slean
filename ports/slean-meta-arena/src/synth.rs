@@ -2362,13 +2362,10 @@ pub fn synth_inst_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<b
     synth_mvar(chk, m, false)
 }
 
-/// `synthesizeInstMVarCore`'s `trySynthInstance` on the type of the instance metavariable `m`,
-/// already assigned: the answer, which the caller unifies with `m`'s value. No metavariable is made
-/// for it (Lean's `mvarCounter` counts each one: Mathlib's `TermCongr` holes record it).
-pub fn synth_inst_value<C: SynthHost>(
-    chk: &mut Checker<'_, C>,
-    m: ExprId,
-) -> R<(crate::InstSynth, Option<ExprId>)> {
+/// `synthesizeInstMVarCore`'s `trySynthInstance` on the type of the instance metavariable `m`: an
+/// instance, which the caller unifies with `m`, `.undef` (a stuck search, tried again later) or
+/// `.none` (no instance: Lean's `failed to synthesize` error). No metavariable is made for it (Lean's `mvarCounter` counts each one: Mathlib's `TermCongr` holes record it).
+pub fn synth_inst_value<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<crate::InstSynth> {
     use crate::InstSynth;
     if chk.ctx.mctx().decl(m).is_none() {
         C::decode_mvar(chk, m);
@@ -2379,49 +2376,15 @@ pub fn synth_inst_value<C: SynthHost>(
     let (ty, scope, lctx) = (d.ty, d.scope.clone(), d.lctx.clone());
     let ty = inst(chk, ty);
     if is_class(chk, ty)?.is_none() {
-        return Ok((InstSynth::Failed, None));
+        return Ok(InstSynth::Failed);
     }
     Ok(
         match try_synth_instance(chk, ty, Some(&scope), Some(lctx), false)? {
-            None => (InstSynth::Stuck, None),
-            Some(None) => (InstSynth::Failed, None),
-            Some(Some(v)) => (InstSynth::Assigned, Some(v)),
+            None => InstSynth::Stuck,
+            Some(None) => InstSynth::Failed,
+            Some(Some(v)) => InstSynth::Found(v),
         },
     )
-}
-
-/// [`synth_inst_mvar`] with what `synthesizeInstMVarCore`'s `trySynthInstance` answered: an
-/// instance (assigned), `.undef` (a stuck search: `false`, tried again later), or `.none` (no
-/// instance: Lean's `failed to synthesize` error).
-pub fn synth_inst_mvar_core<C: SynthHost>(
-    chk: &mut Checker<'_, C>,
-    m: ExprId,
-) -> R<crate::InstSynth> {
-    use crate::InstSynth;
-    if chk.ctx.mctx().decl(m).is_none() {
-        C::decode_mvar(chk, m);
-    }
-    let Some(d) = chk.ctx.mctx().decl(m) else {
-        return decline("synthesizeInstMVarCore: a metavariable the question did not decode");
-    };
-    if d.kind == MVarKind::SyntheticOpaque {
-        return Ok(InstSynth::Stuck);
-    }
-    let (ty, scope, lctx) = (d.ty, d.scope.clone(), d.lctx.clone());
-    if is_class(chk, ty)?.is_none() {
-        return Ok(InstSynth::Failed);
-    }
-    match try_synth_instance(chk, ty, Some(&scope), Some(lctx), false)? {
-        None => Ok(InstSynth::Stuck),
-        Some(None) => Ok(InstSynth::Failed),
-        Some(Some(v)) => {
-            if chk.ctx.mctx().value(m).is_some() {
-                return Ok(InstSynth::Failed);
-            }
-            assign(chk, m, v);
-            Ok(InstSynth::Assigned)
-        }
-    }
 }
 
 /// [`synth_pending`] (`pending`: `synthPendingImp`, under `withIncSynthPending`) or
