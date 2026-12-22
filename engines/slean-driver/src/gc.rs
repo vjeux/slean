@@ -7,7 +7,6 @@ use std::path::Path;
 /// The caches of the cache root `slean gc` reports, by directory name.
 const CACHES: &[&str] = &[
     "proofs",
-    "exact-index",
     "cdn",
     "plugin-shims",
     "delegated",
@@ -65,9 +64,6 @@ pub fn main(args: &[String]) -> i32 {
     let has = |c: &str| root.join(c).is_dir();
     if has("proofs") {
         slean_lean::elab::proof_cache::gc();
-    }
-    if has("exact-index") {
-        slean_lean::meta::exact_index::gc();
     }
     slean_pack::cdn::gc_cache(&root.join("cdn"), Path::new(""));
     slean_base::evict_lru(
