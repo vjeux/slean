@@ -285,10 +285,7 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
         !chk.st.expr(t).has_mvar() && !chk.st.expr(s).has_mvar() && !chk.ctx.custom_can_unfold();
     // `DefEqCacheKey`'s `BEq` compares the terms by `Expr.eqv` (binder names and infos aside).
     let pair = |chk: &mut Checker<'_, C>, t: ExprId, s: ExprId| {
-        let (t, s) = (
-            crate::eqv_key_of(&mut chk.st, t),
-            crate::eqv_key_of(&mut chk.st, s),
-        );
+        let (t, s) = (crate::eqv_key_of(chk, t), crate::eqv_key_of(chk, s));
         if t.raw() <= s.raw() {
             (t, s, key)
         } else {
@@ -517,15 +514,7 @@ pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -
     if t == s {
         return true;
     }
-    if let Some(cached) = chk.st.eqv_memo().get_pair(t, s) {
-        return cached;
-    }
-    let mut seen = crate::LazySeen::new();
-    let res = go(chk, t, s, &mut seen);
-    if seen.visits() >= 4 {
-        chk.st.eqv_memo().insert_pair(t, s, res);
-    }
-    res
+    go(chk, t, s, &mut crate::LazySeen::new())
 }
 
 /// `isDefEqQuick t s`

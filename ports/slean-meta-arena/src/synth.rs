@@ -1384,7 +1384,7 @@ impl Synth {
                         C::trace_push(chk, SynthTraceEvent::SubgoalExit);
                     }
                     self.generator_stack.push(node);
-                    let k = eqv_key_of(&mut chk.st, key);
+                    let k = eqv_key_of(chk, key);
                     self.table.insert(
                         k,
                         TableEntry {
@@ -1512,8 +1512,8 @@ impl Synth {
             let res = (|| -> R<()> {
                 let answer = Self::mk_answer(chk, c)?;
                 // `isNewAnswer`: answers compare by their types' `Expr.eqv` too.
-                let k = eqv_key_of(&mut chk.st, c.key);
-                let ty = eqv_key_of(&mut chk.st, answer.result_type);
+                let k = eqv_key_of(chk, c.key);
+                let ty = eqv_key_of(chk, answer.result_type);
                 let old_types: Vec<ExprId> = self
                     .table
                     .get(&k)
@@ -1524,7 +1524,7 @@ impl Synth {
                     .collect();
                 let mut is_new = true;
                 for t in old_types {
-                    if eqv_key_of(&mut chk.st, t) == ty {
+                    if eqv_key_of(chk, t) == ty {
                         is_new = false;
                         break;
                     }
@@ -1622,7 +1622,7 @@ impl Synth {
         };
         let waiter = Waiter::ConsumerNode(c.clone());
         let key = Self::mk_table_key_for(chk, &c.mctx, mvar)?;
-        let k = eqv_key_of(&mut chk.st, key);
+        let k = eqv_key_of(chk, key);
         if let Some(entry) = self.table.get_mut(&k) {
             for a in &entry.answers {
                 self.resume_stack.push((c.clone(), a.clone()));
@@ -1636,7 +1636,7 @@ impl Synth {
             return self.new_subgoal(chk, &mctx, key, mvar, waiter);
         };
         let key2 = with_mctx(chk, &c.mctx, |chk| Ok(mk_table_key(chk, mvar_type2)))?;
-        let k2 = eqv_key_of(&mut chk.st, key2);
+        let k2 = eqv_key_of(chk, key2);
         if let Some(entry2) = self.table.get(&k2) {
             let answers = entry2.answers.clone();
             let mut answers2 = Vec::with_capacity(answers.len());
@@ -1698,7 +1698,7 @@ impl Synth {
         // `getRecordedOption backward.synthInstance.canonInstances`
         chk.ctx
             .note_recorded_read(crate::RecordedRead::CanonInstances);
-        let k = eqv_key_of(&mut chk.st, key);
+        let k = eqv_key_of(chk, key);
         if C::canon_instances(chk)
             && !type_has_mvars
             && let Some(entry) = self.table.get(&k)
@@ -1928,7 +1928,7 @@ pub fn main_cached<C: SynthHost>(
     }
     let nkey = NestedKey {
         local_insts: insts,
-        ty: eqv_key_of(&mut chk.st, key),
+        ty: eqv_key_of(chk, key),
         synth_pending_depth: chk.ctx.config().synth_pending_depth,
         max_result_size,
         fvars: Vec::new(),
@@ -2220,7 +2220,7 @@ fn synth_instance_inner<C: SynthHost>(
     let nkey = NestedKey {
         local_insts: insts,
         // The cache's keys compare their types with `Expr.eqv`.
-        ty: eqv_key_of(&mut chk.st, key),
+        ty: eqv_key_of(chk, key),
         synth_pending_depth: chk.ctx.config().synth_pending_depth,
         max_result_size: max,
         fvars,
@@ -2542,8 +2542,8 @@ fn checker_fvar_decls<C: ArenaCtx>(
         ids.into_iter()
             .map(|i| {
                 let (ty, value) = (chk.lctx[i as usize].ty, chk.lctx[i as usize].value);
-                let ty = eqv_key_of(&mut chk.st, ty);
-                (i, ty, value.map(|v| eqv_key_of(&mut chk.st, v)))
+                let ty = eqv_key_of(chk, ty);
+                (i, ty, value.map(|v| eqv_key_of(chk, v)))
             })
             .collect(),
     )
