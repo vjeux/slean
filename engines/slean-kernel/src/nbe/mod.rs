@@ -595,6 +595,22 @@ const TRIM_CACHE: usize = 1 << 13;
 /// with seven the fewest instructions on Mathlib, and less memory than seven).
 pub(super) const ENV_RUN: usize = 6;
 
+/// The most values a frame holds itself (spec 014 FR88): one of more goes on in the frame it was made
+/// over, so that binding one value after another copies few of them again.
+const FRAME_PART: usize = 256;
+
+/// The most variables of a context a closure's environment is trimmed in ([`Vk::trim_wide`]).
+const TRIM_MAX: u32 = 1 << 14;
+
+/// The most arguments an application value holds itself (spec 014 FR88): one of more names the
+/// application of its first ones, a multiple of so many, and holds the others.
+const SPINE_PART: u32 = 32;
+
+/// How many arguments an application of `n` holds itself.
+const fn own_args(n: u32) -> u32 {
+    (n - 1) % SPINE_PART + 1
+}
+
 /// The most binders before a recursor's major premise, or rules, that a step of a recursion
 /// reads off the recursor itself; past them, what it reads is kept for the session
 /// ([`Vk::major_induct`], [`Vk::rule_index`]).
@@ -650,15 +666,42 @@ fn sparse_frame_hash(set: u32, len: u32, live: &[V]) -> u32 {
     (x >> 32) as u32
 }
 
+/// The hash of a frame that goes on in `tail`, its own values' hash being `h`.
+#[inline(always)]
+fn long_frame_hash(h: u32, tail: EnvId) -> u32 {
+    (mix2(u64::from(h) | 1 << 32, u64::from(tail.0)) >> 32) as u32
+}
+
+/// Adds to the bit set `to` the set `b`, seen from outside a binder if `crossed` (its variable 0 is
+/// the binder's, and the others one less).
+#[allow(clippy::indexing_slicing)] // `to` is made as long as `b`
+fn wide_union(to: &mut SmallVec<[u64; 4]>, b: &[u64], crossed: bool) {
+    if to.len() < b.len() {
+        to.resize(b.len(), 0);
+    }
+    for (i, &w) in b.iter().enumerate() {
+        to[i] |= if crossed {
+            (w >> 1) | b.get(i + 1).map_or(0, |&n| n << 63)
+        } else {
+            w
+        };
+    }
+}
+
 /// The hash an environment is indexed by: a frame's values' (a sparse frame's with its set and
-/// length), or a node's value and tail's.
+/// length, one that goes on in another's with that), or a node's value and tail's.
 #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
 fn env_hash32(n: &EnvNode, fv: &[V]) -> u32 {
     if n.frame && n.sparse {
         let at = n.head.0 as usize;
         sparse_frame_hash(n.base.0, n.len, &fv[at..at + usize::from(n.depth)])
     } else if n.frame {
-        frame_hash(&fv[n.head.0 as usize..(n.head.0 + n.len) as usize])
+        let h = frame_hash(&fv[n.head.0 as usize..(n.head.0 + n.own()) as usize]);
+        if n.tail == EnvId::EMPTY {
+            h
+        } else {
+            long_frame_hash(h, n.tail)
+        }
     } else {
         (mix2(u64::from(n.head.0), u64::from(n.tail.0)) >> 32) as u32
     }
@@ -763,7 +806,8 @@ pub(crate) struct Vk<
     // Values.
     vals: arena::Values,
     memo: arena::Memos,
-    /// The arguments of application values (`Tag::App`: `b` = start, `c` = count).
+    /// The arguments of application values (`Tag::App`: `b` = start, `c` = count; past
+    /// [`SPINE_PART`] arguments, its last part's, after the application it goes on from).
     spine: Vec<V>,
     /// The big natural numbers of the session's values (`Tag::NatBig`: `a` indexes them),
     /// hash-consed by value.
@@ -1021,6 +1065,10 @@ const MOST: u32 = u32::MAX - 2;
 fn out_of_numbers<T>() -> R<T> {
     decline(OUT_OF_NUMBERS)
 }
+
+/// The bytes of a long copy that count as a step towards the next poll (about what a step's values
+/// take).
+const STEP_BYTES: usize = 256;
 
 /// The number of entry `at` of an array of at most `most`; the process ends from there on.
 #[inline(always)]
@@ -1798,6 +1846,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(())
     }
 
+    /// Counts a copy of `bytes`: the next poll comes sooner, so that what a check adds between two
+    /// is bounded.
+    fn copies(&mut self, bytes: usize) {
+        let sooner = (bytes / STEP_BYTES).min(self.poll_left as usize - 1) as u32;
+        self.poll_left -= sooner;
+        self.poll_interval -= sooner;
+    }
+
     #[cold]
     #[inline(never)]
     fn poll(&mut self) -> R<()> {
@@ -2465,13 +2521,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// `f a₁ … aₙ` for a neutral `f`: one application node with all the arguments of the
-    /// spine (an application of an application extends the spine).
-    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    /// spine (an application of an application extends the spine), up to [`SPINE_PART`] of them.
+    #[inline]
     fn mk_apps(&mut self, f: V, args: &[V]) -> V {
         if args.is_empty() {
             return f;
         }
         let n = self.node(f);
+        let of = if n.tag == Tag::App { n.c as usize } else { 0 };
+        if of + args.len() > SPINE_PART as usize {
+            return self.mk_long_spine(f, args);
+        }
+        self.mk_short_spine(f, &n, args)
+    }
+
+    /// [`Vk::mk_apps`] of `f` (`n`) to `args`, some, where the application has at most [`SPINE_PART`]
+    /// arguments in all.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn mk_short_spine(&mut self, f: V, n: &Node, args: &[V]) -> V {
         if n.tag != Tag::App {
             return self.mk_spine(f, args);
         }
@@ -2508,6 +2575,70 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         push_spine(&mut self.spine, args);
         self.intern_new(
             Node::new(Tag::App, open, head.0, start, len as u32, h32).with_binds(binds),
+            h32,
+            slot,
+        )
+    }
+
+    /// [`Vk::mk_apps`] past [`SPINE_PART`] arguments (spec 014 FR88): the application of the first
+    /// ones, then of each [`SPINE_PART`] more, each naming the one it goes on from. So the forms of a
+    /// term that takes one argument after another share their arguments, as Lean's do.
+    #[cold]
+    #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn mk_long_spine(&mut self, f: V, args: &[V]) -> V {
+        self.copies(std::mem::size_of_val(args));
+        let (mut f, mut args) = (f, args);
+        while !args.is_empty() {
+            let n = self.node(f);
+            let of = if n.tag == Tag::App { n.c } else { 0 };
+            let room = SPINE_PART - of % SPINE_PART;
+            let (now, later) = args.split_at(args.len().min(room as usize));
+            f = if of < SPINE_PART {
+                self.mk_short_spine(f, &n, now)
+            } else {
+                self.mk_part(f, &n, now)
+            };
+            args = later;
+        }
+        f
+    }
+
+    /// The application `f` (`n`, of [`SPINE_PART`] arguments or more) to `args`, which its last part has
+    /// room for, or a new part when that is full.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn mk_part(&mut self, f: V, n: &Node, args: &[V]) -> V {
+        stat!(self.interns);
+        // What `f`'s last part holds, unless it is full.
+        let (lo, m) = (n.b as usize, (n.c % SPINE_PART) as usize);
+        let before = if m == 0 { f } else { self.spine[lo - 1] };
+        let len = self.number_of(n.c as usize + args.len());
+        let h32 = spine_hash_from(n.d, args.iter());
+        let (vals, spine) = (&self.vals, &self.spine);
+        let slot = match self.val_index.find_or_vacant(h32, |id| {
+            let c = vals[id as usize];
+            c.tag == Tag::App && c.d == h32 && c.a == n.a && c.c == len && {
+                let s = &spine[c.b as usize..(c.b + own_args(len)) as usize];
+                spine[c.b as usize - 1] == before && s[..m] == spine[lo..lo + m] && s[m..] == *args
+            }
+        }) {
+            Ok(id) => return V::of_field(id),
+            Err(slot) => slot,
+        };
+        let (mut open, mut binds) = (n.open, n.binds);
+        for &a in args {
+            let a = self.node(a);
+            open |= a.open;
+            binds |= a.binds;
+        }
+        // (Its end has a number, so its start has.)
+        self.number_of(self.spine.len() + 1 + m + args.len());
+        self.spine.push(before);
+        let start = self.spine.len() as u32;
+        self.spine.extend_from_within(lo..lo + m);
+        push_spine(&mut self.spine, args);
+        self.intern_new(
+            Node::new(Tag::App, open, n.a, start, len, h32).with_binds(binds),
             h32,
             slot,
         )
@@ -2564,29 +2695,67 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// The arguments of a neutral value (empty for anything but an application).
-    #[inline]
-    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
-    fn spine_of(&self, v: V) -> &[V] {
-        let n = self.node(v);
-        if n.tag == Tag::App {
-            &self.spine[n.b as usize..(n.b + n.c) as usize]
-        } else {
-            &[]
-        }
-    }
-
     /// Argument `i` of an application.
     #[inline]
     #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn arg(&self, v: V, i: u32) -> V {
-        let n = self.node(v);
+        let mut n = self.node(v);
         debug_assert!(n.tag == Tag::App && i < n.c);
-        self.spine[(n.b + i) as usize]
+        // The part it is in.
+        while n.c > SPINE_PART && i < n.c - own_args(n.c) {
+            n = self.node(self.spine[n.b as usize - 1]);
+        }
+        self.spine[(n.b + i % SPINE_PART) as usize]
     }
 
+    /// The arguments the application `v` holds itself, its last ones: all of them, or those past the
+    /// ones of the application it goes on from ([`Vk::part_before`]).
+    #[inline]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn last_args(&self, v: V) -> &[V] {
+        let n = self.node(v);
+        debug_assert!(n.tag == Tag::App);
+        &self.spine[n.b as usize..(n.b + own_args(n.c)) as usize]
+    }
+
+    /// The application that `v`, one of more than [`SPINE_PART`] arguments, goes on from.
+    #[inline]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn part_before(&self, v: V) -> Option<V> {
+        let n = self.node(v);
+        (n.tag == Tag::App && n.c > SPINE_PART).then(|| self.spine[n.b as usize - 1])
+    }
+
+    /// The arguments of a neutral value (empty for anything but an application).
+    #[inline]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn args(&self, v: V) -> smallvec::SmallVec<[V; 16]> {
-        smallvec::SmallVec::from_slice(self.spine_of(v))
+        let n = self.node(v);
+        if n.tag != Tag::App {
+            smallvec::SmallVec::new()
+        } else if n.c <= SPINE_PART {
+            smallvec::SmallVec::from_slice(&self.spine[n.b as usize..(n.b + n.c) as usize])
+        } else {
+            self.long_args(n)
+        }
+    }
+
+    /// [`Vk::args`] of an application (`n`) of more than [`SPINE_PART`] arguments.
+    #[cold]
+    #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
+    fn long_args(&self, mut n: Node) -> smallvec::SmallVec<[V; 16]> {
+        let mut args = smallvec::SmallVec::from_elem(V::NONE, n.c as usize);
+        // Its parts, the last one first.
+        loop {
+            let (end, own) = (n.c as usize, own_args(n.c) as usize);
+            let at = n.b as usize;
+            args[end - own..end].copy_from_slice(&self.spine[at..at + own]);
+            if end == own {
+                return args;
+            }
+            n = self.node(self.spine[at - 1]);
+        }
     }
 
     /// The constant at the head of a value, with its levels and number of arguments.
@@ -2624,7 +2793,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// `env` with `vals` pushed in order, the last one in slot 0: the environment [`Vk::push`]
     /// of each one after the other makes, without the frames it makes on the way. A run of nodes
-    /// past [`ENV_RUN`] becomes a frame of every value ([`Vk::push_new`]), so binding the 352
+    /// past [`ENV_RUN`] becomes a frame ([`Vk::frame_over_run`]), so binding the 352
     /// lambdas of the `casesOn` of a type of 350 constructors one by one copied its environment
     /// 39 times, each time longer; here the values up to the last such frame go into it at once,
     /// the frame `push` made last (frames are hash-consed by their values), and the others are
@@ -2647,18 +2816,100 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         };
         let mut e = env;
         if framed > 0 {
-            let start = self.frame_vals.len();
-            self.frame_vals.extend(vals[..framed].iter().rev().copied());
-            let mut c = (env, 0);
-            while let Some((v, next)) = self.env_next(c) {
-                self.frame_vals.push(v);
-                c = next;
-            }
-            e = self.frame_at(start)?;
+            e = self.frame_over_run(env, &vals[..framed])?;
         }
         for &v in &vals[framed..] {
             e = self.push(e, v)?;
         }
+        Ok(e)
+    }
+
+    /// The frame that `env`'s run and `vals`, pushed onto it, become, where they end one: each
+    /// [`ENV_RUN`]` + 1` values go into the frame under them, copied, while it holds [`FRAME_PART`]
+    /// values or fewer itself, then into one of their own over it (spec 014 FR88). So a term under
+    /// 100,000 binders holds an environment of as many values once, as Lean holds its variables,
+    /// not once for every seven of them.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas; the run's slots below its depth
+    fn frame_over_run(&mut self, env: EnvId, vals: &[V]) -> R<EnvId> {
+        let t = self.envs[env.0 as usize];
+        // Nearly always one frame takes them all: the new values, the run's and the frame's under it.
+        let (run, under) = if t.frame || t.len == 0 {
+            (&[][..], env)
+        } else {
+            (&t.run[..usize::from(t.depth) - 1], t.base)
+        };
+        let b = self.envs[under.0 as usize];
+        if !b.sparse && (t.len - b.len) as usize + vals.len() + b.own() as usize <= FRAME_PART {
+            let start = self.frame_vals.len();
+            self.frame_vals.extend(vals.iter().rev().copied());
+            if !t.frame && t.len > 0 {
+                self.frame_vals.push(t.head);
+                self.frame_vals.extend(run.iter().copied());
+            }
+            if b.len > 0 {
+                let at = b.head.0 as usize;
+                self.frame_vals
+                    .extend_from_within(at..at + b.own() as usize);
+            }
+            let h32 = frame_hash(&self.frame_vals[start..]);
+            return self.frame_at_hashed(start, h32, b.tail);
+        }
+        self.long_frame_over_run(env, vals)
+    }
+
+    /// [`Vk::frame_over_run`] where one frame does not hold them all, or the one under them is sparse.
+    #[cold]
+    #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas; the run's slots below its depth
+    fn long_frame_over_run(&mut self, env: EnvId, vals: &[V]) -> R<EnvId> {
+        self.copies(std::mem::size_of_val(vals));
+        let t = self.envs[env.0 as usize];
+        // The run's values, the oldest first, and the frame under them.
+        let mut new: SmallVec<[V; 64]> = SmallVec::new();
+        let mut under = env;
+        if !t.frame && t.len > 0 {
+            new.extend(t.run[..usize::from(t.depth) - 1].iter().rev().copied());
+            new.push(t.head);
+            under = t.base;
+        }
+        new.extend_from_slice(vals);
+        let b = self.envs[under.0 as usize];
+        let mut len = b.len as usize;
+        // The frame being made: its own values, the oldest first, over `tail`; `made`: it is `under`.
+        let mut own: SmallVec<[V; 64]> = SmallVec::new();
+        let (mut tail, mut made) = (EnvId::EMPTY, true);
+        if b.sparse && len + ENV_RUN + 1 > FRAME_PART {
+            tail = under;
+            made = false;
+        } else {
+            let mut c = (under, 0);
+            let held = if b.sparse { b.len } else { b.own() };
+            while own.len() < held as usize
+                && let Some((v, next)) = self.env_next(c)
+            {
+                own.push(v);
+                c = next;
+            }
+            own.reverse();
+            if !b.sparse {
+                tail = b.tail;
+            }
+        }
+        for run in new.chunks_exact(ENV_RUN + 1) {
+            if own.len() + run.len() > FRAME_PART {
+                tail = if made {
+                    under
+                } else {
+                    self.mk_frame(&own, tail)?
+                };
+                own.clear();
+            }
+            own.extend_from_slice(run);
+            made = false;
+            len += run.len();
+        }
+        let e = self.mk_frame(&own, tail)?;
+        debug_assert_eq!(self.envs[e.0 as usize].len as usize, len);
         Ok(e)
     }
 
@@ -2679,9 +2930,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             if let Some(&r) = self.collapsed.get(&(v.0, env.0)) {
                 return Ok(r);
             }
-            let mut vals = self.env_values(env);
-            vals.insert(0, v);
-            let r = self.mk_frame(&vals)?;
+            let r = self.frame_over_run(env, &[v])?;
             self.collapsed.insert((v.0, env.0), r);
             return Ok(r);
         }
@@ -2703,39 +2952,54 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(e)
     }
 
-    /// The frame environment holding `vals` (slot 0 first), hash-consed by content.
-    fn mk_frame(&mut self, vals: &[V]) -> R<EnvId> {
+    /// The frame environment holding `vals` (the oldest, the highest slot, first), then what `tail`
+    /// holds, hash-consed by content.
+    #[allow(clippy::indexing_slicing)] // `start` is the arena's length
+    fn mk_frame(&mut self, vals: &[V], tail: EnvId) -> R<EnvId> {
         let start = self.frame_vals.len();
-        self.frame_vals.extend_from_slice(vals);
-        self.frame_at(start)
-    }
-
-    /// The frame environment holding the values appended to the frame arena from `start`
-    /// on: an existing frame with those values (the appended ones are then dropped), or a
-    /// new frame over them, where they are.
-    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
-    fn frame_at(&mut self, start: usize) -> R<EnvId> {
+        self.frame_vals.extend(vals.iter().rev().copied());
         let h32 = frame_hash(&self.frame_vals[start..]);
-        self.frame_at_hashed(start, h32)
+        self.frame_at_hashed(start, h32, tail)
     }
 
-    /// [`Vk::frame_at`] of values whose [`frame_hash`] is `h32`.
+    /// The frame environment holding the values appended to the frame arena from `start` on, whose
+    /// [`frame_hash`] is `h32`, then what `tail` holds: an existing frame with those values (the
+    /// appended ones are then dropped), or a new frame over them, where they are.
     #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
-    fn frame_at_hashed(&mut self, start: usize, h32: u32) -> R<EnvId> {
-        let len = self.frame_vals.len() - start;
-        if len == 0 {
-            return Ok(EnvId::EMPTY);
+    fn frame_at_hashed(&mut self, start: usize, h32: u32, tail: EnvId) -> R<EnvId> {
+        let own = self.frame_vals.len() - start;
+        if own == 0 {
+            return Ok(tail);
         }
-        // (Its end has a number, so its start and its length have.)
+        // (Its end has a number, so its start and its own length have.)
         self.number(self.frame_vals.len())?;
         stat!(self.frames);
+        let (mut h32, mut len, mut open) = (h32, own as u32, false);
+        let mut run = [V::NONE; ENV_RUN - 1];
+        if tail != EnvId::EMPTY {
+            let t = self.envs[tail.0 as usize];
+            h32 = long_frame_hash(h32, tail);
+            len = self.number(own + t.len as usize)?;
+            open = t.open;
+            // Past two steps of one length from `tail` on, both at once (Myers' skip links).
+            let (mut to, mut past) = (tail, own as u32);
+            if t.tail != EnvId::EMPTY {
+                let (next, d) = t.skip();
+                let n = &self.envs[next.0 as usize];
+                if n.tail != EnvId::EMPTY && n.skip().1 == d {
+                    (to, past) = (n.skip().0, own as u32 + 2 * d);
+                }
+            }
+            (run[0], run[1]) = (V::of_field(to.0), V::of_field(past));
+        }
         let (envs, fv) = (&self.envs, &self.frame_vals);
         let slot = match self.env_index.find_or_vacant(h32, |id| {
             let n = &envs[id as usize];
             n.frame
                 && !n.sparse
-                && n.len as usize == len
-                && fv[n.head.0 as usize..(n.head.0 + n.len) as usize] == fv[start..]
+                && n.len == len
+                && n.tail == tail
+                && fv[n.head.0 as usize..n.head.0 as usize + own] == fv[start..]
         }) {
             Ok(id) => {
                 self.frame_vals.truncate(start);
@@ -2745,13 +3009,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         };
         self.number(self.envs.len())?;
         stat!(self.new_envs);
-        let open = self.frame_vals[start..].iter().any(|&v| self.open(v));
+        open |= self.frame_vals[start..].iter().any(|&v| self.open(v));
         let e = self.envs.push(EnvNode {
             head: V::of_field(start as u32),
-            tail: EnvId::EMPTY,
-            len: len as u32,
-            base: EnvId::EMPTY,
-            run: [V::NONE; ENV_RUN - 1],
+            tail,
+            len,
+            base: EnvId::of_field(own as u32),
+            run,
             depth: 0,
             open,
             frame: true,
@@ -2830,8 +3094,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// and an offset into it when it is a frame).
     #[inline]
     #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
-    fn env_next(&self, (e, off): (EnvId, u32)) -> Option<(V, (EnvId, u32))> {
-        let n = &self.envs[e.0 as usize];
+    fn env_next(&self, (mut e, mut off): (EnvId, u32)) -> Option<(V, (EnvId, u32))> {
+        let mut n = &self.envs[e.0 as usize];
+        if n.frame && !n.sparse && off == n.own() {
+            // The rest of a long frame.
+            (e, off) = (n.tail, 0);
+            n = &self.envs[e.0 as usize];
+        }
         if n.frame {
             (off < n.len).then(|| {
                 let v = if n.sparse {
@@ -2848,24 +3117,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// The values of an environment, slot 0 first.
-    fn env_values(&self, env: EnvId) -> smallvec::SmallVec<[V; 16]> {
-        let mut out = smallvec::SmallVec::new();
-        let mut c = (env, 0);
-        while let Some((v, next)) = self.env_next(c) {
-            out.push(v);
-            c = next;
-        }
-        out
-    }
-
     /// The value of bound variable `i`.
     #[inline(always)]
     #[allow(clippy::indexing_slicing)] // a run's slots below its depth, of an environment this checker minted
     fn env_get(&self, env: EnvId, i: u32) -> R<V> {
         let envs = self.envs.view();
         let n = envs.get(env);
-        // Every environment refers only to older ones (`push_new` and `mk_frame` make a
+        // Every environment refers only to older ones (`push_new` and `frame_at_hashed` make a
         // new id from existing ones).
         let older = |e: EnvId| {
             debug_assert!(e.0 <= env.0);
@@ -2888,15 +3146,25 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         loop {
             let n = older(e);
             if n.frame {
-                if k < n.len {
-                    if n.sparse {
-                        return Ok(self.sparse_get(n, k));
-                    }
-                    // A frame's values `head..head + len` were appended to `frame_vals` when it
-                    // was made (sessions clear both together), and `k < len`.
+                if !n.sparse && k < n.own() {
+                    // A frame's own values `head..head + own` were appended to `frame_vals` when
+                    // it was made (sessions clear both together), and `k < own`.
                     return Ok(self.frame_vals.at((n.head.0 + k) as usize));
                 }
-                return reject("unexpected loose bound variable");
+                if k >= n.len {
+                    return reject("unexpected loose bound variable");
+                }
+                if n.sparse {
+                    return Ok(self.sparse_get(n, k));
+                }
+                // In the rest of a long frame.
+                let (to, past) = n.skip();
+                (k, e) = if k >= past {
+                    (k - past, to)
+                } else {
+                    (k - n.own(), n.tail)
+                };
+                continue;
             }
             if n.len == 0 {
                 return reject("unexpected loose bound variable");
@@ -3020,7 +3288,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let mask = self.support_node(e, n);
         let k = n.loose_bvar_range();
         if mask == u64::MAX {
-            return self.trim_wide(env, e);
+            return self.trim_wide(env, e, k);
         }
         let full = (1u64 << k) - 1;
         let n0 = self.envs[env.0 as usize];
@@ -3035,29 +3303,50 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // The trimmed environment is a frame: one hash-consed node however many slots,
         // and the one representation of its contents, so closures over equal contents
         // are one value.
-        // The values go straight to the frame arena ([`Vk::frame_at`]).
+        if n0.len < k {
+            // A loose variable beyond the environment: keep it so the error surfaces.
+            return Ok(env);
+        }
+        // The values go straight to the frame arena ([`Vk::frame_at_hashed`]), and into their
+        // `frame_hash` as they are pushed: the run's, then those of the frames under it.
         let start = self.frame_vals.len();
-        let mut c = (env, 0);
-        // The values' `frame_hash`, as they are pushed.
         let mut h = FrameHasher::new(k);
-        for i in 0..k {
-            let Some((v, next)) = self.env_next(c) else {
-                // A loose variable beyond the environment: keep it so the error surfaces.
-                self.frame_vals.truncate(start);
-                return Ok(env);
-            };
-            let x = if mask & (1 << i) != 0 {
-                v
-            } else {
-                self.w.dummy
-            };
-            h.add(x);
-            self.frame_vals.push(x);
-            c = next;
+        let dummy = self.w.dummy;
+        let (mut i, mut e) = (0, env);
+        if !n0.frame {
+            for j in 0..u32::from(n0.depth).min(k) {
+                let v = if j == 0 {
+                    n0.head
+                } else {
+                    n0.run[j as usize - 1]
+                };
+                let x = if mask >> j & 1 == 1 { v } else { dummy };
+                h.add(x);
+                self.frame_vals.push(x);
+            }
+            i = u32::from(n0.depth).min(k);
+            e = n0.base;
+        }
+        while i < k {
+            let f = self.envs[e.0 as usize];
+            let own = if f.sparse { f.len } else { f.own() }.min(k - i);
+            for j in 0..own {
+                let x = if mask >> (i + j) & 1 == 0 {
+                    dummy
+                } else if f.sparse {
+                    self.sparse_get(&f, j)
+                } else {
+                    self.frame_vals[(f.head.0 + j) as usize]
+                };
+                h.add(x);
+                self.frame_vals.push(x);
+            }
+            i += own;
+            e = f.tail;
         }
         stat!(self.trim_builds);
         stat!(self.trim_pushes += k as usize);
-        let out = self.frame_at_hashed(start, h.finish())?;
+        let out = self.frame_at_hashed(start, h.finish(), EnvId::EMPTY)?;
         self.trim_cache[slot] = (env.0, mask, out.0);
         Ok(out)
     }
@@ -3068,21 +3357,18 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// distinct values over every slot they do not read, and their values grew tenfold and more.
     #[inline(never)]
     #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size; environments and wide sets are ids this checker minted
-    fn trim_wide(&mut self, env: EnvId, e: ExprId) -> R<EnvId> {
+    fn trim_wide(&mut self, env: EnvId, e: ExprId, k: u32) -> R<EnvId> {
+        // Past so many variables, or a term that reads more than a sparse frame counts, the
+        // environment stays whole: the sets of the terms in such a context, and a frame for each
+        // closure of one, held its variables once for each other (spec 014 FR88). (A term's range is
+        // exact below 65,535.)
+        if k > TRIM_MAX {
+            return Ok(env);
+        }
         let s = self.support_wide(e);
         let set: SmallVec<[u64; 4]> = SmallVec::from_slice(&self.wide_sets[s as usize]);
-        // One past the last variable the term reads. (Its node's range is no number from 65,535 on:
-        // an environment of that length counted its next slot as its first.)
-        let k = set.last().map_or(0, |w| {
-            let past = set.len() as u64 * 64 - u64::from(w.leading_zeros());
-            u32::try_from(past).unwrap_or(u32::MAX)
-        });
-        let has = |i: u32| {
-            set.get((i / 64) as usize)
-                .is_some_and(|w| w >> (i % 64) & 1 == 1)
-        };
-        let n0 = self.envs[env.0 as usize];
-        if n0.len == k && (0..k).all(has) {
+        let read: u32 = set.iter().map(|w| w.count_ones()).sum();
+        if read > u32::from(u8::MAX) || read == k && self.envs[env.0 as usize].len == k {
             return Ok(env);
         }
         // A key no 64-bit mask has (theirs leave bit 63 clear: their terms read under 64 slots).
@@ -3113,94 +3399,55 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
         }
         stat!(self.trim_builds);
-        let out = if self.frame_vals.len() - start <= usize::from(u8::MAX) {
-            self.sparse_frame_at(s, k, start)?
-        } else {
-            // A set of more slots than a sparse frame counts: a frame of all of them.
-            self.frame_vals.truncate(start);
-            let mut c = (env, 0);
-            for i in 0..k {
-                let Some((v, next)) = self.env_next(c) else {
-                    self.frame_vals.truncate(start);
-                    return Ok(env);
-                };
-                let x = if has(i) { v } else { self.w.dummy };
-                self.frame_vals.push(x);
-                c = next;
-            }
-            stat!(self.trim_pushes += k as usize);
-            self.frame_at(start)?
-        };
+        let out = self.sparse_frame_at(s, k, start)?;
         self.trim_cache[slot] = (env.0, key, out.0);
         Ok(out)
     }
 
     /// The loose bound variables of `e` as a bit set of any width, interned for the session
-    /// ([`Vk::wide_sets`]): for the terms [`Vk::support`]'s 64-bit masks do not hold.
-    #[allow(clippy::indexing_slicing)] // wide sets are ids this checker minted, a word per 64 variables of the set
-    fn support_wide(&mut self, e: ExprId) -> u32 {
-        if let Some(&s) = self.wide_of.get(&e.0) {
-            return s;
-        }
-        let n = self.ex(e);
-        let k = n.loose_bvar_range();
-        let words: SmallVec<[u64; 4]> = if k == 0 {
-            SmallVec::new()
-        } else if let Some(m) = n.support_mask() {
-            SmallVec::from_slice(&[u64::from(m)])
-        } else {
-            match n.shape() {
-                Shape::BVar(i) => {
-                    let mut w: SmallVec<[u64; 4]> = SmallVec::from_elem(0, (i / 64 + 1) as usize);
-                    w[(i / 64) as usize] = 1 << (i % 64);
-                    w
-                }
-                Shape::App(f, a) => {
-                    let (x, y) = (self.support_wide(f), self.support_wide(a));
-                    self.wide_union(x, y, false)
-                }
-                Shape::Lam(t, b) | Shape::Pi(t, b) => {
-                    let (x, y) = (self.support_wide(t), self.support_wide(b));
-                    self.wide_union(x, y, true)
-                }
-                Shape::Let(t, v) => {
-                    let b = self.st.let_body(e);
-                    let (x, y) = (self.support_wide(t), self.support_wide(v));
-                    let w = self.wide_union(x, y, false);
-                    let xy = self.intern_wide(w);
-                    let z = self.support_wide(b);
-                    self.wide_union(xy, z, true)
-                }
-                Shape::Proj(_, x) | Shape::MData(_, x) => {
-                    let s = self.support_wide(x);
-                    SmallVec::from_slice(&self.wide_sets[s as usize])
-                }
-                _ => SmallVec::new(),
+    /// ([`Vk::wide_sets`]): for the terms [`Vk::support`]'s 64-bit masks do not hold. (No recursion:
+    /// such a term can be nested deep.)
+    #[allow(clippy::indexing_slicing)] // wide sets are ids this checker minted, a word per 64 variables of the set; a term's parts have theirs when it is computed
+    fn support_wide(&mut self, root: ExprId) -> u32 {
+        let mut stack: SmallVec<[ExprId; 32]> = SmallVec::from_slice(&[root]);
+        while let Some(&e) = stack.last() {
+            if self.wide_of.contains_key(&e.0) {
+                stack.pop();
+                continue;
             }
-        };
-        let s = self.intern_wide(words);
-        self.wide_of.insert(e.0, s);
-        s
-    }
-
-    /// The union of sets `a` and `b`, `b` seen from outside a binder (`under`: its variable 0
-    /// is the binder's, and the others one less).
-    #[allow(clippy::indexing_slicing)] // wide sets are ids this checker minted, of the length of the longer
-    fn wide_union(&self, a: u32, b: u32, under: bool) -> SmallVec<[u64; 4]> {
-        let (a, b) = (&self.wide_sets[a as usize], &self.wide_sets[b as usize]);
-        let mut out: SmallVec<[u64; 4]> = SmallVec::from_slice(a);
-        if out.len() < b.len() {
-            out.resize(b.len(), 0);
-        }
-        for (i, &w) in b.iter().enumerate() {
-            let w = if under {
-                (w >> 1) | b.get(i + 1).map_or(0, |&n| n << 63)
+            let n = self.ex(e);
+            let shape = n.shape();
+            let mut words: SmallVec<[u64; 4]> = SmallVec::new();
+            if let Some(m) = n.support_mask() {
+                words.push(u64::from(m));
+            } else if let Shape::BVar(i) = shape {
+                words.resize((i / 64 + 1) as usize, 0);
+                words[(i / 64) as usize] = 1 << (i % 64);
             } else {
-                w
-            };
-            out[i] |= w;
+                // A term's parts, and whether the last is under its binder.
+                let (parts, under): (SmallVec<[ExprId; 3]>, bool) = match shape {
+                    Shape::App(f, a) => (smallvec::smallvec![f, a], false),
+                    Shape::Lam(t, b) | Shape::Pi(t, b) => (smallvec::smallvec![t, b], true),
+                    Shape::Let(t, v) => (smallvec::smallvec![t, v, self.st.let_body(e)], true),
+                    Shape::Proj(_, x) | Shape::MData(_, x) => (smallvec::smallvec![x], false),
+                    _ => (SmallVec::new(), false),
+                };
+                let waiting = stack.len();
+                stack.extend((parts.iter().copied()).filter(|x| !self.wide_of.contains_key(&x.0)));
+                if stack.len() > waiting {
+                    continue;
+                }
+                for (i, x) in parts.iter().enumerate() {
+                    let set = &self.wide_sets[self.wide_of[&x.0] as usize];
+                    let crossed = under && i + 1 == parts.len();
+                    wide_union(&mut words, set, crossed);
+                }
+            }
+            let s = self.intern_wide(words);
+            self.wide_of.insert(e.0, s);
+            stack.pop();
         }
-        out
+        self.wide_of[&root.0]
     }
 
     /// Set `w` interned (its trailing zero words dropped).
@@ -3605,6 +3852,123 @@ mod buffers_tests {
         }
     }
 
+    /// spec 014 FR88: an environment of many values holds each a few times, not once for every
+    /// [`ENV_RUN`]` + 1` pushed after it, and reads as the values pushed, by index and in order, onto
+    /// the empty environment and onto a sparse frame, one by one and at once.
+    #[test]
+    fn a_long_environment_holds_its_values_once() {
+        let store = slean_term::Store::new();
+        // Reads slots 0 and 299 of 300.
+        let far = {
+            let mut b = store.builder();
+            let [x, y] = [0, 299].map(|i| b.intern_expr(ExprView::BVar(i)));
+            b.intern_expr(ExprView::App(x, y))
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let vals: Vec<V> = (0..3_000).map(|i| w.mk_nat_small(i)).collect();
+        let e = w.push_all(EnvId::EMPTY, &vals[..300]).expect("room");
+        let sparse = w.trim_node(e, far, &w.ex(far)).expect("room");
+        assert!(w.envs[sparse.0 as usize].sparse);
+        let mut held = vec![w.w.dummy; 300];
+        (held[0], held[299]) = (vals[0], vals[299]);
+        for (base, below) in [(EnvId::EMPTY, Vec::new()), (sparse, held)] {
+            let before = w.frame_vals.len();
+            let all: Vec<V> = below.iter().chain(&vals).copied().collect();
+            let mut envs = vec![base];
+            for &v in &vals {
+                let e = envs[envs.len() - 1];
+                envs.push(w.push(e, v).expect("room"));
+            }
+            let slots = w.frame_vals.len() - before;
+            assert!(slots < 25 * vals.len(), "{slots} slots");
+            // The frames a lookup reads: of the 12 or 13, at most twice the logarithm of so many.
+            let mut top = w.envs[envs[vals.len()].0 as usize];
+            if !top.frame {
+                top = w.envs[top.base.0 as usize];
+            }
+            assert!(top.len as usize > all.len() - ENV_RUN - 1);
+            for i in 0..top.len {
+                let (mut n, mut k, mut read) = (top, i, 1);
+                while !n.sparse && k >= n.own() {
+                    let (to, past) = n.skip();
+                    let (e, d) = if k >= past {
+                        (to, past)
+                    } else {
+                        (n.tail, n.own())
+                    };
+                    (n, k, read) = (w.envs[e.0 as usize], k - d, read + 1);
+                }
+                assert!(read <= 8, "{read} frames for slot {i}");
+            }
+            for n in [0, 1, 6, 7, 8, 251, 252, 253, 259, 260, 1_000, 3_000] {
+                let (e, len) = (envs[n], below.len() + n);
+                assert_eq!(w.envs[e.0 as usize].len as usize, len);
+                let mut c = (e, 0);
+                for i in 0..len {
+                    let v = all[len - 1 - i];
+                    assert_eq!(w.env_get(e, i as u32).expect("a slot"), v, "{i} of {len}");
+                    let (x, next) = w.env_next(c).expect("a slot");
+                    assert_eq!(x, v, "{i} of {len}, in order");
+                    c = next;
+                }
+                assert!(w.env_next(c).is_none());
+                assert!(w.env_get(e, len as u32).is_err());
+                for m in [0, 1, 7, 100, 250, 400, 2_000] {
+                    if m <= n {
+                        let at_once = w.push_all(envs[m], &vals[m..n]).expect("room");
+                        assert_eq!(at_once, e, "from {m} on");
+                    }
+                }
+            }
+        }
+    }
+
+    /// spec 014 FR88: the forms of a stuck application that takes one argument after another share
+    /// their arguments, and each is the value of its head and arguments however it was made: read
+    /// whole and one by one, and extended in two ways.
+    #[test]
+    fn a_long_spine_is_shared_by_its_forms() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let args: Vec<V> = (0..20_000).map(|i| w.mk_nat_small(i % 7 + 1)).collect();
+        let before = w.spine.len();
+        let mut forms = vec![w.w.nat_succ];
+        for &a in &args {
+            let f = forms[forms.len() - 1];
+            forms.push(w.mk_app(f, a));
+        }
+        let slots = w.spine.len() - before;
+        assert!(slots < 18 * args.len(), "{slots} slots");
+        let part = SPINE_PART as usize;
+        for n in [1, part - 1, part, part + 1, 2 * part, 2 * part + 1, 1_000] {
+            let f = forms[n];
+            assert_eq!(w.head(f), (w.w.nat_succ, n as u32));
+            assert_eq!(w.args(f)[..], args[..n], "{n} arguments");
+            for i in 0..n {
+                assert_eq!(w.arg(f, i as u32), args[i], "argument {i} of {n}");
+            }
+            let before = w.part_before(f).map_or(0, |p| w.head(p).1 as usize);
+            assert_eq!(before, (n - 1) / part * part);
+            assert_eq!(w.last_args(f), &args[before..n]);
+            // Made in two steps, wherever they meet.
+            for m in 0..n {
+                let g = w.mk_apps(w.w.nat_succ, &args[..m]);
+                assert_eq!(w.mk_apps(g, &args[m..n]), f, "{m} of {n} arguments first");
+            }
+            let zero = w.w.nat_zero;
+            let other = w.mk_app(f, zero);
+            assert_eq!(w.args(other)[..n], args[..n]);
+            assert_eq!(w.arg(other, n as u32), zero);
+            assert_ne!(other, forms[n + 1]);
+        }
+        let last = forms[args.len()];
+        assert_eq!(w.args(last)[..], args[..]);
+        assert_eq!(w.mk_apps(w.w.nat_succ, &args), last);
+    }
+
     /// spec 014 FR24: a closure's frame past 63 slots holds the values of the slots its term
     /// reads alone (a sparse frame), and reads as the frame of all its slots would: those
     /// values where its term reads, the placeholder elsewhere, by index and in order.
@@ -3684,7 +4048,8 @@ mod buffers_tests {
         let [first, last, a, b] = [w.w.nat, w.w.nat_zero, w.w.nat_succ, w.w.string];
         let mut vals = vec![w.w.dummy; N as usize];
         (vals[0], vals[N as usize - 1]) = (first, last);
-        let e = w.mk_frame(&vals).expect("room");
+        let e =
+            (w.push_all(EnvId::EMPTY, &vals.into_iter().rev().collect::<Vec<V>>())).expect("room");
         let n = w.ex(body);
         assert_eq!(n.loose_bvar_range(), u32::MAX, "saturated");
         let t = w.trim_node(e, body, &n).expect("room");
@@ -3738,11 +4103,13 @@ mod buffers_tests {
         let (mut w, vals) = worker(&|w| w.frame_vals.len() + w.envs.len() + 40);
         let room = w.most as usize - 1 - w.frame_vals.len();
         let many: Vec<V> = (0..room).map(|i| vals[i % 3]).collect();
-        let e = w.mk_frame(&many).expect("room");
-        for (i, &v) in many.iter().enumerate() {
+        let e = w.mk_frame(&many, EnvId::EMPTY).expect("room");
+        for (i, &v) in many.iter().rev().enumerate() {
             assert_eq!(w.env_get(e, i as u32).expect("a slot"), v);
         }
-        assert!(declines(w.mk_frame(&vals[3..]).expect_err("full")));
+        for tail in [EnvId::EMPTY, e] {
+            assert!(declines(w.mk_frame(&vals[3..], tail).expect_err("full")));
+        }
 
         // Substitutions: room for two.
         let (mut w, _) = worker(&|w| w.sub_args.len() + 2);
@@ -3765,14 +4132,23 @@ mod buffers_tests {
         assert_ne!(w.mk_nat_small(50), w.mk_nat_small(51));
         assert!(ends(|| w.mk_nat_small(52)));
 
-        // Arguments: one application takes all but the last.
-        let (mut w, vals) = worker(&|w| w.spine.len() + w.vals.len() + 40);
-        let room = w.most as usize - 1 - w.spine.len();
-        let many: Vec<V> = (0..room).map(|i| vals[i % 3]).collect();
-        let f = w.mk_apps(vals[2], &many);
-        assert_eq!(w.args(f)[..], many[..]);
-        assert!(ends(|| w.mk_apps(vals[2], &vals)));
-        assert!(ends(|| w.mk_app(f, vals[0])));
+        // Arguments: one application takes all but the last, of one part or more (each after the first
+        // takes a slot for the one before it).
+        for size in [20, 32, 33, 34, 35, 36, 66, 67, 68, 69, 90] {
+            let (mut w, vals) = worker(&|w| w.spine.len() + w.vals.len() + size);
+            let room = w.most as usize - 1 - w.spine.len();
+            let slots = |args: usize| args + (args - 1) / SPINE_PART as usize;
+            let fit = (1..).take_while(|&n| slots(n) <= room).last();
+            let many: Vec<V> = (0..room + 1).map(|i| vals[i % 3]).collect();
+            let args = &many[..fit.expect("one")];
+            let f = w.mk_apps(vals[2], args);
+            assert_eq!(w.args(f)[..], *args);
+            assert!(ends(|| w.mk_apps(vals[2], &vals)), "{size}: another");
+            assert!(ends(|| w.mk_app(f, vals[0])), "{size}: one more");
+            let (mut w, vals) = worker(&|w| w.spine.len() + w.vals.len() + size);
+            let more = &many[..args.len() + 1];
+            assert!(ends(|| w.mk_apps(vals[2], more)), "{size}: at once");
+        }
 
         // Big numbers, free variables, and sets of variables.
         let (mut w, _) = worker(&|w| w.vals.len() + 5);
@@ -3797,6 +4173,7 @@ mod buffers_tests {
         w.most -= 8;
         assert!(declines(w.poll().expect_err("past seven eighths")));
     }
+
     /// spec 014 FR28: a worker holding room of the heavy gate (a deferred declaration checked
     /// again) gives it back with its session.
     #[test]

@@ -115,6 +115,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let n = self.node(v);
         // An application's, a projection's or metadata's: the same of its parts' keys.
         let k = match n.tag {
+            Tag::App if self.part_before(v).is_some() => return self.long_app_key(v),
             Tag::App => {
                 let h = self.key(V::of_field(n.a))?;
                 let mut args = self.args(v);
@@ -143,6 +144,44 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         };
         self.memo.memo_mut(v).key = k;
         self.memo.memo_mut(k).key = k;
+        Ok(k)
+    }
+
+    /// The key of an application that goes on from another ([`Vk::part_before`]): from that one's, so
+    /// that the forms of a term that takes one argument after another are read once, not each whole
+    /// (spec 014 FR88).
+    #[cold]
+    #[inline(never)]
+    fn long_app_key(&mut self, v: V) -> R<V> {
+        // Those it goes on from that have no key yet, the last one first.
+        let mut parts: SmallVec<[V; 8]> = smallvec::smallvec![v];
+        let mut p = v;
+        while let Some(before) = self.part_before(p)
+            && self.node(before).binds
+            && self.memo(before).key.is_none()
+        {
+            parts.push(before);
+            p = before;
+        }
+        let mut k = v;
+        while let Some(p) = parts.pop() {
+            // (Its own key, for the first of them: it goes on from none.)
+            let Some(before) = self.part_before(p) else {
+                k = self.key(p)?;
+                continue;
+            };
+            let f = self.key(before)?;
+            let mut args: SmallVec<[V; 32]> = SmallVec::from_slice(self.last_args(p));
+            let mut same = f == before;
+            for a in &mut args {
+                let k = self.key(*a)?;
+                same &= k == *a;
+                *a = k;
+            }
+            k = if same { p } else { self.mk_apps(f, &args) };
+            self.memo.memo_mut(p).key = k;
+            self.memo.memo_mut(k).key = k;
+        }
         Ok(k)
     }
 
@@ -210,18 +249,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             _ => {}
         }
-        let bound = b.may_be_in(v, n.open);
-        let kept = if bound {
-            b.done.get(&(v, depth, b.now))
-        } else {
-            self.term_hashes.get(&(v.0, 0))
-        };
-        if let Some(&h) = kept {
+        if let Some(h) = self.kept_hash(v, b, depth) {
             return Ok(h);
         }
         self.guard()?;
         stat!(self.key_values);
         let h = match n.tag {
+            Tag::App if self.part_before(v).is_some() => self.hash_long_app(v, b, depth)?,
             Tag::App => {
                 let mut h = self.hash_value(V::of_field(n.a), b, depth)?;
                 for a in self.args(v) {
@@ -261,12 +295,54 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 mix(LET, mix(LET, t, v), body)
             }
         };
-        if bound {
+        self.keep_hash(v, b, depth, h);
+        Ok(h)
+    }
+
+    /// [`Vk::hash_value`] of an application that goes on from another: on from the last of those before
+    /// whose hash is kept, or from its head's (spec 014 FR88).
+    #[cold]
+    #[inline(never)]
+    fn hash_long_app(&mut self, v: V, b: &mut Binders, depth: u32) -> R<u64> {
+        let mut parts: SmallVec<[V; 8]> = smallvec::smallvec![v];
+        let mut p = v;
+        let mut h = loop {
+            let Some(before) = self.part_before(p) else {
+                break self.hash_value(self.head(v).0, b, depth)?;
+            };
+            if let Some(h) = self.kept_hash(before, b, depth) {
+                break h;
+            }
+            parts.push(before);
+            p = before;
+        };
+        while let Some(p) = parts.pop() {
+            let args: SmallVec<[V; 32]> = SmallVec::from_slice(self.last_args(p));
+            for a in args {
+                h = mix(APP, h, self.hash_value(a, b, depth)?);
+            }
+            if p != v {
+                self.keep_hash(p, b, depth, h);
+            }
+        }
+        Ok(h)
+    }
+
+    /// What [`Vk::hash_value`] kept of `v` there.
+    fn kept_hash(&self, v: V, b: &Binders, depth: u32) -> Option<u64> {
+        if b.may_be_in(v, self.open(v)) {
+            b.done.get(&(v, depth, b.now)).copied()
+        } else {
+            self.term_hashes.get(&(v.0, 0)).copied()
+        }
+    }
+
+    fn keep_hash(&mut self, v: V, b: &mut Binders, depth: u32, h: u64) {
+        if b.may_be_in(v, self.open(v)) {
             b.done.insert((v, depth, b.now), h);
         } else {
             self.term_hashes.insert((v.0, 0), h);
         }
-        Ok(h)
     }
 
     /// The hash of `t` under one more binder, whose variable is `x` (`V::NONE`: one `t` does not name).
@@ -409,7 +485,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 /// A place in the term a value stands for ([`Vk::same_term`]).
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum At {
-    /// A value without its last arguments, that many.
+    /// A value without its last arguments, that many of those it holds itself.
     Value(V, u32),
     /// A term of a closure of the side ([`Side::closures`], by its index), under that many of its
     /// binders.
@@ -617,8 +693,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let part = |f: u32| At::Value(V::of_field(f), 0);
                 match n.tag {
                     Tag::App => {
-                        let arg = self.arg(v, n.c - k - 1);
-                        return Ok(View::App(At::Value(v, k + 1), At::Value(arg, 0)));
+                        let own = self.last_args(v);
+                        let arg = own[own.len() - 1 - k as usize];
+                        let f = match self.part_before(v) {
+                            Some(before) if k as usize + 1 == own.len() => At::Value(before, 0),
+                            _ => At::Value(v, k + 1),
+                        };
+                        return Ok(View::App(f, At::Value(arg, 0)));
                     }
                     Tag::Sort => return Ok(View::Leaf(Leaf::Sort(LevelId(n.a)))),
                     Tag::Const => {
@@ -755,6 +836,21 @@ mod tests {
                     let projs = vs.map(|v| w.mk_proj(NameId::ANONYMOUS, 1, v));
                     let projs = projs.map(|v| w.key(v).expect("a key"));
                     assert_eq!(projs, [projs[0]; 3]);
+                    // Of applications to a hundred of them, whose keys are asked for one after another
+                    // or only at the end (spec 014 FR88).
+                    for each in [true, false] {
+                        let mut apps = [if each { c } else { fc }; 3];
+                        for n in 1..=100 {
+                            let args = [vs[n % 3], vs[(n + 1) % 3], ks[0]];
+                            for (f, a) in apps.iter_mut().zip(args) {
+                                *f = w.mk_app(*f, a);
+                            }
+                            if each || n == 100 {
+                                let k = apps.map(|v| w.key(v).expect("a key"));
+                                assert_eq!(k, [apps[2]; 3], "{n} arguments");
+                            }
+                        }
+                    }
                     keys.push(ks[0]);
                 }
                 assert!(keys[0] != keys[1] && keys[1] != keys[2] && keys[0] != keys[2]);
@@ -918,10 +1014,66 @@ mod tests {
                 let s = w.type_of(t).expect("a sort");
                 let one = w.st.mk_succ(LevelId::ZERO);
                 assert_eq!(s, w.mk_sort(one));
-                assert!(w.lctx.opened().is_empty(), "every variable is closed");
+                assert_eq!(w.lctx.opened(), [], "every variable is closed");
                 assert!(w.keys.len() < 10, "{} keys", w.keys.len());
             },
         );
+    }
+
+    /// spec 014 FR87, FR88: an application to very many arguments, which holds its last ones alone, has
+    /// one key where they name a variable bound around it, whether a term or the checker binds it; and
+    /// another key when one argument, wherever it stands, is another.
+    #[test]
+    fn a_long_application_under_a_binder_has_one_key() {
+        let d = BinderInfo::Default;
+        for n in [1, 31, 32, 33, 64, 65, 100usize] {
+            with(
+                |b| {
+                    let f = b.mk_name_str(NameId::ANONYMOUS, "f");
+                    let f = b.mk_const(f, LevelsId::EMPTY);
+                    let prop = b.mk_sort(LevelId::ZERO);
+                    let lam = b.mk_lam(NameId::ANONYMOUS, prop, prop, d);
+                    let (x, under) = (b.mk_bvar(0), b.mk_bvar(1));
+                    let fz = b.mk_app(f, x);
+                    let fzx = b.mk_app(fz, under);
+                    let g = b.mk_lam(NameId::ANONYMOUS, prop, fzx, d);
+                    // `f x (z ↦ f z x) x …`, or with `f x` for one argument.
+                    let mut bodies = Vec::new();
+                    for other in [None, Some(0), Some(n / 2), Some(n - 1)] {
+                        let mut e = f;
+                        for i in 0..n {
+                            let a = if i % 2 == 0 { x } else { g };
+                            e = b.mk_app(e, if other == Some(i) { fz } else { a });
+                        }
+                        bodies.push((e, b.mk_pi(NameId::ANONYMOUS, prop, e, d)));
+                    }
+                    bodies.sort_unstable();
+                    bodies.dedup();
+                    (lam, bodies)
+                },
+                |w, (lam, bodies)| {
+                    let prop = w.w.sort0;
+                    let mut keys = FxHashSet::default();
+                    for &(body, pi) in &bodies {
+                        let bound = |w: &mut Vk<'_>| {
+                            let (x, t) = w.with_local(prop, V::NONE, |w, x| {
+                                let env = w.push(EnvId::EMPTY, x).expect("room");
+                                (x, w.eval(body, env, Sub::ID).expect("a value"))
+                            });
+                            w.bind_pi(&[(lam, x, prop)], t).expect("a type")
+                        };
+                        let vs = [
+                            bound(w),
+                            w.eval(pi, EnvId::EMPTY, Sub::ID).expect("a value"),
+                            bound(w),
+                        ];
+                        let ks = vs.map(|v| w.key(v).expect("a key"));
+                        assert_eq!(ks, [vs[0]; 3], "{n} arguments");
+                        assert!(keys.insert(vs[0]), "{n} arguments, another one");
+                    }
+                },
+            );
+        }
     }
 
     /// spec 014 FR87: a chain of a million terms, each a binder around the one before, has a million hashes

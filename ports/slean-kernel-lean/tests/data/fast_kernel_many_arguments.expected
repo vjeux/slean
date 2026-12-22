@@ -1,0 +1,10 @@
+an axiom applied to 300 arguments: accept
+an axiom applied to 300000 arguments: accept
+an application to 40 functions, the same: accept
+an application to 40 functions, another last one: reject
+an application to 300000 functions, the same: accept
+an application to 300000 functions, another last one: reject
+a stuck term of 100 arguments: reject
+a stuck term of 20000 arguments: reject
+a stuck term of 100000 arguments: reject
+'two_ways' depends on axioms: [F]
