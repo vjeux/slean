@@ -68,6 +68,8 @@ pub(crate) mod rc_census;
 #[cfg(feature = "runtime")]
 pub mod refs;
 #[cfg(feature = "runtime")]
+pub mod restart;
+#[cfg(feature = "runtime")]
 pub mod session;
 #[cfg(feature = "runtime")]
 pub mod sharecommon;

@@ -176,6 +176,8 @@ static SLEAN_BINARY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 /// The `slean` binary's `main` (the multi-call `lean`, spec 004 FR26).
 pub fn main() {
     SLEAN_BINARY.store(true, std::sync::atomic::Ordering::SeqCst);
+    // spec 044 FR40, FR41: what the build that started this process, or that it goes on with, says
+    slean_rt::restart::read_environment();
     // spec 042 FR6: the language server (`lean --server`, the watchdog) and every process it
     // starts (its session server, whose sessions the workers are, and the workers' shims; the
     // flag is inherited) map no transparent huge page.

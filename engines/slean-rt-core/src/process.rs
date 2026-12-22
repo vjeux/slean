@@ -836,6 +836,7 @@ pub fn lean_io_process_spawn(args: Owned) -> Owned {
     }
     // spec 031 FR105: a process a lake worker's run spawned.
     crate::observe::spawn(cmd.unwrap_or_default());
+    crate::restart::effect();
     match spawn(&a) {
         Ok(r) => r,
         Err(e) => Owned::io_os_error(e, None),

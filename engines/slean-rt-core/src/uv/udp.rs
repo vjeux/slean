@@ -682,6 +682,7 @@ impl<'a> SocketRef<'a> {
 /// `Std.Internal.UV.UDP.Socket.new : IO Socket`
 #[abi(frame)]
 pub fn lean_uv_udp_new() -> Owned {
+    crate::restart::effect();
     // SAFETY: the raw entry's contract: none beyond the runtime's (Lean's `IO` ABI).
     unsafe { Owned::from_raw(udp_new_raw()) }
 }

@@ -279,7 +279,11 @@ pub fn run(args: Vec<std::ffi::CString>) -> i32 {
         return code;
     }
     crate::plan::begin(&args);
-    if let Some(&(prepare, _, _)) = IN_PROCESS_HOOKS.get()
+    if let Some(signal) = slean_rt::restart::replaced() {
+        eprintln!(
+            "slean: a module's run ended this build's process (signal {signal}): it goes on in a new one, where each module left runs in a process of its own"
+        );
+    } else if let Some(&(prepare, _, _)) = IN_PROCESS_HOOKS.get()
         && is_build_command(&args)
     {
         IN_PROCESS_ACTIVE.store(true, std::sync::atomic::Ordering::Release);
