@@ -479,7 +479,7 @@ fn should_preprocess(m: &mut MetaM<'_>, ty: Expr) -> R<bool> {
 }
 
 fn inline_expr(e: &Expr) -> MessageData {
-    crate::data::vocab::message_inline::inline_expr(e.clone(), Nat::small(80))
+    crate::data::vocab::message_inline::inline_expr(e.clone())
 }
 
 fn mk_const(n: &Name) -> Expr {

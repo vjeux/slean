@@ -118,7 +118,7 @@ pub fn eval_meta_eval(
         )?;
         let msg = m!(
             "Type mismatch. Option value",
-            crate::data::vocab::message_inline::inline_expr(e.clone(), lean_obj::Nat::small(30)),
+            crate::data::vocab::message_inline::inline_expr(e.clone()),
             has
         );
         return crate::elab::port_util::throw_error(m, msg);
