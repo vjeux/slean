@@ -13,7 +13,9 @@
 use super::*;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::meta::basic::{ExprConfigCacheKey, FunInfo, InfoCacheKey};
-use slean_rt::containers::key::Key;
+use slean_leanobj::abi::{heartbeats, set_heartbeats};
+use slean_rt::containers::key::{Key, KeyOps, Static};
+use slean_rt::containers::phash_map::raw;
 use std::rc::Rc;
 
 /// One of Meta's caches as the question found it, and the entries the question adds, in order. The
@@ -58,15 +60,24 @@ impl<K: Key, V: Value, E: Eq + std::hash::Hash + Copy, R: Clone> Tier<K, V, E, R
 
     /// Files the entries in Meta's cache, the field `field` of `Meta.Cache`: the question's
     /// reference to it goes first, or each insertion would copy.
-    fn flush(&mut self, m: &mut MetaM<'_>, field: usize) {
+    fn flush(&mut self, m: &mut MetaM<'_>, field: usize, room: &Cell<u64>) {
         if self.filed.is_empty() {
             return;
         }
         self.meta = PersistentHashMap::empty();
         self.flushed += self.filed.len();
         let filed = std::mem::take(&mut self.filed);
+        let ops = Filing::<K>(room, std::marker::PhantomData);
         crate::meta::imports::modify_meta_cache_field(m, field, |c: PersistentHashMap<K, V>| {
-            self.meta = filed.into_iter().fold(c, |c, (k, v, _)| c.insert(k, v));
+            let mut c = c.into_obj();
+            for (k, v, _) in filed {
+                if room.get() == 0 {
+                    break;
+                }
+                let h = ops.hash(k.as_obj());
+                c = raw::insert_aux(&ops, c, h, 1, k.into_obj(), v.into_obj());
+            }
+            self.meta = PersistentHashMap::from_obj(c);
             self.meta.clone()
         });
     }
@@ -78,6 +89,35 @@ impl<K: Key, V: Value, E: Eq + std::hash::Hash + Copy, R: Clone> Tier<K, V, E, R
             self.known.clear();
         }
     }
+}
+
+/// The keys of a question's entries where they are filed. The heartbeats `Expr.eqv` counts while it
+/// compares them come out of the room given, not of the thread's: Lean counts them in the question,
+/// which they stop at its limit, and slean files after it. A loop whose terms grow by one symbol at
+/// each step makes them many, since the 32-bit hashes of such terms repeat after some 30,000 steps.
+struct Filing<'a, K>(&'a Cell<u64>, std::marker::PhantomData<fn() -> K>);
+
+impl<K: Key> KeyOps for Filing<'_, K> {
+    fn hash(&self, k: &Obj) -> u64 {
+        Static::<K>::OPS.hash(k)
+    }
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        let before = heartbeats();
+        let r = Static::<K>::OPS.eq(a, b);
+        let took = heartbeats().saturating_sub(before);
+        self.0.set(self.0.get().saturating_sub(took));
+        set_heartbeats(before);
+        r
+    }
+}
+
+/// The heartbeats a question in `m` may spend: the lower of its limit and a search's.
+fn heartbeats_allowed(m: &MetaM<'_>) -> u64 {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let question = m.inner().ctx().to_cold().max_heartbeats().to_u64();
+    let search = synth_shadow::synth_options(&m.inner().options()).max_heartbeats;
+    let limits = question.into_iter().chain([search]);
+    limits.filter(|&n| n != 0).min().unwrap_or(u64::MAX)
 }
 
 /// The tier of a cache of terms: by the configuration and the term.
@@ -144,9 +184,10 @@ impl MetaTiers {
     /// code of Lean's runs in the middle of it.
     pub(crate) fn file(&mut self, m: &mut MetaM<'_>) {
         use crate::meta::imports as im;
-        self.fun_info.flush(m, im::CACHE_FUN_INFO);
-        self.infer.flush(m, im::CACHE_INFER_TYPE);
-        self.whnf.flush(m, im::CACHE_WHNF);
+        let room = Cell::new(heartbeats_allowed(m));
+        self.fun_info.flush(m, im::CACHE_FUN_INFO, &room);
+        self.infer.flush(m, im::CACHE_INFER_TYPE, &room);
+        self.whnf.flush(m, im::CACHE_WHNF, &room);
     }
 
     /// Meta's caches as code of Lean's that the question ran left them.

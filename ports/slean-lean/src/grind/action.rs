@@ -628,45 +628,32 @@ pub fn entry_and_also(
     run_action(m, &x, goal, k_na, k_p)
 }
 
-/// Inner continuation of `Action.loop` that moves `goal` uniquely (refcount 1) into each step so
-/// `GoalState` / `EGraphSlot` updates stay in-place without cloning across every iteration.
-fn action_loop_step(m: &mut GrindM<'_>, n: Nat, x: Obj, goal: Goal, kp: Obj) -> Res<ActionResult> {
-    if n == Nat::small(0) {
+/// `Action.loop n x goal kna kp`: `x` repeated up to `n` times while it applies. A heartbeat or
+/// recursion-depth exception (caught as `tryCatchRuntimeEx` does, by the innermost iteration it
+/// passes) is reported and leaves the goal that iteration began with stuck.
+pub fn action_loop(m: &mut GrindM<'_>, n: Nat, x: Obj, goal: Goal, kp: Obj) -> Res<ActionResult> {
+    let began = goal.clone();
+    let r = if n == Nat::small(0) {
         call_k(m, &kp, goal)
     } else {
-        let n1 = n.sub(&Nat::small(1));
-        let k = cont(vec![n1.into_obj(), x.clone(), kp.clone()], |m, c, g| {
-            action_loop_step(
-                m,
-                Nat::cast_ref(&c[0]).clone(),
-                c[1].clone(),
-                g,
-                c[2].clone(),
-            )
+        let rest = n.sub(&Nat::small(1)).into_obj();
+        let k = cont(vec![rest, x.clone(), kp.clone()], |m, c, g| {
+            let n = Nat::cast_ref(&c[0]).clone();
+            action_loop(m, n, c[1].clone(), g, c[2].clone())
         });
         run_action(m, &x, goal, kp, k)
-    }
-}
-
-/// `Action.loop n x goal kna kp`: `x` repeated up to `n` times while it applies; a heartbeat or
-/// recursion-depth exception (caught as `tryCatchRuntimeEx` does) is reported and leaves the goal
-/// stuck.
-pub fn action_loop(m: &mut GrindM<'_>, n: Nat, x: Obj, goal: Goal, kp: Obj) -> Res<ActionResult> {
-    let fallback = goal.clone();
-    match action_loop_step(m, n, x, goal, kp) {
-        Ok(r) => Ok(r),
-        Err(ex) => {
+    };
+    match r {
+        Err(ex)
             if crate::env::core_m::is_max_heartbeat(ex.clone())
-                || crate::env::exception::is_max_rec_depth(ex.clone())
-            {
-                let msg = crate::env::exception::to_message_data(ex);
-                let sym = m.inner_mut().inner_mut();
-                crate::sym::sym_m::report_issue_if_verbose(sym, msg)?;
-                Ok(ActionResult::stuck(List::from_vec(vec![fallback])))
-            } else {
-                Err(ex)
-            }
+                || crate::env::exception::is_max_rec_depth(ex.clone()) =>
+        {
+            let msg = crate::env::exception::to_message_data(ex);
+            let sym = m.inner_mut().inner_mut();
+            crate::sym::sym_m::report_issue_if_verbose(sym, msg)?;
+            Ok(ActionResult::stuck(List::from_vec(vec![began])))
         }
+        r => r,
     }
 }
 

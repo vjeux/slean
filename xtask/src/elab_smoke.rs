@@ -331,10 +331,11 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 /// pre-push's part (spec 004 DEC-12): the check, when the commits since `base` touch the
-/// elaborator's sources and `target/slean-toolchain` was built from this tree; a note otherwise.
-pub fn pre_push(root: &Path, changed: &[&str]) -> Result<(), String> {
+/// elaborator's sources and `target/slean-toolchain` was built from this tree. What did not run and why,
+/// when they do and it wasn't.
+pub fn pre_push(root: &Path, changed: &[&str]) -> Result<Option<String>, String> {
     if !touches_elab(changed) {
-        return Ok(());
+        return Ok(None);
     }
     let toolchain = root.join("target/slean-toolchain");
     // Built from this tree, as the oracle requires of what it tests (spec 040 FR19).
@@ -342,14 +343,13 @@ pub fn pre_push(root: &Path, changed: &[&str]) -> Result<(), String> {
         .and_then(|k| crate::util::check_build_stamp(&toolchain, &k))
         .is_ok();
     if !fresh {
-        eprintln!(
-            "pre-push: elab-smoke skipped: the commits touch the elaborator, and {} is not built from this tree (`cargo xtask slean`, then `cargo xtask elab-smoke`)",
+        return Ok(Some(format!(
+            "elab-smoke, though the commits touch the elaborator: {} is not built from this tree (`cargo xtask slean`, then `cargo xtask elab-smoke`)",
             toolchain.display()
-        );
-        return Ok(());
+        )));
     }
     eprintln!("pre-push: elab-smoke (spec 004 DEC-12)");
-    smoke(root, &toolchain.join("bin/lean"))
+    smoke(root, &toolchain.join("bin/lean")).map(|()| None)
 }
 
 #[cfg(test)]
@@ -374,6 +374,11 @@ mod tests {
             "engines/slean-kernel/src/nbe/mod.rs",
             "specs/004/spec.md"
         ]));
+        // Without a toolchain of the tree the check says that it did not run.
+        let bare = std::env::temp_dir().join("slean-no-such-tree");
+        let left = pre_push(&bare, &["ports/slean-meta-arena/src/defeq.rs"]).unwrap();
+        assert!(left.is_some_and(|l| l.starts_with("elab-smoke, ")));
+        assert_eq!(pre_push(&bare, &["xtask/src/main.rs"]), Ok(None));
     }
 
     /// spec 027 FR42: a question that lost its quick case is named: the counts the modules had

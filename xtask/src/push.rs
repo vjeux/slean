@@ -980,6 +980,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if let Some((holder, waited, held)) = LAST_TIMES.lock().ok().and_then(|mut t| t.take()) {
         log_push_remote(&root, "origin", &auth, &holder, waited, held, &head);
     }
+    if let Ok(left) = std::fs::read_to_string(root.join(crate::prepush::NOT_RUN)) {
+        println!("push: NOT RUN before it landed: {left}");
+    }
     Ok(())
 }
 
