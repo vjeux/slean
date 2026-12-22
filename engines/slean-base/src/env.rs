@@ -194,6 +194,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "When compiled code's call back or a stub closure finds no environment holding the declaration it runs and raises `unknown declaration` (spec 044 FR33): the site, the declaration, the bound session, the thread's active interpreter's and the session's recorded environment (whether each holds it), and how many recorded, stub-closure and registered environments there were and how many held it.",
     ),
     e(
+        "native-names",
+        "Which names that imported modules export are something else's too, so that their libraries' code is not used (spec 003 FR25): for every function, or for those that call one of the names.",
+    ),
+    e(
         "aot",
         "Each ahead-of-time library: loaded, or why not; `slean build --aot`'s decisions.",
     ),

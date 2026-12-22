@@ -170,7 +170,10 @@ mod tests {
                     continue;
                 }
                 let m = Name::from_dotted(&format!("{prefix}{stem}"));
-                for d in slean_ir::fileenv::FileEnv::externs_of(&lib, &m).unwrap() {
+                for d in slean_ir::fileenv::FileEnv::externs_and_exports_of(&lib, &m)
+                    .unwrap()
+                    .0
+                {
                     let Some(f) = d.c_symbol() else { continue };
                     assert_eq!(c_types::refused(f, &d), None);
                     compared += usize::from(c_types::in_header(f).is_some());

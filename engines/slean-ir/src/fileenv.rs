@@ -98,6 +98,54 @@ enum Olean {
     Pack(Arc<PackSrc>, u32),
 }
 
+impl Olean {
+    /// `k` of the module data of the `.olean`, the module `m`'s: of its first part, or with `whole` of its
+    /// last, which holds what a module of the module system does not export too. `None` without an
+    /// `.olean`.
+    fn read<T>(
+        &self,
+        m: &Name,
+        whole: bool,
+        k: impl FnOnce(&Md<'_>) -> Result<T, String>,
+    ) -> Result<Option<T>, String> {
+        let opened;
+        let o = match self {
+            Olean::Missing => return Ok(None),
+            Olean::Open(img) => img,
+            Olean::Path(p) => {
+                opened = if whole {
+                    Image::open_module(p)
+                } else {
+                    Image::open_chain(&[p])
+                }
+                .map_err(err(p))?;
+                &opened
+            }
+            Olean::Pack(src, row) => {
+                let part = if whole {
+                    src.whole_part(*row)
+                } else {
+                    src.olean_part(*row)
+                }
+                .ok_or_else(|| format!("{m}: no data part"))?;
+                let (tt, values) = src.views()?;
+                let md = Md::Pack(
+                    PackObj {
+                        src,
+                        tt: &tt,
+                        values: &values,
+                        r: Ref::Value(part.entries),
+                    },
+                    part,
+                );
+                return k(&md).map(Some);
+            }
+        };
+        let omd = ModuleData::read(o, o.root()).map_err(|e| format!("{m}: {e}"))?;
+        k(&Md::File(o, &omd)).map(Some)
+    }
+}
+
 /// Where a module's objects are: its files' image, or a pack's rows (module `row` of it: spec
 /// 017 FR54).
 enum Src {
@@ -412,50 +460,13 @@ impl Module {
         Ok(attrs)
     }
 
-    /// `k` of the module data of the module's `.olean`: of its first part, or with `whole` of its
-    /// last, which holds what a module of the module system does not export too. `None` without an
-    /// `.olean`.
+    /// [`Olean::read`] of the module's.
     fn with_olean<T>(
         &self,
         whole: bool,
         k: impl FnOnce(&Md<'_>) -> Result<T, String>,
     ) -> Result<Option<T>, String> {
-        let opened;
-        let o = match &self.olean {
-            Olean::Missing => return Ok(None),
-            Olean::Open(img) => img,
-            Olean::Path(p) => {
-                opened = if whole {
-                    Image::open_module(p)
-                } else {
-                    Image::open_chain(&[p])
-                }
-                .map_err(err(p))?;
-                &opened
-            }
-            Olean::Pack(src, row) => {
-                let part = if whole {
-                    src.whole_part(*row)
-                } else {
-                    src.olean_part(*row)
-                }
-                .ok_or_else(|| format!("{}: no data part", self.name))?;
-                let (tt, values) = src.views()?;
-                let md = Md::Pack(
-                    PackObj {
-                        src,
-                        tt: &tt,
-                        values: &values,
-                        r: Ref::Value(part.entries),
-                    },
-                    part,
-                );
-                return k(&md).map(Some);
-            }
-        };
-        let m = &self.name;
-        let omd = ModuleData::read(o, o.root()).map_err(|e| format!("{m}: {e}"))?;
-        k(&Md::File(o, &omd)).map(Some)
+        self.olean.read(&self.name, whole, k)
     }
 
     /// Where the module's declarations start in its source (`Lean.declRangeExt`). An error when some were
@@ -730,34 +741,61 @@ impl FileEnv {
     }
 
     /// The `extern` declarations of the module `m` of the library directory `dir`, as
-    /// [`FileEnv::open_modules`] finds it there; none when it is not built.
-    pub fn externs_of(dir: &Path, m: &Name) -> Result<Vec<Decl>, String> {
+    /// [`FileEnv::open_modules`] finds it there, and those it exports, each with its name in C; none when
+    /// it is not built.
+    pub fn externs_and_exports_of(
+        dir: &Path,
+        m: &Name,
+    ) -> Result<(Vec<Decl>, Vec<(String, Decl)>), String> {
         let dirs = [dir.to_path_buf()];
         let file = |ext| find_module_file(&dirs, m, ext);
-        let img = if let Some(ir) = file("ir") {
-            Src::Image(Arc::new(open_ir(&ir)?))
-        } else if let Some(olean) = file("olean") {
-            Src::Image(Arc::new(Image::open_chain(&[&olean]).map_err(err(&olean))?))
+        let (ir, olean) = (file("ir"), file("olean"));
+        let (img, olean) = if let Some(ir) = ir {
+            let olean = olean.map_or(Olean::Missing, Olean::Path);
+            (Src::Image(Arc::new(open_ir(&ir)?)), olean)
+        } else if let Some(olean) = olean {
+            let img = Image::open_chain(&[&olean]).map_err(err(&olean))?;
+            (Src::Image(Arc::new(img)), Olean::Path(olean))
         } else if let Some((src, row, _)) = held_by_pack(&dirs, m, &mut |p| PackSrc::open(p).ok()) {
-            Src::Pack(src, row)
+            (Src::Pack(src.clone(), row), Olean::Pack(src, row))
         } else {
-            return Ok(Vec::new());
+            return Ok(Default::default());
         };
-        let externs = img.with_md(|md| {
+        let attrs = olean.read(m, false, Module::attrs_in)?;
+        let exported = attrs.unwrap_or_default().exports;
+        let read = img.with_md(|md| {
             let mut dec = Decoder::new();
-            let mut out = Vec::new();
+            let (mut externs, mut exports) = (Vec::new(), Vec::new());
             for at in md.entries("Lean.IR.declMapExt")? {
-                let d = md.obj(at, |o| match o.tag() {
-                    // `Decl.extern`
-                    Ok(1) => dec.decl(o, None).map(Some),
-                    Ok(_) => Ok(None),
-                    Err(e) => Err(e),
+                let d = md.obj(at, |o| {
+                    let name = match exported.is_empty() {
+                        true => None,
+                        false => exported.get(&o.field(0).and_then(|n| dec.name(n))?),
+                    };
+                    // (the tag of a `Decl.extern`)
+                    let is_extern = o.tag()? == 1;
+                    let d = (is_extern || name.is_some()).then(|| dec.decl(o, None));
+                    Ok((is_extern, name, d.transpose()?))
                 })?;
-                out.extend(d.map_err(|e| e.to_string())?);
+                let (is_extern, name, d) =
+                    d.map_err(|e: crate::decode::DecodeError| e.to_string())?;
+                if let (Some(name), Some(d)) = (name, &d) {
+                    exports.push((name.clone(), d.clone()));
+                }
+                externs.extend(d.filter(|_| is_extern));
             }
-            Ok(out)
+            Ok((externs, exports))
         });
-        externs.map_err(|e| format!("{m}: {e}"))
+        read.map_err(|e| format!("{m}: {e}"))
+    }
+
+    /// The names in C under which modules export definitions, but for those of Lean's library.
+    pub fn users_exports(&self) -> Result<Vec<String>, String> {
+        let mut names = Vec::new();
+        for m in self.mods.iter().filter(|m| !m.library) {
+            names.extend(m.attrs()?.exports.values().cloned());
+        }
+        Ok(names)
     }
 
     fn empty() -> FileEnv {

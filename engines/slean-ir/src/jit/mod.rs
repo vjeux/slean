@@ -1067,6 +1067,11 @@ pub struct Jit {
     /// The variables of the function in hand made in a cell it had emptied, where it allocated
     /// (spec 048 FR5).
     cells: crate::code::FxSet<VarId>,
+    /// spec 015 FR80: the C functions this object names, and whether each is one a declaration of the
+    /// user's is exported as, or one of Lean's ([`Jit::means`]).
+    meant: FxMap<String, bool>,
+    /// The first that is both.
+    two_meanings: Option<String>,
 }
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
@@ -1419,6 +1424,8 @@ impl Jit {
             stack_ctors: Default::default(),
             stack_checks: Default::default(),
             alloc_charges: Default::default(),
+            meant: Default::default(),
+            two_meanings: None,
             cells: Default::default(),
         };
         jit.declare_runtime()?;
@@ -1515,13 +1522,46 @@ impl Jit {
     /// interpreter's native lookup uses; Lean's C backend also names `main` `_lean_main`). A user's
     /// function has its stem in code compiled just in time: that code calls the runtime's functions by
     /// name, whatever a function of its own is exported as, and other functions by their address.
+    ///
+    /// spec 015 FR80: an object that a linker binds has the exported name whatever this process has of the
+    /// name, as the module's C has it: an extern of that name, here or in another object, is this function.
     fn c_name(&self, d: &impl Callable) -> String {
         let f = d.name();
         let exported = self.env.export_name(f).filter(|e| match self.is_aot() {
-            true => !refused_symbol(e),
+            true => self.executable() || !refused_symbol(e),
             false => self.env.own_object(f, None, Kind::Function).is_none(),
         });
         exported.unwrap_or_else(|| self.env.symbol_stem(f))
+    }
+
+    /// spec 015 FR80: notes that this object calls the C function `sym` as Lean's own code means it, or, if
+    /// `users`, that it is the function a declaration of the user's is exported as. One symbol is one
+    /// function in a program: an object that means both cannot say so.
+    fn means(&mut self, sym: &str, users: bool) {
+        if !self.executable() {
+            return;
+        }
+        let known = self.meant.entry(sym.to_string()).or_insert(users);
+        if *known != users {
+            self.two_meanings.get_or_insert_with(|| sym.to_string());
+        }
+    }
+
+    /// [`Jit::means`] of `sym`, the symbol of the declaration `f`.
+    fn means_exported(&mut self, f: &Name, sym: &str) {
+        if !self.env.stock_links(f) && self.env.export_name(f).is_some_and(|e| e == sym) {
+            self.means(sym, true);
+        }
+    }
+
+    /// spec 015 FR80: the error of an object in which one symbol means two functions.
+    pub(crate) fn one_meaning(&self) -> Result<(), String> {
+        match &self.two_meanings {
+            None => Ok(()),
+            Some(sym) => Err(format!(
+                "`{sym}` is a function of Lean's here and the one a declaration is exported as"
+            )),
+        }
     }
 
     /// The native code of `f`, declared `d` and no extern, if this process has it, for a call: whether it is
@@ -1686,6 +1726,12 @@ impl Jit {
 
     fn declare_import(&mut self, sym: &str, sig: &ir::Signature) -> Result<FuncId, String> {
         if let Some(&id) = self.funcs.get(sym) {
+            // (the calling convention alone may differ)
+            let known = self.m_ref().declarations().get_function_decl(id);
+            let known = &known.signature;
+            if (&known.params, &known.returns) != (&sig.params, &sig.returns) {
+                return Err(format!("`{sym}` is two functions here, of two types"));
+            }
             return Ok(id);
         }
         let id = self
@@ -1710,6 +1756,7 @@ impl Jit {
     /// Declares the function `d` as defined by this compiler, under its C symbol.
     fn declare_defined(&mut self, d: &Decl, linkage: Linkage) -> Result<(), String> {
         let sym = self.c_name(d);
+        self.means_exported(d.name(), &sym);
         let sig = self.signature(d, false);
         let id = self
             .m()
@@ -2814,6 +2861,7 @@ impl Translator<'_, '_> {
         let add = match self.jit.funcs.get("lean_add_heartbeats") {
             Some(&id) => id,
             None => {
+                self.jit.means("lean_add_heartbeats", false);
                 let id = self
                     .jit
                     .m()
@@ -2862,6 +2910,7 @@ impl Translator<'_, '_> {
         let throw = match self.jit.funcs.get("slean_ir_throw") {
             Some(&id) => id,
             None => {
+                self.jit.means("slean_ir_throw", false);
                 let id = self
                     .jit
                     .m()
@@ -2909,27 +2958,39 @@ impl Translator<'_, '_> {
     /// A C function of the running process (resolved by symbol), with parameters `params` and
     /// result `ret` (`types::INVALID` for none).
     fn c_func(&mut self, name: &str, params: &[ir::Type], ret: ir::Type) -> ir::FuncRef {
-        let id = match self.jit.funcs.get(name) {
+        self.jit.means(name, false);
+        let ext = |t: ir::Type| {
+            if t == types::I8 || t == types::I16 {
+                AbiParam::new(t).uext()
+            } else {
+                AbiParam::new(t)
+            }
+        };
+        let mut sig = self.jit.m().make_signature();
+        sig.params.extend(params.iter().map(|t| ext(*t)));
+        if ret != types::INVALID {
+            sig.returns.push(ext(ret));
+        }
+        let mut sym = name.to_string();
+        if let Some(&id) = self.jit.funcs.get(name) {
+            let known = self.jit.m_ref().declarations().get_function_decl(id);
+            let known = &known.signature;
+            if (&known.params, &known.returns) == (&sig.params, &sig.returns) {
+                return self.func_ref(id);
+            }
+            // A function that the user exports under this name: the object is not written
+            // ([`Jit::one_meaning`]). (No C function has a name with a dot.)
+            sym.push('.');
+        }
+        let id = match self.jit.funcs.get(&sym) {
             Some(&id) => id,
             None => {
-                let ext = |t: ir::Type| {
-                    if t == types::I8 || t == types::I16 {
-                        AbiParam::new(t).uext()
-                    } else {
-                        AbiParam::new(t)
-                    }
-                };
-                let mut sig = self.jit.m().make_signature();
-                sig.params.extend(params.iter().map(|t| ext(*t)));
-                if ret != types::INVALID {
-                    sig.returns.push(ext(ret));
-                }
                 let id = self
                     .jit
                     .m()
-                    .declare_function(name, Linkage::Import, &sig)
+                    .declare_function(&sym, Linkage::Import, &sig)
                     .unwrap_or_else(|e| interp::throw(format!("{name}: {e}")));
-                self.jit.funcs.insert(name.to_string(), id);
+                self.jit.funcs.insert(sym, id);
                 id
             }
         };
