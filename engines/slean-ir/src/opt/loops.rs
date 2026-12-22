@@ -169,7 +169,7 @@ impl<'a> Pass<'a> {
                 check,
                 persistent: false,
             });
-            if s.known[&x].alone {
+            if s.known.get(&x).is_none_or(|k| k.alone) {
                 self.forget(s, x);
             } else if let Some(k) = s.known.get_mut(&x) {
                 // (what still holds it, if anything does, can't change it while the code can see it)
@@ -333,6 +333,9 @@ impl<'a> Pass<'a> {
                 return None;
             }
             match i {
+                // (a boxed 0: there is nothing to count or to free)
+                Instr::Inc { x, .. } | Instr::Dec { x, .. } | Instr::Del(x)
+                    if s.env.get(x) == Some(&Val::Erased) => {}
                 Instr::Jdecl(j, ps, jb) => {
                     s.joins.insert(*j, (ps, jb));
                 }
