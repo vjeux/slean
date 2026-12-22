@@ -22,6 +22,7 @@
 use crate::lsp_replay::Lsp;
 use crate::util::{Args, repo_root};
 use serde_json::{Value, json};
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -1459,13 +1460,8 @@ fn lake_workflow(lake: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
     );
     // `lake ARGS` in `cwd`, with the toolchain's tools first on the path: its output.
     let run = |cwd: &Path, args: &[&str]| -> Result<String, String> {
-        let mut cmd = Command::new(lake);
-        cmd.args(args)
-            .current_dir(cwd)
-            .env("PATH", &path)
-            .env_remove("LEAN_SYSROOT")
-            .env_remove("LEAN_PATH")
-            .env_remove("ELAN_TOOLCHAIN");
+        let mut cmd = users_command(lake);
+        cmd.args(args).current_dir(cwd).env("PATH", &path);
         let out =
             output_within(cmd, timeout).map_err(|e| format!("lake {}: {e}", args.join(" ")))?;
         let text = format!(

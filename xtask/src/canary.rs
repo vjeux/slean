@@ -9,6 +9,7 @@
 //! 40.86 s), while every gate stayed green.
 
 use slean_oracle::process::{self, Exit, Spec};
+use slean_oracle::toolchain::clean_env;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -196,7 +197,7 @@ fn item_spec(
     let mut spec = match id {
         "big-proof" => {
             slean_oracle::fetch::copy_tree(&bench.join("benchmarks/big-proof"), dir, &[])?;
-            let mut s = Spec::new(lean, dir);
+            let mut s = clean_env(Spec::new(lean, dir));
             s.args = vec!["BigProof.lean".into()];
             s
         }
@@ -205,7 +206,7 @@ fn item_spec(
             if !olean.is_file() {
                 return Ok(None);
             }
-            let mut s = Spec::new(bin.join("leanchecker"), dir);
+            let mut s = clean_env(Spec::new(bin.join("leanchecker"), dir));
             s.args = vec!["--fresh".into(), KERNEL_CHECK_MODULE.into()];
             s.env
                 .push(("LEAN_PATH".into(), Some(mathlib_path(&toolchain, mathlib))));
@@ -213,7 +214,7 @@ fn item_spec(
         }
         "lake-parallel" => {
             slean_oracle::fetch::copy_tree(&bench.join("benchmarks/lake-parallel"), dir, &[])?;
-            let mut s = Spec::new(bin.join("lake"), dir);
+            let mut s = clean_env(Spec::new(bin.join("lake"), dir));
             s.args = vec!["build".into()];
             // A cold build: an empty artifact cache of its own (spec 031 FR105 would restore the
             // last round's modules).

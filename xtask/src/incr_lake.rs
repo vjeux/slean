@@ -7,9 +7,9 @@
 //! `.ilean`, trace with its messages, setup) must be byte for byte a clean build's of the same files
 //! in the same directory.
 
+use slean_oracle::toolchain::users_command;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// One edit of a scenario: the file, its new text, and the other files it writes too (`also`
 /// lines).
@@ -84,7 +84,7 @@ fn lake(
     proofs: Option<&Path>,
     oleans: bool,
 ) -> Result<String, String> {
-    let mut cmd = Command::new(lake);
+    let mut cmd = users_command(lake);
     cmd.current_dir(ws).arg("build");
     // A proof cache's scenario writes `.olean` files, not packs: a pack ships the entries its
     // build stored (spec 017 FR48's second tier), which a clean build without the cache has not.

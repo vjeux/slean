@@ -864,8 +864,9 @@ fn the_fast_kernel_declares_the_quotient_package() {
 fn the_fast_kernel_forgets_freed_regions() {
     let Some(lean) = lean() else { return };
     let checker = lean.with_file_name("leanchecker");
-    // Lean v4.36.0's leanchecker finds its library by running `lean --print-prefix`
-    // (`findSysroot`): the toolchain's `lean` goes first on PATH.
+    // Lean v4.36.0's leanchecker finds its library in `LEAN_SYSROOT` (stock Lean's here, for the
+    // tests that compare with it), else by running `lean --print-prefix` (`findSysroot`): the
+    // toolchain's `lean` goes first on PATH.
     let bin = lean.parent().expect("the toolchain's bin").to_path_buf();
     let path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(
         &std::env::var_os("PATH").unwrap_or_default(),
@@ -875,6 +876,7 @@ fn the_fast_kernel_forgets_freed_regions() {
         let out = Command::new(&checker)
             .arg(module)
             .env("PATH", &path)
+            .env_remove("LEAN_SYSROOT")
             .output()
             .expect("run leanchecker");
         assert!(

@@ -7,6 +7,7 @@
 
 use rayon::prelude::*;
 use serde::Deserialize;
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
@@ -243,7 +244,7 @@ fn verify_olean_with_stock_leanchecker(
         lean_path.push(':');
         lean_path.push_str(&lib.display().to_string());
     }
-    let chk = Command::new(&stock.leanchecker)
+    let chk = users_command(&stock.leanchecker)
         .arg(mod_name)
         .env("PATH", new_path)
         .env("LEAN_PATH", lean_path)
@@ -383,7 +384,7 @@ fn verify_ndjson_case(
     path: &Path,
     expected_accept: bool,
 ) -> Result<(), CaseFailure> {
-    let out = Command::new(&slean.leanchecker)
+    let out = users_command(&slean.leanchecker)
         .arg("--from-export")
         .arg(path)
         .output()

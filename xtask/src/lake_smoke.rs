@@ -183,6 +183,47 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// spec 004 FR53: no check starts a toolchain's `lake` or `leanchecker`, which read their library
+    /// from `LEAN_SYSROOT`, with the caller's: each goes through `users_command` or `clean_env`, or
+    /// says what `LEAN_SYSROOT` it means.
+    #[test]
+    fn no_check_gives_a_toolchains_tools_the_callers_library() {
+        let starts = |l: &str| {
+            let at = l.find("Command::new(").or_else(|| l.find("Spec::new("));
+            let tool = at.is_some_and(|at| {
+                let of = l[at..].split_once('(').map_or("", |(_, a)| a);
+                of.starts_with("lake")
+                    || of.contains("join(\"lake\")")
+                    || of.contains("leanchecker")
+                    || of.contains("bin/lake")
+                    || of.starts_with("&lake")
+                    || of.starts_with("reference_lake")
+            });
+            tool && !l.contains("clean_env(") && !l.trim_start().starts_with("//")
+        };
+        assert!(starts("let mut c = Command::new(bin.join(\"lake\"))"));
+        assert!(!starts(
+            "let s = clean_env(Spec::new(bin.join(\"lake\"), dir));"
+        ));
+        let mut wrong = vec![];
+        for e in std::fs::read_dir(crate::util::repo_root().join("xtask/src")).unwrap() {
+            let f = e.unwrap().path();
+            let Ok(text) = std::fs::read_to_string(&f) else {
+                continue;
+            };
+            let lines: Vec<&str> = text.lines().collect();
+            for (i, l) in lines.iter().enumerate() {
+                let said = lines[i..lines.len().min(i + 40)]
+                    .iter()
+                    .any(|l| l.contains("\"LEAN_SYSROOT\""));
+                if starts(l) && !said && !f.ends_with("lake_smoke.rs") {
+                    wrong.push(format!("{}:{}: {}", f.display(), i + 1, l.trim()));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
     /// spec 004 FR19: the smoke check's thread lowers its own priority to niceness 5, which the
     /// processes it starts inherit, and leaves the other threads' alone (positive control: a
     /// thread that does not call it keeps the process's niceness). Linux only.

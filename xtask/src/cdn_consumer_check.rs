@@ -5,6 +5,7 @@
 //! the C the CDN does not install, and every second build crashed).
 
 use crate::util::Args;
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -82,14 +83,11 @@ fn run(
     }
     let xdg = cache.join("xdg");
     let lake_run = |args: &[&str]| -> Result<(bool, String), String> {
-        let mut c = Command::new(lake);
+        let mut c = users_command(lake);
         c.args(args)
             .current_dir(work)
             // The CDN on (its default) and the official channel, what a user's build fetches, or
             // the mirror named.
-            .env_remove("SLEAN_CDN")
-            .env_remove("SLEAN_PACK")
-            .env_remove("LEAN_SYSROOT")
             .env("XDG_CACHE_HOME", &xdg);
         if let Some(url) = cdn {
             c.env("SLEAN_CDN", url);

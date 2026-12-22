@@ -2,6 +2,7 @@
 //! `.slean` module files included (spec 031 FR84, FR46; spec 017 FR45).
 
 use crate::util::{Args, repo_root};
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -8328,7 +8329,7 @@ fn lake_worker_session(
     argvs: &[Vec<String>],
 ) -> Result<Vec<WorkerAnswer>, String> {
     use std::io::{BufRead, Read, Write};
-    let mut child = Command::new(lake)
+    let mut child = users_command(lake)
         .args(["env"])
         .arg(lean)
         .args(["--lake-worker", "4096"])
