@@ -2718,7 +2718,9 @@ fn decode_own_into(
 /// ([`Dec::unsupported`], DIFFERENCES.md).
 const NEGATIVE_LITERAL: &str = "a natural number literal holding a negative number";
 /// The checker's ids of the free variables a query's terms hold and its context does not declare
-/// ([`Dec::outside`]): past any variable the checker makes.
+/// ([`Dec::outside`]). The variables a check opens are read back from 2^30 on too
+/// (`LOCAL_FVAR_BASE`, slean-kernel's terms.rs), and no two meet: a query opens those outside its
+/// context before any other, so a variable read back always has a higher number than all of them.
 const OUTSIDE_FVARS: u32 = 1 << 30;
 /// Why a query whose terms hold a metavariable is refused (DIFFERENCES.md).
 const QUERY_MVAR: &str = "a metavariable in a query";

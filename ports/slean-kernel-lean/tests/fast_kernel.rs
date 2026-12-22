@@ -34,6 +34,7 @@ const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
 const NAT_TINY: &str = "fast_kernel_nat_tiny.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
 const DEPTH_COUNT: &str = "fast_kernel_depth_count.lean";
+const SPECULATION: &str = "fast_kernel_speculation.lean";
 const SORRY: &str = "fast_kernel_sorry.lean";
 const INNER_EXCEPTIONS: &str = "fast_kernel_inner_exceptions.lean";
 
@@ -607,8 +608,6 @@ fn run(lean: &PathBuf, file: &str, env: &[(&str, String)]) -> String {
     run_path(lean, &data(file), env)
 }
 
-/// `lean`'s output on the file at `path`, with `env` set, run from the file's directory on its name
-/// (so its messages name the file as Lean's expected outputs do).
 /// What `lean` prints on the test's `file` in at most `secs` seconds and `gib` GiB of memory; past
 /// either, it is killed and the test fails. (The memory is read where the system tells it: Linux.)
 fn run_within(lean: &PathBuf, file: &str, secs: u64, gib: u64) -> String {
@@ -653,6 +652,8 @@ fn run_within(lean: &PathBuf, file: &str, secs: u64, gib: u64) -> String {
     text
 }
 
+/// `lean`'s output on the file at `path`, with `env` set, run from the file's directory on its name
+/// (so its messages name the file as Lean's expected outputs do).
 fn run_path(lean: &PathBuf, path: &std::path::Path, env: &[(&str, String)]) -> String {
     run_path_with(lean, path, &[], env)
 }
@@ -1217,6 +1218,20 @@ fn deep_recursion_is_counted_as_lean_counts_it() {
         run_within(&lean, DEPTH_COUNT, 120, 10),
         expected(DEPTH_COUNT)
     );
+}
+
+/// spec 014 FR41: a theorem that computes with a definition its own check rejects gives Lean's two
+/// errors, in seconds and under 6 GiB. Both wait behind a slow theorem, so the second is checked ahead
+/// of time: against an environment without the first, which no check has accepted (it held it, and the
+/// check took 20 GB computing with it, until the process ended). On a machine without an idle core no
+/// check runs ahead, and this holds as well.
+#[test]
+fn a_check_ahead_does_not_compute_with_a_definition_no_check_accepted() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    assert_eq!(run_within(&lean, SPECULATION, 60, 6), expected(SPECULATION));
 }
 
 /// spec 014 FR31: a declaration that names a constant added with a `sorry` type (after its own

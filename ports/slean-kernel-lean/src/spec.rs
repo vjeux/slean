@@ -5,10 +5,14 @@
 //! of a file run one after another, however many proofs elaborate in parallel. Here, as soon as
 //! `addDecl` has created such a task, slean-env's kernel check hook hands the declaration to this
 //! module, and a worker thread runs the same check right away. It checks against a speculative
-//! environment: the latest checked environment seen, plus the declarations submitted since, added
-//! without checking. While it runs, every answer the check gets from its environment is recorded:
-//! each constant it looks up, by name, with the object found, and whether quotients are
+//! environment: the latest checked environment seen, plus the declarations submitted since that a
+//! speculative check accepted. While it runs, every answer the check gets from its environment is
+//! recorded: each constant it looks up, by name, with the object found, and whether quotients are
 //! initialized.
+//!
+//! So a speculative check never computes with a declaration no check has accepted, as Lean's kernel
+//! never does: one that is wrong can make a check compute without end, or until memory runs out.
+//! A declaration that names one not accepted yet is not checked ahead; its real check checks it.
 //!
 //! When the real check task reaches the kernel (`lean_elab_add_decl`), it uses the speculation
 //! only if all of these hold:
@@ -307,7 +311,7 @@ enum State {
     Queued,
     Running,
     /// `Err`: the speculation cannot be used (rejected, interrupted, poisoned), and why.
-    Done(Result<Spec, Why>),
+    Done(Result<Arc<Spec>, Why>),
     /// The real check took the declaration (it checks it itself).
     Taken,
 }
@@ -322,6 +326,8 @@ struct Slot {
     done: Condvar,
     /// Whether its real check has started (`consume` took the slot).
     taken: std::sync::atomic::AtomicBool,
+    /// Its place among the submissions the engine thread got.
+    order: std::sync::atomic::AtomicUsize,
 }
 
 /// The submitted declarations by address (a slot keeps its declaration alive, so the address
@@ -390,6 +396,7 @@ pub(crate) fn submit(
         state: Mutex::new(State::Submitted),
         done: Condvar::new(),
         taken: std::sync::atomic::AtomicBool::new(false),
+        order: std::sync::atomic::AtomicUsize::new(0),
     });
     {
         let mut s = slots().lock().expect("speculation slots");
@@ -418,6 +425,15 @@ pub(crate) fn submit(
 enum Msg {
     /// A declaration whose check task exists.
     Submit(Submission),
+    /// A declaration of the session of this number that its speculative check accepted.
+    Accepted(u64, Accepted),
+}
+
+/// A declaration a speculative check accepted, and what the check read.
+#[derive(Clone)]
+struct Accepted {
+    slot: Arc<Slot>,
+    spec: Arc<Spec>,
 }
 
 /// A submission for the engine thread.
@@ -458,8 +474,8 @@ impl<T> Queue<T> {
     }
 }
 
-/// The engine thread's queue of submissions: it keeps the speculative environment and hands each
-/// declaration with it to the workers, in submission order.
+/// The engine thread's queue: it keeps the speculative environment, hands each submitted declaration
+/// with it to the workers, in submission order, and adds those they accept to it.
 fn engine() -> &'static Queue<Msg> {
     static E: OnceLock<Queue<Msg>> = OnceLock::new();
     E.get_or_init(|| {
@@ -484,23 +500,25 @@ fn kept_at_rebase(pending: &[(bool, bool)]) -> Vec<bool> {
         .collect()
 }
 
-/// The speculative environment: a checked kernel environment with the declarations submitted
-/// since added unchecked.
+/// The speculative environment: a checked kernel environment, with the declarations submitted since
+/// that a speculative check accepted. Each is added only where its check would be made again step for
+/// step ([`validate`]): every constant in the environment is one a check accepts there.
 #[derive(Default)]
 struct SpecEnv {
     /// The checked kernel environment `env` is built on.
     base: Option<SharedObj>,
-    /// `base` with the declarations of `pending` added in order (multi-threaded). A declaration
-    /// that left `pending` for its age (see [`MAX_PENDING`]) stays in it until the next rebuild.
+    /// `base` with the declarations of `pending` (multi-threaded). A declaration that left `pending`
+    /// for its age (see [`MAX_PENDING`]) stays in it until the next rebuild.
     env: Option<SharedObj>,
-    pending: VecDeque<Arc<Slot>>,
+    /// In the order they were submitted, in which each comes after those its check read.
+    pending: VecDeque<Accepted>,
 }
 
 /// The most pending declarations the engine keeps, oldest first: a rebuild of the speculative
 /// environment (`rebase`, `without`, `prune_cancelled`) adds each of them again, so the engine's
 /// work per submission stays bounded however far the checks lag behind. An older one is a
 /// declaration whose check has not reached the checked environment after this many newer
-/// submissions; speculations that need it wait for a checked environment that has it.
+/// ones; the declarations that need it are checked ahead again once a checked environment has it.
 const MAX_PENDING: usize = 256;
 
 impl Slot {
@@ -522,22 +540,34 @@ impl Slot {
     }
 }
 
+impl Accepted {
+    /// `env` with this declaration, if its check would accept it there too, and `env` has no constant
+    /// of its name (spec 014 FR41: a rolled-back branch's declaration must never replace a checked
+    /// constant or another branch's constant under the same name).
+    fn add_to(&self, env: &Environment) -> Option<Environment> {
+        if env.find(&self.slot.name()).is_some() || !validate(env, &self.spec) {
+            return None;
+        }
+        env.add_unchecked(Declaration::cast_ref(self.slot.decl.get()))
+            .ok()
+    }
+}
+
 impl SpecEnv {
-    /// `base` with the pending declarations `keep` accepts added again, unchecked; those added.
+    /// `base` with the pending declarations `keep` accepts added again; those added.
     fn build(
         base: &SharedObj,
-        pending: impl IntoIterator<Item = Arc<Slot>>,
+        pending: impl IntoIterator<Item = Accepted>,
         mut keep: impl FnMut(&Environment, &Slot) -> bool,
-    ) -> (Environment, VecDeque<Arc<Slot>>) {
+    ) -> (Environment, VecDeque<Accepted>) {
         let mut env = Environment::from_obj(base.get().clone());
         let mut kept = VecDeque::new();
-        for s in pending {
-            if !keep(&env, &s) || env.find(&s.name()).is_some() {
-                continue;
-            }
-            if let Ok(e) = env.add_unchecked(Declaration::cast_ref(s.decl.get())) {
+        for d in pending {
+            if keep(&env, &d.slot)
+                && let Some(e) = d.add_to(&env)
+            {
                 env = e;
-                kept.push_back(s);
+                kept.push_back(d);
             }
         }
         (env, kept)
@@ -566,17 +596,17 @@ impl SpecEnv {
         let pending = std::mem::take(&mut self.pending);
         let flags: Vec<(bool, bool)> = pending
             .iter()
-            .map(|s| {
+            .map(|d| {
                 (
-                    s.in_env(&checked_env),
-                    s.taken.load(std::sync::atomic::Ordering::Acquire),
+                    d.slot.in_env(&checked_env),
+                    d.slot.taken.load(std::sync::atomic::Ordering::Acquire),
                 )
             })
             .collect();
         let rest = pending
             .into_iter()
             .zip(kept_at_rebase(&flags))
-            .filter_map(|(s, keep)| keep.then_some(s));
+            .filter_map(|(d, keep)| keep.then_some(d));
         let (env, kept) = SpecEnv::build(checked, rest, |env, s| !s.cancelled() && !s.in_env(env));
         self.base = Some(checked.clone());
         self.env = Some(share_mt(env.obj()));
@@ -587,7 +617,7 @@ impl SpecEnv {
     /// Drops the declarations of cancelled elaborations, so that nothing keeps them alive
     /// (olean/db's requirement for long-lived servers).
     fn prune_cancelled(&mut self) {
-        if !self.pending.iter().any(|s| s.cancelled()) {
+        if !self.pending.iter().any(|d| d.slot.cancelled()) {
             return;
         }
         let Some(base) = self.base.as_ref().map(SharedObj::clone) else {
@@ -600,18 +630,14 @@ impl SpecEnv {
         self.pending = kept;
     }
 
-    /// Adds the declaration of `slot`, unchecked, never overwriting an existing constant of the
-    /// same name (spec 014 FR41: a rolled-back branch's pending declaration must never replace a
-    /// checked constant or another branch's constant under the same name).
-    fn push(&mut self, slot: Arc<Slot>) {
+    /// Adds a declaration its speculative check accepted ([`Accepted::add_to`]).
+    fn push(&mut self, d: Accepted) {
         let Some(env) = &self.env else { return };
-        let cur = Environment::from_obj(env.get().clone());
-        if cur.find(&slot.name()).is_some() {
-            return;
-        }
-        if let Ok(e) = cur.add_unchecked(Declaration::cast_ref(slot.decl.get())) {
+        if let Some(e) = d.add_to(&Environment::from_obj(env.get().clone())) {
             self.env = Some(share_mt(e.obj()));
-            self.pending.push_back(slot);
+            let place = |d: &Accepted| d.slot.order.load(std::sync::atomic::Ordering::Relaxed);
+            let at = self.pending.partition_point(|p| place(p) < place(&d));
+            self.pending.insert(at, d);
             if self.pending.len() > MAX_PENDING {
                 self.pending.pop_front();
             }
@@ -683,7 +709,7 @@ fn runnable_threads(loadavg: &str) -> Option<usize> {
 fn dispatch(
     slot: Arc<Slot>,
     env: &SharedObj,
-    session: Option<std::sync::Weak<slean_rt::session::Session>>,
+    session: (u64, Option<std::sync::Weak<slean_rt::session::Session>>),
 ) {
     if slot.cancelled() || !worth_speculating(&slot) {
         return;
@@ -718,8 +744,19 @@ fn engine_main() {
     let mut spec_envs: FxHashMap<u64, PerSession> = FxHashMap::default();
     let mut submissions = 0usize;
     loop {
-        let Msg::Submit(sub) = engine().pop();
+        let sub = match engine().pop() {
+            Msg::Submit(sub) => sub,
+            Msg::Accepted(session, d) => {
+                if let Some((spec_env, _)) = spec_envs.get_mut(&session) {
+                    spec_env.push(d);
+                }
+                continue;
+            }
+        };
         submissions += 1;
+        sub.slot
+            .order
+            .store(submissions, std::sync::atomic::Ordering::Relaxed);
         if submissions.is_multiple_of(PRUNE_EVERY) {
             spec_envs
                 .retain(|_, (_, session)| session.as_ref().is_none_or(|w| w.strong_count() > 0));
@@ -751,11 +788,10 @@ fn engine_main() {
         {
             env = alt;
         }
-        spec_env.push(sub.slot.clone());
         if Environment::from_obj(env.get().clone()).diagnostics_enabled() {
             continue;
         }
-        dispatch(sub.slot, &env, session);
+        dispatch(sub.slot, &env, (id, session));
     }
 }
 
@@ -766,8 +802,8 @@ struct Job {
     /// spec 044 FR3: the session the declaration was elaborated in, bound to the worker for the
     /// check, which then takes the session's stores of decoded constants (one set of imports
     /// each): unbound, the workers took the process's, which the sessions of other imports
-    /// emptied for each other at nearly every check.
-    session: Option<std::sync::Weak<slean_rt::session::Session>>,
+    /// emptied for each other at nearly every check. With its number (0 for none).
+    session: (u64, Option<std::sync::Weak<slean_rt::session::Session>>),
 }
 
 /// The workers' queue of speculative checks.
@@ -892,9 +928,15 @@ fn worker_main() {
             }
             *st = State::Running;
         }
-        let r = in_session(job.session.as_ref(), || speculate(&job));
-        let Job { slot, env, .. } = job;
+        let r = in_session(job.session.1.as_ref(), || speculate(&job)).map(Arc::new);
+        let Job { slot, env, session } = job;
         drop(env);
+        // For the declarations after it, before its real check is told: that one's end is what lets
+        // the elaborator go on to them.
+        if let Ok(spec) = &r {
+            let (slot, spec) = (slot.clone(), spec.clone());
+            engine().push(Msg::Accepted(session.0, Accepted { slot, spec }));
+        }
         *slot.state.lock().expect("speculation slot") = State::Done(r);
         slot.done.notify_all();
     }
@@ -926,6 +968,9 @@ enum Why {
     Queued,
     /// The speculative check rejected the declaration (or was interrupted, timed out).
     Rejected(String),
+    /// It named a constant the speculative environment does not have: one no check has accepted yet, most
+    /// often.
+    Unknown(String),
     /// A read could not be recorded.
     Poisoned,
     /// The declaration's session ended before a worker started it.
@@ -938,6 +983,7 @@ impl std::fmt::Display for Why {
             Why::Submitted => write!(f, "submitted"),
             Why::Queued => write!(f, "queued"),
             Why::Rejected(e) => write!(f, "rejected ({e})"),
+            Why::Unknown(n) => write!(f, "{n} not accepted yet"),
             Why::Poisoned => write!(f, "poisoned"),
             Why::Ended => write!(f, "its session ended"),
         }
@@ -974,7 +1020,15 @@ fn speculate(job: &Job) -> Result<Spec, Why> {
             stack,
         }),
         (true, true) => Err(Why::Poisoned),
-        (false, _) => Err(Why::Rejected(String::new())),
+        (false, _) => {
+            // (Its own name is not there either: it is asked for first, to be free.)
+            let name = slot.name();
+            let unknown = |r: &&Read| r.found.is_none() && !name_has_parts(&name, &r.parts);
+            Err(match rec.reads.iter().rfind(unknown) {
+                Some(r) => Why::Unknown(crate::name::name_to_string(&mk_name_of_parts(&r.parts))),
+                None => Why::Rejected(String::new()),
+            })
+        }
     }
 }
 
@@ -1110,7 +1164,7 @@ fn logging() -> bool {
 
 /// The speculation of `slot`, waiting for a running one; why there is none to use otherwise. A
 /// queued declaration is taken from the workers: the real check runs it.
-fn take_spec(slot: &Slot) -> Result<Spec, Why> {
+fn take_spec(slot: &Slot) -> Result<Arc<Spec>, Why> {
     let mut st = slot.state.lock().expect("speculation slot");
     loop {
         match &*st {
@@ -1233,6 +1287,7 @@ mod tests {
             state: Mutex::new(state),
             done: Condvar::new(),
             taken: std::sync::atomic::AtomicBool::new(false),
+            order: std::sync::atomic::AtomicUsize::new(0),
         }
     }
 
@@ -1294,7 +1349,7 @@ mod tests {
         assert!(matches!(*s.state.lock().unwrap(), State::Taken));
         let s = slot(State::Done(Err(Why::Poisoned)));
         assert!(take_spec(&s).is_err());
-        let s = slot(State::Done(Ok(Spec {
+        let s = slot(State::Done(Ok(Arc::new(Spec {
             imports_id: lean_obj::Shared::new(Obj::boxed(1)),
             header_id: lean_obj::Shared::new(Obj::boxed(2)),
             reads: Vec::new(),
@@ -1302,7 +1357,7 @@ mod tests {
             allocs: 3,
             ticks: 5,
             stack: 0,
-        })));
+        }))));
         assert!(take_spec(&s).is_ok_and(|sp| sp.allocs == 3 && sp.ticks == 5));
         assert!(take_spec(&s).is_err());
     }
