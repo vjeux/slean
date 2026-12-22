@@ -1422,127 +1422,141 @@ pub(crate) fn is_eval_ground_candidate(e: &Expr) -> bool {
     let NameView::Str { pre, str: leaf } = decl_name.view() else {
         return false;
     };
-    let leaf = leaf.as_str();
     match pre.view() {
-        NameView::Anonymous => matches!((leaf, k), ("Eq", 3) | ("Not", 1) | ("bne", 4)),
+        NameView::Anonymous => is_ground_op("", leaf.as_str(), k),
         NameView::Str {
             pre: p2,
             str: parent,
-        } if matches!(p2.view(), NameView::Anonymous) => matches!(
-            (parent.as_str(), leaf, k),
-            ("HAdd", "hAdd", 6)
-                | ("HSub", "hSub", 6)
-                | ("HMul", "hMul", 6)
-                | ("HDiv", "hDiv", 6)
-                | ("HMod", "hMod", 6)
-                | ("HPow", "hPow", 6)
-                | ("HAnd", "hAnd", 6)
-                | ("HXor", "hXor", 6)
-                | ("HOr", "hOr", 6)
-                | ("HShiftLeft", "hShiftLeft", 6)
-                | ("HShiftRight", "hShiftRight", 6)
-                | ("HAppend", "hAppend", 6)
-                | ("Inv", "inv", 3)
-                | ("Neg", "neg", 3)
-                | ("Complement", "complement", 3)
-                | ("LE", "le", 4)
-                | ("LT", "lt", 4)
-                | ("Dvd", "dvd", 4)
-                | ("BEq", "beq", 4)
-                | ("GetElem", "getElem", 8)
-                | ("OfNat", "ofNat", 3)
-                | ("ToString", "toString", 3)
-                | ("Nat", "gcd", 2)
-                | ("Nat", "succ" | "log2", 1)
-                | (
-                    "Int",
-                    "gcd" | "tdiv" | "fdiv" | "tmod" | "fmod" | "bdiv" | "bmod",
-                    2
-                )
-                | ("Int", "toNat" | "natAbs", 1)
-                | ("Bool", "and" | "or", 2)
-                | ("Bool", "not", 1)
-                | (
-                    "BitVec",
-                    "append" | "sshiftRight'" | "setWidth'" | "cast" | "extractLsb'",
-                    4
-                )
-                | (
-                    "BitVec",
-                    "shiftLeft"
-                        | "ushiftRight"
-                        | "sshiftRight"
-                        | "rotateLeft"
-                        | "rotateRight"
-                        | "udiv"
-                        | "umod"
-                        | "sdiv"
-                        | "smod"
-                        | "srem"
-                        | "smtUDiv"
-                        | "smtSDiv"
-                        | "ult"
-                        | "ule"
-                        | "slt"
-                        | "sle"
-                        | "getLsbD"
-                        | "getMsbD"
-                        | "setWidth"
-                        | "zeroExtend"
-                        | "signExtend"
-                        | "shiftLeftZeroExtend"
-                        | "replicate",
-                    3
-                )
-                | (
-                    "BitVec",
-                    "abs"
-                        | "clz"
-                        | "cpop"
-                        | "toNat"
-                        | "ofNat"
-                        | "ofNatClamp"
-                        | "toInt"
-                        | "ofInt"
-                        | "toFin"
-                        | "ofFin",
-                    2
-                )
-                | ("BitVec", "allOnes", 1)
-                | (
-                    "Int8" | "Int16" | "Int32" | "Int64" | "UInt8" | "UInt16" | "UInt32" | "UInt64",
-                    "toBitVec",
-                    1
-                )
-                | ("UInt8" | "UInt16" | "UInt32" | "UInt64", "toNat", 1)
-                | ("Fin", "last", 1)
-                | ("Fin", "succ" | "castSucc" | "rev" | "val", 2)
-                | (
-                    "Fin",
-                    "pred" | "castAdd" | "addNat" | "natAdd" | "mk" | "ofNat",
-                    3
-                )
-                | ("Fin", "castLT" | "castLE" | "subNat", 4)
-                | (
-                    "Char",
-                    "ofNat"
-                        | "toNat"
-                        | "val"
-                        | "toLower"
-                        | "toUpper"
-                        | "isWhitespace"
-                        | "isUpper"
-                        | "isLower"
-                        | "isAlpha"
-                        | "isDigit"
-                        | "isAlphanum",
-                    1
-                )
-                | ("String", "push", 2)
-                | ("String", "singleton", 1)
-        ),
+        } if matches!(p2.view(), NameView::Anonymous) => {
+            is_ground_op(parent.as_str(), leaf.as_str(), k)
+        }
         _ => false,
     }
+}
+
+/// Whether [`eval_ground_core`] has an arm for `parent.leaf` (`leaf` alone with `parent` empty) of
+/// `k` arguments.
+fn is_ground_op(parent: &str, leaf: &str, k: usize) -> bool {
+    matches!(
+        (parent, leaf, k),
+        ("", "Eq", 3)
+            | ("", "Not", 1)
+            | ("", "bne", 4)
+            | ("HAdd", "hAdd", 6)
+            | ("HSub", "hSub", 6)
+            | ("HMul", "hMul", 6)
+            | ("HDiv", "hDiv", 6)
+            | ("HMod", "hMod", 6)
+            | ("HPow", "hPow", 6)
+            | ("HAnd", "hAnd", 6)
+            | ("HXor", "hXor", 6)
+            | ("HOr", "hOr", 6)
+            | ("HShiftLeft", "hShiftLeft", 6)
+            | ("HShiftRight", "hShiftRight", 6)
+            | ("HAppend", "hAppend", 6)
+            | ("Inv", "inv", 3)
+            | ("Neg", "neg", 3)
+            | ("Complement", "complement", 3)
+            | ("LE", "le", 4)
+            | ("LT", "lt", 4)
+            | ("Dvd", "dvd", 4)
+            | ("BEq", "beq", 4)
+            | ("GetElem", "getElem", 8)
+            | ("OfNat", "ofNat", 3)
+            | ("ToString", "toString", 3)
+            | ("Nat", "gcd", 2)
+            | ("Nat", "succ" | "log2", 1)
+            | (
+                "Int",
+                "gcd" | "tdiv" | "fdiv" | "tmod" | "fmod" | "bdiv" | "bmod",
+                2
+            )
+            | ("Int", "toNat" | "natAbs", 1)
+            | ("Bool", "and" | "or", 2)
+            | ("Bool", "not", 1)
+            | (
+                "BitVec",
+                "append" | "sshiftRight'" | "setWidth'" | "cast" | "extractLsb'",
+                4
+            )
+            | (
+                "BitVec",
+                "shiftLeft"
+                    | "ushiftRight"
+                    | "sshiftRight"
+                    | "rotateLeft"
+                    | "rotateRight"
+                    | "udiv"
+                    | "umod"
+                    | "sdiv"
+                    | "smod"
+                    | "srem"
+                    | "smtUDiv"
+                    | "smtSDiv"
+                    | "ult"
+                    | "ule"
+                    | "slt"
+                    | "sle"
+                    | "getLsbD"
+                    | "getMsbD"
+                    | "setWidth"
+                    | "zeroExtend"
+                    | "signExtend"
+                    | "shiftLeftZeroExtend"
+                    | "replicate",
+                3
+            )
+            | (
+                "BitVec",
+                "abs"
+                    | "clz"
+                    | "cpop"
+                    | "toNat"
+                    | "ofNat"
+                    | "ofNatClamp"
+                    | "toInt"
+                    | "ofInt"
+                    | "toFin"
+                    | "ofFin",
+                2
+            )
+            | ("BitVec", "allOnes", 1)
+            | (
+                "Int8" | "Int16" | "Int32" | "Int64" | "UInt8" | "UInt16" | "UInt32" | "UInt64",
+                "toBitVec",
+                1
+            )
+            | (
+                "UInt8" | "UInt16" | "UInt32" | "UInt64" | "USize",
+                "toNat",
+                1
+            )
+            | ("Fin", "last", 1)
+            | ("Fin", "succ" | "castSucc" | "rev" | "val", 2)
+            | (
+                "Fin",
+                "pred" | "castAdd" | "addNat" | "natAdd" | "mk" | "ofNat",
+                3
+            )
+            | ("Fin", "castLT" | "castLE" | "subNat", 4)
+            | (
+                "Char",
+                "ofNat"
+                    | "toNat"
+                    | "val"
+                    | "toLower"
+                    | "toUpper"
+                    | "isWhitespace"
+                    | "isUpper"
+                    | "isLower"
+                    | "isAlpha"
+                    | "isDigit"
+                    | "isAlphanum",
+                1
+            )
+            | ("String", "push", 2)
+            | ("String", "singleton", 1)
+    )
 }
 
 pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
@@ -2212,4 +2226,32 @@ pub mod lean_consts {
         let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
         x_4
     } }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_ground_op;
+
+    /// spec 036 FR4: the filter in front of the evaluator lets through every operation the
+    /// evaluator has an arm for. (`USize.toNat`, new in Lean v4.37, had the arm alone.)
+    #[test]
+    fn the_filter_knows_every_ground_operation() {
+        let src = include_str!("eval_ground.rs");
+        let from = src.find("\npub fn eval_ground_core(").unwrap();
+        let body = &src[from..from + src[from..].find("\n}\n").unwrap()];
+        let mut arms = 0;
+        for arm in body.split("\n        (\"").skip(1) {
+            let pattern = &arm[..arm.find(") =>").unwrap()];
+            let (names, k) = pattern.rsplit_once(", ").unwrap();
+            let k = k.trim().parse().unwrap();
+            for name in names.split('|') {
+                let name = name.trim().trim_matches('"');
+                let (parent, leaf) = name.rsplit_once('.').unwrap_or(("", name));
+                assert!(is_ground_op(parent, leaf, k), "{name} of {k} arguments");
+                arms += 1;
+            }
+        }
+        assert!(arms > 100, "{arms} arms read");
+        assert!(!is_ground_op("Nat", "add", 2));
+    }
 }
