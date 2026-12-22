@@ -89,21 +89,7 @@ fn prefetch_installs() -> Option<Vec<String>> {
         d = DECIDED_CV.wait(d).unwrap_or_else(|e| e.into_inner());
     }
     match &*d {
-        Decision::Packages(names, _) => Some(names.clone()),
-        _ => None,
-    }
-}
-
-/// spec 031 FR123: the packages the build's CDN install puts its object into and the content id
-/// of its package pack, once the prefetch decided (it read the channel's index); `None` when no
-/// install runs behind the build.
-pub fn installing() -> Option<(Vec<String>, String)> {
-    let mut d = DECIDED.lock().unwrap_or_else(|e| e.into_inner());
-    while matches!(*d, Decision::Pending) {
-        d = DECIDED_CV.wait(d).unwrap_or_else(|e| e.into_inner());
-    }
-    match &*d {
-        Decision::Packages(names, id) => Some((names.clone(), id.clone())),
+        Decision::Packages(names) => Some(names.clone()),
         _ => None,
     }
 }
@@ -114,8 +100,8 @@ enum Decision {
     None,
     /// The prefetch runs and has not read the channel's index yet.
     Pending,
-    /// The packages its object goes into, and the content id of its package pack.
-    Packages(Vec<String>, String),
+    /// The packages its object goes into.
+    Packages(Vec<String>),
 }
 
 static DECIDED: slean_base::sync::Mutex<Decision> = slean_base::sync::Mutex::new(Decision::None);
@@ -378,7 +364,6 @@ fn prefetch_from(base: &str, ws: &Path, toolchain: &Toolchain) -> Result<(), Str
     };
     decide(Decision::Packages(
         entry.packages.iter().map(|p| p.name.clone()).collect(),
-        entry.content_id.clone(),
     ));
     notice_fetch(base, &fetcher, &entry, mode_of(toolchain));
     let packages = slean_pack::cdn::install::packages(ws)?;
