@@ -508,6 +508,7 @@ pub struct Outcome {
 }
 
 /// How to run a program.
+#[derive(Clone)]
 pub struct Spec {
     pub program: PathBuf,
     pub args: Vec<OsString>,

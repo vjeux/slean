@@ -1505,12 +1505,12 @@ pub const TEST_BIN_LAYOUT: u64 = 2;
 /// side-ref/side-sln (build outputs embed their path).
 pub const SCRIPT_KEY_VERSION: u64 = 13;
 
-/// The same for command items. 8: running an executable records no build outputs (its build's, in
+/// The same for command items. 9: a panic prints no backtrace. 8: running an executable records no build outputs (its build's, in
 /// a setup step a second before, were taken for its own). 7: as script items' 12. 6: slean's linked lake runs as a link. 5: padded to
 /// slean::ENV_SLOTS variables. 4: build outputs of
 /// commands run in a copy are recorded, and
 /// the key starts with the harness key.
-pub const CMD_KEY_VERSION: u64 = 8;
+pub const CMD_KEY_VERSION: u64 = 9;
 
 /// The start of a result's key: its kind, the harness version, and the side's identity (the
 /// toolchain, and for slean every variable of its environment: `Slean::with_env`).
@@ -2468,9 +2468,11 @@ pub fn cmd_step_spec(t: &CmdTask, s: &Step, bin: &Path, dir: &Path) -> Result<Sp
         path.push(":");
         path.push(p);
     }
+    // (a panic's backtrace is the native stack, another one in each `lean`)
     let mut spec = toolchain::clean_env(Spec::new(program, dir))
         .args(&s.args)
         .env("PATH", path)
+        .env("LEAN_BACKTRACE", "0")
         .timeout(t.timeout);
     if !t.lean_path.is_empty() {
         spec = spec.env(
