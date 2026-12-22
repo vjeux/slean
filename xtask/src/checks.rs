@@ -126,6 +126,7 @@ pub(crate) const TABLE: Table = &[
     ("stale-code-check", Every(1, 3)),
     ("stale-native-check --toolchain {toolchain}", Every(1, 4)),
     ("stock-names --check --stock {stock}", Every(1, 1)),
+    ("c-functions --check --stock {stock}", Every(1, 1)),
     ("repl diff --repl {repl}", Every(1, 3)),
     ("verify-batch test --slean {lean}", Every(1, 1)),
     // What no cycle runs.

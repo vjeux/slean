@@ -860,7 +860,6 @@ fn a_lookup_in_a_pack_builds_no_name() {
         entries_of("one", ("Init.Util", "Init/Util")),
         entries_of("other", ("Init.Notation", "Init/Notation")),
     ) else {
-        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     };
     let decls = deferred_entries(&one).expect("built");
