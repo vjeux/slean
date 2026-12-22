@@ -90,10 +90,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "The workspace's directory, which Lake gives a module's `lean` for the run to record what it observes of it and leave the record under the workspace's build directory (spec 031 FR105).",
     ),
     e(
-        "SLEAN_INTERNAL_IMPORT_READS",
-        "Set, a module's `lean` leaves in the module's cache directory what it read of its imports' state and the digest of what its importers can read of it (spec 043 FR13).",
-    ),
-    e(
         "SLEAN_INTERNAL_C_IN_SLEAN",
         "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).",
     ),

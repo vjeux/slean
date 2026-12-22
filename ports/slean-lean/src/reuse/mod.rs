@@ -5,12 +5,10 @@
 //! commands, what the edited commands changed, the report of a spliced run), for the language
 //! server's file worker (slean-server), [`batch`] the same cut-off for a batch run loading a
 //! snapshot (`--incr-load`, spec 043) and for the language server (spec 043 FR12), whose spliced
-//! commands [`rebase`] moves onto the new text; [`cross`] holds what a cut-off across files
-//! would decide with (spec 043 FR13–FR15): a module's reads of its imports, its exports.
+//! commands [`rebase`] moves onto the new text.
 #![forbid(unsafe_code)]
 
 pub mod batch;
-pub mod cross;
 pub mod fast;
 pub mod lean;
 pub mod rebase;

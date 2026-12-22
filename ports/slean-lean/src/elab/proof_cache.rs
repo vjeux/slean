@@ -2525,7 +2525,7 @@ impl Probe {
             // A theorem whose type is not a proposition (only `addDecl` makes one; elaboration
             // refuses it) is not proof-irrelevant: the kernel may unfold it, so its proof is
             // read too.
-            if slean_record::wants_reads() {
+            if slean_record::active() {
                 for n in &names {
                     if own.contains(&name_string(n)) {
                         continue;
