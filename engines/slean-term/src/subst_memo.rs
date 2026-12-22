@@ -10,6 +10,9 @@ use hashbrown::HashTable;
 /// or value is instantiated at the same levels again and again (three calls in four in Mathlib's
 /// `Module.FinitePresentation`), and the same body at the same arguments (three calls in four
 /// too), each time rebuilding and interning every node that mentions what is replaced.
+///
+/// At most [`KEPT`] of them: past it all go, for what is asked again is asked soon. A large evaluation
+/// (`by decide`) makes most of its substitutions once, and its memo grew to a fifth of its memory.
 #[derive(Default)]
 pub struct SubstMemo {
     table: HashTable<Entry>,
@@ -17,6 +20,9 @@ pub struct SubstMemo {
     /// `a`, `a` and `b` (raw ids).
     keys: Vec<u32>,
 }
+
+/// The most substitutions kept (some 700 KiB).
+const KEPT: usize = 1 << 14;
 
 /// The substitution a [`SubstMemo`] entry is for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -86,6 +92,11 @@ fn key_eq(k: &[u32], e: ExprId, tag: u32, a: &[u32], b: &[u32]) -> bool {
 }
 
 impl SubstMemo {
+    /// The heap bytes of its entries.
+    pub(crate) fn bytes(&self) -> usize {
+        self.table.capacity() * (std::mem::size_of::<Entry>() + 1) + self.keys.capacity() * 4
+    }
+
     /// The result of substitution `s` in `e` (its parts `a` and `b`: parameters and levels, or
     /// the terms and nothing), if kept.
     pub fn get(&self, e: ExprId, s: Subst, a: &[u32], b: &[u32]) -> Option<ExprId> {
@@ -122,6 +133,9 @@ impl SubstMemo {
         b: &[u32],
         result: ExprId,
     ) {
+        if self.table.len() >= KEPT {
+            self.clear();
+        }
         let start = self.keys.len();
         let Some(end) = crate::number(start + 3 + a.len() + b.len(), most) else {
             return;
@@ -166,6 +180,25 @@ impl SubstMemo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 027 FR54: the memo holds a bounded number of results, the last ones among them, each under
+    /// its own key.
+    #[test]
+    fn a_bounded_number_of_results_is_kept() {
+        let mut m = SubstMemo::default();
+        let last = 3 * KEPT as u32 + 7;
+        for i in 0..last {
+            m.insert(ExprId(i), Subst::Rev, &[i, 1], &[], ExprId(i + 1));
+            assert!(m.len() <= KEPT);
+        }
+        let get = |i: u32| m.get(ExprId(i), Subst::Rev, &[i, 1], &[]);
+        assert_eq!(
+            (get(last - 1), get(last - 7)),
+            (Some(ExprId(last)), Some(ExprId(last - 6)))
+        );
+        assert_eq!(get(5), None);
+        assert!(m.bytes() < 2 << 20, "{} bytes", m.bytes());
+    }
 
     /// spec 014 FR82: once the keys have no place left, a result is not kept, and none is found
     /// under another's key.
