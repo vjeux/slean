@@ -1201,28 +1201,27 @@ pub(crate) fn native_main(
         )));
         return crate::meta::imports::throw_error_meta(m, msg);
     }
-    if promoted.is_some() || promoted_stuck || promoted_not_a_class || promoted_thrown.is_some() {
-        record_search_deps(m.inner_mut(), reads)?;
-        for name in diag_names {
-            crate::meta::imports::record_instance(m, name)?;
+    // What the search recorded, however it ended: an exception is thrown after it, below.
+    record_search_deps(m.inner_mut(), reads)?;
+    for name in diag_names {
+        crate::meta::imports::record_instance(m, name)?;
+    }
+    for (name, count) in diag_unfolds {
+        for _ in 0..count {
+            crate::meta::basic_state::record_unfold(m, name.clone());
         }
-        for (name, count) in diag_unfolds {
-            for _ in 0..count {
-                crate::meta::basic_state::record_unfold(m, name.clone());
-            }
-        }
-        for name in axiom_names {
-            crate::meta::basic_state::record_unfold_axiom(m, name);
-        }
-        if !trace_out.is_empty() {
-            replay_arena_trace_with_mvars(m, &trace_out, trace_mvars, trace_lmvars, &[])?;
-        }
-        if let Some(l) = lean_out {
-            l.flush(m)?;
-        }
-        if let Some(t) = meta_out {
-            t.flush(m);
-        }
+    }
+    for name in axiom_names {
+        crate::meta::basic_state::record_unfold_axiom(m, name);
+    }
+    if !trace_out.is_empty() {
+        replay_arena_trace_with_mvars(m, &trace_out, trace_mvars, trace_lmvars, &[])?;
+    }
+    if let Some(l) = lean_out {
+        l.flush(m)?;
+    }
+    if let Some(t) = meta_out {
+        t.flush(m);
     }
     if let Some(idx) = native_ngen
         && idx > ngen_after.to_u64().unwrap_or(0)
