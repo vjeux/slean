@@ -151,6 +151,9 @@ def main : IO Unit := do
   signal 10
   IO.sleep 50
   IO.println s!"one shot after a cancel: {← st p} {← within 2000 (← s.next)}"
+  -- nothing is left once the loop's thread has closed what was dropped: until then it counts as alive
+  let t0 ← now
+  while (← Loop.alive) && (← now) < t0 + 5000 do IO.sleep 1
   IO.println s!"alive {← Loop.alive}"
 
 #eval main
