@@ -10,10 +10,10 @@ mod left_tasks;
 mod names_of_lake;
 mod one_ends;
 mod one_limit;
+mod own_libraries;
 mod own_process;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
-mod own_libraries;
 
 /// `cargo xtask lake-slean-check [--slean BIN]`.
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
