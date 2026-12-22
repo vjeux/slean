@@ -147,8 +147,14 @@ fn an_aot_library_calling_functions_slean_lacks_gets_their_shim() {
         .into_iter()
         .find(|m| m.name.to_string() == "Use")
         .expect("Use");
-    let (objs, _) =
-        aot::compile_modules(Arc::new(env), &[Arc::new(info)], &dir.join("o"), 1).unwrap();
+    let (objs, _) = aot::compile_modules(
+        Arc::new(env),
+        &[Arc::new(info)],
+        &dir.join("o"),
+        1,
+        aot::Order::Files,
+    )
+    .unwrap();
     let lib = dir.join("libuse.slean.so");
     aot::link_shared_sealed(&objs, &lib, &KEY).unwrap();
     let gone = shim::undefined_symbols(&lib)
@@ -299,8 +305,14 @@ fn closure_calls_use_lean_apply_n_direct() {
         .into_iter()
         .find(|m| m.name == name)
         .expect("Ap");
-    let (objs, _) =
-        aot::compile_modules(Arc::new(env), &[Arc::new(info)], &dir.join("o"), 1).unwrap();
+    let (objs, _) = aot::compile_modules(
+        Arc::new(env),
+        &[Arc::new(info)],
+        &dir.join("o"),
+        1,
+        aot::Order::Files,
+    )
+    .unwrap();
     let (_, imported) = object_symbols(&objs[0]);
     assert!(imported.contains("lean_apply_1"), "{imported:?}");
     assert!(!imported.contains("lean_apply_n"), "{imported:?}");
