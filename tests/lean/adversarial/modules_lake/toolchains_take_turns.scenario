@@ -1,0 +1,55 @@
+A package built with stock Lean, edited and built with slean, edited and built with stock Lean, and so on:
+each finds the other's files in the build directory. The program must run the text as it is, whoever
+built what before.
+
+--! toolchain stock
+--! file Adv/A.lean
+def Adv.f (n : Nat) : Nat := n + 10
+@[inline] def Adv.inl (n : Nat) : Nat := n * 10
+def Adv.const : Nat := 10
+--! file Adv/M.lean
+module
+
+public section
+def Adv.unexposed (n : Nat) : Nat := n + 10
+@[expose] def Adv.exposed (n : Nat) : Nat := n + 10
+--! file Adv/B.lean
+import Adv.A
+import Adv.M
+def Adv.g (n : Nat) : String := s!"{Adv.f n} {Adv.inl n} {Adv.const} {Adv.unexposed n} {Adv.exposed n}"
+--! file Main.lean
+import Adv.B
+def main : IO Unit := IO.println s!"main 1: {Adv.g 5} {Adv.f 1}"
+--! probe
+#eval Adv.g 5
+#print Adv.f
+--! step slean, only the program's text
+--! toolchain slean
+--! edit Main.lean: main 1 ==> main 2
+--! step slean, a body below
+--! edit Adv/A.lean: n + 10 ==> n + 20
+--! step stock, a body below
+--! toolchain stock
+--! edit Adv/A.lean: n + 20 ==> n + 30
+--! step stock, only the program's text
+--! edit Main.lean: main 2 ==> main 3
+--! step slean, nothing changed
+--! toolchain slean
+--! step slean, unexposed and inlined
+--! edit Adv/M.lean: unexposed (n : Nat) : Nat := n + 10 ==> unexposed (n : Nat) : Nat := n + 20
+--! edit Adv/A.lean: n * 10 ==> n * 20
+--! step stock, nothing changed
+--! toolchain stock
+--! step stock, back to the first body
+--! edit Adv/A.lean: n + 30 ==> n + 10
+--! step slean, back to the first text of the program
+--! toolchain slean
+--! edit Main.lean: main 3 ==> main 1
+--! step slean, the constant
+--! edit Adv/A.lean: const : Nat := 10 ==> const : Nat := 20
+--! step stock, the constant
+--! toolchain stock
+--! edit Adv/A.lean: const : Nat := 20 ==> const : Nat := 30
+--! step slean, the constant back
+--! toolchain slean
+--! edit Adv/A.lean: const : Nat := 30 ==> const : Nat := 10

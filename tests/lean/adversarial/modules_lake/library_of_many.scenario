@@ -1,0 +1,115 @@
+A package that another requires, compiled in the background into the native library the REPL and the editor
+run. An edit that changes few of its modules' code links those beside the library, one that changes more
+than 64 links it anew: after either, and after the edit is undone, what runs is the text as it is.
+
+--! root app
+--! file dep/lakefile.toml
+name = "dep"
+defaultTargets = ["Dep"]
+
+[[lean_lib]]
+name = "Dep"
+globs = ["Dep.+"]
+--! file dep/Dep/Base.lean
+@[inline] def Dep.inl (n : Nat) : Nat := n + 10
+def Dep.called (n : Nat) : Nat := n * 10
+--! files 66 dep/Dep/M#.lean
+import Dep.Base
+def Dep.m# (n : Nat) : Nat := Dep.inl n * 1000 + Dep.called #
+--! file dep/Dep/All.lean
+import Dep.M00
+import Dep.M01
+import Dep.M02
+import Dep.M03
+import Dep.M04
+import Dep.M05
+import Dep.M06
+import Dep.M07
+import Dep.M08
+import Dep.M09
+import Dep.M10
+import Dep.M11
+import Dep.M12
+import Dep.M13
+import Dep.M14
+import Dep.M15
+import Dep.M16
+import Dep.M17
+import Dep.M18
+import Dep.M19
+import Dep.M20
+import Dep.M21
+import Dep.M22
+import Dep.M23
+import Dep.M24
+import Dep.M25
+import Dep.M26
+import Dep.M27
+import Dep.M28
+import Dep.M29
+import Dep.M30
+import Dep.M31
+import Dep.M32
+import Dep.M33
+import Dep.M34
+import Dep.M35
+import Dep.M36
+import Dep.M37
+import Dep.M38
+import Dep.M39
+import Dep.M40
+import Dep.M41
+import Dep.M42
+import Dep.M43
+import Dep.M44
+import Dep.M45
+import Dep.M46
+import Dep.M47
+import Dep.M48
+import Dep.M49
+import Dep.M50
+import Dep.M51
+import Dep.M52
+import Dep.M53
+import Dep.M54
+import Dep.M55
+import Dep.M56
+import Dep.M57
+import Dep.M58
+import Dep.M59
+import Dep.M60
+import Dep.M61
+import Dep.M62
+import Dep.M63
+import Dep.M64
+import Dep.M65
+--! file app/lakefile.toml
+name = "app"
+defaultTargets = ["Adv"]
+
+[[require]]
+name = "dep"
+path = "../dep"
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file app/Adv/Uses.lean
+import Dep.All
+def Adv.uses (n : Nat) : List Nat := [Dep.m00 n, Dep.m07 n, Dep.m65 n, Dep.called n, Dep.inl n]
+def Adv.sum (n : Nat) : Nat := (List.range n).foldl (fun a i => (a * 7 + Dep.m07 i) % 1000003) 1
+--! probe
+#eval (Adv.uses 1, Adv.sum 10, Adv.sum 5000)
+#eval (Dep.m07 2, Dep.called 3)
+--! step one module
+--! edit dep/Dep/M07.lean: * 1000 ==> * 2000
+--! step every module, through what it inlines
+--! edit dep/Dep/Base.lean: n + 10 ==> n + 20
+--! step the module every other calls
+--! edit dep/Dep/Base.lean: n * 10 ==> n * 20
+--! step every module back
+--! edit dep/Dep/Base.lean: n + 20 ==> n + 10
+--! step one module back
+--! edit dep/Dep/M07.lean: * 2000 ==> * 1000
+--! step all as it was
+--! edit dep/Dep/Base.lean: n * 20 ==> n * 10

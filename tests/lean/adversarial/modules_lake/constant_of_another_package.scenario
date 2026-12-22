@@ -1,0 +1,41 @@
+A constant of a package beside the workspace, whose value importers cannot see, changes 10, 20, 30, 10.
+The workspace's own modules stay as they are, and so does the native code kept for them, which must not
+hold the constant: it is what the REPL and the editor run.
+
+--! root app
+--! file app/lakefile.toml
+name = "app"
+defaultTargets = ["Adv"]
+
+[[require]]
+name = "dep"
+path = "../dep"
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file dep/lakefile.toml
+name = "dep"
+defaultTargets = ["Dep"]
+
+[[lean_lib]]
+name = "Dep"
+--! file dep/Dep.lean
+module
+
+public section
+def Dep.const : Nat := 10
+--! file app/Adv/B.lean
+module
+
+public import Dep
+public section
+def Adv.g (n : Nat) : Nat := n + Dep.const
+--! probe
+#eval (Adv.g 5, Dep.const)
+--! step 20
+--! edit dep/Dep.lean: := 10 ==> := 20
+--! step 30
+--! edit dep/Dep.lean: := 20 ==> := 30
+--! step 10
+--! edit dep/Dep.lean: := 30 ==> := 10

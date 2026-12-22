@@ -1,0 +1,45 @@
+What a search over the imports finds, while lemmas come, go, change what they say and move between modules:
+`exact?`, `apply?`, `rw?`, `simp?`, `decide` over instances, `grind` and `simp` sets, and unknown names
+with their suggestions. slean keeps the trees and indexes such searches build.
+
+--! file Adv/Lemmas.lean
+namespace Adv
+opaque P : Nat → Prop
+opaque Q : Nat → Nat → Prop
+axiom P_ten : P 10
+axiom Q_of_P (n : Nat) : P n → Q n (n + 1)
+opaque g : Nat → Nat
+axiom g_idem (n : Nat) : g (g n) = g n
+@[simp, grind =] theorem g_g (n : Nat) : g (g n) = g n := g_idem n
+theorem onlyHere (a b : Nat) (h : g a = b) : g b = b := by rw [← h, g_g]
+end Adv
+--! file Adv/More.lean
+import Adv.Lemmas
+namespace Adv
+theorem fromMore : Q 10 11 := Q_of_P 10 P_ten
+end Adv
+--! probe
+example : Adv.P 10 := by exact?
+example : Adv.Q 10 11 := by exact?
+example (n : Nat) (h : Adv.P n) : Adv.Q n (n + 1) := by exact?
+example (n : Nat) (h : Adv.P n) : Adv.Q n (n + 1) := by apply?
+example (n : Nat) : Adv.g (Adv.g (Adv.g n)) = Adv.g n := by simp?
+example (n : Nat) : Adv.g (Adv.g (Adv.g n)) = Adv.g n := by grind
+--! refused
+example (a b : Nat) (h : Adv.g a = b) : Adv.g b = b := by exact?
+example : Adv.P 11 := by exact?
+#check Adv.onlyHeer
+#check Adv.fromMroe
+--! step one more fact, which another example can use
+--! edit Adv/Lemmas.lean: axiom P_ten : P 10 ==> axiom P_ten : P 10\naxiom P_eleven : P 11
+--! step a lemma another name has
+--! edit Adv/Lemmas.lean: theorem onlyHere ==> theorem otherName
+--! step it moves to the module above
+--! edit Adv/Lemmas.lean: theorem otherName (a b : Nat) (h : g a = b) : g b = b := by rw [← h, g_g]\n ==> \n
+--! edit Adv/More.lean: theorem fromMore ==> theorem moved (a b : Nat) (h : g a = b) : g b = b := by rw [← h, g_g]\ntheorem fromMore
+--! step a fact gone again
+--! edit Adv/Lemmas.lean: axiom P_eleven : P 11 ==> axiom P_twelve : P 12
+--! step the first texts
+--! edit Adv/Lemmas.lean: \naxiom P_twelve : P 12 ==> \n
+--! edit Adv/Lemmas.lean: g_idem n\n\nend ==> g_idem n\ntheorem onlyHere (a b : Nat) (h : g a = b) : g b = b := by rw [← h, g_g]\nend
+--! edit Adv/More.lean: theorem moved (a b : Nat) (h : g a = b) : g b = b := by rw [← h, g_g]\ntheorem fromMore ==> theorem fromMore

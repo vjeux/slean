@@ -1,0 +1,87 @@
+Edits inside one file, of the kinds a build that elaborates only what changed must see through: a line
+above everything (every message moves), a comment, a change of `variable`, `open`, `namespace`,
+`set_option`, a local notation or an instance that later commands read without naming it, a proof, a
+statement two later proofs use, commands swapped, one duplicated, and an error in the middle and at
+the end. The messages and their positions are part of what is compared.
+
+--! file Adv/Lib.lean
+namespace Adv
+def lib : Nat := 1
+theorem lib_eq : lib = 1 := rfl
+end Adv
+--! file Adv/File.lean
+import Adv.Lib
+open Nat
+section One
+variable (n : Nat) (h : 0 < n)
+include h in
+theorem first : n ≠ 0 := by omega
+theorem second (m : Nat) : m + n = n + m := Nat.add_comm m n
+#check @first
+#check @second
+end One
+namespace Adv
+local notation "⟪" x "⟫" => x + 1
+def a : Nat := ⟪lib⟫
+theorem a_eq : a = 2 := by decide
+theorem a_twice : a + a = 4 := by rw [a_eq]
+theorem unused_variable (k : Nat) : True := trivial
+instance : Inhabited Nat := ⟨7⟩
+def dflt : Nat := default
+#eval dflt
+#eval s!"{a} {dflt} {succ 3}"
+set_option pp.explicit true in
+#check a + 1
+theorem last (p q : Prop) (hp : p) (hq : q) : p ∧ q := by
+  constructor
+  · exact hp
+  · exact hq
+#print axioms last
+end Adv
+#print axioms Adv.a_twice
+--! file Adv/Uses.lean
+import Adv.File
+theorem Adv.uses : Adv.a + Adv.a = 4 := Adv.a_twice
+#eval Adv.dflt
+--! probe
+#eval (Adv.a, Adv.dflt)
+#check @second
+#check @Adv.last
+--! step three lines above everything
+--! edit Adv/File.lean: open Nat\n ==> /-! A header,\nof two lines. -/\n\nopen Nat\n
+--! step a comment in the middle, and spaces
+--! edit Adv/File.lean: def a : Nat := ==> -- a comment\ndef   a  :  Nat :=
+--! step a variable changes its type
+--! edit Adv/File.lean: variable (n : Nat) (h : 0 < n) ==> variable (n : Nat) {k : Nat} (h : k < n)
+--! edit Adv/File.lean: theorem second (m : Nat) ==> theorem second (m k : Nat)
+--! step an instance changes what a default is
+--! edit Adv/File.lean: ⟨7⟩ ==> ⟨8⟩
+--! step the notation changes, and with it a proof
+--! fails
+--! edit Adv/File.lean: => x + 1 ==> => x + 2
+--! step the statements follow
+--! edit Adv/File.lean: a = 2 := by decide ==> a = 3 := by decide
+--! edit Adv/File.lean: a + a = 4 := by rw ==> a + a = 6 := by rw
+--! edit Adv/Uses.lean: = 4 := ==> = 6 :=
+--! step two commands swapped
+--! edit Adv/File.lean: instance : Inhabited Nat := ⟨8⟩\ndef dflt : Nat := default\n ==> def dflt : Nat := default\ninstance : Inhabited Nat := ⟨8⟩\n
+--! step a proof with an error at its end
+--! fails
+--! edit Adv/File.lean: · exact hq ==> · exact hp
+--! step that error, and one in the middle
+--! fails
+--! edit Adv/File.lean: a = 3 := by decide ==> a = 4 := by decide
+--! step both repaired, one by another proof
+--! edit Adv/File.lean: a = 4 := by decide ==> a = 3 := rfl
+--! edit Adv/File.lean: · exact hp\n  · exact hp ==> · exact hp\n  · assumption
+--! step the namespace renamed for half of the file
+--! fails
+--! edit Adv/File.lean: #print axioms last\nend Adv ==> #print axioms last\nend Adv2
+--! step repaired, and a command twice
+--! edit Adv/File.lean: end Adv2 ==> end Adv
+--! edit Adv/File.lean: #check @first ==> #check @first\n#check @first
+--! step the library below changes what `decide` sees
+--! fails
+--! edit Adv/Lib.lean: lib : Nat := 1 ==> lib : Nat := 5
+--! step and back
+--! edit Adv/Lib.lean: lib : Nat := 5 ==> lib : Nat := 1

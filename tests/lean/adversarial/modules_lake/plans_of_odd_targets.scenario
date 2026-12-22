@@ -1,0 +1,61 @@
+A build's plan, in a package with things no plan can write down: a target whose result is a function, more
+library declarations than a plan looks at, a target made by a function of the lakefile's own. With
+every build two seconds after the last change, slean may replay one: only what changed is built (the
+text a target makes from another, the module that includes it), and an edit of the target's function
+is seen when its input changes, as with stock Lean's Lake.
+
+--! file lakefile.lean
+import Lake
+open Lake DSL
+package adversarial
+open Lean Elab Command in
+elab "spare_libraries" : command => do
+  for i in [0:300] do
+    let name := mkIdent (.mkSimple s!"Spare{i}")
+    elabCommand (← `(lean_lib $name:ident))
+spare_libraries
+input_file words where
+  path := "words.txt"
+  text := true
+target upper pkg : System.FilePath := do
+  let out := pkg.buildDir / "upper.txt"
+  (← words.fetch).mapM fun src => do
+    buildFileUnlessUpToDate' out do
+      createParentDirs out
+      IO.FS.writeFile out ((← IO.FS.readFile src).toUpper ++ "!")
+    return out
+@[default_target] target successor _pkg : Nat → Nat := return .pure (· + 1)
+@[default_target] lean_lib Adv where
+  globs := #[.submodules `Adv]
+  needs := #[upper]
+@[default_target] lean_exe app where root := `Main; exeName := "main"
+--! file words.txt
+one
+--! file Adv/Text.lean
+def Adv.text : String := include_str ".." / ".lake" / "build" / "upper.txt"
+def Adv.n : Nat := 10
+--! file Adv/Uses.lean
+import Adv.Text
+def Adv.uses : String := s!"{Adv.text} {Adv.n}"
+#eval "built"
+--! file Main.lean
+import Adv.Uses
+def main : IO Unit := IO.println Adv.uses
+--! probe
+#eval Adv.uses
+--! step nothing changed, some time later
+--! wait 3
+--! step the words
+--! wait 3
+--! edit words.txt: one ==> two
+--! step a module
+--! wait 3
+--! edit Adv/Text.lean: 10 ==> 20
+--! step the target's function
+--! wait 3
+--! edit lakefile.lean: "!" ==> "?"
+--! step the words back
+--! wait 3
+--! edit words.txt: two ==> one
+--! step nothing changed again
+--! wait 3

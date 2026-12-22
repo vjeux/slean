@@ -1,0 +1,33 @@
+Text above a definition changes its length and nothing else of the definition changes, but where it stands:
+a recursive call's place is part of what the module holds (`_recAppPos` in the unfolding theorem's
+proof), and so are the places of declarations, that "go to definition" and later errors use. Both must be
+the text's as it is, however much of the module an earlier build gives.
+
+--! file Adv/Low.lean
+theorem Adv.low (n : Nat) : n + 0 = n := by simp
+/-- Halves until nothing is left. -/
+def Adv.fuel (n : Nat) : Nat := if h : n = 0 then 0 else Adv.fuel (n / 2) + 1
+def Adv.structural : Nat → Nat | 0 => 0 | n + 1 => Adv.structural n + 1
+theorem Adv.last (n : Nat) : Adv.structural (n + 1) = Adv.structural n + 1 := rfl
+--! file Adv/High.lean
+import Adv.Low
+def Adv.high (n : Nat) : Nat := Adv.fuel n + Adv.structural n
+--! probe
+open Lean in
+run_cmd do
+  for n in [``Adv.low, ``Adv.fuel, ``Adv.structural, ``Adv.last, ``Adv.high] do
+    logInfo m!"{n}: {(← findDeclarationRanges? n).map fun r => (r.range.pos, r.selectionRange.pos, r.range.charUtf16)}"
+#eval Adv.high 9
+--! step longer, on the same line
+--! edit Adv/Low.lean: by simp ==> Nat.add_zero n
+--! step a line more
+--! edit Adv/Low.lean: Nat.add_zero n\n ==> by\n  simp\n
+--! step a comment above it all
+--! edit Adv/Low.lean: theorem Adv.low ==> -- a comment, as long as this one is\n\ntheorem Adv.low
+--! step the comment gone
+--! edit Adv/Low.lean: -- a comment, as long as this one is\n\n ==> \n
+--! step a declaration between
+--! edit Adv/Low.lean: /-- Halves ==> def Adv.between := 5\n/-- Halves
+--! step the first text again
+--! edit Adv/Low.lean: def Adv.between := 5\n/-- Halves ==> /-- Halves
+--! edit Adv/Low.lean: by\n  simp\n ==> by simp\n

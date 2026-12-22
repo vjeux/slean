@@ -1,0 +1,30 @@
+A public definition of a `module` file whose body importers cannot see changes its body. Nothing an
+importer's files hold changes, so no importer is built again; the program must run the new body,
+from every module that calls it.
+
+--! file Adv/A.lean
+module
+
+public section
+def Adv.f (n : Nat) : Nat := n + 10
+def Adv.const : Nat := 10
+--! file Adv/B.lean
+module
+
+public import Adv.A
+public section
+def Adv.g (n : Nat) : Nat := f n + const
+--! file Main.lean
+module
+
+import Adv.B
+public def main : IO Unit := IO.println s!"{Adv.g 5} {Adv.f 5} {Adv.const}"
+--! probe
+#eval (Adv.g 5, Adv.f 5, Adv.const)
+--! step 20
+--! edit Adv/A.lean: n + 10 ==> n + 20
+--! step the constant
+--! edit Adv/A.lean: const : Nat := 10 ==> const : Nat := 20
+--! step 10 again
+--! edit Adv/A.lean: n + 20 ==> n + 10
+--! edit Adv/A.lean: const : Nat := 20 ==> const : Nat := 10

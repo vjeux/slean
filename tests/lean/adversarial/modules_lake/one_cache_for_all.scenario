@@ -1,0 +1,56 @@
+slean with `.slean` files, slean with `.olean` files and stock Lean, one after another, with one Lake cache:
+slean keeps in it every module it built, so that a text built once is not built again elsewhere. Each
+builds texts another has built before, often from an empty build directory, where only the cache has
+them: a build must succeed and give the text as it is, whoever filled the cache.
+
+--! file Adv/A.lean
+@[noinline] def Adv.f (n : Nat) : Nat := n + 10
+def Adv.inlined : Nat := 10
+--! file Adv/M.lean
+module
+
+public section
+def Adv.unexposed (n : Nat) : Nat := n + 10
+--! file Adv/B.lean
+import Adv.A
+import Adv.M
+def Adv.b : List Nat := [Adv.f 1, Adv.inlined, Adv.unexposed 1]
+theorem Adv.t (n : Nat) : n + 0 = n := by simp
+--! file Main.lean
+import Adv.B
+def main : IO Unit := IO.println s!"{Adv.b} {Adv.f 2}"
+--! probe
+#eval Adv.b
+#print axioms Adv.t
+--! step slean, 20
+--! edit Adv/A.lean: n + 10 ==> n + 20
+--! step slean, 30
+--! edit Adv/A.lean: n + 20 ==> n + 30
+--! step the other form, 20
+--! toolchain other
+--! edit Adv/A.lean: n + 30 ==> n + 20
+--! step the other form, 10, from nothing
+--! clean
+--! edit Adv/A.lean: n + 20 ==> n + 10
+--! step stock Lean, 30, from nothing
+--! toolchain stock
+--! clean
+--! edit Adv/A.lean: n + 10 ==> n + 30
+--! step stock Lean, 20
+--! edit Adv/A.lean: n + 30 ==> n + 20
+--! step slean, 10, from nothing
+--! toolchain slean
+--! clean
+--! edit Adv/A.lean: n + 20 ==> n + 10
+--! step slean, a body its importers cannot see
+--! edit Adv/M.lean: n + 10 ==> n + 20
+--! step stock Lean, the same from nothing
+--! toolchain stock
+--! clean
+--! step the other form, the same from nothing
+--! toolchain other
+--! clean
+--! step the other form, the body back
+--! edit Adv/M.lean: n + 20 ==> n + 10
+--! step slean, nothing changed
+--! toolchain slean

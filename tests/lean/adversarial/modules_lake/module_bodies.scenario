@@ -1,0 +1,126 @@
+The module system: only bodies change, and what an importer sees of them depends on how it imports.
+`Adv.A` holds a public definition whose body stays in the module, an exposed one, an inlined one, a
+private one used by a public one, an instance, a structure default and a macro; importers take it by
+`public import`, `import`, `import all`, `meta import` and through another module; one importer is no
+module at all. The interpreter and the program read bodies from the modules' code, the kernel from
+their exposed terms: both must follow the edit, whichever modules were built again.
+
+--! file Adv/A.lean
+module
+
+public section
+namespace Adv
+def hiddenBody (n : Nat) : Nat := n + 10
+@[expose] def exposed (n : Nat) : Nat := n + 10
+@[inline] def inl (n : Nat) : Nat := n * 10
+@[expose, inline] def inlExposed (n : Nat) : Nat := n * 10
+def const : Nat := 10
+@[expose] def constExposed : Nat := 10
+private def priv (n : Nat) : Nat := n * 100 + 10
+def usesPriv (n : Nat) : Nat := priv n + 1
+@[noinline] def table : Array Nat := (Array.range 3).map (· * 10)
+class HasV (α : Type) where
+  v : α → Nat
+instance : HasV Nat := ⟨fun n => n + 10⟩
+structure S where
+  x : Nat := 10
+  deriving Repr
+@[specialize] def spec (f : Nat → Nat) (n : Nat) : Nat := f (n + 10)
+@[reducible] def red : Nat := 10
+theorem exposed_eq (n : Nat) : exposed n = exposed n := rfl
+end Adv
+--! file Adv/ByPublic.lean
+module
+
+public import Adv.A
+public section
+namespace Adv
+def byPublic (n : Nat) : String := s!"{hiddenBody n} {exposed n} {inl n} {inlExposed n} {const} {constExposed} {usesPriv n} {table} {HasV.v n} {repr ({} : S)} {spec (· * 2) n} {red}"
+@[expose] def exposedUser : Nat := exposed 1 + red
+theorem exposed_unfolds : constExposed + 0 = constExposed := by simp [constExposed]
+end Adv
+--! file Adv/ByImport.lean
+module
+
+import Adv.A
+public section
+namespace Adv
+def byImport (n : Nat) : String := s!"{hiddenBody n} {inl n} {const} {usesPriv n} {HasV.v n}"
+end Adv
+--! file Adv/ByAll.lean
+module
+
+import all Adv.A
+public section
+namespace Adv
+def byAll (n : Nat) : String := s!"{priv n} {hiddenBody n} {const}"
+theorem priv_unfolds : True := by have : hiddenBody 1 = hiddenBody 1 := by { unfold hiddenBody; rfl }; trivial
+end Adv
+--! file Adv/ByMeta.lean
+module
+
+public meta import Adv.A
+public meta import Lean.Elab.Command
+public meta section
+open Lean Elab Term
+elab "adv_eval" : term => return mkNatLit (Adv.hiddenBody 1 + Adv.inl 1 + Adv.const + Adv.usesPriv 0)
+--! file Adv/UsesMeta.lean
+module
+
+public import Adv.ByMeta
+public section
+def Adv.usesMeta : Nat := adv_eval
+--! file Adv/Through.lean
+module
+
+public import Adv.ByPublic
+import Adv.ByImport
+import Adv.ByAll
+import Adv.UsesMeta
+public section
+def Adv.through (n : Nat) : String := s!"{Adv.byPublic n} | {Adv.byImport n} | {Adv.byAll n} | {Adv.usesMeta} | {Adv.exposedUser}"
+--! file Adv/Plain.lean
+import Adv.Through
+import Adv.A
+def Adv.plain : String := Adv.through 2 ++ s!" | {Adv.hiddenBody 3} {Adv.const}"
+example : Adv.hiddenBody 1 = Adv.hiddenBody 1 := by unfold Adv.hiddenBody; rfl
+--! file Main.lean
+import Adv.Plain
+def main : IO Unit := do
+  IO.println (Adv.through 5)
+  IO.println Adv.plain
+--! probe
+#eval Adv.through 5
+#eval Adv.plain
+#eval (Adv.hiddenBody 1, Adv.exposed 1, Adv.inl 1, Adv.const, Adv.usesPriv 1, Adv.table, Adv.usesMeta)
+#reduce (Adv.exposed 1, Adv.hiddenBody 1, Adv.exposedUser)
+example : Adv.usesMeta = Adv.hiddenBody 1 + Adv.inl 1 + Adv.const + Adv.usesPriv 0 := by decide
+--! refused
+theorem native : Adv.usesPriv 0 = Adv.const + 1 := by native_decide
+--! step bodies nobody sees
+--! edit Adv/A.lean: hiddenBody (n : Nat) : Nat := n + 10 ==> hiddenBody (n : Nat) : Nat := n + 20
+--! edit Adv/A.lean: def const : Nat := 10 ==> def const : Nat := 20
+--! edit Adv/A.lean: n * 100 + 10 ==> n * 100 + 20
+--! edit Adv/A.lean: (· * 10) ==> (· * 20)
+--! step the inlined one
+--! edit Adv/A.lean: def inl (n : Nat) : Nat := n * 10 ==> def inl (n : Nat) : Nat := n * 20
+--! step the exposed ones
+--! edit Adv/A.lean: def exposed (n : Nat) : Nat := n + 10 ==> def exposed (n : Nat) : Nat := n + 20
+--! edit Adv/A.lean: def constExposed : Nat := 10 ==> def constExposed : Nat := 20
+--! edit Adv/A.lean: inlExposed (n : Nat) : Nat := n * 10 ==> inlExposed (n : Nat) : Nat := n * 20
+--! edit Adv/A.lean: red : Nat := 10 ==> red : Nat := 20
+--! step instance, default and specialized function
+--! edit Adv/A.lean: ⟨fun n => n + 10⟩ ==> ⟨fun n => n + 20⟩
+--! edit Adv/A.lean: x : Nat := 10 ==> x : Nat := 20
+--! edit Adv/A.lean: f (n + 10) ==> f (n + 20)
+--! step the unseen bodies back
+--! edit Adv/A.lean: hiddenBody (n : Nat) : Nat := n + 20 ==> hiddenBody (n : Nat) : Nat := n + 10
+--! edit Adv/A.lean: def const : Nat := 20 ==> def const : Nat := 10
+--! edit Adv/A.lean: n * 100 + 20 ==> n * 100 + 10
+--! step the inlined one back
+--! edit Adv/A.lean: def inl (n : Nat) : Nat := n * 20 ==> def inl (n : Nat) : Nat := n * 10
+--! step the unseen bodies again
+--! edit Adv/A.lean: hiddenBody (n : Nat) : Nat := n + 10 ==> hiddenBody (n : Nat) : Nat := n + 20
+--! edit Adv/A.lean: def const : Nat := 10 ==> def const : Nat := 20
+--! step only the private one
+--! edit Adv/A.lean: n * 100 + 10 ==> n * 100 + 20

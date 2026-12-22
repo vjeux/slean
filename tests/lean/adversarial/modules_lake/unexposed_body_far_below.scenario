@@ -1,0 +1,74 @@
+As in unexposed_body_in_a_program, but the edited body is two imports away, and in a package beside the
+workspace, and it changes three times in a row before it comes back: 10, 20, 30, 10.
+
+--! root app
+--! file app/lakefile.toml
+name = "app"
+defaultTargets = ["Adv", "main"]
+
+[[require]]
+name = "dep"
+path = "../dep"
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_exe]]
+name = "main"
+root = "Main"
+--! file dep/lakefile.toml
+name = "dep"
+defaultTargets = ["Dep"]
+
+[[lean_lib]]
+name = "Dep"
+--! file dep/Dep.lean
+module
+
+public section
+def Dep.f (n : Nat) : Nat := n + 10
+def Dep.const : Nat := 10
+def Dep.table : Array Nat := #[10, 11]
+--! file app/Adv/A.lean
+module
+
+public section
+def Adv.f (n : Nat) : Nat := n * 10
+--! file app/Adv/B.lean
+module
+
+public import Adv.A
+public import Dep
+public section
+def Adv.g (n : Nat) : Nat := Adv.f n + Dep.f n + Dep.const
+--! file app/Adv/C.lean
+module
+
+import Adv.B
+public section
+def Adv.h (n : Nat) : Nat := Adv.g n + 1
+def Adv.t : Array Nat := Dep.table.push (Adv.f 1)
+--! file app/Main.lean
+module
+
+import Adv.C
+public def main : IO Unit := IO.println s!"{Adv.h 5} {Adv.t}"
+--! probe
+#eval (Adv.h 5, Adv.t)
+--! step the body two imports away, 20
+--! edit app/Adv/A.lean: n * 10 ==> n * 20
+--! step 30
+--! edit app/Adv/A.lean: n * 20 ==> n * 30
+--! step 10 again
+--! edit app/Adv/A.lean: n * 30 ==> n * 10
+--! step the package's body, 20
+--! edit dep/Dep.lean: n + 10 ==> n + 20
+--! step 30, and its constants
+--! edit dep/Dep.lean: n + 20 ==> n + 30
+--! edit dep/Dep.lean: const : Nat := 10 ==> const : Nat := 30
+--! edit dep/Dep.lean: #[10, 11] ==> #[30, 31]
+--! step 10 again
+--! edit dep/Dep.lean: n + 30 ==> n + 10
+--! edit dep/Dep.lean: const : Nat := 30 ==> const : Nat := 10
+--! edit dep/Dep.lean: #[30, 31] ==> #[10, 11]

@@ -1,0 +1,48 @@
+Functions that run often enough for slean to compile them while they run (1536 times, and again, more
+thoroughly, after 16384 more), below, at and above both counts. The function at the bottom changes and
+nothing above it does, so the code compiled for its callers in an earlier run holds an older body: what
+`#eval` prints and what `native_decide` proves must be the text's as it is.
+
+--! file Adv/Low.lean
+@[noinline] def Adv.low (n : Nat) : Nat := n + 10
+def Adv.plain (n : Nat) : Nat := n + 100
+def Adv.loops : Nat → Nat | 0 => 10 | n + 1 => Adv.loops n + 1
+--! file Adv/Mid.lean
+import Adv.Low
+def Adv.mid (n : Nat) : Nat := Adv.low n * 2 + 1
+def Adv.midPlain (n : Nat) : Nat := Adv.plain n * 2 + 1
+--! file Adv/High.lean
+import Adv.Mid
+def Adv.high (n : Nat) : Nat := Adv.mid n + Adv.low (n + 1)
+def Adv.highPlain (n : Nat) : Nat := Adv.midPlain n + Adv.plain (n + 1) + Adv.loops (n % 7)
+def Adv.total (f : Nat → Nat) (n : Nat) : Nat := (List.range n).foldl (fun a i => a + f i) 0
+def Adv.sumHigh (n : Nat) : Nat := (List.range n).foldl (fun a i => a + Adv.high i) 0
+--! file Main.lean
+import Adv.High
+def main : IO Unit := IO.println s!"{Adv.total Adv.high 5000} {Adv.total Adv.highPlain 5000} {Adv.sumHigh 5000}"
+--! probe
+#eval [100, 1000, 1600, 5000, 40000].map (Adv.total Adv.high)
+#eval [100, 1000, 1600, 5000, 40000].map (Adv.total Adv.highPlain)
+#eval [100, 1000, 1600, 5000, 40000].map Adv.sumHigh
+--! refused
+theorem ran : Adv.total Adv.high 5000 = 37652500 := by native_decide
+theorem ranToo : Adv.sumHigh 5000 = 37802500 := by native_decide
+--! step the bottom, called and not inlined
+--! edit Adv/Low.lean: n + 10\n ==> n + 20\n
+--! step the same back
+--! edit Adv/Low.lean: n + 20\n ==> n + 10\n
+--! step another
+--! edit Adv/Low.lean: n + 10\n ==> n + 30\n
+--! step the two others
+--! edit Adv/Low.lean: n + 100 ==> n + 200
+--! edit Adv/Low.lean: | 0 => 10 ==> | 0 => 20
+--! step nothing changed
+--! step the middle
+--! edit Adv/Mid.lean: Adv.low n * 2 ==> Adv.low n * 3
+--! step the bottom again, below another middle
+--! edit Adv/Low.lean: n + 30\n ==> n + 10\n
+--! step the middle back
+--! edit Adv/Mid.lean: Adv.low n * 3 ==> Adv.low n * 2
+--! step all as it was
+--! edit Adv/Low.lean: n + 200 ==> n + 100
+--! edit Adv/Low.lean: | 0 => 20 ==> | 0 => 10

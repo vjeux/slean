@@ -1,0 +1,47 @@
+As toolchains_take_turns, for what a build links besides a program: a static library a C program links, and
+a shared library another loads. Both export functions of the package under C names, and both must hold the
+text as it is after every edit, whoever built them before.
+
+--! toolchain stock
+--! run lake build Adv:static Adv:shared
+--! run leanc -o with_static cmain.c .lake/build/lib/libadversarial_Adv.a
+--! run with_static
+--! run leanc -o with_shared cmain.c .lake/build/lib/libadversarial_Adv.so -Wl,-rpath,.lake/build/lib
+--! run with_shared
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Adv/Low.lean
+def Adv.low (n : UInt32) : UInt32 := n + 10
+--! file Adv/High.lean
+import Adv.Low
+@[export adv_high] def Adv.high (n : UInt32) : UInt32 := Adv.low n * 2
+@[export adv_const] def Adv.const (_ : UInt32) : UInt32 := 10
+--! file cmain.c
+unsigned adv_high(unsigned);
+unsigned adv_const(unsigned);
+int printf(const char *, ...);
+int main(void) { printf("%u %u\n", adv_high(1), adv_const(0)); return 0; }
+--! step slean, the lower body
+--! toolchain slean
+--! edit Adv/Low.lean: n + 10 ==> n + 20
+--! step slean, the constant
+--! edit Adv/High.lean: UInt32 := 10 ==> UInt32 := 20
+--! step stock, the lower body
+--! toolchain stock
+--! edit Adv/Low.lean: n + 20 ==> n + 30
+--! step slean, the lower body
+--! toolchain slean
+--! edit Adv/Low.lean: n + 30 ==> n + 40
+--! step stock, the constant
+--! toolchain stock
+--! edit Adv/High.lean: UInt32 := 20 ==> UInt32 := 30
+--! step stock, both back
+--! edit Adv/Low.lean: n + 40 ==> n + 10
+--! edit Adv/High.lean: UInt32 := 30 ==> UInt32 := 10
+--! step slean, nothing changed
+--! toolchain slean

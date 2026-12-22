@@ -1,0 +1,46 @@
+Imports Lake must refuse, one after another in a package that builds: a module that imports itself, two that
+import each other, a module that is not there, one that is there and in no library, an import whose name
+is wrong in one letter; each repaired, and the package as it was.
+
+--! file Adv/A.lean
+def Adv.a : Nat := 10
+--! file Adv/B.lean
+import Adv.A
+def Adv.b : Nat := Adv.a + 1
+--! file Adv/C.lean
+import Adv.B
+def Adv.c : Nat := Adv.b + 1
+--! file Main.lean
+import Adv.C
+def main : IO Unit := IO.println Adv.c
+--! probe
+#eval Adv.c
+--! step imports itself
+--! fails
+--! edit Adv/A.lean: def Adv.a ==> import Adv.A\ndef Adv.a
+--! step two that import each other
+--! fails
+--! edit Adv/A.lean: import Adv.A ==> import Adv.B
+--! step three
+--! fails
+--! edit Adv/A.lean: import Adv.B ==> import Adv.C
+--! step repaired, with another value
+--! edit Adv/A.lean: import Adv.C\ndef Adv.a : Nat := 10 ==> \ndef Adv.a : Nat := 20
+--! step a module that is not there
+--! fails
+--! edit Adv/B.lean: import Adv.A ==> import Adv.A\nimport Adv.Missing
+--! step it is there
+--! file Adv/Missing.lean
+def Adv.missing : Nat := 5
+--! step and imports what imports it
+--! fails
+--! edit Adv/Missing.lean: def Adv.missing ==> import Adv.C\ndef Adv.missing
+--! step a name wrong in one letter
+--! fails
+--! edit Adv/Missing.lean: import Adv.C\n ==> \n
+--! edit Adv/B.lean: import Adv.Missing ==> import Adv.missing
+--! step without it
+--! edit Adv/B.lean: \nimport Adv.missing ==> \n
+--! step the first text
+--! delete Adv/Missing.lean
+--! edit Adv/A.lean: \ndef Adv.a : Nat := 20 ==> def Adv.a : Nat := 10
