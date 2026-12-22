@@ -2463,17 +2463,15 @@ mod union_tests {
     /// honours deletions (crate::merge_lines' tests cover its semantics).
     #[test]
     fn append_only_files_use_the_line_keyed_merge() {
+        use crate::merge_lines::{DRIVER, ROWS};
         let attrs = include_str!("../../.gitattributes");
-        for f in [
-            "xtask/src/abi/updates.txt",
-            "engines/slean-oracle/data/mathlib-canary.txt",
-            "specs/**/*.md",
-            "DIFFERENCES.md",
+        for (f, driver) in [
+            ("xtask/src/abi/updates.txt", DRIVER),
+            ("engines/slean-oracle/data/mathlib-canary.txt", DRIVER),
+            ("specs/**/*.md", ROWS),
+            ("DIFFERENCES.md", ROWS),
         ] {
-            assert!(
-                attrs.contains(&format!("{f} merge={}", crate::merge_lines::DRIVER)),
-                "{f}"
-            );
+            assert!(attrs.contains(&format!("{f} merge={driver}\n")), "{f}");
         }
         assert!(!attrs.contains("merge=union"));
     }

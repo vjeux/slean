@@ -1,5 +1,5 @@
-//! `cargo xtask merge-lines BASE OURS THEIRS PATH`: git's merge driver (`merge=slean-lines` in
-//! .gitattributes) for the line-keyed files every batch edits: `updates.txt`, the Mathlib
+//! `cargo xtask merge-lines BASE OURS THEIRS PATH`: git's merge drivers (`merge=slean-lines` and
+//! `merge=slean-rows` in .gitattributes) for the line-keyed files every batch edits: `updates.txt`, the Mathlib
 //! canary, a crate's lib.rs. A three-way merge by key: a declaration's name for an
 //! entry, on or pending (`Lean.Name = path`, `# pending (why): …`), the line itself otherwise. A side's deletion or edit of a key the other side left alone wins;
 //! both sides changing one key differently is a conflict; and for specs, DIFFERENCES.md and other lists
@@ -19,8 +19,10 @@ pub const USAGE: &str = "  merge-lines BASE OURS THEIRS PATH | merge-lines --ded
       of a key, list the keys whose duplicates differ.
 ";
 
-/// The git config the push tool registers (spec 004 FR13).
+/// The drivers in the git config, by keys and by rows (spec 004 FR13). (Two names: an `xtask` from before
+/// Dec 22 knows the first one only, and would keep both versions of a row that both sides edit.)
 pub const DRIVER: &str = "slean-lines";
+pub const ROWS: &str = "slean-rows";
 
 /// The entry of a ports-style line, on or pending (`read_ports`' syntax): None for a comment.
 fn entry_of(line: &str) -> Option<&str> {
@@ -487,16 +489,26 @@ fn switch_off_evidence(file: &str) -> Vec<bool> {
         .collect()
 }
 
-/// Registers the driver in the repository's git config (`cargo xtask push` calls it).
+/// Registers the drivers in the repository's git config (`cargo xtask push` and `submit` call it). Where
+/// this `xtask` is gone when git asks for it, git's own merge stands in: a driver that can't run is a
+/// conflict without markers, and what the other side changed would be lost.
 pub fn register(root: &Path) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let driver = format!("{} merge-lines %O %A %B %P", exe.display());
+    let exe = exe.display().to_string().replace('\\', "/");
+    let driver = format!(
+        "if [ -x '{exe}' ]; then '{exe}' merge-lines %O %A %B %P; else git merge-file --diff3 %A %O %B; fi"
+    );
     for (k, v) in [
         (
             format!("merge.{DRIVER}.name"),
             "slean line-keyed three-way merge".to_string(),
         ),
-        (format!("merge.{DRIVER}.driver"), driver),
+        (format!("merge.{DRIVER}.driver"), driver.clone()),
+        (
+            format!("merge.{ROWS}.name"),
+            "slean three-way merge by rows".to_string(),
+        ),
+        (format!("merge.{ROWS}.driver"), driver),
     ] {
         let o = std::process::Command::new("git")
             .args(["config", "--local", &k, &v])

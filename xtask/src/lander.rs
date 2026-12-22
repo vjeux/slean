@@ -113,6 +113,8 @@ pub fn submit(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         return Ok(());
     }
+    // (Whoever rebases here the next time has the driver .gitattributes names.)
+    crate::merge_lines::register(&dir)?;
     pre_submit_checks(&dir, !args.iter().any(|a| a == "--no-check"), &h)?;
     let (ok, out) = git(
         &dir,
@@ -466,6 +468,12 @@ fn range_hits(
         (diff, names)
     };
     let mut hits = deny_hits(terms, &diff, &names, branches, &messages);
+    // A commit's people are as public as its text, and a new clone takes the machine's own address.
+    let people = asked(dir, &["log", "--format=%an <%ae> %cn <%ce>", &range])?.to_lowercase();
+    if terms.iter().any(|t| people.contains(t)) {
+        let how = "set `git config user.email`, then `git commit --amend --reset-author`";
+        hits.push(format!("a commit's author or committer ({how})"));
+    }
     // A diff shows nothing of a binary file (an `.olean` holds the paths of the machine that made it).
     let changes = asked(dir, &["diff", "--numstat", "--diff-filter=AMRC", &range])?;
     for file in changes.lines().filter_map(|l| l.strip_prefix("-\t-\t")) {
@@ -2514,8 +2522,8 @@ mod main_fault_tests {
         assert!(super::without_kernel_checks(&all, None, files).is_empty());
     }
 
-    /// spec 004 FR32, spec 036 FR7: the vendored Lean sources' lines and names are left out of the
-    /// deny check only while `stdlib/` is, at the submitted commit, the tree of the pinned digest:
+    /// spec 004 FR32, spec 036 FR7: a commit's author is checked too, and the vendored Lean sources' lines
+    /// and names are left out of the deny check only while `stdlib/` is, at the submitted commit, the tree of the pinned digest:
     /// a hit in any other file is still refused, and one byte changed in `stdlib/` brings its
     /// lines back under the rules.
     #[test]
@@ -2560,6 +2568,17 @@ mod main_fault_tests {
             2,
             "an edited vendored tree is checked: {edited:?}"
         );
+        // Who wrote a commit is as public as what it says.
+        let mine = run(&["rev-parse", "HEAD"]);
+        let author = "--author=A <a@Zorbled.example>";
+        run(&["commit", "-q", "--allow-empty", "-m", "an address", author]);
+        let of = |tip: &str| super::range_deny_hits(&repo, &mine, tip, &[], &terms).unwrap();
+        assert!(
+            of("HEAD")[0].starts_with("a commit's author"),
+            "{:?}",
+            of("HEAD")
+        );
+        assert!(of(&mine).is_empty());
         let _ = std::fs::remove_dir_all(&repo);
     }
 
