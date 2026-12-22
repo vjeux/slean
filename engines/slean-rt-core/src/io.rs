@@ -296,6 +296,11 @@ fn uv_strerror(code: c_int) -> String {
             -3011 => "socket type not supported",
             -3013 => "invalid value for hints",
             -3014 => "resolved protocol is unknown",
+            // (`UV__EFTYPE`, where the system has no such number)
+            #[cfg(not(target_vendor = "apple"))]
+            -4028 => "inappropriate file type or format",
+            #[cfg(target_vendor = "apple")]
+            _ if code == -EFTYPE => "inappropriate file type or format",
             -4095 => "end of file",
             -4094 => "unknown error",
             -4080 => "invalid Unicode character",
@@ -322,7 +327,6 @@ fn crt_to_uv_err(err: c_int) -> c_int {
         ENOSTR => -EINVAL,
         ETIME => -ETIMEDOUT,
         ENOMSG => -ENODATA,
-        ENOEXEC => -EINVAL,
         // (one number on Linux, two on Darwin)
         EOPNOTSUPP => -ENOTSUP,
         _ => -err,
@@ -340,12 +344,12 @@ fn decode(code: c_int, posix: c_int, fname: Option<Borrowed<'_>>) -> Owned {
     let or_empty = |f: Option<OwnedString>| f.unwrap_or_else(|| OwnedString::new(b""));
     match -code {
         EINTR => lean_mk_io_error_interrupted(or_empty(fname), e, details),
-        ELOOP | ENAMETOOLONG | EDESTADDRREQ | EBADF | EINVAL | EILSEQ | ENOTCONN | ENOTSOCK => {
-            match fname {
-                Some(f) => lean_mk_io_error_invalid_argument_file(f, e, details),
-                None => lean_mk_io_error_invalid_argument(e, details),
-            }
-        }
+        // (`ENOEXEC`, which libuv has a text for since 1.50.0)
+        ELOOP | ENAMETOOLONG | EDESTADDRREQ | EBADF | EINVAL | EILSEQ | ENOTCONN | ENOTSOCK
+        | ENOEXEC => match fname {
+            Some(f) => lean_mk_io_error_invalid_argument_file(f, e, details),
+            None => lean_mk_io_error_invalid_argument(e, details),
+        },
         ENOENT => lean_mk_io_error_no_file_or_directory(or_empty(fname), e, details),
         EACCES | EROFS | ECONNABORTED | EFBIG | EPERM => match fname {
             Some(f) => lean_mk_io_error_permission_denied_file(f, e, details),
