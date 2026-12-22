@@ -214,7 +214,7 @@ memos, saved indexes and native engines beyond a faithful port are spec 027.
 | FR50 | `oracle slean-tests` (tests/lean/elab/generic_termination_hints.lean: elabTerminationHints on the dictionaries of two monads, parsed and malformed suffixes; an error thrown at a syntax without a position has the enclosing reference) | integration |
 | FR51 | `oracle slean-tests` (tests/lean/tactic/library_search_profiler.lean: exact? under -Dprofiler=true reports the librarySearch category; tests/lean/tactic/grind_profiler_categories.lean: grind's and Sym's categories, grind mark subsingleton included) | integration |
 | FR52 | `oracle slean-tests` (tests/lean/tactic/injections_depth.lean: injections past a hypothesis that exceeds the maximum depth, closed by tryAssumption) | integration |
-| FR53 | `oracle slean-tests` (tests/lean/tactic/cleanup_shared_dag.lean: MVarId.cleanup on a goal whose type has 2^64 subterms as a tree and 65 as a graph) | integration |
+| FR53 | `oracle slean-tests` (tests/lean/tactic/cleanup_shared_dag.lean: MVarId.cleanup on a goal whose type has 2^64 subterms as a tree and 65 as a graph; tests/lean/meta/shared_terms_in_assignments.lean: assignments, `intro`, `revert`, `cases` and `induction` on goals with a term of 2^40 nodes, 40 as a graph) | integration |
 | FR54 | `oracle lean-tests`; `oracle lean-bench`; `oracle mathlib-modules` | integration, corpus |
 | FR55 | `oracle lean-tests`; `oracle mathlib-modules`; `oracle slean-tests` (tests/lean/tactic/grind_param_fresh_names.lean) | integration, corpus |
 | FR56 | `oracle lean-tests` (the grind, lia and cutsat tests, whose proofs by reflection the kernel evaluates); `oracle mathlib-modules` | integration, corpus |

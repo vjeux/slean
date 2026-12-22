@@ -759,21 +759,7 @@ pub(crate) fn is_head_beta_target_fn<C: ArenaCtx>(chk: &Checker<'_, C>, f: ExprI
 
 /// Whether the loose bound variable `#i` occurs in `e`.
 pub(crate) fn has_loose_bvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, i: u32) -> bool {
-    if chk.st.expr(e).loose_bvar_range() <= i {
-        return false;
-    }
-    match chk.st.expr_view(e) {
-        ExprView::BVar(j) => j == i,
-        ExprView::App(f, a) => has_loose_bvar(chk, f, i) || has_loose_bvar(chk, a, i),
-        ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-            has_loose_bvar(chk, t, i) || has_loose_bvar(chk, b, i + 1)
-        }
-        ExprView::Let(_, t, v, b, _) => {
-            has_loose_bvar(chk, t, i) || has_loose_bvar(chk, v, i) || has_loose_bvar(chk, b, i + 1)
-        }
-        ExprView::MData(_, x) | ExprView::Proj(_, _, x) => has_loose_bvar(chk, x, i),
-        _ => false,
-    }
+    chk.has_loose_bvar(e, i)
 }
 
 /// `checkTypesAndAssign mvar v`
