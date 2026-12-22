@@ -3,6 +3,7 @@
 
 #![allow(unused_imports)]
 
+use lean_obj::{Obj, Value};
 use slean_lean::session::*;
 use std::cell::RefCell;
 
@@ -44,13 +45,12 @@ mod tests {
     /// and imported constant map: a third of FLT's modules' import maps at LEAN_NUM_THREADS=1.
     #[test]
     fn a_threads_realization_entry_goes_with_its_session() {
-        use lean_types::externs::init::system::st::{prim_mk_ref, r_ref_get_};
+        use slean_lean::env::environment::{realize_map_ref, realize_parts_of};
         std::thread::spawn(|| {
             slean_base::session_cache::follow(1);
-            // Lean's empty `NameMap` (its `leaf`, boxed 1), which the parts replace
-            let r = prim_mk_ref::<lean_obj::Obj, lean_obj::Obj>(lean_obj::Obj::boxed(1));
-            assert!(slean_lean::env::environment::realize_parts_of(&r).is_some());
-            let parts = r_ref_get_(&r);
+            let r = realize_map_ref();
+            assert!(realize_parts_of(&RealizeMapRef::from_obj(r.clone())).is_some());
+            let parts = held(&r);
             assert!(
                 !parts.is_exclusive(),
                 "held by the reference and the thread's entry"
@@ -62,6 +62,50 @@ mod tests {
                 "the entry released the parts when the thread changed session"
             );
             slean_base::session_cache::follow(0);
+        })
+        .join()
+        .unwrap();
+    }
+
+    type RealizeMapRef = lean_types::init::system::st::Ref<Obj, Obj>;
+
+    /// What the reference `r` holds, as slean's own code reads it.
+    fn held(r: &Obj) -> Obj {
+        let cell = lean_obj::monad::LeanRef::<Obj>::new(r.clone());
+        cell.expect("a reference").get()
+    }
+
+    /// spec 017 FR72: the values realized move into parts only in a reference slean made for them, and until
+    /// compiled code reads it: that finds Lean's map there, which stays.
+    #[test]
+    fn realized_values_leave_their_parts_when_lean_code_reads_them() {
+        use lean_types::externs::init::system::st::{prim_mk_ref, r_ref_get_};
+        use slean_lean::env::environment::{realize_map_ref, realize_parts_of};
+        std::thread::spawn(|| {
+            // Lean's empty `NameMap`: its `leaf`, boxed 1.
+            let empty = |v: &Obj| v.unbox() == Some(1);
+            let lean_s_own = prim_mk_ref::<Obj, Obj>(Obj::boxed(1));
+            assert!(realize_parts_of(&lean_s_own).is_none());
+            assert!(empty(&held(lean_s_own.as_obj())));
+
+            let r = realize_map_ref();
+            let of = RealizeMapRef::from_obj(r.clone());
+            assert!(realize_parts_of(&of).is_some());
+            assert!(!empty(&held(&r)), "the parts");
+            // Several threads that read it at once all find Lean's map.
+            let shared = lean_obj::Shared::new(r.clone());
+            std::thread::scope(|s| {
+                for _ in 0..8 {
+                    s.spawn(|| {
+                        let r = RealizeMapRef::from_obj(shared.get().clone());
+                        assert!(empty(&r_ref_get_(&r)));
+                    });
+                }
+            });
+            assert!(empty(&held(&r)));
+            // The thread that had the parts finds them gone, whatever it does next.
+            assert!(realize_parts_of(&of).is_none());
+            assert!(empty(&held(&r)));
         })
         .join()
         .unwrap();

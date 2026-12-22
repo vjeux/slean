@@ -434,12 +434,26 @@ pub(crate) fn begin_import() {
 /// base doesn't call it, so an import for which one reached outside Lean (it printed, say) or made a task
 /// is no base ([`offer`]). `whose` names it for the log.
 pub(crate) fn extension_function<R>(whose: impl Fn() -> String, f: impl FnOnce() -> R) -> R {
-    let before = lean_obj::session::acts();
-    let r = f();
-    if lean_obj::session::acts() != before && !ACTED.replace(true) {
-        slean_base::logln!("env-loader", "no base: {} acts in each file", whose());
+    let (r, acted) = acting(f);
+    if acted {
+        note_acted(whose);
     }
     r
+}
+
+/// `f`, and whether it reached outside Lean or made a task.
+pub(crate) fn acting<R>(f: impl FnOnce() -> R) -> (R, bool) {
+    let before = lean_obj::session::acts();
+    let r = f();
+    (r, lean_obj::session::acts() != before)
+}
+
+/// The import this thread makes is no base for what `whose`, an extension's function, did
+/// ([`extension_function`]; one that a worker ran for the import).
+pub(crate) fn note_acted(whose: impl Fn() -> String) {
+    if !ACTED.replace(true) {
+        slean_base::logln!("env-loader", "no base: {} acts in each file", whose());
+    }
 }
 
 /// Whether the import `key` the bound session made is to be offered as a base under
@@ -602,18 +616,8 @@ pub fn slots_to_refresh(
         if slot_cells.contains(&state.addr()) {
             continue;
         }
-        // a pure extension's lazy state is computed from its imported entries alone (spec 017
-        // FR23): its thunks are not walked (their closures hold every imported entry)
-        let thunks = !crate::env::lazy_import::may_be_lazy(idx)
-            && !crate::env::lazy_import::bit(&crate::env::lazy_import::LAZY_SCOPED, idx);
-        if let Some(what) = mutable_in(
-            state,
-            mapped,
-            &mut walk,
-            &slot_cells,
-            thunks,
-            paths.then_some(idx),
-        ) {
+        if let Some(what) = mutable_in(state, mapped, &mut walk, &slot_cells, paths.then_some(idx))
+        {
             found.push((idx, what));
         }
     }
@@ -679,23 +683,17 @@ impl<'a> Next<'a> {
 
 /// What the object `o` is that no session may share ([`mutable_in`]), and the objects the walk goes
 /// on to: a constructor's and an array's fields, the arguments a closure's code receives, a
-/// computed thunk's value or the closure an uncomputed one runs (unless `thunks` is false: a pure
-/// extension's lazy state, computed from its imported entries alone, spec 017 FR23), a finished
-/// task's value. A cell that is neither a global cell nor a slot's own (the slots whose state it is
+/// computed thunk's value or the closure an uncomputed one runs, a finished task's value. A cell that is neither a global cell nor a slot's own (the slots whose state it is
 /// are refreshed: a second slot reaching it would keep the maker's), an unfinished task, a promise
 /// and an external object (a mutex, a channel, `RealizeParts`, which hold what their code changes;
 /// not a Rust closure's function, `lean_obj::closure::is_function_box`) are such.
-fn step<'a>(
-    o: &'a Obj,
-    slot_cells: &HashSet<usize>,
-    thunks: bool,
-) -> (Option<&'static str>, Next<'a>) {
+fn step<'a>(o: &'a Obj, slot_cells: &HashSet<usize>) -> (Option<&'static str>, Next<'a>) {
     use slean_rt::lean::{LeanExternal, LeanPromise, LeanTask};
     match node(o) {
         Node::Ctor { fields, .. } | Node::Array(fields) => (None, Next::Many(fields)),
         Node::Closure { fun, fixed, .. } => (None, Next::Many(received(fun, fixed))),
         Node::Thunk(Some(v)) => (None, Next::One(v)),
-        Node::Thunk(None) if thunks => match lean_obj::graph::thunk_closure(o) {
+        Node::Thunk(None) => match lean_obj::graph::thunk_closure(o) {
             Some(c) => (None, Next::One(c)),
             None => (None, Next::None),
         },
@@ -720,7 +718,7 @@ fn step<'a>(
 
 /// What [`facts`]'s walk of one slot's state finds that no other session may share ([`step`]),
 /// through any object it reaches, also one an earlier slot's walk read ([`Walk`]). Scalars and
-/// objects in mapped regions are not walked; uncomputed thunks only with `thunks`. It borrows what
+/// objects in mapped regions are not walked. It borrows what
 /// it reads: no reference count moves. With `paths` (a slot's index: `SLEAN_DEBUG=base-paths`), it
 /// logs the path to each such object.
 fn mutable_in<'a>(
@@ -728,7 +726,6 @@ fn mutable_in<'a>(
     mapped: &dyn Fn(usize) -> bool,
     walk: &mut Walk,
     slot_cells: &HashSet<usize>,
-    thunks: bool,
     paths: Option<usize>,
 ) -> Option<&'static str> {
     // depth first, each object left once every object it reaches was: what they reach is its
@@ -743,7 +740,7 @@ fn mutable_in<'a>(
                 if o.tag().is_none() || mapped(o.addr()) || !walk.seen.insert(o.addr()) {
                     continue;
                 }
-                let (what, next) = step(o, slot_cells, thunks);
+                let (what, next) = step(o, slot_cells);
                 if let Some(what) = what {
                     if let Some(idx) = paths {
                         slean_base::logln!("env-loader", "base: slot {idx}: {what} at {path}");
@@ -764,7 +761,7 @@ fn mutable_in<'a>(
             }
             Visit::Leave(o) => {
                 walk.open.remove(&o.addr());
-                let (_, next) = step(o, slot_cells, thunks);
+                let (_, next) = step(o, slot_cells);
                 let what = next.iter().find_map(|n| {
                     walk.found
                         .get(&n.addr())
