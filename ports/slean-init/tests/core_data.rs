@@ -774,18 +774,19 @@ fn pretty_m_str(f: &Format, w: usize, indent: usize, column: usize) -> String {
 /// The same rendering through [`fmt::render`], whose state is Rust's own (`Format.pretty`'s and
 /// `TaggedText.prettyTagged`'s loop).
 fn render_str(f: &Format, w: usize, indent: usize, column: usize) -> String {
-    struct Marks(String, u64);
+    struct Marks(String, Nat);
     impl fmt::Output for Marks {
         fn push_output(&mut self, s: &str) {
             self.0.push_str(s);
-            self.1 += s.chars().count() as u64;
+            self.1 = self.1.add(&Nat::small(s.chars().count()));
         }
-        fn push_newline(&mut self, indent: usize) {
-            self.0 += &format!("\n{}", " ".repeat(indent));
-            self.1 = indent as u64;
+        fn push_newline(&mut self, indent: &Nat) {
+            let n = indent.to_small().expect("a small indentation");
+            self.0 += &format!("\n{}", " ".repeat(n));
+            self.1 = indent.clone();
         }
-        fn column(&self) -> u64 {
-            self.1
+        fn column(&self) -> Nat {
+            self.1.clone()
         }
         fn start_tag(&mut self, tag: &Nat) {
             self.0 += &format!("<{}|", tag.to_string());
@@ -794,7 +795,7 @@ fn render_str(f: &Format, w: usize, indent: usize, column: usize) -> String {
             self.0 += &">".repeat(count);
         }
     }
-    let mut st = Marks(String::new(), column as u64);
+    let mut st = Marks(String::new(), Nat::small(column));
     fmt::render(f.clone(), &Nat::small(w), &Nat::small(indent), &mut st);
     st.0
 }
@@ -4526,4 +4527,30 @@ fn list_array_conversions_are_exported() {
         back.iter().map(small).collect::<Vec<_>>(),
         [Some(1), Some(2), Some(3)]
     );
+}
+
+/// spec 002 FR35: pushing more characters than memory holds ends the process as it does in Lean, out
+/// of memory. (2^64 characters were read as none.)
+#[test]
+fn pushing_more_than_memory_holds_is_out_of_memory() {
+    const CHILD: &str = "SLEAN_PUSHN_CHILD";
+    if let Ok(e) = std::env::var(CHILD) {
+        let n = Nat::small(2).pow(&Nat::small(e.parse().unwrap()));
+        let s = slean_init::core_data::init::data::string::defs::string_pushn_impl(
+            LString::new("x"),
+            'a',
+            n,
+        );
+        unreachable!("a string of {} bytes", s.as_bytes().len());
+    }
+    for e in ["63", "64", "128"] {
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "pushing_more_than_memory_holds_is_out_of_memory"])
+            .env(CHILD, e)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(1), "2^{e}: {stderr}");
+        assert!(stderr.contains("out of memory"), "2^{e}: {stderr}");
+    }
 }

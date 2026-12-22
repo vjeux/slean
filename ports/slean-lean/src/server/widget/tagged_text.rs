@@ -15,7 +15,8 @@ use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::server::rpc::basic::RpcEncodable;
 use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextView};
 use lean_types::prelude::*;
-use slean_init::core_data::init::data::format::basic::Output;
+use slean_init::core_data::init::data::format::basic::{Column, Output};
+use slean_init::core_data::init::data::string::defs::push_n;
 
 type TT = TaggedText<Obj>;
 
@@ -239,12 +240,12 @@ impl Open {
     }
 
     /// `appendTag self (n, col) a`.
-    fn append_tag(self, n: Nat, col: u64, a: Open) -> Open {
+    fn append_tag(self, n: Nat, col: Nat, a: Open) -> Open {
         let mut parts = match self.text {
             Some(ref s) if s.is_empty() && self.parts.is_empty() => Vec::new(),
             _ => self.into_parts(),
         };
-        let tag = Prod::new(n, Nat::from_u64(col)).into_obj();
+        let tag = Prod::new(n, col).into_obj();
         parts.push(TT::tag(tag, a.finish()));
         Open { parts, text: None }
     }
@@ -263,30 +264,31 @@ impl Open {
 /// column it starts at and the text before it) and the column.
 struct Tagged {
     out: Open,
-    tag_stack: Vec<(Nat, u64, Open)>,
-    column: u64,
+    tag_stack: Vec<(Nat, Nat, Open)>,
+    column: Column,
 }
 
 impl Output for Tagged {
     fn push_output(&mut self, s: &str) {
         self.out.text.get_or_insert_default().push_str(s);
-        self.column += s.chars().count() as u64;
+        self.column.advance(s);
     }
 
-    fn push_newline(&mut self, indent: usize) {
+    fn push_newline(&mut self, indent: &Nat) {
         let text = self.out.text.get_or_insert_default();
         text.push('\n');
-        text.extend(std::iter::repeat_n(' ', indent));
-        self.column = indent as u64;
+        push_n(text, ' ', indent);
+        self.column = Column::at(indent.clone());
     }
 
-    fn column(&self) -> u64 {
-        self.column
+    fn column(&self) -> Nat {
+        self.column.get()
     }
 
     fn start_tag(&mut self, tag: &Nat) {
         let before = std::mem::replace(&mut self.out, Open::new());
-        self.tag_stack.push((tag.clone(), self.column, before));
+        self.tag_stack
+            .push((tag.clone(), self.column.get(), before));
     }
 
     fn end_tags(&mut self, count: usize) {
@@ -310,7 +312,7 @@ pub fn pretty_tagged(f: Format, indent: Nat, w: &Nat) -> TaggedText<Prod<Nat, Na
     let mut st = Tagged {
         out: Open::new(),
         tag_stack: Vec::new(),
-        column: 0,
+        column: Column::at(Nat::small(0)),
     };
     slean_init::core_data::init::data::format::basic::render(f, w, &indent, &mut st);
     lean_obj::retype(st.out.finish())

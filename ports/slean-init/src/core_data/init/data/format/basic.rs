@@ -10,6 +10,8 @@ use lean_types::init::data::format::basic::{
 };
 use lean_types::{List, ListApi};
 
+use crate::core_data::init::data::string::defs::push_n;
+
 static EMPTY: LeanLazy<LString> = LeanLazy::new(|| LString::new(""));
 
 fn text(s: &str) -> Format {
@@ -98,44 +100,122 @@ pub fn prefix_join(inst: ToFormat<lean_obj::Obj>, pre: Format, xs: List<lean_obj
 }
 
 // ----- The renderer -----
+//
+// Widths, columns and spaces are `Nat`s and indentations `Int`s, as in Lean: none is cut to a
+// machine word (`native_decide` proved `False` with an indentation cut to 64 bits). The measuring,
+// which reads only, counts in words and starts again in `Int`s when a number does not fit one.
 
-/// Lean's `Int` as the renderer's indentation arithmetic sees it (indentations are small;
-/// values beyond `i64` saturate).
-fn int(i: &Int) -> i128 {
-    match (i.to_i64(), i.parts()) {
-        (Some(v), _) => i128::from(v),
-        (None, Some((true, _))) => i128::from(i64::MIN),
-        (None, _) => i128::from(i64::MAX),
+/// What the measuring counts in. An operation whose result it cannot hold gives `None`.
+trait Num: PartialOrd + Clone + Sized {
+    fn of_nat(n: &Nat) -> Option<Self>;
+    fn of_int(i: &Int) -> Option<Self>;
+    /// A length in memory.
+    fn of_len(n: usize) -> Self;
+    fn plus(&self, other: &Self) -> Option<Self>;
+    fn minus(&self, other: &Self) -> Option<Self>;
+    /// This number, not negative.
+    fn nat(&self) -> Nat;
+}
+
+impl Num for i64 {
+    fn of_nat(n: &Nat) -> Option<i64> {
+        n.to_small().and_then(|n| i64::try_from(n).ok())
+    }
+    fn of_int(i: &Int) -> Option<i64> {
+        i.to_i64()
+    }
+    fn of_len(n: usize) -> i64 {
+        // a length is at most `isize::MAX`
+        n as i64
+    }
+    fn plus(&self, other: &i64) -> Option<i64> {
+        self.checked_add(*other)
+    }
+    fn minus(&self, other: &i64) -> Option<i64> {
+        self.checked_sub(*other)
+    }
+    fn nat(&self) -> Nat {
+        Nat::from_u64(self.unsigned_abs())
     }
 }
 
-/// `Int.toNat`.
-fn to_nat(i: i128) -> usize {
-    usize::try_from(i.max(0)).unwrap_or(usize::MAX)
+impl Num for Int {
+    fn of_nat(n: &Nat) -> Option<Int> {
+        Some(n.to_int())
+    }
+    fn of_int(i: &Int) -> Option<Int> {
+        Some(i.clone())
+    }
+    fn of_len(n: usize) -> Int {
+        Nat::small(n).to_int()
+    }
+    fn plus(&self, other: &Int) -> Option<Int> {
+        Some(self.add(other))
+    }
+    fn minus(&self, other: &Int) -> Option<Int> {
+        Some(self.sub(other))
+    }
+    fn nat(&self) -> Nat {
+        self.nat_abs()
+    }
+}
+
+/// `measure` in words, or in `Int`s when a number does not fit one.
+fn exactly<R>(words: Option<R>, ints: impl FnOnce() -> Option<R>) -> R {
+    words.or_else(ints).expect("an `Int` holds every number")
 }
 
 /// `SpaceResult`.
-#[derive(Clone, Copy, Default)]
-struct SpaceResult {
+struct SpaceResult<N> {
     found_line: bool,
     found_flattened_hard_line: bool,
-    space: u64,
+    space: N,
+}
+
+impl<N: Num> SpaceResult<N> {
+    /// `{ space }`.
+    fn space(space: N) -> SpaceResult<N> {
+        SpaceResult {
+            found_line: false,
+            found_flattened_hard_line: false,
+            space,
+        }
+    }
+
+    /// `{ foundLine := true }`.
+    fn line() -> SpaceResult<N> {
+        SpaceResult {
+            found_line: true,
+            ..SpaceResult::space(N::of_len(0))
+        }
+    }
+
+    /// Whether `merge w` goes no further than this result.
+    fn ends(&self, w: &N) -> bool {
+        self.space > *w || self.found_line
+    }
+
+    /// `merge`'s `{ r₂ with space := r₁.space + r₂.space }`, `before` being `r₁.space`.
+    fn after(self, before: &N) -> Option<SpaceResult<N>> {
+        let space = before.plus(&self.space)?;
+        Some(SpaceResult { space, ..self })
+    }
 }
 
 /// `spaceUptoLine f flatten m w`, iteratively: `merge` adds the spaces of `append`'s parts until
 /// one exceeds the remaining width or finds a line.
-fn space_upto_line(f: &Format, flatten: bool, m: i128, w: u64) -> SpaceResult {
-    let mut stack: Vec<(&Format, bool, i128)> = vec![(f, flatten, m)];
-    let (mut acc, mut w) = (0u64, w);
+fn space_upto_line<N: Num>(f: &Format, flatten: bool, m: N, w: &N) -> Option<SpaceResult<N>> {
+    let mut stack: Vec<(&Format, bool, N)> = vec![(f, flatten, m)];
+    let (mut acc, mut w) = (N::of_len(0), w.clone());
     while let Some((f, flatten, m)) = stack.pop() {
         let r = match f.view() {
             FormatView::Append { a0, a1 } => {
-                stack.push((a1, flatten, m));
+                stack.push((a1, flatten, m.clone()));
                 stack.push((a0, flatten, m));
                 continue;
             }
             FormatView::Nest { indent, f } => {
-                stack.push((f, flatten, m - int(indent)));
+                stack.push((f, flatten, m.minus(&N::of_int(indent)?)?));
                 continue;
             }
             FormatView::Group { a0, .. } => {
@@ -146,83 +226,41 @@ fn space_upto_line(f: &Format, flatten: bool, m: i128, w: u64) -> SpaceResult {
                 stack.push((a1, flatten, m));
                 continue;
             }
-            FormatView::Line => {
-                if flatten {
-                    SpaceResult {
-                        space: 1,
-                        ..Default::default()
-                    }
-                } else {
-                    SpaceResult {
-                        found_line: true,
-                        ..Default::default()
-                    }
-                }
-            }
+            FormatView::Line if flatten => SpaceResult::space(N::of_len(1)),
+            FormatView::Line => SpaceResult::line(),
             FormatView::Align { force } => {
                 if flatten && !force {
-                    SpaceResult::default()
-                } else if (w as i128) < m {
-                    SpaceResult {
-                        space: to_nat(m - w as i128) as u64,
-                        ..Default::default()
-                    }
+                    SpaceResult::space(N::of_len(0))
+                } else if w < m {
+                    SpaceResult::space(m.minus(&w)?)
                 } else {
-                    SpaceResult {
-                        found_line: true,
-                        ..Default::default()
-                    }
+                    SpaceResult::line()
                 }
             }
             FormatView::Text { a0 } => {
                 let s = a0.as_str();
-                match s.find('\n') {
-                    Some(p) => SpaceResult {
-                        found_line: true,
-                        found_flattened_hard_line: flatten,
-                        space: s[..p].chars().count() as u64,
-                    },
-                    None => SpaceResult {
-                        space: s.chars().count() as u64,
-                        ..Default::default()
-                    },
+                let p = s.find('\n');
+                SpaceResult {
+                    found_line: p.is_some(),
+                    found_flattened_hard_line: flatten && p.is_some(),
+                    space: N::of_len(s[..p.unwrap_or(s.len())].chars().count()),
                 }
             }
-            _ => SpaceResult::default(),
+            _ => SpaceResult::space(N::of_len(0)),
         };
-        if r.space > w || r.found_line {
-            return SpaceResult {
-                space: acc.saturating_add(r.space),
-                ..r
-            };
+        if r.ends(&w) {
+            return r.after(&acc);
         }
-        acc += r.space;
-        w -= r.space;
+        acc = acc.plus(&r.space)?;
+        w = w.minus(&r.space)?;
     }
-    SpaceResult {
-        space: acc,
-        ..Default::default()
-    }
-}
-
-/// `merge w r₁ r₂`.
-fn merge(w: u64, r1: SpaceResult, r2: impl FnOnce(u64) -> SpaceResult) -> SpaceResult {
-    if r1.space > w || r1.found_line {
-        r1
-    } else {
-        let r2 = r2(w - r1.space);
-        SpaceResult {
-            space: r1.space.saturating_add(r2.space),
-            ..r2
-        }
-    }
+    Some(SpaceResult::space(acc))
 }
 
 /// `WorkItem`.
-#[derive(Clone)]
 struct Item {
     f: Format,
-    indent: i128,
+    indent: Int,
     /// `activeTags`: how many tags end after this item.
     tags: usize,
 }
@@ -247,53 +285,69 @@ struct Group {
     items: Vec<Item>,
 }
 
-/// `spaceUptoLine' gs col w` over groups given head first, each as its flatten flag and items.
-fn space_upto_line_groups<'a>(
-    groups: impl Iterator<Item = (bool, &'a [Item])>,
-    col: u64,
-    w: u64,
-) -> SpaceResult {
-    let (mut acc, mut w) = (0u64, w);
-    for (flatten, items) in groups {
-        for i in items.iter().rev() {
-            let m = (w as i128 + col as i128) - i.indent;
-            let r = space_upto_line(&i.f, flatten, m, w);
-            if r.space > w || r.found_line {
-                return SpaceResult {
-                    space: acc.saturating_add(r.space),
-                    ..r
-                };
-            }
-            acc += r.space;
-            w -= r.space;
+/// An item as `spaceUptoLine'` measures it: whether its group is flattened, its format and its
+/// indentation.
+type Measured<'a> = (bool, &'a Format, &'a Int);
+
+/// `spaceUptoLine' gs col w`, over the items of the groups `gs`, heads first.
+fn space_upto_line_groups<'a, N: Num>(
+    items: impl Iterator<Item = Measured<'a>>,
+    col: &N,
+    w: &N,
+) -> Option<SpaceResult<N>> {
+    let (mut acc, mut w) = (N::of_len(0), w.clone());
+    for (flatten, f, indent) in items {
+        let m = w.plus(col)?.minus(&N::of_int(indent)?)?;
+        let r = space_upto_line(f, flatten, m, &w)?;
+        if r.ends(&w) {
+            return r.after(&acc);
         }
+        acc = acc.plus(&r.space)?;
+        w = w.minus(&r.space)?;
     }
-    SpaceResult {
-        space: acc,
-        ..Default::default()
-    }
+    Some(SpaceResult::space(acc))
+}
+
+/// Whether `pushGroup` lets the group of the items `group` flatten: they and those of the groups
+/// under it, `rest`, up to the next line, fit in the `w - k` columns left on the line `k` is at,
+/// and no hard line break is among its own.
+fn fits<'a, N: Num>(
+    group: impl Iterator<Item = Measured<'a>>,
+    rest: impl Iterator<Item = Measured<'a>>,
+    w: &Nat,
+    k: &Nat,
+) -> Option<bool> {
+    let (wk, k) = (N::of_nat(&w.sub(k))?, N::of_nat(k)?);
+    let r = space_upto_line_groups(group, &k, &wk)?;
+    let hard_line = r.found_flattened_hard_line;
+    let r2 = if r.ends(&wk) {
+        r
+    } else {
+        space_upto_line_groups(rest, &k, &wk.minus(&r.space)?)?.after(&r.space)?
+    };
+    Some(!hard_line && r2.space <= wk)
+}
+
+/// The items of a stack, its head first, for [`space_upto_line_groups`].
+fn heads(flatten: bool, items: &[Item]) -> impl Iterator<Item = Measured<'_>> {
+    items.iter().rev().map(move |i| (flatten, &i.f, &i.indent))
+}
+
+/// The `fla` of `pushGroup flb items gs w`'s new group, at column `k`.
+fn group_fla(flb: FlattenBehavior, items: &[Item], gs: &[Group], w: &Nat, k: &Nat) -> Fla {
+    let group = || heads(flb == FlattenBehavior::AllOrNone, items);
+    let under = || gs.iter().rev();
+    let rest = || under().flat_map(|g| heads(g.fla.should_flatten(), &g.items));
+    Fla::Allow(exactly(fits::<i64>(group(), rest(), w, k), || {
+        fits::<Int>(group(), rest(), w, k)
+    }))
 }
 
 /// `pushGroup flb items gs w`: the group of `items` on top of `gs`, flattened when it fits on the
 /// rest of the line `k` is at.
-fn push_group(flb: FlattenBehavior, items: Vec<Item>, gs: &mut Vec<Group>, w: u64, k: u64) {
-    let flatten = flb == FlattenBehavior::AllOrNone;
-    let wk = w.saturating_sub(k);
-    let r = space_upto_line_groups(std::iter::once((flatten, items.as_slice())), k, wk);
-    let r2 = merge(wk, r, |w2| {
-        space_upto_line_groups(
-            gs.iter()
-                .rev()
-                .map(|g| (g.fla.should_flatten(), g.items.as_slice())),
-            k,
-            w2,
-        )
-    });
-    gs.push(Group {
-        fla: Fla::Allow(!r.found_flattened_hard_line && r2.space <= wk),
-        flb,
-        items,
-    });
+fn push_group(flb: FlattenBehavior, items: Vec<Item>, gs: &mut Vec<Group>, w: &Nat, k: &Nat) {
+    let fla = group_fla(flb, &items, gs, w, k);
+    gs.push(Group { fla, flb, items });
 }
 
 /// What a rendering emits, a `MonadPrettyFormat` instance over a state of Rust's own: `pretty` keeps
@@ -302,35 +356,57 @@ pub trait Output {
     /// `pushOutput s`.
     fn push_output(&mut self, s: &str);
     /// `pushNewline indent`.
-    fn push_newline(&mut self, indent: usize);
+    fn push_newline(&mut self, indent: &Nat);
     /// `currColumn`.
-    fn column(&self) -> u64;
+    fn column(&self) -> Nat;
     /// `startTag tag`.
     fn start_tag(&mut self, tag: &Nat);
     /// `endTags count`.
     fn end_tags(&mut self, count: usize);
 }
 
+/// The column a rendering is at: where its line's text starts, and the characters since.
+pub struct Column {
+    start: Nat,
+    chars: usize,
+}
+
+impl Column {
+    /// At the column `start`.
+    pub fn at(start: Nat) -> Column {
+        Column { start, chars: 0 }
+    }
+
+    /// `s` further.
+    pub fn advance(&mut self, s: &str) {
+        self.chars += s.chars().count();
+    }
+
+    pub fn get(&self) -> Nat {
+        self.start.add(&Nat::small(self.chars))
+    }
+}
+
 /// `pretty`'s `State` and its `MonadPrettyFormat` instance.
 struct State {
     out: String,
-    column: u64,
+    column: Column,
 }
 
 impl Output for State {
     fn push_output(&mut self, s: &str) {
         self.out.push_str(s);
-        self.column += s.chars().count() as u64;
+        self.column.advance(s);
     }
 
-    fn push_newline(&mut self, indent: usize) {
+    fn push_newline(&mut self, indent: &Nat) {
         self.out.push('\n');
-        self.out.extend(std::iter::repeat_n(' ', indent));
-        self.column = indent as u64;
+        push_n(&mut self.out, ' ', indent);
+        self.column = Column::at(indent.clone());
     }
 
-    fn column(&self) -> u64 {
-        self.column
+    fn column(&self) -> Nat {
+        self.column.get()
     }
 
     fn start_tag(&mut self, _tag: &Nat) {}
@@ -338,10 +414,16 @@ impl Output for State {
     fn end_tags(&mut self, _count: usize) {}
 }
 
+/// `String.Internal.pushn "" ' ' n`.
+fn spaces(n: &Nat) -> String {
+    let mut s = String::new();
+    push_n(&mut s, ' ', n);
+    s
+}
+
 /// `prettyM f w indent` in the monad of `st`.
 pub fn render(f: Format, w: &Nat, indent: &Nat, st: &mut impl Output) {
-    let w = w.to_u64().unwrap_or(u64::MAX);
-    let indent = indent.to_u64().map_or(i128::from(i64::MAX), i128::from);
+    let indent = indent.to_int();
     let item = Item { f, indent, tags: 0 };
     let group = Group {
         fla: Fla::Disallow,
@@ -352,7 +434,7 @@ pub fn render(f: Format, w: &Nat, indent: &Nat, st: &mut impl Output) {
 }
 
 /// `be w gs`.
-fn be(w: u64, mut gs: Vec<Group>, st: &mut impl Output) {
+fn be(w: &Nat, mut gs: Vec<Group>, st: &mut impl Output) {
     loop {
         let Some(top) = gs.last_mut() else {
             return;
@@ -363,7 +445,11 @@ fn be(w: u64, mut gs: Vec<Group>, st: &mut impl Output) {
         };
         let (fla, flb) = (top.fla, top.flb);
         // `{ i with f }`
-        let with = |f: &Format| Item { f: f.clone(), ..i };
+        let with = |f: &Format| Item {
+            f: f.clone(),
+            indent: i.indent.clone(),
+            tags: i.tags,
+        };
         match i.f.view() {
             FormatView::Nil => st.end_tags(i.tags),
             FormatView::Tag { a0, a1 } => {
@@ -381,7 +467,7 @@ fn be(w: u64, mut gs: Vec<Group>, st: &mut impl Output) {
                 });
             }
             FormatView::Nest { indent, f } => top.items.push(Item {
-                indent: i.indent + int(indent),
+                indent: i.indent.add(indent),
                 ..with(f)
             }),
             FormatView::Text { a0 } => {
@@ -393,11 +479,11 @@ fn be(w: u64, mut gs: Vec<Group>, st: &mut impl Output) {
                     }
                     Some(p) => {
                         st.push_output(&s[..p]);
-                        st.push_newline(to_nat(i.indent));
+                        st.push_newline(&i.indent.to_nat());
                         top.items.push(with(&text(&s[p + 1..])));
                         if fla != Fla::Disallow {
                             let g = gs.pop().expect("the current group");
-                            push_group(flb, g.items, &mut gs, w, st.column());
+                            push_group(flb, g.items, &mut gs, w, &st.column());
                         }
                     }
                 }
@@ -407,46 +493,40 @@ fn be(w: u64, mut gs: Vec<Group>, st: &mut impl Output) {
                     if fla.should_flatten() {
                         st.push_output(" ");
                     } else {
-                        st.push_newline(to_nat(i.indent));
+                        st.push_newline(&i.indent.to_nat());
                     }
                     st.end_tags(i.tags);
                 }
                 FlattenBehavior::Fill => {
-                    let g = gs.pop().expect("the current group");
-                    let items = g.items;
+                    let items = gs.pop().expect("the current group").items;
                     if fla.should_flatten() {
                         // `pushGroup .fill is gs (w - " ".length)`, kept when it still fits
-                        let trial = push_group_fla(
-                            FlattenBehavior::Fill,
-                            &items,
-                            &gs,
-                            w.saturating_sub(1),
-                            st.column(),
-                        );
+                        let w1 = w.sub(&Nat::small(1));
+                        let trial = group_fla(flb, &items, &gs, &w1, &st.column());
                         if trial.should_flatten() {
                             st.push_output(" ");
                             st.end_tags(i.tags);
                             gs.push(Group {
                                 fla: trial,
-                                flb: FlattenBehavior::Fill,
+                                flb,
                                 items,
                             });
                             continue;
                         }
                     }
                     // `breakHere`
-                    st.push_newline(to_nat(i.indent));
+                    st.push_newline(&i.indent.to_nat());
                     st.end_tags(i.tags);
-                    push_group(FlattenBehavior::Fill, items, &mut gs, w, st.column());
+                    push_group(flb, items, &mut gs, w, &st.column());
                 }
             },
             FormatView::Align { force } => {
                 if !(fla.should_flatten() && !force) {
-                    let k = st.column();
-                    if (k as i128) < i.indent {
-                        st.push_output(&" ".repeat(to_nat(i.indent - k as i128)));
+                    let k = st.column().to_int();
+                    if k < i.indent {
+                        st.push_output(&spaces(&i.indent.sub(&k).to_nat()));
                     } else {
-                        st.push_newline(to_nat(i.indent));
+                        st.push_newline(&i.indent.to_nat());
                     }
                 }
                 st.end_tags(i.tags);
@@ -456,7 +536,7 @@ fn be(w: u64, mut gs: Vec<Group>, st: &mut impl Output) {
                 if fla.should_flatten() {
                     top.items.push(item);
                 } else {
-                    push_group(behavior, vec![item], &mut gs, w, st.column());
+                    push_group(behavior, vec![item], &mut gs, w, &st.column());
                 }
             }
             _ => {}
@@ -464,31 +544,12 @@ fn be(w: u64, mut gs: Vec<Group>, st: &mut impl Output) {
     }
 }
 
-/// The `fla` `pushGroup flb items gs w` gives its new group (at column `k`), without pushing it.
-fn push_group_fla(flb: FlattenBehavior, items: &[Item], gs: &[Group], w: u64, k: u64) -> Fla {
-    let flatten = flb == FlattenBehavior::AllOrNone;
-    let wk = w.saturating_sub(k);
-    let r = space_upto_line_groups(std::iter::once((flatten, items)), k, wk);
-    let r2 = merge(wk, r, |w2| {
-        space_upto_line_groups(
-            gs.iter()
-                .rev()
-                .map(|g| (g.fla.should_flatten(), g.items.as_slice())),
-            k,
-            w2,
-        )
-    });
-    Fla::Allow(!r.found_flattened_hard_line && r2.space <= wk)
-}
-
 /// `Std.Format.pretty f width indent column`: `f` rendered on lines of `width` columns,
 /// starting at `column`, each new line indented by `indent`.
 #[lean_obj::lean_export("Std.Format.pretty", boxed)]
 pub fn pretty(f: Format, width: &Nat, indent: Nat, column: Nat) -> LString {
-    let mut st = State {
-        out: String::new(),
-        column: column.to_u64().unwrap_or(u64::MAX),
-    };
+    let (out, column) = (String::new(), Column::at(column));
+    let mut st = State { out, column };
     render(f, width, &indent, &mut st);
     LString::new(&st.out)
 }
@@ -525,7 +586,8 @@ pub fn inst_to_format_string_lam(s: lean_obj::Obj) -> lean_obj::Obj {
 use crate::core_data::init::control::dict;
 use lean_obj::Obj;
 use lean_types::init::data::format::basic::{
-    MonadPrettyFormat, SpaceResult as SpaceResultObj, WorkGroup, WorkItem,
+    MonadPrettyFormat, SpaceResult as SpaceResultObj, SpaceResultApi as _, WorkGroup,
+    WorkGroupApi as _, WorkItem, WorkItemApi as _,
 };
 use lean_types::init::prelude::Monad;
 
@@ -598,50 +660,23 @@ fn int_of(o: &Obj) -> &Int {
     Int::cast_ref(o)
 }
 
-/// `SpaceResult.mk space foundLine foundFlattenedHardLine`.
-fn space_result(r: SpaceResult) -> Obj {
-    Obj::new_ctor(0, [Nat::from_u64(r.space).into_obj()], 2)
-        .u8(0, r.found_line as u8)
-        .u8(1, r.found_flattened_hard_line as u8)
-        .finish()
-}
-
-/// `spaceUptoLine' gs col w` over Lean's work groups, head first.
-fn space_upto_line_list(gs: &Obj, col: u64, w: u64) -> SpaceResult {
-    let (mut acc, mut w) = (0u64, w);
-    let mut gs = gs.clone();
-    while let Some((g, rest)) = uncons(&gs) {
-        let c = g.ctor().expect("a work group");
-        let flatten = should_flatten(c.field(0));
-        let mut items = c.field(1).clone();
-        while let Some((i, is)) = uncons(&items) {
-            let ic = i.ctor().expect("a work item");
-            let m = (w as i128 + col as i128) - int(int_of(ic.field(1)));
-            let r = space_upto_line(Format::cast_ref(ic.field(0)), flatten, m, w);
-            if r.space > w || r.found_line {
-                return SpaceResult {
-                    space: acc.saturating_add(r.space),
-                    ..r
-                };
-            }
-            acc += r.space;
-            w -= r.space;
-            items = is;
-        }
-        gs = rest;
-    }
-    SpaceResult {
-        space: acc,
-        ..Default::default()
-    }
+/// The items of `gs`, heads first, for [`space_upto_line_groups`].
+fn measured(gs: &List<WorkGroup>) -> impl Iterator<Item = Measured<'_>> {
+    gs.iter().flat_map(|g| {
+        let flatten = should_flatten(g.fla().as_obj());
+        g.items().iter().map(move |i| (flatten, i.f(), i.indent()))
+    })
 }
 
 /// `spaceUptoLine' gs col w` (private).
 #[lean_obj::lean_export("_private.Init.Data.Format.Basic.0.Std.Format.spaceUptoLine'")]
 pub fn space_upto_line_prime(gs: List<WorkGroup>, col: Nat, w: Nat) -> SpaceResultObj {
-    let col = col.to_u64().unwrap_or(u64::MAX);
-    let w = w.to_u64().unwrap_or(u64::MAX);
-    SpaceResultObj::from_obj(space_result(space_upto_line_list(gs.as_obj(), col, w)))
+    fn go<N: Num>(gs: &List<WorkGroup>, col: &Nat, w: &Nat) -> Option<SpaceResultObj> {
+        let r = space_upto_line_groups(measured(gs), &N::of_nat(col)?, &N::of_nat(w)?)?;
+        let hard_line = r.found_flattened_hard_line;
+        Some(SpaceResultObj::mk(r.found_line, hard_line, r.space.nat()))
+    }
+    exactly(go::<i64>(&gs, &col, &w), || go::<Int>(&gs, &col, &w))
 }
 
 /// `Std.Format.prettyM f w indent` (`_redArg`): `be w` over one group, not flattened, holding `f`
@@ -710,12 +745,16 @@ fn push_group_obj(flb: u8, items: Obj, gs: Obj, w: Obj, inst: Obj, mpf: Obj) -> 
     boxed
 )]
 pub fn push_group_m_lam_0(flb: u8, items: Obj, w: &Obj, gs: Obj, pure: Obj, k: Obj) -> Obj {
-    let col = nat(&k).to_u64().unwrap_or(u64::MAX);
-    let wk = nat(w).sub(nat(&k)).to_u64().unwrap_or(u64::MAX);
-    let trial = work_group(allow(flb == ALL_OR_NONE), items.clone(), flb);
-    let r = space_upto_line_list(&cons(trial, Obj::boxed(0)), col, wk);
-    let r2 = merge(wk, r, |w2| space_upto_line_list(&gs, col, w2));
-    let fits = !r.found_flattened_hard_line && r2.space <= wk;
+    let group = List::from_vec(vec![work_group(
+        allow(flb == ALL_OR_NONE),
+        items.clone(),
+        flb,
+    )]);
+    let (group, rest) = (lean_obj::retype(group), List::<WorkGroup>::cast_ref(&gs));
+    let (w, k) = (nat(w), nat(&k));
+    let fits = exactly(fits::<i64>(measured(&group), measured(rest), w, k), || {
+        fits::<Int>(measured(&group), measured(rest), w, k)
+    });
     dict::app_pure(&pure, cons(work_group(allow(fits), items, flb), gs))
 }
 
@@ -984,12 +1023,11 @@ pub fn be_lam_6(
     boxed
 )]
 pub fn be_lam_7(indent: &Obj, mpf: Obj, bind: Obj, k1: Obj, k2: Obj, col: Obj) -> Obj {
-    let col = Int::of_nat(nat(&col));
+    let col = nat(&col).to_int();
     let indent = int_of(indent);
     if col < *indent {
-        let n = indent.sub(&col).to_nat().to_u64().unwrap_or(u64::MAX);
-        let spaces = LString::new(&" ".repeat(n as usize)).into_obj();
-        let x = dict::app1(&dict::proj(&mpf, PUSH_OUTPUT), spaces);
+        let s = LString::new(&spaces(&indent.sub(&col).to_nat())).into_obj();
+        let x = dict::app1(&dict::proj(&mpf, PUSH_OUTPUT), s);
         dict::app_bind(&bind, x, k2)
     } else {
         let x = dict::app1(&dict::proj(&mpf, PUSH_NEWLINE), indent.to_nat().into_obj());
