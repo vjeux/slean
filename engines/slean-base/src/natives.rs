@@ -21,7 +21,7 @@ pub fn note_initializers_changed() {
 static FOREIGN: AtomicBool = AtomicBool::new(false);
 
 /// spec 043 FR20: a library with code that no one here compiled for this process is loaded, or about to
-/// be (a plugin, `Dynlib.load`, `precompileModules`, a package's ahead-of-time library). It may call C
+/// be (a plugin, `Dynlib.load`, `precompileModules`). It may call C
 /// functions of its own, and it reads objects' fields without telling (slean-ir's `field_reads`).
 pub fn note_foreign_code() {
     FOREIGN.store(true, Ordering::Release);

@@ -133,7 +133,7 @@ Release builds are compiled with `panic = "abort"`. An interpreter error (a `sor
 
 slean reads its settings from `SLEAN_*` variables, which stock Lean ignores:
 
-- **Single settings:** `SLEAN_PACK`, `SLEAN_PROOF_CACHE`, `SLEAN_CDN`, `SLEAN_JIT`, `SLEAN_AOT` and `SLEAN_REPL_SERVER`. `SLEAN_AOT=1` has Lake compile a workspace's packages to native code in the background after a build, and Lean code run in the workspace uses it. It is off by default because it can still run a dependency's old code after `lake clean <dependency>`.
+- **Single settings:** `SLEAN_PACK`, `SLEAN_PROOF_CACHE`, `SLEAN_CDN`, `SLEAN_JIT` and `SLEAN_REPL_SERVER`.
 - **Lists, comma-separated:**
   - `SLEAN_OFF=<feature>` turns off an optimization.
   - `SLEAN_LOG=<area>[=<file>]` writes a log for an area.

@@ -687,20 +687,6 @@ impl Side<'_> {
             };
             seen.see(line, Some(exit), out);
         }
-        // The package's native library, which the REPL and the editor run, is updated in the
-        // background once a build ends (spec 015 FR7): waited for, or a run before its end
-        // interprets the modules and says nothing of the library.
-        let library = at.join(".lake/build/slean");
-        if self.slean && library.is_dir() {
-            let generation = std::fs::read_to_string(library.join("aot.gen"));
-            let generation = generation.map_or("0".to_string(), |g| g.trim().to_string());
-            let args = ["build", "--aot-update", &generation, "-d", "."];
-            let update = self.spec(&at, self.bin.join("lean"), &args);
-            let (exit, out) = self.run(&format!("{n}-native-library"), &update)?;
-            if built && exit != Exit::Code(0) {
-                seen.see("native library", Some(exit), out);
-            }
-        }
         if let Some(editors) = editors.as_deref_mut()
             && !editors.contains_key(root)
         {

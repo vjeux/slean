@@ -735,23 +735,11 @@ fn a_region_saved_by_another_build_is_refused() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-static HOOK_SAW: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-
-fn note_hook(files: &[&std::path::Path]) {
-    HOOK_SAW
-        .lock()
-        .unwrap()
-        .extend(files.iter().map(|f| f.display().to_string()));
-}
-
-/// spec 043 FR10: a region whose closures sit in a library this process has not loaded (an
-/// ahead-of-time library the saving import had loaded) asks the region-library hook to load it
-/// before reading; still not loaded after it, the region is refused (and the run reading the
-/// snapshot elaborates without it, spec 043 FR8).
+/// spec 043 FR10: a region whose closures sit in a library this process has not loaded is refused
+/// (and the run reading the snapshot elaborates without it, spec 043 FR8).
 #[test]
-fn a_region_needing_a_library_not_loaded_asks_the_hook() {
+fn a_region_needing_a_library_not_loaded_is_refused() {
     init();
-    slean_olean_abi::externs::set_region_library_hook(note_hook);
     let dir = temp_dir("libmissing");
     let lib = dir.join("libother.slean.so");
     std::fs::write(&lib, b"not loaded").unwrap();
@@ -774,10 +762,6 @@ fn a_region_needing_a_library_not_loaded_asks_the_hook() {
         Ok(_) => panic!("a region needing a library not loaded was read"),
         Err(e) => assert!(e.contains("is not loaded in this process"), "{e}"),
     }
-    assert!(
-        HOOK_SAW.lock().unwrap().contains(&path),
-        "the hook was asked for {path}"
-    );
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

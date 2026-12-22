@@ -21,7 +21,7 @@ fn run(cmd: &mut Command) -> String {
 /// interpreter calls it; compiled code calls it so (it left the irrelevant ones out, Lean's C
 /// convention for other extern functions, until Dec 12: slean-core's container selftests).
 /// Here the C function is a definition of another module exported under the extern's symbol,
-/// in an ahead-of-time library, and the caller is compiled at its first run.
+/// in a library `slean-ir aot` made, and the caller is compiled at its first run.
 #[test]
 fn jit_calls_an_extern_named_as_its_own_symbol_with_every_parameter() {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");

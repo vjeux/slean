@@ -95,7 +95,7 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
         "engines/slean-ir/src/abi.rs",
         "*",
-        "slean-ir's lookup_symbol/dlopen wrappers: names from its callers (interpreter, JIT, AOT)",
+        "slean-ir's lookup_symbol/dlopen wrappers: names from its callers (interpreter, JIT, object code)",
     ),
     (
         "ports/slean-ir-capi/src/lib.rs",
@@ -115,7 +115,7 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
         "engines/slean-ir/src/jit/aot.rs",
         "lookup_symbol",
-        "AOT: C symbols of the declarations a package's code calls",
+        "object code: C symbols of the declarations a module calls",
     ),
     (
         "engines/slean-ir/src/interp.rs",
@@ -140,12 +140,7 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
         "engines/slean-ir/src/jit/aot.rs",
         "lookup_native",
-        "AOT: C symbols of the declarations a package's code calls, found only where spec 003 FR14 allows",
-    ),
-    (
-        "engines/slean-ir/src/jit/aot.rs",
-        "dlopen",
-        "AOT: the ahead-of-time libraries next to the Lean files (paths from their manifests)",
+        "object code: C symbols of the declarations a module calls, found only where spec 003 FR14 allows",
     ),
     (
         "ports/slean-ir-capi/src/lib.rs",
@@ -1481,9 +1476,9 @@ fn new_recursions(rec: &[Recursion]) -> Vec<&Recursion> {
         .collect()
 }
 
-/// The runtime functions slean-ir's JIT and AOT code import by name (`JIT_RUNTIME_IMPORTS` in
+/// The runtime functions slean-ir's JIT and object code import by name (`JIT_RUNTIME_IMPORTS` in
 /// engines/slean-ir/src/jit/mod.rs, kept complete by slean-ir's own test; spec 040 FR40): the
-/// JIT module resolves each through its symbol lookup (`dlsym`), an AOT library through a
+/// JIT module resolves each through its symbol lookup (`dlsym`), a shim through a
 /// dynamic relocation, so the binary must export each.
 fn jit_imports(root: &Path, rows: &mut Vec<Row>) {
     let rel = "engines/slean-ir/src/jit/mod.rs";
@@ -1506,7 +1501,7 @@ fn jit_imports(root: &Path, rows: &mut Vec<Row>) {
             rows.push(Row {
                 krate: "slean-ir".to_string(),
                 loc: format!("{rel}:{}", i + 1),
-                api: "jit-import (Cranelift import: JITModule symbol lookup / AOT dynamic relocation)".to_string(),
+                api: "jit-import (Cranelift import: JITModule symbol lookup / a shim's dynamic relocation)".to_string(),
                 symbol: name.to_string(),
             });
         }

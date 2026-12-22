@@ -140,7 +140,7 @@ fn loaded_libs_unsorted() -> Vec<LibInfo> {
 /// The libraries (of `libs`, sorted) containing the code pointers `funs` (`used_libs`).
 /// spec 043 FR10: what a region's library table records beside a library's name, its file's
 /// identity: length, modification time and (on Unix) inode. A library linked again at the same
-/// path, such as a package's ahead-of-time library after an edit (spec 015), then refuses a region
+/// path, such as a plugin after an edit, then refuses a region
 /// saved against the one before: its closures' code moved by the base address alone would land
 /// elsewhere in the new code. The program itself (an empty name) is the running executable: a
 /// snapshot saved by another build of slean is refused rather than read with its closures pointing

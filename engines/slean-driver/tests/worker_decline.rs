@@ -42,16 +42,15 @@ fn setup_files_loading_plugins_or_dynlibs_are_declined() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 043 FR8: the session server declines a run that loads or saves a snapshot (it loads no
-/// AOT library to relocate the snapshot's closures against); a lake worker's sessions take it
-/// (`xtask incr-check`'s sessions pass loads snapshots in one worker at once).
+/// spec 043 FR8: the session server declines a run that loads or saves a snapshot; a lake worker's
+/// sessions take it (`xtask incr-check`'s sessions pass loads snapshots in one worker at once).
 #[test]
 fn snapshot_runs_are_declined_by_the_session_server() {
     let dir = std::env::temp_dir();
     for a in ["--incr-load=/s/A.snap", "--incr-save=/s/A.snap"] {
         let argv = vec!["A.lean".to_string(), a.to_string()];
         assert!(
-            worker_decline::served(&argv, &dir).is_err_and(|w| w.contains("AOT library")),
+            worker_decline::served(&argv, &dir).is_err_and(|w| w.contains("a process of its own")),
             "{a}"
         );
         assert_eq!(declined(&argv, &dir), None, "{a}");

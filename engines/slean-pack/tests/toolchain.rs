@@ -73,7 +73,7 @@ fn module_packs_give_back_the_module_files() {
     }
 }
 
-/// spec 015 FR4, spec 017 FR54: a module part file a pack holds and the file system does not is
+/// spec 017 FR54: a module part file a pack holds and the file system does not is
 /// identified by the pack, nothing decoded: a module pack by its content id, a package pack by its
 /// content id and the module's row; another pack (a module rebuilt) gives another identity, and a
 /// module no pack holds none.

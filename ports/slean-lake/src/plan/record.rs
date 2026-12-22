@@ -54,7 +54,6 @@ struct Rest {
     lake_cache: Option<Vec<u8>>,
     /// The earliest time an observed answer stops holding.
     expires: Option<u64>,
-    aot: Option<Vec<u8>>,
 }
 
 static REC: OnceLock<Recorder> = OnceLock::new();
@@ -62,20 +61,6 @@ static REC: OnceLock<Recorder> = OnceLock::new();
 /// spec 031 FR112: the plan whose jobs this run reuses, whose other observations carry over.
 pub(super) static PREV: Mutex<Option<Plan>> = Mutex::new(None);
 
-thread_local! {
-    /// This thread runs what a replay runs again itself (the ahead-of-time update's decision):
-    /// what it observes is not the plan's.
-    static UNOBSERVED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// spec 031 FR106: `f` run unobserved on this thread: work a replay does again itself, against the
-/// world as it is then (the ahead-of-time update deciding whether to start, spec 015 FR37).
-pub fn unobserved<T>(f: impl FnOnce() -> T) -> T {
-    let was = UNOBSERVED.with(|u| u.replace(true));
-    let r = f();
-    UNOBSERVED.with(|u| u.set(was));
-    r
-}
 static MAX_ACTION: AtomicU8 = AtomicU8::new(0);
 /// The run became unreplayable and stopped observing ([`Recorder::unrecordable`]).
 static STOPPED: AtomicBool = AtomicBool::new(false);
@@ -148,14 +133,6 @@ pub fn saw_job(action: u8, built: bool) {
         if built {
             BUILT.store(true, Ordering::Relaxed);
         }
-    }
-}
-
-/// spec 031 FR106: the run started the ahead-of-time library update of the workspace at `dir`
-/// (spec 015 FR37), which its replay starts too.
-pub fn saw_aot_update(dir: &Path) {
-    if let Some(r) = recording() {
-        r.lock().aot = Some(dir.as_os_str().as_encoded_bytes().to_vec());
     }
 }
 
@@ -283,9 +260,6 @@ fn hook(e: &Event<'_>) {
     let Some(r) = REC.get() else {
         return;
     };
-    if UNOBSERVED.with(std::cell::Cell::get) {
-        return;
-    }
     match *e {
         Event::Stat {
             path,
@@ -655,7 +629,6 @@ impl Recorder {
             start,
             code,
             ttys: self.ttys,
-            aot: rest.aot,
             expires: rest.expires,
             env,
             files: Vec::with_capacity(files.len()),

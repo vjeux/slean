@@ -15,10 +15,7 @@
 
 #![forbid(unsafe_code)]
 
-/// spec 015: the ahead-of-time library of a workspace's packages (`slean build --aot`).
-mod aot;
-mod aot_scan;
-/// `slean build`, `slean setup-file`, `slean serve`: slean's `lake` and the AOT library.
+/// `slean build`, `slean setup-file`, `slean serve`: slean's `lake`.
 mod build_cli;
 /// spec 028 FR5, spec 004 FR37: `bv_decide`'s in-process CaDiCaL search, registered into
 /// slean-lean's port at startup.
@@ -367,9 +364,6 @@ pub fn main() {
         std::process::exit(0);
     }
     let args = proof_cache_flag(args);
-    // Native code of the packages, from `slean build`: decided from the
-    // imported modules (spec 015 FR4).
-    crate::aot::set_up();
     // spec 017 FR47: what the run read of regions (SLEAN_LOG=region-stats),
     // written as the process exits: Lean's shell ends with `IO.Process.exit`.
     if slean_base::log("region-stats").is_some() {
