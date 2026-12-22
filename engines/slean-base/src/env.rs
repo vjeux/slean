@@ -138,6 +138,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
 pub const LOG_AREAS: &[Entry] = &[
     e(
+        "engine-answers",
+        "When the process exits: how many of Meta's questions (`isDefEq`, `whnf`, `inferType`, type class queries, `simp` calls, terms to elaborate, ...) each of slean's engines answered, by the question; not those asked to print a term (spec 040 FR94).",
+    ),
+    e(
         "incr",
         "A run with `--incr-load`: the edit's commands, whether the commands after them were spliced from the snapshot or why not, and how each extension the edited commands changed was written in either run (spec 043 FR1).",
     ),
@@ -474,6 +478,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "drop-native-caches",
         "Every native question starts on a fresh overlay, its kept caches dropped, as after another thread's kernel check thawed the store: the test of spec 027 FR43.",
+    ),
+    e(
+        "trace-user-path",
+        "A `trace.` option leaves slean on the path a run without it takes (the native elaborator, answers it kept, quick answers) and prints the steps taken there. Without this flag a traced run follows Lean's own steps where slean has a path of its own (spec 040 FR94).",
     ),
     e(
         "simp-native-stats",

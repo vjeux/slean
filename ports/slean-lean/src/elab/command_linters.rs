@@ -408,7 +408,7 @@ pub fn run_linters(
                 // built-in linters whose option is `false` without state save/restore or closure
                 // dispatch.
                 let cmd_opts = options(m)?;
-                let can_fast_skip = !cmd_opts.has_trace()
+                let can_fast_skip = !crate::core::rt::trace::trace_follows_lean(&cmd_opts)
                     && !crate::elab::info_tree::batch::stx_is_set_option_in(&stx)
                     && !crate::elab::info_tree::batch::has_unknown_true_linter_opt(&cmd_opts);
                 let main_mod = can_fast_skip.then(|| {

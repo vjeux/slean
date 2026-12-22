@@ -51,6 +51,7 @@ pub(crate) mod derived_ctx;
 pub mod diagnostics;
 pub mod discr_tree;
 pub mod discr_tree_util;
+pub(crate) mod engine_answers;
 pub mod eqns;
 pub mod eqns_startup;
 pub mod eval;

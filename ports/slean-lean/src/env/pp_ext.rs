@@ -87,8 +87,26 @@ fn pp_fns(ctx: &PPContext) -> PPFns {
     );
     PPFns::from_obj(s)
 }
+thread_local! {
+    /// How many printers this thread is running.
+    static PRINTING: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Whether this thread is printing a term: what it asks of Meta is the printer's.
+pub(crate) fn printing() -> bool {
+    PRINTING.with(|p| p.get()) > 0
+}
+
 /// Runs one of the printers (`IO`): its result, or the error.
 fn run(f: &Obj, ctx: &PPContext, x: Obj) -> Result<Obj, IoError> {
+    struct Leave;
+    impl Drop for Leave {
+        fn drop(&mut self) {
+            PRINTING.with(|p| p.set(p.get() - 1));
+        }
+    }
+    PRINTING.with(|p| p.set(p.get() + 1));
+    let _leave = Leave;
     let r = Closure::cast_ref(f).apply3(ctx.clone().into_obj(), x, Obj::boxed(0));
     decode_est_out(r).map_err(IoError::from_obj)
 }

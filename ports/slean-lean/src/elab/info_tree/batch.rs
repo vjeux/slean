@@ -696,7 +696,11 @@ pub fn command_policy(
     main_module: &Name,
     linters: &LArray<Linter>,
 ) -> CommandPolicy {
-    if !is_batch() || in_full_info() || opts.has_trace() || stx_needs_full_info(stx) {
+    if !is_batch()
+        || in_full_info()
+        || crate::core::rt::trace::trace_follows_lean(opts)
+        || stx_needs_full_info(stx)
+    {
         return CommandPolicy::FULL;
     }
     if has_unknown_true_linter_opt(opts) {

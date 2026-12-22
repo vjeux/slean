@@ -1967,10 +1967,7 @@ fn run(
         let max = ctx.to_cold().max_rec_depth().to_u64().unwrap_or(0);
         (curr, max)
     };
-    let has_trace = {
-        use lean_types::lean::data::options::OptionsApi as _;
-        m.inner().options().has_trace()
-    };
+    let has_trace = crate::core::rt::trace::trace_follows_lean(m.inner().options());
     let skip_assigned_instances = {
         use lean_types::lean::data::options::OptionApi as _;
         let opt = crate::lean_globals::lean::meta::tactic::util::SKIP_ASSIGNED_INSTANCES.get();
@@ -2397,6 +2394,13 @@ fn run(
     {
         return Ok(Ran::Realize(w));
     }
+    crate::meta::engine_answers::count(
+        "simp",
+        match &out {
+            Out::Promoted(_) => crate::meta::engine_answers::By::Engine,
+            Out::Declined(_) => crate::meta::engine_answers::By::Lean,
+        },
+    );
     if slean_base::debug("simp-native-stats") {
         let step = match entry {
             Entry::Op(Op::Default { .. }) => " (a default method's step)",
@@ -2443,10 +2447,7 @@ fn native_stop(
         return None;
     }
     Some(Box::new(NativeEffects {
-        trace: Vec::new(),
-        trace_mvars: Vec::new(),
-        trace_mvar_names: Vec::new(),
-        trace_lmvars: Vec::new(),
+        trace: Default::default(),
         diag_unfolds: Vec::new(),
         diag_instances: Vec::new(),
         synth_pending_failures: std::mem::take(&mut *chk.ctx.diag_synth_pending.borrow_mut()),

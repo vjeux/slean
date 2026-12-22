@@ -202,13 +202,26 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
                 || is_tracing_enabled_for(m.inner(), C_STEP.get())
                 || is_tracing_enabled_for(m.inner(), C_STUCK.get()))
     };
-    if !tracing && !lhs.has_mvar() && !rhs.has_mvar() {
-        if crate::data::vocab::level::get_level_offset(&lhs)
+    if (!tracing || crate::core::rt::trace::on_user_path())
+        && !lhs.has_mvar()
+        && !rhs.has_mvar()
+        && crate::data::vocab::level::get_level_offset(&lhs)
             == crate::data::vocab::level::get_level_offset(&rhs)
-        {
-            return Ok(crate::data::vocab::level::get_offset(&lhs)
-                == crate::data::vocab::level::get_offset(&rhs));
+    {
+        let same = crate::data::vocab::level::get_offset(&lhs)
+            == crate::data::vocab::level::get_offset(&rhs);
+        if !tracing {
+            return Ok(same);
         }
+        return with_trace_node_before(
+            m,
+            C_LEVEL.get(),
+            bool_trace_result,
+            |_| Ok(m!(lhs.clone(), " =?= ", rhs.clone())),
+            |_| Ok(same),
+            true,
+            "",
+        );
     }
     let (store, env) = (&EMPTY_STORE.0, &EMPTY_STORE.1);
     let univ_approx = m.context().univ_approx();
