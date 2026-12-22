@@ -90,7 +90,7 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         return Ok(args.to_vec());
     }
     let inputs = inputs(args);
-    let (undefined, defined) = object_symbols(&inputs)?;
+    let (undefined, defined, own) = object_symbols(&inputs)?;
     let needed: Vec<String> = undefined
         .iter()
         .filter(|s| !defined.contains(*s))
@@ -111,6 +111,23 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
     });
     if static_flags && !imports_lean {
         return Ok(args.to_vec());
+    }
+    let modules =
+        crate::jit::shim::defined_twice(&needed, defined.iter(), std::slice::from_ref(&lib_dir))?;
+    let modules = modules
+        .into_iter()
+        .map(|(s, m)| (s, format!("{m}, which it imports")));
+    // The runtime's functions, and what the library exports: a program that imports Lean links them all.
+    let runtime = own
+        .iter()
+        .filter(|s| s.starts_with("lean_") || s.starts_with("slean_"));
+    let runtime = (runtime.filter(|s| lib.contains(*s))).map(|s| (s.clone(), "Lean".to_string()));
+    let twice: BTreeSet<(String, String)> = modules.chain(runtime).collect();
+    if !twice.is_empty() {
+        let each = twice.iter().map(|(s, whose)| {
+            format!("multiple definition of `{s}': the program's, and that of {whose}")
+        });
+        return Err(each.collect::<Vec<_>>().join("\n"));
     }
     let mut out: Vec<String> = if static_flags {
         let mut v: Vec<String> = args
@@ -412,14 +429,18 @@ fn inputs(args: &[String]) -> Vec<PathBuf> {
 }
 
 /// The global symbols the inputs need (undefined) and define, by name: object files' and archive
-/// members' symbol tables, shared libraries' dynamic ones (definitions only).
-fn object_symbols(inputs: &[PathBuf]) -> Result<(BTreeSet<String>, FxSet<String>), String> {
+/// members' symbol tables, shared libraries' dynamic ones (definitions only); and those of them that
+/// the object files define, which are in the program whatever it uses.
+fn object_symbols(
+    inputs: &[PathBuf],
+) -> Result<(BTreeSet<String>, FxSet<String>, BTreeSet<String>), String> {
     use cranelift_object::object::BinaryFormat;
     use cranelift_object::object::read::{Object, ObjectSymbol};
     use object::read::archive::ArchiveFile;
     let mut undefined = BTreeSet::new();
     let mut defined = FxSet::default();
-    let mut add = |data: &[u8], file: &Path| -> Result<(), String> {
+    let mut own = BTreeSet::new();
+    let mut add = |data: &[u8], file: &Path, archived: bool| -> Result<(), String> {
         let f = cranelift_object::object::File::parse(data)
             .map_err(|e| format!("{}: {e}", file.display()))?;
         // A Mach-O file has no table of dynamic symbols (its symbol table holds its imports and
@@ -445,6 +466,9 @@ fn object_symbols(inputs: &[PathBuf]) -> Result<(BTreeSet<String>, FxSet<String>
                     undefined.insert(name.to_string());
                 }
             } else {
+                if !shared && !archived && !s.is_weak() {
+                    own.insert(name.to_string());
+                }
                 defined.insert(name.to_string());
             }
         }
@@ -461,14 +485,14 @@ fn object_symbols(inputs: &[PathBuf]) -> Result<(BTreeSet<String>, FxSet<String>
                         .map_err(|e| format!("{}: {e}", p.display()))?;
                     // An archive's index and string table are members without an object.
                     if cranelift_object::object::File::parse(bytes).is_ok() {
-                        add(bytes, p)?;
+                        add(bytes, p, true)?;
                     }
                 }
             }
-            Err(_) => add(&data, p)?,
+            Err(_) => add(&data, p, false)?,
         }
     }
-    Ok((undefined, defined))
+    Ok((undefined, defined, own))
 }
 
 /// The symbols the shared library `path` defines and exports, read once per process (Lake links
@@ -628,7 +652,7 @@ mod tests {
         // `helper` follows `-o`: the output, not an input.
         assert_eq!(inputs(&args), vec![main.clone()]);
         let both = vec![main.clone(), helper.clone()];
-        let (undefined, defined) = object_symbols(&both).unwrap();
+        let (undefined, defined, own) = object_symbols(&both).unwrap();
         let needed: Vec<&String> = undefined.iter().filter(|s| !defined.contains(*s)).collect();
         assert_eq!(
             needed,
@@ -638,6 +662,8 @@ mod tests {
                 "lean_dec_ref_cold"
             ]
         );
+        let names = ["initialize_Helper", "initialize_Main", "l_Helper_f", "main"];
+        assert_eq!(own.iter().collect::<Vec<_>>(), names);
         std::fs::remove_dir_all(&d).unwrap();
     }
 
