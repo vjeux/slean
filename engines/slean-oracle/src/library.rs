@@ -12,10 +12,9 @@
 //! same name, fails the run, unless `data/library-differences.txt` lists the name with a reason; so
 //! does a listed name that no longer differs.
 //!
-//! A compiled function that other modules' compiled code can call must be stock Lean's: Mathlib's
-//! downloaded build calls slean's core by its symbols, in stock Lean's order and with its ownership.
-//! One that no other module can call is counted, and does not fail: the order of a lifted function's
-//! parameters can follow generated names.
+//! Every compiled function must be stock Lean's, lifted ones included: Mathlib's downloaded build calls
+//! slean's core by its symbols, in stock Lean's order and with its ownership, and a module compiled with
+//! a raised `compiler.small` calls the core's lifted functions too.
 //!
 //! The library must be the one the slean under test built, which `cargo xtask oracle library` sees to.
 //!
@@ -45,9 +44,6 @@ const READ_ON_DEMAND: &[&str] = &[
     "Lean.declRangeExt",
     "Lean.docStringExt",
 ];
-
-/// The names of the compiled functions that no other module's compiled code can call.
-const INTERNAL: &str = "internal function ";
 
 /// How many differences a failure lists.
 const SHOWN: usize = 40;
@@ -97,27 +93,16 @@ fn parse_list(text: &str) -> Result<BTreeMap<String, String>, String> {
     Ok(out)
 }
 
-/// How the two libraries differ.
-#[derive(Default)]
-struct Differences {
-    /// What fails the run, a text each.
-    wrong: Vec<String>,
-    /// The internal compiled functions that differ, which does not.
-    internal: Vec<String>,
-}
-
-/// How the two libraries differ, given the names that may.
+/// How the two libraries differ, given the names that may: a text each.
 fn differences(
     stock: &Library,
     slean: &Library,
     allowed: &BTreeMap<String, String>,
-) -> Differences {
-    let mut out = Differences::default();
+) -> Vec<String> {
+    let mut out = Vec::new();
     let mut differs = |name: &str, text: String| {
-        if let Some(n) = name.strip_prefix(INTERNAL) {
-            out.internal.push(n.to_string());
-        } else if !allowed.contains_key(name) {
-            out.wrong.push(text);
+        if !allowed.contains_key(name) {
+            out.push(text);
         }
     };
     for (name, says) in stock {
@@ -132,7 +117,7 @@ fn differences(
     for name in slean.keys().filter(|n| !stock.contains_key(*n)) {
         differs(name, format!("{name}: only slean's library has it"));
     }
-    out.wrong.extend(
+    out.extend(
         allowed
             .keys()
             .filter(|n| stock.get(*n) == slean.get(*n))
@@ -188,16 +173,14 @@ pub fn check(
     let spec = slean.apply(toolchain::clean_env(Spec::new(&slean.bin, &dir)));
     let ours = dump(spec, &program, &dir.join("slean.txt"), "slean")?;
     let count = |kind: &str| stock.keys().filter(|n| n.starts_with(kind)).count();
-    let d = differences(&stock, &ours, &allowed);
+    let wrong = differences(&stock, &ours, &allowed);
     let compared = format!(
-        "library: {} constants ({} public to a `module` file), {} modules' imports, {} counts of an extension's entries, {} compiled functions other modules can call ({} of the {} internal ones differ)",
+        "library: {} constants ({} public to a `module` file), {} modules' imports, {} counts of an extension's entries, {} compiled functions",
         count("constant "),
         count("public constant "),
         count("imports "),
         count("entries "),
         count("function "),
-        d.internal.len(),
-        count(INTERNAL),
     );
     if count("constant ") < 100_000
         || count("public constant ") < 100_000
@@ -208,19 +191,19 @@ pub fn check(
             reference.name()
         ));
     }
-    if d.wrong.is_empty() {
+    if wrong.is_empty() {
         return Ok(format!(
             "{compared}: all as in {} ({} listed differences)",
             reference.name(),
             allowed.len()
         ));
     }
-    let more = d.wrong.len().saturating_sub(SHOWN);
+    let more = wrong.len().saturating_sub(SHOWN);
     Err(format!(
         "{compared}: {} differ from {}:\n{}{}",
-        d.wrong.len(),
+        wrong.len(),
         reference.name(),
-        d.wrong[..d.wrong.len().min(SHOWN)].join("\n"),
+        wrong[..wrong.len().min(SHOWN)].join("\n"),
         if more > 0 {
             format!("\n… and {more} more")
         } else {
@@ -233,7 +216,7 @@ pub fn check(
 mod tests {
     use super::*;
 
-    const STOCK: &str = "constant A.f\tA [] 1 def 2\nconstant A.t\tA [u] 3 theorem\nimports A\t#[Init]\nentries A Lean.simpExtension\t4\nentries A Lean.docStringExt\t9\nfunction A.f\tA (x : obj, @& y : obj) : obj\ninternal function A.f._lam_0\tA (a : obj, b : obj) : obj\npublic constant A.f\tA [] 1 axiom\npublic entries A Lean.docStringExt\t7\n";
+    const STOCK: &str = "constant A.f\tA [] 1 def 2\nconstant A.t\tA [u] 3 theorem\nimports A\t#[Init]\nentries A Lean.simpExtension\t4\nentries A Lean.docStringExt\t9\nfunction A.f\tA (x : obj, @& y : obj) : obj\nfunction A.f._lam_0\tA (a : obj, b : obj) : obj\npublic constant A.f\tA [] 1 axiom\npublic entries A Lean.docStringExt\t7\n";
 
     fn found(slean: &str, list: &str) -> Vec<String> {
         differences(
@@ -241,7 +224,6 @@ mod tests {
             &parse(slean).unwrap(),
             &parse_list(list).unwrap(),
         )
-        .wrong
     }
 
     /// spec 040 FR97: the same library passes; an extension slean reads on demand may be left out.
@@ -278,24 +260,13 @@ mod tests {
             // A compiled function's borrow mark, and two parameters of one type swapped.
             ("@& y", "y"),
             ("x : obj, @& y : obj", "@& y : obj, x : obj"),
+            // A lifted one's.
+            ("a : obj, b : obj", "b : obj, a : obj"),
         ] {
             let d = found(&STOCK.replace(from, to), "");
             assert_eq!(d.len(), 1, "{from}: {d:?}");
             assert!(d[0].contains("stock: ") && d[0].contains("slean: "));
         }
-    }
-
-    /// spec 040 FR97: a compiled function no other module can call is counted, not failed.
-    #[test]
-    fn an_internal_function_that_differs_is_counted() {
-        let swapped = STOCK.replace("a : obj, b : obj", "b : obj, a : obj");
-        let d = differences(
-            &parse(STOCK).unwrap(),
-            &parse(&swapped).unwrap(),
-            &BTreeMap::new(),
-        );
-        assert_eq!(d.wrong, Vec::<String>::new());
-        assert_eq!(d.internal, ["A.f._lam_0"]);
     }
 
     /// spec 040 FR97: a listed difference passes, a listed name that does not differ fails, and so does
