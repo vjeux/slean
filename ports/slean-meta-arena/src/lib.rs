@@ -28,6 +28,7 @@ pub mod discr;
 pub mod elab;
 pub mod elab_binders;
 pub mod elab_lval;
+mod elab_op;
 pub mod funinfo;
 pub mod grind;
 pub mod infer;
@@ -2469,6 +2470,15 @@ pub trait ArenaCtx: ReduceCtx {
     /// ...): the host may cache this struct once per overlay so `elab_term` interns zero names.
     fn elab_names(chk: &mut Checker<'_, Self>) -> crate::elab::ElabNames {
         crate::elab::ElabNames::intern(&mut chk.st)
+    }
+
+    /// `getDefaultInstances class`: the names of the default instances (`@[default_instance]`) of
+    /// `class`.
+    fn default_instances(_chk: &mut Checker<'_, Self>, _class: NameId) -> Vec<NameId>
+    where
+        Self: Sized,
+    {
+        Vec::new()
     }
 
     /// `getRecordedOption exponentiation.threshold` (`checkExponent`): the host records the read

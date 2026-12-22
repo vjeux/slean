@@ -997,8 +997,11 @@ fn infer_whnf_d<C: SimpHost>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
 /// reducible transparency would not unfold the definitions an assignment's type check meets), the
 /// type reduced by `whnfD` past its binders; then `mkAppMFinal`
 /// (instance arguments, which `synthAppInstances` resolves, are declined).
-fn mk_app_m<C: SimpHost>(chk: &mut Checker<'_, C>, c: &'static str, xs: &[ExprId]) -> R<ExprId> {
-    let n = name(chk, c);
+pub(crate) fn mk_const_app_m<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    n: NameId,
+    xs: &[ExprId],
+) -> R<ExprId> {
     let Some(info) = chk.find_or_load_const(n) else {
         return decline("mkAppM: an unknown constant");
     };
@@ -1068,6 +1071,12 @@ fn mk_app_m<C: SimpHost>(chk: &mut Checker<'_, C>, c: &'static str, xs: &[ExprId
         }
         Ok(e)
     })
+}
+
+/// [`mk_const_app_m`] of the constant named `c`.
+fn mk_app_m<C: SimpHost>(chk: &mut Checker<'_, C>, c: &'static str, xs: &[ExprId]) -> R<ExprId> {
+    let n = name(chk, c);
+    mk_const_app_m(chk, n, xs)
 }
 
 /// `simpLambda e`: `lambdaTelescopeDSimp` (each domain `dsimp`ed, then a variable for it:
@@ -4497,7 +4506,7 @@ fn synthesize_instance<C: SimpHost>(
 /// `hasAssignableMVar e` (Lean/Meta/HasAssignableMVar.lean): a metavariable at the context's
 /// depth (`MVarId.isAssignable`, whatever its kind: a synthetic opaque one of an outer depth is
 /// not, even under `assignSyntheticOpaque`), or an assignable universe metavariable.
-fn has_assignable_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+fn has_assignable_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
     if !chk.st.expr(e).has_mvar() {
         return false;
     }
@@ -4547,7 +4556,7 @@ fn has_assignable_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool
 }
 
 /// Whether the level mentions an assignable universe metavariable.
-fn level_assignable<C: SimpHost>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
+fn level_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
     match chk.st.level_view(l) {
         LevelView::MVar(_) => {
             crate::ensure_level_mvar(chk, l);

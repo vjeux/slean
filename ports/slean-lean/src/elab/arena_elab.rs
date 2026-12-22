@@ -30,7 +30,7 @@ use lean_types::prelude::*;
 use slean_init::core_data::init::prelude::{
     syntax_get_arg as get_arg, syntax_get_args as get_args, syntax_get_kind as get_kind,
 };
-use slean_meta_arena::elab::ElabTerm;
+use slean_meta_arena::elab::{ElabTerm, OpKind};
 use slean_term::{ExprId, NameId, TermsMut as _};
 
 type TermResult<T> = core::result::Result<T, lean_types::lean::exception::Exception>;
@@ -198,6 +198,11 @@ enum LoweredTerm {
         inner: Box<LoweredTerm>,
         info_idx: u32,
     },
+    /// A macro of an operator tree (`Op.toTree`'s `.macroExpansion`).
+    OpMacro {
+        inner: Box<LoweredTerm>,
+        info_idx: u32,
+    },
     TypeAscription {
         term: Box<LoweredTerm>,
         ty: Box<LoweredTerm>,
@@ -218,21 +223,10 @@ enum LoweredTerm {
         args: Vec<LoweredTerm>,
         info_idx: u32,
     },
-    BinOp {
+    Op {
+        kind: OpKind,
         f: Box<LoweredTerm>,
-        lhs: Box<LoweredTerm>,
-        rhs: Box<LoweredTerm>,
-        info_idx: u32,
-    },
-    BinRel {
-        f: Box<LoweredTerm>,
-        lhs: Box<LoweredTerm>,
-        rhs: Box<LoweredTerm>,
-        info_idx: u32,
-    },
-    UnOp {
-        f: Box<LoweredTerm>,
-        arg: Box<LoweredTerm>,
+        args: Vec<LoweredTerm>,
         info_idx: u32,
     },
     /// A variable of a binder of the term ([`binders`]), by its depth among the binders open.
@@ -376,6 +370,10 @@ impl LoweredTerm {
                 inner: Box::new(inner.to_arena(st, intern_name, fvars)),
                 info_idx: *info_idx,
             },
+            LoweredTerm::OpMacro { inner, info_idx } => ElabTerm::OpMacro {
+                inner: Box::new(inner.to_arena(st, intern_name, fvars)),
+                info_idx: *info_idx,
+            },
             LoweredTerm::TypeAscription { term, ty, info_idx } => ElabTerm::TypeAscription {
                 term: Box::new(term.to_arena(st, intern_name, fvars)),
                 ty: Box::new(ty.to_arena(st, intern_name, fvars)),
@@ -421,31 +419,18 @@ impl LoweredTerm {
                     .map(|t| Box::new(t.to_arena(st, intern_name, fvars))),
                 info_idx: *info_idx,
             },
-            LoweredTerm::BinOp {
+            LoweredTerm::Op {
+                kind,
                 f,
-                lhs,
-                rhs,
+                args,
                 info_idx,
-            } => ElabTerm::BinOp {
+            } => ElabTerm::Op {
+                kind: *kind,
                 f: Box::new(f.to_arena(st, intern_name, fvars)),
-                lhs: Box::new(lhs.to_arena(st, intern_name, fvars)),
-                rhs: Box::new(rhs.to_arena(st, intern_name, fvars)),
-                info_idx: *info_idx,
-            },
-            LoweredTerm::BinRel {
-                f,
-                lhs,
-                rhs,
-                info_idx,
-            } => ElabTerm::BinRel {
-                f: Box::new(f.to_arena(st, intern_name, fvars)),
-                lhs: Box::new(lhs.to_arena(st, intern_name, fvars)),
-                rhs: Box::new(rhs.to_arena(st, intern_name, fvars)),
-                info_idx: *info_idx,
-            },
-            LoweredTerm::UnOp { f, arg, info_idx } => ElabTerm::UnOp {
-                f: Box::new(f.to_arena(st, intern_name, fvars)),
-                arg: Box::new(arg.to_arena(st, intern_name, fvars)),
+                args: args
+                    .iter()
+                    .map(|a| a.to_arena(st, intern_name, fvars))
+                    .collect(),
                 info_idx: *info_idx,
             },
             LoweredTerm::LVals {
@@ -712,9 +697,7 @@ fn is_eligible_root_kind(kind: &Name) -> bool {
     kind == KIND_APP.get()
         || lval::is_proj(kind)
         || lval::is_pipe_proj(kind)
-        || kind == KIND_BINOP.get()
-        || kind == KIND_BINREL.get()
-        || kind == KIND_UNOP.get()
+        || op_kind(kind).is_some()
         || kind == KIND_ANONYMOUS_CTOR.get()
         || kind == KIND_STRUCT_INST.get()
         || kind == KIND_TYPE_ASCRIPTION.get()
@@ -813,7 +796,7 @@ impl LoweredTerm {
                     || args.iter().any(Self::has_univ_checkpoint)
             }
             Self::AppNamed { .. } | Self::Forall { .. } | Self::Let { .. } => true,
-            Self::Paren { inner, .. } => inner.has_univ_checkpoint(),
+            Self::Paren { inner, .. } | Self::OpMacro { inner, .. } => inner.has_univ_checkpoint(),
             Self::TypeAscription { term, ty, .. } => {
                 term.has_univ_checkpoint() || ty.has_univ_checkpoint()
             }
@@ -821,10 +804,9 @@ impl LoweredTerm {
                 domain.has_univ_checkpoint() || body.has_univ_checkpoint()
             }
             Self::AnonymousCtor { args, .. } => args.iter().any(Self::has_univ_checkpoint),
-            Self::BinOp { f, lhs, rhs, .. } | Self::BinRel { f, lhs, rhs, .. } => {
-                f.has_univ_checkpoint() || lhs.has_univ_checkpoint() || rhs.has_univ_checkpoint()
+            Self::Op { f, args, .. } => {
+                f.has_univ_checkpoint() || args.iter().any(Self::has_univ_checkpoint)
             }
-            Self::UnOp { f, arg, .. } => f.has_univ_checkpoint() || arg.has_univ_checkpoint(),
             Self::Fun { binders, body, .. } => {
                 body.has_univ_checkpoint() || binders.iter().any(|b| b.ty().has_univ_checkpoint())
             }
@@ -970,33 +952,10 @@ impl Lowered {
                     ::lean_obj::retype(crate::data::data::persistent_array::empty()),
                 )
             };
-            // The operator trees' own nodes: `Op.toExprCore`'s, for an operator or for a macro of
-            // the tree, with no expected type (`withTermInfoContext' .anonymous ref`).
-            let mut tree_nodes = vec![false; n];
-            // The operators resolved since the last leaf, by the record of the leaf after them:
-            // `Op.toTree` keeps the trees recorded so far with each leaf (`getResetInfoTrees`),
-            // the operators' `CompletionInfo.id`s (`resolveId?`) among them.
-            let mut op_heads: Vec<usize> = Vec::new();
-            let mut leaf_op_heads = rustc_hash::FxHashMap::<usize, Vec<usize>>::default();
-            for (i, info) in encoded_infos.iter().enumerate() {
-                tree_nodes[i] = lctx.op_slots.contains(&info.slot)
-                    || lctx.macro_slots.contains_key(&info.slot)
-                        && tree_nodes[..i].get(info.parent as usize) == Some(&true);
-                if info.head && info.transparent {
-                    op_heads.extend(completions.then_some(i));
-                } else if !op_heads.is_empty() && !tree_nodes[i] {
-                    leaf_op_heads.insert(i, std::mem::take(&mut op_heads));
-                }
-            }
             for i in (0..n).rev() {
                 let info = &encoded_infos[i];
                 let (info_idx, parent) = (info.slot, info.parent);
                 let mut my_children = std::mem::take(&mut children[i]);
-                let op_completions = leaf_op_heads.remove(&i).into_iter().flatten().rev();
-                let op_completions = op_completions.filter_map(|h| {
-                    let stx = lctx.info_stxs.get(encoded_infos[h].slot as usize)?;
-                    Some(completion_id(stx, encoded_infos[h].scope, &None))
-                });
                 if info.transparent || (!info.head && lctx.transparent_slots.contains(&info_idx)) {
                     // Its children, in their order, in its place among its parent's.
                     let siblings = if parent != u32::MAX && (parent as usize) < i {
@@ -1005,7 +964,10 @@ impl Lowered {
                         &mut roots
                     };
                     siblings.extend(my_children);
-                    siblings.extend(op_completions);
+                    // An operator (`resolveId?`): its completion leaf only.
+                    let op = lctx.info_stxs.get(info_idx as usize);
+                    let op = op.filter(|_| info.head && completions);
+                    siblings.extend(op.map(|stx| completion_id(stx, info.scope, &None)));
                     continue;
                 }
                 my_children.reverse();
@@ -1041,8 +1003,8 @@ impl Lowered {
                 };
                 let tree_opt = if let Some(sub_stx) = node_stx.as_ref() {
                     let et_opt = match &info.expected {
-                        Some(t) if !tree_nodes[i] => LOption::some(t.clone()),
-                        _ => LOption::none(),
+                        Some(t) => LOption::some(t.clone()),
+                        None => LOption::none(),
                     };
                     // Match `elabUsingElabFnsAux` -> `withTermInfoContext'` (`TermElabM.lean`):
                     // non-binder nodes record the syntax kind's registered term elaborator name
@@ -1143,10 +1105,9 @@ impl Lowered {
                     } else {
                         &mut roots
                     };
-                    // Built back to front: the completion leaves, pushed after, come first.
+                    // Built back to front: the completion leaf, pushed after, comes first.
                     siblings.push(tree);
                     siblings.extend(completion);
-                    siblings.extend(op_completions);
                 }
             }
             for root in roots.into_iter().rev() {
@@ -1420,7 +1381,7 @@ fn lower_syntax(
     }
     // An operator tree `elabTerm` elaborates: the operator elaborator's node (`Op.elabBinOp`)
     // around the tree's own (`Op.toExprCore`).
-    let op_node = (elab_term_node && ctx.info_enabled && is_op_kind(&cur_kind))
+    let op_node = (elab_term_node && ctx.info_enabled && op_kind(&cur_kind).is_some())
         .then(|| ctx.info_slot(&cur_stx));
 
     let Some(mut term) = lower_syntax_expanded(m, ctx, cur_stx, cur_kind, depth)? else {
@@ -1463,7 +1424,7 @@ fn lower_op_operand(
     for _ in 0..MAX_MACRO_STEPS {
         // `Op.toTree.go`'s own cases: `binop%` and `unop%` (`binrel%` is none of them, so a
         // relation inside a tree is a leaf, `elabTerm`'s macro scope and all).
-        if cur_kind == *KIND_BINOP.get() || cur_kind == *KIND_UNOP.get() {
+        if op_kind(&cur_kind).is_some_and(|k| k != OpKind::BinRel) {
             break;
         }
         // Match Lean's `Op.toTree.go` (`extra.rs:908`): unwrap `(e)` directly when it has no `·`,
@@ -1557,7 +1518,7 @@ fn lower_op_operand(
         return Ok(None);
     };
     for slot in macro_outer_slots.into_iter().rev() {
-        term = LoweredTerm::Paren {
+        term = LoweredTerm::OpMacro {
             inner: Box::new(term),
             info_idx: slot,
         };
@@ -1622,9 +1583,17 @@ pub(super) fn private_needs_lean(env: &LeanEnvironment, n: &Name) -> bool {
                 .is_some())
 }
 
-/// `binop%`, `binrel%` or `unop%`.
-fn is_op_kind(kind: &Name) -> bool {
-    kind == KIND_BINOP.get() || kind == KIND_BINREL.get() || kind == KIND_UNOP.get()
+/// The operator notation of the syntax kind `kind`.
+fn op_kind(kind: &Name) -> Option<OpKind> {
+    let kinds = [
+        (KIND_BINOP.get(), OpKind::BinOp),
+        (KIND_UNOP.get(), OpKind::UnOp),
+        (KIND_BINREL.get(), OpKind::BinRel),
+    ];
+    kinds
+        .into_iter()
+        .find(|(k, _)| kind == *k)
+        .map(|(_, op)| op)
 }
 
 fn lower_syntax_expanded(
@@ -1835,75 +1804,27 @@ fn lower_syntax_expanded(
         }));
     }
 
-    if cur_kind == *KIND_BINOP.get() {
+    if let Some(kind) = op_kind(&cur_kind) {
         if !ctx.synthetic_mvars_empty {
             return Ok(None);
         }
         let fn_stx = arg_at(&cur_stx, 1);
-        let lhs_stx = arg_at(&cur_stx, 2);
-        let rhs_stx = arg_at(&cur_stx, 3);
         let fn_kind = get_kind(fn_stx.clone());
         let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, false)? else {
             return Ok(None);
         };
-        let Some(lhs) = lower_op_operand(m, ctx, &lhs_stx, depth + 1)? else {
-            return Ok(None);
-        };
-        let Some(rhs) = lower_op_operand(m, ctx, &rhs_stx, depth + 1)? else {
-            return Ok(None);
-        };
-        let info_idx = ctx.op_slot(&cur_stx);
-        return Ok(Some(LoweredTerm::BinOp {
-            f: Box::new(f),
-            lhs: Box::new(lhs),
-            rhs: Box::new(rhs),
-            info_idx,
-        }));
-    }
-
-    if cur_kind == *KIND_BINREL.get() {
-        if !ctx.synthetic_mvars_empty {
-            return Ok(None);
+        let mut args = Vec::with_capacity(2);
+        for arg in get_args(&cur_stx).iter().skip(2) {
+            let Some(arg) = lower_op_operand(m, ctx, arg, depth + 1)? else {
+                return Ok(None);
+            };
+            args.push(arg);
         }
-        let fn_stx = arg_at(&cur_stx, 1);
-        let lhs_stx = arg_at(&cur_stx, 2);
-        let rhs_stx = arg_at(&cur_stx, 3);
-        let fn_kind = get_kind(fn_stx.clone());
-        let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, false)? else {
-            return Ok(None);
-        };
-        let Some(lhs) = lower_op_operand(m, ctx, &lhs_stx, depth + 1)? else {
-            return Ok(None);
-        };
-        let Some(rhs) = lower_op_operand(m, ctx, &rhs_stx, depth + 1)? else {
-            return Ok(None);
-        };
         let info_idx = ctx.op_slot(&cur_stx);
-        return Ok(Some(LoweredTerm::BinRel {
+        return Ok(Some(LoweredTerm::Op {
+            kind,
             f: Box::new(f),
-            lhs: Box::new(lhs),
-            rhs: Box::new(rhs),
-            info_idx,
-        }));
-    }
-
-    if cur_kind == *KIND_UNOP.get() {
-        if !ctx.synthetic_mvars_empty {
-            return Ok(None);
-        }
-        let fn_stx = arg_at(&cur_stx, 1);
-        let arg_stx = arg_at(&cur_stx, 2);
-        let fn_kind = get_kind(fn_stx.clone());
-        let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, false)? else {
-            return Ok(None);
-        };
-        let Some(arg) = lower_op_operand(m, ctx, &arg_stx, depth + 1)? else {
-            return Ok(None);
-        };
-        let info_idx = ctx.op_slot(&cur_stx);
-        return Ok(Some(LoweredTerm::UnOp {
-            f: Box::new(f),
-            arg: Box::new(arg),
+            args,
             info_idx,
         }));
     }

@@ -46,6 +46,17 @@ pub enum ElabLevel {
     Hole,
 }
 
+/// An operator notation the native elaborator takes ([`ElabTerm::Op`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpKind {
+    /// `binop% f lhs rhs`.
+    BinOp,
+    /// `unop% f arg`.
+    UnOp,
+    /// `binrel% f lhs rhs`: typed without the expected type.
+    BinRel,
+}
+
 /// A surface term lowered from Lean `Syntax` for end-to-end elaboration inside `slean-meta-arena`.
 #[derive(Clone, Debug)]
 pub enum ElabTerm {
@@ -153,6 +164,14 @@ pub enum ElabTerm {
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
     },
+    /// A macro Lean's `Op.toTree` expands inside an operator tree (`.macroExpansion`): an operand
+    /// of `binop%`, `unop%` or `binrel%`, never a term of its own.
+    OpMacro {
+        /// What the operand expands to.
+        inner: Box<ElabTerm>,
+        /// Syntax slot of the operand before its expansion (`NO_INFO` when unused).
+        info_idx: u32,
+    },
     /// Type ascription `(term : ty)`.
     TypeAscription {
         /// Ascribed expression.
@@ -187,37 +206,16 @@ pub enum ElabTerm {
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
     },
-    /// Binary operator `binop% f lhs rhs` (homogeneous fast path; heterogeneous coercions decline).
-    BinOp {
-        /// Operator function (e.g., `HAdd.hAdd`, `HMul.hMul`).
+    /// An operator notation (`binop% f lhs rhs`, `unop% f arg`, `binrel% f lhs rhs`), which
+    /// elaborates its operands' tree together (`Lean.Elab.Term.Op`).
+    Op {
+        /// The notation.
+        kind: OpKind,
+        /// The operator (`HAdd.hAdd`, `Neg.neg`, `Eq`).
         f: Box<ElabTerm>,
-        /// Left operand.
-        lhs: Box<ElabTerm>,
-        /// Right operand.
-        rhs: Box<ElabTerm>,
-        /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
-        info_idx: u32,
-    },
-    /// Binary relation `binrel% f lhs rhs` (e.g., `=`, `<`, `≤`, `∈`, `==`): elaborates operands
-    /// without the relation's expected type (`Prop`/`Bool`), unifies operand types best-effort,
-    /// and applies `f` to `(lhs, rhs)` against `expected_ty`.
-    BinRel {
-        /// Relation function (e.g., `Eq`, `LT.lt`, `LE.le`, `Membership.mem`, `BEq.beq`).
-        f: Box<ElabTerm>,
-        /// Left operand.
-        lhs: Box<ElabTerm>,
-        /// Right operand.
-        rhs: Box<ElabTerm>,
-        /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
-        info_idx: u32,
-    },
-    /// Unary operator `unop% f arg`.
-    UnOp {
-        /// Operator function (e.g., `Neg.neg`).
-        f: Box<ElabTerm>,
-        /// Operand.
-        arg: Box<ElabTerm>,
-        /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
+        /// Its operands.
+        args: Vec<ElabTerm>,
+        /// Caller-assigned syntax slot of the notation (`NO_INFO` when unused).
         info_idx: u32,
     },
     /// A variable of a binder the session opened ([`crate::elab_binders`]), by its depth among
@@ -359,6 +357,8 @@ pub struct ElabNames {
     pub out_param: NameId,
     /// `Lean.Internal.coeM`
     pub coe_m: NameId,
+    /// `CoeT`
+    pub coe_t: NameId,
     /// `semiOutParam`
     pub semi_out_param: NameId,
     /// `a._@._internal._hyg.0` — Lean's exact arrow binder name (`addMacroScope `_internal `a 0`).
@@ -382,6 +382,7 @@ impl ElabNames {
             opt_param: st.mk_name_from_dotted("optParam"),
             out_param: st.mk_name_from_dotted("outParam"),
             coe_m: st.mk_name_from_dotted("Lean.Internal.coeM"),
+            coe_t: st.mk_name_from_dotted("CoeT"),
             semi_out_param: st.mk_name_from_dotted("semiOutParam"),
             arrow_binder,
         }
@@ -481,13 +482,6 @@ pub struct ElabState {
     /// The pending instances a synthesis pass here assigned (Lean's `synthesizeSyntheticMVars`
     /// drops them from its pending list): not registered for Lean.
     pending_done: crate::FxHashSet<ExprId>,
-    /// Set while an operator tree's own operand (`binop%`/`unop%`, which `Op.toTree`'s `go`
-    /// takes into the same tree) is elaborated: that operand's tree is its parent's.
-    op_child: bool,
-    /// The instances the operator tree being elaborated left pending itself (`ElabState::pending`
-    /// places): its literal leaves' and its operator applications', which Lean's `toTree` does not
-    /// have pending yet ([`synthesize_pending_not_owned`]).
-    tree_owned: crate::FxHashSet<usize>,
     /// Where the innermost `withSynthesize`/`withSynthesizeLight` scope's pending instances start
     /// (`ElabState::pending` places): Lean's scope sets the outer ones aside, so its
     /// `synthesizeSyntheticMVars` calls see only those made inside it.
@@ -528,8 +522,6 @@ impl ElabState {
             inst_failed: Vec::new(),
             pending: Vec::new(),
             pending_done: crate::FxHashSet::default(),
-            op_child: false,
-            tree_owned: crate::FxHashSet::default(),
             scope_from: 0,
             infos: Vec::new(),
             info_stack: Vec::new(),
@@ -551,8 +543,6 @@ impl ElabState {
             inst_failed: Vec::new(),
             pending: Vec::new(),
             pending_done: crate::FxHashSet::default(),
-            op_child: false,
-            tree_owned: crate::FxHashSet::default(),
             scope_from: 0,
             infos: Vec::new(),
             info_stack: Vec::new(),
@@ -647,12 +637,6 @@ impl ElabState {
         self.inst_mvars.len()
     }
 
-    /// The instances left pending so far (where [`synthesize_pending_insts`] starts for those left
-    /// after).
-    pub(crate) fn pending_count(&self) -> usize {
-        self.pending.len()
-    }
-
     /// Opens a `withSynthesize` scope ([`ElabState::scope_from`]): the enclosing scope's start, which
     /// [`ElabState::leave_synth_scope`] puts back.
     pub(crate) fn enter_synth_scope(&mut self) -> usize {
@@ -668,14 +652,6 @@ impl ElabState {
     /// enclosing scope's (Lean's `s.pendingMVars ++ pendingMVarsSaved`, the order kept).
     pub(crate) fn leave_synth_scope(&mut self, outer: usize) {
         self.scope_from = outer;
-    }
-
-    /// The instances left pending from `from` on are the current operator tree's own
-    /// ([`ElabState::tree_owned`]).
-    fn own_pending_from(&mut self, from: usize) {
-        for k in from..self.pending.len() {
-            self.tree_owned.insert(k);
-        }
     }
 
     /// Whether `m` is an instance left pending for Lean ([`ElabState::pending`]) that no synthesis
@@ -767,7 +743,11 @@ impl ElabState {
     }
 
     #[inline]
-    fn enter_info(&mut self, info_idx: u32, expected_ty: Option<ExprId>) -> Option<usize> {
+    pub(crate) fn enter_info(
+        &mut self,
+        info_idx: u32,
+        expected_ty: Option<ExprId>,
+    ) -> Option<usize> {
         if !self.record_info || info_idx == NO_INFO {
             return None;
         }
@@ -788,40 +768,35 @@ impl ElabState {
         Some(idx)
     }
 
-    /// The records from `mid` on moved before those from `start` to `mid` (parents renumbered):
-    /// an operand elaborated after another but whose info comes first, as Lean records it.
-    fn move_infos_before(&mut self, start: usize, mid: usize) {
-        let end = self.infos.len();
-        if !self.record_info || start >= mid || mid >= end {
-            return;
-        }
-        let (a, b) = (mid - start, end - mid);
-        let renumber = |i: u32| -> u32 {
-            let i = i as usize;
-            if i < start || i >= end {
-                i as u32
-            } else if i < mid {
-                (i + b) as u32
-            } else {
-                (i - a) as u32
-            }
-        };
-        for rec in &mut self.infos[start..] {
-            if rec.parent != u32::MAX {
-                rec.parent = renumber(rec.parent);
-            }
-        }
-        self.infos[start..].rotate_left(a);
+    /// The number of info records so far (where [`ElabState::take_infos_from`] starts).
+    pub(crate) fn info_count(&self) -> usize {
+        self.infos.len()
     }
 
-    /// The innermost open node, `info_idx`'s, made [`ElabInfoRecord::transparent`].
-    fn make_open_transparent(&mut self, info_idx: u32) {
-        if let Some(&i) = self.info_stack.last() {
-            let rec = &mut self.infos[i as usize];
-            if rec.info_idx == info_idx {
-                rec.transparent = true;
-            }
+    /// `getResetInfoTrees`: the info recorded from `start` on in the open node, taken out, each
+    /// record's parent counted from there (`u32::MAX`: a root).
+    pub(crate) fn take_infos_from(&mut self, start: usize) -> Vec<ElabInfoRecord> {
+        let mut infos = self.infos.split_off(start);
+        let start = start as u32;
+        for i in &mut infos {
+            let inside = i.parent != u32::MAX && i.parent >= start;
+            i.parent = if inside { i.parent - start } else { u32::MAX };
         }
+        infos
+    }
+
+    /// Info taken out by [`ElabState::take_infos_from`] recorded here, its roots in the open node.
+    pub(crate) fn put_infos(&mut self, infos: Vec<ElabInfoRecord>) {
+        let at = self.infos.len() as u32;
+        let open = self.info_stack.last().copied().unwrap_or(u32::MAX);
+        self.infos.extend(infos.into_iter().map(|mut i| {
+            i.parent = if i.parent == u32::MAX {
+                open
+            } else {
+                i.parent + at
+            };
+            i
+        }));
     }
 
     /// [`ElabInfoRecord::expansion`]'s application node, entered like [`Self::enter_info`].
@@ -843,7 +818,7 @@ impl ElabState {
     }
 
     #[inline]
-    fn leave_info(&mut self, slot: Option<usize>, res: &R<ExprId>) {
+    pub(crate) fn leave_info(&mut self, slot: Option<usize>, res: &R<ExprId>) {
         if let Some(idx) = slot {
             self.info_stack.pop();
             if let Ok(e) = *res {
@@ -1020,9 +995,6 @@ fn compound_info_idx(term: &ElabTerm) -> u32 {
         | ElabTerm::Arrow { info_idx, .. }
         | ElabTerm::AnonymousCtor { info_idx, .. }
         | ElabTerm::StructInst { info_idx, .. }
-        | ElabTerm::BinOp { info_idx, .. }
-        | ElabTerm::BinRel { info_idx, .. }
-        | ElabTerm::UnOp { info_idx, .. }
         | ElabTerm::Fun { info_idx, .. }
         | ElabTerm::Forall { info_idx, .. }
         | ElabTerm::Let { info_idx, .. }
@@ -1395,151 +1367,14 @@ fn elab_term_inner<C: ArenaCtx>(
             es.leave_synth_scope(outer_scope);
             Ok(e)
         }
-        ElabTerm::BinOp {
+        ElabTerm::Op {
+            kind: OpKind::BinRel,
             f,
-            lhs,
-            rhs,
+            args,
             info_idx,
-        } => {
-            // The tree's root, which opens the tree's own pending instances
-            // ([`synthesize_pending_not_owned`]).
-            let root = !std::mem::take(&mut es.op_child);
-            let outer_owned = root.then(|| std::mem::take(&mut es.tree_owned));
-            let f_expr = elab_op_head(chk, es, f)?;
-            // `analyze`'s `(← instantiateMVars expectedType).cleanupAnnotations`.
-            let unwrap_concrete =
-                |chk: &mut Checker<'_, C>, es: &ElabState, ty: ExprId| -> Option<ExprId> {
-                    let t = inst(chk, ty);
-                    let t = cleanup_annotations(chk, &es.names, t);
-                    (!chk.st.expr(t).has_mvar()).then_some(t)
-                };
-            let concrete_et = expected_ty.and_then(|et| unwrap_concrete(chk, es, et));
-            let lhs_poly = is_binop_poly(lhs);
-            let rhs_poly = is_binop_poly(rhs);
-            let (lhs_e, rhs_e) = match (lhs_poly, rhs_poly) {
-                (true, true) => {
-                    let le = elab_op_operand(chk, es, lhs, concrete_et, true)?;
-                    let re = elab_op_operand(chk, es, rhs, concrete_et, true)?;
-                    (le, re)
-                }
-                // `analyze`'s maximal type, which the numeral takes (`applyCoe`): the expected
-                // type when it is known (`nextMacroScope : MacroScope := firstFrontendMacroScope
-                // + 1`'s numeral is a `MacroScope`, though `firstFrontendMacroScope` is a `Nat`),
-                // otherwise the other operand's type, its annotations peeled.
-                (false, true) => {
-                    let le = elab_op_operand(chk, es, lhs, None, false)?;
-                    let lt = infer::infer_type(chk, le)?;
-                    let rhs_et = concrete_et.or_else(|| unwrap_concrete(chk, es, lt));
-                    let re = elab_op_operand(chk, es, rhs, rhs_et, true)?;
-                    (le, re)
-                }
-                (true, false) => {
-                    let start = es.infos.len();
-                    let re = elab_op_operand(chk, es, rhs, None, false)?;
-                    let mid = es.infos.len();
-                    let rt = infer::infer_type(chk, re)?;
-                    let lhs_et = concrete_et.or_else(|| unwrap_concrete(chk, es, rt));
-                    let le = elab_op_operand(chk, es, lhs, lhs_et, true)?;
-                    // `toTree` elaborates the leaves left to right: the info of `lhs` first.
-                    es.move_infos_before(start, mid);
-                    (le, re)
-                }
-                (false, false) => {
-                    let le = elab_op_operand(chk, es, lhs, None, false)?;
-                    let re = elab_op_operand(chk, es, rhs, None, false)?;
-                    (le, re)
-                }
-            };
-            if root {
-                synthesize_pending_not_owned(chk, es)?;
-            }
-            // Match `Lean.Elab.Term.Op.elabOp` (`extra.rs`): when the two operands do not share a
-            // common type (e.g. `dir / "idx"` with `FilePath` and `String`, where `Div FilePath`
-            // and `Coe String FilePath` coerce `"idx"` to `FilePath` before `HDiv FilePath String`),
-            // or when `concrete_et` differs from the operands' type (e.g. `(a + b : Int)` over
-            // `Nat` operands), decline so `extra.rs` runs `findMaxType` + `applyCoe` identically.
-            let lt_raw = infer::infer_type(chk, lhs_e)?;
-            let lt = inst(chk, lt_raw);
-            let rt_raw = infer::infer_type(chk, rhs_e)?;
-            let rt = inst(chk, rt_raw);
-            // If either operand's type still has an unassigned metavariable (e.g. `fun bs a =>
-            // a * bs` in `as.foldl (init := bs) ...`, `tests/elab/hmul2.lean:52`), decline instead
-            // of equating `lt` and `rt`, which would spuriously assign `?α := Array α` before
-            // later arguments constrain `?α` and heterogeneous `@[default_instance]` HMul runs.
-            if chk.st.expr(lt).has_mvar() || chk.st.expr(rt).has_mvar() {
-                return decline("binop: operand type contains metavariable");
-            }
-            let cp_op = chk.ctx.mctx().checkpoint();
-            if !matches!(defeq::is_def_eq(chk, lt, rt), Ok(true)) {
-                chk.ctx.mctx_mut().rollback(cp_op);
-                return decline("binop: heterogeneous operand types");
-            }
-            if let Some(et) = concrete_et {
-                let cp_et = chk.ctx.mctx().checkpoint();
-                if !matches!(defeq::is_def_eq(chk, lt, et), Ok(true)) {
-                    chk.ctx.mctx_mut().rollback(cp_et);
-                    return decline("binop: expected type differs from operand type");
-                }
-            } else if let Some(et) = expected_ty {
-                // `analyze` starts from the expected type when it is known, metavariables and
-                // all, and compares the operands' types with it under `withNewMCtxDepth`.
-                let t = inst(chk, et);
-                let t = cleanup_annotations(chk, &es.names, t);
-                if !is_unknown_type(chk, t) && t != lt {
-                    return decline("binop: expected type Lean's analyze compares through hasCoe");
-                }
-            }
-            let app_from = es.pending_count();
-            let e =
-                elab_app_pre_elab_args(chk, es, f_expr, &[lhs_e, rhs_e], expected_ty, *info_idx)?;
-            es.own_pending_from(app_from);
-            if let Some(outer) = outer_owned {
-                es.tree_owned = outer;
-            }
-            Ok(e)
-        }
-        ElabTerm::BinRel {
-            f,
-            lhs,
-            rhs,
-            info_idx,
-        } => {
-            let f_expr = elab_op_head(chk, es, f)?;
-            // `elabBinRelCore` runs under `withSynthesizeLight`: the instances its operands leave
-            // pending (literals' and applications') are synthesized at its end.
-            // `withSynthesizeLight`'s scope: the instances pending before it are set aside.
-            let outer_scope = es.enter_synth_scope();
-            let pending_from = es.scope_from;
-            // `toTree lhs`, then `toTree rhs`, each ending with `synthesizeSyntheticMVars`
-            // ([`synthesize_pending_not_owned`]): an operator side is in the relation's tree.
-            let outer_owned = std::mem::take(&mut es.tree_owned);
-            let le = elab_op_operand(chk, es, lhs, None, false)?;
-            synthesize_pending_not_owned(chk, es)?;
-            let re = elab_op_operand(chk, es, rhs, None, false)?;
-            synthesize_pending_not_owned(chk, es)?;
-            let lt_raw = infer::infer_type(chk, le)?;
-            let lt = inst(chk, lt_raw);
-            let rt_raw = infer::infer_type(chk, re)?;
-            let rt = inst(chk, rt_raw);
-            if !op_types_comparable(chk, &es.names, lt, rt) {
-                return decline("binrel: operand types Lean's analyze compares through hasCoe");
-            }
-            // `analyze` finds no maximal type when both sides' types are unknown: the default
-            // path applies the relation to the two sides with no operator tree node, against the
-            // expected type (`elabAppArgs f … expectedType?`). Otherwise `toExprCore`'s `mkBinOp`
-            // applies it with none (`expectedType? := none`), and nothing unifies the result with
-            // the expected type.
-            let default_path = is_unknown_type(chk, lt) && is_unknown_type(chk, rt);
-            if default_path {
-                es.make_open_transparent(*info_idx);
-            }
-            let app_et = if default_path { expected_ty } else { None };
-            let e = elab_app_pre_elab_args(chk, es, f_expr, &[le, re], app_et, *info_idx)?;
-            synthesize_pending_insts(chk, es, pending_from, true)?;
-            es.tree_owned = outer_owned;
-            es.leave_synth_scope(outer_scope);
-            Ok(e)
-        }
+        } => crate::elab_op::elab_bin_rel(chk, es, f, args, *info_idx, expected_ty),
+        ElabTerm::Op { .. } => crate::elab_op::elab_op(chk, es, term, expected_ty),
+        ElabTerm::OpMacro { .. } => decline("elab_term: an operator tree's macro on its own"),
         ElabTerm::Expr { id } => Ok(*id),
         ElabTerm::Bound { idx, info_idx } => {
             let id = es.bound(*idx)?;
@@ -1617,55 +1452,6 @@ fn elab_term_inner<C: ArenaCtx>(
             };
             crate::elab_lval::elab_lvals(chk, es, f, lvals, args, expected_ty, *info_idx)
         }
-        ElabTerm::UnOp { f, arg, info_idx } => {
-            // The tree's root ([`synthesize_pending_not_owned`]).
-            let root = !std::mem::take(&mut es.op_child);
-            let outer_owned = root.then(|| std::mem::take(&mut es.tree_owned));
-            let f_expr = elab_op_head(chk, es, f)?;
-            // `Op.elabOp` on `unop% f arg` (src/Lean/Elab/Extra.lean): the operand elaborated as a
-            // leaf, without the expected type (`toTree`, the literals as `binop%`'s here, their
-            // instances left pending: [`elab_binop_operand`]); `analyze` compares the expected type
-            // with the operand's type under `withNewMCtxDepth`, through `hasCoe` when they differ
-            // there ([`op_types_comparable`]); then `mkUnOp f leaf` elaborates the application with
-            // no expected type, so `f`'s implicit arguments come from the operand's type, not from
-            // the expected type, whose universes may be in another order (Mathlib's
-            // `HomotopyCofiber`: `-𝟙 F` in `biprod.lift (𝟙 F) (-𝟙 F)`); finally
-            // `ensureHasType expectedType? result`. An operand whose type the expected type does not
-            // match takes `applyCoe`'s coercion: declined.
-            // `analyze`'s `cleanupAnnotations` (an `@& Int` parameter's `mdata` peeled too).
-            let et = expected_ty.map(|et| {
-                let t = inst(chk, et);
-                cleanup_annotations(chk, &es.names, t)
-            });
-            let concrete_et = et.filter(|t| !chk.st.expr(*t).has_mvar());
-            let arg_e = if is_binop_poly(arg) {
-                elab_op_operand(chk, es, arg, concrete_et, true)?
-            } else {
-                elab_op_operand(chk, es, arg, None, false)?
-            };
-            if root {
-                synthesize_pending_not_owned(chk, es)?;
-            }
-
-            let at_raw = infer::infer_type(chk, arg_e)?;
-            let at = inst(chk, at_raw);
-            if chk.st.expr(at).has_expr_mvar() {
-                return decline("unop: operand type contains metavariable");
-            }
-            if let Some(et) = et
-                && !is_unknown_type(chk, et)
-                && !op_types_comparable(chk, &es.names, et, at)
-            {
-                return decline("unop: expected type differs from operand type");
-            }
-            let app_from = es.pending_count();
-            let e = elab_app_pre_elab_args(chk, es, f_expr, &[arg_e], expected_ty, *info_idx)?;
-            es.own_pending_from(app_from);
-            if let Some(outer) = outer_owned {
-                es.tree_owned = outer;
-            }
-            Ok(e)
-        }
     }
 }
 
@@ -1684,107 +1470,9 @@ fn arg_expected_type<C: ArenaCtx>(
     }
 }
 
-/// spec 027 FR28: an operand of `binop%` that the tree types (`et`: the other operand's type, or
-/// the expected type). `Lean.Elab.Term.Op.toTree`'s `processLeaf` (`extra.rs`) elaborates every
-/// leaf with no expected type, so a numeral `n` there is `@OfNat.ofNat ?α n ?inst` with `?inst`
-/// left pending (`mkInstMVar` finds its type unknown), and `applyCoe`'s
-/// `isDefEqGuarded maxType ?α` then assigns `?α` alone: the instance waits for Lean's next
-/// `synthesizeSyntheticMVars`, and what looks at the term before that sees it. `mkInstanceName`
-/// abstracts it over the instance's binders (`mkForallFVars`), so
-/// `instance {p} [Fact p.Prime] : HasEnoughRootsOfUnity (ZMod p) (p - 1)` leaves `[Fact p.Prime]`
-/// out of its name. A numeral (or a parenthesized one) is elaborated that way, then its type is
-/// unified with `et`; any other operand is elaborated against `et`.
-fn elab_binop_operand<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    t: &ElabTerm,
-    et: Option<ExprId>,
-) -> R<ExprId> {
-    if !is_numeral_leaf(t) {
-        return elab_term_go(chk, es, t, et);
-    }
-    let e = elab_term_go(chk, es, t, None)?;
-    if let Some(et) = et {
-        let ty_raw = infer::infer_type(chk, e)?;
-        let ty = inst(chk, ty_raw);
-        let cp = chk.ctx.mctx().checkpoint();
-        if !matches!(defeq::is_def_eq(chk, et, ty), Ok(true)) {
-            chk.ctx.mctx_mut().rollback(cp);
-            return decline("binop: a numeral operand's type does not unify with the tree's");
-        }
-    }
-    Ok(e)
-}
-
-/// Whether `t` is a numeral, possibly parenthesized (`processLeaf` elaborates `(n)` as `n`).
-fn is_numeral_leaf(t: &ElabTerm) -> bool {
-    match t {
-        ElabTerm::NatLit { .. } => true,
-        ElabTerm::Paren { inner, .. } => is_numeral_leaf(inner),
-        _ => false,
-    }
-}
-
-/// `isUnknown` of `Lean.Elab.Term.Op.analyze` (`extra.rs`): whether the type `t` (instantiated) is
-/// headed by a metavariable, which `analyze` leaves out of the max type (no `hasCoe`).
-fn is_unknown_type<C: ArenaCtx>(chk: &Checker<'_, C>, mut t: ExprId) -> bool {
-    loop {
-        match chk.st.expr_view(t) {
-            ExprView::MVar(_) => return true,
-            ExprView::App(f, _) => t = f,
-            ExprView::Let(_, _, _, b, _) => t = b,
-            ExprView::MData(_, e) => t = e,
-            _ => return false,
-        }
-    }
-}
-
-/// spec 027 FR28: whether two types (instantiated) an operator's tree compares (`binrel%`'s
-/// operands, or `unop%`'s operand and expected type) are comparable
-/// the way `Lean.Elab.Term.Op.analyze` (`extra.rs`) finds them without asking `hasCoe`: the same
-/// term, one of unknown type that unifies with the other ([`is_unknown_type`]), or
-/// definitionally equal with no metavariable in either. Lean compares the operands'
-/// types under `withNewMCtxDepth` (assigning none of the term's metavariables) and, when they
-/// differ there, calls `hasCoe`, whose `coerceSimple?` expands the coercion it finds and records
-/// that coercion's module as an extra module use (`expandCoe`), whether or not a coercion is then
-/// inserted: `card o₁ ≤ card o₂` over `{o₁ o₂ : OrderType}`, whose types differ by universe
-/// metavariables only, records `Init.Coe` (the identity `instCoeT`). When this is false the native
-/// operator declines, so that Lean's elaborator runs `analyze`, `hasCoe` and `applyCoe`.
-fn op_types_comparable<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    names: &ElabNames,
-    lt: ExprId,
-    rt: ExprId,
-) -> bool {
-    if lt == rt {
-        return true;
-    }
-    // An operand of unknown type (a numeral's `?α`) is left out of `analyze`'s comparison, and
-    // `applyCoe` unifies it with the other's (`isDefEqGuarded maxType type`), no `hasCoe` asked:
-    // unify the two here (a failure being where Lean coerces). The maximal type is the known
-    // side's `withReducible whnf`: its metadata and `optParam` peeled (`den : Nat := 1`'s
-    // `optParam Nat 1` gives the numeral of `den ≠ 0` the type `Nat`).
-    let (l_unknown, r_unknown) = (is_unknown_type(chk, lt), is_unknown_type(chk, rt));
-    let unknown = l_unknown || r_unknown;
-    if !unknown && (chk.st.expr(lt).has_mvar() || chk.st.expr(rt).has_mvar()) {
-        return false;
-    }
-    let (lt, rt) = match (l_unknown, r_unknown) {
-        (true, false) => (lt, cleanup_annotations(chk, names, rt)),
-        (false, true) => (cleanup_annotations(chk, names, lt), rt),
-        _ => (lt, rt),
-    };
-    let cp = chk.ctx.mctx().checkpoint();
-    let comparable = matches!(defeq::is_def_eq(chk, lt, rt), Ok(true));
-    if !comparable {
-        chk.ctx.mctx_mut().rollback(cp);
-    }
-    comparable
-}
-
 /// `Expr.cleanupAnnotations`: metadata and `optParam`/`autoParam`/`outParam` wrappers peeled,
 /// as often as they nest.
-fn cleanup_annotations<C: ArenaCtx>(
+pub(crate) fn cleanup_annotations<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     names: &ElabNames,
     mut t: ExprId,
@@ -1803,69 +1491,6 @@ fn cleanup_annotations<C: ArenaCtx>(
         if t == before {
             return t;
         }
-    }
-}
-
-/// An operand of `binop%`/`unop%`: [`elab_binop_operand`] against `et` when `typed` (a numeral,
-/// hole or operator the tree types), else elaborated with no expected type; an operator operand
-/// marked as its tree's ([`ElabState::op_child`]).
-fn elab_op_operand<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    t: &ElabTerm,
-    et: Option<ExprId>,
-    typed: bool,
-) -> R<ExprId> {
-    es.op_child = is_op_tree_node(t);
-    let from = es.pending_count();
-    let r = if typed {
-        elab_binop_operand(chk, es, t, et)
-    } else {
-        elab_term_go(chk, es, t, None)
-    };
-    es.op_child = false;
-    // A literal leaf's instance is the tree's own (an operator operand's own are noted where they
-    // are made).
-    if typed && !is_op_tree_node(t) {
-        es.own_pending_from(from);
-    }
-    r
-}
-
-/// `Op.toTree`'s `resolveId? f`: the operator's head, with its `CompletionInfo.id` and no
-/// `TermInfo` ([`ElabState::record_op_head`]).
-fn elab_op_head<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    f: &ElabTerm,
-) -> R<ExprId> {
-    let e = match f {
-        ElabTerm::FVar { id, .. } => *id,
-        ElabTerm::Const { name, levels, .. } => {
-            elab_const_head_elab(chk, *name, levels.as_deref())?
-        }
-        other => elab_term_go(chk, es, other, None)?,
-    };
-    if let ElabTerm::FVar { info_idx, .. } | ElabTerm::Const { info_idx, .. } = f {
-        es.record_op_head(*info_idx, e);
-    }
-    Ok(e)
-}
-
-/// Whether `Op.toTree`'s `go` takes `t` into the tree it is in (`binop%`, `unop%`, parenthesized).
-fn is_op_tree_node(t: &ElabTerm) -> bool {
-    match t {
-        ElabTerm::BinOp { .. } | ElabTerm::UnOp { .. } => true,
-        ElabTerm::Paren { inner, .. } => is_op_tree_node(inner),
-        _ => false,
-    }
-}
-
-fn is_binop_poly(t: &ElabTerm) -> bool {
-    match t {
-        ElabTerm::NatLit { .. } | ElabTerm::Hole { .. } | ElabTerm::BinOp { .. } => true,
-        ElabTerm::Paren { inner, .. } => is_binop_poly(inner),
-        _ => false,
     }
 }
 
@@ -2906,10 +2531,10 @@ fn is_out_param_of<C: ArenaCtx>(
     false
 }
 
-/// Applies `f` to already-elaborated positional arguments `pre_args` (used by `BinOp`), inserting
+/// Applies `f` to already-elaborated positional arguments `pre_args` (an operator's), inserting
 /// implicit and instance-implicit metavariables, checking each argument type via `isDefEq`, running
 /// best-effort instance synthesis, and unifying with `expected_ty`.
-fn elab_app_pre_elab_args<C: ArenaCtx>(
+pub(crate) fn elab_app_pre_elab_args<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
     mut f: ExprId,
@@ -3300,7 +2925,7 @@ fn pending_resolved(es: &ElabState, k: usize) -> bool {
 }
 
 /// `synthesizeSyntheticMVars` over the instances left pending from `from` on
-/// ([`ElabState::pending_count`]), in the order they were registered, while one gets assigned;
+/// (a place in `ElabState::pending`), in the order they were registered, while one gets assigned;
 /// with `all`, a `withSynthesize` point that declines when one stays pending (where Lean's
 /// `postpone := .partial` keeps it).
 pub(crate) fn synthesize_pending_insts<C: ArenaCtx>(
@@ -3311,22 +2936,6 @@ pub(crate) fn synthesize_pending_insts<C: ArenaCtx>(
 ) -> R<()> {
     let ks: Vec<usize> = (from..es.pending.len()).collect();
     synthesize_pending_at(chk, es, &ks, all)
-}
-
-/// `Op.toTree`'s `synthesizeSyntheticMVars (postpone := .yes)` once its leaves are elaborated: the
-/// instances left pending, but the tree's own ([`ElabState::tree_owned`]). Lean's leaves have no
-/// expected type there (a literal's `OfNat ?α n` is stuck until `applyCoe`), where the native tree
-/// gave them the type `applyCoe` gives later, and its operator applications are made after. An
-/// earlier term's are synthesized, and a separate tree's inside a leaf (`twoPow w (w - 1) - 1`'s
-/// inner `1`), as Lean's synthesis takes them (`⟨n, n + 1, n + 2⟩`'s `1` at `n + 2`'s tree).
-fn synthesize_pending_not_owned<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-) -> R<()> {
-    let ks: Vec<usize> = (es.scope_from..es.pending.len())
-        .filter(|k| !es.tree_owned.contains(k))
-        .collect();
-    synthesize_pending_at(chk, es, &ks, false)
 }
 
 /// [`synthesize_pending_insts`] over the pending instances at `ks` (places in `es.pending`, in
@@ -3400,14 +3009,14 @@ pub(crate) fn synthesize_inst_mvars_fixpoint<C: ArenaCtx>(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::ctx::ReduceCtx;
     use crate::{Config, Flags, MCtx, NameGen, ProjInfo};
     use slean_term::{LevelsId, Local};
 
     /// Minimal `ArenaCtx` test host over an in-memory lean4export environment.
-    struct TestCtx {
+    pub(crate) struct TestCtx {
         mctx: MCtx,
         cfg: Config,
         local_insts: Vec<(NameId, ExprId)>,
@@ -3624,7 +3233,7 @@ mod tests {
         "\n",
     );
 
-    fn with_test_checker<R>(f: impl FnOnce(&mut Checker<'_, TestCtx>) -> R) -> R {
+    pub(crate) fn with_test_checker<R>(f: impl FnOnce(&mut Checker<'_, TestCtx>) -> R) -> R {
         let ex = slean_olean::ndjson::read_bytes(ELAB_EXPORT.as_bytes(), 1).expect("read export");
         let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("build env");
         let mut st = ex.store.local();
@@ -3815,31 +3424,34 @@ mod tests {
 
             // Positive: `myEq (myId t) t : Prop` elaborates both operands with `None` (NOT `Prop`),
             // unifies `{α} := T`, and checks the resulting type is `Prop` with 0 leftover mvars.
-            let eq_term = ElabTerm::BinRel {
+            let eq_term = ElabTerm::Op {
+                kind: OpKind::BinRel,
                 f: Box::new(ElabTerm::Const {
                     name: eq_nm,
                     levels: None,
                     info_idx: NO_INFO,
                 }),
-                lhs: Box::new(ElabTerm::App {
-                    f: Box::new(ElabTerm::Const {
-                        name: id_nm,
-                        levels: None,
+                args: vec![
+                    ElabTerm::App {
+                        f: Box::new(ElabTerm::Const {
+                            name: id_nm,
+                            levels: None,
+                            info_idx: NO_INFO,
+                        }),
+                        args: vec![ElabTerm::Const {
+                            name: t_nm,
+                            levels: None,
+                            info_idx: NO_INFO,
+                        }],
+                        explicit: false,
                         info_idx: NO_INFO,
-                    }),
-                    args: vec![ElabTerm::Const {
+                    },
+                    ElabTerm::Const {
                         name: t_nm,
                         levels: None,
                         info_idx: NO_INFO,
-                    }],
-                    explicit: false,
-                    info_idx: NO_INFO,
-                }),
-                rhs: Box::new(ElabTerm::Const {
-                    name: t_nm,
-                    levels: None,
-                    info_idx: NO_INFO,
-                }),
+                    },
+                ],
                 info_idx: NO_INFO,
             };
             let out = elab_term(chk, &eq_term, Some(prop_ty), false).expect("myEq elaborates");
@@ -3850,22 +3462,25 @@ mod tests {
 
             // Negative: `myEq t u` (type mismatch T vs U) declines cleanly with 0 leaked mvars.
             let created_before = chk.ctx.mctx().created_mvars().count();
-            let bad_rel = ElabTerm::BinRel {
+            let bad_rel = ElabTerm::Op {
+                kind: OpKind::BinRel,
                 f: Box::new(ElabTerm::Const {
                     name: eq_nm,
                     levels: None,
                     info_idx: NO_INFO,
                 }),
-                lhs: Box::new(ElabTerm::Const {
-                    name: t_nm,
-                    levels: None,
-                    info_idx: NO_INFO,
-                }),
-                rhs: Box::new(ElabTerm::Const {
-                    name: u_nm,
-                    levels: None,
-                    info_idx: NO_INFO,
-                }),
+                args: vec![
+                    ElabTerm::Const {
+                        name: t_nm,
+                        levels: None,
+                        info_idx: NO_INFO,
+                    },
+                    ElabTerm::Const {
+                        name: u_nm,
+                        levels: None,
+                        info_idx: NO_INFO,
+                    },
+                ],
                 info_idx: NO_INFO,
             };
             assert!(elab_term(chk, &bad_rel, Some(prop_ty), false).is_err());
@@ -4244,67 +3859,38 @@ mod tests {
         });
     }
 
-    /// spec 027 FR28: `ElabTerm::BinOp` declines cleanly when its two concrete operands have
-    /// distinct types (so `extra.rs::elab_op` runs `findMaxType` + `Coe` identically to Lean, e.g.
-    /// `dir / "idx"` coercing `String` to `System.FilePath`).
+    /// spec 027 FR28: an operator that does not take its operands' types (`g : T → T → T` on
+    /// `t : T` and `u : U`, with no coercion) declines, leaving no metavariable.
     #[test]
     fn arena_elab_binop_declines_on_heterogeneous_operand_types() {
         with_test_checker(|chk| {
             let t_nm = chk.st.mk_name_from_dotted("t");
             let u_nm = chk.st.mk_name_from_dotted("u");
             let g_nm = chk.st.mk_name_from_dotted("g");
-            let binop = ElabTerm::BinOp {
+            let binop = ElabTerm::Op {
+                kind: OpKind::BinOp,
                 f: Box::new(ElabTerm::Const {
                     name: g_nm,
                     levels: None,
                     info_idx: NO_INFO,
                 }),
-                lhs: Box::new(ElabTerm::Const {
-                    name: t_nm,
-                    levels: None,
-                    info_idx: NO_INFO,
-                }),
-                rhs: Box::new(ElabTerm::Const {
-                    name: u_nm,
-                    levels: None,
-                    info_idx: NO_INFO,
-                }),
+                args: vec![
+                    ElabTerm::Const {
+                        name: t_nm,
+                        levels: None,
+                        info_idx: NO_INFO,
+                    },
+                    ElabTerm::Const {
+                        name: u_nm,
+                        levels: None,
+                        info_idx: NO_INFO,
+                    },
+                ],
                 info_idx: NO_INFO,
             };
             let before = chk.ctx.mctx().created_mark();
             assert!(elab_term(chk, &binop, None, false).is_err());
             assert_eq!(chk.ctx.mctx().created_mark(), before);
-        });
-    }
-
-    /// spec 027 FR28: `binrel%`'s operands are compared as Lean's `analyze` compares them: types
-    /// that differ only by universe metavariables (`Sort ?u` against `Sort ?v`, as `Cardinal.{?u}`
-    /// against `Cardinal.{?v}`) are not comparable without assigning one, so the native `binrel%`
-    /// declines (Lean then asks `hasCoe`, recording `Init.Coe` as an extra module use), and the
-    /// comparison assigns nothing; the same type, and definitionally equal closed types, are, and
-    /// so is an operand of unknown type, which is unified with the other's.
-    #[test]
-    fn arena_elab_binrel_declines_on_types_that_differ_by_metavariables() {
-        with_test_checker(|chk| {
-            let names = ElabNames::intern(&mut chk.st);
-            let u = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
-            let v = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
-            let su = chk.st.mk_sort(u);
-            let sv = chk.st.mk_sort(v);
-            assert!(!op_types_comparable(chk, &names, su, sv));
-            assert_eq!(inst(chk, sv), sv, "no universe metavariable assigned");
-            assert!(op_types_comparable(chk, &names, su, su));
-            let t_nm = chk.st.mk_name_from_dotted("T");
-            let u_nm = chk.st.mk_name_from_dotted("U");
-            let t_ty = chk.st.mk_const(t_nm, LevelsId::EMPTY);
-            let u_ty = chk.st.mk_const(u_nm, LevelsId::EMPTY);
-            assert!(op_types_comparable(chk, &names, t_ty, t_ty));
-            assert!(!op_types_comparable(chk, &names, t_ty, u_ty));
-            // An operand of unknown type (a numeral's `?α`) is unified with the other's, as
-            // `applyCoe` does, with no `hasCoe`.
-            let alpha = mk_fresh_type_mvar(chk);
-            assert!(op_types_comparable(chk, &names, alpha, t_ty));
-            assert_eq!(inst(chk, alpha), t_ty);
         });
     }
 

@@ -623,7 +623,7 @@ fn telescope<C: ArenaCtx, T>(
 }
 
 /// `withLocalDecl name .default type k`.
-fn with_local_decl<C: SynthHost, T>(
+pub(crate) fn with_local_decl<C: ArenaCtx, T>(
     chk: &mut Checker<'_, C>,
     name: NameId,
     ty: ExprId,

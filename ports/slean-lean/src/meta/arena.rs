@@ -1594,6 +1594,18 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         Some((ps.collect(), ty))
     }
 
+    fn default_instances(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        class: NameId,
+    ) -> Vec<NameId> {
+        use lean_types::ProdApi as _;
+        let class = chk.ctx.name_obj(&chk.st, class);
+        crate::elab::synthetic_m_vars::typed::get_default_instances_in(&chk.ctx.env, &class)
+            .iter()
+            .map(|p| chk.ctx.dec.name(&mut chk.st, p.fst().as_obj()))
+            .collect()
+    }
+
     fn defeq_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
         chk.ctx.defeq_trace.is_some() || chk.ctx.synth.as_ref().is_some_and(|s| s.defeq_tracing)
     }
