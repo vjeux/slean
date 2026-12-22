@@ -1,7 +1,7 @@
 //! slean_lean::env::fs_view: what an import knows of the files it reads (spec 044 FR22).
 
 use slean_lean::env::fs_view::{
-    begin_import, begin_import_in, current, current_epoch, exists, file_id, is_dir, pack_header, stamp,
+    begin_import_in, current_epoch, exists, file_id, is_dir, now, pack_header, stamp,
 };
 use std::path::{Path, PathBuf};
 
@@ -91,25 +91,21 @@ fn an_import_reads_a_directory_once() {
     });
 }
 
-/// spec 044 FR22: a program's question about the files (`current`) is answered as the running import
-/// sees them, and from the file system once it is made; what the import saw stays for the parts of
-/// its modules read later. (A module a file's `#eval` had built was not found, nor a removed one
-/// missed.)
+/// spec 044 FR22: a program's question about the files (`now`) is answered by the file system,
+/// while an import of its session runs too (an initializer asks in it, another thread beside it);
+/// what the import saw answers for its modules' parts alone.
 #[test]
-fn a_question_after_the_import_is_answered_by_the_file_system() {
+fn a_programs_question_is_answered_by_the_file_system() {
     in_session(|| {
         let d = scratch("after");
         let (a, b) = (d.join("a.olean"), d.join("b.olean"));
         put(&a, b"a");
-        let import = begin_import();
-        assert!(current(|| exists(&a)) && !current(|| exists(&b)));
+        begin_import_in(Vec::new());
+        assert!(exists(&a) && !exists(&b) && now(|| exists(&a)) && !now(|| exists(&b)));
         put(&b, b"b");
-        assert!(!current(|| exists(&b)), "the import runs");
-        drop(import);
-        assert!(current(|| exists(&b)));
-        assert!(!exists(&b), "a part of the import's");
         std::fs::remove_file(&a).unwrap();
-        assert!(!current(|| exists(&a)) && exists(&a));
+        assert!(now(|| exists(&b)) && !now(|| exists(&a)));
+        assert!(exists(&a) && !exists(&b), "a part of the import's");
         let _ = std::fs::remove_dir_all(&d);
     });
 }
