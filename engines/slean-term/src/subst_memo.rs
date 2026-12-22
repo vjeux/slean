@@ -86,6 +86,11 @@ fn key_eq(k: &[u32], e: ExprId, tag: u32, a: &[u32], b: &[u32]) -> bool {
 }
 
 impl SubstMemo {
+    /// The heap bytes of its entries.
+    pub(crate) fn bytes(&self) -> usize {
+        self.table.capacity() * (std::mem::size_of::<Entry>() + 1) + self.keys.capacity() * 4
+    }
+
     /// The result of substitution `s` in `e` (its parts `a` and `b`: parameters and levels, or
     /// the terms and nothing), if kept.
     pub fn get(&self, e: ExprId, s: Subst, a: &[u32], b: &[u32]) -> Option<ExprId> {

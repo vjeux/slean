@@ -5289,7 +5289,7 @@ fn run_arena_term<U, T>(
     let ngen = current_ngen(m);
 
     meta_tiers::MetaTiers::drop_kept();
-    let mut too_big = false;
+    let mut left = None;
     let mut lean_out: Option<Box<synth_shadow::LeanTiers>> = None;
     let mut meta_out: Option<Box<meta_tiers::MetaTiers>> = None;
     NATIVE_READS.with(|r| r.set(0));
@@ -5298,6 +5298,7 @@ fn run_arena_term<U, T>(
         let mut persist = take_persist(&lctx);
         let Persist {
             arena,
+            bytes: _,
             dec,
             session,
             imported,
@@ -5497,15 +5498,12 @@ fn run_arena_term<U, T>(
                 *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
                 *kept_caches = Some(keep_caches(chk));
                 *spare = std::mem::take(&mut chk.ctx.spare_caches);
-                too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
-                    || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
+                left = arena_left(chk);
                 ans
             },
         );
         drop(_locals_guard);
-        if !too_big {
-            put_persist(persist);
-        }
+        put_persist(persist, left);
         out
     };
 
@@ -6776,7 +6774,7 @@ fn shadow_at(
         && !input.has_expr_mvar()
         && !input.has_level_mvar()
         && !input.has_fvar();
-    let mut too_big = false;
+    let mut left = None;
     let mut was_kept = false;
     let mut session_kept = false;
     // The arena's own costs: entering it (until the question starts) and leaving it (timed
@@ -6794,6 +6792,7 @@ fn shadow_at(
         let mut persist = take_persist(&lctx);
         let Persist {
             arena,
+            bytes: _,
             dec,
             session,
             imported,
@@ -6897,16 +6896,13 @@ fn shadow_at(
                 session_kept = chk.ctx.session_kept;
                 *kept_caches = Some(keep_caches(chk));
                 *spare = std::mem::take(&mut chk.ctx.spare_caches);
-                too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
-                    || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
+                left = arena_left(chk);
                 t_exit = timed.then(std::time::Instant::now);
                 out
             },
         );
         drop(_locals_guard);
-        if !too_big {
-            put_persist(persist);
-        }
+        put_persist(persist, left);
         out
     };
     // The native answer stands for Meta's (or its search ends stuck, keeping what it cached): the
@@ -7319,18 +7315,30 @@ fn continue_session(
 static SETUP_NS: [std::sync::atomic::AtomicU64; 7] =
     [const { std::sync::atomic::AtomicU64::new(0) }; 7];
 
+/// The most bytes of a thread's arena ([`arena_left`]) that the next declaration starts on.
+const ARENA_KEPT: usize = 16 << 20;
 /// The overlay's size past which the arena starts over (its terms are never freed otherwise).
 const ARENA_EXPRS_MAX: usize = 4 << 20;
-/// The most declarations of one variable outside a question's local context kept
-/// ([`Dec::outside_decl`]): one past them is not compared.
-const OUTSIDE_DECLS_MAX: usize = 8;
 /// The number of decoded roots kept alive past which the arena starts over.
 const ARENA_ROOTS_MAX: usize = 1 << 20;
 
+/// About the bytes of the arena a question leaves, its terms and the records of what was decoded there, or
+/// `None` when it is too large for another question.
+pub(super) fn arena_left(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Option<usize> {
+    let more =
+        chk.st.num_local_exprs() <= ARENA_EXPRS_MAX && chk.ctx.dec.roots.len() <= ARENA_ROOTS_MAX;
+    more.then(|| chk.st.local_bytes() + chk.ctx.dec.bytes())
+}
+
+/// The most declarations of one variable outside a question's local context kept
+/// ([`Dec::outside_decl`]): one past them is not compared.
+const OUTSIDE_DECLS_MAX: usize = 8;
 /// The shadow's arena between questions on one thread: the checker's overlay and the decoder's
 /// records of what it decoded there.
 pub struct Persist {
     arena: slean_kernel_lean::nbe_bridge::MetaArena,
+    /// The arena's bytes after the last question ([`arena_left`]).
+    bytes: usize,
     dec: Dec,
     session: Option<GlueSession>,
     imported: ImportedMemo,
@@ -7450,6 +7458,7 @@ pub fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box
         .unwrap_or_else(|| {
             Box::new(Persist {
                 arena: Default::default(),
+                bytes: 0,
                 dec: dec_seal::persist_new_dec(lctx.clone()),
                 session: None,
                 imported: ImportedMemo::default(),
@@ -7472,8 +7481,13 @@ pub(super) fn top_synth_marker() -> Option<lean_types::lean::meta::basic::SynthI
     })
 }
 
-/// Returns a warm [`Persist`] slot to this thread's pool (at most 2 kept).
-pub fn put_persist(persist: Box<Persist>) {
+/// Returns a warm [`Persist`] slot to this thread's pool (at most 2 kept), unless its arena is too large
+/// ([`arena_left`]).
+pub fn put_persist(mut persist: Box<Persist>, left: Option<usize>) {
+    let Some(bytes) = left else {
+        return;
+    };
+    persist.bytes = bytes;
     let _ = PERSIST.with(|p| {
         p.fresh().try_borrow_mut().map(|mut g| {
             if g.len() < 2 {
@@ -7481,6 +7495,17 @@ pub fn put_persist(persist: Box<Persist>) {
             }
         })
     });
+}
+
+/// Called when this thread has elaborated a declaration (a command, or a theorem's proof on a thread
+/// of its own): its large arenas go, and what it grew the thread's heap by is given back (spec 010
+/// FR31). An arena's terms are freed only with it, and most of a large one's are what single questions
+/// evaluated (`by decide`: 550,000 terms, 40 MiB, for thirty determinants), which the next declaration
+/// doesn't read. The same declaration's next question may.
+pub fn declaration_done() {
+    let _ = PERSIST
+        .with(|p| (p.fresh().try_borrow_mut()).map(|mut g| g.retain(|x| x.bytes <= ARENA_KEPT)));
+    slean_rt::alloc::after_declaration();
 }
 
 /// How many warm [`Persist`] slots this thread keeps for the bound session.
@@ -8184,6 +8209,19 @@ struct Dec {
     /// The metadata map objects numbered by [`Dec::kv_slot`], by address and in slot order.
     kv_slots: FxHashMap<usize, u64>,
     kv_objs: Vec<Obj>,
+}
+
+impl Dec {
+    /// About the bytes of its records that grow with the terms it decoded and the engine made.
+    fn bytes(&self) -> usize {
+        self.names.capacity() * 25
+            + self.levels.capacity() * 25
+            + self.exprs.capacity() * 17
+            + self.roots.capacity() * 8
+            + self.rev.capacity() * 17
+            + self.rev_local.capacity() * 8
+            + self.scope_verdicts.capacity() * 49
+    }
 }
 
 /// O(1) generation-stamped set of foreign free-variable ordinals collected for one question.

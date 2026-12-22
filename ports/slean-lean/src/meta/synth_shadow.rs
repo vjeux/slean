@@ -907,6 +907,7 @@ pub(crate) fn native_main(
         Declined(String),
         Skipped,
     }
+    let mut left = None;
     let _locals_guard = super::guard_persist_locals(meta_locals);
     // The native answer, encoded (when promoted).
     let mut promoted: Option<Option<lean_types::lean::meta::basic::AbstractMVarsResult>> = None;
@@ -919,7 +920,6 @@ pub(crate) fn native_main(
     let mut promoted_thrown: Option<Native> = None;
     // The generator's index after the native search, where its answer stands (or it ended stuck).
     let mut native_ngen: Option<u64> = None;
-    let mut too_big = false;
     let mut diag_names: Vec<Name> = Vec::new();
     let mut diag_counts: Vec<(slean_meta_arena::Counted, Name, u64)> = Vec::new();
     let mut axiom_names: Vec<Name> = Vec::new();
@@ -1156,15 +1156,12 @@ pub(crate) fn native_main(
                 }
                 *synth_memo = Some(t.memo);
             }
-            too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
-                || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
+            left = arena_left(chk);
             out
         },
     );
     drop(_locals_guard);
-    if !too_big {
-        super::put_persist(persist);
-    }
+    super::put_persist(persist, left);
     let declined = match &out {
         Out::Answered => None,
         Out::Declined(why) => Some(why.clone()),

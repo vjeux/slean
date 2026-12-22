@@ -4081,8 +4081,10 @@ pub fn elab_mutual_def_elab_async(
                 .map_err(|e| e.into_obj())
         });
         let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-        profileit_term(m, "elaboration", &opts, Name::anonymous(), act.into_obj())
-            .map_err(|e| e.into_obj())
+        let r = profileit_term(m, "elaboration", &opts, Name::anonymous(), act.into_obj())
+            .map_err(|e| e.into_obj());
+        crate::meta::arena::declaration_done();
+        r
     });
     let ct = cancel_tk.clone();
     let hdn = header.to_def_view_elab_header_data().decl_name().clone();
