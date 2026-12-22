@@ -662,12 +662,8 @@ struct MetaCtx<'a> {
     zeta_delta_set:
         lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>,
     /// Whether a variable of Meta's local context reduces to its value
-    /// ([`slean_meta_arena::ctx::ReduceCtx::zeta_delta_fvar`]), and whether that value has
-    /// metavariables, by number.
-    zeta_fvars: RefCell<FxHashMap<u32, (ZetaFVar, bool)>>,
-    /// A `let` variable whose value has metavariables was unfolded: no reduction fact is cached
-    /// for the rest of the question ([`slean_meta_arena::ctx::ReduceCtx::caches_reliable`]).
-    mvar_lets: Cell<bool>,
+    /// ([`slean_meta_arena::ctx::ReduceCtx::zeta_delta_fvar`]), by number.
+    zeta_fvars: RefCell<FxHashMap<u32, ZetaFVar>>,
     /// Where dot notation resolves methods (`findMethod?`: the options and open declarations),
     /// for native elaboration ([`run_arena_elab`]).
     lval_scope: Option<(
@@ -2168,7 +2164,7 @@ impl ReduceCtx for MetaCtx<'_> {
         // (`always` when an implementation detail or in `zetaDeltaSet`), `None` for another
         // declaration; an unknown variable follows `zetaDelta`.
         let known = self.zeta_fvars.borrow().get(&k).copied();
-        let (zeta, mvars) = match known {
+        let zeta = match known {
             Some(x) => x,
             None => {
                 let x = match self.dec.fvar_objs.get(k as usize) {
@@ -2176,51 +2172,33 @@ impl ReduceCtx for MetaCtx<'_> {
                         let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(o);
                         match self.lctx.fvar_id_to_decl().find(id) {
                             Some(d) => match d.view() {
-                                LocalDeclView::Ldecl {
-                                    nondep: false,
-                                    value,
-                                    ..
-                                } => (
-                                    ZetaFVar::Let(
-                                        crate::data::vocab::local_context::is_implementation_detail(
-                                            d,
-                                        ) || crate::meta::imports::fvar_id_set_contains(
+                                LocalDeclView::Ldecl { nondep: false, .. } => ZetaFVar::Let(
+                                    crate::data::vocab::local_context::is_implementation_detail(d)
+                                        || crate::meta::imports::fvar_id_set_contains(
                                             &self.zeta_delta_set,
                                             id,
                                         ),
-                                    ),
-                                    value.has_expr_mvar(),
                                 ),
-                                _ => (ZetaFVar::Not, false),
+                                _ => ZetaFVar::Not,
                             },
-                            None => (ZetaFVar::Unknown, true),
+                            None => ZetaFVar::Unknown,
                         }
                     }
-                    None => (ZetaFVar::Unknown, true),
+                    None => ZetaFVar::Unknown,
                 };
                 self.zeta_fvars.borrow_mut().insert(k, x);
                 x
             }
         };
-        let b = match zeta {
+        match zeta {
             ZetaFVar::Let(always) => always || self.zeta_delta,
             ZetaFVar::Not => false,
             ZetaFVar::Unknown => self.zeta_delta,
-        };
-        // Its value's metavariables may be assigned later in the question: what it reduces to
-        // is cached no more ([`slean_meta_arena::ctx::ReduceCtx::caches_reliable`]).
-        if b && mvars {
-            self.mvar_lets.set(true);
         }
-        b
     }
 
     fn tracks_zeta_delta(&self) -> bool {
         self.track_zeta_delta
-    }
-
-    fn caches_reliable(&self) -> bool {
-        !self.mvar_lets.get()
     }
 
     fn name_counter(&self) -> Option<(u64, u64, bool)> {
@@ -6623,7 +6601,6 @@ fn new_meta_ctx<'a>(
         imported: RefCell::new(ImportedMemo::default()),
         zeta_delta_set: m.context().zeta_delta_set().clone(),
         zeta_fvars: RefCell::new(FxHashMap::default()),
-        mvar_lets: Cell::new(false),
         session_locals: RefCell::new(FxHashMap::default()),
         simp_trees: RefCell::new(FxHashMap::default()),
         cache_sets: Vec::new(),

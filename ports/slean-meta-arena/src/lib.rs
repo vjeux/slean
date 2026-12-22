@@ -2777,7 +2777,11 @@ pub fn beta_rev<C: ReduceCtx>(
 /// `instantiateLevelMVars` with the context's universe assignments (C++
 /// `lean_instantiate_level_mvars`, as `instantiateMVars` instantiates universes).
 pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId {
-    if chk.ctx.mctx().no_level_assigned() || !chk.st.level(l).has_mvar() {
+    if !chk.st.level(l).has_mvar() {
+        return l;
+    }
+    chk.mvar_reads += 1;
+    if chk.ctx.mctx().no_level_assigned() {
         return l;
     }
     // C++ `update_succ`/`update_max` (`lean_instantiate_level_mvars`): rebuilt only when a

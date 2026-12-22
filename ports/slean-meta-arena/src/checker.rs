@@ -349,6 +349,12 @@ pub struct Checker<'a, C = Kernel> {
     pub repeats_run: bool,
     /// `zetaDeltaFVarIds`, while Meta tracks them (`trackZetaDelta`).
     pub zeta_track: Option<ZetaDeltaFVars>,
+    /// Moves whenever a computation reads a metavariable other than its term's own expression
+    /// metavariables: one in a variable's type or value, or in a universe level it compares. What
+    /// a computation it moved in found holds for the assignments of the moment, and is not kept by
+    /// its term alone (spec 027 FR22), but for `whnf` of a term without free variables, which Meta
+    /// keeps too (`useWHNFCache`).
+    pub(crate) mvar_reads: u64,
     eager_reduce: bool,
     /// The reduction facts of the context's current rule set: inferred types, `whnf_core` and
     /// `whnf` results (each with the names its computation took, [`ReduceCtx::name_counter`]),
@@ -516,6 +522,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             unfolds: None,
             repeats_run: false,
             zeta_track,
+            mvar_reads: 0,
             eager_reduce: false,
             caches: Box::default(),
             unfold_cache: FxHashMap::default(),
@@ -1308,15 +1315,18 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// The local declaration of a free variable expression: the checker's own, or with
     /// [`FOREIGN_FVAR`] the context's ([`ReduceCtx::foreign_local_decl`]).
     pub fn local_decl(&mut self, fvar: ExprId) -> Option<LocalDecl> {
-        match self.view(fvar) {
-            ExprView::FVar(FVarId(i)) => {
-                if C::FOREIGN_FVARS && i & FOREIGN_FVAR != 0 {
-                    return self.ctx.foreign_local_decl(&mut self.st, FVarId(i));
-                }
-                self.lctx.get(i as usize).copied()
+        let d = match self.view(fvar) {
+            ExprView::FVar(FVarId(i)) if C::FOREIGN_FVARS && i & FOREIGN_FVAR != 0 => {
+                self.ctx.foreign_local_decl(&mut self.st, FVarId(i))
             }
+            ExprView::FVar(FVarId(i)) => self.lctx.get(i as usize).copied(),
             _ => None,
+        }?;
+        if C::MVARS {
+            let read = |x| self.st.expr(x).has_mvar();
+            self.mvar_reads += (read(d.ty) || d.value.is_some_and(read)) as u64;
         }
+        Some(d)
     }
 
     /// Whether `e` is a `let` free variable, using [`ReduceCtx::foreign_is_let`] so plain
@@ -1543,11 +1553,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if cacheable && let Some(&r) = self.caches.infer[infer_only as usize].get(&e.raw()) {
             return Ok(r);
         }
+        let reads = self.mvar_reads;
         self.enter()?;
         let r = self.infer_uncached(e, node, infer_only);
         self.depth -= 1;
         let r = r?;
-        if cacheable && self.may_cache(e) {
+        if cacheable && self.mvar_reads == reads {
             if node.has_fvar() || node.has_mvar() {
                 self.caches.dirty_open_mask |= 1 << (infer_only as u8);
             }
@@ -1942,7 +1953,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(r);
         }
         let before = self.ctx.name_counter();
-        let mark = self.beats_mark();
+        let (mark, reads) = (self.beats_mark(), self.mvar_reads);
         self.enter()?;
         let r = self.whnf_core_uncached(e, cheap_rec, cheap_proj);
         self.depth -= 1;
@@ -1951,7 +1962,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && cache
             && !cheap_rec
             && !cheap_proj
-            && self.may_cache(e)
+            && self.mvar_reads == reads
             && let Some(names) = self.names_since(before)
         {
             let beats = self.beats_again(mark);
@@ -1985,28 +1996,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     fn cacheable(&self, e: ExprId) -> bool {
         let n = self.st.expr(e);
         (!C::MVARS || !n.has_expr_mvar()) && (self.zeta_track.is_none() || !n.has_fvar())
-    }
-
-    /// Whether a result computed for `e` may be cached now (spec 027 FR22). Always for a term with
-    /// no free variable and no metavariable, whose reduction reads neither the local context nor
-    /// an assignment (Meta's `useWHNFCache` caches exactly those); otherwise, while the context's
-    /// caches are reliable ([`ReduceCtx::caches_reliable`]: no `let` variable whose value has
-    /// metavariables was unfolded). Gating the closed terms too made every reduction after such
-    /// an unfolding uncached: an `Array.foldl` of 41 `push`es, its accumulators recomputed at
-    /// every demand, took more than 200,000 heartbeats where Lean's cached `whnf` took 469 levels
-    /// of recursion (`lean-svm`'s `ProgramDataExec.lean:401`).
-    #[inline]
-    fn may_cache(&self, e: ExprId) -> bool {
-        let n = self.st.expr(e);
-        !(n.has_fvar() || n.has_mvar()) || self.ctx.caches_reliable()
-    }
-
-    /// [`Checker::may_cache`] of a pair of terms.
-    #[inline]
-    fn may_cache_pair(&self, t: ExprId, s: ExprId) -> bool {
-        let (nt, ns) = (self.st.expr(t), self.st.expr(s));
-        !(nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar())
-            || self.ctx.caches_reliable()
     }
 
     /// The names the computation since `before` (its [`ReduceCtx::name_counter`]) took that a
@@ -2178,12 +2167,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             return Ok(r);
         }
-        // spec 027 FR32: a term with metavariables, which Meta reduces again each time, reduces
-        // the same while the metavariables read the same: its result is kept for that state, a
-        // hit taking again the names, steps and heartbeats the computation took
+        // spec 027 FR32: a term with metavariables, its own or its variables', which Meta reduces
+        // again each time, reduces the same while the metavariables read the same: its result is
+        // kept for that state, a hit taking again the names, steps and heartbeats it took
         // (`getStuckMVar?`'s and the projections' `whnf` of the same instance terms, pass after
         // pass of `isDefEqArgs`, were a fifth of FLT's `NumberField.AdeleRing`).
-        let generation = if cacheable || diag || self.zeta_track.is_some() {
+        let closed = cacheable && !self.st.expr(e).has_fvar();
+        let generation = if closed || diag || self.zeta_track.is_some() {
             None
         } else {
             self.ctx.reduction_generation()
@@ -2192,6 +2182,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && let Some(&k) = self.caches.whnf_mvars.get(&e.raw())
             && k.generation == g
         {
+            self.mvar_reads += 1;
             self.ticks += k.ticks;
             if self.max_ticks > 0 && self.ticks > self.max_ticks {
                 return decline(slean_kernel::nbe::OUT_OF_STEPS);
@@ -2205,7 +2196,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(k.result);
         }
         let before = self.ctx.name_counter();
-        let (ticks0, mark) = (self.ticks, self.beats_mark());
+        let (ticks0, mark, reads) = (self.ticks, self.beats_mark(), self.mvar_reads);
         self.enter()?;
         let saved_whnf_depth = self.whnf_depth;
         self.whnf_depth += 1;
@@ -2230,10 +2221,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             // A term Meta caches: a computation around it finds its result there.
             self.cached_beats = mark.1 + self.ctx.heartbeats().saturating_sub(mark.0);
         }
-        if cacheable
-            && self.may_cache(e)
-            && let Some(names) = names
-        {
+        let by_term = closed || cacheable && self.mvar_reads == reads;
+        if by_term && let Some(names) = names {
             let beats = again;
             let n = self.st.expr(e);
             if n.has_fvar() || n.has_mvar() {
@@ -2242,7 +2231,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             self.caches.whnf.insert(e.raw(), (r, names, beats));
         }
         if let Some(g) = generation
-            && self.may_cache(e)
+            && !by_term
             && let Some(names) = names
             && self.ctx.reduction_generation() == Some(g)
         {
@@ -3290,10 +3279,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         else {
                             unreachable!()
                         };
+                        let reads = self.mvar_reads;
                         if self.levels_def_eq(lt, ls) && self.is_def_eq_args(*t_n, *s_n)? {
                             return Ok(Status::Equal);
                         }
-                        if self.cacheable_pair(*t_n, *s_n) && self.may_cache_pair(*t_n, *s_n) {
+                        if self.cacheable_pair(*t_n, *s_n) && self.mvar_reads == reads {
                             let nt = self.st.expr(*t_n);
                             let ns = self.st.expr(*s_n);
                             if nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar() {
@@ -3436,11 +3426,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// Definitional equality (`is_def_eq`).
     pub fn is_def_eq(&mut self, t: ExprId, s: ExprId) -> R<bool> {
+        let reads = self.mvar_reads;
         self.enter()?;
         let r = self.is_def_eq_core(t, s);
         self.depth -= 1;
         let r = r?;
-        if r && self.cacheable_pair(t, s) && self.may_cache_pair(t, s) {
+        if r && self.cacheable_pair(t, s) && self.mvar_reads == reads {
             let nt = self.st.expr(t);
             let ns = self.st.expr(s);
             if nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar() {

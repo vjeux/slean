@@ -210,14 +210,6 @@ pub trait ReduceCtx: Sized {
         Ok(())
     }
 
-    /// Whether a reduction, type or definitional equality fact may be cached now: a context
-    /// whose `let` variables' values have metavariables answers `false` once one was unfolded
-    /// (what it reduced to depends on their assignments, which change).
-    #[inline(always)]
-    fn caches_reliable(&self) -> bool {
-        true
-    }
-
     /// The names a reduction takes as it goes (Meta's name generator; `None`: a context whose
     /// reductions take none): the generator's index, the names taken so far inside misses of
     /// Meta's own caches, and whether the names taken now count for a replay (not inside such a

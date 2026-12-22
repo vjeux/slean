@@ -299,7 +299,9 @@ pub(crate) fn matches_instance<C: ArenaCtx>(
         return Ok(r);
     }
     let (idx, miss) = (chk.ctx.mctx().ngen.idx, chk.ctx.mctx().miss_names);
+    let reads = chk.mvar_reads;
     let r = C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, i, inst_e))?;
+    let kept = kept && chk.mvar_reads == reads;
     let m = chk.ctx.mctx_mut();
     // Recorded where its names are counted: not inside a computation that takes none, nor inside
     // a miss of Meta's caches (whose names the replay would count twice).
