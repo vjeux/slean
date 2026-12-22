@@ -50,6 +50,9 @@ pub(crate) struct MemoMap<K, V> {
     /// the slots): emptying a map a small session used clears those alone (spec 014 FR60).
     filled: Vec<u32>,
     tracked: bool,
+    /// The most slots it grows to ([`MAX_SLOTS`]; `usize::MAX` for a map whose entries are no
+    /// cache's, [`MemoMap::unbounded`]).
+    most: usize,
 }
 
 /// The most slots a map grows to: one that would grow past them empties instead (its entries
@@ -76,6 +79,16 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
             len: 0,
             filled: Vec::new(),
             tracked: true,
+            most: MAX_SLOTS,
+        }
+    }
+
+    /// An empty map with room for `n` entries that never forgets one: an answer that could be another
+    /// one if it was looked for again (spec 014 FR85).
+    pub(crate) fn unbounded(n: usize) -> Self {
+        MemoMap {
+            most: usize::MAX,
+            ..MemoMap::with_capacity(n)
         }
     }
 
@@ -114,7 +127,7 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
     #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     pub(crate) fn insert(&mut self, k: K, v: V) {
         if (self.len + 1) * 2 > self.slots.len() {
-            if self.slots.len() >= MAX_SLOTS {
+            if self.slots.len() >= self.most {
                 self.empty();
             } else {
                 self.grow();
@@ -206,7 +219,7 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
         self.len = 0;
     }
 
-    /// Drops every entry, keeping the slots: a map at [`MAX_SLOTS`] that would grow.
+    /// Drops every entry, keeping the slots: a map at its bound that would grow.
     #[cold]
     #[inline(never)]
     fn empty(&mut self) {
@@ -357,6 +370,28 @@ mod tests {
             assert_eq!(m.get(&(i % 7, i)).copied(), (!gone(i)).then_some(i), "{i}");
         }
         assert_eq!(m.len(), (0..3000u32).filter(|&i| !gone(i)).count());
+    }
+
+    /// spec 014 FR85: a map that must not forget grows past the bound of a cache's and keeps every entry.
+    #[test]
+    fn an_unbounded_map_keeps_every_entry() {
+        let mut m: MemoMap<(u32, u32), u32> = MemoMap::unbounded(4);
+        let n = 4 * super::MAX_SLOTS as u32;
+        for i in 0..n {
+            m.insert((i, i + 1), i);
+        }
+        assert!(m.slots.len() > super::MAX_SLOTS);
+        assert!((0..n).all(|i| m.get(&(i, i + 1)) == Some(&i)));
+        m.reset(4);
+        assert_eq!(
+            (m.len(), m.get(&(0, 1))),
+            (0, None),
+            "a new session's is empty"
+        );
+        for i in 0..n {
+            m.insert((i, i + 1), i);
+        }
+        assert_eq!(m.len(), n as usize, "and as unbounded");
     }
 
     /// spec 014 FR17: a map stops growing at its bound and empties instead, its entries a cache's:
