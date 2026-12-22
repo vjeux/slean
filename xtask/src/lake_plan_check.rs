@@ -202,9 +202,7 @@ pub(crate) fn lake(ctx: &Ctx, slean: bool, env: &[(&str, &str)]) -> Run {
     if slean {
         c.env("SLEAN_LOG", format!("lake-plan={}", ctx.log.display()));
     }
-    // slean shares a module's outputs across checkouts through Lake's artifact cache (spec 031
-    // FR105) where stock Lake, its cache off by default, builds them: off on both sides, so that
-    // an edit this check made before is built again, as stock builds it.
+    // Lake's artifact cache off on both sides: an edit this check made before is built again.
     c.env("LAKE_ARTIFACT_CACHE", "false");
     // Elaboration snapshots off (spec 043 FR8: none in a CI job): a module slean builds from a
     // snapshot is not what this check compares, and stock has none.

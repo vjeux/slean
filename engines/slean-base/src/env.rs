@@ -1,6 +1,6 @@
 //! spec 007 FR3–FR8: the environment variables slean reads, all of them listed here.
 //!
-//! A user sets one of [`USER_VARS`]: seven knobs, and four lists that hold everything else:
+//! A user sets one of [`USER_VARS`]: six knobs, and four lists that hold everything else:
 //!
 //! - `SLEAN_LOG=<area>[=<file>][,…]` ([`log`]): diagnostics of an area ([`LOG_AREAS`]), on
 //!   stderr or appended to a file; `all` is every area.
@@ -40,10 +40,6 @@ pub const USER_VARS: &[Entry] = &[
     e(
         "SLEAN_CDN",
         "Prebuilt dependencies from slean's CDN: a channel, or `0` for none.",
-    ),
-    e(
-        "SLEAN_LAKE_SHARE",
-        "`1`: Lake shares the modules it builds with a package's other checkouts (spec 031 FR105); unset, as stock Lake, it shares none.",
     ),
     e(
         "SLEAN_PACK",
@@ -88,10 +84,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
     e(
         "SLEAN_INTERNAL_RUNS",
         "`<process>:<descriptor>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there (spec 044 FR41).",
-    ),
-    e(
-        "SLEAN_INTERNAL_OBSERVE",
-        "The workspace's directory, which Lake gives a module's `lean` for the run to record what it observes of it and leave the record under the workspace's build directory (spec 031 FR105).",
     ),
     e(
         "SLEAN_INTERNAL_IMPORT_READS",
@@ -300,10 +292,6 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "own-process",
         "Each module `lake build` runs in a `lean` of its own instead of its own process, and what for (spec 044 FR48): `<module file>: <what>`. A build of modules that load nothing and ask nothing of their process logs no line.",
-    ),
-    e(
-        "lake-share",
-        "Why `lake build` saves each module it built in Lake's artifact cache for the package's other checkouts, or keeps it (spec 031 FR105): `share <source>` or `keep <source> (<why>)`; and in a lake worker's runs, what each observed of the workspace: `currentDir`, `<variable or realPath> <value>`, `read <file>`, `spawn <command>`. A run's own standard error is its module's, so send this area to a file (`SLEAN_LOG=lake-share=<file>`).",
     ),
     e(
         "region-stats",
