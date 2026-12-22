@@ -905,6 +905,53 @@ fn a_lookup_in_a_pack_builds_no_name() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR58: what the walk before an import reads of the modules packs hold, the modules each imports, is
+/// read once a process: sessions that walk the same closure after the first hold no more for it. Each
+/// module of a `lake build` read the names again, and let go of them without freeing them.
+#[test]
+fn a_closure_walked_before_is_not_read_again() {
+    use slean_lean::env::pack_read::{PackMat, held_by_packs, release_open};
+    let dir = std::env::temp_dir().join(format!("slean-pack-walk-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let modules = [
+        ("Init.Prelude", "Init/Prelude"),
+        ("Init.Notation", "Init/Notation"),
+        ("Init.Coe", "Init/Coe"),
+        ("Init.Tactics", "Init/Tactics"),
+    ];
+    let Some(path) = core_pack_of(&dir, &modules) else {
+        return;
+    };
+    let walk = || {
+        crate::env_fs_view::in_session(|| {
+            let find = |m: &Name| {
+                let row = PackMat::open(&path)?.module_row(m).expect("its modules");
+                Ok(row.map(|row| (path.clone(), row)))
+            };
+            let imports = vec![name("Init.Tactics"), name("Init.Coe")];
+            let held = held_by_packs(imports, &find).expect("the pack holds them");
+            assert_eq!(held.len(), modules.len());
+        });
+        release_open();
+    };
+    // what this thread's heaps hold
+    let held = || {
+        let heaps = slean_rt::alloc::heap_stats().heaps;
+        let me = heaps.iter().find(|h| h.mine).expect("this thread's").tid;
+        let mine = heaps.iter().filter(|h| h.tid == me);
+        mine.map(|h| h.usage.live).sum::<usize>()
+    };
+    walk();
+    let before = held();
+    for _ in 0..200 {
+        walk();
+    }
+    let grown = held().saturating_sub(before);
+    assert!(grown < 4096, "{grown} bytes for 200 walks");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Where `a` and `b` first differ as values (scalars, strings, and the constructors and arrays of
 /// them), `None` when they are the same value. `same` keeps the pairs of objects already found to be
 /// (a value's subterms are shared).

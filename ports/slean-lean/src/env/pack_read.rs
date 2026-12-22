@@ -2161,15 +2161,16 @@ fn keep_parts(id: [u8; 32], row: u32, ir: bool, parts: &Parts, complete: bool) {
 pub struct Preload {
     /// (pack, module row) of each module a pack holds, not built yet.
     jobs: Vec<(PathBuf, u32)>,
-    /// The header's imports and search path, recorded once they are built (`None`: built already
-    /// in this process).
-    done_key: Option<Vec<String>>,
+    /// A hash of the header's imports, search path and level, recorded once they are built (`None`: built
+    /// already in this process).
+    done_key: Option<u64>,
     /// The import's level, which decides the parts it reads ([`reads_ahead`]).
     level: OLeanLevel,
 }
 
 /// The headers whose imports were built ahead in this process ([`Preload::done_key`]).
-static PRELOADED: crate::sync::Mutex<Vec<Vec<String>>> = crate::sync::Mutex::new(Vec::new());
+static PRELOADED: crate::sync::Mutex<std::collections::BTreeSet<u64>> =
+    crate::sync::Mutex::new(std::collections::BTreeSet::new());
 
 /// spec 017 FR58: the modules `imports` of an import at `level`, the search path already set: the
 /// parts of their closure's modules a pack holds, built ahead (a large closure on threads sharing
@@ -2194,11 +2195,10 @@ pub fn reads_ahead(level: OLeanLevel, total: usize) -> usize {
 /// hold `Init` unless it is a `prelude` (`headerToImports`), and a `prelude` file importing nothing
 /// builds nothing (it built Init's 668 modules, 0.9 s of CPU and 650 MB, for no module it read).
 pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, IoError> {
-    let mut todo = imports;
     // A header whose imports were built ahead already in this process (with the same search
     // path) needs no walk again: the parts are kept by pack content id, so a pack replaced since
     // is read by the worker itself.
-    let mut done_key: Vec<String> = todo
+    let mut done_key: Vec<String> = imports
         .iter()
         .filter_map(crate::env::native_slean::dotted)
         .collect();
@@ -2206,6 +2206,13 @@ pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, Io
     done_key.extend(crate::data::util::path::search_path_dirs());
     // spec 017 FR65: built ahead for a level, the parts it reads.
     done_key.push(format!("\0level {}", level as u8));
+    // (of two headers of one hash, the later's parts are built as it reads them)
+    let done_key = {
+        use std::hash::{Hash as _, Hasher as _};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        done_key.hash(&mut h);
+        h.finish()
+    };
     if PRELOADED
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -2217,59 +2224,81 @@ pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, Io
             level,
         });
     }
-    let mut seen = HashSet::default();
-    // (pack, module row) of each module a pack holds, not built yet.
-    let mut jobs: Vec<(PathBuf, u32)> = Vec::new();
+    let find = |m: &Name| {
+        let olean = crate::data::util::path::find_olean_own(m.clone())?;
+        Ok(locate(m, Path::new(olean.to_string().as_str())))
+    };
+    // each module a pack holds, not built yet
+    let jobs = held_by_packs(imports, &find)?
+        .into_iter()
+        .filter(|w| preloaded_parts(w.id, w.row, false, reads_ahead(level, usize::MAX)).is_none())
+        .map(|w| (w.path.clone(), w.row))
+        .collect();
+    Ok(Preload {
+        jobs,
+        done_key: Some(done_key),
+        level,
+    })
+}
+
+/// spec 017 FR58: the modules of the closure of `imports` that packs hold, `find` naming a module's pack and its
+/// row there (`None`: not held by a pack, an `.olean`, a store; what it imports is its import's to
+/// read).
+pub fn held_by_packs(
+    imports: Vec<Name>,
+    find: &dyn Fn(&Name) -> Result<Option<(PathBuf, u32)>, IoError>,
+) -> Result<Vec<Arc<Walked>>, IoError> {
+    let named = |m: Name| Some((crate::env::native_slean::dotted(&m)?.into(), m));
+    let mut todo: Vec<(Arc<str>, Name)> = imports.into_iter().filter_map(named).collect();
+    let mut seen: HashSet<Arc<str>> = HashSet::default();
+    let mut held = Vec::new();
     // Each pack's content id, read once a walk: a module an earlier walk found in a pack replaced
     // since is looked up again.
     let mut ids: HashMap<PathBuf, Option<[u8; 32]>> = HashMap::default();
-    while let Some(m) = todo.pop() {
-        let Some(key) = crate::env::native_slean::dotted(&m) else {
-            continue;
-        };
+    while let Some((key, m)) = todo.pop() {
         if !seen.insert(key.clone()) {
             continue;
         }
-        let known = WALKED
-            .with_fresh(|w| w.borrow().get(&key).cloned())
-            .filter(|w| {
-                *ids.entry(w.path.clone())
-                    .or_insert_with(|| pack_id(&w.path))
-                    == Some(w.id)
-            });
-        let walked = match known {
+        let known = {
+            let all = walked().read().unwrap_or_else(|e| e.into_inner());
+            all.get(&key).cloned()
+        };
+        let known = known.filter(|w| {
+            *ids.entry(w.path.clone())
+                .or_insert_with(|| pack_id(&w.path))
+                == Some(w.id)
+        });
+        let found = match known {
             Some(w) => w,
             None => {
-                let m_file = crate::data::util::path::find_olean_own(m.clone())?;
-                let olean = PathBuf::from(m_file.to_string().as_str());
-                let Some((path, row)) = locate(&m, &olean) else {
-                    // Not held by a pack (an `.olean`, a store): its worker reads it.
+                let Some((path, row)) = find(&m)? else {
                     continue;
                 };
                 // Open once a pack, not once a module: a package pack's every module reads its
                 // part rows from the one opened.
                 let pack = PackMat::open(&path)?;
                 let imports = pack.imports_of(row).map_err(|e| fail(&path, &e))?;
-                let w = Walked {
+                let named = |m: Name| {
+                    m.as_obj().mark_persistent();
+                    let key = crate::env::native_slean::dotted(&m)?.into();
+                    Some((key, lean_obj::Persistent::of(&m)?))
+                };
+                let w = Arc::new(Walked {
                     id: pack.pack.content_id,
                     path,
                     row,
-                    imports,
-                };
-                WALKED.with_fresh(|k| k.borrow_mut().insert(key, w.clone()));
+                    imports: imports.into_iter().filter_map(named).collect(),
+                });
+                let mut all = walked().write().unwrap_or_else(|e| e.into_inner());
+                all.insert(key, w.clone());
                 w
             }
         };
-        todo.extend(walked.imports.iter().cloned());
-        if preloaded_parts(walked.id, walked.row, false, reads_ahead(level, usize::MAX)).is_none() {
-            jobs.push((walked.path, walked.row));
-        }
+        let imports = found.imports.iter();
+        todo.extend(imports.map(|(key, m)| (key.clone(), m.to_owned())));
+        held.push(found);
     }
-    Ok(Preload {
-        jobs,
-        done_key: Some(done_key),
-        level,
-    })
+    Ok(held)
 }
 
 impl Preload {
@@ -2398,7 +2427,7 @@ pub fn build_ahead(path: &Path, row: u32, level: OLeanLevel) -> Result<[usize; 2
 /// [`Preload::build`] of `jobs`, `done_key` recorded once they are built.
 fn build_jobs(
     jobs: Vec<(PathBuf, u32)>,
-    done_key: Vec<String>,
+    done_key: u64,
     level: OLeanLevel,
 ) -> Result<usize, IoError> {
     let n = jobs.len();
@@ -2439,7 +2468,7 @@ fn build_jobs(
     PRELOADED
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .push(done_key);
+        .insert(done_key);
     Ok(n)
 }
 
@@ -2455,20 +2484,23 @@ const PRELOAD_WORKER_BYTES: u64 = 16 << 20;
 
 /// What a walk of [`preload_imports`] learned of a module held by a pack: the pack, its content id
 /// then, the module's row and the modules it imports.
-#[derive(Clone)]
-struct Walked {
+pub struct Walked {
     path: PathBuf,
     id: [u8; 32],
     row: u32,
-    imports: Vec<Name>,
+    imports: Vec<(Arc<str>, lean_obj::Persistent<Name>)>,
 }
 
-use slean_base::session_cache::Fresh as _;
-slean_base::session_cache! {
-    /// spec 017 FR58: the modules earlier walks found in packs, by name: the process's later
-    /// imports (a session's, each with another module's header) walk again only the modules they
-    /// add.
-    static WALKED: std::cell::RefCell<HashMap<String, Walked>> = Default::default();
+/// spec 017 FR58: the modules earlier walks found in packs, by name: the process's later
+/// imports, whatever session makes them, read the imports only of the modules none read yet. Each session
+/// read them all again, and let go of the names without freeing them ([`SharedMemo`]): 88 million over a
+/// `lake build` of Mathlib, 8 GB.
+/// (Of two modules of one name on two sessions' search paths, the one met last: what is built ahead
+/// is only read by an import that finds it by its pack's content.)
+fn walked() -> &'static crate::sync::RwLock<HashMap<Arc<str>, Arc<Walked>>> {
+    static W: crate::sync::OnceLock<crate::sync::RwLock<HashMap<Arc<str>, Arc<Walked>>>> =
+        crate::sync::OnceLock::new();
+    W.get_or_init(Default::default)
 }
 
 /// The pack holding module `m` whose `.olean` path is `olean`, and its module row: its own, else a
