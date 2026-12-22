@@ -109,33 +109,22 @@ pub(crate) fn set_up() -> Result<usize, String> {
 }
 
 /// spec 044: runs `f` as the session `session` on a thread of its own, then ends the session, as
-/// `lean` ends by its process's exit: nobody waits for its tasks (FR39, [`Session::end`]); the
-/// session's `[init]` values go with it once no task of it is left (OQ2). The tasks of a session
-/// whose Lean code exited (`IO.Process.exit`, `forceExit`: `session::end_by_exit`) or panicked are
-/// canceled (FR9, FR10). `Err` when its thread could not run.
-///
-/// [`Session::end`]: slean_rt::session::Session::end
+/// `lean` ends by its process's exit: nobody waits for its tasks (FR39); the session's `[init]`
+/// values go with it once no task of it is left (OQ2). The tasks of a session whose Lean code exited
+/// (`IO.Process.exit`, `forceExit`: `session::end_by_exit`) or panicked are canceled (FR9, FR10).
+/// One stopped by what ends a process (a panic, a stack overflow, out of memory) returns at once,
+/// `Ended::Stopped`, its thread left behind (FR10). `Err` when its thread could not start.
 pub(crate) fn run_session<R: Send + 'static>(
     session: &std::sync::Arc<slean_rt::session::Session>,
     f: impl FnOnce() -> R + Send + 'static,
 ) -> Result<Result<R, slean_rt::session::Ended>, String> {
-    let s = session.clone();
-    let ended = slean_rt::init::spawn_lean_thread(Some("session"), move || {
-        // spec 044 FR10: a run whose Lean code exited ended with the code it exited with
-        let ended = s.run(f).and_then(|r| match s.exit_code() {
-            Some(code) => Err(slean_rt::session::Ended::Exit(code)),
-            None => Ok(r),
-        });
-        if ended.is_err() {
-            s.interrupt();
-        }
-        s.end();
-        ended
-    })
-    .map_err(|e| format!("the session's thread: {e}"))?
-    .join()
-    .map_err(|_| "the session's thread died".to_string())?;
-    Ok(ended)
+    let ended =
+        slean_rt::stop::run_apart(session, f).map_err(|e| format!("the session's thread: {e}"))?;
+    // spec 044 FR10: a run whose Lean code exited ended with the code it exited with
+    Ok(ended.and_then(|r| match session.exit_code() {
+        Some(code) => Err(slean_rt::session::Ended::Exit(code)),
+        None => Ok(r),
+    }))
 }
 
 /// spec 044: the requests, each run as a session of this process (no fork), up to `at_once` of them
@@ -355,6 +344,8 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
     let (exit, base) = match run {
         Ok((code, base)) => (code, base),
         Err(slean_rt::session::Ended::Exit(code)) => (code, None),
+        // its message is written already
+        Err(slean_rt::session::Ended::Stopped(how)) => (how.code(), None),
         Err(slean_rt::session::Ended::Panic(msg)) => {
             let _ = writeln!(err, "{msg}");
             (1, None)
@@ -595,31 +586,26 @@ pub fn run_in_process(
         dup(f).and_then(|fd| session.capture(i, fd)).ok()?;
     }
     let argv_owned = args.to_vec();
-    let ended = session
-        .run(|| {
-            if has_search_path_env && let Err(e) = slean_rt::startup::init_session_search_path() {
-                eprintln!("error: {e}");
-                return 1;
-            }
-            slean_rt::startup::run_shell(&argv_owned)
-        })
-        // spec 044 FR10: a run whose Lean code called `IO.Process.exit` ended with that code
-        // (matching `run_session`), even when `run_cmd` turns the returned IO error into exit 1.
-        .and_then(|r| match session.exit_code() {
-            Some(code) => Err(slean_rt::session::Ended::Exit(code)),
-            None => Ok(r),
-        });
-    if ended.is_err() {
-        session.interrupt();
-    }
-    session.end();
+    // spec 044 FR10: on a thread of its own, which this one waits for: a module that overflows its
+    // stack, say, stops there, and this thread, Lake's, reports it
+    let ended = match run_session(&session, move || {
+        if has_search_path_env && let Err(e) = slean_rt::startup::init_session_search_path() {
+            eprintln!("error: {e}");
+            return 1;
+        }
+        slean_rt::startup::run_shell(&argv_owned)
+    }) {
+        Ok(ended) => ended,
+        Err(why) => {
+            slean_base::logln!("lake-worker", "in-process decline {file} {why}");
+            return None;
+        }
+    };
     drop(session);
-    // spec 044 FR3: immediately flush session-scoped thread-local caches on this reused
-    // `lake-lean-*` runner thread before returning to `lake_session` or picking up the next module.
-    slean_rt::session::run_switch_hooks();
     let exit = match ended {
         Ok(code) => code,
         Err(slean_rt::session::Ended::Exit(code)) => code,
+        Err(slean_rt::session::Ended::Stopped(how)) => how.code(),
         Err(slean_rt::session::Ended::Panic(msg)) => {
             let _ = writeln!(err, "{msg}");
             1

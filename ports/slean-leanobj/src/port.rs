@@ -30,8 +30,7 @@ pub unsafe fn resolve<F: Copy>(name: &str) -> F {
     assert_eq!(size_of::<F>(), size_of::<*mut c_void>());
     let p = find_symbol(name.as_bytes());
     if p.is_null() {
-        eprintln!("slean: {name} is not linked");
-        std::process::abort();
+        slean_base::panic::abort_with(&format!("slean: {name} is not linked"));
     }
     // SAFETY: a found symbol is a function of type `F` (the caller's contract).
     unsafe { std::mem::transmute_copy::<*mut c_void, F>(&p) }
@@ -317,17 +316,13 @@ pub fn eval_constant(module: &str, decl: &str) -> *mut lean_object {
 /// As [`eval_constant`], for a declaration of a scalar type: its value's bits.
 pub fn eval_constant_bits(module: &str, decl: &str) -> u64 {
     let Some(f) = CONSTANT_EVALUATOR.get() else {
-        eprintln!(
+        slean_base::panic::abort_with(&format!(
             "slean: init! of {module} computes {decl} with the interpreter, which this binary did not register (port::set_constant_evaluator)"
-        );
-        std::process::abort();
+        ));
     };
     match f(module, decl) {
         Ok(p) => p as u64,
-        Err(e) => {
-            eprintln!("slean: init! of {module}: {decl}: {e}");
-            std::process::abort();
-        }
+        Err(e) => slean_base::panic::abort_with(&format!("slean: init! of {module}: {decl}: {e}")),
     }
 }
 

@@ -79,6 +79,8 @@ pub mod stack_overflow;
 #[cfg(feature = "lean-lib")]
 pub mod startup;
 #[cfg(feature = "runtime")]
+pub mod stop;
+#[cfg(feature = "runtime")]
 pub mod string;
 #[cfg(feature = "runtime")]
 pub mod task;

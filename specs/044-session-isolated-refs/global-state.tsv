@@ -161,6 +161,7 @@ lean-types	init::tactics::ConstructorConfigCfg::ind	IND	static	immutable	a link-
 lean-types	init::tactics::ImpossibleConfigCfg::config_desc	DESC	static	immutable	a link-section marker, entry or descriptor: a constant
 lean-types	init::tactics::ImpossibleConfigCfg::ind	IND	static	immutable	a link-section marker, entry or descriptor: a constant
 slean-base	panic	CATCHING	thread-local	thread	how many panic catches enclose this thread's running code
+slean-base	panic	SESSION_END	once	immutable	how a process that runs sessions ends only one of them (spec 044 FR10), registered before any session
 slean-base	panic	SINK	thread-local	thread	the buffer a test's panic report is captured in, on the test's thread
 slean-cadical	binding	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-cadical	open_win_temp_stream	SEQ	atomic	process	a counter naming temporary files, which only needs to be unique
@@ -2704,6 +2705,12 @@ slean-rt-core	task	CURRENT_TASK	thread-local	thread	the task running on this thr
 slean-rt-core	task	IDLE_HOOKS	once	immutable	idle hooks, each registered once
 slean-rt-core	task	IDLE_HOOKS_ADDED	lock	process	serializes the idle hooks' registrations
 slean-rt-core	task	TASK_MANAGER	atomic	process	the task manager, the process's (a session keeps it, with the shell's worker limit)
+slean-rt-core	stop	*	atomic	process	how a session is stopped without ending the process (spec 044 FR10, FR42): the process's machinery, no value of a session
+slean-rt-core	stop::watch	WATCHES	atomic	process	whether the thread that looks for waits without an end runs (spec 044 FR42), the process's machinery
+slean-rt-core	alloc	LOCKS_HERE	thread-local	thread	how many of the allocator's locks this thread holds (spec 044 FR10): a number
+slean-rt-core	stop	MAIN	thread-local	thread	whether this thread was made to run a session (spec 044 FR10): a flag
+slean-rt-core	stop	HERE	thread-local	thread	the session bound to this thread, as a signal handler reads it: the binding itself (spec 044 FR10)
+slean-rt-core	stack_overflow	STACK_LOW	thread-local	thread	where this thread's stack ends, read by the signal handler (spec 044 FR10): a number
 slean-rt-core	task_context	CONTEXTS	lock	process	the contexts tasks captured, by task: each task carries its own
 slean-rt-core	task_context	HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	task_context	LIVE	atomic	process	how many task contexts are held, the machinery's count

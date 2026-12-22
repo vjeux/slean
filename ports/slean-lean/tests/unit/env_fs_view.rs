@@ -19,6 +19,7 @@ pub fn in_session(f: impl FnOnce()) {
         Ok(()) => {}
         Err(lean_obj::session::Ended::Panic(m)) => panic!("{m}"),
         Err(lean_obj::session::Ended::Exit(c)) => panic!("exit {c}"),
+        Err(lean_obj::session::Ended::Stopped(how)) => panic!("exit {}", how.code()),
     }
 }
 
