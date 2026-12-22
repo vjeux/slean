@@ -782,6 +782,8 @@ pub(crate) struct Vk<
     keep: usize,
     /// The values a session holds before the next one starts ([`Buffers`]).
     session: usize,
+    /// The pairs compared before: found equal, which Lean's kernel never forgets in a check
+    /// (`m_success`), or not, and the turn it was ([`Vk::remembered`]).
     deq_memo: MemoMap<(u32, u32), u32>,
     /// What [`Vk::whnf_core_cheap`] makes of a value a projection stops it on ([`CHEAP`]), by the
     /// value, and the turn it was found in (spec 014 FR37, FR85).
@@ -816,7 +818,8 @@ pub(crate) struct Vk<
     wide_of: FxHashMap<u32, u32>,
     /// Trimmed environments by environment and support ([`Vk::trim_node`]), direct-mapped.
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
-    /// Same-head applications whose arguments were found different (lazy delta).
+    /// Same-head applications whose arguments were found different (lazy delta), which Lean's kernel
+    /// never compares again in a check (`m_failure`).
     deq_fail: MemoMap<(u32, u32), ()>,
     /// Whether two values are one term ([`Vk::same_term`]), by the pair.
     same_terms: MemoMap<(u32, u32), bool>,
@@ -1032,8 +1035,8 @@ impl MemoMaps {
     fn new() -> MemoMaps {
         MemoMaps {
             eval: MemoMap::with_capacity(1 << 10),
-            deq: MemoMap::with_capacity(1 << 10),
-            deq_fail: MemoMap::with_capacity(1 << 8),
+            deq: MemoMap::unbounded(1 << 10),
+            deq_fail: MemoMap::unbounded(1 << 8),
             same_terms: MemoMap::with_capacity(1 << 8),
             cheap_core: MemoMap::with_capacity(1 << 8),
         }
