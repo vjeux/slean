@@ -112,7 +112,18 @@ pub fn thread_stack_size() -> usize {
 /// glibc's thread attributes on Linux, Darwin's pthreads on macOS (spec 035 FR7, as Lean's
 /// stackinfo.cpp), `GetCurrentThreadStackLimits` on Windows (spec 035 FR11). The kernel's stack
 /// check (slean-kernel-lean) stops a recursion this far above it.
+///
+/// Asked once a thread: Meta's engine reads it for each question, and glibc's answer takes a system call
+/// (`sched_getaffinity`) and a block from `malloc`, under a lock the process's threads share. With 78
+/// threads running, a quarter of them waited for that lock.
 pub fn current_thread_stack_low() -> Option<usize> {
+    thread_local! {
+        static LOW: core::cell::OnceCell<Option<usize>> = const { core::cell::OnceCell::new() };
+    }
+    LOW.with(|l| *l.get_or_init(system_s_stack_low))
+}
+
+fn system_s_stack_low() -> Option<usize> {
     #[cfg_attr(any(target_vendor = "apple", windows), allow(unused_assignments))]
     let mut low = None;
     // SAFETY: queries of the calling thread's own attributes, into locals.
