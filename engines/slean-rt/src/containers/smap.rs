@@ -37,6 +37,10 @@ pub trait SMapExt<K: Key, V: Value>: Sized {
     fn contains(&self, k: &K) -> bool;
     /// `m.switch`: stage 2.
     fn switch(self) -> Self;
+    /// `{ m with map₂ := before.map₂, stage₁ := before.stage₁ }`.
+    fn back_to(self, before: &Self) -> Self;
+    /// Whether `m` has no entry.
+    fn is_empty(&self) -> bool;
     /// `m.fold f init`: `map₁` in `Std.HashMap.fold` order, then `map₂` in
     /// `PersistentHashMap.foldl` order.
     fn fold<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A;
@@ -107,5 +111,19 @@ impl<K: Key, V: Value> SMapExt<K, V> for SMap<K, V> {
         let mut m = self.into_obj();
         m.make_mut().expect("an SMap").set_u8(0, 0);
         Self::from_obj(m)
+    }
+    fn back_to(self, before: &Self) -> Self {
+        let (_, m2, stage1) = fields(before.obj());
+        let mut m = self.into_obj();
+        {
+            let mut c = m.make_mut().expect("an SMap");
+            c.set(1, m2.clone());
+            c.set_u8(0, stage1 as u8);
+        }
+        Self::from_obj(m)
+    }
+    fn is_empty(&self) -> bool {
+        let (m1, m2, _) = fields(self.obj());
+        hash_map::raw::size(m1) == 0 && phash_map::is_empty_obj(m2)
     }
 }

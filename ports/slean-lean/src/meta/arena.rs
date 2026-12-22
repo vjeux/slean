@@ -1930,6 +1930,24 @@ enum ProjMode {
 }
 
 impl MetaCtx<'_> {
+    /// The engine's metavariable context for a question asked where Meta's is `mctx`, nothing of it
+    /// read yet: declarations and values are decoded where the engine asks for them
+    /// ([`MetaCtx::decode_mvar_self`], [`MetaCtx::decode_level_mvar_self`]).
+    fn start_lazily(
+        &mut self,
+        mctx: &lean_types::lean::metavar_context::MetavarContext,
+        base_lctx: std::rc::Rc<[u32]>,
+        ngen: Option<slean_meta_arena::NameGen>,
+    ) {
+        use lean_types::lean::metavar_context::MetavarContextApi as _;
+        let depth = |n: &lean_obj::Nat| n.to_u64().unwrap_or(0) as u32;
+        let (at, levels) = (depth(mctx.depth()), depth(mctx.level_assign_depth()));
+        self.arena.reset_for_question(at, levels, base_lctx, ngen);
+        self.arena.has_lazy_expr_assigns =
+            !self.dec.e_assign_empty.1 || !self.dec.d_assign_empty.1;
+        self.arena.has_lazy_level_assigns = !self.dec.l_assign_empty.1;
+    }
+
     /// Decodes a single expression metavariable `m` on demand from `self.dec.mctx` into
     /// `self.arena` without eagerly traversing its type or assignment (nested mvars/fvars stay
     /// lazy too).
@@ -7759,19 +7777,9 @@ fn shadow_question(
     };
     lap(5, &mut t);
     if lazy_all {
-        chk.ctx
-            .arena
-            .reset_for_question(depth, level_assign_depth, base_lctx, ngen);
-        chk.ctx.arena.has_lazy_expr_assigns =
-            !chk.ctx.dec.e_assign_empty.1 || !chk.ctx.dec.d_assign_empty.1;
-        chk.ctx.arena.has_lazy_level_assigns = !chk.ctx.dec.l_assign_empty.1;
+        chk.ctx.start_lazily(mctx, base_lctx, ngen);
     } else {
         *chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, delayed_assigns, base_lctx);
-        if lazy_all {
-            chk.ctx.arena.has_lazy_expr_assigns =
-                !chk.ctx.dec.e_assign_empty.1 || !chk.ctx.dec.d_assign_empty.1;
-            chk.ctx.arena.has_lazy_level_assigns = !chk.ctx.dec.l_assign_empty.1;
-        }
     }
     lap(6, &mut t);
     chk.ctx.mvar_ids = ids;
@@ -8233,10 +8241,7 @@ struct Dec {
     /// same objects).
     fvar_closures: Vec<Option<std::rc::Rc<FVarClosure>>>,
     /// Whether every free variable of a term (a simp cache entry's key, result or proof) is in a
-    /// call's local context, by term, with that context's key (`simp_native::scope_key`): the
-    /// entries a call's cache shares with the previous call's are checked once.
-    pub(crate) scope_verdicts: FxHashMap<ExprId, (u128, bool)>,
-    /// The local context ([`Dec::lctx_epoch`]) under which each closure was last computed or
+@@@    /// The local context ([`Dec::lctx_epoch`]) under which each closure was last computed or
     /// checked: the same context object has the same declarations.
     closure_checked: Vec<u32>,
     /// Counts the questions' local contexts: a new number whenever a question's local context is
@@ -8534,7 +8539,6 @@ impl Dec {
             collect_stack: Vec::new(),
             level_visits: 0,
             fvar_closures: Vec::new(),
-            scope_verdicts: FxHashMap::default(),
             closure_checked: Vec::new(),
             lctx_epoch: 1,
             closure_versions: 0,

@@ -1824,17 +1824,8 @@ fn run(
                 for x in &local_insts {
                     let _ = chk.ctx.dec.expr(&mut chk.st, x.as_obj());
                 }
-                chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
-                    &chk.ctx.env,
-                ));
+                chk.ctx.hints = Some(chk.ctx.dec.hints_tree(&chk.ctx.env));
                 let scope = chk.ctx.dec.lctx_list(&mut chk.st, &lctx);
-                let (depth, level_assign_depth) = {
-                    use lean_types::lean::metavar_context::MetavarContextApi as _;
-                    (
-                        before.mctx.depth().to_u64().unwrap_or(0) as u32,
-                        before.mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
-                    )
-                };
                 chk.ctx.dec.sync_fvar_decls_len();
                 ran = true;
                 continue_session(chk, session);
@@ -1845,10 +1836,7 @@ fn run(
                         idx: before.ngen.idx().to_u64().unwrap_or(0),
                     }
                 };
-                chk.ctx
-                    .arena
-                    .reset_for_question(depth, level_assign_depth, scope, Some(ngen));
-                chk.ctx.read_mctx(before.mctx.clone());
+                chk.ctx.start_lazily(&before.mctx, scope, Some(ngen));
                 let mut s = slean_meta_arena::simp::Simp::new(cfg, meta_cfg, index_cfg);
                 s.enter(discharge_depth, parent, in_dsimp);
                 s.default_discharge = default_discharge;
