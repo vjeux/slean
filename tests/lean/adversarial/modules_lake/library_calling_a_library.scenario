@@ -1,0 +1,35 @@
+Two precompiled libraries of one package: `LC`, whose name is not its module's, calls `H` and one of
+Lean's own functions. `lean` loads `LC` before `H`, so that `LC` names an initializer that nothing
+loaded defines yet. Then each library's module changes.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["R"]
+
+[[lean_lib]]
+name = "H"
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
+name = "LC"
+roots = ["C"]
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
+name = "R"
+--! file H.lean
+@[noinline] def help (n : Nat) : Nat := n * 3
+--! file C.lean
+import H
+@[noinline] def work (n : Nat) : Array Nat := Array.ofFn (n := n + 2) fun i => i.1 * 39 + help n
+--! file R.lean
+import C
+#eval work 3
+--! probe
+#eval (work 2, help 5)
+--! step the library called
+--! edit H.lean: n * 3 ==> n * 5
+--! step the library that calls it
+--! edit C.lean: i.1 * 39 ==> i.1 * 40

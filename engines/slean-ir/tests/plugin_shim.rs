@@ -104,6 +104,25 @@ fn a_shim_defines_what_the_process_lacks_and_imports_what_it_has() {
     let _ = std::fs::remove_dir_all(&out);
 }
 
+/// spec 015 FR18: what a library calls and the process lacks, when its shim could not be made: the
+/// functions of the toolchain's modules, not another library's, nor those the process has.
+#[test]
+fn the_functions_no_shim_provides_are_the_toolchains() {
+    let dir = abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let undefined = [
+        "initialize_Init",
+        "initialize_lm_H",
+        "l_Array_ofFn_go___redArg",
+        "l_help",
+        "l_List_length___redArg",
+        "lp_lm_help",
+    ]
+    .map(String::from);
+    let has = |s: &str| s == "l_List_length___redArg" || s == "initialize_Init";
+    let missing = shim::of_the_toolchain(&undefined, &[dir.join("lib/lean")], &has);
+    assert_eq!(missing, ["l_Array_ofFn_go___redArg"]);
+}
+
 /// spec 015 FR13 with FR18: an ahead-of-time library calling a function of Lean's own libraries
 /// that this slean lacks natively (as it lacks those it ported to Rust and dropped from its
 /// binary: the library would not load) gets that function's shim, named by the library's note,

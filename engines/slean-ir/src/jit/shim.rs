@@ -660,6 +660,35 @@ pub fn load_library_shim(
     }
 }
 
+/// The functions of the toolchain's modules that the library `plugin` calls and this process lacks
+/// ([`prepare`] failed): a call to one ends the process, with the dynamic linker's word alone. A
+/// function that no module of the toolchain has is another library's, loaded later.
+pub fn unprovided(plugin: &Path) -> Vec<String> {
+    let has = |s: &str| crate::abi::bindable(s);
+    undefined_symbols(plugin)
+        .map(|undefined| of_the_toolchain(&undefined, &search_path(), &has))
+        .unwrap_or_default()
+}
+
+/// The functions among `undefined` that a process with the symbols `has` accepts lacks and that a
+/// module on `search_path` has.
+pub fn of_the_toolchain(
+    undefined: &[String],
+    search_path: &[PathBuf],
+    has: &dyn Fn(&str) -> bool,
+) -> Vec<String> {
+    let (wanted, _) = lacked(undefined, has);
+    let Ok(env) = FileEnv::open_modules(&imported_modules(undefined, search_path), search_path)
+    else {
+        return vec![];
+    };
+    let known = |s: &String| {
+        let name = s.strip_prefix("l_").and_then(Name::demangle);
+        name.is_some_and(|n| env.decl(&n).is_some())
+    };
+    wanted.into_iter().filter(known).collect()
+}
+
 /// Before `plugin` is loaded: the SONAME-only stubs of Lean's shared libraries loaded, so that the
 /// plugin's needs (`DT_NEEDED`) bind to them and Lean's own libraries, a second runtime, never
 /// enter the process; then its shim, built (or found) for this process and loaded globally, its

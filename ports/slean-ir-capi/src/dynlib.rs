@@ -97,13 +97,26 @@ fn last_dl_error() -> String {
 /// spec 015 FR18 (perf-jit, slean-ir's plugin shim): before the library `file` is opened, the
 /// SONAME stubs of Lean's shared libraries, and the functions it imports that this binary lacks
 /// (Lean's specializations, on a binary without Lean's compiled code) compiled from their IR,
-/// loaded first; a failure leaves the load as it was, noted in the probe log.
+/// loaded first; a failure leaves the load as it was, noted in the probe log and, when the library
+/// calls such functions, said on standard error.
 fn prepare(file: &CStr) {
+    use slean_ir::jit::shim;
     let file = file.to_string_lossy();
-    match slean_ir::jit::shim::prepare(std::path::Path::new(&*file)) {
+    let path = std::path::Path::new(&*file);
+    match shim::prepare(path) {
         Ok(None) => {}
         Ok(Some(lib)) => slean_ir::probe::line(&format!("plugin-shim\t{file}\t{}", lib.display())),
-        Err(e) => slean_ir::probe::line(&format!("plugin-shim-error\t{file}\t{e}")),
+        Err(e) => {
+            slean_ir::probe::line(&format!("plugin-shim-error\t{file}\t{e}"));
+            let missing = shim::unprovided(path);
+            if let Some(first) = missing.first() {
+                eprintln!(
+                    "slean: warning: {file} calls {} of Lean's functions that slean lacks and could \
+                     not compile ({first} is one): {e}; a call to one ends the process",
+                    missing.len()
+                );
+            }
+        }
     }
 }
 
