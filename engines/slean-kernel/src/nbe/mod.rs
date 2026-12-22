@@ -108,8 +108,27 @@ pub fn reversed_checks() -> u64 {
     REVERSED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// Counted steps between polls of a check's step budget and cancel callback ([`Vk::poll`]).
-const POLL_EVERY: u32 = 4096;
+/// What bounds a check ([`Vk::set_limits`]). One that runs out of steps or is stopped declines, and the
+/// kernel on `addDecl` reports the limit as Lean's kernel does (spec 014 FR15, FR31).
+#[derive(Clone, Copy)]
+pub struct Limits {
+    /// The most counted steps it takes: whnf, unfolding, definitional-equality and inference misses.
+    pub steps: Option<u64>,
+    /// Asked at each poll whether the check stops, and why ([`CANCELLED`], [`OUT_OF_MEMORY`]).
+    pub stop: Option<fn() -> Option<&'static str>>,
+    /// The counted steps from one poll to the next ([`Vk::poll`]).
+    pub poll_every: u32,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Limits {
+            steps: None,
+            stop: None,
+            poll_every: 4096,
+        }
+    }
+}
 
 /// Operation counts of a worker (printed with `SLEAN_LOG=nbe-stats`).
 #[derive(Default, Clone, Copy, Debug)]
@@ -972,14 +991,12 @@ pub(crate) struct Vk<
     w: WellKnown,
     /// The lowest stack address a recursion may reach ([`Vk::set_stack_room`]; 0: no bound).
     stack_floor: usize,
-    /// Counted steps (whnf, unfolding, definitional-equality and inference misses) left before
-    /// the next poll, the steps counted at the polls so far, the most a check may take
-    /// (`u64::MAX`: no bound), and what tells it that it is cancelled ([`Vk::set_limits`]).
+    /// Counted steps left before the next poll, the steps from the last one to it, the steps counted
+    /// at the polls so far, and what bounds the check ([`Vk::set_limits`]).
     poll_left: u32,
     poll_interval: u32,
     steps: u64,
-    step_budget: u64,
-    cancel: Option<fn() -> bool>,
+    limits: Limits,
     /// The session about to start keeps the overlay's universe levels and their caches.
     keep_levels: bool,
     /// The run's heavy-declaration gate and this worker's claim on it (spec 014 FR28).
@@ -1045,6 +1062,9 @@ impl Dirty {
 pub const OUT_OF_STEPS: &str = "step budget exhausted";
 /// A cancelled check's decline ([`Worker::set_limits`]).
 pub const CANCELLED: &str = "cancelled";
+/// A check's decline in a process past its memory limit ([`Worker::set_limits`]), which Lean's
+/// kernel reports as `excessiveMemory` (spec 014 FR31).
+pub const OUT_OF_MEMORY: &str = "out of memory";
 /// A check's decline at its stack room ([`Worker::set_stack_room`]), which Lean's kernel reports
 /// as `deepRecursion` where its stack runs out.
 pub const OUT_OF_STACK: &str = "deep recursion";
@@ -1367,11 +1387,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             session_key: 0,
             missed: std::cell::Cell::new(false),
             missed_names: std::cell::RefCell::new(Vec::new()),
-            poll_left: POLL_EVERY,
-            poll_interval: POLL_EVERY,
+            poll_left: Limits::default().poll_every,
+            poll_interval: Limits::default().poll_every,
             steps: 0,
-            step_budget: u64::MAX,
-            cancel: None,
+            limits: Limits::default(),
             keep_levels: false,
             heavy: None,
             heavy_deferred: None,
@@ -1777,25 +1796,25 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         (self.vals.len(), self.st.num_local_exprs())
     }
 
-    /// Bounds the checks that follow: at most `steps` counted steps (whnf, unfolding,
-    /// definitional-equality and inference misses; `None`: no bound), and `cancel` asked every
-    /// [`POLL_EVERY`] steps whether the check is cancelled. A check that runs out or is
-    /// cancelled declines: the kernel on `addDecl` then leaves the declaration to the reference,
-    /// which times out or stops as Lean does (spec 014 FR15).
-    pub fn set_limits(&mut self, steps: Option<u64>, cancel: Option<fn() -> bool>) {
-        self.step_budget = steps.unwrap_or(u64::MAX);
+    /// Bounds the checks that follow.
+    pub fn set_limits(&mut self, limits: Limits) {
         self.steps = 0;
-        self.cancel = cancel;
+        self.limits = limits;
         self.next_poll();
     }
 
-    /// Sets the steps to the next poll: [`POLL_EVERY`], or fewer to stop right past the budget.
+    /// The counted steps a check may take.
+    fn step_budget(&self) -> u64 {
+        self.limits.steps.unwrap_or(u64::MAX)
+    }
+
+    /// Sets the steps to the next poll: `poll_every`, or fewer to stop right past the budget.
     fn next_poll(&mut self) {
         let room = self
-            .step_budget
+            .step_budget()
             .saturating_sub(self.steps)
             .saturating_add(1);
-        self.poll_interval = room.min(u64::from(POLL_EVERY)) as u32;
+        self.poll_interval = room.min(u64::from(self.limits.poll_every)) as u32;
         self.poll_left = self.poll_interval;
     }
 
@@ -1830,8 +1849,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.turn = self.number_of(self.turn as usize + 1);
     }
 
-    /// One counted step: every [`POLL_EVERY`] of them, a poll of the budget and the cancel
-    /// callback.
+    /// One counted step: every `poll_every` of them, a poll of the budget and the `stop` callback.
     #[inline(always)]
     pub(super) fn count_step(&mut self) -> R<()> {
         self.poll_left -= 1;
@@ -1854,10 +1872,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn poll(&mut self) -> R<()> {
         self.steps = self.steps.saturating_add(u64::from(self.poll_interval));
         self.next_poll();
-        if self.cancel.is_some_and(|c| c()) {
-            return decline(CANCELLED);
+        if let Some(why) = self.limits.stop.and_then(|stop| stop()) {
+            return decline(why);
         }
-        if self.steps > self.step_budget {
+        if self.steps > self.step_budget() {
             return decline(OUT_OF_STEPS);
         }
         // With an eighth of an array's numbers left, not at the last of them, where what cannot
