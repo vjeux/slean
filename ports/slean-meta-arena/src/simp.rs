@@ -2075,7 +2075,7 @@ fn cache_result<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId, 
 /// found under other binder names finds the entry (and its result, with the names it was made
 /// with), as in Lean.
 pub fn eqv_key<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    crate::eqv_key_of(&mut chk.st, e)
+    crate::eqv_key_of(chk, e)
 }
 
 /// `simpLoop e`

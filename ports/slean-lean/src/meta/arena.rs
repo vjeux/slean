@@ -884,6 +884,13 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         slean_leanobj::expr_eq::kvmap_eq(a.as_obj(), b.as_obj())
     }
 
+    fn mdata_hash(
+        chk: &slean_meta_arena::Checker<'_, Self>,
+        m: slean_term::MDataId,
+    ) -> Option<u64> {
+        encode_mdata(chk, m).map(|kv| slean_kernel_lean::nbe_bridge::kvmap_hash(kv.as_obj()))
+    }
+
     fn mctx(&self) -> &slean_meta_arena::MCtx {
         self.arena
     }
