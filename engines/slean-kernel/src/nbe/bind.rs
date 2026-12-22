@@ -172,6 +172,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         r
     }
 
+    /// Whether `v` names one of the free variables `xs`, the oldest first.
+    pub(super) fn names_any(&mut self, v: V, xs: &[V]) -> R<bool> {
+        let Some(&first) = xs.first() else {
+            return Ok(false);
+        };
+        let mut named = Named::from(first);
+        self.name_vars(v, &mut named)?;
+        Ok(named.vars.iter().any(|x| xs.contains(x)))
+    }
+
     /// Whether `v` names a free variable other than `x`.
     fn names_other(&mut self, v: V, x: V) -> R<bool> {
         let mut named = Named::from(x);

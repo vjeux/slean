@@ -292,7 +292,7 @@ fn a_declaration_its_loader_holds_is_declared_already() {
                     &loading,
                 );
                 w.set_stack_room(64 << 20);
-                w.check_decoded(|_| {
+                w.check_decoded(false, |_| {
                     let d = ExportDecl::Constant(c.clone());
                     vec![d.clone(), d]
                 })
@@ -521,7 +521,7 @@ fn an_argument_of_a_reused_overlay_name_is_compared() {
     // Session 1: `DropConst 0 = DropConst 1` caches mask 0 for `DropConst`'s local `NameId`,
     // then forces enough local levels that `reset()` clears the overlay's name table.
     let mut drop_id = NameId::ANONYMOUS;
-    let r1 = w.check_decoded(|local| {
+    let r1 = w.check_decoded(false, |local| {
         let n_drop = local.mk_name_str(NameId::ANONYMOUS, "DropConst");
         drop_id = n_drop;
         let n_t1 = local.mk_name_str(NameId::ANONYMOUS, "t1");
@@ -555,7 +555,7 @@ fn an_argument_of_a_reused_overlay_name_is_compared() {
 
     // Session 2: `BoxMk` reuses the exact same local `NameId`; `BoxMk 0 = BoxMk 1` must reject.
     let mut boxmk_id = NameId::ANONYMOUS;
-    let r2 = w.check_decoded(|local| {
+    let r2 = w.check_decoded(false, |local| {
         let n_boxmk = local.mk_name_str(NameId::ANONYMOUS, "BoxMk");
         boxmk_id = n_boxmk;
         let n_boom = local.mk_name_str(NameId::ANONYMOUS, "boom");
@@ -817,7 +817,7 @@ fn buffers_hold_nothing_by_an_overlay_level_list() {
                     let mut w: Worker<'_, true, false, SerialLoader> =
                         Worker::with_loader(&frozen, &env, bufs, &loading);
                     w.set_stack_room(64 << 20);
-                    let r1 = w.check_decoded(|local| {
+                    let r1 = w.check_decoded(false, |local| {
                         let l2 = local.mk_succ(l1);
                         let ls02 = local.intern_levels(&[l0, l2]);
                         ls_s1 = ls02;
@@ -856,7 +856,7 @@ fn buffers_hold_nothing_by_an_overlay_level_list() {
                     let mut w: Worker<'_, true, false, SerialLoader> =
                         Worker::with_loader(&frozen, &env, bufs, &loading);
                     w.set_stack_room(64 << 20);
-                    w.check_decoded(|local| {
+                    w.check_decoded(false, |local| {
                         let l2 = local.mk_succ(l1);
                         let l3 = local.mk_succ(l2);
                         let ls13 = local.intern_levels(&[l1, l3]);
@@ -2486,8 +2486,8 @@ fn query_check_does_not_poison_memo_checked_for_undef_uvar() {
         w_atk
             .query(Query::Check, |_| QueryTerms {
                 locals: vec![],
-                outside: vec![],
                 args: vec![sort_u_expr],
+                ..Default::default()
             })
             .is_ok()
     );
@@ -2495,8 +2495,8 @@ fn query_check_does_not_poison_memo_checked_for_undef_uvar() {
         w_atk
             .query(Query::Check, |_| QueryTerms {
                 locals: vec![],
-                outside: vec![],
                 args: vec![lam_u_expr],
+                ..Default::default()
             })
             .is_ok()
     );
@@ -2546,8 +2546,8 @@ fn a_query_checks_each_shared_subterm_once() {
     w.set_limits(Some(100_000), None);
     let r = w.query(Query::Check, |_| QueryTerms {
         locals: vec![],
-        outside: vec![],
         args: vec![t40],
+        ..Default::default()
     });
     assert!(r.is_ok(), "Kernel.check of a 41-node DAG: {r:?}");
 }
@@ -2634,8 +2634,8 @@ fn a_kernel_question_with_the_wrong_number_of_terms_is_refused() {
     let mut ask = |q: Query, args: Vec<ExprId>| {
         w.query(q, |_| QueryTerms {
             locals: vec![],
-            outside: vec![],
             args,
+            ..Default::default()
         })
     };
     for (q, args) in [
