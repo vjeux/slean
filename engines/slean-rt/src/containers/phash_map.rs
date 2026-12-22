@@ -60,7 +60,8 @@ enum NodeRef<'a> {
 fn node(n: &Obj) -> NodeRef<'_> {
     match n.ctor() {
         Some(c) => match (c.tag(), c.fields()) {
-            (0, [es]) => NodeRef::Entries(LArray::cast_ref(es)),
+            // A root can hold more than Lean's field: a store of slean's (spec 003 FR27).
+            (0, [es, ..]) => NodeRef::Entries(LArray::cast_ref(es)),
             (1, [ks, vs]) => NodeRef::Collision(LArray::cast_ref(ks), LArray::cast_ref(vs)),
             _ => not_a_node(n),
         },

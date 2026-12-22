@@ -109,7 +109,7 @@ struct CongrOps<'a>(&'a EGraphCore);
 
 impl KeyOps for CongrOps<'_> {
     fn hash(&self, k: &Obj) -> u64 {
-        let id = self.0.find(k.addr());
+        let id = self.0.named(k.addr());
         id.and_then(|id| self.0.congr_hash_filled(id)).unwrap_or(0)
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {

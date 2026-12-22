@@ -59,7 +59,7 @@ pub(crate) mod gs_field {
     pub const CLEAN: usize = 16;
     pub const SSTATES: usize = 17;
     /// How many there are.
-    pub const COUNT: usize = <lean_types::lean::meta::tactic::grind::types::kinds::GoalState as lean_obj::Kind>::STRUCTURE_FIELDS as usize;
+    pub const COUNT: usize = <lean_types::lean::meta::tactic::grind::types::kinds::GoalState as lean_obj::Kind>::STRUCTURE.0 as usize;
 }
 
 /// The goal's `GoalState`, taken out of the goal for an update ([`modify_goal_state`]): a field
@@ -163,7 +163,7 @@ pub fn assert_field_indices() {
     use lean_types::lean::meta::tactic::grind::types::kinds::{EMatchState, GoalState};
     /// A structure of type `K` whose object fields are their own indices, with a scalar if it has one.
     fn numbered<K: Kind>() -> lean_obj::Lean<K> {
-        let fields = || (0..usize::from(K::STRUCTURE_FIELDS)).map(Obj::boxed);
+        let fields = || (0..usize::from(K::STRUCTURE.0)).map(Obj::boxed);
         let shapes: [&[u8]; 2] = [&[], &[0; 8]];
         let mut made = shapes.iter().map(|s| Obj::new_ctor_from(0, fields(), s));
         lean_obj::Lean::from_obj(made.find(K::matches).expect("one of the two shapes"))

@@ -219,12 +219,17 @@ pub fn update_mt(g: &mut GoalM<'_>, root: &Expr) -> Res<()> {
     let gmt = g.with_state(|goal| goal.to_goal_state().ematch().gmt().clone());
     let gmt_u32 = gmt.to_u64().unwrap_or(u32::MAX as u64) as u32;
     let addr = root.as_obj().addr();
-    let _ = crate::grind::egraph_store::with_egraph_mut(g, |eg| {
-        if let Some(id) = eg.core.find(addr) {
-            eg.core.update_mt(id, gmt_u32);
-        }
+    let absent = crate::grind::egraph_store::with_egraph_mut(g, |eg| {
+        let id = eg.core.find(addr)?;
+        let absent = eg.core.update_mt(id, gmt_u32)?;
+        Some(eg.exprs[absent.0 as usize].clone())
     });
-    Ok(())
+    expect_node(g, absent)
+}
+
+/// `getENode`'s error for a term the store found to have none.
+fn expect_node(g: &mut GoalM<'_>, absent: Option<Expr>) -> Res<()> {
+    absent.map_or(Ok(()), |e| get_enode(g, &e).map(drop))
 }
 
 /// `Expr.isTrue e`: `True` after `cleanupAnnotations`.
@@ -330,7 +335,7 @@ fn add_eq_go_arena(
     let mut removed_for_trace: Vec<Expr> = Vec::new();
 
     let proof_clone = proof.clone();
-    crate::grind::egraph_store::with_egraph_mut(g, |eg| {
+    let absent = crate::grind::egraph_store::with_egraph_mut(g, |eg| {
         let collect_fn_roots =
             |eg: &crate::grind::egraph_store::EGraphSlot, root_id: NodeId, out: &mut Vec<Expr>| {
                 let mut members = Vec::new();
@@ -392,7 +397,9 @@ fn add_eq_go_arena(
         }
 
         // Remove congruence-root parents of `lhs_root` from `congr_table`.
-        eg.core.remove_parents(lhs_root_id, &mut parent_ids);
+        if let Some(absent) = eg.core.remove_parents(lhs_root_id, &mut parent_ids) {
+            return Some(eg.exprs[absent.0 as usize].clone());
+        }
         parent_exprs.reserve(parent_ids.len());
         for &pid in &parent_ids {
             let pe = eg.exprs[pid.0 as usize].clone();
@@ -406,8 +413,10 @@ fn add_eq_go_arena(
         }
 
         eg.core.update_roots(lhs_id, rhs_root_id, false_addr);
+        None
     });
     drop(dropped_proofs);
+    expect_node(g, absent)?;
 
     if tracing_parent {
         for p in removed_for_trace.iter().rev() {
@@ -494,13 +503,16 @@ fn add_eq_go_arena(
     let inconsistent_now = is_inconsistent(g)?;
     let gmt = g.with_state(crate::grind::goal_types::gmt);
     parent_ids.reverse();
-    crate::grind::egraph_store::with_egraph_mut(g, |eg| {
+    let absent = crate::grind::egraph_store::with_egraph_mut(g, |eg| {
         eg.core.reset_parents_of(lhs_root_id);
         eg.copy_parents_to(&parent_ids, rhs_root_id);
-        if !inconsistent_now {
-            eg.core.update_mt(rhs_root_id, gmt);
+        if inconsistent_now {
+            return None;
         }
+        let absent = eg.core.update_mt(rhs_root_id, gmt)?;
+        Some(eg.exprs[absent.0 as usize].clone())
     });
+    expect_node(g, absent)?;
 
     if !inconsistent_now && !is_inconsistent(g)? {
         // Iterate parents in newest-first order (matching `List.cons` order of `ParentSet`).

@@ -678,6 +678,7 @@ unsafe fn push_children(
                 }
             }
             LeanRef => {
+                crate::states::leave(o);
                 let v = (*lean_to_ref(o)).m_value;
                 if !v.is_null() {
                     push(v);
@@ -2047,6 +2048,7 @@ pub fn lean_st_ref_get(r: Borrowed<'_>) -> Owned {
     unsafe {
         crate::cell_reads::settle(r.obj());
         crate::cell_reads::read(r.obj());
+        crate::states::leave(r.obj());
     }
     r.st_ref_get()
 }
@@ -2093,7 +2095,10 @@ pub unsafe fn cell_put(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
 #[abi(frame)]
 pub fn lean_st_ref_take(r: Borrowed<'_>) -> Owned {
     // SAFETY: a live reference cell (the function's Lean signature).
-    unsafe { crate::cell_reads::settle(r.obj()) };
+    unsafe {
+        crate::cell_reads::settle(r.obj());
+        crate::states::leave(r.obj());
+    }
     r.st_ref_take()
 }
 
@@ -2103,14 +2108,20 @@ pub fn lean_st_ref_put(r: Borrowed<'_>, a: Owned) -> Owned {
     unsafe { crate::cell_reads::settle(r.obj()) };
     let u = r.st_ref_put(a);
     // SAFETY: a live reference cell (the function's Lean signature).
-    unsafe { crate::cell_reads::written(r.obj(), false) };
+    unsafe {
+        crate::states::written(r.obj());
+        crate::cell_reads::written(r.obj(), false);
+    }
     u
 }
 
 #[abi(frame)]
 pub fn lean_st_ref_swap(r: Borrowed<'_>, a: Owned) -> Owned {
     // SAFETY: a live reference cell (the function's Lean signature).
-    unsafe { crate::cell_reads::settle(r.obj()) };
+    unsafe {
+        crate::cell_reads::settle(r.obj());
+        crate::states::leave(r.obj());
+    }
     let old = r.st_ref_swap(a);
     // SAFETY: a live reference cell (the function's Lean signature).
     unsafe { crate::cell_reads::written(r.obj(), false) };

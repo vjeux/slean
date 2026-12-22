@@ -2,9 +2,9 @@ import Lake
 open System Lake DSL
 
 /-! A `grind` goal as a package's code sees it: C that reads and writes the goal's reference by itself
-(`reader.c`); a solver extension, registered by an `initialize` of an imported module, whose callbacks
-read every field (`Solver`); and a program that works with goals itself (`Main`). Each check puts what it saw into
-the name of an axiom. -/
+(`reader.c`, run when `Reads` is built); a solver extension, registered by an `initialize` of an imported
+module, whose callbacks read every field (`Solver`); and a program that works with goals itself (`Main`).
+Each puts what it saw into the name of an axiom. -/
 
 package grind_states
 
@@ -20,6 +20,9 @@ extern_lib libreader pkg := do
 @[default_target]
 lean_lib Reader where
   precompileModules := true
+
+@[default_target]
+lean_lib Reads
 
 @[default_target]
 lean_lib Solver

@@ -140,8 +140,6 @@ pub(crate) struct EGraphSlot {
     hom_unint: FxHashSet<usize>,
     /// The terms without a node that have parents, by address.
     pub(super) unint: FxHashMap<usize, Expr>,
-    /// The nodes of terms that have none in the goal ([`node_flag::ABSENT`]), by address.
-    absent: FxHashMap<usize, NodeId>,
     /// What the goal's Lean fields hold; `None` while they were never filled.
     pub(super) filled: Option<Box<super::goal_fields::Filled>>,
 }
@@ -215,9 +213,7 @@ impl EGraphSlot {
     ) -> NodeId {
         let addr = e.as_obj().addr();
         let expr_hash = e.data() as u32;
-        let (congr_kind, congr_args, is_eq3) = classify_congr(&self.core, &e, fun_cc);
-        let is_congr_rel = crate::grind::core::is_congr_relevant(&e);
-        let mut flags = 0u16;
+        let (congr_kind, congr_args, mut flags) = self.shape(&e, fun_cc);
         if interpreted {
             flags |= node_flag::INTERPRETED;
         }
@@ -230,12 +226,6 @@ impl EGraphSlot {
         if fun_cc {
             flags |= node_flag::FUN_CC;
         }
-        if is_eq3 {
-            flags |= node_flag::IS_EQ3;
-        }
-        if is_congr_rel {
-            flags |= node_flag::IS_CONGR_RELEVANT;
-        }
         let id = self.core.mk_node(
             addr,
             expr_hash,
@@ -246,10 +236,20 @@ impl EGraphSlot {
             &congr_args,
         );
         self.push_objs(e, diag);
-        if let Some(absent) = self.absent.remove(&addr) {
-            self.core.rename(absent, id);
-        }
         id
+    }
+
+    /// How `e` is congruent to others, and the flags that say what kind of term it is.
+    fn shape(&self, e: &Expr, fun_cc: bool) -> (CongrKind, SmallVec<[CongrArg; 8]>, u16) {
+        let (kind, args, is_eq3) = classify_congr(&self.core, e, fun_cc);
+        let mut flags = 0;
+        if is_eq3 {
+            flags |= node_flag::IS_EQ3;
+        }
+        if crate::grind::core::is_congr_relevant(e) {
+            flags |= node_flag::IS_CONGR_RELEVANT;
+        }
+        (kind, args, flags)
     }
 
     /// A node for `e`, which a program gives an `ENode`: it isn't in `exprs`.
@@ -260,17 +260,16 @@ impl EGraphSlot {
         id
     }
 
-    /// The node of `e`, one of its own for a term that has none ([`node_flag::ABSENT`]): what an
-    /// `ENode` a program wrote may name.
+    /// The node that stands for `e`, which may have no `ENode` ([`node_flag::ABSENT`]).
     pub(crate) fn node_of(&mut self, e: &Expr) -> NodeId {
         let addr = e.as_obj().addr();
-        let known = self.core.find(addr);
-        if let Some(id) = known.or_else(|| self.absent.get(&addr).copied()) {
+        if let Some(id) = self.core.named(addr) {
             return id;
         }
-        let id = self.core.absent_node(addr);
+        let (kind, args, flags) = self.shape(e, false);
+        let hash = e.data() as u32;
+        let id = self.core.absent_node(addr, hash, flags, kind, &args);
         self.push_objs(e.clone(), EMatchDiagSource::other());
-        self.absent.insert(addr, id);
         id
     }
 

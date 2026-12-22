@@ -15,10 +15,15 @@
 //! - [`Layer::with_state`] reads the state borrowed, without a new reference (a clone would make
 //!   the next in-place update copy the whole state); its closure gets no handle.
 //!
+//! - A state slean keeps in a form of its own ([`Value::STATE`], spec 003 FR27: `grind`'s goal,
+//!   `Sym`'s state) is taken up when a handle first uses its cell after Lean's code did, and its
+//!   Lean fields are filled when Lean's code reads the cell ([`crate::states`]).
+//!
 //! The handles are generic over the context and state types, since the generated views that name
 //! them depend on this crate; lean-types names the monads (`MetaM<'a>`, ...).
 
 use crate::obj::{Obj, Value};
+use crate::states::{alone, fill_state, take_up_state};
 pub use slean_rt::cell_reads::Keeper;
 use slean_rt::lean::{lean_dec, lean_is_st, lean_object, lean_ref_object, lean_st_mk_ref};
 use slean_rt::object::{cell_get, cell_put, cell_take};
@@ -39,9 +44,34 @@ impl<S: Value> StateCell<S> {
         self.cell.as_raw()
     }
 
+    /// Before slean's code uses the cell: the value in slean's form, for a type that has one.
+    #[inline(always)]
+    fn own(&self) {
+        if S::STATE != 0 {
+            // SAFETY: the cell holds an `S`, a state of kind `S::STATE`, and nothing borrows it: a
+            // borrow of the value lives within `with`, whose function gets no handle.
+            unsafe { slean_rt::states::own(self.raw(), S::STATE) }
+        }
+    }
+
+    /// Whether the cell is one thread's.
+    fn is_st(&self) -> bool {
+        // SAFETY: a live reference cell, whose header is readable.
+        unsafe { lean_is_st(self.raw()) }
+    }
+
+    /// What was read from the cell, in slean's form: a shared cell's value is always in Lean's.
+    fn read(&self, v: S) -> S {
+        if S::STATE != 0 && !self.is_st() {
+            return take_up_state(v);
+        }
+        v
+    }
+
     /// The state taken out until the guard drops; the guard's lifetime is the borrow of the
     /// handle that owns this cell (see [`Layer::state`]).
     fn guard(&self) -> StateGuard<'_, S> {
+        self.own();
         // SAFETY: the cell holds an `S` and gives its reference to us; the placeholder it holds
         // until the guard puts the value back is unobservable, since every path into Lean takes a
         // handle over this cell and the guard borrows this one mutably (an export's own handle
@@ -49,7 +79,7 @@ impl<S: Value> StateCell<S> {
         let v = S::from_obj(unsafe { Obj::from_raw(cell_take(self.raw())) });
         StateGuard {
             cell: self,
-            val: ManuallyDrop::new(v),
+            val: ManuallyDrop::new(self.read(v)),
             taken: false,
             _h: PhantomData,
         }
@@ -57,11 +87,11 @@ impl<S: Value> StateCell<S> {
 
     fn with<R>(&self, f: impl FnOnce(&S) -> R) -> R {
         let raw = self.raw();
-        // SAFETY: `raw` is an `ST.Ref`; a multi-threaded or persistent one is read with a new
-        // reference instead.
-        if !unsafe { lean_is_st(raw) } {
+        // A multi-threaded or persistent `ST.Ref` is read with a new reference instead.
+        if !self.is_st() {
             return f(&self.get());
         }
+        self.own();
         // SAFETY: a single-threaded `ST.Ref`'s value slot holds an `S`; it cannot change while the
         // handle is borrowed (writers need `&mut` to a handle over this cell), and `Obj` is
         // `repr(transparent)` over the pointer it holds.
@@ -73,8 +103,9 @@ impl<S: Value> StateCell<S> {
     }
 
     fn get(&self) -> S {
+        self.own();
         // SAFETY: `cell_get` returns a new reference to the cell's value, an `S`.
-        S::from_obj(unsafe { Obj::from_raw(cell_get(self.raw())) })
+        self.read(S::from_obj(unsafe { Obj::from_raw(cell_get(self.raw())) }))
     }
 }
 
@@ -117,6 +148,9 @@ pub trait MonadHandle {
     /// Bit `i` set: context argument `i` is an unboxed scalar in direct calls, which closure
     /// application passes boxed, like every other argument.
     const SCALARS: u64 = 0;
+    /// Whether one of the monad's states can hold a state slean keeps in a form of its own
+    /// ([`crate::states`]): its functions can then be given one, and answer one.
+    const CARRIES: bool = false;
     /// The handle with a shorter lifetime.
     type Reborrowed<'b>: MonadHandle
     where
@@ -203,6 +237,7 @@ impl<'a> FromArgs<'a> for Io<'a> {
 impl<'a, C: Value, S: Value, I: MonadHandle> MonadHandle for Layer<'a, C, S, I> {
     const ARGS: usize = 2 + I::ARGS;
     const SCALARS: u64 = I::SCALARS << 2;
+    const CARRIES: bool = S::CARRIES || I::CARRIES;
     type Reborrowed<'b>
         = Layer<'b, C, S, I::Reborrowed<'b>>
     where
@@ -252,7 +287,7 @@ impl<'a, C: Value, S: Value> Layer<'a, C, S, Io<'a>> {
                 st: &cell,
                 inner: Io(PhantomData),
             };
-            f(&mut layer)
+            alone(S::CARRIES, || f(&mut layer))
         };
         let s = cell.get();
         (r, s)
@@ -277,7 +312,7 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
                 st: &cell,
                 inner,
             };
-            f(&mut layer)
+            alone(S::CARRIES, || f(&mut layer))
         };
         let s = cell.get();
         (r, s)
@@ -481,7 +516,10 @@ impl<S: Value> Drop for StateGuard<'_, S> {
         // SAFETY: `val` holds the value (`taken` is false) and is not used afterwards; the cell
         // takes its reference.
         unsafe {
-            let v = ManuallyDrop::take(&mut self.val);
+            let mut v = ManuallyDrop::take(&mut self.val);
+            if S::STATE != 0 && !self.cell.is_st() {
+                v = fill_state(v);
+            }
             lean_dec(cell_put(self.cell.raw(), v.into_obj().into_raw()));
         }
     }
@@ -504,6 +542,7 @@ pub struct StateLayer<'a, S: Value, I> {
 impl<'a, C: Value, I: MonadHandle> MonadHandle for ReaderLayer<'a, C, I> {
     const ARGS: usize = 1 + I::ARGS;
     const SCALARS: u64 = I::SCALARS << 1;
+    const CARRIES: bool = I::CARRIES;
     type Reborrowed<'b>
         = ReaderLayer<'b, C, I::Reborrowed<'b>>
     where
@@ -577,6 +616,7 @@ impl<'a, C: Value, I: MonadHandle> ReaderLayer<'a, C, I> {
 impl<'a, S: Value, I: MonadHandle> MonadHandle for StateLayer<'a, S, I> {
     const ARGS: usize = 1 + I::ARGS;
     const SCALARS: u64 = I::SCALARS << 1;
+    const CARRIES: bool = S::CARRIES || I::CARRIES;
     type Reborrowed<'b>
         = StateLayer<'b, S, I::Reborrowed<'b>>
     where
@@ -649,7 +689,7 @@ impl<'a, S: Value, I: MonadHandle> StateLayer<'a, S, I> {
         let cell = mk_ref(init);
         let r = {
             let mut layer = StateLayer { st: &cell, inner };
-            f(&mut layer)
+            alone(S::CARRIES, || f(&mut layer))
         };
         let s = cell.get();
         (r, s)
@@ -792,6 +832,7 @@ pub struct ScalarReaderLayer<T: ScalarArg, I> {
 impl<T: ScalarArg, I: MonadHandle> MonadHandle for ScalarReaderLayer<T, I> {
     const ARGS: usize = 1 + I::ARGS;
     const SCALARS: u64 = 1 | (I::SCALARS << 1);
+    const CARRIES: bool = I::CARRIES;
     type Reborrowed<'b>
         = ScalarReaderLayer<T, I::Reborrowed<'b>>
     where

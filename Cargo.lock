@@ -1073,7 +1073,6 @@ dependencies = [
  "cxx",
  "cxx-build",
  "lean-obj",
- "sha2",
  "slean-base",
  "slean-rt-core",
  "slean-test-env",
@@ -1151,7 +1150,6 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
- "slean-base",
  "slean-driver",
  "slean-lean",
  "slean-olean",
@@ -1509,7 +1507,7 @@ dependencies = [
 name = "slean-sat"
 version = "0.0.0"
 dependencies = [
- "slean-test-env",
+ "slean-base",
 ]
 
 [[package]]
