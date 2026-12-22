@@ -3,6 +3,7 @@
 //! Date/PlainDate.lean): an offset is a `UnitVal`, an `Int` at run time; an ordinal is a bounded
 //! `Int`.
 
+use super::exact::bounded;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LString, Nat, Obj, Value as _};
 use lean_types::init::data::rat::basic::Rat;
@@ -89,15 +90,7 @@ pub fn second_to_string_ordinal(_leap: bool) -> ToString<Obj> {
 /// leap year.
 #[lean_obj::lean_export("Std.Time.Month.Ordinal.days", boxed)]
 pub fn month_ordinal_days(leap: bool, month: &Obj) -> Obj {
-    const DAYS: [i64; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    let m = Int::cast_ref(month).to_i64().unwrap_or(0);
-    let d = match m {
-        2 if leap => 29,
-        1..=12 => DAYS[(m - 1) as usize],
-        // `Array.getInternal` outside the bounds a `Month.Ordinal` proves: not reachable
-        _ => 0,
-    };
-    Int::from_i64(d).into_obj()
+    Int::from_i64(super::format::days_in_month(leap, bounded(month))).into_obj()
 }
 
 /// `Std.Time.instHSubOffsetOffset_9`'s function (`Millisecond.Offset - Hour.Offset`): the hours

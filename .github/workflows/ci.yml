@@ -36,7 +36,7 @@ env:
     --exclude slean-leanchecker --exclude slean-leanir
     --exclude slean-lake --exclude slean-lean --exclude slean-leanexport --exclude slean-olean-abi
   # The tests that read Lean v4.36.0's own toolchain (`LEAN_SYSROOT`, or `lean` on PATH: its
-  # `.olean` files, its `lean`), which CI does not install: xtask's abi module's (6), slean-cli's (1),
+  # `.olean` files, its `lean`), which CI does not install: xtask's abi module's (7), slean-cli's (1),
   # slean-ir's (33), slean-olean's (11) and slean-pack's (3).
   # A test leaves the list once it reads what slean builds instead.
   STOCK_LEAN_TESTS: >-
@@ -49,7 +49,7 @@ env:
     --skip abi::tests_exports::scalar_constants_are_global_ports_of_their_c_type
     --skip abi::tests_safe_views::hot_views_are_inline
     --skip abi::tests_safe_views::in_place_updates_on_request
-    --skip serve_uses_slean_setup_file
+    --skip abi::tests_safe_views::prop_inductives_get_no_views
     --skip aot_libraries_bind_lazily_and_interpose
     --skip literals_are_built_at_first_use_without_the_initializer
     --skip compile_pile
@@ -125,9 +125,15 @@ jobs:
       - run: cargo test $REST --no-fail-fast -- --exact $STOCK_LEAN_TESTS $BROKEN_TESTS
         env:
           RUST_MIN_STACK: 16777216
+          SLEAN_TESTS_MAY_SKIP: "1"
       - run: cargo test $FRONTEND --no-fail-fast -- --exact $STOCK_LEAN_TESTS
+        env:
+          SLEAN_TESTS_MAY_SKIP: "1"
       # slean-rt with its C ABI defined (the allocator, bignum and string entry points).
       - run: cargo test -p slean-rt --features abi
+      # The tests that need stock Lean, Lean's sources or a slean toolchain, which this machine does
+      # not have (spec 004 FR71): their names and what each lacked.
+      - run: touch target/skipped-tests.txt && cat target/skipped-tests.txt && echo "$(wc -l < target/skipped-tests.txt) test(s) skipped"
       # specs/README.md "The check" (spec 004 FR10).
       - run: cargo xtask spec-check
       # Every SLEAN_* variable the crates name is one slean-config lists (spec 007 FR8).
@@ -194,8 +200,14 @@ jobs:
       - run: cargo test $REST --no-fail-fast -- --exact $STOCK_LEAN_TESTS $BROKEN_TESTS $MACOS_TESTS
         env:
           RUST_MIN_STACK: 16777216
+          SLEAN_TESTS_MAY_SKIP: "1"
       - run: cargo test $FRONTEND --no-fail-fast -- --exact $STOCK_LEAN_TESTS $MACOS_TESTS
+        env:
+          SLEAN_TESTS_MAY_SKIP: "1"
       - run: cargo test -p slean-rt --features abi
+      # The tests that need stock Lean, Lean's sources or a slean toolchain, which this machine does
+      # not have (spec 004 FR71): their names and what each lacked.
+      - run: touch target/skipped-tests.txt && cat target/skipped-tests.txt && echo "$(wc -l < target/skipped-tests.txt) test(s) skipped"
       - if: always()
         run: df -h /
 

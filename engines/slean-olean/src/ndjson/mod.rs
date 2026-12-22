@@ -1,7 +1,7 @@
 //! The lean4export NDJSON format (format 3.x), the interface between Lean and the
 //! independent kernels of the Lean Kernel Arena: its codec, its writer and the kernel's
-//! reader, one crate for slean's readers and writers of the format (slean check and the
-//! kernel's tests read it; slean-leanexport, the port of Lean's `LeanExport`, and
+//! reader, one crate for slean's readers and writers of the format (`leanchecker
+//! --from-export`, slean-kcheck and the kernel's tests read it; slean-leanexport, the port of Lean's `LeanExport`, and
 //! slean-olean write it).
 //!
 //! - [`json`]: a pull parser for one line's JSON, with no tree and no allocation.
@@ -32,8 +32,7 @@ pub use parse::{
     RuleRec, Span,
 };
 pub use read::{
-    ColdProofs, Export, ExportDecl, ExportError, Meta, ReadOptions, read_bytes, read_file,
-    read_file_with,
+    Export, ExportDecl, ExportError, Meta, ReadOptions, read_bytes, read_file, read_file_with,
 };
 
 /// A binder's annotation (`Lean.BinderInfo`), numbered as in Lean.

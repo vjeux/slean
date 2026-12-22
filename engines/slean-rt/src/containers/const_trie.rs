@@ -207,7 +207,7 @@ pub fn find_val<'a>(t: &'a Obj, n: &Name) -> Option<&'a Obj> {
 /// probe window is full; here shards of hash maps under read-write locks hold every entry (same
 /// results: an entry is only ever the walk's result).
 pub struct LookupCache {
-    shards: Box<[std::sync::RwLock<CacheShard>]>,
+    shards: Box<[slean_base::sync::RwLock<CacheShard>]>,
     /// The global cache pins the roots it was asked about.
     pins_roots: bool,
 }
@@ -258,14 +258,14 @@ impl LookupCache {
 
     /// The process-global cache (`g_global_cache`).
     pub fn global() -> &'static LookupCache {
-        static GLOBAL: std::sync::LazyLock<LookupCache> =
-            std::sync::LazyLock::new(|| LookupCache::new(true));
+        static GLOBAL: slean_base::sync::LazyLock<LookupCache> =
+            slean_base::sync::LazyLock::new(|| LookupCache::new(true));
         &GLOBAL
     }
 
     fn class() -> lean_obj::external::ExternalClass<LookupCache> {
-        static CLASS: std::sync::OnceLock<lean_obj::external::ExternalClass<LookupCache>> =
-            std::sync::OnceLock::new();
+        static CLASS: slean_base::sync::OnceLock<lean_obj::external::ExternalClass<LookupCache>> =
+            slean_base::sync::OnceLock::new();
         *CLASS.get_or_init(lean_obj::external::ExternalClass::of)
     }
 

@@ -179,8 +179,10 @@ pub unsafe fn lean_array_uset(a: lean_obj_arg, i: usize, v: lean_obj_arg) -> lea
     unsafe {
         let r = lean_ensure_exclusive_array(a);
         let it = lean_array_cptr(r).add(i);
-        lean_dec(*it);
+        // spec 010 FR59: the slot holds `v` before its old element is released.
+        let old = *it;
         *it = v;
+        lean_dec(old);
         r
     }
 }
@@ -904,6 +906,7 @@ pub unsafe fn lean_nat_shiftr(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_ob
 #[inline(always)]
 pub fn lean_int64_to_int(n: i64) -> lean_obj_res {
     if (LEAN_MIN_SMALL_INT..=LEAN_MAX_SMALL_INT).contains(&n) {
+        // fits: in the range of an `i32` (checked above)
         lean_box(n as i32 as u32 as usize)
     } else {
         // SAFETY: a fresh big integer from a plain value (an allocation, no precondition).

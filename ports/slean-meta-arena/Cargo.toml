@@ -19,6 +19,9 @@ slean-term = { path = "../../engines/slean-term" }
 serde_json = { workspace = true }
 slean-olean = { path = "../../engines/slean-olean" }
 
+[dev-dependencies]
+slean-test-env = { path = "../../engines/slean-test-env" }
+
 [[bin]]
 name = "slean-corpus"
 path = "src/bin/slean_corpus.rs"

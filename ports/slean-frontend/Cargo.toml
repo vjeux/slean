@@ -37,11 +37,11 @@ slean-term = { path = "../../engines/slean-term" }
 # slean-leanchecker
 slean-kernel = { path = "../../engines/slean-kernel" }
 # slean-leanchecker
-rayon = { workspace = true }
 # slean-leanchecker
 rustc-hash = { workspace = true }
 
 [dev-dependencies]
+slean-test-env = { path = "../../engines/slean-test-env" }
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
 slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
 # The C entries of Lean's CaDiCaL bindings (`lean_cadical_solver_*`), which the binary links from

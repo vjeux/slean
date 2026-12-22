@@ -2,7 +2,7 @@
 //! messages as Lake prints them, and the verdict.
 
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 /// Content hash of a deleted file in an output listing.
@@ -141,7 +141,7 @@ pub struct NormalizedLog {
     pub errors: usize,
 }
 
-const JOB_MARKS: &[char] = &['✔', '⚠', '✖', 'ℹ'];
+pub(super) const JOB_MARKS: &[char] = &['✔', '⚠', '✖', 'ℹ'];
 
 /// A Lake job line (`✔ [3/12] Built Foo (1.2s)`) without its counter and time (`✔ Built Foo`),
 /// with its index (3); `None` for other lines.
@@ -274,7 +274,8 @@ pub enum Verdict {
     /// Only the reference was built (`--reference-only`).
     ReferenceOnly,
     /// `--out-of-the-box` (FR18): both succeeded and Lean's results match (exit status, failing
-    /// targets, every module's messages); outputs are not compared.
+    /// targets, every module's messages, and every module the reference built built on slean,
+    /// FR94); outputs are not compared.
     LeanMatch,
     /// `--out-of-the-box` (FR18): Lean's results differ (the problems say how).
     LeanDiffers,
@@ -345,11 +346,79 @@ pub fn lean_result(block: &str) -> Option<String> {
     Some(mask_heartbeats(&out))
 }
 
+/// The items of `a` that `b` does not hold, each as often as it is missing there.
+fn only<T: std::hash::Hash + Eq + Clone>(a: &[T], b: &[T]) -> Vec<T> {
+    let mut left: HashMap<&T, usize> = HashMap::new();
+    for x in b {
+        *left.entry(x).or_default() += 1;
+    }
+    a.iter()
+        .filter(|x| match left.get_mut(x) {
+            Some(n) if *n > 0 => {
+                *n -= 1;
+                false
+            }
+            _ => true,
+        })
+        .cloned()
+        .collect()
+}
+/// A job block on one line. Beside the other side's block of the same target, the message lines
+/// both print are only counted, unless their order is all that differs.
+fn shown(block: &str, other: Option<&String>) -> String {
+    let whole = || block.lines().collect::<Vec<_>>().join(" ⏎ ");
+    let Some(other) = other else { return whole() };
+    let messages = |b: &'_ str| b.lines().skip(1).map(str::to_string).collect::<Vec<_>>();
+    let (a, b) = (messages(block), messages(other));
+    let own = only(&a, &b);
+    if own.is_empty() && a.len() == b.len() && !a.is_empty() {
+        return whole();
+    }
+    let mut s = block.lines().next().unwrap_or_default().to_string();
+    for l in &own {
+        s.push_str(" ⏎ ");
+        s.push_str(l);
+    }
+    if a.len() > own.len() {
+        let n = a.len() - own.len();
+        s.push_str(&format!(" ⏎ (and {n} line(s) both sides print)"));
+    }
+    s
+}
+
+/// The blocks only one side has, as problems: the reference's (`only {r}: …`), then slean's.
+fn one_sided(
+    br: &[String],
+    bs: &[String],
+    (r, s): (&str, &str),
+    target: fn(&str) -> &str,
+) -> Vec<String> {
+    // Blocks of one target are set against each other only when each side has one: two packages
+    // may each have a `Main`.
+    let mut by_target: HashMap<&str, (Vec<&String>, Vec<&String>)> = HashMap::new();
+    for b in br {
+        by_target.entry(target(b)).or_default().0.push(b);
+    }
+    for b in bs {
+        by_target.entry(target(b)).or_default().1.push(b);
+    }
+    let pair = |b: &String| match by_target.get(target(b)) {
+        Some((x, y)) if x.len() == 1 && y.len() == 1 => Some((x[0], y[0])),
+        _ => None,
+    };
+    let on_r = br.iter().map(|b| (r, b, pair(b).map(|p| p.1)));
+    let on_s = bs.iter().map(|b| (s, b, pair(b).map(|p| p.0)));
+    on_r.chain(on_s)
+        .map(|(who, b, other)| format!("only {who}: {}", shown(b, other)))
+        .collect()
+}
+
 /// FR18 (`--out-of-the-box`): the builds compared on Lean's results only: exit status, the failing
-/// targets, and every module's messages (heartbeat counts masked). Job counts, Lake's verbs and
-/// command traces, and outputs are slean's own business there (native `.slean` files, the CDN,
-/// the proof-term cache) and are not compared.
-pub fn compare_lean_results(r: &Side, s: &Side, max: usize) -> (Verdict, Vec<String>) {
+/// targets, every module's messages (heartbeat counts masked), and that every module the reference
+/// built was built on slean too (FR94). Job counts, Lake's verbs and command traces, and outputs'
+/// contents are slean's own business there (native `.slean` files, the CDN, the proof-term cache)
+/// and are not compared. Every difference is listed.
+pub fn compare_lean_results(r: &Side, s: &Side) -> (Verdict, Vec<String>) {
     use slean_oracle::process::Exit;
     if r.exit.limit() || s.exit.limit() {
         return (
@@ -376,35 +445,18 @@ pub fn compare_lean_results(r: &Side, s: &Side, max: usize) -> (Verdict, Vec<Str
         v
     };
     let (rr, sr) = (results(r.log), results(s.log));
-    let only = |a: &[String], b: &[String]| -> Vec<String> {
-        let mut b: Vec<&String> = b.iter().collect();
-        let mut out = vec![];
-        for x in a {
-            if let Some(i) = b.iter().position(|y| *y == x) {
-                b.remove(i);
-            } else {
-                out.push(x.clone());
-            }
-        }
-        out
-    };
     let (br, bs) = (only(&rr, &sr), only(&sr, &rr));
-    let shown = |b: &String| b.lines().take(4).collect::<Vec<_>>().join(" ⏎ ");
-    for b in br.iter().take(max) {
-        problems.push(format!("only the reference's Lean reported: {}", shown(b)));
-    }
-    for b in bs.iter().take(max) {
-        problems.push(format!("only slean's Lean reported: {}", shown(b)));
-    }
-    if br.len() + bs.len() > 2 * max {
-        problems.push(format!(
-            "{} module result(s) only in the reference's build, {} only in slean's",
-            br.len(),
-            bs.len()
-        ));
-    }
+    let who = ("the reference's Lean reported", "slean's Lean reported");
+    problems.extend(one_sided(&br, &bs, who, result_target));
+    // A module slean did not build is a plain difference, even beside a timeout: nothing in the
+    // logs says that it was behind it.
+    let missing = super::modules::missing(r, s);
+    let all_built = missing.is_empty();
+    problems.extend(missing);
     let verdict = if !problems.is_empty() {
-        if heartbeat_timeouts_only(r.log, s.log, &br, &bs) {
+        if !all_built {
+            Verdict::LeanDiffers
+        } else if heartbeat_timeouts_only(r.log, s.log, &br, &bs) {
             Verdict::HeartbeatTimeouts
         } else if r.exit == s.exit && r.log.summary == s.log.summary && mvar_numbers_only(&br, &bs)
         {
@@ -465,12 +517,19 @@ fn mvar_numbers_only(only_r: &[String], only_s: &[String]) -> bool {
     masked(only_r) == masked(only_s)
 }
 
-/// A job block's status mark, Lake verb and target (`⚠ Ran M` is `('⚠', "Ran", "M")`).
-fn block_head(block: &str) -> Option<(char, &str, &str)> {
+/// The target of a [`lean_result`] (`⚠ M` and its message lines: `M`).
+fn result_target(result: &str) -> &str {
+    let head = result.lines().next().unwrap_or_default();
+    head.split_once(' ').map_or("", |(_, target)| target)
+}
+
+/// A job block's status mark, Lake verb and target (`⚠ Ran M` is `('⚠', "Ran", "M")`; a target can
+/// hold spaces, as `Notes.«Chapter 1»` does).
+pub(super) fn block_head(block: &str) -> Option<(char, &str, &str)> {
     let head = block.lines().next()?;
     let mark = head.chars().next()?;
-    let mut words = head.split_whitespace().skip(1);
-    Some((mark, words.next()?, words.next()?))
+    let (verb, target) = head[mark.len_utf8()..].trim_start().split_once(' ')?;
+    Some((mark, verb, target.trim()))
 }
 
 /// Whether a block reports a deterministic heartbeat timeout, the elaborator's
@@ -531,13 +590,7 @@ fn heartbeat_timeouts_only(
             .any(|b| block_head(b).is_some_and(|(_, _, t)| t == target) && is_heartbeat_timeout(b))
     };
     let explained = |result: &String| {
-        let Some(target) = result
-            .lines()
-            .next()
-            .and_then(|h| h.split_whitespace().nth(1))
-        else {
-            return false;
-        };
+        let target = result_target(result);
         // A module's facet (`M:irArts`) follows its module.
         let module = target.split(':').next().unwrap_or(target);
         [target, module].iter().any(|t| {
@@ -556,6 +609,9 @@ pub struct Side<'a> {
     pub exit: slean_oracle::process::Exit,
     pub log: &'a NormalizedLog,
     pub outputs: &'a BTreeMap<String, String>,
+    /// What the package packs among the outputs hold (FR94); none for a report older than their
+    /// recording.
+    pub packs: Option<&'a super::modules::Packs>,
 }
 
 /// The output differences between the sides: (differing, only in the reference's, only in
@@ -580,8 +636,9 @@ pub fn output_differences(
     (differ, only_r, only_s)
 }
 
-/// The verdict and the problems (each one line, lists cut at `max`).
-pub fn compare(r: &Side, s: &Side, max: usize) -> (Verdict, Vec<String>) {
+/// The verdict and the problems, each one line: every message difference, and each list of output
+/// files cut at `max_files` with its length (the runs' outputs are in the JSON report).
+pub fn compare(r: &Side, s: &Side, max_files: usize) -> (Verdict, Vec<String>) {
     use slean_oracle::process::Exit;
     if r.exit.limit() || s.exit.limit() {
         return (
@@ -612,43 +669,21 @@ pub fn compare(r: &Side, s: &Side, max: usize) -> (Verdict, Vec<String>) {
             r.log.summary, s.log.summary
         ));
     }
-    let only = |a: &[String], b: &[String]| -> Vec<String> {
-        let mut b: Vec<&String> = b.iter().collect();
-        let mut out = vec![];
-        for x in a {
-            if let Some(i) = b.iter().position(|y| *y == x) {
-                b.remove(i);
-            } else {
-                out.push(x.clone());
-            }
-        }
-        out
-    };
     // Heartbeat counts are not compared until the heartbeat phase (spec 001 FR5, DEC-4).
     let masked = |v: &[String]| v.iter().map(|b| mask_heartbeats(b)).collect::<Vec<_>>();
     let (mr, ms) = (masked(&r.log.blocks), masked(&s.log.blocks));
     let (br, bs) = (only(&mr, &ms), only(&ms, &mr));
-    let first_line = |b: &String| b.lines().take(3).collect::<Vec<_>>().join(" ⏎ ");
-    for b in br.iter().take(max) {
-        problems.push(format!("only the reference printed: {}", first_line(b)));
-    }
-    for b in bs.iter().take(max) {
-        problems.push(format!("only slean printed: {}", first_line(b)));
-    }
-    if br.len() + bs.len() > 2 * max {
-        problems.push(format!(
-            "{} job blocks only in the reference's log, {} only in slean's",
-            br.len(),
-            bs.len()
-        ));
-    }
+    let who = ("the reference printed", "slean printed");
+    problems.extend(one_sided(&br, &bs, who, |b| {
+        block_head(b).map_or(b, |(_, _, target)| target)
+    }));
     let (differ, only_r, mut only_s) = output_differences(r.outputs, s.outputs);
     // spec 031 FR18 (spec 003 FR14): slean marks a downloaded build archive it unpacked (after
     // removing the archive's native code); the marker is slean's policy, not an output.
     only_s.retain(|f| !is_archive_marker(f));
     let list = |v: &[String]| {
-        let mut s = v.iter().take(max).cloned().collect::<Vec<_>>().join(", ");
-        if v.len() > max {
+        let mut s = v[..v.len().min(max_files)].join(", ");
+        if v.len() > max_files {
             s.push_str(&format!(", … ({} in all)", v.len()));
         }
         s
@@ -744,9 +779,10 @@ mod tests {
             exit: Exit::Code(1),
             log,
             outputs: &none,
+            packs: None,
         };
         let (r, s) = (log("?m.93", ""), log("?m.99", ""));
-        let (v, p) = compare_lean_results(&side(&r), &side(&s), 5);
+        let (v, p) = compare_lean_results(&side(&r), &side(&s));
         assert_eq!(v, Verdict::MvarNumbers, "{p:?}");
         assert_eq!(v.as_str(), "lean-results-differ-mvar-numbers");
         assert!(!v.agrees());
@@ -757,7 +793,7 @@ mod tests {
         );
         // A message that differs in more than its metavariable numbers is a plain difference.
         let other = log("?m.99", "\n  (extra)");
-        let (v, _) = compare_lean_results(&side(&r), &side(&other), 5);
+        let (v, _) = compare_lean_results(&side(&r), &side(&other));
         assert_eq!(v, Verdict::LeanDiffers);
     }
 
@@ -781,12 +817,10 @@ mod tests {
             exit,
             log,
             outputs: &none,
+            packs: None,
         };
-        let (v, p) = compare_lean_results(
-            &side(Exit::Code(1), &r_log),
-            &side(Exit::Code(0), &s_log),
-            5,
-        );
+        let (v, p) =
+            compare_lean_results(&side(Exit::Code(1), &r_log), &side(Exit::Code(0), &s_log));
         assert_eq!(v, Verdict::HeartbeatTimeouts, "{p:?}");
         assert_eq!(v.as_str(), "lean-results-differ-heartbeat-timeouts");
         assert!(!v.agrees());
@@ -795,22 +829,16 @@ mod tests {
             "✖ [1/3] Building A (9s)\nerror: A.lean:5:2: (kernel) deterministic timeout\n⚠ [2/3] Ran B\nwarning: B.lean: imports `M` from package `m`\n✔ [3/3] Built C (1s)\nSome required targets logged failures:\n- A\nerror: build failed\n",
             &[],
         );
-        let (v, _) = compare_lean_results(
-            &side(Exit::Code(1), &kernel),
-            &side(Exit::Code(0), &s_log),
-            5,
-        );
+        let (v, _) =
+            compare_lean_results(&side(Exit::Code(1), &kernel), &side(Exit::Code(0), &s_log));
         assert_eq!(v, Verdict::HeartbeatTimeouts);
         // Another error in place of the timeout is a plain difference.
         let other = normalize_log(
             "✖ [1/3] Building A (9s)\nerror: A.lean:5:2: unknown identifier `x`\n⚠ [2/3] Ran B\nwarning: B.lean: imports `M` from package `m`\n✔ [3/3] Built C (1s)\nSome required targets logged failures:\n- A\nerror: build failed\n",
             &[],
         );
-        let (v, _) = compare_lean_results(
-            &side(Exit::Code(1), &other),
-            &side(Exit::Code(0), &s_log),
-            5,
-        );
+        let (v, _) =
+            compare_lean_results(&side(Exit::Code(1), &other), &side(Exit::Code(0), &s_log));
         assert_eq!(v, Verdict::LeanDiffers);
     }
 
@@ -832,15 +860,16 @@ mod tests {
             exit,
             log,
             outputs: &none,
+            packs: None,
         };
         let r = side(Exit::Code(0), &r_log);
-        let (v, p) = compare_lean_results(&r, &side(Exit::Code(0), &s_log), 5);
+        let (v, p) = compare_lean_results(&r, &side(Exit::Code(0), &s_log));
         assert_eq!((v, p.len()), (Verdict::LeanMatch, 0), "{p:?}");
         let fail = normalize_log(
             "✖ [1/2] Building cvc5/ffi.o\nerror: 'cstdint' file not found\n✔ [2/2] Built A (1s)\nSome required targets logged failures:\n- cvc5/ffi.o\nerror: build failed\n",
             &[],
         );
-        let (v, p) = compare_lean_results(&r, &side(Exit::Code(1), &fail), 5);
+        let (v, p) = compare_lean_results(&r, &side(Exit::Code(1), &fail));
         assert_eq!(v, Verdict::LeanDiffers);
         assert!(
             p.iter()
@@ -865,9 +894,14 @@ mod tests {
         let (mut ro, mut so) = (BTreeMap::new(), BTreeMap::new());
         ro.insert("A.olean".to_string(), "h1".to_string());
         so.insert("A.slean".to_string(), "h2".to_string());
-        let side = |exit, log, outputs| Side { exit, log, outputs };
+        let side = |exit, log, outputs| Side {
+            exit,
+            log,
+            outputs,
+            packs: None,
+        };
         let r = side(Exit::Code(0), &r_log, &ro);
-        let (v, p) = compare_lean_results(&r, &side(Exit::Code(0), &s_log, &so), 5);
+        let (v, p) = compare_lean_results(&r, &side(Exit::Code(0), &s_log, &so));
         assert_eq!((v, p.len()), (Verdict::LeanMatch, 0), "{p:?}");
         assert_eq!(v.as_str(), "lean-results-match");
         assert!(v.agrees());
@@ -880,7 +914,7 @@ mod tests {
             "⚠ [1/2] Built B\nwarning: B.lean:1:0: unused variable\nBuild completed successfully (2 jobs).\n",
             &[],
         );
-        let (v, p) = compare_lean_results(&r, &side(Exit::Code(0), &other, &so), 5);
+        let (v, p) = compare_lean_results(&r, &side(Exit::Code(0), &other, &so));
         assert_eq!(v, Verdict::LeanDiffers);
         assert!(!v.agrees());
         assert!(
@@ -893,7 +927,7 @@ mod tests {
             "✖ [1/1] Building B\ntrace: .> lean B.lean -o B.slean\nerror: B.lean:2:0: unknown identifier\nSome required targets logged failures:\n- B\nerror: build failed\n",
             &[],
         );
-        let (v, p) = compare_lean_results(&r, &side(Exit::Code(1), &fail, &so), 5);
+        let (v, p) = compare_lean_results(&r, &side(Exit::Code(1), &fail, &so));
         assert_eq!(v, Verdict::LeanDiffers);
         assert!(
             p[0].starts_with("Lean's result differs: the reference's build ends with exit code 0"),
@@ -905,7 +939,7 @@ mod tests {
         );
         let rf = side(Exit::Code(1), &fail_r, &ro);
         assert_eq!(
-            compare_lean_results(&rf, &side(Exit::Code(1), &fail, &so), 5).0,
+            compare_lean_results(&rf, &side(Exit::Code(1), &fail, &so)).0,
             Verdict::SameFailure
         );
     }
@@ -920,7 +954,12 @@ mod tests {
         );
         let mut o = BTreeMap::new();
         o.insert("x.olean".to_string(), "h1".to_string());
-        let side = |exit, log, outputs| Side { exit, log, outputs };
+        let side = |exit, log, outputs| Side {
+            exit,
+            log,
+            outputs,
+            packs: None,
+        };
         let r = side(Exit::Code(0), &log, &o);
         assert_eq!(
             compare(&r, &side(Exit::Code(0), &log, &o), 5).0,

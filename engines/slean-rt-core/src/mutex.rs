@@ -8,11 +8,11 @@
 
 use crate::abi;
 use crate::frame::{Borrowed, External, Owned, class_once};
+use slean_base::sync::{Condvar, Mutex, MutexGuard, OnceLock};
 use std::sync::atomic::{
     AtomicBool, AtomicIsize, AtomicU64, AtomicUsize,
     Ordering::{Relaxed, SeqCst},
 };
-use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
 
 /// `m`'s state, a poisoned lock's included (no Lean code runs under it).
 fn state<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {

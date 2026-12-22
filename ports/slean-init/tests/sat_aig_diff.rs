@@ -1,10 +1,11 @@
-//! spec 002 FR29, spec 028 FR9: slean-init's ports of Std/Sat/AIG/CNF.lean (`toCNF`) and of
-//! `AIG.toGraphviz` (Std/Sat/AIG/Basic.lean) answer as stock Lean v4.34.1's compiled code does on
-//! AIGs that Lean's own cached builders make (atoms, and gates, XORs, equivalences, ors and
-//! if-then-elses of earlier nodes): the same clauses in the same order (`atomToCNF`'s clauses at
-//! `a + decls.size` included), and the same Graphviz text (the visited set's order included).
-//! Stock Lean (`$LEAN_SYSROOT`, skipped without it) builds every AIG and prints its nodes and its
-//! answers in one `lean --run`; `SLEAN_INIT_CASES=N` builds N AIGs.
+//! spec 002 FR29, spec 028 FR9: slean-init's ports of Std/Sat/AIG/CNF.lean (`toCNF`, `toCNF'`,
+//! `toCNF.State.empty`) and of `AIG.toGraphviz` (Std/Sat/AIG/Basic.lean) answer as stock Lean
+//! v4.36.0's compiled code does on AIGs that Lean's own cached builders make (atoms, and gates,
+//! XORs, equivalences, ors and if-then-elses of earlier nodes, so that `detectIte` meets its four
+//! shapes and misses): the same clauses in the same order, the same marks after a second entry
+//! (`toCNF'` from a state that already holds the first), and the same Graphviz text (the visited
+//! set's order included). Stock Lean (spec 004 FR71) builds every AIG and
+//! prints its nodes and its answers in one `lean --run`; `SLEAN_INIT_CASES=N` builds N AIGs.
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -15,7 +16,6 @@ use lean_types::lean_std::sat::aig::basic::{
 use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi};
 use lean_types::{Boxed, BoxedApi, List, ListApi, Prod, ProdApi};
 use slean_init::sat::lean_std::sat::aig::{basic::to_graphviz, cnf};
-use std::path::PathBuf;
 
 /// Builds an AIG per input line with Lean's cached builders, from operations on earlier nodes'
 /// references (`a v`: an atom; `g|x|b|o|i ...`: and, xor, beq, or, ite of references `node:inv`),
@@ -74,22 +74,6 @@ def main (args : List String) : IO Unit := do
       let e2 : Entrypoint Nat := ⟨aig, r2⟩
       out.putStrLn s!"{showDecls aig}|{r1.gate}:{r1.invert}|{r2.gate}:{r2.invert}|{showClauses (toCNF e1)}|{showClauses (toCNF e2)}|{toGraphviz e1}"
 "#;
-
-fn sysroot() -> Option<PathBuf> {
-    let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.34.1's toolchain)");
-        return None;
-    };
-    let out = std::process::Command::new(root.join("bin/lean"))
-        .arg("--version")
-        .output()
-        .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.34.1,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.34.1");
-        return None;
-    }
-    Some(root)
-}
 
 /// SplitMix64.
 struct Rng(u64);
@@ -193,7 +177,9 @@ fn port(decls: &str, r1: &str, r2: &str) -> String {
 
 #[test]
 fn aig_cnf_and_graphviz_ports_match_lean() {
-    let Some(root) = sysroot() else { return };
+    let Some(root) = slean_test_env::stock_lean() else {
+        return;
+    };
     let cases: u64 = std::env::var("SLEAN_INIT_CASES")
         .ok()
         .and_then(|s| s.parse().ok())

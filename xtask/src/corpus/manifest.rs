@@ -14,7 +14,7 @@ pub const TIERS: &[(&str, &str)] = &[
 ];
 
 /// The toolchain every manifest targets: the reference's (spec 001).
-pub const TOOLCHAIN: &str = "leanprover/lean4:v4.36.0";
+pub use slean_base::lean_release::TOOLCHAIN;
 
 /// Public code hosts a manifest may name (FR1: no other hostnames in the repository).
 const PUBLIC_HOSTS: &[&str] = &["github.com", "gitlab.com", "codeberg.org", "git.sr.ht"];

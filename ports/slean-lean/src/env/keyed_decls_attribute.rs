@@ -58,7 +58,6 @@ fn entries(attr: &KeyedDeclsAttribute<Obj>, env: LeanEnvironment, key: &Name) ->
     }
 }
 /// `KeyedDeclsAttribute.getEntries attr env key`: the key's entries, erased ones dropped.
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.getEntries", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed), red_arg_boxed)]
 pub fn get_entries(
     attr: &KeyedDeclsAttribute<Obj>,
     env: LeanEnvironment,
@@ -67,7 +66,6 @@ pub fn get_entries(
     entries(attr, env, key)
 }
 /// `KeyedDeclsAttribute.getValues attr env key`.
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.getValues", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed), red_arg_boxed)]
 pub fn get_values(attr: &KeyedDeclsAttribute<Obj>, env: LeanEnvironment, key: &Name) -> List<Obj> {
     List::from_vec(
         entries(attr, env, key)
@@ -119,9 +117,14 @@ pub fn add_builtin(
     let v = Entry::mk(OLeanEntry::mk(key, decl_name), true, value);
     let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
     let r = attr.table_ref();
-    match pending.iter_mut().find(|(t, _)| t.get().ptr_eq(r)) {
-        Some((_, es)) => es.push(lean_obj::Shared::new(v)),
+    let session = slean_rt::session::bound_session_id();
+    match pending
+        .iter_mut()
+        .find(|(s, t, _)| *s == session && t.get().ptr_eq(r))
+    {
+        Some((.., es)) => es.push(lean_obj::Shared::new(v)),
         None => pending.push((
+            session,
             lean_obj::Shared::new(r.clone()),
             vec![lean_obj::Shared::new(v)],
         )),
@@ -136,9 +139,12 @@ pub fn add_builtin(
 /// quadratic). The entries wait here instead, and are inserted together, in their order, when the
 /// table is read (`mkInitial`, its only reader): the table read is the one the insertions build
 /// one by one. Each entry keeps its reference alive, so the reference's address is never reused
-/// while it has entries waiting.
-static PENDING: std::sync::Mutex<Vec<(lean_obj::Shared<Obj>, Vec<lean_obj::Shared<Entry>>)>> =
-    std::sync::Mutex::new(Vec::new());
+/// while it has entries waiting. Those a session added (Lake's modules add theirs in Lake's,
+/// spec 044 FR45) go to its own copy of the table: they wait under its number.
+static PENDING: crate::sync::Mutex<Vec<Waiting>> = crate::sync::Mutex::new(Vec::new());
+
+/// A session's number (0: none), a table's reference, and the entries waiting for it.
+type Waiting = (u64, lean_obj::Shared<Obj>, Vec<lean_obj::Shared<Entry>>);
 
 /// Inserts the entries waiting for the table in `table_ref` (spec 017 FR24), in their order: the
 /// table taken out of the reference is copied by the first insertion only (the rest update the
@@ -146,8 +152,10 @@ static PENDING: std::sync::Mutex<Vec<(lean_obj::Shared<Obj>, Vec<lean_obj::Share
 fn flush_pending(table_ref: &Obj) {
     let entries = {
         let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
-        match pending.iter().position(|(t, _)| t.get().ptr_eq(table_ref)) {
-            Some(i) => pending.swap_remove(i).1,
+        let session = slean_rt::session::bound_session_id();
+        let its = |(s, t, _): &Waiting| *s == session && t.get().ptr_eq(table_ref);
+        match pending.iter().position(its) {
+            Some(i) => pending.swap_remove(i).2,
             None => return,
         }
     };
@@ -169,7 +177,7 @@ pub fn flush_all_pending() {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .iter()
-        .map(|(t, _)| t.get().clone())
+        .map(|(_, t, _)| t.get().clone())
         .collect();
     for t in &tables {
         flush_pending(t);
@@ -178,7 +186,6 @@ pub fn flush_all_pending() {
 
 /// `KeyedDeclsAttribute.mkStateOfTable table`: the table and the names of its declarations
 /// (folded as `SMap.fold` does: the stage-1 hash map, then the stage-2 persistent map).
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.mkStateOfTable", erased = [0], red_arg(x1))]
 pub fn mk_state_of_table(table: Obj) -> ExtensionState<Obj> {
     let table = Table::from_obj(table);
     use lean_types::lean::data::s_map::SMapApi;
@@ -398,7 +405,6 @@ static M_DOES_NOT_HAVE: LeanLazy<crate::env::attributes::Md> = LeanLazy::new(|| 
 
 /// `ExtensionState.erase s attrName declName`: the declaration erased (an error when it does not
 /// have the attribute).
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.ExtensionState.erase", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn extension_state_erase(
     m: &mut lean_types::monad::CoreM<'_>,
     s: ExtensionState<Obj>,
@@ -602,7 +608,7 @@ static S_BUILTIN_PREFIX: LeanLazy<lean_obj::LString> =
 /// spec 011 FR31: the names of the scoped extensions [`init`] registered: their import is a fold of
 /// `insert`s from the builtin table (`finalizeImport` is `id`, `ofOLeanEntry` evaluates its
 /// entry's declaration), so an extended import continues it from the base's state.
-static KEYED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+static KEYED: crate::sync::Mutex<Vec<String>> = crate::sync::Mutex::new(Vec::new());
 
 /// spec 011 FR31: whether `name` is the scoped extension of a keyed declarations attribute.
 pub fn is_keyed(name: &str) -> bool {

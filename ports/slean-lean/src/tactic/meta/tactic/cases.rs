@@ -13,9 +13,8 @@ use crate::tactic::meta::tactic::fvar_subst;
 use crate::tactic::meta::tactic::induction::induction;
 use crate::tactic::meta::tactic::unify_eq::unify_eq_q;
 use crate::tactic::meta::tactic::util::{
-    check_not_assigned, ensure_at_most_one, exactly_one, get_tag, get_type,
-    mk_fresh_expr_synthetic_opaque_mvar, saturate, throw_error, throw_nested_tactic_ex,
-    throw_tactic_ex,
+    check_not_assigned, ensure_at_most_one, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar,
+    saturate, throw_error, throw_nested_tactic_ex, throw_tactic_ex,
 };
 use crate::tactic::meta::tactic::{clear, intro};
 use crate::tactic::names;
@@ -757,18 +756,6 @@ pub fn cases_rec(
     })
 }
 
-/// `mvarId.casesAnd`: `cases` on every `p ∧ q` hypothesis.
-pub fn cases_and(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
-    let ids = cases_rec(m, mvar_id, &mut |m, d| {
-        let (_, _, ty) = decl_parts(d);
-        let ty = m.instantiate_mvars(ty);
-        let (f, args) = app_fn_args(&ty);
-        Ok(args.len() == 2
-            && matches!(f.view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, NAME_AND.get())))
-    })?;
-    exactly_one(m, &ids, None)
-}
-
 /// `mvarId.substEqs`: `cases` on every equation hypothesis.
 pub fn subst_eqs(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Option<MVarId>> {
     let ids = cases_rec(m, mvar_id, &mut |m, d| {
@@ -824,7 +811,7 @@ fn by_cases_on(
                 "Tactic `",
                 what,
                 "` failed: Casing on",
-                crate::data::vocab::message_inline::inline_expr(p.clone(), Nat::small(30)),
+                crate::data::vocab::message_inline::inline_expr(p.clone()),
                 "unexpectedly did not yield two subgoals"
             ),
         ),
@@ -869,7 +856,6 @@ pub mod exports {
     use lean_types::{Option as LOption, Prod};
 
     /// `mkEqAndProof lhs rhs` (private).
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Cases.0.Lean.Meta.mkEqAndProof", boxed)]
     pub fn mk_eq_and_proof(
         m: &mut MetaM<'_>,
         lhs: Expr,
@@ -878,39 +864,6 @@ pub mod exports {
         crate::tactic::init_ports();
         let (a, b) = super::mk_eq_and_proof(m, lhs, rhs)?;
         Ok(Prod::new(a, b))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.withNewEqs", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn with_new_eqs(
-        m: &mut MetaM<'_>,
-        targets: LArray<Expr>,
-        targets_new: LArray<Expr>,
-        k: Obj,
-    ) -> MetaResult<Obj> {
-        crate::tactic::init_ports();
-        let k = Closure::from_obj(k);
-        let ts: Vec<Expr> = targets.iter().cloned().collect();
-        let tns: Vec<Expr> = targets_new.iter().cloned().collect();
-        super::with_new_eqs(m, &ts, &tns, &mut |m, a, b| {
-            k.call(
-                m,
-                vec![
-                    LArray::from_vec(a).into_obj(),
-                    LArray::from_vec(b).into_obj(),
-                ],
-            )
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.getInductiveUniverseAndParams", boxed)]
-    pub fn get_inductive_universe_and_params(
-        m: &mut MetaM<'_>,
-        ty: Expr,
-    ) -> MetaResult<Prod<List<Level>, LArray<Expr>>> {
-        crate::tactic::init_ports();
-        let (us, ps) = super::get_inductive_universe_and_params(m, ty)?;
-        Ok(Prod::new(us, LArray::from_vec(ps)))
     }
 
     #[lean_obj::lean_export("Lean.Meta.generalizeTargetsEq", boxed)]
@@ -925,7 +878,6 @@ pub mod exports {
         super::generalize_targets_eq(m, &mvar_id, motive_type, &targets)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.generalizeIndices'", boxed)]
     pub fn generalize_indices_prime(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -934,16 +886,6 @@ pub mod exports {
     ) -> MetaResult<GeneralizeIndicesSubgoal> {
         crate::tactic::init_ports();
         super::generalize_indices_prime(m, &mvar_id, &e, var_name.get().cloned())
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.generalizeIndices", boxed)]
-    pub fn generalize_indices(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        fvar_id: FVarId,
-    ) -> MetaResult<GeneralizeIndicesSubgoal> {
-        crate::tactic::init_ports();
-        super::generalize_indices(m, &mvar_id, &fvar_id)
     }
 
     #[lean_obj::lean_export("Lean.Meta.Cases.unifyEqs?", owned_slots = [2], boxed)]
@@ -959,7 +901,6 @@ pub mod exports {
         Ok(lopt(r.map(|(g, s)| Prod::new(g, s))))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Cases.cases", boxed)]
     pub fn cases(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1014,12 +955,6 @@ pub mod exports {
         })
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.casesAnd", boxed)]
-    pub fn cases_and(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        crate::tactic::init_ports();
-        super::cases_and(m, &mvar_id)
-    }
-
     #[lean_obj::lean_export("Lean.MVarId.substEqs", boxed)]
     pub fn subst_eqs(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LOption<MVarId>> {
         crate::tactic::init_ports();
@@ -1035,19 +970,6 @@ pub mod exports {
     ) -> MetaResult<Prod<ByCasesSubgoal, ByCasesSubgoal>> {
         crate::tactic::init_ports();
         let (a, b) = super::by_cases(m, &mvar_id, p, &h_name)?;
-        Ok(Prod::new(a, b))
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.byCasesDec", boxed)]
-    pub fn by_cases_dec(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        p: Expr,
-        dec: Expr,
-        h_name: Name,
-    ) -> MetaResult<Prod<ByCasesSubgoal, ByCasesSubgoal>> {
-        crate::tactic::init_ports();
-        let (a, b) = super::by_cases_dec(m, &mvar_id, p, dec, &h_name)?;
         Ok(Prod::new(a, b))
     }
 }

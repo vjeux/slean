@@ -102,7 +102,7 @@ pub fn version_cache_file(dir: &Path) -> PathBuf {
 /// The identity [`lean_version_line`] keeps the binary at `lean`'s line under: its device, inode,
 /// size, modification and change times, so another binary at the same path is asked again.
 pub fn version_key(lean: &Path) -> Option<String> {
-    let m = std::fs::metadata(lean).ok()?;
+    let m = slean_base::observe::metadata(lean).ok()?;
     let id = slean_olean::archive::FileId::of_metadata(&m);
     Some(format!(
         "{} {} {} {}.{} {}.{}",
@@ -136,13 +136,9 @@ pub fn lean_version_line(lean: &Path, cache: Option<&Path>) -> Result<String, St
         && let (Some(c), Some(k)) = (cache, &key)
         && let Some(dir) = c.parent()
         && dir.parent().is_some_and(Path::is_dir)
-        && std::fs::create_dir_all(dir).is_ok()
     {
-        // Written aside and renamed: a concurrent reader sees the whole line or none.
-        let tmp = c.with_extension(format!("tmp{}", std::process::id()));
-        if std::fs::write(&tmp, format!("{k}\n{v}")).is_ok() && std::fs::rename(&tmp, c).is_err() {
-            let _ = std::fs::remove_file(&tmp);
-        }
+        // (kept to save time only: a run that cannot write it asks again)
+        let _ = slean_base::replace::replace_file(c, format!("{k}\n{v}").as_bytes());
     }
     Ok(v)
 }

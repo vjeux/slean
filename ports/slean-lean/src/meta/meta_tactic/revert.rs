@@ -204,24 +204,6 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.revertAfter", boxed)]
-    pub fn revert_after(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        fvar_id: FVarId,
-    ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
-        Ok(pair(super::revert_after(m, &mvar_id, &fvar_id)?))
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.revertFrom", boxed)]
-    pub fn revert_from(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        fvar_id: FVarId,
-    ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
-        Ok(pair(super::revert_from(m, &mvar_id, &fvar_id)?))
-    }
-
     #[lean_obj::lean_export("Lean.MVarId.revertAll", boxed)]
     pub fn revert_all(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
         super::revert_all(m, &mvar_id)

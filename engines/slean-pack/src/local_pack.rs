@@ -1,13 +1,9 @@
-//! spec 017 DEC-13: local package pack creation and automatic overlay compaction
-//! (`<Pkg>/.lake/build/lib/lean/<Pkg>.package.slean`).
+//! spec 017 DEC-13: local package packs, `<Pkg>/.lake/build/lib/lean/<Pkg>.package.slean`: a
+//! package's modules merged into one deduplicated `Profile::Package` pack carrying `PartHashes`,
+//! `ProofCache` and `LakeTraces` (always last, outside the content id).
 //!
-//! - Cold / multi-module local builds serialize all completed modules into one deduplicated
-//!   `Profile::Package` pack (`<Pkg>.package.slean`) carrying `PartHashes`, `ProofCache`, and
-//!   `LakeTraces` (always last, outside the content id).
-//! - Incremental edits write small `<Mod>.slean` overlays beside `<Pkg>.package.slean` (`Own >
-//!   Package` per DEC-12). Once loose overlays in a package exceed [`COMPACT_THRESHOLD`] (64),
-//!   [`maybe_auto_compact`] merges them back into `<Pkg>.package.slean`, removes the compacted
-//!   overlays, and prunes now-empty subdirectories so DEC-12's sparse `readdir` stays 1 syscall.
+//! A build merges none (spec 017 FR61: each module it builds is a file of its own); [`crate::mem_store`]
+//! does, for modules buffered in memory, and a package merged by an earlier slean is still read.
 
 use crate::adapter;
 use crate::format::Profile;
@@ -17,8 +13,8 @@ use crate::raw::{self, Pack};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Loose `<Mod>.slean` overlay threshold per package above which [`maybe_auto_compact`] merges
-/// overlays back into `<Pkg>.package.slean` (spec 017 DEC-13: ~64 files, like `git gc --auto`).
+/// The modules built in memory above which [`crate::mem_store`] merges them into
+/// `<Pkg>.package.slean`, rather than writing each to its own file.
 pub const COMPACT_THRESHOLD: usize = 64;
 
 /// Default memory cap across all in-memory buffered packages before spilling the largest package
@@ -187,6 +183,7 @@ pub fn atomic_write_then(
         }
     }
     let done = fill(&tmp).and_then(|()| {
+        let _lock = overlay_write_lock(dst);
         std::fs::rename(&tmp, dst)
             .map_err(|e| format!("{} -> {}: {e}", tmp.display(), dst.display()))
     });
@@ -230,8 +227,32 @@ fn lock_package(dst: &Path) -> Result<std::fs::File, String> {
         .write(true)
         .open(&path)
         .map_err(|e| format!("{}: {e}", path.display()))?;
-    f.lock().map_err(|e| format!("{}: {e}", path.display()))?;
+    slean_base::sync::lock_file(&f, false).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(f)
+}
+
+/// spec 017 FR61: the lock of the package of the module overlay `dst` (a Lake package's
+/// `lib/lean/<A>/<B>.slean`), held shared while the overlay is renamed into place. A compaction
+/// holds it exclusive ([`lock_package`]): it never removes an overlay that a rebuild renamed in
+/// between its check that the overlay is the file it merged and its removal, which would serve the
+/// older build merged into the package pack. Writers of overlays never wait on one another. `None`
+/// for a package pack and for a file outside a Lake package.
+fn overlay_write_lock(dst: &Path) -> Option<std::fs::File> {
+    let name = dst.file_name()?.to_str()?;
+    if !name.ends_with(".slean") || name.ends_with(".package.slean") || name == crate::install::CORE
+    {
+        return None;
+    }
+    let (lib_dir, pkg_name) = package_of_slean(dst)?;
+    let path = package_pack_path(&lib_dir, &pkg_name).with_extension("slean.lock");
+    let f = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)
+        .ok()?;
+    slean_base::sync::lock_file(&f, true).ok()?;
+    Some(f)
 }
 
 /// Removes the temporary packs of `dst`'s compactions killed before their rename
@@ -284,7 +305,9 @@ pub fn compact_package(
         None
     };
 
-    if base_pack.is_none() && overlays.is_empty() && in_mem_modules.is_empty() {
+    // Nothing to merge into the base pack: it stays as it is (a compaction that ran meanwhile, in
+    // another process, merged and removed the overlays this one listed).
+    if overlays.is_empty() && in_mem_modules.is_empty() && extra_traces.is_empty() {
         return Ok(CompactStats {
             pack_path: dst,
             overlays_compacted: 0,
@@ -309,7 +332,7 @@ pub fn compact_package(
         }
     }
 
-    if base_pack.is_none() && overlay_packs.is_empty() && in_mem_modules.is_empty() {
+    if overlay_packs.is_empty() && in_mem_modules.is_empty() && extra_traces.is_empty() {
         return Ok(CompactStats {
             pack_path: dst,
             overlays_compacted: 0,
@@ -364,23 +387,4 @@ pub fn compact_package(
         in_memory_merged: in_mem_modules.len(),
         bytes_written,
     })
-}
-
-/// spec 017 DEC-13 item 2: auto-compacts loose `<Mod>.slean` overlays under `lib_dir` back into
-/// `<Pkg>.package.slean` once loose overlays exceed `threshold` (normally [`COMPACT_THRESHOLD`]).
-/// Packages backed by a CDN-managed `cdn.package.slean` keep their overlays separate so the CDN
-/// pack is never shadowed or modified.
-pub fn maybe_auto_compact(
-    lib_dir: &Path,
-    pkg_name: &str,
-    threshold: usize,
-) -> Result<Option<CompactStats>, String> {
-    if lib_dir.join("cdn.package.slean").is_file() {
-        return Ok(None);
-    }
-    let overlays = list_loose_overlays(lib_dir);
-    if overlays.len() <= threshold {
-        return Ok(None);
-    }
-    compact_package(lib_dir, pkg_name, &[], &Records::new()).map(Some)
 }

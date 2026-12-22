@@ -7,8 +7,7 @@ theorem needs under those binders (`trySynthInstance` at the current position); 
 dependent `∀`
 over a proposition that simplifies (`forall_prop_domain_congr`, the body simplified at
 `h₁.substr a` for a new `a`). A file elaborated in
-a child process with `SLEAN_DEBUG=simp-shadow` reports no `Simp.main` call whose native result
-(the expression and the proof) differs from Meta's. (The reference prints no shadow count.)
+a child process with `SLEAN_DEBUG=simp-native-stats` answers every call natively, none declined. (The reference prints no stats.)
 -/
 
 def dir : System.FilePath := "simp_shadow_binders_dir"
@@ -42,10 +41,11 @@ example {ι : Type} {π : ι → Type} [∀ i, LE (π i)] [∀ i, Std.Refl (α :
     (x : ∀ i, π i) : (fun j => x j ≤ x j) = fun _ => True := by simp
 "
 
-/-- The simp shadow's count on standard error, when it reports a differing call. -/
+/-- The native simp's stats on standard error (none from the reference): the calls it
+declined. -/
 def differing (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
-    (l.splitOn "simp-shadow: ").length > 1 && !((l.splitOn "differ 0,").length > 1)
+    (l.splitOn "simp-shadow declined").length > 1 && (l.splitOn ": promoted").length == 1
 
 #eval show IO Unit from do
   IO.FS.createDirAll dir
@@ -54,9 +54,9 @@ def differing (err : String) : List String :=
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #[file.toString]
-    env := #[("SLEAN_DEBUG", some "simp-shadow")]
+    env := #[("SLEAN_DEBUG", some "simp-native-stats")]
   }
   IO.print s!"exit {out.exitCode}\n{out.stdout}"
   match differing out.stderr with
-  | [] => IO.println "no differing simp"
-  | ls => IO.println s!"differing simp:\n{String.intercalate "\n" ls}"
+  | [] => IO.println "no declined simp"
+  | ls => IO.println s!"declined simp:\n{String.intercalate "\n" ls}"

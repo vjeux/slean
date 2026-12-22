@@ -4,6 +4,7 @@
 
 #[lean_obj::lean_struct("Rat", ctor = "Rat.mk'")]
 #[derive(LeanHashable, LeanDecidableEq)]
+#[lean(proofs = 2)] // den_nz, reduced
 pub struct Rat {
     num: lean_obj::Int,
     den: lean_obj::Nat,

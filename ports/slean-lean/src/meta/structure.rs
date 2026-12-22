@@ -451,7 +451,6 @@ pub fn mk_projections(
 /// The compiled entries.
 pub mod exports {
 
-    #[lean_obj::lean_export("Lean.Meta.mkProjections", boxed)]
     pub fn mk_projections(
         m: &mut MetaM<'_>,
         n: Name,
@@ -468,75 +467,11 @@ pub mod exports {
     }
 
     /// `Lean.Meta.getStructureName`.
-    #[lean_obj::lean_export("Lean.Meta.getStructureName", boxed)]
     pub fn get_structure_name(m: &mut MetaM<'_>, s: &Expr) -> MetaResult<Name> {
         super::get_structure_name(m, s)
     }
 
-    /// `Lean.Meta.etaStruct?`.
-    #[lean_obj::lean_export("Lean.Meta.etaStruct?", boxed)]
-    pub fn eta_struct_q(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        p: lean_obj::Obj,
-    ) -> MetaResult<lean_types::Option<Expr>> {
-        let p = pred(p);
-        Ok(lean_types::Option::from_option(super::eta_struct_q(
-            m, &e, &p,
-        )?))
-    }
-
-    /// `etaStruct?.sameParams params1 params2`: the parameters pairwise defeq, at a new metavariable
-    /// context depth.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.sameParams",
-        boxed
-    )]
-    pub fn eta_struct_same_params(
-        m: &mut MetaM<'_>,
-        params1: lean_obj::LArray<Expr>,
-        params2: lean_obj::LArray<Expr>,
-    ) -> MetaResult<bool> {
-        let (p1, p2): (Vec<Expr>, Vec<Expr>) = (
-            params1.iter().cloned().collect(),
-            params2.iter().cloned().collect(),
-        );
-        super::same_params(m, &p1, &p2)
-    }
-
-    /// `etaStruct?.getProjectedExpr ctor induct params idx e x?`: the object `e` projects field
-    /// `idx` of (a native projection or a projection function), checked against `params` and `x?`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.getProjectedExpr",
-        boxed
-    )]
-    pub fn eta_struct_get_projected_expr(
-        m: &mut MetaM<'_>,
-        ctor: &Name,
-        induct: &Name,
-        params: lean_obj::LArray<Expr>,
-        idx: &lean_obj::Nat,
-        e: Expr,
-        x_q: &lean_types::Option<Expr>,
-    ) -> MetaResult<lean_types::Option<Expr>> {
-        let params: Vec<Expr> = params.iter().cloned().collect();
-        // An index past usize cannot match a projection's.
-        let Some(idx) = idx.to_u64().and_then(|i| usize::try_from(i).ok()) else {
-            return Ok(lean_types::Option::none());
-        };
-        Ok(lean_types::Option::from_option(super::get_projected_expr(
-            m,
-            ctor,
-            induct,
-            &params,
-            idx,
-            &e,
-            x_q.get(),
-        )?))
-    }
-
     /// `Lean.Meta.etaStructReduce`.
-    #[lean_obj::lean_export("Lean.Meta.etaStructReduce", boxed)]
     pub fn eta_struct_reduce(m: &mut MetaM<'_>, e: Expr, p: lean_obj::Obj) -> MetaResult<Expr> {
         let p = pred(p);
         super::eta_struct_reduce(m, &e, &p)

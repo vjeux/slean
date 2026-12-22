@@ -5,6 +5,7 @@
 //! the C the CDN does not install, and every second build crashed).
 
 use crate::util::Args;
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -82,14 +83,11 @@ fn run(
     }
     let xdg = cache.join("xdg");
     let lake_run = |args: &[&str]| -> Result<(bool, String), String> {
-        let mut c = Command::new(lake);
+        let mut c = users_command(lake);
         c.args(args)
             .current_dir(work)
             // The CDN on (its default) and the official channel, what a user's build fetches, or
             // the mirror named.
-            .env_remove("SLEAN_CDN")
-            .env_remove("SLEAN_PACK")
-            .env_remove("LEAN_SYSROOT")
             .env("XDG_CACHE_HOME", &xdg);
         if let Some(url) = cdn {
             c.env("SLEAN_CDN", url);
@@ -257,7 +255,7 @@ fn package_at(
         std::fs::rename(&tmp, &kept).map_err(|e| format!("{}: {e}", kept.display()))?;
     }
     let dst = packages.join(name);
-    copy_tree(&kept, &dst)?;
+    crate::util::copy_tree(&kept, &dst)?;
     Ok(dst)
 }
 
@@ -276,32 +274,6 @@ fn git(dir: Option<&Path>, args: &[&str]) -> Result<String, String> {
         ));
     }
     Ok(String::from_utf8_lossy(&o.stdout).into_owned())
-}
-
-/// `from` copied to `to` (files, directories and symbolic links).
-fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
-    for e in std::fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))? {
-        let e = e.map_err(|e| e.to_string())?;
-        let (src, dst) = (e.path(), to.join(e.file_name()));
-        let t = e.file_type().map_err(|e| e.to_string())?;
-        if t.is_dir() {
-            copy_tree(&src, &dst)?;
-        } else if t.is_symlink() {
-            let target = std::fs::read_link(&src).map_err(|e| e.to_string())?;
-            #[cfg(unix)]
-            std::os::unix::fs::symlink(&target, &dst)
-                .map_err(|e| format!("{}: {e}", dst.display()))?;
-            #[cfg(not(unix))]
-            std::fs::copy(&src, &dst)
-                .map_err(|e| format!("{}: {e}", dst.display()))
-                .map(|_| ())?;
-            let _ = target;
-        } else {
-            std::fs::copy(&src, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

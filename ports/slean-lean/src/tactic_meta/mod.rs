@@ -25,7 +25,7 @@ pub use crate::parser::safe::tactic_doc as parser_tactic_doc;
 
 /// Builds every port's closed terms once (each module's `init`). The exports call it first.
 pub fn init_ports() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
+    static ONCE: crate::sync::Once = crate::sync::Once::new();
     ONCE.call_once(|| {
         crate::tactic::init_ports();
     });

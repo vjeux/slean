@@ -348,9 +348,18 @@ pub fn parse_log(text: &str) -> Vec<Commit> {
         .collect()
 }
 
+/// Whether a commit message says that its commit fixes a soundness bug.
+pub(crate) fn is_soundness_fix(message: &str) -> bool {
+    ids_in(message, TRAILER).any(|id| id != NO_FIX)
+}
+
 /// The ids of the commit's `key` trailers (`Soundness-Fix: #12` → `#12`).
 fn trailer_ids<'a>(c: &'a Commit, key: &'a str) -> impl Iterator<Item = &'a str> + 'a {
-    c.body
+    ids_in(&c.body, key)
+}
+
+fn ids_in<'a>(message: &'a str, key: &'a str) -> impl Iterator<Item = &'a str> + 'a {
+    message
         .lines()
         .filter_map(move |l| l.trim().strip_prefix(key))
         .filter_map(|rest| rest.split_whitespace().next())

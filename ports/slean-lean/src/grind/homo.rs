@@ -17,13 +17,9 @@ use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 
 name! {
-    EQ = "Eq",
-    NOT = "Not",
 }
 
 crate::name! {
-    CLS_HOM = "grind.hom",
-    CLS_HOM_PRED = "grind.hom.pred",
 }
 
 /// `mkHomoPredInstances e` (`Homo.lean`): the `[grind hom_pred]` theorems of `e`'s head, each

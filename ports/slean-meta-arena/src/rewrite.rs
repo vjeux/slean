@@ -568,17 +568,16 @@ pub struct RuleRewrite {
 
 /// `elabRewrite mvarId e stx symm config` (`Lean/Elab/Tactic/Rewrite.lean`) with the rule `stx`
 /// lowered for the native elaborator (`rule`): `elabTerm stx none (mayPostpone := true)` — the
-/// elaboration, `elabApp`'s `synthesizeAppInstMVars` (each instance argument tried once,
-/// `synthesizeInstMVarCore`), its `universeConstraintsCheckpoint` for an application
-/// (`app_checkpoint`), `Tactic.elabTerm`'s `synthesizeSyntheticMVars (postpone := .yes)` (the
-/// pending ones tried again while one gets assigned) — then the goal's occurs check and
+/// elaboration (an application's `synthesizeAppInstMVars`, each instance argument tried once,
+/// `synthesizeInstMVarCore`, and its `universeConstraintsCheckpoint`: the native elaborator's),
+/// `Tactic.elabTerm`'s `synthesizeSyntheticMVars (postpone := .yes)` (the pending ones tried again
+/// while one gets assigned) — then the goal's occurs check and
 /// [`rewrite`]. A search that fails, and anything outside the elaborator's subset, declines.
 #[allow(clippy::too_many_arguments)]
 pub fn rewrite_rule<C: SynthHost>(
     chk: &mut Checker<'_, C>,
     rule: &ElabTerm,
     record_info: bool,
-    app_checkpoint: bool,
     goal: ExprId,
     e: ExprId,
     symm: bool,
@@ -586,40 +585,15 @@ pub fn rewrite_rule<C: SynthHost>(
 ) -> R<RuleRewrite> {
     let mut es = ElabState::for_checker(chk, record_info);
     let heq = crate::elab::elab_term_with_state(chk, &mut es, rule, None)?;
-    // The native elaborator synthesizes an application's instance arguments as it ends
-    // (`synthesizeAppInstMVars`' search): the ones it left unassigned are tried once more here.
-    let mut pending = Vec::new();
-    for m in es.take_inst_mvars() {
-        crate::ensure_mvar(chk, m);
-        if chk.ctx.mctx().value(m).is_none() && !crate::synth::synthesize_inst_mvar_core(chk, m)? {
-            pending.push(m);
-        }
-    }
-    if app_checkpoint && !crate::level::process_postponed(chk, true)? {
-        return decline("elabRewrite: stuck universe constraints");
-    }
-    loop {
-        let mut progress = false;
-        let mut rest = Vec::with_capacity(pending.len());
-        for m in std::mem::take(&mut pending) {
-            if crate::synth::synthesize_inst_mvar_core(chk, m)? {
-                progress = true;
-            } else {
-                rest.push(m);
-            }
-        }
-        pending = rest;
-        if !progress || pending.is_empty() {
-            break;
-        }
-    }
+    crate::elab::synthesize_pending_insts(chk, &mut es, 0, false)?;
+    let pending = es.pending_insts();
     let heq = crate::inst(chk, heq);
     if occurs_mvar(chk, goal, heq) {
         return decline("elabRewrite: the goal occurs in the rule");
     }
     let rewritten = rewrite(chk, heq, e, symm, cfg)?;
     let infos = es.take_infos(chk);
-    let errs = es.take_errs(chk)?;
+    let errs = es.take_errs();
     Ok(RuleRewrite {
         heq,
         pending,

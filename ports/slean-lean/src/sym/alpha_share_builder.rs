@@ -12,7 +12,7 @@ use crate::sym::expr_ptr::is_same_expr;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::{Name, Result as EResult};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, Literal, MVarId};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::alpha_share_common::{AlphaShareCommonState, Context as ShareCtx};
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
@@ -120,11 +120,6 @@ pub fn builder_assert_shared(
     EResult::error(Cache::empty(), s)
 }
 
-/// `mkLitS l`.
-pub fn mk_lit_s<M: ShareCommon>(m: &mut M, l: Literal) -> Result<Expr, M::Error> {
-    m.share1(Expr::lit(l))
-}
-
 /// `mkConstS declName us`.
 pub fn mk_const_s<M: ShareCommon>(
     m: &mut M,
@@ -147,11 +142,6 @@ pub fn mk_sort_s<M: ShareCommon>(m: &mut M, u: Level) -> Result<Expr, M::Error> 
 /// `mkFVarS fvarId`.
 pub fn mk_fvar_s<M: ShareCommon>(m: &mut M, fvar_id: FVarId) -> Result<Expr, M::Error> {
     m.share1(Expr::fvar(fvar_id))
-}
-
-/// `mkMVarS mvarId`.
-pub fn mk_mvar_s<M: ShareCommon>(m: &mut M, mvar_id: MVarId) -> Result<Expr, M::Error> {
-    m.share1(Expr::mvar(mvar_id))
 }
 
 /// `mkMDataS d e`.
@@ -233,22 +223,6 @@ pub fn mk_let_s<M: ShareCommon>(
         m.assert_shared(&b)?;
     }
     m.share1(Expr::let_e(x, t, v, b, nondep))
-}
-
-/// `mkHaveS x t v b`.
-pub fn mk_have_s<M: ShareCommon>(
-    m: &mut M,
-    x: Name,
-    t: Expr,
-    v: Expr,
-    b: Expr,
-) -> Result<Expr, M::Error> {
-    if m.is_debug_enabled()? {
-        m.assert_shared(&t)?;
-        m.assert_shared(&v)?;
-        m.assert_shared(&b)?;
-    }
-    m.share1(Expr::let_e(x, t, v, b, true))
 }
 
 /// `e.updateAppS! newFn newArg`: `e` itself when both are its children.

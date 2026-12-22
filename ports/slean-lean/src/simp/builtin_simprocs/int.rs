@@ -185,13 +185,6 @@ fn reduce_nat_cast_core(m: &mut SimpM<'_>, inst: &Expr, a: &Expr) -> R<Transform
 pub mod exports {
     use super::*;
 
-    /// `Lean.Int.fromExpr? e`: `getIntValue? e`.
-    #[lean_obj::lean_export("Lean.Int.fromExpr?", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn from_expr_q(m: &mut SimpM<'_>, e: Expr) -> R<lean_types::Option<Int>> {
-        use lean_types::containers::OptionApi as _;
-        Ok(lean_types::Option::from_option(super::from_expr(m, &e)?))
-    }
-
     #[lean_obj::builtin_dsimproc(
         decl = "Int.reduceNeg",
         lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Int.lean:58",
@@ -588,37 +581,4 @@ pub mod exports {
             )))
         }
     }
-}
-
-/// `reduceUnary declName arity op e` (private, inline): `op` on the literal argument of an
-/// application of `declName` to `arity` arguments.
-fn reduce_unary(
-    m: &mut SimpM<'_>,
-    e: &Expr,
-    decl: &Name,
-    arity: usize,
-    op: impl Fn(&Int) -> Int,
-) -> R<TransformStep> {
-    if !is_app_of_arity(e, decl, arity) {
-        return Ok(dcontinue());
-    }
-    let Some(n) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
-        return Ok(dcontinue());
-    };
-    Ok(TransformStep::done(to_expr(&op(&n))))
-}
-
-/// The export of `reduceUnary` (its compiled symbol's arguments: `op` a closure).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Int.0.Int.reduceUnary", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_reduce_unary(
-    m: &mut SimpM<'_>,
-    decl: &Name,
-    arity: lean_obj::Nat,
-    op: lean_obj::Obj,
-    e: &Expr,
-) -> R<TransformStep> {
-    let arity = arity.to_u64().map_or(usize::MAX, |a| a as usize);
-    reduce_unary(m, e, decl, arity, |n| {
-        Int::from_obj(lean_obj::closure::Closure::cast_ref(&op).apply1(n.clone().into_obj()))
-    })
 }

@@ -92,7 +92,7 @@ pub fn register_let_recs_to_lift(
                 )),
             );
             crate::elab::term::term_elab_m::with_ref(m, view.r#ref(), |m| {
-                crate::elab::term::term_elab_m::throw_error_spec(m, msg).map(|_| ())
+                crate::core::rt::monad_env::throw_error(m, msg)
             })?;
             unreachable!("throwError returns no value");
         }
@@ -270,7 +270,7 @@ pub fn mk_let_rec_decl_view(
             });
         }
         let binder_stx = arg(&decl, 1);
-        crate::elab::decl_checks::check_not_already_declared(m.inner_mut(), &decl_name)?;
+        crate::elab::decl_checks::check_not_already_declared(m, &decl_name)?;
         // `AttributeApplicationTime.beforeElaboration`
         crate::elab::term::term_elab_m::apply_attributes_at(
             m,

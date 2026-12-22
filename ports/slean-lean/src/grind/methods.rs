@@ -71,25 +71,3 @@ pub fn propagate_down(g: &mut GoalM<'_>, builtin: &BuiltinPropagators, e: Expr) 
     };
     run_builtin(g, builtin.down(), &decl_name, &e)
 }
-
-/// `mkMethods._redArg._lam_1`'s C entry signature (the captured propagators, then `e`).
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.mkMethods._redArg._lam_1",
-    via = "Lean.Meta.Grind.GoalM",
-    boxed
-)]
-pub fn entry_lam_propagate_up(g: &mut GoalM<'_>, val: &Obj, e: Obj) -> Res<Obj> {
-    propagate_up(g, BuiltinPropagators::cast_ref(val), Expr::from_obj(e))?;
-    Ok(Obj::boxed(0))
-}
-
-/// `mkMethods._redArg._lam_2`'s C entry signature (the captured propagators, then `e`).
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.mkMethods._redArg._lam_2",
-    via = "Lean.Meta.Grind.GoalM",
-    boxed
-)]
-pub fn entry_lam_propagate_down(g: &mut GoalM<'_>, val: &Obj, e: Obj) -> Res<Obj> {
-    propagate_down(g, BuiltinPropagators::cast_ref(val), Expr::from_obj(e))?;
-    Ok(Obj::boxed(0))
-}

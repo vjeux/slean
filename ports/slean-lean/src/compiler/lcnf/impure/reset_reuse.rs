@@ -3,6 +3,7 @@
 //! `S` functions of "Counting Immutable Beans"). The context's sets are Rust data (spec 023 FR71);
 //! the pass structure stays Lean's.
 
+use crate::compiler::lcnf::basic::FKey;
 use crate::compiler::lcnf::impure::lcnf_m::{
     code_update_alts, code_update_cont, code_update_jp, fun_decl_update, let_decl_update,
     map_alts_code,
@@ -25,10 +26,10 @@ use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, List, ListApi, OptionApi};
+use rustc_hash::FxHashSet;
 use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::hash_map::HashMapExt;
 use slean_rt::containers::name::quick_cmp;
-use std::collections::HashSet;
 
 type Res<T> = Result<T, Exception>;
 const IMPURE: u8 = Purity::Impure as u8;
@@ -39,7 +40,7 @@ crate::static_name! {
 
 /// `ReuseM`'s `Context`.
 struct Ctx<'o> {
-    already_found: HashSet<FVarId>,
+    already_found: FxHashSet<FKey>,
     relaxed_reuse: bool,
     ownedness: &'o LHashMap<FVarId, Boxed<Ownedness>>,
 }
@@ -317,14 +318,14 @@ fn insert_reset_reuse(m: &mut CompilerM<'_>, ctx: &mut Ctx<'_>, c: &Code) -> Res
     match c.view() {
         CodeView::Cases { cases } => {
             let cv = cases.view();
-            let already_found = ctx.already_found.contains(cv.discr);
+            let already_found = ctx.already_found.contains(&FKey(cv.discr.clone()));
             let borrowed = ctx
                 .ownedness
                 .get(cv.discr)
                 .map(|o| o.get())
                 .unwrap_or(Ownedness::Bot)
                 == Ownedness::Borrow;
-            let inserted = ctx.already_found.insert(cv.discr.clone());
+            let inserted = ctx.already_found.insert(FKey(cv.discr.clone()));
             let mut out = Vec::with_capacity(cv.alts.len());
             let mut r = Ok(());
             for alt in cv.alts.iter() {
@@ -365,7 +366,7 @@ fn insert_reset_reuse(m: &mut CompilerM<'_>, ctx: &mut Ctx<'_>, c: &Code) -> Res
                 }
             }
             if inserted {
-                ctx.already_found.remove(cv.discr);
+                ctx.already_found.remove(&FKey(cv.discr.clone()));
             }
             r?;
             // `cs.alts.mapM`: a new array (no `ptrEq` check), so `updateAlts!` rebuilds.
@@ -386,13 +387,13 @@ fn insert_reset_reuse(m: &mut CompilerM<'_>, ctx: &mut Ctx<'_>, c: &Code) -> Res
 }
 
 /// `Decl.insertResetReuseCore.collectResets`: the variables already `reset` in `c`.
-fn collect_resets(c: &Code, s: &mut HashSet<FVarId>) {
+fn collect_resets(c: &Code, s: &mut FxHashSet<FKey>) {
     let mut c = c;
     loop {
         match c.view() {
             CodeView::Let { decl, k } => {
                 if let LetValueView::Reset { var, .. } = decl.value().view() {
-                    s.insert(var.clone());
+                    s.insert(FKey(var.clone()));
                 }
                 c = k;
             }
@@ -421,7 +422,7 @@ fn insert_reset_reuse_core(
 ) -> Res<Decl> {
     let value = match decl.value().view() {
         DeclValueView::Code { code } => {
-            let mut already_found = HashSet::new();
+            let mut already_found = FxHashSet::default();
             if relaxed {
                 collect_resets(code, &mut already_found);
             }

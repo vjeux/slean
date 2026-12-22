@@ -213,21 +213,6 @@ pub fn compatible_types(
 pub mod entries {
     use super::*;
 
-    /// `compatibleTypesQuick`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.compatibleTypesQuick", boxed)]
-    pub fn compatible_types_quick(a: Expr, b: Expr) -> bool {
-        super::compatible_types_quick(&a, &b)
-    }
-    /// `InferType.Pure.compatibleTypesFull a b` (the handle's reader is the local context).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.compatibleTypesFull", owned_slots = [0], boxed)]
-    pub fn compatible_types_full(
-        r: &mut lean_types::monad::LcnfInferTypeM<'_>,
-        a: Expr,
-        b: Expr,
-    ) -> Res<bool> {
-        let l = r.ctx().clone();
-        super::compatible_types_full(r.inner_mut(), &l, &a, &b)
-    }
     /// `compatibleTypesFull.etaExpand? e`.
     #[lean_obj::lean_export(
         "_private.Lean.Compiler.LCNF.CompatibleTypes.0.Lean.Compiler.LCNF.InferType.Pure.compatibleTypesFull.etaExpand?",
@@ -243,16 +228,6 @@ pub mod entries {
             &l,
             &e,
         )?))
-    }
-    /// `InferType.Pure.compatibleTypes a b`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.compatibleTypes", boxed)]
-    pub fn compatible_types(
-        r: &mut lean_types::monad::LcnfInferTypeM<'_>,
-        a: Expr,
-        b: Expr,
-    ) -> Res<bool> {
-        let l = r.ctx().clone();
-        super::compatible_types(r.inner_mut(), &l, &a, &b)
     }
     #[allow(dead_code)]
     fn _e() -> LocalContext {

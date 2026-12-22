@@ -38,6 +38,10 @@ This Draft spec defines three independent parallelism avenues — **Avenue 1: in
 - **FR10 — Deterministic source-order merge.** Parallel subgoal results — assigned proof terms, auxiliary declarations, diagnostics, messages, and info trees — MUST be merged in source-text branch order so that diagnostics, `.ilean` references, and verified proof terms are deterministic and independent of thread scheduling.
 - **FR11 — Threshold and fallback.** Parallel subgoal dispatch MUST fall back cleanly to sequential elaboration whenever subgoals share metavariables, touch stateful custom tactics, or fall below a measured cost threshold (zero regression on small proofs).
 
+### Avenue 4 — Intra-File Command Pipelining
+
+- **FR12 — Parse-ahead.** In a batch run (`lean FILE`, Lake's module runs; not the language server, not a run reusing an old snapshot), `lean` MAY parse a command on another thread while the command before it elaborates, from where that command ends and under the module context it was parsed under. It MUST use that parse only when it is the parse the command's own turn would make: the command before left the scope's options, namespace and open declarations, the environment's parser extension state and its category parser function as they were (the same objects), and no parser of the parse read the environment's constants (`parserOfStackFn`, `evalParserConst`, a quotation parsed with the current stage). Otherwise the command is parsed in its turn, as without it, and nothing a run outputs differs. No parse is made ahead while a recording frame is current (spec 043's snapshot runs). Parsing is 3–8% of a large Mathlib file's single-file wall time, all of it on the serial chain of commands.
+
 ## Verification plan
 
 | Req | Verification | Level |
@@ -53,6 +57,7 @@ This Draft spec defines three independent parallelism avenues — **Avenue 1: in
 | FR9 | TODO | unit, integration |
 | FR10 | TODO | integration |
 | FR11 | TODO | unit, benchmark |
+| FR12 | `oracle slean-tests` (tests/lean/parser/parse_ahead_follows_the_parser.lean: each command changes what the next command's parse reads, a notation's tokens, a namespace's scoped notation, the open namespaces, a syntax extension, a syntax category, and the next uses it) | integration |
 
 ## Decision log
 

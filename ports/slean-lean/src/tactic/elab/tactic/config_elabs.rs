@@ -33,7 +33,6 @@ pub fn config_elab<T: LeanConfigTy + Value>(
 }
 
 /// `elabRewriteConfig` (`declare_config_elab elabRewriteConfig Rewrite.Config`).
-#[lean_obj::lean_export("Lean.Elab.Tactic.elabRewriteConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn elab_rewrite_config(
     t: &mut TacticM<'_>,
     cfg: Syntax,
@@ -44,7 +43,6 @@ pub fn elab_rewrite_config(
 }
 
 /// `elabLiftLetsConfig` (`declare_config_elab elabLiftLetsConfig LiftLetsConfig`).
-#[lean_obj::lean_export("Lean.Elab.Tactic.elabLiftLetsConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn elab_lift_lets_config(
     t: &mut TacticM<'_>,
     cfg: Syntax,
@@ -56,7 +54,6 @@ pub fn elab_lift_lets_config(
 
 /// `elabLibrarySearchConfig` (`declare_config_elab elabLibrarySearchConfig
 /// Parser.Tactic.LibrarySearchConfig`).
-#[lean_obj::lean_export("Lean.Elab.LibrarySearch.elabLibrarySearchConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn elab_library_search_config(
     t: &mut TacticM<'_>,
     cfg: Syntax,
@@ -67,7 +64,6 @@ pub fn elab_library_search_config(
 }
 
 /// `elabOmegaConfig` (`declare_config_elab elabOmegaConfig Lean.Meta.Omega.OmegaConfig`).
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.elabOmegaConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn elab_omega_config(
     t: &mut TacticM<'_>,
     cfg: Syntax,
@@ -79,7 +75,6 @@ pub fn elab_omega_config(
 
 /// `elabExtractLetsConfig` (`declare_config_elab elabExtractLetsConfig ExtractLetsConfig`,
 /// Lets.lean).
-#[lean_obj::lean_export("Lean.Elab.Tactic.elabExtractLetsConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn elab_extract_lets_config(
     t: &mut TacticM<'_>,
     cfg: Syntax,
@@ -91,7 +86,6 @@ pub fn elab_extract_lets_config(
 
 /// `elabNormCastConfig` (`declare_config_elab elabNormCastConfig NormCastConfig`,
 /// NormCast.lean).
-#[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.elabNormCastConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn elab_norm_cast_config(
     t: &mut TacticM<'_>,
     cfg: Syntax,

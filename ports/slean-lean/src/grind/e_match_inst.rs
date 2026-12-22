@@ -22,10 +22,9 @@ use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::tactic::grind::e_match::{Choice, ChoiceApi, Context, ContextApi};
+use lean_types::lean::meta::tactic::grind::e_match::{Choice, ChoiceApi, ContextApi};
 use lean_types::lean::meta::tactic::grind::extension::{
-    CnstrRHS, CnstrRHSApi, EMatchTheorem, EMatchTheoremApi, EMatchTheoremConstraint,
-    EMatchTheoremConstraintView,
+    CnstrRHS, CnstrRHSApi, EMatchTheorem, EMatchTheoremApi, EMatchTheoremConstraintView,
 };
 use lean_types::lean::meta::tactic::grind::theorems::Origin;
 use lean_types::lean::meta::tactic::grind::types::{TheoremGuard, TheoremGuardApi};
@@ -191,11 +190,7 @@ fn assign_generalized_pattern_proof(
     eq_proof: Expr,
     origin: &Origin,
 ) -> Res<bool> {
-    if crate::meta::expr_def_eq::exports::checked_assign_impl(
-        meta_m(m),
-        mvar_id.clone(),
-        eq_proof.clone(),
-    )? {
+    if crate::meta::arena::checked_assign(meta_m(m), mvar_id.clone(), eq_proof.clone())? {
         return Ok(true);
     }
     let o = origin_pp(origin);
@@ -330,11 +325,7 @@ fn process_unassigned(
         }
     };
     if is_def_eq_d(meta_m(m), mvar_type.clone(), v_type.clone())? {
-        if !crate::meta::expr_def_eq::exports::checked_assign_impl(
-            meta_m(m),
-            mvar_id.clone(),
-            v.clone(),
-        )? {
+        if !crate::meta::arena::checked_assign(meta_m(m), mvar_id.clone(), v.clone())? {
             return unassign_or_fail(m, c);
         }
         return Ok(true);
@@ -354,7 +345,7 @@ fn process_unassigned(
             CAST.get().clone(),
             LArray::from_vec(vec![heq, v.clone()]),
         )?;
-        if !crate::meta::expr_def_eq::exports::checked_assign_impl(meta_m(m), mvar_id, v2)? {
+        if !crate::meta::arena::checked_assign(meta_m(m), mvar_id, v2)? {
             return unassign_or_fail(m, c);
         }
         Ok(true)
@@ -377,7 +368,7 @@ fn apply_assignment(m: &mut EMatchM<'_>, c: &mut Choice, mvars: &[Expr]) -> Res<
                     &none,
                     lean_obj::LString::new("Error: index out of bounds"),
                 );
-                Expr::bvar(Nat::small(0))
+                crate::data::vocab::expr_consts::inst_inhabited_expr()
             }
         };
         if v.ptr_eq(&crate::grind::e_match::delayed_eq_proof()) {
@@ -692,10 +683,6 @@ fn with_fresh_ngen<R>(m: &mut EMatchM<'_>, x: impl FnOnce(&mut EMatchM<'_>) -> R
 }
 
 /// `instantiateTheorem c` (private): the theorem's instance for a complete match.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.instantiateTheorem",
-    boxed
-)]
 pub fn instantiate_theorem(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
     // `withDefault do withNewMCtxDepth do withFreshNGen do …`
     let ctx2 = meta_m(m).with_transparency(
@@ -831,64 +818,10 @@ fn instantiate_theorem_core(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
-/// `checkSize`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.EMatch.checkSize", boxed)]
-pub fn entry_check_size(m: &mut MetaM<'_>, e: Expr, threshold: &Nat) -> Res<bool> {
-    check_size(m, &e, threshold)
-}
-
-/// `isValue`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.isValue",
-    boxed
-)]
-pub fn entry_is_value(m: &mut MetaM<'_>, e: Expr, strict: bool) -> Res<bool> {
-    // v4.37's change is gated in `is_value` (`if_else_ge_4_37!`).
-    is_value(m, &e, strict)
-}
-
-/// `checkConstraints`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.checkConstraints",
-    boxed
-)]
-pub fn entry_check_constraints(
-    g: &mut GoalM<'_>,
-    thm: EMatchTheorem,
-    generation: &Nat,
-    proof: Expr,
-    args: &LArray<Expr>,
-) -> Res<bool> {
-    let args: Vec<Expr> = args.iter().cloned().collect();
-    check_constraints(g, &thm, generation, &proof, &args)
-}
-
-/// `collectGuards`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.collectGuards",
-    boxed
-)]
-pub fn entry_collect_guards(
-    g: &mut GoalM<'_>,
-    thm: EMatchTheorem,
-    proof: Expr,
-    args: &LArray<Expr>,
-) -> Res<List<TheoremGuard>> {
-    let args: Vec<Expr> = args.iter().cloned().collect();
-    collect_guards(g, &thm, &proof, &args)
-}
-
-#[allow(dead_code)]
-fn _unused(_: Context, _: EMatchTheoremConstraint) {}
-
 /// `collectConstsWithLevelMVars e` (private): the constants of `e` with universe metavariables,
 /// as `Expr.forEach` meets them (pre-order, function before argument, binder type before body)
 /// collected in a `Std.HashSet`, then its array. Subterms met again are skipped (Lean's cache is
 /// structural; skipping by address only revisits subterms whose constants are already in).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.collectConstsWithLevelMVars",
-    boxed
-)]
 pub fn collect_consts_with_level_mvars(
     _m: &mut lean_types::monad::CoreM<'_>,
     e: Expr,

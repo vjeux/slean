@@ -153,13 +153,11 @@ pub fn pp_q(_m: &mut MetaM<'_>, goal: &Goal) -> Res<Option<MessageData>> {
 }
 
 /// `pp?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.pp?", boxed)]
 pub fn entry_pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<lean_types::Option<MessageData>> {
     Ok(lean_types::Option::from_option(pp_q(m, goal)?))
 }
 
 /// `push msgs msg?` (private, `AC/PP.lean`): `msgs` with `msg?`'s message, if any.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.push")]
 pub fn push(
     msgs: lean_obj::LArray<lean_types::lean::message::MessageData>,
     msg_q: lean_types::Option<lean_types::lean::message::MessageData>,

@@ -156,6 +156,10 @@ jobs:
           llvm-objcopy --version
           llvm-strip --version
           zstd --version
+      # No other CI runs Windows programs (spec 035 FR38).
+      - if: runner.os == 'Windows'
+        name: Test the program behind the Windows tools
+        run: cargo test --release -p slean-start --target x86_64-pc-windows-gnullvm
       # PGO trains on curated files of Lean's tests/elab (`xtask slean --pgo`): Lean's sources at the
       # version's tag (`target/lean4`).
       - if: runner.os != 'Windows' && env.PROFILE == 'pgo'
@@ -219,6 +223,27 @@ jobs:
           # The archive is zstd already.
           compression-level: 0
           retention-days: 30
+      # spec 035 FR38 (issue #29): this job's user may make symbolic links, as the archive's users may
+      # not: a new standard user installs it, with the image's Developer Mode off.
+      - if: runner.os == 'Windows'
+        name: Install as a standard user
+        shell: pwsh
+        run: |
+          reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock /v AllowDevelopmentWithoutDevLicense /t REG_DWORD /d 0 /f
+          $password = ConvertTo-SecureString "Slean-$([guid]::NewGuid())" -AsPlainText -Force
+          New-LocalUser standard -Password $password | Add-LocalGroupMember -Group Users
+          $dir = (New-Item -ItemType Directory C:\standard).FullName
+          Copy-Item target\slean-release\slean-*, target\xtask\xtask.exe $dir
+          icacls $dir /grant "standard:(OI)(CI)F" | Out-Null
+          $archive = (Get-ChildItem $dir\slean-*-windows.tar.zst | Select-Object -First 1).FullName
+          # 1.9.0: the last release whose archives hold links.
+          $p = Start-Process "$dir\xtask.exe" -ArgumentList release, user-check, $archive, --published, v4.36.0-slean.1.9.0 `
+            -Credential (New-Object PSCredential standard, $password) -LoadUserProfile -WorkingDirectory $dir -PassThru `
+            -RedirectStandardOutput "$dir\out.txt" -RedirectStandardError "$dir\err.txt"
+          $null = $p.Handle
+          $p.WaitForExit()
+          Get-Content "$dir\out.txt", "$dir\err.txt"
+          if ($p.ExitCode -ne 0) { throw "release user-check: exit $($p.ExitCode)" }
       # spec 035 FR34: the release gate checks this run's verified linux archive (uploaded above;
       # an artifact is listed as soon as it is uploaded) at this commit.
       - if: matrix.platform == 'linux'

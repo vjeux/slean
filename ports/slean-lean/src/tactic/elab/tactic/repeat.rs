@@ -125,7 +125,7 @@ pub fn eval_repeat1_prime(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
     if !progress {
         return throw_error(
             meta(t),
-            calls::string_to_message_data("repeat1' made no progress"),
+            calls::string_to_message_data("`repeat1'` made no progress"),
         );
     }
     t.set_goals(gs);

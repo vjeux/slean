@@ -6,7 +6,7 @@
 
 use crate::elab::macro_arg_util::command_quot;
 use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name, set_arg};
-use crate::elab::syntax::{check_rule_kind, expand_no_kind_macro_rules_aux, throw_error_at_cmd};
+use crate::elab::syntax::{check_rule_kind, expand_no_kind_macro_rules_aux};
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax, SyntaxApi};
@@ -90,7 +90,7 @@ fn decl_and_ns(n: Name) -> Vec<Preresolved> {
 }
 
 /// `@[$attrs,*]` for an array of attribute instances: `mkAtom ","` separators.
-fn attributes(q: &Quot, attrs: Vec<Syntax>) -> Syntax {
+pub(crate) fn attributes(q: &Quot, attrs: Vec<Syntax>) -> Syntax {
     let mut items = Vec::new();
     for (i, a) in attrs.into_iter().enumerate() {
         if i > 0 {
@@ -111,7 +111,7 @@ fn opt(q: &Quot, x: Option<Syntax>) -> Syntax {
 }
 
 /// `(matchAltExpr| | $pats,* => $rhs)`: the comma-separated patterns and the right-hand side.
-fn match_alt_parts(alt: &Syntax) -> Option<(Syntax, Syntax)> {
+pub(crate) fn match_alt_parts(alt: &Syntax) -> Option<(Syntax, Syntax)> {
     let a1 = arg(alt, 1);
     if is_of_kind(alt, &term("matchAlt")) && matches_null(&a1, 1) {
         Some((arg(&a1, 0), arg(alt, 3)))
@@ -161,7 +161,7 @@ pub fn elab_macro_rules_aux(
                         crate::data::vocab::message::message_of_name(k.clone()),
                         s("`"),
                     ]);
-                    return throw_error_at_cmd(m, alt, mm);
+                    return crate::elab::log::throw_error_at(m, alt, mm);
                 }
                 Some(qd) => {
                     let pat = set_arg(pat, 1, qd);
@@ -182,7 +182,7 @@ pub fn elab_macro_rules_aux(
                 crate::data::vocab::message::message_of_name(k2),
                 s("`"),
             ]);
-            return throw_error_at_cmd(m, alt, mm);
+            return crate::elab::log::throw_error_at(m, alt, mm);
         }
     }
     let q = command_quot(m);

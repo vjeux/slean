@@ -42,6 +42,60 @@ fn module_pack(lib: &Path, name: &str) -> Pack {
     Pack::open(Arc::new(bytes)).unwrap()
 }
 
+/// spec 017 FR68: a merge interns its packs on threads and writes the bytes one thread interning
+/// them in order writes (`package`, which interns them one after another): a term several modules
+/// share gets the ids of the first module holding it, whatever thread interned it first.
+#[test]
+fn a_merge_on_threads_writes_what_a_merge_in_order_writes() {
+    let lib = lib_lean();
+    let names = [
+        "Prelude",
+        "Coe",
+        "Notation",
+        "Core",
+        "SizeOf",
+        "Tactics",
+        "SimpLemmas",
+        "PropLemmas",
+        "Classical",
+        "ByCases",
+        "Control",
+        "Conv",
+        "Ext",
+        "GetElem",
+        "Guard",
+        "Hints",
+        "LetFun",
+        "Meta",
+        "NotationExtra",
+        "RCases",
+        "ShareCommon",
+        "SizeOfLemmas",
+        "Syntax",
+        "System",
+        "TacticsExtra",
+        "Dynamic",
+        "BinderPredicates",
+        "MacroTrace",
+        "MetaTypes",
+        "Omega",
+    ];
+    let packs: Vec<Pack> = names
+        .iter()
+        .map(|n| module_pack(&lib, &format!("Init.{n}")))
+        .collect();
+    let refs: Vec<&Pack> = packs.iter().collect();
+    let in_order = merge::package(&refs).unwrap();
+    for _ in 0..3 {
+        let on_threads =
+            merge::package_with_overrides(&packs, &merge::MergeOptions::default()).unwrap();
+        assert!(
+            on_threads == in_order,
+            "the merge on threads wrote other bytes"
+        );
+    }
+}
+
 /// spec 035 FR13: a pack's files are given one at a time, each once written: the files, in the
 /// order, that `module_files` collects, and an error of their receiver stops the writing there.
 #[test]

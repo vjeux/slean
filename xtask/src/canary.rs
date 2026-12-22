@@ -1,14 +1,15 @@
 //! spec 004 FR49: the default-path canary. Three lean-bench programs run the way users run them,
 //! with the session server on (spec 044 FR23: no `SLEAN_INTERNAL_NO_SESSION_SERVER`) and the JIT
-//! and the kernel's threads as slean defaults them. Each run is watched whole
-//! (slean_oracle::tree): its wall time, the CPU time of its tree (the session server it starts
-//! included) and the tree's peak `Pss_Anon`. FR48's measurements count a `lean` that runs by
-//! itself, so they could not see what the default path does: Dec 18, a server process that skipped
-//! the frontend's startup hooks ran every served `lean` without parallel kernel checking
-//! (big-proof 3.3 s -> 11.4 s), and `leanchecker --fresh` went single-threaded (2.74 s ->
-//! 40.86 s), while every gate stayed green.
+//! as slean defaults it. Each run is watched whole (slean_oracle::tree): its wall time, the CPU time
+//! of its tree (the session server it starts included) and the tree's peak `Pss_Anon`. FR48's
+//! measurements count a `lean` that runs by itself, so they could not see what the default path
+//! does: Dec 18, a server process that skipped the frontend's startup hooks ran every served `lean`
+//! without the kernel's checks ahead of time (big-proof 3.3 s -> 11.4 s; spec 014 DEC-18 deleted
+//! them since), and `leanchecker --fresh` went single-threaded (2.74 s -> 40.86 s), while every gate
+//! stayed green.
 
 use slean_oracle::process::{self, Exit, Spec};
+use slean_oracle::toolchain::clean_env;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -196,7 +197,7 @@ fn item_spec(
     let mut spec = match id {
         "big-proof" => {
             slean_oracle::fetch::copy_tree(&bench.join("benchmarks/big-proof"), dir, &[])?;
-            let mut s = Spec::new(lean, dir);
+            let mut s = clean_env(Spec::new(lean, dir));
             s.args = vec!["BigProof.lean".into()];
             s
         }
@@ -205,7 +206,7 @@ fn item_spec(
             if !olean.is_file() {
                 return Ok(None);
             }
-            let mut s = Spec::new(bin.join("leanchecker"), dir);
+            let mut s = clean_env(Spec::new(bin.join("leanchecker"), dir));
             s.args = vec!["--fresh".into(), KERNEL_CHECK_MODULE.into()];
             s.env
                 .push(("LEAN_PATH".into(), Some(mathlib_path(&toolchain, mathlib))));
@@ -213,10 +214,9 @@ fn item_spec(
         }
         "lake-parallel" => {
             slean_oracle::fetch::copy_tree(&bench.join("benchmarks/lake-parallel"), dir, &[])?;
-            let mut s = Spec::new(bin.join("lake"), dir);
+            let mut s = clean_env(Spec::new(bin.join("lake"), dir));
             s.args = vec!["build".into()];
-            // A cold build: an empty artifact cache of its own (spec 031 FR105 would restore the
-            // last round's modules).
+            // A cold build: an empty artifact cache of its own.
             s.env.push((
                 "LAKE_CACHE_DIR".into(),
                 Some(dir.join(".lake-cache").into_os_string()),
@@ -233,8 +233,7 @@ fn item_spec(
             "PATH".into(),
             Some(std::env::join_paths(dirs).unwrap_or_default()),
         ),
-        // Its own caches: kept from run to run (warm after a binary's first round), early cut-off
-        // snapshots (spec 043) dropped before each run.
+        // Its own caches: kept from run to run (warm after a binary's first round).
         ("XDG_CACHE_HOME".into(), Some(cache_home.into())),
         (
             "SLEAN_INTERNAL_NO_SESSION_SERVER".into(),
@@ -316,7 +315,6 @@ pub fn measure(
     let mut rounds_of: BTreeMap<String, Vec<Measure>> = BTreeMap::new();
     for round in 0..rounds.unwrap_or(ROUNDS) {
         for id in ids {
-            let _ = slean_oracle::fetch::remove_tree(&cache_home.join("slean").join("incr"));
             let dir = root.join("runs").join(id);
             let Some(spec) = item_spec(id, lean, &bench, &mathlib, &dir, &cache_home, false)?
             else {
@@ -336,7 +334,6 @@ pub fn measure(
                 ));
             }
             let alone_wall_s = if SERVED.contains(&id.as_str()) {
-                let _ = slean_oracle::fetch::remove_tree(&cache_home.join("slean").join("incr"));
                 let alone = item_spec(id, lean, &bench, &mathlib, &dir, &cache_home, true)?
                     .ok_or_else(|| format!("canary: {id}: no run by itself"))?;
                 let alog = logs.join(format!("{id}-alone-{}.log", round + 1));

@@ -4,8 +4,13 @@
 //! fields (the size a `Nat`), `leaf` is the scalar 1. The order is a parameter of the type, not
 //! data: every operation takes the map's comparison (`Name.quickCmp` for `NameMap`, see
 //! [`crate::containers::name`]).
+//!
+//! The operations are Lean's `!` ones (`insert!`, `erase!`, `balanceL!`, ...), equal to the others
+//! on balanced trees and defined on every tree. They assume nothing a tree does not promise: a
+//! `Std.DTreeMap.Raw` made by hand may be in any order and unbalanced, its sizes any numbers, and
+//! `native_decide` runs these functions on it (spec 002 FR36).
 
-use lean_obj::{Nat, Obj, Value};
+use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use std::cmp::Ordering;
 
@@ -13,14 +18,26 @@ use std::cmp::Ordering;
 const DELTA: usize = 3;
 const RATIO: usize = 2;
 
+fn times(k: usize, n: &Nat) -> Nat {
+    n.mul(&Nat::small(k))
+}
+
+/// `1 + n` and `1 + n + m`.
+fn succ(n: &Nat) -> Nat {
+    n.add(&Nat::small(1))
+}
+fn succ_sum(n: &Nat, m: &Nat) -> Nat {
+    succ(&n.add(m))
+}
+
 fn leaf() -> Obj {
     Obj::boxed(1)
 }
 
-/// `leaf`, the scalar 1. Any other scalar is not a tree: compiled code reads its tag as an
+/// `isEmpty`: whether `t` is `leaf`, the scalar 1. Any other scalar is not a tree: compiled code reads its tag as an
 /// `inner` node's, so a map built by hand as `box(0)` must fail here too, not pass as empty
 /// (spec 002 FR21).
-fn is_leaf(t: &Obj) -> bool {
+pub(crate) fn is_leaf(t: &Obj) -> bool {
     match t.unbox() {
         Some(1) => true,
         Some(n) => panic!("Std.TreeMap: box({n}) is not a tree (the empty tree is box(1))"),
@@ -29,26 +46,28 @@ fn is_leaf(t: &Obj) -> bool {
 }
 
 /// An inner node's fields, borrowed.
-fn node(t: &Obj) -> (usize, &Obj, &Obj, &Obj, &Obj) {
+fn node(t: &Obj) -> (&Nat, &Obj, &Obj, &Obj, &Obj) {
     let c = t
         .ctor()
         .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
         .unwrap_or_else(|| panic!("Std.TreeMap: not a tree node: {t:?}"));
-    let size = Nat::cast_ref(c.field(0))
-        .to_small()
-        .expect("a tree's size fits a scalar");
+    let size = Nat::cast_ref(c.field(0));
     (size, c.field(1), c.field(2), c.field(3), c.field(4))
 }
 
-/// `Impl.size`.
-fn size(t: &Obj) -> usize {
-    if is_leaf(t) { 0 } else { node(t).0 }
+/// `Impl.size`: the root's size field.
+fn size(t: &Obj) -> Nat {
+    if is_leaf(t) {
+        Nat::small(0)
+    } else {
+        node(t).0.clone()
+    }
 }
 
 /// `Impl.inner sz k v l r`, reusing `cell` (an exclusive node whose fields were taken) when
 /// there is one: Lean's reset/reuse of the node it destructured.
-fn mk(cell: &mut Option<Obj>, sz: usize, k: Obj, v: Obj, l: Obj, r: Obj) -> Obj {
-    let fields = [Nat::small(sz).into_obj(), k, v, l, r];
+fn mk(cell: &mut Option<Obj>, sz: Nat, k: Obj, v: Obj, l: Obj, r: Obj) -> Obj {
+    let fields = [sz.into_obj(), k, v, l, r];
     match cell.take() {
         Some(mut c) => {
             {
@@ -63,18 +82,29 @@ fn mk(cell: &mut Option<Obj>, sz: usize, k: Obj, v: Obj, l: Obj, r: Obj) -> Obj 
     }
 }
 
-fn inner(sz: usize, k: Obj, v: Obj, l: Obj, r: Obj) -> Obj {
+fn inner(sz: Nat, k: Obj, v: Obj, l: Obj, r: Obj) -> Obj {
     mk(&mut None, sz, k, v, l, r)
 }
 
 fn singleton(k: Obj, v: Obj) -> Obj {
-    inner(1, k, v, leaf(), leaf())
+    inner(Nat::small(1), k, v, leaf(), leaf())
+}
+
+/// `panic! "<f> input was not balanced"` at `line:col` of Balancing.lean: the message and `leaf`,
+/// the default tree.
+#[cold]
+fn not_balanced(f: &str, line: u32, col: u32) -> Obj {
+    let at = "Std.Data.DTreeMap.Internal.Balancing";
+    let msg = format!(
+        "PANIC at Std.DTreeMap.Internal.Impl.{f} {at}:{line}:{col}: {f} input was not balanced"
+    );
+    lean_obj::lean_h::panic_fn_borrowed(&leaf(), LString::new(&msg))
 }
 
 /// An inner node taken apart: its cell (exclusive, for reuse) and its fields.
 struct Taken {
     cell: Option<Obj>,
-    size: usize,
+    size: Nat,
     k: Obj,
     v: Obj,
     l: Obj,
@@ -97,134 +127,115 @@ fn take(mut t: Obj) -> Taken {
     }
 }
 
-/// `balanceL!`: rebalances after the left subtree grew by one or the right one shrank by one.
+/// `balanceL! k v l r`: rebalances after the left subtree grew by one or the right one shrank by one.
 fn balance_l(cell: &mut Option<Obj>, k: Obj, v: Obj, l: Obj, r: Obj) -> Obj {
     if is_leaf(&r) {
         if is_leaf(&l) {
-            return mk(cell, 1, k, v, leaf(), leaf());
+            return mk(cell, Nat::small(1), k, v, leaf(), leaf());
         }
-        let l = take(l);
-        return match (is_leaf(&l.l), is_leaf(&l.r)) {
-            (true, true) => mk(cell, 2, k, v, inner(1, l.k, l.v, l.l, l.r), leaf()),
+        let (_, _, _, ll, lr) = node(&l);
+        return match (is_leaf(ll), is_leaf(lr)) {
+            (true, true) => mk(cell, Nat::small(2), k, v, l, leaf()),
             (true, false) => {
+                let l = take(l);
                 let lr = take(l.r);
-                mk(cell, 3, lr.k, lr.v, singleton(l.k, l.v), singleton(k, v))
+                let (left, right) = (singleton(l.k, l.v), singleton(k, v));
+                mk(cell, Nat::small(3), lr.k, lr.v, left, right)
             }
-            (false, true) => mk(cell, 3, l.k, l.v, l.l, singleton(k, v)),
+            (false, true) => {
+                let l = take(l);
+                mk(cell, Nat::small(3), l.k, l.v, l.l, singleton(k, v))
+            }
             (false, false) => {
-                let lrs = size(&l.r);
-                mk(
-                    cell,
-                    1 + l.size,
-                    l.k,
-                    l.v,
-                    l.l,
-                    inner(1 + lrs, k, v, l.r, leaf()),
-                )
+                let l = take(l);
+                let right = inner(succ(&size(&l.r)), k, v, l.r, leaf());
+                mk(cell, succ(&l.size), l.k, l.v, l.l, right)
             }
         };
     }
     let rs = size(&r);
     if is_leaf(&l) {
-        return mk(cell, 1 + rs, k, v, l, r);
+        return mk(cell, succ(&rs), k, v, l, r);
     }
-    let ls = size(&l);
-    if ls <= DELTA * rs {
-        return mk(cell, 1 + ls + rs, k, v, l, r);
+    let (ls, _, _, ll, lr) = node(&l);
+    let sz = succ_sum(ls, &rs);
+    if *ls <= times(DELTA, &rs) {
+        return mk(cell, sz, k, v, l, r);
+    }
+    if is_leaf(ll) {
+        return not_balanced("balanceL!", 183, 21);
+    }
+    if is_leaf(lr) {
+        return not_balanced("balanceL!", 182, 35);
     }
     let l = take(l);
     let (lls, lrs) = (size(&l.l), size(&l.r));
-    if is_leaf(&l.l) || is_leaf(&l.r) {
-        // `panic! "balanceL! input was not balanced"`: unreachable from balanced inputs.
-        return mk(cell, 1 + ls + rs, k, v, inner(ls, l.k, l.v, l.l, l.r), r);
-    }
-    if lrs < RATIO * lls {
-        mk(
-            cell,
-            1 + ls + rs,
-            l.k,
-            l.v,
-            l.l,
-            inner(1 + rs + lrs, k, v, l.r, r),
-        )
+    if lrs < times(RATIO, &lls) {
+        let right = inner(succ_sum(&rs, &lrs), k, v, l.r, r);
+        mk(cell, sz, l.k, l.v, l.l, right)
     } else {
         let lr = take(l.r);
-        let (lrls, lrrs) = (size(&lr.l), size(&lr.r));
-        mk(
-            cell,
-            1 + ls + rs,
-            lr.k,
-            lr.v,
-            inner(1 + lls + lrls, l.k, l.v, l.l, lr.l),
-            inner(1 + rs + lrrs, k, v, lr.r, r),
-        )
+        let left = inner(succ_sum(&lls, &size(&lr.l)), l.k, l.v, l.l, lr.l);
+        let right = inner(succ_sum(&rs, &size(&lr.r)), k, v, lr.r, r);
+        mk(cell, sz, lr.k, lr.v, left, right)
     }
 }
 
-/// `balanceR!`: rebalances after the right subtree grew by one or the left one shrank by one.
+/// `balanceR! k v l r`: rebalances after the right subtree grew by one or the left one shrank by one.
 fn balance_r(cell: &mut Option<Obj>, k: Obj, v: Obj, l: Obj, r: Obj) -> Obj {
     if is_leaf(&l) {
         if is_leaf(&r) {
-            return mk(cell, 1, k, v, leaf(), leaf());
+            return mk(cell, Nat::small(1), k, v, leaf(), leaf());
         }
-        let r = take(r);
-        return match (is_leaf(&r.l), is_leaf(&r.r)) {
-            (true, true) => mk(cell, 2, k, v, leaf(), inner(1, r.k, r.v, r.l, r.r)),
-            (true, false) => mk(cell, 3, r.k, r.v, singleton(k, v), r.r),
+        let (_, _, _, rl, rr) = node(&r);
+        return match (is_leaf(rl), is_leaf(rr)) {
+            (true, true) => mk(cell, Nat::small(2), k, v, leaf(), r),
+            (true, false) => {
+                let r = take(r);
+                mk(cell, Nat::small(3), r.k, r.v, singleton(k, v), r.r)
+            }
             (false, true) => {
+                let r = take(r);
                 let rl = take(r.l);
-                mk(cell, 3, rl.k, rl.v, singleton(k, v), singleton(r.k, r.v))
+                let (left, right) = (singleton(k, v), singleton(r.k, r.v));
+                mk(cell, Nat::small(3), rl.k, rl.v, left, right)
             }
             (false, false) => {
-                let rls = size(&r.l);
-                mk(
-                    cell,
-                    1 + r.size,
-                    r.k,
-                    r.v,
-                    inner(1 + rls, k, v, leaf(), r.l),
-                    r.r,
-                )
+                let r = take(r);
+                let left = inner(succ(&size(&r.l)), k, v, leaf(), r.l);
+                mk(cell, succ(&r.size), r.k, r.v, left, r.r)
             }
         };
     }
     let ls = size(&l);
     if is_leaf(&r) {
-        return mk(cell, 1 + ls, k, v, l, r);
+        return mk(cell, succ(&ls), k, v, l, r);
     }
-    let rs = size(&r);
-    if rs <= DELTA * ls {
-        return mk(cell, 1 + ls + rs, k, v, l, r);
+    let (rs, _, _, rl, rr) = node(&r);
+    let sz = succ_sum(&ls, rs);
+    if *rs <= times(DELTA, &ls) {
+        return mk(cell, sz, k, v, l, r);
+    }
+    if is_leaf(rl) {
+        return not_balanced("balanceR!", 277, 21);
+    }
+    if is_leaf(rr) {
+        return not_balanced("balanceR!", 276, 35);
     }
     let r = take(r);
     let (rls, rrs) = (size(&r.l), size(&r.r));
-    if is_leaf(&r.l) || is_leaf(&r.r) {
-        return mk(cell, 1 + ls + rs, k, v, l, inner(rs, r.k, r.v, r.l, r.r));
-    }
-    if rls < RATIO * rrs {
-        mk(
-            cell,
-            1 + ls + rs,
-            r.k,
-            r.v,
-            inner(1 + ls + rls, k, v, l, r.l),
-            r.r,
-        )
+    if rls < times(RATIO, &rrs) {
+        let left = inner(succ_sum(&ls, &rls), k, v, l, r.l);
+        mk(cell, sz, r.k, r.v, left, r.r)
     } else {
         let rl = take(r.l);
-        let (rlls, rlrs) = (size(&rl.l), size(&rl.r));
-        mk(
-            cell,
-            1 + ls + rs,
-            rl.k,
-            rl.v,
-            inner(1 + ls + rlls, k, v, l, rl.l),
-            inner(1 + rrs + rlrs, r.k, r.v, rl.r, r.r),
-        )
+        let left = inner(succ_sum(&ls, &size(&rl.l)), k, v, l, rl.l);
+        let right = inner(succ_sum(&rrs, &size(&rl.r)), r.k, r.v, rl.r, r.r);
+        mk(cell, sz, rl.k, rl.v, left, right)
     }
 }
 
-/// `Impl.insert k v t`: an equal key gets the new key and value.
+/// `insert! k v t`: an equal key gets the new key and value.
 fn insert_aux<K: Value>(cmp: &impl Fn(&K, &K) -> Ordering, k: Obj, v: Obj, t: Obj) -> Obj {
     if is_leaf(&t) {
         return singleton(k, v);
@@ -313,16 +324,16 @@ fn link(k: Obj, v: Obj, l: Obj, r: Obj) -> Obj {
         return insert_max(k, v, l);
     }
     let (szl, szr) = (size(&l), size(&r));
-    if DELTA * szl < szr {
+    if times(DELTA, &szl) < szr {
         let mut r = take(r);
         let rl = link(k, v, l, r.l);
         balance_l(&mut r.cell, r.k, r.v, rl, r.r)
-    } else if DELTA * szr < szl {
+    } else if times(DELTA, &szr) < szl {
         let mut l = take(l);
         let lr = link(k, v, l.r, r);
         balance_r(&mut l.cell, l.k, l.v, l.l, lr)
     } else {
-        inner(szl + 1 + szr, k, v, l, r)
+        inner(succ_sum(&szl, &szr), k, v, l, r)
     }
 }
 
@@ -335,11 +346,11 @@ fn link2(l: Obj, r: Obj) -> Obj {
         return l;
     }
     let (szl, szr) = (size(&l), size(&r));
-    if DELTA * szl < szr {
+    if times(DELTA, &szl) < szr {
         let mut r = take(r);
         let rl = link2(l, r.l);
         balance_l(&mut r.cell, r.k, r.v, rl, r.r)
-    } else if DELTA * szr < szl {
+    } else if times(DELTA, &szr) < szl {
         let mut l = take(l);
         let lr = link2(l.r, r);
         balance_r(&mut l.cell, l.k, l.v, l.l, lr)
@@ -367,7 +378,7 @@ fn filter_aux(keep: &mut impl FnMut(&Obj, &Obj) -> bool, t: Obj) -> Obj {
     }
 }
 
-/// `Impl.erase k t`.
+/// `erase! k t`.
 fn erase_aux<K: Value>(cmp: &impl Fn(&K, &K) -> Ordering, k: &K, t: Obj) -> Obj {
     if is_leaf(&t) {
         return t;
@@ -453,8 +464,9 @@ pub(crate) fn empty_obj() -> Obj {
     leaf()
 }
 
+/// The number of a well-formed map's entries.
 pub(crate) fn size_obj(t: &Obj) -> usize {
-    size(t)
+    size(t).to_small().expect("a map's size fits a scalar")
 }
 
 pub(crate) fn insert_obj<K: Value>(cmp: &impl Fn(&K, &K) -> Ordering, t: Obj, k: K, v: Obj) -> Obj {
@@ -473,9 +485,7 @@ pub trait TreeMapExt<K: Value, V: Value>: Sized {
     /// `m.size`.
     fn size(&self) -> usize;
     /// `m.isEmpty`.
-    fn is_empty(&self) -> bool {
-        self.size() == 0
-    }
+    fn is_empty(&self) -> bool;
     /// `m.get? k`.
     fn get(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Option<&V>;
     /// `m.getKey? k` with its value.
@@ -496,6 +506,9 @@ impl<K: Value, V: Value> TreeMapExt<K, V> for TreeMap<K, V> {
     }
     fn size(&self) -> usize {
         size_obj(self.obj())
+    }
+    fn is_empty(&self) -> bool {
+        is_leaf(self.obj())
     }
     fn get(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Option<&V> {
         get_entry_obj(&cmp, self.obj(), k).map(|(_, v)| V::cast_ref(v))
@@ -539,7 +552,11 @@ pub mod raw {
     pub fn empty() -> Obj {
         empty_obj()
     }
-    /// `size`.
+    /// `isEmpty`: whether it is `leaf`.
+    pub fn is_empty(t: &Obj) -> bool {
+        is_leaf(t)
+    }
+    /// `size` of a well-formed map.
     pub fn size(t: &Obj) -> usize {
         size_obj(t)
     }
@@ -550,14 +567,6 @@ pub mod raw {
     /// `erase t k`.
     pub fn erase(cmp: &impl Fn(&Obj, &Obj) -> Ordering, t: Obj, k: &Obj) -> Obj {
         erase_obj(cmp, t, k)
-    }
-    /// `minView! k v l r`: the smallest binding of `l ++ ⟨k, v⟩ ++ r` and the tree without it.
-    pub fn min_view(k: Obj, v: Obj, l: Obj, r: Obj) -> (Obj, Obj, Obj) {
-        super::min_view(&mut None, k, v, l, r)
-    }
-    /// `maxView! k v l r`: the largest binding of `l ++ ⟨k, v⟩ ++ r` and the tree without it.
-    pub fn max_view(k: Obj, v: Obj, l: Obj, r: Obj) -> (Obj, Obj, Obj) {
-        super::max_view(&mut None, k, v, l, r)
     }
     /// `Impl.filter f t`: the bindings `keep` holds for, in the tree Lean's `filter` builds.
     pub fn filter(t: Obj, mut keep: impl FnMut(&Obj, &Obj) -> bool) -> Obj {

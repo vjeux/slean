@@ -3,24 +3,26 @@
 //! date.
 //!
 //! Each module's object is `<pkg>/.lake/build/slean/<Module>.o`, next to its trace
-//! `<Module>.o.trace`: the module's IR hash (Lake's `.ir.hash`), the compiler, and a hash of the
-//! signature of every declaration of another module the object refers to. An unchanged trace
-//! skips the compilation (early cutoff, as for oleans). The library
+//! `<Module>.o.trace`: what it was compiled from (spec 015 FR7), its module's IR (Lake's
+//! `.ir.hash`), the compiler, and every question the compilation asked about a declaration, with a
+//! hash of the answers ([`Reads`]): of a declaration it only calls the signature, of one whose code
+//! it took the body too. While the answers are the same the object is kept (early cutoff, as for
+//! oleans). The library
 //! `<root>/.lake/build/slean/lib<root>.slean.so` holds every object (and the Lake modules
 //! packages import, which `lean` does not link); its `manifest.toml` lists each module's IR
 //! hash and is written next to every participating package's library, so slean finds it from
 //! any of their library directories and loads it only while every hash is current. Lake's own
 //! directories are never written.
 
-use rayon::prelude::*;
 use serde_json::{Value, json};
+use slean_base::sync::{Arc, Mutex};
 use slean_ir::fileenv::{FileEnv, ModuleInfo};
 use slean_ir::jit::JitEnv;
 use slean_ir::jit::aot;
+use slean_ir::jit::reads::{Answer, Question, Reads, answer, module_answer};
 use slean_ir::name::{Comp, Name};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
 
 /// spec 015, spec 031 FR84: the workspace as the AOT library sees it, once slean's `lake build`
 /// (slean-lake, the one Lake) built it: its packages as its manifest lists them (the root first:
@@ -120,24 +122,52 @@ fn name_of_json(v: &Value) -> Option<Name> {
         .map(Name::from_comps)
 }
 
-/// A module to compile: its IR file, its object and the object's trace.
+/// A module to compile: what it is, its IR file, its object and the object's trace.
 struct Unit {
     info: Arc<ModuleInfo>,
     ir: PathBuf,
+    /// [`aot::ir_hash`], which loading compares ([`aot::note_import`]).
+    ir_hash: String,
+    /// [`aot::module_key`], which the next update compares first ([`up_to_date`]).
+    key: String,
+    /// [`module_answer`], as a trace holds it.
+    module: String,
     obj: PathBuf,
     trace: PathBuf,
 }
 
-fn module_path(m: &Name, ext: &str) -> PathBuf {
-    let mut p = PathBuf::new();
-    for c in m.comps() {
-        match c {
-            Comp::Str(s) => p.push(&**s),
-            Comp::Num(i) => p.push(i.to_string()),
-        }
+/// The modules of `env` to compile: the plan's (`by_name`), and Lake's that they import, which
+/// `lean` does not link.
+fn units_of(
+    plan: &AotWorkspace,
+    by_name: &HashMap<Name, (usize, PathBuf)>,
+    env: &FileEnv,
+    core_lib: &Path,
+) -> Result<Vec<Unit>, String> {
+    let lake = Name::from_dotted("Lake");
+    let mut units = Vec::new();
+    for info in env.module_infos()? {
+        let (ir, dir) = if let Some((i, ir)) = by_name.get(&info.name) {
+            let pkg = &plan.packages[plan.modules[*i].pkg];
+            (ir.clone(), pkg.build_dir.join("slean"))
+        } else if info.package.is_none() && lake.is_prefix_of(&info.name) {
+            let ir = slean_ir::load::module_file(&core_lib, &info.name, "ir");
+            (ir, root_dir(plan).join("core"))
+        } else {
+            continue;
+        };
+        let file = info.name.to_string();
+        units.push(Unit {
+            obj: dir.join(format!("{file}.o")),
+            trace: dir.join(format!("{file}.o.trace")),
+            ir_hash: aot::ir_hash(&ir)?,
+            key: aot::module_key(&ir)?,
+            module: format!("{:032x}", module_answer(&info)),
+            ir,
+            info: Arc::new(info),
+        });
     }
-    p.set_extension(ext);
-    p
+    Ok(units)
 }
 
 fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
@@ -146,25 +176,54 @@ fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(s)
 }
 
-/// The reads recorded in a trace whose IR hash and compiler are `ir_hash` and `compiler`; `None`
-/// if the trace is for other inputs or unreadable.
-fn trace_reads(trace: &Value, ir_hash: &str, compiler: &str) -> Option<Vec<(Name, String)>> {
-    if trace.get("ir")?.as_str()? != ir_hash || trace.get("compiler")?.as_str()? != compiler {
-        return None;
+/// An object's trace: what it was compiled from. `ir` is the hash of its module's IR, `module`
+/// [`module_answer`]'s of the module, `reads` what its compilation asked (each name under the label
+/// of the question asked of it).
+fn trace_json(ir: &str, module: &str, compiler: &str, reads: &Reads) -> Value {
+    let mut asked: HashMap<&str, Vec<Value>> = HashMap::new();
+    for (n, q) in &reads.questions {
+        asked.entry(label(*q)).or_default().push(name_json(n));
     }
-    trace
-        .get("reads")?
-        .as_array()?
-        .iter()
-        .map(|r| {
-            let r = r.as_array()?;
-            Some((name_of_json(r.first()?)?, r.get(1)?.as_str()?.to_string()))
-        })
-        .collect()
+    json!({
+        "ir": ir,
+        "module": module,
+        "compiler": compiler,
+        "version": aot::VERSION,
+        "asked": asked,
+        "answers": format!("{:032x}", reads.answers),
+    })
 }
 
-/// At startup: notes the package library directories of `LEAN_PATH` that have an ahead-of-time
-/// library ([`aot::register`]: one `stat` each). A library is loaded only once modules of it are
+/// What the compilation asked, by the trace of an object compiled from the module and by the
+/// compiler given; `None` if the trace is another's or unreadable.
+fn trace_reads(trace: &Value, ir: &str, module: &str, compiler: &str) -> Option<Reads> {
+    let is = |field: &str, v: &str| trace.get(field).and_then(Value::as_str) == Some(v);
+    if !(is("ir", ir) && is("module", module) && is("compiler", compiler)) {
+        return None;
+    }
+    let mut questions = BTreeSet::new();
+    for (q, names) in trace.get("asked")?.as_object()? {
+        let q = QUESTIONS.into_iter().find(|k| label(*k) == q)?;
+        for n in names.as_array()? {
+            questions.insert((name_of_json(n)?, q));
+        }
+    }
+    let answers = u128::from_str_radix(trace.get("answers")?.as_str()?, 16).ok()?;
+    Some(Reads { questions, answers })
+}
+
+const QUESTIONS: [Question; 2] = [Question::Signature, Question::Body];
+
+/// A question's name in a trace.
+fn label(q: Question) -> &'static str {
+    match q {
+        Question::Signature => "signature",
+        Question::Body => "body",
+    }
+}
+
+/// At startup, with `SLEAN_AOT=1`: notes the package library directories of `LEAN_PATH` that have an
+/// ahead-of-time library ([`aot::register`]: one `stat` each). A library is loaded only once modules of it are
 /// imported and all of those are current ([`note_import`], [`aot::ensure_loaded`]), so every
 /// result is the interpreter's (spec 015 FR1); `SLEAN_LOG=aot` says what was decided.
 pub fn load_from_env() {
@@ -175,18 +234,19 @@ pub fn load_from_env() {
     aot::register(&dirs);
 }
 
-/// The import hook: called with each imported module's `.olean` path as it is read.
-pub fn note_import(olean: &Path) {
-    aot::note_import(olean);
+/// The import hook: called with each module an import reads, as it is read.
+pub fn note_import(m: &slean_olean_abi::externs::ModuleRead<'_>) {
+    aot::note_import(m.olean, m.module, m.loads);
 }
 
 /// spec 015 FR4: the packages' native code as a process that runs Lean code takes it: the package
 /// library directories of `LEAN_PATH` noted ([`load_from_env`]), and each imported module noted as
-/// it is read ([`note_import`]). Not in a process running sessions (a lake worker, the session
-/// server: spec 044 FR4), whose packages' `[init]` values would be process-wide.
+/// it is read ([`note_import`]). In a process running sessions too (a lake worker, the session
+/// server, `lake build`'s own: spec 044 OQ1), where each session runs a package module's `[init]`
+/// declarations itself and object code reads package constants through the session.
 pub fn set_up() {
     load_from_env();
-    slean_olean_abi::externs::set_olean_read_hook(note_import);
+    slean_olean_abi::externs::set_module_read_hook(note_import);
     slean_olean_abi::externs::set_region_library_hook(load_region_libraries);
 }
 
@@ -220,11 +280,29 @@ fn overlay_limit(objects: usize) -> usize {
     (objects / 10).max(64)
 }
 
-/// What a link trace records of an object: its IR file, the IR hash it was compiled from and
-/// the digest of its trace (which also covers the signatures it read).
+/// What a link trace records of an object: its IR file, its module when the object was last found
+/// current ([`aot::module_key`]) and the digest of its trace, which names the object.
 type LinkEntry = (PathBuf, String, String);
 
-/// A link trace: the compiler, then one line `<object>\t<IR file>\t<IR hash>\t<trace digest>`
+/// Whether `a` and `b` are the same objects, whatever their modules' keys: a module whose `.olean`
+/// alone changed (a theorem's, a comment's edit) keeps its object.
+fn same_objects(a: &HashMap<PathBuf, LinkEntry>, b: &HashMap<PathBuf, LinkEntry>) -> bool {
+    a.len() == b.len() && a.iter().all(|(o, e)| same_object(b.get(o), e))
+}
+
+fn same_object(a: Option<&LinkEntry>, b: &LinkEntry) -> bool {
+    a.is_some_and(|a| a.2 == b.2)
+}
+
+/// Writes `contents` to `path` unless it holds them.
+fn write_changed(path: &Path, contents: &str) -> Result<(), String> {
+    if std::fs::read_to_string(path).is_ok_and(|had| had == contents) {
+        return Ok(());
+    }
+    std::fs::write(path, contents).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// A link trace: the compiler, then one line `<object>\t<IR file>\t<module>\t<trace digest>`
 /// per object, sorted.
 fn link_trace_contents<'a>(
     compiler: &str,
@@ -277,13 +355,13 @@ enum Link {
 }
 
 /// The link to do, given the base's trace (none: missing, another compiler or format) and each
-/// object with its current entry.
+/// object as it is now.
 fn plan_link(base: Option<&HashMap<PathBuf, LinkEntry>>, objects: &[(PathBuf, LinkEntry)]) -> Link {
     let Some(base) = base else {
         return Link::Full;
     };
     let changed: Vec<usize> = (0..objects.len())
-        .filter(|&i| base.get(&objects[i].0) != Some(&objects[i].1))
+        .filter(|&i| !same_object(base.get(&objects[i].0), &objects[i].1))
         .collect();
     if changed.is_empty() {
         Link::BaseOnly
@@ -304,8 +382,9 @@ fn remove_if_exists(p: &Path) -> Result<(), String> {
 
 /// Whether everything is up to date without loading any IR: the libraries, their link traces
 /// and the loading files exist, the compiler is the same, and every plan module (and every other
-/// member, Lake's) has the IR hash its object in the overlay, else the base, was compiled from.
-/// Then every signature an object read is unchanged too, since signatures come from the IR.
+/// member, Lake's) is what it was when its object in the overlay, else the base, was last found
+/// current. Then every answer an object's compilation got is unchanged too: they come from the
+/// modules' files.
 fn up_to_date(
     plan: &AotWorkspace,
     by_name: &HashMap<Name, (usize, PathBuf)>,
@@ -336,7 +415,7 @@ fn up_to_date(
         let dir = plan.packages[m.pkg].build_dir.join("slean");
         let obj = dir.join(format!("{name}.o"));
         let (recorded_ir, h, _) = members.remove(&obj)?;
-        if recorded_ir != *ir || aot::ir_hash(ir).ok()? != h || !obj.is_file() {
+        if recorded_ir != *ir || aot::module_key(ir).ok()? != h || !obj.is_file() {
             return None;
         }
         if in_overlay.contains(&obj) {
@@ -347,7 +426,7 @@ fn up_to_date(
     // The rest are Lake's modules, hashed by contents.
     let n = by_name.len() + members.len();
     for (obj, (ir, h, _)) in members {
-        if aot::ir_hash(&ir).ok()? != h || !obj.is_file() {
+        if aot::module_key(&ir).ok()? != h || !obj.is_file() {
             return None;
         }
     }
@@ -457,8 +536,12 @@ fn auto_update_plan(dir: &Path) -> Option<(PathBuf, u64)> {
 /// build`, `lake exe` such as Mathlib's `cache get`, `lake setup-file`, and `lake serve` as it
 /// starts): the library update started in the background, at the lowest priority
 /// ([`auto_update_plan`] says when). Never waits and never fails the command: the update's errors
-/// are its log's. `lean` itself never writes a library.
+/// are its log's. `lean` itself never writes a library. Nothing unless `SLEAN_AOT=1` asks for the
+/// library (DEC-6: with default settings a workspace's library ran code from before an edit).
 pub fn auto_update(dir: &Path) {
+    if !slean_base::env::aot_asked_for() {
+        return;
+    }
     let Some((root, generation)) = auto_update_plan(dir) else {
         return;
     };
@@ -523,7 +606,7 @@ fn spawn_update_at(
 
 /// The background update of generation `generation`: waits for any earlier update, then
 /// builds the library unless a newer build superseded it ([`SUPERSEDED`]).
-pub fn update(plan: &AotWorkspace, jobs: usize, generation: u64) -> Result<AotReport, String> {
+pub fn update(plan: &AotWorkspace, generation: u64) -> Result<AotReport, String> {
     // In the background: at the lowest priority, which its threads and the linker inherit
     // (spec 015 FR7, FR37), so that it never slows what the user runs.
     let _ = slean_rt::uv::sys::setpriority(0, 19);
@@ -541,23 +624,22 @@ pub fn update(plan: &AotWorkspace, jobs: usize, generation: u64) -> Result<AotRe
     if superseded() {
         return Err(SUPERSEDED.to_string());
     }
-    build_with(plan, jobs, &superseded)
+    build_with(plan, &superseded)
 }
 
 /// Compiles the package modules of `plan` that are out of date and links the library, in the
 /// foreground (`slean build --aot`): after any background update, and stopping it.
-pub fn build(plan: &AotWorkspace, jobs: usize) -> Result<AotReport, String> {
+pub fn build(plan: &AotWorkspace) -> Result<AotReport, String> {
     let root = root_dir(plan);
     next_generation(&root)?;
     let _lock = lock(&root)?;
-    build_with(plan, jobs, &|| false)
+    build_with(plan, &|| false)
 }
 
 /// [`build`] with a cancellation check, consulted before each object, the link and the
 /// manifests (nothing is replaced once it says so).
 fn build_with(
     plan: &AotWorkspace,
-    jobs: usize,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Result<AotReport, String> {
     // slean-ir builds Lean objects for literals while compiling.
@@ -592,82 +674,61 @@ fn build_with(
     }
     let mut roots: Vec<Name> = by_name.keys().cloned().collect();
     roots.sort();
-    let env = Arc::new(FileEnv::open_modules(&roots, &search)?);
-    let jit_env: Arc<dyn JitEnv> = env.clone();
-    let lake = Name::from_dotted("Lake");
-    let mut units = Vec::new();
+    let (env, units) = loop {
+        if cancelled() {
+            return Err(SUPERSEDED.to_string());
+        }
+        let env = Arc::new(FileEnv::open_modules(&roots, &search)?);
+        let units = units_of(plan, &by_name, &env, &core_lib)?;
+        // A module built again while this read it: its hashes are of files the environment did not
+        // read, and its old code would count as current.
+        if env.rebuilt().is_none() {
+            break (env, units);
+        }
+    };
+    let jit_env: Arc<dyn JitEnv> = env;
     let mut pkg_dirs: Vec<PathBuf> = vec![root_dir.clone()];
-    for info in env.module_infos()? {
-        let (ir, dir) = if let Some((i, ir)) = by_name.get(&info.name) {
-            let m = &plan.modules[*i];
-            let dir = plan.packages[m.pkg].build_dir.join("slean");
-            if !pkg_dirs.contains(&dir) {
-                pkg_dirs.push(dir.clone());
-            }
-            (ir.clone(), dir)
-        } else if info.package.is_none() && lake.is_prefix_of(&info.name) {
-            // Lake's modules that packages import: `lean` does not link Lake's library.
-            (
-                core_lib.join(module_path(&info.name, "ir")),
-                root_dir.join("core"),
-            )
-        } else {
-            continue;
-        };
-        let file = info.name.to_string();
-        units.push(Unit {
-            obj: dir.join(format!("{file}.o")),
-            trace: dir.join(format!("{file}.o.trace")),
-            ir,
-            info: Arc::new(info),
-        });
+    for u in units.iter().filter(|u| by_name.contains_key(&u.info.name)) {
+        let dir = u.obj.parent().ok_or("no directory")?;
+        if !pkg_dirs.iter().any(|d| d == dir) {
+            pkg_dirs.push(dir.to_path_buf());
+        }
     }
-    let ir_hashes: Vec<String> = units
+    // Up to date: the object exists, compiled from this module by this compiler, and every question
+    // its compilation asked has the same answer now.
+    let recorded: Vec<Option<Reads>> = units
         .iter()
-        .map(|u| aot::ir_hash(&u.ir))
-        .collect::<Result<_, _>>()?;
-    // Up to date: the object exists and its trace has the same IR hash, compiler, and read
-    // signatures.
-    let recorded: Vec<Option<Vec<(Name, String)>>> = units
-        .iter()
-        .zip(&ir_hashes)
-        .map(|(u, h)| {
+        .map(|u| {
             if !u.obj.is_file() {
                 return None;
             }
             let t: Value = serde_json::from_str(&std::fs::read_to_string(&u.trace).ok()?).ok()?;
-            trace_reads(&t, h, &compiler)
+            trace_reads(&t, &u.ir_hash, &u.module, &compiler)
         })
         .collect();
-    let needed: HashSet<&Name> = recorded
+    let asked: HashSet<&(Name, Question)> = recorded
         .iter()
         .flatten()
-        .flat_map(|r| r.iter().map(|(n, _)| n))
+        .flat_map(|r| &r.questions)
         .collect();
-    let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(jobs.max(1))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let current: HashMap<&Name, Option<String>> = pool.install(|| {
-        needed
-            .into_par_iter()
-            .map(|n| {
-                let h = aot::signature_hash(&*jit_env, n).map(|h| format!("{h:016x}"));
-                (n, h)
-            })
-            .collect()
-    });
-    let stale: Vec<usize> = (0..units.len())
-        .filter(|&i| match &recorded[i] {
-            Some(reads) => reads
-                .iter()
-                .any(|(n, h)| current.get(n).and_then(|c| c.as_deref()) != Some(h.as_str())),
-            None => true,
+    // spec 010 FR58: on the threads the process's budget lends (`-j`, else `LEAN_NUM_THREADS`,
+    // else the processors).
+    let asked: Vec<&(Name, Question)> = asked.into_iter().collect();
+    let answers: HashMap<(&Name, Question), Answer> =
+        slean_base::concurrency::par_map(asked.len(), |k| {
+            let (n, q) = asked[k];
+            ((n, *q), answer(&*jit_env, n, *q))
         })
+        .into_iter()
+        .collect();
+    let holds = |r: &Reads| r.hold(|n, q| answers[&(n, q)]);
+    let stale: Vec<usize> = (0..units.len())
+        .filter(|&i| !recorded[i].as_ref().is_some_and(holds))
         .collect();
     let errors = Mutex::new(Vec::new());
-    pool.install(|| {
-        stale.par_iter().for_each(|&i| {
+    slean_base::concurrency::par_for(stale.len(), |k| {
+        let i = stale[k];
+        {
             if cancelled() {
                 errors.lock().unwrap().push(SUPERSEDED.to_string());
                 return;
@@ -682,21 +743,14 @@ fn build_with(
                 })
                 .map_err(|_| "the compiler panicked".to_string())??;
                 std::fs::rename(&tmp, &u.obj).map_err(|e| format!("{}: {e}", u.obj.display()))?;
-                let trace = json!({
-                    "ir": ir_hashes[i],
-                    "compiler": compiler,
-                    "version": aot::VERSION,
-                    "reads": stats.reads.iter()
-                        .map(|(n, h)| json!([name_json(n), format!("{h:016x}")]))
-                        .collect::<Vec<_>>(),
-                });
+                let trace = trace_json(&u.ir_hash, &u.module, &compiler, &stats.reads);
                 std::fs::write(&u.trace, trace.to_string())
                     .map_err(|e| format!("{}: {e}", u.trace.display()))
             })();
             if let Err(e) = r {
                 errors.lock().unwrap().push(format!("{}: {e}", u.info.name));
             }
-        })
+        }
     });
     let errors = errors.into_inner().unwrap();
     if cancelled() || errors.iter().any(|e| e == SUPERSEDED) {
@@ -718,12 +772,9 @@ fn build_with(
     let overlay_trace_path = with_suffix(&overlay, ".trace");
     let objects: Vec<(PathBuf, LinkEntry)> = units
         .iter()
-        .zip(&ir_hashes)
-        .map(|(u, h)| {
-            (
-                u.obj.clone(),
-                (u.ir.clone(), h.clone(), trace_digest(&u.trace)),
-            )
+        .map(|u| {
+            let digest = trace_digest(&u.trace);
+            (u.obj.clone(), (u.ir.clone(), u.key.clone(), digest))
         })
         .collect();
     let base = read_link_trace(&base_trace_path, &compiler).filter(|_| lib.is_file());
@@ -737,10 +788,9 @@ fn build_with(
         compiler: compiler.clone(),
         members: units
             .iter()
-            .zip(&ir_hashes)
             .enumerate()
-            .filter(|(i, (u, _))| u.obj.parent() == Some(dir) && members(*i))
-            .map(|(_, (u, h))| (u.info.name.to_string(), h.clone()))
+            .filter(|(i, u)| u.obj.parent() == Some(dir) && members(*i))
+            .map(|(_, u)| (u.info.name.to_string(), u.ir_hash.clone()))
             .collect(),
     };
     let drop_overlay = || -> Result<(), String> {
@@ -750,16 +800,29 @@ fn build_with(
         remove_if_exists(&overlay)?;
         remove_if_exists(&overlay_trace_path)
     };
+    // The base kept: what it holds that is current, recorded with its module as it is now
+    // ([`up_to_date`] compares that).
+    let keep_base = || -> Result<(), String> {
+        let mut kept = base.clone().unwrap_or_default();
+        for (o, now) in &objects {
+            if same_object(kept.get(o), now) {
+                kept.insert(o.clone(), now.clone());
+            }
+        }
+        write_changed(
+            &base_trace_path,
+            &link_trace_contents(&compiler, kept.iter()),
+        )
+    };
     let (linked, linked_lib) = match &link {
         Link::Full => {
             let objs: Vec<PathBuf> = units.iter().map(|u| u.obj.clone()).collect();
             aot::link_shared(&objs, &lib)?;
             let entries: HashMap<PathBuf, LinkEntry> = objects.iter().cloned().collect();
-            std::fs::write(
+            write_changed(
                 &base_trace_path,
-                link_trace_contents(&compiler, entries.iter()),
-            )
-            .map_err(|e| format!("{}: {e}", base_trace_path.display()))?;
+                &link_trace_contents(&compiler, entries.iter()),
+            )?;
             if cancelled() {
                 return Err(SUPERSEDED.to_string());
             }
@@ -769,8 +832,7 @@ fn build_with(
                 lib: lib.clone(),
                 modules: units
                     .iter()
-                    .zip(&ir_hashes)
-                    .map(|(u, h)| (u.info.name.to_string(), u.ir.clone(), h.clone()))
+                    .map(|u| (u.info.name.to_string(), u.ir.clone(), u.ir_hash.clone()))
                     .collect(),
             };
             for dir in &pkg_dirs {
@@ -783,15 +845,15 @@ fn build_with(
         }
         Link::BaseOnly => {
             drop_overlay()?;
+            keep_base()?;
             (false, lib.clone())
         }
         Link::Overlay(changed) => {
             let entries: HashMap<PathBuf, LinkEntry> =
                 changed.iter().map(|&i| objects[i].clone()).collect();
-            let contents = link_trace_contents(&compiler, entries.iter());
             let current = overlay.is_file()
-                && std::fs::read_to_string(&overlay_trace_path).ok().as_deref()
-                    == Some(contents.as_str());
+                && read_link_trace(&overlay_trace_path, &compiler)
+                    .is_some_and(|had| same_objects(&had, &entries));
             if !current {
                 let mut objs: Vec<PathBuf> =
                     changed.iter().map(|&i| units[i].obj.clone()).collect();
@@ -799,9 +861,12 @@ fn build_with(
                 // dependency the base loads after it, so the overlay's definitions interpose.
                 objs.push(lib.clone());
                 aot::link_shared(&objs, &overlay)?;
-                std::fs::write(&overlay_trace_path, &contents)
-                    .map_err(|e| format!("{}: {e}", overlay_trace_path.display()))?;
             }
+            write_changed(
+                &overlay_trace_path,
+                &link_trace_contents(&compiler, entries.iter()),
+            )?;
+            keep_base()?;
             if cancelled() {
                 return Err(SUPERSEDED.to_string());
             }
@@ -841,17 +906,22 @@ mod tests {
         assert_eq!(name_of_json(&json!(["a", true])), None);
     }
 
+    /// spec 015 FR7: an object's trace gives back what its compilation asked, whatever the question,
+    /// for the module, IR and compiler it was made of and no other.
     #[test]
     fn traces_match_only_their_inputs() {
         let n = Name::from_dotted("Lean.Expr.app");
-        let t = json!({"ir": "h1", "compiler": "c1", "reads": [[name_json(&n), "00ff"]]});
-        assert_eq!(
-            trace_reads(&t, "h1", "c1"),
-            Some(vec![(n, "00ff".to_string())])
-        );
-        assert_eq!(trace_reads(&t, "h2", "c1"), None);
-        assert_eq!(trace_reads(&t, "h1", "c2"), None);
-        assert_eq!(trace_reads(&json!({"ir": "h1"}), "h1", "c1"), None);
+        let reads = Reads {
+            questions: QUESTIONS.into_iter().map(|q| (n.clone(), q)).collect(),
+            answers: 0xff,
+        };
+        let t = trace_json("ir1", "m1", "c1", &reads);
+        assert_eq!(trace_reads(&t, "ir1", "m1", "c1"), Some(reads));
+        assert_eq!(trace_reads(&t, "ir2", "m1", "c1"), None);
+        assert_eq!(trace_reads(&t, "ir1", "m2", "c1"), None);
+        assert_eq!(trace_reads(&t, "ir1", "m1", "c2"), None);
+        let part = json!({"ir": "ir1", "module": "m1", "compiler": "c1"});
+        assert_eq!(trace_reads(&part, "ir1", "m1", "c1"), None);
     }
 
     /// spec 015 FR7: a newer build's generation supersedes an older background update, and

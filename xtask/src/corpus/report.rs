@@ -2,6 +2,7 @@
 //! computed from it.
 
 use super::compare::Verdict;
+use super::modules::Modules;
 use super::prepare::{LakeProbes, Prepared, ProbeRun, SideRun};
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +21,10 @@ pub struct PackageResult {
     #[serde(default)]
     pub targets: Vec<String>,
     pub verdict: Verdict,
+    /// FR94: the modules of the first round's builds, reference against slean; none before both
+    /// sides ended, nor in reports older than the counts.
+    #[serde(default)]
+    pub modules: Option<Modules>,
     #[serde(default)]
     pub problems: Vec<String>,
     #[serde(default)]
@@ -64,6 +69,15 @@ pub fn best(runs: &[SideRun]) -> Option<&SideRun> {
 }
 
 impl PackageResult {
+    /// The package's name in the report, with what tells packages of one repository apart: the
+    /// rest of its key after the commit (its subdirectory, its slice).
+    pub fn label(&self) -> String {
+        match self.key.split_once('~') {
+            Some((_, rest)) => format!("{} ({})", self.name, rest.replace("--", "/")),
+            None => self.name.clone(),
+        }
+    }
+
     /// The reference's best wall time over slean's (above 1: slean is faster), only for a
     /// package whose builds agree (FR6).
     pub fn speedup(&self) -> Option<f64> {
@@ -229,9 +243,9 @@ impl Report {
             self.rounds
         );
         if self.out_of_the_box {
-            s.push_str("Out of the box (spec 040 FR78): slean ran with its own defaults (no SLEAN_* settings: native `.slean` files, the CDN and the proof-term cache as shipped), so its outputs are its own; each verdict says whether **Lean's results match** (exit status, failing targets, every module's messages).\n\n");
+            s.push_str("Out of the box (spec 040 FR78): slean ran with its own defaults (no SLEAN_* settings: native `.slean` files, the CDN and the proof-term cache as shipped), so its outputs are its own; each verdict says whether **Lean's results match** (exit status, failing targets, every module's messages, and every module the reference built was built on slean).\n\n");
         }
-        s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | ref wall | slean wall | speedup | ref CPU÷wall | slean CPU÷wall | ref RSS GB | slean RSS GB | ref no-op | slean no-op | no-op speedup | ref Ginstr | slean Ginstr | setup-file ref/slean | edit ref/slean |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | modules same/different/not built | ref wall | slean wall | speedup | ref CPU÷wall | slean CPU÷wall | ref RSS GB | slean RSS GB | ref no-op | slean no-op | no-op speedup | ref Ginstr | slean Ginstr | setup-file ref/slean | edit ref/slean |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
         let mut speedups = vec![];
         let mut pars: Vec<(f64, f64)> = vec![];
@@ -311,8 +325,8 @@ impl Report {
                 edit_speedups.push(x);
             }
             s.push_str(&format!(
-                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
-                p.name,
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                p.label(),
                 p.category,
                 p.verdict.as_str(),
                 exit(r),
@@ -321,6 +335,7 @@ impl Report {
                     .map(|j| j.to_string())
                     .unwrap_or_else(|| "-".into()),
                 outputs,
+                p.modules.as_ref().map_or("-".into(), Modules::counts),
                 r.map(|r| secs(r.usage.wall_s))
                     .unwrap_or_else(|| "-".into()),
                 sl.map(|r| secs(r.usage.wall_s))
@@ -424,7 +439,7 @@ impl Report {
                 outliers.len()
             ));
             for (p, why) in outliers {
-                s.push_str(&format!("- **{}**: {}\n", p.name, why.join("; ")));
+                s.push_str(&format!("- **{}**: {}\n", p.label(), why.join("; ")));
             }
         }
         if self.packages.iter().any(|p| p.reference_cached) {
@@ -438,7 +453,7 @@ impl Report {
         if !problems.is_empty() {
             s.push_str("\n## Differences, failures and notes\n");
             for p in problems {
-                s.push_str(&format!("\n### {} ({})\n\n", p.name, p.verdict.as_str()));
+                s.push_str(&format!("\n### {} ({})\n\n", p.label(), p.verdict.as_str()));
                 for l in p.problems.iter().chain(&p.olean_diffs).chain(&p.notes) {
                     s.push_str(&format!("- {}\n", l.replace('\n', " ⏎ ")));
                 }
@@ -508,7 +523,7 @@ impl Report {
             };
             s.push_str(&format!(
                 "| {} | {} | {} | {} | {w:.2}x | {} | {} | {c:.2}x | {} | {} | {} | {by_round} | {} / {} |\n",
-                p.name,
+                p.label(),
                 p.ab_verdict.map(|v| v.as_str()).unwrap_or("-"),
                 secs(a.usage.wall_s),
                 secs(b.usage.wall_s),
@@ -591,6 +606,7 @@ mod tests {
             },
             log: NormalizedLog::default(),
             outputs: Default::default(),
+            packs: None,
             noop: None,
             probes: None,
             tree: None,
@@ -612,6 +628,7 @@ mod tests {
             category: String::new(),
             targets: vec![],
             verdict: Verdict::Identical,
+            modules: None,
             problems: vec![],
             prepared: None,
             reference: vec![run(10.0, 0), run(8.0, 5000), run(9.0, 3)],
@@ -646,6 +663,7 @@ mod tests {
             category: String::new(),
             targets: vec![],
             verdict,
+            modules: None,
             problems: vec![],
             prepared: None,
             reference: vec![r],
@@ -729,6 +747,7 @@ mod tests {
             category: String::new(),
             targets: vec![],
             verdict,
+            modules: None,
             problems: vec![],
             prepared: None,
             reference: vec![r],
@@ -794,6 +813,7 @@ mod tests {
             category: "tactics".into(),
             targets: vec![],
             verdict: Verdict::Identical,
+            modules: None,
             problems: vec![],
             prepared: None,
             reference: vec![run(r, 0)],
@@ -854,6 +874,7 @@ mod tests {
             category: String::new(),
             targets: vec![],
             verdict: Verdict::LeanMatch,
+            modules: None,
             problems: vec![],
             prepared: None,
             reference: vec![r(3985.0, 33869.0)],
@@ -904,6 +925,7 @@ mod tests {
             category: String::new(),
             targets: vec![],
             verdict: Verdict::LeanMatch,
+            modules: None,
             problems: vec![],
             prepared: None,
             reference: vec![r(100.0, 3000)],
@@ -963,6 +985,7 @@ mod noop_tests {
             usage: usage(10.0),
             log: NormalizedLog::default(),
             outputs: Default::default(),
+            packs: None,
             noop: noop.map(|w| NoopRun {
                 exit: Exit::Code(0),
                 usage: usage(w),
@@ -999,6 +1022,7 @@ mod noop_tests {
             category: String::new(),
             targets: vec![],
             verdict: Verdict::Identical,
+            modules: None,
             problems: vec![],
             prepared: None,
             reference: vec![run(Some(4.0)), run(Some(3.0))],

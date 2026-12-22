@@ -7,6 +7,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+# The Lean release this branch implements (spec 036 FR1), which the comparisons are with.
+slean-base = { path = "../slean-base" }
 slean-olean = { path = "../slean-olean" }
 # spec 017 FR45: a module pack's part files, made from its rows (`corpus::slean_parts`).
 slean-pack = { path = "../slean-pack" }

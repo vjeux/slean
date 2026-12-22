@@ -17,6 +17,7 @@ cpp_demangle = { workspace = true }
 # FNV-1a for the records other tools compare (the Lean build's patch set, the ports fingerprints).
 slean-base = { path = "../engines/slean-base" }
 slean-oracle = { path = "../engines/slean-oracle" }
+slean-test-env = { path = "../engines/slean-test-env" }
 # `cargo xtask snapshot`: the proof-state snapshot RPC's client (spec 032).
 slean-snapshot = { path = "../engines/slean-snapshot" }
 # `cargo xtask cdn` (spec 035): the CDN index and its entries.

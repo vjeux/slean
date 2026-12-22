@@ -40,7 +40,7 @@ fn ext_fp<A: Value, B: Value, S: Value>(ext: &PersistentEnvExtension<A, B, S>) -
 /// runs, which record nothing.
 #[inline]
 fn read_key<A: Value, B: Value, S: Value>(ext: &PersistentEnvExtension<A, B, S>, decl: &Name) {
-    if slean_record::active() {
+    if slean_record::wants_reads() {
         slean_record::keyed::read(ext_fp(ext), decl);
     }
 }
@@ -79,25 +79,32 @@ fn get_state_unrecorded<A: Value, B: Value, S: Value>(
     }))
 }
 
-/// `ext.getModuleEntries env m level` (this crate's, called directly; `default` is the
-/// `Inhabited σ` value of the original's panic path).
+/// `ext.getModuleEntries env m level` as imported (`default` is the `Inhabited σ` value of the
+/// original's panic path), for a lookup of `decl` only: spec 043 FR13, sunk as a read of that key of
+/// the imports' state. A pack-held module's deferred marker is left as it is (spec 017 FR59).
 fn module_entries<A: Value, B: Value, S: Value>(
     default: S,
     ext: &PersistentEnvExtension<A, B, S>,
     environment: &LeanEnvironment,
     m: &Nat,
     level: OLeanLevel,
-) -> LArray<A> {
-    LArray::<A>::from_obj(
-        crate::env::environment::get_module_entries(
+    decl: &Name,
+) -> LArray<Obj> {
+    crate::env::environment::sink_ext_key(
+        lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
+            ext.to_env_extension().as_obj(),
+        ),
+        decl,
+    );
+    slean_record::unrecorded(|| {
+        crate::env::environment::imported_module_entries(
             Inhabited::mk(default.into_obj()),
             PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext.as_obj()),
             environment,
             m,
             level,
         )
-        .into_obj(),
-    )
+    })
 }
 
 /// `panic! msg` at `decl` (`line:col` of Lean/EnvExtension.lean) in a definition whose
@@ -341,7 +348,6 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
 }
 
 /// `TagDeclarationExtension.isTagged ext env declName asyncMode`.
-#[lean_obj::lean_export("Lean.TagDeclarationExtension.isTagged", boxed)]
 pub fn is_tagged(ext: &Obj, environment: LeanEnvironment, decl: Name, mode: &AsyncMode) -> bool {
     is_tagged_ref(ext, &environment, &decl, mode)
 }
@@ -364,8 +370,15 @@ pub fn is_tagged_ref(
             TreeSet::<Name>::cast_ref(s.snd()).contains(quick_cmp, decl)
         }
         Some(m) => {
-            let entries =
-                module_entries(tag_default(), pext, environment, &m, OLeanLevel::Exported);
+            let entries = module_entries(
+                tag_default(),
+                pext,
+                environment,
+                &m,
+                OLeanLevel::Exported,
+                decl,
+            );
+            let entries = crate::env::pack_read::deferred_entries(&entries).unwrap_or(entries);
             bin_search(
                 &entries,
                 |a| quick_lt(Name::cast_ref(a), decl),
@@ -420,16 +433,26 @@ pub fn map_insert(
     })
 }
 
-/// The entry of `decl` in an imported module's sorted entries, by `Name.quickLt` on the keys.
-fn find_imported<'a>(
-    entries: &'a LArray<Prod<Name, Obj>>,
+/// The entry of `decl` that imported module `m` holds of `ext`, for a lookup of `decl` only: found
+/// in the module's sorted entries by `Name.quickLt` on the keys, or built alone where they are a
+/// pack's deferred ones (spec 017 FR59: one go-to-definition or hover built every declaration range
+/// or docstring of the module it looked in).
+fn map_entry(
+    ext: &MapDeclarationExtension<Obj>,
+    environment: &LeanEnvironment,
+    m: &Nat,
+    level: OLeanLevel,
     decl: &Name,
-) -> Option<&'a Prod<Name, Obj>> {
-    bin_search(
-        entries,
-        |a| quick_lt(a.fst(), decl),
-        |a| quick_lt(decl, a.fst()),
-    )
+) -> Option<Prod<Name, Obj>> {
+    let default = TreeMap::<Name, Obj>::empty().into_obj();
+    let pext = ext.to_persistent_env_extension();
+    let entries = module_entries(default, pext, environment, m, level, decl);
+    crate::env::pack_read::module_entry(entries, decl, |xs| {
+        let xs = LArray::<Prod<Name, Obj>>::cast_ref(xs.as_obj());
+        let less = |a: &Prod<Name, Obj>| quick_lt(a.fst(), decl);
+        bin_search(xs, less, |a| quick_lt(decl, a.fst())).map(|e| e.clone().into_obj())
+    })
+    .map(Prod::from_obj)
 }
 
 /// `MapDeclarationExtension.find? ext env declName asyncMode level`.
@@ -455,20 +478,6 @@ pub fn map_find<T: lean_obj::Value>(
     )
 }
 
-pub fn map_find_obj(
-    inst: impl std::borrow::Borrow<Inhabited<Obj>>,
-    ext: &MapDeclarationExtension<Obj>,
-    environment: LeanEnvironment,
-    decl: Name,
-    mode: &AsyncMode,
-    level: OLeanLevel,
-) -> lean_types::Option<Obj> {
-    drop(inst);
-    map_find_with(ext, &environment, &decl, mode, level, |v| {
-        lean_types::Option::from_option(v.cloned())
-    })
-}
-
 /// [`map_find`] for Rust callers, the environment and the name borrowed: `f` gets the value found,
 /// lent, and nothing is cloned or allocated on the way (as [`is_tagged_ref`]).
 pub fn map_find_with<R>(
@@ -492,11 +501,9 @@ pub fn map_find_with<R>(
             );
             f(TreeMap::<Name, Obj>::cast_ref(&s).get(quick_cmp, decl))
         }
-        Some(m) => {
-            let default = TreeMap::<Name, Obj>::empty().into_obj();
-            let entries = module_entries(default, pext, environment, &m, level);
-            f(find_imported(&entries, decl).map(|e| e.snd()))
-        }
+        Some(m) => f(map_entry(ext, environment, &m, level, decl)
+            .as_ref()
+            .map(|e| e.snd())),
     }
 }
 
@@ -534,11 +541,7 @@ pub fn map_contains_ref(
             );
             TreeMap::<Name, Obj>::cast_ref(&s).contains(quick_cmp, decl)
         }
-        Some(m) => {
-            let default = TreeMap::<Name, Obj>::empty().into_obj();
-            let entries = module_entries(default, pext, environment, &m, OLeanLevel::Exported);
-            find_imported(&entries, decl).is_some()
-        }
+        Some(m) => map_entry(ext, environment, &m, OLeanLevel::Exported, decl).is_some(),
     }
 }
 
@@ -803,7 +806,14 @@ pub fn mk_tag_declaration_extension(
         async_mode,
         lean_types::Option::some(replay.into_obj()),
     );
-    register_simple_persistent_env_extension(&Inhabited::mk(Obj::boxed(0)), descr)
+    let ext = register_simple_persistent_env_extension(&Inhabited::mk(Obj::boxed(0)), descr)?;
+    // spec 043 FR13: its state is the file's own tags (`addImportedFn` keeps none).
+    crate::env::environment::mark_local_only(
+        lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
+            ext.to_env_extension().as_obj(),
+        ),
+    );
+    Ok(ext)
 }
 
 // ----- `mkMapDeclarationExtension` (Lean/EnvExtension.lean; closures paps of its exported lambdas) -----
@@ -927,6 +937,15 @@ pub fn mk_map_declaration_extension(
         &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
         d,
     )?;
+    // spec 043 FR13: its state is the file's own entries (`addImportedFn` keeps none).
+    {
+        use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+        crate::env::environment::mark_local_only(
+            lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
+                ext.to_env_extension().as_obj(),
+            ),
+        );
+    }
     Ok(lean_types::lean::env_extension::MapDeclarationExtension::from_obj(ext.into_obj()))
 }
 

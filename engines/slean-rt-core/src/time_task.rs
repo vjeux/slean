@@ -3,11 +3,13 @@
 //! (`display_profiling_time`) and the blocked-time report of `src/util/shell.cpp` (Copyright
 //! Microsoft Corporation, Apache 2.0).
 
-use crate::frame::Borrowed;
+#[cfg(feature = "lean-lib")]
+use crate::abi;
+use crate::frame::{Borrowed, Owned};
 use crate::lean::*;
+use slean_base::sync::Mutex;
 use std::cell::Cell;
 use std::collections::BTreeMap;
-use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
@@ -19,7 +21,8 @@ struct TimeTask {
     /// seconds
     excluded: f64,
     threshold: f64,
-    decl: *mut lean_object,
+    /// the `Name` `profileit` was given
+    decl: Owned,
     parent: *mut TimeTask,
 }
 
@@ -72,8 +75,9 @@ fn exclude_profiling_time_from_current_task(secs: f64) {
 
 /// `report_task_get_blocked_time` (the `lean` executable's hook, `src/util/shell.cpp`).
 pub(crate) fn report_task_get_blocked_time(d: Duration) {
-    static TRACE: std::sync::LazyLock<bool> =
-        std::sync::LazyLock::new(|| std::env::var_os("LEAN_TRACE_TASK_GET_BLOCKED").is_some());
+    static TRACE: slean_base::sync::LazyLock<bool> = slean_base::sync::LazyLock::new(|| {
+        std::env::var_os("LEAN_TRACE_TASK_GET_BLOCKED").is_some()
+    });
     if has_no_block_profiling_task() {
         report_profiling_time("blocked (unaccounted)", d.as_secs_f64());
         exclude_profiling_time_from_current_task(d.as_secs_f64());
@@ -165,7 +169,7 @@ pub(crate) fn display_name(n: Borrowed<'_>) -> String {
 }
 
 /// `tout`: a message printed through Lean's `IO.eprint` (so `IO.setStderr` redirects it).
-unsafe fn tout(s: &str) {
+fn tout(s: &str) {
     unsafe extern "C-unwind" {
         // `IO.eprint` (Init.System.IO); argument owned.
         fn lean_io_eprint(s: lean_obj_arg) -> lean_obj_res;
@@ -196,73 +200,65 @@ impl Drop for TimeTask {
         let diff = self.start.elapsed().as_secs_f64() - self.excluded;
         if diff >= self.threshold {
             let mut msg = self.category.clone();
-            // SAFETY: `decl` is the name `profileit` was given, owned by this task.
-            unsafe {
-                if !lean_is_scalar(self.decl) {
-                    msg.push_str(" of ");
-                    msg.push_str(&display_name(crate::frame::FromC::from_c(self.decl)));
-                }
-                msg.push_str(" took ");
-                msg.push_str(&display_profiling_time(diff));
-                msg.push('\n');
-                // output atomically, like IO.print
-                tout(&msg);
+            // (an anonymous name is the scalar `Name.anonymous`)
+            if self.decl.borrow().ctor_tag().is_some() {
+                msg.push_str(" of ");
+                msg.push_str(&display_name(self.decl.borrow()));
             }
+            msg.push_str(" took ");
+            msg.push_str(&display_profiling_time(diff));
+            msg.push('\n');
+            // output atomically, like IO.print
+            tout(&msg);
         }
-        // SAFETY: the task owns `decl` (`profileit`'s argument) and releases it once, here.
-        unsafe { lean_dec(self.decl) };
     }
 }
 
-/// `profileit {α : Type} (category : String) (opts : Options) (fn : Unit → α) (decl : Name) : α`
+/// The profiler's threshold in seconds under the options `opts` (`profiler.threshold`), `None`
+/// when the profiler is off (`profiler`).
 #[cfg(feature = "lean-lib")]
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_profileit(
-    category: b_lean_obj_arg,
-    opts: b_lean_obj_arg,
-    f: lean_obj_arg,
-    decl: lean_obj_arg,
-) -> lean_obj_res {
+fn profiler_threshold(opts: Borrowed<'_>) -> Option<f64> {
     unsafe extern "C-unwind" {
         // Lean.Util.Profile; arguments owned.
         fn lean_get_profiler(opts: lean_obj_arg) -> u8;
         fn lean_get_profiler_threshold(opts: lean_obj_arg) -> f64;
     }
-    // SAFETY: `opts` and `category` are borrowed (`opts` gets a reference for each owned call;
-    // `category` is valid UTF-8 with a NUL after it); `f` and `decl` are owned: `f` is applied
-    // once, `decl` released or handed to the task.
+    // SAFETY: `opts` is an `Options` (`profileit`'s Lean signature); each call takes a new
+    // reference to it.
     unsafe {
-        lean_inc(opts);
-        if lean_get_profiler(opts) == 0 {
-            let r = lean_apply_1(f, lean_box(0));
-            lean_dec(decl);
-            return r;
+        if lean_get_profiler(opts.to_owned().into_raw()) == 0 {
+            return None;
         }
-        lean_inc(opts);
-        let threshold = lean_get_profiler_threshold(opts);
-        let category = std::str::from_utf8_unchecked(std::slice::from_raw_parts(
-            lean_string_cstr(category).cast::<u8>(),
-            lean_string_size(category) - 1,
-        ))
-        .to_owned();
-        let mut task = TimeTask {
-            category,
-            start: Instant::now(),
-            excluded: 0.0,
-            threshold,
-            decl,
-            parent: CURRENT.with(|c| c.get()),
-        };
-        CURRENT.with(|c| c.set(&mut task));
-        lean_apply_1(f, lean_box(0))
+        Some(lean_get_profiler_threshold(opts.to_owned().into_raw()))
     }
+}
+
+/// `profileit {α : Type} (category : String) (opts : Options) (fn : Unit → α) (decl : Name) : α`
+#[cfg(feature = "lean-lib")]
+#[abi(frame)]
+pub fn lean_profileit(category: Borrowed<'_>, opts: Borrowed<'_>, f: Owned, decl: Owned) -> Owned {
+    let Some(threshold) = profiler_threshold(opts) else {
+        return f.apply_unit();
+    };
+    crate::observe::outside();
+    let mut task = TimeTask {
+        category: String::from_utf8_lossy(category.str_bytes().expect("a String")).into_owned(),
+        start: Instant::now(),
+        excluded: 0.0,
+        threshold,
+        decl,
+        parent: CURRENT.with(|c| c.get()),
+    };
+    CURRENT.with(|c| c.set(&mut task));
+    f.apply_unit()
 }
 
 /// `displayCumulativeProfilingTimes : BaseIO Unit`: written to the process's standard error as
 /// `std::cerr` writes it, `stdout` flushed first (spec 010 FR15).
 #[cfg(feature = "lean-lib")]
-#[unsafe(no_mangle)]
-pub extern "C-unwind" fn lean_display_cumulative_profiling_times() -> lean_obj_res {
+#[abi(frame)]
+pub fn lean_display_cumulative_profiling_times() {
+    crate::observe::outside();
     let p = PROFILING.get();
     let times = p.times.lock().unwrap_or_else(|e| e.into_inner());
     if !times.is_empty() {
@@ -277,7 +273,6 @@ pub extern "C-unwind" fn lean_display_cumulative_profiling_times() -> lean_obj_r
         // output atomically, like IO.print
         crate::object::cerr(s.as_bytes());
     }
-    lean_box(0)
 }
 
 #[cfg(test)]

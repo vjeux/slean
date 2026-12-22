@@ -20,7 +20,7 @@ use lean_types::lean::data::lsp::text_sync::DidChangeTextDocumentParams;
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::server::async_list::AsyncList;
 use lean_types::lean::server::file_worker::semantic_highlighting::{
-    AbsoluteLspSemanticToken as Tok, HandleOverlapState, LeanSemanticToken, SemanticTokensState,
+    AbsoluteLspSemanticToken as Tok, LeanSemanticToken, SemanticTokensState,
 };
 use lean_types::lean::server::file_worker::utils::EditableDocument;
 use lean_types::lean::server::requests::{LspResponse, RequestContext, RequestError};
@@ -51,7 +51,6 @@ fn byte(p: &PosRaw) -> &Nat {
 
 /// `Lean.Server.FileWorker.computeAbsoluteLspSemanticTokens text beginPos endPos? tokens`: the
 /// non-empty tokens starting in `[beginPos, endPos?)`, with LSP positions.
-#[lean_obj::lean_export("Lean.Server.FileWorker.computeAbsoluteLspSemanticTokens", boxed)]
 pub fn compute_absolute_lsp_semantic_tokens(
     text: FileMap,
     begin_pos: &PosRaw,
@@ -96,22 +95,6 @@ struct State {
 }
 
 impl State {
-    fn of(st: &HandleOverlapState) -> State {
-        State {
-            non_overlapping: st.non_overlapping().iter().cloned().collect(),
-            current: st.current_q().get().cloned(),
-            surrounding: st.surrounding().iter().cloned().collect(),
-        }
-    }
-
-    fn into_lean(self) -> HandleOverlapState {
-        HandleOverlapState::mk(
-            LArray::from_vec(self.non_overlapping),
-            LOption::from_option(self.current),
-            List::from_vec(self.surrounding),
-        )
-    }
-
     /// `insertSurrounding s`: before the first token ending later than `s`.
     fn insert_surrounding(&mut self, s: Tok) {
         let i = self
@@ -206,76 +189,6 @@ fn take_best(toks: &[Tok]) -> Option<Tok> {
     best
 }
 
-/// `HandleOverlapState.insertSurrounding st s`.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.insertSurrounding"
-)]
-pub fn handle_overlap_state_insert_surrounding(
-    st: HandleOverlapState,
-    s: Tok,
-) -> HandleOverlapState {
-    let mut state = State::of(&st);
-    state.insert_surrounding(s);
-    state.into_lean()
-}
-
-/// `HandleOverlapState.insertSurrounding.go s toks`.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.insertSurrounding.go"
-)]
-pub fn handle_overlap_state_insert_surrounding_go(s: Tok, toks: List<Tok>) -> List<Tok> {
-    let mut state = State {
-        non_overlapping: Vec::new(),
-        current: None,
-        surrounding: toks.iter().cloned().collect(),
-    };
-    state.insert_surrounding(s);
-    List::from_vec(state.surrounding)
-}
-
-/// `HandleOverlapState.untilToken st nextToken?`.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.untilToken",
-    boxed
-)]
-pub fn handle_overlap_state_until_token(
-    st: HandleOverlapState,
-    next_token_q: &LOption<Tok>,
-) -> HandleOverlapState {
-    let mut state = State::of(&st);
-    state.until_token(next_token_q.get());
-    state.into_lean()
-}
-
-/// `HandleOverlapState.untilToken.takeBest toks`.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.untilToken.takeBest",
-    boxed
-)]
-pub fn handle_overlap_state_until_token_take_best(toks: &List<Tok>) -> LOption<Tok> {
-    let v: Vec<Tok> = toks.iter().cloned().collect();
-    LOption::from_option(take_best(&v))
-}
-
-/// `HandleOverlapState.untilToken.better t soFar`.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.untilToken.better",
-    boxed
-)]
-pub fn handle_overlap_state_until_token_better(t: &Tok, so_far: &Tok) -> bool {
-    better_(t, so_far)
-}
-
-/// `HandleOverlapState.token st t`.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.token"
-)]
-pub fn handle_overlap_state_token(st: HandleOverlapState, t: Tok) -> HandleOverlapState {
-    let mut state = State::of(&st);
-    state.token(t);
-    state.into_lean()
-}
-
 /// `Lean.Server.FileWorker.handleOverlappingSemanticTokens tokens`: one best token per interval
 /// between token boundaries.
 #[lean_obj::lean_export("Lean.Server.FileWorker.handleOverlappingSemanticTokens")]
@@ -300,7 +213,6 @@ pub fn handle_overlapping_semantic_tokens(tokens: LArray<Tok>) -> LArray<Tok> {
 
 /// `Lean.Server.FileWorker.computeDeltaLspSemanticTokens tokens`: the LSP encoding (relative
 /// line and start, length, type, no modifiers).
-#[lean_obj::lean_export("Lean.Server.FileWorker.computeDeltaLspSemanticTokens")]
 pub fn compute_delta_lsp_semantic_tokens(tokens: LArray<Tok>) -> SemanticTokens {
     let mut toks: Vec<Tok> = tokens.iter().cloned().collect();
     support::qsort(&mut toks, &mut |a: &Tok, b: &Tok| {
@@ -329,7 +241,6 @@ pub fn compute_delta_lsp_semantic_tokens(tokens: LArray<Tok>) -> SemanticTokens 
 }
 
 /// `Lean.Server.FileWorker.computeSemanticTokens doc beginPos endPos? snaps` (RequestM).
-#[lean_obj::lean_export("Lean.Server.FileWorker.computeSemanticTokens", io, boxed)]
 pub fn compute_semantic_tokens(
     doc: EditableDocument,
     begin_pos: &PosRaw,
@@ -470,7 +381,6 @@ fn semantic_token(stx: Syntax, ty: SemanticTokenType) -> LeanSemanticToken {
 
 /// `Lean.Server.FileWorker.collectSyntaxBasedSemanticTokens text stx`: field projections as
 /// properties, keywords by the keyword map; nothing in `noHighlightKinds`; Verso docs only.
-#[lean_obj::lean_export("Lean.Server.FileWorker.collectSyntaxBasedSemanticTokens")]
 pub fn collect_syntax_based_semantic_tokens(
     text: FileMap,
     stx: Syntax,
@@ -561,7 +471,6 @@ pub fn collect_syntax_based_semantic_tokens(
 
 /// `Lean.Server.FileWorker.collectInfoBasedSemanticTokens i`: local variables (and the binders of
 /// recursive functions) and identifier projections of original syntax.
-#[lean_obj::lean_export("Lean.Server.FileWorker.collectInfoBasedSemanticTokens")]
 pub fn collect_info_based_semantic_tokens(
     i: lean_types::lean::elab::info_tree::types::InfoTree,
 ) -> LArray<LeanSemanticToken> {
@@ -918,33 +827,7 @@ pub mod verso {
         }
     }
 
-    /// Runs `f` on the state `s` and returns `((), s')` (`StateM (Array LeanSemanticToken)`).
-    fn verso_entry(
-        text: &FileMap,
-        get_tokens: Option<&Closure>,
-        s: LArray<LeanSemanticToken>,
-        f: impl FnOnce(&mut VersoTokens),
-    ) -> Obj {
-        let gt = |stx: &Syntax| -> LArray<LeanSemanticToken> {
-            match get_tokens {
-                Some(c) => Value::from_obj(c.apply1(stx.clone().into_obj())),
-                None => LArray::new(),
-            }
-        };
-        let mut st = VersoTokens {
-            toks: s.iter().cloned().collect(),
-            text,
-            get_tokens: &gt,
-        };
-        f(&mut st);
-        Prod::<Obj, LArray<LeanSemanticToken>>::new(Obj::boxed(0), LArray::from_vec(st.toks))
-            .into_obj()
-    }
-
     /// The compiled entry of `collectVersoTokens text stx getTokens`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens"
-    )]
     pub fn collect_verso_tokens_entry(
         text: FileMap,
         stx: Syntax,
@@ -957,22 +840,7 @@ pub mod verso {
         collect_verso_tokens(&text, &stx, &gt)
     }
 
-    /// `collectVersoTokens.go stx`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.go"
-    )]
-    pub fn collect_verso_tokens_go(
-        text: FileMap,
-        get_tokens: Obj,
-        stx: Syntax,
-        s: LArray<LeanSemanticToken>,
-    ) -> Obj {
-        let get_tokens = Closure::from_obj(get_tokens);
-        verso_entry(&text, Some(&get_tokens), s, |st| go(st, &stx))
-    }
-
     /// `collectVersoTokens.tok tk k`.
-    #[lean_obj::lean_export("_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.tok", boxed, repr(x1 = u8))]
     pub fn tok(tk: Syntax, k: Stt, s: LArray<LeanSemanticToken>) -> Obj {
         let mut toks: Vec<LeanSemanticToken> = s.iter().cloned().collect();
         verso_tok(&mut toks, &tk, k);
@@ -988,67 +856,6 @@ pub mod verso {
     pub fn split_str_entry(text: FileMap, stx: &Syntax) -> LArray<Syntax> {
         LArray::from_vec(split_str(&text, stx))
     }
-}
-
-/// `Lean.Server.FileWorker.dbgShowTokens text toks`: the tokens by line (lines ascending, a line's
-/// tokens by start column, stably), one line `l:\t[(c1, (c2, (stx, (type, prio)))), ...]` each,
-/// as `toString` prints the tuples.
-#[lean_obj::lean_export("Lean.Server.FileWorker.dbgShowTokens", boxed)]
-pub fn dbg_show_tokens(
-    text: FileMap,
-    toks: &LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>,
-) -> lean_obj::LString {
-    use lean_types::lean::data::lsp::basic_aux::{PositionApi as _, RangeApi as _};
-    use lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticTokenApi as _;
-    type Entry = (
-        Nat,
-        Nat,
-        lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken,
-    );
-    // `byLine`, its keys in first-seen order (sorted below, and keys are distinct).
-    let mut by_line: Vec<(Nat, Vec<Entry>)> = Vec::new();
-    for tok in toks.iter() {
-        let Some(r) =
-            crate::data::data::lsp_utf16::lsp_range_of_stx_q(text.clone(), tok.stx(), false)
-                .get()
-                .cloned()
-        else {
-            continue;
-        };
-        let (l, c1, c2) = (
-            r.start().line().clone(),
-            r.start().character().clone(),
-            r.end().character().clone(),
-        );
-        let e = (c1, c2, tok.clone());
-        match by_line.iter_mut().find(|(k, _)| *k == l) {
-            Some((_, v)) => v.push(e),
-            None => by_line.push((l, vec![e])),
-        }
-    }
-    let by_line = support::merge_sort(&by_line, &mut |x, y| x.0 <= y.0);
-    let mut out = String::new();
-    for (l, vals) in by_line {
-        let vals = support::merge_sort(&vals, &mut |x, y| x.0 <= y.0);
-        let items: Vec<String> = vals
-            .iter()
-            .map(|(c1, c2, tok)| {
-                let stx = slean_init::core_data::init::data::format::basic::pretty(
-                    slean_init::core_data::init::data::format::syntax::syntax_format_stx(tok.stx().clone(), LOption::none(), false),
-                    slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
-                    Nat::small(0),
-                    Nat::small(0),
-                );
-                let json = crate::data::data::json::pretty(
-                    ::lean_types::lean::data::lsp::language_features::lean_lsp_inst_to_json_semantic_token_type_to_json::<crate::data::derive_rt::Rt>(lean_types::lean::data::lsp::language_features::SemanticTokenType::from_repr(tok.r#type() as u8)),
-                    &Nat::small(80),
-                );
-                format!("({}, ({}, ({}, ({}, {}))))", c1, c2, stx.as_str(), json.as_str(), tok.priority())
-            })
-            .collect();
-        out.push_str(&format!("{}:\t[{}]\n", l, items.join(", ")));
-    }
-    lean_obj::LString::new(&out)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

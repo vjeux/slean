@@ -264,10 +264,12 @@ pub unsafe fn lean_alloc_small_object(sz: u32) -> *mut lean_object {
     #[cfg(not(feature = "abi"))]
     unsafe {
         if sz <= LEAN_SMALL_OBJECT_CORE_MAX {
+            // fits: at most `LEAN_SMALL_OBJECT_CORE_MAX`
             return lean_alloc_small_object_core(sz as u32);
         }
         lean_inc_heartbeat();
         let o = lean_alloc_object(sz);
+        // fits: at most `LEAN_MAX_SMALL_OBJECT_SIZE` (the function's contract)
         (*o).m_cs_sz = sz as u16;
         o
     }
@@ -377,6 +379,7 @@ pub unsafe fn lean_inc_ref_n(o: *mut lean_object, n: usize) {
             return;
         }
         if lean_is_st(o) {
+            // fits: at most `LEAN_RC_INC_MAX` (checked above)
             lean_internal_add_rc(o, n as i32);
         } else if lean_is_unstuck_mt(o) {
             lean_rc_atomic(o).fetch_sub(n as i32, Ordering::Relaxed);
@@ -578,6 +581,7 @@ pub unsafe fn lean_set_non_heap_header(o: *mut lean_object, sz: usize, tag: u32,
         lean_internal_set_rc(o, 0);
         (*o).m_tag = tag as u8;
         (*o).m_other = other as u8;
+        // fits: below 64 KiB, `lean.h`'s condition on its callers (a bigger kind passes 1)
         (*o).m_cs_sz = sz as u16;
     }
 }
@@ -659,8 +663,12 @@ pub unsafe fn lean_ctor_set_tag(o: b_lean_obj_arg, new_tag: u8) {
 pub unsafe fn lean_ctor_release(o: b_lean_obj_arg, i: u32) {
     unsafe {
         let p = lean_ctor_obj_cptr(o).add(i as usize);
-        lean_dec(*p);
+        // spec 010 FR59: the field holds its new value before the old one is released, so that
+        // what the release runs (an external object's finalizer, which may read the field or
+        // unwind) never finds the freed object there.
+        let old = *p;
         *p = lean_box(0);
+        lean_dec(old);
     }
 }
 /// # Safety
@@ -720,13 +728,13 @@ pub unsafe fn lean_closure_fun(o: *mut lean_object) -> *mut c_void {
 /// `o` is a live closure object.
 #[inline(always)]
 pub unsafe fn lean_closure_arity(o: *mut lean_object) -> u32 {
-    unsafe { (*lean_to_closure(o)).m_arity as u32 }
+    unsafe { u32::from((*lean_to_closure(o)).m_arity) }
 }
 /// # Safety
 /// `o` is a live closure object.
 #[inline(always)]
 pub unsafe fn lean_closure_num_fixed(o: *mut lean_object) -> u32 {
-    unsafe { (*lean_to_closure(o)).m_num_fixed as u32 }
+    unsafe { u32::from((*lean_to_closure(o)).m_num_fixed) }
 }
 /// # Safety
 /// `o` is a live closure object; the pointer is valid while it lives (for writes, while it is
@@ -747,6 +755,7 @@ pub unsafe fn lean_alloc_closure(fun: *mut c_void, arity: u32, num_fixed: u32) -
         lean_set_st_header(o, LeanClosure as u32, 0);
         let c = lean_to_closure(o);
         (*c).m_fun = fun;
+        // fits: a function's parameters; Lean cuts the count alike (`lean.h`)
         (*c).m_arity = arity as u16;
         (*c).m_num_fixed = num_fixed as u16;
         o

@@ -2176,7 +2176,289 @@ pub fn thread_local_check(root: &Path) -> Result<Vec<String>, String> {
             ));
         }
     }
+    failures.extend(object_holders_check(root, &globals, &table, &hits, &items)?);
     Ok(failures)
+}
+
+/// spec 003 FR22, spec 044 FR3: the thread-locals that hold Lean objects past the call that made
+/// them, outside `slean_rt::session_cache!`: classed anything but `thread` (the state of the call
+/// running on the thread) while their type holds a Lean object, directly or through a struct or
+/// enum of their file (arena's `PERSIST: RefCell<Vec<Box<Persist>>>`, classed `immutable`,
+/// kept another session's arenas). A thread that runs the next session's work keeps them, unless
+/// the session switch releases them ([`SwitchReleases`]). The ones there were when this check
+/// came are listed in [`OBJECT_HOLDERS_TSV`], which only shrinks: a new one fails, as does a line
+/// that lists none.
+fn object_holders_check(
+    root: &Path,
+    globals: &[Global],
+    table: &Table,
+    hits: &[Hit],
+    items: &Items<'_>,
+) -> Result<Vec<String>, String> {
+    let listed = read_object_holders(root)?;
+    let mut failures = Vec::new();
+    let mut found = HashSet::new();
+    let mut sources: HashMap<String, HashMap<String, String>> = HashMap::new();
+    let tls: Vec<&Global> = globals
+        .iter()
+        .filter(|g| g.kind == Kind::ThreadLocal)
+        .collect();
+    let released = released_at_session_switch(root, &tls);
+    for ((key, _, at), hit) in items.iter().zip(hits) {
+        let Hit::Entry(i) = *hit else { continue };
+        let class = table.entries[i].class.as_str();
+        if class == "thread" || class == "TODO" || class == "session-scoped" {
+            continue;
+        }
+        let Some(g) = tls.iter().find(|g| g.key() == *key) else {
+            continue;
+        };
+        let locals = sources
+            .entry(g.file.clone())
+            .or_insert_with(|| local_types(&root.join(&g.file)));
+        let Some(through) = lean_holder(&g.ty, locals, &mut HashSet::new()) else {
+            continue;
+        };
+        if released.releases(g) {
+            continue;
+        }
+        let id = format!("{}\t{}\t{}", g.krate, g.path, g.name);
+        found.insert(id.clone());
+        if !listed.contains(&id) {
+            failures.push(format!(
+                "Lean objects in a thread-local: {} ({at}) holds `{through}` past the call that \
+                 made it (classed `{class}`): a thread running another session's work would keep \
+                 this session's objects; declare it with `slean_rt::session_cache!`, or class it \
+                 `thread` if the call that sets it clears it (spec 003 FR22, spec 044 FR3)",
+                key.join("\t")
+            ));
+        }
+    }
+    // A line whose thread-local holds no Lean object past its call any more fails (the list only
+    // shrinks); one whose item is no longer a `thread_local!` at all (moved to `session_cache!`,
+    // or gone) does not, so that the commit that moves it lands whatever lands first.
+    let thread_locals: HashSet<String> = tls
+        .iter()
+        .map(|g| format!("{}\t{}\t{}", g.krate, g.path, g.name))
+        .collect();
+    for id in &listed {
+        if !found.contains(id) && thread_locals.contains(id) {
+            failures.push(format!(
+                "stale: {OBJECT_HOLDERS_TSV}: lists a thread-local that no longer holds Lean \
+                 objects past its call (or that the session switch releases): {id} (remove the \
+                 line: the list only shrinks)"
+            ));
+        }
+    }
+    Ok(failures)
+}
+
+/// spec 044 FR3: what the session switch releases on a thread that starts running another
+/// session's work: slean-lean's `session::reset` (each switch runs it, `reset_thread`) calls
+/// release functions; a thread-local one of them reads is released there (`release_open`'s packs),
+/// and every `IdMemo` is when it calls `release_thread_memos` (each memo the thread filled). Such
+/// a thread-local keeps no session's objects into another's.
+struct SwitchReleases {
+    /// The thread-locals a release function reads: (file, name).
+    read: HashSet<(String, String)>,
+    /// Whether the switch releases every `IdMemo` (`release_thread_memos`).
+    id_memos: bool,
+}
+
+impl SwitchReleases {
+    fn releases(&self, g: &Global) -> bool {
+        self.read.contains(&(g.file.clone(), g.name.clone()))
+            || (self.id_memos && g.ty.contains("IdMemo"))
+    }
+}
+
+/// The file that holds slean-lean's session switch ([`SwitchReleases`]).
+const SESSION_SWITCH_FILE: &str = "ports/slean-lean/src/session.rs";
+
+/// [`SwitchReleases`] as `session::reset`'s calls and the release functions' bodies say.
+fn released_at_session_switch(root: &Path, tls: &[&Global]) -> SwitchReleases {
+    let mut out = SwitchReleases {
+        read: HashSet::new(),
+        id_memos: false,
+    };
+    let Some(calls) = fn_calls(&root.join(SESSION_SWITCH_FILE), "reset") else {
+        return out;
+    };
+    for call in calls {
+        let segs: Vec<&str> = call.split("::").collect();
+        let Some(f) = segs.last() else { continue };
+        if *f == "release_thread_memos" {
+            out.id_memos = true;
+            continue;
+        }
+        // `crate::a::b::f`: slean-lean's src/a/b.rs (or src/a/b/mod.rs)
+        if segs.first() != Some(&"crate") || segs.len() < 3 {
+            continue;
+        }
+        let dir = segs[1..segs.len() - 1].join("/");
+        for file in [
+            format!("ports/slean-lean/src/{dir}.rs"),
+            format!("ports/slean-lean/src/{dir}/mod.rs"),
+        ] {
+            let Some(body) = fn_body_text(&root.join(&file), f) else {
+                continue;
+            };
+            for g in tls.iter().filter(|g| g.file == file) {
+                let reads = body
+                    .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                    .any(|w| w == g.name);
+                if reads {
+                    out.read.insert((g.file.clone(), g.name.clone()));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The paths of the functions that the function `name` of the Rust file at `path` calls (`a::b::f`
+/// for `a::b::f(…)`).
+fn fn_calls(path: &Path, name: &str) -> Option<Vec<String>> {
+    struct Calls(Vec<String>);
+    impl<'ast> Visit<'ast> for Calls {
+        fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
+            if let syn::Expr::Path(p) = &*c.func {
+                let path = p
+                    .path
+                    .segments
+                    .iter()
+                    .map(|s| s.ident.to_string())
+                    .collect::<Vec<_>>()
+                    .join("::");
+                self.0.push(path);
+            }
+            visit::visit_expr_call(self, c);
+        }
+    }
+    let file = syn::parse_file(&std::fs::read_to_string(path).ok()?).ok()?;
+    let f = file.items.iter().find_map(|i| match i {
+        syn::Item::Fn(f) if f.sig.ident == name => Some(f),
+        _ => None,
+    })?;
+    let mut calls = Calls(Vec::new());
+    calls.visit_block(&f.block);
+    Some(calls.0)
+}
+
+/// The text of the body of the function `name` of the Rust file at `path`, anywhere in it.
+fn fn_body_text(path: &Path, name: &str) -> Option<String> {
+    struct Find<'n>(&'n str, Option<String>);
+    impl<'ast> Visit<'ast> for Find<'_> {
+        fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
+            if f.sig.ident == self.0 && self.1.is_none() {
+                self.1 = Some(f.block.to_token_stream().to_string());
+            }
+            visit::visit_item_fn(self, f);
+        }
+    }
+    let file = syn::parse_file(&std::fs::read_to_string(path).ok()?).ok()?;
+    let mut find = Find(name, None);
+    find.visit_file(&file);
+    find.1
+}
+
+/// spec 003 FR22: the thread-locals that held Lean objects past their call when
+/// [`object_holders_check`] came, each to move to `slean_rt::session_cache!` (or to class
+/// `thread`); the list only shrinks.
+const OBJECT_HOLDERS_TSV: &str = "specs/044-session-isolated-refs/thread-local-objects.tsv";
+
+/// [`OBJECT_HOLDERS_TSV`]'s lines (`crate<TAB>path<TAB>name`, then anything), comments and blank
+/// lines aside.
+fn read_object_holders(root: &Path) -> Result<HashSet<String>, String> {
+    let path = root.join(OBJECT_HOLDERS_TSV);
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    Ok(text
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+        .map(|l| l.split('\t').take(3).collect::<Vec<_>>().join("\t"))
+        .collect())
+}
+
+/// spec 003 FR22: the types whose values are Lean objects (`lean_obj`'s and `lean_types`' object
+/// views): what a thread-local holding one keeps of the session that made it.
+const LEAN_OBJECT_TYPES: &[&str] = &[
+    "Obj",
+    "Expr",
+    "Name",
+    "Level",
+    "LArray",
+    "LString",
+    "LeanEnvironment",
+    "Syntax",
+    "Exception",
+    "MVarId",
+    "FVarId",
+    "LMVarId",
+    "MetavarContext",
+    "LocalContext",
+    "LocalDecl",
+    "ConstantInfo",
+    "Persistent",
+    "Shared",
+    "Closure",
+    "MessageData",
+];
+
+/// The type through which a value of type `ty` (its text) holds a Lean object: one of
+/// [`LEAN_OBJECT_TYPES`] it names, or a struct or enum of `locals` (its file's, by name: the text
+/// of their fields) whose fields hold one.
+fn lean_holder(
+    ty: &str,
+    locals: &HashMap<String, String>,
+    seen: &mut HashSet<String>,
+) -> Option<String> {
+    for w in ty
+        .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .filter(|w| !w.is_empty())
+    {
+        if LEAN_OBJECT_TYPES.contains(&w) {
+            return Some(w.to_string());
+        }
+        if let Some(fields) = locals.get(w)
+            && seen.insert(w.to_string())
+            && lean_holder(fields, locals, seen).is_some()
+        {
+            return Some(w.to_string());
+        }
+    }
+    None
+}
+
+/// The structs and enums of the Rust file at `path`, anywhere in it, by name: the text of their
+/// fields (empty when the file does not parse).
+fn local_types(path: &Path) -> HashMap<String, String> {
+    struct Types(HashMap<String, String>);
+    impl<'ast> Visit<'ast> for Types {
+        fn visit_item_struct(&mut self, i: &'ast syn::ItemStruct) {
+            self.0
+                .insert(i.ident.to_string(), i.fields.to_token_stream().to_string());
+            visit::visit_item_struct(self, i);
+        }
+        fn visit_item_enum(&mut self, i: &'ast syn::ItemEnum) {
+            let text = i
+                .variants
+                .iter()
+                .map(|v| v.fields.to_token_stream().to_string())
+                .collect::<Vec<_>>()
+                .join(" ");
+            self.0.insert(i.ident.to_string(), text);
+            visit::visit_item_enum(self, i);
+        }
+    }
+    let Ok(src) = std::fs::read_to_string(path) else {
+        return HashMap::new();
+    };
+    let Ok(file) = syn::parse_file(&src) else {
+        return HashMap::new();
+    };
+    let mut t = Types(HashMap::new());
+    t.visit_file(&file);
+    t.0
 }
 
 /// `--write`: appends each item no line classes to its allowlist as a `TODO` line (the file is
@@ -2335,6 +2617,120 @@ mod tests {
             o.failures,
             vec!["unclassified: a\tsub\tCOUNTER\tstatic-mut (engines/a/src/sub.rs:2: u64)"]
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 044 FR3: a thread-local holding Lean objects that the session switch releases needs
+    /// no line: a release function slean-lean's `session::reset` calls reads it, or it is an
+    /// `IdMemo` and the switch calls `release_thread_memos` (positive control: with those calls
+    /// gone from the switch, both fail).
+    #[test]
+    fn a_thread_local_the_session_switch_releases_needs_no_line() {
+        let pack = "thread_local! {\n    static OPEN: std::cell::RefCell<Vec<lean_obj::Obj>> = \
+                    std::cell::RefCell::new(Vec::new());\n    static MEMO: \
+                    std::cell::RefCell<IdMemo<Expr>> = std::cell::RefCell::new(IdMemo::new());\n}\n\
+                    pub fn release_open() {\n    OPEN.with(|o| o.borrow_mut().clear());\n}\n";
+        let session = |calls: &str| format!("fn reset() {{\n{calls}}}\n");
+        let switch = session(
+            "    crate::env::pack::release_open();\n    \
+             slean_rt::containers::id_memo::release_thread_memos();\n",
+        );
+        let dir = tree(
+            "tls-switch",
+            &[
+                ("ports/slean-lean/src/env/pack.rs", pack),
+                ("ports/slean-lean/src/session.rs", &switch),
+            ],
+        );
+        set(
+            &dir,
+            GLOBALS_TSV,
+            "slean-lean\tenv::pack\tOPEN\tthread-local\timmutable\tpacks\n\
+             slean-lean\tenv::pack\tMEMO\tthread-local\timmutable\ta memo\n",
+        );
+        assert_eq!(thread_local_check(&dir).unwrap(), Vec::<String>::new());
+        set(&dir, "ports/slean-lean/src/session.rs", &session(""));
+        let f = thread_local_check(&dir).unwrap();
+        assert_eq!(f.len(), 2, "{f:?}");
+        assert!(
+            f.iter()
+                .all(|m| m.starts_with("Lean objects in a thread-local: slean-lean\tenv::pack\t")),
+            "{f:?}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 003 FR22, spec 044 FR3: a thread-local classed anything but `thread` whose type holds
+    /// a Lean object, directly or through a struct or enum of its file (PERSIST's
+    /// `Box<Persist>`), fails the thread-locals gate unless thread-local-objects.tsv lists it, and
+    /// a line there that lists none fails too (positive controls: a thread-local holding no Lean
+    /// object passes, and so does the holder classed `thread`).
+    #[test]
+    fn a_thread_local_holding_lean_objects_past_its_call_fails_unless_listed() {
+        let src = "struct Persist {\n    arena: Vec<u8>,\n    env: Option<Inner>,\n}\n\
+                   enum Inner {\n    Held(lean_obj::Obj),\n    Empty,\n}\n\
+                   thread_local! {\n    static PERSIST: std::cell::RefCell<Vec<Box<Persist>>> = \
+                   std::cell::RefCell::new(Vec::new());\n    static DEPTH: std::cell::Cell<u32> = \
+                   const { std::cell::Cell::new(0) };\n}\n";
+        let dir = tree("tls-objects", &[("engines/a/src/lib.rs", src)]);
+        set(
+            &dir,
+            GLOBALS_TSV,
+            "a\tcrate\tPERSIST\tthread-local\timmutable\twarm arenas\n\
+             a\tcrate\tDEPTH\tthread-local\timmutable\ta depth\n",
+        );
+        let f = thread_local_check(&dir).unwrap();
+        assert_eq!(f.len(), 1, "{f:?}");
+        assert!(
+            f[0].starts_with("Lean objects in a thread-local: a\tcrate\tPERSIST\tthread-local "),
+            "{f:?}"
+        );
+        assert!(f[0].contains("holds `Persist`"), "{f:?}");
+        // Listed, it passes; a line for a thread-local that holds no Lean object is stale.
+        set(
+            &dir,
+            OBJECT_HOLDERS_TSV,
+            "# the list\na\tcrate\tPERSIST\tPersist\timmutable\na\tcrate\tDEPTH\tObj\timmutable\n",
+        );
+        let f = thread_local_check(&dir).unwrap();
+        assert_eq!(f.len(), 1, "{f:?}");
+        assert!(f[0].starts_with("stale: "), "{f:?}");
+        assert!(f[0].contains("a\tcrate\tDEPTH"), "{f:?}");
+        // A line for an item that is no longer a `thread_local!` at all (moved to a session cache,
+        // or gone) does not fail.
+        set(
+            &dir,
+            OBJECT_HOLDERS_TSV,
+            "a\tcrate\tPERSIST\tPersist\timmutable\na\tcrate\tGONE\tObj\timmutable\n",
+        );
+        set(
+            &dir,
+            GLOBALS_TSV,
+            "a\tcrate\tPERSIST\tthread-local\timmutable\twarm arenas\n\
+             a\tcrate\tDEPTH\tthread-local\timmutable\ta depth\n",
+        );
+        assert_eq!(thread_local_check(&dir).unwrap(), Vec::<String>::new());
+        // Classed `thread` (the call that sets it clears it), it needs no line, and its line is
+        // stale.
+        set(
+            &dir,
+            OBJECT_HOLDERS_TSV,
+            "a\tcrate\tPERSIST\tPersist\timmutable\n",
+        );
+        set(
+            &dir,
+            GLOBALS_TSV,
+            "a\tcrate\tPERSIST\tthread-local\tthread\tthe call's arenas\n\
+             a\tcrate\tDEPTH\tthread-local\timmutable\ta depth\n",
+        );
+        let f = thread_local_check(&dir).unwrap();
+        assert_eq!(f.len(), 1, "{f:?}");
+        assert!(
+            f[0].starts_with("stale: ") && f[0].contains("a\tcrate\tPERSIST"),
+            "{f:?}"
+        );
+        set(&dir, OBJECT_HOLDERS_TSV, "");
+        assert_eq!(thread_local_check(&dir).unwrap(), Vec::<String>::new());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

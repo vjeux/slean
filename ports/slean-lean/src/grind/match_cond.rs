@@ -22,7 +22,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
-use lean_types::{BoxedApi, List, Option as LOption, Prod};
+use lean_types::{BoxedApi, List, Prod};
 
 name! {
     EQ = "Eq",
@@ -112,7 +112,9 @@ fn replace_lhs(e: &Expr, lhs_new: &Expr, ty: Option<&Expr>) -> Option<Expr> {
             return None;
         }
         // `ty?.get!`: the type variable is always made for `HEq` conditions.
-        let ty = ty.cloned().unwrap_or_else(|| Expr::bvar(Nat::small(0)));
+        let ty = ty
+            .cloned()
+            .unwrap_or_else(crate::data::vocab::expr_consts::inst_inhabited_expr);
         return Some(
             [ty, lhs_new.clone(), beta.clone(), rhs.clone()]
                 .into_iter()
@@ -154,7 +156,6 @@ fn replace_lhss(e: &Expr, i: usize, xs: &[Expr], tys: &[Option<Expr>]) -> Expr {
 
 /// `collectMatchCondLhssAndAbstract matchCond`: the condition's closed left-hand sides `args`,
 /// and the condition as a function applied to them.
-#[lean_obj::lean_export("Lean.Meta.Grind.collectMatchCondLhssAndAbstract", boxed)]
 pub fn collect_match_cond_lhss_and_abstract(
     g: &mut GoalM<'_>,
     match_cond: Expr,
@@ -532,7 +533,6 @@ fn prove_false_go(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
 
 /// `tryToProveFalse e`: closes the goal when the true condition `e` cannot hold (each of its
 /// equations is matched by the E-graph).
-#[lean_obj::lean_export("Lean.Meta.Grind.tryToProveFalse", boxed)]
 pub fn try_to_prove_false(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let e2 = e.clone();
     trace_goal(g, CLS_FALSE.get(), |_| Ok(m!(e2.clone())))?;
@@ -661,39 +661,4 @@ pub fn propagate_match_cond_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         try_to_prove_false(g, e)?;
     }
     Ok(())
-}
-
-/// `isMatchCondFalseHyp`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.MatchCond.0.Lean.Meta.Grind.isMatchCondFalseHyp",
-    boxed
-)]
-pub fn entry_is_match_cond_false_hyp(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    is_match_cond_false_hyp(g, &e, None)
-}
-
-/// `isSatisfied`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.MatchCond.0.Lean.Meta.Grind.isSatisfied",
-    boxed
-)]
-pub fn entry_is_satisfied(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    // v4.37's change is gated in `is_satisfied` (`if_else_ge_4_37!`).
-    is_satisfied(g, &e)
-}
-
-/// `mkMatchCondProof?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.MatchCond.0.Lean.Meta.Grind.mkMatchCondProof?",
-    boxed
-)]
-pub fn entry_mk_match_cond_proof_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Expr>> {
-    // v4.37's `isLitValue rhs` check is gated in `mk_proof_go` (`if_ge_4_37!`).
-    Ok(LOption::from_option(mk_match_cond_proof_q(g, &e)?))
-}
-
-/// `isPatternLike`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.MatchCond.0.Lean.Meta.Grind.isPatternLike", boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_is_pattern_like(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    is_pattern_like(g, &e)
 }

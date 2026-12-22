@@ -21,8 +21,8 @@ use lean_types::lean::meta::tactic::bv_decide::external::{SolverResult, SolverRe
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
+use slean_base::sync::OnceLock;
 use std::path::PathBuf;
-use std::sync::OnceLock;
 
 type Res<T> = Result<T, Exception>;
 

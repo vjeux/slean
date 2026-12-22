@@ -33,7 +33,7 @@
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::environment::{PersistentEnvExtensionState, PersistentEnvExtensionStateApi};
-use std::sync::OnceLock;
+use slean_base::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Whether imported states are lazy: off on non-default Lean versions, checked with
@@ -119,7 +119,7 @@ pub fn session_index(idx: usize) -> bool {
 /// The marks a session keeps of the extensions it registered, one set per bitset.
 #[derive(Default)]
 struct SessionMarks {
-    sets: [std::sync::Mutex<std::collections::HashSet<usize>>; 3],
+    sets: [crate::sync::Mutex<std::collections::HashSet<usize>>; 3],
 }
 
 static SESSION_MARKS: lean_obj::session::SessionLocal<SessionMarks> =
@@ -129,7 +129,7 @@ static SESSION_MARKS: lean_obj::session::SessionLocal<SessionMarks> =
 fn session_marks(
     bits: &[AtomicU64; WORDS],
     idx: usize,
-) -> Option<impl std::ops::Deref<Target = std::sync::Mutex<std::collections::HashSet<usize>>>> {
+) -> Option<impl std::ops::Deref<Target = crate::sync::Mutex<std::collections::HashSet<usize>>>> {
     if !session_index(idx) {
         return None;
     }
@@ -142,7 +142,7 @@ fn session_marks(
     };
     struct Set(std::sync::Arc<SessionMarks>, usize);
     impl std::ops::Deref for Set {
-        type Target = std::sync::Mutex<std::collections::HashSet<usize>>;
+        type Target = crate::sync::Mutex<std::collections::HashSet<usize>>;
         fn deref(&self) -> &Self::Target {
             &self.0.sets[self.1]
         }
@@ -255,7 +255,35 @@ pub fn lazy_state(idx: usize, add_imported_fn: Obj, entries: Obj) -> Option<Obj>
     let f = Closure::from_fn_with(vec![add_imported_fn, entries], 1, |caps, _unit| {
         compute(&caps[0], &caps[1])
     });
-    Some(thunk_mk_boxed(Obj::boxed(0), f.into_obj()))
+    let t = thunk_mk_boxed(Obj::boxed(0), f.into_obj());
+    // spec 017 FR54: a snapshot saved later writes it unevaluated ([`keeps_lazy`]).
+    if crate::env::pack_read::keeping_memos() {
+        slean_olean_abi::live::set_lazy_thunk_hook(keeps_lazy);
+        lazy_thunks()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(t.addr());
+    }
+    Some(t)
+}
+
+/// spec 017 FR54: the lazy states made while a snapshot may be saved, by address: a compactor
+/// writes them unevaluated, their closures (over the extension's `addImportedFn` and its imported
+/// entries) with them.
+fn lazy_thunks() -> &'static crate::sync::Mutex<rustc_hash::FxHashSet<usize>> {
+    static S: OnceLock<crate::sync::Mutex<rustc_hash::FxHashSet<usize>>> = OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// Whether the thunk at `addr` is a lazy state [`lazy_state`] made ([`lazy_thunks`]), written by
+/// a snapshot naming its packs (`pack_read::snapshot_packs`: its entries are references; any other
+/// compaction forces it, as before).
+fn keeps_lazy(addr: usize) -> bool {
+    crate::env::pack_read::saving_snapshot()
+        && lazy_thunks()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(&addr)
 }
 
 /// `SLEAN_DEBUG=lazy-import-check`: `lazy` forced at once, compared with `eager` (the loop's state for
@@ -263,7 +291,7 @@ pub fn lazy_state(idx: usize, add_imported_fn: Obj, entries: Obj) -> Option<Obj>
 pub fn check(name: &str, idx: usize, lazy: &Obj, eager: &Obj) {
     let forced = force(idx, lazy.clone());
     if let Some(d) = crate::env::parallel_import::graph_diff(&forced, eager) {
-        eprintln!("slean: lazy-import-check: {name}: the lazy state differs ({d})");
+        slean_base::eprintln!("slean: lazy-import-check: {name}: the lazy state differs ({d})");
     }
 }
 
@@ -305,8 +333,8 @@ pub static LAZY_SCOPED: [AtomicU64; WORDS] = [const { AtomicU64::new(0) }; WORDS
 /// writes that see only a descriptor check its name. Not its address: a descriptor an import image
 /// holds (the closures of an extension registered by an `[init]` declaration) is another object
 /// than the one this process registered.
-pub fn lazy_descrs() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
-    static D: OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> = OnceLock::new();
+pub fn lazy_descrs() -> &'static crate::sync::Mutex<std::collections::HashSet<String>> {
+    static D: OnceLock<crate::sync::Mutex<std::collections::HashSet<String>>> = OnceLock::new();
     D.get_or_init(Default::default)
 }
 

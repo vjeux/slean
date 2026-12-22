@@ -15,7 +15,6 @@ mod ext;
 mod infotree;
 mod infotree_json;
 mod pickle;
-mod pipeline;
 mod serve;
 mod share;
 mod snapshots;
@@ -470,13 +469,12 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
         }
         Input::File { opts, env, path } => {
             // `processFile`: the file is read before the environment is looked up.
-            let at = client_path(&path);
-            let file = lean_types::init::system::file_path::FilePath::mk(LString::new(&at));
+            let file = lean_types::init::system::file_path::FilePath::mk(LString::new(&path));
             let cmd = match slean_init::system::init::system::io::read_file(&file) {
                 Ok(s) => s.as_str().to_string(),
                 Err(e) => {
                     let msg = slean_init::system::init::system::io_error::to_string(e);
-                    return Ok(error_value(&msg.as_str().replace(&at, &path)));
+                    return Ok(error_value(msg.as_str()));
                 }
             };
             if unknown_env(state, &env) {
@@ -495,15 +493,12 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
             if index(&env, state.cmd_states.len()).is_none() {
                 return Ok(error_value("Unknown environment."));
             }
-            let at = client_path(&pickle_to);
-            pickle::pickle_command(&state.cmd_states[i_env(&env, state)], &at)
-                .map_err(|e| client_uncaught(e, &at, &pickle_to))?;
+            pickle::pickle_command(&state.cmd_states[i_env(&env, state)], &pickle_to)
+                .map_err(io_uncaught)?;
             Ok(mk_obj(vec![("env", jnat(&env))]))
         }
         Input::UnpickleEnvironment { unpickle_env_from } => {
-            let at = client_path(&unpickle_env_from);
-            let s = pickle::unpickle_command(&at)
-                .map_err(|e| client_uncaught(e, &at, &unpickle_env_from))?;
+            let s = pickle::unpickle_command(&unpickle_env_from).map_err(io_uncaught)?;
             let id = state.cmd_states.len();
             state.cmd_states.push(s);
             Ok(mk_obj(vec![("env", jnat(&Nat::small(id)))]))
@@ -517,8 +512,7 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
             }
             let i = index(&proof_state, state.proof_states.len()).expect("known");
             let p = state.proof_states[i].clone();
-            let at = client_path(&pickle_to);
-            pickle::pickle_proof(&p, &at).map_err(|e| client_uncaught(e, &at, &pickle_to))?;
+            pickle::pickle_proof(&p, &pickle_to).map_err(io_uncaught)?;
             tactic::create_proof_step_response(state, p, None)
         }
         Input::UnpickleProofState {
@@ -531,9 +525,8 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
             let cmd = env
                 .as_ref()
                 .map(|e| state.cmd_states[i_env(e, state)].clone());
-            let at = client_path(&unpickle_proof_state_from);
-            let p = pickle::unpickle_proof(&at, cmd.as_ref())
-                .map_err(|e| client_uncaught(e, &at, &unpickle_proof_state_from))?;
+            let p = pickle::unpickle_proof(&unpickle_proof_state_from, cmd.as_ref())
+                .map_err(io_uncaught)?;
             tactic::create_proof_step_response(state, p, None)
         }
     }
@@ -570,17 +563,14 @@ pub fn main(args: &[String]) -> i32 {
             eprintln!("usage: slean repl --serve SOCKET");
             return 2;
         };
-        let _ = SERVE_PATH.set(std::path::PathBuf::from(path));
-        slean_frontend::set_up();
-        read_proof_cache();
-        crate::aot::load_from_env();
-        slean_olean_abi::externs::set_olean_read_hook(crate::aot::note_import);
-        let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
-        return lean_obj::lean_main::run_lean_main_with_args(
-            cargs,
-            crate::verify_batch::init,
-            serve_main,
-        );
+        // (no Lean code runs in the server: each session has a worker process, spec 034 FR13)
+        return match serve::serve(std::path::Path::new(path)) {
+            Ok(()) => 0,
+            Err(Uncaught(m)) => {
+                eprintln!("uncaught exception: {m}");
+                1
+            }
+        };
     }
     // spec 034 FR11: the requests are checked in a worker process (`--worker`) behind a process
     // that runs no Lean code, so that an isolated request can crash its checker.
@@ -591,7 +581,7 @@ pub fn main(args: &[String]) -> i32 {
     read_proof_cache();
     // Native code of the packages, as the frontend loads it (spec 015 FR4).
     crate::aot::load_from_env();
-    slean_olean_abi::externs::set_olean_read_hook(crate::aot::note_import);
+    slean_olean_abi::externs::set_module_read_hook(crate::aot::note_import);
     let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
     lean_obj::lean_main::run_lean_main_with_args(cargs, crate::verify_batch::init, repl_main)
 }
@@ -600,6 +590,38 @@ pub fn main(args: &[String]) -> i32 {
 /// elaborated; nothing is written).
 fn read_proof_cache() {
     slean_lean::elab::proof_cache::set_read_only();
+}
+
+/// The read-eval-print loop (`repl.loop`) on the process's stdin and stdout. A request starts once the
+/// one before it was answered, as in the reference REPL (spec 034 FR16): what it does to the world, and
+/// what it finds there, is what the order it was sent in says. (Requests are read as they come, so
+/// that a client that sends many at once is not held up.)
+fn repl_loop(state: &mut State) -> Result<(), Uncaught> {
+    let (tx, rx) = slean_base::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut r = std::io::BufReader::new(std::io::stdin());
+        loop {
+            let q = get_lines(&mut r).map_err(|e| e.to_string());
+            let last = q.as_ref().map_or(true, String::is_empty);
+            if tx.send(q).is_err() || last {
+                return;
+            }
+        }
+    });
+    for q in rx {
+        let q = q.map_err(Uncaught)?;
+        if q.is_empty() {
+            break;
+        }
+        if q.starts_with('#') || q.starts_with("--") {
+            continue;
+        }
+        let j = run_input(state, parse(&q)?)?;
+        let mut out = std::io::stdout().lock();
+        let _ = write!(out, "{}\n\n", pretty(&j));
+        let _ = out.flush();
+    }
+    Ok(())
 }
 
 /// The reference REPL's `main`: `initSearchPath (← Lean.findSysroot)`, then the loop. An
@@ -612,8 +634,7 @@ fn repl_main(_args: Obj) -> Result<Obj, Obj> {
     slean_lean::data::util::path::init_search_path(sysroot, lean_types::List::nil())
         .map_err(|e| e.into_obj())?;
     let mut state = State::default();
-    // spec 034 FR6: requests read ahead, independent ones checked in parallel.
-    match pipeline::repl_loop(&mut state) {
+    match repl_loop(&mut state) {
         Ok(()) if ext::abandoned() => {
             // A computation stopped at its time limit that never stopped is still running; the
             // runtime would wait for it at exit (spec 034 FR9).
@@ -694,55 +715,4 @@ pub(crate) fn decode_command(j: &Json) -> Result<(CommandOptions, Option<Nat>, S
     };
     let opts = s.options()?;
     Ok((opts, s.opt("env", Fields::nat)?, s.string("cmd")?))
-}
-
-/// The socket of `slean repl --serve`.
-static SERVE_PATH: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
-
-/// `slean repl --serve SOCKET`'s `main`: the search path, then the sessions (spec 034 FR6).
-fn serve_main(_args: Obj) -> Result<Obj, Obj> {
-    let sysroot = sysroot().map_err(|e| {
-        slean_init::system::init::system::io_error::user_error(LString::new(&e)).into_obj()
-    })?;
-    slean_lean::data::util::path::init_search_path(sysroot, lean_types::List::nil())
-        .map_err(|e| e.into_obj())?;
-    let path = SERVE_PATH.get().cloned().unwrap_or_default();
-    match serve::serve(&path) {
-        Ok(()) => Ok(Obj::boxed(0)),
-        Err(Uncaught(msg)) => Err(slean_init::system::init::system::io_error::user_error(
-            LString::new(&msg),
-        )
-        .into_obj()),
-    }
-}
-
-thread_local! {
-    /// The directory of a shared server session's client (`slean repl --serve`), against which
-    /// the files its requests name are found; none for a session of the process's own.
-    static CLIENT_DIR: std::cell::RefCell<Option<std::path::PathBuf>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-/// Sets this thread's session's client directory (repl/serve.rs).
-pub(crate) fn set_client_dir(dir: Option<std::path::PathBuf>) {
-    CLIENT_DIR.with(|d| *d.borrow_mut() = dir);
-}
-
-/// A file a request names, as its client means it: a relative one against the client's
-/// directory in a shared server session (spec 034 FR6), else as it is.
-fn client_path(p: &str) -> String {
-    CLIENT_DIR.with(|d| match d.borrow().as_ref() {
-        Some(dir) if std::path::Path::new(p).is_relative() => dir.join(p).display().to_string(),
-        _ => p.to_string(),
-    })
-}
-
-/// An IO error about the file `at` as an uncaught exception, naming the file as the request did.
-fn client_uncaught(
-    e: lean_types::init::system::io_error::Error,
-    at: &str,
-    named: &str,
-) -> Uncaught {
-    let Uncaught(m) = io_uncaught(e);
-    Uncaught(if at == named { m } else { m.replace(at, named) })
 }

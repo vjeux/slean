@@ -51,7 +51,6 @@ pub fn entry_nc_modify_ring(m: &mut NonCommRingM<'_>, f: lean_obj::Obj) -> Res<(
 }
 
 /// `getTermNonCommRingId? e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getTermNonCommRingId?", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_term_non_comm_ring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
     let s = get_prime(g)?;
     let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_nc_ring_id());
@@ -61,7 +60,6 @@ pub fn get_term_non_comm_ring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<N
 }
 
 /// `setTermNonCommRingId e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.setTermNonCommRingId", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn set_term_non_comm_ring_id(m: &mut NonCommRingM<'_>, e: Expr) -> Res<()> {
     let id = m.ctx().ring_id().clone();
     if let Some(id2) = get_term_non_comm_ring_id_q(m.inner_mut(), &e)?
@@ -119,7 +117,6 @@ pub fn entry_nc_modify_semiring(m: &mut NonCommSemiringM<'_>, f: lean_obj::Obj) 
 }
 
 /// `getTermNonCommSemiringId? e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getTermNonCommSemiringId?", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_term_non_comm_semiring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
     let s = get_prime(g)?;
     let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_nc_semiring_id());
@@ -129,7 +126,6 @@ pub fn get_term_non_comm_semiring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOpti
 }
 
 /// `setTermNonCommSemiringId e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.setTermNonCommSemiringId", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn set_term_non_comm_semiring_id(m: &mut NonCommSemiringM<'_>, e: Expr) -> Res<()> {
     let id = m.ctx().semiring_id().clone();
     if let Some(id2) = get_term_non_comm_semiring_id_q(m.inner_mut(), &e)?

@@ -134,7 +134,7 @@ fn lean_files(p: &std::path::Path, out: &mut Vec<PathBuf>) -> Result<(), String>
 }
 
 /// Runs `cmd` with a time limit; `None` when it timed out (and was killed).
-fn output_with_timeout(
+pub(crate) fn output_with_timeout(
     mut cmd: Command,
     timeout: Duration,
 ) -> Result<Option<std::process::Output>, String> {

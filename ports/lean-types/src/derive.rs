@@ -41,6 +41,10 @@ pub trait JsonRt {
     fn set_obj_val(j: Json, k: &str, v: Json) -> Json;
     /// `String.toName s`.
     fn string_to_name(s: &LString) -> Name;
+    /// `Lean.SubExpr.Pos.toString p`.
+    fn pos_to_string(p: &Nat) -> LString;
+    /// `Lean.SubExpr.Pos.fromString? s`.
+    fn pos_from_string(s: &LString) -> Result<Nat, LString>;
     /// A `NameMap α` with `pairs` inserted in order into `∅` (`Name.quickCmp`): its object.
     fn name_map_of_pairs(pairs: Vec<(Name, lean_obj::Obj)>) -> lean_obj::Obj;
     /// `dt.toISO8601String` of a `Std.Time.DateTime`.
@@ -331,6 +335,18 @@ impl FromJson for crate::lean::expr::MVarId {
         Ok(<Self as crate::lean::expr::MVarIdApi>::mk(
             Name::from_json::<R>(j)?,
         ))
+    }
+}
+/// Lean/SubExpr.lean: `toJson ∘ Pos.toString`, `fromJson? j >>= Pos.fromString?`.
+impl ToJson for crate::lean::sub_expr::Pos {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        Json::str(R::pos_to_string(self.view()))
+    }
+}
+impl FromJson for crate::lean::sub_expr::Pos {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        let path = LString::from_json::<R>(j)?;
+        R::pos_from_string(&path).map(|n| Self::from_obj(n.into_obj()))
     }
 }
 /// `p.toString`, `FilePath.mk <$> Json.getStr? j`.
@@ -685,11 +701,34 @@ pub trait ReprRt {
     /// The instance object `decl` (a `Repr` of a field's type: spec 002 FR17, the instance Lean's
     /// deriving handler chose for the field, read from the derived function's kernel value, when
     /// lean-derive has no Rust `Repr` for the field's type: a `def`'s, `Day.Ordinal`'s).
-    fn inst(decl: &'static str) -> lean_obj::Obj;
+    fn inst(decl: ReprInst) -> lean_obj::Obj;
+}
+
+/// The instance objects derived `Repr`s name (`inst = "Std.Time.Day.instReprOrdinal"`), each with its
+/// arguments, `_` for what no identifier has. A derive that names another one does not compile, nor does
+/// a [`ReprRt::inst`] that lacks one.
+#[allow(non_camel_case_types)]
+#[derive(Clone, Copy, Debug)]
+pub enum ReprInst {
+    Std_Time_Day_instReprOrdinal,
+    Std_Time_Hour_instReprOrdinal,
+    Std_Time_Internal_Bounded_instRepr_int_0_int_365,
+    Std_Time_Internal_Bounded_instRepr_int_1_int_365,
+    Std_Time_Millisecond_instReprOffset,
+    Std_Time_Minute_instReprOrdinal,
+    Std_Time_Month_instReprOrdinal,
+    Std_Time_Nanosecond_instReprOrdinal,
+    Std_Time_Nanosecond_instReprSpan,
+    Std_Time_Second_instReprOffset,
+    Std_Time_Second_instReprOrdinal_true,
+    Std_Time_Week_Aligned_instReprOrdinal,
+    Std_Time_Weekday_instReprOrdinal,
+    Std_Time_Year_instReprOffset,
+    Std_Time_instReprDuration_1,
 }
 
 /// ` α inst x` (with `prec`, `reprPrec`) through the instance object `decl` (`ReprRt::inst`).
-pub fn repr_via<R: ReprRt>(decl: &'static str, x: &lean_obj::Obj, prec: u64) -> Format {
+pub fn repr_via<R: ReprRt>(decl: ReprInst, x: &lean_obj::Obj, prec: u64) -> Format {
     let f = lean_obj::closure::Closure::cast_ref(&R::inst(decl))
         .apply2(x.clone(), Nat::from_u64(prec).into_obj());
     <Format as lean_obj::Value>::from_obj(f)

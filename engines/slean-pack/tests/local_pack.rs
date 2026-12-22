@@ -1,11 +1,11 @@
 //! spec 017 DEC-13: local package pack compaction, module-override deduplication, record
-//! preservation (`PartHashes`, `ProofCache`, `LakeTraces`), auto-compaction past 64 overlays,
+//! preservation (`PartHashes`, `LakeTraces`; no `ProofCache`), which file of a module is the module,
 //! incremental tiny-overlay flushing, and memory-budget spilling.
 
 use slean_olean::image::{Image, Part};
 use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
 use slean_pack::lake_traces::{self, Record, Records};
-use slean_pack::local_pack::{self, COMPACT_THRESHOLD};
+use slean_pack::local_pack;
 use slean_pack::mem_store::{FlushOutcome, MemPackStore};
 use slean_pack::raw::Pack;
 use slean_pack::{adapter, records};
@@ -94,7 +94,7 @@ fn make_module_pack(
 }
 
 /// spec 017 DEC-13: cold merge produces one `<Pkg>.package.slean` holding all modules, their
-/// `PartHashes`, merged `ProofCache`, and `LakeTraces`; a subsequent overlay compaction replaces
+/// `PartHashes` and `LakeTraces` (no `ProofCache`); a subsequent overlay compaction replaces
 /// the shadowed module without duplicating it and prunes loose overlays + empty subdirectories.
 #[test]
 fn local_pack_compacts_overlays_with_override_dedup_and_preserves_records() {
@@ -171,10 +171,12 @@ fn local_pack_compacts_overlays_with_override_dedup_and_preserves_records() {
         adapter::part_hashes_of(&pkg2, row_c).unwrap(),
         vec![(".olean", c_hash)]
     );
-    // Verify proof cache merged with newer entry winning on duplicate key `k2`.
-    let pc = adapter::proof_cache(&pkg2).unwrap();
-    assert_eq!(records::proof_cache_find(pc, &k1), Some(&b"p1"[..]));
-    assert_eq!(records::proof_cache_find(pc, &k2), Some(&b"new"[..]));
+    // spec 017 FR61: no proof-term cache entry, which the modules' packs held, in the package
+    // pack (the cache's entries are the machine's local cache's).
+    assert!(adapter::proof_cache(&pkg2).is_none());
+    assert!(
+        adapter::proof_cache(&p_a).is_some_and(|pc| records::proof_cache_find(pc, &k1).is_some())
+    );
     // Verify LakeTraces updated cleanly.
     let traces2 = lake_traces::read_pack(&stats2.pack_path).unwrap();
     assert_eq!(traces2["Pkg/lib/lean/Pkg/A.trace"].data, b"ta");
@@ -185,45 +187,6 @@ fn local_pack_compacts_overlays_with_override_dedup_and_preserves_records() {
         let files = adapter::module_files_of(&pkg2, row).unwrap();
         assert_eq!(files.len(), 1);
     }
-
-    let _ = std::fs::remove_dir_all(&lib);
-}
-
-/// spec 017 DEC-13 item 2: auto-compaction skips `<= 64` loose overlays and triggers at `65`.
-#[test]
-fn auto_compact_triggers_past_threshold_64() {
-    let lib = tmp_dir("threshold");
-    std::fs::create_dir_all(lib.join("M")).unwrap();
-    for i in 0..COMPACT_THRESHOLD {
-        let dotted = format!("M.Mod{i}");
-        let (raw, _) = make_module_pack(&dotted, (i % 200) as u8, None, None);
-        std::fs::write(lib.join(format!("M/Mod{i}.slean")), raw).unwrap();
-    }
-    assert_eq!(
-        local_pack::list_loose_overlays(&lib).len(),
-        COMPACT_THRESHOLD
-    );
-    assert!(
-        local_pack::maybe_auto_compact(&lib, "M", COMPACT_THRESHOLD)
-            .unwrap()
-            .is_none(),
-        "<= 64 overlays must not trigger auto-compaction"
-    );
-
-    // 65th overlay triggers compaction!
-    let (raw65, _) = make_module_pack("M.Mod64", 65, None, None);
-    std::fs::write(lib.join("M/Mod64.slean"), raw65).unwrap();
-    let stats = local_pack::maybe_auto_compact(&lib, "M", COMPACT_THRESHOLD)
-        .unwrap()
-        .expect("65 overlays must trigger auto-compaction");
-    assert_eq!(stats.overlays_compacted, COMPACT_THRESHOLD + 1);
-    assert!(local_pack::list_loose_overlays(&lib).is_empty());
-    assert!(!lib.join("M").exists(), "empty subdir pruned");
-    let pkg = adapter::open_mapped(&stats.pack_path).unwrap();
-    assert_eq!(
-        adapter::module_names(&pkg).unwrap().len(),
-        COMPACT_THRESHOLD + 1
-    );
 
     let _ = std::fs::remove_dir_all(&lib);
 }
@@ -335,27 +298,15 @@ fn mem_store_spills_largest_package_above_memory_cap() {
     let _ = std::fs::remove_dir_all(&lib);
 }
 
-/// spec 017 FR61, DEC-13: auto-compaction leaves CDN-backed `cdn.package.slean` packages untouched,
-/// and `compact_package` tolerates an unreadable/truncated loose overlay without losing healthy
-/// modules.
+/// spec 017 FR61, DEC-13: `compact_package` tolerates an unreadable or truncated loose overlay
+/// without losing healthy modules.
 #[test]
-fn compact_skips_cdn_packages_and_unreadable_overlays() {
+fn compact_skips_unreadable_overlays() {
     let lib = tmp_dir("cdn-and-corrupt");
     std::fs::create_dir_all(lib.join("P")).unwrap();
     let (raw, _) = make_module_pack("P.Good", 1, None, None);
     std::fs::write(lib.join("P/Good.slean"), &raw).unwrap();
     std::fs::write(lib.join("P/Truncated.slean"), b"not a valid pack").unwrap();
-
-    // CDN-backed package must never be auto-compacted into a competing `<Pkg>.package.slean`.
-    let cdn = lib.join("cdn.package.slean");
-    std::fs::write(&cdn, b"cdn").unwrap();
-    assert!(
-        local_pack::maybe_auto_compact(&lib, "P", 0)
-            .unwrap()
-            .is_none()
-    );
-    assert!(!local_pack::package_pack_path(&lib, "P").exists());
-    std::fs::remove_file(&cdn).unwrap();
 
     // Direct compaction merges the healthy module and skips (without deleting) the corrupt overlay.
     let stats = local_pack::compact_package(&lib, "P", &[], &Records::new()).unwrap();
@@ -371,7 +322,8 @@ fn compact_skips_cdn_packages_and_unreadable_overlays() {
 /// spec 017 FR61, FR62, DEC-13: `compact_package` merges `SectionKind::Ilean` alongside
 /// `LakeTraces` in trailing `[Ilean, LakeTraces]` order, drops shadowed modules' `.ilean`s on
 /// re-compaction, and serves both `.ilean` and `.trace` reads directly from `<Pkg>.package.slean`
-/// (with loose `<Mod>.slean` overlays taking precedence over `<Pkg>.package.slean`).
+/// (with loose `<Mod>.slean` overlays taking precedence over `<Pkg>.package.slean`), those of a module
+/// whose name holds a `.` (`MyPkg.«B.1»`, FR45) under its own file names.
 #[test]
 fn compact_package_preserves_ilean_and_lake_traces_and_serves_both() {
     let ws = tmp_dir("ilean-merge");
@@ -404,7 +356,7 @@ fn compact_package_preserves_ilean_and_lake_traces_and_serves_both() {
                 slean_pack::ilean::module_section(dotted, ilean_json),
             ];
             let raw = adapter::module_pack(dotted, &img, None, extra).unwrap();
-            let rel = dotted.replace('.', "/");
+            let rel = slean_base::modname::stem(dotted);
             let dst = lib.join(format!("{rel}.slean"));
             std::fs::create_dir_all(dst.parent().unwrap()).unwrap();
             std::fs::write(&dst, &raw).unwrap();
@@ -427,9 +379,9 @@ fn compact_package_preserves_ilean_and_lake_traces_and_serves_both() {
         };
 
     let ilean_a_v1 = br#"{"version":4,"module":"MyPkg.A","references":{}}"#;
-    let ilean_b = br#"{"version":4,"module":"MyPkg.B","references":{}}"#;
+    let ilean_b = br#"{"version":4,"module":"MyPkg.B.1","references":{}}"#;
     write_mod_with_ilean_and_trace("MyPkg.A", 1, ilean_a_v1, b"trace-a-v1");
-    write_mod_with_ilean_and_trace("MyPkg.B", 2, ilean_b, b"trace-b");
+    write_mod_with_ilean_and_trace("MyPkg.«B.1»", 2, ilean_b, b"trace-b");
 
     // Compact into MyPkg.package.slean: loose overlays are deleted, both .ilean and .trace are
     // served directly from MyPkg.package.slean!
@@ -438,9 +390,9 @@ fn compact_package_preserves_ilean_and_lake_traces_and_serves_both() {
     assert!(local_pack::list_loose_overlays(&lib).is_empty());
 
     let path_a_ilean = lib.join("MyPkg/A.ilean");
-    let path_b_ilean = lib.join("MyPkg/B.ilean");
+    let path_b_ilean = lib.join("MyPkg/B.1.ilean");
     let path_a_trace = lib.join("MyPkg/A.trace");
-    let path_b_trace = lib.join("MyPkg/B.trace");
+    let path_b_trace = lib.join("MyPkg/B.1.trace");
 
     assert_eq!(
         slean_pack::ilean::get(&path_a_ilean).as_deref(),
@@ -490,7 +442,7 @@ fn compact_package_preserves_ilean_and_lake_traces_and_serves_both() {
 }
 
 /// spec 017 FR61, DEC-13: mixed `/` and `\` Windows separators match `package_of_slean`, and
-/// `compact_package` invalidates `adapter::DIR_PACKS_CACHE` before renaming `<Pkg>.package.slean`
+/// `compact_package` drops the packs `adapter` opened before renaming `<Pkg>.package.slean`
 /// so cached mapped handles never block atomic replacement or overlay deletion on Windows.
 #[test]
 fn windows_mixed_separators_and_cached_dir_packs_compact_cleanly() {
@@ -518,7 +470,7 @@ fn windows_mixed_separators_and_cached_dir_packs_compact_cleanly() {
     let s1 = local_pack::compact_package(&lib, "Proj", &[&p1], &Records::new()).unwrap();
     assert_eq!(s1.in_memory_merged, 1);
 
-    // Populate `adapter::DIR_PACKS_CACHE` with a mapped handle on `Proj.package.slean`.
+    // Have `adapter` map `Proj.package.slean`.
     assert!(adapter::held_part_file(&lib.join("Proj/A.olean")).is_some());
 
     // Now write an overlay and re-compact: `compact_package` must evict cached mapped handles
@@ -547,6 +499,72 @@ fn served_hash(lib: &std::path::Path, pkg: &str, dotted: &str) -> Option<u64> {
     adapter::part_hashes_of(&pack, row)?
         .first()
         .map(|(_, h)| *h)
+}
+
+/// spec 017 FR61: a compaction with nothing to merge (no overlay, no in-memory module, no records:
+/// another process's compaction merged and removed them first) leaves the package pack as it is,
+/// rather than writing the same pack again.
+#[test]
+fn a_compaction_with_nothing_to_merge_leaves_the_package_pack() {
+    let lib = tmp_dir("nothing");
+    let (a_bytes, _) = make_module_pack("Pkg.A", 1, None, Some(b"ta"));
+    let p_a = Pack::open(Arc::new(a_bytes)).unwrap();
+    let first = local_pack::compact_package(&lib, "Pkg", &[&p_a], &Records::new()).unwrap();
+    let before = std::fs::metadata(&first.pack_path).unwrap();
+    let again = local_pack::compact_package(&lib, "Pkg", &[], &Records::new()).unwrap();
+    let after = std::fs::metadata(&again.pack_path).unwrap();
+    assert_eq!(again.bytes_written, 0);
+    assert_eq!(again.overlays_compacted, 0);
+    assert_eq!(
+        (before.len(), before.modified().ok()),
+        (after.len(), after.modified().ok()),
+        "the same file, untouched"
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        assert_eq!(
+            before.ino(),
+            after.ino(),
+            "not written again under the same name"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&lib);
+}
+
+/// spec 017 FR61: a module overlay of a Lake package is renamed into place under its package's
+/// compaction lock, held shared: while a compaction holds it (exclusive, from its listing to its
+/// removal of the overlays it merged), the rename waits, so the compaction never removes a rebuild
+/// renamed in after its check; the write completes once the compaction lets go.
+#[test]
+fn an_overlay_write_waits_for_a_compaction_s_removals() {
+    let ws = tmp_dir("overlay-lock");
+    let lib = ws.join("P/.lake/build/lib/lean");
+    std::fs::create_dir_all(lib.join("P")).unwrap();
+    let overlay = lib.join("P/M.slean");
+    std::fs::write(&overlay, b"v1").unwrap();
+    // A compaction's lock (`lock_package`'s file beside `P.package.slean`), held exclusive.
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(lib.join("P.package.slean.lock"))
+        .unwrap();
+    lock.lock().unwrap();
+    let writer = {
+        let overlay = overlay.clone();
+        std::thread::spawn(move || slean_pack::local_pack::atomic_write(&overlay, b"v2"))
+    };
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert_eq!(
+        std::fs::read(&overlay).unwrap(),
+        b"v1",
+        "the rename waits for the compaction"
+    );
+    lock.unlock().unwrap();
+    writer.join().unwrap().unwrap();
+    assert_eq!(std::fs::read(&overlay).unwrap(), b"v2");
+    let _ = std::fs::remove_dir_all(&ws);
 }
 
 /// spec 017 FR61: compactions of one package running at once (two Lake processes, each past the
@@ -717,4 +735,212 @@ fn a_module_written_into_a_directory_a_compaction_pruned_is_written() {
     assert_eq!(served_hash(&lib, "Q", "Q.Sub.B"), Some(b_hash));
     assert_eq!(served_hash(&lib, "Q", "Q.A"), Some(a_hash));
     let _ = std::fs::remove_dir_all(&lib);
+}
+
+/// spec 015 FR4, spec 017 FR50: a module part's hash where a pack holds it (`held_part_hash`, the
+/// key slean's ahead-of-time libraries record for a module's IR) is Lake's hash of the part: the
+/// same in the module's own pack and once that pack is compacted into its package pack. The
+/// package pack's identity (`held_part_identity`, the key before) changes with the compaction, so
+/// every module of a compacted package (Mathlib's) was stale in its library and it never loaded.
+/// slean-ir's IR hash of a held module (`held_ir_hash`, its pack looked up once) is that hash.
+#[test]
+fn a_held_parts_hash_survives_compaction_into_its_package_pack() {
+    let lib = tmp_dir("held-hash");
+    let (a_bytes, a_hash) = make_module_pack("Pkg.A", 1, None, None);
+    let (b_bytes, b_hash) = make_module_pack("Pkg.B", 2, None, None);
+    std::fs::create_dir_all(lib.join("Pkg")).unwrap();
+    std::fs::write(lib.join("Pkg/A.slean"), &a_bytes).unwrap();
+    std::fs::write(lib.join("Pkg/B.slean"), &b_bytes).unwrap();
+    let a = lib.join("Pkg/A.olean");
+    let b = lib.join("Pkg/B.olean");
+    assert_eq!(adapter::held_part_hash(&a), Some(a_hash));
+    assert_eq!(adapter::held_part_hash(&b), Some(b_hash));
+    // A part the module has no record of (no `.ir` in this pack).
+    assert_eq!(adapter::held_part_hash(&lib.join("Pkg/A.ir")), None);
+    let loose = adapter::held_part_identity(&a).unwrap();
+    assert_eq!(adapter::held_ir_hash(&a), Some(a_hash.to_string()));
+
+    let stats = local_pack::compact_package(&lib, "Pkg", &[], &Records::new()).unwrap();
+    assert_eq!(stats.overlays_compacted, 2);
+    assert!(!lib.join("Pkg/A.slean").exists());
+    assert_eq!(adapter::held_part_hash(&a), Some(a_hash));
+    assert_eq!(adapter::held_part_hash(&b), Some(b_hash));
+    assert_ne!(adapter::held_part_identity(&a).unwrap(), loose);
+    assert_eq!(adapter::held_ir_hash(&b), Some(b_hash.to_string()));
+    let _ = std::fs::remove_dir_all(&lib);
+}
+
+/// spec 017 FR45: modules whose names have a component with a `.` (`Fc.Arxiv.«2607.27197»`) or
+/// of digits only (`Fc.ErdosProblems.«103»`) keep their names through module packs, their
+/// overlays' paths, sequential subset builds' flushes and the compaction that merges them: the
+/// package pack holds every module built, each found by its key in either spelling (a key split
+/// at every `.` wrote `Fc/Arxiv/2607.slean` and found no `Fc.Arxiv.«2607.27197»`; a module pack
+/// stored `103` as a number, which no reader asking for the string found).
+#[test]
+fn modules_with_dots_and_digits_in_their_names_survive_packs_and_compaction() {
+    use slean_base::modname;
+    let lib = tmp_dir("guillemets");
+    let store = MemPackStore::with_budget(64 * 1024 * 1024);
+    let dotted = modname::join(&["Fc", "Arxiv", "2607.27197"]);
+    let digits = modname::join(&["Fc", "ErdosProblems", "103"]);
+    assert_eq!(dotted, "Fc.Arxiv.«2607.27197»");
+    // A first subset build: `Fc.Base` and the module of digits, flushed as the package pack.
+    for (key, tag) in [("Fc.Base", 1u8), (digits.as_str(), 2)] {
+        let (raw, _) = make_module_pack(key, tag, None, None);
+        store.put_module(&lib, "fc", key, raw).unwrap();
+    }
+    store.flush_all().unwrap();
+    let pkg = local_pack::package_pack_path(&lib, "fc");
+    assert!(pkg.is_file());
+    // A second subset build of the dotted module alone: a small edit, an overlay at its path.
+    let (raw, _) = make_module_pack(&dotted, 3, None, None);
+    store.put_module(&lib, "fc", &dotted, raw).unwrap();
+    store.flush_all().unwrap();
+    let overlay = lib.join("Fc").join("Arxiv").join("2607.27197.slean");
+    assert!(overlay.is_file(), "the overlay at the module's own path");
+    assert_eq!(
+        slean_pack::mem_store::module_slean_path(&lib, &dotted),
+        overlay
+    );
+    assert!(matches!(
+        slean_pack::held::find(&lib, &dotted),
+        Some(slean_pack::held::Held::Own(p)) if p == overlay
+    ));
+    // Compacted: every module of both builds, by its key and by Lean's spelling of its name.
+    local_pack::compact_package(&lib, "fc", &[], &Records::new()).unwrap();
+    assert!(!overlay.exists(), "merged and removed");
+    let pack = adapter::open_mapped(&pkg).unwrap();
+    let mut names = adapter::module_names(&pack).unwrap();
+    names.sort();
+    assert_eq!(
+        names,
+        ["Fc.Arxiv.«2607.27197»", "Fc.Base", "Fc.ErdosProblems.103"]
+    );
+    for key in [
+        dotted.as_str(),
+        digits.as_str(),
+        "Fc.ErdosProblems.«103»",
+        "Fc.Base",
+    ] {
+        assert!(adapter::module_row_in(&pack, key).is_some(), "{key}");
+        assert!(
+            matches!(
+                slean_pack::held::find(&lib, key),
+                Some(slean_pack::held::Held::Package(p)) if p == pkg
+            ),
+            "{key}"
+        );
+    }
+    assert!(adapter::module_row_in(&pack, "Fc.Arxiv.2607.27197").is_none());
+    let _ = std::fs::remove_dir_all(&lib);
+}
+
+/// spec 017 FR48: a module is named by the same content (Lake's hashes of its part files,
+/// `held::contents`: what a proof-term cache entry names each of its imports by) in its own module
+/// pack and in the package pack a merge puts it in, whose file is another; a file that is no pack
+/// names none, nor one that is another pack than the one read there.
+#[test]
+fn a_module_s_contents_outlive_the_merge_into_a_package_pack() {
+    use slean_pack::held::{self, Contents};
+    let dir = tmp_dir("contents");
+    let (a_bytes, _) = make_module_pack("Pkg.A", 1, None, None);
+    let (b_bytes, _) = make_module_pack("Pkg.B", 2, None, None);
+    let a_path = dir.join("A.slean");
+    std::fs::write(&a_path, &a_bytes).unwrap();
+    let p_a = Pack::open(Arc::new(a_bytes)).unwrap();
+    let p_b = Pack::open(Arc::new(b_bytes)).unwrap();
+    assert!(held::contents(&a_path, p_b.content_id).is_none());
+    let Some(Contents::Module { name, hashes }) = held::contents(&a_path, p_a.content_id) else {
+        panic!("a module pack's contents");
+    };
+    assert_eq!(name, "Pkg.A");
+    assert!(!hashes.is_empty());
+
+    let lib = tmp_dir("contents-lib");
+    let stats = local_pack::compact_package(&lib, "Pkg", &[&p_a, &p_b], &Records::new()).unwrap();
+    let package = Pack::open(Arc::new(std::fs::read(&stats.pack_path).unwrap())).unwrap();
+    let Some(Contents::Package(map)) = held::contents(&stats.pack_path, package.content_id) else {
+        panic!("a package pack's contents");
+    };
+    assert_eq!(map.len(), 2);
+    assert_eq!(map.get("Pkg.A"), Some(&hashes));
+    assert!(map.get("Pkg.B").is_some_and(|b| *b != hashes));
+
+    let other = dir.join("other.slean");
+    std::fs::write(&other, b"not a pack").unwrap();
+    assert!(held::contents(&other, [0; 32]).is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&lib);
+}
+
+/// spec 017 DEC-12: of the files holding a module, the last written is the module, for every reader:
+/// its `.olean` files, else its own `.slean`, else its package's pack; and once its outputs are
+/// removed to build it again, none is, its version in the package's pack neither.
+#[test]
+fn the_last_written_of_a_module_s_files_is_the_module() {
+    use slean_pack::held::{self, Held};
+    let lib = tmp_dir("order");
+    std::fs::create_dir_all(lib.join("P")).unwrap();
+    for (dotted, file) in [("P.M", "P/M.slean"), ("P.N", "P/N.slean")] {
+        let (raw, _) = make_module_pack(dotted, 1, None, None);
+        std::fs::write(lib.join(file), raw).unwrap();
+    }
+    let stats = local_pack::compact_package(&lib, "P", &[], &Records::new()).unwrap();
+    let (olean, own) = (lib.join("P/M.olean"), lib.join("P/M.slean"));
+    let found = |want: Option<Held>| {
+        assert_eq!(held::find(&lib, "P.M"), want);
+        assert_eq!(held::find_unobserved(&lib, "P.M"), want);
+        assert_eq!(
+            adapter::held_part_identity(&olean).is_some(),
+            want.is_some()
+        );
+    };
+    let package = Held::Package(stats.pack_path);
+    found(Some(package.clone()));
+    held::hide(&lib, "P.M").unwrap();
+    found(None);
+    assert_eq!(held::find(&lib, "P.N"), Some(package));
+    let (again, _) = make_module_pack("P.M", 2, None, None);
+    std::fs::write(&own, again).unwrap();
+    found(Some(Held::Own(own)));
+    std::fs::write(&olean, b"stock Lean's").unwrap();
+    found(None);
+    // Nothing is left for a module no package pack holds.
+    held::hide(&lib, "P.Q").unwrap();
+    assert!(!lib.join("P/Q.slean").exists());
+    let _ = std::fs::remove_dir_all(&lib);
+}
+
+/// spec 017 DEC-12: a build of stock Lake's that failed on a module a pack holds is told by the
+/// setup file it wrote, newer than the pack, until a build finds the pack's version up to date. An
+/// installed setup file, as old as the publisher's build, tells nothing.
+#[test]
+fn a_build_stock_lake_failed_is_told_by_its_setup_file() {
+    use slean_pack::held::{settle, tried_since};
+    let build = tmp_dir("tried");
+    let (olean, pack) = (
+        build.join("lib/lean/P/M.olean"),
+        build.join("lib/lean/P/M.slean"),
+    );
+    let setup = build.join("ir/P/M.setup.json");
+    for f in [&pack, &setup] {
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+    }
+    std::fs::write(&pack, make_module_pack("P.M", 1, None, None).0).unwrap();
+    assert!(!tried_since(&olean, &pack), "no setup file");
+    std::fs::write(&setup, "{}").unwrap();
+    let written = std::fs::metadata(&pack).unwrap().modified().unwrap();
+    let wrote_setup = |at| {
+        let f = std::fs::File::options().append(true).open(&setup).unwrap();
+        f.set_modified(at).unwrap();
+    };
+    let day = std::time::Duration::from_secs(86400);
+    wrote_setup(written - day);
+    assert!(!tried_since(&olean, &pack), "an install's");
+    wrote_setup(written + day);
+    assert!(tried_since(&olean, &pack));
+    settle(&olean, &pack).unwrap();
+    assert!(!tried_since(&olean, &pack), "settled");
+    assert_eq!(std::fs::read(&setup).unwrap(), b"{}");
+    let _ = std::fs::remove_dir_all(&build);
 }

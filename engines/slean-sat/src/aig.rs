@@ -147,7 +147,8 @@ impl<A: Eq + Hash + Clone> Aig<A> {
         }
         let g = self.decls.len() as u64;
         self.atom_cache.insert(a.clone(), g);
-        self.decls.push(Decl::Atom(self.atoms.len() as u32));
+        let atom = u32::try_from(self.atoms.len()).expect("fewer than 2^32 atoms");
+        self.decls.push(Decl::Atom(atom));
         self.atoms.push(a);
         Fanin::new(g, false)
     }

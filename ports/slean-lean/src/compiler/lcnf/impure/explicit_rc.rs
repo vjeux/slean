@@ -975,16 +975,6 @@ pub fn decl_explicit_rc(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     Ok(decl.with_value(value))
 }
 
-/// `runExplicitRc decls`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.runExplicitRc", boxed)]
-pub fn run_explicit_rc(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray<Decl>> {
-    let mut out = Vec::with_capacity(decls.len());
-    for d in decls.iter() {
-        out.push(decl_explicit_rc(m, d.clone())?);
-    }
-    Ok(LArray::from_vec(out))
-}
-
 lean_obj::import! {
     /// `Decl.explicitRc` as a closure over its exported entry.
     pap fn decl_explicit_rc_closure() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ExplicitRC_0__Lean_Compiler_LCNF_Decl_explicitRc___boxed" / 6;

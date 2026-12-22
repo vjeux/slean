@@ -69,18 +69,6 @@ fn meta_set_env(
     crate::meta::imports::meta_modify_env(m, f)
 }
 
-/// `withoutModifyingEnv x` in `TermElabM`: `x` on the unlocked environment, the saved one
-/// restored afterwards, also on error.
-fn without_modifying_env<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
-    use crate::core::rt::core_m::CoreOps;
-    let saved = m.inner().inner().env();
-    let unlocked = crate::env::environment::unlock_async(saved.clone());
-    meta_set_env(m.inner_mut(), |_| unlocked);
-    let r = x(m);
-    meta_set_env(m.inner_mut(), |_| saved);
-    r
-}
-
 /// `withoutExporting x` in `TermElabM` (`withExporting (isExporting := false) x`: nothing to do
 /// outside a module or when not exporting).
 fn without_exporting<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
@@ -493,7 +481,7 @@ pub fn partial_fixpoint(
         insts.push(inst);
     }
     let decl_names = LArray::from_vec(pre_defs.iter().map(|p| p.decl_name().clone()).collect());
-    let fixed_param_perms = without_modifying_env(m, |m| {
+    let fixed_param_perms = crate::env::monad_env::without_modifying_env(m, |m| {
         for p in pre_defs.iter() {
             crate::elab::pre_definition::basic::add_as_axiom(m.inner_mut(), p)?;
         }
@@ -612,11 +600,7 @@ fn partial_fixpoint_body(
                 lean_types::lean::expr::BinderInfo::Default,
                 packed_type.clone(),
                 |mm, f| {
-                    use crate::core::rt::core_m::CoreOps;
-                    let saved = mm.inner().env();
-                    let unlocked = crate::env::environment::unlock_async(saved.clone());
-                    meta_set_env(mm, |_| unlocked);
-                    let r = (|| -> R<Expr> {
+                    let body2 = crate::env::monad_env::without_modifying_env(mm, |mm| {
                         for p in pre_defs.iter() {
                             crate::elab::pre_definition::basic::add_as_axiom(mm, p)?;
                         }
@@ -627,9 +611,7 @@ fn partial_fixpoint_body(
                             f.clone(),
                             body.clone(),
                         )
-                    })();
-                    meta_set_env(mm, |_| saved);
-                    let body2 = r?;
+                    })?;
                     mk_lambda_fvars_default(mm, &LArray::from_vec(vec![f]), body2)
                 },
             )?;

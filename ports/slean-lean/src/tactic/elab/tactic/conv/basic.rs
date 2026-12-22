@@ -572,20 +572,24 @@ fn conv_local_decl(t: &mut TacticM<'_>, conv: &Syntax, h_user_name: &Name) -> Ta
     })
 }
 
-/// `evalConv`: `conv (at h)? (in (occs)? p)? => code`. With `in`, it rewrites itself to
-/// `conv (at h)? => pattern (occs)? p; (code)`; otherwise it runs `code` on the hypothesis or
-/// the target, under the ref `[conv, =>]` (the conv goal shown between them).
+/// `evalConv`: `conv%$tk $[at $loc?]? in $(occs)? $p =>%$arr $code`, which rewrites itself to
+/// `conv (at h)? => pattern (occs)? p; (code)`, or `conv%$tk $[at $loc?]? =>%$arr $code`, which
+/// runs `code` on the hypothesis or the target, under the ref `[conv, =>]` (the conv goal shown
+/// between them).
 pub fn eval_conv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_of_kind(stx, K_CONV.get()) || syntax::num_args(stx) != 5 {
-        return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
-    }
-    let tk = syntax::arg(stx, 0);
-    let at_clause = syntax::arg(stx, 1);
     let in_clause = syntax::arg(stx, 2);
+    let is_in = syntax::matches_null(&in_clause, 3);
+    let (true, Some(loc)) = (
+        syntax::is_of_kind(stx, K_CONV.get()) && (is_in || syntax::matches_null(&in_clause, 0)),
+        syntax::match_optional(&syntax::arg(stx, 1), 2),
+    ) else {
+        return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    let tk = syntax::arg(stx, 0);
     let arr = syntax::arg(stx, 3);
     let code = syntax::arg(stx, 4);
-    let loc = (syntax::num_args(&at_clause) == 2).then(|| syntax::arg(&at_clause, 1));
-    if syntax::num_args(&in_clause) == 3 {
+    let loc = loc.map(|g| syntax::arg(&g, 1));
+    if is_in {
         let occs = syntax::arg(&in_clause, 1);
         let p = syntax::arg(&in_clause, 2);
         let q = quote(t);
@@ -616,9 +620,6 @@ pub fn eval_conv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         );
         return eval_tactic(t, new);
     }
-    if syntax::num_args(&in_clause) != 0 {
-        return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
-    }
     let r = crate::tactic::syntax::mk_null_node(vec![tk, arr]);
     crate::tactic::elab::tactic::basic::with_ref(t, &r, move |t| match &loc {
         Some(loc) => conv_local_decl(t, &code, &syntax::get_id(loc)),
@@ -631,7 +632,6 @@ pub mod exports {
     use super::*;
     use lean_types::Prod;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.convert", boxed)]
     pub fn convert(
         t: &mut TacticM<'_>,
         lhs: Expr,
@@ -645,11 +645,6 @@ pub mod exports {
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })?;
         Ok(Prod::new(rhs, proof))
-    }
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalSepByIndentConv", boxed)]
-    pub fn eval_sep_by_indent_conv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::eval_sep_by_indent_conv(t, stx)
     }
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.Conv.convSeq1Indented",
@@ -712,29 +707,10 @@ pub mod exports {
         super::eval_conv(t, &stx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.getLhsRhs", boxed, red_arg(x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn get_lhs_rhs(t: &mut TacticM<'_>) -> TacticResult<Prod<Expr, Expr>> {
-        crate::tactic::init_ports();
-        let (l, r) = super::get_lhs_rhs(t)?;
-        Ok(Prod::new(l, r))
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.getLhs", boxed, red_arg(x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn get_lhs(t: &mut TacticM<'_>) -> TacticResult<Expr> {
         crate::tactic::init_ports();
         super::get_lhs(t)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.getRhs", boxed, red_arg(x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn get_rhs(t: &mut TacticM<'_>) -> TacticResult<Expr> {
-        crate::tactic::init_ports();
-        super::get_rhs(t)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.mkLHSGoal", boxed)]
-    pub fn mk_lhs_goal(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        crate::tactic::init_ports();
-        super::mk_lhs_goal(m, e)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.mkConvGoalFor", boxed)]
@@ -746,12 +722,6 @@ pub mod exports {
         crate::tactic::init_ports();
         let (a, b) = super::mk_conv_goal_for(m, &lhs, tag)?;
         Ok(Prod::new(a, b))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.markAsConvGoal", boxed)]
-    pub fn mark_as_conv_goal(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
-        crate::tactic::init_ports();
-        super::mark_as_conv_goal(m, &g)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.getLhsRhsCore", boxed)]
@@ -771,18 +741,6 @@ pub mod exports {
     pub fn change_lhs(t: &mut TacticM<'_>, lhs2: Expr) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::change_lhs(t, lhs2)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.convClear", boxed)]
-    pub fn conv_clear(m: &mut MetaM<'_>, g: MVarId, f: FVarId) -> MetaResult<MVarId> {
-        crate::tactic::init_ports();
-        super::conv_clear(m, &g, &f)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.remarkAsConvGoal", boxed)]
-    pub fn remark_as_conv_goal(t: &mut TacticM<'_>) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::remark_as_conv_goal(t)
     }
 
     #[lean_obj::builtin_tactic(

@@ -23,6 +23,16 @@ impl FVarMembership for FVarSet {
     }
 }
 
+/// A set of one variable (`isFVarLiveIn`'s `{fvarId}`): an id comparison, no hashing.
+pub(crate) struct OneVar<'a>(pub &'a FVarId);
+
+impl FVarMembership for OneVar<'_> {
+    fn has(&self, f: &FVarId) -> bool {
+        use slean_rt::containers::key::Key as _;
+        f.key_eq(self.0)
+    }
+}
+
 /// Lean's `FVarIdSet` (`Std.TreeSet FVarId (Name.quickCmp ·.name ·.name)`).
 pub(crate) struct LeanFVarIdSet<'a>(
     pub &'a lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>,
@@ -44,25 +54,20 @@ fn fvar_dep_on<S: FVarMembership + ?Sized>(s: &S, f: &FVarId) -> bool {
     s.has(f)
 }
 
-/// `typeDepOn`: `e.hasAnyFVar (s.contains ·)`.
-fn type_dep_on<S: FVarMembership + ?Sized>(s: &S, e: &Expr) -> bool {
-    if !e.has_fvar() {
-        return false;
-    }
-    let mut stack = vec![e.clone()];
-    while let Some(e) = stack.pop() {
+/// `typeDepOn`: `e.hasAnyFVar (s.contains ·)`. An application's spine is a loop, its arguments
+/// and the other subterms recursive (types are shallow).
+fn type_dep_on<S: FVarMembership + ?Sized>(s: &S, mut e: &Expr) -> bool {
+    loop {
         if !e.has_fvar() {
-            continue;
+            return false;
         }
         match e.view() {
-            ExprView::Fvar { fvar_id } => {
-                if fvar_dep_on(s, fvar_id) {
+            ExprView::Fvar { fvar_id } => return fvar_dep_on(s, fvar_id),
+            ExprView::App { r#fn, arg } => {
+                if type_dep_on(s, arg) {
                     return true;
                 }
-            }
-            ExprView::App { r#fn, arg } => {
-                stack.push(arg.clone());
-                stack.push(r#fn.clone());
+                e = r#fn;
             }
             ExprView::Lam {
                 binder_type, body, ..
@@ -70,8 +75,10 @@ fn type_dep_on<S: FVarMembership + ?Sized>(s: &S, e: &Expr) -> bool {
             | ExprView::ForallE {
                 binder_type, body, ..
             } => {
-                stack.push(body.clone());
-                stack.push(binder_type.clone());
+                if type_dep_on(s, binder_type) {
+                    return true;
+                }
+                e = body;
             }
             ExprView::LetE {
                 r#type,
@@ -79,17 +86,15 @@ fn type_dep_on<S: FVarMembership + ?Sized>(s: &S, e: &Expr) -> bool {
                 body,
                 ..
             } => {
-                stack.push(body.clone());
-                stack.push(value.clone());
-                stack.push(r#type.clone());
+                if type_dep_on(s, r#type) || type_dep_on(s, value) {
+                    return true;
+                }
+                e = body;
             }
-            ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => {
-                stack.push(expr.clone())
-            }
-            _ => {}
+            ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => e = expr,
+            _ => return false,
         }
     }
-    false
 }
 
 /// `argDepOn a`.
@@ -125,7 +130,7 @@ fn let_value_dep_on<S: FVarMembership + ?Sized>(s: &S, e: &LetValue) -> bool {
 }
 
 /// `LetDecl.depOn decl` (also `LetDecl.dependsOn`).
-fn let_decl_dep_on<S: FVarMembership + ?Sized>(
+pub(crate) fn let_decl_dep_on<S: FVarMembership + ?Sized>(
     s: &S,
     decl: &lean_types::lean::compiler::lcnf::basic::LetDecl,
 ) -> bool {
@@ -214,7 +219,7 @@ pub(crate) fn code_depends_on<S: FVarMembership + ?Sized>(s: &S, mut c: &Code) -
 /// the set Lean's `FVarIdSet`.
 pub mod entries {
     use super::*;
-    use lean_types::lean::compiler::lcnf::basic::{FunDecl, LetDecl};
+    use lean_types::lean::compiler::lcnf::basic::LetDecl;
     use lean_types::lean_std::data::tree_set::basic::TreeSet;
 
     #[lean_obj::lean_export(
@@ -233,43 +238,6 @@ pub mod entries {
         super::type_dep_on(&LeanFVarIdSet(s), e) as u8
     }
 
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.DependsOn.0.Lean.Compiler.LCNF.argDepOn", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed, repr(x0 = u8))]
-    pub fn arg_dep_on(
-        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
-        a: &Arg,
-        s: &TreeSet<FVarId>,
-    ) -> u8 {
-        super::arg_dep_on(&LeanFVarIdSet(s), a) as u8
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.DependsOn.0.Lean.Compiler.LCNF.letValueDepOn", boxed, repr(x0 = u8))]
-    pub fn let_value_dep_on(
-        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
-        e: &LetValue,
-        s: &TreeSet<FVarId>,
-    ) -> u8 {
-        super::let_value_dep_on(&LeanFVarIdSet(s), e) as u8
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.DependsOn.0.Lean.Compiler.LCNF.LetDecl.depOn", boxed, repr(x0 = u8))]
-    pub fn let_decl_dep_on(
-        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
-        decl: &LetDecl,
-        s: &TreeSet<FVarId>,
-    ) -> u8 {
-        super::let_decl_dep_on(&LeanFVarIdSet(s), decl) as u8
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.DependsOn.0.Lean.Compiler.LCNF.depOn", boxed, repr(x0 = u8))]
-    pub fn dep_on(
-        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
-        c: &Code,
-        s: &TreeSet<FVarId>,
-    ) -> u8 {
-        super::code_depends_on(&LeanFVarIdSet(s), c) as u8
-    }
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Arg.dependsOn", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn arg_depends_on(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         a: &Arg,
@@ -278,7 +246,6 @@ pub mod entries {
         super::arg_dep_on(&LeanFVarIdSet(s), a)
     }
 
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.dependsOn", boxed, repr(x0 = u8))]
     pub fn let_value_depends_on(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         e: &LetValue,
@@ -287,7 +254,6 @@ pub mod entries {
         super::let_value_dep_on(&LeanFVarIdSet(s), e)
     }
 
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LetDecl.dependsOn", boxed, repr(x0 = u8))]
     pub fn let_decl_depends_on(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         decl: &LetDecl,
@@ -296,30 +262,11 @@ pub mod entries {
         super::let_decl_dep_on(&LeanFVarIdSet(s), decl)
     }
 
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.dependsOn", boxed, repr(x0 = u8))]
-    pub fn fun_decl_depends_on(
-        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
-        decl: &FunDecl,
-        s: &TreeSet<FVarId>,
-    ) -> bool {
-        super::fun_decl_depends_on(&LeanFVarIdSet(s), decl)
-    }
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.dependsOn", boxed, repr(x0 = u8))]
     pub fn code_decl_depends_on(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         d: &CodeDecl,
         s: &TreeSet<FVarId>,
     ) -> bool {
         super::code_decl_depends_on(&LeanFVarIdSet(s), d)
-    }
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.dependsOn", boxed, repr(x0 = u8))]
-    pub fn code_depends_on(
-        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
-        c: &Code,
-        s: &TreeSet<FVarId>,
-    ) -> bool {
-        super::code_depends_on(&LeanFVarIdSet(s), c)
     }
 }

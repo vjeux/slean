@@ -4,7 +4,6 @@
 use crate::meta::basic::MetaM;
 use crate::meta::transform::{self, Step};
 use crate::meta_match::util::*;
-use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
 
@@ -44,11 +43,6 @@ pub fn unfold_named_pattern(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
         Ok(Step::Continue(None))
     };
     transform::transform(m, e, &mut visit, &mut transform::meta_done, false, false)
-}
-
-/// The name `namedPattern`.
-pub fn named_pattern_name() -> &'static Name {
-    NAMED_PATTERN.get()
 }
 
 /// The compiled entries.

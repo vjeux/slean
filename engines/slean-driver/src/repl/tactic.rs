@@ -45,8 +45,18 @@ pub fn core_to_io_message(e: &Exception) -> String {
 }
 
 impl ProofSnapshot {
+    /// The snapshot with a table of derived facts of its own: none that another tactic or command
+    /// derived on its environment is seen (spec 034 FR15).
+    fn with_own_facts(&self) -> ProofSnapshot {
+        let env = slean_lean::env::environment::own_realizations(self.core_state.env().clone());
+        ProofSnapshot {
+            core_state: self.core_state.clone().with_env(env),
+            ..self.clone()
+        }
+    }
+
     /// `p.runString t`: `t` parsed as a tactic (`Parser.runParserCategory`, file `<input>`;
-    /// its error as an `IO.userError`), then run (`runSyntax`).
+    /// its error as an `IO.userError`), then run (`runSyntax`), on facts it derives itself.
     pub fn run_string(&self, t: &str) -> Result<ProofSnapshot, String> {
         use lean_types::init::prelude::ExceptView;
         let r = slean_lean::parser::safe::extension::ext_entries3::run_parser_category(
@@ -57,7 +67,11 @@ impl ProofSnapshot {
         );
         match r.view() {
             ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
-            ExceptView::Ok { a0 } => self.run_syntax(a0.clone()),
+            ExceptView::Ok { a0 } => {
+                let p = self.with_own_facts();
+                let _own = slean_lean::env::claims::Recording::of(p.core_state.env(), false);
+                p.run_syntax(a0.clone())
+            }
             _ => unreachable!("Except has two constructors"),
         }
     }

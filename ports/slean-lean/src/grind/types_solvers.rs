@@ -20,6 +20,7 @@ use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::Option as LOption;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::types::{
@@ -30,7 +31,6 @@ use lean_types::lean::meta::tactic::grind::types::{
 };
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption};
 
 name! {
     EQ = "Eq",
@@ -106,7 +106,6 @@ fn call_ext_bool(g: &mut GoalM<'_>, ext: &SolverExtension<Obj>, f: &Obj) -> Res<
 
 /// `Solvers.internalize e parent?`: every solver's `internalize`.
 #[allow(unreachable_code)]
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.internalize", boxed)]
 pub fn solvers_internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
 
@@ -123,7 +122,6 @@ pub fn solvers_internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) ->
 
 /// `Solvers.checkInvariants`.
 #[allow(unreachable_code)]
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.checkInvariants", boxed)]
 pub fn solvers_check_invariants(g: &mut GoalM<'_>) -> Res<()> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
 
@@ -135,7 +133,6 @@ pub fn solvers_check_invariants(g: &mut GoalM<'_>) -> Res<()> {
 
 /// `Solvers.check?`: the solvers that made progress (the to-do queue processed after them).
 #[allow(unreachable_code)]
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.check?", boxed)]
 pub fn solvers_check_q(g: &mut GoalM<'_>) -> Res<LOption<LArray<Nat>>> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
 
@@ -157,14 +154,12 @@ pub fn solvers_check_q(g: &mut GoalM<'_>) -> Res<LOption<LArray<Nat>>> {
 }
 
 /// `Solvers.check`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.check", boxed)]
 pub fn solvers_check(g: &mut GoalM<'_>) -> Res<bool> {
     Ok(solvers_check_q(g)?.get().is_some())
 }
 
 /// `Solvers.mbtc`: every solver's model-based theory combination.
 #[allow(unreachable_code)]
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mbtc", boxed)]
 pub fn solvers_mbtc(g: &mut GoalM<'_>) -> Res<bool> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
 
@@ -370,7 +365,6 @@ pub fn solvers_merge_terms(
 
 /// `PendingSolverPropagations.propagate p`.
 #[allow(unreachable_code)]
-#[lean_obj::lean_export("Lean.Meta.Grind.PendingSolverPropagations.propagate", boxed)]
 pub fn pending_solver_propagations_propagate(
     g: &mut GoalM<'_>,
     p: PendingSolverPropagations,
@@ -413,44 +407,9 @@ pub fn pending_solver_propagations_propagate(
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `Solvers.propagateDiseqs`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.propagateDiseqs", boxed)]
 pub fn entry_solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<()> {
     // `solvers_propagate_diseqs` dispatches to v4.37's port (`if_ge_4_37!`).
     solvers_propagate_diseqs(g, lhs, rhs)
-}
-
-#[allow(dead_code)]
-fn _unused(_: List<Expr>, _: ENode) {}
-
-/// `Solvers.mergeTerms`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mergeTerms", boxed, red_arg(x0, x1, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_solvers_merge_terms(
-    g: &mut GoalM<'_>,
-    rhs_root: ENode,
-    lhs_root: ENode,
-) -> Res<PendingSolverPropagations> {
-    solvers_merge_terms(g, &rhs_root, &lhs_root)
-}
-
-/// `propagateDiseqOf`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.propagateDiseqOf",
-    boxed
-)]
-pub fn entry_propagate_diseq_of(g: &mut GoalM<'_>, id: &Nat, lhs: Expr, rhs: Expr) -> Res<()> {
-    propagate_diseq_of(g, id, &lhs, &rhs)
-}
-
-/// `forEachDiseq`'s C entry signature (`k` a Lean closure in `GoalM`).
-#[lean_obj::lean_export("Lean.Meta.Grind.forEachDiseq", boxed)]
-pub fn entry_for_each_diseq(g: &mut GoalM<'_>, parents: &ParentSet, k: lean_obj::Obj) -> Res<()> {
-    let k = &k;
-    for_each_diseq(g, parents, |g, b, c| {
-        lean_obj::closure::Closure::cast_ref(k)
-            .call(g, vec![b.clone().into_obj(), c.clone().into_obj()])
-            .map(|_| ())
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    })
 }
 
 lean_obj::import! {
@@ -501,7 +460,6 @@ pub fn entry_mk_action_core_go(
 /// `Solvers.mkActionCore`: the registered solvers' actions combined by `Action.andAlso`
 /// (`Action.notApplicable` without solvers).
 #[allow(unreachable_code)]
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mkActionCore", io, boxed)]
 pub fn mk_action_core() -> Result<Obj, lean_types::init::system::io_error::Error> {
     // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
 
@@ -520,7 +478,6 @@ pub fn mk_action_core() -> Result<Obj, lean_types::init::system::io_error::Error
 
 /// `Solvers.mkInitialStates` (tactic-meta track): each registered solver's initial state, its
 /// `mkInitial : IO SolverExtensionState` run in order.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mkInitialStates", io, boxed)]
 pub fn solvers_mk_initial_states() -> Result<LArray<Obj>, lean_types::init::system::io_error::Error>
 {
     let mut out = Vec::new();
@@ -628,7 +585,6 @@ fn register_solver_extension(
 
 /// `SolverExtension.setMethods ext internalize newEq newDiseq mbtc action check checkInv`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Meta.Grind.SolverExtension.setMethods", erased = [0], io, boxed, red_arg(x1 borrowed, x2, x3, x4, x5, x6, x7, x8, void), red_arg_boxed)]
 pub fn solver_extension_set_methods(
     ext: &SolverExtension<Obj>,
     internalize: Obj,

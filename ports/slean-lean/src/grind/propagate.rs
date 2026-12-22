@@ -360,7 +360,6 @@ pub fn propagate_not_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBoolDiseq eq a b`: `a ≠ b` for booleans, one side known.
-#[lean_obj::lean_export("Lean.Meta.Grind.propagateBoolDiseq", boxed)]
 pub fn propagate_bool_diseq(g: &mut GoalM<'_>, eq: Expr, a: Expr, b: Expr) -> Res<()> {
     let tt = crate::sym::sym_m::get_bool_true_expr(sym(g))?;
     let ff = crate::sym::sym_m::get_bool_false_expr(sym(g))?;

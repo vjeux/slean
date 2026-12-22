@@ -65,7 +65,6 @@ impl KeyOps for PreInstanceOps {
 }
 
 /// `markTheoremInstance proof assignment`: whether this instance is new (and now recorded).
-#[lean_obj::lean_export("Lean.Meta.Grind.markTheoremInstance", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
 pub fn mark_theorem_instance(
     g: &mut GoalM<'_>,
     proof: Expr,
@@ -113,7 +112,6 @@ fn delayed_map(g: &mut GoalM<'_>) -> PersistentHashMap<ExprPtr, List<DelayedTheo
 
 /// `addTheoremInstance thm proof prop generation guards sources`: the instance asserted, or
 /// delayed until its next guard is known true.
-#[lean_obj::lean_export("Lean.Meta.Grind.addTheoremInstance", boxed)]
 pub fn add_theorem_instance(
     g: &mut GoalM<'_>,
     thm: EMatchTheorem,
@@ -193,7 +191,6 @@ pub fn add_theorem_instance(
 }
 
 /// `DelayedTheoremInstance.check delayed`.
-#[lean_obj::lean_export("Lean.Meta.Grind.DelayedTheoremInstance.check", boxed)]
 pub fn delayed_theorem_instance_check(g: &mut GoalM<'_>, d: DelayedTheoremInstance) -> Res<()> {
     add_theorem_instance(
         g,
@@ -207,7 +204,6 @@ pub fn delayed_theorem_instance_check(g: &mut GoalM<'_>, d: DelayedTheoremInstan
 }
 
 /// `saveCases declName`: the `cases` counter of `declName` incremented.
-#[lean_obj::lean_export("Lean.Meta.Grind.saveCases", boxed, red_arg(x0, x3 borrowed, void), red_arg_boxed)]
 pub fn save_cases(m: &mut GrindM<'_>, decl_name: Name) -> Res<()> {
     m.inner_mut().state().update(|s| {
         let counters = s.counters().clone();
@@ -221,17 +217,6 @@ pub fn save_cases(m: &mut GrindM<'_>, decl_name: Name) -> Res<()> {
         s.with_counters(counters.with_case(map.into_obj()))
     });
     Ok(())
-}
-
-/// `activateNextGuard`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.activateNextGuard", boxed)]
-pub fn entry_activate_next_guard(
-    g: &mut GoalM<'_>,
-    thm: &EMatchTheorem,
-    guards: List<TheoremGuard>,
-    generation: Nat,
-) -> Res<ActivateNextGuardResult> {
-    activate_next_guard(g, thm, &guards, &generation)
 }
 
 // `PreInstance`'s `Hashable` and `BEq` instances, built as Lean builds them: paps over their

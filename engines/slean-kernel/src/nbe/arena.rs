@@ -7,11 +7,9 @@
 //! The invariant they rely on: an id names an entry of its arena. Ids are made only here, by
 //! the arenas' pushes ([`Values::push`], [`Envs::push`]), or read back by [`V::of_field`] and
 //! [`EnvId::of_field`] from where an earlier push's id was stored (a node's or an environment's
-//! fields, a cache, the regions' undo log). An arena shrinks only where nothing can hold an id
-//! of what goes: at a region's rollback, once its undo log has taken every reference to the
-//! region's entries out of the caches (spec 014 FR30, checked by `check_region` in debug
-//! builds and the region tests), and between sessions, which clear every structure that holds
-//! ids (`Vk::start_session`).
+//! fields, a cache). An arena shrinks only where nothing can hold an id of what goes: a run of
+//! frame values just pushed and found already held ([`FrameVals::truncate`]), and between sessions,
+//! which clear every structure that holds ids (`Vk::start_session`).
 
 use super::value::{EnvNode, Memo, Node};
 
@@ -44,6 +42,13 @@ impl V {
         self.0 == u32::MAX
     }
 
+    /// Whether it is a value's id: neither unset nor a mark a memo field holds ([`NO_UNFOLD`],
+    /// [`CHEAP`]).
+    #[inline(always)]
+    pub fn is_value(self) -> bool {
+        self.0 < u32::MAX - 1
+    }
+
     /// The id stored as `x` by a field, cache or log that holds an id one of the arenas made
     /// (the module's invariant).
     #[inline(always)]
@@ -54,6 +59,10 @@ impl V {
 
 /// The `unfold` memo of a value whose head does not unfold.
 pub(crate) const NO_UNFOLD: V = V(u32::MAX - 1, SEALED);
+
+/// The `whnf_core` memo of a value a comparison reduced with `cheap_proj` as far as a projection,
+/// its full form not found yet (spec 014 FR85).
+pub(crate) const CHEAP: V = V(u32::MAX - 1, SEALED);
 
 /// An environment id: a hash-consed list of values, the innermost bound variable first.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -114,13 +123,6 @@ macro_rules! arena {
                 self.0.clear();
             }
 
-            /// Forgets the entries from `n` on (a region's rollback, or a run just pushed and
-            /// found already held: the module's invariant).
-            #[inline(always)]
-            pub fn truncate(&mut self, n: usize) {
-                self.0.truncate(n);
-            }
-
             /// Gives back the room past `n` entries when it has room for more than `4 * n`
             /// (spec 014 FR17); `fresh`: makes a new arena with room for `n` instead.
             pub fn shrink_past(&mut self, n: usize, fresh: bool) {
@@ -145,6 +147,15 @@ arena!(Values, Node);
 arena!(Memos, Memo);
 arena!(Envs, EnvNode);
 arena!(FrameVals, V);
+
+impl FrameVals {
+    /// Forgets the values from `n` on: a run just pushed and found already held, which no frame
+    /// names (the module's invariant).
+    #[inline(always)]
+    pub fn truncate(&mut self, n: usize) {
+        self.0.truncate(n);
+    }
+}
 
 #[cfg(test)]
 impl Values {
@@ -186,7 +197,7 @@ impl Envs {
 }
 
 impl Values {
-    /// Adds a value: its id.
+    /// Adds a value: its id, which the caller has checked it has (`Vk::number_of`).
     #[inline(always)]
     pub fn push(&mut self, n: Node) -> V {
         let id = self.0.len() as u32;
@@ -228,7 +239,7 @@ impl Memos {
 }
 
 impl Envs {
-    /// Adds an environment: its id.
+    /// Adds an environment: its id, which the caller has checked it has (`Vk::number`).
     #[inline(always)]
     pub fn push(&mut self, n: EnvNode) -> EnvId {
         let id = self.0.len() as u32;
@@ -250,6 +261,7 @@ pub(crate) struct EnvsView<'a>(&'a [EnvNode]);
 impl<'a> EnvsView<'a> {
     /// Environment `e`.
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // an id this arena minted
     pub fn get(self, e: EnvId) -> &'a EnvNode {
         &self.0[e.0 as usize]
     }
@@ -276,13 +288,13 @@ impl FrameVals {
         self.0.extend(vs);
     }
 
-    /// Adds frame values.
-    pub fn extend_from_slice(&mut self, vs: &[V]) {
-        self.0.extend_from_slice(vs);
+    /// Adds the values of `at` again.
+    pub fn extend_from_within(&mut self, at: std::ops::Range<usize>) {
+        self.0.extend_from_within(at);
     }
 
-    /// The value at `at`, inside the run of a frame in the arena (a frame's values
-    /// `head..head + len` are pushed when it is made, and go only with it).
+    /// The value at `at`, inside the run of a frame in the arena (the values a frame holds itself,
+    /// `head..head + own`, are pushed when it is made, and go only with it).
     #[inline(always)]
     pub fn at(&self, at: usize) -> V {
         debug_assert!(at < self.0.len());

@@ -146,7 +146,11 @@ pub fn new_socket_fd(domain: c_int, ty: c_int) -> Result<RawSock, c_int> {
         #[cfg(target_os = "linux")]
         {
             let fd = libc::socket(domain, ty | libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC, 0);
-            if fd < 0 { Err(uv_sock_errno()) } else { Ok(fd) }
+            if fd < 0 {
+                return Err(uv_sock_errno());
+            }
+            crate::open_files::note(fd, null_mut());
+            Ok(fd)
         }
         #[cfg(target_os = "macos")]
         {
@@ -157,6 +161,7 @@ pub fn new_socket_fd(domain: c_int, ty: c_int) -> Result<RawSock, c_int> {
                     libc::close(fd);
                     return Err(e);
                 }
+                crate::open_files::note(fd, null_mut());
                 Ok(fd)
             } else {
                 Err(uv_sock_errno())
@@ -448,6 +453,8 @@ unsafe fn server_io(w: *mut IoWatcher, _events: u32) {
         if !is_valid_sock(fd) {
             return;
         }
+        #[cfg(unix)]
+        crate::open_files::note_accepted((*t).io.fd, fd);
         (*t).accepted_fd = fd;
         if let Some(cb) = (*t).connection_cb {
             cb(t, 0);
@@ -705,6 +712,7 @@ unsafe fn do_write(t: *mut Tcp) {
                     let rc = WSASend(
                         (*t).io.fd,
                         wbufs.as_ptr(),
+                        // fits: at most 1,024 buffers (`take` above)
                         wbufs.len() as u32,
                         &mut sent,
                         0,

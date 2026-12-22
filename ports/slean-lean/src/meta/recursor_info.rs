@@ -509,16 +509,6 @@ pub fn first_index_pos(info: &RecursorInfo) -> Nat {
     info.major_pos().sub(&num_indices(info))
 }
 
-/// `info.isMinor pos`: neither a parameter, the motive, an index nor the major premise.
-pub fn is_minor(info: &RecursorInfo, pos: &Nat) -> bool {
-    use lean_types::lean::meta::recursor_info::RecursorInfoApi as _;
-    if *pos <= motive_pos(info) {
-        false
-    } else {
-        !(first_index_pos(info) <= *pos && *pos <= *info.major_pos())
-    }
-}
-
 /// `info.numMinors`: `numArgs - motivePos - 1 - (majorPos + 1 - firstIndexPos)`.
 pub fn num_minors(info: &RecursorInfo) -> Nat {
     use lean_types::lean::meta::recursor_info::RecursorInfoApi as _;
@@ -601,32 +591,15 @@ pub mod exports {
     pub fn num_indices(info: &RecursorInfo) -> Nat {
         super::num_indices(info)
     }
-    #[lean_obj::lean_export("Lean.Meta.RecursorInfo.motivePos", boxed)]
     pub fn motive_pos(info: &RecursorInfo) -> Nat {
         super::motive_pos(info)
-    }
-    #[lean_obj::lean_export("Lean.Meta.RecursorInfo.firstIndexPos", boxed)]
-    pub fn first_index_pos(info: &RecursorInfo) -> Nat {
-        super::first_index_pos(info)
-    }
-    #[lean_obj::lean_export("Lean.Meta.RecursorInfo.isMinor", boxed)]
-    pub fn is_minor(info: &RecursorInfo, pos: &Nat) -> bool {
-        super::is_minor(info, pos)
     }
     #[lean_obj::lean_export("Lean.Meta.RecursorInfo.numMinors", boxed)]
     pub fn num_minors(info: &RecursorInfo) -> Nat {
         super::num_minors(info)
     }
-    #[lean_obj::lean_export("Lean.Meta.getMajorPos?")]
     pub fn get_major_pos_q(env: Environment, decl_name: Name) -> lean_types::Option<Nat> {
         lean_types::Option::from_option(super::get_major_pos_q(env, decl_name))
-    }
-    #[lean_obj::lean_export("Lean.Meta.Attribute.Recursor.getMajorPos", boxed)]
-    pub fn attribute_recursor_get_major_pos(
-        m: &mut crate::core::rt::core_m::CoreM<'_>,
-        stx: Syntax,
-    ) -> Result<Nat, lean_types::lean::exception::Exception> {
-        super::attribute_recursor_get_major_pos(m, &stx)
     }
     use super::*;
 

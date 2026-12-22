@@ -12,7 +12,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
-      Checks spec 035 FR16 and FR17 in generated workspaces: a git dependency of two modules,
+      Checks spec 035 FR16 and FR17 in generated workspaces: a git dependency of three modules,
       published to a local mirror (`cdn build`'s object and Lake files, `cdn publish --mirror`),
       and a workspace requiring it, and a second git dependency no object holds, at those
       revisions, cloned unbuilt (`lake update`). With SLEAN_CDN naming the mirror and SLEAN_PACK=0, slean's
@@ -29,6 +29,8 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       cache: FR24), and a second build must fetch and build nothing; its first build prefetches the
       object while the workspace is described (FR9), and after `lake clean` a build installs it
       again rather than building it (FR4), linking the raw pack the first install kept (FR24).
+      The dependency edited in its clone, a module of it failing, repaired, built by stock Lake and by
+      slean again, is read and run after each build as with stock Lake alone (spec 017 DEC-12).
       BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake), LAKE Lean's
       (default $LEAN_SYSROOT/bin/lake).
 ";
@@ -47,7 +49,7 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         // No proof-term cache (spec 017 DEC-8), whose hits and misses would make the builds compared
         // here differ (spec 040 FR54's parity defaults).
         .env("SLEAN_PROOF_CACHE", "0")
-        // No artifact cache (spec 031 FR105): a module another workspace of the check built would
+        // No artifact cache (spec 031 FR60): a module another workspace of the check built would
         // be reused rather than built, and the builds compared here would differ.
         .env("LAKE_ARTIFACT_CACHE", "false")
         .env_remove("SLEAN_LOG")
@@ -147,6 +149,23 @@ fn lines(path: &Path) -> usize {
     std::fs::read_to_string(path).map_or(0, |t| t.lines().count())
 }
 
+/// The dependency's `Dep.Basic` and `Dep.Uses`, each stating what `Dep.limit` is: a build of the
+/// second fails when they differ.
+fn dep_basic(limit: u32) -> String {
+    format!(
+        "def Dep.greeting : String := \"hello from dep\"\n\ntheorem Dep.two : 1 + 1 = 2 := rfl\n\n\
+         def Dep.limit : Nat := {limit}\n\ntheorem Dep.limit_eq : Dep.limit = {limit} := rfl\n"
+    )
+}
+
+/// See [`dep_basic`].
+fn dep_uses(limit: u32) -> String {
+    format!(
+        "import Dep.Basic\n\ntheorem Dep.uses : Dep.limit = {limit} := Dep.limit_eq\n\n\
+         def Dep.next : Nat := Dep.limit + 1\n"
+    )
+}
+
 pub fn run(args: &Args) -> Result<(), String> {
     let lake = args
         .value("slean")
@@ -175,11 +194,9 @@ pub fn run(args: &Args) -> Result<(), String> {
         &dep.join("lakefile.toml"),
         "name = \"dep\"\nversion = \"0.1.0\"\ndefaultTargets = [\"Dep\"]\n\n[[lean_lib]]\nname = \"Dep\"\n",
     )?;
-    write(
-        &dep.join("Dep/Basic.lean"),
-        "def Dep.greeting : String := \"hello from dep\"\n\ntheorem Dep.two : 1 + 1 = 2 := rfl\n",
-    )?;
-    write(&dep.join("Dep.lean"), "import Dep.Basic\n")?;
+    write(&dep.join("Dep/Basic.lean"), &dep_basic(3))?;
+    write(&dep.join("Dep/Uses.lean"), &dep_uses(3))?;
+    write(&dep.join("Dep.lean"), "import Dep.Basic\nimport Dep.Uses\n")?;
     git(&dep, &["init", "-q", "."])?;
     git(&dep, &["add", "-A"])?;
     git(&dep, &["commit", "-q", "-m", "dep"])?;
@@ -265,7 +282,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         && first.out.contains("Built Consumer")
         && first.out.contains("Built Extra")
         && !first.out.contains("Built Dep")
-        && installed.contains("installed 2 modules");
+        && installed.contains("installed 3 modules");
     println!(
         " 1. SLEAN_CDN, first build      exit {}  {}",
         first.code,
@@ -578,64 +595,206 @@ pub fn run(args: &Args) -> Result<(), String> {
             c1.err
         ));
     }
-    // 11. spec 031 FR123: a fresh workspace whose dependencies are all the object's records the
-    // jobs outside its root package; another fresh workspace with the same dependencies takes
-    // them, and builds the same.
+    // 11. spec 031 FR123: the code of a dependency's `lakefile.lean` runs in each workspace that
+    // requires it, though the CDN holds its modules: a target of the dependency prints an
+    // environment variable's value, whether a file is there and a file's content, in two fresh
+    // workspaces between which all three change. Each prints what stock Lake's build prints.
+    // Red first: the second workspace took the first one's jobs from slean's cache.
+    let asks = scratch.join("asks");
+    let (flag, content) = (
+        scratch.join("asks-flag.txt"),
+        scratch.join("asks-content.txt"),
+    );
+    write(&asks.join("lean-toolchain"), lean_toolchain)?;
+    write(&asks.join(".gitignore"), "/.lake\n")?;
+    write(
+        &asks.join("lakefile.lean"),
+        &format!(
+            "import Lake\nopen System Lake DSL\n\npackage asks\n\n@[default_target]\nlean_lib Asks where\n  extraDepTargets := #[`answers]\n\ntarget answers : Unit := Job.async do\n  logInfo s!\"answers: {{(← IO.getEnv \"LAKE_CHECK_VAR\").getD \"unset\"}} {{← FilePath.pathExists {flag:?}}} {{← IO.FS.readFile {content:?}}}\"\n"
+        ),
+    )?;
+    write(&asks.join("Asks.lean"), "def Asks.n : Nat := 1\n")?;
+    write(&content, "first")?;
+    git(&asks, &["init", "-q", "."])?;
+    git(&asks, &["add", "-A"])?;
+    git(&asks, &["commit", "-q", "-m", "asks"])?;
+    let asks_rev = git(&asks, &["rev-parse", "HEAD"])?;
+    let project = format!("asks@{asks_rev}");
+    let (object, lake_files) =
+        crate::cdn::build_project(&asks, &toolchain, &project, &scratch.join("asks-out"))?;
+    let asks_mirror = scratch.join("asks-mirror");
+    crate::cdn::run(
+        [
+            "publish".to_string(),
+            "--mirror".into(),
+            asks_mirror.display().to_string(),
+            "--object".into(),
+            format!("{project}={}", object.display()),
+            "--lake-files".into(),
+            format!("{project}={}", lake_files.display()),
+        ]
+        .into_iter(),
+    )?;
+    let asks_channel = format!("file://{}/{tag}", asks_mirror.display());
     let solo = scratch.join("solo-template");
     write(&solo.join("lean-toolchain"), lean_toolchain)?;
     write(
         &solo.join("lakefile.toml"),
         &format!(
-            "name = \"solo\"\ndefaultTargets = [\"Solo\"]\n\n[[require]]\nname = \"dep\"\ngit = \"{}\"\nrev = \"{rev}\"\n\n[[lean_lib]]\nname = \"Solo\"\n",
-            dep.display()
+            "name = \"solo\"\ndefaultTargets = [\"Solo\"]\n\n[[require]]\nname = \"asks\"\ngit = \"{}\"\nrev = \"{asks_rev}\"\n\n[[lean_lib]]\nname = \"Solo\"\n",
+            asks.display()
         ),
     )?;
     write(
         &solo.join("Solo.lean"),
-        "import Dep\n\ndef Solo.msg : String := Dep.greeting\n",
+        "import Asks\n\ndef Solo.n : Nat := Asks.n\n",
     )?;
     let up = run_in(&solo, &reference, &["update"], &[])?;
     if up.code != 0 {
         return Err(format!("lake update: {}{}", up.out, up.err));
     }
-    let mut solo_runs = Vec::new();
-    for name in ["solo-1", "solo-2"] {
-        let d = scratch.join(name);
-        copy_tree(&solo, &d)?;
-        let log = scratch.join(format!("{name}.log"));
-        let log_s = format!("lake-plan={}", log.display());
-        let env = [
-            ("SLEAN_CDN", channel.as_str()),
-            ("SLEAN_LOG", log_s.as_str()),
-            ("XDG_CACHE_HOME", cache_s.as_str()),
-        ];
-        let out = run_in(&d, &lake, &["build"], &env)?;
-        solo_runs.push((d, out, std::fs::read_to_string(&log).unwrap_or_default()));
+    let mut answered = Vec::new();
+    for (name, exe) in [("slean", &lake), ("stock", &reference)] {
+        let _ = std::fs::remove_file(&flag);
+        for value in ["first", "second"] {
+            write(&content, value)?;
+            if value == "second" {
+                write(&flag, "")?;
+            }
+            let d = scratch.join(format!("solo-{name}-{value}"));
+            copy_tree(&solo, &d)?;
+            let log = scratch.join(format!("solo-{name}-{value}.log"));
+            let log_s = format!("cdn={}", log.display());
+            let env = [
+                ("SLEAN_CDN", asks_channel.as_str()),
+                ("SLEAN_LOG", log_s.as_str()),
+                ("XDG_CACHE_HOME", cache_s.as_str()),
+                ("LAKE_CHECK_VAR", value),
+            ];
+            let o = run_in(&d, exe, &["build"], &env)?;
+            let said = format!("answers: {value} {} {value}", value == "second");
+            let ok = o.code == 0
+                && o.out.contains(&said)
+                && (name == "stock"
+                    || (!o.out.contains("Built Asks")
+                        && std::fs::read_to_string(&log)
+                            .unwrap_or_default()
+                            .contains("installed")));
+            answered.push((name, value, ok, o));
+        }
     }
-    let (kept, taken) = (&solo_runs[0], &solo_runs[1]);
-    let shared = kept.1.code == 0
-        && taken.1.code == 0
-        && kept.1.out.contains("Built Solo")
-        && !kept.1.out.contains("Built Dep")
-        && kept.2.contains("this build's kept")
-        && kept.2.contains("CDN jobs kept")
-        && taken.2.contains(" taken (")
-        && same(&taken.1, &taken.0, &kept.1, &kept.0);
+    let each = answered.iter().all(|(_, _, ok, _)| *ok);
     println!(
-        "11. a second fresh workspace    exit {}  {}",
-        taken.1.code,
-        if shared {
-            "takes the jobs the first recorded, and builds the same"
+        "11. a dependency's own code     {}",
+        if each {
+            "runs in each fresh workspace, as stock Lake's"
         } else {
             "WRONG"
         }
     );
-    if !shared {
-        failures.push(format!(
-            "fresh workspaces sharing their dependencies' jobs (spec 031 FR123):\nthe first:\n{}{}\nSLEAN_LOG=lake-plan:\n{}\nthe second:\n{}{}\nSLEAN_LOG=lake-plan:\n{}",
-            kept.1.out, kept.1.err, kept.2, taken.1.out, taken.1.err, taken.2
-        ));
+    for (name, value, ok, o) in &answered {
+        if !ok {
+            failures.push(format!(
+                "a dependency's code in a fresh workspace (spec 031 FR123), {name}'s build, everything it asks being {value}: exit {}\n{}{}",
+                o.code, o.out, o.err
+            ));
+        }
     }
+    // spec 017 DEC-12: the installed dependency edited in the workspace's clone. A module of it no
+    // longer builds, is repaired, is built by stock Lake, then by slean again: after each build, what
+    // `lean` reads of it and what the program runs, as with stock Lake alone. Red first: the module
+    // that failed was read from the install's pack, and proved `False` beside the edited one it
+    // imports, with no axiom; and what stock Lake had built was never read.
+    let edited = ["edited", "edited-lean"].map(|name| -> Result<PathBuf, String> {
+        let d = copy(name)?;
+        let lakefile = d.join("lakefile.toml");
+        let mut text = std::fs::read_to_string(&lakefile).map_err(|e| e.to_string())?;
+        text.push_str("\n[[lean_exe]]\nname = \"show\"\nroot = \"Show\"\n");
+        write(&lakefile, &text)?;
+        write(
+            &d.join("Show.lean"),
+            "import Dep.Uses\ndef main : IO Unit := IO.println s!\"{Dep.next}\"\n",
+        )?;
+        write(
+            &d.join("Probe.lean"),
+            "import Dep.Uses\n#eval (Dep.limit, Dep.next)\n\
+             theorem boom : False := absurd (Dep.uses.symm.trans Dep.limit_eq) (by decide)\n\
+             #print axioms boom\nexample : Dep.next = 4 := by native_decide\n",
+        )?;
+        Ok(d)
+    });
+    let [edited, edited_lean] = edited;
+    let (edited, edited_lean) = (edited?, edited_lean?);
+    let edited_log = scratch.join("edited.log");
+    let edited_log_s = format!("cdn={}", edited_log.display());
+    let edited_env = [
+        ("SLEAN_CDN", channel.as_str()),
+        ("SLEAN_LOG", edited_log_s.as_str()),
+        ("XDG_CACHE_HOME", cache_s.as_str()),
+        ("LEAN_SYSROOT", sysroot_s.as_str()),
+    ];
+    let mut edited_wrong = Vec::new();
+    // What the two modules state, and whether stock Lake builds the workspace installed from the CDN.
+    for (basic, uses, stock) in [
+        (3, 3, false),
+        (4, 3, false),
+        (4, 4, false),
+        (5, 5, true),
+        (5, 5, false),
+        (6, 5, false),
+        (6, 6, false),
+    ] {
+        let mut seen = Vec::new();
+        for (ws, own, env) in [
+            (&edited, stock, &edited_env[..]),
+            (&edited_lean, true, &[][..]),
+        ] {
+            let dep = ws.join(".lake/packages/dep/Dep");
+            write(&dep.join("Basic.lean"), &dep_basic(basic))?;
+            write(&dep.join("Uses.lean"), &dep_uses(uses))?;
+            let env = if own { &[][..] } else { env };
+            let builder = if own { &reference } else { &lake };
+            let built = run_in(ws, builder, &["build", "Consumer", "show"], env)?;
+            // (always slean's `lean` on the one, whoever built it)
+            let reader = if ws == &edited { &lake } else { &reference };
+            let env = if ws == &edited { &edited_env[..] } else { env };
+            let read = run_in(ws, reader, &["env", "lean", "Probe.lean"], env)?;
+            let ran = run_in(ws, &ws.join(".lake/build/bin/show"), &[], &[])?;
+            seen.push((built, read, ran));
+        }
+        let (ours, theirs) = (&seen[0], &seen[1]);
+        if ours.0.code != theirs.0.code
+            || !same(&ours.1, &edited, &theirs.1, &edited_lean)
+            || (ours.0.code == 0 && ours.2.out != theirs.2.out)
+        {
+            edited_wrong.push(format!(
+                "`Basic` at {basic}, `Uses` at {uses}, built by {}: exit {}, `lean`:\n{}{}the program: \
+                 {}stock Lake alone: exit {}, `lean`:\n{}{}the program: {}",
+                if stock { "stock Lake" } else { "slean" },
+                ours.0.code,
+                ours.1.out,
+                ours.1.err,
+                ours.2.out,
+                theirs.0.code,
+                theirs.1.out,
+                theirs.1.err,
+                theirs.2.out
+            ));
+        }
+    }
+    let installed = std::fs::read_to_string(&edited_log).unwrap_or_default();
+    if !installed.contains("installed") {
+        edited_wrong.push(format!("nothing installed:\n{installed}"));
+    }
+    println!(
+        "12. an installed package edited         {}",
+        if edited_wrong.is_empty() {
+            "read and run as built by stock Lake, after each of seven builds"
+        } else {
+            "WRONG"
+        }
+    );
+    failures.extend(edited_wrong);
     if failures.is_empty() {
         Ok(())
     } else {

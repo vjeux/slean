@@ -11,9 +11,9 @@
 //! `SLEAN_LOG=record=<file>`), `SLEAN_DEBUG=record-frameless` prints writes made outside frames.
 
 use rustc_hash::FxHashMap;
+use slean_base::sync::{Arc, Mutex};
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
 
 /// A 128-bit fingerprint (BLAKE3-128 for anything persisted or shared).
 pub type Fp = u128;
@@ -28,7 +28,7 @@ pub enum NamePart<'a> {
 /// number as a `u64`): the key every keyed read and write of a declaration uses.
 pub fn name_parts_fp(parts: &[NamePart<'_>]) -> Fp {
     // The anonymous name's fingerprint, the root of every name's.
-    static ROOT: std::sync::OnceLock<Fp> = std::sync::OnceLock::new();
+    static ROOT: slean_base::sync::OnceLock<Fp> = slean_base::sync::OnceLock::new();
     let mut fp = *ROOT.get_or_init(|| fp_bytes(b"N\0"));
     let hints = hints_enabled();
     let mut text = String::new();
@@ -70,6 +70,12 @@ pub fn name_parts_fp(parts: &[NamePart<'_>]) -> Fp {
 #[forbid(unsafe_code)]
 pub mod keyed;
 
+/// spec 043 FR13: a run's reads of the state its imports hold.
+pub mod import_reads;
+
+/// spec 043 FR19: what commands do with reference cells they did not make.
+pub mod cells;
+
 /// BLAKE3-128 of `bytes`: the first 16 bytes of the BLAKE3 hash, little-endian.
 pub fn fp_bytes(bytes: &[u8]) -> Fp {
     let h = blake3::hash(bytes);
@@ -99,14 +105,28 @@ pub enum ConstPart {
     Body = 3,
 }
 
+impl ConstPart {
+    /// The part numbered `p` (`part as u128`), if one is.
+    fn of(p: u128) -> Option<ConstPart> {
+        Some(match p {
+            0 => ConstPart::Exists,
+            1 => ConstPart::Kind,
+            2 => ConstPart::Interface,
+            3 => ConstPart::Body,
+            _ => return None,
+        })
+    }
+}
+
 /// What a read looked at. Keys are content fingerprints (of names, key sequences, paths), never
 /// process-local ids, so that a recording can be validated in another process or machine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Read {
     /// A constant, by name.
     Const { name: Fp, part: ConstPart },
-    /// Iteration over a set of constants (`scope` fingerprints which set: imported, local, a prefix).
-    ConstSet { scope: Fp },
+    /// Every constant, each up to its `part`: an iteration over them, or their map given to code
+    /// whose own lookups in it nothing records ([`record_consts`]).
+    Consts { part: ConstPart },
     /// A whole environment extension's state.
     Ext { ext: Fp },
     /// One key of an extension with keyed access.
@@ -131,7 +151,8 @@ pub enum Read {
     IoFile { path: Fp },
     /// An environment variable.
     IoEnv { name: Fp },
-    /// A global mutable reference written by another frame.
+    /// A reference cell the command did not make, by its address, with how often it had been
+    /// written ([`cells`]).
     Global { ref_id: u64 },
     /// Time, randomness, processes, network: never matches, so the result is never reused.
     Volatile,
@@ -159,6 +180,8 @@ pub struct Recording {
     /// The extensions the query wrote other than key by key (any write but [`write_ext_key`]):
     /// their key-by-key readers depend on these too ([`record_ext_key`]).
     pub whole: Vec<Fp>,
+    /// The number of its frame ([`reader`]), 0 for another process's ([`cells::moved`]).
+    pub frame: u64,
 }
 
 impl Read {
@@ -173,7 +196,7 @@ impl Read {
         };
         match *self {
             Read::Const { name, part } => put(0, &[name, part as u128]),
-            Read::ConstSet { scope } => put(1, &[scope]),
+            Read::Consts { part } => put(1, &[part as u128]),
             Read::Ext { ext } => put(2, &[ext]),
             Read::ExtKey { ext, key } => put(3, &[ext, key]),
             Read::Index { index, path, key } => put(4, &[index, path, key]),
@@ -202,21 +225,14 @@ impl Read {
             *input = rest;
             Some(u128::from_le_bytes(*b))
         };
-        let part = |p: u128| -> Option<ConstPart> {
-            Some(match p {
-                0 => ConstPart::Exists,
-                1 => ConstPart::Kind,
-                2 => ConstPart::Interface,
-                3 => ConstPart::Body,
-                _ => return None,
-            })
-        };
         Some(match tag {
             0 => Read::Const {
                 name: field()?,
-                part: part(field()?)?,
+                part: ConstPart::of(field()?)?,
             },
-            1 => Read::ConstSet { scope: field()? },
+            1 => Read::Consts {
+                part: ConstPart::of(field()?)?,
+            },
             2 => Read::Ext { ext: field()? },
             3 => Read::ExtKey {
                 ext: field()?,
@@ -396,10 +412,10 @@ struct FrameState {
     thread: std::thread::ThreadId,
 }
 
-/// A recording frame. Cloning shares the frame, also across threads (for tasks spawned inside
-/// the query, which the runtime makes current on their worker thread).
+/// A recording frame, with its number ([`reader`]). Cloning shares the frame, also across threads
+/// (for tasks spawned inside the query, which the runtime makes current on their worker thread).
 #[derive(Clone)]
-pub struct Frame(Arc<Mutex<FrameState>>);
+pub struct Frame(Arc<Mutex<FrameState>>, u64);
 
 thread_local! {
     static CURRENT: RefCell<Vec<Frame>> = const { RefCell::new(Vec::new()) };
@@ -429,9 +445,17 @@ impl FrameState {
     }
 }
 
+/// The number of the next frame.
+static NEXT_FRAME: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+/// How many frames the process made: the number of the last one.
+pub(crate) fn frames_made() -> u64 {
+    NEXT_FRAME.load(std::sync::atomic::Ordering::Relaxed) - 1
+}
+
 impl Frame {
     fn new() -> Frame {
-        Frame(Arc::new(Mutex::new(FrameState {
+        let state = FrameState {
             reads: Vec::new(),
             marks: FxHashMap::default(),
             writes: Vec::new(),
@@ -443,7 +467,11 @@ impl Frame {
             ext_marks: FxHashMap::default(),
             #[cfg(feature = "keyed")]
             thread: std::thread::current().id(),
-        })))
+        };
+        Frame(
+            Arc::new(Mutex::new(state)),
+            NEXT_FRAME.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+        )
     }
 
     fn into_recording(self) -> Recording {
@@ -456,6 +484,7 @@ impl Frame {
             opaque: st.opaque.clone(),
             key_writes: st.key_writes.clone(),
             whole: st.whole.clone(),
+            frame: self.1,
         }
     }
 }
@@ -465,6 +494,61 @@ impl Frame {
 #[inline]
 pub fn active() -> bool {
     CURRENT.with(|c| !c.borrow().is_empty()) && SUPPRESSED.with(|s| s.get() == 0)
+}
+
+/// Whether a read made now is recorded anywhere: in the current frame ([`active`]) or in the
+/// bound session's reads of imported state (spec 043 FR13, [`import_reads::on`]). The choke points
+/// of reads that may see imported state check it; memos that a frame bypasses check [`active`].
+#[inline]
+pub fn wants_reads() -> bool {
+    import_reads::on() || active()
+}
+
+/// Whose reads are recorded now: the number of the current frame, outside any the number of the
+/// bound session when it sinks its reads of its imports, 0 for no one's (two relaxed loads in a
+/// process that records nothing). What a memo that outlives a command computed from reads it answers
+/// to the reader that made them only: another would have the answer, and not the reads in its
+/// recording (spec 031 FR88).
+#[inline]
+pub fn reader() -> u64 {
+    if !RECORDING.load(std::sync::atomic::Ordering::Relaxed) && !import_reads::sinking() {
+        return 0;
+    }
+    if !not_suppressed() {
+        return 0;
+    }
+    let frame = CURRENT.with(|c| c.borrow().last().map(|f| f.1));
+    match frame {
+        Some(n) => n,
+        None if import_reads::sinking() => 1 << 63 | slean_rt_core::session::bound_session_id(),
+        None => 0,
+    }
+}
+
+/// Whether this thread records at all (not under [`unrecorded`]).
+#[inline]
+fn not_suppressed() -> bool {
+    SUPPRESSED.with(|s| s.get() == 0)
+}
+
+/// Whether a read can see what a module's imports hold (spec 043 FR13): the reads the bound
+/// session's import reads keep. A constant's reads are sunk by their own choke point, which knows
+/// whether the constant is imported ([`import_reads::record_imported`]).
+#[inline]
+fn crosses_imports(read: &Read) -> bool {
+    matches!(
+        read,
+        Read::Ext { .. }
+            | Read::ExtKey { .. }
+            | Read::Index { .. }
+            | Read::IndexAll { .. }
+            | Read::Consts { .. }
+            | Read::Realized { .. }
+            | Read::IoFile { .. }
+            | Read::IoEnv { .. }
+            | Read::Global { .. }
+            | Read::Volatile
+    )
 }
 
 /// Runs `f` in a new frame and returns its result with what it read. Frames nest: the reads of
@@ -523,25 +607,77 @@ static COLLECTING: slean_rt_core::session::SessionLocal<std::sync::atomic::Atomi
 static COLLECTED: PerSession<Vec<CollectedCommand>> = PerSession::new();
 
 /// A command whose frame was collected (spec 031 FR99): where it starts, its syntax's
-/// fingerprint, and its frame, which the tasks it spawned may still record into until they end.
+/// fingerprint, and its frame, which the tasks it spawned may still record into until they end; or
+/// one given back from an earlier version ([`CollectedCommand::given`]), with its recording.
 pub struct CollectedCommand {
     /// The command's byte position in the file.
     pub pos: u64,
     /// The fingerprint of the command's syntax.
     pub syntax: Fp,
-    frame: Frame,
+    reads: CommandReads,
+    /// The command's syntax itself, held ([`CollectedCommand::is_for`]).
+    stx: StxKeep,
 }
 
+enum CommandReads {
+    Frame(Frame),
+    Given(Arc<Recording>),
+}
+
+/// A command's syntax, held while its frame is open or collected: a command elaborated again, even
+/// to the same text at the same position, is parsed again into a syntax of its own, so the syntax's
+/// identity names one elaboration of the command (held, so that no later syntax takes its address).
+#[cfg(feature = "keyed")]
+type StxKeep = Option<lean_obj::Shared<lean_obj::Obj>>;
+#[cfg(not(feature = "keyed"))]
+type StxKeep = ();
+
 impl CollectedCommand {
+    /// spec 043 FR12: the command whose syntax is `stx`, at `pos`, which a splice gave back moved
+    /// from an earlier version instead of elaborating it: the recording of the command it was.
+    #[cfg(feature = "keyed")]
+    pub fn given(pos: u64, stx: &lean_obj::Obj, rec: Arc<Recording>) -> CollectedCommand {
+        CollectedCommand {
+            pos,
+            syntax: syntax_fp_of(stx),
+            reads: CommandReads::Given(rec),
+            stx: Some(lean_obj::Shared::new(stx.clone())),
+        }
+    }
+
     /// Whether nothing can record into the command's frame any more: its thread popped it, and
     /// every task it spawned released it.
     pub fn settled(&self) -> bool {
-        Arc::strong_count(&self.frame.0) == 1
+        match &self.reads {
+            CommandReads::Frame(f) => Arc::strong_count(&f.0) == 1,
+            CommandReads::Given(_) => true,
+        }
     }
 
     /// What the command recorded so far.
-    pub fn recording(&self) -> Recording {
-        self.frame.clone().into_recording()
+    pub fn recording(&self) -> Arc<Recording> {
+        match &self.reads {
+            CommandReads::Frame(f) => Arc::new(f.clone().into_recording()),
+            CommandReads::Given(r) => r.clone(),
+        }
+    }
+
+    /// Whether this is the frame of the elaboration of the command whose syntax is `stx` (the very
+    /// object: a version that elaborated the same text at the same position has a syntax of its
+    /// own, and a version cancelled midway left a frame missing the reads it never made).
+    #[cfg(feature = "keyed")]
+    pub fn is_for(&self, stx: &lean_obj::Obj) -> bool {
+        self.stx.as_ref().is_some_and(|s| s.get().ptr_eq(stx))
+    }
+
+    /// Whether nothing but this frame holds the command's syntax any more: the snapshot that held
+    /// it is gone (a cancelled version's, an earlier version's not reused), so no version can ask
+    /// for this frame.
+    #[cfg(feature = "keyed")]
+    pub fn orphaned(&self) -> bool {
+        self.stx
+            .as_ref()
+            .is_some_and(|s| s.get().is_likely_unshared())
     }
 }
 
@@ -560,8 +696,15 @@ pub fn collecting() -> bool {
     COLLECTING.with(|c| c.load(std::sync::atomic::Ordering::Relaxed))
 }
 
-fn collected(pos: u64, syntax: Fp, frame: Frame) {
-    COLLECTED.with(|c| c.push(CollectedCommand { pos, syntax, frame }));
+fn collected(pos: u64, syntax: Fp, frame: Frame, stx: StxKeep) {
+    COLLECTED.with(|c| {
+        c.push(CollectedCommand {
+            pos,
+            syntax,
+            reads: CommandReads::Frame(frame),
+            stx,
+        })
+    });
 }
 
 /// The commands collected since the last call, in the order they ended.
@@ -649,7 +792,8 @@ pub fn push_frame() {
 type TypedNoopCheck = fn(&mut Recording, usize, &lean_obj::Obj) -> usize;
 
 #[cfg(feature = "keyed")]
-static TYPED_NOOP_CHECK: std::sync::OnceLock<TypedNoopCheck> = std::sync::OnceLock::new();
+static TYPED_NOOP_CHECK: slean_base::sync::OnceLock<TypedNoopCheck> =
+    slean_base::sync::OnceLock::new();
 
 #[cfg(feature = "keyed")]
 pub(crate) fn set_typed_noop_check(f: TypedNoopCheck) {
@@ -763,7 +907,7 @@ fn ext_version(ext: Fp) -> Fp {
 
 /// A fingerprint no other process produces, for state changed outside any frame.
 fn frameless_fp(key: Fp) -> Fp {
-    static NONCE: std::sync::OnceLock<u128> = std::sync::OnceLock::new();
+    static NONCE: slean_base::sync::OnceLock<u128> = slean_base::sync::OnceLock::new();
     static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let nonce = *NONCE.get_or_init(|| {
         let t = std::time::SystemTime::now()
@@ -792,23 +936,30 @@ fn mix(a: Fp, b: Fp, c: Fp) -> Fp {
 
 /// Records a read of the extension `ext`'s state in the current frame.
 pub fn record_ext(ext: Fp) {
+    import_reads::sink(Read::Ext { ext });
+    record_ext_frame(ext);
+}
+
+/// [`record_ext`] in the current frame only: a read of a state that holds the file's own
+/// entries alone (spec 043 FR13: no read of its imports, whose entries are read apart).
+pub fn record_ext_frame(ext: Fp) {
     if active() {
         trace_whole_read(ext);
-        record_with(Read::Ext { ext }, || ext_version(ext));
+        record_frame_with(Read::Ext { ext }, || ext_version(ext));
     }
 }
 
 /// `SLEAN_TUNE=record-trace-ext=<extension name>` (with `SLEAN_DEBUG=record-names`): prints where each
 /// recorded whole read of that extension comes from, to find reads a key would make precise.
 fn trace_whole_read(ext: Fp) {
-    static TRACED: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    static TRACED: slean_base::sync::OnceLock<Option<String>> = slean_base::sync::OnceLock::new();
     let Some(name) = TRACED.get_or_init(|| slean_base::tune::<String>("record-trace-ext")) else {
         return;
     };
     if hint_of(&Read::Ext { ext }).as_deref() == Some(name.as_str()) {
-        eprintln!(
+        slean_base::eprintln!(
             "slean-record: whole read of {name}\n{}",
-            std::backtrace::Backtrace::force_capture()
+            slean_base::panic::backtrace()
         );
     }
 }
@@ -829,12 +980,50 @@ fn key_version(ext: Fp, key: Fp) -> Fp {
 /// tag lookup by declaration name, say): it depends on that key's value only, so writes of other
 /// keys do not invalidate it.
 pub fn record_ext_key(ext: Fp, key: Fp) {
+    import_reads::sink(Read::ExtKey { ext, key });
     if active() {
-        record_with(Read::ExtKey { ext, key }, || {
-            let (k, e) = (key_version(ext, key), epoch(ext));
-            if e == 0 { k } else { mix(k, e, key) }
-        });
+        record_with(Read::ExtKey { ext, key }, || key_fp(ext, key));
     }
+}
+
+/// What a read of the key `key` of extension `ext` sees now: the key's version, with the
+/// extension's whole-write epoch.
+fn key_fp(ext: Fp, key: Fp) -> Fp {
+    let (k, e) = (key_version(ext, key), epoch(ext));
+    if e == 0 { k } else { mix(k, e, key) }
+}
+
+/// spec 017 FR48: the fingerprint a read of `read` would record now, for the reads whose
+/// fingerprint the recording keeps itself (an extension whole or at a key, a constant the file
+/// added or did not); `None` for the others. Equal fingerprints mean equal states, across runs
+/// too ([`EXT_VERSIONS`]).
+pub fn current_fp(read: &Read) -> Option<Fp> {
+    match *read {
+        Read::Ext { ext } => Some(ext_version(ext)),
+        Read::ExtKey { ext, key } => Some(key_fp(ext, key)),
+        Read::Const { name, .. } => Some(local(name).unwrap_or(0)),
+        _ => None,
+    }
+}
+
+/// spec 017 FR48: what the current frame's query depended on so far: its reads, and the state
+/// each extension and key it wrote had before it (its version moves at the query's end; the
+/// query's own later reads of it are not recorded). `None` without a frame.
+pub fn frame_dependencies() -> Option<Vec<(Read, Fp)>> {
+    CURRENT.with(|c| {
+        let c = c.borrow();
+        let frame = c.last()?;
+        let st = frame.0.lock().unwrap();
+        let mut out = st.reads.clone();
+        for &w in &st.writes {
+            match w {
+                Read::Ext { ext } => out.push((w, ext_version(ext))),
+                Read::ExtKey { ext, key } => out.push((w, key_fp(ext, key))),
+                _ => {}
+            }
+        }
+        Some(out)
+    })
 }
 
 /// A write of one key of the map-like extension `ext`, with the content fingerprint of its new
@@ -878,10 +1067,10 @@ pub fn write_ext(ext: Fp) {
         });
     } else {
         if slean_base::debug("record-frameless") {
-            eprintln!(
+            slean_base::eprintln!(
                 "slean-record: frameless write of {:?}\n{}",
                 hint_of(&Read::Ext { ext }),
-                std::backtrace::Backtrace::force_capture()
+                slean_base::panic::backtrace()
             );
         }
         let v = EXT_VERSIONS.with(|g| {
@@ -1271,6 +1460,16 @@ pub fn record_local(name: Fp, part: ConstPart) {
     record_with(Read::Const { name, part }, || local(name).unwrap_or(0));
 }
 
+/// Records in the current frame a read of every constant the file has, each up to its `part`: the
+/// caller goes through them, or gives their map to code whose own lookups in it nothing records.
+/// Its fingerprint is none's: what the read saw is compared constant by constant (spec 031 FR99's
+/// changed constants), never by a version.
+pub fn record_consts(part: ConstPart) {
+    if active() {
+        record_frame_with(Read::Consts { part }, || ABSENT);
+    }
+}
+
 /// Whether recording `read` now would do nothing (no frame, or the frame already read or wrote
 /// it), so that a hook can skip computing its fingerprint.
 pub fn is_recorded(read: &Read) -> bool {
@@ -1292,6 +1491,15 @@ pub fn record(read: Read, fp: Fp) {
 /// or wrote), under the frame's lock: the versions behind it are looked up once a key.
 #[inline]
 pub fn record_with(read: Read, fp: impl FnOnce() -> Fp) {
+    if crosses_imports(&read) {
+        import_reads::sink(read);
+    }
+    record_frame_with(read, fp);
+}
+
+/// [`record_with`] in the current frame only.
+#[inline]
+fn record_frame_with(read: Read, fp: impl FnOnce() -> Fp) {
     CURRENT.with(|c| {
         let c = c.borrow();
         let Some(frame) = c.last() else { return };
@@ -1401,7 +1609,8 @@ impl<K: std::hash::Hash + Eq + Clone, O: Clone> ActionCache<K, O> {
 /// Where command recordings are logged (`SLEAN_LOG=record[=<file>]`, one JSON line per command),
 /// which also turns recording on; `None` (the default) makes the command hooks identities.
 fn record_log() -> Option<&'static slean_base::LogTarget> {
-    static LOG: std::sync::OnceLock<Option<slean_base::LogTarget>> = std::sync::OnceLock::new();
+    static LOG: slean_base::sync::OnceLock<Option<slean_base::LogTarget>> =
+        slean_base::sync::OnceLock::new();
     LOG.get_or_init(|| slean_base::log("record")).as_ref()
 }
 
@@ -1411,7 +1620,7 @@ static HINTS: PerSession<Option<FxHashMap<Fp, String>>> = PerSession::new();
 
 /// Whether names are kept for the log (`SLEAN_DEBUG=record-names`).
 pub fn hints_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static ON: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
     *ON.get_or_init(|| slean_base::debug("record-names"))
 }
 
@@ -1427,7 +1636,7 @@ pub fn hint_text(fp: Fp) -> Option<String> {
     HINTS.with(|g| g.as_ref()?.get(&fp).cloned())
 }
 
-fn hint_of(read: &Read) -> Option<String> {
+pub fn hint_of(read: &Read) -> Option<String> {
     let key = match read {
         Read::Const { name, .. } => *name,
         Read::Ext { ext } => *ext,
@@ -1569,8 +1778,9 @@ pub unsafe fn syntax_fp(stx: *mut std::ffi::c_void) -> Fp {
 }
 
 thread_local! {
-    /// The syntax fingerprints of the commands whose frames are open on this thread.
-    static COMMANDS: RefCell<Vec<Fp>> = const { RefCell::new(Vec::new()) };
+    /// The syntax fingerprints of the commands whose frames are open on this thread, with their
+    /// syntax ([`CollectedCommand::is_for`]).
+    static COMMANDS: RefCell<Vec<(Fp, StxKeep)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// lean-patches/0070's `sleanRecordCommandBegin (pos : @& Nat) (stx : Syntax) : Syntax`: a
@@ -1585,7 +1795,19 @@ pub unsafe extern "C" fn slean_record_command_begin(
 ) -> *mut std::ffi::c_void {
     if record_log().is_some() || collecting() {
         // SAFETY: `stx` is the `Syntax` Lean passes, alive for the call.
-        COMMANDS.with(|c| c.borrow_mut().push(unsafe { syntax_fp(stx) }));
+        let fp = unsafe { syntax_fp(stx) };
+        #[cfg(feature = "keyed")]
+        let keep: StxKeep = {
+            let slot = stx as *mut lean_obj::ffi::lean_object;
+            // SAFETY: as above; the clone takes a reference of its own (multi-threaded: a collected
+            // command goes to whichever thread reads the stash).
+            Some(lean_obj::Shared::new(
+                unsafe { lean_obj::ffi::borrow::<lean_obj::Obj>(&slot) }.clone(),
+            ))
+        };
+        #[cfg(not(feature = "keyed"))]
+        let keep: StxKeep = ();
+        COMMANDS.with(|c| c.borrow_mut().push((fp, keep)));
         push_frame();
     }
     stx
@@ -1608,7 +1830,7 @@ pub unsafe extern "C" fn slean_record_command_end(
     let Some(frame) = CURRENT.with(|c| c.borrow_mut().pop()) else {
         return s;
     };
-    let syntax = COMMANDS.with(|c| c.borrow_mut().pop()).unwrap_or(0);
+    let (syntax, stx) = COMMANDS.with(|c| c.borrow_mut().pop()).unwrap_or_default();
     // Mutated by the keyed build's state check.
     #[cfg_attr(not(feature = "keyed"), allow(unused_mut))]
     let mut rec = frame.clone().into_recording();
@@ -1631,7 +1853,7 @@ pub unsafe extern "C" fn slean_record_command_end(
     #[cfg(not(feature = "keyed"))]
     let noop = 0;
     if collecting() {
-        collected(unbox_nat(pos) as u64, syntax, frame);
+        collected(unbox_nat(pos) as u64, syntax, frame, stx);
     }
     if let Some(log) = log {
         let input = finish(syntax, &rec);
@@ -1665,7 +1887,9 @@ mod encoding_tests {
                 name: u128::MAX,
                 part: ConstPart::Exists,
             },
-            Read::ConstSet { scope: 2 },
+            Read::Consts {
+                part: ConstPart::Interface,
+            },
             Read::Ext { ext: 3 },
             Read::ExtKey { ext: 4, key: 5 },
             Read::Index {
@@ -1700,6 +1924,7 @@ mod encoding_tests {
             opaque: vec![41],
             key_writes: vec![(4, 99, 42)],
             whole: vec![43, 44],
+            frame: 0,
         };
         let mut bytes = Vec::new();
         rec.encode(&mut bytes);
@@ -2148,6 +2373,31 @@ mod tests {
         assert!(!active());
     }
 
+    /// spec 031 FR88: each command's frame is a reader of its own, on every thread that records into
+    /// it, so that what a memo computed for one command does not answer the next; what is read while
+    /// recording is suppressed is no one's.
+    #[test]
+    fn each_frame_is_a_reader_of_its_own() {
+        let ((), _) = recording(|| {
+            let mine = reader();
+            assert_ne!(mine, 0);
+            assert_eq!(unrecorded(reader), 0);
+            let frame = current_frame().expect("inside a frame");
+            let (outside, inside) =
+                std::thread::spawn(move || (reader(), with_frame(frame, reader)))
+                    .join()
+                    .unwrap();
+            assert_eq!(inside, mine);
+            assert_ne!(outside, mine);
+            let (nested, _) = recording(reader);
+            assert_ne!(nested, mine);
+            assert_eq!(reader(), mine);
+        });
+        let (one, _) = recording(reader);
+        let (next, _) = recording(reader);
+        assert_ne!(one, next);
+    }
+
     /// spec 031 FR93: a trace stays valid when only unread state changed.
     #[test]
     fn verifying_traces_cut_off_on_unread_changes() {
@@ -2270,7 +2520,7 @@ mod tests {
         record(Read::Option { name: 1 }, 7);
         let token = capture();
         let frame = CURRENT.with(|c| c.borrow_mut().pop()).expect("pushed");
-        collected(42, 9, frame);
+        collected(42, 9, frame, Default::default());
         let cmds = take_collected();
         assert_eq!(cmds.len(), 1);
         assert_eq!((cmds[0].pos, cmds[0].syntax), (42, 9));
@@ -2289,5 +2539,46 @@ mod tests {
             vec![(Read::Option { name: 1 }, 7), (Read::Option { name: 2 }, 8)]
         );
         assert!(take_collected().is_empty());
+    }
+
+    /// spec 031 FR99, spec 043 FR12: a collected command answers for the very syntax object it was
+    /// elaborated for, not an equal one parsed again (a later version's elaboration of the same
+    /// text at the same position, or a cancelled version's), and is orphaned once nothing else
+    /// holds that syntax (the snapshot that held it is gone).
+    #[cfg(feature = "keyed")]
+    #[test]
+    fn a_collected_command_is_for_its_own_syntax_only() {
+        use lean_obj::{LString, Value};
+        let stx = LString::new("theorem t : True := trivial").into_obj();
+        let equal = LString::new("theorem t : True := trivial").into_obj();
+        push_frame();
+        let frame = CURRENT.with(|c| c.borrow_mut().pop()).expect("pushed");
+        collected(0, 1, frame, Some(lean_obj::Shared::new(stx.clone())));
+        let cmds = take_collected();
+        assert_eq!(cmds.len(), 1);
+        assert!(cmds[0].is_for(&stx));
+        assert!(!cmds[0].is_for(&equal));
+        assert!(!cmds[0].orphaned());
+        drop(stx);
+        assert!(cmds[0].orphaned());
+    }
+
+    /// spec 043 FR12: a command a splice gave back answers for its moved syntax with the recording
+    /// of the command it was, settled from the start, and is orphaned as one elaborated is.
+    #[cfg(feature = "keyed")]
+    #[test]
+    fn a_command_given_back_has_the_recording_of_the_one_it_was() {
+        use lean_obj::{LString, Obj, Value};
+        // `Syntax.atom .none "t"`
+        let stx = Obj::new_ctor(2, [Obj::boxed(2), LString::new("t").into_obj()], 0).finish();
+        let ((), rec) = recording(|| record(Read::Option { name: 1 }, 7));
+        let given = CollectedCommand::given(42, &stx, Arc::new(rec.clone()));
+        assert!(given.is_for(&stx) && given.settled() && !given.orphaned());
+        assert_eq!(
+            (given.pos, given.recording().reads.clone()),
+            (42, rec.reads)
+        );
+        drop(stx);
+        assert!(given.orphaned());
     }
 }

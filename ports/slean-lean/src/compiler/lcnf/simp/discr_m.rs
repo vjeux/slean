@@ -79,12 +79,6 @@ pub fn find_ctor_q(d: &mut LcnfDiscrM<'_>, fvar_id: &FVarId) -> Res<Option<CtorI
     Ok(map.get(fvar_cmp, fvar_id).cloned())
 }
 
-/// `findCtorName? fvarId`.
-pub fn find_ctor_name_q(d: &mut LcnfDiscrM<'_>, fvar_id: &FVarId) -> Res<Option<Name>> {
-    Ok(find_ctor_q(d, fvar_id)?
-        .map(|c| crate::compiler::lcnf::simp::tdo_entries::ctor_info_get_name(&c)))
-}
-
 /// `withDiscrCtorImp.updateCtx discr ctorName ctorFields`: the context with `discr` known to be
 /// `ctorName ctorFields` (and that application known to be `discr` when its parameters are known).
 pub fn with_discr_ctor_imp_update_ctx(
@@ -168,7 +162,7 @@ pub fn simp_ctor_discr_core_q(d: &mut LcnfDiscrM<'_>, e: &Expr) -> Res<Option<FV
     let t1 =
         crate::compiler::lcnf::compiler_m_ports::entries::get_type(compiler(d), discr.clone())?;
     let t2 = crate::compiler::lcnf::infer_type::infer_type(compiler(d), e)?;
-    if !crate::compiler::lcnf::infer_type::entries::eqv_types(t1, t2) {
+    if !crate::compiler::lcnf::infer_type::eqv_types(&t1, &t2) {
         return Ok(None);
     }
     Ok(Some(discr))
@@ -177,37 +171,6 @@ pub fn simp_ctor_discr_core_q(d: &mut LcnfDiscrM<'_>, e: &Expr) -> Res<Option<FV
 /// Entries for the generated exports (`ports.txt`, tactic-do's section).
 pub mod entries {
     use super::*;
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.findCtor?", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
-    pub fn find_ctor_q(
-        d: &mut LcnfDiscrM<'_>,
-        fvar_id: &FVarId,
-    ) -> Res<lean_types::Option<CtorInfo>> {
-        Ok(lean_types::Option::from_option(super::find_ctor_q(
-            d, fvar_id,
-        )?))
-    }
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.findCtorName?", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
-    pub fn find_ctor_name_q(
-        d: &mut LcnfDiscrM<'_>,
-        fvar_id: &FVarId,
-    ) -> Res<lean_types::Option<Name>> {
-        Ok(lean_types::Option::from_option(super::find_ctor_name_q(
-            d, fvar_id,
-        )?))
-    }
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.withDiscrCtorImp", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    pub fn with_discr_ctor_imp(
-        d: &mut LcnfDiscrM<'_>,
-        discr: FVarId,
-        ctor_name: Name,
-        ctor_fields: LArray<Param>,
-        x: Obj,
-    ) -> Res<Obj> {
-        super::with_discr_ctor_imp(d, &discr, &ctor_name, &ctor_fields, &x)
-    }
 
     #[lean_obj::lean_export(
         "_private.Lean.Compiler.LCNF.Simp.DiscrM.0.Lean.Compiler.LCNF.Simp.withDiscrCtorImp.updateCtx",
@@ -256,15 +219,5 @@ pub mod entries {
             &LArray::<Param>::from_obj(ctor_fields),
             &x,
         )
-    }
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.simpCtorDiscrCore?", boxed)]
-    pub fn simp_ctor_discr_core_q(
-        d: &mut LcnfDiscrM<'_>,
-        e: Expr,
-    ) -> Res<lean_types::Option<FVarId>> {
-        Ok(lean_types::Option::from_option(
-            super::simp_ctor_discr_core_q(d, &e)?,
-        ))
     }
 }

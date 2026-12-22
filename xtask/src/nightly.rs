@@ -2,13 +2,12 @@
 //! checkout's commit, every long check in one command, each step timed, the results compared
 //! with the previous night's. Steps (each a subprocess of this binary, so a step's failure is
 //! reported and the next one still runs):
-//! - `slean` (the toolchain under test, from the stock release: spec 002 FR28), `slean build --aot` in the oracle's
-//!   Mathlib (the ahead-of-time library, loaded by default: spec 015 FR4);
+//! - `slean` (the toolchain under test, from the stock release: spec 002 FR28);
+//! - `stale-code-check` (a process that imports more than once runs each version's own code: spec
+//!   015 FR73);
 //! - `oracle mathlib` (Mathlib's export: kernel and declarations);
-//! - `oracle mathlib-modules` (every module recompiled, messages and outputs; AOT on), then its
-//!   interpreter variant (`--variant SLEAN_JIT=0`: no code compiled just in time, the modules
-//!   elaborated interpreted over their imports' ahead-of-time library, which is always loaded:
-//!   spec 015 FR4);
+//! - `oracle mathlib-modules` (every module recompiled, messages and outputs), then its
+//!   interpreter variant (`--variant SLEAN_JIT=0`: no code compiled just in time);
 //! - `batch-check --asan --force` (lean-tests-smoke under AddressSanitizer) and
 //!   `batch-check --full --force` (all of lean-tests under memcheck).
 
@@ -17,9 +16,9 @@ use crate::util::repo_root;
 use std::time::Instant;
 
 pub const USAGE: &str = "  nightly [--skip STEP]... [--only STEP]... [--list] [-j N]
-      The nightly run: slean (the profile-guided toolchain, xtask slean --pgo), the AOT
-      library, oracle mathlib, mathlib-modules
-      (default with AOT, interpreter variant), ASan smoke, the full memcheck suite;
+      The nightly run: slean (the profile-guided toolchain, xtask slean --pgo), oracle
+      mathlib, mathlib-modules (default, interpreter variant), ASan smoke, the full memcheck
+      suite;
       each step timed,
       its summary lines kept, and the whole compared with the previous night
       (<oracle work>/nightly/<date>.json). -j bounds the mathlib-modules passes (default 20).
@@ -30,6 +29,7 @@ pub const USAGE: &str = "  nightly [--skip STEP]... [--only STEP]... [--list] [-
 const STEPS: &[(&str, &[&str])] = &[
     // the release and benchmark toolchain (spec 004 FR21): profile-guided
     ("slean", &["slean", "--pgo"]),
+    ("stale-code", &["stale-code-check", "--slean", "{lean}"]),
     (
         "mathlib",
         &["oracle", "mathlib", "--slean", "{lean}", "--strict"],
@@ -115,43 +115,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     for (name, template) in STEPS {
         if skip.iter().any(|s| s == name) || (!only.is_empty() && !only.iter().any(|s| s == name)) {
             continue;
-        }
-        // AOT is the default (spec 015 FR4): the library is built before the default pass.
-        if *name == "mathlib-modules" {
-            let t = Instant::now();
-            let o = std::process::Command::new(&lean)
-                .args(["build", "--aot", "-j", "40"])
-                .current_dir(&mathlib)
-                .env(
-                    "PATH",
-                    format!(
-                        "{}:{}",
-                        lean.parent().unwrap().display(),
-                        std::env::var("PATH").unwrap_or_default()
-                    ),
-                )
-                .output()
-                .map_err(|e| format!("slean build --aot: {e}"))?;
-            let text = String::from_utf8_lossy(&o.stdout).to_string()
-                + &String::from_utf8_lossy(&o.stderr);
-            let lines: Vec<String> = text
-                .lines()
-                .rev()
-                .take(2)
-                .map(String::from)
-                .collect::<Vec<_>>()
-                .into_iter()
-                .rev()
-                .collect();
-            println!(
-                "nightly: aot-library {} in {:.0} s",
-                o.status,
-                t.elapsed().as_secs_f64()
-            );
-            steps.push(serde_json::json!({
-                "step": "aot-library", "ok": o.status.success(),
-                "seconds": t.elapsed().as_secs_f64(), "summary": lines,
-            }));
         }
         let a: Vec<String> = template
             .iter()

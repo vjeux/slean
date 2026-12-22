@@ -32,7 +32,6 @@ fn without_expected_type<R>(m: &mut ToLcnfM<'_>, f: impl FnOnce(&mut ToLcnfM<'_>
 }
 
 /// `toLCNF.visitLit`
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitLit", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn visit_lit(m: &mut ToLcnfM<'_>, lit: Literal) -> Res<Arg> {
     crate::compiler::lcnf::to_lcnf::let_value_to_arg(
         m,
@@ -42,7 +41,6 @@ pub fn visit_lit(m: &mut ToLcnfM<'_>, lit: Literal) -> Res<Arg> {
 }
 
 /// `toLCNF.visitMData`
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitMData", boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn visit_m_data(
     m: &mut ToLcnfM<'_>,
     _mdata: &lean_types::lean::data::kv_map::KVMap,
@@ -227,7 +225,6 @@ pub fn is_lc_proof(e: &Expr) -> bool {
 }
 
 /// `mkLcProof p`: `mkApp (mkConst ``lcProof []) p`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.mkLcProof")]
 pub fn mk_lc_proof(p: Expr) -> Expr {
     Expr::app(
         crate::compiler::closed!(
@@ -269,7 +266,6 @@ pub fn eta_reduce_implicit(e: Expr) -> Expr {
 
 /// `isTypeFormerType.quick env type`: `true` for a sort under binders, `false` for a bound variable
 /// or an inductive type's application, `undef` otherwise (a `let`, anything else).
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.isTypeFormerType.quick", boxed, ret_repr = u8)]
 pub fn is_type_former_type_quick(
     env: lean_types::lean::environment::LeanEnvironment,
     ty: &Expr,
@@ -364,7 +360,6 @@ fn is_prop(m: &mut ToLcnfM<'_>, ty: &Expr) -> Res<bool> {
 
 /// `isTypeFormerType type` (ToLCNF.lean): `quick`'s answer when it has one, else the state's
 /// cache, else Meta's `isTypeFormerType` through `liftMetaM`, cached in the state.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.isTypeFormerType", boxed, red_arg(x0, x2 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn is_type_former_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<bool> {
     use lean_types::lean::data::l_bool::LBool;
     use slean_rt::containers::hash_map::HashMapExt;
@@ -383,10 +378,8 @@ pub fn is_type_former_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<bool> {
             .map(lean_types::Boxed::new)
     })?;
     let cached = b.clone();
-    m.state().update(|s| {
-        let cache = s.is_type_former_type_cache().clone().insert(ty, cached);
-        s.with_is_type_former_type_cache(cache)
-    });
+    m.state()
+        .update(|s| s.update_is_type_former_type_cache(|cache| cache.insert(ty, cached)));
     Ok(b.get())
 }
 
@@ -455,7 +448,6 @@ fn apply_to_any(m: &mut ToLcnfM<'_>, ty: Expr) -> Expr {
 }
 
 /// `applyToAny type`, exported.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.applyToAny", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn apply_to_any_entry(m: &mut ToLcnfM<'_>, ty: &Expr) -> Res<Expr> {
     Ok(apply_to_any(m, ty.clone()))
 }
@@ -489,36 +481,8 @@ fn with_new_scope<T>(m: &mut ToLcnfM<'_>, x: impl FnOnce(&mut ToLcnfM<'_>) -> Re
 }
 
 /// `withNewScope x`, exported.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.withNewScope", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn with_new_scope_entry(m: &mut ToLcnfM<'_>, x: Obj) -> Res<Obj> {
     with_new_scope(m, |m| run_action(m, &x))
-}
-
-/// `withExpectedType e x`, exported.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.withExpectedType", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-pub fn with_expected_type_entry(
-    m: &mut ToLcnfM<'_>,
-    e: lean_types::Option<Expr>,
-    x: Obj,
-) -> Res<Obj> {
-    with_expected_type(m, e, |m| run_action(m, &x))
-}
-
-/// `withoutExpectedType x`, exported.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.withoutExpectedType", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-pub fn without_expected_type_entry(m: &mut ToLcnfM<'_>, x: Obj) -> Res<Obj> {
-    without_expected_type(m, |m| run_action(m, &x))
-}
-
-/// `liftMetaM x`: the MetaM action `x` from Lean's default Meta context with the state's local
-/// context, exported.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.liftMetaM", erased = [0], boxed, red_arg(x1, x3 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-pub fn lift_meta_m_entry(m: &mut ToLcnfM<'_>, x: Obj) -> Res<Obj> {
-    lift_meta(m, move |meta| {
-        Closure::cast_ref(&x)
-            .call(meta, Vec::new())
-            .map_err(Exception::from_obj)
-    })
 }
 
 /// `ToLCNF.run expectedType x` (ToLCNF.lean): `x.run { expectedType } |>.run' {}`, the context
@@ -557,16 +521,6 @@ fn run<T>(
     r
 }
 
-/// `ToLCNF.run expectedType x`, exported.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
-pub fn run_entry(
-    m: &mut lean_types::monad::CompilerM<'_>,
-    expected_type: Expr,
-    x: Obj,
-) -> Res<Obj> {
-    run(m, expected_type, |m| run_action(m, &x))
-}
-
 /// `mkAppN f xs`.
 fn mk_app_n(f: Expr, xs: &LArray<Expr>) -> Expr {
     xs.iter().fold(f, |f, x| Expr::app(f, x.clone()))
@@ -575,7 +529,6 @@ fn mk_app_n(f: Expr, xs: &LArray<Expr>) -> Expr {
 /// `etaExpandN e n`: `e` under `n` lambdas, `fun xs => e xs`, the `xs` from
 /// `Meta.forallBoundedTelescope (← Meta.inferType e) n` (in MetaM its implementation is
 /// `forallTelescopeReducingAux type (some n) k (cleanupAnnotations := false) (whnfType := false)`).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.etaExpandN", boxed, red_arg(x0, x1, x3 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn eta_expand_n(m: &mut ToLcnfM<'_>, e: Expr, n: Nat) -> Res<Expr> {
     if n.is_zero() {
         return Ok(e);
@@ -705,7 +658,6 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
 
 /// `toLCNFType type`: the state's `typeCache` entry, else LCNF.toLCNFType through `liftMetaM` and
 /// `applyToAny`, cached.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.toLCNFType", boxed, red_arg(x0, x2 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn to_lcnf_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Expr> {
     use slean_rt::containers::hash_map::HashMapExt;
     if let Some(t) = m.with_state(|s| s.type_cache().get(&ty).cloned()) {
@@ -717,10 +669,8 @@ pub fn to_lcnf_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Expr> {
     })?;
     let t = apply_to_any(m, t);
     let cached = t.clone();
-    m.state().update(|s| {
-        let cache = s.type_cache().clone().insert(ty, cached);
-        s.with_type_cache(cache)
-    });
+    m.state()
+        .update(|s| s.update_type_cache(|cache| cache.insert(ty, cached)));
     Ok(t)
 }
 
@@ -1542,7 +1492,6 @@ pub fn visit_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
 
 /// `ToLCNF.cleanupBinderName`: a name with macro scopes becomes a fresh binder name for its
 /// erasure.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.cleanupBinderName", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn cleanup_binder_name(
     m: &mut lean_types::monad::CompilerM<'_>,
     binder_name: Name,
@@ -1561,7 +1510,6 @@ fn hole<T: Value>() -> T {
 
 /// `ToLCNF.mkParam`: an LCNF parameter at the LCNF form of `type`, its Lean type recorded in the
 /// state's local context.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.mkParam", boxed, red_arg(x0, x1, x2, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn mk_param(m: &mut ToLcnfM<'_>, binder_name: Name, ty: Expr, borrow: bool) -> Res<Param> {
     use lean_types::lean::compiler::lcnf::to_lcnf::StateApi;
     let binder_name = cleanup_binder_name(m.inner_mut(), binder_name)?;
@@ -1592,7 +1540,6 @@ pub fn mk_param(m: &mut ToLcnfM<'_>, binder_name: Name, ty: Expr, borrow: bool) 
 
 /// `ToLCNF.mkLetDecl`: an LCNF let declaration binding `arg` (a free variable's value, else
 /// erased), recorded in the local context and appended to the sequence.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.mkLetDecl", boxed, red_arg(x0, x1, x2, x3, x4 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn mk_let_decl(
     m: &mut ToLcnfM<'_>,
     binder_name: Name,
@@ -1635,7 +1582,6 @@ pub fn mk_let_decl(
 }
 
 /// `ToLCNF.visitBoundedLambda`: up to `n` leading binders of `e` as parameters, and the body.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.visitBoundedLambda", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn visit_bounded_lambda(
     m: &mut ToLcnfM<'_>,
     e: Expr,
@@ -1651,7 +1597,6 @@ pub fn visit_bounded_lambda(
 }
 
 /// `ToLCNF.visitBoundedLambda.go e n xs ps`: from parameters `ps` (as expressions `xs`).
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.visitBoundedLambda.go", boxed, red_arg(x0, x1, x2, x3, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn visit_bounded_lambda_go(
     m: &mut ToLcnfM<'_>,
     e: Expr,
@@ -1965,18 +1910,6 @@ fn find_fun(
             _ => return Ok(None),
         }
     }
-}
-
-/// `bindCases.findFun? f`, exported.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.bindCases.findFun?", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-pub fn bind_cases_find_fun_q(
-    m: &mut lean_types::monad::CompilerM<'_>,
-    f: FVarId,
-) -> Res<lean_types::Option<lean_types::lean::compiler::lcnf::basic::FunDecl>> {
-    Ok(match find_fun(m, &f)? {
-        Some(d) => lean_types::Option::some(d),
-        None => lean_types::Option::none(),
-    })
 }
 
 /// `bindCases.go`: `code` jumping to `jp` at its exits; a `let _x := _alt.<idx> args; return _x`
@@ -2408,7 +2341,6 @@ pub fn seq_to_code_go(
 
 /// `ToLCNF.pushElement`: `elem` appended to the sequence (in place: the state's reference is
 /// released first).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.pushElement", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn push_element(
     m: &mut ToLcnfM<'_>,
     elem: lean_types::lean::compiler::lcnf::to_lcnf::Element,
@@ -2423,7 +2355,6 @@ pub fn push_element(
 }
 
 /// `ToLCNF.mkUnreachable`: an auxiliary parameter of type `type` marking unreachable code.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.mkUnreachable", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn mk_unreachable(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Arg> {
     let p = crate::compiler::lcnf::compiler_m_ports::entries::mk_aux_param(
         m.inner_mut(),
@@ -2441,7 +2372,6 @@ pub fn mk_unreachable(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Arg> {
 
 /// `ToLCNF.mkAuxLetDecl`: a free variable for `e`: itself when `e` is one, else a fresh `let`
 /// appended to the sequence.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.mkAuxLetDecl", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn mk_aux_let_decl(
     m: &mut ToLcnfM<'_>,
     e: LetValue,
@@ -2478,14 +2408,12 @@ pub fn mk_aux_let_decl(
 }
 
 /// `ToLCNF.letValueToArg`
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.letValueToArg", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn let_value_to_arg(m: &mut ToLcnfM<'_>, e: LetValue, prefix_name: Name) -> Res<Arg> {
     Ok(Arg::fvar(mk_aux_let_decl(m, e, prefix_name)?))
 }
 
 /// `ToLCNF.toCode`: the sequence's code returning `result` (an erased result through an erased
 /// `let`).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.toCode", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn to_code(
     m: &mut ToLcnfM<'_>,
     result: Arg,
@@ -2514,7 +2442,6 @@ pub fn lit_to_value(lit: Literal) -> lean_types::lean::compiler::lcnf::basic::Li
 
 /// `toLCNF.expandNoConfusionMajor`: `major`'s first `numFields` binders instantiated with
 /// `lcProof`s, `major` eta-expanded to `numFields` arguments when it has fewer lambdas.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.expandNoConfusionMajor", boxed, red_arg(x0, x1, x3 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn expand_no_confusion_major(m: &mut ToLcnfM<'_>, major: Expr, num_fields: Nat) -> Res<Expr> {
     let mut major = major;
     let mut n = num_fields;
@@ -2583,10 +2510,10 @@ pub fn visit_no_confusion(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
                         crate::meta::whnf::exports::whnf_imp(meta, rhs.clone())
                     })?;
                     let lhs = lift_meta(m, move |meta| {
-                        crate::meta::whnf::exports::to_ctor_if_lit(meta, lhs.clone())
+                        crate::meta::whnf::to_ctor_if_lit(meta, lhs.clone())
                     })?;
                     let rhs = lift_meta(m, move |meta| {
-                        crate::meta::whnf::exports::to_ctor_if_lit(meta, rhs.clone())
+                        crate::meta::whnf::to_ctor_if_lit(meta, rhs.clone())
                     })?;
                     let lc = lift_meta(m, move |meta| {
                         crate::meta::dec_level::exports::is_constructor_app_q(meta, lhs.clone())
@@ -2674,7 +2601,6 @@ fn num_non_prop_fields(
 }
 
 /// `toLCNF e eType`: `e` in LCNF, `run eType` over `toCode (← visit e)`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.toLCNF", boxed)]
 pub fn to_lcnf(
     m: &mut lean_types::monad::CompilerM<'_>,
     e: Expr,

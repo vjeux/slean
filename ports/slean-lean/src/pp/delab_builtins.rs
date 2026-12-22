@@ -3236,7 +3236,7 @@ fn unresolve_name_global_avoiding_locals_q(
 /// `SLEAN_DEBUG=pp-unresolve-check`: each answer of [`crate::pp::unresolve`] is checked against the one
 /// `MetaM` computes (a panic on a difference).
 fn unresolve_check() -> bool {
-    static CHECK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static CHECK: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
     *CHECK.get_or_init(|| slean_base::debug("pp-unresolve-check"))
 }
 
@@ -4619,14 +4619,13 @@ pub fn with_options<T>(
             .inner_mut()
             .modify_env(|env| crate::core::rt::imports::kernel_enable_diag(env, diag));
     }
-    let (rec_name, rec_default) = crate::core::rt::imports::max_rec_depth_option();
-    let max_rec_depth = crate::core::rt::options::get_nat(&options, &rec_name, rec_default);
+    let max_rec_depth = crate::core::rt::options::max_rec_depth(&options);
     let core_ctx = m.inner().inner().ctx();
     let cold = core_ctx
         .to_cold()
         .clone()
         .with_options(options)
-        .with_max_rec_depth(Nat::small(max_rec_depth));
+        .with_max_rec_depth(max_rec_depth);
     let core2 = lean_types::compat::core_ctx_with_option_flags(
         crate::core::rt::core_m::copy_of(core_ctx).with_to_cold(cold),
         flags,

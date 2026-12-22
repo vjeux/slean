@@ -407,33 +407,6 @@ pub fn injections_go(
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.getCtorNumPropFields", boxed)]
-    pub fn get_ctor_num_prop_fields(m: &mut MetaM<'_>, ctor: ConstructorVal) -> MetaResult<Nat> {
-        Ok(Nat::small(super::get_ctor_num_prop_fields(m, &ctor)?))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.injectionCore", boxed)]
-    pub fn injection_core(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        fvar_id: FVarId,
-    ) -> MetaResult<InjectionResultCore> {
-        super::injection_core(m, &mvar_id, &fvar_id)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.injectionIntro", boxed)]
-    pub fn injection_intro(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        num_eqs: Nat,
-        new_names: List<Name>,
-        try_to_clear: bool,
-    ) -> MetaResult<InjectionResult> {
-        let n = num_eqs.to_small().unwrap_or(usize::MAX);
-        super::injection_intro(m, &mvar_id, n, new_names, try_to_clear)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.injection", boxed)]
     pub fn injection(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -443,30 +416,6 @@ pub mod exports {
         super::injection(m, &mvar_id, &fvar_id, new_names)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Injection.0.Lean.Meta.injectionIntro.go",
-        boxed
-    )]
-    pub fn injection_intro_go(
-        m: &mut MetaM<'_>,
-        try_to_clear: bool,
-        n: Nat,
-        mvar_id: MVarId,
-        fvar_ids: LArray<FVarId>,
-        remaining_names: List<Name>,
-    ) -> MetaResult<InjectionResult> {
-        let n = n.to_small().unwrap_or(usize::MAX);
-        super::injection_intro_go(
-            m,
-            try_to_clear,
-            n,
-            mvar_id,
-            fvar_ids.iter().cloned().collect(),
-            remaining_names,
-        )
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.injections", boxed)]
     pub fn injections(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -476,25 +425,5 @@ pub mod exports {
     ) -> MetaResult<lean_types::lean::meta::tactic::injection::InjectionsResult> {
         let d = max_depth.to_small().unwrap_or(usize::MAX);
         super::injections(m, &mvar_id, new_names, d, forbidden)
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Injection.0.Lean.Meta.injections.go", boxed)]
-    pub fn injections_go(
-        m: &mut MetaM<'_>,
-        depth: Nat,
-        fvar_ids: List<FVarId>,
-        mvar_id: MVarId,
-        new_names: List<Name>,
-        forbidden: super::FVarIdSet,
-    ) -> MetaResult<lean_types::lean::meta::tactic::injection::InjectionsResult> {
-        let d = depth.to_small().unwrap_or(usize::MAX);
-        super::injections_go(
-            m,
-            d,
-            fvar_ids.iter().cloned().collect(),
-            mvar_id,
-            new_names,
-            forbidden,
-        )
     }
 }

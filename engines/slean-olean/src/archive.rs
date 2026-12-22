@@ -198,7 +198,7 @@ const EXTENSIONS: [&str; 5] = [
 ];
 
 /// A file's identity: what changes when the file is rewritten or replaced.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub struct FileId {
     pub size: u64,
     pub mtime: i64,
@@ -307,7 +307,7 @@ pub struct Archive {
     regions_end: u64,
     /// The hash index of a large archive's names ([`Self::find`]): a name's hash to its record, or
     /// [`COLLIDED`] for a hash two names share.
-    index: std::sync::OnceLock<rustc_hash::FxHashMap<u64, u32>>,
+    index: slean_base::sync::OnceLock<rustc_hash::FxHashMap<u64, u32>>,
 }
 
 /// An archive's record and name tables: mapped, or read (an empty archive's).
@@ -373,7 +373,7 @@ impl Archive {
             records: 0,
             names: rec_len as usize,
             regions_end: rec_off,
-            index: std::sync::OnceLock::new(),
+            index: slean_base::sync::OnceLock::new(),
         })
     }
 
@@ -1025,8 +1025,9 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
 
 type SharedMemo = rustc_hash::FxHashMap<Vec<u8>, Option<std::sync::Arc<Archive>>>;
 
-fn shared_memo() -> &'static std::sync::Mutex<SharedMemo> {
-    static BY_DIR: std::sync::OnceLock<std::sync::Mutex<SharedMemo>> = std::sync::OnceLock::new();
+fn shared_memo() -> &'static slean_base::sync::Mutex<SharedMemo> {
+    static BY_DIR: slean_base::sync::OnceLock<slean_base::sync::Mutex<SharedMemo>> =
+        slean_base::sync::OnceLock::new();
     BY_DIR.get_or_init(Default::default)
 }
 
@@ -1470,9 +1471,10 @@ mod damaged_tests {
 /// which a heap image's key and an import's module summaries (spec 017 FR27) record. Keyed by the
 /// path's bytes (an import key looks up every region file of the import: 55,625 for Mathlib);
 /// slean-olean-abi's reader fills it.
-pub fn read_identities() -> &'static std::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>> {
-    static I: std::sync::OnceLock<std::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>>> =
-        std::sync::OnceLock::new();
+pub fn read_identities() -> &'static slean_base::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>> {
+    static I: slean_base::sync::OnceLock<
+        slean_base::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>>,
+    > = slean_base::sync::OnceLock::new();
     I.get_or_init(Default::default)
 }
 
@@ -1507,7 +1509,7 @@ pub fn path_key(path: &[u8]) -> u128 {
 /// under a seed drawn when the process starts using it, so that no file can be named, sized or
 /// dated to collide with another in it.
 pub fn key_of(bytes: &[u8]) -> u128 {
-    static SEED: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    static SEED: slean_base::sync::OnceLock<u64> = slean_base::sync::OnceLock::new();
     let seed = *SEED.get_or_init(|| {
         use std::hash::{BuildHasher as _, Hasher as _};
         let mut h = std::collections::hash_map::RandomState::new().build_hasher();
@@ -1543,8 +1545,9 @@ struct IrRegions {
     paths: Vec<u8>,
 }
 
-fn ir_regions() -> &'static std::sync::Mutex<IrRegions> {
-    static R: std::sync::OnceLock<std::sync::Mutex<IrRegions>> = std::sync::OnceLock::new();
+fn ir_regions() -> &'static slean_base::sync::Mutex<IrRegions> {
+    static R: slean_base::sync::OnceLock<slean_base::sync::Mutex<IrRegions>> =
+        slean_base::sync::OnceLock::new();
     R.get_or_init(Default::default)
 }
 

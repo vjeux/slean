@@ -75,7 +75,6 @@ pub mod entries {
         super::is_ident_or_dot_ident_or_proj(&stx)
     }
     /// `Lean.Parser.Term.getDoElems`.
-    #[lean_obj::lean_export("Lean.Parser.Term.getDoElems")]
     pub fn get_do_elems(
         do_seq: lean_types::init::prelude::TSyntax,
     ) -> LArray<lean_types::init::prelude::TSyntax> {
@@ -87,12 +86,5 @@ pub mod entries {
                 .map(|s| lean_types::init::prelude::TSyntax::from_obj(s.clone().into_obj()))
                 .collect(),
         )
-    }
-    /// `Lean.Parser.instBEqLeadingIdentBehavior.beq`.
-    pub fn leading_ident_behavior_beq(
-        a: lean_types::lean::parser::basic::LeadingIdentBehavior,
-        b: lean_types::lean::parser::basic::LeadingIdentBehavior,
-    ) -> bool {
-        a as u8 == b as u8
     }
 }

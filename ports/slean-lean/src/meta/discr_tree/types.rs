@@ -43,20 +43,6 @@ fn lean_hash<K: HashEq>(x: &Lean<K>) -> u64 {
 /// (by its `#[lean_export]` attributes).
 pub mod exports {
 
-    lean_obj::import! {
-        /// `Key.hash` as a native closure.
-        pap fn key_hash_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_DiscrTree_Key_hash___boxed" / 1;
-    }
-
-    /// `instance : Hashable Key := ⟨Key.hash⟩` (spec 016: the one-field class is the native
-    /// closure of the exported `Key.hash`).
-    #[lean_obj::lean_export(
-        "Lean.Meta.DiscrTree.instHashableKey",
-        module = "Lean.Meta.DiscrTree.Types"
-    )]
-    pub fn inst_hashable_key() -> lean_types::init::prelude::Hashable<Key> {
-        lean_obj::Value::from_obj(lean_obj::Value::into_obj(key_hash_pap()))
-    }
     use super::*;
 
     /// `Key.hash k`.

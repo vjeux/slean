@@ -5,7 +5,7 @@
 //! Stays compiled: `processHypotheses` (grind's `processHypotheses` is not reachable from Rust
 //! yet) and `simpGoalTelescope` (runs a `Sym.Simp.SimpM` computation).
 
-use super::handles::{meta_s, meta_v, sym_v, with_mvar_context_v};
+use super::handles::{meta_v, sym_v, with_mvar_context_v};
 use super::reduce::reduce_head;
 use super::spec_db::pattern_share_common;
 use crate::m;
@@ -505,10 +505,5 @@ pub mod exports {
         Ok(LOption::from_option(super::solve_trivial_conjuncts(
             v, &goal,
         )?))
-    }
-
-    #[allow(dead_code)]
-    fn _unused(s: &mut SymM<'_>) {
-        let _ = meta_s(s);
     }
 }

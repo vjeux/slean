@@ -379,12 +379,32 @@ fn runtime_c_symbols() -> BTreeSet<String> {
     out
 }
 
-/// The `lean_` symbols a runtime source file defines: `extern "C"` (or `"C-unwind"`) functions and
+/// The `lean_` symbols a runtime source file defines: `extern "C"` (or `"C-unwind"`) functions,
+/// `#[abi(frame)]` entries (a safe `fn` the attribute exports under its name, spec 003 FR19) and
 /// `export_name = "lean_..."` attributes (an `extern` block's imports are not definitions).
 fn runtime_defined_symbols(text: &str) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
+    // after an `#[abi(frame)]` attribute, until its function (past other attributes and comments)
+    let mut framed = false;
     for line in text.lines() {
         let line = line.trim_start();
+        if line.starts_with("#[abi(frame)]") {
+            framed = true;
+            continue;
+        }
+        if framed {
+            if let Some(rest) = line.strip_prefix("pub fn ").or(line.strip_prefix("fn ")) {
+                let end = rest
+                    .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                    .unwrap_or(rest.len());
+                if rest[..end].starts_with("lean_") && rest[end..].starts_with('(') {
+                    out.insert(rest[..end].to_string());
+                }
+                framed = false;
+            } else if !line.starts_with("#[") && !line.starts_with("//") {
+                framed = false;
+            }
+        }
         if let Some(i) = line.find("export_name = \"lean_") {
             let rest = &line[i + "export_name = \"".len()..];
             if let Some(end) = rest.find('"') {
@@ -544,8 +564,11 @@ pub(crate) fn skeleton_parts(
             // lean.h's `static inline` ones (`lean_uint8_to_uint64`), which only the original's
             // compiled wrapper has; or one the runtime defines as a symbol (slean-rt-core's
             // `lean_h_exports`: `lean_thunk_get_own`, `lean_mk_thunk`, ...; its other C entries:
-            // `lean_uint64_mix_hash`).
-            && (undefined.contains(&c) || runtime_symbols().contains(&c))
+            // `lean_uint64_mix_hash`); or one of the C library's math functions, which a compiler
+            // may turn into an instruction in the original's (`fabs`, spec 010 FR67).
+            && (undefined.contains(&c)
+                || runtime_symbols().contains(&c)
+                || crate::c_math::is_c_math(&c))
         {
             let ps: Option<Vec<(&'static str, bool)>> = d
                 .params()
@@ -662,17 +685,21 @@ pub(crate) fn skeleton_parts(
 
 #[cfg(test)]
 mod tests {
-    /// spec 016: the runtime's `extern "C"` functions and `export_name`s count, its imports
-    /// do not.
+    /// spec 016: the runtime's `extern "C"` functions, `#[abi(frame)]` entries and `export_name`s
+    /// count, its imports and its other functions do not.
     #[test]
     fn the_runtime_s_defined_symbols_are_read() {
         let text = "#[unsafe(no_mangle)]\n\
                     pub extern \"C-unwind\" fn lean_version_get_major(u: lean_obj_arg) -> lean_obj_res {\n\
                     #[unsafe(export_name = \"lean_nat_to_int\")]\n\
-                    unsafe extern \"C\" {\n    fn lean_imported(x: u8) -> u8;\n}\n";
+                    unsafe extern \"C\" {\n    fn lean_imported(x: u8) -> u8;\n}\n\
+                    #[abi(frame)]\n/// a doc line\n#[inline(never)]\n\
+                    pub fn lean_internal_is_stage0(_unit: Owned) -> bool {\n\
+                    fn lean_helper(x: u8) -> u8 {\n";
         let names = super::runtime_defined_symbols(text);
         assert!(names.contains("lean_version_get_major") && names.contains("lean_nat_to_int"));
-        assert!(!names.contains("lean_imported"));
+        assert!(names.contains("lean_internal_is_stage0"));
+        assert!(!names.contains("lean_imported") && !names.contains("lean_helper"));
     }
 
     /// spec 016: the runtime's exported lean.h functions are read from every form

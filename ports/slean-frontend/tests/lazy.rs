@@ -6,18 +6,10 @@
 use slean_cadical as _;
 use std::path::PathBuf;
 
-/// A library of Lean v4.36.0's core as `.olean` files: `cargo xtask slean`'s toolchain's when it
-/// holds them, else the reference toolchain's (`LEAN_SYSROOT`; a toolchain whose core is a
-/// package pack alone holds no `.olean` file).
+/// Stock Lean's core library: slean's toolchain holds the core as a package pack, and no `.olean`
+/// file.
 fn library() -> Option<PathBuf> {
-    let lib =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/slean-toolchain/lib/lean");
-    if lib.join("Init.olean").exists() {
-        return Some(lib);
-    }
-    std::env::var_os("LEAN_SYSROOT")
-        .map(|p| PathBuf::from(p).join("lib/lean"))
-        .filter(|l| l.join("Init.olean").exists())
+    slean_test_env::stock_lean().map(|p| p.join("lib/lean"))
 }
 
 /// spec 014 FR16: without `--fresh`, only the targets' constants (and the copies of the theorems
@@ -26,7 +18,6 @@ fn library() -> Option<PathBuf> {
 #[test]
 fn only_the_targets_constants_are_decoded_before_the_checks() {
     let Some(lib) = library() else {
-        eprintln!("skipped: no core library as .olean files (`cargo xtask slean`, LEAN_SYSROOT)");
         return;
     };
     let target: Vec<String> = ["Init", "Data", "List", "Lemmas"]
@@ -46,7 +37,6 @@ fn only_the_targets_constants_are_decoded_before_the_checks() {
 #[test]
 fn a_closure_a_package_pack_holds_is_read_from_its_rows() {
     let Some(lib) = library() else {
-        eprintln!("skipped: no core library as .olean files (`cargo xtask slean`, LEAN_SYSROOT)");
         return;
     };
     let target: Vec<String> = ["Init", "Core"].map(String::from).to_vec();
@@ -125,7 +115,6 @@ fn closure_of(
 #[test]
 fn a_closure_several_packs_hold_is_read_from_their_rows() {
     let Some(lib) = library() else {
-        eprintln!("skipped: no core library as .olean files (`cargo xtask slean`, LEAN_SYSROOT)");
         return;
     };
     let target: Vec<String> = ["Init", "Core"].map(String::from).to_vec();
@@ -195,7 +184,7 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 014 FR16, spec 017 FR53, DEC-12: a closure whose every module is held in its own `.slean`
+/// spec 010 FR58, spec 017 FR53, DEC-12: a closure whose every module is held in its own `.slean`
 /// (a workspace slean built: a pack for each module, each of one row) is read from all of them,
 /// their names mapped and their modules decoded on the threads the budget lends, and the fast
 /// kernel accepts the same declarations as on the modules' `.olean` files, with `--fresh` and
@@ -204,7 +193,6 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
 #[test]
 fn a_closure_of_modules_own_packs_is_read_from_all_of_them() {
     let Some(lib) = library() else {
-        eprintln!("skipped: no core library as .olean files (`cargo xtask slean`, LEAN_SYSROOT)");
         return;
     };
     let target: Vec<String> = ["Init", "Core"].map(String::from).to_vec();

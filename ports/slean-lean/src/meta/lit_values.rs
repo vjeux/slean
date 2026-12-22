@@ -324,45 +324,6 @@ pub fn get_list_lit_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Vec<Expr
     Ok(Some(r))
 }
 
-/// `getListLitOf? e f`: the elements of a `List.cons`/`List.nil` chain (after
-/// `instantiateMVars e.consumeMData`) each recognized by `f`, in order; `none` as soon as `f` gives
-/// `none` or the chain is not a literal.
-pub fn get_list_lit_of_q(
-    m: &mut MetaM<'_>,
-    e: &Expr,
-    f: &mut dyn FnMut(&mut MetaM<'_>, &Expr) -> MetaResult<Option<lean_obj::Obj>>,
-) -> MetaResult<Option<Vec<lean_obj::Obj>>> {
-    let mut e = m.instantiate_mvars(consume_mdata(e).clone());
-    let mut r = Vec::new();
-    loop {
-        if let_expr(&e, N_LIST_NIL.get(), 1).is_some() {
-            break;
-        }
-        let Some(args) = let_expr(&e, N_LIST_CONS.get(), 3) else {
-            return Ok(None);
-        };
-        let Some(a) = f(m, &args[1])? else {
-            return Ok(None);
-        };
-        r.push(a);
-        e = args[2].clone();
-    }
-    Ok(Some(r))
-}
-
-/// `getArrayLitOf? e f`: `getListLitOf?` of a `List.toArray` argument.
-pub fn get_array_lit_of_q(
-    m: &mut MetaM<'_>,
-    e: &Expr,
-    f: &mut dyn FnMut(&mut MetaM<'_>, &Expr) -> MetaResult<Option<lean_obj::Obj>>,
-) -> MetaResult<Option<Vec<lean_obj::Obj>>> {
-    let e = m.instantiate_mvars(consume_mdata(e).clone());
-    let Some(args) = let_expr(&e, N_LIST_TO_ARRAY.get(), 2) else {
-        return Ok(None);
-    };
-    get_list_lit_of_q(m, &args[1], f)
-}
-
 /// `getArrayLit? e`.
 pub fn get_array_lit_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Vec<Expr>>> {
     let e = m.instantiate_mvars(consume_mdata(e).clone());
@@ -612,40 +573,6 @@ pub fn is_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
-    /// A Lean `Expr → MetaM (Option α)` recognizer.
-    fn lean_recognizer(
-        f: lean_obj::Obj,
-    ) -> impl FnMut(&mut MetaM<'_>, &Expr) -> MetaResult<Option<lean_obj::Obj>> {
-        move |m, e| {
-            let r = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&f)
-                .call(m, vec![lean_obj::Value::into_obj(e.clone())])
-                .map_err(lean_types::lean::exception::Exception::from_obj)?;
-            Ok(lean_types::Option::<lean_obj::Obj>::from_obj(r)
-                .get()
-                .cloned())
-        }
-    }
-    /// `getListLitOf? e f`.
-    #[lean_obj::lean_export("Lean.Meta.getListLitOf?", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
-    pub fn get_list_lit_of_q(
-        m: &mut MetaM<'_>,
-        e: &Expr,
-        f: lean_obj::Obj,
-    ) -> R<lean_types::Option<LArray<lean_obj::Obj>>> {
-        let r = super::get_list_lit_of_q(m, e, &mut lean_recognizer(f))?;
-        Ok(lean_types::Option::from_option(r.map(LArray::from_vec)))
-    }
-    /// `getArrayLitOf? e f`.
-    #[lean_obj::lean_export("Lean.Meta.getArrayLitOf?", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
-    pub fn get_array_lit_of_q(
-        m: &mut MetaM<'_>,
-        e: &Expr,
-        f: lean_obj::Obj,
-    ) -> R<lean_types::Option<LArray<lean_obj::Obj>>> {
-        let r = super::get_array_lit_of_q(m, e, &mut lean_recognizer(f))?;
-        Ok(lean_types::Option::from_option(r.map(LArray::from_vec)))
-    }
-
     /// `getRatValue? e`.
     #[lean_obj::lean_export("Lean.Meta.getRatValue?", boxed)]
     pub fn get_rat_value_q(
@@ -657,44 +584,10 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.normLitValue", boxed)]
     pub fn norm_lit_value(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         super::norm_lit_value(m, &e)
     }
 
-    #[lean_obj::lean_export("_private.Lean.Meta.LitValues.0.Lean.Meta.getFloatLit?", boxed)]
-    pub fn get_float_lit_q(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> R<lean_types::Option<lean_types::Boxed<f64>>> {
-        let r = super::get_float_lit_q(
-            m,
-            &e,
-            N_FLOAT.get(),
-            |mant, s, exp| super::float_of_scientific(mant, s as u8, exp),
-            super::float_of_nat,
-        )?;
-        Ok(lean_types::Option::from_option(
-            r.map(lean_types::Boxed::new),
-        ))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.LitValues.0.Lean.Meta.getFloat32Lit?", boxed)]
-    pub fn get_float32_lit_q(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> R<lean_types::Option<lean_types::Boxed<f32>>> {
-        let r = super::get_float_lit_q(
-            m,
-            &e,
-            N_FLOAT32.get(),
-            |mant, s, exp| super::float32_of_scientific(mant, s as u8, exp),
-            super::float32_of_nat,
-        )?;
-        Ok(lean_types::Option::from_option(
-            r.map(lean_types::Boxed::new),
-        ))
-    }
-    #[lean_obj::lean_export("Lean.Meta.getFloatValue?", boxed)]
     pub fn get_float_value_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -703,7 +596,6 @@ pub mod exports {
             super::get_float_value_q(m, &e)?.map(lean_types::Boxed::new),
         ))
     }
-    #[lean_obj::lean_export("Lean.Meta.getFloat32Value?", boxed)]
     pub fn get_float32_value_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -712,7 +604,6 @@ pub mod exports {
             super::get_float32_value_q(m, &e)?.map(lean_types::Boxed::new),
         ))
     }
-    #[lean_obj::lean_export("Lean.Meta.isLitValue", boxed)]
     pub fn is_lit_value(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::is_lit_value(m, &e)
     }
@@ -725,10 +616,6 @@ pub mod exports {
         use lean_types::init::core::{Sigma, SigmaApi as _};
         // `Fin n` and `BitVec n` are represented by their value.
         lean_types::Option::from_option(p.map(|(n, v)| Sigma::mk(n, lean_obj::Value::into_obj(v))))
-    }
-    #[lean_obj::lean_export("Lean.Meta.getRawNatValue?", boxed)]
-    pub fn get_raw_nat_value_q_e(e: &Expr) -> lean_types::Option<Nat> {
-        opt(super::get_raw_nat_value_q(e))
     }
     #[lean_obj::lean_export("Lean.Meta.getStringValue?")]
     pub fn get_string_value_q_e(e: Expr) -> lean_types::Option<LString> {
@@ -748,34 +635,16 @@ pub mod exports {
     ) -> R<lean_types::Option<lean_types::init::core::Sigma<Nat, lean_obj::Obj>>> {
         Ok(sigma(super::get_bit_vec_value_q(m, &e)?))
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.LitValues.0.Lean.Meta.getBoolLit?", boxed)]
-    pub fn get_bool_lit_q(e: &Expr) -> lean_types::Option<lean_types::Boxed<bool>> {
-        opt(super::get_bool_lit_q(e).map(lean_types::Boxed::new))
-    }
     #[lean_obj::lean_export("Lean.Meta.litToCtor", boxed)]
     pub fn lit_to_ctor(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         super::lit_to_ctor(m, e)
     }
     use super::*;
-    use lean_obj::LArray;
     type R<T> = MetaResult<T>;
     fn opt<T: lean_obj::Value>(v: Option<T>) -> lean_types::Option<T> {
         lean_types::Option::from_option(v)
     }
 
-    pub fn get_raw_nat_value_q(e: &Expr) -> lean_types::Option<Nat> {
-        opt(super::get_raw_nat_value_q(e))
-    }
-    #[lean_obj::lean_export("Lean.Meta.getOfNatValue?", boxed)]
-    pub fn get_of_nat_value_q(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        n: &Name,
-    ) -> R<lean_types::Option<lean_types::Prod<Nat, Expr>>> {
-        Ok(opt(
-            super::get_of_nat_value_q(m, &e, n)?.map(|(a, b)| lean_types::Prod::new(a, b))
-        ))
-    }
     #[lean_obj::lean_export("Lean.Meta.getNatValue?", boxed)]
     pub fn get_nat_value_q(m: &mut MetaM<'_>, e: &Expr) -> R<lean_types::Option<Nat>> {
         Ok(opt(super::get_nat_value_q(m, e)?))
@@ -792,9 +661,6 @@ pub mod exports {
         Ok(opt(
             super::get_char_value_q(m, &e)?.map(lean_types::Boxed::new)
         ))
-    }
-    pub fn get_string_value_q(e: &Expr) -> lean_types::Option<LString> {
-        opt(super::get_string_value_q(e))
     }
     #[lean_obj::lean_export("Lean.Meta.getUInt8Value?", boxed)]
     pub fn get_uint8_value_q(
@@ -831,13 +697,5 @@ pub mod exports {
         Ok(opt(
             super::get_uint64_value_q(m, &e)?.map(lean_types::Boxed::new)
         ))
-    }
-    #[lean_obj::lean_export("Lean.Meta.getListLit?", boxed)]
-    pub fn get_list_lit_q(m: &mut MetaM<'_>, e: &Expr) -> R<lean_types::Option<LArray<Expr>>> {
-        Ok(opt(super::get_list_lit_q(m, e)?.map(LArray::from_vec)))
-    }
-    #[lean_obj::lean_export("Lean.Meta.getArrayLit?", boxed)]
-    pub fn get_array_lit_q(m: &mut MetaM<'_>, e: &Expr) -> R<lean_types::Option<LArray<Expr>>> {
-        Ok(opt(super::get_array_lit_q(m, e)?.map(LArray::from_vec)))
     }
 }

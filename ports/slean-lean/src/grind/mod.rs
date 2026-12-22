@@ -45,7 +45,6 @@ pub mod e_match_theorem_param;
 pub mod egraph_store;
 pub mod ematch_action;
 pub mod ematch_round;
-pub mod ematch_theorem_ptr;
 pub mod emt_collect;
 pub mod emt_core;
 pub mod emt_eq;

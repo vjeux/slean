@@ -14,8 +14,8 @@
 //! a synchronous task ran between two checks that share a token.
 
 use lean_obj::Obj;
+use slean_base::sync::OnceLock;
 use std::cell::{Cell, RefCell};
-use std::sync::OnceLock;
 
 thread_local! {
     static HEARTBEAT: Cell<usize> = const { Cell::new(0) };
@@ -55,17 +55,14 @@ fn token_addr(tk: Option<&Obj>) -> usize {
 
 fn cancel_tk_is_set(tk: &Obj) -> bool {
     // `IO.CancelToken` is `{ promise, setRef : IO.Ref Bool }`: the flag read through the borrowed
-    // reference (no reference count taken on the token's shared ref).
-    lean_st_ref_get(tk.ctor().expect("a cancellation token").field(1)).unbox() != Some(0)
+    // reference (no reference count taken on the token's shared ref), as `IO.CancelToken.isSet`'s
+    // port reads it (spec 043 FR19).
+    let flag = tk.ctor().expect("a cancellation token").field(1);
+    slean_rt::task_reads::by_ports(|| lean_st_ref_get(flag)).unbox() != Some(0)
 }
 
 lean_obj::import! {
     fn lean_st_ref_get(r: &Obj) -> Obj = "lean_st_ref_get";
-}
-
-/// Whether the cancellation token `tk` (an `IO.CancelToken` object, or none) is set.
-pub(crate) fn token_is_set(tk: Option<&Obj>) -> bool {
-    tk.is_some_and(cancel_tk_is_set)
 }
 
 fn stack_pointer() -> usize {
@@ -91,21 +88,13 @@ pub(crate) fn stack_available() -> usize {
     stack_pointer().saturating_sub(stack_threshold())
 }
 
-/// Raises this thread's stack-check threshold by `bytes`, so its checks raise `deepRecursion`
-/// that much earlier (spec 014 FR41: a speculation worker, whose accepted checks must also fit
-/// in the stack of the thread that uses them).
-pub(crate) fn set_stack_handicap(bytes: usize) {
-    let t = stack_threshold();
-    STACK_THRESHOLD.with(|s| s.set(t.saturating_add(bytes)));
-}
-
 /// The ticks counted on this thread since the last reset.
 pub(crate) fn ticks() -> usize {
     HEARTBEAT.with(|h| h.get())
 }
 
-/// Sets this thread's tick count, to where a check that a speculation stands in for would have
-/// left it (spec 014 FR41).
+/// Sets this thread's tick count: to where the scope of a check made on another thread stands
+/// ([`Scope::enter`]), or back to where it was before a check that is to count nothing.
 pub(crate) fn set_ticks(n: usize) {
     HEARTBEAT.with(|h| h.set(n));
 }

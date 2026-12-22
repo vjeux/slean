@@ -313,19 +313,6 @@ pub fn saturate(
     Ok(List::from_vec(out))
 }
 
-/// `exactlyOne mvarIds msg`.
-pub fn exactly_one(
-    m: &mut MetaM<'_>,
-    mvar_ids: &List<MVarId>,
-    msg: Option<&MessageData>,
-) -> MetaResult<MVarId> {
-    let mut it = mvar_ids.iter();
-    match (it.next(), it.next()) {
-        (Some(id), None) => Ok(id.clone()),
-        _ => throw_error(m, msg.unwrap_or(MSG_UNEXPECTED_GOALS.get()).clone()),
-    }
-}
-
 /// `ensureAtMostOne mvarIds msg`.
 pub fn ensure_at_most_one(
     m: &mut MetaM<'_>,
@@ -389,7 +376,6 @@ pub fn is_subsingleton(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<bool> {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.saturate", boxed)]
     pub fn saturate(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -435,7 +421,6 @@ pub mod exports {
         super::get_tag(m, &mvar_id)
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.setTag", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
     pub fn set_tag(m: &mut MetaM<'_>, mvar_id: MVarId, tag: Name) -> MetaResult<()> {
         super::set_tag(m, &mvar_id, tag);
         Ok(())
@@ -446,7 +431,6 @@ pub mod exports {
         super::append_tag(&tag, suffix)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.appendTagSuffix", boxed)]
     pub fn append_tag_suffix(m: &mut MetaM<'_>, mvar_id: MVarId, suffix: &Name) -> MetaResult<()> {
         super::append_tag_suffix(m, &mvar_id, suffix)
     }
@@ -458,11 +442,6 @@ pub mod exports {
         tag: Name,
     ) -> MetaResult<Expr> {
         super::mk_fresh_expr_synthetic_opaque_mvar(m, ty, tag)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.mkTacticExMsg")]
-    pub fn mk_tactic_ex_msg(tactic_name: Name, mvar_id: MVarId, msg: MessageData) -> MessageData {
-        super::mk_tactic_ex_msg(&tactic_name, &mvar_id, &msg)
     }
 
     #[lean_obj::lean_export("Lean.MVarId.checkNotAssigned", boxed)]
@@ -489,38 +468,11 @@ pub mod exports {
         super::admit(m, &mvar_id, synthetic)
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.headBetaType", boxed)]
-    pub fn head_beta_type(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<()> {
-        super::head_beta_type(m, &mvar_id)
-    }
-
     #[lean_obj::lean_export("Lean.MVarId.getNondepPropHyps", boxed)]
     pub fn get_nondep_prop_hyps(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LArray<FVarId>> {
         Ok(LArray::from_vec(super::get_nondep_prop_hyps(m, &mvar_id)?))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.exactlyOne", boxed)]
-    pub fn exactly_one(
-        m: &mut MetaM<'_>,
-        mvar_ids: &List<MVarId>,
-        msg: MessageData,
-    ) -> MetaResult<MVarId> {
-        super::exactly_one(m, mvar_ids, Some(&msg))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.ensureAtMostOne", boxed)]
-    pub fn ensure_at_most_one(
-        m: &mut MetaM<'_>,
-        mvar_ids: &List<MVarId>,
-        msg: MessageData,
-    ) -> MetaResult<lean_types::Option<MVarId>> {
-        Ok(match super::ensure_at_most_one(m, mvar_ids, Some(&msg))? {
-            Some(g) => lean_types::Option::some(g),
-            None => lean_types::Option::none(),
-        })
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.getPropHyps", boxed)]
     pub fn get_prop_hyps(m: &mut MetaM<'_>) -> MetaResult<LArray<FVarId>> {
         Ok(LArray::from_vec(super::get_prop_hyps(m)?))
     }
@@ -529,24 +481,6 @@ pub mod exports {
     pub fn infer_instance(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<()> {
         super::infer_instance(m, &mvar_id)
     }
-
-    #[lean_obj::lean_export("Lean.MVarId.isSubsingleton", boxed)]
-    pub fn is_subsingleton(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<bool> {
-        super::is_subsingleton(m, &g)
-    }
-}
-
-/// `mkConstWithLevelParams c` at `MetaM`: `c` at its own universe parameters.
-pub fn mk_const_with_level_params(m: &mut MetaM<'_>, c: &Name) -> MetaResult<Expr> {
-    use lean_types::lean::declaration::ConstantValApi;
-    let info = crate::core::rt::monad_env::get_const_info(m, c.clone())?;
-    let cv = calls::constant_info_val(&info);
-    let lvls: Vec<_> = cv
-        .level_params()
-        .iter()
-        .map(|n| lean_types::lean::level::Level::param(n.clone()))
-        .collect();
-    Ok(Expr::r#const(c.clone(), List::from_vec(lvls)))
 }
 
 /// The calls of this module into the rest of Lean (they were slean-tactic's `calls`), each the
@@ -684,23 +618,5 @@ mod calls {
     /// `mkAppM constName args`.
     pub fn mk_app_m(m: &mut MetaM<'_>, c: &Name, args: &[Expr]) -> MetaResult<Expr> {
         crate::meta::app_builder::exports::mk_app_m(m, c.clone(), larray(args))
-    }
-
-    /// `info.toConstantVal`.
-    pub fn constant_info_val(
-        info: &lean_types::lean::declaration::ConstantInfo,
-    ) -> lean_types::lean::declaration::ConstantVal {
-        use lean_types::lean::declaration::ConstantInfoView;
-        match info.view() {
-            ConstantInfoView::AxiomInfo { val } => val.view().to_constant_val.clone(),
-            ConstantInfoView::DefnInfo { val } => val.view().to_constant_val.clone(),
-            ConstantInfoView::ThmInfo { val } => val.view().to_constant_val.clone(),
-            ConstantInfoView::OpaqueInfo { val } => val.view().to_constant_val.clone(),
-            ConstantInfoView::QuotInfo { val } => val.view().to_constant_val.clone(),
-            ConstantInfoView::InductInfo { val } => val.view().to_constant_val.clone(),
-            ConstantInfoView::CtorInfo { val } => val.view().to_constant_val.clone(),
-            ConstantInfoView::RecInfo { val } => val.view().to_constant_val.clone(),
-            _ => unreachable!(),
-        }
     }
 }

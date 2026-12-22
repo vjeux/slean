@@ -8,9 +8,9 @@ use lean_types::init::data::to_string::basic::{ToString, ToStringApi as _};
 use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::init::system::io::{
-    Buffer, BufferApi as _, ChildApi as _, DirEntryApi as _, FileType, MetadataApi as _, Output,
-    OutputApi as _, SpawnArgs, SpawnArgsApi as _, Stdio, StdioConfig, StdioConfigApi as _, Stream,
-    StreamApi as _,
+    Buffer, BufferApi as _, Child, ChildApi as _, DirEntryApi as _, FileType, MetadataApi as _,
+    Output, OutputApi as _, SpawnArgs, SpawnArgsApi as _, Stdio, StdioConfig, StdioConfigApi as _,
+    Stream, StreamApi as _,
 };
 use lean_types::init::system::io_error::{Error, ErrorView};
 use lean_types::init::system::st::Ref;
@@ -219,7 +219,8 @@ pub fn handle_read_to_end(h: &Obj) -> IoResult<LString> {
 /// then to its end.
 #[lean_obj::lean_export("IO.FS.readBinFile", io, boxed)]
 pub fn read_bin_file(fname: &FilePath) -> IoResult<ByteArray> {
-    let size = lean_types::externs::init::system::io::metadata(fname)?.byte_size() as usize;
+    let md = slean_rt_core::observe::own(|| lean_types::externs::init::system::io::metadata(fname));
+    let size = md?.byte_size() as usize;
     let h = lean_types::externs::init::system::io::mk(fname, MODE_READ)?;
     let buf = if size > 0 {
         lean_types::externs::init::system::io::handle_read(&h, size)?
@@ -258,12 +259,15 @@ pub fn write_bin_file(fname: &FilePath, content: &ByteArray) -> IoResult<()> {
 /// directory.
 #[lean_obj::lean_export("System.FilePath.isDir", world, boxed)]
 pub fn is_dir(p: &FilePath) -> bool {
-    lean_types::externs::init::system::io::metadata(p).is_ok_and(|m| m.r#type() == FileType::Dir)
+    slean_rt_core::observe::own(|| {
+        lean_types::externs::init::system::io::metadata(p)
+            .is_ok_and(|m| m.r#type() == FileType::Dir)
+    })
 }
 
 /// `System.FilePath.pathExists p` (BaseIO): whether the path's metadata (through symlinks) can be
 /// read, asked without its size (slean-rt's `path_exists`: a module part slean serves from a
-/// `.slean`, spec 017 FR45, is not decoded for it).
+/// `.slean`, spec 017 FR45, is not decoded for it; `path_exists_on_disk` serves none).
 #[lean_obj::lean_export("System.FilePath.pathExists", world, boxed)]
 pub fn path_exists(p: &FilePath) -> bool {
     slean_rt_core::io::path_exists(p.to_string().as_bytes())
@@ -499,10 +503,13 @@ const PRIORITY_DEDICATED: u64 = 9;
 /// error captured (piped), its standard input `input?` (or null).
 #[lean_obj::lean_export("IO.Process.output", io, boxed)]
 pub fn output(args: SpawnArgs, input: &Option<LString>) -> IoResult<Output> {
+    output_of(spawn_for_output(args, input)?)
+}
+
+/// [`output`]'s process, started, its standard input written.
+pub fn spawn_for_output(args: SpawnArgs, input: &Option<LString>) -> IoResult<Child> {
     let piped = |stdin| StdioConfig::mk(stdin, Stdio::Piped, Stdio::Piped);
-    // the configuration of the child once its standard input is taken (or null)
-    let cfg = piped(Stdio::Null);
-    let child = match input.get() {
+    Ok(match input.get() {
         Some(input) => {
             let args = args.with_to_stdio_config(piped(Stdio::Piped));
             let spawned = lean_types::externs::init::system::io::spawn(args)?;
@@ -516,7 +523,13 @@ pub fn output(args: SpawnArgs, input: &Option<LString>) -> IoResult<Output> {
         None => lean_types::externs::init::system::io::spawn(
             args.with_to_stdio_config(piped(Stdio::Null)),
         )?,
-    };
+    })
+}
+
+/// What [`output`]'s process `child` ([`spawn_for_output`]) wrote, once it ended.
+pub fn output_of(child: Child) -> IoResult<Output> {
+    // the configuration of the child once its standard input is taken (or null)
+    let cfg = StdioConfig::mk(Stdio::Null, Stdio::Piped, Stdio::Piped);
     // `IO.asTask child.stdout.readToEnd Task.Priority.dedicated`
     let read_stdout = Closure::from_fn_with(vec![child.stdout().clone()], 1, |caps, _| {
         est_out(

@@ -655,7 +655,7 @@ pub mod check_m_entries {
         let log = chk.log.take().unwrap_or_default();
         if !log.is_empty() {
             c.state().update(|s| {
-                let mut a = s.all().clone();
+                let mut a = s.into_all();
                 for f in log {
                     a = a.insert(f);
                 }

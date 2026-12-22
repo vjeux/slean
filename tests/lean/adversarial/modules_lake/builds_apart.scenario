@@ -1,0 +1,55 @@
+Builds far enough apart for slean to keep what it did as a plan and replay it (two seconds after the last
+change; the other scenarios' builds follow their edits at once and leave none), among builds that are
+not: a build again with nothing changed, an edit of the root of the package and of its lowest module, a
+file that comes and goes, the lakefile, an error, and an edit undone.
+
+--! file Adv/A.lean
+def Adv.a : Nat := 10
+--! file Adv/B.lean
+import Adv.A
+def Adv.b : Nat := Adv.a + 1
+--! file Adv/C.lean
+import Adv.B
+theorem Adv.c (n : Nat) : n = n := by simp
+def Adv.shown : String := s!"{Adv.a} {Adv.b}"
+--! file Main.lean
+import Adv.C
+def main : IO Unit := IO.println s!"main {Adv.shown}"
+--! probe
+#eval Adv.shown
+--! step nothing changed, later
+--! wait 3
+--! step nothing changed, again
+--! step the lowest module
+--! wait 3
+--! edit Adv/A.lean: := 10 ==> := 20
+--! step nothing changed after it
+--! wait 3
+--! step the lowest module back, at once
+--! edit Adv/A.lean: := 20 ==> := 10
+--! step the root, later
+--! wait 3
+--! edit Main.lean: main { ==> root {
+--! step a module nobody imports
+--! wait 3
+--! file Adv/New.lean
+def Adv.new : Nat := 1
+--! step an error
+--! wait 3
+--! fails
+--! edit Adv/B.lean: Adv.a + 1 ==> Adv.a + "1"
+--! step the same error, later
+--! wait 3
+--! fails
+--! step repaired
+--! wait 3
+--! edit Adv/B.lean: Adv.a + "1" ==> Adv.a + 2
+--! step the new module gone, a warning in another
+--! wait 3
+--! delete Adv/New.lean
+--! edit Adv/C.lean: by simp ==> sorry
+--! step nothing changed, the warning again
+--! wait 3
+--! step the warning gone
+--! wait 3
+--! edit Adv/C.lean: sorry ==> rfl

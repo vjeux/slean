@@ -691,16 +691,10 @@ pub fn elab_idbg_core(
         })?
     };
     if crate::data::vocab::expr::has_mvar(&abstracted_value) {
-        return throw_error(
-            m.inner_mut(),
-            text("idbg: abstracted value still has metavariables"),
-        );
+        return throw_error(m, text("idbg: abstracted value still has metavariables"));
     }
     if crate::data::vocab::expr::has_mvar(&abstracted_type) {
-        return throw_error(
-            m.inner_mut(),
-            text("idbg: abstracted type still has metavariables"),
-        );
+        return throw_error(m, text("idbg: abstracted type still has metavariables"));
     }
     // the server's side, in a background snapshot task (not on partial input)
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
@@ -1456,6 +1450,7 @@ pub fn idbg_client_loop_impl(
     imports: LArray<lean_types::lean::setup::Import>,
     apply: Obj,
 ) -> core::result::Result<(), IoErr> {
+    slean_rt::observe::outside();
     use lean_types::lean_std::net::addr::{
         SocketAddress, SocketAddressApi as _, SocketAddressV4, SocketAddressV4Api as _,
     };

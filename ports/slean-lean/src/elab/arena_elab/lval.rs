@@ -8,10 +8,10 @@ use lean_types::init::prelude::SourceInfo;
 use lean_types::lean::data::open_decl::OpenDecl;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::declaration::ConstantInfoView;
-use slean_rt::containers::tree_map::TreeMapExt as _;
 
-static KIND_PROJ: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "proj"]));
-static KIND_PIPE_PROJ: LeanLazy<Name> =
+pub(super) static KIND_PROJ: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "proj"]));
+pub(super) static KIND_PIPE_PROJ: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "pipeProj"]));
 static KIND_FIELD_IDX: LeanLazy<Name> = LeanLazy::new(|| name_of(&["fieldIdx"]));
 static KIND_IDENT_PROJ: LeanLazy<Name> =
@@ -91,9 +91,6 @@ pub(super) fn lower_proj(
     stx: &Syntax,
     depth: u32,
 ) -> TermResult<Option<LoweredTerm>> {
-    if !dot_completions_elided(ctx) {
-        return Ok(None);
-    }
     let Some((base, lvals)) = lower_head(m, ctx, stx, depth, Vec::new())? else {
         return Ok(None);
     };
@@ -102,6 +99,7 @@ pub(super) fn lower_proj(
         base: Box::new(base),
         lvals,
         args: Vec::new(),
+        univ_checkpoint: false,
         info_idx,
     }))
 }
@@ -113,9 +111,6 @@ pub(super) fn lower_pipe_proj(
     stx: &Syntax,
     depth: u32,
 ) -> TermResult<Option<LoweredTerm>> {
-    if !dot_completions_elided(ctx) {
-        return Ok(None);
-    }
     // Explicit `.{u}` on `|>.f` stays on `app.rs`.
     if !get_args(&arg_at(stx, 3)).is_empty() {
         return Ok(None);
@@ -145,6 +140,7 @@ pub(super) fn lower_pipe_proj(
         base: Box::new(base),
         lvals,
         args,
+        univ_checkpoint: true,
         info_idx,
     }))
 }
@@ -180,12 +176,14 @@ fn lower_head(
         lvals.extend(suffix);
         return lower_head(m, ctx, &arg_at(f, 0), depth + 1, lvals);
     }
-    if kind == *KIND_IDENT.get() {
-        // `elabAppFnId`: no `elabTerm`, no macro scope.
+    if kind == *KIND_IDENT.get() || kind == *KIND_EXPLICIT_UNIV.get() {
+        // `elabAppFnId` on `f` or `f.{us}`: no `elabTerm`, no macro scope.
         let Some(t) = lower_syntax(m, ctx, f, Some(&kind), depth + 1, false)? else {
             return Ok(None);
         };
         return Ok(Some(match t {
+            // `.id.{us}`: looked up in the whole term's expected type.
+            LoweredTerm::DotIdent { .. } => return Ok(None),
             LoweredTerm::LVals {
                 base,
                 mut lvals,
@@ -198,8 +196,9 @@ fn lower_head(
             other => (other, suffix),
         }));
     }
-    if !ctx.has_no_custom_term_elab(&kind) || kind == *KIND_EXPLICIT.get() {
-        // `elabAppFn`'s other cases: `@f`, `.f`, `_`, choice nodes, `f.{u}`.
+    if kind == *KIND_EXPLICIT.get() || kind == *KIND_DOT_IDENT.get() || kind == *KIND_HOLE.get() {
+        // `elabAppFn` takes `@f` and `.f` apart itself and refuses `_`: `elabTerm` elaborates none
+        // of them.
         return Ok(None);
     }
     // `elabTerm f none`.
@@ -264,24 +263,22 @@ fn ident_proj(stx: &Syntax) -> Syntax {
     )
 }
 
-/// A local's or constant's resolution with fields (`resolveName'`): the head with the syntax of
-/// its first component, its fields as accesses.
+/// A local's or constant's resolution with fields (`resolveName'`): the head, whose node has the
+/// identifier's first component ([`LowerCtx::ident_fields`]), its fields as accesses.
 pub(super) fn lower_ident_fields(
     ctx: &mut LowerCtx,
     stx: &Syntax,
     head: LoweredHead,
     n_fields: usize,
 ) -> Option<LoweredTerm> {
-    if !dot_completions_elided(ctx) {
-        return None;
-    }
     let comps = crate::data::vocab::syntax::ident_components(
         stx.clone(),
         &LOption::some(Nat::from_u64(n_fields as u64)),
     );
     let mut it = comps.iter();
-    let first = it.next()?;
-    let base_info = ctx.info_slot(first);
+    it.next()?;
+    let base_info = ctx.info_slot(stx);
+    ctx.ident_fields.insert(base_info, n_fields as u64);
     let base = match head {
         LoweredHead::FVar(slot) => LoweredTerm::FVar {
             slot,
@@ -303,15 +300,9 @@ pub(super) fn lower_ident_fields(
         base: Box::new(base),
         lvals,
         args: Vec::new(),
+        univ_checkpoint: false,
         info_idx,
     })
-}
-
-/// Each field access adds a `CompletionInfo.dot` (`addDotCompletionInfo`), which the native path
-/// does not make: only where the info tree has no such leaves (info off, or batch mode eliding
-/// them).
-fn dot_completions_elided(ctx: &LowerCtx) -> bool {
-    !ctx.info_enabled || crate::elab::info_tree::batch::elide_lsp_only_leaves()
 }
 
 /// The head of an identifier with fields.
@@ -373,6 +364,8 @@ pub(crate) enum ObjTarget {
 pub(crate) enum ObjLookup {
     Found(ObjTarget),
     NotFound,
+    /// Not found, and the error has a hint (`slean_meta_arena::elab_lval::LValLookup`).
+    NotFoundHint,
     Decline,
 }
 
@@ -395,7 +388,7 @@ pub(crate) fn lval_target(
         };
         let function = name_of(&["Function"]);
         let full = name_append(function.clone(), f.clone());
-        if crate::env::environment::find(env, &full, false).is_none() {
+        if !crate::env::environment::contains_name(env, &full, false) {
             return ObjLookup::NotFound;
         }
         return method(env, full, function);
@@ -447,32 +440,63 @@ pub(crate) fn lval_target(
                 crate::core::private_name::private_to_user_name(s.clone()),
                 f.clone(),
             );
-            // The local context first: a local recursive call.
-            if aux_full_names.iter().any(|a| *a == full) {
-                return ObjLookup::Decline;
-            }
-            let candidates: Vec<Name> = crate::env::resolve_name::resolve_global_name(
-                env.clone(),
-                opts,
-                Name::anonymous(),
-                open_decls.clone(),
-                full,
-            )
-            .iter()
-            .filter(|p| p.snd().is_nil())
-            .map(|p| p.fst().clone())
-            .collect();
-            match candidates.as_slice() {
-                // A private method `resolveName` checks (`checkPrivateInPublic`).
-                [c] if super::private_needs_lean(env, c) => ObjLookup::Decline,
-                [c] => method(env, c.clone(), s.clone()),
+            match resolve_in_namespace(env, opts, open_decls, aux_full_names, full.clone()) {
+                NameLookup::Found(name) => ObjLookup::Found(ObjTarget::Method {
+                    name,
+                    base: s.clone(),
+                }),
+                NameLookup::Decline => ObjLookup::Decline,
                 // The other namespaces of a structure's resolution order (Lean computes and caches
                 // it in the environment).
-                [] if is_structure => ObjLookup::Decline,
-                // Not found, or ambiguous: errors.
-                _ => ObjLookup::NotFound,
+                NameLookup::NotFound if is_structure => ObjLookup::Decline,
+                // `throwInvalidFieldAt`.
+                NameLookup::NotFound
+                    if !crate::elab::app::field_suggestions(env, &full).is_empty() =>
+                {
+                    ObjLookup::NotFoundHint
+                }
+                // Errors.
+                NameLookup::NotFound | NameLookup::Ambiguous => ObjLookup::NotFound,
             }
         }
+    }
+}
+
+/// What a name in a type's namespace is ([`resolve_in_namespace`]).
+pub(crate) enum NameLookup {
+    Found(Name),
+    NotFound,
+    Ambiguous,
+    /// Lean's to resolve.
+    Decline,
+}
+
+/// `ResolveName.resolveGlobalName env opts .anonymous openDecls full`, the candidates without
+/// fields, as `findMethod?` and `resolveDottedIdentFn` look up `S.f`: without the current
+/// namespace. A local recursive call (`resolveLocalName`) and what [`needs_lean`] are left to Lean.
+pub(crate) fn resolve_in_namespace(
+    env: &LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+    open_decls: &lean_types::List<lean_types::lean::data::open_decl::OpenDecl>,
+    aux_full_names: &[Name],
+    full: Name,
+) -> NameLookup {
+    if aux_full_names.contains(&full) {
+        return NameLookup::Decline;
+    }
+    let candidates = crate::env::resolve_name::resolve_global_name(
+        env.clone(),
+        opts,
+        Name::anonymous(),
+        open_decls.clone(),
+        full,
+    );
+    let mut candidates = candidates.iter().filter(|p| p.snd().is_nil());
+    match (candidates.next(), candidates.next()) {
+        (None, _) => NameLookup::NotFound,
+        (Some(_), Some(_)) => NameLookup::Ambiguous,
+        (Some(c), None) if needs_lean(env, c.fst()) => NameLookup::Decline,
+        (Some(c), None) => NameLookup::Found(c.fst().clone()),
     }
 }
 
@@ -518,10 +542,20 @@ fn proj_fn(env: &LeanEnvironment, s: &Name, base: Name, f: &Name) -> ObjLookup {
     })
 }
 
-/// `const`: the declaration `c`, unless it warns (deprecated) or elaborates as an eliminator
-/// (`shouldElabAsElim`).
+/// `const`: the declaration `c` ([`needs_lean`] excepted).
 fn method(env: &LeanEnvironment, c: Name, base: Name) -> ObjLookup {
-    if crate::elab::linter::deprecated::is_deprecated(env, &c)
+    if needs_lean(env, &c) {
+        return ObjLookup::Decline;
+    }
+    ObjLookup::Found(ObjTarget::Method { name: c, base })
+}
+
+/// Whether the function `c` is one whose application Lean's elaborator is left: private (what
+/// `resolveName` checks), deprecated (a warning), or elaborated as an eliminator
+/// (`shouldElabAsElim`).
+fn needs_lean(env: &LeanEnvironment, c: &Name) -> bool {
+    super::private_needs_lean(env, c)
+        || crate::elab::linter::deprecated::is_deprecated(env, c)
         || crate::env::monad_env::is_rec_core(env.clone(), c.clone())
         || crate::core::aux_recursor::is_cases_on_recursor(env.clone(), c.clone())
         || crate::core::aux_recursor::is_b_rec_on_recursor(env.clone(), c.clone())
@@ -531,8 +565,4 @@ fn method(env: &LeanEnvironment, c: Name, base: Name) -> ObjLookup {
             env.clone(),
             c.clone(),
         )
-    {
-        return ObjLookup::Decline;
-    }
-    ObjLookup::Found(ObjTarget::Method { name: c, base })
 }

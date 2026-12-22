@@ -3,7 +3,8 @@
 //! (`mcases`, `mintro`, `mrefine`, `mexists`).
 
 use crate::core_data::init::meta::defs::{expand_macros_with, not_by_tactic, syntax_get_sep_args};
-use lean_obj::{LString, LeanLazy, Value};
+use crate::core_data::init::prelude::syntax_get_arg;
+use lean_obj::{LString, LeanLazy, Nat, Value};
 use lean_types::init::prelude::{
     Context as MacroContext, Exception as MacroException, ExceptionApi, Name, NameApi,
     Result as EStateResult, ResultApi, ResultView, State as MacroState, Syntax, SyntaxView,
@@ -28,6 +29,11 @@ macro_rules! kinds {
     };
 }
 
+static BINDER_IDENT: LeanLazy<Name> = LeanLazy::new(|| {
+    let lean = Name::str(Name::anonymous(), LString::new("Lean"));
+    Name::str(lean, LString::new("binderIdent"))
+});
+
 kinds! {
     CASES_ONE = "mcasesPat_";
     CASES_CLEAR = "mcasesPat-";
@@ -45,19 +51,20 @@ kinds! {
     REFINE_PATS = "mrefinePats";
 }
 
-/// The arguments of `stx` when it is a node of kind `k` with `n` of them: the shape a quotation
-/// pattern of that syntax matches.
-fn node<'a>(stx: &'a Syntax, k: &'static LeanLazy<Name>, n: usize) -> Option<&'a [Syntax]> {
-    match stx.view() {
-        SyntaxView::Node { kind, args, .. } if kind == k.get() && args.len() == n => {
-            Some(args.as_slice())
-        }
-        _ => None,
-    }
+/// Whether `stx` is a node of kind `k`: what a quotation pattern of that syntax checks. A partial
+/// node the parser's error recovery leaves is one, its absent arguments `missing` (spec 023 FR93).
+fn is_kind(stx: &Syntax, k: &'static LeanLazy<Name>) -> bool {
+    matches!(stx.view(), SyntaxView::Node { kind, .. } if kind == k.get())
 }
 
-fn tsyntax(stx: &Syntax) -> TSyntax {
-    TSyntax::mk(stx.clone())
+/// `stx[i]`, `missing` when absent.
+fn arg(stx: &Syntax, i: usize) -> Syntax {
+    syntax_get_arg(stx, &Nat::small(i))
+}
+
+/// `stx[i]` as the `TSyntax` a pattern binds.
+fn tsyntax(stx: &Syntax, i: usize) -> TSyntax {
+    TSyntax::mk(arg(stx, i))
 }
 
 /// `args.mapM f |>.map (·.toList)`: every element's pattern, or none if one has none.
@@ -67,32 +74,30 @@ fn map_all<T>(args: &lean_obj::LArray<Syntax>, f: impl Fn(&Syntax) -> Option<T>)
 
 /// `MCasesPat.parse.go`.
 fn cases_go(stx: &Syntax) -> Option<MCasesPat> {
-    if let Some(a) = node(stx, &CASES_ONE, 1) {
-        return Some(MCasesPat::one(tsyntax(&a[0])));
+    if is_kind(stx, &CASES_ONE) && is_kind(&arg(stx, 0), &BINDER_IDENT) {
+        Some(MCasesPat::one(tsyntax(stx, 0)))
+    } else if is_kind(stx, &CASES_CLEAR) {
+        Some(MCasesPat::clear())
+    } else if is_kind(stx, &CASES_TUPLE) {
+        let args = map_all(&syntax_get_sep_args(&arg(stx, 1)), cases_go_alts)?;
+        Some(MCasesPat::tuple(List::from_vec(args)))
+    } else if is_kind(stx, &CASES_PURE) {
+        Some(MCasesPat::pure(tsyntax(stx, 1)))
+    } else if is_kind(stx, &CASES_STATEFUL) {
+        Some(MCasesPat::stateful(tsyntax(stx, 1)))
+    } else if is_kind(stx, &CASES_PAREN) {
+        cases_go_alts(&arg(stx, 1))
+    } else {
+        None
     }
-    if node(stx, &CASES_CLEAR, 1).is_some() {
-        return Some(MCasesPat::clear());
-    }
-    if let Some(a) = node(stx, &CASES_TUPLE, 3) {
-        let args = map_all(&syntax_get_sep_args(&a[1]), cases_go_alts)?;
-        return Some(MCasesPat::tuple(List::from_vec(args)));
-    }
-    if let Some(a) = node(stx, &CASES_PURE, 3) {
-        return Some(MCasesPat::pure(tsyntax(&a[1])));
-    }
-    if let Some(a) = node(stx, &CASES_STATEFUL, 2) {
-        return Some(MCasesPat::stateful(tsyntax(&a[1])));
-    }
-    if let Some(a) = node(stx, &CASES_PAREN, 3) {
-        return cases_go_alts(&a[1]);
-    }
-    None
 }
 
 /// `MCasesPat.parse.goAlts`: one alternative is that pattern, several are `.alts`.
 fn cases_go_alts(stx: &Syntax) -> Option<MCasesPat> {
-    let a = node(stx, &CASES_ALTS, 1)?;
-    let args = syntax_get_sep_args(&a[0]);
+    if !is_kind(stx, &CASES_ALTS) {
+        return None;
+    }
+    let args = syntax_get_sep_args(&arg(stx, 0));
     if let [only] = args.as_slice() {
         return cases_go(only);
     }
@@ -101,27 +106,22 @@ fn cases_go_alts(stx: &Syntax) -> Option<MCasesPat> {
 
 /// `MRefinePat.parse.go`.
 fn refine_go(stx: &Syntax) -> Option<MRefinePat> {
-    if let Some(a) = node(stx, &REFINE_ONE, 1) {
-        return Some(MRefinePat::one(tsyntax(&a[0])));
+    if is_kind(stx, &REFINE_ONE) && is_kind(&arg(stx, 0), &BINDER_IDENT) {
+        Some(MRefinePat::one(tsyntax(stx, 0)))
+    } else if is_kind(stx, &REFINE_HOLE) {
+        Some(MRefinePat::hole(tsyntax(stx, 1)))
+    } else if is_kind(stx, &REFINE_TUPLE) && is_kind(&arg(stx, 1), &REFINE_PATS) {
+        let args = map_all(&syntax_get_sep_args(&arg(&arg(stx, 1), 0)), refine_go)?;
+        Some(MRefinePat::tuple(List::from_vec(args)))
+    } else if is_kind(stx, &REFINE_PURE) {
+        Some(MRefinePat::pure(tsyntax(stx, 1)))
+    } else if is_kind(stx, &REFINE_STATEFUL) {
+        Some(MRefinePat::stateful(tsyntax(stx, 1)))
+    } else if is_kind(stx, &REFINE_PAREN) {
+        refine_go(&arg(stx, 1))
+    } else {
+        None
     }
-    if let Some(a) = node(stx, &REFINE_HOLE, 2) {
-        return Some(MRefinePat::hole(tsyntax(&a[1])));
-    }
-    if let Some(a) = node(stx, &REFINE_TUPLE, 3) {
-        let pats = node(&a[1], &REFINE_PATS, 1)?;
-        let args = map_all(&syntax_get_sep_args(&pats[0]), refine_go)?;
-        return Some(MRefinePat::tuple(List::from_vec(args)));
-    }
-    if let Some(a) = node(stx, &REFINE_PURE, 3) {
-        return Some(MRefinePat::pure(tsyntax(&a[1])));
-    }
-    if let Some(a) = node(stx, &REFINE_STATEFUL, 2) {
-        return Some(MRefinePat::stateful(tsyntax(&a[1])));
-    }
-    if let Some(a) = node(stx, &REFINE_PAREN, 3) {
-        return refine_go(&a[1]);
-    }
-    None
 }
 
 /// `match go ⟨← expandMacros pat⟩ with | none => Macro.throwUnsupported | some pat => return pat`.
@@ -182,9 +182,9 @@ mod tests {
         Syntax::node(SourceInfo::none(), null, LArray::from_vec(args))
     }
 
-    /// `binderIdent` stands for itself: the patterns keep it as it is.
+    /// A `binderIdent`.
     fn h() -> Syntax {
-        atom("h")
+        mk(&BINDER_IDENT, vec![atom("h")])
     }
 
     fn shape(p: &MCasesPat) -> String {
@@ -257,6 +257,12 @@ mod tests {
             Some("stateful")
         );
         assert!(cases_go(&h()).is_none());
+        // spec 023 FR93: a partial node, as the parser leaves it, still has its kind.
+        let partial = mk(&CASES_PURE, vec![atom("⌜"), h()]);
+        assert_eq!(
+            cases_go(&partial).map(|p| shape(&p)).as_deref(),
+            Some("pure")
+        );
         // An argument of another kind makes the whole tuple none.
         let bad = mk(&CASES_TUPLE, vec![atom("⟨"), null(vec![one()]), atom("⟩")]);
         assert!(cases_go(&bad).is_none());

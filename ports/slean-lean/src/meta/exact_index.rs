@@ -49,11 +49,11 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::lean::compacted_region::{CompactedRegion, CompactedRegionApi};
 use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironment};
 use lean_types::{OptionApi, Prod, ProdApi};
+use slean_base::sync::OnceLock;
 use std::hash::{Hash, Hasher};
 #[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 use std::time::{Duration, SystemTime};
 
 lean_obj::import! {
@@ -118,12 +118,22 @@ fn policy() -> Option<&'static Policy> {
     .as_ref()
 }
 
-/// A process that stays up while its user works: a server's file worker (`lean --worker`), the
-/// server (`--server`), or `slean serve`.
+/// Whether this process stays up while its user works ([`long_lived_args`] of its arguments).
 fn long_lived() -> bool {
     let args: Vec<String> = std::env::args().collect();
-    args.iter().any(|a| a == "--worker" || a == "--server")
+    long_lived_args(&args)
+}
+
+/// Whether the process with these arguments (its program name first) stays up while its user
+/// works: a server's file worker (`lean --worker`), the session server that runs the file
+/// workers' elaboration for the language server (`lean --slean-session-server <socket>`, without
+/// the `--idle` of a server a command-line run started), the server (`--server`), `slean serve`,
+/// or a REPL server (`slean repl --serve <socket>`) or worker (`slean repl --worker`).
+pub fn long_lived_args(args: &[String]) -> bool {
+    args.iter()
+        .any(|a| a == "--worker" || a == "--server" || a == "--serve")
         || args.get(1).is_some_and(|a| a == "serve")
+        || matches!(args, [_, flag, _socket] if flag == "--slean-session-server")
 }
 
 /// slean-config's cache `exact-index` (spec 007 FR1).
@@ -480,7 +490,7 @@ impl Index {
         let task: lean_types::Task<Obj> =
             lean_types::externs::init::system::io::base_io_as_task(body.into_obj(), Nat::small(9));
         // Lean's shell ends with `IO.Process.exit`, which runs the runtime's exit hooks.
-        static HOOKED: std::sync::Once = std::sync::Once::new();
+        static HOOKED: crate::sync::Once = crate::sync::Once::new();
         HOOKED.call_once(|| slean_rt::io::at_exit(finish_saves));
         pending().lock().unwrap().push(Pending {
             task: lean_obj::Shared::new(task.into_obj()),
@@ -499,8 +509,8 @@ struct Pending {
     abandons: bool,
 }
 
-fn pending() -> &'static std::sync::Mutex<Vec<Pending>> {
-    static P: OnceLock<std::sync::Mutex<Vec<Pending>>> = OnceLock::new();
+fn pending() -> &'static crate::sync::Mutex<Vec<Pending>> {
+    static P: OnceLock<crate::sync::Mutex<Vec<Pending>>> = OnceLock::new();
     P.get_or_init(Default::default)
 }
 
@@ -724,8 +734,8 @@ impl lean_obj::external::ExternalValue for Slices {}
 
 /// The class of [`Slices`]' external objects (handed to the tree's tasks).
 pub fn slices_class() -> lean_obj::external::ExternalClass<Slices> {
-    static CLASS: std::sync::LazyLock<lean_obj::external::ExternalClass<Slices>> =
-        std::sync::LazyLock::new(lean_obj::external::ExternalClass::of);
+    static CLASS: crate::sync::LazyLock<lean_obj::external::ExternalClass<Slices>> =
+        crate::sync::LazyLock::new(lean_obj::external::ExternalClass::of);
     *CLASS
 }
 
@@ -781,9 +791,9 @@ pub fn slices_for_import(
         std::collections::HashMap::with_capacity(n);
     for (i, m) in names.iter().enumerate() {
         by_name.insert(m.clone(), i);
-        let s =
-            slean_init::core_data::init::data::to_string::name::name_to_string(m.clone(), false);
-        by_path.insert(s.as_str().replace('.', "/"), i);
+        if let Some(parts) = crate::env::native_slean::components(m) {
+            by_path.insert(parts.join("/"), i);
+        }
     }
     // Each module's region files (their identities), by the longest module path ending each file.
     let mut ids: Vec<Option<u64>> = vec![None; n];
@@ -1009,7 +1019,7 @@ impl Slices {
         );
         let task: lean_types::Task<Obj> =
             lean_types::externs::init::system::io::base_io_as_task(body.into_obj(), Nat::small(9));
-        static HOOKED: std::sync::Once = std::sync::Once::new();
+        static HOOKED: crate::sync::Once = crate::sync::Once::new();
         HOOKED.call_once(|| slean_rt::io::at_exit(finish_saves));
         pending().lock().unwrap().push(Pending {
             task: lean_obj::Shared::new(task.into_obj()),

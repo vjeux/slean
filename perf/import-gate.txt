@@ -1,1 +1,1 @@
-920337145 retired user-space instructions of `lean` on `import Lean` by itself at 31d510b4 (cargo xtask startup --write-import; the landing gate allows +10%)
+16761034976 retired user-space instructions of `lean` on `import Lean` by itself at 3c945523 (cargo xtask startup --write-import; the landing gate allows +10%)

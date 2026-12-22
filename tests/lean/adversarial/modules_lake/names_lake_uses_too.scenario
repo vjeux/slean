@@ -1,0 +1,53 @@
+A library declares attributes whose names Lake's own configuration files use (`target`, `script`,
+`package`, `default_target`), and another module puts them on its declarations. Stock Lean's `lean`
+knows nothing of Lake: the names are free, and refused where nobody declared them. A process that
+builds modules and reads configuration files must keep the two apart.
+
+--! file Adv/Declares.lean
+import Lean
+open Lean
+initialize marked : SimplePersistentEnvExtension Name (Array Name) ← registerSimplePersistentEnvExtension {
+  addEntryFn := (·.push ·), addImportedFn := fun es => es.foldl (· ++ ·) #[] }
+initialize registerBuiltinAttribute {
+  name := `target, descr := "ours", add := fun n _ _ => modifyEnv (marked.addEntry · n) }
+initialize registerBuiltinAttribute {
+  name := `script, descr := "ours", add := fun n _ _ => logInfo m!"a script of ours: {n}" }
+initialize registerBuiltinAttribute {
+  name := `package, descr := "ours", add := fun n _ _ => modifyEnv (marked.addEntry · n) }
+register_label_attr default_target
+--! file Adv/Uses.lean
+import Adv.Declares
+@[target] def Adv.one : Nat := 1
+@[script] def Adv.two : Nat := 2
+@[package, default_target] def Adv.three : Nat := 3
+open Lean in
+#eval show CoreM Unit from do
+  IO.println s!"{marked.getState (← getEnv)} {(← labelled `default_target)}"
+--! file Adv/Without.lean
+import Lean
+def Adv.four : Nat := 4
+open Lean in
+#eval show CoreM Unit from do
+  for n in [`target, `script, `package, `default_target, `lean_lib, `lean_exe, `extern_lib, `post_update,
+      `test_driver, `lint_driver, `module_facet, `package_facet, `library_facet, `simp] do
+    if isAttribute (← getEnv) n then IO.println s!"an attribute: {n}"
+--! file Main.lean
+import Adv.Uses
+import Adv.Without
+def main : IO Unit := IO.println s!"{Adv.one} {Adv.two} {Adv.three} {Adv.four}"
+--! probe
+#eval Adv.one + Adv.two
+--! refused
+@[lean_exe] def refused := 1
+@[post_update] def refused_too := 1
+--! step the module that declares none uses one of them
+--! fails
+--! edit Adv/Without.lean: def Adv.four ==> @[script] def Adv.four
+--! step one that belongs on a target, elsewhere
+--! fails
+--! edit Adv/Without.lean: @[script] def ==> @[default_target] def
+--! step and none again
+--! edit Adv/Without.lean: @[default_target] def ==> def
+--! step built from nothing, one module a time
+--! clean
+--! edit Adv/Without.lean: import Lean ==> import Lean\nimport Adv.Uses

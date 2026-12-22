@@ -217,26 +217,4 @@ pub mod exports {
         crate::tactic_do::util::init();
         super::delab_hyp_marker(m)
     }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.ProofMode.Delab.0.Lean.Elab.Tactic.Do.ProofMode.delabMGoal.delabHypotheses",
-        boxed
-    )]
-    pub fn delab_hypotheses(
-        m: &mut DelabM<'_>,
-        acc: lean_types::Prod<lean_obj::Obj, lean_types::Prod<lean_obj::Obj, LArray<TSyntax>>>,
-    ) -> R<lean_types::Prod<lean_obj::Obj, lean_types::Prod<lean_obj::Obj, LArray<TSyntax>>>> {
-        use lean_types::ProdApi;
-        crate::tactic_do::util::init();
-        let acc = super::HypAcc {
-            accessibles: NameMapNat::from_obj(acc.fst().clone()),
-            inaccessibles: NameMapNat::from_obj(acc.snd().fst().clone()),
-            lines: acc.snd().snd().iter().cloned().collect(),
-        };
-        let r = super::delab_hypotheses(m, acc)?;
-        Ok(lean_types::Prod::new(
-            r.accessibles.into_obj(),
-            lean_types::Prod::new(r.inaccessibles.into_obj(), LArray::from_vec(r.lines)),
-        ))
-    }
 }

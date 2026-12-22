@@ -3,7 +3,7 @@
 //! module is held (as `lean` finds it, slean-pack's `held`). Their parts' hashes, Lake's, are
 //! slean-lake's (`build::native_slean`, spec 031 FR86).
 
-pub use slean_pack::held::Held;
+pub use slean_pack::held::{Held, hide};
 use std::path::{Path, PathBuf};
 
 /// Whether a build keeps modules as `.slean` files (spec 017 FR45, DEC-6: the default): unless
@@ -58,14 +58,10 @@ pub fn from_env_for(sysroot: &Path) -> bool {
 }
 
 /// Where the module `name` (dotted, unescaped) of the library directory `lib_dir` is held
-/// natively: a package pack of the directory, or its own `.slean` when its `.olean` does not exist
-/// (as `lean` reads it), else a package pack of one of `dirs` holding it (a CDN install). `dirs` are
-/// the search path's directories.
+/// natively, as `lean` reads it (`slean_pack::held::own_by`'s order), a package pack one of the
+/// directory's, else of `dirs`' (a CDN install), the search path's directories.
 pub fn held(lib_dir: &Path, name: &str, dirs: &[PathBuf]) -> Option<Held> {
-    slean_pack::held::find(lib_dir, name).or_else(|| {
-        dirs.iter()
-            .find_map(|d| slean_pack::adapter::package_pack_holding(d, name).map(Held::Package))
-    })
+    slean_pack::held::find_among(lib_dir, name, dirs)
 }
 
 #[cfg(test)]

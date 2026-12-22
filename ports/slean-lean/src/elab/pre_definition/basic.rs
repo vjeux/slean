@@ -110,8 +110,7 @@ pub fn get_level_params_pre_decls(
     match r.view() {
         ExceptView::Error { a0: msg } => {
             let msg = crate::data::vocab::message::message_of_format(Format::text(msg.clone()));
-            crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-                .map(|_| unreachable!("throwError returns no value"))
+            crate::core::rt::monad_env::throw_error(m, msg)
         }
         ExceptView::Ok { a0: level_params } => Ok(level_params.clone()),
         _ => unreachable!("Except has two constructors"),
@@ -259,7 +258,6 @@ pub fn erase_rec_app_syntax(m: &mut CoreM<'_>, pre_def: PreDefinition) -> Result
 // ------------------------------------------------------------------ adding the declarations
 
 use crate::core::rt::CoreOps;
-use crate::core::rt::trace::TraceM;
 use lean_obj::Nat;
 use lean_types::Prod;
 use lean_types::init::prelude::Syntax;
@@ -277,7 +275,11 @@ use lean_types::lean::metavar_context::LocalInstance;
 pub type DocCtx = Prod<LocalContext, LArray<LocalInstance>>;
 
 /// `withRef ref x` in `MetaM`.
-fn with_ref_meta<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
+pub(crate) fn with_ref_meta<R>(
+    m: &mut MetaM<'_>,
+    r: &Syntax,
+    f: impl FnOnce(&mut MetaM<'_>) -> R,
+) -> R {
     use lean_types::lean::core_m::ContextApi as _;
     let core_ctx = m.inner().ctx().clone();
     let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
@@ -308,7 +310,7 @@ pub(crate) fn with_decl_name_for_aux_naming_meta<T>(
     r
 }
 
-fn constant_val(pre_def: &PreDefinition) -> ConstantVal {
+pub(crate) fn constant_val(pre_def: &PreDefinition) -> ConstantVal {
     ConstantVal::mk(
         pre_def.decl_name().clone(),
         pre_def.level_params().clone(),
@@ -404,7 +406,7 @@ pub fn add_pre_def_docs(m: &mut TermM<'_>, doc_ctx: DocCtx, pre_def: PreDefiniti
 #[lean_obj::lean_export("Lean.Elab.addPreDefInfo", boxed)]
 pub fn add_pre_def_info(m: &mut TermM<'_>, pre_def: PreDefinition) -> Result<()> {
     with_save_info_context_t(m, move |m| {
-        let c = crate::elab::info_tree::main::mk_const_with_level_params(
+        let c = crate::core::rt::monad_env::mk_const_with_level_params(
             m.inner_mut().inner_mut(),
             pre_def.decl_name(),
         )?;
@@ -739,7 +741,7 @@ pub fn add_and_compile_unsafe(
 }
 
 /// `preDefs[i]!`.
-fn get_pre_def(pre_defs: &LArray<PreDefinition>, i: usize) -> PreDefinition {
+pub(crate) fn get_pre_def(pre_defs: &LArray<PreDefinition>, i: usize) -> PreDefinition {
     match pre_defs.get(i) {
         Some(p) => p.clone(),
         None => lean_types::externs::init::prelude::panic_core(
@@ -877,7 +879,7 @@ pub fn check_codomains_level(m: &mut MetaM<'_>, pre_defs: LArray<PreDefinition>)
                                 crate::data::vocab::message_format::of_expr_port(ti),
                             ]),
                         ]);
-                        throw_error_meta(m, msg)
+                        crate::core::rt::monad_env::throw_error(m, msg)
                     })
                 },
             )?;
@@ -917,17 +919,6 @@ fn msg_cat(
     let mut it = parts.iter().cloned();
     let first = it.next().unwrap_or_else(|| text(""));
     it.fold(first, MessageData::compose)
-}
-
-/// `throwError msg` in `MetaM`.
-fn throw_error_meta<T>(
-    m: &mut MetaM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> Result<T> {
-    use lean_types::lean::exception::ExceptionApi;
-    let r = m.inner().ref_();
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(r, msg))
 }
 
 /// `forallBoundedTelescope type maxFVars? k` in `MetaM`.

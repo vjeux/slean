@@ -1,0 +1,8 @@
+domain: accept
+domain_sym: accept
+domain_after_the_body_reduced: reject
+domain_after_the_body_reduced_sym: reject
+codomain: accept
+codomain_after_the_body_reduced: reject
+codomain_open_side: accept
+codomain_open_side_reduced: reject

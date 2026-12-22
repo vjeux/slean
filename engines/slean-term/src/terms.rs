@@ -81,7 +81,7 @@ pub trait Terms {
     }
 
     /// The content hash of the leaf `e`: its names, levels and literals by their content, not
-    /// their ids, so that stores built in different orders agree on it (`slean check
+    /// their ids, so that stores built in different orders agree on it (`slean-kcheck
     /// --digest`); 0 for a compound term, whose children an id names.
     fn expr_leaf_hash(&self, e: ExprId) -> u64 {
         match self.expr(e).shape() {
@@ -143,6 +143,21 @@ pub trait Terms {
         }
         parts.reverse();
         parts.join(".")
+    }
+
+    /// The text of the name `n` of a constant of Lean's: its components joined with dots. `None` for a name
+    /// that is not such a constant's: one with a number, or with a component that holds a `.` itself
+    /// (`«Nat.add»`, one component, is another constant than `Nat.add`). To know a constant by its text, use
+    /// this; [`Terms::name_to_string`] gives both the same.
+    fn lean_constant_text(&self, n: NameId) -> Option<String> {
+        let mut cur = n;
+        while let NameView::Str(p, s) = self.name_view(cur) {
+            if self.str(s).contains('.') {
+                return None;
+            }
+            cur = p;
+        }
+        (cur == NameId::ANONYMOUS && n != cur).then(|| self.name_to_string(n))
     }
 
     /// The function at the head of an application spine.

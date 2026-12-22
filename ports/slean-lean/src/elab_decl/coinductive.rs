@@ -504,7 +504,7 @@ pub fn generate_coinductive_constructors(
 ) -> R<()> {
     for (ind_type, e) in infos.iter().zip(data.iter()) {
         for (ctor, ctor_syntax) in ind_type.ctors().iter().zip(e.ctor_syntax().iter()) {
-            let c = crate::elab_decl::util::get_const_info_ctor(m.inner_mut(), ctor.clone())?;
+            let c = crate::elab_decl::util::get_const_info_ctor(m, ctor.clone())?;
             generate_coinductive_constructor(
                 m,
                 infos.clone(),
@@ -831,7 +831,7 @@ pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) ->
     let mut infos = Vec::with_capacity(data.len());
     for d in data.iter() {
         infos.push(crate::elab_decl::util::get_const_info_induct(
-            m.inner_mut(),
+            m,
             d.decl_name().clone(),
         )?);
     }

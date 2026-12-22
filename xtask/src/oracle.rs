@@ -25,7 +25,8 @@ pub const USAGE: &str =
 struct OracleArgs {
     /// The corpus (`list` prints them); or `diff <a.ndjson> <b.ndjson>` to compare two exports
     /// declaration by declaration; or `diff-builds <project> <build-a> <build-b>` to compare two
-    /// build directories of a Lake project (files, and the declarations of differing .oleans).
+    /// build directories of a Lake project (files, and the declarations of differing .oleans); or
+    /// `library` to compare the core library of a slean toolchain with stock Lean's.
     corpus: String,
     /// The files of `diff` and `diff-builds`.
     files: Vec<PathBuf>,
@@ -108,7 +109,7 @@ struct OracleArgs {
     #[arg(long)]
     variant: Vec<String>,
     /// The baseline's environment for `--variant` (`KEY=VALUE`, repeatable; default: none),
-    /// e.g. `--variant-base SLEAN_OFF=aot --variant SLEAN_OFF=`.
+    /// e.g. `--variant-base SLEAN_JIT=0 --variant SLEAN_AOT=1`.
     #[arg(long)]
     variant_base: Vec<String>,
     /// A log the variant writes, by its `SLEAN_LOG` area (e.g. `jit`, `aot`; spec 007 FR4): the
@@ -152,9 +153,17 @@ struct OracleArgs {
     /// fail if there are any.
     #[arg(long)]
     baseline: Option<PathBuf>,
-    /// Fixed PRNG seed for `soundness-fuzz` (default deterministic seed; printed on failure).
+    /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz` and `elab-fuzz` (default deterministic seed; printed on failure);
+    /// `kernel-fuzz`: the first case (default: 1).
     #[arg(long)]
     seed: Option<u64>,
+    /// Number of random programs to generate for `ir-fuzz` (default: 20), or of cases of each family for
+    /// `kernel-fuzz` (default: 1000).
+    #[arg(long)]
+    cases: Option<usize>,
+    /// `ir-fuzz`: every program of this family (its number, from 0), not of each by turns.
+    #[arg(long)]
+    family: Option<usize>,
     /// How many failures of each kind to explain.
     #[arg(long, default_value_t = 20)]
     details: usize,
@@ -175,7 +184,9 @@ fn check_slean_toolchain(bin: &std::path::Path) -> Result<(), String> {
         return Ok(());
     };
     let dir = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
-    let target = std::fs::canonicalize(crate::util::repo_root().join("target")).unwrap_or_default();
+    let Ok(target) = std::fs::canonicalize(crate::util::repo_root().join("target")) else {
+        return Ok(());
+    };
     if !dir.starts_with(&target) || !dir.join("bin").join("lake").exists() {
         return Ok(());
     }
@@ -184,11 +195,40 @@ fn check_slean_toolchain(bin: &std::path::Path) -> Result<(), String> {
     crate::util::check_build_stamp(&dir, &crate::util::source_key(&crate::util::repo_root())?)
 }
 
-pub fn build_slean() -> Result<PathBuf, String> {
+/// The corpora xtask runs itself, beside `corpora::all`'s.
+pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
+    (
+        "library",
+        "slean's own core library against stock Lean's: every constant's name, statement and definition",
+    ),
+    (
+        "soundness-corpus",
+        "Permanent adversarial soundness corpus (.lean + .ndjson + stock leanchecker)",
+    ),
+    (
+        "soundness-fuzz",
+        "Continuous adversarial differential fuzz generators (speculation, codec, MData, univ)",
+    ),
+    (
+        "ir-fuzz",
+        "Random programs run by slean's interpreter, just-in-time compiler, executables and libraries",
+    ),
+    (
+        "ir-ownership",
+        "The ownership checkers on the IR slean lowers for Init, and on known bugs",
+    ),
+    (
+        "kernel-fuzz",
+        "Random declarations and questions for the kernel, against stock Lean's (spec 040 FR100)",
+    ),
+];
+
+/// The toolchain `cargo xtask slean` builds, with `args`.
+pub fn build_slean(args: &[&str]) -> Result<PathBuf, String> {
     // spec 040 FR1: a run without --slean tests the toolchain the gate tests (`cargo xtask
     // slean`). A plain `cargo build -p slean-cli` links no Lean library (its build script needs
     // SLEAN_INTERNAL_LINK_ARGS), so it failed on undefined symbols (perf-snapshot, Dec 12).
-    crate::stdlib::build_slean(std::iter::empty())?;
+    crate::stdlib::build_slean(args.iter().map(|a| a.to_string()))?;
     let lean = repo_root().join("target/slean-toolchain/bin/lean");
     if !lean.exists() {
         return Err(format!("`cargo xtask slean` built no {}", lean.display()));
@@ -313,16 +353,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         for c in corpora::all() {
             println!("{:<12} {}", c.name(), c.description());
         }
-        println!(
-            "{:<12} {}",
-            "soundness-corpus",
-            "Permanent adversarial soundness corpus (.lean + .ndjson + stock leanchecker)"
-        );
-        println!(
-            "{:<12} {}",
-            "soundness-fuzz",
-            "Continuous adversarial differential fuzz generators (speculation, codec, MData, univ)"
-        );
+        for (name, description) in OWN_CORPORA {
+            println!("{name:<12} {description}");
+        }
         return Ok(());
     }
     if a.corpus == "soundness-corpus" {
@@ -334,6 +367,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             &a.filter,
         );
     }
+    if a.corpus == "ir-ownership" {
+        return crate::soundness_corpus::run_ir_ownership(
+            a.reference.as_deref(),
+            a.allow_other_reference,
+        );
+    }
     if a.corpus == "soundness-fuzz" {
         return crate::soundness_corpus::run_fuzz(
             a.slean.as_deref(),
@@ -342,6 +381,27 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             a.jobs,
             a.repeat,
             a.seed,
+        );
+    }
+    if a.corpus == "kernel-fuzz" {
+        return crate::kernel_fuzz::run(
+            a.slean.as_deref(),
+            a.reference.as_deref(),
+            a.allow_other_reference,
+            a.jobs,
+            a.seed,
+            a.cases,
+        );
+    }
+    if a.corpus == "ir-fuzz" {
+        return crate::ir_fuzz::run_ir_fuzz(
+            a.slean.as_deref(),
+            a.reference.as_deref(),
+            a.allow_other_reference,
+            a.jobs,
+            a.seed,
+            a.cases,
+            a.family,
         );
     }
     if a.corpus == "diff" {
@@ -388,6 +448,26 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         a.allow_other_reference,
         &work.join("logs"),
     )?;
+    // spec 040 FR97.
+    if a.corpus == "library" {
+        let bin = match &a.slean {
+            Some(p) => {
+                check_slean_toolchain(p)?;
+                p.clone()
+            }
+            None => build_slean(&["--library-from-source"])?,
+        };
+        let toolchain = bin.parent().and_then(|b| b.parent());
+        crate::library_src::built_by_its_lean(
+            toolchain.ok_or_else(|| format!("{}: no toolchain's `bin/lean`", bin.display()))?,
+        )?;
+        let slean = Slean::new(&bin)?;
+        println!(
+            "{}",
+            slean_oracle::library::check(&reference, &slean, &work, a.rerun)?
+        );
+        return Ok(());
+    }
     if a.corpus == "diff-builds" {
         let [project, x, y] = a.files.as_slice() else {
             return Err(
@@ -451,7 +531,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 check_slean_toolchain(&p)?;
                 p
             }
-            None => build_slean()?,
+            None => build_slean(&[])?,
         })
     };
     let env = a
@@ -485,6 +565,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         busy_ok: a.busy_ok,
         selection: None,
         shard,
+        seed: a.seed,
     };
     // spec 040 FR58: the kept `.olean` parts stay bounded: a week (an item whose part was pruned
     // runs both sides again once, keeping them anew).
@@ -681,6 +762,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             busy_ok: a.busy_ok,
             selection: fast_selection.clone(),
             shard,
+            seed: a.seed,
         };
         let r = run::run(&ctx, corpus.as_ref(), &pass_opts, &modes)?;
         r.write(
@@ -762,6 +844,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     busy_ok: a.busy_ok,
                     selection: None,
                     shard,
+                    seed: a.seed,
                 };
                 let _ = b;
                 match run::run(&ctx, st.as_ref(), &st_opts, &modes) {

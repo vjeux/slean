@@ -62,6 +62,29 @@ pub struct Rejection {
     pub declared: Vec<ConstantInfo>,
 }
 
+impl Rejection {
+    /// Each of its terms made `f` of it.
+    pub(crate) fn map_terms(&mut self, f: &mut impl FnMut(ExprId) -> ExprId) {
+        use Detail::*;
+        match &mut self.detail {
+            DeclTypeMismatch(e)
+            | DeclHasMVars(_, e)
+            | DeclHasFVars(_, e)
+            | FunExpected(e)
+            | TypeExpected(e)
+            | InvalidProj(e)
+            | ThmTypeIsNotProp(_, e) => *e = f(*e),
+            LetTypeMismatch(_, a, b) | ExprTypeMismatch(a, b) => (*a, *b) = (f(*a), f(*b)),
+            AppTypeMismatch(a, b, c) => (*a, *b, *c) = (f(*a), f(*b), f(*c)),
+            AlreadyDeclared(_) | UnknownConstant(_) | Other => {}
+        }
+        for (_, d) in &mut self.lctx {
+            d.ty = f(d.ty);
+            d.value = d.value.map(&mut *f);
+        }
+    }
+}
+
 /// A kernel error.
 #[derive(Clone, Debug)]
 pub struct KernelError {

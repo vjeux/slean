@@ -4,6 +4,7 @@
 //! hint-building errors and the `app`/`ident`/... elaborators stay compiled for now.
 
 use crate::elab::options::name_of;
+use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -17,10 +18,6 @@ use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi};
 
 type Result<T> = core::result::Result<T, Exception>;
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
 
 fn name_beq(a: &Name, b: &Name) -> bool {
     <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
@@ -239,7 +236,7 @@ pub fn find_named_arg_depends_on_q(
                     let ty = crate::data::vocab::expr2::cleanup_annotations(
                         crate::data::vocab::local_context::ty(&decl),
                     );
-                    if crate::meta::expr_def_eq::expr_depends_on(m, &ty, &curr_id)? {
+                    if crate::meta::depends_on::expr_depends_on(m, &ty, &curr_id)? {
                         return Ok(LOption::some(arg).into_obj());
                     }
                     named.retain(|a| !name_beq(a.name(), &user_name));
@@ -1147,14 +1144,6 @@ fn loption_trace_result(r: &Result<LOption<Expr>>) -> crate::core::rt::trace::Tr
     }
 }
 
-/// `ToMessageData (Option Expr)`.
-fn option_expr_msg(o: &LOption<Expr>) -> MessageData {
-    match o.get() {
-        Some(e) => crate::data::vocab::message_format::of_expr_port(e.clone()),
-        None => text("<not-available>"),
-    }
-}
-
 fn defeq_msg(a: &Expr, b: &Expr) -> MessageData {
     MessageData::compose(
         MessageData::compose(
@@ -1515,8 +1504,7 @@ pub fn process_explicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<
                     ),
                     text("` is not a constant"),
                 );
-                return crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)
-                    .map(|_| unreachable!("throwError returns no value"));
+                return crate::core::rt::monad_env::throw_error(m, msg);
             };
             let tactic_decl = tactic_decl.clone();
             let core = m.inner().inner().inner();
@@ -1534,8 +1522,7 @@ pub fn process_explicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<
                     let msg = crate::data::vocab::message_format::string_to_message_data_port(
                         err.clone(),
                     );
-                    return crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)
-                        .map(|_| unreachable!("throwError returns no value"));
+                    return crate::core::rt::monad_env::throw_error(m, msg);
                 }
                 ExceptView::Ok { a0 } => a0.clone(),
                 _ => unreachable!("Except has two constructors"),
@@ -2015,15 +2002,6 @@ fn array_msg(items: Vec<MessageData>) -> MessageData {
     crate::data::vocab::message::message_of_list(List::from_vec(items))
 }
 
-fn bool_msg(b: bool) -> MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(if b {
-        "true"
-    } else {
-        "false"
-    })))
-}
-
 /// `elabAppArgs.elabAsElim?`: the eliminator info when `f` is applied as an eliminator (its
 /// motive not given, or given as `_`).
 fn elab_as_elim_q(
@@ -2172,7 +2150,7 @@ pub fn elab_app_args(
                 crate::data::vocab::message::message_join_sep(List::from_vec(msgs), text(" "));
             Ok(MessageData::compose(
                 MessageData::compose(text("elabAppArgs "), joined),
-                crate::data::vocab::message_inline::inline_expr_trailing(f2, Nat::from_u64(30)),
+                crate::data::vocab::message_inline::inline_expr_trailing(f2),
             ))
         },
         move |m| {
@@ -2287,8 +2265,7 @@ fn elab_app_args_body(
         )?;
         let not_available = "failed to elaborate eliminator, expected type is not available";
         let Some(expected_type) = expected_type_q.get().cloned() else {
-            return crate::elab::term::term_elab_m::throw_error_spec(m, text(not_available))
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::core::rt::monad_env::throw_error(m, text(not_available));
         };
         let expected_type =
             crate::elab::term::term_elab_m::instantiate_mvars_spec(m, expected_type)?;
@@ -2296,8 +2273,7 @@ fn elab_app_args_body(
             crate::data::vocab::expr::get_app_fn(&expected_type).view(),
             lean_types::lean::expr::ExprView::Mvar { .. }
         ) {
-            return crate::elab::term::term_elab_m::throw_error_spec(m, text(not_available))
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::core::rt::monad_env::throw_error(m, text(not_available));
         }
         let ctx = ElabElimContext::mk(elim_info, expected_type);
         let s = lean_types::lean::elab::app::ElabElimState::mk(
@@ -2515,6 +2491,8 @@ pub fn elab_proj(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
 // ---------------------------------------------------------------------------------------------
 // Field notation: `e.f`, `e.1`, ...
 
+use super::extra::bool_msg;
+use super::extra::option_expr_msg;
 #[allow(unused_imports)] // the view reads lvals in the v4.36 bodies (v4.37 forwards them)
 use lean_types::lean::elab::app::{LValResolution, LValResolutionView};
 use lean_types::lean::elab::term::term_elab_m::LVal;
@@ -2838,8 +2816,7 @@ pub fn elab_app_lvals_aux_loop(
                             ),
                             text("` is private"),
                         );
-                        return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-                            .map(|_| unreachable!("throwError returns no value"));
+                        return crate::core::rt::monad_env::throw_error(m, msg);
                     }
                     let levels = levels.clone();
                     let proj_fn = crate::elab::term::term_elab_m::with_ref(m, &lref, |m| {
@@ -4153,11 +4130,9 @@ pub fn resolve_lval_aux(
             .reduce(MessageData::compose)
             .expect("nonempty")
     };
-    let inline =
-        |t: &Expr| crate::data::vocab::message_inline::inline_expr(t.clone(), Nat::from_u64(30));
+    let inline = |t: &Expr| crate::data::vocab::message_inline::inline_expr(t.clone());
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> Result<LValResolution> {
-        crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
-        unreachable!("throwError returns no value")
+        return crate::core::rt::monad_env::throw_error(m, msg);
     };
     let invalid_field = || name_of(&["lean", "invalidField"]);
     let throw_named = |m: &mut TermM<'_>, msg: MessageData| -> Result<LValResolution> {
@@ -4235,11 +4210,7 @@ pub fn resolve_lval_aux(
             let [ctor] = ctors.as_slice() else {
                 return fail_k(m);
             };
-            let cinfo = crate::core::rt::monad_env::get_const_info_with(
-                m,
-                ctor.clone(),
-                &mut crate::elab::term::term_elab_m::add_error_context,
-            )?;
+            let cinfo = crate::core::rt::monad_env::get_const_info(m, ctor.clone())?;
             let ConstantInfoView::CtorInfo { val: ctor_val } = cinfo.view() else {
                 return fail_k(m);
             };
@@ -4482,10 +4453,7 @@ pub fn resolve_lval_aux(
                 text("Invalid projection: Projections cannot be used on functions, and"),
                 crate::data::vocab::message_format::indent_expr_port(e.clone()),
                 text("\nhas function type"),
-                crate::data::vocab::message_inline::inline_expr_trailing(
-                    e_type.clone(),
-                    Nat::from_u64(30),
-                ),
+                crate::data::vocab::message_inline::inline_expr_trailing(e_type.clone()),
             ]);
             throw(m, msg)
         }
@@ -4685,8 +4653,7 @@ pub fn synthesize_pending_and_normalize_fun_type(m: &mut ElabAppArgsM<'_>) -> Re
     .into_iter()
     .reduce(MessageData::compose)
     .expect("nonempty");
-    crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
-    unreachable!("throwError returns no value")
+    crate::core::rt::monad_env::throw_error(m, msg)
 }
 
 /// `elabPipeProj`: `e |>.f args` is `elabAppAux` of the field access `e |>.f` (positioned from
@@ -4797,15 +4764,13 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
             text("failed to elaborate eliminator, unused named arguments: "),
             names,
         );
-        crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
-        unreachable!("throwError returns no value")
+        return crate::core::rt::monad_env::throw_error(m, msg);
     }
     let Some(motive) = est(m, |s| s.motive_q().get().cloned()) else {
-        crate::elab::term::term_elab_m::throw_error_spec(
-            m.inner_mut(),
+        return crate::core::rt::monad_env::throw_error(
+            m,
             text("failed to elaborate eliminator, insufficient number of arguments"),
-        )?;
-        unreachable!("throwError returns no value")
+        );
     };
     fn trace(m: &mut ElabElimM<'_>, cls: &Name, f: &dyn Fn() -> MessageData) -> Result<()> {
         if crate::core::rt::trace::is_tracing_enabled_for(m.inner().inner().inner(), &cls) {
@@ -4844,8 +4809,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     ),
                     crate::data::vocab::message_format::indent_expr_port(et.clone()),
                 );
-                crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
-                unreachable!("throwError returns no value")
+                return crate::core::rt::monad_env::throw_error(m, msg);
             };
             let mut f = est(m, |s| s.f().clone());
             if !xs_v.is_empty() {
@@ -4919,8 +4883,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                         ),
                         crate::data::vocab::message_format::indent_expr_port(expected_type.clone()),
                     );
-                    crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
-                    unreachable!("throwError returns no value")
+                    return crate::core::rt::monad_env::throw_error(m, msg);
                 }
             }
             let et1 = expected_type.clone();
@@ -4948,13 +4911,12 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                 .as_ref()
                 .is_some_and(|mv| slean_leanobj::expr_eq::expr_eqv(&head, mv))
             {
-                crate::elab::term::term_elab_m::throw_error_spec(
-                    m.inner_mut(),
+                return crate::core::rt::monad_env::throw_error(
+                    m,
                     text(
                         "Internal error, eliminator target type isn't an application of the motive",
                     ),
-                )?;
-                unreachable!("throwError returns no value")
+                );
             }
             let discrs = crate::data::vocab::expr::get_app_args(f_type);
             let dv: Vec<Expr> = discrs.iter().cloned().collect();
@@ -4973,8 +4935,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                         crate::data::vocab::message_format::of_expr_port(motive_val.clone()),
                     ),
                 );
-                crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
-                unreachable!("throwError returns no value")
+                return crate::core::rt::monad_env::throw_error(m, msg);
             }
             if !crate::meta::meta_basic::exports::is_expr_def_eq(
                 m.inner_mut().inner_mut(),
@@ -4985,8 +4946,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     text("failed to elaborate eliminator, invalid motive"),
                     crate::data::vocab::message_format::indent_expr_port(motive_val),
                 );
-                crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
-                unreachable!("throwError returns no value")
+                return crate::core::rt::monad_env::throw_error(m, msg);
             }
             let inst_mvars = est(m, |s| s.inst_m_vars().clone());
             synthesize_app_inst_mvars(m.inner_mut(), &inst_mvars, result.clone())?;
@@ -5024,7 +4984,7 @@ pub fn resolve_dotted_ident_fn_with_forall_body(
     ty: Expr,
     k: Obj,
 ) -> Result<Obj> {
-    let ty = crate::meta::whnf::exports::whnf_core_unfolding_annotations(m.inner_mut(), ty)?;
+    let ty = crate::meta::whnf::whnf_core_unfolding_annotations(m.inner_mut(), ty)?;
     if !matches!(ty.view(), lean_types::lean::expr::ExprView::ForallE { .. }) {
         return Closure::cast_ref(&k)
             .call(m, vec![ty.into_obj()])
@@ -5430,7 +5390,6 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
     full_name: Name,
     decl_hint: Name,
 ) -> Result<Obj> {
-    use slean_rt::containers::tree_set::TreeSetExt as _;
     let text =
         |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let field = crate::data::vocab::message_format::string_to_message_data_port(field_name);
@@ -5445,7 +5404,7 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
         text("` from an expression"),
         crate::data::vocab::message_format::indent_expr_port(e),
         text("\nof type"),
-        crate::data::vocab::message_inline::inline_expr_trailing(e_type, Nat::from_u64(30)),
+        crate::data::vocab::message_inline::inline_expr_trailing(e_type),
     ]
     .into_iter()
     .reduce(MessageData::compose)
@@ -5455,14 +5414,7 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
         use lean_types::lean::core_m::StateApi as _;
         s.env().clone()
     });
-    let all = get_suggestions(&env, &full_name);
-    let prefix = crate::data::data::name::get_prefix(&full_name);
-    let suggestions: Vec<Name> = all.foldl(Vec::new(), |mut v, n| {
-        if name_beq(&crate::data::data::name::get_prefix(n), &prefix) {
-            v.push(n.clone());
-        }
-        v
-    });
+    let suggestions = field_suggestions(&env, &full_name);
     let n = suggestions.len();
     let hint = if n == 0 {
         crate::lean_globals::lean::message::NIL.get().clone()
@@ -5539,8 +5491,7 @@ pub fn resolve_dotted_ident_fn(
             ),
             text("` must be atomic"),
         );
-        crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
-        unreachable!("throwError returns no value")
+        return crate::core::rt::monad_env::throw_error(m, msg);
     }
     crate::elab::term::term_elab_m::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
     let Some(expected_type) = expected_type_q.get().cloned() else {
@@ -5784,7 +5735,7 @@ pub fn add_lval_arg_go(
             text(" does not have a usable parameter of type `"),
             ty_ctor_msg,
             text("` for which to substitute"),
-            crate::data::vocab::message_inline::inline_expr_trailing(e, Nat::from_u64(30)),
+            crate::data::vocab::message_inline::inline_expr_trailing(e),
         ]
         .into_iter()
         .reduce(MessageData::compose)
@@ -6354,7 +6305,8 @@ pub fn reverse_field_lookup(env: LeanEnvironment, field_name: LString) -> LArray
         use lean_types::init::prelude::NameView;
         use slean_rt::containers::smap::SMapExt as _;
         let field = field_name.as_str();
-        let consts = crate::env::environment::constants(env);
+        let consts =
+            crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
         let mut names: Vec<Name> = consts.fold(Vec::new(), |mut acc, n, _| {
             if let NameView::Str { str, .. } = n.view() {
                 if str.as_str() == field && !name_is_internal(n) {
@@ -7100,9 +7052,7 @@ fn named_args_not_applicable(
                         crate::lean_globals::lean::message::NIL.get().clone()
                     };
                     let msg = MessageData::compose(msg, hint);
-                    return crate::elab::term::term_elab_m::with_ref(tm, &r, |tm| {
-                        crate::elab::term::term_elab_m::throw_error(tm, msg)
-                    });
+                    return crate::core::rt::monad_env::throw_error_at(m, &r, msg);
                 }
             }
         }
@@ -7196,82 +7146,23 @@ fn deprecated_binder_name_loop(
     Ok(LOption::none())
 }
 
-mod identifier_suggestion_imports {
-    lean_obj::global! {
-        /// `identifierSuggestionsImpl` (Lean/IdentifierSuggestion.lean): the `suggest_for`
-        /// extensions, existing-to-incorrect and incorrect-to-existing.
-        pub static IDENTIFIER_SUGGESTIONS_IMPL: lean_obj::Obj = "l___private_Lean_IdentifierSuggestion_0__Lean_identifierSuggestionsImpl";
-    }
-}
-
-/// `getSuggestions incorrectName` (Lean/IdentifierSuggestion.lean): the identifiers `suggest_for`
-/// suggests for `incorrectName`, this module's then each imported module's (a binary search by
-/// `Name.quickLt` in its sorted entries).
-fn get_suggestions(
+/// `throwInvalidFieldAt`'s suggestions for the unknown field `full_name`: the names in the same
+/// namespace that `@[suggest_for]` gives for it.
+pub(crate) fn field_suggestions(
     env: &lean_types::lean::environment::LeanEnvironment,
-    incorrect: &Name,
-) -> lean_types::lean_std::data::tree_set::basic::TreeSet<Name> {
-    use lean_types::ProdApi as _;
-    use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
-        PersistentEnvExtensionStateApi as _,
-    };
-    use slean_rt::containers::tree_map::TreeMapExt as _;
+    full_name: &Name,
+) -> Vec<Name> {
     use slean_rt::containers::tree_set::TreeSetExt as _;
-    type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
-    type St = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, NameSet>;
-    type Entry = lean_types::Prod<Name, LArray<Name>>;
-    let cmp = |a: &Name, b: &Name| slean_rt::containers::name::quick_cmp(a, b);
-    let pair = lean_types::Prod::<Obj, Obj>::cast_ref(
-        identifier_suggestion_imports::IDENTIFIER_SUGGESTIONS_IMPL.get(),
-    );
-    let ext = PersistentEnvExtension::<Entry, Entry, St>::cast_ref(pair.snd());
-    let mode = ext.to_env_extension().async_mode().clone();
-    let inst: lean_types::init::prelude::Inhabited<
-        lean_types::lean::environment::PersistentEnvExtensionState<Entry, St>,
-    > = lean_obj::retype(
-        crate::env::environment::inst_inhabited_persistent_env_extension_state(lean_obj::retype(
-            lean_types::init::prelude::Inhabited::<St>::from_obj(St::empty().into_obj()),
-        )),
-    );
-    let st = crate::core::rt::compat::env_ext_get_state_unsafe(
-        &inst,
-        ext.to_env_extension(),
-        env.clone(),
-        &mode,
-        <Name as lean_types::init::prelude::NameApi>::anonymous(),
-    );
-    let local: NameSet = st
-        .state()
-        .get(cmp, incorrect)
-        .cloned()
-        .unwrap_or_else(NameSet::empty);
-    st.imported_entries()
-        .iter()
-        .fold(local, |results, entries| {
-            // `entries.binSearch (incorrectName, default) (Name.quickLt ·.1 ·.1)`
-            let (mut lo, mut hi) = (0usize, entries.len());
-            let mut found = None;
-            while lo < hi {
-                let mid = (lo + hi) / 2;
-                let e = entries.get(mid).expect("in bounds");
-                match cmp(e.fst(), incorrect) {
-                    std::cmp::Ordering::Less => lo = mid + 1,
-                    std::cmp::Ordering::Greater => hi = mid,
-                    std::cmp::Ordering::Equal => {
-                        found = Some(e.clone());
-                        break;
-                    }
-                }
+    let prefix = crate::data::data::name::get_prefix(full_name);
+    crate::elab::identifier_suggestion::get_suggestions(env, full_name).foldl(
+        Vec::new(),
+        |mut v, n| {
+            if name_beq(&crate::data::data::name::get_prefix(n), &prefix) {
+                v.push(n.clone());
             }
-            match found {
-                None => results,
-                Some(e) => e
-                    .snd()
-                    .iter()
-                    .fold(results, |acc, n| acc.insert(cmp, n.clone())),
-            }
-        })
+            v
+        },
+    )
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

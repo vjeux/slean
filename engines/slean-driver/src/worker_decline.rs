@@ -24,6 +24,13 @@ pub const PROCESS_WIDE: &[&str] = &[
     "--exitOnPanic",
 ];
 
+/// spec 043 FR8: the snapshot options, which the session server declines: a snapshot's closures
+/// are relocated against the AOT library (spec 015 FR37) that the run saving it loaded, which the
+/// session server does not load, so a served `--incr-load` failed to map the snapshot and
+/// elaborated the whole file again, as if it had no cut-off. Lake runs them by themselves too
+/// (its workers' sessions load snapshots without libraries: `xtask incr-check`'s sessions pass).
+const SNAPSHOTS: &[&str] = &["--incr-load", "--incr-save"];
+
 /// Why the command line `argv` (run in `cwd`) cannot run here, if it cannot: an option that
 /// changes the process ([`PROCESS_WIDE`]), or a setup file (`--setup FILE`, as Lake passes a
 /// module's plugins and dynamic libraries) that loads plugins or dynamic libraries, which would
@@ -55,6 +62,15 @@ pub fn declined(argv: &[String], cwd: &Path) -> Option<String> {
 /// session, if it cannot: what a lake worker declines ([`declined`]), but `--worker`, a language
 /// server's file worker, whose standard streams are its session's.
 pub fn served(argv: &[String], cwd: &Path) -> Result<(), String> {
+    if let Some(a) = argv.iter().find(|a| {
+        SNAPSHOTS
+            .iter()
+            .any(|o| *a == o || a.strip_prefix(o).is_some_and(|r| r.starts_with('=')))
+    }) {
+        return Err(format!(
+            "{a} needs the run's AOT library, which the server does not load"
+        ));
+    }
     let argv: Vec<String> = argv.iter().filter(|a| *a != "--worker").cloned().collect();
     declined(&argv, cwd).map_or(Ok(()), Err)
 }

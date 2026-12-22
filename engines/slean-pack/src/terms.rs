@@ -12,6 +12,7 @@
 
 use crate::format::SectionKind;
 use crate::raw::{Error, Pack};
+use crate::tables::{Most, number};
 use crate::write::Section;
 use slean_term::{
     BigUint, DataValue, ExprId, ExprView, KVMap, LevelId, LevelNode, LevelView, LevelsId, MDataId,
@@ -31,12 +32,17 @@ fn put_var(b: &mut Vec<u8>, mut v: u64) {
     b.push(v as u8);
 }
 
-fn offsets_section(kind: SectionKind, items: impl Iterator<Item = Vec<u8>>) -> Section {
+/// The table `kind` of `items`, each item's end below `most.places` (spec 017 FR71).
+fn offsets_section(
+    kind: SectionKind,
+    most: &Most,
+    items: impl Iterator<Item = Vec<u8>>,
+) -> Result<Section, Error> {
     let mut offs = vec![0u32];
     let mut data = Vec::new();
     for it in items {
         data.extend_from_slice(&it);
-        offs.push(data.len() as u32);
+        offs.push(number(kind, data.len(), most.places)?);
     }
     let rows = (offs.len() - 1) as u64;
     let mut b = Vec::with_capacity(offs.len() * 4 + data.len());
@@ -44,12 +50,12 @@ fn offsets_section(kind: SectionKind, items: impl Iterator<Item = Vec<u8>>) -> S
         put_u32(&mut b, o);
     }
     b.extend_from_slice(&data);
-    Section {
+    Ok(Section {
         kind,
         level: 0,
         rows,
         bytes: b,
-    }
+    })
 }
 
 /// The ids in use of a kind: slean-term reserves ids by chunk, the unused tail is holes.
@@ -196,8 +202,13 @@ pub fn encode_syntax(s: &SyntaxNode) -> Vec<u8> {
     b
 }
 
-/// The term sections of `t`: one builder's store, so its ids are children first.
-pub fn sections<T: Terms>(t: &T, counts: slean_term::TermCounts) -> Vec<Section> {
+/// The term sections of `t`: one builder's store, so its ids are children first; an error for a
+/// table whose offsets would not stay below `most` (spec 017 FR71).
+pub fn sections<T: Terms>(
+    t: &T,
+    counts: slean_term::TermCounts,
+    most: &Most,
+) -> Result<Vec<Section>, Error> {
     let names = live(counts.names, |i| t.name(NameId(i)).to_le_bytes()[0] == 0);
     let levels = live(counts.levels, |i| {
         t.level(LevelId(i)).kind() == slean_term::LevelKind::Hole
@@ -210,7 +221,7 @@ pub fn sections<T: Terms>(t: &T, counts: slean_term::TermCounts) -> Vec<Section>
         }
         b
     };
-    vec![
+    Ok(vec![
         Section {
             kind: SectionKind::Name,
             level: 0,
@@ -231,30 +242,335 @@ pub fn sections<T: Terms>(t: &T, counts: slean_term::TermCounts) -> Vec<Section>
         },
         offsets_section(
             SectionKind::Str,
+            most,
             (0..counts.strs).map(|i| t.str(StrId(i)).as_bytes().to_vec()),
-        ),
+        )?,
         offsets_section(
             SectionKind::Levels,
+            most,
             (0..counts.level_lists).map(|i| {
                 t.levels(LevelsId(i))
                     .iter()
                     .flat_map(|l| l.0.to_le_bytes())
                     .collect()
             }),
-        ),
+        )?,
         offsets_section(
             SectionKind::Nat,
+            most,
             (0..counts.nats).map(|i| t.nat(NatId(i)).to_bytes_le()),
-        ),
+        )?,
         offsets_section(
             SectionKind::MData,
+            most,
             (0..counts.mdatas).map(|i| encode_mdata(t.mdata(MDataId(i)))),
-        ),
+        )?,
         offsets_section(
             SectionKind::Syntax,
+            most,
             (0..counts.syntaxes).map(|i| encode_syntax(t.syntax(SyntaxId(i)))),
-        ),
-    ]
+        )?,
+    ])
+}
+
+/// The order a store's rows are written in, by kind: `store[k]` the store's id of each row written
+/// (new id → store id), `new[k]` the new id of each of the store's rows (`u32::MAX` for a row
+/// written nowhere: an unused slot).
+pub struct RowOrder {
+    pub store: [Vec<u32>; ORDER_KINDS],
+    pub new: [Vec<u32>; ORDER_KINDS],
+}
+
+/// [`RowOrder`]'s kinds, in [`TermMap`]'s order.
+pub const ORDER_KINDS: usize = 8;
+pub const O_STR: usize = 0;
+pub const O_NAME: usize = 1;
+pub const O_LEVEL: usize = 2;
+pub const O_LIST: usize = 3;
+pub const O_NAT: usize = 4;
+pub const O_SYNTAX: usize = 5;
+pub const O_MDATA: usize = 6;
+pub const O_EXPR: usize = 7;
+
+impl RowOrder {
+    /// The new ids of the store's rows ([`slean_term::Renumber`]).
+    pub fn renumbering(&self) -> slean_term::Renumbering<'_> {
+        slean_term::Renumbering {
+            strs: &self.new[O_STR],
+            names: &self.new[O_NAME],
+            levels: &self.new[O_LEVEL],
+            lists: &self.new[O_LIST],
+            nats: &self.new[O_NAT],
+            mdatas: &self.new[O_MDATA],
+            exprs: &self.new[O_EXPR],
+        }
+    }
+
+    /// The new id of the store's row `x` of kind `k`.
+    fn of(&self, k: usize, x: u32) -> u32 {
+        self.new[k][x as usize]
+    }
+}
+
+/// spec 017 DEC-13: [`sections`] of the store `t` with its rows in the order `o` (each written
+/// under its new id, the ids it holds renumbered): the sections of the store that holds the same
+/// rows under the new ids.
+pub fn sections_renumbered<T: Terms + Sync>(
+    t: &T,
+    o: &RowOrder,
+    most: &Most,
+) -> Result<Vec<Section>, Error> {
+    use slean_base::concurrency::par_map;
+    use slean_base::sync::Mutex;
+    use slean_term::{Cold, ExprKind};
+    use std::convert::Infallible as Never;
+    const CHUNK: usize = 1 << 16;
+    let r = o.renumbering();
+    // `f` of each row of `order`, in chunks on threads, joined in order.
+    fn chunked<R: Send>(order: &[u32], f: impl Fn(&[u32]) -> R + Sync) -> Vec<R> {
+        par_map(order.len().div_ceil(CHUNK), |c| {
+            f(&order[c * CHUNK..((c + 1) * CHUNK).min(order.len())])
+        })
+    }
+    // `f` writing the rows of each chunk of `order` (`len` bytes each) in place in one buffer
+    // (with room for `extra` bytes more), on threads; what each chunk's `f` gives.
+    fn fill<R: Send>(
+        order: &[u32],
+        len: usize,
+        extra: usize,
+        f: impl Fn(&[u32], &mut [u8]) -> R + Sync,
+    ) -> (Vec<u8>, Vec<R>) {
+        let mut b = Vec::with_capacity(order.len() * len + extra);
+        b.resize(order.len() * len, 0);
+        let slots: Vec<_> = b
+            .chunks_mut(CHUNK * len)
+            .map(|c| Mutex::new(Some(c)))
+            .collect();
+        let got = par_map(slots.len(), |c| {
+            let out = slots[c].lock().unwrap_or_else(|e| e.into_inner()).take();
+            f(
+                &order[c * CHUNK..((c + 1) * CHUNK).min(order.len())],
+                out.expect("a chunk"),
+            )
+        });
+        drop(slots);
+        (b, got)
+    }
+    let rows = |order: &[u32], f: &(dyn Fn(u32) -> [u8; 24] + Sync)| {
+        let fill_rows = |xs: &[u32], out: &mut [u8]| {
+            for (&x, row) in xs.iter().zip(out.chunks_exact_mut(24)) {
+                row.copy_from_slice(&f(x));
+            }
+        };
+        fill(order, 24, 0, fill_rows).0
+    };
+    let items = |order: &[u32], f: &(dyn Fn(u32) -> Vec<u8> + Sync)| {
+        let parts = chunked(order, |xs| xs.iter().map(|&x| f(x)).collect::<Vec<_>>());
+        parts.into_iter().flatten()
+    };
+    let ids = IdMaps::<Never> {
+        str: &|x| Ok(StrId(o.of(O_STR, x.0))),
+        name: &|x| Ok(NameId(o.of(O_NAME, x.0))),
+        nat: &|x| Ok(NatId(o.of(O_NAT, x.0))),
+        syntax: &|x| Ok(SyntaxId(o.of(O_SYNTAX, x.0))),
+    };
+    fn never<T>(e: std::convert::Infallible) -> T {
+        match e {}
+    }
+    let [strs, names, levels, lists, nats, syntaxes, mdatas, exprs] = &o.store;
+    // spec 017 DEC-11: the expression rows, then the cold table of those that have cold fields
+    // (room for every row to have them).
+    let n = exprs.len() as u32;
+    let room = slean_term::rows::section_len(n, n) - exprs.len() * slean_term::rows::ROW;
+    let (mut expr_bytes, colds) = fill(exprs, slean_term::rows::ROW, room, |xs, out| {
+        let mut cold = Vec::new();
+        let rows = out.chunks_exact_mut(slean_term::rows::ROW);
+        for (i, (&x, row)) in xs.iter().zip(rows).enumerate() {
+            let node = t.expr(ExprId(x));
+            row.copy_from_slice(&node.renumbered(&r).to_le_bytes());
+            if matches!(
+                node.kind(),
+                ExprKind::Lam | ExprKind::Pi | ExprKind::Let | ExprKind::Proj
+            ) {
+                cold.push((i as u32, t.cold(ExprId(x)).renumbered(node.kind(), &r)));
+            }
+        }
+        cold
+    });
+    let mut cold: Vec<(u32, Cold)> = Vec::new();
+    for (c, cs) in colds.into_iter().enumerate() {
+        let start = (c * CHUNK) as u32;
+        cold.extend(cs.into_iter().map(|(i, k)| (start + i, k)));
+    }
+    slean_term::rows::push_cold_table(&mut expr_bytes, n, &cold);
+    Ok(vec![
+        Section {
+            kind: SectionKind::Name,
+            level: 0,
+            rows: names.len() as u64,
+            bytes: rows(names, &|x| t.name(NameId(x)).renumbered(&r).to_le_bytes()),
+        },
+        Section {
+            kind: SectionKind::Level,
+            level: 0,
+            rows: levels.len() as u64,
+            bytes: rows(levels, &|x| {
+                t.level(LevelId(x)).renumbered(&r).to_le_bytes()
+            }),
+        },
+        Section {
+            kind: SectionKind::Expr,
+            level: 0,
+            rows: exprs.len() as u64,
+            bytes: expr_bytes,
+        },
+        offsets_section(
+            SectionKind::Str,
+            most,
+            items(strs, &|x| t.str(StrId(x)).as_bytes().to_vec()),
+        )?,
+        offsets_section(
+            SectionKind::Levels,
+            most,
+            items(lists, &|x| {
+                t.levels(LevelsId(x))
+                    .iter()
+                    .flat_map(|l| o.of(O_LEVEL, l.0).to_le_bytes())
+                    .collect()
+            }),
+        )?,
+        offsets_section(
+            SectionKind::Nat,
+            most,
+            items(nats, &|x| t.nat(NatId(x)).to_bytes_le()),
+        )?,
+        offsets_section(
+            SectionKind::MData,
+            most,
+            items(mdatas, &|x| {
+                encode_mdata(&ids.kvmap(t.mdata(MDataId(x)).clone()).unwrap_or_else(never))
+            }),
+        )?,
+        offsets_section(
+            SectionKind::Syntax,
+            most,
+            items(syntaxes, &|x| {
+                encode_syntax(
+                    &ids.syntax(t.syntax(SyntaxId(x)).clone())
+                        .unwrap_or_else(never),
+                )
+            }),
+        )?,
+    ])
+}
+
+/// The ids a metadata map or a syntax tree holds, mapped by kind: a pack's own ids to a store's
+/// ([`TermTables::thaw_into`]), or a store's to the order its pack writes them
+/// ([`sections_renumbered`]).
+struct IdMaps<'a, E> {
+    str: &'a (dyn Fn(StrId) -> Result<StrId, E> + Sync),
+    name: &'a (dyn Fn(NameId) -> Result<NameId, E> + Sync),
+    nat: &'a (dyn Fn(NatId) -> Result<NatId, E> + Sync),
+    syntax: &'a (dyn Fn(SyntaxId) -> Result<SyntaxId, E> + Sync),
+}
+
+impl<E> IdMaps<'_, E> {
+    fn nat_value(&self, v: NatValue) -> Result<NatValue, E> {
+        Ok(match v {
+            NatValue::Small(k) => NatValue::Small(k),
+            NatValue::Big(x) => NatValue::Big((self.nat)(x)?),
+        })
+    }
+
+    fn substring(&self, x: Substring) -> Result<Substring, E> {
+        Ok(Substring {
+            str: (self.str)(x.str)?,
+            ..x
+        })
+    }
+
+    fn info(&self, x: SourceInfo) -> Result<SourceInfo, E> {
+        Ok(match x {
+            SourceInfo::Original {
+                leading,
+                pos,
+                trailing,
+                end_pos,
+            } => SourceInfo::Original {
+                leading: self.substring(leading)?,
+                pos,
+                trailing: self.substring(trailing)?,
+                end_pos,
+            },
+            other => other,
+        })
+    }
+
+    fn syntax(&self, v: SyntaxNode) -> Result<SyntaxNode, E> {
+        Ok(match v {
+            SyntaxNode::Missing => SyntaxNode::Missing,
+            SyntaxNode::Node { info, kind, args } => SyntaxNode::Node {
+                info: self.info(info)?,
+                kind: (self.name)(kind)?,
+                args: args
+                    .into_iter()
+                    .map(|a| (self.syntax)(a))
+                    .collect::<Result<_, _>>()?,
+            },
+            SyntaxNode::Atom { info, val } => SyntaxNode::Atom {
+                info: self.info(info)?,
+                val: (self.str)(val)?,
+            },
+            SyntaxNode::Ident {
+                info,
+                raw_val,
+                val,
+                preresolved,
+            } => SyntaxNode::Ident {
+                info: self.info(info)?,
+                raw_val: self.substring(raw_val)?,
+                val: (self.name)(val)?,
+                preresolved: preresolved
+                    .into_iter()
+                    .map(|p| {
+                        Ok(match p {
+                            Preresolved::Namespace(x) => Preresolved::Namespace((self.name)(x)?),
+                            Preresolved::Decl(x, fields) => Preresolved::Decl(
+                                (self.name)(x)?,
+                                fields
+                                    .into_iter()
+                                    .map(|f| (self.str)(f))
+                                    .collect::<Result<_, _>>()?,
+                            ),
+                        })
+                    })
+                    .collect::<Result<_, E>>()?,
+            },
+        })
+    }
+
+    fn kvmap(&self, KVMap(kvs): KVMap) -> Result<KVMap, E> {
+        Ok(KVMap(
+            kvs.into_iter()
+                .map(|(k, v)| {
+                    Ok((
+                        (self.name)(k)?,
+                        match v {
+                            DataValue::String(x) => DataValue::String((self.str)(x)?),
+                            DataValue::Bool(x) => DataValue::Bool(x),
+                            DataValue::Name(x) => DataValue::Name((self.name)(x)?),
+                            DataValue::Nat(x) => DataValue::Nat(self.nat_value(x)?),
+                            DataValue::Int { neg, mag } => DataValue::Int {
+                                neg,
+                                mag: self.nat_value(mag)?,
+                            },
+                            DataValue::Syntax(x) => DataValue::Syntax((self.syntax)(x)?),
+                        },
+                    ))
+                })
+                .collect::<Result<_, E>>()?,
+        ))
+    }
 }
 
 /// A table of `len + 1` u32 offsets followed by its data.
@@ -269,14 +585,21 @@ struct Offsets<'a> {
 impl<'a> Offsets<'a> {
     fn of(pack: &'a Pack, kind: SectionKind) -> Result<Offsets<'a>, Error> {
         let (b, n) = pack.section(kind)?;
-        let n = u32::try_from(n).map_err(|_| Error::Truncated("offsets"))?;
+        let n = u32::try_from(n).map_err(|_| Error::Cut { table: kind })?;
         let off_len = (n as usize + 1) * 4;
         if off_len > b.len() {
             return Err(Error::Truncated("offsets"));
         }
+        let (offsets, data) = b.split_at(off_len);
+        // spec 017 FR71: the last row's end is the data's: offsets cut to 32 bits, those of a
+        // table past 4 GiB, are of other bytes and look like any others.
+        let end = u32::from_le_bytes(offsets[off_len - 4..].try_into().expect("4 bytes"));
+        if end as usize != data.len() {
+            return Err(Error::Cut { table: kind });
+        }
         Ok(Offsets {
-            offsets: &b[..off_len],
-            data: &b[off_len..],
+            offsets,
+            data,
             len: n,
             kind,
         })
@@ -294,7 +617,7 @@ impl<'a> Offsets<'a> {
             u32::from_le_bytes(self.offsets[i * 4..i * 4 + 4].try_into().expect("4 bytes")) as usize
         };
         let (s, e) = (at(id as usize), at(id as usize + 1));
-        self.data.get(s..e).ok_or(Error::Range {
+        self.data.get(s..e).ok_or_else(|| Error::Range {
             table: self.kind,
             id: id as u64,
         })
@@ -327,6 +650,10 @@ impl Rec<'_> {
         let mut v = 0u64;
         for shift in (0..64).step_by(7) {
             let c = self.byte()?;
+            // (the tenth byte holds the 64th bit alone)
+            if shift == 63 && c > 1 {
+                break;
+            }
             v |= ((c & 0x7f) as u64) << shift;
             if c & 0x80 == 0 {
                 return Ok(v);
@@ -379,11 +706,17 @@ impl<'a> ExprRows<'a> {
         Ok((rows, n32))
     }
 
-    /// Expression `i`'s view as its row says (`None` for a row no expression has).
-    fn view(&self, i: u32) -> Option<ExprView> {
+    /// Expression `i`'s view as its row says, each id it holds checked by `c` as it is decoded
+    /// (a row of the old layout decoded, then its view's split row: [`slean_term::rows::split_view`]).
+    #[inline]
+    fn view_checked<C: slean_term::RowCheck>(&self, i: u32, c: &C) -> Result<ExprView, C::Error> {
         match self {
-            ExprRows::Split(s) => s.view(i),
-            ExprRows::V2(b) => slean_term::rows_v2::row_view(row(b, i)),
+            ExprRows::Split(s) => s.view_checked(i, c),
+            ExprRows::V2(b) => {
+                let v = slean_term::rows_v2::row_view(row(b, i)).ok_or_else(|| c.malformed())?;
+                let (r, cold) = slean_term::rows::split_view(&v);
+                slean_term::ExprNode::view_row_checked(&r, cold, c)
+            }
         }
     }
 }
@@ -504,7 +837,7 @@ impl<'a> TermTables<'a> {
     pub fn name(&self, id: u32) -> Result<NameNode, Error> {
         let t = SectionKind::Name;
         Self::check_row(t, id, self.n_names)?;
-        let n = NameNode::from_le_bytes(row(self.names, id)).ok_or(Self::bad(t, id, 0))?;
+        let n = NameNode::from_le_bytes(row(self.names, id)).ok_or_else(|| Self::bad(t, id, 0))?;
         match n.view() {
             NameView::Anonymous => {}
             NameView::Str(p, s) => {
@@ -526,7 +859,8 @@ impl<'a> TermTables<'a> {
     pub fn level(&self, id: u32) -> Result<LevelView, Error> {
         let t = SectionKind::Level;
         Self::check_row(t, id, self.n_levels)?;
-        let n = LevelNode::from_le_bytes(row(self.levels, id)).ok_or(Self::bad(t, id, 0))?;
+        let n =
+            LevelNode::from_le_bytes(row(self.levels, id)).ok_or_else(|| Self::bad(t, id, 0))?;
         let v = n.view();
         let earlier = |l: LevelId| {
             if l.0 >= id {
@@ -552,53 +886,13 @@ impl<'a> TermTables<'a> {
     /// Expression `id`: its subexpressions earlier expressions, its other indices in their
     /// tables' ranges.
     pub fn expr(&self, id: u32) -> Result<ExprView, Error> {
-        let t = SectionKind::Expr;
-        Self::check_row(t, id, self.n_exprs)?;
-        let v = self.exprs.view(id).ok_or(Self::bad(t, id, 0))?;
-        let earlier = |e: ExprId| {
-            if e.0 >= id {
-                Err(Self::bad(t, id, e.0 as u64))
-            } else {
-                Ok(())
-            }
-        };
-        let name = |n: NameId| Self::check_row(SectionKind::Name, n.0, self.n_names);
-        match v {
-            ExprView::BVar(_) | ExprView::NatSmall(_) => {}
-            ExprView::FVar(f) => name(NameId(f.0))?,
-            ExprView::MVar(n) => name(n)?,
-            ExprView::Sort(l) => Self::check_row(SectionKind::Level, l.0, self.n_levels)?,
-            ExprView::Const(n, ls) => {
-                name(n)?;
-                Self::check_row(SectionKind::Levels, ls.0, self.lists.len)?;
-            }
-            ExprView::App(f, a) => {
-                earlier(f)?;
-                earlier(a)?;
-            }
-            ExprView::Lam(n, ty, b, _) | ExprView::Pi(n, ty, b, _) => {
-                name(n)?;
-                earlier(ty)?;
-                earlier(b)?;
-            }
-            ExprView::Let(n, ty, val, b, _) => {
-                name(n)?;
-                earlier(ty)?;
-                earlier(val)?;
-                earlier(b)?;
-            }
-            ExprView::NatBig(k) => Self::check_row(SectionKind::Nat, k.0, self.nats.len)?,
-            ExprView::Str(s) => Self::check_row(SectionKind::Str, s.0, self.strs.len)?,
-            ExprView::MData(m, b) => {
-                Self::check_row(SectionKind::MData, m.0, self.mdatas.len)?;
-                earlier(b)?;
-            }
-            ExprView::Proj(s, _, b) => {
-                name(s)?;
-                earlier(b)?;
-            }
-        }
-        Ok(v)
+        Self::check_row(SectionKind::Expr, id, self.n_exprs)?;
+        self.exprs.view_checked(id, &ExprChecks { id, t: self })
+    }
+
+    /// How many names, strings and expressions the pack holds.
+    pub fn rows(&self) -> (u32, u32, u32) {
+        (self.n_names, self.strs.len, self.n_exprs)
     }
 
     /// String `id`, UTF-8 checked.
@@ -831,7 +1125,7 @@ impl<'a> TermTables<'a> {
     /// [`TermTables::thaw_into`], the expressions too when `exprs`.
     fn thaw_kinds(&self, b: &mut impl TermsMut, exprs: bool) -> Result<TermMap, Error> {
         fn at<T: Copy>(v: &[T], table: SectionKind, id: u32) -> Result<T, Error> {
-            v.get(id as usize).copied().ok_or(Error::Row {
+            v.get(id as usize).copied().ok_or_else(|| Error::Row {
                 table,
                 id: id as u64,
                 len: v.len() as u64,
@@ -892,106 +1186,26 @@ impl<'a> TermTables<'a> {
         for i in 0..self.nats.len {
             m.nats.push(b.intern_big_nat(self.nat(i)?));
         }
-        let nat = |m: &TermMap, v: NatValue| -> Result<NatValue, Error> {
-            Ok(match v {
-                NatValue::Small(k) => NatValue::Small(k),
-                NatValue::Big(x) => NatValue::Big(at(&m.nats, SectionKind::Nat, x.0)?),
-            })
-        };
-        let sub = |m: &TermMap, x: Substring| -> Result<Substring, Error> {
-            Ok(Substring {
-                str: s(m, x.str)?.expect("a string"),
-                ..x
-            })
-        };
-        let info = |m: &TermMap, x: SourceInfo| -> Result<SourceInfo, Error> {
-            Ok(match x {
-                SourceInfo::Original {
-                    leading,
-                    pos,
-                    trailing,
-                    end_pos,
-                } => SourceInfo::Original {
-                    leading: sub(m, leading)?,
-                    pos,
-                    trailing: sub(m, trailing)?,
-                    end_pos,
-                },
-                other => other,
-            })
-        };
-        for i in 0..self.syntaxes.len {
-            let v = match self.syntax(i)? {
-                SyntaxNode::Missing => SyntaxNode::Missing,
-                SyntaxNode::Node {
-                    info: x,
-                    kind,
-                    args,
-                } => SyntaxNode::Node {
-                    info: info(&m, x)?,
-                    kind: n(&m, kind)?,
-                    args: args
-                        .into_iter()
-                        .map(|a| at(&m.syntaxes, SectionKind::Syntax, a.0))
-                        .collect::<Result<_, _>>()?,
-                },
-                SyntaxNode::Atom { info: x, val } => SyntaxNode::Atom {
-                    info: info(&m, x)?,
-                    val: s(&m, val)?.expect("a string"),
-                },
-                SyntaxNode::Ident {
-                    info: x,
-                    raw_val,
-                    val,
-                    preresolved,
-                } => SyntaxNode::Ident {
-                    info: info(&m, x)?,
-                    raw_val: sub(&m, raw_val)?,
-                    val: n(&m, val)?,
-                    preresolved: preresolved
-                        .into_iter()
-                        .map(|p| {
-                            Ok(match p {
-                                Preresolved::Namespace(x) => Preresolved::Namespace(n(&m, x)?),
-                                Preresolved::Decl(x, fields) => Preresolved::Decl(
-                                    n(&m, x)?,
-                                    fields
-                                        .into_iter()
-                                        .map(|f| at(&m.strs, SectionKind::Str, f.0))
-                                        .collect::<Result<_, _>>()?,
-                                ),
-                            })
-                        })
-                        .collect::<Result<_, Error>>()?,
-                },
+        // The ids a syntax tree or a metadata map holds, mapped through `m` (made for each row:
+        // the maps grow as rows are interned).
+        macro_rules! ids {
+            () => {
+                IdMaps {
+                    str: &|x| at(&m.strs, SectionKind::Str, x.0),
+                    name: &|x| n(&m, x),
+                    nat: &|x| at(&m.nats, SectionKind::Nat, x.0),
+                    syntax: &|x| at(&m.syntaxes, SectionKind::Syntax, x.0),
+                }
             };
+        }
+        for i in 0..self.syntaxes.len {
+            let v = ids!().syntax(self.syntax(i)?)?;
             let id = b.intern_syntax(v);
             m.syntaxes.push(id);
         }
         for i in 0..self.mdatas.len {
-            let KVMap(kvs) = self.mdata(i)?;
-            let kvs = kvs
-                .into_iter()
-                .map(|(k, v)| {
-                    Ok((
-                        n(&m, k)?,
-                        match v {
-                            DataValue::String(x) => DataValue::String(s(&m, x)?.expect("a string")),
-                            DataValue::Bool(x) => DataValue::Bool(x),
-                            DataValue::Name(x) => DataValue::Name(n(&m, x)?),
-                            DataValue::Nat(x) => DataValue::Nat(nat(&m, x)?),
-                            DataValue::Int { neg, mag } => DataValue::Int {
-                                neg,
-                                mag: nat(&m, mag)?,
-                            },
-                            DataValue::Syntax(x) => {
-                                DataValue::Syntax(at(&m.syntaxes, SectionKind::Syntax, x.0)?)
-                            }
-                        },
-                    ))
-                })
-                .collect::<Result<Vec<_>, Error>>()?;
-            let id = b.intern_mdata(KVMap(kvs));
+            let kv = ids!().kvmap(self.mdata(i)?)?;
+            let id = b.intern_mdata(kv);
             m.mdatas.push(id);
         }
         for i in 0..if exprs { self.n_exprs } else { 0 } {
@@ -1030,6 +1244,51 @@ impl<'a> TermTables<'a> {
     }
 }
 
+/// The checks of expression `id`'s row ([`TermTables::expr`]): its subterms earlier expressions,
+/// its other ids in their tables' ranges.
+struct ExprChecks<'t, 'a> {
+    id: u32,
+    t: &'t TermTables<'a>,
+}
+
+impl slean_term::RowCheck for ExprChecks<'_, '_> {
+    type Error = Error;
+    fn malformed(&self) -> Error {
+        TermTables::bad(SectionKind::Expr, self.id, 0)
+    }
+    #[inline(always)]
+    fn expr(&self, x: u32) -> Result<(), Error> {
+        if x >= self.id {
+            return Err(TermTables::bad(SectionKind::Expr, self.id, x as u64));
+        }
+        Ok(())
+    }
+    #[inline(always)]
+    fn name(&self, x: u32) -> Result<(), Error> {
+        TermTables::check_row(SectionKind::Name, x, self.t.n_names)
+    }
+    #[inline(always)]
+    fn level(&self, x: u32) -> Result<(), Error> {
+        TermTables::check_row(SectionKind::Level, x, self.t.n_levels)
+    }
+    #[inline(always)]
+    fn levels(&self, x: u32) -> Result<(), Error> {
+        TermTables::check_row(SectionKind::Levels, x, self.t.lists.len)
+    }
+    #[inline(always)]
+    fn nat(&self, x: u32) -> Result<(), Error> {
+        TermTables::check_row(SectionKind::Nat, x, self.t.nats.len)
+    }
+    #[inline(always)]
+    fn str(&self, x: u32) -> Result<(), Error> {
+        TermTables::check_row(SectionKind::Str, x, self.t.strs.len)
+    }
+    #[inline(always)]
+    fn mdata(&self, x: u32) -> Result<(), Error> {
+        TermTables::check_row(SectionKind::MData, x, self.t.mdatas.len)
+    }
+}
+
 /// The ids a pack's term tables got in the store [`TermTables::thaw_into`] interned them into,
 /// by table and in this pack's id order.
 #[derive(Default)]
@@ -1042,4 +1301,128 @@ pub struct TermMap {
     pub syntaxes: Vec<SyntaxId>,
     pub mdatas: Vec<MDataId>,
     pub exprs: Vec<ExprId>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slean_term::{Frozen, Store};
+
+    /// The tables whose rows are bytes behind offsets.
+    const TABLES: [SectionKind; 5] = [
+        SectionKind::Str,
+        SectionKind::Levels,
+        SectionKind::Nat,
+        SectionKind::MData,
+        SectionKind::Syntax,
+    ];
+
+    /// A store in which `kind`'s is the longest of [`TABLES`].
+    fn longest(kind: SectionKind) -> Frozen {
+        let store = Store::new();
+        let mut b = store.builder();
+        let n = b.mk_name_from_dotted("n");
+        match kind {
+            SectionKind::Str => {
+                b.intern_str(&"s".repeat(400));
+            }
+            SectionKind::Levels => {
+                b.intern_levels(&[LevelId::ZERO; 100]);
+            }
+            SectionKind::Nat => {
+                b.intern_big_nat(BigUint::from_bytes_le(&[1; 400]));
+            }
+            SectionKind::MData => {
+                b.intern_mdata(KVMap(vec![(n, DataValue::Bool(true)); 200]));
+            }
+            _ => {
+                let missing = b.intern_syntax(SyntaxNode::Missing);
+                b.intern_syntax(SyntaxNode::Node {
+                    info: SourceInfo::None,
+                    kind: n,
+                    args: vec![missing; 400],
+                });
+            }
+        }
+        b.give_back();
+        drop(b);
+        store.freeze()
+    }
+
+    /// spec 017 FR71: a table of strings, level lists, big naturals, metadata or syntax that ends
+    /// past the largest offset is an error naming it, for a module's pack and for a package's;
+    /// with one byte more it is written as ever.
+    #[test]
+    fn a_term_table_out_of_offsets_is_an_error() {
+        for kind in TABLES {
+            let f = longest(kind);
+            let c = f.counts();
+            // The rows in the store's own order.
+            let ids = [
+                c.strs,
+                c.names,
+                c.levels,
+                c.level_lists,
+                c.nats,
+                c.syntaxes,
+                c.mdatas,
+                c.exprs,
+            ]
+            .map(|n| (0..n).collect::<Vec<u32>>());
+            let order = RowOrder {
+                store: ids.clone(),
+                new: ids,
+            };
+            let all = sections(&f, c, &Most::PACK).unwrap();
+            let len = |k| {
+                let s = all.iter().find(|s| s.kind == k).unwrap();
+                (s.bytes.len() - 4 * (s.rows as usize + 1)) as u32
+            };
+            let end = len(kind);
+            assert!(TABLES.iter().all(|&k| k == kind || len(k) < end));
+            for places in [end + 1, end] {
+                let most = Most {
+                    places,
+                    ..Most::PACK
+                };
+                for got in [
+                    sections(&f, c, &most),
+                    sections_renumbered(&f, &order, &most),
+                ] {
+                    if places == end {
+                        let full = Error::Full {
+                            table: kind,
+                            most: end,
+                        };
+                        assert_eq!(got.err(), Some(full));
+                        continue;
+                    }
+                    let got = got.unwrap();
+                    assert_eq!(got.len(), all.len());
+                    for (a, b) in got.iter().zip(&all) {
+                        assert!(a.kind == b.kind && a.bytes == b.bytes, "{:?}", a.kind);
+                    }
+                }
+            }
+        }
+    }
+
+    /// spec 017 FR71: a varint of more than 64 bits is an error: its value would lose the bits
+    /// past them.
+    #[test]
+    fn a_varint_past_64_bits_is_an_error() {
+        let read = |last: u8| {
+            let mut b = vec![0xff; 9];
+            b.push(last);
+            let mut r = Rec {
+                b: &b,
+                at: 0,
+                table: SectionKind::MData,
+                id: 0,
+            };
+            r.var()
+        };
+        assert_eq!(read(1), Ok(u64::MAX));
+        assert!(read(2).is_err() && read(0x81).is_err());
+    }
 }

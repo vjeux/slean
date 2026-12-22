@@ -447,8 +447,8 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
                     .map(drop)
                 }
                 other => {
-                    eprintln!("slean: {}: no builtin registrar {other}", e.decl);
-                    std::process::abort();
+                    let msg = format!("slean: {}: no builtin registrar {other}", e.decl);
+                    slean_base::panic::abort_with(&msg);
                 }
             }
         }

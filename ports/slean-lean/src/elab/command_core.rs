@@ -19,14 +19,6 @@ use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
-/// `Option.get opts maxRecDepth`.
-fn max_rec_depth_of(opts: &lean_types::lean::data::options::Options) -> Nat {
-    use lean_types::lean::data::options::OptionApi as _;
-    let o = crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
-    let default = o.def_value().to_small().unwrap_or(usize::MAX);
-    Nat::from_u64(crate::core::rt::options::get_nat(opts, o.name(), default) as u64)
-}
-
 /// `{}` of `PersistentHashMap`.
 fn phm_empty<K: Value + slean_rt::containers::Key, V: Value>()
 -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<K, V> {
@@ -87,7 +79,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         ctx.file_name().clone(),
         ctx.file_map().clone(),
         opts.clone(),
-        max_rec_depth_of(&opts),
+        crate::core::rt::options::max_rec_depth(&opts),
         scope.curr_namespace().clone(),
         scope.open_decls().clone(),
         heartbeats,
@@ -277,7 +269,7 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
             .iter()
             .find(|msg| msg.severity() == lean_types::lean::message::MessageSeverity::Error)
         {
-            return crate::elab::throw::throw_error(core, err.data().clone());
+            return crate::elab::log::throw_error(core, err.data().clone());
         }
     }
     core.state().update(|s| {

@@ -10,33 +10,33 @@ use slean_term::*;
 use super::Vk;
 use super::value::*;
 use crate::env::Env;
-use crate::error::{Detail, Failure, KernelError, R, reject, reject_as};
+use crate::error::{Detail, Failure, KernelError, R, reject, reject_as, reject_other};
 use crate::{CheckError, CheckOptions, CheckReport};
 
 /// Whether `SLEAN_LOG=nbe-stats-decl` asks for the operation counts of each declaration.
 fn per_decl_stats() -> bool {
-    static S: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static S: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
     *S.get_or_init(|| slean_base::log("nbe-stats-decl").is_some())
 }
 
 /// Whether `SLEAN_LOG=nbe-heavy` asks for the declarations after which a worker holds
 /// [`heavy_bytes`] or more (spec 014 FR17).
 fn heavy_log() -> bool {
-    static S: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static S: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
     *S.get_or_init(|| slean_base::log("nbe-heavy").is_some())
 }
 
 /// The bytes a worker holds after a check that `SLEAN_LOG=nbe-heavy` reports
 /// (`SLEAN_TUNE=nbe-heavy-mib`, default 256 MiB).
 fn heavy_bytes() -> usize {
-    static S: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    static S: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
     *S.get_or_init(|| slean_base::tune::<usize>("nbe-heavy-mib").unwrap_or(256) << 20)
 }
 
 /// Whether `SLEAN_DEBUG=decl` asks to print each declaration's type and value (read once:
 /// a lookup of the environment per declaration is measurable on Mathlib).
 fn debug_decl() -> bool {
-    static S: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static S: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
     *S.get_or_init(|| slean_base::debug("decl"))
 }
 
@@ -51,34 +51,19 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.eager = false;
     }
 
+    /// Lean's `check_constant_val` (environment.cpp, v4.36.0).
+    #[allow(clippy::indexing_slicing)] // `i` is a position in the list it slices
     fn check_header(&mut self, cv: &ConstantVal) -> R<LevelId> {
-        // A constant the loader holds is declared already, though the check holds its own copy
-        // of the declaration (spec 014 FR20).
-        if L::LOADS
-            && self.env.get(cv.name).is_none()
-            && let Some(loading) = self.loading
-        {
-            match loading.loader().load(cv.name, &mut self.st) {
-                Ok(Some(_)) => {
-                    return reject(format!(
-                        "constant has already been declared '{}'",
-                        self.name_str(cv.name)
-                    ));
-                }
-                Ok(None) => {}
-                Err(m) => {
-                    return crate::error::decline(format!(
-                        "constant '{}' could not be loaded: {m}",
-                        self.name_str(cv.name)
-                    ));
-                }
-            }
-        }
-        if self.decl(cv.name).is_some() {
-            return reject(format!(
-                "constant has already been declared '{}'",
-                self.name_str(cv.name)
-            ));
+        self.ensure_const(cv.name)?;
+        if self.own_taken.contains(&cv.name) || self.decl(cv.name).is_some() {
+            return reject_as(
+                format!(
+                    "constant has already been declared '{}'",
+                    self.name_str(cv.name)
+                ),
+                Detail::AlreadyDeclared(cv.name),
+                false,
+            );
         }
         for (i, p) in cv.level_params.iter().enumerate() {
             if cv.level_params[..i].contains(p) {
@@ -90,11 +75,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         self.check_closed(cv.name, cv.ty)?;
         self.begin(&cv.level_params);
-        let s = self.infer(cv.ty, EnvId::EMPTY, Sub::ID, false)?;
-        // `check_constant_val`'s `ensure_sort(sort, type)`: Lean's `typeExpected` names the type.
+        // spec 014 DEC-21: the type's value is checked. `check_constant_val`'s `ensure_sort(sort,
+        // type)`: Lean's `typeExpected` names the type.
+        let tv = self.eval(cv.ty, EnvId::EMPTY, Sub::ID)?;
+        let s = self.check_v(tv)?;
         match self.ensure_sort(s) {
             Ok(l) => Ok(l),
-            Err(err) => self.type_expected(err, cv.ty, EnvId::EMPTY, Sub::ID),
+            Err(err) => self.type_expected_value(err, tv),
         }
     }
 
@@ -120,11 +107,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 false,
             );
         }
+        // The first thing `infer_type_core` asks of it.
         if node.loose_bvar_range() > 0 {
-            return reject(format!(
-                "declaration '{}' has loose bound variables",
-                self.name_str(n)
-            ));
+            return reject_other(super::terms::LOOSE_BVARS);
         }
         Ok(())
     }
@@ -132,46 +117,26 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn check_value(&mut self, cv: &ConstantVal, value: ExprId) -> R<()> {
         self.check_closed(cv.name, value)?;
         let t = self.eval(cv.ty, EnvId::EMPTY, Sub::ID)?;
-        let (ok, vt) = if self.ex(value).kind() == ExprKind::Lam && self.node(t).tag == Tag::Pi {
-            let ok = super::dbg_scope!(
-                self,
-                "check-value",
-                self.check_lam(value, EnvId::EMPTY, Sub::ID, t)
-            )?;
-            (ok, None)
-        } else {
-            let vt = super::dbg_scope!(
-                self,
-                "infer-value",
-                self.infer(value, EnvId::EMPTY, Sub::ID, false)
-            )?;
-            (
-                super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))?,
-                Some(vt),
-            )
-        };
-        if !ok {
-            return self.decl_type_mismatch(cv.name, value, vt);
+        // spec 014 DEC-21: the value's value is checked against the type's.
+        let v = self.eval(value, EnvId::EMPTY, Sub::ID)?;
+        // The value's whole type first, then the comparison, as Lean's kernel (spec 014 FR86).
+        let vt = super::dbg_scope!(self, "infer-value", self.check_v(v))?;
+        if vt != t && !super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))? {
+            return self.decl_type_mismatch(cv.name, vt);
         }
         Ok(())
     }
 
-    /// spec 014 FR31: Lean's `declTypeMismatch`, with the value's type read back: the type its
-    /// check inferred, or, when it checked a function against its type, the one inferred now for
-    /// the report (the verdict stands; a failure there leaves the message alone).
+    /// spec 014 FR31: Lean's `declTypeMismatch`, with the value's type `vt` read back (a failure there
+    /// leaves the message alone).
     #[cold]
     #[inline(never)]
-    fn decl_type_mismatch(&mut self, n: NameId, value: ExprId, vt: Option<V>) -> R<()> {
+    fn decl_type_mismatch(&mut self, n: NameId, vt: V) -> R<()> {
         let msg = format!("declaration type mismatch, '{}'", self.name_str(n));
-        let given = (|| {
-            let vt = match vt {
-                Some(vt) => vt,
-                None => self.infer(value, EnvId::EMPTY, Sub::ID, false)?,
-            };
-            let mut rb = super::terms::ReadBack::new(Default::default());
-            let g = self.term_of(vt, &mut rb)?;
-            self.with_lets(g, &mut rb)
-        })();
+        let mut rb = super::terms::ReadBack::new(Default::default());
+        let given = self
+            .term_of(vt, &mut rb)
+            .and_then(|g| self.with_lets(g, &mut rb));
         match given {
             Ok(g) => reject_as(
                 msg,
@@ -188,6 +153,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// type) carry that exception, built by this check: its terms read back, in the local context
     /// of the binders and `let`s they name (spec 014 FR31).
     pub(crate) fn check_constant(&mut self, c: &ConstantInfo) -> R<()> {
+        self.check_constant_part(c, Part::Whole)
+    }
+
+    /// [`Vk::check_constant`] of `part` of it.
+    fn check_constant_part(&mut self, c: &ConstantInfo, part: Part) -> R<()> {
         let before = per_decl_stats().then_some(self.stats);
         // An inductive block's checker reads its constants' terms back over the block's free
         // variables ([`super::block::BlockTc`]): its read-back state stays.
@@ -196,7 +166,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.query_rb = Some(super::terms::ReadBack::new(Default::default()));
         }
         let exceptions = std::mem::replace(&mut self.exceptions, true);
-        let r = self.check_constant_inner(c);
+        let r = self.with_whole_context(Some(c.cval().name), |k| k.check_constant_inner(c, part));
         if own_rb {
             self.query_rb = None;
         }
@@ -227,15 +197,110 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 .map(|(n, k)| (k, n))
                 .collect();
             counts.sort_unstable_by(|a, b| b.cmp(a));
-            eprintln!("unfolds in {}:", self.name_str(c.cval().name));
+            slean_base::eprintln!("unfolds in {}:", self.name_str(c.cval().name));
             for (k, n) in counts.iter().take(25) {
-                eprintln!("  {k:>9}  {}", self.name_str(*n));
+                slean_base::eprintln!("  {k:>9}  {}", self.name_str(*n));
             }
         }
         r
     }
 
-    fn check_constant_inner(&mut self, c: &ConstantInfo) -> R<()> {
+    /// What `check` gives, a check from nothing of the declaration `n` (or of a query's terms).
+    ///
+    /// spec 014 FR31: Lean's kernel opens a local for every binder, and its exception's local context
+    /// holds them all (one whose body does not read it still shadows another of its name: `x✝`). A check
+    /// that left one out ([`Vk::holed`]) and built an exception is made again with them all
+    /// ([`Vk::holes_off`]); a rejection is rare. From nothing, as the first time (spec 014 FR85): what
+    /// the check found by the time it failed could settle the comparison that failed. Its verdict is
+    /// the one that stands, a whole check's.
+    pub(super) fn with_whole_context<T>(
+        &mut self,
+        n: Option<NameId>,
+        mut check: impl FnMut(&mut Self) -> R<T>,
+    ) -> R<T> {
+        let holed = std::mem::replace(&mut self.holed, false);
+        let mut r = check(self);
+        #[cfg(test)]
+        if self.first_rejects {
+            self.holed = true;
+            r = reject_as("rejected for the test", Detail::Other, false);
+        }
+        if self.holed
+            && let Err(first) = &r
+            && first.failure == Failure::Reject
+            && first.detail.is_some()
+        {
+            let first = first.msg.clone();
+            self.forget_values();
+            self.holes_off = true;
+            r = check(self);
+            self.holes_off = false;
+            // A rejection after a lookup the loader had not answered was no verdict (spec 014 FR15).
+            if r.is_ok() && !self.missed.get() {
+                self.note_reversed(n, &first);
+            }
+        }
+        self.holed |= holed;
+        r
+    }
+
+    /// Reports that `n` was rejected (`first`), then accepted when it was checked again
+    /// ([`Vk::with_whole_context`]): the two checks differ in the locals of binders nothing reads
+    /// alone, so one of them is wrong. A build with debug assertions stops.
+    #[cold]
+    #[inline(never)]
+    fn note_reversed(&self, n: Option<NameId>, first: &str) {
+        super::REVERSED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let n = n.map_or_else(
+            || "a question".into(),
+            |n| format!("'{}'", self.name_str(n)),
+        );
+        let what = format!(
+            "slean-kernel: {n} was rejected ({first}), then accepted when it was checked again"
+        );
+        assert!(!cfg!(debug_assertions), "{what}");
+        slean_base::eprintln!("{what}");
+    }
+
+    /// The constants `value` names, each once, in the order a depth-first walk meets them.
+    fn value_constants(&self, value: ExprId) -> Vec<NameId> {
+        let mut out = Vec::new();
+        if value == ExprId::NONE {
+            return out;
+        }
+        let mut seen: rustc_hash::FxHashSet<ExprId> = rustc_hash::FxHashSet::default();
+        let mut stack = vec![value];
+        while let Some(e) = stack.pop() {
+            if !seen.insert(e) {
+                continue;
+            }
+            match self.ex(e).shape() {
+                Shape::Const(c, _) => {
+                    if !out.contains(&c) {
+                        out.push(c);
+                    }
+                }
+                Shape::App(f, a) => {
+                    stack.push(a);
+                    stack.push(f);
+                }
+                Shape::Lam(t, b) | Shape::Pi(t, b) => {
+                    stack.push(b);
+                    stack.push(t);
+                }
+                Shape::Let(t, v) => {
+                    stack.push(self.st.let_body(e));
+                    stack.push(v);
+                    stack.push(t);
+                }
+                Shape::MData(_, x) | Shape::Proj(_, x) => stack.push(x),
+                _ => {}
+            }
+        }
+        out
+    }
+
+    fn check_constant_inner(&mut self, c: &ConstantInfo, part: Part) -> R<()> {
         match c {
             ConstantInfo::Axiom(a) => {
                 self.safety = if a.is_unsafe {
@@ -254,11 +319,36 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 // definitions of `all` of its safety, universe parameters and `all` (Mathlib's
                 // `compile_inductive` gives its partial definitions their inductive types' `all`).
                 self.safety = d.safety;
-                self.check_header(&d.cval)?;
+                match part {
+                    Part::Type => return self.check_header(&d.cval).map(|_| ()),
+                    Part::Value => self.begin(&d.cval.level_params),
+                    Part::Whole => {
+                        self.check_header(&d.cval)?;
+                        // The value's `type_checker` is another one, made with the block added.
+                        self.forget_values();
+                        self.begin(&d.cval.level_params);
+                    }
+                }
                 self.block_defs.clear();
                 self.block_defs.push(d.cval.name);
                 for &n in &d.all {
                     if n != d.cval.name
+                        && let Some(ConstantInfo::Defn(m)) = self.decl_any(n)
+                        && m.safety == d.safety
+                        && m.cval.level_params == d.cval.level_params
+                        && m.all == d.all
+                    {
+                        self.block_defs.push(n);
+                    }
+                }
+                // Mathlib's `compile_inductive` gives the members of its blocks (`Foo.rec✝`,
+                // `Foo.rec_1✝`, calling each other) their inductive types' `all`, none of them
+                // in it: in an export, the definitions the value names that share `d`'s
+                // safety, universe parameters and `all` are of its block. (A declaration's
+                // members get the block itself for `all`: `nbe_bridge`.)
+                for n in self.value_constants(d.value) {
+                    if n != d.cval.name
+                        && !self.block_defs.contains(&n)
                         && let Some(ConstantInfo::Defn(m)) = self.decl_any(n)
                         && m.safety == d.safety
                         && m.cval.level_params == d.cval.level_params
@@ -312,6 +402,46 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 }
 
+/// What of a declaration a check covers: all of it, or, for the definitions of a partial or unsafe
+/// block, their types and then their values ([`Worker::check_decoded`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Part {
+    Whole,
+    Type,
+    Value,
+}
+
+/// The checks `add_mutual` makes of a block's definition `d` before its header's (environment.cpp,
+/// v4.36.0), `before` being the definitions before it in the block.
+fn check_member<T: Terms>(st: &T, before: &[&DefinitionVal], d: &DefinitionVal) -> R<()> {
+    let first = before.first().unwrap_or(&d);
+    if d.safety != first.safety {
+        return reject_other(
+            "invalid mutual definition, declarations must have the same safety annotation",
+        );
+    }
+    if d.cval.level_params != first.cval.level_params {
+        return reject_other(
+            "invalid mutual definition, declarations must have the same universe level parameters",
+        );
+    }
+    if before.iter().any(|b| b.cval.name == d.cval.name) {
+        return reject_other(format!(
+            "invalid mutual definition, duplicate declaration name '{}'",
+            st.name_to_string(d.cval.name)
+        ));
+    }
+    Ok(())
+}
+
+/// The definition `d` is.
+fn definition(d: &ExportDecl) -> Option<&DefinitionVal> {
+    match d {
+        ExportDecl::Constant(ConstantInfo::Defn(d)) => Some(d),
+        _ => None,
+    }
+}
+
 /// Whether the worker's evaluation-based checker decides a declaration itself: every axiom,
 /// definition, theorem and opaque constant, of any safety (spec 014 FR15). The quotient package's
 /// constants and inductive blocks, whose constants Lean's kernel generates, go to its block checker
@@ -340,7 +470,7 @@ pub struct Worker<
     pub(crate) vk: Vk<'a, OVERLAY, FLAT, L>,
     blk: Option<Box<Vk<'a, true, FLAT, L>>>,
     store: &'a Frozen,
-    env: &'a Env,
+    env: &'a Env<'a>,
     /// What the block checker is made with ([`Worker::set_limits`], [`Worker::set_stack_room`],
     /// [`Worker::set_theorem_values`], [`Worker::count_unfolds`]).
     steps: Option<u64>,
@@ -422,20 +552,29 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.blk.as_mut().expect("made just above")
     }
 
-    /// The block checker with room for a block: a new session when the last ones grew it past
-    /// [`Worker::block_limit`] (giving back what a heavy block grew it to).
-    fn blk_with_room(&mut self) -> &mut Vk<'a, true, FLAT, L> {
+    /// Ends a session past a normal one's size now rather than at the next check, its grown room
+    /// given back (spec 014 FR17): a worker that checked a heavy declaration may take no other for
+    /// long (the last of a run), and held its memory meanwhile (gruszka-verify, FLT at 32 workers,
+    /// Dec 14). So is the session of a declaration holding room of the heavy gate, which gives it
+    /// back: a deferred declaration checked again in a session under its size kept its reservation
+    /// for the rest of the run (17 such held 38 GiB of a 45 GiB budget while one worker ran, the
+    /// CFSG check, gruszka-verify, Dec 16).
+    fn end_large_sessions(&mut self) {
+        if self.vk.session_full() || self.vk.holds_heavy() {
+            self.vk.reset_session();
+        }
         let limit = self.block_limit();
-        let b = self.blk();
-        if b.session_full() || b.st.num_local_exprs() > limit {
+        if let Some(b) = self.blk.as_mut()
+            && (b.session_full() || b.st.num_local_exprs() > limit)
+        {
             b.reset_session();
         }
-        b
     }
 
     /// Checks, on the block checker, the inductive block or quotient constant that is declaration
     /// `k` of `decls` (in the block checker's overlay, or the store's), each constant the kernel
     /// generates checked to be the one `decls` states (spec 014 FR9).
+    #[allow(clippy::indexing_slicing)] // `k` is a declaration of `decls` (the caller's contract)
     fn check_generated(&mut self, decls: &[ExportDecl], k: usize) -> R<()> {
         let loading = self.vk.loading.expect("a worker's loading");
         let b = self.blk();
@@ -479,62 +618,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         q: super::Query,
         decode: impl FnOnce(&mut slean_term::Local<'a>) -> super::QueryTerms,
     ) -> R<super::QueryAnswer> {
-        // A query's session serves queries alone (spec 014 FR79).
-        self.vk.enter_mode(super::SessionMode::Query);
+        self.vk.begin_session();
         let terms = decode(&mut self.vk.st);
         self.vk.query = true;
         self.vk.exceptions = true;
-        let mut opened: Vec<super::value::V> = Vec::with_capacity(terms.locals.len());
-        let r = self.query_in(q, &terms, &mut opened);
-        for &x in opened.iter().rev() {
-            self.vk.close(x);
-        }
+        let r = self
+            .vk
+            .with_whole_context(None, |k| k.query_terms(q, &terms));
         self.vk.query = false;
         self.vk.exceptions = false;
         r
-    }
-
-    /// [`Worker::query`] once decoded: the locals opened go to `opened`.
-    fn query_in(
-        &mut self,
-        q: super::Query,
-        terms: &super::QueryTerms,
-        opened: &mut Vec<super::value::V>,
-    ) -> R<super::QueryAnswer> {
-        use super::value::{EnvId, Sub, V};
-        let mut env = EnvId::EMPTY;
-        let mut fvars: Vec<ExprId> = Vec::with_capacity(terms.locals.len());
-        let mut locals: rustc_hash::FxHashMap<u32, ExprId> = rustc_hash::FxHashMap::default();
-        // The variables of no declaration first: locals of no known type.
-        for &fv in &terms.outside {
-            let x = self.vk.open_local(V::NONE, V::NONE);
-            opened.push(x);
-            locals.insert(self.vk.node(x).a, fv);
-            env = self.vk.push(env, x);
-            fvars.push(fv);
-        }
-        for &(fv, ty, val) in &terms.locals {
-            let ty = crate::expr::abstract_fvars(&mut self.vk.st, ty, &fvars);
-            let ty = self.vk.eval(ty, env, Sub::ID)?;
-            let val = match val {
-                Some(v) => {
-                    let v = crate::expr::abstract_fvars(&mut self.vk.st, v, &fvars);
-                    self.vk.eval(v, env, Sub::ID)?
-                }
-                None => V::NONE,
-            };
-            let x = self.vk.open_local(ty, val);
-            opened.push(x);
-            locals.insert(self.vk.node(x).a, fv);
-            env = self.vk.push(env, x);
-            fvars.push(fv);
-        }
-        let args: Vec<ExprId> = terms
-            .args
-            .iter()
-            .map(|&a| crate::expr::abstract_fvars(&mut self.vk.st, a, &fvars))
-            .collect();
-        self.vk.answer(q, &args, env, locals)
     }
 
     /// Uses `values` for the theorem values left out of the store (spec 014 FR12).
@@ -567,27 +660,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Checks declaration `k` of an export whose constants are all in the environment (or
     /// come from the worker's loader, [`Worker::with_loader`]).
+    #[allow(clippy::indexing_slicing)] // `k` is a declaration of `decls` (the caller's contract)
     pub fn check(&mut self, decls: &[ExportDecl], k: usize) -> R<()> {
-        // A check's session serves declarations' checks alone (spec 014 FR79).
-        self.vk.enter_mode(super::SessionMode::Check);
         crate::decline_if_too_deep(&self.vk.st, &decls[k])?;
         if handled(&decls[k]) {
-            if self.vk.session_full() {
-                self.vk.reset_session();
-            }
+            self.vk.begin_session();
             self.vk.limit = k as u32;
             let ExportDecl::Constant(c) = &decls[k] else {
                 unreachable!()
             };
             if debug_decl() {
                 if let Ok(t) = self.vk.eval(c.cval().ty, EnvId::EMPTY, Sub::ID) {
-                    eprintln!("type: {}", self.vk.pp(t, 12));
+                    slean_base::eprintln!("type: {}", self.vk.pp(t, 12));
                 }
                 if let Some(v) = c.value()
                     && v != ExprId::NONE
                     && let Ok(v) = self.vk.eval(v, EnvId::EMPTY, Sub::ID)
                 {
-                    eprintln!("value: {}", self.vk.pp(v, 12));
+                    slean_base::eprintln!("value: {}", self.vk.pp(v, 12));
                 }
             }
             if L::LOADS {
@@ -617,6 +707,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         } else {
             #[cfg(feature = "nbe-stats")]
             let t = std::time::Instant::now();
+            self.blk().begin_session();
             let r = self.check_generated(decls, k);
             #[cfg(feature = "nbe-stats")]
             {
@@ -663,13 +754,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             .vk
             .loading
             .expect("add_inductive_decoded needs a worker with a loader (Worker::with_loader)");
-        let b = self.blk_with_room();
-        b.clear_own();
+        let b = self.blk();
+        b.begin_session();
         let d = decode(&mut b.st);
         // The block is the check's only own declaration, after every constant of the environment.
-        let mut tc = super::block::BlockTc::new(b, loading, u32::MAX);
-        let r = super::inductive::add_inductive(&mut tc, &d);
-        let r = tc.finish(r);
+        let r = b.with_whole_context(d.types.first().map(|t| t.name), |b| {
+            let mut tc = super::block::BlockTc::new(b, loading, u32::MAX);
+            let r = super::inductive::add_inductive(&mut tc, &d);
+            tc.finish(r)
+        });
         self.blk_settle(r)
     }
 
@@ -680,8 +773,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             .vk
             .loading
             .expect("add_quot needs a worker with a loader (Worker::with_loader)");
-        let b = self.blk_with_room();
-        b.clear_own();
+        let b = self.blk();
+        b.begin_session();
         let mut tc = super::block::BlockTc::new(b, loading, u32::MAX);
         let r = super::quot::add_quot(&mut tc);
         let r = tc.finish(r);
@@ -700,18 +793,22 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// Checks declarations `1..` of what `decode` writes into this worker's overlay, each at its
     /// order (entry 0 is never checked), as [`Worker::check`] would with them in the environment,
     /// and drops their terms with the session (spec 014 FR15): a check holds only the
-    /// declarations in flight. The worker decodes after starting a new session if the current
-    /// one is full, and again, into whichever overlay checks next, after a session ends: the
+    /// declarations in flight. The worker decodes into whichever overlay checks next: the
     /// block checker's for a declaration it checks (an inductive block, the quotient package),
-    /// the evaluation-based checker's after a new session. `decode` must write the same
+    /// the evaluation-based checker's again after a new session. `decode` must write the same
     /// declarations each time. Stops at the first failure. Needs a loader
     /// ([`Worker::with_loader`]).
+    ///
+    /// Each is checked from an empty state (spec 014 FR85), but for the definitions of a block
+    /// (`mutual`), whose types Lean checks with one `type_checker`, none of them visible, and whose
+    /// values, the block added, with a second (`environment::add_mutual`, environment.cpp, v4.36.0,
+    /// lines 235 and 259).
     pub fn check_decoded(
         &mut self,
+        mutual: bool,
         mut decode: impl FnMut(&mut slean_term::Local<'a>) -> Vec<ExportDecl>,
     ) -> R<()> {
-        // A check's session serves declarations' checks alone (spec 014 FR79).
-        self.vk.enter_mode(super::SessionMode::Check);
+        self.vk.begin_session();
         let loading = self
             .vk
             .loading
@@ -721,10 +818,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let mut vk_epoch = None;
         let mut port: Option<(Vec<ExportDecl>, u64)> = None;
         let mut r = Ok(());
-        if self.vk.session_full() {
-            self.vk.reset_session();
-        }
         let (mut k, mut retries) = (1, 0);
+        // The part checked now of the definitions of a block, or of each declaration.
+        let mut now = if mutual { Part::Type } else { Part::Whole };
         // Cumulative missed constant names across retries (spec 014 FR15): preserved across
         // `reset_session()` so a second retry never forgets constants loaded by an earlier retry,
         // and overlay-local `NameId`s are captured as owned paths before `reset_session()` drops
@@ -735,13 +831,22 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             // Decoded terms last until the session ends (a declined declaration ends it).
             if vk_epoch != Some(self.vk.epoch) {
                 decls = decode(&mut self.vk.st);
-                self.vk.set_own(&decls, loading);
+                r = self.vk.set_own(&decls, loading);
+                if r.is_err() {
+                    break;
+                }
                 vk_epoch = Some(self.vk.epoch);
             }
             if k >= decls.len() {
-                break;
+                if now != Part::Type {
+                    break;
+                }
+                (now, k) = (Part::Value, 1);
+                self.vk.forget_values();
+                vk_epoch = Some(self.vk.epoch);
+                continue;
             }
-            r = self.check_decoded_one(&decls, k, &mut port, &mut decode);
+            r = self.check_decoded_one(&decls, k, now, &mut port, &mut decode);
             if r.is_err() {
                 // A decline that followed lookups the loader had not answered (spec 014 FR15):
                 // accumulate the missed names before resetting, then reload ALL pinned names on a
@@ -756,10 +861,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 break;
             }
             k += 1;
-        }
-        // The closed constants' values the check noted, for the checks after it (spec 014 FR23).
-        if r.is_ok() {
-            self.vk.keep_closed();
+            if now == Part::Whole && k < decls.len() {
+                self.vk.forget_values();
+                vk_epoch = Some(self.vk.epoch);
+            }
         }
         self.vk.clear_own();
         if let Some(b) = self.blk.as_mut() {
@@ -782,24 +887,34 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(loaded)
     }
 
-    /// [`Worker::check_decoded`] of declaration `k` of `decls` (the evaluation-based checker's
-    /// copy); `port` is the block checker's copy and the session it is of.
+    /// [`Worker::check_decoded`] of `part` of declaration `k` of `decls` (the evaluation-based
+    /// checker's copy); `port` is the block checker's copy and the session it is of.
+    #[allow(clippy::indexing_slicing)] // `k` is a declaration of `decls` (the caller's contract)
     fn check_decoded_one(
         &mut self,
         decls: &[ExportDecl],
         k: usize,
+        part: Part,
         port: &mut Option<(Vec<ExportDecl>, u64)>,
         decode: &mut impl FnMut(&mut slean_term::Local<'a>) -> Vec<ExportDecl>,
     ) -> R<()> {
         crate::decline_if_too_deep(&self.vk.st, &decls[k])?;
         if handled(&decls[k]) {
-            self.vk.limit = k as u32;
+            // No definition of a block is visible to its types.
+            self.vk.limit = if part == Part::Type { 1 } else { k as u32 };
             let ExportDecl::Constant(c) = &decls[k] else {
                 unreachable!()
             };
+            if part == Part::Type
+                && let ConstantInfo::Defn(d) = c
+            {
+                let before: Vec<&DefinitionVal> =
+                    decls[1..k].iter().filter_map(definition).collect();
+                check_member(&self.vk.st, &before, d)?;
+            }
             self.vk.missed.set(false);
             self.vk.missed_names.borrow_mut().clear();
-            let r = match self.vk.check_constant(c) {
+            let r = match self.vk.check_constant_part(c, part) {
                 Err(mut e) if e.failure != Failure::Decline && self.vk.missed.get() => {
                     e.failure = Failure::Decline;
                     Err(e)
@@ -811,13 +926,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return r;
         }
         let loading = self.vk.loading.expect("check_decoded needs a loader");
-        let b = self.blk_with_room();
-        if !matches!(port, Some((_, e)) if *e == b.epoch) {
+        let b = self.blk();
+        if matches!(port, Some((_, e)) if *e == b.epoch) {
+            b.forget_values();
+        } else {
+            b.begin_session();
             let d = decode(&mut b.st);
-            b.set_own(&d, loading);
-            *port = Some((d, b.epoch));
+            b.set_own(&d, loading)?;
+            *port = Some((d, 0));
         }
-        let (d, _) = port.as_ref().expect("decoded just above");
+        let (d, epoch) = port.as_mut().expect("decoded just above");
+        *epoch = b.epoch;
         self.check_generated(d, k)
     }
 
@@ -985,6 +1104,7 @@ pub fn check_nbe_with_loader<L: crate::loader::EnvLoader, F: Fn() -> L + Sync>(
     }
 }
 
+#[allow(clippy::indexing_slicing)] // indices of the declarations, workers and chunks this run made
 fn check_nbe_impl<
     const OVERLAY: bool,
     const FLAT: bool,
@@ -997,7 +1117,7 @@ fn check_nbe_impl<
     opts: &CheckOptions,
     make: &F,
 ) -> CheckReport {
-    use std::sync::Mutex;
+    use slean_base::sync::Mutex;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     let todo: Vec<usize> = match &opts.only {
         Some(v) => {
@@ -1013,7 +1133,7 @@ fn check_nbe_impl<
     } else {
         namespace_order(store, decls, todo)
     };
-    let threads = opts.threads.clamp(1, 1024);
+    let threads = opts.threads.max(1);
     // Each worker starts with a contiguous part of the declarations.
     let chunks: Vec<Chunk> = (0..threads)
         .map(|i| {
@@ -1042,7 +1162,11 @@ fn check_nbe_impl<
         Mutex::new(Default::default());
     let in_flight = AtomicUsize::new(0);
     let finished = AtomicBool::new(false);
-    let orders = super::ConstOrders::new(store);
+    let orders = if opts.names_only_earlier {
+        super::ConstOrders::sparse(store)
+    } else {
+        super::ConstOrders::new(store)
+    };
     // A theorem whose value is left out names only earlier constants when its source says so
     // (spec 014 FR20): then checking it after a later declaration keeps what was learnt.
     let values_name_only_earlier = opts
@@ -1051,10 +1175,10 @@ fn check_nbe_impl<
         .is_some_and(|s| s.0.names_only_earlier());
     let orders = &orders;
     // Whether the declarations name only constants before them (spec 014 FR57).
-    let early = AtomicBool::new(false);
+    let early = AtomicBool::new(opts.names_only_earlier);
     let t0 = std::time::Instant::now();
     let mut workers = 0;
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         // The constants of every term, in one pass beside the workers (only a worker
         // that checks a declaration after a later one needs them). One worker checking
         // the whole export runs the pass first: it is a tenth of what finding them term
@@ -1076,7 +1200,9 @@ fn check_nbe_impl<
                 orders.fill(store, env);
             }
         };
-        if (threads > 1 && !few) || most {
+        if opts.names_only_earlier {
+            // Known from the export's reader: no pass.
+        } else if (threads > 1 && !few) || most {
             s.spawn(fill);
         } else if opts.only.is_none() {
             fill();
@@ -1126,7 +1252,7 @@ fn check_nbe_impl<
                             g.budget() >> 20
                         )
                     });
-                    eprintln!(
+                    slean_base::eprintln!(
                         "progress: {:.0} s, {}/{total} declarations{heavy}, longest: {}",
                         now as f64 / 1000.0,
                         checked.load(Ordering::Relaxed),
@@ -1254,7 +1380,7 @@ fn check_nbe_impl<
                             // a session of its own (spec 014 FR28).
                             if r.is_err()
                                 && retry.is_none()
-                                && !super::heavy::defer_from(held)
+                                && !super::heavy::defer_from(held, w.vk.session)
                                 && w.vk.take_deferral().is_some()
                             {
                                 w.vk.reset_session();
@@ -1280,7 +1406,7 @@ fn check_nbe_impl<
                                         .map_or_else(String::new, |n| store.name_to_string(n));
                                     slean_base::logln!(
                                         "nbe-heavy",
-                                        "nbe-heavy {name} (#{k}): its worker holds {} MiB: values {} MiB ({vals}), environments {} MiB, overlay {} MiB ({terms} terms), caches {} MiB ({}), block checker {} MiB, regions rolled back {} ({} values given back)",
+                                        "nbe-heavy {name} (#{k}): its worker holds {} MiB: values {} MiB ({vals}), environments {} MiB, overlay {} MiB ({terms} terms), caches {} MiB ({}), block checker {} MiB",
                                         (v + e + o + c + r) >> 20,
                                         v >> 20,
                                         e >> 20,
@@ -1288,8 +1414,6 @@ fn check_nbe_impl<
                                         c >> 20,
                                         w.vk.largest_caches(),
                                         r >> 20
-                                        , w.vk.region_rollbacks,
-                                        w.vk.region_freed
                                     );
                                     if slean_base::log("nbe-heavy-kinds").is_some() {
                                         slean_base::logln!(
@@ -1301,18 +1425,10 @@ fn check_nbe_impl<
                                 }
                             }
                             checked.fetch_add(1, Ordering::Relaxed);
-                            // A session past its size is dropped now rather than at the next
-                            // check, its grown room given back (spec 014 FR17): a worker that
-                            // checked a heavy declaration may take no other for long (the last
-                            // of a run), and held its memory meanwhile (gruszka-verify, FLT at
-                            // 32 workers, Dec 14). So is the session of a declaration holding room of
-                            // the heavy gate, which gives it back: a deferred declaration checked
-                            // again in a session under its size kept its reservation for the rest
-                            // of the run (17 such held 38 GiB of a 45 GiB budget while one worker
-                            // ran, the CFSG check, gruszka-verify, Dec 16).
-                            if w.vk.session_full() || w.vk.holds_heavy() {
-                                w.vk.reset_session();
+                            if let Some(h) = &opts.checked {
+                                (h.0)(k);
                             }
+                            w.end_large_sessions();
                             if let Some(t) = t {
                                 mine.push((t.elapsed().as_secs_f64(), k));
                                 if mine.len() >= 4 * opts.slowest + 64 {
@@ -1393,12 +1509,123 @@ fn check_nbe_impl<
     };
     let mut errors = errors;
     errors.sort_by_key(|e| e.decl);
+    if recheck() {
+        // Every declaration has a verdict when the check ran to its end; one that stopped at a
+        // rejection gave verdicts to its failures only.
+        let complete = result.is_ok() || opts.keep_going;
+        recheck_export::<OVERLAY, FLAT, L, F>(
+            store, env, decls, opts, make, &todo, &errors, complete,
+        );
+    }
     CheckReport {
         result,
         slowest,
         errors,
         workers,
     }
+}
+
+/// `SLEAN_DEBUG=recheck` (spec 014 FR81).
+fn recheck() -> bool {
+    static ON: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
+    *ON.get_or_init(|| slean_base::debug("recheck"))
+}
+
+/// What a check said of one declaration, for [`recheck_export`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Said {
+    Accept,
+    Reject,
+    /// No verdict: a limit, or no check at all.
+    Nothing,
+}
+
+/// Whether two checks of one declaration agree: a verdict against no verdict is no
+/// disagreement.
+pub(crate) fn verdicts_agree(cached: Said, fresh: Said) -> bool {
+    cached == fresh || cached == Said::Nothing || fresh == Said::Nothing
+}
+
+/// spec 014 FR81: under `SLEAN_DEBUG=recheck`, each declaration of `todo` the check gave a verdict
+/// (every one when it ran to its end, `complete`; else its failures) is checked again by a worker
+/// of its own: its own buffers and session, closed values off, nothing learnt from another
+/// declaration (no session memo or constant cache of an earlier check). A different
+/// verdict panics, naming the declaration and both verdicts; a fresh check that reaches a limit
+/// the cached one did not is reported on standard error.
+#[allow(clippy::too_many_arguments)]
+fn recheck_export<const OVERLAY: bool, const FLAT: bool, L, F>(
+    store: &Frozen,
+    env: &Env,
+    decls: &[ExportDecl],
+    opts: &CheckOptions,
+    make: &F,
+    todo: &[usize],
+    errors: &[CheckError],
+    complete: bool,
+) where
+    L: crate::loader::EnvLoader,
+    F: Fn() -> L + Sync,
+{
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let failed: std::collections::HashMap<usize, Failure> =
+        errors.iter().map(|e| (e.decl, e.error.failure)).collect();
+    let cached = |k: usize| match failed.get(&k) {
+        Some(Failure::Reject) => Said::Reject,
+        Some(Failure::Decline) => Said::Nothing,
+        None if complete => Said::Accept,
+        None => Said::Nothing,
+    };
+    let todo: Vec<usize> = todo
+        .iter()
+        .copied()
+        .filter(|&k| cached(k) != Said::Nothing)
+        .collect();
+    let next = AtomicUsize::new(0);
+    let threads = opts.threads.max(1).min(todo.len().max(1));
+    slean_base::sync::scope(|s| {
+        for i in 0..threads {
+            let (todo, next, cached) = (&todo, &next, &cached);
+            std::thread::Builder::new()
+                .name(format!("slean-recheck-{i}"))
+                .stack_size(crate::limits::STACK_SIZE)
+                .spawn_scoped(s, move || {
+                    loop {
+                        let Some(&k) = todo.get(next.fetch_add(1, Ordering::Relaxed)) else {
+                            break;
+                        };
+                        let loading = crate::loader::Loading::new(make());
+                        let buffers = super::Buffers::small();
+                        let mut w =
+                            Worker::<OVERLAY, FLAT, L>::with_loader(store, env, buffers, &loading);
+                        w.set_theorem_values(opts.theorem_values.clone());
+                        w.set_stack_room(crate::limits::STACK_SIZE);
+                        let (fresh, why) = match w.check(decls, k) {
+                            Ok(()) => (Said::Accept, String::new()),
+                            Err(e) if e.failure == Failure::Reject => (Said::Reject, e.msg.clone()),
+                            Err(e) => (Said::Nothing, e.msg.clone()),
+                        };
+                        let name = decls
+                            .get(k)
+                            .and_then(crate::decl_name)
+                            .map_or_else(String::new, |n| store.name_to_string(n));
+                        if !verdicts_agree(cached(k), fresh) {
+                            panic!(
+                                "slean recheck (spec 014 FR81): #{k} {name}: {:?} by the cached check, {:?} by a fresh one{}",
+                                cached(k),
+                                fresh,
+                                if why.is_empty() { String::new() } else { format!(" ({why})") }
+                            );
+                        }
+                        if fresh == Said::Nothing {
+                            slean_base::eprintln!(
+                                "slean recheck: #{k} {name}: the fresh check decided nothing ({why})"
+                            );
+                        }
+                    }
+                })
+                .expect("a recheck thread");
+        }
+    });
 }
 
 /// spec 014 FR48: a check of fewer declarations than this (most of the Lean Kernel Arena's
@@ -1418,8 +1645,10 @@ const HEAD_START: std::time::Duration = std::time::Duration::from_millis(3);
 struct Chunk(std::sync::atomic::AtomicU64);
 
 fn pack(next: usize, end: usize) -> u64 {
-    debug_assert!(next <= end && end <= u32::MAX as usize);
-    ((next as u64) << 32) | end as u64
+    debug_assert!(next <= end);
+    // Cut to 32 bits, the end would leave declarations unchecked.
+    let half = |i| u64::from(u32::try_from(i).expect("fewer than 2^32 declarations to check"));
+    (half(next) << 32) | half(end)
 }
 
 fn unpack(w: u64) -> (usize, usize) {
@@ -1458,6 +1687,7 @@ impl Chunk {
 /// For worker `me`, whose part is done: the second half of the largest part left, whose
 /// first declaration it returns (the owner keeps the first half), or the last
 /// declaration of a part; `None` when every part is done.
+#[allow(clippy::indexing_slicing)] // indices of the declarations, workers and chunks this run made
 fn steal(chunks: &[Chunk], me: usize, last: Option<usize>) -> Option<usize> {
     use std::sync::atomic::Ordering;
     // A part after the last declaration checked first (no reset), then the largest.
@@ -1499,6 +1729,7 @@ fn steal(chunks: &[Chunk], me: usize, last: Option<usize>) -> Option<usize> {
 
 /// The declarations grouped by the first two components of their namespace, groups in
 /// order of first appearance, file order within a group (gruszka's namespace order).
+#[allow(clippy::indexing_slicing)] // `depth >= 1` names a prefix of the chain; `k` is a declaration of `decls`
 fn namespace_order(store: &Frozen, decls: &[ExportDecl], todo: Vec<usize>) -> Vec<usize> {
     let group = |n: NameId| -> NameId {
         let mut chain: smallvec::SmallVec<[NameId; 8]> = smallvec::SmallVec::new();
@@ -1576,6 +1807,7 @@ fn names_own_ctor_or_rec(store: &Frozen, d: &ExportDecl) -> bool {
 }
 
 /// The terms of a declaration: types, values and recursor rules.
+#[allow(clippy::indexing_slicing)] // a block's lists, as the export reader built them
 pub(crate) fn decl_terms(d: &ExportDecl) -> smallvec::SmallVec<[ExprId; 8]> {
     let mut v = smallvec::SmallVec::new();
     match d {
@@ -1599,6 +1831,7 @@ pub(crate) fn decl_terms(d: &ExportDecl) -> smallvec::SmallVec<[ExprId; 8]> {
 /// Whether `d` is a theorem whose value the store left out (spec 014 FR12): what its value
 /// names is not known before it is loaded, so a worker drops what it learnt before checking it
 /// after a later declaration.
+#[allow(clippy::indexing_slicing)] // a block's lists, as the export reader built them
 fn value_left_out(d: &ExportDecl) -> bool {
     matches!(d, ExportDecl::Constant(ConstantInfo::Thm(t)) if t.value == ExprId::NONE)
 }
@@ -1615,16 +1848,218 @@ fn own_ok(d: &ExportDecl, i: usize) -> u32 {
 }
 
 #[cfg(test)]
+#[allow(clippy::indexing_slicing)] // tests index what they built
 mod tests {
     use super::*;
     use crate::nbe::inductive::{IndDecl, IndType};
 
-    /// spec 014 FR79: a session serves queries or declarations' checks, never both. A query on a
-    /// worker whose session checked declarations starts a session of its own, and so does a check
-    /// after a query, so no memo made in one mode answers the other. Two checks, or two queries,
-    /// share their session.
+    /// spec 014 FR81: two checks of one declaration disagree only when both decided, one
+    /// accepting and the other rejecting.
     #[test]
-    fn a_session_serves_queries_or_checks_never_both() {
+    fn two_checks_disagree_only_where_both_decided() {
+        use Said::*;
+        for (cached, fresh, agree) in [
+            (Accept, Accept, true),
+            (Reject, Reject, true),
+            (Accept, Reject, false),
+            (Reject, Accept, false),
+            (Accept, Nothing, true),
+            (Reject, Nothing, true),
+            (Nothing, Accept, true),
+            (Nothing, Reject, true),
+        ] {
+            assert_eq!(verdicts_agree(cached, fresh), agree, "{cached:?} {fresh:?}");
+        }
+    }
+
+    /// spec 014 DEC-21: a binder whose body does not read its variable opens no local (an arrow's
+    /// codomain and an unused binder's body are checked under the placeholder, the same value for
+    /// every such binder): checking an axiom whose type is 64 arrows opens none, and one of a
+    /// dependent function type opens its one.
+    #[test]
+    fn a_binder_its_body_does_not_read_opens_no_local() {
+        let store = slean_term::Store::new();
+        let (arrows, dependent, a, d) = {
+            let mut b = store.builder();
+            let x = b.mk_name_str(NameId::ANONYMOUS, "x");
+            let a = b.mk_name_str(NameId::ANONYMOUS, "arrows");
+            let d = b.mk_name_str(NameId::ANONYMOUS, "dependent");
+            let prop = b.mk_sort(LevelId::ZERO);
+            let mut arrows = prop;
+            for _ in 0..64 {
+                arrows = b.mk_pi(x, prop, arrows, BinderInfo::Default);
+            }
+            let v0 = b.mk_bvar(0);
+            let dependent = b.mk_pi(x, prop, v0, BinderInfo::Default);
+            (arrows, dependent, a, d)
+        };
+        let axiom = |name, ty| {
+            ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                cval: ConstantVal {
+                    name,
+                    level_params: Vec::new(),
+                    ty,
+                },
+                is_unsafe: false,
+            }))
+        };
+        let decls = vec![axiom(a, arrows), axiom(d, dependent)];
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let loading = crate::loader::Loading::new(crate::loader::NoLoader);
+        let mut w: Worker<'_> =
+            Worker::with_loader(&store, &env, super::super::Buffers::small(), &loading);
+        w.check(&decls, 0).expect("the arrows are a type");
+        assert_eq!(w.vk.lctx.len(), 0, "no local for an arrow");
+        w.check(&decls, 1).expect("a dependent function type");
+        assert_eq!(w.vk.lctx.len(), 1, "the dependent binder's local");
+    }
+
+    /// spec 014 FR20, FR82: the block checker leaves a projection whose index is near `u32::MAX`
+    /// stuck. `num_params + idx` is summed in `usize`: in `u32`, `4294967295` over a structure of
+    /// one parameter wrapped to position 0, and the projection reduced to the parameter.
+    #[test]
+    fn a_projection_index_near_the_end_of_u32_names_no_field() {
+        let store = slean_term::Store::new();
+        let (decl, projs, field) = {
+            let mut b = store.builder();
+            let s = b.mk_name_str(NameId::ANONYMOUS, "S");
+            let mk = b.mk_name_str(s, "mk");
+            let x = b.mk_name_str(NameId::ANONYMOUS, "x");
+            let prop = b.mk_sort(LevelId::ZERO);
+            let l1 = b.mk_succ(LevelId::ZERO);
+            let type0 = b.mk_sort(l1);
+            // S : Type -> Type, S.mk : (a : Type) -> a -> S a
+            let s_ty = b.mk_pi(x, type0, type0, BinderInfo::Default);
+            let ls = b.intern_levels(&[]);
+            let s_c = b.mk_const(s, ls);
+            let v1 = b.mk_bvar(1);
+            let s_a = b.mk_app(s_c, v1);
+            let v0 = b.mk_bvar(0);
+            let inner = b.mk_pi(x, v0, s_a, BinderInfo::Default);
+            let mk_ty = b.mk_pi(x, type0, inner, BinderInfo::Default);
+            let cval = |name, ty| ConstantVal {
+                name,
+                level_params: Vec::new(),
+                ty,
+            };
+            let decl = ExportDecl::Inductive {
+                types: vec![InductiveVal {
+                    cval: cval(s, s_ty),
+                    num_params: 1,
+                    num_indices: 0,
+                    all: vec![s],
+                    ctors: vec![mk],
+                    num_nested: 0,
+                    is_rec: false,
+                    is_unsafe: false,
+                    is_reflexive: false,
+                }],
+                ctors: vec![ConstructorVal {
+                    cval: cval(mk, mk_ty),
+                    induct: s,
+                    cidx: 0,
+                    num_params: 1,
+                    num_fields: 1,
+                    is_unsafe: false,
+                }],
+                recs: Vec::new(),
+            };
+            // S.mk Prop Type, its parameter and its field told apart (reduction reads no type).
+            let mk_c = b.mk_const(mk, ls);
+            let v = b.mk_apps(mk_c, &[prop, type0]);
+            let projs = [0, 1, u32::MAX - 1, u32::MAX].map(|i| (i, b.mk_proj(s, i, v)));
+            (decl, projs, type0)
+        };
+        let decls = vec![decl];
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let loading = crate::loader::Loading::new(crate::loader::NoLoader);
+        let mut w: Worker<'_> =
+            Worker::with_loader(&store, &env, super::super::Buffers::small(), &loading);
+        for (i, e) in projs {
+            let mut tc = super::super::block::BlockTc::new(w.blk(), &loading, 1);
+            let r = tc.whnf(e);
+            let r = tc.finish(r).expect("a weak head normal form");
+            assert_eq!(r, if i == 0 { field } else { e }, "field {i}");
+        }
+    }
+
+    /// spec 014 FR63, FR85: the native operations' definitions are checked before the worker's first
+    /// declaration, in a session of their own: a theorem that computes with them holds as many values
+    /// checked first as checked again.
+    #[test]
+    fn the_native_operations_are_checked_before_the_first_declaration() {
+        let z = include_bytes!("../../tests/data/bad-prelude/nat-native.ndjson.zst");
+        let text = zstd::decode_all(z.as_slice()).expect("decompress the export");
+        let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+        let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
+        let loading = crate::loader::Loading::new(crate::loader::NoLoader);
+        let mut w: Worker<'_> =
+            Worker::with_loader(&ex.store, &env, super::super::Buffers::small(), &loading);
+        let mut values = |k: usize| {
+            w.check(&ex.decls, k).expect("Lean's own prelude");
+            w.vk.vals.len()
+        };
+        let last = ex.decls.len() - 1;
+        let first = values(last);
+        assert_eq!(
+            first,
+            values(last),
+            "nothing of the operations' check stays"
+        );
+    }
+
+    /// spec 014 FR31: a declaration its first check rejects and its second accepts is counted and
+    /// named, and stops a build with debug assertions.
+    #[test]
+    fn a_rejection_the_second_check_does_not_repeat_is_reported() {
+        let store = slean_term::Store::new();
+        let axiom = {
+            let mut b = store.builder();
+            let (a, prop) = (
+                b.mk_name_str(NameId::ANONYMOUS, "a"),
+                b.mk_sort(LevelId::ZERO),
+            );
+            ConstantInfo::Axiom(AxiomVal {
+                cval: ConstantVal {
+                    name: a,
+                    level_params: vec![],
+                    ty: prop,
+                },
+                is_unsafe: false,
+            })
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        w.check_constant(&axiom).expect("an axiom");
+        let before = super::super::reversed_checks();
+        w.first_rejects = true;
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| w.check_constant(&axiom)));
+        assert_eq!(super::super::reversed_checks(), before + 1);
+        match r {
+            Err(why) => {
+                let why = why.downcast_ref::<String>().expect("a message");
+                assert!(
+                    why.contains("'a' was rejected (rejected for the test)"),
+                    "{why}"
+                );
+            }
+            Ok(r) => {
+                assert!(
+                    !cfg!(debug_assertions),
+                    "a build with debug assertions stops"
+                );
+                assert!(r.is_ok(), "the second check's verdict");
+            }
+        }
+    }
+
+    /// spec 014 FR85: every check and every query runs in a session of its own: nothing one learnt
+    /// is there for the next.
+    #[test]
+    fn a_session_serves_one_check_or_query() {
         let store = slean_term::Store::new();
         let (decls, prop) = {
             let mut b = store.builder();
@@ -1648,29 +2083,73 @@ mod tests {
         let loading = crate::loader::Loading::new(crate::loader::NoLoader);
         let mut w: Worker<'_> =
             Worker::with_loader(&store, &env, super::super::Buffers::small(), &loading);
-        let query = |w: &mut Worker<'_>| {
-            w.query(super::super::Query::Check, |_| super::super::QueryTerms {
-                locals: vec![],
-                outside: vec![],
-                args: vec![prop],
-            })
-            .expect("Prop is a type");
-        };
-        w.check(&decls, 0).expect("an axiom");
-        let checked = w.vk.epoch;
-        w.check(&decls, 1).expect("an axiom");
-        assert_eq!(w.vk.epoch, checked, "two checks share a session");
-        query(&mut w);
-        let queried = w.vk.epoch;
-        assert!(queried > checked, "a query after a check starts a session");
-        query(&mut w);
-        assert_eq!(w.vk.epoch, queried, "two queries share a session");
-        w.check(&decls, 1).expect("an axiom");
-        assert!(
-            w.vk.epoch > queried,
-            "a check after a query starts a session"
-        );
+        let mut last = w.vk.epoch;
+        for round in 0..2 {
+            w.check(&decls, 0).expect("an axiom");
+            assert!(round == 0 || w.vk.epoch > last, "a check after a query");
+            last = w.vk.epoch;
+            w.check(&decls, 1).expect("an axiom");
+            assert!(w.vk.epoch > last, "a check after a check");
+            last = w.vk.epoch;
+            for _ in 0..2 {
+                w.query(super::super::Query::Check, |_| super::super::QueryTerms {
+                    locals: vec![],
+                    args: vec![prop],
+                    ..Default::default()
+                })
+                .expect("Prop is a type");
+                assert!(
+                    w.vk.epoch > last,
+                    "a query after a check, then after a query"
+                );
+                last = w.vk.epoch;
+            }
+        }
     }
+
+    /// spec 014 FR17: the block checker of an export's check starts a new session once the
+    /// blocks before grew its overlay past its limit, as for a block `add_inductive_decoded`
+    /// checks: its overlay and values otherwise grew with every block a worker checked.
+    #[test]
+    fn an_export_s_block_checker_starts_a_new_session_past_its_limit() {
+        // On a thread with the stack room a check takes.
+        std::thread::Builder::new()
+            .stack_size(256 << 20)
+            .spawn(|| {
+                let text = include_str!("../../tests/data/closed-values.ndjson");
+                let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("the export");
+                let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
+                let loading = crate::loader::Loading::new(crate::loader::NoLoader);
+                let mut w: Worker<'_> =
+                    Worker::with_loader(&ex.store, &env, super::super::Buffers::small(), &loading);
+                w.set_stack_room(128 << 20);
+                let blocks: Vec<usize> = (0..ex.decls.len())
+                    .filter(|&k| matches!(ex.decls[k], ExportDecl::Inductive { .. }))
+                    .collect();
+                assert!(blocks.len() >= 2, "two inductive blocks");
+                let limit = w.block_limit();
+                for k in 0..ex.decls.len() {
+                    if k == blocks[1] {
+                        // The blocks before left the block checker's overlay past its limit.
+                        let b = w.blk();
+                        let mut i = 1 << 20;
+                        while b.st.num_local_exprs() <= limit {
+                            b.st.mk_bvar(i);
+                            i += 1;
+                        }
+                    }
+                    w.check(&ex.decls, k).expect("accepted");
+                    if k == blocks[1] {
+                        let held = w.blk().st.num_local_exprs();
+                        assert!(held < limit, "a new session: {held} terms");
+                    }
+                }
+            })
+            .expect("a thread")
+            .join()
+            .expect("the check");
+    }
+
     /// spec 014 FR9: whether an inductive block's parameters match is decided definitionally, by
     /// the evaluation-based kernel: a mutual block whose second type's parameter has the first's
     /// type written as a redex is accepted, one whose parameter has another type is rejected.
@@ -1728,14 +2207,12 @@ mod tests {
         assert_eq!(e.msg, "parameters of all inductive datatypes must match");
     }
 
-    /// spec 014 FR45: a wide application of a definition of the shape of a `casesOn` (here an
-    /// enumeration's of 20 constructors, as Lean makes it) on a constructor is its constructor's
-    /// minor premise, applied to the arguments past the definition's lambdas, without the
-    /// application's spine or the recursor's being made; on a major premise that reduces to a
-    /// constructor (a definition), without the recursor's; on one that does not (an axiom), the
-    /// application unfolds as before.
+    /// spec 014 FR83: the `casesOn` of an enumeration of 20 constructors, as Lean makes it, on a
+    /// constructor is its constructor's minor premise, applied to the arguments past the
+    /// definition's lambdas; so on a major premise that reduces to a constructor (a definition); on
+    /// one that does not (an axiom), the application stays.
     #[test]
-    fn a_wide_cases_on_a_constructor_is_its_minor_premise_alone() {
+    fn a_wide_cases_on_reduces_to_its_constructor_s_minor_premise() {
         const N: usize = 20;
         let store = slean_term::Store::new();
         let (decls, c, ctors, queries) = {
@@ -1948,22 +2425,12 @@ mod tests {
                 ExprView::Const(k, _) => assert_eq!(k, ctors[N - 1 - j], "case {j}"),
                 v => panic!("case {j}: {v:?}"),
             }
-            let kinds = w.vk.value_kinds(64);
-            assert!(
-                !kinds.contains("E.casesOn") && !kinds.contains("E.rec"),
-                "case {j}: no spine of the application or of the recursor: {kinds}"
-            );
         }
         // On `d`, which reduces to `c5`: case 5's minor premise, without the recursor's spine.
         let t = whnf(&mut w, queries[N]);
         assert!(
             matches!(w.terms().expr_view(t), ExprView::Const(k, _) if k == ctors[N - 1 - 5]),
             "case 5 through `d`"
-        );
-        let kinds = w.vk.value_kinds(64);
-        assert!(
-            !kinds.contains("E.rec"),
-            "no spine of the recursor: {kinds}"
         );
         // On an axiom, the application unfolds to the recursor's, which is stuck.
         let t = whnf(&mut w, queries[N + 1]);

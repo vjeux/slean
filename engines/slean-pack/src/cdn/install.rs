@@ -182,7 +182,7 @@ pub fn hydrated(object: &Path, entry: &Entry, cache: &Path) -> Result<PathBuf, S
             ) else {
                 return Ok(());
             };
-            let file = tmp.join(format!("{}{suffix}", name.replace('.', "/")));
+            let file = tmp.join(format!("{}{suffix}", slean_base::modname::stem(name)));
             let fail = |p: &Path, e: std::io::Error| crate::adapter::Error::Write(at(p, &e));
             if let Some(parent) = file.parent() {
                 std::fs::create_dir_all(parent).map_err(|e| fail(parent, e))?;
@@ -616,9 +616,11 @@ fn stage_from(
         return Ok(staged);
     }
     let failed = |what: &str| format!("{}: {what} failed", entry.project);
-    let unpacked = std::thread::scope(|s| {
-        let targets = &targets;
-        let lake = s.spawn(move || -> Result<_, String> {
+    let targets = &targets;
+    // The Lake files staged on a helper the process's budget lends (spec 010 FR58) while the
+    // object is decoded here, else one after the other.
+    let (lake, placed) = slean_base::concurrency::join(
+        move || -> Result<_, String> {
             let lake = lake_files()?;
             match mode {
                 Mode::Pack => unpack_lake_files(&lake, targets, None).map(|mut u| {
@@ -633,14 +635,16 @@ fn stage_from(
                 Mode::Hydrate => Ok(None),
             }
             .map(|u| (lake, u))
-        });
-        let placed = object().and_then(|object| match mode {
-            Mode::Pack => stage_pack(&object, entry, &stagings).map(|()| None),
-            Mode::Hydrate => hydrated(&object, entry, &crate::cdn::default_cache()).map(Some),
-        });
-        let (lake, unpacked) = lake
-            .join()
-            .map_err(|_| failed("staging the Lake files"))??;
+        },
+        || {
+            object().and_then(|object| match mode {
+                Mode::Pack => stage_pack(&object, entry, &stagings).map(|()| None),
+                Mode::Hydrate => hydrated(&object, entry, &crate::cdn::default_cache()).map(Some),
+            })
+        },
+    );
+    let unpacked = (|| {
+        let (lake, unpacked) = lake?;
         match (placed?, unpacked) {
             (None, Some(unpacked)) => Ok(unpacked),
             (Some(dir), _) => {
@@ -648,7 +652,7 @@ fn stage_from(
             }
             (None, None) => Err(failed("staging")),
         }
-    })?;
+    })()?;
     let (
         Unpacked {
             modules,
@@ -793,24 +797,26 @@ fn unpack_lake_files(
     // Any window `zstd --long` writes.
     z.window_log_max(31).map_err(|e| err(lake_files, &e))?;
     let mut archive = tar::Archive::new(std::io::BufReader::with_capacity(1 << 20, z));
-    // (With a package pack, parsing the `.ilean` files is most of the writers' work.)
-    let writers = std::thread::available_parallelism()
-        .map_or(4, usize::from)
-        .clamp(1, 64);
+    // (With a package pack, parsing the `.ilean` files is most of the writers' work.) Their places
+    // come from the process's budget (spec 010 FR58), one writer at least: the reader waits on
+    // them once their queue is full.
+    let permits =
+        slean_base::concurrency::acquire_for_work(slean_base::concurrency::budget() + 1, 0);
+    let writers = permits.helpers().max(1);
     let (tx, rx) = std::sync::mpsc::sync_channel::<Job>(writers * 64);
-    let rx = std::sync::Mutex::new(rx);
+    let rx = slean_base::sync::Mutex::new(rx);
     // A writer's first error; the writers keep taking jobs after one, so that the reader never
     // waits on a full queue.
-    let failed: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    let failed: slean_base::sync::Mutex<Option<String>> = slean_base::sync::Mutex::new(None);
     let mut out = Unpacked {
         modules: 0,
         files: vec![0; targets.len()],
         records: crate::lake_traces::Records::new(),
         ileans: Vec::new(),
     };
-    let ileans: std::sync::Mutex<Vec<(String, Vec<u8>, crate::ilean::Prepared)>> =
-        std::sync::Mutex::new(Vec::new());
-    std::thread::scope(|s| {
+    let ileans: slean_base::sync::Mutex<Vec<(String, Vec<u8>, crate::ilean::Prepared)>> =
+        slean_base::sync::Mutex::new(Vec::new());
+    slean_base::sync::scope(|s| {
         for _ in 0..writers {
             s.spawn(|| {
                 loop {
@@ -1227,10 +1233,15 @@ mod tests {
     fn compact_object() -> (Vec<u8>, String) {
         use crate::format::{Profile, Ref, value_kind};
         let mut v = crate::tables::ValueTable::default();
-        let a = v.intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Scalar(2)], &[]);
-        v.intern(value_kind::ARRAY, 0, &[Ref::Value(a)], &[3; 9]);
-        let sections: Vec<crate::write::Section> =
-            crate::write::value_sections(&v).into_iter().collect();
+        let a = v
+            .intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Scalar(2)], &[])
+            .unwrap();
+        v.intern(value_kind::ARRAY, 0, &[Ref::Value(a)], &[3; 9])
+            .unwrap();
+        let sections: Vec<crate::write::Section> = crate::write::value_sections(&v)
+            .unwrap()
+            .into_iter()
+            .collect();
         let raw = crate::write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0;
         let id = hex(&raw[48..64]);
         let pack = crate::raw::Pack::open(std::sync::Arc::new(raw)).unwrap();
