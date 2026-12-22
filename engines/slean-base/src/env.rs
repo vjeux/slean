@@ -35,7 +35,7 @@ const fn e(name: &'static str, doc: &'static str) -> Entry {
 pub const USER_VARS: &[Entry] = &[
     e(
         "SLEAN_PROOF_CACHE",
-        "The proof-term cache of batch elaboration: `0` keeps none, a directory moves it.",
+        "The proof-term cache of batch elaboration, off unless asked for: `1` keeps it in slean's cache directory, a directory keeps it there.",
     ),
     e(
         "SLEAN_CDN",

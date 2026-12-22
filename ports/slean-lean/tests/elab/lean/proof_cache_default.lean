@@ -1,12 +1,12 @@
 /-!
-spec 017 FR48, DEC-8: the proof-term cache is on by default in batch elaboration, in
-`$XDG_CACHE_HOME/slean/proofs`; `SLEAN_PROOF_CACHE=0` (`off`, `false`) and `--no-proof-cache` turn
-it off; `SLEAN_PROOF_CACHE=<dir>` moves it; an unwritable directory turns it off without failing;
+spec 017 FR48, DEC-8: the proof-term cache is off by default: a run stores nothing, and is served
+nothing an earlier run stored; `SLEAN_PROOF_CACHE=1` turns it on in `$XDG_CACHE_HOME/slean/proofs`,
+`SLEAN_PROOF_CACHE=<dir>` there; `0`, `off`, `false` and `--no-proof-cache` leave it off; an
+unwritable directory turns it off without failing;
 `SLEAN_LOG=proof-cache=<absolute path>` appends each theorem's outcome to that file (a cached run
 logs a hit for each of the four theorems); `SLEAN_TUNE=proof-cache-max-gb` bounds the directory; a body
-elaborated in less than `SLEAN_TUNE=proof-cache-min-ms` is not stored (the other runs set it to 0); a
-key follows the statement's structure, not how its objects are shared, so an edit elsewhere that
-only changes the sharing keeps a theorem served; entries stored with `internal.cmdlineSnapshots`
+elaborated in less than `SLEAN_TUNE=proof-cache-min-ms` is not stored (the other runs set it to 0); an
+edit before a theorem in its file, which its proof may have read, keeps it from being served; entries stored with `internal.cmdlineSnapshots`
 off (as the daemon runs) serve a command-line run, where it is on. Every run prints what the run with the cache off
 prints. A slean-only selftest (`lean --run`):
 child `lean` processes elaborate a small file under each setting, each with its own cache home.
@@ -34,9 +34,8 @@ def child2 : String := "\n".intercalate [
   "theorem usesOld : True := oldLemma"
 ] ++ "\n"
 
-/-- A theorem after a definition whose body is edited between two runs: with `2` in that body, the
-elaboration shares the numeral's objects into the theorem's statement; with `1`, it does not. The
-statement is the same, so the run after the edit is served. -/
+/-- A theorem after a definition whose body is edited between two runs: the statement is the same,
+and the run after the edit is not served, as the theorem's proof may read the definition. -/
 def child3 (k : Nat) : String := "\n".intercalate [
   s!"def k3 (n : Nat) : Nat := n + {k}",
   "theorem sharedTwo : (2 : Nat) = 2 ∧ True := ⟨rfl, trivial⟩"
@@ -100,17 +99,28 @@ def main : IO Unit := do
     let o ← run file #[] (env v (some v))
     check s!"SLEAN_PROOF_CACHE={v} prints differently" (o == off)
     check s!"SLEAN_PROOF_CACHE={v} wrote entries" ((← entries (proofs v)) == 0)
-  -- On by default: entries in the cache home, then served from them.
-  let first ← run file #[] (env "default" none)
-  check "the default run prints differently" (first == off)
-  check "the default run wrote no entry" ((← entries (proofs "default")) > 0)
-  let second ← run file #[] (env "default" none)
-  check "the cached default run prints differently" (second == off)
+  -- Off by default: nothing written, and nothing served that a run asking for the cache stored.
+  let unset ← run file #[] (env "default" none)
+  check "the default run prints differently" (unset == off)
+  check "the default run wrote entries" ((← entries (proofs "default")) == 0)
+  -- `SLEAN_PROOF_CACHE=1`: entries in the cache home, then served from them.
+  let first ← run file #[] (env "default" (some "1"))
+  check "SLEAN_PROOF_CACHE=1 prints differently" (first == off)
+  check "SLEAN_PROOF_CACHE=1 wrote no entry" ((← entries (proofs "default")) > 0)
+  let second ← run file #[] (env "default" (some "1"))
+  check "the cached run prints differently" (second == off)
+  let offLog := tmp / "off.log"
+  let again ← run file #[] #[("XDG_CACHE_HOME", some (home "default").toString),
+    ("SLEAN_PROOF_CACHE", none), ("SLEAN_LOG", some s!"proof-cache={offLog}"),
+    ("SLEAN_TUNE", some "proof-cache-min-ms=0")]
+  check "the default run beside a full cache prints differently" (again == off)
+  let served := if ← offLog.pathExists then ← IO.FS.readFile offLog else ""
+  check "the default run was served from the cache" ((served.splitOn "proof-cache hit ").length == 1)
   -- `SLEAN_LOG=proof-cache=<file>`: one line per theorem appended to that file, what
   -- the run prints unchanged.
   let logFile := tmp / "proof-cache.log"
   let logged ← run file #[] #[("XDG_CACHE_HOME", some (home "default").toString),
-    ("SLEAN_PROOF_CACHE", none), ("SLEAN_LOG", some s!"proof-cache={logFile}"),
+    ("SLEAN_PROOF_CACHE", some "1"), ("SLEAN_LOG", some s!"proof-cache={logFile}"),
     ("SLEAN_TUNE", some "proof-cache-min-ms=0")]
   check "the logged cached run prints differently" (logged == off)
   let hits := ((← IO.FS.readFile logFile).splitOn "proof-cache hit ").length - 1
@@ -121,7 +131,7 @@ def main : IO Unit := do
   let full ← entryBytes (proofs "default")
   let bound := full / 2
   let bounded ← run file #[] #[("XDG_CACHE_HOME", some (home "bounded").toString),
-    ("SLEAN_PROOF_CACHE", none), ("SLEAN_LOG", none),
+    ("SLEAN_PROOF_CACHE", some "1"), ("SLEAN_LOG", none),
     ("SLEAN_TUNE", some s!"proof-cache-min-ms=0,proof-cache-max-gb={gibString bound}")]
   check "the bounded run prints differently" (bounded == off)
   let kept ← entryBytes (proofs "bounded")
@@ -132,7 +142,7 @@ def main : IO Unit := do
   -- milliseconds, under the default.
   let cheapLog := tmp / "cheap.log"
   let cheap ← run file #[] #[("XDG_CACHE_HOME", some (home "cheap").toString),
-    ("SLEAN_PROOF_CACHE", none), ("SLEAN_LOG", some s!"proof-cache={cheapLog}"),
+    ("SLEAN_PROOF_CACHE", some "1"), ("SLEAN_LOG", some s!"proof-cache={cheapLog}"),
     ("SLEAN_TUNE", some "proof-cache-min-ms=100000")]
   check "the run with a high threshold prints differently" (cheap == off)
   check "a high threshold wrote entries" ((← entries (proofs "cheap")) == 0)
@@ -142,7 +152,7 @@ def main : IO Unit := do
   let file2 := tmp / "child2.lean"
   IO.FS.writeFile file2 child2
   let log2 := tmp / "child2.log"
-  let env2 := #[("XDG_CACHE_HOME", some (home "child2").toString), ("SLEAN_PROOF_CACHE", none),
+  let env2 := #[("XDG_CACHE_HOME", some (home "child2").toString), ("SLEAN_PROOF_CACHE", some "1"),
     ("SLEAN_LOG", some s!"proof-cache={log2}"), ("SLEAN_TUNE", some "proof-cache-min-ms=0")]
   let off2 ← run file2 #[] (env "off2" (some "0"))
   let stored2 ← run file2 #[] env2
@@ -152,10 +162,10 @@ def main : IO Unit := do
   let logged (event decl : String) := lines2.any (·.startsWith s!"proof-cache {event} {decl} ")
   check "autoUniv was not served" (logged "hit" "autoUniv")
   check "usesOld was stored" (logged "skip-deprecated" "usesOld" && !logged "stored" "usesOld")
-  -- An edit elsewhere that changes how the statement's objects are shared (`child3`).
+  -- An edit before the theorem (`child3`).
   let file3 := tmp / "child3.lean"
   let log3 := tmp / "child3.log"
-  let env3 := #[("XDG_CACHE_HOME", some (home "child3").toString), ("SLEAN_PROOF_CACHE", none),
+  let env3 := #[("XDG_CACHE_HOME", some (home "child3").toString), ("SLEAN_PROOF_CACHE", some "1"),
     ("SLEAN_LOG", some s!"proof-cache={log3}"), ("SLEAN_TUNE", some "proof-cache-min-ms=0")]
   IO.FS.writeFile file3 (child3 1)
   let _ ← run file3 #[] env3
@@ -164,12 +174,12 @@ def main : IO Unit := do
   let served3 ← run file3 #[] env3
   check "child3 prints differently" (served3 == off3)
   let lines3 := (← IO.FS.readFile log3).splitOn "\n"
-  check "sharedTwo was not served after the edit"
-    (lines3.any (·.startsWith "proof-cache hit sharedTwo "))
+  check "sharedTwo was served across an edit before it"
+    (!lines3.any (·.startsWith "proof-cache hit sharedTwo "))
   -- `internal.cmdlineSnapshots`, on in a command-line run and off in the daemon's, is not in the
   -- key: entries stored with it off serve a run with it on.
   let log4 := tmp / "snapshots.log"
-  let env4 := #[("XDG_CACHE_HOME", some (home "snapshots").toString), ("SLEAN_PROOF_CACHE", none),
+  let env4 := #[("XDG_CACHE_HOME", some (home "snapshots").toString), ("SLEAN_PROOF_CACHE", some "1"),
     ("SLEAN_LOG", some s!"proof-cache={log4}"), ("SLEAN_TUNE", some "proof-cache-min-ms=0")]
   let _ ← run file #["-Dinternal.cmdlineSnapshots=false"] env4
   let snap ← run file #[] env4
@@ -177,7 +187,7 @@ def main : IO Unit := do
   let hits4 := ((← IO.FS.readFile log4).splitOn "proof-cache hit ").length - 1
   check s!"the run after one without command-line snapshots records {hits4} hits, not 4" (hits4 == 4)
   -- `--no-proof-cache`.
-  let flag ← run file #["--no-proof-cache"] (env "flag" none)
+  let flag ← run file #["--no-proof-cache"] (env "flag" (some "1"))
   check "--no-proof-cache prints differently" (flag == off)
   check "--no-proof-cache wrote entries" ((← entries (proofs "flag")) == 0)
   -- `SLEAN_PROOF_CACHE=<dir>`.
@@ -189,7 +199,7 @@ def main : IO Unit := do
   -- An unwritable cache directory: off, the run unaffected.
   IO.FS.createDirAll (proofs "ro")
   IO.setAccessRights (proofs "ro") { user := { read := true, execution := true } }
-  let ro ← run file #[] (env "ro" none)
+  let ro ← run file #[] (env "ro" (some "1"))
   IO.setAccessRights (proofs "ro") { user := { read := true, write := true, execution := true } }
   check "an unwritable cache directory changes what prints" (ro == off)
   IO.FS.removeDirAll tmp
