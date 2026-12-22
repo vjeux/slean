@@ -1759,6 +1759,14 @@ pub fn import_modules_core(
     )
     .unwrap_or(0);
     let t_preload = t0.elapsed();
+    /// The files validated ahead of the walk are read no more once it ends, however it does.
+    struct Ahead;
+    impl Drop for Ahead {
+        fn drop(&mut self) {
+            slean_olean::prevalidate::end();
+        }
+    }
+    let _ahead = Ahead;
     let core = Core {
         global_level,
         arts: &arts,
