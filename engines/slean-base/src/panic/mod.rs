@@ -79,7 +79,7 @@ mod report_tests {
             "{report}"
         );
         assert!(report.contains("boom from the test"), "{report}");
-        assert!(report.contains("src/lib.rs:"), "{report}");
+        assert!(report.contains("src/panic/mod.rs:"), "{report}");
         assert!(report.contains("backtrace:"), "{report}");
     }
 }
@@ -110,7 +110,7 @@ mod export_tests {
         let out = std::process::Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
-                "export_tests::a_panic_in_an_export_aborts_with_its_message",
+                "panic::export_tests::a_panic_in_an_export_aborts_with_its_message",
                 "--nocapture",
                 "--test-threads=1",
             ])
@@ -126,7 +126,7 @@ mod export_tests {
         }
         assert!(err.contains("slean: Rust panic in thread"), "{err}");
         assert!(err.contains("the export's panic"), "{err}");
-        assert!(err.contains("src/lib.rs:"), "{err}");
+        assert!(err.contains("src/panic/mod.rs:"), "{err}");
         assert!(err.contains("backtrace:"), "{err}");
         assert!(!err.contains("unreachable"), "{err}");
     }
