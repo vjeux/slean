@@ -1309,12 +1309,13 @@ pub(crate) fn report_snapshots_fast(
             .take()
             .map(fast_report::Reporting::new);
         // "Debouncing 1."
-        let delay = crate::server::support::get_nat(
+        let delay = crate::core::rt::options::get_nat(
             ctx.cmdline_opts(),
             &crate::server::support::name(&["server", "reportDelayMs"]),
-            &Nat::small(200),
+            200,
         );
-        let delay = (delay.to_small().unwrap_or(0) as u64 & 0xffff_ffff) as u32;
+        // `Nat.toUInt32`: modulo 2^32
+        let delay = crate::compiler::lcnf::constant_fold::nat_to_u64_wrapping(&delay) as u32;
         let _ = slean_init::system::init::system::io::sleep(delay);
         // `toSnapshotTree doc.initSnap`: the instance gives a `ToSnapshotTreeM` action, run with the
         // identity transformation.

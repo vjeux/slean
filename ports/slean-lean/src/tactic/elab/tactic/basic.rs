@@ -1604,13 +1604,12 @@ fn with_options_ctx(
     if crate::core::rt::imports::kernel_is_diagnostics_enabled(&c.env()) != diag {
         c.modify_env(|env| crate::core::rt::imports::kernel_enable_diag(env, diag));
     }
-    let (name, default) = crate::core::rt::imports::max_rec_depth_option();
-    let max_rec_depth = crate::core::rt::options::get_nat(&options, &name, default);
+    let max_rec_depth = crate::core::rt::options::max_rec_depth(&options);
     let cold = ctx
         .to_cold()
         .clone()
         .with_options(options)
-        .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
+        .with_max_rec_depth(max_rec_depth);
     lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags)
 }
 

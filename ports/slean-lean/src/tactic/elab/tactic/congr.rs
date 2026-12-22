@@ -30,7 +30,7 @@ pub fn eval_congr(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         return throw_unsupported_syntax();
     }
     let depth = match syntax::get_optional(&syntax::arg(stx, 1)) {
-        Some(n) => calls::syntax_to_nat(&n),
+        Some(n) => calls::syntax_to_nat(&n).saturating_usize(),
         None => 1_000_000,
     };
     lift_meta_tactic(t, |m, g| {

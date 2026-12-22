@@ -37,6 +37,13 @@ impl Nat {
         })
     }
 
+    /// The number, or the largest `usize` for one that does not fit: a limit no count of Rust's reaches.
+    #[inline]
+    pub fn saturating_usize(&self) -> usize {
+        let n = self.to_u64().and_then(|n| usize::try_from(n).ok());
+        n.unwrap_or(usize::MAX)
+    }
+
     binop!(Nat: add => lean_nat_add, sub => lean_nat_sub, mul => lean_nat_mul, div => lean_nat_div, modulo => lean_nat_mod, gcd => lean_nat_gcd, land => lean_nat_land, lor => lean_nat_lor, lxor => lean_nat_lxor, shiftl => lean_nat_shiftl, shiftr => lean_nat_shiftr, pow => lean_nat_pow);
 
     #[inline]

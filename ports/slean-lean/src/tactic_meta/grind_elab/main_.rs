@@ -305,7 +305,9 @@ pub fn grind(
         )?;
         let opts = t.inner().inner().inner().ctx().to_cold().options().clone();
         let params =
-            if crate::core::rt::options::get_nat(&opts, OPT_UNUSED_LEMMA_THRESHOLD.get(), 0) > 0 {
+            if !crate::core::rt::options::get_nat(&opts, OPT_UNUSED_LEMMA_THRESHOLD.get(), 0)
+                .is_zero()
+            {
                 let c = params.config().clone().with_mark_instances(true);
                 params.with_config(c)
             } else {

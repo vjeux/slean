@@ -127,19 +127,6 @@ pub fn max_rec_depth_error_message() -> LString {
         .clone()
 }
 
-/// `Lean.maxRecDepth`'s name and default.
-pub fn max_rec_depth_option() -> (Name, usize) {
-    nat_option(crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get())
-}
-
-/// A `Lean.Option Nat`'s name and default.
-pub fn nat_option(o: &lean_types::lean::data::options::Option<Nat>) -> (Name, usize) {
-    (
-        o.name().clone(),
-        o.def_value().to_small().unwrap_or(usize::MAX),
-    )
-}
-
 /// A `Lean.Option Bool`'s name and default (`defValue` is boxed: `Lean.Option` is polymorphic).
 pub fn bool_option(o: &lean_types::lean::data::options::Option<Boxed<bool>>) -> (Name, bool) {
     (o.name().clone(), o.def_value().get())

@@ -55,16 +55,14 @@ fn rfl() -> SResult {
 }
 
 /// `cbv.maxSteps.get (← getOptions)`.
-fn max_steps(m: &MetaM<'_>) -> usize {
-    use lean_types::lean::data::options::OptionApi;
+fn max_steps(m: &MetaM<'_>) -> Nat {
     let opt = crate::lean_globals::lean::meta::tactic::cbv::main::MAX_STEPS.get();
-    let default = opt.def_value().to_small().unwrap_or(usize::MAX);
-    crate::core::rt::options::get_nat(m.options(), opt.name(), default)
+    crate::core::rt::options::nat_of(m.options(), opt)
 }
 
 /// `{ maxSteps := n }` for `Sym.Simp.Config` (`maxDischargeDepth := 2`).
-fn simp_config(max_steps: usize) -> SimpConfig {
-    SimpConfig::mk(Nat::small(max_steps), Nat::small(2))
+fn simp_config(max_steps: Nat) -> SimpConfig {
+    SimpConfig::mk(max_steps, Nat::small(2))
 }
 
 /// `Sym.SymM.run x`, `x` a Rust function in `SymM`.
