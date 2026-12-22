@@ -603,15 +603,17 @@ pub fn has_task(main_rs: &str, name: &str) -> bool {
     main_rs.contains(&format!("Some(\"{name}\") =>"))
 }
 
-/// spec 040 FR101: `what`'s items in the report `now` cost what they did in the last cycle's, `before`; an
-/// error names the slower ones.
+/// spec 040 FR101: `what`'s items in the report `now` cost what they did in the last cycles', of which
+/// `before` has the lowest counts; an error names the slower ones. `now` has the lowest then.
 fn no_slower(head: &str, what: &str, before: Option<Report>, now: &Path) -> Result<String, String> {
     let line = |l: String| format!("post-merge: {head}: the cost of {what}: {l}");
-    let now = Report::read(now).map_err(&line)?;
+    let report = Report::read(now).map_err(&line)?;
     let Some(before) = before else {
         return Ok(line("no earlier cycle's to compare".into()));
     };
-    let slower = slean_oracle::report::slower(&before, &now);
+    let slower = slean_oracle::report::slower(&before, &report);
+    let lowest = slean_oracle::report::with_lowest(&before, report);
+    lowest.write(now).map_err(&line)?;
     if slower.is_empty() {
         return Ok(line("as in the last cycle".into()));
     }

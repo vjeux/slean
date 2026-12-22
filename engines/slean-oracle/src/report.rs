@@ -273,6 +273,11 @@ impl Report {
 /// How many instructions more than before make an item slower ([`slower`]): about two seconds.
 const SLOWER_BY: u64 = 6_000_000_000;
 
+/// spec 040 FR101: whether `n` instructions are too many where there were `was`.
+pub fn is_slower(was: u64, n: u64) -> bool {
+    n >= was + SLOWER_BY && n >= was + was / 4
+}
+
 /// spec 040 FR101: the items of `now` whose slean side retired a quarter more user-space instructions than
 /// in `before`, and [`SLOWER_BY`] more, the worst first: what each took, and what the reference takes.
 pub fn slower(before: &Report, now: &Report) -> Vec<String> {
@@ -288,7 +293,7 @@ pub fn slower(before: &Report, now: &Report) -> Vec<String> {
         let (Some(n), Some(&was)) = (took(r), earlier.get(&of(r))) else {
             continue;
         };
-        if n < was + SLOWER_BY || n < was + was / 4 {
+        if !is_slower(was, n) {
             continue;
         }
         let g = |n: u64| n as f64 / 1e9;
@@ -307,6 +312,27 @@ pub fn slower(before: &Report, now: &Report) -> Vec<String> {
     }
     worse.sort_by(|a, b| b.0.total_cmp(&a.0));
     worse.into_iter().map(|(_, line)| line).collect()
+}
+
+/// spec 040 FR101: `now` with the count of `before` where that was lower and `now`'s isn't told as slower
+/// ([`is_slower`]) or is missing: what the next run is compared with. Compared with the last run alone,
+/// an item that takes a fifth more each time would never be told.
+pub fn with_lowest(before: &Report, mut now: Report) -> Report {
+    let of = |r: &ItemResult| (r.mode.name(), r.id.clone());
+    let earlier: BTreeMap<_, u64> = before
+        .results
+        .iter()
+        .filter_map(|r| Some((of(r), r.slean_usage?.instructions?)))
+        .collect();
+    for r in &mut now.results {
+        if let (Some(&was), key) = (earlier.get(&of(r)), &mut r.slean_usage)
+            && let Some(u) = key
+            && u.instructions.is_none_or(|n| was < n && !is_slower(was, n))
+        {
+            u.instructions = Some(was);
+        }
+    }
+    now
 }
 
 fn indent(s: &str) -> String {
@@ -372,6 +398,18 @@ mod tests {
         let other = "other: 20.0 to 26.0 G instructions, the reference 34.0";
         assert_eq!(super::slower(&before, &now), [cbv, other]);
         assert!(super::slower(&now, &now).is_empty());
+        // What the next run is compared with: the lowest, but for what was told.
+        let kept = super::with_lowest(&before, now);
+        let kept: Vec<_> = (kept.results.iter())
+            .map(|r| r.slean_usage.unwrap().instructions.unwrap() / 1_000_000_000)
+            .collect();
+        assert_eq!(kept, [4, 100, 26, 56, 99, 99]);
+        let counts_nothing = report(&[("cbv", None)]);
+        let kept = super::with_lowest(&before, counts_nothing);
+        assert_eq!(
+            kept.results[0].slean_usage.unwrap().instructions,
+            Some(23_000_000_000)
+        );
     }
 
     /// spec 040 FR20: under `--strict`, a single item that does not pass turns the run red (a
