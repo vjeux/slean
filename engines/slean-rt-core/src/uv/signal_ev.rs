@@ -30,7 +30,7 @@ pub struct Signal {
 }
 
 impl Signal {
-    pub const fn new() -> Signal {
+    pub fn new() -> Signal {
         Signal {
             handle: Handle::new(Kind::Signal),
             signum: 0,
