@@ -1353,6 +1353,7 @@ fn lake_build_cmd(c: &mut Cli) -> R<()> {
     let filling = cdn_fill(&opts, &ws);
     lake_build_loaded(c, &opts, &ws)?;
     drop(filling);
+    crate::cdn::ended_well();
     aot_update(&workspace_dir(&ws));
     Ok(())
 }
@@ -1612,6 +1613,9 @@ fn lake_test_cmd(c: &mut Cli) -> R<()> {
             build_config(&opts),
             &ctx,
         ))?;
+        if rc == 0 {
+            crate::cdn::ended_well();
+        }
         exit(rc)
     })
 }
@@ -1845,6 +1849,7 @@ fn lake_exe_cmd(c: &mut Cli) -> R<()> {
     let exe_file = run_build(&ws, lean_exe_fetch_pap(exe), build_config(&opts))?;
     // The executable runs on the packages installed.
     drop(filling);
+    crate::cdn::ended_well();
     let ctx = mk_lake_context(&ws);
     let cmd = FilePath::cast_ref(&exe_file).to_string().clone();
     let rc = io(lake_env(cmd, args.into_obj(), &ctx))?;
