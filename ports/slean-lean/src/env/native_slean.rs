@@ -232,10 +232,22 @@ pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Part
     }
 }
 
-/// spec 017 FR46: saves `data` (`saveModuleData path key data`'s region) in a `.slean` at `path`, a
-/// module pack of the one part (the REPL's pickles); written under a temporary name and renamed
-/// into place.
-pub fn save_object(path: &Path, key: &Name, data: &ModuleData) -> Result<(), IoError> {
+/// spec 017 FR46: saves the value `data` (a REPL's pickle) in a `.slean` at `path`, a module pack of the
+/// one part: a module of no constants with one extension's entry, `data` (a pack holds modules, and
+/// refuses any other value's region); written under a temporary name and renamed into place.
+pub fn save_object(path: &Path, key: &Name, data: lean_obj::Obj) -> Result<(), IoError> {
+    use lean_obj::LArray;
+    use lean_types::ProdApi as _;
+    let entry = Prod::new(key.clone(), LArray::from_vec(vec![data]));
+    let none = || LArray::from_vec(vec![]);
+    let data = lean_types::compat::module_data_mk(
+        false,
+        LArray::from_vec(vec![]),
+        none(),
+        LArray::from_vec(vec![]),
+        none(),
+        LArray::from_vec(vec![entry]),
+    );
     let fail = |m: String| {
         crate::env::module_data::user_error(&format!("failed to write '{}': {m}", path.display()))
     };
@@ -243,7 +255,7 @@ pub fn save_object(path: &Path, key: &Name, data: &ModuleData) -> Result<(), IoE
     let olean = path.with_extension("olean");
     let fname = FilePath::mk(lean_obj::LString::new(&olean.to_string_lossy()));
     let (saved, captured) = slean_olean_abi::externs::capture_saves(|| {
-        crate::env::module_data::save_module_data_own(&fname, key, data)
+        crate::env::module_data::save_module_data_own(&fname, key, &data)
     });
     saved?;
     let (_, bytes) = captured
@@ -260,13 +272,27 @@ pub fn save_object(path: &Path, key: &Name, data: &ModuleData) -> Result<(), IoE
     std::fs::rename(&tmp, path).map_err(|e| fail(e.to_string()))
 }
 
-/// spec 017 FR46: the one part a `.slean` module pack at `path` holds (what [`save_object`] wrote),
-/// read as `readModuleData` reads a file: built from the pack's rows, nothing written.
-pub fn read_object(path: &Path) -> Result<Prod<ModuleData, CompactedRegion>, IoError> {
+/// spec 017 FR46: the value [`save_object`] wrote at `path`, built from the pack's rows, nothing written,
+/// and the region that holds it.
+pub fn read_object(path: &Path) -> Result<(lean_obj::Obj, CompactedRegion), IoError> {
+    use lean_types::ProdApi as _;
+    use lean_types::lean::environment::ModuleDataApi as _;
     let parts = crate::env::pack_read::read_parts(path, false, 1)?;
-    parts.iter().next().cloned().ok_or_else(|| {
+    let value = |part: &Prod<ModuleData, CompactedRegion>| {
+        let entry = part
+            .fst()
+            .entries()
+            .iter()
+            .next()?
+            .snd()
+            .iter()
+            .next()?
+            .clone();
+        Some((entry, part.snd().clone()))
+    };
+    parts.iter().next().and_then(value).ok_or_else(|| {
         crate::env::module_data::user_error(&format!(
-            "failed to read '{}': no module data",
+            "failed to read '{}': it holds no value",
             path.display()
         ))
     })

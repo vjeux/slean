@@ -47,7 +47,9 @@ file declared: a file whose theorem is not among them did not declare it. A summ
 --strict checks proofs. It does not say that a file proves what its text seems to say (a file can
 change what `theorem` means), and it does not contain a hostile program: a file's code runs as you
 (`#eval`, metaprograms) and can reach its checker's memory and your files. Check files you do not
-trust in a sandbox, and compare what they prove with `lake comparator`.";
+trust in a sandbox, and compare what they prove with `lake comparator`.
+A file that imports modules itself (`importModules`) and declares something on them is refused: what
+it declared cannot be judged from its own imports.";
 
 /// One input file.
 struct Snippet {
