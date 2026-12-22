@@ -1703,7 +1703,8 @@ fn run(
     // `SimpTheoremsArray.addTheorem` adds a hypothesis to the first set, a new one where there is
     // none.
     let mut trees: Vec<SimpTheorems> = ctx.simp_theorems().iter().cloned().collect();
-    if trees.is_empty() {
+    let no_theorem_sets = trees.is_empty();
+    if no_theorem_sets {
         trees.push(crate::simp::simp_theorems::empty_simp_theorems());
     }
     mctx_new.simp = Some(Box::new(SimpSeed {
@@ -1797,6 +1798,7 @@ fn run(
                 s.default_discharge = default_discharge;
                 s.well_behaved_discharge = well_behaved;
                 s.custom_methods = custom_methods;
+                s.no_theorem_sets = no_theorem_sets;
                 s.diag = diag_on;
                 s.seval = seval;
                 // `diagnostics`: the declarations the run's reductions unfold are counted

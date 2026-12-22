@@ -547,6 +547,9 @@ pub struct Simp {
     /// The methods are not the default ones (`mkMethods`): their `pre`, `post`, `dpre` and
     /// `dpost` are Lean's to run ([`SimpHost::simp_methods_step`]).
     pub custom_methods: bool,
+    /// The call has no theorem set of its own: the host's one is for the hypotheses `simp +contextual`
+    /// adds, Lean's `SimpTheoremsArray.addTheorem` making it with the first.
+    pub no_theorem_sets: bool,
     /// `diagnostics`: the theorems tried and the congruence theorems tried are recorded
     /// (`recordTriedSimpTheorem`, `recordCongrTheorem`, [`SimpHost::simp_record_tried`]).
     pub diag: bool,
@@ -602,6 +605,7 @@ impl Simp {
             default_discharge: true,
             well_behaved_discharge: true,
             custom_methods: false,
+            no_theorem_sets: false,
             diag: false,
             seval: false,
             discharge_depth: 0,
@@ -1773,7 +1777,7 @@ fn dsimp_dpre_post_default<C: SimpHost>(
 ) -> R<DStep> {
     let mut first = DStep::Continue(None);
     let tag = if post { "dpost" } else { "dpre" };
-    for i in 0..C::simp_tree_count(chk) {
+    for i in 0..tree_count(chk, s) {
         if let Some(r) = rewrite(chk, s, e, i, post, tag, true)? {
             first = DStep::Visit(r.expr);
             break;
@@ -3280,6 +3284,15 @@ fn handed<T>(r: Option<T>, why: &'static str) -> R<T> {
     }
 }
 
+/// How many theorem sets the call has now (`getSimpTheorems`).
+fn tree_count<C: SimpHost>(chk: &mut Checker<'_, C>, s: &Simp) -> usize {
+    if s.no_theorem_sets && s.local_hyps.is_empty() {
+        0
+    } else {
+        C::simp_tree_count(chk)
+    }
+}
+
 /// `pre e`: with the default methods `preDefault` (`rewritePre`, `simpMatch`, the simprocs and
 /// `simpUsingDecide`), other methods' `pre` run by Lean.
 fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
@@ -3296,8 +3309,7 @@ fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step
 /// `preDefault s e` (`preSEval s e` under `seval`).
 fn pre_default<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
     // `rewritePre`
-    let n = C::simp_tree_count(chk);
-    for i in 0..n {
+    for i in 0..tree_count(chk, s) {
         if let Some(r) = rewrite(chk, s, e, i, false, "pre", false)? {
             return Ok(Step::Visit(r));
         }
@@ -3349,8 +3361,7 @@ fn post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Ste
 
 /// `postDefault s e` (`postSEval s e` under `seval`).
 fn post_default<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
-    let n = C::simp_tree_count(chk);
-    for i in 0..n {
+    for i in 0..tree_count(chk, s) {
         if let Some(r) = rewrite(chk, s, e, i, true, "post", false)? {
             return Ok(Step::Visit(r));
         }

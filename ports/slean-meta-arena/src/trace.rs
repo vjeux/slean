@@ -7,7 +7,7 @@ use crate::synth::TC_FVAR;
 use crate::{ArenaCtx, Checker, FxHashMap, Transparency};
 use slean_kernel::R;
 use slean_kernel::error::LocalDecl;
-use slean_term::{ExprId, ExprView, FVarId, LevelId, NameId, Terms as _, TermsMut as _};
+use slean_term::{ExprId, ExprView, FVarId, LevelId, NameId, Terms as _};
 use std::borrow::Cow;
 
 macro_rules! classes {
@@ -352,11 +352,10 @@ pub fn scope_of<C: ArenaCtx>(
 ) -> Scope {
     let mut todo = terms;
     let engines = |i: u32| i & crate::ctx::FOREIGN_FVAR == 0 && i & TC_FVAR == 0;
-    let open = chk.ctx.mctx().open_locals().iter().copied();
-    let mut locals: Vec<u32> = open.filter(|&i| engines(i)).collect();
-    for &i in &locals {
-        todo.push(chk.st.mk_fvar(FVarId(i)));
+    for c in chk.ctx.mctx().open_locals().to_vec() {
+        todo.push(crate::assign::of_lctx_code(chk, c));
     }
+    let mut locals: Vec<u32> = Vec::new();
     let mut mvars: Vec<(usize, ExprId)> = Vec::new();
     let mut seen = rustc_hash::FxHashSet::default();
     while let Some(x) = todo.pop() {
