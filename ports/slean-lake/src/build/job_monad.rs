@@ -1751,11 +1751,12 @@ mod tests {
         let got: Vec<usize> = arr.iter().map(|o| o.unbox().unwrap()).collect();
         assert_eq!(got, vec![0, 1, 2, 3, 4]);
         let trace = field(&state, 1);
-        let inputs = LArray::<Obj>::cast_ref(field(&trace, 1));
-        let captions: Vec<String> = inputs
+        // v4.37 keeps a trace's inputs in a list, the last one first.
+        let mut captions: Vec<String> = lean_types::List::<Obj>::cast_ref(field(&trace, 1))
             .iter()
             .map(|t| LString::cast_ref(field(t, 0)).as_str().to_string())
             .collect();
+        captions.reverse();
         assert_eq!(captions, vec!["j0", "j1", "j2", "j3", "j4"]);
         // A failed job: an error at position 0, every state still merged.
         let s = crate::build::job_basic::job_state(
@@ -1775,6 +1776,11 @@ mod tests {
         let (tag, _, state) = take_result_parts(result(&collect_array(&jobs, LString::new("all"))));
         assert_eq!(tag, 1);
         let trace = field(&state, 1);
-        assert_eq!(LArray::<Obj>::cast_ref(field(&trace, 1)).len(), 3);
+        assert_eq!(
+            lean_types::List::<Obj>::cast_ref(field(&trace, 1))
+                .iter()
+                .count(),
+            3
+        );
     }
 }
