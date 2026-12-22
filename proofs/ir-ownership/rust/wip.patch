@@ -1,0 +1,148 @@
+diff --git a/engines/slean-ir/src/jit/ir_dump.rs b/engines/slean-ir/src/jit/ir_dump.rs
+index 6e9c5a9..7957603 100644
+--- a/engines/slean-ir/src/jit/ir_dump.rs
++++ b/engines/slean-ir/src/jit/ir_dump.rs
+@@ -272,8 +272,39 @@ impl Out {
+     }
+ }
+ 
++/// What the ownership checker (`opt::own`) says of `d`: `yes` and the certificate, `no` and why, or
++/// `skip` for a function outside its proof, with an object in its frame or a result in registers.
++fn verdict(
++    d: &Decl,
++    notes: &Notes,
++    decl: &dyn Fn(&Name) -> Option<std::sync::Arc<Decl>>,
++) -> String {
++    if !notes.stack.is_empty() || notes.returned.is_some() {
++        return "skip".into();
++    }
++    match crate::opt::own::certify(d, &|f| super::called(decl(f)?.as_ref())) {
++        Ok(c) => format!("yes {c}"),
++        Err(e) if ["reset", "reuse that keeps a tag"].contains(&&*e) => "skip".into(),
++        Err(e) => format!("no {e}"),
++    }
++}
++
++/// The lines for `d`: the function, and what the ownership checker says of it.
++pub(super) fn lines(
++    d: &Decl,
++    path: Path,
++    notes: &Notes,
++    decl: &dyn Fn(&Name) -> Option<std::sync::Arc<Decl>>,
++) -> String {
++    if !matches!(d, Decl::Fdecl { .. }) {
++        return String::new();
++    }
++    let own = verdict(d, notes, decl).replace('\n', " ");
++    format!("{}\nown {own}\n", line(d, path, notes, decl))
++}
++
+ /// The line for `d`, compiled on `path` with `notes`, its callees' signatures from `decl`.
+-pub(super) fn line(
++fn line(
+     d: &Decl,
+     path: Path,
+     notes: &Notes,
+@@ -344,7 +375,8 @@ pub(super) fn line(
+                         o.ty(ty);
+                         o.word(match super::c_extern_entry(ext) {
+                             Some(ExternEntry::Standard(_, sym)) => sym,
+-                            _ => "",
++                            Some(_) => "?",
++                            None => "",
+                         });
+                     }
+                 }
+diff --git a/engines/slean-ir/src/jit/mod.rs b/engines/slean-ir/src/jit/mod.rs
+index be5a24b..f469e20 100644
+--- a/engines/slean-ir/src/jit/mod.rs
++++ b/engines/slean-ir/src/jit/mod.rs
+@@ -853,6 +853,12 @@ pub fn c_extern_entry(ext: &[ExternEntry]) -> Option<&ExternEntry> {
+     })
+ }
+ 
++/// What `d`, a function called, declares, for the ownership checker.
++fn called(d: &Decl) -> Option<crate::opt::own::Sig> {
++    let c = matches!(d, Decl::Extern { ext, .. } if c_extern_entry(ext).is_some());
++    crate::opt::own::sig(d, c)
++}
++
+ fn is_boxed_name(n: &Name) -> bool {
+     n.last_str() == Some("_boxed")
+ }
+@@ -1990,11 +1996,39 @@ impl Jit {
+         } else {
+             ir_dump::Path::Library
+         };
+-        ir_dump::line(d, path, &notes, &|f| self.decl(f))
++        ir_dump::lines(d, path, &notes, &|f| self.decl(f))
++    }
++
++    /// `d` with new objects written into the cells it frees, in an executable, unless it has objects
++    /// in its frame or returns one in registers, which the checks do not cover.
++    fn reuse_cells(&self, d: &Decl) -> Option<Decl> {
++        use crate::opt::reuse::Outcome;
++        // WIP: off unless asked for, until the design has been attacked.
++        if std::env::var_os("SLEAN_REUSE").is_none_or(|v| v != "1") {
++            return None;
++        }
++        if !self.executable() || !self.stack_ctors.is_empty() || self.mv_returns.is_some() {
++            return None;
++        }
++        let sigs = |f: &Name| called(self.decl(f)?.as_ref());
++        match crate::opt::reuse::reuse_cells(d, &sigs) {
++            Outcome::Nothing => None,
++            Outcome::Written(new, n) => {
++                slean_base::logln!("jit", "reuse: {}: {n} cells", d.name());
++                Some(new)
++            }
++            Outcome::Refused(why) => {
++                slean_base::logln!("jit", "reuse: {} refused: {why}", d.name());
++                None
++            }
++        }
+     }
+ 
+     /// Defines `func` (signature `sig`) with the body of `d`.
+     fn define_as(&mut self, d: &Decl, func: FuncId, sig: ir::Signature) -> Result<(), String> {
++        // spec 048 FR5: the last change to a function's code: what the checks saw is what is lowered.
++        let reused = self.reuse_cells(d);
++        let d = reused.as_ref().unwrap_or(d);
+         let Decl::Fdecl {
+             name, params, body, ..
+         } = d
+@@ -2042,7 +2076,7 @@ impl Jit {
+             let Translator { mut b, jumps, .. } = t;
+             r?;
+             if let Some(log) = slean_base::log("ir-dump") {
+-                log.write(&format!("{}\n", self.ir_dump(d, jumps)));
++                log.write(&self.ir_dump(d, jumps));
+             }
+             b.seal_all_blocks();
+             b.finalize(target);
+@@ -4557,6 +4591,11 @@ impl Translator<'_, '_> {
+                 let n = self.ctor(i, ys);
+                 self.b.ins().jump(join, &[n.into()]);
+                 self.b.switch_to_block(reuse);
++                if self.jit.executable() {
++                    // The heartbeat the allocation it replaces charged (spec 048 FR5): a program
++                    // may ask for them.
++                    self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
++                }
+                 if *upd {
+                     let tv = self.b.ins().iconst(types::I8, i.cidx as i64);
+                     self.b.ins().store(NOTRAP, tv, o, 7);
+diff --git a/engines/slean-ir/src/opt/mod.rs b/engines/slean-ir/src/opt/mod.rs
+index 187e6aa..3b783d3 100644
+--- a/engines/slean-ir/src/opt/mod.rs
++++ b/engines/slean-ir/src/opt/mod.rs
+@@ -5,7 +5,9 @@
+ //! - [`rc_opt`]: `isShared` constant folding after an `inc`, and reference counts that cancel within
+ //!   a function.
+ 
++pub mod own;
+ pub mod rc_opt;
++pub mod reuse;
+ 
+ use crate::code::{FxMap, FxSet};
+ use std::sync::Arc;

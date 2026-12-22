@@ -117,6 +117,9 @@ partial def jumpsI (c : Ctx) (p : St) (is : List Instr) (t : Term) : R (List (Na
     | .unreachable => return []
 end
 
+/-- The most ways into a function's join points that are followed. -/
+def maxWays : Nat := 512
+
 /-- The states `fn`'s blocks are entered in. -/
 partial def explore (fn : Fn) : R (List (Nat × St)) := do
   let c : Ctx := ⟨fn.callees, fn.sig.ret, blocksB fn.body, []⟩
@@ -126,7 +129,7 @@ partial def explore (fn : Fn) : R (List (Nat × St)) := do
   let mut n := 0
   while !work.isEmpty do
     n := n + 1
-    if n > 5000 then throw "too many ways into its blocks"
+    if n > maxWays then throw "too many ways into its blocks"
     match work with
     | [] => pure ()
     | (j, p) :: rest =>
@@ -137,5 +140,14 @@ partial def explore (fn : Fn) : R (List (Nat × St)) := do
       found := (j, q) :: found
       work := (← jumpsI c q b.body.is b.body.tm) ++ work
   return found
+
+/-- A certificate, as slean's checker writes it. -/
+def printCertificate (S : List (Nat × St)) : String := String.join <| S.map fun (j, q) =>
+  let val : Val → String | .imm none => "?" | .imm (some n) => s!"{n}" | .ref s => s!"r{s}" | .flag s => s!"f{s}" | .gone => "gone"
+  let objs := q.objs.map fun o => s!" ({o.own}" ++ (if o.outer then "o" else "") ++ (if o.persistent then "p" else "") ++
+    (if o.immediate then "i" else "") ++ (if o.opened then "u" else "") ++ String.join (o.lenders.map (s!" l{·}")) ++
+    String.join (o.masked.map (s!" m{·}")) ++ (match o.tag with | some (k, z) => s!" t{k}.{z}" | none => "") ++
+    String.join (o.slots.map fun (i, w) => s!" {i}:{val w}") ++ ")"
+  s!"[{j}" ++ String.join (q.env.map fun (x, w) => s!" {x}={val w}") ++ String.join objs ++ "]"
 
 end Own

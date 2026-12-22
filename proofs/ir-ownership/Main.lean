@@ -11,13 +11,15 @@ number (0 for a tagged scalar). Two cells of as many bytes may hold another numb
 header says and a release goes by. -/
 def kind (c : IrOwnership.Ctor) : Kind :=
   (c.cidx, if c.isRef then (c.size * 2 ^ 16 + c.usize) * 2 ^ 16 + c.ssize + 1 else 0)
-def expr (t : String) : IrOwnership.Expr → Option Expr
+/-- `c`: whether a function is compiled from C. -/
+def expr (c : String → Bool) (t : String) : IrOwnership.Expr → Option Expr
   | .ctor c ys => some (.ctor (kind c) c.isRef (ys.map arg))
   | .reset .. => none
-  | .reuse x _ c ys => some (.reuse x (kind c) (ys.map arg))
+  | .reuse x tag c ys => if tag = 0 then none else some (.reuse x (kind c) (ys.map arg))
   | .proj i x => some (.proj i x)
   | .uproj _ x | .sproj _ _ x | .unbox x => some (.scalar x)
-  | .fap f [] => some (.const f)
+  -- (what a constant of C's is, only C knows: no signature is given for it)
+  | .fap f [] => some (if c f then .call f [] else .const f)
   -- a read of an array's element, which it does not count
   | .fap "Array.getInternalBorrowed" [_, .var x, _, _] | .fap "Array.ugetBorrowed" [_, .var x, _, _] => some (.elem x)
   | .fap f ys => some (.call f (ys.map arg))
@@ -28,21 +30,21 @@ def expr (t : String) : IrOwnership.Expr → Option Expr
   | .str _ => some .leaf
   | .isShared x => some (.isShared x)
 mutual
-partial def body : IrOwnership.Body → Option Body
-  | .mk is t => return .mk (← is.mapM instr) (← term t)
-partial def instr : IrOwnership.Instr → Option Instr
-  | .vdecl x t e => return .vdecl x (isObj t) (← expr t e)
-  | .jdecl j ps b => return .jdecl j (ps.map param) (← body b)
+partial def body (c : String → Bool) : IrOwnership.Body → Option Body
+  | .mk is t => return .mk (← is.mapM (instr c)) (← term c t)
+partial def instr (c : String → Bool) : IrOwnership.Instr → Option Instr
+  | .vdecl x t e => return .vdecl x (isObj t) (← expr c t e)
+  | .jdecl j ps b => return .jdecl j (ps.map param) (← body c b)
   | .set x i y => some (.set x i (arg y))
   | .setTag x k => some (.setTag x k)
   | .uset x _ _ | .sset x _ _ _ _ => some (.sset x)
   | .inc x n _ _ => some (.inc x n)
   | .dec x n _ _ => some (.dec x n)
   | .del x => some (.del x)
-partial def term : IrOwnership.Term → Option Term
+partial def term (c : String → Bool) : IrOwnership.Term → Option Term
   | .case x _ as => return .case x (← as.mapM fun
-      | .ctor c b => return .ctor (kind c) c.isRef (← body b)
-      | .default b => return .default (← body b))
+      | .ctor k b => return .ctor (kind k) k.isRef (← body c b)
+      | .default b => return .default (← body c b))
   | .ret a => some (.ret (arg a))
   | .jmp j ys => some (.jmp j (ys.map arg))
   | .unreachable => some .unreachable
@@ -51,10 +53,44 @@ def fn (f : IrOwnership.Fn) : Option Fn := do
   return {
     sig := ⟨f.params.map param, isObj f.ret⟩
     callees := f.callees.filterMap fun (g, c) => match c with
-      | .code ps r _ | .extern ps r _ => if (IrOwnership.borrowedResult g).isSome then none else some (g, ⟨ps.map param, isObj r⟩)
+      | .code ps r _ | .extern ps r _ =>
+        if (IrOwnership.borrowedResult g).isSome || c matches .extern [] _ _ then none else some (g, ⟨ps.map param, isObj r⟩)
       | .unknown => none
-    body := ← body f.body }
+    body := ← body (fun g => match f.callees.lookup g with | some (.extern _ _ sym) => sym != "" | _ => false) f.body }
 end Dump
+
+/-- What the checker says of a function, as slean writes it. -/
+def verdict (g : IrOwnership.Fn) : String :=
+  if !g.stack.isEmpty || g.registers.isSome then "skip" else
+  match Dump.fn g with
+  | none => "skip"
+  | some fn => match explore fn with
+    | .error e => "no " ++ e
+    | .ok S => match certified fn S with
+      | .error e => "no " ++ e
+      | .ok () => "yes " ++ printCertificate S
+
+/-- Reads functions, each followed by what slean's checker says of it, and compares that with what this one says. -/
+def mainTie (as : List String) : IO UInt32 := do
+  let mut n := 0; let mut yes := 0; let mut no := 0; let mut skip := 0; let mut diff := 0
+  for f in as do
+    let h ← IO.FS.Handle.mk f .read
+    repeat
+      let l ← h.getLine
+      if l.isEmpty then break
+      let own := ((← h.getLine).dropEndWhile (· == '\n')).toString
+      if !own.startsWith "own " then IO.println s!"no verdict of slean's: {l.take 80}"; return 1
+      match IrOwnership.pFn.run ((l.dropEndWhile (· == '\n')).toString.splitOn " ") with
+      | .error e => IO.println s!"unreadable: {e}"; return 1
+      | .ok (g, _) =>
+        n := n + 1
+        let v := verdict g
+        if v.startsWith "yes" then yes := yes + 1 else if v.startsWith "no" then no := no + 1 else skip := skip + 1
+        if own != "own " ++ v then
+          diff := diff + 1
+          if diff ≤ 8 then IO.println s!"DIFFERENT {g.name}\n  slean: {(own.drop 4).toString.take 400}\n  Lean:  {v.take 400}"
+  IO.println s!"{n} functions: {yes} yes, {no} no, {skip} not in the proof; {diff} differ"
+  return if diff == 0 && yes > 0 then 0 else 1
 
 def mainOwn (as : List String) : IO UInt32 := do
   let mut yes := 0; let mut no : Std.HashMap String (Nat × String) := {}; let mut other := 0; let mut n := 0; let mut states := 0
