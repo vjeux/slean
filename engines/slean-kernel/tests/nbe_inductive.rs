@@ -104,6 +104,60 @@ fn a_nested_block_after_a_later_declaration_naming_its_constructor_is_accepted()
     }
 }
 
+/// spec 014 FR9: a constructor or recursor of an export that is not the one the kernel makes is rejected
+/// in the words of Lean's replay and in its order: the constructors first, each kind by the names' hashes
+/// (stock Lean v4.36.0's `leanchecker` says each line here). What the export says otherwise of the type, or
+/// leaves out, stock Lean works out itself: there the export is malformed, and nothing in it rejected.
+#[test]
+fn an_export_s_block_is_what_its_constructors_make() {
+    let (before, block) = NAMES_A_FIELD.trim_end().rsplit_once('\n').expect("lines");
+    let recs = {
+        let from = block.find("\"recs\":[").expect("recursors");
+        &block[from..block.find("],\"types\"").expect("types")]
+    };
+    // `T.b` called `T.mk`, whose hash is before `T.a`'s.
+    let mk = before.replace(
+        "\"in\":14,\"str\":{\"pre\":12,\"str\":\"b\"}",
+        "\"in\":14,\"str\":{\"pre\":12,\"str\":\"mk\"}",
+    );
+    let says = |before: &str, changes: &[(&str, &str)]| {
+        let mut block = block.to_string();
+        for (from, to) in changes {
+            assert_eq!(block.matches(from).count(), 1, "{from}");
+            block = block.replace(from, to);
+        }
+        let e = [1, 4].map(|n| check(&format!("{before}\n{block}\n"), n).expect_err("refused"));
+        assert_eq!(e[0].error.msg, e[1].error.msg);
+        (e[0].error.failure, e[0].error.msg.clone())
+    };
+    let ctor = ("\"numFields\":2", "\"numFields\":1");
+    let ctors = [("\"cidx\":0", "\"cidx\":2"), ("\"cidx\":1", "\"cidx\":3")];
+    let rec = ("\"numMinors\":2", "\"numMinors\":3");
+    let is_rec = ("\"isRec\":true", "\"isRec\":false");
+    for (before, changes, msg) in [
+        (before, &[ctor][..], "Invalid constructor T.b"),
+        (before, &[rec, is_rec], "Invalid recursor T.rec"),
+        (before, &[rec, ctor], "Invalid constructor T.b"),
+        (before, &ctors, "Invalid constructor T.a"),
+        (&mk, &ctors, "Invalid constructor T.mk"),
+    ] {
+        assert_eq!(says(before, changes), (Failure::Reject, msg.into()));
+    }
+    for (from, to) in [
+        is_rec,
+        ("\"isReflexive\":false", "\"isReflexive\":true"),
+        (
+            "\"numIndices\":0,\"numNested\":0",
+            "\"numIndices\":1,\"numNested\":0",
+        ),
+        ("\"numNested\":0", "\"numNested\":1"),
+        (recs, "\"recs\":["),
+    ] {
+        let (failure, msg) = says(before, &[(from, to)]);
+        assert_eq!(failure, Failure::Malformed, "{to}: {msg}");
+    }
+}
+
 /// spec 014 FR50: constructors of many fields, recursive ones among others and fields whose
 /// types name earlier fields, get the recursors Lean's kernel generates (the export's), at any
 /// number of threads: their fields are opened each with its domain instantiated once, and
