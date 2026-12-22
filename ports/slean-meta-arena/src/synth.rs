@@ -735,12 +735,13 @@ pub fn get_instances<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Ve
     // The local instances before the telescope adds its own (Lean reads them first).
     let locals: Vec<(NameId, ExprId)> = C::local_instances(chk).clone();
     // A class (an inductive type) applied: the telescope opens nothing and `whnf` leaves it as
-    // it is, so `isClass?` is its head.
+    // it is, so `isClass?` is its head. (`trace.Meta.whnf` prints that `whnf`.)
     let quick = {
         let h = chk.st.app_head(ty);
         match chk.st.expr_view(h) {
             ExprView::Const(c, _)
-                if C::is_class(chk, c)
+                if !chk.whnf_traced
+                    && C::is_class(chk, c)
                     && matches!(
                         chk.find_or_load_const(c).as_deref(),
                         Some(slean_term::decl::ConstantInfo::Induct(_))

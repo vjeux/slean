@@ -231,8 +231,19 @@ pub struct Scope {
 pub struct Decls {
     /// The variables, by their numbers.
     pub locals: FxHashMap<u32, LocalDecl>,
-    /// The metavariables' types and user names.
-    pub mvars: FxHashMap<ExprId, (ExprId, NameId)>,
+    /// The metavariables.
+    pub mvars: FxHashMap<ExprId, MVar>,
+}
+
+/// A metavariable of the engine's.
+#[derive(Clone, Copy, Debug)]
+pub struct MVar {
+    /// Its type.
+    pub ty: ExprId,
+    /// Its user name: a telescope's binder.
+    pub user_name: NameId,
+    /// `MetavarDecl.index`, the number it prints with.
+    pub index: u64,
 }
 
 /// How a node's body ended: ✅️, ❌️ or 💥️ (`ExceptToTraceResult`).
@@ -385,23 +396,32 @@ pub fn scope_of<C: ArenaCtx>(
                 let (Some(at), Some(d)) = (mctx.decl_index(x), mctx.decl(x)) else {
                     continue;
                 };
-                let (ty, name) = (d.ty, d.user_name);
-                let last = |d: &&crate::MVarDecl| d.user_name == name;
-                if name != NameId::ANONYMOUS
+                let (ty, user_name) = (d.ty, d.user_name);
+                let last = |d: &&crate::MVarDecl| d.user_name == user_name;
+                if user_name != NameId::ANONYMOUS
                     && let Some(d) = mctx.decls().iter().rev().find(last)
                 {
                     todo.push(d.term);
                 }
-                mvars.push((at, x));
-                let ty = match decls.mvars.get(&x) {
-                    Some(&(ty, _)) => ty,
-                    None => {
-                        let ty = crate::inst(chk, ty);
-                        decls.mvars.insert(x, (ty, name));
-                        ty
-                    }
-                };
-                todo.push(ty);
+                let mut d = decls.mvars.get(&x).copied();
+                let mut made = mctx.created_mvar_indices().iter().rev();
+                if d.is_none()
+                    && let Some(&(_, index, _)) = made.find(|(m, ..)| *m == x)
+                {
+                    let ty = crate::inst(chk, ty);
+                    let m = MVar {
+                        ty,
+                        user_name,
+                        index,
+                    };
+                    decls.mvars.insert(x, m);
+                    d = Some(m);
+                }
+                // (One the question came with is declared where the line is printed.)
+                if let Some(m) = d {
+                    mvars.push((at, x));
+                    todo.push(m.ty);
+                }
             }
             ExprView::App(f, a) => todo.extend([f, a]),
             ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => todo.extend([d, b]),

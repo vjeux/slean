@@ -97,6 +97,7 @@ struct MVar {
     id: MVarId,
     name: Name,
     ty: Expr,
+    index: lean_obj::Nat,
 }
 
 impl Decls {
@@ -131,14 +132,15 @@ impl Decls {
             (i, local)
         };
         let locals = decls.locals.into_iter().map(local).collect();
-        let mvar = |(x, (ty, user_name))| {
+        let mvar = |(x, d): (ExprId, slean_meta_arena::trace::MVar)| {
             let slean_term::ExprView::MVar(n) = chk.st.expr_view(x) else {
                 unreachable!("a metavariable")
             };
             let mvar = MVar {
                 id: MVarId::mk(name(n)),
-                name: name(user_name),
-                ty: expr(ty),
+                name: name(d.user_name),
+                ty: expr(d.ty),
+                index: lean_obj::Nat::from_u64(d.index),
             };
             (x, mvar)
         };
@@ -176,11 +178,12 @@ impl Decls {
     ) -> (MetavarContext, LocalContext) {
         use crate::data::vocab::local_context::{mk_let_decl, mk_local_decl};
         use crate::data::vocab::metavar_context::{add_expr_mvar_decl, find_decl_q};
+        use lean_types::lean::metavar_context::MetavarContextApi as _;
         let (mut mctx, base) = (mctx.clone(), lctx);
         for d in scope.mvars.iter().filter_map(|x| self.mvars.get(x)) {
             if find_decl_q(&mctx, &d.id).get().is_none() {
                 mctx = add_expr_mvar_decl(
-                    mctx,
+                    mctx.with_mvar_counter(d.index.clone()),
                     d.id.clone(),
                     d.name.clone(),
                     base.clone(),
