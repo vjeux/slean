@@ -690,7 +690,7 @@ fn sharing_versions_and_integers_answer() {
         };
         assert_eq!(
             text(lean_get_githash(lean_box(0))),
-            "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+            "eb6cafb7290e8bd5f2937522d8d804f58f02bafc"
         );
         assert_eq!(text(lean_internal_get_build_type(lean_box(0))), "Release");
         assert_eq!(lean_libuv_version(lean_box(0)), lean_box(0x013000));
