@@ -54,6 +54,22 @@ pub(crate) fn toolchain(root: &Path) -> Result<PathBuf, String> {
     Ok(toolchain)
 }
 
+/// What the kernel's checks need of the machine and do not find: stock Lean, Lean's own sources, clippy.
+/// The lander asks before each round, so that a machine that lacks one never blames a branch (Dec 21).
+pub(crate) fn missing(root: &Path) -> Option<String> {
+    let clippy = || {
+        Command::new("cargo")
+            .args(["clippy", "--version"])
+            .current_dir(root)
+            .output()
+            .is_ok_and(|o| o.status.success())
+    };
+    crate::util::lean_sysroot()
+        .err()
+        .or_else(|| lean_sources(root).err())
+        .or_else(|| (!clippy()).then(|| "no `cargo clippy`".to_string()))
+}
+
 /// Lean's own sources at `target/lean4`: there already, or linked to the oracle's checkout.
 fn lean_sources(root: &Path) -> Result<(), String> {
     let at = root.join("target/lean4");

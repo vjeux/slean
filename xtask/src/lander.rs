@@ -1222,8 +1222,72 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
             return attempt(dir, rest);
         }
     }
-    let (a, b) = (set[..half].to_vec(), set[half..].to_vec());
-    attempt(dir, a) + attempt(dir, b)
+    let halves = [set[..half].to_vec(), set[half..].to_vec()];
+    in_turn(halves, || waits_first(dir, &set), |part| attempt(dir, part))
+}
+
+/// Lands the parts of a failed union one after the other, `land` each, until `first` names a branch
+/// that lands before them (spec 004 FR20): the rest is tried again after it.
+fn in_turn<T>(
+    parts: impl IntoIterator<Item = T>,
+    first: impl Fn() -> Option<String>,
+    mut land: impl FnMut(T) -> usize,
+) -> usize {
+    let mut landed = 0;
+    for part in parts {
+        if let Some(h) = first() {
+            println!("lander: the split stops for {h} (lander-first.txt)");
+            break;
+        }
+        landed += land(part);
+    }
+    landed
+}
+
+/// The branch out of `set` that is ready and lands first, asked of the origin now.
+fn waits_first(dir: &Path, set: &[&Branch]) -> Option<String> {
+    let all = ready(dir).ok()?;
+    let (first, held) = (read_list("lander-first.txt"), read_list("lander-hold.txt"));
+    let b = first_of(&all, &first, &held)?;
+    (!set.iter().any(|s| s.holder == b.holder)).then(|| b.holder.clone())
+}
+
+/// spec 004 FR20: the branch of `all` that `first` names earliest and `held` does not.
+fn first_of<'a>(all: &'a [Branch], first: &[String], held: &[String]) -> Option<&'a Branch> {
+    first
+        .iter()
+        .filter(|h| !held.contains(h))
+        .find_map(|h| all.iter().find(|b| &b.holder == h))
+}
+
+/// The holders `~/.cache/slean/<name>` lists, one a line, `#` starting a comment (spec 004 FR20).
+fn read_list(name: &str) -> Vec<String> {
+    std::env::var_os("HOME")
+        .and_then(|h| {
+            std::fs::read_to_string(std::path::PathBuf::from(h).join(".cache/slean").join(name))
+                .ok()
+        })
+        .unwrap_or_default()
+        .lines()
+        .map(|l| l.split('#').next().unwrap_or("").trim().to_string())
+        .filter(|l| !l.is_empty())
+        .collect()
+}
+
+/// spec 004 FR66: the branches of `all` that wait because this machine lacks something the kernel's
+/// checks need (`missing`): those whose files, asked of `files`, touch the kernel.
+fn without_kernel_checks(
+    all: &[Branch],
+    missing: Option<&str>,
+    files: impl Fn(&Branch) -> String,
+) -> Vec<String> {
+    if missing.is_none() {
+        return vec![];
+    }
+    all.iter()
+        .filter(|b| touches_kernel(&files(b)))
+        .map(|b| b.holder.clone())
+        .collect()
 }
 
 /// `cargo xtask lander [--once]`: the loop, run in a warm persistent checkout (its target
@@ -1236,18 +1300,6 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
     let terms = refused_terms().map_err(|e| format!("lander: {e}"))?;
     // spec 004 FR19: target/lander-status.txt every 30 s, the lander-status branch on change.
     status_thread(dir.clone());
-    let read_list = |name: &str| -> Vec<String> {
-        std::env::var_os("HOME")
-            .and_then(|h| {
-                std::fs::read_to_string(std::path::PathBuf::from(h).join(".cache/slean").join(name))
-                    .ok()
-            })
-            .unwrap_or_default()
-            .lines()
-            .map(|l| l.split('#').next().unwrap_or("").trim().to_string())
-            .filter(|l| !l.is_empty())
-            .collect()
-    };
     loop {
         // One attempt per pass, then a fresh snapshot of the ready branches (spec 004 FR19: a
         // branch arriving during a long build no longer waits for a whole cycle).
@@ -1259,6 +1311,15 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
                 // Also the branches waiting because main itself failed them (spec 004 FR20).
                 let mut held = read_list("lander-hold.txt");
                 held.extend(main_held(&dir));
+                // Nor a change of the kernel, where the machine cannot check it (spec 004 FR66).
+                let missing = crate::tcb::missing(&dir);
+                held.extend(without_kernel_checks(&all, missing.as_deref(), |b| {
+                    let range = format!("origin/main...{}", b.tip);
+                    git(&dir, &["diff", "--name-only", &range]).map_or(String::new(), |r| r.1)
+                }));
+                if let Some(why) = &missing {
+                    println!("lander: the kernel's checks cannot run here: {why}");
+                }
                 let first = read_list("lander-first.txt");
                 let held_now: Vec<String> = all
                     .iter()
@@ -1284,6 +1345,7 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
                     let s = s.get_or_insert_with(Status::default);
                     s.ready = set.iter().map(|b| b.holder.clone()).collect();
                     s.held = held_now.clone();
+                    s.kernel_checks = missing.clone();
                 }
                 println!(
                     "lander: {} ready branch(es): {}{}",
@@ -1299,10 +1361,7 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
                     }
                 );
                 if !set.is_empty() {
-                    let n = if let Some(b) = first
-                        .iter()
-                        .find_map(|h| set.iter().find(|b| &b.holder == h))
-                    {
+                    let n = if let Some(b) = first_of(&set, &first, &held) {
                         println!("lander: {} first (lander-first.txt)", b.holder);
                         attempt(&dir, vec![b])
                     } else if let Some(b) = set.iter().find(|b| docs_only(&dir, b)) {
@@ -1599,6 +1658,8 @@ pub fn is_doc_path(p: &str) -> bool {
 struct Status {
     ready: Vec<String>,
     held: Vec<String>,
+    /// What the kernel's checks lack on this machine (spec 004 FR66).
+    kernel_checks: Option<String>,
     set: Vec<String>,
     phase: String,
     since: u64,
@@ -1653,6 +1714,11 @@ fn status_text(dir: &Path) -> String {
     ));
     if !s.held.is_empty() {
         t.push_str(&format!("held: {}\n", s.held.join(", ")));
+    }
+    if let Some(why) = &s.kernel_checks {
+        t.push_str(&format!(
+            "the kernel's checks cannot run here, so its branches wait: {why}\n"
+        ));
     }
     if s.set.is_empty() {
         t.push_str("attempting: nothing\n");
@@ -1948,6 +2014,63 @@ fn main_held(dir: &Path) -> Vec<String> {
 
 #[cfg(test)]
 mod main_fault_tests {
+    fn branch(holder: &str) -> super::Branch {
+        super::Branch {
+            holder: holder.to_string(),
+            tip: format!("tip-{holder}"),
+            time: 0,
+        }
+    }
+
+    /// spec 004 FR20: of the ready branches the one `lander-first.txt` names earliest goes first, but
+    /// for one that waits in `lander-hold.txt`; with none of them ready, none does.
+    #[test]
+    fn the_first_list_picks_the_earliest_ready_branch_that_is_not_held() {
+        let all = [branch("a"), branch("b"), branch("c")];
+        let list = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        let pick = |first: &[&str], held: &[&str]| {
+            super::first_of(&all, &list(first), &list(held)).map(|b| b.holder.clone())
+        };
+        assert_eq!(pick(&["x", "c", "a"], &[]).as_deref(), Some("c"));
+        assert_eq!(pick(&["x", "c", "a"], &["c"]).as_deref(), Some("a"));
+        assert_eq!(pick(&["x"], &[]), None);
+        assert_eq!(pick(&[], &[]), None);
+    }
+
+    /// spec 004 FR20: the halves of a failed union stop for a branch that lands first, and what has
+    /// landed counts; with none waiting, every half is tried (positive control).
+    #[test]
+    fn a_split_stops_for_a_branch_that_lands_first() {
+        let tried = std::cell::RefCell::new(vec![]);
+        let land = |n: usize| {
+            tried.borrow_mut().push(n);
+            n
+        };
+        assert_eq!(super::in_turn([1, 2], || None, land), 3);
+        assert_eq!(*tried.borrow(), [1, 2]);
+        tried.borrow_mut().clear();
+        let first = || (!tried.borrow().is_empty()).then(|| "fix".to_string());
+        assert_eq!(super::in_turn([1, 2], first, land), 1);
+        assert_eq!(*tried.borrow(), [1]);
+    }
+
+    /// spec 004 FR66: on a machine that lacks what the kernel's checks need, the branches that touch
+    /// the kernel wait and no other does; on one that lacks nothing, none waits (positive control).
+    #[test]
+    fn a_kernel_change_waits_for_a_machine_that_can_check_it() {
+        let all = [branch("kernel"), branch("bridge"), branch("lake")];
+        let files = |b: &super::Branch| {
+            let f = match b.holder.as_str() {
+                "kernel" => "engines/slean-kernel/src/lib.rs",
+                "bridge" => "README.md\nports/slean-kernel-lean/src/nbe_bridge.rs",
+                _ => "ports/slean-lake/src/lib.rs",
+            };
+            f.to_string()
+        };
+        let waiting = super::without_kernel_checks(&all, Some("no Lean sources"), files);
+        assert_eq!(waiting, ["kernel", "bridge"]);
+        assert!(super::without_kernel_checks(&all, None, files).is_empty());
+    }
 
     /// spec 004 FR32, spec 036 FR7: the vendored Lean sources' lines and names are left out of the
     /// deny check only while `stdlib/` is, at the submitted commit, the tree of the pinned digest:

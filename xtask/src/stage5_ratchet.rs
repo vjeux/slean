@@ -194,7 +194,7 @@ fn refused_growth(rows: &[(String, u64)], g: &[i64], allow: Allow) -> Vec<String
         }
         if is_total(rows, p) {
             out.push(format!(
-                "{p}: {grew} more lines than its base (Stage 4–5's total never grows, but for a correctness fix: a `Soundness-Fix:` or `Correctness-Fix:` line in its commit message)"
+                "{p}: {grew} more lines than its base (Stage 4–5's total never grows. If this fixes a wrong answer, do not trim it to fit: add a `Correctness-Fix: <short key>` or `Soundness-Fix: <id>` line to its commit message)"
             ));
         } else if allow == Allow::Nothing {
             out.push(format!(
