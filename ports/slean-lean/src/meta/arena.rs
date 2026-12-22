@@ -3405,7 +3405,7 @@ fn unfold_default(
     };
     let m = chk.ctx.acfg.can_unfold_at_matcher;
     let x = MetaCtx::with_transparency(chk, T::Instances, m, |chk| chk.whnf(x))?;
-    let Some(r) = project_core(chk, x, i) else {
+    let Some(r) = chk.project_core(x, i)? else {
         return Ok(Delta::To(e1));
     };
     let r = chk.st.mk_apps(r, &rargs);
@@ -3449,29 +3449,11 @@ fn unfold_proj_inst(
     };
     let m = chk.ctx.acfg.can_unfold_at_matcher;
     let x = MetaCtx::with_transparency(chk, T::Instances, m, |chk| chk.whnf(x))?;
-    let Some(r) = project_core(chk, x, i) else {
+    let Some(r) = chk.project_core(x, i)? else {
         return Ok(None);
     };
     let r = chk.st.mk_apps(r, &args);
     Ok(Some(head_beta(chk, r)))
-}
-
-/// `projectCore? e i`: the `i`th field of the constructor application `e`.
-fn project_core(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-    i: u32,
-) -> Option<ExprId> {
-    let mut args = Vec::new();
-    let f = chk.st.app_spine(e, &mut args);
-    let TExprView::Const(k, _) = chk.st.expr_view(f) else {
-        return None;
-    };
-    let info = chk.find_or_load_const(k)?;
-    let slean_term::decl::ConstantInfo::Ctor(ctor) = &*info else {
-        return None;
-    };
-    args.get(ctor.num_params as usize + i as usize).copied()
 }
 
 /// `f` applied to `args`, the leading `fun`s instantiated (`Expr.betaRev`, peeling `MData` when
@@ -4442,7 +4424,7 @@ fn reduce_matcher_question(
 }
 
 /// `reduceProj? e` on the checker: a projection of a term that reduces (`whnf`) to a constructor
-/// application, its field (`projectCore?`).
+/// application or a literal, its field (`projectCore?`).
 fn reduce_proj_question(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
@@ -4451,7 +4433,7 @@ fn reduce_proj_question(
         return Ok(None);
     };
     let w = chk.whnf(x)?;
-    Ok(project_core(chk, w, i))
+    chk.project_core(w, i)
 }
 
 /// A native question on `e` that answers `some` term or `none` (spec 027 FR42).

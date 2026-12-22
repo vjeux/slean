@@ -2829,7 +2829,17 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.reduce_proj_core(c, sname, idx)
     }
 
-    fn reduce_proj_core(&mut self, mut c: ExprId, sname: NameId, idx: u32) -> R<Option<ExprId>> {
+    fn reduce_proj_core(&mut self, c: ExprId, sname: NameId, idx: u32) -> R<Option<ExprId>> {
+        self.field_of(c, Some(sname), idx)
+    }
+
+    /// Meta's `projectCore? c idx`: the field of the constructor application `c`, or of the one a
+    /// string literal is (`toCtorIfLit`).
+    pub fn project_core(&mut self, c: ExprId, idx: u32) -> R<Option<ExprId>> {
+        self.field_of(c, None, idx)
+    }
+
+    fn field_of(&mut self, mut c: ExprId, of: Option<NameId>, idx: u32) -> R<Option<ExprId>> {
         if self.kind(c) == ExprKind::StrLit {
             if !self.builtins().string_expand {
                 return decline(STRING_EXPANSION);
@@ -2848,7 +2858,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let ConstantInfo::Ctor(mk_val) = &*info else {
             return Ok(None);
         };
-        if mk_val.induct != sname {
+        if of.is_some_and(|sname| mk_val.induct != sname) {
             return Ok(None);
         }
         let i = mk_val.num_params as usize + idx as usize;
