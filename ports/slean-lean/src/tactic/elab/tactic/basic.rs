@@ -425,18 +425,8 @@ pub fn mk_tactic_info(
 /// now.
 pub fn mk_initial_tactic_info(t: &mut TacticM<'_>, stx: &Syntax) -> lean_obj::Obj {
     use lean_obj::Value;
-    // `meta.mctx` is not cloned (which pins it to `rc >= 2` and forces copy-on-write during the
-    // tactic) when info trees are disabled. `get_unsolved_goals` MUST still run because it prunes
-    // solved goals.
-    // On >= v4.37, stock `evalTactic` may call this function while omitting unused `Core.State`
-    // (`x8`), so avoid reading `core(t)` there (defense in depth, spec 036 FR4).
+    let mctx_before = meta(t).with_mctx_ref(|mctx| mctx.clone());
     let goals_before = get_unsolved_goals(t);
-    let info_disabled = !core(t).with_state(|s| s.info_state().enabled());
-    let mctx_before = if info_disabled {
-        crate::core::rt::imports::metavar_context_default()
-    } else {
-        meta(t).with_mctx_ref(|mctx| mctx.clone())
-    };
     let stx = stx.clone();
     lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(
         0,
@@ -593,14 +583,11 @@ pub fn with_tactic_info_context<R>(
     stx: &Syntax,
     x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
 ) -> TacticResult<R> {
-    // `mctxBefore` is not captured when info trees are disabled, so that `meta.mctx` stays exclusive
-    // (`rc == 1`) throughout the tactic.
-    // `get_unsolved_goals` MUST still run because it prunes solved goals from `t.state.goals`.
+    // (which also takes the solved goals off the list)
     let goals_before = get_unsolved_goals(t);
+    // With info trees off nobody reads `mctxBefore`: `meta.mctx` stays exclusive during the tactic.
     if !core(t).with_state(|s| s.info_state().enabled()) {
-        let r = x(t)?;
-        let _ = get_unsolved_goals(t);
-        return Ok(r);
+        return x(t);
     }
     let mctx_before = meta(t).with_mctx_ref(|mctx| mctx.clone());
     let stx = stx.clone();

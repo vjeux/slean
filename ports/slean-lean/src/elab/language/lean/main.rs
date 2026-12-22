@@ -1211,26 +1211,8 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
             cmd_state.code_quality_entry_tasks().clone(),
         ),
     );
-    // report info tree when relevant tasks are finished (spec 023 FR8: resolve directly when
-    // InfoTree elision left `trees` empty and no lazy holes exist, avoiding a task spawn and
-    // guarding `get_bang(trees, 0)` against out-of-bounds panics).
-    use slean_rt::containers::PersistentHashMapExt as _;
-    let no_trees = cmd_state.info_state().trees().size().to_small() == Some(0);
-    let no_lazy = cmd_state.info_state().lazy_assignment().is_empty();
-    if no_trees && no_lazy {
-        resolve(
-            &finished_promise,
-            lean_types::lean::language::basic::SnapshotLeaf::mk(snapshot(
-                &PARSE_CMD_DESC,
-                crate::elab::language::basic::of_message_log(
-                    crate::lean_globals::lean::message::EMPTY.get().clone(),
-                ),
-                LOption::none(),
-                empty_traces(),
-                false,
-            )),
-        );
-    } else {
+    // report info tree when relevant tasks are finished
+    {
         let k = Closure::from_fn_with(
             vec![
                 ctx.clone().into_obj(),
@@ -1249,9 +1231,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
                 let info_st =
                     lean_types::lean::elab::info_tree::types::InfoState::cast_ref(&args[0]);
                 let mut msg_log = crate::lean_globals::lean::message::EMPTY.get().clone();
-                let info_tree_q = if info_st.trees().size().to_small() == Some(0) {
-                    LOption::none()
-                } else {
+                let info_tree_q = {
                     let info_tree = crate::data::data::persistent_array::get_bang(
                         crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE
                             .get(),
