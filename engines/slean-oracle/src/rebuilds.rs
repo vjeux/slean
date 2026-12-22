@@ -71,7 +71,19 @@ use std::time::Duration;
 const STEP_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Bump when a run records something else, so that no cached result of the old way is reused.
-const VERSION: u64 = 26;
+const VERSION: u64 = 27;
+
+/// `text` with each of the directories `paths` as its word: under the path given, and under its real
+/// one, which a program that asks where it is gets when a link leads there.
+fn without_paths(text: &str, paths: &[(&Path, &str)]) -> String {
+    let mut text = text.to_string();
+    for &(path, word) in paths {
+        for p in path.canonicalize().into_iter().chain([path.to_path_buf()]) {
+            text = text.replace(&*p.to_string_lossy(), word);
+        }
+    }
+    text
+}
 
 /// Stock Lean's directory: a name as long as each form's of slean's ([`Form::directory`]), so that a
 /// path written into a module file can be rewritten to the other side's.
@@ -619,8 +631,7 @@ impl Side<'_> {
 
     fn without_paths(&self, text: &str) -> String {
         let toolchain = self.bin.parent().unwrap_or(&self.bin);
-        text.replace(&*self.dir.to_string_lossy(), "<dir>")
-            .replace(&*toolchain.to_string_lossy(), "<toolchain>")
+        without_paths(text, &[(&self.dir, "<dir>"), (toolchain, "<toolchain>")])
     }
 
     /// Everything looked at after a build of the workspace `root`: `modules` are those there are and
@@ -1737,6 +1748,22 @@ mod tests {
     const TEXT: &str = "What it is about.\n\n--! file Adv/A.lean\ndef a := 10\n\n--! file Main.lean\nimport Adv.A\n--! probe\n#eval a\n\
         --! step a := 20\n--! edit Adv/A.lean: := 10 ==> := 20\\ndef b := 1\n--! step again\n--! step gone\n--! fails\n--! keep-times\n--! wait 3\n--! toolchain other\n\
         --! delete Main.lean\n--! file Adv/B.lean\nimport Adv.A\n--! root two\n--! clean\n";
+
+    /// spec 040 FR93: a directory given through a link is the same in what the two sides print: stock
+    /// Lean's `lake` names itself by its real path, slean's by the one it was called with.
+    #[cfg(unix)]
+    #[test]
+    fn a_directory_behind_a_link_is_named_as_one_word() {
+        let dir = std::env::temp_dir().join(format!("slean-rebuilds-{}", std::process::id()));
+        let (real, link) = (dir.join("real"), dir.join("link"));
+        std::fs::create_dir_all(&real).unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let of = |bin: &Path| format!("`{}/bin/lake setup-file` failed", bin.display());
+        let paths = [(link.as_path(), "<toolchain>")];
+        let words = [&link, &real].map(|p| without_paths(&of(p), &paths));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(words, ["`<toolchain>/bin/lake setup-file` failed"; 2]);
+    }
 
     /// spec 040 FR93: a scenario's files, edits (the old text exactly once), deletions and steps.
     #[test]
