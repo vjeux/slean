@@ -444,6 +444,43 @@ fn through(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>
     Ok(messages(&again.out, dir))
 }
 
+/// spec 015 FR18: two libraries with a link argument, each with functions of `Std.Time` that slean's program
+/// lacks and compiles for it, from code that both need.
+const TWO_PLUGINS: &[(&str, &str)] = &[
+    (
+        "lakefile.toml",
+        "name = \"two\"\ndefaultTargets = [\"Both\"]\n\n[[lean_lib]]\nname = \"First\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"Second\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"Both\"\n\n[[lean_lib]]\nname = \"One\"\n",
+    ),
+    ("lean-toolchain", crate::util::TOOLCHAIN_FILE),
+    (
+        "First.lean",
+        "import Std.Time\nopen Std.Time\ndef first (s : String) : String :=\n  match DateTime.fromISO8601String s with\n  | .ok d => d.toHTTPDateString\n  | .error e => e\n",
+    ),
+    (
+        "Second.lean",
+        "import Std.Time\nopen Std.Time\ndef second (s : String) : String :=\n  match DateTime.fromRFC822String s with\n  | .ok d => d.toRFC850String\n  | .error e => e\n",
+    ),
+    (
+        "Both.lean",
+        "import First\nimport Second\n#eval first \"2024-01-02T03:04:05Z\"\n#eval second \"Tue, 02 Jan 2024 03:04:05 +0000\"\n",
+    ),
+    (
+        "One.lean",
+        "import Second\n#eval second \"Tue, 02 Jan 2024 03:04:05 +0000\"\n",
+    ),
+];
+
+/// The messages of [`TWO_PLUGINS`]'s modules: that of a file that loads both libraries, then that of one that loads
+/// the second alone, in a process of its own.
+fn two_plugins(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
+    build_package(dir, TWO_PLUGINS, ".", lake, env)?;
+    let cache = dir.join(".cache");
+    let mut env = env.to_vec();
+    env.push(("XDG_CACHE_HOME", &cache));
+    let said = run_in(dir, lake, &["build", "Both", "One"], &env)?;
+    Ok(messages(&said.out, dir))
+}
+
 /// spec 015 FR21: a precompiled library of pure Lean that imports a dependency's library with C code, which
 /// is not precompiled itself. Lean's build links the dependency's shared library into the precompiled
 /// one, so that its C functions run for whoever imports that.
@@ -561,10 +598,11 @@ pub fn run(args: &Args) -> Result<(), String> {
     // Lean through another, with each lake.
     let slean_env = [("LEAN_SYSROOT", sysroot.as_path())];
     type Values = fn(&Path, &Path, &[(&str, &Path)]) -> Result<Vec<String>, String>;
-    let packages: [(&str, &str, Values); 3] = [
+    let packages: [(&str, &str, Values); 4] = [
         ("initializers' order", "initorder", initializers),
         ("the same, in memory", IN_MEMORY, initializers_in_memory),
         ("Lean through another", "through", through),
+        ("one of two plugins", "plugins", two_plugins),
     ];
     for (what, dir, values) in packages {
         let mine = values(&scratch.join(format!("{dir}-slean")), &lake, &slean_env);

@@ -1505,31 +1505,6 @@ fn identity(pack: &Pack, row: u32) -> String {
     }
 }
 
-/// spec 015 FR18, spec 017 FR50: slean-ir's IR hash of the module part file at `path` when a pack
-/// holds it and the file system does not: Lake's hash (`computeBinFileHash` of the bytes `lean -o`
-/// saved, the pack's `PartHashes` record) of the module's `.ir` part (the module
-/// system's IR) when `path`'s extension replaced by `ir` names a part of the same module, else of
-/// the part `path` names, else, in a pack without Lake's records, `pk` and its
-/// [`held_part_identity`]. The pack is looked up once.
-pub fn held_ir_hash(path: &std::path::Path) -> Option<String> {
-    let (pack, row, level) = part_holder(path)?;
-    let hashes = part_hashes_of(&pack, row);
-    let hash = |suffix: &str| {
-        let hashes = hashes.as_ref()?;
-        hashes.iter().find_map(|&(s, h)| (s == suffix).then_some(h))
-    };
-    let stem = |p: &std::path::Path| {
-        p.to_str()
-            .and_then(part_stem)
-            .map(|(stem, _)| stem.to_owned())
-    };
-    let ir = (stem(&path.with_extension("ir")) == stem(path)).then(|| hash(".ir"));
-    let found = ir
-        .flatten()
-        .or_else(|| hash(PART_FILE_SUFFIXES[usize::from(level)]));
-    Some(found.map_or_else(|| format!("pk{}", identity(&pack, row)), |h| h.to_string()))
-}
-
 /// The module part files' suffixes, by level (a module pack `X.slean` stands for level 0).
 const PART_FILE_SUFFIXES: [&str; 5] = [
     ".olean",

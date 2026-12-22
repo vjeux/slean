@@ -2376,31 +2376,6 @@ pub fn build_id() -> &'static str {
     ID.get_or_init(|| blake3::hash(compiler_key().as_bytes()).to_hex()[..16].to_string())
 }
 
-/// The current IR hash of the module file `ir`: Lake's `<ir>.hash` (16 hex digits), else a hash
-/// of the file's contents (the toolchain's own modules have no `.hash` files), else, for a module
-/// a pack holds and no file on disk (spec 017 FR54: the Lean core's `core.slean`), Lake's hash of
-/// the part as the pack records it, else, in a pack without Lake's records (the core's), the holding
-/// pack's identity, which changes with the module (slean-pack's `held_ir_hash`, which looks the
-/// pack up once).
-pub fn ir_hash(ir: &Path) -> Result<String, String> {
-    let mut h = ir.as_os_str().to_owned();
-    h.push(".hash");
-    if let Ok(s) = std::fs::read_to_string(&h) {
-        return Ok(s.trim().to_string());
-    }
-    let bytes = match std::fs::read(ir) {
-        Ok(b) => b,
-        Err(e) => {
-            let held = slean_pack::adapter::held_ir_hash(ir);
-            return held.ok_or_else(|| format!("{}: {e}", ir.display()));
-        }
-    };
-    use std::hash::Hasher;
-    let mut f = crate::code::FxHasher::default();
-    f.write(&bytes);
-    Ok(format!("fx{:016x}", f.finish()))
-}
-
 #[cfg(test)]
 mod tests {
     /// spec 015 FR82: a closed term is one whatever macro scopes its name has: its own, or those of the

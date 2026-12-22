@@ -270,6 +270,15 @@ pub fn build(
 /// What the name of an executable's shim starts with (its key follows, [`shim_name`]).
 pub const EXE_SHIM: &str = "SleanExeShim";
 
+/// What the name of a plugin's shim starts with.
+const PLUGIN_SHIM: &str = "SleanPluginShim";
+
+/// Whether the library `file` is a plugin's shim.
+pub fn is_a_plugins(file: &Path) -> bool {
+    let name = file.file_name().and_then(|n| n.to_str());
+    name.is_some_and(|n| n.starts_with(PLUGIN_SHIM))
+}
+
 /// The name an executable's shim gives its module initializer, which slean's `lean_initialize`
 /// runs once Lean is initialized (spec 035 FR10).
 pub const EXE_SHIM_INIT: &str = "slean_exe_shim_initialize";
@@ -349,11 +358,7 @@ fn build_for(
     key: &crate::jit::seal::Key,
     exe: Option<&[String]>,
 ) -> Result<Option<(PathBuf, Name)>, String> {
-    let prefix = if exe.is_some() {
-        EXE_SHIM
-    } else {
-        "SleanPluginShim"
-    };
+    let prefix = if exe.is_some() { EXE_SHIM } else { PLUGIN_SHIM };
     let Some(name) = shim_name(undefined, search_path, has, prefix)? else {
         return Ok(None);
     };
@@ -393,6 +398,18 @@ fn build_for(
     Ok(Some((lib, name)))
 }
 
+/// What tells a module's file `file` from any other: the BLAKE3 hash of its bytes, or, for one that is in
+/// a pack and no file, `pk` and what tells the pack from any other.
+fn file_identity(file: &Path) -> Result<String, String> {
+    let held = |e| {
+        let pack = slean_pack::adapter::held_part_identity(file);
+        pack.map(|id| format!("pk{id}"))
+            .ok_or_else(|| format!("{}: {e}", file.display()))
+    };
+    let bytes = std::fs::read(file);
+    bytes.map_or_else(held, |b| Ok(blake3::hash(&b).to_hex().to_string()))
+}
+
 /// What the IR a shim is compiled from is, for its name: the identity of the pack that holds the
 /// toolchain's modules (it changes with any of them), or, in a toolchain of loose files, the hash of
 /// the IR of every module `roots` import, directly or not. Without it, a shim compiled from one
@@ -402,9 +419,7 @@ fn ir_identity(roots: &[Name], search_path: &[PathBuf]) -> Result<String, String
         let files = search_path
             .iter()
             .map(|d| crate::load::module_file(d, m, ext));
-        files
-            .map(|p| crate::jit::aot::ir_hash(&p))
-            .find(Result::is_ok)
+        files.map(|p| file_identity(&p)).find(Result::is_ok)
     };
     let ir = |m: &Name| {
         of(m, "ir")

@@ -737,28 +737,24 @@ fn a_module_written_into_a_directory_a_compaction_pruned_is_written() {
     let _ = std::fs::remove_dir_all(&lib);
 }
 
-/// spec 015 FR18, spec 017 FR50: slean-ir's IR hash of a module a pack holds (`held_ir_hash`) is Lake's
-/// hash of the part: the same in the module's own pack and once that pack is compacted into its package
-/// pack, whose identity (`held_part_identity`) changes with the compaction.
+/// spec 015 FR18, spec 017 FR54: what identifies a module part that a pack holds (`held_part_identity`)
+/// changes when the module's own pack is compacted into its package pack.
 #[test]
-fn a_held_parts_hash_survives_compaction_into_its_package_pack() {
-    let lib = tmp_dir("held-hash");
-    let (a_bytes, a_hash) = make_module_pack("Pkg.A", 1, None, None);
-    let (b_bytes, b_hash) = make_module_pack("Pkg.B", 2, None, None);
+fn a_held_part_is_another_once_its_pack_is_compacted() {
+    let lib = tmp_dir("held-part");
     std::fs::create_dir_all(lib.join("Pkg")).unwrap();
-    std::fs::write(lib.join("Pkg/A.slean"), &a_bytes).unwrap();
-    std::fs::write(lib.join("Pkg/B.slean"), &b_bytes).unwrap();
-    let a = lib.join("Pkg/A.olean");
-    let b = lib.join("Pkg/B.olean");
-    let loose = adapter::held_part_identity(&a).unwrap();
-    assert_eq!(adapter::held_ir_hash(&a), Some(a_hash.to_string()));
-
+    for (name, n) in [("A", 1), ("B", 2)] {
+        let (bytes, _) = make_module_pack(&format!("Pkg.{name}"), n, None, None);
+        std::fs::write(lib.join(format!("Pkg/{name}.slean")), &bytes).unwrap();
+    }
+    let identities =
+        || ["A", "B"].map(|m| adapter::held_part_identity(&lib.join(format!("Pkg/{m}.olean"))));
+    let loose = identities();
     let stats = local_pack::compact_package(&lib, "Pkg", &[], &Records::new()).unwrap();
     assert_eq!(stats.overlays_compacted, 2);
-    assert!(!lib.join("Pkg/A.slean").exists());
-    assert_eq!(adapter::held_ir_hash(&a), Some(a_hash.to_string()));
-    assert_ne!(adapter::held_part_identity(&a).unwrap(), loose);
-    assert_eq!(adapter::held_ir_hash(&b), Some(b_hash.to_string()));
+    let compacted = identities();
+    let all: std::collections::BTreeSet<_> = loose.iter().chain(&compacted).flatten().collect();
+    assert_eq!(all.len(), 4, "{loose:?} {compacted:?}");
     let _ = std::fs::remove_dir_all(&lib);
 }
 

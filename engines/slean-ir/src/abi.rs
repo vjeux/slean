@@ -584,9 +584,12 @@ fn dynamic_symbol(name: &str) -> *mut c_void {
 
 /// spec 015 FR18: whether a library loaded now can bind `name`: the dynamic linker's definition
 /// (`dlsym(RTLD_DEFAULT)`), whatever [`lookup_symbol`] answers from the functions slean-ir
-/// compiled and registered in this process, which are in no symbol table a library sees.
+/// compiled and registered in this process, which are in no symbol table a library sees. One in the
+/// shim of a library loaded before counts as none: the next process may not have that library.
 pub fn bindable(name: &str) -> bool {
-    !dynamic_symbol(name).is_null()
+    let p = dynamic_symbol(name);
+    let in_a_shim = || object_of(p).is_some_and(|(file, _)| crate::jit::shim::is_a_plugins(&file));
+    !p.is_null() && (in_executable(p as usize) || !in_a_shim())
 }
 
 /// Loads the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`, as Lean's `loadDynlib`),
