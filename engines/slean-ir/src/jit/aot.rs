@@ -375,6 +375,7 @@ impl Jit {
                                 sig.params.extend((0..n).map(|_| AbiParam::new(types::I64)));
                             }
                             sig.returns.push(AbiParam::new(types::I64));
+                            self.means(&bsym, false);
                             let func = self.declare_import(&bsym, &sig)?;
                             return Ok(Callee::Boxed { func, decl });
                         }
@@ -383,6 +384,7 @@ impl Jit {
                         }
                     }
                     let sig = self.signature(&decl, true);
+                    self.means(sym, false);
                     let func = self.declare_import(sym, &sig)?;
                     return Ok(Callee::Direct {
                         func,
@@ -407,6 +409,7 @@ impl Jit {
         {
             return Ok(Callee::Lazy { sym, decl });
         }
+        self.means_exported(f, &sym);
         let sig = self.signature(&decl, false);
         let func = self.declare_import(&sym, &sig)?;
         Ok(Callee::Direct {
@@ -1108,6 +1111,8 @@ fn compile_module_with(
         stack_ctors: Default::default(),
         stack_checks: Default::default(),
         alloc_charges: Default::default(),
+        meant: Default::default(),
+        two_meanings: None,
         cells: Default::default(),
     };
     let mut stats = Stats::default();
@@ -1437,6 +1442,7 @@ fn compile_module_with(
     }
     let add_heartbeats = jit.define_heartbeats_helper()?;
     let throw = jit.define_throw_helper()?;
+    jit.one_meaning()?;
     let Backend::Aot(unit) = jit.backend else {
         unreachable!()
     };

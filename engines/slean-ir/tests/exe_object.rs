@@ -78,6 +78,100 @@ fn a_module_whose_imports_share_a_name_is_compiled_from_its_c() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// spec 015 FR80: a module's object is not written, so that its C file is compiled, where it exports a
+/// function under a name that any code calls, or one symbol means a function of Lean's in it and one of its
+/// own. One exported under another name has it, the C library's (`getpagesize`) or a function's of Lean's
+/// that this module does not call.
+#[test]
+fn an_object_in_which_a_symbol_is_two_functions_is_not_written() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exported-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let search = vec![dir.clone(), sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let own = "@[noinline, export lean_string_is_valid_pos] def own (s : String) (p : Nat) : Bool := s.length == p
+";
+    let object = |m: &str, text: &str| {
+        std::fs::write(dir.join(format!("{m}.lean")), text).unwrap();
+        run(Command::new(sysroot.join("bin").join("lean"))
+            .args(["-o", &format!("{m}.olean"), &format!("{m}.lean")])
+            .current_dir(&dir)
+            .env("LEAN_PATH", &dir));
+        let name = slean_ir::name::Name::from_dotted(m);
+        let object = dir.join(format!("{m}.o"));
+        slean_ir::exe_object::module_object(&name, &search, &object, None).map(|_| ())
+    };
+    let refused = |m, text| object(m, text).expect_err(m);
+    assert_eq!(
+        refused(
+            "Inline",
+            "@[export lean_nat_lxor] def own (a b : Nat) : Nat := a + b + 100\n"
+        ),
+        "own is exported as the C function `lean_nat_lxor`"
+    );
+    assert_eq!(
+        refused(
+            "Sine",
+            "@[export sin] def own (x : Float) : Float := x + 1\n"
+        ),
+        "own is exported as the C function `sin`"
+    );
+    let both = format!(
+        "{own}@[noinline] def leans (s : String) (p : String.Pos.Raw) : Bool := p.isValid s\n"
+    );
+    assert_eq!(
+        refused("Both", &both),
+        "`lean_string_is_valid_pos` is a function of Lean's here and the one a declaration is exported as"
+    );
+    // (the module's own initializer calls it, with other parameters)
+    assert_eq!(
+        refused(
+            "Starts",
+            "@[export initialize_Init] def own (a b : Nat) : Nat := a + b\n"
+        ),
+        "`initialize_Init` is a function of Lean's here and the one a declaration is exported as"
+    );
+    assert_eq!(object("Alone", own), Ok(()));
+    assert_eq!(
+        object(
+            "Page",
+            "@[export getpagesize] def own (n : UInt32) : UInt32 := n + 2\n"
+        ),
+        Ok(())
+    );
+    // What the C compiler is told of such a module's C, and of an importing one's.
+    let floor = "@[noinline, export floor] def own (x : Float) : Float := x + 1\n";
+    assert_eq!(
+        refused("Floor", floor),
+        "own is exported as the C function `floor`"
+    );
+    assert_eq!(
+        object(
+            "Calls",
+            "import Floor\ndef calls (x : Float) : Float := own x + x.sqrt\n"
+        ),
+        Ok(())
+    );
+    let c = "double floor(double);\ndouble sqrt(double);\nLEAN_EXPORT double l_calls(double x) {\nreturn lean_float_add(floor(x), sqrt(x));\n}\nl_other(1);";
+    let named = slean_ir::exe_object::c_librarys_functions(c);
+    assert!(named.contains("floor") && named.contains("sqrt") && named.len() == 2);
+    let told = |m: &str| {
+        let name = slean_ir::name::Name::from_dotted(m);
+        let env = slean_ir::fileenv::FileEnv::open_executable(&name, &search).unwrap();
+        slean_ir::exe_object::c_args(Some(&env), &named).unwrap()
+    };
+    assert_eq!(told("Floor"), ["-fno-builtin-floor"]);
+    assert_eq!(told("Calls"), ["-fno-builtin-floor"]);
+    assert!(told("Page").is_empty());
+    assert_eq!(
+        slean_ir::exe_object::c_args(None, &named).unwrap(),
+        ["-fno-builtin-floor", "-fno-builtin-sqrt"]
+    );
+    assert!(slean_ir::exe_object::c_librarys_functions("int main(int argc) {").is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// spec 017 DEC-10: `lean_exe`'s objects made from the modules' IR, no C file and no C compiler:
 /// the program runs as the reference build's, its command line's arguments passed to `main`, its
 /// `UInt32` the exit code, and an uncaught error reported with exit code 1 (Lean's C backend's

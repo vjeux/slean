@@ -4719,6 +4719,31 @@ impl slean_ir::fileenv::ModuleDirs for LibDirs {
     }
 }
 
+/// spec 015 FR80: what the C compiler is told of the module's C file besides its options
+/// ([`slean_ir::exe_object::c_args`]).
+fn own_c_args(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    m: &Obj,
+    c_file: &lean_types::init::system::file_path::FilePath,
+) -> Result<Vec<String>, crate::util::elog::Failed> {
+    use slean_ir::{exe_object, fileenv::FileEnv};
+    let at = c_file.to_string().as_str().to_string();
+    let c = std::fs::read_to_string(&at);
+    let c = c.map_err(|e| jm.log.error(&format!("failed to read {at}: {e}")))?;
+    let named = exe_object::c_librarys_functions(&c);
+    if named.is_empty() {
+        return Ok(Vec::new());
+    }
+    let tj = jm.fetch_info(infos::trans_imports(m.clone()))?;
+    let imports = jm.await_job(tj)?;
+    let lean = crate::build::common::lean_install(jm);
+    let lean_lib = lean.ctor().expect("a LeanInstall").field(3);
+    let dirs = LibDirs::of(field(jm.ctx, 1), lean_lib, m, &imports);
+    // (none where Lake's artifact cache has a module's files, under names of its own)
+    let env = FileEnv::open_executable(&ir_name(Name::cast_ref(field(m, 1))), &dirs).ok();
+    exe_object::c_args(env.as_ref(), &named).map_err(|e| jm.log.error(&e))
+}
+
 /// spec 017 DEC-10 (item 3 step B): in native mode, a module's `c.o` (what an executable links)
 /// compiled from its IR by slean-ir's AOT compiler (`slean_ir::exe_object`), no C file and no C
 /// compiler: its symbols are visible as `-DLEAN_EXPORTING` makes C's on ELF and Mach-O, so the
@@ -4885,6 +4910,7 @@ fn rec_build_ir_to_o(
                 cc_args.extend(strings(LArray::<LString>::cast_ref(l.field(18))));
                 cc_args.extend(weak.iter().cloned());
                 cc_args.extend(leanc.iter().cloned());
+                cc_args.extend(own_c_args(&mut jm, m, &c_file)?);
                 let cc =
                     lean_types::init::system::file_path::FilePath::cast_ref(l.field(14)).clone();
                 crate::build::common::compile_o_in(&mut jm, o_file, &c_file, &cc_args, &cc)
@@ -4978,12 +5004,14 @@ fn rec_build_c_to_o(
                 } else {
                     md::module_co_no_export_file(m.clone())
                 };
-                let job = crate::build::common::internal_build_lean_o(
+                let module = lean_obj::Shared::new(m.clone());
+                let job = crate::build::common::build_lean_o_with(
                     file,
                     cj,
                     md::module_weak_leanc_args(m.clone()),
                     LArray::from_vec(leanc),
                     LOption::from_obj(inc),
+                    move |jm, c_file| own_c_args(jm, module.get(), c_file),
                     fetch.clone(),
                     &cur,
                     stack,
