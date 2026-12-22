@@ -775,9 +775,22 @@ fn handle_of(
     }
 }
 
+/// spec 044 FR39: the error of an effect outside the process that a session which is over asks for
+/// ([`crate::session::over`]): a `lean` process of its own would be gone, and would not have it.
+pub(crate) fn refused() -> Option<Owned> {
+    crate::session::over().then(|| Owned::io_user_error("the run of this file is over"))
+}
+
 /// `Handle.mk (filename : @& String) (mode : FS.Mode) : IO Handle`
 #[abi(frame)]
 pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
+    // a mode that creates or truncates the file
+    if mode != 0
+        && mode != 3
+        && let Some(e) = refused()
+    {
+        return e;
+    }
     let p = match fs_path(filename) {
         Ok(p) => p,
         Err(e) => return e,
@@ -1142,6 +1155,9 @@ pub fn lean_io_prim_handle_rewind(h: Borrowed<'_>) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_truncate(h: Borrowed<'_>) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
     io_unit_of(Stream::of(h).truncate())
 }
 
@@ -1159,6 +1175,9 @@ pub fn lean_io_prim_handle_read(h: Borrowed<'_>, nbytes: usize) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_write(h: Borrowed<'_>, buf: Borrowed<'_>) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
     io_unit_of(Stream::of(h).write(buf.byte_array_bytes().expect("a ByteArray")))
 }
 
@@ -1172,6 +1191,9 @@ pub fn lean_io_prim_handle_get_line(h: Borrowed<'_>) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_put_str(h: Borrowed<'_>, s: Borrowed<'_>) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
     io_unit_of(Stream::of(h).write(s.str_bytes().expect("a String")))
 }
 
@@ -1813,6 +1835,9 @@ pub fn lean_io_symlink_metadata(filename: Borrowed<'_>) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_create_dir(p: Borrowed<'_>) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
     let path = match fs_path(p) {
         Ok(path) => path,
         Err(e) => return e,
@@ -1828,6 +1853,9 @@ pub fn lean_io_create_dir(p: Borrowed<'_>) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_remove_dir(p: Borrowed<'_>) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
     let path = match fs_path(p) {
         Ok(path) => path,
         Err(e) => return e,
@@ -1842,6 +1870,9 @@ pub fn lean_io_remove_dir(p: Borrowed<'_>) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_rename(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
     let (f, t) = match (fs_path(from), fs_path(to)) {
         (Ok(f), Ok(t)) => (f, t),
         (Err(e), _) | (_, Err(e)) => return e,
@@ -1932,6 +1963,9 @@ pub unsafe fn rename_if_new(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_ob
 /// `hardLink (orig link : @& FilePath) : IO Unit`
 #[abi(frame)]
 pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
     let (o, l) = match (fs_path(orig), fs_path(link)) {
         (Ok(o), Ok(l)) => (o, l),
         (Err(e), _) | (_, Err(e)) => return e,
@@ -1993,6 +2027,9 @@ pub fn is_env_var_name(name: &core::ffi::CStr) -> bool {
 /// `createTempFile : IO (Handle × FilePath)`
 #[abi(frame)]
 pub fn lean_io_create_tempfile() -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
     mutated("temp", b"", true);
     #[cfg(unix)]
     {
@@ -2045,6 +2082,9 @@ pub fn lean_io_create_tempfile() -> Owned {
 /// `createTempDir : IO FilePath`
 #[abi(frame)]
 pub fn lean_io_create_tempdir() -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
     mutated("temp", b"", true);
     #[cfg(unix)]
     {
@@ -2073,6 +2113,9 @@ pub fn lean_io_create_tempdir() -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
     let p = match fs_path(filename) {
         Ok(p) => p,
         Err(e) => return e,
@@ -2092,6 +2135,9 @@ pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
 /// `IO.setAccessRights (filename : @& String) (mode : UInt32) : IO Unit`
 #[abi(frame)]
 pub fn lean_chmod(filename: Borrowed<'_>, mode: u32) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
     let p = match fs_path(filename) {
         Ok(p) => p,
         Err(e) => return e,

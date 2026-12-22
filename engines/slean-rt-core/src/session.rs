@@ -162,6 +162,18 @@ pub fn freeze() -> usize {
     cells.len()
 }
 
+/// What runs of a session's work (spec 044 FR39).
+#[derive(Default)]
+struct Life {
+    /// The session's tasks that are queued or run. One that waits for another task or for a promise
+    /// isn't counted: nothing of it runs, and nothing may ever let it run.
+    active: usize,
+    /// Those of them a standard worker of the task manager runs.
+    on_pool: usize,
+    /// Whether the session ended ([`Session::end`]).
+    ended: bool,
+}
+
 /// A session: what one module's run keeps for itself (spec 044).
 pub struct Session {
     id: u64,
@@ -181,8 +193,13 @@ pub struct Session {
     /// The C streams under the session's standard streams ([`Session::capture`]), flushed by
     /// [`Session::flush_streams`] (0: none).
     files: [AtomicUsize; 3],
-    /// How many of the session's tasks are not resolved yet ([`Session::wait_tasks`]).
-    tasks: Mutex<usize>,
+    /// What runs of the session's work, and whether its run is over ([`Session::end`]).
+    life: Mutex<Life>,
+    /// Signalled when none of the session's tasks is queued or runs any more.
+    idle: std::sync::Condvar,
+    /// spec 044 FR39: whether a process of its own would be gone ([`Session::end`],
+    /// [`end_by_exit`]): the session changes nothing outside it any more ([`over`]).
+    over: AtomicBool,
     /// The references handed to the session ([`hold`]), released when it ends.
     held: Mutex<Vec<usize>>,
     /// spec 044 FR8: per-session environment variable overrides (`Some(v)` set, `None` unset);
@@ -191,7 +208,6 @@ pub struct Session {
     /// spec 044 FR8: the session's own current directory, once it set one
     /// (`IO.Process.setCurrentDir`); until then the process's, which it starts in (FR23).
     cwd: Mutex<Option<std::path::PathBuf>>,
-    tasks_done: std::sync::Condvar,
     /// spec 044 FR9: whether the session is canceled ([`Session::interrupt`]).
     interrupted: AtomicBool,
 }
@@ -220,11 +236,12 @@ impl Session {
                 AtomicUsize::new(0),
                 AtomicUsize::new(0),
             ],
-            tasks: Mutex::new(0),
+            life: Mutex::new(Life::default()),
+            idle: std::sync::Condvar::new(),
+            over: AtomicBool::new(false),
             held: Mutex::new(Vec::new()),
             env: Mutex::new(HashMap::new()),
             cwd: Mutex::new(None),
-            tasks_done: std::sync::Condvar::new(),
             interrupted: AtomicBool::new(false),
         })
     }
@@ -256,24 +273,129 @@ impl Session {
         lock(&self.env).insert(name.into(), None);
     }
 
-    /// spec 044 FR1: waits until every task the session created is resolved or freed, as the end
-    /// of a `lean` process waits for its tasks (`lean_finalize_task_manager`), or until `timeout`
-    /// passes; whether they all finished.
-    pub fn wait_tasks(&self, timeout: std::time::Duration) -> bool {
-        let deadline = std::time::Instant::now() + timeout;
-        let mut n = lock(&self.tasks);
-        while *n > 0 {
-            let left = deadline.saturating_duration_since(std::time::Instant::now());
-            if left.is_zero() {
-                return false;
-            }
-            n = self
-                .tasks_done
-                .wait_timeout(n, left)
-                .unwrap_or_else(|e| e.into_inner())
-                .0;
+    /// spec 044 FR39: the session's run is over, as a `lean` process is at its `exit`: what it printed
+    /// is flushed, it changes nothing outside it any more ([`over`]), and nobody waits for its
+    /// tasks. Those that are queued or run go on, on threads the other sessions don't need
+    /// ([`crate::task::end_session`]); after the last of them, or here, the session lets go of what it holds
+    /// ([`Session::release`]).
+    pub fn end(self: &Arc<Self>) {
+        self.close();
+        crate::task::end_session(self);
+    }
+
+    /// spec 044 FR39: waits, for at most `timeout`, until none of the session's tasks is queued or runs,
+    /// once its own run returned: what the end of a program whose `main` returns waits for
+    /// (`~task_manager`). Whether none is left. A task that waits for a promise isn't waited for: stock
+    /// Lean's manager has it in no queue, and nothing may ever resolve the promise.
+    pub fn wait_idle(&self, timeout: Option<std::time::Duration>) -> bool {
+        let deadline = timeout.map(|t| std::time::Instant::now() + t);
+        let mut life = lock(&self.life);
+        while life.active > 0 {
+            life = match deadline {
+                None => self.idle.wait(life).unwrap_or_else(|e| e.into_inner()),
+                Some(d) => {
+                    let left = d.saturating_duration_since(std::time::Instant::now());
+                    if left.is_zero() {
+                        return false;
+                    }
+                    self.idle
+                        .wait_timeout(life, left)
+                        .unwrap_or_else(|e| e.into_inner())
+                        .0
+                }
+            };
         }
         true
+    }
+
+    /// spec 044 FR39: from now on the session changes nothing outside it: what it wrote stays, what it
+    /// writes goes nowhere, its input ends, and its other effects fail ([`over`]).
+    fn close(&self) {
+        self.flush_streams();
+        self.over.store(true, Ordering::Release);
+        self.drop_output();
+        self.end_input();
+    }
+
+    /// The session ended ([`Session::end`]): how many of its tasks are queued or run, and how many of
+    /// them standard workers run.
+    pub(crate) fn set_ended(&self) -> (usize, usize) {
+        let mut life = lock(&self.life);
+        life.ended = true;
+        if life.active > 0 {
+            LEFT_OVER.fetch_add(1, Ordering::AcqRel);
+        }
+        (life.active, life.on_pool)
+    }
+
+    /// One of the session's tasks can run now: whether the session has ended.
+    pub(crate) fn task_queued(&self) -> bool {
+        let mut life = lock(&self.life);
+        life.active += 1;
+        if life.ended && life.active == 1 {
+            LEFT_OVER.fetch_add(1, Ordering::AcqRel);
+        }
+        life.ended
+    }
+
+    /// One of the session's tasks ran: whether the session ended and it was the last ([`Session::release`] is
+    /// the caller's to call then).
+    pub(crate) fn task_ran(&self) -> bool {
+        let mut life = lock(&self.life);
+        life.active -= 1;
+        if life.active > 0 {
+            return false;
+        }
+        self.idle.notify_all();
+        if life.ended {
+            LEFT_OVER.fetch_sub(1, Ordering::AcqRel);
+        }
+        life.ended
+    }
+
+    /// Whether any of the session's tasks is queued or runs.
+    pub(crate) fn active(&self) -> bool {
+        lock(&self.life).active > 0
+    }
+
+    /// A standard worker of the task manager starts (`on`) or ended one of the session's tasks:
+    /// whether the session has ended.
+    pub(crate) fn on_pool(&self, on: bool) -> bool {
+        let mut life = lock(&self.life);
+        if on {
+            life.on_pool += 1;
+        } else {
+            life.on_pool -= 1;
+        }
+        life.ended
+    }
+
+    /// spec 044 FR39: the session ended and nothing of it runs any more: its tasks that wait never run
+    /// ([`crate::task::abandon_tasks`]), and it lets go of what it holds, with them the promises they
+    /// wait for. Called without the task manager's lock.
+    pub(crate) fn release(self: &Arc<Self>) {
+        if crate::task::abandon_tasks(self) {
+            self.let_go();
+        }
+    }
+
+    /// Releases the references the session holds: its own cells, the objects handed to it ([`hold`]) and
+    /// its streams.
+    fn let_go(&self) {
+        for f in &self.files {
+            f.store(0, Ordering::Release);
+        }
+        let cells: Vec<usize> = lock(&self.cells).drain().map(|(_, c)| c).collect();
+        let held = std::mem::take(&mut *lock(&self.held));
+        let streams = self.streams.iter().map(|s| s.swap(0, Ordering::AcqRel));
+        // SAFETY: the references the session held, each released once (taken out above).
+        unsafe {
+            for o in cells.into_iter().chain(held).chain(streams) {
+                if o != 0 {
+                    lean_dec(o as *mut lean_object);
+                }
+            }
+        }
     }
 
     /// The session's number, unique in the process (never 0).
@@ -465,18 +587,7 @@ impl Drop for Session {
         if let Some(end) = END_HOOK.get() {
             end(self.id);
         }
-        let cells: Vec<usize> = lock(&self.cells).drain().map(|(_, c)| c).collect();
-        let held = std::mem::take(&mut *lock(&self.held));
-        let streams = self.streams.iter().map(|s| s.swap(0, Ordering::AcqRel));
-        // SAFETY: the references the session held: to its own cells, to the objects handed to it
-        // ([`hold`]) and to its streams.
-        unsafe {
-            for o in cells.into_iter().chain(held).chain(streams) {
-                if o != 0 {
-                    lean_dec(o as *mut lean_object);
-                }
-            }
-        }
+        self.let_go();
     }
 }
 
@@ -584,11 +695,28 @@ pub fn end_by_exit(code: i32) -> bool {
     }
     crate::observe::finish();
     lock(&s.exit).get_or_insert(code);
-    s.flush_streams();
-    s.drop_output();
-    s.end_input();
+    s.close();
     s.interrupt();
     true
+}
+
+/// spec 044 FR39: whether the session bound to this thread is over ([`Session::end`], [`end_by_exit`]): a
+/// process of its own would be gone, so what its tasks still do changes nothing outside it.
+pub fn over() -> bool {
+    CURRENT.with(|c| {
+        c.borrow()
+            .as_ref()
+            .is_some_and(|s| s.over.load(Ordering::Acquire))
+    })
+}
+
+/// spec 044 FR39: how many sessions ended with tasks that still run ([`left_over`]).
+static LEFT_OVER: AtomicUsize = AtomicUsize::new(0);
+
+/// spec 044 FR39: whether tasks of a session that ended still run: nobody waits for them, the process's
+/// end neither.
+pub(crate) fn left_over() -> bool {
+    LEFT_OVER.load(Ordering::Acquire) > 0
 }
 
 /// spec 044 FR7: writes `bytes` to the bound session's captured standard error ([`Session::capture`])
@@ -661,44 +789,54 @@ pub(crate) fn task_created(task: usize) {
 #[cold]
 fn task_created_slow(task: usize) {
     if let Some(s) = current() {
-        *lock(&s.tasks) += 1;
+        // (what a task freed without notice at the same address left goes with it)
         let old = lock(shard(task))
             .get_or_insert_with(HashMap::new)
             .insert(task, s);
-        // the leftover of a task freed without notice at the same address
-        if let Some(old) = old {
-            old.task_done();
-        }
+        drop(old);
     }
 }
 
-impl Session {
-    /// One of the session's tasks is resolved or freed.
-    fn task_done(&self) {
-        let mut n = lock(&self.tasks);
-        *n = n.saturating_sub(1);
-        if *n == 0 {
-            self.tasks_done.notify_all();
-        }
-    }
-}
-
-/// The task's closure is about to run on this thread: binds the task's session, or none, until
-/// the returned binding is dropped; `None` (nothing to bind or undo) in a process that runs no
-/// sessions.
-pub(crate) fn task_enter(task: usize) -> Option<Bound> {
+/// The session `task` was created in; none in a process that runs no sessions.
+pub(crate) fn of_task(task: usize) -> Option<Arc<Session>> {
     if !CARRY.load(Ordering::Relaxed) {
         return None;
     }
-    let s = lock(shard(task))
+    lock(shard(task))
         .as_ref()
-        .and_then(|m| m.get(&task).cloned());
+        .and_then(|m| m.get(&task).cloned())
+}
+
+/// The unfinished tasks created in `s`, which carry it no more.
+pub(crate) fn take_tasks(s: &Arc<Session>) -> Vec<usize> {
+    let mut tasks = Vec::new();
+    for shard in &TASKS {
+        if let Some(m) = lock(shard).as_mut() {
+            m.retain(|&t, of| {
+                let its = Arc::ptr_eq(of, s);
+                if its {
+                    tasks.push(t);
+                }
+                !its
+            });
+        }
+    }
+    tasks
+}
+
+/// The closure of a task created in the session `s` ([`of_task`]) is about to run on this thread: binds the
+/// session, or none, until the returned binding is dropped; `None` (nothing to bind or undo) in a
+/// process that runs no sessions.
+pub(crate) fn task_enter(s: Option<&Arc<Session>>) -> Option<Bound> {
+    if !CARRY.load(Ordering::Relaxed) {
+        return None;
+    }
     // spec 044 FR3: a thread that last ran another session's work drops what it keeps for itself
     // (its caches, keyed by the objects of that session's run) before running this one's
-    if let Some(s) = &s {
+    if let Some(s) = s {
         switch_thread_to(s.id);
     }
-    Some(Bound::new(s))
+    Some(Bound::new(s.cloned()))
 }
 
 fn switch_thread_to(id: u64) {
@@ -757,9 +895,7 @@ pub(crate) fn task_finished(task: usize) {
 #[cold]
 fn task_finished_slow(task: usize) {
     let s = lock(shard(task)).as_mut().and_then(|m| m.remove(&task));
-    if let Some(s) = s {
-        s.task_done();
-    }
+    drop(s); // (the shard's lock released first)
 }
 
 /// spec 044 FR13: a value kept per session: the bound session's own, made with `Default` at its
@@ -1032,7 +1168,7 @@ mod tests {
         s.run(|| task_created(task)).unwrap();
         push(1);
         {
-            let _entered = task_enter(task);
+            let _entered = task_enter(of_task(task).as_ref());
             assert_eq!(pushed(), Vec::<u64>::new());
             push(2);
             assert_eq!(pushed(), [2]);

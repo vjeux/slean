@@ -1,0 +1,407 @@
+//! spec 044 FR39: a session ends as a `lean` process does at its `exit`: nobody waits for its tasks, what
+//! they still do changes nothing outside, those that only wait never run, and the session gives back
+//! what it holds. The task manager is global: started here with one standard worker, the tests take
+//! turns.
+#![cfg(feature = "abi")]
+
+use core::ffi::c_void;
+use core::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
+use slean_rt_core::io::{lean_io_create_dir, lean_io_prim_handle_mk, lean_io_remove_file};
+use slean_rt_core::lean::*;
+use slean_rt_core::session::{self, Session};
+use slean_rt_core::task::{
+    lean_init_task_manager_using, lean_io_promise_new, lean_io_promise_resolve, lean_task_map_core,
+    lean_task_spawn_core,
+};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex, MutexGuard, Once};
+use std::time::{Duration, Instant};
+
+mod frame_stubs;
+
+/// The time a test gives what should happen at once.
+const SOON: Duration = Duration::from_secs(20);
+
+/// One test at a time, the manager started.
+fn turn() -> MutexGuard<'static, ()> {
+    static TURN: Mutex<()> = Mutex::new(());
+    static UP: Once = Once::new();
+    let turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    UP.call_once(|| {
+        // SAFETY: once per process: the runtime's handle class and default streams.
+        unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+        lean_init_task_manager_using(1);
+    });
+    turn
+}
+
+type Body = Box<dyn Fn() + Send + Sync>;
+
+/// Runs the body and releases what the closure holds and got.
+extern "C" fn call(
+    body: *mut lean_object,
+    held: *mut lean_object,
+    arg: *mut lean_object,
+) -> *mut lean_object {
+    // SAFETY: `body` is the address of a leaked `Body` ([`closure`]); the other two are owned.
+    unsafe {
+        (*(lean_unbox(body) as *const Body))();
+        lean_dec(held);
+        lean_dec(arg);
+    }
+    lean_box(0)
+}
+
+/// A Lean function running `body`, which holds a reference to `held` until it runs or is freed.
+fn closure(held: *mut lean_object, body: impl Fn() + Send + Sync + 'static) -> *mut lean_object {
+    let body: *mut Body = Box::into_raw(Box::new(Box::new(body)));
+    // SAFETY: a fresh closure of arity 3 with two fixed arguments: a scalar, and a new reference to the
+    // live object `held`.
+    unsafe {
+        lean_inc(held);
+        let c = lean_alloc_closure(call as *mut c_void, 3, 2);
+        lean_closure_set(c, 0, lean_box(body as usize));
+        lean_closure_set(c, 1, held);
+        c
+    }
+}
+
+/// A multi-threaded object of its own, whose references a test counts.
+fn object() -> *mut lean_object {
+    // SAFETY: a fresh constructor.
+    unsafe {
+        let o = lean_alloc_ctor(1, 0, 8);
+        lean_ctor_set_usize(o, 0, 0);
+        lean_mark_mt(o);
+        o
+    }
+}
+
+/// The reference count of the multi-threaded object `o`, read atomically.
+fn refs(o: *mut lean_object) -> i32 {
+    // SAFETY: a live object's header word, read as the atomic it is for a multi-threaded object.
+    -unsafe { (*(o as *const AtomicI32)).load(Ordering::SeqCst) }
+}
+
+/// A promise nobody resolved, and a new reference to its task.
+fn promise() -> (*mut lean_object, *mut lean_object) {
+    // SAFETY: a fresh promise, whose task lives as long as it.
+    unsafe {
+        let p = lean_io_promise_new();
+        lean_mark_mt(p);
+        let t = (*lean_to_promise(p)).m_result as *mut lean_object;
+        lean_inc(t);
+        (p, t)
+    }
+}
+
+/// `body` as a task on the value of `on`, whose reference it takes; `io`: as `IO.mapTask` makes it, alive
+/// until it ran.
+fn map(
+    on: *mut lean_object,
+    held: *mut lean_object,
+    io: bool,
+    body: impl Fn() + Send + Sync + 'static,
+) -> *mut lean_object {
+    // SAFETY: the owned function and task move into the new task.
+    unsafe { lean_task_map_core(closure(held, body), on, 0, false, io) }
+}
+
+/// `body` as a task of its own, which nobody holds.
+fn spawn(prio: u32, held: *mut lean_object, body: impl Fn() + Send + Sync + 'static) {
+    // SAFETY: the owned function moves into the task (alive until it ran), whose reference is dropped.
+    unsafe { lean_dec(lean_task_spawn_core(closure(held, body), prio, true)) }
+}
+
+/// A counter and what adds one to it.
+fn counter() -> (Arc<AtomicUsize>, impl Fn() + Send + Sync + Clone + 'static) {
+    let n = Arc::new(AtomicUsize::new(0));
+    let m = n.clone();
+    (n, move || {
+        m.fetch_add(1, Ordering::SeqCst);
+    })
+}
+
+/// A gate: what waits for it, and the sender that opens it for one.
+fn gate() -> (Sender<()>, impl Fn() + Send + Sync + 'static) {
+    let (tx, rx): (Sender<()>, Receiver<()>) = channel();
+    let rx = Mutex::new(rx);
+    (tx, move || {
+        let _ = rx.lock().unwrap_or_else(|e| e.into_inner()).recv();
+    })
+}
+
+/// Waits until `f` holds.
+#[track_caller]
+fn until(what: &str, f: impl Fn() -> bool) {
+    let end = Instant::now() + SOON;
+    while !f() {
+        assert!(Instant::now() < end, "not in {SOON:?}: {what}");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+/// Ends `s` and lets go of it: no one waits.
+#[track_caller]
+fn end(s: Arc<Session>) {
+    let start = Instant::now();
+    s.end();
+    assert!(
+        start.elapsed() < Duration::from_secs(5),
+        "the end waited for a task: {:?}",
+        start.elapsed()
+    );
+}
+
+/// spec 044 FR39: Lean forgets a file's snapshots at its end, with the promises they hold: the session
+/// holds them until it ends, and tasks waiting for them (`IO.CancelToken`'s, in stock Lean's
+/// `runFrontend`) kept it from ending: each module that left one took 600 s more. They never run, and the
+/// session, its forgotten values, their closures and the tasks are freed.
+#[test]
+fn a_task_that_waits_for_a_forgotten_promise_never_runs() {
+    let _turn = turn();
+    let o = object();
+    let (ran, count) = counter();
+    let s = Session::new();
+    s.run(|| {
+        let (p, t) = promise();
+        let first = map(t, o, false, count.clone());
+        // SAFETY: a new reference to the task just made.
+        unsafe { lean_inc(first) };
+        // on the task that waits; and one nobody holds, as `IO.mapTask` leaves
+        let second = map(first, o, false, count.clone());
+        // SAFETY: as above.
+        unsafe { lean_inc(second) };
+        let third = map(second, o, true, count.clone());
+        // SAFETY: owned references, each released or handed over once.
+        unsafe {
+            lean_dec(third);
+            session::hold(p as usize);
+            session::hold(first as usize);
+            session::hold(second as usize);
+        }
+    })
+    .unwrap();
+    assert_eq!(refs(o), 4);
+    let (_, freed, tasks) = session::census();
+    assert_eq!(tasks, 3);
+    end(s);
+    assert_eq!(ran.load(Ordering::SeqCst), 0, "a task that waited ran");
+    assert_eq!(refs(o), 1, "the tasks' functions are freed");
+    assert_eq!(session::census().1, freed + 1, "the session is freed");
+    assert_eq!(session::census().2, 0, "no task carries it");
+}
+
+/// spec 044 FR39: two tasks, each holding the promise the other waits for, which nothing else holds: they
+/// never run either, and are freed.
+#[test]
+fn tasks_that_wait_for_each_other_s_promise_are_freed() {
+    let _turn = turn();
+    let o = object();
+    let (ran, count) = counter();
+    let s = Session::new();
+    s.run(|| {
+        let ((p, tp), (q, tq)) = (promise(), promise());
+        let (a, b) = (count.clone(), count.clone());
+        for (on, holds, body) in [(tp, q, a), (tq, p, b)] {
+            // SAFETY: a pair holding the promise and a reference to `o`, both owned by it; the task's reference
+            // dropped: the task holds itself until it ran.
+            unsafe {
+                lean_inc(o);
+                let pair = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(pair, 0, holds);
+                lean_ctor_set(pair, 1, o);
+                lean_mark_mt(pair);
+                let t = map(on, pair, true, body);
+                lean_dec(pair);
+                lean_dec(t);
+            }
+        }
+    })
+    .unwrap();
+    assert_eq!(refs(o), 3);
+    let freed = session::census().1;
+    end(s);
+    assert_eq!(ran.load(Ordering::SeqCst), 0, "a task that waited ran");
+    assert_eq!(refs(o), 1, "the tasks and their promises are freed");
+    assert_eq!(session::census().1, freed + 1, "the session is freed");
+}
+
+/// spec 044 FR39: a task still running at the end goes on, no one waiting for it, on the only standard
+/// worker: another one runs the other sessions' tasks meanwhile, and none more once it ended. Its
+/// effects are refused, and the session is freed with it.
+#[test]
+fn a_task_still_running_goes_on_without_effects_and_holds_up_nobody() {
+    let _turn = turn();
+    let o = object();
+    let dir = std::env::temp_dir().join(format!("slean-session-end-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir(&dir).unwrap();
+    std::fs::write(dir.join("kept"), "x").unwrap();
+    let (open, wait) = gate();
+    let (started, start) = counter();
+    let refused = Arc::new(Mutex::new(Vec::new()));
+    let s = Session::new();
+    s.run(|| {
+        let (dir, refused) = (dir.clone(), refused.clone());
+        spawn(0, o, move || {
+            let effects = || {
+                let path =
+                    |f: &str| slean_rt_core::string::mk_string(&dir.join(f).to_string_lossy());
+                // SAFETY: borrowed strings, owned results.
+                let ok = |r: *mut lean_object| unsafe {
+                    let ok = lean_io_result_is_ok(r);
+                    lean_dec(r);
+                    ok
+                };
+                // SAFETY: as above.
+                unsafe {
+                    [
+                        ok(lean_io_prim_handle_mk(path("new"), 1)),
+                        ok(lean_io_prim_handle_mk(path("kept"), 4)),
+                        ok(lean_io_create_dir(path("sub"))),
+                        ok(lean_io_remove_file(path("kept"))),
+                        ok(lean_io_prim_handle_mk(path("kept"), 0)),
+                    ]
+                }
+            };
+            start();
+            wait();
+            refused.lock().unwrap().extend(effects());
+        });
+    })
+    .unwrap();
+    until("the task starts", || started.load(Ordering::SeqCst) == 1);
+    let freed = session::census().1;
+    end(s);
+    assert_eq!(session::census().1, freed, "its task holds the session");
+    // The process's own task runs beside it.
+    let (ran, count) = counter();
+    spawn(0, o, count);
+    until("another task runs", || ran.load(Ordering::SeqCst) == 1);
+    open.send(()).unwrap();
+    until("the session is freed", || session::census().1 == freed + 1);
+    // Files it would write, create or remove: refused; reading one: allowed.
+    assert_eq!(*refused.lock().unwrap(), [false, false, false, false, true]);
+    let left: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(left, ["kept"]);
+    std::fs::remove_dir_all(&dir).unwrap();
+    // One worker again: of two tasks, the second starts once the first ended.
+    let (open, wait) = gate();
+    let (started, start) = counter();
+    let wait = Arc::new(wait);
+    for _ in 0..2 {
+        let (start, wait) = (start.clone(), wait.clone());
+        spawn(0, o, move || {
+            start();
+            wait();
+        });
+    }
+    until("the first starts", || started.load(Ordering::SeqCst) == 1);
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(started.load(Ordering::SeqCst), 1, "two workers run");
+    open.send(()).unwrap();
+    until("the second starts", || started.load(Ordering::SeqCst) == 2);
+    open.send(()).unwrap();
+    until("the tasks are freed", || refs(o) == 1);
+}
+
+/// spec 044 FR39: tasks still queued at the end, and those a task makes or lets run after it, run on
+/// threads of their own, never on the standard worker, which stays the others'.
+#[test]
+fn queued_tasks_run_beside_the_others() {
+    let _turn = turn();
+    let o = object();
+    let (open, wait) = gate();
+    let (open_queued, wait_queued) = gate();
+    let wait_queued = Arc::new(wait_queued);
+    let (started, start) = counter();
+    let (ran, count) = counter();
+    let s = Session::new();
+    s.run(|| {
+        // It takes the only worker; then it makes a task, and resolves a promise another waits for.
+        let (p, t) = promise();
+        let waits = map(t, o, true, count.clone());
+        let p = p as usize;
+        let count_made = count.clone();
+        spawn(0, o, move || {
+            start();
+            wait();
+            let made = count_made.clone();
+            spawn(0, lean_box(0), made);
+            // SAFETY: the promise, whose one reference this task has.
+            unsafe {
+                lean_dec(lean_io_promise_resolve(lean_box(0), p as *mut lean_object));
+                lean_dec(p as *mut lean_object);
+            }
+        });
+        // SAFETY: the task's reference: it holds itself until it ran.
+        unsafe { lean_dec(waits) };
+    })
+    .unwrap();
+    until("the first task starts", || {
+        started.load(Ordering::SeqCst) == 1
+    });
+    s.run(|| {
+        for _ in 0..3 {
+            let (count, wait) = (count.clone(), wait_queued.clone());
+            spawn(0, o, move || {
+                count();
+                wait();
+            });
+        }
+    })
+    .unwrap();
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(ran.load(Ordering::SeqCst), 0, "the worker is taken");
+    let freed = session::census().1;
+    end(s);
+    until("the queued tasks run", || ran.load(Ordering::SeqCst) == 3);
+    let (others, other) = counter();
+    spawn(0, o, other);
+    until("another task runs", || others.load(Ordering::SeqCst) == 1);
+    open.send(()).unwrap();
+    until("the made and the let run", || {
+        ran.load(Ordering::SeqCst) == 5
+    });
+    assert_eq!(session::census().1, freed, "its tasks hold the session");
+    for _ in 0..3 {
+        open_queued.send(()).unwrap();
+    }
+    until("the session is freed", || session::census().1 == freed + 1);
+    until("the tasks are freed", || refs(o) == 1);
+}
+
+/// spec 044 FR39: Lake's own session (a program whose `main` returned) waits for its tasks that are queued
+/// or run, and not for one that waits for a promise.
+#[test]
+fn waiting_for_a_session_s_tasks_leaves_out_those_that_wait() {
+    let _turn = turn();
+    let o = object();
+    let (ran, count) = counter();
+    let s = Session::new();
+    s.run(|| {
+        let (p, t) = promise();
+        // SAFETY: owned references: the promise kept by the session, the task by itself.
+        unsafe {
+            session::hold(p as usize);
+            lean_dec(map(t, o, true, || unreachable!("nobody resolves it")));
+        }
+        for prio in [0, 0, 9] {
+            let count = count.clone();
+            spawn(prio, o, move || {
+                std::thread::sleep(Duration::from_millis(100));
+                count();
+            });
+        }
+    })
+    .unwrap();
+    assert!(!s.wait_idle(Some(Duration::from_millis(10))));
+    assert!(s.wait_idle(None));
+    assert_eq!(ran.load(Ordering::SeqCst), 3, "the tasks that run end");
+    end(s);
+    until("the tasks are freed", || refs(o) == 1);
+}

@@ -1,0 +1,202 @@
+//! Step 100 (spec 044 FR39): what the tasks a file leaves running at its end do, as after stock Lean's
+//! `lean`, whose process is gone.
+
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+/// Modules that leave tasks, by name: `@` is the directory their tasks write in, `$` the priority of the
+/// tasks they start: the pool's, or a thread of their own.
+const MODULES: &[(&str, &str)] = &[
+    (
+        "Asleep",
+        "let _ ← IO.asTask $ do\n    IO.sleep 1500\n    IO.FS.writeFile \"@/Asleep\" \"late\"",
+    ),
+    (
+        "Computing",
+        "let _ ← IO.asTask $ do\n    let start ← IO.monoMsNow\n    while (← IO.monoMsNow) < start + 1500 do pure ()\n    IO.FS.writeFile \"@/Computing\" \"late\"",
+    ),
+    (
+        "Prints",
+        "let _ ← IO.asTask $ do\n    IO.sleep 1000\n    IO.println \"PRINTED LATE\"\n    IO.eprintln \"PRINTED LATE\"",
+    ),
+    (
+        "Checks",
+        "let _ ← IO.asTask $ do\n    let mut left := 30\n    while left > 0 && !(← IO.checkCanceled) do\n      IO.sleep 50\n      left := left - 1\n    IO.FS.writeFile \"@/Checks\" \"late\"",
+    ),
+    (
+        "Spawns",
+        "let _ ← IO.asTask $ do\n    IO.sleep 1000\n    let _ ← IO.Process.output { cmd := \"touch\", args := #[\"@/Spawns\"] }",
+    ),
+    (
+        "Loops",
+        "let _ ← IO.asTask $ do\n    while true do IO.sleep 50",
+    ),
+    (
+        "Queued",
+        "for _ in [0:300] do\n    let _ ← IO.asTask $ do\n      IO.sleep 100",
+    ),
+];
+
+/// Modules that leave a task waiting for a promise: forgotten with the promise, waited for in a thread
+/// of its own, or let run, by the promise's value or its end.
+const PROMISES: &[(&str, &str)] = &[
+    (
+        "Forgotten",
+        "  let p ← IO.Promise.new (α := Nat)\n  let _ ← IO.mapTask (t := p.result?) fun r => IO.FS.writeFile \"@/Forgotten\" s!\"{r}\"\n  Runtime.forget p\n",
+    ),
+    (
+        "Awaited",
+        "  let p ← IO.Promise.new (α := Nat)\n  Runtime.forget p\n  let _ ← IO.asTask (prio := .dedicated) do\n    let r ← IO.wait p.result?\n    IO.FS.writeFile \"@/Awaited\" s!\"{r}\"\n",
+    ),
+    (
+        "Dropped",
+        "  let p ← IO.Promise.new (α := Nat)\n  let _ ← IO.mapTask (t := p.result?) fun r => IO.FS.writeFile \"@/Dropped\" s!\"{r}\"\n  if (← IO.monoMsNow) == 0 then p.resolve 1\n",
+    ),
+    (
+        "Resolved",
+        "  let p ← IO.Promise.new (α := Nat)\n  let _ ← IO.mapTask (t := p.result?) fun r => IO.FS.writeFile \"@/Resolved\" s!\"{r}\"\n  p.resolve 7\n",
+    ),
+];
+
+/// What the last module of the build writes, once late tasks had their time: the files the tasks wrote.
+const LAST: &str = "#eval IO.sleep 4000\n#eval show IO Unit from do\n  let files := (← System.FilePath.readDir \"@\").map (·.fileName)\n  let mut text := \"\"\n  for f in files.qsort (· < ·) do\n    text := text ++ s!\"{f}: {← IO.FS.readFile (\"@/\" ++ f)}\\n\"\n  IO.FS.writeFile \"@.txt\" text\n";
+
+/// Runs `exe args` in `dir`: its exit code (none when it wasn't done after `limit`: it is killed) and what
+/// it printed.
+fn run(
+    dir: &Path,
+    exe: &Path,
+    args: &[&str],
+    env: &[(&str, &str)],
+    limit: Duration,
+) -> Result<(Option<i32>, String), String> {
+    let at = |e: std::io::Error| format!("{}: {e}", exe.display());
+    let log = dir.join("log.txt");
+    let out = std::fs::File::create(&log).map_err(at)?;
+    let mut child = Command::new(exe)
+        .args(args)
+        .current_dir(dir)
+        .envs(env.iter().copied())
+        .stdin(Stdio::null())
+        .stdout(out.try_clone().map_err(at)?)
+        .stderr(out)
+        .spawn()
+        .map_err(at)?;
+    let end = Instant::now() + limit;
+    let code = loop {
+        if let Some(s) = child.try_wait().map_err(at)? {
+            break Some(s.code().unwrap_or(-1));
+        }
+        if Instant::now() > end {
+            child.kill().map_err(at)?;
+            child.wait().map_err(at)?;
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let text = std::fs::read(&log).map_err(at)?;
+    Ok((code, String::from_utf8_lossy(&text).into_owned()))
+}
+
+/// What differs from stock Lean's after a build of modules that leave tasks, with one thread and with the
+/// machine's, and after each module's `lean`: the files their tasks wrote, whether one printed after its
+/// file's end, the exit code; and a build that takes 20 s longer than stock's.
+pub(super) fn wrong(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let _ = std::fs::remove_dir_all(scratch);
+    let stock = super::reference_lake()?;
+    let one = (sysroot, ("LEAN_NUM_THREADS", "1"));
+    let runs: [(&str, bool, Vec<(&str, &str)>); 3] = [
+        ("lake build", true, vec![sysroot]),
+        ("lake build, one thread", true, vec![one.0, one.1]),
+        ("lean", false, vec![sysroot]),
+    ];
+    let mut wrong = Vec::new();
+    for (what, build, env) in runs {
+        let mut saw: Vec<(String, Duration)> = Vec::new();
+        for (side, lake) in [("stock", stock.as_path()), ("slean", lake)] {
+            let ws = scratch.join(what.replace([' ', ','], "")).join(side);
+            let late = ws.join("late");
+            std::fs::create_dir_all(&late).map_err(|e| format!("{}: {e}", late.display()))?;
+            let text = |t: &str| t.replace('@', &late.display().to_string());
+            let mut names = Vec::new();
+            for (suffix, prio) in [("", ""), ("Thread", "(prio := .dedicated)")] {
+                for (name, body) in MODULES {
+                    let name = format!("{name}{suffix}");
+                    let body = text(&body.replace('$', prio));
+                    let body = format!("#eval show IO Unit from do\n  {body}\n");
+                    super::write(&ws.join(format!("L/{name}.lean")), &body)?;
+                    names.push(name);
+                }
+            }
+            for (name, body) in PROMISES {
+                // (the time a task that can run needs)
+                let body = format!(
+                    "#eval show IO Unit from do\n{}#eval IO.sleep 300\n",
+                    text(body)
+                );
+                super::write(&ws.join(format!("L/{name}.lean")), &body)?;
+                names.push(name.to_string());
+            }
+            let imports: String = names.iter().map(|n| format!("import L.{n}\n")).collect();
+            let env: Vec<(&str, &str)> = match side {
+                "stock" => env.iter().copied().filter(|v| v.0 != sysroot.0).collect(),
+                _ => env.clone(),
+            };
+            let start = Instant::now();
+            let mut codes = Vec::new();
+            let mut printed = String::new();
+            let mut ran = |exe: &Path, args: &[&str]| -> Result<(), String> {
+                let (code, out) = run(&ws, exe, args, &env, Duration::from_secs(120))?;
+                codes.push(code);
+                printed.push_str(&out);
+                Ok(())
+            };
+            if build {
+                super::write(
+                    &ws.join("lakefile.toml"),
+                    "name = \"w\"\ndefaultTargets = [\"L\"]\n\n[[lean_lib]]\nname = \"L\"\nglobs = [\"L.+\"]\n",
+                )?;
+                super::write(
+                    &ws.join("L/ZLast.lean"),
+                    &format!("{imports}{}", text(LAST)),
+                )?;
+                ran(lake, &["build"])?;
+            } else {
+                let lean = lake.with_file_name(if cfg!(windows) { "lean.exe" } else { "lean" });
+                for n in &names {
+                    ran(&lean, &[&format!("L/{n}.lean")])?;
+                }
+                super::write(&ws.join("L/ZLast.lean"), &text(LAST))?;
+                ran(&lean, &["L/ZLast.lean"])?;
+            }
+            let files = std::fs::read_to_string(ws.join("late.txt")).unwrap_or_default();
+            saw.push((
+                format!(
+                    "exit {codes:?}, files {files:?}, printed after the end: {}{}",
+                    printed.contains("PRINTED LATE"),
+                    if codes.iter().all(|c| *c == Some(0)) {
+                        String::new()
+                    } else {
+                        format!("\n{printed}")
+                    }
+                ),
+                start.elapsed(),
+            ));
+        }
+        let [(right, right_time), (own, own_time)] = &saw[..] else {
+            continue;
+        };
+        if own != right {
+            wrong.push(format!("{what}: {own}; stock Lean: {right}"));
+        }
+        if *own_time > *right_time + Duration::from_secs(20) {
+            wrong.push(format!("{what}: {own_time:?}; stock Lean: {right_time:?}"));
+        }
+    }
+    Ok(wrong)
+}

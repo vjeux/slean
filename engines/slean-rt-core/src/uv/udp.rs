@@ -701,6 +701,9 @@ pub fn lean_uv_udp_connect(socket: Borrowed<'_>, addr: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.UDP.Socket.send (socket : @& Socket) (data : Array ByteArray) (addr : @& Option SocketAddress) : IO (IO.Promise (Except IO.Error Unit))`
 #[abi(frame)]
 pub fn lean_uv_udp_send(socket: Borrowed<'_>, data: Owned, opt_addr: Borrowed<'_>) -> Owned {
+    if let Some(e) = crate::io::refused() {
+        return e;
+    }
     SocketRef::of(socket).send(data, opt_addr)
 }
 

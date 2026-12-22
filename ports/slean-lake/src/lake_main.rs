@@ -92,7 +92,8 @@ pub fn main(args: Obj) -> Result<Obj, Obj> {
                 1
             }
         };
-        let _ = lake_session.wait_tasks(std::time::Duration::from_secs(600));
+        // spec 044 FR39: as the end of a program whose `main` returns waits for its tasks
+        lake_session.wait_idle(None);
         return Ok(Obj::boxed(code as usize));
     }
     Ok(Obj::boxed(lake_cli(args) as usize))
