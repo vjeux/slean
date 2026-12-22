@@ -44,14 +44,20 @@ fn built_modules_need_c_for_the_externs_slean_cannot_call() {
          @[extern] opaque Ffi.adhoc : Nat → Nat\n",
     );
     slean_ir::abi::register_symbol("slean_fr21_ir_defined", 0x1000);
-    assert_eq!(slean_ir::custom_externs(&[pure.clone()]), Ok(vec![]));
+    let set = |all: &[&str]| all.iter().map(|s| s.to_string()).collect();
+    assert_eq!(
+        slean_ir::custom_externs(&[pure.clone()]),
+        Ok(slean_ir::NeedsC::default())
+    );
     assert_eq!(
         slean_ir::custom_externs(&[pure, ffi]),
-        Ok(vec![
-            "Ffi.adhoc (C code by its mangled name)".to_string(),
-            "Ffi.inl (inline C)".to_string(),
-            "getpid".to_string(),
-        ])
+        Ok(slean_ir::NeedsC {
+            functions: set(&["getpid"]),
+            code: set(&[
+                "Ffi.adhoc (C code by its mangled name)",
+                "Ffi.inl (inline C)",
+            ]),
+        })
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

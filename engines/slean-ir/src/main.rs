@@ -44,10 +44,15 @@ fn custom_externs(files: &[String]) -> Result<(), String> {
         .iter()
         .map(PathBuf::from)
         .partition(|p| p.extension().is_some_and(|e| e == "lean"));
-    let mut out = slean_ir::custom_externs_in_sources(&src)?;
-    out.extend(slean_ir::custom_externs(&ir)?);
-    for e in out {
-        println!("{e}");
+    let exported = slean_ir::exports_in_sources(&src)?;
+    for needs in [
+        slean_ir::custom_externs_in_sources(&src)?,
+        slean_ir::custom_externs(&ir)?,
+    ] {
+        let functions = needs.functions.difference(&exported);
+        functions
+            .chain(&needs.code)
+            .for_each(|need| println!("{need}"));
     }
     Ok(())
 }
@@ -444,15 +449,20 @@ fn lower(args: &[String]) -> Result<(), String> {
         println!("lowered {} modules, {n} functions", mods.len());
         return Ok(());
     }
-    let compile = match path.as_str() {
-        "exe" => slean_ir::jit::aot::compile_executable_module,
-        "lib" => slean_ir::jit::aot::compile_module,
+    use slean_ir::jit::aot::{Order, compile_executable_module, compile_module};
+    let executable = match path.as_str() {
+        "exe" => true,
+        "lib" => false,
         _ => return Err(format!("unknown path {path}")),
     };
     let tmp = std::env::temp_dir().join(format!("slean-ir-lower-{}", std::process::id()));
     std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
     let results = slean_base::concurrency::par_map(mods.len(), |i| {
-        let r = compile(env.clone(), mods[i].clone(), &tmp.join(format!("{i}.o")));
+        let (env, info, out) = (env.clone(), mods[i].clone(), tmp.join(format!("{i}.o")));
+        let r = match executable {
+            true => compile_executable_module(env, info, &out, Order::Files),
+            false => compile_module(env, info, &out),
+        };
         r.map(|s| s.functions)
             .map_err(|e| format!("{}: {e}", mods[i].name))
     });

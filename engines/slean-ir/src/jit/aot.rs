@@ -6,10 +6,8 @@
 //!
 //! Differences from the C backend, none visible to Lean code:
 //! - Constants other than closed terms are computed at module initialization through a
-//!   once-cell (`lean_obj_once_cold`, as the C backend computes closed terms), after the module's
-//!   `[init]` declarations, rather than in declaration order: a constant used earlier (by an
-//!   `[init]` function) is computed then. The IR files are sorted by name and do not keep the
-//!   declaration order; a constant cannot depend on a later `[init]` declaration.
+//!   once-cell (`lean_obj_once_cold`, as the C backend computes closed terms): one used earlier
+//!   (by an `[init]` function) is computed then.
 //! - Simple ground declarations (static objects in C) are such constants too.
 
 use crate::code::FxMap;
@@ -28,6 +26,7 @@ use super::{
 };
 use crate::code::{FnId, intern};
 use crate::fileenv::ModuleInfo;
+use crate::init_order::{self, Init, Step};
 use crate::name::{IrPhases, Name, module_init_fn_name};
 use crate::types::*;
 
@@ -40,6 +39,9 @@ pub struct Unit {
     executable: bool,
     /// spec 048 FR5: `SLEAN_TUNE=reuse-cells=1`, for an executable.
     reuses_cells: bool,
+    /// spec 015 FR4: a workspace library's object, whose module `lean` would interpret without it.
+    /// Any other stands for the object of the module's C file.
+    library: bool,
     /// Constants of this module that compiled code reads.
     consts: FxMap<FnId, LocalConst>,
     /// Data objects declared, by symbol.
@@ -83,7 +85,6 @@ struct LocalConst {
     /// in its variable, after the value ([`ONCE_CELL`]).
     once: Option<Once>,
     ty: IrType,
-    closed: bool,
     /// spec 015 FR56: its value when its body builds it from literals alone.
     ground: Option<Ground>,
 }
@@ -281,9 +282,14 @@ fn emit_ground(
 const LEAN_STRING_TAG: u8 = 249;
 
 /// Whether `f` is a closed term (`_closed_<n>`, see `Lean.Compiler.ClosedTermCache`): local to
-/// its module and computed on first use.
+/// its module and computed on first use. (That of a name with macro scopes, an `initialize`'s, has
+/// them after it: `initFn._closed_0._@.M.1._hygCtx._hyg.2`.)
 pub(crate) fn is_closed_term(f: &Name) -> bool {
-    f.last_str().is_some_and(|s| s.starts_with("_closed"))
+    use crate::name::Comp;
+    let is = |c: &Comp, s: &str| matches!(c, Comp::Str(c) if &**c == s);
+    let mut own = f.comps().split(|c| is(c, "_@"));
+    let last = own.next().and_then(|own| own.last());
+    matches!(last, Some(Comp::Str(s)) if s.starts_with("_closed"))
 }
 
 /// The bytes of a value of type `t` in a variable.
@@ -866,13 +872,14 @@ pub struct Stats {
     pub reads: Reads,
 }
 
-/// Compiles the IR of module `info` (declarations from `env`) to an ELF object file at `out`.
+/// Compiles the IR of module `info` (declarations from `env`) to an object file of a workspace's
+/// library at `out`.
 pub fn compile_module(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
     out: &Path,
 ) -> Result<Stats, String> {
-    compile_module_opts(env, info, out, None, false)
+    compile_module_opts(env, info, out, None, false, Order::Interpreted)
 }
 
 /// spec 017 DEC-10: [`compile_module`] for an executable (`lean_exe`): the linker binds the
@@ -882,24 +889,99 @@ pub fn compile_executable_module(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
     out: &Path,
+    order: Order<'_>,
 ) -> Result<Stats, String> {
-    compile_module_opts(env, info, out, None, true)
+    compile_module_opts(env, info, out, None, true, order)
+}
+
+/// What says the order in which a module's initializer runs its declarations (spec 015 FR77).
+#[derive(Clone, Copy)]
+pub enum Order<'a> {
+    /// The module's C.
+    C(&'a str),
+    /// Its other files. They do not always: the module cannot be compiled then.
+    Files,
+    /// `lean`'s, which interprets the module: a workspace library's (FR4).
+    Interpreted,
+}
+
+impl Order<'_> {
+    /// What each initializer of `info`'s module does: one for each of its phases.
+    pub fn plan(
+        self,
+        env: &dyn JitEnv,
+        info: &ModuleInfo,
+    ) -> Result<Vec<(IrPhases, Vec<Step>)>, String> {
+        let phases: &[IrPhases] = if info.is_module {
+            &[IrPhases::Runtime, IrPhases::Comptime]
+        } else {
+            &[IrPhases::All]
+        };
+        let plan = |&p: &IrPhases| Ok((p, self.steps(env, info, p)?));
+        phases.iter().map(plan).collect()
+    }
+
+    /// What the initializer of `info`'s module for `phases` does.
+    fn steps(
+        self,
+        env: &dyn JitEnv,
+        info: &ModuleInfo,
+        phases: IrPhases,
+    ) -> Result<Vec<Step>, String> {
+        let init = module_init_fn_name(&info.name, info.package.as_deref(), phases);
+        let mine = |d: &&Name| {
+            phases == IrPhases::All || (phases == IrPhases::Comptime) == info.meta.contains(d)
+        };
+        let inits: Vec<&Init> = info.inits.iter().filter(|(d, _, _)| mine(&d)).collect();
+        let constant = |d: &&Name| {
+            let code = env.body(d);
+            !is_closed_term(d)
+                && !inits.iter().any(|(i, _, _)| i == *d)
+                && matches!(code.as_deref(), Some(Decl::Fdecl { params, .. }) if params.is_empty())
+        };
+        let mut consts: Vec<Name> = (info.decls.iter().filter(mine).filter(constant))
+            .cloned()
+            .collect();
+        consts.sort_by_cached_key(|d| d.to_string());
+        if let Order::C(c) = self {
+            let symbol = |d: &Name| env.export_name(d).unwrap_or_else(|| env.symbol_stem(d));
+            let decls: FxMap<String, &Name> = info.decls.iter().map(|d| (symbol(d), d)).collect();
+            let steps = init_order::in_c(c, &init)?;
+            let steps = init_order::named(&steps, &|s| decls.get(s).copied().cloned())?;
+            // (those it does not compute are data in C, made of literals alone)
+            let data = consts.into_iter().map(Step::Compute);
+            let data = data.filter(|s| !steps.contains(s));
+            return Ok(data.chain(steps.iter().cloned()).collect());
+        }
+        if let Order::Interpreted = self {
+            let run = |(decl, by, _): &&Init| Step::Run {
+                decl: decl.clone(),
+                by: by.clone(),
+            };
+            let computed = consts.into_iter().map(Step::Compute);
+            return Ok(inits.iter().map(run).chain(computed).collect());
+        }
+        let impure = |c: &Name| init_order::impure(c, &|f| env.body(f), &|d| of_package(env, d));
+        let at = env.places(&info.name)?;
+        init_order::listed(&inits, consts, &at, &impure)
+    }
 }
 
 /// [`compile_module`] with the escape summary of the batch it compiles in (spec 015 FR24), for an
-/// executable or a shared library ([`Unit::executable`]).
+/// executable or a shared library ([`Unit::executable`]), its initializer in the order `order` says.
 fn compile_module_opts(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
     out: &Path,
     summary: Option<Arc<super::escape::Summary>>,
     executable: bool,
+    order: Order<'_>,
 ) -> Result<Stats, String> {
     let own = info.decls.iter().cloned().collect();
     // spec 047 FR6: an executable's object is built again when any part of a module it imports
     // changes, its types included; the packages' library is not.
     let rec = Arc::new(Recording::new(env, own, executable));
-    let mut stats = compile_module_with(rec.clone(), info, out, summary, executable)?;
+    let mut stats = compile_module_with(rec.clone(), info, order, out, summary, executable)?;
     stats.reads = rec.reads();
     Ok(stats)
 }
@@ -965,10 +1047,13 @@ fn signature_in(made: &[&FxMap<Name, Arc<Decl>>], f: &Name, env: &dyn JitEnv) ->
 fn compile_module_with(
     env: Arc<Recording>,
     info: Arc<ModuleInfo>,
+    order: Order<'_>,
     out: &Path,
     batch_summary: Option<Arc<super::escape::Summary>>,
     executable: bool,
 ) -> Result<Stats, String> {
+    let library = matches!(order, Order::Interpreted);
+    let plan = order.plan(&*env, &info)?;
     let isa = super::host_isa(true)?;
     let mut builder = ObjectBuilder::new(isa, info.name.to_string(), default_libcall_names())
         .map_err(|e| e.to_string())?;
@@ -982,6 +1067,7 @@ fn compile_module_with(
             module,
             executable,
             reuses_cells: executable && slean_base::tune("reuse-cells") == Some(1u32),
+            library,
             consts: FxMap::default(),
             data: FxMap::default(),
             cstrings: FxMap::default(),
@@ -1017,11 +1103,14 @@ fn compile_module_with(
         cells: Default::default(),
     };
     let mut stats = Stats::default();
-    let regular_init: crate::code::FxSet<&Name> = info
-        .inits
-        .iter()
-        .filter(|(_, _, builtin)| !builtin)
-        .map(|(d, _, _)| d)
+    // The declarations the module's initializers always set ([`init_fn`]).
+    let builtin = |d: &Name| info.inits.iter().any(|(i, _, builtin)| *builtin && i == d);
+    let set: crate::code::FxSet<&Name> = (plan.iter().flat_map(|(_, steps)| steps))
+        .filter_map(|s| match s {
+            Step::Run { decl, by } if !by.is_anonymous() => Some(decl),
+            _ => None,
+        })
+        .filter(|d| !(library && builtin(d)))
         .collect();
     // Declarations first, so that bodies can refer to any of them.
     let mut funcs = Vec::new();
@@ -1094,18 +1183,15 @@ fn compile_module_with(
                         value,
                         once: None,
                         ty,
-                        closed,
                         ground: Some(g),
                     },
                 );
                 stats.constants += 1;
                 continue;
             }
-            // A regular `[init]` initializer always sets the variable; a `[builtin_init]` one only
-            // when the module is initialized as builtin, else the constant is computed from its
-            // body when used, as the interpreter does for imported modules (its once cell after its
-            // value in its variable, spec 015 FR57).
-            let computed = !regular_init.contains(n);
+            // One no initializer always sets is computed from its body, when used or by the module's
+            // initializer (its once cell after its value in its variable, spec 015 FR57).
+            let computed = !set.contains(n);
             let size = if computed { 16 } else { size_of(&ty) };
             let value = jit.declare_data(&sym, linkage, size, true)?;
             let once = if computed {
@@ -1131,7 +1217,6 @@ fn compile_module_with(
                     value,
                     once,
                     ty,
-                    closed,
                     ground: None,
                 },
             );
@@ -1330,12 +1415,11 @@ fn compile_module_with(
     }
     jit.define_tail_helpers()?;
     define_literal_init(&mut jit, &info)?;
+    for (phases, steps) in &plan {
+        init_fn(&mut jit, &info, steps, *phases)?;
+    }
     if info.is_module {
-        init_fn(&mut jit, &env, &info, IrPhases::Runtime)?;
-        init_fn(&mut jit, &env, &info, IrPhases::Comptime)?;
         legacy_init_fn(&mut jit, &info)?;
-    } else {
-        init_fn(&mut jit, &env, &info, IrPhases::All)?;
     }
     if executable && info.decls.contains(&Name::from_dotted("main")) {
         main_fn(&mut jit, &info)?;
@@ -1918,11 +2002,11 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     Ok(())
 }
 
-/// Emits `initialize_<phase><pkg>_<Module>` (`emitInitFn`).
+/// Emits `initialize_<phase><pkg>_<Module>` (`emitInitFn`), which does `steps` after the imports'.
 fn init_fn(
     jit: &mut Jit,
-    env: &Recording,
     info: &ModuleInfo,
+    steps: &[Step],
     phases: IrPhases,
 ) -> Result<(), String> {
     let sym = module_init_fn_name(&info.name, info.package.as_deref(), phases);
@@ -1956,9 +2040,6 @@ fn init_fn(
             (module_init_fn_name(m, pkg.as_deref(), p), pkg.is_some())
         })
         .collect();
-    let in_phase = |d: &Name| {
-        phases == IrPhases::All || (phases == IrPhases::Comptime) == info.meta.contains(d)
-    };
     let lean_init = if phases == IrPhases::Comptime {
         None
     } else if info.uses_lean && !Name::from_dotted("Lean").is_prefix_of(&info.name) {
@@ -2023,15 +2104,26 @@ fn init_fn(
             for (i, lazy) in &imports {
                 f.call_init(i, *lazy)?;
             }
-            // `[init]` declarations, in attribute order (`emitDeclInit`).
-            for (d, init, builtin) in &info.inits {
-                if !in_phase(d) {
-                    continue;
-                }
-                // `[builtin_init]` runs only when the module is initialized as builtin (by an
-                // executable that links it, at startup); imported later, it is skipped, as by the
-                // interpreter, which runs only `[init]` declarations of imports.
-                let skip = if *builtin {
+            // `emitDeclInit`. (A constant made as data needs no code, and one another way sets is
+            // computed when that ran.)
+            let library = f.t.jit.unit().library;
+            for step in steps {
+                let (d, init) = match step {
+                    Step::Run { decl, by } => (decl, by),
+                    Step::Compute(d) => {
+                        let c = f.t.jit.unit().consts.get(&intern(d)).cloned();
+                        if let Some(c) = c
+                            && let Some(once) = c.once
+                        {
+                            f.t.once_local(c.value, once, &c.ty);
+                        }
+                        continue;
+                    }
+                };
+                // The interpreter runs no `[builtin_init]` declaration of an import: a library does
+                // not either, unless it is initialized as builtin. C code always runs them.
+                let builtin = info.inits.iter().any(|(i, _, b)| *b && i == d);
+                let skip = if library && builtin {
                     let run = f.t.b.create_block();
                     let skip = f.t.b.create_block();
                     f.t.b.ins().brif(f.builtin, run, &[], skip, &[]);
@@ -2057,8 +2149,8 @@ fn init_fn(
                         f.t.b.ins().store(NOTRAP, v, addr, 0);
                         f.t.c_call("lean_mark_persistent", &[types::I64], types::INVALID, &[v]);
                     }
-                    // A `[builtin_init]` constant also has a once-cell (its body computes it
-                    // when not initialized as builtin): mark it computed.
+                    // A library's `[builtin_init]` constant also has a once-cell (its body
+                    // computes it when not initialized as builtin): mark it computed.
                     if c.once.is_some() {
                         let base = f.t.data_addr(c.value);
                         let one = f.t.b.ins().iconst(types::I32, 1);
@@ -2070,28 +2162,6 @@ fn init_fn(
                     f.t.b.ins().jump(skip, &[]);
                     f.t.b.switch_to_block(skip);
                 }
-            }
-            // The other constants of this phase, but closed terms (computed on first use, as
-            // in C) and `[builtin_init]` ones (computed when used if not initialized above).
-            let builtin_init: crate::code::FxSet<&Name> = info
-                .inits
-                .iter()
-                .filter(|(_, _, b)| *b)
-                .map(|(d, _, _)| d)
-                .collect();
-            let mut consts: Vec<(Name, LocalConst)> = info
-                .decls
-                .iter()
-                .filter(|d| in_phase(d) && !builtin_init.contains(d))
-                .filter_map(|d| {
-                    let c = f.t.jit.unit().consts.get(&intern(d))?;
-                    (c.once.is_some() && !c.closed).then(|| (d.clone(), c.clone()))
-                })
-                .collect();
-            consts.sort_by_cached_key(|(d, _)| d.to_string());
-            for (_, c) in consts {
-                let once = c.once.unwrap();
-                f.t.once_local(c.value, once, &c.ty);
             }
             let ok = f.ok_unit();
             f.t.b.ins().return_(&[ok]);
@@ -2111,7 +2181,6 @@ fn init_fn(
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;
-    let _ = env;
     Ok(())
 }
 
@@ -2342,7 +2411,8 @@ pub fn compile_modules(
                     let Some(m) = mods.get(i) else { break };
                     let out = dir.join(format!("{}.o", m.name));
                     let r = slean_base::panic::catching(|| {
-                        compile_module_opts(env.clone(), m.clone(), &out, summary.clone(), false)
+                        let (env, summary) = (env.clone(), summary.clone());
+                        compile_module_opts(env, m.clone(), &out, summary, false, Order::Files)
                     })
                     .unwrap_or_else(|p| {
                         Err(p

@@ -8,17 +8,20 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::fileenv::{FileEnv, ModuleDirs};
-use crate::jit::aot::{Stats, compile_executable_module};
+use crate::jit::aot::{Order, Stats, compile_executable_module};
 use crate::name::Name;
 
 /// Compiles the IR of `module` (read with its imports', each where `dirs` says: their `.ir`/`.olean`
 /// files, or the packs holding them) to the object file `out` of an executable. A declaration
 /// this compiler emits no code for (an `@[extern]` with no C implementation it knows) is an
-/// error: the module's C file is compiled instead.
+/// error: the module's C file is compiled instead. `c`: the module's C, for the order of its
+/// initializers, which without it is an error too where the module's files do not say it (spec 015
+/// FR77).
 pub fn module_object(
     module: &Name,
     dirs: &(impl ModuleDirs + ?Sized),
     out: &Path,
+    c: Option<&str>,
 ) -> Result<Stats, String> {
     // The running process's runtime: which externs are its C functions, and the values of the
     // scalar literals the code computes.
@@ -28,5 +31,6 @@ pub fn module_object(
         .module_infos()?
         .pop()
         .ok_or_else(|| format!("module {module} not found"))?;
-    compile_executable_module(Arc::new(env), Arc::new(info), out)
+    let order = c.map_or(Order::Files, Order::C);
+    compile_executable_module(Arc::new(env), Arc::new(info), out, order)
 }

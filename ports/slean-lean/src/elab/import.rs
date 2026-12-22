@@ -104,6 +104,8 @@ fn import_modules_kept_core(
         crate::data::data::options::get_bool(&opts, &n, false)
     };
     let prof_opts = opts.clone();
+    // spec 015 FR77: the precompiled libraries of the run, before anything is imported
+    crate::compiler_ir::compiler::init_attr::load_plugins(&plugins)?;
     // spec 011 FR32 Tier 1: an import this process made already, unless a file
     // changed since; every import it makes is kept for the later ones
     let key = import_key(
@@ -153,10 +155,6 @@ fn import_modules_kept_core(
         let run_init = flag(crate::lean_globals::lean::importing_flag::RUN_INITIALIZERS_REF.get());
         importing.set(Obj::boxed(1));
         let r = (|| {
-            use lean_types::lean::setup::PluginApi as _;
-            for p in plugins.iter() {
-                crate::env::load_dynlib::load_plugin(p.path().clone(), p.init_fn_q().clone())?;
-            }
             // `importModulesCore (globalLevel := level) imports arts |>.run` from `{}`, or from
             // where a base's walk ended when the statements begin with its header's (spec 044
             // FR26: the modules after the base's, and a stubbed base's stubbed module, read now)
@@ -1092,7 +1090,7 @@ pub fn import_key(
         hash_value(o, &mut h, 0);
     }
     h.write_u32(trust_level);
-    h.write_u64(crate::compiler_ir::compiler::init_attr::native_imports_key());
+    h.write_u32(crate::compiler_ir::compiler::init_attr::libraries());
     h.write_u8(leak_env as u8);
     h.write_u8(level);
     // The modules are looked up on the search path: another one is another import.
@@ -1361,8 +1359,7 @@ fn in_memory_base(
                 .iter()
                 .zip(bregions.iter())
                 .all(|(x, y)| x.root().as_obj().ptr_eq(y.root().as_obj()));
-        // spec 015 FR78
-        if same && crate::compiler_ir::compiler::init_attr::same_natives(b) {
+        if same && crate::compiler_ir::compiler::init_attr::same_libraries(b) {
             best = Some((b.clone(), nb));
         }
     }

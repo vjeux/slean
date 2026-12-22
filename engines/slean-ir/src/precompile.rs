@@ -6,8 +6,10 @@
 //! answers for the declarations: an extern whose C function slean's executable defines (or one of
 //! the math functions Lean's `Float` externs name) runs as compiled code calls it; any other C
 //! function, an `inline` C pattern, or an extern whose C name is its own mangled name needs the
-//! library's C, so a C compiler.
+//! library's C, so a C compiler. A C function can also be a Lean definition of a library that is loaded
+//! with it, which has the name by an `@[export]` ([`exports_in_sources`], spec 015 FR77).
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use slean_olean::{Image, ModuleData};
@@ -18,16 +20,23 @@ use crate::fileenv::{entries, open_ir};
 use crate::load::FileObj;
 use crate::types::{Decl, ExternEntry};
 
-/// The `@[extern]` declarations of the modules whose IR is in `files` (a module-system module's
-/// `.ir`, another module's `.olean`) that slean cannot run without C code: for each, the C function
-/// it names when slean may not call it (spec 003 FR14's policy, [`abi::lookup_native`]: one the
-/// process does not define, or a C library function), else the declaration and why (an `inline`
-/// C pattern; C code by the declaration's mangled name; no C entry). Sorted, once each. Empty: the
-/// modules run on slean's interpreter and JIT/AOT without a C compiler. `[init]` and `meta`
-/// declarations, which IR stores as opaque externs, are no C code.
-pub fn custom_externs(files: &[PathBuf]) -> Result<Vec<String>, String> {
+/// What the `@[extern]` declarations of some modules need that slean does not have.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NeedsC {
+    /// The C functions they name that slean may not call (spec 003 FR14's policy, [`abi::lookup_native`]:
+    /// one this process does not define, or a C library function).
+    pub functions: BTreeSet<String>,
+    /// The others that need C code, each with why: an `inline` C pattern; C code by the declaration's
+    /// mangled name; no C entry.
+    pub code: BTreeSet<String>,
+}
+
+/// What the externs of the modules whose IR is in `files` need (a module-system module's `.ir`, another
+/// module's `.olean`). Nothing: the modules run on slean's interpreter and JIT/AOT without a C compiler.
+/// `[init]` and `meta` declarations, which IR stores as opaque externs, are no C code.
+pub fn custom_externs(files: &[PathBuf]) -> Result<NeedsC, String> {
     let mut dec = Decoder::new();
-    let mut out = Vec::new();
+    let mut needs = NeedsC::default();
     for f in files {
         let img = if f.extension().is_some_and(|e| e == "ir") {
             open_ir(f)?
@@ -39,16 +48,12 @@ pub fn custom_externs(files: &[PathBuf]) -> Result<Vec<String>, String> {
             let d = dec
                 .decl(FileObj { img: &img, ptr: p }, None)
                 .map_err(|e| format!("{}: {e}", f.display()))?;
-            if let Decl::Extern { name, ext, .. } = &d
-                && let Some(why) = needs_c(&name.to_string(), extern_c(ext))
-            {
-                out.push(why);
+            if let Decl::Extern { name, ext, .. } = &d {
+                needs.add(&name.to_string(), extern_c(ext));
             }
         }
     }
-    out.sort();
-    out.dedup();
-    Ok(out)
+    Ok(needs)
 }
 
 /// How an extern is implemented for the C backend.
@@ -75,23 +80,31 @@ fn extern_c(ext: &[ExternEntry]) -> CExtern<'_> {
     }
 }
 
-/// What `decl`'s extern needs from C code that slean lacks, if anything.
-fn needs_c(decl: &str, c: CExtern) -> Option<String> {
-    match c {
-        CExtern::Function(sym) => abi::lookup_native(sym).is_null().then(|| sym.to_string()),
-        CExtern::Inline => Some(format!("{decl} (inline C)")),
-        CExtern::Mangled => Some(format!("{decl} (C code by its mangled name)")),
-        CExtern::NoEntry => Some(format!("{decl} (no C entry)")),
-        CExtern::Opaque => None,
+impl NeedsC {
+    /// Adds what `decl`'s extern needs, if anything.
+    fn add(&mut self, decl: &str, c: CExtern) {
+        let why = match c {
+            CExtern::Function(sym) => {
+                if abi::lookup_native(sym).is_null() {
+                    self.functions.insert(sym.to_string());
+                }
+                return;
+            }
+            CExtern::Inline => "inline C",
+            CExtern::Mangled => "C code by its mangled name",
+            CExtern::NoEntry => "no C entry",
+            CExtern::Opaque => return,
+        };
+        self.code.insert(format!("{decl} ({why})"));
     }
 }
 
 /// [`custom_externs`] for modules not built yet, from their source files: the `@[extern ...]`
 /// (and `attribute [extern ...]`) attributes the text of `files` writes, outside comments and
-/// string literals, each prefixed with its file. An attribute written by a macro of another
-/// library is not seen: the built modules' IR, once there, is the answer.
-pub fn custom_externs_in_sources(files: &[PathBuf]) -> Result<Vec<String>, String> {
-    let mut out = Vec::new();
+/// string literals. An attribute written by a macro of another library is not seen: the built modules'
+/// IR, once there, is the answer.
+pub fn custom_externs_in_sources(files: &[PathBuf]) -> Result<NeedsC, String> {
+    let mut needs = NeedsC::default();
     for f in files {
         let src = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
         for (decl, c) in source_externs(&src) {
@@ -101,13 +114,24 @@ pub fn custom_externs_in_sources(files: &[PathBuf]) -> Result<Vec<String>, Strin
                 SrcExtern::Mangled => CExtern::Mangled,
                 SrcExtern::NoEntry => CExtern::NoEntry,
             };
-            if let Some(why) = needs_c(&decl, c) {
-                out.push(format!("{}: {why}", display_name(f)));
+            needs.add(&format!("{}: {decl}", display_name(f)), c);
+        }
+    }
+    Ok(needs)
+}
+
+/// The C names that the text of `files` gives definitions (`@[export name]`).
+pub fn exports_in_sources(files: &[PathBuf]) -> Result<BTreeSet<String>, String> {
+    let mut out = BTreeSet::new();
+    for f in files {
+        let src = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        let ts = tokens(&src);
+        for i in attributes(&ts, "export") {
+            if let Some(Tok::Ident(name)) = ts.get(i + 1) {
+                out.insert(name.clone());
             }
         }
     }
-    out.sort();
-    out.dedup();
     Ok(out)
 }
 
@@ -244,34 +268,38 @@ fn tokens(src: &str) -> Vec<Tok> {
 /// entries gives C code by the declaration's mangled name.
 fn source_externs(src: &str) -> Vec<(String, SrcExtern)> {
     let ts = tokens(src);
+    let entries = |i| {
+        let (c, next) = extern_entries(&ts, i + 1);
+        (attributed_decl(&ts, next), c)
+    };
+    attributes(&ts, "extern").into_iter().map(entries).collect()
+}
+
+/// Where the attribute `attr` is in the attribute lists of `ts`.
+fn attributes(ts: &[Tok], attr: &str) -> Vec<usize> {
     let mut out = Vec::new();
     // the open brackets: whether each opens an attribute list
     let mut brackets: Vec<bool> = Vec::new();
-    let mut i = 0;
-    while i < ts.len() {
-        match &ts[i] {
-            Tok::Punct('[') => {
-                let attr = i > 0
-                    && (ts[i - 1] == Tok::Punct('@')
-                        || matches!(&ts[i - 1], Tok::Ident(s) if s == "attribute"));
-                brackets.push(attr);
-            }
+    for (i, t) in ts.iter().enumerate() {
+        let before = i.checked_sub(1).map(|i| &ts[i]);
+        match t {
+            Tok::Punct('[') => brackets.push(match before {
+                Some(Tok::Punct(c)) => *c == '@',
+                Some(Tok::Ident(s)) => s == "attribute",
+                _ => false,
+            }),
             Tok::Punct(']') => {
                 brackets.pop();
             }
             Tok::Ident(s)
-                if s == "extern"
+                if s == attr
                     && brackets.last() == Some(&true)
-                    && matches!(&ts[i - 1], Tok::Punct('[' | ',') | Tok::Ident(_)) =>
+                    && matches!(before, Some(Tok::Punct('[' | ',') | Tok::Ident(_))) =>
             {
-                let (c, next) = extern_entries(&ts, i + 1);
-                out.push((attributed_decl(&ts, next), c));
-                i = next;
-                continue;
+                out.push(i);
             }
             _ => {}
         }
-        i += 1;
     }
     out
 }
@@ -415,15 +443,35 @@ def x' := 'a'
              @[extern] opaque F.a : Nat → Nat\n",
         )
         .unwrap();
-        assert_eq!(custom_externs_in_sources(&[pure.clone()]), Ok(vec![]));
+        let needs = |files: &[&PathBuf]| {
+            let files: Vec<PathBuf> = files.iter().map(|f| f.to_path_buf()).collect();
+            let needs = custom_externs_in_sources(&files).unwrap();
+            let all = |of: BTreeSet<String>| of.into_iter().collect::<Vec<_>>();
+            (all(needs.functions), all(needs.code))
+        };
+        assert_eq!(needs(&[&pure]), (vec![], vec![]));
         assert_eq!(
-            custom_externs_in_sources(&[pure, ffi]),
-            Ok(vec![
-                "Ffi.lean: F.a (C code by its mangled name)".to_string(),
-                "Ffi.lean: F.i (inline C)".to_string(),
-                "Ffi.lean: getpid".to_string(),
-                "Ffi.lean: slean_fr21_undefined".to_string(),
-            ])
+            needs(&[&pure, &ffi]),
+            (
+                vec!["getpid".into(), "slean_fr21_undefined".into()],
+                vec![
+                    "Ffi.lean: F.a (C code by its mangled name)".into(),
+                    "Ffi.lean: F.i (inline C)".into(),
+                ]
+            )
+        );
+        // (spec 015 FR77: a name a Lean definition exports is no C function's)
+        let own = dir.join("Own.lean");
+        std::fs::write(
+            &own,
+            "@[noinline, export slean_fr21_undefined] def O.v (x : Nat) := x + 1\n\
+             export Nat (succ)\n",
+        )
+        .unwrap();
+        let exported = exports_in_sources(&[own]).unwrap();
+        assert_eq!(
+            exported.iter().collect::<Vec<_>>(),
+            ["slean_fr21_undefined"]
         );
         let _ = std::fs::remove_dir_all(&dir);
     }

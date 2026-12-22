@@ -143,6 +143,16 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "AOT: C symbols of the declarations a package's code calls, found only where spec 003 FR14 allows",
     ),
     (
+        "engines/slean-ir/src/fileenv.rs",
+        "lookup_native",
+        "the environment of files the interpreter runs over (spec 015 FR77): the C symbol of a declaration it calls natively, none for a loaded library's own function",
+    ),
+    (
+        "engines/slean-ir/src/fileenv/linked.rs",
+        "lookup_symbol",
+        "spec 015 FR77: whether this process has the C function a loaded library's @[extern] names, asked, never called",
+    ),
+    (
         "engines/slean-ir/src/precompile.rs",
         "lookup_native",
         "spec 015 FR21: whether slean may call the C function a library's @[extern] names (from its built IR or its source), asked, never called",

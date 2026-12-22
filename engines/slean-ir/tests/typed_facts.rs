@@ -382,9 +382,14 @@ fn an_object_is_not_current_once_the_facts_it_was_compiled_with_change() {
     });
     use slean_ir::jit::{aot, reads};
     let current = |r: &reads::Reads, env: Arc<Decls>| r.hold(|n, q| reads::answer(&*env, n, q));
-    let program = aot::compile_executable_module(with(256), info.clone(), &dir.join("p.o"))
-        .expect("compiled")
-        .reads;
+    let program = aot::compile_executable_module(
+        with(256),
+        info.clone(),
+        &dir.join("p.o"),
+        aot::Order::Files,
+    )
+    .expect("compiled")
+    .reads;
     assert!(current(&program, with(256)));
     assert!(!current(&program, with(512)), "its own function's bound");
     let library = |n: u128| {

@@ -767,6 +767,29 @@ fn surely_not_native_given(name: &str, own_lacks: impl FnOnce() -> bool) -> bool
         && natives_lack(name)
 }
 
+/// Runs the native initializer `sym` of a module, if this process has it: an `IO.Error` (owned) when it
+/// failed.
+pub fn run_module_initializer(sym: &str) -> Option<Result<(), Obj>> {
+    let p = lookup_symbol(sym);
+    if p.is_null() || !runs_initializer(p as usize) {
+        return None;
+    }
+    // SAFETY: a module's initializer, `lean_object *(uint8_t)` returning an owned IO result.
+    unsafe {
+        let init = std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn(u8) -> Obj>(p);
+        let r = init(0);
+        if lean_io_result_is_ok(r) {
+            note_initializer_run(p as usize);
+            lean_dec(r);
+            return Some(Ok(()));
+        }
+        let e = lean_ctor_get(r, 0);
+        lean_inc(e);
+        lean_dec_ref(r);
+        Some(Err(e))
+    }
+}
+
 /// spec 015 FR74: the address of `name` as the native implementation of a function of Lean's own
 /// library: slean's own definition (or the math library's), else null. A user's library may define
 /// the symbol too (a function `@[export l_Std_Http_Status_reasonPhrase___boxed]`); stock Lean never

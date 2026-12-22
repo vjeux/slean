@@ -165,6 +165,10 @@ impl JitEnv for Recording {
         self.env.facts(f)
     }
 
+    fn places(&self, m: &Name) -> Result<crate::init_order::Places, String> {
+        self.env.places(m)
+    }
+
     fn id(&self, f: &Name) -> FnId {
         self.note(f, Question::Signature);
         self.env.id(f)

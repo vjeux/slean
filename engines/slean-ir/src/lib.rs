@@ -11,8 +11,10 @@ pub mod facts;
 pub mod fileenv;
 pub mod format;
 pub mod harness;
+pub mod init_order;
 pub mod interp;
 pub mod jit;
+pub mod library;
 pub mod load;
 pub mod name;
 mod open_cache;
@@ -27,5 +29,5 @@ pub mod leanc;
 pub mod types;
 
 pub use name::Name;
-pub use precompile::{custom_externs, custom_externs_in_sources};
+pub use precompile::{NeedsC, custom_externs, custom_externs_in_sources, exports_in_sources};
 pub use types::*;

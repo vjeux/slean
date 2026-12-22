@@ -21,7 +21,7 @@ use crate::name::Name;
 pub struct PackSrc {
     pub path: PathBuf,
     pack: Pack,
-    /// Its part rows.
+    /// Its part rows, each module's together, in the modules' order.
     parts: Vec<PartInfo>,
     /// What tells its objects apart from every other source's in a decoder's caches by address.
     key: usize,
@@ -58,7 +58,8 @@ impl PackSrc {
                 slean_olean::archive::map_readonly(&raw).ok_or_else(|| e(&"cannot be mapped"))?;
             let bytes: slean_pack::raw::Backing = Arc::new(Mapped(map));
             let pack = Pack::open(bytes).map_err(|x| e(&x))?;
-            let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
+            let mut parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
+            parts.sort_by_key(|p| p.module);
             Ok(PackSrc {
                 path: path.to_path_buf(),
                 pack,
@@ -109,6 +110,18 @@ impl PackSrc {
         })
     }
 
+    /// How many modules it holds.
+    pub fn module_count(&self) -> u32 {
+        self.pack.modules().map_or(0, |m| m.len())
+    }
+
+    /// The parts of module `row`.
+    fn parts_of(&self, row: u32) -> &[PartInfo] {
+        let from = self.parts.partition_point(|p| p.module < row);
+        let n = self.parts[from..].partition_point(|p| p.module == row);
+        &self.parts[from..from + n]
+    }
+
     /// spec 015 FR74: the value row of the IR declaration `f` of a package pack, with its body,
     /// whichever of the pack's modules declares it and whoever sees it (found through the pack's
     /// IRINDEX by the name's hash).
@@ -125,38 +138,68 @@ impl PackSrc {
     /// system's `.ir`), else its first data part (a module outside it keeps its IR in its
     /// `.olean`).
     pub fn ir_part(&self, row: u32) -> Option<&PartInfo> {
-        let mine = || self.parts.iter().filter(move |p| p.module == row);
+        let mine = || self.parts_of(row).iter();
         mine()
             .filter(|p| p.level >= 3)
             .max_by_key(|p| p.level)
             .or_else(|| mine().filter(|p| p.level < 3).min_by_key(|p| p.level))
     }
 
-    /// spec 047 FR1: the facts the kernel type of the pack's constant `f` gives its IR declaration
-    /// of `arity` parameters (found through the pack's INDEX by its name's hash).
+    /// Whether `f` is a constant of `part`, and whether it is one of the names listed beside them.
+    pub fn names(&self, part: &PartInfo, f: &Name) -> std::result::Result<(bool, bool), String> {
+        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
+        let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
+        let consts = self.pack.consts().map_err(|x| e(&x))?;
+        let mut constant = false;
+        for row in self.const_rows(f, &tt, &consts) {
+            let c = consts.get(row).map_err(|x| e(&x))?;
+            constant |= (part.consts.0..part.consts.1).contains(&row) && name_is(&tt, c.name, f)?;
+        }
+        let lists = self.pack.lists().map_err(|x| e(&x))?;
+        let mut other = false;
+        for n in lists.get(part.extra).map_err(|x| e(&x))? {
+            other |= name_is(&tt, n, f)?;
+        }
+        Ok((constant, other))
+    }
+
+    /// spec 047 FR1: the facts the kernel type of the constant `f` gives its IR declaration of
+    /// `arity` parameters (found through the pack's INDEX by its name's hash): that of the module
+    /// `row`, or of whichever has it.
     pub fn kernel_facts(
         &self,
         f: &Name,
         arity: usize,
+        row: Option<u32>,
     ) -> std::result::Result<Option<crate::facts::DeclFacts>, String> {
-        let r = self.with_constant(f, |tt, c| {
+        let r = self.with_constant(f, row, |tt, c| {
             crate::facts::decl_facts(&mut PackExprs(tt), f, c.ty, arity)
         })?;
         Ok(r.flatten())
     }
 
-    /// `k` of the pack's constant row `f`; `None` without one.
+    /// The row of a module that has the constant `f`.
+    pub fn module_of(&self, f: &Name) -> std::result::Result<Option<u32>, String> {
+        self.with_constant(f, None, |_, c| Ok(c.module))
+    }
+
+    /// `k` of the constant row `f` of the module `module`, or of whichever has one; `None` without one.
     fn with_constant<T>(
         &self,
         f: &Name,
+        module: Option<u32>,
         k: impl FnOnce(&TermTables<'_>, &slean_pack::format::ConstRow) -> Result<T>,
     ) -> std::result::Result<Option<T>, String> {
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
         let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
         let consts = self.pack.consts().map_err(|x| e(&x))?;
+        let of_module = |row: u32| {
+            let parts = module.map(|m| self.parts_of(m));
+            parts.is_none_or(|p| p.iter().any(|p| (p.consts.0..p.consts.1).contains(&row)))
+        };
         for row in self.const_rows(f, &tt, &consts) {
             let c = consts.get(row).map_err(|x| e(&x))?;
-            if name_is(&tt, c.name, f)? {
+            if of_module(row) && name_is(&tt, c.name, f)? {
                 return k(&tt, &c).map(Some).map_err(|x| e(&x.0));
             }
         }
@@ -193,10 +236,19 @@ impl PackSrc {
 
     /// The first data part of module `row`: its `.olean`'s, where its attributes are.
     pub fn olean_part(&self, row: u32) -> Option<&PartInfo> {
-        self.parts
+        self.parts_of(row)
             .iter()
-            .filter(|p| p.module == row && p.level < 3)
+            .filter(|p| p.level < 3)
             .min_by_key(|p| p.level)
+    }
+
+    /// The last data part of module `row`: with all its extensions' entries, those a module of the
+    /// module system does not export too.
+    pub fn whole_part(&self, row: u32) -> Option<&PartInfo> {
+        self.parts_of(row)
+            .iter()
+            .filter(|p| p.level < 3)
+            .max_by_key(|p| p.level)
     }
 
     /// Whether module `row`'s `main` (a constant of its first data part) returns `IO UInt32`, as

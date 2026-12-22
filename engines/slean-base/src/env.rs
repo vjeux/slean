@@ -130,10 +130,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "Marks the child processes of slean-rt-core's memory-check tests.",
     ),
     e(
-        "SLEAN_INTERNAL_NATIVE_IMPORTS",
-        "A file of the modules slean's `lake` compiles natively (pure-Lean `precompileModules`), which a child `lean` must not interpret.",
-    ),
-    e(
         "SLEAN_INTERNAL_TERM_TABLE_PROBE",
         "Set by slean-term's chunk-table memory test for the child process it measures alone.",
     ),
@@ -192,6 +188,10 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "interp-env",
         "When compiled code's call back or a stub closure finds no environment holding the declaration it runs and raises `unknown declaration` (spec 044 FR33): the site, the declaration, the bound session, the thread's active interpreter's and the session's recorded environment (whether each holds it), and how many recorded, stub-closure and registered environments there were and how many held it.",
+    ),
+    e(
+        "library",
+        "The precompiled libraries a run loads in memory (spec 015 FR77): how many modules were opened, and each list of them as its plugins' initializers ran, with their times.",
     ),
     e(
         "aot",

@@ -268,6 +268,26 @@ pub struct FnBody {
 }
 
 impl FnBody {
+    /// Gives each function this body calls or partially applies the name `to` says, if it says one.
+    pub fn rename_callees(&mut self, to: &dyn Fn(&Name) -> Option<Name>) {
+        for i in &mut self.instrs {
+            match i {
+                Instr::Vdecl(_, _, Expr::Fap(f, _) | Expr::Pap(f, _)) => {
+                    if let Some(g) = to(f) {
+                        *f = g;
+                    }
+                }
+                Instr::Jdecl(_, _, b) => b.rename_callees(to),
+                _ => {}
+            }
+        }
+        if let Terminal::Case { alts, .. } = &mut self.term {
+            for Alt::Ctor(_, b) | Alt::Default(b) in alts {
+                b.rename_callees(to);
+            }
+        }
+    }
+
     /// Adds the functions this body calls or partially applies to `out`.
     pub fn callees(&self, out: &mut Vec<Name>) {
         for i in &self.instrs {
@@ -331,6 +351,30 @@ impl Decl {
     pub fn params(&self) -> &[Param] {
         match self {
             Decl::Fdecl { params, .. } | Decl::Extern { params, .. } => params,
+        }
+    }
+
+    /// The declaration of a function whose code is elsewhere.
+    pub fn without_body(self) -> Decl {
+        match self {
+            d @ Decl::Fdecl { .. } => d.without_code(),
+            d => d,
+        }
+    }
+
+    /// It with neither a body nor a C function of its own.
+    pub fn without_code(self) -> Decl {
+        let (Decl::Fdecl {
+            name, params, ty, ..
+        }
+        | Decl::Extern {
+            name, params, ty, ..
+        }) = self;
+        Decl::Extern {
+            name,
+            params,
+            ty,
+            ext: Vec::new(),
         }
     }
 

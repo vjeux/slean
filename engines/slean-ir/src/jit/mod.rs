@@ -67,7 +67,7 @@ pub trait JitEnv: Env + Send + Sync {
         None
     }
 
-    /// spec 015 FR74, FR78: the id by which compiled code calls `f` back in the interpreter, whatever
+    /// spec 015 FR74: the id by which compiled code calls `f` back in the interpreter, whatever
     /// environment it runs in then: for a function that is Lean's library's here, or a precompiled
     /// module's, that one's ([`Scope`]).
     fn id(&self, f: &Name) -> FnId {
@@ -84,12 +84,19 @@ pub trait JitEnv: Env + Send + Sync {
     }
 
     /// Whether the code of `d` may be compiled here: not when a name in its body gives a function its
-    /// module cannot mean: for a declaration of Lean's library or of a precompiled module, another than
-    /// it was compiled with (spec 015 FR74, FR78); for any other imported one, one of the module being
-    /// elaborated, or none (FR73).
+    /// module cannot mean: for a declaration of Lean's library, another than it was compiled with
+    /// (spec 015 FR74); for any other imported one, one of the module being elaborated, or none
+    /// (FR73).
     fn compiles(&self, d: &Decl) -> bool {
         let _ = d;
         true
+    }
+
+    /// spec 015 FR77: where the declarations of module `m` start in its source; none for an
+    /// environment that reads no modules.
+    fn places(&self, m: &Name) -> Result<crate::init_order::Places, String> {
+        let _ = m;
+        Ok(Default::default())
     }
 
     /// The address of native code compiled just in time earlier for the declaration `f` has
@@ -367,12 +374,12 @@ fn hot_batch(
         if params.is_empty() {
             continue;
         }
-        // spec 015 FR74, FR78: `d` is another function of the name (every other one of the batch is
+        // spec 015 FR74: `d` is another function of the name (every other one of the batch is
         // what its caller's body means: `compiles`).
         if id == code.id && !env.gives(code.scope, &n) {
             return Err("its name is another module's here".into());
         }
-        // spec 015 FR74, FR78: left to the interpreter, which tells the library's function from
+        // spec 015 FR74: left to the interpreter, which tells the library's function from
         // another of its name.
         if !env.compiles(&d) {
             if id == code.id {
@@ -642,6 +649,9 @@ mod rt {
     /// of the constants that code loaded (persistent).
     pub struct Handle {
         pub env: HandleEnv,
+        /// The loaded library whose code it is ([`Env::library`]), 0 for none: its calls back run on
+        /// the library's own interpreter (spec 015 FR77).
+        pub library: u32,
         pub consts: slean_base::sync::RwLock<crate::code::FxMap<u32, u64>>,
     }
 
@@ -700,6 +710,11 @@ mod rt {
         run: impl FnOnce(&interp::Interp) -> R,
     ) -> R {
         // SAFETY: `h` is the handle compiled code was built with, alive as long as that code.
+        let library = unsafe { (*h).library };
+        if library != 0 {
+            return interp::with_library(library, run);
+        }
+        // SAFETY: as above.
         let (own, start) = unsafe { (|| own_env(h), || env_of(h)) };
         interp::with_interpreter_giving(d, "compiled code's call back", own, start, run)
     }
@@ -766,6 +781,9 @@ mod rt {
     pub unsafe extern "C-unwind" fn session_load(h: *const Handle, d: *const Named) -> u64 {
         // SAFETY: called by compiled code with its handle and a constant it names (never freed).
         unsafe {
+            if (*h).library != 0 {
+                return interp::with_library((*h).library, |i| i.load_const((*d).f));
+            }
             let site = "a session's constant read by compiled code";
             interp::session_constant(&*d, site, || own_env(h), || env_of(h))
         }
@@ -887,6 +905,14 @@ pub fn c_extern_entry(ext: &[ExternEntry]) -> Option<&ExternEntry> {
         }
         ExternEntry::Opaque => false,
     })
+}
+
+/// The C function an `extern` declaration is ([`c_extern_entry`]).
+pub(crate) fn c_symbol(ext: &[ExternEntry]) -> Option<&str> {
+    match c_extern_entry(ext)? {
+        ExternEntry::Standard(_, sym) => Some(sym),
+        _ => None,
+    }
 }
 
 fn is_boxed_name(n: &Name) -> bool {
@@ -1337,6 +1363,7 @@ impl Jit {
         }));
         let module = JITModule::new(builder);
         let handle = Box::into_raw(Box::new(rt::Handle {
+            library: interp_env.library(),
             env: rt::HandleEnv::of(interp_env),
             consts: Default::default(),
         }));
@@ -5920,8 +5947,7 @@ mod scoped_root_tests {
             code.jit.get().cloned().flatten().is_some()
         };
         let others = || env.code(intern(&name)).unwrap().jit.get().is_some();
-        let module = Scope::Module(intern(&Name::from_dotted("ScopedRoot")));
-        assert!(!hot(module) && !others());
+        assert!(!hot(Scope::Library) && !others());
         // (the environment's own function of that name is compiled)
         hot(Scope::Env);
         assert!(others());

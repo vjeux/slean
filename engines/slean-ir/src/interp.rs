@@ -303,7 +303,12 @@ pub trait Env {
         let boxed = boxed.then(|| mangled_boxed_name(&stem));
         (stem, boxed)
     }
-    /// spec 015 FR74, FR78: whether the function this environment gives the name `f` is one that
+    /// spec 015 FR77: the loaded library it is the environment of
+    /// ([`crate::library::Library::number`]), 0 for none.
+    fn library(&self) -> u32 {
+        0
+    }
+    /// spec 015 FR74: whether the function this environment gives the name `f` is one that
     /// `scope`'s library or module declares. What it says of a name (its module, its attributes) is
     /// about `scope`'s function of that name only then: the name can be another module's here, or no
     /// one's.
@@ -372,7 +377,7 @@ pub trait Env {
     unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
         numbered_stub_code(self, abi::lean_unbox(o) as FnId)
     }
-    /// spec 015 FR74, FR78: the function of Lean's library or of a precompiled one that a stub
+    /// spec 015 FR74: the function of Lean's library or of a precompiled one that a stub
     /// closure's third fixed argument `o` names: such a closure is over that function in every
     /// environment.
     ///
@@ -1077,9 +1082,74 @@ pub fn forget_session(session: u64) {
         drop(env);
         let imports = session_import_envs().write().unwrap().remove(&session);
         drop(imports);
+        library_values()
+            .write()
+            .unwrap()
+            .retain(|k, _| k.0 != session);
+        crate::library::forget_session(session);
         let stubs = forget_stub_envs(session);
         drop(stubs);
     }
+}
+
+/// spec 015 FR77: the values the constants of a loaded library have in a session, boxed, by function:
+/// those its initializers computed, those `[init]` declarations got, and the closed terms its code read
+/// since, each computed once, as the variables of native code hold them.
+type LibraryValues = RwLock<FxMap<FnId, usize>>;
+
+/// The values of each library in each session ([`LibraryValues`]).
+fn library_values() -> &'static RwLock<FxMap<(u64, u32), Arc<LibraryValues>>> {
+    static V: OnceLock<RwLock<FxMap<(u64, u32), Arc<LibraryValues>>>> = OnceLock::new();
+    V.get_or_init(Default::default)
+}
+
+/// The closure context of a stub closure made in the environment of the loaded library `number`
+/// ([`Env::closure_ctx`]): the closure runs there, whoever calls it.
+pub(crate) fn library_ctx(number: u32) -> (Obj, Obj) {
+    (abi::lean_box(number as usize), abi::lean_box(2))
+}
+
+thread_local! {
+    /// This thread's interpreters over loaded libraries, by session and library: none is the active
+    /// interpreter ([`CURRENT`]) while it runs, as no native code is one, so that a closure of the
+    /// module being elaborated that library code calls finds its own.
+    static LIBRARIES: RefCell<ManuallyDrop<Vec<std::rc::Rc<Interp>>>> =
+        const { RefCell::new(ManuallyDrop::new(Vec::new())) };
+}
+
+/// spec 015 FR77: runs `f` on this thread's interpreter over the loaded library `number`, for the bound
+/// session: what native code of the library is run by. It may be running already, further up the
+/// stack.
+pub fn with_library<R>(number: u32, f: impl FnOnce(&Interp) -> R) -> R {
+    let session = abi::session_id();
+    let of = |i: &std::rc::Rc<Interp>| i.library == number && i.session == session;
+    let known = LIBRARIES.with(|l| l.borrow().iter().find(|i| of(i)).cloned());
+    let interp = known.unwrap_or_else(|| {
+        let Some(library) = crate::library::numbered(number) else {
+            throw(format!("(interpreter) no library {number} is loaded"));
+        };
+        let new = std::rc::Rc::new(Interp::new(library.env.clone()));
+        LIBRARIES.with(|l| {
+            let mut l = l.borrow_mut();
+            // (another session's last run here: its values are its own)
+            l.retain(|i| i.session == session || std::rc::Rc::strong_count(i) > 1);
+            l.push(new.clone());
+        });
+        register_cache_finalizer();
+        new
+    });
+    /// What the run leaves on the interpreter's stack when an error or a panic ends it.
+    struct Unwind<'a>(&'a Interp, usize, usize);
+    impl Drop for Unwind<'_> {
+        fn drop(&mut self) {
+            let st = self.0.st();
+            st.stack.truncate(self.1);
+            st.frames.truncate(self.2);
+        }
+    }
+    let (stack, frames) = (interp.st().stack.len(), interp.st().frames.len());
+    let _unwind = Unwind(&interp, stack, frames);
+    f(&interp)
 }
 
 /// spec 044 FR32: the environments the stub closures made in each session were made in, by number.
@@ -1291,7 +1361,8 @@ fn unknown(f: FnId) -> Box<InterpError> {
 /// on to other environments, which give other declarations under the same names.
 pub fn kept_env(env: &Arc<SharedEnv>, f: FnId, code: &Code) -> Arc<SharedEnv> {
     let s = abi::session_id();
-    if s == 0 {
+    // (spec 015 FR77: a loaded library's is the process's, and no other gives what its code names)
+    if s == 0 || env.library() != 0 {
         return env.clone();
     }
     let imports = session_import_env_list()
@@ -1651,6 +1722,10 @@ pub struct Interp {
     /// The session it was made in (spec 044 FR5: its constants may hold that session's `[init]`
     /// values), 0 for none.
     session: u64,
+    /// The loaded library whose environment it runs on ([`Env::library`]), 0 for none, and the values
+    /// of its constants in the session.
+    library: u32,
+    values: Option<Arc<LibraryValues>>,
     /// spec 044 FR32: the session and number its environment has in [`stub_envs`], once a stub
     /// closure made in that session needed it; `(0, 0)` before.
     stub_env: Cell<(u64, u64)>,
@@ -1680,6 +1755,15 @@ extern "C" fn drop_cached(_: *mut c_void) {
     CACHED_FINALIZER.with(|r| r.set(false));
     let cached = CACHED.with(|c| c.borrow_mut().take());
     drop(cached);
+    let libraries = LIBRARIES.with(|l| std::mem::take(&mut **l.borrow_mut()));
+    drop(libraries);
+}
+
+/// Has the thread drop its cached interpreters at its end ([`drop_cached`]).
+fn register_cache_finalizer() {
+    if !CACHED_FINALIZER.with(|r| r.replace(true)) {
+        abi::register_thread_finalizer(drop_cached, std::ptr::null_mut());
+    }
 }
 
 /// spec 010 FR24: drops this thread's cached interpreter, and the references to the environment and
@@ -1693,6 +1777,12 @@ pub fn release_thread_interpreter() {
         .ok()
         .flatten();
     drop(cached);
+    let libraries = LIBRARIES.try_with(|l| {
+        l.try_borrow_mut()
+            .ok()
+            .map(|mut l| std::mem::take(&mut **l))
+    });
+    drop(libraries);
 }
 
 struct Restore(*const Interp);
@@ -1799,9 +1889,7 @@ fn enter<R>(
         };
         // Not kept when `f` unwinds: its frames may be half-popped.
         CACHED.with(|c| **c.borrow_mut() = Some(cached));
-        if !CACHED_FINALIZER.with(|r| r.replace(true)) {
-            abi::register_thread_finalizer(drop_cached, std::ptr::null_mut());
-        }
+        register_cache_finalizer();
         r
     })
 }
@@ -1933,6 +2021,41 @@ unsafe fn unbox_t(o: Obj, t: Ty) -> u64 {
     }
 }
 
+/// The value, as slot bits, of the native variable of type `t` at `p`.
+///
+/// # Safety
+/// `p` is the address of a variable of type `t`.
+unsafe fn variable(p: *mut c_void, t: Ty) -> u64 {
+    // SAFETY: the caller's contract.
+    unsafe {
+        match t {
+            Ty::Float | Ty::U64 => *(p as *const u64),
+            Ty::Float32 | Ty::U32 => *(p as *const u32) as u64,
+            Ty::U8 => *(p as *const u8) as u64,
+            Ty::U16 => *(p as *const u16) as u64,
+            Ty::USize | Ty::Obj => *(p as *const usize) as u64,
+        }
+    }
+}
+
+/// Sets the native variable of type `t` at `p` to what `o` boxes.
+///
+/// # Safety
+/// `p` is the address of a variable of type `t`, and `o` a boxed value of that type.
+unsafe fn set_variable(p: *mut c_void, t: Ty, o: Obj) {
+    // SAFETY: the caller's contract.
+    unsafe {
+        let v = unbox_t(o, t);
+        match t {
+            Ty::Float | Ty::U64 => *(p as *mut u64) = v,
+            Ty::Float32 | Ty::U32 => *(p as *mut u32) = v as u32,
+            Ty::U8 => *(p as *mut u8) = v as u8,
+            Ty::U16 => *(p as *mut u16) = v as u16,
+            Ty::USize | Ty::Obj => *(p as *mut usize) = v as usize,
+        }
+    }
+}
+
 /// Arguments of a call: up to 16 inline (the closure ABI's limit for separate arguments), more on
 /// the heap.
 struct ArgBuf {
@@ -2011,8 +2134,15 @@ unsafe fn curry(f: *mut c_void, args: &mut [Obj]) -> Obj {
 impl Interp {
     pub fn new(env: Arc<dyn Env>) -> Interp {
         let prefer_native = env.start_interpreter();
+        let library = env.library();
+        let values = (library != 0).then(|| {
+            let mut all = library_values().write().unwrap();
+            all.entry((abi::session_id(), library)).or_default().clone()
+        });
         Interp {
             env,
+            library,
+            values,
             prefer_native,
             st: UnsafeCell::new(State {
                 stack: Vec::new(),
@@ -2045,6 +2175,78 @@ impl Interp {
             }
         }
         Some(native)
+    }
+
+    /// spec 015 FR77: whether `code` is a loaded library's that this interpreter does not run on: its
+    /// code runs in its own environment ([`with_library`]), as its native code would.
+    fn is_away(&self, code: &Code) -> bool {
+        code.library != 0 && code.library != self.library
+    }
+
+    /// Has the constant `f`, the owned value `r` just computed for it, one value from now on: this one,
+    /// or the first that a thread of the session gave. Returns it, borrowed. (A loaded library's.)
+    fn keep(&self, values: &LibraryValues, f: FnId, r: u64, t: Ty) -> u64 {
+        // SAFETY: an owned value of type `t`, given to the session or the process; the slot takes a
+        // reference of its own to the value kept.
+        unsafe {
+            let o = box_t(r, t);
+            give_to_session(o);
+            let kept = *values.write().unwrap().entry(f).or_insert(o as usize) as Obj;
+            self.cache_const(f, kept, t)
+        }
+    }
+
+    /// Caches the constant `f`, whose (borrowed, boxed) value is `o`, in its slot: its slot value.
+    ///
+    /// # Safety
+    /// `o` is a live object, a boxed value of type `t`.
+    unsafe fn cache_const(&self, f: FnId, o: Obj, t: Ty) -> u64 {
+        // SAFETY: the caller's; dropping the interpreter releases the slot's reference.
+        let v = unsafe {
+            if t.is_scalar() {
+                unbox_t(o, t)
+            } else {
+                abi::lean_inc(o);
+                o as u64
+            }
+        };
+        if let Some(s) = self.st().slots.get_mut(f) {
+            s.constant = Some(v);
+        }
+        v
+    }
+
+    /// spec 015 FR77: computes the constant `f` of a library being loaded.
+    pub(crate) fn compute_const(&self, f: FnId) -> IResult<()> {
+        let t = self.slot(f)?.0.ret;
+        self.load(f, t).map(|_| ())
+    }
+
+    /// spec 015 FR77: runs the `[init]` or `[builtin_init]` declaration `decl` of a library being loaded:
+    /// `by`, whose result is `decl`'s value, or `decl` itself, an `IO Unit` action. An `IO.Error`
+    /// (owned) when it failed.
+    pub(crate) fn run_initializer(&self, decl: FnId, by: Option<FnId>) -> IResult<Result<(), Obj>> {
+        // SAFETY: a boxed-ABI call and its owned IO result.
+        unsafe {
+            let mut args = [abi::lean_io_mk_world()];
+            let r = self.call_boxed(by.unwrap_or(decl), &mut args)?;
+            let ok = abi::lean_io_result_is_ok(r);
+            // (the value, or the error)
+            let o = abi::lean_ctor_get(r, 0);
+            abi::lean_inc(o);
+            abi::lean_dec_ref(r);
+            if !ok {
+                return Ok(Err(o));
+            }
+            match (by, &self.values) {
+                (Some(_), Some(values)) => {
+                    give_to_session(o);
+                    values.write().unwrap().insert(decl, o as usize);
+                }
+                _ => abi::lean_dec(o),
+            }
+            Ok(Ok(()))
+        }
     }
 
     /// Runs `f`, turning interpreter errors into `Err` and dropping the frames the error
@@ -2134,9 +2336,13 @@ impl Interp {
         let Some(code) = self.env.code(f).or_else(|| self.boxed_via_base(f)) else {
             return Err(unknown(f));
         };
-        let native = self
-            .resolve_native(&code, self.st().frames.last().copied())
-            .or_else(|| self.jit_native(&code));
+        let native = match self.is_away(&code) {
+            // (its own interpreter looks its symbols up)
+            true => self.jit_native(&code),
+            false => self
+                .resolve_native(&code, self.st().frames.last().copied())
+                .or_else(|| self.jit_native(&code)),
+        };
         // spec 015 FR60: a signature without native code runs its module's body.
         let body = match native {
             None if code.is_extern => self.env.ir_body(f),
@@ -2197,7 +2403,7 @@ impl Interp {
                 true => self.env.has_init_attr(&code.name),
                 false => code.body_is_unreachable,
             };
-        // spec 015 FR74, FR78: `g._boxed` of a library is in `g`'s module, whichever module has the
+        // spec 015 FR74: `g._boxed` of a library is in `g`'s module, whichever module has the
         // boxed name here.
         let declared = match code.name.last_str() {
             Some("_boxed") if code.scope != Scope::Env => code.name.prefix(),
@@ -2237,7 +2443,17 @@ impl Interp {
                     mangled = e;
                 }
                 let p = lookup(&mangled);
-                r = entry(code, None, p);
+                // spec 015 FR77: a constant's variable, whatever its type: its module's initializer
+                // computed it, and [`Self::load`] reads it by its type.
+                let is_variable = code.params.is_empty()
+                    && (code.scope != Scope::Library || self.env.has_init_attr(&code.name));
+                r = match is_variable && !p.is_null() {
+                    true => Some(Native {
+                        addr: p,
+                        boxed: false,
+                    }),
+                    false => entry(code, None, p),
+                };
                 if r.is_none() {
                     // An extern's own symbol is its boxed wrapper's, the one Lean compiles.
                     missed = Some(match boxed {
@@ -2266,7 +2482,9 @@ impl Interp {
         // other symbols).
         if r.is_none()
             && code.is_extern
-            && (code.scope == Scope::Library || self.env.stock_links(&code.name))
+            && (code.scope == Scope::Library
+                || code.library != 0
+                || self.env.stock_links(&code.name))
         {
             drop(lookups);
             r = self.env.extern_boxed(code).map(|addr| Native {
@@ -2539,6 +2757,11 @@ impl Interp {
         // SAFETY: a closure over the stub of arity `3 + params`, its fixed arguments the owned
         // closure context, the boxed function id and the owned `args`.
         unsafe {
+            // spec 015 FR77: a loaded library's function is one of its environment, wherever it is
+            // closed over.
+            if self.is_away(code) {
+                return with_library(code.library, |i| i.stub_closure(code, args));
+            }
             let size = 3 + code.params.len();
             let cls = abi::lean_alloc_closure(
                 stub_closure_fn(size),
@@ -2664,8 +2887,12 @@ impl Interp {
     /// A saturated call of `f` with the given slot values as arguments (borrowed parameters
     /// borrowed, owned ones consumed), for compiled code calling interpreted code.
     pub fn call_values(&self, f: FnId, vals: &[u64]) -> u64 {
+        self.call_slots(f, vals).unwrap_or_else(|e| reraise(e))
+    }
+
+    /// [`Interp::call_values`], its error returned.
+    fn call_slots(&self, f: FnId, vals: &[u64]) -> IResult<u64> {
         self.call_with(f, vals.len(), |i| vals[i])
-            .unwrap_or_else(|e| reraise(e))
     }
 
     /// A saturated call of `f` with `n` arguments, the `i`-th being `arg(i)`.
@@ -2674,6 +2901,9 @@ impl Interp {
         let (code, native) = self.slot(f)?;
         if let Some(nat) = native {
             self.call_native(f, code, nat, n, arg)
+        } else if self.is_away(code) {
+            let vals: Vec<u64> = (0..n).map(arg).collect();
+            with_library(code.library, |i| i.call_slots(code.id, &vals))
         } else {
             if code.is_extern {
                 // The message names the boxed symbol as Lean's does, whatever the arity.
@@ -2812,7 +3042,7 @@ impl Interp {
         {
             return Ok(v);
         }
-        // spec 015 FR74, FR78: when the name gives a library's function here too, one value for both.
+        // spec 015 FR74: when the name gives a library's function here too, one value for both.
         if let Some((_, own)) = scoped(f)
             && let used = std::ptr::from_ref(self.slot(f)?.0)
             && let Ok((code, _)) = self.slot(own)
@@ -2829,7 +3059,23 @@ impl Interp {
             }
             return Ok(v);
         }
-        if let Some(o) = init_global(f) {
+        // spec 015 FR77: a loaded library's constant has its value there.
+        let (code, _) = self.slot(f)?;
+        if self.is_away(code) {
+            let v = with_library(code.library, |i| i.load(code.id, t))?;
+            // SAFETY: the library's value, which the session holds.
+            return Ok(match t.is_scalar() {
+                true => v,
+                false => unsafe { self.cache_const(f, v as Obj, t) },
+            });
+        }
+        if let Some(values) = &self.values {
+            let kept = values.read().unwrap().get(&f).copied();
+            if let Some(o) = kept {
+                // SAFETY: a value of the library's constant, which the session holds.
+                return Ok(unsafe { self.cache_const(f, o as Obj, t) });
+            }
+        } else if let Some(o) = init_global(f) {
             // Persistent, so no `inc` needed.
             // SAFETY: a value stored by `run_init`.
             return Ok(if t.is_scalar() {
@@ -2844,22 +3090,18 @@ impl Interp {
         // session computes the constant from its body, as without native code.
         let native = native.filter(|n| !session_scoped_native(n.addr as usize));
         // SAFETY: a symbol of a constant is the variable holding it, of type `t`.
-        let variable = |p: *mut c_void| unsafe {
-            match t {
-                Ty::Float => (*(p as *const f64)).to_bits(),
-                Ty::Float32 => (*(p as *const f32)).to_bits() as u64,
-                Ty::U8 => *(p as *const u8) as u64,
-                Ty::U16 => *(p as *const u16) as u64,
-                Ty::U32 => *(p as *const u32) as u64,
-                Ty::U64 => *(p as *const u64),
-                Ty::USize => *(p as *const usize) as u64,
-                Ty::Obj => *(p as *const Obj) as u64,
-            }
-        };
+        let variable = |p: *mut c_void| unsafe { variable(p, t) };
         if let Some(n) = native {
             // All native code has been initialized (see `evalConst`). Constants have no boxed
             // wrappers: read the global variable.
             return Ok(variable(n.addr));
+        }
+        // spec 015 FR77: its variable has no value yet.
+        if self.values.is_some() && self.env.has_init_attr(&code.name) {
+            return Err(fail(format!(
+                "cannot evaluate `[init]` declaration '{}' before its module's initializer ran it",
+                code.name.display_cpp()
+            )));
         }
         // No native code, so it might be part of the current module.
         if self.told_of(code, &code.name) && self.env.regular_init_fn_name(&code.name).is_some() {
@@ -2891,6 +3133,9 @@ impl Interp {
         }
         let bp = self.st().stack.len();
         let r = self.invoke(code, bp)?;
+        if let Some(values) = &self.values {
+            return Ok(self.keep(values, f, r, t));
+        }
         if let Some(s) = self.st().slots.get_mut(f) {
             s.constant = Some(r);
         }
@@ -2913,6 +3158,8 @@ impl Interp {
             } else if let Some(n) = native {
                 // `lookup_symbol` always prefers the boxed version for compiled functions.
                 abi::lean_alloc_closure(n.addr, code.params.len() as u32, 0)
+            } else if self.is_away(code) {
+                return with_library(code.library, |i| i.call_boxed(code.id, args));
             } else {
                 // Interpreted functions: use the boxed version if there is one.
                 let boxed = self.env.code_boxed(f);
@@ -3113,6 +3360,22 @@ fn init_lib_dir() -> Result<std::path::PathBuf, String> {
     Ok(abi::toolchain_dir()?.join("lib").join("lean"))
 }
 
+/// Gives the (owned) object `o` to the bound session, whose threads share it and which releases it
+/// when it ends (spec 044 OQ2), or to the process outside any, once the tasks it holds ended, as
+/// `lean_mark_persistent` waits for them (spec 044 FR5).
+///
+/// # Safety
+/// `o` is an owned object.
+unsafe fn give_to_session(o: Obj) {
+    // SAFETY: the caller's object, whose reference the session or the process takes.
+    unsafe {
+        match abi::session_hooks() {
+            Some(hooks) if abi::session_id() != 0 => (hooks.hold_init)(o as usize),
+            _ => abi::lean_mark_persistent(o),
+        }
+    }
+}
+
 /// Runs the initializer `init_decl` of `decl` and stores its value for global access
 /// (`run_init`). Returns an `IO Unit` result.
 pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
@@ -3123,31 +3386,27 @@ pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
             let r = interp.call_boxed(init_decl, &mut args)?;
             Ok(if abi::lean_io_result_is_ok(r) {
                 let o = abi::lean_io_result_get_value(r);
-                let (_, native) = interp.slot(decl)?;
+                let (code, native) = interp.slot(decl)?;
                 let session = abi::session_id();
                 // spec 015 FR4, spec 044 OQ1: an ahead-of-time library's variable is every
                 // session's: a session keeps its value in the map, as without native code
                 let native = native.filter(|n| !session_scoped_native(n.addr as usize));
-                match abi::session_hooks() {
-                    // spec 044 OQ2: a session's value, shared by its threads and released when
-                    // the session ends (the map forgets it then, [`forget_session`]), once the tasks
-                    // it holds ended, as in `lean_mark_persistent` (spec 044 FR5)
-                    Some(hooks) if session != 0 && native.is_none() => {
-                        abi::lean_inc(o);
-                        (hooks.hold_init)(o as usize);
-                    }
-                    _ => abi::lean_mark_persistent(o),
-                }
-                abi::lean_dec_ref(r);
                 match native {
-                    Some(n) => *(n.addr as *mut Obj) = o,
+                    Some(n) => {
+                        abi::lean_mark_persistent(o);
+                        set_variable(n.addr, code.ret, o);
+                    }
+                    // (the map forgets it when the session ends, [`forget_session`])
                     None => {
+                        abi::lean_inc(o);
+                        give_to_session(o);
                         init_globals()
                             .write()
                             .unwrap()
                             .insert((session, decl), o as usize);
                     }
                 }
+                abi::lean_dec_ref(r);
                 abi::lean_io_result_mk_ok(abi::lean_box(0))
             } else {
                 r
@@ -3300,6 +3559,10 @@ unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
                 .run_stub(&code, &all[3..])
                 .unwrap_or_else(|e| reraise(e))
         };
+        // spec 015 FR77: a loaded library's, which runs in the library's environment.
+        if abi::lean_is_scalar(a) && abi::lean_unbox(b) == 2 {
+            return with_library(abi::lean_unbox(a) as u32, run);
+        }
         let cur = CURRENT.with(|c| c.get());
         // spec 044 FR32: a closure made in a session, which holds its environment's number: that
         // environment while the session lives, else one of the caller's that holds the
@@ -3328,7 +3591,7 @@ unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
                     // An object (`closure_decl` of an environment over Lean's objects), whose
                     // number is no unboxing of it (a toolchain's library build panicked on one):
                     // such an environment's `stub_code` decodes a declaration without a lookup, and
-                    // a name of a library's is looked up without raising (spec 015 FR74, FR78).
+                    // a name of a library's is looked up without raising (spec 015 FR74).
                     let held = |e: &dyn Env| {
                         let f = e.scoped_stub(d).unwrap_or_else(|| e.stub_code(d).id);
                         holds(e, f)
@@ -4176,7 +4439,7 @@ mod scoped_names_tests {
         }
     }
 
-    /// spec 015 FR74, FR78: a body of a library's (Lean's own, or a precompiled one's module) calls
+    /// spec 015 FR74: a body of a library's (Lean's own, or a precompiled one's module) calls
     /// the library's function under a name a module of the user's has declared too, and none when the
     /// environment gives the name the user's: a module's `Std.Http.Status.reasonPhrase._closed_4` ran
     /// in the library's `reasonPhrase`, and `native_decide` proved what it then answered. The user's
@@ -4186,7 +4449,7 @@ mod scoped_names_tests {
         let x = abi::lean_box(41) as u64;
         let answer =
             |i: &Interp, f: &str| i.call_with(intern(&name(f)), 1, |_| x).map(|v| v as Obj);
-        for scope in [Scope::Library, Scope::Module(intern(&name("L")))] {
+        for scope in [Scope::Library] {
             let i = Interp::new(Arc::new(Taken { scope, both: true }));
             assert_eq!(answer(&i, "L.f").unwrap(), abi::lean_box(8));
             assert_eq!(answer(&i, "L.help").unwrap(), abi::lean_box(7));

@@ -602,7 +602,7 @@ pub fn package_symbol_prefix(pkg: Option<&str>) -> String {
 }
 
 /// Which code of a module an initializer covers (`Lean.IRPhases`).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum IrPhases {
     Runtime,
     Comptime,

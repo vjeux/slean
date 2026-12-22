@@ -1,0 +1,20 @@
+# spec 015 FR77: a library whose shared library `lean` loads (`precompileModules` with a link argument),
+# whose modules mix `builtin_initialize` and `initialize`: both kinds run in the order they are written.
+# They ran apart, every `builtin_initialize` first, or not at all: `turned` was 11, or 2, in place of 20.
+name = "initializers"
+defaultTargets = ["Native", "Above"]
+
+[[lean_lib]]
+name = "Native"
+roots = ["Refs", "Turns", "Mixed", "Scalars"]
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+# One that `lean` loads in memory, over the shared one.
+[[lean_lib]]
+name = "Above"
+precompileModules = true
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckMixed", "CheckScalars"]

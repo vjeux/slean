@@ -5,16 +5,20 @@
 //! provides the `[builtin_init]` and `[export]` attributes the interpreter consults, read once a
 //! declaration of the module is asked about.
 
+mod linked;
+
 use crate::code::FxSet;
+use linked::Linked;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use std::path::{Path, PathBuf};
 
 use slean_olean::{Image, ModuleData, Ptr};
 
 use crate::abi::{self, Obj};
-use crate::code::{Code, FnId, FxMap, compile, intern, name_of};
+use crate::code::{Code, FnId, FxMap, Scope, compile, intern, intern_in, name_of};
 use crate::decode::{Decoder, View};
 use crate::facts::DeclFacts;
+use crate::init_order::{Init, Places};
 use crate::interp::{Env, register_env, type_returns_uint32};
 use crate::load::{FileObj, find_module_file};
 use crate::name::{Comp, Name, package_symbol_prefix};
@@ -322,6 +326,19 @@ impl Md<'_> {
         }
     }
 
+    /// Whether `f` is one of the constants listed, and one of the names listed beside them
+    /// (`extraConstNames`).
+    fn names(&self, f: &Name) -> Result<(bool, bool), String> {
+        match self {
+            Md::File(img, md) => {
+                let is = |&ptr: &Ptr| name_obj_is(FileObj { img, ptr }, f);
+                let of = |names: &[Ptr]| names.iter().any(is);
+                Ok((of(&md.const_names), of(&md.extra_const_names)))
+            }
+            Md::Pack(o, part) => o.src.names(part, f),
+        }
+    }
+
     /// The `(Name × Name)` entries of a parametric attribute.
     fn name_pairs(&self, ext: &str, dec: &mut Decoder) -> Result<Vec<(Name, Name)>, String> {
         let mut out = Vec::new();
@@ -453,8 +470,8 @@ impl Module {
     /// spec 047 FR1: the facts the kernel type of the module's constant `f` gives its IR
     /// declaration of `arity` parameters.
     fn kernel_facts(&self, f: &Name, arity: usize) -> Result<Option<DeclFacts>, String> {
-        if let Olean::Pack(src, _) = &self.olean {
-            return src.kernel_facts(f, arity);
+        if let Olean::Pack(src, row) = &self.olean {
+            return src.kernel_facts(f, arity, (*row != linked::WHOLE).then_some(*row));
         }
         let r = self.with_constant(f, |ci| {
             let mut dec = Decoder::new();
@@ -496,20 +513,44 @@ impl Module {
     }
 
     fn read_attrs(&self) -> Result<Attrs, String> {
+        // (what the file is just before it is read)
+        let file = match &self.olean {
+            Olean::Path(p) => Some((p.clone(), file_id(p))),
+            _ => None,
+        };
+        let mut attrs = self.with_olean(false, Self::attrs_in)?.unwrap_or_default();
+        attrs.file = file;
+        Ok(attrs)
+    }
+
+    /// `k` of the module data of the module's `.olean`: of its first part, or with `whole` of its
+    /// last, which holds what a module of the module system does not export too. `None` without an
+    /// `.olean`.
+    fn with_olean<T>(
+        &self,
+        whole: bool,
+        k: impl FnOnce(&Md<'_>) -> Result<T, String>,
+    ) -> Result<Option<T>, String> {
         let opened;
-        let mut file = None;
         let o = match &self.olean {
-            Olean::Missing => return Ok(Attrs::default()),
+            Olean::Missing => return Ok(None),
             Olean::Open(img) => img,
             Olean::Path(p) => {
-                file = Some((p.clone(), file_id(p)));
-                opened = Image::open_chain(&[p]).map_err(err(p))?;
+                opened = if whole {
+                    Image::open_module(p)
+                } else {
+                    Image::open_chain(&[p])
+                }
+                .map_err(err(p))?;
                 &opened
             }
             Olean::Pack(src, row) => {
-                let part = src
-                    .olean_part(*row)
-                    .ok_or_else(|| format!("{}: no data part", self.name))?;
+                let part = if whole {
+                    src.whole_part(*row)
+                } else {
+                    src.olean_part(*row)
+                }
+                .ok_or_else(|| format!("{}: no data part", self.name))?;
                 let (tt, values) = src.views()?;
                 let md = Md::Pack(
                     PackObj {
@@ -520,14 +561,12 @@ impl Module {
                     },
                     part,
                 );
-                return Self::attrs_in(&md);
+                return k(&md).map(Some);
             }
         };
         let m = &self.name;
         let omd = ModuleData::read(o, o.root()).map_err(|e| format!("{m}: {e}"))?;
-        let mut a = Self::attrs_in(&Md::File(o, &omd))?;
-        a.file = file;
-        Ok(a)
+        k(&Md::File(o, &omd)).map(Some)
     }
 
     /// The attributes in the module data `md` (its `.olean`'s).
@@ -564,8 +603,8 @@ pub struct ModuleInfo {
     pub imports: Vec<(Name, bool, Option<String>)>,
     /// The module's IR declarations, sorted by name.
     pub decls: Vec<Name>,
-    /// `[builtin_init]` then `[init]` pairs, in attribute order, and whether they are `[builtin_init]`.
-    pub inits: Vec<(Name, Name, bool)>,
+    /// Its `[builtin_init]` then its `[init]` declarations, each kind in its attribute's order.
+    pub inits: Vec<Init>,
     pub meta: FxSet<Name>,
     /// Whether the module's imports include a module of package `Lean` (`usesModuleFrom`).
     pub uses_lean: bool,
@@ -608,6 +647,8 @@ pub struct FileEnv {
     packs: FxMap<PathBuf, Arc<PackSrc>>,
     /// The other files the modules' IR was read from ([`FileEnv::rebuilt`]).
     files: Files,
+    /// spec 015 FR77: what makes it a loaded library's.
+    library: Option<Box<Linked>>,
 }
 
 /// Whether the `main` of the module whose `.olean` is `o` returns `IO UInt32`; `None` when it has
@@ -798,6 +839,7 @@ impl FileEnv {
             me: OnceLock::new(),
             packs: FxMap::default(),
             files: Vec::new(),
+            library: None,
         }
     }
 
@@ -1014,21 +1056,24 @@ impl FileEnv {
     /// The module and `Decl` object of the declaration `f`, found by its name's hash: the last
     /// module loaded that declares it.
     fn find(&self, f: &Name) -> Option<(usize, At)> {
+        match self.library {
+            None => self.declared(f).last(),
+            Some(_) => self.find_linked(f),
+        }
+    }
+
+    /// The declarations named `f` that modules hold: the module and the `Decl` object of each, in the
+    /// modules' order.
+    fn declared<'a>(&'a self, f: &'a Name) -> impl Iterator<Item = (usize, At)> + 'a {
         let h = f.lean_hash();
         let start = self.by_hash.partition_point(|e| e.0 < h);
-        self.by_hash[start..]
-            .iter()
-            .take_while(|e| e.0 == h)
-            .filter_map(|&(_, m, k)| {
-                let md = &self.mods[m as usize];
-                let p = md.decls[k as usize];
-                let is = md
-                    .img
-                    .with(p, |o| o.field(0).is_ok_and(|n| name_obj_is(n, f)))
-                    .ok()?;
-                is.then_some((m as usize, p))
-            })
-            .last()
+        let named = self.by_hash[start..].iter().take_while(move |e| e.0 == h);
+        named.filter_map(move |&(_, m, k)| {
+            let md = &self.mods[m as usize];
+            let p = md.decls[k as usize];
+            let is = |o: AnyObj<'_>| o.field(0).is_ok_and(|n| name_obj_is(n, f));
+            md.img.with(p, is).ok()?.then_some((m as usize, p))
+        })
     }
 
     /// The module declaring `f`, if `f` is known.
@@ -1040,7 +1085,11 @@ impl FileEnv {
     /// be read).
     fn attrs_of(&self, f: &Name) -> Option<&Attrs> {
         let m = self.module_of(f)?;
-        Some(m.attrs().unwrap_or_else(|e| crate::interp::throw(e)))
+        let attrs = match &m.olean {
+            Olean::Pack(src, linked::WHOLE) => self.core_attrs(src, f),
+            _ => m.attrs(),
+        };
+        Some(attrs.unwrap_or_else(|e| crate::interp::throw(e)))
     }
 
     /// The modules, in import order (dependencies first), with what compiling their
@@ -1161,12 +1210,7 @@ impl FileEnv {
                 })
                 .collect(),
             decls,
-            inits: attrs
-                .builtin_inits
-                .iter()
-                .map(|(d, i)| (d.clone(), i.clone(), true))
-                .chain(m.inits.iter().map(|(d, i)| (d.clone(), i.clone(), false)))
-                .collect(),
+            inits: linked::inits(&attrs.builtin_inits, &m.inits),
             meta: attrs.meta.clone(),
             uses_lean: uses_lean[i],
         })
@@ -1212,12 +1256,7 @@ impl FileEnv {
 
     /// The IR declaration of `f`.
     pub fn decl(&self, f: &Name) -> Option<Result<Decl, String>> {
-        self.find(f).map(|(m, p)| {
-            self.mods[m]
-                .img
-                .with(p, |o| Decoder::new().decl(o, Some(f.clone())))?
-                .map_err(|e| format!("decoding the IR of {f}: {e}"))
-        })
+        self.find(f).map(|(m, p)| self.decl_at(m, p, f))
     }
 
     /// The declarations of the main module, sorted by name.
@@ -1248,12 +1287,55 @@ impl crate::jit::JitEnv for FileEnv {
             return d.clone();
         }
         let d = match FileEnv::decl(self, f) {
+            _ if self.library.is_some() => self.compilers_decl(f, true),
             None => None,
             Some(Ok(d)) => Some(Arc::new(d)),
             Some(Err(e)) => crate::interp::throw(e),
         };
         self.decoded.write().unwrap().insert(f.clone(), d.clone());
         d
+    }
+
+    fn signature(&self, f: &Name) -> Option<crate::types::Signature> {
+        let d = match self.library {
+            Some(_) => self.compilers_decl(f, false),
+            None => self.body(f),
+        };
+        d.map(crate::types::Signature::new)
+    }
+
+    fn id(&self, f: &Name) -> FnId {
+        match self.is_cores(f) {
+            true => intern_in(Scope::Library, &linked::plain(f)),
+            false => intern(f),
+        }
+    }
+
+    fn native(&self, f: &Name, sym: &str) -> *mut std::ffi::c_void {
+        // spec 015 FR77: a library's own function has no native code here, whatever has its symbol.
+        use crate::types::Callable as _;
+        let own = self.library.is_some() && !self.is_native(f);
+        if own && self.signature(f).is_some_and(|d| d.ext().is_none()) {
+            return std::ptr::null_mut();
+        }
+        abi::lookup_native(sym)
+    }
+
+    fn compiles(&self, d: &Decl) -> bool {
+        let Decl::Fdecl { name, body, .. } = d else {
+            return true;
+        };
+        if !self.is_cores(name) {
+            return true;
+        }
+        let mut used = Vec::new();
+        body.callees(&mut used);
+        used.iter().all(|f| self.is_cores(f))
+    }
+
+    fn places(&self, m: &Name) -> Result<Places, String> {
+        let module = self.mods.iter().find(|x| x.name == *m);
+        module.map_or_else(|| Ok(Places::default()), Module::starts)
     }
 
     fn facts(&self, f: &Name) -> Option<Arc<DeclFacts>> {
@@ -1270,7 +1352,7 @@ impl crate::jit::JitEnv for FileEnv {
                 .len();
             // An `.olean` that cannot be read gives no facts: they only ever speed code up.
             self.mods[m]
-                .kernel_facts(f, arity)
+                .kernel_facts(&linked::plain(f), arity)
                 .ok()
                 .flatten()
                 .map(Arc::new)
@@ -1286,27 +1368,36 @@ impl Env for FileEnv {
             return c.clone();
         }
         let name = name_of(f);
-        let code = self.find(&name).map(|(m, p)| {
-            let decl = self.mods[m]
-                .img
-                .with(p, |o| Decoder::new().decl(o, Some(name.clone())))
-                .and_then(|d| d.map_err(|e| e.to_string()))
-                .unwrap_or_else(|e| {
-                    crate::interp::throw(format!("decoding the IR of {name}: {e}"))
-                });
-            Arc::new(compile(&decl).unwrap_or_else(|e| crate::interp::throw(e)))
-        });
+        let code = match &self.library {
+            Some(library) => self.linked_code(library.number, f),
+            None => self.find(&name).map(|(m, p)| {
+                let d = self.decl_at(m, p, &name).and_then(|d| compile(&d));
+                Arc::new(d.unwrap_or_else(|e| crate::interp::throw(e)))
+            }),
+        };
         // (the first of two threads that decoded it: a declaration has one code)
         let mut codes = self.codes.write().unwrap();
         codes.entry(f).or_insert(code).clone()
     }
 
+    fn library(&self) -> u32 {
+        self.library.as_ref().map_or(0, |l| l.number)
+    }
+
+    fn gives(&self, scope: Scope, f: &Name) -> bool {
+        (scope == Scope::Library) == self.is_cores(f)
+    }
+
+    fn module_has_native_code(&self, f: &Name) -> bool {
+        self.library.is_none() || self.is_native(f)
+    }
+
     fn symbol_stem(&self, f: &Name) -> String {
-        f.mangle(&package_symbol_prefix(self.package_of(f)))
+        linked::plain(f).mangle(&package_symbol_prefix(self.package_of(f)))
     }
 
     fn export_name(&self, f: &Name) -> Option<String> {
-        self.attrs_of(f)?.exports.get(f).cloned()
+        self.attrs_of(f)?.exports.get(&linked::plain(f)).cloned()
     }
 
     fn jit_compile(&self, code: &Code, known: &crate::interp::KnownCodes) {
@@ -1327,6 +1418,9 @@ impl Env for FileEnv {
 
     fn has_init_attr(&self, f: &Name) -> bool {
         // `getInitFnNameFor?`: `[builtin_init]` or `[init]` with an initializer (not `IO Unit`).
+        if self.library.is_some() {
+            return self.initializes(f);
+        }
         let with_fn = |i: Option<&Name>| i.is_some_and(|i| !i.is_anonymous());
         with_fn(self.init.get(f)) || with_fn(self.attrs_of(f).and_then(|a| a.builtin_init.get(f)))
     }
@@ -1348,6 +1442,10 @@ impl Env for FileEnv {
     }
 
     fn identity(&self) -> (usize, usize) {
+        if let Some(library) = &self.library {
+            let (a, b) = crate::interp::library_ctx(library.number);
+            return (a as usize, b as usize);
+        }
         let i = *self.reg.get().expect("FileEnv used before into_env");
         (abi::lean_box(i) as usize, abi::lean_box(0) as usize)
     }
@@ -1401,7 +1499,10 @@ mod tests {
         let path = d.join("Basic.slean");
         std::fs::write(&path, bytes).unwrap();
         let src = PackSrc::open(&path).unwrap();
-        assert_eq!(src.kernel_facts(&add, 3).unwrap(), Some((*facts).clone()));
+        assert_eq!(
+            src.kernel_facts(&add, 3, Some(0)).unwrap(),
+            Some((*facts).clone())
+        );
         // Every declaration of the module: the same facts from the pack, instance binders
         // included.
         let mut insts = 0;
@@ -1410,7 +1511,7 @@ mod tests {
                 continue;
             };
             let from_olean = env.facts(n).map(|f| (*f).clone());
-            let from_pack = src.kernel_facts(n, d.params().len()).unwrap();
+            let from_pack = src.kernel_facts(n, d.params().len(), None).unwrap();
             assert_eq!(from_olean, from_pack, "{n}");
             insts += from_pack.map_or(0, |f| f.insts.iter().filter(|i| **i).count());
         }

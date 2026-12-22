@@ -127,25 +127,6 @@ pub fn run_lake_setup_file_process_stderr(
     }
 }
 
-/// The property of `lake setup-file`'s answer that names a file's native imports (spec 015 FR78): slean's
-/// Lake adds it when there are some, and stock Lean's `ModuleSetup` has no such field.
-pub const NATIVE_IMPORTS: &str = "sleanNativeImports";
-
-/// The modules `setup`, `lake setup-file`'s answer, names in [`NATIVE_IMPORTS`].
-fn native_imports(setup: &lean_types::lean::data::json::basic::Json) -> Vec<String> {
-    use lean_types::lean::data::json::basic::JsonView;
-    let key = LString::new(NATIVE_IMPORTS);
-    let listed = crate::data::data::json::get_obj_val_d(setup.clone(), &key);
-    let JsonView::Arr { elems } = listed.view() else {
-        return Vec::new();
-    };
-    let name = |j: &lean_types::lean::data::json::basic::Json| match j.view() {
-        JsonView::Str { s } => Some(s.as_str().to_string()),
-        _ => None,
-    };
-    elems.iter().filter_map(name).collect()
-}
-
 /// `Lean.Server.FileWorker.setupFile m header handleStderr` (IO): the module's setup from
 /// `lake setup-file`, or why there is none.
 pub fn setup_file(
@@ -185,12 +166,6 @@ pub fn setup_file(
                 }
                 _ => None,
             };
-            // spec 015 FR78: the precompiled imports, which slean's Lake builds no library of.
-            let natives = match parsed.view() {
-                ExceptView::Ok { a0: j } => native_imports(j),
-                _ => Vec::new(),
-            };
-            crate::compiler_ir::compiler::init_attr::set_native_imports(natives);
             let Some(setup) = setup else {
                 return Ok(FileSetupResult::error(LString::new(&format!(
                     "Invalid output from `{}`:\n{}\nstderr:\n{}",
