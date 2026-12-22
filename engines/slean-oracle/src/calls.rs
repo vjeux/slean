@@ -666,9 +666,12 @@ pub fn check(
     let slean_lean = quiet(slean.apply(toolchain::clean_env(Spec::new(&slean.bin, &dir))));
     let slean_program = compiled(&slean_lean, &dir, &slean.id.hex(), &opts.modules)?;
 
+    // (by the program that answers, not by the version it names: slean names stock Lean's)
+    let stock_bin = crate::hash::file(&reference.bin("lean"))?.hex();
     let key = |what: &str, more: &[&str]| -> String {
         let mut k = KeyBuilder::new(what);
-        k.str(PROGRAM).str(&reference.githash).str(&opts.modules);
+        k.str(PROGRAM).str(&stock_bin).str(&reference.githash);
+        k.str(&opts.modules);
         for m in more {
             k.str(m);
         }

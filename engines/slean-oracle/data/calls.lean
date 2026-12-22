@@ -267,6 +267,12 @@ def bare : List Name := [``Std.DHashMap.Raw, ``Std.HashMap.Raw, ``Std.HashSet.Ra
   ``Std.TreeMap.Raw, ``Std.TreeSet.Raw, ``Std.DTreeMap.Internal.Impl, ``PersistentArray, ``PersistentArrayNode, ``PersistentHashMap,
   ``PersistentHashMap.Node, ``PersistentHashMap.Entry, ``PersistentHashSet]
 
+/-- The types whose values an instance shows. What it shows of others can leave out what a program can tell apart (where a
+substring lies in its string, how large a hash map's table is, of which pieces a `Format` is), also deep in a list or a
+field: those are shown by their constructors. -/
+def basic : List Name := [``Nat, ``Int, ``Bool, ``Unit, ``PUnit, ``Char, ``String, ``Float, ``Float32, ``UInt8, ``UInt16, ``UInt32, ``UInt64, ``USize,
+  ``Int8, ``Int16, ``Int32, ``Int64, ``ISize, ``Fin, ``BitVec, ``Name]
+
 /-- What a decoder gets: what the encoder of its result makes, whole and damaged. -/
 def damage : List (String × List String) := [
   ("Json → Json", ["id", "id", "id",
@@ -512,10 +518,13 @@ unsafe def viewer (t : Expr) : M (Option Viewer) := do
     return some (g, ctors)
   catch _ => return none
 
-/-- A value of `type` as text: by its instance, else by its constructors, `fuel` deep. -/
+/-- A value of `type` as text: a basic one by its instance, others by their constructors, `fuel` deep. (A term is printed as
+Lean prints it, where a constant named as a literal looks like the literal.) -/
 unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any) (fuel : Nat := 40) : M String := do
   let showIt (t : Expr) (x : Any) (fuel : Nat) := showIt few t x fuel
-  if fuel == 0 then return "…"
+  if fuel == 0 then
+    notShown "what lies deeper than 40 levels"
+    return "…"
   let type ← instantiateMVars type
   if let some t ← action? type then
     -- an action: what it gives or throws and what it logs, run from the same state each time
@@ -595,14 +604,16 @@ unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any
       let ref ← IO.mkRef (← first args[1]!)
       return ← showIt (.app args[2]! args[3]!) ((unsafeCast x : IO.Ref Any → Any) ref) (fuel - 1)
   if type.isConstOf ``Expr then return toString (← instantiateMVars (unsafeCast x : Expr))
-  let sh ← match (← get).shows[type]? with
-    | some s => pure s
-    -- (what an instance shows of these hides what they are made of)
-    | none => if type.getAppFn.constName?.any bare.contains then pure none else do
-      let s ← instShower type
-      modify fun s' => { s' with shows := s'.shows.insert type s }
-      pure s
-  if let some sh := sh then return sh x
+  let byInstance : M (Option String) := do
+    let sh ← match (← get).shows[type]? with
+      | some s => pure s
+      | none =>
+        let s ← instShower type
+        modify fun s' => { s' with shows := s'.shows.insert type s }
+        pure s
+    return sh.map (· x)
+  if type.getAppFn.constName?.any basic.contains then
+    if let some s ← byInstance then return s
   if type.isConstOf ``Environment then
     notShown "an environment"
     return "an environment"
@@ -632,6 +643,11 @@ unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any
   | some ``Thunk, #[a] => return ← showIt a (unsafeCast (unsafeCast x : Thunk Any).get) (fuel - 1)
   | some ``Task, #[a] => return ← showIt a (unsafeCast (unsafeCast x : Task Any).get) (fuel - 1)
   | some ``Std.Iter, _ => if let some (f, l) ← lister t then return ← showIt l (f x) (fuel - 1)
+  -- (its elements side by side: one below the other, 40 of them would be too deep)
+  | some ``List, #[a] => unless a.isSort || (← isProp a) do
+      return s!"[{", ".intercalate (← (unsafeCast x : List Any).mapM fun v => showIt a v (fuel - 1))}]"
+  | some ``Array, #[a] => unless a.isSort || (← isProp a) do
+      return s!"#[{", ".intercalate (← (unsafeCast x : Array Any).toList.mapM fun v => showIt a v (fuel - 1))}]"
   | _, _ => pure ()
   if let .forallE _ d r _ := t then
     -- a function: what it gives for some values
@@ -649,7 +665,11 @@ unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any
       let v ← viewer t
       modify fun s => { s with views := s.views.insert t v }
       pure v
-  let some (g, ctors) := v | throwError "no way to show: {t.getAppFn.constName?.getD (if t.isForall then `function else `other)}"
+  let some (g, ctors) := v | do
+    if let some s ← byInstance then
+      notShown s!"what an instance leaves out of {t.getAppFn.constName?.getD `other}"
+      return s
+    throwError "no way to show: {t.getAppFn.constName?.getD (if t.isForall then `function else `other)}"
   let (ctor, objects) := g x
   let (c, fields) := ctors[ctor]!
   let mut out := s!"({c}"
