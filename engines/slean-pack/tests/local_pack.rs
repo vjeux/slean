@@ -1,11 +1,11 @@
 //! spec 017 DEC-13: local package pack compaction, module-override deduplication, record
-//! preservation (`PartHashes`, `LakeTraces`; no `ProofCache`), auto-compaction past 64 overlays,
+//! preservation (`PartHashes`, `LakeTraces`; no `ProofCache`), merges of overlays,
 //! incremental tiny-overlay flushing, and memory-budget spilling.
 
 use slean_olean::image::{Image, Part};
 use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
 use slean_pack::lake_traces::{self, Record, Records};
-use slean_pack::local_pack::{self, COMPACT_THRESHOLD};
+use slean_pack::local_pack;
 use slean_pack::mem_store::{FlushOutcome, MemPackStore};
 use slean_pack::raw::Pack;
 use slean_pack::{adapter, records};
@@ -191,45 +191,6 @@ fn local_pack_compacts_overlays_with_override_dedup_and_preserves_records() {
     let _ = std::fs::remove_dir_all(&lib);
 }
 
-/// spec 017 DEC-13 item 2: auto-compaction skips `<= 64` loose overlays and triggers at `65`.
-#[test]
-fn auto_compact_triggers_past_threshold_64() {
-    let lib = tmp_dir("threshold");
-    std::fs::create_dir_all(lib.join("M")).unwrap();
-    for i in 0..COMPACT_THRESHOLD {
-        let dotted = format!("M.Mod{i}");
-        let (raw, _) = make_module_pack(&dotted, (i % 200) as u8, None, None);
-        std::fs::write(lib.join(format!("M/Mod{i}.slean")), raw).unwrap();
-    }
-    assert_eq!(
-        local_pack::list_loose_overlays(&lib).len(),
-        COMPACT_THRESHOLD
-    );
-    assert!(
-        local_pack::maybe_auto_compact(&lib, "M", COMPACT_THRESHOLD)
-            .unwrap()
-            .is_none(),
-        "<= 64 overlays must not trigger auto-compaction"
-    );
-
-    // 65th overlay triggers compaction!
-    let (raw65, _) = make_module_pack("M.Mod64", 65, None, None);
-    std::fs::write(lib.join("M/Mod64.slean"), raw65).unwrap();
-    let stats = local_pack::maybe_auto_compact(&lib, "M", COMPACT_THRESHOLD)
-        .unwrap()
-        .expect("65 overlays must trigger auto-compaction");
-    assert_eq!(stats.overlays_compacted, COMPACT_THRESHOLD + 1);
-    assert!(local_pack::list_loose_overlays(&lib).is_empty());
-    assert!(!lib.join("M").exists(), "empty subdir pruned");
-    let pkg = adapter::open_mapped(&stats.pack_path).unwrap();
-    assert_eq!(
-        adapter::module_names(&pkg).unwrap().len(),
-        COMPACT_THRESHOLD + 1
-    );
-
-    let _ = std::fs::remove_dir_all(&lib);
-}
-
 /// spec 017 DEC-13 item 1 & 2: `MemPackStore` buffers cold builds in RAM (zero disk writes during
 /// build), flushes once into `<Pkg>.package.slean`, and on a small subsequent incremental edit
 /// writes only the tiny `<Mod>.slean` overlay file beside `<Pkg>.package.slean`.
@@ -337,27 +298,15 @@ fn mem_store_spills_largest_package_above_memory_cap() {
     let _ = std::fs::remove_dir_all(&lib);
 }
 
-/// spec 017 FR61, DEC-13: auto-compaction leaves CDN-backed `cdn.package.slean` packages untouched,
-/// and `compact_package` tolerates an unreadable/truncated loose overlay without losing healthy
-/// modules.
+/// spec 017 FR61, DEC-13: `compact_package` tolerates an unreadable or truncated loose overlay
+/// without losing healthy modules.
 #[test]
-fn compact_skips_cdn_packages_and_unreadable_overlays() {
+fn compact_skips_unreadable_overlays() {
     let lib = tmp_dir("cdn-and-corrupt");
     std::fs::create_dir_all(lib.join("P")).unwrap();
     let (raw, _) = make_module_pack("P.Good", 1, None, None);
     std::fs::write(lib.join("P/Good.slean"), &raw).unwrap();
     std::fs::write(lib.join("P/Truncated.slean"), b"not a valid pack").unwrap();
-
-    // CDN-backed package must never be auto-compacted into a competing `<Pkg>.package.slean`.
-    let cdn = lib.join("cdn.package.slean");
-    std::fs::write(&cdn, b"cdn").unwrap();
-    assert!(
-        local_pack::maybe_auto_compact(&lib, "P", 0)
-            .unwrap()
-            .is_none()
-    );
-    assert!(!local_pack::package_pack_path(&lib, "P").exists());
-    std::fs::remove_file(&cdn).unwrap();
 
     // Direct compaction merges the healthy module and skips (without deleting) the corrupt overlay.
     let stats = local_pack::compact_package(&lib, "P", &[], &Records::new()).unwrap();

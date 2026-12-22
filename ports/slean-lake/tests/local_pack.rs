@@ -1,5 +1,5 @@
 //! spec 017 FR61, DEC-13: standalone unit tests for `slean-lake`'s local package pack driver
-//! (`note_module_built`, `compact_touched_packages`, `flush_on_exit`, `end_at_signals`).
+//! (`flush_on_exit`, `end_at_signals`).
 
 #[path = "../src/build/local_pack.rs"]
 mod local_pack;
@@ -57,27 +57,6 @@ fn package_of_slean_extracts_lib_dir_and_pkg_name() {
     );
     assert_eq!(pkg, "mathlib");
     assert!(sp_local::package_of_slean(Path::new("/tmp/plain/Foo.slean")).is_none());
-}
-
-/// spec 017 FR61: `compact_touched_packages` compacts packages recorded via `note_module_built`
-/// once loose overlays exceed `threshold`.
-#[test]
-fn compact_touched_packages_compacts_past_threshold() {
-    let root = std::env::temp_dir().join(format!("slean-lake-lp-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    let lib = root.join("MyPkg/.lake/build/lib/lean");
-    std::fs::create_dir_all(lib.join("MyPkg")).unwrap();
-    for i in 0..3u8 {
-        let p = lib.join(format!("MyPkg/M{i}.slean"));
-        std::fs::write(&p, make_pack(&format!("MyPkg.M{i}"), i)).unwrap();
-        local_pack::note_module_built(&p);
-    }
-    let compacted = local_pack::compact_touched_packages(2);
-    assert_eq!(compacted.len(), 1);
-    assert_eq!(compacted[0].overlays_compacted, 3);
-    assert!(sp_local::package_pack_path(&lib, "MyPkg").is_file());
-    assert!(sp_local::list_loose_overlays(&lib).is_empty());
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// spec 017 FR61: `flush_on_exit` flushes buffered in-memory modules from `mem_store::global()`

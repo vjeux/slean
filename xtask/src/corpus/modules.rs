@@ -1,8 +1,8 @@
 //! spec 040 FR94: every module of a package's builds, classed by what each side's own log and
 //! output files say of it. Lake prints a line for a module it built but none for one it restored
-//! from its artifact cache, and slean's Lake merges the packs of a package's modules into one, so
-//! the files, and what the packs hold, count beside the log; a module none of them names was not
-//! built, whatever the exit status says.
+//! from its artifact cache, and a package pack (the CDN's, or one an earlier slean's Lake merged) holds
+//! many modules, so the files, and what the packs hold, count beside the log; a module none of them
+//! names was not built, whatever the exit status says.
 
 use super::compare::{DELETED, NormalizedLog, Side, block_head, lean_result};
 use serde::{Deserialize, Serialize};
@@ -494,7 +494,7 @@ mod tests {
         slean_pack::adapter::module_pack(key, &image, None, vec![hashes]).unwrap()
     }
 
-    /// spec 040 FR94 (spec 017 DEC-13): slean's Lake merges a package's packs into one and
+    /// spec 040 FR94 (spec 017 DEC-13): a merge puts a package's packs into one and
     /// deletes them, so a module restored without a job line is known by what the merged pack
     /// holds; one the pack lacks was not built.
     #[test]
@@ -527,9 +527,8 @@ mod tests {
         // As `lean` writes them, a pack a module; then merged.
         for merged in [false, true] {
             if merged {
-                slean_pack::local_pack::maybe_auto_compact(&lib, "p", 64)
-                    .unwrap()
-                    .expect("70 packs are merged");
+                let none = slean_pack::lake_traces::Records::new();
+                slean_pack::local_pack::compact_package(&lib, "p", &[], &none).unwrap();
             }
             s.outputs = compare::outputs(&base, &root, &[]).unwrap();
             let packs: Vec<&String> = package_packs(&s.outputs).collect();

@@ -2343,47 +2343,37 @@ def smokeTasks : IO Unit := do
 #eval smokeTasks
 "#;
 
-const SMOKE_COMPACT_LAKEFILE: &str = r#"name = "projc"
-defaultTargets = ["SmokeCompact"]
+/// The modules of [`write_many_modules`]'s package but its root: one more than an earlier slean kept
+/// as files of their own (64).
+const MANY_LEAVES: usize = 65;
 
-[[lean_lib]]
-name = "SmokeCompact"
-"#;
-
-/// Populates a compact-threshold test workspace (`> COMPACT_THRESHOLD` modules: 64 zero-import
-/// `prelude` leaves + 1 value module + 1 root importing all 65) so cold `lake build` triggers live
-/// post-build DEC-13 compaction (`projc.package.slean`) in ~1-2 s on every platform.
-fn write_dec13_workspace(projc: &Path) -> Result<(), String> {
-    let sub = projc.join("SmokeCompact");
+/// A package of 66 modules in `projc`: 64 `prelude` ones, one with a value and a root importing
+/// them all, and `ReadMany.lean`, which prints the value: `lake build` takes 1 to 2 s.
+fn write_many_modules(projc: &Path) -> Result<(), String> {
+    let sub = projc.join("SmokeMany");
     std::fs::create_dir_all(&sub).map_err(|e| format!("{}: {e}", sub.display()))?;
     let w =
         |p: PathBuf, s: &str| std::fs::write(&p, s).map_err(|e| format!("{}: {e}", p.display()));
-    w(projc.join("lakefile.toml"), SMOKE_COMPACT_LAKEFILE)?;
-    let n_leaves = slean_pack::local_pack::COMPACT_THRESHOLD; // 64
+    w(
+        projc.join("lakefile.toml"),
+        "name = \"projc\"\ndefaultTargets = [\"SmokeMany\"]\n\n[[lean_lib]]\nname = \"SmokeMany\"\n",
+    )?;
     let mut root = String::new();
-    for i in 1..=n_leaves {
-        w(
-            sub.join(format!("M{i:02}.lean")),
-            &format!("prelude\ntheorem SmokeCompact.M{i:02} (p : Prop) (h : p) : p := h\n"),
-        )?;
-        root.push_str(&format!("import SmokeCompact.M{i:02}\n"));
+    for i in 1..=MANY_LEAVES {
+        let text = if i < MANY_LEAVES {
+            format!("prelude\ntheorem SmokeMany.M{i:02} (p : Prop) (h : p) : p := h\n")
+        } else {
+            "def SmokeMany.val : Nat := 65\n".to_string()
+        };
+        w(sub.join(format!("M{i:02}.lean")), &text)?;
+        root.push_str(&format!("import SmokeMany.M{i:02}\n"));
     }
-    let val_idx = n_leaves + 1;
+    root.push_str("theorem SmokeMany.check : True := SmokeMany.M01 True trivial\n");
+    w(projc.join("SmokeMany.lean"), &root)?;
     w(
-        sub.join(format!("M{val_idx:02}.lean")),
-        "def SmokeCompact.val : Nat := 65\n",
-    )?;
-    root.push_str(&format!("import SmokeCompact.M{val_idx:02}\n"));
-    root.push_str(
-        "theorem SmokeCompact.check : True := SmokeCompact.M01 True trivial\n\
-         def SmokeCompact.answer : Nat := SmokeCompact.val + 1\n",
-    );
-    w(projc.join("SmokeCompact.lean"), &root)?;
-    w(
-        projc.join("ReadCompact.lean"),
-        "import SmokeCompact\n#eval IO.println s!\"slean smoke compact: {SmokeCompact.answer}\"\n",
-    )?;
-    Ok(())
+        projc.join("ReadMany.lean"),
+        "import SmokeMany\n#eval IO.println s!\"slean smoke many: {SmokeMany.val}\"\n",
+    )
 }
 
 /// A smoke step: its label, program, arguments, directory, expected output (on stdout or stderr),
@@ -3021,150 +3011,61 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         for step in steps {
             run_step(step, &mut out)?;
         }
-        // spec 017 FR61, DEC-13 + spec 035 FR5: live post-build `.slean` compaction (`> 64`
-        // modules -> `projc.package.slean`), active mapped reader held across an edit +
-        // incremental rebuild (`Own > Package` overlay + Windows `\` path trace keys), and
-        // re-compaction after in-process `adapter::DIR_PACKS_CACHE` population (catching Windows
-        // open-file `MapViewOfFile` rename locking).
+        // spec 017 FR61 + spec 035 FR5: a package of many modules (more than an earlier slean merged
+        // into one pack after a build) keeps one file a module, and an edit's rebuild is read, by a
+        // program that holds the module's file before the edit mapped (Windows renames over none).
         let projc = work.join("projc");
-        write_dec13_workspace(&projc)?;
+        write_many_modules(&projc)?;
         let projc_lib = projc.join(".lake").join("build").join("lib").join("lean");
         let projc_lib_s = projc_lib.display().to_string();
-        run_step(
+        let build = |label: &'static str| {
             (
-                "lake build (DEC-13 live post-build compaction, 66 modules)",
+                label,
                 bin_tool("lake"),
                 vec!["build"],
                 projc.as_path(),
                 vec![],
                 vec![],
                 None,
-            ),
-            &mut out,
-        )?;
-        let pkg_pack = slean_pack::local_pack::package_pack_path(&projc_lib, "projc");
-        if !pkg_pack.is_file() {
-            return Err(format!(
-                "DEC-13 smoke: cold 66-module `lake build` did not create {}",
-                pkg_pack.display()
-            ));
-        }
-        let leftover = slean_pack::local_pack::list_loose_overlays(&projc_lib);
-        if !leftover.is_empty() {
-            return Err(format!(
-                "DEC-13 smoke: {} loose overlay(s) left after post-build compaction (e.g. {})",
-                leftover.len(),
-                leftover[0].display()
-            ));
-        }
-        if projc_lib.join("SmokeCompact").exists() {
-            return Err(format!(
-                "DEC-13 smoke: empty subdir {} was not pruned after compaction",
-                projc_lib.join("SmokeCompact").display()
-            ));
-        }
-        // Hold a live mapped reader (`MapViewOfFile` on Windows, `mmap` on Unix) on
-        // `projc.package.slean` across an edit + incremental rebuild + no-op rebuild.
-        let active_reader = slean_pack::adapter::open_mapped(&pkg_pack)
-            .ok_or_else(|| format!("DEC-13 smoke: could not map {}", pkg_pack.display()))?;
-        run_step(
+            )
+        };
+        let read = |label: &'static str, answer: &str| {
             (
-                "lean ReadCompact.lean (from compacted projc.package.slean)",
+                label,
                 bin_tool("lean"),
-                vec!["ReadCompact.lean"],
+                vec!["ReadMany.lean"],
                 projc.as_path(),
-                vec!["slean smoke compact: 66".into()],
+                vec![format!("slean smoke many: {answer}")],
                 vec![("LEAN_PATH", projc_lib_s.as_str()), (SERVER_OFF, "1")],
                 None,
-            ),
-            &mut out,
-        )?;
-        let val_idx = slean_pack::local_pack::COMPACT_THRESHOLD + 1;
-        let val_file = projc
-            .join("SmokeCompact")
-            .join(format!("M{val_idx:02}.lean"));
-        std::fs::write(&val_file, "def SmokeCompact.val : Nat := 650\n")
-            .map_err(|e| format!("{}: {e}", val_file.display()))?;
-        run_step(
-            (
-                "lake build (DEC-13 incremental rebuild with active reader)",
-                bin_tool("lake"),
-                vec!["build"],
-                projc.as_path(),
-                vec![],
-                vec![],
-                None,
-            ),
-            &mut out,
-        )?;
-        let val_overlay = projc_lib
-            .join("SmokeCompact")
-            .join(format!("M{val_idx:02}.slean"));
-        if !val_overlay.is_file() {
+            )
+        };
+        run_step(build("lake build (66 modules)"), &mut out)?;
+        let merged = slean_pack::local_pack::package_pack_path(&projc_lib, "projc");
+        let val = projc_lib
+            .join("SmokeMany")
+            .join(format!("M{MANY_LEAVES}.slean"));
+        if merged.exists() || !val.is_file() {
             return Err(format!(
-                "DEC-13 smoke: incremental edit did not write overlay {}",
-                val_overlay.display()
+                "smoke: `lake build` of 66 modules left {} ({}) or no {}",
+                merged.display(),
+                merged.exists(),
+                val.display()
             ));
         }
+        let mapped = slean_pack::adapter::open_mapped(&val)
+            .ok_or_else(|| format!("smoke: could not map {}", val.display()))?;
+        run_step(read("lean ReadMany.lean (66 modules)", "65"), &mut out)?;
+        let source = projc.join("SmokeMany").join(format!("M{MANY_LEAVES}.lean"));
+        std::fs::write(&source, "def SmokeMany.val : Nat := 650\n")
+            .map_err(|e| format!("{}: {e}", source.display()))?;
+        run_step(build("lake build (one of 66 modules edited)"), &mut out)?;
         run_step(
-            (
-                "lean ReadCompact.lean (overlay over actively mapped package pack)",
-                bin_tool("lean"),
-                vec!["ReadCompact.lean"],
-                projc.as_path(),
-                vec!["slean smoke compact: 651".into()],
-                vec![("LEAN_PATH", projc_lib_s.as_str()), (SERVER_OFF, "1")],
-                None,
-            ),
+            read("lean ReadMany.lean (the edited module read)", "650"),
             &mut out,
         )?;
-        run_step(
-            (
-                "lake build (DEC-13 no-op trace check with active reader)",
-                bin_tool("lake"),
-                vec!["build"],
-                projc.as_path(),
-                vec![],
-                vec![],
-                None,
-            ),
-            &mut out,
-        )?;
-        drop(active_reader);
-        // Populate `adapter::DIR_PACKS_CACHE` in-process and re-compact overlays back into
-        // `projc.package.slean`, verifying cached mapped handles are evicted before Windows rename.
-        if slean_pack::adapter::held_part_identity(
-            &projc_lib.join("SmokeCompact").join("M01.olean"),
-        )
-        .is_none()
-        {
-            return Err("DEC-13 smoke: adapter::held_part_identity missed SmokeCompact.M01".into());
-        }
-        let stats = slean_pack::local_pack::compact_package(
-            &projc_lib,
-            "projc",
-            &[],
-            &slean_pack::lake_traces::Records::new(),
-        )?;
-        if stats.overlays_compacted < 2
-            || !slean_pack::local_pack::list_loose_overlays(&projc_lib).is_empty()
-        {
-            return Err(format!(
-                "DEC-13 smoke: re-compaction expected >=2 overlays compacted and 0 remaining, got {stats:?}"
-            ));
-        }
-        run_step(
-            (
-                "lean ReadCompact.lean (after re-compaction)",
-                bin_tool("lean"),
-                vec!["ReadCompact.lean"],
-                projc.as_path(),
-                vec!["slean smoke compact: 651".into()],
-                vec![("LEAN_PATH", projc_lib_s.as_str()), (SERVER_OFF, "1")],
-                None,
-            ),
-            &mut out,
-        )?;
+        run_step(build("lake build (66 modules, nothing to do)"), &mut out)?;
+        drop(mapped);
         Ok(())
     })();
     if let Err(e) = ran {
@@ -4925,39 +4826,6 @@ mod tests {
         assert!(SMOKE_RUNTIME_LEAN.contains("IO.asTask"));
         assert!(SMOKE_RUNTIME_LEAN.contains("Task.spawn"));
         assert!(SMOKE_RUNTIME_LEAN.contains("t.get"));
-    }
-
-    /// spec 035 FR5, spec 017 FR61: `write_dec13_workspace` creates more than `COMPACT_THRESHOLD`
-    /// modules (64 zero-import `prelude` leaves + 1 value module + 1 root importing all 65) so cold
-    /// `lake build` triggers live post-build DEC-13 compaction into `projc.package.slean`.
-    #[test]
-    fn smoke_dec13_workspace_exceeds_compact_threshold() {
-        let dir = std::env::temp_dir().join(format!("slean-dec13-smoke-ws-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        write_dec13_workspace(&dir).unwrap();
-        let n_leaves = slean_pack::local_pack::COMPACT_THRESHOLD;
-        assert!(dir.join("lakefile.toml").is_file());
-        assert!(dir.join("SmokeCompact.lean").is_file());
-        assert!(dir.join("ReadCompact.lean").is_file());
-        for i in 1..=n_leaves {
-            let p = dir.join("SmokeCompact").join(format!("M{i:02}.lean"));
-            assert!(p.is_file(), "missing {}", p.display());
-            assert!(
-                std::fs::read_to_string(&p)
-                    .unwrap()
-                    .starts_with("prelude\n")
-            );
-        }
-        let val_mod = dir
-            .join("SmokeCompact")
-            .join(format!("M{:02}.lean", n_leaves + 1));
-        assert!(val_mod.is_file());
-        let root = std::fs::read_to_string(dir.join("SmokeCompact.lean")).unwrap();
-        assert_eq!(
-            root.lines().filter(|l| l.starts_with("import ")).count(),
-            n_leaves + 1
-        );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 035 FR4: a stock toolchain whose lib/lean holds one of slean's Lean-core files (a core
