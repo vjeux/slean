@@ -1999,7 +1999,7 @@ fn grind_simp_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         return Ok(Step::Continue(None));
     }
     // `lhs == rhs` (`Expr.eqv`)
-    if eqv_key(chk, lhs) == eqv_key(chk, rhs) {
+    if crate::defeq::eqv(chk, lhs, rhs) {
         let ExprView::Const(_, ls) = chk.st.expr_view(f) else {
             return Ok(Step::Continue(None));
         };
@@ -2287,7 +2287,7 @@ fn norm_inst<C: SimpHost>(
     }
     let inst = norm_inst_expr(chk, which);
     let cur = args[pos];
-    if eqv_key(chk, inst) == eqv_key(chk, cur) {
+    if crate::defeq::eqv(chk, inst, cur) {
         return Ok(Step::Continue(None));
     }
     let mut cfg = chk.ctx.config();
@@ -2955,7 +2955,7 @@ fn fin_reduce_mk<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let Some(a) = crate::simp_arith::match_app_meta(chk, e, "Fin.mk", 3) else {
         return Ok(Step::Continue(None));
     };
-    let Some(n) = crate::offset::eval_nat(chk, a[0])? else {
+    let Some(n) = crate::offset::eval_nat(chk, a[0]) else {
         return Ok(Step::Continue(None));
     };
     let Some(v) = from_expr(chk, a[1])? else {

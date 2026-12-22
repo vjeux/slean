@@ -535,6 +535,15 @@ fn foreign_fvar_pos(
 /// `Expr.lt` orders free variables by their names (`simpArith`'s atoms): a foreign one's, from
 /// the question's local context; one the engine opened has none it knows (declined).
 impl slean_meta_arena::simp_arith::ArithHost for MetaCtx<'_> {
+    fn mdata_lt(
+        chk: &slean_meta_arena::Checker<'_, Self>,
+        a: slean_term::MDataId,
+        b: slean_term::MDataId,
+    ) -> Option<bool> {
+        let (a, b) = (encode_mdata(chk, a)?, encode_mdata(chk, b)?);
+        Some(slean_leanobj::expr_lt::kvmap_lt(a.as_obj(), b.as_obj()))
+    }
+
     fn fvar_name(chk: &mut slean_meta_arena::Checker<'_, Self>, x: FVarId) -> Option<NameId> {
         use lean_types::lean::expr::FVarIdApi as _;
         let FVarId(i) = x;

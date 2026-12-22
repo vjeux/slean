@@ -2580,6 +2580,17 @@ pub trait ArenaCtx: ReduceCtx {
         Self::with_config(chk, cfg, f)
     }
 
+    /// C++ `mdata_data(a) == mdata_data(b)` (`src/kernel/expr_eq_fn.cpp`) of two metadata maps with
+    /// different ids: two different maps, as the store interns them, except to a host whose maps
+    /// stand for Lean's objects (equal objects can have two ids).
+    fn mdata_eq(
+        _chk: &Checker<'_, Self>,
+        _a: slean_term::MDataId,
+        _b: slean_term::MDataId,
+    ) -> bool {
+        false
+    }
+
     /// Whether `trace.Meta.isDefEq*` / `trace.Meta.isLevelDefEq*` event recording is enabled for
     /// this question (false on normal runs: single predicted branch, zero tracing overhead).
     fn defeq_tracing(_chk: &Checker<'_, Self>) -> bool {
@@ -2905,6 +2916,25 @@ pub fn whnf_delayed_assigned<C: ArenaCtx>(
     let new_val = chk.abstract_fvars(new_val, &d.fvars);
     let result = chk.instantiate_rev(new_val, &args[..d.fvars.len()]);
     Ok(Some(chk.st.mk_apps(result, &args[d.fvars.len()..])))
+}
+
+/// `instantiateMVarsIfMVarApp e` (Lean v4.36.0's `src/Lean/Meta/Basic.lean`), what `match_expr`
+/// and `let_expr` do first in `MetaM`: `e` instantiated when a metavariable heads it (not one
+/// under metadata). An unassigned head, which no pattern matches, leaves `e` as it is.
+pub(crate) fn inst_if_mvar_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    if !chk.st.expr(e).has_expr_mvar() {
+        return e;
+    }
+    let h = chk.st.app_head(e);
+    if chk.st.expr(h).kind() != slean_term::ExprKind::MVar {
+        return e;
+    }
+    ensure_mvar(chk, h);
+    let m = chk.ctx.mctx();
+    if m.value(h).is_some() || m.is_delayed_assigned(h) {
+        return inst(chk, e);
+    }
+    e
 }
 
 /// `instantiateMVars` with the context's assignments: an assigned head is beta-reduced with

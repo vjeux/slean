@@ -681,6 +681,17 @@ fn of_arena_transparency(
 }
 
 impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
+    fn mdata_eq(
+        chk: &slean_meta_arena::Checker<'_, Self>,
+        a: slean_term::MDataId,
+        b: slean_term::MDataId,
+    ) -> bool {
+        let (Some(a), Some(b)) = (encode_mdata(chk, a), encode_mdata(chk, b)) else {
+            return false;
+        };
+        slean_leanobj::expr_eq::kvmap_eq(a.as_obj(), b.as_obj())
+    }
+
     fn mctx(&self) -> &slean_meta_arena::MCtx {
         self.arena
     }
@@ -2720,7 +2731,7 @@ fn reduce_rec(
         }
         _ => major,
     };
-    major = cleanup_nat_offset_major(chk, major)?;
+    major = slean_meta_arena::offset::cleanup_nat_offset_major(chk, major)?;
     if let Some(induct) = induct {
         major = to_ctor_when_structure(chk, induct, major)?;
     }
@@ -2846,147 +2857,6 @@ fn first_ctor(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, d: NameId) -
     match &*info {
         slean_term::decl::ConstantInfo::Induct(v) => v.ctors.first().copied(),
         _ => None,
-    }
-}
-
-/// `cleanupNatOffsetMajor`: an offset `a + k` (`isOffset?`) becomes `Nat.succ a` for `k = 1`,
-/// `Nat.succ (a + (k - 1))` above, `a` for `k = 0`.
-fn cleanup_nat_offset_major(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-) -> slean_kernel::R<ExprId> {
-    let Some((a, k)) = is_offset(chk, e)? else {
-        return Ok(e);
-    };
-    let succ = nat_const(chk, "Nat.succ");
-    Ok(match k {
-        0 => a,
-        1 => chk.st.mk_app(succ, a),
-        _ => {
-            // `mkNatSucc (mkNatAdd e (toExpr (k - 1)))`: `HAdd.hAdd` and `OfNat.ofNat`, as the
-            // terms a match then hands on (structuralMutual's `isOdd (n + 1)`).
-            let sum = slean_meta_arena::offset::mk_nat_add_lit(chk, a, k - 1);
-            chk.st.mk_app(succ, sum)
-        }
-    })
-}
-
-/// The constant named `dotted`, without universe levels.
-fn nat_const(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, dotted: &'static str) -> ExprId {
-    let n = <MetaCtx as slean_meta_arena::ArenaCtx>::static_name(chk, dotted);
-    chk.st.mk_const(n, slean_term::LevelsId::EMPTY)
-}
-
-/// The application `e`'s head constant as a dotted name, and its arguments.
-fn head_and_args(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-) -> Option<(String, Vec<ExprId>)> {
-    let mut args = Vec::new();
-    let f = chk.st.app_spine(e, &mut args);
-    let TExprView::Const(c, _) = chk.st.expr_view(f) else {
-        return None;
-    };
-    Some((chk.st.name_to_string(c), args))
-}
-
-/// Whether `i` is `instHAdd Nat instAddNat` (`instAdd` alone with `h` off), as Meta's
-/// `matchesInstance` finds it structurally or at `instances` transparency.
-fn matches_nat_instance(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    i: ExprId,
-    h: bool,
-) -> slean_kernel::R<bool> {
-    use crate::meta::basic::TransparencyMode as T;
-    let add = nat_const(chk, "instAddNat");
-    let inst = if h {
-        let n = <MetaCtx as slean_meta_arena::ArenaCtx>::static_name(chk, "instHAdd");
-        let lz = chk.st.intern_levels(&[LevelId::ZERO]);
-        let hadd = chk.st.mk_const(n, lz);
-        let nat = nat_const(chk, "Nat");
-        chk.st.mk_apps(hadd, &[nat, add])
-    } else {
-        add
-    };
-    if i == inst {
-        return Ok(true);
-    }
-    let m = chk.ctx.at_matcher;
-    MetaCtx::with_transparency(chk, T::Instances, m, |chk| chk.is_def_eq(i, inst))
-}
-
-/// `isOffset? e`: `e` as `s + k` with `k` a numeral (`Nat.succ`, `Nat.add`, `Add.add` and
-/// `HAdd.hAdd` at `Nat`).
-fn is_offset(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-) -> slean_kernel::R<Option<(ExprId, u64)>> {
-    let Some((h, args)) = head_and_args(chk, e) else {
-        return Ok(None);
-    };
-    let (a, b) = match (h.as_str(), args.len()) {
-        ("Nat.succ", 1) => {
-            let (s, k) = get_offset(chk, args[0])?;
-            return Ok(Some((s, k + 1)));
-        }
-        ("Nat.add", 2) => (args[0], args[1]),
-        ("Add.add", 4) if matches_nat_instance(chk, args[1], false)? => (args[2], args[3]),
-        ("HAdd.hAdd", 6) if matches_nat_instance(chk, args[3], true)? => (args[4], args[5]),
-        _ => return Ok(None),
-    };
-    let Some(v) = eval_nat(chk, b)? else {
-        return Ok(None);
-    };
-    let (s, k) = get_offset(chk, a)?;
-    Ok(Some((s, k + v)))
-}
-
-/// `getOffset e`: `isOffset? e`, or `(e, 0)`.
-fn get_offset(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-) -> slean_kernel::R<(ExprId, u64)> {
-    Ok(is_offset(chk, e)?.unwrap_or((e, 0)))
-}
-
-/// `evalNat e` for numerals, `Nat.zero`, `OfNat.ofNat Nat n instOfNatNat`, `Nat.succ` and sums.
-fn eval_nat(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-) -> slean_kernel::R<Option<u64>> {
-    match chk.st.expr_view(e) {
-        TExprView::NatSmall(v) => return Ok(Some(v)),
-        TExprView::MData(_, x) => return eval_nat(chk, x),
-        _ => {}
-    }
-    let Some((h, args)) = head_and_args(chk, e) else {
-        return Ok(None);
-    };
-    let sum = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-               a: ExprId,
-               b: ExprId|
-     -> slean_kernel::R<Option<u64>> {
-        let (Some(x), Some(y)) = (eval_nat(chk, a)?, eval_nat(chk, b)?) else {
-            return Ok(None);
-        };
-        Ok(x.checked_add(y))
-    };
-    match (h.as_str(), args.len()) {
-        ("Nat.zero", 0) => Ok(Some(0)),
-        ("OfNat.ofNat", 3) => {
-            let Some((ih, iargs)) = head_and_args(chk, args[2]) else {
-                return Ok(None);
-            };
-            if ih != "instOfNatNat" || iargs.len() != 1 {
-                return Ok(None);
-            }
-            eval_nat(chk, args[1])
-        }
-        ("Nat.succ", 1) => Ok(eval_nat(chk, args[0])?.and_then(|v| v.checked_add(1))),
-        ("Nat.add", 2) => sum(chk, args[0], args[1]),
-        ("Add.add", 4) if matches_nat_instance(chk, args[1], false)? => sum(chk, args[2], args[3]),
-        ("HAdd.hAdd", 6) if matches_nat_instance(chk, args[3], true)? => sum(chk, args[4], args[5]),
-        _ => Ok(None),
     }
 }
 
