@@ -497,6 +497,13 @@ pub fn is_stuck(e: &KernelError) -> bool {
     e.failure == Failure::Decline && e.msg == STUCK
 }
 
+/// Whether `e` stands for an exception of Meta's own that a `try … catch` of Meta's catches: an
+/// inference that failed (its record dropped), or a stuck `isDefEq`.
+pub(crate) fn caught<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &KernelError) -> bool {
+    let failure = &mut chk.ctx.mctx_mut().infer_failure;
+    failure.take_if(|(_, why)| *why == e.msg).is_some() || is_stuck(e)
+}
+
 /// The marker of a Lean exception that code of Lean's the engine ran (a closure) threw: its host
 /// keeps the exception. It unwinds the engine as a decline does, but Lean's `try … catch` points
 /// catch it, a runtime exception (`maxHeartbeats`, `maxRecDepth`) apart ([`thrown`]).
@@ -916,12 +923,6 @@ pub struct MCtx {
     pub ngen: NameGen,
     /// `mvarCounter`, restored with a snapshot (a `MetavarContext` field).
     pub mvar_counter: u64,
-    /// The question's `getFunInfoNArgs` results (transparency, function, arguments): they outlive
-    /// rollbacks and snapshots.
-    pub(crate) fun_info_done: FxHashMap<funinfo::FunInfoKey, std::rc::Rc<[funinfo::ParamInfo]>>,
-    /// The question's whole `FunInfo`s ([`funinfo::full_fun_info`]).
-    pub(crate) full_fun_info_done:
-        FxHashMap<funinfo::FunInfoKey, std::rc::Rc<funinfo::FullFunInfo>>,
     /// `Meta.Cache.defEqPerm` (the pair ordered by id, and the configuration key): it outlives
     /// rollbacks and snapshots, and every `isDefEq` empties it (`resetDefEqPermCaches`).
     pub(crate) def_eq_perm: FxHashMap<(ExprId, ExprId, u64), bool>,
@@ -1011,6 +1012,9 @@ pub enum InferFailure {
     UnknownFVar(ExprId),
     /// `throwUnknownMVar`: the metavariable.
     UnknownMVar(ExprId),
+    /// `throwAppBuilderException op "invalid motive"` (`mkEqNDRec`, `mkEqRec`): the constant to
+    /// apply and the motive.
+    InvalidMotive(&'static str, ExprId),
 }
 
 /// [`inst`]'s memo: each term's instantiation with the generation it holds for
@@ -1304,8 +1308,6 @@ impl MCtx {
         clear_vec!(self.lnext);
         self.ngen = ngen.unwrap_or_default();
         self.mvar_counter = 0;
-        clear_map!(self.fun_info_done);
-        clear_map!(self.full_fun_info_done);
         self.infer_failure = None;
         clear_map!(self.def_eq_perm);
         clear_map!(self.def_eq_trans);
@@ -2270,14 +2272,20 @@ pub trait ArenaCtx: ReduceCtx {
     /// The current configuration.
     fn config(&self) -> Config;
 
-    /// `f` in the context `realizeValue` runs its action in (Lean/Meta/Basic.lean): a fresh
-    /// `Meta.Context`, so Lean's default configuration and no custom `canUnfold` predicate.
-    fn with_realize_value_ctx<T>(
+    /// `realizeValue c k` (Lean/Meta/Basic.lean) for `getFunInfoNArgs`'s `key` (`c` at its
+    /// levels, the number of arguments): `k` runs in a fresh `Meta.Context` (Lean's default
+    /// configuration, no custom `canUnfold?` predicate) on the environment and options `c` was
+    /// declared with, and its answer is kept with `c`, for every later question. `full`: a kept
+    /// answer without every field is worked out again.
+    fn realize_fun_info(
         chk: &mut Checker<'_, Self>,
-        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
-    ) -> T {
+        _c: NameId,
+        _key: (ExprId, u32),
+        _full: bool,
+        k: impl FnOnce(&mut Checker<'_, Self>) -> R<funinfo::FunInfo>,
+    ) -> R<std::rc::Rc<funinfo::FunInfo>> {
         let cfg = chk.ctx.config().with_meta_defaults();
-        Self::with_config(chk, cfg, f)
+        Self::with_config(chk, cfg, k).map(std::rc::Rc::new)
     }
 
     /// `f` under configuration `cfg` (the checker's caches answer for the configuration they
@@ -2344,15 +2352,6 @@ pub trait ArenaCtx: ReduceCtx {
     /// `unfoldProjInstWhenInstances? e`
     fn unfold_proj_inst(chk: &mut Checker<'_, Self>, e: ExprId) -> R<Option<ExprId>>;
 
-    /// A `getFunInfoNArgs` result an earlier question computed for a closed function (no free
-    /// variable, no metavariable: it depends on the environment alone, [`funinfo::FunInfoKey`]).
-    fn fun_info_memo(
-        _chk: &mut Checker<'_, Self>,
-        _key: funinfo::FunInfoKey,
-    ) -> Option<std::rc::Rc<[funinfo::ParamInfo]>> {
-        None
-    }
-
     /// Whether the engine follows Meta's own caches (`Meta.Cache.inferType`), whose misses take
     /// the generator's names (a telescope's `mkFreshFVarId`): where it does not, its own caches
     /// decide and its telescopes take none.
@@ -2406,7 +2405,7 @@ pub trait ArenaCtx: ReduceCtx {
         _chk: &mut Checker<'_, Self>,
         _f: ExprId,
         _n: usize,
-        _info: &funinfo::FullFunInfo,
+        _info: &funinfo::FunInfo,
     ) {
     }
 
@@ -2433,14 +2432,6 @@ pub trait ArenaCtx: ReduceCtx {
         _struct_name: NameId,
     ) -> Option<(NameId, Vec<NameId>)> {
         None
-    }
-
-    /// Records a `getFunInfoNArgs` result for a closed function ([`ArenaCtx::fun_info_memo`]).
-    fn fun_info_memo_insert(
-        _chk: &mut Checker<'_, Self>,
-        _key: funinfo::FunInfoKey,
-        _infos: std::rc::Rc<[funinfo::ParamInfo]>,
-    ) {
     }
 
     /// spec 001 FR5: charges `n` heartbeats for a walk Lean runs over a set or map of the nodes it

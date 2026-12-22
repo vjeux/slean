@@ -35,17 +35,7 @@ pub fn check<C: ArenaCtx>(
 /// `check` throws there (a stuck `isDefEq`, an inference failure) is a `false`.
 pub(crate) fn is_type_correct<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
     match check(chk, e, Transparency::All) {
-        Err(err) if crate::is_stuck(&err) => Ok(false),
-        Err(err)
-            if chk
-                .ctx
-                .mctx()
-                .infer_failure
-                .is_some_and(|(_, why)| why == err.msg) =>
-        {
-            chk.ctx.mctx_mut().infer_failure = None;
-            Ok(false)
-        }
+        Err(err) if crate::caught(chk, &err) => Ok(false),
         r => r,
     }
 }

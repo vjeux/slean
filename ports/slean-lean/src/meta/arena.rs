@@ -167,6 +167,7 @@ enum InferThrow {
     UnknownConstant(Name),
     UnknownFVar(Expr),
     UnknownMVar(Expr),
+    InvalidMotive(&'static str, Expr),
 }
 
 /// What Meta's `inferType` throws, and the local context it throws in: the question's, and the
@@ -188,6 +189,9 @@ fn throw_infer<T>(m: &mut MetaM<'_>, t: InferThrow) -> crate::meta::imports::Met
             indent_expr(&st)
         ),
         InferThrow::TypeExpected(ty) => crate::m!("type expected", indent_expr(&ty)),
+        InferThrow::InvalidMotive(op, x) => {
+            crate::m!("AppBuilder for `", op, "`, invalid motive", indent_expr(&x))
+        }
         InferThrow::LooseBVar(b) => crate::m!("unexpected bound variable ", b),
         InferThrow::UnknownConstant(n) => {
             return crate::core::rt::monad_env::throw_unknown_constant(m, n);
@@ -275,6 +279,7 @@ fn infer_throw(
         F::UnknownConstant(n) => InferThrow::UnknownConstant(chk.ctx.name_obj(&chk.st, n)),
         F::UnknownFVar(x) => InferThrow::UnknownFVar(enc(chk, x)?),
         F::UnknownMVar(x) => InferThrow::UnknownMVar(enc(chk, x)?),
+        F::InvalidMotive(op, x) => InferThrow::InvalidMotive(op, enc(chk, x)?),
     };
     Some((t, lctx))
 }
@@ -580,6 +585,8 @@ struct MetaCtx<'a> {
     /// What decides delta: Meta's transparency over the environment's reducibility statuses
     /// (`canUnfoldDefault`, or `canUnfoldAtMatcher`).
     env: lean_types::lean::environment::LeanEnvironment,
+    /// `env`, where the question's loader finds a constant ([`MetaCtx::constants`]).
+    lookup: std::rc::Rc<RefCell<lean_types::lean::environment::LeanEnvironment>>,
     transparency: crate::meta::basic::TransparencyMode,
     /// How a projection's structure is reduced (Meta's `proj`).
     proj: ProjMode,
@@ -672,13 +679,6 @@ struct MetaCtx<'a> {
     classes: RefCell<FxHashMap<NameId, bool>>,
     /// Matchers' types and values at universe levels (`(c, us, unfold_dite)`, [`reduce_matcher`]).
     matchers: RefCell<FxHashMap<(NameId, slean_term::LevelsId, bool), (ExprId, ExprId)>>,
-    /// `getFunInfoNArgs` results for closed functions ([`slean_meta_arena::ArenaCtx::fun_info_memo`]).
-    fun_infos: RefCell<
-        FxHashMap<
-            slean_meta_arena::funinfo::FunInfoKey,
-            std::rc::Rc<[slean_meta_arena::funinfo::ParamInfo]>,
-        >,
-    >,
     /// The caches of the other reduction settings the engine switched away from, by
     /// [`slean_meta_arena::Config::reduction_key`] (the checker's reduction facts and
     /// `unfold`), swapped back in when it returns to one.
@@ -775,6 +775,35 @@ fn of_arena_transparency(
     }
 }
 
+impl MetaCtx<'_> {
+    /// Finds the constants the kernel environment lacks (this file's, not checked yet), for the
+    /// question's loader, in Meta's environment.
+    pub(super) fn constants(&self) -> impl Fn(&Obj) -> Option<Obj> + use<> {
+        let env = self.lookup.clone();
+        move |n| {
+            let n = <Name as Value>::cast_ref(n);
+            crate::env::environment::find_meta(&env.borrow(), n, false).map(|c| c.into_obj())
+        }
+    }
+
+    /// Goes on under the engine's configuration `c`.
+    fn set_config(&mut self, c: slean_meta_arena::Config) {
+        self.acfg = c;
+        self.transparency = of_arena_transparency(c.transparency);
+        self.zeta = c.zeta;
+        self.zeta_delta = c.zeta_delta;
+        self.beta = c.beta;
+        self.iota = c.iota;
+        self.eta_struct = c.eta_struct;
+        self.proj = match c.proj {
+            slean_meta_arena::ProjMode::No => ProjMode::No,
+            slean_meta_arena::ProjMode::Yes => ProjMode::WhnfCore,
+            slean_meta_arena::ProjMode::YesWithDelta => ProjMode::Whnf,
+            slean_meta_arena::ProjMode::YesWithDeltaI => ProjMode::AtMostInstances,
+        };
+    }
+}
+
 impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn mctx(&self) -> &slean_meta_arena::MCtx {
         self.arena
@@ -814,16 +843,29 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         c
     }
 
-    fn with_realize_value_ctx<T>(
+    fn realize_fun_info(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
-        f: impl FnOnce(&mut slean_meta_arena::Checker<'_, Self>) -> T,
-    ) -> T {
-        // No custom predicate (`customCanUnfoldPredicate?`).
-        let custom = chk.ctx.custom_can_unfold.take();
-        let cfg = <MetaCtx as slean_meta_arena::ArenaCtx>::config(&chk.ctx).with_meta_defaults();
-        let r = Self::with_config(chk, cfg, f);
-        chk.ctx.custom_can_unfold = custom;
-        r
+        c: NameId,
+        key: (ExprId, u32),
+        full: bool,
+        k: impl FnOnce(
+            &mut slean_meta_arena::Checker<'_, Self>,
+        ) -> slean_kernel::R<slean_meta_arena::funinfo::FunInfo>,
+    ) -> slean_kernel::R<std::rc::Rc<slean_meta_arena::funinfo::FunInfo>> {
+        let name = chk.ctx.name_obj(&chk.st, c);
+        let env = &chk.ctx.env;
+        let rc = crate::env::environment::realization_ctx(env, &name)
+            .expect("a constant whose realizations are enabled");
+        if let Some((o, info)) = chk.ctx.imported.borrow().fun_infos.get(&key)
+            && o.ptr_eq(rc.as_obj())
+            && (info.full || !full)
+        {
+            return Ok(info.clone());
+        }
+        let info = std::rc::Rc::new(in_realization(chk, &rc, c.is_local(), k)?);
+        let kept = (rc.into_obj(), info.clone());
+        chk.ctx.imported.borrow_mut().fun_infos.insert(key, kept);
+        Ok(info)
     }
 
     fn with_config<T>(
@@ -835,27 +877,12 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         if old == cfg {
             return f(chk);
         }
-        let set = |ctx: &mut MetaCtx, c: slean_meta_arena::Config| {
-            ctx.acfg = c;
-            ctx.transparency = of_arena_transparency(c.transparency);
-            ctx.zeta = c.zeta;
-            ctx.zeta_delta = c.zeta_delta;
-            ctx.beta = c.beta;
-            ctx.iota = c.iota;
-            ctx.eta_struct = c.eta_struct;
-            ctx.proj = match c.proj {
-                slean_meta_arena::ProjMode::No => ProjMode::No,
-                slean_meta_arena::ProjMode::Yes => ProjMode::WhnfCore,
-                slean_meta_arena::ProjMode::YesWithDelta => ProjMode::Whnf,
-                slean_meta_arena::ProjMode::YesWithDeltaI => ProjMode::AtMostInstances,
-            };
-        };
         let ko = cache_key(&chk.ctx);
-        set(&mut chk.ctx, cfg);
+        chk.ctx.set_config(cfg);
         let kc = cache_key(&chk.ctx);
         switch_caches(chk, ko, kc);
         let r = f(chk);
-        set(&mut chk.ctx, old);
+        chk.ctx.set_config(old);
         switch_caches(chk, kc, ko);
         r
     }
@@ -1104,13 +1131,6 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         n
     }
 
-    fn fun_info_memo(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        key: slean_meta_arena::funinfo::FunInfoKey,
-    ) -> Option<std::rc::Rc<[slean_meta_arena::funinfo::ParamInfo]>> {
-        chk.ctx.fun_infos.borrow().get(&key).cloned()
-    }
-
     fn follows_lean_caches(&self) -> bool {
         self.meta_tiers.as_ref().is_some_and(|t| t.infer_follow)
     }
@@ -1152,17 +1172,9 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         f: ExprId,
         n: usize,
-        info: &slean_meta_arena::funinfo::FullFunInfo,
+        info: &slean_meta_arena::funinfo::FunInfo,
     ) {
         meta_tiers::lean_fun_info_insert(chk, f, n, info)
-    }
-
-    fn fun_info_memo_insert(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        key: slean_meta_arena::funinfo::FunInfoKey,
-        infos: std::rc::Rc<[slean_meta_arena::funinfo::ParamInfo]>,
-    ) {
-        chk.ctx.fun_infos.borrow_mut().insert(key, infos);
     }
 
     fn charge_heartbeats(&self, n: u64) {
@@ -3328,6 +3340,14 @@ pub(crate) struct ImportedMemo {
     /// Lean's terms for the arena's closed terms ([`encode`]): a matcher's value, a function a
     /// cache key names, encoded once.
     encoded: FxHashMap<ExprId, Expr>,
+    /// `getFunInfoNArgs` of constants, this file's too, as `realizeValue` keeps it
+    /// ([`slean_meta_arena::ArenaCtx::realize_fun_info`]): by the constant at its levels and the
+    /// number of arguments, with the constant's realization context, which no other constant of
+    /// its name has.
+    fun_infos: FxHashMap<(ExprId, u32), (Obj, std::rc::Rc<slean_meta_arena::funinfo::FunInfo>)>,
+    /// What those answers were worked out with ([`in_realization`]), in the imports' environment
+    /// and in this file's constants'.
+    realizations: [Option<(GlueSession, KeptCaches)>; 2],
 }
 
 /// Runs `op` on `c`'s [`ConstFacts`] borrowed in place (zero `Rc::clone`/`Rc::drop`), probing the
@@ -5380,11 +5400,7 @@ fn run_arena_term<U, T>(
             nested_telescope: Default::default(),
             id: synth_shadow::SynthSeed::next_id(),
         }));
-        let menv = ctx.env.clone();
-        let fallback = move |n: &Obj| -> Option<Obj> {
-            crate::env::environment::find_for_loader(&menv, <Name as Value>::cast_ref(n))
-                .map(|c| c.into_obj())
-        };
+        let fallback = ctx.constants();
         let _locals_guard = guard_persist_locals(meta_locals);
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
             &kenv,
@@ -6492,23 +6508,22 @@ struct OptionValues {
     exponent_threshold: u64,
 }
 
-/// [`OptionValues`] of Meta's options, read again only when the options object changes.
-fn option_values(m: &MetaM<'_>) -> OptionValues {
+/// [`OptionValues`] of `opts`, read again only when the options object changes.
+fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionValues {
     use slean_base::session_cache::Fresh as _;
     slean_base::session_cache! {
         static LAST: RefCell<Option<(Obj, OptionValues)>> = const { RefCell::new(None) };
     }
-    let opts = m.inner().options();
     LAST.with_fresh(|l| {
         if let Some((o, v)) = &*l.borrow()
             && o.addr() == opts.as_obj().addr()
         {
             return *v;
         }
-        let b = crate::core::rt::imports::option_flags_of_options(&opts);
+        let b = crate::core::rt::imports::option_flags_of_options(opts);
         let (name, def) = crate::meta::imports::max_synth_pending_depth_option();
         let v = OptionValues {
-            max_synth_pending_depth: crate::core::rt::options::get_nat(&opts, &name, def) as u32,
+            max_synth_pending_depth: crate::core::rt::options::get_nat(opts, &name, def) as u32,
             flags: slean_meta_arena::Flags {
                 respect_transparency: b & 0x001 != 0,
                 respect_transparency_types: b & 0x002 != 0,
@@ -6520,17 +6535,17 @@ fn option_values(m: &MetaM<'_>) -> OptionValues {
                 throw_on_stuck_after_app: b & 0x100 != 0,
             },
             smart_unfolding: crate::data::data::options::get_bool(
-                &opts,
+                opts,
                 N_SMART_UNFOLDING.get(),
                 true,
             ),
             reducible_class_field: crate::data::data::options::get_bool(
-                &opts,
+                opts,
                 N_REDUCIBLE_CLASS_FIELD.get(),
                 true,
             ),
             exponent_threshold: crate::core::rt::options::get_nat(
-                &opts,
+                opts,
                 N_EXPONENT_THRESHOLD.get(),
                 256,
             ) as u64,
@@ -6640,7 +6655,7 @@ fn new_meta_ctx<'a>(
     arena: &'a mut slean_meta_arena::MCtx,
 ) -> MetaCtx<'a> {
     use lean_types::lean::meta::basic::ContextApi as _;
-    let ov = option_values(m);
+    let ov = option_values_of(&m.inner().options());
     let cv = config_values(m);
     let mut acfg = cv.acfg;
     acfg.in_type_class_resolution = m.context().in_type_class_resolution();
@@ -6675,6 +6690,10 @@ fn new_meta_ctx<'a>(
         matcher_fvars: Vec::new(),
         zeta: acfg.zeta,
         zeta_delta: acfg.zeta_delta,
+        lookup: std::rc::Rc::new(RefCell::new(crate::env::environment::set_recording_deps(
+            m.with_env_ref(|e| e.clone()),
+            false,
+        ))),
         env: m.with_env_ref(|e| e.clone()),
         transparency: cv.transparency,
         arena,
@@ -6699,7 +6718,6 @@ fn new_meta_ctx<'a>(
         names: RefCell::new(FxHashMap::default()),
         unfold: RefCell::new(FxHashMap::default()),
         session_kept: false,
-        fun_infos: RefCell::new(FxHashMap::default()),
         matchers: RefCell::new(FxHashMap::default()),
         classes: RefCell::new(FxHashMap::default()),
         facts: RefCell::new(FxHashMap::default()),
@@ -6908,13 +6926,7 @@ fn shadow_at(
                 id: synth_shadow::SynthSeed::next_id(),
             }));
         }
-        // A constant Meta's environment has that its kernel environment lacks (this file's, not
-        // checked yet) is decoded from Meta's.
-        let menv = crate::env::environment::set_recording_deps(ctx.env.clone(), false);
-        let fallback = move |n: &Obj| -> Option<Obj> {
-            crate::env::environment::find_meta(&menv, <Name as Value>::cast_ref(n), false)
-                .map(|c| c.into_obj())
-        };
+        let fallback = ctx.constants();
         let _locals_guard = guard_persist_locals(meta_locals);
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
             &kenv,
@@ -7183,10 +7195,6 @@ fn keep_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> KeptCach
 struct GlueSession {
     kernel: slean_meta_arena::Session,
     names: FxHashMap<NameId, Name>,
-    fun_infos: FxHashMap<
-        slean_meta_arena::funinfo::FunInfoKey,
-        std::rc::Rc<[slean_meta_arena::funinfo::ParamInfo]>,
-    >,
     matchers: FxHashMap<(NameId, slean_term::LevelsId, bool), (ExprId, ExprId)>,
     classes: FxHashMap<NameId, bool>,
     unfold: FxHashMap<(u8, bool, NameId), UnfoldCached>,
@@ -7212,7 +7220,6 @@ impl GlueSession {
         GlueSession {
             kernel: chk.take_session(),
             names: std::mem::take(&mut *chk.ctx.names.borrow_mut()),
-            fun_infos: std::mem::take(&mut *chk.ctx.fun_infos.borrow_mut()),
             matchers: std::mem::take(&mut *chk.ctx.matchers.borrow_mut()),
             classes: std::mem::take(&mut *chk.ctx.classes.borrow_mut()),
             unfold: std::mem::take(&mut *chk.ctx.unfold.borrow_mut()),
@@ -7235,7 +7242,6 @@ impl GlueSession {
     fn put(self, chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) {
         chk.put_session(self.kernel);
         *chk.ctx.names.borrow_mut() = self.names;
-        *chk.ctx.fun_infos.borrow_mut() = self.fun_infos;
         *chk.ctx.matchers.borrow_mut() = self.matchers;
         *chk.ctx.classes.borrow_mut() = self.classes;
         *chk.ctx.unfold.borrow_mut() = self.unfold;
@@ -7245,6 +7251,84 @@ impl GlueSession {
         *chk.ctx.name_ids.borrow_mut() = self.name_ids;
         *chk.ctx.simp_trees.borrow_mut() = self.simp_trees;
     }
+}
+
+/// `k` run where `realizeValue` runs its action, for a constant of realization context `rc`
+/// (`local`: this file's): with a fresh `Meta.Context` (Lean's default configuration and no custom
+/// `canUnfold?` predicate) on the context's environment and options. What the question decoded and
+/// found in its own is put aside; what `k` does is kept for the next one's.
+fn in_realization<'c, T>(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'c>>,
+    rc: &lean_types::lean::environment::RealizationContext,
+    local: bool,
+    k: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx<'c>>) -> T,
+) -> T {
+    use lean_types::lean::environment::RealizationContextApi as _;
+    use slean_meta_arena::ArenaCtx as _;
+    let opts = option_values_of(rc.opts());
+    let env = crate::env::environment::realization_env(&chk.ctx.env, rc);
+    let lookup = chk.ctx.lookup.replace(env.clone());
+    let session = GlueSession::take(chk);
+    let mut caches = Box::<slean_meta_arena::Caches>::default();
+    chk.swap_caches(&mut caches);
+    let config = chk.ctx.config();
+    let zeta_track = chk.zeta_track.take();
+    let beats = slean_leanobj::abi::heartbeats();
+    let hidden = chk.ctx.unfold_axioms.borrow().len();
+    macro_rules! aside {
+        ($($field:ident = $value:expr,)*) => {{
+            $(let $field = std::mem::replace(&mut chk.ctx.$field, $value);)*
+            chk.ctx.set_config(slean_meta_arena::Config {
+                in_type_class_resolution: false,
+                univ_approx: false,
+                synth_pending_depth: 0,
+                max_synth_pending_depth: opts.max_synth_pending_depth,
+                ..config.with_meta_defaults()
+            });
+            let locals = slean_kernel_lean::nbe_bridge::swap_meta_locals(Vec::new());
+            let kept = chk.ctx.imported.borrow_mut().realizations[local as usize].take();
+            let (mut prev, caches_kept) = kept.unzip();
+            let kept = continue_session(chk, &mut prev);
+            take_kept_caches(chk, caches_kept.filter(|_| kept));
+            let r = k(chk);
+            let mut own = GlueSession::take(chk);
+            let loaded = slean_kernel_lean::nbe_bridge::swap_meta_locals(locals);
+            own.locals.extend(loaded);
+            let kept = (own, keep_caches(chk));
+            chk.ctx.imported.borrow_mut().realizations[local as usize] = Some(kept);
+            $(chk.ctx.$field = $field;)*
+            r
+        }};
+    }
+    let r = aside! {
+        options = rc.opts().as_obj().clone(),
+        aflags = opts.flags,
+        smart_unfolding = opts.smart_unfolding,
+        reducible_class_field = opts.reducible_class_field,
+        exponent_threshold = opts.exponent_threshold,
+        custom_can_unfold = None,
+        hints = Some(crate::meta::unification_hint::recorded_hints_tree(&env)),
+        hint_tree = None,
+        meta_tiers = None,
+        defeq_trace = None,
+        synth_tracing = false,
+        diag_on = false,
+        track_zeta_delta = false,
+        cache_infer_type = true,
+        heartbeat_limit = None,
+        recorded_reads = Cell::new(0),
+        cache_sets = Vec::new(),
+        env = env,
+    };
+    chk.ctx.set_config(config);
+    chk.ctx.unfold_axioms.borrow_mut().truncate(hidden);
+    slean_leanobj::abi::set_heartbeats(beats);
+    chk.zeta_track = zeta_track;
+    chk.swap_caches(&mut caches);
+    chk.ctx.spare_caches.push(caches);
+    session.put(chk);
+    chk.ctx.lookup.replace(lookup);
+    r
 }
 
 /// Continues the previous question's session on `chk` (`false`: none, not in this environment, or

@@ -1838,7 +1838,8 @@ fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
                         for (i, &a) in args.iter().enumerate() {
                             let inst = infos
                                 .as_ref()
-                                .is_some_and(|p| p.get(i).is_some_and(|p| p.is_instance));
+                                .and_then(|f| f.params.get(i))
+                                .is_some_and(|p| p.info.is_instance);
                             args2.push(if inst { a } else { dsimp_visit(chk, s, a)? });
                         }
                         let e2 = chk.st.mk_apps(f2, &args2);
@@ -3038,7 +3039,7 @@ fn visit_app<C: SimpHost>(
     s: &mut Simp,
     e: ExprId,
     f0: ExprId,
-    infos: &crate::funinfo::FullFunInfo,
+    infos: &crate::funinfo::FunInfo,
     i: usize,
 ) -> R<Res> {
     if i == 0 {

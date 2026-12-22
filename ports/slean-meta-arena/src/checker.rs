@@ -73,9 +73,12 @@ pub struct Caches {
     /// Meta's `inferType` ([`crate::infer`]) of terms without metavariables, none in the type
     /// either (`Meta.Cache.inferType`).
     meta_infer: FxHashMap<u32, ExprId>,
+    /// `getFunInfoNArgs` ([`crate::funinfo`]) by function and number of arguments
+    /// (`Meta.Cache.funInfo`).
+    fun_info: FxHashMap<(u32, u32), Rc<crate::funinfo::FunInfo>>,
     /// Bitmask of maps above that currently contain at least one open (`has_fvar || has_mvar`)
     /// entry: bit 0=`infer[0]`, 1=`infer[1]`, 2=`whnf_core`, 3=`whnf`, 4=`success`, 5=`failure`,
-    /// 6=`meta_infer`.
+    /// 6=`meta_infer`, 7=`fun_info`.
     /// Lets `retain_closed` skip every untouched or closed-only map in O(1).
     dirty_open_mask: u8,
 }
@@ -104,6 +107,7 @@ impl Caches {
         self.success.clear();
         self.failure.clear();
         self.meta_infer.clear();
+        self.fun_info.clear();
         self.dirty_open_mask = 0;
     }
 
@@ -144,9 +148,12 @@ impl Caches {
         if mask & (1 << 6) != 0 {
             self.meta_infer.retain(|&k, _| closed(k));
         }
+        if mask & (1 << 7) != 0 {
+            self.fun_info.retain(|&(f, _), _| closed(f));
+        }
     }
 
-    /// [`Caches::retain_closed`] for the caches Meta has too (`whnf`, `inferType`):
+    /// [`Caches::retain_closed`] for the caches Meta has too (`whnf`, `inferType`, `funInfo`):
     /// under `set_option diagnostics true`, what the others hold counts again.
     pub fn retain_closed_whnf(&mut self, st: &impl slean_term::Terms) {
         self.retain_closed(st);
@@ -168,6 +175,7 @@ impl Caches {
             self.success.capacity(),
             self.failure.capacity(),
             self.meta_infer.capacity(),
+            self.fun_info.capacity(),
         ]
         .into_iter()
         .max()
@@ -696,6 +704,19 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     pub(crate) fn keep_meta_infer(&mut self, e: ExprId, ty: ExprId) {
         self.caches.dirty_open_mask |= (self.st.expr(e).has_fvar() as u8) << 6;
         self.caches.meta_infer.insert(e.raw(), ty);
+    }
+
+    /// `getFunInfoNArgs f n` kept for the configuration.
+    #[inline]
+    pub(crate) fn kept_fun_info(&self, f: ExprId, n: usize) -> Option<Rc<crate::funinfo::FunInfo>> {
+        self.caches.fun_info.get(&(f.raw(), n as u32)).cloned()
+    }
+
+    /// Keeps `info` as `getFunInfoNArgs f n`.
+    pub(crate) fn keep_fun_info(&mut self, f: ExprId, n: usize, info: Rc<crate::funinfo::FunInfo>) {
+        let node = self.st.expr(f);
+        self.caches.dirty_open_mask |= ((node.has_fvar() || node.has_mvar()) as u8) << 7;
+        self.caches.fun_info.insert((f.raw(), n as u32), info);
     }
 
     /// Exchanges the checker's caches of reduction facts with `c`'s: a context whose rules

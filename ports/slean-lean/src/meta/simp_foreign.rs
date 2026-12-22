@@ -8,15 +8,6 @@ use lean_types::lean::core_m::State as CoreState;
 use lean_types::lean::meta::basic::State as MetaState;
 use lean_types::lean::meta::tactic::simp::types::State as SimpState;
 
-slean_base::session_cache! {
-    /// Lean's environment once a closure the run called added constants to it (an auxiliary
-    /// definition a simproc made): where the engine's loader finds them ([`added`]). spec 003
-    /// FR22: the bound session's (a plain thread-local kept a session's environment in an idle
-    /// worker until its next run).
-    static ADDED: std::cell::RefCell<Option<lean_types::lean::environment::LeanEnvironment>> =
-        std::cell::RefCell::new(None);
-}
-
 thread_local! {
     /// How many closures the engine is running: their resolutions are Lean's ([`realize_here`]).
     static IN_CLOSURE: Cell<u32> = const { Cell::new(0) };
@@ -139,20 +130,6 @@ pub(super) fn keep_thrown(ex: lean_types::lean::exception::Exception) {
 /// once the run stops.
 pub(super) fn take_interrupt() -> Option<lean_types::lean::exception::Exception> {
     INTERRUPT.with(|i| i.borrow_mut().take())
-}
-
-/// The constant `n` of the environment the run's closures left ([`ADDED`]), if any.
-pub(super) fn added(n: &Name) -> Option<Obj> {
-    ADDED.with(|a| {
-        let a = a.fresh().borrow();
-        crate::env::environment::find(a.as_ref()?, n, false).map(|c| c.into_obj())
-    })
-}
-
-/// Forgets the environment an earlier run's closures left (a new run's loader starts from its
-/// own).
-pub(super) fn forget_added() {
-    ADDED.with(|a| *a.fresh().borrow_mut() = None);
 }
 
 /// A constant the engine needs where Meta's call realizes it (`realizeConst`), which the
@@ -299,19 +276,16 @@ pub(super) fn realize_here(
 }
 
 /// The environment Lean's code the run called left: the engine's from here on, and where its
-/// loader finds the constants that code added ([`ADDED`]); Meta's run sees them from here on too.
+/// loader finds the constants that code added (an auxiliary definition a simproc made); Meta's run
+/// sees them from here on too.
 fn take_env(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) {
     let env = {
         use lean_types::lean::core_m::StateApi as _;
         re.core_st.get().env().clone()
     };
     if !env.as_obj().ptr_eq(chk.ctx.env.as_obj()) {
-        ADDED.with(|a| {
-            *a.fresh().borrow_mut() = Some(crate::env::environment::set_recording_deps(
-                env.clone(),
-                false,
-            ))
-        });
+        let quiet = crate::env::environment::set_recording_deps(env.clone(), false);
+        chk.ctx.lookup.replace(quiet);
         chk.ctx.env = env;
     }
 }

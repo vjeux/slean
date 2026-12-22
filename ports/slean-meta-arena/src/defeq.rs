@@ -1223,8 +1223,8 @@ pub fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Opt
                             }
                             // `getFunInfo f`: every parameter (no bound).
                             let infos = fun_info(chk, f, usize::MAX)?;
-                            for (p, &a) in infos.iter().zip(&args) {
-                                if p.bi == BinderInfo::Default
+                            for (p, &a) in infos.params.iter().zip(&args) {
+                                if p.info.bi == BinderInfo::Default
                                     && let Some(m) = get_stuck_mvar(chk, a)?
                                 {
                                     return Ok(Some(m));
@@ -1549,6 +1549,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
         return Ok(false);
     }
     let infos = fun_info(chk, f, a1.len())?;
+    let infos = &infos.params;
     let flags = chk.ctx.flags();
     let respect = flags.respect_transparency;
     let bump = flags.implicit_bump;
@@ -1556,7 +1557,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
     let mut postponed_implicit = Vec::new();
     let mut postponed_ho = Vec::new();
     for (i, p) in infos.iter().enumerate() {
-        let (x, y) = (a1[i], a2[i]);
+        let (x, y, p) = (a1[i], a2[i], p.info);
         if p.dep_ho_out || p.ho_out {
             postponed_ho.push(i);
         } else if p.bi == BinderInfo::Default {
@@ -1588,7 +1589,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
     }
     for i in postponed_implicit {
         let (x, y) = (a1[i], a2[i]);
-        let p = infos[i];
+        let p = infos[i].info;
         if p.bi == BinderInfo::InstImplicit {
             try_synth_pending(chk, x)?;
             try_synth_pending(chk, y)?;
@@ -1608,7 +1609,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
     }
     for i in postponed_ho {
         let (x, y) = (a1[i], a2[i]);
-        let p = infos[i];
+        let p = infos[i].info;
         let ok = if respect && (p.is_instance || bump) {
             let cfg = implicit_config_traced(chk);
             C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))?

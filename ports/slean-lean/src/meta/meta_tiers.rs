@@ -241,7 +241,7 @@ pub(super) fn lean_fun_info_insert(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     f: ExprId,
     n: usize,
-    info: &slean_meta_arena::funinfo::FullFunInfo,
+    info: &slean_meta_arena::funinfo::FunInfo,
 ) {
     use lean_types::lean::meta::basic::{FunInfoApi as _, InfoCacheKeyApi as _, ParamInfoApi as _};
     let Some(mut t) = chk.ctx.meta_tiers.take() else {

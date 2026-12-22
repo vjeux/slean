@@ -1003,11 +1003,7 @@ pub(crate) fn native_main(
         stop: None,
         not_a_class: None,
     }));
-    let menv = crate::env::environment::set_recording_deps(ctx.env.clone(), false);
-    let fallback = move |n: &Obj| -> Option<Obj> {
-        crate::env::environment::find_meta(&menv, <Name as Value>::cast_ref(n), false)
-            .map(|c| c.into_obj())
-    };
+    let fallback = ctx.constants();
     enum Out {
         Answered,
         Declined(String),
