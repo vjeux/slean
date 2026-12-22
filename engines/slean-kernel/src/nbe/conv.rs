@@ -89,45 +89,53 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if kt == ks {
             return Ok(true);
         }
-        let key = pair(kt, ks);
         stat!(self.def_eqs);
-        if let Some(r) = self.remembered(key) {
+        if let Some(r) = self.remembered(kt, ks) {
             return Ok(r);
         }
-        self.def_eq_miss(t, s, key)
+        self.def_eq_miss(t, s, (kt, ks))
     }
 
-    /// What an earlier comparison of the pair `key` found (spec 014 FR83). One that succeeded
-    /// answers in every mode, as Lean's `succeeded_before` (`quick_is_def_eq`). One that failed,
-    /// which Lean does not remember, answers only where asking it again must fail: in its turn
-    /// ([`Vk::turn`]), outside `eagerReduce`, whose evaluation of open terms could make it succeed.
+    /// Whether the terms of the keys `kt` and `ks` were found equal: Lean's `succeeded_before`
+    /// (`quick_is_def_eq`), which answers either way round and in every mode.
     #[inline(always)]
-    fn remembered(&self, key: (u32, u32)) -> Option<bool> {
-        let r = *self.deq_memo.get(&key)?;
-        if r == EQUAL {
+    fn equal_before(&self, kt: V, ks: V) -> bool {
+        self.deq_memo.get(&pair(kt, ks)) == Some(&EQUAL)
+    }
+
+    /// What an earlier comparison of `kt` with `ks` found (spec 014 FR83). One that failed, which Lean
+    /// does not remember, answers only where asking it again must fail: the same way round (turned, the
+    /// variable of a comparison of binders has the type of the other side's), in its turn ([`Vk::turn`]),
+    /// and outside `eagerReduce`, whose evaluation of open terms could make it succeed.
+    #[inline(always)]
+    fn remembered(&self, kt: V, ks: V) -> Option<bool> {
+        let r = self.deq_memo.get(&pair(kt, ks));
+        if r == Some(&EQUAL) {
             return Some(true);
         }
-        (r == self.turn && !self.eager).then_some(false)
+        let failed = if kt.0 < ks.0 {
+            r
+        } else {
+            self.deq_memo.get(&(kt.0, ks.0))
+        };
+        (failed == Some(&self.turn) && !self.eager).then_some(false)
     }
 
-    /// [`Vk::def_eq`] of two values neither identical nor remembered as equal: the comparison,
-    /// out of line, so that the callers' code keeps only the identity and memo tests.
+    /// [`Vk::def_eq`] of two values of the keys `kt` and `ks`, neither identical nor remembered: the
+    /// comparison, out of line, so that the callers' code keeps only the identity and memo tests.
     #[inline(never)]
-    fn def_eq_miss(&mut self, t: V, s: V, key: (u32, u32)) -> R<bool> {
+    fn def_eq_miss(&mut self, t: V, s: V, (kt, ks): (V, V)) -> R<bool> {
         stat!(self.def_eq_misses);
         self.guard()?;
         self.tick()?;
         let turn = self.turn;
         let r = self.def_eq_core_in(t, s, true)?;
         // As Lean's `is_def_eq`, which calls `cache_success` in every mode (spec 014 FR83).
-        let found = if r {
-            EQUAL
-        } else if !self.eager && self.turn == turn {
-            turn
-        } else {
-            return Ok(false);
-        };
-        self.deq_memo.insert(key, found);
+        if r {
+            self.deq_memo.insert(pair(kt, ks), EQUAL);
+        } else if !self.eager && self.turn == turn && !self.equal_before(kt, ks) {
+            self.deq_memo.insert((kt.0, ks.0), turn);
+        }
         Ok(r)
     }
 
@@ -135,7 +143,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// sides' shapes.
     fn quick(&mut self, t: V, s: V) -> R<Option<bool>> {
         let (kt, ks) = (self.key(t)?, self.key(s)?);
-        if kt == ks || self.remembered(pair(kt, ks)) == Some(true) {
+        if kt == ks || self.equal_before(kt, ks) {
             return Ok(Some(true));
         }
         self.quick_shapes(t, s)
