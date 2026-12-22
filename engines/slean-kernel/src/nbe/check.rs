@@ -73,8 +73,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// and `Err`). When the body does not read the binder, passes the placeholder (`w.dummy`) so
     /// no local is opened or closed.
     ///
-    /// Scoped API prevents closing a binder variable before body type inference finishes, which
-    /// otherwise let inner binders of the same domain reuse the same canonical `FVar` (spec 014
+    /// Scoped API prevents closing a binder variable before body type inference finishes (spec 014
     /// FR20).
     #[inline(always)]
     pub(super) fn with_binder_var<T>(
