@@ -23,6 +23,13 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+/// Whether a build's jobs are kept for a later one: they are not. What an edit reaches was read off the
+/// modules' imports, and off the paths a job reads and writes. A library's `needs`, `plugins` and
+/// `dynlibs` lead from module to module without an import, and a lakefile's code to anything: after an
+/// edit of a module that a library only names so, `lake build` reported success over a file with an
+/// error, at every build from then on. Every job runs again until all a job's answer depends on is heard.
+pub(super) const KEPT: bool = false;
+
 // ===== Recording =====
 
 #[derive(Default)]
