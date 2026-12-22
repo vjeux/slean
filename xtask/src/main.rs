@@ -124,6 +124,7 @@ mod symbols;
 mod sync_engines;
 mod tactic_prof;
 mod tcb;
+mod undone;
 mod unsafe_report;
 mod upstream_audit;
 mod util;
@@ -156,6 +157,7 @@ fn usage() -> String {
         stage5_ratchet::USAGE,
         push::USAGE,
         internal_names::USAGE,
+        undone::USAGE,
         lander::USAGE,
         merge_lines::USAGE,
         release::USAGE,
@@ -254,6 +256,7 @@ const ACTING: &[&str] = &[
     "pre-push",
     "push",
     "push-branch",
+    "undone",
     "session-stress",
     "sessions-shuffled",
     "stage5-ratchet",
@@ -384,6 +387,7 @@ fn main() {
         Some("pre-push") => prepush::run(args),
         Some("push") => push::run(args),
         Some("push-branch") => internal_names::push_branch(args),
+        Some("undone") => undone::run(args),
         Some("merge-lines") => merge_lines::run(args),
         Some("upstream-audit") => upstream_audit::run(args),
         Some("stage5-ratchet") => stage5_ratchet::run(args),

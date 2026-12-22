@@ -202,6 +202,7 @@ pub(crate) const TABLE: Table = &[
     ("pre-push", Tool),
     ("push", Tool),
     ("push-branch", Tool),
+    ("undone", In("internal_names.rs")),
     ("record-report", Tool),
     ("regions-archive", Tool),
     ("release", Tool),
