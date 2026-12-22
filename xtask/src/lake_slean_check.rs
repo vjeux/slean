@@ -8140,6 +8140,59 @@ fn entries_of_their_builds(
             ));
         }
     }
+    // An output stock Lake keeps in its cache is one file with the cache's. slean builds another version
+    // over it: every kind of output, then with the cache's files writable, as they are for root.
+    for (how, writable) in [("read-only", false), ("writable", true)] {
+        let base = scratch.join("over-the-cache-s");
+        let _ = std::fs::remove_dir_all(&base);
+        let (d, cache) = (base.join("w"), base.join("cache"));
+        let env = |root| {
+            let cache = cache.to_str().unwrap_or_default();
+            [
+                root,
+                ("LAKE_CACHE_DIR", cache),
+                ("LAKE_ARTIFACT_CACHE", "true"),
+            ]
+        };
+        const OUTPUTS: &[&str] = &[
+            "build", "-v", "w", "W:static", "W:shared", "+W.A:c", "+W.A:o", "+W.B:c", "+W.B:o",
+        ];
+        sources(&d, 1)?;
+        let o = run_in(&d, lake, OUTPUTS, &env(REFERENCE))?;
+        let object = std::fs::metadata(d.join(".lake/build/ir/W/A.c.o.export"));
+        if !object.is_ok_and(|m| m.permissions().readonly()) {
+            return Err(format!(
+                "stock Lake's build left no object that is its cache's: {}{}",
+                o.out, o.err
+            ));
+        }
+        let artifacts = cache.join("artifacts");
+        let was = tree_bytes(&artifacts);
+        for (path, _) in was.iter().filter(|_| writable) {
+            let f = artifacts.join(path);
+            let mut may = std::fs::metadata(&f)
+                .map_err(|e| e.to_string())?
+                .permissions();
+            #[allow(clippy::permissions_set_readonly_false)]
+            may.set_readonly(false);
+            std::fs::set_permissions(&f, may).map_err(|e| e.to_string())?;
+        }
+        sources(&d, 2)?;
+        let o = run_in(&d, lake, OUTPUTS, &env(sysroot))?;
+        let said = says(&d);
+        if o.code != 0 || said != "4\n" || o.out.contains("compiled from its C") {
+            wrong.push(format!(
+                "over outputs of stock Lake's cache, {how}: exit {}, the program says {said:?}\n{}{}",
+                o.code, o.out, o.err
+            ));
+        }
+        let is = tree_bytes(&artifacts);
+        for (path, _) in was.iter().filter(|(p, b)| is.get(*p) != Some(b)) {
+            wrong.push(format!(
+                "over outputs of stock Lake's cache, {how}: slean changed the cache's {path}"
+            ));
+        }
+    }
     let both = scratch.join("both-at-once");
     let _ = std::fs::remove_dir_all(&both);
     let cache = both.join("cache").to_string_lossy().into_owned();
