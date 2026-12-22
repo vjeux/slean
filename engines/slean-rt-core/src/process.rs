@@ -1,5 +1,5 @@
 //! Child processes: `IO.Process.spawn`, `wait`, `tryWait`, `kill`, `takeStdin`, pid. Ported from
-//! `src/runtime/process.cpp` (Lean 4, Apache 2.0): `posix_spawnp` on Unix (spec 010 FR50; `fork`
+//! `src/runtime/process.cpp` (Lean 4, Apache 2.0): `posix_spawn` on Unix (spec 010 FR50; `fork`
 //! and `execvp` for a child that fails, which reports it as Lean's does) and `CreateProcessW` (via
 //! `std::process::Command`) on Windows.
 
@@ -13,7 +13,7 @@ use crate::lean::*;
 use core::ffi::c_char;
 use core::ffi::c_int;
 #[cfg(unix)]
-use std::ffi::CString;
+use std::ffi::{CStr, CString};
 
 const PIPED: u8 = 0;
 const INHERIT: u8 = 1;
@@ -337,9 +337,10 @@ unsafe fn redirect(mode: u8, pipe: &Option<Pipe>, target: c_int) {
     }
 }
 
-/// spec 010 FR50: the environment a child gets: this process's (when `inherit`) with `vars`
-/// applied in order (a value set, `None` unset), as the forked child's `setenv`/`unsetenv` apply
-/// them; `None` when an entry holds a NUL byte.
+/// spec 010 FR50, FR73: the environment a child gets: this process's (when `inherit`) with `vars`
+/// applied in order, as the forked child's `setenv` and `unsetenv` apply them: a value set, in the
+/// variable's place when there is one, else last; `None` unset; a name that is empty or holds `=`
+/// changes nothing. `None` when an entry holds a NUL byte.
 #[cfg(unix)]
 fn child_environment(inherit: bool, vars: &[(CString, Option<CString>)]) -> Option<Vec<CString>> {
     let mut env: Vec<(Vec<u8>, Vec<u8>)> = if inherit {
@@ -350,9 +351,14 @@ fn child_environment(inherit: bool, vars: &[(CString, Option<CString>)]) -> Opti
         Vec::new()
     };
     for (k, v) in vars {
-        env.retain(|(ek, _)| ek.as_slice() != k.as_bytes());
-        if let Some(v) = v {
-            env.push((k.as_bytes().to_vec(), v.as_bytes().to_vec()));
+        let (k, v) = (k.as_bytes(), v.as_ref().map(|v| v.as_bytes().to_vec()));
+        if k.is_empty() || k.contains(&b'=') {
+            continue;
+        }
+        match (v, env.iter_mut().find(|(ek, _)| ek == k)) {
+            (Some(v), Some(entry)) => entry.1 = v,
+            (Some(v), None) => env.push((k.to_vec(), v)),
+            (None, _) => env.retain(|(ek, _)| ek != k),
         }
     }
     env.into_iter()
@@ -363,6 +369,58 @@ fn child_environment(inherit: bool, vars: &[(CString, Option<CString>)]) -> Opti
         })
         .collect()
 }
+
+/// The program a child's command names, as `execvp` finds it in the child.
+#[cfg(unix)]
+enum Program {
+    /// The command itself: a path.
+    Path,
+    /// The first in the directories of `PATH`, which the child has as this process does:
+    /// `posix_spawnp` looks there.
+    OfPath,
+    /// The first in the directories of the child's own `PATH`.
+    At(CString),
+}
+
+/// spec 010 FR73: the [`Program`] `cmd` names in a child with the environment `env`: `posix_spawnp`
+/// looks in this process's `PATH`, `execvp` in the child's. `None` when only the child can tell (no
+/// `PATH`, a directory relative to the child's own, no such program).
+#[cfg(unix)]
+fn program(cmd: &CStr, env: &[CString]) -> Option<Program> {
+    use std::os::unix::ffi::OsStrExt as _;
+    if cmd.to_bytes().contains(&b'/') {
+        return Some(Program::Path);
+    }
+    let path = env
+        .iter()
+        .find_map(|e| e.as_bytes().strip_prefix(b"PATH="))?;
+    if std::env::var_os("PATH").is_some_and(|own| own.as_bytes() == path) {
+        return Some(Program::OfPath);
+    }
+    for dir in path.split(|&b| b == b':') {
+        if !dir.starts_with(b"/") {
+            return None;
+        }
+        let file = CString::new([dir, b"/", cmd.to_bytes()].concat()).ok()?;
+        // SAFETY: a question about the file a NUL-terminated path names.
+        let runs = unsafe { libc::access(file.as_ptr(), libc::X_OK) } == 0;
+        if runs && std::path::Path::new(std::ffi::OsStr::from_bytes(file.to_bytes())).is_file() {
+            return Some(Program::At(file));
+        }
+    }
+    None
+}
+
+/// `posix_spawn` or `posix_spawnp`.
+#[cfg(unix)]
+type PosixSpawn = unsafe extern "C" fn(
+    *mut Pid,
+    *const c_char,
+    *const libc::posix_spawn_file_actions_t,
+    *const libc::posix_spawnattr_t,
+    *const *mut c_char,
+    *const *mut c_char,
+) -> c_int;
 
 /// `posix_spawn_file_actions_addchdir_np` (glibc 2.29, macOS 10.15), looked up when first needed as
 /// Rust's std looks it up: a program linked against an older C library (stock Lean's bundled
@@ -387,9 +445,9 @@ fn addchdir_np() -> Option<AddChdir> {
 /// `CLONE_VM | CLONE_VFORK`), which copies none of this process's memory, its page tables
 /// included: its standard streams, directory, environment, session and signals set up as the forked
 /// child has them (Lean's: the spawning thread's mask, `SIGPIPE` ignored). `None` when it did not start:
-/// a program that cannot run, a directory that cannot be entered, an environment entry with a NUL
-/// byte, a session on macOS (no `POSIX_SPAWN_SETSID` there); [`spawn`] then forks a child that
-/// reports it, as Lean's runtime does.
+/// a program that cannot run or that only the child finds ([`program`]), a directory that cannot be
+/// entered, an environment entry with a NUL byte, a session on macOS (no `POSIX_SPAWN_SETSID`
+/// there); [`spawn`] then forks a child that runs it or reports it, as Lean's runtime does.
 #[cfg(unix)]
 #[allow(clippy::too_many_arguments)]
 unsafe fn posix_spawn_child(
@@ -405,6 +463,8 @@ unsafe fn posix_spawn_child(
         return None;
     }
     let envp_c = child_environment(inherit_env, env)?;
+    // SAFETY: the command, a NUL-terminated string that outlives the call.
+    let program = program(unsafe { CStr::from_ptr(argv[0]) }, &envp_c)?;
     let mut envp: Vec<*mut c_char> = envp_c.iter().map(|c| c.as_ptr() as *mut c_char).collect();
     envp.push(core::ptr::null_mut());
     // SAFETY: the file actions and attributes are initialized before use and destroyed after;
@@ -456,9 +516,14 @@ unsafe fn posix_spawn_child(
         }
         let mut pid: Pid = 0;
         let r = if ready {
-            libc::posix_spawnp(
+            let (start, file): (PosixSpawn, _) = match &program {
+                Program::OfPath => (libc::posix_spawnp, argv[0]),
+                Program::Path => (libc::posix_spawn, argv[0]),
+                Program::At(file) => (libc::posix_spawn, file.as_ptr()),
+            };
+            start(
                 &mut pid,
-                argv[0],
+                file,
                 &fa,
                 &attr,
                 argv.as_ptr() as *const *mut c_char,

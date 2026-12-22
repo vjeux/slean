@@ -227,6 +227,54 @@ fn a_spawned_child_sees_what_its_request_sets_up() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 010 FR73: the program a command names is the first in the child's own `PATH`, whatever this
+/// process's holds; without one, the system's; a directory relative to the child's own counts from
+/// there. A name that is none sets nothing, and one set again keeps its place.
+#[test]
+fn a_child_runs_the_program_its_own_path_names() {
+    use std::os::unix::fs::PermissionsExt as _;
+    // SAFETY: once per process (idempotent): the handle class and Lean's signals.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    let dir = std::env::temp_dir().join(format!("slean-spawn-path-{}", std::process::id()));
+    let top = dir.to_string_lossy().into_owned();
+    for (d, mode) in [("a", 0o755), ("rel", 0o755), ("no", 0o644)] {
+        std::fs::create_dir_all(dir.join(d)).unwrap();
+        let tool = dir.join(d).join("basename");
+        std::fs::write(&tool, format!("#!/bin/sh\necho {d}\n")).unwrap();
+        std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+    let ran = |path: Option<&str>, inherit: bool| {
+        let cwd = Some(top.as_str());
+        let env = [("PATH", path)];
+        let r = spawn("basename", &["/x/system"], cwd, &env, inherit, false, NUL).unwrap();
+        (r.exit, String::from_utf8(r.stdout).unwrap())
+    };
+    let own = std::env::var("PATH").unwrap();
+    let ok = |s: &str| (0, format!("{s}\n"));
+    for inherit in [true, false] {
+        assert_eq!(ran(Some(&own), inherit), ok("system"));
+        assert_eq!(ran(Some(&format!("{top}/a:{own}")), inherit), ok("a"));
+        assert_eq!(ran(Some(&format!("{top}/no:{top}/a")), inherit), ok("a"));
+        assert_eq!(ran(Some(&format!("rel:{top}/a")), inherit), ok("rel"));
+        assert_eq!(ran(None, inherit), ok("system"));
+        assert_eq!(ran(Some(&format!("{top}/no")), inherit).0, 255);
+        assert_eq!(ran(Some("/nonexistent"), inherit).0, 255);
+    }
+    let vars = [
+        ("A=B", Some("c")),
+        ("", Some("x")),
+        ("A", Some("1")),
+        ("B", Some("2")),
+        ("A", Some("3")),
+        ("B", None),
+        ("C", Some("4")),
+        ("B", Some("5")),
+    ];
+    let r = spawn("/usr/bin/env", &[], None, &vars, false, false, NUL).unwrap();
+    assert_eq!(String::from_utf8(r.stdout).unwrap(), "A=3\nC=4\nB=5\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 003 FR19: a running child's entries over the frame (`pid`, `tryWait`, `takeStdin`, `kill`,
 /// `wait`): a sleeping child has its pid and has not exited; its stdin taken, the new `Child` has
 /// the same pid and no stdin; killed, its exit code is `128 + SIGKILL`; reaped, it is waited for no
