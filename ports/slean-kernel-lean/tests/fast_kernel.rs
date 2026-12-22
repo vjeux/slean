@@ -1384,6 +1384,14 @@ fn a_step_that_settles_nothing_is_taken_as_lean_s_kernel_takes_it() {
     verdicts_are_lean_s("order");
 }
 
+/// spec 014 FR87: what was found about a term, reduced or equal to another, is found again where the
+/// term stands under other binders, with its binders named otherwise, or with a part of it come from an
+/// argument.
+#[test]
+fn what_was_found_about_a_term_is_found_wherever_it_stands() {
+    verdicts_are_lean_s("terms");
+}
+
 /// spec 014 FR85: one theorem given to the kernel again and again gets one verdict, though it names a
 /// constant whose value takes thousands of steps (kept from the third check on, the value's fields
 /// were no longer as the constant's definition writes them, and the comparison failed).

@@ -85,7 +85,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if t == s {
             return Ok(true);
         }
-        let key = pair(t, s);
+        let (kt, ks) = (self.key(t)?, self.key(s)?);
+        if kt == ks {
+            return Ok(true);
+        }
+        let key = pair(kt, ks);
         stat!(self.def_eqs);
         if let Some(r) = self.remembered(key) {
             return Ok(r);
@@ -130,137 +134,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// Lean's `quick_is_def_eq`: the same term (`t == s`), a pair found equal before, or the two
     /// sides' shapes.
     fn quick(&mut self, t: V, s: V) -> R<Option<bool>> {
-        if t == s || self.remembered(pair(t, s)) == Some(true) || self.same_term(t, s)? {
+        let (kt, ks) = (self.key(t)?, self.key(s)?);
+        if kt == ks || self.remembered(pair(kt, ks)) == Some(true) {
             return Ok(Some(true));
         }
         self.quick_shapes(t, s)
-    }
-
-    /// Lean's `t == s`, the first question of `quick_is_def_eq`, on two values that are not one: an
-    /// application of the same head, or a projection of the same field, whose parts are the same
-    /// terms (spec 014 FR83). Two values can be one term when it was reached through two
-    /// environments: a closure keeps its term and its environment apart, where Lean's kernel holds
-    /// the instantiated term. Nothing is unfolded, reduced or inferred here. (Closures at the top
-    /// are [`Vk::def_eq_binding`]'s, which compares the same parts.)
-    fn same_term(&mut self, t: V, s: V) -> R<bool> {
-        let (nt, ns) = (self.node(t), self.node(s));
-        match (nt.tag, ns.tag) {
-            (Tag::App, Tag::App) if nt.a == ns.a && nt.c == ns.c => {}
-            (Tag::Proj, Tag::Proj) if nt.a == ns.a && nt.b == ns.b => {}
-            _ => return Ok(false),
-        }
-        self.same_parts(t, s)
-    }
-
-    /// [`Vk::same_term`] of any two values.
-    fn same_parts(&mut self, t: V, s: V) -> R<bool> {
-        if t == s {
-            return Ok(true);
-        }
-        let (nt, ns) = (self.node(t), self.node(s));
-        // Values without parts are one value when they are one term. A lambda's type is a Pi.
-        let kind = |g: Tag| match g {
-            Tag::PiTyped => Tag::Pi,
-            Tag::LetTyped => Tag::Let,
-            g => g,
-        };
-        if kind(nt.tag) != kind(ns.tag)
-            || !matches!(
-                kind(nt.tag),
-                Tag::App | Tag::Proj | Tag::Lam | Tag::Pi | Tag::Let
-            )
-        {
-            return Ok(false);
-        }
-        // Each pair is walked once, found the same or not: a term's parts are shared, and walking
-        // a pair again at each of its uses takes a time exponential in the term's depth.
-        let key = pair(t, s);
-        if let Some(&r) = self.same_terms.get(&key) {
-            return Ok(r);
-        }
-        self.guard()?;
-        let r = match nt.tag {
-            Tag::App => {
-                nt.c == ns.c && self.same_parts(V::of_field(nt.a), V::of_field(ns.a))? && {
-                    let (ta, sa) = (self.args(t), self.args(s));
-                    let mut same = true;
-                    for (&a, &b) in ta.iter().zip(&sa) {
-                        if !self.same_parts(a, b)? {
-                            same = false;
-                            break;
-                        }
-                    }
-                    same
-                }
-            }
-            Tag::Proj => {
-                nt.a == ns.a
-                    && nt.b == ns.b
-                    && self.same_parts(V::of_field(nt.c), V::of_field(ns.c))?
-            }
-            Tag::Let | Tag::LetTyped => self.same_let(t, s)?,
-            // A lambda or a Pi: the domains, then the bodies under one variable.
-            _ => {
-                let (dt, ds) = (self.dom(t)?, self.dom(s)?);
-                self.same_parts(dt, ds)?
-                    && if self.uses_arg(t) || self.uses_arg(s) {
-                        self.with_local(ds, V::NONE, |k, x| {
-                            let (a, b) = (k.inst(t, x)?, k.inst(s, x)?);
-                            k.same_parts(a, b)
-                        })?
-                    } else {
-                        let x = self.w.dummy;
-                        let (a, b) = (self.inst(t, x)?, self.inst(s, x)?);
-                        self.same_parts(a, b)?
-                    }
-            }
-        };
-        self.same_terms.insert(key, r);
-        Ok(r)
-    }
-
-    /// [`Vk::same_parts`] of two `let` values: their types, their values and their bodies under one
-    /// variable, both dependent or neither.
-    fn same_let(&mut self, t: V, s: V) -> R<bool> {
-        let ((a, x, nt), (b, y, ns)) = (self.let_parts(t)?, self.let_parts(s)?);
-        if nt != ns || !self.same_parts(a, b)? || !self.same_parts(x, y)? {
-            return Ok(false);
-        }
-        self.with_local(b, y, |k, v| {
-            let (c, d) = (k.let_under(t, v)?, k.let_under(s, v)?);
-            k.same_parts(c, d)
-        })
-    }
-
-    /// The type and the value of a `let` value's variable, and whether the `let` is marked as one its
-    /// body does not depend on.
-    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
-    fn let_parts(&mut self, v: V) -> R<(V, V, bool)> {
-        let n = self.node(v);
-        if n.tag == Tag::LetTyped {
-            let d = self.lctx[self.node(V::of_field(n.b)).a as usize];
-            return Ok((d.ty, d.val, false));
-        }
-        let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
-        let Shape::Let(t, val) = self.ex(e).shape() else {
-            unreachable!("a let value holds a let term")
-        };
-        let (t, val) = (self.eval(t, env, sub)?, self.eval(val, env, sub)?);
-        Ok((t, val, self.st.let_nondep(e)))
-    }
-
-    /// The body of a `let` value under the variable `x`.
-    fn let_under(&mut self, v: V, x: V) -> R<V> {
-        let n = self.node(v);
-        if n.tag == Tag::LetTyped {
-            let mut b = super::bind::Bound::default();
-            b.bind(V::of_field(n.b), x);
-            return self.replace(V::of_field(n.c), &mut b);
-        }
-        let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
-        let body = self.st.let_body(e);
-        let env = self.push(env, x)?;
-        self.eval(body, env, sub)
     }
 
     /// [`Vk::quick`] past its identity and memo tests: two closures, two sorts or two literals.
@@ -403,9 +281,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// definitional equality was asked of them ([`Vk::def_eq_miss`]), which is not asked again.
     fn def_eq_core_in(&mut self, t: V, s: V, missed: bool) -> R<bool> {
         let q = if missed {
-            if self.same_term(t, s)? {
-                return Ok(true);
-            }
             self.quick_shapes(t, s)?
         } else {
             self.quick(t, s)?
@@ -462,7 +337,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let t_nn = super::dbg_scope!(self, "whnf_core2", self.whnf_core(t_n))?;
         let s_nn = self.whnf_core(s_n)?;
-        if t_nn != t_n || s_nn != s_n {
+        if self.key(t_nn)? != self.key(t_n)? || self.key(s_nn)? != self.key(s_n)? {
             return self.def_eq_core(t_nn, s_nn);
         }
         if self.def_eq_app(t_n, s_n)? {
@@ -643,7 +518,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(None);
         }
         let n = self.whnf_core(v)?;
-        Ok((n != v).then_some(n))
+        Ok((self.key(n)? != self.key(v)?).then_some(n))
     }
 
     /// `v`, whose head's declaration is `d` ([`Vk::delta_info`]), unfolded and in `whnf_core`'s cheap
@@ -756,7 +631,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if kt == 0 || ks == 0 || ct != cs {
             return Ok(false);
         }
-        let key = pair(t, s);
+        let key = pair(self.key(t)?, self.key(s)?);
         if self.deq_fail.contains_key(&key) {
             return Ok(false);
         }
@@ -856,7 +731,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(false);
         }
         let d = V::of_field(self.node(s_type).d);
-        if self.eta_equal.contains(&(t, s, d)) {
+        let expanded = (self.key(t)?, self.key(s)?, self.key(d)?);
+        if self.eta_equal.contains(&expanded) {
             return Ok(true);
         }
         let dt = self.dom(t)?;
@@ -869,7 +745,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             k.def_eq(a, b)
         })?;
         if equal {
-            self.eta_equal.insert((t, s, d));
+            self.eta_equal.insert(expanded);
         }
         Ok(equal)
     }
@@ -1014,10 +890,10 @@ mod tests {
         assert_eq!(w.vals.len(), made, "no value made");
     }
 
-    /// spec 014 FR83: `f (fun y => x)` with `x := c` and `f (fun y => c)` are one term to Lean's
-    /// kernel, which instantiates it, and two values here, whose closures hold two terms and two
-    /// environments. They are found the same; with another constant for `x` they are not; both are
-    /// remembered. No constant is declared: a comparison that unfolded or inferred would fail.
+    /// spec 014 FR87: `f (fun y => x)` with `x := c` and `f (fun y => c)` are one term to Lean's kernel,
+    /// which instantiates it, and two values here, whose closures hold two terms and two environments.
+    /// They are equal, and what is found about a pair of either answers for the other. No constant is
+    /// declared: a comparison that unfolded or inferred would fail.
     #[test]
     fn one_term_reached_through_two_environments_is_the_same() {
         use super::super::value::{Node, Tag};
@@ -1044,12 +920,13 @@ mod tests {
         let written = applied(&mut w, over_c, EnvId::EMPTY);
         let other = applied(&mut w, over_x, x_is_d);
         assert_ne!(instantiated, written, "two values");
-        assert!(w.same_term(instantiated, written).expect("no error"));
-        assert!(!w.same_term(other, written).expect("no error"));
-        let remembered = |w: &Vk<'_>, a, b| w.same_terms.get(&super::pair(a, b)).copied();
-        assert_eq!(remembered(&w, instantiated, written), Some(true));
-        assert_eq!(remembered(&w, other, written), Some(false));
-        assert!(w.scope.is_empty(), "the binder's variable is closed");
+        assert!(w.def_eq(instantiated, written).expect("no error"));
+        let key = |w: &mut Vk<'_>, v| w.key(v).expect("a key");
+        assert_ne!(key(&mut w, other), key(&mut w, written));
+        // As if they had been found equal: remembered whichever value asks.
+        let found = super::pair(key(&mut w, other), key(&mut w, written));
+        w.deq_memo.insert(found, super::EQUAL);
+        assert!(w.def_eq(other, instantiated).expect("no error"));
     }
 
     /// spec 014 FR32: a comparison of binders that fails part way (here, out of its probe's

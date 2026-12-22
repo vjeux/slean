@@ -20,18 +20,19 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// invariant (b)): its universe parameters, if it used them, are the declaration's.
     pub(super) fn check_v(&mut self, v: V) -> R<V> {
         stat!(self.infers);
-        let m = *self.memo(v);
+        let k = self.key(v)?;
+        let m = *self.memo(k);
         if let Some(scoped) = m.checked.answers(self.query, self.uparams) {
             if scoped {
                 self.scoped += 1;
             }
             return Ok(m.ty);
         }
-        self.check_v_miss(v)
+        self.check_v_miss(v, k)
     }
 
     #[inline(never)]
-    fn check_v_miss(&mut self, v: V) -> R<V> {
+    fn check_v_miss(&mut self, v: V, k: V) -> R<V> {
         stat!(self.infer_misses);
         self.count_step()?;
         self.guard()?;
@@ -44,7 +45,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         // check (spec 014 FR15, FR20, FR29, FR79).
         if self.mode_uses == mode_mark {
             let tag = self.checked_tag(mark);
-            let mm = self.memo_mut(v);
+            let mm = self.memo_mut(k);
             if mm.ty.is_none() {
                 mm.ty = t;
             }

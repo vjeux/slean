@@ -52,6 +52,7 @@ mod infer;
 mod memomap;
 mod prelude;
 mod quot;
+mod same;
 mod terms;
 mod value;
 mod whnf;
@@ -119,6 +120,12 @@ pub(crate) struct Stats {
     pub new_envs: u64,
     pub infers: u64,
     pub infer_misses: u64,
+    pub key_misses: u64,
+    pub key_closures: u64,
+    pub key_twins: u64,
+    pub key_values: u64,
+    pub key_terms: u64,
+    pub key_fixed: u64,
     /// Inferences answered by the projected table.
     pub whnfs: u64,
     pub whnf_misses: u64,
@@ -144,7 +151,7 @@ pub(crate) struct Stats {
     pub support_slow: u64,
     pub support_computed: u64,
     /// New values by tag (Sort, Nat, NatBig, Str, Pi, PiTyped, Lam, Const, FVar, Proj, App).
-    pub new_by_tag: [u64; 12],
+    pub new_by_tag: [u64; 13],
 }
 
 impl Stats {
@@ -157,6 +164,12 @@ impl Stats {
         self.new_envs += o.new_envs;
         self.infers += o.infers;
         self.infer_misses += o.infer_misses;
+        self.key_misses += o.key_misses;
+        self.key_closures += o.key_closures;
+        self.key_twins += o.key_twins;
+        self.key_values += o.key_values;
+        self.key_terms += o.key_terms;
+        self.key_fixed += o.key_fixed;
         self.whnfs += o.whnfs;
         self.whnf_misses += o.whnf_misses;
         self.def_eqs += o.def_eqs;
@@ -844,7 +857,9 @@ pub(crate) struct Vk<
     /// never compares again in a check (`m_failure`).
     deq_fail: MemoMap<(u32, u32), ()>,
     /// Whether two values are one term ([`Vk::same_term`]), by the pair.
-    same_terms: MemoMap<(u32, u32), bool>,
+    /// One value of each binder's and `let`'s term, by the term's hash ([`Vk::key`]).
+    keys: HashTable<(u64, V)>,
+    term_hashes: MemoMap<(u32, u32), u64>,
     /// Where theorem values left out of the store come from, and those loaded into the
     /// overlay this session (spec 014 FR12).
     theorem_values: Option<crate::TheoremSource>,
@@ -1045,7 +1060,7 @@ struct MemoMaps {
     eval: MemoMap<MemoKey, V>,
     deq: MemoMap<(u32, u32), u32>,
     deq_fail: MemoMap<(u32, u32), ()>,
-    same_terms: MemoMap<(u32, u32), bool>,
+    term_hashes: MemoMap<(u32, u32), u64>,
     cheap_core: MemoMap<u32, (V, u32)>,
 }
 
@@ -1055,7 +1070,7 @@ impl MemoMaps {
             eval: MemoMap::with_capacity(1 << 10),
             deq: MemoMap::unbounded(1 << 10),
             deq_fail: MemoMap::unbounded(1 << 8),
-            same_terms: MemoMap::with_capacity(1 << 8),
+            term_hashes: MemoMap::with_capacity(1 << 8),
             cheap_core: MemoMap::with_capacity(1 << 8),
         }
     }
@@ -1237,7 +1252,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             support_cache: b.support_cache,
             trim_cache: b.trim_cache,
             deq_fail: b.memos.deq_fail,
-            same_terms: b.memos.same_terms,
+            term_hashes: b.memos.term_hashes,
+            keys: HashTable::new(),
             theorem_values: None,
             loaded: FxHashMap::default(),
             const_ty: FxHashMap::default(),
@@ -1374,11 +1390,18 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// `add_inductive_fn` makes a `type_checker` for each (`tc()`, inductive.cpp, v4.36.0, line 202).
     /// The block's values stay, as its terms do in Lean, and what was found about them goes.
     pub(super) fn forget_answers(&mut self) {
+        // A value's key is its term's, no answer.
+        let forget = |m: &mut Memo| {
+            *m = Memo {
+                key: m.key,
+                ..Memo::EMPTY
+            };
+        };
         for v in std::mem::take(&mut self.asked) {
-            *self.memo.memo_mut(V::of_field(v)) = Memo::EMPTY;
+            forget(self.memo.memo_mut(V::of_field(v)));
         }
         if let Some(made) = self.memo.get_mut(self.asked_vals as usize..) {
-            made.fill(Memo::EMPTY);
+            made.iter_mut().for_each(forget);
         }
         self.asked_vals = self.vals.len() as u32;
         self.deq_memo.reset(self.keep / 2);
@@ -1425,7 +1448,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.dirty[D_EVAL_CLOSED].clear(&mut self.eval_closed[..], |e| e.0 = u32::MAX);
         self.dirty[D_INST].clear(&mut self.inst_cache[..], |e| e.0 = u32::MAX);
         self.deq_fail.reset(self.keep / 4);
-        self.same_terms.reset(self.keep / 4);
+        self.term_hashes.reset(self.keep / 4);
+        self.keys.clear();
         self.cheap_core.reset(self.keep / 4);
         self.loaded.clear();
         // The overlay's ids are handed out again from the first.
@@ -1581,7 +1605,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 eval: self.eval_memo,
                 deq: self.deq_memo,
                 deq_fail: self.deq_fail,
-                same_terms: self.same_terms,
+                term_hashes: self.term_hashes,
                 cheap_core: self.cheap_core,
             },
             verified: self.verified,
@@ -1620,7 +1644,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let caches = self.eval_memo.bytes()
             + self.deq_memo.bytes()
             + self.deq_fail.bytes()
-            + self.same_terms.bytes()
+            + self.term_hashes.bytes()
             + self.cheap_core.bytes()
             + map(&self.sub_index)
             + map(&self.support_memo)
@@ -1679,7 +1703,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             ("eval", self.eval_memo.bytes()),
             ("def-eq", self.deq_memo.bytes()),
             ("def-eq-fail", self.deq_fail.bytes()),
-            ("same-terms", self.same_terms.bytes()),
+            ("term-hashes", self.term_hashes.bytes()),
             ("whnf-core-cheap", self.cheap_core.bytes()),
             ("subst", map(&self.sub_index)),
             ("support", map(&self.support_memo)),
@@ -2423,14 +2447,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Err(slot) => slot,
         };
         // A new value: the joined spine is copied into the arena once.
-        let open = n.open || args.iter().any(|&a| self.open(a));
+        let (mut open, mut binds) = (n.open, n.binds);
+        for &a in args {
+            let a = self.node(a);
+            open |= a.open;
+            binds |= a.binds;
+        }
         // (Its end has a number, so its start and its length have.)
         self.number_of(self.spine.len() + len);
         let start = self.spine.len() as u32;
         self.spine.extend_from_within(lo..lo + m);
         push_spine(&mut self.spine, args);
         self.intern_new(
-            Node::new(Tag::App, open, head.0, start, len as u32, h32),
+            Node::new(Tag::App, open, head.0, start, len as u32, h32).with_binds(binds),
             h32,
             slot,
         )
@@ -2458,13 +2487,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     #[inline(never)]
     fn mk_spine_new(&mut self, head: V, args: &[V], h32: u32, slot: usize) -> V {
-        let open = self.open(head) || args.iter().any(|&a| self.open(a));
+        let n = self.node(head);
+        let (mut open, mut binds) = (n.open, n.binds);
+        for &a in args {
+            let a = self.node(a);
+            open |= a.open;
+            binds |= a.binds;
+        }
         // (Its end has a number, so its start and its length have.)
         self.number_of(self.spine.len() + args.len());
         let start = self.spine.len() as u32;
         push_spine(&mut self.spine, args);
         self.intern_new(
-            Node::new(Tag::App, open, head.0, start, args.len() as u32, h32),
+            Node::new(Tag::App, open, head.0, start, args.len() as u32, h32).with_binds(binds),
             h32,
             slot,
         )
