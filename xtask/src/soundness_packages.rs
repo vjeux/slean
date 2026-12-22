@@ -6,8 +6,7 @@
 //! A package is copied to a directory of its own and run in these steps:
 //! 1. `lake build` of its default targets, which must succeed.
 //! 2. Each `Warm*.lean`, [`WARM_RUNS`] times, by `lake env lean`, in a language server and, with
-//!    slean, in its REPL: what a process that lives on then keeps. slean's run fails unless a session
-//!    server is up by then, as a run without one checks nothing.
+//!    slean, in its REPL: what a process that lives on then keeps.
 //! 3. The files of `after/` are copied over the package's, and `lake build` again.
 //! 4. Each `Check*.lean`, by `lake env lean`, by `lake lean`, by `lake build` of its module, and in the
 //!    language server and the REPL of step 2. Stock Lean comes without a REPL: slean's must agree with
@@ -20,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-/// How often a `Warm*.lean` runs: an environment's first run starts its server and runs by itself.
+/// How often a `Warm*.lean` runs.
 const WARM_RUNS: usize = 3;
 
 /// A check's verdict: how it ran, its exit code and its axioms.
@@ -114,8 +113,7 @@ fn files(dir: &Path, prefix: &str) -> Result<Vec<String>, String> {
 }
 
 /// The steps of the package `dir` (see the module's documentation) in the new directory `work`;
-/// `ours`: with slean, whose `Warm*.lean` runs must leave a session server, and whose REPL runs the
-/// files too.
+/// `ours`: with slean, whose REPL runs the files too.
 fn run_package(
     tc: &ToolchainBins,
     dir: &Path,
@@ -127,8 +125,7 @@ fn run_package(
     let after = work.join("after");
     let edits = after.is_dir().then(|| dir.join("after"));
     let _ = std::fs::remove_dir_all(&after);
-    let runtime = Runtime::new()?;
-    let env = Environment::new(tc, work, &runtime)?;
+    let env = Environment::new(tc, work)?;
     let lake = |args: &[&str]| env.lake(work, args);
     let build = || match lake(&["build"])? {
         (0, _) => Ok(()),
@@ -153,10 +150,6 @@ fn run_package(
                 }
             }
         }
-    }
-    // Only Linux has the session server (spec 044 FR23).
-    if ours && cfg!(target_os = "linux") && !warm.is_empty() && runtime.sockets().is_empty() {
-        return Err("no session server took a run: the package checks nothing".into());
     }
     if let Some(edits) = edits {
         crate::util::copy_tree(&edits, work)?;
@@ -251,15 +244,15 @@ fn axioms(out: &str) -> Vec<String> {
         .collect()
 }
 
-/// What a toolchain's programs run with in a package: its programs first in `PATH`, and a cache and a
-/// runtime directory of the run's own.
+/// What a toolchain's programs run with in a package: its programs first in `PATH`, and a cache of the
+/// run's own.
 struct Environment {
     bin: PathBuf,
     vars: Vec<(String, String)>,
 }
 
 impl Environment {
-    fn new(tc: &ToolchainBins, work: &Path, runtime: &Runtime) -> Result<Environment, String> {
+    fn new(tc: &ToolchainBins, work: &Path) -> Result<Environment, String> {
         let bin = tc
             .lean
             .parent()
@@ -270,7 +263,6 @@ impl Environment {
         let vars = [
             ("PATH", format!("{}:{path}", bin.display())),
             ("XDG_CACHE_HOME", work.join(".xdg").display().to_string()),
-            ("XDG_RUNTIME_DIR", runtime.0.display().to_string()),
         ]
         .map(|(k, v)| (k.to_string(), v))
         .to_vec();
@@ -305,11 +297,7 @@ impl Environment {
 }
 
 /// Variables of the caller's environment a package's runs go without.
-const OUTSIDE: [&str; 3] = [
-    "LEAN_PATH",
-    "LEAN_SYSROOT",
-    "SLEAN_INTERNAL_NO_SESSION_SERVER",
-];
+const OUTSIDE: [&str; 2] = ["LEAN_PATH", "LEAN_SYSROOT"];
 
 /// How long a session (the language server or the REPL) has for one file.
 const SESSION_TIMEOUT: Duration = Duration::from_secs(120);
@@ -440,50 +428,6 @@ impl Drop for Repl {
         drop(self.child.stdin.take());
         let _ = self.child.kill();
         let _ = self.child.wait();
-    }
-}
-
-/// A run's own runtime directory (`XDG_RUNTIME_DIR`): its session servers are not counted among the
-/// user's, which are few (`MAX_SERVERS`), and end with it.
-struct Runtime(PathBuf);
-
-impl Runtime {
-    /// In `/tmp`, whatever `TMPDIR` says: a longer socket path falls back to the user's directory.
-    fn new() -> Result<Runtime, String> {
-        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let base = if cfg!(unix) {
-            PathBuf::from("/tmp")
-        } else {
-            std::env::temp_dir()
-        };
-        let dir = base.join(format!("slean-packages-{}-{n}", std::process::id()));
-        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        Ok(Runtime(dir))
-    }
-
-    /// The sockets of its session servers that take a connection.
-    fn sockets(&self) -> Vec<PathBuf> {
-        let Ok(rd) = std::fs::read_dir(self.0.join("slean")) else {
-            return Vec::new();
-        };
-        rd.filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.extension().is_some_and(|x| x == "sock"))
-            .filter(|p| crate::util::socket_ready(p))
-            .collect()
-    }
-}
-
-impl Drop for Runtime {
-    fn drop(&mut self) {
-        #[cfg(unix)]
-        for sock in self.sockets() {
-            if let Ok(mut c) = std::os::unix::net::UnixStream::connect(&sock) {
-                let _ = writeln!(c, "{{\"shutdown\": true}}");
-                let _ = std::io::BufReader::new(c).read_line(&mut String::new());
-            }
-        }
-        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 
