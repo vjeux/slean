@@ -33,7 +33,6 @@ crate::static_name! {
     N_SUNFOLD_MATCH = "sunfoldMatch";
     N_SUNFOLD_MATCH_ALT = "sunfoldMatchAlt";
     N_INACCESSIBLE = "_inaccessible";
-    N_PAT_WITH_REF = "_patWithRef";
     N_SLEAN_KV = "_sleanKV";
     N_ACC_REC = "Acc.rec";
     N_WF_REC = "WellFounded.rec";
@@ -1401,17 +1400,23 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         }
     }
 
+    fn is_annotation(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        m: slean_term::MDataId,
+        kind: &'static str,
+    ) -> bool {
+        let kind = Self::static_name(chk, kind);
+        let kind = chk.ctx.name_obj(&chk.st, kind);
+        is_annotation(chk, m, &kind)
+    }
+
     fn is_pattern_annotation(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         m: slean_term::MDataId,
     ) -> bool {
-        // `patternAnnotation?`: `inaccessible?` (the whole map `_inaccessible := true`) or
-        // `patternWithRef?` (a `_patWithRef` entry, whatever else the map holds).
-        let inacc = Self::static_name(chk, "_inaccessible");
-        let pat = Self::static_name(chk, "_patWithRef");
-        let kv = chk.st.mdata(m);
-        (kv.0.len() == 1 && kv.0[0] == (inacc, DataValue::Bool(true)))
-            || kv.0.iter().any(|(k, _)| *k == pat)
+        is_annotation(chk, m, N_INACCESSIBLE.get())
+            || lean_kv(chk, m)
+                .is_some_and(|kv| crate::data::vocab::expr3::is_pattern_annotation(&kv))
     }
 
     fn env_mark(chk: &mut slean_meta_arena::Checker<'_, Self>) -> usize {
@@ -3609,9 +3614,43 @@ fn annotation(
     let TExprView::MData(m, b) = chk.st.expr_view(e) else {
         return None;
     };
+    is_annotation(chk, m, kind).then_some(b)
+}
+
+/// `annotation?`'s test of the metadata `m`: `kind := true` and nothing else.
+fn is_annotation(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    m: slean_term::MDataId,
+    kind: &Name,
+) -> bool {
+    if let Some(kv) = lean_kv(chk, m) {
+        return crate::data::vocab::expr3::is_annotation(&kv, kind);
+    }
     let k = chk.ctx.name_id(&mut chk.st, kind);
     let kv = chk.st.mdata(m);
-    (kv.0.len() == 1 && kv.0[0] == (k, DataValue::Bool(true))).then_some(b)
+    kv.0.len() == 1 && kv.0[0] == (k, DataValue::Bool(true))
+}
+
+/// Lean's map for the metadata `m` when the engine holds it by reference, as it does all but the
+/// annotations [`Dec::decode_mdata_kv`] spells out: a loaded constant's by its slot in the loader's
+/// table (`[(anonymous, slot)]`), a decoded term's by its `_sleanKV` slot.
+fn lean_kv(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    m: slean_term::MDataId,
+) -> Option<lean_types::lean::data::kv_map::KVMap> {
+    chk.st.mdata(m).0.iter().find_map(|(n, v)| {
+        let DataValue::Nat(slean_term::NatValue::Small(slot)) = v else {
+            return None;
+        };
+        let kv = if *n == NameId::ANONYMOUS {
+            slean_kernel_lean::nbe_bridge::meta_kv_obj(*slot)?
+        } else if chk.ctx.name_obj(&chk.st, *n) == *N_SLEAN_KV.get() {
+            chk.ctx.dec.kv_objs.get(*slot as usize)?.clone()
+        } else {
+            return None;
+        };
+        Some(lean_types::lean::data::kv_map::KVMap::cast_ref(&kv).clone())
+    })
 }
 
 /// `smartUnfoldingReduce? e` on the checker (Lean/Meta/WHNF.lean): the term rebuilt with each
@@ -6201,31 +6240,13 @@ pub(super) fn encode_mdata(
     use lean_types::lean::data::kv_map::{
         DataValue as LDV, DataValueApi as _, KVMap as LKV, KVMapApi as _,
     };
+    if let Some(kv) = lean_kv(chk, m) {
+        return Some(kv);
+    }
     let kv = chk.st.mdata(m);
-    // Loaded constants from `slean_kernel_lean::nbe_bridge` carry `[(ANONYMOUS, Nat(slot))]`
-    // pointing into `nbe_bridge`'s `KvTable` (`LOCAL_KV` slots are never exposed here).
-    if let [(n, slean_term::DataValue::Nat(slean_term::NatValue::Small(slot)))] = kv.0.as_slice()
-        && *n == slean_term::NameId::ANONYMOUS
-    {
-        let o = slean_kernel_lean::nbe_bridge::meta_kv_obj(*slot)?;
-        return Some(<LKV as Value>::cast_ref(&o).clone());
-    }
-    for &(n, ref dv) in &kv.0 {
-        if let slean_term::DataValue::Nat(slean_term::NatValue::Small(slot)) = dv
-            && chk.ctx.name_obj(&chk.st, n) == *N_SLEAN_KV.get()
-        {
-            let o = chk.ctx.dec.kv_objs.get(*slot as usize)?;
-            return Some(<LKV as Value>::cast_ref(o).clone());
-        }
-    }
-    // The kernel loader's marker of a loaded constant's metadata (`[(anonymous, slot)]`, which
-    // only its own encoder maps back to the object) is no map of Lean's.
-    if kv.0.iter().any(|&(n, _)| n == NameId::ANONYMOUS) {
-        return None;
-    }
     let mut entries = Vec::with_capacity(kv.0.len());
     for &(n, ref dv) in &kv.0 {
-        // Never emit an internal marker map with an anonymous key as a literal `KVMap`.
+        // A loaded constant's marker whose object is not at hand is no map of Lean's.
         if n == slean_term::NameId::ANONYMOUS {
             return None;
         }
@@ -9419,18 +9440,9 @@ impl Dec {
         let kv = match exact {
             Some(kind) => KVMap(vec![(self.name(st, kind.as_obj()), DataValue::Bool(true))]),
             None => {
-                let mut v = Vec::with_capacity(2);
-                if crate::data::vocab::expr3::pattern_with_ref_q(e)
-                    .get()
-                    .is_some()
-                {
-                    let n = self.name(st, N_PAT_WITH_REF.get().as_obj());
-                    v.push((n, DataValue::Bool(true)));
-                }
                 let slot = self.kv_slot(data_0);
                 let n = self.name(st, N_SLEAN_KV.get().as_obj());
-                v.push((n, DataValue::Nat(slean_term::NatValue::Small(slot))));
-                KVMap(v)
+                KVMap(vec![(n, DataValue::Nat(slean_term::NatValue::Small(slot)))])
             }
         };
         st.intern_mdata(kv)
