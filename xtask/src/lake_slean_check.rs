@@ -5782,103 +5782,100 @@ pub fn run(args: &Args) -> Result<(), String> {
         es_wrong.is_empty(),
         es_wrong.join("\n"),
     );
-    // 84. A file's `lean` runs as a session of the per-user session server of its environment and
-    // directory (spec 044 FR23), which outlives the run: `lake env lean B.lean` prints what it
-    // prints by itself (`SLEAN_INTERNAL_NO_SESSION_SERVER`), through the server's socket, the server
-    // answers afterwards, and once the leaf changed and was built again, the next served run sees
-    // it (a server's later sessions read the new module). The server's runtime directory is the
-    // check's own, short (a socket's path holds at most 107 bytes).
-    let ss = scratch.join("session-server");
-    let _ = std::fs::remove_dir_all(&ss);
+    // 84. A `lean` run is its own process (spec 044 FR23): after an edit it reads the module as it is
+    // built now. A package of more than 64 modules keeps them in one package pack; an edited one's
+    // own pack overrides it there, the package pack unchanged. A `lean` that shared a process with
+    // earlier runs kept their import while every file it had read was unchanged: it read the old
+    // module, accepted a theorem that had become false, and `lean -o` wrote a module from which
+    // `False` follows with no axiom.
+    let own = scratch.join("own-process");
+    let _ = std::fs::remove_dir_all(&own);
     let runtime = std::env::temp_dir().join(format!("slean-lsc-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&runtime);
     let _ = std::fs::create_dir_all(&runtime);
-    let mut ss_wrong = Vec::new();
+    let mut own_wrong = Vec::new();
     self::write(
-        &ss.join("lakefile.toml"),
-        "name = \"w\"\ndefaultTargets = [\"A\"]\n[[lean_lib]]\nname = \"A\"\n",
+        &own.join("lakefile.toml"),
+        "name = \"bg\"\ndefaultTargets = [\"Bg\"]\n[[lean_lib]]\nname = \"Bg\"\nglobs = [\"Bg.+\"]\n",
     )?;
-    self::write(&ss.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
-    self::write(&ss.join("A.lean"), "def a : Nat := 1\n")?;
-    self::write(&ss.join("B.lean"), "import A\n\n#eval a + 1\n")?;
-    let runtime_s = runtime.to_string_lossy().into_owned();
-    let on = [
-        ("XDG_RUNTIME_DIR", runtime_s.as_str()),
-        olean_env[0],
-        olean_env[1],
+    self::write(&own.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    for k in 1..=70 {
+        self::write(
+            &own.join(format!("Bg/M{k}.lean")),
+            &format!("def Bg.m{k} : Nat := {k}\n"),
+        )?;
+    }
+    let limit = |n: u32| {
+        format!("def Bg.limit : Nat := {n}\n\ntheorem Bg.limit_eq : Bg.limit = {n} := rfl\n")
+    };
+    self::write(&own.join("Bg/Step.lean"), &limit(3))?;
+    self::write(
+        &own.join("C.lean"),
+        "import Bg.Step\n\n#eval Bg.limit\n\ntheorem now : Bg.limit = 3 := Bg.limit_eq\n",
+    )?;
+    let cache = own.join("cache");
+    let (runtime_s, cache_s) = (runtime.to_string_lossy(), cache.to_string_lossy());
+    let env = [
+        ("LEAN_SYSROOT", sysroot.as_str()),
+        ("XDG_RUNTIME_DIR", runtime_s.as_ref()),
+        ("XDG_CACHE_HOME", cache_s.as_ref()),
     ];
-    let off = [
-        ("SLEAN_INTERNAL_NO_SESSION_SERVER", "1"),
-        olean_env[0],
-        olean_env[1],
-    ];
-    let built = run_in(&ss, &lake, &["build"], &olean_env)?;
+    let c = |args: &[&str]| run_in(&own, &lake, &[&["env", "lean"], args].concat(), &env);
+    let built = run_in(&own, &lake, &["build"], &env)?;
     if built.code != 0 {
-        ss_wrong.push(format!(
+        own_wrong.push(format!(
             "lake build: exit {}\n{}{}",
             built.code, built.out, built.err
         ));
     } else {
-        // the environment's first run runs by itself (its server starting beside it), the second
-        // is served
-        let first = run_in(&ss, &lake, &["env", "lean", "B.lean"], &on)?;
-        let served = run_in(&ss, &lake, &["env", "lean", "B.lean"], &on)?;
-        let alone = run_in(&ss, &lake, &["env", "lean", "B.lean"], &off)?;
-        if first.code != 0
-            || served.code != 0
-            || alone.code != 0
-            || first.out != alone.out
-            || served.out != alone.out
-            || !served.out.contains('2')
+        for run in 1..=3 {
+            let o = c(&["C.lean"])?;
+            if o.code != 0 || !o.out.contains("3") {
+                own_wrong.push(format!(
+                    "run {run} before the edit: exit {}\n{}{}",
+                    o.code, o.out, o.err
+                ));
+            }
+        }
+        self::write(&own.join("Bg/Step.lean"), &limit(4))?;
+        let rebuilt = run_in(&own, &lake, &["build"], &env)?;
+        let after = c(&["C.lean"])?;
+        if rebuilt.code != 0
+            || after.code == 0
+            || !after.out.contains("4\n")
+            || !after.out.to_lowercase().contains("type mismatch")
         {
-            ss_wrong.push(format!(
-                "first: exit {}\n{}{}\nserved: exit {}\n{}{}\nby itself: exit {}\n{}{}",
-                first.code,
-                first.out,
-                first.err,
-                served.code,
-                served.out,
-                served.err,
-                alone.code,
-                alone.out,
-                alone.err
+            own_wrong.push(format!(
+                "after `Bg.limit` became 4 (its build: exit {}), `C.lean` must print 4 and refuse \
+                 `now`: exit {}\n{}{}",
+                rebuilt.code, after.code, after.out, after.err
             ));
         }
-        // The server the run started is still there for the next run (a platform without Unix
-        // sockets has no session server).
-        #[cfg(unix)]
-        let serving = std::fs::read_dir(runtime.join("slean"))
+        let out = c(&["-o", "C.olean", "C.lean"])?;
+        if out.code == 0 || own.join("C.olean").exists() {
+            own_wrong.push(format!(
+                "`lean -o C.olean C.lean` after the edit must fail and write nothing: exit {}\n{}{}",
+                out.code, out.out, out.err
+            ));
+        }
+        // No run left a process to share.
+        let left: Vec<String> = std::fs::read_dir(runtime.join("slean"))
             .map(|d| {
                 d.filter_map(Result::ok)
-                    .map(|e| e.path())
-                    .filter(|p| p.extension().is_some_and(|x| x == "sock"))
-                    .any(|p| std::os::unix::net::UnixStream::connect(p).is_ok())
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .collect()
             })
-            .unwrap_or(false);
-        #[cfg(not(unix))]
-        let serving = true;
-        if !serving {
-            ss_wrong
-                .push("no session server answers on the runtime directory's socket".to_string());
-        }
-        // The leaf changed and built again: the next served run reads the new module.
-        self::write(&ss.join("A.lean"), "def a : Nat := 2\n")?;
-        let rebuilt = run_in(&ss, &lake, &["build"], &olean_env)?;
-        let again = run_in(&ss, &lake, &["env", "lean", "B.lean"], &on)?;
-        if rebuilt.code != 0 || again.code != 0 || !again.out.contains('3') {
-            ss_wrong.push(format!(
-                "the served run after A changed: exit {}\n{}{}",
-                again.code, again.out, again.err
-            ));
+            .unwrap_or_default();
+        if !left.is_empty() {
+            own_wrong.push(format!("the runs left a server: {}", left.join(", ")));
         }
     }
-    // Its socket gone, the server is left to end when idle.
     let _ = std::fs::remove_dir_all(&runtime);
     step(
         84,
-        "a file's run is a session of the session server (spec 044 FR23)",
-        ss_wrong.is_empty(),
-        ss_wrong.join("\n"),
+        "a `lean` run reads what is built now, in a process of its own (spec 044 FR23)",
+        own_wrong.is_empty(),
+        own_wrong.join("\n"),
     );
     // 85. With no artifact cache setting, a module whose build observed nothing of the workspace
     // is saved in Lake's artifact cache, and another checkout of the package restores it rather
@@ -6159,18 +6156,13 @@ pub fn run(args: &Args) -> Result<(), String> {
         cfg_wrong.is_empty(),
         cfg_wrong.join("\n"),
     );
-    // 90. A package's ahead-of-time library runs in the session server's sessions (spec 015 FR4,
-    // FR37, spec 044 OQ1): a workspace requiring `dep` (a dependency is what makes `lake` link a
-    // library) whose module holds `initialize counter : IO.Ref Nat` and a command bumping it. With
-    // the library linked (`lean build --aot`), each served run counts 1 then 2: a session's `[init]`
-    // values are its own. Once `dep`'s command changed and was built again while the server lives,
-    // the next served run prints the new message, and the server retired the library it had loaded
-    // (`SLEAN_LOG=aot`: "retired"), whose code was the old one's.
+    // 90. A package's ahead-of-time library is what is built now (spec 015 FR4, FR37): a workspace
+    // requiring `dep` (a dependency is what makes `lake` link a library) whose module holds
+    // `initialize counter : IO.Ref Nat` and a command bumping it. With the library linked (`lean
+    // build --aot`), each run counts 1 then 2: a run's `[init]` values are its own. Once `dep`'s
+    // command changed and was built again, the next run prints the new message.
     let sa = scratch.join("session-aot");
     let _ = std::fs::remove_dir_all(&sa);
-    let sa_runtime = std::env::temp_dir().join(format!("slean-lsc-aot-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&sa_runtime);
-    let _ = std::fs::create_dir_all(&sa_runtime);
     let mut sa_wrong = Vec::new();
     self::write(
         &sa.join("dep/lakefile.toml"),
@@ -6192,14 +6184,6 @@ pub fn run(args: &Args) -> Result<(), String> {
     self::write(&sa.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
     self::write(&sa.join("M.lean"), "import Dep\n")?;
     self::write(&sa.join("U.lean"), "import Dep\n\n#bump\n#bump\n")?;
-    let sa_log = sa.join("aot.log").to_string_lossy().into_owned();
-    let sa_log_env = format!("aot={sa_log}");
-    let sa_runtime_s = sa_runtime.to_string_lossy().into_owned();
-    let sa_on = [
-        ("XDG_RUNTIME_DIR", sa_runtime_s.as_str()),
-        ("SLEAN_LOG", sa_log_env.as_str()),
-        native_env[0],
-    ];
     let built = run_in(&sa, &lake, &["build"], &native_env)?;
     let linked = run_in(&sa, &lean, &["build", "--aot"], &native_env)?;
     if built.code != 0 || linked.code != 0 {
@@ -6214,10 +6198,8 @@ pub fn run(args: &Args) -> Result<(), String> {
                 && o.out.contains(&format!("counter 2 version {version}"))
                 && !o.out.contains("counter 3")
         };
-        // the environment's first run runs by itself (its server starting beside it), the next
-        // ones are served
         let runs: Vec<Outcome> = (0..3)
-            .map(|_| run_in(&sa, &lake, &["env", "lean", "U.lean"], &sa_on))
+            .map(|_| run_in(&sa, &lake, &["env", "lean", "U.lean"], &native_env))
             .collect::<Result<_, _>>()?;
         for (i, o) in runs.iter().enumerate() {
             if !counts(o, 1) {
@@ -6226,20 +6208,17 @@ pub fn run(args: &Args) -> Result<(), String> {
         }
         self::write(&sa.join("dep/Dep.lean"), &dep_src(2))?;
         let rebuilt = run_in(&sa, &lake, &["build"], &native_env)?;
-        let again = run_in(&sa, &lake, &["env", "lean", "U.lean"], &sa_on)?;
-        let log = std::fs::read_to_string(&sa_log).unwrap_or_default();
-        if rebuilt.code != 0 || !counts(&again, 2) || !log.contains("retired:") {
+        let again = run_in(&sa, &lake, &["env", "lean", "U.lean"], &native_env)?;
+        if rebuilt.code != 0 || !counts(&again, 2) {
             sa_wrong.push(format!(
-                "after Dep changed: build exit {}\nserved: exit {}\n{}{}\nlog:\n{log}",
+                "after Dep changed: build exit {}\nrun: exit {}\n{}{}",
                 rebuilt.code, again.code, again.out, again.err
             ));
         }
     }
-    // Its socket gone, the server is left to end when idle.
-    let _ = std::fs::remove_dir_all(&sa_runtime);
     step(
         90,
-        "a package's AOT library runs in sessions, each with its own `[init]` values, and is retired once a module of it is rebuilt (spec 015 FR4, spec 044 OQ1)",
+        "a package's AOT library runs with each run's own `[init]` values, and as built now once a module of it is rebuilt (spec 015 FR4)",
         sa_wrong.is_empty(),
         sa_wrong.join("\n"),
     );

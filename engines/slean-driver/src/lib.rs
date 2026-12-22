@@ -363,27 +363,6 @@ pub fn main() {
         println!("unsupported");
         std::process::exit(0);
     }
-    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-    if args.get(1).is_some_and(|a| a == "--worker") {
-        let rest: Vec<String> = args[1..]
-            .iter()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        if let Some(code) = session_server::shim(&rest) {
-            std::process::exit(code);
-        }
-    }
-    // spec 044 FR23: a run of a file, a session of the session server of its environment.
-    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-    {
-        let rest: Vec<String> = args[1..]
-            .iter()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        if let Some(code) = session_server::client(&rest) {
-            std::process::exit(code);
-        }
-    }
     let args = proof_cache_flag(args);
     // spec 043 FR7: Lake's background save of a module's snapshot runs at the lowest priority,
     // which its threads inherit, so that it holds up none of the build's modules.
