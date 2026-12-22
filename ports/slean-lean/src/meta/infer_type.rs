@@ -277,34 +277,28 @@ pub fn with_infer_type_config<R>(
     if !raise && flags_set(m.config_ref()) {
         return k(m);
     }
-    // `withAtLeastTransparency .default`, then `withConfig` of the flags when they are not all
-    // set: one derived context, memoized by the context's identity.
-    crate::meta::derived_ctx::with_derived_ctx(
-        m,
-        crate::meta::derived_ctx::Site::InferTypeConfig,
-        |ctx| {
-            let mut keyed = ctx.keyed_config().clone();
-            if lean::transparency_lt(keyed.config().transparency(), TransparencyMode::Default) {
-                keyed = crate::meta::basic_state::config_with_key_set_transparency(
-                    TransparencyMode::Default,
-                    &keyed,
-                );
-            }
-            if !flags_set(keyed.config()) {
-                let cfg = crate::core::rt::core_m::copy_of(keyed.config())
-                    .with_beta(true)
-                    .with_iota(true)
-                    .with_zeta(true)
-                    .with_zeta_have(true)
-                    .with_zeta_delta(true)
-                    .with_proj(lean::PROJ_YES_WITH_DELTA)
-                    .with_eta_struct(lean::ETA_STRUCT_ALL);
-                keyed = lean::config_to_config_with_key(cfg);
-            }
-            crate::core::rt::core_m::copy_of(ctx).with_keyed_config(keyed)
-        },
-        k,
-    )
+    // `withAtLeastTransparency .default`, then `withConfig` of the flags when they are not all set
+    let ctx = m.context();
+    let mut keyed = ctx.keyed_config().clone();
+    if lean::transparency_lt(keyed.config().transparency(), TransparencyMode::Default) {
+        keyed = crate::meta::basic_state::config_with_key_set_transparency(
+            TransparencyMode::Default,
+            &keyed,
+        );
+    }
+    if !flags_set(keyed.config()) {
+        let cfg = crate::core::rt::core_m::copy_of(keyed.config())
+            .with_beta(true)
+            .with_iota(true)
+            .with_zeta(true)
+            .with_zeta_have(true)
+            .with_zeta_delta(true)
+            .with_proj(lean::PROJ_YES_WITH_DELTA)
+            .with_eta_struct(lean::ETA_STRUCT_ALL);
+        keyed = lean::config_to_config_with_key(cfg);
+    }
+    let ctx = crate::core::rt::core_m::copy_of(ctx).with_keyed_config(keyed);
+    m.with_meta_ctx(&ctx, k)
 }
 
 /// `inferTypeImp e` (`@[export lean_infer_type]`).
