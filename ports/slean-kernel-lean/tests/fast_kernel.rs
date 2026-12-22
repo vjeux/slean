@@ -1360,6 +1360,14 @@ fn metadata_is_part_of_a_term() {
     output_is_lean_s("kernel_metadata.lean");
 }
 
+/// spec 014 FR9, FR84: inductive declarations get Lean's verdicts, its messages and its recursors, to
+/// the names and the metadata: fields and types that compute by a theorem, `unsafe` blocks, nested
+/// occurrences that differ in metadata alone, names declared already or twice.
+#[test]
+fn inductive_declarations_get_lean_s_answers() {
+    output_is_lean_s("inductive_fields.lean");
+}
+
 /// spec 014 FR85: what a declaration compared before decides what it compares after, as in Lean's
 /// kernel, whose `whnf_core` answers from its cache in both its forms, and nothing another declaration
 /// compared does: the declarations of conversion_history.lean get Lean's verdicts all in one file and
