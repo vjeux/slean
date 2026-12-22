@@ -55,15 +55,23 @@ impl Shape {
         }
     }
 
+    /// How many fields it knows, of all its cells.
+    fn fields(&self) -> usize {
+        match self {
+            Shape::Any(_) => 0,
+            Shape::Cell(_, s) => s.len() + s.iter().map(|s| s.1.fields()).sum::<usize>(),
+        }
+    }
+
     /// What both say.
     fn meet(&self, o: &Shape) -> Shape {
         match (self, o) {
-            (Shape::Cell(c, s), Shape::Cell(d, t)) if c == d => {
+            (Shape::Cell(c, s), Shape::Cell(d, t)) if c.is_none() || d.is_none() || c == d => {
                 let both = s.iter().filter_map(|(i, a)| {
                     let b = &t.iter().find(|(k, _)| k == i)?.1;
                     Some((*i, a.meet(b)))
                 });
-                Shape::Cell(c.clone(), both.collect())
+                Shape::Cell(c.clone().filter(|_| c == d), both.collect())
             }
             (Shape::Any(t), Shape::Any(u)) if t == u => Shape::Any(t.clone()),
             _ => Shape::Any(IrType::TObject),
@@ -700,7 +708,15 @@ pub fn unpack(d: &Decl) -> Option<(Decl, usize)> {
     };
     let cells = |s: &[Shape]| s.iter().map(Shape::cells).sum::<usize>();
     let (_, _, _, met, _) = run(next, None, false)?;
-    let mut want = met.into_iter().max_by_key(|m| cells(m))?;
+    let fields = |s: &[Shape]| s.iter().map(Shape::fields).sum::<usize>();
+    let mut want = met.iter().max_by_key(|m| cells(m))?.clone();
+    // (one path has made a cell, another has only read it: what both know, if that isn't less)
+    for m in &met {
+        let both: Vec<Shape> = m.iter().zip(&want).map(|(a, b)| a.meet(b)).collect();
+        if cells(&both) == cells(&want) && fields(&both) == fields(&want) {
+            want = both;
+        }
+    }
     for _ in 0..4 {
         if cells(&want) == 0 {
             return None;
