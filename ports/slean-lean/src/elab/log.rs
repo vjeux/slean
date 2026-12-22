@@ -152,8 +152,8 @@ pub fn get_declaration_range_q<M: EnvFileMapM>(
     ))
 }
 
-/// `addDeclarationRanges declName declRanges` at `CommandElabM`: the first ranges recorded for a
-/// name stay.
+/// `addDeclarationRanges declName declRanges` at `CommandElabM`: the last ranges recorded for a
+/// name stay (v4.35.0's rule; v4.36.0 keeps the first).
 pub fn add_declaration_ranges<M: EnvFileMapM>(
     m: &mut M,
     decl_name: Name,
@@ -162,22 +162,7 @@ pub fn add_declaration_ranges<M: EnvFileMapM>(
     if lean_types::externs::init::prelude::name_beq(&decl_name, &Name::anonymous()) {
         return;
     }
-    let env = m.env();
     let ext = crate::lean_globals::lean::declaration_range::DECL_RANGE_EXT.get();
-    let default = lean_types::init::prelude::Inhabited::from_obj(
-        crate::lean_globals::lean::data::declaration_range::INST_INHABITED_DECLARATION_RANGES_DEFAULT
-            .get()
-            .clone()
-            .into_obj(),
-    );
-    if crate::env::env_extension::map_contains(
-        default,
-        ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(ext)),
-        env,
-        decl_name.clone(),
-    ) {
-        return;
-    }
     let env = crate::core::rt::compat::map_ext_insert(ext.clone(), m.env(), decl_name, ranges);
     m.set_env(env);
 }

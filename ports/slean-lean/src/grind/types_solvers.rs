@@ -58,9 +58,7 @@ pub(crate) fn extension(id: &Nat) -> SolverExtension<Obj> {
             let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
             let _ = slean_init::core_data::init::prelude::panic(
                 &none,
-                lean_obj::LString::new(
-                    "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
-                ),
+                lean_obj::LString::new("Error: index out of bounds"),
             );
             lean_obj::Value::from_obj(
                 crate::grind::goal_types::derived::lean_meta_grind_inst_inhabited_solver_extension_default(),
