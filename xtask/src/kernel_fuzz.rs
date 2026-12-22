@@ -65,6 +65,11 @@ const FAMILIES: &[Family] = &[
         options: &[],
     },
     Family {
+        name: "long terms",
+        file: "long.lean",
+        options: &[],
+    },
+    Family {
         name: "inductive types",
         file: "inductive.lean",
         options: &[],
