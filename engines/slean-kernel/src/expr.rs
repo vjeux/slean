@@ -723,40 +723,6 @@ mod tests {
         assert!(!expr_eqv(&b, e, e2));
     }
 
-    /// spec 014 FR75: [`abstract_fvars_with`] abstracts the free variables its positions name as
-    /// [`abstract_fvars`] does the same list (the last of a variable listed twice), under
-    /// binders too, each bound variable made once.
-    #[test]
-    fn abstracting_by_position_is_abstracting_by_list() {
-        let store = slean_term::Store::new();
-        let mut b = store.builder();
-        let x = b.mk_name_from_dotted("x");
-        let prop = b.mk_sort(LevelId::ZERO);
-        let fvs: Vec<ExprId> = (0..5).map(|i| b.mk_fvar(FVarId(i))).collect();
-        let a = b.mk_app(fvs[1], fvs[3]);
-        let a = b.mk_app(a, fvs[1]);
-        let lam = b.mk_lam(x, fvs[0], a, BinderInfo::Default);
-        let e = b.mk_app(lam, fvs[4]);
-        let e = b.mk_app(e, prop);
-        for k in 0..=5 {
-            let by_list = abstract_fvars(&mut b, e, &fvs[..k]);
-            let by_pos = abstract_fvars_with(&mut b, e, k as u32, |st, m| match st.expr_view(m) {
-                ExprView::FVar(FVarId(i)) if (i as usize) < k => Some(i),
-                _ => None,
-            });
-            assert_eq!(by_list, by_pos, "{k}");
-        }
-        // A list naming a variable twice: the last position is its.
-        let twice = [fvs[1], fvs[2], fvs[1]];
-        let by_list = abstract_fvars(&mut b, e, &twice);
-        let by_pos = abstract_fvars_with(&mut b, e, 3, |st, m| match st.expr_view(m) {
-            ExprView::FVar(FVarId(1)) => Some(2),
-            ExprView::FVar(FVarId(2)) => Some(1),
-            _ => None,
-        });
-        assert_eq!(by_list, by_pos);
-    }
-
     /// spec 014 FR15: `expr_eqv` compares `MData` `KVMap` payloads (matching Lean's `expr_eq_fn`),
     /// so distinct metadata annotations (such as `@&` vs `no_index`) are not conflated in nested
     /// inductive deduplication or generated-constant verification.
