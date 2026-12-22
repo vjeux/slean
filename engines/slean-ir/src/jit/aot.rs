@@ -847,7 +847,6 @@ fn compile_module_with(
         stack_checks: Default::default(),
         alloc_charges: Default::default(),
         single_threaded,
-        rc_ann: Default::default(),
     };
     let mut stats = Stats::default();
     let regular_init: std::collections::HashSet<&Name> = info
@@ -961,73 +960,22 @@ fn compile_module_with(
             overlay_decls.get(f).cloned().or_else(|| env.decl(f))
         }))
     };
-    // Pre-simplify dead `inc x; ...; isShared x; dec x` pairs (multi-thread-safe!) BEFORE
-    // interprocedural uniqueness specialization so tree-balancing code (`Std.DTreeMap`) exposes its
-    // true static uniqueness!
-    if executable
-        && crate::opt::rc_opt::pre_simplify_dead_shared_rc(&mut mid_funcs, &summary, &|f: &Name| {
-            overlay_decls.get(f).cloned().or_else(|| env.decl(f))
-        })
-    {
-        for d in &mid_funcs {
-            overlay_decls.insert(d.name().clone(), d.clone());
-        }
+    if !overlay_decls.is_empty() {
         jit.env = Arc::new(crate::opt::OverlayEnv::new(
-            jit.env.clone(),
+            env.clone(),
             overlay_decls.clone(),
         ));
     }
-    // Deliverable 1 (`opt::rc_opt`): interprocedural static uniqueness + `Linkage::Local` `_uniq`
-    // specialization for executable modules (original exported symbols keep their exact ABI).
-    let uniq_plan = if executable {
-        Some(crate::opt::rc_opt::specialize_unique_module(
-            &mid_funcs,
-            &summary,
-            &|f: &Name| overlay_decls.get(f).cloned().or_else(|| env.decl(f)),
-        ))
-    } else {
-        None
-    };
-    let mut clone_map: HashMap<Name, Arc<Decl>> = overlay_decls.clone();
-    if let Some(plan) = &uniq_plan {
-        for clone in &plan.clones {
-            clone_map.insert(clone.name().clone(), clone.clone());
-        }
-    }
-    if !clone_map.is_empty() {
-        jit.env = Arc::new(crate::opt::OverlayEnv::new(env.clone(), clone_map.clone()));
-    }
-    if let Some(plan) = &uniq_plan {
-        for clone in &plan.clones {
-            jit.declare_defined(clone, Linkage::Local)?;
-        }
-    }
-    let mut all_funcs: Vec<Arc<Decl>> = mid_funcs
-        .iter()
-        .map(|d| {
-            uniq_plan
-                .as_ref()
-                .and_then(|p| p.rewritten.get(d.name()))
-                .map(|rw| Arc::new(rw.clone()))
-                .unwrap_or_else(|| d.clone())
-        })
-        .collect();
-    if let Some(plan) = &uniq_plan {
-        all_funcs.extend(plan.clones.iter().cloned());
-    }
-    let empty_ret: HashMap<Name, crate::opt::rc_opt::UniqFact> = HashMap::new();
-    let ret_facts = uniq_plan.as_ref().map_or(&empty_ret, |p| &p.ret_facts);
     struct PreparedFn {
         decl: Arc<Decl>,
         alloc_charges: std::collections::HashSet<crate::types::VarId>,
         stack_ctors: std::collections::HashSet<crate::types::VarId>,
         stack_checks: std::collections::HashSet<crate::types::VarId>,
-        rc_ann: crate::opt::rc_opt::RcOptAnnotations,
     }
-    let mut prepared: Vec<PreparedFn> = Vec::with_capacity(all_funcs.len());
-    for d in &all_funcs {
+    let mut prepared: Vec<PreparedFn> = Vec::with_capacity(mid_funcs.len());
+    for d in &mid_funcs {
         let callee = |f: &Name| -> Option<Arc<Decl>> {
-            if let Some(c) = clone_map.get(f) {
+            if let Some(c) = overlay_decls.get(f) {
                 return Some(c.clone());
             }
             if !module_fns.contains(f) {
@@ -1056,28 +1004,16 @@ fn compile_module_with(
             }
             None => std::borrow::Cow::Borrowed(d_inlined),
         };
-        let (decl, rc_ann) = if executable {
-            let pfacts = uniq_plan
-                .as_ref()
-                .and_then(|p| p.param_facts.get(d.name()))
-                .map(Vec::as_slice);
-            let (opt_d, rc_ann) = crate::opt::rc_opt::optimize_rc(
-                &d_stacked,
-                pfacts,
-                ret_facts,
-                &summary,
-                &|f: &Name| clone_map.get(f).cloned().or_else(|| env.decl(f)),
-            );
-            (Arc::new(opt_d), rc_ann)
+        let decl = Arc::new(if executable {
+            crate::opt::rc_opt::optimize_rc(&d_stacked)
         } else {
-            (Arc::new(d_stacked.into_owned()), Default::default())
-        };
+            d_stacked.into_owned()
+        });
         prepared.push(PreparedFn {
             decl,
             alloc_charges,
             stack_ctors,
             stack_checks,
-            rc_ann,
         });
     }
 
@@ -1086,7 +1022,7 @@ fn compile_module_with(
     if executable {
         let decls: Vec<&Decl> = prepared.iter().map(|pf| &*pf.decl).collect();
         let constant = |f: &Name| {
-            clone_map
+            overlay_decls
                 .get(f)
                 .cloned()
                 .or_else(|| env.decl(f))
@@ -1099,12 +1035,10 @@ fn compile_module_with(
         jit.alloc_charges = pf.alloc_charges;
         jit.stack_ctors = pf.stack_ctors;
         jit.stack_checks = pf.stack_checks;
-        jit.rc_ann = pf.rc_ann;
         let r = jit.define_planned(&pf.decl);
         jit.stack_ctors.clear();
         jit.stack_checks.clear();
         jit.alloc_charges.clear();
-        jit.rc_ann = Default::default();
         r?;
         stats.functions += 1;
     }
