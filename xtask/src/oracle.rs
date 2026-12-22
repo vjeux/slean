@@ -154,11 +154,11 @@ struct OracleArgs {
     #[arg(long)]
     baseline: Option<PathBuf>,
     /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz` and `elab-fuzz` (default deterministic seed; printed on failure);
-    /// `kernel-fuzz`: the first case (default: 1).
+    /// `kernel-fuzz` and `kernel-rules`: the first case (default: 1).
     #[arg(long)]
     seed: Option<u64>,
     /// Number of random programs to generate for `ir-fuzz` (default: 20), or of cases of each family for
-    /// `kernel-fuzz` (default: 1000).
+    /// `kernel-fuzz` (default: 1000), `kernel-rules` (default: 2000).
     #[arg(long)]
     cases: Option<usize>,
     /// `ir-fuzz`: every program of this family (its number, from 0), not of each by turns.
@@ -220,6 +220,10 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
     (
         "kernel-fuzz",
         "Random declarations and questions for the kernel, against stock Lean's (spec 040 FR100)",
+    ),
+    (
+        "kernel-rules",
+        "Each rule of the kernel broken alone: whether kernel-fuzz would notice (spec 040 FR105)",
     ),
 ];
 
@@ -385,6 +389,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if a.corpus == "kernel-fuzz" {
         return crate::kernel_fuzz::run(
+            a.slean.as_deref(),
+            a.reference.as_deref(),
+            a.allow_other_reference,
+            a.jobs,
+            a.seed,
+            a.cases,
+        );
+    }
+    if a.corpus == "kernel-rules" {
+        return crate::kernel_rules::run(
             a.slean.as_deref(),
             a.reference.as_deref(),
             a.allow_other_reference,

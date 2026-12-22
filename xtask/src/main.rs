@@ -47,6 +47,7 @@ mod ir_ownership;
 mod ir_skeleton;
 mod kbench;
 mod kernel_fuzz;
+mod kernel_rules;
 mod lake_archive_check;
 mod lake_catalog_check;
 mod lake_cdn_check;

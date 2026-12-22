@@ -106,6 +106,7 @@ pub(crate) const TABLE: Table = &[
         "oracle lean-core --strict --no-latest --slean {lean}",
         Every(1, 3),
     ),
+    ("oracle kernel-rules --stock {stock}", Every(1, 8)),
     ("oracle library --slean {lean}", Every(1, 1)),
     ("proof-check", Every(1, 1)),
     ("rt-tests --lean-src {lean4}", Every(1, 1)),

@@ -12,13 +12,13 @@ use slean_oracle::toolchain::users_command;
 
 /// What is generated: its name, the file that makes it, and what the file is asked for
 /// (`KERNEL_FUZZ_<option>=1`).
-struct Family {
-    name: &'static str,
-    file: &'static str,
+pub(crate) struct Family {
+    pub(crate) name: &'static str,
+    pub(crate) file: &'static str,
     options: &'static [&'static str],
 }
 
-const FAMILIES: &[Family] = &[
+pub(crate) const FAMILIES: &[Family] = &[
     Family {
         name: "arithmetic",
         file: "arithmetic.lean",
@@ -89,25 +89,32 @@ const FAMILIES: &[Family] = &[
         file: "variables.lean",
         options: &[],
     },
+    Family {
+        name: "rules met rarely",
+        file: "rare.lean",
+        options: &[],
+    },
 ];
 
 /// How many cases of each family a run makes when it is not told.
 const CASES: usize = 1000;
 /// The cases one `lean` is given.
-const CHUNK: u64 = 250;
+pub(crate) const CHUNK: u64 = 250;
 /// Past it a `lean` that has not answered its cases is taken to never answer.
 const LIMIT: Duration = Duration::from_secs(900);
 /// The cases of one family shown when the two sides differ.
 const SHOWN: usize = 5;
 
-/// The answers of `lean` to the `count` cases of `family` from `first` on, by number.
-fn answers(
+/// The answers of `lean` to the `count` cases of `family` from `first` on, by number. `broken`: one more
+/// variable of its environment, and how long that `lean` may take instead of [`LIMIT`].
+pub(crate) fn answers(
     lean: &Path,
     file: &Path,
     family: &Family,
     first: u64,
     count: u64,
     cache: &Path,
+    broken: Option<(&str, String, Duration)>,
 ) -> Result<BTreeMap<u64, String>, String> {
     let mut cmd = users_command(lean);
     cmd.arg(file)
@@ -120,7 +127,12 @@ fn answers(
     for o in family.options {
         cmd.env(format!("KERNEL_FUZZ_{o}"), "1");
     }
-    let out = crate::ide_smoke::output_within(cmd, LIMIT)
+    let mut limit = LIMIT;
+    if let Some((name, value, may_take)) = broken {
+        cmd.env(name, value);
+        limit = may_take;
+    }
+    let out = crate::ide_smoke::output_within(cmd, limit)
         .map_err(|e| format!("{}, cases {first} on: {e}", family.name))?;
     Ok(by_case(&String::from_utf8_lossy(&out.stdout)))
 }
@@ -145,7 +157,7 @@ fn by_case(out: &str) -> BTreeMap<u64, String> {
 
 /// Where the two sides differ on the cases `from..to`: the case, stock Lean's answer and slean's. A side
 /// that printed nothing for a case (it crashed) has no answer.
-fn differences(
+pub(crate) fn differences(
     cases: std::ops::Range<u64>,
     stock: &BTreeMap<u64, String>,
     slean: &BTreeMap<u64, String>,
@@ -200,6 +212,7 @@ pub fn run(
                         at,
                         n,
                         &caches.join(format!("{side}{i}")),
+                        None,
                     )
                 };
                 let (a, b) =
