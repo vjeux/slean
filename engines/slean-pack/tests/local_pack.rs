@@ -441,7 +441,7 @@ fn compact_package_preserves_ilean_and_lake_traces_and_serves_both() {
 }
 
 /// spec 017 FR61, DEC-13: mixed `/` and `\` Windows separators match `package_of_slean`, and
-/// `compact_package` invalidates `adapter::DIR_PACKS_CACHE` before renaming `<Pkg>.package.slean`
+/// `compact_package` drops the packs `adapter` opened before renaming `<Pkg>.package.slean`
 /// so cached mapped handles never block atomic replacement or overlay deletion on Windows.
 #[test]
 fn windows_mixed_separators_and_cached_dir_packs_compact_cleanly() {
@@ -469,7 +469,7 @@ fn windows_mixed_separators_and_cached_dir_packs_compact_cleanly() {
     let s1 = local_pack::compact_package(&lib, "Proj", &[&p1], &Records::new()).unwrap();
     assert_eq!(s1.in_memory_merged, 1);
 
-    // Populate `adapter::DIR_PACKS_CACHE` with a mapped handle on `Proj.package.slean`.
+    // Have `adapter` map `Proj.package.slean`.
     assert!(adapter::held_part_file(&lib.join("Proj/A.olean")).is_some());
 
     // Now write an overlay and re-compact: `compact_package` must evict cached mapped handles
