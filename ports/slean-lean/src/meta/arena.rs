@@ -2894,7 +2894,7 @@ fn reduce_rec(
         let x = args[major_idx];
         MetaCtx::with_transparency(chk, T::All, m, |chk| chk.whnf(x))?
     } else {
-        chk.whnf(args[major_idx])?
+        slean_meta_arena::rules::major_for_its_rule(chk, rv, rls, args[major_idx])?
     };
     let induct = major_induct(chk, rv);
     if rv.k
@@ -2912,7 +2912,7 @@ fn reduce_rec(
     };
     major = slean_meta_arena::offset::cleanup_nat_offset_major(chk, major)?;
     if let Some(induct) = induct {
-        major = to_ctor_when_structure(chk, induct, major)?;
+        major = to_ctor_when_structure(chk, rv, induct, major)?;
     }
     let mut margs = Vec::new();
     let mh = chk.st.app_spine(major, &mut margs);
@@ -3042,9 +3042,11 @@ fn first_ctor(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, d: NameId) -
 /// `toCtorWhenStructure inductName major`: a major premise of a non-recursive structure
 /// that is no constructor application becomes `C.mk params (proj₁ major) ...`, the fields
 /// through the structure's projection functions where it has them (`mkProjFn`), with eta for
-/// structures on (`etaStruct`) and not for a proposition.
+/// structures on (`etaStruct`) and where the Lean version expands it
+/// ([`slean_meta_arena::rules::expands_major`]).
 fn to_ctor_when_structure(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    rv: &slean_term::decl::RecursorVal,
     induct: NameId,
     major: ExprId,
 ) -> slean_kernel::R<ExprId> {
@@ -3085,14 +3087,7 @@ fn to_ctor_when_structure(
     if d != induct {
         return Ok(major);
     }
-    let sort = slean_meta_arena::infer::infer_type(chk, ty)?;
-    let sort = MetaCtx::with_transparency(
-        chk,
-        crate::meta::basic::TransparencyMode::Default,
-        false,
-        |chk| chk.whnf(sort),
-    )?;
-    if matches!(chk.st.expr_view(sort), TExprView::Sort(l) if l == LevelId::ZERO) {
+    if !slean_meta_arena::rules::expands_major(chk, rv, ty)? {
         return Ok(major);
     }
     let Some(ctor) = first_ctor(chk, d) else {
