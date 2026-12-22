@@ -225,7 +225,7 @@ pub fn value_q(d: &LocalDecl, allow_nondep: bool) -> LOption<Expr> {
     })
 }
 /// `LocalDecl.value d allowNondep`; no visible value is one of the source's `panic!`s
-/// (Lean/LocalContext.lean:183, 186), returning `default`. The entry is held compiled: the
+/// (Lean/LocalContext.lean:172, 175), returning `default`. The entry is held compiled: the
 /// fallback must not call the compiled `value`, which is this function once held entries are on.
 #[lean_obj::lean_export("Lean.LocalDecl.value", boxed)]
 pub fn value(d: &LocalDecl, allow_nondep: bool) -> Expr {
@@ -241,8 +241,8 @@ pub fn value(d: &LocalDecl, allow_nondep: bool) -> Expr {
     };
     match d.view() {
         LocalDeclView::Ldecl { value, nondep, .. } if !nondep || allow_nondep => value.clone(),
-        LocalDeclView::Ldecl { .. } => no_value(186, "dependent let declaration expected"),
-        _ => no_value(183, "let declaration expected"),
+        LocalDeclView::Ldecl { .. } => no_value(175, "dependent let declaration expected"),
+        _ => no_value(172, "let declaration expected"),
     }
 }
 /// `LocalDecl.hasValue d allowNondep`.

@@ -2415,9 +2415,9 @@ pub fn elab_ident(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>
 #[lean_obj::builtin_term_elab(
     "namedPattern",
     decl = "Lean.Elab.Term.elabNamedPattern",
-    lean_src = "Lean/Elab/App.lean:2247",
-    range = "2247:0-2247:77",
-    selection = "2247:38-2247:54"
+    lean_src = "Lean/Elab/App.lean:1501",
+    range = "1501:34-1501:77",
+    selection = "1501:38-1501:54"
 )]
 #[lean_obj::lean_export("Lean.Elab.Term.elabNamedPattern", boxed)]
 pub fn elab_named_pattern(
