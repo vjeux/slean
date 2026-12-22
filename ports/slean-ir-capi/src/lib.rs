@@ -32,7 +32,7 @@ use slean_ir::code::{
 };
 use slean_ir::decode::{Decoder, LiveObj};
 use slean_ir::interp::{
-    self, Env, Interp, SharedEnv, catch, run_boxed, type_returns_uint32, with_interpreter,
+    self, Env, Interp, Kind, SharedEnv, catch, run_boxed, type_returns_uint32, with_interpreter,
 };
 use slean_ir::name::{Comp, Name};
 
@@ -196,6 +196,20 @@ struct Imports {
     listed: OnceLock<Vec<Listed>>,
     /// spec 015 FR78: the modules each saw, once asked for ([`LeanEnv::saw`]).
     saw: slean_base::sync::Mutex<FxMap<u32, Arc<Saw>>>,
+    /// spec 003 FR25: the objects that have each one's native code, once asked for, with the generation of
+    /// the process's initializers then ([`LeanEnv::objects_of`]).
+    objects: slean_base::sync::Mutex<FxMap<u32, (u64, ModuleObjects)>>,
+    /// spec 003 FR25: those that export a function under the name of a module's initializer, by that name.
+    exporters: OnceLock<FxMap<String, Vec<u32>>>,
+}
+
+/// spec 003 FR25: the objects of this process with the native code of an imported module.
+#[derive(Clone, Copy, Default)]
+struct ModuleObjects {
+    /// The one whose initializer this process runs, so that its variables are the module's.
+    first: Option<abi::Object>,
+    /// The only one. Of several, nothing says which one's functions are the module's.
+    only: Option<abi::Object>,
 }
 
 /// spec 015 FR78: an imported module's own imports.
@@ -824,6 +838,79 @@ impl<O: Objects> LeanEnv<O> {
         (module_name, init)
     }
 
+    /// The imported module that declares `f`, in the world `world` where one is given. The boxed version of
+    /// a function is in its module, whoever else declares a function of that name (spec 015 FR73).
+    fn module_with(&self, f: &Name, world: Option<World>) -> Option<ImportedModule> {
+        let its = |f: &Name| {
+            let m = self.imported_module(f)?;
+            let world_of = |m: &ImportedModule| self.imports().worlds[m.idx as usize];
+            world.is_none_or(|w| world_of(&m) == w).then_some(m)
+        };
+        its(f).or_else(|| match f.last_str() {
+            Some("_boxed") => its(&f.prefix()),
+            _ => None,
+        })
+    }
+
+    /// spec 003 FR25: the objects of this process that have the native code of the imported module `m`: those
+    /// that define its initializer, but for one whose own module exports a function of its under that
+    /// name.
+    fn objects_of(&self, m: &ImportedModule) -> ModuleObjects {
+        let now = slean_base::natives::initializers_generation();
+        let (imports, at) = (self.imports(), m.idx as u32);
+        let known = imports.objects.lock().unwrap().get(&at).copied();
+        if let Some((then, objects)) = known
+            && then == now
+        {
+            return objects;
+        }
+        let init = self.module_init_symbol(m).1;
+        let mut objects = abi::Object::with(&init);
+        if !objects.iter().all(|o| o.is_program())
+            && let Some(others) = self.exporters().get(&init)
+        {
+            let init_of = |&idx: &u32| {
+                let names = slean_lean::env::environment::all_imported_module_names(self.env());
+                let name = name_id(names.get(idx as usize)?.as_obj());
+                let idx = u64::from(idx);
+                Some(self.module_init_symbol(&ImportedModule { idx, name }).1)
+            };
+            let others: Vec<String> = others.iter().filter_map(init_of).collect();
+            objects.retain(|o| others.iter().all(|other| o.symbol(other).is_null()));
+        }
+        let objects = ModuleObjects {
+            first: objects.first().copied(),
+            only: objects.first().copied().filter(|_| objects.len() == 1),
+        };
+        let mut all = imports.objects.lock().unwrap();
+        all.insert(at, (now, objects));
+        objects
+    }
+
+    /// spec 003 FR25: the imported modules that export a function under a name such as a module's initializer
+    /// has, by that name.
+    fn exporters(&self) -> &FxMap<String, Vec<u32>> {
+        let imports = self.imports();
+        imports.exporters.get_or_init(|| {
+            let mut of: FxMap<String, Vec<u32>> = FxMap::default();
+            let users = |(i, scope): (usize, &Scope)| (*scope != Scope::Library).then_some(i);
+            for i in imports.scopes.iter().enumerate().filter_map(users) {
+                let names = slean_lean::compiler_ir::compiler::export_attr::exported_by(
+                    self.env(),
+                    &Nat::from_u64(i as u64),
+                );
+                for name in names {
+                    let name = name_of(name_id(name.as_obj()));
+                    let name = name.last_str().unwrap_or_default();
+                    if name.contains("initialize_") {
+                        of.entry(name.to_string()).or_default().push(i as u32);
+                    }
+                }
+            }
+            of
+        })
+    }
+
     /// This environment holding its own references, for this thread ([`Owned`]).
     fn owned_copy(&self) -> LeanEnv<Owned> {
         LeanEnv::of(Owned {
@@ -902,6 +989,8 @@ impl<O: Objects> LeanEnv<O> {
                     places: OnceLock::new(),
                     listed: OnceLock::new(),
                     saw: Default::default(),
+                    objects: Default::default(),
+                    exporters: Default::default(),
                 })
             })
         })
@@ -1423,9 +1512,40 @@ impl<O: Objects> Env for LeanEnv<O> {
     }
 
     fn module_has_native_code(&self, f: &Name) -> bool {
-        // (the module being elaborated, or no module at all, may have)
-        self.imported_module(f)
-            .is_none_or(|m| !abi::lookup_initializer(&self.module_init_symbol(&m).1).is_null())
+        // (the module being elaborated has none)
+        let m = self.module_with(f, None);
+        m.is_some_and(|m| self.objects_of(&m).first.is_some())
+    }
+
+    fn own_object(
+        &self,
+        f: &Name,
+        world: Option<World>,
+        kind: Kind,
+    ) -> Option<Option<abi::Object>> {
+        let module = self.module_with(f, world);
+        // (Lean's own functions are slean's: spec 015 FR74)
+        let library = |m: &ImportedModule| self.imports().scopes[m.idx as usize] == Scope::Library;
+        if module.as_ref().is_some_and(library) {
+            return None;
+        }
+        let objects = module.map(|m| self.objects_of(&m)).unwrap_or_default();
+        let object = match kind.is_constant() {
+            true => objects.first,
+            false => objects.only,
+        };
+        // An extern's wrapper, as Lean finds it: a file may declare one of the library's again.
+        let wrapped = || {
+            use slean_ir::types::Callable as _;
+            let d = self.find_decl(intern(f), false);
+            let d = d.and_then(|d| decoded_decl(d.as_obj()));
+            d.is_some_and(|d| d.ext().and_then(slean_ir::jit::c_extern_entry).is_some())
+        };
+        let is_signature = matches!(kind, Kind::Signature | Kind::Variable);
+        if object.is_none() && is_signature && wrapped() {
+            return None;
+        }
+        Some(object)
     }
 
     fn native_module(&self, f: &Name) -> Option<slean_ir::probe::NativeModule> {

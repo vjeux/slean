@@ -320,28 +320,65 @@ pub trait Env {
     fn export_name(&self, f: &Name) -> Option<String>;
     /// `[init]` or `[builtin_init]`.
     fn has_init_attr(&self, f: &Name) -> bool;
-    /// Whether the module that declares `f` can have native code in this process: false only
-    /// when it is an imported module whose initializer no loaded code defines (no declaration
-    /// of a module is compiled without its initializer), so that its declarations' symbols are
-    /// looked up for nothing (spec 015 FR16).
+    /// Whether the module that declares `f` can have native code in this process: false for the module
+    /// being elaborated, and for an imported one whose initializer no loaded code defines (no
+    /// declaration of a module is compiled without its initializer), so that its declarations' symbols
+    /// are looked up for nothing (spec 015 FR16).
     fn module_has_native_code(&self, _f: &Name) -> bool {
         true
+    }
+    /// spec 003 FR25: the object of this process that has the native code of the user's declaration `f`'s
+    /// module: of the one in the world `world`, where that is known. `Some(None)` when none has. `None` for
+    /// what is looked up in the whole process: a declaration of Lean's own library, the wrapper of an extern
+    /// whose module no object has, and any declaration where modules are unknown.
+    fn own_object(
+        &self,
+        _f: &Name,
+        _world: Option<World>,
+        _kind: Kind,
+    ) -> Option<Option<abi::Object>> {
+        None
+    }
+    /// spec 003 FR25: the native code of the user's declaration `f`, for the interpreter and compiled code
+    /// alike: what [`Env::own_object`] defines under its symbols, and nothing else that this process has of
+    /// those names. Anyone chooses the name a function is exported under. So one of a loaded library is `f`
+    /// by that name alone only where the library has `f`'s boxed version too, or `f`'s definition is not
+    /// here to run instead.
+    fn own_code(&self, f: &Name, world: Option<World>, kind: Kind) -> Option<OwnCode> {
+        let object = self.own_object(f, world, kind)?;
+        let mut own = OwnCode {
+            boxed: std::ptr::null_mut(),
+            entry: std::ptr::null_mut(),
+        };
+        let Some(object) = object else {
+            return Some(own);
+        };
+        let (stem, boxed) = self.native_names(f, !kind.is_constant());
+        if let Some(boxed) = boxed {
+            own.boxed = object.symbol(&boxed);
+        }
+        own.entry = match self.export_name(f) {
+            None => object.symbol(&stem),
+            Some(exported) => {
+                let its = object.is_program()
+                    || match kind {
+                        Kind::Function => !own.boxed.is_null(),
+                        // (the object is the one whose initializer computed it: spec 015 FR83)
+                        Kind::Signature | Kind::Constant | Kind::Variable => true,
+                    };
+                match its {
+                    true => object.symbol(&exported),
+                    false => std::ptr::null_mut(),
+                }
+            }
+        };
+        Some(own)
     }
     /// The imported module that declares `f`, with its initializer's symbol and whether this
     /// process has it, for the probe log (spec 015 FR17); `None` for the module being
     /// elaborated, or where modules are unknown.
     fn native_module(&self, _f: &Name) -> Option<crate::probe::NativeModule> {
         None
-    }
-    /// spec 015 FR83: whether `p`, what this process has under a symbol of the constant `f`, is its variable:
-    /// it is in the library that has its module's initializer, which computed it. Anything else that has
-    /// the name can be a function. `None` where that is unknown, as for the module being elaborated.
-    fn is_variable(&self, f: &Name, p: *const c_void) -> Option<bool> {
-        let m = self.native_module(f)?;
-        Some(abi::in_one_object(
-            abi::lookup_initializer(&m.init_symbol),
-            p,
-        ))
     }
     /// `getRegularInitFnNameFor?`.
     fn regular_init_fn_name(&self, f: &Name) -> Option<Name>;
@@ -634,8 +671,9 @@ mod reuse_tests {
         }
     }
 
-    /// `Numbered` with the one declaration `.1`, whose module has native code or not (`.2`).
-    struct One(Numbered, Arc<Code>, bool);
+    /// `Numbered` with the one declaration `.1`, whose module has native code or not (`.2`), looked for in
+    /// the whole process or in no object (`.3`).
+    struct One(Numbered, Arc<Code>, bool, bool);
 
     impl Env for One {
         fn code(&self, f: FnId) -> Option<Arc<Code>> {
@@ -652,6 +690,9 @@ mod reuse_tests {
         }
         fn module_has_native_code(&self, _: &Name) -> bool {
             self.2
+        }
+        fn own_object(&self, _: &Name, _: Option<World>, _: Kind) -> Option<Option<abi::Object>> {
+            (!self.3).then_some(None)
         }
         fn regular_init_fn_name(&self, f: &Name) -> Option<Name> {
             self.0.regular_init_fn_name(f)
@@ -670,37 +711,47 @@ mod reuse_tests {
         }
     }
 
+    /// The native code found for the constant `FR73.oneName` of a module that has native code or not
+    /// (`module`), looked for in the whole process or in no object (`process`); `i` is a number of its own.
+    fn native_of_the_one(i: usize, module: bool, process: bool) -> Option<usize> {
+        use crate::types::{Arg, Decl, DeclInfo, FnBody, IrType, Terminal};
+        abi::register_symbol("fr70_one_name", 0x1000);
+        let d = Decl::Fdecl {
+            name: Name::from_dotted("FR73.oneName"),
+            params: Vec::new(),
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: Vec::new(),
+                term: Terminal::Ret(Arg::Erased),
+            },
+            info: DeclInfo {
+                sorry_dep: None,
+                max_jp: 0,
+                max_var: 0,
+            },
+        };
+        let code = Arc::new(crate::code::compile(&d).unwrap());
+        let id = code.id;
+        let made = Arc::new(AtomicUsize::new(0));
+        let i = Interp::new(Arc::new(One(Numbered(i, made), code, module, process)));
+        i.slot(id).unwrap().1.map(|n| n.addr as usize)
+    }
+
     /// spec 015 FR73: two functions of one name, of two modules no environment imports together,
     /// each run their own module's native code: found for the one whose module has it, never for
     /// the other, whichever ran first.
     #[test]
     fn native_code_is_a_codes_not_its_names() {
-        use crate::types::{Arg, Decl, DeclInfo, FnBody, IrType, Terminal};
-        abi::register_symbol("fr70_one_name", 0x1000);
-        let made = Arc::new(AtomicUsize::new(0));
-        let of = |i, native| {
-            let d = Decl::Fdecl {
-                name: Name::from_dotted("FR73.oneName"),
-                params: Vec::new(),
-                ty: IrType::Object,
-                body: FnBody {
-                    instrs: Vec::new(),
-                    term: Terminal::Ret(Arg::Erased),
-                },
-                info: DeclInfo {
-                    sorry_dep: None,
-                    max_jp: 0,
-                    max_var: 0,
-                },
-            };
-            let code = Arc::new(crate::code::compile(&d).unwrap());
-            let id = code.id;
-            let i = Interp::new(Arc::new(One(Numbered(i, made.clone()), code, native)));
-            i.slot(id).unwrap().1.map(|n| n.addr as usize)
-        };
-        assert_eq!(of(31, true), Some(0x1000));
-        assert_eq!(of(32, false), None);
-        assert_eq!(of(33, true), Some(0x1000));
+        assert_eq!(native_of_the_one(31, true, true), Some(0x1000));
+        assert_eq!(native_of_the_one(32, false, true), None);
+        assert_eq!(native_of_the_one(33, true, true), Some(0x1000));
+    }
+
+    /// spec 003 FR25: a user's declaration is nothing else that this process has under its name.
+    #[test]
+    fn a_declaration_is_no_other_of_its_name() {
+        assert_eq!(native_of_the_one(34, true, false), None);
+        assert_eq!(native_of_the_one(35, true, true), Some(0x1000));
     }
 
     /// spec 015 FR30: an `[init]` value stored by name is listed by name (an image saves the list
@@ -880,6 +931,45 @@ mod jit_native_tests {
         assert!(n.boxed && n.addr == w);
         assert!(super::entry(&objects, None, std::ptr::null_mut()).is_none());
     }
+}
+
+/// What a declaration is whose native code is looked for ([`Env::own_code`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    /// A function whose definition the environment has.
+    Function,
+    /// One it has the signature of: an extern, or a function of a module read without its definitions.
+    Signature,
+    /// A constant whose definition the environment has.
+    Constant,
+    /// One it has the type of.
+    Variable,
+}
+
+impl Kind {
+    /// The kind of a declaration with `params` parameters, of which the environment has the signature alone
+    /// where `is_extern`.
+    pub fn of(params: usize, is_extern: bool) -> Kind {
+        match (params, is_extern) {
+            (0, false) => Kind::Constant,
+            (0, true) => Kind::Variable,
+            (_, false) => Kind::Function,
+            (_, true) => Kind::Signature,
+        }
+    }
+
+    pub fn is_constant(self) -> bool {
+        matches!(self, Kind::Constant | Kind::Variable)
+    }
+}
+
+/// spec 003 FR25: the native code of a user's declaration ([`Env::own_code`]), null where there is none.
+#[derive(Clone, Copy)]
+pub struct OwnCode {
+    /// Its boxed version's.
+    pub boxed: *mut c_void,
+    /// Its own: a function's C entry, a constant's variable.
+    pub entry: *mut c_void,
 }
 
 /// A native symbol: its address, and whether it is the boxed version where the IR uses the
@@ -2276,60 +2366,51 @@ impl Interp {
             // boxed version, so only its own symbol is looked up (spec 015 FR34: the lookup of a
             // symbol no process defines costs the dynamic linker a scan of every object).
             let (mut mangled, boxed) = self.native_names(code, !code.params.is_empty());
-            // spec 015 FR74: slean's own code for a function of Lean's library.
-            let lookup = |sym: &str| match code.scope {
-                Scope::Library => abi::lookup_library(sym),
-                _ => abi::lookup_declared(sym),
-            };
-            let p = boxed.as_deref().map_or(std::ptr::null_mut(), lookup);
-            if !p.is_null() {
-                r = Some(Native {
-                    addr: p,
-                    boxed: true,
-                });
-            } else {
-                // `@[export]` affects only the unboxed symbol name.
-                if told
-                    && declared == code.name
-                    && let Some(e) = self.env.export_name(&code.name)
-                {
-                    mangled = e;
-                }
-                let p = lookup(&mangled);
-                // spec 015 FR83: a constant's variable, whatever its type: its module's initializer
-                // computed it, and [`Self::load`] reads it by its type. (Of Lean's library, slean's own
-                // program has the `[init]` ones.)
-                let is_variable = || match code.scope {
-                    Scope::Library => self.env.has_init_attr(&code.name).then_some(true),
-                    _ => self.env.is_variable(&code.name, p),
-                };
-                let is_variable = (code.params.is_empty() && !p.is_null()).then(is_variable);
-                r = match is_variable.flatten() {
-                    Some(true) => Some(Native {
-                        addr: p,
-                        boxed: false,
-                    }),
-                    Some(false) => None,
-                    None => entry(code, None, p),
-                };
-                if r.is_none() {
-                    // An extern's own symbol is its boxed wrapper's, the one Lean compiles.
-                    missed = Some(match boxed {
-                        Some(b) if code.is_extern => b,
-                        _ => mangled,
-                    });
-                }
-            }
-            // A declaration of the module being elaborated never runs code of an ahead-of-time
-            // library, which may hold an older version of it (Lake likewise loads only the
-            // imports' native libraries).
-            if let Some(n) = r
-                && code.origin != 0
-                && !code.is_extern
-                && !code.is_imported()
-                && abi::in_aot_library(n.addr as usize)
+            // `@[export]` affects only the unboxed symbol name.
+            if told
+                && declared == code.name
+                && let Some(e) = self.env.export_name(&code.name)
             {
-                r = None;
+                mangled = e;
+            }
+            let kind = Kind::of(code.params.len(), code.is_extern);
+            let own = match code.scope {
+                Scope::Library => None,
+                _ => self.env.own_code(&code.name, Some(code.world), kind),
+            };
+            let (its_boxed, its_entry) = match own {
+                Some(own) => (own.boxed, own.entry),
+                None => {
+                    // spec 015 FR74: slean's own code for a function of Lean's library.
+                    let lookup = |sym: &str| match code.scope {
+                        Scope::Library => abi::lookup_library(sym),
+                        _ => abi::lookup_declared(sym),
+                    };
+                    let none = std::ptr::null_mut();
+                    let b = boxed.as_deref().map_or(none, lookup);
+                    (b, if b.is_null() { lookup(&mangled) } else { none })
+                }
+            };
+            // spec 015 FR83: a constant's variable, whatever its type: its module's initializer computed it,
+            // and [`Self::load`] reads it by its type. (Of Lean's library, slean's own program has the
+            // `[init]` ones.)
+            let its_variable = !its_entry.is_null()
+                && kind.is_constant()
+                && (own.is_some()
+                    || code.scope == Scope::Library && self.env.has_init_attr(&code.name));
+            r = match its_variable {
+                true => Some(Native {
+                    addr: its_entry,
+                    boxed: false,
+                }),
+                false => entry(code, Some(its_boxed), its_entry),
+            };
+            if r.is_none() {
+                // An extern's own symbol is its boxed wrapper's, the one Lean compiles.
+                missed = Some(match boxed {
+                    Some(b) if code.is_extern => b,
+                    _ => mangled,
+                });
             }
         } else if wants_native {
             missed = Some(String::new());

@@ -851,7 +851,7 @@ pub fn lookup_native(name: &str) -> *mut c_void {
 
 /// The names stock Lean's `lean` and its libraries define, one to a line and sorted, without its compiled
 /// library's (`l_…`, `initialize_…`): written by `cargo xtask stock-names`. Every process has them, `leanc`
-/// and `lake` too: which symbol a function has depends on them ([`crate::jit`]'s `c_name_of`).
+/// and `lake` too: which symbol a function has in object code depends on them ([`crate::jit`]'s `c_name`).
 fn stock_names() -> &'static [&'static str] {
     static NAMES: slean_base::sync::OnceLock<Vec<&'static str>> = slean_base::sync::OnceLock::new();
     NAMES.get_or_init(|| {
@@ -881,12 +881,6 @@ pub fn stock_defines(name: &str) -> bool {
     stock_names().binary_search(&name).is_ok()
 }
 
-/// Whether the addresses `p` and `q` are in one object, a library or the executable.
-pub fn in_one_object(p: *const c_void, q: *const c_void) -> bool {
-    let base = |p| object_of(p).map(|(_, base)| base);
-    base(p).is_some_and(|b| base(q) == Some(b))
-}
-
 /// Whether `p` is in slean's own program: `lean`, or `libleanshared`, which a user's program that evaluates
 /// Lean code links (the executable is the user's there, and what it defines counts).
 fn is_own(p: *const c_void) -> bool {
@@ -913,11 +907,96 @@ fn unless_only_sleans(name: &str, p: *mut c_void) -> *mut c_void {
 /// spec 003 FR25: the address of `name` as the native code of a declaration by a symbol of its own: its
 /// `@[export]` name, its mangled one, its boxed version's. Anyone can choose that name, so a definition in
 /// slean's own program counts only where stock Lean's process has one of that name: slean defines
-/// `lean_nat_lxor`, which is an inline function of `lean.h` in stock Lean, and ran it for a user's
-/// `@[export lean_nat_lxor]`, whatever that function computes. A C function an `@[extern]` names is
-/// [`lookup_native`]'s: stock Lean's C compiler finds the inline ones too.
+/// `lean_nat_lxor`, which is an inline function of `lean.h` in stock Lean. For an extern's boxed wrapper;
+/// any other declaration of the user's is its own module's ([`Object`]). A C function an `@[extern]` names
+/// is [`lookup_native`]'s: stock Lean's C compiler finds the inline ones too.
 pub fn lookup_declared(name: &str) -> *mut c_void {
     unless_only_sleans(name, lookup_native(name))
+}
+
+/// Where the object that has the address `p` is loaded, 0 for the running executable; `None` for one of
+/// no object.
+fn base_of(p: *const c_void) -> Option<usize> {
+    match in_executable(p as usize) {
+        true => Some(0),
+        false => object_of(p).map(|(_, base)| base),
+    }
+}
+
+/// spec 003 FR25: an object of this process with the native code of some modules: its program, or a library
+/// slean-ir opened or the user named.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Object {
+    /// The library's handle, 0 for the program.
+    handle: usize,
+    base: usize,
+}
+
+impl Object {
+    /// The objects that define `init`, the initializer of a module. The first is the one whose initializer
+    /// this process runs ([`lookup_initializer`]).
+    pub fn with(init: &str) -> Vec<Object> {
+        if surely_not_native(init) {
+            return Vec::new();
+        }
+        let first = lookup_initializer(init);
+        let here = (!first.is_null()).then(|| base_of(first)).flatten();
+        let mut objects = Vec::new();
+        if let Some(base) = here
+            && (base == 0 || is_own(first))
+        {
+            objects.push(Object { handle: 0, base });
+        }
+        let files: Vec<PathBuf> = native_objects().read().unwrap().iter().cloned().collect();
+        for file in files {
+            let lacks = NATIVE_SYMBOLS_LACK.get();
+            if !lacks.is_some_and(|lacks| lacks(&file, init)) {
+                objects.extend(Object::library(&file, init));
+            }
+        }
+        if let Some(i) = objects.iter().position(|o| Some(o.base) == here) {
+            objects.swap(0, i);
+        }
+        // (an ahead-of-time library is slean's own work, a later version's before an older one's)
+        if in_aot_library(first as usize) {
+            objects.truncate(1);
+        }
+        objects
+    }
+
+    /// The loaded library `file`, when it defines `init` itself.
+    fn library(file: &Path, init: &str) -> Option<Object> {
+        let c = CString::new(file.to_string_lossy().as_bytes()).ok()?;
+        // (the handle stays open: a loaded library stays loaded)
+        let handle = dl_open(&c, RTLD_NOW | RTLD_NOLOAD).ok()? as usize;
+        let init = CString::new(init).ok()?;
+        // SAFETY: dlsym with a handle dlopen returned (never closed) and a valid C string.
+        let p = unsafe { dlsym(handle as *mut c_void, init.as_ptr()) };
+        // (the lookup goes on in the libraries that this one needs)
+        let (its, base) = object_of(p)?;
+        let its = std::fs::canonicalize(&its).unwrap_or(its);
+        (its == file).then_some(Object { handle, base })
+    }
+
+    /// What the object defines itself under `name`: null when it defines none, whatever the other objects
+    /// of the process have.
+    pub fn symbol(self, name: &str) -> *mut c_void {
+        let p = match (self.handle, CString::new(name)) {
+            (0, _) => lookup_symbol(name),
+            // SAFETY: dlsym with a handle dlopen returned (never closed) and a valid C string.
+            (handle, Ok(c)) => unsafe { dlsym(handle as *mut c_void, c.as_ptr()) },
+            _ => std::ptr::null_mut(),
+        };
+        match !p.is_null() && base_of(p) == Some(self.base) {
+            true => p,
+            false => std::ptr::null_mut(),
+        }
+    }
+
+    /// Whether it is this process's program, not a library.
+    pub fn is_program(self) -> bool {
+        self.handle == 0
+    }
 }
 
 /// spec 003 FR25: the initializer `name` of a module, by the same rule: the module `cadical` has the name
