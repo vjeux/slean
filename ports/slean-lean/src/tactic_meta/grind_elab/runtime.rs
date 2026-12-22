@@ -283,11 +283,10 @@ pub fn with_options<R>(
     if core_lean::kernel_is_diagnostics_enabled(&core(t).env()) != diag {
         core(t).modify_env(|env| core_lean::kernel_enable_diag(env, diag));
     }
-    let (name, default) = core_lean::max_rec_depth_option();
-    let max_rec_depth = crate::core::rt::options::get_nat(&options, &name, default);
+    let max_rec_depth = crate::core::rt::options::max_rec_depth(&options);
     let cold = crate::core::rt::core_m::copy_of(ctx.to_cold())
         .with_options(options)
-        .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
+        .with_max_rec_depth(max_rec_depth);
     let cctx = ctx.with_to_cold(cold).with_option_flags(flags);
     with_core_ctx(t, &cctx, x)
 }

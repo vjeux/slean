@@ -79,8 +79,7 @@ pub fn profiler_is_exporting(opts: &Options) -> bool {
 /// `trace.profiler.threshold.unitAdjusted o`: heartbeats, or milliseconds as seconds.
 #[lean_obj::lean_export("Lean.trace.profiler.threshold.unitAdjusted", boxed)]
 pub fn profiler_threshold_unit_adjusted(o: &Options) -> f64 {
-    let t = get_nat(o, PROFILER_THRESHOLD.get(), 10);
-    let t = float_of_nat(t);
+    let t = float_of_nat(get_nat(o, PROFILER_THRESHOLD.get(), 10));
     if get_bool(o, PROFILER_USE_HEARTBEATS.get(), false) {
         t
     } else {

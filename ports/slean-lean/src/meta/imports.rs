@@ -457,22 +457,17 @@ pub fn profileit_meta<T: Value>(
     r.map(|o| o.get().cloned())
 }
 
-/// `synthInstance.maxHeartbeats`'s name.
-pub fn synth_instance_max_heartbeats_name() -> Name {
-    crate::lean_globals::lean::meta::synth_instance::MAX_HEARTBEATS
-        .get()
-        .name()
-        .clone()
+/// A `Lean.Option Nat`.
+pub type NatOption = lean_types::lean::data::options::Option<Nat>;
+
+/// `synthInstance.maxSize`.
+pub fn synth_instance_max_size_option() -> &'static NatOption {
+    crate::lean_globals::lean::meta::synth_instance::MAX_SIZE.get()
 }
 
-/// `synthInstance.maxSize`'s name and default.
-pub fn synth_instance_max_size_option() -> (Name, usize) {
-    core_lean::nat_option(crate::lean_globals::lean::meta::synth_instance::MAX_SIZE.get())
-}
-
-/// `synthInstance.maxHeartbeats`'s name and default.
-pub fn synth_instance_max_heartbeats_option() -> (Name, usize) {
-    core_lean::nat_option(crate::lean_globals::lean::meta::synth_instance::MAX_HEARTBEATS.get())
+/// `synthInstance.maxHeartbeats`.
+pub fn synth_instance_max_heartbeats_option() -> &'static NatOption {
+    crate::lean_globals::lean::meta::synth_instance::MAX_HEARTBEATS.get()
 }
 
 /// `backward.synthInstance.canonInstances`'s name and default.
@@ -524,9 +519,9 @@ pub fn is_def_eq_stuck_exception_id() -> usize {
         .expect("isDefEqStuckExceptionId is a small index")
 }
 
-/// `maxSynthPendingDepth`'s name and default.
-pub fn max_synth_pending_depth_option() -> (Name, usize) {
-    core_lean::nat_option(crate::lean_globals::lean::meta::basic::MAX_SYNTH_PENDING_DEPTH.get())
+/// `maxSynthPendingDepth`.
+pub fn max_synth_pending_depth_option() -> &'static NatOption {
+    crate::lean_globals::lean::meta::basic::MAX_SYNTH_PENDING_DEPTH.get()
 }
 
 /// `Lean.Meta.recordSynthPendingFailure type`.

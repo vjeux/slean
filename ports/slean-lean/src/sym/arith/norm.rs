@@ -828,8 +828,8 @@ pub fn poly_config(
             LOption::from_option(char_q),
             !kind_is_ring(&kind),
             kind_is_comm(&kind),
-            LOption::some(Nat::from_u64(max_terms as u64)),
-            LOption::some(Nat::from_u64(max_degree as u64)),
+            LOption::some(max_terms),
+            LOption::some(max_degree),
         ),
     )
 }
