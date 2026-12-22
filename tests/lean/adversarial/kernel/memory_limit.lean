@@ -19,3 +19,4 @@ theorem u : (List.range 60).length = 60 := by decide
         args := #["-M", limit, file]
       }
       IO.println s!"{file}, -M {limit}: exit code {o.exitCode}\n{o.stdout}{o.stderr}"
+    IO.FS.removeFile file
