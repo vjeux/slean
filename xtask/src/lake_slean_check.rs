@@ -130,7 +130,7 @@ fn without_c_arg(l: &str) -> String {
 /// own"): the reference toolchain's `lake` (`LEAN_SYSROOT`, else elan's copy), which slean-lake's
 /// port of Lake stood in for before its deletion. It runs with its own toolchain's `lean`.
 fn reference_lake() -> Result<PathBuf, String> {
-    let lake = crate::util::reference_sysroot()?
+    let lake = crate::util::lean_sysroot()?
         .join("bin")
         .join(if cfg!(windows) { "lake.exe" } else { "lake" });
     if lake.is_file() {
@@ -6593,7 +6593,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     // line, and the next build, which loaded what it saved, printed the old values.
     let once = scratch.join("once");
     let _ = std::fs::remove_dir_all(&once);
-    let stock_root = crate::util::reference_sysroot()?;
+    let stock_root = crate::util::lean_sysroot()?;
     let stock_root = stock_root.to_string_lossy();
     // What `lean`s that name a file under `dir` still run (Linux, from /proc).
     let running = |dir: &Path| -> Vec<String> {
