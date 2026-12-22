@@ -76,58 +76,39 @@ pub fn core_state(env: Obj) -> Obj {
 
 /// `{fileName, fileMap}`: the `Core.Context` of an input, every other field its default.
 pub fn core_context(file_name: Obj, file_map: Obj) -> Obj {
+    use lean_types::lean::core_m::{Context, ContextApi as _};
+    use slean_rt::containers::hash_set::HashSetExt as _;
     let options = slean_lean::lean_globals::lean::data::options::EMPTY
         .get()
         .clone();
-    // `maxRecDepth := 1000`: `Core.Context.Cold`'s field default, not the `maxRecDepth` option's
-    // (512, `defaultMaxRecDepth`), which only a frontend reads into its context.
-    let max_rec_depth = Nat::from_u64(1000).into_obj();
     let max_heartbeats = slean_lean::env::core_m::get_max_heartbeats(&options);
-    let flags = slean_lean::env::core_m::option_flags_of_options(&options);
-    // `inheritedTraceOptions := {}`: the field's default, not the trace classes registered as
-    // inherited at startup (`Lean.inheritedTraceOptions`, which only a frontend reads into its
-    // context).
-    let inherited = {
-        use slean_rt::containers::hash_set::HashSetExt as _;
-        lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty().into_obj()
-    };
-    let cold = Obj::new_ctor(
-        0,
-        [
-            file_name,
-            file_map,
-            options.into_obj(),
-            max_rec_depth,
-            Name::anonymous().into_obj(),
-            List::<Obj>::nil().into_obj(),
-            Nat::from_u64(0).into_obj(),
-            max_heartbeats.into_obj(),
-            Name::anonymous().into_obj(),
-            slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
-                .get()
-                .clone()
-                .into_obj(),
-            Obj::boxed(0),
-            inherited,
-        ],
-        0,
+    // One flat structure in this version: v4.35 split `Context.Cold`, the rarely updated fields,
+    // out of it.
+    Context::mk(
+        Value::from_obj(file_name),
+        Value::from_obj(file_map),
+        options,
+        Nat::from_u64(0),
+        // The field's default, not the `maxRecDepth` option's (512, `defaultMaxRecDepth`), which
+        // only a frontend reads into its context.
+        Nat::from_u64(1000),
+        quote_missing(),
+        Name::anonymous(),
+        List::nil(),
+        Nat::from_u64(0),
+        max_heartbeats,
+        Name::anonymous(),
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .clone(),
+        false,
+        Value::from_obj(Obj::boxed(0)),
+        false,
+        // The field's default, not the trace classes registered as inherited at startup
+        // (`Lean.inheritedTraceOptions`, which only a frontend reads into its context).
+        lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty(),
     )
-    .finish();
-    // `currRecDepth := 0`, `ref := .missing`, the option flags, no suppressed errors or recording.
-
-    Obj::new_ctor(
-        0,
-        [
-            cold,
-            Nat::from_u64(0).into_obj(),
-            quote_missing().into_obj(),
-        ],
-        4,
-    )
-    .u16(0, flags)
-    .u8(2, 0)
-    .u8(3, 0)
-    .finish()
+    .into_obj()
 }
 
 /// `Syntax.missing`.
