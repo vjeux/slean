@@ -5,6 +5,7 @@
 //! the flat checker against (differential tests and fuzzing) and to describe test cases: [`Case`]
 //! encodes into a [`Problem`] and prints as the input of the Lean differential driver.
 
+use super::dimacs::Atom;
 use super::problem::{Int, Nat, Problem, Unsupported};
 use std::collections::{HashMap, HashSet};
 
@@ -49,42 +50,67 @@ fn nat(n: u128) -> Nat {
     u64::try_from(n).map_or(Nat::Big, Nat::Small)
 }
 
-fn int(i: i128) -> Int {
-    i64::try_from(i).map_or(Int::Big { positive: i > 0 }, Int::Small)
+fn limbs(n: u128) -> Vec<u64> {
+    let mut limbs = vec![n as u64, (n >> 64) as u64];
+    while limbs.last() == Some(&0) {
+        limbs.pop();
+    }
+    limbs
+}
+
+/// The literal `i`, as Lean holds it.
+pub fn int(i: i128) -> Int {
+    i64::try_from(i).map_or_else(
+        |_| Int::Big {
+            positive: i > 0,
+            limbs: limbs(i.unsigned_abs()).into(),
+        },
+        Int::Small,
+    )
+}
+
+impl Action {
+    /// Pushes the step to `p`.
+    pub fn encode(&self, p: &mut Problem) -> Result<(), Unsupported> {
+        match self {
+            Action::AddEmpty { hints, .. } => p.push_add_empty(hints.iter().map(|&h| nat(h))),
+            Action::AddRup { clause, hints, .. } => p.push_add_rup(
+                clause.iter().map(|&i| int(i)),
+                hints.iter().map(|&h| nat(h)),
+            ),
+            Action::AddRat {
+                clause,
+                pivot,
+                hints,
+                rat_hints,
+                ..
+            } => p.push_add_rat(
+                clause.iter().map(|&i| int(i)),
+                (Atom::Big(&limbs(pivot.0)), pivot.1),
+                hints.iter().map(|&h| nat(h)),
+                rat_hints
+                    .iter()
+                    .map(|(id, hs)| (nat(*id), hs.iter().map(|&h| nat(h)))),
+            ),
+            Action::Del { ids } => p.push_del(ids.iter().map(|&h| nat(h))),
+        }
+    }
 }
 
 impl Case {
     /// The case as a flat [`Problem`] (numbers beyond 64 bits become Lean's big numbers).
     pub fn encode(&self) -> Result<Problem, Unsupported> {
+        let mut p = self.encode_formula()?;
+        self.proof.iter().try_for_each(|a| a.encode(&mut p))?;
+        Ok(p)
+    }
+
+    /// The formula alone.
+    pub fn encode_formula(&self) -> Result<Problem, Unsupported> {
         let mut p = Problem::new();
         for c in &self.cnf {
-            p.push_formula_clause(c.iter().map(|&(a, b)| (nat(a), b)))?;
-        }
-        for a in &self.proof {
-            match a {
-                Action::AddEmpty { hints, .. } => {
-                    p.push_add_empty(hints.iter().map(|&h| nat(h)))?
-                }
-                Action::AddRup { clause, hints, .. } => p.push_add_rup(
-                    clause.iter().map(|&i| int(i)),
-                    hints.iter().map(|&h| nat(h)),
-                )?,
-                Action::AddRat {
-                    clause,
-                    pivot,
-                    hints,
-                    rat_hints,
-                    ..
-                } => p.push_add_rat(
-                    clause.iter().map(|&i| int(i)),
-                    (nat(pivot.0), pivot.1),
-                    hints.iter().map(|&h| nat(h)),
-                    rat_hints
-                        .iter()
-                        .map(|(id, hs)| (nat(*id), hs.iter().map(|&h| nat(h)))),
-                )?,
-                Action::Del { ids } => p.push_del(ids.iter().map(|&h| nat(h)))?,
-            }
+            let lits: Vec<_> = c.iter().map(|&(a, b)| (limbs(a), b)).collect();
+            p.push_formula_clause(lits.iter().map(|(a, b)| (Atom::Big(a), *b)))?;
         }
         Ok(p)
     }

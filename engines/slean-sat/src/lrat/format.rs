@@ -2,6 +2,7 @@
 //! [`Sink`] that records what a parser reports, for round-trip and differential tests of
 //! [`super::parse`].
 
+use super::dimacs::Atom;
 use super::model::Action;
 use super::parse::Sink;
 use super::problem::{Int, Nat, Unsupported};
@@ -148,7 +149,7 @@ fn nat(s: &mut String, n: Nat) {
     }
 }
 
-fn int(s: &mut String, i: Int) {
+fn int(s: &mut String, i: &Int) {
     match i {
         Int::Small(v) => {
             let _ = write!(s, " {v}");
@@ -173,7 +174,7 @@ impl Sink for Recorder {
         s.push('r');
         nat(s, id);
         s.push_str(" ;");
-        clause.iter().for_each(|&l| int(s, l));
+        clause.iter().for_each(|l| int(s, l));
         s.push_str(" ;");
         rup_hints.iter().for_each(|&h| nat(s, h));
         s.push('\n');
@@ -184,7 +185,7 @@ impl Sink for Recorder {
         &mut self,
         id: Nat,
         clause: &[Int],
-        pivot: (Nat, bool),
+        pivot: (Atom<'_>, bool),
         rup_hints: &[Nat],
         rat_hints: &[(Nat, Vec<Nat>)],
     ) -> Result<(), Unsupported> {
@@ -192,9 +193,12 @@ impl Sink for Recorder {
         s.push('t');
         nat(s, id);
         s.push_str(" ;");
-        clause.iter().for_each(|&l| int(s, l));
+        clause.iter().for_each(|l| int(s, l));
         s.push_str(" ;");
-        nat(s, pivot.0);
+        match pivot.0 {
+            Atom::Small(v) => nat(s, Nat::Small(v)),
+            Atom::Big(_) => nat(s, Nat::Big),
+        }
         s.push_str(if pivot.1 { " 1 ;" } else { " 0 ;" });
         rup_hints.iter().for_each(|&h| nat(s, h));
         for (rid, hs) in rat_hints {

@@ -146,12 +146,19 @@ impl Gen<'_> {
                 let (op_text, op) = match k {
                     1..=3 => {
                         let n = self.distance(w);
-                        let op = match k {
-                            1 => UnOp::RotateLeft(if w == 0 { 0 } else { (n % w as u128) as u64 }),
-                            2 => UnOp::RotateRight(if w == 0 { 0 } else { (n % w as u128) as u64 }),
-                            _ => UnOp::ArithShiftRightConst(n.min(u64::MAX as u128) as u64),
+                        let text = format!("u {k} {n}");
+                        let by = if w == 0 { 0 } else { (n % w as u128) as u64 };
+                        // (one past 2^63 as a reader gives it: these differ in their high halves)
+                        let n = match u64::try_from(n) {
+                            Ok(v) => v,
+                            Err(_) => 1 << 63 | (n >> 64) as u64,
                         };
-                        (format!("u {k} {n}"), op)
+                        let op = match k {
+                            1 => UnOp::RotateLeft { by, n },
+                            2 => UnOp::RotateRight { by, n },
+                            _ => UnOp::ArithShiftRightConst { n },
+                        };
+                        (text, op)
                     }
                     0 => ("u 0".to_string(), UnOp::Not),
                     4 => ("u 4".to_string(), UnOp::Reverse),

@@ -1856,6 +1856,20 @@ pub fn size_too_big() -> ! {
     end_out_of_memory(|| write_stderr(b"slean: a number that is no size (2^63 or more)\n"))
 }
 
+/// The input of a function that slean has in place of Lean's compiled one takes more memory than it can
+/// hold (`what`): as [`out_of_memory`], since a proof could use any value it returned
+/// (`native_decide`).
+#[cfg(feature = "runtime")]
+#[cold]
+#[inline(never)]
+pub fn too_big(what: &'static str) -> ! {
+    end_out_of_memory(|| {
+        write_stderr(b"slean: ");
+        write_stderr(what.as_bytes());
+        write_stderr(b"\n");
+    })
+}
+
 /// Writes `n` in decimal straight to file descriptor 2 (no allocation, no lock).
 fn write_number(mut n: usize) {
     let mut buf = [0u8; 20];
