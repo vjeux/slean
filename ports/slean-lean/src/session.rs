@@ -27,7 +27,6 @@ pub struct ElabSession {
     pub(crate) whnf: crate::meta::whnf::Session,
     pub(crate) offset: crate::meta::offset::Session,
     pub proof_cache: crate::elab::proof_cache::Session,
-    pub(crate) info_tree_batch: crate::elab::info_tree::batch::Session,
     pub(crate) info_summary: crate::elab::linter::info_summary::Session,
     pub(crate) delab_memo: crate::pp::delab_memo::Session,
     pub(crate) parser_extension: crate::parser::safe::extension::Session,
@@ -80,7 +79,6 @@ impl ElabSession {
         self.whnf.reset();
         self.offset.reset();
         self.proof_cache.reset();
-        self.info_tree_batch.reset();
         self.info_summary.reset();
         self.delab_memo.reset();
         self.parser_extension.reset();
