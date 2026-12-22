@@ -27,8 +27,21 @@ use std::time::{Duration, Instant};
 
 const PROGRAM: &str = include_str!("../data/calls.lean");
 
-/// What runs it: the program is compiled once a side, not at each start.
-const MAIN: &str = "import Calls\nunsafe def main := Calls.run\n";
+/// What runs it, in an environment with `modules` in it: the program is compiled once a side, not at
+/// each start.
+fn main_file(modules: &str) -> String {
+    let mut roots: Vec<&str> = modules
+        .split(',')
+        .filter_map(|m| m.split('.').next())
+        .collect();
+    roots.retain(|r| !["Init", "Std", "Lean"].contains(r));
+    roots.sort_unstable();
+    roots.dedup();
+    let more: String = roots.iter().map(|r| format!("import {r}\n")).collect();
+    format!(
+        "import Calls\n{more}set_option maxHeartbeats 0\nset_option maxRecDepth 4096\nopen Lean Std\nrun_cmd Calls.run\n"
+    )
+}
 
 /// The functions that may differ, each with its reason.
 const LIST: &str = include_str!("../data/calls-differences.txt");
@@ -182,14 +195,15 @@ impl Reader {
 
 /// The program compiled by the `lean` that `id` names, in a directory of its own, and the command that
 /// runs it.
-fn compiled(lean: &Spec, dir: &Path, id: &str) -> Result<Spec, String> {
+fn compiled(lean: &Spec, dir: &Path, id: &str, modules: &str) -> Result<Spec, String> {
     let mut key = KeyBuilder::new("calls-program");
-    let own = key.str(PROGRAM).str(id).finish().hex()[..24].to_string();
+    let main = main_file(modules);
+    let own = key.str(PROGRAM).str(&main).str(id).finish().hex()[..24].to_string();
     let own = dir.join(format!("program-{own}"));
     if !own.is_dir() {
         let part = own.with_extension(std::process::id().to_string());
         std::fs::create_dir_all(&part).map_err(|e| format!("{}: {e}", part.display()))?;
-        for (name, text) in [("Calls.lean", PROGRAM), ("Main.lean", MAIN)] {
+        for (name, text) in [("Calls.lean", PROGRAM), ("Main.lean", &main)] {
             let p = part.join(name);
             std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))?;
         }
@@ -203,8 +217,10 @@ fn compiled(lean: &Spec, dir: &Path, id: &str) -> Result<Spec, String> {
         // (another run may have made it meanwhile)
         let _ = std::fs::rename(&part, &own);
     }
-    let run = lean.clone().env("LEAN_PATH", &own).arg("--run");
-    Ok(run.arg(own.join("Main.lean")))
+    Ok(lean
+        .clone()
+        .env("LEAN_PATH", &own)
+        .arg(own.join("Main.lean")))
 }
 
 /// The memory of process `pid` that is no mapped file (KiB; Linux).
@@ -239,14 +255,10 @@ fn call(
     let mut ends: BTreeMap<usize, usize> = BTreeMap::new();
     let (mut first, mut from) = (0, 0);
     loop {
-        let spec = program
-            .clone()
-            .arg("run")
-            .arg(&list)
-            .args([ty, &opts.calls.to_string(), &opts.seed.to_string()])
-            .args([first.to_string(), from.to_string()])
-            .arg(&skip)
-            .arg(&opts.modules);
+        let (list, skip) = (list.display(), skip.display());
+        let (calls, seed) = (opts.calls, opts.seed);
+        let what = format!("run\t{list}\t{ty}\t{calls}\t{seed}\t{first}\t{from}\t{skip}");
+        let spec = program.clone().env("CALLS", what);
         let mut child = process::spawn_piped(&spec)?;
         let out = child.stdout.take().ok_or("no standard output")?;
         let (tx, rx) = std::sync::mpsc::channel::<String>();
@@ -428,9 +440,9 @@ pub fn check(
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let quiet = |s: Spec| s.env("LEAN_BACKTRACE", "0").env("LEAN_NUM_THREADS", "2");
     let stock_lean = quiet(reference.spec("lean", &dir));
-    let stock_program = compiled(&stock_lean, &dir, &reference.githash)?;
+    let stock_program = compiled(&stock_lean, &dir, &reference.githash, &opts.modules)?;
     let slean_lean = quiet(slean.apply(toolchain::clean_env(Spec::new(&slean.bin, &dir))));
-    let slean_program = compiled(&slean_lean, &dir, &slean.id.hex())?;
+    let slean_program = compiled(&slean_lean, &dir, &slean.id.hex(), &opts.modules)?;
 
     let key = |what: &str, more: &[&str]| -> String {
         let mut k = KeyBuilder::new(what);
@@ -443,8 +455,8 @@ pub fn check(
     let list = dir.join(format!("names-{}.txt", key("calls-list", &[])));
     if !list.is_file() || opts.rerun {
         let part = list.with_extension("part");
-        let spec = stock_program.clone().arg("list");
-        let o = process::run_split(&spec.arg(&opts.modules), &part, &list.with_extension("err"))?;
+        let spec = (stock_program.clone()).env("CALLS", format!("list\t{}", opts.modules));
+        let o = process::run_split(&spec, &part, &list.with_extension("err"))?;
         if o.exit.code() != Some(0) {
             return Err(format!(
                 "listing the library's functions: {}",
@@ -688,7 +700,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         // A stand-in for the program: `f`'s calls 1 and 3 end it, `g`'s all do; it says what it was given.
-        let sh = r#"first=$6; from=$7; skip=$(tr '\n' ',' < "$8")
+        let sh = r#"first=$(printf '%s' "$CALLS" | cut -f6); from=$(printf '%s' "$CALLS" | cut -f7); skip=$(printf '%s' "$CALLS" | cut -f8); skip=$(tr '\n' ',' < "$skip")
 if [ "$first" = 0 ]; then printf '= 0\tf\n'; for c in 0 1 2 3 4; do [ $c -lt $from ] && continue
   printf '> %s\tf %s %s\n' $c $c "$skip"; [ $c = 1 ] && exit 1; [ $c = 3 ] && exit 1; printf '< %s\t%s\n' $c $c; done; from=0; fi
 if [ "$first" -le 1 ]; then printf '= 1\tg\n'; printf '> %s\tg\n' $from; exit 1; fi

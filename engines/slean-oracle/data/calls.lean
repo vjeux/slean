@@ -3,12 +3,13 @@ import Std
 
 /-!
 Calls the core library's functions on edge values, for `cargo xtask oracle calls` (spec 040 FR99): what each
-call answers, on both sides, must be the same.
+call answers, on both sides, must be the same. A file that imports this one and the functions' modules runs
+`Calls.run`, which does what the environment variable `CALLS` says (its words apart by tabs):
 
-- `calls.lean list INIT,STD`: the definitions below those modules whose results are plain data, a name a line.
-- `calls.lean run NAMES TYPE CALLS SEED FIRST FROM SKIP INIT,STD`: the calls of each function in the file
-  `NAMES`, its type parameters all `TYPE`, from the function `FIRST` and its call `FROM` on, but for the ones in
-  the file `SKIP` (a function's index and a call a line).
+- `list INIT,STD`: the definitions below those modules whose results are plain data, a name a line.
+- `run NAMES TYPE CALLS SEED FIRST FROM SKIP`: the calls of each function in the file `NAMES`, its type
+  parameters all `TYPE`, from the function `FIRST` and its call `FROM` on, but for the ones in the file `SKIP` (a
+  function's index and a call a line).
 
 It writes `= <index> <name>` for each function, `! <index> <why>` for one it cannot call, and for each call
 `> <call> <arguments>` before it and `< <call> <answer>` after it, so that the caller knows which call ended
@@ -135,7 +136,7 @@ def table : List (String × List String) := [
 def others : List String := ["Char", "String", "Char → Bool", "String.Slice", "Std.Iterators.Types.ListIterator Nat", "Int", "UInt8",
   "BitVec 8", "List Nat", "Array Nat", "List (Nat × Nat)", "List ((_ : Nat) × Nat)", "Nat"]
 
-def functors : List String := ["Option", "Id", "StateM Nat", "Except String", "List", "Array"]
+def functors : List String := ["Option", "Id", "StateM Nat", "Except String", "List", "Array", "MetaM", "Elab.Command.CommandElabM"]
 
 /-- Instances that keep no law: an equality that is none, a hash that does not agree with it, an order that is none. -/
 def lawless : List (String × List String) := [
@@ -189,6 +190,45 @@ structure Ctx where
   lawless : Array (Expr × Array Expr)
 
 abbrev M := ReaderT Ctx (StateRefT State MetaM)
+
+/-- The monads whose actions this program runs: Lean's own, whose steps are no input or output. -/
+def monads : List Name := [``CoreM, ``MetaM, ``Term.TermElabM, ``Tactic.TacticM, ``Command.CommandElabM]
+
+/-- `t`, unfolded until it is an action of one of `monads`, or of one with a context or a state above it; `none`: it
+is none. -/
+partial def action? (t : Expr) (fuel : Nat := 16) : MetaM (Option Expr) := do
+  let t := t.consumeMData
+  let some c := t.getAppFn.constName? | return none
+  let args := t.getAppArgs
+  if monads.contains c && args.size == 1 then return some t
+  match c, args with
+  | ``ReaderT, #[_, m, a] | ``StateRefT', #[_, _, m, a] => return (← action? (.app m a) fuel).map fun _ => t
+  | _, _ =>
+    if fuel == 0 then return none
+    let some t ← withTransparency .default (unfoldDefinition? t) | return none
+    action? t.headBeta (fuel - 1)
+
+/-- How many parameters a function of type `t` has: the context and the state of an action are none. -/
+partial def arity (t : Expr) : MetaM Nat := do
+  if (← action? t).isSome then return 0
+  let .forallE n d b bi ← whnfForall t | return 0
+  withLocalDecl n bi d fun x => return (← arity (b.instantiate1 x)) + 1
+
+/-- `s` with the numbers of generated names counted from the first one in it: another way to the same term may
+have made more names. -/
+def renumber (s : String) : String := Id.run do
+  let mut s := s
+  for mark in ["_uniq.", "?m.", "?u.", "_fvar.", "_hyg.", "_mvar.", "_lctx.", "tid := ", "_hygCtx."] do
+    let first :: rest := s.splitOn mark | continue
+    let mut out := first
+    let mut seen : Std.HashMap String Nat := {}
+    for part in rest do
+      let n := (part.takeWhile fun c => c.isDigit || c == '.').toString
+      if n.isEmpty then out := out ++ mark ++ part else
+        unless seen.contains n do seen := seen.insert n seen.size
+        out := out ++ mark ++ toString (seen.getD n 0) ++ (part.drop n.length).toString
+    s := out
+  return s
 
 /-- `value`, compiled and run. -/
 unsafe def eval (value : Expr) : M Any :=
@@ -307,6 +347,46 @@ unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any
   let showIt (t : Expr) (x : Any) (fuel : Nat) := showIt few t x fuel
   if fuel == 0 then return "…"
   let type ← instantiateMVars type
+  if let some t ← action? type then
+    -- an action: what it gives or throws and what it logs, run from the same state each time
+    let a := t.appArg!
+    let run (act : MetaM Any) : M String := do
+      let core ← getThe Core.State
+      let known ← getThe Meta.State
+      set { core with messages := {} }
+      let said ← tryCatchRuntimeEx (do showIt a (← act) (fuel - 1)) fun e => return s!"throws {← e.toMessageData.toString}"
+      let logged ← (← getThe Core.State).messages.toList.mapM (·.toString)
+      set core
+      set known
+      return renumber (", logs ".intercalate (said :: logged))
+    let first (t : Expr) : M Any := do
+      let v ← match ← try some <$> closed (← mkDefault t) catch _ => pure none with
+        | some v => pure v
+        | none => match (← few t 1)[0]? with
+          | some v => pure v
+          | none => throwError "no value: {t.getAppFn.constName?.getD `other}"
+      return (← thunk v) ()
+    match t.getAppFn.constName!, t.getAppArgs with
+    | ``MetaM, _ => return ← run (unsafeCast x)
+    | ``CoreM, _ => return ← run (liftM (unsafeCast x : CoreM Any))
+    | ``Term.TermElabM, _ => return ← run (Term.TermElabM.run' (unsafeCast x : Term.TermElabM Any))
+    | ``Tactic.TacticM, _ => return ← run <| Term.TermElabM.run' do
+      let goal ← Term.elabTerm (← `(∀ n k : Nat, n = k → k = n ∧ (n = 0 ∨ True))) none
+      let g ← mkFreshExprMVar goal
+      let (v, _) ← (unsafeCast x : Tactic.TacticM Any) { elaborator := .anonymous } |>.run { goals := [g.mvarId!] }
+      return v
+    | ``Command.CommandElabM, _ => return ← run do
+      let ctx : Command.Context := { fileName := "calls", fileMap := default, snap? := none, cancelTk? := none }
+      match ← liftM (m := BaseIO) ((unsafeCast x : Command.CommandElabM Any) ctx |>.run (Command.mkState (← getEnv))).toBaseIO with
+      | .ok (v, s) =>
+        modifyThe Core.State fun c => { c with env := s.env, messages := s.messages }
+        return v
+      | .error e => throw e
+    | ``ReaderT, #[r, m, a] => return ← showIt (.app m a) ((unsafeCast x : Any → Any) (← first r)) (fuel - 1)
+    | _, args =>
+      let ref ← IO.mkRef (← first args[1]!)
+      return ← showIt (.app args[2]! args[3]!) ((unsafeCast x : IO.Ref Any → Any) ref) (fuel - 1)
+  if type.isConstOf ``Expr then return toString (← instantiateMVars (unsafeCast x : Expr))
   let sh ← match (← get).shows[type]? with
     | some s => pure s
     -- (what an instance shows of these hides what they are made of)
@@ -364,6 +444,7 @@ partial def strip (t : Expr) : Expr :=
 
 /-- The definitions of `Init` and `Std` (or of the modules below `root`) whose results are plain values. -/
 def callable (roots : List Name) : MetaM (Array Name) := do
+  let outside := [``EIO, ``BaseIO, ``IO, ``ST, ``EST]
   let env ← getEnv
   let mut out := #[]
   for m in env.header.moduleNames, d in env.header.moduleData do
@@ -372,14 +453,12 @@ def callable (roots : List Name) : MetaM (Array Name) := do
       if n.isInternalDetail && !isPrivateName n then continue
       unless c matches .defnInfo _ | .opaqueInfo _ do continue
       if c.isUnsafe || isNoncomputable env n then continue
-      let ok ← try forallTelescopeReducing c.type fun _ r => do
+      let ok ← try forallBoundedTelescope c.type (← arity c.type) fun _ r => do
+          if (← action? r).isSome then return true
           if r.isSort then return false
           if ← isProp r then return false
           if (← isClass? r).isSome then return false
-          let f := r.getAppFn
-          for bad in [``EIO, ``BaseIO, ``IO, ``ST, ``EST, ``CoreM, ``MetaM, ``Elab.TermElabM, ``Elab.Tactic.TacticM, ``Elab.Command.CommandElabM] do
-            if f.isConstOf bad then return false
-          return true
+          return !outside.contains (r.getAppFn.constName?.getD .anonymous)
         catch _ => pure false
       if ok then out := out.push n
   return out
@@ -400,6 +479,12 @@ where
   make (t : Expr) : M (Array Expr) := do
     for (ty, vs) in (← read).table do
       if ← withReducible (isDefEq ty t) then return vs
+    if let some act ← action? t then
+      -- one that gives a value, and does nothing else
+      let mut out := #[]
+      if depth > 0 then
+        for v in ← few act.appArg! 3 do out := out.push (← mkAppOptM ``pure #[some act.appFn!, none, some act.appArg!, some v])
+      return out
     let t ← whnfR t
     for (ty, vs) in (← read).table do
       if ← withReducible (isDefEq ty t) then return vs
@@ -704,8 +789,8 @@ structure Place where
   uses : Array Nat := #[]
   deriving Inhabited
 
-def places (type : Expr) : M (Array Place) :=
-  forallTelescopeReducing type fun xs _ => do
+def places (type : Expr) : M (Array Place) := do
+  forallBoundedTelescope type (← arity type) fun xs _ => do
     let ds ← xs.mapM fun x => do whnfR (strip (← inferType x))
     let mut ps : Array Place := #[]
     for d in ds do
@@ -737,7 +822,8 @@ def next (ps : Array Place) (choice : Array Nat) (of : Array Nat) : Option (Arra
 /-- The arguments of one call, and its type. `odd`: values written by hand, and instances that keep no law. -/
 unsafe def pick (type : Expr) (ps : Array Place) (choice : Array Nat) (seed : UInt64) (call : Nat) (odd : Bool := false) :
     M (Except Lack (Array Expr × Expr)) := do
-  let mut ty ← whnfForall type
+  let next (t : Expr) : MetaM Expr := do if (← action? t).isSome then return t else whnfForall t
+  let mut ty ← next type
   let mut args := #[]
   let mut later := #[]
   let mut i := 0
@@ -788,7 +874,7 @@ unsafe def pick (type : Expr) (ps : Array Place) (choice : Array Nat) (seed : UI
         -- the first calls go through the longest list in order
         pure (if call < vs.size && i % 2 == call % 2 then vs[(call + i) % vs.size]! else vs[h.toNat % vs.size]!)
     args := args.push v
-    ty ← whnfForall (ty.bindingBody!.instantiate1 v)
+    ty ← next (ty.bindingBody!.instantiate1 v)
     i := i + 1
   while !later.isEmpty do
     let mut rest := #[]
@@ -810,11 +896,12 @@ unsafe def applyAll (f : Any) (args : Array Any) : Any := Id.run do
 
 unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls from_ base : Nat) (skip : Std.HashSet Nat) (f type : Expr) :
     M Unit := do
-  let r ← forallTelescopeReducing type fun _ r => pure r.getAppFn
-  if r.isSort then leave "makes a type"
-  if ← forallTelescopeReducing type fun _ r => isProp r then leave "a proof"
-  for bad in [``EIO, ``BaseIO, ``IO, ``ST, ``EST, ``CoreM, ``MetaM, ``Elab.TermElabM, ``Elab.Tactic.TacticM, ``Elab.Command.CommandElabM] do
-    if r.isConstOf bad then leave "runs in a monad"
+  let why? ← forallBoundedTelescope type (← arity type) fun _ r => do
+    if (← action? r).isSome then return none
+    if r.isSort then return some "makes a type"
+    if ← isProp r then return some "a proof"
+    return if [``EIO, ``BaseIO, ``IO, ``ST, ``EST].any r.getAppFn.isConstOf then some "input or output" else none
+  if let some why := why? then leave why
   let ps ← places type
   let seed := mixHash name.hash seed
   -- the types the calls take in turn: the run's own; where an instance or a value is missing, up to four others
@@ -907,33 +994,22 @@ unsafe def terms (l : List (String × List String)) : Elab.TermElabM (Array (Exp
     out := out.push (← closed t, es)
   return out
 
-unsafe def run (args : List String) : IO UInt32 := do
-  let some root := (← IO.appPath).parent >>= (·.parent) | throw (.userError "no toolchain")
-  initSearchPath root
-  enableInitializersExecution
-  let some roots := args.getLast? | throw (.userError "calls.lean list MODULES | run NAMES TYPE CALLS SEED FIRST FROM SKIP MODULES")
-  let roots := (roots.splitOn ",").map String.toName
-  let more := (roots.map Name.getRoot).eraseDups.filter (![`Init, `Std, `Lean].contains ·)
-  let imports : List Import := ([`Lean, `Std] ++ more).map fun m => { module := m }
-  let env ← importModules imports.toArray {} (trustLevel := 1024) (loadExts := true)
-  let ctx : Core.Context :=
-    { fileName := "calls", fileMap := default, maxHeartbeats := 0, maxRecDepth := 4096
-      openDecls := [.simple `Lean [], .simple `Std []] }
-  let out ← IO.getStdout
-  if let ["list", _] := args then
-    let (names, _) ← (callable roots).run' {} |>.toIO ctx { env }
-    for n in names do out.putStrLn (toString n)
-    return 0
-  let ["run", list, param, calls, seed, first, from_, skip, _] := args | throw (.userError "eight arguments after `run`")
+/-- What the environment variable `CALLS` says (see above), in the environment of the file that asks for it. -/
+unsafe def run : Command.CommandElabM Unit := do
+  -- (a command's own standard output becomes a message)
+  let out := IO.FS.Stream.ofHandle (← IO.FS.Handle.mk "/dev/stdout" .write)
+  let args := ((← IO.getEnv "CALLS").getD "").splitOn "\t"
+  if let ["list", roots] := args then
+    for n in ← Command.liftTermElabM (callable ((roots.splitOn ",").map String.toName)) do out.putStrLn (toString n)
+    out.flush
+    return
+  let ["run", list, param, calls, seed, first, from_, skip] := args | throwError "CALLS: {args}"
   let names := (← IO.FS.lines list).map String.toName
   let mut skips : Std.HashMap Nat (Std.HashSet Nat) := {}
   for l in ← IO.FS.lines skip do
     let [i, c] := l.splitOn " " | continue
     skips := skips.insert i.toNat! ((skips.getD i.toNat! {}).insert c.toNat!)
   let go : Elab.TermElabM Unit := do
-    addDecl (.axiomDecl
-      { name := ``proof, levelParams := [], type := .forallE `p (.sort .zero) (.bvar 0) .default, isUnsafe := false })
-    addDecl (.axiomDecl { name := ``env, levelParams := [], type := mkConst ``Environment, isUnsafe := false })
     let table ← terms table
     let types := (← terms [("Type", param :: others)])[0]!.2
     let functors := (← terms [("Type → Type", functors)])[0]!.2
@@ -954,7 +1030,6 @@ unsafe def run (args : List String) : IO UInt32 := do
       if let some e := r then out.putStrLn s!"! {i}\t{(e.replace "\n" " ").take 200}"
     out.putStrLn "."
     out.flush
-  let _ ← (go.run' {}).run' {} |>.toIO ctx { env }
-  return 0
+  Command.liftTermElabM go
 
 end Calls
