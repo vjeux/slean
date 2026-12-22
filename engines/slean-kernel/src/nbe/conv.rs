@@ -64,6 +64,9 @@ impl Sides<'_> {
     }
 }
 
+/// What [`Vk::deq_memo`] holds of a pair found equal: no turn ([`Vk::turn`]) reaches it.
+const EQUAL: u32 = u32::MAX;
+
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
@@ -83,12 +86,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// What an earlier comparison of the pair `key` found (spec 014 FR83). One that succeeded
     /// answers in every mode, as Lean's `succeeded_before` (`quick_is_def_eq`). One that failed,
-    /// which Lean does not remember, answers outside `eagerReduce` alone, whose evaluation of open
-    /// terms could make it succeed.
+    /// which Lean does not remember, answers only where asking it again must fail: in its turn
+    /// ([`Vk::turn`]), outside `eagerReduce`, whose evaluation of open terms could make it succeed.
     #[inline(always)]
     fn remembered(&self, key: (u32, u32)) -> Option<bool> {
         let r = *self.deq_memo.get(&key)?;
-        (r || !self.eager).then_some(r)
+        if r == EQUAL {
+            return Some(true);
+        }
+        (r == self.turn && !self.eager).then_some(false)
     }
 
     /// [`Vk::def_eq`] of two values neither identical nor remembered as equal: the comparison,
@@ -98,12 +104,18 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         stat!(self.def_eq_misses);
         self.guard()?;
         self.tick()?;
+        let turn = self.turn;
         let r = self.def_eq_core_in(t, s, true)?;
         // As Lean's `is_def_eq`, which calls `cache_success` in every mode (spec 014 FR83).
-        if r || !self.eager {
-            self.deq_memo.insert(key, r);
-            self.log(super::region::Undo::DeqMemo(key));
-        }
+        let found = if r {
+            EQUAL
+        } else if !self.eager && self.turn == turn {
+            turn
+        } else {
+            return Ok(false);
+        };
+        self.deq_memo.insert(key, found);
+        self.log(super::region::Undo::DeqMemo(key));
         Ok(r)
     }
 

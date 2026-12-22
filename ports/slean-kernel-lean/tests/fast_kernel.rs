@@ -1271,6 +1271,43 @@ fn conversion_verdicts_are_lean_s() {
     );
 }
 
+/// `lean`'s verdicts on `conversion_<name>.lean` are Lean's.
+fn verdicts_are_lean_s(name: &str) {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let file = format!("conversion_{name}.lean");
+    assert_eq!(run(&lean, &file, &[]), expected(&file), "{file}");
+}
+
+/// spec 014 FR85: what a declaration compared before decides what it compares after, as in Lean's
+/// kernel, whose `whnf_core` answers from its cache in both its forms, and nothing another declaration
+/// compared does: the declarations of conversion_history.lean get Lean's verdicts all in one file and
+/// one file each.
+#[test]
+fn a_verdict_depends_on_the_declaration_s_own_history_alone() {
+    verdicts_are_lean_s("history");
+    let Some(lean) = lean() else { return };
+    let file = "conversion_history.lean";
+    let want = expected(file);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let lines: Vec<&str> = want.lines().collect();
+    std::thread::scope(|s| {
+        for _ in 0..8 {
+            s.spawn(|| {
+                while let Some(line) =
+                    lines.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                {
+                    let (label, _) = line.split_once(':').expect("a label and its verdict");
+                    let ours = run(&lean, file, &[("PROBE_ONLY", label.to_string())]);
+                    assert_eq!(ours.trim_end(), *line, "alone in its file");
+                }
+            });
+        }
+    });
+}
+
 /// spec 014 FR83: a pair one comparison found equal is equal under `eagerReduce` too, as Lean's
 /// `quick_is_def_eq` reads `succeeded_before` in every mode: `⟨Eq.refl t, eagerReduce _ (Eq.refl
 /// t)⟩ : t = s ∧ t = s` is accepted (rejected before: a comparison under `eagerReduce` read none of
