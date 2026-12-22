@@ -1,0 +1,14 @@
+proj_same_def: accept
+proj_same_def_sym: accept
+proj_second_field: accept
+proj_function_same_def: accept
+proj_inside_two_defs: accept
+proj_inside_def_and_abbrev: reject
+proj_applied: reject
+proj_nested: accept
+proj_under_succ: accept
+proj_different_fields: reject
+plain_then_plain: accept
+eager_then_eager: reject
+plain_then_eager: accept
+eager_then_plain: reject

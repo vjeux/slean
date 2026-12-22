@@ -166,29 +166,116 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         let key = pair(t, s);
         stat!(self.def_eqs);
-        if let Some(&r) = self.deq_memo.get(&key)
-            && (r || !self.eager)
-        {
+        if let Some(r) = self.remembered(key) {
             return Ok(r);
         }
         stat!(self.def_eq_misses);
         self.guard()?;
         self.tick()?;
         let r = self.def_eq_core(t, s)?;
-        if !self.eager {
+        // As Lean's `is_def_eq`, which calls `cache_success` in every mode (spec 014 FR83).
+        if r || !self.eager {
             self.deq_memo.insert(key, r);
             self.log(super::region::Undo::DeqMemo(key));
         }
         Ok(r)
     }
 
+    /// What an earlier comparison of the pair `key` found (spec 014 FR83). One that succeeded
+    /// answers in every mode, as Lean's `succeeded_before` (`quick_is_def_eq`). One that failed,
+    /// which Lean does not remember, answers outside `eagerReduce` alone, whose evaluation of open
+    /// terms could make it succeed.
+    #[inline(always)]
+    fn remembered(&self, key: (u32, u32)) -> Option<bool> {
+        let r = *self.deq_memo.get(&key)?;
+        (r || !self.eager).then_some(r)
+    }
+
+    /// Lean's `quick_is_def_eq`: the same term (`t == s`), a pair found equal before, or the two
+    /// sides' shapes.
     fn quick(&mut self, t: V, s: V) -> R<Option<bool>> {
+        if t == s || self.remembered(pair(t, s)) == Some(true) || self.same_term(t, s)? {
+            return Ok(Some(true));
+        }
+        self.quick_shapes(t, s)
+    }
+
+    /// Lean's `t == s`, the first question of `quick_is_def_eq`, on two values that are not one: an
+    /// application of the same head, or a projection of the same field, whose parts are the same
+    /// terms (spec 014 FR83). Two values can be one term when it was reached through two
+    /// environments: a closure keeps its term and its environment apart, where Lean's kernel holds
+    /// the instantiated term. Nothing is unfolded, reduced or inferred here. (Closures at the top
+    /// are [`Vk::def_eq_binding`]'s, which compares the same parts.)
+    fn same_term(&mut self, t: V, s: V) -> R<bool> {
+        let (nt, ns) = (self.node(t), self.node(s));
+        match (nt.tag, ns.tag) {
+            (Tag::App, Tag::App) if nt.a == ns.a && nt.c == ns.c => {}
+            (Tag::Proj, Tag::Proj) if nt.a == ns.a && nt.b == ns.b => {}
+            _ => return Ok(false),
+        }
+        self.same_parts(t, s)
+    }
+
+    /// [`Vk::same_term`] of any two values.
+    fn same_parts(&mut self, t: V, s: V) -> R<bool> {
         if t == s {
-            return Ok(Some(true));
+            return Ok(true);
         }
-        if let Some(&true) = self.deq_memo.get(&pair(t, s)) {
-            return Ok(Some(true));
+        let (nt, ns) = (self.node(t), self.node(s));
+        // Values without parts are one value when they are one term. The type of a lambda is no
+        // term of Lean's: its codomain is not made.
+        if nt.tag != ns.tag || !matches!(nt.tag, Tag::App | Tag::Proj | Tag::Lam | Tag::Pi) {
+            return Ok(false);
         }
+        // Each pair is walked once, found the same or not: a term's parts are shared, and walking
+        // a pair again at each of its uses takes a time exponential in the term's depth.
+        let key = pair(t, s);
+        if let Some(&r) = self.same_terms.get(&key) {
+            return Ok(r);
+        }
+        self.guard()?;
+        let r = match nt.tag {
+            Tag::App => {
+                nt.c == ns.c && self.same_parts(V::of_field(nt.a), V::of_field(ns.a))? && {
+                    let (ta, sa) = (self.args(t), self.args(s));
+                    let mut same = true;
+                    for (&a, &b) in ta.iter().zip(&sa) {
+                        if !self.same_parts(a, b)? {
+                            same = false;
+                            break;
+                        }
+                    }
+                    same
+                }
+            }
+            Tag::Proj => {
+                nt.a == ns.a
+                    && nt.b == ns.b
+                    && self.same_parts(V::of_field(nt.c), V::of_field(ns.c))?
+            }
+            // A lambda or a Pi: the domains, then the bodies under one variable.
+            _ => {
+                let (dt, ds) = (self.dom(t)?, self.dom(s)?);
+                self.same_parts(dt, ds)?
+                    && if self.uses_arg(t) || self.uses_arg(s) {
+                        self.with_local(ds, V::NONE, |k, x| {
+                            let (a, b) = (k.inst(t, x)?, k.inst(s, x)?);
+                            k.same_parts(a, b)
+                        })?
+                    } else {
+                        let x = self.w.dummy;
+                        let (a, b) = (self.inst(t, x)?, self.inst(s, x)?);
+                        self.same_parts(a, b)?
+                    }
+            }
+        };
+        self.same_terms.insert(key, r);
+        self.log(super::region::Undo::SameTerms(key));
+        Ok(r)
+    }
+
+    /// [`Vk::quick`] past its identity and memo tests: two closures, two sorts or two literals.
+    fn quick_shapes(&mut self, t: V, s: V) -> R<Option<bool>> {
         // No structural comparison of the two values (Lean's `==` with its equivalence
         // manager): applications go to lazy delta, which compares the arguments of a
         // common definition and meets the forms it unfolded through ([`Vk::met_past`]),
@@ -326,11 +413,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             && self.levels_equiv(la, lb)
         {
             let key = pair(t, s);
-            // Match stock Lean's `lazy_delta_reduction`: only probe arguments first for regular
-            // definitions (`ReducibilityHints::Regular`). Abbreviations (e.g. `HPow.hPow`) must
-            // unfold first so built-in `Nat` evaluation limits (32-bit exponents / `LEAN_NAT_MAX_SIZE`)
-            // are enforced identically to stock Lean even behind `let`/definition aliases (spec 014 FR42).
-            if matches!(h, ReducibilityHints::Regular(_))
+            // Arguments first for a regular definition alone (`d_t->get_hints().is_regular()` in
+            // Lean's `lazy_delta_reduction_step`), outside `eagerReduce`, under which Lean runs
+            // `reduce_nat` on open terms before it compares arguments
+            // (`tests/elab/kernel_is_prop_issue.lean`).
+            if !self.eager
+                && matches!(h, ReducibilityHints::Regular(_))
                 && !self.deq_fail.contains_key(&key)
                 && !self.cases_alike(t, s)?
             {
@@ -931,7 +1019,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let closed = !self.open(*t_n) && !self.open(*s_n);
             if closed || self.eager {
                 let (t_op, s_op) = (self.is_nat_op_app(*t_n), self.is_nat_op_app(*s_n));
-                if t_op || s_op {
+                if !self.eager && (t_op || s_op) {
                     wait = nat_wait(
                         t_op,
                         s_op,
@@ -939,9 +1027,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                         self.delta_info(*s_n).is_some(),
                     );
                 }
-                // spec 014 FR34: the same operation on both sides settles on equal arguments,
-                // compared on a small budget before either side is evaluated.
-                if t_op
+                // spec 014 FR34: outside `eagerReduce`, the same closed `Nat` operation on both
+                // sides settles on equal arguments before either side is evaluated. Under
+                // `eagerReduce`, stock Lean calls `reduce_nat` directly first.
+                if !self.eager
+                    && t_op
                     && s_op
                     && let (Some((ct, _, _)), Some((cs, _, _))) =
                         (self.const_head(*t_n), self.const_head(*s_n))
@@ -1296,7 +1386,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 #[cfg(test)]
 mod tests {
     use super::super::{EnvId, Sub, Vk};
-    use slean_term::{BinderInfo, LevelId, NameId, TermsMut};
+    use slean_term::{BinderInfo, LevelId, LevelsId, NameId, TermsMut};
 
     /// spec 014 FR59: a value has a predecessor for the offset comparison only when it is a
     /// literal past zero or `Nat.succ` applied to one argument, and comparing one that has with
@@ -1448,6 +1538,44 @@ mod tests {
         assert_eq!(past.len(), super::PAST + 1, "the left side's form is kept");
         let other = w.mk_nat_small(9);
         assert!(w.met_past(other, l, &past).expect("no error"));
+    }
+
+    /// spec 014 FR83: `f (fun y => x)` with `x := c` and `f (fun y => c)` are one term to Lean's
+    /// kernel, which instantiates it, and two values here, whose closures hold two terms and two
+    /// environments. They are found the same; with another constant for `x` they are not; both are
+    /// remembered. No constant is declared: a comparison that unfolded or inferred would fail.
+    #[test]
+    fn one_term_reached_through_two_environments_is_the_same() {
+        use super::super::value::{Node, Tag};
+        let store = slean_term::Store::new();
+        let (f, c, d, over_x, over_c) = {
+            let mut b = store.builder();
+            let [f, c, d] = ["f", "c", "d"].map(|s| b.mk_name_str(NameId::ANONYMOUS, s));
+            let prop = b.mk_sort(LevelId::ZERO);
+            let (x, cst) = (b.mk_bvar(1), b.mk_const(c, LevelsId::EMPTY));
+            let over_x = b.mk_lam(NameId::ANONYMOUS, prop, x, BinderInfo::Default);
+            let over_c = b.mk_lam(NameId::ANONYMOUS, prop, cst, BinderInfo::Default);
+            (f, c, d, over_x, over_c)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let [f, c, d] = [f, c, d].map(|n| w.mk_const(n, LevelsId::EMPTY));
+        let applied = |w: &mut Vk<'_>, lam: slean_term::ExprId, env: EnvId| {
+            let closure = w.intern(Node::new(Tag::Lam, false, lam.raw(), env.0, 0, 0));
+            w.mk_app(f, closure)
+        };
+        let (x_is_c, x_is_d) = (w.push(EnvId::EMPTY, c), w.push(EnvId::EMPTY, d));
+        let instantiated = applied(&mut w, over_x, x_is_c);
+        let written = applied(&mut w, over_c, EnvId::EMPTY);
+        let other = applied(&mut w, over_x, x_is_d);
+        assert_ne!(instantiated, written, "two values");
+        assert!(w.same_term(instantiated, written).expect("no error"));
+        assert!(!w.same_term(other, written).expect("no error"));
+        let remembered = |w: &Vk<'_>, a, b| w.same_terms.get(&super::pair(a, b)).copied();
+        assert_eq!(remembered(&w, instantiated, written), Some(true));
+        assert_eq!(remembered(&w, other, written), Some(false));
+        assert!(w.scope.is_empty(), "the binder's variable is closed");
     }
 
     /// spec 014 FR32: a comparison of binders that fails part way (here, out of its probe's
