@@ -578,7 +578,7 @@ fn check_cache<C: ArenaCtx>(
     if chk.ctx.mctx().silent == 0 {
         let takes_names = takes_names(chk, e);
         if chk.ctx.follows_lean_caches() && takes_names
-            || chk.unfolds.is_some() && chk.ctx.follows_lean_fun_info()
+            || chk.counts.is_some() && chk.ctx.follows_lean_fun_info()
         {
             return meta_cache(chk, e, k);
         }

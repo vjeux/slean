@@ -19,6 +19,7 @@ use lean_types::lean::meta::basic::{
     InfoCacheKey, InfoCacheKeyApi as _, PostponedEntry, State, StateApi as _,
 };
 use lean_types::prelude::*;
+use slean_meta_arena::Counted;
 use slean_rt::containers::PersistentHashMapExt as _;
 
 type Counter = PersistentHashMap<Name, Nat>;
@@ -86,6 +87,26 @@ pub fn record_unfold_axiom(m: &mut MetaM<'_>, decl_name: Name) {
         let c = bump(d.unfold_axiom_counter(), decl_name);
         d.with_unfold_axiom_counter(c)
     });
+}
+
+/// `recordDefEqHeuristic declName`.
+fn record_def_eq_heuristic(m: &mut MetaM<'_>, decl_name: Name) {
+    modify_diag(m, |d| {
+        let c = bump(d.heuristic_counter(), decl_name);
+        d.with_heuristic_counter(c)
+    });
+}
+
+/// Adds what a native question counted to Meta's counters.
+pub(crate) fn record_counts(m: &mut MetaM<'_>, counts: Vec<(Counted, Name, u64)>) {
+    for (what, n, count) in counts {
+        for _ in 0..count {
+            match what {
+                Counted::Unfold => record_unfold(m, n.clone()),
+                Counted::DefEqHeuristic => record_def_eq_heuristic(m, n.clone()),
+            }
+        }
+    }
 }
 
 /// `recordSynthPendingFailure type`: with diagnostics on, the type's message (with its full
