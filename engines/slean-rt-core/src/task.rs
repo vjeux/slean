@@ -1342,7 +1342,6 @@ unsafe fn task_map_core_raw(
     sync: bool,
     keep_alive: bool,
 ) -> lean_obj_res {
-    crate::refs::note_spawn();
     let tell = crate::task_reads::telling();
     // SAFETY: O2, T3: the owned `f` and `t` move into a fresh task depending on `t`, or, without
     // a manager or for a `sync` map of a finished task, `f` is applied to `t`'s value at once.
@@ -1409,7 +1408,6 @@ unsafe fn task_bind_core_raw(
     sync: bool,
     keep_alive: bool,
 ) -> lean_obj_res {
-    crate::refs::note_spawn();
     let tell = crate::task_reads::telling();
     // SAFETY: as `lean_task_map_core`, with `bind`'s closure.
     unsafe {
@@ -1661,7 +1659,6 @@ impl Owned {
     /// [`lean_task_spawn_core`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn task_spawn_core(self, prio: u32, keep_alive: bool) -> Owned {
-        crate::refs::note_spawn();
         let Some(m) = tm() else {
             // no manager: the closure runs now
             return self.apply_unit().task_pure();

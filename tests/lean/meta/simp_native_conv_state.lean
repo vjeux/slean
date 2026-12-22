@@ -1,9 +1,7 @@
 /-!
 spec 027 FR27: `conv in pat`'s `pre` makes a goal for each occurrence and records it in its state
-(an `IO.Ref` in Lean's source). At the call's own local context the engine takes the closure's
-answer, the goals it made declared to the engine as Lean's metavariables; under the engine's
-binders it declines, and puts back what the closure changed before Meta runs the call again, or
-the conv replaces the goal with one that no longer exists ("unknown metavariable").
+(an `IO.Ref` in Lean's source). The engine takes the closure's answer, the goals it made declared to
+the engine as Lean's metavariables, at the call's own local context and under the engine's binders.
 -/
 
 example (a b : Nat) (h : b + a = 5) : a + b = 5 := by
