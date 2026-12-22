@@ -38,7 +38,8 @@ pub(crate) enum Tag {
     PiTyped,
     /// `fun x => body`: `a` = the `Lam` term, `b` = environment, `c` = substitution.
     Lam,
-    /// A constant: `a` = name, `b` = level list.
+    /// A constant: `a` = name, `b` = level list, `c` = [`HIDDEN`] for an `eagerReduce` its term
+    /// holds under metadata (0 for any other).
     Const,
     /// A free variable: `a` = its index in the local context.
     FVar,
@@ -55,6 +56,9 @@ pub(crate) enum Tag {
     /// `a` = the `Let` term, `b` = environment (trimmed to the term's support), `c` = substitution.
     Let,
 }
+
+/// The mark of an `eagerReduce` under metadata ([`Tag::Const`], spec 014 FR84).
+pub(crate) const HIDDEN: u32 = 1;
 
 /// A value node (20 bytes).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

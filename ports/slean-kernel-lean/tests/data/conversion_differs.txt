@@ -9,8 +9,6 @@ closed wrapped_against_bare_closed: reject
 closed wrapped_against_bare_open: reject
 closed wrapped_against_bare_sym_closed: reject
 closed wrapped_against_bare_sym_open: reject
-closed eager_argument_mdata: accept
-closed eager_head_mdata: accept
 lazy_delta wrapper_against_abbrev_closed: reject
 lazy_delta wrapper_against_abbrev_open: reject
 lazy_delta wrapper_against_abbrev_sym_closed: reject
