@@ -38,6 +38,7 @@ mod grammar_gen_pp;
 mod ide_smoke;
 mod incr_check;
 mod incr_lake;
+mod internal_names;
 mod ir;
 mod ir_fuzz;
 mod ir_ownership;
@@ -246,6 +247,7 @@ fn main() {
         Some("canary") => canary::run(args),
         Some("pre-push") => prepush::run(args),
         Some("push") => push::run(args),
+        Some("push-branch") => internal_names::push_branch(args),
         Some("merge-lines") => merge_lines::run(args),
         Some("upstream-audit") => upstream_audit::run(args),
         Some("stage5-ratchet") => stage5_ratchet::run(args),

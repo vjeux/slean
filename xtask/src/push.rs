@@ -539,6 +539,8 @@ pub fn push_until_landed(
 ) -> Result<String, String> {
     // The full checks, outside the lock.
     let mut checked_on = rebase(dir, remote)?;
+    // spec 004 FR72: an agent's commits and the lander's unions alike.
+    crate::internal_names::refuse(dir, &checked_on, "HEAD", "push")?;
     set_check_base(&checked_on);
     check(None)?;
     // The push lock, for the final step only.

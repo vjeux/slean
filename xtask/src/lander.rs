@@ -170,55 +170,6 @@ pub fn submit(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
-/// What the repository must never hold (AGENTS.md: no hostnames or internal links), checked in
-/// the lines a submission adds and in its commit messages, and over every tracked file
-/// (`the_repository_holds_nothing_internal`, all but the home-directory needle).
-/// (Spelled in pieces, so that this file's own lines don't hold them.)
-pub const INTERNAL_NEEDLES: &[&str] = &[
-    concat!("dev", "vm"),
-    concat!(".face", "book.com"),
-    concat!("/ho", "me/"),
-    concat!(".internal", "meta.com"),
-    concat!("fb", "source"),
-    concat!("fb", "code"),
-    concat!("fwd", "proxy"),
-    concat!("agent", "cloud"),
-    concat!("meta", "mate"),
-    concat!("sand", "castle"),
-    concat!("met", "armor"),
-];
-
-/// The internal hostnames and paths in a diff's added lines (`git diff -U0`) and in commit
-/// messages, one entry per hit (file, needle and the line).
-fn internal_hits(diff: &str, messages: &str) -> Vec<String> {
-    let mut hits = vec![];
-    let mut file = String::new();
-    for l in diff.lines() {
-        if let Some(f) = l.strip_prefix("+++ b/") {
-            file = f.to_string();
-            continue;
-        }
-        if l.starts_with("+++") || !l.starts_with('+') {
-            continue;
-        }
-        for n in INTERNAL_NEEDLES.iter().filter(|n| l.contains(*n)) {
-            hits.push(format!(
-                "{file}: {n:?} in {:?}",
-                slean_oracle::slean::truncate(l, 120)
-            ));
-        }
-    }
-    for l in messages.lines() {
-        for n in INTERNAL_NEEDLES.iter().filter(|n| l.contains(*n)) {
-            hits.push(format!(
-                "a commit message: {n:?} in {:?}",
-                slean_oracle::slean::truncate(l, 120)
-            ));
-        }
-    }
-    hits
-}
-
 /// Whole words (case-insensitive) that mark a commit as a bug fix requiring a `Sweep:` line
 /// naming the audited sibling sites (spec 006 FR14).
 const BUG_FIX_WORDS: &[&str] = &[
@@ -311,9 +262,38 @@ fn missing_soundness_commits(commits: &[(String, String)]) -> Vec<String> {
         .collect()
 }
 
-/// spec 004 FR32: this machine's local deny rules, `~/.config/slean/deny-terms.txt`.
+/// spec 004 FR32, FR72: this machine's list of refused terms: the file `SLEAN_DENY_TERMS` names, else
+/// `~/.config/slean/deny-terms.txt`. It is private: what it refuses is itself no public matter.
 pub fn deny_terms_path() -> PathBuf {
-    PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config/slean/deny-terms.txt")
+    match std::env::var_os("SLEAN_DENY_TERMS") {
+        Some(file) => PathBuf::from(file),
+        None => PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+            .join(".config/slean/deny-terms.txt"),
+    }
+}
+
+/// The term a test build refuses, in place of the machine's list.
+pub(crate) const TEST_TERM: &str = "zorbled";
+
+/// spec 004 FR72: the terms the commits of a push are checked for. `Err` when this machine has no list
+/// of them: what goes straight to GitHub is not pushed unchecked.
+pub(crate) fn refused_terms() -> Result<Vec<String>, String> {
+    if cfg!(test) {
+        return Ok(vec![TEST_TERM.to_string()]);
+    }
+    terms_of(&deny_terms_path())
+}
+
+/// The terms of the list at `path`, which must have some.
+fn terms_of(path: &Path) -> Result<Vec<String>, String> {
+    let terms = deny_terms(path);
+    if terms.is_empty() {
+        return Err(format!(
+            "no list of refused names at {} (SLEAN_DENY_TERMS names another file, spec 004 FR72)",
+            path.display()
+        ));
+    }
+    Ok(terms)
 }
 
 /// spec 004 FR32: the terms of a deny-rules file: its non-empty lines not starting with `#`,
@@ -403,18 +383,19 @@ pub fn deny_hits(
 
 /// spec 004 FR32: where the commits `base..tip` match this machine's deny rules (none without
 /// rules).
-fn range_deny_hits(
+pub(crate) fn range_deny_hits(
     dir: &Path,
     base: &str,
     tip: &str,
     branches: &[&str],
+    terms: &[String],
 ) -> Result<Vec<String>, String> {
     range_deny_hits_with(
         dir,
         base,
         tip,
         branches,
-        &deny_terms(&deny_terms_path()),
+        terms,
         crate::lean_src::STDLIB_DIGEST,
     )
 }
@@ -473,21 +454,38 @@ fn without_files_under(diff: &str, prefix: &str) -> String {
     out
 }
 
-/// spec 004 FR32: a branch matching a local deny rule leaves the queue without a record of its
-/// content (no `bounced/` copy, and the push log names only the rule's kind).
-fn drop_denied(dir: &Path, b: &Branch, hits: &[String]) {
+/// Why the public repository must not have branch `b`'s commits: they hold a refused term (spec 004 FR32,
+/// FR72), named by its places only. A branch git cannot be asked about stays: push asks again.
+pub(crate) fn refused(dir: &Path, b: &Branch, terms: &[String]) -> Option<String> {
+    let base = git(dir, &["merge-base", "origin/main", &b.tip])
+        .map(|(_, s)| s.trim().to_string())
+        .unwrap_or_default();
+    let land = format!("land/{}", b.holder);
+    match range_deny_hits(dir, &base, &b.tip, &[&land], terms) {
+        Ok(h) if !h.is_empty() => Some(format!("it holds a refused name at {}", h.join(", "))),
+        Ok(_) => None,
+        Err(e) => {
+            eprintln!("lander: land/{}'s names: {e}", b.holder);
+            None
+        }
+    }
+}
+
+/// spec 004 FR32, FR72: a [`refused`] branch leaves the queue without a record of its content (no
+/// `bounced/` copy, and the push log names only the kinds of rule).
+fn drop_refused(dir: &Path, b: &Branch, why: &str) {
     delete_land(dir, &b.holder, &b.tip);
     println!(
-        "lander: bounced land/{}: it matches a local deny rule at {}",
+        "lander: bounced land/{}: {}",
         b.holder,
-        hits.join(", ")
+        why.replace("\n  ", " | ")
     );
     crate::push::append_push_log(
         dir,
         "origin",
         &crate::push::auth_options(),
         &format!(
-            "lander: bounced {} [{}] (a local deny rule)",
+            "lander: bounced {} [{}] (a local deny rule or an internal name)",
             b.holder,
             &b.tip[..12.min(b.tip.len())]
         ),
@@ -496,12 +494,12 @@ fn drop_denied(dir: &Path, b: &Branch, hits: &[String]) {
 
 /// spec 004 FR19: what `cargo xtask submit` checks before it pushes, so that what would bounce
 /// at the lander is refused here, in seconds to minutes, instead of 40 minutes later (vjeux, Dec
-/// 13): no internal hostname or path in the added lines or the commit messages, then (unless the
+/// 13): no internal name in the added lines, new files' names or commit messages (FR72), then (unless the
 /// commits change only documentation, the lander's fast lane) the lander's own pre-push checks
 /// against the commits' base on main: fmt, build, spec-check, unsafe-report,
 /// byname-check, env-check and abi-verify. `--no-check` skips those (not the hostname
 /// check).
-fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), String> {
+pub(crate) fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), String> {
     let _ = git(
         dir,
         &[
@@ -519,14 +517,8 @@ fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), Str
     }
     let base = base.trim().to_string();
     let range = format!("{base}..HEAD");
-    let (_, diff) = git(dir, &["diff", "-U0", "--no-color", &range])?;
-    let (_, messages) = git(dir, &["log", "--format=%B", &range])?;
-    let hits = internal_hits(&diff, &messages);
-    if !hits.is_empty() {
-        return Err(format!(
-            "submit: refused, nothing pushed: the commits hold internal hostnames or paths (AGENTS.md):\n  {}",
-            hits.join("\n  ")
-        ));
+    if let Some(why) = unapproved(dir, &base, "HEAD") {
+        return Err(format!("submit: {why}"));
     }
     // spec 006 FR14: every non-documentation bug-fix commit must carry a `Sweep:` line naming
     // the sibling sites audited.
@@ -569,15 +561,23 @@ fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), Str
             missing.join("\n  ")
         ));
     }
-    // spec 004 FR32: this machine's local deny rules, over the same commits and the branch names.
-    let (_, current) = git(dir, &["rev-parse", "--abbrev-ref", "HEAD"])?;
-    let land = format!("land/{holder}");
-    let hits = range_deny_hits(dir, &base, "HEAD", &[&land, current.trim()])?;
-    if !hits.is_empty() {
-        return Err(format!(
-            "submit: refused, nothing pushed: the commits match a local deny rule (~/.config/slean/deny-terms.txt) at:\n  {}",
-            hits.join("\n  ")
-        ));
+    // spec 004 FR32, FR72: this machine's list of refused terms, over the same commits and the branch
+    // names. The lander has the list too: a machine without one says that it did not check.
+    match refused_terms() {
+        Err(why) => eprintln!(
+            "submit: NOT CHECKED for names the public repository must not have: {why}. The lander checks them, and drops the branch when it finds one."
+        ),
+        Ok(terms) => {
+            let (_, current) = git(dir, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+            let land = format!("land/{holder}");
+            let hits = range_deny_hits(dir, &base, "HEAD", &[&land, current.trim()], &terms)?;
+            if !hits.is_empty() {
+                return Err(format!(
+                    "submit: refused, nothing pushed: the commits hold names the public repository must not (spec 004 FR72; edit the line, or the message) at:\n  {}",
+                    hits.join("\n  ")
+                ));
+            }
+        }
     }
     if !pre_push {
         eprintln!("submit: --no-check: no pre-push checks");
@@ -608,10 +608,10 @@ fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), Str
     Ok(())
 }
 
-struct Branch {
-    holder: String,
-    tip: String,
-    time: u64,
+pub(crate) struct Branch {
+    pub(crate) holder: String,
+    pub(crate) tip: String,
+    pub(crate) time: u64,
 }
 
 fn ready(dir: &Path) -> Result<Vec<Branch>, String> {
@@ -1221,6 +1221,8 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
     let dir = std::env::current_dir().map_err(|e| e.to_string())?;
     commit_identity(&dir).map_err(|e| format!("lander: {e}"))?;
+    // spec 004 FR72: a machine without the list of refused names lands nothing.
+    let terms = refused_terms().map_err(|e| format!("lander: {e}"))?;
     // spec 004 FR19: target/lander-status.txt every 30 s, the lander-status branch on change.
     status_thread(dir.clone());
     let read_list = |name: &str| -> Vec<String> {
@@ -1256,21 +1258,15 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
                     .into_iter()
                     .filter(|b| !held.contains(&b.holder))
                     .collect();
-                // spec 004 FR32: a branch matching a local deny rule leaves the queue, unrecorded.
+                // spec 004 FR32, FR72: a branch the public repository must not have leaves the queue.
                 let set: Vec<Branch> = set
                     .into_iter()
                     .filter(|b| {
-                        let base = git(&dir, &["merge-base", "origin/main", &b.tip])
-                            .map(|(_, s)| s.trim().to_string())
-                            .unwrap_or_default();
-                        let land = format!("land/{}", b.holder);
-                        match range_deny_hits(&dir, &base, &b.tip, &[&land]) {
-                            Ok(h) if !h.is_empty() => {
-                                drop_denied(&dir, b, &h);
-                                false
-                            }
-                            _ => true,
+                        let why = refused(&dir, b, &terms);
+                        if let Some(why) = &why {
+                            drop_refused(&dir, b, why);
                         }
+                        why.is_none()
                     })
                     .collect();
                 if let Ok(mut s) = STATUS.lock() {
@@ -2001,12 +1997,17 @@ mod main_fault_tests {
         std::fs::create_dir_all(&dir).unwrap();
         let rules = dir.join("deny-terms.txt");
         assert!(super::deny_terms(&rules).is_empty());
+        // spec 004 FR72: no list, or an empty one, is an error for what pushes to GitHub.
+        assert!(super::terms_of(&rules).is_err());
+        std::fs::write(&rules, "# nothing yet\n").unwrap();
+        assert!(super::terms_of(&rules).is_err());
         std::fs::write(
             &rules,
             "# a comment\n\n  Secret_Codename_XYZ  \nother_dummy_term\n",
         )
         .unwrap();
         let terms = super::deny_terms(&rules);
+        assert_eq!(super::terms_of(&rules).as_ref(), Ok(&terms));
         assert_eq!(terms, ["secret_codename_xyz", "other_dummy_term"]);
         let diff = "diff --git a/src/a.rs b/src/a.rs\n--- a/src/a.rs\n+++ b/src/a.rs\n@@ -3,0 +4,2 @@\n+let ok = 1;\n+// SECRET_CODENAME_XYZ here\ndiff --git a/notes/other_dummy_term.md b/notes/other_dummy_term.md\n--- /dev/null\n+++ b/notes/other_dummy_term.md\n@@ -0,0 +1 @@\n+other_dummy_term\n";
         let names = "src/a.rs\nnotes/other_dummy_term.md\n";
@@ -2138,68 +2139,6 @@ mod main_fault_tests {
             ),
         ];
         assert!(super::missing_sweep_commits(&ok).is_empty());
-    }
-
-    /// spec 004 FR19: submit refuses internal hostnames and paths in added lines and commit
-    /// messages, not in removed lines or context (positive control: a clean diff passes).
-    #[test]
-    fn submissions_with_internal_hostnames_are_refused() {
-        let host = format!(
-            "{}1234{}",
-            super::INTERNAL_NEEDLES[0],
-            super::INTERNAL_NEEDLES[1]
-        );
-        let home = format!("{}someone/x", super::INTERNAL_NEEDLES[2]);
-        let diff = format!(
-            "diff --git a/perf/x.txt b/perf/x.txt\n--- a/perf/x.txt\n+++ b/perf/x.txt\n@@ -1 +1 @@\n-measured on {host}\n+measured on a quiet box\n"
-        );
-        assert!(super::internal_hits(&diff, "perf: a clean message").is_empty());
-        let added = format!("+++ b/perf/y.txt\n@@ -0,0 +1 @@\n+run at {home}\n");
-        let hits = super::internal_hits(&added, "");
-        assert_eq!(hits.len(), 1, "{hits:?}");
-        assert!(hits[0].starts_with("perf/y.txt: "), "{hits:?}");
-        let hits = super::internal_hits("", &format!("timings from {host}"));
-        assert_eq!(hits.len(), 2, "{hits:?}");
-        assert!(hits.iter().all(|h| h.starts_with("a commit message")));
-    }
-
-    /// spec 006 FR7: no tracked file holds an internal hostname or tool name: the needles of
-    /// [`super::INTERNAL_NEEDLES`] but the home-directory one, which public paths hold (GitHub's
-    /// runners, test fixtures). Positive control: the same search finds this test's own text. A
-    /// tree that isn't a git checkout skips.
-    #[test]
-    fn the_repository_holds_nothing_internal() {
-        let root = crate::util::repo_root();
-        let grep = |needles: &[&str]| {
-            let mut cmd = std::process::Command::new("git");
-            cmd.arg("-C").arg(&root).args(["grep", "-I", "-n", "-F"]);
-            for n in needles {
-                cmd.args(["-e", n]);
-            }
-            cmd.output().ok()
-        };
-        let Some(control) = grep(&["fn the_repository_holds_nothing_internal"]) else {
-            return;
-        };
-        if control.status.code() == Some(128) {
-            return;
-        }
-        assert!(
-            String::from_utf8_lossy(&control.stdout).contains("xtask/src/lander.rs"),
-            "the positive control found nothing: {}",
-            String::from_utf8_lossy(&control.stderr)
-        );
-        let needles: Vec<&str> = super::INTERNAL_NEEDLES
-            .iter()
-            .copied()
-            .filter(|n| !n.contains('/'))
-            .collect();
-        let o = grep(&needles).expect("git grep");
-        let out = String::from_utf8_lossy(&o.stdout);
-        assert!(
-            out.trim().is_empty(),
-            "internal names in tracked files (spec 006 FR7):\n{out}"
-        );
     }
 
     /// spec 004 FR19, spec 006 FR7: the commits the lander and push make themselves use the

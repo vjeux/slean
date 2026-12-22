@@ -1,10 +1,11 @@
 //! spec 004 FR51: the lander and `cargo xtask push` reach GitHub through a relay from a box that
 //! cannot (the post-merge OD, where github.com is refused). With `SLEAN_GIT_RELAY` naming a
-//! WhiteStick client (`whitestick '<command>'` runs one command on the relay machine, its stdin
-//! and stdout forwarded both ways), the repository's `origin` is the relay's bare mirror of GitHub
+//! relay client (`<client> '<command>'` runs one command on the relay machine, its stdin and
+//! stdout forwarded both ways), the repository's `origin` is the relay's bare mirror of GitHub
 //! (`SLEAN_GIT_RELAY_REPO`, by default `~/slean-relay/slean.git`), reached over git's `ext::`
-//! transport (`git remote set-url origin` to [`ext_url`], with `protocol.ext.allow=always`; the relay client runs without the box's proxy variables), and
-//! the network commands to `origin` keep GitHub's meaning:
+//! transport (`git remote set-url origin` to `ext::env <-u each proxy variable> <client> --timeout
+//! 600 -- %S% <mirror>`, with `protocol.ext.allow=always`: the client runs without the box's proxy
+//! variables), and the network commands to `origin` keep GitHub's meaning:
 //! - `ls-remote` runs on the relay, against GitHub;
 //! - `fetch` first has the mirror take every branch GitHub has, then fetches from the mirror;
 //! - `push` sends the commits to the mirror (under `refs/relay/`), then the relay pushes them to
@@ -36,14 +37,6 @@ fn relay() -> Option<(String, String)> {
 /// The proxy variables the relay client must not see: it reaches its relay through the proxy its
 /// own configuration names, and the box's `https_proxy` (for cargo) refuses that destination.
 const PROXY_VARS: [&str; 4] = ["https_proxy", "HTTPS_PROXY", "http_proxy", "HTTP_PROXY"];
-
-/// `origin`'s URL through the relay: git's `ext::` transport runs the relay client, without the
-/// proxy variables ([`PROXY_VARS`], through `env -u`), with the service (`git-upload-pack` or
-/// `git-receive-pack`) and the mirror as its one command (`% ` is a space inside an argument).
-pub fn ext_url(bin: &str, repo: &str) -> String {
-    let unset: String = PROXY_VARS.iter().map(|v| format!(" -u {v}")).collect();
-    format!("ext::env{unset} {bin} --timeout {TIMEOUT} -- %S% {repo}")
-}
 
 /// A git command's outcome: whether it succeeded, its stdout, its stderr.
 pub(crate) type Outcome = (bool, String, String);
@@ -338,15 +331,10 @@ fn quoted(args: &[&str]) -> String {
 mod tests {
     use super::*;
 
-    /// spec 004 FR51: `origin`'s URL through the relay names the service and the mirror as one
-    /// command, and a relay command's arguments reach its shell as they are (a refspec's `*`
+    /// spec 004 FR51: a relay command's arguments reach its shell as they are (a refspec's `*`
     /// unexpanded, a quote kept).
     #[test]
     fn relay_commands_keep_their_arguments() {
-        assert_eq!(
-            ext_url("/w/whitestick", "~/m.git"),
-            "ext::env -u https_proxy -u HTTPS_PROXY -u http_proxy -u HTTP_PROXY /w/whitestick --timeout 600 -- %S% ~/m.git"
-        );
         assert_eq!(
             quoted(&["-q", "+refs/heads/*:refs/heads/*", "it's"]),
             r"'-q' '+refs/heads/*:refs/heads/*' 'it'\''s'"
