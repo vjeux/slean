@@ -26,8 +26,7 @@
 //! A region is kept (its log stays for the regions around it) when it made little, when its
 //! result is a closure or a neutral term over what it made, after an error, or when it did
 //! something the log cannot undo (a free variable still in
-//! scope, or a free variable of a local declaration from before it that it opened and that is
-//! still in scope): then none of the regions around it rolls back either. `debug_assertions` builds check
+//! scope): then none of the regions around it rolls back either. `debug_assertions` builds check
 //! after each rollback that no table, cache, memo or node names a value, environment or
 //! substitution past the arenas ([`Vk::verify_after_rollback`]).
 
@@ -106,8 +105,6 @@ pub(super) enum Undo {
     Delta(NameId, LevelsId),
     Rule(NameId, u32, LevelsId),
     Collapsed(u32, u32),
-    /// A local declaration pushed on `canon`'s list for its type and value.
-    Canon(V, V),
 }
 
 /// A region's result, kept across its rollback.
@@ -202,9 +199,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             && (self.vals.len() - m.vals as usize >= region_min()
                 || self.big_bytes.saturating_sub(m.big_bytes) >= REGION_BIG_MIN)
             && !kept
-            && !self.in_scope[m.lctx as usize..].iter().any(|&b| b)
-            // A free variable in scope that the region made (a local declaration from before it,
-            // opened again in it): its value would go.
+            // A free variable in scope that the region made: its value would go.
             && !self.scope.iter().any(|v| v.0 >= m.vals)
             && let Some(c) = self.carry(v, &m)
             && let Some(memos) = self.carry_memos(&m)
@@ -387,7 +382,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             crate::alloc::trim_system_heap();
         }
         self.lctx.truncate(m.lctx as usize);
-        self.in_scope.truncate(m.lctx as usize);
         // Each rollback of a small session, and every 256th past it, is checked.
         #[cfg(debug_assertions)]
         if self.vals.len() < 1 << 16 || self.region_rollbacks % 256 == 0 {
@@ -441,8 +435,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 .collapsed
                 .get(&(v, e))
                 .is_some_and(|r| v >= bv || e >= be || r.0 >= be),
-            // Undone whole.
-            Undo::Canon(..) => false,
         }
     }
 
@@ -553,15 +545,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     self.collapsed.remove(&(v, e));
                 }
             }
-            Undo::Canon(ty, val) => {
-                // The local declaration pushed is the region's: the local context goes back.
-                if let Some(list) = self.canon.get_mut(&(ty, val)) {
-                    list.pop();
-                    if list.is_empty() {
-                        self.canon.remove(&(ty, val));
-                    }
-                }
-            }
         }
     }
 
@@ -637,11 +620,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         for &v in &self.scope {
             val(v, "the scope");
             let n = self.vals[v.0 as usize];
-            assert!(
-                n.tag == Tag::FVar && self.in_scope[n.a as usize],
-                "the scope's free variable {}",
-                v.0
-            );
+            assert!(n.tag == Tag::FVar, "the scope's free variable {}", v.0);
         }
         for (&(_, en, s), &v) in self.eval_memo.entries() {
             env(en, "the evaluation memo");
@@ -706,14 +685,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             val(V::of_field(v), "the collapsed environments");
             env(e, "the collapsed environments");
             env(r.0, "the collapsed environments");
-        }
-        for (&(ty, v), list) in &self.canon {
-            val(ty, "the local declarations by value");
-            val(v, "the local declarations by value");
-            assert!(
-                list.iter().all(|&i| i < nl),
-                "the local declarations by value"
-            );
         }
         for &s in self.sub_index.values() {
             sub(s, "the substitution index");

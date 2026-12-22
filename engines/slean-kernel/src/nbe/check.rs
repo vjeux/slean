@@ -73,8 +73,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// and `Err`). When the body does not read the binder, passes the placeholder (`w.dummy`) so
     /// no local is opened or closed.
     ///
-    /// Scoped API prevents closing a binder variable before body type inference finishes, which
-    /// otherwise let inner binders of the same domain reuse the same canonical `FVar` (spec 014
+    /// Scoped API prevents closing a binder variable before body type inference finishes (spec 014
     /// FR20).
     #[inline(always)]
     pub(super) fn with_binder_var<T>(
@@ -138,7 +137,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Tag::App => self.check_app_v(v),
             Tag::Lam => self.check_lam_v(v),
             Tag::Pi => self.check_pi_v(v),
-            Tag::Let => self.check_let_v(v),
+            Tag::Let => self.let_type(v, false),
             Tag::Proj => {
                 let (s, i, x) = (NameId(n.a), n.b, V::of_field(n.c));
                 self.ensure_const(s)?;
@@ -419,10 +418,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(self.mk_sort(l))
     }
 
-    /// The `let` value `v`: its type a type, its value of that type, its body checked with the
-    /// variable free and bound to the value (as Lean's kernel checks it).
+    /// The type of the `let` value `v` (Lean's `infer_let`): its type a type and its value of that type,
+    /// unless `infer_only`; its body's type under a new variable bound to the value, which it may name.
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
-    fn check_let_v(&mut self, v: V) -> R<V> {
+    pub(super) fn let_type(&mut self, v: V, infer_only: bool) -> R<V> {
         let n = self.node(v);
         let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
         let Shape::Let(t, val) = self.ex(e).shape() else {
@@ -430,19 +429,21 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         };
         let (name, b) = (self.st.binder_name(e), self.st.let_body(e));
         let tv = self.eval(t, env, sub)?;
-        let s = self.check_v(tv)?;
-        if let Err(err) = self.ensure_sort(s) {
-            return self.type_expected_value(err, tv);
-        }
         let vv = self.eval(val, env, sub)?;
-        let vt = self.check_v(vv)?;
-        if vt != tv && !self.def_eq(vt, tv)? {
-            let msg = format!("let-declaration type mismatch '{}'", self.name_str(name));
-            return self.query_reject(&msg, |k, rb| {
-                let given = k.term_of(vt, rb)?;
-                let expected = k.term_of(tv, rb)?;
-                Ok(crate::error::Detail::LetTypeMismatch(name, given, expected))
-            });
+        if !infer_only {
+            let s = self.check_v(tv)?;
+            if let Err(err) = self.ensure_sort(s) {
+                return self.type_expected_value(err, tv);
+            }
+            let vt = self.check_v(vv)?;
+            if vt != tv && !self.def_eq(vt, tv)? {
+                let msg = format!("let-declaration type mismatch '{}'", self.name_str(name));
+                return self.query_reject(&msg, |k, rb| {
+                    let given = k.term_of(vt, rb)?;
+                    let expected = k.term_of(tv, rb)?;
+                    Ok(crate::error::Detail::LetTypeMismatch(name, given, expected))
+                });
+            }
         }
         self.with_local(tv, vv, |k, x| {
             let i = k.node(x).a as usize;
@@ -450,7 +451,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             k.lctx[i].bi = BinderInfo::Default;
             let env2 = k.push(env, x);
             let bv = k.eval(b, env2, sub)?;
-            k.check_v(bv)
+            if infer_only {
+                k.type_of(bv)
+            } else {
+                k.check_v(bv)
+            }
         })
     }
 

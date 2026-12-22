@@ -6,14 +6,12 @@
 //! closures for binders, so beta reduction is an environment push and universe
 //! instantiation is a substitution carried by the closure. Values, environments and
 //! substitutions are hash-consed per worker, so the same computation is the same id, and
-//! weak head normal forms and types are memoized on values. A worker keeps its values from
-//! one declaration to the next (a session): declarations are checked in increasing order,
-//! and every fact about a value stays true in later declarations.
+//! weak head normal forms and types are memoized on values, for one declaration's check (a
+//! session): the next starts from an empty state, as Lean's does (spec 014 FR85).
 //!
 //! The design follows the fastest kernels of the Lean Kernel Arena: nano-lean (Stephen
 //! Diehl, MIT) and Gruszka (jasisz, MIT/Apache-2.0), whose documentation describes the
-//! value representation, sessions and canonical free variables used here; no code is
-//! copied from them.
+//! value representation used here; no code is copied from them.
 
 #![deny(clippy::indexing_slicing)] // spec 014 FR82: an index the kernel reads from its input is checked
 
@@ -776,15 +774,12 @@ pub(crate) struct Vk<
     lparams: FxHashMap<NameId, LevelsId>,
     // Free variables.
     lctx: Vec<LocalDecl>,
-    in_scope: Vec<bool>,
     /// The free variables in scope, innermost last.
     scope: Vec<V>,
     /// Steps left to the innermost [`Vk::probe`] (`u64::MAX` outside one), and whether
     /// one ran out.
     budget: u64,
     budget_hit: bool,
-    /// Free variables by type and value, for reuse by binders not in scope.
-    canon: FxHashMap<(V, V), SmallVec<[u32; 2]>>,
     // Memos.
     eval_memo: MemoMap<MemoKey, V>,
     /// Open evaluations ([`eval::EVAL_OPEN`] direct-mapped entries: term, environment,
@@ -1219,11 +1214,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             sub_args: Vec::new(),
             lparams: FxHashMap::default(),
             lctx: Vec::new(),
-            in_scope: Vec::new(),
             scope: Vec::new(),
             budget: u64::MAX,
             budget_hit: false,
-            canon: FxHashMap::default(),
             eval_memo: b.memos.eval,
             eval_open: b.eval_open,
             eval_closed: b.eval_closed,
@@ -1435,11 +1428,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // By the constant's name, and another session's constant of the name may have others.
         self.lparams.clear();
         self.lctx.clear();
-        self.in_scope.clear();
         self.scope.clear();
         self.budget = u64::MAX;
         self.budget_hit = false;
-        self.canon.clear();
         self.dirty[D_EVAL_OPEN].clear(&mut self.eval_open[..], |e| e.0 = u32::MAX);
         self.dirty[D_EVAL_CLOSED].clear(&mut self.eval_closed[..], |e| e.0 = u32::MAX);
         self.dirty[D_INST].clear(&mut self.inst_cache[..], |e| e.0 = u32::MAX);
@@ -1539,7 +1530,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         vec(&mut self.big_nats, 1 << 10);
         vec(&mut self.big_hashes, 1 << 10);
         vec(&mut self.lctx, 1 << 10);
-        vec(&mut self.in_scope, 1 << 10);
         vec(&mut self.scope, 1 << 10);
         vec(&mut self.undo, 1 << 12);
         if self.big_index.capacity() > 1 << 18 {
@@ -1547,7 +1537,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let entries = self.session / 4;
         map(&mut self.collapsed, entries);
-        map(&mut self.canon, entries);
         map(&mut self.const_ty, entries);
         map(&mut self.pi_typed_ty, entries);
         map(&mut self.delta, entries);
@@ -1655,7 +1644,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + self.same_terms.bytes()
             + self.cheap_core.bytes()
             + map(&self.sub_index)
-            + map(&self.canon)
             + map(&self.support_memo)
             + map(&self.support_local)
             + map(&self.wide_of)
@@ -1718,7 +1706,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             ("same-terms", self.same_terms.bytes()),
             ("whnf-core-cheap", self.cheap_core.bytes()),
             ("subst", map(&self.sub_index)),
-            ("canon", map(&self.canon)),
             ("support", map(&self.support_memo)),
             ("support-local", map(&self.support_local)),
             ("wide", map(&self.wide_of)),
@@ -3281,25 +3268,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         r
     }
 
-    /// A free variable of type `ty` (and value `val` for a `let`) not in scope: an earlier
-    /// one of the same type and value when there is one, so that its memos are found again.
-    /// Close it with [`Vk::close`] (prefer [`Vk::with_local`] for single-variable scopes).
+    /// A free variable of type `ty` (and value `val` for a `let`), a new one each time, as Lean's
+    /// kernel makes one for each binder it goes under (`mk_local_decl` with a fresh name): nothing
+    /// found about another variable answers for it (spec 014 FR85). Close it with [`Vk::close`]
+    /// (prefer [`Vk::with_local`] for single-variable scopes).
     fn open_local(&mut self, ty: V, val: V) -> V {
-        let fv = self.open_local_inner(ty, val);
-        self.scope.push(fv);
-        fv
-    }
-
-    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
-    fn open_local_inner(&mut self, ty: V, val: V) -> V {
-        if let Some(list) = self.canon.get(&(ty, val)) {
-            for &i in list {
-                if !self.in_scope[i as usize] {
-                    self.in_scope[i as usize] = true;
-                    return self.mk_fvar(i);
-                }
-            }
-        }
         let i = self.lctx.len() as u32;
         self.lctx.push(LocalDecl {
             ty,
@@ -3307,19 +3280,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             name: NameId::ANONYMOUS,
             bi: BinderInfo::Default,
         });
-        self.in_scope.push(true);
-        self.canon.entry((ty, val)).or_default().push(i);
-        self.log(region::Undo::Canon(ty, val));
-        self.mk_fvar(i)
+        let fv = self.mk_fvar(i);
+        self.scope.push(fv);
+        fv
     }
 
-    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn close(&mut self, fv: V) {
-        let n = self.node(fv);
-        debug_assert_eq!(n.tag, Tag::FVar);
+        debug_assert_eq!(self.tag(fv), Tag::FVar);
         debug_assert_eq!(self.scope.last(), Some(&fv), "locals close in order");
         self.scope.pop();
-        self.in_scope[n.a as usize] = false;
     }
 
     /// The steps counted so far in this check.

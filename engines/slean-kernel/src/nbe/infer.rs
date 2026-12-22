@@ -198,11 +198,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let xt = self.type_of(x)?;
                 self.proj_type(NameId(n.a), n.b, x, xt)?
             }
-            // spec 014 DEC-21: a `let`'s type is its body's, the variable bound to its value.
-            Tag::Let => {
-                let b = self.zeta(v)?;
-                self.type_of(b)?
-            }
+            Tag::Let => self.let_type(v, true)?,
             Tag::App => {
                 let t = self.type_of(V::of_field(n.a))?;
                 let args = self.args(v);

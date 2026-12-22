@@ -1300,6 +1300,13 @@ fn a_verdict_depends_on_the_declaration_s_own_history_alone() {
     });
 }
 
+/// spec 014 FR85: a binder entered again has a new variable, as in Lean's kernel: what was found about
+/// the body under the last one (a pair equal, a projection reduced in full) does not answer for it.
+#[test]
+fn a_binder_entered_again_has_a_new_variable() {
+    verdicts_are_lean_s("binders");
+}
+
 /// spec 014 FR85: one theorem given to the kernel again and again gets one verdict, though it names a
 /// constant whose value takes thousands of steps (kept from the third check on, the value's fields
 /// were no longer as the constant's definition writes them, and the comparison failed).
