@@ -145,11 +145,11 @@ pub(crate) fn stop_at_start() -> Option<&'static str> {
 
 /// What bounds the check about to start: the scope's heartbeats, counted in slean-kernel's steps, and
 /// what `check_system` asks.
-pub(crate) fn limits() -> slean_kernel::nbe::Limits {
+pub(crate) fn limits() -> slean_kernel::nbe::Limits<'static> {
     let unlimited = slean_kernel::nbe::Limits::default();
     slean_kernel::nbe::Limits {
         steps: heartbeat_budget().map(|h| h as u64),
-        stop: Some(|| stop_after(MEMORY_EVERY)),
+        stop: Some(&|| stop_after(MEMORY_EVERY)),
         poll_every: match slean_rt::init::memory_limit() {
             Some(_) => MEMORY_EVERY,
             None => unlimited.poll_every,

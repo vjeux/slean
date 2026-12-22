@@ -108,12 +108,7 @@ pub fn check_export(
 ) -> Result<usize, crate::CheckError> {
     use slean_term::Terms as _;
     let threads = run.threads.max(1);
-    let slean_olean::ndjson::Export {
-        store,
-        decls,
-        names_only_earlier,
-        ..
-    } = export;
+    let slean_olean::ndjson::Export { store, decls, .. } = export;
     let t1 = std::time::Instant::now();
     let opts = crate::CheckOptions {
         threads,
@@ -123,7 +118,6 @@ pub fn check_export(
         keep_going: false,
         theorem_values: None,
         session_budget: None,
-        names_only_earlier,
     };
     // The store's expression index is built beside the workers, on a helper the process's thread
     // budget lends (spec 010 FR58), else first: a lookup before it is done waits for it.
