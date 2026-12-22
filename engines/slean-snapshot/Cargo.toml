@@ -1,0 +1,10 @@
+[package]
+name = "slean-snapshot"
+description = "The client of slean's proof-state snapshot RPC (spec 032) and `slean verify-batch`'s input handling (spec 033)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde_json = { workspace = true }

@@ -1,0 +1,81 @@
+name = 5\n	1		error: lakefile.toml:1:7: key name: expected string
+name = "x"\nversion = "1.2"\n	1		error: lakefile.toml:2:10: invalid version core: incorrect number of components: got 2, expected 3
+name = "x"\nversion = "1.2.x"\n	1		error: lakefile.toml:2:10: invalid version core: invalid patch version: expected numeral, got 'x'
+name = "x"\nversion = "1.2.3-"\n	1		error: lakefile.toml:2:10: invalid version: '-' suffix cannot be empty
+name = "x"\nversion = "1.2.3 foo"\n	1		error: lakefile.toml:2:10: unexpected characters at end of version:  foo
+name = "x"\nbuildType = "fast"\n	1		error: lakefile.toml:2:12: expected one of 'debug', 'relWithDebInfo', 'minSizeRel', 'release'
+name = "x"\nbackend = "js"\n	1		error: lakefile.toml:2:10: expected one of 'c', 'llvm', or 'default'
+name = "x"\nleanOptions = 5\n	1		error: lakefile.toml:2:14: expected array or table
+name = "x"\nleanOptions = [["a"]]\n	1		error: lakefile.toml:2:15: expected array of size 2
+name = "x"\nleanOptions = {a = 1.5}\n	1		error: lakefile.toml:2:19: expected string, boolean, or nonnegative integer
+name = "x"\nmoreLeanArgs = "x"\n	1		error: lakefile.toml:2:15: expected array
+name = "x"\nmoreLeanArgs = [1]\n	1		error: lakefile.toml:2:16: expected string
+name = "x"\nprecompileModules = "yes"\n	1		error: lakefile.toml:2:20: expected boolean
+name = "x"\nextraDepTargets = ["a-b"]\n	1		error: lakefile.toml:2:19: expected name
+name = "x"\n[[lean_lib]]\nname = "A"\nglobs = ["A.**"]\n	0		info: x: no previous manifest, creating one from scratch\ninfo: toolchain not updated; no toolchain information found
+name = "x"\n[[lean_lib]]\nname = "A"\nroots = [1]\n	1		error: lakefile.toml:4:9: expected string
+name = "x"\n[[lean_lib]]\nname = "A"\nneeds = [""]\n	1		error: lakefile.toml:4:9: ill-formed target: empty string
+name = "x"\n[[lean_lib]]\nname = "A"\nneeds = ["a/b/c"]\n	1		error: lakefile.toml:4:9: ill-formed target: too many '/'
+name = "x"\n[[lean_lib]]\nname = "A"\n[[lean_lib]]\nname = "A"\n	1		error: lakefile.toml:4:0: x: target 'A' was already defined as a 'lean_lib', but then redefined as a 'lean_lib'
+name = "x"\n[[lean_exe]]\nname = "a"\n[[lean_exe]]\nname = "b"\nroot = "a"\n	1		error: lakefile.toml:4:0: x: executable 'b' has the same root module 'a' as executable 'a'
+name = "x"\n[[require]]\nname = 3\n	1		error: lakefile.toml:3:7: key name: expected string
+name = "x"\n[[require]]\nname = "d"\ngit = 5\n	1		error: lakefile.toml:4:6: expected string or table
+name = "x"\n[[require]]\nname = "d"\nsource = {type = "svn"}\n	1		error: lakefile.toml:4:17: key source: expected one of 'path' or 'git'
+name = "x"\nversionTags = "v*"\n	1		error: lakefile.toml:2:14: expected string pattern
+name = "x"\nversionTags = {preset = "nope"}\n	1		error: lakefile.toml:2:14: unknown preset 'nope'
+name = "x"\ndefaultTargets = "A"\n	1		error: lakefile.toml:2:17: expected array
+lean_lib = 5\nname = "x"\n	1		error: lakefile.toml:1:11: expected array
+name = "x"\nplatformIndependent = 1\n	1		error: lakefile.toml:2:22: expected boolean
+name = "x"\nreleaseRepo = 1\n	1		error: lakefile.toml:2:14: expected string
+name = "x"\n[[lean_lib]]\nname = "A"\ndefaultFacets = [1]\n	1		error: lakefile.toml:4:17: expected string
+name = "x"\n[[lean_lib]]\nname = "A"\n[[lean_exe]]\nname = "A"\n	1		error: lakefile.toml:4:0: x: target 'A' was already defined as a 'lean_lib', but then redefined as a 'lean_exe'
+name = "x"\nleanOptions = [{name = "a"}]\n	1		error: lakefile.toml:2:15: missing required key: value
+name = \n	1		error: lakefile.toml:1:7: error: unexpected '\n'; expected 'false', 'true', array, date-time, float, inline-table, integer or string\n
+name = "x"\n[lean_lib\n	1		error: lakefile.toml:2:9: error: unexpected '\n'; expected ']'\n
+name = "x"\nfoo = [1, "a"\n	1		error: lakefile.toml:3:0: error: unexpected end of input; expected ']'\n
+name = 'x\n	1		error: lakefile.toml:1:9: error: unexpected '\n'; expected string\n
+name = "x"\n= 5\n	1		error: lakefile.toml:2:0: error: expected end of input\n
+name = "\\u00"\n	1		error: lakefile.toml:1:12: error: invalid hexadecimal numeral; expected string\n
+name = "x" y = 1\n	1		error: lakefile.toml:1:11: error: expected end of input\n
+name = "x"\nname = "y"\n	1		error: lakefile.toml:2:0: error: cannot redefine value key `name`\n
+name = "x"\n[a]\nb = 1\n[a]\nc = 2\n	1		error: lakefile.toml:4:1: error: cannot redefine table key `a`\n
+name = "x"\na = 1\na.b = 2\n	1		error: lakefile.toml:3:0: error: cannot redefine value key `a`\n
+name = "\\uD800"\n	1		error: lakefile.toml:1:7: error: invalid unicode escape `D800`\n
+name = "x"\nd = 1979-02-30\n	1		error: lakefile.toml:2:4: error: invalid date-time\n
+name = "x"\nt = {a = 1, a = 2}\n	1		error: lakefile.toml:2:12: error: cannot redefine key `a`\n
+name = "x"\n[a]\nx = 1\nx = 2\ny = 3\n[b]\nz = 1\nz = 2\n	1		error: lakefile.toml:4:0: error: cannot redefine value key `a.x`\n\nerror: lakefile.toml:8:0: error: cannot redefine value key `b.z`\n
+name = "x"\nversion = 1\nbuildType = 2\n[[lean_lib]]\nname = 3\n	1		error: lakefile.toml:2:10: expected string\nerror: lakefile.toml:3:12: expected string\nerror: lakefile.toml:5:7: key name: expected string
+name = "x"\n[[lean_lib]]\nroots = ["A"]\n	1		error: lakefile.toml:1:0: missing required key: name
+name = "x"\n[[require]]\ngit = "u"\n	1		error: lakefile.toml:2:0: missing required key: name
+name = "x"\nfoo = 1\n[[lean_lib]]\nname = "A"\nbar = 2\n	0		info: x: no previous manifest, creating one from scratch\ninfo: toolchain not updated; no toolchain information found
+name = "x"\nleanOptions = {a.b = true, c = 5}\n	0		info: x: no previous manifest, creating one from scratch\ninfo: toolchain not updated; no toolchain information found
+name = "x"\nrequire = 5\n	1		error: lakefile.toml:2:10: expected array
+name = "x"\n[[require]]\nname = "d"\nversion = "1.2"\n	1		error: lakefile.toml:4:10: invalid dependency version constraint: invalid version range: bare versions are not supported; if you want to pin a specific version, use '=' before the full version; otherwise, use '≥' to support it and future versions
+name = "x"\n[[input_file]]\nname = "f"\n	0		info: x: no previous manifest, creating one from scratch\ninfo: toolchain not updated; no toolchain information found
+[[lean_lib]]\nname = "A"\n	1		error: lakefile.toml:1:0: missing required key: name
+name = ""\n	0		info: : no previous manifest, creating one from scratch\ninfo: toolchain not updated; no toolchain information found
+name = "x"\r\n[[lean_lib]]\r\nname = 5\r\n\n	1		error: lakefile.toml:3:7: key name: expected string
+description = "\xc3\xa9"\nversion = 5\nname = "x"\n	1		error: lakefile.toml:2:10: expected string
+name = "x"\nt = {a = "\xc3\xa9", b = 1.5x}\n	1		error: lakefile.toml:2:21: error: unexpected 'x'; expected '}'\n
+name = "x"\nleanOptions = [["a", 1], ["b", -1]]\n	1		error: lakefile.toml:2:31: expected string, boolean, or nonnegative integer
+name = "x"\nmoreServerOptions = 5\nweakLeanArgs = [1]\n	1		error: lakefile.toml:2:20: expected array or table\nerror: lakefile.toml:3:16: expected string
+name = "x"\n[[lean_exe]]\nname = "e"\nroot = 5\n[[lean_exe]]\nname = "f"\nsupportInterpreter = "yes"\n	1		error: lakefile.toml:4:7: expected string\nerror: lakefile.toml:7:21: expected boolean
+name = "x"\n[[lean_lib]]\nname = "A"\nglobs = [5]\nprecompileModules = 1\n	1		error: lakefile.toml:4:9: expected string\nerror: lakefile.toml:5:20: expected boolean
+name = "x"\n[[input_dir]]\nname = "d"\npath = "x"\nfilter = 5\n	1		error: lakefile.toml:5:9: expected file path pattern
+name = "x"\n[[lean_lib]]\nname = "A"\nneeds = ["@a/b", "+c"]\n	0		info: x: no previous manifest, creating one from scratch\ninfo: toolchain not updated; no toolchain information found
+name = "x"\ntestDriver = 5\nlintDriver = 6\n	1		error: lakefile.toml:2:13: expected string\nerror: lakefile.toml:3:13: expected string
+name = "x"\nversionTags = {startsWith = 5}\n	1		error: lakefile.toml:2:28: key startsWith: expected string
+name = "x"\nreservoir = 5\n	1		error: lakefile.toml:2:12: expected boolean
+name = "x"\nkeywords = "a"\n	1		error: lakefile.toml:2:11: expected array
+name = "x"\n[[require]]\nname = "d"\nsource = {type = "git"}\n	1		error: lakefile.toml:4:9: key source: missing required key: url
+name = "x"\n[[require]]\nname = "d"\nsource = {type = "path"}\n	1		error: lakefile.toml:1:0: key source: missing required key: dir
+name = "x"\n[[require]]\nname = "d"\npath = 5\n	1		error: lakefile.toml:4:7: key path: expected string
+name = "x"\n[[require]]\nname = "d"\ngit = {url = 5}\n	1		error: lakefile.toml:4:13: key url: expected string
+name = "x"\n[[require]]\nname = "d"\noptions = {a = 5}\n	1		error: lakefile.toml:4:15: expected string
+name = "x"\n[[require]]\nname = "d"\nscope = 5\nrev = 6\n	1		error: lakefile.toml:5:6: expected string\nerror: lakefile.toml:4:8: expected string
+name = "x"\ndefaultTargets = ["a", 5]\n	1		error: lakefile.toml:2:23: expected string
+name = "x"\n[[lean_lib]]\nname = "A"\nleanOptions = {pp.all = 1.5}\nmoreLeanArgs = "s"\n	1		error: lakefile.toml:4:24: expected string, boolean, or nonnegative integer\nerror: lakefile.toml:5:15: expected array
+name = "x"\nbackend = 5\nplatformIndependent = "no"\n	1		error: lakefile.toml:2:10: expected string\nerror: lakefile.toml:3:22: expected boolean
+name = "x"\n\n\n[[lean_lib]]\n\nname = "A"\n[[lean_lib]]\nname = "A"\n[[lean_exe]]\nname = "A"\n	1		error: lakefile.toml:7:0: x: target 'A' was already defined as a 'lean_lib', but then redefined as a 'lean_lib'\nerror: lakefile.toml:9:0: x: target 'A' was already defined as a 'lean_lib', but then redefined as a 'lean_exe'
+1 = 2\n	1		error: lakefile.toml:1:0: missing required key: name
+"name" = "x"\n"lean_lib" = [{name = 5}]\n	1		error: lakefile.toml:2:22: key name: expected string

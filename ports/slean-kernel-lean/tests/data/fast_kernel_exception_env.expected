@@ -1,0 +1,12 @@
+fast_kernel_exception_env.lean:9:0: error: (kernel) application type mismatch
+  Nat.succ (E2 → Nat)
+argument has type
+  Type
+but function has type
+  Nat → Nat
+fast_kernel_exception_env.lean:19:0: error: (kernel) application type mismatch
+  Nat.succ (E3 → Nat)
+argument has type
+  Type
+but function has type
+  Nat → Nat

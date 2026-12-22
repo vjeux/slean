@@ -1,0 +1,974 @@
+//! spec 031 FR66, spec 044 FR1: slean's `lake build` runs its modules' `lean` as sessions of a
+//! few long-lived worker processes (`lean --lake-worker`, slean-driver's lake_worker.rs), each
+//! running up to [`AT_ONCE`] modules at a time, rather than in a process of its own each: a module's
+//! command line, directory and the variables Lake sets for it go to a worker with room (a new one
+//! while fewer than the build's [`count`] slots allow) as one JSON line, and its exit code and
+//! outputs come back by its id. A worker that declines the request (its environment is not the one
+//! the request needs, an option changes the process: native plugins run in processes of their own,
+//! spec 044 FR12), dies or answers what is not an answer leaves the module to `lean` spawned as
+//! before. Lake's output is the same either way. A module's `lean` also runs in a lane of the
+//! machine's, which the builds running on it share (spec 031 FR104, [`machine_lanes`]).
+
+#![forbid(unsafe_code)]
+
+use slean_base::sync::{Condvar, Mutex};
+use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+#[path = "machine_lanes.rs"]
+mod machine_lanes;
+#[path = "schedule.rs"]
+pub mod schedule;
+
+/// What a module's `lean` did: as `IO.Process.output` reports it.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Ran {
+    pub exit: u32,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+}
+
+/// spec 031 FR125: whether a signal ends the build ([`abandon`]).
+static ENDING: AtomicBool = AtomicBool::new(false);
+
+/// spec 031 FR125: the processes running the build's modules, by id: its workers, and each `lean`
+/// it runs itself.
+static MODULE_PROCESSES: Mutex<BTreeSet<u32>> = Mutex::new(BTreeSet::new());
+
+/// One of [`MODULE_PROCESSES`], until it was waited for.
+pub(crate) struct ModuleProcess(u32);
+
+impl ModuleProcess {
+    pub(crate) fn new(pid: u32) -> ModuleProcess {
+        let mut all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
+        all.insert(pid);
+        ModuleProcess(pid)
+    }
+}
+
+impl Drop for ModuleProcess {
+    fn drop(&mut self) {
+        let mut all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
+        all.remove(&self.0);
+    }
+}
+
+/// Returns `true` iff `lean` resolves to the exact same binary file as this running `slean`/`lake`
+/// process (so `LEAN_OVERRIDE_LEAN` or another toolchain is never hijacked).
+pub fn is_own_binary(lean: &str) -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    let lean_path = std::path::Path::new(lean);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        if let (Ok(a), Ok(b)) = (std::fs::metadata(&exe), std::fs::metadata(lean_path)) {
+            return a.dev() == b.dev() && a.ino() == b.ino();
+        }
+    }
+    match (
+        std::fs::canonicalize(&exe),
+        std::fs::canonicalize(lean_path),
+    ) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
+/// The file a module's command line `args` builds.
+pub(crate) fn module_file(args: &[String]) -> &str {
+    let file = args.iter().find(|a| a.ends_with(".lean"));
+    file.map_or("", String::as_str)
+}
+
+/// spec 044 FR41: what a module's run gave whose worker died: it is not run again, since it had changed
+/// something outside.
+fn not_again() -> Ran {
+    let why = "slean: the process this module's run was in ended, after the run had changed files, started programs or used the network: it is not run again in this build";
+    Ran {
+        exit: 1,
+        stdout: Vec::new(),
+        stderr: why.as_bytes().to_vec(),
+    }
+}
+
+/// spec 031 FR125: a signal ends the build: from now on it starts nothing ([`wait_if_ending`]), and
+/// the processes running its modules are killed. Called once more right before the process ends,
+/// for one that was starting.
+#[cfg(unix)]
+pub fn abandon() {
+    use nix::sys::signal::{Signal, kill};
+    ENDING.store(true, Ordering::Release);
+    let all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
+    for &pid in all.iter() {
+        let _ = kill(nix::unistd::Pid::from_raw(pid as i32), Signal::SIGKILL);
+    }
+}
+
+/// spec 031 FR125: where a thread of the build about to start a module or a process stays once a
+/// signal ends the build, until the process does: a module waiting for a runner, one that a
+/// finishing module releases, one whose worker died of the same signal (the terminal's Ctrl-C),
+/// which would run in a `lean` of its own.
+fn wait_if_ending() {
+    while ENDING.load(Ordering::Acquire) {
+        std::thread::park();
+    }
+}
+
+/// spec 031 FR66: ends every worker once it answered what it runs, waits for it, and starts no
+/// more: the build's end (`lake`'s main returning, or `IO.Process.exit`), so that no worker outlives
+/// the build and the build's resource usage includes its workers'.
+pub fn shutdown() {
+    lean_runner::shutdown();
+    muxed::shutdown();
+}
+
+/// spec 044 DEC-8 / spec 031 FR66: dedicated OS runner pool for `Kind::Lean` module builds, so
+/// Lake jobs waiting for a slot or running an in-process `lean` session never hold a `TaskManager`
+/// worker (preventing pool starvation deadlocks at any `LEAN_NUM_THREADS >= 1`). A runner's module
+/// takes one of the build's slots ([`Slot`]) as a `lean` a job runs itself does.
+mod lean_runner {
+    use super::{Asker, Kind, Slot, count};
+    use slean_base::sync::{Condvar, Mutex};
+    use std::cmp::Ordering;
+    use std::collections::BinaryHeap;
+
+    type Job = Box<dyn FnOnce() + Send + 'static>;
+
+    struct Entry {
+        priority: u32,
+        seq: u64,
+        job: Job,
+    }
+
+    impl PartialEq for Entry {
+        fn eq(&self, other: &Self) -> bool {
+            self.priority == other.priority && self.seq == other.seq
+        }
+    }
+    impl Eq for Entry {}
+    impl PartialOrd for Entry {
+        fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+            Some(self.cmp(other))
+        }
+    }
+    impl Ord for Entry {
+        fn cmp(&self, other: &Self) -> Ordering {
+            self.priority
+                .cmp(&other.priority)
+                .then_with(|| other.seq.cmp(&self.seq))
+        }
+    }
+
+    struct State {
+        shutdown: bool,
+        seq: u64,
+        spawned: usize,
+        busy: usize,
+        queue: BinaryHeap<Entry>,
+        threads: Vec<std::thread::JoinHandle<()>>,
+    }
+
+    static STATE: Mutex<State> = Mutex::new(State {
+        shutdown: false,
+        seq: 0,
+        spawned: 0,
+        busy: 0,
+        queue: BinaryHeap::new(),
+        threads: Vec::new(),
+    });
+    static WAKE: Condvar = Condvar::new();
+
+    thread_local! {
+        static ON_RUNNER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    /// Whether the current thread is one of [`lean_runner`]'s dedicated `Kind::Lean` slots.
+    pub(super) fn on_runner() -> bool {
+        ON_RUNNER.with(|c| c.get())
+    }
+
+    /// Enqueues `job` to run on one of at most `count()` dedicated `Kind::Lean` runner threads,
+    /// prioritized by `priority` (highest first, FIFO among equals). Returns immediately without
+    /// blocking the caller's `TaskManager` worker.
+    pub(super) fn enqueue(priority: u32, job: Job) {
+        let limit = count().max(1);
+        let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+        let seq = st.seq;
+        st.seq += 1;
+        st.queue.push(Entry { priority, seq, job });
+        // Spawn a new runner lazily while demand exceeds idle runners and we are under `count()`.
+        let idle = st.spawned.saturating_sub(st.busy);
+        if st.queue.len() > idle && st.spawned < limit && !st.shutdown {
+            st.spawned += 1;
+            let idx = st.spawned;
+            let name = format!("lake-lean-{idx}");
+            match slean_rt::init::spawn_lean_thread_unbound(Some(&name), worker_loop) {
+                Ok(h) => st.threads.push(h),
+                Err(_) => {
+                    st.spawned -= 1;
+                    // Fallback: run directly on a fresh standard thread if `spawn_lean_thread` failed.
+                    if let Some(e) = st.queue.pop() {
+                        drop(st);
+                        (e.job)();
+                        return;
+                    }
+                }
+            }
+        }
+        WAKE.notify_one();
+    }
+
+    fn worker_loop() {
+        let state = || STATE.lock().unwrap_or_else(|e| e.into_inner());
+        loop {
+            let first = {
+                let mut st = state();
+                loop {
+                    if let Some(e) = st.queue.peek() {
+                        break e.priority;
+                    }
+                    if st.shutdown {
+                        return;
+                    }
+                    st = WAKE.wait(st).unwrap_or_else(|e| e.into_inner());
+                }
+            };
+            // The slot first: the module that then runs is the first one when it may start.
+            let _slot = Slot::take(Kind::Lean, first, Asker::Runner);
+            let entry = {
+                let mut st = state();
+                let e = st.queue.pop();
+                st.busy += usize::from(e.is_some());
+                e
+            };
+            let Some(entry) = entry else {
+                continue; // another runner took it
+            };
+            struct RunnerGuard;
+            impl Drop for RunnerGuard {
+                fn drop(&mut self) {
+                    ON_RUNNER.with(|c| c.set(false));
+                    let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+                    st.busy = st.busy.saturating_sub(1);
+                }
+            }
+            ON_RUNNER.with(|c| c.set(true));
+            let _guard = RunnerGuard;
+            super::wait_if_ending();
+            (entry.job)();
+        }
+    }
+
+    pub(super) fn shutdown() {
+        let threads = {
+            let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+            st.shutdown = true;
+            WAKE.notify_all();
+            std::mem::take(&mut st.threads)
+        };
+        for h in threads {
+            let _ = h.join();
+        }
+        let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+        st.shutdown = false;
+        st.spawned = 0;
+        st.busy = 0;
+    }
+}
+
+/// spec 044 DEC-8: enqueues a module build onto `lake_workers`'s dedicated `Kind::Lean` runner
+/// pool (bounded to `count()` threads, prioritized by `priority`), returning immediately so the
+/// calling `TaskManager` worker is never blocked waiting for a slot or running an in-process
+/// `lean` session.
+pub fn enqueue_lean_job(priority: u32, job: impl FnOnce() + Send + 'static) {
+    lean_runner::enqueue(priority, Box::new(job));
+}
+
+/// The build's processes of one kind running at once ([`Slot`]): at most `n`, the waiting asker with
+/// the highest priority taking the next free slot, the first to ask among equals. For
+/// [`Kind::Lean`], every module the build runs, whatever runs it: a session of this process or of a
+/// worker, a `lean` of its own.
+struct Slots {
+    /// The slots asked for so far (granted or waiting), each asker's turn among equals.
+    next: u64,
+    /// The slots granted and not yet freed.
+    running: u64,
+    /// Those of them granted to jobs ([`Asker::Job`]), whose `lean` is a process.
+    jobs: u64,
+    /// The askers waiting: their priority ([`schedule::current`], 0 for other processes than
+    /// modules' `lean`) and turn, the highest priority first, the earliest turn among equals.
+    waiting: std::collections::BinaryHeap<(u32, std::cmp::Reverse<u64>)>,
+}
+
+/// spec 031 FR66: the kinds of the build's external processes, each with slots of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// A module's `lean`, whatever runs it: [`count`] slots.
+    Lean = 0,
+    /// The others (the C compiler, the linker, `git`, `curl`…): [`threads`] slots.
+    Other = 1,
+}
+
+impl Kind {
+    /// The kind of a process running `cmd`.
+    pub fn of(cmd: &str) -> Kind {
+        if std::path::Path::new(cmd).file_name() == Some(std::ffi::OsStr::new("lean")) {
+            Kind::Lean
+        } else {
+            Kind::Other
+        }
+    }
+
+    /// How many of its processes run at once.
+    fn slots(self) -> usize {
+        match self {
+            Kind::Lean => count(),
+            Kind::Other => threads(),
+        }
+    }
+}
+
+static SLOTS: [Mutex<Slots>; 2] = [
+    Mutex::new(Slots {
+        next: 0,
+        running: 0,
+        jobs: 0,
+        waiting: std::collections::BinaryHeap::new(),
+    }),
+    Mutex::new(Slots {
+        next: 0,
+        running: 0,
+        jobs: 0,
+        waiting: std::collections::BinaryHeap::new(),
+    }),
+];
+static SLOT_FREED: [Condvar; 2] = [Condvar::new(), Condvar::new()];
+
+/// Who asks for a slot.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Asker {
+    /// A thread of [`lean_runner`]'s: waiting, it holds nothing another needs.
+    Runner,
+    /// A job on a thread of the task manager's, or another thread.
+    Job {
+        /// Whether it holds, while it waits, a worker the queued tasks need (spec 010 FR47: as many
+        /// were lent as may be).
+        holds_worker: bool,
+    },
+}
+
+/// spec 031 FR66: one of the build's slots of a kind, until dropped, and for a module's `lean` a
+/// lane of the machine's, which the builds running on it share (spec 031 FR104).
+struct Slot {
+    kind: Kind,
+    asker: Asker,
+    lane: Option<machine_lanes::Lane<'static>>,
+}
+
+impl Slot {
+    /// A slot of `kind`, once one is free and no asker of a higher `priority`, nor an earlier one
+    /// among equals, waits. A job that holds a worker the queued tasks need waits for the other
+    /// jobs' processes only: the modules running as sessions of this process may need that worker to
+    /// end.
+    fn take(kind: Kind, priority: u32, asker: Asker) -> Slot {
+        let (slots, freed) = (&SLOTS[kind as usize], &SLOT_FREED[kind as usize]);
+        let n = kind.slots() as u64;
+        let mut s = slots.lock().unwrap_or_else(|e| e.into_inner());
+        let me = (priority, std::cmp::Reverse(s.next));
+        s.next += 1;
+        let holds_worker = kind == Kind::Lean && asker == (Asker::Job { holds_worker: true });
+        if holds_worker {
+            while s.jobs >= n {
+                s = freed.wait(s).unwrap_or_else(|e| e.into_inner());
+            }
+        } else {
+            s.waiting.push(me);
+            while s.running >= n || s.waiting.peek() != Some(&me) {
+                s = freed.wait(s).unwrap_or_else(|e| e.into_inner());
+            }
+            s.waiting.pop();
+        }
+        s.running += 1;
+        s.jobs += u64::from(asker != Asker::Runner);
+        // The next asker may take a slot still free.
+        freed.notify_all();
+        drop(s);
+        let lane = match kind {
+            // (the sessions of this process hold lanes too)
+            Kind::Lean if holds_worker => machine().and_then(|m| m.try_acquire()),
+            Kind::Lean => machine().map(|m| m.acquire()),
+            Kind::Other => None,
+        };
+        Slot { kind, asker, lane }
+    }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        // The lane first: the slot's next holder asks for one.
+        drop(self.lane.take());
+        let mut s = SLOTS[self.kind as usize]
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        s.running -= 1;
+        s.jobs -= u64::from(self.asker != Asker::Runner);
+        SLOT_FREED[self.kind as usize].notify_all();
+    }
+}
+
+/// spec 031 FR66: runs `f`, which runs one of the build's processes of the kind `kind` (a module's
+/// `lean`, or the C compiler, `git`, `curl`…) and waits for it, in one of that kind's slots
+/// ([`Slot`]), granted in the order they are asked for (a module's `lean` by its priority first,
+/// FR115: [`schedule::with_priority`]), while the task manager lends the queued tasks another
+/// worker (spec 010 FR47, at most `LEAN_NUM_THREADS` at once). Lake runs its jobs, their processes
+/// included, in the task manager's `LEAN_NUM_THREADS` workers, which bounded the processes running
+/// at once; but a job waiting for its process held its worker, so with every worker waiting for a
+/// module, the jobs that replay the dependencies' traces and find the remaining modules waited for
+/// whole modules to end (cslib: the replays of the Mathlib modules its critical path imports ran
+/// 25 s after its first modules; built first, they left its modules 47 s instead of 77 s). A
+/// module's `lean` waits for no other kind of process: modules waited behind C compilations of
+/// minutes that held every slot (LeanCert: 1-second modules waited 324 s behind
+/// `Mathlib.Tactic.Widget.StringDiagram:c.o`).
+pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
+    // A `Kind::Lean` job running on `lean_runner` already owns its slot and machine lane without
+    // occupying a `TaskManager` worker (spec 044 DEC-8).
+    if kind == Kind::Lean && lean_runner::on_runner() {
+        wait_if_ending();
+        return f();
+    }
+    slean_rt::task::blocking_told(|holds_worker| {
+        let priority = match kind {
+            Kind::Lean => schedule::current(),
+            Kind::Other => 0,
+        };
+        let _slot = Slot::take(kind, priority, Asker::Job { holds_worker });
+        wait_if_ending();
+        f()
+    })
+}
+
+/// spec 031 FR104: the machine's lanes, which this build shares with the slean builds running
+/// beside it ([`machine_lanes`]): [`machine_count`] of them, the builds registered under
+/// `$XDG_CACHE_HOME/slean/lake-lanes`; `None` without a cache directory. Tests register in a
+/// directory of their own, with the memory unknown (admitting every lane).
+fn machine() -> Option<&'static machine_lanes::MachineLanes> {
+    static MACHINE: slean_base::sync::OnceLock<Option<machine_lanes::MachineLanes>> =
+        slean_base::sync::OnceLock::new();
+    MACHINE
+        .get_or_init(|| {
+            #[cfg(not(test))]
+            let (dir, available): (_, fn() -> Option<u64>) = (
+                slean_base::cache_dir("lake-lanes")?,
+                slean_base::mem::available,
+            );
+            #[cfg(test)]
+            let (dir, available): (_, fn() -> Option<u64>) = (
+                std::env::temp_dir().join(format!("slean-lake-lanes-{}", std::process::id())),
+                || None,
+            );
+            machine_lanes::MachineLanes::open(&dir, machine_count(), available)
+        })
+        .as_ref()
+}
+
+/// How many slots of `kind` were asked for so far (granted or waiting).
+#[cfg(test)]
+pub fn slots_asked(kind: Kind) -> u64 {
+    SLOTS[kind as usize]
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .next
+}
+
+/// As many as `lean` would use threads: the process's thread budget (spec 010 FR58: a `-j`
+/// option, else `LEAN_NUM_THREADS`, else the processors).
+pub fn threads() -> usize {
+    slean_base::concurrency::budget()
+}
+
+/// What a module's build holds at most, as the workers' sizing counts it: 4 GiB.
+const MODULE_BYTES: u64 = 4 << 30;
+
+/// How many modules a build runs at once in its workers: as many as the process's thread budget
+/// and its memory's room for [`MODULE_BYTES`] each allow (spec 010 FR58); its workers are
+/// `ceil(count / AT_ONCE)`.
+pub fn count() -> usize {
+    slean_base::concurrency::capacity(usize::MAX, MODULE_BYTES)
+}
+
+/// spec 031 FR104: the machine's lanes, the same for every build on it: one per processor, and at
+/// most one per [`MODULE_BYTES`] of its memory (spec 010 FR58).
+pub fn machine_count() -> usize {
+    slean_base::concurrency::machine_capacity(MODULE_BYTES)
+}
+
+/// spec 044 FR35: the build's memory budget (MiB): half the machine's memory (its cgroup's limit
+/// when less), at least 4 GiB, shared by the Lake process's own sessions and its workers. A module
+/// runs as a session of the Lake process while the two hold less ([`build_anon_mib`]); a worker
+/// gets, as it starts, what they leave ([`worker_budget_mib`]). Each had half the machine before:
+/// a Lake process grown to its half started workers budgeted for the other half, and filled the
+/// machine (an OpenAI BSD build: 140 GiB resident and 98 GiB swapped out on a 313 GiB host).
+pub fn build_budget_mib() -> u64 {
+    mem_total_mib().map_or(u64::MAX, |m| m / 2).max(4096)
+}
+
+/// spec 044 FR35: the anonymous memory, resident or swapped out (MiB), the Lake process and the
+/// processes running its modules hold ([`MODULE_PROCESSES`]: its workers, each `lean` of its own).
+pub fn build_anon_mib() -> u64 {
+    let anon = slean_base::mem::process_anon_mib;
+    let all: Vec<u32> = {
+        let all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
+        all.iter().copied().collect()
+    };
+    let held: u64 = all.into_iter().filter_map(|pid| anon(Some(pid))).sum();
+    anon(None).unwrap_or(0) + held
+}
+
+/// spec 044 FR35: the anonymous memory (MiB) past which a worker starting now retires after an
+/// answer: what the build's `budget` leaves past what is `held` ([`build_anon_mib`]), shared
+/// among the `slots` workers left to start, at least 4 GiB (a worker holds up to
+/// [`AT_ONCE`] modules' sessions and what ended sessions left, spec 044 OQ2);
+/// `SLEAN_TUNE=lake-worker-rss-mib` sets it.
+pub fn worker_budget_mib(budget: u64, held: u64, slots: usize) -> u64 {
+    slean_base::tune::<u64>("lake-worker-rss-mib")
+        .unwrap_or_else(|| (budget.saturating_sub(held) / slots.max(1) as u64).max(4096))
+}
+
+/// The machine's memory in MiB (`MemTotal`, or the process's cgroup limit when less).
+fn mem_total_mib() -> Option<u64> {
+    slean_base::mem::total().map(|b| b >> 20)
+}
+
+/// spec 044 FR1: how many modules a worker runs at a time, as sessions of its process.
+pub const AT_ONCE: usize = 8;
+
+/// What became of a module's run as a session of this process.
+pub enum Here {
+    Ran(Ran),
+    /// spec 044 FR48: it needs a process of its own, and starts over there: here it changed nothing.
+    Left,
+}
+
+/// spec 044 DEC-8: hook installed by the multi-call `slean` driver to run eligible module builds
+/// directly as in-process sessions inside `lake` (zero worker subprocesses, zero JSON pipes); the
+/// last argument is where the run's effects are noted (spec 044 FR41).
+pub type InProcessRunner =
+    fn(&str, &[String], &[(String, String)], Option<&slean_rt::runs::Run>) -> Option<Here>;
+
+static IN_PROCESS: slean_base::sync::OnceLock<InProcessRunner> = slean_base::sync::OnceLock::new();
+
+/// Installs the in-process session runner for `lake` builds (spec 044 DEC-8).
+pub fn set_in_process_runner(f: InProcessRunner) {
+    let _ = IN_PROCESS.set(f);
+}
+
+thread_local! {
+    static OUT_OF_PROCESS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// `f`, its `lean` runs ([`run`]) in other processes than this one (spec 044 FR29: a module's C
+/// compiled by its `:c`, whose job holds a thread of this process while it waits for a slot).
+pub fn out_of_process<R>(f: impl FnOnce() -> R) -> R {
+    let was = OUT_OF_PROCESS.with(|c| c.replace(true));
+    let r = f();
+    OUT_OF_PROCESS.with(|c| c.set(was));
+    r
+}
+
+/// spec 044 FR48: what the text of the module `file` names that needs a process of its own: a function
+/// that loads a native library (FR43), or all of Lake, imported (FR45). The module then has one from
+/// the start. One that uses such a thing without naming it (a function of its imports does) leaves
+/// when it does ([`slean_rt::session::leave`]).
+fn names_what_needs_a_process(file: &str) -> Option<&'static str> {
+    const NAMES: &[&str] = &["Dynlib", "dynlib", "loadPlugin", "load_plugin"];
+    const LAKE: &str = "import Lake";
+    let text = std::fs::read_to_string(file).ok()?;
+    let name = NAMES.iter().find(|name| text.contains(*name)).copied();
+    name.or_else(|| {
+        let mut lines = text.lines();
+        lines.any(|l| l.trim_end().ends_with(LAKE)).then_some(LAKE)
+    })
+}
+
+/// `lean args` (the module's command line) with the variables `env` set, run as a session of this
+/// process (spec 044 DEC-8) or of a worker; `None` when the caller must spawn `lean` itself:
+/// another `lean` or environment than the workers', no worker could start, or the worker declined,
+/// died or answered wrongly before the module's run had changed anything outside (spec 044 FR41);
+/// and a module that needs a process of its own (FR48).
+pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
+    let file = module_file(args);
+    if let Some(name) = names_what_needs_a_process(file) {
+        slean_base::logln!("own-process", "{file}: it names {name}");
+        return None;
+    }
+    if slean_rt::runs::needs_own_process(args) {
+        slean_base::logln!("own-process", "{file}: its last run needed one");
+        return None;
+    }
+    let env: Vec<(String, String)> = env
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.clone()))
+        .collect();
+    with_slot(Kind::Lean, || {
+        let noted = slean_rt::runs::run(file);
+        let noted = noted.as_ref();
+        if !OUT_OF_PROCESS.with(|c| c.get())
+            && let Some(runner) = IN_PROCESS.get()
+            // spec 010 FR58: the session's thread holds a place in the process's thread budget,
+            // which the helpers of the sessions running beside it leave room for.
+            && let Some(here) =
+                slean_base::concurrency::occupying(|| runner(lean, args, &env, noted))
+        {
+            return match here {
+                Here::Ran(ran) => Some(ran),
+                Here::Left => None,
+            };
+        }
+        muxed::run(lean, args, &env, noted, count(), AT_ONCE).or_else(|| {
+            let broken = noted.is_some_and(|run| run.had_effects());
+            broken.then(not_again)
+        })
+    })
+}
+
+/// A request's line: `{"id", "argv", "cwd", "env": [[name, value], ...], "run"}`, the last where
+/// the run's effects are noted (spec 044 FR41), or null.
+pub fn request(
+    id: u64,
+    args: &[String],
+    cwd: &str,
+    env: &[(String, String)],
+    run: Option<usize>,
+) -> String {
+    let env: Vec<[&str; 2]> = env.iter().map(|(k, v)| [k.as_str(), v.as_str()]).collect();
+    serde_json::json!({"id": id, "argv": args, "cwd": cwd, "env": env, "run": run}).to_string()
+}
+
+enum Exchange {
+    /// What the module's `lean` did, and whether the worker ends now.
+    Ran(Ran, bool),
+    Declined,
+    Broken,
+}
+
+/// An answer's line, for the request `id`.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Answer {
+    /// The exit code, the lengths of the outputs that follow, and whether the worker retires after
+    /// this answer (its memory budget is spent).
+    Ran {
+        exit: u32,
+        stdout: usize,
+        stderr: usize,
+        retire: bool,
+    },
+    Declined,
+}
+
+/// The answer `line` gives to the request `id`; `None` for what is not one.
+pub fn answer(line: &str, id: u64) -> Option<Answer> {
+    let v: serde_json::Value = serde_json::from_str(line).ok()?;
+    if v.get("id")?.as_u64()? != id {
+        return None;
+    }
+    if v.get("declined").is_some() {
+        return Some(Answer::Declined);
+    }
+    let len = |k: &str| v.get(k)?.as_u64().map(|n| n as usize);
+    Some(Answer::Ran {
+        exit: u32::try_from(v.get("exit")?.as_i64()?).ok()?,
+        stdout: len("stdout")?,
+        stderr: len("stderr")?,
+        retire: v.get("retire").and_then(serde_json::Value::as_bool) == Some(true),
+    })
+}
+
+/// spec 044 FR1: workers that run up to `at_once` modules at a time each, every module a session
+/// of the worker's process: a request goes
+/// to a worker with room (a new one while fewer than the build's slots allow), and its answer comes
+/// back by its id, read by the worker's reader thread, in the order the sessions end. A worker that
+/// says it retires (its memory budget spent) takes no more requests and ends once it answered its
+/// last.
+mod muxed {
+    use super::{Exchange, Ran, answer, request};
+    use slean_base::sync::{Arc, Condvar, Mutex, mpsc};
+    use std::collections::HashMap;
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::process::{Child, ChildStdin, Command, Stdio};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    struct Muxed {
+        child: Mutex<Child>,
+        /// spec 031 FR125: until the worker was waited for.
+        running: Mutex<Option<super::ModuleProcess>>,
+        stdin: Mutex<Option<ChildStdin>>,
+        /// The requests sent and not answered yet, each with where its answer goes.
+        pending: Mutex<HashMap<u64, mpsc::Sender<Exchange>>>,
+        in_flight: AtomicUsize,
+        /// It retires or broke: no more requests.
+        draining: AtomicBool,
+    }
+
+    #[derive(Default)]
+    struct Pool {
+        with: Option<(String, Vec<(String, String)>)>,
+        workers: Vec<Arc<Muxed>>,
+        next_id: u64,
+        unavailable: bool,
+    }
+
+    static POOL: Mutex<Option<Pool>> = Mutex::new(None);
+
+    /// Whether this build's `lean` has the worker: slean-driver runs `--lake-worker` with slean's
+    /// runtime on Linux only. Elsewhere each module runs in a `lean` of its own from the start,
+    /// as when a worker declines. GitHub #2: on macOS every `lake build` asked a worker of a `lean`
+    /// that has none, which printed its usage.
+    const WORKERS: bool = cfg!(target_os = "linux");
+
+    #[cfg(test)]
+    mod tests {
+        /// spec 031 FR66: a `lean` that is no worker (one that answers anything but `ready`:
+        /// nothing, its usage, `unsupported`) leaves each module to a `lean` of its own; off Linux
+        /// none is asked (GitHub #2).
+        #[test]
+        fn a_lean_that_is_no_worker_runs_each_module_by_itself() {
+            assert_eq!(super::WORKERS, cfg!(target_os = "linux"));
+            for not_a_worker in ["true", "echo", "/nonexistent/lean"] {
+                assert!(
+                    super::start(not_a_worker, &[], 64, 1).is_none(),
+                    "{not_a_worker}"
+                );
+            }
+        }
+    }
+    static ROOM: Condvar = Condvar::new();
+
+    fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+        m.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The module's `lean` run in a worker (`None`: declined, or no worker, and the build runs
+    /// `lean` itself); `slots` the build's, `at_once` each worker's.
+    pub(super) fn run(
+        lean: &str,
+        args: &[String],
+        env: &[(String, String)],
+        noted: Option<&slean_rt::runs::Run>,
+        slots: usize,
+        at_once: usize,
+    ) -> Option<Ran> {
+        let (w, id) = checkout(lean, env, slots.div_ceil(at_once).max(1), at_once)?;
+        let (tx, rx) = mpsc::channel();
+        lock(&w.pending).insert(id, tx);
+        let cwd = std::env::current_dir().ok()?;
+        let run = noted.map(|run| run.index());
+        let req = request(id, args, &cwd.to_string_lossy(), env, run);
+        let sent = lock(&w.stdin)
+            .as_mut()
+            .is_some_and(|s| writeln!(s, "{req}").and_then(|()| s.flush()).is_ok());
+        let exchange = if sent {
+            rx.recv().unwrap_or(Exchange::Broken)
+        } else {
+            lock(&w.pending).remove(&id);
+            Exchange::Broken
+        };
+        let ran = match exchange {
+            Exchange::Ran(ran, retire) => {
+                if retire {
+                    w.draining.store(true, Ordering::Release);
+                }
+                Some(ran)
+            }
+            Exchange::Declined => None,
+            Exchange::Broken => {
+                w.draining.store(true, Ordering::Release);
+                None
+            }
+        };
+        checkin(&w);
+        ran
+    }
+
+    /// A worker with room for one more request, and the request's id.
+    fn checkout(
+        lean: &str,
+        env: &[(String, String)],
+        max_workers: usize,
+        at_once: usize,
+    ) -> Option<(Arc<Muxed>, u64)> {
+        if !WORKERS {
+            return None;
+        }
+        let mut g = lock(&POOL);
+        loop {
+            let pool = g.get_or_insert_with(Pool::default);
+            if pool.unavailable {
+                return None;
+            }
+            match &pool.with {
+                Some((l, e)) if l != lean || e != env => return None,
+                Some(_) => {}
+                None => pool.with = Some((lean.to_string(), env.to_vec())),
+            }
+            pool.next_id += 1;
+            let id = pool.next_id;
+            pool.workers.retain(|w| {
+                !(w.draining.load(Ordering::Acquire) && w.in_flight.load(Ordering::Acquire) == 0)
+            });
+            if let Some(w) = pool.workers.iter().find(|w| {
+                !w.draining.load(Ordering::Acquire) && w.in_flight.load(Ordering::Acquire) < at_once
+            }) {
+                w.in_flight.fetch_add(1, Ordering::AcqRel);
+                return Some((w.clone(), id));
+            }
+            let live = pool
+                .workers
+                .iter()
+                .filter(|w| !w.draining.load(Ordering::Acquire))
+                .count();
+            if live < max_workers {
+                let budget = super::worker_budget_mib(
+                    super::build_budget_mib(),
+                    super::build_anon_mib(),
+                    max_workers - live,
+                );
+                match start(lean, env, budget, at_once) {
+                    Some(w) => {
+                        w.in_flight.fetch_add(1, Ordering::AcqRel);
+                        pool.workers.push(w.clone());
+                        return Some((w, id));
+                    }
+                    None => {
+                        pool.unavailable = true;
+                        ROOM.notify_all();
+                        return None;
+                    }
+                }
+            }
+            g = ROOM.wait(g).unwrap_or_else(|e| e.into_inner());
+        }
+    }
+
+    /// A request of `w` answered: room for another, and a retired worker with none left ends.
+    fn checkin(w: &Arc<Muxed>) {
+        let left = w.in_flight.fetch_sub(1, Ordering::AcqRel) - 1;
+        if left == 0 && w.draining.load(Ordering::Acquire) {
+            end(w);
+        }
+        let _g = lock(&POOL);
+        ROOM.notify_all();
+    }
+
+    /// The build's end: no more workers, each one's input closed and the worker waited for.
+    pub(super) fn shutdown() {
+        let workers = {
+            let mut g = lock(&POOL);
+            let pool = g.get_or_insert_with(Pool::default);
+            pool.unavailable = true;
+            std::mem::take(&mut pool.workers)
+        };
+        for w in workers {
+            end(&w);
+        }
+    }
+
+    /// Waits for the worker `w`, which ends at the end of its input, closed here.
+    fn end(w: &Muxed) {
+        drop(lock(&w.stdin).take());
+        let _ = lock(&w.child).wait();
+        lock(&w.running).take();
+    }
+
+    /// A new worker, once it said it is ready, with its reader thread.
+    fn start(
+        lean: &str,
+        env: &[(String, String)],
+        rss_budget_mib: u64,
+        at_once: usize,
+    ) -> Option<Arc<Muxed>> {
+        let mut child = Command::new(lean)
+            .arg("--lake-worker")
+            .arg(rss_budget_mib.to_string())
+            .arg(at_once.to_string())
+            .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
+            .envs(slean_rt::runs::worker_variable())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .ok()?;
+        let stdin = child.stdin.take()?;
+        let mut stdout = BufReader::new(child.stdout.take()?);
+        let mut ready = String::new();
+        if stdout.read_line(&mut ready).ok()? == 0 || ready.trim_end() != "ready" {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        let w = Arc::new(Muxed {
+            running: Mutex::new(Some(super::ModuleProcess::new(child.id()))),
+            child: Mutex::new(child),
+            stdin: Mutex::new(Some(stdin)),
+            pending: Mutex::new(HashMap::new()),
+            in_flight: AtomicUsize::new(0),
+            draining: AtomicBool::new(false),
+        });
+        let r = w.clone();
+        std::thread::spawn(move || read_answers(&r, stdout));
+        Some(w)
+    }
+
+    /// The worker's answers, each handed to its request; at the end of its output, every request
+    /// still waiting is broken.
+    fn read_answers(w: &Muxed, mut stdout: BufReader<std::process::ChildStdout>) {
+        loop {
+            let mut line = String::new();
+            if !matches!(stdout.read_line(&mut line), Ok(n) if n > 0) {
+                break;
+            }
+            let Some(id) = serde_json::from_str::<serde_json::Value>(&line)
+                .ok()
+                .and_then(|v| v.get("id")?.as_u64())
+            else {
+                break;
+            };
+            let exchange = match answer(&line, id) {
+                Some(super::Answer::Declined) => Exchange::Declined,
+                Some(super::Answer::Ran {
+                    exit,
+                    stdout: out_len,
+                    stderr: err_len,
+                    retire,
+                    ..
+                }) => {
+                    let mut read = |len: usize| -> Option<Vec<u8>> {
+                        let mut b = vec![0u8; len];
+                        stdout.read_exact(&mut b).ok()?;
+                        Some(b)
+                    };
+                    match (read(out_len), read(err_len)) {
+                        (Some(stdout), Some(stderr)) => Exchange::Ran(
+                            Ran {
+                                exit,
+                                stdout,
+                                stderr,
+                            },
+                            retire,
+                        ),
+                        _ => break,
+                    }
+                }
+                None => Exchange::Broken,
+            };
+            if let Some(tx) = lock(&w.pending).remove(&id) {
+                let _ = tx.send(exchange);
+            }
+        }
+        w.draining.store(true, Ordering::Release);
+        for (_, tx) in lock(&w.pending).drain() {
+            let _ = tx.send(Exchange::Broken);
+        }
+    }
+}

@@ -1,0 +1,76 @@
+0: array_mk []
+0: array_to_list []
+0: mk_array []
+0: byte_array_mk []
+0: byte_array_data []
+0: byte_array_hash 9877294847684254529
+0: float_array_mk []
+0: float_array_data []
+1: array_mk [Some(0)]
+1: array_to_list [Some(0)]
+1: mk_array [Some(42)]
+1: byte_array_mk [0]
+1: byte_array_data [Some(0)]
+1: byte_array_hash 962983613142996970
+1: float_array_mk [13837309855095848960]
+1: float_array_data [13837309855095848960]
+2: array_mk [Some(0), Some(7)]
+2: array_to_list [Some(0), Some(7)]
+2: mk_array [Some(42), Some(42)]
+2: byte_array_mk [0, 7]
+2: byte_array_data [Some(0), Some(7)]
+2: byte_array_hash 10369304357375734570
+2: float_array_mk [13837309855095848960, 13832806255468478464]
+2: float_array_data [13837309855095848960, 13832806255468478464]
+5: array_mk [Some(0), Some(7), Some(14), Some(21), Some(28)]
+5: array_to_list [Some(0), Some(7), Some(14), Some(21), Some(28)]
+5: mk_array [Some(42), Some(42), Some(42), Some(42), Some(42)]
+5: byte_array_mk [0, 7, 14, 21, 28]
+5: byte_array_data [Some(0), Some(7), Some(14), Some(21), Some(28)]
+5: byte_array_hash 11643802607151480067
+5: float_array_mk [13837309855095848960, 13832806255468478464, 0, 4609434218613702656, 4613937818241073152]
+5: float_array_data [13837309855095848960, 13832806255468478464, 0, 4609434218613702656, 4613937818241073152]
+33: array_mk [Some(0), Some(7), Some(14), Some(21), Some(28), Some(35), Some(42), Some(49), Some(56), Some(63), Some(70), Some(77), Some(84), Some(91), Some(98), Some(105), Some(112), Some(119), Some(126), Some(133), Some(140), Some(147), Some(154), Some(161), Some(168), Some(175), Some(182), Some(189), Some(196), Some(203), Some(210), Some(217), Some(224)]
+33: array_to_list [Some(0), Some(7), Some(14), Some(21), Some(28), Some(35), Some(42), Some(49), Some(56), Some(63), Some(70), Some(77), Some(84), Some(91), Some(98), Some(105), Some(112), Some(119), Some(126), Some(133), Some(140), Some(147), Some(154), Some(161), Some(168), Some(175), Some(182), Some(189), Some(196), Some(203), Some(210), Some(217), Some(224)]
+33: mk_array [Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42), Some(42)]
+33: byte_array_mk [0, 7, 14, 21, 28, 35, 42, 49, 56, 63, 70, 77, 84, 91, 98, 105, 112, 119, 126, 133, 140, 147, 154, 161, 168, 175, 182, 189, 196, 203, 210, 217, 224]
+33: byte_array_data [Some(0), Some(7), Some(14), Some(21), Some(28), Some(35), Some(42), Some(49), Some(56), Some(63), Some(70), Some(77), Some(84), Some(91), Some(98), Some(105), Some(112), Some(119), Some(126), Some(133), Some(140), Some(147), Some(154), Some(161), Some(168), Some(175), Some(182), Some(189), Some(196), Some(203), Some(210), Some(217), Some(224)]
+33: byte_array_hash 12197020671843061878
+33: float_array_mk [13837309855095848960, 13832806255468478464, 0, 4609434218613702656, 4613937818241073152, 4616752568008179712, 4618441417868443648, 4620130267728707584, 4621256167635550208, 4622100592565682176, 4622945017495814144, 4623789442425946112, 4624633867356078080, 4625337554797854720, 4625759767262920704, 4626181979727986688, 4626604192193052672, 4627026404658118656, 4627448617123184640, 4627870829588250624, 4628293042053316608, 4628715254518382592, 4629137466983448576, 4629559679448514560, 4629841154425225216, 4630052260657758208, 4630263366890291200, 4630474473122824192, 4630685579355357184, 4630896685587890176, 4631107791820423168, 4631318898052956160, 4631530004285489152]
+33: float_array_data [13837309855095848960, 13832806255468478464, 0, 4609434218613702656, 4613937818241073152, 4616752568008179712, 4618441417868443648, 4620130267728707584, 4621256167635550208, 4622100592565682176, 4622945017495814144, 4623789442425946112, 4624633867356078080, 4625337554797854720, 4625759767262920704, 4626181979727986688, 4626604192193052672, 4627026404658118656, 4627448617123184640, 4627870829588250624, 4628293042053316608, 4628715254518382592, 4629137466983448576, 4629559679448514560, 4629841154425225216, 4630052260657758208, 4630263366890291200, 4630474473122824192, 4630685579355357184, 4630896685587890176, 4631107791820423168, 4631318898052956160, 4631530004285489152]
+[] []: lt false compare 1
+[] [97]: lt true compare 0
+[] [97, 98]: lt true compare 0
+[] [98]: lt true compare 0
+[] [255]: lt true compare 0
+[] [97, 98, 99]: lt true compare 0
+[97] []: lt false compare 2
+[97] [97]: lt false compare 1
+[97] [97, 98]: lt true compare 0
+[97] [98]: lt true compare 0
+[97] [255]: lt true compare 0
+[97] [97, 98, 99]: lt true compare 0
+[97, 98] []: lt false compare 2
+[97, 98] [97]: lt false compare 2
+[97, 98] [97, 98]: lt false compare 1
+[97, 98] [98]: lt true compare 0
+[97, 98] [255]: lt true compare 0
+[97, 98] [97, 98, 99]: lt true compare 0
+[98] []: lt false compare 2
+[98] [97]: lt false compare 2
+[98] [97, 98]: lt false compare 2
+[98] [98]: lt false compare 1
+[98] [255]: lt true compare 0
+[98] [97, 98, 99]: lt false compare 2
+[255] []: lt false compare 2
+[255] [97]: lt false compare 2
+[255] [97, 98]: lt false compare 2
+[255] [98]: lt false compare 2
+[255] [255]: lt false compare 1
+[255] [97, 98, 99]: lt false compare 2
+[97, 98, 99] []: lt false compare 2
+[97, 98, 99] [97]: lt false compare 2
+[97, 98, 99] [97, 98]: lt false compare 2
+[97, 98, 99] [98]: lt true compare 0
+[97, 98, 99] [255]: lt true compare 0
+[97, 98, 99] [97, 98, 99]: lt false compare 1

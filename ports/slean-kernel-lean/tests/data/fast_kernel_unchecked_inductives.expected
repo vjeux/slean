@@ -1,0 +1,28 @@
+Color.green
+{ x := 1, y := 2 }
+4
+@Vec.rec : {α : Type u_2} →
+  {motive : (a : Nat) → Vec α a → Sort u_1} →
+    motive 0 Vec.nil →
+      ({n : Nat} → (a : α) → (a_1 : Vec α n) → motive n a_1 → motive (n + 1) (Vec.cons a a_1)) →
+        {a : Nat} → (t : Vec α a) → motive a t
+@Even.rec : ∀ {motive_1 : (a : Nat) → Even a → Prop} {motive_2 : (a : Nat) → Odd a → Prop},
+  motive_1 0 Even.zero →
+    (∀ {n : Nat} (a : Odd n), motive_2 n a → motive_1 (n + 1) ⋯) →
+      (∀ {n : Nat} (a : Even n), motive_1 n a → motive_2 (n + 1) ⋯) → ∀ {a : Nat} (t : Even a), motive_1 a t
+@Tree.rec_1 : {motive_1 : Tree → Sort u_1} →
+  {motive_2 : List Tree → Sort u_1} →
+    ((a : List Tree) → motive_2 a → motive_1 (Tree.node a)) →
+      motive_2 [] →
+        ((head : Tree) → (tail : List Tree) → motive_1 head → motive_2 tail → motive_2 (head :: tail)) →
+          (t : List Tree) → motive_2 t
+@WithMatch.rec : {motive : WithMatch → Sort u_1} →
+  ((f : Nat → Option Nat) →
+      (h :
+          ∀ (n : Nat),
+            (match f n with
+              | some e => e
+              | none => 0) =
+              0) →
+        motive { f := f, h := h }) →
+    (t : WithMatch) → motive t

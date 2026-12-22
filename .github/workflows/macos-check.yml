@@ -1,0 +1,32 @@
+name: macOS check
+
+# Every push to main: the workspace, every target, type-checks on macOS (spec 004 FR58), so a
+# break there fails within minutes of landing instead of in a release run (vjeux, Dec 19 18:26 PT:
+# the release automations; the CI workflow still starts no run on a push to main). Rust alone: no
+# stock Lean and no elan (spec 004 FR31). The Windows check runs in each post-merge cycle (FR57).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A newer push cancels the run of an older one.
+concurrency:
+  group: macos-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      # Third-party dependency builds only, as release.yml caches them (spec 035 DEC-7).
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: "macos-check"
+          cache-all-crates: false
+      - run: cargo check --workspace --all-targets --keep-going

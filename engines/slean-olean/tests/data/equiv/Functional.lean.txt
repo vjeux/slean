@@ -1,0 +1,16 @@
+-- functional.olean (stock Lean v4.36.0, module Functional):
+theorem cosLe : ∀ n : Nat, n ≤ n * 2
+  | 0 => Nat.le_refl 0
+  | n + 1 => by have h := cosLe n; omega
+-- functional2.olean (module Functional): the same theorem, its recursive case's hypothesis named otherwise (another proof term):
+theorem cosLe : ∀ n : Nat, n ≤ n * 2
+  | 0 => Nat.le_refl 0
+  | n + 1 => by have k := cosLe n; omega
+-- recdef.olean (module Recdef):
+def dbl : Nat → Nat
+  | 0 => 0
+  | n + 1 => dbl n + 2
+-- recdef2.olean (module Recdef): the same definition, another value:
+def dbl : Nat → Nat
+  | 0 => 0
+  | n + 1 => 2 + dbl n

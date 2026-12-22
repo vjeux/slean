@@ -1,0 +1,163 @@
+//! The kernel environment over `Lean.Kernel.Environment` objects (`kernel/environment.cpp`
+//! and `kernel/quot.cpp`'s `add_quot` of Lean v4.36.0).
+
+use crate::exception::{KernelError, R, exception, other};
+use lean_obj::{Obj, Value as _};
+use lean_types::List;
+use lean_types::init::prelude::Name;
+use lean_types::lean::declaration::{
+    ConstantInfo, Declaration, DeclarationView, DefinitionSafety, DefinitionVal,
+};
+use lean_types::lean::environment::{KernelEnvironment, KernelEnvironmentApi as _};
+use lean_types::prelude::*;
+
+lean_obj::import! {
+    fn lean_environment_add(env: Obj, info: Obj) -> Obj = "lean_environment_add";
+    fn lean_environment_mark_quot_init(env: Obj) -> Obj = "lean_environment_mark_quot_init";
+    fn lean_kernel_record_unfold(d: Obj, n: Obj) -> Obj = "lean_kernel_record_unfold";
+    fn lean_kernel_get_diag(env: Obj) -> Obj = "lean_kernel_get_diag";
+    fn lean_kernel_set_diag(env: Obj, d: Obj) -> Obj = "lean_kernel_set_diag";
+    fn lean_kernel_diag_is_enabled(d: Obj) -> u8 = "lean_kernel_diag_is_enabled";
+}
+
+/// `diagnostics` (a `Kernel.Diagnostics` object).
+pub(crate) struct Diagnostics(Obj);
+
+impl Diagnostics {
+    /// `record_unfold`.
+    pub(crate) fn record_unfold(&mut self, decl_name: &Name) {
+        let old = std::mem::replace(&mut self.0, Obj::boxed(0));
+        self.0 = lean_kernel_record_unfold(old, decl_name.obj().clone());
+    }
+    /// `Kernel.Diagnostics.isEnabled`.
+    pub(crate) fn is_enabled(&self) -> bool {
+        lean_kernel_diag_is_enabled(self.0.clone()) != 0
+    }
+}
+
+/// `environment`.
+#[derive(Clone)]
+pub struct Environment(Obj);
+
+impl Environment {
+    /// Wraps a `Kernel.Environment` object (owned).
+    pub fn from_obj(o: Obj) -> Environment {
+        Environment(o)
+    }
+    pub(crate) fn obj(&self) -> &Obj {
+        &self.0
+    }
+    pub(crate) fn into_obj(self) -> Obj {
+        self.0
+    }
+
+    /// `get_diag`.
+    pub(crate) fn get_diag(&self) -> Diagnostics {
+        Diagnostics(lean_kernel_get_diag(self.0.clone()))
+    }
+    /// `set_diag`.
+    pub(crate) fn set_diag(&self, d: &Diagnostics) -> Environment {
+        Environment(lean_kernel_set_diag(self.0.clone(), d.0.clone()))
+    }
+
+    /// The environment's immutable imported-constants map (`constants.map₁`), made once by the
+    /// `importModules` (or `mkEmptyEnvironment`) the environment comes from and shared by every
+    /// environment made from it by adding declarations: an identity of its imported constants
+    /// (spec 014 FR15).
+    pub(crate) fn imports_identity(&self) -> Obj {
+        use slean_rt::containers::const_map::ConstMapExt as _;
+        KernelEnvironment::cast_ref(&self.0)
+            .constants_unrecorded()
+            .imported_obj()
+            .clone()
+    }
+
+    /// Whether `ci` is literally the immutable imported constant for `n` in `constants.map₁`
+    /// (not a local `map₂` declaration, even if `Runtime.markPersistent` set `rc() == 0`).
+    pub(crate) fn is_imported_const(&self, n: &Name, ci: &ConstantInfo) -> bool {
+        use slean_rt::containers::const_map::ConstMapExt as _;
+        KernelEnvironment::cast_ref(&self.0)
+            .constants_unrecorded()
+            .imported_get(n)
+            .is_some_and(|imp| imp.obj().ptr_eq(ci.obj()))
+    }
+
+    /// `is_quot_initialized`: the environment's `quotInit` field, read in place. Through
+    /// `lean_environment_quot_init` (owned) it took and dropped a reference to the multi-threaded
+    /// environment, two atomic updates, at every recursor reduction (`reduce_recursor` asks it
+    /// first): 0.6% of lean-bench core/grind's instructions.
+    pub(crate) fn is_quot_initialized(&self) -> bool {
+        KernelEnvironment::cast_ref(&self.0).quot_init()
+    }
+    fn mark_quot_initialized(&mut self) {
+        let old = std::mem::replace(&mut self.0, Obj::boxed(0));
+        self.0 = lean_environment_mark_quot_init(old);
+    }
+
+    /// `get`.
+    pub(crate) fn get(&self, n: &Name) -> R<ConstantInfo> {
+        self.find(n)
+            .ok_or_else(|| KernelError::unknown_constant(self, n.obj()))
+    }
+
+    /// `find`: `Kernel.Environment.find?` (`lean_environment_find`), which records nothing here:
+    /// what of the constant a check reads, its statement or its value, is the check's to record
+    /// ([`crate::nbe_bridge`]'s loader).
+    pub(crate) fn find(&self, n: &Name) -> Option<ConstantInfo> {
+        use slean_rt::containers::const_map::ConstMapExt as _;
+        KernelEnvironment::cast_ref(&self.0)
+            .constants_unrecorded()
+            .find_prime(n)
+            .cloned()
+    }
+
+    /// `add_core`.
+    pub(crate) fn add_core(&mut self, info: &ConstantInfo) {
+        let old = std::mem::replace(&mut self.0, Obj::boxed(0));
+        self.0 = lean_environment_add(old, info.obj().clone());
+    }
+
+    /// `add(constant_info)`.
+    pub(crate) fn add_info(&self, info: &ConstantInfo) -> Environment {
+        Environment(lean_environment_add(self.0.clone(), info.obj().clone()))
+    }
+
+    /// `add(declaration, false)`: `d` added without checking, as Lean's kernel's `add_axiom` ...
+    /// `add_mutual` add it with `check` false (a mutual block's own shape is checked all the same).
+    /// An inductive block and the quotient package, which Lean's kernel checks and generates the
+    /// constants of either way, are slean-kernel's ([`crate::nbe_bridge::add_unchecked`]).
+    pub(crate) fn add_unchecked(&self, d: &Declaration) -> R<Environment> {
+        match d.view() {
+            DeclarationView::MutualDefnDecl { defns } => self.add_mutual_unchecked(defns),
+            DeclarationView::QuotDecl | DeclarationView::InductDecl { .. } => Err(exception(
+                "an inductive block or the quotient package is added by slean-kernel",
+            )),
+            // `constant_info(declaration)`: an axiom's, definition's, theorem's or opaque
+            // constant's declaration is its constant info (the constructor tags agree).
+            _ => Ok(self.add_info(lean_obj::retype_ref(d))),
+        }
+    }
+
+    /// `add_mutual(d, false)`: the block's members added, after the checks of its shape Lean's
+    /// kernel makes either way.
+    fn add_mutual_unchecked(&self, defns: &List<DefinitionVal>) -> R<Environment> {
+        let Some(first) = defns.iter().next() else {
+            return Err(other(self, "invalid empty mutual definition"));
+        };
+        if first.safety() == DefinitionSafety::Safe {
+            return Err(other(
+                self,
+                "invalid mutual definition, declaration is not tagged as unsafe/partial",
+            ));
+        }
+        let mut new_env = self.clone();
+        for v in defns.iter() {
+            new_env.add_core(&ConstantInfo::defn_info(v.clone()));
+        }
+        Ok(new_env)
+    }
+
+    pub(crate) fn mark_quot_initialized_pub(&mut self) {
+        self.mark_quot_initialized()
+    }
+}

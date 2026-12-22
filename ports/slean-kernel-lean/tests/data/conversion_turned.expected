@@ -1,0 +1,5 @@
+computes_on_the_left: reject
+computes_on_the_right: accept
+found_different_and_turned: accept
+found_equal_and_turned: accept
+found_different_and_asked_again: reject

@@ -1,0 +1,62 @@
+fast_kernel_inner_exceptions.lean:33:0: error: (kernel) application type mismatch
+  id true
+argument has type
+  Bool
+but function has type
+  Nat → Nat
+bad1: appTypeMismatch
+fast_kernel_inner_exceptions.lean:35:0: error: (kernel) application type mismatch
+  id x
+argument has type
+  Nat
+but function has type
+  Bool → Bool
+bad2: appTypeMismatch
+fast_kernel_inner_exceptions.lean:37:0: error: (kernel) application type mismatch
+  id y
+argument has type
+  Nat
+but function has type
+  Bool → Bool
+bad3: appTypeMismatch
+fast_kernel_inner_exceptions.lean:39:0: error: (kernel) application type mismatch
+  Eq.refl true
+argument has type
+  Bool
+but function has type
+  ∀ (a : Nat), a = a
+bad4: appTypeMismatch
+fast_kernel_inner_exceptions.lean:41:0: error: (kernel) function expected
+  @1 2
+bad5: funExpected
+fast_kernel_inner_exceptions.lean:43:0: error: (kernel) type expected
+  1
+bad6: typeExpected
+fast_kernel_inner_exceptions.lean:45:0: error: (kernel) invalid projection
+  (1, 2).3
+bad7: invalidProj
+fast_kernel_inner_exceptions.lean:47:0: error: (kernel) let-declaration type mismatch 'y'
+bad8: letTypeMismatch
+fast_kernel_inner_exceptions.lean:49:0: error: (kernel) application type mismatch
+  id x✝
+argument has type
+  Nat
+but function has type
+  Bool → Bool
+bad9: appTypeMismatch
+fast_kernel_inner_exceptions.lean:52:0: error: (kernel) application type mismatch
+  id (x.add x)
+argument has type
+  Nat
+but function has type
+  Bool → Bool
+bad10: appTypeMismatch
+fast_kernel_inner_exceptions.lean:55:0: error: (kernel) type expected
+  1
+bad11: typeExpected
+fast_kernel_inner_exceptions.lean:58:0: error: (kernel) application type mismatch
+  bad12 true
+argument has type
+  Bool
+but function has type
+  Nat → Nat

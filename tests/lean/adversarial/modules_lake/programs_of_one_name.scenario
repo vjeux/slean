@@ -1,0 +1,75 @@
+A project and the two packages it requires each have a program, and each program's root is `Main`, as
+packages have that ship a tool. Whatever was built before it, each program stays its own: the packages'
+built after the project's, the project's built after the packages', one of them edited, all of them
+from nothing.
+
+--! root app
+--! file app/lakefile.toml
+name = "app"
+defaultTargets = ["Adv", "main"]
+
+[[require]]
+name = "tool"
+path = "../tool"
+
+[[require]]
+name = "far"
+path = "../far"
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_exe]]
+name = "main"
+root = "Main"
+--! file app/Adv/Says.lean
+import Far.Basic
+def Adv.says : String := s!"the project's, {Far.value}"
+--! file app/Main.lean
+import Adv.Says
+def words : String := "main"
+def main : IO Unit := IO.println s!"{words}: {Adv.says}"
+--! file tool/lakefile.toml
+name = "tool"
+
+[[lean_exe]]
+name = "tool"
+root = "Main"
+--! file tool/Main.lean
+def words : String := "tool"
+def main (args : List String) : IO UInt32 := do
+  IO.println s!"{words}: the package's, {args}"
+  return 3
+--! file far/lakefile.toml
+name = "far"
+
+[[lean_lib]]
+name = "Far"
+globs = ["Far.+"]
+
+[[lean_exe]]
+name = "far"
+root = "Main"
+--! file far/Far/Basic.lean
+def Far.value : Nat := 10
+--! file far/Main.lean
+import Far.Basic
+def words : String := "far"
+def main : IO Unit := IO.println s!"{words}: the other package's, {Far.value}"
+--! run lake exe tool one two
+--! run lake exe far
+--! probe
+#eval Adv.says
+--! step built again, with nothing changed
+--! step the project's program, once the packages' are there
+--! edit app/Main.lean: "main" ==> "main, edited"
+--! step a package's program
+--! edit tool/Main.lean: "tool" ==> "tool, edited"
+--! step the other package's, and what the project shares with it
+--! edit far/Main.lean: "far" ==> "far, edited"
+--! edit far/Far/Basic.lean: 10 ==> 11
+--! step all of them, from nothing
+--! clean
+--! step the project's again
+--! edit app/Main.lean: "main, edited" ==> "main, edited twice"

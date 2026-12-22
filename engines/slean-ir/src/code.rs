@@ -1,0 +1,1715 @@
+//! The executable form of IR declarations.
+//!
+//! [`compile`] turns a [`Decl`] into [`Code`]: variables become 0-based frame slots, callees
+//! become process-wide interned ids ([`FnId`]), join points become per-function tables (Lean's
+//! join points are not recursive and their indices are unique within a declaration), literals
+//! are precomputed (objects are made persistent so compiled code can be shared by threads), and
+//! self tail calls are marked as the C++ interpreter detects them.
+
+use slean_base::sync::{OnceLock, RwLock};
+use std::collections::HashMap;
+
+use crate::abi;
+use crate::name::Name;
+use crate::types::*;
+
+/// A process-wide interned function name.
+pub type FnId = u32;
+
+/// FxHash, the multiply-rotate hash of Firefox and rustc: fast for the small keys of the
+/// interpreter's tables (function ids, addresses, names).
+#[derive(Default, Clone, Copy)]
+pub struct FxHasher {
+    hash: u64,
+}
+
+impl FxHasher {
+    #[inline]
+    fn add(&mut self, w: u64) {
+        self.hash = (self.hash.rotate_left(5) ^ w).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+impl std::hash::Hasher for FxHasher {
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        let (words, rest) = bytes.as_chunks::<8>();
+        for w in words {
+            self.add(u64::from_le_bytes(*w));
+        }
+        if !rest.is_empty() {
+            // The last bytes assembled in a register: copying them to a buffer called `memcpy`
+            // for every string hashed (spec 015 FR34: a name's components, at each intern).
+            let w = rest
+                .iter()
+                .rev()
+                .fold(0u64, |w, &b| (w << 8) | u64::from(b));
+            self.add(w);
+        }
+    }
+
+    #[inline]
+    fn write_u8(&mut self, i: u8) {
+        self.add(i as u64);
+    }
+
+    #[inline]
+    fn write_u32(&mut self, i: u32) {
+        self.add(i as u64);
+    }
+
+    #[inline]
+    fn write_u64(&mut self, i: u64) {
+        self.add(i);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, i: usize) {
+        self.add(i as u64);
+    }
+
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.hash
+    }
+}
+
+pub type FxMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<FxHasher>>;
+pub type FxSet<K> = std::collections::HashSet<K, std::hash::BuildHasherDefault<FxHasher>>;
+
+/// How many times regions were released in this process (spec 003 FR17): with the C entry points
+/// installed (slean-ir-capi, [`set_regions_generation`]), the unmappings of Lean's imported regions
+/// that `Environment.freeRegions` counts (`lean_containers::regions::generation`); without them,
+/// the process holds no object of a region and the count moves only in slean-ir's own tests
+/// (`note_regions_released`).
+pub fn regions_generation() -> u64 {
+    match REGIONS_GENERATION.get() {
+        Some(generation) => generation(),
+        None => RELEASED_HERE.load(std::sync::atomic::Ordering::Acquire),
+    }
+}
+
+/// The count of released regions of the process's Lean environments (slean-ir-capi's, over
+/// lean-containers: spec 004 FR36, slean-ir depends on neither).
+static REGIONS_GENERATION: slean_base::sync::OnceLock<fn() -> u64> =
+    slean_base::sync::OnceLock::new();
+
+/// Registers [`REGIONS_GENERATION`] (slean-ir-capi's `install`, before any Lean code runs).
+pub fn set_regions_generation(generation: fn() -> u64) {
+    let _ = REGIONS_GENERATION.set(generation);
+}
+
+static RELEASED_HERE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Counts a release of regions, as `Environment.freeRegions` does, for slean-ir's tests.
+#[cfg(test)]
+pub(crate) fn note_regions_released() {
+    RELEASED_HERE.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+}
+
+/// Held by a test that releases regions ([`note_regions_released`]) for as long as it reads what
+/// was kept before or after its release: a release in a test running beside it, in the same
+/// process, would empty the maps it reads.
+#[cfg(test)]
+pub(crate) fn regions_test_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+/// What slean-ir read from persistent Lean objects (an imported declaration, its name), by their
+/// addresses: a persistent object is never freed, but the region holding it is released with its
+/// environment (`Environment.freeRegions`), and another region mapped there later holds other
+/// objects at the same addresses. So the map answers nothing once [`regions_generation`] moved
+/// since it was filled, and is emptied before it takes another entry (spec 003 FR17). The entries
+/// it empties are dropped, or forgotten for a map made [`ByAddr::forgetting`], whose values hold
+/// Lean objects of the released regions (releasing one would read the unmapped memory).
+pub struct ByAddr<V> {
+    generation: u64,
+    forget: bool,
+    map: FxMap<usize, V>,
+}
+
+impl<V> ByAddr<V> {
+    /// An empty map whose stale entries are dropped.
+    pub fn new() -> Self {
+        ByAddr {
+            generation: regions_generation(),
+            forget: false,
+            map: FxMap::default(),
+        }
+    }
+
+    /// An empty map whose stale entries are forgotten, never dropped.
+    pub fn forgetting() -> Self {
+        let mut m = ByAddr::new();
+        m.forget = true;
+        m
+    }
+
+    /// The value recorded for `addr`, unless regions were released since it was.
+    pub fn get(&self, addr: usize) -> Option<&V> {
+        if self.generation != regions_generation() {
+            return None;
+        }
+        self.map.get(&addr)
+    }
+
+    /// The entries, for an update: emptied first if regions were released since they were
+    /// recorded.
+    pub fn current(&mut self) -> &mut FxMap<usize, V> {
+        let now = regions_generation();
+        if self.generation != now {
+            self.drop_stale();
+            self.generation = now;
+        }
+        &mut self.map
+    }
+
+    /// Records `v` for `addr`.
+    pub fn insert(&mut self, addr: usize, v: V) {
+        self.current().insert(addr, v);
+    }
+
+    /// The map's own room, in bytes (its values' own allocations aside).
+    pub fn footprint(&self) -> usize {
+        self.map.capacity() * (std::mem::size_of::<(usize, V)>() + 1)
+    }
+
+    fn drop_stale(&mut self) {
+        let stale = std::mem::take(&mut self.map);
+        if self.forget {
+            std::mem::forget(stale);
+        }
+    }
+}
+
+impl<V> Default for ByAddr<V> {
+    fn default() -> Self {
+        ByAddr::new()
+    }
+}
+
+impl<V> Drop for ByAddr<V> {
+    fn drop(&mut self) {
+        if self.generation != regions_generation() {
+            self.drop_stale();
+        }
+    }
+}
+
+/// spec 015 FR36: answers about functions kept per set of imports, by the address of an object
+/// the imports made and every environment extending them shares (an environment's header): the
+/// answer for a function is the same in each environment of those imports. Each set holds a value
+/// of its own (`H`: the object, so that its address stays its own while the answers are kept);
+/// all sets are dropped when one more than `max` comes, and forgotten like [`ByAddr::forgetting`]
+/// once regions are released (the answers may hold objects of the imports' regions).
+pub struct ByImports<H, V> {
+    sets: ByAddr<(H, FxMap<(FnId, bool), V>)>,
+    max: usize,
+}
+
+impl<H, V: Clone> ByImports<H, V> {
+    /// No answers, at most `max` sets of imports at once.
+    pub fn new(max: usize) -> Self {
+        ByImports {
+            sets: ByAddr::forgetting(),
+            max,
+        }
+    }
+
+    /// The answer recorded for `f` (or its boxed version) in the imports at `key`.
+    pub fn get(&self, key: usize, f: FnId, boxed: bool) -> Option<V> {
+        self.sets
+            .get(key)
+            .and_then(|(_, answers)| answers.get(&(f, boxed)).cloned())
+    }
+
+    /// What the imports at `key` hold, once recorded.
+    pub fn held(&self, key: usize) -> Option<&H> {
+        self.sets.get(key).map(|(h, _)| h)
+    }
+
+    /// Records `v` for `f` (or its boxed version) in the imports at `key`, holding `hold()` for
+    /// imports not yet recorded.
+    pub fn insert(&mut self, key: usize, hold: impl FnOnce() -> H, f: FnId, boxed: bool, v: V) {
+        let sets = self.sets.current();
+        if !sets.contains_key(&key) && sets.len() >= self.max {
+            sets.clear();
+        }
+        sets.entry(key)
+            .or_insert_with(|| (hold(), FxMap::default()))
+            .1
+            .insert((f, boxed), v);
+    }
+}
+
+/// spec 015 FR73: which versions of its module and of what that imports a function's code was
+/// compiled from ([`worlds`]). An imported declaration's code is kept by the declaration and its
+/// module's world: what is compiled from it (its callees' addresses, their inlined bodies, what
+/// their types say) is its module's and those of the modules it imports, so two environments share
+/// it only where all of these are the same.
+pub type World = u32;
+
+/// spec 015 FR73: the world of an imported declaration's code that is not compiled from the
+/// environment asking for it (a body read from its module's file now, spec 015 FR60): never
+/// compiled just in time.
+pub const ALONE: World = 0;
+
+/// spec 015 FR73: the world of the declarations of the module being elaborated: each is an object
+/// of that elaboration alone.
+pub const HERE: World = 1;
+
+/// An imported module as an environment lists it, for [`worlds`].
+pub struct SeenModule {
+    pub name: FnId,
+    /// What tells this version of the module from every other: where the environment read its data
+    /// and its IR declarations from, by the content of a pack or by the address of a persistent
+    /// object. `None` when either is neither (an address could then be another object's later).
+    pub version: Option<(usize, usize)>,
+    /// The modules it imports, as its own data lists them.
+    pub imports: std::sync::Arc<[FnId]>,
+    /// Its names that are another module's in the environment ([`Taken`]).
+    pub taken: Vec<Taken>,
+    /// spec 015 FR78: whether stock Lean loads its native code: its bodies' names are its own then
+    /// ([`Scope::Module`]).
+    pub native: bool,
+}
+
+/// spec 015 FR73: a name of an imported module that the environment gives to another one, imported
+/// before it, so that code naming it runs that module's declaration.
+#[derive(Clone, Copy, Debug)]
+pub struct Taken {
+    /// Which of the module's names it is, the same in every environment that has the module in this
+    /// version (below 2^63).
+    pub name: u64,
+    /// The other module, by its place among those the environment imports.
+    pub by: usize,
+}
+
+/// The worlds given in this process.
+struct MetWorlds {
+    /// [`regions_generation`] when they were given: a released region's addresses are others'
+    /// later, so none given before is given again.
+    generation: u64,
+    /// A module's world, by its name, its version and what it imports ([`worlds`]).
+    given: FxMap<Box<[u64]>, World>,
+    /// The last world given: no number stands for two.
+    last: World,
+}
+
+impl MetWorlds {
+    fn fresh(&mut self) -> World {
+        self.last = self
+            .last
+            .checked_add(1)
+            .expect("fewer than 2^32 worlds in a process");
+        self.last
+    }
+
+    fn of(&mut self, key: &[u64]) -> World {
+        if let Some(&w) = self.given.get(key) {
+            return w;
+        }
+        let w = self.fresh();
+        self.given.insert(key.into(), w);
+        w
+    }
+}
+
+/// spec 015 FR73: the world of each of the modules `modules` an environment imports, in the
+/// environment's order. Two environments give a module the same world only when it and every module
+/// it imports, transitively, are in the same versions in both, and run the same way: a world stands
+/// for the module's name, its version, whether stock Lean loads its native code, and its imports'
+/// worlds, compared whole. An import the environment does not have (a private one of a module it
+/// reads the public part of) counts as such: the code compiled there does not depend on it. A name of
+/// its own that is another module's in the environment counts with that module's world: the code naming
+/// it, its own or that of a module importing it, runs that module's declaration there. A module whose
+/// version is not known has a world no other environment has, and so does each module importing it.
+pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
+    static MET: OnceLock<slean_base::sync::Mutex<MetWorlds>> = OnceLock::new();
+    let start = std::time::Instant::now();
+    let met = MET.get_or_init(|| {
+        slean_base::sync::Mutex::new(MetWorlds {
+            generation: regions_generation(),
+            given: FxMap::default(),
+            last: HERE,
+        })
+    });
+    let mut met = met.lock().unwrap_or_else(|e| e.into_inner());
+    let generation = regions_generation();
+    if met.generation != generation {
+        met.generation = generation;
+        met.given.clear();
+    }
+    let first_new = met.last;
+    let place: FxMap<FnId, usize> = modules
+        .iter()
+        .enumerate()
+        .map(|(i, m)| (m.name, i))
+        .collect();
+    // Each module's world once it has one, and whether another environment may have it.
+    let mut given: Vec<Option<(World, bool)>> = vec![None; modules.len()];
+    let mut on_path = vec![false; modules.len()];
+    let mut path = Vec::new();
+    let mut key: Vec<u64> = Vec::new();
+    for i in 0..modules.len() {
+        path.push(i);
+        while let Some(&k) = path.last() {
+            if given[k].is_some() {
+                path.pop();
+                continue;
+            }
+            on_path[k] = true;
+            let m = &modules[k];
+            key.clear();
+            let mut shared = m.version.is_some();
+            if let Some((a, b)) = m.version {
+                let name = u64::from(m.name) | u64::from(m.native) << 32;
+                key.extend([name, a as u64, b as u64]);
+            }
+            // An import listed after this module, whose world comes first.
+            let mut before = None;
+            for import in m.imports.iter() {
+                match place.get(import) {
+                    None => key.push(1 << 32 | u64::from(*import)),
+                    Some(&j) => match given[j] {
+                        Some((w, of_all)) => {
+                            shared &= of_all;
+                            key.push(u64::from(w));
+                        }
+                        // (modules that import each other: files of no one build)
+                        None if on_path[j] => shared = false,
+                        None => before = Some(j),
+                    },
+                }
+            }
+            for t in &m.taken {
+                match given[t.by] {
+                    Some((w, of_all)) => {
+                        shared &= of_all;
+                        key.extend([1 << 63 | t.name, u64::from(w)]);
+                    }
+                    None if on_path[t.by] => shared = false,
+                    None => before = Some(t.by),
+                }
+            }
+            if let Some(j) = before {
+                path.push(j);
+                continue;
+            }
+            let w = if shared { met.of(&key) } else { met.fresh() };
+            given[k] = Some((w, shared));
+            on_path[k] = false;
+            path.pop();
+        }
+    }
+    let new = met.last - first_new;
+    drop(met);
+    if let Some(t) = slean_base::log("jit") {
+        let unknown: Vec<String> = modules
+            .iter()
+            .filter(|m| m.version.is_none())
+            .map(|m| name_of(m.name).to_string())
+            .collect();
+        t.write(&format!(
+            "slean-ir jit: worlds of {} imported modules: {} new, {} no other import's ({:.2} ms){}{}\n",
+            modules.len(),
+            new,
+            given.iter().flatten().filter(|(_, shared)| !shared).count(),
+            start.elapsed().as_secs_f64() * 1e3,
+            if unknown.is_empty() { "" } else { ", of unknown versions: " },
+            unknown.join(" "),
+        ));
+    }
+    given
+        .into_iter()
+        .map(|g| g.expect("every module got its world").0)
+        .collect()
+}
+
+#[cfg(test)]
+mod worlds_tests {
+    use super::*;
+
+    fn id(s: &str) -> FnId {
+        intern(&Name::from_dotted(&format!("WorldsTests.{s}")))
+    }
+
+    fn module(name: &str, version: usize, imports: &[&str]) -> SeenModule {
+        SeenModule {
+            name: id(name),
+            version: Some((version, version + 1)),
+            imports: imports.iter().map(|i| id(i)).collect(),
+            taken: Vec::new(),
+            native: false,
+        }
+    }
+
+    /// spec 015 FR73: a module with a name that is another module's in the environment has a world of
+    /// its own, and so does each module importing it, the same one wherever the same module took the
+    /// same name; the module that took it keeps its own.
+    #[test]
+    fn a_module_whose_name_another_one_took_has_another_world() {
+        let _regions = regions_test_lock();
+        let at = |x: usize, taken: &[u64]| {
+            let mut p = module("TP", 20, &[]);
+            p.taken = taken.iter().map(|&name| Taken { name, by: 0 }).collect();
+            worlds(&[
+                module("TX", x, &[]),
+                p,
+                module("TM", 24, &["TP"]),
+                module("TO", 26, &[]),
+            ])
+        };
+        let (free, taken) = (at(30, &[]), at(30, &[7]));
+        assert_eq!((free[0], free[3]), (taken[0], taken[3]));
+        assert_ne!(free[1], taken[1], "the module whose name it is");
+        assert_ne!(free[2], taken[2], "a module importing it");
+        assert_eq!(at(30, &[7]), taken);
+        assert_eq!(at(30, &[]), free);
+        for other in [at(32, &[7]), at(30, &[8]), at(30, &[7, 8])] {
+            assert_ne!(other[1], taken[1], "another version, name, or one more");
+            assert_ne!(other[2], taken[2]);
+        }
+    }
+
+    /// spec 015 FR78: a module run as its native code has another world than the same one
+    /// interpreted, and so has a module importing it.
+    #[test]
+    fn a_module_run_as_native_code_has_a_world_of_its_own() {
+        let _regions = regions_test_lock();
+        let modules = |native| {
+            let mut m = module("Native.A", 1, &[]);
+            m.native = native;
+            worlds(&[m, module("Native.B", 2, &["Native.A"])])
+        };
+        let (plain, native) = (modules(false), modules(true));
+        assert_eq!(
+            (modules(false), modules(true)),
+            (plain.clone(), native.clone())
+        );
+        assert!(plain[0] != native[0] && plain[1] != native[1]);
+    }
+
+    /// spec 015 FR73: a module keeps its world in another environment while it and what it
+    /// imports are the same, whatever other modules that environment has and in whatever order,
+    /// and changes it when one it imports, directly or through another module, changes version;
+    /// the version coming back (an edit undone) has the first one's world.
+    #[test]
+    fn a_world_is_a_modules_and_its_imports_versions() {
+        let _regions = regions_test_lock();
+        let at = |m: usize, x: usize, y: usize| {
+            worlds(&[
+                module("O", 8, &[]),
+                module("M", m, &["O"]),
+                module("X", x, &["M"]),
+                module("Y", y, &["X"]),
+            ])
+        };
+        let first = at(16, 32, 64);
+        assert_eq!(first, at(16, 32, 64), "the same imports");
+        assert!(first.iter().all(|&w| w != ALONE && w != HERE));
+        // X's and Y's own data unchanged, M's not
+        let edited = at(18, 32, 64);
+        assert_eq!(edited[0], first[0], "O imports nothing that changed");
+        assert!(edited[1..].iter().all(|w| !first.contains(w)));
+        assert_eq!(edited, at(18, 32, 64), "the same edited imports");
+        let again = at(20, 32, 64);
+        assert!(
+            again[1..]
+                .iter()
+                .all(|w| !edited.contains(w) && !first.contains(w))
+        );
+        assert_eq!(at(16, 32, 64), first, "the edit undone");
+        // Other modules around them, and another order, change nothing.
+        let more = worlds(&[
+            module("X", 32, &["M"]),
+            module("N", 40, &["O"]),
+            module("M", 16, &["O"]),
+            module("O", 8, &[]),
+        ]);
+        assert_eq!([more[3], more[2], more[0]], [first[0], first[1], first[2]]);
+    }
+
+    /// spec 015 FR73: an import the environment does not have is part of the world as such: the
+    /// same in every environment without it, another where it is there, whatever its version.
+    #[test]
+    fn an_import_that_is_not_there_is_part_of_the_world() {
+        let _regions = regions_test_lock();
+        let without =
+            |x: usize| worlds(&[module("AM", 72, &["APrivate"]), module("AX", x, &["AM"])]);
+        let a = without(80);
+        assert_eq!(a, without(80));
+        assert_eq!(a[0], without(88)[0]);
+        let with = |p: usize| {
+            worlds(&[
+                module("AM", 72, &["APrivate"]),
+                module("AX", 80, &["AM"]),
+                module("APrivate", p, &[]),
+            ])
+        };
+        let b = with(96);
+        assert!(b.iter().all(|w| !a.contains(w)));
+        assert!(with(104).iter().all(|w| !a.contains(w) && !b.contains(w)));
+        assert_eq!(b, with(96));
+    }
+
+    /// spec 015 FR73: nothing is shared where a version is not known: a module whose objects are
+    /// not persistent, modules importing each other, and every module importing either, have
+    /// worlds no other environment has, the same imports again included; so has every module once
+    /// regions are released.
+    #[test]
+    fn a_module_of_an_unknown_version_shares_its_world_with_none() {
+        let _regions = regions_test_lock();
+        let list = || {
+            let mut unknown = module("U", 0, &[]);
+            unknown.version = None;
+            vec![
+                module("P", 8, &[]),
+                unknown,
+                module("UI", 16, &["P", "U"]),
+                module("UII", 24, &["UI"]),
+                module("C1", 40, &["C2"]),
+                module("C2", 48, &["C1"]),
+                module("Q", 56, &["P"]),
+            ]
+        };
+        let (a, b) = (worlds(&list()), worlds(&list()));
+        for k in 1..6 {
+            assert!(!b.contains(&a[k]), "module {k}");
+            assert_eq!(a.iter().filter(|&&w| w == a[k]).count(), 1, "module {k}");
+        }
+        for k in [0, 6] {
+            assert_eq!(a[k], b[k], "module {k}");
+        }
+        note_regions_released();
+        let c = worlds(&list());
+        assert!(c.iter().all(|w| !a.contains(w) && !b.contains(w)));
+    }
+}
+
+#[cfg(test)]
+mod by_imports_tests {
+    use super::*;
+
+    /// spec 015 FR36: an answer is reused for the same imports only, for the same function and
+    /// boxedness; every set is dropped when one more than the most kept comes, and none is
+    /// answered once regions are released.
+    #[test]
+    fn answers_are_kept_per_imports() {
+        let _regions = regions_test_lock();
+        let mut c: ByImports<(), u32> = ByImports::new(2);
+        let f = intern(&Name::from_dotted("ByImports.f"));
+        let g = intern(&Name::from_dotted("ByImports.g"));
+        c.insert(10, || (), f, false, 1);
+        c.insert(10, || (), g, false, 2);
+        assert_eq!(c.get(10, f, false), Some(1));
+        assert_eq!(c.get(10, g, false), Some(2));
+        assert_eq!(c.get(10, f, true), None, "the boxed version");
+        assert_eq!(c.get(20, f, false), None, "other imports");
+        c.insert(20, || (), f, false, 3);
+        assert_eq!(
+            (c.get(10, f, false), c.get(20, f, false)),
+            (Some(1), Some(3))
+        );
+        c.insert(30, || (), f, false, 4);
+        assert_eq!(c.get(10, f, false), None, "all dropped at the third set");
+        assert_eq!(c.get(30, f, false), Some(4));
+        note_regions_released();
+        assert_eq!(c.get(30, f, false), None, "regions released");
+    }
+}
+
+#[cfg(test)]
+mod interner_tests {
+    use super::*;
+
+    /// spec 015 FR34: a function name has one id, whatever allocation of the name is asked
+    /// (the decoder's, kept, or another's), through the interner's growth from empty to tens of
+    /// thousands of names; `interned` finds an interned name and no other.
+    #[test]
+    fn a_name_has_one_id_through_the_interners_growth() {
+        let names: Vec<Name> = (0..40_000)
+            .map(|k| Name::from_dotted(&format!("Interner.Growth.f{k}")))
+            .collect();
+        let ids: Vec<FnId> = names.iter().map(intern).collect();
+        for (k, n) in names.iter().enumerate() {
+            // Another allocation of the same name: found by its hash, not its address.
+            let again = Name::from_dotted(&format!("Interner.Growth.f{k}"));
+            assert_eq!(intern(&again), ids[k]);
+            assert_eq!(interned(&again), Some(ids[k]));
+            assert_eq!(intern(n), ids[k]);
+            assert_eq!(name_of(ids[k]), *n);
+        }
+        assert_eq!(interned(&Name::from_dotted("Interner.Growth.never")), None);
+    }
+}
+
+struct Interner {
+    /// The ids by their names' hashes ([`name_hash`]), each entry with its hash: grown from empty,
+    /// the table moves its entries by their kept hashes, no name hashed again. `import Mathlib`
+    /// interns between 2^15 and 2^16 names: rehashing every name's components at each growth cost
+    /// about 1% of its cycles, and tables sized for that up front held 5.9 MB in every process,
+    /// most of them empty for a smaller import.
+    ids: hashbrown::HashTable<(u64, FnId)>,
+    names: Vec<Name>,
+    /// The ids by [`Name::addr`] of the names in `names`, which keeps them alive: a name passed
+    /// again as the same allocation (the decoder shares one per persistent name object) is found
+    /// without hashing its components.
+    by_addr: FxMap<usize, FnId>,
+    /// spec 015 FR74, FR78: the id of each name as the bodies of a scope use it ([`intern_in`]), by
+    /// the name's own id, and back.
+    scoped: FxMap<(Scope, FnId), FnId>,
+    own: FxMap<FnId, (Scope, FnId)>,
+}
+
+/// Whose functions the names in a body are: stock Lean looks up the names in the bodies it
+/// interprets, and runs the native code of the others, whose calls were bound when it was linked.
+/// Nothing reserves a name the compiler gives a helper (`f._closed_4`, `f._lam_0`): another module
+/// may declare it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Scope {
+    /// Those the environment running the body gives.
+    Env,
+    /// spec 015 FR74: those Lean's own library declares (`Init`, `Std`, `Lean`).
+    Library,
+    /// spec 015 FR78: those the module of this name declares, then those the modules it imports do:
+    /// a precompiled library's, whose native code stock Lean loads.
+    Module(FnId),
+}
+
+fn interner() -> &'static RwLock<Interner> {
+    static I: OnceLock<RwLock<Interner>> = OnceLock::new();
+    I.get_or_init(|| {
+        slean_base::mem::register_footprint("slean-ir's function names", interner_footprint);
+        RwLock::new(Interner {
+            ids: hashbrown::HashTable::new(),
+            names: Vec::new(),
+            by_addr: FxMap::default(),
+            scoped: FxMap::default(),
+            own: FxMap::default(),
+        })
+    })
+}
+
+/// A name's hash in the interner ([`FxHasher`] over its components).
+fn name_hash(n: &Name) -> u64 {
+    use std::hash::BuildHasher;
+    std::hash::BuildHasherDefault::<FxHasher>::default().hash_one(n)
+}
+
+/// What the interner holds, in bytes: its tables, and its names' own allocations (shared with the
+/// decoders that made them).
+fn interner_footprint() -> usize {
+    let i = interner().read().unwrap_or_else(|p| p.into_inner());
+    let table = |cap: usize, entry: usize| cap * (entry + 1);
+    table(i.ids.capacity(), std::mem::size_of::<(u64, FnId)>())
+        + i.names.capacity() * std::mem::size_of::<Name>()
+        + table(i.by_addr.capacity(), std::mem::size_of::<(usize, FnId)>())
+        + table(
+            i.scoped.capacity(),
+            std::mem::size_of::<((Scope, FnId), FnId)>(),
+        )
+        + table(
+            i.own.capacity(),
+            std::mem::size_of::<(FnId, (Scope, FnId))>(),
+        )
+        + i.names.iter().map(Name::heap_bytes).sum::<usize>()
+}
+
+/// spec 015 FR34: a slot per function id, written by any thread and read without a lock. Function
+/// ids are dense ([`intern`]), so a slot is an index into chunks made as first used: for the
+/// process-wide caches the interpreter reads at every function it resolves, where a `RwLock`'s
+/// read (an atomic update of one word every thread shares) cost more than the lookup it guarded.
+pub struct FnSlots<S> {
+    chunks: Box<[OnceLock<Box<[S]>>]>,
+}
+
+/// The slots of one chunk of [`FnSlots`].
+const FN_SLOTS_CHUNK: usize = 4096;
+
+/// The chunks of [`FnSlots`]: room for 2^26 function ids.
+const FN_SLOTS_CHUNKS: usize = 1 << 14;
+
+impl<S: Default> Default for FnSlots<S> {
+    fn default() -> Self {
+        FnSlots {
+            chunks: (0..FN_SLOTS_CHUNKS).map(|_| OnceLock::new()).collect(),
+        }
+    }
+}
+
+impl<S: Default> FnSlots<S> {
+    /// The slot of `f`, its chunk made as first asked for (`None` past the table's ids).
+    pub fn slot(&self, f: FnId) -> Option<&S> {
+        let (c, i) = (f as usize / FN_SLOTS_CHUNK, f as usize % FN_SLOTS_CHUNK);
+        let chunk = self.chunks.get(c)?.get_or_init(|| {
+            std::iter::repeat_with(S::default)
+                .take(FN_SLOTS_CHUNK)
+                .collect()
+        });
+        chunk.get(i)
+    }
+
+    /// The slot of `f` if its chunk was made.
+    pub fn get(&self, f: FnId) -> Option<&S> {
+        let (c, i) = (f as usize / FN_SLOTS_CHUNK, f as usize % FN_SLOTS_CHUNK);
+        self.chunks.get(c)?.get()?.get(i)
+    }
+}
+
+/// The id of a function name.
+pub fn intern(n: &Name) -> FnId {
+    // One hash for the lookup and the insertion (spec 015 FR34).
+    let hash = {
+        let i = interner().read().unwrap();
+        if let Some(&id) = i.by_addr.get(&n.addr()) {
+            return id;
+        }
+        let hash = name_hash(n);
+        if let Some(id) = i.find(hash, n) {
+            return id;
+        }
+        hash
+    };
+    let mut i = interner().write().unwrap();
+    let Interner {
+        ids,
+        names,
+        by_addr,
+        ..
+    } = &mut *i;
+    let eq = |&(h, id): &(u64, FnId)| h == hash && names[id as usize] == *n;
+    match ids.entry(hash, eq, |&(h, _)| h) {
+        hashbrown::hash_table::Entry::Occupied(e) => e.get().1,
+        hashbrown::hash_table::Entry::Vacant(e) => {
+            let id = names.len() as FnId;
+            e.insert((hash, id));
+            names.push(n.clone());
+            by_addr.insert(n.addr(), id);
+            id
+        }
+    }
+}
+
+impl Interner {
+    /// The id of `n`, whose hash is `hash`, if it was interned.
+    fn find(&self, hash: u64, n: &Name) -> Option<FnId> {
+        self.ids
+            .find(hash, |&(h, id)| h == hash && self.names[id as usize] == *n)
+            .map(|&(_, id)| id)
+    }
+}
+
+/// spec 015 FR74, FR78: the id of `n` as a body of `scope` uses it: the function `scope` gives the
+/// name. `n`'s own id ([`intern`]) is the function an environment gives it, which can be another
+/// module's: nothing keeps one from declaring `Std.Http.Status.reasonPhrase._closed_4`, a name the
+/// compiler gave a constant of the library's. Both ids have the name `n` ([`name_of`]).
+pub fn intern_in(scope: Scope, n: &Name) -> FnId {
+    let own = intern(n);
+    if scope == Scope::Env {
+        return own;
+    }
+    if let Some(&id) = interner().read().unwrap().scoped.get(&(scope, own)) {
+        return id;
+    }
+    let mut i = interner().write().unwrap();
+    if let Some(&id) = i.scoped.get(&(scope, own)) {
+        return id;
+    }
+    let id = i.names.len() as FnId;
+    let name = i.names[own as usize].clone();
+    i.names.push(name);
+    i.scoped.insert((scope, own), id);
+    i.own.insert(id, (scope, own));
+    id
+}
+
+/// spec 015 FR74, FR78: the scope whose use of a name `f` is, and the name's own id
+/// ([`intern_in`]); `None` for a name's own id.
+pub fn scoped(f: FnId) -> Option<(Scope, FnId)> {
+    interner().read().unwrap().own.get(&f).copied()
+}
+
+/// The id of `n` used where `f` is: in the same scope.
+pub fn intern_beside(f: FnId, n: &Name) -> FnId {
+    intern_in(scoped(f).map_or(Scope::Env, |(scope, _)| scope), n)
+}
+
+/// The id of a function name interned before, without interning it.
+pub fn interned(n: &Name) -> Option<FnId> {
+    let i = interner().read().unwrap();
+    if let Some(&id) = i.by_addr.get(&n.addr()) {
+        return Some(id);
+    }
+    i.find(name_hash(n), n)
+}
+
+/// The name of a function id.
+pub fn name_of(id: FnId) -> Name {
+    interner().read().unwrap().names[id as usize].clone()
+}
+
+/// How a value is represented in a frame slot: the unboxed scalar kinds, or an object pointer
+/// (`object`, `tobject`, `tagged`, `void` and erased values alike).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Ty {
+    Float,
+    Float32,
+    U8,
+    U16,
+    U32,
+    U64,
+    USize,
+    Obj,
+}
+
+impl Ty {
+    pub fn is_scalar(self) -> bool {
+        self != Ty::Obj
+    }
+}
+
+/// The slot type of IR type `t`.
+pub fn ty(t: &IrType) -> Result<Ty, String> {
+    Ok(match t {
+        IrType::Float => Ty::Float,
+        IrType::Float32 => Ty::Float32,
+        IrType::UInt8 => Ty::U8,
+        IrType::UInt16 => Ty::U16,
+        IrType::UInt32 => Ty::U32,
+        IrType::UInt64 => Ty::U64,
+        IrType::USize => Ty::USize,
+        IrType::Erased | IrType::Object | IrType::TObject | IrType::Tagged | IrType::Void => {
+            Ty::Obj
+        }
+        IrType::Struct(..) | IrType::Union(..) => return Err(UNSUPPORTED_TYPE.to_string()),
+    })
+}
+
+/// A frame slot, or an erased argument (passed as `box(0)`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum A {
+    Slot(u32),
+    Erased,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ParamInfo {
+    pub ty: Ty,
+    pub borrow: bool,
+    /// The IR type is `struct` or `union` ([`UNSUPPORTED_TYPE`] when native code is called).
+    pub unsupported: bool,
+}
+
+/// An expression whose value is stored into a slot.
+#[derive(Debug)]
+pub enum Ex {
+    /// A constructor without fields: `box(tag)`.
+    Tag(u32),
+    Ctor {
+        tag: u32,
+        objs: u32,
+        scalar_sz: u32,
+        args: Box<[A]>,
+    },
+    Reset(u32, u32),
+    Reuse {
+        x: u32,
+        ctor_tag: u32,
+        ctor_is_ref: bool,
+        objs: u32,
+        scalar_sz: u32,
+        update_header: bool,
+        args: Box<[A]>,
+    },
+    Proj(u32, u32),
+    UProj(u32, u32),
+    /// Byte offset from the start of the object fields.
+    SProj(u32, u32),
+    Fap(FnId, Box<[A]>),
+    /// A nullary function ("constant").
+    Const(FnId),
+    Pap(FnId, Box<[A]>),
+    Ap(u32, Box<[A]>),
+    Box(Ty, u32),
+    Unbox(u32),
+    /// A precomputed scalar (as slot bits) or persistent object.
+    Lit(u64),
+    /// An object of the IR (see [`LitObj`]), returned with a new reference.
+    LitObj(u64),
+    IsShared(u32),
+}
+
+#[derive(Debug)]
+pub enum Op {
+    Let(u32, Ty, Ex),
+    Set(u32, u32, A),
+    SetTag(u32, u32),
+    USet(u32, u32, u32),
+    /// Byte offset from the start of the object fields.
+    SSet(u32, u32, u32, Ty),
+    Inc(u32, u32),
+    Dec(u32, u32),
+    Del(u32),
+}
+
+#[derive(Debug)]
+pub enum Term {
+    Ret(A),
+    Jmp(u32, Box<[A]>),
+    /// Scrutinee slot, whether it holds an unboxed scalar, and the alternatives in order
+    /// (`None` is `default`).
+    Case(u32, bool, Box<[(Option<u32>, Block)]>),
+    /// A self tail call: `let x := f ys; ret x` inside `f`.
+    TailSelf(Box<[A]>),
+    /// Raises the interpreter error (`unreachable`, and instructions `ir_interpreter.cpp` rejects
+    /// when it runs them).
+    Throw(Box<str>),
+}
+
+/// `ir_interpreter.cpp`'s message for an IR type it cannot represent (`struct`, `union`), thrown
+/// where it reads the type.
+pub const UNSUPPORTED_TYPE: &str = "unsupported IRType";
+/// Its message for an instruction at a type it does not apply to.
+pub const INVALID: &str = "invalid instruction";
+/// Its message for `unreachable`.
+pub const UNREACHABLE: &str = "unreachable code";
+
+/// Whether compiling an expression failed with an error `ir_interpreter.cpp` raises when the
+/// instruction runs (so the compiled block raises it there).
+fn raised_when_run(msg: &str) -> bool {
+    msg == UNSUPPORTED_TYPE || msg == INVALID
+}
+
+#[derive(Debug)]
+pub struct Block {
+    pub ops: Box<[Op]>,
+    pub term: Term,
+}
+
+#[derive(Debug)]
+pub struct JoinPoint {
+    pub params: Box<[u32]>,
+    pub body: Block,
+}
+
+#[derive(Debug)]
+pub struct Body {
+    /// Number of slots (`DeclInfo.maxVar`).
+    pub frame: u32,
+    pub entry: Block,
+    pub jps: Box<[JoinPoint]>,
+}
+
+/// A compiled declaration: its signature, and its body compiled on first use (most functions an
+/// interpreter resolves run natively and never need theirs).
+pub struct Code {
+    pub name: Name,
+    pub id: FnId,
+    /// spec 015 FR75: a number no other code has or ever will: what is kept about a declaration past
+    /// its code is known by it, never by its name, which another declaration has once this one is
+    /// taken back (each `#eval`'s `_eval`), nor by the code's address, which another code gets once
+    /// this one is dropped.
+    pub number: u64,
+    /// spec 015 FR73: the world of its module, [`HERE`] for the module being elaborated.
+    pub world: World,
+    pub params: Box<[ParamInfo]>,
+    pub ret: Ty,
+    pub sorry_dep: Option<Name>,
+    /// An `extern` declaration (no body).
+    pub is_extern: bool,
+    /// The body is `⊥` (`mkDummyExternDecl`).
+    pub body_is_unreachable: bool,
+    /// The address of the Lean `Decl` object this code was compiled from (kept alive by the code),
+    /// [`PACK_ORIGIN`] for an imported declaration's code decoded from its pack row (spec 015 FR64),
+    /// or 0 for code from IR files.
+    pub origin: usize,
+    /// spec 015 FR74, FR78: whose functions the names in its body are, whatever the environment
+    /// running it gives those names ([`intern_in`]). It says whose the declaration is too: a module's
+    /// of Lean's own library, or the module's named.
+    pub scope: Scope,
+    /// What the lookup of its native symbol found (the interpreter's, `g_native_symbol_cache`),
+    /// read without a lock: 0 for none yet, 1 for nothing, else the address shifted left once and
+    /// whether it is the boxed version's (a symbol is never at address 0). The code's, not its
+    /// name's (spec 015 FR73): a package's function may have the name of one of a module it does
+    /// not import.
+    pub(crate) native: std::sync::atomic::AtomicU64,
+    /// Native code compiled for this declaration just in time (unless `SLEAN_JIT=0`), once it
+    /// ran often enough in the interpreter (`calls`).
+    pub jit: slean_base::sync::OnceLock<Option<JitCode>>,
+    pub calls: std::sync::atomic::AtomicU32,
+    /// The same code compiled again with the thorough register allocator once its quickly compiled
+    /// version ran often (spec 015 FR12), which callers use from then on ([`Code::jit_code`]).
+    pub tier2: slean_base::sync::OnceLock<JitCode>,
+    body: slean_base::sync::OnceLock<Body>,
+    source: Option<BodySource>,
+}
+
+/// A number not given before ([`Code::number`]).
+pub(crate) fn new_number() -> u64 {
+    static GIVEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    GIVEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
+}
+
+impl Code {
+    /// spec 015 FR75: whether `other` is the same declaration's code: this one, or one made again:
+    /// an imported declaration's of the same name in the same world (from its `Decl` object, or
+    /// from its pack row), or, for the module being elaborated, whose codes are dropped when there
+    /// are many, one from the `Decl` object this one keeps alive.
+    pub fn is(&self, other: &Code) -> bool {
+        self.number == other.number
+            || self.world == other.world
+                && match self.world {
+                    ALONE => false,
+                    HERE => self.origin > PACK_ORIGIN && self.origin == other.origin,
+                    _ => self.id == other.id,
+                }
+    }
+
+    /// Whether this code is an imported declaration's (read from its module's file), not one of the
+    /// module being elaborated: compiled from a persistent `Decl` object, or decoded from its
+    /// module's pack row ([`PACK_ORIGIN`]).
+    pub fn is_imported(&self) -> bool {
+        // SAFETY: any other `origin` but 0 is the `Decl` object the code keeps alive.
+        self.origin == PACK_ORIGIN
+            || self.origin != 0
+                && unsafe { crate::abi::lean_is_persistent(self.origin as crate::abi::Obj) }
+    }
+
+    /// The native code callers should use: the thoroughly compiled version once there is one, else
+    /// the code compiled just in time, if any.
+    pub fn jit_code(&self) -> Option<JitCode> {
+        self.tier2
+            .get()
+            .copied()
+            .or_else(|| self.jit.get().copied().flatten())
+    }
+}
+
+/// Native code compiled for a declaration just in time: the function (its C signature) and its
+/// boxed version (all arguments and the result boxed), which the interpreter calls, if it has one.
+#[derive(Clone, Copy, Debug)]
+pub struct JitCode {
+    pub unboxed: usize,
+    pub boxed: Option<usize>,
+}
+
+/// Compiles a body on demand.
+pub type BodySource = Box<dyn Fn() -> Result<Body, String> + Send + Sync>;
+
+/// spec 015 FR64: the [`Code::origin`] of an imported declaration's code decoded from its module's
+/// pack row, which has no `Decl` object (odd: no object's address).
+pub const PACK_ORIGIN: usize = 1;
+
+impl std::fmt::Debug for Code {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Code")
+            .field("name", &self.name)
+            .field("params", &self.params)
+            .field("ret", &self.ret)
+            .field("is_extern", &self.is_extern)
+            .finish()
+    }
+}
+
+impl Code {
+    /// The body, compiled on first use; `None` for `extern` declarations. Compilation errors are
+    /// thrown as interpreter errors.
+    pub fn body(&self) -> Option<&Body> {
+        if self.is_extern {
+            return None;
+        }
+        Some(self.body.get_or_init(|| {
+            let src = self.source.as_ref().expect("a body or its source");
+            src().unwrap_or_else(|e| crate::interp::throw(e))
+        }))
+    }
+
+    /// A declaration whose body `source` compiles on first use. `params` and `ret` come from the
+    /// declaration's signature; `origin` is the `Decl` object `source` keeps alive (see
+    /// [`Code::origin`]).
+    #[allow(clippy::too_many_arguments)]
+    pub fn lazy(
+        name: Name,
+        params: &[Param],
+        ret: &IrType,
+        sorry_dep: Option<Name>,
+        is_extern: bool,
+        body_is_unreachable: bool,
+        origin: usize,
+        scope: Scope,
+        source: BodySource,
+    ) -> Result<Code, String> {
+        Ok(Code {
+            id: intern(&name),
+            name,
+            params: param_infos(params)?,
+            ret: ty(ret)?,
+            sorry_dep,
+            is_extern,
+            body_is_unreachable,
+            origin,
+            number: new_number(),
+            world: HERE,
+            scope,
+            native: Default::default(),
+            jit: slean_base::sync::OnceLock::new(),
+            tier2: slean_base::sync::OnceLock::new(),
+            calls: std::sync::atomic::AtomicU32::new(0),
+            body: slean_base::sync::OnceLock::new(),
+            source: Some(source),
+        })
+    }
+}
+
+fn param_infos(ps: &[Param]) -> Result<Box<[ParamInfo]>, String> {
+    ps.iter()
+        .map(|p| {
+            // `ir_interpreter.cpp` reads parameter types only to call native code, where a
+            // `struct` or `union` type is an error (`unsupported`); its slot holds an object.
+            let (ty, unsupported) = match ty(&p.ty) {
+                Ok(t) => (t, false),
+                Err(_) => (Ty::Obj, true),
+            };
+            Ok(ParamInfo {
+                ty,
+                borrow: p.borrow,
+                unsupported,
+            })
+        })
+        .collect()
+}
+
+struct Compiler<'a> {
+    self_id: FnId,
+    /// Whose functions the body's names are.
+    names: Scope,
+    frame: u32,
+    jps: Vec<Option<JoinPoint>>,
+    scope: FxMap<JoinPointId, u32>,
+    decl: &'a Name,
+}
+
+impl Compiler<'_> {
+    fn slot(&self, x: VarId) -> Result<u32, String> {
+        if x == 0 || x > self.frame {
+            return Err(format!(
+                "variable x_{x} outside the frame of {} ({} slots)",
+                self.decl, self.frame
+            ));
+        }
+        Ok(x - 1)
+    }
+
+    fn arg(&self, a: &Arg) -> Result<A, String> {
+        Ok(match a {
+            Arg::Var(x) => A::Slot(self.slot(*x)?),
+            Arg::Erased => A::Erased,
+        })
+    }
+
+    fn args(&self, ys: &[Arg]) -> Result<Box<[A]>, String> {
+        ys.iter().map(|a| self.arg(a)).collect()
+    }
+
+    fn lit(&self, v: &LitVal, t: Ty) -> Result<u64, String> {
+        literal_bits(v, t)
+    }
+}
+
+/// The slot value of literal `v` of type `t`: scalars as their bits, objects persistent. Needs the
+/// runtime, which it binds to this process's when nothing has yet (spec 015 FR32: `leanc`'s shim
+/// objects compile a program's modules without an interpreter having started). Lean's C++
+/// interpreter uses the IR's own literal objects, so these allocations are not heartbeats.
+pub fn literal_bits(v: &LitVal, t: Ty) -> Result<u64, String> {
+    abi::load_process()?;
+    abi::without_heartbeats(|| literal_bits_core(v, t))
+}
+
+fn literal_bits_core(v: &LitVal, t: Ty) -> Result<u64, String> {
+    // SAFETY: the runtime is bound ([`literal_bits`]).
+    unsafe {
+        match v {
+            LitVal::Str(s) => {
+                let o = abi::mk_string(s);
+                abi::lean_mark_persistent(o);
+                Ok(o as u64)
+            }
+            LitVal::Num(n) => {
+                let o = match n {
+                    Nat::Small(v) => abi::lean_uint64_to_nat(*v),
+                    Nat::Big(_) => {
+                        let s = std::ffi::CString::new(n.to_decimal()).unwrap();
+                        abi::lean_cstr_to_nat(s.as_ptr())
+                    }
+                };
+                // The conversions borrow `o`.
+                let r = match t {
+                    Ty::Float => abi::lean_float_of_nat(o).to_bits(),
+                    Ty::Float32 => abi::lean_float32_of_nat(o).to_bits() as u64,
+                    Ty::U8 | Ty::U16 | Ty::U32 | Ty::USize => abi::lean_usize_of_nat(o) as u64,
+                    Ty::U64 => abi::lean_uint64_of_nat(o),
+                    Ty::Obj => {
+                        if !abi::lean_is_scalar(o) {
+                            abi::lean_mark_persistent(o);
+                        }
+                        return Ok(o as u64);
+                    }
+                };
+                abi::lean_dec(o);
+                Ok(r)
+            }
+        }
+    }
+}
+
+impl Compiler<'_> {
+    fn expr(&self, e: &Expr, t: Ty) -> Result<Ex, String> {
+        Ok(match e {
+            Expr::Ctor(i, ys) => {
+                if i.is_ref() {
+                    Ex::Ctor {
+                        tag: i.cidx,
+                        objs: i.size,
+                        scalar_sz: i.usize * 8 + i.ssize,
+                        args: self.args(ys)?,
+                    }
+                } else {
+                    Ex::Tag(i.cidx)
+                }
+            }
+            Expr::Reset(n, x) => Ex::Reset(*n, self.slot(*x)?),
+            Expr::Reuse(x, i, u, ys) => Ex::Reuse {
+                x: self.slot(*x)?,
+                ctor_tag: i.cidx,
+                ctor_is_ref: i.is_ref(),
+                objs: i.size,
+                scalar_sz: i.usize * 8 + i.ssize,
+                update_header: *u,
+                args: self.args(ys)?,
+            },
+            Expr::Proj(i, x) => Ex::Proj(*i, self.slot(*x)?),
+            Expr::UProj(i, x) => Ex::UProj(*i, self.slot(*x)?),
+            Expr::SProj(n, o, x) => {
+                if !t.is_scalar() || t == Ty::USize {
+                    return Err(INVALID.to_string());
+                }
+                Ex::SProj(n * 8 + o, self.slot(*x)?)
+            }
+            Expr::Fap(c, ys) => {
+                if ys.is_empty() {
+                    Ex::Const(intern_in(self.names, c))
+                } else {
+                    Ex::Fap(intern_in(self.names, c), self.args(ys)?)
+                }
+            }
+            Expr::Pap(c, ys) => Ex::Pap(intern_in(self.names, c), self.args(ys)?),
+            Expr::Ap(x, ys) => Ex::Ap(self.slot(*x)?, self.args(ys)?),
+            Expr::Box(bt, x) => Ex::Box(ty(bt)?, self.slot(*x)?),
+            Expr::Unbox(x) => Ex::Unbox(self.slot(*x)?),
+            Expr::Lit(_, obj) if obj.0 != 0 && t == Ty::Obj => Ex::LitObj(obj.0 as u64),
+            Expr::Lit(v, _) => Ex::Lit(self.lit(v, t)?),
+            Expr::IsShared(x) => Ex::IsShared(self.slot(*x)?),
+        })
+    }
+
+    fn block(&mut self, b: &FnBody) -> Result<Block, String> {
+        let mut ops = Vec::with_capacity(b.instrs.len());
+        let mut saved = Vec::new();
+        for (k, instr) in b.instrs.iter().enumerate() {
+            let op = match instr {
+                Instr::Vdecl(x, t, e) => {
+                    // `ir_interpreter.cpp` reads the type before evaluating the expression.
+                    let ir_ty = t;
+                    let t = match ty(t) {
+                        Ok(t) => t,
+                        Err(msg) => return Ok(self.throwing(ops, saved, msg)),
+                    };
+                    // Self tail call: `let x := f ys; ret x` with nothing in between.
+                    if let Expr::Fap(c, ys) = e
+                        && k + 1 == b.instrs.len()
+                        && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == *x)
+                        && !ys.is_empty()
+                        && intern_in(self.names, c) == self.self_id
+                    {
+                        let args = self.args(ys)?;
+                        for (n, v) in saved.into_iter().rev() {
+                            self.restore(n, v);
+                        }
+                        return Ok(Block {
+                            ops: ops.into_boxed_slice(),
+                            term: Term::TailSelf(args),
+                        });
+                    }
+                    // A `Nat` literal of an erased or `void` type.
+                    if matches!(e, Expr::Lit(LitVal::Num(_), _))
+                        && matches!(ir_ty, IrType::Erased | IrType::Void)
+                    {
+                        return Ok(self.throwing(ops, saved, INVALID.to_string()));
+                    }
+                    match self.expr(e, t) {
+                        Ok(ex) => Op::Let(self.slot(*x)?, t, ex),
+                        Err(msg) if raised_when_run(&msg) => {
+                            return Ok(self.throwing(ops, saved, msg));
+                        }
+                        Err(msg) => return Err(msg),
+                    }
+                }
+                Instr::Jdecl(j, xs, v) => {
+                    let params = xs
+                        .iter()
+                        .map(|p| self.slot(p.x))
+                        .collect::<Result<Box<[u32]>, String>>()?;
+                    let idx = self.jps.len() as u32;
+                    self.jps.push(None);
+                    let body = self.block(v)?;
+                    self.jps[idx as usize] = Some(JoinPoint { params, body });
+                    saved.push((*j, self.scope.insert(*j, idx)));
+                    continue;
+                }
+                Instr::Set(x, i, y) => Op::Set(self.slot(*x)?, *i, self.arg(y)?),
+                Instr::SetTag(x, c) => Op::SetTag(self.slot(*x)?, *c),
+                Instr::USet(x, i, y) => Op::USet(self.slot(*x)?, *i, self.slot(*y)?),
+                Instr::SSet(x, i, o, y, t) => {
+                    let t = match ty(t) {
+                        Ok(t) => t,
+                        Err(msg) => return Ok(self.throwing(ops, saved, msg)),
+                    };
+                    if !t.is_scalar() || t == Ty::USize {
+                        return Ok(self.throwing(ops, saved, INVALID.to_string()));
+                    }
+                    Op::SSet(self.slot(*x)?, i * 8 + o, self.slot(*y)?, t)
+                }
+                Instr::Inc { x, n, .. } => Op::Inc(self.slot(*x)?, *n),
+                Instr::Dec { x, n, .. } => Op::Dec(self.slot(*x)?, *n),
+                Instr::Del(x) => Op::Del(self.slot(*x)?),
+            };
+            ops.push(op);
+        }
+        let term = match &b.term {
+            Terminal::Ret(a) => Term::Ret(self.arg(a)?),
+            Terminal::Jmp(j, ys) => {
+                let idx = *self.scope.get(j).ok_or_else(|| {
+                    format!("jump to unknown join point block_{j} in {}", self.decl)
+                })?;
+                Term::Jmp(idx, self.args(ys)?)
+            }
+            Terminal::Case { x, x_ty, alts, .. } => {
+                let scalar = match ty(x_ty) {
+                    Ok(t) => t.is_scalar(),
+                    Err(msg) => return Ok(self.throwing(ops, saved, msg)),
+                };
+                let mut out = Vec::with_capacity(alts.len());
+                for alt in alts {
+                    match alt {
+                        Alt::Ctor(i, b) => out.push((Some(i.cidx), self.block(b)?)),
+                        Alt::Default(b) => out.push((None, self.block(b)?)),
+                    }
+                }
+                Term::Case(self.slot(*x)?, scalar, out.into_boxed_slice())
+            }
+            Terminal::Unreachable => Term::Throw(UNREACHABLE.into()),
+        };
+        for (n, v) in saved.into_iter().rev() {
+            self.restore(n, v);
+        }
+        Ok(Block {
+            ops: ops.into_boxed_slice(),
+            term,
+        })
+    }
+
+    /// The block that runs `ops`, then raises `msg` where `ir_interpreter.cpp` throws it, when the
+    /// instruction runs (the rest of the IR block is never reached).
+    fn throwing(
+        &mut self,
+        ops: Vec<Op>,
+        saved: Vec<(JoinPointId, Option<u32>)>,
+        msg: String,
+    ) -> Block {
+        for (n, v) in saved.into_iter().rev() {
+            self.restore(n, v);
+        }
+        Block {
+            ops: ops.into_boxed_slice(),
+            term: Term::Throw(msg.into()),
+        }
+    }
+
+    fn restore(&mut self, j: JoinPointId, prev: Option<u32>) {
+        match prev {
+            Some(p) => self.scope.insert(j, p),
+            None => self.scope.remove(&j),
+        };
+    }
+}
+
+/// Compiles a declaration. Needs the runtime (literals become Lean objects).
+pub fn compile(d: &Decl) -> Result<Code, String> {
+    let name = d.name().clone();
+    let id = intern(&name);
+    let params = param_infos(d.params())?;
+    let ret = ty(d.result_type())?;
+    match d {
+        Decl::Extern { .. } => Ok(Code {
+            name,
+            id,
+            params,
+            ret,
+            sorry_dep: None,
+            is_extern: true,
+            body_is_unreachable: false,
+            origin: 0,
+            number: new_number(),
+            world: HERE,
+            scope: Scope::Env,
+            native: Default::default(),
+            jit: slean_base::sync::OnceLock::new(),
+            tier2: slean_base::sync::OnceLock::new(),
+            calls: std::sync::atomic::AtomicU32::new(0),
+            body: slean_base::sync::OnceLock::new(),
+            source: None,
+        }),
+        Decl::Fdecl { body, info, .. } => {
+            let unreachable = body.instrs.is_empty() && matches!(body.term, Terminal::Unreachable);
+            let compiled = compile_body(d, Scope::Env)?;
+            Ok(Code {
+                name,
+                id,
+                params,
+                ret,
+                sorry_dep: info.sorry_dep.clone(),
+                is_extern: false,
+                body_is_unreachable: unreachable,
+                origin: 0,
+                number: new_number(),
+                world: HERE,
+                scope: Scope::Env,
+                native: Default::default(),
+                jit: slean_base::sync::OnceLock::new(),
+                tier2: slean_base::sync::OnceLock::new(),
+                calls: std::sync::atomic::AtomicU32::new(0),
+                body: slean_base::sync::OnceLock::from(compiled),
+                source: None,
+            })
+        }
+    }
+}
+
+/// Compiles the body of a function declaration, whose names are the functions of `scope`.
+pub fn compile_body(d: &Decl, scope: Scope) -> Result<Body, String> {
+    let Decl::Fdecl {
+        name,
+        params: ps,
+        body,
+        info,
+        ..
+    } = d
+    else {
+        return Err(format!("{} is an extern declaration", d.name()));
+    };
+    let id = intern_in(scope, name);
+    let frame = info.max_var.max(ps.iter().map(|p| p.x).max().unwrap_or(0));
+    let mut c = Compiler {
+        self_id: id,
+        names: scope,
+        frame,
+        jps: Vec::new(),
+        scope: FxMap::default(),
+        decl: name,
+    };
+    for p in ps {
+        c.slot(p.x)?;
+    }
+    let entry = c.block(body)?;
+    let jps = c
+        .jps
+        .into_iter()
+        .map(|j| j.expect("join point compiled"))
+        .collect();
+    let ps_ok = ps.iter().enumerate().all(|(i, p)| p.x as usize == i + 1);
+    if !ps_ok {
+        return Err(format!(
+            "parameters of {name} are not x_1..x_n, which the calling convention needs"
+        ));
+    }
+    Ok(Body { frame, entry, jps })
+}
+
+#[cfg(test)]
+mod intern_tests {
+    use super::{intern, name_of};
+    use crate::name::Name;
+
+    /// spec 015 FR1: a function's id is the same however its name is passed (the interned
+    /// allocation, a clone of it, an equal name built apart), and different names get different
+    /// ids.
+    #[test]
+    fn names_intern_to_one_id_whatever_their_allocation() {
+        let a = Name::from_dotted("Slean.Test.intern.a");
+        let id = intern(&a);
+        assert_eq!(intern(&a.clone()), id);
+        let apart = Name::from_dotted("Slean.Test").str("intern").str("a");
+        assert_ne!(apart.addr(), a.addr());
+        assert_eq!(intern(&apart), id);
+        assert_eq!(name_of(id), a);
+        let b = Name::from_dotted("Slean.Test.intern.b");
+        assert_ne!(intern(&b), id);
+        assert_eq!(intern(&apart), id);
+    }
+
+    /// spec 015 FR74, FR78: a name as the bodies of a scope use it has an id of its own, one for the
+    /// name and the scope, with the same name; a name interned beside it is of that scope too, and one
+    /// beside an own id is not.
+    #[test]
+    fn a_name_has_an_id_of_its_own_in_each_scope() {
+        use super::{Scope, intern_beside, intern_in, scoped};
+        let n = Name::from_dotted("Slean.Test.scope.f");
+        let own = intern(&n);
+        let module = |m: &str| Scope::Module(intern(&Name::from_dotted(m)));
+        let scopes = [
+            Scope::Library,
+            module("Slean.Test.A"),
+            module("Slean.Test.B"),
+        ];
+        let used = scopes.map(|s| intern_in(s, &n));
+        let mut ids: Vec<_> = used.into_iter().chain([own]).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), 4, "one id for each");
+        assert_eq!(intern_in(Scope::Env, &n), own);
+        assert_eq!((intern(&n), scoped(own)), (own, None));
+        let boxed = n.str("_boxed");
+        assert_eq!(intern_beside(own, &boxed), intern(&boxed));
+        for (s, f) in scopes.into_iter().zip(used) {
+            assert_eq!(intern_in(s, &n.clone()), f);
+            assert_eq!((name_of(f), scoped(f)), (n.clone(), Some((s, own))));
+            assert_eq!(intern_beside(f, &boxed), intern_in(s, &boxed));
+        }
+    }
+}
+
+#[cfg(test)]
+mod by_addr_tests {
+    use super::ByAddr;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static DROPS: AtomicUsize = AtomicUsize::new(0);
+
+    /// A value counting its drops.
+    struct Counted;
+
+    impl Drop for Counted {
+        fn drop(&mut self) {
+            DROPS.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    fn drops() -> usize {
+        DROPS.load(Ordering::SeqCst)
+    }
+
+    /// spec 003 FR17: a map by the addresses of persistent objects answers nothing for an address
+    /// recorded before regions were released (a region mapped there since holds other objects:
+    /// `name_id`'s function ids, the decoders' names, the compiled and decoded declarations), and
+    /// is emptied before it takes another entry: a plain map drops what it held, a forgetting one
+    /// (whose values hold Lean objects of the released regions) never releases it, when emptied
+    /// or dropped.
+    #[test]
+    fn maps_by_address_answer_nothing_once_regions_are_released() {
+        let _regions = super::regions_test_lock();
+        let (mut plain, mut forgetting) = (ByAddr::new(), ByAddr::forgetting());
+        plain.insert(16, Counted);
+        forgetting.insert(16, Counted);
+        assert!(plain.get(16).is_some() && forgetting.get(16).is_some());
+
+        super::note_regions_released();
+        assert!(
+            plain.get(16).is_none(),
+            "a released region's address names nothing"
+        );
+        assert!(forgetting.get(16).is_none());
+
+        let before = drops();
+        plain.insert(32, Counted);
+        assert_eq!(drops(), before + 1, "the stale plain value is dropped");
+        forgetting.insert(32, Counted);
+        assert_eq!(
+            drops(),
+            before + 1,
+            "the stale value holding objects is forgotten"
+        );
+        assert!(plain.get(32).is_some() && forgetting.get(32).is_some());
+        assert_eq!((plain.current().len(), forgetting.current().len()), (1, 1));
+
+        // Dropped while current: released as usual. Dropped stale: a forgetting map's values stay.
+        drop(plain);
+        assert_eq!(drops(), before + 2);
+        super::note_regions_released();
+        drop(forgetting);
+        assert_eq!(
+            drops(),
+            before + 2,
+            "a stale forgetting map releases nothing when dropped"
+        );
+    }
+}
+
+#[cfg(test)]
+mod runtime_binding_tests {
+    /// spec 015 FR32: a literal's bits are computed by the runtime, which `literal_bits` binds to
+    /// this process's first: `leanc`'s shim objects compile a program's modules (Std.Async.Timer's
+    /// big literals) without an interpreter having bound it (elaborator core's zero-`.a` run, Dec
+    /// 16: "the Lean runtime is not loaded"). Checked in the source, as the stub entry's binding
+    /// is (test binaries do not link the runtime).
+    #[test]
+    fn literal_bits_binds_the_runtime_first() {
+        let src = include_str!("code.rs");
+        let body = &src[src.find("pub fn literal_bits(").expect("literal_bits")..];
+        let bind = body.find("abi::load_process()?").expect("the binding");
+        assert!(
+            bind < body
+                .find("literal_bits_core(v, t)")
+                .expect("the computation")
+        );
+    }
+}
+
+#[cfg(test)]
+mod fn_slots_tests {
+    use super::FnSlots;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    /// spec 015 FR34: what threads store in a function's slot, any thread reads, without a lock;
+    /// slots of chunks never asked for are not made, and an id past the table has none.
+    #[test]
+    fn fn_slots_hold_what_any_thread_stores() {
+        let slots = std::sync::Arc::new(FnSlots::<AtomicU64>::default());
+        assert!(slots.get(5).is_none(), "no chunk made yet");
+        let threads: Vec<_> = (0..8u32)
+            .map(|t| {
+                let slots = slots.clone();
+                std::thread::spawn(move || {
+                    for f in (t..100_000).step_by(8) {
+                        slots
+                            .slot(f)
+                            .unwrap()
+                            .store(u64::from(f) + 1, Ordering::Release);
+                    }
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        for f in 0..100_000u32 {
+            assert_eq!(
+                slots.get(f).unwrap().load(Ordering::Acquire),
+                u64::from(f) + 1
+            );
+        }
+        assert!(slots.get(1 << 20).is_none(), "a chunk never asked for");
+        assert!(slots.slot(u32::MAX).is_none(), "past the table");
+    }
+}

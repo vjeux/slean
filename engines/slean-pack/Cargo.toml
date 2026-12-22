@@ -1,0 +1,19 @@
+[package]
+name = "slean-pack"
+description = "The slean pack: slean's one pointer-free storage format (spec 017 DEC-9)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-base = { path = "../slean-base" }
+slean-olean = { path = "../slean-olean" }
+slean-term = { path = "../slean-term" }
+blake3 = { workspace = true }
+rustc-hash = { workspace = true }
+zstd = { workspace = true }
+# slean-cdn (spec 035): the channels' index, and the Lake files of an object.
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+tar = { workspace = true }

@@ -1,0 +1,26 @@
+/target
+.lake/
+crates/*/port-context/
+engines/*/port-context/
+ports/*/port-context/
+# What a build or a test's run leaves (spec 004 FR83)
+*.olean
+*.olean.*
+*.ilean
+*.ir
+*.ir.sig
+*.slean
+*.trace
+*.hash
+*.seal
+*.packs
+*.snapshot
+*.o
+*.so
+*.a
+*.export
+*.setup.json
+/tests/lean/**/*_dir/
+!/engines/*/tests/**
+!/ports/*/tests/**
+!/crates/*/tests/**

@@ -1,0 +1,2078 @@
+//! Object lifetime (deletion, persistence, multi-threading marks), panics, arrays, scalar arrays,
+//! thunks, external classes and once-cells. Ported from `src/runtime/object.cpp` and parts of
+//! `src/runtime/io.cpp` (Lean 4, Apache 2.0).
+
+use crate::abi;
+use crate::frame::{AsObj as _, Borrowed, Owned};
+use crate::lean::*;
+use core::ffi::{c_char, c_void};
+use core::sync::atomic::{AtomicPtr, Ordering};
+use std::io::Write;
+use std::sync::atomic::AtomicBool;
+
+// The `unsafe` blocks of this file rely on `lean.h`'s object model, cited as O1-O4:
+// O1. A non-scalar `*mut lean_object` points to a live object whose header (`m_rc`, `m_cs_sz`,
+//     `m_other`, `m_tag`) gives its kind and layout: a constructor (tag up to `LeanMaxCtorTag`)
+//     holds `m_other` object fields, then its scalars; the other kinds (arrays, scalar arrays,
+//     strings, closures, thunks, refs, tasks, promises, externals, mpz numbers) have their
+//     `lean.h` structs.
+// O2. Ownership: an owned argument (`lean_obj_arg`) is consumed exactly once (passed on, stored
+//     or released); a borrowed one (`b_lean_obj_arg`) is neither released nor stored without an
+//     inc.
+// O3. Reference counts: `m_rc > 0` is single-threaded (plain updates), `< 0` multi-threaded
+//     (atomic updates), `0` persistent (neither counted nor freed).
+// O4. An object whose count reaches zero is reachable by nobody else: its fields are released
+//     and its block goes back to the allocator its kind and size name.
+
+// ---------------------------------------------------------------------------------------------
+// Panics
+
+static EXIT_ON_PANIC: AtomicBool = AtomicBool::new(false);
+static PANIC_MESSAGES: AtomicBool = AtomicBool::new(true);
+
+fn should_abort_on_panic() -> bool {
+    std::env::var_os("LEAN_ABORT_ON_PANIC").is_some()
+}
+
+fn abort_on_panic() {
+    if should_abort_on_panic() {
+        slean_base::panic::abort();
+    }
+}
+
+/// Writes directly to the standard error (file descriptor 2), bypassing Lean's (redirectable)
+/// stderr stream: the bound session's own when it captured one (spec 044 FR7).
+pub(crate) fn raw_stderr(bytes: &[u8]) {
+    // spec 044 FR7: a session's standard error is its own
+    if crate::session::write_stderr(bytes) {
+        return;
+    }
+    let _ = std::io::stderr().write_all(bytes);
+}
+
+/// Writes `bytes` as Lean's runtime writes to `std::cerr`: the C library's `stdout` flushed first
+/// (`std::cerr` is tied to `std::cout`, which shares `stdout`'s buffer), so output merged from both
+/// streams keeps the order of the writes (spec 010 FR15: under `-Dprofiler=true` the cumulative
+/// profiling times came before every buffered "took" line of stdout), and an abort that follows
+/// loses none of it.
+pub(crate) fn cerr(bytes: &[u8]) {
+    crate::io::flush_std_streams();
+    raw_stderr(bytes);
+}
+
+/// `lean_internal_panic` as a Rust function (usable without the `abi` feature). Lean's runtime
+/// writes the message with `fprintf`, which flushes nothing: what `stdout` buffers comes after it,
+/// written as the process exits (spec 010 FR15). In a session it ends the session (spec 044 FR10).
+pub fn internal_panic(msg: &[u8]) -> ! {
+    let message = [b"INTERNAL PANIC: ", msg, b"\n"].concat();
+    crate::stop::stop(internal_panic_end(), &message);
+    raw_stderr(&message);
+    abort_on_panic();
+    crate::io::exit_after_message(1)
+}
+
+/// How Lean's process ends after an internal panic. (`getenv` reads the environment in place, and
+/// allocates nothing: this runs out of memory too.)
+pub(crate) fn internal_panic_end() -> crate::stop::Stop {
+    // SAFETY: a NUL-terminated name.
+    if unsafe { libc::getenv(c"LEAN_ABORT_ON_PANIC".as_ptr()) }.is_null() {
+        crate::stop::Stop::Exit(1)
+    } else {
+        crate::stop::ABORTED
+    }
+}
+
+/// `src/library/llvm.cpp` as `__FILE__` names it in Lean's release builds (their CI checkout).
+/// (Spelled in pieces: submissions may not add home-directory paths.)
+const RELEASE_LLVM_CPP: &str = concat!("/ho", "me/runner/work/lean4/lean4/src/library/llvm.cpp");
+
+/// Whether the process runs Lean's command-line shell (`lean_main`, `src/util/shell.cpp`), whose
+/// thread catches a `lean::throwable`, prints it and exits with 1.
+static SHELL_CATCHES: AtomicBool = AtomicBool::new(false);
+
+/// Called before Lean's shell (`lean_main`) runs: a `lean::throwable` thrown outside a task then
+/// ends as the shell's `catch` ends it, not through `std::terminate`.
+pub fn set_shell_catches() {
+    SHELL_CATCHES.store(true, Ordering::Relaxed);
+}
+
+/// An LLVM binding (`Lean.LLVM.*`) as Lean's release builds it, without LLVM: `src/library/llvm.cpp`'s
+/// `lean_always_assert(false && "...")` at `line` reports the violation (`std::cerr`, so the C
+/// library's `stdout` is flushed first), then its `lean_unreachable()` throws `unreachable_reached`.
+/// The shell's thread catches it (`lean --run`, `lean --bc`): its message, exit code 1. Anywhere else
+/// (a task, such as an `#eval`; a compiled program's `main`) nothing does: the release's libc++
+/// reports it and aborts (`SIGABRT`). slean-compiler-ir's natives for the bindings call it.
+pub fn llvm_unavailable(line: u32) -> ! {
+    cerr(
+        format!(
+            "LEAN ASSERTION VIOLATION\nFile: {RELEASE_LLVM_CPP}\nLine: {line}\nfalse && (\"Please build a version of Lean4 with -DLLVM=ON to invoke \" \"the LLVM backend function.\")\n"
+        )
+        .as_bytes(),
+    );
+    if SHELL_CATCHES.load(Ordering::Relaxed) && !crate::task::in_task() {
+        // `std::cerr << ex.what() << "\n"`, then `lean_main` returns 1.
+        cerr(b"'unreachable' code was reached\n");
+        crate::stop::stop(crate::stop::Stop::Exit(1), b"");
+        crate::io::exit_after_message(1)
+    }
+    raw_stderr(
+        b"libc++abi: terminating due to uncaught exception of type lean::unreachable_reached: 'unreachable' code was reached\n",
+    );
+    slean_base::panic::abort()
+}
+
+/// `lean_internal_panic` of `lean.h`: the C entry; Rust code calls `internal_panic`.
+#[abi]
+pub unsafe extern "C-unwind" fn lean_internal_panic(msg: *const c_char) -> ! {
+    // SAFETY: `msg` is a NUL-terminated string (the caller's contract).
+    internal_panic(unsafe { core::ffi::CStr::from_ptr(msg) }.to_bytes())
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_internal_panic_out_of_memory() -> ! {
+    crate::alloc::size_too_big()
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_internal_panic_unreachable() -> ! {
+    internal_panic(b"unreachable code has been reached")
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_internal_panic_rc_overflow() -> ! {
+    internal_panic(b"reference counter overflowed")
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_internal_panic_overflow() -> ! {
+    internal_panic(b"integer overflow in runtime computation")
+}
+
+/// Reports a failed `assert` in C code compiled without `NDEBUG`.
+#[abi]
+pub unsafe extern "C-unwind" fn lean_notify_assert(
+    file: *const c_char,
+    line: i32,
+    cond: *const c_char,
+) {
+    // SAFETY: `file` and `cond` are NUL-terminated strings (`assert`'s expansion passes
+    // `__FILE__` and the stringized condition).
+    let (file, cond) = unsafe {
+        (
+            core::ffi::CStr::from_ptr(file),
+            core::ffi::CStr::from_ptr(cond),
+        )
+    };
+    raw_stderr(
+        format!(
+            "{}:{}: assertion violation: {}\n",
+            file.to_string_lossy(),
+            line,
+            cond.to_string_lossy()
+        )
+        .as_bytes(),
+    );
+    std::process::abort();
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_set_exit_on_panic(flag: bool) {
+    EXIT_ON_PANIC.store(flag, Ordering::Relaxed);
+}
+
+/// `setExitOnPanic (exit : Bool) : BaseIO Unit`
+#[abi(frame)]
+pub fn lean_internal_set_exit_on_panic(exit: u8) {
+    crate::observe::outside();
+    EXIT_ON_PANIC.store(exit != 0, Ordering::Relaxed);
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_set_panic_messages(flag: bool) {
+    PANIC_MESSAGES.store(flag, Ordering::Relaxed);
+}
+
+fn panic_eprintln(line: &[u8], force_stderr: bool) {
+    if force_stderr || EXIT_ON_PANIC.load(Ordering::Relaxed) || should_abort_on_panic() {
+        // If we are about to kill the process, we should skip the Lean stderr buffer. `std::cerr`,
+        // as in Lean: `stdout` is flushed first, since an abort would lose what it buffers.
+        cerr(&[line, b"\n"].concat());
+    } else {
+        // SAFETY: a fresh string passed owned to Lean's stderr printer.
+        unsafe { crate::io::io_eprintln(crate::string::mk_string_from_bytes(line)) };
+    }
+}
+
+/// A demangler of backtrace lines, `lean_demangle_bt_line_cstr`'s (the `@[export]` of
+/// `Lean.Compiler.NameDemangling`, which slean-lean ports and registers at startup): the line with
+/// its symbol made readable (`String.Slice.pos! [boxed]+0x8b`), `None` when it holds no Lean
+/// symbol.
+pub type BacktraceDemangler = fn(&str) -> Option<String>;
+
+static BACKTRACE_DEMANGLER: slean_base::sync::OnceLock<BacktraceDemangler> =
+    slean_base::sync::OnceLock::new();
+
+/// Sets the [`BacktraceDemangler`] a panic's backtrace goes through (once; later calls do nothing).
+pub fn set_backtrace_demangler(demangle: BacktraceDemangler) {
+    let _ = BACKTRACE_DEMANGLER.set(demangle);
+}
+
+/// One frame as object.cpp's `print_backtrace` prints it: through the demangler unless
+/// `raw` (`LEAN_BACKTRACE_RAW` set), else as `backtrace_symbols` wrote it (also when the demangler
+/// finds no Lean symbol, its `""`).
+pub fn backtrace_line(line: &[u8], raw: bool) -> std::borrow::Cow<'_, [u8]> {
+    if !raw
+        && let Some(demangle) = BACKTRACE_DEMANGLER.get()
+        && let Some(d) = demangle(&String::from_utf8_lossy(line))
+        && !d.is_empty()
+    {
+        return std::borrow::Cow::Owned(d.into_bytes());
+    }
+    std::borrow::Cow::Borrowed(line)
+}
+
+/// object.cpp's `print_backtrace`, where it has one (`__GLIBC__ || __APPLE__`): the native stack's
+/// frames, each through [`backtrace_line`], at most 100. (Lean's `...` after a cut stack never
+/// prints: it compares the number of frames with its buffer's size in bytes.)
+fn print_backtrace(force_stderr: bool) {
+    #[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+    // SAFETY: `backtrace` fills at most `buf.len()` frames; `backtrace_symbols` returns null or
+    // one malloc'd block of `n` NUL-terminated strings, read then freed once.
+    unsafe {
+        let mut buf = [core::ptr::null_mut::<c_void>(); 100];
+        // fits: an array of 100 entries
+        let n = libc::backtrace(buf.as_mut_ptr(), buf.len() as i32);
+        let symbols = libc::backtrace_symbols(buf.as_ptr(), n);
+        if !symbols.is_null() {
+            let raw = std::env::var_os("LEAN_BACKTRACE_RAW").is_some();
+            for i in 0..n as usize {
+                let line = core::ffi::CStr::from_ptr(*symbols.add(i)).to_bytes();
+                panic_eprintln(&backtrace_line(line, raw), force_stderr);
+            }
+            libc::free(symbols as *mut c_void);
+        }
+    }
+    #[cfg(not(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos")))]
+    panic_eprintln(b"(stack trace unavailable)", force_stderr);
+}
+
+fn lean_panic_impl(msg: &[u8], force_stderr: bool) {
+    if PANIC_MESSAGES.load(Ordering::Relaxed) {
+        crate::observe::outside();
+        panic_eprintln(msg, force_stderr);
+        let bt = std::env::var_os("LEAN_BACKTRACE");
+        if bt.as_deref() != Some(std::ffi::OsStr::new("0")) {
+            panic_eprintln(b"backtrace:", force_stderr);
+            print_backtrace(force_stderr);
+        }
+    }
+    abort_on_panic();
+    if EXIT_ON_PANIC.load(Ordering::Relaxed) {
+        crate::stop::stop(crate::stop::Stop::Exit(1), b"");
+        crate::io::exit_after_message(1)
+    }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_panic(msg: *const c_char, force_stderr: bool) {
+    lean_panic_impl(
+        // SAFETY: `msg` is a NUL-terminated string (the caller's contract).
+        unsafe { core::ffi::CStr::from_ptr(msg) }.to_bytes(),
+        force_stderr,
+    )
+}
+
+/// `panicCore msg` with the default value `default_val`: the panic reported (and the process
+/// ended, as configured), `default_val` returned.
+fn panic_fn(default_val: Owned, msg: Owned) -> Owned {
+    lean_panic_impl(msg.borrow().str_bytes().unwrap_or_default(), false);
+    default_val
+}
+
+#[abi(frame)]
+pub fn lean_panic_fn(default_val: Owned, msg: Owned) -> Owned {
+    panic_fn(default_val, msg)
+}
+
+#[abi(frame)]
+pub fn lean_panic_fn_borrowed(default_val: Borrowed<'_>, msg: Owned) -> Owned {
+    panic_fn(default_val.to_owned(), msg)
+}
+
+#[abi(frame)]
+pub fn lean_sorry(_unit: u8) -> Owned {
+    internal_panic(b"executed 'sorry'")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Object sizes and deallocation
+
+#[abi(frame)]
+pub fn lean_object_byte_size(o: Borrowed<'_>) -> usize {
+    o.byte_size().0
+}
+
+#[abi(frame)]
+pub fn lean_object_data_byte_size(o: Borrowed<'_>) -> usize {
+    o.byte_size().1
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_free_object(o: *mut lean_object) {
+    // SAFETY: O4: `o` is dead (the caller's contract); its kind and size name its allocator.
+    unsafe {
+        match lean_ptr_tag(o) {
+            LeanArray => crate::alloc::dealloc(o, lean_array_byte_size(o)),
+            LeanScalarArray => crate::alloc::dealloc(o, lean_sarray_byte_size(o)),
+            LeanString => crate::alloc::dealloc(o, lean_string_byte_size(o)),
+            LeanClosure => crate::alloc::dealloc(o, lean_closure_byte_size(o)),
+            LeanMPZ => crate::nat::free_mpz(o),
+            _ => lean_free_small_object(o),
+        }
+    }
+}
+
+// The deletion worklist threads objects through their (dead) `m_rc` and `m_cs_sz` fields: the
+// pointer goes in the low 48 bits, `m_other`/`m_tag` (bytes 6 and 7) are preserved.
+
+#[inline(always)]
+unsafe fn get_next(o: *mut lean_object) -> *mut lean_object {
+    // SAFETY: O4: `o` is a dead object on the worklist; its first 8 bytes (the header) hold the
+    // link.
+    unsafe { ((o as *const u64).read() & 0x0000_ffff_ffff_ffff) as *mut lean_object }
+}
+
+#[inline(always)]
+unsafe fn set_next(o: *mut lean_object, n: *mut lean_object) {
+    // SAFETY: as `get_next`; the tag bytes are kept.
+    unsafe {
+        let p = o as *mut u64;
+        p.write((p.read() & 0xffff_0000_0000_0000) | n as u64);
+    }
+}
+
+#[inline(always)]
+unsafe fn push_back(todo: &mut *mut lean_object, v: *mut lean_object) {
+    // SAFETY: O4: `v` is dead (its count reached zero), so its header is the worklist's.
+    unsafe { set_next(v, *todo) };
+    *todo = v;
+}
+
+#[inline(always)]
+unsafe fn dec_todo(o: *mut lean_object, todo: &mut *mut lean_object) {
+    if lean_is_scalar(o) {
+        return;
+    }
+    // SAFETY: O3: a field of a dead object is released by the rule of its count (plain, atomic, or
+    // none when persistent); one reaching zero joins the worklist (O4).
+    unsafe {
+        let rc = lean_internal_get_rc(o);
+        if rc > 1 {
+            lean_internal_set_rc(o, rc - 1);
+        } else if rc == 1 {
+            push_back(todo, o);
+        } else if lean_is_never_freed(o) {
+        } else if lean_rc_atomic(o).fetch_add(1, Ordering::AcqRel) == -1 {
+            push_back(todo, o);
+        }
+    }
+}
+
+#[inline(never)]
+unsafe fn lean_del_core_other(
+    o: *mut lean_object,
+    tag: u8,
+    mut todo: *mut lean_object,
+) -> *mut lean_object {
+    // SAFETY: O1, O4: `o` is dead and of kind `tag`: its object fields go to the worklist, its
+    // block back to its allocator (tasks and promises to the task manager, externals through
+    // their class's finalizer).
+    unsafe {
+        match tag {
+            LeanClosure => {
+                let it = lean_closure_arg_cptr(o);
+                for i in 0..lean_closure_num_fixed(o) as usize {
+                    dec_todo(*it.add(i), &mut todo);
+                }
+                crate::alloc::dealloc(o, lean_closure_byte_size(o));
+            }
+            LeanArray => {
+                let it = lean_array_cptr(o);
+                for i in 0..lean_array_size(o) {
+                    dec_todo(*it.add(i), &mut todo);
+                }
+                crate::alloc::dealloc(o, lean_array_byte_size(o));
+            }
+            LeanScalarArray => crate::alloc::dealloc(o, lean_sarray_byte_size(o)),
+            LeanString => crate::alloc::dealloc(o, lean_string_byte_size(o)),
+            LeanMPZ => crate::nat::free_mpz(o),
+            LeanThunk => {
+                let t = lean_to_thunk(o);
+                let c = (*t).m_closure.load(Ordering::Relaxed);
+                if !c.is_null() {
+                    dec_todo(c, &mut todo);
+                }
+                let v = (*t).m_value.load(Ordering::Relaxed);
+                if !v.is_null() {
+                    dec_todo(v, &mut todo);
+                }
+                lean_free_small_object(o);
+            }
+            LeanRef => {
+                let v = (*lean_to_ref(o)).m_value;
+                if !v.is_null() {
+                    dec_todo(v, &mut todo);
+                }
+                lean_free_small_object(o);
+            }
+            LeanTask => crate::task::deactivate_task(lean_to_task(o)),
+            LeanPromise => crate::task::deactivate_promise(lean_to_promise(o)),
+            LeanExternal => {
+                let e = lean_to_external(o);
+                if let Some(fin) = (*(*e).m_class).m_finalize {
+                    fin((*e).m_data);
+                }
+                lean_free_small_object(o);
+            }
+            _ => lean_internal_panic_unreachable(),
+        }
+    }
+    todo
+}
+
+#[inline(always)]
+unsafe fn lean_del_core(o: *mut lean_object, mut todo: *mut lean_object) -> *mut lean_object {
+    // SAFETY: O1, O4: `o` is dead: a constructor's object fields go to the worklist and its small
+    // block back to the heap; other kinds go to `lean_del_core_other`.
+    unsafe {
+        let tag = lean_ptr_tag(o);
+        if tag <= LeanMaxCtorTag {
+            let it = lean_ctor_obj_cptr(o);
+            for i in 0..lean_ctor_num_objs(o) as usize {
+                dec_todo(*it.add(i), &mut todo);
+            }
+            lean_free_small_object(o);
+            todo
+        } else {
+            lean_del_core_other(o, tag, todo)
+        }
+    }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_inc_ref_huge_n(o: *mut lean_object, mut n: usize) {
+    // SAFETY: O3: a single-threaded count is updated in place (sticking at the overflow mark), a
+    // multi-threaded one atomically in chunks the atomic can take.
+    unsafe {
+        if lean_is_st(o) {
+            let rc = lean_internal_get_rc(o);
+            if n > (i32::MAX - rc) as usize {
+                lean_internal_set_rc(o, LEAN_RC_STUCK_ST);
+            } else {
+                // fits: at most `i32::MAX - rc` (checked above)
+                lean_internal_set_rc(o, rc + n as i32);
+            }
+        } else {
+            while n > 0 && lean_is_unstuck_mt(o) {
+                let chunk = n.min(LEAN_RC_INC_MAX);
+                // fits: at most `LEAN_RC_INC_MAX`, an `i32`
+                lean_rc_atomic(o).fetch_sub(chunk as i32, Ordering::Relaxed);
+                n -= chunk;
+            }
+        }
+    }
+}
+
+/// spec 010 FR1: the release of an object's last single-threaded reference or of a
+/// multi-threaded one. A multi-threaded release that is not the last (most of them: 3.5 M of 6.5 M
+/// calls compiling `Mathlib.Algebra.Group.Basic`) returns without having saved a register: freeing,
+/// and the census, are calls of their own.
+#[abi]
+pub unsafe extern "C-unwind" fn lean_dec_ref_cold(o: *mut lean_object) {
+    // SAFETY: O3, O4: `o` is freed only when this release took its count to zero (exclusive, or
+    // the atomic decrement saw the last reference).
+    unsafe {
+        let rc = lean_internal_get_rc(o);
+        if rc != 1 {
+            // `lean_is_never_freed`, of the count read
+            if (rc as u32) <= (LEAN_RC_STICKY_DROP as u32) {
+                return;
+            }
+            let last = lean_rc_atomic(o).fetch_add(1, Ordering::AcqRel) == -1;
+            if crate::rc_census::on() {
+                return census_release(o, Some(last));
+            }
+            if !last {
+                return;
+            }
+        } else if crate::rc_census::on() {
+            return census_release(o, None);
+        }
+        del(o)
+    }
+}
+
+/// [`lean_dec_ref_cold`] with the census on: the release noted (`last`, of a multi-threaded one),
+/// then the object freed if it was the last.
+///
+/// # Safety
+/// As [`del`] when the release was the last.
+#[cold]
+#[inline(never)]
+unsafe fn census_release(o: *mut lean_object, mt: Option<bool>) {
+    let last = match mt {
+        Some(last) => {
+            // SAFETY: `o`'s header, read right after this thread's release of it, before `del`
+            // frees it when the release was the last (the census's read where it always was).
+            unsafe { crate::rc_census::mt_release(o, last) };
+            last
+        }
+        None => {
+            crate::rc_census::st_last();
+            true
+        }
+    };
+    if last {
+        // SAFETY: the last reference, released (the caller's contract).
+        unsafe { del(o) }
+    }
+}
+
+/// Frees `o`, whose count reached zero, and what it alone reached, with a worklist.
+///
+/// # Safety
+/// `o` is dead: its last reference was released.
+#[inline(never)]
+unsafe fn del(mut o: *mut lean_object) {
+    // SAFETY: O4: `o` is dead (the caller's contract); the worklist frees what it reaches.
+    unsafe {
+        let mut todo: *mut lean_object = core::ptr::null_mut();
+        loop {
+            todo = lean_del_core(o, todo);
+            if todo.is_null() {
+                return;
+            }
+            o = todo;
+            todo = get_next(todo);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Persistent and multi-threaded marks
+
+/// A work stack that stays on the C stack for small graphs (like Lean's `buffer<object*>`), so
+/// marking a small object graph allocates nothing. Its slots are left uninitialized until pushed
+/// (spec 010 FR63): a mark of one object zeroed all 32 of them.
+pub(crate) struct Todo {
+    inline: [core::mem::MaybeUninit<*mut lean_object>; 32],
+    len: usize,
+    spill: Vec<*mut lean_object>,
+}
+
+impl Todo {
+    #[inline(always)]
+    pub(crate) fn new(o: *mut lean_object) -> Todo {
+        let mut t = Todo {
+            inline: [const { core::mem::MaybeUninit::uninit() }; 32],
+            len: 0,
+            spill: Vec::new(),
+        };
+        t.push(o);
+        t
+    }
+    #[inline(always)]
+    pub(crate) fn push(&mut self, o: *mut lean_object) {
+        if self.len < self.inline.len() {
+            self.inline[self.len].write(o);
+            self.len += 1;
+        } else {
+            self.spill.push(o);
+        }
+    }
+    #[inline(always)]
+    pub(crate) fn pop(&mut self) -> Option<*mut lean_object> {
+        if let Some(o) = self.spill.pop() {
+            return Some(o);
+        }
+        if self.len == 0 {
+            return None;
+        }
+        self.len -= 1;
+        // SAFETY: the slots below `len` were written by `push`, the only way `len` grows.
+        Some(unsafe { self.inline[self.len].assume_init() })
+    }
+}
+
+/// Pushes the children of `o` (any object kind) that `visit` accepts on `todo`; `on_external`
+/// handles external objects. The marks filter children before pushing them: one already marked or
+/// scalar (most children of a freshly imported environment are .olean objects, persistent already)
+/// costs one header read instead of a push and a pop.
+#[inline(always)]
+unsafe fn push_children(
+    o: *mut lean_object,
+    todo: &mut Todo,
+    mut visit: impl FnMut(*mut lean_object) -> bool,
+    on_external: unsafe extern "C-unwind" fn(lean_obj_arg) -> lean_obj_res,
+) {
+    let mut push = |c: *mut lean_object| {
+        if visit(c) {
+            todo.push(c);
+        }
+    };
+    // SAFETY: O1: `o` is live and its tag picks its layout's children; an external object's class
+    // visits its children through a fresh closure of `on_external`, released after.
+    unsafe {
+        let tag = lean_ptr_tag(o);
+        if tag <= LeanMaxCtorTag {
+            let it = lean_ctor_obj_cptr(o);
+            for i in 0..lean_ctor_num_objs(o) as usize {
+                push(*it.add(i));
+            }
+            return;
+        }
+        match tag {
+            LeanScalarArray | LeanString | LeanMPZ => {}
+            LeanExternal => {
+                let f = lean_alloc_closure(on_external as *mut c_void, 1, 0);
+                let e = lean_to_external(o);
+                if let Some(fe) = (*(*e).m_class).m_foreach {
+                    fe((*e).m_data, f);
+                }
+                lean_dec(f);
+            }
+            LeanTask => push(crate::task::task_value(o)),
+            LeanPromise => push((*lean_to_promise(o)).m_result as *mut lean_object),
+            LeanClosure => {
+                let it = lean_closure_arg_cptr(o);
+                for i in 0..lean_closure_num_fixed(o) as usize {
+                    push(*it.add(i));
+                }
+            }
+            LeanArray => {
+                let it = lean_array_cptr(o);
+                for i in 0..lean_array_size(o) {
+                    push(*it.add(i));
+                }
+            }
+            LeanThunk => {
+                let t = lean_to_thunk(o);
+                let c = (*t).m_closure.load(Ordering::Relaxed);
+                if !c.is_null() {
+                    push(c);
+                }
+                let v = (*t).m_value.load(Ordering::Relaxed);
+                if !v.is_null() {
+                    push(v);
+                }
+            }
+            LeanRef => {
+                let v = (*lean_to_ref(o)).m_value;
+                if !v.is_null() {
+                    push(v);
+                }
+            }
+            _ => lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+unsafe extern "C-unwind" fn mark_persistent_fn(o: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: an external object's child, live (its class's `foreach` contract).
+    unsafe { lean_mark_persistent(o) };
+    lean_box(0)
+}
+
+/// spec 010 FR63: marks `o` persistent alone when it is a constructor whose object fields are all
+/// scalars or persistent (one built bottom-up from persistent parts, as a pack's terms are, each
+/// marked as it is stored), without [`lean_mark_persistent`]'s walk and its stack; whether it did
+/// (else `o` is a scalar, persistent already, one other threads may hold, or needs the walk).
+/// Inlined into its callers, so such a node costs a check of its fields and one store, not a call.
+///
+/// # Safety
+/// `o` is a scalar or a live object the caller holds a reference to.
+#[inline(always)]
+pub unsafe fn lean_mark_persistent_node(o: *mut lean_object) -> bool {
+    // SAFETY: O1: `o` is a scalar or live (the caller's), and so is each field of a live
+    // constructor; its count is single-threaded, so no other thread holds it, and zeroing it makes
+    // it persistent, which nothing frees afterwards.
+    unsafe {
+        if lean_is_scalar(o) || !lean_is_st(o) || lean_ptr_tag(o) > LeanMaxCtorTag {
+            return false;
+        }
+        let it = lean_ctor_obj_cptr(o);
+        let fields = lean_ctor_num_objs(o) as usize;
+        if (0..fields).all(|i| {
+            let c = *it.add(i);
+            lean_is_scalar(c) || !lean_has_rc(c)
+        }) {
+            lean_internal_set_rc(o, 0);
+            return true;
+        }
+        false
+    }
+}
+
+/// spec 010 FR26: makes every object reached from `o` never freed, and its count never written
+/// again by a reference taken or dropped, while other threads may hold any of them:
+/// - a single-threaded object is this thread's alone (every object a shared one reaches is
+///   thread-shared): it gets the persistent count, 0;
+/// - a live multi-threaded one gets the sticky count, with one compare-and-swap as
+///   [`freeze_shared`] gives it. (Another thread that takes or drops a reference between a read and a
+///   store of 0 would leave the count at 1 or -1 on an object its holder no longer counts: freed
+///   while in use.)
+///
+/// Both are walked whole, as Lean walks them, what a task computes included: it waits for a task still
+/// running. The cells other threads may change are read as any thread reads them ([`shared_cell`]).
+/// Persistent and sticky objects are left as they are, and not walked. A process that forks after
+/// marking what its children read (a server's imported environment) keeps those pages shared: no
+/// child's reference dirties them.
+#[abi]
+pub unsafe extern "C-unwind" fn lean_mark_persistent(o: *mut lean_object) {
+    // SAFETY: the caller's contract: a scalar or a live object it holds a reference to.
+    unsafe {
+        if !lean_mark_persistent_node(o) {
+            mark_kept(o, SharedCells::Walked);
+        }
+    }
+}
+
+unsafe extern "C-unwind" fn freeze_persistent_fn(o: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: an external object's child, live (its class's `foreach` contract).
+    unsafe { freeze_persistent(o) };
+    lean_box(0)
+}
+
+/// spec 010 FR36: [`lean_mark_persistent`] of a thunk's value, by the thread that forced it: the cells
+/// other threads hold are marked but not looked into, so it waits for no task (one could be waiting
+/// for this thunk).
+///
+/// # Safety
+/// `o` is a scalar or a live object the caller holds a reference to.
+unsafe fn freeze_persistent(o: *mut lean_object) {
+    // SAFETY: the caller's contract.
+    unsafe { mark_kept(o, SharedCells::Left) }
+}
+
+/// What [`mark_kept`] does with the contents of a task, promise, thunk, reference or external object
+/// that other threads may hold too.
+#[derive(Clone, Copy, PartialEq)]
+enum SharedCells {
+    Walked,
+    Left,
+}
+
+/// The walk of [`lean_mark_persistent`] and [`freeze_persistent`].
+///
+/// # Safety
+/// `o` is a scalar or a live object the caller holds a reference to, which keeps every object
+/// reached live. (Every single-threaded object is its creating thread's by Lean's object model, so
+/// the calling thread owns those it reaches.)
+unsafe fn mark_kept(o: *mut lean_object, cells: SharedCells) {
+    let on_external = match cells {
+        SharedCells::Walked => mark_persistent_fn,
+        SharedCells::Left => freeze_persistent_fn,
+    };
+    // SAFETY: the caller's contract. A single-threaded count is this thread's to write; a
+    // multi-threaded one is replaced as `freeze_shared` does, and never freed from then on, so what
+    // it holds for good stays live too. An external object is not changed once threads share it
+    // (`lean_obj`'s `make_mut` copies it), so its class's `foreach` reads it beside them.
+    unsafe {
+        let mut todo = Todo::new(o);
+        while let Some(o) = todo.pop() {
+            if lean_is_scalar(o) {
+                continue;
+            }
+            let visit = |c: *mut lean_object| !lean_is_scalar(c) && lean_has_rc(c);
+            if is_unshared(o) {
+                lean_internal_set_rc(o, 0);
+                push_children(o, &mut todo, visit, on_external);
+            } else if freeze_count(lean_rc_atomic(o)) {
+                let tag = lean_ptr_tag(o);
+                if tag <= LeanMaxCtorTag || tag == LeanClosure || tag == LeanArray {
+                    push_children(o, &mut todo, visit, on_external);
+                } else if cells == SharedCells::Walked {
+                    match tag {
+                        LeanThunk | LeanRef => {
+                            if let Some(c) = shared_cell(o).filter(|&c| visit(c)) {
+                                todo.push(c);
+                            }
+                        }
+                        // A task's value and a promise's task never change once set.
+                        _ => push_children(o, &mut todo, visit, on_external),
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What the thunk or reference `o`, which other threads may hold, holds now, with a reference of the
+/// caller's own: a thunk's closure while it has not run, else its value; a reference's value. `None`
+/// while another thread has it out (it runs the closure, or changes the reference).
+///
+/// # Safety
+/// `o` is a live multi-threaded thunk or reference.
+unsafe fn shared_cell(o: *mut lean_object) -> Option<*mut lean_object> {
+    // SAFETY: the caller's contract. The slot is emptied while the new reference is counted, so no
+    // other thread frees what it held meanwhile: the readers of a reference wait for its value to be
+    // back (`mt_take`), and a thunk's for its closure or its value (`lean_thunk_get_core`). It goes
+    // back at once, before the caller walks it (a task the walk waits for may read this cell), and
+    // only into the slot this read emptied (spec 010 FR61). A thunk's value, once stored, stays.
+    unsafe {
+        let slot = match lean_ptr_tag(o) {
+            LeanThunk => &(*lean_to_thunk(o)).m_closure,
+            _ => mt_ref_val(o),
+        };
+        let v = slot.swap(core::ptr::null_mut(), Ordering::SeqCst);
+        if v.is_null() {
+            if lean_ptr_tag(o) != LeanThunk {
+                return None;
+            }
+            let v = (*lean_to_thunk(o)).m_value.load(Ordering::Acquire);
+            if v.is_null() {
+                return None;
+            }
+            lean_inc(v);
+            return Some(v);
+        }
+        lean_inc(v);
+        if slot
+            .compare_exchange(core::ptr::null_mut(), v, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            lean_dec(v);
+        }
+        Some(v)
+    }
+}
+
+/// Whether the live object `o` is never freed, whatever any thread does with its references:
+/// persistent, or thread-shared with the sticky count, what [`lean_mark_persistent`] leaves. (A
+/// single-threaded object whose count overflowed is not one: only its thread may reach its fields.)
+///
+/// # Safety
+/// `o` is a live object, not a scalar.
+#[inline]
+pub unsafe fn is_kept(o: *mut lean_object) -> bool {
+    /// Out of line: nearly every object asked about has the count 0 (each term an import builds is).
+    #[cold]
+    fn is_sticky(rc: i32) -> bool {
+        rc > LEAN_RC_STUCK_ST && rc <= LEAN_RC_STICKY_DROP
+    }
+    // SAFETY: the caller's contract.
+    let rc = unsafe { lean_internal_get_rc(o) };
+    rc == 0 || is_sticky(rc)
+}
+
+unsafe extern "C-unwind" fn mark_mt_fn(o: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: an external object's child, owned here (its class's `foreach` contract).
+    unsafe {
+        lean_mark_mt(o);
+        lean_dec(o);
+    }
+    lean_box(0)
+}
+
+/// An external object's child ([`wait_for_tasks_in`]).
+unsafe extern "C-unwind" fn wait_for_tasks_fn(o: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: an external object's child, owned here (its class's `foreach` contract).
+    unsafe {
+        wait_for_tasks_in(o);
+        lean_dec(o);
+    }
+    lean_box(0)
+}
+
+/// spec 044 FR5: waits for the tasks in `o`'s graph, as [`lean_mark_persistent`] does on its way through it
+/// (it takes a task's value), and leaves every object as it is. The closure of a thunk other threads may be
+/// evaluating isn't looked into: they may free it meanwhile.
+///
+/// # Safety
+/// `o` is a scalar or a live object the caller holds a reference to.
+pub unsafe fn wait_for_tasks_in(o: *mut lean_object) {
+    let mut seen = std::collections::HashSet::new();
+    // what cells held as they were read: a reference of our own, since another thread may write the cell
+    let mut read: Vec<Owned> = Vec::new();
+    let mut todo = Todo::new(o);
+    while let Some(o) = todo.pop() {
+        // SAFETY: O1: every object reached is live: `o` holds it, through objects and tasks no thread
+        // changes, or `read` does; a thunk keeps its value as long as it lives.
+        unsafe {
+            if lean_is_scalar(o) || !lean_has_rc(o) || !seen.insert(o as usize) {
+                continue;
+            }
+            match lean_ptr_tag(o) {
+                LeanRef => {
+                    let v = <Borrowed<'_> as crate::frame::FromC>::from_c(o).st_ref_get();
+                    todo.push(v.obj());
+                    read.push(v);
+                }
+                LeanThunk if !lean_is_exclusive(o) => {
+                    let v = (*lean_to_thunk(o)).m_value.load(Ordering::Acquire);
+                    if !v.is_null() {
+                        todo.push(v);
+                    }
+                }
+                _ => push_children(o, &mut todo, |_| true, wait_for_tasks_fn),
+            }
+        }
+    }
+}
+
+/// spec 010 FR17: freezes the immutable part of a thread-shared object graph. Every object reached
+/// from `o` whose count is a live multi-threaded one, through constructor fields, closure
+/// arguments and array elements, takes the sticky count (`LEAN_RC_STICKY`): it is never freed,
+/// and no thread's increments or decrements touch its cache line again. Threads that share a large
+/// immutable graph (speculative kernel checks over a file's declarations) otherwise bounce the
+/// lines of its counts between cores on every reference they take and drop: 8 checks instantiating
+/// one structure's types retired 0.2 G instructions in 24 G cycles.
+///
+/// Safe while other threads take and drop references to these objects: a count is replaced with
+/// one compare-and-swap, so an update that lands after it moves the sticky count within the margin
+/// below `LEAN_RC_STICKY_DROP`, which keeps the object never freed; no object can reach a zero
+/// count meanwhile, since the caller's reference to `o` keeps every reachable object referenced.
+/// Mutable cells (references, thunks, tasks, promises) and external objects are frozen themselves
+/// but not traversed: another thread may replace and release what they hold. Persistent, sticky
+/// and single-threaded objects are left as they are, and not traversed.
+///
+/// # Safety
+/// `o` is a scalar or a live object the caller holds a reference to, whose graph is thread-shared:
+/// every single-threaded object in it is owned by the calling thread.
+pub unsafe fn freeze_shared(o: *mut lean_object) {
+    // SAFETY: the caller's contract; see above for the counts other threads update meanwhile.
+    unsafe {
+        let mut todo = Todo::new(o);
+        while let Some(o) = todo.pop() {
+            if lean_is_scalar(o) || !freeze_count(lean_rc_atomic(o)) {
+                continue;
+            }
+            let tag = lean_ptr_tag(o);
+            let visit = |c: *mut lean_object| !lean_is_scalar(c) && lean_is_unstuck_mt(c);
+            if tag <= LeanMaxCtorTag || tag == LeanClosure || tag == LeanArray {
+                // (the external-object callback is never reached: externals are not traversed)
+                push_children(o, &mut todo, visit, mark_mt_fn);
+            }
+        }
+    }
+}
+
+/// Swaps a live multi-threaded count for the sticky one: whether this call froze its object.
+fn freeze_count(rc: &core::sync::atomic::AtomicI32) -> bool {
+    let mut cur = rc.load(Ordering::Relaxed);
+    loop {
+        // a live multi-threaded count: negative, above the sticky range
+        if !(cur < 0 && (cur as u32) > (LEAN_RC_STICKY as u32)) {
+            return false;
+        }
+        match rc.compare_exchange_weak(cur, LEAN_RC_STICKY, Ordering::AcqRel, Ordering::Relaxed) {
+            Ok(_) => return true,
+            Err(c) => cur = c,
+        }
+    }
+}
+
+#[inline(always)]
+unsafe fn is_unshared(o: *mut lean_object) -> bool {
+    // SAFETY: O1: `o` is a live non-scalar object (the caller's contract).
+    let rc = unsafe { lean_internal_get_rc(o) };
+    rc > 0 || rc <= LEAN_RC_STUCK_ST
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_mark_mt(o: *mut lean_object) {
+    // SAFETY: O1, O3: every object reached from `o` is live and, until marked, single-threaded
+    // (only this thread holds it), so its count turns multi-threaded in place.
+    unsafe {
+        if lean_is_scalar(o) || !is_unshared(o) {
+            return;
+        }
+        // spec 010 FR35: the census remembers which call marked each object
+        let census = crate::rc_census::on();
+        let mut marked = Vec::new();
+        // spec 043 FR19: a reference cell that becomes shared is told of
+        let tell = crate::cell_reads::on();
+        // spec 010 FR39: an object is marked when it is pushed, not when it is popped, so a child
+        // that several parents share is pushed once (a shared DAG's edges cost a header read each,
+        // not a push and a pop), and a leaf (no children) is marked without a push. The order
+        // cannot matter: until marked, only this thread holds these objects.
+        let mut mark = |o: *mut lean_object| {
+            if census {
+                marked.push(o as usize);
+            }
+            if tell && lean_ptr_tag(o) == LeanRef as u8 {
+                crate::cell_reads::shared(o);
+            }
+            let rc = lean_internal_get_rc(o);
+            lean_internal_set_rc(
+                o,
+                if rc < 0 || -rc <= LEAN_RC_STICKY_DROP {
+                    LEAN_RC_STICKY
+                } else {
+                    -rc
+                },
+            );
+        };
+        mark(o);
+        let mut todo = Todo::new(o);
+        while let Some(o) = todo.pop() {
+            let visit = |c: *mut lean_object| {
+                if lean_is_scalar(c) || !is_unshared(c) {
+                    return false;
+                }
+                mark(c);
+                // a leaf (no children: a scalar array, string or big number, or a constructor
+                // without object fields) is not pushed
+                let tag = lean_ptr_tag(c);
+                if tag <= LeanMaxCtorTag {
+                    lean_ctor_num_objs(c) != 0
+                } else {
+                    !matches!(tag, LeanScalarArray | LeanString | LeanMPZ)
+                }
+            };
+            push_children(o, &mut todo, visit, mark_mt_fn);
+        }
+        if census {
+            crate::rc_census::marked(&marked);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Thunks
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean_obj_res {
+    // SAFETY: O1: `t` is a borrowed thunk; the thread that swaps its closure out runs it (owning
+    // it) and publishes the value, marked multi-threaded, with a SeqCst store the others wait for;
+    // the value lives as long as the thunk.
+    unsafe {
+        let th = lean_to_thunk(t);
+        loop {
+            let c = (*th)
+                .m_closure
+                .swap(core::ptr::null_mut(), Ordering::SeqCst);
+            if !c.is_null() {
+                return force_thunk(t, th, c);
+            }
+            // Another thread is executing the closure: its value, once stored, or the closure
+            // again, put back when its run unwound (spec 010 FR62), which this thread then runs.
+            let mut spinning = slean_base::sync::Spinning::new();
+            loop {
+                let v = (*th).m_value.load(Ordering::SeqCst);
+                if !v.is_null() {
+                    return v;
+                }
+                if !(*th).m_closure.load(Ordering::SeqCst).is_null() {
+                    break;
+                }
+                spinning.pause_after(0);
+            }
+        }
+    }
+}
+
+/// [`lean_thunk_get_core`] on the thread that took the thunk's closure `c` out: runs it and stores
+/// its value.
+///
+/// # Safety
+/// `th` is the live thunk `t`, whose closure `c` (owned) this thread swapped out.
+unsafe fn force_thunk(
+    t: b_lean_obj_arg,
+    th: *mut lean_thunk_object,
+    c: lean_obj_arg,
+) -> b_lean_obj_res {
+    // spec 010 FR62: a closure whose run unwinds (a build that unwinds: dev, test, gate; a release
+    // aborts on a panic, spec 010 DEC-4) is put back, with a reference of its own taken before the
+    // run consumes the thunk's, so that the next force runs it again: the threads waiting for the
+    // value would otherwise wait forever for one that no thread stores any more.
+    #[cfg(panic = "unwind")]
+    struct PutBack {
+        th: *mut lean_thunk_object,
+        c: lean_obj_arg,
+    }
+    #[cfg(panic = "unwind")]
+    impl Drop for PutBack {
+        fn drop(&mut self) {
+            // SAFETY: the guard's own reference to the closure moves into the slot it came from,
+            // which no thread fills meanwhile (it stays empty while a run holds the closure).
+            unsafe { (*self.th).m_closure.store(self.c, Ordering::SeqCst) };
+        }
+    }
+    // SAFETY: the caller's contract; `apply_1` consumes the reference the thunk held.
+    unsafe {
+        #[cfg(panic = "unwind")]
+        let put_back = {
+            lean_inc(c);
+            PutBack { th, c }
+        };
+        let r = lean_apply_1(c, lean_box(0));
+        #[cfg(panic = "unwind")]
+        {
+            let c = put_back.c;
+            core::mem::forget(put_back);
+            lean_dec(c);
+        }
+        let rc = lean_internal_get_rc(t);
+        if rc <= 0 && lean_is_never_freed(t) {
+            // spec 010 FR36: a thunk never freed (persistent, as the imported environment's lazy
+            // states are, or sticky) keeps its value, and so everything the value reaches,
+            // until the process ends: the value is frozen (no count kept) rather than marked
+            // multi-threaded, so that the threads reading it touch no count (marked, each of
+            // their references costs an atomic operation)
+            freeze_persistent(r);
+        } else {
+            lean_mark_mt(r);
+        }
+        (*th).m_value.store(r, Ordering::SeqCst);
+        r
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Arrays
+
+/// `panic! msg` returning `default` (`lean_panic_fn`: the message reported as the panic setting
+/// says, the default passed back).
+pub fn panic_with(default: Owned, msg: &str) -> Owned {
+    // SAFETY: O2: the owned default and a fresh message pass on owned; the result is owned.
+    unsafe {
+        Owned::from_raw(lean_panic_fn(
+            default.into_raw(),
+            crate::string::mk_string(msg),
+        ))
+    }
+}
+
+#[abi(frame)]
+pub fn lean_array_get_panic(def_val: Owned) -> Owned {
+    panic_with(def_val, "Error: index out of bounds")
+}
+
+#[abi(frame)]
+pub fn lean_array_set_panic(a: Owned, v: Owned) -> Owned {
+    drop(v);
+    panic_with(a, "Error: index out of bounds")
+}
+
+fn should_abort_on_nonlinearity() -> bool {
+    std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Scalar arrays
+
+/// Two scalar arrays' elements compared bytewise (`lean_sarray_eq`'s cold path, once it compared
+/// their element sizes and lengths).
+#[abi(frame)]
+pub fn lean_sarray_eq_cold(a1: Borrowed<'_>, a2: Borrowed<'_>) -> bool {
+    a1.sarray_bytes().expect("a scalar array") == a2.sarray_bytes().expect("a scalar array")
+}
+
+#[inline(always)]
+unsafe fn byte_array_copy_slice_raw(
+    src: b_lean_obj_arg,
+    o_src_off: lean_obj_arg,
+    dest: lean_obj_arg,
+    o_dest_off: lean_obj_arg,
+    o_len: lean_obj_arg,
+    exact: bool,
+) -> lean_obj_res {
+    // SAFETY: O1, O2: the `Nat` offsets and length are read (small or big, `lean_nat_to_size_t`)
+    // and clamped to the arrays' sizes; `dest` comes back exclusive with room for `new_dsz`
+    // bytes, so the copy stays inside both arrays (a distinct `src`, or the same bytes when
+    // `dest` was `src` and got copied).
+    unsafe {
+        let ssz = lean_sarray_size(src);
+        let dsz = lean_sarray_size(dest);
+        let src_off = crate::nat::lean_nat_to_size_t(o_src_off);
+        if src_off > ssz {
+            return dest;
+        }
+        let len = crate::nat::lean_nat_to_size_t(o_len).min(ssz - src_off);
+        let dest_off = crate::nat::lean_nat_to_size_t(o_dest_off).min(dsz);
+        let new_dsz = dsz.max(dest_off + len);
+        let r = lean_sarray_ensure_exclusive(lean_sarray_ensure_capacity(dest, new_dsz, exact));
+        (*lean_to_sarray(r)).m_size = new_dsz;
+        core::ptr::copy_nonoverlapping(
+            lean_sarray_cptr(src).add(src_off),
+            lean_sarray_cptr(r).add(dest_off),
+            len,
+        );
+        r
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Names and runtime info
+
+#[abi(frame)]
+pub fn lean_closure_max_args(_unit: Owned) -> Owned {
+    Owned::nat(LEAN_CLOSURE_MAX_ARGS as u64)
+}
+
+#[abi(frame)]
+pub fn lean_max_small_nat(_unit: Owned) -> Owned {
+    Owned::nat(LEAN_MAX_SMALL_NAT as u64)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Debugging helpers
+
+#[abi(frame)]
+pub fn lean_dbg_trace(s: Owned, f: Owned) -> Owned {
+    crate::observe::outside();
+    crate::io::eprintln(s);
+    f.apply_unit()
+}
+
+#[abi(frame)]
+pub fn lean_dbg_sleep(ms: u32, f: Owned) -> Owned {
+    std::thread::sleep(std::time::Duration::from_millis(ms as u64));
+    f.apply_unit()
+}
+
+#[abi(frame)]
+pub fn lean_dbg_trace_if_shared(s: Borrowed<'_>, a: Owned) -> Owned {
+    crate::observe::outside();
+    if a.is_shared() {
+        let mut msg = b"shared RC ".to_vec();
+        msg.extend_from_slice(crate::io::c_text(s));
+        crate::io::eprintln(Owned::string(&msg));
+    }
+    a
+}
+
+#[abi(frame)]
+pub fn lean_dbg_stack_trace(f: Owned) -> Owned {
+    crate::observe::outside();
+    print_backtrace(false);
+    f.apply_unit()
+}
+
+// ---------------------------------------------------------------------------------------------
+// External classes
+
+#[abi]
+pub extern "C-unwind" fn lean_register_external_class(
+    finalize: lean_external_finalize_proc,
+    foreach: lean_external_foreach_proc,
+) -> *mut lean_external_class {
+    // Classes live for the whole process.
+    Box::into_raw(Box::new(lean_external_class {
+        m_finalize: finalize,
+        m_foreach: foreach,
+    }))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Once cells (closed terms initialized on first use)
+
+unsafe fn lock_simple_atomic(tok: *mut lean_once_cell_t) {
+    // SAFETY: `tok` is a once-cell token of compiled code, live for the process (the callers'
+    // contract); only its atomic lock word is touched.
+    unsafe {
+        let lock = &(*tok).lock;
+        let mut spinning = slean_base::sync::Spinning::new();
+        // spec 010 FR69: the swap is tried only when the lock reads free
+        while lock.load(Ordering::Relaxed) != 0
+            || lock
+                .compare_exchange(0, 1, Ordering::Acquire, Ordering::Relaxed)
+                .is_err()
+        {
+            spinning.pause_after(0);
+        }
+    }
+}
+
+unsafe fn unlock_simple_atomic(tok: *mut lean_once_cell_t) {
+    // SAFETY: as `lock_simple_atomic`; the caller holds the lock.
+    unsafe { (*tok).lock.store(0, Ordering::Release) }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_obj_once_cold(
+    loc: *mut *mut lean_object,
+    tok: *mut lean_once_cell_t,
+    init: unsafe extern "C-unwind" fn() -> *mut lean_object,
+) -> *mut lean_object {
+    // SAFETY: `loc` and `tok` are a closed term's slot and once-cell token, live for the process
+    // (compiled code's contract); under the token's lock one thread runs `init`, makes its result
+    // persistent and publishes it (Release) before any reader sees the state (Acquire).
+    unsafe {
+        lock_simple_atomic(tok);
+        if (*tok).state.load(Ordering::Acquire) != 1 {
+            *loc = init();
+            lean_mark_persistent(*loc);
+            (*tok).state.store(1, Ordering::Release);
+        }
+        unlock_simple_atomic(tok);
+        *loc
+    }
+}
+
+macro_rules! once_cold {
+    ($($name:ident: $t:ty),* $(,)?) => {$(
+        #[abi]
+        pub unsafe extern "C-unwind" fn $name(loc: *mut $t, tok: *mut lean_once_cell_t, init: unsafe extern "C-unwind" fn() -> $t) -> $t {
+            // SAFETY: as `lean_obj_once_cold`, for a scalar closed term.
+            unsafe {
+                lock_simple_atomic(tok);
+                if (*tok).state.load(Ordering::Acquire) != 1 {
+                    *loc = init();
+                    (*tok).state.store(1, Ordering::Release);
+                }
+                unlock_simple_atomic(tok);
+                *loc
+            }
+        }
+    )*};
+}
+once_cold! {
+    lean_uint8_once_cold: u8, lean_uint16_once_cold: u16, lean_uint32_once_cold: u32,
+    lean_uint64_once_cold: u64, lean_usize_once_cold: usize, lean_float32_once_cold: f32,
+    lean_float_once_cold: f64,
+}
+
+// ---------------------------------------------------------------------------------------------
+// ST refs (`src/runtime/io.cpp`)
+
+#[inline(always)]
+unsafe fn mt_ref_val<'a>(r: *mut lean_object) -> &'a AtomicPtr<lean_object> {
+    // SAFETY: O1: `r` is a live ref cell (the caller's contract), whose value slot is aligned for
+    // an atomic pointer and lives as long as the borrow the callers hold.
+    unsafe { AtomicPtr::from_ptr(&raw mut (*lean_to_ref(r)).m_value) }
+}
+
+/// Refs created during initialization are persistent and may be shared between threads.
+#[inline(always)]
+pub(crate) unsafe fn ref_maybe_mt(r: b_lean_obj_arg) -> bool {
+    // SAFETY: O1: `r` is a live ref cell (the caller's contract).
+    unsafe { lean_is_mt(r) || lean_is_persistent(r) }
+}
+
+thread_local! {
+    /// spec 010 FR61: the shared references whose value this thread took out (`ST.Ref.take`, the
+    /// first half of `modify`), innermost last: only this thread fills their slots again, at once
+    /// (`st_ref_put_raw`), where any other thread's write waits for the value to be back.
+    static TAKEN: core::cell::RefCell<Vec<usize>> = const { core::cell::RefCell::new(Vec::new()) };
+}
+
+/// Takes the value out of a multi-threaded reference's slot (leaving it null), waiting while
+/// another thread has it out. The waiting threads only read the slot until it is filled again
+/// (test and test-and-set: swapping a null slot in a loop kept its cache line moving between
+/// them and delayed the holder's own swap back), with a pause per read and, after a while,
+/// yielding their core (a holder that computes before putting the value back, `ST.Ref.modify`,
+/// may be waiting for one).
+#[inline(always)]
+fn mt_take(slot: &AtomicPtr<lean_object>) -> *mut lean_object {
+    loop {
+        let v = slot.swap(core::ptr::null_mut(), Ordering::SeqCst);
+        if !v.is_null() {
+            return v;
+        }
+        mt_wait(slot);
+    }
+}
+
+/// Waits until a multi-threaded reference's slot holds a value again (see [`mt_take`]).
+#[cold]
+fn mt_wait(slot: &AtomicPtr<lean_object>) {
+    let mut spinning = slean_base::sync::Spinning::new();
+    while slot.load(Ordering::Relaxed).is_null() {
+        spinning.pause_after(MT_SPINS);
+    }
+}
+
+/// Pauses before a thread waiting for a reference's value yields its core. 1024 (~34 us of
+/// PAUSEs here): on `import Mathlib` + `exact?` at -j40 (kernel perf, Dec 12, LTO builds, 2 runs
+/// each) 128 gave 9.16/9.00 s wall, 18.1/15.1 s sys and 966k/185k context switches; 1024 gave
+/// 8.89/8.80 s, 13.8/11.3 s and 59k/26k; 8192 added nothing over 1024.
+const MT_SPINS: u32 = 1024;
+
+#[inline(always)]
+unsafe fn st_ref_put_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: O1, O2, O3: the owned `a` goes into the slot (marked multi-threaded first when the
+    // ref is shared); the old value of a thread-local ref is released.
+    // spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
+    unsafe {
+        let r = crate::session::cell_of(r);
+        crate::refs::note_write(r);
+        if ref_maybe_mt(r) {
+            lean_mark_mt(a);
+            let slot = mt_ref_val(r);
+            // spec 010 FR61: the slot this thread emptied (`modify`'s take) takes `a` at once;
+            // another thread's put (`ST.Ref.set` in v4.33 and v4.34, Rust callers that set a
+            // cell) waits while a thread has the value out, as `swap` does, and replaces the
+            // value: stored into a slot that a read had emptied, it was lost when the read put
+            // its value back.
+            let own = TAKEN.with(|t| {
+                let mut t = t.borrow_mut();
+                match t.iter().rposition(|&c| c == r as usize) {
+                    Some(i) => {
+                        t.swap_remove(i);
+                        true
+                    }
+                    None => false,
+                }
+            });
+            let old = if own {
+                slot.swap(a, Ordering::SeqCst)
+            } else {
+                loop {
+                    let old = slot.load(Ordering::SeqCst);
+                    if old.is_null() {
+                        mt_wait(slot);
+                    } else if slot
+                        .compare_exchange(old, a, Ordering::SeqCst, Ordering::SeqCst)
+                        .is_ok()
+                    {
+                        break old;
+                    }
+                }
+            };
+            crate::init_watch::note_write(r);
+            if !old.is_null() {
+                lean_dec(old);
+            }
+        } else {
+            // spec 010 FR59: the ref holds `a` before its old value is released, as the shared
+            // ref's swap above has it.
+            let old = (*lean_to_ref(r)).m_value;
+            crate::init_watch::note_write(r);
+            (*lean_to_ref(r)).m_value = a;
+            if !old.is_null() {
+                lean_dec(old);
+            }
+        }
+    }
+    lean_box(0)
+}
+
+// spec 036 FR4: v4.33's and v4.34's `ST.Prim.Ref.set` is this extern (v4.35 defines `Ref.set` in
+
+#[abi(frame)]
+pub fn lean_st_ref_ptr_eq(r1: Borrowed<'_>, r2: Borrowed<'_>) -> bool {
+    r1.same_object(r2)
+}
+
+#[abi(frame)]
+pub fn lean_runtime_mark_multi_threaded(a: Owned) -> Owned {
+    a.mark_mt();
+    a
+}
+
+#[abi(frame)]
+pub fn lean_runtime_mark_persistent(a: Owned) -> Owned {
+    a.mark_persistent();
+    a
+}
+
+/// `Runtime.forget a`: discards the owned reference `a`, so that `a` and what it reaches are never
+/// freed, the deallocation of a big object graph kept alive until the process ends anyway elided
+/// (Lean's `runFrontend` forgets its snapshot tree, which holds the module's environment). spec 044
+/// OQ2: a session's run ends long before the process: the session takes the reference instead,
+/// and releases it when it ends, as a forked child's exit gave its memory back (each session of a
+/// `lake build` worker kept its module's snapshot tree and environment, 17.4 MiB for an empty
+/// module).
+#[abi(frame)]
+pub fn lean_runtime_forget(o: Owned) {
+    // the caller's owned reference, which the bound session (or, with none, nobody) takes
+    crate::session::take(o.into_raw() as usize);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Entries implemented in slean-rt-std on lean-obj's safe API (`export!`'s `native` form, with
+// slean-rt's `abi` feature), declared here for the runtime's own callers and for Rust code that
+// calls them by these names.
+
+unsafe extern "C-unwind" {
+    pub fn lean_array_mk(lst: lean_obj_arg) -> lean_obj_res;
+    pub fn lean_array_to_list(a: lean_obj_arg) -> lean_obj_res;
+    pub fn lean_mk_array(n: lean_obj_arg, v: lean_obj_arg) -> lean_obj_res;
+    pub fn lean_byte_array_lt(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool;
+    /// Constructor indices of `Ordering`: lt = 0, eq = 1, gt = 2.
+    pub fn lean_byte_array_compare(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> u8;
+    pub fn lean_byte_array_mk(a: lean_obj_arg) -> lean_obj_res;
+    pub fn lean_byte_array_data(a: lean_obj_arg) -> lean_obj_res;
+    pub fn lean_byte_array_hash(a: b_lean_obj_arg) -> u64;
+    pub fn lean_float_array_mk(a: lean_obj_arg) -> lean_obj_res;
+    pub fn lean_float_array_data(a: lean_obj_arg) -> lean_obj_res;
+}
+
+impl Owned {
+    /// [`lean_copy_expand_array`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn copy_expand_array(self, expand: bool) -> Owned {
+        let a = self.into_raw();
+        // SAFETY: the objects as `lean_copy_expand_array`'s Lean signature declares them (the
+        // frame's contract); O1, O2: the owned array `a` is copied into a fresh one with room for
+        // its elements: moved when `a` is exclusive (its block freed without releasing them), else
+        // retained one by one before `a` is released.
+        unsafe {
+            Owned::from_raw({
+                let sz = lean_array_size(a);
+                let mut cap = lean_array_capacity(a);
+                if expand {
+                    cap = (cap + 1) * 2;
+                }
+                let r = lean_alloc_array(sz, cap);
+                if lean_array_is_marked_linear(a) {
+                    lean_array_mark_linear_core(r);
+                }
+                let src = lean_array_cptr(a);
+                let dst = lean_array_cptr(r);
+                if lean_is_exclusive(a) {
+                    core::ptr::copy_nonoverlapping(src, dst, sz);
+                    crate::alloc::dealloc(a, lean_array_byte_size(a));
+                } else {
+                    for i in 0..sz {
+                        let x = *src.add(i);
+                        lean_inc(x);
+                        *dst.add(i) = x;
+                    }
+                    lean_dec(a);
+                }
+                r
+            })
+        }
+    }
+
+    /// [`lean_copy_expand_array_nonlinear`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn copy_expand_array_nonlinear(self, expand: bool) -> Owned {
+        let a = self.into_raw();
+        // SAFETY: the objects as `lean_copy_expand_array_nonlinear`'s Lean signature declares them
+        // (the frame's contract); as `lean_copy_expand_array`, whose arguments these are.
+        unsafe {
+            Owned::from_raw({
+                if lean_array_is_marked_linear(a) && should_abort_on_nonlinearity() {
+                    internal_panic(b"array marked by `Array.markLinear` was used non-linearly");
+                }
+                lean_copy_expand_array(a, expand)
+            })
+        }
+    }
+
+    /// [`lean_array_push`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn array_push(self, v: Owned) -> Owned {
+        let a = self.into_raw();
+        let v = v.into_raw();
+        // SAFETY: the objects as `lean_array_push`'s Lean signature declares them (the frame's
+        // contract); O1, O2: the result is exclusive with room for one more element, which takes
+        // the owned `v`; a multi-threaded `a` with a count of -1 is held by this call alone (a
+        // reference another thread holds is one more count), so nothing reads it while it grows,
+        // and `v` is marked multi-threaded before a multi-threaded array reaches it.
+        unsafe {
+            Owned::from_raw({
+                let r = if lean_is_exclusive(a) {
+                    if lean_array_capacity(a) > lean_array_size(a) {
+                        a
+                    } else {
+                        lean_copy_expand_array(a, true)
+                    }
+                } else if lean_internal_get_rc(a) == -1 {
+                    // spec 010 FR53: a multi-threaded array the caller holds the only reference to (an
+                    // `IO.Ref`'s value taken out of a shared reference) grows in place, as an exclusive one
+                    // does: a session's registries (`persistentEnvExtensionsRef.modify (·.push ext)`) were
+                    // copied whole at each of its modules' registrations, and the copy then marked
+                    // element by element (1.5% of a cold Mathlib cone's cycles in lake workers of 8
+                    // sessions, quadratic in the extensions). The count was read Relaxed: the other
+                    // threads' last uses of the array (each before the release of its reference) come
+                    // before this call's writes and free only with an acquire here, as in
+                    // `Arc::get_mut` (alloc-proof's model; `Obj::make_mut` has the same). An acquire load
+                    // of the count rather than `Arc::get_mut`'s fence, which ThreadSanitizer does not
+                    // model (spec 044 FR31: the multi-session run under it read the fence as a race
+                    // between this free and the other thread's decrement).
+                    crate::lean::lean_rc_atomic(a).load(Ordering::Acquire);
+                    lean_mark_mt(v);
+                    if lean_array_capacity(a) > lean_array_size(a) {
+                        a
+                    } else {
+                        let sz = lean_array_size(a);
+                        let r = lean_alloc_array(sz, (lean_array_capacity(a) + 1) * 2);
+                        core::ptr::copy_nonoverlapping(lean_array_cptr(a), lean_array_cptr(r), sz);
+                        // as `lean_copy_expand_array`: the copy keeps the array's linearity mark
+                        if lean_array_is_marked_linear(a) {
+                            lean_array_mark_linear_core(r);
+                        }
+                        crate::alloc::dealloc(a, lean_array_byte_size(a));
+                        // its elements are multi-threaded already, and so is `v`
+                        lean_internal_set_rc(r, -1);
+                        r
+                    }
+                } else {
+                    lean_copy_expand_array_nonlinear(
+                        a,
+                        lean_array_capacity(a) < 2 * lean_array_size(a) + 1,
+                    )
+                };
+                let arr = lean_to_array(r);
+                let sz = (*arr).m_size;
+                *lean_array_cptr(r).add(sz) = v;
+                (*arr).m_size = sz + 1;
+                r
+            })
+        }
+    }
+
+    /// [`lean_copy_sarray`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn copy_sarray(self, cap: usize) -> Owned {
+        let a = self.into_raw();
+        // SAFETY: the objects as `lean_copy_sarray`'s Lean signature declares them (the frame's
+        // contract); O1, O2: the owned scalar array's bytes go into a fresh one of capacity `cap`
+        // (at least its size, the callers' contract), then `a` is released.
+        unsafe {
+            Owned::from_raw({
+                let esz = lean_sarray_elem_size(a);
+                let sz = lean_sarray_size(a);
+                let r = lean_alloc_sarray(esz, sz, cap);
+                if lean_sarray_is_marked_linear(a) {
+                    lean_sarray_mark_linear_core(r);
+                }
+                core::ptr::copy_nonoverlapping(
+                    lean_sarray_cptr(a),
+                    lean_sarray_cptr(r),
+                    esz as usize * sz,
+                );
+                lean_dec(a);
+                r
+            })
+        }
+    }
+
+    /// [`lean_copy_sarray_nonlinear`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn copy_sarray_nonlinear(self, cap: usize) -> Owned {
+        let a = self.into_raw();
+        // SAFETY: the objects as `lean_copy_sarray_nonlinear`'s Lean signature declares them (the
+        // frame's contract); as `lean_copy_sarray`, whose arguments these are.
+        unsafe {
+            Owned::from_raw({
+                if lean_sarray_is_marked_linear(a) && should_abort_on_nonlinearity() {
+                    internal_panic(b"scalar array marked by `markLinear` was used non-linearly");
+                }
+                lean_copy_sarray(a, cap)
+            })
+        }
+    }
+
+    /// [`lean_sarray_ensure_capacity`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn sarray_ensure_capacity(self, min_cap: usize, exact: bool) -> Owned {
+        let a = self.into_raw();
+        // SAFETY: the objects as `lean_sarray_ensure_capacity`'s Lean signature declares them (the
+        // frame's contract); O2: the owned `a` is returned or passed on owned.
+        unsafe {
+            Owned::from_raw({
+                let cap = lean_sarray_capacity(a);
+                if min_cap <= cap {
+                    a
+                } else if lean_is_exclusive(a) {
+                    lean_copy_sarray(a, if exact { min_cap } else { min_cap * 2 })
+                } else {
+                    lean_copy_sarray_nonlinear(a, if exact { min_cap } else { min_cap * 2 })
+                }
+            })
+        }
+    }
+
+    /// [`lean_byte_array_push`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn byte_array_push(self, b: u8) -> Owned {
+        let a = self.into_raw();
+        // SAFETY: the objects as `lean_byte_array_push`'s Lean signature declares them (the frame's
+        // contract); O1, O2: the owned array comes back exclusive with room for one more byte.
+        unsafe {
+            Owned::from_raw({
+                let r = lean_sarray_ensure_exclusive(lean_sarray_ensure_capacity(
+                    a,
+                    lean_sarray_size(a) + 1,
+                    false,
+                ));
+                let s = lean_to_sarray(r);
+                *lean_sarray_cptr(r).add((*s).m_size) = b;
+                (*s).m_size += 1;
+                r
+            })
+        }
+    }
+
+    /// [`lean_float_array_push`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn float_array_push(self, d: f64) -> Owned {
+        let a = self.into_raw();
+        // SAFETY: the objects as `lean_float_array_push`'s Lean signature declares them (the
+        // frame's contract); O1, O2: the owned array comes back exclusive with room for one more
+        // float.
+        unsafe {
+            Owned::from_raw({
+                let r = lean_sarray_ensure_exclusive(lean_sarray_ensure_capacity(
+                    a,
+                    lean_sarray_size(a) + 1,
+                    false,
+                ));
+                let s = lean_to_sarray(r);
+                *lean_float_array_cptr(r).add((*s).m_size) = d;
+                (*s).m_size += 1;
+                r
+            })
+        }
+    }
+
+    /// [`lean_st_mk_ref`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn st_mk_ref(self) -> Owned {
+        let a = self.into_raw();
+        // SAFETY: the objects as `lean_st_mk_ref`'s Lean signature declares them (the frame's
+        // contract); O1, O2: a fresh 16-byte ref cell (header and value), which takes the owned
+        // `a`; a cell of the builtin initialization gets one more reference, which nothing
+        // releases.
+        unsafe {
+            Owned::from_raw({
+                let o = lean_alloc_small_object(16);
+                lean_set_st_header(o, LeanRef as u32, 0);
+                (*lean_to_ref(o)).m_value = a;
+                crate::init_watch::note_create(o);
+                // spec 044 FR2: a cell of the builtin initialization, a global cell once it is frozen
+                if crate::session::tracking() {
+                    lean_inc_ref(o);
+                    crate::session::note_pristine(o as usize);
+                }
+                o
+            })
+        }
+    }
+}
+
+impl Borrowed<'_> {
+    /// [`lean_byte_array_copy_slice`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn byte_array_copy_slice(
+        self,
+        o_src_off: Owned,
+        dest: Owned,
+        o_dest_off: Owned,
+        o_len: Owned,
+        exact: bool,
+    ) -> Owned {
+        // SAFETY: the objects as `lean_byte_array_copy_slice`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(byte_array_copy_slice_raw(
+                self.obj(),
+                o_src_off.into_raw(),
+                dest.into_raw(),
+                o_dest_off.into_raw(),
+                o_len.into_raw(),
+                exact,
+            ))
+        }
+    }
+
+    /// [`lean_name_eq`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn name_eq(self, n2: Borrowed<'_>) -> u8 {
+        let mut n1 = self.obj();
+        let mut n2 = n2.obj();
+        // SAFETY: the objects as `lean_name_eq`'s Lean signature declares them (the frame's
+        // contract); O1: two borrowed `Name`s: non-scalar ones are `str`/`num` cells (prefix,
+        // component, then the cached hash), walked prefix by prefix while both stay non-scalar.
+        unsafe {
+            'raw: {
+                if n1 == n2 {
+                    break 'raw 1;
+                }
+                if lean_is_scalar(n1) != lean_is_scalar(n2)
+                    || lean_name_hash_ptr(n1) != lean_name_hash_ptr(n2)
+                {
+                    break 'raw 0;
+                }
+                loop {
+                    if lean_ptr_tag(n1) != lean_ptr_tag(n2) {
+                        break 'raw 0;
+                    }
+                    if lean_ptr_tag(n1) == 1 {
+                        if !lean_string_eq(lean_ctor_get(n1, 1), lean_ctor_get(n2, 1)) {
+                            break 'raw 0;
+                        }
+                    } else if !lean_nat_eq(lean_ctor_get(n1, 1), lean_ctor_get(n2, 1)) {
+                        break 'raw 0;
+                    }
+                    n1 = lean_ctor_get(n1, 0);
+                    n2 = lean_ctor_get(n2, 0);
+                    if n1 == n2 {
+                        break 'raw 1;
+                    }
+                    if lean_is_scalar(n1) != lean_is_scalar(n2) {
+                        break 'raw 0;
+                    }
+                }
+            }
+        }
+    }
+
+    /// [`lean_st_ref_get`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn st_ref_get(self) -> Owned {
+        let r = self.obj();
+        // SAFETY: the objects as `lean_st_ref_get`'s Lean signature declares them (the frame's
+        // contract); O1, O3: a ref shared between threads is read by taking its value out of the
+        // slot (so no other thread frees it meanwhile), counting a new reference and putting it
+        // back; a scalar is read without the take: the load is the ref's value at that moment and a
+        // scalar is neither counted nor freed (its bits are never dereferenced). A thread-local ref
+        // is read in place. spec 044 FR3: the cell read is the one a bound session uses for `r`
+        // (`r` itself but for a global cell), alive while the session lives, which outlasts this
+        // call.
+        unsafe {
+            Owned::from_raw('raw: {
+                let r = crate::session::cell_of(r);
+                if ref_maybe_mt(r) {
+                    let a = mt_ref_val(r);
+                    // A scalar value (a `Bool` flag, a cancellation token's state: `IO.checkSystem`
+                    // reads one per call) skips the take's two swaps. A null slot (taken by another
+                    // thread) or an object goes the counted way.
+                    let v = a.load(Ordering::Acquire);
+                    if lean_is_scalar(v) {
+                        break 'raw v;
+                    }
+                    // owning the slot's reference while counting a new one: another thread could otherwise
+                    // replace the value and free it in between
+                    let v = mt_take(a);
+                    lean_inc(v);
+                    // spec 010 FR61: `v` goes back only into the slot this read emptied. A value another
+                    // thread stored meanwhile (`lean_st_ref_put`, v4.33's and v4.34's `ST.Ref.set`, stores
+                    // into a taken slot) stays: the read comes before that write, and the slot's
+                    // reference to `v`, which the read took, is released. Lean's runtime puts `v` back
+                    // over the newer value, and that write is lost.
+                    if a.compare_exchange(
+                        core::ptr::null_mut(),
+                        v,
+                        Ordering::SeqCst,
+                        Ordering::SeqCst,
+                    )
+                    .is_err()
+                    {
+                        lean_dec(v);
+                    }
+                    v
+                } else {
+                    let v = (*lean_to_ref(r)).m_value;
+                    lean_inc(v);
+                    v
+                }
+            })
+        }
+    }
+
+    /// [`lean_st_ref_take`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn st_ref_take(self) -> Owned {
+        let r = self.obj();
+        // SAFETY: the objects as `lean_st_ref_take`'s Lean signature declares them (the frame's
+        // contract); O1, O2: the slot's reference moves to the caller, leaving the slot null (taken
+        // out atomically when the ref is shared between threads). spec 044 FR3: the cell a bound
+        // session uses for `r`, alive while the session lives.
+        unsafe {
+            Owned::from_raw({
+                let r = crate::session::cell_of(r);
+                crate::refs::note_write(r);
+                if ref_maybe_mt(r) {
+                    let v = mt_take(mt_ref_val(r));
+                    // spec 010 FR61: this thread fills the slot again (`modify`'s put)
+                    TAKEN.with(|t| t.borrow_mut().push(r as usize));
+                    crate::init_watch::note_write(r);
+                    v
+                } else {
+                    let v = (*lean_to_ref(r)).m_value;
+                    crate::init_watch::note_write(r);
+                    (*lean_to_ref(r)).m_value = core::ptr::null_mut();
+                    v
+                }
+            })
+        }
+    }
+
+    /// [`lean_st_ref_put`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn st_ref_put(self, a: Owned) -> Owned {
+        // SAFETY: the objects as `lean_st_ref_put`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(st_ref_put_raw(self.obj(), a.into_raw())) }
+    }
+
+    /// [`lean_st_ref_swap`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn st_ref_swap(self, a: Owned) -> Owned {
+        let r = self.obj();
+        let a = a.into_raw();
+        // SAFETY: the objects as `lean_st_ref_swap`'s Lean signature declares them (the frame's
+        // contract); O1, O2, O3: the owned `a` replaces the slot's value, whose reference moves to
+        // the caller (atomically, waiting while another thread has the value out, when the ref is
+        // shared). spec 044 FR3: the cell a bound session uses for `r`, alive while the session
+        // lives.
+        unsafe {
+            Owned::from_raw('raw: {
+                let r = crate::session::cell_of(r);
+                crate::refs::note_write(r);
+                if ref_maybe_mt(r) {
+                    lean_mark_mt(a);
+                    let v = mt_ref_val(r);
+                    loop {
+                        let old = v.load(Ordering::SeqCst);
+                        if old.is_null() {
+                            mt_wait(v);
+                        } else if v
+                            .compare_exchange(old, a, Ordering::SeqCst, Ordering::SeqCst)
+                            .is_ok()
+                        {
+                            crate::init_watch::note_write(r);
+                            break 'raw old;
+                        }
+                    }
+                } else {
+                    let old = (*lean_to_ref(r)).m_value;
+                    if old.is_null() {
+                        internal_panic(b"null reference read");
+                    }
+                    crate::init_watch::note_write(r);
+                    (*lean_to_ref(r)).m_value = a;
+                    old
+                }
+            })
+        }
+    }
+}
+
+#[abi(frame)]
+pub fn lean_copy_expand_array(a: Owned, expand: bool) -> Owned {
+    a.copy_expand_array(expand)
+}
+
+#[abi(frame)]
+#[inline(never)]
+pub fn lean_copy_expand_array_nonlinear(a: Owned, expand: bool) -> Owned {
+    a.copy_expand_array_nonlinear(expand)
+}
+
+#[abi(frame)]
+pub fn lean_array_push(a: Owned, v: Owned) -> Owned {
+    a.array_push(v)
+}
+
+#[abi(frame)]
+pub fn lean_copy_sarray(a: Owned, cap: usize) -> Owned {
+    a.copy_sarray(cap)
+}
+
+#[abi(frame)]
+#[inline(never)]
+pub fn lean_copy_sarray_nonlinear(a: Owned, cap: usize) -> Owned {
+    a.copy_sarray_nonlinear(cap)
+}
+
+#[abi(frame)]
+pub fn lean_sarray_ensure_capacity(a: Owned, min_cap: usize, exact: bool) -> Owned {
+    a.sarray_ensure_capacity(min_cap, exact)
+}
+
+#[abi(frame)]
+pub fn lean_byte_array_push(a: Owned, b: u8) -> Owned {
+    a.byte_array_push(b)
+}
+
+#[abi(frame)]
+pub fn lean_byte_array_copy_slice(
+    src: Borrowed<'_>,
+    o_src_off: Owned,
+    dest: Owned,
+    o_dest_off: Owned,
+    o_len: Owned,
+    exact: bool,
+) -> Owned {
+    src.byte_array_copy_slice(o_src_off, dest, o_dest_off, o_len, exact)
+}
+
+#[abi(frame)]
+pub fn lean_float_array_push(a: Owned, d: f64) -> Owned {
+    a.float_array_push(d)
+}
+
+#[abi(frame)]
+pub fn lean_name_eq(n1: Borrowed<'_>, n2: Borrowed<'_>) -> u8 {
+    n1.name_eq(n2)
+}
+
+#[abi(frame)]
+pub fn lean_st_mk_ref(a: Owned) -> Owned {
+    a.st_mk_ref()
+}
+
+#[abi(frame)]
+pub fn lean_st_ref_get(r: Borrowed<'_>) -> Owned {
+    // SAFETY: a live reference cell (the function's Lean signature).
+    unsafe { crate::cell_reads::read(r.obj()) };
+    r.st_ref_get()
+}
+
+/// [`lean_st_ref_get`] for slean's own code: told to no one ([`crate::cell_reads`]).
+///
+/// # Safety
+/// `r` is a live reference cell.
+#[inline]
+pub unsafe fn cell_get(r: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: a live cell (the caller's contract), borrowed for the call.
+    unsafe { <Borrowed<'_> as crate::frame::FromC>::from_c(r) }
+        .st_ref_get()
+        .into_raw()
+}
+
+/// [`lean_st_ref_take`] for slean's own code.
+///
+/// # Safety
+/// As [`cell_get`]; the cell's value is put back by [`cell_put`].
+#[inline]
+pub unsafe fn cell_take(r: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: a live cell (the caller's contract), borrowed for the call.
+    unsafe { <Borrowed<'_> as crate::frame::FromC>::from_c(r) }
+        .st_ref_take()
+        .into_raw()
+}
+
+/// [`lean_st_ref_put`] for slean's own code: told ([`crate::cell_reads`]) when the cell is persistent,
+/// a registry or a cache every command reaches.
+///
+/// # Safety
+/// `r` is a live reference cell and `a` an owned object or scalar.
+#[inline]
+pub unsafe fn cell_put(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: the caller's contract.
+    unsafe {
+        let u = st_ref_put_raw(r, a);
+        crate::cell_reads::written(r, true);
+        u
+    }
+}
+
+#[abi(frame)]
+pub fn lean_st_ref_take(r: Borrowed<'_>) -> Owned {
+    r.st_ref_take()
+}
+
+#[abi(frame)]
+pub fn lean_st_ref_put(r: Borrowed<'_>, a: Owned) -> Owned {
+    let u = r.st_ref_put(a);
+    // SAFETY: a live reference cell (the function's Lean signature).
+    unsafe { crate::cell_reads::written(r.obj(), false) };
+    u
+}
+
+#[abi(frame)]
+pub fn lean_st_ref_swap(r: Borrowed<'_>, a: Owned) -> Owned {
+    let old = r.st_ref_swap(a);
+    // SAFETY: a live reference cell (the function's Lean signature).
+    unsafe { crate::cell_reads::written(r.obj(), false) };
+    old
+}

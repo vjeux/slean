@@ -1,0 +1,104 @@
+Only a definition's body changes, in every kind of definition an importer can hold a copy of: a
+constant, a function, one marked `@[inline]`, `@[specialize]`, `@[reducible]` or `@[simp]`, an
+instance, a structure's default value, a macro, and a constant the compiler evaluates ahead of time.
+`Adv.B` imports it, `Adv.C` imports `Adv.B`, the program imports `Adv.C`; none of them is edited. The
+body goes 10, 20, 10, 20: what the second and third builds reuse was made from another text.
+
+--! file Adv/A.lean
+def Adv.const : Nat := 10
+def Adv.fn (n : Nat) : Nat := n + 10
+@[inline] def Adv.inl (n : Nat) : Nat := n * 10
+@[noinline] def Adv.noinl (n : Nat) : Nat := n * 100 + 10
+@[specialize] def Adv.spec (f : Nat → Nat) (n : Nat) : Nat := f (f n) + 10
+@[reducible] def Adv.red : Nat := 10
+@[simp] def Adv.simpDef (n : Nat) : Nat := n + 10
+class Adv.HasV (α : Type) where
+  v : α → Nat
+instance Adv.instNat : Adv.HasV Nat := ⟨fun n => n + 10⟩
+structure Adv.S where
+  x : Nat := 10
+  y : Nat := x + 1
+  deriving Repr
+macro "adv_const" : term => `(10)
+def Adv.table : Array Nat := (Array.range 4).map (· + 10)
+def Adv.str : String := "ten 10"
+def Adv.big : Nat := 2 ^ 70 + 10
+--! file Adv/B.lean
+import Adv.A
+namespace Adv
+def usesConst : Nat := const + 1
+def usesFn (n : Nat) : Nat := fn n + fn (n + 1)
+def usesInl (n : Nat) : Nat := inl n + 1
+def usesNoinl (n : Nat) : Nat := noinl n + 1
+def usesSpec (n : Nat) : Nat := spec (· * 2) n
+def usesInst (n : Nat) : Nat := HasV.v n
+def usesS : S := {}
+def usesMacro : Nat := adv_const
+def usesTable : Array Nat := table.push red
+def usesStr : String := str ++ toString big
+def four : Fin (red + 1) := ⟨4, by decide⟩
+end Adv
+--! file Adv/C.lean
+import Adv.B
+namespace Adv
+def all (n : Nat) : String :=
+  s!"{usesConst} {usesFn n} {usesInl n} {usesNoinl n} {usesSpec n} {usesInst n} {repr usesS} {usesMacro} {usesTable} {usesStr} {const} {fn n} {inl n} {repr ({ x := n } : S)}"
+def constAll : String := all 3
+end Adv
+--! file Main.lean
+import Adv.C
+def main : IO Unit := do
+  IO.println (Adv.all 5)
+  IO.println Adv.constAll
+  IO.println s!"{Adv.const} {Adv.inl 1} {Adv.noinl 1} {Adv.big}"
+--! probe
+#eval Adv.all 5
+#eval Adv.constAll
+#eval (Adv.const, Adv.fn 1, Adv.inl 1, Adv.noinl 1, Adv.usesTable, Adv.four)
+#reduce (Adv.usesConst, Adv.usesFn 1, Adv.usesInst 2)
+example : Adv.usesConst = 11 ∨ Adv.usesConst = 21 := by decide
+theorem native : Adv.usesConst = Adv.const + 1 := by native_decide
+#print Adv.usesFn
+--! refused
+example (n : Nat) : Adv.simpDef n = n + 10 := by simp
+--! step every body 20
+--! edit Adv/A.lean: const : Nat := 10 ==> const : Nat := 20
+--! edit Adv/A.lean: fn (n : Nat) : Nat := n + 10 ==> fn (n : Nat) : Nat := n + 20
+--! edit Adv/A.lean: inl (n : Nat) : Nat := n * 10\n ==> inl (n : Nat) : Nat := n * 20\n
+--! edit Adv/A.lean: n * 100 + 10 ==> n * 100 + 20
+--! edit Adv/A.lean: f (f n) + 10 ==> f (f n) + 20
+--! edit Adv/A.lean: red : Nat := 10 ==> red : Nat := 20
+--! edit Adv/A.lean: simpDef (n : Nat) : Nat := n + 10 ==> simpDef (n : Nat) : Nat := n + 20
+--! edit Adv/A.lean: ⟨fun n => n + 10⟩ ==> ⟨fun n => n + 20⟩
+--! edit Adv/A.lean: x : Nat := 10 ==> x : Nat := 20
+--! edit Adv/A.lean: `(10) ==> `(20)
+--! edit Adv/A.lean: (· + 10) ==> (· + 20)
+--! edit Adv/A.lean: "ten 10" ==> "ten 20"
+--! edit Adv/A.lean: 2 ^ 70 + 10 ==> 2 ^ 70 + 20
+--! step back to 10
+--! file Adv/A.lean
+def Adv.const : Nat := 10
+def Adv.fn (n : Nat) : Nat := n + 10
+@[inline] def Adv.inl (n : Nat) : Nat := n * 10
+@[noinline] def Adv.noinl (n : Nat) : Nat := n * 100 + 10
+@[specialize] def Adv.spec (f : Nat → Nat) (n : Nat) : Nat := f (f n) + 10
+@[reducible] def Adv.red : Nat := 10
+@[simp] def Adv.simpDef (n : Nat) : Nat := n + 10
+class Adv.HasV (α : Type) where
+  v : α → Nat
+instance Adv.instNat : Adv.HasV Nat := ⟨fun n => n + 10⟩
+structure Adv.S where
+  x : Nat := 10
+  y : Nat := x + 1
+  deriving Repr
+macro "adv_const" : term => `(10)
+def Adv.table : Array Nat := (Array.range 4).map (· + 10)
+def Adv.str : String := "ten 10"
+def Adv.big : Nat := 2 ^ 70 + 10
+--! step only the constant, 20 again
+--! edit Adv/A.lean: const : Nat := 10 ==> const : Nat := 20
+--! step only the inlined function
+--! edit Adv/A.lean: inl (n : Nat) : Nat := n * 10\n ==> inl (n : Nat) : Nat := n * 20\n
+--! step only the function that is not inlined
+--! edit Adv/A.lean: n * 100 + 10 ==> n * 100 + 20
+--! step nothing changed

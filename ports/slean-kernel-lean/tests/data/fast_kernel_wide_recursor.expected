@@ -1,0 +1,3 @@
+fast_kernel_wide_recursor.lean:27:35: error: Tactic `decide` proved that the proposition
+  E.c37.number = 36
+is false

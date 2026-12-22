@@ -1,0 +1,29 @@
+A theorem proved by `native_decide`, in a `module` file, about a function that calls one of another
+module. That one's body, which no importer sees, changes: the theorem is false, and its module must
+fail to build, though nothing it names changed.
+
+--! file Adv/M.lean
+module
+
+public section
+@[noinline] def Adv.g (n : Nat) : Nat := n + 1
+--! file Adv/X.lean
+module
+
+public import Adv.M
+public section
+@[noinline] def Adv.f (n : Nat) : Nat := Adv.g n
+--! file Adv/Two.lean
+module
+
+public import Adv.X
+meta import Adv.X
+public section
+theorem Adv.two : Adv.f 1 = 2 := by native_decide
+--! probe
+#print axioms Adv.two
+--! step the function adds two
+--! fails
+--! edit Adv/M.lean: n + 1 ==> n + 2
+--! step back to one
+--! edit Adv/M.lean: n + 2 ==> n + 1

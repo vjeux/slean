@@ -1,0 +1,542 @@
+//! Small helpers shared by the tasks.
+
+use std::path::{Path, PathBuf};
+
+/// Recursively collects the files under `dir` (no symlink following), unsorted.
+pub fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let Ok(ft) = e.file_type() else { continue };
+        let p = e.path();
+        if ft.is_dir() {
+            walk(&p, out);
+        } else if ft.is_file() {
+            out.push(p);
+        }
+    }
+}
+
+/// Creates a symbolic link `dst -> src` on Unix, or a Windows file/directory link (falling back
+/// to a directory junction or hard link/copy when unprivileged Windows refuses symlinks).
+pub fn symlink_any(src: &Path, dst: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(src, dst)
+    }
+    #[cfg(windows)]
+    {
+        let resolved = if src.is_absolute() {
+            src.to_path_buf()
+        } else {
+            dst.parent()
+                .map(|p| p.join(src))
+                .unwrap_or_else(|| src.to_path_buf())
+        };
+        let is_dir = resolved.is_dir();
+        let res = if is_dir {
+            std::os::windows::fs::symlink_dir(src, dst)
+        } else {
+            std::os::windows::fs::symlink_file(src, dst)
+        };
+        if res.is_ok() {
+            return Ok(());
+        }
+        if is_dir {
+            let dst_win = dst.to_string_lossy().replace('/', "\\");
+            let res_win = resolved.to_string_lossy().replace('/', "\\");
+            let mut cmd = std::process::Command::new("cmd");
+            cmd.args(["/C", "mklink", "/J", &dst_win, &res_win]);
+            if cmd.output().is_ok_and(|o| o.status.success()) {
+                return Ok(());
+            }
+            return Err(res.unwrap_err());
+        }
+        std::fs::hard_link(&resolved, dst).or_else(|_| std::fs::copy(&resolved, dst).map(|_| ()))
+    }
+}
+
+/// Places a child command in its own process group (`process_group(0)` on Unix,
+/// `CREATE_NEW_PROCESS_GROUP` on Windows).
+pub fn own_process_group(cmd: &mut std::process::Command) -> &mut std::process::Command {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        cmd.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        cmd.creation_flags(0x0000_0200);
+    }
+    cmd
+}
+
+/// Ends the child of [`own_process_group`], and on Unix what it started.
+pub fn kill_process_group(child: &mut std::process::Child) {
+    #[cfg(unix)]
+    {
+        // fits: a process's id
+        let group = nix::unistd::Pid::from_raw(child.id() as i32);
+        let _ = nix::sys::signal::killpg(group, nix::sys::signal::Signal::SIGKILL);
+    }
+    let _ = child.kill();
+}
+
+/// Whether a REPL/daemon socket file at `sock` is accepting connections (Unix domain socket on
+/// Unix, loopback TCP address file on Windows).
+pub fn socket_ready(sock: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        std::os::unix::net::UnixStream::connect(sock).is_ok()
+    }
+    #[cfg(windows)]
+    {
+        let Ok(addr) = std::fs::read_to_string(sock) else {
+            return false;
+        };
+        std::net::TcpStream::connect(addr.trim()).is_ok()
+    }
+}
+
+/// A crate's dependencies on workspace crates: the crate directory each `path = "../<dir>"`
+/// names → the identifier the crate uses for it (the dependency key, `-` as `_`).
+pub fn workspace_deps(cargo_toml: &str) -> std::collections::BTreeMap<String, String> {
+    let mut out = std::collections::BTreeMap::new();
+    let mut in_deps = false;
+    for line in cargo_toml.lines() {
+        let t = line.trim();
+        if t.starts_with('[') {
+            in_deps = t == "[dependencies]";
+            continue;
+        }
+        if !in_deps || t.starts_with('#') {
+            continue;
+        }
+        let Some((key, rest)) = t.split_once('=') else {
+            continue;
+        };
+        let Some(p) = rest.split("path = \"../").nth(1) else {
+            continue;
+        };
+        let dir: String = p.chars().take_while(|c| *c != '"').collect();
+        out.insert(dir, key.trim().replace('-', "_"));
+    }
+    out
+}
+
+/// The repository root (the parent of `xtask/`).
+pub fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf()
+}
+
+/// spec 004 FR35: the rustc flags `.cargo/config.toml` gives every cargo build without
+/// `RUSTFLAGS` (`build.rustflags`): rustc's parallel front end (`-Zthreads`, which rustc 1.100
+/// also takes as `--jobs-frontend` and rustc 1.98 only as `-Zthreads`), unstable on stable rustc
+/// (so the configuration's `RUSTC_BOOTSTRAP`), with no unstable language feature allowed.
+pub const CONFIG_RUSTFLAGS: &[&str] = &["-Zthreads=8", "-Zallow-features="];
+
+/// spec 004 FR35: the flags a build that sets `RUSTFLAGS` starts from, which replace the
+/// configuration's (cargo reads one or the other): `RUSTFLAGS` when set (`env`), else the
+/// configuration's ([`CONFIG_RUSTFLAGS`]), so that such a build keeps the parallel front end.
+pub fn base_rustflags_from(env: Option<String>) -> String {
+    env.unwrap_or_else(|| CONFIG_RUSTFLAGS.join(" "))
+}
+
+/// [`base_rustflags_from`] this process's `RUSTFLAGS`.
+pub fn base_rustflags() -> String {
+    base_rustflags_from(std::env::var("RUSTFLAGS").ok())
+}
+
+pub use slean_test_env::{BUILD_STAMP, check_build_stamp, key_without, source_key};
+
+/// The build stamp's field for whether the toolchain's core library is its own compiler's.
+pub(crate) const CORE_IS_ITS_OWN: &str = "core_is_its_own";
+
+/// Writes the build stamp of a toolchain just built from the tree at `root`, recording how its
+/// binary was linked (`link`, spec 002 FR28): `all-rust` (`hybrid`, with the originals of the
+/// ported Lean modules, or no field, is a toolchain from before `--hybrid` went), for the tools
+/// that need those originals (the selftests' differential runs) to know whether they are there. And
+/// whether the core in it is of this compiler's making (spec 004 FR81), not another's standing in.
+pub fn write_build_stamp(dir: &Path, root: &Path, link: &str) -> Result<(), String> {
+    let commit = std::process::Command::new("git")
+        .args(["rev-parse", "--short=12", "HEAD"])
+        .current_dir(root)
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    let unix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let stamp = serde_json::json!({
+        "source": source_key(root)?,
+        "commit": commit,
+        "built_unix": unix,
+        "link": link,
+        CORE_IS_ITS_OWN: crate::dev_core::stood_in(dir).is_none(),
+    });
+    std::fs::write(dir.join(BUILD_STAMP), stamp.to_string())
+        .map_err(|e| format!("{}: {e}", dir.join(BUILD_STAMP).display()))
+}
+
+/// Minimal `--flag value` / `--flag=value` / positional argument parsing.
+pub struct Args {
+    pub flags: Vec<(String, Option<String>)>,
+    pub positional: Vec<String>,
+}
+
+impl Args {
+    pub fn parse(
+        args: impl Iterator<Item = String>,
+        flags_with_values: &[&str],
+    ) -> Result<Args, String> {
+        let mut out = Args {
+            flags: Vec::new(),
+            positional: Vec::new(),
+        };
+        let mut it = args.peekable();
+        while let Some(a) = it.next() {
+            if let Some(f) = a.strip_prefix("--") {
+                if let Some((k, v)) = f.split_once('=') {
+                    out.flags.push((k.to_string(), Some(v.to_string())));
+                } else if flags_with_values.contains(&f) {
+                    let v = it.next().ok_or_else(|| format!("--{f} needs a value"))?;
+                    out.flags.push((f.to_string(), Some(v)));
+                } else {
+                    out.flags.push((f.to_string(), None));
+                }
+            } else {
+                out.positional.push(a);
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn value(&self, name: &str) -> Option<&str> {
+        self.flags
+            .iter()
+            .rev()
+            .find(|(k, _)| k == name)
+            .and_then(|(_, v)| v.as_deref())
+    }
+
+    pub fn has(&self, name: &str) -> bool {
+        self.flags.iter().any(|(k, _)| k == name)
+    }
+
+    /// Fails on flags not in `known`.
+    pub fn check(&self, known: &[&str]) -> Result<(), String> {
+        for (k, _) in &self.flags {
+            if !known.contains(&k.as_str()) {
+                return Err(format!("unknown flag --{k} (known: {})", known.join(", ")));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Number of parallel jobs: `--jobs`, else the available parallelism.
+pub fn jobs(args: &Args) -> usize {
+    args.value("jobs")
+        .and_then(|j| j.parse().ok())
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(4)
+        })
+}
+
+/// Runs `f` over `items` on `jobs` threads; returns results in input order.
+pub fn par_map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let next = AtomicUsize::new(0);
+    let results: Mutex<Vec<Option<R>>> = Mutex::new((0..items.len()).map(|_| None).collect());
+    std::thread::scope(|s| {
+        for _ in 0..jobs.max(1) {
+            s.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    if i >= items.len() {
+                        break;
+                    }
+                    let r = f(&items[i]);
+                    results.lock().unwrap()[i] = Some(r);
+                }
+            });
+        }
+    });
+    results
+        .into_inner()
+        .unwrap()
+        .into_iter()
+        .map(|r| r.unwrap())
+        .collect()
+}
+
+#[cfg(test)]
+mod build_stamp_tests {
+    use super::*;
+
+    /// spec 040 FR19: the source key follows what slean is built from (not commits of the same
+    /// contents, documentation or the oracle's crate), and the oracle refuses a toolchain with no
+    /// stamp (its build failed) or a stamp of other sources.
+    #[test]
+    fn a_stale_or_failed_toolchain_is_refused() {
+        let dir = std::env::temp_dir().join(format!("slean-stamp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let run = |args: &[&str]| {
+            let o = std::process::Command::new("git")
+                .args(args)
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(o.status.success(), "git {args:?}");
+        };
+        std::fs::create_dir_all(dir.join("crates/a")).unwrap();
+        std::fs::create_dir_all(dir.join("engines/slean-oracle")).unwrap();
+        std::fs::write(dir.join("crates/a/x.rs"), "1").unwrap();
+        std::fs::write(dir.join("engines/slean-oracle/y.rs"), "1").unwrap();
+        std::fs::write(dir.join("Cargo.toml"), "[workspace]").unwrap();
+        std::fs::write(dir.join("README.md"), "r").unwrap();
+        run(&["init", "-q"]);
+        run(&["-c", "user.name=t", "-c", "user.email=t@e", "add", "-A"]);
+        run(&[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@e",
+            "commit",
+            "-q",
+            "-m",
+            "one",
+        ]);
+        let k1 = source_key(&dir).unwrap();
+        // The same contents committed again, a README change, an oracle change: same key.
+        std::fs::write(dir.join("README.md"), "changed").unwrap();
+        std::fs::write(dir.join("engines/slean-oracle/y.rs"), "2").unwrap();
+        run(&[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@e",
+            "commit",
+            "-q",
+            "-am",
+            "two",
+        ]);
+        assert_eq!(source_key(&dir).unwrap(), k1);
+        // A source change, committed or not: another key.
+        std::fs::write(dir.join("crates/a/x.rs"), "2").unwrap();
+        let k2 = source_key(&dir).unwrap();
+        assert_ne!(k2, k1);
+        // The stamp: none (a failed build), another source key, then this one.
+        let tc = dir.join("tc");
+        std::fs::create_dir_all(&tc).unwrap();
+        assert!(check_build_stamp(&tc, &k2).unwrap_err().contains("failed"));
+        std::fs::write(
+            tc.join(BUILD_STAMP),
+            serde_json::json!({"source": k1, "commit": "abc"}).to_string(),
+        )
+        .unwrap();
+        assert!(
+            check_build_stamp(&tc, &k2)
+                .unwrap_err()
+                .contains("other sources")
+        );
+        write_build_stamp(&tc, &dir, "all-rust").unwrap();
+        assert!(check_build_stamp(&tc, &k2).is_ok());
+        // spec 002 FR28: the stamp names how the binary was linked.
+        for link in ["all-rust", "hybrid"] {
+            write_build_stamp(&tc, &dir, link).unwrap();
+            let v: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(tc.join(BUILD_STAMP)).unwrap())
+                    .unwrap();
+            assert_eq!(v["link"].as_str(), Some(link));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 004 FR64: `dev` and `release` (which the other profiles are built on) build procedural
+    /// macros and build scripts optimized, and no profile overrides that.
+    #[test]
+    fn procedural_macros_are_built_optimized() {
+        let manifest = std::fs::read_to_string(repo_root().join("Cargo.toml")).unwrap();
+        for profile in ["dev", "release"] {
+            let header = format!("[profile.{profile}.build-override]");
+            let mut section = manifest.lines().skip_while(|l| l.trim() != header);
+            assert!(section.next().is_some(), "Cargo.toml has no {header}");
+            assert!(
+                section
+                    .take_while(|l| !l.trim_start().starts_with('['))
+                    .any(|l| l.trim() == "opt-level = 3"),
+                "{header} does not set `opt-level = 3`"
+            );
+        }
+        for l in manifest.lines().map(str::trim) {
+            if l.starts_with("[profile.") && l.ends_with(".build-override]") {
+                assert!(
+                    l == "[profile.dev.build-override]" || l == "[profile.release.build-override]",
+                    "{l} overrides spec 004 FR64's optimized macros"
+                );
+            }
+        }
+    }
+
+    /// spec 004 FR35: the repository's cargo configuration gives every build the parallel front
+    /// end ([`CONFIG_RUSTFLAGS`], unstable, so `RUSTC_BOOTSTRAP`, with no unstable feature
+    /// allowed), and a build that sets `RUSTFLAGS` starts from those flags unless `RUSTFLAGS` is
+    /// set already (positive control: a set `RUSTFLAGS` is kept as it is). spec 035 FR12: neither
+    /// the configuration nor the release's Linux step turns on TLS descriptors.
+    #[test]
+    fn every_build_gets_the_parallel_front_end() {
+        let config = std::fs::read_to_string(repo_root().join(".cargo/config.toml")).unwrap();
+        let listed = CONFIG_RUSTFLAGS
+            .iter()
+            .map(|f| format!("{f:?}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        assert!(
+            config
+                .lines()
+                .any(|l| l.trim() == format!("rustflags = [{listed}]")),
+            "build.rustflags is not [{listed}]"
+        );
+        assert!(
+            config
+                .lines()
+                .any(|l| l.trim() == "RUSTC_BOOTSTRAP = \"1\"")
+        );
+        assert_eq!(base_rustflags_from(None), "-Zthreads=8 -Zallow-features=");
+        // spec 035 FR12: no TLS descriptors, for the builds here or the release's own flags
+        let release =
+            std::fs::read_to_string(repo_root().join(".github/workflows/release.yml")).unwrap();
+        for (file, text) in [(".cargo/config.toml", &config), ("release.yml", &release)] {
+            assert!(
+                !text.contains("enable-tlsdesc"),
+                "{file} turns on TLS descriptors"
+            );
+        }
+        assert_eq!(base_rustflags_from(Some("-Cfoo".into())), "-Cfoo");
+    }
+}
+
+/// Lean v4.36.0's toolchain, the reference the checks compare against: `$LEAN_SYSROOT`, else elan's
+/// copy.
+pub fn reference_sysroot() -> Result<std::path::PathBuf, String> {
+    if let Some(p) = std::env::var_os("LEAN_SYSROOT") {
+        return Ok(std::path::PathBuf::from(p));
+    }
+    let home = std::env::var_os("HOME").ok_or("set LEAN_SYSROOT")?;
+    let p = std::path::PathBuf::from(home).join(".elan/toolchains/leanprover--lean4---v4.36.0");
+    if p.join("lib").join("lean").is_dir() {
+        Ok(p)
+    } else {
+        Err(format!(
+            "Lean v4.36.0 not found at {} (set LEAN_SYSROOT)",
+            p.display()
+        ))
+    }
+}
+
+/// Lean v4.36.0's toolchain, the reference the tools compare against: `LEAN_SYSROOT`, else elan's
+/// install of it.
+pub fn lean_sysroot() -> Result<PathBuf, String> {
+    std::env::var_os("LEAN_SYSROOT")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .map(|h| Path::new(&h).join(".elan/toolchains/leanprover--lean4---v4.36.0"))
+        })
+        .filter(|p| p.is_dir())
+        .ok_or_else(|| "set LEAN_SYSROOT to Lean v4.36.0's toolchain".to_string())
+}
+/// The directories holding workspace crates: `crates/` before the Dec 2026 consolidation,
+/// `engines/` and `ports/` after it (whichever exist), relative to the repository root.
+pub const CRATE_ROOTS: [&str; 3] = ["crates", "engines", "ports"];
+
+/// The existing crate root directories under `root`.
+pub fn crate_roots(root: &Path) -> Vec<PathBuf> {
+    CRATE_ROOTS
+        .iter()
+        .map(|d| root.join(d))
+        .filter(|p| p.is_dir())
+        .collect()
+}
+
+/// Every entry of the crate root directories, as `std::fs::read_dir` gives them (so callers keep
+/// their `flatten()` or `?`); an error only when no crate root exists.
+pub fn read_crate_dirs(
+    root: &Path,
+) -> std::io::Result<std::vec::IntoIter<std::io::Result<std::fs::DirEntry>>> {
+    let roots = crate_roots(root);
+    if roots.is_empty() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            format!("{}: no crates/, engines/ or ports/", root.display()),
+        ));
+    }
+    let mut out = vec![];
+    for r in roots {
+        out.extend(std::fs::read_dir(r)?);
+    }
+    Ok(out.into_iter())
+}
+
+/// The directory of the workspace crate `name` (`crates/x`, `engines/x` or `ports/x`; `crates/x`
+/// when none exists).
+pub fn crate_dir(root: &Path, name: impl AsRef<Path>) -> PathBuf {
+    let name = name.as_ref();
+    for r in crate_roots(root) {
+        let d = r.join(name);
+        if d.exists() {
+            return d;
+        }
+    }
+    root.join("crates").join(name)
+}
+
+/// [`walk`] over every crate root.
+pub fn walk_crates(root: &Path, out: &mut Vec<PathBuf>) {
+    for r in crate_roots(root) {
+        walk(&r, out);
+    }
+}
+
+/// A repository path with its crate root (`crates/`, `engines/` or `ports/`) taken off.
+pub fn strip_crate_root(p: &str) -> Option<&str> {
+    CRATE_ROOTS
+        .iter()
+        .find_map(|r| p.strip_prefix(r).and_then(|x| x.strip_prefix('/')))
+}
+
+/// `from` copied to `to` (files, directories and symbolic links).
+pub fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
+    for e in std::fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))? {
+        let e = e.map_err(|e| e.to_string())?;
+        let (src, dst) = (e.path(), to.join(e.file_name()));
+        let t = e.file_type().map_err(|e| e.to_string())?;
+        if t.is_dir() {
+            copy_tree(&src, &dst)?;
+        } else if t.is_symlink() {
+            let target = std::fs::read_link(&src).map_err(|e| e.to_string())?;
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(&target, &dst)
+                .map_err(|e| format!("{}: {e}", dst.display()))?;
+            #[cfg(not(unix))]
+            std::fs::copy(&src, &dst)
+                .map_err(|e| format!("{}: {e}", dst.display()))
+                .map(|_| ())?;
+            let _ = target;
+        } else {
+            std::fs::copy(&src, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
+        }
+    }
+    Ok(())
+}

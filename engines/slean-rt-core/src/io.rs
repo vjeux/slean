@@ -1,0 +1,2784 @@
+//! IO primitives: standard streams, file handles, errors, environment, time, randomness.
+//! Ported from `src/runtime/io.cpp` (Lean 4, Apache 2.0). Handles wrap C `FILE*` streams, as in
+//! Lean, so buffering behaves identically. Error messages are libuv 1.48.0's `uv_strerror` texts
+//! (the libuv version Lean v4.36.0 bundles).
+
+use crate::abi;
+use crate::frame::{Borrowed, FromC, Owned, OwnedString, errno_of};
+use crate::lean::*;
+use core::ffi::{c_char, c_int, c_void};
+use std::cell::{Cell, RefCell};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+// The `unsafe` blocks of this file rely on these invariants, cited as IO1-IO3, and on `lean.h`'s
+// object model (object.rs's O1-O4):
+// IO1. `IO_HANDLE_CLASS` and `STREAM_STDIN/STDOUT/STDERR` are written once, by `initialize_io`
+//      at runtime initialization (before any Lean code or thread runs), and only read after; the
+//      three streams are persistent.
+// IO2. A handle (`IO.FS.Handle`) is an external object of `IO_HANDLE_CLASS` owning an open C
+//      `FILE*` (closed once, by its finalizer); a borrowed handle keeps its stream open.
+// IO3. The C library gets valid arguments: NUL-terminated strings (`c_path`'s checked paths,
+//      C string literals, a borrowed Lean string's bytes, which a NUL follows) and buffers of the
+//      sizes passed with them.
+
+unsafe extern "C-unwind" {
+    // Defined in Lean's `Init` (`@[export]`): the stream of a handle (an external object of
+    // `IO_HANDLE_CLASS`) and an `IO.Error`'s text.
+    fn lean_stream_of_handle(h: lean_obj_arg) -> lean_obj_res;
+    fn lean_io_error_to_string(err: lean_obj_arg) -> lean_obj_res;
+}
+
+// SAFETY: Init's `IO.Error` constructors (`@[export]`, spec 003 FR19): each makes a fresh error of
+// its owned arguments, for any values of these types: an `OwnedString` is a `String` object by
+// construction (what each constructor's Lean signature declares), and the `Owned` result an
+// object (owned by the caller).
+unsafe extern "C-unwind" {
+    safe fn lean_mk_io_error_already_exists(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_already_exists_file(f: OwnedString, e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_hardware_fault(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_illegal_operation(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_inappropriate_type(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_inappropriate_type_file(
+        f: OwnedString,
+        e: u32,
+        d: OwnedString,
+    ) -> Owned;
+    safe fn lean_mk_io_error_interrupted(f: OwnedString, e: u32, d: OwnedString) -> Owned;
+    pub(crate) safe fn lean_mk_io_error_invalid_argument(e: u32, d: OwnedString) -> Owned;
+    pub(crate) safe fn lean_mk_io_error_invalid_argument_file(
+        f: OwnedString,
+        e: u32,
+        d: OwnedString,
+    ) -> Owned;
+    pub(crate) safe fn lean_mk_io_error_no_file_or_directory(
+        f: OwnedString,
+        e: u32,
+        d: OwnedString,
+    ) -> Owned;
+    safe fn lean_mk_io_error_no_such_thing(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_no_such_thing_file(f: OwnedString, e: u32, d: OwnedString) -> Owned;
+    pub(crate) safe fn lean_mk_io_error_other_error(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_permission_denied(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_permission_denied_file(
+        f: OwnedString,
+        e: u32,
+        d: OwnedString,
+    ) -> Owned;
+    safe fn lean_mk_io_error_protocol_error(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_resource_busy(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_resource_exhausted(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_resource_exhausted_file(
+        f: OwnedString,
+        e: u32,
+        d: OwnedString,
+    ) -> Owned;
+    safe fn lean_mk_io_error_resource_vanished(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_time_expired(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_unsatisfied_constraints(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_unsupported_operation(e: u32, d: OwnedString) -> Owned;
+    pub(crate) safe fn lean_mk_io_user_error(s: OwnedString) -> Owned;
+}
+
+#[cfg(unix)]
+unsafe extern "C" {
+    // Darwin's <stdio.h> defines `stdin`/`stdout`/`stderr` as macros over `__stdinp`/
+    // `__stdoutp`/`__stderrp`: its libc has no symbols by the macro names.
+    #[cfg_attr(target_vendor = "apple", link_name = "__stdinp")]
+    static mut stdin: *mut libc::FILE;
+    #[cfg_attr(target_vendor = "apple", link_name = "__stdoutp")]
+    pub(crate) static mut stdout: *mut libc::FILE;
+    #[cfg_attr(target_vendor = "apple", link_name = "__stderrp")]
+    static mut stderr: *mut libc::FILE;
+    fn flockfile(f: *mut libc::FILE);
+    fn funlockfile(f: *mut libc::FILE);
+    fn getc_unlocked(f: *mut libc::FILE) -> c_int;
+}
+
+#[cfg(windows)]
+unsafe extern "C" {
+    fn __acrt_iob_func(idx: u32) -> *mut libc::FILE;
+    #[link_name = "_lock_file"]
+    fn flockfile(f: *mut libc::FILE);
+    #[link_name = "_unlock_file"]
+    fn funlockfile(f: *mut libc::FILE);
+    #[link_name = "_getc_nolock"]
+    fn getc_unlocked(f: *mut libc::FILE) -> c_int;
+    fn _fileno(f: *mut libc::FILE) -> c_int;
+    fn _get_osfhandle(fd: c_int) -> isize;
+    fn _open_osfhandle(osfhandle: isize, flags: c_int) -> c_int;
+    fn _fdopen(fd: c_int, mode: *const c_char) -> *mut libc::FILE;
+    fn _ftelli64(f: *mut libc::FILE) -> i64;
+    fn _chsize_s(fd: c_int, size: i64) -> c_int;
+    fn clearerr(f: *mut libc::FILE);
+}
+
+#[inline]
+pub(crate) unsafe fn stdio_in() -> *mut libc::FILE {
+    #[cfg(unix)]
+    // SAFETY: C library's standard input stream, open for the life of the process.
+    unsafe {
+        stdin
+    }
+    #[cfg(windows)]
+    // SAFETY: UCRT standard input stream (index 0).
+    unsafe {
+        __acrt_iob_func(0)
+    }
+}
+
+#[inline]
+pub(crate) unsafe fn stdio_out() -> *mut libc::FILE {
+    #[cfg(unix)]
+    // SAFETY: C library's standard output stream, open for the life of the process.
+    unsafe {
+        stdout
+    }
+    #[cfg(windows)]
+    // SAFETY: UCRT standard output stream (index 1).
+    unsafe {
+        __acrt_iob_func(1)
+    }
+}
+
+#[inline]
+pub(crate) unsafe fn stdio_err() -> *mut libc::FILE {
+    #[cfg(unix)]
+    // SAFETY: C library's standard error stream, open for the life of the process.
+    unsafe {
+        stderr
+    }
+    #[cfg(windows)]
+    // SAFETY: UCRT standard error stream (index 2).
+    unsafe {
+        __acrt_iob_func(2)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Initialization flag
+
+static INITIALIZING: AtomicBool = AtomicBool::new(true);
+
+#[abi]
+pub extern "C-unwind" fn lean_io_mark_end_initialization() {
+    INITIALIZING.store(false, Ordering::Relaxed);
+}
+
+thread_local! {
+    /// Whether this thread initializes modules after the process's initialization
+    /// ([`slean_io_set_initializing`]).
+    static INITIALIZING_HERE: Cell<bool> = const { Cell::new(false) };
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_io_initializing() -> u8 {
+    (INITIALIZING.load(Ordering::Relaxed) || INITIALIZING_HERE.with(Cell::get)) as u8
+}
+
+/// spec 031 FR85: initialization running again, or over again, on this thread, for a program that
+/// initializes some modules after its `main` started (`lake`'s Lean frontend, on its first use): their
+/// builtin registrations, which `IO.initializing` guards, then succeed as at startup. (On this
+/// thread: the modules that run on the others at that time are not initializing, spec 044 FR45.)
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn slean_io_set_initializing(on: u8) {
+    INITIALIZING_HERE.with(|h| h.set(on != 0));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Errors
+
+/// libuv 1.48.0 `uv_strerror` messages, by (negated) errno.
+fn uv_strerror(code: c_int) -> String {
+    use libc::*;
+    let msg = match -code {
+        E2BIG => "argument list too long",
+        EACCES => "permission denied",
+        EADDRINUSE => "address already in use",
+        EADDRNOTAVAIL => "address not available",
+        EAFNOSUPPORT => "address family not supported",
+        EAGAIN => "resource temporarily unavailable",
+        EALREADY => "connection already in progress",
+        EBADF => "bad file descriptor",
+        EBUSY => "resource busy or locked",
+        ECANCELED => "operation canceled",
+        ECONNABORTED => "software caused connection abort",
+        ECONNREFUSED => "connection refused",
+        ECONNRESET => "connection reset by peer",
+        EDESTADDRREQ => "destination address required",
+        EEXIST => "file already exists",
+        EFAULT => "bad address in system call argument",
+        EFBIG => "file too large",
+        EHOSTUNREACH => "host is unreachable",
+        EINTR => "interrupted system call",
+        EINVAL => "invalid argument",
+        EIO => "i/o error",
+        EISCONN => "socket is already connected",
+        EISDIR => "illegal operation on a directory",
+        ELOOP => "too many symbolic links encountered",
+        EMFILE => "too many open files",
+        EMSGSIZE => "message too long",
+        ENAMETOOLONG => "name too long",
+        ENETDOWN => "network is down",
+        ENETUNREACH => "network is unreachable",
+        ENFILE => "file table overflow",
+        ENOBUFS => "no buffer space available",
+        ENODEV => "no such device",
+        ENOENT => "no such file or directory",
+        ENOMEM => "not enough memory",
+        // libuv's own codes where the system has no such errno (`UV__ENONET`, ...)
+        #[cfg(target_os = "linux")]
+        ENONET => "machine is not on the network",
+        #[cfg(not(target_os = "linux"))]
+        4056 => "machine is not on the network",
+        ENOPROTOOPT => "protocol not available",
+        ENOSPC => "no space left on device",
+        ENOSYS => "function not implemented",
+        ENOTCONN => "socket is not connected",
+        ENOTDIR => "not a directory",
+        ENOTEMPTY => "directory not empty",
+        ENOTSOCK => "socket operation on non-socket",
+        ENOTSUP => "operation not supported on socket",
+        EOVERFLOW => "value too large for defined data type",
+        EPERM => "operation not permitted",
+        EPIPE => "broken pipe",
+        EPROTO => "protocol error",
+        EPROTONOSUPPORT => "protocol not supported",
+        EPROTOTYPE => "protocol wrong type for socket",
+        ERANGE => "result too large",
+        EROFS => "read-only file system",
+        #[cfg(unix)]
+        ESHUTDOWN => "cannot send after transport endpoint shutdown",
+        #[cfg(windows)]
+        4042 => "cannot send after transport endpoint shutdown",
+        ESPIPE => "invalid seek",
+        ESRCH => "no such process",
+        ETIMEDOUT => "connection timed out",
+        ETXTBSY => "text file is busy",
+        EXDEV => "cross-device link not permitted",
+        ENXIO => "no such device or address",
+        EMLINK => "too many links",
+        #[cfg(unix)]
+        EHOSTDOWN => "host is down",
+        #[cfg(windows)]
+        4031 => "host is down",
+        #[cfg(target_os = "linux")]
+        EREMOTEIO => "remote I/O error",
+        #[cfg(not(target_os = "linux"))]
+        4030 => "remote I/O error",
+        ENOTTY => "inappropriate ioctl for device",
+        EILSEQ => "illegal byte sequence",
+        #[cfg(unix)]
+        ESOCKTNOSUPPORT => "socket type not supported",
+        #[cfg(windows)]
+        4041 => "socket type not supported",
+        ENODATA => "no data available",
+        #[cfg(target_os = "linux")]
+        EUNATCH => "protocol driver not attached",
+        #[cfg(not(target_os = "linux"))]
+        4023 => "protocol driver not attached",
+        // libuv's own codes, the same on every platform: `getaddrinfo`'s errors (`UV__EAI_*`,
+        // what `uv__getaddrinfo_translate_error` makes of them; a failed DNS lookup is
+        // `UV_EAI_NONAME`, oracle, Dec 18), the end of a stream, an unknown error, a character
+        // encoding error
+        _ => match code {
+            -3000 => "address family not supported",
+            -3001 => "temporary failure",
+            -3002 => "bad ai_flags value",
+            -3003 => "request canceled",
+            -3004 => "permanent failure",
+            -3005 => "ai_family not supported",
+            -3006 => "out of memory",
+            -3007 => "no address",
+            -3008 => "unknown node or service",
+            -3009 => "argument buffer overflow",
+            -3010 => "service not available for socket type",
+            -3011 => "socket type not supported",
+            -3013 => "invalid value for hints",
+            -3014 => "resolved protocol is unknown",
+            -4095 => "end of file",
+            -4094 => "unknown error",
+            -4080 => "invalid Unicode character",
+            _ => return format!("Unknown system error {code}"),
+        },
+    };
+    msg.to_string()
+}
+
+/// Translates an `errno` value into the libuv error code (`lean_crt_to_uv_err`, libuv 1.48.0).
+fn crt_to_uv_err(err: c_int) -> c_int {
+    use libc::*;
+    match err {
+        EBADMSG => -EPROTO,
+        ECHILD => -ESRCH,
+        EDEADLK => -EBUSY,
+        EDOM => -EINVAL,
+        EIDRM => -EPIPE,
+        EINPROGRESS => -EISCONN,
+        ENETRESET => -ECONNRESET,
+        ENOLCK => -EAGAIN,
+        ENOLINK => -ECONNRESET,
+        ENOSR => -ENOBUFS,
+        ENOSTR => -EINVAL,
+        ETIME => -ETIMEDOUT,
+        ENOMSG => -ENODATA,
+        ENOEXEC => -EINVAL,
+        // (one number on Linux, two on Darwin)
+        EOPNOTSUPP => -ENOTSUP,
+        _ => -err,
+    }
+}
+
+/// The `IO.Error` of the libuv error `code` (a negated `errno`) about the file `fname`, if any,
+/// with the `errno` `posix` (io.cpp's `decode_uv_error`).
+fn decode(code: c_int, posix: c_int, fname: Option<Borrowed<'_>>) -> Owned {
+    use libc::*;
+    let details = OwnedString::new(uv_strerror(code).as_bytes());
+    let e = posix as u32;
+    // the file name, a `String` as the Lean signature declares it (any other object: none)
+    let fname = fname.and_then(Borrowed::to_owned_string);
+    let or_empty = |f: Option<OwnedString>| f.unwrap_or_else(|| OwnedString::new(b""));
+    match -code {
+        EINTR => lean_mk_io_error_interrupted(or_empty(fname), e, details),
+        ELOOP | ENAMETOOLONG | EDESTADDRREQ | EBADF | EINVAL | EILSEQ | ENOTCONN | ENOTSOCK => {
+            match fname {
+                Some(f) => lean_mk_io_error_invalid_argument_file(f, e, details),
+                None => lean_mk_io_error_invalid_argument(e, details),
+            }
+        }
+        ENOENT => lean_mk_io_error_no_file_or_directory(or_empty(fname), e, details),
+        EACCES | EROFS | ECONNABORTED | EFBIG | EPERM => match fname {
+            Some(f) => lean_mk_io_error_permission_denied_file(f, e, details),
+            None => lean_mk_io_error_permission_denied(e, details),
+        },
+        EMFILE | ENFILE | ENOSPC | E2BIG | EAGAIN | EMLINK | EMSGSIZE | ENOBUFS | ENOMEM => {
+            match fname {
+                Some(f) => lean_mk_io_error_resource_exhausted_file(f, e, details),
+                None => lean_mk_io_error_resource_exhausted(e, details),
+            }
+        }
+        EISDIR | ENOTDIR => match fname {
+            Some(f) => lean_mk_io_error_inappropriate_type_file(f, e, details),
+            None => lean_mk_io_error_inappropriate_type(e, details),
+        },
+        ENXIO | EHOSTUNREACH | ENETUNREACH | ECONNREFUSED | ENODATA | ESRCH => match fname {
+            Some(f) => lean_mk_io_error_no_such_thing_file(f, e, details),
+            None => lean_mk_io_error_no_such_thing(e, details),
+        },
+        EEXIST | EISCONN => match fname {
+            Some(f) => lean_mk_io_error_already_exists_file(f, e, details),
+            None => lean_mk_io_error_already_exists(e, details),
+        },
+        EIO => lean_mk_io_error_hardware_fault(e, details),
+        ENOTEMPTY => lean_mk_io_error_unsatisfied_constraints(e, details),
+        ENOTTY => lean_mk_io_error_illegal_operation(e, details),
+        ECONNRESET | ENETDOWN | EPIPE => lean_mk_io_error_resource_vanished(e, details),
+        EPROTO | EPROTONOSUPPORT | EPROTOTYPE => lean_mk_io_error_protocol_error(e, details),
+        ETIMEDOUT => lean_mk_io_error_time_expired(e, details),
+        EADDRINUSE | EBUSY | ETXTBSY => lean_mk_io_error_resource_busy(e, details),
+        EADDRNOTAVAIL | EAFNOSUPPORT | ENODEV | ENOPROTOOPT | ENOSYS | ENOTSUP | ERANGE
+        | ESPIPE | EXDEV => lean_mk_io_error_unsupported_operation(e, details),
+        _ => lean_mk_io_error_other_error(e, details),
+    }
+}
+
+/// The `IO.Error` of the OS error `errnum` (an `errno`) about the file `fname`, if any.
+pub(crate) fn decode_io_error(errnum: c_int, fname: Option<Borrowed<'_>>) -> Owned {
+    decode(crt_to_uv_err(errnum), errnum, fname)
+}
+
+/// The `IO.Error` of the libuv error `errnum` (a negated `errno`) about the file `fname`, if any.
+pub(crate) fn decode_uv_error(errnum: c_int, fname: Option<Borrowed<'_>>) -> Owned {
+    decode(errnum, -errnum, fname)
+}
+
+/// `lean_decode_io_error(errnum, fname)`: the `IO.Error` of an `errno` (the file name may be
+/// null).
+#[abi(frame)]
+pub fn lean_decode_io_error(errnum: i32, fname: Option<Borrowed<'_>>) -> Owned {
+    decode_io_error(errnum, fname)
+}
+
+/// `lean_decode_uv_error(errnum, fname)`: the `IO.Error` of a libuv error (the file name may be
+/// null).
+#[abi(frame)]
+pub fn lean_decode_uv_error(errnum: i32, fname: Option<Borrowed<'_>>) -> Owned {
+    decode_uv_error(errnum, fname)
+}
+
+pub(crate) fn errno() -> c_int {
+    #[cfg(unix)]
+    {
+        std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
+    }
+    #[cfg(windows)]
+    // SAFETY: reads the calling thread's UCRT `_errno()` cell.
+    unsafe {
+        *crate::os::errno_location()
+    }
+}
+
+/// Maps a Win32 error code (from `GetLastError` or `std::io::Error::raw_os_error`) to a POSIX
+/// `errno` value for Lean's IO error decoder.
+#[cfg(windows)]
+pub(crate) fn win32_to_errno(err: u32) -> c_int {
+    use windows_sys::Win32::Foundation::*;
+    match err {
+        0 => 0,
+        ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND | ERROR_INVALID_DRIVE | ERROR_BAD_NETPATH
+        | ERROR_MOD_NOT_FOUND => libc::ENOENT,
+        ERROR_ACCESS_DENIED
+        | ERROR_SHARING_VIOLATION
+        | ERROR_WRITE_PROTECT
+        | ERROR_CANNOT_MAKE
+        | ERROR_PRIVILEGE_NOT_HELD => libc::EACCES,
+        ERROR_INVALID_HANDLE => libc::EBADF,
+        ERROR_NOT_ENOUGH_MEMORY | ERROR_OUTOFMEMORY => libc::ENOMEM,
+        ERROR_TOO_MANY_OPEN_FILES => libc::EMFILE,
+        ERROR_FILE_EXISTS | ERROR_ALREADY_EXISTS => libc::EEXIST,
+        ERROR_NOT_SAME_DEVICE => libc::EXDEV,
+        ERROR_DIRECTORY => libc::ENOTDIR,
+        ERROR_DIR_NOT_EMPTY => libc::ENOTEMPTY,
+        ERROR_DISK_FULL | ERROR_HANDLE_DISK_FULL => libc::ENOSPC,
+        ERROR_BROKEN_PIPE | ERROR_NO_DATA => libc::EPIPE,
+        ERROR_LOCK_VIOLATION | ERROR_BUSY => libc::EBUSY,
+        ERROR_FILENAME_EXCED_RANGE => libc::ENAMETOOLONG,
+        ERROR_NOT_SUPPORTED | ERROR_CALL_NOT_IMPLEMENTED => libc::ENOSYS,
+        ERROR_OPERATION_ABORTED => libc::ECANCELED,
+        ERROR_TIMEOUT | WAIT_TIMEOUT => libc::ETIMEDOUT,
+        ERROR_INVALID_PARAMETER | ERROR_INVALID_NAME | ERROR_BAD_PATHNAME => libc::EINVAL,
+        _ => libc::EIO,
+    }
+}
+
+#[cfg(windows)]
+pub(crate) fn utf16_path(s: &[u8]) -> Vec<u16> {
+    use std::os::windows::ffi::OsStrExt;
+    // SAFETY: Lean strings are valid UTF-8 (or WTF-8-compatible bytes); `OsStr::from_encoded_bytes_unchecked`
+    // is valid for UTF-8 on Windows, and we fall back lossily if non-UTF-8 bytes ever appear.
+    let os = match core::str::from_utf8(s) {
+        Ok(t) => std::ffi::OsString::from(t),
+        Err(_) => std::ffi::OsString::from(String::from_utf8_lossy(s).into_owned()),
+    };
+    os.encode_wide().chain(core::iter::once(0)).collect()
+}
+
+/// An `IO` error result with a user error message (`io_result_mk_error` of Lean's `io.cpp`).
+pub fn io_result_mk_error_str(msg: &str) -> lean_obj_res {
+    Owned::io_user_error(msg).into_raw()
+}
+
+#[abi(frame)]
+pub fn lean_io_result_show_error(r: Borrowed<'_>) {
+    // `EStateM.Result.error`'s error (field 0), shown by `IO.Error.toString`
+    let s = io_error_to_string(r.field(0).to_owned());
+    let mut msg = b"uncaught exception: ".to_vec();
+    msg.extend_from_slice(c_text(s.borrow()));
+    msg.push(b'\n');
+    crate::object::cerr(&msg);
+}
+
+/// spec 010 FR72: what C++ reads of the string `s` through a `char *`: its bytes up to a NUL.
+pub(crate) fn c_text(s: Borrowed<'_>) -> &[u8] {
+    let bytes = s.str_bytes().expect("a String");
+    bytes.split(|&b| b == 0).next().unwrap_or_default()
+}
+
+/// `IO.Error.toString e` (Init's, exported).
+fn io_error_to_string(e: Owned) -> Owned {
+    // SAFETY: an owned `IO.Error` passed on owned; the string result is owned.
+    unsafe { Owned::from_raw(lean_io_error_to_string(e.into_raw())) }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Handles and streams
+
+static mut IO_HANDLE_CLASS: *mut lean_external_class = core::ptr::null_mut();
+
+unsafe extern "C-unwind" fn io_handle_finalizer(h: *mut c_void) {
+    // SAFETY: IO2: the dead handle's own stream, closed once.
+    unsafe {
+        #[cfg(unix)]
+        crate::open_files::forget_file(h as *mut libc::FILE);
+        libc::fclose(h as *mut libc::FILE)
+    };
+}
+
+unsafe extern "C-unwind" fn io_handle_foreach(_: *mut c_void, _: b_lean_obj_arg) {}
+
+/// spec 044 FR7: an `IO.FS.Stream` over the C stream `f`, which its handle closes when freed.
+///
+/// # Safety
+/// `f` is an open C stream that nothing else closes.
+#[cfg(unix)]
+pub(crate) unsafe fn stream_of_file(f: *mut libc::FILE) -> lean_obj_res {
+    // SAFETY: the handle takes `f` (the caller's contract), the stream the handle.
+    unsafe { lean_stream_of_handle(io_wrap_handle(f)) }
+}
+
+pub(crate) unsafe fn io_wrap_handle(f: *mut libc::FILE) -> lean_obj_res {
+    // SAFETY: IO1, IO2: a fresh handle of the registered class taking ownership of the stream.
+    unsafe { lean_alloc_external(IO_HANDLE_CLASS, f as *mut c_void) }
+}
+
+static mut STREAM_STDIN: *mut lean_object = core::ptr::null_mut();
+static mut STREAM_STDOUT: *mut lean_object = core::ptr::null_mut();
+static mut STREAM_STDERR: *mut lean_object = core::ptr::null_mut();
+
+thread_local! {
+    /// The current streams of this thread (`IO.setStdout` etc.); `None` = the process defaults.
+    static CUR_STREAMS: RefCell<[Option<usize>; 3]> = const { RefCell::new([None, None, None]) };
+}
+
+/// The current stream `i` (0 stdin, 1 stdout, 2 stderr) of this thread: the one it set, else its
+/// session's, else the process's (null before the runtime's initialization).
+fn get_stream(i: usize) -> Owned {
+    // SAFETY: the raw stream's reference is the caller's.
+    unsafe { Owned::from_raw(get_stream_raw(i)) }
+}
+
+fn get_stream_raw(i: usize) -> lean_obj_res {
+    // SAFETY: IO1: the defaults are read-only after initialization (null before it: then the
+    // result is null); a thread's own stream (set by `get_set_stream`) is kept alive by the
+    // reference its slot owns; the caller gets a new one.
+    unsafe {
+        if let Some(p) = CUR_STREAMS.with(|c| c.borrow()[i]) {
+            let o = p as *mut lean_object;
+            lean_inc(o);
+            return o;
+        }
+        // spec 044 FR7: a session's own streams (the bound session holds them)
+        if let Some(o) = crate::session::current().and_then(|s| s.stream(i)) {
+            lean_inc(o);
+            return o;
+        }
+        let o = match i {
+            0 => STREAM_STDIN,
+            1 => STREAM_STDOUT,
+            _ => STREAM_STDERR,
+        };
+        if !o.is_null() {
+            lean_inc(o);
+        }
+        o
+    }
+}
+
+unsafe fn get_set_stream(i: usize, h: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: IO1, O2: the slot takes the owned `h` (released instead when it is the default); the
+    // stream it held (its own reference, or a new reference to the default) goes to the caller.
+    unsafe {
+        // spec 044 FR7: the thread's default is the bound session's stream, else the process's:
+        // what the call returns when the thread set none, and what setting back clears the slot
+        // to (`withIsolatedStreams` restores what it got: the process's stream once sent a
+        // session's messages to the worker's own standard output, and a task manager's thread
+        // then carried it into other work)
+        let default = match crate::session::current().and_then(|s| s.stream(i)) {
+            Some(o) => o,
+            None => match i {
+                0 => STREAM_STDIN,
+                1 => STREAM_STDOUT,
+                _ => STREAM_STDERR,
+            },
+        };
+        let new = (h != default).then_some(h as usize);
+        if new.is_none() && !h.is_null() {
+            lean_dec(h);
+        }
+        let old = CUR_STREAMS.with(|c| core::mem::replace(&mut c.borrow_mut()[i], new));
+        match old {
+            Some(p) => p as *mut lean_object,
+            None => {
+                if !default.is_null() {
+                    lean_inc(default);
+                }
+                default
+            }
+        }
+    }
+}
+
+#[abi(frame)]
+pub fn lean_get_stdin() -> Owned {
+    get_stream(0)
+}
+#[abi(frame)]
+pub fn lean_get_stdout() -> Owned {
+    get_stream(1)
+}
+#[abi(frame)]
+pub fn lean_get_stderr() -> Owned {
+    get_stream(2)
+}
+#[abi(frame)]
+pub fn lean_get_set_stdin(h: Owned) -> Owned {
+    set_stream(0, h)
+}
+#[abi(frame)]
+pub fn lean_get_set_stdout(h: Owned) -> Owned {
+    set_stream(1, h)
+}
+#[abi(frame)]
+pub fn lean_get_set_stderr(h: Owned) -> Owned {
+    set_stream(2, h)
+}
+
+/// This thread's stream `i` set to `h` ([`get_set_stream`]): the one it replaces.
+fn set_stream(i: usize, h: Owned) -> Owned {
+    // SAFETY: the owned stream passes on owned; the replaced one's reference is the caller's.
+    unsafe { Owned::from_raw(get_set_stream(i, h.into_raw())) }
+}
+
+/// The string `s` and a newline written to the current standard error stream ([`io_eprintln`]).
+pub fn eprintln(s: Owned) {
+    // SAFETY: an owned string, passed on owned.
+    unsafe { io_eprintln(s.into_raw()) }
+}
+
+/// Prints `s` and a newline on Lean's current stderr stream (consumes `s`): `IO.eprintln s`
+/// (Init/System/IO.lean: `getStderr`, then its `putStr` of `s.push '\n'`), here rather than through
+/// Init's exported `eprintlnAux` so that the runtime needs no `Init` to print (spec 010 FR12). When
+/// the runtime's streams are not set up (a unit test linked without `Init`), the process's stderr.
+pub unsafe fn io_eprintln(s: lean_obj_arg) {
+    // `IO.FS.Stream.putStr`'s field: flush, read, write, getLine, putStr, isTty.
+    const PUT_STR: u32 = 4;
+    // SAFETY: IO1, O2: the owned string is read within its size and released; the line built from
+    // it (`s.push '\n'`, a new string: `String.push` lives in slean-rt-std) passes on owned to the
+    // stream's `putStr` (applied to it and the world, the result released); `get_stream` returns an
+    // owned stream, a constructor whose `putStr` field is a closure, retained before the stream is
+    // released; the defaults are read-only after initialization (null before it).
+    unsafe {
+        let n = lean_string_size(s) - 1;
+        let mut line = Vec::with_capacity(n + 1);
+        line.extend_from_slice(std::slice::from_raw_parts(lean_string_cstr(s), n));
+        line.push(b'\n');
+        lean_dec(s);
+        let out = get_stream_raw(2);
+        if out.is_null() {
+            crate::object::raw_stderr(&line);
+            return;
+        }
+        let put_str = lean_ctor_get(out, PUT_STR);
+        lean_inc(put_str);
+        lean_dec(out);
+        let line = crate::string::mk_string_from_bytes(&line);
+        lean_dec(lean_apply_2(put_str, line, lean_box(0)));
+    }
+}
+
+pub fn flush_std_streams() {
+    // spec 044 FR7: a session's standard streams are its own
+    if crate::session::flush_current() {
+        return;
+    }
+    // SAFETY: the C library's own `stdout` and `stderr` streams, open for the process.
+    unsafe {
+        libc::fflush(stdio_out());
+        libc::fflush(stdio_err());
+    }
+}
+
+/// Writes out what the C library's `stdout` buffers, on a path that may wait for no lock
+/// (`alloc::out_of_memory`): nothing when another thread holds the stream (one blocked writing to
+/// it, say).
+pub(crate) fn flush_stdout_without_waiting() {
+    // SAFETY: the C library's own `stdout`, open for the process.
+    unsafe { flush_without_waiting(stdio_out()) }
+}
+
+/// [`flush_stdout_without_waiting`] of the C stream `out`.
+///
+/// # Safety
+/// `out` is an open C stream.
+pub(crate) unsafe fn flush_without_waiting(out: *mut libc::FILE) {
+    // SAFETY: an open stream (the caller's contract), released only when taken here.
+    unsafe {
+        #[cfg(unix)]
+        {
+            unsafe extern "C" {
+                fn ftrylockfile(f: *mut libc::FILE) -> core::ffi::c_int;
+                fn funlockfile(f: *mut libc::FILE);
+            }
+            if ftrylockfile(out) == 0 {
+                libc::fflush(out);
+                funlockfile(out);
+            }
+        }
+        #[cfg(windows)]
+        libc::fflush(out);
+    }
+}
+
+pub(crate) unsafe fn initialize_io() {
+    // SAFETY: IO1: once, at runtime initialization, before any reader: registers the handle class
+    // and builds the three default streams (made persistent) from the C library's streams.
+    unsafe {
+        IO_HANDLE_CLASS =
+            lean_register_external_class(Some(io_handle_finalizer), Some(io_handle_foreach));
+        STREAM_STDOUT = lean_stream_of_handle(io_wrap_handle(stdio_out()));
+        lean_mark_persistent(STREAM_STDOUT);
+        STREAM_STDERR = lean_stream_of_handle(io_wrap_handle(stdio_err()));
+        lean_mark_persistent(STREAM_STDERR);
+        STREAM_STDIN = lean_stream_of_handle(io_wrap_handle(stdio_in()));
+        lean_mark_persistent(STREAM_STDIN);
+        // We want to handle SIGPIPE ourselves
+        #[cfg(unix)]
+        libc::signal(libc::SIGPIPE, libc::SIG_IGN);
+    }
+}
+
+/// The path of a Lean string as a C string, or `None` if it contains NUL bytes.
+pub(crate) unsafe fn c_path(s: b_lean_obj_arg) -> Option<*const c_char> {
+    // SAFETY: O1: a borrowed Lean string's bytes, which a NUL follows, so `strlen` stops within
+    // them; the pointer lives as long as the borrow.
+    unsafe {
+        let p = lean_string_cstr(s) as *const c_char;
+        if libc::strlen(p) != lean_string_size(s) - 1 {
+            None
+        } else {
+            // spec 035 FR21: a file under a build directory being installed waits for it.
+            slean_base::fsgate::wait_bytes(core::ffi::CStr::from_ptr(p).to_bytes());
+            Some(p)
+        }
+    }
+}
+
+/// `O_BINARY` (Windows' C library): a descriptor without newline translation.
+#[cfg(windows)]
+const O_BINARY: c_int = 0x8000;
+
+/// A fresh handle owning `file` as a C stream opened with `mode` (`fdopen`; on Windows
+/// `_open_osfhandle` with `win_oflags`, then `_fdopen`): the `errno` of a failure, which closes the
+/// file.
+fn handle_of(
+    file: std::fs::File,
+    mode: &core::ffi::CStr,
+    win_oflags: c_int,
+) -> Result<Owned, c_int> {
+    #[cfg(unix)]
+    {
+        let _ = win_oflags;
+        let fd = std::os::fd::IntoRawFd::into_raw_fd(file);
+        // SAFETY: IO2: a descriptor this call owns becomes a C stream with a literal mode, owned by a
+        // fresh handle; closed when that fails.
+        unsafe {
+            let fp = libc::fdopen(fd, mode.as_ptr());
+            if fp.is_null() {
+                let e = errno();
+                libc::close(fd);
+                return Err(e);
+            }
+            crate::open_files::note(fd, fp);
+            Ok(Owned::from_raw(io_wrap_handle(fp)))
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::IntoRawHandle;
+        let raw = file.into_raw_handle();
+        // SAFETY: IO2: an OS handle this call owns becomes a descriptor, then a C stream with a
+        // literal mode, owned by a fresh handle; closed when either fails.
+        unsafe {
+            let fd = _open_osfhandle(raw as isize, win_oflags);
+            if fd == -1 {
+                let e = errno();
+                windows_sys::Win32::Foundation::CloseHandle(raw);
+                return Err(e);
+            }
+            let fp = _fdopen(fd, mode.as_ptr());
+            if fp.is_null() {
+                let e = errno();
+                libc::close(fd);
+                return Err(e);
+            }
+            Ok(Owned::from_raw(io_wrap_handle(fp)))
+        }
+    }
+}
+
+/// spec 044 FR39: the error of an effect outside the process that a session which is over asks for
+/// ([`crate::session::over`]): a `lean` process of its own would be gone, and would not have it.
+pub(crate) fn refused() -> Option<Owned> {
+    crate::session::over().then(|| Owned::io_user_error("the run of this file is over"))
+}
+
+/// `Handle.mk (filename : @& String) (mode : FS.Mode) : IO Handle`
+#[abi(frame)]
+pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
+    // a mode that creates or truncates the file
+    if mode != 0
+        && mode != 3
+        && let Some(e) = refused()
+    {
+        return e;
+    }
+    let p = match fs_path(filename) {
+        Ok(p) => p,
+        Err(e) => return e,
+    };
+    let name = filename.str_bytes().unwrap_or_default();
+    // spec 031 FR105: a file read by a lake worker's run.
+    if mode == 0 || mode == 3 {
+        crate::observe::open_read(name);
+    }
+    if mode != 0 {
+        crate::observe::outside();
+    }
+    // `open` with `O_CLOEXEC` (std's), the flags of each mode: read; write, created or truncated;
+    // write, created new; read and write; append, created
+    let mut opts = std::fs::OpenOptions::new();
+    match mode {
+        0 => opts.read(true),
+        1 => opts.write(true).create(true).truncate(true),
+        2 => opts.write(true).create_new(true),
+        3 => opts.read(true).write(true),
+        _ => opts.append(true).create(true),
+    };
+    if mode != 0 {
+        crate::runs::effect_on(p.as_ref());
+    }
+    let opened = opts.open(p.as_ref());
+    #[cfg(unix)]
+    if slean_base::observe::on() {
+        // The opened file's own metadata (`fstat`).
+        let md = opened.as_ref().ok().and_then(|f| f.metadata().ok());
+        slean_base::observe::opened(name, mode, opened.is_ok(), md.as_ref());
+    }
+    // spec 017 FR45: a file slean serves, the file system lacking it.
+    let opened = opened.or_else(|e| match e.kind() {
+        std::io::ErrorKind::NotFound if mode == 0 => virtual_open(name).unwrap_or(Err(e)),
+        _ => Err(e),
+    });
+    let file = match opened {
+        Ok(f) => f,
+        Err(e) => return Owned::io_os_error(errno_of(&e), Some(&filename)),
+    };
+    #[cfg(unix)]
+    let (fp_mode, oflags) = (
+        match mode {
+            0 => c"r",
+            1 | 2 => c"w",
+            3 => c"r+",
+            _ => c"a",
+        },
+        0,
+    );
+    #[cfg(windows)]
+    let (fp_mode, oflags) = (
+        match mode {
+            0 => c"rb",
+            1 | 2 => c"wb",
+            3 => c"r+b",
+            _ => c"ab",
+        },
+        // `_O_RDONLY` (0) for reading, `_O_APPEND` (8) for appending
+        O_BINARY | if mode == 4 { 0x0008 } else { 0 },
+    );
+    match handle_of(file, fp_mode, oflags) {
+        Ok(h) => Owned::io_ok(h),
+        Err(e) => Owned::io_os_error(e, Some(&filename)),
+    }
+}
+
+/// spec 003 FR19: a borrowed `IO.FS.Handle`'s open C stream (IO2), its operations safe methods,
+/// each holding the audited block of its C calls; a failure is the `errno` it left.
+#[derive(Clone, Copy)]
+struct Stream<'a>(*mut libc::FILE, core::marker::PhantomData<&'a lean_object>);
+
+impl<'a> Stream<'a> {
+    /// The stream of the handle `h`, borrowed for the call.
+    fn of(h: Borrowed<'a>) -> Stream<'a> {
+        // SAFETY: IO1: the class is written once, by `init`, before any handle exists.
+        let class = unsafe { IO_HANDLE_CLASS };
+        let f = h.external_data(class).expect("an IO.FS.Handle");
+        Stream(f as *mut libc::FILE, core::marker::PhantomData)
+    }
+
+    /// Its file descriptor.
+    fn fd(self) -> c_int {
+        // SAFETY: IO2: the handle's open stream.
+        unsafe {
+            #[cfg(unix)]
+            {
+                libc::fileno(self.0)
+            }
+            #[cfg(windows)]
+            {
+                _fileno(self.0)
+            }
+        }
+    }
+
+    /// The file locked, shared or `exclusive`: waiting for it, or (`wait` false) whether it was
+    /// free (`flock`; `LockFileEx` on Windows, over the whole file).
+    fn lock(self, exclusive: bool, wait: bool) -> Result<bool, c_int> {
+        #[cfg(unix)]
+        {
+            let op = if exclusive {
+                libc::LOCK_EX
+            } else {
+                libc::LOCK_SH
+            } | if wait { 0 } else { libc::LOCK_NB };
+            // SAFETY: a lock request on the open stream's descriptor.
+            if unsafe { libc::flock(self.fd(), op) } == 0 {
+                if crate::session::over() {
+                    // spec 044 FR46: taken on what the session's end put in the file's place
+                    let _ = self.unlock();
+                    return Err(libc::EBADF);
+                }
+                return Ok(true);
+            }
+            let e = errno();
+            if !wait && e == libc::EWOULDBLOCK {
+                return Ok(false);
+            }
+            Err(e)
+        }
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::Foundation::{ERROR_LOCK_VIOLATION, GetLastError};
+            use windows_sys::Win32::Storage::FileSystem::{
+                LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY, LockFileEx,
+            };
+            use windows_sys::Win32::System::IO::OVERLAPPED;
+            let flags = if exclusive {
+                LOCKFILE_EXCLUSIVE_LOCK
+            } else {
+                0
+            } | if wait { 0 } else { LOCKFILE_FAIL_IMMEDIATELY };
+            // SAFETY: a lock request on the open stream's OS handle, with a zeroed `OVERLAPPED`
+            // (offset 0) of this frame.
+            unsafe {
+                let raw = _get_osfhandle(self.fd());
+                let mut ov: OVERLAPPED = core::mem::zeroed();
+                if LockFileEx(raw as _, flags, 0, u32::MAX, u32::MAX, &mut ov) != 0 {
+                    return Ok(true);
+                }
+                let err = GetLastError();
+                if !wait && err == ERROR_LOCK_VIOLATION {
+                    return Ok(false);
+                }
+                Err(win32_to_errno(err))
+            }
+        }
+    }
+
+    /// The file's lock released (`flock`; `UnlockFileEx` on Windows).
+    fn unlock(self) -> Result<(), c_int> {
+        #[cfg(unix)]
+        {
+            // SAFETY: an unlock request on the open stream's descriptor.
+            if unsafe { libc::flock(self.fd(), libc::LOCK_UN) } == 0 {
+                Ok(())
+            } else {
+                Err(errno())
+            }
+        }
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::Foundation::GetLastError;
+            use windows_sys::Win32::Storage::FileSystem::UnlockFileEx;
+            use windows_sys::Win32::System::IO::OVERLAPPED;
+            // SAFETY: an unlock request on the open stream's OS handle, with a zeroed `OVERLAPPED`
+            // of this frame.
+            unsafe {
+                let raw = _get_osfhandle(self.fd());
+                let mut ov: OVERLAPPED = core::mem::zeroed();
+                if UnlockFileEx(raw as _, 0, u32::MAX, u32::MAX, &mut ov) != 0 {
+                    Ok(())
+                } else {
+                    Err(win32_to_errno(GetLastError()))
+                }
+            }
+        }
+    }
+
+    /// Whether it is a terminal.
+    fn is_tty(self) -> bool {
+        // SAFETY: a query on the open stream's descriptor.
+        unsafe { libc::isatty(self.fd()) != 0 }
+    }
+
+    /// Its buffered output written (`fflush`).
+    fn flush(self) -> Result<(), c_int> {
+        // SAFETY: IO2: the handle's open stream.
+        if unsafe { libc::fflush(self.0) } == 0 {
+            Ok(())
+        } else {
+            Err(errno())
+        }
+    }
+
+    /// Its position back at the start (`fseek(0, SEEK_SET)`).
+    fn rewind(self) -> Result<(), c_int> {
+        // SAFETY: IO2: the handle's open stream.
+        if unsafe { libc::fseek(self.0, 0, libc::SEEK_SET) } == 0 {
+            Ok(())
+        } else {
+            Err(errno())
+        }
+    }
+
+    /// The file cut at the stream's position (`ftruncate` at `ftello`; `_chsize_s` at `_ftelli64` on
+    /// Windows).
+    fn truncate(self) -> Result<(), c_int> {
+        // SAFETY: IO2: the handle's open stream and its descriptor.
+        let ok = unsafe {
+            #[cfg(unix)]
+            {
+                libc::ftruncate(self.fd(), libc::ftello(self.0)) == 0
+            }
+            #[cfg(windows)]
+            {
+                _chsize_s(self.fd(), _ftelli64(self.0)) == 0
+            }
+        };
+        if ok { Ok(()) } else { Err(errno()) }
+    }
+
+    /// Its end-of-file flag cleared (and its error flag), after a read found the end.
+    fn clear_eof(self) {
+        // SAFETY: IO2: the handle's open stream.
+        unsafe {
+            #[cfg(unix)]
+            libc::clearerr(self.0);
+            #[cfg(windows)]
+            clearerr(self.0);
+        }
+    }
+
+    /// Up to `nbytes` bytes read (fewer at the end of the file), a `ByteArray`.
+    fn read(self, nbytes: usize) -> Result<Owned, c_int> {
+        if nbytes.checked_add(24).is_none() {
+            return Err(libc::ENOMEM);
+        }
+        // SAFETY: IO2, IO3: the handle's open stream; each `fread` fills at most the unfilled
+        // capacity of a fresh byte array, its size kept at the bytes read so far; a larger array
+        // takes over the bytes read, the old one released; the array is owned throughout.
+        unsafe {
+            // spec 010 FR22: the buffer grows as the bytes arrive (stock allocates all of `nbytes`
+            // up front, and a language server client's `Content-Length: 900000000000` ended the
+            // server on out-of-memory before a byte was read): the same `fread`s fill the same
+            // bytes.
+            let mut res = lean_alloc_sarray(1, 0, nbytes.min(READ_CHUNK));
+            if nbytes == 0 {
+                return Ok(Owned::from_raw(res));
+            }
+            let mut n = 0usize;
+            loop {
+                let cap = lean_sarray_capacity(res);
+                let got = libc::fread(
+                    lean_sarray_cptr(res).add(n) as *mut c_void,
+                    1,
+                    cap - n,
+                    self.0,
+                );
+                n += got;
+                lean_sarray_set_size(res, n);
+                if n < cap || n == nbytes {
+                    break;
+                }
+                let bigger = lean_alloc_sarray(1, n, nbytes.min(cap.saturating_mul(2)));
+                core::ptr::copy_nonoverlapping(lean_sarray_cptr(res), lean_sarray_cptr(bigger), n);
+                lean_dec_ref(res);
+                res = bigger;
+            }
+            let res = Owned::from_raw(res);
+            if n > 0 {
+                Ok(res)
+            } else if libc::feof(self.0) != 0 {
+                self.clear_eof();
+                Ok(res)
+            } else {
+                Err(errno())
+            }
+        }
+    }
+
+    /// `bytes` written, all of them.
+    fn write(self, bytes: &[u8]) -> Result<(), c_int> {
+        if slean_base::observe::on() {
+            // SAFETY: the process's standard streams compared by address.
+            let fd = unsafe {
+                if self.0 == stdio_out() {
+                    1
+                } else if self.0 == stdio_err() {
+                    2
+                } else {
+                    0
+                }
+            };
+            slean_base::observe::output(fd, bytes);
+        }
+        // SAFETY: IO2, IO3: the slice's bytes go to the handle's open stream.
+        let m = unsafe { libc::fwrite(bytes.as_ptr() as *const c_void, 1, bytes.len(), self.0) };
+        if m == bytes.len() {
+            Ok(())
+        } else {
+            Err(errno())
+        }
+    }
+
+    /// The bytes up to and including the next newline (all that is left before the end of the file
+    /// when none), read under the stream's lock.
+    fn get_line(self) -> Result<Vec<u8>, c_int> {
+        let mut line = Vec::new();
+        // SAFETY: IO2: the handle's open stream, read under its own lock (`flockfile`) with the
+        // unlocked `getc`.
+        unsafe {
+            flockfile(self.0);
+            loop {
+                let c = getc_unlocked(self.0);
+                if c == libc::EOF {
+                    break;
+                }
+                line.push(c as u8);
+                if c == b'\n' as c_int {
+                    break;
+                }
+            }
+            funlockfile(self.0);
+            if libc::ferror(self.0) != 0 {
+                return Err(errno());
+            }
+            if libc::feof(self.0) != 0 {
+                self.clear_eof();
+            }
+        }
+        Ok(line)
+    }
+}
+
+/// The `IO Unit` result of `r`.
+fn io_unit_of(r: Result<(), c_int>) -> Owned {
+    match r {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => Owned::io_os_error(e, None),
+    }
+}
+
+#[abi(frame)]
+pub fn lean_io_prim_handle_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
+    crate::observe::outside();
+    if let Some(e) = refused() {
+        return e;
+    }
+    crate::runs::effect();
+    io_unit_of(Stream::of(h).lock(exclusive != 0, true).map(|_| ()))
+}
+
+#[abi(frame)]
+pub fn lean_io_prim_handle_try_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
+    crate::observe::outside();
+    if let Some(e) = refused() {
+        return e;
+    }
+    crate::runs::effect();
+    match Stream::of(h).lock(exclusive != 0, false) {
+        Ok(got) => Owned::io_ok(Owned::boxed(got as usize)),
+        Err(e) => Owned::io_os_error(e, None),
+    }
+}
+
+#[abi(frame)]
+pub fn lean_io_prim_handle_unlock(h: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
+    io_unit_of(Stream::of(h).unlock())
+}
+
+#[abi(frame)]
+pub fn lean_io_prim_handle_is_tty(h: Borrowed<'_>) -> u8 {
+    crate::observe::outside();
+    Stream::of(h).is_tty() as u8
+}
+
+#[abi(frame)]
+pub fn lean_io_prim_handle_flush(h: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
+    io_unit_of(Stream::of(h).flush())
+}
+
+#[abi(frame)]
+pub fn lean_io_prim_handle_rewind(h: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
+    io_unit_of(Stream::of(h).rewind())
+}
+
+#[abi(frame)]
+pub fn lean_io_prim_handle_truncate(h: Borrowed<'_>) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
+    crate::observe::outside();
+    io_unit_of(Stream::of(h).truncate())
+}
+
+/// The first buffer of a [`lean_io_prim_handle_read`]: doubled, up to the size asked for, while reads
+/// fill it.
+const READ_CHUNK: usize = 64 * 1024;
+
+#[abi(frame)]
+pub fn lean_io_prim_handle_read(h: Borrowed<'_>, nbytes: usize) -> Owned {
+    crate::observe::outside();
+    match Stream::of(h).read(nbytes) {
+        Ok(bytes) => Owned::io_ok(bytes),
+        Err(e) => Owned::io_os_error(e, None),
+    }
+}
+
+#[abi(frame)]
+pub fn lean_io_prim_handle_write(h: Borrowed<'_>, buf: Borrowed<'_>) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
+    crate::observe::outside();
+    io_unit_of(Stream::of(h).write(buf.byte_array_bytes().expect("a ByteArray")))
+}
+
+#[abi(frame)]
+pub fn lean_io_prim_handle_get_line(h: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
+    match Stream::of(h).get_line() {
+        Ok(line) => Owned::io_ok(Owned::string(&line)),
+        Err(e) => Owned::io_os_error(e, None),
+    }
+}
+
+#[abi(frame)]
+pub fn lean_io_prim_handle_put_str(h: Borrowed<'_>, s: Borrowed<'_>) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
+    crate::observe::outside();
+    io_unit_of(Stream::of(h).write(s.str_bytes().expect("a String")))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Time, randomness, heartbeats, environment, process exit
+
+fn steady_now() -> std::time::Duration {
+    #[cfg(unix)]
+    {
+        let mut ts = libc::timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        // libc++'s steady clock
+        #[cfg(target_vendor = "apple")]
+        let clock = libc::CLOCK_MONOTONIC_RAW;
+        #[cfg(not(target_vendor = "apple"))]
+        let clock = libc::CLOCK_MONOTONIC;
+        // SAFETY: `clock_gettime` writes the local `timespec`.
+        unsafe { libc::clock_gettime(clock, &mut ts) };
+        std::time::Duration::new(ts.tv_sec as u64, ts.tv_nsec as u32)
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Performance::{
+            QueryPerformanceCounter, QueryPerformanceFrequency,
+        };
+        let (mut count, mut freq) = (0i64, 0i64);
+        // SAFETY: both pointers are local `i64`s written by QPC/QPF.
+        unsafe {
+            QueryPerformanceFrequency(&mut freq);
+            QueryPerformanceCounter(&mut count);
+        }
+        let nanos = if freq > 0 {
+            ((count as u128) * 1_000_000_000 / (freq as u128)) as u64
+        } else {
+            0
+        };
+        std::time::Duration::from_nanos(nanos)
+    }
+}
+
+#[abi(frame)]
+pub fn lean_io_mono_ms_now() -> Owned {
+    crate::observe::outside();
+    Owned::nat(steady_now().as_millis() as u64)
+}
+
+#[abi(frame)]
+pub fn lean_io_mono_nanos_now() -> Owned {
+    crate::observe::outside();
+    Owned::nat(steady_now().as_nanos() as u64)
+}
+
+#[abi(frame)]
+pub fn lean_get_current_time() -> Owned {
+    crate::observe::outside();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    // `Std.Time.Timestamp`'s seconds and nanoseconds, both negative before 1970; whole microseconds
+    // (libc++'s system clock)
+    let (since, sign) = match now {
+        Ok(after) => (after, 1),
+        Err(before) => (before.duration(), -1),
+    };
+    let secs = i64::try_from(since.as_secs()).expect("a year that a clock has");
+    let nanos = i64::from(since.subsec_micros()) * 1000;
+    let parts = vec![Owned::int(sign * secs), Owned::int(sign * nanos)];
+    Owned::io_ok(Owned::ctor(0, parts, &[]))
+}
+
+#[abi(frame)]
+pub fn lean_io_get_random_bytes(nbytes: usize) -> Owned {
+    crate::observe::outside();
+    // spec 031 FR106: random bytes after initialization are an input no plan observes
+    // (`IO.stdGenRef`'s seed, drawn as it initializes, is used only through `IO.rand`, which
+    // reports itself).
+    if slean_base::observe::on() && !INITIALIZING.load(Ordering::Relaxed) {
+        slean_base::observe::emit(&slean_base::observe::Event::Volatile { what: "randomness" });
+    }
+    // spec 010 FR42: as v4.36.0's runtime, a size whose array would overflow the address space is
+    // an out-of-memory IO error, before anything is allocated (not an abort).
+    match Owned::byte_array_filled(nbytes, crate::os::fill_random, libc::ENOMEM) {
+        Ok(bytes) => Owned::io_ok(bytes),
+        Err(e) => Owned::io_os_error(e, None),
+    }
+}
+
+#[abi(frame)]
+pub fn lean_io_get_num_heartbeats() -> Owned {
+    Owned::nat(crate::alloc::get_num_heartbeats())
+}
+
+#[abi(frame)]
+pub fn lean_io_set_heartbeats(count: Owned) -> Owned {
+    crate::alloc::set_heartbeats(count.borrow().nat_u64());
+    Owned::boxed(0)
+}
+
+#[abi(frame)]
+pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
+    let name = var.str_bytes().expect("a String");
+    // a name holding a NUL has no variable (Lean's runtime: its C string ends there, unchecked)
+    if name.contains(&0) {
+        return Owned::none();
+    }
+    // spec 044 FR8: check the bound session's environment overrides first so sessions never share
+    // or mutate process-wide environment variables.
+    let key = path_str(name);
+    let found: Option<std::ffi::OsString> = match crate::session::env_var(key.as_ref()) {
+        Some(Some(v)) => Some(std::ffi::OsString::from(v)),
+        Some(None) => None,
+        None => std::env::var_os(key.as_ref()),
+    };
+    match found {
+        Some(v) => {
+            // spec 031 FR105: a value a lake worker's run got.
+            crate::observe::value(&String::from_utf8_lossy(name), v.as_encoded_bytes());
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::Env {
+                    name,
+                    value: Some(v.as_encoded_bytes()),
+                });
+            }
+            Owned::some(Owned::string(v.as_encoded_bytes()))
+        }
+        None => {
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::Env { name, value: None });
+            }
+            Owned::none()
+        }
+    }
+}
+
+/// Functions run before the process exits through `IO.Process.exit` ([`at_exit`]), the newest
+/// first: background work that must finish before the process ends (slean-meta's library-search
+/// index saves, spec 027 FR7). Lean's shell ends with `IO.Process.exit`, so a dedicated task is
+/// otherwise cut off with the process.
+static EXIT_HOOKS: slean_base::sync::Mutex<Vec<fn()>> = slean_base::sync::Mutex::new(Vec::new());
+
+/// Runs `f` before the process exits through `IO.Process.exit` (not `IO.Process.forceExit`).
+pub fn at_exit(f: fn()) {
+    EXIT_HOOKS.lock().unwrap_or_else(|e| e.into_inner()).push(f);
+}
+
+/// Ends the process with `code` after running [`at_exit`] hooks and flushing Rust and C stdio
+/// streams (spec 010 FR41, spec 035 FR11).
+///
+/// On Windows, `std::process::exit` and UCRT `_exit` invoke `ExitProcess`, which suspends live
+/// worker threads before running `DLL_PROCESS_DETACH` and FLS/TLS destructors (such as
+/// `abandon_at_exit_win`), deadlocking whenever a suspended worker holds an allocator or CRT lock.
+/// Once buffers are flushed, `TerminateProcess(GetCurrentProcess(), code as u32)` terminates the
+/// process immediately without running detach/TLS callbacks on frozen threads.
+pub fn process_exit(code: i32) -> ! {
+    exit_impl(code, true, true)
+}
+
+/// Ends the process with `code` at once: no [`at_exit`] hook, no stream flushed, no exit handler
+/// of the C library (Lean's `IO.Process.forceExit`), for a process whose other threads may hold
+/// any lock.
+pub fn force_exit(code: i32) -> ! {
+    exit_impl(code, false, false)
+}
+
+/// Ends the process with `code` after writing what its streams buffer, without the [`at_exit`]
+/// hooks: the runtime's own end, after its message.
+pub(crate) fn exit_after_message(code: i32) -> ! {
+    if crate::stop::any() {
+        crate::stop::exit(code)
+    }
+    flush_std_streams();
+    std::process::exit(code)
+}
+
+fn exit_impl(code: i32, run_hooks: bool, flush: bool) -> ! {
+    if run_hooks {
+        let hooks = std::mem::take(&mut *EXIT_HOOKS.lock().unwrap_or_else(|e| e.into_inner()));
+        for f in hooks.into_iter().rev() {
+            f();
+        }
+    }
+    if flush {
+        if crate::stop::any() {
+            // spec 044 FR10: `exit` could wait for a thread that never runs again
+            crate::stop::exit(code)
+        }
+        use std::io::Write as _;
+        let _ = std::io::stdout().flush();
+        let _ = std::io::stderr().flush();
+    }
+    // SAFETY: on Windows, flushes every open C stream (when `flush` is set) and ends the current
+    // process immediately via `TerminateProcess(GetCurrentProcess(), code as u32)` instead of UCRT
+    // `exit`/`_exit` (`ExitProcess`, avoiding `DLL_PROCESS_DETACH`/FLS deadlocks with live
+    // TaskManager workers); on Unix, calls `std::process::exit` when `run_hooks` or `_exit`
+    // otherwise.
+    unsafe {
+        #[cfg(windows)]
+        {
+            if flush {
+                libc::fflush(core::ptr::null_mut());
+            }
+            windows_sys::Win32::System::Threading::TerminateProcess(
+                windows_sys::Win32::System::Threading::GetCurrentProcess(),
+                code as u32,
+            );
+            std::process::abort()
+        }
+        #[cfg(not(windows))]
+        {
+            if run_hooks {
+                std::process::exit(code as c_int)
+            } else {
+                libc::_exit(code as c_int)
+            }
+        }
+    }
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_io_exit(code: u8) -> lean_obj_res {
+    // spec 044 FR10: Lean code's exit in a session ends the session, not the process
+    if crate::session::end_by_exit(i32::from(code)) {
+        return io_result_mk_error_str("the session exited");
+    }
+    exit_impl(i32::from(code), true, true)
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_io_force_exit(code: u8) -> lean_obj_res {
+    if crate::session::end_by_exit(i32::from(code)) {
+        return io_result_mk_error_str("the session exited");
+    }
+    force_exit(i32::from(code))
+}
+
+/// `timeit {α : Type} (msg : @& String) (fn : IO α) : IO α`
+#[abi(frame)]
+pub fn lean_io_timeit(msg: Borrowed<'_>, f: Owned) -> Owned {
+    crate::observe::outside();
+    let start = steady_now();
+    let r = f.apply_unit();
+    let diff = (steady_now() - start).as_secs_f64();
+    let m = String::from_utf8_lossy(c_text(msg));
+    let line = if diff < 1.0 {
+        format!("{} {}ms", m, fmt_g3(diff * 1000.0))
+    } else {
+        format!("{} {}s", m, fmt_g3(diff))
+    };
+    eprintln(Owned::string(line.as_bytes()));
+    r
+}
+
+/// C++ `ostream << setprecision(3) << x` (`%.3g` without trailing zeros).
+pub(crate) fn fmt_g3(x: f64) -> String {
+    crate::float::format_g(x, 3)
+}
+
+/// The tool a multi-call binary runs as (`lake`, `leanchecker`, … as the name of the link in
+/// `bin/` it was started through): `IO.appPath` is then the executable's directory joined with
+/// that name, the path the tool's own executable has in Lean's toolchain (spec 004 FR26).
+static APP_NAME: slean_base::sync::OnceLock<std::ffi::OsString> = slean_base::sync::OnceLock::new();
+
+/// Sets the tool this process runs as, for `IO.appPath` (see [`APP_NAME`]); the first call wins.
+pub fn set_app_name(name: &std::ffi::OsStr) {
+    let _ = APP_NAME.set(name.to_os_string());
+}
+
+/// `IO.appPath` for an executable at `exe` (resolved, as `/proc/self/exe` gives it) running as
+/// the tool `name`: `exe` itself, or the file `name` beside it when the binary runs as another
+/// tool. A toolchain behind a symbolic link gives the resolved path, as Lean's own executables do.
+pub fn app_path_as(exe: std::path::PathBuf, name: Option<&std::ffi::OsStr>) -> std::path::PathBuf {
+    match name {
+        Some(n) => {
+            #[cfg(windows)]
+            let target = {
+                let exe_is_exe = exe
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("exe"));
+                let n_path = std::path::Path::new(n);
+                if exe_is_exe && n_path.extension().is_none() {
+                    let mut s = n.to_os_string();
+                    s.push(".exe");
+                    s
+                } else {
+                    n.to_os_string()
+                }
+            };
+            #[cfg(not(windows))]
+            let target = n.to_os_string();
+            if exe.file_name() != Some(target.as_os_str()) {
+                exe.with_file_name(target)
+            } else {
+                exe
+            }
+        }
+        None => exe,
+    }
+}
+
+/// The path of the program that the calling thread runs in, `exe` being the process's executable: that of
+/// the tool its session is a run of (spec 044 FR8), or of the one the process was started as.
+pub fn program_path(exe: std::path::PathBuf) -> std::path::PathBuf {
+    let tool = crate::session::tool().map(std::ffi::OsStr::new);
+    app_path_as(exe, tool.or_else(|| APP_NAME.get().map(|n| n.as_os_str())))
+}
+
+/// The tool among `tools` that a multi-call binary's program name (`argv[0]`, a path or a bare
+/// name) names by its file name, if any (spec 004 FR26; strips `.exe` on Windows, spec 035 FR11).
+pub fn tool_named<'a>(program: &std::ffi::OsStr, tools: &[&'a str]) -> Option<&'a str> {
+    let name = std::path::Path::new(program).file_name()?.to_str()?;
+    #[cfg(windows)]
+    let name = name
+        .strip_suffix(".exe")
+        .or_else(|| name.strip_suffix(".EXE"))
+        .unwrap_or(name);
+    #[cfg(windows)]
+    {
+        tools.iter().copied().find(|t| t.eq_ignore_ascii_case(name))
+    }
+    #[cfg(not(windows))]
+    {
+        tools.iter().copied().find(|t| *t == name)
+    }
+}
+
+#[abi(frame)]
+pub fn lean_io_app_path() -> Owned {
+    crate::observe::outside();
+    let exe = std::env::current_exe();
+    // Darwin names the path the program was started through; Linux's is resolved
+    #[cfg(target_vendor = "apple")]
+    let exe = exe.and_then(std::fs::canonicalize);
+    match exe {
+        Ok(p) => {
+            let p = program_path(p);
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::AppPath {
+                    path: Some(p.as_os_str().as_encoded_bytes()),
+                });
+            }
+            Owned::io_ok(Owned::string(p.as_os_str().as_encoded_bytes()))
+        }
+        Err(_) => {
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::AppPath { path: None });
+            }
+            Owned::io_user_error("failed to locate application")
+        }
+    }
+}
+
+#[abi(frame)]
+pub fn lean_io_current_dir() -> Owned {
+    crate::observe::outside();
+    // spec 031 FR105: a lake worker's run asked where it runs.
+    crate::observe::current_dir();
+    // spec 044 FR8: the bound session's own directory, once it set one
+    match crate::session::getcwd() {
+        Ok(p) => {
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::CurrentDir {
+                    dir: Some(p.as_os_str().as_encoded_bytes()),
+                });
+            }
+            Owned::io_ok(Owned::string(p.as_os_str().as_encoded_bytes()))
+        }
+        Err(_) => {
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::CurrentDir { dir: None });
+            }
+            Owned::io_user_error("failed to retrieve current working directory")
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// File system
+
+/// spec 031 FR106: a change to the file system at `path` (`changed`: it changed something), for a
+/// recorder.
+fn mutated(what: &'static str, path: &[u8], changed: bool) {
+    if slean_base::observe::on() {
+        slean_base::observe::emit(&slean_base::observe::Event::Mutate {
+            what,
+            path,
+            changed,
+        });
+    }
+}
+
+/// spec 017 FR45: a file the file system lacks that slean serves (a store-only release's Lean core:
+/// the module part files `findOLean` names, which user code passes to `realPath` and `pathExists`):
+/// its size and modification time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VirtualFile {
+    pub size: u64,
+    pub mtime_sec: i64,
+    pub mtime_nsec: u32,
+}
+
+/// Whether slean serves `path` (its bytes) as a file the file system lacks ([`VirtualFile`]):
+/// `need_size` false when only its existence matters (its size is then 0).
+pub type VirtualFileHook = fn(path: &[u8], need_size: bool) -> Option<VirtualFile>;
+
+static VIRTUAL_FILE_HOOK: slean_base::sync::OnceLock<VirtualFileHook> =
+    slean_base::sync::OnceLock::new();
+
+/// Sets the hook [`lean_io_realpath`] and `IO.FS.metadata` ask about a path the file system
+/// lacks (slean-env's store-held module parts; set once at startup).
+pub fn set_virtual_file_hook(hook: VirtualFileHook) {
+    let _ = VIRTUAL_FILE_HOOK.set(hook);
+}
+
+fn virtual_file(path: &[u8], need_size: bool) -> Option<VirtualFile> {
+    VIRTUAL_FILE_HOOK.get()?(path, need_size)
+}
+
+/// The bytes of a file slean serves ([`VirtualFile`]), when it can be read: `None` for one whose
+/// bytes are not kept.
+pub type VirtualBytesHook = fn(path: &[u8]) -> Option<Vec<u8>>;
+
+static VIRTUAL_BYTES_HOOK: slean_base::sync::OnceLock<VirtualBytesHook> =
+    slean_base::sync::OnceLock::new();
+
+/// Sets the hook `IO.FS.Handle.mk` asks about a path the file system lacks, opened for reading (set
+/// once at startup, as [`set_virtual_file_hook`]).
+pub fn set_virtual_bytes_hook(hook: VirtualBytesHook) {
+    let _ = VIRTUAL_BYTES_HOOK.set(hook);
+}
+
+/// A file slean serves, open at its start: a file of its bytes that no path names.
+fn virtual_open(path: &[u8]) -> Option<std::io::Result<std::fs::File>> {
+    use std::io::{Seek as _, Write as _};
+    let bytes = VIRTUAL_BYTES_HOOK.get()?(path)?;
+    note_virtual();
+    Some(unnamed_file().and_then(|mut file| {
+        file.write_all(&bytes)?;
+        file.rewind()?;
+        Ok(file)
+    }))
+}
+
+/// Tells a recorder that what a run saw of a file slean serves was no file's: no file's stamp or
+/// content says whether it is still so.
+fn note_virtual() {
+    crate::observe::outside();
+    if slean_base::observe::on() {
+        slean_base::observe::emit(&slean_base::observe::Event::Volatile {
+            what: "a file slean serves",
+        });
+    }
+}
+
+/// `System.FilePath.pathExists`'s answer for `path`: whether its `IO.FS.metadata` (following
+/// symbolic links) succeeds, the size a served file's metadata reports left out (spec 017 FR45: it
+/// decodes the module holding the part, in every process). The file system's answer, else whether
+/// slean serves the path ([`VirtualFile`]); a path holding a NUL byte has no metadata.
+pub fn path_exists(path: &[u8]) -> bool {
+    match stat_on_disk(path) {
+        Ok(()) => true,
+        Err(e) => {
+            e.kind() == std::io::ErrorKind::NotFound && {
+                let v = virtual_file(path, false).is_some();
+                if v {
+                    note_virtual();
+                }
+                v
+            }
+        }
+    }
+}
+
+/// [`path_exists`] of the file system alone, where a file slean serves is not: for a build asking
+/// whether what it writes is written.
+pub fn path_exists_on_disk(path: &[u8]) -> bool {
+    stat_on_disk(path).is_ok()
+}
+
+/// Whether the file system gives metadata for `path`, following symbolic links (observed).
+fn stat_on_disk(path: &[u8]) -> std::io::Result<()> {
+    crate::observe::outside();
+    if path.contains(&0) {
+        return Err(std::io::ErrorKind::InvalidInput.into());
+    }
+    // spec 035 FR21: a file under a build directory being installed waits for it.
+    slean_base::fsgate::wait_bytes(path);
+    let md = std::fs::metadata(in_session_dir(path_str(path)).as_ref());
+    if slean_base::observe::on() {
+        slean_base::observe::emit(&slean_base::observe::Event::Stat {
+            path,
+            follow: true,
+            stamp: md.as_ref().ok().map(slean_base::observe::Stamp::of),
+        });
+    }
+    md.map(|_| ())
+}
+
+/// The real path of a file slean serves ([`VirtualFile`]): its nearest existing ancestor's real
+/// path, then the components after it.
+fn virtual_realpath(path: &[u8]) -> Option<std::path::PathBuf> {
+    virtual_file(path, false)?;
+    let p = std::path::Path::new(std::str::from_utf8(path).ok()?);
+    let mut rest: Vec<&std::ffi::OsStr> = Vec::new();
+    let mut at = p;
+    loop {
+        let probe = if at.as_os_str().is_empty() {
+            std::path::Path::new(".")
+        } else {
+            at
+        };
+        if let Ok(mut real) = std::fs::canonicalize(probe) {
+            real.extend(rest.iter().rev());
+            return Some(real);
+        }
+        rest.push(at.file_name()?);
+        at = at.parent()?;
+    }
+}
+
+#[abi(frame)]
+pub fn lean_io_realpath(filename: Owned) -> Owned {
+    crate::observe::outside();
+    let name = filename.borrow();
+    let path = match fs_path(name) {
+        Ok(path) => path,
+        Err(e) => return e,
+    };
+    // `realpath` on Unix (std's `canonicalize`); any failure is the file's absence, as Lean's
+    let real = std::fs::canonicalize(path.as_ref()).or_else(|e| {
+        // spec 017 FR45: a file slean serves, the file system lacking it.
+        (e.kind() == std::io::ErrorKind::NotFound)
+            .then(|| virtual_realpath(path.as_bytes()))
+            .flatten()
+            .ok_or(e)
+    });
+    match real {
+        Ok(real) => {
+            // Windows: without the verbatim prefix `canonicalize` adds
+            #[cfg(windows)]
+            let real = {
+                let s = real.to_string_lossy().into_owned();
+                std::path::PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s))
+            };
+            // spec 031 FR105: a value a lake worker's run got.
+            crate::observe::value("realPath", real.as_os_str().as_encoded_bytes());
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::RealPath {
+                    path: name.str_bytes().unwrap_or_default(),
+                    real: Some(real.as_os_str().as_encoded_bytes()),
+                });
+            }
+            Owned::io_ok(Owned::string(real.as_os_str().as_encoded_bytes()))
+        }
+        Err(_) => {
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::RealPath {
+                    path: name.str_bytes().unwrap_or_default(),
+                    real: None,
+                });
+            }
+            Owned::io_file_not_found(name)
+        }
+    }
+}
+
+/// `readDir : @& FilePath → IO (Array DirEntry)` with `DirEntry = {root, filename}`.
+#[abi(frame)]
+pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
+    let path = match fs_path(dirname) {
+        Ok(path) => path,
+        Err(e) => return e,
+    };
+    // spec 031 FR105: a directory a lake worker's run listed reads its entries.
+    crate::observe::open_read(dirname.str_bytes().unwrap_or_default());
+    // `opendir`/`readdir` on Unix, without `.` and `..` (std's `read_dir`)
+    let rd = match std::fs::read_dir(path.as_ref()) {
+        Ok(rd) => rd,
+        Err(e) => {
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::List {
+                    path: dirname.str_bytes().unwrap_or_default(),
+                    names: None,
+                });
+            }
+            return Owned::io_os_error(errno_of(&e), Some(&dirname));
+        }
+    };
+    let mut seen: Vec<Vec<u8>> = Vec::new();
+    let observing = slean_base::observe::on();
+    let entries = rd
+        // an entry that cannot be read is left out (std ends the listing after a failed `readdir`)
+        .filter_map(Result::ok)
+        .map(|entry| {
+            if observing {
+                seen.push(entry.file_name().as_encoded_bytes().to_vec());
+            }
+            // `IO.FS.DirEntry`: the directory (a new reference to the name) and the entry's name
+            let name = Owned::string(entry.file_name().as_encoded_bytes());
+            Owned::ctor(0, vec![dirname.to_owned(), name], &[])
+        })
+        .collect();
+    if observing {
+        slean_base::observe::emit(&slean_base::observe::Event::List {
+            path: dirname.str_bytes().unwrap_or_default(),
+            names: Some(&seen),
+        });
+    }
+    Owned::io_ok(Owned::array(entries))
+}
+
+#[cfg(windows)]
+fn filetime_to_unix(ft_100ns: u64) -> (i64, i64) {
+    const EPOCH_DIFF_100NS: i128 = 116_444_736_000_000_000;
+    let delta = ft_100ns as i128 - EPOCH_DIFF_100NS;
+    let sec = delta.div_euclid(10_000_000) as i64;
+    let nsec = (delta.rem_euclid(10_000_000) * 100) as i64;
+    (sec, nsec)
+}
+
+/// `IO.FS.Metadata` of `filename`: accessed, modified, byteSize, (nlink), type; following a symbolic
+/// link (`stat`) or not (`lstat`), as std's `metadata` and `symlink_metadata`.
+fn stat_common(filename: Borrowed<'_>, follow: bool) -> Owned {
+    let path = match fs_path(filename) {
+        Ok(path) => path,
+        Err(e) => return e,
+    };
+    let md = if follow {
+        std::fs::metadata(path.as_ref())
+    } else {
+        std::fs::symlink_metadata(path.as_ref())
+    };
+    if slean_base::observe::on() {
+        slean_base::observe::emit(&slean_base::observe::Event::Stat {
+            path: filename.str_bytes().unwrap_or_default(),
+            follow,
+            stamp: md.as_ref().ok().map(slean_base::observe::Stamp::of),
+        });
+    }
+    let (accessed, modified, size, nlink, ty) = match md {
+        Ok(md) => {
+            let ft = md.file_type();
+            let ty: u8 = if ft.is_symlink() {
+                2
+            } else if ft.is_dir() {
+                0
+            } else if ft.is_file() {
+                1
+            } else {
+                3
+            };
+            #[cfg(unix)]
+            let (a, m, nlink) = {
+                use std::os::unix::fs::MetadataExt;
+                (
+                    (md.atime(), md.atime_nsec()),
+                    (md.mtime(), md.mtime_nsec()),
+                    md.nlink(),
+                )
+            };
+            #[cfg(windows)]
+            let (a, m, nlink) = {
+                use std::os::windows::fs::MetadataExt;
+                (
+                    filetime_to_unix(md.last_access_time()),
+                    filetime_to_unix(md.last_write_time()),
+                    1u64,
+                )
+            };
+            (a, m, md.len(), nlink, ty)
+        }
+        Err(e) => {
+            // spec 017 FR45: a file slean serves, the file system lacking it: a regular file.
+            let v = (e.kind() == std::io::ErrorKind::NotFound)
+                .then(|| virtual_file(filename.str_bytes().unwrap_or_default(), true))
+                .flatten();
+            match v {
+                Some(v) => {
+                    note_virtual();
+                    let t = (v.mtime_sec, i64::from(v.mtime_nsec));
+                    (t, t, v.size, 1, 1)
+                }
+                None => return Owned::io_uv_error(-errno_of(&e), Some(&filename)),
+            }
+        }
+    };
+    // `IO.FS.SystemTime`: seconds (an `Int`) and nanoseconds (a `UInt32`)
+    let time = |(sec, nsec): (i64, i64)| {
+        Owned::ctor(0, vec![Owned::int(sec)], &(nsec as u32).to_ne_bytes())
+    };
+    let mut scalars = Vec::with_capacity(2 * 8 + 1);
+    scalars.extend_from_slice(&size.to_ne_bytes());
+    scalars.extend_from_slice(&nlink.to_ne_bytes());
+    scalars.push(ty);
+    Owned::io_ok(Owned::ctor(
+        0,
+        vec![time(accessed), time(modified)],
+        &scalars,
+    ))
+}
+
+#[abi(frame)]
+pub fn lean_io_metadata(filename: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
+    stat_common(filename, true)
+}
+
+#[abi(frame)]
+pub fn lean_io_symlink_metadata(filename: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
+    stat_common(filename, false)
+}
+
+#[abi(frame)]
+pub fn lean_io_create_dir(p: Borrowed<'_>) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
+    crate::observe::outside();
+    let path = match fs_path(p) {
+        Ok(path) => path,
+        Err(e) => return e,
+    };
+    // `mkdir` with mode 0777 on Unix (std's `create_dir`)
+    crate::runs::effect_on(path.as_ref());
+    let r = std::fs::create_dir(path.as_ref());
+    mutated("create-dir", p.str_bytes().unwrap_or_default(), r.is_ok());
+    match r {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => Owned::io_os_error(errno_of(&e), Some(&p)),
+    }
+}
+
+#[abi(frame)]
+pub fn lean_io_remove_dir(p: Borrowed<'_>) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
+    crate::observe::outside();
+    let path = match fs_path(p) {
+        Ok(path) => path,
+        Err(e) => return e,
+    };
+    crate::runs::effect_on(path.as_ref());
+    let r = std::fs::remove_dir(path.as_ref());
+    mutated("remove", p.str_bytes().unwrap_or_default(), r.is_ok());
+    match r {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => Owned::io_os_error(errno_of(&e), Some(&p)),
+    }
+}
+
+#[abi(frame)]
+pub fn lean_io_rename(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
+    crate::observe::outside();
+    let (f, t) = match (fs_path(from), fs_path(to)) {
+        (Ok(f), Ok(t)) => (f, t),
+        (Err(e), _) | (_, Err(e)) => return e,
+    };
+    // `rename` on Unix, `MoveFileExW` replacing an existing file on Windows (std's `rename`)
+    crate::runs::effect_on(f.as_ref());
+    crate::runs::effect_on(t.as_ref());
+    let r = std::fs::rename(f.as_ref(), t.as_ref());
+    mutated("rename", from.str_bytes().unwrap_or_default(), r.is_ok());
+    mutated("rename", to.str_bytes().unwrap_or_default(), r.is_ok());
+    match r {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => {
+            // the error names "`from` and/or `to`"
+            let mut both = from.str_bytes().unwrap_or_default().to_vec();
+            both.extend_from_slice(b" and/or ");
+            both.extend_from_slice(to.str_bytes().unwrap_or_default());
+            Owned::io_os_error(errno_of(&e), Some(&Owned::string(&both)))
+        }
+    }
+}
+
+/// The error of a failed rename of `from` to `to`, from `errno`: about "`from` and/or `to`".
+unsafe fn rename_error(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: caller guarantees `from` and `to` are valid borrowed Lean `String` objects.
+    unsafe {
+        let e = errno();
+        let mut both = lean_string_bytes(from).to_vec();
+        both.extend_from_slice(b" and/or ");
+        both.extend_from_slice(lean_string_bytes(to));
+        let out = crate::string::mk_string_from_bytes(&both);
+        let r = lean_io_result_mk_error(lean_decode_io_error(e, out));
+        lean_dec(out);
+        r
+    }
+}
+
+/// `IO.FS.renameIfNew (old new : @& FilePath) : IO Unit` (`lean_io_rename_if_new`, Lean v4.37's io.cpp):
+/// a rename that fails when `new` exists (`renameat2`'s `RENAME_NOREPLACE`; `renameatx_np`'s
+/// `RENAME_EXCL` on Darwin; `MoveFileExW(..., 0)` on Windows).
+///
+/// # Safety
+/// `from` and `to` are live strings (borrowed).
+pub unsafe fn rename_if_new(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        if let Some(e) = refused() {
+            return e.into_raw();
+        }
+        crate::runs::effect();
+        mutated("rename", lean_string_bytes(from), true);
+        mutated("rename", lean_string_bytes(to), true);
+        let Some(f) = c_path(from) else {
+            return Owned::io_embedded_nul(Borrowed::from_c(from)).into_raw();
+        };
+        let Some(t) = c_path(to) else {
+            return Owned::io_embedded_nul(Borrowed::from_c(to)).into_raw();
+        };
+        // spec 044 FR8: relative paths in the bound session's own directory, once it set one
+        let (fr, tr) = (session_c_path(f), session_c_path(t));
+        let f = fr.as_ref().map_or(f, |c| c.as_ptr());
+        let t = tr.as_ref().map_or(t, |c| c.as_ptr());
+        #[cfg(target_os = "linux")]
+        let ok = libc::syscall(
+            libc::SYS_renameat2,
+            libc::AT_FDCWD,
+            f,
+            libc::AT_FDCWD,
+            t,
+            libc::RENAME_NOREPLACE,
+        ) == 0;
+        #[cfg(target_os = "macos")]
+        let ok = libc::renameatx_np(libc::AT_FDCWD, f, libc::AT_FDCWD, t, libc::RENAME_EXCL) == 0;
+        #[cfg(target_os = "windows")]
+        let ok = {
+            let _ = (f, t);
+            use windows_sys::Win32::Foundation::GetLastError;
+            use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
+            let fw = utf16_path(core::ffi::CStr::from_ptr(f).to_bytes_with_nul());
+            let tw = utf16_path(core::ffi::CStr::from_ptr(t).to_bytes_with_nul());
+            if MoveFileExW(fw.as_ptr(), tw.as_ptr(), 0) != 0 {
+                true
+            } else {
+                *crate::os::errno_location() = win32_to_errno(GetLastError());
+                false
+            }
+        };
+        if ok {
+            return lean_io_result_mk_ok(lean_box(0));
+        }
+        rename_error(from, to)
+    }
+}
+
+/// `hardLink (orig link : @& FilePath) : IO Unit`
+#[abi(frame)]
+pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
+    crate::observe::outside();
+    let (o, l) = match (fs_path(orig), fs_path(link)) {
+        (Ok(o), Ok(l)) => (o, l),
+        (Err(e), _) | (_, Err(e)) => return e,
+    };
+    crate::runs::effect_on(l.as_ref());
+    #[cfg(not(target_vendor = "apple"))]
+    let r = std::fs::hard_link(o.as_ref(), l.as_ref());
+    // `link`, which follows a symbolic link on Darwin; std's `linkat` does not
+    #[cfg(target_vendor = "apple")]
+    let r = {
+        let c = |p: &str| std::ffi::CString::new(p).expect("no NUL (`fs_path`)");
+        let (o, l) = (c(&o), c(&l));
+        // SAFETY: two C strings, read only.
+        match unsafe { libc::link(o.as_ptr(), l.as_ptr()) } {
+            0 => Ok(()),
+            _ => Err(std::io::Error::last_os_error()),
+        }
+    };
+    mutated("link", link.str_bytes().unwrap_or_default(), r.is_ok());
+    match r {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => Owned::io_uv_error(-errno_of(&e), Some(&orig)),
+    }
+}
+
+/// The `tmp.XXXXXXXX` template in the temporary directory.
+#[cfg(unix)]
+fn temp_template() -> Result<Vec<u8>, c_int> {
+    let mut path = crate::uv::sys::tmpdir();
+    if path.is_empty() {
+        return Err(-libc::ENOENT);
+    }
+    if path.last() != Some(&b'/') {
+        path.push(b'/');
+    }
+    path.extend_from_slice(b"tmp.XXXXXXXX\0");
+    Ok(path)
+}
+
+#[cfg(windows)]
+fn win_temp_candidate() -> std::path::PathBuf {
+    use core::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let n = SEQ.fetch_add(1, Ordering::Relaxed);
+    let t = steady_now().as_nanos() as u64;
+    let hash = t
+        .wrapping_mul(6364136223846793005)
+        .wrapping_add(n.wrapping_mul(1442695040888963407))
+        ^ (std::process::id() as u64);
+    std::env::temp_dir().join(format!("tmp.{:08x}", (hash >> 16) as u32))
+}
+
+#[cfg(target_os = "linux")]
+use crate::os::unnamed_file;
+
+/// A new empty file, open for reading and writing, that goes with its last handle: in the temporary
+/// directory, its name removed at once, or by Windows when it closes the file.
+#[cfg(all(unix, not(target_os = "linux")))]
+fn unnamed_file() -> std::io::Result<std::fs::File> {
+    use std::os::unix::ffi::OsStrExt as _;
+    let mut path = temp_template().map_err(|e| std::io::Error::from_raw_os_error(-e))?;
+    let file = crate::os::make_temp_file(&mut path).map_err(std::io::Error::from_raw_os_error)?;
+    std::fs::remove_file(std::ffi::OsStr::from_bytes(&path[..path.len() - 1]))?;
+    Ok(file)
+}
+
+/// As the other platforms'.
+#[cfg(windows)]
+fn unnamed_file() -> std::io::Result<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_DELETE_ON_CLOSE;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .custom_flags(FILE_FLAG_DELETE_ON_CLOSE)
+        .open(win_temp_candidate())
+}
+
+/// Whether `name` can name an environment variable (io.cpp's `is_env_var_name`, Lean v4.37): not
+/// empty, without `=`.
+pub fn is_env_var_name(name: &core::ffi::CStr) -> bool {
+    let b = name.to_bytes();
+    !b.is_empty() && !b.contains(&b'=')
+}
+
+/// `createTempFile : IO (Handle × FilePath)`
+#[abi(frame)]
+pub fn lean_io_create_tempfile() -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
+    crate::observe::outside();
+    mutated("temp", b"", true);
+    #[cfg(unix)]
+    {
+        let mut path = match temp_template() {
+            Ok(p) => p,
+            Err(e) => return Owned::io_uv_error(e, None),
+        };
+        let file = match crate::os::make_temp_file(&mut path) {
+            Ok(f) => f,
+            Err(e) => return Owned::io_uv_error(-e, None),
+        };
+        match handle_of(file, c"r+", 0) {
+            Ok(h) => {
+                crate::runs::made_temporary(&path[..path.len() - 1]);
+                let name = Owned::string(&path[..path.len() - 1]);
+                Owned::io_ok(Owned::ctor(0, vec![h, name], &[]))
+            }
+            Err(e) => Owned::io_os_error(e, None),
+        }
+    }
+    #[cfg(windows)]
+    {
+        for _ in 0..128 {
+            let path = win_temp_candidate();
+            match std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create_new(true)
+                .open(&path)
+            {
+                Ok(f) => {
+                    return match handle_of(f, c"r+b", O_BINARY) {
+                        Ok(h) => {
+                            let name = Owned::string(path.to_string_lossy().as_bytes());
+                            Owned::io_ok(Owned::ctor(0, vec![h, name], &[]))
+                        }
+                        Err(e) => {
+                            let _ = std::fs::remove_file(&path);
+                            Owned::io_os_error(e, None)
+                        }
+                    };
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Owned::io_uv_error(-errno_of(&e), None),
+            }
+        }
+        Owned::io_uv_error(-libc::EEXIST, None)
+    }
+}
+
+/// `createTempDir : IO FilePath`
+#[abi(frame)]
+pub fn lean_io_create_tempdir() -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
+    crate::observe::outside();
+    mutated("temp", b"", true);
+    #[cfg(unix)]
+    {
+        let mut path = match temp_template() {
+            Ok(p) => p,
+            Err(e) => return Owned::io_uv_error(e, None),
+        };
+        match crate::os::make_temp_dir(&mut path) {
+            Ok(()) => {
+                crate::runs::made_temporary(&path[..path.len() - 1]);
+                Owned::io_ok(Owned::string(&path[..path.len() - 1]))
+            }
+            Err(e) => Owned::io_uv_error(-e, None),
+        }
+    }
+    #[cfg(windows)]
+    {
+        for _ in 0..128 {
+            let path = win_temp_candidate();
+            match std::fs::create_dir(&path) {
+                Ok(()) => return Owned::io_ok(Owned::string(path.to_string_lossy().as_bytes())),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Owned::io_uv_error(-errno_of(&e), None),
+            }
+        }
+        Owned::io_uv_error(-libc::EEXIST, None)
+    }
+}
+
+#[abi(frame)]
+pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
+    crate::observe::outside();
+    let p = match fs_path(filename) {
+        Ok(p) => p,
+        Err(e) => return e,
+    };
+    crate::runs::effect_on(p.as_ref());
+    let r = std::fs::remove_file(p.as_ref());
+    mutated(
+        "remove",
+        filename.str_bytes().unwrap_or_default(),
+        r.is_ok(),
+    );
+    match r {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => Owned::io_uv_error(-errno_of(&e), Some(&filename)),
+    }
+}
+
+/// `IO.setAccessRights (filename : @& String) (mode : UInt32) : IO Unit`
+#[abi(frame)]
+pub fn lean_chmod(filename: Borrowed<'_>, mode: u32) -> Owned {
+    if let Some(e) = refused() {
+        return e;
+    }
+    crate::observe::outside();
+    let p = match fs_path(filename) {
+        Ok(p) => p,
+        Err(e) => return e,
+    };
+    crate::runs::effect_on(p.as_ref());
+    // `chmod` (std's `set_permissions`); on Windows only the owner's write bit, as the C
+    // library's `_chmod` (a file without it is read-only)
+    #[cfg(unix)]
+    let r = {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(p.as_ref(), std::fs::Permissions::from_mode(mode))
+    };
+    #[cfg(windows)]
+    let r = std::fs::metadata(p.as_ref()).and_then(|m| {
+        let mut perms = m.permissions();
+        perms.set_readonly(mode & 0o200 == 0);
+        std::fs::set_permissions(p.as_ref(), perms)
+    });
+    mutated("chmod", filename.str_bytes().unwrap_or_default(), r.is_ok());
+    match r {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => Owned::io_os_error(errno_of(&e), Some(&filename)),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Process information (`src/runtime/process.cpp`)
+
+#[abi(frame)]
+pub fn lean_io_process_get_current_dir() -> Owned {
+    crate::observe::outside();
+    // `getcwd` on Unix (std's `current_dir`); spec 044 FR8: the bound session's own directory, once
+    // it set one
+    match crate::session::getcwd() {
+        Ok(p) => Owned::io_ok(Owned::string(p.as_os_str().as_encoded_bytes())),
+        Err(e) => Owned::io_os_error(errno_of(&e), None),
+    }
+}
+
+#[abi(frame)]
+pub fn lean_io_process_set_current_dir(path: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
+    // an embedded NUL ends the path, as `chdir` of the string's C string in Lean's runtime
+    let bytes = path.str_bytes().expect("a String");
+    let bytes = bytes.split(|&b| b == 0).next().unwrap_or_default();
+    mutated("chdir", bytes, true);
+    // spec 044 FR8: a session moves its own directory, never the process's (every session's)
+    if let Some(r) = crate::session::change_dir(bytes) {
+        return match r {
+            Ok(()) => Owned::io_unit(),
+            Err(errno) => Owned::io_os_error(errno, Some(&path)),
+        };
+    }
+    match std::env::set_current_dir(path_str(bytes).as_ref()) {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => Owned::io_os_error(errno_of(&e), Some(&path)),
+    }
+}
+
+#[abi(frame)]
+pub fn lean_io_process_get_pid() -> u32 {
+    crate::observe::outside();
+    std::process::id()
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_io_get_tid() -> u64 {
+    crate::observe::outside();
+    thread_id()
+}
+
+/// This thread's id, for slean's own code: Lean's elaborator keeps it beside each asynchronous
+/// step's trace, which shows it in a profile only, so that no command depends on it (spec 043
+/// FR3), as one whose own code asks for it does ([`lean_io_get_tid`]).
+pub fn thread_id() -> u64 {
+    // the kernel's thread id: `gettid` on Linux, `pthread_threadid_np` on Darwin,
+    // `GetCurrentThreadId` on Windows (as Lean's io.cpp)
+    // SAFETY: thread-id queries take no borrowed pointers (Darwin writes the local `tid`).
+    unsafe {
+        #[cfg(target_os = "linux")]
+        let tid = libc::syscall(libc::SYS_gettid) as u64;
+        #[cfg(target_os = "macos")]
+        let tid = {
+            let mut tid: u64 = 0;
+            libc::pthread_threadid_np(0, &mut tid);
+            tid
+        };
+        #[cfg(target_os = "windows")]
+        let tid = windows_sys::Win32::System::Threading::GetCurrentThreadId() as u64;
+        tid
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Windows time zone database (not available elsewhere, as in Lean)
+
+/// `Std.Time.Database.Windows.getNextTransition`
+#[abi(frame)]
+pub fn lean_windows_get_next_transition(_tz: Borrowed<'_>, _tm: u64, _default_time: u8) -> Owned {
+    crate::observe::outside();
+    Owned::io_invalid_argument("failed to get timezone, its windows only.")
+}
+
+/// `Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt`
+#[abi(frame)]
+pub fn lean_get_windows_local_timezone_id_at(_tm: u64) -> Owned {
+    crate::observe::outside();
+    Owned::io_invalid_argument("timezone retrieval is Windows-only")
+}
+
+/// Unit tests link without Lean's `Init`: with the `abi` feature every exported function is kept,
+/// so the `Init` functions the runtime calls need definitions there. They are never called. Other
+/// crates' tests get them from slean-init, which ports them (spec 010 FR20).
+#[cfg(all(test, feature = "abi"))]
+mod init_for_tests {
+    macro_rules! absent {
+        ($($name:ident),* $(,)?) => {$(
+            #[unsafe(no_mangle)]
+            extern "C-unwind" fn $name() -> ! {
+                panic!(concat!("`", stringify!($name), "` is defined by Lean's Init, not linked into unit tests"))
+            }
+        )*};
+    }
+    absent!(
+        lean_stream_of_handle,
+        lean_io_error_to_string,
+        lean_mk_io_error_already_exists,
+        lean_mk_io_error_already_exists_file,
+        lean_mk_io_error_hardware_fault,
+        lean_mk_io_error_illegal_operation,
+        lean_mk_io_error_inappropriate_type,
+        lean_mk_io_error_inappropriate_type_file,
+        lean_mk_io_error_interrupted,
+        lean_mk_io_error_invalid_argument,
+        lean_mk_io_error_invalid_argument_file,
+        lean_mk_io_error_no_file_or_directory,
+        lean_mk_io_error_no_such_thing,
+        lean_mk_io_error_no_such_thing_file,
+        lean_mk_io_error_other_error,
+        lean_mk_io_error_permission_denied,
+        lean_mk_io_error_permission_denied_file,
+        lean_mk_io_error_protocol_error,
+        lean_mk_io_error_resource_busy,
+        lean_mk_io_error_resource_exhausted,
+        lean_mk_io_error_resource_exhausted_file,
+        lean_mk_io_error_resource_vanished,
+        lean_mk_io_error_time_expired,
+        lean_mk_io_error_unsatisfied_constraints,
+        lean_mk_io_error_unsupported_operation,
+        lean_mk_io_user_error,
+    );
+}
+
+/// `allocprof {α : Type} (msg : @& String) (fn : IO α) : IO α`: allocation statistics are not
+/// collected (as in Lean's release builds, without `LEAN_RUNTIME_STATS`).
+#[abi(frame)]
+pub fn lean_io_allocprof(msg: Borrowed<'_>, f: Owned) -> Owned {
+    crate::observe::outside();
+    let res = f.apply_unit();
+    let mut out = c_text(msg).to_vec();
+    out.extend_from_slice(
+        b"\nAllocation profiling data is not available, compile lean using `-D RUNTIME_STATS=ON`\n",
+    );
+    eprintln(Owned::string(&out));
+    res
+}
+
+/// `ByteSlice` equality: `{ byteArray, start, stop }` views compared bytewise.
+#[abi(frame)]
+pub fn lean_byteslice_beq(a: Borrowed<'_>, b: Borrowed<'_>) -> u8 {
+    (byte_slice(a) == byte_slice(b)) as u8
+}
+
+/// A `ByteSlice`'s bytes (its array's from `start` to `stop`).
+fn byte_slice(s: Borrowed<'_>) -> &[u8] {
+    let bytes = s.field(0).byte_array_bytes().expect("a ByteArray");
+    &bytes[s.field(1).unbox()..s.field(2).unbox()]
+}
+
+/// `IO.Runtime.deepCopy`'s copy of `o` (`lean_runtime_deep_copy`, Lean v4.37's io.cpp): a fresh
+/// single-threaded graph equal to `o`'s, sharing inside it preserved, an array's capacity its size.
+/// A closure keeps its code, an evaluated thunk or a finished task (or a resolved promise's) is
+/// copied with its value; an external object, a reference, an unevaluated thunk or an unfinished
+/// task is an error (the partial copy, a valid graph, is released).
+///
+/// # Safety
+/// `o` is a live object (borrowed).
+pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: every slot written is a field, element, argument or value cell of an object made
+    // here (held by `root`'s graph), filled with `lean_box(0)` until its copy is stored; the sources
+    // are live, borrowed through `o`'s graph; a task's or thunk's value is read once it is set.
+    unsafe {
+        let mut root: *mut lean_object = lean_box(0);
+        let mut copies: std::collections::HashMap<*mut lean_object, *mut lean_object> =
+            Default::default();
+        let mut todo: Vec<(*mut lean_object, *mut *mut lean_object)> = vec![(o, &raw mut root)];
+        // A copy of a finished task whose value is scheduled; null when it has not finished.
+        let copy_finished_task = |src: *mut lean_task_object,
+                                  todo: &mut Vec<(*mut lean_object, *mut *mut lean_object)>|
+         -> *mut lean_object {
+            let v = (*src).m_value.load(core::sync::atomic::Ordering::Acquire);
+            if v.is_null() {
+                return core::ptr::null_mut();
+            }
+            let t = crate::task::lean_task_pure(lean_box(0));
+            todo.push((v, (*lean_to_task(t)).m_value.as_ptr()));
+            t
+        };
+        let fail = |root: *mut lean_object, msg: &str| -> lean_obj_res {
+            lean_dec(root);
+            io_result_mk_error_str(msg)
+        };
+        while let Some((src, slot)) = todo.pop() {
+            if lean_is_scalar(src) {
+                *slot = src;
+                continue;
+            }
+            if let Some(&c) = copies.get(&src) {
+                lean_inc(c);
+                *slot = c;
+                continue;
+            }
+            let tag = lean_ptr_tag(src);
+            let new_o = if tag <= LeanMaxCtorTag {
+                let sz = crate::object::lean_object_byte_size(src);
+                let num_objs = lean_ctor_num_objs(src) as usize;
+                // fits: a constructor's size, a small object's
+                let n = lean_alloc_ctor_memory(sz as u32);
+                lean_set_st_header(n, tag as u32, num_objs as u32);
+                let off = core::mem::size_of::<lean_ctor_object>() + num_objs * 8;
+                core::ptr::copy_nonoverlapping(
+                    (src as *const u8).add(off),
+                    (n as *mut u8).add(off),
+                    sz - off,
+                );
+                let (src_objs, new_objs) = (lean_ctor_obj_cptr(src), lean_ctor_obj_cptr(n));
+                for i in 0..num_objs {
+                    *new_objs.add(i) = lean_box(0);
+                    todo.push((*src_objs.add(i), new_objs.add(i)));
+                }
+                n
+            } else {
+                match tag {
+                    LeanArray => {
+                        let sz = lean_array_size(src);
+                        let n = lean_alloc_array(sz, sz);
+                        let (s, d) = (lean_array_cptr(src), lean_array_cptr(n));
+                        for i in 0..sz {
+                            *d.add(i) = lean_box(0);
+                            todo.push((*s.add(i), d.add(i)));
+                        }
+                        n
+                    }
+                    LeanScalarArray => {
+                        let sz = lean_sarray_size(src);
+                        let elem = lean_sarray_elem_size(src);
+                        let n = lean_alloc_sarray(elem, sz, sz);
+                        core::ptr::copy_nonoverlapping(
+                            lean_sarray_cptr(src),
+                            lean_sarray_cptr(n),
+                            elem as usize * sz,
+                        );
+                        n
+                    }
+                    LeanString => {
+                        let sz = lean_string_size(src);
+                        let n = lean_alloc_string(sz, sz, lean_string_len(src));
+                        core::ptr::copy_nonoverlapping(
+                            lean_string_cstr(src),
+                            lean_string_cstr(n) as *mut u8,
+                            sz,
+                        );
+                        n
+                    }
+                    LeanMPZ => crate::nat::alloc_mpz(&crate::nat::mpz_value(src)),
+                    LeanClosure => {
+                        let num_fixed = lean_closure_num_fixed(src) as usize;
+                        // the code is shared; only the captured values are copied
+                        let n = lean_alloc_closure(
+                            lean_closure_fun(src),
+                            lean_closure_arity(src),
+                            // fits: read from a `u16`
+                            num_fixed as u32,
+                        );
+                        let (s, d) = (lean_closure_arg_cptr(src), lean_closure_arg_cptr(n));
+                        for i in 0..num_fixed {
+                            *d.add(i) = lean_box(0);
+                            todo.push((*s.add(i), d.add(i)));
+                        }
+                        n
+                    }
+                    LeanExternal => return fail(root, "external objects cannot be copied"),
+                    LeanThunk => {
+                        let v = (*lean_to_thunk(src))
+                            .m_value
+                            .load(core::sync::atomic::Ordering::Acquire);
+                        if v.is_null() {
+                            return fail(root, "only evaluated Thunks can be copied");
+                        }
+                        let n = lean_thunk_pure(lean_box(0));
+                        todo.push((v, (*lean_to_thunk(n)).m_value.as_ptr()));
+                        n
+                    }
+                    LeanTask => {
+                        let n = copy_finished_task(lean_to_task(src), &mut todo);
+                        if n.is_null() {
+                            return fail(root, "only finished Tasks can be copied");
+                        }
+                        n
+                    }
+                    LeanPromise => {
+                        // The task is copied at once: a promise cannot hold a `lean_box(0)` hole
+                        // (freeing it would crash), and it may be shared in the graph.
+                        let src_t = (*lean_to_promise(src)).m_result as *mut lean_object;
+                        let new_t = match copies.get(&src_t) {
+                            Some(&t) => {
+                                lean_inc(t);
+                                t
+                            }
+                            None => {
+                                let t = copy_finished_task(lean_to_task(src_t), &mut todo);
+                                if t.is_null() {
+                                    return fail(root, "only resolved Promises can be copied");
+                                }
+                                copies.insert(src_t, t);
+                                t
+                            }
+                        };
+                        let n =
+                            crate::alloc::alloc_small(core::mem::size_of::<lean_promise_object>());
+                        lean_set_st_header(n, LeanPromise as u32, 0);
+                        (*lean_to_promise(n)).m_result = lean_to_task(new_t);
+                        n
+                    }
+                    LeanRef => return fail(root, "Refs cannot be copied"),
+                    _ => crate::object::internal_panic(b"unreachable code has been reached"),
+                }
+            };
+            copies.insert(src, new_o);
+            *slot = new_o;
+        }
+        lean_io_result_mk_ok(root)
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tmpdir_tests {
+    /// spec 044 FR8: the temporary directory a session's run makes its files in
+    /// (`IO.FS.createTempFile`, `createTempDir`) is its environment's: `TMPDIR` set by the session
+    /// wins, and one it unset falls through to the next variable, without the process's.
+    #[test]
+    fn a_session_s_temporary_directory_is_its_environment_s() {
+        let s = crate::session::Session::new();
+        s.set_env([("TMPDIR".to_string(), "/session/tmp/".to_string())]);
+        assert_eq!(s.run(crate::uv::sys::tmpdir), Ok(b"/session/tmp".to_vec()));
+        let t = crate::session::Session::new();
+        t.unset_env("TMPDIR");
+        t.set_env([("TMP".to_string(), "/session/tmp2".to_string())]);
+        assert_eq!(t.run(crate::uv::sys::tmpdir), Ok(b"/session/tmp2".to_vec()));
+    }
+}
+
+#[cfg(test)]
+mod uv_strerror_tests {
+    /// spec 010 FR1: libuv's own error codes have libuv's messages (uv.h's `UV_ERRNO_MAP`, which
+    /// stock's `decode_uv_error` prints): `getaddrinfo`'s (a lookup of a name no server knows is
+    /// `UV_EAI_NONAME`, "unknown node or service": slean said "unknown system error -3008", the
+    /// oracle on a box without public DNS), the end of a stream, an unknown error; any other code
+    /// as libuv words an unknown one.
+    #[test]
+    fn libuvs_own_codes_have_libuvs_messages() {
+        let m = super::uv_strerror;
+        assert_eq!(m(-3008), "unknown node or service");
+        assert_eq!(m(-3001), "temporary failure");
+        assert_eq!(m(-3000), "address family not supported");
+        assert_eq!(m(-3003), "request canceled");
+        assert_eq!(m(-3007), "no address");
+        assert_eq!(m(-3011), "socket type not supported");
+        assert_eq!(m(-3013), "invalid value for hints");
+        assert_eq!(m(-3014), "resolved protocol is unknown");
+        assert_eq!(m(-3012), "Unknown system error -3012");
+        assert_eq!(m(-4095), "end of file");
+        assert_eq!(m(-4094), "unknown error");
+        assert_eq!(m(-4080), "invalid Unicode character");
+        assert_eq!(m(-(libc::ENOENT)), "no such file or directory");
+        assert_eq!(m(-99999), "Unknown system error -99999");
+    }
+}
+
+#[cfg(test)]
+mod app_path_tests {
+    /// spec 004 FR26: a multi-call binary started through `bin/lake` reports `bin/lake` as its
+    /// path (Lake exports it as `LAKE` and runs it again), and its own path as itself.
+    #[test]
+    fn app_path_is_the_tools_own() {
+        use std::path::PathBuf;
+        let exe = PathBuf::from("/toolchain/bin/lean");
+        let lake: &std::ffi::OsStr = "lake".as_ref();
+        let lean: &std::ffi::OsStr = "lean".as_ref();
+        assert_eq!(
+            super::app_path_as(exe.clone(), Some(lake)),
+            PathBuf::from("/toolchain/bin/lake")
+        );
+        assert_eq!(super::app_path_as(exe.clone(), Some(lean)), exe);
+        assert_eq!(super::app_path_as(exe.clone(), None), exe);
+    }
+
+    /// spec 004 FR26: the multi-call binary runs the tool its program name names (a path or a
+    /// bare name), and none (`lean` itself) for any other name.
+    #[test]
+    fn program_names_choose_the_tool() {
+        let tools = ["lake", "leanexport", "leanchecker", "leanir"];
+        let name = |p: &str| super::tool_named(std::ffi::OsStr::new(p), &tools);
+        assert_eq!(name("/toolchain/bin/lake"), Some("lake"));
+        assert_eq!(name("leanchecker"), Some("leanchecker"));
+        assert_eq!(name("./leanexport"), Some("leanexport"));
+        assert_eq!(name("bin/leanir"), Some("leanir"));
+        assert_eq!(name("/toolchain/bin/lean"), None);
+        assert_eq!(name("slean"), None);
+        assert_eq!(name("/toolchain/bin/lake-wrapper"), None);
+        #[cfg(windows)]
+        {
+            assert_eq!(name(r"C:\toolchain\bin\lake.exe"), Some("lake"));
+            assert_eq!(name("LEANCHECKER.EXE"), Some("leanchecker"));
+            assert_eq!(name(r"C:\toolchain\bin\lean.exe"), None);
+        }
+    }
+}
+
+/// A Lean string's bytes as a path or variable name (valid UTF-8, as every Lean string; any other
+/// byte replaced).
+fn path_str(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
+    String::from_utf8_lossy(bytes)
+}
+
+/// The path a borrowed `FilePath` string names, or the `IO` error of one holding a NUL byte.
+fn fs_path(p: Borrowed<'_>) -> Result<std::borrow::Cow<'_, str>, Owned> {
+    let bytes = p.str_bytes().expect("a String");
+    if bytes.contains(&0) {
+        return Err(Owned::io_embedded_nul(p));
+    }
+    // spec 035 FR21: a file under a build directory being installed waits for it.
+    slean_base::fsgate::wait_bytes(bytes);
+    Ok(in_session_dir(path_str(bytes)))
+}
+
+/// spec 044 FR8: the C path `p` in the bound session's own current directory, when it is relative
+/// and the session set one; `None` to use `p` as it is.
+///
+/// # Safety
+/// `p` is a NUL-terminated path.
+unsafe fn session_c_path(p: *const c_char) -> Option<std::ffi::CString> {
+    // SAFETY: the caller's.
+    let b = unsafe { core::ffi::CStr::from_ptr(p) }.to_bytes();
+    let r = crate::session::resolve(std::path::Path::new(String::from_utf8_lossy(b).as_ref()))?;
+    std::ffi::CString::new(r.to_string_lossy().into_owned()).ok()
+}
+
+/// spec 044 FR8: a relative path in the bound session's own current directory, once the session
+/// set one (the process's directory is every session's); any other path as it is.
+fn in_session_dir(p: std::borrow::Cow<'_, str>) -> std::borrow::Cow<'_, str> {
+    match crate::session::resolve(std::path::Path::new(p.as_ref())) {
+        Some(r) => std::borrow::Cow::Owned(r.to_string_lossy().into_owned()),
+        None => p,
+    }
+}

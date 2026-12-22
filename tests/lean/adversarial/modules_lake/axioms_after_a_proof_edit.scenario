@@ -1,0 +1,43 @@
+Only a proof changes, and `#print axioms` stands below it in the same file: what the command says depends
+on the proof, which no statement shows. The proof goes from one without axioms to one by the file's own
+axiom, to `sorry`, to one that fails, to one by `Classical.choice`, and back, directly and through
+another theorem.
+
+--! file Adv/File.lean
+axiom Adv.cheat (p : Prop) : p
+theorem Adv.target (p q : Prop) (hp : p) (hq : q) : p ∧ q := by
+  constructor
+  · exact hp
+  · exact hq
+theorem Adv.above (p : Prop) (hp : p) : p ∧ p := Adv.target p p hp hp
+def Adv.value : Nat := 5
+#print axioms Adv.target
+#print axioms Adv.above
+#print Adv.value
+#print axioms Adv.cheat
+--! file Adv/Next.lean
+import Adv.File
+#print axioms Adv.target
+#print axioms Adv.above
+--! probe
+#print axioms Adv.target
+#print axioms Adv.above
+--! step by the axiom
+--! edit Adv/File.lean: · exact hq ==> · exact Adv.cheat q
+--! step unfinished
+--! edit Adv/File.lean: · exact Adv.cheat q ==> · sorry
+--! step by the axiom again
+--! edit Adv/File.lean: · sorry ==> · exact Adv.cheat q
+--! step by choice
+--! edit Adv/File.lean: · exact Adv.cheat q ==> · exact Classical.byContradiction fun h => h hq
+--! step finished
+--! edit Adv/File.lean: · exact Classical.byContradiction fun h => h hq ==> · exact hq
+--! step with an error
+--! fails
+--! edit Adv/File.lean: · exact hq ==> · exact hp
+--! step repaired
+--! edit Adv/File.lean: · exact hp\n  · exact hp ==> · exact hp\n  · exact hq
+--! step a definition's value
+--! edit Adv/File.lean: value : Nat := 5 ==> value : Nat := 6
+--! step the theorem above by the axiom
+--! edit Adv/File.lean: := Adv.target p p hp hp ==> := Adv.cheat _
