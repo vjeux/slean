@@ -7,7 +7,7 @@
 
 use crate::libs::{LibInfo, loaded_libs, used_libs};
 use crate::live::LiveGraph;
-use crate::reader::{read_file_with, release};
+use crate::reader::read_file_with;
 use crate::{FLAGS, LEAN_SHORT_VERSION, RegionView};
 use slean_base::sync::OnceLock;
 use slean_olean::header::Header;
@@ -538,39 +538,26 @@ pub unsafe extern "C" fn slean_compacted_region_read_bytes(
     }
 }
 
-/// `Lean.CompactedRegion.free region : IO Unit`.
+/// `Lean.CompactedRegion.free region : IO Unit`: lets go of the structure. The region's bytes stay
+/// where they are for the process's life (spec 003 FR17): what slean keeps past a call may point
+/// into them, on any thread, and their addresses are never another file's. A later read of the
+/// unchanged file is given them again ([`crate::reader::read_file_with`]).
 ///
 /// # Safety
-/// Lean's `CompactedRegion.free` ABI: `region` an owned `CompactedRegion` that
-/// `lean_compacted_region_read` made, no longer used (its bytes are released); the world token
-/// unused.
+/// Lean's `CompactedRegion.free` ABI: `region` an owned `CompactedRegion`; the world token unused.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lean_compacted_region_free(region: lean_obj_arg) -> lean_obj_res {
     // SAFETY: the function's contract.
     unsafe {
-        // spec 017 DEC-9: a region of no bytes (a module built from a module pack's rows, its
-        // root a counted object of the heap): nothing to release but the structure.
-        if region_size(region) == 0 {
-            lean_dec_ref(region);
-            return lean_io_result_mk_ok(lean_box(0));
-        }
-        let buffer = region_buffer(region) as *mut u8;
-        let size = region_size(region);
-        let is_mmap = lean_ctor_get_uint8(region, 8 * 5) != 0;
-        // The root points into the bytes about to be released: replace it so that releasing the
-        // structure (now or later) touches nothing freed. It has no reference count.
-        lean_ctor_set(region, 1, lean_box(0));
-        lean_dec_ref(region);
-        // spec 011 FR32: a region other reads still hold stays
-        if crate::reader::shared_release(buffer) {
-            slean_olean::archive::forget_region(buffer as usize);
-            // spec 003 FR17: recorded before the bytes go, so that values kept past the call that
-            // made them (lean-containers' `Kept`) are forgotten rather than released into them,
-            // whoever frees the region (`Environment.freeRegions`, or a direct
-            // `CompactedRegion.free`).
+        // (a region of no bytes, spec 017 DEC-9, is a module built from a pack's rows: its root is
+        // a counted object of the heap, released with the structure)
+        if region_size(region) != 0 {
+            // The program may write over the file from now on, or empty it: what slean kept of it
+            // (`Kept`) is forgotten, and a structure that outlives this call has no root.
             slean_rt::containers::regions::note_freed();
-            release(buffer, size, is_mmap);
+            lean_ctor_set(region, 1, lean_box(0));
         }
+        lean_dec_ref(region);
         lean_io_result_mk_ok(lean_box(0))
     }
 }

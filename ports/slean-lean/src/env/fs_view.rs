@@ -20,6 +20,7 @@
 
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_base::sync::{Arc, Mutex, RwLock};
+use slean_olean_abi::reader::IMPORT_CLOCK;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -44,13 +45,6 @@ pub fn identity_of(meta: &std::fs::Metadata) -> FileIdentity {
     (0, 0, meta.len(), meta.modified().ok())
 }
 
-/// Monotonic process-wide import clock bumped whenever any session begins an import
-/// ([`begin_import_in`]) or requests a recheck ([`recheck`]). What was asked of the file system at
-/// clock `checked_at` answers every import whose
-/// `since <= checked_at`: concurrent in-process sessions share it without
-/// invalidating each other or taking write locks.
-static IMPORT_CLOCK: AtomicU64 = AtomicU64::new(0);
-
 /// The number of directories [`dir`] listed, for the tests.
 static DIR_READS: AtomicU64 = AtomicU64::new(0);
 
@@ -59,7 +53,10 @@ pub fn dir_read_count() -> u64 {
     DIR_READS.load(Ordering::Relaxed)
 }
 
-/// The import clock a session's current import started at (`since > 0`).
+/// The [`IMPORT_CLOCK`] value a session's current import started at (`since > 0`), which any session's
+/// import moves on ([`begin_import_in`]), and a recheck ([`recheck`]). What was asked of the file system
+/// at `checked_at` answers every import whose `since <= checked_at`: concurrent in-process sessions share
+/// it without invalidating each other or taking write locks.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct Epoch {
     since: u64,
@@ -92,16 +89,15 @@ pub(crate) fn resolve_path<'a>(p: &'a Path) -> std::borrow::Cow<'a, Path> {
 
 /// An import begins on the calling thread, finding its modules in `roots`.
 pub fn begin_import_in(roots: Vec<PathBuf>) {
-    static READER: crate::sync::Once = crate::sync::Once::new();
-    READER.call_once(|| slean_olean_abi::reader::set_identity(reader_identity));
     let roots = roots
         .into_iter()
         .filter(|r| !r.as_os_str().is_empty())
         .map(|r| resolve_path(&r).into_owned())
         .collect();
-    let n = IMPORT_CLOCK.fetch_add(1, Ordering::AcqRel) + 1;
     IMPORTS.with(|i| {
         let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
+        // (counted under the lock: of two threads' imports begun at once, the later one's stays)
+        let n = IMPORT_CLOCK.fetch_add(1, Ordering::AcqRel) + 1;
         i.since.store(n, Ordering::Release);
         *r = (n, Arc::new(roots));
     });
@@ -136,8 +132,15 @@ fn epoch() -> Option<Epoch> {
 }
 
 /// The calling thread's current import clock, if inside an import.
-pub(crate) fn current_epoch() -> Option<u64> {
+pub fn current_epoch() -> Option<u64> {
     epoch().map(|e| e.since)
+}
+
+/// Runs `walk`, which reads region files for the import the calling thread works for, and is run again when
+/// one was not what an earlier read of it said: where their bytes have to be compared, imports that
+/// began together share that too ([`slean_olean_abi::reader::reading_for`]).
+pub(crate) fn reading<R>(walk: impl FnMut() -> R) -> R {
+    slean_olean_abi::reader::reading_for(current_epoch().unwrap_or(0), walk)
 }
 
 /// The search-path directories of import `e` (none once another began).
@@ -311,10 +314,8 @@ static FILE_IDS: Facts<(u64, slean_olean::archive::FileId)> = Facts::new();
 
 /// The identity of the file at `path` as a region read records one (`FileId`: size, times, device,
 /// inode; following symbolic links), or `None` when there is none: within an import, asked of the
-/// file system once an import, as [`stamp`]. The region reader asks it of
-/// each region file whose shared region a read would take (spec 011 FR32), an import base of each
-/// of its files (spec 044 FR17): a `statx` per file per import before, 6.3 a module for a library
-/// of loose parts (`.olean`, `.olean.server`, `.olean.private`, `.ir`, `.ir.sig`).
+/// file system once an import, as [`stamp`]. An import base asks it of each of its files (spec 044
+/// FR17).
 pub fn file_id(path: &Path) -> Option<slean_olean::archive::FileId> {
     known(&FILE_IDS, path, |path| {
         std::fs::metadata(path)
@@ -369,16 +370,6 @@ pub fn refresh_stamp(path: &Path) -> Option<FileIdentity> {
     STAMP_FILES.put(path, (at, id));
     FILE_IDS.put(path, (at, slean_olean::archive::FileId::of_metadata(&meta)));
     Some(id)
-}
-
-/// spec 044 FR22: the region reader's identities of the files it shares regions of come from
-/// [`file_id`] (a recorded build's, spec 031 FR106, from the file system: each an event).
-fn reader_identity(path: &str) -> Option<slean_olean::archive::FileId> {
-    if slean_base::observe::on() {
-        slean_olean::archive::FileId::of_path(path.as_bytes())
-    } else {
-        file_id(Path::new(path))
-    }
 }
 
 /// What a pack file's header says.
