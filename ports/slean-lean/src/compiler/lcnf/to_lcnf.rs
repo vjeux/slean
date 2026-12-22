@@ -1511,17 +1511,17 @@ pub fn visit_quot_lift(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
             let r = crate::compiler::lcnf::to_lcnf::visit_app_arg(m, at(&args, 1))?;
             let f = crate::compiler::lcnf::to_lcnf::visit_app_arg(m, at(&args, 3))?;
             let q = crate::compiler::lcnf::to_lcnf::visit_app_arg(m, at(&args, 5))?;
-            let ExprView::Const { us, .. } = e.get_app_fn().view() else {
-                unreachable!("visitQuotLift: not a constant");
+            let us = match e.get_app_fn().view() {
+                ExprView::Const { us, .. } => us.iter().cloned().collect(),
+                _ => Vec::new(),
             };
-            let u = us
-                .iter()
-                .next()
-                .cloned()
-                .expect("visitQuotLift: Quot.lift's two universes");
+            let [u, _] = us.as_slice() else {
+                unreachable_quot_lift(818, 42);
+                return Ok(Arg::erased());
+            };
             let inv = LetValue::r#const(
                 crate::compiler::closed!(Name, n2("Quot", "lcInv")),
-                lean_types::List::from_vec(vec![u]),
+                lean_types::List::from_vec(vec![u.clone()]),
                 LArray::from_vec(vec![alpha, r, q]),
             );
             let invq = crate::compiler::lcnf::to_lcnf::mk_aux_let_decl(m, inv, x())?;
@@ -1533,10 +1533,23 @@ pub fn visit_quot_lift(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
                     mk_over_application(m, app, &args, Nat::small(6))
                 }
                 ArgView::Erased => Ok(Arg::erased()),
-                _ => unreachable!("visitQuotLift: a type as the lifted function"),
+                ArgView::Type { .. } => {
+                    unreachable_quot_lift(822, 19);
+                    Ok(Arg::erased())
+                }
             }
         })
     })
+}
+
+/// `visitQuotLift`'s `unreachable!`s, whose default is the argument `.erased`.
+fn unreachable_quot_lift(line: u32, col: u32) {
+    crate::compiler::unreachable_unit(
+        "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitQuotLift",
+        "Lean.Compiler.LCNF.ToLCNF",
+        line,
+        col,
+    );
 }
 
 /// `toLCNF.visitProjFn`: a runtime builtin structure's projection function stays a constant's

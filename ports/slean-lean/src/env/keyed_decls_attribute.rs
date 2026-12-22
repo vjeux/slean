@@ -276,43 +276,6 @@ pub fn kda_mk_initial_lam(table_ref: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(mk_state_of_table(t).into_obj()))
 }
 
-/// `evalConstCheck γ typeName constName` in `CoreM` (Lean/MonadEnv.lean): a constant with a
-/// compile error aborts the command; otherwise `Environment.evalConstCheck`, its error message
-/// thrown.
-fn core_eval_const_check(
-    m: &mut lean_types::monad::CoreM<'_>,
-    type_name: Name,
-    const_name: Name,
-) -> CoreResult<Obj> {
-    use lean_types::init::prelude::ExceptView;
-    use lean_types::lean::core_m::StateApi;
-    use lean_types::lean::exception::{Exception, ExceptionApi};
-    let env = m.with_state(|s| s.env().clone());
-    if crate::compiler_ir::compiler::ir::compiler_m::has_compile_error(
-        env.clone(),
-        const_name.clone(),
-    ) {
-        // `Elab.throwAbortCommand`
-        return Err(Exception::internal(
-            crate::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
-                .get()
-                .clone(),
-            lean_types::lean::data::kv_map::KVMap::from_obj(Obj::boxed(0)),
-        ));
-    }
-    let opts = crate::env::core_m_ops::checked_options(m.ctx());
-    let r = crate::env::environment::eval_const_check(env, &opts, type_name, const_name);
-    let r = lean_types::init::prelude::Except::<lean_obj::LString, Obj>::from_obj(r);
-    match r.view() {
-        ExceptView::Ok { a0 } => Ok(a0.clone()),
-        ExceptView::Error { a0 } => {
-            let msg = crate::data::vocab::message_format::string_to_message_data_port(a0.clone());
-            crate::env::attributes::core_throw_error(m, msg)
-        }
-        ExceptView::_Phantom(..) => unreachable!(),
-    }
-}
-
 /// `init`'s attribute `add` (`_lam_5`): the declaration checked to be `meta`, its key, its value
 /// by `evalConstCheck` (none for a declaration depending on `sorry`), the scoped entry, then
 /// `onAdded`.
@@ -355,7 +318,8 @@ pub fn kda_add_lam(
     {
         return Ok(Obj::boxed(0));
     }
-    let val = core_eval_const_check(m, Name::from_obj(value_type_name), decl.clone())?;
+    let val =
+        crate::core::rt::monad_env::eval_const_check(m, Name::from_obj(value_type_name), &decl)?;
     let key = Name::from_obj(key);
     let entry = AttributeEntry::<Obj>::mk(OLeanEntry::mk(key.clone(), decl.clone()), b1 != 0, val);
     // `ext.add entry kind`: `modifyEnv (ext.addCore · entry kind (← getCurrNamespace))`

@@ -899,8 +899,12 @@ fn with_mvar_core<T>(
     x: impl FnOnce(&mut ToDepElimPatternM<'_>) -> Result<T>,
 ) -> Result<T> {
     use lean_types::lean::metavar_context::MetavarDeclApi;
-    let decl =
-        crate::meta::meta_basic::exports::mvar_id_get_decl(m.inner_mut().inner_mut(), mvar_id)?;
+    // `Term.getMVarDecl`: a metavariable not in the context is a `panic!` with the default's name
+    let mctx = m.inner().inner().with_state(|s| {
+        use lean_types::lean::meta::basic::StateApi as _;
+        s.mctx().clone()
+    });
+    let decl = crate::data::vocab::metavar_context::mctx_get_decl(&mctx, mvar_id);
     let user_name = decl.user_name().clone();
     if !is_anon(&user_name) && is_anon(m.ctx().user_name()) {
         let ctx = m.ctx().clone().with_user_name(user_name);

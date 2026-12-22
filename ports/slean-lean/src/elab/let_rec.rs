@@ -112,10 +112,11 @@ pub fn register_let_recs_to_lift(
                 view.termination().clone(),
                 &value,
             );
-        let fvar = fvars
-            .get(i)
-            .cloned()
-            .expect("registerLetRecsToLift: an fvar per view");
+        let fvar = crate::elab_decl::util::get_bang(
+            fvars,
+            i,
+            crate::meta::meta_tactic::calls::default_expr,
+        );
         to_lift.push(LetRecToLift::mk(
             view.r#ref().clone(),
             crate::data::vocab::expr::fvar_id_bang(&fvar),

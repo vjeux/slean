@@ -71,14 +71,16 @@ pub fn pretty_parameter_set(
     rec_arg_infos: LArray<RecArgInfo>,
 ) -> MetaResult<MessageData> {
     if fn_names.len() == 1 {
-        let v = values
-            .get(0)
-            .cloned()
-            .expect("prettyParameterSet: no value");
-        let r = rec_arg_infos
-            .get(0)
-            .cloned()
-            .expect("prettyParameterSet: no argument");
+        let v = crate::elab_decl::util::get_bang(
+            &values,
+            0,
+            crate::meta::meta_tactic::calls::default_expr,
+        );
+        let r = crate::elab_decl::util::get_bang(
+            &rec_arg_infos,
+            0,
+            <RecArgInfo as lean_types::derive::Inhabited>::default_value,
+        );
         Ok(MessageData::compose(
             text("parameter "),
             pretty_rec_arg(m, xs, v, r)?,

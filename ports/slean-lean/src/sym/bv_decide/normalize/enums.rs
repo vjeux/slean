@@ -760,7 +760,7 @@ fn le_body(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> Res<()> {
     add_decl(m, thm_decl(name, level_param_names, ty, value))
 }
 
-/// The matcher's type `∀ motive (x : discrType) ...` and levels for `getMatchEqCondForAux`'s
+/// The matcher's type `∀ (motive : discrType → Sort u) ...` and levels for `getMatchEqCondForAux`'s
 /// handlers: the level parameter names, the motive's universe (the last one), and `discrType`.
 fn matcher_shape(
     m: &mut MetaM<'_>,
@@ -779,7 +779,7 @@ fn matcher_shape(
     ));
     let ty = crate::data::vocab::declaration::ci_type(&match_const_info);
     let discr_type = match ty.view() {
-        ExprView::ForallE { body, .. } => match body.view() {
+        ExprView::ForallE { binder_type, .. } => match binder_type.view() {
             ExprView::ForallE { binder_type, .. } => Some(binder_type.clone()),
             _ => None,
         },

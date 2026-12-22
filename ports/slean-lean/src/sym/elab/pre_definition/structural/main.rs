@@ -88,27 +88,10 @@ pub fn with_rec_funs_as_axioms<R>(
 
 /// `Positions.groupAndSort (·.indIdx) recArgInfos (Array.range n)`.
 fn group_and_sort(infos: &[RecArgInfo], n: usize) -> LArray<LArray<Nat>> {
-    let positions: Vec<Vec<usize>> = (0..n)
-        .map(|y| {
-            (0..infos.len())
-                .filter(|&i| infos[i].ind_idx().to_usize() == Some(y))
-                .collect()
-        })
-        .collect();
-    let mut flat: Vec<usize> = positions.iter().flatten().copied().collect();
-    flat.sort_unstable();
-    if flat != (0..infos.len()).collect::<Vec<_>>() {
-        crate::sym::sym_m::lean_panic(
-            "PANIC at Lean.Elab.Structural.Positions.groupAndSort Lean.Elab.PreDefinition.Structural.Basic:63:2: assertion violation: Array.range xs.size == positions.flatten.qsort Nat.blt\n  ",
-        );
-        return LArray::new();
-    }
-    LArray::from_vec(
-        positions
-            .into_iter()
-            .map(|p| LArray::from_vec(p.into_iter().map(|i| Nat::from_u64(i as u64)).collect()))
-            .collect(),
-    )
+    use crate::elab::pre_definition::structural::basic::{group_indices, positions_of_groups};
+    positions_of_groups(group_indices(infos.len(), n, |i, g| {
+        *infos[i].ind_idx() == Nat::small(g)
+    }))
 }
 
 fn perm_bang(perms: &FixedParamPerms, i: usize) -> LArray<lean_types::Option<Nat>> {
