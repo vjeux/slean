@@ -401,7 +401,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let detail = make(k, rb)?;
             // Lean's kernel throws its whole local context: every variable the check opened is in
             // it (one its terms do not name still shadows another of its name: `x✝`).
-            for &x in &k.scope {
+            for &x in k.lctx.opened() {
                 let i = k.node(x).a;
                 if rb.locals.contains_key(&i) {
                     // A query's own variable: its context holds it already.
@@ -527,9 +527,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     pub(super) fn note_binder(&mut self, x: V, binder: ExprId) {
         let (name, bi) = (self.st.binder_name(binder), self.st.binder_info(binder));
         let i = self.node(x).a as usize;
-        let d = &mut self.lctx[i];
-        d.name = name;
-        d.bi = bi;
+        self.lctx.name(i, name, bi);
     }
 
     /// Whether `err` is the rejection `msg` of this check itself, with no exception of Lean's
