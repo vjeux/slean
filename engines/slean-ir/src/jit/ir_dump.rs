@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use crate::name::Name;
+use crate::opt::reuse::{Reused, Waiting, join_numbers, second_check};
 use crate::types::{
     Alt, Arg, CtorInfo, Decl, Expr, ExternEntry, FnBody, Instr, IrType, LitVal, Param, Terminal,
 };
@@ -272,9 +273,114 @@ impl Out {
     }
 }
 
+/// What the ownership checker (`opt::own`) says of `d`: `yes` and the certificate, `no` and why, or
+/// `skip` for a function outside its proof, with an object in its frame or a result in registers.
+fn verdict(d: &Decl, notes: &Notes, sigs: &Sigs) -> String {
+    if !notes.stack.is_empty() || notes.returned.is_some() {
+        return "skip".into();
+    }
+    match crate::opt::own::certify(d, sigs) {
+        Ok(c) => format!("yes {c}"),
+        Err(e) if ["reset", "reuse that keeps a tag"].contains(&&*e) => "skip".into(),
+        Err(e) => format!("no {e}"),
+    }
+}
+
+/// What the ownership checker knows of the functions called.
+type Sigs<'a> = dyn Fn(&Name) -> Option<crate::opt::own::Sig> + 'a;
+
+/// The lines for `d`: the function, and what the ownership checker says of it, given `sigs`; `body_of`
+/// as in [`line`].
+pub(super) fn lines(
+    d: &Decl,
+    path: Path,
+    notes: &Notes,
+    body_of: &dyn Fn(&Name) -> Option<std::sync::Arc<Decl>>,
+    sigs: &Sigs,
+) -> String {
+    if !matches!(d, Decl::Fdecl { .. }) {
+        return String::new();
+    }
+    let own = verdict(d, notes, sigs).replace('\n', " ");
+    format!("{}\nown {own}\n", line(d, path, notes, body_of))
+}
+
+/// `old`, and what both checks say of `new`, made of it, and of copies of that damaged on purpose
+/// ([`super::damage`]), for the checks in Lean to say the same of each (spec 048 FR4).
+pub(super) fn damaged(
+    old: &Decl,
+    new: &Reused,
+    body_of: &dyn Fn(&Name) -> Option<std::sync::Arc<Decl>>,
+    sigs: &Sigs,
+) -> String {
+    let (
+        Decl::Fdecl { body: was, .. },
+        Decl::Fdecl {
+            name,
+            params,
+            ty,
+            body,
+            info,
+        },
+    ) = (old, new.decl())
+    else {
+        return String::new();
+    };
+    let (waiting, notes) = (new.waiting(), Notes::default());
+    let of = |body: FnBody| Decl::Fdecl {
+        name: name.clone(),
+        params: params.clone(),
+        ty: ty.clone(),
+        body,
+        info: info.clone(),
+    };
+    let mut out = format!("was {}\n", line(old, Path::Executable, &notes, body_of));
+    let mut say = |waiting: &Waiting, body: FnBody| {
+        let mut w = Out("waits".into());
+        let sorted: BTreeMap<_, _> = waiting.iter().collect();
+        w.t(sorted.len());
+        for (j, xs) in sorted {
+            w.t(j);
+            w.vars(xs);
+        }
+        let same = if second_check(waiting, was, &body) {
+            "yes"
+        } else {
+            "no"
+        };
+        out += &w.0;
+        out += &format!(
+            "\n{}same {same}\n",
+            lines(&of(body), Path::Executable, &notes, body_of, sigs)
+        );
+    };
+    say(waiting, body.clone());
+    for b in super::damage::copies(body) {
+        say(waiting, b);
+    }
+    for b in super::damage::ambiguous(body, &join_numbers(body)) {
+        say(waiting, b);
+    }
+    for (j, xs) in waiting {
+        // a cell more, one less, none, and one twice
+        let more = xs
+            .iter()
+            .copied()
+            .chain([params.first().map_or(0, |p| p.x)]);
+        let twice = xs.iter().chain(xs).copied();
+        let less = xs[1..].to_vec();
+        for xs in [more.collect(), twice.collect(), less, Vec::new()] {
+            let mut waiting = waiting.clone();
+            waiting.insert(*j, xs);
+            say(&waiting, body.clone());
+        }
+    }
+    out
+}
+
 /// The line for `d`, compiled on `path` with `notes`; `body_of` reads its callees (a constant's body says
 /// what it holds).
-pub(super) fn line(
+fn line(
     d: &Decl,
     path: Path,
     notes: &Notes,
@@ -345,7 +451,8 @@ pub(super) fn line(
                         o.ty(ty);
                         o.word(match super::c_extern_entry(ext) {
                             Some(ExternEntry::Standard(_, sym)) => sym,
-                            _ => "",
+                            Some(_) => "?",
+                            None => "",
                         });
                     }
                 }

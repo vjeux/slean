@@ -2501,3 +2501,100 @@ def main (args : List String) : IO Unit := do
     assert_eq!(want.1, "18 18 32\n[0, 0] [6, 2, 2, 4] 15\n");
     assert_eq!(got, want);
 }
+
+/// spec 048 FR5: new objects written into the cells a function frees: insertion into a red-black tree
+/// (through join points), a list whose one branch rebuilds a node and whose other calls on, a value still
+/// shared, cells with numbers, a loop that would overflow the stack were its call not its last act. Each
+/// prints what the C-built program prints, and `IO.getNumHeartbeats` counts the same: a cell written is
+/// charged like the object it replaces.
+#[test]
+fn objects_written_into_freed_cells_run_as_the_c_built_ones() {
+    const SRC: &str = r#"
+inductive Color | red | black
+inductive Tree
+  | leaf
+  | node (c : Color) (l : Tree) (k : Nat) (v : Bool) (r : Tree)
+open Color Tree
+@[inline] def balance1 (kv : Nat) (vv : Bool) (t : Tree) : Tree → Tree
+  | node _ (node red l kx vx r₁) ky vy r₂ => node red (node black l kx vx r₁) ky vy (node black r₂ kv vv t)
+  | node _ l₁ ky vy (node red l₂ kx vx r) => node red (node black l₁ ky vy l₂) kx vx (node black r kv vv t)
+  | node _ l ky vy r => node black (node red l ky vy r) kv vv t
+  | leaf => leaf
+@[inline] def balance2 (t : Tree) (kv : Nat) (vv : Bool) : Tree → Tree
+  | node _ (node red l kx₁ vx₁ r₁) ky vy r₂ => node red (node black t kv vv l) kx₁ vx₁ (node black r₁ ky vy r₂)
+  | node _ l₁ ky vy (node red l₂ kx₂ vx₂ r₂) => node red (node black t kv vv l₁) ky vy (node black l₂ kx₂ vx₂ r₂)
+  | node _ l ky vy r => node black t kv vv (node red l ky vy r)
+  | leaf => leaf
+def isRed : Tree → Bool | node red .. => true | _ => false
+def ins : Tree → Nat → Bool → Tree
+  | leaf, kx, vx => node red leaf kx vx leaf
+  | node red a ky vy b, kx, vx =>
+    if kx < ky then node red (ins a kx vx) ky vy b
+    else if kx = ky then node red a kx vx b else node red a ky vy (ins b kx vx)
+  | node black a ky vy b, kx, vx =>
+    if kx < ky then (if isRed a then balance1 ky vy b (ins a kx vx) else node black (ins a kx vx) ky vy b)
+    else if kx = ky then node black a kx vx b
+    else if isRed b then balance2 a ky vy (ins b kx vx) else node black a ky vy (ins b kx vx)
+def blacken : Tree → Tree | node _ l k v r => node black l k v r | t => t
+def fill : Nat → Tree → Tree | 0, t => t | n + 1, t => fill n (blacken (ins t ((n * 7919) % 1000) (n % 3 == 0)))
+def sum : Tree → Nat | leaf => 0 | node c l k v r => sum l + (if v then k else 1) + (if isRed (node c leaf k v leaf) then 7 else 0) + sum r
+
+inductive Item | nil | plain (n : UInt64) (b : UInt8) (next : Item) | wide (n m : UInt64) (next : Item)
+  deriving Inhabited
+@[noinline] def skip (n : UInt64) : Item → Item | .plain _ b next => .plain (n + 1) b next | x => x
+partial def walk : Item → Item
+  | .plain n b (.plain m c next) =>
+    match skip n next with
+    | .plain k d rest => if k % 3 == 0 then .plain (n * 2) (b + d) (walk rest) else .plain m c (.plain (n + k) d (walk rest))
+    | .wide k l rest => .wide l (k + n) (walk rest)
+    | .nil => .plain n c .nil
+  | .plain n b next => .plain (n + 1) b (walk next)
+  | .wide n m next => .wide m n (walk next)
+  | .nil => .nil
+def items : Nat → Item | 0 => .nil | n + 1 => if n % 5 == 0 then .wide n.toUInt64 7 (items n) else .plain (3 * n.toUInt64) n.toUInt8 (items n)
+def total : Item → UInt64 | .nil => 0 | .plain n b next => n + b.toUInt64 + 3 * total next | .wide n m next => n - m + 5 * total next
+
+structure S where (a b : Nat) (n : UInt64)
+def loop : Nat → S → S | 0, s => s | n + 1, ⟨a, b, k⟩ => loop n (if k % 2 == 0 then ⟨b, a + 1, k + 1⟩ else ⟨a, b, k + 3⟩)
+
+def count (what : String) (f : Unit → Nat) : IO Unit := do
+  let a ← IO.getNumHeartbeats
+  let r := f ()
+  if r == 1 then IO.println "one"
+  let b ← IO.getNumHeartbeats
+  IO.println s!"{what}: {r}, {b - a} heartbeats"
+
+def main (args : List String) : IO Unit := do
+  let n := args.length
+  count "a tree" fun _ => sum (fill (3000 + n) .leaf)
+  let t := fill (500 + n) .leaf
+  count "a shared tree" fun _ => sum (ins t 1001 true) + 2 * sum t
+  count "items" fun _ => (total (walk (items (400 + n)))).toNat
+  let xs := items (40 + n)
+  count "shared items" fun _ => (total (walk xs) + total xs).toNat
+  count "a loop" fun _ => let s := loop (1000000 + n) ⟨n + 1, 2, 3⟩; s.a + s.b + s.n.toNat
+"#;
+    const ON: &str = "reuse-cells=1";
+    // (a process of its own, where the pass is on)
+    if std::env::var("SLEAN_TUNE").as_deref() != Ok(ON) {
+        let out = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "--nocapture", "--test-threads=1"])
+            .arg("objects_written_into_freed_cells_run_as_the_c_built_ones")
+            .env("SLEAN_TUNE", ON)
+            .env("SLEAN_LOG", "jit")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(out.status.success(), "{said}");
+        for f in ["ins", "walk"] {
+            let reuses = |l: &str| l.starts_with(&format!("reuse: {f}: ")) && l.ends_with(" cells");
+            let log: Vec<&str> = said.lines().filter(|l| l.starts_with("reuse")).collect();
+            assert!(log.iter().any(|l| reuses(l)), "{f} reuses no cell: {log:?}");
+        }
+        return;
+    }
+    let [want, got] = reference_and_ir_outcomes("cells", SRC);
+    assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+    assert_eq!(want.1.matches(" heartbeats\n").count(), 5, "{want:?}");
+    assert_eq!(got, want);
+}

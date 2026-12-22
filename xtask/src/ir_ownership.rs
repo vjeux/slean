@@ -1,10 +1,12 @@
-//! `cargo xtask oracle ir-ownership` (spec 048 FR3): runs the ownership checker
+//! `cargo xtask oracle ir-ownership` (spec 048 FR3, FR4, FR6): the checks of slean's IR.
 //!
-//! (`proofs/ir-ownership/IrOwnership.lean`, built by stock Lean) on the IR slean lowers for `Init`, as
-//! a library, as an executable and just in time, and on the IR of known bugs, which it must refuse.
+//! The first checker (`proofs/ir-ownership/IrOwnership.lean`, built by stock Lean) reads the IR slean
+//! lowers for `Init`, as a library, as an executable and just in time, and the IR of known bugs, which
+//! it must refuse. It is not proved: its "yes" is evidence. A "no" is one instruction to look at.
 //!
-//! The checker is not proved: its "yes" is evidence, not a proof. A "no" is one instruction to look
-//! at.
+//! The second one and its companion are proved (`proofs/ir-ownership/Own/`), and slean has them in
+//! Rust: here the two versions must say the same, down to the certificate, of every function of
+//! `Init` and of copies damaged on purpose of those whose cells it reuses.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -28,8 +30,10 @@ const EXPECTED: [&str; 3] = [
 /// whole module (it had one thread, so the lowering skipped counts), not an instruction, and every
 /// function of it that counts references gets the same answer. A lowering that skips a count again
 /// has to write it down on the instruction. `flag` is written by hand: it asks whether an object is
-/// shared, counts it once more and then changes it, which the checker once accepted.
-const BUGS: [(&str, &str, &str); 6] = [
+/// shared, counts it once more and then changes it, which the checker once accepted. The two `cell`s are
+/// what the reuse of cells (spec 048 FR5) must not do: write into a cell of another layout but the same
+/// size, and into one nobody asked whether it is shared.
+const BUGS: [(&str, &str, &str); 8] = [
     ("chain", "a04", "is claimed to be unique, returned"),
     (
         "many",
@@ -44,6 +48,16 @@ const BUGS: [(&str, &str, &str); 6] = [
     ),
     ("threads", "par", "as if no other thread held any"),
     ("flag", "f", "is changed, and something else may hold it"),
+    (
+        "cell-layout",
+        "String.Pos.Raw.utf8SetAux",
+        "a cell laid out for List.cons, is reused for",
+    ),
+    (
+        "cell-shared",
+        "f",
+        "is changed, and something else may hold it",
+    ),
 ];
 
 /// How long each step may take.
@@ -127,38 +141,154 @@ fn as_expected(path: &str, said: &Said) -> Result<(), String> {
     Ok(())
 }
 
-/// Builds the checker with stock Lean in `dir`.
-fn build_checker(root: &Path, stock: &Path, dir: &Path) -> Result<PathBuf, String> {
-    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    std::fs::copy(
-        root.join("proofs")
-            .join("ir-ownership")
-            .join("IrOwnership.lean"),
-        dir.join("IrOwnership.lean"),
-    )
-    .map_err(|e| format!("IrOwnership.lean: {e}"))?;
-    std::fs::write(
-        dir.join("lakefile.toml"),
-        "name = \"irownership\"\n\n[[lean_exe]]\nname = \"irownership\"\nroot = \"IrOwnership\"\n",
-    )
-    .map_err(|e| e.to_string())?;
+/// The programs built from `proofs/ir-ownership`.
+struct Checkers {
+    /// The first checker, not proved.
+    unproved: PathBuf,
+    /// Slean's checks compared with the proved ones.
+    tie: PathBuf,
+}
+
+/// How many theorems the proofs end in, each printed with the axioms it rests on.
+const THEOREMS: usize = 3;
+
+/// Copies the project's sources from `from` to `to`, refusing a proof that is none.
+fn copy_sources(from: &Path, to: &Path) -> Result<(), String> {
+    let error = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    std::fs::create_dir_all(to).map_err(|e| error(to, e))?;
+    for f in std::fs::read_dir(from).map_err(|e| error(from, e))? {
+        let f = f.map_err(|e| error(from, e))?.path();
+        let to = to.join(f.file_name().unwrap_or_default());
+        if f.is_dir() {
+            copy_sources(&f, &to)?;
+        } else if f.extension().is_some_and(|e| e == "lean" || e == "toml") {
+            let text = std::fs::read_to_string(&f).map_err(|e| error(&f, e))?;
+            if f.extension().is_some_and(|e| e == "lean") {
+                crate::proof_check::check_source_clean(&text)
+                    .map_err(|e| format!("{}: {e}", f.display()))?;
+            }
+            std::fs::write(&to, text).map_err(|e| error(&to, e))?;
+        }
+    }
+    Ok(())
+}
+
+/// Builds the checkers and their proofs with stock Lean in `dir`.
+fn build_checkers(root: &Path, stock: &Path, dir: &Path) -> Result<Checkers, String> {
+    copy_sources(&root.join("proofs").join("ir-ownership"), dir)?;
     let bin = stock.join("bin");
     let mut cmd = Command::new(bin.join("lake"));
     let path = std::env::var("PATH").unwrap_or_default();
-    cmd.args(["build", "irownership"])
+    cmd.arg("build")
         .current_dir(dir)
         .env("PATH", format!("{}:{path}", bin.display()))
         .env_remove("LEAN_SYSROOT")
         .env_remove("LEAN_PATH");
     let (code, out) = run_capture(cmd, &dir.join("build.log"), LIMIT, false)?;
     if code != 0 {
-        return Err(format!("stock Lean did not build the checker:\n{out}"));
+        return Err(format!("stock Lean did not build the checkers:\n{out}"));
     }
-    Ok(dir
-        .join(".lake")
-        .join("build")
-        .join("bin")
-        .join("irownership"))
+    let proved = crate::proof_check::check_axioms_output(&out)?;
+    if proved != THEOREMS {
+        return Err(format!(
+            "{proved} theorems with their axioms, not {THEOREMS}:\n{out}"
+        ));
+    }
+    let bin = dir.join(".lake").join("build").join("bin");
+    Ok(Checkers {
+        unproved: bin.join("irownership"),
+        tie: bin.join("tie"),
+    })
+}
+
+/// What `tie` counted.
+#[derive(Debug, PartialEq, Eq)]
+struct Tied {
+    functions: usize,
+    /// Those slean's first check, and the proved one, say yes to.
+    yes: usize,
+    /// How often the second check was asked, and how often both checks said yes.
+    asked: usize,
+    both: usize,
+}
+
+/// Reads `tie`'s output: an error when the two versions differ on anything, or nothing was compared.
+fn tied(out: &str) -> Result<Tied, String> {
+    let numbers = |start: &str| -> Option<Vec<usize>> {
+        let l = out.lines().find(|l| l.contains(start))?;
+        let words = l.split(|c: char| !c.is_ascii_digit());
+        Some(words.filter_map(|w| w.parse().ok()).collect())
+    };
+    let differ = || {
+        let shown = out.lines().filter(|l| l.contains("DIFFERENT"));
+        shown.collect::<Vec<_>>().join("; ")
+    };
+    let first = numbers(" functions: ");
+    let Some(&[functions, yes, _, _, different]) = first.as_deref() else {
+        return Err(format!("no comparison:\n{out}"));
+    };
+    // (none in a file without damaged copies)
+    let second = numbers("second check: ").unwrap_or_else(|| vec![0; 4]);
+    let &[asked, _, both, different2] = second.as_slice() else {
+        return Err(format!("no comparison of the second check:\n{out}"));
+    };
+    if different + different2 > 0 {
+        return Err(format!(
+            "slean's checks and the proved ones differ on {different} functions, the second on {different2}: {}",
+            differ()
+        ));
+    }
+    if yes == 0 {
+        return Err("no function was accepted: nothing was compared".into());
+    }
+    Ok(Tied {
+        functions,
+        yes,
+        asked,
+        both,
+    })
+}
+
+/// Compares what slean's checks say in `file` with what the proved ones do.
+fn tie(checkers: &Checkers, file: &Path, dir: &Path) -> Result<Tied, String> {
+    let mut cmd = Command::new(&checkers.tie);
+    cmd.arg(file);
+    let (code, out) = run_capture(cmd, &dir.join("tie.log"), LIMIT, true)?;
+    let t = tied(&out).map_err(|e| format!("{}: {e}", file.display()))?;
+    if code != 0 {
+        return Err(format!(
+            "{}: the comparison ended with {code}",
+            file.display()
+        ));
+    }
+    Ok(t)
+}
+
+/// The fewest functions of `Init` in which a new object is written into a cell it frees (17 when this was
+/// written): below it, the pass no longer applies where it did.
+const REUSES: usize = 12;
+
+/// Whether slean reused cells in enough functions of `Init` (`damage` begins with `was ` for each), and the
+/// comparison of the checks on the damaged copies of those, which must refuse most.
+fn reuse_as_expected(damage: &Path, t: Result<Tied, String>) -> Result<String, String> {
+    let text = std::fs::read_to_string(damage)
+        .map_err(|e| format!("no function reuses a cell: {}: {e}", damage.display()))?;
+    let changed = text.lines().filter(|l| l.starts_with("was ")).count();
+    let t = t?;
+    if changed < REUSES {
+        return Err(format!(
+            "{changed} functions reuse a cell, {REUSES} at least expected"
+        ));
+    }
+    if t.asked != t.functions || t.both < changed || t.both * 4 > t.asked {
+        return Err(format!(
+            "{changed} functions reuse a cell, and of {t:?} damaged copies the wrong number is accepted"
+        ));
+    }
+    Ok(format!(
+        "{changed} functions reuse a cell; both versions of both checks agree on {} damaged copies, {} accepted",
+        t.asked, t.both
+    ))
 }
 
 /// The checker's answer on `dump`.
@@ -192,7 +322,12 @@ pub fn run(stock: &Path) -> Result<(), String> {
     let root = crate::util::repo_root();
     let dir = std::env::temp_dir().join(format!("slean-ir-ownership-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let checker = build_checker(&root, stock, &dir)?;
+    let checkers = build_checkers(&root, stock, &dir)?;
+    let checker = checkers.unproved.clone();
+    println!(
+        "ir-ownership: the proofs hold, on Lean's three axioms ({:.0} s)",
+        t0.elapsed().as_secs_f64()
+    );
     let mut red = Vec::new();
     // The known bugs first: a checker that accepts one says nothing about `Init`.
     for (bug, function, why) in BUGS {
@@ -229,27 +364,52 @@ pub fn run(stock: &Path) -> Result<(), String> {
     let target = std::env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target"));
-    for path in ["lib", "exe", "jit"] {
-        let dump = dir.join(format!("{path}.dump"));
+    // (the last with the reuse of cells, spec 048 FR6)
+    for (name, path) in [
+        ("lib", "lib"),
+        ("exe", "exe"),
+        ("jit", "jit"),
+        ("reuse", "exe"),
+    ] {
+        let dump = dir.join(format!("{name}.dump"));
+        let damage = dir.join(format!("{name}.damage"));
         let mut cmd = Command::new(target.join("release").join("slean-ir"));
+        let mut log = format!("ir-dump={}", dump.display());
+        if name == "reuse" {
+            cmd.env("SLEAN_TUNE", "reuse-cells=1");
+            log += &format!(",ir-damage={}", damage.display());
+        }
         cmd.args(["lower", path, "Init"])
             .env("LEAN_SYSROOT", stock)
-            .env("SLEAN_LOG", format!("ir-dump={}", dump.display()));
+            .env("SLEAN_LOG", log);
         let (code, out) = run_capture(cmd, &dir.join("lower.log"), LIMIT, false)?;
         if code != 0 {
-            return Err(format!("{path}: slean-ir lower ended with {code}:\n{out}"));
+            return Err(format!("{name}: slean-ir lower ended with {code}:\n{out}"));
         }
         if !dump.is_file() {
-            return Err(format!("{path}: no IR was written (SLEAN_LOG=ir-dump)"));
+            return Err(format!("{name}: no IR was written (SLEAN_LOG=ir-dump)"));
         }
         let said = check(&checker, &dump, &dir)?;
         println!(
-            "ir-ownership: {path}: {} functions read, {} refused as expected",
+            "ir-ownership: {name}: {} functions read, {} refused as expected",
             said.read,
             said.no.len()
         );
         if let Err(e) = as_expected(path, &said) {
-            red.push(e);
+            red.push(format!("{name}: {e}"));
+        }
+        match tie(&checkers, &dump, &dir) {
+            Ok(t) => println!(
+                "ir-ownership: {name}: slean's checker says what the proved one does of {} functions, yes to {}",
+                t.functions, t.yes
+            ),
+            Err(e) => red.push(e),
+        }
+        if name == "reuse" {
+            match reuse_as_expected(&damage, tie(&checkers, &damage, &dir)) {
+                Ok(told) => println!("ir-ownership: {told}"),
+                Err(e) => red.push(e),
+            }
         }
     }
     if !red.is_empty() {
@@ -261,7 +421,7 @@ pub fn run(stock: &Path) -> Result<(), String> {
     }
     let _ = std::fs::remove_dir_all(&dir);
     println!(
-        "ir-ownership: OK in {:.0} s (the checker is not proved: evidence, not a proof)",
+        "ir-ownership: OK in {:.0} s (the first checker is not proved: evidence, not a proof)",
         t0.elapsed().as_secs_f64()
     );
     Ok(())
@@ -284,6 +444,45 @@ mod tests {
             said("UNREADABLE line ends early: fn\n3 functions read, 1 not; 3 checks\n").is_err()
         );
         assert!(said("MISREAD f\n3 functions read, 0 not; 3 checks\n").is_err());
+    }
+
+    /// spec 048 FR4, FR6: one difference between slean's checks and the proved ones fails, whichever check it
+    /// is in, and so does a comparison of nothing, or a pass that stopped applying.
+    #[test]
+    fn a_difference_from_the_proved_checks_fails() {
+        let out = |differ: usize, differ2: usize| {
+            format!(
+                "90 functions: 60 yes, 20 no, 10 not in the proof; {differ} differ\n\
+                 second check: 90 asked, 16 yes, 15 with a yes of both; {differ2} differ\n"
+            )
+        };
+        let all = tied(&out(0, 0)).unwrap();
+        assert_eq!(
+            (all.functions, all.yes, all.asked, all.both),
+            (90, 60, 90, 15)
+        );
+        assert!(tied(&out(1, 0)).unwrap_err().contains("on 1 functions"));
+        assert!(tied(&out(0, 2)).unwrap_err().contains("the second on 2"));
+        assert!(tied("").is_err());
+        let nothing = "0 functions: 0 yes, 0 no, 0 not in the proof; 0 differ\n";
+        assert!(tied(nothing).unwrap_err().contains("nothing was compared"));
+
+        let file = std::env::temp_dir().join(format!("slean-iro-damage-{}", std::process::id()));
+        let expected = |changed: usize, t: Result<Tied, String>| {
+            std::fs::write(&file, "was fn f\nfn f\n".repeat(changed)).unwrap();
+            reuse_as_expected(&file, t)
+        };
+        assert!(expected(REUSES, tied(&out(0, 0))).is_ok());
+        assert!(expected(REUSES - 1, tied(&out(0, 0))).is_err());
+        assert!(expected(REUSES, tied(&out(1, 0))).is_err());
+        // a check that accepts everything, or not even what the pass made
+        let accepts = |both: usize| Tied {
+            both,
+            ..tied(&out(0, 0)).unwrap()
+        };
+        assert!(expected(REUSES, Ok(accepts(90))).is_err());
+        assert!(expected(REUSES, Ok(accepts(3))).is_err());
+        let _ = std::fs::remove_file(&file);
     }
 
     /// spec 048 FR3: the checker is never compiled by slean, whose `lean --version` is stock Lean's.
