@@ -4,7 +4,7 @@ use lean_obj::session::Session;
 use slean_lean::elab::proof_cache::{set_writes_module, writes_module};
 
 /// spec 017 FR48, spec 044 FR3: whether a run writes its module's file (`-o`) is the run's own:
-/// in a session server, one run's `-o` decided where another run's stored entries went.
+/// in a process of sessions, one run's `-o` decided where another run's stored entries went.
 #[test]
 fn whether_a_run_writes_its_module_is_its_sessions_own() {
     let (a, b) = (Session::new(), Session::new());

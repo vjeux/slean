@@ -328,7 +328,7 @@ fn compiled_code_runs_in_a_session_that_recorded_no_environment() {
 /// declaration the code reads (another module's environment: `Real.termπ._closed_2`, read by a
 /// notation's compiled parser) reads it with an environment that holds it, one another session
 /// recorded, instead of raising `unknown declaration` (which no release build unwinds through
-/// compiled code: a session server aborted with every session it ran); its value is still the
+/// compiled code: the process aborted with every session it ran); its value is still the
 /// running session's.
 #[test]
 fn compiled_code_reads_a_declaration_its_sessions_environment_lacks() {

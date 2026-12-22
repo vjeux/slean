@@ -1,10 +1,8 @@
 //! spec 004 FR49: a run's whole process tree, as `/proc` shows it (Linux): its descendants and
-//! the process groups they lead. The session server a `lean` starts (spec 044 FR23) leads a group
-//! of its own and outlives the `lean` that started it, so the work it serves (its sessions) is
-//! found by its group, not by its parent.
+//! the process groups they lead. A process that leads a group of its own and outlives the one that
+//! started it is found by its group, not by its parent.
 
 use std::collections::{BTreeSet, HashMap};
-use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -221,23 +219,10 @@ pub fn ticks_per_second() -> f64 {
     100.0
 }
 
-/// Ends what a watched run started and left running: every session server whose socket is in
-/// `runtime` (the run's own `XDG_RUNTIME_DIR/slean`) is asked to shut down, then each of
-/// `groups` gets SIGTERM and, after 5 s, SIGKILL. Linux's, as the watched runs are (session
-/// servers and process groups being Unix's).
+/// Ends what a watched run started and left running: each of `groups` gets SIGTERM and, after 5 s,
+/// SIGKILL. Linux's, as the watched runs are (process groups being Unix's).
 #[cfg(target_os = "linux")]
-pub fn end(runtime: &Path, groups: &BTreeSet<i32>) {
-    use std::io::{BufRead, BufReader, Write};
-    for e in std::fs::read_dir(runtime).into_iter().flatten().flatten() {
-        let p = e.path();
-        if p.extension().is_some_and(|x| x == "sock")
-            && let Ok(mut c) = std::os::unix::net::UnixStream::connect(&p)
-        {
-            let _ = c.set_read_timeout(Some(Duration::from_secs(5)));
-            let _ = writeln!(c, "{{\"shutdown\": true}}");
-            let _ = BufReader::new(c).read_line(&mut String::new());
-        }
-    }
+pub fn end(groups: &BTreeSet<i32>) {
     use nix::sys::signal::{Signal, killpg};
     use nix::unistd::Pid;
     for &g in groups {
@@ -272,8 +257,8 @@ mod tests {
     }
 
     /// spec 004 FR49: a run's tree holds its descendants and the groups they lead, also once
-    /// their leader's parent is gone (the session server outlives the `lean` that started it, its
-    /// parent then the system's), and the processes those groups start. Positive control: a process of
+    /// their leader's parent is gone (a process that outlives the one that started it, its parent
+    /// then the system's), and the processes those groups start. Positive control: a process of
     /// another group that is no descendant is not in it.
     #[test]
     fn a_runs_tree_follows_the_groups_it_started() {

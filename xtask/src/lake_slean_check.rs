@@ -5823,9 +5823,6 @@ pub fn run(args: &Args) -> Result<(), String> {
     // `False` follows with no axiom.
     let own = scratch.join("own-process");
     let _ = std::fs::remove_dir_all(&own);
-    let runtime = std::env::temp_dir().join(format!("slean-lsc-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&runtime);
-    let _ = std::fs::create_dir_all(&runtime);
     let mut own_wrong = Vec::new();
     self::write(
         &own.join("lakefile.toml"),
@@ -5847,10 +5844,9 @@ pub fn run(args: &Args) -> Result<(), String> {
         "import Bg.Step\n\n#eval Bg.limit\n\ntheorem now : Bg.limit = 3 := Bg.limit_eq\n",
     )?;
     let cache = own.join("cache");
-    let (runtime_s, cache_s) = (runtime.to_string_lossy(), cache.to_string_lossy());
+    let cache_s = cache.to_string_lossy();
     let env = [
         ("LEAN_SYSROOT", sysroot.as_str()),
-        ("XDG_RUNTIME_DIR", runtime_s.as_ref()),
         ("XDG_CACHE_HOME", cache_s.as_ref()),
     ];
     let c = |args: &[&str]| run_in(&own, &lake, &[&["env", "lean"], args].concat(), &env);
@@ -5891,19 +5887,7 @@ pub fn run(args: &Args) -> Result<(), String> {
                 out.code, out.out, out.err
             ));
         }
-        // No run left a process to share.
-        let left: Vec<String> = std::fs::read_dir(runtime.join("slean"))
-            .map(|d| {
-                d.filter_map(Result::ok)
-                    .map(|e| e.file_name().to_string_lossy().into_owned())
-                    .collect()
-            })
-            .unwrap_or_default();
-        if !left.is_empty() {
-            own_wrong.push(format!("the runs left a server: {}", left.join(", ")));
-        }
     }
-    let _ = std::fs::remove_dir_all(&runtime);
     step(
         84,
         "a `lean` run reads what is built now, in a process of its own (spec 044 FR23)",

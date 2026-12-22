@@ -18,7 +18,7 @@ pub const USAGE: &str =
       hours (default 4) it also runs mathlib-modules --strict. Each cycle measures lean-bench's
       PERF_ITEMS (instructions:u and peak RSS) against the previous cycle and bisects an item over
       +5% instructions or +10% peak RSS (`--no-perf` skips it). Then the default-path canary (spec 004
-      FR49, `cargo xtask canary`: the session server on, each run watched whole), in the build's layout
+      FR49, `cargo xtask canary`: each run watched whole), in the build's layout
       and in the release's (lib/lean/core.slean, made from the build), against its last cycles, bisecting an item over +15% wall time or +20% whole-tree Pss_Anon (`--no-canary`
       skips it). Then the multi-session memory check (spec 004 FR52): lean-bench's 40-module
       lake-parallel built cold by the `--memcheck` toolchain, lake's in-process sessions on, failing on
@@ -289,8 +289,8 @@ fn outputs_differ(a: &Path, b: &Path) -> Vec<String> {
 }
 
 /// spec 004 FR59: each of a cycle's files ([`determinism_files`] of stdlib's Init and Std sources)
-/// compiled twice by the cycle's toolchain, in-process (a runtime and cache directory of its own
-/// each, the session server off), all at once, its outputs (`.olean` and its parts, `.ilean`, `.c`)
+/// compiled twice by the cycle's toolchain, in-process (a cache directory of its own each), all at
+/// once, its outputs (`.olean` and its parts, `.ilean`, `.c`)
 /// compared byte for byte. The files checked, and each that differed with the outputs that did.
 fn determinism_check(root: &Path, rotation: u64) -> Result<(Vec<String>, Vec<String>), String> {
     let src = root.join("stdlib/src");
@@ -335,9 +335,7 @@ fn determinism_check(root: &Path, rotation: u64) -> Result<(Vec<String>, Vec<Str
                         .arg("-c")
                         .arg(dir.join("out/m.c"))
                         .arg(src.join(f))
-                        .env("XDG_RUNTIME_DIR", dir.join("run"))
                         .env("XDG_CACHE_HOME", dir.join("cache"))
-                        .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
                         .env_remove("LEAN_PATH")
                         .current_dir(&dir)
                         .output()
@@ -2674,9 +2672,8 @@ fn release_layout(root: &Path) -> Result<std::path::PathBuf, String> {
 
 /// spec 004 FR49: the default-path canary ([`crate::canary`]) with the cycle's toolchain in
 /// `layout`, against the band of the last cycles' highs ([`band_check`]); each measurement's
-/// numbers are printed. The cycle's first measurement (returned) also holds the checks that need
-/// no history: a served program against its run by itself ([`crate::canary::parity`]) and, in the
-/// release layout, each program against its run in the build's layout (`build`,
+/// numbers are printed. The cycle's first measurement (returned) also holds the check that needs
+/// no history: in the release layout, each program against its run in the build's layout (`build`,
 /// [`crate::canary::layout_parity`]).
 fn canary_check(
     root: &Path,
@@ -2717,13 +2714,6 @@ fn canary_check(
     let first = first.take();
     let mut lines = vec![];
     if let Some(m) = &first {
-        let served = crate::canary::parity(m);
-        if !served.is_empty() {
-            lines.push(format!(
-                "post-merge: {head}: {name} parity: the default path costs more than a `lean` by itself: {}",
-                served.join("; ")
-            ));
-        }
         if let Some(b) = build {
             let packed = crate::canary::layout_parity(b, m);
             if !packed.is_empty() {
@@ -2851,7 +2841,6 @@ mod tests {
                 wall_s: 3.3004,
                 cpu_s: 12.0,
                 pss_anon_kb: 1000,
-                alone_wall_s: None,
             },
         )]);
         assert_eq!(
