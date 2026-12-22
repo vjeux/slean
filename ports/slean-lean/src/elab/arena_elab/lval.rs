@@ -9,8 +9,9 @@ use lean_types::lean::data::open_decl::OpenDecl;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::declaration::ConstantInfoView;
 
-static KIND_PROJ: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "proj"]));
-static KIND_PIPE_PROJ: LeanLazy<Name> =
+pub(super) static KIND_PROJ: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "proj"]));
+pub(super) static KIND_PIPE_PROJ: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "pipeProj"]));
 static KIND_FIELD_IDX: LeanLazy<Name> = LeanLazy::new(|| name_of(&["fieldIdx"]));
 static KIND_IDENT_PROJ: LeanLazy<Name> =
@@ -199,8 +200,8 @@ fn lower_head(
             other => (other, suffix),
         }));
     }
-    if !ctx.has_no_custom_term_elab(&kind) || kind == *KIND_EXPLICIT.get() {
-        // `elabAppFn`'s other cases: `@f`, `.f`, `_`, choice nodes, `f.{u}`.
+    if kind == *KIND_EXPLICIT.get() {
+        // `elabAppFn` takes `@f` apart itself; `elabTerm` does not elaborate it.
         return Ok(None);
     }
     // `elabTerm f none`.
