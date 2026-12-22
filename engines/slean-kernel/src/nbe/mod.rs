@@ -687,6 +687,8 @@ pub(crate) struct Vk<
     /// The native operations' verdicts, kept across sessions and, with the buffers, across checks
     /// (spec 014 FR63).
     verified: Option<prelude::Verified>,
+    /// Whether [`Vk::verify_builtins_first`] ran.
+    verified_first: bool,
     /// Tests: the native operations are the built-ins whatever their definitions.
     #[cfg(test)]
     trusted: bool,
@@ -1269,6 +1271,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             own_consts: FxHashMap::default(),
             builtins: None,
             verified: b.verified,
+            verified_first: false,
             #[cfg(test)]
             trusted: false,
             epoch: 0,
@@ -1354,6 +1357,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if self.used {
             self.reset_session();
         }
+        self.verify_builtins_first();
         self.used = true;
     }
 

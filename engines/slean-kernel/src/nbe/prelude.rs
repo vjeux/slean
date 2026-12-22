@@ -163,6 +163,17 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         b
     }
 
+    /// Checks the native operations' definitions before the worker's first check, in a session of its
+    /// own (spec 014 FR63, FR85): what it asks, Lean's kernel never does, and asked in the middle of
+    /// a declaration's check it would leave its reductions for that declaration's comparisons.
+    pub(super) fn verify_builtins_first(&mut self) {
+        if L::LOADS || std::mem::replace(&mut self.verified_first, true) {
+            return;
+        }
+        self.builtins();
+        self.reset_session();
+    }
+
     /// Tests: makes the operations of the built-ins' types native whatever their definitions.
     #[cfg(test)]
     pub(super) fn trust_builtins(&mut self) {
@@ -170,18 +181,17 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.builtins = None;
     }
 
-    /// The verdict of one check: `Some` when it settles the question (it holds, it fails, or it
-    /// rejects: the environment's terms say no), `None` when it ran out of steps or declined (no
-    /// verdict, which the next session may reach).
+    /// The verdict of one check: whether the operation is Lean's. One that rejects, declines or runs out
+    /// of its steps would again: the operation is not native. `None` when it was cancelled or put off
+    /// for its memory: no verdict, which the next session may reach.
     fn verdict(&mut self, f: impl FnOnce(&mut Self) -> R<bool>) -> Option<bool> {
         let eager = self.eager;
         let r = self.probe(BUDGET, f);
         self.eager = eager;
         match r {
             Ok(Some(ok)) => Some(ok),
-            Ok(None) => None,
-            Err(e) if e.failure == crate::error::Failure::Reject => Some(false),
-            Err(_) => None,
+            Err(e) if e.msg == super::CANCELLED || self.heavy_deferred.is_some() => None,
+            Ok(None) | Err(_) => Some(false),
         }
     }
 

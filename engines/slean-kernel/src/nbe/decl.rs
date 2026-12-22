@@ -1992,6 +1992,31 @@ mod tests {
         }
     }
 
+    /// spec 014 FR63, FR85: the native operations' definitions are checked before the worker's first
+    /// declaration, in a session of their own: a theorem that computes with them holds as many values
+    /// checked first as checked again.
+    #[test]
+    fn the_native_operations_are_checked_before_the_first_declaration() {
+        let z = include_bytes!("../../tests/data/bad-prelude/nat-native.ndjson.zst");
+        let text = zstd::decode_all(z.as_slice()).expect("decompress the export");
+        let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+        let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
+        let loading = crate::loader::Loading::new(crate::loader::NoLoader);
+        let mut w: Worker<'_> =
+            Worker::with_loader(&ex.store, &env, super::super::Buffers::small(), &loading);
+        let mut values = |k: usize| {
+            w.check(&ex.decls, k).expect("Lean's own prelude");
+            w.vk.vals.len()
+        };
+        let last = ex.decls.len() - 1;
+        let first = values(last);
+        assert_eq!(
+            first,
+            values(last),
+            "nothing of the operations' check stays"
+        );
+    }
+
     /// spec 014 FR85: every check and every query runs in a session of its own: nothing one learnt
     /// is there for the next.
     #[test]
