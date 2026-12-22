@@ -249,7 +249,6 @@ impl Workspace {
                 self.dir.join("cache").display().to_string(),
             ),
             ("SLEAN_CDN", "0".to_string()),
-            ("SLEAN_LAKE_SHARE", "0".to_string()),
         ]
         .into_iter()
         .map(|(k, v)| (k.to_string(), v))

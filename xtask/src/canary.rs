@@ -216,8 +216,7 @@ fn item_spec(
             slean_oracle::fetch::copy_tree(&bench.join("benchmarks/lake-parallel"), dir, &[])?;
             let mut s = clean_env(Spec::new(bin.join("lake"), dir));
             s.args = vec!["build".into()];
-            // A cold build: an empty artifact cache of its own (spec 031 FR105 would restore the
-            // last round's modules).
+            // A cold build: an empty artifact cache of its own.
             s.env.push((
                 "LAKE_CACHE_DIR".into(),
                 Some(dir.join(".lake-cache").into_os_string()),

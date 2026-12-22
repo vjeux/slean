@@ -28,7 +28,6 @@ pub mod module_misc;
 pub mod native_precompile;
 pub mod native_slean;
 pub mod package;
-pub(crate) mod path_free;
 pub mod red_aliases;
 pub mod red_args;
 pub mod register;

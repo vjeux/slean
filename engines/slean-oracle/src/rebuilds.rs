@@ -608,7 +608,6 @@ impl Side<'_> {
                 // A user's defaults: the caches the oracle turns off elsewhere are what is tested.
                 sl.apply_with(spec, form)
                     .env_remove("SLEAN_PROOF_CACHE")
-                    .env_remove("SLEAN_LAKE_SHARE")
                     .env("SLEAN_CDN", self.cdn.as_deref().unwrap_or("0"))
             }
             _ => spec,

@@ -859,7 +859,6 @@ pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
         Err(e) => return e,
     };
     let name = filename.str_bytes().unwrap_or_default();
-    // spec 031 FR105: a file read by a lake worker's run.
     let seen = if mode == 0 {
         crate::observe::open_read(name)
     } else {
@@ -1447,11 +1446,7 @@ pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
         value: found.as_ref().map(|v| v.as_encoded_bytes()),
     });
     match found {
-        Some(v) => {
-            // spec 031 FR105: a value a lake worker's run got.
-            crate::observe::value(&String::from_utf8_lossy(name), v.as_encoded_bytes());
-            Owned::some(Owned::string(v.as_encoded_bytes()))
-        }
+        Some(v) => Owned::some(Owned::string(v.as_encoded_bytes())),
         None => Owned::none(),
     }
 }
@@ -1672,8 +1667,6 @@ pub fn lean_io_app_path() -> Owned {
 #[abi(frame)]
 pub fn lean_io_current_dir() -> Owned {
     let seen = crate::observe::outside();
-    // spec 031 FR105: a lake worker's run asked where it runs.
-    crate::observe::current_dir();
     // spec 044 FR8: the bound session's own directory, once it set one
     match crate::session::getcwd() {
         Ok(p) => {
@@ -1883,8 +1876,6 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
                 let s = real.to_string_lossy().into_owned();
                 std::path::PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s))
             };
-            // spec 031 FR105: a value a lake worker's run got.
-            crate::observe::value("realPath", real.as_os_str().as_encoded_bytes());
             seen.is(|| Event::RealPath {
                 path: name.str_bytes().unwrap_or_default(),
                 real: Some(real.as_os_str().as_encoded_bytes()),
@@ -1908,7 +1899,6 @@ pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
         Ok(path) => path,
         Err(e) => return e,
     };
-    // spec 031 FR105: a directory a lake worker's run listed reads its entries.
     let seen = crate::observe::open_read(dirname.str_bytes().unwrap_or_default());
     let observing = slean_base::observe::on();
     if observing {
