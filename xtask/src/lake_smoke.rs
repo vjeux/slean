@@ -4,6 +4,7 @@
 //! Expr row 1 invalid reference" broke every run of the toolchain, which no type-check sees, and
 //! held three lanes for 40 minutes after it landed).
 
+use slean_oracle::toolchain::users_command;
 use std::path::Path;
 use std::process::Command;
 use std::time::Instant;
@@ -57,14 +58,12 @@ fn smoke(root: &Path) -> Result<(), String> {
     )))
     .map_err(|e| format!("lake-smoke: PATH: {e}"))?;
     let lake = |dir: &Path, args: &[&str]| -> Result<String, String> {
-        let o = Command::new(bin.join("lake"))
+        let o = users_command(bin.join("lake"))
             .args(args)
             .current_dir(dir)
             .env("PATH", &path)
             .env("XDG_CACHE_HOME", scratch.join("cache"))
             .env("LAKE_CACHE_DIR", scratch.join("lake-cache"))
-            .env_remove("LEAN_PATH")
-            .env_remove("ELAN_TOOLCHAIN")
             .output()
             .map_err(|e| format!("lake-smoke: lake {}: {e}", args.join(" ")))?;
         let text =
@@ -84,6 +83,10 @@ fn smoke(root: &Path) -> Result<(), String> {
     lake(&scratch, &["new", "smoke"])?;
     let pkg = scratch.join("smoke");
     lake(&pkg, &["build"])?;
+    of_the_toolchain(
+        &lake(&pkg, &["env", "printenv", "LEAN_SYSROOT"])?,
+        &root.join("target/slean-toolchain"),
+    )?;
     greeted(&lake(&pkg, &["exe", "smoke"])?)?;
     eprintln!(
         "pre-push: lake-smoke passed in {:.1} s (spec 004 FR53)",
@@ -111,6 +114,26 @@ fn lower_this_threads_priority() {
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .status();
+}
+
+/// The toolchain whose library Lake gave the package's `lean` (`used`, as `lake env` prints it) is the
+/// one the check is of. Dec 21: the lander's own `LEAN_SYSROOT`, stock Lean's for the tests that
+/// compare with it, reached this check's `lake`, which built the package on stock Lean's library
+/// and passed, while every new package failed with slean's.
+fn of_the_toolchain(used: &str, toolchain: &Path) -> Result<(), String> {
+    let real = |p: &Path| {
+        p.canonicalize()
+            .map_err(|e| format!("{}: {e}", p.display()))
+    };
+    let used = Path::new(used.trim());
+    if real(used)? == real(toolchain)? {
+        return Ok(());
+    }
+    Err(format!(
+        "lake-smoke: Lake built the package with the library of {}, not of {}: this checked nothing of it",
+        used.display(),
+        toolchain.display()
+    ))
 }
 
 /// The executable's output holds its greeting.
@@ -143,6 +166,21 @@ mod tests {
         let e = greeted("INTERNAL PANIC: pack Expr row 1 invalid reference").unwrap_err();
         assert!(e.contains("invalid reference"), "{e}");
         assert!(greeted("").is_err());
+    }
+
+    /// spec 004 FR53: a package built with another toolchain's library is no check of this one.
+    #[test]
+    fn the_smoke_package_is_built_with_the_toolchains_library() {
+        let dir = std::env::temp_dir().join(format!("slean-smoke-{}", std::process::id()));
+        let (own, other) = (dir.join("own"), dir.join("other"));
+        for d in [&own, &other] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        assert!(of_the_toolchain(&format!("{}\n", own.display()), &own).is_ok());
+        let e = of_the_toolchain(&other.display().to_string(), &own).unwrap_err();
+        assert!(e.contains("checked nothing"), "{e}");
+        assert!(of_the_toolchain("", &own).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 004 FR19: the smoke check's thread lowers its own priority to niceness 5, which the
