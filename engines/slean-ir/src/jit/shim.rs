@@ -222,6 +222,9 @@ pub fn build(
     build_for(&undefined, &what, search_path, cache, has, key, None)
 }
 
+/// What the name of an executable's shim starts with (its key follows, [`shim_name`]).
+pub const EXE_SHIM: &str = "SleanExeShim";
+
 /// The name an executable's shim gives its module initializer, which slean's `lean_initialize`
 /// runs once Lean is initialized (spec 035 FR10).
 pub const EXE_SHIM_INIT: &str = "slean_exe_shim_initialize";
@@ -309,7 +312,7 @@ fn build_for(
     exe: Option<&[String]>,
 ) -> Result<Option<(PathBuf, Name)>, String> {
     let prefix = if exe.is_some() {
-        "SleanExeShim"
+        EXE_SHIM
     } else {
         "SleanPluginShim"
     };

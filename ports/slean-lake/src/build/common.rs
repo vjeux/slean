@@ -804,6 +804,26 @@ fn set_read_only(file: &FilePath, exe: bool) -> Result<(), IoError> {
     chmod(file, (f << 6) | (f << 3) | f).map(|_| ())
 }
 
+/// spec 031 FR126: the file whose being there says that `file` is: of a program (`exe`), the library
+/// of slean's that it needs to start and does not find, if there is one; else `file` itself.
+fn needed_file(file: &FilePath, exe: bool) -> FilePath {
+    if !exe {
+        return file.clone();
+    }
+    match slean_ir::exe_link::lacks(std::path::Path::new(&path_string(file))) {
+        Some(library) => path(&library.to_string_lossy()),
+        None => file.clone(),
+    }
+}
+
+/// spec 031 FR126: puts the shims of the program `from`, which are beside it, beside its copy `to`.
+fn copy_shims(from: &FilePath, to: &FilePath) -> Result<(), IoError> {
+    let (from, to) = (path_string(from), path_string(to));
+    let dir = std::path::Path::new(&to).parent().unwrap_or("".as_ref());
+    slean_ir::exe_link::copy_shims(std::path::Path::new(&from), dir)
+        .map_err(|e| IoError::user_error(LString::new(&e)))
+}
+
 pub(crate) fn artifact(descr: Obj, p: FilePath, name: LString, mtime: Obj) -> Obj {
     Obj::new_ctor(0, [descr, p.into_obj(), name.into_obj(), mtime], 0).finish()
 }
@@ -885,6 +905,9 @@ fn save_artifact_core(
         }
     }
     set_read_only(&cache_file, !text && exe)?;
+    if exe {
+        copy_shims(file, &cache_file)?;
+    }
     write_file_hash(file.clone(), hash)?;
     let mtime = trace::get_file_m_time(&cache_file)?;
     let p = if use_local { file.clone() } else { cache_file };
@@ -898,7 +921,8 @@ fn save_artifact_core(
 
 /// `Lake.Cache.saveArtifact cache file ext text exe useLocalFile`: the file's content in the
 /// cache's artifact directory (text normalized to LF, binaries hard-linked when possible), both
-/// marked read-only, its hash written beside it.
+/// marked read-only, its hash written beside it. A program's shims are saved with it (spec 031
+/// FR126).
 #[lean_obj::lean_export("Lake.Cache.saveArtifact", io, boxed)]
 pub fn save_artifact(
     cache: Obj,
@@ -936,18 +960,23 @@ pub fn compute_artifact(
 }
 
 /// `Lake.restoreArtifact file art exe`: hard-link (else copy) the cached artifact to `file` when
-/// it is missing, then use the local file.
+/// it is missing, then use the local file. A program is restored with its shims, and in the place of
+/// one that lacks a library (spec 031 FR126).
 #[lean_obj::lean_export("Lake.restoreArtifact", world, boxed)]
 pub fn restore_artifact(file: FilePath, art: Obj, exe: bool, log: Obj) -> Obj {
     let mut log = Log::of(log);
     let r = (|| {
         let art_path = FilePath::cast_ref(field(&art, 1)).clone();
-        if !slean_init::system::init::system::io::path_exists(&file) {
+        if !slean_init::system::init::system::io::path_exists(&needed_file(&file, exe)) {
             log.push(
                 TRACE,
                 &format!("found artifact in cache: {}", path_string(&art_path)),
             );
             log.io(create_parent_dirs(file.clone()))?;
+            if exe {
+                log.io(copy_shims(&art_path, &file))?;
+                log.io(crate::util::io::remove_file_if_exists(&file))?;
+            }
             match lean_types::externs::init::system::io::hard_link(&art_path, &file) {
                 Err(e) => {
                     let msg = slean_init::system::init::system::io_error::to_string(e);
@@ -1462,8 +1491,28 @@ pub(crate) fn build_file_prime_in(
 // ----- Resolving artifacts in the Lake cache (downloading them from their cache service).
 
 /// `resolveArtifact descr service? scope? exe` within a running `JobM` port. An `Artifact` holds
-/// its `descr`, `path`, `name` (the path's string by default) and `mtime`.
+/// its `descr`, `path`, `name` (the path's string by default) and `mtime`. A program that lacks a
+/// library of slean's is not found (spec 031 FR126).
 pub(crate) fn resolve_artifact_in(
+    m: &mut JobM<'_>,
+    descr: Obj,
+    service_q: &LOption<Obj>,
+    scope_q: &LOption<Obj>,
+    exe: bool,
+) -> Result<Obj, Failed> {
+    let art = resolve_file_in(m, descr, service_q, scope_q, exe)?;
+    let needed = needed_file(FilePath::cast_ref(field(&art, 1)), exe);
+    if !slean_init::system::init::system::io::path_exists(&needed) {
+        return Err(m.log.error(&format!(
+            "artifact not found in cache:\n  {}",
+            path_string(&needed)
+        )));
+    }
+    Ok(art)
+}
+
+/// [`resolve_artifact_in`]'s file, found in the cache or downloaded.
+fn resolve_file_in(
     m: &mut JobM<'_>,
     descr: Obj,
     service_q: &LOption<Obj>,
@@ -1859,7 +1908,7 @@ pub(crate) fn build_file_artifact_in(
     build: Obj,
     old: &lean_types::init::system::io::SystemTime,
 ) -> Result<Obj, Failed> {
-    let (ce, gm) = file_instances();
+    let (ce, gm) = file_instances(false);
     let (built, build) = (
         lean_obj::Shared::new(file.clone()),
         lean_obj::Shared::new(build),
@@ -1914,19 +1963,20 @@ pub(crate) fn replay_cached_in(m: &mut JobM<'_>, input_hash: u64, saved: &Obj) -
     false
 }
 
-/// A file's `CheckExists` (`pathExists`) and `GetMTime` (`getFileMTime`) instances.
-fn file_instances() -> (Obj, Obj) {
-    let ce = Closure::from_fn(2, |args| {
-        let p = FilePath::cast_ref(&args[0]);
+/// A file's `CheckExists` (`pathExists`) and `GetMTime` (`getFileMTime`) instances, a program's
+/// (`exe`) those of the file [`needed_file`] gives.
+fn file_instances(exe: bool) -> (Obj, Obj) {
+    let ce = Closure::from_fn(2, move |args| {
+        let p = needed_file(FilePath::cast_ref(&args[0]), exe);
         Obj::boxed(usize::from(
-            slean_init::system::init::system::io::path_exists(p),
+            slean_init::system::init::system::io::path_exists(&p),
         ))
     })
     .into_obj();
-    let gm = Closure::from_fn(2, |args| {
-        let p = FilePath::cast_ref(&args[0]);
+    let gm = Closure::from_fn(2, move |args| {
+        let p = needed_file(FilePath::cast_ref(&args[0]), exe);
         lean_obj::closure::est_out(
-            trace::get_file_m_time(p)
+            trace::get_file_m_time(&p)
                 .map(|t| t.into_obj())
                 .map_err(|e| e.into_obj()),
         )
@@ -1993,7 +2043,7 @@ fn build_artifact_in(
         adopt_log(m, r)?
     };
     let old = SystemTime::cast_ref(trace::fields(&dep_trace).2).clone();
-    let (ce, gm) = file_instances();
+    let (ce, gm) = file_instances(exe);
     let file_obj = file.clone().into_obj();
     // `doBuild`: the build action that removes the file, builds it and clears its cached hash, then
     // computes its artifact (v4.37: the trace file is removed by `buildAction` itself, before the
@@ -3228,7 +3278,7 @@ pub(crate) fn restore_all_artifacts(m: &JobM<'_>, pkg: &Obj) -> bool {
 
 /// A file's `CheckExists` and `GetMTime` instances, for ports in other files.
 pub(crate) fn file_instances_pub() -> (Obj, Obj) {
-    file_instances()
+    file_instances(false)
 }
 
 /// `ST.Prim.Ref.take`.
