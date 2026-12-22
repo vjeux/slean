@@ -5951,78 +5951,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         exit_wrong.is_empty(),
         exit_wrong.join("\n"),
     );
-    // 89. A package configuration elaborated in one workspace is taken by a fresh one with the
-    // same trace (spec 031 FR120): the second workspace's `lakefile.olean` holds the bytes the
-    // cache keeps, in a file of its own written by that run (not a link keeping the cache's
-    // modification time), and both print what Lake's own configuration prints, the elaboration's
-    // warning (its file the workspace's own) included. Red first: every fresh workspace elaborated its
-    // configuration again (Mathlib's and ProofWidgets' 1.27 s of a cold `lake env true`).
-    let cfgs = scratch.join("shared-config");
-    let _ = std::fs::remove_dir_all(&cfgs);
-    let cfg_xdg = cfgs.join("xdg").to_string_lossy().into_owned();
-    let lakefile = "import Lake\nopen Lake DSL\n\npackage c\n\ndef unused (x : Nat) : Nat := 1\n\nlean_lib C\n";
-    let mut cfg_wrong = Vec::new();
-    let mut outs = Vec::new();
-    let mut second_start = std::time::SystemTime::now();
-    for name in ["one", "two"] {
-        second_start = std::time::SystemTime::now();
-        // (Each in a directory of its own: outputs are compared with that directory as `<ws>`.)
-        let (ws, own_ws) = (
-            cfgs.join(name).join("w"),
-            cfgs.join(format!("{name}-own")).join("w"),
-        );
-        for w in [&ws, &own_ws] {
-            self::write(&w.join("lakefile.lean"), lakefile)?;
-            self::write(&w.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
-            self::write(&w.join("C.lean"), "def c := 1\n")?;
-        }
-        let ours = run_in(
-            &ws,
-            &lake,
-            &["env", "true"],
-            &[("XDG_CACHE_HOME", cfg_xdg.as_str())],
-        )?;
-        let own = run_in(&own_ws, &lake, &["env", "true"], &[REFERENCE])?;
-        if comparable(&ours, &ws) != comparable(&own, &own_ws)
-            || !ours.err.contains("lakefile.lean:6:12")
-        {
-            cfg_wrong.push(format!(
-                "{name}: slean's\n{}{}\nLake's own\n{}{}",
-                ours.out, ours.err, own.out, own.err
-            ));
-        }
-        outs.push(ws);
-    }
-    {
-        let kept: Vec<PathBuf> = std::fs::read_dir(Path::new(&cfg_xdg).join("slean/lake-config"))
-            .map(|rd| {
-                rd.filter_map(|e| e.ok().map(|e| e.path()))
-                    .filter(|p| p.extension().is_some_and(|x| x == "olean"))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let two = outs[1].join(".lake/config/0/lakefile.olean");
-        let bytes = |p: &Path| std::fs::read(p).ok();
-        let written = std::fs::metadata(&two)
-            .and_then(|m| m.modified())
-            .is_ok_and(|t| t >= second_start);
-        if kept.len() != 1 || bytes(&kept[0]).is_none() || bytes(&kept[0]) != bytes(&two) {
-            cfg_wrong.push(format!(
-                "the second workspace's configuration is not the one kept: kept {kept:?}"
-            ));
-        } else if !written {
-            cfg_wrong.push(
-                "the second workspace's configuration was not written by its run (a link keeps \
-                 the cache's modification time)"
-                    .to_string(),
-            );
-        }
-    }
+    // 89. Each workspace elaborates its own configuration (spec 031 FR120): see
+    // [`configurations_of_their_workspaces`].
+    let own_configs =
+        configurations_of_their_workspaces(&scratch.join("configurations"), &lake, native_env[0])?;
     step(
         89,
-        "a configuration elaborated once is taken by a fresh workspace (FR120)",
-        cfg_wrong.is_empty(),
-        cfg_wrong.join("\n"),
+        "each workspace elaborates its own configuration, as stock Lake (FR120)",
+        own_configs.is_empty(),
+        own_configs.join("\n"),
     );
     // 90. A package's ahead-of-time library is what is built now (spec 015 FR4, FR37): a workspace
     // requiring `dep` (a dependency is what makes `lake` link a library) whose module holds
@@ -6261,6 +6198,86 @@ fn checkouts_share_nothing(
         if !cached.is_empty() {
             wrong.push(format!("{side}'s artifact cache holds {cached:?}"));
         }
+    }
+    Ok(wrong)
+}
+
+/// Step 89 (spec 031 FR120): a workspace's configuration is elaborated in it, as stock Lake's. One
+/// `lakefile.lean`, whose elaboration reads an environment variable and looks for a file, in two
+/// workspaces that differ in both; then in the first again with the variable changed, and with it
+/// changed and `-R`. What a script prints of the two values after each run, and the elaboration's
+/// warning, against stock Lake's. What differs.
+///
+/// Red first: slean kept a configuration's elaboration in its cache for every other workspace with
+/// the same file, and the second workspace got the first one's values.
+fn configurations_of_their_workspaces(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let lakefile = r#"import Lake
+open System Lake DSL
+open Lean Elab Term
+
+elab "variable%" : term => do
+  return mkStrLit ((← IO.getEnv "LAKE_CHECK_VAR").getD "unset")
+elab "file%" : term => do
+  return toExpr (← System.FilePath.pathExists "flag.txt")
+
+package c
+
+def value : String := variable%
+def there : Bool := file%
+def unused (x : Nat) : Nat := 1
+
+script values do
+  IO.println s!"{value} {there}"
+  return 0
+"#;
+    let mut ran = Vec::new();
+    for side in ["slean", "stock"] {
+        let base = scratch.join(side);
+        let _ = std::fs::remove_dir_all(&base);
+        let cache = base.join("xdg").to_string_lossy().into_owned();
+        for name in ["one", "two"] {
+            let w = base.join(name).join("w");
+            write(&w.join("lakefile.lean"), lakefile)?;
+            write(&w.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        }
+        write(&base.join("two/w/flag.txt"), "")?;
+        let mut outs = Vec::new();
+        for (name, value, args) in [
+            ("one", "first", &["script", "run", "values"][..]),
+            ("two", "second", &["script", "run", "values"]),
+            ("one", "changed", &["script", "run", "values"]),
+            ("one", "changed", &["-R", "script", "run", "values"]),
+        ] {
+            let w = base.join(name).join("w");
+            let mut env = vec![
+                sysroot,
+                ("XDG_CACHE_HOME", cache.as_str()),
+                ("LAKE_CHECK_VAR", value),
+            ];
+            if side == "stock" {
+                env.push(REFERENCE);
+            }
+            let o = run_in(&w, lake, args, &env)?;
+            outs.push((name, value, args[0], without_durations(&o, &w)));
+        }
+        ran.push(outs);
+    }
+    let (slean, stock) = (&ran[0], &ran[1]);
+    let mut wrong: Vec<String> = slean
+        .iter()
+        .zip(stock)
+        .filter(|(a, b)| a != b)
+        .map(|(a, b)| format!("slean {a:?}, stock Lake {b:?}"))
+        .collect();
+    let says = |i: usize, what: &str| stock[i].3.1.contains(what) || stock[i].3.2.contains(what);
+    if !(says(0, "first false") && says(1, "second true") && says(3, "changed false")) {
+        wrong.push(format!(
+            "stock Lake's own values are not the workspaces': {stock:?}"
+        ));
     }
     Ok(wrong)
 }
