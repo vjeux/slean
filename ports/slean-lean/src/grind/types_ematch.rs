@@ -70,7 +70,9 @@ pub fn mark_theorem_instance(
     proof: Expr,
     assignment: LArray<Expr>,
 ) -> Res<bool> {
-    Ok(crate::grind::egraph_store::mark_theorem_instance(g, proof, assignment).unwrap_or(true))
+    Ok(crate::grind::egraph_store::mark_theorem_instance(
+        g, proof, assignment,
+    ))
 }
 
 /// `activateNextGuard thm guards generation`: the guards internalized in turn until one is not

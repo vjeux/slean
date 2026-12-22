@@ -5,12 +5,11 @@
 //!
 //! Safe code over lean-types handles and lean-containers; entries from export!.
 
-use crate::grind::goal_types::{goal_get_enode_q, goal_get_generation};
+use crate::grind::egraph_store::{EGraphSlot, with_egraph_ref};
 use crate::grind::handles::{Res, trace_goal};
 use crate::m;
 use crate::name;
 use lean_obj::{Nat, Obj, Value};
-use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
@@ -21,6 +20,7 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
+use slean_meta_arena::grind::NodeId;
 use slean_rt::containers::Key;
 use slean_rt::containers::key::KeyOps;
 use slean_rt::containers::{HashMapExt, PersistentArrayExt, PersistentHashSetExt};
@@ -226,58 +226,44 @@ pub fn add_lookahead_candidate(g: &mut GoalM<'_>, sinfo: SplitInfo) -> Res<()> {
     update_split_arg_pos_map(g, &sinfo)
 }
 
-/// The class of `e` from `e` around its `next` ring (`Goal.getEqc.go`).
-fn eqc_of(goal: &Goal, e: &Expr) -> Vec<Expr> {
-    if let Some(v) = crate::grind::egraph_store::with_egraph_ref(goal, |eg| {
-        let Some(start) = eg.core.find(e.as_obj().addr()) else {
-            return Vec::new();
-        };
-        let mut ids = Vec::new();
-        eg.core.eqc_members(start, &mut ids);
-        ids.into_iter()
-            .map(|id| eg.exprs[id.0 as usize].clone())
-            .collect()
-    }) {
-        return v;
+/// The class of the node `id` from there around its `next` ring (`Goal.getEqc.go`), sorted if asked:
+/// by generation, then `Expr.lt`, a strict total order on its terms, so any sort gives `qsort`'s
+/// result.
+fn class_from(eg: &EGraphSlot, id: NodeId, sort: bool) -> Vec<(u64, &Expr)> {
+    let mut ids = Vec::new();
+    eg.core.eqc_members(id, &mut ids);
+    let with_generation = |id: NodeId| (eg.core.node(id).generation, &eg.exprs[id.0 as usize]);
+    let mut class: Vec<_> = ids.into_iter().map(with_generation).collect();
+    if sort {
+        class.sort_by(by_generation);
     }
-    let mut acc = Vec::new();
-    let mut cur = e.clone();
-    loop {
-        let Some(n) = goal_get_enode_q(goal, &cur).get().cloned() else {
-            return acc;
-        };
-        acc.push(cur.clone());
-        let next = n.next().clone();
-        if next.ptr_eq(e) {
-            return acc;
-        }
-        cur = next;
-    }
+    class
 }
 
-/// By generation, then `Expr.lt`, as `Goal.getEqc`'s sort compares (a strict total order on the
-/// distinct terms of a class, so any sort gives `qsort`'s result).
-fn gen_lt(goal: &Goal, a: &Expr, b: &Expr) -> std::cmp::Ordering {
-    let (g1, g2) = (goal_get_generation(goal, a), goal_get_generation(goal, b));
-    if g1 != g2 {
-        return g1.cmp(&g2);
-    }
-    if slean_leanobj::expr_lt::lt(a, b) {
-        std::cmp::Ordering::Less
-    } else if slean_leanobj::expr_lt::lt(b, a) {
-        std::cmp::Ordering::Greater
-    } else {
-        std::cmp::Ordering::Equal
-    }
+/// The order of `Goal.getEqc`'s sort.
+fn by_generation(a: &(u64, &Expr), b: &(u64, &Expr)) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    a.0.cmp(&b.0).then_with(|| {
+        if slean_leanobj::expr_lt::lt(a.1, b.1) {
+            Ordering::Less
+        } else if slean_leanobj::expr_lt::lt(b.1, a.1) {
+            Ordering::Greater
+        } else {
+            Ordering::Equal
+        }
+    })
+}
+
+fn terms_of(class: Vec<(u64, &Expr)>) -> List<Expr> {
+    List::from_vec(class.into_iter().map(|(_, e)| e.clone()).collect())
 }
 
 /// `Goal.getEqc goal e sort`.
 pub fn goal_get_eqc(goal: &Goal, e: &Expr, sort: bool) -> List<Expr> {
-    let mut eqc = eqc_of(goal, e);
-    if sort {
-        eqc.sort_by(|a, b| gen_lt(goal, a, b));
-    }
-    List::from_vec(eqc)
+    with_egraph_ref(goal, |eg| match eg.core.find(e.as_obj().addr()) {
+        Some(id) => terms_of(class_from(eg, id, sort)),
+        None => List::nil(),
+    })
 }
 
 /// `getEqc e sort`.
@@ -288,74 +274,14 @@ pub fn get_eqc(g: &mut GoalM<'_>, e: &Expr, sort: bool) -> Res<List<Expr>> {
 /// `Goal.getEqcs goal sort`: every class, from its root, in `exprs` order (by generation and
 /// `Expr.lt` of its first element when sorted).
 pub fn goal_get_eqcs(goal: &Goal, sort: bool) -> List<List<Expr>> {
-    let mut r: Vec<Vec<Expr>> = if let Some(classes) =
-        crate::grind::egraph_store::with_egraph_ref(goal, |eg| {
-            let cmp_id = |a: &slean_meta_arena::grind::NodeId,
-                          b: &slean_meta_arena::grind::NodeId| {
-                let ga = eg.core.node(*a).generation;
-                let gb = eg.core.node(*b).generation;
-                if ga != gb {
-                    return ga.cmp(&gb);
-                }
-                let ea = &eg.exprs[a.0 as usize];
-                let eb = &eg.exprs[b.0 as usize];
-                if slean_leanobj::expr_lt::lt(ea, eb) {
-                    std::cmp::Ordering::Less
-                } else if slean_leanobj::expr_lt::lt(eb, ea) {
-                    std::cmp::Ordering::Greater
-                } else {
-                    std::cmp::Ordering::Equal
-                }
-            };
-            let mut out: Vec<Vec<slean_meta_arena::grind::NodeId>> = Vec::new();
-            for i in 0..eg.core.nodes.len() {
-                let id = slean_meta_arena::grind::NodeId(i as u32);
-                if eg.core.is_root(id) {
-                    let mut ids = Vec::new();
-                    eg.core.eqc_members(id, &mut ids);
-                    if sort {
-                        ids.sort_by(&cmp_id);
-                    }
-                    out.push(ids);
-                }
-            }
-            if sort {
-                out.sort_by(|a, b| cmp_id(&a[0], &b[0]));
-            }
-            out.into_iter()
-                .map(|ids| {
-                    ids.into_iter()
-                        .map(|m| eg.exprs[m.0 as usize].clone())
-                        .collect::<Vec<Expr>>()
-                })
-                .collect::<Vec<Vec<Expr>>>()
-        }) {
-        return List::from_vec(classes.into_iter().map(List::from_vec).collect());
-    } else {
-        let exprs: Vec<Expr> = PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs())
-            .foldl(Vec::new(), |mut v, e| {
-                v.push(e.clone());
-                v
-            });
-        let mut out: Vec<Vec<Expr>> = Vec::new();
-        for e in exprs {
-            let Some(n) = goal_get_enode_q(goal, &e).get().cloned() else {
-                continue;
-            };
-            if n.self_().ptr_eq(n.root()) {
-                let mut eqc = eqc_of(goal, n.self_());
-                if sort {
-                    eqc.sort_by(|a, b| gen_lt(goal, a, b));
-                }
-                out.push(eqc);
-            }
+    with_egraph_ref(goal, |eg| {
+        let roots = eg.core.listed().filter(|&id| eg.core.is_root(id));
+        let mut classes: Vec<_> = roots.map(|id| class_from(eg, id, sort)).collect();
+        if sort {
+            classes.sort_by(|a, b| by_generation(&a[0], &b[0]));
         }
-        out
-    };
-    if sort {
-        r.sort_by(|a, b| gen_lt(goal, &a[0], &b[0]));
-    }
-    List::from_vec(r.into_iter().map(List::from_vec).collect())
+        List::from_vec(classes.into_iter().map(terms_of).collect())
+    })
 }
 
 /// `getEqcs`.

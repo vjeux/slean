@@ -302,7 +302,7 @@ pub fn check_proofs(g: &mut GoalM<'_>) -> Res<()> {
 /// lookup with its own key.
 pub fn check_congr_table(g: &mut GoalM<'_>) -> Res<()> {
     const D: &str = "Lean.Meta.Grind.checkCongrTable";
-    let keys: Vec<Expr> = crate::grind::egraph_store::goal_congr_table_exprs(g).unwrap_or_default();
+    let keys = crate::grind::egraph_store::goal_congr_table_exprs(g);
     for e in keys {
         let c = is_congr_root(g, &e)?;
         check(c, D, 131, 4, "(← isCongrRoot e)\n    ");

@@ -1908,6 +1908,9 @@ pub fn install() {
     slean_lean::env::environment::raw_fields::set_watch(watch_environment_fields);
     // spec 044 FR19: a base's walk tells a stub closure's context from what its code receives
     slean_lean::env::session_base::set_stub_test(slean_ir::interp::is_stub_fn);
+    // spec 003 FR27: `grind`'s goals, and a stub is code of Lean's to them
+    lean_obj::states::set_stub_test(slean_ir::interp::is_stub_fn);
+    slean_lean::grind::goal_fields::register_states();
 }
 
 /// spec 043 FR20: has slean-ir tell slean-lean of the reads that `raw_fields` records. Code compiled

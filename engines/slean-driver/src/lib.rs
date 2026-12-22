@@ -115,8 +115,9 @@ fn started_as_repl(args: &[std::ffi::OsString]) -> bool {
 
 /// spec 035 FR10: what a program linked against slean's `libleanshared` needs of [`main`]'s setup
 /// before Lean runs in it (slean's `lean_initialize` calls it through the binary's export
-/// `slean_library_setup`): the module lookups of a natively held core, the panic hook, and the
-/// interpreter for `init!` constants. Once per process.
+/// `slean_library_setup`): the module lookups of a natively held core, the panic hook, the
+/// interpreter for `init!` constants, and how `grind`'s goals pass between slean's code and the
+/// program's (spec 003 FR27). Once per process.
 pub fn library_setup() {
     static ONCE: slean_base::sync::Once = slean_base::sync::Once::new();
     ONCE.call_once(|| {
@@ -124,6 +125,8 @@ pub fn library_setup() {
         slean_base::panic::install_hook();
         slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
         slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
+        lean_obj::states::set_stub_test(slean_ir::interp::is_stub_fn);
+        slean_lean::grind::goal_fields::register_states();
         // spec 035 FR33: the rest of `Lean` waits for the program's first use of it (not in slean's
         // own binary, which exports this setup too: its `lean`, `lake` and servers initialize as
         // before, the watchdog by its own initializer).

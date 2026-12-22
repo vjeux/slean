@@ -37,10 +37,6 @@ name! {
     CLS_EMATCH = "grind.ematch",
 }
 
-fn indices_found_contains(g: &mut GoalM<'_>, sym: &HeadIndex) -> bool {
-    crate::grind::egraph_store::indices_found_contains(g, sym).unwrap_or(false)
-}
-
 /// `internalizePattern pattern generation origin` (private): the ground subterms of a pattern
 /// preprocessed and internalized (their universe parameters made fresh for a declaration's
 /// theorem instead).
@@ -214,7 +210,7 @@ fn activate_theorem_patterns(g: &mut GoalM<'_>, decl_name: &Name, generation: &N
         let syms: Vec<HeadIndex> = thm.symbols().iter().cloned().collect();
         let mut kept = Vec::new();
         for sym in syms {
-            if !indices_found_contains(g, &sym) {
+            if !crate::grind::egraph_store::indices_found_contains(g, &sym) {
                 kept.push(sym);
             }
         }
@@ -366,7 +362,7 @@ fn activate_injective_theorems(g: &mut GoalM<'_>, decl_name: &Name, generation: 
         let syms: Vec<HeadIndex> = thm.symbols().iter().cloned().collect();
         let mut kept = Vec::new();
         for sym in syms {
-            if !indices_found_contains(g, &sym) {
+            if !crate::grind::egraph_store::indices_found_contains(g, &sym) {
                 kept.push(sym);
             }
         }
