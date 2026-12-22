@@ -1,7 +1,7 @@
 import Lean
 
 /-!
-spec 027 FR20, FR41, spec 023 FR84: the same questions while a metavariable (an expression, a type, a
+spec 027 FR20, FR41: the same questions while a metavariable (an expression, a type, a
 universe) is free or stands for one thing or another, the metavariable context going back between
 them: each answer is the one for what it stands for now, but where Meta's own caches, which stay in
 one Meta state, answer. The output is reference Lean's.

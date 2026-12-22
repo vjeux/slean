@@ -112,6 +112,8 @@ pub fn encode_mdata(m: &KVMap) -> Vec<u8> {
                 b.push(5);
                 put_var(&mut b, s.0 as u64);
             }
+            // A pack's terms are read from files, which have none.
+            DataValue::Kept(..) => unreachable!("metadata that only its reader has"),
         }
     }
     b
@@ -565,6 +567,7 @@ impl<E> IdMaps<'_, E> {
                                 mag: self.nat_value(mag)?,
                             },
                             DataValue::Syntax(x) => DataValue::Syntax((self.syntax)(x)?),
+                            DataValue::Kept(by, n) => DataValue::Kept(by, n),
                         },
                     ))
                 })

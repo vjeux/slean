@@ -15,6 +15,28 @@ use slean_meta_arena::simp::{OriginRef, SimpCand, SimpConfig, SimpHost, SimpThm,
 #[path = "simp_foreign.rs"]
 pub(crate) mod foreign;
 
+/// The `proc`s of a call's simprocs, each object once, numbered as the engine knows them.
+#[derive(Default)]
+struct Procs {
+    objs: Vec<Obj>,
+    at: FxHashMap<usize, u32>,
+}
+
+impl Procs {
+    fn number(&mut self, proc: &Obj) -> slean_meta_arena::simp::simproc::ProcRef {
+        let objs = &mut self.objs;
+        let k = *self.at.entry(proc.addr()).or_insert_with(|| {
+            objs.push(proc.clone());
+            objs.len() as u32 - 1
+        });
+        slean_meta_arena::simp::simproc::ProcRef(k)
+    }
+
+    fn get(&self, proc: slean_meta_arena::simp::simproc::ProcRef) -> Obj {
+        self.objs[proc.0 as usize].clone()
+    }
+}
+
 /// The state a `Simp.main` call started from.
 pub(crate) struct Before {
     mctx: lean_types::lean::metavar_context::MetavarContext,
@@ -109,8 +131,8 @@ pub(crate) struct SimpSeed {
     call: u64,
     /// The `SimpM` the call answers for, which the closures the engine hands terms to run in.
     reentry: Option<std::rc::Rc<foreign::Reentry>>,
-    /// The `proc` of each simproc a candidate search found, by name.
-    procs: FxHashMap<NameId, Obj>,
+    /// The `proc`s of the simprocs the candidate searches found.
+    procs: Procs,
     /// What the closures wrote into the `Simp.State` the engine shares with them, for the engine
     /// to take in ([`slean_meta_arena::simp::SimpHost::simp_imported`]).
     imported: Option<slean_meta_arena::simp::Imported>,
@@ -678,7 +700,7 @@ impl SimpHost for MetaCtx<'_> {
             return Ok(p);
         }
         // Metavariables, universe metavariables or metadata: the question's single decoder decodes
-        // the proof as it decoded the input (its metavariables and `_sleanKV` metadata registered
+        // the proof as it decoded the input (its metavariables and kept metadata registered
         // directly in `chk.ctx.dec`).
         let p = chk.ctx.dec.expr(&mut chk.st, thm.proof().as_obj());
         seed(chk).thm_proofs.insert(t.0, p);
@@ -869,12 +891,10 @@ impl SimpHost for MetaCtx<'_> {
             // `proc : Simproc ⊕ DSimproc`: `.inr` (tag 1) is a `DSimproc`.
             let dsimproc = entry.proc().as_obj().tag() == Some(1);
             let name = chk.ctx.name_id(&mut chk.st, &n);
-            seed(chk)
-                .procs
-                .entry(name)
-                .or_insert_with(|| entry.proc().as_obj().clone());
             out.push(slean_meta_arena::simp::simproc::SimprocCand {
                 name,
+                proc: seed(chk).procs.number(entry.proc().as_obj()),
+                own: crate::simp::simproc::own_simproc(entry.proc()),
                 extra,
                 erased: is_erased,
                 dsimproc,
@@ -1149,11 +1169,11 @@ impl SimpHost for MetaCtx<'_> {
 
     fn simp_foreign_simproc(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
-        n: NameId,
+        proc: slean_meta_arena::simp::simproc::ProcRef,
         e: ExprId,
         ctx: slean_meta_arena::simp::CallCtx,
     ) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
-        foreign::simproc(chk, n, e, ctx)
+        foreign::simproc(chk, proc, e, ctx)
     }
 
     fn simp_is_subobject_field(
@@ -1952,7 +1972,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             c.get()
         }),
         reentry: Some(reentry.clone()),
-        procs: FxHashMap::default(),
+        procs: Procs::default(),
         imported: None,
         mctx_scopes: Vec::new(),
     }));

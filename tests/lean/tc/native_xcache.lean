@@ -1,10 +1,7 @@
-/-! spec 023 FR84: a type class query whose metavariables are all of the current depth is keyed
-without them (universe ones as parameters, in the local variables' types too; expression ones as
-holes typed as their metavariables) and its answer outlives the command, as a query without
-metavariables' does in Lean; a search that ended stuck is kept too and ends stuck again. The
-answers here are Lean's: each header's default value is elaborated while `α : Type ?u`, so its
-query has a universe metavariable; `g` asks the same query over a type of another universe, `h` a
-query the same up to a variable's type, `k` one stuck on `?β` before `?β` is known. -/
+/-! spec 023 FR83: the same type class query in one declaration after another while its universes or terms are
+not known yet: each header's default value is elaborated while `α : Type ?u`, so its query has a universe
+metavariable; `g` asks the same query over a type of another universe, `h` a query the same up to a
+variable's type, `k` one stuck on `?β` before `?β` is known. The answers are Lean's. -/
 
 universe u v
 
@@ -35,8 +32,7 @@ def k (n : Nat) : String :=
 
 /-! A query stuck on a metavariable of type `Prop` (`Decidable ?p` meets `instDecidableTrue`
 before `?p` is known) and then, once `?p := a`, the same query on the local `a : Prop`, which has
-no metavariable (`Init.Classical`'s `not_not`): it finds the low-priority instance, as in Lean (a
-metavariable's variable in the normalized context is not a local's). -/
+no metavariable (`Init.Classical`'s `not_not`): it finds the low-priority instance, as in Lean. -/
 
 noncomputable instance (priority := low) propDecidableT (a : Prop) : Decidable a :=
   Classical.propDecidable a

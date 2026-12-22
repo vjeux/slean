@@ -13,6 +13,26 @@ use crate::offset::consume_mdata;
 use crate::simp_arith::{from_expr, gcd, int_ediv_emod, int_from_expr, int_to_expr, of_nat_value};
 use num_bigint::{BigInt, BigUint};
 
+/// A simproc's procedure, by the number its host gave it.
+#[derive(Clone, Copy, Debug)]
+pub struct ProcRef(pub u32);
+
+/// The engine's version of one of Lean's built-in simprocs ([`IMPLEMENTED`]). A candidate gets it from its host
+/// where its procedure is that simproc's function: a name doesn't say so, since a program can put a
+/// procedure of its own in a set under any.
+#[derive(Clone, Copy, Debug)]
+pub struct OwnSimproc(&'static str);
+
+impl OwnSimproc {
+    /// The engine's version of Lean's `decl`.
+    pub fn of(decl: &str) -> Option<OwnSimproc> {
+        IMPLEMENTED
+            .iter()
+            .find(|d| **d == decl)
+            .map(|d| OwnSimproc(d))
+    }
+}
+
 /// A simproc of the context's arrays that may run on a term (`getMatchWithExtra` on its
 /// discrimination tree): its declaration, its number of extra arguments, and whether the array
 /// erased it.
@@ -20,6 +40,10 @@ use num_bigint::{BigInt, BigUint};
 pub struct SimprocCand {
     /// `SimprocEntry.declName`
     pub name: NameId,
+    /// `SimprocEntry.proc`
+    pub proc: ProcRef,
+    /// The engine's version of `proc`, where it has one.
+    pub own: Option<OwnSimproc>,
     /// The number of arguments past the pattern's.
     pub extra: u32,
     /// The array's `erased` set holds it.
@@ -131,7 +155,7 @@ fn dsimproc_core<C: SimpHost>(
             }
             Ok(chk.st.mk_apps(r.expr, &extra))
         };
-        let step = match run(chk, s, c.name, f, true)? {
+        let step = match run(chk, s, c, f, true)? {
             Step::Continue(None) => continue,
             Step::Continue(Some(r)) => DStep::Continue(Some(of(chk, r)?)),
             Step::Visit(r) => DStep::Visit(of(chk, r)?),
@@ -183,7 +207,7 @@ fn simproc_try<C: SimpHost>(
         f = g;
     }
     extra.reverse();
-    let step = run(chk, s, c.name, f, false)?;
+    let step = run(chk, s, c, f, false)?;
     if extra.is_empty() {
         return Ok(step);
     }
@@ -200,8 +224,7 @@ fn done(e: ExprId) -> Step {
     Step::Done(Res::of(e))
 }
 
-/// The simprocs [`run`] implements: only Lean's built-in ones, whose names `simproc_decl` refuses to
-/// a package. Any other name may be a package's own.
+/// The simprocs of Lean's that [`run`] implements.
 const IMPLEMENTED: &[&str] = &[
     "Lean.Meta.Grind.Arith.normFieldInv",
     "dreduceIte",
@@ -317,17 +340,16 @@ const IMPLEMENTED: &[&str] = &[
     "List.reduceReplicate",
 ];
 
-/// The simproc `n` run by Lean in the context `ctx` where the engine's port stops short of Lean's
+/// The simproc `proc` run by Lean in the context `ctx` where the engine's port stops short of Lean's
 /// work ([`SimpHost::simp_foreign_simproc`]), declining `why` where it cannot be.
 fn lean_or_decline<C: SimpHost>(
     chk: &mut Checker<'_, C>,
-    n: &'static str,
+    proc: ProcRef,
     e: ExprId,
     ctx: super::CallCtx,
     why: &'static str,
 ) -> R<Step> {
-    let n = name(chk, n);
-    match C::simp_foreign_simproc(chk, n, e, ctx)? {
+    match C::simp_foreign_simproc(chk, proc, e, ctx)? {
         Some(step) => Ok(step),
         None => decline(why),
     }
@@ -340,6 +362,7 @@ fn lean_or_decline<C: SimpHost>(
 /// characteristic zero).
 fn norm_field_inv<C: SimpHost>(
     chk: &mut Checker<'_, C>,
+    proc: ProcRef,
     e: ExprId,
     ctx: super::CallCtx,
 ) -> R<Step> {
@@ -369,7 +392,7 @@ fn norm_field_inv<C: SimpHost>(
     }
     lean_or_decline(
         chk,
-        "Lean.Meta.Grind.Arith.normFieldInv",
+        proc,
         e,
         ctx,
         "simp: normFieldInv's field normalization",
@@ -402,24 +425,22 @@ fn field_norm_num_applicable<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -
         .any(|leaf| m(chk, e, leaf, 3).is_some())
 }
 
-/// The simproc `n` on `e`, if the engine implements it ([`IMPLEMENTED`]).
+/// The simproc `c` on `e`: the engine's version of it, or its procedure run by Lean.
 fn run<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
-    n: NameId,
+    c: &SimprocCand,
     e: ExprId,
     in_dsimp: bool,
 ) -> R<Step> {
     // `inDSimp`: the call's context's too.
     let in_dsimp = in_dsimp || s.in_dsimp_ctx;
-    // (`«Nat.reduceAdd»`, one component, is a user's simproc.)
-    let n_str = chk.st.lean_constant_text(n).unwrap_or_default();
-    let r = match n_str.as_str() {
+    let r = match c.own.map_or("", |own| own.0) {
         "dreduceIte" if in_dsimp => dreduce_ite(chk, s, e, false)?,
         "dreduceDIte" if in_dsimp => dreduce_ite(chk, s, e, true)?,
         "reduceIte" => reduce_ite(chk, s, e, false)?,
         "reduceDIte" => reduce_ite(chk, s, e, true)?,
-        "Lean.Meta.Grind.Arith.normFieldInv" => norm_field_inv(chk, e, s.call_ctx(false))?,
+        "Lean.Meta.Grind.Arith.normFieldInv" => norm_field_inv(chk, c.proc, e, s.call_ctx(false))?,
         // `unless (← inDSimp) do return .continue`: `simp` is not `dsimp`.
         "dreduceIte" | "dreduceDIte" => Step::Continue(None),
         "reduceCtorEq" => reduce_ctor_eq(chk, e)?,
@@ -552,7 +573,7 @@ fn run<C: SimpHost>(
         "Fin.reducePred" => fin_reduce_cast(chk, e, FinCast::Pred)?,
         "Lean.Meta.Grind.Arith.normNatCastNum" => norm_cast_num(chk, e, false)?,
         "Lean.Meta.Grind.Arith.normIntCastNum" => norm_cast_num(chk, e, true)?,
-        "Lean.Meta.Grind.simpForall" => grind_simp_forall(chk, e, s.call_ctx(false))?,
+        "Lean.Meta.Grind.simpForall" => grind_simp_forall(chk, c.proc, e, s.call_ctx(false))?,
         "Lean.Meta.Grind.simpExists" => grind_simp_exists(chk, e)?,
         "Lean.Meta.Grind.pushNot" => grind_push_not(chk, e)?,
         "Lean.Meta.Grind.simpEq" => grind_simp_eq(chk, e)?,
@@ -560,17 +581,14 @@ fn run<C: SimpHost>(
         "Lean.Meta.Grind.simpDIte" => grind_simp_dite(chk, e)?,
         "Lean.Meta.Grind.reduceCtorEqCheap" => grind_reduce_ctor_eq_cheap(chk, e)?,
         _ => {
-            debug_assert!(
-                !IMPLEMENTED.contains(&n_str.as_str()),
-                "IMPLEMENTED lists {n_str}, which run does not match"
-            );
+            debug_assert!(c.own.is_none(), "{:?}, which run does not match", c.own);
             // Lean runs it, in the context where the engine moved it (`dsimprocCore` runs only
             // a `DSimproc`, whose step has no proof).
             let ctx = s.call_ctx(in_dsimp);
-            if let Some(step) = C::simp_foreign_simproc(chk, n, e, ctx)? {
+            if let Some(step) = C::simp_foreign_simproc(chk, c.proc, e, ctx)? {
                 return Ok(step);
             }
-            return crate::decline_with(format!("simp: simproc {}", chk.st.name_to_string(n)));
+            return crate::decline_with(format!("simp: simproc {}", chk.st.name_to_string(c.name)));
         }
     };
     Ok(r)
@@ -2254,6 +2272,7 @@ fn forall_imp_and_candidate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) ->
 /// `Grind.simpForall` (`forallImpAnd?`'s splitting by Lean's simproc, in the context `ctx`).
 fn grind_simp_forall<C: SimpHost>(
     chk: &mut Checker<'_, C>,
+    proc: ProcRef,
     e: ExprId,
     ctx: super::CallCtx,
 ) -> R<Step> {
@@ -2366,13 +2385,7 @@ fn grind_simp_forall<C: SimpHost>(
     }
     // `forallImpAnd?`'s split, by Lean's simproc.
     if forall_imp_and_candidate(chk, e) {
-        return lean_or_decline(
-            chk,
-            "Lean.Meta.Grind.simpForall",
-            e,
-            ctx,
-            "simp: grind's forallImpAnd?",
-        );
+        return lean_or_decline(chk, proc, e, ctx, "simp: grind's forallImpAnd?");
     }
     Ok(Step::Continue(None))
 }

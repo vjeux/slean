@@ -561,6 +561,9 @@ impl<'t, T: Terms> Encoder<'t, T> {
                     let cs = self.syntax(s);
                     self.ctor(5, vec![cs], vec![])
                 }
+                DataValue::Kept(..) => {
+                    return Err(corrupt("metadata that only its reader has"));
+                }
             };
             items.push(self.ctor(0, vec![ck, cv], vec![]));
         }
