@@ -178,18 +178,10 @@ fn after(p: &SlicePos, c: u8) -> SlicePos {
     SlicePos::from_obj(pos(offset(p.as_obj()) + width(c)))
 }
 
-<<<<<<< branch
 /// `String.Slice.Pos.nextFast pos h` (`Slice.Pos.next`'s runtime form, `@[csimp]
 /// next_eq_nextFast`).
 #[lean_obj::lean_export("String.Slice.Pos.nextFast", erased = [2], boxed, red_arg(x0 borrowed, x1 borrowed), red_arg_boxed)]
-||||||| base
-/// `String.Slice.Pos.next pos h`.
-#[lean_obj::lean_export("String.Slice.Pos.next", erased = [2], boxed, red_arg(x0 borrowed, x1 borrowed), red_arg_boxed)]
-=======
-/// `String.Slice.Pos.next pos h`.
-#[lean_obj::lean_export("String.Slice.Pos.next", erased = [2], boxed, red_arg(x0 borrowed, x1 borrowed), red_arg_boxed)]
 #[inline(always)]
->>>>>>> main
 pub fn slice_pos_next(s: &Slice, p: &SlicePos) -> SlicePos {
     after(p, lead(s, p).map_or(0, |(c, ..)| c))
 }

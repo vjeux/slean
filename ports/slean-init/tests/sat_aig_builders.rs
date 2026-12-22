@@ -85,42 +85,6 @@ def main (args : List String) : IO Unit := do
     out.putStrLn ((run line).getD "bad")
 "#;
 
-<<<<<<< branch
-fn sysroot() -> Option<PathBuf> {
-    let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.37.0's toolchain)");
-        return None;
-    };
-    let out = std::process::Command::new(root.join("bin/lean"))
-        .arg("--version")
-        .output()
-        .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.37.0,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.37.0");
-        return None;
-    }
-    Some(root)
-}
-
-||||||| base
-fn sysroot() -> Option<PathBuf> {
-    let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.36.0's toolchain)");
-        return None;
-    };
-    let out = std::process::Command::new(root.join("bin/lean"))
-        .arg("--version")
-        .output()
-        .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.36.0,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.36.0");
-        return None;
-    }
-    Some(root)
-}
-
-=======
->>>>>>> main
 /// SplitMix64.
 struct Rng(u64);
 
@@ -212,24 +176,7 @@ fn nat_instances() -> (Hashable<Obj>, Obj) {
 }
 
 fn port(prog: &str) -> String {
-<<<<<<< branch
     let (hash, deq) = nat_instances();
-||||||| base
-    let hash = Hashable::<Obj>::from_obj(Obj::boxed(0));
-    let deq = Obj::boxed(0);
-=======
-    // `instHashableNat` and `instDecidableEqNat`, which the compiled builders are given.
-    let hash = Hashable::<Obj>::from_obj(
-        Closure::from_fn(1, |a| {
-            lean_types::derive::Hashable::hash(Nat::cast_ref(&a[0])).into_boxed()
-        })
-        .into_obj(),
-    );
-    let deq = Closure::from_fn(2, |a| {
-        Obj::boxed(usize::from(Nat::cast_ref(&a[0]) == Nat::cast_ref(&a[1])))
-    })
-    .into_obj();
->>>>>>> main
     let mut aig = empty_aig();
     let mut refs: Vec<(u64, bool)> = vec![(0, false)];
     let operand = |refs: &[(u64, bool)], s: &str| {

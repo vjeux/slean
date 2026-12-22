@@ -43,42 +43,6 @@ def main (args : List String) : IO Unit := do
     out.putStr s!"{r.utf8ByteSize}\n{r}"
 "#;
 
-<<<<<<< branch
-fn sysroot() -> Option<PathBuf> {
-    let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.37.0's toolchain)");
-        return None;
-    };
-    let out = std::process::Command::new(root.join("bin/lean"))
-        .arg("--version")
-        .output()
-        .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.37.0,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.37.0");
-        return None;
-    }
-    Some(root)
-}
-
-||||||| base
-fn sysroot() -> Option<PathBuf> {
-    let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.36.0's toolchain)");
-        return None;
-    };
-    let out = std::process::Command::new(root.join("bin/lean"))
-        .arg("--version")
-        .output()
-        .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.36.0,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.36.0");
-        return None;
-    }
-    Some(root)
-}
-
-=======
->>>>>>> main
 /// SplitMix64.
 struct Rng(u64);
 

@@ -114,10 +114,11 @@ fn io_output(
         // spec 044 FR41: what a module's own process changes outside is noted too
         let noted = (kind == Kind::Lean).then(|| note_effects(&args)).flatten();
         let args = noted.as_ref().map_or(args, |(args, _)| args.clone());
-        let child = spawn_for_output(args, input)?;
+        let cmd = args.cmd().clone();
+        let started = spawn_for_output(args, input)?;
         // spec 031 FR125: a module's `lean` ends with the build a signal ends.
-        let _running = (kind == Kind::Lean).then(|| ModuleProcess::new(child_pid(child.as_obj())));
-        output_of(child)
+        let _running = (kind == Kind::Lean).then(|| ModuleProcess::new(child_pid(started.child.as_obj())));
+        output_of(&cmd, started)
     })
 }
 
