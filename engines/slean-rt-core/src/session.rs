@@ -14,8 +14,9 @@
 //! streams (FR7), and how it ended: `IO.Process.exit` called in it ends only it (FR10), with the
 //! code [`Session::run`] returns.
 
+pub use crate::ended::{free_one as free_an_ended_session, on_session_end};
 use crate::lean::*;
-use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -453,27 +454,19 @@ impl Session {
     /// wait for. Called without the task manager's lock.
     pub(crate) fn release(self: &Arc<Self>) {
         if crate::task::abandon_tasks(self) {
-            self.let_go();
+            crate::ended::release(self.let_go());
         }
     }
 
-    /// Releases the references the session holds: its own cells, the objects handed to it ([`hold`]) and
-    /// its streams.
-    fn let_go(&self) {
+    /// The session's own cells, the objects handed to it ([`hold`]) and its streams, which it holds no more.
+    fn let_go(&self) -> Vec<usize> {
         for f in &self.files {
             f.store(0, Ordering::Release);
         }
         let cells: Vec<usize> = lock(&self.cells).drain().map(|(_, c)| c).collect();
         let held = std::mem::take(&mut *lock(&self.held));
         let streams = self.streams.iter().map(|s| s.swap(0, Ordering::AcqRel));
-        // SAFETY: the references the session held, each released once (taken out above).
-        unsafe {
-            for o in cells.into_iter().chain(held).chain(streams) {
-                if o != 0 {
-                    lean_dec(o as *mut lean_object);
-                }
-            }
-        }
+        cells.into_iter().chain(held).chain(streams).collect()
     }
 
     /// The session's number, unique in the process (never 0).
@@ -709,12 +702,13 @@ pub enum Ended {
 impl Drop for Session {
     fn drop(&mut self) {
         FREED.fetch_add(1, Ordering::Relaxed);
-        // spec 044 OQ2: what other crates keep for the session goes with it, once nothing runs its
-        // work any more (its last task ended), whatever its runner waited for
-        if let Some(end) = END_HOOK.get() {
-            end(self.id);
-        }
-        self.let_go();
+        // spec 044 OQ2, FR47: nothing runs its work any more (its last task ended), whatever its runner
+        // waited for: what it holds goes, and what other crates keep for it
+        crate::ended::keep(crate::ended::Left {
+            id: self.id,
+            objects: self.let_go(),
+            locals: std::mem::take(&mut *lock(&self.locals)),
+        });
     }
 }
 
@@ -1005,17 +999,6 @@ thread_local! {
 /// What a thread drops when it starts running another session's work ([`on_session_switch`]).
 static SWITCH_HOOKS: OnceLock<Vec<fn()>> = OnceLock::new();
 
-/// What other crates forget of a session when it is freed ([`on_session_end`]).
-static END_HOOK: OnceLock<fn(u64)> = OnceLock::new();
-
-/// spec 044 OQ2: `hook` runs with a session's id when the session is freed: its runner dropped it
-/// and its last task ended, so that nothing runs its work any more (the IR interpreter's values and
-/// environment kept for the session, `slean_ir::interp::forget_session`). Set once, before any
-/// session runs.
-pub fn on_session_end(hook: fn(u64)) {
-    let _ = END_HOOK.set(hook);
-}
-
 /// spec 044 FR3: `hooks` run on a thread that starts running a session's task after running
 /// another session's (a task manager's worker): each drops a cache the thread keeps for itself.
 /// Set once, before any session runs.
@@ -1071,7 +1054,7 @@ impl<T: Default + Send + Sync + 'static> SessionLocal<T> {
             l.borrow()
                 .iter()
                 .find(|e| e.0 == key && e.1 == sid)
-                .map(|e| e.2.clone())
+                .and_then(|e| e.2.upgrade())
         });
         let v = match hit {
             Some(v) => v,
@@ -1092,7 +1075,7 @@ impl<T: Default + Send + Sync + 'static> SessionLocal<T> {
             l.borrow()
                 .iter()
                 .find(|e| e.0 == key && e.1 == sid)
-                .map(|e| e.2.clone())
+                .and_then(|e| e.2.upgrade())
         });
         if hit.is_some() {
             return hit;
@@ -1105,8 +1088,8 @@ impl<T: Default + Send + Sync + 'static> SessionLocal<T> {
         LOCALS.with(|l| {
             let mut l = l.borrow_mut();
             match l.iter_mut().find(|e| e.0 == key) {
-                Some(e) => *e = (key, sid, v.clone()),
-                None => l.push((key, sid, v.clone())),
+                Some(e) => *e = (key, sid, Arc::downgrade(&v)),
+                None => l.push((key, sid, Arc::downgrade(&v))),
             }
         });
         Some(v)
@@ -1116,9 +1099,10 @@ impl<T: Default + Send + Sync + 'static> SessionLocal<T> {
 thread_local! {
     /// spec 044 FR2: each session-local's value this thread used last (by the session-local's
     /// address), with the session it is that session's (a session's id is never reused): no lock
-    /// on the way to it again.
+    /// on the way to it again. The session alone keeps it (FR47): held here, a module's kernel stores
+    /// stayed with every thread that had worked for it, until that thread worked for another one.
     #[allow(clippy::type_complexity)]
-    static LOCALS: core::cell::RefCell<Vec<(usize, u64, Arc<dyn Any + Send + Sync>)>> =
+    static LOCALS: core::cell::RefCell<Vec<(usize, u64, Weak<dyn Any + Send + Sync>)>> =
         const { core::cell::RefCell::new(Vec::new()) };
 }
 
@@ -1386,6 +1370,13 @@ mod tests {
         assert_eq!(b.run(read), Ok(100));
         assert_eq!(a.run(read), Ok(20));
         assert_eq!(read(), 1);
+        // and goes with the session, not with the thread (FR47)
+        let kept = a.run(|| Arc::downgrade(&COUNT.get())).unwrap();
+        assert!(kept.upgrade().is_some());
+        drop(a);
+        while kept.upgrade().is_some() {
+            std::thread::yield_now();
+        }
     }
 
     /// spec 044 FR10: a panic in a session ends its run, with the message, and leaves the thread's
@@ -1469,7 +1460,7 @@ mod tests {
 
     /// spec 044 OQ2: the session end hook runs once for a session, when it is freed: not while a
     /// task still holds it (here a second reference, as a task's binding is) after its runner
-    /// dropped its own, and then at once.
+    /// dropped its own, and soon after that.
     #[test]
     fn a_session_s_end_hook_runs_when_it_is_freed() {
         static ENDED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
@@ -1478,13 +1469,20 @@ mod tests {
         }
         on_session_end(record);
         let ended = |id: u64| ENDED.lock().unwrap().iter().filter(|&&e| e == id).count();
-        let s = Session::new();
-        let id = s.id;
+        // (sessions are freed in the order they end)
+        let pause = || std::thread::sleep(std::time::Duration::from_millis(5));
+        let (s, next) = (Session::new(), Session::new());
+        let (id, after) = (s.id, next.id);
         let task = s.clone();
         s.run(|| ()).unwrap();
         drop(s);
+        pause();
         assert_eq!(ended(id), 0, "a task still holds the session");
         drop(task);
+        drop(next);
+        while ended(after) == 0 {
+            pause();
+        }
         assert_eq!(ended(id), 1, "freed once its last holder is gone");
     }
 
