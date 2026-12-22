@@ -19,7 +19,10 @@ pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE
       the messages Lean's precompiled build reports (its `#eval`s of the precompiled modules'
       initialized references), running its modules in its process as sessions (spec 044 FR8: none
       declined for its native imports), and build no shared library where Lean's build makes them;
-      and once stock Lake (LAKE) built the workspace, slean's `lake build` must build nothing again.
+      and once stock Lake (LAKE) built the workspace, slean's `lake build` must build the modules
+      that import precompiled code once more, with the same messages, and then nothing. The same
+      workspace built in turns by both, `precompileModules` turned on and off, must always hold
+      what stock Lake builds from nothing (FR76).
       First, packages of its own: a module-system library precompiling a `@[builtin_term_parser]`
       and a module whose quotations use its syntax, and a precompiled library importing a
       dependency whose meta section registers a linter over `withSetOptionIn` (Batteries' under
@@ -283,6 +286,15 @@ pub fn run(args: &Args) -> Result<(), String> {
     if let Err(e) = lean {
         failures.push(format!("dependency meta linter packages, Lean's lake: {e}"));
     }
+    // spec 015 FR76: `precompileModules` turned on and off, and edits, by turns with stock's lake.
+    let turns = crate::lake_precompile_turns::check(&lake, &reference, &scratch.join("turns"));
+    let wrong = if turns.is_empty() {
+        "built again, as Lean's"
+    } else {
+        "WRONG"
+    };
+    println!(" 0. precompiling on, off   {wrong}");
+    failures.extend(turns);
     let lean_src = args
         .value("lean-src")
         .map(PathBuf::from)
@@ -380,44 +392,58 @@ pub fn run(args: &Args) -> Result<(), String> {
             lean.len()
         ));
     }
-    // A workspace stock Lake built first (its shared libraries, their traces in importers' traces)
-    // replays: slean mixes in the traces Lake recorded beside the libraries it does not load.
+    // A workspace stock Lake built first: slean builds the modules that import precompiled code once
+    // more (their traces name Lake's shared libraries, which slean does not keep up to date: spec
+    // 015 FR76), with Lake's messages, and nothing the second time.
     let lakeown = scratch.join("lakeown");
     copy_tree(&test, &lakeown)?;
     let mut first = Vec::new();
     for target in TARGETS {
         let o = run_in(&lakeown, &reference, &["build", target], &[])?;
-        first.push(o.code);
+        first.push((o.code, messages(&o.out, &lakeown)));
     }
-    let (mut codes, mut rebuilt) = (Vec::new(), Vec::new());
-    for target in TARGETS {
-        let o = run_in(
-            &lakeown,
-            &lake,
-            &["build", target],
-            &[("LEAN_SYSROOT", &sysroot)],
-        )?;
-        codes.push(o.code);
-        rebuilt.extend(
-            o.out
-                .lines()
-                .filter(|l| l.contains("] Built "))
-                .map(String::from),
-        );
-    }
-    let ok = first.iter().chain(codes.iter()).all(|&c| c == 0) && rebuilt.is_empty();
+    let mut slean = || {
+        let (mut ran, mut rebuilt) = (Vec::new(), Vec::new());
+        for target in TARGETS {
+            let o = run_in(
+                &lakeown,
+                &lake,
+                &["build", target],
+                &[("LEAN_SYSROOT", &sysroot)],
+            )?;
+            ran.push((o.code, messages(&o.out, &lakeown)));
+            let built = o.out.lines().filter(|l| l.contains("] Built "));
+            rebuilt.extend(built.map(String::from));
+        }
+        Ok::<_, String>((ran, rebuilt))
+    };
+    let (once, importers) = slean()?;
+    let (twice, rebuilt) = slean()?;
+    let ok = first.iter().all(|(code, _)| *code == 0)
+        && once == first
+        && twice == first
+        && !importers.iter().any(|l| l.contains(" Foo.Bar "))
+        && rebuilt.is_empty();
     println!(
         " {}. Lake's own build first  {}",
         TARGETS.len() + 3,
         if ok {
-            "then replayed by slean's lake".to_string()
+            format!(
+                "then {} importers of its libraries built once more",
+                importers.len()
+            )
         } else {
-            format!("WRONG: {} job(s) built again", rebuilt.len())
+            format!(
+                "WRONG: {} job(s), then {} built again",
+                importers.len(),
+                rebuilt.len()
+            )
         }
     );
     if !ok {
         failures.push(format!(
-            "after Lake's own build (exits {first:?}), slean's lake (exits {codes:?}) built again:\n{}",
+            "after Lake's own build ({first:?}), slean's lake ({once:?}) built:\n{}\nand then ({twice:?}):\n{}",
+            importers.join("\n"),
             rebuilt.join("\n")
         ));
     }

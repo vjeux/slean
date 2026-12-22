@@ -48,6 +48,7 @@ mod lake_custom_check;
 mod lake_plan_check;
 mod lake_plan_fuzz;
 mod lake_precompile_check;
+mod lake_precompile_turns;
 mod lake_ram_check;
 mod lake_slean_check;
 mod lake_smoke;
