@@ -448,7 +448,8 @@ pub fn memory_limit() -> Option<u64> {
 
 /// `calls` calls of `check_memory` (`src/runtime/memory.cpp` of Lean v4.36.0) on this thread, every
 /// 200th of which asks: whether it found the process holding at least the memory it may. The peak
-/// resident set is asked first, which is read faster than the current one.
+/// resident set is asked first, which is read faster than the current one; a size that cannot be read
+/// is none past the limit, as in Lean's.
 pub fn check_memory(calls: u32) -> bool {
     thread_local! {
         static CALLS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
@@ -462,7 +463,7 @@ pub fn check_memory(calls: u32) -> bool {
     let unit = if cfg!(target_os = "macos") { 1 } else { 1024 };
     made >= 200
         && crate::uv::sys::getrusage().is_ok_and(|u| u[2] * unit >= max)
-        && slean_base::mem::resident().is_none_or(|r| r >= max)
+        && slean_base::mem::resident().is_some_and(|r| r >= max)
 }
 
 #[abi(frame)]
