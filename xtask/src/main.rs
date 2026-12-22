@@ -5,6 +5,7 @@ mod abi_gen;
 mod alloc_stress;
 mod aot_bench;
 mod batch_check;
+mod border_check;
 mod builtin_attrs;
 mod byname;
 mod c_functions;
@@ -22,6 +23,7 @@ mod core_modules;
 mod core_selftest;
 mod corpus;
 mod coverage;
+mod damage_check;
 mod dead_code;
 mod dev_core;
 mod edit_replay;
@@ -174,6 +176,8 @@ fn usage() -> String {
         pack_toolchain::PACK_TOOLCHAIN_USAGE,
         upstream_audit::USAGE,
         startup::USAGE,
+        border_check::USAGE,
+        damage_check::USAGE,
         byname::USAGE,
         core_modules::USAGE,
         fast_gate::USAGE,
@@ -394,6 +398,8 @@ fn main() {
         Some("upstream-audit") => upstream_audit::run(args),
         Some("stage5-ratchet") => stage5_ratchet::run(args),
         Some("startup") => startup::run(args),
+        Some("border-check") => border_check::run(args),
+        Some("damage-check") => damage_check::run_cmd(args),
         Some("byname-check") => byname::run(args),
         Some("stock-names") => stock_names::run(args),
         Some("c-functions") => c_functions::run(args),
