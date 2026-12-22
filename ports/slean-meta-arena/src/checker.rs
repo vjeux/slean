@@ -2013,6 +2013,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             ExprView::MData(_, x) => return self.whnf_core(x, cheap_rec, cheap_proj),
             ExprView::FVar(fv) => {
+                C::declared_fvar(self, e)?;
                 if !self.zeta_delta_let(e, fv) {
                     return Ok(e);
                 }
@@ -2263,6 +2264,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             ExprView::MData(_, x) => return self.whnf(x),
             ExprView::FVar(fv) => {
+                C::declared_fvar(self, e)?;
                 if !self.zeta_delta_let(e, fv) {
                     return Ok(e);
                 }

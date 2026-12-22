@@ -983,6 +983,9 @@ pub struct MCtx {
     /// The last of Meta's `inferType` failures the question met, with the decline it made
     /// (spec 027 FR41): what Meta throws there.
     pub infer_failure: Option<(InferFailure, &'static str)>,
+    /// How many types of terms without metavariables are being inferred, one inside another
+    /// (`checkInferTypeCache`).
+    pub inferring: u32,
 }
 
 /// One of Meta's `inferType` failures (Lean v4.36.0 `src/Lean/Meta/InferType.lean`), its terms on
@@ -1294,6 +1297,7 @@ impl MCtx {
         self.ngen = ngen.unwrap_or_default();
         self.mvar_counter = 0;
         self.infer_failure = None;
+        self.inferring = 0;
         clear_map!(self.def_eq_perm);
         clear_map!(self.def_eq_trans);
         self.base_lctx = base_lctx;

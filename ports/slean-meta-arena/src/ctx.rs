@@ -321,6 +321,13 @@ pub trait ReduceCtx: Sized {
     #[inline(always)]
     fn note_unkeyed(&self, _reads: u32) {}
 
+    /// Fails for the free variable `e` when no local context declares it (Meta's `FVarId.getDecl`,
+    /// spec 027 FR51).
+    #[inline(always)]
+    fn declared_fvar(_chk: &mut Checker<'_, Self>, _e: ExprId) -> R<()> {
+        Ok(())
+    }
+
     /// The constant `n`, which the kernel's environment holds as `c`, as the context's shows it:
     /// a module's public view, which Meta's `env.find?` reads there, lacks what the module imports
     /// privately, and has a definition whose body is not exposed as an axiom (spec 027 FR50).
