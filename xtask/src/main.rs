@@ -29,6 +29,7 @@ mod elab_prof;
 mod elab_shadow;
 mod elab_smoke;
 mod env_check;
+mod errors_alone;
 mod export_diff;
 mod export_fuzz;
 mod externs;
@@ -195,6 +196,7 @@ fn usage() -> String {
         stale_native::USAGE,
         mathlib_edits::USAGE,
         lake_tests::USAGE,
+        errors_alone::USAGE,
         lake_smoke::USAGE,
         session_stress::USAGE,
         lake_plan_check::USAGE,
@@ -359,6 +361,7 @@ fn main() {
         Some("post-merge") => post_merge::run(args),
         Some("perf-tests") => perf_tests::run(args),
         Some("env-check") => env_check::run(args),
+        Some("errors-alone") => errors_alone::run(args),
         Some("concurrency-check") => concurrency_check::run(args),
         Some("lossy-check") => lossy_check::run(args),
         Some("global-state") => global_state::run(args),
