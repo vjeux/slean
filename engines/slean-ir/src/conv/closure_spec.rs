@@ -230,7 +230,9 @@ fn constant_closure(d: &Decl) -> Option<Name> {
 }
 
 /// The name of the copy of `g` specialized on its parameter `i` being a closure of `h`: `g`, a
-/// `_slean_spec_<i>` component, then `h`'s components, distinct for every `(g, i, h)`.
+/// `_slean_spec_<i>` component, `h`'s components, distinct for every `(g, i, h)`, then the number 0. (`h` is
+/// often a `_boxed` name, and a copy ending like it was taken for a boxed function, whose arguments past
+/// 16 come in one array of objects: the compiler ended on a plain number among them.)
 fn copy_name(g: &Name, i: usize, h: &Name) -> Name {
     h.comps()
         .iter()
@@ -238,6 +240,7 @@ fn copy_name(g: &Name, i: usize, h: &Name) -> Name {
             Comp::Str(s) => n.str(s),
             Comp::Num(k) => n.num(*k),
         })
+        .num(0)
 }
 
 /// The copies specializing `g` on its parameter `i` being a closure of `h` capturing nothing: `g`'s

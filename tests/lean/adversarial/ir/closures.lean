@@ -83,6 +83,13 @@ def floatOps : Ops Float := ⟨0.5, (· + ·), fun k x => k.toFloat * x, toStrin
 def pairOps (a : Ops α) (b : Ops β) : Ops (α × β) :=
   ⟨(a.zero, b.zero), fun x y => (a.add x.1 y.1, b.add x.2 y.2), fun k x => (a.scale k x.1, b.scale k x.2), fun x => a.show_ x.1 ++ "|" ++ b.show_ x.2⟩
 
+/-! More than 16 arguments, one of them a function known at the call. -/
+
+@[noinline] def folded (flag : UInt8) (g : Nat → Nat → Nat) (a b c d e h i j k l m n o p q r s : Nat) : Nat :=
+  g (g (g (g (g a b) (g c d)) (g (g e h) (g i j))) (g (g k l) (g m n))) (g (g o p) (g q (g r (g s flag.toNat))))
+@[noinline] def twicePlus (x y : @& Nat) : Nat := x * 2 + y
+@[noinline] def foldedWith (n : Nat) : Nat := folded 3 twicePlus n 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17
+
 def main : IO Unit := do
   IO.println s!"{partials}\n{partials20}\n{over}"
   for f in captures 250 1.5 3 (2^64) #[1, 2] 'é' (-7) do
@@ -94,6 +101,7 @@ def main : IO Unit := do
   IO.println s!"{ev 7 toString} {od 7 toString} {ev 1000 toString} {fact 20} {fact 25} {cps [1, 2, 3, 4] fun s ys => s * 10 + ys.length}"
   IO.println s!"{useOps natOps [1, 2, 3]} {useOps floatOps [1, 2]} {useOps (pairOps natOps floatOps) [(1, 0.25), (2^64, 1e3)]}"
   let fs := (List.range 4).map fun i => f16 i i i i i i i i i i i i i
+  IO.println s!"{foldedWith fs.length} {folded 255 twicePlus 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 (2^64)}"
   IO.println s!"{fs.map fun f => f 1 2 3} {(fs.map fun f => (f 4 5)).map (· 6)}"
 
 #eval main
