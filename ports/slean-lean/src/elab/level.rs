@@ -324,8 +324,7 @@ pub mod lean_consts {
         let v375_x_1 = obj(p_l_lean_elab_level_instmonadoptionslevelelabm_lam_0_boxed_0());
         let v375_x_2 = c_l_lean_elab_level_instmonadoptionslevelelabm_closed_11();
         let v375_x_3 = c_l_lean_elab_level_instmonadoptionslevelelabm_closed_10();
-        let v376_x_1 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), v375_x_3.clone(), boxed(0), boxed(0), v375_x_2.clone(), v375_x_1.clone()));
-        ctor(0, [v376_x_1.clone(), v376_x_1.clone()], 0).finish()
+        obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), v375_x_3.clone(), boxed(0), boxed(0), v375_x_2.clone(), v375_x_1.clone()))
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_level_instmonadoptionslevelelabm_closed_10 "Lean.Elab.Level.instMonadOptionsLevelElabM._closed_10" = {
         let x_1 = obj(p_l_estatem_bind_2(boxed(0), boxed(0)));
