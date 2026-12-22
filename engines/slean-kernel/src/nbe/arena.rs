@@ -288,13 +288,13 @@ impl FrameVals {
         self.0.extend(vs);
     }
 
-    /// Adds frame values.
-    pub fn extend_from_slice(&mut self, vs: &[V]) {
-        self.0.extend_from_slice(vs);
+    /// Adds the values of `at` again.
+    pub fn extend_from_within(&mut self, at: std::ops::Range<usize>) {
+        self.0.extend_from_within(at);
     }
 
-    /// The value at `at`, inside the run of a frame in the arena (a frame's values
-    /// `head..head + len` are pushed when it is made, and go only with it).
+    /// The value at `at`, inside the run of a frame in the arena (the values a frame holds itself,
+    /// `head..head + own`, are pushed when it is made, and go only with it).
     #[inline(always)]
     pub fn at(&self, at: usize) -> V {
         debug_assert!(at < self.0.len());
