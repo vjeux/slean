@@ -1189,23 +1189,29 @@ pub(crate) fn file_of_module(env: &LeanEnvironment, idx: &Nat, m: &Name) -> Stri
 /// pack that holds it, spec 017 FR57; a file of which another import has read another version since).
 /// No `stat`: a one-shot process pays nothing for keeping its import.
 pub(crate) fn module_files(env: &LeanEnvironment) -> Vec<Option<ReadFrom>> {
+    let read = |(path, root, pack): (String, usize, Option<_>)| match pack {
+        Some(id) => Some(ReadFrom::Pack(id)),
+        None => Some(ReadFrom::File(
+            slean_olean_abi::reader::identity_of(&path, root)??.0,
+        )),
+    };
+    regions_of(env).into_iter().map(read).collect()
+}
+
+/// Of each region of `env`, in the order of its header's: the path, the root, and the content id of the pack
+/// whose rows it was built from, if it was (spec 017 FR54).
+pub(crate) fn regions_of(env: &LeanEnvironment) -> Vec<(String, usize, Option<[u8; 32]>)> {
     use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     let header = crate::env::environment::header(env);
     let regions = header.regions();
-    // a part built from a pack's rows (spec 017 FR54)
     let roots: Vec<&Obj> = regions.iter().map(|r| r.root().as_obj()).collect();
     let packs = crate::env::pack_read::packs_read(&roots);
-    let file = |r: &lean_types::lean::compacted_region::CompactedRegion| {
-        let path = r.file_path().to_string();
-        let (id, _) =
-            slean_olean_abi::reader::identity_of(path.as_str(), r.root().as_obj().addr())??;
-        Some(ReadFrom::File(id))
-    };
-    regions
+    let paths = regions
         .iter()
-        .zip(packs)
-        .map(|(r, pack)| pack.map(ReadFrom::Pack).or_else(|| file(r)))
+        .map(|r| r.file_path().to_string().as_str().to_owned());
+    (paths.zip(&roots).zip(packs))
+        .map(|((path, root), pack)| (path, root.addr(), pack))
         .collect()
 }
 

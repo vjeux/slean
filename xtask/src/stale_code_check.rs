@@ -31,8 +31,9 @@ pub const USAGE: &str = "  stale-code-check [--slean BIN]
       replaces it (spec 044 FR22); and runs of `lean` and a `repl` around another version stored into
       a module's `.olean` file through a mapping, which leaves the file's size and times as they were
       (spec 017 FR27), or two whose imports of each other are turned round (spec 011 FR32): each prints
-      what stock Lean does, and a damaged version, whatever it does, proves no `False`. BIN is a slean
-      toolchain's lean (default target/slean-toolchain/bin/lean).
+      what stock Lean does, and a damaged version, whatever it does, proves no `False`. And `exact?` in a
+      process that imports a module built again while another process, which then saved its index, had the
+      old one (spec 027 FR6). BIN is a slean toolchain's lean (default target/slean-toolchain/bin/lean).
 ";
 
 /// The loop's iterations: past the just-in-time compiler's thresholds.
@@ -66,10 +67,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     ];
     let kinds = [(false, true), (true, true), (false, false), (true, false)];
     for (k, (modules, packs)) in kinds.into_iter().enumerate() {
-        let stored = ("stored through a mapping", stored as Case);
-        let cases = cases
-            .into_iter()
-            .chain((!modules && !packs).then_some(stored));
+        let plain_files = [
+            ("stored through a mapping", stored as Case),
+            ("`exact?` after a rebuild", exact_after_a_rebuild as Case),
+        ];
+        let plain_files = plain_files.into_iter().filter(|_| !modules && !packs);
+        let cases = cases.into_iter().chain(plain_files);
         for (c, (name, case)) in cases.enumerate() {
             let what = format!(
                 "{name}, {} built as {}",
@@ -720,6 +723,77 @@ fn proves_false(out: &str) -> bool {
 /// storing into it through a mapping: tmpfs.
 fn shm_dates_nothing(dir: &Path) -> bool {
     cfg!(target_os = "linux") && dir.starts_with("/dev/shm")
+}
+
+/// What [`exact_after_a_rebuild`] runs, given the module's directory, that of Lean's own modules, and `first` or
+/// `next`: the first process makes the module, imports it and builds it again, and both then ask `exact?`.
+const EXACT: &str = r#"import Lean
+open Lean Meta
+def p (n : Nat) (t : Expr) : Expr := mkApp (mkConst (.mkSimple s!"P{n}")) t
+def ax (n : Name) (t : Expr) : ConstantInfo :=
+  .axiomInfo { name := n, levelParams := [], type := t, isUnsafe := false }
+/-- A module whose lemma says `P1 n` in version 1, and `P2 n` in version 2. -/
+def data (v : Nat) : ModuleData :=
+  let prop := .forallE `n (mkConst ``Nat) (mkSort 0) .default
+  let says := .forallE `n (mkConst ``Nat) (p v (.bvar 0)) .default
+  let cs := #[ax `P1 prop, ax `P2 prop, ax `rebuiltLemma says]
+  { isModule := false, imports := #[{ module := `Init }], constNames := cs.map (·.name), constants := cs
+    extraConstNames := #[], entries := #[] }
+unsafe def main (args : List String) : IO Unit := do
+  let dir : System.FilePath := args[0]!
+  let file := dir / "Rebuilt.olean"
+  searchPathRef.set [dir, args[1]!]
+  let first := args[2]! == "first"
+  if first then saveModuleData file `Rebuilt (data 1)
+  enableInitializersExecution
+  let env ← importModules #[{ module := `Init }, { module := `Rebuilt }] {} (leakEnv := true) (loadExts := true)
+  if first then
+    saveModuleData (dir / "new") `Rebuilt (data 2)
+    IO.FS.rename (dir / "new") file
+  for v in [1, 2] do
+    let find : MetaM String := do
+      let goal ← mkFreshExprMVar (p v (mkNatLit 7))
+      if (← Lean.Meta.LibrarySearch.librarySearch goal.mvarId!).isSome then return "nothing"
+      return toString (← ppExpr (← instantiateMVars goal))
+    let (found, _) ← find.toIO { fileName := "", fileMap := default, maxHeartbeats := 0 } { env }
+    IO.println s!"P{v} 7: {found}"
+"#;
+
+/// spec 027 FR6, FR9: a process imports a module, another version replaces its file, and only then the process
+/// runs its first `exact?`, whose index it saves for others: that of the import it read, not of the file there
+/// is now. The next process has the new version's lemma, as stock Lean's. With the index of the whole import,
+/// and with each module's slice alone. (Lean's own modules are stock's `.olean` files: an index is not saved
+/// of an import from packs.) Red first: `exact?` found nothing in the next process.
+fn exact_after_a_rebuild(w: &Workspace) -> Result<(), String> {
+    let lib = w.stock.join("lib/lean").display().to_string();
+    for (what, min_build) in [("the whole index", "0"), ("slices", "999999999")] {
+        for process in ["first", "next"] {
+            let mut said = Vec::new();
+            for (root, slean) in [("stock", false), ("slean", true)] {
+                let dir = w.dir.join(root).join(format!("exact{min_build}"));
+                std::fs::create_dir_all(&dir).map_err(|e| at(&dir, e))?;
+                std::fs::write(dir.join("Exact.lean"), EXACT).map_err(|e| at(&dir, e))?;
+                let index = dir.join("index").display().to_string();
+                let tune = format!("exact-index-min-build-ms={min_build},exact-index-dir={index}");
+                let o = w
+                    .command(slean, "lean")
+                    .current_dir(&dir)
+                    .env("SLEAN_TUNE", tune)
+                    .args(["--run", "Exact.lean", ".", &lib, process])
+                    .output()
+                    .map_err(|e| format!("lean: {e}"))?;
+                let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+                said.push((o.status.code(), text(&o.stdout) + &text(&o.stderr)));
+            }
+            if said[0].0 != Some(0) || said[0] != said[1] {
+                return Err(format!(
+                    "{what}, the {process} process: {:?}\nstock Lean: {:?}",
+                    said[1], said[0]
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// A function named as one of Lean's, in a module whose importers do not import Lean's: in one

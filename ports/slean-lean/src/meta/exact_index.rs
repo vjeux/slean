@@ -23,8 +23,9 @@
 //! `rwFindDecls`) is indexed. Its tree is what `createImportedDiscrTree` computes from the imported
 //! modules, the entry function, the dropped keys, the task size and the context it runs in, so the
 //! index is keyed by all of them: the modules' names and imports (with their module-system flags,
-//! which decide the private names the search may see), the identity of every region file of the
-//! import, the search's role (and the entry function's digest, when it has one), the dropped keys,
+//! which decide the private names the search may see), what the import read of them (`read_from`: never the
+//! files there are at the search, which may have been built again since), the search's role (and the
+//! entry function's digest, when it has one), the dropped keys,
 //! the task size, the options and recursion limit, whether the dropped entries are kept, and the
 //! slean binary. Within an import, the entries also depend on reducibility, which nothing after a
 //! declaration's own module changes except entries its importers carry (ReducibilityAttrs.lean
@@ -50,9 +51,9 @@ use lean_types::lean::compacted_region::{CompactedRegion, CompactedRegionApi};
 use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironment};
 use lean_types::{OptionApi, Prod, ProdApi};
 use slean_base::sync::OnceLock;
+use slean_olean::archive::FileId;
+use slean_olean_abi::reader::Known;
 use std::hash::{Hash, Hasher};
-#[cfg(unix)]
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -247,21 +248,32 @@ pub struct Saved {
     pub heartbeats: u64,
 }
 
-/// Hashes `path`'s identity; its size, or `None` when it has none.
-fn hash_file(h: &mut impl Hasher, path: impl AsRef<Path>) -> Option<u64> {
-    let m = std::fs::metadata(path).ok()?;
-    #[cfg(unix)]
-    {
-        (m.dev(), m.ino(), m.size(), m.mtime(), m.mtime_nsec()).hash(h);
-        (m.ctime(), m.ctime_nsec()).hash(h);
-        Some(m.size())
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        (m.file_size(), m.last_write_time(), m.creation_time()).hash(h);
-        Some(m.file_size())
-    }
+/// The identity of the running binary: the executable's own path (`/proc/self/exe` on Linux, from dyld on
+/// macOS, which has no `/proc`).
+fn binary() -> Option<FileId> {
+    FileId::of_path(std::env::current_exe().ok()?.as_os_str().as_encoded_bytes())
+}
+
+/// Whether `path` is that of a module's compiled code (`.ir`), which holds no constant the search reads: what is
+/// saved doesn't depend on it, and has its own copy of what it holds of it.
+fn is_code(path: &str) -> bool {
+    path.ends_with(".ir") || path.ends_with(".ir.sig")
+}
+
+/// spec 011 FR32: the files that the import `env` read, in its order, each with what stands for its bytes.
+fn read_from(env: &LeanEnvironment) -> Option<Vec<(String, Known)>> {
+    let mut regions = crate::elab::import::regions_of(env);
+    regions.retain(|(path, ..)| !is_code(path));
+    slean_olean_abi::reader::stand_for(regions)
+}
+
+/// The regions of [`read_from`]'s files, which what is saved may point into.
+fn data_regions(env: &LeanEnvironment) -> LArray<CompactedRegion> {
+    let regions = crate::env::environment::header(env).regions().clone();
+    let data = regions
+        .iter()
+        .filter(|r| !is_code(r.file_path().to_string().as_str()));
+    LArray::from_vec(data.cloned().collect())
 }
 
 /// Whether no process `pid` exists on this machine.
@@ -283,14 +295,9 @@ fn process_exited(pid: u32) -> bool {
     }
 }
 
-fn hash_obj(h: &mut impl Hasher, o: &Obj) -> bool {
-    match Walk::new(1 << 22).closures().fingerprint(o) {
-        Some(fp) => {
-            fp.hash(h);
-            true
-        }
-        None => false,
-    }
+fn hash_obj(h: &mut impl Hasher, o: &Obj) -> Option<()> {
+    Walk::new(1 << 22).closures().fingerprint(o)?.hash(h);
+    Some(())
 }
 
 /// The index for the current import tree, or `None` when indexes are off or this environment
@@ -314,15 +321,9 @@ pub fn for_import(
     let mut h = std::collections::hash_map::DefaultHasher::new();
     "slean exact index 2".hash(&mut h);
     header.is_module().hash(&mut h);
-    if !hash_obj(
-        &mut h,
-        lean_types::compat::env_header_module_names(&header).as_obj(),
-    ) {
-        return None;
-    }
-    if !hash_obj(&mut h, header.modules().as_obj()) {
-        return None;
-    }
+    let names = lean_types::compat::env_header_module_names(&header);
+    hash_obj(&mut h, names.as_obj())?;
+    hash_obj(&mut h, header.modules().as_obj())?;
     // The entry function: the role its caller names it by (a Rust closure has no digest), and
     // its digest when it has one.
     role()?.hash(&mut h);
@@ -330,9 +331,7 @@ pub fn for_import(
         fp.hash(&mut h);
     }
     for o in [dropped_keys, options] {
-        if !hash_obj(&mut h, o) {
-            return None;
-        }
+        hash_obj(&mut h, o)?;
     }
     (
         constants_per_task.to_u64(),
@@ -341,12 +340,11 @@ pub fn for_import(
     )
         .hash(&mut h);
     let set = format!("{:016x}", h.finish());
-    // The files: the binary (the executable's own path: `/proc/self/exe` on Linux, from dyld on
-    // macOS, which has no `/proc`) and every region of the import.
-    hash_file(&mut h, std::env::current_exe().ok()?)?;
+    binary()?.hash(&mut h);
     let mut import_bytes = 0;
-    for r in header.regions().iter() {
-        import_bytes += hash_file(&mut h, r.file_path().to_string().as_str())?;
+    for (path, known) in read_from(env)? {
+        known.hash(&mut h);
+        import_bytes += std::fs::metadata(path).ok()?.len();
     }
     let key = format!("{:016x}", h.finish());
     let dir = &policy.dir;
@@ -378,9 +376,8 @@ impl Index {
             log("miss", &self.path);
             return None;
         }
-        let header = crate::env::environment::header(env);
         let fname = FilePath::mk(LString::new(self.path.to_str()?));
-        let pair = match region_read(&fname, header.regions()) {
+        let pair = match region_read(&fname, &data_regions(env)) {
             Ok(p) => p,
             Err(e) => {
                 let why = slean_init::system::init::system::io_error::to_string(e);
@@ -435,7 +432,6 @@ impl Index {
         let (Some(path), Some(dir)) = (self.path.to_str(), self.policy.dir.to_str()) else {
             return;
         };
-        let header = crate::env::environment::header(env);
         let data = Prod::<Obj, Prod<Obj, Prod<Obj, Obj>>>::new(
             tree.clone(),
             Prod::new(
@@ -453,7 +449,7 @@ impl Index {
         let body = Closure::from_fn_with(
             vec![
                 data.into_obj(),
-                header.regions().clone().into_obj(),
+                data_regions(env).into_obj(),
                 self.key.clone().into_obj(),
                 LString::new(path).into_obj(),
                 LString::new(dir).into_obj(),
@@ -725,6 +721,8 @@ pub struct Slices {
     /// Per module (import order): the slice's key, `None` when one of its region files is
     /// unknown.
     keys: Vec<Option<String>>,
+    /// The regions the slices may point into.
+    deps: lean_obj::Shared<LArray<CompactedRegion>>,
 }
 
 impl lean_obj::external::ExternalValue for Slices {}
@@ -772,11 +770,9 @@ pub fn slices_for_import(
     if let Some(fp) = Walk::new(1 << 22).closures().fingerprint(add_entry) {
         fp.hash(&mut base);
     }
-    if !hash_obj(&mut base, options) {
-        return None;
-    }
+    hash_obj(&mut base, options)?;
     max_rec_depth.to_u64().hash(&mut base);
-    hash_file(&mut base, std::env::current_exe().ok()?)?;
+    binary()?.hash(&mut base);
     let names: Vec<Name> = lean_types::compat::env_header_module_names(&header)
         .iter()
         .cloned()
@@ -794,10 +790,8 @@ pub fn slices_for_import(
     }
     // Each module's region files (their identities), by the longest module path ending each file.
     let mut ids: Vec<Option<u64>> = vec![None; n];
-    for r in header.regions().iter() {
-        let path = r.file_path().to_string();
-        // (a module's compiled code, `.ir`, holds no constant the search reads)
-        let Some(stem) = region_stem(path.as_str()) else {
+    for (path, known) in read_from(env)? {
+        let Some(stem) = region_stem(&path) else {
             continue;
         };
         // the longest module path the file ends with
@@ -809,14 +803,11 @@ pub fn slices_for_import(
             )
             .find_map(|s| by_path.get(s).copied())
         else {
-            log(
-                "slices-off (a region of no module)",
-                Path::new(path.as_str()),
-            );
+            log("slices-off (a region of no module)", Path::new(&path));
             return None;
         };
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        hash_file(&mut h, path.as_str())?;
+        known.hash(&mut h);
         // a module's parts, in the import's order
         ids[i] = Some(
             ids[i]
@@ -860,9 +851,7 @@ pub fn slices_for_import(
             continue;
         };
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        if !hash_obj(&mut h, decl.as_obj()) {
-            return None;
-        }
+        hash_obj(&mut h, decl.as_obj())?;
         status.hash(&mut h);
         extra.push((d, h.finish()));
     }
@@ -872,10 +861,7 @@ pub fn slices_for_import(
         let bits = &closure[i];
         let has = |j: usize| bits[j / 64] >> (j % 64) & 1 == 1;
         let mut h = base.clone();
-        if !hash_obj(&mut h, names[i].as_obj()) {
-            keys.push(None);
-            continue;
-        }
+        hash_obj(&mut h, names[i].as_obj())?;
         modules
             .get(i)
             .is_some_and(|m| m.to_import().import_all())
@@ -915,7 +901,16 @@ pub fn slices_for_import(
         ),
         &dir,
     );
-    Some(Slices { policy, dir, keys })
+    // (an array of Lean's, which may cost a heartbeat)
+    let start = heartbeats();
+    let deps = lean_obj::Shared::new(data_regions(env));
+    set_heartbeats(start);
+    Some(Slices {
+        policy,
+        dir,
+        keys,
+        deps,
+    })
 }
 
 impl Slices {
@@ -930,13 +925,13 @@ impl Slices {
     }
 
     /// Module `i`'s saved slice, mapped (its region stays mapped for the process), or `None`.
-    pub fn load(&self, i: usize, deps: &LArray<CompactedRegion>) -> Option<Slice> {
+    pub fn load(&self, i: usize) -> Option<Slice> {
         let path = self.path(i)?;
         if !path.is_file() {
             return None;
         }
         let fname = FilePath::mk(LString::new(path.to_str()?));
-        let pair = match region_read(&fname, deps) {
+        let pair = match region_read(&fname, self.deps.get()) {
             Ok(p) => p,
             Err(e) => {
                 let why = slean_init::system::init::system::io_error::to_string(e);
@@ -958,11 +953,7 @@ impl Slices {
 
     /// Saves the slices `computed` (module index, entries, failures) on a dedicated task, which
     /// the process finishes or abandons before it exits ([`finish_saves`]).
-    pub fn save_in_background(
-        &self,
-        deps: &LArray<CompactedRegion>,
-        computed: Vec<(usize, LArray<Obj>, LArray<Obj>)>,
-    ) {
+    pub fn save_in_background(&self, computed: Vec<(usize, LArray<Obj>, LArray<Obj>)>) {
         if !self.policy.saves || computed.is_empty() {
             return;
         }
@@ -991,7 +982,7 @@ impl Slices {
         let body = Closure::from_fn_with(
             vec![
                 LArray::from_vec(items).into_obj(),
-                deps.clone().into_obj(),
+                self.deps.get().clone().into_obj(),
                 LArray::from_vec(paths.iter().map(|p| LString::new(p)).collect()).into_obj(),
                 LString::new(dir).into_obj(),
             ],
